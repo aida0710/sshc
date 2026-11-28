@@ -150,6 +150,8 @@ export function ConnectionsPage({
   const [creationDirty, setCreationDirty] = useState(false);
   const creationDirtyRef = useRef(creationDirty);
   creationDirtyRef.current = creationDirty;
+  // 追加を始めたときに一覧を絞り込んでいたグループ。絞り込んでいなければ空で、どのグループにも入れない。
+  const [creationGroup, setCreationGroup] = useState("");
   const {
     creatingConnection: creating, setCreatingConnection: setCreating,
     launching, setLaunching,
@@ -316,8 +318,11 @@ export function ConnectionsPage({
   }
 
   // 新しい接続は右の欄で開く。開いていた接続とグループの欄は閉じ、一覧の選択も外す。
+  // 一覧をグループで絞り込んでいれば、新しい接続先はそのグループから始める。
   function startCreation() {
     onCreationDraftChange?.(null);
+    const scope = listActions.scope;
+    setCreationGroup(scope.kind === "group" && (overview?.groups ?? []).some((group) => group.name === scope.name) ? scope.name : "");
     listActions.closeGroupEditor();
     if (selection !== null) clearTarget();
     setCreating(true);
@@ -588,6 +593,7 @@ export function ConnectionsPage({
             groups={overview.groups}
             aliases={savedAliases}
             initialDraft={creationDraft ?? undefined}
+            startingGroup={creationGroup}
             onOpenPrerequisite={leaveForCreationPrerequisite}
             onCreateGroup={groups.createGroup}
             onDirtyChange={setCreationDirty}

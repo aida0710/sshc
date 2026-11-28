@@ -26,6 +26,9 @@ export type CreateConnectionFormOptions = {
   keys?: Pick<KeysApi, "inventory">;
   secrets?: Pick<ConnectionSecretsApi, "passwordVault" | "credentials" | "initialiseVault" | "unlockVault">;
   initialDraft?: CreateConnectionDraft | undefined;
+  // startingGroup は、何も入れていない新しい接続先が最初に入るグループである。一覧をグループで絞り込んでいるあいだに
+  // 追加を始めると、そのグループになる。持ち越した下書き（initialDraft）があれば、そちらのグループを使う。
+  startingGroup?: string | undefined;
   groups: Overview["groups"];
   // aliases are the connections that exist: the names already taken, and the ones to go through.
   aliases?: readonly string[] | undefined;
@@ -47,6 +50,7 @@ export function useCreateConnectionForm({
   keys: keysOverride,
   secrets: secretsOverride,
   initialDraft,
+  startingGroup = "",
   groups,
   aliases = noAliases,
   onCreated,
@@ -57,7 +61,7 @@ export function useCreateConnectionForm({
   const keys = keysOverride ?? engineApis.keys;
   const secrets = secretsOverride ?? engineApis.secrets;
   const [alias, setAlias] = useState(initialDraft?.alias ?? "");
-  const [group, setGroup] = useState(initialDraft?.group ?? "");
+  const [group, setGroup] = useState(initialDraft?.group ?? startingGroup);
   const [hostName, setHostName] = useState(initialDraft?.hostName ?? "");
   const [user, setUser] = useState(initialDraft?.user ?? "");
   const [port, setPort] = useState(initialDraft?.port ?? "");
@@ -148,7 +152,9 @@ export function useCreateConnectionForm({
   const canOpenVault = vault !== null && meetsMasterPasswordMinimum(masterPassword, vault.minPassphraseLength) &&
     (vault.exists || masterConfirmation === masterPassword);
   // 何かを入れたら下書きとみなし、ほかの接続を開くときや画面を離れるときに捨ててよいかを確かめる。
-  const dirty = [alias, group, hostName, user, port, chosenJump, dedicatedPassword, newCredential, newSharedPassword].some((value) => value !== "");
+  // 最初から入っているグループは、利用者が入れたものではないので数えない。
+  const dirty = group !== startingGroup
+    || [alias, hostName, user, port, chosenJump, dedicatedPassword, newCredential, newSharedPassword].some((value) => value !== "");
 
   // まだ作成できない理由。欄の下の帯に出す。離れた欄の問題は、その欄の下に出すのでここでは出さない。
   const disabledReason = (() => {

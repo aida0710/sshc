@@ -267,6 +267,54 @@ describe("ConnectionsPage", () => {
       expect(screen.getByRole("menuitem", { name: "Connect all" })).toBeDisabled();
     });
 
+    it("starts a new connection in the group the list is narrowed to", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      const groups = await renderPage();
+      const user = userEvent.setup();
+      await user.click(groups.getByRole("button", { name: "lab" }));
+      await user.click(screen.getByRole("button", { name: "Add connection" }));
+
+      const form = await screen.findByRole("form", { name: "New connection" });
+      expect(within(form).getByLabelText("Group")).toHaveValue("lab");
+    });
+
+    it("starts a new connection in no group while the list shows every connection", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      await renderPage();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Add connection" }));
+
+      const form = await screen.findByRole("form", { name: "New connection" });
+      expect(within(form).getByLabelText("Group")).toHaveValue("");
+    });
+
+    it("closes a new connection that only has the narrowed group without asking", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      const groups = await renderPage();
+      const user = userEvent.setup();
+      await user.click(groups.getByRole("button", { name: "lab" }));
+      await user.click(screen.getByRole("button", { name: "Add connection" }));
+      await screen.findByRole("form", { name: "New connection" });
+      await user.click(screen.getByRole("button", { name: /^gpu-01/ }));
+
+      await waitFor(() => expect(configApi.host).toHaveBeenCalledWith(lab.path, "gpu-01"));
+      expect(screen.queryByRole("dialog", { name: "Discard changes" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("form", { name: "New connection" })).not.toBeInTheDocument();
+    });
+
+    it("asks before dropping a new connection whose group was changed from the narrowed one", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      const groups = await renderPage();
+      const user = userEvent.setup();
+      await user.click(groups.getByRole("button", { name: "lab" }));
+      await user.click(screen.getByRole("button", { name: "Add connection" }));
+      const form = await screen.findByRole("form", { name: "New connection" });
+      await user.selectOptions(within(form).getByLabelText("Group"), "work");
+      await user.click(screen.getByRole("button", { name: /^gpu-01/ }));
+
+      expect(await screen.findByRole("dialog", { name: "Discard changes" })).toHaveTextContent("Discard the new connection you are filling in?");
+    });
+
     it("moves a group up with one save that numbers every sibling in its new place", async () => {
       vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
       vi.mocked(configApi.save).mockResolvedValue(saved);
