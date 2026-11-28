@@ -19,7 +19,7 @@ Adding a pane evens out the panes in the same row (or column, when added below).
 
 Assign keys to **Split right** and **Split below** under **Settings → Keyboard shortcuts** to open the same choice from the keyboard (they have no default keys).
 
-Dropping a session onto a workspace in the sidebar still moves its workspace membership.
+Dropping a session's sidebar row onto a workspace in the sidebar still moves its workspace membership, and leaves it in its split.
 
 ## Switch between splits
 
@@ -39,6 +39,7 @@ A session can belong to only one split. Adding it to another split removes it fr
 | Swap or move | Drag a pane by the name in its heading onto the middle of another pane to swap them, or near one of its edges to move the pane beside that edge. On a touch screen, the heading does not drag, so that its name can be selected. A session's row under **Split views** in the sidebar can also be dragged onto a pane's edge to move it there. You can also choose **…** → **Move pane** in one pane's heading, then **…** → **Swap with this pane** in the other's |
 | Focus one pane | Choose **…** → **Focus pane** in its heading. While it is focused, select **Exit focus** in its heading or press Esc to restore the split |
 | Remove from split view | Select the **×** in its heading (named “Remove *session name* from split view”), or **Remove from split view** in the **…** menu of the terminal or of the session's sidebar row. The session keeps running and remains in the sidebar. At mobile widths, use the terminal's **…** menu |
+| Drag out to the sidebar | Drag the pane by the name in its heading, or its session's row under **Split views**, onto the sidebar. Dropped on another workspace, the session also moves to that workspace. Dropped back on the **Split views** list, nothing changes |
 | Select another pane | Click the pane or select its session in the sidebar. Within the terminal, Ctrl+Alt+Left/Right also moves between panes |
 
 The selected pane has a colored border. Choose **…** → **Dissolve** on a split's row to remove that split, or remove sessions from it until only one remains. Neither action closes the sessions themselves. When a session exits or is deleted, its pane is removed, even from a split that is not displayed. Splits with fewer than two remaining panes dissolve.

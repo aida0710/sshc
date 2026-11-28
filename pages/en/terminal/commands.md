@@ -11,6 +11,8 @@ Open Quick Commands from the terminal overflow menu to insert, run, or copy a sa
 
 Create named commands and variables under Menu → Snippets. Secret variables are handled separately and the library is encrypted with the vault master key. Changes to a snippet are saved from the bar at the bottom of the screen (the same bar as [saving settings](/en/reference/settings#saving-settings)).
 
+Quick Commands can add a Snippet too: choose **Add snippet**, enter a name and a command, and choose **Save snippet**. Text selected in the terminal before Quick Commands is opened becomes the command, to be edited before it is saved. A `{{name}}` in the command becomes a string variable. To change a Snippet's description or the types of its variables, select it in Quick Commands and choose **Edit in Snippets**.
+
 Execution has a preview step showing targets, expanded commands, and required inputs. If the terminal process changes after preview, sshc refuses to send to the replacement process.
 
 Under Menu → Snippets, "Connection startup" assigns one Snippet per host. On the first connection and on every automatic reconnection, sshc sends the command and Enter only after authentication and the remote shell have started; it never writes to an authentication prompt. Variable values, secret ones included, are stored encrypted with the assignment, and because the expanded value is typed on every connection it may remain in the remote shell history, TTY echo, or scrollback.
