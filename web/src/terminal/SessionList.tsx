@@ -45,8 +45,8 @@ type SessionListProps = {
   // the one it is already in.
   moveTargets: readonly WorkspaceMoveTarget[];
   onMoveToWorkspace: (sessionId: string, workspaceId: string) => void;
-  // heldSessionId is the session being dragged anywhere in the tree, so a
-  // list can take a session dragged out of another workspace.
+  // heldSessionId は、ドラッグでつかんでいるセッションである。別のワークスペースの行のほか、ターミナルの見出しと
+  // Split views の行からつかんだものも、この一覧が受け取る。
   heldSessionId: string | null;
   onHoldSession: (id: string | null) => void;
   // onMove は、セッションをこのワークスペースの beforeId の前へ、null なら最後へ移す。並べ替えも、

@@ -1,7 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../../api/terminalSessions";
+import { sessionDragMimeType } from "../sessionDrag";
+import { holdSession, useHeldSession } from "../useHeldSession";
 import type { SplitGroup } from "./splitGroups";
 import { SplitGroupList } from "./SplitGroupList";
 
@@ -37,6 +39,22 @@ function renderList({ selected = 1 }: { selected?: number | null } = {}) {
 }
 
 describe("SplitGroupList", () => {
+  afterEach(() => act(() => holdSession(null)));
+
+  it("holds a member's session as taken from the split while its row is dragged, and lets go when the drag ends", () => {
+    renderList();
+    const held = renderHook(() => useHeldSession());
+    const row = screen.getByRole("button", { name: "ログ確認 in Split 1" }).closest("li")!;
+    const carried = new Map<string, string>();
+    fireEvent.dragStart(row, { dataTransfer: { setData: (type: string, value: string) => carried.set(type, value), effectAllowed: "" } });
+
+    expect(carried.get(sessionDragMimeType)).toBe("log");
+    expect(held.result.current).toEqual({ sessionId: "log", fromSplit: true });
+
+    fireEvent.dragEnd(row);
+    expect(held.result.current).toBeNull();
+  });
+
   it("lists the sessions a split holds under it, with where each connects", () => {
     renderList();
 

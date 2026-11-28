@@ -5,6 +5,7 @@ import { ActionMenu } from "../../ui/ActionMenu";
 import { draggableCursor } from "../../ui/dragAndDropLook";
 import { SessionDestinationLine } from "../SessionDestinationLine";
 import { sessionDragMimeType } from "../sessionDrag";
+import { holdSession } from "../useHeldSession";
 import { programProgressText, rowProgramProgress } from "../programProgress";
 import { rowProgramStatus, type SeenProgramStatus } from "../programStatus";
 import { SessionMarker } from "../SessionMarker";
@@ -31,7 +32,8 @@ export function SplitGroupList({ groups, sessions, selected, unreadBySession = n
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   if (groups.length === 0) return null;
   return (
-    <div>
+    // data-split-groups は、分割表示からつかんだセッションを落としても何も変えない範囲の印である（useSplitReleaseDrop）。
+    <div data-split-groups>
       {/* Like the Workspaces heading below and the group headings of the connection list, this heading stays at
           the top of the sidebar's list while its rows scroll under it, until the Workspaces heading takes its place. */}
       <span aria-hidden="true" className="sticky top-0 z-[2] block bg-sidebar px-2 pb-1 pt-[18px] text-xs text-ink-faint">{t("splitView.heading")}</span>
@@ -95,11 +97,14 @@ function SplitGroupRow({ group, members, selected, unreadBySession, seenProgramS
           const progressId = `split-member-progress-${session.id}`;
           return (
             // A row drags like the session's row in the workspaces below: onto a pane's edge to put it there.
+            // ワークスペースの一覧へ落とすと、分割表示から外れる（useSplitReleaseDrop）。
             <li key={session.id} draggable className={draggableCursor}
               onDragStart={(event: DragEvent) => {
                 event.dataTransfer.setData(sessionDragMimeType, session.id);
                 event.dataTransfer.effectAllowed = "move";
-              }}>
+                holdSession({ sessionId: session.id, fromSplit: true });
+              }}
+              onDragEnd={() => holdSession(null)}>
               {/* The dot sits where the dots of the workspace rows below sit. */}
               <button type="button" aria-label={t("splitView.groupSession", { name, title })} aria-describedby={programProgress === null ? destinationId : `${destinationId} ${progressId}`} aria-current={active ? "true" : undefined} onClick={() => onSelectSession(session.id)}
                 className={`flex min-h-10 w-full min-w-0 items-start gap-2.5 rounded-md py-1 pl-4 pr-2 text-left hover:bg-hover md:min-h-0 md:py-[3px] ${draggableCursor} ${active ? "ring-1 ring-inset ring-accent/45" : ""}`}>

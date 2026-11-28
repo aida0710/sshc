@@ -31,6 +31,7 @@ import {
   workspaceDisplayName,
   type WorkspacePlace,
 } from "./workspaceGrouping";
+import { holdSession, useHeldSession } from "./useHeldSession";
 import { useWorkspaceReorderDrag } from "./useWorkspaceReorderDrag";
 import { IconButton } from "../ui/IconButton";
 import { hintText } from "../ui/form";
@@ -130,8 +131,9 @@ export function WorkspaceTree({
   const [nameRequest, setNameRequest] = useState<NameRequest | null>(null);
   const [deleting, setDeleting] = useState<{ workspace: TerminalWorkspace; sessionCount: number } | null>(null);
   const [broadcasting, setBroadcasting] = useState<TerminalSession[] | null>(null);
-  // heldSession is the session being dragged, so other workspaces can take it.
-  const [heldSession, setHeldSession] = useState<string | null>(null);
+  // heldSession は、ドラッグでつかんでいるセッションである。この木の行のほか、ターミナルの見出しと Split views の
+  // 行からもつかむので、木の外と共有する状態から読む。
+  const heldSession = useHeldSession()?.sessionId ?? null;
   // The session the close session shortcut asks about. Its row may be in a folded workspace, so the
   // question is asked here rather than by the row's list.
   const [closingFromShortcut, setClosingFromShortcut] = useState<TerminalSession | null>(null);
@@ -171,9 +173,10 @@ export function WorkspaceTree({
     if (session.exited !== undefined) void terminalSessions.close(session.id);
     else setClosingFromShortcut(session);
   }, [sessionShortcut, newSessionWorkspace, sessions, terminalSessions]);
+  // 木に出していないワークスペース（隠したもの）のセッションも、ターミナルの見出しからつかめる。
   const heldSessionWorkspace = heldSession === null
     ? null
-    : groups.find((group) => group.sessions.some((session) => session.id === heldSession))?.workspace.id ?? null;
+    : sessions.find((session) => session.id === heldSession)?.workspaceId ?? null;
 
   function moveWorkspace(workspaceId: string, place: WorkspacePlace) {
     const allWorkspaceIds = workspaces.workspaces.map((workspace) => workspace.id);
@@ -182,8 +185,13 @@ export function WorkspaceTree({
   const workspaceDrag = useWorkspaceReorderDrag(moveWorkspace);
 
   function moveSession(sessionId: string, place: TerminalSessionPlace) {
-    setHeldSession(null);
+    holdSession(null);
     void terminalSessions.moveSession(sessionId, place);
+  }
+
+  // この木の行からつかんだセッションは、並べ替えるか別のワークスペースへ移すだけで、分割表示からは外さない。
+  function holdRowSession(sessionId: string | null) {
+    holdSession(sessionId === null ? null : { sessionId, fromSplit: false });
   }
 
   const localChoices = useMemo(() => [localShellChoice(t, runTarget)], [runTarget, t]);
@@ -338,7 +346,7 @@ export function WorkspaceTree({
                     moveTargets={moveTargets}
                     onMoveToWorkspace={(id, target) => moveSession(id, { workspaceId: target, beforeId: null })}
                     heldSessionId={heldSession}
-                    onHoldSession={setHeldSession}
+                    onHoldSession={holdRowSession}
                     onMove={(id, beforeId) => moveSession(id, { workspaceId: workspace.id, beforeId })}
                   />
                 </div>

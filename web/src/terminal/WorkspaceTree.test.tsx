@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
@@ -7,6 +7,8 @@ import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import type { TerminalSessionsState } from "./sessions";
+import { sessionDragMimeType } from "./sessionDrag";
+import { holdSession, useHeldSession } from "./useHeldSession";
 import type { TerminalWorkspacesState } from "./useTerminalWorkspaces";
 import { WorkspaceTree } from "./WorkspaceTree";
 
@@ -101,7 +103,11 @@ function sessionRow(name: string): HTMLElement {
   return row;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  // The held session is one for the page, so a drag a test left unfinished would be held in the next.
+  act(() => holdSession(null));
+});
 
 describe("WorkspaceTree", () => {
   it.each(["remote_engine_vault_locked", "remote_engine_incompatible", "remote_engine_unreachable"])(
@@ -295,6 +301,50 @@ describe("WorkspaceTree", () => {
 
     expect(props.terminalSessions.moveSession).toHaveBeenCalledTimes(1);
     expect(props.terminalSessions.moveSession).toHaveBeenCalledWith("second", { workspaceId: "default", beforeId: "first" });
+  });
+
+  // A terminal's header and a row under Split views are dragged from outside the tree, and say what they hold.
+  it("moves a session held outside the tree to the end of the workspace it is dropped on", () => {
+    const props = renderTree({ sessions: [session("main-shell", "default"), session("dev-shell", "w1")] });
+    const dataTransfer = dragData();
+    dataTransfer.setData(sessionDragMimeType, "main-shell");
+    act(() => holdSession({ sessionId: "main-shell", fromSplit: true }));
+    const target = workspaceRow("sshc dev");
+    expect(fireEvent.dragOver(target, { dataTransfer })).toBe(false);
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(props.terminalSessions.moveSession).toHaveBeenCalledWith("main-shell", { workspaceId: "w1", beforeId: null });
+  });
+
+  it("puts a session held outside the tree before the session it is dropped on", () => {
+    const props = renderTree({ sessions: [session("main-shell", "default"), session("dev-a", "w1"), session("dev-b", "w1")] });
+    const dataTransfer = dragData();
+    dataTransfer.setData(sessionDragMimeType, "main-shell");
+    act(() => holdSession({ sessionId: "main-shell", fromSplit: false }));
+    fireEvent.dragOver(sessionRow("dev-b"), { dataTransfer });
+    fireEvent.drop(sessionRow("dev-b"), { dataTransfer });
+
+    expect(props.terminalSessions.moveSession).toHaveBeenCalledWith("main-shell", { workspaceId: "w1", beforeId: "dev-b" });
+  });
+
+  it("takes a held session of a workspace the tree does not show", () => {
+    const props = renderTree();
+    const dataTransfer = dragData();
+    dataTransfer.setData(sessionDragMimeType, "agent-shell");
+    act(() => holdSession({ sessionId: "agent-shell", fromSplit: false }));
+    const target = workspaceRow("sshc dev");
+    expect(fireEvent.dragOver(target, { dataTransfer })).toBe(false);
+    fireEvent.drop(target, { dataTransfer });
+
+    expect(props.terminalSessions.moveSession).toHaveBeenCalledWith("agent-shell", { workspaceId: "w1", beforeId: null });
+  });
+
+  it("holds a row's session as taken from the tree while the row is dragged", () => {
+    renderTree({ sessions: [session("main-shell", "default"), session("dev-shell", "w1")] });
+    const held = renderHook(() => useHeldSession());
+    fireEvent.dragStart(sessionRow("main-shell"), { dataTransfer: dragData() });
+
+    expect(held.result.current).toEqual({ sessionId: "main-shell", fromSplit: false });
   });
 
   it("moves a workspace up and down its menu over the shown workspaces, stepping over hidden ones", async () => {
