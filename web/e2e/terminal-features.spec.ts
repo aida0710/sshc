@@ -284,14 +284,14 @@ test("adds a snippet with a variable from Quick Commands, and opens it in Snippe
   await page.getByRole("menuitem", { name: "Quick Commands", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Quick Commands" });
 
-  // Nothing is selected in the terminal, so the command starts empty and is typed here.
+  // ターミナルで何も選んでいないので、コマンドの欄は空で始まり、ここで入力する。
   await panel.getByRole("button", { name: "Add snippet", exact: true }).click();
   await expect(panel.getByRole("textbox", { name: "Command" })).toHaveValue("");
   await panel.getByRole("textbox", { name: "Snippet name" }).fill("Restart unit");
   await panel.getByRole("textbox", { name: "Command" }).fill("systemctl restart {{unit}}");
   await panel.getByRole("button", { name: "Save snippet", exact: true }).click();
 
-  // The engine took the command, which it refuses when {{unit}} is not declared as a variable.
+  // sshcエンジンがコマンドを受け取った。{{unit}} を変数として定義していなければ断る。
   await expect(panel.getByText("Snippet saved.")).toBeVisible();
   await expect(panel.getByRole("combobox", { name: "Saved snippet" }).locator("option:checked")).toHaveText("Restart unit");
 

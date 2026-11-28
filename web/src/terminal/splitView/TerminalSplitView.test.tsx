@@ -14,7 +14,7 @@ const sessions: TerminalSession[] = ["pelican", "dunlin"].map((id) => ({
 
 let splitView: SplitViewController;
 
-// The terminals are drawn as their header's name only, which is what a pane is dragged by.
+// ターミナルは、ペインをつかむ場所である見出しの名前だけで描く。
 function Panes() {
   splitView = useSplitView({ sessions, runTarget: null });
   return (
@@ -25,14 +25,14 @@ function Panes() {
   );
 }
 
-// renderPanes shows pelican alone, or pelican and dunlin side by side.
+// renderPanes は、pelican だけを出すか、pelican と dunlin を左右に並べて出す。
 function renderPanes({ split }: { split: boolean }) {
   render(<Panes />);
   act(() => splitView.selectSession("pelican"));
   if (split) act(() => splitView.split({ sourceSessionId: "dunlin", targetSessionId: "pelican", edge: "right" }));
 }
 
-// jsdom has no DataTransfer; this one carries what a drag sets between events.
+// jsdom には DataTransfer が無い。ドラッグが載せたものを、イベントの間で運ぶ。
 function dragData() {
   const values = new Map<string, string>();
   return {

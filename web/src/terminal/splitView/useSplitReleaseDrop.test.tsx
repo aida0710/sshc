@@ -15,7 +15,7 @@ const split: SplitGroup = {
   },
 };
 
-// A sidebar with the Split views list and one workspace row, which takes drops of its own as the real rows do.
+// Split views の一覧とワークスペースの行を1つ持つサイドバー。行は、実際の行と同じく自分でも drop を受け取る。
 function Sidebar({ removeFromSplit, onRowDrop }: { removeFromSplit: (sessionId: string) => void; onRowDrop: () => void }) {
   const release = useSplitReleaseDrop({ groupBySession: new Map([["pelican", split], ["dunlin", split]]), removeFromSplit });
   return (
@@ -35,7 +35,7 @@ function renderSidebar() {
   return { ...props, sidebar: screen.getByRole("navigation", { name: "Sidebar" }) };
 }
 
-// jsdom has no DataTransfer; a drag over the sidebar only needs to say that it carries a session.
+// jsdom には DataTransfer が無い。サイドバーの上のドラッグは、セッションを載せていると言えれば足りる。
 const sessionDrag = () => ({ dataTransfer: { types: [sessionDragMimeType], dropEffect: "" } });
 
 describe("useSplitReleaseDrop", () => {

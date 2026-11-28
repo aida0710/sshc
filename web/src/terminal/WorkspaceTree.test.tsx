@@ -105,7 +105,7 @@ function sessionRow(name: string): HTMLElement {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  // The held session is one for the page, so a drag a test left unfinished would be held in the next.
+  // つかんでいるセッションはページに1つなので、テストが終えなかったドラッグは次のテストに残る。
   act(() => holdSession(null));
 });
 
@@ -303,7 +303,7 @@ describe("WorkspaceTree", () => {
     expect(props.terminalSessions.moveSession).toHaveBeenCalledWith("second", { workspaceId: "default", beforeId: "first" });
   });
 
-  // A terminal's header and a row under Split views are dragged from outside the tree, and say what they hold.
+  // ターミナルの見出しと Split views の行は、木の外からつかみ、何をつかんだかを共有の状態で伝える。
   it("moves a session held outside the tree to the end of the workspace it is dropped on", () => {
     const props = renderTree({ sessions: [session("main-shell", "default"), session("dev-shell", "w1")] });
     const dataTransfer = dragData();

@@ -243,7 +243,7 @@ describe("TerminalQuickCommands", () => {
     expect(mocks.create).toHaveBeenCalledWith({ name: "Deploy", command: "deploy --dry-run --verbose", description: "", variables: [] });
   });
 
-  // The engine refuses a command with a {{name}} that no variable declares.
+  // sshcエンジンは、定義に無い {{name}} のあるコマンドを断る。
   it("declares each {{name}} written in the command as a required string variable", async () => {
     render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });

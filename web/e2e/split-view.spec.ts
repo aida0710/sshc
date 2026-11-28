@@ -343,7 +343,7 @@ test("takes a pane out of its split when its header is dropped on the sidebar, a
   const hint = navigation.getByText("Drop here to remove it from the split view.");
   await expect(hint).toHaveCount(0);
 
-  // The sidebar says what a drop does only while a session of a split is held over the page.
+  // サイドバーが落としたときの動きを言うのは、分割表示のセッションをつかんでいる間だけである。
   await pane(page, one).getByText("Build", { exact: true }).hover();
   await page.mouse.down();
   const target = (await navigation.getByRole("button", { name: "New session", exact: true }).boundingBox())!;
@@ -355,7 +355,7 @@ test("takes a pane out of its split when its header is dropped on the sidebar, a
   await expect(pane(page, two)).toBeVisible();
   await expect(hint).toHaveCount(0);
   await expect(navigation.getByRole("list", { name: "Split views" })).toHaveCount(0);
-  // Neither session was closed, and neither row is left looking like a place to drop.
+  // どちらのセッションも閉じず、落とし先の見た目も残さない。
   await expect(sessionRow(page, "Build")).toHaveCount(1);
   await expect(sessionRow(page, "Logs")).toHaveCount(1);
   await expect(navigation.locator("[data-split-release-target]")).toHaveCount(0);
