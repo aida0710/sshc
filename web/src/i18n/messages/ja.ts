@@ -783,6 +783,7 @@ export const ja = {
   "splitView.exitFocus": "集中表示をやめる",
   "splitView.removePane": "{title}を分割表示から外す",
   "splitView.remove": "分割表示から外す",
+  "splitView.releaseHint": "ここへドロップすると、分割表示から外します。",
   "splitView.resize": "分割表示の比率を変更",
   "splitView.drop": "ここに分割して表示",
   "splitView.maxPanes": "最大{count}ペイン",

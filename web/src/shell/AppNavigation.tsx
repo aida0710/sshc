@@ -2,6 +2,8 @@ import { useSftpTransferManager } from "../sftp/useSftpTransferManager";
 import type { PaneEdge } from "../terminal/splitView/layout";
 import { SplitGroupList } from "../terminal/splitView/SplitGroupList";
 import type { SplitViewController } from "../terminal/splitView/useSplitView";
+import { useSplitReleaseDrop } from "../terminal/splitView/useSplitReleaseDrop";
+import { dropTargetLook } from "../ui/dragAndDropLook";
 import { useBindings } from "../keyconfig/presets";
 import { shortcutLabel } from "../keyconfig/shortcutLabel";
 import {
@@ -122,6 +124,7 @@ export function AppNavigation({
 }) {
   const sftpTransferManager = useSftpTransferManager();
   const t = useTranslate();
+  const splitRelease = useSplitReleaseDrop(splitView);
   const shortcuts = useBindings();
   const transfers = useSyncExternalStore(sftpTransferManager.subscribe, sftpTransferManager.getSnapshot);
   const activeTransfers = transfers.filter((job) =>
@@ -147,6 +150,7 @@ export function AppNavigation({
       inert={mobileLayout && !navigationOpen}
       data-navigation-open={navigationOpen}
       data-app-navigation
+      {...splitRelease.dropProps}
       className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-sidebar px-2.5 pb-3 pt-3.5 transition-transform motion-reduce:transition-none md:relative md:inset-auto md:z-auto md:flex md:w-auto md:max-w-none md:m-2 md:mr-0 md:translate-x-0 md:rounded-lg md:border md:border-line md:shadow-pane ${
         navigationOpen ? "translate-x-0 shadow-overlay" : "-translate-x-full shadow-none"
       }`}
@@ -248,6 +252,13 @@ export function AppNavigation({
       </div>
 
       <NavigationResizeHandle width={desktopWidth} onWidthChange={onDesktopWidthChange} />
+      {/* 分割表示からつかんだセッションを、ここへ落とせば外れると示す。行の上に重ねて出し、行の位置を変えない。
+          つかんだ行が動くと、ブラウザがドラッグをやめる。落としたものは下の行が受け取るので、ポインタは通す。 */}
+      {splitRelease.accepts ? (
+        <div data-split-release-target className={`pointer-events-none absolute inset-0 z-30 rounded-lg ${dropTargetLook({ accepts: true, over: splitRelease.over })}`}>
+          <p role="status" className="absolute inset-x-2 bottom-2 rounded-md bg-toolbar px-2 py-1 text-xs text-ink-muted">{t("splitView.releaseHint")}</p>
+        </div>
+      ) : null}
     </nav>
   );
 }

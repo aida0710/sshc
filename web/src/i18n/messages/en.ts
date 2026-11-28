@@ -779,6 +779,7 @@ export const en = {
   "splitView.exitFocus": "Exit focus",
   "splitView.removePane": "Remove {title} from split view",
   "splitView.remove": "Remove from split view",
+  "splitView.releaseHint": "Drop here to remove it from the split view.",
   "splitView.resize": "Resize split view",
   "splitView.drop": "Split here",
   "splitView.maxPanes": "Up to {count} panes",
