@@ -390,9 +390,25 @@ describe("TerminalView", () => {
     expect(within(screen.getByRole("button", { name: "Find" }).parentElement!).getAllByRole("button")).toHaveLength(2);
   });
 
+  it("lets the terminal be dragged by the name in its header, whether or not it is a pane of a split", () => {
+    const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
+    const headerDrag = { onDragStart: vi.fn(), onDragEnd: vi.fn() };
+    const view = render(<TerminalView session={session} api={api} headerDrag={headerDrag} />);
+    const name = () => within(screen.getByRole("button", { name: "Find" }).parentElement!).getByText("zsh", { exact: true });
+    const handle = name().closest("[draggable]");
+    expect(handle).toHaveAttribute("draggable", "true");
+    fireEvent.dragStart(handle!);
+    fireEvent.dragEnd(handle!);
+    expect(headerDrag.onDragStart).toHaveBeenCalledOnce();
+    expect(headerDrag.onDragEnd).toHaveBeenCalledOnce();
+
+    view.rerender(<TerminalView session={session} api={api} />);
+    expect(name().closest("[draggable]")).toBeNull();
+  });
+
   it("adds a split pane's remove button to the header, and the way out of focus while focused, without reopening the terminal", async () => {
     const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
-    const splitPane = { moving: null, focusMode: false, onMove: vi.fn(), onFocusMode: vi.fn(), onRemove: vi.fn(), drag: undefined };
+    const splitPane = { moving: null, focusMode: false, onMove: vi.fn(), onFocusMode: vi.fn(), onRemove: vi.fn() };
     const view = render(<TerminalView session={session} api={api} splitPane={splitPane} />);
     await waitFor(() => expect(streams).toHaveLength(1));
     const header = screen.getByRole("button", { name: "Find" }).parentElement!;

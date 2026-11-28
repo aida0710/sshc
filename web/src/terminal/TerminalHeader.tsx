@@ -30,7 +30,8 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // vpnProfile は、この接続が通るVPN経路の名前である。空なら通らない。
   vpnProfile: string;
   onOpenNavigation: (() => void) | undefined;
-  // paneDrag は、分割表示のペインを、見出しの名前の部分をつかんで動かす操作である。右のボタンからは動かせない。
+  // paneDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
+  // 右のボタンからは動かせない。
   paneDrag: PaneDragHandlers | undefined;
   children: ReactNode;
 }) {

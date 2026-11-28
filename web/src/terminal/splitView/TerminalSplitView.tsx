@@ -9,7 +9,7 @@ import { splitViewGeometry } from "./geometry";
 import { maximumSplitViewPanes, type PaneEdge } from "./layout";
 import { maximumSplitGroups } from "./splitGroups";
 import { splitRoomRefusalKey } from "./splitRoomRefusal";
-import type { SplitPaneControls } from "./paneControls";
+import type { PaneDragHandlers, PaneRendering, SplitPaneControls } from "./paneControls";
 import { useRetainedSessions } from "./retainedSessions";
 import { usePaneDrag } from "./usePaneDrag";
 import type { SplitViewController } from "./useSplitView";
@@ -26,10 +26,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
   sessions: TerminalSession[];
   // retainedTerminals is how many terminals shown recently stay hidden behind the panes.
   retainedTerminals: number;
-  // inPane is whether the session is one of the panes the section shows, not one kept hidden behind them (whether or
-  // not the section itself is on the screen).
-  // splitPane は、分割表示に並んだペインとしての操作である。セッションを1つだけ出しているときは undefined。
-  renderTerminal: (session: TerminalSession, splitPane: SplitPaneControls | undefined, inPane: boolean) => ReactNode;
+  renderTerminal: (session: TerminalSession, pane: PaneRendering) => ReactNode;
   // behind is whether these are the terminals of a run target kept behind the one shown (TerminalScreen). Its panes
   // keep their places, and are marked as kept like the terminals behind the panes: none of them is on the screen.
   behind?: boolean;
@@ -120,8 +117,9 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
                 dispatch({ type: "focus-mode", enabled: !state.focusMode });
               },
               onRemove: () => splitView.removeFromSplit(sessionId),
-              drag: state.focusMode || touchTerminal ? undefined : { onDragStart: (event) => drag.begin(event, sessionId), onDragEnd: () => endHeaderDrag(sessionId) },
             } : undefined;
+            const headerDrag: PaneDragHandlers | undefined = kept || compact || state.focusMode || touchTerminal ? undefined
+              : { onDragStart: (event) => drag.begin(event, sessionId), onDragEnd: () => endHeaderDrag(sessionId) };
             return (
               <div key={sessionId} data-split-view-pane={kept || behind ? undefined : sessionId} data-split-view-kept={kept || behind ? sessionId : undefined}
                 data-pane-active={active} hidden={hidden}
@@ -144,7 +142,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
                 onDragLeave={drag.leave}
                 onDrop={(event) => drag.drop(event, sessionId)}>
                 <div data-split-view-board className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${compact ? "" : `rounded-lg border shadow-pane ${multiple && active ? "border-accent/45" : "border-line"}`}`}>
-                  {renderTerminal(session, splitPane, !hidden)}
+                  {renderTerminal(session, { splitPane, headerDrag, inPane: !hidden })}
                   {target === null || compact ? null : (
                     <div data-pane-drop-preview={target.edge ?? "swap"} className={`pointer-events-none absolute z-20 grid place-items-center border-2 border-accent bg-accent/20 ${target.edge === null ? "inset-0" : previewClass[target.edge]}`}>
                       <span className="rounded-md bg-card px-2 py-1 text-xs text-ink" role="status">{dropHint(target.edge)}</span>

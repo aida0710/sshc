@@ -1,5 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { sessionDragMimeType } from "../sessionDrag";
+import { holdSession } from "../useHeldSession";
 import { nearestPaneEdge, paneDropZone } from "./geometry";
 import { maximumSplitViewPanes, paneSessionIds, type PaneEdge } from "./layout";
 import type { SplitViewController } from "./useSplitView";
@@ -20,7 +21,8 @@ export function usePaneDrag(splitView: SplitViewController) {
   const members = paneSessionIds(splitView.state.root);
   const movingSession = move !== null && members.includes(move.sessionId) ? move.sessionId : null;
   const pickedSession = move?.by === "pick" ? movingSession : null;
-  function clear() { setMove(null); setTarget(null); }
+  // clear は、ドラッグと、入れ替える相手を待つのをやめる。見出しからつかんだセッションも離す。
+  function clear() { setMove(null); setTarget(null); holdSession(null); }
   useEffect(() => {
     window.addEventListener("dragend", clear);
     window.addEventListener("drop", clear);
@@ -76,10 +78,15 @@ export function usePaneDrag(splitView: SplitViewController) {
     leave(event: DragEvent) {
       if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setTarget(null);
     },
+    // begin は、見出しをつかんだドラッグの始まりである。サイドバーが受け取れるよう、セッションとして載せる。
+    // ほかのペインと並んでいれば、ペインとしても載せる。ペインは、ペインとして載っていれば入れ替えか移動にする。
     begin(event: DragEvent, sessionId: string) {
-      event.dataTransfer.setData(paneDragMimeType, sessionId);
+      const beside = members.length > 1;
+      event.dataTransfer.setData(sessionDragMimeType, sessionId);
+      if (beside) event.dataTransfer.setData(paneDragMimeType, sessionId);
       event.dataTransfer.effectAllowed = "move";
       setMove({ sessionId, by: "drag" });
+      holdSession({ sessionId, fromSplit: beside });
     },
     pick(sessionId: string) {
       if (pickedSession === null) setMove({ sessionId, by: "pick" });
