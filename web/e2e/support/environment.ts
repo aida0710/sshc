@@ -161,7 +161,10 @@ function startBinary(
         rejectPromise(new Error("sshc printed no URL within 15s"));
         return;
       }
-      const asking = spawn(binaryPath, ["open"], {
+      // --no-browser を付けないと、sshc は出した URL を既定のブラウザでも開く。URL は一度しか使えないので、
+      // 既定のブラウザが先に開くと、テストのページは bootstrap_rejected で断られる。テストを走らせた人の
+      // ブラウザにも、テストの数だけタブが開く。
+      const asking = spawn(binaryPath, ["open", "--no-browser"], {
         env: isolatedEnvironment(home),
         stdio: ["ignore", "pipe", "ignore"],
       });
