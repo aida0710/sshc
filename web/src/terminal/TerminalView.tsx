@@ -113,6 +113,8 @@ type TerminalViewProps = {
   tint?: number;
   font?: string;
   onOpenRemotePath?: (alias: string, path: string, action: RemotePathAction) => void;
+  // onOpenSnippet は、クイックコマンドで選んだスニペットを Snippets の画面で開く。
+  onOpenSnippet?: ((id: string) => void) | undefined;
   // onOpenNavigation は、スマホの上のバーからサイドバーを開く。スマホでは、このバーがアプリの見出しの代わりになる。
   onOpenNavigation?: (() => void) | undefined;
   osc52Enabled?: boolean;
@@ -175,6 +177,7 @@ export function TerminalView({
   background,
   tint,
   onOpenRemotePath,
+  onOpenSnippet,
   onOpenNavigation,
   osc52Enabled: initialOsc52Enabled = false,
   vpnProfile = "",
@@ -712,6 +715,7 @@ export function TerminalView({
           api={terminalCommandApiFor(runTarget)}
           onClose={() => setQuickCommandsOpen(false)}
           onCopied={() => setTerminalNotice(t("copy.done"))}
+          onOpenSnippet={onOpenSnippet}
         />
       ) : null}
       {portForwardsOpen ? (

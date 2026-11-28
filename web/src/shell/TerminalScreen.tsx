@@ -50,6 +50,7 @@ export function TerminalScreen({
   runTargets,
   runTargetLink,
   onOpenRemotePath,
+  onOpenSnippet,
   onOSC52Change,
   onOpenNavigation,
   onOpenVault,
@@ -80,6 +81,8 @@ export function TerminalScreen({
     path: string,
     action: RemotePathAction,
   ) => void;
+  // onOpenSnippet は、ターミナルのクイックコマンドで選んだスニペットを Snippets の画面で開く。
+  onOpenSnippet: (id: string) => void;
   // onOSC52Change turns OSC 52 on or off for every terminal.
   onOSC52Change: (enabled: boolean) => Promise<void>;
 }) {
@@ -175,6 +178,7 @@ export function TerminalScreen({
           onAnswerHostKey={(fingerprint, accept) => terminalSessions.answerHostKey(session.id, fingerprint, accept)}
           onAnswerPasswordSave={(save) => terminalSessions.answerPasswordSave(session.id, save)}
           onOpenRemotePath={onOpenRemotePath}
+          onOpenSnippet={onOpenSnippet}
           onOpenNavigation={onOpenNavigation}
         />
         </Suspense>

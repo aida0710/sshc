@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -215,14 +215,90 @@ describe("TerminalQuickCommands", () => {
     expect(screen.queryByText(/terminal_command_too_large/)).not.toBeInTheDocument();
   });
 
-  it("saves selected terminal text as a reusable snippet", async () => {
-    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy --dry-run" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+  it("adds a snippet typed in the panel when nothing is selected in the terminal", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
     await screen.findByRole("option", { name: "Status" });
-    await userEvent.click(screen.getByRole("button", { name: "Save selection as snippet" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save snippet" })).toBeDisabled();
     await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy");
+    await userEvent.type(screen.getByRole("textbox", { name: "Command" }), "deploy --dry-run");
     await userEvent.click(screen.getByRole("button", { name: "Save snippet" }));
 
     expect(mocks.create).toHaveBeenCalledWith({ name: "Deploy", command: "deploy --dry-run", description: "", variables: [] });
     expect(await screen.findByText("Snippet saved.")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Saved snippet" })).toHaveValue("saved");
+  });
+
+  it("starts the command from the text selected in the terminal, and saves it as it was edited", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy --dry-run" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    const command = screen.getByRole("textbox", { name: "Command" });
+    expect(command).toHaveValue("deploy --dry-run");
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy");
+    await userEvent.type(command, " --verbose");
+    await userEvent.click(screen.getByRole("button", { name: "Save snippet" }));
+
+    expect(mocks.create).toHaveBeenCalledWith({ name: "Deploy", command: "deploy --dry-run --verbose", description: "", variables: [] });
+  });
+
+  // The engine refuses a command with a {{name}} that no variable declares.
+  it("declares each {{name}} written in the command as a required string variable", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Restart");
+    fireEvent.change(screen.getByRole("textbox", { name: "Command" }), { target: { value: "systemctl restart {{unit}} && systemctl status {{unit}}" } });
+    await userEvent.click(screen.getByRole("button", { name: "Save snippet" }));
+
+    expect(mocks.create).toHaveBeenCalledWith({
+      name: "Restart", command: "systemctl restart {{unit}} && systemctl status {{unit}}", description: "",
+      variables: [{ name: "unit", type: "string", required: true }],
+    });
+  });
+
+  it("keeps the typed name and command and says why when the engine refuses the snippet", async () => {
+    mocks.create.mockRejectedValue(new ApiError("invalid_snippet", 400, null));
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="deploy {{" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Snippet name" }), "Deploy");
+    await userEvent.click(screen.getByRole("button", { name: "Save snippet" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The snippet or its variables have values that cannot be used.");
+    expect(screen.getByRole("textbox", { name: "Snippet name" })).toHaveValue("Deploy");
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("deploy {{");
+  });
+
+  it("puts the typed snippet away when adding is cancelled, and starts from the selection again", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} initialCommand="uptime" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Command" }), " -p");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("textbox", { name: "Command" })).not.toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+    expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("uptime");
+  });
+
+  it("opens the chosen snippet in Snippets, where its description and variables are edited, and closes the panel", async () => {
+    const onOpenSnippet = vi.fn();
+    const onClose = vi.fn();
+    render(<LanguageProvider><TerminalQuickCommands session={session} onOpenSnippet={onOpenSnippet} onClose={onClose} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Edit in Snippets" }));
+
+    expect(onOpenSnippet).toHaveBeenCalledExactlyOnceWith("one");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("offers no way to Snippets where the screen cannot open it", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+
+    expect(screen.queryByRole("button", { name: "Edit in Snippets" })).not.toBeInTheDocument();
   });
 });

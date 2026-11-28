@@ -343,6 +343,11 @@ export function App({
     closeNavigation();
     navigateLocation(connectionLocation({ path: identity.path, alias: identity.alias, panel: "Sshc", advanced: "Settings" }));
   }, [runTargets, closeNavigation, navigateLocation]);
+  // openSnippet は、Snippets の画面でスニペットを開く。コマンドパレットと、ターミナルのクイックコマンドが使う。
+  const openSnippet = useCallback(
+    (id: string) => navigateLocation(`${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`),
+    [navigateLocation],
+  );
   const chooseRunTargetHere = useCallback(
     (alias: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, alias),
     [runTargets, runTargetLink, showTerminalArea],
@@ -605,6 +610,7 @@ export function App({
                       runTargetLink={runTargetLink}
                       onOSC52Change={changeOSC52}
                       onOpenRemotePath={handoffs.openRemotePath}
+                      onOpenSnippet={openSnippet}
                       onOpenNavigation={navigationPinned ? undefined : () => setNavigationOpen(true)}
                       onOpenVault={openVault}
                     />
@@ -721,11 +727,7 @@ export function App({
             }
             onOpenFile={(path) => handoffs.openFile(path, 1)}
             onNavigate={navigate}
-            onOpenSnippet={(id) =>
-              navigateLocation(
-                `${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`,
-              )
-            }
+            onOpenSnippet={openSnippet}
             onOpenSession={showSession}
           />
         ) : null}

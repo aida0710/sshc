@@ -25,7 +25,12 @@ vi.mock("../ui/saveFile", () => ({
   },
 }));
 vi.mock("./TerminalQuickCommands", () => ({
-  TerminalQuickCommands: () => <div role="dialog" aria-label="Quick Commands panel">Server-backed commands</div>,
+  TerminalQuickCommands: ({ onOpenSnippet }: { onOpenSnippet?: (id: string) => void }) => (
+    <div role="dialog" aria-label="Quick Commands panel">
+      Server-backed commands
+      {onOpenSnippet === undefined ? null : <button type="button" onClick={() => onOpenSnippet("status")}>Edit in Snippets</button>}
+    </div>
+  ),
 }));
 
 // keyBarLayout is the key bar in force; a test may choose one without some keys.
@@ -379,6 +384,18 @@ describe("TerminalView", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Quick Commands" }));
     expect(screen.getByRole("dialog", { name: "Quick Commands panel" })).toBeVisible();
     expect(streams[0]?.stream.send).not.toHaveBeenCalled();
+  });
+
+  it("gives Quick Commands the way to open a snippet in Snippets", async () => {
+    const onOpenSnippet = vi.fn();
+    render(<TerminalView session={session} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} onOpenSnippet={onOpenSnippet} />);
+    await waitFor(() => expect(streams).toHaveLength(1));
+
+    await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Quick Commands" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit in Snippets" }));
+
+    expect(onOpenSnippet).toHaveBeenCalledExactlyOnceWith("status");
   });
 
   it("keeps only search and overflow in the terminal header", () => {

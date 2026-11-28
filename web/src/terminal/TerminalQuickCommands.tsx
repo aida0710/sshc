@@ -6,6 +6,7 @@ import { useTranslate } from "../i18n/context";
 import type { Snippet } from "../snippets/api";
 import { useEngineApis } from "../shell/engineApis";
 import { commandSnippets } from "../snippets/snippetKind";
+import { variablesFor } from "../snippets/snippetVariables";
 import { clipboard } from "../ui/clipboard";
 import { terminalCommandApi, type TerminalCommandApi, type TerminalCommandPreview, type TerminalCommandRequest } from "./commands/commandApi";
 import { describeTerminalCommandFailure, terminalCommandProblemText } from "./commands/terminalCommandProblem";
@@ -14,6 +15,7 @@ import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { SnippetVariableInputs } from "../snippets/SnippetVariableInputs";
 import { Button, Notice } from "../ui/surface";
 import { codeBlock, control, hintText } from "../ui/form";
+import { QuickCommandSnippetForm } from "./QuickCommandSnippetForm";
 import { IconButton } from "../ui/IconButton";
 import { PanelState } from "../ui/PanelState";
 
@@ -27,6 +29,7 @@ export function TerminalQuickCommands({
   session,
   onClose,
   onCopied,
+  onOpenSnippet,
   initialCommand = "",
   returnFocusRef,
   api = terminalCommandApi,
@@ -37,6 +40,9 @@ export function TerminalQuickCommands({
   onClose: () => void;
   // コピーは画面に何も起きないので、閉じたあとに呼び手が「コピーしました」を出す。
   onCopied: () => void;
+  // onOpenSnippet は、スニペットを Snippets の画面で開く。説明と変数の型は、そこで変える。
+  onOpenSnippet?: ((id: string) => void) | undefined;
+  // initialCommand は、パネルを開いたときにターミナルで選んでいた文字である。新しいスニペットのコマンドは、ここから始める。
   initialCommand?: string;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
@@ -53,9 +59,8 @@ export function TerminalQuickCommands({
   const [running, setRunning] = useState<"save" | "insertSnippet" | "prepare" | "copy" | "insert" | "run" | null>(null);
   const busy = loading || running !== null;
   const [problem, setProblem] = useState("");
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [saveName, setSaveName] = useState("");
-  const [terminalSelectionSaved, setTerminalSelectionSaved] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [snippetSaved, setSnippetSaved] = useState(false);
   const selected = useMemo(
     () => snippets.find((snippet) => snippet.id === selectedId) ?? null,
     [selectedId, snippets],
@@ -102,10 +107,10 @@ export function TerminalQuickCommands({
     setProblem("");
   }
 
-  async function saveSelection() {
-    const name = saveName.trim();
-    const command = initialCommand;
-    if (name === "" || command.trim() === "" || busy) return;
+  // コマンドに書いた {{name}} は、必須の文字列の変数として定義する。sshcエンジンは、定義に無い変数のある
+  // コマンドを断る。型を変えるのは Snippets の画面で行う。
+  async function addSnippet({ name, command }: { name: string; command: string }) {
+    if (busy) return;
     setRunning("save");
     setProblem("");
     try {
@@ -113,13 +118,13 @@ export function TerminalQuickCommands({
         name,
         command,
         description: "",
-        variables: [],
+        variables: variablesFor(command, []),
       });
       setSnippets((current) => [saved, ...current]);
       setSelectedId(saved.id);
-      setSaveOpen(false);
-      setSaveName("");
-      setTerminalSelectionSaved(true);
+      invalidate({});
+      setAdding(false);
+      setSnippetSaved(true);
     } catch (error) {
       setProblem(describeSnippetFailure(t, error));
     } finally {
@@ -302,35 +307,23 @@ export function TerminalQuickCommands({
         </IconButton>
       </div>
       {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
-      {terminalSelectionSaved ? (
+      {snippetSaved ? (
         <Notice compact>{t("terminal.quickCommandSaved")}</Notice>
       ) : null}
-      {initialCommand.trim() === "" ? null : saveOpen ? (
-        <div className="grid gap-2 rounded-md border border-line p-2">
-          <label className="text-xs text-ink-muted">
-            {t("terminal.quickCommandName")}
-            <input
-              autoFocus
-              value={saveName}
-              onChange={(event) => setSaveName(event.target.value)}
-              className={`mt-1 block ${control}`}
-            />
-          </label>
-          <pre className={`max-h-24 whitespace-pre-wrap ${codeBlock}`}>
-            {initialCommand}
-          </pre>
-          <div className="flex gap-2">
-            <Button kind="primary" busy={running === "save"} busyLabel={t("busy.saving")} disabled={busy || saveName.trim() === ""} onClick={() => void saveSelection()}>
-              {t("terminal.quickCommandSave")}
-            </Button>
-            <Button onClick={() => setSaveOpen(false)}>
-              {t("snippets.cancel")}
-            </Button>
-          </div>
-        </div>
+      {adding ? (
+        <QuickCommandSnippetForm
+          initialCommand={initialCommand}
+          saving={running === "save"}
+          disabled={busy}
+          onSave={(snippet) => void addSnippet(snippet)}
+          onCancel={() => setAdding(false)}
+        />
       ) : (
-        <Button className="self-start" onClick={() => setSaveOpen(true)}>
-          {t("terminal.quickCommandSaveSelection")}
+        <Button className="self-start" onClick={() => {
+          setSnippetSaved(false);
+          setAdding(true);
+        }}>
+          {t("snippets.new")}
         </Button>
       )}
       {busy && snippets.length === 0 ? (
@@ -359,6 +352,14 @@ export function TerminalQuickCommands({
           {selected?.description ? (
             <p className={hintText}>{selected.description}</p>
           ) : null}
+          {selected === null || onOpenSnippet === undefined ? null : (
+            <Button small className="self-start" onClick={() => {
+              onOpenSnippet(selected.id);
+              onClose();
+            }}>
+              {t("terminal.quickCommandEditInSnippets")}
+            </Button>
+          )}
           {selected === null ? null : (
             <SnippetVariableInputs
               variables={selected.variables}
