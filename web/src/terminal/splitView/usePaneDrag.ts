@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { sessionDragMimeType } from "../sessionDrag";
+import { paneDragMimeType, sessionDragMimeType } from "../sessionDrag";
 import { holdSession } from "../useHeldSession";
 import { nearestPaneEdge, paneDropZone } from "./geometry";
 import { maximumSplitViewPanes, paneSessionIds, type PaneEdge } from "./layout";
@@ -8,7 +8,7 @@ import { maximumSplitGroups } from "./splitGroups";
 
 // ペインの見出しをつかんで、ほかのペインの中央へ落とすと入れ替え、端の近くへ落とすとその側へ移す。
 // サイドバーのセッションの行は、いちばん近い端の側へ分割する。
-const paneDragMimeType = "application/x-sshc-split-view-pane";
+
 type DropTarget = { sessionId: string; edge: PaneEdge | null };
 
 // PaneMove は、動かしているペインと、その動かし方である。drag は見出しをつかんでいる間、pick は［ペインを移動］で

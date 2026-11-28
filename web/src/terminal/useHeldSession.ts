@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 // HeldSession は、ドラッグでつかんでいるセッションである。fromSplit は、分割表示（ペインの見出しか、サイドバーの
 // Split views の行）からつかんだかである。サイドバーへ落としたときに分割表示から外すのは、そこからつかんだものに限る。
-// ワークスペースの行からつかんだものは、並べ替えているだけなので外さない。
+// ワークスペースの一覧にあるセッションの行からつかんだものは、並べ替えるか別のワークスペースへ移すだけなので外さない。
 export type HeldSession = { sessionId: string; fromSplit: boolean };
 
 // ドラッグの間、落とす先は dataTransfer の中身を読めない（読めるのは落としたときだけである）。落とせるかどうかは

@@ -8,7 +8,7 @@ import { exitedAbnormally, sessionStateText, sessionStatusTone } from "./session
 import type { StreamLink } from "./streamLink";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
-import type { PaneDragHandlers } from "./splitView/paneControls";
+import type { HeaderDragHandlers } from "./splitView/paneControls";
 
 // detailSize は、見出しの名前の後ろに並べる行き先と札の大きさである。残りの幅に全文が入らなければ「…」で縮むが、
 // 112px（basis-28）より狭くはしない。112px（それより短いものは全文の幅）も残らなければ、次の行へ折り返して隠れる。
@@ -23,16 +23,16 @@ const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
 // 上のバーになる（ナビゲーションを開くボタン、名前と行き先、右側の操作）。右側の操作は children で受け取る。
-export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, paneDrag, children }: {
+export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, headerDrag, children }: {
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
   // vpnProfile は、この接続が通るVPN経路の名前である。空なら通らない。
   vpnProfile: string;
   onOpenNavigation: (() => void) | undefined;
-  // paneDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
+  // headerDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
   // 右のボタンからは動かせない。
-  paneDrag: PaneDragHandlers | undefined;
+  headerDrag: HeaderDragHandlers | undefined;
   children: ReactNode;
 }) {
   const t = useTranslate();
@@ -52,8 +52,8 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
           <Icon name="menu" className="size-5" />
         </IconButton>
       ) : null}
-      <div className={`min-w-0 flex-1 ${paneDrag === undefined ? "" : "cursor-grab"}`}
-        {...(paneDrag === undefined ? {} : { draggable: true, onDragStart: paneDrag.onDragStart, onDragEnd: paneDrag.onDragEnd })}>
+      <div className={`min-w-0 flex-1 ${headerDrag === undefined ? "" : "cursor-grab"}`}
+        {...(headerDrag === undefined ? {} : { draggable: true, onDragStart: headerDrag.onDragStart, onDragEnd: headerDrag.onDragEnd })}>
         <div className="flex min-w-0 items-center">
           <span
             aria-hidden="true"

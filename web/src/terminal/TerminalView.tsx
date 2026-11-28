@@ -67,7 +67,7 @@ import { useReducedMotion } from "../theme/motionContext";
 import { ToastMessage } from "../ui/ToastMessage";
 import { toastVisibleMs } from "../ui/ToastProvider";
 import type { PaneEdge } from "./splitView/layout";
-import type { PaneDragHandlers, SplitPaneControls } from "./splitView/paneControls";
+import type { HeaderDragHandlers, SplitPaneControls } from "./splitView/paneControls";
 import { PaneToolbar } from "./splitView/PaneToolbar";
 import { isTypingElsewhere, isTypingOutsideTerminals } from "./terminalFocus";
 import { IconButton } from "../ui/IconButton";
@@ -84,7 +84,7 @@ type TerminalViewProps = {
   // splitPane は、分割表示に並んだペインとしての操作である。ペインが1つのときとモバイル幅では無い。
   splitPane?: SplitPaneControls | undefined;
   // headerDrag は、見出しの名前をつかんで、このセッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
-  headerDrag?: PaneDragHandlers | undefined;
+  headerDrag?: HeaderDragHandlers | undefined;
   onSplit?: (edge: PaneEdge) => void;
   // onRemoveFromSplit は、このセッションを、出ている分割から外す。
   onRemoveFromSplit?: () => void;
@@ -570,7 +570,7 @@ export function TerminalView({
 
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
-      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} paneDrag={headerDrag}>
+      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>

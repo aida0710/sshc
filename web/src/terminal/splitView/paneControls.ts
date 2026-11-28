@@ -4,8 +4,8 @@ import type { DragEvent } from "react";
 // other はほかのペイン（このペインで［ここと入れ替える］を選ぶと入れ替わる）、null は選んでいない。
 export type MovingPane = "this" | "other" | null;
 
-// PaneDragHandlers は、見出しをつかんでペインを動かす操作の始まりと終わりである（usePaneDrag の begin と clear）。
-export type PaneDragHandlers = {
+// HeaderDragHandlers は、見出しの名前をつかんでセッションを動かす操作の始まりと終わりである。
+export type HeaderDragHandlers = {
   onDragStart: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 };
@@ -18,7 +18,7 @@ export type PaneRendering = {
   // サイドバーのワークスペースへ動かせるので、セッションを1つだけ出しているときにもある。集中表示の間は、落とす先の
   // ペインが見えないので無い。タッチで使う設定でも無い。見出しの名前は、長押しやなぞりで文字を選べるようにしておく
   // （動かすのは［…］から）。モバイル幅と、ペインの後ろに隠して持っているターミナルにも無い。
-  headerDrag: PaneDragHandlers | undefined;
+  headerDrag: HeaderDragHandlers | undefined;
   // inPane は、セッションが画面に並べるペインの1つかである。ペインの後ろに隠して持っているものでは false
   // （Terminal の画面そのものが出ているかは問わない）。
   inPane: boolean;

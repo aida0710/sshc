@@ -4,11 +4,11 @@ import { useHeldSession } from "../useHeldSession";
 import type { SplitViewController } from "./useSplitView";
 
 // useSplitReleaseDrop は、サイドバーを、分割表示からつかんだセッションを分割表示から外す落とし先にする。
-// 外すのは、ペインの見出しか Split views の行からつかんだ、分割表示の中のセッションだけである。ワークスペースの行は
-// 並べ替えのためにつかむので、落としても分割表示に残す。Split views の一覧の上は、つかんだ場所へ戻しただけなので
-// 受け取らない。
+// 外すのは、ペインの見出しか Split views の行からつかんだ、分割表示の中のセッションだけである。ワークスペースの
+// 一覧にあるセッションの行は、並べ替えるか別のワークスペースへ移すためにつかむので、落としても分割表示に残す。
+// Split views の一覧の上は、つかんだ場所へ戻しただけなので受け取らない。
 //
-// 落とした場所がワークスペースの行やセッションの並びなら、そこも自分の drop を受け取って、セッションを移す。
+// 落とした場所がワークスペースの見出しの行やセッションの並びなら、そこも自分の drop を受け取って、セッションを移す。
 // そのため、ここは drop をキャプチャの段階で受け、止めずに先へ通す。
 export function useSplitReleaseDrop(splitView: Pick<SplitViewController, "groupBySession" | "removeFromSplit">) {
   const held = useHeldSession();

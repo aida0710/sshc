@@ -9,7 +9,7 @@ import { splitViewGeometry } from "./geometry";
 import { maximumSplitViewPanes, type PaneEdge } from "./layout";
 import { maximumSplitGroups } from "./splitGroups";
 import { splitRoomRefusalKey } from "./splitRoomRefusal";
-import type { PaneDragHandlers, PaneRendering, SplitPaneControls } from "./paneControls";
+import type { HeaderDragHandlers, PaneRendering, SplitPaneControls } from "./paneControls";
 import { useRetainedSessions } from "./retainedSessions";
 import { usePaneDrag } from "./usePaneDrag";
 import type { SplitViewController } from "./useSplitView";
@@ -44,6 +44,8 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
   const pickedSession = drag.picked === null ? undefined : sessionById.get(drag.picked);
   // endHeaderDrag は、見出しをつかんだドラッグの終わりである。名前の文字は押してもフォーカスを取らず、離しても
   // クリックにならないので、見出しのクリックと同じく、キーボードをそのペインのターミナルへ渡す。
+  // サイドバーへ落として分割表示から外したセッションは、ペインでなくなった時点で見出しのドラッグを持たないので、
+  // ここへは来ない。外したセッションを選び直さず、残りのペインを出し続ける。
   function endHeaderDrag(sessionId: string) {
     drag.clear();
     selectSession(sessionId);
@@ -118,7 +120,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
               },
               onRemove: () => splitView.removeFromSplit(sessionId),
             } : undefined;
-            const headerDrag: PaneDragHandlers | undefined = kept || compact || state.focusMode || touchTerminal ? undefined
+            const headerDrag: HeaderDragHandlers | undefined = kept || compact || state.focusMode || touchTerminal ? undefined
               : { onDragStart: (event) => drag.begin(event, sessionId), onDragEnd: () => endHeaderDrag(sessionId) };
             return (
               <div key={sessionId} data-split-view-pane={kept || behind ? undefined : sessionId} data-split-view-kept={kept || behind ? sessionId : undefined}

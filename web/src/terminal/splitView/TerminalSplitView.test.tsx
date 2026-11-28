@@ -1,12 +1,12 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../../api/terminalSessions";
-import { sessionDragMimeType } from "../sessionDrag";
+import { mobileViewportQuery } from "../../ui/useMediaQuery";
+import { paneDragMimeType, sessionDragMimeType } from "../sessionDrag";
+import { touchFirstQuery } from "../touchMode";
 import { holdSession, useHeldSession } from "../useHeldSession";
 import { TerminalSplitView } from "./TerminalSplitView";
 import { useSplitView, type SplitViewController } from "./useSplitView";
-
-const paneDragMimeType = "application/x-sshc-split-view-pane";
 
 const sessions: TerminalSession[] = ["pelican", "dunlin"].map((id) => ({
   id, title: id, kind: "shell", workspaceId: "default", state: "connected", problem: "", startedAt: "2026-11-29T00:00:00Z",
@@ -44,6 +44,13 @@ function dragData() {
   };
 }
 
+// showScreenMatching は、ブラウザに、query に当てはまる画面だと答えさせる。
+function showScreenMatching(matching: string) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === matching, media: query, addEventListener: () => {}, removeEventListener: () => {},
+  }));
+}
+
 function pane(sessionId: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(`[data-split-view-pane="${sessionId}"]`);
   if (element === null) throw new Error(`no pane for ${sessionId}`);
@@ -51,7 +58,10 @@ function pane(sessionId: string): HTMLElement {
 }
 
 describe("dragging a terminal by its header", () => {
-  afterEach(() => act(() => holdSession(null)));
+  afterEach(() => {
+    act(() => holdSession(null));
+    vi.unstubAllGlobals();
+  });
 
   it("carries a split pane as a session for the sidebar and as a pane for the other panes, held as taken from the split", () => {
     renderPanes({ split: true });
@@ -75,13 +85,42 @@ describe("dragging a terminal by its header", () => {
     expect(held.result.current).toEqual({ sessionId: "pelican", fromSplit: false });
   });
 
-  it("offers no place to drop on the pane whose own header is dragged", () => {
+  it("offers the other pane as a place to drop, and not the pane whose own header is dragged", () => {
+    renderPanes({ split: true });
+    const dataTransfer = dragData();
+    fireEvent.dragStart(screen.getByText("pelican"), { dataTransfer });
+
+    expect(fireEvent.dragOver(pane("pelican"), { dataTransfer })).toBe(true);
+    expect(document.querySelector("[data-pane-drop-preview]")).toBeNull();
+    expect(fireEvent.dragOver(pane("dunlin"), { dataTransfer })).toBe(false);
+    expect(pane("dunlin").querySelector("[data-pane-drop-preview]")).not.toBeNull();
+  });
+
+  it("changes nothing when a terminal shown alone is dropped on itself", () => {
     renderPanes({ split: false });
     const dataTransfer = dragData();
     fireEvent.dragStart(screen.getByText("pelican"), { dataTransfer });
 
     expect(fireEvent.dragOver(pane("pelican"), { dataTransfer })).toBe(true);
     expect(document.querySelector("[data-pane-drop-preview]")).toBeNull();
+    fireEvent.drop(pane("pelican"), { dataTransfer });
+
+    expect(document.querySelectorAll("[data-split-view-pane]")).toHaveLength(1);
+    expect(splitView.groups).toHaveLength(0);
+  });
+
+  it("leaves the header's name to be selected, not dragged, at a phone's width", () => {
+    showScreenMatching(mobileViewportQuery);
+    renderPanes({ split: false });
+
+    expect(screen.getByText("pelican")).toHaveAttribute("draggable", "false");
+  });
+
+  it("leaves the header's name to be selected, not dragged, while terminals are used by touch", () => {
+    showScreenMatching(touchFirstQuery);
+    renderPanes({ split: false });
+
+    expect(screen.getByText("pelican")).toHaveAttribute("draggable", "false");
   });
 
   it("lets go of the session when the drag ends", () => {
