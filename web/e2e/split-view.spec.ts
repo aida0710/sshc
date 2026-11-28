@@ -324,6 +324,87 @@ test("moves a pane beside another pane's edge by its header or its row under Spl
   expect((await logs.boundingBox())!.y).toBe((await build.boundingBox())!.y);
 });
 
+// createWorkspace は、サイドバーにワークスペースを作り、その行（名前とセッションの数）を返す。
+async function createWorkspace(page: Page, name: string): Promise<Locator> {
+  const navigation = page.getByRole("navigation", { name: "Primary" });
+  await navigation.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByRole("textbox", { name: "Workspace name" }).fill(name);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  return navigation.getByRole("button", { name: new RegExp(`^${name}`) });
+}
+
+test("takes a pane out of its split when its header is dropped on the sidebar, and goes on showing the other pane", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const one = await openNamedShell(page, "Build");
+  const two = await openNamedShell(page, "Logs");
+  await splitWithMenu(page, "Build");
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
+  const navigation = page.getByRole("navigation", { name: "Primary" });
+  const hint = navigation.getByText("Drop here to remove it from the split view.");
+  await expect(hint).toHaveCount(0);
+
+  // The sidebar says what a drop does only while a session of a split is held over the page.
+  await pane(page, one).getByText("Build", { exact: true }).hover();
+  await page.mouse.down();
+  const target = (await navigation.getByRole("button", { name: "New session", exact: true }).boundingBox())!;
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await expect(hint).toBeVisible();
+  await page.mouse.up();
+
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
+  await expect(pane(page, two)).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await expect(navigation.getByRole("list", { name: "Split views" })).toHaveCount(0);
+  // Neither session was closed, and neither row is left looking like a place to drop.
+  await expect(sessionRow(page, "Build")).toHaveCount(1);
+  await expect(sessionRow(page, "Logs")).toHaveCount(1);
+  await expect(navigation.locator("[data-split-release-target]")).toHaveCount(0);
+});
+
+test("moves a session to the workspace its pane's header is dropped on, and out of the split", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const one = await openNamedShell(page, "Build");
+  const two = await openNamedShell(page, "Logs");
+  const workspace = await createWorkspace(page, "Monitoring");
+  await splitWithMenu(page, "Build");
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
+
+  await pane(page, one).getByText("Build", { exact: true }).dragTo(workspace);
+
+  await expect(workspace).toContainText("1");
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
+  await expect(pane(page, two)).toBeVisible();
+});
+
+test("moves a terminal shown alone to the workspace its header is dropped on", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const one = await openNamedShell(page, "Build");
+  const workspace = await createWorkspace(page, "Monitoring");
+  await expect(workspace).toContainText("0");
+
+  await pane(page, one).getByText("Build", { exact: true }).dragTo(workspace);
+
+  await expect(workspace).toContainText("1");
+  await expect(pane(page, one)).toBeVisible();
+});
+
+test("takes a session out of its split when its row under Split views is dropped on the workspaces, but not when it is put back on Split views", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openNamedShell(page, "Build");
+  const two = await openNamedShell(page, "Logs");
+  await splitWithMenu(page, "Build");
+  const navigation = page.getByRole("navigation", { name: "Primary" });
+  const member = page.getByRole("list", { name: "Sessions in Split 1" }).getByRole("listitem").filter({ hasText: "Build" });
+
+  await member.dragTo(navigation.getByRole("button", { name: "Split 1", exact: true }));
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
+
+  await member.dragTo(navigation.getByRole("button", { name: "New session", exact: true }));
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
+  await expect(pane(page, two)).toBeVisible();
+  await expect(sessionRow(page, "Build")).toHaveCount(1);
+});
+
 test("shows only Find, the menu and the remove button in a pane's header, the last two side by side", async ({ page, installation }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApplication(page, installation);

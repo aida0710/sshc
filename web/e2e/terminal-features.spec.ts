@@ -274,3 +274,29 @@ test("draws no bright line beside the scrollbar", async ({ page, installation })
   });
   await expect.poll(paintedPixels).toBe(0);
 });
+
+test("adds a snippet with a variable from Quick Commands, and opens it in Snippets to edit", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  const terminal = page.locator("[data-split-view-pane]");
+  await expect(terminal).toHaveCount(1);
+  await terminal.getByRole("button", { name: "More terminal actions" }).click();
+  await page.getByRole("menuitem", { name: "Quick Commands", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Quick Commands" });
+
+  // Nothing is selected in the terminal, so the command starts empty and is typed here.
+  await panel.getByRole("button", { name: "Add snippet", exact: true }).click();
+  await expect(panel.getByRole("textbox", { name: "Command" })).toHaveValue("");
+  await panel.getByRole("textbox", { name: "Snippet name" }).fill("Restart unit");
+  await panel.getByRole("textbox", { name: "Command" }).fill("systemctl restart {{unit}}");
+  await panel.getByRole("button", { name: "Save snippet", exact: true }).click();
+
+  // The engine took the command, which it refuses when {{unit}} is not declared as a variable.
+  await expect(panel.getByText("Snippet saved.")).toBeVisible();
+  await expect(panel.getByRole("combobox", { name: "Saved snippet" }).locator("option:checked")).toHaveText("Restart unit");
+
+  await panel.getByRole("button", { name: "Edit in Snippets", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Restart unit");
+  await expect(page.getByRole("textbox", { name: "Command", exact: true })).toHaveValue("systemctl restart {{unit}}");
+});
