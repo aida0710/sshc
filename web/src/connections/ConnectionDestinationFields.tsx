@@ -43,7 +43,7 @@ function sourceTitle(state: BasicFieldState, t: Translate): string {
 }
 
 // destinationProblem は、欄の問題の文。書き方が込み入っていて編集できない欄は、誤りではないので注意（琥珀）にする。
-function destinationProblem(t: Translate, name: DestinationName, entry: DestinationEntry, id: string): FieldProblem {
+function destinationProblem(t: Translate, { name, entry, id }: { name: DestinationName; entry: DestinationEntry; id: string }): FieldProblem {
   const complex = entry.draft.state.origin === "complex";
   return {
     id,
@@ -122,9 +122,9 @@ export function ConnectionDestinationFields({ hostName, user, port }: Record<Des
   const t = useTranslate();
   const problemIds = { hostName: useId(), user: useId(), port: useId() };
   const problems = {
-    hostName: destinationProblem(t, "hostName", hostName, problemIds.hostName),
-    user: destinationProblem(t, "user", user, problemIds.user),
-    port: destinationProblem(t, "port", port, problemIds.port),
+    hostName: destinationProblem(t, { name: "hostName", entry: hostName, id: problemIds.hostName }),
+    user: destinationProblem(t, { name: "user", entry: user, id: problemIds.user }),
+    port: destinationProblem(t, { name: "port", entry: port, id: problemIds.port }),
   };
   return (
     <div>

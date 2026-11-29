@@ -154,7 +154,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
 
   async function previewWith(choice?: "local" | "remote", historyKey?: string) {
     pull.prepare(choice, historyKey);
-    await run(() => api.pullSnapshot(false, choice, historyKey), {
+    await run(() => api.pullSnapshot({ apply: false, resolve: choice, historyKey }), {
       apply: (next) => {
         pull.show(next);
         setResultView({ kind: "preview", result: next });
@@ -171,7 +171,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
 
   async function previewCurrentRemoteHead() {
     pull.prepareRemoteHead();
-    await run(() => api.pullSnapshot(false, "remote", undefined, undefined, true), {
+    await run(() => api.pullSnapshot({ apply: false, resolve: "remote", acceptRemoteHead: true }), {
       apply: (next) => {
         pull.show(next);
         setResultView({ kind: "preview", result: next });
@@ -474,15 +474,13 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           onApply={() =>
             run(
               () =>
-                previewAcceptRemoteHead
-                  ? api.pullSnapshot(
-                      true,
-                      resolve,
-                      previewHistoryKey,
-                      preview,
-                      true,
-                    )
-                  : api.pullSnapshot(true, resolve, previewHistoryKey, preview),
+                api.pullSnapshot({
+                  apply: true,
+                  resolve,
+                  historyKey: previewHistoryKey,
+                  expected: preview,
+                  ...(previewAcceptRemoteHead ? { acceptRemoteHead: true } : {}),
+                }),
               {
                 apply: (next) => {
                 pull.replace(next);

@@ -101,7 +101,8 @@ function buttonNames(panel: HTMLElement): string[] {
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("TerminalScreen while the run target refuses its session list", () => {
-  it.each([
+  // it.each は表の行を位置引数に分けて渡し、4列の表では引数が4つになる。行を1つの引数で受け取る it.for にする。
+  it.for([
     ["remote_engine_unreachable", undefined, "Could not connect to r100",
       "The remote sshc engine cannot be reached. Reconnect, or switch back to localhost."],
     ["remote_engine_not_running", undefined, "The sshc engine on r100 is not running", "Run one of these on that host:"],
@@ -112,7 +113,7 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     ["remote_engine_connect_failed", "host_key_revoked", "Could not connect to r100 over SSH",
       "The host key of r100 is marked as revoked, so sshc does not connect to it."],
     ["remote_engine_connect_failed", undefined, "Could not connect to r100 over SSH", null],
-  ] as const)("shows %s (%s) with its heading, reason and actions", async (code, reason, heading, text) => {
+  ] as const)("shows %s (%s) with its heading, reason and actions", async ([code, reason, heading, text]) => {
     const { panel } = await renderRefused(refusal(code, reason));
     expect(panel).toHaveAccessibleName(heading);
     expect(within(panel).getByRole("heading", { name: heading })).toBeInTheDocument();

@@ -14,7 +14,7 @@ test("shows the Include hierarchy and edits an included file", async ({ page, in
   await expect(codeFieldLines(editor)).toContainText('UnknownFutureDirective some "quoted value" 3');
 
   await appendCodeFieldText(editor, "Host printer\n\tHostName 198.51.100.30\n");
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
 
   const after = await installation.read("conf.d/10-home.conf");
   expect(after).toContain('UnknownFutureDirective some "quoted value" 3');
@@ -75,7 +75,7 @@ test("renames an included file and carries the Include that named it", async ({
   await page.getByRole("button", { name: "Actions for work/lon.conf" }).click();
   await page.getByRole("menuitem", { name: "Rename file" }).click();
   await page.getByLabel("New path").fill("work/london.conf");
-  expect(await clickAndAwait(page, "Rename", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Rename", { path: "/api/v1/config/save" })).toBe(200);
 
   expect(await installation.read("work/london.conf")).toBe("Host lon\n\tHostName 198.51.100.7\n");
   const entry = await installation.read("config");
@@ -105,7 +105,7 @@ test("deletes a file after a confirmation and offers it back in History", async 
 
   await page.getByRole("button", { name: "Actions for work/lon.conf" }).click();
   await page.getByRole("menuitem", { name: "Delete file" }).click();
-  expect(await clickAndAwait(page, "Delete it", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Delete it", { path: "/api/v1/config/save" })).toBe(200);
 
   await expect
     .poll(async () => {
@@ -135,15 +135,15 @@ test("makes a directory and removes it", async ({ page, installation }) => {
 
   await chooseAction("Create directory");
   await path.fill("conf.d/eu");
-  expect(await clickAndAwait(page, "Create", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Create", { path: "/api/v1/config/save" })).toBe(200);
   await expect(path).toBeHidden();
 
   await chooseAction("Delete directory");
   await path.fill("conf.d/eu");
-  expect(await clickAndAwait(page, "Delete", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Delete", { path: "/api/v1/config/save" })).toBe(200);
 
   await chooseAction("Delete directory");
   await path.fill("conf.d/eu");
-  expect(await clickAndAwait(page, "Delete", "/api/v1/config/save")).toBe(404);
+  expect(await clickAndAwait(page, "Delete", { path: "/api/v1/config/save" })).toBe(404);
   await expect(pageAlert(page)).toBeVisible();
 });

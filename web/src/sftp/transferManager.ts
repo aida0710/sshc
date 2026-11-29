@@ -199,7 +199,7 @@ export class SFTPTransferManager {
     return batchId;
   }
 
-  async addDownload(alias: string, remotePath: string, kind: TransferKind, totalBytes: number): Promise<string> {
+  async addDownload({ alias, remotePath, kind, totalBytes }: { alias: string; remotePath: string; kind: TransferKind; totalBytes: number }): Promise<string> {
     if (this.jobs.length + this.reservedUploads() >= maxTransferJobs) throw new Error("sftp_transfer_limit");
     const id = newIdentifier();
     const name = baseName(remotePath);
@@ -484,21 +484,25 @@ export class SFTPTransferManager {
         job = this.ledger.find(id)!;
       }
       if (!await this.prepareServer(job)) return;
-      job = this.ledger.find(id);
-      if (job === undefined || job.status !== "running") return;
-      while (true) {
-        try {
-          if (job.direction === "upload") await this.uploads.run(id, sourceFingerprint);
-          else await this.downloads.run(id);
-          return;
-        } catch (error) {
-          if (!await this.reconnectBrowserTransfer(id, error)) throw error;
-          job = this.ledger.find(id);
-          if (job === undefined || job.status !== "running") return;
-        }
-      }
+      await this.runWithReconnect(id, sourceFingerprint);
     } catch (error) {
       await this.settleFailure(id, error);
+    }
+  }
+
+  // runWithReconnect は、実行中の転送を最後まで流す。途中で切れて reconnectBrowserTransfer が接続し直したら、
+  // 流し直す。接続し直さない失敗は、run へそのまま投げる。
+  private async runWithReconnect(id: string, sourceFingerprint: string): Promise<void> {
+    while (true) {
+      const job = this.ledger.find(id);
+      if (job === undefined || job.status !== "running") return;
+      try {
+        if (job.direction === "upload") await this.uploads.run(id, sourceFingerprint);
+        else await this.downloads.run(id);
+        return;
+      } catch (error) {
+        if (!await this.reconnectBrowserTransfer(id, error)) throw error;
+      }
     }
   }
 

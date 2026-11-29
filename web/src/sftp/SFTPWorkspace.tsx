@@ -351,7 +351,7 @@ export function SFTPWorkspace({
       (visibleSplit && rightLocation?.alias !== localHostAlias)) return;
     const alias = aliases.includes(target.alias) ? target.alias : "";
     restoring.current.set(destination.id, { alias, path: "" });
-    setPanes((current) => relocateTab(current, destination.id, alias, ""));
+    setPanes((current) => relocateTab(current, destination.id, { alias, path: "" }));
     if (!compactViewport && leftPane !== null) setFocusedPaneId(leftPane.id);
   }, [target, leftPane, leftLocation, focusedLocation, rightLocation?.alias, visibleSplit, compactViewport, aliases]);
 
@@ -491,7 +491,7 @@ export function SFTPWorkspace({
                     {...(ownsTarget ? { onTargetHandled } : {})}
                     onLocationChange={(alias, path) => {
                       restoring.current.delete(tab.id);
-                      setPanes((current) => relocateTab(current, tab.id, alias, path));
+                      setPanes((current) => relocateTab(current, tab.id, { alias, path }));
                     }}
                     onSortChange={(sort) => setPanes((current) => resortTab(current, tab.id, sort))}
                   />

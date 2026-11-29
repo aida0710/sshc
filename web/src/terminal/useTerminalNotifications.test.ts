@@ -28,7 +28,7 @@ describe("useTerminalNotifications", () => {
     const open = vi.fn();
     const { result, rerender } = renderHook(
       ({ current, active }: { current: TerminalSession[]; active: string | null }) =>
-        useTerminalNotifications(current, active, translate, open),
+        useTerminalNotifications(current, { activeSessionId: active, t: translate, onOpenSession: open }),
       { initialProps: { current: [initial], active: null as string | null } },
     );
 
@@ -57,7 +57,7 @@ describe("useTerminalNotifications", () => {
       });
       const open = vi.fn();
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, null, translate, open),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: open }),
         { initialProps: { current: [] as TerminalSession[] } },
       );
       expect(open).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("useTerminalNotifications", () => {
       window.sshcAndroid = bridge;
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { result, rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, "one", translate, vi.fn()),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: "one", t: translate, onOpenSession: vi.fn() }),
         { initialProps: { current: [initial] } },
       );
 
@@ -99,7 +99,7 @@ describe("useTerminalNotifications", () => {
       const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { rerender } = renderHook(
         ({ current, active }: { current: TerminalSession[]; active: string | null }) =>
-          useTerminalNotifications(current, active, translate, vi.fn()),
+          useTerminalNotifications(current, { activeSessionId: active, t: translate, onOpenSession: vi.fn() }),
         { initialProps: { current: [initial], active: null as string | null } },
       );
       rerender({ current: [notified(1)], active: null });
@@ -117,7 +117,7 @@ describe("useTerminalNotifications", () => {
       window.sshcAndroid = bridge;
       vi.spyOn(document, "hasFocus").mockReturnValue(false);
       const { rerender } = renderHook(
-        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, null, translate, vi.fn()),
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: vi.fn() }),
         { initialProps: { current: [initial] } },
       );
       rerender({ current: [notified(1)] });

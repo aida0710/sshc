@@ -25,7 +25,7 @@ function createTerminalCommandApi(base: string): TerminalCommandApi {
     async dispatch(prepared, request, submit = true) {
       return validateOpenAPISchema<TerminalCommandDispatch>(
         "TerminalCommandDispatchResponse",
-        await postJSON<unknown>(`${base}/commands`, { ...request, submit, evidence: prepared.evidence }, prepared.actionToken),
+        await postJSON<unknown>(`${base}/commands`, { ...request, submit, evidence: prepared.evidence }, { actionToken: prepared.actionToken }),
       );
     },
   };

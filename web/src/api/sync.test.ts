@@ -169,7 +169,7 @@ describe("syncApi remote sync measurements", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(response)));
 
     await expect(
-      syncApi.pullSnapshot(true, undefined, undefined, response),
+      syncApi.pullSnapshot({ apply: true, expected: response }),
     ).resolves.toEqual(response);
   });
 
@@ -196,14 +196,14 @@ describe("syncApi remote sync measurements", () => {
       remoteRevision: "a".repeat(64),
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(response)));
-    await expect(syncApi.pullSnapshot(false)).resolves.toEqual(response);
+    await expect(syncApi.pullSnapshot({ apply: false })).resolves.toEqual(response);
 
     const invalid = {
       ...response,
       conflicts: [{ ...response.conflicts[0], localMode: "0644" }],
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(invalid)));
-    await expect(syncApi.pullSnapshot(false)).rejects.toThrow(
+    await expect(syncApi.pullSnapshot({ apply: false })).rejects.toThrow(
       "invalid_response",
     );
   });
@@ -225,7 +225,7 @@ describe("syncApi remote sync measurements", () => {
     vi.stubGlobal("fetch", fetcher);
 
     await expect(
-      syncApi.pullSnapshot(false, "remote", undefined, undefined, true),
+      syncApi.pullSnapshot({ apply: false, resolve: "remote", acceptRemoteHead: true }),
     ).resolves.toEqual(response);
     const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
     expect(sentJson(init)).toEqual({
@@ -315,7 +315,7 @@ describe("syncApi remote sync measurements", () => {
   ])("rejects malformed pull measurements %#", async (body) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(body)));
 
-    await expect(syncApi.pullSnapshot(false)).rejects.toThrow(
+    await expect(syncApi.pullSnapshot({ apply: false })).rejects.toThrow(
       "invalid_response",
     );
   });

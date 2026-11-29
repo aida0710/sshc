@@ -33,11 +33,14 @@ export function editGlobal(edits: SettingsEdits, field: string, change: Change<G
   return { ...edits, global: withChange(edits.global, field, change) };
 }
 
-export function editPreset(edits: SettingsEdits, id: string, field: string, change: Change<SettingsPreset>): SettingsEdits {
+// PartEdit は、id のプリセットかマシンの、field の項目の変更である。
+type PartEdit<T> = { id: string; field: string; change: Change<T> };
+
+export function editPreset(edits: SettingsEdits, { id, field, change }: PartEdit<SettingsPreset>): SettingsEdits {
   return { ...edits, presets: new Map(edits.presets).set(id, withChange(edits.presets.get(id), field, change)) };
 }
 
-export function editMachine(edits: SettingsEdits, id: string, field: string, change: Change<MachineSettings>): SettingsEdits {
+export function editMachine(edits: SettingsEdits, { id, field, change }: PartEdit<MachineSettings>): SettingsEdits {
   return { ...edits, machines: new Map(edits.machines).set(id, withChange(edits.machines.get(id), field, change)) };
 }
 

@@ -83,7 +83,7 @@ describe("useSFTPTextEditor", () => {
       readText: readsThenRereads(),
       saveText: vi.fn()
         .mockRejectedValueOnce(saveConflict)
-        .mockImplementationOnce(async (_alias: string, _path: string, contents: string) => notesFile(contents, "rev-10")),
+        .mockImplementationOnce(async ({ contents }: { contents: string }) => notesFile(contents, "rev-10")),
     };
     const { result } = await editorInConflict(source);
 
@@ -94,7 +94,7 @@ describe("useSFTPTextEditor", () => {
 
     await act(() => result.current.overwrite());
     expect(source.readText).toHaveBeenCalledTimes(2);
-    expect(source.saveText).toHaveBeenLastCalledWith("edge", "/remote/notes.txt", "hello\nmine", "rev-9");
+    expect(source.saveText).toHaveBeenLastCalledWith({ alias: "edge", remotePath: "/remote/notes.txt", contents: "hello\nmine", expectedRevision: "rev-9" });
     expect(result.current.confirmingOverwrite).toBe(false);
     expect(result.current.opened).toEqual(notesFile("hello\nmine", "rev-10"));
     expect(result.current.dirty).toBe(false);

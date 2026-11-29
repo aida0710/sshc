@@ -118,6 +118,26 @@ async function recoverSession(fetcher: typeof fetch): Promise<SessionState> {
   return adoptSession(recovered);
 }
 
+// renewSession は、このタブが保存した CSRF のトークンでセッションを更新する。断られたら保存したトークンを消して
+// null を返す。呼び出し側は、ブラウザの登録でセッションを取り戻す（recoverSession）。
+async function renewSession(fetcher: typeof fetch, csrfToken: string): Promise<SessionState | null> {
+  const renewed = await fetcher("/api/v1/session/renew", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-SSHC-CSRF": csrfToken },
+  });
+  if (!renewed.ok) {
+    clearSessionCSRF();
+    return null;
+  }
+  try {
+    return await adoptSession(renewed);
+  } catch (error) {
+    clearSessionCSRF();
+    throw error;
+  }
+}
+
 export async function bootstrapSession(
   location: Pick<Location, "hash" | "pathname" | "search">,
   history: Pick<History, "replaceState">,
@@ -128,23 +148,8 @@ export async function bootstrapSession(
 
   if (bootstrap === "") {
     const current = loadSessionCSRF();
-    if (current !== "") {
-      const renewed = await fetcher("/api/v1/session/renew", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-SSHC-CSRF": current },
-      });
-      if (renewed.ok) {
-        try {
-          return await adoptSession(renewed);
-        } catch (error) {
-          clearSessionCSRF();
-          throw error;
-        }
-      }
-      clearSessionCSRF();
-    }
-    return recoverSession(fetcher);
+    const renewed = current === "" ? null : await renewSession(fetcher, current);
+    return renewed ?? recoverSession(fetcher);
   }
 
   if (!isWellFormedToken(bootstrap)) {

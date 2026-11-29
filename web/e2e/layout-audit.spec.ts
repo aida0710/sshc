@@ -359,7 +359,7 @@ async function setTheme(page: Page, theme: "dark" | "light"): Promise<void> {
   await expect(page.getByRole("main")).toBeVisible();
 }
 
-async function signIn(page: Page, installation: { url: string }, size: WindowSize, theme: "dark" | "light"): Promise<void> {
+async function signIn(page: Page, installation: { url: string }, { size, theme }: { size: WindowSize; theme: "dark" | "light" }): Promise<void> {
   watchRequests(page);
   await answerAbout(page);
   await openApplication(page, installation);
@@ -379,7 +379,7 @@ for (const size of windowSizes) {
       await answerManyMachines(page);
       await answerWorstCaseScan(page);
       await answerInterruptedChange(page);
-      await signIn(page, installation, size, theme);
+      await signIn(page, installation, { size, theme });
       await addWorstCaseRecords(page);
       const walk = new Walk(page, `worst-${theme}`, size);
       await lookAtEveryPage(page, walk);
@@ -395,7 +395,7 @@ for (const size of windowSizes) {
       test.setTimeout(keptPicturesDirectory === undefined ? 180_000 : 400_000);
       await writeEmptyHome(installation);
       await answerManyMachines(page);
-      await signIn(page, installation, size, theme);
+      await signIn(page, installation, { size, theme });
       const walk = new Walk(page, `empty-${theme}`, size);
       await lookAtEveryPage(page, walk);
       await walk.finish();

@@ -385,16 +385,16 @@ export async function changeDisplayLanguage(
   await expect(page).toHaveURL(returnURL);
 }
 
+// clickAndAwait は、buttonName のボタンを押し、URL に path を含む method の要求の応答を待って、その状態コードを返す。
 export async function clickAndAwait(
   page: Page,
   buttonName: string,
-  pathFragment: string,
-  method = "POST",
+  { path, method = "POST" }: { path: string; method?: string },
 ): Promise<number> {
   const [response] = await Promise.all([
     page.waitForResponse(
       (candidate) =>
-        candidate.url().includes(pathFragment) &&
+        candidate.url().includes(path) &&
         candidate.request().method() === method,
     ),
     page.getByRole("button", { name: buttonName, exact: true }).click(),

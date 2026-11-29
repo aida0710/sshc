@@ -167,7 +167,7 @@ export function usePreviewZoom<Target extends HTMLElement>({ keepBottom = 0, dou
     if (measured === null) return;
     stopSpring();
     const point = at === undefined ? { x: 0, y: 0 } : { x: at.x - measured.centre.x, y: at.y - measured.centre.y };
-    commit(zoomedAround(restingZoom(drawn.current, measured.size), factor, point, measured.size));
+    commit(zoomedAround(restingZoom(drawn.current, measured.size), { factor, point }, measured.size));
   }, [commit, measure, stopSpring]);
 
   const fit = useCallback(() => {
@@ -268,7 +268,7 @@ export function usePreviewZoom<Target extends HTMLElement>({ keepBottom = 0, dou
     if (measured === null) return;
     const carried = finished.touch ? velocity : still;
     const pose = held.current;
-    const rest = restingZoom(freeMovedBy(pose, carried.x * momentumMilliseconds, carried.y * momentumMilliseconds), measured.size);
+    const rest = restingZoom(freeMovedBy(pose, { x: carried.x * momentumMilliseconds, y: carried.y * momentumMilliseconds }), measured.size);
     // Past an edge the picture moved slower than the finger, and leaves it at that speed.
     const follow = stretchedFollow(pose, measured.size);
     springTo(rest, { x: carried.x * follow.x, y: carried.y * follow.y }, { onRest: () => commit(rest) });
@@ -332,7 +332,7 @@ export function usePreviewZoom<Target extends HTMLElement>({ keepBottom = 0, dou
       dragged.current = true;
       capture(event);
       const middle = { x: (now.x + other.x) / 2 - measured.centre.x, y: (now.y + other.y) / 2 - measured.centre.y };
-      held.current = freeMovedBy(freeZoomedAround(held.current, after / before, middle), (now.x - previous.x) / 2, (now.y - previous.y) / 2);
+      held.current = freeMovedBy(freeZoomedAround(held.current, { factor: after / before, point: middle }), { x: (now.x - previous.x) / 2, y: (now.y - previous.y) / 2 });
       draw(stretchedZoom(held.current, measured.size));
       return;
     }
@@ -358,7 +358,7 @@ export function usePreviewZoom<Target extends HTMLElement>({ keepBottom = 0, dou
     dragging.moved = true;
     dragged.current = true;
     capture(event);
-    held.current = freeMovedBy(dragging.base, now.x - dragging.from.x, now.y - dragging.from.y);
+    held.current = freeMovedBy(dragging.base, { x: now.x - dragging.from.x, y: now.y - dragging.from.y });
     draw(stretchedZoom(held.current, measured.size));
   }
 

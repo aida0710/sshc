@@ -15,6 +15,10 @@ export const previewZoomStep = Math.SQRT2 ** 0.5;
 
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
+// Scaling は、point の下の場所を動かさずに factor 倍することである。
+type Scaling = { factor: number; point: Point };
+// Limits は、値を収める下限と上限である。
+type Limits = { low: number; high: number };
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
@@ -30,31 +34,31 @@ function keptInside(zoom: PreviewZoom, size: Size): PreviewZoom {
 
 // zoomedAround scales by factor and keeps the spot under point where it is. point is measured from the
 // fitted picture's centre, as x and y are, and size is the fitted picture's.
-export function zoomedAround(zoom: PreviewZoom, factor: number, point: Point, size: Size): PreviewZoom {
+export function zoomedAround(zoom: PreviewZoom, { factor, point }: Scaling, size: Size): PreviewZoom {
   const scale = clamp(zoom.scale * factor, 1, maxPreviewScale);
   const kept = scale / zoom.scale;
   return keptInside({ scale, x: point.x - (point.x - zoom.x) * kept, y: point.y - (point.y - zoom.y) * kept }, size);
 }
 
-export function movedBy(zoom: PreviewZoom, dx: number, dy: number, size: Size): PreviewZoom {
-  return keptInside({ scale: zoom.scale, x: zoom.x + dx, y: zoom.y + dy }, size);
+export function movedBy(zoom: PreviewZoom, offset: Point, size: Size): PreviewZoom {
+  return keptInside(freeMovedBy(zoom, offset), size);
 }
 
 // freeZoomedAround is zoomedAround without its limits, for a pinch in progress: the fingers may take the picture past
 // fitted or past the largest size for a while, and stretchedZoom draws how far.
-export function freeZoomedAround(zoom: PreviewZoom, factor: number, point: Point): PreviewZoom {
+export function freeZoomedAround(zoom: PreviewZoom, { factor, point }: Scaling): PreviewZoom {
   return { scale: zoom.scale * factor, x: point.x - (point.x - zoom.x) * factor, y: point.y - (point.y - zoom.y) * factor };
 }
 
 // freeMovedBy is movedBy without stopping at the edges, for a finger dragging the picture past one.
-export function freeMovedBy(zoom: PreviewZoom, dx: number, dy: number): PreviewZoom {
-  return { scale: zoom.scale, x: zoom.x + dx, y: zoom.y + dy };
+export function freeMovedBy(zoom: PreviewZoom, offset: Point): PreviewZoom {
+  return { scale: zoom.scale, x: zoom.x + offset.x, y: zoom.y + offset.y };
 }
 
 // Past its limits a scale gives as a band does (rubberBand), measured in hundredths, as the place is in pixels.
 const scaleUnits = 100;
 
-function stretchedPast(value: number, low: number, high: number, give: (overflow: number) => number): number {
+function stretchedPast(value: number, { low, high }: Limits, give: (overflow: number) => number): number {
   if (value < low) return low + give(value - low);
   if (value > high) return high + give(value - high);
   return value;
@@ -66,8 +70,8 @@ export function stretchedZoom(zoom: PreviewZoom, size: Size): PreviewZoom {
   const { scale, kept, reachX, reachY } = stretchedFrame(zoom, size);
   return {
     scale,
-    x: stretchedPast(zoom.x * kept, -reachX, reachX, (overflow) => rubberBand(overflow, size.width)),
-    y: stretchedPast(zoom.y * kept, -reachY, reachY, (overflow) => rubberBand(overflow, size.height)),
+    x: stretchedPast(zoom.x * kept, { low: -reachX, high: reachX }, (overflow) => rubberBand(overflow, size.width)),
+    y: stretchedPast(zoom.y * kept, { low: -reachY, high: reachY }, (overflow) => rubberBand(overflow, size.height)),
   };
 }
 
@@ -76,15 +80,15 @@ export function stretchedZoom(zoom: PreviewZoom, size: Size): PreviewZoom {
 export function stretchedFollow(zoom: PreviewZoom, size: Size): Point {
   const { kept, reachX, reachY } = stretchedFrame(zoom, size);
   return {
-    x: followPast(zoom.x * kept, -reachX, reachX, size.width),
-    y: followPast(zoom.y * kept, -reachY, reachY, size.height),
+    x: followPast(zoom.x * kept, { low: -reachX, high: reachX }, size.width),
+    y: followPast(zoom.y * kept, { low: -reachY, high: reachY }, size.height),
   };
 }
 
 // stretchedFrame is the scale stretchedZoom draws a pose at, given past the limits, and how far that scale lets the
 // picture move each way.
 function stretchedFrame(zoom: PreviewZoom, size: Size) {
-  const scale = stretchedPast(zoom.scale, 1, maxPreviewScale, (overflow) => rubberBand(overflow * scaleUnits, scaleUnits) / scaleUnits);
+  const scale = stretchedPast(zoom.scale, { low: 1, high: maxPreviewScale }, (overflow) => rubberBand(overflow * scaleUnits, scaleUnits) / scaleUnits);
   return {
     scale,
     kept: scale / zoom.scale,
@@ -93,7 +97,7 @@ function stretchedFrame(zoom: PreviewZoom, size: Size) {
   };
 }
 
-function followPast(value: number, low: number, high: number, dimension: number): number {
+function followPast(value: number, { low, high }: Limits, dimension: number): number {
   if (value < low) return rubberBandSlope(value - low, dimension);
   if (value > high) return rubberBandSlope(value - high, dimension);
   return 1;

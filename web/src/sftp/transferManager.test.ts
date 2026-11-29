@@ -203,7 +203,7 @@ describe("SFTPTransferManager engine ownership", () => {
   it("counts a waiting upload as this page's transfer while the page holds its File", async () => {
     const api = engineAPI();
     const manager = new SFTPTransferManager(api, 0);
-    await manager.addDownload("edge", "/queued.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/queued.bin", kind: "file", totalBytes: 4 });
     expect(manager.hasBrowserTransfers()).toBe(false);
     await manager.addUploads([{ alias: "edge", remotePath: "/a.txt", localName: "a.txt", file: new File(["a"], "a.txt") }]);
     expect(manager.hasBrowserTransfers()).toBe(true);
@@ -217,7 +217,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const uploading = new SFTPTransferManager(engineAPI(), 0);
     const idle = new SFTPTransferManager(engineAPI(), 0);
     await uploading.addUploads([{ alias: "edge", remotePath: "/a.txt", localName: "a.txt", file: new File(["a"], "a.txt") }]);
-    await idle.addDownload("edge", "/queued.bin", "file", 4);
+    await idle.addDownload({ alias: "edge", remotePath: "/queued.bin", kind: "file", totalBytes: 4 });
 
     expect(queuesToFollow(shown, [shown, uploading, idle])).toEqual([shown, uploading]);
     // The queue shown is followed whatever it holds.
@@ -255,7 +255,7 @@ describe("SFTPTransferManager engine ownership", () => {
       }),
     });
     const manager = new SFTPTransferManager(api);
-    await manager.addDownload("edge", "/remote.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(api.streamDownload).toHaveBeenCalled());
     expect(manager.hasBrowserTransfers()).toBe(true);
     finishStream();
@@ -270,7 +270,7 @@ describe("SFTPTransferManager engine ownership", () => {
     api.listTransfers.mockImplementationOnce(() => new Promise((resolve) => { answerListing = resolve; }));
     const manager = new SFTPTransferManager(api, 0);
     const staleListing = manager.reconcile();
-    const id = await manager.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     answerListing(emptyListing);
     await staleListing;
     expect(manager.getSnapshot().map((job) => job.id)).toEqual([id]);
@@ -347,7 +347,7 @@ describe("SFTPTransferManager engine ownership", () => {
   it("registers downloads in the engine and mirrors engine progress", async () => {
     const api = engineAPI();
     const manager = new SFTPTransferManager(api);
-    await manager.addDownload("edge", "/remote.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     expect(api.createTransfer.mock.invocationCallOrder[0]).toBeLessThan(api.updateTransfer.mock.invocationCallOrder[0]!);
     expect(api.checkpointDownload).toHaveBeenCalledWith(expect.any(String), 4, '"revision"');
@@ -358,7 +358,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const files = privateFileSystem();
     const api = engineAPI({ saveDownload: vi.fn(async (): Promise<BrowserSave | null> => { throw new AndroidSaveCancelled(); }) });
     const manager = new SFTPTransferManager(api);
-    const id = await manager.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("cancelled"));
     expect(api.updateTransfer).not.toHaveBeenCalledWith(id, "fail", expect.anything());
     await vi.waitFor(() => expect(files.has(`sshc-sftp-${id}.part`)).toBe(false));
@@ -369,7 +369,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const release = vi.fn();
     const api = engineAPI({ saveDownload: vi.fn(async (): Promise<BrowserSave | null> => ({ release })) });
     const manager = new SFTPTransferManager(api);
-    const id = await manager.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     await manager.reconcile();
     expect(files.has(`sshc-sftp-${id}.part`)).toBe(true);
@@ -385,7 +385,7 @@ describe("SFTPTransferManager engine ownership", () => {
     let clock = 1_000;
     const api = engineAPI({ saveDownload: vi.fn(async (): Promise<BrowserSave | null> => ({ release })) });
     const manager = new SFTPTransferManager(api, 2, () => clock);
-    const id = await manager.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     clock += browserSaveRetentionMs - 1;
     await manager.reconcile();
@@ -402,7 +402,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const files = privateFileSystem();
     const api = engineAPI();
     const manager = new SFTPTransferManager(api);
-    const id = await manager.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     expect(files.has(`sshc-sftp-${id}.part`)).toBe(false);
   });
@@ -411,7 +411,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const files = privateFileSystem();
     const api = engineAPI({ saveDownload: vi.fn(async (): Promise<BrowserSave | null> => ({ release: vi.fn() })) });
     const closed = new SFTPTransferManager(api);
-    const id = await closed.addDownload("edge", "/remote.bin", "file", 4);
+    const id = await closed.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(closed.getSnapshot()[0]?.status).toBe("completed"));
     const reopened = new SFTPTransferManager(api);
     await reopened.reconcile();
@@ -426,7 +426,7 @@ describe("SFTPTransferManager engine ownership", () => {
       return { bytes: 6, total: 6 };
     });
     const manager = new SFTPTransferManager(api);
-    await manager.addDownload("edge", "/batched.bin", "file", 6);
+    await manager.addDownload({ alias: "edge", remotePath: "/batched.bin", kind: "file", totalBytes: 6 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     // Three small chunks fit in one batch: the engine hears about them once, at the end.
     const offsets = api.checkpointDownload.mock.calls.map((call) => call[1]);
@@ -454,7 +454,7 @@ describe("SFTPTransferManager engine ownership", () => {
     });
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
-    await manager.addDownload("edge", "/resume.bin", "file", 6);
+    await manager.addDownload({ alias: "edge", remotePath: "/resume.bin", kind: "file", totalBytes: 6 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     expect(api.streamDownload).toHaveBeenCalledTimes(2);
     const parts = api.saveDownload.mock.calls[0]![2];
@@ -481,7 +481,7 @@ describe("SFTPTransferManager engine ownership", () => {
     api.saveDownload.mockRejectedValue(new TypeError("save acknowledgement lost"));
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
-    await manager.addDownload("edge", "/save-once.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/save-once.bin", kind: "file", totalBytes: 4 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
     expect(api.saveDownload).toHaveBeenCalledOnce();
     expect(manager.getSnapshot()[0]?.allowedActions).toEqual(["cancel"]);
@@ -514,7 +514,7 @@ describe("SFTPTransferManager engine ownership", () => {
       return { bytes: chunkCount * 1024, total: chunkCount * 1024 };
     });
     const manager = new SFTPTransferManager(api);
-    await manager.addDownload("edge", "/many.bin", "file", chunkCount * 1024);
+    await manager.addDownload({ alias: "edge", remotePath: "/many.bin", kind: "file", totalBytes: chunkCount * 1024 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     // Sixty-four small chunks arrive within the checkpoint interval, so the
     // engine hears about the position once at the end (plus the final
@@ -561,7 +561,7 @@ describe("SFTPTransferManager engine ownership", () => {
     });
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
-    await manager.addDownload("edge", "/download.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/download.bin", kind: "file", totalBytes: 4 });
     await manager.addUploads([1, 2].map((number) => ({
       alias: "edge", remotePath: `/file-${number}.bin`, localName: `file-${number}.bin`,
       file: new File([String(number)], `file-${number}.bin`),
@@ -596,7 +596,7 @@ describe("SFTPTransferManager engine ownership", () => {
   it("applies pause, resume, cancel, and clear through engine APIs", async () => {
     const api = engineAPI();
     const manager = new SFTPTransferManager(api, 0);
-    const id = await manager.addDownload("edge", "/queued.bin", "file", 4);
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/queued.bin", kind: "file", totalBytes: 4 });
     await manager.pause(id);
     expect(manager.getSnapshot()[0]?.status).toBe("paused");
     await manager.resume(id);
@@ -630,8 +630,8 @@ describe("SFTPTransferManager engine ownership", () => {
   it("applies pause, resume, and cancel to every actionable transfer", async () => {
     const api = engineAPI();
     const manager = new SFTPTransferManager(api, 0);
-    await manager.addDownload("edge", "/first.bin", "file", 4);
-    await manager.addDownload("edge", "/second.bin", "file", 4);
+    await manager.addDownload({ alias: "edge", remotePath: "/first.bin", kind: "file", totalBytes: 4 });
+    await manager.addDownload({ alias: "edge", remotePath: "/second.bin", kind: "file", totalBytes: 4 });
 
     await manager.pauseAll();
     expect(manager.getSnapshot().map((job) => job.status)).toEqual(["paused", "paused"]);
@@ -645,7 +645,7 @@ describe("SFTPTransferManager engine ownership", () => {
     const api = engineAPI();
     const first = new SFTPTransferManager(api, 0);
     const second = new SFTPTransferManager(api, 0);
-    const id = await first.addDownload("edge", "/shared.bin", "file", 4);
+    const id = await first.addDownload({ alias: "edge", remotePath: "/shared.bin", kind: "file", totalBytes: 4 });
     await second.reconcile();
     await second.pause(id);
     await first.reconcile();
@@ -757,9 +757,9 @@ describe("SFTPTransferManager engine ownership", () => {
     const api = engineAPI();
     const manager = new SFTPTransferManager(api, 0);
     for (let index = 0; index < 200; index += 1) {
-      await manager.addDownload("edge", `/file-${index}.bin`, "file", 1);
+      await manager.addDownload({ alias: "edge", remotePath: `/file-${index}.bin`, kind: "file", totalBytes: 1 });
     }
-    await expect(manager.addDownload("edge", "/overflow.bin", "file", 1)).rejects.toThrow("sftp_transfer_limit");
+    await expect(manager.addDownload({ alias: "edge", remotePath: "/overflow.bin", kind: "file", totalBytes: 1 })).rejects.toThrow("sftp_transfer_limit");
     expect(manager.getSnapshot()).toHaveLength(200);
   });
 });

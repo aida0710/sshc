@@ -69,7 +69,7 @@ describe("SFTP text editor", () => {
   it("edits the saved revision after a save even when refreshing the listing fails", async () => {
     const source = {
       readText: vi.fn(async () => notesFile("hello\n", "rev-1")),
-      saveText: vi.fn(async (_alias: string, _path: string, contents: string) => notesFile(contents, `rev-${source.saveText.mock.calls.length + 1}`)),
+      saveText: vi.fn(async ({ contents }: { contents: string }) => notesFile(contents, `rev-${source.saveText.mock.calls.length + 1}`)),
     };
     // The pane reports a failed refresh in its own banner; the editor is not told.
     const onSaved = vi.fn(async () => undefined);
@@ -78,13 +78,13 @@ describe("SFTP text editor", () => {
     const contents = await openAndEdit("one");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByText("Unsaved")).not.toBeInTheDocument());
-    expect(source.saveText).toHaveBeenLastCalledWith("edge", "/remote/notes.txt", "hello\none", "rev-1");
+    expect(source.saveText).toHaveBeenLastCalledWith({ alias: "edge", remotePath: "/remote/notes.txt", contents: "hello\none", expectedRevision: "rev-1" });
     expect(onSaved).toHaveBeenCalledWith("edge", notesFile("hello\none", "rev-2"));
 
     await userEvent.type(contents, "two");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(source.saveText).toHaveBeenCalledTimes(2));
-    expect(source.saveText).toHaveBeenLastCalledWith("edge", "/remote/notes.txt", "hello\nonetwo", "rev-2");
+    expect(source.saveText).toHaveBeenLastCalledWith({ alias: "edge", remotePath: "/remote/notes.txt", contents: "hello\nonetwo", expectedRevision: "rev-2" });
   });
 
   it("keeps the contents read-only while a save is in flight", async () => {
@@ -123,7 +123,7 @@ describe("SFTP text editor", () => {
       readText: readsThenRereads(),
       saveText: vi.fn()
         .mockRejectedValueOnce(saveConflict)
-        .mockImplementationOnce(async (_alias: string, _path: string, contents: string) => notesFile(contents, "rev-10")),
+        .mockImplementationOnce(async ({ contents }: { contents: string }) => notesFile(contents, "rev-10")),
     };
     const onSaved = vi.fn(async () => undefined);
     render(<Harness source={source} onSaved={onSaved} />);
@@ -134,7 +134,7 @@ describe("SFTP text editor", () => {
 
     await confirmOverwrite(confirmation);
     await waitFor(() => expect(screen.queryByText("Unsaved")).not.toBeInTheDocument());
-    expect(source.saveText).toHaveBeenLastCalledWith("edge", "/remote/notes.txt", "hello\nmine", "rev-9");
+    expect(source.saveText).toHaveBeenLastCalledWith({ alias: "edge", remotePath: "/remote/notes.txt", contents: "hello\nmine", expectedRevision: "rev-9" });
     expect(onSaved).toHaveBeenCalledWith("edge", notesFile("hello\nmine", "rev-10"));
     expect(contents).toHaveValue("hello\nmine");
     expect(within(editor).queryByRole("alert")).not.toBeInTheDocument();
@@ -187,7 +187,7 @@ describe("SFTP text editor", () => {
       "Could not overwrite. The remote file changed again while the overwrite was being confirmed.",
     ));
     expect(source.saveText).toHaveBeenCalledTimes(2);
-    expect(source.saveText).toHaveBeenLastCalledWith("edge", "/remote/notes.txt", "hello\nmine", "rev-9");
+    expect(source.saveText).toHaveBeenLastCalledWith({ alias: "edge", remotePath: "/remote/notes.txt", contents: "hello\nmine", expectedRevision: "rev-9" });
     expect(screen.getByText("Unsaved")).toBeInTheDocument();
     const alert = within(editor).getByRole("alert");
     expect(within(alert).getByRole("button", { name: "Overwrite" })).toBeEnabled();

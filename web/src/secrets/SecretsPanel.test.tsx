@@ -238,7 +238,7 @@ describe("SecretsPanel", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(api.updateCredential).toHaveBeenCalledWith(
-      "password", "office-vm", "office-shared", "rotated-password",
+      "password", "office-vm", { name: "office-shared", secret: "rotated-password" },
     ));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Edit account password" })).not.toBeInTheDocument());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

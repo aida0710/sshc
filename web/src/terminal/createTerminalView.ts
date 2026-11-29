@@ -75,7 +75,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
     vtExtensions: { kittyKeyboard: true },
     linkHandler: {
       activate: (event, target, range) => {
-        const link = osc8Link(target, bufferRangeText(view.buffer.active, range), range.start.x - 1, range.end.x);
+        const link = osc8Link({ target, visibleText: bufferRangeText(view.buffer.active, range), start: range.start.x - 1, end: range.end.x });
         if (link === null) return;
         if (modifierOpensLink(event) && linkTextNamesTarget(link)) {
           openTerminalURL(link.target);

@@ -59,7 +59,7 @@ export function createKnownHostsApi(base: string): KnownHostsApi {
     async deleteKnownHosts(entries, path) {
       const token = await issueAction(KNOWN_HOSTS_DELETE_ACTION_KIND, path, base);
       return validateChange(
-        await postJSON<unknown>(`${base}/known-hosts/delete`, { entries }, token),
+        await postJSON<unknown>(`${base}/known-hosts/delete`, { entries }, { actionToken: token }),
       );
     },
     async scanKnownHosts(host, port) {
@@ -68,7 +68,7 @@ export function createKnownHostsApi(base: string): KnownHostsApi {
         await postJSON<unknown>(
           `${base}/known-hosts/scan`,
           { host, port },
-          token,
+          { actionToken: token },
         ),
       );
     },
@@ -87,7 +87,7 @@ export function createKnownHostsApi(base: string): KnownHostsApi {
             expectedFingerprint,
             acknowledged,
           },
-          token,
+          { actionToken: token },
         ),
       );
     },

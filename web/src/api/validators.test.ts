@@ -9,7 +9,7 @@ describe("generated OpenAPI runtime validators", () => {
   it("validates declared requests and exact response statuses", () => {
     expect(() => validateAPIRequest("POST", "/api/v1/terminal/sessions", { kind: "shell" })).not.toThrow();
     expect(() => validateAPIRequest("POST", "/api/v1/terminal/sessions", { kind: "telnet" })).toThrow("invalid_response");
-    expect(() => validateAPIResponse("POST", "/api/v1/terminal/sessions", 200, {})).toThrow("invalid_response");
+    expect(() => validateAPIResponse("POST", "/api/v1/terminal/sessions", { status: 200, body: {} })).toThrow("invalid_response");
   });
 
   it("lets a confirmation target carry an SFTP alias and a deep absolute path", () => {
@@ -57,7 +57,7 @@ describe("generated OpenAPI runtime validators", () => {
 
   it("leaves unknown low-level transport paths to their caller", () => {
     const payload = { extension: true };
-    expect(validateAPIResponse("GET", "/api/v1/private-extension", 200, payload)).toBe(payload);
+    expect(validateAPIResponse("GET", "/api/v1/private-extension", { status: 200, body: payload })).toBe(payload);
     expect(() => validateAPIRequest("POST", "/api/v1/private-extension", payload)).not.toThrow();
   });
 });

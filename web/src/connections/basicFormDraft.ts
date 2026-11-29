@@ -72,9 +72,7 @@ function keyConfigValue(key: KeyItem): string {
 
 export function keySelectionOf(
   detail: HostDetail,
-  identities: KeyItem[],
-  available: boolean,
-  preferredKey: GeneratedPrivateKeyHandoff | null,
+  { identities, available, preferredKey }: { identities: KeyItem[]; available: boolean; preferredKey: GeneratedPrivateKeyHandoff | null },
 ): KeySelection {
   const preferred = preferredKey === null
     ? undefined
@@ -175,13 +173,13 @@ function stringChange(field: DraftField, allowEmpty: boolean): FieldChange {
 // Reads the draft against what the vault and key list say, and answers
 // every question the form asks: what changed, what is wrong, what is
 // allowed and whether the whole thing can be saved.
-export function deriveBasicForm(
-  detail: HostDetail,
-  draft: BasicDraft,
-  keySelection: KeySelection,
-  secrets: Pick<ConnectionSecretsModel, "privateKeys" | "keyOptionsStatus" | "vault" | "eligibility" | "credentials" | "credentialOptionsStatus" | "loading">,
-  t: Translate,
-) {
+export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
+  detail: HostDetail;
+  draft: BasicDraft;
+  keySelection: KeySelection;
+  secrets: Pick<ConnectionSecretsModel, "privateKeys" | "keyOptionsStatus" | "vault" | "eligibility" | "credentials" | "credentialOptionsStatus" | "loading">;
+  t: Translate;
+}) {
   const { hostName, user, port, selectedKey } = draft;
   const { keyState, initialKey } = keySelection;
   const { credentials, vault, eligibility, credentialOptionsStatus, keyOptionsStatus, privateKeys } = secrets;

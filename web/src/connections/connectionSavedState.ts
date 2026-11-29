@@ -124,9 +124,7 @@ function configuredKey(
 
 function accountPassword(
   alias: string,
-  vault: Loadable<PasswordVaultStatus>,
-  credentials: Loadable<Credential[]>,
-  eligibility: Loadable<PasswordEligibility>,
+  { vault, credentials, eligibility }: Pick<ConnectionSavedState, "vault" | "credentials" | "eligibility">,
 ): ConnectionSummaryView["accountPassword"] {
   if (vault.status === "locked" || credentials.status === "locked") return { state: "locked" };
   if (vault.status !== "ready" || credentials.status === "failed") return { state: "unavailable" };
@@ -174,6 +172,6 @@ export function summarizeConnection(saved: ConnectionSavedState): ConnectionSumm
     group: detail.form.entry.group ?? "",
     privateKey,
     keyPassphrase: keyPassphrase(privateKey, saved.vault, saved.credentials),
-    accountPassword: accountPassword(alias, saved.vault, saved.credentials, saved.eligibility),
+    accountPassword: accountPassword(alias, saved),
   };
 }

@@ -389,16 +389,16 @@ export function validateAPIRequest(method: string, path: string, value: unknown)
   validate(endpoint.request, value);
 }
 
-export function validateAPIResponse<T>(method: string, path: string, status: number, value: unknown): T {
+export function validateAPIResponse<T>(method: string, path: string, { status, body }: { status: number; body: unknown }): T {
   const endpoint = endpointFor(method, path);
-  if (endpoint === undefined) return value as T;
+  if (endpoint === undefined) return body as T;
   if (endpoint.noContent?.includes(String(status)) === true) {
-    if (value !== undefined) invalid();
-    return value as T;
+    if (body !== undefined) invalid();
+    return body as T;
   }
   const schema = endpoint?.responses[String(status)] ?? endpoint?.responses.default;
   if (schema === undefined) invalid();
-  validate(schema, value);
-  return value as T;
+  validate(schema, body);
+  return body as T;
 }
 `

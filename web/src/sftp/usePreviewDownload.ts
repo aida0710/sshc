@@ -35,7 +35,7 @@ export function usePreviewDownload(alias: string): { download: (path: string) =>
     void (async () => {
       try {
         if (alias !== localHostAlias) {
-          await sftpTransferManager.addDownload(alias, path, "file", unknownTotalBytes);
+          await sftpTransferManager.addDownload({ alias, remotePath: path, kind: "file", totalBytes: unknownTotalBytes });
           return;
         }
         const save = await sftpApi.saveDownload(path, false, [await sftpApi.downloadLocalFile(path)]);

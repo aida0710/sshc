@@ -24,7 +24,7 @@ function symlinkActionTarget(alias: string, request: CreateSymlinkRequest): stri
 }
 
 async function metadataConfirmation(base: string, kind: string, target: string): Promise<string> {
-  const response = await postJSON<unknown>(`${base}/actions`, { kind, target }, undefined, metadataProblems);
+  const response = await postJSON<unknown>(`${base}/actions`, { kind, target }, { locallyHandledCodes: metadataProblems });
   return validateOpenAPISchema<components["schemas"]["IssueActionResponse"]>("IssueActionResponse", response).token;
 }
 
@@ -34,7 +34,7 @@ export function createRemoteMetadataApi(base: string) {
   return {
     async createSymlink(alias: string, request: CreateSymlinkRequest): Promise<RemoteEntry> {
       const token = await metadataConfirmation(base, "sftp.symlink.create", symlinkActionTarget(alias, request));
-      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/symlink`, request, token, metadataProblems));
+      return validateOpenAPISchema<RemoteEntry>("SFTPEntry", await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/symlink`, request, { actionToken: token, locallyHandledCodes: metadataProblems }));
     },
     async changeSymlink(alias: string, request: ChangeSymlinkRequest): Promise<RemoteEntry> {
       const token = await metadataConfirmation(base, "sftp.symlink", symlinkActionTarget(alias, request));

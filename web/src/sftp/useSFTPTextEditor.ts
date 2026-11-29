@@ -7,12 +7,12 @@ import { sftpProblemText } from "./sftpProblemText";
 import type { BrowserLocation, NavigationBlocker } from "../routing/useSectionRoute";
 import { useUnsavedDraftGuard } from "../routing/useUnsavedDraftGuard";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
-import type { RemoteEntry, RemoteTextFile } from "./api";
+import type { RemoteEntry, RemoteTextFile, TextSave } from "./api";
 import { useEngineApis } from "../shell/engineApis";
 
 export type SFTPTextSource = {
   readText(alias: string, path: string, options?: { expectedRevision: string }): Promise<RemoteTextFile>;
-  saveText(alias: string, path: string, contents: string, expectedRevision: string): Promise<RemoteTextFile>;
+  saveText(save: TextSave): Promise<RemoteTextFile>;
 };
 
 type EditorPosition = { line: number; expectedRevision?: string };
@@ -181,7 +181,7 @@ export function useSFTPTextEditor({
     setSaved(false);
     setProblem(null);
     try {
-      const saved = await source.saveText(alias, file.entry.path, contents, expectedRevision);
+      const saved = await source.saveText({ alias, remotePath: file.entry.path, contents, expectedRevision });
       if (!isCurrent()) return;
       // The server holds these contents now, so the next save must send
       // this revision even if refreshing the listing fails.

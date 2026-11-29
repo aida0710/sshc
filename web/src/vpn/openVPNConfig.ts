@@ -106,7 +106,10 @@ function reportedDirective(name: string): string {
   return known ? name : "";
 }
 
-function refuse(reason: VPNFieldReason, line: number, directive = "", limit?: number): OpenVPNConfigInspection {
+// RefusalDetail は、断る理由に添える行と指示の名前と上限である。line が 0 なら、どの行の誤りでもない。
+type RefusalDetail = { line: number; directive?: string; limit?: number };
+
+function refuse(reason: VPNFieldReason, { line, directive = "", limit }: RefusalDetail): OpenVPNConfigInspection {
   return {
     refusal: {
       field: configField, reason, line,
@@ -137,14 +140,13 @@ function splitLine(line: string): string[] | null {
     let done = false;
     switch (state) {
       case "between":
-        if (!isSpace(input)) {
-          if (input === ";" || input === "#") return words;
-          if (!backslash && input === "\"") state = "double";
-          else if (!backslash && input === "'") state = "single";
-          else {
-            output = input;
-            state = "unquoted";
-          }
+        if (isSpace(input)) break;
+        if (input === ";" || input === "#") return words;
+        if (!backslash && input === "\"") state = "double";
+        else if (!backslash && input === "'") state = "single";
+        else {
+          output = input;
+          state = "unquoted";
         }
         break;
       case "unquoted":
@@ -230,7 +232,8 @@ type Reader = {
   remotes: number;
 };
 
-function closingLine(reader: Reader, tag: string, from: number, end: number): number {
+// closingLine は、from から end の手前までの行で、tag のブロックを閉じる行の位置を返す。無ければ -1 を返す。
+function closingLine(reader: Reader, tag: string, { from, end }: { from: number; end: number }): number {
   const closing = `</${tag}>`;
   for (let index = from; index < end; index++) {
     if ((reader.lines[index] ?? "").replace(/^[ \t\n\v\f\r]+/, "").startsWith(closing)) return index;
@@ -243,7 +246,7 @@ function readDirective(reader: Reader, allWords: string[], lineNumber: number): 
   if (words.length === 0) return null;
   const [name = "", ...args] = words;
   const reason = directiveReason(name, args);
-  if (reason !== null) return refuse(reason, lineNumber, reportedDirective(name));
+  if (reason !== null) return refuse(reason, { line: lineNumber, directive: reportedDirective(name) });
   switch (name) {
     case "client":
     case "tls-client":
@@ -254,9 +257,9 @@ function readDirective(reader: Reader, allWords: string[], lineNumber: number): 
       return null;
     case "remote": {
       const [server] = args;
-      if (server === undefined || !isValidServer(server)) return refuse("format", lineNumber, "remote");
+      if (server === undefined || !isValidServer(server)) return refuse("format", { line: lineNumber, directive: "remote" });
       reader.remotes++;
-      if (reader.remotes > maxRemotes) return refuse("too_many", lineNumber, "remote", maxRemotes);
+      if (reader.remotes > maxRemotes) return refuse("too_many", { line: lineNumber, directive: "remote", limit: maxRemotes });
       if (!reader.summary.servers.includes(server)) reader.summary.servers.push(server);
       return null;
     }
@@ -264,12 +267,12 @@ function readDirective(reader: Reader, allWords: string[], lineNumber: number): 
   return null;
 }
 
-function readInline(reader: Reader, tag: string, open: number, close: number): OpenVPNConfigInspection | null {
+function readInline(reader: Reader, tag: string, { open, close }: { open: number; close: number }): OpenVPNConfigInspection | null {
   const lineNumber = open + 1;
   const listed = refusedDirectives.get(tag);
-  if (listed !== undefined) return refuse(listed, lineNumber, tag);
+  if (listed !== undefined) return refuse(listed, { line: lineNumber, directive: tag });
   if (tag === "connection") return readBlock(reader, open + 1, close);
-  if (!inlineDirectives.has(tag)) return refuse("unsupported_inline", lineNumber);
+  if (!inlineDirectives.has(tag)) return refuse("unsupported_inline", { line: lineNumber });
   if (tag === "auth-user-pass") reader.summary.asksCredentials = false;
   return null;
 }
@@ -278,7 +281,7 @@ function readBlock(reader: Reader, start: number, end: number): OpenVPNConfigIns
   for (let index = start; index < end; index++) {
     const lineNumber = index + 1;
     const split = splitLine(reader.lines[index] ?? "");
-    if (split === null) return refuse("format", lineNumber);
+    if (split === null) return refuse("format", { line: lineNumber });
     const [name, ...args] = split;
     if (name === undefined) continue;
     const words = [withoutDoubleDash(name), ...args];
@@ -288,9 +291,9 @@ function readBlock(reader: Reader, start: number, end: number): OpenVPNConfigIns
       if (refused !== null) return refused;
       continue;
     }
-    const closing = closingLine(reader, tag, index + 1, end);
-    if (closing < 0) return refuse("unclosed_inline", lineNumber);
-    const refused = readInline(reader, tag, index, closing);
+    const closing = closingLine(reader, tag, { from: index + 1, end });
+    if (closing < 0) return refuse("unclosed_inline", { line: lineNumber });
+    const refused = readInline(reader, tag, { open: index, close: closing });
     if (refused !== null) return refused;
     index = closing;
   }
@@ -308,12 +311,12 @@ function splitConfigLines(config: string): string[] {
 export function inspectOpenVPNConfig(config: string): OpenVPNConfigInspection {
   const reader: Reader = { lines: splitConfigLines(config), summary: { servers: [], asksCredentials: false }, isClient: false, remotes: 0 };
   for (const [index, line] of reader.lines.entries()) {
-    if (utf8Length(line) > maxLineLength) return refuse("too_long", index + 1, "", maxLineLength);
-    if (line.includes("\0")) return refuse("format", index + 1);
+    if (utf8Length(line) > maxLineLength) return refuse("too_long", { line: index + 1, limit: maxLineLength });
+    if (line.includes("\0")) return refuse("format", { line: index + 1 });
   }
   const refused = readBlock(reader, 0, reader.lines.length);
   if (refused !== null) return refused;
-  if (!reader.isClient) return refuse("not_client", 0);
-  if (reader.remotes === 0) return refuse("no_remote", 0);
+  if (!reader.isClient) return refuse("not_client", { line: 0 });
+  if (reader.remotes === 0) return refuse("no_remote", { line: 0 });
   return { summary: reader.summary };
 }

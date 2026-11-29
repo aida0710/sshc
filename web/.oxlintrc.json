@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // TypeScript の型検査では検出できない Promise と React Hooks の規則と、識別子の綴りの規則だけを扱う。
+  // TypeScript の型検査では検出できない Promise と React Hooks の規則と、識別子の綴り・import の範囲・待ち時間の
+  // 書き方・関数の形（引数の数とネストの深さ）の規則だけを扱う。
   // 新しい規則は既存コードの誤検出を確認してから追加する。
   "plugins": ["typescript"],
   "jsPlugins": ["./lint/plugin.mjs"],
@@ -45,7 +46,13 @@
     // ほかの最上位のディレクトリの内部を深く import しない（理由は lint/noDeepImport.mjs）。
     "sshc/no-deep-import": "error",
     // 待ち時間を数値のまま書かない（理由は lint/noBareWait.mjs）。
-    "sshc/no-bare-wait": "error"
+    "sshc/no-bare-wait": "error",
+
+    // AGENTS.md の「コードの書き方」の決まりを機械で守らせる。位置引数は3つまでにし、超えるときは名前付きの
+    // 引数（オブジェクト）にして、呼び出し側だけを読んで意味が分かるようにする。ネストは3段までにし、深くなる
+    // 所は早期 return か関数の抽出で浅くする。
+    "max-params": ["error", { "max": 3 }],
+    "max-depth": ["error", { "max": 3 }]
   },
   "overrides": [
     {

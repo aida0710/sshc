@@ -38,8 +38,8 @@ function terminal(options: { screen?: DOMRect; rows: number; letterSpacing?: str
   };
 }
 
-function rect(width: number, height: number, left = 0, top = 0): DOMRect {
-  return { width, height, left, top, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) };
+function rect(width: number, height: number): DOMRect {
+  return { width, height, left: 0, top: 0, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) };
 }
 
 function withResizeHarness(run: (harness: {

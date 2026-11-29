@@ -8,12 +8,12 @@ import { type TransferNotice } from "./transferManager";
 import { sftpTransferProblemText } from "./sftpProblemText";
 import { IconButton } from "../ui/IconButton";
 
-export function notifyBackgroundTransfers(
-  notices: readonly TransferNotice[],
-  delivered: Set<string>,
-  t: Translate,
-  hidden = document.hidden,
-): void {
+export function notifyBackgroundTransfers({ notices, delivered, t, hidden = document.hidden }: {
+  notices: readonly TransferNotice[];
+  delivered: Set<string>;
+  t: Translate;
+  hidden?: boolean;
+}): void {
   for (const notice of notices) {
     if (delivered.has(notice.id)) continue;
     delivered.add(notice.id);
@@ -36,7 +36,7 @@ export function TransferNotifications() {
   const notices = useSyncExternalStore(sftpTransferManager.subscribeNotices, sftpTransferManager.getNoticeSnapshot);
   const delivered = useRef(new Set<string>());
   useEffect(() => {
-    notifyBackgroundTransfers(notices, delivered.current, t);
+    notifyBackgroundTransfers({ notices, delivered: delivered.current, t });
   }, [notices, t]);
   if (notices.length === 0) return null;
   return (

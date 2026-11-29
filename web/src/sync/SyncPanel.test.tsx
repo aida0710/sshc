@@ -327,22 +327,20 @@ describe("SyncPanel", () => {
       screen.getByRole("button", { name: "Preview restoring this revision" }),
     );
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        false,
-        undefined,
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: false,
         historyKey,
-      ),
+      }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Apply the snapshot" }),
     );
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        true,
-        undefined,
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: true,
         historyKey,
-        expect.objectContaining({ remoteRevision: historyRevision }),
-      ),
+        expected: expect.objectContaining({ remoteRevision: historyRevision }),
+      }),
     );
   });
 
@@ -655,11 +653,9 @@ describe("SyncPanel", () => {
     );
 
     await waitFor(() =>
-      expect(api.pullSnapshot).toHaveBeenCalledWith(
-        false,
-        undefined,
-        undefined,
-      ),
+      expect(api.pullSnapshot).toHaveBeenCalledWith({
+        apply: false,
+      }),
     );
     expect(
       await screen.findByText("connections/work/lon.conf"),
@@ -673,12 +669,10 @@ describe("SyncPanel", () => {
       await screen.findByRole("button", { name: "Apply the snapshot" }),
     );
     await waitFor(() =>
-      expect(api.pullSnapshot).toHaveBeenLastCalledWith(
-        true,
-        undefined,
-        undefined,
-        expect.objectContaining({ remoteRevision: historyRevision }),
-      ),
+      expect(api.pullSnapshot).toHaveBeenLastCalledWith({
+        apply: true,
+        expected: expect.objectContaining({ remoteRevision: historyRevision }),
+      }),
     );
   });
 
@@ -948,13 +942,11 @@ describe("SyncPanel", () => {
       screen.getByRole("button", { name: "Review current remote" }),
     );
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        false,
-        "remote",
-        undefined,
-        undefined,
-        true,
-      ),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: false,
+        resolve: "remote",
+        acceptRemoteHead: true,
+      }),
     );
     expect(
       await screen.findByRole("heading", { name: "Receive current remote" }),
@@ -965,13 +957,12 @@ describe("SyncPanel", () => {
       screen.getByRole("button", { name: "Receive this remote" }),
     );
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        true,
-        "remote",
-        undefined,
-        expect.objectContaining({ remoteRevision: historyRevision }),
-        true,
-      ),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: true,
+        resolve: "remote",
+        expected: expect.objectContaining({ remoteRevision: historyRevision }),
+        acceptRemoteHead: true,
+      }),
     );
   });
 
@@ -990,13 +981,11 @@ describe("SyncPanel", () => {
     );
 
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        false,
-        "remote",
-        undefined,
-        undefined,
-        true,
-      ),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: false,
+        resolve: "remote",
+        acceptRemoteHead: true,
+      }),
     );
     expect(
       await screen.findByRole("heading", { name: "Receive current remote" }),
@@ -1463,7 +1452,7 @@ describe("SyncPanel", () => {
   it("shows a failed apply once, inside the pull preview, and keeps the preview open", async () => {
     const writesConfig: PullResponse = { ...nothingToDo, written: ["~/.ssh/config"] };
     const api = buildApi(configured, writesConfig, {
-      pullSnapshot: vi.fn().mockImplementation((apply: boolean) =>
+      pullSnapshot: vi.fn().mockImplementation(({ apply }: { apply: boolean }) =>
         apply ? Promise.reject(new Error("sync_test_failure")) : Promise.resolve(writesConfig)),
     });
     render(<SyncPanel api={api} />);
@@ -1702,18 +1691,17 @@ describe("SyncPanel", () => {
     );
 
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(false, "remote", undefined),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({ apply: false, resolve: "remote" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Apply the snapshot" }),
     );
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        true,
-        "remote",
-        undefined,
-        resolved,
-      ),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: true,
+        resolve: "remote",
+        expected: resolved,
+      }),
     );
   });
 
@@ -1740,7 +1728,7 @@ describe("SyncPanel", () => {
     );
 
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(false, "local", undefined),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({ apply: false, resolve: "local" }),
     );
     const apply = await screen.findByRole("button", {
       name: "Apply the snapshot",
@@ -1748,12 +1736,11 @@ describe("SyncPanel", () => {
     expect(apply).toBeEnabled();
     await userEvent.click(apply);
     await waitFor(() =>
-      expect(pullSnapshot).toHaveBeenLastCalledWith(
-        true,
-        "local",
-        undefined,
-        keepLocal,
-      ),
+      expect(pullSnapshot).toHaveBeenLastCalledWith({
+        apply: true,
+        resolve: "local",
+        expected: keepLocal,
+      }),
     );
   });
 });

@@ -147,13 +147,13 @@ export function createStatusLineRouter(options: StatusLineRouterOptions): Writer
             state = "string";
           } else if (character === ESC) {
             sequenceStart = index - 1;
+          } else if (character === "c") {
+            state = "ground";
+            // RIS erases the status line and leaves it; the screen takes the reset.
+            send(sequenceStart);
+            show(false);
           } else {
             state = "ground";
-            if (character === "c") {
-              // RIS erases the status line and leaves it; the screen takes the reset.
-              send(sequenceStart);
-              show(false);
-            }
           }
           continue;
         }

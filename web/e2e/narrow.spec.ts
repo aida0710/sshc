@@ -719,7 +719,7 @@ test("keeps key actions in the list and opens private material in a modal", asyn
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_keys_layout");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const table = page.getByRole("table", { name: "Files classified by content and permissions" });
   const privateRow = table.getByRole("row", { name: /id_keys_layout\b/ }).first();
@@ -766,7 +766,7 @@ test("the place to press a key's name reaches over the row's padding", async ({ 
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_keys_reach");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const name = page.getByRole("table", { name: "Files classified by content and permissions" }).getByRole("button", { name: "id_keys_reach", exact: true }).first();
   await name.evaluate((element) => element.scrollIntoView({ block: "center" }));

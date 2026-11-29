@@ -52,5 +52,5 @@ export function osc8LinkAtCell(view: LinkedTerminal, cell: { x: number; y: numbe
     if (below === "") break;
     text += below;
   }
-  return osc8Link(target, text, start, end);
+  return osc8Link({ target, visibleText: text, start, end });
 }

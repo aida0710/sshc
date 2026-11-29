@@ -59,6 +59,16 @@ export function LockScreen({
   const tooShort = !noPassword && (exists ? password === "" : !meetsMasterPasswordMinimum(password, minPassphraseLength));
   const mismatched = !exists && !noPassword && confirmation !== password;
 
+  // vaultCreatedElsewhere は、作ろうとした Vault を、その間にほかの画面が作ったかを確かめる。
+  async function vaultCreatedElsewhere(): Promise<boolean> {
+    try {
+      return (await api.passwordVault()).exists;
+    } catch {
+      // The original failure remains the most useful safe diagnostic.
+      return false;
+    }
+  }
+
   async function submit() {
     if (busy || tooShort || mismatched) return;
     setRunning("submit");
@@ -90,19 +100,12 @@ export function LockScreen({
           ? { detail: caught.problem.detail }
           : {}),
       });
-      if (code === "vault_already_exists") {
-        try {
-          const status = await api.passwordVault();
-          if (status.exists) {
-            setPassword("");
-            setConfirmation("");
-            onExists();
-            setError(t("lock.alreadyExists"));
-            return;
-          }
-        } catch {
-          // The original failure remains the most useful safe diagnostic.
-        }
+      if (code === "vault_already_exists" && await vaultCreatedElsewhere()) {
+        setPassword("");
+        setConfirmation("");
+        onExists();
+        setError(t("lock.alreadyExists"));
+        return;
       }
       switch (code) {
         case "wrong_passphrase":

@@ -139,8 +139,7 @@ describe("credentialsApi.credentials", () => {
       credentialsApi.updateCredential(
         "key_passphrase",
         "old name",
-        "new name",
-        "new phrase",
+        { name: "new name", secret: "new phrase" },
       ),
     ).resolves.toEqual(response);
     const [path, init] = fetcher.mock.calls[0] as [string, RequestInit];

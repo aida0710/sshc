@@ -812,7 +812,7 @@ describe("SFTPPanel uploads", () => {
 
     render(<SFTPPanel aliases={["edge"]} target={{ alias: "edge", path: "/var/log/app.log", action: "download", request: 3 }} />);
 
-    await waitFor(() => expect(addDownload).toHaveBeenCalledWith("edge", "/var/log/app.log", "file", 12));
+    await waitFor(() => expect(addDownload).toHaveBeenCalledWith({ alias: "edge", remotePath: "/var/log/app.log", kind: "file", totalBytes: 12 }));
     addDownload.mockRestore();
   });
 

@@ -1055,7 +1055,7 @@ describe("SFTP tabs", () => {
         target={{ alias: "edge", path: "/var/log/app.log", action: "download", request: 9 }} />);
       // The pane was showing the engine's disk when the link arrived. The
       // transfer must be decided from the linked host, not from that pane.
-      await waitFor(() => expect(addDownload).toHaveBeenCalledWith("edge", "/var/log/app.log", "file", 12));
+      await waitFor(() => expect(addDownload).toHaveBeenCalledWith({ alias: "edge", remotePath: "/var/log/app.log", kind: "file", totalBytes: 12 }));
     } finally { addDownload.mockRestore(); }
   });
 });

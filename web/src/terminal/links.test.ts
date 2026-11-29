@@ -118,18 +118,18 @@ describe("findTerminalLinks", () => {
   });
 
   it("keeps the hidden OSC 8 destination separate from its visible label", () => {
-    expect(osc8Link("https://example.test/actual", "documentation", 4, 17)).toEqual({
+    expect(osc8Link({ target: "https://example.test/actual", visibleText: "documentation", start: 4, end: 17 })).toEqual({
       kind: "url",
       text: "documentation",
       target: "https://example.test/actual",
       start: 4,
       end: 17,
     });
-    expect(osc8Link("javascript:alert(1)", "unsafe", 0, 6)).toBeNull();
+    expect(osc8Link({ target: "javascript:alert(1)", visibleText: "unsafe", start: 0, end: 6 })).toBeNull();
   });
 
   it("shows the address first when the label of an OSC 8 link could not be read", () => {
-    const link = osc8Link("https://example.test/actual", "", 4, 17);
+    const link = osc8Link({ target: "https://example.test/actual", visibleText: "", start: 4, end: 17 });
 
     expect(link?.text).toBe("");
     expect(linkTextNamesTarget(link!)).toBe(false);
