@@ -13,6 +13,13 @@ function literal(open, { close = open, escapes = true, multiline = false, templa
 }
 
 // 言語ごとの字句の決まり。literals は開く印の長いものを先に並べる（""" を " より先に見るため）。
+const javascript = {
+  regexLiterals: true,
+  // .tsx の JSX の地の文は字句として読めないので、地の文の URL（https://…）をコメントと読まない。
+  jsxText: true,
+  literals: [literal('"'), literal("'"), literal("`", { multiline: true, templates: true })],
+};
+
 const languages = {
   go: {
     literals: [literal('"'), literal("'"), literal("`", { escapes: false, multiline: true })],
@@ -30,12 +37,9 @@ const languages = {
       literal("`", { escapes: false }),
     ],
   },
-  javascript: {
-    regexLiterals: true,
-    // .tsx の JSX の地の文は字句として読めないので、地の文の URL（https://…）をコメントと読まない。
-    jsxText: true,
-    literals: [literal('"'), literal("'"), literal("`", { multiline: true, templates: true })],
-  },
+  javascript,
+  // Vue の部品は、<script> の // と /* */ を JavaScript と同じに読み、<template> の <!-- --> も読む。
+  vue: { ...javascript, markupComments: true },
   css: {
     // CSS のコメントは /* */ だけで、url(//…) のように // はコメントではない。
     lineComments: false,
@@ -50,7 +54,7 @@ const languages = {
     literals: [literal('"'), literal("'", { escapes: false })],
   },
   markup: {
-    // HTML と Vue の部品。コメントは <!-- --> だけを読む。地の文の URL（https://…）をコメントと読まないよう、
+    // HTML。コメントは <!-- --> だけを読む。地の文の URL（https://…）をコメントと読まないよう、
     // // と /* は見ない（<script> の中のコメントは読まない側に倒す）。
     lineComments: false,
     blockComments: false,
@@ -74,7 +78,7 @@ const languageOfExtension = {
   ".yml": "hash",
   ".yaml": "hash",
   ".html": "markup",
-  ".vue": "markup",
+  ".vue": "vue",
 };
 
 // 拡張子の無い、# でコメントを書くファイルの名前（VPN のコンテナの Dockerfile とスクリプト）。

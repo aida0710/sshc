@@ -120,6 +120,20 @@ describe("<!-- --> のコメント（HTML・Vue）", () => {
   });
 });
 
+describe("Vue の部品のコメント", () => {
+  it("<script> の // と <template> の <!-- --> をコメントにし、文字列の中の // はコメントにしない", () => {
+    const source = [
+      '<script setup lang="ts">',
+      'const site = "https://example.com/"; // 文字列の後',
+      "</script>",
+      "<template>",
+      "  <!-- 図の枠 -->",
+      "</template>",
+    ].join("\n");
+    assert.deepEqual(commentsOf(source, "vue"), { 2: ["// 文字列の後"], 5: ["<!-- 図の枠 -->"] });
+  });
+});
+
 describe("languageOfPath", () => {
   it("コメントを読めるファイルだけに言語を返す", () => {
     assert.equal(languageOfPath("internal/sftp/service.go"), "go");
@@ -131,6 +145,7 @@ describe("languageOfPath", () => {
     assert.equal(languageOfPath("internal/vpn/container/Dockerfile"), "hash");
     assert.equal(languageOfPath("internal/vpn/container/openvpn-up"), "hash");
     assert.equal(languageOfPath("web/public/offline.html"), "markup");
+    assert.equal(languageOfPath("pages/.vitepress/theme/MermaidDiagram.vue"), "vue");
     assert.equal(languageOfPath("README.md"), undefined);
   });
 });
