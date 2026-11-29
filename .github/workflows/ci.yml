@@ -19,9 +19,10 @@ permissions:
   contents: read
 
 # 同じブランチへの新しい push では実行中の古いジョブを取り消す。
-# `main` は全コミットの検証結果を保持するため対象外とする。
+# `main` は全コミットの検証結果を残すため、group にコミットを入れて取り消さない。同じ group で待てる実行は
+# 1つだけなので、`main` を ref の group にすると、続けてマージしたときに待っている途中の実行が取り消される。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -495,6 +496,8 @@ jobs:
   # 残すと、リポジトリの上限（10GB）に達し、npm や Gradle のキャッシュが押し出される
   # （2026-10-27 に9.998GBだった）。この commit のキャッシュを保存しなかった OS（Go に関わらない
   # 変更で Windows と macOS のテストを飛ばしたとき）は、前のものを残す。
+  # main の実行はコミットごとに並んで動くので、消すのはこの commit のキャッシュより前に作られたものだけにする。
+  # あとから保存されたほかの commit のキャッシュは、その実行の掃除に任せる。
   go-cache-cleanup:
     name: Go build cache cleanup
     needs: [go-checks, go-test]
@@ -511,13 +514,15 @@ jobs:
         run: |
           set -euo pipefail
           for prefix in go-{Linux,macOS,Windows}-{checks,test1,test2}-; do
-            keys=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"')
-            if ! grep -q -- "-$SHA\$" <<<"$keys"; then
+            caches=$(gh cache list --repo "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 --json id,key,createdAt)
+            # createdAt は小数の桁数が揃わないので、秒に丸めた数で比べる。同じ秒に作られたものは消さない。
+            seconds='def seconds: .createdAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;'
+            saved_at=$(jq -r --arg suffix "-$SHA" "$seconds"'[.[] | select(.key | endswith($suffix)) | seconds] | min // empty' <<<"$caches")
+            if [ -z "$saved_at" ]; then
               echo "$prefix: no cache saved for $SHA; keeping the previous ones"
               continue
             fi
-            # 古いものが無いとき grep -v は 1 で終わる。pipefail で job を落とさないよう、空の一覧として扱う。
-            { grep -v -- "-$SHA\$" <<<"$keys" || true; } | while read -r id key; do
+            jq -r --argjson saved_at "$saved_at" "$seconds"'.[] | select(seconds < $saved_at) | "\(.id) \(.key)"' <<<"$caches" | while read -r id key; do
               [ -n "$id" ] || continue
               echo "deleting $key"
               gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
