@@ -7,16 +7,18 @@ import (
 	"unicode/utf8"
 )
 
-// 名前の付いたプリセットの一覧（ショートカットのプリセット、キーバーのプリセット）は、どれも
-// metadata に同期する一覧で、設定のプリセットが ID で1つを選ぶ。ID と名前の決まりと、ほかの端末と
-// 取り合ったときの保存の仕方はここにひとつ置く。
+// 名前の付いたプリセットの一覧（設定のプリセットの標準のあとの並び、ショートカットのプリセット、
+// キーバーのプリセット）は、どれも metadata に同期する一覧である。ショートカットとキーバーの
+// プリセットは、設定のプリセットが ID で1つを選ぶ。ID と名前の決まりと、ほかの端末と取り合ったときの
+// 保存の仕方はここにひとつ置く。
 
-// presetLibraryID は、一覧のプリセットの ID の形である。"default" は既定の並びを指すので使えない。
-var presetLibraryID = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
+// presetIDPattern は、プリセットの ID の形である。
+var presetIDPattern = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
 
-// validPresetLibraryEntry は、一覧のプリセットの ID と名前が決まりどおりかを返す。
+// validPresetLibraryEntry は、一覧のプリセットの ID と名前が決まりどおりかを返す。"default" は
+// 標準のプリセットと既定の並びを指すので、一覧のプリセットの ID には使えない。
 func validPresetLibraryEntry(id, name string, maxNameLength int) bool {
-	return presetLibraryID.MatchString(id) && id != "default" &&
+	return presetIDPattern.MatchString(id) && id != DefaultPresetID &&
 		strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= maxNameLength && !strings.ContainsAny(name, "\r\n\x00")
 }
 

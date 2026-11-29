@@ -3,6 +3,8 @@ package application
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -168,5 +170,42 @@ func TestInterfaceSettingsOutOfRangeAreRefused(t *testing.T) {
 		if err := validateInterfaceSettings(&settings); !errors.Is(err, ErrPresets) {
 			t.Fatalf("%s: err = %v, want ErrPresets", name, err)
 		}
+	}
+}
+
+func TestAListWithASecondStandardADuplicateOrTooManyPresetsIsRefused(t *testing.T) {
+	service, _ := newTerminalService(t)
+	stored, _, _ := service.metadata.Load()
+	phone := SettingsPreset{ID: "phone", Name: "スマホ"}
+	tooMany := slices.Clone(stored.Presets)
+	for index := range MaxPresets {
+		tooMany = append(tooMany, SettingsPreset{ID: fmt.Sprintf("desk-%d", index), Name: "PC"})
+	}
+
+	for name, presets := range map[string][]SettingsPreset{
+		"second standard": append(slices.Clone(stored.Presets), stored.Presets[0]),
+		"same id twice":   append(slices.Clone(stored.Presets), phone, phone),
+		"too many":        tooMany,
+	} {
+		if _, err := service.SetPresets(stored.Presets, presets); !errors.Is(err, ErrPresets) {
+			t.Fatalf("%s: err = %v, want ErrPresets", name, err)
+		}
+	}
+}
+
+func TestPresetsThisBuildCannotReadAreDroppedAndTheStandardStaysFirst(t *testing.T) {
+	phone := SettingsPreset{ID: "phone", Name: "スマホ"}
+	metadata := Metadata{Presets: []SettingsPreset{
+		phone,
+		{ID: DefaultPresetID, Name: "名前のある標準"},
+		{ID: "not an id", Name: "PC"},
+		{ID: "phone", Name: "同じ ID"},
+	}}
+
+	withoutUnreadablePresets(&metadata)
+
+	want := []SettingsPreset{{ID: DefaultPresetID}, phone}
+	if !reflect.DeepEqual(metadata.Presets, want) {
+		t.Fatalf("presets = %+v, want %+v", metadata.Presets, want)
 	}
 }
