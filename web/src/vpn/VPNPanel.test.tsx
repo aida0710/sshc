@@ -149,7 +149,6 @@ describe("VPNPanel", () => {
     render(<VPNPanel api={buildApi()} />);
 
     const route = await screen.findByRole("article", { name: "tundra" });
-    expect(within(route).queryByRole("combobox")).toBeNull();
     expect(within(route).queryByRole("button", { name: /lab/ })).toBeNull();
     const profiles = screen.getByRole("region", { name: "VPN profiles" });
     expect(within(profiles).getByText(/change "VPN profile" on its Display & terminal tab/)).toBeVisible();

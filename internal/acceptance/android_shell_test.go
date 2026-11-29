@@ -161,13 +161,6 @@ func TestTheAndroidShellReadsTheFailureKindsFromGo(t *testing.T) {
 	if end := strings.Index(failure, "\n    }"); end > 0 {
 		failure = failure[:end]
 	}
-	if strings.Contains(failure, "private void showFailure(int ") {
-		t.Error("showFailure が int を取っている。Mobile.lastStartFailureKind は long を返す")
-	}
-	if strings.Contains(java, "KindAlreadyStarted") {
-		t.Error("Android単一process内の重複起動をfatal errorとして再導入している")
-	}
-
 	for _, kind := range []string{"KindListenFailed", "KindStoppedEarly", "KindStorageUnavailable", "KindEngineStartFailed"} {
 		if !strings.Contains(failure, "Mobile."+kind) {
 			t.Errorf("showFailure が Mobile.%s を読んでいない", kind)

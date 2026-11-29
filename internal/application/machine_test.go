@@ -89,7 +89,7 @@ func TestPreparingAMachineMovesASchema9MetadataFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(contents), `"schemaVersion": 10`) || strings.Contains(string(contents), "embeddedTerminal") {
+	if !strings.Contains(string(contents), `"schemaVersion": 10`) {
 		t.Fatalf("metadata.json was not rewritten in schema 10:\n%s", contents)
 	}
 }

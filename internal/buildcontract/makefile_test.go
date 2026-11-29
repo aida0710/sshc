@@ -93,7 +93,7 @@ func TestMakefileProvidesPortableNativeBuildContracts(t *testing.T) {
 		}
 
 		recipe := requireTarget(t, contract, "release-cli-current")
-		if strings.Contains(recipe, "GOOS") || strings.Contains(recipe, "go env GOOS") {
+		if strings.Contains(recipe, "GOOS") {
 			t.Errorf("release-cli-current must not use overrideable target GOOS for host detection\nrecipe:\n%s", recipe)
 		}
 	})

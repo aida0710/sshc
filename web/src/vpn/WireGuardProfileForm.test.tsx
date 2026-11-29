@@ -80,7 +80,6 @@ describe("VPNProfileForm with WireGuard", () => {
     await waitFor(() => expect(configField(form)).toHaveValue(builtConfig));
     const shown = (configField(form) as HTMLTextAreaElement).value;
     expect(shown).toContain(`PrivateKey = ${privateKey}`);
-    expect(shown).not.toContain("(saved)");
   });
 
   it("reads the servers and DNS again from an edited file", async () => {

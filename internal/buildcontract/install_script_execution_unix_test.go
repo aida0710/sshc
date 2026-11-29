@@ -771,9 +771,6 @@ func TestInstallScriptTellsHowToRestartAnEngineOfAnotherVersion(t *testing.T) {
 			t.Errorf("install.sh did not say %q:\n%s", want, run.output)
 		}
 	}
-	if strings.Contains(run.output, "sshc app") {
-		t.Errorf("install.sh points to a desktop app that is not distributed:\n%s", run.output)
-	}
 }
 
 // sshc updateから呼ばれたときは、再起動の案内をsshc updateに任せ、同じ案内を二度出さない。

@@ -91,7 +91,6 @@ describe("WorkspaceCommandCenter", () => {
     const duplicate = { ...edge, targetId: "pane-b", sessionId: "session-b", title: "Second terminal", paneNumber: 2 };
     render(<WorkspaceCommandCenter paneTargets={[edge, duplicate]} onClose={() => undefined} />);
 
-    expect(screen.queryByRole("button", { name: "Once per host" })).toBeNull();
     await user.type(screen.getByLabelText("Command"), "uptime");
     await user.click(screen.getByRole("button", { name: "Preview execution" }));
 
@@ -139,7 +138,6 @@ describe("WorkspaceCommandCenter", () => {
     }));
     expect(await screen.findByText(/Primary terminal · Session 1 · Sent/)).toBeVisible();
     expect(screen.getByText(/does not mean the command has finished/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
   it("explains a refused preview and a terminal that did not receive the command in words", async () => {

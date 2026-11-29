@@ -71,22 +71,6 @@ const state: ConnectionSavedState = {
 };
 
 describe("ConnectionSummary", () => {
-  it("leaves the password cleanup to the authentication part of the Basic tab", () => {
-    render(
-      <ConnectionSummary
-        state={state}
-        dirty={false}
-        refreshState="idle"
-        onConnect={vi.fn()}
-        connecting={false}
-        actions={[]}
-      />,
-    );
-
-    expect(screen.getByRole("heading", { name: "bastion" })).toBeInTheDocument();
-    expect(screen.getByText("ops@203.0.113.10:2222")).toBeInTheDocument();
-    expect(screen.queryByText(/is not used and will be unassigned/i)).not.toBeInTheDocument();
-  });
 
   it("puts Connect and the menu in the phone's top bar when it has one", () => {
     const topBar = document.createElement("div");

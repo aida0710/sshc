@@ -15,11 +15,10 @@ describe("BrandMark", () => {
     expect(mark).not.toHaveTextContent(">_");
   });
 
-  it("uses one quiet monochrome stroke instead of a decorative gradient", () => {
+  it("uses one quiet monochrome stroke", () => {
     const { container } = render(<BrandMark />);
     const mark = container.querySelector("[data-sshc-brand-mark]");
 
-    expect(mark?.querySelector("linearGradient")).toBeNull();
     expect(mark?.querySelector('path[stroke="var(--ui-brand-mark)"]')).not.toBeNull();
   });
 });

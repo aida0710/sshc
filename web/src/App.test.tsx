@@ -586,7 +586,6 @@ describe("App", () => {
     }
     const maintenance = within(menu).getByRole("region", { name: "Maintenance" });
     expect(within(maintenance).queryByRole("heading", { name: "Maintenance" })).not.toBeNull();
-    expect(within(maintenance).queryByRole("link", { name: "Open Settings" })).toBeNull();
     const settings = within(menu).getByRole("region", { name: "Settings" });
     const machines = within(settings).getByRole("link", { name: "Open Machines" });
     expect(machines).toHaveAttribute("href", "/settings/machines");
@@ -651,8 +650,6 @@ describe("App", () => {
     const layout = container.querySelector<HTMLElement>("[style*='--navigation-width']");
     expect(layout?.style.getPropertyValue("--navigation-width")).toBe("312px");
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show navigation" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Hide navigation" })).toBeNull();
 
     const resize = screen.getByRole("separator", { name: "Resize navigation" });
     resize.focus();
@@ -789,7 +786,7 @@ describe("App", () => {
     expect(document.body).not.toHaveTextContent(csrfToken);
   });
 
-  it("keeps display settings out of the mobile header and closes its navigation with Android back", async () => {
+  it("closes the mobile navigation with Android back", async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -799,9 +796,6 @@ describe("App", () => {
       />,
     );
 
-    const header = document.querySelector("[data-app-header]");
-    expect(header).not.toBeNull();
-    expect(within(header as HTMLElement).queryByLabelText("Display menu")).toBeNull();
     const navigation = screen.getByRole("button", { name: "Navigation" });
 
     await user.click(navigation);

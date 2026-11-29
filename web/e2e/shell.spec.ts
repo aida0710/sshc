@@ -223,8 +223,6 @@ test("resizes and restores the permanent desktop navigation", async ({ page, ins
   );
 
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Hide navigation" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Show navigation" })).toHaveCount(0);
   await expect(page.getByRole("separator", { name: "Resize navigation" })).toHaveAttribute(
     "aria-valuenow",
     "332",

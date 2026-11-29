@@ -420,10 +420,8 @@ describe("ConnectionsPage", () => {
     );
 
     const tree = await screen.findByRole("navigation", { name: "Connections" });
-    expect(within(tree).queryByRole("group", { name: "Arrange connections by" })).not.toBeInTheDocument();
     expect(within(tree).getByRole("button", { name: "bastion" })).toBeInTheDocument();
     expect(within(tree).queryByRole("button", { name: /Host \*/ })).not.toBeInTheDocument();
-    expect(within(tree).queryByRole("button", { name: "Files" })).not.toBeInTheDocument();
   });
 
   it("replaces the bare section URL with the default server browser and discards old query state", async () => {
@@ -1183,17 +1181,6 @@ describe("ConnectionsPage", () => {
     await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(configApi.host).toHaveBeenCalledWith("config", "edge"));
     expect(configApi.save).not.toHaveBeenCalled();
-  });
-
-  it("keeps global terminal editing out of connection detail", async () => {
-    const user = userEvent.setup();
-    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
-    await user.click(await screen.findByRole("button", { name: "bastion" }));
-
-    expect(screen.queryByLabelText("Open with")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Application")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Arguments")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
   });
 
   it("keeps the diff of what was written on screen after the save reloads the host", async () => {

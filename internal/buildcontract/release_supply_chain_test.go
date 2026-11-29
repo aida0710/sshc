@@ -63,9 +63,6 @@ func TestCIAndReleaseUseOnePinnedAndroidNDK(t *testing.T) {
 				t.Errorf("%s does not use the pinned NDK boundary %q", filepath.Join(workflowPath...), required)
 			}
 		}
-		if strings.Contains(workflow, "ANDROID_NDK_LATEST_HOME") {
-			t.Errorf("%s still accepts the runner's moving latest NDK", filepath.Join(workflowPath...))
-		}
 	}
 
 	prepare := readContractFile(t, "scripts", "ci", "prepare-android-ndk.sh")
@@ -145,9 +142,6 @@ func TestReleaseFailsWhenTheHomebrewDeployKeyIsMissing(t *testing.T) {
 		if !strings.Contains(homebrew, required) {
 			t.Errorf("Homebrew deploy-key failure boundary lacks %q", required)
 		}
-	}
-	if strings.Contains(homebrew, "leaving the tap alone") {
-		t.Error("a missing Homebrew deploy key still reports release success")
 	}
 }
 

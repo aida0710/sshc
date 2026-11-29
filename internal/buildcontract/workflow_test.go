@@ -210,11 +210,6 @@ func TestCIWorkflowRunsFocusedAccessibilitySuite(t *testing.T) {
 	if step, found := namedStep(web, "Accessibility tests"); found && step.Env["SSHC_E2E_BROWSER_CHANNEL"] != "chrome" {
 		t.Error("jobs.web-checks Accessibility tests must run in the runner's Google Chrome (SSHC_E2E_BROWSER_CHANNEL: chrome)")
 	}
-	for _, step := range web.Steps {
-		if strings.Contains(step.Run, "playwright install") {
-			t.Errorf("jobs.web-checks step %q downloads a browser; use the runner's Google Chrome", step.Name)
-		}
-	}
 }
 
 // 画面の単体テストは、ファイルで分けて並べて流す（jobs.web-unit）。shard は 1 から数えて

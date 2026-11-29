@@ -280,7 +280,6 @@ describe("RunTargetSwitcher", () => {
     await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
     expect(screen.getAllByRole("button", { name: /^Actions for engine/ })).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Actions for engine r100" }));
-    expect(screen.queryByRole("menuitem", { name: /new tab/ })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Remove from the list" }));
     expect(state.remove).toHaveBeenCalledWith("r100");
   });

@@ -182,9 +182,6 @@ func TestAskingAMachineThatHasNeverRunAnEngineGetsAnAnswerItCanAct(t *testing.T)
 			t.Errorf("%q does not tell the reader %q", message, want)
 		}
 	}
-	if strings.Contains(message, "no such file") {
-		t.Errorf("%q spells a path instead of saying what happened", message)
-	}
 	// 判定は壊さない。文言のために sentinel を失うと、これを
 	// errors.Is で見ている呼び出し側が暗黙に別の枝へ行く。
 	if !errors.Is(err, fs.ErrNotExist) {

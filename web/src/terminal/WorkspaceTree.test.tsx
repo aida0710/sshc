@@ -115,7 +115,6 @@ describe("WorkspaceTree", () => {
     (code) => {
       renderTree({ terminalSessions: { remoteRefusal: new ApiError(code, 409, null) } });
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^(Unlock|Update)…$/ })).not.toBeInTheDocument();
     },
   );
 

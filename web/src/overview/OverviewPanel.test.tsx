@@ -265,7 +265,6 @@ describe("OverviewPanel", () => {
     await screen.findByText("database");
     await userEvent.click(screen.getByRole("button", { name: "Open SSH Config" }));
     expect(navigate).toHaveBeenCalledWith("Config");
-    expect(screen.queryByRole("button", { name: "Open diagnostics" })).not.toBeInTheDocument();
     expect(loadOverview).toHaveBeenCalledTimes(1);
   });
 

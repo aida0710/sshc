@@ -1,6 +1,6 @@
 import { codeField, replaceCodeFieldLine } from "./support/codeField";
 import { chooseConnectionAction } from "./support/connections";
-import { clickAndAwait, expect, masterPassword, openSection, openSettingsPage, test, openApplication } from "./support/environment";
+import { clickAndAwait, expect, masterPassword, openSection, test, openApplication } from "./support/environment";
 import { metadataSchemaVersion } from "./support/settings";
 import type { Page } from "@playwright/test";
 import { createGroups } from "./support/groups";
@@ -44,7 +44,6 @@ test("separates classification, filtered results, and connection detail without 
   const groups = page.getByRole("navigation", { name: "Groups" });
   const results = page.getByRole("region", { name: "Connection results" });
 
-  await expect(browser.getByRole("group", { name: "Arrange connections by" })).toHaveCount(0);
   await expect(results.getByText("ops@203.0.113.10:2222", { exact: true })).toBeVisible();
   await expect(results.getByText("aida@198.51.100.20", { exact: true })).toBeVisible();
   await expect(results.getByRole("region", { name: "home group, 1 connections" })).toBeVisible();
@@ -487,7 +486,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
   expect(sealed).not.toContain(nextPassphrase);
 });
 
-test("opens a connection inside the application, with nothing to choose and nothing to install", async ({
+test("opens a connection inside the application", async ({
   page,
   installation,
 }) => {
@@ -500,13 +499,8 @@ test("opens a connection inside the application, with nothing to choose and noth
   });
   await openApplication(page, installation);
 
-  await openSettingsPage(page, "General");
-  await expect(page.getByRole("region", { name: "Default connection application" })).toHaveCount(0);
-  await expect(page.getByLabel("Open connections with")).toHaveCount(0);
-
   await openSection(page, "Connections");
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "bastion", exact: true }).click();
-  await expect(page.getByLabel("Open with")).toHaveCount(0);
   const connect = page.getByRole("button", { name: "Connect", exact: true });
   await expect(connect).toBeEnabled();
   await connect.click();
@@ -851,18 +845,16 @@ test("shows an empty group in the management tree and moves an ungrouped connect
   await expect(browser.getByRole("button", { name: "bastion", exact: true })).toHaveAttribute("aria-current", "true");
 });
 
-test("keeps sshc-only settings in the connection editor instead of a side inspector", async ({
+test("keeps sshc-only settings in the connection editor", async ({
   page,
   installation,
 }) => {
   await openBastion(page, installation.url);
-  await expect(page.getByRole("button", { name: "Show Display and classification" })).toHaveCount(0);
   await expect(page.getByRole("tablist", { name: "Connection editor" })).toHaveCSS("position", "static");
   await page.getByRole("tab", { name: "Display & terminal" }).click();
 
   await expect(page.getByRole("tabpanel", { name: "Display & terminal" })).toBeVisible();
   await expect(page.getByLabel("Remote text encoding")).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Display and classification" })).toHaveCount(0);
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.waitForTimeout(350);

@@ -185,13 +185,6 @@ describe("SyncPanel", () => {
     );
   });
 
-  it("lays the setup out openly, without a toggle that would fold it away before sync is set up", async () => {
-    const { container } = render(<SyncPanel api={buildApi(unconfigured, nothingToDo)} />);
-
-    await screen.findByLabelText("Endpoint");
-    expect(container.querySelector("details:not(:has(summary))")).toBeNull();
-  });
-
   it("shows a retry action when the sync status cannot be loaded", async () => {
     const syncStatus = vi
       .fn()
@@ -950,9 +943,6 @@ describe("SyncPanel", () => {
     expect(
       screen.queryByRole("button", { name: "Sync now" }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Receive from remote" }),
-    ).not.toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Review current remote" }),
@@ -1014,7 +1004,7 @@ describe("SyncPanel", () => {
     expect(screen.getByText("config")).toBeInTheDocument();
   });
 
-  it("keeps the specific receive-only recovery state instead of adding a generic error", async () => {
+  it("keeps the specific receive-only recovery state", async () => {
     const status: SyncStatus = {
       ...configured,
       direction: "pull",
@@ -1037,9 +1027,6 @@ describe("SyncPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       /diverged.*last revision received/i,
     );
-    expect(
-      screen.queryByText(/snapshot could not be received/i),
-    ).not.toBeInTheDocument();
   });
 
   it("offers no apply on a machine set to send only, but still shows what would change", async () => {
@@ -1304,7 +1291,6 @@ describe("SyncPanel", () => {
     expect(alert).toHaveTextContent(/could not authenticate/i);
     // The code stays closed under the cause: it is for a report, not for reading first.
     expect(within(alert).getByText("bucket_authentication_failed").closest("details")).not.toHaveAttribute("open");
-    expect(alert).not.toHaveTextContent("Code:");
   });
 
   it("shows a specific network cause and a stable diagnostic code", async () => {

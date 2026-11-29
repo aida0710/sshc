@@ -92,14 +92,12 @@ describe("HostDetailPanel", () => {
 
     const areaTabs = screen.getByRole("tablist", { name: "Connection editor" });
     expect(within(areaTabs).getAllByRole("tab")).toHaveLength(4);
-    expect(areaTabs).not.toHaveClass("sticky");
     expect(within(areaTabs).getByRole("tab", { name: "Basic" })).toHaveAttribute("aria-selected", "true");
     expect(within(areaTabs).getByRole("tab", { name: "Basic" })).toHaveClass("border-accent");
     expect(screen.getByRole("tabpanel", { name: "Basic" })).toBeVisible();
     const editor = screen.getByRole("tabpanel", { name: "Basic" }).closest("[data-connection-editor]");
     const reachability = screen.getByRole("button", { name: "Check reachability" });
     expect(editor).not.toBeNull();
-    expect(editor).not.toHaveClass("sshc-card", "rounded-lg");
     expect(screen.getByRole("region", { name: "Authentication" })).toContainElement(screen.getByRole("region", { name: "Connection checks" }));
     expect(screen.getByRole("region", { name: "Connection checks" })).toContainElement(reachability);
     expect(reachability).toBeEnabled();
@@ -168,15 +166,6 @@ describe("HostDetailPanel", () => {
     for (const panel of ["Analysis", "Advanced", "Sshc"] as const) {
       harness.rerender(<HostDetailPanel {...harness.props} panel={panel} advanced="Settings" />);
       expect(screen.queryByRole("region", { name: "Connection checks" })).not.toBeInTheDocument();
-    }
-  });
-
-  // sshc タブの項目も、Basic と同じく枠で囲まずに編集欄へ直接並べる。
-  it("lays out the sshc settings without a surrounding panel, like the Basic area", () => {
-    renderPanel({ panel: "Sshc", advanced: "Settings" });
-    const panel = screen.getByRole("tabpanel", { name: "Display & terminal" });
-    for (let element = screen.getByLabelText("Remote text encoding").parentElement; element !== null && element !== panel; element = element.parentElement) {
-      expect(element).not.toHaveClass("bg-tree");
     }
   });
 

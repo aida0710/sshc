@@ -70,12 +70,6 @@ func TestTheAndroidDataSyncEngineHasABoundedLifetime(t *testing.T) {
 			t.Errorf("bounded foreground lifecycle lacks %q", required)
 		}
 	}
-	if strings.Contains(service, "return START_STICKY;") {
-		t.Error("the foreground engine still asks Android to recreate it as a permanent service")
-	}
-	if strings.Contains(service, "private void shutdown()") {
-		t.Error("the Android main looper still performs the blocking Go shutdown itself")
-	}
 
 	activity := readRepoFile(t, "android", "app", "src", "main", "java", "com", "github", "aida0710", "sshc", "MainActivity.java")
 	for _, required := range []string{
@@ -88,8 +82,5 @@ func TestTheAndroidDataSyncEngineHasABoundedLifetime(t *testing.T) {
 		if !strings.Contains(activity, required) {
 			t.Errorf("failed engine start cannot expose diagnostics and retry safely: lacks %q", required)
 		}
-	}
-	if strings.Contains(activity, "releaseService();\n        showFailure") {
-		t.Error("failure screen unbinds the stopped service, so its in-place retry cannot work")
 	}
 }

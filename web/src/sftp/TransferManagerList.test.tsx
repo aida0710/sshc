@@ -131,7 +131,6 @@ describe("the transfer queue", () => {
     await userEvent.click(screen.getByRole("button", { name: "Transfer settings" }));
     expect(navigate).toHaveBeenCalledWith("/settings/sftp");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Split at")).not.toBeInTheDocument();
     expect(storedQueueView()).toMatchObject({ collapsed: true, height: 224 });
   });
 

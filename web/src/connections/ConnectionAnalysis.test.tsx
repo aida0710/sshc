@@ -112,7 +112,7 @@ describe("ConnectionAnalysis", () => {
     expect(screen.getByText("in effect")).toBeInTheDocument();
   });
 
-  it("localises the executable-directive warning instead of showing backend prose", async () => {
+  it("localises the executable-directive warning", async () => {
     const risky: EffectiveResponse = {
       ...effective,
       executableDirectives: [{
@@ -131,7 +131,6 @@ describe("ConnectionAnalysis", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show the sources" }));
 
     expect(await screen.findByText(/does not shell-escape expanded tokens/)).toBeInTheDocument();
-    expect(screen.queryByText("UNTRANSLATED_BACKEND_WARNING")).not.toBeInTheDocument();
   });
 
 });

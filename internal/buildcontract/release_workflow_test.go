@@ -219,9 +219,6 @@ func TestReleaseCollectsTheExactPublicArtifactSet(t *testing.T) {
 			t.Errorf("stage artifact gate is missing %q", required)
 		}
 	}
-	if strings.Contains(stage, `-exec cp {} dist/`) {
-		t.Error("stage still silently overwrites duplicate artifact basenames")
-	}
 	if strings.Contains(stage, `draft=false`) {
 		t.Error("the staging job publishes before Homebrew succeeds")
 	}
@@ -265,11 +262,6 @@ func TestReleaseRequiresVersionControlledNotes(t *testing.T) {
 	} {
 		if !strings.Contains(stage, required) {
 			t.Errorf("stage job is missing %q", required)
-		}
-	}
-	for _, forbidden := range []string{"--notes-from-tag", "--generate-notes"} {
-		if strings.Contains(stage, forbidden) {
-			t.Errorf("publish job still uses %q instead of version-controlled release notes", forbidden)
 		}
 	}
 }

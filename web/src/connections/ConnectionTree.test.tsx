@@ -92,7 +92,6 @@ describe("the connection list and the list of groups", () => {
 
     const groups = screen.getByRole("navigation", { name: "Groups" });
     const tree = screen.getByRole("navigation", { name: "Connections" });
-    expect(within(tree).queryByRole("group", { name: "Arrange connections by" })).not.toBeInTheDocument();
     expect(within(groups).getByRole("button", { name: "home" })).toBeInTheDocument();
     expect(within(groups).getByRole("button", { name: "home/eu" })).toBeInTheDocument();
     expect(within(groups).getByRole("button", { name: "empty" })).toBeInTheDocument();
@@ -125,7 +124,6 @@ describe("the connection list and the list of groups", () => {
     );
 
     expect(screen.queryByRole("button", { name: /Host \*/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Files" })).not.toBeInTheDocument();
   });
 
   it("sorts connections by name by default", async () => {

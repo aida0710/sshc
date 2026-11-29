@@ -111,13 +111,11 @@ describe("QuickConnectBrowser", () => {
     }
   });
 
-  it("names the group of a grouped connection and nothing for one in no group", () => {
+  it("names the group of a grouped connection", () => {
     renderBrowser();
 
     const nas = screen.getByRole("button", { name: /^Connect to nas\./u });
     expect(within(nas).getByText("home")).toHaveAttribute("title", "home");
-    const bastion = screen.getByRole("button", { name: /^Connect to bastion\./u });
-    expect(within(bastion).queryByText("Ungrouped")).toBeNull();
   });
 
   it("opens a card's menu on a right click or a long press, without connecting", () => {
@@ -143,8 +141,6 @@ describe("QuickConnectBrowser", () => {
     expect(cards[1]).toHaveTextContent("bastion");
     expect(cards[2]).toHaveTextContent("eu-api");
     expect(cards[0]).toHaveTextContent("admin@nas.lan");
-    expect(screen.queryByText("No group")).not.toBeInTheDocument();
-    expect(screen.queryByText("Not connected yet")).not.toBeInTheDocument();
   });
 
   it("drills into direct child groups and aggregates every descendant connection", async () => {

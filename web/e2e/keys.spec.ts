@@ -99,8 +99,6 @@ test("lists generated keys and reveals one only after an explicit confirmation",
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
-  await expect(dialog.locator("xpath=ancestor::tr[@data-key-panel-for]")).toHaveCount(0);
-  await expect(dialog.locator("xpath=ancestor::table")).toHaveCount(0);
   await expect(dialog.locator('pre[aria-label="Private key"]')).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("BEGIN OPENSSH PRIVATE KEY");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {

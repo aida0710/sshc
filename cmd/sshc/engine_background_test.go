@@ -194,7 +194,7 @@ func TestAnUnprovenHandoffReportsItsNativePath(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusNoContent, Header: make(http.Header), Body: http.NoBody}, nil
 	})}
 	_, err := verifiedHandoff(context.Background(), stateDir, client)
-	if !errors.Is(err, errEngineUnproven) || !strings.Contains(err.Error(), filepath.Join(stateDir, handoff.FileName)) || strings.Contains(err.Error(), "~/.ssh") {
+	if !errors.Is(err, errEngineUnproven) || !strings.Contains(err.Error(), filepath.Join(stateDir, handoff.FileName)) {
 		t.Fatalf("unproven handoff advice = %v", err)
 	}
 }

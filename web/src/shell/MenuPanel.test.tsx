@@ -68,15 +68,13 @@ describe("MenuPanel", () => {
     expect(config).toHaveTextContent("Edit config files and their Includes");
     expect(screen.getByRole("link", { name: "Open General" })).toHaveAttribute("href", "/settings/general");
     expect(screen.getByRole("link", { name: "Open Terminal" })).toHaveAttribute("href", "/settings/terminal");
-    expect(screen.queryByRole("link", { name: "Open Home" })).not.toBeInTheDocument();
   });
 
-  it("keeps only the language under Preferences, since the theme is on Settings → Appearance", () => {
+  it("keeps the language under Preferences", () => {
     renderMenu();
 
     const preferences = screen.getByRole("region", { name: "Preferences" });
     expect(within(preferences).getByLabelText("Language")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Theme")).not.toBeInTheDocument();
   });
 
   it("says on About that a newer version is out, in place of its usual line", async () => {

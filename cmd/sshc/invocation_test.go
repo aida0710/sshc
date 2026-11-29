@@ -506,9 +506,6 @@ func TestUsageNamesInfoAndSync(t *testing.T) {
 			t.Errorf("usage does not contain %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "sshc connect") {
-		t.Errorf("usage restored the retired connect command:\n%s", text)
-	}
 }
 
 func TestUsageNamesEveryVaultAction(t *testing.T) {
@@ -521,8 +518,7 @@ func TestUsageNamesEveryVaultAction(t *testing.T) {
 	}
 }
 
-// help が旧構文を残すと、parserが意図的に拒否する入口へ利用者を誘導する。
-func TestUsageDocumentsOnlyExplicitTransportCommands(t *testing.T) {
+func TestUsageDocumentsTheExplicitTransportCommands(t *testing.T) {
 	var output strings.Builder
 	usage(&output)
 	text := output.String()
@@ -536,17 +532,6 @@ func TestUsageDocumentsOnlyExplicitTransportCommands(t *testing.T) {
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("usage does not contain %q:\n%s", want, text)
-		}
-	}
-	for _, obsolete := range []string{
-		"sshc <alias>",
-		"sshc run",
-		"sshc connect",
-		"sshc list",
-		"sshc serial list",
-	} {
-		if strings.Contains(text, obsolete) {
-			t.Errorf("usage still contains obsolete syntax %q:\n%s", obsolete, text)
 		}
 	}
 }

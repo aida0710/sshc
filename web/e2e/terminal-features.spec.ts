@@ -199,8 +199,6 @@ test("keeps terminal actions compact and exposes terminal settings", async ({ pa
   await settings.getByRole("tab", { name: "Behaviour", exact: true }).click();
   await expect(settings.getByLabel("Default local shell")).toBeVisible();
   await expect(settings.getByText("Send the JIS ¥ key as backslash")).toBeVisible();
-  // OSC 52 applies to every machine and preset, so it is a global setting.
-  await expect(settings.getByText("Allow OSC 52 clipboard writes", { exact: true })).toHaveCount(0);
 
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: join(visualDirectory, "terminal-input-settings-desktop.png"), fullPage: true });

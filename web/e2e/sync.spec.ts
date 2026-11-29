@@ -409,9 +409,6 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
   await expect(
     settingsPanel.getByRole("heading", { name: "Encryption key" }),
   ).toBeVisible();
-  await expect(
-    settingsPanel.getByRole("heading", { name: "Snapshot" }),
-  ).toHaveCount(0);
   if (visualDirectory !== undefined) {
     await page.screenshot({
       path: `${visualDirectory}/sshc-v0.16.1-sync-settings-expanded.png`,

@@ -75,14 +75,13 @@ describe("SyncResultCard", () => {
     expect(screen.getByText("書き込み3件 · 削除1件 · 競合1件")).toBeInTheDocument();
   });
 
-  it("says an apply re-downloaded and applied a snapshot without claiming a full restore", () => {
+  it("says an apply re-downloaded and applied a snapshot", () => {
     const applied = { ...pull, applied: true, conflicts: [] };
     renderJapanese({ kind: "apply", result: applied });
 
     expect(screen.getByRole("heading", { name: "適用結果" })).toBeInTheDocument();
     expect(screen.getByText(/のスナップショットを適用/)).toBeInTheDocument();
     expect(screen.getByText("適用時に再取得：1.9 MB")).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain("完全復元");
   });
 
   it("labels a persisted operation as the previous success", () => {

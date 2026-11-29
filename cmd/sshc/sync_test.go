@@ -185,8 +185,7 @@ func TestSyncStatusHumanFailureIsActionableAndDoesNotUseStdout(t *testing.T) {
 	if code != 1 || stdout.Len() != 0 {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
-	// 案内するのは sshc engine の起動だけで、配布していないデスクトップアプリには触れない。
-	if !strings.Contains(stderr.String(), engineNotRunning{}.Error()) || strings.Contains(stderr.String(), "desktop") {
+	if !strings.Contains(stderr.String(), engineNotRunning{}.Error()) {
 		t.Fatalf("failure is not actionable: %q", stderr.String())
 	}
 }

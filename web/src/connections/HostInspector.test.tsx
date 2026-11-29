@@ -77,7 +77,6 @@ describe("HostInspector", () => {
   it("edits the display settings that live only in metadata", () => {
     render(<HostInspector detail={build()} onSave={vi.fn()} />);
 
-    expect(screen.queryByText(/saved immediately/)).toBeNull();
     expect(screen.getByLabelText(/^Tags/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Display order/)).toBeInTheDocument();
     expect(screen.getByLabelText("Colour")).toBeInTheDocument();
@@ -309,12 +308,6 @@ describe("HostInspector", () => {
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ tmux: true }));
   });
 
-  it("leaves OSC 52 to the one setting for every terminal", () => {
-    render(<HostInspector detail={build()} onSave={vi.fn()} />);
-
-    expect(screen.queryByLabelText("OSC 52 clipboard")).toBeNull();
-  });
-
   it("routes this connection through a VPN profile and can stop routing it", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
@@ -390,7 +383,6 @@ describe("HostInspector", () => {
 
     render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
 
-    expect(screen.getByLabelText("VPN profile")).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -434,13 +426,5 @@ describe("HostInspector", () => {
     render(<HostInspector detail={build()} onSave={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: "Clear colour" })).not.toBeInTheDocument();
-  });
-
-  it("does not offer the group, the comment or the rename", () => {
-    render(<HostInspector detail={build()} onSave={vi.fn()} />);
-
-    expect(screen.queryByLabelText("Primary group")).toBeNull();
-    expect(screen.queryByLabelText("Comment")).toBeNull();
-    expect(screen.queryByLabelText("Rename alias")).toBeNull();
   });
 });

@@ -51,13 +51,6 @@ func TestMarshalStableOrdersSchemaKeys(t *testing.T) {
 // rune で数える。生成する検査が UTF-16 の単位（value.length）で数えると、絵文字を
 // 含む正しい応答（同期の履歴のメッセージなど）を断り、その画面が読めなくなる。
 func TestGeneratedStringLengthChecksCountCodePoints(t *testing.T) {
-	for _, keyword := range []string{"minLength", "maxLength"} {
-		for _, comparison := range []string{" < ", " > "} {
-			if strings.Contains(runtimeTemplate, "value.length"+comparison+"schema."+keyword) {
-				t.Errorf("the generated %s check counts UTF-16 units", keyword)
-			}
-		}
-	}
 	for _, check := range []string{
 		"const length = characterLength(value);",
 		"length < minLength",

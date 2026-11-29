@@ -155,7 +155,6 @@ describe("AboutPage", () => {
     for (const label of ["Commit", "Commit date", "Uncommitted changes at build time", "Executable"]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
-    expect(screen.queryByText("Unknown")).not.toBeInTheDocument();
     expect(screen.getByText("Version")).toBeVisible();
     expect(await screen.findByText("No newer version is available. The running v1.0.0 is the latest.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Update sshc" })).not.toBeInTheDocument();

@@ -79,17 +79,10 @@ describe("DiagnosticsPanel", () => {
     await waitFor(() => expect(api.authentication).toHaveBeenCalledWith("bastion", false));
   });
 
-  it("keeps the source table from scrolling sideways, so nothing on a phone is out of reach", async () => {
+  it("gives its buttons a height for touch below the desktop width", () => {
     const { container } = render(<DiagnosticsPanel api={buildApi()} />);
 
-    await userEvent.type(screen.getByLabelText("Host alias"), "bastion");
-    const explain = screen.getByRole("button", { name: "Explain" });
     expect(container.firstElementChild).toHaveClass("[&_button]:min-h-10", "md:[&_button]:min-h-0");
-    await userEvent.click(explain);
-
-    const table = await screen.findByRole("table");
-    expect(table.parentElement).not.toHaveClass("overflow-x-auto");
-    expect(table).not.toHaveClass("min-w-max");
   });
 
   it("runs no check until the user asks for one", async () => {

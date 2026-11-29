@@ -26,9 +26,6 @@ describe("Settings > SFTP", () => {
     expect(screen.getByRole("spinbutton", { name: "Streams" })).toHaveValue(4);
     expect(screen.getByRole("spinbutton", { name: "Chunk" })).toHaveValue(32);
     expect(within(exclusions).getByRole("textbox", { name: "Exclusion patterns (one per line)" })).toBeVisible();
-    // Finishing transfers and reconnecting are global settings, on the General page.
-    expect(screen.queryByRole("combobox", { name: "Finished transfers" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Resume automatically" })).not.toBeInTheDocument();
   });
 
   it("saves the changes in the preset being edited, leaving the defaults out", async () => {

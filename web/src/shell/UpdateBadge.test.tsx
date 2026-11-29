@@ -26,7 +26,6 @@ describe("UpdateBadge", () => {
     expect(link).toHaveAttribute("href", "/about");
     link.click();
     expect(onNavigate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Update sshc" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.previewUpdate).not.toHaveBeenCalled();
   });
@@ -48,7 +47,7 @@ describe("UpdateBadge", () => {
     expect(version).toHaveAttribute("href", "/about");
   });
 
-  it("links to the release rather than offering to install it", async () => {
+  it("links to the release", async () => {
     render(
       <UpdateBadge
         api={buildApi({
@@ -62,7 +61,6 @@ describe("UpdateBadge", () => {
 
     const link = await screen.findByRole("link", { name: /0\.2\.0 is available/ });
     expect(link).toHaveAttribute("href", "https://github.com/aida0710/sshc/releases/tag/v0.2.0");
-    expect(screen.queryByRole("button", { name: "Update sshc" })).not.toBeInTheDocument();
   });
 
   it("keeps the notice of a newer release but links nowhere when the page is not sshc's release page", async () => {

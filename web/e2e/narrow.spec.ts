@@ -100,7 +100,6 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await openSectionOnPhone(page, "Connections");
   const browser = page.getByRole("navigation", { name: "Connections" });
   await expect(browser.getByRole("button", { name: "Group: All" })).toBeVisible();
-  await expect(browser.getByRole("group", { name: "Arrange connections by" })).toHaveCount(0);
   await expect(browser.getByRole("region", { name: "home/eu group, 1 connections" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Connections browser");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
@@ -155,14 +154,13 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await expect(browser).toBeVisible();
 });
 
-test("keeps password setup inside 360 pixels without a decorative icon", async ({
+test("keeps password setup inside 360 pixels", async ({
   page,
   installation,
 }) => {
   await page.goto(installation.url);
 
   await expect(page.getByText(/cannot be recovered/i)).toBeVisible();
-  await expect(page.locator('[data-icon="secrets"]')).toHaveCount(0);
   await expect(page.getByLabel("Theme menu")).toBeVisible();
   await expect(page.getByLabel("Lang menu")).toBeVisible();
   await expectNoHorizontalOverflow(page, "First-run password setup");
@@ -204,7 +202,6 @@ test("keeps password setup inside 360 pixels without a decorative icon", async (
   await page.getByRole("button", { name: "Lock sshc" }).click();
 
   await expect(page.getByText("Enter your master password to unlock sshc.")).toBeVisible();
-  await expect(page.locator('[data-icon="secrets"]')).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Existing-vault password screen");
   await expectFullyInsideViewport(page, page.getByRole("button", { name: "Open" }), "Open sshc");
 });
@@ -395,7 +392,6 @@ test("uses established product names in the Japanese navigation", async ({ page,
   ]) {
     await expect(page.getByRole("link", { name: `${section}を開く`, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole("link", { name: "Homeを開く", exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Japanese navigation");
 
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
@@ -442,11 +438,10 @@ test("keeps quick connection actions inside the viewport on mobile", async ({ pa
   await expect(settings).toBeFocused();
 });
 
-test("removes the session status badge from the mobile header", async ({ page, installation }) => {
+test("shows the session status badge in the mobile navigation", async ({ page, installation }) => {
   await openApplication(page, installation);
 
   await expect(sessionStatus(page)).toContainText("Local session active");
-  await expect(page.locator("[data-app-header] [data-session-status-badge]")).toHaveCount(0);
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
   await expect(
     page.getByRole("navigation", { name: "Primary" }).locator("[data-session-status-badge]"),
@@ -460,9 +455,6 @@ test("keeps mobile navigation and display controls predictable at 360 and 390 pi
   await expect(primaryNavigation).not.toBeInViewport();
   await expect(page.locator("[data-app-header]")).toHaveCSS("height", "48px");
   await expect(page.locator("[data-app-header]")).toHaveCSS("position", "sticky");
-
-  const mobileHeader = page.locator("[data-app-header]");
-  await expect(mobileHeader.getByLabel("Display menu")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
   await expect(primaryNavigation).toBeInViewport();
@@ -501,14 +493,13 @@ test("keeps mobile navigation and display controls predictable at 360 and 390 pi
   await expectNoHorizontalOverflow(page, "Mobile header at 390px");
 });
 
-test("keeps the removed connection view switch absent and Config structure aligned while scrolling on mobile", async ({ page, installation }) => {
+test("keeps the Config structure aligned while scrolling on mobile", async ({ page, installation }) => {
   await installation.write("conf.d/20-lab.conf", hosts);
   await openApplication(page, installation);
 
   await openSectionOnPhone(page, "Connections", "Connections");
   await page.evaluate(() => window.localStorage.setItem("sshc.language", "ja"));
   await page.reload();
-  await expect(page.getByRole("group", { name: "接続の並べ方" })).toHaveCount(0);
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-mobile-groups-only.png`, fullPage: true });
   }

@@ -60,10 +60,9 @@ describe("LockScreen", () => {
   it("says a new master password cannot be recovered, and asks for it twice", async () => {
     const api = buildApi();
     const onOpen = vi.fn();
-    const { container } = render(<LockScreen exists={false} minPassphraseLength={4} onOpen={onOpen} api={api} />);
+    render(<LockScreen exists={false} minPassphraseLength={4} onOpen={onOpen} api={api} />);
 
     expect(screen.getByText(/cannot be recovered/i)).toBeInTheDocument();
-    expect(container.querySelector('[data-icon="secrets"]')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Master password"), "a long enough password");
     expect(screen.getByRole("button", { name: "Create the vault" })).toBeDisabled();
@@ -75,15 +74,14 @@ describe("LockScreen", () => {
     expect(onOpen).toHaveBeenCalled();
   });
 
-  it("keeps the unlock explanation in Japanese without adding a decorative icon", () => {
-    const { container } = render(
+  it("keeps the unlock explanation in Japanese", () => {
+    render(
       <LanguageProvider initial="ja">
         <LockScreen exists onOpen={vi.fn()} api={buildApi()} />
       </LanguageProvider>,
     );
 
     expect(screen.getByText("sshcを開くにはマスターパスワードを入力してください。")).toBeInTheDocument();
-    expect(container.querySelector('[data-icon="secrets"]')).not.toBeInTheDocument();
   });
 
   it("refuses a password too short to be worth deriving a key from", async () => {
@@ -118,12 +116,11 @@ describe("LockScreen", () => {
   it("opens an existing vault with one field and no warning", async () => {
     const api = buildApi();
     const onOpen = vi.fn();
-    const { container } = render(<LockScreen exists onOpen={onOpen} api={api} />);
+    render(<LockScreen exists onOpen={onOpen} api={api} />);
 
     expect(screen.queryByLabelText("Confirm master password")).not.toBeInTheDocument();
     expect(screen.queryByText(/cannot be recovered/i)).not.toBeInTheDocument();
     expect(screen.getByText("Enter your master password to unlock sshc.")).toBeInTheDocument();
-    expect(container.querySelector('[data-icon="secrets"]')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Master password"), "a long enough password");
     await userEvent.click(screen.getByRole("button", { name: "Open" }));

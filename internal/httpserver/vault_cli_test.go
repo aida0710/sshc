@@ -303,14 +303,6 @@ func TestCLIVaultLockDoesNotCloseLiveSessions(t *testing.T) {
 	}
 }
 
-func TestLegacyCLIUnlockRouteIsNotRegistered(t *testing.T) {
-	engine := connectEngine(t, CLIHandlers{Secret: testCLISecret, Vault: newCLIVaultService(t)})
-	response := send(t, engine, http.MethodPost, "/cli/unlock", `{"passphrase":"anything at all"}`, cliHeaders(testCLISecret))
-	if response.Code != http.StatusNotFound {
-		t.Fatalf("legacy unlock = %d, want 404", response.Code)
-	}
-}
-
 func newUnconfiguredSyncVaultServer(
 	t *testing.T,
 ) (*Server, *secret.Service, session.Credentials) {

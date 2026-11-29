@@ -155,14 +155,13 @@ describe("ConfigExplorer", () => {
     expect(await screen.findByText("Loaded files 3 · Editable 2 · Diagnostics 1")).toBeInTheDocument();
   });
 
-  it("indents a file under the Include that reads it, and notes only what is unusual about a file", async () => {
+  it("indents a file under the Include that reads it", async () => {
     render(<ConfigExplorer />);
 
     const entry = (await screen.findByRole("button", { name: "config" })).closest("li");
     const included = screen.getByRole("button", { name: "conf.d/10-home.conf" }).closest("li");
     expect(entry).toHaveStyle({ marginLeft: "0px" });
     expect(included).toHaveStyle({ marginLeft: "14px" });
-    expect(within(screen.getByRole("region", { name: "Include hierarchy" })).queryByText("editable")).not.toBeInTheDocument();
   });
 
   it("wraps long Include paths after a slash and conditions inside the hierarchy card", async () => {

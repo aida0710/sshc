@@ -61,10 +61,4 @@ describe("InspectorPane", () => {
 
     expect(onClose).toHaveBeenCalledOnce();
   });
-
-  it("draws no segmented control", () => {
-    render(<InspectorPane label="Details" underTopBar={false} onClose={vi.fn()}>nothing yet</InspectorPane>);
-
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-  });
 });

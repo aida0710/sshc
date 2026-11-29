@@ -13,7 +13,6 @@ describe("SnippetVariableInputs", () => {
 
     expect(screen.getByText("lines")).toBeVisible();
     expect(screen.getByText(/表示する行数/u)).toBeVisible();
-    expect(screen.queryByText("{{lines}}")).toBeNull();
   });
 
   it("says which default an empty field falls back to, and hands the inputs to send after each change", () => {

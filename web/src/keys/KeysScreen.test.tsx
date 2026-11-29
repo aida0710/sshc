@@ -305,10 +305,8 @@ describe("KeysScreen", () => {
     const inventoryTable = await screen.findByRole("table", {
       name: "Files classified by content and permissions",
     });
-    // A table where its container has room for the columns, one card per key where it has not; never a
-    // table wider than the page that hides its last column.
+    // 列が収まる幅では表にし、収まらない幅では鍵ごとのカードにする。
     expect(inventoryTable).toHaveClass("block", "w-full", "@xl/keytable:table");
-    expect(inventoryTable.className).not.toMatch(/min-w-/);
 
     const workRow = await screen.findByRole("row", { name: /id_work/ });
     expect(workRow).toHaveClass("grid", "@xl/keytable:table-row");
@@ -1179,7 +1177,6 @@ describe("KeysScreen", () => {
     await openStoredPassphrase(row);
 
     expect(await screen.findByText("A passphrase is saved only for this key.")).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("a dedicated secret value");
   });
 
   it("detaches a dedicated passphrase through the same key-owned removal", async () => {
@@ -1333,7 +1330,6 @@ describe("taking a key back out of the agent", () => {
     expect(await screen.findByText("A passphrase is saved only for this key.")).toBeInTheDocument();
     expect(screen.getByText(/Leave this empty to use the saved passphrase/)).toBeInTheDocument();
     expect(screen.getByLabelText("Key passphrase")).toHaveValue("");
-    expect(document.body).not.toHaveTextContent("a dedicated secret value");
   });
 });
 

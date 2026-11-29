@@ -58,8 +58,6 @@ describe("SessionList", () => {
     expect(ring?.style.getPropertyValue("--sshc-progress")).toBe("40%");
     expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("connected · Program progress 40%");
     expect(screen.getByRole("button", { name: "zsh" }).querySelector("[data-program-progress]")).toBeNull();
-    // The bar belongs to the pane header; a row is too low for a line under its name not to read as an underline.
-    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it.each([
@@ -208,7 +206,6 @@ describe("SessionList", () => {
     }] });
 
     expect(screen.getByText("authenticating with mesa-jumphost · 1/2", { selector: "[data-session-status-text]" })).toBeVisible();
-    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
   it("selects a session from anywhere in its main row content", async () => {

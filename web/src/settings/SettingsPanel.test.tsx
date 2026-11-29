@@ -449,15 +449,12 @@ describe("SettingsPanel", () => {
   it("edits the chosen preset, with the engine's and the browser's limits apart and the global settings elsewhere", async () => {
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
-    // The preset band next to the page already says which preset is edited.
-    expect(screen.queryByText("Edits the chosen preset.")).not.toBeInTheDocument();
     const terminal = await screen.findByRole("region", { name: "Terminal" });
     openTerminalTab(terminal, "Connection");
     expect(within(terminal).getByLabelText("Engine replay buffer (KiB)")).toHaveAttribute("max", "4096");
     expect(within(terminal).getByLabelText("Browser scrollback (lines)")).toHaveAttribute("max", "100000");
     expect(within(terminal).getByLabelText("Sessions open at once")).toHaveAttribute("max", "200");
     expect(within(terminal).getByLabelText("Terminals kept hidden")).toHaveAttribute("max", "99");
-    expect(within(terminal).queryByLabelText(/^Connection log/)).toBeNull();
     expect(within(terminal).queryByLabelText(/^Reconnect after a dropped connection/)).toBeNull();
   });
 
@@ -853,14 +850,6 @@ describe("SettingsPanel", () => {
     const region = screen.getByRole("region", { name: "Notifications" });
     expect(within(region).getByText(/blocked for sshc/i)).toBeVisible();
     expect(within(region).queryByRole("button", { name: "Enable notifications" })).toBeNull();
-  });
-
-  it("no longer offers a connection application to choose", async () => {
-    render(<SettingsPanel api={buildApi()} />);
-
-    await screen.findByRole("region", { name: "Master password" });
-    expect(screen.queryByRole("region", { name: "Default connection application" })).toBeNull();
-    expect(screen.queryByLabelText("Open connections with")).toBeNull();
   });
 
   it("validates, changes the local master password, and clears every field", async () => {

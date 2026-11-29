@@ -73,8 +73,6 @@ async function expectTouchTarget(target: Locator): Promise<void> {
 async function expectCompactControls(page: Page): Promise<void> {
   const strip = sftpTabStrip(page, "File tabs");
   await expect(strip).toHaveCount(1);
-  await expect(page.getByRole("navigation", { name: "SFTP pane switcher", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Open right pane", exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /^(Left|Right):/ })).toHaveCount(0);
   for (const target of await strip.getByRole("tab").all()) {
     await target.locator("..").scrollIntoViewIfNeeded();

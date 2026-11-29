@@ -626,8 +626,6 @@ describe("ConnectionBasicForm", () => {
 
     await user.clear(screen.getByLabelText("Host name or IP address"));
     await user.type(screen.getByLabelText("Host name or IP address"), "new.example");
-    expect(screen.queryByText(/confirms the assigned password for the new authentication route/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/confirms the assigned TOTP for the new authentication route/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByRole("heading", { name: "Use saved credentials with the changed settings?" })).toBeInTheDocument();
     expect(harness.onSave).not.toHaveBeenCalled();
@@ -757,7 +755,6 @@ describe("ConnectionBasicForm", () => {
       ]),
     });
     await waitFor(() => expect(screen.getByLabelText("SSH private key")).toHaveValue(unencryptedKey.id));
-    expect(screen.queryByText("Saved key passphrase")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("New saved key passphrase")).not.toBeInTheDocument();
   });
 

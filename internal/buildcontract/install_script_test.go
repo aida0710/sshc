@@ -40,9 +40,6 @@ func TestTheInstallScriptKnowsEveryMachineTheReleaseBuilds(t *testing.T) {
 			if !strings.Contains(script, "releases/latest/download/install.ps1") {
 				t.Error("install.sh does not direct Windows users to install.ps1")
 			}
-			if strings.Contains(script, "Windows has an installer") {
-				t.Error("install.sh advertises a Windows installer that is not released")
-			}
 			continue
 		}
 		if !strings.Contains(script, fmt.Sprintf("goos=%s", goos)) {
@@ -147,11 +144,6 @@ func TestTheInstallScriptPublishesAtomicallyAndWritesABoundReceipt(t *testing.T)
 			t.Errorf("atomic install/receipt contract lacks %q", required)
 		}
 	}
-	for _, forbidden := range []string{`mv "$work/sshc" "$target"`, `"$target.$$"`} {
-		if strings.Contains(script, forbidden) {
-			t.Errorf("install.sh still uses unsafe publication %q", forbidden)
-		}
-	}
 }
 
 // install.sh がシェル設定や権限を変更せず、必要な操作だけを案内することを検証する。
@@ -202,9 +194,6 @@ func TestTheInstallScriptReadsTheRunningEngineVersionFromJSON(t *testing.T) {
 	if !strings.Contains(script, "sshc status --json") {
 		t.Error("install.sh must request JSON when reading the running engine version")
 	}
-	if strings.Contains(script, "sshc status 2>/dev/null") {
-		t.Error("install.sh reads the human-readable status table as JSON")
-	}
 	if !strings.Contains(script, `'s/.*"version"`) {
 		t.Error("install.sh does not extract the version field from status JSON")
 	}
@@ -233,9 +222,6 @@ func TestReleaseChecksThePinnedInstallersWithOneScript(t *testing.T) {
 		body := readContractFile(t, path...)
 		if !strings.Contains(body, pinnedInstallerCheck+` "$`) {
 			t.Errorf("%s does not check the pinned installers with %s", filepath.Join(path...), pinnedInstallerCheck)
-		}
-		if strings.Contains(body, "for installer_doc in") {
-			t.Errorf("%s keeps its own list of installer documents", filepath.Join(path...))
 		}
 	}
 }

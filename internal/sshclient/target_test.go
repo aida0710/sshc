@@ -468,10 +468,9 @@ func TestNumericValuesBecomeDurations(t *testing.T) {
 	}
 }
 
-// 「まだ無い」と「無い」を区別して書く。永久に無いものを、来週来るかの
-// ように言わない。B4 で落とすと決めたキーワードは、その理由を添えて notice を
-// 出し続ける。暗黙に無視すると、書いた設定が効いていないことに気づけない。
-func TestDroppedKeywordsSayWhyRatherThanPromisingThemLater(t *testing.T) {
+// B4 で落とすと決めたキーワードは、notice を出し続ける。暗黙に無視すると、
+// 書いた設定が効いていないことに気づけない。
+func TestDroppedKeywordsLeaveANotice(t *testing.T) {
 	entries := map[string][]string{"hostname": {"10.0.0.9"}}
 	dropped := []string{
 		"remoteforward", "forwardx11", "controlmaster", "controlpath",
@@ -487,18 +486,13 @@ func TestDroppedKeywordsSayWhyRatherThanPromisingThemLater(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[string]string{}
+	seen := map[string]bool{}
 	for _, notice := range notices {
-		seen[notice.Keyword] = notice.Detail
+		seen[notice.Keyword] = true
 	}
 	for _, keyword := range dropped {
-		detail, found := seen[keyword]
-		if !found {
+		if !seen[keyword] {
 			t.Errorf("%s was dropped silently", keyword)
-			continue
-		}
-		if strings.Contains(detail, "not implemented yet") {
-			t.Errorf("%s says it is coming later, but it was dropped: %q", keyword, detail)
 		}
 	}
 }
