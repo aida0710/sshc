@@ -201,7 +201,10 @@ export function App({
     [declared.hosts],
   );
   const terminalSessions = useTerminalSessions(runTargetApis.sessions, t, state === "ready");
-  useSessionProblemToast(terminalSessions.problem);
+  // サイドバーは、PC では隠していなければ、スマホではドロワーを開くか立てたタブレットで固定していれば見えている。
+  useSessionProblemToast(terminalSessions.problem, {
+    sidebarShown: mobileLayout ? navigationPinned || navigationOpen : desktopNavigation !== "hidden",
+  });
   const runTargetLink = useRunTargetLink({
     selected: runTargets.selected,
     api: runTargets.api,
