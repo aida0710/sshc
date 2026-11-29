@@ -77,6 +77,9 @@ func (e *SnapshotEmulator) readOutput(output []byte) (int, error) {
 // 字など）に続かないので、来たら持っておいた字を書き出す。ASCII の字のあとに ASCII の字が来るのがいちばん多く、
 // そのときは字の区切りを調べずに書く（putHeldASCII）。
 func (e *SnapshotEmulator) print(r rune) {
+	if len(e.grapheme) == 0 {
+		e.heldAfterCharacter = e.printedJust
+	}
 	e.printedJust = true
 	if !printableASCII(r) {
 		e.grapheme = utf8.AppendRune(e.grapheme, r)
@@ -103,7 +106,7 @@ var asciiContents = func() (contents [ansi.DEL]string) {
 // putHeldASCII は、持っておいた印字できる ASCII の字 c を書く。文字の集合で写さない字は、字のたびに新しい文字列を
 // 作らずに書く。
 func (e *SnapshotEmulator) putHeldASCII(c byte) {
-	if e.charsets[e.gl] != nil || e.gsingle != 0 {
+	if e.charsets[e.gl] != nil || e.gsingle != 0 || e.inserting {
 		e.putGrapheme(asciiContents[c], 1)
 		return
 	}
@@ -111,18 +114,51 @@ func (e *SnapshotEmulator) putHeldASCII(c byte) {
 	e.putNarrowCell(asciiContents[c])
 }
 
-// flushClusters は、上流の flushGrapheme と同じに、持っておいた字を字のまとまりごとに書く。
+// flushClusters は、上流の flushGrapheme と同じに、持っておいた字を字のまとまりごとに書く。字のすぐあとに届いた
+// 幅0の字（結合文字や ZWJ）は、前の読み取りで書き出した字に続くものなので、その字のマスに足す。xterm.js も、字の
+// あとに制御が来るまでは、出力の区切りをまたいで前のマスに足す。
 func (e *SnapshotEmulator) flushClusters() {
 	clusters := e.grapheme
+	joinsPrevious := e.heldAfterCharacter
+	e.heldAfterCharacter = false
 	for len(clusters) > 0 {
 		cluster, width := ansi.FirstGraphemeCluster(clusters, ansi.GraphemeWidth)
 		if len(cluster) == 0 {
 			break
 		}
-		e.putGrapheme(string(cluster), width)
+		joined := joinsPrevious && width == 0 && e.joinPreviousCell(string(cluster))
+		if !joined {
+			e.putGrapheme(string(cluster), width)
+		}
+		joinsPrevious = false
 		clusters = clusters[len(cluster):]
 	}
 	e.grapheme = e.grapheme[:0]
+}
+
+// joinPreviousCell は、幅0の字 content を、カーソルのすぐ前の字のマスに足す。前の字が無ければ（行の頭）、何もせずに
+// false を返す。REP は、足したあとの字をくり返す。
+func (e *SnapshotEmulator) joinPreviousCell(content string) bool {
+	screen := e.scr
+	x, y := screen.cur.X, screen.cur.Y
+	if !e.atPhantom {
+		// 右端で折り返しを待つ間は、カーソルが最後に書いた字のマスにある。
+		x--
+	}
+	if y < 0 || y >= len(screen.buf.Lines) {
+		return false
+	}
+	row := screen.buf.Lines[y]
+	if x > 0 && x < len(row) && row[x].IsZero() {
+		// 幅2の字の右半分。字は左半分のマスにある。
+		x--
+	}
+	if x < 0 || x >= len(row) || row[x].IsZero() {
+		return false
+	}
+	row[x].Content += content
+	e.lastCluster, e.lastClusterWidth = row[x].Content, row[x].Width
+	return true
 }
 
 // putGrapheme は、幅 width の字のまとまり content を、カーソルの位置に書き、カーソルを進める。文字の集合での
@@ -152,6 +188,10 @@ func (e *SnapshotEmulator) putGrapheme(content string, width int) {
 		return
 	}
 	x, y := screen.cur.X, screen.cur.Y
+	if e.inserting && cell.Width > 0 {
+		// 挿入モードでは、xterm.js と同じに、カーソルから右の字を、書く字の幅だけ右へずらしてから書く。
+		e.shiftCells(cell.Width)
+	}
 	e.putCell(x, y, &cell)
 	// 幅0の字も、カーソルのマスを使ったものとして、右端なら折り返しを待つ（上流と同じ）。
 	lastColumn := x + max(cell.Width, 1) - 1

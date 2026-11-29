@@ -28,7 +28,12 @@ wide one leaves the other half blank in the pen, as xterm.js does (`putCell`):
 upstream leaves it in the look of the character erased, and a wide character
 printed over the left half of another leaves that one's right half as a cell of
 width 0, which a snapshot does not write, so the rest of the row moves one
-column left.
+column left. In insert mode (IRM, CSI 4 h) a printed character first shifts the
+rest of its row right by its width, as xterm.js does; upstream keeps the mode
+and overwrites. A character that joins the one before it (a combining mark, a
+zero width joiner) and comes in a later read than that character is added to
+its cell, as xterm.js does until a control comes in between; upstream puts it
+in a cell of width 0, which the next character overwrites.
 
 `sshc_wide_edge.go` takes ICH and DCH (CSI Ps @ and P): it moves wide
 characters whole, where upstream's ICH blanks the copy it has just moved and

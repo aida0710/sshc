@@ -43,12 +43,17 @@ type SnapshotEmulator struct {
 	kitty kittyKeyboard
 	// autowrap follows the wraparound mode (?7), which every printed character reads.
 	autowrap bool
+	// inserting は、挿入モード（IRM、CSI 4 h）かである。字を書くたびに読むので、モードの表を引かずに持っておく。
+	inserting bool
 	// blankRow is a row of the cell a scroll fills the new bottom row with, kept to copy from.
 	blankRow uv.Line
 	// leavingLines keeps the lines leaving the main screen (NewLeavingLinesEmulator).
 	leavingLines bool
 	// printedJust は、パーサーが最後に読んだものが、書く字だったかである。そうでなければ、REP は何もくり返さない。
 	printedJust bool
+	// heldAfterCharacter は、持っている字（Emulator の grapheme）の先頭が、字のすぐあとに届いたかである。そのときは、
+	// 先頭が幅0の字なら、前の字のマスに足す（flushClusters）。
+	heldAfterCharacter bool
 	// lastCluster は、最後に書いた字が1バイトより長いときのその字で、lastClusterWidth はその幅である。1バイトの字は
 	// 上流の lastChar が持ち、そのとき lastCluster は空になる。REP は、どちらかをくり返す。
 	lastCluster      string
@@ -71,13 +76,19 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 	e.followKittyKeyboard()
 	e.autowrap = e.isModeSet(ansi.ModeAutoWrap)
 	e.cb.EnableMode = func(mode ansi.Mode) {
-		if mode == ansi.ModeAutoWrap {
+		switch mode {
+		case ansi.ModeAutoWrap:
 			e.autowrap = true
+		case ansi.ModeInsertReplace:
+			e.inserting = true
 		}
 	}
 	e.cb.DisableMode = func(mode ansi.Mode) {
-		if mode == ansi.ModeAutoWrap {
+		switch mode {
+		case ansi.ModeAutoWrap:
 			e.autowrap = false
+		case ansi.ModeInsertReplace:
+			e.inserting = false
 		}
 	}
 	// Handlers registered later run first: this one takes a line feed that scrolls, and leaves the others to the
@@ -262,6 +273,8 @@ func (e *SnapshotEmulator) followKittyKeyboard() {
 	// sequence to it.
 	e.RegisterEscHandler('c', func() bool {
 		e.kitty = kittyKeyboard{}
+		// 上流は RIS でモードの表を作り直す。挿入モードは表の既定に無く、切れたことの知らせも来ない。
+		e.inserting = false
 		return false
 	})
 	e.RegisterCsiHandler(ansi.Command(0, '!', 'p'), func(ansi.Params) bool {

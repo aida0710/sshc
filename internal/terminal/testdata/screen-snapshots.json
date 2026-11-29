@@ -400,6 +400,38 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[1;3H\u001b[1m"
   },
   {
+    "name": "a character printed in insert mode shifts the rest of its row",
+    "cols": 10,
+    "rows": 3,
+    "output": "abcdef\u001b[4D\u001b[4hXYZ\u001b[4l!",
+    "tail": "Z\u001b[4l!",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[HabXYcdef\u001b[4h\u001b[1;5H"
+  },
+  {
+    "name": "a character printed in insert mode pushes a wide character halfway past the right edge",
+    "cols": 8,
+    "rows": 3,
+    "output": "abcdef日\u001b[1G\u001b[4hX\u001b[4lY",
+    "tail": "\u001b[4lY",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[HXabcdef\u001b[4h\u001b[1;2H"
+  },
+  {
+    "name": "a wide character printed in insert mode shifts the rest of its row",
+    "cols": 10,
+    "rows": 3,
+    "output": "abcd\u001b[2D\u001b[4h日本\u001b[4l!",
+    "tail": "本\u001b[4l!",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab日\u001b[5Gcd\u001b[4h\u001b[1;5H"
+  },
+  {
+    "name": "a repeat in insert mode shifts the rest of its row",
+    "cols": 10,
+    "rows": 3,
+    "output": "abcd\u001b[3D\u001b[4hx\u001b[2b\u001b[4lY",
+    "tail": "\u001b[4lY",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haxxxbcd\u001b[4h\u001b[1;5H"
+  },
+  {
     "name": "blanks printed in reverse video with a background keep the reverse video",
     "cols": 20,
     "rows": 3,

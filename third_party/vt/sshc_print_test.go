@@ -227,3 +227,65 @@ func TestTheHalfOfAWideCharacterLeftByPrintingIsBlankInThePen(t *testing.T) {
 		})
 	}
 }
+
+// 結合文字や ZWJ は、前の字と別の読み取りで届いても、前の字のマスに付く。xterm.js は、字のあとに制御が来るまで、
+// 次の字が前の字に付くかを見る。
+func TestACharacterThatJoinsTheOneBeforeItJoinsItAcrossReads(t *testing.T) {
+	for name, test := range map[string]struct {
+		pieces []string
+		want   shownScreen
+	}{
+		"a combining mark mid row": {
+			pieces: []string{"pqe", "́z"}, want: shownScreen{rows: []string{"pqéz", ""}, cursorX: 4},
+		},
+		"a combining mark after the last column": {
+			pieces: []string{"abcde", "́z"},
+			want:   shownScreen{rows: []string{"abcdé", "z"}, cursorX: 1, cursorY: 1},
+		},
+		"a combining mark after a wide character": {
+			pieces: []string{"か", "゙z"}, want: shownScreen{rows: []string{"がz", ""}, cursorX: 3},
+		},
+		"a zero width joiner after an emoji": {
+			pieces: []string{"👩", "\u200d💻z"}, want: shownScreen{rows: []string{"👩\u200d💻z", ""}, cursorX: 4},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(5, 2)
+			for _, piece := range test.pieces {
+				writeAll(t, e, piece)
+			}
+			checkScreen(t, e, test.want)
+		})
+	}
+}
+
+// 挿入モード（IRM、CSI 4 h）で書いた字は、xterm.js と同じに、カーソルから右の字を右へずらしてから入る。右端から
+// 出た字は消える。上流は、モードを覚えるだけで、字を上書きする。
+func TestInInsertModeAPrintedCharacterShiftsTheRestOfTheRowRight(t *testing.T) {
+	for name, test := range map[string]struct {
+		output string
+		want   shownScreen
+	}{
+		"narrow characters": {
+			output: "abcdef\x1b[4D\x1b[4hXY", want: shownScreen{rows: []string{"abXYcdef", ""}, cursorX: 4},
+		},
+		"a wide character": {
+			output: "abcd\x1b[2D\x1b[4h日", want: shownScreen{rows: []string{"ab日cd", ""}, cursorX: 4},
+		},
+		"characters pushed past the right edge are lost": {
+			output: "abcdefgh\x1b[1G\x1b[4hXY", want: shownScreen{rows: []string{"XYabcdef", ""}, cursorX: 2},
+		},
+		"a wide character pushed halfway past the right edge is erased": {
+			output: "abcdef日\x1b[1G\x1b[4hX", want: shownScreen{rows: []string{"Xabcdef", ""}, cursorX: 1},
+		},
+		"after the mode is reset, a character overwrites again": {
+			output: "abcdef\x1b[4D\x1b[4hX\x1b[4lY", want: shownScreen{rows: []string{"abXYdef", ""}, cursorX: 4},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(8, 2)
+			writeAll(t, e, test.output)
+			checkScreen(t, e, test.want)
+		})
+	}
+}

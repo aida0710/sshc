@@ -35,7 +35,12 @@ func (e *SnapshotEmulator) repeatPreviousCharacterOnScreen(params ansi.Params) b
 	if mapped, ok := e.mappedCharacter(content, 0); ok {
 		content = mapped
 	}
-	e.putRepeated(count-1, e.Width(), func() { e.putNarrowCell(content) })
+	put := func() { e.putNarrowCell(content) }
+	if e.inserting {
+		// 挿入モードでは、くり返す字も、行の残りを右へずらしてから入る。
+		put = func() { e.putGrapheme(content, 1) }
+	}
+	e.putRepeated(count-1, e.Width(), put)
 	e.print(character)
 	return true
 }
