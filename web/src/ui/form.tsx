@@ -11,7 +11,7 @@ const controlLook =
 // sizedControl は、共通の入力欄の見た目を、幅のクラス（"w-[110px]" など）とともに返す。control に
 // 幅のクラスを足すと w-full と競り合うので、幅を変える入力欄はこれを使う。Tailwind はクラス名を字面で
 // 拾うので、幅のクラスは呼ぶ側のファイルに書き切る。
-// 文字の大きさは変えられない。text-ui は index.css の定義で Tailwind の text-xs や text-sm より後ろに並ぶので、
+// フォントサイズは変えられない。text-ui は index.css の定義で Tailwind の text-xs や text-sm より後ろに並ぶので、
 // 後ろに足した大きさは効かない。
 export function sizedControl(widthClass: string): string {
   return `${widthClass} ${controlLook}`;

@@ -51,7 +51,7 @@ pushの前に次を実行します。
   - metadata.jsonのschemaの移行（`internal/application/metadata.go`）
   - リモートセッションのやり取りの互換の番号（`remoteengine.Compatibility`）
 - 設定と編集の画面は、画面の下に固定した帯（`web/src/ui/DraftSaveBar.tsx`）でまとめて保存します。対象の画面は[docs/design.mdの「設定の置き場所」](docs/design.md#設定の置き場所)にあります
-- 角丸、文字の大きさ、重なりの順は[docs/design.mdの「見た目の境界」](docs/design.md#見た目の境界)の段階だけを、色はテーマのトークンだけを使います。直書きは`web/src/ui/`のテスト（`radius.test.ts`、`palette.test.ts`など）が検出します
+- 角丸、フォントサイズ、重なりの順は[docs/design.mdの「見た目の境界」](docs/design.md#見た目の境界)の段階だけを、色はテーマのトークンだけを使います。直書きは`web/src/ui/`のテスト（`radius.test.ts`、`palette.test.ts`など）が検出します
 - Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）
 
 ## テスト
@@ -71,7 +71,7 @@ pushの前に次を実行します。
 - ブラック（漆黒）のテーマ
 - OSC 52でクリップボードを読み取る要求の確認（[#361](https://github.com/aida0710/sshc/issues/361)）
 - SFTPの動画のサムネイル（[#529](https://github.com/aida0710/sshc/issues/529)）
-- ピンチで変えた文字の大きさの保存
+- ピンチで変えたフォントサイズの保存
 - スマホの横向きでソフトウェアキーボードを出したときのターミナルの表示の改善
 - sshcエンジンの起動中にCLIが`engine.lock`を短時間持つと、起動が止まる問題への対策
 - ターミナルの描画をlibghosttyに置き換えること（保留）

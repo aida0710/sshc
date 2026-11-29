@@ -58,7 +58,7 @@ export type TerminalLiveValues = {
   touch: boolean;
   everyLinkUnderlined: boolean;
   allowWindowsPaths: boolean;
-  // shownFontSize は今の文字の大きさ、settingsFontSize は設定が決めた大きさである。
+  // shownFontSize は今のフォントサイズ、settingsFontSize は設定が決めた大きさである。
   shownFontSize: number;
   settingsFontSize: number;
   reducedMotion: boolean;
@@ -107,7 +107,7 @@ export type TerminalWiring = {
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
-  // zoom は、このターミナルだけの文字の大きさ（size）と、そのときの設定の大きさ（base）を伝える。null は
+  // zoom は、このターミナルだけのフォントサイズ（size）と、そのときの設定の大きさ（base）を伝える。null は
   // 設定の大きさに戻す。
   zoom: (zoomed: { base: number; size: number } | null) => void;
   selectLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
@@ -149,7 +149,7 @@ export type AssembledTerminal = {
 };
 
 // assembleTerminal は、container の中に1つのセッションのターミナルを組み立てる。xterm.js とそのアドオン、
-// エンジンとのストリーム、入力、コピーと貼り付け、リンク、コマンドの印をつなぎ、ストリームをつなぎ始める。
+// エンジンとのストリーム、入力、コピーと貼り付け、リンク、コマンドのマーカーをつなぎ、ストリームをつなぎ始める。
 export function assembleTerminal({ container, live, start, wiring }: {
   container: HTMLElement;
   live: () => TerminalLiveValues;
@@ -343,7 +343,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     fontSize: () => live().shownFontSize,
     setFontSize: zoomTo,
   });
-  // つまむ操作と同じく、文字の大きさのキーはこのターミナルだけを変え、保存しない。
+  // つまむ操作と同じく、フォントサイズのキーはこのターミナルだけを変え、保存しない。
   const shortcutHandlers = {
     increaseFontSize: () => zoomTo(steppedFontSize(live().shownFontSize, 1)),
     decreaseFontSize: () => zoomTo(steppedFontSize(live().shownFontSize, -1)),

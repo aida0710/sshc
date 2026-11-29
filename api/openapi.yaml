@@ -7320,7 +7320,7 @@ components:
         maxSessions: { type: integer, minimum: 1, maximum: 200 }
         scrollbackBytes: { type: integer, minimum: 16384, maximum: 4194304 }
         browserScrollbackLines: { type: integer, minimum: 1000, maximum: 100000 }
-        # retainedTerminals は、表示から外れても裏に残すターミナルの数である。
+        # retainedTerminals は、表示から外れてもバックグラウンドで保持するターミナルの数である。
         # 戻ったときにスクロールバックを保つ。1つごとにブラウザのメモリを使う。
         retainedTerminals: { type: integer, minimum: 1, maximum: 99 }
         fontSize: { type: integer, minimum: 8, maximum: 32 }
@@ -7338,8 +7338,8 @@ components:
         # プログラムが出す VT320 のステータス行を表示するか。無いときは表示する。
         # false でも、ステータス行あての出力は画面に出さない。
         statusLine: { type: boolean }
-        # シェル統合（OSC 133）のコマンドの印、上に残るコマンドの見出し、スクロールバーの
-        # コマンドの印を出すか。どれも無いときは出す。
+        # シェル統合（OSC 133）のコマンドのマーカー、上に残るコマンドの見出し、スクロールバーの
+        # コマンドのマーカーを出すか。どれも無いときは出す。
         commandMarks: { type: boolean }
         stickyCommand: { type: boolean }
         commandScrollbarMarks: { type: boolean }

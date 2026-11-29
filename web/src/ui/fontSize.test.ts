@@ -9,7 +9,7 @@ function stepsAddedInTheme(): Record<string, string> {
   return Object.fromEntries([...readStylesheet().matchAll(/^\s*--text-([a-z0-9]+):\s*([^;]+);/gm)].map((found) => [found[1], found[2]]));
 }
 
-// 文字の大きさのクラスは text-xs か text-[13px] の形をとる。text-ink（色）や text-left（そろえ方）は大きさではない。
+// フォントサイズのクラスは text-xs か text-[13px] の形をとる。text-ink（色）や text-left（そろえ方）は大きさではない。
 const tailwindSizeName = /^(?:\d?x[sl]|sm|base|lg)$/;
 const lengthWritten = /^\[[\d.]+(?:px|rem|em)\]$/;
 // 丸い印の中に描く記号（✓ や ! ）は、8px 以下の大きさで描く。文字の段階には入れない。

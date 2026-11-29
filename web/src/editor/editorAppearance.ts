@@ -5,7 +5,7 @@ import { fontStack } from "../ui/monospaceFonts";
 // 3つの Monaco のエディタ（ファイルの編集の MonacoEditor、設定の欄の MonacoCodeField、差分の MonacoDiffEditor）が
 // 同じに見えるための設定である。エディタごとに書くと、片方だけ直して見た目がそろわなくなるので、ここに1つ置く。
 
-// editorFontSize は、ファイルを開くエディタ（編集と差分）の文字の大きさ（px）で、ターミナルの既定にそろえる。
+// editorFontSize は、ファイルを開くエディタ（編集と差分）のフォントサイズ（px）で、ターミナルの既定にそろえる。
 // 設定の欄は、置かれた画面の文字に合わせて自分で決める。
 export const editorFontSize = 13;
 
