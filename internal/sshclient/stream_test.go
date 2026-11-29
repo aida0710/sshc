@@ -15,6 +15,7 @@ import (
 	"sshc/internal/connectionlog"
 	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
+	"sshc/internal/testwait"
 	"sshc/internal/textencoding"
 )
 
@@ -509,10 +510,10 @@ func TestStreamSendsTheKeepAlivesTheConfigurationAsksFor(t *testing.T) {
 		_, _ = dialer.Stream(ctx, target, "sleep forever",
 			sshclient.Streams{Out: io.Discard, Err: io.Discard})
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) && server.KeepAlives() < 3 {
-		time.Sleep(20 * time.Millisecond)
-	}
+	// keepAliveCountLimit は、偽のサーバーにキープアライブが3回届くまで待つ上限である。50ms ごとに
+	// 送るので、混んだ CI でも足りる長さを取る。届かなければ、下の検査が届いた回数を報告する。
+	const keepAliveCountLimit = 10 * time.Second
+	testwait.ReachedWithin(keepAliveCountLimit, func() bool { return server.KeepAlives() >= 3 })
 	cancel()
 	<-finished
 

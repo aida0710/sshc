@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // 本物の OpenVPN のサーバーに対して、設定ファイルで経路が成立することを確かめる。
@@ -256,16 +258,13 @@ func startOpenVPNServer(
 		"sh", "-c", "cat > /run/server/server.conf.pending && mv /run/server/server.conf.pending /run/server/server.conf"); err != nil {
 		t.Fatalf("サーバーへ設定を渡せない: %v", err)
 	}
-	deadline := time.Now().Add(openVPNServerStartTimeout)
-	for {
-		logs, err := manager.docker.combined(ctx, "logs", "--tail", "20", name)
-		if err == nil && strings.Contains(logs, "Initialization Sequence Completed") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("OpenVPN のサーバーが待ち受けを始めない: %v\n%s", err, logs)
-		}
-		time.Sleep(time.Second)
+	var logs string
+	var logsErr error
+	if !testwait.ReachedWithinEvery(openVPNServerStartTimeout, dockerPollInterval, func() bool {
+		logs, logsErr = manager.docker.combined(ctx, "logs", "--tail", "20", name)
+		return logsErr == nil && strings.Contains(logs, "Initialization Sequence Completed")
+	}) {
+		t.Fatalf("OpenVPN のサーバーが待ち受けを始めない: %v\n%s", logsErr, logs)
 	}
 	address, err := manager.docker.output(ctx, "container", "inspect", "--format",
 		"{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)

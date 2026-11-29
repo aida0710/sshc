@@ -11,6 +11,7 @@ import (
 
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 // fakeProcess は、terminal.Process を満たす最小の相手である。
@@ -115,13 +116,13 @@ func TestAttachDoesNotChangeAPipe(t *testing.T) {
 	}
 	// 打たれたものが届くのを待ってから終わらせる。終わらせてから見ると、
 	// この検査は「まだ写している最中だった」を失敗として報告する。
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if written, _ := process.recorded(); strings.Contains(string(written), "typed") {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	// typedInputLimit は、打ったものが偽のプロセスに届くまで待つ上限である。届けばすぐ返る。
+	// 届かなければ、下の検査が届いたものを報告する。
+	const typedInputLimit = 10 * time.Second
+	testwait.ReachedWithin(typedInputLimit, func() bool {
+		written, _ := process.recorded()
+		return strings.Contains(string(written), "typed")
+	})
 	_ = writer.Close()
 	process.finish()
 

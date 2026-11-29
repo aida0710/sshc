@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 func TestCallersArrivingDuringAnAttemptShareItsResult(t *testing.T) {
@@ -32,10 +34,9 @@ func TestCallersArrivingDuringAnAttemptShareItsResult(t *testing.T) {
 			results <- err
 		}()
 	}
-	for started.Load() == 0 {
-		time.Sleep(time.Millisecond)
-	}
-	// The attempt blocks until released, so callers that reach do in this time join it.
+	testwait.Until(t, func() bool { return started.Load() != 0 })
+	// 試みは release を閉じるまで終わらないので、この間に do に入った呼び出しは同じ試みに加わる。
+	// sleep-allowed: ほかの呼び出しが do に入ったことを外から知る手段が無い。
 	time.Sleep(100 * time.Millisecond)
 	close(release)
 	waiting.Wait()
@@ -69,7 +70,8 @@ func TestACallerThatGivesUpDoesNotCancelTheAttemptOthersWaitFor(t *testing.T) {
 		_, err := attempts.do(impatient, time.Minute, start)
 		gaveUp <- err
 	}()
-	time.Sleep(10 * time.Millisecond)
+	// 試みを始めるのは、先に来た諦める側の呼び出しにする。
+	testwait.Until(t, func() bool { return started.Load() == 1 })
 	patient := make(chan string, 1)
 	go func() {
 		value, _ := attempts.do(context.Background(), time.Minute, start)
@@ -85,8 +87,9 @@ func TestACallerThatGivesUpDoesNotCancelTheAttemptOthersWaitFor(t *testing.T) {
 	if !running {
 		t.Fatal("the attempt ended when the caller that started it gave up")
 	}
-	// The attempt blocks until released, so the patient caller reaches do and
-	// joins it in this time rather than starting its own after it ends.
+	// 試みは release を閉じるまで終わらないので、後の呼び出しはこの間に do に入って同じ試みに
+	// 加わり、試みが終わったあとに自分の試みを始めることはない。
+	// sleep-allowed: 後の呼び出しが do に入ったことを外から知る手段が無い。
 	time.Sleep(100 * time.Millisecond)
 	close(release)
 	if value := <-patient; value != "link" {
@@ -100,7 +103,9 @@ func TestACallerThatGivesUpDoesNotCancelTheAttemptOthersWaitFor(t *testing.T) {
 func TestALinkFinishedAfterCloseIsClosedRatherThanKept(t *testing.T) {
 	release := make(chan struct{})
 	link := newFakeLink("", 0)
+	connecting := make(chan struct{})
 	host := newHostLink(func(context.Context) (Link, error) {
+		close(connecting)
 		<-release
 		return link, nil
 	}, time.Minute)
@@ -109,7 +114,7 @@ func TestALinkFinishedAfterCloseIsClosedRatherThanKept(t *testing.T) {
 		_, err := host.live(context.Background())
 		result <- err
 	}()
-	time.Sleep(10 * time.Millisecond)
+	<-connecting
 	host.close()
 	close(release)
 	if err := <-result; !errors.Is(err, ErrClosed) {
@@ -205,10 +210,12 @@ func TestAConnectionThatNeverAuthenticatesEndsAtTheLinkLimit(t *testing.T) {
 }
 
 func TestClosingTheManagerCancelsAConnectionAttemptInProgress(t *testing.T) {
+	connecting := make(chan struct{})
 	cancelled := make(chan struct{})
 	manager := NewManager(ManagerOptions{
 		Store: newStore(t), LocalVersion: "v9",
 		Connect: func(ctx context.Context, _ string) (Link, error) {
+			close(connecting)
 			<-ctx.Done()
 			close(cancelled)
 			return nil, ctx.Err()
@@ -218,7 +225,7 @@ func TestClosingTheManagerCancelsAConnectionAttemptInProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _, _ = manager.EngineStatus(context.Background(), "r100") }()
-	time.Sleep(50 * time.Millisecond)
+	<-connecting
 	manager.Close()
 	select {
 	case <-cancelled:

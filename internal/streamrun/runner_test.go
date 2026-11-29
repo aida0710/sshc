@@ -56,6 +56,7 @@ func (stream *settlingReaderStream) Read(buffer []byte) (int, error) {
 	timeout := stream.timeout
 	stream.mu.Unlock()
 	if timeout > 0 {
+		// sleep-allowed: 偽のストリームが、読み取りのタイムアウトまで何も届かない相手を真似る。
 		time.Sleep(timeout)
 		return 0, nil
 	}

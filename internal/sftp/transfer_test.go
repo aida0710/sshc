@@ -692,6 +692,7 @@ func TestManagerSerializesTextPublicationsForTheSameTarget(t *testing.T) {
 		_, saveErr := manager.SaveText(t.Context(), "edge", "/note.txt", "second", original.Revision)
 		results <- saveErr
 	}()
+	// sleep-allowed: 2つ目の保存が同時に一時ファイルを作らないことを確かめるので、待つ相手が無い。
 	time.Sleep(20 * time.Millisecond)
 	if got := creates.Load(); got != 1 {
 		t.Fatalf("concurrent temporary files = %d, want 1", got)

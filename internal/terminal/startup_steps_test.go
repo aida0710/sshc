@@ -108,6 +108,7 @@ func TestAStepWaitsForItsTextInTheShellOutputBeforeItTypes(t *testing.T) {
 	testwait.Until(t, router.watching)
 
 	router.shell("Welcome\r\n\x1b[1mrouter\x1b[0m")
+	// sleep-allowed: プロンプトが出そろう前に打たないことを確かめるので、待つ相手が無い。
 	time.Sleep(20 * time.Millisecond)
 	if got := router.keystrokes(); got != "" {
 		t.Fatalf("typed %q before the prompt was complete", got)
@@ -131,6 +132,7 @@ func TestTextWrittenBeforeAStepWasTypedDoesNotAnswerTheNextStep(t *testing.T) {
 	testwait.Until(t, shell.watching)
 	shell.shell("aida@web:~$ ")
 	testwait.Until(t, func() bool { return shell.keystrokes() == "sudo -i\r" })
+	// sleep-allowed: 前のプロンプトが次の段に答えないことを確かめるので、待つ相手が無い。
 	time.Sleep(20 * time.Millisecond)
 	if got := shell.keystrokes(); got != "sudo -i\r" {
 		t.Fatalf("the prompt before sudo answered the next step too: %q", got)

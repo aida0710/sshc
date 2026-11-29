@@ -13,6 +13,7 @@ import (
 
 	"sshc/internal/envelope"
 	"sshc/internal/remotesync"
+	"sshc/internal/testwait"
 )
 
 // autoFor は、巡回を 1 つ組み立てる。走らせるのはテストが自分で一巡させる形に
@@ -122,12 +123,8 @@ func (m *manualPushTimer) fire(t *testing.T, now time.Time) {
 // そのあとにする。止めると ctx が切れ、途中の送信も打ち切られる。
 func waitForLiveObject(t *testing.T, bucket *fakeBucket) {
 	t.Helper()
-	deadline := time.Now().Add(runStepTimeout)
-	for len(bucket.object(remotesync.ObjectName)) == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the scheduled push never wrote the live object")
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !testwait.ReachedWithin(runStepTimeout, func() bool { return len(bucket.object(remotesync.ObjectName)) != 0 }) {
+		t.Fatal("the scheduled push never wrote the live object")
 	}
 }
 

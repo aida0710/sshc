@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"sshc/internal/handoff"
+	"sshc/internal/testwait"
 )
 
 // binaryPath は、このパッケージが起動する sshc バイナリである。TestMain が一度だけ
@@ -223,19 +224,23 @@ func handoffPath(home string) string {
 // waitForFile は、engine が何かを置くまで待つ。
 func waitForFile(t *testing.T, path string, within time.Duration, process *testProcess) {
 	t.Helper()
-	deadline := time.Now().Add(within)
-	for time.Now().Before(deadline) {
+	if !testwait.ReachedWithin(within, func() bool {
 		if _, err := os.Stat(path); err == nil {
-			return
+			return true
 		}
 		if process != nil && !process.running() {
 			t.Fatalf("the engine exited before writing %s\nstdout: %s\nstderr: %s",
 				path, process.Stdout.String(), process.Stderr.String())
 		}
-		time.Sleep(20 * time.Millisecond)
+		return false
+	}) {
+		t.Fatalf("%s never appeared", path)
 	}
-	t.Fatalf("%s never appeared", path)
 }
+
+// ownerSettleLimit は、起動した engine が席に着いて handoff に自分の pid を書くか、ロックに
+// 弾かれて終わるまで待つ上限である。どちらかになればすぐ返るので、混んだ CI でも足りる長さを取る。
+const ownerSettleLimit = 15 * time.Second
 
 // takeOverAsHeadless は、次の owner が席に着いて 自分の名前で handoff を
 // 書き直すまで待つ。
@@ -256,19 +261,22 @@ func takeOverAsHeadless(t *testing.T, home string) *testProcess {
 	var last *testProcess
 	for time.Now().Before(deadline) {
 		next := start(t, home, "engine")
-		settled := time.Now().Add(15 * time.Second)
-		for time.Now().Before(settled) {
+		owner := false
+		testwait.ReachedWithin(ownerSettleLimit, func() bool {
 			if !next.running() {
-				break
+				return true
 			}
-			if document, err := handoff.Read(stateDir(home)); err == nil &&
-				document.PID == next.Command.Process.Pid {
-				return next
-			}
-			time.Sleep(20 * time.Millisecond)
+			document, err := handoff.Read(stateDir(home))
+			owner = err == nil && document.PID == next.Command.Process.Pid
+			return owner
+		})
+		if owner {
+			return next
 		}
 		last = next
 		next.kill()
+		// 間を置かずに次を起こすと、ロックに断られるだけのプロセスを続けて起こす。
+		// sleep-allowed: 殺したプロセスのロックが OS から外れたことを知る手段が無い。
 		time.Sleep(100 * time.Millisecond)
 	}
 	reason := ""
@@ -282,12 +290,7 @@ func takeOverAsHeadless(t *testing.T, home string) *testProcess {
 // waitFor は、条件が満たされるまで待つ。
 func waitFor(t *testing.T, within time.Duration, describe string, condition func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(within)
-	for time.Now().Before(deadline) {
-		if condition() {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testwait.ReachedWithin(within, condition) {
+		t.Fatalf("%s did not happen within %s", describe, within)
 	}
-	t.Fatalf("%s did not happen within %s", describe, within)
 }

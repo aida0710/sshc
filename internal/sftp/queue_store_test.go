@@ -15,6 +15,7 @@ import (
 
 	"sshc/internal/sftp"
 	"sshc/internal/storage"
+	"sshc/internal/testwait"
 )
 
 func TestTransferQueueQuarantinesCorruptSnapshotAndStartsEmpty(t *testing.T) {
@@ -340,21 +341,15 @@ func TestRemoteTransferCommitFailureRequiresReconciliationWithoutRepeating(t *te
 				t.Fatal(outcome.err)
 			}
 
-			deadline := time.Now().Add(time.Second)
+			// reattachLimit は、ジョブが Reattach に移るまで待つ上限である。移ればすぐ返る。
+			const reattachLimit = time.Second
 			var current sftp.TransferJob
-			for time.Now().Before(deadline) {
-				jobs, err := manager.ListJobs()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(jobs) == 1 {
+			testwait.ReachedWithin(reattachLimit, func() bool {
+				if jobs := listJobs(t, manager); len(jobs) == 1 {
 					current = jobs[0]
 				}
-				if current.Status == sftp.TransferReattach {
-					break
-				}
-				time.Sleep(5 * time.Millisecond)
-			}
+				return current.Status == sftp.TransferReattach
+			})
 			if current.Status != sftp.TransferReattach || current.Problem != sftp.RemoteReconciliationProblem {
 				t.Fatalf("job after external commit/local failure = %+v", current)
 			}
@@ -559,21 +554,19 @@ func TestRemoteJobSurvivesAWalkLongerThanTheStaleSweep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		jobs := listJobs(t, manager)
-		if len(jobs) == 1 && (jobs[0].Status == sftp.TransferCompleted || jobs[0].Status == sftp.TransferFailed) {
-			if jobs[0].Status != sftp.TransferCompleted {
-				t.Fatalf("healthy remote delete ended as %s (%s)", jobs[0].Status, jobs[0].Problem)
-			}
-			if _, remained := remote.nodes["/work"]; remained {
-				t.Fatal("completed delete left the tree in place")
-			}
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	var jobs []sftp.TransferJob
+	if !testwait.ReachedWithin(remoteJobSettleTimeout, func() bool {
+		jobs = listJobs(t, manager)
+		return len(jobs) == 1 && (jobs[0].Status == sftp.TransferCompleted || jobs[0].Status == sftp.TransferFailed)
+	}) {
+		t.Fatal("job did not settle")
 	}
-	t.Fatal("job did not settle")
+	if jobs[0].Status != sftp.TransferCompleted {
+		t.Fatalf("healthy remote delete ended as %s (%s)", jobs[0].Status, jobs[0].Problem)
+	}
+	if _, remained := remote.nodes["/work"]; remained {
+		t.Fatal("completed delete left the tree in place")
+	}
 }
 
 func TestTransferQueueRefusesASymlinkedSnapshot(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"sshc/internal/application"
 	"sshc/internal/secret"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 // passwordSavingReadinessPTY is an SSH connection that authenticated with a
@@ -63,6 +64,10 @@ func (r *recordedTypedPasswordAnswers) DeclineTypedPassword(typed terminal.Typed
 
 const typedPasswordFixture = "typed-at-the-prompt"
 
+// passwordQuestionLimit は、打ったパスワードを保存するかの問いが、セッションの一覧に出るまで待つ
+// 上限である。出ればすぐ返るので、混んだ CI でも足りる長さを取る。
+const passwordQuestionLimit = 5 * time.Second
+
 // openAskingAboutPassword は、打ったパスワードの保存を尋ねているセッションを開き、問いが一覧に
 // 出るまで待って、その ID を返す。
 func openAskingAboutPassword(t *testing.T, fixture *terminalFixture) string {
@@ -76,18 +81,18 @@ func openAskingAboutPassword(t *testing.T, fixture *terminalFixture) string {
 	if err := json.Unmarshal([]byte(body), &opened); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+	if !testwait.ReachedWithin(passwordQuestionLimit, func() bool {
 		_, body = fixture.do(t, http.MethodGet, "/api/v1/terminal/sessions", "")
 		var listed api.TerminalSessionList
 		if err := json.Unmarshal([]byte(body), &listed); err != nil {
 			t.Fatal(err)
 		}
-		if question := listed.Sessions[0].PasswordSaveQuestion; question != nil && *question {
-			return opened.Session.Id
-		}
+		question := listed.Sessions[0].PasswordSaveQuestion
+		return question != nil && *question
+	}) {
+		t.Fatal("the question never reached the list")
 	}
-	t.Fatal("the question never reached the list")
-	return ""
+	return opened.Session.Id
 }
 
 func TestTheListSaysAPasswordWaitsOnAnAnswerAndNeverSaysThePassword(t *testing.T) {

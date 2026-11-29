@@ -28,11 +28,13 @@ func TestRetainsChecksAndRefreshesEverySixHoursUntilStopped(t *testing.T) {
 		if err != nil || first.CheckedAt.IsZero() || first.Latest.Version != "v1.1.0" || calls.Load() != 1 {
 			t.Fatalf("startup = %+v, %v, calls=%d", first, err, calls.Load())
 		}
+		// sleep-allowed: testing/synctest の偽の時計を進める。実際には待たない。
 		time.Sleep(CheckInterval - time.Second)
 		synctest.Wait()
 		if calls.Load() != 1 {
 			t.Fatal("checked before six hours")
 		}
+		// sleep-allowed: testing/synctest の偽の時計を進める。実際には待たない。
 		time.Sleep(time.Second)
 		synctest.Wait()
 		second, _ := watcher.Load(ctx)
@@ -41,6 +43,7 @@ func TestRetainsChecksAndRefreshesEverySixHoursUntilStopped(t *testing.T) {
 		}
 		watcher.Stop()
 		<-done
+		// sleep-allowed: testing/synctest の偽の時計を進める。実際には待たない。
 		time.Sleep(CheckInterval)
 		if calls.Load() != 2 {
 			t.Fatal("checked after shutdown")

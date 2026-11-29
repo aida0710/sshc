@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // 経路の寿命を、本物のコンテナで確かめる。SSHC_VPN_DOCKER_TEST=1 のときだけ走る。
@@ -172,13 +174,8 @@ func (clock *manualClock) advance(duration time.Duration) {
 // waitUntil は、条件が成り立つまで少しずつ待つ。
 func waitUntil(t *testing.T, condition func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(dockerTestTimeout)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Error("条件が成り立たないまま時間切れになった")
-			return
-		}
-		time.Sleep(readyPollInterval)
+	if !testwait.ReachedWithin(dockerTestTimeout, condition) {
+		t.Error("条件が成り立たないまま時間切れになった")
 	}
 }
 

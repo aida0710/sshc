@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // fakeContainers は、docker の代わりに、コンテナの一覧を答える。答えるまで待たせる
@@ -77,9 +79,7 @@ func TestReadingsThatArriveTogetherShareOneDockerCall(t *testing.T) {
 	}
 	// 読み始めてから答える。答えより後に来た読み取りも、時計が進んでいないので
 	// 同じ結果を使い回す。
-	for fake.reads.Load() == 0 {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, func() bool { return fake.reads.Load() != 0 })
 	close(fake.hold)
 	readers.Wait()
 	close(results)

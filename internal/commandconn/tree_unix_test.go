@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // useSeparateGroup は、このテストのあいだだけ、プロセスグループを分けるかを決める。
@@ -46,13 +48,12 @@ func TestClosingStopsTheChildOfAShellThatDoesNotExec(t *testing.T) {
 	if err := conn.Close(); err != nil {
 		t.Fatalf("Close = %v", err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for !processGone(child) {
-		if time.Now().After(deadline) {
-			_ = syscall.Kill(child, syscall.SIGKILL)
-			t.Fatalf("the child %d of the shell outlived the connection", child)
-		}
-		time.Sleep(20 * time.Millisecond)
+	// childStopLimit は、接続を閉じてから、シェルの子が止まるまで待つ上限である。止まれば
+	// すぐ返るので、混んだ CI でも足りる長さを取る。
+	const childStopLimit = 5 * time.Second
+	if !testwait.ReachedWithin(childStopLimit, func() bool { return processGone(child) }) {
+		_ = syscall.Kill(child, syscall.SIGKILL)
+		t.Fatalf("the child %d of the shell outlived the connection", child)
 	}
 }
 

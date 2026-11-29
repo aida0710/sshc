@@ -187,6 +187,7 @@ func TestAStartWaitsForTheDiscardOfOrphans(t *testing.T) {
 	done := make(chan error, 1)
 
 	go func() { done <- manager.Start(context.Background(), profile.Name, source) }()
+	// sleep-allowed: 回収の前に起動を進めないことを確かめるので、待つ相手が無い。
 	time.Sleep(100 * time.Millisecond)
 	if read.Load() || len(dockerCalls(t, calls)) != 0 {
 		t.Fatalf("回収の前に起動を進めた: %q", dockerCalls(t, calls))

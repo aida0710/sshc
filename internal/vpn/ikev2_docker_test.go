@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // 本物の strongSwan のサーバーを立て、IKEv2 の経路が EAP と事前共有鍵のそれぞれで
@@ -164,16 +166,13 @@ func startIKEv2Server(t *testing.T, manager *Manager, ctx context.Context, image
 	if _, err := manager.docker.output(ctx, "exec", name, "touch", "/run/ikev2-server/ready"); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(ikev2ServerStartTimeout)
-	for {
-		logs, err := manager.docker.combined(ctx, "logs", "--tail", "20", name)
-		if err == nil && strings.Contains(logs, "ikev2 server ready") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("IKEv2 のサーバーが受け付けを始めない: %v\n%s", err, logs)
-		}
-		time.Sleep(time.Second)
+	var logs string
+	var logsErr error
+	if !testwait.ReachedWithinEvery(ikev2ServerStartTimeout, dockerPollInterval, func() bool {
+		logs, logsErr = manager.docker.combined(ctx, "logs", "--tail", "20", name)
+		return logsErr == nil && strings.Contains(logs, "ikev2 server ready")
+	}) {
+		t.Fatalf("IKEv2 のサーバーが受け付けを始めない: %v\n%s", logsErr, logs)
 	}
 	address, err := manager.docker.output(ctx, "container", "inspect", "--format",
 		"{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
@@ -274,19 +273,16 @@ func TestAConnectionReachesTheTargetThroughAnIKEv2PSKTunnel(t *testing.T) {
 	if _, err := manager.docker.output(ctx, "exec", server.name, "swanctl", "--terminate", "--ike", "psk"); err != nil {
 		t.Fatalf("サーバーの SA を消せない: %v", err)
 	}
-	deadline := time.Now().Add(ikev2TunnelLostTimeout)
-	for {
+	// Status は docker から読んだ状態を routeReadingLifetime のあいだ使い回すので、間を詰めて
+	// 見ても docker の CLI を起こし続けない。
+	if !testwait.ReachedWithin(ikev2TunnelLostTimeout, func() bool {
 		status, err := manager.Status(ctx, profile.Name)
 		if err != nil {
 			t.Fatalf("Status = %v", err)
 		}
-		if !status.Running {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("トンネルが無くなったのに、経路が残った")
-		}
-		time.Sleep(time.Second)
+		return !status.Running
+	}) {
+		t.Fatal("トンネルが無くなったのに、経路が残った")
 	}
 }
 

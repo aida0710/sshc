@@ -4,9 +4,9 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 func TestForegroundDirectoryIsWhereTheRunningProgramWorks(t *testing.T) {
@@ -37,10 +37,10 @@ func TestForegroundDirectoryIsWhereTheRunningProgramWorks(t *testing.T) {
 	}
 
 	got := ""
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		if got, err = session.ForegroundDirectory(); err == nil && got == directory {
-			return
-		}
+	if !testwait.ReachedWithin(realShellLimit, func() bool {
+		got, err = session.ForegroundDirectory()
+		return err == nil && got == directory
+	}) {
+		t.Fatalf("ForegroundDirectory() = %q, %v; want %q", got, err, directory)
 	}
-	t.Fatalf("ForegroundDirectory() = %q, %v; want %q", got, err, directory)
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"sshc/internal/handoff"
+	"sshc/internal/testwait"
 )
 
 // strictEngine は、接続先のエンジンと同じく、Host と Origin が自分の 127.0.0.1:<ポート>
@@ -249,22 +250,22 @@ func TestOpeningAgainKeepsTheSameLocalPortEvenAfterTheEngineRestarts(t *testing.
 	}
 }
 
+// reconnectLimit は、切れた接続を次の要求でつなぎ直し、その要求が通るまで待つ上限である。
+// 通ればすぐ返るので、混んだ CI でも足りる長さを取る。
+const reconnectLimit = 5 * time.Second
+
 func TestAnEndedConnectionIsReopenedOnTheNextRequest(t *testing.T) {
 	fixture := newManagerFixture(t, newStore(t))
 	base := relayBase(t, fixture.open(t))
 	(<-fixture.links).Close()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	var status int
+	if !testwait.ReachedWithin(reconnectLimit, func() bool {
 		request, _ := http.NewRequest(http.MethodGet, base+"/", nil)
-		status, _ := send(t, request)
-		if status == http.StatusOK && fixture.connects.Load() == 2 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("status %d after %d connects", status, fixture.connects.Load())
-		}
-		time.Sleep(10 * time.Millisecond)
+		status, _ = send(t, request)
+		return status == http.StatusOK && fixture.connects.Load() == 2
+	}) {
+		t.Fatalf("status %d after %d connects", status, fixture.connects.Load())
 	}
 }
 

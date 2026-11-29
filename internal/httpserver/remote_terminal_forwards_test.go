@@ -22,6 +22,7 @@ import (
 	"sshc/internal/storage"
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
+	"sshc/internal/testwait"
 )
 
 // relayToEngine は、実行先の役のエンジンへ、このマシンのエンジンが受け取った資格で要求を送る
@@ -191,18 +192,22 @@ func runTargetForwardFixture(t *testing.T) runTargetForward {
 	return runTargetForward{local: local, credentials: credentials, sessionID: opened.ID(), process: process, directory: directory}
 }
 
+// runTargetConnectLimit は、リモートセッションのターミナルが偽の接続先とつながるまで待つ上限である。
+// つながればすぐ返るので、混んだ CI でも足りる長さを取る。
+const runTargetConnectLimit = 5 * time.Second
+
 func waitConnected(t *testing.T, registry *terminal.Registry, id string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	if !testwait.ReachedWithin(runTargetConnectLimit, func() bool {
 		for _, view := range registry.Sessions() {
 			if view.ID == id && view.State == terminal.StateConnected {
-				return
+				return true
 			}
 		}
-		time.Sleep(10 * time.Millisecond)
+		return false
+	}) {
+		t.Fatal("the run target's session did not connect")
 	}
-	t.Fatal("the run target's session did not connect")
 }
 
 // startRunTargetLocalForward は、実行先のセッションに local の転送を開き、このマシンの待ち受けのアドレスを返す。

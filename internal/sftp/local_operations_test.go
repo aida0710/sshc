@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sshc/internal/sftp"
+	"sshc/internal/testwait"
 )
 
 func TestLocalListingStartsAtEngineHomeAndCanNavigateAboveIt(t *testing.T) {
@@ -126,25 +127,20 @@ func TestQueuedEngineLocalDownloadCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		jobs, err := manager.ListJobs()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(jobs) == 1 && jobs[0].Status == sftp.TransferCompleted {
-			contents, err := os.ReadFile(target)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(contents) != "queued payload" || jobs[0].TransferredBytes != 14 {
-				t.Fatalf("queue result = %+v, %q", jobs[0], contents)
-			}
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	var jobs []sftp.TransferJob
+	if !testwait.ReachedWithin(remoteJobSettleTimeout, func() bool {
+		jobs = listJobs(t, manager)
+		return len(jobs) == 1 && jobs[0].Status == sftp.TransferCompleted
+	}) {
+		t.Fatal("queued local download did not complete")
 	}
-	t.Fatal("queued local download did not complete")
+	contents, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(contents) != "queued payload" || jobs[0].TransferredBytes != 14 {
+		t.Fatalf("queue result = %+v, %q", jobs[0], contents)
+	}
 }
 
 func TestLocalDownloadRejectsRemoteTraversalName(t *testing.T) {

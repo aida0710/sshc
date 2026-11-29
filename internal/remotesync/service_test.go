@@ -2419,6 +2419,7 @@ func TestConcurrentHistoryCallsShareTheDedicatedAdmissionLock(t *testing.T) {
 		_, err := machine.service.History(context.Background(), syncPassphrase)
 		secondDone <- err
 	}()
+	// sleep-allowed: 2つ目の History が同時にダウンロードを始めないことを確かめるので、待つ相手が無い。
 	time.Sleep(100 * time.Millisecond)
 	if got := bucket.downloads(); got != downloads {
 		t.Fatalf("second History started remote work concurrently: downloads %d then %d", downloads, got)

@@ -20,6 +20,7 @@ import (
 	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 	"sshc/internal/textencoding"
 )
 
@@ -348,6 +349,10 @@ func TestInputTypedAfterAPasswordAnswerReachesTheNewShell(t *testing.T) {
 	readUntil(t, process, "echo after-auth")
 }
 
+// windowChangeLimit は、大きさを変えてから、偽のサーバーに window-change が届くまで待つ上限である。
+// 届けばすぐ返るので、混んだ CI でも足りる長さを取る。
+const windowChangeLimit = 5 * time.Second
+
 func TestResizeSendsAWindowChange(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{
@@ -371,16 +376,11 @@ func TestResizeSendsAWindowChange(t *testing.T) {
 	if err := process.Resize(terminal.Size{Cols: 200, Rows: 60}); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		for _, size := range server.Sizes() {
-			if size == [2]uint32{200, 60} {
-				return
-			}
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testwait.ReachedWithin(windowChangeLimit, func() bool {
+		return slices.Contains(server.Sizes(), [2]uint32{200, 60})
+	}) {
+		t.Fatalf("window-change never arrived: %v", server.Sizes())
 	}
-	t.Fatalf("window-change never arrived: %v", server.Sizes())
 }
 
 func TestResizeDuringSetEnvReachesTheRemotePTY(t *testing.T) {
@@ -423,14 +423,9 @@ func TestResizeDuringSetEnvReachesTheRemotePTY(t *testing.T) {
 	readUntil(t, process, "ready")
 
 	wanted := [2]uint32{200, 60}
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if server.EffectivePTYSize() == wanted {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testwait.ReachedWithin(windowChangeLimit, func() bool { return server.EffectivePTYSize() == wanted }) {
+		t.Fatalf("the remote PTY kept %v; window-changes were %v", server.EffectivePTYSize(), server.Sizes())
 	}
-	t.Fatalf("the remote PTY kept %v; window-changes were %v", server.EffectivePTYSize(), server.Sizes())
 }
 
 func TestSetEnvReachesTheRemote(t *testing.T) {
@@ -895,6 +890,7 @@ func TestAPasswordTypedAfterTheConnectTimeoutStillAuthenticates(t *testing.T) {
 	readUntil(t, process, "Password for ")
 	drain(process)
 
+	// sleep-allowed: ユーザーが ConnectTimeout より長く考えてからパスワードを打つのを真似る。
 	time.Sleep(thinkingTime)
 	if _, err := process.Write([]byte("hunter2\r")); err != nil {
 		t.Fatal(err)
@@ -911,7 +907,8 @@ func TestAServerThatChecksAPasswordLongerThanTheConnectTimeoutStillAuthenticates
 	// サーバーがパスワードを確かめるのに ConnectTimeout より長く掛かる。
 	const checkingTime = 2 * connectTimeout
 	server := newTestServer(t, serverOptions{
-		Password:            "hunter2",
+		Password: "hunter2",
+		// sleep-allowed: 偽のサーバーが、ConnectTimeout より長くかけてパスワードを確かめる。
 		BeforePasswordReply: func() { time.Sleep(checkingTime) },
 	})
 	target := targetWith(server)
@@ -995,6 +992,7 @@ func TestAServerThatFallsSilentAfterTheHostKeyIsAcceptedFailsWithinTheConnectTim
 	drain(process)
 	transport := <-dialed
 
+	// sleep-allowed: ユーザーが ConnectTimeout より長く迷ってから答えるのを真似る。
 	time.Sleep(thinkingTime)
 	ready := process.(terminal.Readier).Ready()
 	select {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sshc/internal/sftp"
+	"sshc/internal/testwait"
 )
 
 func TestDeleteDirectoryRecursivelyWithoutFollowingSymlinks(t *testing.T) {
@@ -68,24 +69,19 @@ func TestQueuedDirectoryDeleteCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		jobs, err := manager.ListJobs()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(jobs) == 1 && jobs[0].Status == sftp.TransferCompleted {
-			if jobs[0].TotalBytes != 2 || jobs[0].TransferredBytes != 2 {
-				t.Fatalf("delete progress = %+v", jobs[0])
-			}
-			if _, exists := remote.nodes["/work"]; exists {
-				t.Fatal("directory remained")
-			}
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
+	var jobs []sftp.TransferJob
+	if !testwait.ReachedWithin(remoteJobSettleTimeout, func() bool {
+		jobs = listJobs(t, manager)
+		return len(jobs) == 1 && jobs[0].Status == sftp.TransferCompleted
+	}) {
+		t.Fatal("queued delete did not complete")
 	}
-	t.Fatal("queued delete did not complete")
+	if jobs[0].TotalBytes != 2 || jobs[0].TransferredBytes != 2 {
+		t.Fatalf("delete progress = %+v", jobs[0])
+	}
+	if _, exists := remote.nodes["/work"]; exists {
+		t.Fatal("directory remained")
+	}
 }
 
 func TestQueuedDeleteOfATreeDeeperThanTheLimitFailsAsTraversalLimitAndRemovesNothing(t *testing.T) {
