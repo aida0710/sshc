@@ -75,6 +75,12 @@ export function rowProblemText(t: Translate, problem: string): string {
   return t(rowProblemKeys[problem] ?? "terminal.rowProblem");
 }
 
+// sessionRowStatusText は、セッションを1行で並べる所（サイドバーの行の2行目、コマンド検索）に出す状態である。
+// 失敗の理由は短い言い方にし、全文は sessionStatusText でツールチップに出す。
+export function sessionRowStatusText(t: Translate, session: TerminalSession): string {
+  return session.problem === "" ? sessionStateText(t, session) : rowProblemText(t, session.problem);
+}
+
 // reconnectsOnEnter は、接続の問題で終わったセッションかである。エンジンが「Enterで再接続します」と書いたので、
 // 次の Enter でつなぎ直し、ほかのキーは捨てる。シェルが自分で終わったセッションは含まない。
 export function reconnectsOnEnter(session: TerminalSession): boolean {

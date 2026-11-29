@@ -11,6 +11,7 @@ import { shortcutLabel } from "../keyconfig/shortcutLabel";
 import { Icon } from "../ui/icons";
 import type { TerminalSession } from "../api/terminalSessions";
 import { SessionEngineContext } from "../terminal/sessionDestination";
+import { sessionRowStatusText } from "../terminal/sessionStatus";
 import { terminalDisplayTitle, terminalSubtitle } from "../terminal/terminalPresentation";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { ModalShell } from "../ui/ModalShell";
@@ -170,7 +171,7 @@ export function CommandPalette({
     })),
     ...sessions.filter((session) => session.exited === undefined).map((session) => {
       const unread = unreadBySession.has(session.id);
-      const status = t("terminal.connected");
+      const status = sessionRowStatusText(t, session);
       const destination = terminalSubtitle(session, t, sessionEngine);
       return {
         id: `session:${session.id}`,
