@@ -280,6 +280,20 @@ func TestASecretWrappedAtASpaceAndBeforeAWideCharacterIsHiddenWhole(t *testing.T
 	}, []string{prefix + "[secret]", "[secret]", "[secret] && echo ok"})
 }
 
+// bash は、全角の字が右端の1桁に入らないと、その桁に空白を1つ書いて折り返させ、行の残りを消してから字を書く。
+// 値の空白がその桁のすぐ前に来ると、行の右には、値の空白とシェルの書いた空白が並ぶ。
+func TestASecretWithASpaceBeforeTheBlankTheShellPutOnTheLastColumnIsHiddenWhole(t *testing.T) {
+	const prefix, secret = "$ unlock --vault pelican --password=", "r9 鍵Tail9"
+	if len(prefix)+strings.IndexByte(secret, ' ') != 38 {
+		t.Fatal("the example must put the space of the secret just before the last of the 40 columns")
+	}
+	shown := strings.Replace(secret, "鍵", " \x1b[K鍵", 1)
+	checkBothWaysOffTheScreen(t, "the shell fills the last column", func(log *Log) {
+		log.Hide([]string{secret})
+		log.Write([]byte(prefix + shown + " && echo ok\r\n"))
+	}, []string{prefix + "[secret]", "[secret] && echo ok"})
+}
+
 // 画面を狭めて全角の字の右半分が新しい右端の外に出ても、ログはその字を書く。字はプログラムが書いたものである。
 func TestAWideCharacterCutByANarrowerTerminalStaysInTheLog(t *testing.T) {
 	const line = "$ echo pelican dunlin 鍵"

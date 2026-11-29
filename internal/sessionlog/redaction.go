@@ -42,6 +42,12 @@ type heldLine struct {
 	// blanks は、text の右から画面の右端までの空いた桁の数である。画面は行末の空白を落として返すので、
 	// 値の中の空白が右端に来ると、行をそのままつないでも値と一致しない。
 	blanks int
+	// wrapGap は、右端の桁が、幅2の字が次の行へ移って空いた桁か（vt.TextLine の WrapGap）である。
+	wrapGap bool
+	// filler は、blanks のうち、値の空白ではないかもしれない桁の数（0 か 1）である。bash は、全角の字が右端の
+	// 1桁に入らないと、その桁に空白を書いて折り返させてから、次の行に字を書く。画面はその空白と値の空白を
+	// 見分けないので、右端の空いた行に全角の字で始まる行が続いたら、右端の桁はその空白かもしれない。
+	filler int
 	// hidden は、text のうち伏せるバイトである。nil なら伏せるところは無い。
 	hidden []bool
 	// notes は、この行のあとに書く [sshc] の行である。
@@ -107,7 +113,10 @@ func (r *lineRedactor) add(line vt.TextLine, width int) []string {
 	if len(r.secrets) == 0 {
 		return []string{text}
 	}
-	r.held = append(r.held, heldLine{text: text, blanks: blankColumns(line, width)})
+	if last := len(r.held) - 1; last >= 0 {
+		r.held[last].filler = r.held[last].fillerBefore(text)
+	}
+	r.held = append(r.held, heldLine{text: text, blanks: blankColumns(line, width), wrapGap: line.WrapGap})
 	r.hideInHeldLines(len(r.held) - 1)
 	if text == "" {
 		// 折り返した行は右端まで埋まり、続きの行には文字がある。空の行をまたいで続く値は無い。
@@ -124,6 +133,21 @@ func blankColumns(line vt.TextLine, width int) int {
 		blanks--
 	}
 	return max(blanks, 0)
+}
+
+// fillerBefore は、次の行が next のとき、この行の右端の桁がシェルの書いた空白でありうるなら 1 を返す（heldLine の
+// filler）。幅2の字が移って空いた桁（wrapGap）は blanks に数えていないので、シェルの空白ではない。
+func (line heldLine) fillerBefore(next string) int {
+	if line.wrapGap || line.blanks == 0 || !startsWithWideCharacter(next) {
+		return 0
+	}
+	return 1
+}
+
+// startsWithWideCharacter は、text が1桁に入らない字で始まるかを返す。
+func startsWithWideCharacter(text string) bool {
+	_, width := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
+	return width > 1
 }
 
 // addNote は、[sshc] の行 note を、これまでに受け取った行のあとに書くよう預かり、いま書いてよければ返す。
@@ -173,13 +197,27 @@ func (r *lineRedactor) release(count int) []string {
 // hideInHeldLines は、手元の行をつないだ文字列で、from 番目から後ろの行にかかる値を探し、見つけた範囲を行ごとに
 // 印す。それより前の行の中で終わる値は、その行を受け取ったときに探してある。行の間に右端までの空白を入れて
 // つなぐ形と、入れずにつなぐ形の両方で探す。前者は右端に来た値の空白を戻す。後者は、幅が広がった画面の行に
-// 当たる。画面は広がっても折り返し直さないので、右端だった桁のあとに空いた桁が続く。
+// 当たる。画面は広がっても折り返し直さないので、右端だった桁のあとに空いた桁が続く。右端の桁がシェルの書いた
+// 空白かもしれない行があれば、その桁だけを入れない形でも探す。
 func (r *lineRedactor) hideInHeldLines(from int) {
-	r.hideInJoinedLines(from, false)
-	r.hideInJoinedLines(from, true)
+	r.hideInJoinedLines(from, withoutBlanks)
+	r.hideInJoinedLines(from, withBlanks)
+	if slices.ContainsFunc(r.held, func(line heldLine) bool { return line.filler > 0 }) {
+		r.hideInJoinedLines(from, withBlanksButFillers)
+	}
 }
 
-func (r *lineRedactor) hideInJoinedLines(from int, withBlanks bool) {
+// blankJoin は、手元の行をつなぐときに、行の右の空いた桁（heldLine の blanks）をどれだけ空白として入れるかである。
+type blankJoin int
+
+const (
+	withoutBlanks blankJoin = iota
+	withBlanks
+	// withBlanksButFillers は、シェルの書いた空白かもしれない右端の桁（heldLine の filler）を除いて入れる。
+	withBlanksButFillers
+)
+
+func (r *lineRedactor) hideInJoinedLines(from int, join blankJoin) {
 	if from >= len(r.held) {
 		return
 	}
@@ -187,17 +225,15 @@ func (r *lineRedactor) hideInJoinedLines(from int, withBlanks bool) {
 	first := from
 	for reach := 0; first > 0 && reach < r.longest-1; {
 		first--
-		reach += r.held[first].joinedLength(withBlanks)
+		reach += r.held[first].joinedLength(join)
 	}
 	joined := r.joined[:0]
 	starts := make([]int, 0, len(r.held)-first)
 	for _, line := range r.held[first:] {
 		starts = append(starts, len(joined))
 		joined = append(joined, line.text...)
-		if withBlanks {
-			for range line.blanks {
-				joined = append(joined, ' ')
-			}
+		for range line.joinedBlanks(join) {
+			joined = append(joined, ' ')
 		}
 	}
 	r.joined = joined
@@ -209,11 +245,20 @@ func (r *lineRedactor) hideInJoinedLines(from int, withBlanks bool) {
 }
 
 // joinedLength は、手元の行をつないだ文字列の中で、この行が占めるバイト数である（hideInJoinedLines）。
-func (line heldLine) joinedLength(withBlanks bool) int {
-	if withBlanks {
-		return len(line.text) + line.blanks
+func (line heldLine) joinedLength(join blankJoin) int {
+	return len(line.text) + line.joinedBlanks(join)
+}
+
+// joinedBlanks は、手元の行をつないだ文字列で、この行の字のあとに入れる空白の数である。
+func (line heldLine) joinedBlanks(join blankJoin) int {
+	switch join {
+	case withBlanks:
+		return line.blanks
+	case withBlanksButFillers:
+		return line.blanks - line.filler
+	default:
+		return 0
 	}
-	return len(line.text)
 }
 
 // hide は、行の頭から数えた [start, end) のうち、text に入る部分を伏せる。
