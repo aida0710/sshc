@@ -320,15 +320,59 @@ func TestASecretOnTheBottomRowsIsHiddenWholeAfterTheTerminalIsMadeShorter(t *tes
 	checkLogLines(t, got, []string{"one", "two", prefix + "[secret]", "[secret]"})
 }
 
-// 値を映した行のあとでターミナルを狭めても、値は欠けずにログに入り、伏せられる。xterm.js は入りきらない行を
-// 下の行へ折り返し直すので、ログもそうする。
+// 画面を狭めると、行の右が画面の外に出る。値のある行がそこで切れても、ログは値を丸ごと伏せる。
 func TestASecretOnTheScreenIsHiddenWholeAfterTheTerminalIsMadeNarrower(t *testing.T) {
-	const prefix, secret = "$ unlock --phrase=", "pelican-dunlin-鍵-r10"
-	checkBothWaysOffTheScreen(t, "the terminal is made narrower", func(log *Log) {
-		log.Hide([]string{secret})
-		log.Write([]byte(prefix + secret + "\r\n"))
-		log.Resize(terminal.Size{Cols: 30, Rows: 3})
-	}, []string{prefix + "[secret]", "[secret]"})
+	const prefix, secret = "$ unlock --passphrase=", "r9鍵Tail9"
+	for name, columns := range map[string]int{
+		"the new right edge is inside the value":             ansi.StringWidth(prefix) + 5,
+		"the new right edge cuts a wide character":           ansi.StringWidth(prefix) + 3,
+		"the new right edge is where the value starts":       ansi.StringWidth(prefix),
+		"the new right edge is before the value, in the row": ansi.StringWidth(prefix) - 4,
+	} {
+		checkBothWaysOffTheScreen(t, name, func(log *Log) {
+			log.Hide([]string{secret})
+			log.Write([]byte(prefix + secret + "\r\n"))
+			log.Resize(terminal.Size{Cols: uint16(columns), Rows: 3})
+		}, []string{prefix + "[secret]"})
+	}
+}
+
+// 値の空白が右端の桁に来て折り返した行は、画面にあるあいだにターミナルの幅が変わっても、右端までの空いた桁を、
+// 行が書かれたときの幅で数える。
+func TestASecretWrappedAtASpaceIsHiddenWholeAfterTheTerminalChangesWidth(t *testing.T) {
+	const prefix, secret = "$ unlock --vault r100 --phrase=", "pelican9 dunlin"
+	if len(prefix)+strings.IndexByte(secret, ' ') != 39 {
+		t.Fatal("the example must put the space of the secret on the last of the 40 columns")
+	}
+	for name, columns := range map[string]uint16{
+		"the terminal is made wider":                        60,
+		"the terminal is made narrower by the blank column": 39,
+		"the terminal is made narrower and cuts the value":  35,
+	} {
+		checkBothWaysOffTheScreen(t, name, func(log *Log) {
+			log.Hide([]string{secret})
+			log.Write([]byte(prefix + secret + "\r\n"))
+			log.Resize(terminal.Size{Cols: columns, Rows: 3})
+		}, []string{prefix + "[secret]", "[secret]"})
+	}
+}
+
+// 値を打った行にカーソルがあるまま狭めても、シェルが行を描き直せば、ログは描き直した行の値を丸ごと伏せる。
+// シェルは、行を消してから（新しい readline）も、消さずに（古い readline）も、頭から書き直す。
+func TestASecretOnTheRowTheShellDrawsAgainAfterTheTerminalIsMadeNarrowerIsHiddenWhole(t *testing.T) {
+	const prefix, secret = "$ unlock --passphrase=", "r9鍵Tail9"
+	columns := ansi.StringWidth(prefix) + 5
+	for name, redraw := range map[string]string{
+		"the shell erases the row and prints it again": "\r\x1b[K" + prefix + secret,
+		"the shell prints the row again over itself":   "\r" + prefix + secret,
+	} {
+		checkBothWaysOffTheScreen(t, name, func(log *Log) {
+			log.Hide([]string{secret})
+			log.Write([]byte(prefix + secret))
+			log.Resize(terminal.Size{Cols: uint16(columns), Rows: 3})
+			log.Write([]byte(redraw + "\r\n"))
+		}, []string{prefix + "[secret]", "[secret]"})
+	}
 }
 
 // 画面を狭めて全角の字の右半分が新しい右端の外に出ても、ログはその字を書く。字はプログラムが書いたものである。

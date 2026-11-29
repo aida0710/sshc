@@ -21,16 +21,19 @@ func (e *SnapshotEmulator) parserHandler() ansi.Handler {
 		Print: e.print,
 		Execute: func(code byte) {
 			e.flushClusters()
+			e.forgetRowsAControlDrawsOn(code)
 			e.handleControl(code)
 			e.printedJust = false
 		},
 		HandleCsi: func(command ansi.Cmd, params ansi.Params) {
 			e.flushClusters()
+			e.forgetRowsACsiDrawsOn(command, params)
 			e.handleCsi(command, params)
 			e.printedJust = false
 		},
 		HandleEsc: func(command ansi.Cmd) {
 			e.flushClusters()
+			e.forgetRowsAnEscDrawsOn(command)
 			e.handleEsc(command)
 			e.printedJust = false
 		},
@@ -170,6 +173,7 @@ func (e *SnapshotEmulator) joinPreviousCell(content string) bool {
 	if y < 0 || y >= len(rows) || x < 0 || x >= len(rows[y]) || rows[y][x].Width == 0 {
 		return false
 	}
+	e.forgetRowBeforeResize(y)
 	cell := &rows[y][x]
 	cell.Content += content
 	e.lastCluster, e.lastClusterWidth = cell.Content, cell.Width
@@ -255,9 +259,10 @@ func (e *SnapshotEmulator) putNarrowCell(content string) {
 	}
 	x, y := screen.cur.X, screen.cur.Y
 	cell := uv.Cell{Content: content, Width: 1, Style: screen.cur.Pen, Link: screen.cur.Link}
-	// 幅1のマスの上には、先に消す幅2の字が無い。putCell が足すのはその消し方と、行を描き直す印だけで、印はここでは
-	// 使わない。
+	// 幅1のマスの上には、先に消す幅2の字が無い。putCell が足すのはその消し方と、行を描き直す印と、幅が変わる前の
+	// 行を忘れることで、印はここでは使わない。
 	if row := screen.buf.Lines[y]; x < len(row) && row[x].Width == 1 {
+		e.forgetRowBeforeResize(y)
 		row[x] = cell
 	} else {
 		e.putCell(x, y, &cell)
@@ -279,6 +284,7 @@ func (e *SnapshotEmulator) putCell(x, y int, cell *uv.Cell) {
 	if y < 0 || y >= len(screen.buf.Lines) {
 		return
 	}
+	e.forgetRowBeforeResize(y)
 	row := screen.buf.Lines[y]
 	end := x + max(cell.Width, 1)
 	// 書く前に見る。SetCell は、重なった幅2の字を消してしまう。

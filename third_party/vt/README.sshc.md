@@ -72,16 +72,20 @@ lost and the output that follows lands on another row. xterm.js brings rows
 back from its scrollback when the screen grows again; the emulator keeps none,
 so it adds empty rows at the bottom.
 
-A narrower `Resize` of the emulator for the session log wraps the main
-screen's rows that no longer fit onto rows below, as xterm.js does
-(`sshc_narrowing.go`), so that a line that was on the screen reaches the log
-whole; upstream cuts the rows at the new right edge. Like xterm.js it first
-joins rows that wrapped at the right edge, and leaves the rows of the cursor's
-line as they are, for the program to draw again. The emulator does not keep
-which rows wrapped, so it takes a row with a character in its last column,
-followed by a row with a character, as one that wrapped. The rows it adds push
-off the empty rows below the cursor first, then scroll the rows above off the
-top. The emulator for a snapshot still cuts the rows, as upstream does.
+A `Resize` to another width cuts the right of every row or adds empty columns,
+as upstream does. For the rows that were on the screen, the emulator for the
+session log keeps the width they were written at and the cells a narrower
+screen cut (`sshc_resized_rows.go`). A line that leaves the screen has those
+cells as its rest and counts its empty columns up to the width it was written
+at (`TextLine.Width`), and the cells go back into the row when the screen is
+made wider again. It does not put the rows on the screen wrapped again, as
+xterm.js does. A shell draws its line again after a resize, starting as many
+rows up as the line took before, and rows added in between would leave the old
+ones above it. Once a program prints on a row, erases in it or shifts it, the
+row has been drawn again at the new width and what was kept for it is dropped.
+Sequences known to leave the rows alone (cursor movement, colours, modes) keep
+it, and any other drops it for every row, so that cells never end up beside
+another row's text.
 
 `sshc_pending_wrap.go` ends the wait to wrap after the last column on IL, DL,
 RI, DECRC, SCORC (CSI u, which upstream does not take: the cursor is not
@@ -157,6 +161,10 @@ Cases at the right edge that still differ from xterm.js include these:
   cursor and restores them, and saves neither the cursor's visibility nor its
   shape. sshc saves the position, the pen, the link, the visibility and the
   shape, as upstream does.
+- xterm.js wraps the rows again when the screen is made narrower or wider,
+  except the line the cursor is on. sshc cuts the rows and adds empty columns,
+  as upstream does, so a snapshot taken after a narrower `Resize` has lost the
+  right of the rows that were longer.
 - A snapshot does not bring back what the terminal's parser remembers of the
   character printed last. REP as the first thing after a checkpoint repeats
   nothing in the browser, where a browser that read all the output repeats the

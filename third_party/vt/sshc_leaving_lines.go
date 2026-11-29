@@ -40,7 +40,8 @@ func NewLeavingLinesEmulator(width, height int) *SnapshotEmulator {
 		switch n {
 		case 2:
 			if e.scr == main {
-				pushRowsWithText(main)
+				e.pushMainRowsWithText()
+				e.resizedRows = nil
 			}
 			e.scr.Clear()
 			return true
@@ -55,17 +56,31 @@ func NewLeavingLinesEmulator(width, height int) *SnapshotEmulator {
 	return e
 }
 
-// pushRowsWithText puts the rows of screen down to the last one with text into its scrollback.
-func pushRowsWithText(screen *Screen) {
-	last := lastRowWithText(screen)
+// pushMainRowsWithText puts the rows of the main screen down to the last one with text into its scrollback.
+func (e *SnapshotEmulator) pushMainRowsWithText() {
+	last := e.lastMainRowWithText()
 	for y := 0; y <= last; y++ {
-		screen.scrollback.Push(screen.buf.Line(y))
+		e.pushLeavingMainRow(y)
 	}
 }
 
-func lastRowWithText(screen *Screen) int {
-	for y := screen.buf.Height() - 1; y >= 0; y-- {
-		if line := screen.buf.Line(y); line != nil && !screen.isLineEmpty(line) {
+// pushLeavingMainRow は、主画面を出る y 行目を、書かれたときのままの行（wholeMainRow）にして scrollback に入れる。
+// いまの幅と違う幅で書かれた行は、その幅を覚えておき、字にするときに使う（moveLeftLines）。
+func (e *SnapshotEmulator) pushLeavingMainRow(y int) {
+	kept := e.scrs[0].scrollback
+	kept.Push(e.wholeMainRow(y))
+	if width := e.widthMainRowWasWrittenAt(y); width != e.Width() {
+		if e.leftLineWidths == nil {
+			e.leftLineWidths = make(map[int]int)
+		}
+		e.leftLineWidths[len(kept.lines)-1] = width
+	}
+}
+
+func (e *SnapshotEmulator) lastMainRowWithText() int {
+	main := &e.scrs[0]
+	for y := main.buf.Height() - 1; y >= 0; y-- {
+		if line := e.wholeMainRow(y); line != nil && !main.isLineEmpty(line) {
 			return y
 		}
 	}
@@ -75,17 +90,20 @@ func lastRowWithText(screen *Screen) int {
 // keepLeavingLine keeps top, the row scrollUpAtBottom is about to blank, when it leaves the top of the main screen.
 func (e *SnapshotEmulator) keepLeavingLine(top uv.Line, regionTop int) {
 	if e.leavingLines && e.scr == &e.scrs[0] && regionTop == 0 {
-		e.scr.scrollback.Push(top)
+		e.pushLeavingMainRow(regionTop)
 	}
 }
 
 // TextLine は、画面の1行の字である（TakeLeftLines、MainScreenLines）。
 type TextLine struct {
-	// Text は、行の字である。行末の空白は除く。
+	// Text は、行の字である。行末の空白は除く。画面を狭めて切れた右の字も含む（sshc_resized_rows.go）。
 	Text string
 	// Columns は、行の頭から Text の最後の字までの桁数である。字の幅は、エミュレーターが数えたものである
 	// （sshc_cell_width.go）。
 	Columns int
+	// Width は、行が書かれた画面の幅である。行が画面にあるあいだに幅が変わっても、プログラムがその行を描き直す
+	// までは、変わる前の幅である。行の右端までの空いた桁の数は、この幅で数える。
+	Width int
 	// StartsWide は、行が1桁に入らない字で始まるかである。
 	StartsWide bool
 	// WrapGap は、行の最後の桁が、右端に入らない幅2の字が次の行へ移ったために空いた桁（wrapGapCell）かである。
@@ -93,8 +111,8 @@ type TextLine struct {
 	WrapGap bool
 }
 
-// textLineOf は、width 桁の画面の行 line の字である。scrollback に入った行は、行末の空いたマスを落としてあるので、
-// width より短いことがある。
+// textLineOf は、width 桁の画面に書かれた行 line の字である。scrollback に入った行は、行末の空いたマスを落として
+// あるので、width より短いことがある。書かれたあとで広げた画面にある行は、width より長い。
 func textLineOf(line uv.Line, width int) TextLine {
 	var text strings.Builder
 	pendingBlanks, columns := 0, 0
@@ -115,8 +133,9 @@ func textLineOf(line uv.Line, width int) TextLine {
 	return TextLine{
 		Text:       text.String(),
 		Columns:    columns,
+		Width:      width,
 		StartsWide: len(line) > 0 && line[0].Width > 1,
-		WrapGap:    width > 0 && len(line) == width && isWrapGap(&line[width-1]),
+		WrapGap:    width > 0 && len(line) >= width && isWrapGap(&line[width-1]),
 	}
 }
 
@@ -142,10 +161,15 @@ func (e *SnapshotEmulator) moveLeftLines() {
 	if kept == nil || len(kept.lines) == 0 {
 		return
 	}
-	for _, line := range kept.lines {
-		e.left = append(e.left, LeftLine{TextLine: textLineOf(line, e.Width())})
+	for index, line := range kept.lines {
+		width, resized := e.leftLineWidths[index]
+		if !resized {
+			width = e.Width()
+		}
+		e.left = append(e.left, LeftLine{TextLine: textLineOf(line, width)})
 	}
 	kept.Clear()
+	clear(e.leftLineWidths)
 }
 
 // Write は、エミュレーターの Write である。流れた行を残すエミュレーターは、出力を区切って読み、区切るたびに
@@ -189,17 +213,16 @@ func pieceEnd(output []byte, from int) int {
 // MainScreenRowsWithText is how many rows from the top of the main screen hold text: the lines that must leave it
 // before anything shown after them.
 func (e *SnapshotEmulator) MainScreenRowsWithText() int {
-	return lastRowWithText(&e.scrs[0]) + 1
+	return e.lastMainRowWithText() + 1
 }
 
 // MainScreenLines returns the text of the main screen's rows down to the last one with text, without trailing spaces:
 // what is still shown when the log ends.
 func (e *SnapshotEmulator) MainScreenLines() []TextLine {
-	main := &e.scrs[0]
-	last := lastRowWithText(main)
+	last := e.lastMainRowWithText()
 	lines := make([]TextLine, 0, last+1)
 	for y := 0; y <= last; y++ {
-		lines = append(lines, textLineOf(main.buf.Line(y), e.Width()))
+		lines = append(lines, textLineOf(e.wholeMainRow(y), e.widthMainRowWasWrittenAt(y)))
 	}
 	return lines
 }

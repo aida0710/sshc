@@ -37,8 +37,8 @@ type lineRedactor struct {
 // heldLine は、まだログに書いていない、画面を出た行である。
 type heldLine struct {
 	text string
-	// blanks は、text の右から画面の右端までの空いた桁の数である。画面は行末の空白を落として返すので、
-	// 値の中の空白が右端に来ると、行をそのままつないでも値と一致しない。
+	// blanks は、text の右から、行が書かれた画面の右端までの空いた桁の数である。画面は行末の空白を落として
+	// 返すので、値の中の空白が右端に来ると、行をそのままつないでも値と一致しない。
 	blanks int
 	// wrapGap は、右端の桁が、幅2の字が次の行へ移って空いた桁か（vt.TextLine の WrapGap）である。
 	wrapGap bool
@@ -105,8 +105,8 @@ func secretForms(value string) []string {
 
 func isLineBreak(character rune) bool { return character == '\n' || character == '\r' }
 
-// add は、width 桁の画面を出た行 line を受け取り、書いてよくなった行を伏せて返す。
-func (r *lineRedactor) add(line vt.TextLine, width int) []string {
+// add は、画面を出た行 line を受け取り、書いてよくなった行を伏せて返す。
+func (r *lineRedactor) add(line vt.TextLine) []string {
 	text := line.Text
 	if len(r.secrets) == 0 {
 		return []string{text}
@@ -114,7 +114,7 @@ func (r *lineRedactor) add(line vt.TextLine, width int) []string {
 	if last := len(r.held) - 1; last >= 0 {
 		r.held[last].filler = r.held[last].fillerBefore(line.StartsWide)
 	}
-	r.held = append(r.held, heldLine{text: text, blanks: blankColumns(line, width), wrapGap: line.WrapGap})
+	r.held = append(r.held, heldLine{text: text, blanks: blankColumns(line), wrapGap: line.WrapGap})
 	r.hideInHeldLines(len(r.held) - 1)
 	if text == "" {
 		// 折り返した行は右端まで埋まり、続きの行には文字がある。空の行をまたいで続く値は無い。
@@ -123,10 +123,10 @@ func (r *lineRedactor) add(line vt.TextLine, width int) []string {
 	return r.releaseReady()
 }
 
-// blankColumns は、width 桁の画面の行 line の、字の右から右端までの空いた桁の数である。右端に入らない幅2の字が
-// 次の行へ移ったために空いた桁は、値の中の空白ではないので数えない。
-func blankColumns(line vt.TextLine, width int) int {
-	blanks := width - line.Columns
+// blankColumns は、行 line の、字の右から、行が書かれた画面（vt.TextLine の Width）の右端までの空いた桁の数である。
+// 右端に入らない幅2の字が次の行へ移ったために空いた桁は、値の中の空白ではないので数えない。
+func blankColumns(line vt.TextLine) int {
+	blanks := line.Width - line.Columns
 	if line.WrapGap {
 		blanks--
 	}
@@ -189,9 +189,10 @@ func (r *lineRedactor) release(count int) []string {
 
 // hideInHeldLines は、手元の行をつないだ文字列で、from 番目から後ろの行にかかる値を探し、見つけた範囲を行ごとに
 // 印す。それより前の行の中で終わる値は、その行を受け取ったときに探してある。行の間に右端までの空白を入れて
-// つなぐ形と、入れずにつなぐ形の両方で探す。前者は右端に来た値の空白を戻す。後者は、幅が広がった画面の行に
-// 当たる。画面は広がっても折り返し直さないので、右端だった桁のあとに空いた桁が続く。右端の桁がシェルの書いた
-// 空白かもしれない行があれば、その桁だけを入れない形でも探す。
+// つなぐ形と、入れずにつなぐ形の両方で探す。前者は右端に来た値の空白を戻す。後者は、書かれたときの幅が
+// 分からなくなった行に当たる。画面は広がっても折り返し直さず、プログラムが行を動かすと vt は変わる前の幅を
+// 忘れるので、右端だった桁のあとに空いた桁が続く。右端の桁がシェルの書いた空白かもしれない行があれば、
+// その桁だけを入れない形でも探す。
 func (r *lineRedactor) hideInHeldLines(from int) {
 	r.hideInJoinedLines(from, withoutBlanks)
 	r.hideInJoinedLines(from, withBlanks)

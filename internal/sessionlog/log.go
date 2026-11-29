@@ -185,10 +185,10 @@ func (l *Log) write(file *os.File, size terminal.Size) {
 			switch {
 			case item.output != nil:
 				_, _ = screen.Write(item.output)
-				lines.writeLeftLines(screen.TakeLeftLines(), screen.Width())
+				lines.writeLeftLines(screen.TakeLeftLines())
 			case item.size != nil:
 				screen.Resize(int(item.size.Cols), int(item.size.Rows))
-				lines.writeLeftLines(screen.TakeLeftLines(), screen.Width())
+				lines.writeLeftLines(screen.TakeLeftLines())
 			case item.secrets != nil:
 				lines.redactor.addSecrets(item.secrets)
 			default:
@@ -197,7 +197,7 @@ func (l *Log) write(file *os.File, size terminal.Size) {
 		}
 		lines.flush()
 		if closing {
-			lines.writeLines(screen.MainScreenLines(), screen.Width())
+			lines.writeLines(screen.MainScreenLines())
 			lines.writeHeldLines()
 			lines.writeWaitingNotes()
 			lines.close()
@@ -225,20 +225,20 @@ type waitingNote struct {
 	before int
 }
 
-// writeLines は、width 桁の画面にあった行 lines を、シークレットを伏せて書く。値が折り返しをまたぐことがあるので、
+// writeLines は、画面にあった行 lines を、シークレットを伏せて書く。値が折り返しをまたぐことがあるので、
 // 行は続きの行が来るまで lineRedactor に留まることがある。
-func (w *lineWriter) writeLines(lines []vt.TextLine, width int) {
+func (w *lineWriter) writeLines(lines []vt.TextLine) {
 	for _, line := range lines {
-		w.writeShownLine(line, width)
+		w.writeShownLine(line)
 	}
 }
 
-// writeLeftLines は、width 桁の画面から流れた行を書く。同じ行がさらに続いたら（画面より長い REP）、その行は1行
+// writeLeftLines は、画面から流れた行を書く。同じ行がさらに続いたら（画面より長い REP）、その行は1行
 // だけ書き、続いた行の数を書く。続いた行は最初の行と同じなので、lineRedactor には最初の行だけを渡しても、
 // 最後の続いた行から次の行へまたぐ値は見つかる。
-func (w *lineWriter) writeLeftLines(left []vt.LeftLine, width int) {
+func (w *lineWriter) writeLeftLines(left []vt.LeftLine) {
 	for _, line := range left {
-		w.writeShownLine(line.TextLine, width)
+		w.writeShownLine(line.TextLine)
 		if line.Repeats > 0 {
 			w.writeReleased(w.redactor.addNote(w.noteLine(fmt.Sprintf(repeatedLineNote, line.Repeats))))
 			w.linesLeft(line.Repeats)
@@ -246,9 +246,9 @@ func (w *lineWriter) writeLeftLines(left []vt.LeftLine, width int) {
 	}
 }
 
-// writeShownLine は、width 桁の画面に出た1行を、シークレットを伏せて書く。
-func (w *lineWriter) writeShownLine(line vt.TextLine, width int) {
-	w.writeReleased(w.redactor.add(line, width))
+// writeShownLine は、画面に出た1行を、シークレットを伏せて書く。
+func (w *lineWriter) writeShownLine(line vt.TextLine) {
+	w.writeReleased(w.redactor.add(line))
 	w.linesLeft(1)
 }
 

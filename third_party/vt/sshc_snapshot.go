@@ -71,6 +71,12 @@ type SnapshotEmulator struct {
 	lastClusterWidth int
 	// left は、主画面から流れた行のうち、scrollback から移したものである（moveLeftLines）。
 	left []LeftLine
+	// resizedRows は、主画面の行ごとの、幅が変わる前の姿である（sshc_resized_rows.go）。流れた行を残す
+	// エミュレーターだけが持ち、覚えている行が無ければ nil である。
+	resizedRows []rowBeforeResize
+	// leftLineWidths は、主画面の scrollback に入れた行のうち、いまの幅と違う幅で書かれた行の、その幅である
+	// （pushLeavingMainRow）。キーは、scrollback の中の行の番号である。
+	leftLineWidths map[int]int
 }
 
 // NewSnapshotEmulator returns an emulator for following a terminal's output. It keeps no scrollback: the output
@@ -152,6 +158,7 @@ func (e *SnapshotEmulator) scrollUpAtBottom() bool {
 	rows := screen.buf.Lines
 	top := rows[region.Min.Y]
 	e.keepLeavingLine(top, region.Min.Y)
+	e.resizedRowsScrollUp(region.Min.Y, region.Max.Y)
 	copy(rows[region.Min.Y:region.Max.Y-1], rows[region.Min.Y+1:region.Max.Y])
 	blank := screen.erasedCell()
 	if len(e.blankRow) != len(top) || !e.blankRow[0].Equal(&blank) {
@@ -195,11 +202,11 @@ func marginsOnScreen(params ansi.Params, size int) (first, past int, valid bool)
 // shown, so a program that left the alternate screen or restored its cursor after the terminal got smaller would write
 // below the last row, which panics.
 func (e *SnapshotEmulator) Resize(width, height int) {
-	if e.leavingLines {
-		e.wrapMainRowsAgainForNarrowing(width)
-	}
 	e.scrollRowsOffToKeepTheCursorRow(height)
+	e.rememberRowsBeforeTheWidthChanges(width)
+	previousWidth := e.Width()
 	e.Emulator.Resize(width, height)
+	e.resizedRowsFollowTheResize(previousWidth)
 	for index := range e.scrs {
 		screen := &e.scrs[index]
 		for _, cursor := range []*Cursor{&screen.cur, &screen.saved} {
@@ -231,10 +238,11 @@ func (e *SnapshotEmulator) scrollRowsOffToKeepTheCursorRow(height int) {
 			continue
 		}
 		left := slices.Clone(rows[:count])
-		for _, row := range left {
-			if e.leavingLines && index == 0 {
-				screen.scrollback.Push(row)
+		if e.leavingLines && index == 0 {
+			for y := range left {
+				e.pushLeavingMainRow(y)
 			}
+			e.resizedRowsLeaveTheTop(count)
 		}
 		copy(rows, rows[count:])
 		// 流した行は下へ回す。このあとの Resize が切る行である。
