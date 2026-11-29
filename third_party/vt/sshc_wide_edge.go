@@ -27,14 +27,15 @@ func (e *SnapshotEmulator) keepWideCharactersWholeWhenShifting() {
 }
 
 // shiftCells は、カーソルから余白の右端までのマスを、by が正なら by 桁右へ（ICH）、負なら -by 桁左へ（DCH）
-// ずらし、空いたマスを空白にする。幅2の字はそのままずらす。カーソルが余白の外にあれば、上流と同じに字は動かさない。
+// ずらし、空いたマスを空白にする。幅2の字はそのままずらす。カーソルが左右の余白の外にあれば、上流と同じに字は
+// 動かさない。上下の余白は、xterm.js と同じに見ない。上流は、上下の余白の外でも何もしない。
 func (e *SnapshotEmulator) shiftCells(by int) {
 	// xterm.js は、ICH・DCH の前にカーソルを右端のマスへ戻すので、右端での折り返しの待ちはここで終わる。
 	e.atPhantom = false
 	screen := e.scr
 	x, y := screen.CursorPosition()
 	region := screen.scroll
-	if by == 0 || !uv.Pos(x, y).In(region) || y >= len(screen.buf.Lines) {
+	if by == 0 || x < region.Min.X || x >= region.Max.X || y >= len(screen.buf.Lines) {
 		return
 	}
 	row := screen.buf.Lines[y]

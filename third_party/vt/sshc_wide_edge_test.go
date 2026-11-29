@@ -129,3 +129,25 @@ func TestAWideCharacterCutByANarrowerScreenIsErased(t *testing.T) {
 		t.Fatalf("the snapshot still writes the cut character: %q", snapshot)
 	}
 }
+
+// ICH・DCH は、カーソルが上下の余白の外にあっても、その行の字をずらす。xterm.js は上下の余白を見ない。上流は、
+// 余白の外では何もしない。
+func TestShiftingCharactersOutsideTheTopAndBottomMarginsStillShifts(t *testing.T) {
+	for name, test := range map[string]struct {
+		output string
+		want   shownScreen
+	}{
+		"ICH above the margins": {output: "abcdef\x1b[2;3r\x1b[@", want: shownScreen{rows: []string{" abcdef", "", "", ""}}},
+		"DCH above the margins": {output: "abcdef\x1b[2;3r\x1b[P", want: shownScreen{rows: []string{"bcdef", "", "", ""}}},
+		"DCH below the margins": {
+			output: "\x1b[1;2r\x1b[4;1Habcdef\x1b[4;1H\x1b[2P",
+			want:   shownScreen{rows: []string{"", "", "", "cdef"}, cursorY: 3},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(40, 4)
+			writeAll(t, e, test.output)
+			checkScreen(t, e, test.want)
+		})
+	}
+}
