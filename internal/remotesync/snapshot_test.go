@@ -16,7 +16,7 @@ import (
 func entry(path, contents string) remotesync.Entry {
 	return remotesync.Entry{
 		Path:   path,
-		SHA256: remotesync.Digest([]byte(contents)),
+		SHA256: storage.Digest([]byte(contents)),
 		Mode:   "0600",
 	}
 }
@@ -199,7 +199,7 @@ func TestReadRefusesAPathThatEscapesTheWorkspace(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			archive := handBuilt(t, map[string]string{name: "x"}, remotesync.Manifest{
-				Files: []remotesync.Entry{{Path: name, SHA256: remotesync.Digest([]byte("x")), Mode: "0600"}},
+				Files: []remotesync.Entry{{Path: name, SHA256: storage.Digest([]byte("x")), Mode: "0600"}},
 			})
 			if _, _, err := remotesync.Read(archive); !errors.Is(err, remotesync.ErrUnsafePath) {
 				t.Fatalf("Read = %v, want ErrUnsafePath", err)
@@ -236,7 +236,7 @@ func TestReadRefusesAPathWindowsCannotRepresent(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			archive := handBuilt(t, map[string]string{name: "x"}, remotesync.Manifest{
-				Files: []remotesync.Entry{{Path: name, SHA256: remotesync.Digest([]byte("x")), Mode: "0600"}},
+				Files: []remotesync.Entry{{Path: name, SHA256: storage.Digest([]byte("x")), Mode: "0600"}},
 			})
 			if _, _, err := remotesync.Read(archive); !errors.Is(err, remotesync.ErrUnsafePath) {
 				t.Fatalf("Read = %v, want ErrUnsafePath", err)
@@ -395,7 +395,7 @@ func TestReadRefusesAModeThisApplicationDoesNotWrite(t *testing.T) {
 	// 読むが他のユーザーも読める程度まで広げられてしまう。
 	for _, mode := range []string{"0644", "0666", "0777", "0400", "", "not a mode"} {
 		archive := handBuilt(t, map[string]string{"config": "x"}, remotesync.Manifest{
-			Files: []remotesync.Entry{{Path: "config", SHA256: remotesync.Digest([]byte("x")), Mode: mode}},
+			Files: []remotesync.Entry{{Path: "config", SHA256: storage.Digest([]byte("x")), Mode: mode}},
 		})
 		if _, _, err := remotesync.Read(archive); !errors.Is(err, remotesync.ErrUnsafeMode) {
 			t.Errorf("mode %q gave %v, want ErrUnsafeMode", mode, err)
@@ -408,7 +408,7 @@ func TestReadRefusesContentsThatDoNotMatchTheManifest(t *testing.T) {
 	// 食い違うスナップショットは、ある一組のダイジェストから組み立てられ、別の一組から
 	// 適用されるトランザクションを生んでしまう。
 	archive := handBuilt(t, map[string]string{"config": "actual"}, remotesync.Manifest{
-		Files: []remotesync.Entry{{Path: "config", SHA256: remotesync.Digest([]byte("claimed")), Mode: "0600"}},
+		Files: []remotesync.Entry{{Path: "config", SHA256: storage.Digest([]byte("claimed")), Mode: "0600"}},
 	})
 	if _, _, err := remotesync.Read(archive); !errors.Is(err, remotesync.ErrManifestMismatch) {
 		t.Fatalf("Read = %v, want ErrManifestMismatch", err)
@@ -417,7 +417,7 @@ func TestReadRefusesContentsThatDoNotMatchTheManifest(t *testing.T) {
 	// アーカイブに存在するがマニフェストにないファイルは、同じ欠陥を逆方向から見たもの
 	// である。それは検査されずに展開されてしまう。
 	extra := handBuilt(t, map[string]string{"config": "x", "stowaway": "y"}, remotesync.Manifest{
-		Files: []remotesync.Entry{{Path: "config", SHA256: remotesync.Digest([]byte("x")), Mode: "0600"}},
+		Files: []remotesync.Entry{{Path: "config", SHA256: storage.Digest([]byte("x")), Mode: "0600"}},
 	})
 	if _, _, err := remotesync.Read(extra); !errors.Is(err, remotesync.ErrManifestMismatch) {
 		t.Fatalf("Read = %v, want ErrManifestMismatch", err)
@@ -461,7 +461,7 @@ func TestBuildRefusesContentsLargerThanTheReadLimit(t *testing.T) {
 	manifest := remotesync.Manifest{
 		Message: "Test size limit",
 		Files: []remotesync.Entry{{
-			Path: background, SHA256: remotesync.Digest(body), Mode: "0600",
+			Path: background, SHA256: storage.Digest(body), Mode: "0600",
 		}},
 	}
 	if err := remotesync.FinalizeManifest(&manifest, ""); err != nil {
@@ -495,7 +495,7 @@ func FuzzReadSnapshot(f *testing.F) {
 			if item.Mode != "0600" && item.Mode != "0700" {
 				t.Fatalf("an unsafe mode survived: %q", item.Mode)
 			}
-			if remotesync.Digest(contents[item.Path]) != item.SHA256 {
+			if storage.Digest(contents[item.Path]) != item.SHA256 {
 				t.Fatalf("a digest mismatch survived for %q", item.Path)
 			}
 		}

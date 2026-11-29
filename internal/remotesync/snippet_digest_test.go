@@ -11,6 +11,7 @@ import (
 	"sshc/internal/remotesync"
 	"sshc/internal/secret"
 	"sshc/internal/snippets"
+	"sshc/internal/storage"
 )
 
 // withVaultAndSnippets は、withVault に加えて、本番の配線（internal/app/services.go）
@@ -67,7 +68,7 @@ func pushedSnippetState(t *testing.T) (installation, *secret.Service, string, st
 		t.Fatalf("TravelDocument = %q, %v", document, err)
 	}
 	statePath := filepath.Join(machine.workspace.Root(), filepath.FromSlash(remotesync.StatePath))
-	return machine, secrets, remotesync.Digest(document), statePath
+	return machine, secrets, storage.Digest(document), statePath
 }
 
 func assertNothingToPush(t *testing.T, machine installation, when string) {

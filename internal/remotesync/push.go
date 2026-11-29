@@ -10,6 +10,7 @@ import (
 
 	"sshc/internal/envelope"
 	"sshc/internal/objectstore"
+	"sshc/internal/storage"
 )
 
 func (s *Service) PushUsing(ctx context.Context, syncKeyProvider KeyProvider, message string) (PushResult, error) {
@@ -340,7 +341,7 @@ func (s *Service) liveSnapshotFollows(
 			return false, ErrRemoteMoved
 		}
 		downloaded += int64(len(object.Body))
-		ciphertextDigest := Digest(object.Body)
+		ciphertextDigest := storage.Digest(object.Body)
 		cached, seen := opened[ciphertextDigest]
 		if !seen {
 			if openAttempts >= maxLiveLineageOpenAttempts {
@@ -442,7 +443,7 @@ func (s *Service) ForcePushConfirmation(ctx context.Context, target string) (For
 }
 
 func forcePushEvidence(bindingVersion uint64, target, etag string) string {
-	return Digest([]byte(strings.Join([]string{
+	return storage.Digest([]byte(strings.Join([]string{
 		"force-push-v2", fmt.Sprintf("%d", bindingVersion), target, etag,
 	}, "\x00")))
 }

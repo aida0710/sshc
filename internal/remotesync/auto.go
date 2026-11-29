@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"sshc/internal/storage"
 )
 
 // AutoInterval はリモート更新を受信確認する間隔。
@@ -455,7 +457,7 @@ func (a *Auto) clearBlocked() {
 func (a *Auto) rememberFailed(generation remoteGeneration, syncKey string, cause error, detail string) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	keyID := Digest([]byte(syncKey))
+	keyID := storage.Digest([]byte(syncKey))
 	same := a.failedTarget == generation.target && a.failedETag == generation.etag && a.failedKeyID == keyID
 	if same {
 		a.failedAttempts++
@@ -491,7 +493,7 @@ func (a *Auto) failed(generation remoteGeneration, syncKey string) (string, bool
 	defer a.mutex.Unlock()
 	match := generation.etag != "" &&
 		a.failedTarget == generation.target && a.failedETag == generation.etag &&
-		a.failedKeyID == Digest([]byte(syncKey))
+		a.failedKeyID == storage.Digest([]byte(syncKey))
 	if !match {
 		return "", false
 	}

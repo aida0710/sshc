@@ -234,7 +234,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 			contents[TravelPath] = document
 		}
 		entries = append(entries, Entry{
-			Path: TravelPath, SHA256: Digest(document), Mode: "0600",
+			Path: TravelPath, SHA256: storage.Digest(document), Mode: "0600",
 		})
 	}
 	snippets, err := s.integrations.OpenSnippets()
@@ -245,7 +245,7 @@ func (s *Service) collect(contents map[string][]byte) (Manifest, error) {
 		if contents != nil {
 			contents[SnippetsPath] = snippets
 		}
-		entries = append(entries, Entry{Path: SnippetsPath, SHA256: Digest(snippets), Mode: "0600"})
+		entries = append(entries, Entry{Path: SnippetsPath, SHA256: storage.Digest(snippets), Mode: "0600"})
 	}
 	if len(entries) > MaxEntries {
 		return Manifest{}, ErrSnapshotTooLarge
@@ -278,7 +278,7 @@ func (s *Service) digestEntry(absolute, relative string, contents map[string][]b
 		return "", err
 	}
 	contents[relative] = body
-	return Digest(body), nil
+	return storage.Digest(body), nil
 }
 
 // walkWorkspace は ~/.ssh を root として再帰的に通常ファイルだけを集める。
@@ -385,7 +385,7 @@ func (s *Service) localDigests(remote Manifest, base *Manifest, ignoreRules Igno
 				return nil, err
 			}
 			if document != nil || manifestContains(base, TravelPath) {
-				digests[path] = LocalEntry{SHA256: Digest(document), Mode: "0600"}
+				digests[path] = LocalEntry{SHA256: storage.Digest(document), Mode: "0600"}
 			}
 			continue
 		}
@@ -395,7 +395,7 @@ func (s *Service) localDigests(remote Manifest, base *Manifest, ignoreRules Igno
 				return nil, err
 			}
 			if document != nil {
-				digests[path] = LocalEntry{SHA256: Digest(document), Mode: "0600"}
+				digests[path] = LocalEntry{SHA256: storage.Digest(document), Mode: "0600"}
 			}
 			continue
 		}
@@ -412,7 +412,7 @@ func (s *Service) localDigests(remote Manifest, base *Manifest, ignoreRules Igno
 			return nil, err
 		}
 		digests[path] = LocalEntry{
-			SHA256: Digest(body), Mode: s.logicalMode(info.Mode(), synchronizedModes[path]),
+			SHA256: storage.Digest(body), Mode: s.logicalMode(info.Mode(), synchronizedModes[path]),
 			ObservedMode: info.Mode().Perm() & 0o700, ModeObserved: true,
 		}
 	}
