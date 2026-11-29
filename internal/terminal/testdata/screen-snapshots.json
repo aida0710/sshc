@@ -168,6 +168,38 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[1;40H\u001b[m\u001b7\u001b[m\u001b[1;40H"
   },
   {
+    "name": "a wide character written over the left half of another erases it whole",
+    "cols": 40,
+    "rows": 3,
+    "output": "a語x\r日\u001b[2;1Hy",
+    "tail": "\u001b[2;1Hy",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H日\u001b[3G x\u001b[1;3H"
+  },
+  {
+    "name": "the half of a wide character left by a narrow one is blank in the pen",
+    "cols": 40,
+    "rows": 3,
+    "output": "ab語\u001b[41m\rxyz\u001b[0m\u001b[2;1Hy",
+    "tail": "\u001b[0m\u001b[2;1Hy",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[m\u001b[41mxyz\u001b[X\u001b[5G\u001b[m\u001b[1;4H\u001b[41m"
+  },
+  {
+    "name": "the half of a wide character left by a wide one is blank in the pen",
+    "cols": 40,
+    "rows": 3,
+    "output": "語x\u001b[41m\u001b[1;2H日\u001b[0m\u001b[2;1Hy",
+    "tail": "\u001b[0m\u001b[2;1Hy",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[m\u001b[41m\u001b[X\u001b[2G日\u001b[4G\u001b[m\u001b[1;4H\u001b[41m"
+  },
+  {
+    "name": "the half of a wide character left before the last column emptied for a wide one is blank in the pen",
+    "cols": 10,
+    "rows": 3,
+    "output": "aaaaaaaa語\u001b[41m\u001b[1;10H日\u001b[0mx",
+    "tail": "\u001b[0mx",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaa\u001b[m\u001b[41m\u001b[X\u001b[10G \u001b[m\u001b[2;1H\u001b[m\u001b[41m日\u001b[3G\u001b[m\u001b[2;3H\u001b[41m"
+  },
+  {
     "name": "erasing to the end of the row keeps the last column of a coloured word that fills the row",
     "cols": 40,
     "rows": 3,

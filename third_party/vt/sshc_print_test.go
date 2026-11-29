@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // shownRows は、画面の各行の字である。行末の空いたマスは除く。
@@ -186,5 +188,42 @@ func TestTheColumnAWideCharacterLeftEmptyShowsAsAnEmptyCell(t *testing.T) {
 	writeAll(t, e, strings.Repeat("a", 39)+"日")
 	if got := e.ShownCells()[0][39]; got != " " {
 		t.Fatalf("the last column shows %q, want an empty cell", got)
+	}
+}
+
+// 幅2の字の右半分を、別の幅2の字の左半分に重ねて書くと、重ねられた字は消え、その右半分は空白になる。バッファの
+// SetCell はその右半分を字の無い幅0のマスのまま残し、スナップショットはそのマスを書かないので、行のそこから右が
+// 1桁左にずれていた。
+func TestAWideCharacterWrittenOverTheLeftHalfOfAnotherErasesItWhole(t *testing.T) {
+	e := NewSnapshotEmulator(10, 2)
+	writeAll(t, e, "a語x\r日")
+	checkScreen(t, e, shownScreen{rows: []string{"日 x", ""}, cursorX: 2})
+}
+
+// 字を書いて半分だけ残った幅2の字は、xterm.js（InputHandler の print）と同じに、書いたときのペンの空白になる。
+// バッファの SetCell は、消える字の見た目の空白にする。
+func TestTheHalfOfAWideCharacterLeftByPrintingIsBlankInThePen(t *testing.T) {
+	for name, test := range map[string]struct {
+		output string
+		rows   []string
+		blank  int
+	}{
+		"a narrow character over the left half":             {output: "ab語\x1b[41m\rxyz", rows: []string{"xyz", ""}, blank: 3},
+		"a narrow character over the right half":            {output: "ab語\x1b[41m\x1b[1;4Hx", rows: []string{"ab x", ""}, blank: 2},
+		"a wide character over the left half of another":    {output: "a語x\x1b[41m\r日", rows: []string{"日 x", ""}, blank: 2},
+		"a wide character over the right half of another":   {output: "語x\x1b[41m\x1b[1;2H日", rows: []string{" 日", ""}, blank: 0},
+		"the last column emptied for a wide one that wraps": {output: "aaaaaaaa語\x1b[41m\x1b[1;10H日", rows: []string{"aaaaaaaa", "日"}, blank: 8},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(10, 2)
+			writeAll(t, e, test.output)
+			if got := shownRows(e); !slices.Equal(got, test.rows) {
+				t.Fatalf("screen = %q, want %q", got, test.rows)
+			}
+			cell := e.CellAt(test.blank, 0)
+			if cell == nil || cell.Content != " " || cell.Width != 1 || cell.Style.Bg != ansi.Red {
+				t.Fatalf("column %d is %+v, want a blank in the pen's background", test.blank, cell)
+			}
+		})
 	}
 }

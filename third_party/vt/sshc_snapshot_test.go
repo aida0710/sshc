@@ -3,18 +3,23 @@ package vt
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
+
+	uv "github.com/charmbracelet/ultraviolet"
 )
 
 // スナップショットのエミュレーターは、字の書き方、改行、画面の流し方、REP、回数の上限を自前で持つ（sshc_print.go、
 // sshc_snapshot.go、sshc_repeat.go、sshc_bounded_counts.go）。同じ出力なら、上流のエミュレーターとまったく同じ画面に
 // する。上流と違う画面にするのは、右端にかかる幅2の字、幅2の字を ICH・DCH でずらすときと画面を狭めて右半分を
 // 切るとき（sshc_wide_edge.go）、右端で折り返しを待つ間の ICH・DCH・IL・DL・RI・カーソルの復元・EL 0・ED 0
-// （sshc_pending_wrap.go）である。ここでは幅2の字を右端にかけずに書き、RI と ?1049l と EL 0 は待たない位置で送る。
+// （sshc_pending_wrap.go）、字を書いて半分だけ残った幅2の字のマス（sshc_print.go の putCell）である。ここでは幅2の字を
+// 右端にかけずに書き、RI と ?1049l と EL 0 は待たない位置で送る。幅1の字だけの出力は、マスの見た目まで比べる。
+// 幅2の字を混ぜた出力は、どちらでも空いているマスの見た目を比べない（checkUpstreamScreenButForEmptyCells）。
 // ICH・DCH は、幅1の字だけの出力で比べる（TestTheSnapshotEmulatorShiftsNarrowCharactersAsTheUpstreamOneDoes）。
 func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
-	pieces := []func(*rand.Rand) string{
+	narrow := []func(*rand.Rand) string{
 		func(r *rand.Rand) string { return strings.Repeat("word ", 1+r.IntN(12)) },
 		func(*rand.Rand) string { return "\r\n" },
 		func(*rand.Rand) string { return "\n" },
@@ -33,13 +38,7 @@ func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
 		func(*rand.Rand) string { return "\x1b[?7l" },
 		func(*rand.Rand) string { return "\x1b[?7h" },
 		func(*rand.Rand) string { return "\x1b(0lqqk\x1b(B" },
-		// 幅2の字は、右端にかからない桁に書く。右端では、上流と違って xterm.js と同じに書く（sshc_print_test.go）。
-		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH日本語", 1+r.IntN(12), 1+r.IntN(24)) },
-		// 最後の桁の字のあとで折り返しを待つ幅2の字は、上流と同じに次の行の頭に書く。折り返しを切っていると、
-		// 右端に入らない幅2の字になるので、折り返しを有効にしてから書く。
-		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[?7h\x1b[%d;30Hx日", 1+r.IntN(12)) },
 		func(*rand.Rand) string { return "é" },
-		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH🎉!", 1+r.IntN(12), 1+r.IntN(27)) },
 		func(*rand.Rand) string { return "\x1bD" },
 		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH\x1bM", 1+r.IntN(12), 1+r.IntN(30)) },
 		func(*rand.Rand) string { return "\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\" },
@@ -54,17 +53,35 @@ func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
 		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%dX", r.IntN(100)) },
 		func(*rand.Rand) string { return "\x1b[3g\x1bH" },
 	}
-	random := rand.New(rand.NewPCG(7, 11))
-	for round := range 300 {
-		var output strings.Builder
-		for range 40 + random.IntN(80) {
-			output.WriteString(pieces[random.IntN(len(pieces))](random))
-		}
-		upstream := NewEmulator(30, 12)
-		snapshot := NewSnapshotEmulator(30, 12)
-		_, _ = upstream.WriteString(output.String())
-		_, _ = snapshot.WriteString(output.String())
-		checkUpstreamScreen(t, snapshot, upstream, fmt.Sprintf("round %d: output %q", round, output.String()))
+	wide := []func(*rand.Rand) string{
+		// 幅2の字は、右端にかからない桁に書く。右端では、上流と違って xterm.js と同じに書く（sshc_print_test.go）。
+		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH日本語", 1+r.IntN(12), 1+r.IntN(24)) },
+		// 最後の桁の字のあとで折り返しを待つ幅2の字は、上流と同じに次の行の頭に書く。折り返しを切っていると、
+		// 右端に入らない幅2の字になるので、折り返しを有効にしてから書く。
+		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[?7h\x1b[%d;30Hx日", 1+r.IntN(12)) },
+		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH🎉!", 1+r.IntN(12), 1+r.IntN(27)) },
+	}
+	for name, test := range map[string]struct {
+		pieces []func(*rand.Rand) string
+		check  func(*testing.T, *SnapshotEmulator, *Emulator, string)
+	}{
+		"narrow characters":   {pieces: narrow, check: checkUpstreamScreen},
+		"wide characters too": {pieces: slices.Concat(narrow, wide), check: checkUpstreamScreenButForEmptyCells},
+	} {
+		t.Run(name, func(t *testing.T) {
+			random := rand.New(rand.NewPCG(7, 11))
+			for round := range 300 {
+				var output strings.Builder
+				for range 40 + random.IntN(80) {
+					output.WriteString(test.pieces[random.IntN(len(test.pieces))](random))
+				}
+				upstream := NewEmulator(30, 12)
+				snapshot := NewSnapshotEmulator(30, 12)
+				_, _ = upstream.WriteString(output.String())
+				_, _ = snapshot.WriteString(output.String())
+				test.check(t, snapshot, upstream, fmt.Sprintf("round %d: output %q", round, output.String()))
+			}
+		})
 	}
 }
 
@@ -124,6 +141,30 @@ func checkUpstreamScreen(t *testing.T, snapshot *SnapshotEmulator, upstream *Emu
 	t.Helper()
 	if got, want := snapshot.Render(), upstream.Render(); got != want {
 		t.Fatalf("%s\ndraws\n%s\nwant\n%s", after, got, want)
+	}
+	if got, want := snapshot.CursorPosition(), upstream.CursorPosition(); got != want || snapshot.atPhantom != upstream.atPhantom {
+		t.Fatalf("%s leaves the cursor at %v (phantom %v), want %v (phantom %v)", after, got, snapshot.atPhantom, want, upstream.atPhantom)
+	}
+}
+
+// checkUpstreamScreenButForEmptyCells は、checkUpstreamScreen と同じことを確かめるが、どちらでも空いているマスの見た目は
+// 比べない。字を書いて半分だけ残った幅2の字のマスを、スナップショットのエミュレーターは書いたときのペンの空白にし、
+// 上流は消えた字の見た目の空白か、字の無い幅0のマスにする。
+func checkUpstreamScreenButForEmptyCells(t *testing.T, snapshot *SnapshotEmulator, upstream *Emulator, after string) {
+	t.Helper()
+	empty := func(cell *uv.Cell) bool {
+		return cell == nil || cell.IsZero() || (cell.Content == " " && cell.Width == 1)
+	}
+	for y := range snapshot.Height() {
+		for x := range snapshot.Width() {
+			got, want := snapshot.CellAt(x, y), upstream.CellAt(x, y)
+			if empty(got) && empty(want) {
+				continue
+			}
+			if got == nil || !got.Equal(want) {
+				t.Fatalf("%s\ndraws %+v at (%d, %d), want %+v", after, got, x, y, want)
+			}
+		}
 	}
 	if got, want := snapshot.CursorPosition(), upstream.CursorPosition(); got != want || snapshot.atPhantom != upstream.atPhantom {
 		t.Fatalf("%s leaves the cursor at %v (phantom %v), want %v (phantom %v)", after, got, snapshot.atPhantom, want, upstream.atPhantom)
