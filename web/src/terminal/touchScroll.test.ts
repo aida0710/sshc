@@ -114,6 +114,18 @@ describe("touch scroll momentum", () => {
     expect(sent).toEqual([2]);
   });
 
+  it("tells a finger that stops the coasting text from one that lands on still text", () => {
+    const { flick, advance, scroll } = flickHarness();
+    flick();
+    advance(16);
+    scroll.start(100);
+    expect(scroll.stoppedScrolling()).toBe(true);
+    scroll.end();
+
+    scroll.start(100);
+    expect(scroll.stoppedScrolling()).toBe(false);
+  });
+
   it("cancels pending frames on disposal or a cancelled gesture", () => {
     const { flick, advance, sent, frames, scroll } = flickHarness();
     flick();
@@ -260,6 +272,17 @@ describe("touch scroll by the pixel through the scrollback", () => {
     expect(shown.at(-1)).toBe(drawn);
     scroll.move(196);
     expect(shown.at(-1)).toBeCloseTo(drawn + 0.2);
+  });
+
+  it("counts a finger that lands while the rows settle onto a row as a tap, not as one that stopped the text", () => {
+    const { scroll, smooth, advance, hold } = smoothHarness();
+    scroll.start(300, smooth);
+    scroll.move(290);
+    hold(200);
+    scroll.end();
+    advance(30);
+    scroll.start(200, smooth);
+    expect(scroll.stoppedScrolling()).toBe(false);
   });
 
   it("puts the rows back on a row when the gesture is cancelled", () => {

@@ -27,12 +27,15 @@ export type Focusable = { focus(): void; blur(): void };
 // onTap returns true when it handled the tap (for example by opening a link),
 // so the tap does not also focus the terminal and raise the keyboard.
 // typingTarget is where a tap types, the terminal unless it says otherwise.
+// stoppedScrolling は、指が、払ったあとの惰性で動いていた行に触れて止めたかである。止めるために触れた指は、タップ
+// として扱わない。扱うと、スクロールを止めるたびにキーボードが上がり、打っている行ならカーソルも動く。
 export function attachSelectionOverlay(
   container: HTMLElement,
   view: OverlayTerminal,
-  { onTap, typingTarget }: {
+  { onTap, typingTarget, stoppedScrolling }: {
     onTap?: ((point: ScreenPoint) => boolean) | undefined;
     typingTarget?: (() => Focusable) | undefined;
+    stoppedScrolling?: (() => boolean) | undefined;
   } = {},
 ): () => void {
   const overlay = container.ownerDocument.createElement("pre");
@@ -109,7 +112,7 @@ export function attachSelectionOverlay(
   const ended = (event: TouchEvent) => {
     // A quick flick can end before any of its moves reach the page; where the finger left says it moved all the same.
     markDraggedIfMoved(event.changedTouches?.[0]);
-    const tapped = touching && !dragged && Date.now() - touchedAt < tapHoldMillis;
+    const tapped = touching && !dragged && Date.now() - touchedAt < tapHoldMillis && stoppedScrolling?.() !== true;
     touching = false;
     if (!tapped) return;
     // Dismissing text selection is an action of its own. A second deliberate

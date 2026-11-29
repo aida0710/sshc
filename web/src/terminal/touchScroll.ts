@@ -52,11 +52,16 @@ export function newTouchScroll(view: Scroller, cellHeight: () => number, options
   // past the row shown at the top, toward newer lines.
   let smooth: SmoothScrollback | null = null;
   let fraction = 0;
+  // coasting は、指を離したあとの惰性で行が動いているかである。1行の途中から行へ戻る短い動き（settle）は含まない。
+  let coasting = false;
+  // stoppedByFinger は、今の指（離したあとは最後の指）が、惰性で動いていた行に触れて止めたかである。
+  let stoppedByFinger = false;
 
   // stop ends the coasting or settling, and leaves the rows where they are drawn.
   const stop = () => {
     if (frame !== null) cancelFrame(frame);
     frame = null;
+    coasting = false;
     active = false;
     velocity = 0;
     carried = 0;
@@ -145,14 +150,19 @@ export function newTouchScroll(view: Scroller, cellHeight: () => number, options
     lastTime = time;
     movePixels(velocity * elapsed);
     velocity *= Math.exp(-elapsed / coastTimeConstantMs);
-    if (Math.abs(velocity) >= 0.02) frame = requestFrame(coast);
-    else settle();
+    if (Math.abs(velocity) >= 0.02) {
+      frame = requestFrame(coast);
+      return;
+    }
+    coasting = false;
+    settle();
   };
 
   return {
     // start begins a gesture. smoothScrollback is what it moves by the pixel, if anything; a finger that lands on rows
     // still settling or coasting takes them where they are drawn.
     start(y: number, smoothScrollback: SmoothScrollback | null = null) {
+      stoppedByFinger = coasting;
       if (smoothScrollback !== smooth) cancel();
       stop();
       smooth = smoothScrollback;
@@ -189,15 +199,19 @@ export function newTouchScroll(view: Scroller, cellHeight: () => number, options
         return;
       }
       lastTime = now();
+      coasting = true;
       frame = requestFrame(coast);
     },
+    // stoppedScrolling は、今の指が惰性で動いていた行を止めたかである。止めるために触れた指は、タップではない。
+    stoppedScrolling: () => stoppedByFinger,
     cancel,
   };
 }
 
 // TouchScrollAttachment は、attachTouchScroll が返す操作である。cancel は、指を離したあとの惰性を止め、1行の途中まで
-// ずらして描いた行を元の位置に戻す。detach は、指のスクロールを外す。
-export type TouchScrollAttachment = { cancel: () => void; detach: () => void };
+// ずらして描いた行を元の位置に戻す。stoppedScrolling は、今の指（離したあとは最後の指）が、惰性で動いていた行を
+// 止めたかである。detach は、指のスクロールを外す。
+export type TouchScrollAttachment = { cancel: () => void; stoppedScrolling: () => boolean; detach: () => void };
 
 // Drives the scroller from single-finger touches on the container. A
 // selection held inside the container wins over scrolling.
@@ -260,6 +274,7 @@ export function attachTouchScroll(
   container.ownerDocument.addEventListener("selectionchange", selectionChanged);
   return {
     cancel: scroll.cancel,
+    stoppedScrolling: scroll.stoppedScrolling,
     detach: () => {
       container.removeEventListener("touchstart", touchStart);
       container.removeEventListener("touchmove", touchMove);

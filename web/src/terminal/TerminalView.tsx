@@ -450,6 +450,7 @@ export function TerminalView({
       // スマホは入力欄に打つ。日本語は、送る前にそこで変換する。キーバーの Ctrl や Alt を付けて打つキーは、
       // ターミナルが受け取る（下の holdModifier）。
       typingTarget: () => composerField.current ?? view,
+      stoppedScrolling: () => assembled.current?.touchStoppedScrolling() === true,
     });
     assembled.current?.fit();
     return () => {

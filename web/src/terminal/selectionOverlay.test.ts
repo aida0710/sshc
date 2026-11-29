@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { attachSelectionOverlay, overlayClass, selectionHeldIn } from "./selectionOverlay";
 
-function harness(lines: string[], onTap?: (point: { clientX: number; clientY: number }) => boolean) {
+function harness(
+  lines: string[],
+  onTap?: (point: { clientX: number; clientY: number }) => boolean,
+  stoppedScrolling?: () => boolean,
+) {
   const container = document.createElement("div");
   document.body.appendChild(container);
 
@@ -39,7 +43,7 @@ function harness(lines: string[], onTap?: (point: { clientX: number; clientY: nu
     },
   };
 
-  const detach = attachSelectionOverlay(container, view, { onTap });
+  const detach = attachSelectionOverlay(container, view, { onTap, stoppedScrolling });
   const overlay = container.querySelector(`.${overlayClass}`) as HTMLElement;
   return { container, overlay, view, screen, detach, repaint: () => repaint() };
 }
@@ -183,6 +187,16 @@ describe("attachSelectionOverlay", () => {
     touch(overlay, "touchstart", [{ clientX: 12, clientY: 10 }]);
     touch(overlay, "touchend");
     expect(view.focus).toHaveBeenCalled();
+    detach();
+  });
+
+  it("neither focuses nor taps where a touch only stopped the scrolling text", () => {
+    const onTap = vi.fn(() => false);
+    const { overlay, view, detach } = harness(["one"], onTap, () => true);
+    touch(overlay, "touchstart", [{ clientX: 12, clientY: 10 }]);
+    touch(overlay, "touchend");
+    expect(onTap).not.toHaveBeenCalled();
+    expect(view.focus).not.toHaveBeenCalled();
     detach();
   });
 

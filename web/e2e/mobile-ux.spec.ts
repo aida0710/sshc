@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Locator, Page, WebSocketRoute } from "@playwright/test";
+import type { ElementHandle, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { samplePNG } from "./support/images";
 import { chooseEntryOnPhone } from "./support/sftp";
@@ -1740,14 +1740,17 @@ for (const entry of sendsFromPhone) {
   });
 }
 
-test("a key tapped while a flick still coasts through the scrollback keeps the last line in sight", async ({ page, installation }) => {
-  await mockTerminalSession(page, longOutput);
-  const rows = await openMockedTerminal(page, installation);
-  await expect(rows).toContainText("line 80");
-  const key = await page.getByLabel("On-screen keys", { exact: true }).getByRole("button", { name: "Ctrl+C", exact: true }).elementHandle();
+// WhileCoasting は、ターミナルを指で払って離したあと、行が惰性で動いているうちにすること。
+type WhileCoasting =
+  | { kind: "press"; key: ElementHandle }
+  | { kind: "type"; keyboard: ElementHandle }
+  | { kind: "touch" };
 
-  // 指を下へ払って離し、行が惰性で古いほうへ動いているうちに ^C を押す。
-  await page.evaluate(async (key) => {
+// flickDownThen は、ターミナルを指で下へ払って離し、行が惰性で古いほうへ動いているうちに then をする。then のあとも
+// 15フレーム待ち、惰性が続いていれば行が動く時間をとる。返すのは、then の直前のフレームで行が動いていたか
+// （惰性の途中で then をしたか）である。
+async function flickDownThen(page: Page, then: WhileCoasting): Promise<boolean> {
+  return page.evaluate(async (then) => {
     const surface = document.querySelector<HTMLElement>(".sshc-select-overlay")!;
     const touch = (type: string, y: number) => {
       const finger = new Touch({ identifier: 1, target: surface, clientX: 200, clientY: y });
@@ -1761,10 +1764,28 @@ test("a key tapped while a flick still coasts through the scrollback keeps the l
     }
     touch("touchend", 320);
     await nextFrame();
-    (key as HTMLButtonElement).click();
-    // 惰性が続いていれば、このあいだに行は古いほうへ10行あまり動き、最後の行は見えなくなる。
-    for (let frame = 0; frame < 10; frame += 1) await nextFrame();
-  }, key);
+    const before = surface.textContent;
+    await nextFrame();
+    const coasting = surface.textContent !== before;
+    if (then.kind === "press") (then.key as HTMLButtonElement).click();
+    // スマホのキーボードは、打った字をキーではなく入力欄の input として渡す。
+    if (then.kind === "type") then.keyboard.dispatchEvent(new InputEvent("input", { data: "x", inputType: "insertText", bubbles: true }));
+    if (then.kind === "touch") {
+      touch("touchstart", 320);
+      touch("touchend", 320);
+    }
+    for (let frame = 0; frame < 15; frame += 1) await nextFrame();
+    return coasting;
+  }, then);
+}
+
+test("a key tapped while a flick still coasts through the scrollback keeps the last line in sight", async ({ page, installation }) => {
+  await mockTerminalSession(page, longOutput);
+  const rows = await openMockedTerminal(page, installation);
+  await expect(rows).toContainText("line 80");
+  const key = await page.getByLabel("On-screen keys", { exact: true }).getByRole("button", { name: "Ctrl+C", exact: true }).elementHandle();
+
+  expect(await flickDownThen(page, { kind: "press", key })).toBe(true);
   await expect(rows).toContainText("line 80");
 });
 
@@ -1776,25 +1797,24 @@ test("a letter typed straight into the terminal while a flick still coasts keeps
   await expect(rows).toContainText("line 80");
   const keyboard = await terminalKeyboard(page).elementHandle();
 
-  await page.evaluate(async (keyboard) => {
-    const surface = document.querySelector<HTMLElement>(".sshc-select-overlay")!;
-    const touch = (type: string, y: number) => {
-      const finger = new Touch({ identifier: 1, target: surface, clientX: 200, clientY: y });
-      surface.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [finger], changedTouches: [finger], bubbles: true, cancelable: true }));
-    };
-    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    touch("touchstart", 200);
-    for (const y of [230, 260, 290, 320]) {
-      await nextFrame();
-      touch("touchmove", y);
-    }
-    touch("touchend", 320);
-    await nextFrame();
-    // スマホのキーボードは、打った字をキーではなく入力欄の input として渡す。
-    (keyboard as HTMLTextAreaElement).dispatchEvent(new InputEvent("input", { data: "x", inputType: "insertText", bubbles: true }));
-    for (let frame = 0; frame < 15; frame += 1) await nextFrame();
-  }, keyboard);
+  expect(await flickDownThen(page, { kind: "type", keyboard })).toBe(true);
   await expect(rows).toContainText("line 80");
+});
+
+test("a touch that stops a flick coasting through the scrollback raises no keyboard, and the next tap does", async ({ page, installation }) => {
+  await mockTerminalSession(page, longOutput);
+  const rows = await openMockedTerminal(page, installation);
+  await expect(rows).toContainText("line 80");
+  const textBox = page.getByLabel("Text to send to the terminal", { exact: true });
+
+  // 行が惰性で動いているうちに、同じ所を1回触れて離す。
+  expect(await flickDownThen(page, { kind: "touch" })).toBe(true);
+  await expect(textBox).not.toBeFocused();
+
+  // 止まった行を押すのはタップなので、入力欄に打てるようにする。
+  const box = (await rows.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(textBox).toBeFocused();
 });
 
 // 打っている行を押してカーソルを動かすのは、sshc が送る矢印で、利用者が打ったものではない。押した行が見えている
