@@ -139,7 +139,7 @@ func (e *SnapshotEmulator) putGrapheme(content string, width int) {
 		return
 	}
 	x, y := screen.cur.X, screen.cur.Y
-	screen.SetCell(x, y, &cell)
+	e.putCell(x, y, &cell)
 	// 幅0の字も、カーソルのマスを使ったものとして、右端なら折り返しを待つ（上流と同じ）。
 	lastColumn := x + max(cell.Width, 1) - 1
 	e.atPhantom = e.autowrap && lastColumn >= screen.Width()-1
@@ -171,7 +171,7 @@ func (e *SnapshotEmulator) moveCursorToFit(width int) bool {
 	}
 	gap := wrapGapCell(screen.cur.Pen, screen.cur.Link)
 	for column := x; column < screen.Width(); column++ {
-		screen.SetCell(column, y, &gap)
+		e.putCell(column, y, &gap)
 	}
 	e.wrapToNextRow()
 	return true
@@ -186,18 +186,45 @@ func (e *SnapshotEmulator) putNarrowCell(content string) {
 	}
 	x, y := screen.cur.X, screen.cur.Y
 	cell := uv.Cell{Content: content, Width: 1, Style: screen.cur.Pen, Link: screen.cur.Link}
-	// 幅1のマスの上には、先に消す幅2の字が無い。バッファの SetCell が足すのはその消し方と、行を描き直す印だけで、
-	// 印はここでは使わない。
+	// 幅1のマスの上には、先に消す幅2の字が無い。putCell が足すのはその消し方と、行を描き直す印だけで、印はここでは
+	// 使わない。
 	if row := screen.buf.Lines[y]; x < len(row) && row[x].Width == 1 {
 		row[x] = cell
 	} else {
-		screen.SetCell(x, y, &cell)
+		e.putCell(x, y, &cell)
 	}
 	e.atPhantom = e.autowrap && x >= screen.Width()-1
 	if !e.atPhantom {
 		x++
 	}
 	screen.setCursor(x, y, false)
+}
+
+// putCell は、cell を y 行目の x 桁目に書く。書いて半分だけ残る幅2の字は、xterm.js（InputHandler の print）と同じに、
+// 残った半分をそのときのペンの空白にする。バッファの SetCell は、残った半分を消える字の見た目の空白にする。また、
+// 幅2の字の右半分を別の幅2の字の左半分に重ねると、重ねられた字の右半分を、字の無い幅0のマスのまま残す。
+// スナップショットはそのマスを書かないので、行のそこから右が1桁左にずれる。
+func (e *SnapshotEmulator) putCell(x, y int, cell *uv.Cell) {
+	screen := e.scr
+	if y < 0 || y >= len(screen.buf.Lines) {
+		return
+	}
+	row := screen.buf.Lines[y]
+	end := x + max(cell.Width, 1)
+	// 書く前に見る。SetCell は、重なった幅2の字を消してしまう。
+	leavesTheLeftHalf := x > 0 && x < len(row) && row[x].IsZero() && row[x-1].Width > 1
+	leavesTheRightHalf := end < len(row) && row[end].IsZero()
+	screen.SetCell(x, y, cell)
+	if !leavesTheLeftHalf && !leavesTheRightHalf {
+		return
+	}
+	blank := uv.Cell{Content: " ", Width: 1, Style: screen.cur.Pen, Link: screen.cur.Link}
+	if leavesTheLeftHalf {
+		row[x-1] = blank
+	}
+	if leavesTheRightHalf {
+		row[end] = blank
+	}
 }
 
 // wrapToNextRow は、カーソルを次の行の頭に移す。下の余白の行なら画面を流す。上流の handleGrapheme の折り返しと
