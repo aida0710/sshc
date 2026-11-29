@@ -33,7 +33,7 @@ function Harness({ initiallyOpen = false, onOpenChange }: { initiallyOpen?: bool
 
 // touch sends one touch event the way a browser does: touches lists the fingers still down, and the event's
 // time is what the hook measures a flick with.
-function touch(target: Element, type: "touchstart" | "touchmove" | "touchend", x: number, y: number, at: number) {
+function touch(target: Element, type: "touchstart" | "touchmove" | "touchend", { x, y, at }: { x: number; y: number; at: number }) {
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [{ clientX: x, clientY: y }] });
   Object.defineProperty(event, "timeStamp", { value: at });
@@ -46,13 +46,13 @@ function touch(target: Element, type: "touchstart" | "touchmove" | "touchend", x
 // swipe moves a finger from one point to another in steps, slowly enough not to count as a flick.
 function swipe(target: Element, from: [number, number], to: [number, number]) {
   const steps = 10;
-  touch(target, "touchstart", from[0], from[1], 0);
+  touch(target, "touchstart", { x: from[0], y: from[1], at: 0 });
   for (let step = 1; step <= steps; step += 1) {
     const x = from[0] + ((to[0] - from[0]) * step) / steps;
     const y = from[1] + ((to[1] - from[1]) * step) / steps;
-    touch(target, "touchmove", x, y, step * 100);
+    touch(target, "touchmove", { x, y, at: step * 100 });
   }
-  touch(target, "touchend", to[0], to[1], steps * 100 + 10);
+  touch(target, "touchend", { x: to[0], y: to[1], at: steps * 100 + 10 });
 }
 
 function renderHarness(initiallyOpen = false) {
@@ -108,8 +108,8 @@ describe("useNavigationSwipe", () => {
     const { panel } = renderHarness();
     const page = screen.getByText("page");
 
-    touch(page, "touchstart", 100, 400, 0);
-    const moving = touch(page, "touchmove", 220, 400, 100);
+    touch(page, "touchstart", { x: 100, y: 400, at: 0 });
+    const moving = touch(page, "touchmove", { x: 220, y: 400, at: 100 });
 
     expect(panel.style.transform).toBe(`translateX(${120 - panelWidth}px)`);
     expect(moving.defaultPrevented).toBe(true);
@@ -120,11 +120,11 @@ describe("useNavigationSwipe", () => {
     const page = screen.getByText("page");
     const backdrop = screen.getByTestId("backdrop");
 
-    touch(page, "touchstart", 100, 400, 0);
-    touch(page, "touchmove", 220, 400, 100);
+    touch(page, "touchstart", { x: 100, y: 400, at: 0 });
+    touch(page, "touchmove", { x: 220, y: 400, at: 100 });
     expect(backdrop.style.opacity).toBe(String(1 + (120 - panelWidth) / panelWidth));
 
-    touch(page, "touchend", 220, 400, 110);
+    touch(page, "touchend", { x: 220, y: 400, at: 110 });
     finishSettling();
     expect(backdrop.style.opacity).toBe("");
   });
@@ -134,10 +134,10 @@ describe("useNavigationSwipe", () => {
     const page = screen.getByText("page");
 
     // A flick: 60px in 20ms, three times the speed that counts as one.
-    touch(page, "touchstart", 100, 400, 0);
-    touch(page, "touchmove", 140, 400, 100);
-    touch(page, "touchmove", 200, 400, 120);
-    touch(page, "touchend", 200, 400, 125);
+    touch(page, "touchstart", { x: 100, y: 400, at: 0 });
+    touch(page, "touchmove", { x: 140, y: 400, at: 100 });
+    touch(page, "touchmove", { x: 200, y: 400, at: 120 });
+    touch(page, "touchend", { x: 200, y: 400, at: 125 });
     const released = 100 - panelWidth;
     act(() => {
       vi.advanceTimersByTime(48);
@@ -147,8 +147,8 @@ describe("useNavigationSwipe", () => {
     expect(onTheWay).toBeLessThan(0);
 
     // A finger lands on the moving panel and takes it from where it is.
-    touch(page, "touchstart", 300, 400, 200);
-    touch(page, "touchmove", 280, 400, 300);
+    touch(page, "touchstart", { x: 300, y: 400, at: 200 });
+    touch(page, "touchmove", { x: 280, y: 400, at: 300 });
     expect(shownOffset(panel)).toBeCloseTo(onTheWay - 20, 0);
   });
 
@@ -173,11 +173,11 @@ describe("useNavigationSwipe", () => {
     const { onOpenChange, panel } = renderHarness();
     const terminal = screen.getByText("terminal");
 
-    touch(terminal, "touchstart", 100, 400, 0);
-    touch(terminal, "touchmove", 102, 400, 450);
-    touch(terminal, "touchmove", 200, 400, 500);
-    touch(terminal, "touchmove", 300, 400, 600);
-    touch(terminal, "touchend", 300, 400, 610);
+    touch(terminal, "touchstart", { x: 100, y: 400, at: 0 });
+    touch(terminal, "touchmove", { x: 102, y: 400, at: 450 });
+    touch(terminal, "touchmove", { x: 200, y: 400, at: 500 });
+    touch(terminal, "touchmove", { x: 300, y: 400, at: 600 });
+    touch(terminal, "touchend", { x: 300, y: 400, at: 610 });
 
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(panel.style.transform).toBe("");
@@ -213,11 +213,11 @@ describe("useNavigationSwipe", () => {
     const { onOpenChange, panel } = renderHarness();
     const page = screen.getByText("page");
 
-    touch(page, "touchstart", 100, 400, 0);
-    touch(page, "touchmove", 200, 400, 100);
-    touch(page, "touchstart", 150, 500, 150);
-    touch(page, "touchmove", 260, 400, 200);
-    touch(page, "touchend", 260, 400, 260);
+    touch(page, "touchstart", { x: 100, y: 400, at: 0 });
+    touch(page, "touchmove", { x: 200, y: 400, at: 100 });
+    touch(page, "touchstart", { x: 150, y: 500, at: 150 });
+    touch(page, "touchmove", { x: 260, y: 400, at: 200 });
+    touch(page, "touchend", { x: 260, y: 400, at: 260 });
     finishSettling();
 
     expect(onOpenChange).toHaveBeenCalledWith(true);

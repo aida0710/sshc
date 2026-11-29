@@ -5,7 +5,7 @@ const size = { width: 400, height: 300 };
 
 describe("zoomedAround", () => {
   it("keeps the spot under the pointer where it is", () => {
-    const zoomed = zoomedAround(fittedZoom, 2, { x: 100, y: -50 }, size);
+    const zoomed = zoomedAround(fittedZoom, { factor: 2, point: { x: 100, y: -50 } }, size);
     expect(zoomed).toEqual({ scale: 2, x: -100, y: 50 });
     // The picture's spot drawn under the pointer is the one that was there: (pointer - x) / scale.
     expect((100 - zoomed.x) / zoomed.scale).toBe(100);
@@ -13,13 +13,13 @@ describe("zoomedAround", () => {
   });
 
   it("stays between the fitted picture and eight times its size", () => {
-    expect(zoomedAround(fittedZoom, 0.5, { x: 0, y: 0 }, size)).toEqual(fittedZoom);
-    expect(zoomedAround({ scale: 7, x: 0, y: 0 }, 4, { x: 0, y: 0 }, size).scale).toBe(maxPreviewScale);
+    expect(zoomedAround(fittedZoom, { factor: 0.5, point: { x: 0, y: 0 } }, size)).toEqual(fittedZoom);
+    expect(zoomedAround({ scale: 7, x: 0, y: 0 }, { factor: 4, point: { x: 0, y: 0 } }, size).scale).toBe(maxPreviewScale);
   });
 
   it("goes back to the fitted picture, centred, after zooming out all the way", () => {
-    const zoomed = zoomedAround(fittedZoom, 4, { x: 150, y: 100 }, size);
-    expect(zoomedAround(zoomed, 1 / 4, { x: -150, y: 0 }, size)).toEqual({ scale: 1, x: 0, y: 0 });
+    const zoomed = zoomedAround(fittedZoom, { factor: 4, point: { x: 150, y: 100 } }, size);
+    expect(zoomedAround(zoomed, { factor: 1 / 4, point: { x: -150, y: 0 } }, size)).toEqual({ scale: 1, x: 0, y: 0 });
   });
 
   it("doubles in four presses", () => {
@@ -30,11 +30,11 @@ describe("zoomedAround", () => {
 describe("movedBy", () => {
   it("stops at the picture's edges", () => {
     const zoomed = { scale: 2, x: 0, y: 0 };
-    expect(movedBy(zoomed, 1000, -1000, size)).toEqual({ scale: 2, x: 200, y: -150 });
+    expect(movedBy(zoomed, { x: 1000, y: -1000 }, size)).toEqual({ scale: 2, x: 200, y: -150 });
   });
 
   it("does not move a fitted picture", () => {
-    expect(movedBy(fittedZoom, 30, 30, size)).toEqual(fittedZoom);
+    expect(movedBy(fittedZoom, { x: 30, y: 30 }, size)).toEqual(fittedZoom);
   });
 });
 

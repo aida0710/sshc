@@ -194,7 +194,7 @@ export function HostPickerDialog({
               tabIndex={view === "recent" ? 0 : -1}
               disabled={recentChoices.length === 0}
               onClick={() => setView("recent")}
-              onKeyDown={(event) => activateTabFromKeyboard(event, 0, views, setView)}
+              onKeyDown={(event) => activateTabFromKeyboard(event, { index: 0, values: views, onActivate: setView })}
               className={`grow rounded-md px-3 py-1.5 text-sm ${view === "recent" ? "bg-card shadow-card" : "text-ink-muted"}`}
             >
               {t("sftp.recentHosts")}
@@ -205,7 +205,7 @@ export function HostPickerDialog({
               aria-selected={view === "groups"}
               tabIndex={view === "groups" ? 0 : -1}
               onClick={() => setView("groups")}
-              onKeyDown={(event) => activateTabFromKeyboard(event, views.length - 1, views, setView)}
+              onKeyDown={(event) => activateTabFromKeyboard(event, { index: views.length - 1, values: views, onActivate: setView })}
               className={`grow rounded-md px-3 py-1.5 text-sm ${view === "groups" ? "bg-card shadow-card" : "text-ink-muted"}`}
             >
               {t("sftp.hostGroups")}

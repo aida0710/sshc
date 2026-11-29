@@ -114,7 +114,7 @@ test("adds Local, reverse and SOCKS forwarding from the advanced tab", async ({ 
   await page.getByLabel("Destination").fill("127.0.0.1:5432");
   const forwarding = page.getByRole("region", { name: "Port forwarding" });
   await forwarding.getByRole("button", { name: "Add", exact: true }).click();
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await expect(forwarding.getByRole("row", { name: /Local tunnel 18080 127\.0\.0\.1:5432/ })).toBeVisible();
   expect(await installation.read("config")).toContain("LocalForward 18080 127.0.0.1:5432");
 
@@ -122,7 +122,7 @@ test("adds Local, reverse and SOCKS forwarding from the advanced tab", async ({ 
   await page.getByLabel("SSH server port").fill("19080");
   await page.getByLabel("Destination").fill("127.0.0.1:3000");
   await forwarding.getByRole("button", { name: "Add", exact: true }).click();
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await expect(forwarding.getByRole("row", { name: /Remote tunnel 19080 127\.0\.0\.1:3000/ })).toBeVisible();
   expect(await installation.read("config")).toContain("RemoteForward 19080 127.0.0.1:3000");
 
@@ -197,7 +197,7 @@ test("creates a key-authenticated connection in an empty nested declared group",
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_connection_e2e");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   await openSection(page, "Connections");
   await page.getByRole("button", { name: "Add connection" }).click();
@@ -213,7 +213,7 @@ test("creates a key-authenticated connection in an empty nested declared group",
   expect(keyId).not.toBeNull();
   await keyChoice.selectOption(keyId);
 
-  expect(await clickAndAwait(page, "Create connection", "/api/v1/connections")).toBe(201);
+  expect(await clickAndAwait(page, "Create connection", { path: "/api/v1/connections" })).toBe(201);
 
   await expect(form).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "lab-node", exact: true })).toBeVisible();
@@ -266,7 +266,7 @@ test("unlocks the password vault from the new connection and then creates it", a
   await form.getByLabel("Connection name").fill("vault-node");
   await form.getByLabel("Host name or IP address").fill("vault.example");
   await form.getByRole("textbox", { name: "Connection password", exact: true }).fill("vault node password");
-  expect(await clickAndAwait(page, "Create connection", "/api/v1/connections")).toBe(201);
+  expect(await clickAndAwait(page, "Create connection", { path: "/api/v1/connections" })).toBe(201);
   await expect(page.getByRole("heading", { name: "vault-node", exact: true })).toBeVisible();
 });
 
@@ -290,7 +290,7 @@ test("creates a connection with a dedicated encrypted password and never starts 
   await form.getByLabel("Host name or IP address").fill("password.example");
   await form.getByRole("textbox", { name: "Connection password", exact: true }).fill(password);
 
-  expect(await clickAndAwait(page, "Create connection", "/api/v1/connections")).toBe(201);
+  expect(await clickAndAwait(page, "Create connection", { path: "/api/v1/connections" })).toBe(201);
 
   await expect(form).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "password-node", exact: true })).toBeVisible();
@@ -314,7 +314,7 @@ test("edits a host through the form and writes only the line that changed", asyn
   await openBastion(page, installation.url);
 
   await page.getByLabel("Port", { exact: true }).fill("2244");
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
 
   const after = await installation.read("config");
   expect(after).toContain("Port 2244");
@@ -348,7 +348,7 @@ test("keeps the committed summary stable while a Basic draft crosses editor area
   await page.getByRole("tab", { name: "Basic" }).click();
   await expect(page.getByLabel("Port", { exact: true })).toHaveValue("2244");
 
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   await expect(summary.getByText("ops@203.0.113.10:2244", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Port", { exact: true })).toHaveValue("2244");
   await expect(page.getByRole("button", { name: "Check reachability" })).toBeEnabled();
@@ -399,7 +399,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
     await openKeyCreation(page);
     await page.getByLabel("File name").fill(fileName);
     await page.getByRole("textbox", { name: "Passphrase" }).fill(firstPassphrase);
-    expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+    expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
   }
 
   const sibling = page.getByRole("row", { name: /id_connection_sibling\b/ }).first();
@@ -410,8 +410,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
   expect(await clickAndAwait(
     page,
     "Save and use for this key",
-    "/api/v1/credentials/key_passphrase/assign",
-    "PUT",
+    { path: "/api/v1/credentials/key_passphrase/assign", method: "PUT" },
   )).toBe(200);
 
   const owned = page.getByRole("row", { name: /id_connection_owned\b/ }).first();
@@ -421,8 +420,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
   expect(await clickAndAwait(
     page,
     "Use this passphrase",
-    "/api/v1/credentials/key_passphrase/assign",
-    "PUT",
+    { path: "/api/v1/credentials/key_passphrase/assign", method: "PUT" },
   )).toBe(200);
 
   await openSection(page, "Connections");
@@ -441,7 +439,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
   await expect(page.getByText(/uses the shared saved passphrase “shared-sibling-phrase”/)).toBeVisible();
   await page.getByLabel("New saved key passphrase", { exact: true }).fill(firstPassphrase);
   await page.getByLabel("Confirm saved key passphrase", { exact: true }).fill(firstPassphrase);
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   await expect(page.getByText("A passphrase is saved only for this key.")).toBeVisible();
   await expect(page.getByLabel("New saved key passphrase", { exact: true })).not.toBeVisible();
 
@@ -476,7 +474,7 @@ test("saves and replaces a key-owned passphrase without changing another key's s
   await expect(page.getByText("A passphrase is saved only for this key.")).toBeVisible();
   await page.getByLabel("New saved key passphrase", { exact: true }).fill(nextPassphrase);
   await page.getByLabel("Confirm saved key passphrase", { exact: true }).fill(nextPassphrase);
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   await expect(page.getByText("A passphrase is saved only for this key.")).toBeVisible();
   await expect(page.getByLabel("New saved key passphrase", { exact: true })).not.toBeVisible();
   await expect(page.locator("body")).not.toContainText(firstPassphrase);
@@ -518,7 +516,7 @@ test("edits the same host through Raw and keeps every other byte", async ({
 
   const editor = codeField(page, /Block text/);
   await replaceCodeFieldLine(editor, "Port 2222", "Port 2255\n\tCompression yes");
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
 
   const after = await installation.read("config");
   expect(after).toContain("Port 2255");
@@ -530,7 +528,7 @@ test("edits the same host through Raw and keeps every other byte", async ({
 test("shows a save preview diff of exactly what was written", async ({ page, installation }) => {
   await openBastion(page, installation.url);
   await page.getByLabel("Port", { exact: true }).fill("2299");
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
 
   const preview = page.getByRole("region", { name: "Save preview" });
   await expect(preview).toContainText("2299");
@@ -551,7 +549,7 @@ test("refuses a save whose base is stale and shows the three-way conflict", asyn
   await installation.write("config", external);
 
   await page.getByLabel("Port", { exact: true }).fill("2277");
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(409);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(409);
 
   await expect(page.getByText("Changed on disk since you loaded it")).toBeVisible();
   await expect(page.getByText("Your pending change")).toBeVisible();
@@ -604,7 +602,7 @@ test("edits the display order it stores", async ({
   await page.getByRole("tab", { name: "Display & terminal" }).click();
 
   await page.getByLabel(/Display order/).fill("-1");
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   expect(JSON.parse(await installation.read("sshc/metadata.json")).hosts[0].order).toBe(-1);
 });
 
@@ -647,7 +645,7 @@ test("keeps the saved SSH encoding selected after metadata refresh", async ({
 
   const encoding = page.getByLabel("Remote text encoding");
   await encoding.selectOption("shift_jis");
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await expect(encoding).toHaveValue("shift_jis");
   expect(JSON.parse(await installation.read("sshc/metadata.json")).hosts[0].encoding).toBe("shift_jis");
@@ -670,7 +668,7 @@ test("moves to another connection right after the sshc settings are saved, witho
     await reloadHeld;
     await route.continue();
   });
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "nas", exact: true }).click();
   finishReload();
 
@@ -695,7 +693,7 @@ test("brings the reload button into view when the reload after a save at the bot
 
   await page.route("**/api/v1/config/overview", (route) =>
     route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "unavailable", message: "unavailable" }) }));
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
 
   const reload = page.getByRole("button", { name: "Reload saved connection" });
   await expect(reload).toBeFocused();
@@ -728,7 +726,7 @@ test("re-associates settings whose connection is gone, without guessing", async 
   await expect(panel.getByText(/tags ci/)).toBeVisible();
 
   await panel.getByLabel("Re-associate retired with").selectOption("config\u0000bastion");
-  expect(await clickAndAwait(page, "Re-associate retired", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Re-associate retired", { path: "/api/v1/config/save" })).toBe(200);
 
   const saved = JSON.parse(await installation.read("sshc/metadata.json"));
   expect(saved.hosts).toHaveLength(1);
@@ -749,7 +747,7 @@ test("writes a comment into the configuration file above the Host line", async (
 
   await chooseConnectionAction(page, "Comment");
   await page.getByLabel("Comment", { exact: true }).fill("the production bastion\nask infra before changing it");
-  expect(await clickAndAwait(page, "Save comment", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save comment", { path: "/api/v1/config/save" })).toBe(200);
 
   const after = await installation.read("config");
   expect(after).toContain("# the production bastion\n# ask infra before changing it\nHost bastion\n");
@@ -764,14 +762,14 @@ test("removes the comment lines when the comment is cleared", async ({ page, ins
 
   await chooseConnectionAction(page, "Comment");
   await page.getByLabel("Comment", { exact: true }).fill("temporary");
-  expect(await clickAndAwait(page, "Save comment", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save comment", { path: "/api/v1/config/save" })).toBe(200);
   await expect(page.getByLabel("Comment", { exact: true })).toHaveCount(0);
 
   await chooseConnectionAction(page, "Comment");
   await expect(page.getByLabel("Comment", { exact: true })).toHaveValue("temporary");
   await expect(page.getByRole("button", { name: "Save comment" })).toBeDisabled();
   await page.getByLabel("Comment", { exact: true }).fill("");
-  expect(await clickAndAwait(page, "Save comment", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save comment", { path: "/api/v1/config/save" })).toBe(200);
 
   expect(await installation.read("config")).toBe(before);
 });
@@ -793,7 +791,7 @@ test("takes a comment with the connection it describes when the block moves", as
 
   await chooseConnectionAction(page, "Change storage file");
   await page.getByLabel("Storage file").selectOption("config");
-  expect(await clickAndAwait(page, "Change storage file", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Change storage file", { path: "/api/v1/config/save" })).toBe(200);
 
   expect(await installation.read("config")).toContain("# the file server\nHost nas\n");
   const source = await installation.read("conf.d/10-home.conf");
@@ -814,7 +812,7 @@ test("takes a comment with the connection when the block is deleted", async ({
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "nas", exact: true }).click();
 
   await chooseConnectionAction(page, "Delete…");
-  expect(await clickAndAwait(page, "Delete it", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Delete it", { path: "/api/v1/config/save" })).toBe(200);
 
   const after = await installation.read("conf.d/10-home.conf");
   expect(after).not.toContain("the file server");
@@ -835,7 +833,7 @@ test("shows an empty group in the management tree and moves an ungrouped connect
   await browser.getByRole("button", { name: "bastion", exact: true }).click();
   await chooseConnectionAction(page, "Move to group…");
   await page.getByLabel("Primary group").selectOption("work");
-  expect(await clickAndAwait(page, "Move to this group", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Move to this group", { path: "/api/v1/config/save" })).toBe(200);
 
   await expect(async () => {
     expect(await installation.read("connections/work/config.conf")).toContain("Host bastion");

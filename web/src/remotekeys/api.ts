@@ -48,7 +48,7 @@ export function createRemoteKeysApi(base: string): RemoteKeysApi {
           keyPath: input.keyPath,
           publicKey: input.publicKey,
           acknowledgeExecutable: input.acknowledgeExecutable,
-        }, input.actionToken),
+        }, { actionToken: input.actionToken }),
       );
     },
   };

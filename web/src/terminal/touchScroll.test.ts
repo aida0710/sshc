@@ -295,7 +295,7 @@ describe("touch scroll by the pixel through the scrollback", () => {
 });
 
 // 指の動きを、ブラウザが出すタッチイベントとして container に送る。
-function touchEvent(container: HTMLElement, type: "touchstart" | "touchmove" | "touchend", x: number, y: number) {
+function touchEvent(container: HTMLElement, type: "touchstart" | "touchmove" | "touchend", [x, y]: [number, number]) {
   const event = new Event(type, { bubbles: true });
   Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [{ clientX: x, clientY: y }] });
   container.dispatchEvent(event);
@@ -304,18 +304,19 @@ function touchEvent(container: HTMLElement, type: "touchstart" | "touchmove" | "
 function fingerHarness() {
   const container = document.createElement("div");
   const sent: number[] = [];
-  const { detach } = attachTouchScroll(container, { scrollLines: (amount) => sent.push(amount) }, () => 20, {
+  const { detach } = attachTouchScroll(container, { scrollLines: (amount) => sent.push(amount) }, {
+    cellHeight: () => 20,
     selectionHeld: () => false,
     reducedMotion: () => true,
   });
   // drag は、指を from に置いて to まで少しずつ動かし、離す。
   const drag = (from: [number, number], to: [number, number]) => {
     const steps = 20;
-    touchEvent(container, "touchstart", from[0], from[1]);
+    touchEvent(container, "touchstart", from);
     for (let step = 1; step <= steps; step += 1) {
-      touchEvent(container, "touchmove", from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps);
+      touchEvent(container, "touchmove", [from[0] + ((to[0] - from[0]) * step) / steps, from[1] + ((to[1] - from[1]) * step) / steps]);
     }
-    touchEvent(container, "touchend", to[0], to[1]);
+    touchEvent(container, "touchend", to);
   };
   const scrolled = () => sent.reduce((total, amount) => total + amount, 0);
   return { drag, scrolled, detach };

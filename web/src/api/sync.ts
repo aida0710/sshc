@@ -47,6 +47,16 @@ const locallyExplainedSyncFailures = [
 const SYNC_FORCE_PUSH_ACTION_KIND = "sync.force_push";
 const SYNC_FORCE_PUSH_TARGET = "remote-workspace";
 
+// SnapshotPull は、pullSnapshot の要求である。省ける項目に `| undefined` を付けるのは、呼び出し側が持っている
+// 値（まだ選んでいない resolve など）をそのまま渡せるようにするためである。
+export type SnapshotPull = {
+  apply: boolean;
+  resolve?: "local" | "remote" | undefined;
+  historyKey?: string | undefined;
+  expected?: Pick<PullResponse, "remoteETag" | "remoteRevision"> | undefined;
+  acceptRemoteHead?: boolean | undefined;
+};
+
 export type SyncApi = {
   syncStatus(): Promise<SyncStatus>;
   checkSyncSetup(
@@ -63,13 +73,7 @@ export type SyncApi = {
   syncBucketStatus(): Promise<SyncBucketStatus>;
   syncHistory(): Promise<SyncHistory>;
   diffSyncHistory(key: string): Promise<SyncHistoryDiff>;
-  pullSnapshot(
-    apply: boolean,
-    resolve?: "local" | "remote",
-    historyKey?: string,
-    expected?: Pick<PullResponse, "remoteETag" | "remoteRevision">,
-    acceptRemoteHead?: boolean,
-  ): Promise<PullResponse>;
+  pullSnapshot(pull: SnapshotPull): Promise<PullResponse>;
   setSyncKey(
     key?: string,
     confirmHistoryLoss?: boolean,
@@ -138,7 +142,7 @@ export function createSyncApi(base: string): SyncApi {
     },
     async checkSyncSetup(settings) {
       return validateSyncSetupCheck(
-        await postJSON<unknown>(`${base}/sync/setup/check`, settings, undefined, locallyExplainedSyncFailures),
+        await postJSON<unknown>(`${base}/sync/setup/check`, settings, { locallyHandledCodes: locallyExplainedSyncFailures }),
       );
     },
     async completeSyncSetup(settings) {
@@ -148,12 +152,12 @@ export function createSyncApi(base: string): SyncApi {
     },
     async exportSyncSetup() {
       return validateSyncSetupExport(
-        await postJSON<unknown>(`${base}/sync/setup/export`, undefined, undefined, locallyExplainedSyncFailures),
+        await postJSON<unknown>(`${base}/sync/setup/export`, undefined, { locallyHandledCodes: locallyExplainedSyncFailures }),
       );
     },
     async importSyncSetup(request) {
       return validateSyncSetup(
-        await postJSON<unknown>(`${base}/sync/setup/import`, request, undefined, locallyExplainedSyncFailures),
+        await postJSON<unknown>(`${base}/sync/setup/import`, request, { locallyHandledCodes: locallyExplainedSyncFailures }),
       );
     },
     async syncExclusions() {
@@ -181,7 +185,7 @@ export function createSyncApi(base: string): SyncApi {
         base,
       );
       return validatePushResponse(
-        await postJSON<unknown>(`${base}/sync/force-push`, { message }, token),
+        await postJSON<unknown>(`${base}/sync/force-push`, { message }, { actionToken: token }),
       );
     },
     async syncBucketStatus() {
@@ -197,7 +201,7 @@ export function createSyncApi(base: string): SyncApi {
         await postJSON<unknown>(`${base}/sync/history/diff`, { key }),
       );
     },
-    async pullSnapshot(apply, resolve, historyKey, expected, acceptRemoteHead) {
+    async pullSnapshot({ apply, resolve, historyKey, expected, acceptRemoteHead }) {
       if (apply && expected === undefined) throw new Error("invalid_request");
       const request = {
         apply,
@@ -212,12 +216,14 @@ export function createSyncApi(base: string): SyncApi {
             }),
       };
       return validatePullResponse(
-        await postJSON<unknown>(`${base}/sync/pull`, request, undefined, [
-          ...locallyExplainedSyncFailures,
-          "sync_local_changed",
-          "sync_workspace_busy",
-          "sync_pending_transaction",
-        ]),
+        await postJSON<unknown>(`${base}/sync/pull`, request, {
+          locallyHandledCodes: [
+            ...locallyExplainedSyncFailures,
+            "sync_local_changed",
+            "sync_workspace_busy",
+            "sync_pending_transaction",
+          ],
+        }),
       );
     },
     async setSyncKey(key, confirmHistoryLoss) {

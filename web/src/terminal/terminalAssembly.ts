@@ -335,7 +335,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
 
   // 指はスクロールバックを、ブラウザのページのようにピクセル単位で動かす。xterm.js だけでは1行ずつ動く。
   const scrollbackOffset = createScrollbackOffset(container, view);
-  const touchScroll = attachTouchScroll(container, terminalTouchScrollTarget(view, scrollbackOffset), () => cellHeight(view, container), {
+  const touchScroll = attachTouchScroll(container, terminalTouchScrollTarget(view, scrollbackOffset), {
+    cellHeight: () => cellHeight(view, container),
     selectionHeld: () => selectionHeldIn(container),
     reducedMotion: () => live().reducedMotion,
   });

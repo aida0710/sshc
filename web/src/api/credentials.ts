@@ -32,8 +32,7 @@ export type CredentialsApi = {
   updateCredential(
     kind: CredentialKind,
     currentName: string,
-    name: string,
-    secret: string,
+    change: { name: string; secret: string },
   ): Promise<CredentialList>;
   deleteCredential(kind: CredentialKind, name: string): Promise<CredentialList>;
   assignCredential(
@@ -95,7 +94,7 @@ export function createCredentialsApi(base: string): CredentialsApi {
         ),
       );
     },
-    async updateCredential(kind, currentName, name, secret) {
+    async updateCredential(kind, currentName, { name, secret }) {
       return validateCredentialList(
         await patchJSON<unknown>(credentialPath(base, kind, currentName), { name, secret }),
       );

@@ -59,14 +59,9 @@ export function sendJSON<T>(path: string, request: JSONRequest): Promise<T> {
 export function postJSON<T>(
   path: string,
   body: unknown,
-  actionToken?: string,
-  locallyHandledCodes?: readonly string[],
+  options: Pick<JSONRequest, "actionToken" | "locallyHandledCodes"> = {},
 ): Promise<T> {
-  return sendJSON<T>(path, {
-    method: "POST", body,
-    ...(actionToken === undefined ? {} : { actionToken }),
-    ...(locallyHandledCodes === undefined ? {} : { locallyHandledCodes }),
-  });
+  return sendJSON<T>(path, { method: "POST", body, ...options });
 }
 
 export function putJSON<T>(path: string, body: unknown, locallyHandledCodes?: readonly string[]): Promise<T> {

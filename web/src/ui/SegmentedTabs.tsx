@@ -36,7 +36,7 @@ export function SegmentedTabs<T extends string>({
             aria-controls={panelId}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.value)}
-            onKeyDown={(event) => activateTabFromKeyboard(event, index, values, onChange)}
+            onKeyDown={(event) => activateTabFromKeyboard(event, { index, values, onActivate: onChange })}
             className={segmentClass(selected)}
           >
             {tab.label}

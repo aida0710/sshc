@@ -5,6 +5,7 @@ import {
   parseConnectionLocation,
   type AdvancedArea,
   type ConnectionPanel,
+  type ConnectionTarget,
 } from "../routing/connectionRoute";
 import type { BrowserLocation, NavigateLocationOptions } from "../routing/useSectionRoute";
 import type { HostSelection } from "./ConnectionTree";
@@ -54,20 +55,10 @@ export function useConnectionSelection({
     return result !== false;
   }
 
-  function navigateTarget(
-    identity: HostSelection,
-    panel: ConnectionPanel,
-    advanced: AdvancedArea,
-    options?: NavigateLocationOptions,
-  ): boolean {
-    if (!emitLocation(connectionLocation({
-      path: identity.path,
-      alias: identity.alias,
-      panel,
-      advanced,
-    }), options)) return false;
-    setActivePanel(panel);
-    setActiveAdvanced(advanced);
+  function navigateTarget(target: ConnectionTarget, options?: NavigateLocationOptions): boolean {
+    if (!emitLocation(connectionLocation(target), options)) return false;
+    setActivePanel(target.panel);
+    setActiveAdvanced(target.advanced);
     setInvalidLocation(false);
     return true;
   }
@@ -91,7 +82,7 @@ export function useConnectionSelection({
     // URLを書き換えられなかったときも、開くタブは呼び出し側が指定したものにする。
     setActivePanel(panel);
     setActiveAdvanced(advanced);
-    navigateTarget(identity, panel, advanced, { replace: true });
+    navigateTarget({ ...identity, panel, advanced }, { replace: true });
   }
 
   function leaveCommittedIdentityUnknown() {
@@ -118,7 +109,7 @@ export function useConnectionSelection({
     if (host.identity.alias === "") return;
     const nextSelection = { path: host.identity.path, alias: host.identity.alias };
     const selectingCurrent = isCurrentSelection(nextSelection);
-    if (!navigateTarget(nextSelection, "Basic", "Settings")) return;
+    if (!navigateTarget({ ...nextSelection, panel: "Basic", advanced: "Settings" })) return;
     if (selectingCurrent) return;
     moveSelectionTo(nextSelection);
   }

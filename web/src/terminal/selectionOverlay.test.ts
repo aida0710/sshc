@@ -48,10 +48,13 @@ function harness(
   return { container, overlay, view, screen, detach, repaint: () => repaint() };
 }
 
-function touch(node: HTMLElement, type: string, fingers: { clientX: number; clientY: number }[] = [], lifted: { clientX: number; clientY: number }[] = []) {
+type Finger = { clientX: number; clientY: number };
+
+// touch は、ブラウザと同じ形のタッチのイベントを送る。touches は触れたままの指、changedTouches は離した指である。
+function touch(node: HTMLElement, type: string, { touches = [], changedTouches = [] }: { touches?: Finger[]; changedTouches?: Finger[] } = {}) {
   const event = new Event(type, { bubbles: true });
-  Object.defineProperty(event, "touches", { value: fingers });
-  Object.defineProperty(event, "changedTouches", { value: lifted });
+  Object.defineProperty(event, "touches", { value: touches });
+  Object.defineProperty(event, "changedTouches", { value: changedTouches });
   node.dispatchEvent(event);
 }
 
@@ -175,7 +178,7 @@ describe("attachSelectionOverlay", () => {
   it("does not focus after a tap that opened a link", () => {
     const onTap = vi.fn(() => true);
     const { overlay, view, detach } = harness(["one"], onTap);
-    touch(overlay, "touchstart", [{ clientX: 12, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(onTap).toHaveBeenCalledWith({ clientX: 12, clientY: 10 });
     expect(view.focus).not.toHaveBeenCalled();
@@ -184,7 +187,7 @@ describe("attachSelectionOverlay", () => {
 
   it("focuses after a tap with no link under it", () => {
     const { overlay, view, detach } = harness(["one"], () => false);
-    touch(overlay, "touchstart", [{ clientX: 12, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(view.focus).toHaveBeenCalled();
     detach();
@@ -193,7 +196,7 @@ describe("attachSelectionOverlay", () => {
   it("neither focuses nor taps where a touch only stopped the scrolling text", () => {
     const onTap = vi.fn(() => false);
     const { overlay, view, detach } = harness(["one"], onTap, () => true);
-    touch(overlay, "touchstart", [{ clientX: 12, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(onTap).not.toHaveBeenCalled();
     expect(view.focus).not.toHaveBeenCalled();
@@ -215,8 +218,8 @@ describe("attachSelectionOverlay", () => {
     [10, 40],
   ])("does not focus after a finger moves to %i,%i", (clientX, clientY) => {
     const { overlay, view, detach } = harness(["one"]);
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
-    touch(overlay, "touchmove", [{ clientX, clientY }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
+    touch(overlay, "touchmove", { touches: [{ clientX, clientY }] });
     touch(overlay, "touchend");
     expect(view.focus).not.toHaveBeenCalled();
     detach();
@@ -224,18 +227,18 @@ describe("attachSelectionOverlay", () => {
 
   it("does not focus after a flick whose moves never reached the page", () => {
     const { overlay, view, detach } = harness(["one"]);
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 200 }]);
-    touch(overlay, "touchend", [], [{ clientX: 10, clientY: 20 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 200 }] });
+    touch(overlay, "touchend", { changedTouches: [{ clientX: 10, clientY: 20 }] });
     expect(view.focus).not.toHaveBeenCalled();
     detach();
   });
 
   it("does not focus after pinching or a cancelled gesture", () => {
     const { overlay, view, detach } = harness(["one"]);
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
-    touch(overlay, "touchmove", [{ clientX: 10, clientY: 10 }, { clientX: 30, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
+    touch(overlay, "touchmove", { touches: [{ clientX: 10, clientY: 10 }, { clientX: 30, clientY: 10 }] });
     touch(overlay, "touchend");
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
     touch(overlay, "touchcancel");
     touch(overlay, "touchend");
     expect(view.focus).not.toHaveBeenCalled();
@@ -246,7 +249,7 @@ describe("attachSelectionOverlay", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(1000);
     const { overlay, view, detach } = harness(["one"]);
     try {
-      touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
+      touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
       now.mockReturnValue(1600);
       touch(overlay, "touchend");
       expect(view.focus).not.toHaveBeenCalled();
@@ -262,11 +265,11 @@ describe("attachSelectionOverlay", () => {
     range.selectNodeContents(overlay);
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(selectionHeldIn(overlay)).toBe(false);
     expect(view.focus).not.toHaveBeenCalled();
-    touch(overlay, "touchstart", [{ clientX: 10, clientY: 10 }]);
+    touch(overlay, "touchstart", { touches: [{ clientX: 10, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(view.focus).toHaveBeenCalledOnce();
     detach();

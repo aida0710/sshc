@@ -14,9 +14,7 @@ import { useOpenNotifiedSession } from "./useOpenNotifiedSession";
 // becomes unread; a hidden or background pane does, until it is focused.
 export function useTerminalNotifications(
   sessions: TerminalSession[],
-  activeSessionId: string | null,
-  t: Translate,
-  onOpenSession: (id: string) => void,
+  { activeSessionId, t, onOpenSession }: { activeSessionId: string | null; t: Translate; onOpenSession: (id: string) => void },
 ): UnreadSessions {
   const seen = useRef(new Map<string, number>());
   const activeSession = useRef(activeSessionId);

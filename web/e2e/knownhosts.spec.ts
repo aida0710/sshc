@@ -25,7 +25,7 @@ test("lists the known_hosts entries and deletes one through a confirmation", asy
   await row.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(/Remove line \d+/)).toBeVisible();
 
-  expect(await clickAndAwait(page, "Confirm delete", "/api/v1/known-hosts/delete")).toBe(200);
+  expect(await clickAndAwait(page, "Confirm delete", { path: "/api/v1/known-hosts/delete" })).toBe(200);
 
   const after = await installation.read("known_hosts");
   expect(after).not.toContain("203.0.113.10");

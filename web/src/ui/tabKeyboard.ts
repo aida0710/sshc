@@ -7,9 +7,7 @@ export const tabsScopeProps = { [tabsScopeAttribute]: "" } as const;
 
 export function activateTabFromKeyboard<T>(
   event: KeyboardEvent<HTMLButtonElement>,
-  index: number,
-  values: readonly T[],
-  onActivate: (value: T) => void,
+  { index, values, onActivate }: { index: number; values: readonly T[]; onActivate: (value: T) => void },
 ) {
   let next: number;
   switch (event.key) {

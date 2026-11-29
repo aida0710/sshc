@@ -123,11 +123,8 @@ export type DownloadTarget = { alias: string; jobId: string; remotePath: string 
 // Where a download response starts: a folder is always sent whole as a zip.
 export type DownloadStream = DownloadTarget & { directory: boolean; offset: number };
 export type ModeChange = { alias: string; remotePath: string; mode: string; expectedRevision: string; recursive: boolean };
-
-function pathFor(base: string, alias: string, suffix: string, remotePath: string): string {
-  if (alias === localHostAlias && (suffix === "text" || suffix === "preview" || suffix === "thumbnail")) return `${base}/sftp/local/${suffix}?path=${encodeURIComponent(remotePath)}`;
-  return `${base}/sftp/${encodeURIComponent(alias)}/${suffix}?path=${encodeURIComponent(remotePath)}`;
-}
+// TextSave は、テキストのファイルを書き戻す要求である。expectedRevision は、読んだときのリビジョンである。
+export type TextSave = { alias: string; remotePath: string; contents: string; expectedRevision: string };
 
 function entry(value: unknown): RemoteEntry {
   return validateOpenAPISchema<RemoteEntry>("SFTPEntry", value);
@@ -144,6 +141,11 @@ function transferJob(value: unknown): TransferJob {
 // createSftpApi is this API of the engine at base (engineApiBase): this machine's, or a run target's as this
 // machine's engine forwards it.
 export function createSftpApi(base: string) {
+  function pathFor(alias: string, suffix: string, remotePath: string): string {
+    if (alias === localHostAlias && (suffix === "text" || suffix === "preview" || suffix === "thumbnail")) return `${base}/sftp/local/${suffix}?path=${encodeURIComponent(remotePath)}`;
+    return `${base}/sftp/${encodeURIComponent(alias)}/${suffix}?path=${encodeURIComponent(remotePath)}`;
+  }
+
   return {
     async listLocal(path = ""): Promise<LocalListing> {
       const query = path === "" ? "" : `?path=${encodeURIComponent(path)}`;
@@ -153,7 +155,7 @@ export function createSftpApi(base: string) {
       return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await apiClient.read(`${base}/sftp/transfers`));
     },
     async moveTransfer(id: string, move: TransferQueueMove): Promise<TransferJobList> {
-      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/queue-position`, { move }, undefined, transferProblems));
+      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/queue-position`, { move }, { locallyHandledCodes: transferProblems }));
     },
     async createTransfer(input: CreateTransferJob): Promise<TransferJob> {
       const actionToken = input.direction === "remote" && input.operation === "delete"
@@ -162,7 +164,7 @@ export function createSftpApi(base: string) {
       return transferJob(await postJSON<unknown>(
         `${base}/sftp/transfers`,
         { sourceAlias: "", sourcePath: "", operation: "", overwrite: false, ...input },
-        actionToken ?? undefined,
+        actionToken === null ? {} : { actionToken },
       ));
     },
     async compareDirectories({ left, right, mode = "metadata", signal }: DirectoryCompareOptions): Promise<DirectoryComparison> {
@@ -181,20 +183,20 @@ export function createSftpApi(base: string) {
       });
     },
     async updateTransfer(id: string, action: TransferJobAction, options: { transferredBytes?: number; totalBytes?: number; problem?: string; resetProgress?: boolean } = {}): Promise<TransferJob> {
-      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/actions`, { action, ...options }, undefined, transferProblems));
+      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/actions`, { action, ...options }, { locallyHandledCodes: transferProblems }));
     },
     async checkpointDownload(id: string, offset: number, revision: string): Promise<TransferJob> {
-      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/download-checkpoint`, { offset, revision }, undefined, transferProblems));
+      return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/download-checkpoint`, { offset, revision }, { locallyHandledCodes: transferProblems }));
     },
     async verifyDownload({ alias, jobId, remotePath }: DownloadTarget, revision: string): Promise<void> {
-      const endpoint = `${pathFor(base, alias, "download", remotePath)}&jobId=${encodeURIComponent(jobId)}&verify=true`;
+      const endpoint = `${pathFor(alias, "download", remotePath)}&jobId=${encodeURIComponent(jobId)}&verify=true`;
       const response = await apiClient.send(endpoint, { method: "GET", headers: { "If-Range": revision } });
       if (response.status !== 204) throw new Error("download_changed");
     },
     async list(alias: string, remotePath = "", { attempt, signal }: SFTPListOptions = {}): Promise<{ path: string; entries: RemoteEntry[] }> {
       const listing = remotePath === ""
         ? `${base}/sftp/${encodeURIComponent(alias)}/entries`
-        : pathFor(base, alias, "entries", remotePath);
+        : pathFor(alias, "entries", remotePath);
       const endpoint = attempt === undefined
         ? listing
         : `${listing}${listing.includes("?") ? "&" : "?"}attempt=${encodeURIComponent(attempt)}`;
@@ -223,7 +225,7 @@ export function createSftpApi(base: string) {
       const endpoint = `${base}/sftp/${encodeURIComponent(alias)}/connection-attempts/${encodeURIComponent(attempt)}/host-key`;
       try {
         return validateOpenAPISchema<SFTPConnectionAttempt>("SFTPConnectionAttempt",
-          await postJSON<unknown>(endpoint, answer, undefined, [noHostKeyQuestion, connectionAttemptNotFound]));
+          await postJSON<unknown>(endpoint, answer, { locallyHandledCodes: [noHostKeyQuestion, connectionAttemptNotFound] }));
       } catch (error) {
         const code = failureCode(error);
         if (code === noHostKeyQuestion || code === connectionAttemptNotFound) return null;
@@ -239,7 +241,7 @@ export function createSftpApi(base: string) {
       }));
     },
     async directoryStats(alias: string, remotePath: string): Promise<RemoteDirectoryStats> {
-      return validateOpenAPISchema<RemoteDirectoryStats>("SFTPDirectoryStats", await apiClient.read(pathFor(base, alias, "stats", remotePath), {
+      return validateOpenAPISchema<RemoteDirectoryStats>("SFTPDirectoryStats", await apiClient.read(pathFor(alias, "stats", remotePath), {
         locallyHandledCodes: [...connectionProblems, "sftp_not_found", "sftp_wrong_type"],
       }));
     },
@@ -252,7 +254,7 @@ export function createSftpApi(base: string) {
     // A ticket lets <audio> and <video> read the file: they cannot send the
     // CSRF header, so the ticket in the URL stands in for it.
     async issueMediaTicket(alias: string, remotePath: string): Promise<string> {
-      const issued = validateOpenAPISchema<MediaTicket>("SFTPMediaTicket", await postJSON<unknown>(`${base}/sftp/media-tickets`, { alias, path: remotePath }, undefined, previewProblems));
+      const issued = validateOpenAPISchema<MediaTicket>("SFTPMediaTicket", await postJSON<unknown>(`${base}/sftp/media-tickets`, { alias, path: remotePath }, { locallyHandledCodes: previewProblems }));
       return issued.ticket;
     },
     async revokeMediaTicket(ticket: string): Promise<void> {
@@ -262,7 +264,7 @@ export function createSftpApi(base: string) {
       return `${base}/sftp/media/${encodeURIComponent(ticket)}`;
     },
     async previewFile(alias: string, remotePath: string): Promise<RemotePreview> {
-      const response = await apiClient.readResponse(pathFor(base, alias, "preview", remotePath), { locallyHandledCodes: previewProblems });
+      const response = await apiClient.readResponse(pathFor(alias, "preview", remotePath), { locallyHandledCodes: previewProblems });
       return {
         contentType: (response.headers.get("Content-Type") ?? "").split(";")[0]?.trim() ?? "",
         revision: response.headers.get("ETag") ?? "",
@@ -271,22 +273,22 @@ export function createSftpApi(base: string) {
     },
     // A row shows its picture or keeps its icon, and never says why, so no failure of a thumbnail is worth a notice.
     async thumbnail({ alias, path, revision }: { alias: string; path: string; revision: string }, signal: AbortSignal): Promise<Blob> {
-      const endpoint = `${pathFor(base, alias, "thumbnail", path)}&revision=${encodeURIComponent(revision)}`;
+      const endpoint = `${pathFor(alias, "thumbnail", path)}&revision=${encodeURIComponent(revision)}`;
       const response = await apiClient.readResponse(endpoint, { signal, locallyHandledCodes: thumbnailProblems });
       return response.blob();
     },
     async readText(alias: string, remotePath: string, options?: { expectedRevision?: string; signal?: AbortSignal }): Promise<RemoteTextFile> {
-      const endpoint = pathFor(base, alias, "text", remotePath) + (options?.expectedRevision === undefined ? "" : `&expectedRevision=${encodeURIComponent(options.expectedRevision)}`);
+      const endpoint = pathFor(alias, "text", remotePath) + (options?.expectedRevision === undefined ? "" : `&expectedRevision=${encodeURIComponent(options.expectedRevision)}`);
       return validateOpenAPISchema<RemoteTextFile>("SFTPTextFile", await apiClient.read(endpoint, { ...(options?.signal === undefined ? {} : { signal: options.signal }), locallyHandledCodes: [...connectionProblems, "sftp_conflict", "sftp_unsupported_entry", "sftp_not_utf8", "sftp_text_too_large", "sftp_local_permission_denied", "sftp_local_privacy_protection"] }));
     },
-    async saveText(alias: string, remotePath: string, contents: string, expectedRevision: string): Promise<RemoteTextFile> {
-      return validateOpenAPISchema<RemoteTextFile>("SFTPTextFile", await putJSON<unknown>(pathFor(base, alias, "text", remotePath), { contents, expectedRevision }, [...connectionProblems, "sftp_conflict", "sftp_not_found", "sftp_unsupported_entry", "sftp_local_permission_denied", "sftp_local_privacy_protection"]));
+    async saveText({ alias, remotePath, contents, expectedRevision }: TextSave): Promise<RemoteTextFile> {
+      return validateOpenAPISchema<RemoteTextFile>("SFTPTextFile", await putJSON<unknown>(pathFor(alias, "text", remotePath), { contents, expectedRevision }, [...connectionProblems, "sftp_conflict", "sftp_not_found", "sftp_unsupported_entry", "sftp_local_permission_denied", "sftp_local_privacy_protection"]));
     },
     async mkdir(alias: string, remotePath: string): Promise<RemoteEntry> {
       return entry(await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entries`, { path: remotePath, type: "directory" }));
     },
     async createEmptyFile(alias: string, remotePath: string): Promise<RemoteEntry> {
-      return entry(await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entries`, { path: remotePath, type: "file" }, undefined, ["sftp_exists", "sftp_failed"]));
+      return entry(await postJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entries`, { path: remotePath, type: "file" }, { locallyHandledCodes: ["sftp_exists", "sftp_failed"] }));
     },
     async rename(alias: string, from: string, to: string): Promise<RemoteEntry> {
       return entry(await patchJSON<unknown>(`${base}/sftp/${encodeURIComponent(alias)}/entry`, { from, to }));
@@ -316,7 +318,7 @@ export function createSftpApi(base: string) {
       const headers = !directory && offset > 0
         ? { Range: `bytes=${offset}-`, ...(options.revision === undefined ? {} : { "If-Range": options.revision }) }
         : undefined;
-      const endpoint = `${pathFor(base, alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}`;
+      const endpoint = `${pathFor(alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}`;
       const response = await apiClient.send(endpoint, {
         method: "GET", ...(headers === undefined ? {} : { headers }), ...(options.signal === undefined ? {} : { signal: options.signal }),
       }, { locallyHandledCodes: transferProblems });

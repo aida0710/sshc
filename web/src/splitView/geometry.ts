@@ -57,7 +57,7 @@ export function splitViewGeometry(root: SplitViewNode | null, area: SplitArea | 
   const dividers: DividerPlacement[] = [];
   walkSplitTree(root, area, {
     pane: (sessionId, bounds) => panes.push({ sessionId, style: boundsStyle(bounds) }),
-    divider: (node, ratio, bounds, path) => dividers.push({
+    divider: ({ node, ratio, bounds, path }) => dividers.push({
       path, style: boundsStyle(bounds), direction: node.direction, ratio, minimum: splitMinimum(node),
     }),
   });
@@ -76,7 +76,7 @@ export function paneBounds(root: SplitViewNode | null): { sessionId: string; bou
 // area があれば fitSplitRatio で両側に最小の大きさを残す値にし、その比率で下の分割を置く。
 function walkSplitTree(root: SplitViewNode | null, area: SplitArea | null, visit: {
   pane: (sessionId: string, bounds: PaneBounds) => void;
-  divider?: (node: SplitViewBranch, ratio: number, bounds: PaneBounds, path: SplitPath) => void;
+  divider?: (divider: { node: SplitViewBranch; ratio: number; bounds: PaneBounds; path: SplitPath }) => void;
 }) {
   function place(node: SplitViewNode, bounds: PaneBounds, path: SplitPath) {
     if ("sessionId" in node) {
@@ -86,7 +86,7 @@ function walkSplitTree(root: SplitViewNode | null, area: SplitArea | null, visit
     const horizontal = node.direction === "horizontal";
     const extentPx = area === null ? 0 : horizontal ? bounds.width / 100 * area.width : bounds.height / 100 * area.height;
     const ratio = fitSplitRatio(node.ratio, extentPx, splitMinimum(node));
-    visit.divider?.(node, ratio, bounds, path);
+    visit.divider?.({ node, ratio, bounds, path });
     const first = ratio / 100;
     const second = 1 - first;
     place(node.first, { ...bounds, width: bounds.width * (horizontal ? first : 1), height: bounds.height * (horizontal ? 1 : first) }, [...path, "first"]);

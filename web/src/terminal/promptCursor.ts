@@ -52,7 +52,7 @@ export function trackPromptCursor(view: PromptTerminal): PromptCursor {
       if (line === undefined || cell.y !== input.marker.line || cell.y !== typingLine || cell.x < input.start) return null;
       if (buffer.getLine(cell.y + 1)?.isWrapped === true) return null;
       const target = Math.min(characterStart(line, cell.x), Math.max(textEnd(line, input.start), buffer.cursorX));
-      return arrows(line, buffer.cursorX, target, view.modes.applicationCursorKeysMode);
+      return arrows(line, { from: buffer.cursorX, to: target }, view.modes.applicationCursorKeysMode);
     },
     dispose() {
       watcher.dispose();
@@ -80,7 +80,7 @@ function textEnd(line: BufferLine, start: number): number {
 
 // arrows counts characters, not cells, between the cursor and target: a wide
 // character takes two cells and one arrow key.
-function arrows(line: BufferLine, from: number, to: number, applicationCursor: boolean): string | null {
+function arrows(line: BufferLine, { from, to }: { from: number; to: number }, applicationCursor: boolean): string | null {
   let characters = 0;
   for (let x = Math.min(from, to); x < Math.max(from, to); x += 1) {
     if (line.getCell(x)?.getWidth() !== 0) characters += 1;

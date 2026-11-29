@@ -74,14 +74,14 @@ export function ConnectionBasicForm({
   const resetKey = draftResetKey(identity, detail.file.contents);
   const secrets = useConnectionSecrets({ detail, resetKey, keys, secrets: secretsApi, savedState });
   const keySelection = useMemo(
-    () => keySelectionOf(detail, secrets.privateKeys, secrets.keyOptionsStatus === "ready", preferredKey),
+    () => keySelectionOf(detail, { identities: secrets.privateKeys, available: secrets.keyOptionsStatus === "ready", preferredKey }),
     [detail, secrets.privateKeys, secrets.keyOptionsStatus, preferredKey],
   );
   const [draft, setDraft] = useState<BasicDraft>(() => initialDraft(detail));
   const [preferredSuperseded, setPreferredSuperseded] = useState(false);
   const [keyPassphraseOpen, setKeyPassphraseOpen] = useState(false);
   const [routeConfirmationOpen, setRouteConfirmationOpen] = useState(false);
-  const derived = deriveBasicForm(detail, draft, keySelection, secrets, t);
+  const derived = deriveBasicForm({ detail, draft, keySelection, secrets, t });
   const { setError } = secrets;
   // The part of the draft that stays after a save: where to connect and which
   // key. A save wipes the secrets and resets the password and TOTP choices, so

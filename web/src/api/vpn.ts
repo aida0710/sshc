@@ -71,7 +71,7 @@ export function createVPNApi(base: string): VPNApi {
     },
     async createVPNProfile(profile, secrets) {
       return validateOverview(
-        await postJSON<unknown>(`${base}/vpn/profiles`, { profile, secrets }, undefined, locallyExplainedVPNFailures),
+        await postJSON<unknown>(`${base}/vpn/profiles`, { profile, secrets }, { locallyHandledCodes: locallyExplainedVPNFailures }),
       );
     },
     async saveVPNProfile(profile, secrets) {
@@ -97,7 +97,7 @@ export function createVPNApi(base: string): VPNApi {
     },
     async renameVPNProfile(from, to) {
       return validateOverview(
-        await postJSON<unknown>(`${profilePath(base, from)}/rename`, { name: to }, undefined, locallyExplainedVPNFailures),
+        await postJSON<unknown>(`${profilePath(base, from)}/rename`, { name: to }, { locallyHandledCodes: locallyExplainedVPNFailures }),
       );
     },
     async vpnLogs(name) {

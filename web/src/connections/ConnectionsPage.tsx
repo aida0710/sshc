@@ -438,7 +438,7 @@ export function ConnectionsPage({
       { label: t("tree.duplicate"), onSelect: () => void handlers.onDuplicate(), disabled: blocked },
       { label: t("host.comment"), ...open("comment") },
       { label: t("conn.move"), ...open("file") },
-      { label: t("conn.editAsText"), onSelect: () => { if (selection !== null) navigateTarget(selection, "Advanced", "Raw"); } },
+      { label: t("conn.editAsText"), onSelect: () => { if (selection !== null) navigateTarget({ ...selection, panel: "Advanced", advanced: "Raw" }); } },
       { label: t("tree.deleteEllipsis"), tone: "danger", onSelect: () => setConfirmingDelete(true), disabled: blocked },
     ];
   }
@@ -674,7 +674,7 @@ export function ConnectionsPage({
               panel={activePanel}
               advanced={activeAdvanced}
               onLocationChange={(panel, advanced) => {
-                if (selection !== null) navigateTarget(selection, panel, advanced);
+                if (selection !== null) navigateTarget({ ...selection, panel, advanced });
               }}
               preferredKey={preferredKey}
               onPreferredKeyApplied={onPreferredKeyApplied}

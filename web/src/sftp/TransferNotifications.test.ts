@@ -26,8 +26,8 @@ describe("transfer browser notifications", () => {
       ? "Download"
       : `${values?.direction} completed: ${values?.name}`;
 
-    notifyBackgroundTransfers([notice], delivered, t, true);
-    notifyBackgroundTransfers([notice], delivered, t, true);
+    notifyBackgroundTransfers({ notices: [notice], delivered, t, hidden: true });
+    notifyBackgroundTransfers({ notices: [notice], delivered, t, hidden: true });
 
     expect(showBrowserNotification).toHaveBeenCalledOnce();
     expect(showBrowserNotification).toHaveBeenCalledWith({
@@ -41,8 +41,8 @@ describe("transfer browser notifications", () => {
     const delivered = new Set<string>();
     const t: Translate = (key) => key;
 
-    notifyBackgroundTransfers([notice], delivered, t, false);
-    notifyBackgroundTransfers([notice], delivered, t, true);
+    notifyBackgroundTransfers({ notices: [notice], delivered, t, hidden: false });
+    notifyBackgroundTransfers({ notices: [notice], delivered, t, hidden: true });
 
     expect(showBrowserNotification).not.toHaveBeenCalled();
   });
@@ -52,7 +52,7 @@ describe("transfer browser notifications", () => {
     const t: Translate = (key, values) =>
       en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? ""));
 
-    notifyBackgroundTransfers([failed], new Set<string>(), t, true);
+    notifyBackgroundTransfers({ notices: [failed], delivered: new Set<string>(), t, hidden: true });
 
     expect(showBrowserNotification).toHaveBeenCalledWith(expect.objectContaining({
       body: "Download failed: backup.tar. Permission denied. Check the permissions on the host.",

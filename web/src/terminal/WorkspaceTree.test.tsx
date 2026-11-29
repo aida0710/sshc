@@ -91,7 +91,7 @@ function workspaceItem(name: string): HTMLElement {
 }
 
 // jsdom has no DragEvent either, so the pointer's height is put on the event by hand.
-function dragAt(kind: "dragOver" | "drop", element: HTMLElement, clientY: number, dataTransfer: ReturnType<typeof dragData>) {
+function dragAt(kind: "dragOver" | "drop", element: HTMLElement, { clientY, dataTransfer }: { clientY: number; dataTransfer: ReturnType<typeof dragData> }) {
   const event = createEvent[kind](element, { dataTransfer });
   Object.defineProperty(event, "clientY", { value: clientY });
   fireEvent(element, event);
@@ -365,12 +365,12 @@ describe("WorkspaceTree", () => {
     const dataTransfer = dragData();
     fireEvent.dragStart(workspaceRow("sshc dev"), { dataTransfer });
     expect(fireEvent.dragEnter(workspaceItem("Main"), { dataTransfer })).toBe(false);
-    dragAt("dragOver", workspaceItem("Main"), 10, dataTransfer);
-    dragAt("drop", workspaceItem("Main"), 10, dataTransfer);
+    dragAt("dragOver", workspaceItem("Main"), { clientY: 10, dataTransfer });
+    dragAt("drop", workspaceItem("Main"), { clientY: 10, dataTransfer });
     expect(props.workspaces.move).toHaveBeenLastCalledWith("w1", "default");
 
     fireEvent.dragStart(workspaceRow("Main"), { dataTransfer });
-    dragAt("drop", workspaceItem("sshc dev"), 90, dataTransfer);
+    dragAt("drop", workspaceItem("sshc dev"), { clientY: 90, dataTransfer });
     expect(props.workspaces.move).toHaveBeenLastCalledWith("default", null);
   });
 
@@ -379,8 +379,8 @@ describe("WorkspaceTree", () => {
     const dataTransfer = dragData();
     fireEvent.dragStart(workspaceRow("sshc dev"), { dataTransfer });
     workspaceItem("Main");
-    dragAt("dragOver", sessionRow("main-shell"), 10, dataTransfer);
-    dragAt("drop", sessionRow("main-shell"), 10, dataTransfer);
+    dragAt("dragOver", sessionRow("main-shell"), { clientY: 10, dataTransfer });
+    dragAt("drop", sessionRow("main-shell"), { clientY: 10, dataTransfer });
 
     expect(props.workspaces.move).toHaveBeenCalledWith("w1", "default");
     expect(props.terminalSessions.moveSession).not.toHaveBeenCalled();
@@ -390,7 +390,7 @@ describe("WorkspaceTree", () => {
     const props = renderTree();
     const dataTransfer = dragData();
     fireEvent.dragStart(workspaceRow("sshc dev"), { dataTransfer });
-    dragAt("drop", workspaceItem("sshc dev"), 10, dataTransfer);
+    dragAt("drop", workspaceItem("sshc dev"), { clientY: 10, dataTransfer });
     expect(props.workspaces.move).not.toHaveBeenCalled();
   });
 });

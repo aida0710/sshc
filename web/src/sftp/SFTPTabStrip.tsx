@@ -133,7 +133,7 @@ export function SFTPTabStrip({
       if (movable(tab)) onMove(tab.id, event.key === "ArrowLeft" ? "left" : "right");
       return;
     }
-    activateTabFromKeyboard(event, index, pane.tabs, (target) => onSelect(target.id));
+    activateTabFromKeyboard(event, { index, values: pane.tabs, onActivate: (target) => onSelect(target.id) });
   }
 
   // The place a dragged tab would take: before the first tab whose middle is right of the pointer.

@@ -37,13 +37,13 @@ test("selecting a key removes the stored password assignment and returning to ag
   let panel = page.getByRole("region", { name: "Authentication" });
   await panel.getByLabel("Password", { exact: true }).selectOption("dedicated_password");
   await panel.getByRole("textbox", { name: "Connection password", exact: true }).fill("first e2e password");
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
 
   await openSection(page, "Keys");
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_exclusive_auth");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   await openSection(page, "Connections");
   await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "bastion", exact: true }).click();
@@ -56,7 +56,7 @@ test("selecting a key removes the stored password assignment and returning to ag
   await expect(panel.getByLabel("Password", { exact: true })).toHaveCount(0);
   await expect(panel.getByText(/will remove this connection's assignment/)).toBeVisible();
   const connectionURL = page.url();
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   await expect(page).toHaveURL(connectionURL);
   await expect(panel.getByText(/will remove this connection's assignment/)).toHaveCount(0);
   await expect(panel.getByLabel("Password", { exact: true })).toHaveCount(0);
@@ -66,7 +66,7 @@ test("selecting a key removes the stored password assignment and returning to ag
   await expect(panel.getByLabel("Password", { exact: true })).toBeVisible();
   await panel.getByLabel("Password", { exact: true }).selectOption("dedicated_password");
   await panel.getByRole("textbox", { name: "Connection password", exact: true }).fill("replacement e2e password");
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   expect(await installation.read("config")).not.toContain("IdentityFile");
   await expect(page.locator("body")).not.toContainText("replacement e2e password");
 });
@@ -95,7 +95,7 @@ test("stays on the screen that creates a vault when the language is changed ther
 test("passwordless vaults hide manual locks and current password while protected vaults retain them", async ({ page, installation }) => {
   await page.goto(installation.url);
   await page.getByLabel("Use without a password").check();
-  expect(await clickAndAwait(page, "Create the vault", "/api/v1/passwords/initialise")).toBe(200);
+  expect(await clickAndAwait(page, "Create the vault", { path: "/api/v1/passwords/initialise" })).toBe(200);
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await openSection(page, "Account passwords");
   await expect(page.getByRole("heading", { name: "Account passwords", exact: true, level: 2 })).toBeVisible();
@@ -108,7 +108,7 @@ test("passwordless vaults hide manual locks and current password while protected
   await expect(page.getByLabel("Current master password", { exact: true })).toHaveCount(0);
   await page.getByLabel("New master password", { exact: true }).fill("1234");
   await page.getByLabel("Confirm new master password", { exact: true }).fill("1234");
-  expect(await clickAndAwait(page, "Change the master password", "/api/v1/passwords/change")).toBe(200);
+  expect(await clickAndAwait(page, "Change the master password", { path: "/api/v1/passwords/change" })).toBe(200);
   expect(await installation.read("sshc/local-vault-key")).toBe("");
   await openSection(page, "Account passwords");
   await expect(page.getByRole("button", { name: "Lock sshc" })).toBeVisible();
@@ -117,11 +117,11 @@ test("passwordless vaults hide manual locks and current password while protected
   await page.getByRole("option", { name: /Lock the vault/ }).click();
   await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
   await page.getByLabel("Master password", { exact: true }).fill("1234");
-  expect(await clickAndAwait(page, "Open", "/api/v1/passwords/unlock")).toBe(200);
+  expect(await clickAndAwait(page, "Open", { path: "/api/v1/passwords/unlock" })).toBe(200);
   await openSection(page, "Vault");
   await page.getByLabel("Current master password", { exact: true }).fill("1234");
   await page.getByLabel("Use without a password").check();
-  expect(await clickAndAwait(page, "Change the master password", "/api/v1/passwords/change")).toBe(200);
+  expect(await clickAndAwait(page, "Change the master password", { path: "/api/v1/passwords/change" })).toBe(200);
   expect(await installation.read("sshc/local-vault-key")).not.toBe("");
   await expect(page.getByLabel("Current master password", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Control+k");

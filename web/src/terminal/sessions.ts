@@ -372,19 +372,24 @@ export function useTerminalSessions(
   );
 
   const closeAll = useCallback(async () => {
+    // closeSession は、1つのセッションを閉じ、閉じられたかを返す。断られたものは、あとで一覧と比べる。
+    const closeSession = async (id: string): Promise<boolean> => {
+      try {
+        const isCurrent = beginMutation();
+        const listed = await api.closeTerminalSession(id);
+        if (!adoptMutationListing(listed, isCurrent)) await refresh();
+        return true;
+      } catch {
+        return false;
+      }
+    };
     beginOperation();
     try {
       // The engine stops a session and removes it from the list before its
       // close answers, so one close per session is enough.
       const refusedIds = new Set<string>();
       for (const session of sessions) {
-        try {
-          const isCurrent = beginMutation();
-          const listed = await api.closeTerminalSession(session.id);
-          if (!adoptMutationListing(listed, isCurrent)) await refresh();
-        } catch {
-          refusedIds.add(session.id);
-        }
+        if (!(await closeSession(session.id))) refusedIds.add(session.id);
       }
       if (refusedIds.size === 0) return;
       // A close is also refused for a session that already went away, so only

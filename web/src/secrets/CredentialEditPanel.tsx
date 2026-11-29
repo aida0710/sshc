@@ -96,7 +96,7 @@ function CredentialEditForm({ kind, name, initialName, initialSecret, revealFail
   }, [changed, onDirtyChange]);
 
   async function submit() {
-    await save.run(() => api.updateCredential(kind, name, nextName, secret), {
+    await save.run(() => api.updateCredential(kind, name, { name: nextName, secret }), {
       apply: (list) => {
         onSaved(list);
       },

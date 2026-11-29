@@ -12,6 +12,9 @@ export type SnippetStep = components["schemas"]["SnippetStep"];
 export type Preview = components["schemas"]["SnippetPreview"];
 export type Job = components["schemas"]["SnippetJob"];
 
+// スニペットを同時に流す接続先の数。sshcエンジンの既定（internal/snippets の DefaultConcurrency）と同じにする。
+const snippetJobConcurrency = 4;
+
 function snippet(value: unknown): Snippet {
   return validateOpenAPISchema<Snippet>("Snippet", value);
 }
@@ -36,7 +39,7 @@ export function createSnippetsApi(base: string) {
     async remove(id: string): Promise<void> { await apiClient.mutate<unknown>(`${base}/snippets/${encodeURIComponent(id)}`, { method: "DELETE" }); },
     async setStartup(alias: string, snippetId: string, inputs: Record<string, string>): Promise<void> { await putJSON(`${base}/snippets/startup/${encodeURIComponent(alias)}`, { snippetId, inputs }); },
     async preview(snippetId: string, aliases: string[], inputs: Record<string, string>): Promise<Preview> { return parsePreview(await postJSON<unknown>(`${base}/snippets/preview`, { snippetId, aliases, inputs })); },
-    async start(preview: Preview, aliases: string[], inputs: Record<string, string>, concurrency = 4): Promise<Job> { return job(await postJSON<unknown>(`${base}/snippets/jobs`, { snippetId: preview.snippetId, aliases, inputs, evidence: preview.evidence, concurrency }, preview.actionToken)); },
+    async start(preview: Preview, aliases: string[], inputs: Record<string, string>): Promise<Job> { return job(await postJSON<unknown>(`${base}/snippets/jobs`, { snippetId: preview.snippetId, aliases, inputs, evidence: preview.evidence, concurrency: snippetJobConcurrency }, { actionToken: preview.actionToken })); },
     async job(id: string): Promise<Job> { return job(await apiClient.read(`${base}/snippets/jobs/${encodeURIComponent(id)}`)); },
     async cancel(id: string): Promise<Job> { return job(await apiClient.mutate<unknown>(`${base}/snippets/jobs/${encodeURIComponent(id)}`, { method: "DELETE" })); },
   };

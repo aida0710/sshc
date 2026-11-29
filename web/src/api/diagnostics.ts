@@ -59,7 +59,7 @@ export function createDiagnosticsApi(base: string): DiagnosticsApi {
         await postJSON<unknown>(
           `${base}/diagnostics/reachability`,
           { alias },
-          token,
+          { actionToken: token },
         ),
       );
     },
@@ -69,7 +69,7 @@ export function createDiagnosticsApi(base: string): DiagnosticsApi {
         await postJSON<unknown>(
           `${base}/diagnostics/authentication`,
           { alias, acknowledgeExecutable },
-          token,
+          { actionToken: token },
         ),
       );
     },

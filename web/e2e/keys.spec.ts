@@ -11,7 +11,7 @@ test("hands a generated private key to one connection exactly once", async ({
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_handoff_connection");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   await page.getByRole("button", { name: "Assign to a connection" }).click();
   await page
@@ -24,7 +24,7 @@ test("hands a generated private key to one connection exactly once", async ({
     true,
   );
   await expect(page.getByText(/staged for this connection/)).toBeVisible();
-  expect(await clickAndAwait(page, "Save", "/api/v1/connections", "PATCH")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
   expect(await installation.read("config")).toContain("IdentityFile ~/.ssh/id_handoff_connection");
 
   await page
@@ -49,7 +49,7 @@ test("preloads a generated public key only on the requested server workflow", as
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_handoff_server");
   await page.getByLabel(/Create without a passphrase/).check();
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   await page.getByRole("button", { name: "Install on a server" }).click();
   await expect(page).toHaveURL(/\/install-key$/);
@@ -79,7 +79,7 @@ test("lists generated keys and reveals one only after an explicit confirmation",
 
   await page.getByLabel("File name").fill("id_e2e");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const row = page.getByRole("row", { name: /id_e2e\b/ }).first();
   await expect(row).toBeVisible();
@@ -128,7 +128,7 @@ test("stores an encrypted key passphrase from the key row and shows only its nam
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_saved_phrase");
   await page.getByRole("textbox", { name: "Passphrase" }).fill(passphrase);
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const row = page.getByRole("row", { name: /id_saved_phrase\b/ }).first();
   await expect(row).toBeVisible();
@@ -158,7 +158,7 @@ test("stores an encrypted key passphrase from the key row and shows only its nam
   await assignedRow.getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("menuitem", { name: "Rename or move" }).click();
   await page.getByLabel("Name", { exact: true }).fill("id_saved_phrase_renamed");
-  expect(await clickAndAwait(page, "Rename or move the key", "/api/v1/keys/")).toBe(200);
+  expect(await clickAndAwait(page, "Rename or move the key", { path: "/api/v1/keys/" })).toBe(200);
 
   await openSection(page, "Key passphrases");
   await expect(passphrases).toContainText("id_saved_phrase_renamed");
@@ -176,7 +176,7 @@ test("offers agent registration and refuses it honestly when no agent is reachab
 
   await page.getByLabel("File name").fill("id_agent");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const row = page.getByRole("row", { name: /id_agent\b/ }).first();
   await expect(row).toBeVisible();
@@ -200,13 +200,13 @@ test("renames a key and carries every directive that named it", async ({ page, i
 
   await page.getByLabel("File name").fill("id_rename");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const row = page.getByRole("row", { name: /id_rename\b/ }).first();
   await row.getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("menuitem", { name: "Rename or move" }).click();
   await page.getByLabel("Name", { exact: true }).fill("id_renamed");
-  expect(await clickAndAwait(page, "Rename or move the key", "/api/v1/keys/")).toBe(200);
+  expect(await clickAndAwait(page, "Rename or move the key", { path: "/api/v1/keys/" })).toBe(200);
 
   expect(await installation.read("id_renamed.pub")).toContain("ssh-ed25519 ");
   expect(await installation.read("conf.d/20-rename.conf")).toBe(
@@ -226,20 +226,20 @@ test("refuses a rename whose destination is taken, and writes nothing", async ({
 
   await page.getByLabel("File name").fill("id_first");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   await openKeyCreation(page);
 
   await page.getByLabel("File name").fill("id_second");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
 
   const before = await installation.read("id_first");
   const row = page.getByRole("row", { name: /id_first\b/ }).first();
   await row.getByRole("button", { name: /^Actions for / }).click();
   await page.getByRole("menuitem", { name: "Rename or move" }).click();
   await page.getByLabel("Name", { exact: true }).fill("id_second");
-  expect(await clickAndAwait(page, "Rename or move the key", "/api/v1/keys/")).toBe(409);
+  expect(await clickAndAwait(page, "Rename or move the key", { path: "/api/v1/keys/" })).toBe(409);
 
   await expect(page.getByRole("alert")).toContainText("already exists");
   expect(await installation.read("id_first")).toBe(before);
@@ -257,13 +257,13 @@ test("moves several chosen keys into a folder at once", async ({ page, installat
     await openKeyCreation(page);
     await page.getByLabel("File name").fill(name);
     await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-    expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+    expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
   }
 
   await page.getByRole("checkbox", { name: "Choose id_bulk_a" }).check();
   await page.getByRole("checkbox", { name: "Choose id_bulk_b" }).check();
   await page.getByRole("combobox", { name: "Move into" }).selectOption("archive");
-  expect(await clickAndAwait(page, "Move", "/api/v1/keys/")).toBe(200);
+  expect(await clickAndAwait(page, "Move", { path: "/api/v1/keys/" })).toBe(200);
 
   await expect(page.getByText("Moved 2.")).toBeVisible();
   expect(await installation.read("keys/archive/id_bulk_a.pub")).toContain("ssh-ed25519 ");
@@ -282,11 +282,11 @@ test("shows one folder at a time", async ({ page, installation }) => {
     await openKeyCreation(page);
     await page.getByLabel("File name").fill(name);
     await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-    expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+    expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
   }
   await page.getByRole("checkbox", { name: "Choose id_filed" }).check();
   await page.getByRole("combobox", { name: "Move into" }).selectOption("archive");
-  expect(await clickAndAwait(page, "Move", "/api/v1/keys/")).toBe(200);
+  expect(await clickAndAwait(page, "Move", { path: "/api/v1/keys/" })).toBe(200);
 
   await page.getByRole("button", { name: /^archive,/ }).click();
 
@@ -303,7 +303,7 @@ test("moves a key by dragging its row onto a group's folder", async ({ page, ins
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_lab");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
 
   const row = await page.locator("tr[draggable=true]").first().boundingBox();

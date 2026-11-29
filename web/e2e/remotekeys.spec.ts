@@ -17,7 +17,7 @@ test("shows the alias, effective user, fingerprint and the exact line before reg
   await page.getByLabel("Public key file").fill("id_ed25519.pub");
   await page.getByLabel("Public key line").fill(publicKey);
 
-  expect(await clickAndAwait(page, "Show what this would do", "/api/v1/remote-keys/plan")).toBe(200);
+  expect(await clickAndAwait(page, "Show what this would do", { path: "/api/v1/remote-keys/plan" })).toBe(200);
 
   const plan = page.getByRole("region", { name: "Confirm remote registration" });
   await expect(plan).toBeVisible();
@@ -44,7 +44,7 @@ test("refuses a public key that is not one valid line", async ({ page, installat
   await page.getByLabel("Public key file").fill("id_ed25519.pub");
   await page.getByLabel("Public key line").fill("echo pwned");
 
-  expect(await clickAndAwait(page, "Show what this would do", "/api/v1/remote-keys/plan")).toBe(400);
+  expect(await clickAndAwait(page, "Show what this would do", { path: "/api/v1/remote-keys/plan" })).toBe(400);
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Confirm remote registration" }),

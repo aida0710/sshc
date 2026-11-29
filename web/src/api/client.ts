@@ -103,12 +103,10 @@ function notifyNetworkFailure(method: string, path: string) {
   notifyFailure({ code: "network_request_failed", status: 0, method, path: diagnosticPath(path) });
 }
 
-function notifyResponseFailure(
-  response: Response,
-  problem: Problem | null,
-  method: string,
-  path: string,
-) {
+// RequestLine は、失敗の診断に書く要求のメソッドとパスである。
+type RequestLine = { method: string; path: string };
+
+function notifyResponseFailure(response: Response, problem: Problem | null, { method, path }: RequestLine) {
   if (reportedResponses.has(response)) return;
   reportedResponses.add(response);
   const code = problem?.code ?? "request_failed";
@@ -126,17 +124,12 @@ async function isDeclaredRefusal(response: Response, options: MutationOptions): 
   return response.status === options.refusalStatus && (await readProblem(response.clone())) === null;
 }
 
-async function failure(
-  response: Response,
-  method: string,
-  path: string,
-  options: RequestFailureOptions = {},
-): Promise<ApiError> {
+async function failure(response: Response, request: RequestLine, options: RequestFailureOptions = {}): Promise<ApiError> {
   const problem = await readProblem(response);
   const code = problem?.code ?? "request_failed";
   if (code === "vault_locked") onLocked?.();
   if (!options.locallyHandledCodes?.includes(code)) {
-    notifyResponseFailure(response, problem, method, path);
+    notifyResponseFailure(response, problem, request);
   }
   return new ApiError(code, response.status, problem);
 }
@@ -157,7 +150,7 @@ function apiPath(path: string): string {
 
 async function validatedJSON<T>(response: Response, method: string, path: string): Promise<T> {
   const payload: unknown = await response.json();
-  return validateAPIResponse<T>(method, apiPath(path), response.status, payload);
+  return validateAPIResponse<T>(method, apiPath(path), { status: response.status, body: payload });
 }
 
 function validateJSONRequest(method: string, path: string, init: RequestInit): void {
@@ -217,7 +210,7 @@ export const apiClient = {
       notifyNetworkFailure("GET", "/api/v1/health");
       throw error;
     }
-    if (!response.ok) throw await failure(response, "GET", "/api/v1/health");
+    if (!response.ok) throw await failure(response, { method: "GET", path: "/api/v1/health" });
     // Keep the stable health-specific diagnostic while the actual contract is
     // still generated from HealthResponse in OpenAPI.
     return validateHealth(await response.json());
@@ -236,7 +229,7 @@ export const apiClient = {
       if (!options.signal?.aborted && !options.locallyHandledCodes?.includes("network_request_failed")) notifyNetworkFailure("GET", path);
       throw error;
     }
-    if (!response.ok) throw await failure(response, "GET", path, options);
+    if (!response.ok) throw await failure(response, { method: "GET", path }, options);
     return response;
   },
   async send(path: string, init: RequestInit, options: RequestFailureOptions = {}): Promise<Response> {
@@ -258,7 +251,7 @@ export const apiClient = {
     if (!response.ok) {
       const problem = await readProblem(response.clone());
       if (!options.locallyHandledCodes?.includes(problem?.code ?? "request_failed")) {
-        notifyResponseFailure(response, problem, method, path);
+        notifyResponseFailure(response, problem, { method, path });
       }
     }
     return response;
@@ -266,9 +259,9 @@ export const apiClient = {
   async mutate<T>(path: string, init: RequestInit, options: MutationOptions = {}): Promise<T> {
     const method = init.method ?? "POST";
     const response = await this.send(path, init, options);
-    if (!response.ok && !(await isDeclaredRefusal(response, options))) throw await failure(response, method, path, options);
+    if (!response.ok && !(await isDeclaredRefusal(response, options))) throw await failure(response, { method, path }, options);
     if (response.status === 204) {
-      return validateAPIResponse<T>(method, apiPath(path), response.status, undefined);
+      return validateAPIResponse<T>(method, apiPath(path), { status: response.status, body: undefined });
     }
     return validatedJSON<T>(response, method, path);
   },

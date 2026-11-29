@@ -34,7 +34,8 @@ function renderDialog(path: string, { paths, alias = "web", onClose = () => unde
 
 // swipe strokes one finger across the picture, from one point to another, and lets the spring that finishes the
 // stroke run to its end. jsdom has no pointer capture, which a stroke takes once it moves the picture.
-function swipe(area: Element, from: { x: number; y: number }, to: { x: number; y: number }, pointerId = 1) {
+function swipe(area: Element, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const pointerId = 1;
   Object.assign(area, { hasPointerCapture: () => false, setPointerCapture: vi.fn() });
   fireEvent.pointerDown(area, { pointerId, pointerType: "touch", clientX: from.x, clientY: from.y });
   fireEvent.pointerMove(area, { pointerId, pointerType: "touch", clientX: to.x, clientY: to.y });
@@ -107,7 +108,7 @@ describe("FilePreviewDialog", () => {
     expect(downloads).toHaveLength(2);
     expect(reason.nextElementSibling).toBe(downloads[1]);
     await userEvent.click(downloads[1]!);
-    expect(sftpTransferManager.addDownload).toHaveBeenCalledWith("web", "/srv/app.zip", "file", -1);
+    expect(sftpTransferManager.addDownload).toHaveBeenCalledWith({ alias: "web", remotePath: "/srv/app.zip", kind: "file", totalBytes: -1 });
   });
 
   it("says why a file that is too large is not shown, without naming it an image", async () => {

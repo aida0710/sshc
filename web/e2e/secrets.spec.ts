@@ -12,7 +12,7 @@ import type { Page } from "@playwright/test";
 import { waitForStillScreen } from "./support/screen";
 
 // addCredential stores one credential through the page's ［＋ Add］ form, which opens above the list.
-async function addCredential(page: Page, form: string, name: string, valueLabel: string, value: string) {
+async function addCredential(page: Page, { form, name, valueLabel, value }: { form: string; name: string; valueLabel: string; value: string }) {
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const panel = page.getByRole("region", { name: form });
   await panel.getByLabel("Name", { exact: true }).fill(name);
@@ -36,7 +36,7 @@ test("gives one named secret to two hosts and writes neither name into the file"
 
   const passwords = page.getByRole("region", { name: "Account passwords" });
   await expect(passwords).toBeVisible();
-  await addCredential(page, "Add an account password", "office-vm", "Password", "hunter2");
+  await addCredential(page, { form: "Add an account password", name: "office-vm", valueLabel: "Password", value: "hunter2" });
 
   await expect(passwords.getByRole("button", { name: "Actions for office-vm" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("hunter2");
@@ -81,7 +81,7 @@ test("never offers a key passphrase where a host password is chosen", async ({ p
   await openSection(page, "Key passphrases");
 
   const phrases = page.getByRole("region", { name: "Key passphrases" });
-  await addCredential(page, "Add a key passphrase", "build-key", "Key passphrase", "a passphrase");
+  await addCredential(page, { form: "Add a key passphrase", name: "build-key", valueLabel: "Key passphrase", value: "a passphrase" });
   await expect(phrases.getByRole("button", { name: "Actions for build-key" })).toBeVisible();
 
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
@@ -115,7 +115,7 @@ test("stores and assigns a TOTP seed without exposing it in the page or vault fi
   const tokens = page.getByRole("region", {
     name: "One-time passwords (TOTP)",
   });
-  await addCredential(page, "Add a one-time password", "production-otp", "Base32 setup key or otpauth URI", setupKey);
+  await addCredential(page, { form: "Add a one-time password", name: "production-otp", valueLabel: "Base32 setup key or otpauth URI", value: setupKey });
   const token = tokens.getByRole("article", { name: "production-otp" });
   await expect(token).toBeVisible();
   await expect(token).toContainText(/\d{3} \d{3}/);
@@ -143,7 +143,7 @@ test("stores and assigns a TOTP seed without exposing it in the page or vault fi
 
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     for (const name of ["aws dunlin sso", "mesa"]) {
-      await addCredential(page, "Add a one-time password", name, "Base32 setup key or otpauth URI", setupKey);
+      await addCredential(page, { form: "Add a one-time password", name, valueLabel: "Base32 setup key or otpauth URI", value: setupKey });
       await expect(tokens.getByRole("article", { name })).toBeVisible();
     }
     await page.evaluate(() => window.localStorage.setItem("sshc.language", "ja"));
@@ -177,7 +177,7 @@ test("opens a named password masked and reveals it only on request", async ({ pa
   await openSection(page, "Account passwords");
 
   const passwords = page.getByRole("region", { name: "Account passwords" });
-  await addCredential(page, "Add an account password", "office-vm", "Password", "original-test-password");
+  await addCredential(page, { form: "Add an account password", name: "office-vm", valueLabel: "Password", value: "original-test-password" });
   await expect(passwords.getByRole("article", { name: "office-vm" })).toBeVisible();
   await openRowMenuItem(page, "office-vm", "Edit");
 
@@ -301,7 +301,7 @@ test("lists saved one-time passwords with their current codes in both languages"
 
   const tokens = page.getByRole("region", { name: "One-time passwords (TOTP)" });
   for (const [name, setupKey] of Object.entries(setupKeys)) {
-    await addCredential(page, "Add a one-time password", name, "Base32 setup key or otpauth URI", setupKey);
+    await addCredential(page, { form: "Add a one-time password", name, valueLabel: "Base32 setup key or otpauth URI", value: setupKey });
     await expect(tokens.getByRole("article", { name })).toContainText(/\d{3} \d{3}/);
   }
 

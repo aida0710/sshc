@@ -38,7 +38,7 @@ export class UploadPlane {
     const started = await this.api.startUpload({ alias: job.alias, id, remotePath: job.remotePath, size: job.totalBytes, sourceFingerprint, signal: controller.signal });
     ledger.replace(id, { transferredBytes: started.offset, expectedRevision: started.expectedRevision });
     if (started.parallelism > 1) {
-      await this.runParallel(id, file, started, sourceFingerprint);
+      await this.runParallel(id, started, { file, sourceFingerprint });
       return;
     }
     let offset = started.offset;
@@ -61,7 +61,7 @@ export class UploadPlane {
 
   // Large files go up as fixed ranges over several requests at once; ranges
   // the engine already holds from an earlier attempt are skipped.
-  private async runParallel(id: string, file: File, started: ResumableUpload, sourceFingerprint: string): Promise<void> {
+  private async runParallel(id: string, started: ResumableUpload, { file, sourceFingerprint }: { file: File; sourceFingerprint: string }): Promise<void> {
     const { ledger } = this.context;
     const ranges: Array<{ offset: number; size: number }> = [];
     for (let offset = 0; offset < file.size; offset += started.chunkBytes) {

@@ -104,8 +104,13 @@ export function isPlainAfter(previous: number, codepoint: number): boolean {
 // The state after printable ASCII, whatever came before, unless isPlainAfter is false.
 export const plainState = Break.Other + 1;
 
-function joins(previous: number, kind: number, conjunct: number, pictographic: boolean): boolean {
+// joins は、previous の状態のクラスタに、properties（classOf の値）の文字が続くかを返す。文字ごとに呼ぶので、
+// 呼ぶたびにオブジェクトを作らないよう、properties はまとめた値のまま受け取ってここで分ける。
+function joins(previous: number, properties: number): boolean {
   if (previous === 0) return false;
+  const kind = properties & breakMask;
+  const conjunct = properties >> conjunctShift;
+  const pictographic = (properties & extendedPictographic) !== 0;
   const before = (previous & previousMask) - 1;
   if (before === Break.CR && kind === Break.LF) return true; // GB3
   if (before === Break.CR || before === Break.LF || before === Break.Control) return false; // GB4
@@ -145,6 +150,6 @@ export function nextGraphemeBreakState(previous: number, codepoint: number): num
     if (!closesPair) state |= oddRegionalIndicators;
   }
   state |= conjunctState(previous, conjunct) << conjunctStateShift;
-  if (joins(previous, kind, conjunct, pictographic)) state |= joinedBit;
+  if (joins(previous, properties)) state |= joinedBit;
   return state;
 }

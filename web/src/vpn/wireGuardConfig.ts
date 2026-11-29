@@ -69,7 +69,10 @@ class Refusal {
   constructor(readonly error: VPNFieldError) {}
 }
 
-function refuse(reason: VPNFieldReason, line = 0, directive = "", limit?: number): never {
+// RefusalDetail は、断る理由に添える行と指示の名前と上限である。line が 0 なら、どの行の誤りでもない。
+type RefusalDetail = { line?: number; directive?: string; limit?: number };
+
+function refuse(reason: VPNFieldReason, { line = 0, directive = "", limit }: RefusalDetail = {}): never {
   throw new Refusal({
     field: configField, reason,
     ...(line === 0 ? {} : { line }),
@@ -150,27 +153,27 @@ type Reader = {
 function enterSection(reader: Reader, name: string, line: number): void {
   const lower = name.toLowerCase();
   if (lower === interfaceSection.toLowerCase()) {
-    if (reader.interfaceLine > 0) refuse("duplicate", line, interfaceSection);
+    if (reader.interfaceLine > 0) refuse("duplicate", { line, directive: interfaceSection });
     reader.interfaceLine = line;
     reader.section = interfaceSection;
     return;
   }
   if (lower === peerSection.toLowerCase()) {
-    if (reader.config.peers.length === maxPeers) refuse("too_many", line, "", maxPeers);
+    if (reader.config.peers.length === maxPeers) refuse("too_many", { line, limit: maxPeers });
     reader.config.peers.push({ publicKey: "", presharedKey: noKey, endpoint: "", allowedIPs: [], line });
     reader.section = peerSection;
     return;
   }
-  refuse("unknown_directive", line);
+  refuse("unknown_directive", { line });
 }
 
 function readAddresses(reader: Reader, value: string, line: number): void {
   if (reader.addressLine === 0) reader.addressLine = line;
   for (const entry of value.split(",")) {
     const prefix = parseAddressOrPrefix(entry);
-    if (prefix === null) refuse("format", line, "Address");
+    if (prefix === null) refuse("format", { line, directive: "Address" });
     if (prefix.address.version !== 4) continue;
-    if (isUnroutableIPv4(prefix.address.octets)) refuse("unroutable", line, "Address");
+    if (isUnroutableIPv4(prefix.address.octets)) refuse("unroutable", { line, directive: "Address" });
     reader.config.addresses.push(formatIPv4Prefix(prefix));
   }
 }
@@ -179,39 +182,42 @@ function readAddresses(reader: Reader, value: string, line: number): void {
 // DNS サーバー、それ以外を検索ドメインとして読み、IPv4 の DNS サーバーだけを使う。
 function readResolvers(reader: Reader, value: string, line: number): void {
   for (const entry of value.split(",")) {
-    if (entry === "") refuse("format", line, "DNS");
+    if (entry === "") refuse("format", { line, directive: "DNS" });
     if (entry.includes(":")) {
-      if (parseAddress(entry)?.version !== 6) refuse("format", line, "DNS");
+      if (parseAddress(entry)?.version !== 6) refuse("format", { line, directive: "DNS" });
       continue;
     }
     if (!/^[0-9.]+$/.test(entry)) continue;
     const address = parseAddress(entry);
-    if (address?.version !== 4) refuse("format", line, "DNS");
-    if (isUnroutableIPv4(address.octets)) refuse("unroutable", line, "DNS");
-    if (reader.config.dns.length === maxResolvers) refuse("too_many", line, "DNS", maxResolvers);
+    if (address?.version !== 4) refuse("format", { line, directive: "DNS" });
+    if (isUnroutableIPv4(address.octets)) refuse("unroutable", { line, directive: "DNS" });
+    if (reader.config.dns.length === maxResolvers) refuse("too_many", { line, directive: "DNS", limit: maxResolvers });
     reader.config.dns.push(entry);
     reader.dnsLines.set(entry, line);
   }
 }
 
-function readInterfaceKey(reader: Reader, name: string, value: string, line: number): void {
+// KeyLine は、`キー = 値` の1行である。name は、keyNames の表のとおりの大文字小文字にしたキーの名前である。
+type KeyLine = { name: string; value: string; line: number };
+
+function readInterfaceKey(reader: Reader, { name, value, line }: KeyLine): void {
   const lower = value.toLowerCase();
   switch (name) {
     case "PrivateKey": {
-      if (reader.config.privateKey.line > 0) refuse("duplicate", line, name);
+      if (reader.config.privateKey.line > 0) refuse("duplicate", { line, directive: name });
       const key = readKey(value, line);
-      if (key === null) refuse("format", line, name);
+      if (key === null) refuse("format", { line, directive: name });
       reader.config.privateKey = key;
       return;
     }
     case "ListenPort": {
       const port = parseDecimal(value);
-      if (port === null) refuse("format", line, name);
-      if (port > maxPortNumber) refuse("out_of_range", line, name);
+      if (port === null) refuse("format", { line, directive: name });
+      if (port > maxPortNumber) refuse("out_of_range", { line, directive: name });
       return;
     }
     case "FwMark":
-      if (lower !== "off" && !validFwMark(value)) refuse("format", line, name);
+      if (lower !== "off" && !validFwMark(value)) refuse("format", { line, directive: name });
       return;
     case "Address":
       readAddresses(reader, value, line);
@@ -221,55 +227,55 @@ function readInterfaceKey(reader: Reader, name: string, value: string, line: num
       return;
     case "MTU": {
       const mtu = parseDecimal(value);
-      if (mtu === null) refuse("format", line, name);
-      if (mtu < minMTU || mtu > maxMTU) refuse("mtu_out_of_range", line, name);
+      if (mtu === null) refuse("format", { line, directive: name });
+      if (mtu < minMTU || mtu > maxMTU) refuse("mtu_out_of_range", { line, directive: name });
       return;
     }
     case "Table":
       // off は「ルートを作らない」で、sshc のすることと同じである。
-      if (lower !== "off") refuse("changes_routes", line, name);
+      if (lower !== "off") refuse("changes_routes", { line, directive: name });
       return;
     case "SaveConfig":
-      if (lower === "true") refuse("decided_by_sshc", line, name);
-      if (lower !== "false") refuse("format", line, name);
+      if (lower === "true") refuse("decided_by_sshc", { line, directive: name });
+      if (lower !== "false") refuse("format", { line, directive: name });
       return;
   }
 }
 
-function readPeerKey(reader: Reader, name: string, value: string, line: number): void {
+function readPeerKey(reader: Reader, { name, value, line }: KeyLine): void {
   const peer = reader.config.peers[reader.config.peers.length - 1];
   if (peer === undefined) return;
   switch (name) {
     case "PresharedKey": {
-      if (peer.presharedKey.line > 0) refuse("duplicate", line, name);
+      if (peer.presharedKey.line > 0) refuse("duplicate", { line, directive: name });
       const key = readKey(value, line);
-      if (key === null) refuse("format", line, name);
+      if (key === null) refuse("format", { line, directive: name });
       peer.presharedKey = key;
       return;
     }
     case "PublicKey":
-      if (peer.publicKey !== "") refuse("duplicate", line, name);
-      if (!validKey(value)) refuse("format", line, name);
-      if (reader.publicKeys.has(value)) refuse("duplicate", line, name);
+      if (peer.publicKey !== "") refuse("duplicate", { line, directive: name });
+      if (!validKey(value)) refuse("format", { line, directive: name });
+      if (reader.publicKeys.has(value)) refuse("duplicate", { line, directive: name });
       reader.publicKeys.add(value);
       peer.publicKey = value;
       return;
     case "AllowedIPs":
       for (const entry of value.split(",")) {
         const prefix = parseAddressOrPrefix(entry);
-        if (prefix === null) refuse("format", line, name);
+        if (prefix === null) refuse("format", { line, directive: name });
         peer.allowedIPs.push(prefix);
       }
       return;
     case "Endpoint":
-      if (!validEndpoint(value)) refuse("format", line, name);
+      if (!validEndpoint(value)) refuse("format", { line, directive: name });
       peer.endpoint = value;
       return;
     case "PersistentKeepalive": {
       if (value.toLowerCase() === "off") return;
       const seconds = parseDecimal(value);
-      if (seconds === null) refuse("format", line, name);
-      if (seconds > maxKeepaliveSeconds) refuse("keepalive_too_long", line, name, maxKeepaliveSeconds);
+      if (seconds === null) refuse("format", { line, directive: name });
+      if (seconds > maxKeepaliveSeconds) refuse("keepalive_too_long", { line, directive: name, limit: maxKeepaliveSeconds });
       return;
     }
   }
@@ -277,7 +283,7 @@ function readPeerKey(reader: Reader, name: string, value: string, line: number):
 
 // readLine は、1行を読む。
 function readLine(reader: Reader, raw: string, line: number): void {
-  if (raw.includes("\0")) refuse("format", line);
+  if (raw.includes("\0")) refuse("format", { line });
   const cleaned = cleanLine(raw);
   if (cleaned === "") return;
   if (cleaned.startsWith("[")) {
@@ -285,31 +291,31 @@ function readLine(reader: Reader, raw: string, line: number): void {
     return;
   }
   const separator = cleaned.indexOf("=");
-  if (separator <= 0 || separator === cleaned.length - 1) refuse("format", line);
+  if (separator <= 0 || separator === cleaned.length - 1) refuse("format", { line });
   const known = keyNames.get(cleaned.slice(0, separator).toLowerCase());
-  if (known === undefined) refuse("unknown_directive", line);
-  if (commandKeys.has(known.name)) refuse("runs_command", line, known.name);
-  if (reader.section !== (known.inPeer ? peerSection : interfaceSection)) refuse("misplaced_directive", line, known.name);
+  if (known === undefined) refuse("unknown_directive", { line });
+  if (commandKeys.has(known.name)) refuse("runs_command", { line, directive: known.name });
+  if (reader.section !== (known.inPeer ? peerSection : interfaceSection)) refuse("misplaced_directive", { line, directive: known.name });
   const value = cleaned.slice(separator + 1);
-  if (known.inPeer) readPeerKey(reader, known.name, value, line);
-  else readInterfaceKey(reader, known.name, value, line);
+  if (known.inPeer) readPeerKey(reader, { name: known.name, value, line });
+  else readInterfaceKey(reader, { name: known.name, value, line });
 }
 
 function finish(reader: Reader): void {
   const { config } = reader;
-  if (reader.interfaceLine === 0) refuse("missing_directive", 0, interfaceSection);
-  if (config.privateKey.line === 0) refuse("missing_directive", 0, "PrivateKey");
-  if (reader.addressLine === 0) refuse("missing_directive", 0, "Address");
-  if (config.addresses.length === 0) refuse("not_ipv4", reader.addressLine, "Address");
-  if (config.peers.length === 0) refuse("missing_directive", 0, peerSection);
+  if (reader.interfaceLine === 0) refuse("missing_directive", { directive: interfaceSection });
+  if (config.privateKey.line === 0) refuse("missing_directive", { directive: "PrivateKey" });
+  if (reader.addressLine === 0) refuse("missing_directive", { directive: "Address" });
+  if (config.addresses.length === 0) refuse("not_ipv4", { line: reader.addressLine, directive: "Address" });
+  if (config.peers.length === 0) refuse("missing_directive", { directive: peerSection });
   for (const peer of config.peers) {
-    if (peer.publicKey === "") refuse("missing_directive", peer.line, "PublicKey");
+    if (peer.publicKey === "") refuse("missing_directive", { line: peer.line, directive: "PublicKey" });
   }
   if (!config.peers.some((peer) => peer.endpoint !== "")) refuse("no_endpoint");
   for (const resolver of config.dns) {
     const octets = parseAddress(resolver)?.octets ?? [];
     const allowed = config.peers.some((peer) => peer.allowedIPs.some((prefix) => contains(prefix, octets)));
-    if (!allowed) refuse("not_in_allowed_ips", reader.dnsLines.get(resolver) ?? 0, "DNS");
+    if (!allowed) refuse("not_in_allowed_ips", { line: reader.dnsLines.get(resolver) ?? 0, directive: "DNS" });
   }
 }
 

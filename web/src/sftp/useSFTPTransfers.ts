@@ -154,6 +154,14 @@ export function useSFTPTransfers({
     setExclusionNotice(excludedEntries > 0 ? { alias, path, message: t("sftp.manager.exclusionsSkipped", { count: excludedEntries }) } : null);
     if (safeFiles.length === 0 && safeDirectories.length === 0) return;
     const join = (name: string) => browser.source?.join(path, name) ?? `${path}/${name}`;
+    // 上げる先のフォルダを作る。もうあるフォルダには、そのまま上げる。
+    const makeFolder = async (directory: string) => {
+      try {
+        await sftpApi.mkdir(alias, join(directory));
+      } catch (error) {
+        if (failureCode(error) !== "sftp_exists") throw error;
+      }
+    };
     setQueuing(true);
     setProblem("");
     const selections = safeFiles.map((item) => ({
@@ -164,13 +172,7 @@ export function useSFTPTransfers({
       admission = sftpTransferManager.reserveUploads(selections);
       const directories = [...new Set([...directoryPaths(safeFiles), ...safeDirectories])]
         .sort((left, right) => left.split("/").length - right.split("/").length || left.localeCompare(right));
-      for (const directory of directories) {
-        try {
-          await sftpApi.mkdir(alias, join(directory));
-        } catch (error) {
-          if (failureCode(error) !== "sftp_exists") throw error;
-        }
-      }
+      for (const directory of directories) await makeFolder(directory);
       const folderName = [...safeDirectories, ...safeFiles.map((item) => item.relativePath)]
         .map((value) => value.split("/")[0] ?? value).find((value) => value !== "") ?? t("sftp.manager.folder");
       const folderBatch = safeDirectories.length > 0 || safeFiles.length > 1 || safeFiles.some((item) => item.relativePath.includes("/"));
@@ -378,7 +380,7 @@ export function useSFTPTransfers({
       return counterpartLocal && counterpart !== null
         ? sftpTransferManager.addRemoteTransfers([{ sourceAlias: targetAlias, sourcePath: entry.path, targetAlias,
             targetPath: localJoin(counterpart.path, entry.name), name: entry.name, kind, totalBytes: size }], "get")
-        : sftpTransferManager.addDownload(targetAlias, entry.path, kind, size);
+        : sftpTransferManager.addDownload({ alias: targetAlias, remotePath: entry.path, kind, totalBytes: size });
     }));
     if (results.some((result) => result.status === "fulfilled")) openQueue();
     const failed = results.find((result) => result.status === "rejected");

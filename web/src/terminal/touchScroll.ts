@@ -223,13 +223,12 @@ export type TouchScrollAttachment = { cancel: () => void; stoppedScrolling: () =
 export function attachTouchScroll(
   container: HTMLElement,
   target: TouchScrollTarget,
-  cellHeight: () => number,
-  options: TouchScrollOptions & { selectionHeld: () => boolean },
+  { cellHeight, selectionHeld, ...options }: TouchScrollOptions & { cellHeight: () => number; selectionHeld: () => boolean },
 ): TouchScrollAttachment {
   let finger: Finger = { clientX: 0, clientY: 0, touched: null };
   const scroll = newTouchScroll({ scrollLines: (amount) => target.scrollLines(amount, finger) }, cellHeight, {
     ...options,
-    canScroll: () => !options.selectionHeld(),
+    canScroll: () => !selectionHeld(),
   });
   const single = (event: TouchEvent): Touch | null =>
     event.touches.length === 1 ? (event.touches[0] ?? null) : null;
@@ -265,7 +264,7 @@ export function attachTouchScroll(
   };
   const touchEnd = () => scroll.end();
   const selectionChanged = () => {
-    if (options.selectionHeld()) scroll.cancel();
+    if (selectionHeld()) scroll.cancel();
   };
   container.addEventListener("touchstart", touchStart, { passive: true });
   container.addEventListener("touchmove", touchMove, { passive: true });

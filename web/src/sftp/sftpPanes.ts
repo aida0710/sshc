@@ -103,7 +103,7 @@ export function selectTab(panes: SFTPPane[], tabId: string): SFTPPane[] {
   return replacePane(panes, { ...found.pane, activeId: tabId });
 }
 
-export function relocateTab(panes: SFTPPane[], tabId: string, alias: string, path: string): SFTPPane[] {
+export function relocateTab(panes: SFTPPane[], tabId: string, { alias, path }: { alias: string; path: string }): SFTPPane[] {
   return updateTab(panes, tabId, (tab) => tab.alias === alias && tab.path === path ? tab : { ...tab, alias, path });
 }
 
@@ -117,13 +117,12 @@ export function changeTabView(panes: SFTPPane[], tabId: string, view: SFTPEntryV
 
 // reorderTab moves a tab within its own pane, to sit before the tab now at index. The index counts the
 // tabs as they are before the move, as a drop marker between two tabs does.
-function reorderTab(panes: SFTPPane[], pane: SFTPPane, tabId: string, index: number | undefined): SFTPPane[] {
-  const from = pane.tabs.findIndex((tab) => tab.id === tabId);
-  const tab = pane.tabs[from];
-  if (tab === undefined || index === undefined) return panes;
+function reorderTab(panes: SFTPPane[], { pane, tab }: { pane: SFTPPane; tab: SFTPTab }, index: number | undefined): SFTPPane[] {
+  const from = pane.tabs.findIndex((candidate) => candidate.id === tab.id);
+  if (from < 0 || index === undefined) return panes;
   const to = index > from ? index - 1 : index;
   if (to === from) return panes;
-  const rest = pane.tabs.filter((candidate) => candidate.id !== tabId);
+  const rest = pane.tabs.filter((candidate) => candidate.id !== tab.id);
   return replacePane(panes, { ...pane, tabs: insertedAt(rest, tab, to) });
 }
 
@@ -150,7 +149,7 @@ export function moveTab(panes: SFTPPane[], tabId: string, destination: TabDestin
   if ("paneId" in destination) {
     const target = panes.find((pane) => pane.id === destination.paneId);
     if (target === undefined) return panes;
-    if (target.id === found.pane.id) return reorderTab(panes, found.pane, tabId, destination.index);
+    if (target.id === found.pane.id) return reorderTab(panes, found, destination.index);
     if (target.tabs.length >= maxTabsPerPane) return panes;
     return withoutEmptyPanes(panes.map((pane) => {
       if (pane.id === found.pane.id) return withoutTab(pane, tabId);

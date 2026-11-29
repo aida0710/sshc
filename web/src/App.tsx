@@ -380,12 +380,11 @@ export function App({
   });
   useTransferUnloadWarning(runTargets.selected);
 
-  const unreadSessions = useTerminalNotifications(
-    terminalSessions.sessions,
-    terminalFace ? activeSessionId : null,
+  const unreadSessions = useTerminalNotifications(terminalSessions.sessions, {
+    activeSessionId: terminalFace ? activeSessionId : null,
     t,
-    showSession,
-  );
+    onOpenSession: showSession,
+  });
   useBlockedProgramNotifications(terminalSessions.sessions, {
     enabled: !notificationsComeFromAndroid() || runTargets.selected !== null,
     t,

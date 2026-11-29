@@ -11,6 +11,11 @@ type DownloadAPI = Pick<TransferManagerAPI, "updateTransfer" | "checkpointDownlo
 // Downloads buffered in memory stop here; beyond that only a sink can hold them.
 const fallbackDownloadLimit = 64 << 20;
 
+// bufferedBytesOf は、メモリに受け取った分の大きさである。
+function bufferedBytesOf(chunks: Uint8Array[]): number {
+  return chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+}
+
 // How long a finished download's part file and object URL outlive the moment
 // they were handed to the browser's save. The browser reads them right after
 // click(), at local disk speed, and never says when it has finished; ten
@@ -81,7 +86,7 @@ export class DownloadPlane {
     const sink = await this.sinks.open(job);
     const chunks = this.chunks.get(id) ?? [];
     this.chunks.set(id, chunks);
-    let bufferedBytes = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+    let bufferedBytes = bufferedBytesOf(chunks);
 
     if (sink !== null && sink.position !== job.transferredBytes && job.downloadRevision !== "") {
       try {
@@ -135,7 +140,7 @@ export class DownloadPlane {
         shouldStream = true;
       }
     }
-    if (shouldStream) bufferedBytes = await this.stream(id, sink, chunks, bufferedBytes);
+    if (shouldStream) bufferedBytes = await this.stream(id, sink, chunks);
     job = ledger.find(id);
     if (job === undefined || job.status !== "running") return;
     if (sink !== null) {
@@ -180,9 +185,9 @@ export class DownloadPlane {
   // batch would make the copies grow with the square of the file size. The
   // final and the pre-retry checkpoint keep the engine's offset in step with
   // the bytes actually kept.
-  private async stream(id: string, sink: DownloadSink | null, chunks: Uint8Array[], buffered: number): Promise<number> {
+  private async stream(id: string, sink: DownloadSink | null, chunks: Uint8Array[]): Promise<number> {
     const { ledger } = this.context;
-    let bufferedBytes = buffered;
+    let bufferedBytes = bufferedBytesOf(chunks);
     let responseRevision = ledger.find(id)?.downloadRevision ?? "";
     let position = sink === null ? bufferedBytes : sink.position;
     let uncheckpointedBytes = 0;

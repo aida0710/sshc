@@ -13,7 +13,7 @@ async function moveNasInto(page: Page, group: string) {
   await expect(page.getByRole("tablist", { name: "Connection editor" })).toBeVisible();
   await chooseConnectionAction(page, "Move to group…");
   await page.getByLabel("Primary group").selectOption(group);
-  expect(await clickAndAwait(page, "Move to this group", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Move to this group", { path: "/api/v1/config/save" })).toBe(200);
 }
 
 async function editGroup(page: Page, name: string) {
@@ -48,7 +48,7 @@ test("lists a group member once after the group's settings are saved", async ({ 
   await page.getByLabel("Setting", { exact: true }).fill("ServerAliveInterval");
   await page.getByLabel("Value", { exact: true }).fill("15");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  expect(await clickAndAwait(page, "Save", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   // groups.sshc.conf の Host 行は nas の alias を宣言するが、接続先ではない。
   expect(await installation.read("groups.sshc.conf")).toContain("Host nas\n\tServerAliveInterval 15\n");
 
@@ -114,10 +114,10 @@ test("shows the files and keys in a group's folders", async ({ page, installatio
   await openKeyCreation(page);
   await page.getByLabel("File name").fill("id_lab");
   await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
-  expect(await clickAndAwait(page, "Create key", "/api/v1/keys")).toBe(201);
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
   await page.getByRole("checkbox", { name: "Choose id_lab" }).check();
   await page.getByRole("combobox", { name: "Move into" }).selectOption("lab");
-  expect(await clickAndAwait(page, "Move", "/api/v1/keys/")).toBe(200);
+  expect(await clickAndAwait(page, "Move", { path: "/api/v1/keys/" })).toBe(200);
 
   await openSection(page, "Connections");
   await editGroup(page, "lab");
@@ -181,7 +181,7 @@ test("reports a folder that no Include line reads and makes it a group", async (
   const checks = groupList(page).getByText("Folder checks: 1", { exact: true });
   await checks.click();
   await expect(groupList(page).getByText("connections/old/ is not read: no Include line names it.")).toBeVisible();
-  expect(await clickAndAwait(page, "Make it a group", "/api/v1/config/save")).toBe(200);
+  expect(await clickAndAwait(page, "Make it a group", { path: "/api/v1/config/save" })).toBe(200);
 
   await expect(checks).toHaveCount(0);
   await expect(groupList(page).getByRole("button", { name: "old", exact: true })).toBeVisible();

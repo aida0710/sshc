@@ -179,7 +179,7 @@ export function HostDetailPanel({
               aria-controls={`connection-area-${item.area.toLowerCase()}-panel`}
               tabIndex={panel === item.area ? 0 : -1}
               onClick={() => selectArea(item.area)}
-              onKeyDown={(event) => activateTabFromKeyboard(event, index, areaNames, selectArea)}
+              onKeyDown={(event) => activateTabFromKeyboard(event, { index, values: areaNames, onActivate: selectArea })}
               className={`sshc-focus-inset -mb-px shrink-0 whitespace-nowrap border-b-2 px-1 pb-[8px] text-ui transition-colors ${panel === item.area ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
             >
               {t(item.label)}

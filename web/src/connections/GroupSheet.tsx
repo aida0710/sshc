@@ -41,7 +41,7 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
     return scope.kind !== "group" || (active.kind === "group" && active.name === scope.name);
   }
 
-  function row(scope: ScopeChoice, label: string, count: number, depth: number, menu: ActionMenuItem[]) {
+  function row({ scope, label, count, depth, menu }: { scope: ScopeChoice; label: string; count: number; depth: number; menu: ActionMenuItem[] }) {
     const key = scope.kind === "group" ? `group:${scope.name}` : scope.kind;
     const selected = isActive(scope);
     const dropTarget = scope.kind === "group" ? scope.name : scope.kind === "ungrouped" ? noGroup : null;
@@ -106,9 +106,11 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
         </div>
       )}
       <ul className="min-h-0 flex-1 overflow-y-auto p-2">
-        {row({ kind: "all" }, t("tree.allConnections"), total, 0, [])}
-        {groups.map((group) => row({ kind: "group", name: group.name }, group.label, group.count, group.depth, groupActions(group.name)))}
-        {row({ kind: "ungrouped" }, t("tree.ungrouped"), ungrouped, 0, [])}
+        {row({ scope: { kind: "all" }, label: t("tree.allConnections"), count: total, depth: 0, menu: [] })}
+        {groups.map((group) => row({
+          scope: { kind: "group", name: group.name }, label: group.label, count: group.count, depth: group.depth, menu: groupActions(group.name),
+        }))}
+        {row({ scope: { kind: "ungrouped" }, label: t("tree.ungrouped"), count: ungrouped, depth: 0, menu: [] })}
       </ul>
     </ModalShell>
   );
