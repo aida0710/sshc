@@ -404,10 +404,11 @@ export function useTerminalSessions(
     }
   }, [adoptMutationListing, api, beginMutation, beginOperation, finishOperation, refresh, sessions, setProblem, translate]);
 
+  // 名前の変更の失敗は、名前を打った欄（サイドバーの行）が理由を出すので、一覧の知らせには入れない。
   const rename = useCallback(
     (id: string, title: string): Promise<boolean> =>
-      applyMutation(() => api.setTerminalSessionTitle(id, title), () => setProblem(translate("terminal.renameFailed"))),
-    [api, applyMutation, setProblem, translate],
+      applyMutation(() => api.setTerminalSessionTitle(id, title), () => undefined),
+    [api, applyMutation],
   );
 
   const unpinTitle = useCallback(

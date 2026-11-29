@@ -287,6 +287,35 @@ describe("SessionList", () => {
     });
   });
 
+  it("stops a new name at the 64 characters the engine takes, and says so", async () => {
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "New name for bastion" });
+    await user.clear(field);
+    fireEvent.change(field, { target: { value: "日".repeat(70) } });
+
+    expect(field).toHaveValue("日".repeat(64));
+    expect(screen.getByText("A session name is up to 64 characters.")).toBeVisible();
+  });
+
+  it("keeps the field and the name typed, saying why, when the rename fails", async () => {
+    const user = userEvent.setup();
+    const props = renderList({ onRename: vi.fn(async () => false) });
+    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "New name for bastion" });
+    await user.clear(field);
+    await user.type(field, "prod bastion{Enter}");
+
+    expect(props.onRename).toHaveBeenCalledWith("a", "prod bastion");
+    expect(await screen.findByText("The session could not be renamed.")).toBeVisible();
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveValue("prod bastion");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("keeps the old name when a rename is abandoned", async () => {
     const user = userEvent.setup();
     const props = renderList();

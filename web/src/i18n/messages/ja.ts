@@ -1073,6 +1073,7 @@ export const ja = {
   "terminal.unpinTitle": "自動の名前に戻す",
   "terminal.renameLabel": "{title}の新しい名前",
   "terminal.renameFailed": "セッション名を変更できませんでした。",
+  "terminal.renameLimit": "セッション名は{max}文字までです。",
   "terminal.duplicate": "セッションを複製",
   "terminal.restoreHeading": "前回のセッションを開き直しますか",
   "terminal.restoreBody": "sshcが止まる前に開いていた{count}件のセッションを、同じ接続先とワークスペースで開き直します。作業フォルダを取得できたものはそこへ移動します。",

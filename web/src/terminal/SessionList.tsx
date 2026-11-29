@@ -1,7 +1,7 @@
 import type { PaneEdge } from "../splitView/layout";
 import { SplitLayoutMap } from "../splitView/SplitLayoutMap";
 import type { SplitGroup } from "../splitView/splitGroups";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import type { TerminalForward, TerminalSession } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import { draggableCursor } from "../ui/dragAndDropLook";
@@ -21,6 +21,8 @@ import { useShiftKeyHeld } from "../ui/useShiftKeyHeld";
 import { SessionCloseConfirmation } from "./SessionCloseConfirmation";
 import { isImeComposing } from "../ui/imeComposition";
 import { IconButton } from "../ui/IconButton";
+import { usePendingResult } from "../ui/usePendingResult";
+import { maxSessionTitleLength, withinSessionTitleLength } from "./sessionTitleLength";
 
 type SessionListProps = {
   sessions: TerminalSession[];
@@ -95,6 +97,11 @@ export function SessionList({
   const [closing, setClosing] = useState<TerminalSession | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [renameProblem, setRenameProblem] = useState("");
+  const renameSave = usePendingResult();
+  const renameNote = renameProblem !== "" ? renameProblem
+    : [...draft].length >= maxSessionTitleLength ? t("terminal.renameLimit", { max: String(maxSessionTitleLength) }) : "";
+  const renameNoteId = useId();
   const [dropBefore, setDropBefore] = useState<string | null>(null);
   const shiftPressed = useShiftKeyHeld();
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -141,12 +148,28 @@ export function SessionList({
   const rowsDraggable = renaming === null;
   const rowCursor = rowsDraggable ? draggableCursor : "";
 
-  async function commitRename(id: string) {
-    const wanted = draft.trim();
+  function startRename(session: TerminalSession) {
+    setDraft(session.title);
+    setRenameProblem("");
+    setRenaming(session.id);
+  }
+
+  function stopRename() {
     setRenaming(null);
+    setRenameProblem("");
+  }
+
+  // 断られたら、欄を閉じずに打った名前を残し、理由を欄の下に出す。待つ間に欄から離れても、二度目は送らない。
+  async function commitRename(id: string) {
+    if (renameSave.pending) return;
+    const wanted = draft.trim();
     const current = sessions.find((session) => session.id === id)?.title ?? "";
-    if (wanted === "" || wanted === current) return;
-    await onRename(id, wanted);
+    if (wanted === "" || wanted === current) {
+      stopRename();
+      return;
+    }
+    if (await renameSave.wait(onRename(id, wanted))) stopRename();
+    else setRenameProblem(t("terminal.renameFailed"));
   }
 
   return (
@@ -247,16 +270,24 @@ export function SessionList({
                       <input
                         autoFocus
                         aria-label={t("terminal.renameLabel", { title: session.title })}
+                        {...(renameNote === "" ? {} : { "aria-describedby": renameNoteId })}
+                        {...(renameProblem === "" ? {} : { "aria-invalid": true })}
                         value={draft}
-                        onChange={(event) => setDraft(event.target.value)}
+                        onChange={(event) => {
+                          setRenameProblem("");
+                          setDraft(withinSessionTitleLength(event.target.value));
+                        }}
                         onBlur={() => void commitRename(session.id)}
                         onKeyDown={(event) => {
                           if (isImeComposing(event)) return;
                           if (event.key === "Enter") void commitRename(session.id);
-                          if (event.key === "Escape") setRenaming(null);
+                          if (event.key === "Escape") stopRename();
                         }}
                         className="w-full rounded-sm border border-accent bg-card px-1 py-0.5 text-xs text-ink"
                       />
+                        {renameNote === "" ? null : (
+                          <p id={renameNoteId} className={`mt-0.5 text-2xs leading-4 ${renameProblem === "" ? "text-ink-faint" : "text-danger"}`}>{renameNote}</p>
+                        )}
                         {details}
                         {statusDescription}
                       </div>
@@ -333,10 +364,7 @@ export function SessionList({
                     {...(onRemoveSessionFromSplit === undefined || splitGroup === undefined ? {} : { onRemoveFromSplit: () => onRemoveSessionFromSplit(session.id) })}
                     canMoveUp={index > 0}
                     canMoveDown={index < sessions.length - 1}
-                    onRename={() => {
-                      setDraft(session.title);
-                      setRenaming(session.id);
-                    }}
+                    onRename={() => startRename(session)}
                     onUnpinTitle={() => void onUnpinTitle(session.id)}
                     onDuplicate={() => onDuplicate(session.id)}
                     onMoveUp={() => move(session.id, -1)}
