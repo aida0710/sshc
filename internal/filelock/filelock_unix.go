@@ -35,7 +35,7 @@ func tryAcquire(path string) (func() error, error) {
 	// The directory descriptor is the lock identity. Resolve and create
 	// the file relative to it, so renaming or replacing the pathname after the
 	// directory check cannot redirect this acquisition to another inode.
-	descriptor, err := unix.Openat(int(parent.Fd()), filepath.Base(path), unix.O_CREAT|unix.O_RDWR|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0o600)
+	descriptor, err := openOrCreateLockFile(int(parent.Fd()), filepath.Base(path))
 	if err != nil {
 		return nil, err
 	}
@@ -56,6 +56,27 @@ func tryAcquire(path string) (func() error, error) {
 	closeParent = false
 	return newReleaseWithDirectory(file, parent,
 		func() error { return syscall.Flock(lockedDescriptor, syscall.LOCK_UN) }), nil
+}
+
+// openOrCreateLockFile は directory の中の name を開く。無ければ作る。
+//
+// O_CREAT だけで開くと、macOS の openat は、無いファイルを同時に開いて作り負けた側に ENOENT を
+// 返す。O_EXCL を付けた作成は、作り負けた側に EEXIST を返すと決まっている。そこで「有るものを
+// 開く」と「無いものを作る」を分け、作り負けたら相手が作ったファイルを開き直す。
+// 開き直すのは、開くときに無かったファイルが作るときには有った場合だけである。そのファイルを
+// 誰かが消さないかぎり、次は開ける。
+func openOrCreateLockFile(directory int, name string) (int, error) {
+	const existing = unix.O_RDWR | unix.O_CLOEXEC | unix.O_NOFOLLOW
+	for {
+		descriptor, err := unix.Openat(directory, name, existing, 0)
+		if !errors.Is(err, unix.ENOENT) {
+			return descriptor, err
+		}
+		descriptor, err = unix.Openat(directory, name, existing|unix.O_CREAT|unix.O_EXCL, 0o600)
+		if !errors.Is(err, unix.EEXIST) {
+			return descriptor, err
+		}
+	}
 }
 
 // openOrCreateLockDirectory は lock file の親を symlink をたどらずに開く。歩き方は

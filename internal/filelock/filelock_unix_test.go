@@ -7,6 +7,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
+	"sync/atomic"
 	"testing"
 )
 
@@ -113,6 +116,75 @@ func TestTryAcquireRefusesALockFileThatIsASymlink(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o644 {
 		t.Fatalf("symlink target mode = %v", info.Mode().Perm())
+	}
+}
+
+// ロックは、まだ誰も取ったことのない場所へ複数が同時に取りに来るためのものである。
+// macOS の openat は、無いファイルを同時に O_CREAT で開くと、作れなかった側に ENOENT を
+// 返す。それをそのまま返すと、握られているだけの相手が「置き場所が無い」と受け取る。
+func TestTryAcquireRefusesTheLosersOfARaceToCreateTheLockFile(t *testing.T) {
+	const contenders = 4
+	// 同時に開いても競合しない回があるので、置き場所を変えてくり返す。
+	const rounds = 200
+
+	type attempt struct {
+		release func() error
+		err     error
+	}
+	// 全員がロックファイルを開く直前まで来てから、一斉に進める。
+	var reached chan struct{}
+	var proceed *atomic.Bool
+	afterLockDirectoryOpen = func() {
+		reached <- struct{}{}
+		for !proceed.Load() {
+			runtime.Gosched()
+		}
+	}
+	t.Cleanup(func() { afterLockDirectoryOpen = nil })
+
+	root := t.TempDir()
+	for round := range rounds {
+		path := filepath.Join(root, strconv.Itoa(round), "engine.lock")
+		reached = make(chan struct{}, contenders)
+		proceed = &atomic.Bool{}
+		attempts := make(chan attempt, contenders)
+		for range contenders {
+			go func() {
+				release, err := TryAcquire(path)
+				attempts <- attempt{release, err}
+			}()
+		}
+		for waiting := 0; waiting < contenders; waiting++ {
+			select {
+			case <-reached:
+			case early := <-attempts:
+				proceed.Store(true)
+				t.Fatalf("round %d: TryAcquire returned before it opened the lock file: %v", round, early.err)
+			}
+		}
+		proceed.Store(true)
+
+		var holders []func() error
+		for range contenders {
+			outcome := <-attempts
+			switch {
+			case outcome.err == nil:
+				holders = append(holders, outcome.release)
+			case !errors.Is(outcome.err, ErrHeld):
+				t.Errorf("round %d: TryAcquire = %v, want the lock or ErrHeld", round, outcome.err)
+			}
+		}
+		for _, release := range holders {
+			if err := release(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(holders) != 1 {
+			t.Errorf("round %d: %d contenders hold the lock, want 1", round, len(holders))
+		}
+		if t.Failed() {
+			return
+		}
 	}
 }
 
