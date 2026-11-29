@@ -273,6 +273,30 @@ describe("RunTargetSwitcher", () => {
     expect(state.dismissProblem).toHaveBeenCalledOnce();
   });
 
+  it("moves the focus into the list it opens, steps through it with the arrow keys and gives it back on Escape", async () => {
+    const user = userEvent.setup();
+    render(<RunTargetSwitcher targets={targets({ engines: ["r100", "mirage"], selected: "r100" })} link={linkState()} aliases={["r100", "mirage"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} onOpenVault={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /^Choose the remote session engine/ });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const list = screen.getByRole("list", { name: "Engines" });
+    // 開いたときは、選んでいるものにフォーカスを置く。
+    expect(within(list).getByRole("button", { name: /^r100/ })).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(within(list).getByRole("button", { name: /^mirage/ })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Add an engine…" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(within(list).getByRole("button", { name: /^localhost/ })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("button", { name: "Add an engine…" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("list", { name: "Engines" })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
   it("offers removing an engine, not this machine", async () => {
     const user = userEvent.setup();
     const state = targets();

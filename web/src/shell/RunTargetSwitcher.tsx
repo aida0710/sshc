@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { HostEntry, HostIdentity } from "../api/config";
 import { useTranslate } from "../i18n/context";
 import { runTargetRefusalCause, runTargetRefusalState } from "../terminal/runTargetProblem";
@@ -14,9 +14,17 @@ import { HostPickerDialog } from "./HostPickerDialog";
 import { chooseRunTarget, runTargetChoices } from "./runTargetChoice";
 import { recentConnectionsApi } from "../api/recentConnections";
 import { ActionMenu, hideOnHoverAtPcSize, revealOnHoverAtPcSize, type ActionMenuItem } from "../ui/ActionMenu";
+import { arrowKeyFocusIndex } from "../ui/arrowKeyFocus";
 
 // リモートセッションに足す sshc エンジンは、このマシンの接続先から選ぶ。最近使ったものも、このマシンのものを出す。
 const loadThisMachineRecent = () => recentConnectionsApi.recentConnections();
+
+// choiceAttribute は、一覧を矢印キーで移る項目（エンジンを選ぶボタンと［追加］）に付ける。行の［…］は Tab で移る。
+const choiceAttribute = "data-run-target-choice";
+
+function choices(panel: HTMLElement): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>(`[${choiceAttribute}]`)].filter((choice) => !choice.hasAttribute("disabled"));
+}
 
 // RunTargetSwitcher はサイドバーの一番下にあり、画面が使う sshc エンジンを選ぶ。このマシンか、このマシンの
 // エンジンが取り次ぐ SSH の接続先のエンジンである。選ぶと、画面はまるごとそのエンジンのものになる（設定・Snippets・
@@ -48,7 +56,23 @@ export function RunTargetSwitcher({
   // menuFor は、［…］のメニューを開いているエンジン。右クリックでも開くので、ここで持つ。
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // 開いた一覧では、選んでいるエンジン（無ければ先頭）にフォーカスを置く。キーボードで開いたまま矢印で選べるようにする。
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || panel === null) return;
+    (panel.querySelector<HTMLElement>(`[${choiceAttribute}][aria-current="true"]`) ?? choices(panel)[0])?.focus();
+  }, [open]);
+  function moveAmongChoices(event: KeyboardEvent<HTMLDivElement>) {
+    const available = choices(event.currentTarget);
+    const current = available.indexOf(event.target as HTMLElement);
+    if (current < 0) return;
+    const next = arrowKeyFocusIndex(event.key, current, available.length);
+    if (next === null) return;
+    event.preventDefault();
+    available[next]?.focus();
+  }
   useDismissibleLayer({
     open,
     containerRefs: [rootRef],
@@ -112,6 +136,7 @@ export function RunTargetSwitcher({
         className={`group/row relative flex flex-wrap items-center gap-1 rounded-md ${chosen ? "bg-select-fill" : "hover:bg-hover"}`}>
         <button
           type="button"
+          {...{ [choiceAttribute]: "" }}
           aria-current={chosen ? "true" : undefined}
           onClick={() => choose(alias)}
           className="flex min-h-10 min-w-0 grow basis-0 items-center gap-2 px-2 text-left text-sm md:min-h-7"
@@ -152,7 +177,7 @@ export function RunTargetSwitcher({
   return (
     <div ref={rootRef} className="relative pt-2">
       {open ? (
-        <div className="absolute bottom-full left-1 right-1 z-20 mb-1 rounded-lg border border-line bg-card p-1.5 shadow-float">
+        <div ref={panelRef} onKeyDown={moveAmongChoices} className="absolute bottom-full left-1 right-1 z-20 mb-1 rounded-lg border border-line bg-card p-1.5 shadow-float">
           <p className="px-2 pb-1 pt-0.5 text-2xs font-semibold text-ink-faint">{t("runTarget.heading")}</p>
           <ul aria-label={t("runTarget.heading")} className="flex flex-col gap-0.5">
             {runTargetChoices(targets.engines).map((alias) => row(alias))}
@@ -161,6 +186,7 @@ export function RunTargetSwitcher({
           {/* busy-label-exempt: メニューの行の形のボタン。Button の busyLabel と同じく、足している間は「接続中…」に替える。 */}
           <button
             type="button"
+            {...{ [choiceAttribute]: "" }}
             disabled={targets.busy}
             aria-busy={targets.busy || undefined}
             onClick={() => setPicking(true)}
