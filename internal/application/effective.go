@@ -3,6 +3,7 @@ package application
 import (
 	"os"
 	"os/user"
+	"slices"
 	"sort"
 	"strings"
 
@@ -186,6 +187,17 @@ type previewAlias struct {
 // unrenamed は、保存の前後で名前の変わらない接続名である。
 func unrenamed(alias string) previewAlias {
 	return previewAlias{before: alias, after: alias}
+}
+
+// appendUnrenamed は、aliases にまだ無い接続名を、保存の前後で名前の変わらない接続名として足す。
+// 同じ接続名を2回比べると、プレビューに同じ接続名の節が2回出る。
+func appendUnrenamed(aliases []previewAlias, names ...string) []previewAlias {
+	for _, name := range names {
+		if alias := unrenamed(name); !slices.Contains(aliases, alias) {
+			aliases = append(aliases, alias)
+		}
+	}
+	return aliases
 }
 
 // effectivePreview は、保存の前と後のグラフで aliases の実効値を比べ、プレビューに載せる差分を返す。

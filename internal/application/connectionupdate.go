@@ -484,7 +484,8 @@ func (s *Service) planConnectionUpdate(inventory *keys.Inventory, request Update
 	if err != nil {
 		return planned{}, false, err
 	}
-	prepared.preview.Effective = s.effectivePreview(graph, after, []previewAlias{unrenamed(request.Identity.Alias)})
+	// 直したブロックの値は、そのブロックのどの接続名にも効く。
+	prepared.preview.Effective = s.effectivePreview(graph, after, appendUnrenamed(nil, concreteAliases(block.Patterns)...))
 	updatedBlock, ok := FindHostBlock(file, request.Identity.Alias)
 	if !ok {
 		return planned{}, false, ErrHostNotFound

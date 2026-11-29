@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"sshc/internal/config"
@@ -101,6 +102,24 @@ type HostForm struct {
 	Comment      string      `json:"comment"`
 	CommentLines int         `json:"commentLines"`
 	Notices      []Notice    `json:"notices,omitempty"`
+}
+
+// concreteAliases は、Host の patterns が宣言する具体的な接続名を、書かれた順に重ねずに返す。
+// ワイルドカードと否定は、どれかの接続先の名前ではないので除く。先頭は PrimaryAlias と同じ。
+func concreteAliases(patterns []config.Pattern) []string {
+	var aliases []string
+	for _, pattern := range patterns {
+		if pattern.Negated || pattern.Wildcard || slices.Contains(aliases, pattern.Value) {
+			continue
+		}
+		aliases = append(aliases, pattern.Value)
+	}
+	return aliases
+}
+
+// Aliases は、このブロックが宣言する具体的な接続名を返す。先頭は Identity.Alias と同じ。
+func (entry HostEntry) Aliases() []string {
+	return concreteAliases(config.ParsePatterns(entry.Patterns))
 }
 
 func PrimaryAlias(patterns []config.Pattern) string {

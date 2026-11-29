@@ -19,8 +19,8 @@ func groupFixture() ([]string, Metadata, []HostEntry) {
 		}},
 	}
 	hosts := []HostEntry{
-		{Identity: HostIdentity{Path: "connections/company/work/build.conf", Alias: "build01"}, Group: "company/work"},
-		{Identity: HostIdentity{Path: "connections/company/web.conf", Alias: "web01"}, Group: "company"},
+		{Identity: HostIdentity{Path: "connections/company/work/build.conf", Alias: "build01"}, Patterns: []string{"build01"}, Group: "company/work"},
+		{Identity: HostIdentity{Path: "connections/company/web.conf", Alias: "web01"}, Patterns: []string{"web01"}, Group: "company"},
 	}
 	return []string{"company/work", "company"}, metadata, hosts
 }
@@ -68,7 +68,7 @@ func TestCompileGroupsRendersParsableLosslessConfiguration(t *testing.T) {
 func oneMemberGroup(settings []Setting) ([]string, Metadata, []HostEntry) {
 	metadata := NewMetadata()
 	metadata.Groups = []GroupMetadata{{Name: "company", Settings: settings}}
-	hosts := []HostEntry{{Identity: HostIdentity{Path: "connections/company/web.conf", Alias: "web01"}, Group: "company"}}
+	hosts := []HostEntry{{Identity: HostIdentity{Path: "connections/company/web.conf", Alias: "web01"}, Patterns: []string{"web01"}, Group: "company"}}
 	return []string{"company"}, metadata, hosts
 }
 
