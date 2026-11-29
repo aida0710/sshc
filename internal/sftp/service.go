@@ -311,7 +311,7 @@ type namedInfo struct {
 	name string
 }
 
-func (i namedInfo) Name() string                    { return i.name }
+func (info namedInfo) Name() string                 { return info.name }
 func (info namedInfo) Ownership() (Ownership, bool) { return ownershipFrom(info.FileInfo) }
 
 type closedWriter struct{}

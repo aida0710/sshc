@@ -306,17 +306,17 @@ type pooledRemote struct {
 	err  error
 }
 
-func (r *pooledRemote) Close() error {
-	r.once.Do(func() { r.err = r.pool.release(r.key, r.Remote) })
-	return r.err
+func (remote *pooledRemote) Close() error {
+	remote.once.Do(func() { remote.err = remote.pool.release(remote.key, remote.Remote) })
+	return remote.err
 }
 
-func (r *pooledRemote) Discard() error {
-	r.once.Do(func() {
-		r.pool.markFinished(r.key, r.Remote)
-		r.err = r.Remote.Close()
+func (remote *pooledRemote) Discard() error {
+	remote.once.Do(func() {
+		remote.pool.markFinished(remote.key, remote.Remote)
+		remote.err = remote.Remote.Close()
 	})
-	return r.err
+	return remote.err
 }
 
 type pooledRangeRemote struct{ *pooledRemote }

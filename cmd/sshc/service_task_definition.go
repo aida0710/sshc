@@ -33,10 +33,11 @@ type taskElement struct {
 	Children   []taskElement `xml:",any"`
 }
 
-func (element taskElement) at(names ...string) taskElement {
+func (task taskElement) at(names ...string) taskElement {
+	current := task
 	for _, name := range names {
 		var matches []taskElement
-		for _, child := range element.Children {
+		for _, child := range current.Children {
 			if child.XMLName.Local == name {
 				matches = append(matches, child)
 			}
@@ -44,9 +45,9 @@ func (element taskElement) at(names ...string) taskElement {
 		if len(matches) != 1 {
 			return taskElement{}
 		}
-		element = matches[0]
+		current = matches[0]
 	}
-	return element
+	return current
 }
 
 func parseServiceTask(contents string) (taskElement, error) {
