@@ -9,7 +9,7 @@ type Catalogue = Record<MessageKey, string>;
 
 type Rewordings = Record<Locale, readonly (readonly [RegExp, string])[]>;
 
-// appRewordings hold across the catalogue: the browser is always the app on the phone.
+// appRewordings は、どの画面でも行う言い換えである。電話ではブラウザはいつもこのアプリのこと。
 const appRewordings: Rewordings = {
   ja: [
     [/このブラウザ/gu, "このデバイス"],

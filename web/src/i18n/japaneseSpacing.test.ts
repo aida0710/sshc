@@ -14,7 +14,7 @@ const quoted = /［[^］]*］|「[^」]*」/gu;
 
 function masked(text: string): string {
   return text
-    .replace(inlineCode, (match, ticks: string, content: string) => ticks + "x".repeat(content.length) + ticks)
+    .replace(inlineCode, (_match, ticks: string, content: string) => ticks + "x".repeat(content.length) + ticks)
     .replace(quoted, (match) => match[0] + "x".repeat(match.length - 2) + match[match.length - 1]);
 }
 
