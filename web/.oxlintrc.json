@@ -43,7 +43,9 @@
     // 識別子を API の JSON と同じ `Id` の綴りに揃える（理由は lint/idSpelling.mjs）。
     "sshc/id-spelling": "error",
     // ほかの最上位のディレクトリの内部を深く import しない（理由は lint/noDeepImport.mjs）。
-    "sshc/no-deep-import": "error"
+    "sshc/no-deep-import": "error",
+    // 待ち時間を数値のまま書かない（理由は lint/noBareWait.mjs）。
+    "sshc/no-bare-wait": "error"
   },
   "overrides": [
     {

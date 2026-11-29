@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CredentialsApi, TOTPCodeSet } from "../api/credentials";
 
+// secondMs は、残りの秒数を1つずつ減らす間隔である。
+const secondMs = 1_000;
+
 export type TOTPCodes =
   | { state: "loading" }
   | { state: "failed"; retry: () => void }
@@ -36,7 +39,7 @@ export function useTOTPCodes(name: string, api: Pick<CredentialsApi, "totpCodes"
         void reload();
         return 0;
       });
-    }, 1000);
+    }, secondMs);
     return () => window.clearInterval(timer);
   }, [codes, reload]);
 

@@ -8,6 +8,9 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { reducedMotionQuery } from "../ui/reducedMotion";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 
+// outputWrittenMs は、届いた出力をターミナルが書き終えるのを待つ時間である。
+const outputWrittenMs = 50;
+
 const streams: { handlers: StreamHandlers; stream: TerminalStream }[] = [];
 vi.mock("./stream", () => ({
   openStream: (_ticket: string, _streamPath: string, handlers: StreamHandlers) => {
@@ -874,7 +877,7 @@ describe("TerminalView", () => {
     await waitFor(() => expect(streams).toHaveLength(1));
     await act(async () => {
       streams[0]!.handlers.onOutput(new TextEncoder().encode("built\r\n"));
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, outputWrittenMs));
     });
 
     rerender(<TerminalView session={{ ...session, title: "build" }} api={api} />);

@@ -1,4 +1,5 @@
 import { expect, openApplication, openSection, test } from "./support/environment";
+import { waitForStillScreen } from "./support/screen";
 
 const exited = {
   id: "manual-reconnect-fixture",
@@ -68,7 +69,7 @@ test("reconnects an exited SSH terminal in the same view", async ({ page, instal
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: `${visualDirectory}/sshc-v0.13.1-terminal-reconnect-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.waitForTimeout(400);
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${visualDirectory}/sshc-v0.13.1-terminal-reconnect-mobile.png`, fullPage: true });
   }
 

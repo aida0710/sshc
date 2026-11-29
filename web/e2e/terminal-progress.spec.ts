@@ -1,4 +1,5 @@
 import { expect, openApplication, openSection, test } from "./support/environment";
+import { waitForStillScreen } from "./support/screen";
 
 const connecting = {
   id: "proxy-jump-progress",
@@ -50,7 +51,7 @@ test("shows the current ProxyJump hop while SSH is authenticating", async ({ pag
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: `${visualDirectory}/sshc-terminal-progress-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.waitForTimeout(400);
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${visualDirectory}/sshc-terminal-progress-mobile.png`, fullPage: true });
   }
 });

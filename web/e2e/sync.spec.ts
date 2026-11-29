@@ -1,4 +1,5 @@
 import { pageAlert } from "./support/codeField";
+import { waitForStillScreen } from "./support/screen";
 import {
   changeDisplayLanguage,
   expect,
@@ -89,7 +90,7 @@ test("checks an existing destination and verifies its shared key before saving",
     const navigation = page.getByRole("button", { name: "Navigation" });
     if ((await navigation.getAttribute("aria-expanded")) === "true")
       await navigation.click();
-    await page.waitForTimeout(500);
+    await waitForStillScreen(page);
     await page
       .getByText("Existing sync data was found.")
       .scrollIntoViewIfNeeded();
@@ -364,7 +365,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
   ).toBeVisible();
   const visualDirectory = process.env.SSHC_VISUAL_DIR;
   if (visualDirectory !== undefined) {
-    await page.waitForTimeout(300);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${visualDirectory}/sync-desktop-en.png`,
       fullPage: true,
@@ -447,7 +448,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
     await page
       .getByRole("heading", { name: "Remote sync" })
       .scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${visualDirectory}/sshc-v0.16.1-sync-mobile.png`,
       fullPage: true,
@@ -703,7 +704,7 @@ test("reviews and accepts a diverged remote head on a receive-only machine", asy
   const navigation = page.getByRole("button", { name: "Navigation" });
   if ((await navigation.getAttribute("aria-expanded")) === "true")
     await navigation.click();
-  await page.waitForTimeout(300);
+  await waitForStillScreen(page);
   await expect(
     page.getByRole("button", { name: "Review current remote" }),
   ).toBeVisible();

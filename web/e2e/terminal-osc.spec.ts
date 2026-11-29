@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, openApplication, openSection, test, openLocalShell } from "./support/environment";
 import { drawnSpan, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 
+// spinnerPhaseOffsetMs は、2つ目のプログラムが1つ目より回る印の一回りの途中から始まるようにずらす時間である。
+const spinnerPhaseOffsetMs = 370;
+
 test("does not repeat an old clipboard request when reopening a terminal session", async ({ page, context, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -266,7 +269,7 @@ test("the rings of two working programs turn in step, whenever each began", asyn
     await page.keyboard.press("Enter");
     await expect(rings).toHaveCount(2 - row, { timeout: 15_000 });
     // The second program begins a part of a turn after the first.
-    await page.waitForTimeout(370);
+    await page.waitForTimeout(spinnerPhaseOffsetMs);
   }
 
   // Both angles are read in one step, so the rings have no time to turn between the two readings.

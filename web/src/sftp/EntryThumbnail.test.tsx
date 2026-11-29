@@ -14,8 +14,12 @@ function setVisible(element: Element, visible: boolean) {
   });
 }
 
+// settleDelayMs は、行が見えてからサムネイルを頼むまでの間（src/sftp/useEntryThumbnail.ts の thumbnailSettleMs、
+// 150ms）より長い時間である。見え直しても頼み直さないことを、この時間待ってから確かめる。
+const settleDelayMs = 200;
+
 async function waitOutTheSettleDelay() {
-  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(settleDelayMs); });
 }
 
 describe("EntryThumbnail", () => {
@@ -107,7 +111,7 @@ describe("EntryThumbnail", () => {
     await vi.waitFor(() => expect(container.querySelector("img")).not.toBeNull());
     setVisible(box(container), false);
     setVisible(box(container), true);
-    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    await new Promise((resolve) => { setTimeout(resolve, settleDelayMs); });
     expect(thumbnail).toHaveBeenCalledOnce();
   });
 

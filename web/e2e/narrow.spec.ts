@@ -6,6 +6,7 @@ import { answerNoVPNProfiles } from "./support/vpn";
 import { openKeyCreation } from "./support/keys";
 import { pressHeight } from "./support/touchTarget";
 import { codeField, codeFieldLines } from "./support/codeField";
+import { waitForStillScreen } from "./support/screen";
 
 
 const hosts = "Host alpha\n\tHostName 198.51.100.10\n\nHost bravo\n\tHostName 198.51.100.11\n";
@@ -103,7 +104,7 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await expect(browser.getByRole("region", { name: "home/eu group, 1 connections" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Connections browser");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-management-mobile-list.png`,
       fullPage: true,
@@ -117,7 +118,7 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await expectNoHorizontalOverflow(page, "Connection detail");
 
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-management-mobile-detail.png`,
       fullPage: true,
@@ -130,7 +131,7 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await expect(page.getByRole("button", { name: "Discard changes" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Advanced connection editor");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-editor-mobile-advanced.png`,
       fullPage: true,
@@ -143,7 +144,7 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   await expectNoHorizontalOverflow(page, "sshc connection editor");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.getByLabel("Remote text encoding").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-editor-mobile-sshc.png`,
       fullPage: true,

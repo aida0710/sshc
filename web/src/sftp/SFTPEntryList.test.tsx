@@ -6,6 +6,9 @@ import { SFTPEntryList } from "./SFTPEntryList";
 import type { SFTPEntryView } from "./sftpPanes";
 import { useSFTPEntryList } from "./useSFTPEntryList";
 
+// pastLongPressMs は、長押しとみなす時間（src/ui/useLongPress.ts、450ms）を過ぎるまで待つ時間である。
+const pastLongPressMs = 600;
+
 const entries: RemoteEntry[] = [
   { name: "project", path: "/home/edge/project", type: "directory", size: 0, mode: "0755", modifiedAt: "2026-09-01T07:00:00Z", revision: "project" },
   { name: "notes.txt", path: "/home/edge/notes.txt", type: "file", size: 12, mode: "0644", modifiedAt: "2026-09-01T07:00:00Z", revision: "notes" },
@@ -128,7 +131,7 @@ describe("SFTPEntryList", () => {
 
     fireEvent.pointerDown(notes, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10 });
     fireEvent.pointerMove(notes, { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 60 });
-    await new Promise((resolve) => { setTimeout(resolve, 600); });
+    await new Promise((resolve) => { setTimeout(resolve, pastLongPressMs); });
 
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
