@@ -721,6 +721,23 @@ test("keeps the run-target switcher usable while the panel is shown", async ({ p
   await expect(page.getByRole("button", { name: /^Choose the remote session engine \(now: localhost\)/ })).toBeVisible();
 });
 
+test("gives a long engine name the whole width of its row in the list, with the state under it", async ({ page, installation }) => {
+  const longName = "pelican-build-cluster-west-bastion";
+  await page.route("**/api/v1/engines", (route) => route.fulfill({ json: { engines: [{ alias: longName, connected: true }] } }));
+  await openApplication(page, installation);
+  await page.getByRole("button", { name: /^Choose the remote session engine/ }).click();
+  const choice = page.getByRole("list", { name: "Engines", exact: true }).getByRole("button", { name: new RegExp(`^${longName}`) });
+  // 乗せた行には［…］が名前の右端に重なるので、どの行にも乗せずに測る。
+  await page.mouse.move(0, 0);
+  const row = (await choice.boundingBox())!;
+  const name = (await choice.getByText(longName, { exact: true }).boundingBox())!;
+  const state = (await choice.getByText("Connected", { exact: true }).boundingBox())!;
+  // rowPadding は、行のボタンの左右の余白（px-2）。名前はそこまで伸びる。
+  const rowPadding = 8;
+  expect(name.x + name.width).toBeGreaterThanOrEqual(row.x + row.width - rowPadding - 1);
+  expect(state.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+});
+
 test("keeps the navigation reachable on a phone while the panel is shown", async ({ page, installation }) => {
   await stubRunTarget(page, { refusal: "unreachable" });
   await openApplication(page, installation);
