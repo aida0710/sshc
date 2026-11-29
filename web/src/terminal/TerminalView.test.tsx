@@ -10,6 +10,9 @@ import { mobileViewportQuery } from "../ui/useMediaQuery";
 
 // outputWrittenMs は、届いた出力をターミナルが書き終えるのを待つ時間である。
 const outputWrittenMs = 50;
+// flickMoveAfterMs は、指を置いてから動かすまでの時間である。払う速さは動いた距離をこの時間で割って出し
+// （touchScroll.ts）、100ms より間があくと払いとみなさないので、その手前に収める。
+const flickMoveAfterMs = 20;
 
 const streams: { handlers: StreamHandlers; stream: TerminalStream }[] = [];
 vi.mock("./stream", () => ({
@@ -236,7 +239,7 @@ describe("TerminalView", () => {
       const overlay = document.querySelector(".sshc-select-overlay")!;
       // 指を払って離すと、行は惰性で動き続ける。払う速さが決まるよう、指を動かす前に少し待つ。
       fireEvent.touchStart(overlay, { touches: [{ clientX: 20, clientY: 20 }] });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, flickMoveAfterMs));
       fireEvent.touchMove(overlay, { touches: [{ clientX: 20, clientY: 60 }] });
       fireEvent.touchEnd(overlay);
       expect(focus).not.toHaveBeenCalled();
