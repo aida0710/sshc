@@ -375,7 +375,7 @@ describe("SettingsPanel", () => {
     openTerminalTab(region, "Connection");
     const sessions = within(region).getByLabelText("Sessions open at once");
     expect(sessions).toBeDisabled();
-    expect(within(region).getByRole("status")).toHaveTextContent("Loading terminal settings");
+    expect(within(region).getByRole("status")).toHaveTextContent("Loading the settings…");
 
     resetSettingsForTests(settingsDocument({ presets: [{ id: "default", terminal: { maxSessions: 2 } }] }));
     await waitFor(() => expect(sessions).toBeEnabled());
@@ -389,9 +389,27 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
     const region = screen.getByRole("region", { name: "Terminal" });
-    expect(within(region).getByText("Terminal settings could not be loaded. They cannot be saved until they load.")).toBeVisible();
+    expect(within(region).getByRole("alert")).toHaveTextContent("Settings could not be loaded. They cannot be saved until they load.");
     openTerminalTab(region, "Connection");
     expect(within(region).getByLabelText("Sessions open at once")).toBeDisabled();
+  });
+
+  it("says the Vault auto-lock could not be read instead of loading for ever, and reads it again on Try again", async () => {
+    const user = userEvent.setup();
+    resetSettingsForTests();
+    const read = vi.mocked(apiClient.read).getMockImplementation();
+    vi.mocked(apiClient.read).mockRejectedValue(new Error("engine restarting"));
+    await refreshSettings();
+    render(<SettingsPanel api={buildApi()} page="Vault" />);
+
+    const region = screen.getByRole("region", { name: "Vault auto-lock" });
+    expect(within(region).queryByText("Loading the settings…")).toBeNull();
+    expect(within(region).getByRole("alert")).toHaveTextContent("Settings could not be loaded.");
+
+    vi.mocked(apiClient.read).mockImplementation(read!);
+    await user.click(within(region).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(within(region).getByLabelText("Vault auto-lock")).toBeEnabled());
+    expect(within(region).queryByRole("alert")).toBeNull();
   });
 
   it("saves the starting directory as it was written", async () => {

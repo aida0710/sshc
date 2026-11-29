@@ -1,9 +1,8 @@
+import { SettingsLoadState } from "./SettingsLoadState";
 import { useTranslate } from "../i18n/context";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField } from "../ui/form";
 import { PageSection } from "../ui/page";
-import { PanelState } from "../ui/PanelState";
-import { Notice } from "../ui/surface";
 import { defaultLargeFileChunkBytes, defaultLargeFileParallelism, defaultLargeFileThreshold, defaultTransferConcurrency } from "../sftp/transferDefaults";
 import { TransferSettingsForm, type PresetTransferSettings } from "../sftp/TransferSettingsForm";
 import { presetInterfaceOf } from "./presetInterface";
@@ -32,7 +31,7 @@ function storedTransferSettings(settings: PresetTransferSettings): SettingsPrese
 // soon as it reaches them.
 export function SFTPSettingsSection({ presetId, showHeading }: { presetId: string; showHeading: boolean }) {
   const t = useTranslate();
-  const { document, loadFailed, editPreset } = useSettingsDraft();
+  const { document, editPreset } = useSettingsDraft();
   const editInterface = usePresetInterfaceEdit(presetId);
   const preset = document?.presets.find((candidate) => candidate.id === presetId);
   const settings: PresetTransferSettings = { ...defaultTransferSettings, ...preset?.fileTransfers };
@@ -47,7 +46,7 @@ export function SFTPSettingsSection({ presetId, showHeading }: { presetId: strin
   return (
     <SettingsSection id="settings-sftp" label={t("sftp.settingsHeading")} icon="files" showHeading={showHeading}>
       {document === null
-        ? (loadFailed ? <Notice tone="danger">{t("sftp.settingsLoadFailed")}</Notice> : <PanelState tone="loading" title={t("sftp.settingsLoading")} />)
+        ? <SettingsLoadState />
         : (
           <div className="flex flex-col gap-3.5 md:gap-5">
             <PageSection heading={t("sftp.settingsListHeading")}>
