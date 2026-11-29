@@ -136,6 +136,8 @@ func screenSnapshotCases(t *testing.T) []screenSnapshotFixture {
 			strings.Repeat("a", 20)+"\x1b[?1047h", "w"),
 		snapshotFixture(t, "mode 1049 reset on the normal screen restores the saved cursor", 20, 3,
 			"ab\x1b7cd", "\x1b[?1049lX"),
+		snapshotFixture(t, "a wide character that fills the last two columns waits to wrap in origin mode", 40, 4,
+			"\x1b[?6h\x1b[2;4r\x1b[1;1H"+strings.Repeat("a", 38)+"日", "x"),
 		snapshotFixture(t, "setting origin mode moves the cursor to the top of the scroll region", 20, 3,
 			"ab\x1b[2;3r\x1b[1;2H\x1b[?6h", "X"),
 		snapshotFixture(t, "resetting origin mode moves the cursor to the top left", 20, 3,
