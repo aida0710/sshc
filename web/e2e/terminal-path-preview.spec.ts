@@ -473,7 +473,8 @@ test("zooms an image with the zoom bar, the wheel and a double-click, and moves 
 
 // A short WebM made by the browser itself, so the test needs no video file in the repository.
 async function recordedWebM(page: Page): Promise<Buffer> {
-  const base64 = await page.evaluate(async () => {
+  // page.evaluate の関数はブラウザの中で動き、このファイルの定数を見ない。フレームの長さは引数で渡す。
+  const base64 = await page.evaluate(async (frameMs) => {
     const canvas = document.createElement("canvas");
     canvas.width = 160;
     canvas.height = 90;
@@ -486,7 +487,7 @@ async function recordedWebM(page: Page): Promise<Buffer> {
     for (let frame = 0; frame < 15; frame += 1) {
       context.fillStyle = frame % 2 === 0 ? "#d03030" : "#3060d0";
       context.fillRect(0, 0, 160, 90);
-      await new Promise((resolve) => setTimeout(resolve, recordedFrameMs));
+      await new Promise((resolve) => setTimeout(resolve, frameMs));
     }
     recorder.stop();
     await stopped;
@@ -494,7 +495,7 @@ async function recordedWebM(page: Page): Promise<Buffer> {
     let text = "";
     for (const byte of bytes) text += String.fromCharCode(byte);
     return btoa(text);
-  });
+  }, recordedFrameMs);
   return Buffer.from(base64, "base64");
 }
 
