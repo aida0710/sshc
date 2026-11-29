@@ -72,6 +72,17 @@ lost and the output that follows lands on another row. xterm.js brings rows
 back from its scrollback when the screen grows again; the emulator keeps none,
 so it adds empty rows at the bottom.
 
+A narrower `Resize` of the emulator for the session log wraps the main
+screen's rows that no longer fit onto rows below, as xterm.js does
+(`sshc_narrowing.go`), so that a line that was on the screen reaches the log
+whole; upstream cuts the rows at the new right edge. Like xterm.js it first
+joins rows that wrapped at the right edge, and leaves the rows of the cursor's
+line as they are, for the program to draw again. The emulator does not keep
+which rows wrapped, so it takes a row with a character in its last column,
+followed by a row with a character, as one that wrapped. The rows it adds push
+off the empty rows below the cursor first, then scroll the rows above off the
+top. The emulator for a snapshot still cuts the rows, as upstream does.
+
 `sshc_pending_wrap.go` ends the wait to wrap after the last column on IL, DL,
 RI, DECRC, SCORC (CSI u, which upstream does not take: the cursor is not
 restored), `?1048l` and `?1049l`, and `shiftCells` ends it on ICH and DCH, as

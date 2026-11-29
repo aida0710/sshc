@@ -195,6 +195,9 @@ func marginsOnScreen(params ansi.Params, size int) (first, past int, valid bool)
 // shown, so a program that left the alternate screen or restored its cursor after the terminal got smaller would write
 // below the last row, which panics.
 func (e *SnapshotEmulator) Resize(width, height int) {
+	if e.leavingLines {
+		e.wrapMainRowsAgainForNarrowing(width)
+	}
 	e.scrollRowsOffToKeepTheCursorRow(height)
 	e.Emulator.Resize(width, height)
 	for index := range e.scrs {

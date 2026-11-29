@@ -320,6 +320,17 @@ func TestASecretOnTheBottomRowsIsHiddenWholeAfterTheTerminalIsMadeShorter(t *tes
 	checkLogLines(t, got, []string{"one", "two", prefix + "[secret]", "[secret]"})
 }
 
+// 値を映した行のあとでターミナルを狭めても、値は欠けずにログに入り、伏せられる。xterm.js は入りきらない行を
+// 下の行へ折り返し直すので、ログもそうする。
+func TestASecretOnTheScreenIsHiddenWholeAfterTheTerminalIsMadeNarrower(t *testing.T) {
+	const prefix, secret = "$ unlock --phrase=", "pelican-dunlin-鍵-r10"
+	checkBothWaysOffTheScreen(t, "the terminal is made narrower", func(log *Log) {
+		log.Hide([]string{secret})
+		log.Write([]byte(prefix + secret + "\r\n"))
+		log.Resize(terminal.Size{Cols: 30, Rows: 3})
+	}, []string{prefix + "[secret]", "[secret]"})
+}
+
 // 画面を狭めて全角の字の右半分が新しい右端の外に出ても、ログはその字を書く。字はプログラムが書いたものである。
 func TestAWideCharacterCutByANarrowerTerminalStaysInTheLog(t *testing.T) {
 	const line = "$ echo pelican dunlin 鍵"
