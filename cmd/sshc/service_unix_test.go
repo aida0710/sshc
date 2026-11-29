@@ -150,6 +150,6 @@ func TestServiceReadinessDoesNotSendTheSecretToAnUnprovenEngine(t *testing.T) {
 	}
 }
 
-func (manager *fakeRestartableService) restartDefinition(context.Context) serviceRestartDefinition {
-	return manager.definitionFile()
+func (service *fakeRestartableService) restartDefinition(context.Context) serviceRestartDefinition {
+	return service.definitionFile()
 }
