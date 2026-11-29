@@ -9,6 +9,10 @@ package vt
 // 通常の画面のカーソルを入ったときのままにする。?47 は扱わない。
 //
 // 原点モードを切り替えると、xterm.js はカーソルを原点へ動かす。上流は動かさない。
+//
+// xterm.js は、左右の余白のモード（DECLRMM、?69）を持たない。上流はこのモードの間、CSI Pl ; Pr s を左右の余白の
+// 設定（DECSLRM）として受け、カーソルを左上へ動かす。ここでモードを受けなければ、同じシーケンスは xterm.js と同じに
+// カーソルの保存（SCOSC）になる。
 
 import "github.com/charmbracelet/x/ansi"
 
@@ -16,12 +20,13 @@ import "github.com/charmbracelet/x/ansi"
 const (
 	modeOrigin              = 6
 	modeAlternateScreen47   = 47
+	modeLeftRightMargins    = 69
 	modeAlternateScreen1047 = 1047
 	modeAlternateScreen1049 = 1049
 )
 
 // switchScreensAsXtermJSDoes は、DEC のモードの設定（CSI ? Pm h）とリセット（CSI ? Pm l）のうち、画面の切り替えと
-// 原点モードを扱う。ほかのモードは、1つずつ上流の処理に回す。
+// 原点モードを扱い、左右の余白のモードを受けない。ほかのモードは、1つずつ上流の処理に回す。
 func (e *SnapshotEmulator) switchScreensAsXtermJSDoes() {
 	for final, set := range map[byte]bool{'h': true, 'l': false} {
 		e.RegisterCsiHandler(ansi.Command('?', 0, final), func(params ansi.Params) bool {
@@ -32,6 +37,7 @@ func (e *SnapshotEmulator) switchScreensAsXtermJSDoes() {
 				case modeOrigin:
 					e.handleMode(ansi.Params{param}, set, false)
 					e.setCursorPosition(0, 0)
+				case modeLeftRightMargins:
 				default:
 					e.handleMode(ansi.Params{param}, set, false)
 				}

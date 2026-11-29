@@ -432,6 +432,22 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haxxxbcd\u001b[4h\u001b[1;5H"
   },
   {
+    "name": "the sequence for left and right margins saves the cursor",
+    "cols": 20,
+    "rows": 3,
+    "output": "abc\u001b[?69h\u001b[3;8sX\u001b[2;1H\u001b[uY",
+    "tail": "X\u001b[2;1H\u001b[uY",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Habc\u001b[1;4H\u001b[m\u001b7\u001b[m\u001b[1;4H"
+  },
+  {
+    "name": "a carriage return goes to the first column with the left and right margin mode on",
+    "cols": 20,
+    "rows": 3,
+    "output": "\u001b[?69h\u001b[3;8s\u001b[1;5Hab\rX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H    ab\u001b[H"
+  },
+  {
     "name": "blanks printed in reverse video with a background keep the reverse video",
     "cols": 20,
     "rows": 3,

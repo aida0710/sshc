@@ -39,3 +39,29 @@ func TestNELMovesToTheStartOfTheNextRow(t *testing.T) {
 		})
 	}
 }
+
+// xterm.js は、左右の余白（DECLRMM の ?69 と DECSLRM）を持たない。?69h は何もせず、CSI Pl ; Pr s はカーソルの保存
+// （SCOSC）である。上流は余白を置いてカーソルを左上へ動かし、CR や行の字のずらし方も余白に合わせるので、ブラウザと
+// 違う画面になる。
+func TestLeftAndRightMarginsAreNotSet(t *testing.T) {
+	for name, test := range map[string]struct {
+		output string
+		want   shownScreen
+	}{
+		"the sequence that would set them leaves the cursor where it is": {
+			output: "abc\x1b[?69h\x1b[3;8sX", want: shownScreen{rows: []string{"abcX", ""}, cursorX: 4},
+		},
+		"the sequence that would set them saves the cursor": {
+			output: "abc\x1b[?69h\x1b[3;8sX\x1b[2;1H\x1b[uY", want: shownScreen{rows: []string{"abcY", ""}, cursorX: 4},
+		},
+		"a carriage return goes to the first column": {
+			output: "\x1b[?69h\x1b[3;8s\x1b[1;5Hab\rX", want: shownScreen{rows: []string{"X   ab", ""}, cursorX: 1},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(10, 2)
+			writeAll(t, e, test.output)
+			checkScreen(t, e, test.want)
+		})
+	}
+}

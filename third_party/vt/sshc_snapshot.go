@@ -152,23 +152,13 @@ func (e *SnapshotEmulator) scrollUpAtBottom() bool {
 	return true
 }
 
-// keepScrollRegionOnScreen takes DECSTBM and DECSLRM with the far margin held to the screen, as xterm and xterm.js do.
+// keepScrollRegionOnScreen takes DECSTBM with the bottom margin held to the screen, as xterm and xterm.js do.
 // The upstream emulator takes it as sent: a line feed then moves the cursor below the last row, and writing there
 // panics. A program sends one, for instance, in what it drew for a taller terminal while its terminal was made smaller.
 func (e *SnapshotEmulator) keepScrollRegionOnScreen() {
 	e.RegisterCsiHandler('r', func(params ansi.Params) bool {
 		if top, bottom, valid := marginsOnScreen(params, e.Height()); valid {
 			e.scr.setVerticalMargins(top, bottom)
-			e.setCursorPosition(0, 0)
-		}
-		return true
-	})
-	e.RegisterCsiHandler('s', func(params ansi.Params) bool {
-		if !e.isModeSet(ansi.ModeLeftRightMargin) {
-			return false // SCOSC, not DECSLRM.
-		}
-		if left, right, valid := marginsOnScreen(params, e.Width()); valid {
-			e.scr.setHorizontalMargins(left, right)
 			e.setCursorPosition(0, 0)
 		}
 		return true

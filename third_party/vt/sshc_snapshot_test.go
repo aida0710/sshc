@@ -92,12 +92,12 @@ func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
 	}
 }
 
-// 幅1の字だけなら、ICH・DCH（sshc_wide_edge.go）も上流と同じ画面にする。左右の余白（DECSLRM）、背景色のペン、
-// 代替画面、折り返しの切り替え、REP、ECH と混ぜる。右端で折り返しを待つ間の ICH・DCH・IL・DL・RI・カーソルの復元は、
+// 幅1の字だけなら、ICH・DCH（sshc_wide_edge.go）も上流と同じ画面にする。背景色のペン、代替画面、折り返しの
+// 切り替え、REP、ECH と混ぜる。右端で折り返しを待つ間の ICH・DCH・IL・DL・RI・カーソルの復元は、
 // xterm.js にそろえて上流と違う（sshc_pending_wrap_test.go）ので、どれもカーソルを動かしてから送る。上下の余白の外の
 // ICH・DCH も、xterm.js にそろえて上流と違う（sshc_wide_edge_test.go）ので、上下の余白は置かない。画面の切り替えでの
 // カーソルの引き継ぎと代替画面の背景色も違う（sshc_screens_test.go）ので、?1049h の前にペンを戻し、?1049h と ?1049l の
-// あとでカーソルとペンを置き直す。上流は余白が画面の外だと panic するので、左右の余白は画面の中に置く。
+// あとでカーソルとペンを置き直す。左右の余白も、xterm.js にそろえて受けない（sshc_missing_controls_test.go）ので、置かない。
 func TestTheSnapshotEmulatorShiftsNarrowCharactersAsTheUpstreamOneDoes(t *testing.T) {
 	const width, height = 30, 12
 	// 1桁目と最後の桁も選ぶ。ICH・DCH は、そこで余白や行の端に接する。
@@ -116,11 +116,6 @@ func TestTheSnapshotEmulatorShiftsNarrowCharactersAsTheUpstreamOneDoes(t *testin
 		func(r *rand.Rand) string { return moveCursor(r) + "\x1bM" },
 		func(*rand.Rand) string { return "\x1b7" },
 		func(r *rand.Rand) string { return moveCursor(r) + "\x1b8" },
-		func(*rand.Rand) string { return "\x1b[?69h" },
-		func(*rand.Rand) string { return "\x1b[?69l" },
-		func(r *rand.Rand) string {
-			return fmt.Sprintf("\x1b[%d;%ds", 1+r.IntN(width/2), width/2+1+r.IntN(width/2))
-		},
 		func(r *rand.Rand) string { return "\x1b[0m\x1b[?1049h" + moveCursor(r) },
 		func(r *rand.Rand) string { return moveCursor(r) + "\x1b[?1049l\x1b[0m" + moveCursor(r) },
 		func(*rand.Rand) string { return "\x1b[?7l" },
@@ -211,9 +206,6 @@ func TestOutputThatPointsOffTheScreenStaysOnIt(t *testing.T) {
 		},
 		"a scroll region past the bottom, then inserted lines": {
 			before: "\x1b[1;30r\x1b[24;1H\x1b[3Lhello",
-		},
-		"margins past the right, then inserted lines": {
-			before: "\x1b[?69h\x1b[1;90s\x1b[1;1H\x1b[3Lhello",
 		},
 		"leaving the alternate screen after the terminal got smaller": {
 			before: "\x1b[24;1Hhello\x1b[?1049h",

@@ -87,7 +87,10 @@ screen's cursor; `?1049l` restores the saved cursor on the normal screen too;
 setting or resetting origin mode moves the cursor to the origin. Upstream moves
 the cursor to the top left on entering, clears in the default background,
 gives the normal screen the cursor it had on leaving, does not take 47, and
-leaves the cursor where it is on origin mode.
+leaves the cursor where it is on origin mode. It also leaves out the left and
+right margin mode (69), which xterm.js does not have: the sequence that would
+set the margins (CSI Pl ; Pr s) then saves the cursor, as in xterm.js. Upstream
+sets the margins and moves the cursor to the top left.
 
 `sshc_missing_controls.go` takes SCORC (CSI u), which restores the cursor as
 DECRC does, and NEL (ESC E and the C1 control), neither of which upstream
