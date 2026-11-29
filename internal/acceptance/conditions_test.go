@@ -175,7 +175,7 @@ func completionConditions() []completionCondition {
 				{proofGoTest, "TestEveryGuardedRouteRefusesAMissingWrongOrExpiredToken"},
 				{proofGoTest, "TestNoResponseCarriesASecretItIsNotEntitledTo"},
 			},
-			Manual: []proof{{proofManual, "M3. 実 ssh-agent"}},
+			Manual: []proof{{proofManual, "M3. 実ssh-agent"}},
 			Gap: "鍵の生成、隔離、agent への登録と、応答にシークレットを載せないことは go test で CI が確かめる。" +
 				"agent への登録はプロセス内の keyring と本物のプロトコルでやり取りするので、やり取りの形式もここで証明される。" +
 				"生成した鍵を画面の一覧に出し、明示の確認のあとにだけ秘密鍵を表示する（reveal）ことは、e2e だけが証明する。" +
@@ -231,7 +231,7 @@ func completionConditions() []completionCondition {
 			},
 			Manual: []proof{
 				{proofManual, "M1. 実際の接続先への接続テスト"},
-				{proofManual, "M2. 実 `authorized_keys` への公開鍵登録"},
+				{proofManual, "M2. 実`authorized_keys`への公開鍵登録"},
 			},
 			Gap: "SSH はプロセス内で通信するので、internal/sshclient は 127.0.0.1 に立てたサーバーと" +
 				"本物のハンドシェイクを行い、認証・転送・ホスト鍵・リモート実行を端から端まで見る。" +
@@ -312,7 +312,7 @@ func completionConditions() []completionCondition {
 				{proofGoTest, "TestNoLogLineCarriesASecret"},
 				{proofGoTest, "TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM"},
 			},
-			Manual: []proof{{proofManual, "M5. 実 `~/.ssh` での読み取り専用リハーサル"}},
+			Manual: []proof{{proofManual, "M5. 実`~/.ssh`での読み取り専用リハーサル"}},
 			Gap: "no automated check forbids a future test from reading the real home: " +
 				"the rule is enforced by review and by the fact that nothing under " +
 				"internal/ may read $HOME. That a realistic personal configuration " +

@@ -71,6 +71,19 @@ function subscribeShown(listener: () => void) {
   };
 }
 
+function subscribeShownSwitch(listener: () => void) {
+  shownListeners.add(listener);
+  return () => {
+    shownListeners.delete(listener);
+  };
+}
+
+// useShownRunTarget は、画面が描いているエンジン（null はこのマシン）である。Android のアプリが、「このマシン」を
+// 電話のことと言い換えてよいかを決めるのに使う。
+export function useShownRunTarget(): string | null {
+  return useSyncExternalStore(subscribeShownSwitch, () => shownRunTarget);
+}
+
 // showSettingsOf は、画面が描く設定を、runTarget のエンジンのもの（null はこのマシン）にする。読むのは
 // useSettingsSync が行う。書きかけの変更は、始めたときのエンジンへ送る。
 export function showSettingsOf(runTarget: string | null): void {

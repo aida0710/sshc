@@ -411,7 +411,7 @@ const (
 	MinBrowserScrollbackLines     = 1000
 	MaxBrowserScrollbackLines     = 100000
 	DefaultBrowserScrollbackLines = 5000
-	// 裏に残すターミナルの数の範囲と既定。1つごとにブラウザのスクロールバックを
+	// バックグラウンドで保持するターミナルの数の範囲と既定。1つごとにブラウザのスクロールバックを
 	// メモリに持つ（5,000 行で数 MB）。
 	MinRetainedTerminals     = 1
 	MaxRetainedTerminals     = 99

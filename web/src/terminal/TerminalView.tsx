@@ -481,7 +481,7 @@ export function TerminalView({
     assembled.current?.linkUnderlines.refresh();
   }, [everyLinkUnderlined, allowWindowsPaths]);
 
-  // コマンドの印は、その設定とテーマの色に従う。
+  // コマンドのマーカーは、その設定とテーマの色に従う。
   const { pointed: pointedCommand, close: closeCommandCard } = commandCard;
   useEffect(() => {
     assembled.current?.commandDisplay.refresh();

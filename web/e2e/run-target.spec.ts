@@ -775,7 +775,7 @@ test("selects a newly added engine and shows it is incompatible in the terminal 
 });
 
 // 足せなかった理由はサイドバーの一番下に出て、どの画面でも見えたまま次の操作まで残る。接続先で打つコマンドは
-// ［直し方］に畳んである。［もう一度試す］で同じ接続先にもう一度頼み、［×］で消せる。
+// ［直し方］に畳んである。［再試行］で同じ接続先にもう一度頼み、［×］で消せる。
 test("says why an engine could not be added in the sidebar, with the fix folded, a retry and a way to hide it", async ({ page, installation }) => {
   await stubRunTarget(page, { added: false });
   let additions = 0;

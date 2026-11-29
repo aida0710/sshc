@@ -94,7 +94,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 | file download | 対応 | revision固定、Range resume | 維持 |
 | folder download | 対応 | symlinkを追わないZIP | ZIP resumeは未対応 |
 | upload/download後にsourceを削除（move transfer） | 未対応 | copy transferのみ | 完了確認後だけsource削除するjobとして追加 |
-| symlinkの転送 | 部分 | CLIのput／getはリンク先として転送し、フォルダへのリンクは中身ごと送る。壊れたリンクは飛ばす。Webのhost間copy／engine diskとの転送はリンクを対象外にする | Webの転送でも最上位のリンクだけ辿るかを判断 |
+| symlinkの転送 | 部分 | CLIのput／getはリンク先として転送し、フォルダへのリンクは中身ごと送る。壊れたリンクはスキップする。Webのhost間copy／engine diskとの転送はリンクを対象外にする | Webの転送でも最上位のリンクだけ辿るかを判断 |
 | remote内copy／duplicate | 対応 | 2ペイン間のcopyに加え、現在directoryで名前を指定した複製に対応 | 維持 |
 | remote内move to | 対応 | rename、2ペイン間のmove、絶対pathを指定した複数項目のmoveに対応 | directory pickerは必要性に応じて追加 |
 | rename | 対応 | 単一選択 | 維持 |

@@ -9,7 +9,7 @@
   margin-inline: auto;
 }
 
-/* Mermaidは本文の外で文字の大きさを測るので、.vp-doc pの余白と行の高さが効くと文字が切れる。 */
+/* Mermaidは本文の外でフォントサイズを測るので、.vp-doc pの余白と行の高さが効くと文字が切れる。 */
 .mermaid-diagram foreignObject p {
   margin: 0;
   line-height: 1.5;

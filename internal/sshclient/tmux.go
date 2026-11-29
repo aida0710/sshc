@@ -34,15 +34,15 @@ func (s *Session) openingInTmux(ctx context.Context, client *ssh.Client, target 
 	}
 	switch {
 	case target.RemoteCommand != "":
-		s.trace.announce("RemoteCommandがあるので、tmuxでは開きません。")
+		s.trace.announce("RemoteCommandが指定されているため、tmuxでは開きません。")
 		return target
 	case strings.EqualFold(target.RequestTTY, "no"):
-		s.trace.announce("RequestTTY noなので、tmuxでは開きません。")
+		s.trace.announce("RequestTTY noが指定されているため、tmuxでは開きません。")
 		return target
 	}
 	probe := tmuxProbe{ctx: ctx, client: client}
 	if !probe.installed() {
-		s.trace.announce("このサーバーにtmuxが見つからないので、通常のシェルで開きます。")
+		s.trace.announce("このサーバーにtmuxが見つからないため、通常のシェルで開きます。")
 		return target
 	}
 	if probe.sessionRunning(name) {

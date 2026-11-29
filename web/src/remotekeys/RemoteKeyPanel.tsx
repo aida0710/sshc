@@ -302,7 +302,7 @@ export function RemoteKeyPanel({
             </FieldRow>
           ) : null}
           <FieldRow label={t("rk.publicKeyLine")}>
-            {/* 文字の大きさは、control の大きさより後に効くよう sm: で付ける（狭い画面は index.css が16pxにする）。 */}
+            {/* フォントサイズは、control の大きさより後に効くよう sm: で付ける（狭い画面は index.css が16pxにする）。 */}
             <textarea
               value={publicKey}
               disabled={busy}

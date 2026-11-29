@@ -168,7 +168,7 @@
   --radius-card: 14px;
   /* スマホの入力欄（1行のとき両端が半円になる高さ44pxの半分）。 */
   --radius-composer: 22px;
-  /* 文字の大きさは、Tailwind の xs（12px）・sm（14px）・base（16px）・lg・xl・2xl と、ここの3つだけを使う。
+  /* フォントサイズは、Tailwind の xs（12px）・sm（14px）・base（16px）・lg・xl・2xl と、ここの3つだけを使う。
      0.5px 刻みや直書きの大きさを足さない（src/ui/fontSize.test.ts が検査する）。
      ここの3つは行の高さを持たない。行の高さは置く場所の leading-* か、親から受け継ぐ。 */
   /* 札、キーの印、数字の印。 */

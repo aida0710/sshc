@@ -35,6 +35,9 @@ const retiredTerms = new Map<string, string>([
   ["接続先名", "接続名"],
   ["この機械", "このマシン"],
   ["二段目", "二要素認証（順番の意味なら「2段目」）"],
+  ["文字の大きさ", "フォントサイズ"],
+  ["裏に残す", "バックグラウンドで保持する"],
+  ["コマンドの印", "コマンドのマーカー"],
 ]);
 
 type Wording = { text: string; location: string };
@@ -46,7 +49,8 @@ function linesOf(pages: JapanesePage[]): Wording[] {
 // Androidでだけ表示する文。androidCatalogue.tsが画面の文を差し替えたものと言い換えたもの。ja.tsと同じ文は、
 // 画面の文として読む。
 function androidOnlyJapanese(): Wording[] {
-  const android = androidCatalogue("ja");
+  // 電話の sshcエンジンを表示している間の文が、言い換えと差し替えを全部含む。
+  const android = androidCatalogue("ja", { showingThisDevice: true });
   return (Object.keys(ja) as MessageKey[])
     .filter((key) => android[key] !== ja[key])
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));

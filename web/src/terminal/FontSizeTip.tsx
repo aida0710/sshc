@@ -3,13 +3,13 @@ import type { FontSizeTip as FontSizeTipState } from "./useFontSizeTip";
 
 type Props = {
   tip: FontSizeTipState;
-  // size は今の文字の大きさ、settingsSize は設定が決めた大きさである（どちらも CSS ピクセル）。
+  // size は今のフォントサイズ、settingsSize は設定が決めた大きさである（どちらも CSS ピクセル）。
   size: number;
   settingsSize: number;
   onReset: () => void;
 };
 
-// FontSizeTip は、ターミナルの文字の大きさを変えた直後に、今の大きさと、設定の大きさへ戻すボタンを右上に出す。
+// FontSizeTip は、ターミナルのフォントサイズを変えた直後に、今の大きさと、設定の大きさへ戻すボタンを右上に出す。
 // 設定の大きさと同じなら、戻す先が無いのでボタンは出さない。
 export function FontSizeTip({ tip, size, settingsSize, onReset }: Props) {
   const t = useTranslate();

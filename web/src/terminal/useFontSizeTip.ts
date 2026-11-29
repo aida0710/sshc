@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// fontSizeTipVisibleMs は、文字の大きさのティップが、最後に大きさが変わってから出ている時間である。つまむ操作や
+// fontSizeTipVisibleMs は、フォントサイズのティップが、最後に大きさが変わってから出ている時間である。つまむ操作や
 // ホイールは続けて届くので、その間は出たままにし、止めてから「リセット」を押すのに足りる長さにしている。
 export const fontSizeTipVisibleMs = 3000;
 
@@ -13,7 +13,7 @@ export type FontSizeTip = {
   release: () => void;
 };
 
-// useFontSizeTip は、ターミナルの文字の大きさを変えた直後だけ出すティップの、出す・消すを持つ。
+// useFontSizeTip は、ターミナルのフォントサイズを変えた直後だけ出すティップの、出す・消すを持つ。
 export function useFontSizeTip(): FontSizeTip {
   const [shown, setShown] = useState(false);
   const timer = useRef<number | null>(null);
