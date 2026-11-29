@@ -40,6 +40,7 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -253,8 +254,8 @@ public final class MainActivity extends ComponentActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (!rememberOpenedNotification(intent) || webView == null) return;
-        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('sshc-android-notification-opened'));", null);
+        if (!rememberOpenedNotification(intent)) return;
+        dispatchWebEvent("sshc-android-notification-opened", null);
     }
 
     /**
@@ -562,17 +563,13 @@ public final class MainActivity extends ComponentActivity {
         synchronized (folderLock) {
             requestId = folderRequest;
         }
-        if (webView == null || requestId == null) return;
-        String script = "window.dispatchEvent(new CustomEvent('sshc-android-folder',{detail:{requestId:"
-                + JSONObject.quote(requestId) + ",status:" + JSONObject.quote(status) + "}}));";
-        webView.evaluateJavascript(script, null);
+        if (requestId == null) return;
+        dispatchWebEvent("sshc-android-folder", stringDetail("requestId", requestId, "status", status));
     }
 
     /** engine の origin の、選んだフォルダのファイルの URL にだけ答える。 */
     private WebResourceResponse chosenFolderFile(Uri url) {
-        Uri origin = engineOrigin;
-        if (origin == null || chosenFolder == null || !origin.getScheme().equals(url.getScheme())
-                || !origin.getHost().equals(url.getHost()) || origin.getPort() != url.getPort()) return null;
+        if (chosenFolder == null || !isEngineOrigin(url)) return null;
         return chosenFolder.open(url);
     }
 
@@ -599,10 +596,7 @@ public final class MainActivity extends ComponentActivity {
 
     /** 選択結果をrequest IDだけでWeb側へ返し、URI自体は公開しない。 */
     private void reportSaveDestination(String requestId, String status) {
-        if (webView == null) return;
-        String script = "window.dispatchEvent(new CustomEvent('sshc-android-save',{detail:{requestId:"
-                + JSONObject.quote(requestId) + ",status:" + JSONObject.quote(status) + "}}));";
-        webView.evaluateJavascript(script, null);
+        dispatchWebEvent("sshc-android-save", stringDetail("requestId", requestId, "status", status));
     }
 
     /**
@@ -611,10 +605,7 @@ public final class MainActivity extends ComponentActivity {
      */
     private String currentNotificationPermission() {
         boolean enabled = getSystemService(NotificationManager.class).areNotificationsEnabled();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-            return enabled ? "granted" : "denied";
-        }
+        if (!lacksNotificationPermission()) return enabled ? "granted" : "denied";
         boolean asked = getPreferences(Context.MODE_PRIVATE).getBoolean(NOTIFICATION_PERMISSION_ASKED, false);
         return asked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ? "denied" : "default";
     }
@@ -630,15 +621,17 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void reportNotificationPermission() {
-        if (webView == null) return;
-        String script = "window.dispatchEvent(new CustomEvent('sshc-android-notification-permission',{detail:{status:"
-                + JSONObject.quote(currentNotificationPermission()) + "}}));";
-        webView.evaluateJavascript(script, null);
+        dispatchWebEvent("sshc-android-notification-permission", stringDetail("status", currentNotificationPermission()));
+    }
+
+    /** Android 13 以降で、通知を出す権限をまだもらっていないか。12 以前は権限が無く、いつでも出せる。 */
+    private boolean lacksNotificationPermission() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED;
     }
 
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (lacksNotificationPermission()) {
             getPreferences(Context.MODE_PRIVATE).edit().putBoolean(NOTIFICATION_PERMISSION_ASKED, true).apply();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
         }
@@ -646,8 +639,7 @@ public final class MainActivity extends ComponentActivity {
 
     /** 転送の結果を通知する。通知の権限をまだ尋ねていなければ、先に尋ねる。 */
     private void showTransferNotification(String status) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (lacksNotificationPermission()) {
             if (getPreferences(Context.MODE_PRIVATE).getBoolean(NOTIFICATION_PERMISSION_ASKED, false)) return;
             pendingTransferStatus = status;
             requestNotificationPermission();
@@ -755,7 +747,34 @@ public final class MainActivity extends ComponentActivity {
         String corners = ScreenCorners.of(view);
         if (corners.equals(screenCorners)) return;
         screenCorners = corners;
-        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('sshc-android-screen-corners'));", null);
+        dispatchWebEvent("sshc-android-screen-corners", null);
+    }
+
+    /**
+     * Web 画面の window へ CustomEvent を送る。detail は JSON にして埋め込み、null なら detail を付けない。
+     * イベントごとに値をスクリプトの文字列へ継ぎ足すと、場所ごとに値の埋め込み方（エスケープ）が
+     * 変わりうるので、組み立てはここだけで行う。
+     */
+    private void dispatchWebEvent(String name, JSONObject detail) {
+        if (webView == null) return;
+        String init = detail == null ? "" : ",{detail:" + detail + "}";
+        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent(" + JSONObject.quote(name) + init + "));", null);
+    }
+
+    /**
+     * 文字列の値を並べた detail を作る。namesAndValues には名前と値を交互に並べる。org.json の put が
+     * 失敗するのは名前が null のときだけなので、失敗は呼び出しの誤りとして投げる。
+     */
+    private static JSONObject stringDetail(String... namesAndValues) {
+        JSONObject detail = new JSONObject();
+        try {
+            for (int index = 0; index + 1 < namesAndValues.length; index += 2) {
+                detail.put(namesAndValues[index], namesAndValues[index + 1]);
+            }
+        } catch (JSONException error) {
+            throw new IllegalArgumentException(error);
+        }
+        return detail;
     }
 
     /** WindowInsets の padding とページ背景色を適用するコンテナを作る。 */
