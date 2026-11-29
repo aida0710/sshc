@@ -21,11 +21,8 @@ var (
 	ErrRegionIncludeAlreadyPresent = errors.New("an existing Include already reaches the generated group files")
 )
 
-// 生成領域 planner が生成する Notice code である。
-const (
-	NoticeGroupIncludePresent = "group_include_already_present"
-	NoticeRegionDamaged       = "generated_region_damaged"
-)
+// NoticeRegionDamaged は、生成領域 planner が生成する Notice code である。
+const NoticeRegionDamaged = "generated_region_damaged"
 
 // RegionPlan は、生成領域を設置する編集を記述する。
 type RegionPlan struct {

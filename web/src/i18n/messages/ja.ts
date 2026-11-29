@@ -2287,8 +2287,6 @@ export const ja = {
     "このファイルは~/.sshの外にあります。表示のみで、書き込みは行いません。",
   "notice.orphan_metadata":
     "このsshc固有の設定に対応する接続先がありません。接続先を選んで関連付け直してください。",
-  "notice.group_cycle":
-    "このグループの親子関係が循環しているため、スキップしました。",
   "notice.group_member_missing":
     "このグループのメンバーに対応するHostブロックが設定にありません。",
   "refusal.directory_not_empty":
@@ -2309,6 +2307,9 @@ export const ja = {
   "notice.group_directory_missing":
     "このグループは宣言されていますが、フォルダがありません。フォルダを作成してファイルを配置するまで、設定は読み込まれません。",
   "notice.group_empty": "このグループは宣言されていますが、接続先がありません。",
+  "notice.group_directory_created": "グループのフォルダが無いため、作成します。",
+  "notice.directory_created": "フォルダを作成します。",
+  "notice.directory_removed": "フォルダを削除します。",
   "notice.generated_region_damaged":
     "~/.ssh/configにsshc生成ブロックの開始マーカーはありますが、終了マーカーがありません。sshcが生成した範囲を特定できないため、グループを保存できません。ブロック内のInclude行は現在も有効です。最後のInclude行の次に「# <<< sshc groups」を追加するか、生成ブロック全体を削除してからグループを保存し直してください。",
   "notice.explained_values_only":

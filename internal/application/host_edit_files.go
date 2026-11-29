@@ -18,6 +18,8 @@ var ErrInvalidHostSelection = errors.New("hosts must contain 1-256 distinct targ
 type hostEditFiles struct {
 	byPath map[string]*hostEditFile
 	order  []*hostEditFile
+	// plannedDirectories は、この保存が作るフォルダである。その中のファイルも書き込み先にできる。
+	plannedDirectories map[string]bool
 }
 
 type hostEditFile struct {
@@ -41,7 +43,7 @@ func (s *Service) loadHostEditFile(files *hostEditFiles, relative string, base *
 		}
 		return existing, nil
 	}
-	if _, err := s.workspace.ResolveForWrite(absolute); err != nil {
+	if _, err := s.workspace.ResolveForWriteUnder(absolute, files.plannedDirectories); err != nil {
 		return nil, err
 	}
 	disk, exists, err := s.readConfigurationFile(absolute)

@@ -14,6 +14,11 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 	if err != nil {
 		return planned{}, err
 	}
+	groupDirectory, err := s.destinationGroupDirectory(request.DestinationGroup)
+	if err != nil {
+		return planned{}, err
+	}
+	files.plannedDirectories = groupDirectory.plannedDirectories()
 	operation := "config." + string(request.Kind)
 	prepared := planned{
 		operation: operation, base: map[string][]byte{}, baseline: diagnosticBaseline(graph),
@@ -75,17 +80,7 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 	if err := s.appendHostRelocations(&prepared, relocations); err != nil {
 		return planned{}, err
 	}
-	if request.DestinationGroup != "" {
-		directory := GroupDirectory(request.DestinationGroup)
-		absolute, err := AbsolutePath(s.workspace.Root(), directory)
-		if err != nil {
-			return planned{}, err
-		}
-		prepared.directories = append(prepared.directories, absolute)
-		prepared.preview.Notices = appendNotice(prepared.preview.Notices, Notice{
-			Code: NoticeGroupDirectoryCreated, Path: directory, Detail: request.DestinationGroup,
-		})
-	}
+	groupDirectory.addTo(&prepared)
 	return prepared, nil
 }
 
