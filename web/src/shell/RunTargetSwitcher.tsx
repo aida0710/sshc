@@ -13,7 +13,7 @@ import { RemoteVaultUnlockDialog } from "./RemoteVaultUnlockDialog";
 import { HostPickerDialog } from "./HostPickerDialog";
 import { chooseRunTarget, runTargetChoices } from "./runTargetChoice";
 import { recentConnectionsApi } from "../api/recentConnections";
-import { ActionMenu, hideOnHoverAtPcSize, revealOnHoverAtPcSize, type ActionMenuItem } from "../ui/ActionMenu";
+import { ActionMenu, revealOnHoverAtPcSize, type ActionMenuItem } from "../ui/ActionMenu";
 import { arrowKeyFocusIndex } from "../ui/arrowKeyFocus";
 
 // リモートセッションに足す sshc エンジンは、このマシンの接続先から選ぶ。最近使ったものも、このマシンのものを出す。
@@ -139,18 +139,21 @@ export function RunTargetSwitcher({
           {...{ [choiceAttribute]: "" }}
           aria-current={chosen ? "true" : undefined}
           onClick={() => choose(alias)}
-          className="flex min-h-10 min-w-0 grow basis-0 items-center gap-2 px-2 text-left text-sm md:min-h-7"
+          className="flex min-h-10 min-w-0 grow basis-0 items-center gap-2 px-2 py-1 text-left md:min-h-7"
         >
           <LinkMark mark={chosen ? chosenMark(link) : alias === null || connected ? "live" : "idle"} />
-          <span title={name} className={`min-w-0 grow truncate font-mono ${chosen ? "font-semibold text-accent" : "text-ink"}`}>{name}</span>
-          {alias !== null && targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
-          {/* PC の大きさの画面で［…］を出している間は、状態の字を隠して場所を譲る。重ねると字が切れたように見える。 */}
-          <span className={`shrink-0 text-2xs ${chosen && link.phase === "refused" ? "text-danger" : "text-ink-faint"} ${
-            alias === null ? "" : menuFor === alias ? "desktop-layout:invisible" : hideOnHoverAtPcSize
-          }`}>{note}</span>
+          {/* サイドバーのセッションの行と同じく、接続名に1行目の幅を全部使わせ、状態の字は2行目に出す。
+              状態の字を名前の横に並べると、長い接続名がその字に押されて切れ、どの接続先か見分けにくい。 */}
+          <span className="min-w-0 grow">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span title={name} className={`min-w-0 truncate font-mono text-sm ${chosen ? "font-semibold text-accent" : "text-ink"}`}>{name}</span>
+              {alias !== null && targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
+            </span>
+            <span className={`block truncate text-2xs leading-[14px] ${chosen && link.phase === "refused" ? "text-danger" : "text-ink-faint"}`}>{note}</span>
+          </span>
         </button>
         {/* サイドバーのセッションの行と同じく、PC の大きさの画面では乗せた行（とキーボードで触れた行）にだけ［…］を出し、
-            行の右の状態の字の上に重ねる。スマホの組み方では行の中に常に出す。 */}
+            接続名の行の右端に重ねる。スマホの組み方では行の中に常に出す。 */}
         {alias === null ? null : (
           <div className={`flex shrink-0 items-center desktop-layout:absolute desktop-layout:right-1 desktop-layout:top-1 desktop-layout:rounded-md ${
             chosen ? "desktop-layout:bg-select-fill" : "desktop-layout:bg-hover"
