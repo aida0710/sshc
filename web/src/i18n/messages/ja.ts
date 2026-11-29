@@ -1139,7 +1139,7 @@ export const ja = {
   "terminal.rowProblem.refused": "接続を拒否されました",
   "terminal.rowProblem.timedOut": "応答がありません",
   "terminal.rowProblem.hostNotFound": "名前解決できません",
-  "terminal.rowProblem.noNetwork": "ネットワークがありません",
+  "terminal.rowProblem.noNetwork": "ネットワークに接続できません",
   "terminal.rowProblem.hostUnreachable": "接続先に到達できません",
   "terminal.rowProblem.closed": "接続先が切断しました",
   "terminal.rowProblem.hostKeyChanged": "ホスト鍵が変わりました",
@@ -1230,7 +1230,7 @@ export const ja = {
   "sftp.settingsListHeading": "一覧",
   "sftp.settingsThumbnailsRow": "サムネイル",
   "sftp.settingsThumbnails": "画像のサムネイルを出す",
-  "sftp.settingsThumbnailsHint": "画像を接続先から読んで作るので、モバイル回線では通信量が増えます。",
+  "sftp.settingsThumbnailsHint": "画像を接続先から読み込んで作成するため、モバイル回線では通信量が増えます。",
   "sftp.entryView": "一覧の表示形式",
   "sftp.entryViewList": "リスト",
   "sftp.entryViewGrid": "グリッド",
@@ -2257,7 +2257,7 @@ export const ja = {
   "history.fileVault": "Vault",
   "history.fileMachine": "マシンの設定",
   "history.backupRetention": "変更前のファイルは~/.ssh/sshc/backupsに残します。",
-  "history.backupRetentionMore": "新しい方から200件まで、かつ90日以内の変更の分を残し、それより古いものは自動で削除します。復元も新しい変更として履歴に残るので、同じ方法で取り消せます。",
+  "history.backupRetentionMore": "新しい方から200件まで、かつ90日以内の変更の分を残し、それより古いものは自動で削除します。復元も新しい変更として履歴に残るため、同じ方法で取り消せます。",
 
   "notice.complex_external_rule":
     "ワイルドカード、否定、Matchブロック、接続名の重複のいずれかが含まれるため、この値を単純な形式では編集できません。値の参照元を表示します。",
@@ -2810,7 +2810,7 @@ export const ja = {
   "diag.outcome.authenticationFailed": "認証テストに失敗しました。",
   "diag.directDialNotice": "この確認は接続先へ直接接続しました。ProxyJump、ProxyCommand、踏み台のファイアウォールは使っていないため、踏み台を経由しないと届かないホストはここで失敗します。",
   "diag.vpnRouteNotice":
-    "この接続先へはVPNを経由するので、直接は接続していません。このマシンから直接接続してもVPNのルートは通りません。VPNを経由した確認は、認証の確認で行えます。",
+    "この接続先へはVPNを経由するため、直接は接続していません。このマシンから直接接続してもVPNのルートは通りません。VPNを経由した確認は、認証の確認で行えます。",
   "diag.complexity.wildcardPattern": "このブロックはワイルドカードのパターンで一致しています。",
   "diag.complexity.negatedPattern": "このブロックは否定のパターン（!）で一部のホストを除外しています。",
   "diag.complexity.matchBlock": "Matchの条件は接続時に評価されるため、このブロックがここに表示した値を上書きする可能性があります。",

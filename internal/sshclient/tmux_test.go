@@ -98,7 +98,7 @@ func TestARemoteCommandInTheHostBlockIsNotReplacedByTmux(t *testing.T) {
 	process := openForTest(t, dialer, target)
 
 	seen := readUntil(t, process, "in-tmux")
-	if !strings.Contains(seen, "RemoteCommandがある") {
+	if !strings.Contains(seen, "RemoteCommandが指定されている") {
 		t.Errorf("the terminal does not say why: %q", seen)
 	}
 	if command := server.Command(); command != "htop" {
