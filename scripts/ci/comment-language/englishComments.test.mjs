@@ -60,6 +60,17 @@ describe("findEnglishComments", () => {
     ]);
   });
 
+  it("シェルスクリプトの # と HTML の <!-- --> のコメントも同じに見る", () => {
+    const shell = ["#!/bin/sh", "# Wait until the route is ready.", 'echo "$#"'].join("\n");
+    assert.deepEqual(flaggedLines(addedFile(shell, { path: "scripts/ci/route.sh", language: "hash" })), [
+      "scripts/ci/route.sh:2",
+    ]);
+    const markup = ["<!-- Shown while the engine is offline. -->", "<p>sshcエンジンにつながりません</p>"].join("\n");
+    assert.deepEqual(flaggedLines(addedFile(markup, { path: "web/public/offline.html", language: "markup" })), [
+      "web/public/offline.html:1",
+    ]);
+  });
+
   it("かなか漢字を含む行と、英単語が3つ並ばない行は通す", () => {
     const passing = [
       "// alias の session を返す",

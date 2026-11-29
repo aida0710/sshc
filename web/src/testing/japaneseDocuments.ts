@@ -9,6 +9,7 @@ const docsRoot = join(repositoryRoot, "docs");
 const readme = join(repositoryRoot, "README.md");
 const agentInstructions = join(repositoryRoot, "AGENTS.md");
 const androidJapaneseStrings = join(repositoryRoot, "android", "app", "src", "main", "res", "values-ja", "strings.xml");
+const offlinePage = join(repositoryRoot, "web", "public", "offline.html");
 
 export type JapanesePage = { path: string; lines: string[] };
 
@@ -58,6 +59,12 @@ export function japaneseRepositoryDocuments(): JapanesePage[] {
     .filter((entry) => !datedRecordName.test(entry.name) && entry.name !== termTableDocument)
     .map((entry) => readJapanesePage(join(docsRoot, entry.name)));
   return [japaneseReadme(), japaneseAgentInstructions(), ...docs];
+}
+
+// offlineJapanese は、sshcエンジンにつながらないときにブラウザが出す画面（web/public/offline.html）である。
+// 画面の文は i18n のカタログを通らないので、ファイルの行のまま読む。
+export function offlineJapanese(): JapanesePage {
+  return readJapanesePage(offlinePage);
 }
 
 export function androidJapaneseLabels(): string[] {
