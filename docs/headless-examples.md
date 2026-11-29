@@ -64,7 +64,7 @@ sshc vpn down tundra
 
 `vpn --json` は、ルートごとに `running`、`relaySocket`、`connections` に加えて、用意している最中は `phase`（`image`／`container`／`tunnel`／`approval`）、ルートがあるときは `tunnel`（インターフェース・アドレス・開始時刻）を返す。使えないマシンでは `available` が false になり、`unavailable`（`vpn_docker_missing`／`vpn_docker_not_running`）と docker の生の文の `detail` を返す。`vpn logs <名前> --json` は、engine がルートを用意した記録とコンテナの直近の出力を `lines` として返す。保存済みのシークレットは `[REDACTED]` に置き換わる。
 
-プロファイルを付けた接続は Terminal、SFTP、`sshc ssh <接続先>` のいずれからでも同じルートを通る。ルートを作れないマシンでは、素の回線へ落とさずに拒否する。ホストの `ssh`・`scp`・`git` から使う場合は、プロファイルを付けずに `ProxyCommand sshc vpn proxy tundra %h %p` を書く（`%h %p` は必須）。
+プロファイルを付けた接続は Terminal、SFTP、`sshc ssh <接続先>` のいずれからでも同じルートを通る。ルートを作れないマシンでは、素の回線へ切り替えずに拒否する。ホストの `ssh`・`scp`・`git` から使う場合は、プロファイルを付けずに `ProxyCommand sshc vpn proxy tundra %h %p` を書く（`%h %p` は必須）。
 
 `relaySocket` へ接続するクライアントは、1行目に接続先（`host:port\n`）を送り、engine が返す1行の JSON（`{}` なら接続できた、`{"code":…,"reason":…}` なら理由）を読んでから、バイト列を送る。
 

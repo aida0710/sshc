@@ -1308,7 +1308,7 @@ export const ja = {
   "terminal.touchModeTouchShort": "タッチ",
   "terminal.touchModeMouseShort": "マウス",
   "terminal.touchLinkUnderlinesLabel": "リンクにいつも下線を引く",
-  "terminal.touchLinkUnderlinesHint": "タッチで操作するとき、タップで開けるURLとパスにさし色の線を引きます。マウスで操作するときは、マウスを乗せたリンクにだけ引きます。",
+  "terminal.touchLinkUnderlinesHint": "タッチで操作するとき、タップで開けるURLとパスにさし色の線を引きます。マウスで操作するときは、マウスを重ねたリンクにだけ引きます。",
   "terminal.osc52Hint":
     "すべてのターミナルで、リモートのプログラムがOSC 52でクリップボードへ書き込むことを許可します",
   "terminal.osc52Enabled":
@@ -1499,7 +1499,7 @@ export const ja = {
   "terminal.statusLineLabel": "ステータス行を表示する",
   "terminal.statusLineHint": "プログラムがVT320のステータス行を出力したとき、ターミナルの下に1行で表示します。オフのときは、ステータス行の出力を画面に表示しません。",
   "terminal.commandMarksLabel": "コマンドのマーカーを表示する",
-  "terminal.commandMarksHint": "シェルがOSC 133を出力するとき、コマンドと出力の左に結果の色の線を表示します。線に乗せると、終了コードやかかった時間を表示します。",
+  "terminal.commandMarksHint": "シェルがOSC 133を出力するとき、コマンドと出力の左に結果の色の線を表示します。線にマウスを重ねると、終了コードやかかった時間を表示します。",
   "terminal.stickyCommandLabel": "さかのぼっている出力のコマンドを上に表示する",
   "terminal.stickyCommandHint": "長い出力をさかのぼっている間、そのコマンドと結果をターミナルの上に表示します。",
   "terminal.commandScrollbarMarksLabel": "スクロールバーにコマンドのマーカーを表示する",
