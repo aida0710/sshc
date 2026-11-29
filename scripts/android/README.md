@@ -21,7 +21,7 @@ WebViewのDevTools接続が必要なため、debuggableでないrelease APKは�
 
 今回の開発版は、Web UIをビルドした後に`make android-bind ANDROID_VERSION=0.33.2-mobile.1-dev`、Androidディレクトリで`./gradlew assembleDebug -PsshcVersionName=0.33.2-mobile.1`により生成できます。詳細は[スマホ操作レビュー](../../docs/mobile-ux-review.md)を参照してください。
 
-テスト用マスターパスワードは固定fixtureです。実データや利用者の認証情報は読みません。接続中の端末がAPI 36 Emulatorでなければ、誤って実機dataを消さないよう操作前に停止します。
+テスト用マスターパスワードは固定fixtureです。実データやユーザーの認証情報は読みません。接続中の端末がAPI 36 Emulatorでなければ、誤って実機dataを消さないよう操作前に停止します。
 
 ## runnerの対象選択を端末なしで検査する
 

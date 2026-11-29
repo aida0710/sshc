@@ -141,7 +141,7 @@ OpenSSHコンテナに対するプロトコル往復は`make integration`で自�
 
 CIではLinux PTYの仮想Serial routerとlocalhostの仮想Telnet serverを用い、build済み`sshc` processまでの疎通を確認します。以下はその代替ではなく、PTY／loopbackで再現できないUSB列挙、電気的通信条件、modem line、物理抜線、実Telnet実装差を確認する実機項目です。
 
-1. 検証用Serial deviceを接続し、`sshc serial`と`sshc serial --json`の双方へ同じdeviceが現れることを確認する。Linuxでは利用者がdeviceを開く権限も確認する。
+1. 検証用Serial deviceを接続し、`sshc serial`と`sshc serial --json`の双方へ同じdeviceが現れることを確認する。Linuxではユーザーがdeviceを開く権限も確認する。
 2. deviceに合うbaud、data bits、parity、stop bitsを指定して対話接続し、双方向に操作でき、`Ctrl+]`で直ちに切断して別processからdeviceを再度openできることを確認する。
 3. `sshc serial ... --non-interactive --expect ... --json -- <text>`を実行し、送信終端、受信transcript、matched、stepsCompleted、`bytesReceived`、終了code 0を確認する。一致しないpatternでは指定timeout後にcode 124となることを確認する。
 4. 応答しない検証endpointへ`--non-interactive --require-output --read-for 500ms --json`で送信し、終了code 1、`failure.kind`が`no_output`、`bytesReceived`が0になることを確認する。

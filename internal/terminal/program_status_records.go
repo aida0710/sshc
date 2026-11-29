@@ -79,7 +79,7 @@ func (r *programStatusRecords) hasLiveReport() bool {
 	return false
 }
 
-// programStatusUrgency は、状態を、利用者をどれだけ必要としているかで並べる。まだ何かに取り組んでいる
+// programStatusUrgency は、状態を、ユーザーをどれだけ必要としているかで並べる。まだ何かに取り組んでいる
 // プログラムは、その一部が終わっていても、働いているものとして出す。
 var programStatusUrgency = map[ProgramStatusState]int{
 	ProgramStatusIdle:    0,

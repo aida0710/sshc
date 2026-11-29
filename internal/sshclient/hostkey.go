@@ -25,9 +25,9 @@ var (
 	ErrHostKeyChanged = errors.New("the host key does not match the one in known_hosts")
 	// ErrHostKeyUnknown は、未知のホストを受け入れなかったことを報告する。
 	ErrHostKeyUnknown = errors.New("this host is not in known_hosts")
-	// ErrHostKeyDeclined は、未知のホストの鍵を、利用者が問いに no と答えて受け入れなかったことを
+	// ErrHostKeyDeclined は、未知のホストの鍵を、ユーザーが問いに no と答えて受け入れなかったことを
 	// 報告する。ErrHostKeyUnknown でもある（known_hosts に無いホストであることは変わらない）。画面は、
-	// 利用者が自分で断ったことを、確かめる手段の無い接続で断られたこと（対話で接続し直すよう勧める）と
+	// ユーザーが自分で断ったことを、確かめる手段の無い接続で断られたこと（対話で接続し直すよう勧める）と
 	// 分けて伝える。
 	ErrHostKeyDeclined = fmt.Errorf("%w; its host key was not trusted", ErrHostKeyUnknown)
 	// ErrHostKeyRevoked は、@revoked と印の付いた鍵を断る。
@@ -113,7 +113,7 @@ type HostKeys struct {
 // x/crypto は、接続中の鍵の再交換（rekey）のたびにも callback を呼ぶ。rekey では
 // known_hosts と照合し直さず、最初の鍵交換で受け入れた鍵と同じかだけを見る。
 // 読んだ行には、その接続で確認して受け入れた鍵が入っていない。照合し直すと、
-// rekey のたびにセッションの途中で同じ問いを出し、利用者の打鍵を答えとして読む。
+// rekey のたびにセッションの途中で同じ問いを出し、ユーザーの打鍵を答えとして読む。
 // 答えを待つ間に切られてつなぎ直すときも、同じ lookup を使うので同じ問いを出さない。
 type hostKeyLookup struct {
 	keys   HostKeys
@@ -128,7 +128,7 @@ type hostKeyLookup struct {
 	// firstKey は、最初の鍵交換で受け入れたホスト鍵（SSH の wire 形式）である。
 	// まだ受け入れていなければ nil。
 	firstKey []byte
-	// confirmedByPerson は、firstKey を利用者が問いに答えて受け入れたかである。答えを
+	// confirmedByPerson は、firstKey をユーザーが問いに答えて受け入れたかである。答えを
 	// 待つ間にサーバーが接続を切っていたら、つなぎ直す（Dialer.connectOne）。
 	confirmedByPerson bool
 }
@@ -338,7 +338,7 @@ func (h HostKeys) entriesFor(target Target) ([]hostEntry, error) {
 // RSA だけは、鍵の種類と署名アルゴリズムが一対一ではない。known_hosts は
 // ssh-rsa としか書かないが、それをそのまま名乗ると SHA-1 の署名だけを求める
 // ことになり、SHA-1 を断る今どきのサーバーとは接続できない。同じ鍵で名乗れる
-// SHA-2の二つをOpenSSHと同じ順で返す。SHA-1のssh-rsaは利用者が
+// SHA-2の二つをOpenSSHと同じ順で返す。SHA-1のssh-rsaはユーザーが
 // HostKeyAlgorithmsで明示した接続だけに限る。
 func signatureAlgorithms(keyType string) []string {
 	if keyType == ssh.KeyAlgoRSA {
@@ -366,7 +366,7 @@ func (lookup *hostKeyLookup) verify(key ssh.PublicKey, prompt Prompter) (hostKey
 	return verdict, err
 }
 
-// tookConfirmation は、利用者が答えて受け入れた鍵があるかを返し、その印を消す。つなぎ直すのを
+// tookConfirmation は、ユーザーが答えて受け入れた鍵があるかを返し、その印を消す。つなぎ直すのを
 // 1回だけにするためである。
 func (lookup *hostKeyLookup) tookConfirmation() bool {
 	lookup.mutex.Lock()
@@ -439,7 +439,7 @@ func (h HostKeys) accept(target Target, key ssh.PublicKey, offered string, promp
 	rememberedIn, err := h.remember(target, key, offered)
 	var outside *KnownHostsOutsideWorkspaceError
 	if errors.As(err, &outside) {
-		// 利用者がフィンガープリントを見て受け入れた。保存できなくても次の接続でまた尋ねるので、
+		// ユーザーがフィンガープリントを見て受け入れた。保存できなくても次の接続でまた尋ねるので、
 		// 別の鍵を確認なしに受け入れることにはならない。
 		return hostKeyConfirmed, "", nil
 	}
@@ -455,7 +455,7 @@ func (h HostKeys) remember(target Target, key ssh.PublicKey, offered string) (st
 		return "", nil
 	}
 	path := target.KnownHosts.User[0]
-	// /dev/null は、鍵を覚えないという利用者の指定である。OpenSSH も書いた鍵を捨てる。
+	// /dev/null は、鍵を覚えないというユーザーの指定である。OpenSSH も書いた鍵を捨てる。
 	if path == os.DevNull {
 		return "", nil
 	}

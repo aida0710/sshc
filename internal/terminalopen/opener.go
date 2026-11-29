@@ -40,8 +40,8 @@ type StartupSnippet struct {
 	Wait time.Duration
 	// Secrets は、Steps に入れたシークレットの値である（セッションのログに書かないため）。
 	Secrets []string
-	// Notice は、送らなかったことを利用者に知らせる 1 行である。割り当て直すなど、
-	// 利用者の操作で直せる理由のときだけ入れる。
+	// Notice は、送らなかったことをユーザーに知らせる 1 行である。割り当て直すなど、
+	// ユーザーの操作で直せる理由のときだけ入れる。
 	Notice string
 }
 
@@ -74,7 +74,7 @@ type Opener struct {
 	ShellProfiles func() []platform.ShellProfile
 	// DefaultShellProfile は、保存した既定の ID を返す。空ならこのマシンの既定である。
 	DefaultShellProfile func() string
-	// Environment は、セッションが継ぐ環境である。これは利用者が自分で行った
+	// Environment は、セッションが継ぐ環境である。これはユーザーが自分で行った
 	// であろう接続なので、検査が使う最小環境ではなくユーザー本人の環境を継ぐ。
 	Environment func() []string
 	// StartDirectory は、ローカルシェルが始まる場所を返す。nil ならこのプロセスの

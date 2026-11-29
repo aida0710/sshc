@@ -199,7 +199,7 @@ func TestTheInstallScriptReadsTheRunningEngineVersionFromJSON(t *testing.T) {
 	}
 }
 
-// 利用者が渡すSSHC_VERSIONは、URLに使う前にSemVerとして検査する。
+// ユーザーが渡すSSHC_VERSIONは、URLに使う前にSemVerとして検査する。
 func TestTheInstallScriptRejectsAVersionThatIsNotSemVer(t *testing.T) {
 	script := readInstallScript(t)
 	for _, required := range []string{"SSHC_VERSION is not a semantic version", "grep -Eq '^v(0|[1-9][0-9]*)"} {
@@ -255,7 +255,7 @@ func TestStartupScriptStartsTheForegroundEngineWithoutUpdatingSource(t *testing.
 var installScriptReceiptPattern = regexp.MustCompile(`(?m)^receipt="\$dir/([^"/]+)"$`)
 
 // アンインストールの手順は、install.shが配置先に残すreceiptの名前と、サービスの登録を先に消すコマンドを書く。
-// receiptの名前を変えて手順を直し忘れると、利用者は古い名前を探し、新しいreceiptを残したままにする。
+// receiptの名前を変えて手順を直し忘れると、ユーザーは古い名前を探し、新しいreceiptを残したままにする。
 func TestTheUninstallInstructionsNameWhatTheInstallersLeave(t *testing.T) {
 	match := installScriptReceiptPattern.FindStringSubmatch(readInstallScript(t))
 	if match == nil {

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// denyConfigRead は、いまの利用者から ~/.ssh/config の読み取りを取り上げる。
+// denyConfigRead は、いまのユーザーから ~/.ssh/config の読み取りを取り上げる。
 //
 // Unix ではファイルの mode がそのままアクセス制御なので、0000 がその最小の形で
 // ある。Windows には同じ意味の mode が無く、対になる tui_unreadable_windows_test.go

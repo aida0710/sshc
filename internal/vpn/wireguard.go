@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// wireguard backend。利用者の設定ファイル（wg-quick の形）で、userspace の wireguard-go の
+// wireguard backend。ユーザーの設定ファイル（wg-quick の形）で、userspace の wireguard-go の
 // トンネルを張る。
 //
-// 設定ファイルは鍵（PrivateKey と PresharedKey）を含むので、利用者が書いたとおりの本文を
+// 設定ファイルは鍵（PrivateKey と PresharedKey）を含むので、ユーザーが書いたとおりの本文を
 // そのまま Vault に置く（OpenVPN の .ovpn と同じ扱い）。一覧の表示には、設定ファイルの
 // Endpoint から取り出したサーバーを、シークレットでない設定として持つ。
 //
@@ -26,7 +26,7 @@ type WireGuardSettings struct {
 
 // WireGuardSecrets は、wireguard backend のシークレットである。
 type WireGuardSecrets struct {
-	// Config は、設定ファイルの中身（鍵を含む、利用者が書いたとおりの本文）である。
+	// Config は、設定ファイルの中身（鍵を含む、ユーザーが書いたとおりの本文）である。
 	Config string
 }
 
@@ -41,7 +41,7 @@ type wireGuardBackend struct{}
 func (wireGuardBackend) device() string { return "/dev/net/tun" }
 
 // capabilities は、使う権限だけを渡す。NET_ADMIN はトンネルとルートのため、NET_RAW は
-// iptables のため、DAC_OVERRIDE は、利用者のもの（0700）であるホストと共有する
+// iptables のため、DAC_OVERRIDE は、ユーザーのもの（0700）であるホストと共有する
 // ディレクトリへ、agent が status.json と failure.json を書くためである。中継のソケットは
 // engine がホスト側で作るので、所有者を変える CHOWN は要らない。既定で付いてくる残り
 // （MKNOD・SYS_CHROOT・SETUID など）も要らない。
@@ -168,7 +168,7 @@ type wireGuardDocument struct {
 
 // wgSetconfText は、wg setconf が読む本文を作る。
 //
-// 利用者の本文をそのまま渡さず、読み取った値から組み立て直す。wg-quick だけが読む項目
+// ユーザーの本文をそのまま渡さず、読み取った値から組み立て直す。wg-quick だけが読む項目
 // （Address、DNS、MTU、Table、SaveConfig）と注釈は、wg setconf が読めないので書かない。
 func wgSetconfText(config WireGuardConfig) string {
 	lines := []string{"[Interface]", "PrivateKey = " + string(config.PrivateKey.Value)}

@@ -62,7 +62,7 @@ type Resolution struct {
 // という判断がここにも当てはまる。
 //
 // 書かれていなければ、この解決器は IdentityFile を応答しない。接続に使う鍵を
-// 選ぶのは internal/sshclient であり、そちらは OpenSSH の探索順ではなく、利用者が
+// 選ぶのは internal/sshclient であり、そちらは OpenSSH の探索順ではなく、ユーザーが
 // 選んだ鍵と鍵の一覧を使う。
 
 // expandsTokens は、解決の時点でトークンを展開するキーワードと、そこで
@@ -268,7 +268,7 @@ func proxyDirectiveIgnored(keyword string, values Values) (bool, string) {
 // applyDefaults は、この解決器が既定値を持つ 3 つ（hostname、user、port）だけを埋める。
 //
 // 書かれていない他のキーワードには触れない。OpenSSH の既定値表を丸ごと持つのは、
-// バージョンごとに変わるものを追い続ける保守であり、利用者に何も返さない。
+// バージョンごとに変わるものを追い続ける保守であり、ユーザーに何も返さない。
 func applyDefaults(values *Values, alias string, facts LocalFacts) {
 	fill := func(keyword string, candidates ...string) {
 		if len(values.Entries[keyword]) > 0 {

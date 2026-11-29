@@ -163,7 +163,7 @@ func TestABackgroundLargerThanTheCommonBodyLimitIsStoredWithinTheCapacity(t *tes
 }
 
 // 容量を超える画像は、容量の不足として断られる。入口の上限を広げても、
-// 利用者が決めた容量は越えられない。
+// ユーザーが決めた容量は越えられない。
 func TestABackgroundBeyondTheCapacityIsRefusedAsFull(t *testing.T) {
 	harness := newConfigHarness(t)
 	if response := harness.raw(t, http.MethodPut, "/api/v1/terminal/backgrounds/capacity", []byte(`{"capacityMiB":1}`)); response.Code != http.StatusOK {

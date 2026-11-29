@@ -202,7 +202,7 @@ func TestReleaseProtectionDocumentationCountsPublishingAsTheApproval(t *testing.
 }
 
 // --repoだけの検証は、同じリポジトリのほかのbranchやworkflowが署名したattestationも通す。
-// 利用者に案内する検証は、署名したRelease workflowとtagのrefまで指定する。
+// ユーザーに案内する検証は、署名したRelease workflowとtagのrefまで指定する。
 func TestDocumentedAttestationCheckNamesTheReleaseWorkflowAndTag(t *testing.T) {
 	for _, path := range [][]string{{"docs", "release-install.md"}, {"docs", "design.md"}} {
 		documentation := readContractFile(t, path...)

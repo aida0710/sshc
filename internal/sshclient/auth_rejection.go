@@ -85,7 +85,7 @@ func isDisconnectedForTooManyAuthenticationFailures(text string) bool {
 }
 
 // storedCredentialRejected は、保存済みの値が拒否され、非対話の接続なので代わりの
-// 値を利用者に尋ねられなかった失敗である。
+// 値をユーザーに尋ねられなかった失敗である。
 //
 // 拒否（ErrAuthenticationRejected）としても、尋ねられなかった失敗
 // （ErrPromptUnavailable）としても見分けられる。認証テストは拒否として

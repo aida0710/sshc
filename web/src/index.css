@@ -99,7 +99,7 @@
   --ui-accent-ink: #111214;
 }
 
-/* カスタムは利用者が選んだ1色を、どちらの配色でも使う。色と、その上で読める文字の色（黒か白）は
+/* カスタムはユーザーが選んだ1色を、どちらの配色でも使う。色と、その上で読める文字の色（黒か白）は
    theme/accent.ts が <html> の --ui-custom-accent・--ui-custom-accent-ink に置く。 */
 [data-accent="custom"] {
   --ui-accent: var(--ui-custom-accent);
@@ -156,7 +156,7 @@
   --color-term-bg: var(--ui-term-bg);
   /* 角丸は役割で選ぶ。大きさは外側の部品ほど大きく、中に入る部品ほど小さい。
      ここに無い値を直書きしない（src/ui/radius.test.ts が検査する）。 */
-  /* 小さな札、チェックボックス、サムネイル、24px以下のボタン。 */
+  /* 小さなバッジ、チェックボックス、サムネイル、24px以下のボタン。 */
   --radius-sm: 6px;
   /* 入力欄、ボタン、アイコンボタン、選ぶ行、メニューの項目、浮かぶ短い知らせ。 */
   --radius-md: 8px;
@@ -171,7 +171,7 @@
   /* フォントサイズは、Tailwind の xs（12px）・sm（14px）・base（16px）・lg・xl・2xl と、ここの3つだけを使う。
      0.5px 刻みや直書きの大きさを足さない（src/ui/fontSize.test.ts が検査する）。
      ここの3つは行の高さを持たない。行の高さは置く場所の leading-* か、親から受け継ぐ。 */
-  /* 札、キーの印、数字の印。 */
+  /* バッジ、キーの印、数字の印。 */
   --text-3xs: 10px;
   /* 小さなラベル、セッションの行の2行目。 */
   --text-2xs: 11px;
@@ -798,9 +798,9 @@
   height: var(--app-viewport-height, 100dvh);
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
-/* リモートセッションの名札（RemoteSessionFrame）の高さ。枠の太さ（3px）と名札の行の高さ（18px）を足した値。
-   スマホの組み方では、アプリはこの高さを上に空けて名札の下から始まる（remoteSessionTagRoom）。ダイアログも同じだけ
-   下げ、全画面のもの（SFTP のプレビューなど）の上の端に名札が重ならないようにする。 */
+/* リモートセッションのラベル（RemoteSessionFrame）の高さ。枠の太さ（3px）とラベルの行の高さ（18px）を足した値。
+   スマホの組み方では、アプリはこの高さを上に空けてラベルの下から始まる（remoteSessionTagRoom）。ダイアログも同じだけ
+   下げ、全画面のもの（SFTP のプレビューなど）の上の端にラベルが重ならないようにする。 */
 :root {
   --remote-session-tag-room: 21px;
 }
@@ -971,7 +971,7 @@ select:not([multiple]):not([size]) {
 :root[data-motion="reduce"] .sshc-modal-panel { animation: none; }
 
 /* 値に誤りのある入力欄は、枠を赤にする。直し方の文は欄を並べたまとまりの下に出すので（FieldProblems）、どの欄かは
-   枠で示す（利用者が選んだ形、2026-11-24）。誤りではない注意（書けない理由など）は data-field-tone="notice" で琥珀に
+   枠で示す（ユーザーが選んだ形、2026-11-24）。誤りではない注意（書けない理由など）は data-field-tone="notice" で琥珀に
    する。layer の外にあるので、枠の色のクラスに負けない。見た目を自分で描く Monaco とターミナルは除く。 */
 :where(input, select, textarea)[aria-invalid="true"]:not(.monaco-editor *):not(.xterm *) {
   border-color: var(--ui-danger);

@@ -25,7 +25,7 @@ func readEngineStatus(ctx context.Context, home string) (handoff.EngineStatus, e
 	return answer, err
 }
 
-// vaultNextStep は、service が起動した engine の Vault について、利用者が次にすることを返す。
+// vaultNextStep は、service が起動した engine の Vault について、ユーザーが次にすることを返す。
 // パスワードなしの Vault は engine が起動時にロックを解除するので、解除済みなら空を返す。
 func vaultNextStep(ctx context.Context, readStatus engineStatusReader, home string) string {
 	answer, err := readStatus(ctx, home)

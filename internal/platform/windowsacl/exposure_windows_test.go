@@ -29,7 +29,7 @@ func writtenKey(t *testing.T, name string) string {
 	return path
 }
 
-// 閉じた鍵に印を付けない。常に真の警告は何も伝えず、利用者に警告そのものを
+// 閉じた鍵に印を付けない。常に真の警告は何も伝えず、ユーザーに警告そのものを
 // 無視することを教える。
 func TestAKeyClosedToThisUserIsNotReportedAsExposed(t *testing.T) {
 	path := writtenKey(t, "id_closed")
@@ -104,13 +104,13 @@ func TestATrusteeWhoCannotReadIsNotExposure(t *testing.T) {
 
 // 鍵を持っているユーザー本人を「別のユーザー」に分類しない。
 //
-// 昇格したトークンが作ったファイルの所有者は、その利用者ではなく
+// 昇格したトークンが作ったファイルの所有者は、そのユーザーではなく
 // Administrators になる。記述子の所有者だけを安全とみなすと、普通に閉じて
 // いる鍵が全部危険と報告される。常に真の警告は、警告を無視することを
 // 教える。実機で一度そうなった。
 func TestTheCurrentUserIsNeverAnotherPerson(t *testing.T) {
-	// 昇格の有無に依らず、ここで作るファイルの DACL は利用者に読みを与える。
-	// 所有者がその利用者でなくても、危険にはならない。
+	// 昇格の有無に依らず、ここで作るファイルの DACL はユーザーに読みを与える。
+	// 所有者がそのユーザーでなくても、危険にはならない。
 	path := filepath.Join(t.TempDir(), "id_ordinary")
 	if err := os.WriteFile(path, []byte("-----BEGIN OPENSSH PRIVATE KEY-----\n"), 0o600); err != nil {
 		t.Fatal(err)

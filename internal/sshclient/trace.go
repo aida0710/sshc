@@ -181,7 +181,7 @@ func (t *tracer) stage(phase string, target Target, hop, hops int) {
 }
 
 // checkingHostKey は、この段の接続がホスト鍵を確かめている段階に入ったことを知らせる。受け取った
-// 鍵も添える。known_hosts に無い鍵を利用者に尋ねるとき、画面がその鍵を示せるようにするためである。
+// 鍵も添える。known_hosts に無い鍵をユーザーに尋ねるとき、画面がその鍵を示せるようにするためである。
 func (t *tracer) checkingHostKey(target Target, hop, hops int, key ssh.PublicKey) {
 	if t == nil || t.progress == nil {
 		return

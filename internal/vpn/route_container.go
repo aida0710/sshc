@@ -45,7 +45,7 @@ const (
 	// readyPollInterval は、トンネルの様子が現れたかを見に行く間隔である。
 	readyPollInterval = 200 * time.Millisecond
 	// readyTimeout は、トンネルが成立するまで待つ上限である。IKEやDNSの
-	// 遅い相手でも、この時間を超えるなら利用者へ理由を見せた方がよい。
+	// 遅い相手でも、この時間を超えるならユーザーへ理由を見せた方がよい。
 	readyTimeout = 45 * time.Second
 	// approvalReadyTimeout は、二要素認証をスマートフォンで承認するルートで待つ上限で
 	// ある。通知に気づいて、スマートフォンを開いて、承認するまでを見込む。
@@ -54,7 +54,7 @@ const (
 	// 自分で諦めるための余裕である。
 	//
 	// 応えない相手に対して、strongSwan も openconnect も長く粘る。engine が
-	// 先に打ち切ると、利用者が受け取るのは「成立しませんでした」だけで、
+	// 先に打ち切ると、ユーザーが受け取るのは「成立しませんでした」だけで、
 	// どの段階で何を待っていたのかがログに残らない。
 	connectAttemptMargin = 10 * time.Second
 	// stopTimeout は、コンテナへ止まる時間を与える長さである。
@@ -253,7 +253,7 @@ func (manager *Manager) sendDocument(ctx context.Context, name, document string)
 //
 // 様子が現れることが、トンネルとDNSまで用意できた合図である。コンテナが先に
 // 終わったら、agent が書いた理由の語を返す。生のログは返さない。IP アドレスや
-// パスを含み、利用者へそのまま見せる形ではないからである。
+// パスを含み、ユーザーへそのまま見せる形ではないからである。
 func (manager *Manager) waitForTunnel(ctx context.Context, name string, profile Profile) error {
 	path := filepath.Join(manager.routeDirectory(profile.Name), statusFileName)
 	deadline := manager.now().Add(tunnelReadyTimeout(profile))
@@ -341,7 +341,7 @@ func (manager *Manager) containerRunning(ctx context.Context, name string) (bool
 // する。超えると、画面が応答ごと受け取れない。
 const maxLogBytes = 64 << 10
 
-// containerLogs は、利用者へ見せられる形で直近のログを返す。docker logs が途中で失敗
+// containerLogs は、ユーザーへ見せられる形で直近のログを返す。docker logs が途中で失敗
 // しても、それまでに読めた行を返す。
 //
 // 失敗の文にはログの行が入るので、接続ログへはそのまま書かない。行はシークレットを
@@ -392,8 +392,8 @@ func (manager *Manager) stopContainer(ctx context.Context, name string) {
 
 // requireOurContainer は、その名前のコンテナが本当にこのengineのものかを確かめる。
 //
-// コンテナ名はプロファイル名の識別子から作るので、どのプロファイルのものかは札で
-// 確かめる。札の値は空白を含みうるので、区切らずに JSON で読む。
+// コンテナ名はプロファイル名の識別子から作るので、どのプロファイルのものかはラベルで
+// 確かめる。ラベルの値は空白を含みうるので、区切らずに JSON で読む。
 func (manager *Manager) requireOurContainer(ctx context.Context, name, profileName string) (bool, error) {
 	output, present, err := manager.docker.probe(ctx, "コンテナ", "container", "inspect",
 		"--format", "{{json .Config.Labels}}", name)

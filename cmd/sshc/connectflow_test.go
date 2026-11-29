@@ -252,7 +252,7 @@ func TestTheMissingEngineMessageNamesTheWayThroughWithoutIt(t *testing.T) {
 	}
 }
 
-// engine に届かない理由ごとに、利用者が次にすることを案内する。
+// engine に届かない理由ごとに、ユーザーが次にすることを案内する。
 // どれも「動いていない」とまとめると、`sshc engine` を打っても直らない。
 func TestReachUnlockedEngineKeepsTheReasonTheEngineCouldNotBeReached(t *testing.T) {
 	unanswered := func(ctx context.Context, stateDir string, client *http.Client) error {

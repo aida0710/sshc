@@ -90,7 +90,7 @@ const syncTestPassphrase = "a master password for sync"
 
 // inProcessBucket は、object store への要求をネットワークへ出さずに bucket の
 // 代わりの handler へ渡す HTTP client を返す。名前解決も TLS も通らないので、
-// テストは利用者が打つのと同じ "https://s3.example.invalid" のような endpoint の
+// テストはユーザーが打つのと同じ "https://s3.example.invalid" のような endpoint の
 // まま、画面と同じ /sync/setup の口を通せる。
 func inProcessBucket(bucket http.Handler) *http.Client {
 	return &http.Client{Transport: handlerTransport{handler: bucket}}
@@ -1073,7 +1073,7 @@ func TestSetupCanReuseCredentialsWithoutReturningThem(t *testing.T) {
 
 // リージョンはシークレットではない。それは署名スコープに入る値であり、R2 の "auto" と
 // 本物の AWS のバケットのリージョンとでは違うので、画面が現在値を出せなければ
-// 利用者は自分が何を設定したのかを確かめられない。
+// ユーザーは自分が何を設定したのかを確かめられない。
 func TestSyncStatusSaysWhichRegionIsConfigured(t *testing.T) {
 	engine, _, secrets := syncEngineWithVault(t)
 	if err := secrets.Initialise(syncTestPassphrase); err != nil {

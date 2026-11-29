@@ -362,7 +362,7 @@ func TestExitedSessionsAreRetainedUpToTheCap(t *testing.T) {
 	}
 }
 
-// 一覧の順は利用者が並べ替えるので、残す終了済みセッションは一覧の位置ではなく終わった時刻で選ぶ。
+// 一覧の順はユーザーが並べ替えるので、残す終了済みセッションは一覧の位置ではなく終わった時刻で選ぶ。
 // いちばん先に終わったセッションを一覧の最後へ移しても、上限を超えたときに消えるのはそれである。
 func TestTheSessionThatEndedFirstIsDroppedEvenWhenMovedToTheEnd(t *testing.T) {
 	registry, starter := newRegistry(terminal.Limits{MaxSessions: 4, Scrollback: 1 << 10})

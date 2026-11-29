@@ -86,8 +86,8 @@ var (
 	impersonateNamedPipeClient = advapi32.NewProc("ImpersonateNamedPipeClient")
 )
 
-// pipe を作った側は、接続してきた利用者が誰かを確かめられるだけで、その利用者として
-// 振る舞えない。振る舞えるなら、鍵を受け取る前に利用者のファイルを開ける。
+// pipe を作った側は、接続してきたユーザーが誰かを確かめられるだけで、そのユーザーとして
+// 振る舞えない。振る舞えるなら、鍵を受け取る前にユーザーのファイルを開ける。
 func TestThePipeServerCanOnlyIdentifyTheClient(t *testing.T) {
 	server := newPipeServer(t)
 	accepting := server.accepting()

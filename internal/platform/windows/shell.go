@@ -15,7 +15,7 @@ var ErrNoCommandProcessor = errors.New("no trusted cmd.exe was found")
 // LoginShell は、埋め込みターミナルが開くシェルの絶対パスを返す。
 //
 // SHELL は見ない。Windows でそれを置くのは MSYS や Cygwin であり、値は
-// `/usr/bin/bash` のような、Windows が起動できない表記である。利用者の選択では
+// `/usr/bin/bash` のような、Windows が起動できない表記である。ユーザーの選択では
 // なく、何かをインストールした副作用だ。ここで信頼するのは Windows 自身が置いた
 // 三つの場所だけであり、順は上から下である。
 //
@@ -25,7 +25,7 @@ var ErrNoCommandProcessor = errors.New("no trusted cmd.exe was found")
 //
 // lookup が返すのは ProgramFiles、WINDIR、ComSpec の三つである。最初の
 // 二つは環境から取ってはならない。そこを差し替えられれば、ターミナルに渡るのは
-// 利用者のシェルではなくなる。呼び出し側が Windows 自身に尋ねて渡す。
+// ユーザーのシェルではなくなる。呼び出し側が Windows 自身に尋ねて渡す。
 // stat が nil なら、実在する通常ファイルであることを確かめる。
 func LoginShell(lookup func(string) (string, bool), stat func(string) error) (string, error) {
 	if shell, ok := firstExisting(loginShellCandidates(lookup), stat); ok {
@@ -38,7 +38,7 @@ func LoginShell(lookup func(string) (string, bool), stat func(string) error) (st
 //
 // Unix のハイフン付き argv[0] に当たるものは Windows に無い。代わりに
 // あるのは、PowerShell が起動のたびに出す著作権表示だけである。プロファイルは
-// 読ませる。開いているのは利用者のシェルであって、素のインタプリタではない。
+// 読ませる。開いているのはユーザーのシェルであって、素のインタプリタではない。
 func LoginArguments(shell string) []string {
 	switch strings.ToLower(programName(shell)) {
 	case "pwsh.exe", "powershell.exe":
@@ -120,7 +120,7 @@ func lookupOrNothing(lookup func(string) (string, bool)) func(string) (string, b
 
 // trustedComSpec は、%ComSpec% の表記を起動してよいなら、その値を返す。
 //
-// %ComSpec% だけが利用者の環境から来る。ProgramFiles や WINDIR と違い、これは
+// %ComSpec% だけがユーザーの環境から来る。ProgramFiles や WINDIR と違い、これは
 // 表記そのものを疑う。実在するかどうかを尋ねるのは、プログラムの形をしていると
 // 分かってからである。
 func trustedComSpec(lookup func(string) (string, bool)) (string, bool) {

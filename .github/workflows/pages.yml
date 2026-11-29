@@ -1,4 +1,4 @@
-# mainへ入った利用者向けドキュメントをGitHub Pagesへ公開する。
+# mainへ入ったユーザー向けドキュメントをGitHub Pagesへ公開する。
 name: GitHub Pages
 
 on:

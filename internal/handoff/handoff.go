@@ -208,7 +208,7 @@ func readValidatedHandleWith(path string, operations handoffFileOperations) (Han
 
 // Parse は、ファイルではなく受け取った中身から handoff を読む。SSH の接続先の engine の
 // handoff を、接続先で読んだ中身から確かめるために使う。ファイルの持ち主と権限は、
-// 読んだ側（接続先の同じ利用者）が確かめたことになる。
+// 読んだ側（接続先の同じユーザー）が確かめたことになる。
 func Parse(body []byte) (Handoff, error) {
 	if len(body) > handoffDocumentMaxSize {
 		return Handoff{}, ErrDocumentTooLarge

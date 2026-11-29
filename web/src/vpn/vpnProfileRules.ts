@@ -38,7 +38,7 @@ const maxCACertificateLength = 16384;
 export const openConnectProtocols = ["anyconnect", "nc", "pulse", "gp", "f5", "fortinet", "array"] as const;
 
 // openConnectProducts は、プロトコルごとに、そのプロトコルを話す製品の名前である。
-// 利用者が知っているのは製品の名前で、openconnect のプロトコル名ではない。
+// ユーザーが知っているのは製品の名前で、openconnect のプロトコル名ではない。
 // 製品名は固有名詞で言語によって変わらないので、i18n の文言にはしない。
 export const openConnectProducts: Record<(typeof openConnectProtocols)[number], string> = {
   anyconnect: "Cisco AnyConnect / Secure Client, ocserv",

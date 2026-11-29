@@ -8,7 +8,7 @@ import (
 )
 
 // SettingsPreset はプリセット、つまり「スマホ」「PC」のように名前を付けて同期し、マシンごとに
-// どれを使うか選ぶ設定のまとまりである。何をプリセットに入れるかは利用者が決めた
+// どれを使うか選ぶ設定のまとまりである。何をプリセットに入れるかはユーザーが決めた
 // （docs/design.md の「設定の置き場所」）。
 type SettingsPreset struct {
 	ID string `json:"id"`

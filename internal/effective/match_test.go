@@ -92,7 +92,7 @@ func TestMatchAppliesSaysWhenItCannotAnswer(t *testing.T) {
 }
 
 // OpenSSH の match_cfg_line は `Match host` を「ここまでに解決した HostName」と
-// 比べ、`Match originalhost` だけが利用者の打った alias を見る。
+// 比べ、`Match originalhost` だけがユーザーの打った alias を見る。
 func TestMatchHostComparesTheResolvedHostNameWhileOriginalHostKeepsTheAlias(t *testing.T) {
 	context := matchContext()
 	context.HostName = "db.internal.example.com"

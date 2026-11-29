@@ -1,4 +1,4 @@
-# l2tp_ipsec backend。agent.sh が読み込む。strongSwan、xl2tpd、pppd でトンネルを張る。
+# l2tp_ipsec backend。agent.sh が読み込む。strongSwan、xl2tpd、pppd でトンネルを確立する。
 
 . "$backend_directory/strongswan.sh"
 

@@ -46,7 +46,7 @@ func writeShell(t *testing.T, elements ...string) string {
 }
 
 // 順番は上から下である。PowerShell 7 が入っているマシンで 5.1 を開くのは、
-// 利用者が今使っているシェルではない。
+// ユーザーが今使っているシェルではない。
 func TestTheLoginShellPrefersPowerShellSeven(t *testing.T) {
 	programFiles, windowsDirectory := t.TempDir(), t.TempDir()
 	want := writeShell(t, programFiles, "PowerShell", "7", "pwsh.exe")
@@ -96,7 +96,7 @@ func TestTheLoginShellFallsBackToComSpec(t *testing.T) {
 
 // PATH に置かれた pwsh.exe は決して勝たない。
 //
-// ターミナルに渡すのは利用者のシェルであって、環境がたまたま先に挙げたプログラムでは
+// ターミナルに渡すのはユーザーのシェルであって、環境がたまたま先に挙げたプログラムでは
 // ない。信頼できる場所に一本も無いなら、開かないことが結果である。
 func TestTheLoginShellNeverTakesAShellFromThePath(t *testing.T) {
 	poisoned := t.TempDir()
@@ -106,7 +106,7 @@ func TestTheLoginShellNeverTakesAShellFromThePath(t *testing.T) {
 	t.Setenv("PATH", poisoned)
 
 	// SHELL も同じである。Windows でそれを置くのは MSYS や Cygwin であり、
-	// 利用者が選んだのではなく、何かを入れた副作用である。
+	// ユーザーが選んだのではなく、何かを入れた副作用である。
 	shell, err := windows.LoginShell(lookupOf(map[string]string{
 		"PATH":  poisoned,
 		"SHELL": filepath.Join(poisoned, "pwsh.exe"),
@@ -130,7 +130,7 @@ func TestTheLoginShellFindsNothingInAnEmptyEnvironment(t *testing.T) {
 	}
 }
 
-// %ComSpec% だけは利用者の環境から来る。
+// %ComSpec% だけはユーザーの環境から来る。
 //
 // だから、そこに書かれた表記は実行してよいプログラムの形をしていなければ
 // ならない。ここに並ぶのはどれも「実在する」と返すファイルシステムの上で
@@ -188,8 +188,8 @@ func TestTheLoginShellAcceptsOrdinaryWindowsSpellings(t *testing.T) {
 	}
 }
 
-// PowerShell は起動のたびに著作権表示を出す。ターミナルを開いた利用者が最初に
-// 見るのはそれではない。プロファイルは読ませる。開いているのは利用者のシェルで
+// PowerShell は起動のたびに著作権表示を出す。ターミナルを開いたユーザーが最初に
+// 見るのはそれではない。プロファイルは読ませる。開いているのはユーザーのシェルで
 // あって、素のインタプリタではないからだ。
 func TestLoginArgumentsSilenceOnlyTheBanner(t *testing.T) {
 	for name, expected := range map[string]struct {

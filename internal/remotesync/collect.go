@@ -102,7 +102,7 @@ func NeverTravels(relative string) bool { return excluded(relative) }
 // 検証の失敗（ErrUnsafePath）とは違い、直すのはこのマシンのファイル名か除外設定である。
 var ErrLocalPathUnportable = errors.New("a local file to synchronize has a name that is not portable")
 
-// UnportablePathError は、ErrLocalPathUnportable に当たったファイルを、利用者が
+// UnportablePathError は、ErrLocalPathUnportable に当たったファイルを、ユーザーが
 // 名前を変えるか除外できるように、ワークスペースからの相対パスで示す。
 type UnportablePathError struct {
 	Path string

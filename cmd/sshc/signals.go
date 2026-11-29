@@ -11,7 +11,7 @@ import (
 // 呼び出し側が理由から決める（engine は exitForCause、Serial／Telnet は
 // transportExitCode）。
 //
-// errInterrupted は利用者の Ctrl-C で、終了コード 130 に変換される。engine を
+// errInterrupted はユーザーの Ctrl-C で、終了コード 130 に変換される。engine を
 // 確かめている間の Ctrl-C も同じ理由で表す。errTerminated は、監督者の SIGTERM か、
 // ターミナルを閉じたときの SIGHUP である。
 var (

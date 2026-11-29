@@ -3,7 +3,7 @@ import { Icon } from "./icons";
 import { useClipboardCopy } from "./useClipboardCopy";
 import { IconButton } from "./IconButton";
 
-// CommandLine は、利用者がほかのマシンで打つコマンドを1行で見せ、そのままコピーできるようにする。
+// CommandLine は、ユーザーがほかのマシンで打つコマンドを1行で見せ、そのままコピーできるようにする。
 // note は、そのコマンドで何が起きるかの短い説明。ブラウザがコピーを断ったときは、note の代わりにそのことを書く。
 export function CommandLine({ command, note }: { command: string; note: string }) {
   const t = useTranslate();

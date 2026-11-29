@@ -465,7 +465,7 @@ export function TerminalView({
   const focusRequestAtMount = useRef(focusRequest);
   useEffect(() => {
     if (focusRequest === undefined || !live.current.active || live.current.touch || region.current?.contains(document.activeElement)) return;
-    // 開く操作から画面が出るまでには間がある（この画面のコードの読み込みなど）。そのあいだに、利用者がほかの欄に
+    // 開く操作から画面が出るまでには間がある（この画面のコードの読み込みなど）。そのあいだに、ユーザーがほかの欄に
     // 打ち始めていたら（開いた直後にサイドバーで名前を変える）、打っている文字がシェルへ行かないよう、取らない。
     if (focusRequest === focusRequestAtMount.current && isTypingOutsideTerminals()) return;
     terminal.current?.focus();
@@ -672,7 +672,7 @@ export function TerminalView({
           </div>
         ) : null}
         {notices.card === null || !notices.cardShown ? null : (
-          // ターミナルの下のほうに出す。最後の行を読んだあと、利用者の目はそこにある。同じことは、上の帯も伝え続ける。
+          // ターミナルの下のほうに出す。最後の行を読んだあと、ユーザーの目はそこにある。同じことは、上の帯も伝え続ける。
           <div ref={notices.cardFrameRef} className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex justify-center mobile-layout:inset-x-2 mobile-layout:bottom-2">
             <TerminalNoticeCard
               // 新しい知らせは新しいカードで、フォーカスを取り直す。
@@ -684,8 +684,8 @@ export function TerminalView({
               hostKeyAnswer={hostKeyAnswer}
               notificationPermission={notices.notificationPermission}
               focus={{
-                // 利用者が作業しているターミナルだけがフォーカスを取り、ダイアログやメニューの下からは取らない。スマホでは、
-                // 利用者が知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
+                // ユーザーが作業しているターミナルだけがフォーカスを取り、ダイアログやメニューの下からは取らない。スマホでは、
+                // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
                 // 触れない。新しいシェルが、打ち込めるようにそこにある。
                 take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
                 // タッチの画面では、ターミナルへフォーカスを戻すとキーボードがまた上がる。

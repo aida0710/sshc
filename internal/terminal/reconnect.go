@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// 落ちた SSH の輸送を自動で接続し直す処理と、終了したセッションを利用者の操作で
+// 落ちた SSH の輸送を自動で接続し直す処理と、終了したセッションをユーザーの操作で
 // 同じ ID のまま接続し直す処理を扱う。
 
 // MaxReconnects は、自動再接続を試す回数の既定値で、設定で選べる最大の回数でもある。
@@ -45,7 +45,7 @@ func NormaliseReconnects(limit int) int {
 const (
 	// ProblemReconnectFailed は、再接続が試し直せる理由で失敗したことを表す。
 	ProblemReconnectFailed = "reconnect_failed"
-	// ProblemReconnectStopped は、利用者が再接続を止めたことを表す。
+	// ProblemReconnectStopped は、ユーザーが再接続を止めたことを表す。
 	ProblemReconnectStopped = "reconnect_stopped"
 	// ProblemReconnectExhausted は、再接続の回数の上限に達したことを表す。
 	ProblemReconnectExhausted = "reconnect_exhausted"
@@ -55,7 +55,7 @@ const (
 )
 
 // StopReconnecting は、待っているかつなごうとしている自動再接続をやめる。ペインは終了の状態で開いたまま
-// 残るので、利用者は、手で再接続するか閉じるかを、あとで決められる。
+// 残るので、ユーザーは、手で再接続するか閉じるかを、あとで決められる。
 func (s *Session) StopReconnecting() error {
 	s.mutex.Lock()
 	if s.state != StateReconnecting || s.exited != nil {

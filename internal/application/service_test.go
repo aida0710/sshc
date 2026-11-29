@@ -524,7 +524,7 @@ func TestSavingGroupSettingsKeepsEachMemberAsOneConnection(t *testing.T) {
 	}
 }
 
-// 利用者が groups.sshc.conf の Include をメンバーの Include より前へ移すと、OpenSSH は
+// ユーザーが groups.sshc.conf の Include をメンバーの Include より前へ移すと、OpenSSH は
 // グループの共通設定の Host 行を先に読む。その行は alias の最初の宣言にも数えないので、
 // メンバーのファイルの Host 行が 2 つ目の宣言として知らされることもない。
 func TestGroupSettingsReadBeforeTheirMembersAreNotADuplicateAlias(t *testing.T) {

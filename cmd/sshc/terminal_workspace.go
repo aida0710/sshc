@@ -11,7 +11,7 @@ import (
 
 // builtInWorkspaceDisplayNames は、名前の無い組み込みのワークスペースを画面が出す名前である
 // （web/src/i18n/messages の en.ts と ja.ts の workspace.defaultName と workspace.agentsName）。
-// 利用者は画面に見える名前で --workspace を書くので、画面の言語によらずどちらの名前でも選べるようにする。
+// ユーザーは画面に見える名前で --workspace を書くので、画面の言語によらずどちらの名前でも選べるようにする。
 var builtInWorkspaceDisplayNames = map[string][]string{
 	terminalworkspace.DefaultID: {"Main", "メイン"},
 	terminalworkspace.AgentsID:  {"Agents", "エージェント"},
@@ -34,8 +34,8 @@ func resolveTerminalWorkspace(ctx context.Context, engine *engineAPI, requested 
 	return "", fmt.Errorf("%w: %q", errTerminalWorkspaceNotFound, requested)
 }
 
-// findTerminalWorkspace は、ID か利用者が付けた名前が同じワークスペースを探し、無ければ、名前の無い
-// 組み込みのワークスペースを画面の名前で探す。利用者が「Main」のような名前を付けたワークスペースは、
+// findTerminalWorkspace は、ID かユーザーが付けた名前が同じワークスペースを探し、無ければ、名前の無い
+// 組み込みのワークスペースを画面の名前で探す。ユーザーが「Main」のような名前を付けたワークスペースは、
 // 画面の言語で変わる組み込みの名前より先に選ぶ。名前を付け直した組み込みのものは、画面にもその名前が
 // 出るので、付けた名前だけで選ぶ。
 func findTerminalWorkspace(workspaces []api.TerminalWorkspace, requested string) (string, bool) {

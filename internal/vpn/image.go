@@ -16,7 +16,7 @@ import (
 )
 
 // container には、VPNコンテナのイメージを作るものだけを置く。sshcのバイナリも
-// 利用者の設定も入れない。イメージは依存物だけを含む。
+// ユーザーの設定も入れない。イメージは依存物だけを含む。
 //
 //go:embed container
 var container embed.FS

@@ -95,7 +95,7 @@ func TestTUIPickerRestoresTheTerminalWhenItsContextStops(t *testing.T) {
 }
 
 // `kill` で止めた `sshc ssh` が、代替画面と非表示のカーソル、raw のモードを
-// 残すと、利用者は reset を打つまで scrollback もカーソルも見えない。
+// 残すと、ユーザーは reset を打つまで scrollback もカーソルも見えない。
 func TestSSHPickerRestoresTheTerminalOnSIGTERM(t *testing.T) {
 	command, terminal := startInteractiveSignalHelper(t, "choose", writePickerHome(t))
 	readPTYThrough(t, terminal, []byte("Enter connect"), interactiveSignalPTYTimeout)
@@ -139,7 +139,7 @@ func TestVaultPromptRestoresEchoOnSIGTERM(t *testing.T) {
 
 // startInteractiveSignalHelper は、このテストバイナリを PTY の中で起動し、
 // TestInteractiveSignalHelperProcess に command の呼び出しを dispatchInvocation
-// から走らせる。HOME も一時ディレクトリに向け、利用者のホームには書かない。
+// から走らせる。HOME も一時ディレクトリに向け、ユーザーのホームには書かない。
 func startInteractiveSignalHelper(t *testing.T, command, home string) (*exec.Cmd, *os.File) {
 	t.Helper()
 	helper := exec.Command(os.Args[0], "-test.run=^TestInteractiveSignalHelperProcess$")

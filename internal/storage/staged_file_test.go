@@ -243,7 +243,7 @@ func TestRemovingLeftoverStagedFilesRemovesOnlyThatPrefix(t *testing.T) {
 	}
 }
 
-// ".sshc-"だけや、一時ファイルの印の無い先頭では、ほかの一時ファイルや利用者のファイルまで
+// ".sshc-"だけや、一時ファイルの印の無い先頭では、ほかの一時ファイルやユーザーのファイルまで
 // 消しうるので断る。
 func TestRemovingLeftoverStagedFilesRefusesAPrefixNotOfItsOwn(t *testing.T) {
 	directory := t.TempDir()

@@ -17,7 +17,7 @@ class Sshc < Formula
   SOURCE_COMMIT_TIME = "".freeze
 
   depends_on "go" => :build
-  # 利用者の PATH の node を替えないよう、keg-only の node@24 で画面を組み立てる。node@26 は今は node の別名で、
+  # ユーザーの PATH の node を替えないよう、keg-only の node@24 で画面を組み立てる。node@26 は今は node の別名で、
   # 入れると PATH の node が 26 になり、自分で link してある node@22 なども外れる。CI・リリースの Node 26 と同じ
   # 画面になることは、CI（jobs.web-checks）が両方で組み立てて確かめる。
   depends_on "node@24" => :build

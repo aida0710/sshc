@@ -52,7 +52,7 @@ func verifyPipeOwner(handle windows.Handle) error {
 // OpenSSH の ssh-agent サービスは LocalSystem で動く。LocalSystem が作った
 // pipe の持ち主は、作り方によって LocalSystem か Administrators になる。昇格した
 // 管理者が作ったものも Administrators になる。Administrators を持ち主にできるのは
-// 管理者だけで、管理者はもともとこのユーザーの鍵を読める。利用者が自分で動かす
+// 管理者だけで、管理者はもともとこのユーザーの鍵を読める。ユーザーが自分で動かす
 // agent の pipe は、そのユーザー自身が持ち主になる。LocalService や
 // NetworkService で動くサービスに鍵を預ける理由は無いので含めない。
 func isTrustedPipeOwner(owner, currentUser *windows.SID) bool {

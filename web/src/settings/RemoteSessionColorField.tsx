@@ -14,7 +14,7 @@ function remoteColorOnScreen(): string {
   return parseAccentColor(getComputedStyle(document.documentElement).getPropertyValue("--ui-remote")) ?? "#6550d0"; // palette-exempt
 }
 
-// RemoteSessionColorField は、編集しているプリセットの、リモートセッションの枠と名札の色。接続先に色を付けた
+// RemoteSessionColorField は、編集しているプリセットの、リモートセッションの枠とラベルの色。接続先に色を付けた
 // sshc エンジンでは、そちらを使う。
 export function RemoteSessionColorField({ presetId }: { presetId: string }) {
   const t = useTranslate();

@@ -193,7 +193,7 @@ type forwardOrigin int
 const (
 	// forwardFromConfig は、SSH設定に保存した転送である。
 	forwardFromConfig forwardOrigin = iota
-	// forwardTemporary は、利用者が接続中に求めた一時転送である。
+	// forwardTemporary は、ユーザーが接続中に求めた一時転送である。
 	forwardTemporary
 )
 
@@ -213,7 +213,7 @@ func (f *forwards) openFromConfig(client *ssh.Client, spec ForwardSpec, trace *t
 	}
 }
 
-// startTemporary は、利用者が接続中に求めた一時転送を開く。失敗は呼び出し元へ返す
+// startTemporary は、ユーザーが接続中に求めた一時転送を開く。失敗は呼び出し元へ返す
 // だけにし、誤解を招く項目を一覧に残さない。
 func (f *forwards) startTemporary(client *ssh.Client, spec ForwardSpec) (terminal.Forward, error) {
 	return f.listen(client, spec, forwardTemporary)

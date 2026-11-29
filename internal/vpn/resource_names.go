@@ -13,7 +13,7 @@ import (
 // 使える字は限られる。また macOS と Windows のファイルシステムは既定で大文字と
 // 小文字を区別しないので、「Lab」と「lab」のルートの置き場所が重なる。名前から
 // 決まる固定長の識別子を使えば、どちらも起きない。コンテナがどのプロファイルの
-// ものかは、名前そのものを持つ札（profileLabel）で見分ける。
+// ものかは、名前そのものを持つラベル（profileLabel）で見分ける。
 
 const (
 	// workspaceIdentityLength は、workspace の識別子に使うハッシュの桁数である。
@@ -43,7 +43,7 @@ func profileIdentifier(profileName string) string {
 	return hexDigest(profileName, profileIdentifierLength)
 }
 
-// containerName は、この利用者のこの workspace のこのプロファイルのコンテナ名である。
+// containerName は、このユーザーのこの workspace のこのプロファイルのコンテナ名である。
 func (manager *Manager) containerName(profileName string) string {
 	return "sshc-vpn-" + profileIdentifier(profileName) + "-" + strconv.Itoa(manager.owner) + "-" + manager.workspace
 }

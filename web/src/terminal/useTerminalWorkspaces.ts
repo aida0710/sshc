@@ -18,7 +18,7 @@ export type TerminalWorkspacesState = {
   workspaces: TerminalWorkspace[];
   maxWorkspaces: number;
   problem: string;
-  // dismissProblem は、利用者が［×］で problem を消す。problem は次の操作まで残るので、消す手段を持たせる。
+  // dismissProblem は、ユーザーが［×］で problem を消す。problem は次の操作まで残るので、消す手段を持たせる。
   dismissProblem: () => void;
   create: (name: string) => Promise<TerminalWorkspace | null>;
   update: (id: string, change: UpdateTerminalWorkspaceRequest) => Promise<boolean>;

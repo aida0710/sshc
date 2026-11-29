@@ -12,7 +12,7 @@ const refusalKeys: Record<string, MessageKey> = {
   metadata_changed: "refusal.metadata_changed",
 };
 
-// saveProblemMessage は、設定の保存が断られた理由を利用者向けの文にする。
+// saveProblemMessage は、設定の保存が断られた理由をユーザー向けの文にする。
 export function saveProblemMessage(problem: Problem, t: Translate): string {
   switch (problem.code) {
     case "config_syntax_error":

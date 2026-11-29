@@ -105,7 +105,7 @@ func (s *Service) prepareProtection(passphrase string) (storage.Change, string, 
 //
 // 中断した vault の変更の保留記録も、ここで片付ける。vault の鍵が要らない記録は
 // 鍵を読む前に、要る記録は自動でロックを解除できたあとに片付ける。マスターパスワードの
-// vault で鍵が要る記録は残し、利用者がロックを解除してから履歴の画面で片付ける。起動時に
+// vault で鍵が要る記録は残し、ユーザーがロックを解除してから履歴の画面で片付ける。起動時に
 // 鍵の無いまま巻き戻そうとすると ErrLocked で engine が起動できない。
 func (s *Service) AutoUnlock() error {
 	s.mutationMutex.Lock()

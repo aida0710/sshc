@@ -159,7 +159,7 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 		// password 読み取り中と loopback request 中の Ctrl-C を public 130 にする。
 		// SIGTERM と SIGHUP も同じく取り消しにする。既定のまま落ちると、エコーを
 		// 止めたターミナルを戻す defer を通らない。engine の ownership signal は
-		// runEngine が別に持つため、ここでは利用者が起動する短命な Vault command
+		// runEngine が別に持つため、ここではユーザーが起動する短命な Vault command
 		// だけを対象にする。
 		vaultCtx, stopSignals := notifySignals(ctx)
 		defer stopSignals()

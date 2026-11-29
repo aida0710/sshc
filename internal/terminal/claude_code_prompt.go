@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// claudeCodePromptShape は、Claude Code が尋ねる問いの1つの種類である。利用者が選んでいる選択肢のまわりに、
+// claudeCodePromptShape は、Claude Code が尋ねる問いの1つの種類である。ユーザーが選んでいる選択肢のまわりに、
 // 画面でどう読めるかで表す。選択肢の上の言葉か、下のフッターを見る。
 type claudeCodePromptShape struct {
 	// kind は、この問いについて Claude Code 自身が OSC 7501 で報告する種類である。
@@ -23,7 +23,7 @@ type claudeCodePromptShape struct {
 // のではなく、気づかれないままになる。そのときは、画面をそこに足し、言葉をここに足す。
 var claudeCodePromptShapes = []claudeCodePromptShape{
 	// AskUserQuestion。問いと選択肢は、モデルがどの言語でも書くので、これを最初に置く。Claude Code のものは
-	// フッターだけである。"to navigate" が無いと、利用者が開いた /theme のような Claude Code 自身のメニューも
+	// フッターだけである。"to navigate" が無いと、ユーザーが開いた /theme のような Claude Code 自身のメニューも
 	// 読んでしまう。
 	{kind: ProgramStatusQuestion, footer: regexp.MustCompile(`^Enter to select .*to navigate .*Esc to cancel$`)},
 	// AskUserQuestion がいくつも尋ねるときの、最後のタブ。
@@ -42,7 +42,7 @@ var claudeCodeSelectionMarks = map[string]bool{"❯": true, "_": true}
 // claudeCodeOptionNumber は、選択の印に続く。同じ印を持つ入力の行と、選択肢を見分ける。
 var claudeCodeOptionNumber = regexp.MustCompile(`^ \d+\. `)
 
-// claudeCodeInputMark は、Claude Code が利用者の次のメッセージを受け取る行の先頭である。Claude Code が
+// claudeCodeInputMark は、Claude Code がユーザーの次のメッセージを受け取る行の先頭である。Claude Code が
 // 問いを尋ねているあいだ、その行は出ない。
 const claudeCodeInputMark = "❯"
 

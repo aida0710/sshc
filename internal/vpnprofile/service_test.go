@@ -393,7 +393,7 @@ func TestTheRouteIsStoppedOnlyAfterTheProfileIsGone(t *testing.T) {
 // 設定を書いたあとでルートを止められなくても、削除は成功にする。
 //
 // Docker が止まっていればコンテナも止まっている。書いた設定を失敗として見せると、
-// 利用者は消えたプロファイルをもう一度消そうとする。
+// ユーザーは消えたプロファイルをもう一度消そうとする。
 func TestRemovingSucceedsEvenWhenTheRouteCannotBeStopped(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())

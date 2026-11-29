@@ -17,7 +17,7 @@ export function withRemoteSessionColor(preset: SettingsPreset, color: string | n
   return { ...preset, appearance };
 }
 
-// remoteSessionFrameColor は、リモートセッションの枠と名札の色。その sshc エンジンの接続先（このマシンの
+// remoteSessionFrameColor は、リモートセッションの枠とラベルの色。その sshc エンジンの接続先（このマシンの
 // Connections）に付けた色を先に使い、無ければプリセットの色。どちらも無ければ null で、さし色のまま。
 export function remoteSessionFrameColor(connectionColour: string | undefined, presetColor: string | null): string | null {
   return (connectionColour === undefined ? null : parseAccentColor(connectionColour)) ?? presetColor;

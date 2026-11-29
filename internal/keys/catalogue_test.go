@@ -123,7 +123,7 @@ func TestHardwareCommandProducesAnUnambiguousArgumentList(t *testing.T) {
 	}
 }
 
-// ハードウェア鍵は ssh-keygen を利用者自身が走らせるものである。Android には
+// ハードウェア鍵は ssh-keygen をユーザー自身が走らせるものである。Android には
 // ssh-keygen が居ない。打てないコマンドを一覧に出さない。
 //
 // Toolchain は interface なので、ツールが無いことは nil で表される。Android は

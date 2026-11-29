@@ -47,7 +47,7 @@ const SchemaVersion = 6
 const MaxCommitMessageRunes = 240
 
 // MaxSnapshotBytes は、Read が展開する量に上限を設ける。通常の設定ファイルは
-// 従来どおり1 MiBまでだが、利用者が明示的に許可した無変換の背景画像を同じ
+// 従来どおり1 MiBまでだが、ユーザーが明示的に許可した無変換の背景画像を同じ
 // workspace snapshotで運べるよう、asset分の余地を持つ。
 const MaxSnapshotBytes = (1024 + 64) << 20
 

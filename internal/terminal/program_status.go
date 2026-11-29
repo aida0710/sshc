@@ -9,7 +9,7 @@ import (
 )
 
 // プログラムの状態（OSC 7501、https://control-codes.page/proposals/osc-7501/、revision 0.4）は、プログラムが
-// 今していることを伝える仕組みである。休んでいる、働いている、利用者を待っている、まだ誰も見ていない結果を
+// 今していることを伝える仕組みである。休んでいる、働いている、ユーザーを待っている、まだ誰も見ていない結果を
 // 残して終わった、失敗した、のどれかを言える。プログラムは、スラッシュで区切った id で見分ける記録を、
 // いくつも持てる。エンジンは記録をセッションごとに持つので、どのブラウザもセッションの一覧も同じ状態を出す。
 // ブラウザの xterm.js はこのシーケンスを無視する。
@@ -25,7 +25,7 @@ const (
 	ProgramStatusError   ProgramStatusState = "error"
 )
 
-// ProgramStatusKind は、利用者を待っているプログラムが、何を待っているかである。
+// ProgramStatusKind は、ユーザーを待っているプログラムが、何を待っているかである。
 type ProgramStatusKind string
 
 const (

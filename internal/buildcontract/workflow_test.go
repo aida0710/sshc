@@ -18,7 +18,7 @@ func TestCIWorkflowProvidesNativeGoMatrices(t *testing.T) {
 	}
 }
 
-// VPN のコンテナイメージは利用者のマシンで作る。arm64 だけ壊れても amd64 の検査
+// VPN のコンテナイメージはユーザーのマシンで作る。arm64 だけ壊れても amd64 の検査
 // では気づけないので、両方のアーキテクチャで作る job を残す。
 func TestCIWorkflowBuildsTheVPNImageOnBothArchitectures(t *testing.T) {
 	document := readWorkflowDocument(t)

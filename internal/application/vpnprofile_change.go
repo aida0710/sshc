@@ -75,7 +75,7 @@ func (s *Service) PlanVPNProfileUpdate(profile VPNProfile) (VPNProfileChange, er
 // 紐付けも追従させる変更を作る。
 //
 // 別々に直すと、古い名前を指したままの接続が残る。その接続は接続するたびに断られ、
-// 利用者は設定のどこを直せばよいかを探すことになる。識別子は変えないので、割り当ての
+// ユーザーは設定のどこを直せばよいかを探すことになる。識別子は変えないので、割り当ての
 // 結び付けの値は変わらず、保存済みのパスワードなどは割り当て直さずに使える。
 func (s *Service) PlanVPNProfileRename(from, to string) (VPNProfileChange, error) {
 	if err := vpn.ValidateName(to); err != nil {

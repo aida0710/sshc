@@ -103,7 +103,7 @@ type Readier interface {
 	ReadyErr() error
 }
 
-// Promptingは、Ready前でも利用者の入力を認証promptへの回答として受け取れる
+// Promptingは、Ready前でもユーザーの入力を認証promptへの回答として受け取れる
 // Processである。これを実装しない非同期Processへの先行入力は捨てる。
 type Prompting interface{ AwaitingPrompt() bool }
 
@@ -159,7 +159,7 @@ type HostKeyQuestioning interface {
 	AnswerHostKey(fingerprint string, accept bool) bool
 }
 
-// TypedPassword は、利用者がこのセッションのターミナルで打ち、認証が通ったアカウントの
+// TypedPassword は、ユーザーがこのセッションのターミナルで打ち、認証が通ったアカウントの
 // パスワードである。Vault に保存するかの答えが出るまでエンジンのメモリにだけある。画面へも
 // ログへも出さない。一覧（View）は、問いがあることだけを言う。
 type TypedPassword struct {
@@ -170,7 +170,7 @@ type TypedPassword struct {
 	Password string
 }
 
-// PasswordSaveAsking は、利用者が打ち込んだパスワードを、保存するかの答えが出るまで持つ SSH の process が
+// PasswordSaveAsking は、ユーザーが打ち込んだパスワードを、保存するかの答えが出るまで持つ SSH の process が
 // 実装する。
 type PasswordSaveAsking interface {
 	// TypedPassword は、答えを待っているパスワードがあれば返す。
@@ -192,7 +192,7 @@ const (
 type Progressing interface{ ConnectionProgress() ConnectionProgress }
 
 // Announcer は、接続ログの設定に関係なく出す行（[sshc] で始まる）を、そのセッションの
-// ターミナルへ 1 行書ける Process である。接続の後で、利用者の操作が要ることを
+// ターミナルへ 1 行書ける Process である。接続の後で、ユーザーの操作が要ることを
 // そのターミナルで知らせるために使う。
 type Announcer interface{ Announce(message string) }
 
@@ -312,7 +312,7 @@ type Process interface {
 	// Hangup は、このセッションの木に終わってほしいという意思である。
 	Hangup() error
 	// ForceClose は、相手の応答を待たずにこのセッションの木を止めて閉じる。
-	// 利用者が閉じたときと engine の停止は、Hangup ではなくこれで止める。
+	// ユーザーが閉じたときと engine の停止は、Hangup ではなくこれで止める。
 	ForceClose() error
 	// Wait は子プロセスの終了を待ち、その理由を返す。
 	Wait() ExitInfo
@@ -339,7 +339,7 @@ var (
 	// 答えようとしたことを表す。
 	ErrNoPasswordSaveQuestion = errors.New("the terminal session is not asking about saving a password")
 	// ErrNoHostKeyQuestion は、その鍵についての問いを待っていないセッションに答えようとした
-	// ことを表す。答える前に、利用者がターミナルで答えたか、接続が先へ進んだか、終わった。
+	// ことを表す。答える前に、ユーザーがターミナルで答えたか、接続が先へ進んだか、終わった。
 	ErrNoHostKeyQuestion = errors.New("the terminal session is not asking about this host key")
 	// ErrNotReconnecting は、自動再接続の待機中でないセッションを止めようとした
 	// ことを報告する。

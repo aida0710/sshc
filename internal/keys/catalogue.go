@@ -79,7 +79,7 @@ func (reader CatalogueReader) Read(context.Context) Catalogue {
 // 実行しなければならない引数リストを、そのまま返す。
 //
 // このパッケージが Terminal を起動することは決してない。コマンドは画面に表示し、
-// 利用者が自分で実行する。各要素はシェルの引用を必要としない文字集合に対して
+// ユーザーが自分で実行する。各要素はシェルの引用を必要としない文字集合に対して
 // 検査されるので、表示される行は曖昧さがなく、どの要素もオプションとして読み直され
 // えず、ここにあるものがあとで AppleScript やシェルの構文になることもない。
 func HardwareCommand(algorithm Algorithm, fileName, comment, sshDirectory string) ([]string, error) {

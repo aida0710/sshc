@@ -283,7 +283,7 @@ export function CreateConnectionPane({
       </div>
 
       {/* 欄が狭いときは、作成できない理由をボタンの上の1行に出す。帯の上には線を引かない。フォームの節の区切りの線と
-          2本並んで見えるため（2026-11-25、利用者）。下に続きがあることは、フォームの下の端をぼかして示す。 */}
+          2本並んで見えるため（2026-11-25、ユーザー）。下に続きがあることは、フォームの下の端をぼかして示す。 */}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-3">
         {form.disabledReason === "" ? null : (
           <p className={`basis-full @sm/editor:mr-auto @sm/editor:basis-0 @sm/editor:grow ${hintText}`}>{form.disabledReason}</p>

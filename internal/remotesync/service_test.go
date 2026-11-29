@@ -876,7 +876,7 @@ func TestAControlSocketWithAColonInItsNameDoesNotBlockCollect(t *testing.T) {
 }
 
 // 送る対象の名前が移植できないとき、除外設定の画面はそのファイルを候補に出す。
-// 利用者はそこで除外を選べる。
+// ユーザーはそこで除外を選べる。
 func TestExclusionsListAnUnportableNameSoItCanBeExcluded(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows cannot create these source paths")

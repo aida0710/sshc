@@ -26,7 +26,7 @@ type Secrets struct {
 
 // L2TPSecrets は、l2tp_ipsec backend のシークレットである。
 type L2TPSecrets struct {
-	// Password は、VPNの利用者のパスワードである。
+	// Password は、VPNのユーザーのパスワードである。
 	Password string
 	// PreSharedKey は、IPsecの事前共有鍵である。
 	PreSharedKey string

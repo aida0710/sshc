@@ -78,7 +78,7 @@ type Registry struct {
 	// RunningCommandTitle は、ローカルシェルで動いているコマンドの名前をペイン名に出すかを
 	// 返す（running_command_title.go）。nil なら出す。
 	RunningCommandTitle func() bool
-	// ProgramBlocked は、セッションのプログラムが利用者を待ち始めたとき・待ち終えたときに知らされる
+	// ProgramBlocked は、セッションのプログラムがユーザーを待ち始めたとき・待ち終えたときに知らされる
 	// （blocked_program.go）。聞き手がいなければ nil。セッションの mutex の中で走るので、すぐに戻り、セッションを
 	// 呼んではならない。
 	ProgramBlocked func(BlockedProgramChange)
@@ -376,7 +376,7 @@ func (r *Registry) listedSessions() []*Session {
 	return slices.Clone(r.sessions)
 }
 
-// prune は、利用者が捨てた終了済みセッションを一覧から除き、残す終了済みセッションを終わった時刻の
+// prune は、ユーザーが捨てた終了済みセッションを一覧から除き、残す終了済みセッションを終わった時刻の
 // 新しい方から RetainedExited 本までにする。
 func (r *Registry) prune() {
 	dropped := endedSessionsToDrop(r.listedSessions())
@@ -393,7 +393,7 @@ func (r *Registry) prune() {
 }
 
 // endedSessionsToDrop は、一覧の順に並べた sessions のうち、一覧から除く終了済みセッションを返す。一覧の順は
-// 利用者が並べ替えるので、位置では新しさが分からない。終わった時刻が同じなら、一覧の後ろにある方を新しいと
+// ユーザーが並べ替えるので、位置では新しさが分からない。終わった時刻が同じなら、一覧の後ろにある方を新しいと
 // みなす。
 func endedSessionsToDrop(sessions []*Session) map[*Session]bool {
 	type endedSession struct {
@@ -425,7 +425,7 @@ func endedSessionsToDrop(sessions []*Session) map[*Session]bool {
 
 func (r *Registry) MaxSessions() int { return r.limits().MaxSessions }
 
-// Sessions は、生存と終了済みの両方を、一覧の順に返す。一覧は開いた順に足され、利用者が
+// Sessions は、生存と終了済みの両方を、一覧の順に返す。一覧は開いた順に足され、ユーザーが
 // MoveToWorkspace で並べ替える。
 func (r *Registry) Sessions() []View {
 	r.prune()
@@ -604,7 +604,7 @@ func (r *Registry) UnpinTitle(id string) error {
 	return nil
 }
 
-// Close は、利用者が閉じると決めたセッションを強制停止し、一覧から消す。
+// Close は、ユーザーが閉じると決めたセッションを強制停止し、一覧から消す。
 func (r *Registry) Close(id string) error {
 	session, ok := r.Lookup(id)
 	if !ok {

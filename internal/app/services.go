@@ -111,7 +111,7 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	recentStore := recent.NewStore(workspace, time.Now)
 
 	// ProxyCommand と docker は、ログインシェルの PATH で起動する。launchd や
-	// systemd が起動した engine の PATH は短く、利用者がシェルの設定で足した場所を
+	// systemd が起動した engine の PATH は短く、ユーザーがシェルの設定で足した場所を
 	// 含まない。nil なら engine の環境をそのまま使う。
 	var loginShellEnvironment func(context.Context) ([]string, error)
 	if dependencies.Environ != nil {
@@ -124,7 +124,7 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 		dockerEnvironment = loginShellEnvironment
 	}
 
-	// VPN ルートはこの engine が持つ。コンテナも中継のソケットも、この利用者の
+	// VPN ルートはこの engine が持つ。コンテナも中継のソケットも、このユーザーの
 	// ものだけを扱う。
 	vpnRoutes := vpn.New(filepath.Join(workspace.Root(), vpnStateDirectory), os.Getuid(), dockerEnvironment)
 	// 設定・シークレット・ルートをひとつの操作として扱う。engine の接続と HTTP API が同じものを使う。

@@ -1,15 +1,15 @@
-# wireguard backend。agent.sh が読み込む。userspace の wireguard-go でトンネルを張る。
+# wireguard backend。agent.sh が読み込む。userspace の wireguard-go でトンネルを確立する。
 #
-# engine は、利用者の設定ファイルを wg setconf が読む形に直して渡す（internal/vpn/wireguard.go）。
-# wg setconf が読まない Address と MTU は、ここで ip に渡す。AllowedIPs の経路は作らない。
-# 接続先への経路は connect が1つずつ作る。
+# engine は、ユーザーの設定ファイルを wg setconf が読む形に直して渡す（internal/vpn/wireguard.go）。
+# wg setconf が読まない Address と MTU は、ここで ip に渡す。AllowedIPs のルートは作らない。
+# 接続先へのルートは connect が1つずつ作る。
 
 interface=wg0
 
-# wireguard_stale_seconds は、最後の握手からこれを過ぎたらトンネルが死んだと
+# wireguard_stale_seconds は、最後のハンドシェイクからこれを過ぎたらトンネルが死んだと
 # みなす長さである。WireGuard は鍵を 2 分ごとに作り直し、180 秒（REJECT_AFTER_TIME）
 # を過ぎた鍵では何も運ばない。Endpoint のある Peer の keepalive は 120 秒以下（既定は
-# 25 秒）なので、生きていればこの間に必ず握手が起こる。
+# 25 秒）なので、生きていればこの間に必ずハンドシェイクが起こる。
 wireguard_stale_seconds=180
 
 backend_read() {
@@ -22,8 +22,8 @@ backend_read() {
 backend_up() {
 	echo "VPNに接続します（WireGuard）。"
 	# wireguard-go は、カーネルが WireGuard を持っていると、カーネルの方を勧める
-	# 11 行の案内を標準エラーへ出す。この経路は wireguard-go を使うと決めているので
-	# 利用者には関係がなく、失敗したときに見せるログの行数を食う。出力は、起動に
+	# 11 行の案内を標準エラーへ出す。このルートは wireguard-go を使うと決めているので
+	# ユーザーには関係がなく、失敗したときに見せるログの行数を食う。出力は、起動に
 	# 失敗したときだけ見せる。
 	if ! wireguard-go "$interface" 2>"$runtime/wireguard-go.log"; then
 		cat "$runtime/wireguard-go.log" >&2
@@ -43,19 +43,19 @@ backend_up() {
 		ip link set "$interface" mtu "$wireguard_mtu"
 	fi
 	# interface を上げると、keepalive の設定に従って wireguard-go が相手へ
-	# 握手を始める。
+	# ハンドシェイクを始める。
 	ip link set "$interface" up
 }
 
-# latest_handshake は、Peer のうちいちばん新しい握手の時刻（UNIX 秒）である。まだなら 0。
+# latest_handshake は、Peer のうちいちばん新しいハンドシェイクの時刻（UNIX 秒）である。まだなら 0。
 latest_handshake() {
 	wg show "$interface" latest-handshakes | awk '$2 > latest { latest = $2 } END { print latest + 0 }'
 }
 
-# backend_ready は、相手と握手できるまで待つ。
+# backend_ready は、相手とのハンドシェイクが済むまで待つ。
 #
 # WireGuard は接続という段階を持たないので、interface が上がっただけでは、鍵や
-# 相手のアドレスが正しいかは分からない。握手できて初めて、相手と話せたと言える。
+# 相手のアドレスが正しいかは分からない。ハンドシェイクが済んで初めて、相手と話せたと言える。
 backend_ready() {
 	echo "ハンドシェイクの完了を待っています。"
 	while [ "$(latest_handshake)" = "0" ]; do
@@ -70,7 +70,7 @@ backend_ready() {
 # connect が呼ぶ。
 #
 # WireGuard は、AllowedIPs に含まれない宛先へのパケットを、どの Peer にも送らずに捨てる。
-# 経路を作っても届かないので、接続先へ繋ぎに行く前に理由を返す。
+# ルートを作っても届かないので、接続先へ接続する前に理由を返す。
 backend_allow() {
 	if ! wg show "$interface" allowed-ips | awk -v target="$1" '
 		function number(address,   parts) {

@@ -12,7 +12,7 @@ import (
 // Ctrl-C を受けた signal の処理が ctx を取り消すまで待つ上限である。コンソールは
 // 読み取りを戻すのと、Ctrl-C を別のスレッドの handler へ届けるのを並んで行うので、
 // 読み取りが先に戻ることがある。本当の EOF（Ctrl-Z、閉じた入力）では、この時間だけ
-// 遅れて EOF として扱う。利用者が気づかない長さにする。
+// 遅れて EOF として扱う。ユーザーが気づかない長さにする。
 const consoleLateCancelGrace = 250 * time.Millisecond
 
 // windowsVisibleInputWait は読む前に取り消しだけを確かめる。行入力のコンソールは

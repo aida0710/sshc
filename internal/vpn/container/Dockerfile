@@ -2,10 +2,10 @@
 #
 # 焼くのは agent.sh と backend ごとの手順（strongSwan を使う backend が共通に使う
 # strongswan.sh を含む）と、接続1本ぶんの中継（connect）と、openconnect が呼ぶ
-# vpnc-script と、OpenVPN が呼ぶ openvpn-up だけである。どれも秘密を持たない。設定と秘密は、engineが起動後に標準入力で渡し、tmpfsの上にしか
+# vpnc-script と、OpenVPN が呼ぶ openvpn-up だけである。どれもシークレットを持たない。設定とシークレットは、engineが起動後に標準入力で渡し、tmpfsの上にしか
 # 置かない。
 # 基のイメージは digest で固定する。イメージのタグは agent.sh と Dockerfile の
-# 内容から作るので、tag を追いかけると、同じタグのまま中身の違うイメージが機械
+# 内容から作るので、tag を追いかけると、同じタグのまま中身の違うイメージがマシン
 # ごとにできる。上げるときは digest を書き換える。
 FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289
 
@@ -79,7 +79,7 @@ RUN snapshot=20261120T000000Z \
 
 COPY agent.sh /usr/local/bin/sshc-vpn-agent
 # backend ごとの手順、接続1本ぶんの中継、openconnect と OpenVPN が呼ぶ script。どれも
-# 秘密を持たず、プロファイルごとにも変わらない。設定を置く tmpfs は noexec なので、
+# シークレットを持たず、プロファイルごとにも変わらない。設定を置く tmpfs は noexec なので、
 # 実行するものはイメージ側に置く。
 COPY backend-wireguard.sh backend-l2tp_ipsec.sh backend-openconnect.sh backend-openvpn.sh backend-ikev2.sh \
      strongswan.sh vpnc-script openvpn-up /usr/local/lib/sshc-vpn/

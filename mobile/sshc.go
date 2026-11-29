@@ -83,7 +83,7 @@ func startWith(home, cache string, run engineRunner, probe entranceProbe) (strin
 	running.Lock()
 	defer running.Unlock()
 	// Androidでは一つのapp processだけがengineを所有する。Serviceの再生成などで
-	// Startが重複した場合は、利用者へ二重起動errorを見せず、古いengineの停止を
+	// Startが重複した場合は、ユーザーへ二重起動errorを見せず、古いengineの停止を
 	// 待って同じ直列区間で置き換える。
 	if running.cancel != nil {
 		stopLocked()
@@ -316,7 +316,7 @@ func LastStartFailureKind() int {
 	return running.lastKind
 }
 
-// LastStartFailureCode は利用者が共有できる安定した診断codeを返す。
+// LastStartFailureCode はユーザーが共有できる安定した診断codeを返す。
 func LastStartFailureCode() string {
 	running.Lock()
 	defer running.Unlock()

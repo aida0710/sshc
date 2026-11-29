@@ -413,7 +413,7 @@ func TestAgainstARealBucketTwoFreshWorkspacesSurviveAFullSyncLifecycle(t *testin
 		t.Fatalf("refused conflict Apply changed the local file: %q", got)
 	}
 
-	// 利用者がlocalを選んだ状態をbaseとして記録し、その選択を逆方向へpushする。
+	// ユーザーがlocalを選んだ状態をbaseとして記録し、その選択を逆方向へpushする。
 	localChoice, err := second.service.Pull(ctx, syncPassphrase, remotesync.ResolveLocal)
 	if err != nil && !errors.Is(err, remotesync.ErrNothingToApply) {
 		t.Fatalf("resolve conflict in favour of local = %v", err)

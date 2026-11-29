@@ -98,7 +98,7 @@ func draftFrom(changes manifestChanges) PushDraft {
 }
 
 // fitCommitMessage は、下書きを履歴に保存できる長さ（MaxCommitMessageRunes）に収める。
-// 同期するパスに長さの上限は無いので、利用者が書いていない下書きが上限を超えて
+// 同期するパスに長さの上限は無いので、ユーザーが書いていない下書きが上限を超えて
 // push を止めることがないよう、超えた分を「…」に置き換える。
 func fitCommitMessage(message string) string {
 	runes := []rune(message)

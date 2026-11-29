@@ -76,7 +76,7 @@ func TestKeyBarPresetsRejectKeysThatBreakTheRules(t *testing.T) {
 	}
 }
 
-// 後のビルドが足したキーは、そのキーだけを読み飛ばし、利用者が作った並びは残す。
+// 後のビルドが足したキーは、そのキーだけを読み飛ばし、ユーザーが作った並びは残す。
 func TestAKeyBarPresetWithAKeyFromALaterBuildKeepsTheRest(t *testing.T) {
 	later := testKeyBarPreset()
 	later.Keys = append(later.Keys, KeyBarKey{Key: "Hyper"})

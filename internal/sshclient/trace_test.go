@@ -118,7 +118,7 @@ func TestTheHopSettingsAreDescribedAtDetailed(t *testing.T) {
 	}
 }
 
-// 利用者向けの文に置き換えた失敗も、詳細と元の失敗を debug2 に残す。
+// ユーザー向けの文に置き換えた失敗も、詳細と元の失敗を debug2 に残す。
 func TestAnExplainedFailureKeepsItsDetailsAtDetailed(t *testing.T) {
 	var out strings.Builder
 	trace := newTracer(connectionlog.Detailed, &out)

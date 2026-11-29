@@ -758,7 +758,7 @@ func TestAStaleStoredPasswordStillLetsTheUserAnswer(t *testing.T) {
 }
 
 // 同じ問いで送ったばかりのパスワードは、まだ拒否されていない。残りの質問を
-// 尋ねるときに「拒否された」と言えば、利用者は正しい保存値を書き換えかねない。
+// 尋ねるときに「拒否された」と言えば、ユーザーは正しい保存値を書き換えかねない。
 func TestAPasswordSentInTheSameChallengeIsNotCalledRejected(t *testing.T) {
 	server := newTestServer(t, serverOptions{Keyboard: map[string]string{
 		"Password: ": "hunter2", "Verification code: ": "123456", "Token PIN: ": "42",

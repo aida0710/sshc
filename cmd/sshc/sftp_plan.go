@@ -508,7 +508,7 @@ func transferableSFTPFiles(files []sftpCLIFile, skipExisting bool) []sftpCLIFile
 // resolveSFTPRemotePath は、コマンドラインのリモートのパスを絶対パスにする。~ と ~/… は、
 // 起動中の sshc エンジンが SFTP サーバーのログイン先（通常はホーム）から数えて答える。
 // シェルは引用していない ~ を手元のホームに置き換えるので、sshc に ~ が届くのは
-// 利用者が '~/logs' のように引用したときだけである。
+// ユーザーが '~/logs' のように引用したときだけである。
 func resolveSFTPRemotePath(ctx context.Context, engine *engineAPI, alias, typed string) (string, error) {
 	if typed == "~" || strings.HasPrefix(typed, "~/") {
 		home, err := sftpList(ctx, engine, alias, "~")

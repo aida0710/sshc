@@ -11,7 +11,7 @@ import (
 // errEngineNotResponding は、handoff の port で接続は受け付けたが、上限までに
 // 応答が無かったことを表す。止めた（Ctrl+Z）か固まった engine であることが多い。
 // ただ、たいていは証明の段で上限を超えるので、相手が sshc だとはまだ言えない。
-// 「動いていない」と案内すると、利用者が打つ `sshc engine` はロックに阻まれ、
+// 「動いていない」と案内すると、ユーザーが打つ `sshc engine` はロックに阻まれ、
 // 原因に辿り着けない。fg は Unix のターミナルで止めた場合だけ、`sshc service install`
 // は service（systemd・launchd）で動かしている場合だけに当てはまるので、条件を付けて
 // 案内する。
@@ -28,7 +28,7 @@ func engineNotRespondingAdvice(goos string) string {
 	return advice
 }
 
-// explainEngineUnreachable は、engine に届かなかった err を、利用者が次にする
+// explainEngineUnreachable は、engine に届かなかった err を、ユーザーが次にする
 // ことで分けた誤りに直す。
 //
 //   - 取り消し（Ctrl-C）は errInterrupted にする。

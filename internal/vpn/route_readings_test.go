@@ -205,7 +205,7 @@ func TestAReadingStartedBeforeItWasForgottenIsNotKept(t *testing.T) {
 }
 
 // docker を探して使えなかった直後は、ルートの状態を読むときに探し直さない。ルートの
-// 起動のように利用者が求めた操作は、その場で探し直す。
+// 起動のようにユーザーが求めた操作は、その場で探し直す。
 func TestAFailedDockerLookupIsReusedByReadsButNotByActions(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)
 	t.Cleanup(manager.Close)
@@ -233,7 +233,7 @@ func TestAFailedDockerLookupIsReusedByReadsButNotByActions(t *testing.T) {
 		t.Fatalf("command = %v", err)
 	}
 	if lookups != 2 {
-		t.Fatalf("利用者が求めた操作で探し直さなかった（%d 回）", lookups)
+		t.Fatalf("ユーザーが求めた操作で探し直さなかった（%d 回）", lookups)
 	}
 	clock.advance(routeReadingLifetime)
 	manager.loaded = false

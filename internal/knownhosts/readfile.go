@@ -40,7 +40,7 @@ func ReadFile(workspace *storage.Workspace, path string) ([]byte, error) {
 //
 // 書き込みと同じく、シンボリックリンクをたどらずに読み、読めないことは誤りとして返す。
 // 照合の ReadFile のように空として扱うと、画面は保存済みの鍵が無いように見せ、
-// 利用者は鍵が消えたと誤解する。
+// ユーザーは鍵が消えたと誤解する。
 func readInWorkspace(workspace *storage.Workspace, path string) ([]byte, error) {
 	contents, err := workspace.FileSystem().ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {

@@ -11,7 +11,7 @@ import (
 	"sshc/internal/snippets"
 )
 
-// 上限超過は利用者の操作で起きる拒否なので、文書の破損や保存の失敗と同じ
+// 上限超過はユーザーの操作で起きる拒否なので、文書の破損や保存の失敗と同じ
 // 500 にせず、上限ごとの code で返す。
 func TestSnippetLimitsAreAnsweredAsConflictsDistinctFromACorruptDocument(t *testing.T) {
 	tests := []struct {

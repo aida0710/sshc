@@ -456,7 +456,7 @@ func TestTerminalRenameHelpShowsAuto(t *testing.T) {
 	}
 }
 
-// "-" で始まる名前の付け方は rename の help に載せる。そこに無いと、断られた利用者が
+// "-" で始まる名前の付け方は rename の help に載せる。そこに無いと、断られたユーザーが
 // 名前を付ける書き方を見つけられない。
 func TestTerminalRenameHelpShowsTheDoubleDashForm(t *testing.T) {
 	const want = "sshc terminal rename <session-id> [--json] -- <title>"

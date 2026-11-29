@@ -17,7 +17,7 @@ var (
 	// ErrRegionDamaged は、2 個のマーカーのうち片方しか持たない生成領域を報告する。
 	ErrRegionDamaged = errors.New("the generated group region has only one of its markers")
 	// ErrRegionIncludeAlreadyPresent は、connections tree か生成したグループのファイルに
-	// 既に届く、利用者が書いた Include を報告する。
+	// 既に届く、ユーザーが書いた Include を報告する。
 	ErrRegionIncludeAlreadyPresent = errors.New("an existing Include already reaches the generated group files")
 )
 

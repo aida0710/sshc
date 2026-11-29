@@ -255,7 +255,7 @@ func (p *journalPlan) add(entry journalEntry, staged, previous []byte) {
 // commitMode は、commit が失敗したときの扱いと、以前の内容の後片付けを選ぶ。
 type commitMode struct {
 	// rollbackOnError は、適用の途中で失敗したら、このプロセスが適用した分を巻き戻して
-	// から返す（CommitAtomic）。偽なら保留の記録を残し、利用者に完了か復元を選ばせる。
+	// から返す（CommitAtomic）。偽なら保留の記録を残し、ユーザーに完了か復元を選ばせる。
 	rollbackOnError bool
 	// discardBackups は、以前の内容を中断したときの巻き戻しのためだけに残し、commit
 	// point を越えたら消す（マスターパスワード変更）。

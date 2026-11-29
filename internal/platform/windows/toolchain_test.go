@@ -38,8 +38,8 @@ func writeProgram(t *testing.T, directory, name string) string {
 
 // PATH に置かれた ssh-keygen.exe は決して勝たない。
 //
-// Windows の PATH には利用者が書き込めるディレクトリが並ぶ。そこの一本が鍵の
-// 生成を引き受ければ、生成された鍵はもう利用者のものではない。Toolchain が見る
+// Windows の PATH にはユーザーが書き込めるディレクトリが並ぶ。そこの一本が鍵の
+// 生成を引き受ければ、生成された鍵はもうユーザーのものではない。Toolchain が見る
 // のは同梱された OpenSSH の絶対パスだけであり、無ければ「無い」と返す。
 func TestTheToolchainNeverTakesAKeygenFromThePath(t *testing.T) {
 	windowsDirectory := t.TempDir()

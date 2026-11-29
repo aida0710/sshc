@@ -181,7 +181,7 @@ jobs:
         shell: pwsh
         run: ./scripts/ci/check-gofmt.ps1
 
-      # 利用者が実行するWindows PowerShell 5.1自身でinstallerを構文解析する。
+      # ユーザーが実行するWindows PowerShell 5.1自身でinstallerを構文解析する。
       # pwsh 7だけでは5.1固有の非互換を見落とすため、shellも明示する。
       - name: Windows PowerShell installer syntax
         if: ${{ runner.os == 'Windows' && env.NATIVE_TESTS == 'true' }}
@@ -796,7 +796,7 @@ jobs:
       - name: make verify-generated
         run: make verify-generated
 
-  # VPN のコンテナイメージは、利用者のマシンの上で作る。arm64（Apple Silicon の
+  # VPN のコンテナイメージは、ユーザーのマシンの上で作る。arm64（Apple Silicon の
   # mac など）はパッケージの取得元が amd64 と違うので、両方で作れることを確かめる。
   vpn-image:
     name: VPN image (${{ matrix.name }})

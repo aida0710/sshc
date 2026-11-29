@@ -18,7 +18,7 @@ final class NativeBridge {
         String notificationPermission();
         void requestNotificationPermission();
         void showNotification(String tag, String title, String body);
-        /** プログラムが利用者を待っていることの通知。同じ待ちはエンジンの通知と合わせて1回だけ出す。 */
+        /** プログラムがユーザーを待っていることの通知。同じ待ちはエンジンの通知と合わせて1回だけ出す。 */
         void showBlockedProgramNotification(String tag, String title, String body);
         /** tag の通知を取り下げる。Web 画面がそのセッションを見せたか、閉じたとき。 */
         void cancelNotification(String tag);

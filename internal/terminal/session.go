@@ -49,7 +49,7 @@ type Session struct {
 	lastNotification    *Notification
 	// programStatus は、OSC 7501 の記録を持つ。program_status_records.go。
 	programStatus programStatusRecords
-	// programBlocked は、セッションのプログラムが利用者を待ち始めたとき・待ち終えたときに知らされる。聞き手が
+	// programBlocked は、セッションのプログラムがユーザーを待ち始めたとき・待ち終えたときに知らされる。聞き手が
 	// いなければ nil。blockedReported は、最後に知らせた内容である。blocked_program.go。
 	programBlocked  func(BlockedProgramChange)
 	blockedReported bool
@@ -66,7 +66,7 @@ type Session struct {
 	// tmuxSession は、このセッションの接続が開く tmux のセッションの名前である。接続が tmux を使うときだけ入る。
 	// 変わることは無い。tmux_session.go。
 	tmuxSession string
-	// resumeProgram は、このセッションが失ったシェルで走っていたプログラム（OSC 7501 の名前）である。利用者が
+	// resumeProgram は、このセッションが失ったシェルで走っていたプログラム（OSC 7501 の名前）である。ユーザーが
 	// 新しいシェルで何かを実行するまで持つ。resume_program.go。
 	resumeProgram   string
 	resumeDirectory string
@@ -111,7 +111,7 @@ type processReadiness struct {
 	done        chan struct{}
 	err         error
 	connectedAt time.Time
-	// userInitiated は、この世代を利用者の操作（開く、手動の再接続）が始めたことを
+	// userInitiated は、この世代をユーザーの操作（開く、手動の再接続）が始めたことを
 	// 表す。自動再接続の試みではないので、Ready の失敗を再接続の予算に数えない。
 	userInitiated bool
 }
@@ -303,7 +303,7 @@ func (s *Session) Write(p []byte) (int, error) {
 }
 
 // AnswerHostKey は、接続が待っているホスト鍵の問いに答える。問いが、まだこの fingerprint の鍵についてのもので
-// あるときだけ答える。利用者が打ち込んで答えたあとや、接続が先へ進んだあとに押したボタンは、何にも答えない。
+// あるときだけ答える。ユーザーが打ち込んで答えたあとや、接続が先へ進んだあとに押したボタンは、何にも答えない。
 // 答えはその問いにだけ書き、あとの問いやシェルには書かない。
 func (s *Session) AnswerHostKey(fingerprint string, accept bool) error {
 	s.inputMutex.Lock()
@@ -322,7 +322,7 @@ func (s *Session) AnswerHostKey(fingerprint string, accept bool) error {
 }
 
 // AnswerPasswordSave は、この接続に打ち込んだパスワードを保存するかに答える。answer が保存するか断るかを
-// 行う。断られた答え（Vault がロックされている）は問いを残すので、利用者は答え直せる。
+// 行う。断られた答え（Vault がロックされている）は問いを残すので、ユーザーは答え直せる。
 func (s *Session) AnswerPasswordSave(answer func(TypedPassword) error) error {
 	s.mutex.Lock()
 	asking, ok := s.process.(PasswordSaveAsking)
@@ -453,7 +453,7 @@ func (s *Session) Hangup() error {
 }
 
 // stoppedLocked は、このセッションの process をもう公開しないと決まったかを返す。
-// 利用者が閉じたか（discarded）、再接続を止めたか engine が止まるか（stopping）で決まる。
+// ユーザーが閉じたか（discarded）、再接続を止めたか engine が止まるか（stopping）で決まる。
 // 呼び出し側が mutex を持つ。
 func (s *Session) stoppedLocked() bool {
 	if s.discarded {
@@ -694,11 +694,11 @@ func (s *Session) pump(now func() time.Time) {
 	}
 }
 
-// problemConnectFailed は、利用者が始めた接続が、固定の problem code を持たない
+// problemConnectFailed は、ユーザーが始めた接続が、固定の problem code を持たない
 // 理由（名前解決、接続の拒否、タイムアウトなど）で失敗したことを表す。
 const problemConnectFailed = "connect_failed"
 
-// recordConnectionFailure は、利用者が始めた接続の失敗を problem に残す。
+// recordConnectionFailure は、ユーザーが始めた接続の失敗を problem に残す。
 // 自動再接続はしていないので、再接続を止めたという文は書かない。
 func (s *Session) recordConnectionFailure(err error) {
 	problem := s.connectionFailureProblem(err)
@@ -707,7 +707,7 @@ func (s *Session) recordConnectionFailure(err error) {
 	s.mutex.Unlock()
 }
 
-// connectionFailureProblem は、利用者が始めた接続（最初の接続と手動の再接続）の
+// connectionFailureProblem は、ユーザーが始めた接続（最初の接続と手動の再接続）の
 // 失敗を problem code にする。自動で試し直さないので、理由の分からない失敗は
 // reconnect_failed ではなく connect_failed で表す。Ready の前に開けなかったときも、
 // Ready で失敗したときも同じ code にする。

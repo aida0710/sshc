@@ -10,7 +10,7 @@ import (
 )
 
 // GlobalSettings は全体の設定、つまりどのマシン・どのプリセットでも同じ値の設定である。
-// 何を全体に置くかは利用者が決めた（docs/design.md の「設定の置き場所」）。
+// 何を全体に置くかはユーザーが決めた（docs/design.md の「設定の置き場所」）。
 type GlobalSettings struct {
 	// Language は画面の言語（en・ja）である。空はブラウザの言語に従う。
 	Language string `json:"language,omitempty"`

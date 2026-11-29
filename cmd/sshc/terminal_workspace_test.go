@@ -16,7 +16,7 @@ import (
 	"sshc/internal/terminalworkspace"
 )
 
-// terminalTestWorkspaces は、エンジンが返す既定の並び（組み込みの2つは名前が空）に、利用者のものを足したものである。
+// terminalTestWorkspaces は、エンジンが返す既定の並び（組み込みの2つは名前が空）に、ユーザーのものを足したものである。
 func terminalTestWorkspaces(extra ...api.TerminalWorkspace) api.TerminalWorkspaceList {
 	workspaces := []api.TerminalWorkspace{
 		{Id: terminalworkspace.DefaultID, BuiltIn: true},

@@ -48,14 +48,14 @@ type TerminalHandlers struct {
 	ShellProfiles func() []platform.ShellProfile
 	// DefaultShellProfile returns the persisted stable ID. Empty means machine default.
 	DefaultShellProfile func() string
-	// Environment は、セッションが継ぐ環境である。これは利用者が自分で行った
+	// Environment は、セッションが継ぐ環境である。これはユーザーが自分で行った
 	// であろう接続なので、検査が使う最小環境ではなくユーザー本人の環境を継ぐ。
 	Environment func() []string
 	// StartDirectory は、ローカルシェルが始まる場所を返す。
 	//
 	// 継がない。エンジンの作業ディレクトリは、それを起動したものが
 	// たまたま居た場所である。シェルから起こせばその作業ディレクトリ、
-	// launchd から起こせば `/` になる。利用者はそのどれも選んでいない。
+	// launchd から起こせば `/` になる。ユーザーはそのどれも選んでいない。
 	//
 	// 関数なのは、設定が動いている最中に変わるからである。起動時に一度だけ
 	// 読むと、変えたユーザーは次にターミナルを開いても前の場所に立つ。nil ならこの
@@ -402,7 +402,7 @@ func openingTarget(request api.OpenTerminalSessionRequest) (string, error) {
 	return "", nil
 }
 
-// SetTitle は、利用者が付けた名前で一覧とペインの表示名を固定する。title が null なら
+// SetTitle は、ユーザーが付けた名前で一覧とペインの表示名を固定する。title が null なら
 // 固定を外し、プログラムが OSC で付けた名前か接続先の名前へ戻す。
 //
 // 変わるのは表示だけである。走っているプロセスにも、ssh の相手にも、この
@@ -461,7 +461,7 @@ func (h TerminalHandlers) opener() terminalopen.Opener {
 	}
 }
 
-// reconnectError は、再接続の失敗のうち、利用者の操作が要るもの（設定を直すなど）では
+// reconnectError は、再接続の失敗のうち、ユーザーの操作が要るもの（設定を直すなど）では
 // 再接続をやめ、その理由の語を返す。ほかの失敗は試し直す。
 func reconnectError(err error) (bool, string) {
 	if code, requiresAction := connectProblem(err); requiresAction {
@@ -483,7 +483,7 @@ func (h TerminalHandlers) ListShellProfiles(c *echo.Context) error {
 	return c.JSON(http.StatusOK, answer)
 }
 
-// startProblem は、開けなかった理由を、利用者が次に何をすればよいか分かる形に変える。
+// startProblem は、開けなかった理由を、ユーザーが次に何をすればよいか分かる形に変える。
 func (h TerminalHandlers) startProblem(c *echo.Context, err error) error {
 	switch {
 	case errors.Is(err, terminal.ErrSessionLimit):
@@ -655,7 +655,7 @@ func decodePasswordSaveAnswer(c *echo.Context) (api.TerminalPasswordSaveAnswer, 
 	return answer, true
 }
 
-// Close は、利用者が閉じたセッションを一覧から消す。生きていれば、終わるのを
+// Close は、ユーザーが閉じたセッションを一覧から消す。生きていれば、終わるのを
 // 待たずに強制停止する。止められなければ一覧に残して terminal_close_failed を返す。
 func (h TerminalHandlers) Close(c *echo.Context) error {
 	id, ok := sessionIDParam(c)

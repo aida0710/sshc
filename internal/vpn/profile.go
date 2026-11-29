@@ -44,7 +44,7 @@ type Profile struct {
 
 // sameRouteAs は、この設定がもう一方と同じルートを作るかを返す。
 //
-// 設定が変わったコンテナは作り直す。古い設定のまま接続し続けると、利用者が直した
+// 設定が変わったコンテナは作り直す。古い設定のまま接続し続けると、ユーザーが直した
 // 先へ行かない。
 func (profile Profile) sameRouteAs(other Profile) bool {
 	return reflect.DeepEqual(profile.normalized(), other.normalized())

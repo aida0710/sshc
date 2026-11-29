@@ -109,7 +109,7 @@ func TestResolveMatchesInstalledOpenSSH(t *testing.T) {
 			keywords: []string{"hostname", "port", "proxyjump"},
 		},
 		{
-			// `Match originalhost` だけが利用者の打った名前を見る。
+			// `Match originalhost` だけがユーザーの打った名前を見る。
 			name:     "match originalhost keeps the alias",
 			contents: "Host web\n\tHostName web.internal.example.com\nMatch originalhost web\n\tPort 2222\n",
 			alias:    "web",

@@ -31,7 +31,7 @@ export type TerminalSessionsState = {
   maxSessions: number;
   busy: boolean;
   problem: string;
-  // dismissProblem は、利用者が［×］で problem を消す。problem は次の操作まで残るので、消す手段を持たせる。
+  // dismissProblem は、ユーザーが［×］で problem を消す。problem は次の操作まで残るので、消す手段を持たせる。
   dismissProblem: () => void;
   // remoteRefusal is why the run target's engine refused to list its sessions;
   // null while it lists them. remoteRefusalAt is when it last refused.

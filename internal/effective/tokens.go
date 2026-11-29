@@ -41,7 +41,7 @@ type LocalFacts struct {
 // HostName と Port と RemoteUser は解決の結果なので、展開は走査のあとに一度だけ
 // 行う。走査しながら展開すると、まだ決まっていない HostName で %h を潰すことになる。
 type TokenTarget struct {
-	// Alias は利用者が打った名前。%n。
+	// Alias はユーザーが打った名前。%n。
 	Alias string
 	// HostName は解決後の接続先。%h。
 	HostName string
@@ -136,7 +136,7 @@ func expandOne(token byte, facts LocalFacts, target TokenTarget) (string, bool) 
 		}
 		return facts.Hostname, true
 	case 'k':
-		// OpenSSH は HostKeyAlias が無ければ利用者が打った名前（%n）を使う。
+		// OpenSSH は HostKeyAlias が無ければユーザーが打った名前（%n）を使う。
 		if target.HostKeyAlias != "" {
 			return target.HostKeyAlias, true
 		}

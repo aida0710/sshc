@@ -91,8 +91,8 @@ func TestAnUnusableQuotaLockMakesTheSpoolUnavailableRatherThanFull(t *testing.T)
 	}
 }
 
-// 置き場所は利用者だけのディレクトリなので、他人も読める権限のロックファイルは利用者自身が
-// 作ったものである。断らずに、取るときに利用者だけの権限へ直す（filelock）。
+// 置き場所はユーザーだけのディレクトリなので、他人も読める権限のロックファイルはユーザー自身が
+// 作ったものである。断らずに、取るときにユーザーだけの権限へ直す（filelock）。
 func TestAQuotaLockReadableByOthersIsNarrowedToTheUser(t *testing.T) {
 	root := t.TempDir()
 	current := filepath.Join(root, "sshc-sftp-spool-current")

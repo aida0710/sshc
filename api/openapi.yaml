@@ -5432,7 +5432,7 @@ components:
         resume: { $ref: "#/components/schemas/TerminalResumeHint" }
         # プログラムの OSC 9;4。消去時は省略する。SSH 接続の段階とは独立。
         programProgress: { $ref: "#/components/schemas/TerminalProgramProgress" }
-        # プログラムが OSC 7501 で知らせた状態のうち、いちばん利用者の手を要するもの。無ければ省略する。
+        # プログラムが OSC 7501 で知らせた状態のうち、いちばんユーザーの手を要するもの。無ければ省略する。
         programStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
         exited: { $ref: "#/components/schemas/TerminalExit" }
         # 現在開いている転送。
@@ -5557,7 +5557,7 @@ components:
       additionalProperties: false
       required: [program, command]
       properties:
-        # 利用者が知っているプログラムの名前。
+        # ユーザーが知っているプログラムの名前。
         program: { type: string, maxLength: 64 }
         # 新しいシェルで打つコマンド。Enter を付けて送る。
         command: { type: string, maxLength: 8192 }
@@ -5686,7 +5686,7 @@ components:
       properties:
         profiles: { type: array, items: { $ref: "#/components/schemas/LocalShellProfile" } }
     # 名前は一覧の表示だけのものである。走っているプロセスにも ssh の相手にも
-    # 触れず、metadata へも書かない。セッションと一緒に消える。null は、利用者が
+    # 触れず、metadata へも書かない。セッションと一緒に消える。null は、ユーザーが
     # 付けた名前を外し、プログラムが付けた名前か接続先の名前へ戻す。
     RemoteEngine:
       type: object
@@ -5971,7 +5971,7 @@ components:
         configured: { type: boolean }
         # 同期鍵の設定有無。鍵の値は返さない。
         keyConfigured: { type: boolean }
-        # Access Key IDそのものは返さず、再設定時に利用者が対象を見分けるための
+        # Access Key IDそのものは返さず、再設定時にユーザーが対象を見分けるための
         # 末尾5文字だけを返す。secret access keyは一部であっても返さない。
         accessKeySuffix: { type: string, maxLength: 5 }
         # 自動同期。衝突や削除を伴う適用は phase=blocked で停止する。
@@ -5984,7 +5984,7 @@ components:
         endpoint: { type: string }
         bucket: { type: string }
         # 署名スコープに入る値。R2 では "auto"、本物の AWS ではバケットのリージョン
-        # なので、画面がこれを出せないと、利用者は自分が何を設定したのか確かめられない。
+        # なので、画面がこれを出せないと、ユーザーは自分が何を設定したのか確かめられない。
         region: { type: string }
         # すべてのオブジェクトが置かれる接頭辞。空ならバケットのルート。
         path: { type: string }
@@ -6003,7 +6003,7 @@ components:
       properties:
         createdAt: { type: string }
         fileCount: { type: integer, minimum: 0 }
-        # 利用者が管理しているファイル内容の合計。tar header と manifest は含まない。
+        # ユーザーが管理しているファイル内容の合計。tar header と manifest は含まない。
         sourceBytes: { type: integer, format: int64, minimum: 0 }
         # オブジェクトストアが保持する暗号化済みスナップショット一個の大きさ。
         snapshotBytes: { type: integer, format: int64, minimum: 0 }
@@ -6270,7 +6270,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        # 省略時は安全な値を生成する。マシン間で共有するため、利用者が保管する。
+        # 省略時は安全な値を生成する。マシン間で共有するため、ユーザーが保管する。
         key: { type: string, minLength: 1, maxLength: 1024 }
         # 既存鍵の置換では過去のimmutable historyは旧鍵のまま残り、以後読めない。
         # 初回設定には不要。破壊的な結果を理解した明示確認として扱う。
@@ -6292,7 +6292,7 @@ components:
         apply: { type: boolean }
         # 両側で変更されたファイルの採用元。省略時は衝突を報告して停止する。
         resolve: { type: string, enum: [local, remote] }
-        # 受信可能なマシンで、既知の履歴につながらないlive headを利用者が
+        # 受信可能なマシンで、既知の履歴につながらないlive headをユーザーが
         # 明示的に確認して受け取る。resolve=remoteかつhistoryKeyなしの場合だけ有効。
         # apply時は通常pullと同じく直前のETagとrevisionを必須とする。
         acceptRemoteHead: { type: boolean }
@@ -6368,7 +6368,7 @@ components:
         migratedFromVersion: { type: integer }
         migratedToVersion: { type: integer }
     # blocker は保存済みパスワードを使用不能にするので、保存自体を拒否する。
-    # warning は利用者が確認すべき状態を示すが、保存を禁止しない。
+    # warning はユーザーが確認すべき状態を示すが、保存を禁止しない。
     PasswordEligibility:
       type: object
       additionalProperties: false
@@ -6965,7 +6965,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        # 選んでいる項目・ボタン・フォーカスの枠に使う色。用意した色の名前か、利用者が決めた色
+        # 選んでいる項目・ボタン・フォーカスの枠に使う色。用意した色の名前か、ユーザーが決めた色
         # （#rrggbb、小文字）。省略は既定の lavender。用意した色は、未読の通知（橙）・接続済み
         # （緑）・エラー（赤）と見分けがつく色だけにする。
         accent:
@@ -6973,7 +6973,7 @@ components:
           pattern: "^(lavender|blue|sky|pink|mono|#[0-9a-f]{6})$"
         # system（OS に合わせる）かテーマの名前。省略は既定の dark。知らない名前は既定として描く。
         theme: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
-        # リモートセッションを選んでいる間の画面の枠と名札の色（#rrggbb、小文字）。接続先の色が先。
+        # リモートセッションを選んでいる間の画面の枠とラベルの色（#rrggbb、小文字）。接続先の色が先。
         # 省略はさし色（accent）。
         remoteSessionColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
     # ターミナルの表示設定。接続単位と全体設定を項目ごとに解決し、未設定項目はアプリの
@@ -7324,10 +7324,10 @@ components:
         # 戻ったときにスクロールバックを保つ。1つごとにブラウザのメモリを使う。
         retainedTerminals: { type: integer, minimum: 1, maximum: 99 }
         fontSize: { type: integer, minimum: 8, maximum: 32 }
-        # 無いときは on。false は利用者が明示的に止めた値なので、省略せず運ぶ。
+        # 無いときは on。false はユーザーが明示的に止めた値なので、省略せず運ぶ。
         copyOnSelect: { type: boolean }
         rightClickPaste: { type: boolean }
-        # 無いときは有効。描画不具合やGPU相性問題を利用者が切り分けられるよう、
+        # 無いときは有効。描画不具合やGPU相性問題をユーザーが切り分けられるよう、
         # false は明示的な選択として保存する。
         webgl: { type: boolean }
         jisYenBackslash: { type: boolean }

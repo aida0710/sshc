@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-// engine・vault・workspace にまつわる失敗のうち、どのコマンドでも利用者が次にすることが
+// engine・vault・workspace にまつわる失敗のうち、どのコマンドでもユーザーが次にすることが
 // 同じものの案内。文面をここだけに置き、各コマンドの switch では書かない。
 // engine が動いていない場合の文は engineNotRunning が持つ。
 const (

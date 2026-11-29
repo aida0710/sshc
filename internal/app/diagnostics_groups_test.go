@@ -14,12 +14,12 @@ import (
 // グループの共通設定は、groups file にメンバーの alias を並べた Host 行として書かれる。
 // engine の Diagnostics は、その行を alias の 2 つ目の宣言として数えない。メンバーを
 // 踏み台にしたルートでも、そのホップを特定できない接続先として扱わない。値の出所には
-// 今までどおり並べ、利用者が書いた本当の重複は今までどおり知らせる。
+// 今までどおり並べ、ユーザーが書いた本当の重複は今までどおり知らせる。
 func TestTheEngineDiagnosticsDoNotCountGroupSettingsAsADuplicateAlias(t *testing.T) {
 	home := t.TempDir()
 	root := filepath.Join(home, ".ssh")
 	files := map[string]string{
-		// web-01 は、利用者がグループのディレクトリの外にもう一度書いた本当の重複である。
+		// web-01 は、ユーザーがグループのディレクトリの外にもう一度書いた本当の重複である。
 		"config": "Host app\n\tHostName 203.0.113.40\n\tProxyJump db-primary\n\n" +
 			"Host web-01\n\tUser someone-else\n",
 		"connections/production/db.conf":  "Host db-primary\n\tHostName 203.0.113.20\n",

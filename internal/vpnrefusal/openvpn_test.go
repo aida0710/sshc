@@ -28,7 +28,7 @@ func TestEveryOpenVPNReasonHasASentence(t *testing.T) {
 	}
 }
 
-// 設定ファイルの中の誤りは、何行目のどの指示かを添えて言う。利用者が設定ファイルの
+// 設定ファイルの中の誤りは、何行目のどの指示かを添えて言う。ユーザーが設定ファイルの
 // どこを直せばよいかが分かる。
 func TestARefusedDirectiveIsNamedWithItsLine(t *testing.T) {
 	_, err := vpn.InspectOpenVPNConfig([]byte("client\nremote vpn.example.jp\nca /etc/openvpn/ca.crt\n"))

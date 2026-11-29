@@ -50,7 +50,7 @@ import { isTerminalShown, watchTerminalShown } from "./terminalVisibility";
 export type TerminalLiveValues = {
   session: TerminalSession;
   t: Translate;
-  // active は、利用者が今このターミナルで作業しているかである。
+  // active は、ユーザーが今このターミナルで作業しているかである。
   active: boolean;
   // inPane は、Terminal の画面に並ぶペインの1つかである（TerminalView の inPane）。
   inPane: boolean;
@@ -119,7 +119,7 @@ export type TerminalWiring = {
     isSelectingMatch: () => boolean;
     show: () => void;
   };
-  // typingElsewhere は、利用者がこのターミナルの画面のほかの欄に打っているかを返す。
+  // typingElsewhere は、ユーザーがこのターミナルの画面のほかの欄に打っているかを返す。
   typingElsewhere: () => boolean;
   // linkDrawnLive は、リンクがつながっているときの形で画面が描かれているか（上に「接続中」の帯が無いか）を返す。
   linkDrawnLive: () => boolean;
@@ -130,7 +130,7 @@ export type AssembledTerminal = {
   view: Terminal;
   // fit は、ターミナルを入れ物の大きさに合わせ直し、その大きさをエンジンへ伝える。
   fit: () => void;
-  // send は、打ったものとして送る。sendKey は、キーバーのキーを送る。paste は、貼り付けとして送る。どれも利用者の
+  // send は、打ったものとして送る。sendKey は、キーバーのキーを送る。paste は、貼り付けとして送る。どれもユーザーの
   // 入力なので、上へスクロールしていれば、一番下へ戻してから送る。
   send: (text: string) => void;
   sendKey: (key: KeyBarKey) => void;
@@ -380,12 +380,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
     }
     link.currentStream()?.send(text);
   };
-  // sendTyped は、利用者が打ったものを送る。
+  // sendTyped は、ユーザーが打ったものを送る。
   const sendTyped = (text: string) => {
     showNewestRows();
     send(text);
   };
-  // paste を呼ぶのはどれも利用者の貼り付けなので、いつも一番下へ戻す。
+  // paste を呼ぶのはどれもユーザーの貼り付けなので、いつも一番下へ戻す。
   const paste = (text: string) => {
     if (disposed) return;
     showNewestRows();

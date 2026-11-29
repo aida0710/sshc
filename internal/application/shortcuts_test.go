@@ -56,7 +56,7 @@ func TestShortcutPresetsRejectConflictsAndMalformedBindings(t *testing.T) {
 }
 
 // 画面はファンクションキーを修飾なしでも Shift などの修飾付きでも記録する。
-// 保存がそれを断ると、利用者は理由の分からない保存の失敗を見る。
+// 保存がそれを断ると、ユーザーは理由の分からない保存の失敗を見る。
 func TestShortcutPresetsAcceptFunctionKeysWithAnyModifiers(t *testing.T) {
 	p := testShortcutPreset()
 	p.Bindings["home"] = []string{"F2", "Shift+F2", "Ctrl+Shift+F13"}

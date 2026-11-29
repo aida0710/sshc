@@ -13,7 +13,7 @@ import (
 // OpenVPN と同じ読み方で読み、クライアントの設定として確かめた指示
 // （allowedOpenVPNDirectives）だけを受け付ける。OpenVPN のバージョンが上がって増えた
 // 指示（2.7 の dns-updown など）は、確かめて表に足すまで断る。よく知られた危うい指示は、
-// 利用者に理由を示せるよう、別の表（refusedOpenVPNDirectives など）で理由を添えて断る。
+// ユーザーに理由を示せるよう、別の表（refusedOpenVPNDirectives など）で理由を添えて断る。
 //
 //   - コマンドやプログラムを実行する指示（up、plugin など）。コンテナの中で任意の
 //     コマンドが動き、fail closed の約束を破りうる。
@@ -210,7 +210,7 @@ var allowedOpenVPNVariables = map[string]bool{
 }
 
 // openVPNPeerInfoVariable は、push-peer-info でサーバーへ送る変数の名前である（UV_ は
-// 利用者が決める値、IV_ はクライアントの情報）。
+// ユーザーが決める値、IV_ はクライアントの情報）。
 var openVPNPeerInfoVariable = regexp.MustCompile(`^(UV|IV)_[A-Za-z0-9_]+$`)
 
 // allowedOpenVPNVariable は、setenv の引数の変数を置いてよいかを返す。

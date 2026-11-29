@@ -108,7 +108,7 @@ export function RemoteKeyPanel({
   }, [planGeneration]);
 
   // 開いたときは ~/.ssh の最初の公開鍵（Keys から渡された鍵があればその鍵）を選んでおく。
-  // 渡された鍵は、それより前に始めた読み込みに勝つ。最初の公開鍵は、読み終える前に利用者が
+  // 渡された鍵は、それより前に始めた読み込みに勝つ。最初の公開鍵は、読み終える前にユーザーが
   // 鍵を選んだり入力したりしたら入れず、一度でも鍵の欄が埋まったあとは選び直さない。
   useEffect(() => {
     let active = true;
@@ -409,7 +409,7 @@ export function RemoteKeyPanel({
   );
 }
 
-// failureMessages は、利用者が直すものがほかの失敗と違う code に、専用の文を割り当てる。
+// failureMessages は、ユーザーが直すものがほかの失敗と違う code に、専用の文を割り当てる。
 const failureMessages: Readonly<Record<string, MessageKey>> = {
   config_not_confirmable: "rk.configNotConfirmable",
 };

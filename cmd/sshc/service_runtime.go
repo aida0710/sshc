@@ -121,7 +121,7 @@ func restartServiceIfActive(ctx context.Context, service restartableService, exe
 type failedService interface {
 	restartDefinition(context.Context) serviceRestartDefinition
 	acquireOperationLock() (func() error, error)
-	// stoppedByFailure は、service が止まっている理由が起動の失敗かを返す。利用者が sshc stop で
+	// stoppedByFailure は、service が止まっている理由が起動の失敗かを返す。ユーザーが sshc stop で
 	// 止めた service（正常に終わった service）は false である。
 	stoppedByFailure(context.Context) (bool, error)
 	// startAfterFailure は、OS が数えた失敗を消してから service を起動する。
@@ -130,7 +130,7 @@ type failedService interface {
 }
 
 // startServiceIfFailed は、起動の失敗で止まった service を、入れたばかりの実行ファイルで起動し直す。
-// 起動のたびに落ちる版から直した版へ上げたとき、service が止まったまま残らないようにする。利用者が
+// 起動のたびに落ちる版から直した版へ上げたとき、service が止まったまま残らないようにする。ユーザーが
 // 止めた service は起動しない（restartServiceIfActive と同じ境界）。
 func startServiceIfFailed(ctx context.Context, service failedService, executable string) (started bool, result error) {
 	release, err := service.acquireOperationLock()

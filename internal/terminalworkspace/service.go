@@ -79,7 +79,7 @@ func (s *Service) Create(name string, hidden bool) (Workspace, error) {
 }
 
 // withCreated は、作ったワークスペースを末尾に足す。末尾が agents のときは、その前に
-// 入れる。普段は隠す agents を、利用者が動かさない限り一番下に保つためである。
+// 入れる。普段は隠す agents を、ユーザーが動かさない限り一番下に保つためである。
 func withCreated(workspaces []Workspace, created Workspace) []Workspace {
 	at := len(workspaces)
 	if at > 0 && workspaces[at-1].ID == AgentsID {

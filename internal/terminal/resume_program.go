@@ -5,7 +5,7 @@ import "bytes"
 // プログラムの走っていたシェルが新しいシェルに替わると、そのプログラムは無くなる。ただし、やめたところから
 // 続けられるものがある。resumablePrograms は、それらを、OSC 7501 で名乗る名前で挙げる。
 var resumablePrograms = map[string]struct {
-	// name は、利用者が知っているプログラムの名前である。
+	// name は、ユーザーが知っているプログラムの名前である。
 	name string
 	// command は、走っていたフォルダで、やめたところから始める。
 	command string
@@ -16,7 +16,7 @@ var resumablePrograms = map[string]struct {
 
 // ResumeHint は、起動し直すプログラムについて、セッションの View が伝えることである。
 type ResumeHint struct {
-	// Program は、利用者が知っているプログラムの名前である。
+	// Program は、ユーザーが知っているプログラムの名前である。
 	Program string
 	// Command は、新しいシェルに打ち込むものである。
 	Command string
@@ -112,8 +112,8 @@ func (s *Session) resumeAnnouncementLocked() string {
 	return "\r\n[sshc] 前のシェルで" + program.name + "を実行していました。" + howToResume + command + " を実行してください。\r\n"
 }
 
-// forgetProgramToResumeOnEnter は、利用者が新しいシェルで何かを実行したら、案内を捨てる。案内は役目を終えたか、
-// 利用者が別のことを選んだ。数えるのは Enter だけである。ターミナルの自動の返事も入力として届くためである。
+// forgetProgramToResumeOnEnter は、ユーザーが新しいシェルで何かを実行したら、案内を捨てる。案内は役目を終えたか、
+// ユーザーが別のことを選んだ。数えるのは Enter だけである。ターミナルの自動の返事も入力として届くためである。
 func (s *Session) forgetProgramToResumeOnEnter(input []byte) {
 	if bytes.IndexByte(input, '\r') < 0 {
 		return

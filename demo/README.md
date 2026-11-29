@@ -137,5 +137,5 @@ Worker登録に必要な`demo-release-worker.js`と`ui-cache-addresses.js`もル
 
 Workers Freeの上限はアカウント全体で1日10万リクエスト、1回CPU 10ms。
 通常は1回の閲覧でlatest確認1回と初回のアーカイブ取得1回がWorkerを呼ぶ。
-展開とVMの実行は利用者のブラウザで行う。現在の上限は
+展開とVMの実行はユーザーのブラウザで行う。現在の上限は
 [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)で確認する。

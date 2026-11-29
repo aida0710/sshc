@@ -13,7 +13,7 @@ import (
 type unreachableEngineCommand func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int
 
 // sshc status、sshc vault は、sshc ssh と同じく、engine に届かない理由
-// ごとに利用者が次にすることを案内する。
+// ごとにユーザーが次にすることを案内する。
 var unreachableEngineCommands = map[string]unreachableEngineCommand{
 	"status": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
 		return runStatus(ctx, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr}, false)

@@ -11,7 +11,7 @@ import (
 	"sshc/internal/platform/windowsacl"
 )
 
-// engine が置くものは、この利用者しか読めない。handoff にはワンタイムの
+// engine が置くものは、このユーザーしか読めない。handoff にはワンタイムの
 // 認証情報が入っており、engine.lock と保管庫は同じディレクトリに居る。Windows
 // でそれを言うのは mode ビットではなく DACL であり、単体テストが確かめている
 // のは windowsacl の書き方である。ここで見るのは、本物の engine が本当に

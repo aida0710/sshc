@@ -42,7 +42,7 @@ var (
 // MinPassphraseLength は、これが受け付ける最短の vault パスフレーズ長。
 const MinPassphraseLength = 4
 
-// 利用者が打ち込んで Vault に入れる値の上限。HTTP の入口も同じ値で断る。
+// ユーザーが打ち込んで Vault に入れる値の上限。HTTP の入口も同じ値で断る。
 const (
 	// MaxCredentialNameLength は、共有の認証情報に付ける名前の上限。
 	MaxCredentialNameLength = 128
@@ -189,7 +189,7 @@ func (v *Vault) RemoveDedicatedPassword(alias string) {
 }
 
 // Bind は alias の解決済み接続先を記録する。ホストや ProxyJump のルートが変わると、
-// 利用者が割り当てを確認し直すまでシークレットは解放されない。
+// ユーザーが割り当てを確認し直すまでシークレットは解放されない。
 func (v *Vault) Bind(kind Kind, alias, binding string) error {
 	if err := validate.Alias(alias); err != nil || !validAuthenticationBinding(binding) {
 		return ErrUnsafeName

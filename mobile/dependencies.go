@@ -34,7 +34,7 @@ type dependencyOptions struct {
 	cache    string
 	logger   *slog.Logger
 	announce func(app.Readiness) error
-	// programBlocked は、プログラムが利用者を待ち始めた・待つのをやめたことを Android の通知へ渡す。
+	// programBlocked は、プログラムがユーザーを待ち始めた・待つのをやめたことを Android の通知へ渡す。
 	programBlocked func(terminal.BlockedProgramChange)
 }
 

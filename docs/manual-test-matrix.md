@@ -130,10 +130,10 @@ ConPTYの一連の動作を確認しました。実際のPowerShellが指定し�
 `0x03`をConPTYの入力へ書けば走っている子が止まることも、`cmd.exe`と
 PowerShellの両方に対して確認しました。
 
-smoke testでは、設置場所、CLIの同梱、利用者PATHに1件だけ追加されること、
+smoke testでは、設置場所、CLIの同梱、ユーザーPATHに1件だけ追加されること、
 入れ直しで増えないこと、近い名前（`…\cli-tools`）がinstallでもuninstallでも
 影響しないこと、HKCUの起動登録がデスクトップラッパーを参照し、自身の登録だけを削除すること、
-stateとhandoffがDACLでこの利用者に閉じていること、headlessが上がり
+stateとhandoffがDACLでこのユーザーに閉じていること、headlessが上がり
 裸の`sshc`がそれを横取りしないこと、既存のPATH 5件が残ること。
 
 ### Windows arm64

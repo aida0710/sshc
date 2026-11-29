@@ -27,7 +27,7 @@ const loginShellPathMarker = "\x00sshc-path\x00"
 
 // WithLoginShellPathは、ログインシェルのPATHだけを environment へ移した写しを返す。
 //
-// launchd や systemd が起動した engine のPATHは短く、利用者がシェルの設定で足した
+// launchd や systemd が起動した engine のPATHは短く、ユーザーがシェルの設定で足した
 // 場所（Homebrew、Docker Desktop など）を含まない。ProxyCommand と docker を
 // 起動するときに使う。shell aliasや関数は移さない。
 // 失敗時も起動元の環境を返し、既に使えているコマンドを妨げない。

@@ -220,7 +220,7 @@ func TestResolveLeavesPercentAloneWhereOpenSSHDoes(t *testing.T) {
 //
 // `ssh -G` の出力パーサをファズしていたのは、こちらが制御しないプログラムから
 // バイト列が届いていたからである。権威が移ったいま、こちらが制御しない入力は
-// 利用者が書いた `~/.ssh/config` そのものである。不変条件は 2 つ。panic しない
+// ユーザーが書いた `~/.ssh/config` そのものである。不変条件は 2 つ。panic しない
 // こと、そして部分的な結果を返さないこと。拒んだなら値は空でなければならず、
 // 応答したなら接続に要る 3 つが揃っていなければならない。
 func FuzzResolve(f *testing.F) {

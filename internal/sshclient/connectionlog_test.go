@@ -244,7 +244,7 @@ func TestTheDetailedLogSaysWhereThePasswordCameFrom(t *testing.T) {
 	}
 }
 
-// 非対話の接続は利用者に尋ねずに終わるので、入力を求めるとは書かない。
+// 非対話の接続はユーザーに尋ねずに終わるので、入力を求めるとは書かない。
 func TestTheNonInteractiveLogSaysTheStoredTOTPWasRejectedWithoutPromisingToAsk(t *testing.T) {
 	server := newTestServer(t, serverOptions{Keyboard: map[string]string{"Verification code: ": "654321"}})
 	dialer := dialerFor(t, server, sshclient.Auth{

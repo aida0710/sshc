@@ -80,7 +80,7 @@ type Config struct {
 	FlowControl FlowControl
 }
 
-// Normalize は、省略されたoptionへ既定値を補う。Deviceは利用者が指定した識別子を
+// Normalize は、省略されたoptionへ既定値を補う。Deviceはユーザーが指定した識別子を
 // 変形しない。
 func (config Config) Normalize() Config {
 	if config.BaudRate == 0 {

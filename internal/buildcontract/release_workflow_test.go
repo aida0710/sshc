@@ -143,7 +143,7 @@ func TestReleaseWorkflowBuildsEveryPlatformNatively(t *testing.T) {
 
 // 一つでも作れなければ、何も公開しない。
 //
-// 部分的なリリースは、利用者から見ると「その OS だけ対応が消えたバージョン」に
+// 部分的なリリースは、ユーザーから見ると「その OS だけ対応が消えたバージョン」に
 // 見える。落ちたことが分かる方がよい。
 func TestReleasePublishWaitsForEveryPlatform(t *testing.T) {
 	document, _ := readReleaseWorkflow(t)

@@ -15,7 +15,7 @@ import (
 // PullResult は、適用する前の、pull が行うであろう内容。
 //
 // 永続化トランザクションは remotesync の実装詳細であり、transport へ公開しない。
-// Written、Added、Removed は利用者へ表示できるワークスペース相対パスである。
+// Written、Added、Removed はユーザーへ表示できるワークスペース相対パスである。
 // Added は Written のうち、このワークスペースにまだ存在しないファイルである。
 type PullResult struct {
 	Written         []string

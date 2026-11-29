@@ -565,7 +565,7 @@ func (s *Service) replaceVault(
 
 // Lock は、導出された鍵と、開いていた vault と backup の復号済みの内容を忘れる。
 //
-// パスワードなしの Vault でも鍵を破棄する。engine の終了処理が使う。利用者の操作に
+// パスワードなしの Vault でも鍵を破棄する。engine の終了処理が使う。ユーザーの操作に
 // よるロックは LockManually を使う。
 func (s *Service) Lock() {
 	s.mutationMutex.Lock()
@@ -573,7 +573,7 @@ func (s *Service) Lock() {
 	s.lockHeld()
 }
 
-// LockManually は、利用者の操作（画面のロックボタンや sshc vault lock）でロックする。
+// LockManually は、ユーザーの操作（画面のロックボタンや sshc vault lock）でロックする。
 //
 // パスワードなしの Vault は手動のロックを受け付けない。ロックしても、ロックの解除に要る
 // 鍵がこのマシンにあるので守るものが無いからである。そのときはロックを解除したままにし、

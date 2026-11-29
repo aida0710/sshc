@@ -32,7 +32,7 @@ var (
 // 長さと region の不足は、ほかの不正な要求と同じ invalid_request で返す。
 var TargetRefusals = []error{ErrEndpointNotHTTPS, ErrEndpointHasPath, ErrUnsafeBucketName, ErrUnsafeObjectPath}
 
-// TargetInput は、利用者が打った接続先。Path は前後の "/" を含んでよい。
+// TargetInput は、ユーザーが打った接続先。Path は前後の "/" を含んでよい。
 type TargetInput struct {
 	Endpoint string
 	Bucket   string

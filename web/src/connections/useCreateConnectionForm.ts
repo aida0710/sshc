@@ -152,7 +152,7 @@ export function useCreateConnectionForm({
   const canOpenVault = vault !== null && meetsMasterPasswordMinimum(masterPassword, vault.minPassphraseLength) &&
     (vault.exists || masterConfirmation === masterPassword);
   // 何かを入れたら下書きとみなし、ほかの接続を開くときや画面を離れるときに捨ててよいかを確かめる。
-  // 最初から入っているグループは、利用者が入れたものではないので数えない。
+  // 最初から入っているグループは、ユーザーが入れたものではないので数えない。
   const dirty = group !== startingGroup
     || [alias, hostName, user, port, chosenJump, dedicatedPassword, newCredential, newSharedPassword].some((value) => value !== "");
 

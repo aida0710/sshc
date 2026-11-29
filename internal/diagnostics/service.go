@@ -254,7 +254,7 @@ func (s *Service) routedThroughVPN(alias string) (bool, error) {
 // Authenticate は、alias に対する認証テストを実行する。
 //
 // 認証はプロセス内の probe が一度だけ試し、外部のプログラムは起動しない。
-// 結果の Detail は利用者に表示するので、先にホームディレクトリを "~" に書き換える。
+// 結果の Detail はユーザーに表示するので、先にホームディレクトリを "~" に書き換える。
 // 鍵を読めなかった理由やサーバーの案内には IdentityFile などの絶対パスが入りうるので、
 // そうしないとアカウント名がレスポンスの本文へ運ばれてしまう。
 func (s *Service) Authenticate(ctx context.Context, alias string, acknowledged bool) (AuthenticationResult, error) {

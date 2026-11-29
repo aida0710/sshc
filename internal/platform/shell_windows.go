@@ -82,7 +82,7 @@ func CommandProcessor(lookup func(string) (string, bool)) (string, error) {
 // られる立場にあるものは、それだけで、ターミナルに渡るプログラムを選べてしまう。
 // Windows は同じことを環境変数を通さずに返す手段を持っているので、そちらを
 // 使う。ここを通れる名前は三つだけで、`%ComSpec%` だけが呼び出し側の環境から
-// 来る。それが利用者の選んだコマンドプロセッサだからである。
+// 来る。それがユーザーの選んだコマンドプロセッサだからである。
 func systemLookup(lookup func(string) (string, bool)) func(string) (string, bool) {
 	return func(name string) (string, bool) {
 		switch name {

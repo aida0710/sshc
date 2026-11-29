@@ -23,7 +23,7 @@ func processCommandLine(t *testing.T, pid int) string {
 }
 
 // 環境変数は、この OS では別のユーザーのプロセスからは読めないのが普通である
-// （Linux の /proc/<pid>/environ は同じ利用者に限られ、macOS では ps eww も
+// （Linux の /proc/<pid>/environ は同じユーザーに限られ、macOS では ps eww も
 // 別のユーザーには出ない）。自分が起動した子なので読める。読めなければ、
 // 確かめられなかったことを言う。
 func processEnvironment(t *testing.T, pid int) string {

@@ -284,7 +284,7 @@ func TestTheAndroidShellBridgesDeviceSpecificWebFeatures(t *testing.T) {
 	}
 }
 
-// プログラムが利用者を待っているときの通知は、裏でも動くエンジンから直接出し、押すと
+// プログラムがユーザーを待っているときの通知は、裏でも動くエンジンから直接出し、押すと
 // Web画面の通知と同じ処理でそのセッションを開く。tagの形がずれると押しても開かない。
 func TestABlockedProgramIsNotifiedFromTheEngineWithTheTagThePageOpens(t *testing.T) {
 	t.Parallel()

@@ -44,7 +44,7 @@ import (
 type ListenFunc func(network, address string) (net.Listener, error)
 
 // ErrListen はengineがloopback listenerを確保できなかったことを表す。
-// mobile外殻はこのsentinelだけをport failureとして利用者へ案内する。
+// mobile外殻はこのsentinelだけをport failureとしてユーザーへ案内する。
 var ErrListen = errors.New("listen")
 
 // unsafeAliasWarning は alias を拒否する理由を示す。
@@ -75,11 +75,11 @@ type Dependencies struct {
 	Updates      *releasewatch.Watcher
 	SelfUpdate   *selfupdate.Service
 	About        *buildinfo.Info
-	// Lookup は親の環境を読み、利用者のログインシェルを見つけるために使う。
+	// Lookup は親の環境を読み、ユーザーのログインシェルを見つけるために使う。
 	Lookup func(string) (string, bool)
 	// TerminalStarter は PTY を確保する。nil の場合は既定実装を使用する。
 	TerminalStarter terminal.Starter
-	// ProgramBlocked は、セッションのプログラムが利用者を待ち始めた・待つのをやめたことを聞く。
+	// ProgramBlocked は、セッションのプログラムがユーザーを待ち始めた・待つのをやめたことを聞く。
 	// Android のアプリが通知にする。nil なら誰も聞かない。呼び方の決まりは terminal.Registry にある。
 	ProgramBlocked func(terminal.BlockedProgramChange)
 	// Network は、このマシンの回線について OS が言うことである（Android）。nil なら OS は何も言わない。
@@ -103,7 +103,7 @@ type Dependencies struct {
 
 // DefaultShutdownTimeout は、停止を始めた engine が、ターミナルと HTTP の要求が
 // 自分から終わるのを待つ上限である。過ぎると両方を強制的に閉じる（unwind）。
-// 停止は Ctrl+C、サービスの停止、sshc engine --replace で利用者が待っているときに
+// 停止は Ctrl+C、サービスの停止、sshc engine --replace でユーザーが待っているときに
 // 起きるので、応答しない接続先のターミナル1つがそれを止めないよう秒の単位で打ち切る。
 // そのうえで、応答する接続先には切断を送り終えるだけの猶予を残す長さにしてある。
 const DefaultShutdownTimeout = 4 * time.Second
@@ -121,7 +121,7 @@ type Readiness struct {
 	Entrance    string
 	VaultExists bool
 	// VaultUnlocked は、受け付けを始めた時点で Vault のロックが解除されているかを述べる。
-	// パスワードなしの Vault は起動時にロックが解除されるので、利用者に解除を求めない。
+	// パスワードなしの Vault は起動時にロックが解除されるので、ユーザーに解除を求めない。
 	VaultUnlocked bool
 	// BrowserRegistrationRequired is true only before any browser profile has
 	// enrolled on this device. Native runners may open Entrance once in this case.

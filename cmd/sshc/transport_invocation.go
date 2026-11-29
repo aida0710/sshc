@@ -49,7 +49,7 @@ type transportInvocation struct {
 
 const (
 	// defaultTelnetConnectTimeout は、Telnet の TCP 接続を確立するまでの既定の上限
-	// である。届く相手なら数秒以内に終わる。CLI の利用者やスクリプトはその場で結果を
+	// である。届く相手なら数秒以内に終わる。CLI のユーザーやスクリプトはその場で結果を
 	// 待っているので、telnet.DefaultDialTimeout（30 秒）より短く打ち切る。
 	defaultTelnetConnectTimeout = 10 * time.Second
 	// defaultTransportSettle は、出力が途切れてから続きが無いと見なすまでの既定の

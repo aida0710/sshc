@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef } from "react";
 import type { GlobalSettings, InterfaceSettings, MachineSettings, SettingsDocument, SettingsPreset } from "./settingsStore";
 import { withInterface, type InterfaceChange } from "./presetInterface";
 
-// 設定の画面の下書き。どのページも、変更をここに置き、［保存］でまとめて適用する（利用者が選んだ形、2026-11-25）。
+// 設定の画面の下書き。どのページも、変更をここに置き、［保存］でまとめて適用する（ユーザーが選んだ形、2026-11-25）。
 
 // DraftPart は、設定とは別の宛先に保存する下書き（ショートカットとキーバーの並び）。
 export type DraftPart = {

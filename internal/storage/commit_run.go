@@ -202,7 +202,7 @@ func (run *commitRun) finishDiscardingBackups() (Result, error) {
 	return run.result, nil
 }
 
-// fail は、記録したあとの失敗を mode に従って扱う。非 atomic なら記録を残して利用者に
+// fail は、記録したあとの失敗を mode に従って扱う。非 atomic なら記録を残してユーザーに
 // 完了か復元を選ばせ、atomic ならこのプロセスが適用した分を巻き戻す。
 func (run *commitRun) fail(commitErr error) (Result, error) {
 	m, record := run.manager, &run.record

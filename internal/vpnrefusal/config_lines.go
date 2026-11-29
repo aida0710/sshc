@@ -2,7 +2,7 @@ package vpnrefusal
 
 import "sshc/internal/vpn"
 
-// 利用者が書いた設定ファイル（OpenVPN の .ovpn、WireGuard の設定ファイル）の中の誤りの
+// ユーザーが書いた設定ファイル（OpenVPN の .ovpn、WireGuard の設定ファイル）の中の誤りの
 // 言い方である。指示を名指しする理由は、「12行目の「up」は、…」（英語では
 // 「Line 12: "up" …」）の形で言う（phrasebook.configLineSentence）。
 

@@ -42,7 +42,7 @@ type keySecurity struct {
 
 // readableByOthers は、notOthers に入っていない誰かが、その鍵を読めるかを判定する。
 //
-// notOthers は、この利用者本人・SYSTEM・Administrators と、このトークンのものと
+// notOthers は、このユーザー本人・SYSTEM・Administrators と、このトークンのものと
 // 言える所有者である。
 //
 // 所有者が notOthers に入っていなければ、ACE を見る前に露出とする。所有者は

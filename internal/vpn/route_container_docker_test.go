@@ -361,7 +361,7 @@ func TestTheTargetIsUnreachableWhileTheTunnelIsNotUp(t *testing.T) {
 		_ = connection.Close()
 		t.Fatal("ピアとハンドシェイクできないまま、経路が用意できたことになった")
 	}
-	// ハンドシェイクできないことを、理由として返す。鍵かサーバーの誤りを利用者が疑える。
+	// ハンドシェイクできないことを、理由として返す。鍵かサーバーの誤りをユーザーが疑える。
 	var failure *RouteFailure
 	if !errors.As(err, &failure) || failure.Reason != FailureHandshakeTimeout {
 		logs, _ := manager.Logs(ctx, profile.Name, secrets)

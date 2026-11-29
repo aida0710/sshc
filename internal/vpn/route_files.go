@@ -15,9 +15,9 @@ import (
 // FIFO を置かれうる。engine はここのファイルを symlink をたどらず、上限まで、通常の
 // ファイルだけ読む。
 
-// prepareRouteDirectory は、ルートの置き場所を利用者だけのものにする。
+// prepareRouteDirectory は、ルートの置き場所をユーザーだけのものにする。
 //
-// 中継はTCPポートを開かない。ポートを開けば、このマシンの他の利用者が誰でも
+// 中継はTCPポートを開かない。ポートを開けば、このマシンの他のユーザーが誰でも
 // そのVPNルートへ乗れてしまう。engine の中継のソケットは0700のディレクトリの下に
 // だけ置く。
 func prepareRouteDirectory(directory string) error {

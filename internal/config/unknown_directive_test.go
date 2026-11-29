@@ -164,7 +164,7 @@ func TestResolveReportsTheLinesOpenSSHStopsAt(t *testing.T) {
 	}
 }
 
-// 診断の文は、利用者が書いたとおりのキーワードを出す。OpenSSH のエラーは小文字に
+// 診断の文は、ユーザーが書いたとおりのキーワードを出す。OpenSSH のエラーは小文字に
 // するが、打ち間違いを探すのは書いた本人である。
 func TestUnknownDirectiveNamesTheKeywordAsWritten(t *testing.T) {
 	graph, err := resolverFor(map[string]string{testConfig: "Host a\n\tHostNmae 192.0.2.77\n"}).Resolve(testConfig)

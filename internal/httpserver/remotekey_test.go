@@ -414,7 +414,7 @@ func TestRemoteKeyRegisterResolvesTheDestinationOnce(t *testing.T) {
 }
 
 // 設定は読めても、確認画面の接続先を OpenSSH と同じと保証できない形なら、読めない
-// 設定とは別のコードで断る。利用者が直すべきものが違う。
+// 設定とは別のコードで断る。ユーザーが直すべきものが違う。
 func TestRemoteKeyPlanRefusesAConfigurationItCannotConfirm(t *testing.T) {
 	engine, credentials, runner, configPath := newRemoteKeyServer(t, nil)
 	contents := "Include ${HOME}/hosts.conf\nHost bastion\n\tHostName 203.0.113.10\n"

@@ -22,7 +22,7 @@ import (
 
 // 実行先のセッションのポート転送。
 //
-// local と dynamic は、利用者がつなぐのはこのマシンなので、待ち受けはこのマシンの 127.0.0.1 に開く。実行先のエンジンには、
+// local と dynamic は、ユーザーがつなぐのはこのマシンなので、待ち受けはこのマシンの 127.0.0.1 に開く。実行先のエンジンには、
 // 実行先の 127.0.0.1 の空いたポートで同じ転送を開かせ、このマシンの待ち受けに来た接続を、取り次ぎに
 // 使っている SSH の接続の上で、そのポートへつなぐ。画面に出す待ち受けのアドレスは、このマシンの
 // 待ち受けである。実行先のセッションは実行先の SSH の設定で開いているので、転送を接続先の設定へ
@@ -305,7 +305,7 @@ func (h RemoteEngineHandlers) relayRunTargetConnection(alias string, remotePort 
 }
 
 // withLocalListens は、実行先のセッションの一覧の転送の待ち受けのアドレスを、このマシンの待ち受けに
-// 替える。実行先のポートは、利用者がつなぐ先ではないからである。一覧は実行先のすべてのセッションを
+// 替える。実行先のポートは、ユーザーがつなぐ先ではないからである。一覧は実行先のすべてのセッションを
 // 含むので、一覧に無い転送の待ち受けは閉じる。
 func (h RemoteEngineHandlers) withLocalListens(alias string, listed api.TerminalSessionList) api.TerminalSessionList {
 	present := map[runTargetForwardKey]bool{}

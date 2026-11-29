@@ -18,7 +18,7 @@ export function tagClass(tone: TagTone): string {
   return `${tagBase} shrink-0 ${tagTones[tone]}`;
 }
 
-// 札はふつう縮まない。truncate の札は、利用者が付けた名前のような長さの決まらない文字を持つので、置き場所の
+// バッジはふつう縮まない。truncate のバッジは、ユーザーが付けた名前のような長さの決まらない文字を持つので、置き場所の
 // 幅に合わせて縮み、入りきらない分を「…」にする。全文は title で読める。
 export function Tag({ tone = "neutral", truncate = false, children }: { tone?: TagTone; truncate?: boolean; children: ReactNode }) {
   if (!truncate) return <span className={tagClass(tone)}>{children}</span>;

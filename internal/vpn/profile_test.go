@@ -165,13 +165,13 @@ func TestShownLogsHideThePrivateKey(t *testing.T) {
 	}
 }
 
-// 同じマシンの別の利用者や、同じ利用者の別の workspace のコンテナを、名前だけで掴まない。
+// 同じマシンの別のユーザーや、同じユーザーの別の workspace のコンテナを、名前だけで掴まない。
 func TestContainerNamesSeparateProfilesUsersAndWorkspaces(t *testing.T) {
 	directory := t.TempDir()
 	mine := New(directory, 1000, nil)
 	names := map[string]string{
 		"同じ設定":         mine.containerName("tundra"),
-		"別の利用者":        New(directory, 1001, nil).containerName("tundra"),
+		"別のユーザー":       New(directory, 1001, nil).containerName("tundra"),
 		"別のプロファイル":     mine.containerName("office"),
 		"大文字と小文字だけが違う": mine.containerName("Tundra"),
 		"別のworkspace":  New(t.TempDir(), 1000, nil).containerName("tundra"),

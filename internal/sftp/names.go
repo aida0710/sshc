@@ -37,7 +37,7 @@ func ValidLocalChildName(name string) bool {
 }
 
 // readChildren は directory の entry を読み、server が返した名前を信用せずに検査する。
-// 不正な名前は listing 全体の失敗にする。黙って飛ばすと、利用者は存在する entry を
+// 不正な名前は listing 全体の失敗にする。黙って飛ばすと、ユーザーは存在する entry を
 // 見落とし、copy や delete は別の tree を処理したことに気付けない。
 func readChildren(ctx context.Context, remote Remote, directory string) ([]fs.FileInfo, error) {
 	infos, err := remote.ReadDir(ctx, directory)

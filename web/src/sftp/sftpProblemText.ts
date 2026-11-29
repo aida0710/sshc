@@ -72,7 +72,7 @@ export function sftpProblemCode(error: unknown): string {
 //
 // VPN プロファイルを付けた接続では、VPN のルートや接続先の問題で失敗することがある。その
 // ときは VPN 画面と同じ言い方の1文にする。汎用の失敗の文では、VPN の設定を直せば済む
-// ことが利用者に分からないからである。表に無い失敗は fallback の文にする。
+// ことがユーザーに分からないからである。表に無い失敗は fallback の文にする。
 export function sftpProblemText(t: Translate, error: unknown, fallback: MessageKey = "sftp.problem.failed"): string {
   return describeVPNProblem(t, error) ?? codeText(t, sftpProblemCode(error), { messages: sftpProblemMessages, fallback });
 }
