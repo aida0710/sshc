@@ -5,6 +5,7 @@ import {
   japanesePages,
   japaneseReadme,
   japaneseRepositoryDocuments,
+  offlineJapanese,
   type JapanesePage,
 } from "../testing/japaneseDocuments";
 import { engineCodeOutsideComments, repositoryComments } from "../testing/repositorySources";
@@ -60,7 +61,14 @@ function androidOnlyJapanese(): Wording[] {
 function userFacingJapanese(): Wording[] {
   const screen = Object.entries(ja).map(([key, text]) => ({ text, location: `ja.ts ${key}` }));
   const android = androidJapaneseLabels().map((text) => ({ text, location: "values-ja/strings.xml" }));
-  return [...screen, ...androidOnlyJapanese(), ...android, ...linesOf(japanesePages()), ...engineCodeOutsideComments()];
+  return [
+    ...screen,
+    ...androidOnlyJapanese(),
+    ...android,
+    ...linesOf([offlineJapanese()]),
+    ...linesOf(japanesePages()),
+    ...engineCodeOutsideComments(),
+  ];
 }
 
 function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string[] {
@@ -94,10 +102,17 @@ const termsAllowedInComments = new Map<string, string>([
 ]);
 // 使わない語そのものを、一覧と説明のコメントに書いているファイル。
 const termListFile = "web/src/i18n/retiredJapaneseTerms.test.ts";
+// VPN のコンテナの Dockerfile とスクリプトは、コメントも含めた中身が VPN のイメージのタグ（internal/vpn/image.go の
+// imageTag）の元になる。コメントだけを直しても各マシンでイメージを作り直すので、イメージを作り直すほかの変更と
+// 一緒に直すまで検査しない。
+const vpnContainerDirectory = "internal/vpn/container/";
 
 // AIエージェントはコメントの語を画面やpagesへ写すので、コメントも同じ語で書く。
 describe("コードのコメント", () => {
-  const checkedComments = () => repositoryComments().filter((comment) => !comment.location.startsWith(`${termListFile}:`));
+  const checkedComments = () =>
+    repositoryComments().filter(
+      (comment) => !comment.location.startsWith(`${termListFile}:`) && !comment.location.startsWith(vpnContainerDirectory),
+    );
 
   it("コメントで探さないとした語のほかは、使わないと決めた語を含まない", () => {
     const termsForComments = new Map([...retiredTerms].filter(([term]) => !termsAllowedInComments.has(term)));

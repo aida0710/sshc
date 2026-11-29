@@ -100,12 +100,37 @@ describe("commentLinesOf", () => {
   });
 });
 
+describe("# のコメント（シェル・YAML・Dockerfile）", () => {
+  it("行の頭か空白の後の # からをコメントにし、文字列と名前の中の # はコメントにしない", () => {
+    const source = [
+      "#!/bin/sh",
+      "# 行の頭",
+      'echo "# 文字列の中" ${#name} # 空白の後',
+      "color: '#fff' # 色",
+      "url: https://example.com/a#b",
+    ].join("\n");
+    assert.deepEqual(commentsOf(source, "hash"), { 2: ["# 行の頭"], 3: ["# 空白の後"], 4: ["# 色"] });
+  });
+});
+
+describe("<!-- --> のコメント（HTML・Vue）", () => {
+  it("<!-- --> の中だけをコメントにし、地の文の URL はコメントにしない", () => {
+    const source = ["<p>https://example.com/ を開く</p>", "<!-- 一行目", "二行目 --><p>本文</p>"].join("\n");
+    assert.deepEqual(commentsOf(source, "markup"), { 2: ["<!-- 一行目"], 3: ["二行目 -->"] });
+  });
+});
+
 describe("languageOfPath", () => {
-  it("コメントを読める拡張子だけに言語を返す", () => {
+  it("コメントを読めるファイルだけに言語を返す", () => {
     assert.equal(languageOfPath("internal/sftp/service.go"), "go");
     assert.equal(languageOfPath("web/src/App.tsx"), "javascript");
+    assert.equal(languageOfPath("web/vite.config.mts"), "javascript");
     assert.equal(languageOfPath("web/src/index.css"), "css");
-    assert.equal(languageOfPath("scripts/ci/check-gofmt.sh"), undefined);
+    assert.equal(languageOfPath("scripts/ci/check-gofmt.sh"), "hash");
+    assert.equal(languageOfPath(".github/workflows/ci.yml"), "hash");
+    assert.equal(languageOfPath("internal/vpn/container/Dockerfile"), "hash");
+    assert.equal(languageOfPath("internal/vpn/container/openvpn-up"), "hash");
+    assert.equal(languageOfPath("web/public/offline.html"), "markup");
     assert.equal(languageOfPath("README.md"), undefined);
   });
 });

@@ -41,6 +41,22 @@ const languages = {
     lineComments: false,
     literals: [literal('"'), literal("'")],
   },
+  hash: {
+    // シェル・YAML・Dockerfile。# は、行の頭か空白の後だけでコメントを始める（${#name} や color:#fff は
+    // コメントではない）。シェルの ' の中ではバックスラッシュが効かない。
+    lineCommentMarker: "#",
+    hashNeedsSpaceBefore: true,
+    blockComments: false,
+    literals: [literal('"'), literal("'", { escapes: false })],
+  },
+  markup: {
+    // HTML と Vue の部品。コメントは <!-- --> だけを読む。地の文の URL（https://…）をコメントと読まないよう、
+    // // と /* は見ない（<script> の中のコメントは読まない側に倒す）。
+    lineComments: false,
+    blockComments: false,
+    markupComments: true,
+    literals: [],
+  },
 };
 
 const languageOfExtension = {
@@ -52,11 +68,21 @@ const languageOfExtension = {
   ".mjs": "javascript",
   ".ts": "javascript",
   ".tsx": "javascript",
+  ".mts": "javascript",
   ".css": "css",
+  ".sh": "hash",
+  ".yml": "hash",
+  ".yaml": "hash",
+  ".html": "markup",
+  ".vue": "markup",
 };
 
-// languageOfPath は、パスの拡張子から言語を返す。見ない拡張子なら undefined を返す。
+// 拡張子の無い、# でコメントを書くファイルの名前（VPN のコンテナの Dockerfile とスクリプト）。
+const hashCommentFileNames = new Set(["Dockerfile", "openvpn-up", "vpnc-script"]);
+
+// languageOfPath は、パスの拡張子（拡張子の無いファイルは名前）から言語を返す。見ないファイルなら undefined を返す。
 export function languageOfPath(path) {
+  if (hashCommentFileNames.has(path.split("/").at(-1))) return "hash";
   const extension = path.match(/\.[^./]+$/)?.[0];
   return extension === undefined ? undefined : languageOfExtension[extension];
 }
@@ -161,8 +187,17 @@ function regexEnd(source, start) {
 
 // findCommentRanges は、source のコメントの範囲を [start, end) の文字の位置で返す。
 function findCommentRanges(source, language) {
-  const { literals, lineComments = true, nestedBlockComments = false, regexLiterals = false, jsxText = false } =
-    languages[language];
+  const {
+    literals,
+    lineComments = true,
+    lineCommentMarker = "//",
+    hashNeedsSpaceBefore = false,
+    blockComments = true,
+    markupComments = false,
+    nestedBlockComments = false,
+    regexLiterals = false,
+    jsxText = false,
+  } = languages[language];
   const ranges = [];
   // 開いているテンプレートの式（${ … }）ごとに、その字句と、式の中で開いている { の数を積む。
   const openExpressions = [];
@@ -180,7 +215,18 @@ function findCommentRanges(source, language) {
 
   while (position < source.length) {
     const character = source[position];
-    if (lineComments && source.startsWith("//", position)) {
+    if (markupComments && source.startsWith("<!--", position)) {
+      const close = source.indexOf("-->", position + 4);
+      const end = close < 0 ? source.length : close + 3;
+      ranges.push({ start: position, end });
+      position = end;
+      continue;
+    }
+    if (
+      lineComments &&
+      source.startsWith(lineCommentMarker, position) &&
+      (!hashNeedsSpaceBefore || position === 0 || /\s/.test(source[position - 1]))
+    ) {
       if (jsxText && source[position - 1] === ":") {
         position = lineEndOf(source, position);
         continue;
@@ -190,7 +236,7 @@ function findCommentRanges(source, language) {
       position = end;
       continue;
     }
-    if (source.startsWith("/*", position)) {
+    if (blockComments && source.startsWith("/*", position)) {
       const end = blockCommentEnd(source, position, nestedBlockComments);
       ranges.push({ start: position, end });
       position = end;

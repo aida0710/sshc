@@ -29,13 +29,16 @@ const directivePrefixes = ["go:", "nolint", "lint:", "eslint-", "oxlint-", "@ts-
 export const exemptionMarker = "comment-language-exempt";
 const exemption = new RegExp(`${exemptionMarker}:(.*)$`);
 
-// textOf は、コメントの断片から、// や /* */、行の頭の * などの印を除いた文を返す。
+// textOf は、コメントの断片から、// や /* */、# や <!-- -->、行の頭の * などの印を除いた文を返す。
 function textOf(piece) {
   return piece
     .trim()
     .replace(/^\/\/+/, "")
     .replace(/^\/\*+/, "")
     .replace(/\*+\/$/, "")
+    .replace(/^#+/, "")
+    .replace(/^<!--/, "")
+    .replace(/-->$/, "")
     .replace(/^\*+/, "")
     .trim();
 }
