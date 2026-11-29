@@ -95,8 +95,6 @@ describe("README、AGENTS.md、docs/の日本語", () => {
 
 // コードのコメントで探さない語と、その理由。ここに無い語は、コメントでも使わない。
 const termsAllowedInComments = new Map<string, string>([
-  ["端末", "コメントにはまだ残っている"],
-  ["経路", "コメントにはまだ残っている"],
   ["ディレクトリ", "Goの標準ライブラリ（os.ReadDir、os.MkdirAllなど）と同じ語で説明する"],
   ["実行先", "コードの識別子runTargetを説明する語として残すと決めた"],
 ]);
@@ -107,13 +105,15 @@ const termListFile = "web/src/i18n/retiredJapaneseTerms.test.ts";
 // 一緒に直すまで検査しない。
 const vpnContainerDirectory = "internal/vpn/container/";
 
+// checkedComments は、使わない語を探すコードのコメントである。
+function checkedComments(): Wording[] {
+  return repositoryComments().filter(
+    (comment) => !comment.location.startsWith(`${termListFile}:`) && !comment.location.startsWith(vpnContainerDirectory),
+  );
+}
+
 // AIエージェントはコメントの語を画面やpagesへ写すので、コメントも同じ語で書く。
 describe("コードのコメント", () => {
-  const checkedComments = () =>
-    repositoryComments().filter(
-      (comment) => !comment.location.startsWith(`${termListFile}:`) && !comment.location.startsWith(vpnContainerDirectory),
-    );
-
   it("コメントで探さないとした語のほかは、使わないと決めた語を含まない", () => {
     const termsForComments = new Map([...retiredTerms].filter(([term]) => !termsAllowedInComments.has(term)));
     expect(retiredTermsIn(checkedComments(), termsForComments)).toEqual([]);
@@ -159,6 +159,10 @@ const secretMeaningHimitsu: Misuse = { pattern: /秘密(?!鍵)/, correction: "�
 describe("secretの意味の「秘密」", () => {
   it("利用者が読む日本語では「シークレット」と書く", () => {
     expect(misusesIn(userFacingJapanese(), secretMeaningHimitsu)).toEqual([]);
+  });
+
+  it("コードのコメントでも「シークレット」と書く", () => {
+    expect(misusesIn(checkedComments(), secretMeaningHimitsu)).toEqual([]);
   });
 });
 
