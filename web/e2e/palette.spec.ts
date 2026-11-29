@@ -65,10 +65,16 @@ test("searches hosts, config files and settings from the keyboard", async ({ pag
   }
 });
 
-test("opens the palette from the desktop toolbar", async ({ page, installation }) => {
+test("opens the palette from the desktop toolbar, and gives the focus back to the button on closing", async ({ page, installation }) => {
   await openApplication(page, installation);
-  await page.getByRole("button", { name: "Search everything" }).click();
-  await expect(page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" })).toBeVisible();
+  const button = page.getByRole("button", { name: "Search everything" });
+  await button.click();
+  const palette = page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" });
+  await expect(palette).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+  await expect(button).toBeFocused();
 });
 
 test("runs the actions of a terminal by name, each with its key beside it, and they act on the terminal shown", async ({ page, installation, context }) => {

@@ -671,6 +671,23 @@ test("keeps this machine's terminal as it was while a remote session engine is s
   expect((await drawnRowFont(page)).fontSize).toBe(zoomed);
 });
 
+test("gives the terminal the focus again when switching to a remote session and back", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  const screen = page.getByRole("region", { name: /^Terminal for / });
+  await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  const mark = await markTerminal(page, "local-terminal");
+
+  await chooseBastion(page);
+  await expect(page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "web", exact: true })).toHaveAttribute("aria-current", "true");
+  await chooseLocalhost(page);
+
+  await expect(mark).toBeVisible();
+  await expect(terminalKeyboard(mark)).toBeFocused();
+});
+
 test("keeps what was being typed in a phone's text box while a remote session engine is shown", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await page.setViewportSize({ width: 390, height: 844 });
