@@ -47,6 +47,12 @@ type SnapshotEmulator struct {
 	blankRow uv.Line
 	// leavingLines keeps the lines leaving the main screen (NewLeavingLinesEmulator).
 	leavingLines bool
+	// printedJust は、パーサーが最後に読んだものが、書く字だったかである。そうでなければ、REP は何もくり返さない。
+	printedJust bool
+	// lastCluster は、最後に書いた字が1バイトより長いときのその字で、lastClusterWidth はその幅である。1バイトの字は
+	// 上流の lastChar が持ち、そのとき lastCluster は空になる。REP は、どちらかをくり返す。
+	lastCluster      string
+	lastClusterWidth int
 	// left は、主画面から流れた行のうち、scrollback から移したものである（moveLeftLines）。
 	left []LeftLine
 }
@@ -83,10 +89,11 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 	e.boundCountsByTheScreen()
 	e.RegisterCsiHandler('b', e.repeatPreviousCharacterOnScreen)
 	e.keepWideCharactersWholeWhenShifting()
-	// あとに登録したハンドラが先に走る。SCORC・IL・DL は、折り返しの待ちをやめてから（stopWaitingToWrapAsXtermJSDoes）、
-	// カーソルを戻し、行を動かす。
+	// あとに登録したハンドラが先に走る。SCORC・IL・DL・?1048l・?1049l は、折り返しの待ちをやめてから
+	// （stopWaitingToWrapAsXtermJSDoes）、カーソルを戻し、行を動かす。
 	e.takeControlsUpstreamLacks()
-	e.keepTheCursorRowWhenInsertingAndDeletingLines()
+	e.keepTheCursorRowWhenReturningToTheLeftMargin()
+	e.switchScreensAsXtermJSDoes()
 	e.stopWaitingToWrapAsXtermJSDoes()
 	e.eraseWhatXtermJSErases()
 	e.parser.SetHandler(e.parserHandler())

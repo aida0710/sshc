@@ -10,59 +10,63 @@ const repeatSettlingRows = 3
 
 // repeatPreviousCharacterOnScreen は、REP を、直前の字を Ps 回打つのと同じに描く。上流は回数のとおりに1字ずつ
 // 打つので、短い出力でも、画面の大きさに関わらず多くの字を書く。エンジンはセッションのロックを持ったまま出力を
-// 読むので、画面が変わらない分は打たない（repeatedCellsOnScreen）。打つ字は、文字の集合で写したものを
-// putNarrowCell で書く。上流の handleGrapheme は、折り返しで流すたびに余白の中のマスを1つずつ動かす。
+// 読むので、画面が変わらない分は打たない（putRepeated）。上流の handleGrapheme は、折り返しで流すたびに余白の中の
+// マスを1つずつ動かすので、字は putNarrowCell と putGrapheme で書く。
+//
+// くり返すのは、すぐ前に字を書いたときだけである。xterm.js は、制御文字やエスケープシーケンスを受けると直前の字を
+// 忘れ、REP 自身のあとも忘れる。上流は、最後に書いた1バイトの字をいつまでも覚えていて、ほかの字はくり返さない。
 func (e *SnapshotEmulator) repeatPreviousCharacterOnScreen(params ansi.Params) bool {
 	count, _, _ := params.Param(0, 1)
-	character := e.lastChar
-	if character == 0 || count <= 0 {
+	if count <= 0 || !e.printedJust {
 		return true
 	}
 	// 上流と同じく、最後の1字は書かずに持っておく。続く結合文字がその字に付くためである。
-	cells := count - 1
-	if cells > 0 && e.gsingle != 0 {
-		// 1字だけの文字の集合の切り替え（SS2・SS3）は、最初の1字にだけ効く。
-		e.putGrapheme(string(character), 1)
-		cells--
+	if cluster, width := e.lastCluster, e.lastClusterWidth; cluster != "" {
+		e.putRepeated(count-1, max(e.Width()/width, 1), func() { e.putGrapheme(cluster, width) })
+		e.grapheme = append(e.grapheme, cluster...)
+		return true
 	}
-	e.putRepeatedCells(character, cells)
-	e.print(character)
-	return true
-}
-
-// putRepeatedCells は、字 character を cells 回書くのと同じ画面にする。character は1バイトの字である
-// （putGrapheme が lastChar に残すのはそれだけ）。
-func (e *SnapshotEmulator) putRepeatedCells(character rune, cells int) {
+	character := e.lastChar
+	if character == 0 {
+		return true
+	}
+	// 1バイトの字は、文字の集合で写したものを書く。
 	content := string(character)
 	if mapped, ok := e.mappedCharacter(content, 0); ok {
 		content = mapped
 	}
-	width := e.Width()
-	written, skippedRows := repeatedCellsOnScreen(cells, width, e.Height())
+	e.putRepeated(count-1, e.Width(), func() { e.putNarrowCell(content) })
+	e.print(character)
+	return true
+}
+
+// putRepeated は、1行に perRow 個入る字を put で count 回書くのと同じ画面にする。
+func (e *SnapshotEmulator) putRepeated(count, perRow int, put func()) {
+	written, skippedRows := repeatedCellsOnScreen(count, perRow, e.Height())
 	if skippedRows == 0 {
-		e.putNarrowCells(content, written)
+		for range written {
+			put()
+		}
 		return
 	}
 	// 減らした行のそれぞれで流れたはずの行は、最後の1行分を書くあいだに流れる行と同じである。1行分の字では
 	// 折り返しは1度なので、流れるのは多くて1行である。
-	e.putNarrowCells(content, written-width)
+	for range written - perRow {
+		put()
+	}
 	e.moveLeftLines()
-	e.putNarrowCells(content, width)
+	for range perRow {
+		put()
+	}
 	if kept := e.scrs[0].scrollback; kept != nil && len(kept.lines) > 0 {
 		e.moveLeftLines()
 		e.left[len(e.left)-1].Repeats += skippedRows
 	}
 }
 
-func (e *SnapshotEmulator) putNarrowCells(content string, count int) {
-	for range count {
-		e.putNarrowCell(content)
-	}
-}
-
-// repeatedCellsOnScreen は、画面に同じ字を cells 回書くのと同じ画面になる、書く字の数と、減らした行の数を返す。
-// 画面のマス目より多く書くと、書いている行と余白の中の行はどれも同じ字で埋まり、そこからは width 字ごとに
-// 同じ画面に戻る（1行流れ、新しい行がまた同じ字で埋まる）。そのため、埋めきるのに足りる字数より多い分は、
+// repeatedCellsOnScreen は、1行に width 個入る同じ字を画面に cells 回書くのと同じ画面になる、書く字の数と、減らした
+// 行の数を返す。画面を埋めるより多く書くと、書いている行と余白の中の行はどれも同じ字で埋まり、そこからは width 字
+// ごとに同じ画面に戻る（1行流れ、新しい行がまた同じ字で埋まる）。そのため、埋めきるのに足りる字数より多い分は、
 // width 字の倍数だけ減らしてよい。
 func repeatedCellsOnScreen(cells, width, height int) (written, skippedRows int) {
 	settled := width * (height + repeatSettlingRows)
