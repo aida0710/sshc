@@ -9,7 +9,7 @@ import { editorCursorBlinking } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
 import { codeFieldFrame, type CodeMarker, type LoadedCodeFieldProps } from "./CodeField";
-import { editorFontFamily } from "./editorFont";
+import { editorLookOptions, monacoTheme } from "./editorAppearance";
 import { noUnrequestedEditOptions, startWithTabIndenting } from "./monacoEditing";
 import { registerSSHConfigLanguage, sshConfigLanguageId } from "./sshConfigLanguage";
 import { useModelFollowsValue } from "./useModelFollowsValue";
@@ -58,6 +58,7 @@ export function MonacoCodeField({
     const view = monaco.editor.create(container.current, {
       model,
       ...noUnrequestedEditOptions,
+      ...editorLookOptions,
       ariaLabel: label,
       readOnly: disabled,
       placeholder,
@@ -65,8 +66,6 @@ export function MonacoCodeField({
       // The field is often a few lines tall in a framed box; its pop-ups (a problem's hover, the keywords offered)
       // are drawn over the page so they are not cut off at the box's edge.
       fixedOverflowWidgets: true,
-      minimap: { enabled: false },
-      fontFamily: editorFontFamily,
       fontSize,
       lineHeight,
       lineNumbers: sshConfig ? "on" : "off",
@@ -81,10 +80,9 @@ export function MonacoCodeField({
       hideCursorInOverviewRuler: true,
       scrollbar: { alwaysConsumeMouseWheel: false },
       padding: { top: verticalPadding, bottom: verticalPadding },
-      scrollBeyondLastLine: false,
       tabFocusMode: !sshConfig,
       cursorBlinking: editorCursorBlinking(reducedMotion),
-      theme: scheme === "dark" ? "vs-dark" : "vs",
+      theme: monacoTheme(scheme),
     });
     if (sshConfig) startWithTabIndenting(view);
     editor.current = view;
@@ -122,7 +120,7 @@ export function MonacoCodeField({
       readOnly: disabled,
       placeholder,
       cursorBlinking: editorCursorBlinking(reducedMotion),
-      theme: scheme === "dark" ? "vs-dark" : "vs",
+      theme: monacoTheme(scheme),
     });
   }, [disabled, label, placeholder, reducedMotion, scheme]);
 
