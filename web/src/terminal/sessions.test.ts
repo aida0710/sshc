@@ -576,7 +576,8 @@ describe("useTerminalSessions", () => {
     expect(terminalSessions).toHaveBeenCalledTimes(3);
   });
 
-  it("says so when a rename is refused and keeps the list it had", async () => {
+  // 理由は、名前を打った欄が出す（SessionList）。一覧の知らせにも出すと、同じことが2か所に出る。
+  it("answers that a rename was refused, keeping the list it had and leaving the list's problem alone", async () => {
     const setTerminalSessionTitle = vi.fn().mockRejectedValue(
       new ApiError("invalid_terminal_title", 400, { code: "invalid_terminal_title", message: "no" }),
     );
@@ -590,7 +591,7 @@ describe("useTerminalSessions", () => {
     });
 
     expect(outcome).toBe(false);
-    expect(result.current.problem).toBe("terminal.renameFailed");
+    expect(result.current.problem).toBe("");
   });
 
   describe("moveSession", () => {
