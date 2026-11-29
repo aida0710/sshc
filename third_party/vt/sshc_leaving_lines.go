@@ -83,6 +83,11 @@ func (e *SnapshotEmulator) keepLeavingLine(top uv.Line, regionTop int) {
 type TextLine struct {
 	// Text は、行の字である。行末の空白は除く。
 	Text string
+	// Columns は、行の頭から Text の最後の字までの桁数である。字の幅は、エミュレーターが数えたものである
+	// （sshc_cell_width.go）。
+	Columns int
+	// StartsWide は、行が1桁に入らない字で始まるかである。
+	StartsWide bool
 	// WrapGap は、行の最後の桁が、右端に入らない幅2の字が次の行へ移ったために空いた桁（wrapGapCell）かである。
 	// その桁は字の間の空白ではない。行は次の行へ続いている。
 	WrapGap bool
@@ -92,7 +97,7 @@ type TextLine struct {
 // width より短いことがある。
 func textLineOf(line uv.Line, width int) TextLine {
 	var text strings.Builder
-	pendingBlanks := 0
+	pendingBlanks, columns := 0, 0
 	for index := range line {
 		cell := &line[index]
 		switch {
@@ -104,9 +109,15 @@ func textLineOf(line uv.Line, width int) TextLine {
 				text.WriteByte(' ')
 			}
 			text.WriteString(cell.Content)
+			columns = index + max(cell.Width, 1)
 		}
 	}
-	return TextLine{Text: text.String(), WrapGap: width > 0 && len(line) == width && isWrapGap(&line[width-1])}
+	return TextLine{
+		Text:       text.String(),
+		Columns:    columns,
+		StartsWide: len(line) > 0 && line[0].Width > 1,
+		WrapGap:    width > 0 && len(line) == width && isWrapGap(&line[width-1]),
+	}
 }
 
 // LeftLine は、主画面から流れた1行である（TakeLeftLines）。

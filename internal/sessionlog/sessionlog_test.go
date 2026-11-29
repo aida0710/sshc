@@ -294,6 +294,20 @@ func TestASecretWithASpaceBeforeTheBlankTheShellPutOnTheLastColumnIsHiddenWhole(
 	}, []string{prefix + "[secret]", "[secret] && echo ok"})
 }
 
+// bash は、肌の色の付いた絵文字を、絵文字と修飾の2字（4桁）として数える。ログの画面も同じに数えるので、bash が
+// 右端の桁に空白を書いて折り返させた位置が、ログの行の右端に合う。
+func TestASecretWithAnEmojiAndItsSkinToneIsHiddenWholeWhereTheShellWrappedIt(t *testing.T) {
+	const prefix, secret = "$ unlock --vault r100 --phrases=", "👍🏽ab 鍵Tail9"
+	if len(prefix) != 32 {
+		t.Fatal("the example must put the space of the secret just before the last of the 40 columns")
+	}
+	shown := strings.Replace(secret, "鍵", " \x1b[K鍵", 1)
+	checkBothWaysOffTheScreen(t, "the shell fills the last column", func(log *Log) {
+		log.Hide([]string{secret})
+		log.Write([]byte(prefix + shown + " && echo ok\r\n"))
+	}, []string{prefix + "[secret]", "[secret] && echo ok"})
+}
+
 // ターミナルを低くしても、カーソルの行は画面に残り、上へ流れた行はログに入る。値が下の2行にまたがっていても、
 // どちらの行も欠けない。
 func TestASecretOnTheBottomRowsIsHiddenWholeAfterTheTerminalIsMadeShorter(t *testing.T) {

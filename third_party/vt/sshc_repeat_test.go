@@ -78,8 +78,8 @@ func TestRepeatingACharacterDrawsWhatTypingItDraws(t *testing.T) {
 		counts := repeatCounts(random, width, height)
 		for range countsPerRound {
 			count := counts[random.IntN(len(counts))]
-			repeated := setup.String() + character + fmt.Sprintf("\x1b[%db", count) + "\u0301z"
-			typed := setup.String() + character + strings.Repeat(character, count) + "\u0301z"
+			repeated := setup.String() + character + fmt.Sprintf("\x1b[%db", count) + "z"
+			typed := setup.String() + character + strings.Repeat(character, count) + "z"
 			got, want := emulator.build(width, height), emulator.build(width, height)
 			writeAll(t, got, repeated)
 			writeAll(t, want, typed)

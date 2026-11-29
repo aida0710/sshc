@@ -1,6 +1,7 @@
 import { Terminal, type IBuffer } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../internal/terminal/testdata/screen-snapshots.json";
+import { attachGraphemeClusterMode } from "./graphemeClusterMode";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 
 // The engine follows each session's output with a terminal emulator of its own and, for a terminal that cannot
@@ -13,6 +14,7 @@ function terminalLike(cols: number, rows: number): Terminal {
   // The options of createTerminalView.ts that change how output is read.
   const terminal = new Terminal({ cols, rows, allowProposedApi: true, scrollOnEraseInDisplay: true, vtExtensions: { kittyKeyboard: true } });
   applyCurrentUnicodeWidths(terminal);
+  attachGraphemeClusterMode(terminal, { replaying: () => false, reply: () => {} });
   return terminal;
 }
 

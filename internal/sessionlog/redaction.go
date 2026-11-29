@@ -5,8 +5,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/x/ansi"
-
 	"sshc/internal/redact"
 	"sshc/third_party/vt"
 )
@@ -114,7 +112,7 @@ func (r *lineRedactor) add(line vt.TextLine, width int) []string {
 		return []string{text}
 	}
 	if last := len(r.held) - 1; last >= 0 {
-		r.held[last].filler = r.held[last].fillerBefore(text)
+		r.held[last].filler = r.held[last].fillerBefore(line.StartsWide)
 	}
 	r.held = append(r.held, heldLine{text: text, blanks: blankColumns(line, width), wrapGap: line.WrapGap})
 	r.hideInHeldLines(len(r.held) - 1)
@@ -128,26 +126,21 @@ func (r *lineRedactor) add(line vt.TextLine, width int) []string {
 // blankColumns は、width 桁の画面の行 line の、字の右から右端までの空いた桁の数である。右端に入らない幅2の字が
 // 次の行へ移ったために空いた桁は、値の中の空白ではないので数えない。
 func blankColumns(line vt.TextLine, width int) int {
-	blanks := width - ansi.StringWidth(line.Text)
+	blanks := width - line.Columns
 	if line.WrapGap {
 		blanks--
 	}
 	return max(blanks, 0)
 }
 
-// fillerBefore は、次の行が next のとき、この行の右端の桁がシェルの書いた空白でありうるなら 1 を返す（heldLine の
-// filler）。幅2の字が移って空いた桁（wrapGap）は blanks に数えていないので、シェルの空白ではない。
-func (line heldLine) fillerBefore(next string) int {
-	if line.wrapGap || line.blanks == 0 || !startsWithWideCharacter(next) {
+// fillerBefore は、次の行が1桁に入らない字で始まる（nextStartsWide）とき、この行の右端の桁がシェルの書いた空白で
+// ありうるなら 1 を返す（heldLine の filler）。幅2の字が移って空いた桁（wrapGap）は blanks に数えていないので、
+// シェルの空白ではない。
+func (line heldLine) fillerBefore(nextStartsWide bool) int {
+	if line.wrapGap || line.blanks == 0 || !nextStartsWide {
 		return 0
 	}
 	return 1
-}
-
-// startsWithWideCharacter は、text が1桁に入らない字で始まるかを返す。
-func startsWithWideCharacter(text string) bool {
-	_, width := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
-	return width > 1
 }
 
 // addNote は、[sshc] の行 note を、これまでに受け取った行のあとに書くよう預かり、いま書いてよければ返す。

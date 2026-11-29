@@ -163,15 +163,15 @@ func TestAWideCharacterAtTheEndOfAReadIsWrapped(t *testing.T) {
 	}
 }
 
-// 字を書いた画面を流れた行は、右端の空いたマスを字の間の空白と見ない。
+// 字を書いた画面を流れた行は、右端の空いたマスを字の間の空白と見ない。行は、字の桁数と、幅2の字で始まるかも持つ。
 func TestARowLeftByAWideCharacterThatWrappedSaysItsLastColumnIsNotText(t *testing.T) {
 	e := NewLeavingLinesEmulator(40, 2)
 	writeAll(t, e, strings.Repeat("a", 39)+"日本\r\n"+strings.Repeat("b", 38)+"語\r\n\r\n")
 	left := e.TakeLeftLines()
 	want := []TextLine{
-		{Text: strings.Repeat("a", 39), WrapGap: true},
-		{Text: "日本"},
-		{Text: strings.Repeat("b", 38) + "語"},
+		{Text: strings.Repeat("a", 39), Columns: 39, WrapGap: true},
+		{Text: "日本", Columns: 4, StartsWide: true},
+		{Text: strings.Repeat("b", 38) + "語", Columns: 40},
 	}
 	var got []TextLine
 	for _, line := range left {

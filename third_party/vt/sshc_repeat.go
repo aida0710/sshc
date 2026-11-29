@@ -20,10 +20,9 @@ func (e *SnapshotEmulator) repeatPreviousCharacterOnScreen(params ansi.Params) b
 	if count <= 0 || !e.printedJust {
 		return true
 	}
-	// 上流と同じく、最後の1字は書かずに持っておく。続く結合文字がその字に付くためである。
+	// くり返した字は持っておかない。xterm.js は REP のあとも直前の字を忘れるので、続く結合文字はその字に付かない。
 	if cluster, width := e.lastCluster, e.lastClusterWidth; cluster != "" {
-		e.putRepeated(count-1, max(e.Width()/width, 1), func() { e.putGrapheme(cluster, width) })
-		e.grapheme = append(e.grapheme, cluster...)
+		e.putRepeated(count, max(e.Width()/max(width, 1), 1), func() { e.putGrapheme(cluster, width) })
 		return true
 	}
 	character := e.lastChar
@@ -40,8 +39,7 @@ func (e *SnapshotEmulator) repeatPreviousCharacterOnScreen(params ansi.Params) b
 		// 挿入モードでは、くり返す字も、行の残りを右へずらしてから入る。
 		put = func() { e.putGrapheme(content, 1) }
 	}
-	e.putRepeated(count-1, e.Width(), put)
-	e.print(character)
+	e.putRepeated(count, e.Width(), put)
 	return true
 }
 

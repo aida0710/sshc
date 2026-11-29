@@ -46,12 +46,22 @@ type SnapshotEmulator struct {
 	autowrap bool
 	// inserting は、挿入モード（IRM、CSI 4 h）かである。字を書くたびに読むので、モードの表を引かずに持っておく。
 	inserting bool
+	// graphemeClusters は、字のまとまりの処理（モード 2027）が有効かである。無効なら、符号位置ごとに幅を数える
+	// （sshc_cell_width.go）。
+	graphemeClusters bool
+	// precedingWidth は、符号位置ごとに書くときの、すぐ前に書いた字の幅である。0 でなければ、続く幅0の字はその字の
+	// マスに入る。
+	precedingWidth int
 	// blankRow is a row of the cell a scroll fills the new bottom row with, kept to copy from.
 	blankRow uv.Line
 	// leavingLines keeps the lines leaving the main screen (NewLeavingLinesEmulator).
 	leavingLines bool
 	// printedJust は、パーサーが最後に読んだものが、書く字だったかである。そうでなければ、REP は何もくり返さない。
 	printedJust bool
+	// lastCellX と lastCellY は、最後に字を書いたマスの位置である。続いて届いた幅0の字を、そのマスに足す
+	// （joinPreviousCell）。折り返しを切っていると、右端に書いたあともカーソルが右端に残るので、カーソルの位置からは
+	// 分からない。
+	lastCellX, lastCellY int
 	// heldAfterCharacter は、持っている字（Emulator の grapheme）の先頭が、字のすぐあとに届いたかである。そのときは、
 	// 先頭が幅0の字なら、前の字のマスに足す（flushClusters）。
 	heldAfterCharacter bool
@@ -82,6 +92,8 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 			e.autowrap = true
 		case ansi.ModeInsertReplace:
 			e.inserting = true
+		case ansi.ModeUnicodeCore:
+			e.graphemeClusters = true
 		}
 	}
 	e.cb.DisableMode = func(mode ansi.Mode) {
@@ -90,6 +102,8 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 			e.autowrap = false
 		case ansi.ModeInsertReplace:
 			e.inserting = false
+		case ansi.ModeUnicodeCore:
+			e.graphemeClusters = false
 		}
 	}
 	// Handlers registered later run first: this one takes a line feed that scrolls, and leaves the others to the
@@ -300,8 +314,9 @@ func (e *SnapshotEmulator) followKittyKeyboard() {
 	// sequence to it.
 	e.RegisterEscHandler('c', func() bool {
 		e.kitty = kittyKeyboard{}
-		// 上流は RIS でモードの表を作り直す。挿入モードは表の既定に無く、切れたことの知らせも来ない。
-		e.inserting = false
+		// 上流は RIS でモードの表を作り直す。挿入モードと字のまとまりの処理は表の既定に無く、切れたことの知らせも
+		// 来ない。
+		e.inserting, e.graphemeClusters = false, false
 		return false
 	})
 	e.RegisterCsiHandler(ansi.Command(0, '!', 'p'), func(ansi.Params) bool {
@@ -320,7 +335,8 @@ func (e *SnapshotEmulator) softReset() {
 	screen.cur.Link = uv.Link{}
 	screen.saved = Cursor{}
 	for _, mode := range []ansi.Mode{ansi.ModeCursorKeys, ansi.ModeOrigin, ansi.ModeNumericKeypad, ansi.ModeFocusEvent,
-		ansi.ModeBracketedPaste, ansi.DECMode(45), ansi.DECMode(2026), ansi.DECMode(2031), ansi.ANSIMode(4), ansi.ANSIMode(20)} {
+		ansi.ModeBracketedPaste, ansi.DECMode(45), ansi.DECMode(2026), ansi.ModeUnicodeCore, ansi.DECMode(2031),
+		ansi.ANSIMode(4), ansi.ANSIMode(20)} {
 		if e.isModeSet(mode) {
 			e.setMode(mode, ansi.ModeReset)
 		}
@@ -373,13 +389,29 @@ func (e *SnapshotEmulator) writePrologue(b *strings.Builder) {
 
 // writeScreen draws every row of screen at its place, then the screen's scroll region and the cursor it saved.
 func (e *SnapshotEmulator) writeScreen(b *strings.Builder, screen *Screen) {
+	// 字のまとまりが入ったマスのある行は、字のまとまりの処理（モード 2027）を有効にして書く。ほかの行は無効にして
+	// 書く。書かれたときのモードが行ごとに違っても、受け取るターミナルが同じマスに置く。いまのモードは、あとで
+	// writeState が書く。
+	clusters := false
 	for y := range screen.Height() {
 		var row strings.Builder
-		writeRow(&row, screen.buf.Line(y))
+		line := screen.buf.Line(y)
+		writeRow(&row, line)
 		if row.Len() > 0 {
+			if needed := rowNeedsGraphemeClusters(line); needed != clusters {
+				clusters = needed
+				if needed {
+					b.WriteString(ansi.SetModeUnicodeCore)
+				} else {
+					b.WriteString(ansi.ResetModeUnicodeCore)
+				}
+			}
 			b.WriteString(ansi.CursorPosition(1, y+1))
 			b.WriteString(row.String())
 		}
+	}
+	if clusters {
+		b.WriteString(ansi.ResetModeUnicodeCore)
 	}
 	if region := screen.scroll; region != screen.buf.Bounds() {
 		b.WriteString(ansi.SetTopBottomMargins(region.Min.Y+1, region.Max.Y))

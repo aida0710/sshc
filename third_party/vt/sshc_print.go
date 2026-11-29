@@ -73,10 +73,15 @@ func (e *SnapshotEmulator) readOutput(output []byte) (int, error) {
 	return len(output), nil
 }
 
-// print は、上流の handlePrint と同じに字を持っておく。印字できる ASCII の字は、前の字のまとまり（結合文字を付けた
+// print は、字のまとまりの処理（モード 2027）が無効なら、字を符号位置ごとにすぐ書く（printCodePoint）。有効なら、
+// 上流の handlePrint と同じに字を持っておく。印字できる ASCII の字は、前の字のまとまり（結合文字を付けた
 // 字など）に続かないので、来たら持っておいた字を書き出す。ASCII の字のあとに ASCII の字が来るのがいちばん多く、
 // そのときは字の区切りを調べずに書く（putHeldASCII）。
 func (e *SnapshotEmulator) print(r rune) {
+	if !e.graphemeClusters {
+		e.printCodePoint(r)
+		return
+	}
 	if len(e.grapheme) == 0 {
 		e.heldAfterCharacter = e.printedJust
 	}
@@ -92,6 +97,26 @@ func (e *SnapshotEmulator) print(r rune) {
 	}
 	e.flushClusters()
 	e.grapheme = append(e.grapheme, byte(r))
+}
+
+// printCodePoint は、字のまとまりの処理（モード 2027）が無効のときに、符号位置 r を書く。ブラウザのターミナルと
+// 同じに、符号位置ごとに幅を数え（cellWidth）、幅0の字は、すぐ前に書いた字のマスに足す。足しても、そのマスの幅は
+// 変わらない。前に字が無いか、前の字も行き場の無い幅0の字なら、幅0のマスに書く。字を持っておかないので、
+// 読み取りの区切りで結果は変わらない。
+func (e *SnapshotEmulator) printCodePoint(r rune) {
+	followsCharacter := e.printedJust
+	e.printedJust = true
+	if printableASCII(r) {
+		e.precedingWidth = 1
+		e.putHeldASCII(byte(r))
+		return
+	}
+	width := cellWidth(r)
+	if width == 0 && followsCharacter && e.precedingWidth > 0 && e.joinPreviousCell(string(r)) {
+		return
+	}
+	e.precedingWidth = width
+	e.putGrapheme(string(r), width)
 }
 
 // asciiContents は、印字できる ASCII の字のマスの中身を、一度だけ作ったものである。上流の print は、字のたびに
@@ -136,28 +161,18 @@ func (e *SnapshotEmulator) flushClusters() {
 	e.grapheme = e.grapheme[:0]
 }
 
-// joinPreviousCell は、幅0の字 content を、カーソルのすぐ前の字のマスに足す。前の字が無ければ（行の頭）、何もせずに
-// false を返す。REP は、足したあとの字をくり返す。
+// joinPreviousCell は、幅0の字 content を、すぐ前に書いた字のマス（lastCellX、lastCellY）に足す。呼ぶのは、字を
+// 書いてから制御をはさまずに次の字が届いたときだけなので、そのマスは動いていない。マスに字が無ければ（幅0の字や、
+// 入らずに書かなかった字のあと）、何もせずに false を返す。REP は、足したあとの字をくり返す。
 func (e *SnapshotEmulator) joinPreviousCell(content string) bool {
-	screen := e.scr
-	x, y := screen.cur.X, screen.cur.Y
-	if !e.atPhantom {
-		// 右端で折り返しを待つ間は、カーソルが最後に書いた字のマスにある。
-		x--
-	}
-	if y < 0 || y >= len(screen.buf.Lines) {
+	rows := e.scr.buf.Lines
+	x, y := e.lastCellX, e.lastCellY
+	if y < 0 || y >= len(rows) || x < 0 || x >= len(rows[y]) || rows[y][x].Width == 0 {
 		return false
 	}
-	row := screen.buf.Lines[y]
-	if x > 0 && x < len(row) && row[x].IsZero() {
-		// 幅2の字の右半分。字は左半分のマスにある。
-		x--
-	}
-	if x < 0 || x >= len(row) || row[x].IsZero() {
-		return false
-	}
-	row[x].Content += content
-	e.lastCluster, e.lastClusterWidth = row[x].Content, row[x].Width
+	cell := &rows[y][x]
+	cell.Content += content
+	e.lastCluster, e.lastClusterWidth = cell.Content, cell.Width
 	return true
 }
 
@@ -193,6 +208,7 @@ func (e *SnapshotEmulator) putGrapheme(content string, width int) {
 		e.shiftCells(cell.Width)
 	}
 	e.putCell(x, y, &cell)
+	e.lastCellX, e.lastCellY = x, y
 	// 幅0の字も、カーソルのマスを使ったものとして、右端なら折り返しを待つ（上流と同じ）。
 	lastColumn := x + max(cell.Width, 1) - 1
 	e.atPhantom = e.autowrap && lastColumn >= screen.Width()-1
@@ -246,6 +262,7 @@ func (e *SnapshotEmulator) putNarrowCell(content string) {
 	} else {
 		e.putCell(x, y, &cell)
 	}
+	e.lastCellX, e.lastCellY = x, y
 	e.atPhantom = e.autowrap && x >= screen.Width()-1
 	if !e.atPhantom {
 		x++

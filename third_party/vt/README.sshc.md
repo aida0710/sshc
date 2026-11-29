@@ -35,6 +35,22 @@ zero width joiner) and comes in a later read than that character is added to
 its cell, as xterm.js does until a control comes in between; upstream puts it
 in a cell of width 0, which the next character overwrites.
 
+`sshc_cell_width.go` counts the width of a character as the browser's terminal
+does (`web/src/terminal/unicodeWidths.ts`). While grapheme cluster mode (2027)
+is off, each code point has its own width, as wcwidth gives it to the program
+that prints: a skin tone modifier and an emoji after a zero width joiner take
+cells of their own, and a character of width 0 (a combining mark, VS16, a zero
+width joiner) goes into the cell of the character before it without widening
+it. While the mode is on, a cluster shares its cells. Upstream counts by
+cluster whatever the mode, so on a row with an emoji sequence the columns, and
+where the row wraps, differ from the browser's. The widths come from the table
+the browser uses (`sshc_cell_width_table.gen.go`, written by
+`scripts/unicode/generate-terminal-widths.py`). A snapshot writes the rows that
+hold a cluster with the mode on and the others with it off, so the terminal
+that takes it puts each character in the cells the emulator has. REP does not
+keep the last character it repeats back for a combining mark, as upstream
+does: xterm.js forgets the character before a REP too.
+
 `sshc_wide_edge.go` takes ICH and DCH (CSI Ps @ and P): it moves wide
 characters whole, where upstream's ICH blanks the copy it has just moved and
 upstream's DCH blanks each wide character it moves, and like xterm.js it erases
@@ -98,10 +114,14 @@ takes.
 
 Cases at the right edge that still differ from xterm.js include these:
 
-- The width of a character comes from `ansi.GraphemeWidth` whether mode 2027
-  is on or not, so an emoji with VS16 (❤️) takes two columns where xterm.js
-  gives it one while 2027 is off; in the last column sshc moves it to the next
-  row and xterm.js does not.
+- A character of width 0 that has no character before it to join (a combining
+  mark right after an escape sequence) takes a cell of its own in xterm.js and
+  moves the cursor one column. sshc puts it in a cell of width 0, which a
+  snapshot does not write, and leaves the cursor where it is.
+- While mode 2027 is on, sshc finds the clusters and their widths with
+  `ansi.GraphemeWidth`, and the browser with its own table
+  (`web/src/terminal/graphemeBreaks.ts`). They agree on the emoji sequences
+  the fixtures hold; other clusters have not been compared.
 - With wraparound off, xterm.js erases a wide character in the last two columns
   when a wide character that does not fit is printed on its right half at the
   start of a run of printed characters, and keeps it when that happens within a
