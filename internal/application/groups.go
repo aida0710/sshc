@@ -134,13 +134,20 @@ func CompileGroups(declared []string, metadata Metadata, hosts []HostEntry, endi
 	direct := make(map[string][]string, len(declared))
 	seen := make(map[string]bool, len(hosts))
 	for _, host := range hosts {
-		if host.Identity.IsZero() || seen[host.Identity.Alias] {
+		if host.Identity.IsZero() {
 			continue
 		}
-		seen[host.Identity.Alias] = true
-		aliasOrder = append(aliasOrder, host.Identity.Alias)
-		if host.Group != "" {
-			direct[host.Group] = append(direct[host.Group], host.Identity.Alias)
+		// `Host r100 mirage` のブロックでは、どちらの名前で接続してもグループの設定が要る。
+		// 先に別のブロックが宣言した接続名は、そのブロックのグループに任せる。
+		for _, alias := range host.Aliases() {
+			if seen[alias] {
+				continue
+			}
+			seen[alias] = true
+			aliasOrder = append(aliasOrder, alias)
+			if host.Group != "" {
+				direct[host.Group] = append(direct[host.Group], alias)
+			}
 		}
 	}
 

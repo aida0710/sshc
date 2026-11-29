@@ -26,6 +26,9 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 	file := config.Parse(base)
 
 	var renameFrom, renameTo HostIdentity
+	// editedAliases は、直すブロックが保存の前と後に宣言する接続名である。1つのブロックの値は、
+	// そのブロックのどの接続名にも効く。
+	var editedAliases []string
 	if request.Kind == EditFileRaw {
 		// ファイル全体の置換ではブロックを検索しない。
 		file = config.Parse([]byte(request.Raw))
@@ -33,6 +36,10 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		block, ok := FindHostBlock(file, request.Alias)
 		if !ok {
 			return planned{}, ErrHostNotFound
+		}
+		editedAliases = concreteAliases(block.Patterns)
+		if request.Kind == EditBlockRaw {
+			editedAliases = append(editedAliases, declaredAliases(config.Parse([]byte(request.Raw)).Lines)...)
 		}
 		mutate, known := hostBlockMutations[request.Kind]
 		if !known {
@@ -85,12 +92,14 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		}
 	}
 
-	if request.Alias != "" {
-		alias := unrenamed(request.Alias)
-		if request.Kind == EditRename || request.Kind == EditDuplicate {
-			alias.after = request.NewAlias
-		}
-		prepared.previewAliases = []previewAlias{alias}
+	switch {
+	case request.Kind == EditRename || request.Kind == EditDuplicate:
+		// 名前を変える・写すのは request.Alias だけで、ブロックのほかの接続名の値は変わらない。
+		prepared.previewAliases = []previewAlias{{before: request.Alias, after: request.NewAlias}}
+	case len(editedAliases) > 0:
+		prepared.previewAliases = appendUnrenamed(nil, editedAliases...)
+	case request.Alias != "":
+		prepared.previewAliases = []previewAlias{unrenamed(request.Alias)}
 	}
 	return prepared, nil
 }
@@ -224,9 +233,7 @@ func (s *Service) planMoveHost(graph *config.Graph, request EditRequest) (planne
 	}
 
 	// 移したブロックが宣言する接続名は、どれも書かれる場所が変わる。
-	for _, alias := range declaredAliases(moved) {
-		prepared.previewAliases = append(prepared.previewAliases, unrenamed(alias))
-	}
+	prepared.previewAliases = appendUnrenamed(prepared.previewAliases, declaredAliases(moved)...)
 	return prepared, nil
 }
 
@@ -323,11 +330,17 @@ func (s *Service) planMetadataEdit(graph *config.Graph, request EditRequest) (pl
 	}
 
 	afterHosts, _ := ProjectHosts(after, root)
+	var members []previewAlias
 	for _, host := range afterHosts {
-		if host.Group == "" || host.Identity.IsZero() || len(prepared.preview.Effective) >= maxEffectivePreviews {
-			continue
+		if host.Group != "" && !host.Identity.IsZero() {
+			members = appendUnrenamed(members, host.Aliases()...)
 		}
-		diff := s.effectiveDiff(graph, after, unrenamed(host.Identity.Alias))
+	}
+	for _, alias := range members {
+		if len(prepared.preview.Effective) >= maxEffectivePreviews {
+			break
+		}
+		diff := s.effectiveDiff(graph, after, alias)
 		if len(diff.Changes) == 0 {
 			continue
 		}

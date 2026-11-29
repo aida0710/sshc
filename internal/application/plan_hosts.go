@@ -29,10 +29,12 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 		if request.Kind == EditDeleteHosts {
 			// 画面の removeHostBlock が HostForm.Raw と CommentLines で消す
 			// 範囲は、ExtractHostBlock と同じく次のブロックのコメントを残す。
-			if _, err := ExtractHostBlock(source.file, host.Alias); err != nil {
+			removed, err := ExtractHostBlock(source.file, host.Alias)
+			if err != nil {
 				return planned{}, err
 			}
 			source.touched = true
+			prepared.previewAliases = appendUnrenamed(prepared.previewAliases, declaredAliases(removed)...)
 			continue
 		}
 		moveRequest := request
@@ -47,10 +49,13 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 			}
 			continue
 		}
-		if _, err := MoveHostBlock(source.file, destination.file, host.Alias); err != nil {
+		moved, err := MoveHostBlock(source.file, destination.file, host.Alias)
+		if err != nil {
 			return planned{}, err
 		}
 		source.touched, destination.touched = true, true
+		// 移したブロックが宣言する接続名は、どれも書かれる場所が変わる。
+		prepared.previewAliases = appendUnrenamed(prepared.previewAliases, declaredAliases(moved)...)
 		relocations = append(relocations, hostRelocation{
 			from: HostIdentity{Path: source.relative, Alias: host.Alias},
 			to:   HostIdentity{Path: destination.relative, Alias: host.Alias},

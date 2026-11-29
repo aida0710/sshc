@@ -65,7 +65,7 @@ func (f *File) Blocks() []Block {
 				Kind:     BlockHost,
 				Header:   index,
 				Start:    index + 1,
-				Patterns: parsePatterns(line.Values()),
+				Patterns: ParsePatterns(line.Values()),
 			})
 		case EqualKeyword(line.Keyword, "Match"):
 			blocks[len(blocks)-1].End = index
@@ -103,7 +103,8 @@ func (f *File) Condition(block Block) string {
 	return strings.TrimSpace(f.Lines[block.Header].Render())
 }
 
-func parsePatterns(values []string) []Pattern {
+// ParsePatterns は、Host 行の引数を pattern に分ける。Raw が同じなら、何度読んでも同じ Pattern になる。
+func ParsePatterns(values []string) []Pattern {
 	patterns := make([]Pattern, 0, len(values))
 	for _, value := range values {
 		pattern := Pattern{Raw: value, Value: value}

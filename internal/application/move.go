@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"slices"
 
 	"sshc/internal/config"
 )
@@ -82,7 +83,7 @@ func MoveHostBlock(source, destination *config.File, alias string) ([]config.Lin
 	return extracted, nil
 }
 
-// declaredAliases は、行の中の Host ブロックが宣言する具体的な alias を列挙する。
+// declaredAliases は、行の中の Host ブロックが宣言する具体的な alias を、重ねずに列挙する。
 // ワイルドカードと否定のパターンは接続先の名前ではないので含めない。
 func declaredAliases(lines []config.Line) []string {
 	block := &config.File{Lines: lines}
@@ -91,11 +92,10 @@ func declaredAliases(lines []config.Line) []string {
 		if candidate.Kind != config.BlockHost {
 			continue
 		}
-		for _, pattern := range candidate.Patterns {
-			if pattern.Negated || pattern.Wildcard {
-				continue
+		for _, alias := range concreteAliases(candidate.Patterns) {
+			if !slices.Contains(aliases, alias) {
+				aliases = append(aliases, alias)
 			}
-			aliases = append(aliases, pattern.Value)
 		}
 	}
 	return aliases
