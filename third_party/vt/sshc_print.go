@@ -14,33 +14,40 @@ import (
 
 // parserHandler は、パーサーが読んだものを渡す先である。字は、続く字が結合文字でないと分かるまで e.grapheme に
 // 持っておく。上流の流れは、制御文字やシーケンスを扱う前に、持っておいた字を上流の handleGrapheme で書く。
-// そこで、どれを扱う前にも、先にこちらの書き方（flushClusters）で書き出しておく。
+// そこで、どれを扱う前にも、先にこちらの書き方（flushClusters）で書き出しておく。字のほかを扱ったあとは、直前に
+// 字を書いたこと（printedJust）を忘れる。xterm.js のパーサーも同じところで忘れ、REP は何もくり返さなくなる。
 func (e *SnapshotEmulator) parserHandler() ansi.Handler {
 	return ansi.Handler{
 		Print: e.print,
 		Execute: func(code byte) {
 			e.flushClusters()
 			e.handleControl(code)
+			e.printedJust = false
 		},
 		HandleCsi: func(command ansi.Cmd, params ansi.Params) {
 			e.flushClusters()
 			e.handleCsi(command, params)
+			e.printedJust = false
 		},
 		HandleEsc: func(command ansi.Cmd) {
 			e.flushClusters()
 			e.handleEsc(command)
+			e.printedJust = false
 		},
 		HandleDcs: func(command ansi.Cmd, params ansi.Params, data []byte) {
 			e.flushClusters()
 			e.handleDcs(command, params, data)
+			e.printedJust = false
 		},
 		HandleOsc: func(command int, data []byte) {
 			e.flushClusters()
 			e.handleOsc(command, data)
+			e.printedJust = false
 		},
 		HandleApc: func(data []byte) {
 			e.flushClusters()
 			e.handleApc(data)
+			e.printedJust = false
 		},
 		HandlePm: func(data []byte) {
 			e.flushClusters()
@@ -70,6 +77,7 @@ func (e *SnapshotEmulator) readOutput(output []byte) (int, error) {
 // 字など）に続かないので、来たら持っておいた字を書き出す。ASCII の字のあとに ASCII の字が来るのがいちばん多く、
 // そのときは字の区切りを調べずに書く（putHeldASCII）。
 func (e *SnapshotEmulator) print(r rune) {
+	e.printedJust = true
 	if !printableASCII(r) {
 		e.grapheme = utf8.AppendRune(e.grapheme, r)
 		return
@@ -99,7 +107,7 @@ func (e *SnapshotEmulator) putHeldASCII(c byte) {
 		e.putGrapheme(asciiContents[c], 1)
 		return
 	}
-	e.lastChar = rune(c)
+	e.lastChar, e.lastCluster = rune(c), ""
 	e.putNarrowCell(asciiContents[c])
 }
 
@@ -132,8 +140,13 @@ func (e *SnapshotEmulator) putGrapheme(content string, width int) {
 	if mapped, ok := e.mappedCharacter(content, single); ok {
 		cell.Content, cell.Width = mapped, 1
 	}
-	if cell.Width == 1 && len(content) == 1 {
+	// REP がくり返す字を覚える。1バイトの字は上流の lastChar に、ほかの字は lastCluster に置く。
+	switch {
+	case cell.Width == 1 && len(content) == 1:
 		e.lastChar, _ = utf8.DecodeRuneInString(content)
+		e.lastCluster = ""
+	case width > 0:
+		e.lastCluster, e.lastClusterWidth = content, width
 	}
 	if !e.moveCursorToFit(cell.Width) {
 		return

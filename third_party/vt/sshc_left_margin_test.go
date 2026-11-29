@@ -25,3 +25,11 @@ func TestInsertingAndDeletingLinesKeepsTheCursorOnItsRow(t *testing.T) {
 		})
 	}
 }
+
+// 原点モード（?6h）のときの CR も、カーソルを同じ行の左端へ戻す。上流は、IL・DL と同じ数え直しで、カーソルを余白の
+// 上端の行数だけ下へ動かす。
+func TestACarriageReturnInOriginModeKeepsTheCursorOnItsRow(t *testing.T) {
+	e := NewSnapshotEmulator(20, 4)
+	writeAll(t, e, "\x1b[?6h\x1b[2;4r\x1b[1;6Hab\rX")
+	checkScreen(t, e, shownScreen{rows: []string{"", "X    ab", "", ""}, cursorX: 1, cursorY: 1})
+}

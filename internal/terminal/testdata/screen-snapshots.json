@@ -296,6 +296,102 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[m\u001b[44m\u001b[2X\u001b[3G\u001b[m\u001b[H\u001b[44m"
   },
   {
+    "name": "entering the alternate screen keeps the cursor where it was",
+    "cols": 20,
+    "rows": 3,
+    "output": "\r\nab\u001b[?1049hX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[2;1Hab\u001b[2;3H\u001b[m\u001b7\u001b[m\u001b[2;3H\u001b[?1049h\u001b[<99u\u001b[2;3H"
+  },
+  {
+    "name": "the alternate screen starts in the background of the time",
+    "cols": 20,
+    "rows": 3,
+    "output": "\u001b[44m\u001b[?1049h\u001b[0mX",
+    "tail": "\u001b[0mX",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[44m\u001b7\u001b[m\u001b[H\u001b[?1049h\u001b[<99u\u001b[H\u001b[m\u001b[44m\u001b[20X\u001b[m\u001b[2;1H\u001b[m\u001b[44m\u001b[20X\u001b[m\u001b[3;1H\u001b[m\u001b[44m\u001b[20X\u001b[m\u001b[H\u001b[44m"
+  },
+  {
+    "name": "mode 47 shows the alternate screen and leaves its cursor to the normal one",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b[?47hon the alternate screen\u001b[3;5H\u001b[?47lX",
+    "tail": "\u001b[?47lX",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[1;3H\u001b[?1049h\u001b[<99u\u001b[H  on the alternate s\u001b[2;1Hcreen\u001b[3;5H"
+  },
+  {
+    "name": "leaving the alternate screen with mode 1047 keeps the cursor where it was there",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b[?1047h\u001b[3;5H\u001b[?1047lX",
+    "tail": "\u001b[?1047lX",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[1;3H\u001b[?1049h\u001b[<99u\u001b[3;5H"
+  },
+  {
+    "name": "the wait to wrap carries over to the alternate screen",
+    "cols": 20,
+    "rows": 3,
+    "output": "aaaaaaaaaaaaaaaaaaaa\u001b[?1047hw",
+    "tail": "w",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaa\u001b[1;20H\u001b[?1049h\u001b[<99u\u001b[1;20H\u001b[m \u001b[m"
+  },
+  {
+    "name": "mode 1049 reset on the normal screen restores the saved cursor",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b7cd\u001b[?1049lX",
+    "tail": "\u001b[?1049lX",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Habcd\u001b[1;3H\u001b[m\u001b7\u001b[m\u001b[1;5H"
+  },
+  {
+    "name": "setting origin mode moves the cursor to the top of the scroll region",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b[2;3r\u001b[1;2H\u001b[?6hX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[2;3r\u001b[?6h\u001b[H"
+  },
+  {
+    "name": "resetting origin mode moves the cursor to the top left",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b[?6lX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[H"
+  },
+  {
+    "name": "a carriage return in origin mode keeps the cursor on its row",
+    "cols": 20,
+    "rows": 4,
+    "output": "\u001b[?6h\u001b[2;4r\u001b[1;6Hab\rX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[2;1H     ab\u001b[2;4r\u001b[?6h\u001b[H"
+  },
+  {
+    "name": "a repeat after a wide character repeats it",
+    "cols": 10,
+    "rows": 3,
+    "output": "語語語語\u001b[3bX\u001b[2b",
+    "tail": "X\u001b[2b",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H語\u001b[3G語\u001b[5G語\u001b[7G語\u001b[9G語\u001b[2;1H語\u001b[3G語\u001b[5G\u001b[2;5H"
+  },
+  {
+    "name": "a repeat after an accented character repeats it",
+    "cols": 10,
+    "rows": 3,
+    "output": "aé\u001b[2bX",
+    "tail": "X",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haééé\u001b[1;5H"
+  },
+  {
+    "name": "a repeat after an escape sequence repeats nothing",
+    "cols": 20,
+    "rows": 3,
+    "output": "ab\u001b[1m\u001b[3bX\u001b[2b\u001b[2bY",
+    "tail": "X\u001b[2b\u001b[2bY",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[1;3H\u001b[1m"
+  },
+  {
     "name": "the saved cursor and the pen survive",
     "cols": 30,
     "rows": 6,
