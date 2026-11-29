@@ -3,6 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QRCodeScanner } from "./QRCodeScanner";
 
+// twoMoreScansMs は、読み取りの間隔（src/ui/useQRCodeCamera.ts、150ms）の2回分より長い時間である。受け取ったあとに
+// 同じフレームを渡し直さないことを、この時間待ってから確かめる。
+const twoMoreScansMs = 400;
+
 // What the decoder "reads" from each frame, in order; the last value repeats.
 let frames: (string | null)[] = [];
 vi.mock("jsqr", () => ({
@@ -49,7 +53,7 @@ describe("QRCodeScanner", () => {
     expect(accept).toHaveBeenCalledWith("https://example.com/");
     // The accepted code ends the scan: the same frame is not handed over again.
     const calls = accept.mock.calls.length;
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, twoMoreScansMs));
     expect(accept).toHaveBeenCalledTimes(calls);
   });
 

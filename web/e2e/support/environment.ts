@@ -5,6 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Theme } from "../../src/theme/theme";
 
+// engineStartPollMs は、起動した sshcエンジンが URL を答えるようになったかを聞き直す間隔である。
+const engineStartPollMs = 100;
+// engineStopLimitMs は、入力を閉じた sshcエンジンが自分で止まるのを待つ上限である。過ぎたら止める。
+const engineStopLimitMs = 10_000;
+
 const binaryPath = resolve(
   process.cwd(),
   "..",
@@ -178,9 +183,9 @@ function startBinary(
           resolvePromise({ child, url });
           return;
         }
-        setTimeout(ask, 100);
+        setTimeout(ask, engineStartPollMs);
       });
-      asking.on("error", () => setTimeout(ask, 100));
+      asking.on("error", () => setTimeout(ask, engineStartPollMs));
     };
     // sshc open starts an engine of its own when it finds none, and takes the engine lock for a moment to look. Run
     // before the engine started here held the lock, it made that engine find the lock taken and exit ("holds the lock
@@ -247,7 +252,7 @@ export const test = base.extend<{ installation: Installation }>({
     await use(installation);
     const exited = new Promise((done) => child.on("exit", done));
     child.stdin?.end();
-    const overdue = setTimeout(() => child.kill("SIGKILL"), 10_000);
+    const overdue = setTimeout(() => child.kill("SIGKILL"), engineStopLimitMs);
     await exited;
     clearTimeout(overdue);
     await rm(home, {

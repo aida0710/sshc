@@ -6,6 +6,11 @@ import { samplePNG } from "./support/images";
 import { chooseEntryOnPhone } from "./support/sftp";
 import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard } from "./support/terminal";
 
+// slowReleasePauseMs は、指を止めてから離すまでの間である。止まってから離した指は、払った勢いを残さない。
+const slowReleasePauseMs = 150;
+// slowRecheckMs は、スマホで Vault の状態を確かめ直すのに掛かる時間を真似る遅れである。
+const slowRecheckMs = 300;
+
 // All screenshots are opt-in and contain only the isolated installation's
 // example hosts and synthetic SFTP/terminal data. Never capture real servers.
 async function capture(page: Page, name: string) {
@@ -1139,7 +1144,7 @@ test("a finger moves the shell's scrollback by the pixel and settles it on a row
   expect(moved.edge?.trimEnd()).toBe(moved.rowAboveBottom);
 
   // Let go slowly: the rows settle on the nearer one.
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(slowReleasePauseMs);
   await page.evaluate(() => {
     const surface = document.querySelector<HTMLElement>(".sshc-select-overlay")!;
     const finger = new Touch({ identifier: 1, target: surface, clientX: 200, clientY: 410 });
@@ -1165,7 +1170,7 @@ test("coming back to the app after typing leaves the keyboard down", async ({ pa
   // On a phone the recheck takes long enough for the browser to move the focus off the inert field. Answered at
   // once, the app could be shown again before the browser does, and the focus would never leave.
   await page.route("**/api/v1/passwords", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, slowRecheckMs));
     await route.fallback();
   });
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

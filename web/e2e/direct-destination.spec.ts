@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { terminalKeyboard } from "./support/terminal";
 
+// questionComesBackMs は、答えたあとに届く一覧の読み直しで、閉じた問いがまた出ないかを見る時間である。
+const questionComesBackMs = 100;
+
 // Nothing listens on port 1 of this machine, so a session opened there ends at once with the refusal: these tests are
 // about what the search opens and what it writes, not about logging in. The engine's side of logging in is covered by
 // the sshclient, application and httpserver tests.
@@ -206,7 +209,7 @@ test("asks once whether to save a typed password, and the answer ends the questi
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => answers).toEqual([{ save: true }]);
   await expect(card).toBeHidden();
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(questionComesBackMs);
   await expect(card).toBeHidden();
 });
 

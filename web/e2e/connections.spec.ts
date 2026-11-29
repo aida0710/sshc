@@ -5,6 +5,7 @@ import { metadataSchemaVersion } from "./support/settings";
 import type { Page } from "@playwright/test";
 import { createGroups } from "./support/groups";
 import { openKeyCreation } from "./support/keys";
+import { waitForStillScreen } from "./support/screen";
 
 async function openBastion(page: Page, url: string) {
   await openApplication(page, { url });
@@ -131,7 +132,7 @@ test("adds Local, reverse and SOCKS forwarding from the advanced tab", async ({ 
     await page.getByRole("tablist").first().evaluate((tabs) => tabs.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/port-forwarding-settings-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/port-forwarding-settings-mobile.png`, fullPage: true });
   }
 });
@@ -857,7 +858,7 @@ test("keeps sshc-only settings in the connection editor", async ({
   await expect(page.getByLabel("Remote text encoding")).toBeVisible();
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.waitForTimeout(350);
+    await waitForStillScreen(page);
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/sshc-connections-editor-desktop-sshc.png`,
       fullPage: true,

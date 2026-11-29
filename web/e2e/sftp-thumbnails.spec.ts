@@ -8,6 +8,10 @@ import { samplePNG } from "./support/images";
 import { readMachineState } from "./support/settings";
 import { chooseEntryOnPhone, openLocalSFTPDirectory } from "./support/sftp";
 
+// thumbnailRequestsSettleMs は、一覧が見えてからサムネイルを頼むのが止んだとみなすまでの時間である。頼む数を
+// 数える前と、頼まないことを確かめる前に待つ。
+const thumbnailRequestsSettleMs = 500;
+
 const photoCount = 60;
 
 function photoName(index: number): string {
@@ -56,7 +60,7 @@ test("draws a thumbnail for the rows in view, without moving them, and only asks
   expect(rowAfter?.height).toBe(rowBefore?.height);
 
   await expect.poll(() => asked.length).toBeGreaterThan(0);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(thumbnailRequestsSettleMs);
   const askedAtTheTop = asked.length;
   expect(askedAtTheTop).toBeLessThan(photoCount / 2);
   expect(asked).not.toContain(join(directory, photoName(photoCount - 1)));
@@ -64,7 +68,7 @@ test("draws a thumbnail for the rows in view, without moving them, and only asks
   // Jumping to the end passes over the middle of the folder without asking for it.
   await fileList(page).evaluate((list) => { list.scrollTop = list.scrollHeight; });
   await expect(entry(page, photoName(photoCount - 1)).locator("img")).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(thumbnailRequestsSettleMs);
   expect(asked.length).toBeLessThan(photoCount);
   expect(asked).not.toContain(join(directory, photoName(Math.floor(photoCount / 2))));
 });
@@ -109,7 +113,7 @@ test("keeps the icon of a file with no picture, and says nothing about it", asyn
 
   await expect(entry(page, "real.png").locator("img")).toBeVisible();
   await expect.poll(() => asked.length).toBe(3);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(thumbnailRequestsSettleMs);
   await expect(entry(page, "drawing.svg").locator("img")).toHaveCount(0);
   await expect(entry(page, "script-in-disguise.png").locator("img")).toHaveCount(0);
   await expect(entry(page, "broken.jpg").locator("img")).toHaveCount(0);
@@ -129,7 +133,7 @@ test("a folder without pictures keeps its small icons and asks for nothing", asy
   const icon = entry(page, "notes.txt").locator("svg");
   await expect(icon).toBeVisible();
   expect((await icon.boundingBox())?.width).toBe(15);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(thumbnailRequestsSettleMs);
   expect(asked).toEqual([]);
 });
 
@@ -204,7 +208,7 @@ test("Settings > SFTP turns the thumbnails off, and the list asks for nothing", 
   await openSection(page, "SFTP");
   await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory });
   await expect(entry(page, photoName(0))).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(thumbnailRequestsSettleMs);
   expect(asked).toEqual([]);
   await expect(entry(page, photoName(0)).locator("img")).toHaveCount(0);
 });

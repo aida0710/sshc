@@ -6,6 +6,9 @@ import { expect, openApplication, openLocalShell, openSection, test } from "./su
 import { samplePNG } from "./support/images";
 import { drawnSpan, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
+// recordedFrameMs は、録画する動画の1フレームの長さ（30 フレーム毎秒）である。
+const recordedFrameMs = 33;
+
 const visualDirectory = process.env.SSHC_VISUAL_DIR;
 
 async function previewPrintedPath(page: Page, text: string) {
@@ -483,7 +486,7 @@ async function recordedWebM(page: Page): Promise<Buffer> {
     for (let frame = 0; frame < 15; frame += 1) {
       context.fillStyle = frame % 2 === 0 ? "#d03030" : "#3060d0";
       context.fillRect(0, 0, 160, 90);
-      await new Promise((resolve) => setTimeout(resolve, 33));
+      await new Promise((resolve) => setTimeout(resolve, recordedFrameMs));
     }
     recorder.stop();
     await stopped;

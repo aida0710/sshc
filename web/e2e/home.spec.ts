@@ -3,6 +3,10 @@ import { expect, openApplication, openSection, test } from "./support/environmen
 import { metadataSchemaVersion } from "./support/settings";
 import { terminalRoot } from "./support/terminal";
 
+// sessionListRereadsMs は、接続している間の一覧の読み直し（src/terminal/sessions.ts の connectingPollIntervalMs、
+// 500ms ごと）が3回届くまでの時間である。
+const sessionListRereadsMs = 1_500;
+
 test("starts with a searchable host launcher and contacts nothing unasked", async ({
   page,
   installation,
@@ -235,6 +239,6 @@ test("a connection opened from Home with no session open shows its terminal, not
   await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   await expect(page).toHaveURL(/\/terminal$/u);
   // It stays: the list of sessions read after the session was shown still holds it.
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(sessionListRereadsMs);
   await expect(page).toHaveURL(/\/terminal$/u);
 });

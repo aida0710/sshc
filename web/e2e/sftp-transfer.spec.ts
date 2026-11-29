@@ -1,5 +1,6 @@
 import { changeDisplayLanguage, expect, openApplication, openSection, test } from "./support/environment";
 import { chooseEntryOnPhone, connectSFTPHost, moveRightSFTPTabLeft, openSecondSFTPPane, sftpHostPicker, sftpTabStrip } from "./support/sftp";
+import { waitForStillScreen } from "./support/screen";
 
 test("keeps a chunked SFTP upload visible while another section is open", async ({ page, installation }) => {
   test.setTimeout(process.env.SSHC_VISUAL_DIR === undefined ? 30_000 : 180_000);
@@ -274,7 +275,7 @@ test("keeps a chunked SFTP upload visible while another section is open", async 
     const detailsBounds = await detailsDialog.boundingBox();
     expect(detailsBounds?.y).toBeGreaterThanOrEqual(0);
     expect(detailsBounds?.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
-    await page.waitForTimeout(300);
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${visualDirectory}/sftp-details-desktop.png`, fullPage: true });
     await detailsDialog.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "project", exact: true }).click();

@@ -9,6 +9,7 @@ import {
 } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
 import type { Page } from "@playwright/test";
+import { waitForStillScreen } from "./support/screen";
 
 // addCredential stores one credential through the page's ［＋ Add］ form, which opens above the list.
 async function addCredential(page: Page, form: string, name: string, valueLabel: string, value: string) {
@@ -194,7 +195,7 @@ test("opens a named password masked and reveals it only on request", async ({ pa
     await page.setViewportSize({ width: 390, height: 844 });
     const navigation = page.getByRole("button", { name: "Navigation" });
     if (await navigation.getAttribute("aria-expanded") === "true") await navigation.click();
-    await page.waitForTimeout(400);
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${visualDirectory}/sshc-credential-edit-mobile.png`, fullPage: true });
   }
 
@@ -282,7 +283,7 @@ test("saves the Vault auto-lock policy and warns when automatic locking is disab
     const navigation = page.getByRole("button", { name: "Navigation" });
     if (await navigation.getAttribute("aria-expanded") === "true") await navigation.click();
     await restored.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
+    await waitForStillScreen(page);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: `${visualDirectory}/vault-auto-lock-mobile.png`, fullPage: true });
   }

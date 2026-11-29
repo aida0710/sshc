@@ -5,6 +5,7 @@ import { chooseTheme, openApplication, openSection, sessionStatus, themeChoiceLa
 import type { ColorTheme, Theme } from "../src/theme/theme";
 import { everySection } from "./support/sectionNavigation";
 import { answerNoVPNProfiles } from "./support/vpn";
+import { waitForStillScreen } from "./support/screen";
 
 const everyTheme = (Object.keys(themeChoiceLabels) as Theme[]).filter((theme): theme is ColorTheme => theme !== "system");
 
@@ -133,7 +134,7 @@ for (const appearance of everyTheme) {
     await page.getByRole("tab", { name: "Advanced" }).click();
     await expect(page.getByRole("tabpanel", { name: "Advanced" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Advanced" })).toHaveAttribute("aria-selected", "true");
-    await page.waitForTimeout(250);
+    await waitForStillScreen(page);
     if (process.env.SSHC_VISUAL_DIR !== undefined) {
       await page.screenshot({
         path: `${process.env.SSHC_VISUAL_DIR}/sshc-v0.16.2-connection-advanced-jump-${appearance}.png`,
@@ -143,7 +144,7 @@ for (const appearance of everyTheme) {
     for (const subview of ["raw"] as const) {
       await chooseConnectionAction(page, "Edit as text");
       await expect(page.getByLabel(/Block text/)).toBeVisible();
-      await page.waitForTimeout(250);
+      await waitForStillScreen(page);
       if (process.env.SSHC_VISUAL_DIR !== undefined) {
         await page.screenshot({
           path: `${process.env.SSHC_VISUAL_DIR}/sshc-v0.16.2-connection-advanced-${subview}-${appearance}.png`,
