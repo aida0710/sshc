@@ -24,7 +24,7 @@ import (
 )
 
 // neverTravels は、ワークスペースに存在しても同期対象から除外するファイル。
-// オブジェクトストアの認証情報や端末固有の状態をスナップショットへ含めない。
+// オブジェクトストアの認証情報やマシン固有の状態をスナップショットへ含めない。
 // パスは持ち主のパッケージの定数から組み立て、持ち主が名前を変えても除外が外れない
 // ようにする。
 var neverTravels = slices.Concat([]string{
@@ -36,10 +36,10 @@ var neverTravels = slices.Concat([]string{
 	// スナップショットは、スナップショットをひとつ入手した者が以後のすべてを取得
 	// できることを意味する。
 	secret.SettingsPath,
-	// ハンドオフ。あるマシンのある実行のための URL と秘密であり、他のどこでも
+	// ハンドオフ。あるマシンのある実行のための URL とシークレットであり、他のどこでも
 	// 何の意味も持たない。
 	path.Join(storage.StateDirectoryName, handoff.FileName),
-	// handoff文書を原子的に更新するための端末固有ロック。公開文書の兄弟fileなので、
+	// handoff文書を原子的に更新するためのマシン固有のロック。公開文書の兄弟fileなので、
 	// sshc/cliの子path除外だけでは拾えない。
 	path.Join(storage.StateDirectoryName, handoff.MutationLockName),
 	// Update results and locks identify one installed executable and engine.
@@ -50,7 +50,7 @@ var neverTravels = slices.Concat([]string{
 	path.Join(storage.StateDirectoryName, selfupdate.LogFileName),
 	// このマシンで消した鍵の退避先。
 	keys.TrashPathRelative,
-	// 接続履歴はこの端末での操作状態であり、別の端末へ移さない。
+	// 接続履歴はこのマシンでの操作状態であり、別のマシンへ移さない。
 	recent.PathRelative,
 	// 前の sshc が書いていた、ターミナルの SSH 接続の時間ごとの回数。今は書かないが、残っているファイルを運ばない。
 	"sshc/connection-activity.json",
@@ -68,7 +68,7 @@ var neverTravels = slices.Concat([]string{
 	// 次の 2 つの持ち主は app で、app は remotesync を使う側なので、ここからは参照
 	// できない。app のテストが、持ち主の定数と NeverTravels を照合する。
 	//
-	// VPNコンテナが差し出す中継のソケット。この端末のこの実行のためのものであり、
+	// VPNコンテナが差し出す中継のソケット。このマシンのこの実行のためのものであり、
 	// 他のどこでも意味を持たない。socketはそもそも運べない。
 	"sshc/vpn",
 	// Transfer jobs, resume checkpoints and device-local paths belong to one
@@ -78,8 +78,8 @@ var neverTravels = slices.Concat([]string{
 	// 状態を取り合う。持ち主は application で、remotesync より上の層なので参照しない。
 	// app のテストが持ち主の定数と照合する。
 	"sshc/machine-id",
-	// vault の暗号文は端末固有のマスターパスワードで封印される。同期では復号済み文書を
-	// スナップショット全体の暗号化内に一度だけ載せ、受信側で再封印する。
+	// vault の暗号文はマシン固有のマスターパスワードで暗号化される。同期では復号済み文書を
+	// スナップショット全体の暗号化内に一度だけ載せ、受信側で再暗号化する。
 	VaultPath,
 	TravelPath,
 	SnippetsPath,
@@ -143,7 +143,7 @@ func inboundReserved(relative string) bool {
 // Collect は、スナップショットに含めるべきすべてのファイルを読む。
 //
 // すなわち、~/.ssh 配下の通常ファイルすべてと、パスワードの vault 文書である。
-// 同期の認証情報、端末固有の状態、処理中の一時ファイルは除外し、symlink と socket、
+// 同期の認証情報、マシン固有の状態、処理中の一時ファイルは除外し、symlink と socket、
 // FIFO、device はたどらず運ばない。
 func (s *Service) Collect() (Manifest, map[string][]byte, error) {
 	contents := map[string][]byte{}

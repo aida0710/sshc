@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// 通っている接続がある経路は、無操作にならない。
+// 通っている接続があるルートは、無操作にならない。
 func TestARouteWithOpenConnectionsIsNeverIdle(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -31,7 +31,7 @@ func TestARouteWithOpenConnectionsIsNeverIdle(t *testing.T) {
 
 // 二重に閉じられても、数えるのは一度だけである。
 //
-// 数を間違えると、まだ使われている経路を無操作と見なして畳んでしまう。
+// 数を間違えると、まだ使われているルートを無操作と見なして停止してしまう。
 func TestClosingOneConnectionTwiceCountsOnce(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -55,7 +55,7 @@ func TestClosingOneConnectionTwiceCountsOnce(t *testing.T) {
 
 // 一度も使われていない状態は、無操作とは呼ばない。
 //
-// 起こしたばかりの経路を、次の接続が来る前に畳まないためである。
+// 起動したばかりのルートを、次の接続が来る前に停止しないためである。
 func TestARouteThatWasNeverUsedIsNotReportedAsIdle(t *testing.T) {
 	state := &routeState{}
 
@@ -85,7 +85,7 @@ func TestThePhaseIsReadableWhileAStartHoldsTheTransitionLock(t *testing.T) {
 	}
 }
 
-// 用意していない経路は、どの段階にもいない。
+// 用意していないルートは、どの段階にもいない。
 func TestARouteThatIsNotBeingOpenedReportsNoPhase(t *testing.T) {
 	state := &routeState{}
 
@@ -99,9 +99,9 @@ func TestARouteThatIsNotBeingOpenedReportsNoPhase(t *testing.T) {
 	}
 }
 
-// 起動しただけで一度も使われない経路も、起動した時刻から無操作を数える。
+// 起動しただけで一度も使われないルートも、起動した時刻から無操作を数える。
 //
-// 数えないと、`vpn up` だけの経路が engine の寿命のあいだ残り続ける。
+// 数えないと、`vpn up` だけのルートが engine の寿命のあいだ残り続ける。
 func TestARouteThatWasOnlyStartedCountsIdleFromItsStart(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -113,7 +113,7 @@ func TestARouteThatWasOnlyStartedCountsIdleFromItsStart(t *testing.T) {
 	}
 }
 
-// 前に使い終えた時刻が古くても、作り直した経路は作り直した時刻から数える。
+// 前に使い終えた時刻が古くても、作り直したルートは作り直した時刻から数える。
 func TestARestartedRouteForgetsTheIdleTimeOfItsPreviousUse(t *testing.T) {
 	state := &routeState{}
 	long := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -128,7 +128,7 @@ func TestARestartedRouteForgetsTheIdleTimeOfItsPreviousUse(t *testing.T) {
 	}
 }
 
-// 起動を待っている接続（予約）がある経路は、無操作にならない。
+// 起動を待っている接続（予約）があるルートは、無操作にならない。
 func TestAReservationKeepsTheRouteFromBeingIdle(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -141,7 +141,7 @@ func TestAReservationKeepsTheRouteFromBeingIdle(t *testing.T) {
 	}
 }
 
-// 用意の途中の経路は、無操作として畳まない。
+// 用意の途中のルートは、無操作として停止しない。
 func TestARouteBeingPreparedIsNotIdle(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -154,9 +154,9 @@ func TestARouteBeingPreparedIsNotIdle(t *testing.T) {
 	}
 }
 
-// 起動を求められた経路は、無操作の起点をいまにする。
+// 起動を求められたルートは、無操作の起点をいまにする。
 //
-// CLI は起動を求めてから engine の中継へ繋ぐ。そのあいだに、前回の接続から数えた
+// CLI は起動を求めてから engine の中継へ接続する。そのあいだに、前回の接続から数えた
 // 無操作で停止されないためである。
 func TestAskingForARunningRouteRestartsItsIdleClock(t *testing.T) {
 	state := &routeState{}
@@ -171,7 +171,7 @@ func TestAskingForARunningRouteRestartsItsIdleClock(t *testing.T) {
 	}
 }
 
-// 通っている接続がある経路の起点は動かさない。
+// 通っている接続があるルートの起点は動かさない。
 func TestTouchingARouteInUseChangesNothing(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 23, 12, 0, 0, 0, time.UTC)
@@ -195,14 +195,14 @@ func TestOnlyLongOrHumanPhasesHaveANotice(t *testing.T) {
 	}
 }
 
-// 経路を止めると切れる接続の数には、経路を待っている接続も入る。画面は切断の前に
+// ルートを止めると切れる接続の数には、ルートを待っている接続も入る。画面は切断の前に
 // この数を見せる。
 func TestTheConnectionsAStopWouldCutIncludeThoseWaitingForTheRoute(t *testing.T) {
 	state := &routeState{}
 	start := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
 
 	state.borrow() // 通っている接続
-	state.borrow() // 経路が立つのを待っている接続
+	state.borrow() // ルートができるのを待っている接続
 	if open := state.openConnections(); open != 2 {
 		t.Fatalf("接続の数 = %d, want 2", open)
 	}
@@ -212,7 +212,7 @@ func TestTheConnectionsAStopWouldCutIncludeThoseWaitingForTheRoute(t *testing.T)
 	}
 }
 
-// 設定が同じでも、シークレットが変わった経路は作り直す。WireGuard と OpenVPN では、設定
+// 設定が同じでも、シークレットが変わったルートは作り直す。WireGuard と OpenVPN では、設定
 // ファイルがシークレットなので、直した設定ファイルがそのまま使われ続けないようにする。
 func TestARouteIsRebuiltWhenOnlyItsSecretsChange(t *testing.T) {
 	state := &routeState{}

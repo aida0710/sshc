@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	// ErrRouteFailed は、コンテナが経路を用意できなかったことを表す。
+	// ErrRouteFailed は、コンテナがルートを用意できなかったことを表す。
 	ErrRouteFailed = errors.New("the vpn route did not come up")
 	// ErrContainerForeign は、同じ名前の別用途のコンテナに触れないことを表す。
 	ErrContainerForeign = errors.New("a container of that name belongs to something else")
@@ -34,9 +34,9 @@ const (
 	// 位置である（container/agent.sh と connect.sh の runtime）。
 	agentRuntimeDirectory = "/run/sshc-vpn"
 	// statusFileName は、agent がトンネルの様子を書き出す先である。これが現れる
-	// ことが、経路が使えるようになった合図でもある。
+	// ことが、ルートが使えるようになった合図でもある。
 	statusFileName = "status.json"
-	// failureFileName は、agent が経路を用意できなかった理由の語を書き出す先である。
+	// failureFileName は、agent がルートを用意できなかった理由の語を書き出す先である。
 	failureFileName = "failure.json"
 	// maxStatusBytes は、その様子を読む上限である。壊れたファイルで engine の
 	// memory を埋めない。
@@ -47,7 +47,7 @@ const (
 	// readyTimeout は、トンネルが成立するまで待つ上限である。IKEやDNSの
 	// 遅い相手でも、この時間を超えるなら利用者へ理由を見せた方がよい。
 	readyTimeout = 45 * time.Second
-	// approvalReadyTimeout は、二要素認証をスマートフォンで承認する経路で待つ上限で
+	// approvalReadyTimeout は、二要素認証をスマートフォンで承認するルートで待つ上限で
 	// ある。通知に気づいて、スマートフォンを開いて、承認するまでを見込む。
 	approvalReadyTimeout = 2 * time.Minute
 	// connectAttemptMargin は、engine が待つのをやめるより先に、コンテナが
@@ -65,7 +65,7 @@ const (
 	// removeTimeout は、止まったコンテナを消すのを待つ上限である。
 	removeTimeout = 5 * time.Second
 	// logsTimeout は、片付ける前にコンテナのログを読むのを待つ上限である。docker が
-	// 応えないときに、経路の起動と停止を止めたままにしない。
+	// 応えないときに、ルートの起動と停止を止めたままにしない。
 	logsTimeout = 5 * time.Second
 	// inspectTimeout は、止める前にコンテナがこの engine のものかを確かめるのを待つ
 	// 上限である。docker が応えないときに、停止を止めたままにしない。
@@ -117,14 +117,14 @@ func (manager *Manager) start(ctx context.Context, profile Profile, secrets Secr
 	// 直前にこの文書を作る。
 	if err := manager.configureContainer(ctx, name, profile, secrets, report); err != nil {
 		// 片付けるとコンテナのログも消える。失敗の理由を読めるよう、先に
-		// 秘密を伏せて残す。呼び出し側が諦めていても読む。停止で打ち切った起動は
+		// シークレットを伏せて残す。呼び出し側が諦めていても読む。停止で打ち切った起動は
 		// 失敗ではないので、失敗のログとしては残さない。
 		if stopCauseOf(ctx) == nil {
 			logs, cancel := context.WithTimeout(context.WithoutCancel(ctx), logsTimeout)
 			kept := manager.containerLogs(logs, name, secrets)
 			cancel()
 			manager.state(profile.Name).keepFailureLogs(kept)
-			// 行は経路の記録に重ねない。sshc vpn logs と画面の「ログ」は、記録と残したログを
+			// 行はルートの記録に重ねない。sshc vpn logs と画面の「ログ」は、記録と残したログを
 			// 並べて見せる。重ねると同じ行が2回並び、記録の上限の行数から前の段階の行を押し出す。
 			connectionlog.Say(ctx, connectionlog.Detailed, "コンテナのログ（最後の%d行まで）を残しました。", maxShownOutputLines)
 			showOutputOutsideTheRecord(ctx, connectionlog.Detailed, kept)
@@ -202,7 +202,7 @@ type containerRun struct {
 // runArguments は、コンテナを起動する引数である。
 //
 // --privileged と --network host は使わない。渡す権限は backend が要るもの、渡す
-// デバイスはトンネルのものだけである（要らない backend には渡さない）。秘密は引数に
+// デバイスはトンネルのものだけである（要らない backend には渡さない）。シークレットは引数に
 // 載せない。
 func runArguments(run containerRun) []string {
 	arguments := []string{
@@ -220,7 +220,7 @@ func runArguments(run containerRun) []string {
 		// docker stop は猶予を待ち切ってから SIGKILL で終わらせる。agent が
 		// 合図を受けて、VPNサーバーへ切断を伝えられない。
 		"--init",
-		// 設定と秘密が触れるのはこのtmpfsだけである。コンテナを止めれば消える。
+		// 設定とシークレットが触れるのはこのtmpfsだけである。コンテナを止めれば消える。
 		"--tmpfs", agentRuntimeDirectory + ":rw,nosuid,nodev,size=8m,mode=700",
 		"--volume", run.routeDirectory + ":" + sharedMountPath,
 		// ログの仕組みを明示する。Docker Desktop の既定は圧縮付きの local で、
@@ -237,7 +237,7 @@ func runArguments(run containerRun) []string {
 	return append(arguments, run.image)
 }
 
-// sendDocument は、設定と秘密を標準入力でコンテナへ渡す。
+// sendDocument は、設定とシークレットを標準入力でコンテナへ渡す。
 //
 // 書き途中の文書をagentが読まないよう、別の名前へ書いてから置き換える。
 func (manager *Manager) sendDocument(ctx context.Context, name, document string) error {
@@ -299,7 +299,7 @@ func (manager *Manager) routeFailure(profileName string, fallback FailureReason)
 
 // tunnelPhase は、トンネルを待っているあいだ、何を待っているかを表す。
 //
-// 承認を待つ経路では、待っている相手はVPNサーバーではなく人である。「トンネルを
+// 承認を待つルートでは、待っている相手はVPNサーバーではなく人である。「トンネルを
 // 待っています」とだけ出ていると、ユーザーはスマートフォンを確認しない。
 func tunnelPhase(profile Profile) StartPhase {
 	if profile.WaitsForApproval() {
@@ -316,10 +316,10 @@ func agentAttempt(profile Profile) time.Duration {
 	return tunnelReadyTimeout(profile) - connectAttemptMargin
 }
 
-// tunnelReadyTimeout は、この経路が立つのを待つ長さである。
+// tunnelReadyTimeout は、このルートができるのを待つ長さである。
 //
-// 人がスマートフォンで承認する経路は、自動で進む経路より長くかかる。同じ長さで打ち
-// 切ると、承認する前に畳んでしまう。
+// 人がスマートフォンで承認するルートは、自動で進むルートより長くかかる。同じ長さで打ち
+// 切ると、承認する前に停止してしまう。
 func tunnelReadyTimeout(profile Profile) time.Duration {
 	if profile.WaitsForApproval() {
 		return approvalReadyTimeout

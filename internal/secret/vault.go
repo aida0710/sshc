@@ -1,6 +1,6 @@
 // Package secret は、OpenSSH 接続で使用する認証情報を暗号化して保存する。
 // 保存先はワークスペース内の ~/.ssh/sshc/secrets。鍵はマスターパスワード、
-// またはパスワードなしモードの端末専用乱数から導出する。
+// またはパスワードなしモードのマシン専用の乱数から導出する。
 package secret
 
 import (
@@ -32,7 +32,7 @@ var (
 	// これは、ホストが鍵のパスフレーズを参照するのを止めている仕組みでも
 	// ある。
 	ErrUnknownCredential = errors.New("no credential of that kind has that name")
-	// ErrCredentialInUse は、まだ何かが指している秘密の削除を拒む。
+	// ErrCredentialInUse は、まだ何かが指しているシークレットの削除を拒む。
 	ErrCredentialInUse = errors.New("something still uses this credential")
 	// ErrInvalidTOTP は、TOTP のセットアップキーまたは provisioning URI が
 	// RFC 6238 の設定として解釈できないことを報告する。
@@ -64,15 +64,15 @@ const (
 	KindPassword      Kind = "password"
 	KindKeyPassphrase Kind = "key_passphrase"
 	KindTOTP          Kind = "totp"
-	// KindVPN は、VPN プロファイルの秘密である。名前はプロファイル名で、値は
-	// その backend が要る秘密をまとめたものである。
+	// KindVPN は、VPN プロファイルのシークレットである。名前はプロファイル名で、値は
+	// その backend が要るシークレットをまとめたものである。
 	//
-	// プロファイルひとつにつき一件にする。秘密は同時に作られ、同時に回し、
+	// プロファイルひとつにつき一件にする。シークレットは同時に作られ、同時に回し、
 	// 同時に消えるので、分けて持つとプロファイルを作る・改名する・消すたびに
 	// 複数件の整合を取ることになる。
 	//
 	// この名前空間は host にも鍵にも割り当てない。認証情報の画面と API にも
-	// 現れない。VPN 経路の設定の一部であり、接続先へ送る認証情報ではない。
+	// 現れない。VPN ルートの設定の一部であり、接続先へ送る認証情報ではない。
 	KindVPN Kind = "vpn"
 )
 
@@ -85,7 +85,7 @@ func ValidKind(kind Kind) bool {
 
 // storedKind は、vault が値を保存する名前空間かを報告する。
 //
-// ValidKind より広い。VPN の秘密は vault が保存するが、認証情報として host や
+// ValidKind より広い。VPN のシークレットは vault が保存するが、認証情報として host や
 // 鍵へ割り当てるものではないので、画面と API の集合には入れない。
 func storedKind(kind Kind) bool {
 	return ValidKind(kind) || kind == KindVPN
@@ -128,7 +128,7 @@ type Vault struct {
 	dedicatedKeyPassphrases map[string]string
 }
 
-// newMaps は、秘密と subject の名前空間を用意する。
+// newMaps は、シークレットと subject の名前空間を用意する。
 //
 // KindVPN には subject の map を作らない。割り当てる相手を持たない名前空間に
 // 空の map を置くと、割り当てられるように見えてしまう。
@@ -153,8 +153,8 @@ func (v *Vault) Empty() bool {
 	return len(v.dedicatedPasswords) == 0 && len(v.dedicatedKeyPassphrases) == 0
 }
 
-// Names は、ある種別の認証情報の名前をソートして返す。名前そのものは秘密ではない。
-// 秘密なのは、それが表す値の方である。
+// Names は、ある種別の認証情報の名前をソートして返す。名前そのものはシークレットではない。
+// シークレットなのは、それが表す値の方である。
 func (v *Vault) Names(kind Kind) []string {
 	return slices.Sorted(maps.Keys(v.secrets[kind]))
 }
@@ -188,8 +188,8 @@ func (v *Vault) RemoveDedicatedPassword(alias string) {
 	delete(v.passwordBindings, alias)
 }
 
-// Bind は alias の解決済み接続先を記録する。ホストや ProxyJump の経路が変わると、
-// 利用者が割り当てを確認し直すまで秘密は解放されない。
+// Bind は alias の解決済み接続先を記録する。ホストや ProxyJump のルートが変わると、
+// 利用者が割り当てを確認し直すまでシークレットは解放されない。
 func (v *Vault) Bind(kind Kind, alias, binding string) error {
 	if err := validate.Alias(alias); err != nil || !validAuthenticationBinding(binding) {
 		return ErrUnsafeName
@@ -205,8 +205,8 @@ func (v *Vault) Bind(kind Kind, alias, binding string) error {
 	return nil
 }
 
-// bindingsOf は、経路に束縛される種類（パスワードと TOTP）の束縛表を返す。
-// 他の種類は経路に束縛されないので nil。
+// bindingsOf は、接続ルートに束縛される種類（パスワードと TOTP）の束縛表を返す。
+// 他の種類は接続ルートに束縛されないので nil。
 func (v *Vault) bindingsOf(kind Kind) map[string]string {
 	switch kind {
 	case KindPassword:
@@ -324,7 +324,7 @@ func (v *Vault) RenameCredential(kind Kind, from, to string) error {
 
 // Delete は認証情報を忘れる。まだ何かが指しているあいだは拒否する。
 //
-// 秘密に名前を付ける意味は、多くの subject がひとつのエントリを共有することにある。
+// シークレットに名前を付ける意味は、多くの subject がひとつのエントリを共有することにある。
 // だからその足元でエントリを取り除けば、あとになって、別のどこかで、すべての
 // subject が一度に壊れることになる。
 func (v *Vault) Delete(kind Kind, name string) error {
@@ -424,7 +424,7 @@ func (v *Vault) SecretFor(kind Kind, subject string) (string, bool) {
 	return v.Secret(kind, name)
 }
 
-// BoundFor は、束縛を確認したときの接続先が今も同じ場合だけ秘密を返す。
+// BoundFor は、束縛を確認したときの接続先が今も同じ場合だけシークレットを返す。
 // パスワードは接続先へ、TOTP の provisioning data も同じ境界で解放される。
 func (v *Vault) BoundFor(kind Kind, subject, binding string) (string, bool) {
 	stored, ok := v.bindingsOf(kind)[subject]
@@ -475,7 +475,7 @@ func (v *Vault) Rename(kind Kind, from, to string) error {
 	return nil
 }
 
-// moveBinding は subject の経路束縛を新しい名前へ引き継ぐ。束縛を持たない
+// moveBinding は subject の接続ルートへの束縛を新しい名前へ引き継ぐ。束縛を持たない
 // 種類では何もしない。
 func (v *Vault) moveBinding(kind Kind, from, to string) {
 	bindings := v.bindingsOf(kind)

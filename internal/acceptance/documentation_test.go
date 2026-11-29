@@ -46,7 +46,7 @@ func TestTheReadmeSaysWhoOwnsTheEngine(t *testing.T) {
 	}
 }
 
-// Vault のタイムアウトと入力経路が実装と一致することを検証する。
+// Vault のタイムアウトと入力の手段が実装と一致することを検証する。
 func TestTheReadmeStatesTheVaultRules(t *testing.T) {
 	t.Parallel()
 	readme := repositoryFile(t, "README.md")

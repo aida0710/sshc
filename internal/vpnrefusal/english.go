@@ -72,7 +72,7 @@ var englishDestinationReasons = map[vpn.Reason]string{
 	vpn.ReasonNameNeedsDNS: "To use a host name as the destination, give the VPN profile a DNS server inside the VPN.",
 }
 
-// englishRouteReasons は、経路を用意できなかった理由の言い方である（routeReasons の英語）。
+// englishRouteReasons は、ルートを用意できなかった理由の言い方である（routeReasons の英語）。
 var englishRouteReasons = map[vpn.FailureReason]string{
 	vpn.FailureUnknown:           "The reason could not be read. Check the logs.",
 	vpn.FailureTimeout:           "The connection timed out.",
@@ -84,7 +84,7 @@ var englishRouteReasons = map[vpn.FailureReason]string{
 	vpn.FailureTunnelLost:        "The VPN was disconnected right after the connection was established.",
 }
 
-// englishTargetReasons は、経路はあるが接続先へ繋げなかった理由の言い方である
+// englishTargetReasons は、ルートはあるが接続先へ接続できなかった理由の言い方である
 // （targetReasons の英語）。
 var englishTargetReasons = map[vpn.FailureReason]string{
 	vpn.FailureTargetUnresolved: "The DNS servers inside the VPN could not resolve the destination. " +

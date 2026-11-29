@@ -169,7 +169,7 @@ func (run *commitRun) markStaged() error {
 	if err := run.manager.writeRecord(run.journalPath, run.record); err != nil {
 		// staged の記録を書けなかった。非 atomic の記録はディスクでは staging の
 		// ままなので、一時ファイルの名前を持たない記録として片付ける。atomic の
-		// 記録は、進捗を書き直してから巻き戻す fail の経路が一時ファイルも消す。
+		// 記録は、進捗を書き直してから巻き戻す fail の処理が一時ファイルも消す。
 		if !run.mode.rollbackOnError {
 			run.record.Status = statusStaging
 		}

@@ -290,7 +290,7 @@ func (w *Workspace) ResolveForWriteUnder(candidate string, planned map[string]bo
 	}
 	relative, err := filepath.Rel(w.root, cleaned)
 	// ルートそのものは書き込み先ではない。素の文字列比較で弾かない。
-	// まわりの包含判断は大小文字を畳むので、Windows ではルートの別表記だけが
+	// まわりの包含判断は大小文字を区別しないので、Windows ではルートの別表記だけが
 	// そこをすり抜け、ワークスペースのルート自身が書き込み先になってしまう。
 	if err != nil || relative == "." {
 		return "", ErrOutsideWorkspace
@@ -347,7 +347,7 @@ func (w *Workspace) ResolveDirectory(candidate string) (string, error) {
 	}
 	relative, err := filepath.Rel(w.root, cleaned)
 	// ルートそのものは書き込み先ではない。素の文字列比較で弾かない。
-	// まわりの包含判断は大小文字を畳むので、Windows ではルートの別表記だけが
+	// まわりの包含判断は大小文字を区別しないので、Windows ではルートの別表記だけが
 	// そこをすり抜け、ワークスペースのルート自身が書き込み先になってしまう。
 	if err != nil || relative == "." {
 		return "", ErrOutsideWorkspace
@@ -417,7 +417,7 @@ func (w *Workspace) EnsureDirectory(candidate string) error {
 		case !info.IsDir():
 			return ErrNotDirectory
 		case privateStateContains(w.StateDir(), current):
-			// 既存 state が親から緩い ACL を継承していた場合も、秘密を次に書く前に
+			// 既存 state が親から緩い ACL を継承していた場合も、シークレットを次に書く前に
 			// OS adapter で締め直す。ユーザー管理の ~/.ssh 配下は対象外にする。
 			if err := w.fileSystem.MkdirAll(current, DirectoryPermission); err != nil {
 				return err

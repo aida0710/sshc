@@ -305,7 +305,7 @@ func TestKnownHostsAddRefusesAnUnverifiedKeyUntilItIsProvenOrAcknowledged(t *tes
 		t.Fatal("an unverified key was written")
 	}
 
-	// ユーザーが別経路で得たフィンガープリントが鍵を証明する。
+	// ユーザーが別の手段で得たフィンガープリントが鍵を証明する。
 	request.ExpectedFingerprint = knownHostFingerprint
 	proven := diagnosticsToken(t, engine, credentials, session.ActionKnownHostsAdd, "new.example.com")
 	accepted := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/known-hosts/add",

@@ -18,7 +18,7 @@ func promptOver(input string) (*strings.Builder, sshclient.StreamPrompter) {
 	return output, sshclient.StreamPrompter{Out: output, In: strings.NewReader(input)}
 }
 
-// ブラウザの端末は Enter を CR で送る。LF しか見ないと、結果が永久に終わらない。
+// ブラウザのターミナルは Enter を CR で送る。LF しか見ないと、結果が永久に終わらない。
 func TestALineEndsAtEitherCarriageReturnOrNewline(t *testing.T) {
 	for _, ending := range []string{"\r", "\n", "\r\n"} {
 		_, prompter := promptOver("ops" + ending)
@@ -42,7 +42,7 @@ func TestAVisibleAnswerIsEchoedSoTheUserSeesWhatTheyType(t *testing.T) {
 	}
 }
 
-// 結果を端末へ書き戻さず、文字数だけを伏せ字で知らせる。
+// 結果をターミナルへ書き戻さず、文字数だけを伏せ字で知らせる。
 func TestASecretAnswerUsesAsterisksWithoutWritingTheValue(t *testing.T) {
 	output, prompter := promptOver("hunter2\r")
 	answer, err := prompter.Secret("passphrase: ")

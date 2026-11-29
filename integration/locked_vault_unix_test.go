@@ -28,7 +28,7 @@ func createLockedVault(t *testing.T, home string) {
 }
 
 // ロックされていたら待たない。かつては窓を前へ出してロックの解除を待っていたが、
-// 前へ出す窓が無くなった。engine を動かしているユーザーは端末に居るのだから、打つべき
+// 前へ出す窓が無くなった。engine を動かしているユーザーはターミナルに居るのだから、打つべき
 // 語を渡して終わる方が短い。
 func TestALockedVaultRefusesPromptlyWithTheVaultCommand(t *testing.T) {
 	home, _ := liveHeadless(t)
@@ -64,10 +64,10 @@ func TestConnectingWithoutAnEngineSaysHowToStartOne(t *testing.T) {
 	}
 }
 
-// writeAliasConfig は、繋ぎ先の名前をひとつだけ持つ設定を置く。
+// writeAliasConfig は、接続名をひとつだけ持つ設定を置く。
 //
 // 行き先は 127.0.0.1 の閉じたポートである。接続が成功してはいけない。
-// ここで確かめるのは接続そのものではなく、接続へ至るまでの経路だからである。
+// ここで確かめるのは接続そのものではなく、接続へ至るまでの処理の流れだからである。
 func writeAliasConfig(t *testing.T, home, alias string) {
 	t.Helper()
 	directory := filepath.Join(home, ".ssh")

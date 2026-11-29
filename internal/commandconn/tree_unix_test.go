@@ -17,7 +17,7 @@ import (
 )
 
 // useSeparateGroup は、このテストのあいだだけ、プロセスグループを分けるかを決める。
-// 答えは go test を端末から走らせたかどうかに依らない。
+// 答えは go test をターミナルから走らせたかどうかに依らない。
 func useSeparateGroup(t *testing.T, separate bool) {
 	t.Helper()
 	previous := separateGroup
@@ -28,7 +28,7 @@ func useSeparateGroup(t *testing.T, separate bool) {
 // exec しない中間のシェルの下で起きた子も、接続を閉じれば止まる。
 //
 // 直接の子（シェル）だけを止めると、子（aws ssm の下の session-manager-plugin の
-// ようなもの）がトンネルを開いたまま残り、繋いだ回数だけ積み上がる。
+// ようなもの）がトンネルを開いたまま残り、接続した回数だけ積み上がる。
 func TestClosingStopsTheChildOfAShellThatDoesNotExec(t *testing.T) {
 	useSeparateGroup(t, true)
 	conn, err := Start(exec.Command("/bin/sh", "-c", "sleep 60 & echo $!; wait"), "sleep under sh")
@@ -57,7 +57,7 @@ func TestClosingStopsTheChildOfAShellThatDoesNotExec(t *testing.T) {
 	}
 }
 
-// 制御端末を持つプロセスでは、プログラムを前面のグループに残す。分けると、
+// 制御ターミナルを持つプロセスでは、プログラムを前面のグループに残す。分けると、
 // ProxyCommand が /dev/tty で尋ねたときに SIGTTIN で止まる。
 func TestAProcessWithATerminalKeepsTheProgramInItsForegroundGroup(t *testing.T) {
 	useSeparateGroup(t, false)

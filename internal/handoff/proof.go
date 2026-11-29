@@ -9,17 +9,17 @@ import (
 	"sshc/internal/randomid"
 )
 
-// CLI は最初の要求で handoff の秘密を送る前に、相手が本当にその秘密を持つ engine か
+// CLI は最初の要求で handoff のシークレットを送る前に、相手が本当にそのシークレットを持つ engine か
 // を確かめる。engine が止まったあとに handoff だけが残り、同じ port を別の process
 // が取っていると、CLI は master password や S3 の認証情報を偽の engine へ渡して
-// しまう。challenge は CLI が毎回作る乱数で、engine は秘密で HMAC した proof を返す。
-// 秘密を知らない process は proof を作れず、proof から秘密を逆算することもできない。
+// しまう。challenge は CLI が毎回作る乱数で、engine はシークレットで HMAC した proof を返す。
+// シークレットを知らない process は proof を作れず、proof からシークレットを逆算することもできない。
 const (
 	// ChallengeHeader は、CLI が engine に証明を求める乱数を運ぶ。
 	ChallengeHeader = "X-SSHC-CLI-Challenge"
 	// ProofHeader は、engine が返す HMAC を運ぶ。
 	ProofHeader = "X-SSHC-CLI-Proof"
-	// proofLabel は、同じ秘密で作る他の値と proof が衝突しないよう message に前置する。
+	// proofLabel は、同じシークレットで作る他の値と proof が衝突しないよう message に前置する。
 	proofLabel = "sshc engine proof\x00"
 )
 

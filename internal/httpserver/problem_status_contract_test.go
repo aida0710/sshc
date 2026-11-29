@@ -73,7 +73,7 @@ func TestEveryOperationDeclaresTheProblemsItsHandlerWrites(t *testing.T) {
 			}
 		}
 	}
-	// 登録の書き方が変わってソースから読めなくなった経路は、何も比べずに通ってしまう。
+	// 登録の書き方が変わってソースから読めなくなったルートは、何も比べずに通ってしまう。
 	for _, operation := range sortedOperations(declared) {
 		if !found[operation] {
 			t.Errorf("%s: ソースから経路の登録を読めなかった", operation)

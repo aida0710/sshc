@@ -235,7 +235,7 @@ func TestTheEngineAnswersInTheShapeMobileGivesIt(t *testing.T) {
 	// ツールが無い枝を実際に踏む。
 	//
 	// Toolchain が nil なら、ハードウェア鍵は一覧に出ない。ssh-keygen が
-	// 無い機械で「YubiKey で作れます」と言うのは誤りである。
+	// 無いマシンで「YubiKey で作れます」と言うのは誤りである。
 	algorithms := get("/api/v1/keys/algorithms")
 	defer func() { _ = algorithms.Body.Close() }()
 	if algorithms.StatusCode != http.StatusOK {

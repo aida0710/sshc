@@ -25,7 +25,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-// relayToEngine は、実行先の役のエンジンへ、このマシンのエンジンが受け取った資格で要求を送る
+// relayToEngine は、実行先の役のエンジンへ、このマシンのエンジンが受け取った認証情報で要求を送る
 // 偽物の RemoteEngineDirectory である。remoteengine.Manager が SSH の上で行うことを、同じ
 // プロセスの中で行う。
 type relayToEngine struct {

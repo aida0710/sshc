@@ -21,7 +21,7 @@ func validOpenConnectProfile() Profile {
 	}
 }
 
-// 方式を書かなければ anyconnect になる。ocserv もこれで繋がる。
+// 方式を書かなければ anyconnect になる。ocserv にもこれで接続できる。
 func TestAnOpenConnectProfileWithoutAProtocolSpeaksAnyConnect(t *testing.T) {
 	profile := validOpenConnectProfile()
 
@@ -32,7 +32,7 @@ func TestAnOpenConnectProfileWithoutAProtocolSpeaksAnyConnect(t *testing.T) {
 	}
 }
 
-// VPNサーバーが配る既定経路もDNSも入れない。経路は接続先ひとつぶんだけにする。
+// VPNサーバーが配るデフォルトルートもDNSも入れない。ルートは接続先ひとつぶんだけにする。
 //
 // openconnect が呼ぶ script はイメージに焼いてある。設定を置く tmpfs は noexec
 // なので、そこへ書いたものは実行できない。
@@ -111,10 +111,10 @@ func TestTheContainerIsToldThatItWaitsForApproval(t *testing.T) {
 	}
 }
 
-// 承認を待つ経路は、普通の経路より長く待つ。
+// 承認を待つルートは、普通のルートより長く待つ。
 //
 // 通知に気づいて、スマートフォンを開いて、承認するまでを見込む。同じ長さで打ち切ると、
-// 押す前に畳んでしまう。
+// 押す前に停止してしまう。
 func TestAnApprovedRouteIsGivenLongerToComeUp(t *testing.T) {
 	profile := validOpenConnectProfile()
 
@@ -180,7 +180,7 @@ func TestNoSecondAnswerIsSentWhenTheDeviceAsksOnlyOnce(t *testing.T) {
 	}
 }
 
-// 経路を作れない指定は、コンテナへ届く前に断る。
+// ルートを作れない指定は、コンテナへ届く前に断る。
 func TestAnOpenConnectProfileIsRefusedWhenItCannotBecomeARoute(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -233,7 +233,7 @@ func TestBothCertificateFingerprintFormsAreAccepted(t *testing.T) {
 	}
 }
 
-// パスワードが無ければ、繋ぎに行かない。
+// パスワードが無ければ、接続しに行かない。
 func TestOpenConnectNeedsItsPasswordBeforeConnecting(t *testing.T) {
 	profile := validOpenConnectProfile()
 

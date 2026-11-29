@@ -325,7 +325,7 @@ func TestRevealResponseIsUncacheableAndNeverEchoedInAnError(t *testing.T) {
 		t.Fatalf("Cache-Control = %q", header.Get("Cache-Control"))
 	}
 
-	// 未知の鍵は reveal の経路に一切到達してはならず、その拒否は
+	// 未知の鍵は reveal の処理に一切到達してはならず、その拒否は
 	// 鍵の材料を一切運んではならない。
 	missing := issueToken(t, engine, credentials, session.ActionRevealPrivateKey, "key-missing")
 	rejected := sendKeyRequest(t, engine, credentials, http.MethodPost, "/api/v1/keys/key-missing/reveal", nil, missing)

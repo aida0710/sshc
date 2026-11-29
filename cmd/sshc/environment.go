@@ -16,7 +16,7 @@ type userPaths struct {
 
 // commandEnvironment は、engine と話す短命な command が共有する周辺である:
 // handoff の置き場、engine への HTTP client、標準入出力、password を画面に出さずに
-// 読む端末、変更を進めてよいかの確認。
+// 読むターミナル、変更を進めてよいかの確認。
 type commandEnvironment struct {
 	// home はSSH設定とサービス定義の保存先。
 	home     string

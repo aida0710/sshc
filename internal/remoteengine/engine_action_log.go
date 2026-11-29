@@ -38,7 +38,7 @@ type ActionLogRead struct {
 	Failure error
 	// Read は、読んだ範囲である。位置は操作ごとに 0 から数える。
 	Read terminal.RingRead
-	// Output は、Read の範囲を、端末の制御文字を除いた文にしたものである。
+	// Output は、Read の範囲を、ターミナルの制御文字を除いた文にしたものである。
 	Output string
 }
 

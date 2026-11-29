@@ -586,7 +586,7 @@ func TestCommitAtomicRollsBackAppliedWritesForLateFailures(t *testing.T) {
 			},
 		},
 		{
-			// 失敗経路は巻き戻す前に進捗を書き残す。その書き込みが失敗しても、
+			// 失敗したときの処理は巻き戻す前に進捗を書き残す。その書き込みが失敗しても、
 			// このプロセスが知っている進捗で巻き戻す。
 			name: "second target rename and progress record",
 			failOn: func(root, _, second string) func(string, string) error {
@@ -599,7 +599,7 @@ func TestCommitAtomicRollsBackAppliedWritesForLateFailures(t *testing.T) {
 					}
 					if filepath.Dir(path) == journalDirectory {
 						journalRenames++
-						// 1 回目は staging、2 回目は staged の記録。3 回目が失敗経路の進捗である。
+						// 1 回目は staging、2 回目は staged の記録。3 回目が失敗したときの処理の進捗である。
 						if journalRenames == 3 {
 							return errors.New("progress record failed")
 						}
@@ -843,7 +843,7 @@ func TestAtomicRenameBeforeSyncCrashStateReconcilesAndRollsBackAfterRestart(t *t
 		t.Fatal(err)
 	}
 	// rename がステージ済みファイルを消費した時点で、記録はそれを手放している。
-	// 進捗の数え上げより先にそうすることが、失敗経路の残す記録を、読み手が受理する
+	// 進捗の数え上げより先にそうすることが、失敗したときの処理が残す記録を、読み手が受理する
 	// 形に保っている。
 	if emitted.Status != statusStaged || emitted.Committed != 1 || emitted.Entries[0].Temp != "" {
 		t.Fatalf("emitted crash record = %#v, want staged committed write without its consumed temp", emitted)
@@ -951,7 +951,7 @@ func TestAtomicRollbackRenameBeforeSyncCrashStateReconcilesWithoutStagedTemp(t *
 	}
 }
 
-// commitWithStaleJournal は、最初のエントリを適用した直後に失敗し、失敗経路が進捗を
+// commitWithStaleJournal は、最初のエントリを適用した直後に失敗し、失敗したときの処理が進捗を
 // 書き残す journal の書き込みも失敗するコミットを走らせる。残る永続記録は、ステージ
 // したときの進捗 0 のままで、ファイルシステムが実際に保持しているより少ない進捗を
 // 名乗ることになる。復旧は対象の状態から数え直すほかない。
@@ -967,7 +967,7 @@ func commitWithStaleJournal(t *testing.T, workspace *Workspace, filler byte, req
 			switch {
 			case operation == "rename" && filepath.Dir(path) == journalDirectory:
 				journalRenames++
-				// 1 番目は staging、2 番目は staged の記録。3 番目が、失敗経路が
+				// 1 番目は staging、2 番目は staged の記録。3 番目が、失敗したときの処理が
 				// 進捗を残そうとする書き込みである。
 				if journalRenames == 3 {
 					return failure
@@ -1347,7 +1347,7 @@ func TestRecoveryHandlesAnUnchangedTrailingWriteAfterNothingWasApplied(t *testin
 	assertFileContents(t, unchanged, "{}\n")
 }
 
-// 一覧は何も書き換えない。走っている最中のトランザクションの記録も同じ経路で
+// 一覧は何も書き換えない。走っている最中のトランザクションの記録も同じ処理で
 // 読まれるので、ここで一時ファイルを消すと、進行中の保存が消えたファイルを
 // rename しようとして失敗する。片付けるのは、終わらせるときだけである。
 func TestRecoveryReleasesAnEvidenceFreeStagedFileOnlyWhenTheTransactionEnds(t *testing.T) {
@@ -1559,7 +1559,7 @@ func TestPendingReportsAnUnreadableRecordWithoutFailingTheWholeListing(t *testin
 	assertFileContents(t, third, "third before\n")
 }
 
-// 一覧は、走っている最中のトランザクションの記録も同じ経路で読む。そこで
+// 一覧は、走っている最中のトランザクションの記録も同じ処理で読む。そこで
 // ファイルに触れれば、保存の途中で足元のステージ済みファイルが消える。
 func TestListingPendingTransactionsDoesNotDisturbACommitInFlight(t *testing.T) {
 	workspace := newTestWorkspace(t)

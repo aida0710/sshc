@@ -20,22 +20,22 @@ import (
 const vpnStateDirectory = "sshc/vpn"
 
 const (
-	// vpnIdleTimeout は、接続が一本も通っていない経路を畳むまでの長さである。
+	// vpnIdleTimeout は、接続が一本も通っていないルートを停止するまでの長さである。
 	// 接続と接続のあいだに張り直させない程度には長く、忘れたコンテナが一日
 	// 動き続けない程度には短くする。
 	vpnIdleTimeout = 10 * time.Minute
-	// vpnSweepInterval は、無操作の経路を探しに行く間隔である。
+	// vpnSweepInterval は、無操作のルートを探しに行く間隔である。
 	vpnSweepInterval = time.Minute
-	// vpnStopTimeout は、engine を終えるときに経路を畳むのを待つ上限である。
-	// docker が応えない機械で、終了そのものが止まらないようにする。
+	// vpnStopTimeout は、engine を終えるときにルートを停止するのを待つ上限である。
+	// docker が応えないマシンで、終了そのものが止まらないようにする。
 	vpnStopTimeout = 30 * time.Second
 )
 
-// superviseVPNRoutes は、engine が動いているあいだ経路の寿命を見る。
+// superviseVPNRoutes は、engine が動いているあいだルートの寿命を見る。
 //
 // 起動したときに、前回の engine が残したコンテナを回収する。引き継がないのは、
-// そのコンテナがどの設定で経路を張ったのかを確かめられないからである。その後は、
-// 誰も通っていない経路を畳み続ける。
+// そのコンテナがどの設定でルートを確立したのかを確かめられないからである。その後は、
+// 誰も通っていないルートを停止し続ける。
 func superviseVPNRoutes(ctx context.Context, routes *vpn.Manager, logger *slog.Logger) {
 	if err := routes.DiscardOrphans(ctx); logger != nil && orphanDiscardNeedsAttention(err) {
 		logger.Warn("discard vpn routes left by a previous engine", "error", err)
@@ -52,7 +52,7 @@ func superviseVPNRoutes(ctx context.Context, routes *vpn.Manager, logger *slog.L
 	}
 }
 
-// orphanDiscardNeedsAttention は、前回の経路を回収できなかったことを利用者に知らせるかを返す。
+// orphanDiscardNeedsAttention は、前回のルートを回収できなかったことを利用者に知らせるかを返す。
 //
 // Docker が入っていない、または動いていないマシンでは、前回のコンテナも動いていないので
 // 回収するものが無い。VPN を使わない利用者に、起動のたびに警告を出さない。止まっている
@@ -61,7 +61,7 @@ func orphanDiscardNeedsAttention(err error) bool {
 	return err != nil && !errors.Is(err, vpn.ErrDockerMissing) && !errors.Is(err, vpn.ErrDockerNotRunning)
 }
 
-// vpnRoute は、プロファイル名から設定と秘密を集め、その経路で接続先へ繋ぐ。
+// vpnRoute は、プロファイル名から設定とシークレットを集め、そのルートで接続先へ接続する。
 //
 // address は、プロファイルを付けた接続の HostName と Port である。断った理由は、
 // Terminal の接続ログに日本語の文で出す。
@@ -93,12 +93,12 @@ func vpnRoute(
 	}
 }
 
-// refuseRestartAfterDisconnect は、利用者が切断した経路を、自動再接続の試みでは
+// refuseRestartAfterDisconnect は、利用者が切断したルートを、自動再接続の試みでは
 // 起動し直さない。
 //
-// VPN画面の「切断」や `sshc vpn down` で経路を止めると、それを通っていた接続も
-// 切れる。その自動再接続が経路を起動し直すと、切断が数秒で取り消されてしまう。
-// ［再接続］の操作や新しく開いた接続は、利用者がいま接続を求めているので、経路を
+// VPN画面の「切断」や `sshc vpn down` でルートを止めると、それを通っていた接続も
+// 切れる。その自動再接続がルートを起動し直すと、切断が数秒で取り消されてしまう。
+// ［再接続］の操作や新しく開いた接続は、利用者がいま接続を求めているので、ルートを
 // 起動する。
 func refuseRestartAfterDisconnect(ctx context.Context, name string, disconnected bool) error {
 	if !disconnected || !terminal.IsAutomaticReconnect(ctx) {
@@ -107,7 +107,7 @@ func refuseRestartAfterDisconnect(ctx context.Context, name string, disconnected
 	return routeDisconnectedError(name)
 }
 
-// routeDisconnectedError は、利用者が経路 name を切断したので接続しなかったことを、
+// routeDisconnectedError は、利用者がルート name を切断したので接続しなかったことを、
 // ［再接続］で接続し直せることと一緒に知らせる。
 func routeDisconnectedError(name string) error {
 	return &sshclient.ExplainedError{

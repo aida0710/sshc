@@ -13,11 +13,11 @@ const (
 	DefaultPort = "22"
 	// MaxJumpDepth は、入れ子になった ProxyJump をどこまでたどるかを制限する。
 	MaxJumpDepth = 8
-	// MaxRouteStages は、展開された経路ひとつが含みうるホップ数を制限する。
+	// MaxRouteStages は、展開されたルートひとつが含みうるホップ数を制限する。
 	//
 	// MaxJumpDepth だけでは走査は制限されない。カンマ区切りリストの
 	// 各ホップが自身のリストを持ちうるので、段数は和ではなくリスト長の
-	// 積として増える。この上限で止められた経路は
+	// 積として増える。この上限で止められたルートは
 	// ComplexityJumpDepth を報告する。
 	MaxRouteStages = 256
 	// jumpDisabled は、ProxyJump を無効にするリテラル。
@@ -60,7 +60,7 @@ const proxyTokens = "hnpr"
 //
 // 解決器はここを生のまま返す。`ssh -G` がそうするからであり、この製品が
 // 設定について報告する値は ssh の報告と一致していなければならない。OpenSSH が
-// これを展開するのは繋ぐ瞬間なので、展開するのも繋ぐ側である。
+// これを展開するのは接続する瞬間なので、展開するのも接続する側である。
 //
 // 展開しないと、`ProxyJump %r@gateway` は「%r という名前の利用者」として
 // ゲートウェイに認証を試みることになる。publickey は当然通らず、残る方式も
@@ -136,7 +136,7 @@ func ParseChain(raw string) (Chain, error) {
 	return chain, nil
 }
 
-// Stage は経路のホップひとつ。API と UI が再帰型を必要としないよう平坦化してある。
+// Stage はルートのホップひとつ。API と UI が再帰型を必要としないよう平坦化してある。
 // Depth は、対象自身の ProxyJump リストについては 0。自身の ProxyJump を持つ踏み台
 // ホストは、次の深さに段を寄与する。
 type Stage struct {
@@ -151,10 +151,10 @@ type Stage struct {
 }
 
 // ExpandRoute は、alias とその中のすべての踏み台ホストの ProxyJump 連鎖を展開する。
-// これにより、最初のホップだけでなく経路の全体を表示できる。
+// これにより、最初のホップだけでなくルートの全体を表示できる。
 //
 // 接続先の値は Match ブロックを評価する Resolve から取る。出所を示す Project は
-// Match を適用しないため、実際の接続経路の計算には使用しない。
+// Match を適用しないため、実際に接続するルートの計算には使用しない。
 func ExpandRoute(graph *config.Graph, alias string, facts LocalFacts) ([]Stage, []Complexity) {
 	walk := routeWalk{
 		graph:     graph,
@@ -166,8 +166,8 @@ func ExpandRoute(graph *config.Graph, alias string, facts LocalFacts) ([]Stage, 
 
 // routeWalk は、ExpandRoute 一回分の状態を運ぶ。
 //
-// ancestors は、開始 alias から、いま展開しているホップまでの経路上にある alias を
-// ちょうど保持し、走査が戻るときに巻き戻される。循環とは、自分自身の経路上に再び
+// ancestors は、開始 alias から、いま展開しているホップまでのルート上にある alias を
+// ちょうど保持し、走査が戻るときに巻き戻される。循環とは、自分自身のルート上に再び
 // 現れるホップのことだ。永久に再帰しうるのはそれだけだからである。別の枝を通って
 // 再び到達される踏み台ホストは普通の形であり、そこでも
 // 展開される。
@@ -180,8 +180,8 @@ type routeWalk struct {
 
 func (w *routeWalk) expand(alias string, depth int) ([]Stage, []Complexity) {
 	resolution := Resolve(w.graph, alias, w.facts)
-	// 解決を諦めたことを、経路が無いことにしない。Match exec を含む設定は
-	// 値を出さない。暗黙に空の経路を返せば、画面は「踏み台を通らない」と言う。
+	// 解決を諦めたことを、ルートが無いことにしない。Match exec を含む設定は
+	// 値を出さない。暗黙に空のルートを返せば、画面は「踏み台を通らない」と言う。
 	if len(resolution.Refusals) > 0 {
 		return nil, []Complexity{{
 			Code:   ComplexityJumpUnresolved,

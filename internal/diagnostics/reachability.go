@@ -19,8 +19,8 @@ import (
 const DirectDialNotice = "This check dialled the destination directly. ProxyJump, ProxyCommand, VPN profiles and any jump-host firewall were not used."
 
 // VPNRouteNotice は、VPN プロファイルを付けた接続の結果に付随する。このマシンから
-// 直接ダイヤルしても VPN の経路を通らないので、結果は実際の接続と関係が無い。VPN の
-// 経路を起動すると、ボタン1回でコンテナの起動やスマートフォンでの承認が走るので、
+// 直接ダイヤルしても VPN のルートを通らないので、結果は実際の接続と関係が無い。VPN の
+// ルートを起動すると、ボタン1回でコンテナの起動やスマートフォンでの承認が走るので、
 // それもしない。
 const VPNRouteNotice = "This connection goes through a VPN profile, so the check did not dial the destination: a direct dial from this machine does not use the VPN route. The authentication test connects through the VPN."
 

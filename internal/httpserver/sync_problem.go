@@ -72,7 +72,7 @@ func syncFailureStatus(kind remotesync.FailureKind) int {
 }
 
 // syncFailureDetails は、code だけでは伝わらない失敗に添える固定の説明文。
-// 秘密や要求の内容は含まない。
+// シークレットや要求の内容は含まない。
 var syncFailureDetails = map[string]string{
 	"bucket_timeout":               "the object store did not respond before the request timeout",
 	"bucket_dns_failed":            "the object store hostname could not be resolved",

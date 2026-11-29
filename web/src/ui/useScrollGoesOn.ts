@@ -21,7 +21,7 @@ export function useScrollGoesOn(area: RefObject<HTMLElement | null>, edge: Scrol
       : element.scrollTop + element.clientHeight < element.scrollHeight - 1);
     update();
     element.addEventListener("scroll", update, { passive: true });
-    // 中身が伸び縮みしても（欄の下に文が出るなど）区画そのものの大きさは変わらないので、子の大きさも見張る。
+    // 中身が伸び縮みしても（欄の下に文が出るなど）区画そのものの大きさは変わらないので、子の大きさも監視する。
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     const watch = () => {
       resized?.disconnect();

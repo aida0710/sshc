@@ -17,7 +17,7 @@ import (
 // プロファイル lab と office を持つ engine の部品一式を組む。
 func engineServicesWithVPNProfiles(t *testing.T) *engineServices {
 	t.Helper()
-	// 改名と削除は経路を止める。docker を見つけられない環境にして、このマシンの docker に
+	// 改名と削除はルートを止める。docker を見つけられない環境にして、このマシンの docker に
 	// 触れないようにする。
 	services, err := newEngineServices(Dependencies{
 		Home: t.TempDir(), Random: rand.Reader, DockerEnvironment: environmentWithoutDocker,
@@ -36,7 +36,7 @@ func engineServicesWithVPNProfiles(t *testing.T) *engineServices {
 	return services
 }
 
-// createVPNProfile は、server へ繋ぐ WireGuard のプロファイル name を作る。
+// createVPNProfile は、server へ接続する WireGuard のプロファイル name を作る。
 func createVPNProfile(t *testing.T, services *engineServices, name, server string) {
 	t.Helper()
 	change, err := services.config.PlanVPNProfileCreate(application.VPNProfile{
@@ -121,7 +121,7 @@ func TestAStartupSnippetStopsWhenTheConnectionMovesToAnotherVPNProfile(t *testin
 }
 
 // assignEverythingToWeb は、web に保存済みのパスワード、TOTP、起動スニペットを、いまの
-// 経路で割り当てる。
+// ルートで割り当てる。
 func assignEverythingToWeb(t *testing.T, services *engineServices) {
 	t.Helper()
 	binding, err := services.config.PasswordBinding("web")
@@ -173,7 +173,7 @@ func assignmentsReleasedToWeb(t *testing.T, services *engineServices) webAssignm
 	}
 }
 
-// プロファイルの名前を変えても経路は変わらない。そのプロファイルを付けた接続の保存済みの
+// プロファイルの名前を変えてもルートは変わらない。そのプロファイルを付けた接続の保存済みの
 // パスワード、TOTP、起動スニペットは、改名のあとも割り当て直さずに使える。
 func TestRenamingAVPNProfileKeepsTheAssignmentsOfItsConnections(t *testing.T) {
 	services := engineServicesWithVPNProfiles(t)
@@ -262,7 +262,7 @@ func TestDetachingThenRemovingAndRecreatingAVPNProfileUnderTheSameNameDoesNotRev
 
 // 接続から VPN を外してからプロファイルを改名し、前の名前で新しいプロファイルを作って
 // 付けても、外す前の割り当ては戻らない。新しいプロファイルは別の VPN である。改名した
-// プロファイルを付け直せば、同じ経路なので割り当てはそのまま使える。
+// プロファイルを付け直せば、同じルートなので割り当てはそのまま使える。
 func TestDetachingThenRenamingAVPNProfileDoesNotHandItsAssignmentsToANewProfileUnderTheOldName(t *testing.T) {
 	services := engineServicesWithVPNProfiles(t)
 	attachVPN(t, services, "web", "lab")

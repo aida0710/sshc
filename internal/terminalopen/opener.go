@@ -197,12 +197,12 @@ func (o Opener) sshSpec(request Request) (terminal.Spec, error) {
 	}
 
 	// 設定を読むのはここである。読めなければセッションを作らない。設定の
-	// 問題は接続画面が表示できるので、端末に理由を書く必要が無い。接続そのものの
+	// 問題は接続画面が表示できるので、ターミナルに理由を書く必要が無い。接続そのものの
 	// 出来事（届かない、認証が通らない）は、開いたセッションの中で語られる。
 	return terminal.Spec{
 		Kind: terminal.KindSSH, Alias: target, Title: target, Size: request.Size,
 		Open: func(ctx context.Context, size terminal.Size) (terminal.Process, error) {
-			// 確保が取り消されたなら、繋ぎに行かない。
+			// 確保が取り消されたなら、接続しに行かない。
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}

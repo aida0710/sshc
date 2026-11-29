@@ -14,8 +14,8 @@ import (
 // Endpoint から取り出したサーバーを、シークレットでない設定として持つ。
 //
 // コンテナへは、wg setconf が読む形に直して渡す（wgSetconfText）。wg-quick だけが読む
-// Address と MTU は agent が ip で設定し、DNS はプロファイルの DNS として使う。経路は
-// 作らない。接続先への経路は、ほかの backend と同じく connect が1つずつ作る。
+// Address と MTU は agent が ip で設定し、DNS はプロファイルの DNS として使う。ルートは
+// 作らない。接続先へのルートは、ほかの backend と同じく connect が1つずつ作る。
 
 // WireGuardSettings は、wireguard backend のシークレットでない設定である。
 type WireGuardSettings struct {
@@ -40,7 +40,7 @@ type wireGuardBackend struct{}
 
 func (wireGuardBackend) device() string { return "/dev/net/tun" }
 
-// capabilities は、使う権限だけを渡す。NET_ADMIN はトンネルと経路のため、NET_RAW は
+// capabilities は、使う権限だけを渡す。NET_ADMIN はトンネルとルートのため、NET_RAW は
 // iptables のため、DAC_OVERRIDE は、利用者のもの（0700）であるホストと共有する
 // ディレクトリへ、agent が status.json と failure.json を書くためである。中継のソケットは
 // engine がホスト側で作るので、所有者を変える CHOWN は要らない。既定で付いてくる残り

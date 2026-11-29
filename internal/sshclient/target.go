@@ -105,7 +105,7 @@ type Target struct {
 	// Direct は、設定ファイルに保存していない接続先（NewDirectTarget）であることを表す。
 	Direct bool
 	// authenticationBindingOverride は、非対話処理がhost key方針だけを安全側へ
-	// 強制した場合に、利用者が確認した元の接続経路を保持する。接続先や経路を
+	// 強制した場合に、利用者が確認した元の接続のルートを保持する。接続先やルートを
 	// 変えたときに設定してはならない。
 	authenticationBindingOverride string
 	// Encoding is applied only to terminal and command payload bytes after the
@@ -117,7 +117,7 @@ type Target struct {
 	Identities     []string
 	IdentitiesOnly bool
 
-	// Jump は ProxyJump の連鎖である。手前から順に繋ぐ。
+	// Jump は ProxyJump の連鎖である。手前から順に接続する。
 	Jump []Target
 
 	// VPN は、この接続先へ届くために通る VPN プロファイルの名前である。
@@ -133,7 +133,7 @@ type Target struct {
 	// ProxyCommand は、この接続先へ届くために起動するプログラムの表記である。
 	//
 	// トークンは展開済みである。解決器は生のまま返す。`ssh -G` がそう
-	// するからで、OpenSSH が展開するのは繋ぐ瞬間である。空なら普通に TCP で繋ぐ。
+	// するからで、OpenSSH が展開するのは接続する瞬間である。空なら普通に TCP で接続する。
 	ProxyCommand string
 
 	// Notices は、この接続について言っておくべきことである。
@@ -146,7 +146,7 @@ type Target struct {
 	// Forwards は、この接続の上に開く転送である。
 	//
 	// bind するのはループバックだけである。設定がそれ以外を求めていたら
-	// 束ねて notice を出す。転送の設定ひとつで繋がらなくなる方が困る。
+	// 束ねて notice を出す。転送の設定ひとつで接続できなくなる方が困る。
 	Forwards []ForwardSpec
 	// AgentForward は、こちらの agent をリモートへ貸すかである。
 	AgentForward bool
@@ -233,7 +233,7 @@ func (t Target) AuthenticationBinding() string {
 		// HostKeyAlias は、どの known_hosts の行が相手を認めるかを変える。書かれて
 		// いない接続では省き、保存済みの割り当ての digest を変えない。
 		HostKeyAlias string `json:",omitempty"`
-		// VPN は、どのネットワークの HostName へ繋ぐかを変える。同じアドレスが別の
+		// VPN は、どのネットワークの HostName へ接続するかを変える。同じアドレスが別の
 		// VPN の中では別のマシンでありうる。名前ではなくプロファイルの識別子を入れる
 		// （vpnProfileBinding）。VPN を付けていない接続では省き、保存済みの割り当ての
 		// digest を変えない。
@@ -260,7 +260,7 @@ const unknownVPNProfileBinding = "unknown"
 
 // vpnProfileBinding は、結び付けの値に入れる VPN の値である。VPN を付けていなければ空に
 // する。付けたプロファイルが見つからなければ、VPN を付けていない接続とも、どの
-// プロファイルを通る接続とも違う値にする。見つからないプロファイルでは繋げないが、
+// プロファイルを通る接続とも違う値にする。見つからないプロファイルでは接続できないが、
 // 識別子を入れ忘れた呼び手が、VPN を付けていない接続の割り当てを VPN の先へ渡さない
 // ようにする。
 func (t Target) vpnProfileBinding() string {

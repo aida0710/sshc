@@ -19,7 +19,7 @@ const maxHostLabelLength = 63;
 // ハイフンで始まらず、ハイフンで終わらない。
 const hostLabel = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/;
 // 数字とドットだけの名前である。getaddrinfo が IPv4 アドレスの略記（10.1 は 10.0.0.1）と
-// 読み、経路とパケットフィルタの読み方と食い違うので、Go と同じく断る。
+// 読み、ルーティングとパケットフィルタの読み方と食い違うので、Go と同じく断る。
 const numericDotted = /^[0-9.]+$/;
 
 // isHostName は、Go の validHostName と同じく、コンテナの中でそのまま名前解決できる

@@ -22,7 +22,7 @@ const defaultAgentTimeout = 10 * time.Second
 // 外部のプログラムは起動しない。接続の公開鍵認証も同じソケットから鍵を読むので、
 // 同じソケットに二つの通信方式を持たない。
 //
-// パスフレーズは、このプロセスの中で鍵を復号してから登録する。秘密を子プロセスへ
+// パスフレーズは、このプロセスの中で鍵を復号してから登録する。シークレットを子プロセスへ
 // 渡すことはない。
 type Agent struct {
 	// Socket は agent の宛先を返す。Unix は SSH_AUTH_SOCK の値、Windows は固定の
@@ -35,7 +35,7 @@ type Agent struct {
 
 // NewAgent は、この環境の ssh-agent に接続するアダプタを返す。
 //
-// どこへ繋ぐかは OS ごとに違う。Unix は SSH_AUTH_SOCK の指す unix ソケット
+// どこへ接続するかは OS ごとに違う。Unix は SSH_AUTH_SOCK の指す unix ソケット
 // で、Windows は固定の named pipe である。その差は agent_unix.go と
 // agent_windows.go が持ち、ここから先のプロトコルは同じひとつである。
 // Keys 画面の登録と、接続の公開鍵認証・agent 転送（sshclient.AgentConnector）
@@ -47,7 +47,7 @@ func NewAgent(lookup func(string) (string, bool)) Agent {
 // Available は、このプロセスが agent に到達できるかを報告する。
 //
 // 開けるかどうかで返す。変数があることは、その先に誰かがいることを
-// 意味しない。死んだ端末が残した SSH_AUTH_SOCK は、いつまでも残る。
+// 意味しない。死んだターミナルが残した SSH_AUTH_SOCK は、いつまでも残る。
 func (a Agent) Available(ctx context.Context) bool {
 	conn, err := a.open(ctx)
 	if err != nil {

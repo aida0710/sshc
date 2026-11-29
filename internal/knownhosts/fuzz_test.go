@@ -15,7 +15,7 @@ import (
 // である。重要な不変条件は二つ。変更していないファイルをレンダリングすると元の
 // バイト列が返ること。削除はファイル全体を書き直すので、触れていない行はすべて
 // 生き残らなければならない。また、Entry を持つと主張する Line は完全なものを
-// 持たなければならないこと。削除の経路は、解析された同一性で行を選ぶからである。
+// 持たなければならないこと。削除の処理は、解析された同一性で行を選ぶからである。
 func FuzzParseKnownHostsRoundTrip(f *testing.F) {
 	sample, err := os.ReadFile(filepath.Join("testdata", "known_hosts.sample"))
 	if err != nil {

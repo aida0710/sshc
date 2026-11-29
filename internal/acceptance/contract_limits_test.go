@@ -123,7 +123,7 @@ func TestAPILimitsMatchTheGoLimits(t *testing.T) {
 		{"SFTPTransferSettingsRequest", "largeFileChunkBytes", "minimum", sftp.MinLargeFileChunkBytes},
 		{"SFTPTransferSettingsRequest", "largeFileChunkBytes", "maximum", sftp.MaxLargeFileChunkBytes},
 
-		// 端末の制御文字を除くと短くはなっても長くはならないので、読む上限がそのまま文の上限になる。
+		// ターミナルの制御文字を除くと短くはなっても長くはならないので、読む上限がそのまま文の上限になる。
 		{"RemoteEngineActionLog", "output", "maxLength", httpserver.MaxTerminalControlReadBytes},
 		{"UpdateLog", "output", "maxLength", httpserver.MaxTerminalControlReadBytes},
 	} {

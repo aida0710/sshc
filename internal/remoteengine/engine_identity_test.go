@@ -17,7 +17,7 @@ import (
 )
 
 // portSquatter は、接続先のエンジンが手放したポートを取った、接続先の別の利用者の
-// プロセスである。handoff の秘密を知らない。届いた要求を覚え、何にでも vault_locked で答える。
+// プロセスである。handoff のシークレットを知らない。届いた要求を覚え、何にでも vault_locked で答える。
 type portSquatter struct {
 	server   *httptest.Server
 	mutex    sync.Mutex

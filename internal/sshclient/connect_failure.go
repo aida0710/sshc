@@ -75,7 +75,7 @@ func timedOut(err error) bool {
 		(errors.As(err, &timeout) && timeout.Timeout())
 }
 
-// classifyJumpHostAnswer は、ProxyJump のホップが次のホップへ繋げなかったときの文を種類に
+// classifyJumpHostAnswer は、ProxyJump のホップが次のホップへ接続できなかったときの文を種類に
 // 分ける。文は OpenSSH の strerror なので、この文でしか見分けられない。
 func classifyJumpHostAnswer(answer string) ConnectFailure {
 	lower := strings.ToLower(answer)

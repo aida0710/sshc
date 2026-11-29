@@ -14,9 +14,9 @@ import (
 	"sshc/internal/terminal"
 )
 
-// 接続の途中経過を、端末そのものへ書く。
+// 接続の途中経過を、ターミナルそのものへ書く。
 //
-// 接続失敗または切断の診断は `ssh -v` と同様に端末の stderr へ出力する。
+// 接続失敗または切断の診断は `ssh -v` と同様にターミナルの stderr へ出力する。
 //
 // 既定は無言である。毎回この量が流れると、シェルの最初の一画面が
 // 押し流されるため、必要な場合だけ verbosity を上げる。
@@ -84,7 +84,7 @@ func linePrefix(level connectionlog.Level) string {
 
 // say は、その level が求められていれば 1 行書く。
 //
-// 端末は行末にCRLFを要る。生の\nだけを送ると、次の行が前の行の右端から
+// ターミナルは行末にCRLFを要る。生の\nだけを送ると、次の行が前の行の右端から
 // 始まる。先頭にもCRLFを置くと、連続する診断の間が毎回空行になる。
 func (t *tracer) say(level connectionlog.Level, format string, args ...any) {
 	if t == nil || t.writer == nil || level > t.level {
@@ -93,7 +93,7 @@ func (t *tracer) say(level connectionlog.Level, format string, args ...any) {
 	t.writeLines(linePrefix(level), fmt.Sprintf(format, args...))
 }
 
-// announce は、verbosity に関係なく 1 行表示する（ProxyCommand の実行、VPN 経路の
+// announce は、verbosity に関係なく 1 行表示する（ProxyCommand の実行、VPN ルートの
 // 時間のかかる段階など）。
 func (t *tracer) announce(format string, args ...any) {
 	if t == nil || t.writer == nil {
@@ -105,7 +105,7 @@ func (t *tracer) announce(format string, args ...any) {
 // writeLines は、text を行ごとに、印を付けて CRLF で終えて書く。
 //
 // 失敗の詳細（docker build の出力など）は複数行のことがある。改行を LF のまま
-// 端末へ送ると行頭へ戻らず、次の行が前の行の右端から始まって階段状に崩れる。
+// ターミナルへ送ると行頭へ戻らず、次の行が前の行の右端から始まって階段状に崩れる。
 // 行ごとに印も付けるので、どの行も接続ログの行だと分かる。
 func (t *tracer) writeLines(prefix, text string) {
 	for _, line := range strings.Split(strings.TrimRight(text, "\r\n"), "\n") {
@@ -113,10 +113,10 @@ func (t *tracer) writeLines(prefix, text string) {
 	}
 }
 
-// サーバーの banner をどこまで端末に出すか。
+// サーバーの banner をどこまでターミナルに出すか。
 //
 // banner は人が読むための文であり、一画面に収まらないものは案内ではない。
-// 上限が無いと、サーバーが送る任意長の文をそのまま端末へ流すことになる。
+// 上限が無いと、サーバーが送る任意長の文をそのままターミナルへ流すことになる。
 const (
 	maxBannerLines     = 40
 	maxBannerLineRunes = 256
@@ -149,7 +149,7 @@ func (t *tracer) enabled(level connectionlog.Level) bool {
 	return t != nil && t.writer != nil && level <= t.level
 }
 
-// logWriter は、この tracer を connectionlog の書き先として見せる。VPN の経路の
+// logWriter は、この tracer を connectionlog の書き先として見せる。VPN ルートの
 // ように、この package の外で輸送を用意する部品が、同じ接続ログへ書くために使う。
 type logWriter struct{ trace *tracer }
 

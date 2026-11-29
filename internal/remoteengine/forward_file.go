@@ -32,7 +32,7 @@ var forwardedFileResponseHeaders = []string{
 // このマシンのメディアの受け口（httpserver の StreamMedia）と同じものをこのマシンが書く（handOverMedia）。
 var forwardedMediaResponseHeaders = []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag"}
 
-// credentialProbePath は、資格が今も通るかを確かめるのに読む、接続先の軽い操作である。Vault の状態は、
+// credentialProbePath は、認証情報が今も通るかを確かめるのに読む、接続先の軽い操作である。Vault の状態は、
 // ロック中でも読める。
 const credentialProbePath = "/api/v1/passwords"
 
@@ -42,8 +42,8 @@ const credentialProbePath = "/api/v1/passwords"
 // 答えを待つ上限（slowForwardedAnswerLimit）は、答えのヘッダーが届くまでに掛ける。本文は、ブラウザが
 // 切るまで流し続ける。
 //
-// 本文は流すと送り直せないので、本文のある要求では、先に軽い操作で資格を確かめる（古い資格は
-// そこで受け取り直す）。本文の無い要求は、ForwardAPI と同じく、資格を断られたら一度だけ送り直す。
+// 本文は流すと送り直せないので、本文のある要求では、先に軽い操作で認証情報を確かめる（古い認証情報は
+// そこで受け取り直す）。本文の無い要求は、ForwardAPI と同じく、認証情報を断られたら一度だけ送り直す。
 func (m *Manager) ForwardFileAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
 	return m.forwardFile(w, r, fileForward{alias: alias, remotePath: remotePath})
 }
@@ -90,7 +90,7 @@ func (m *Manager) forwardFile(w http.ResponseWriter, r *http.Request, to fileFor
 	}
 }
 
-// fileAttempt は、ファイルの中身を運ぶ要求の1回分である。mayRetry は、資格を断られたら送り直してよいか。
+// fileAttempt は、ファイルの中身を運ぶ要求の1回分である。mayRetry は、認証情報を断られたら送り直してよいか。
 type fileAttempt struct {
 	remotePath string
 	mayRetry   bool

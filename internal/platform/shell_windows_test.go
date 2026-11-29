@@ -19,7 +19,7 @@ import (
 //
 // ログイン項目や launcher から起動された常駐プロセスは、環境を持っていない
 // ことがある。Unix が /bin の絶対パスで返すのと同じ場面で、Windows が
-// 「シェルが無い」と応答すれば、ローカル端末は一本も開かない。
+// 「シェルが無い」と応答すれば、ローカルシェルは一本も開かない。
 func TestTheLoginShellNeedsNoEnvironmentOnWindows(t *testing.T) {
 	shell, err := LoginShell(nil)
 	if err != nil {

@@ -9,7 +9,7 @@ import (
 )
 
 // Migration は、復号したvault文書へ適用した連続したschema更新を表す。
-// zero valueは変換なしであり、秘密の値を一切含まない。
+// zero valueは変換なしであり、シークレットの値を一切含まない。
 type Migration struct {
 	From int
 	To   int
@@ -48,10 +48,10 @@ type migrationRegistry map[int]documentMigration
 // stepを追加し忘れるとcontract testが失敗する。
 const migrationBaseVersion = 4
 
-// registeredDocumentMigrationsが本番で許可する唯一の経路である。SchemaVersionを
+// registeredDocumentMigrationsが本番で許可する唯一の移行の手段である。SchemaVersionを
 // 上げる変更は、直前versionをkeyとするstepと旧バージョンのfixtureを同じcommitで追加する。
 // 現在はschema 4を出発点とし、TOTP用の独立した名前空間とhost bindingを
-// schema 5で、VPNプロファイルの秘密の名前空間をschema 6で追加した。既存の
+// schema 5で、VPNプロファイルのシークレットの名前空間をschema 6で追加した。既存の
 // シークレットには触れず、空のmapだけを初期化する。
 var registeredDocumentMigrations = migrationRegistry{
 	4: initialiseTOTPFields,

@@ -10,18 +10,18 @@ import (
 	"sshc/internal/handoff"
 )
 
-// handoffEndpoint は、handoff が示す engine へ、handoff の秘密で認証した要求を送る相手である。
+// handoffEndpoint は、handoff が示す engine へ、handoff のシークレットで認証した要求を送る相手である。
 //
-// 秘密（X-SSHC-CLI）を付ける要求は、すべてここから送る。client は redirect を追わない
+// シークレット（X-SSHC-CLI）を付ける要求は、すべてここから送る。client は redirect を追わない
 // ものに差し替えて持つ。Go は別のホストへの redirect で Authorization や Cookie を
-// 落とすが、独自のヘッダーはそのまま付けて送るためである。経路ごとに要求を組むと、
-// この防御と応答の読み方が経路ごとにずれる。
+// 落とすが、独自のヘッダーはそのまま付けて送るためである。処理ごとに要求を組むと、
+// この防御と応答の読み方が処理ごとにずれる。
 type handoffEndpoint struct {
 	found  handoff.Handoff
 	client *http.Client
 }
 
-// handoffCall は、handoff の秘密で認証する要求 1 回分である。
+// handoffCall は、handoff のシークレットで認証する要求 1 回分である。
 type handoffCall struct {
 	method string
 	path   string
@@ -46,7 +46,7 @@ func newHandoffEndpoint(found handoff.Handoff, client *http.Client) handoffEndpo
 }
 
 // send は要求を送り、応答をそのまま返す。status と本文は呼び出し側が読んで閉じる。
-// 送れなかったときは、秘密を映したかもしれない本文を読み捨ててから transportProblem を返す。
+// 送れなかったときは、シークレットを映したかもしれない本文を読み捨ててから transportProblem を返す。
 func (endpoint handoffEndpoint) send(ctx context.Context, call handoffCall) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, call.method, endpoint.found.URL+call.path, call.body)
 	if err != nil {

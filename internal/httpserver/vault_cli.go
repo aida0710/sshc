@@ -34,7 +34,7 @@ type vaultChangeRequest struct {
 	Next    *string `json:"next"`
 }
 
-// registerVaultCLIRoutes は、handoff の秘密を確かめる /cli の group に Vault の操作を登録する。
+// registerVaultCLIRoutes は、handoff のシークレットを確かめる /cli の group に Vault の操作を登録する。
 func registerVaultCLIRoutes(authenticated *echo.Group, handlers CLIHandlers) {
 	authenticated.GET(cliRoute(VaultStatusPath), handlers.VaultStatus)
 	authenticated.POST(cliRoute(VaultCreatePath), handlers.VaultCreate)

@@ -31,24 +31,24 @@ type Dialer struct {
 	HostKeys  HostKeys
 	// Dial は TCP を開く。nil なら net.Dialer。テストと、将来の別の輸送のためにある。
 	Dial func(ctx context.Context, network, address string) (net.Conn, error)
-	// DialVPN は、名前の付いた VPN 経路を通して接続先へ繋ぐ。
+	// DialVPN は、名前の付いた VPN ルートを通して接続先へ接続する。
 	//
-	// nil なら、VPN を指定した接続は断る。Docker が無い機械の engine は、
+	// nil なら、VPN を指定した接続は断る。Docker が無いマシンの engine は、
 	// この輸送を持たない。
 	DialVPN func(ctx context.Context, profile, address string) (net.Conn, error)
 	// ProxyEnvironmentはProxyCommandを起動するときだけ呼ぶ。nilなら親の環境を使う。
 	// 取得に失敗した場合は返された環境を使い、理由を接続ログへ表示する。
 	ProxyEnvironment func(context.Context) ([]string, error)
-	// Verbosity は、接続ログをどの深さまで端末へ書くかを、接続のたびに返す。
+	// Verbosity は、接続ログをどの深さまでターミナルへ書くかを、接続のたびに返す。
 	// その深さ以下の行を書く。nil なら connectionlog.Notice で、`[sshc]` の行だけを書く。
 	//
 	// 一度だけ読まない。設定は走っているあいだに変えられる。捕まえて
 	// しまうと、変えたユーザーは engine を起動し直すまで何も変わらないと感じる。
 	Verbosity func() connectionlog.Level
-	// DescribeFailure は、接続できなかった理由を端末へ書く前に、CLI の失敗の文へ置き換える。
+	// DescribeFailure は、接続できなかった理由をターミナルへ書く前に、CLI の失敗の文へ置き換える。
 	// nil なら画面のターミナルの日本語の文（FailureSentence）を書く。
 	//
-	// `sshc ssh` は CLI の英語の案内を、端末に書くこの文で出す。Open はハンドシェイクを待たずに
+	// `sshc ssh` は CLI の英語の案内を、ターミナルに書くこの文で出す。Open はハンドシェイクを待たずに
 	// 返るので、呼び出し側が Open の戻り値で失敗を受け取って書き換えることはできない。
 	DescribeFailure func(error) error
 	// OfferPasswordSave は、打ったパスワードで認証が通ったあとに、Vault に保存するかを
@@ -59,10 +59,10 @@ type Dialer struct {
 // Open は、この alias のセッションをひとつ返す。
 //
 // ハンドシェイクを待たずに返る。接続の途中でユーザーに尋ねることがあり、その問いは
-// この Process の出力を通って端末へ出るからである。ハンドシェイクを終えてから返すと、
-// 誰も繋がっていない出力へ問いを書くことになる。
+// この Process の出力を通ってターミナルへ出るからである。ハンドシェイクを終えてから返すと、
+// 誰もつながっていない出力へ問いを書くことになる。
 //
-// 接続できなかった理由は、端末へ書かれて終了済みセッションとして残る。
+// 接続できなかった理由は、ターミナルへ書かれて終了済みセッションとして残る。
 // 理由が読めるのはそこだけである。
 func (d Dialer) Open(ctx context.Context, target Target, size terminal.Size) (terminal.Process, error) {
 	ctx, cancel := context.WithCancel(ctx)
@@ -124,7 +124,7 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 	}
 
 	// 転送はチャンネルを開いたあと、シェルを起動する前に開く。開いていることを
-	// 端末の一行目に書くためであり、失敗しても接続は続ける。
+	// ターミナルの一行目に書くためであり、失敗しても接続は続ける。
 	session.forwarded.open(client, target.Forwards, trace)
 	if target.AgentForward {
 		session.forwarded.forwardAgent(client, remote, d.Auth.Agent, trace)
@@ -181,7 +181,7 @@ func sendColorTerm(remote *ssh.Session, configured []EnvVar, trace *tracer) {
 	trace.say(connectionlog.Detailed, "環境変数COLORTERMを送りました。")
 }
 
-// start は、チャンネルの上で端末を要求し、シェルかコマンドを起動する。
+// start は、チャンネルの上でターミナルを要求し、シェルかコマンドを起動する。
 func (d Dialer) start(remote *ssh.Session, target Target, session *Session) error {
 	shellWriter := session.shellOutput.tee(session.writer)
 	streams, _, err := encodeStreams(Streams{
@@ -195,7 +195,7 @@ func (d Dialer) start(remote *ssh.Session, target Target, session *Session) erro
 	}
 	remote.Stdin = streams.In
 	remote.Stdout = streams.Out
-	// stderr を同じ道へ流すのは、端末がひとつだからである。分けて運んでも
+	// stderr を同じ道へ流すのは、ターミナルがひとつだからである。分けて運んでも
 	// 出す場所が無い。
 	remote.Stderr = streams.Err
 
@@ -222,7 +222,7 @@ func (d Dialer) start(remote *ssh.Session, target Target, session *Session) erro
 		modes := ssh.TerminalModes{ssh.ECHO: 1}
 		// 新しく作った PTY は IUTF8 が切れていて、行単位で読むプログラム（cat、read、
 		// input()）の Backspace が日本語を1バイトずつ消す。OpenSSH の ssh は手元の
-		// 端末の設定ごと送るので立つ。Shift_JIS などの接続では、1文字が UTF-8 の
+		// ターミナルの設定ごと送るので立つ。Shift_JIS などの接続では、1文字が UTF-8 の
 		// 形をしていないので立てない。
 		if target.Encoding == "" || target.Encoding == textencoding.UTF8 {
 			modes[ssh.IUTF8] = 1
@@ -257,7 +257,7 @@ func (d Dialer) start(remote *ssh.Session, target Target, session *Session) erro
 	return nil
 }
 
-// chain は、ProxyJump を手前から順に繋ぎ、最後の接続を返す。
+// chain は、ProxyJump のホップへ手前から順に接続し、最後の接続を返す。
 //
 // プログラムは一つも起動しない。各ホップの SSH チャンネルの上に、次の
 // ホップへの TCP を載せるだけである。ProxyCommand との違いはそこにある。
@@ -307,15 +307,15 @@ func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace
 	return client, closers, nil
 }
 
-// hopConnection は、経路のホップひとつへ繋ぐのに要るものである。
+// hopConnection は、ルートのホップひとつへ接続するのに要るものである。
 type hopConnection struct {
 	hopDial
 	prompt Prompter
-	// number は経路の中でこのホップが何番目か（1 始まり）、count は経路のホップ数。
+	// number はルートの中でこのホップが何番目か（1 始まり）、count はルートのホップ数。
 	number, count int
 }
 
-// connectOne は、ホップひとつへ繋ぐ。through が非 nil なら、その接続の上を通る。
+// connectOne は、ホップひとつへ接続する。through が非 nil なら、その接続の上を通る。
 //
 // ホスト鍵の問いに答えを待っている間に、サーバーが接続を切ることがある（sshd の LoginGraceTime、
 // 既定 120 秒）。受け入れた鍵は known_hosts へ書いてあるので、切られていたらつなぎ直す。同じ
@@ -337,7 +337,7 @@ func lostWhileAnswering(err error) bool {
 	return failure == ConnectFailureClosed || failure == ConnectFailureTimedOut
 }
 
-// attemptHop は、ホップひとつへ1回繋ぐ。
+// attemptHop は、ホップひとつへ1回接続する。
 func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys *hostKeyLookup) (*ssh.Client, error) {
 	target, through, prompt, trace := request.target, request.through, request.prompt, request.trace
 	hop, hops := request.number, request.count
@@ -475,7 +475,7 @@ func (d Dialer) open(ctx context.Context, target Target, through *ssh.Client, tr
 		return nil, err
 	}
 	if target.VPN != "" {
-		// VPN もこのマシンから出る経路である。ProxyCommand と同じく、踏み台の
+		// VPN もこのマシンから出るルートである。ProxyCommand と同じく、踏み台の
 		// 向こうのホップには効かない。
 		if target.ProxyCommand != "" {
 			return nil, ErrVPNWithProxyCommand
@@ -528,7 +528,7 @@ func (d Dialer) open(ctx context.Context, target Target, through *ssh.Client, tr
 // describeResolution は、HostName の名前解決の結果を debug3 で言う。
 //
 // 接続そのものは net.Dialer がもう一度名前解決する。ここで引くのは、どのアドレス
-// へ繋ぎに行くのかを見せるためだけである。
+// へ接続しに行くのかを見せるためだけである。
 func describeResolution(ctx context.Context, trace *tracer, host string) {
 	if !trace.enabled(connectionlog.Full) || net.ParseIP(host) != nil {
 		return
@@ -552,9 +552,9 @@ type hopDial struct {
 
 // openWithTimeout は、ホップへの輸送を開き、そのあとの SSH のやり取りの期限を返す。
 //
-// 接続のタイムアウトは、ふつうは TCP の接続から数える。VPN の経路は、経路の起動
+// 接続のタイムアウトは、ふつうは TCP の接続から数える。VPN ルートは、ルートの起動
 // （イメージの作成、スマートフォンでの承認）に接続のタイムアウトより長くかかる
-// ことがあり、経路の側が自分の上限で待つ。そこで VPN のときだけ、経路が用意
+// ことがあり、ルートの側が自分の上限で待つ。そこで VPN のときだけ、ルートが用意
 // できてから数え始める。
 //
 // 接続には期限付きの ctx を渡す。止められる期限（connectDeadline）の取り消しでは、
@@ -715,7 +715,7 @@ func newClientConn(
 
 // withComplaints は、プログラムが標準エラーへ書いたものを理由に足す。
 //
-// 繋がらなかった理由は、たいていそこにしかない。`ssh -W` は
+// 接続できなかった理由は、たいていそこにしかない。`ssh -W` は
 // "Connection refused" を stderr へ書き、こちらから見えるのは「ハンドシェイクが
 // 通らなかった」だけになる。
 func withComplaints(err error, conn net.Conn) error {

@@ -8,7 +8,7 @@
 //
 // アプリケーション全体のユースケース層ではない。次のものはそれぞれのパッケージが持つ。
 //   - Vault だけの状態遷移（ロックの解除、ロック、マスターパスワードの変更、中断した
-//     再封印の復旧）: secret.Service。判定と遷移を同じ mutationMu の中で行う。
+//     再暗号化の復旧）: secret.Service。判定と遷移を同じ mutationMu の中で行う。
 //   - VPN プロファイルの保存: vpnprofile。設定と Vault を同じ形で 1 回に書く。
 //   - 同期（オブジェクトストアとの取り込み・書き出し）: remotesync。
 package application

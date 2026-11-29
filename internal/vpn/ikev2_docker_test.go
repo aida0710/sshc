@@ -14,7 +14,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-// 本物の strongSwan のサーバーを立て、IKEv2 の経路が EAP と事前共有鍵のそれぞれで
+// 本物の strongSwan のサーバーを立て、IKEv2 のルートが EAP と事前共有鍵のそれぞれで
 // 接続先まで届くこと、断られた理由を区別することを確かめる。
 //
 // サーバーは製品のイメージ（charon と swanctl が入っている）で動かす。証明書は
@@ -35,14 +35,14 @@ const (
 	ikev2PreSharedKey = "fixture-psk"
 	// ikev2ServerStartTimeout は、サーバーが受け付けを始めるまで待つ上限である。
 	ikev2ServerStartTimeout = time.Minute
-	// ikev2TunnelLostTimeout は、サーバーが SA を消してから、経路が止まるまで待つ上限
+	// ikev2TunnelLostTimeout は、サーバーが SA を消してから、ルートが止まるまで待つ上限
 	// である。agent がトンネルを見に行く間隔（5秒）に余裕を足す。
 	ikev2TunnelLostTimeout = 30 * time.Second
 )
 
 // ikev2ServerConfiguration は、EAP-MSCHAPv2 と事前共有鍵の両方を受け付けるサーバーの
 // swanctl.conf である。サーバーはトラフィックセレクターに 0.0.0.0/0 を配り、DNS も
-// 配る。どちらもコンテナの経路表と resolv.conf に入らないことを確かめる。
+// 配る。どちらもコンテナのルーティングテーブルと resolv.conf に入らないことを確かめる。
 var ikev2ServerConfiguration = strings.Join([]string{
 	"connections {",
 	"    eap {",
@@ -224,7 +224,7 @@ func startIKEv2Test(t *testing.T) (*Manager, context.Context, ikev2Server) {
 }
 
 // EAP（ユーザー名とパスワード）で接続し、トンネルの中にいる相手へ届く。サーバーが
-// 配る経路と DNS はコンテナに入らない。
+// 配るルートと DNS はコンテナに入らない。
 func TestAConnectionReachesTheTargetThroughAnIKEv2EAPTunnel(t *testing.T) {
 	manager, ctx, server := startIKEv2Test(t)
 	profile := server.eapProfile("ikev2-eap")
@@ -260,7 +260,7 @@ func TestAConnectionReachesTheTargetThroughAnIKEv2EAPTunnel(t *testing.T) {
 }
 
 // 事前共有鍵と ID で接続し、トンネルの中にいる相手へ届く。サーバーが SA を消すと、
-// 経路も止まる。
+// ルートも止まる。
 func TestAConnectionReachesTheTargetThroughAnIKEv2PSKTunnel(t *testing.T) {
 	manager, ctx, server := startIKEv2Test(t)
 	profile := server.pskProfile("ikev2-psk")

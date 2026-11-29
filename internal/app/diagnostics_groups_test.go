@@ -13,7 +13,7 @@ import (
 
 // グループの共通設定は、groups file にメンバーの alias を並べた Host 行として書かれる。
 // engine の Diagnostics は、その行を alias の 2 つ目の宣言として数えない。メンバーを
-// 踏み台にした経路でも、そのホップを特定できない接続先として扱わない。値の出所には
+// 踏み台にしたルートでも、そのホップを特定できない接続先として扱わない。値の出所には
 // 今までどおり並べ、利用者が書いた本当の重複は今までどおり知らせる。
 func TestTheEngineDiagnosticsDoNotCountGroupSettingsAsADuplicateAlias(t *testing.T) {
 	home := t.TempDir()
@@ -38,7 +38,7 @@ func TestTheEngineDiagnosticsDoNotCountGroupSettingsAsADuplicateAlias(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	// engine は metadata の巻き戻し用の控えを Vault の鍵で封じるので、グループの設定を
+	// engine は metadata の巻き戻し用の控えを Vault の鍵で暗号化するので、グループの設定を
 	// 書くには Vault が要る。
 	if err := services.vault.Initialise("group settings test passphrase"); err != nil {
 		t.Fatal(err)

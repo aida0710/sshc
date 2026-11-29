@@ -196,8 +196,8 @@ func TestTheOpenVPNSecretsSurviveTheirStoredForm(t *testing.T) {
 	}
 }
 
-// OpenVPN は、サーバーが配る経路も DNS も入れない。interface のアドレスは /32 で付け、
-// 接続先への経路は connect が1つずつ作る。
+// OpenVPN は、サーバーが配るルートも DNS も入れない。interface のアドレスは /32 で付け、
+// 接続先へのルートは connect が1つずつ作る。
 //
 // OpenVPN が呼ぶ script はイメージに焼いてある。設定を置く tmpfs は noexec なので、
 // そこへ書いたものは実行できない。

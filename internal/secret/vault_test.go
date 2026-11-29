@@ -370,7 +370,7 @@ func TestVaultRelocatesKeySubjectsFromOneSnapshot(t *testing.T) {
 	}
 }
 
-// 秘密に名前を付ける意味は、20 台のマシンがひとつのエントリを共有することにある。
+// シークレットに名前を付ける意味は、20 台のマシンがひとつのエントリを共有することにある。
 // だからそのエントリは、まだどれかが指しているあいだは取り除けない。
 func TestVaultRefusesToDeleteACredentialInUseAndSaysWhatUsesIt(t *testing.T) {
 	vault, err := secret.Create(passphrase)

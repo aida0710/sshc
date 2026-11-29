@@ -14,7 +14,7 @@ import (
 )
 
 // openRemoteTimeout は、`sshc open <alias>` がこのマシンのエンジンの答えを待つ上限である。
-// エンジンはその間に、接続先へ SSH で繋ぎ（ConnectTimeout が無ければ 30 秒）、接続先で
+// エンジンはその間に、接続先へ SSH で接続し（ConnectTimeout が無ければ 30 秒）、接続先で
 // sshc open を走らせる（EntranceLimit）。connectTimeout は、このマシンのエンジンとの
 // やり取りの分である。
 const openRemoteTimeout = sshclient.DefaultTimeout + remoteengine.EntranceLimit + connectTimeout

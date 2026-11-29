@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// 設定と秘密を受け取れない理由を、項目と理由の組で表す。
+// 設定とシークレットを受け取れない理由を、項目と理由の組で表す。
 //
 // 文言は Go に持たない。画面と CLI が、理由の語を自分の言葉へ翻訳する。項目の
 // 名前は、保存形式（metadata.json と API）の JSON のパスである。
@@ -19,7 +19,7 @@ var (
 	ErrBackend = errors.New("vpn backend is not supported")
 	// ErrSettings は、backend固有の設定が足りないか、形式が違うことを表す。
 	ErrSettings = errors.New("vpn settings are invalid")
-	// ErrSecrets は、backendが要る秘密を受け取れなかったことを表す。
+	// ErrSecrets は、backendが要るシークレットを受け取れなかったことを表す。
 	ErrSecrets = errors.New("vpn secrets are missing")
 )
 
@@ -39,7 +39,7 @@ const (
 	ReasonOutOfRange Reason = "out_of_range"
 	// ReasonNotIPv4 は、IPv4 アドレスでないことを表す。
 	ReasonNotIPv4 Reason = "not_ipv4"
-	// ReasonUnroutable は、経路を作れないアドレス（ループバックなど）であることを表す。
+	// ReasonUnroutable は、ルートを作れないアドレス（ループバックなど）であることを表す。
 	ReasonUnroutable Reason = "unroutable"
 	// ReasonNameNeedsDNS は、接続先を名前で書いたのに、プロファイルに DNS サーバーが
 	// 無いことを表す。
@@ -75,7 +75,7 @@ func fieldError(kind error, field string, reason Reason) *FieldError {
 }
 
 const (
-	// maxResolvers は、1つの経路が使うDNSサーバーの数の上限である。VPNの中の
+	// maxResolvers は、1つのルートが使うDNSサーバーの数の上限である。VPNの中の
 	// ホスト名を名前解決するためのもので、並べるほど名前解決できるホスト名が増えるわけではない。
 	maxResolvers = 3
 	// maxHostNameLength と maxHostLabelLength は、DNS の名前の上限である（RFC 1035）。
@@ -100,7 +100,7 @@ func isASCIIAlphanumeric(character rune) bool {
 		character >= '0' && character <= '9'
 }
 
-// validateRoutableIPv4 は、コンテナの中で /32 の経路を作れる IPv4 アドレスかを確かめる。
+// validateRoutableIPv4 は、コンテナの中で /32 のルートを作れる IPv4 アドレスかを確かめる。
 func validateRoutableIPv4(kind error, field string, address netip.Addr) error {
 	if !address.Is4() {
 		return fieldError(kind, field, ReasonNotIPv4)
@@ -187,9 +187,9 @@ func validateUsername(field, username string) error {
 	return nil
 }
 
-// requireSecret は、backend が要る秘密があり、上限の長さに収まることを確かめる。
+// requireSecret は、backend が要るシークレットがあり、上限の長さに収まることを確かめる。
 //
-// 長すぎる値は、足りない秘密ではなく、使えない値として断る。
+// 長すぎる値は、足りないシークレットではなく、使えない値として断る。
 func requireSecret(field, value string, limit int) error {
 	if value == "" {
 		return fieldError(ErrSecrets, field, ReasonRequired)

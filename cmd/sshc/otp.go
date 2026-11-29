@@ -55,7 +55,7 @@ func runOTP(ctx context.Context, called otpInvocation, environment commandEnviro
 	}
 }
 
-// otpRun は、engine に繋いで保存済みの TOTP を読んだあとの、`sshc otp` の 1 回の実行である。
+// otpRun は、engine に接続して保存済みの TOTP を読んだあとの、`sshc otp` の 1 回の実行である。
 type otpRun struct {
 	called      otpInvocation
 	environment commandEnvironment

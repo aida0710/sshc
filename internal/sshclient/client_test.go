@@ -123,7 +123,7 @@ func TestOpenRunsAShellAndCarriesItsOutput(t *testing.T) {
 	if info := process.Wait(); info.Code != 0 {
 		t.Errorf("exit = %+v, want a clean exit", info)
 	}
-	// 端末の大きさは pty-req で届く。届かないと vim も top も壊れた幅で描く。
+	// ターミナルの大きさは pty-req で届く。届かないと vim も top も壊れた幅で描く。
 	term, size := server.PTY()
 	if term != terminal.DefaultTerminalType || size != [2]uint32{120, 40} {
 		t.Errorf("pty-req = %q %v", term, size)
@@ -693,7 +693,7 @@ func TestProxyJumpUsesTheSavedPasswordForEachAlias(t *testing.T) {
 	}
 }
 
-// 接続できなかった理由は端末に残る。セッションは残す。理由が読めるのは
+// 接続できなかった理由はターミナルに残る。セッションは残す。理由が読めるのは
 // そこだけである。
 func TestAFailedHandshakeWritesItsReasonToTheTerminal(t *testing.T) {
 	path, contents, _ := keyPair(t)
@@ -742,7 +742,7 @@ func TestAChangedHostKeyStopsTheConnectionBeforeAuthentication(t *testing.T) {
 	readUntil(t, process, "[sshc] ホスト鍵が変わりました。")
 }
 
-// 未知のホストの問いは端末に出て、結果がそこから戻る。
+// 未知のホストの問いはターミナルに出て、結果がそこから戻る。
 func TestAnUnknownHostIsAskedThroughTheTerminal(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{
@@ -812,7 +812,7 @@ func TestAnUnreachableAddressFailsWithinItsTimeout(t *testing.T) {
 	}
 }
 
-// 接続できなかった理由は、DescribeFailure が返す文にしてから端末へ書く。Open はハンドシェイクを
+// 接続できなかった理由は、DescribeFailure が返す文にしてからターミナルへ書く。Open はハンドシェイクを
 // 待たずに返るので、`sshc ssh` がハンドシェイクの途中の失敗を CLI の案内にできるのはここだけである。
 func TestAFailureDuringTheHandshakeIsWrittenInTheWordsDescribeFailureGives(t *testing.T) {
 	server := newTestServer(t, serverOptions{Password: "hunter2"})
@@ -1082,7 +1082,7 @@ func TestHangupEndsTheSession(t *testing.T) {
 	_ = process.Close()
 }
 
-// 接続中の診断が `ssh -v` と同様に端末の stderr へ出力されることを検証する。
+// 接続中の診断が `ssh -v` と同様にターミナルの stderr へ出力されることを検証する。
 func TestTheConnectionLogReachesTheTerminalWhenItIsAsked(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{

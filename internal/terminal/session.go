@@ -9,7 +9,7 @@ import (
 // readChunk は、PTY から一度に読むバイト数である。
 const readChunk = 32 << 10
 
-// Session は、開かれている端末ひとつである。
+// Session は、開かれているターミナルひとつである。
 type Session struct {
 	id            string
 	kind          Kind
@@ -94,7 +94,7 @@ type Session struct {
 	network      *NetworkWatch
 	networkRetry time.Duration
 	now          func() time.Time
-	// stopping は、繋ぎ直しを待っている最中に閉じられたことを伝える。
+	// stopping は、接続し直すのを待っている最中に閉じられたことを伝える。
 	stopping chan struct{}
 	// discarded は、ユーザーが自分でこのコンソールを閉じたことを表す。
 	discarded bool
@@ -479,7 +479,7 @@ func (s *Session) forceClose() error {
 	return process.ForceClose()
 }
 
-// observeProcess は、今の Process が使えるようになるのを見張り始める。pending は、Ready が成功するまで
+// observeProcess は、今の Process が使えるようになるのを監視し始める。pending は、Ready が成功するまで
 // 見せる状態である。Ready を持たない Process は、Open が同期で済むものとして扱う。
 func (s *Session) observeProcess(pending State, successMessage string) {
 	s.mutex.Lock()
@@ -678,7 +678,7 @@ func (s *Session) pump(now func() time.Time) {
 		}
 
 		if connectionErr != nil && ready.userInitiated {
-			// 一度も繋がっていない接続を「切れました」として試し直さない。
+			// 一度も接続できていない接続を「切れました」として試し直さない。
 			// 失敗の理由は接続ログとしてターミナルに出ている。
 			s.recordConnectionFailure(connectionErr)
 			s.announceEnterToReconnect(info)

@@ -36,7 +36,7 @@ const (
 	// trusted-types に並べた policy の名前は、下の serviceWorkerTrustedTypesPolicy と
 	// monacoTrustedTypesPolicies に理由を書いてある。
 	//
-	// 失ったもの: HTML を注入できる者は CSS も注入できる。得たもの: 端末が
+	// 失ったもの: HTML を注入できる者は CSS も注入できる。得たもの: ターミナルが
 	// 描画できる。前者に必要な注入点をこのアプリケーションは持たない。React が
 	// エスケープし、dangerouslySetInnerHTML はどこにも無く、スクリプトは
 	// 依然として止まる。docs/design.md の「更新の境界」にある CSP の記述にも

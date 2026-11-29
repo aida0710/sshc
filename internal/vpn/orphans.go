@@ -13,7 +13,7 @@ import (
 // では、同じ利用者が HOME を変えて動かしている別の engine のコンテナまで止めて
 // しまう。
 
-// orphanGate は、回収が終わるまで経路の起動を待たせる。
+// orphanGate は、回収が終わるまでルートの起動を待たせる。
 //
 // 何も予告されていなければ、待たずに通す。予告は engine の起動の途中で、HTTP を
 // 受け付ける前に行う。
@@ -59,12 +59,12 @@ func (gate *orphanGate) wait(ctx context.Context) error {
 }
 
 // ExpectOrphanDiscard は、このあと DiscardOrphans が呼ばれることを予告する。
-// それが終わるまで、経路の起動を待たせる。
+// それが終わるまで、ルートの起動を待たせる。
 func (manager *Manager) ExpectOrphanDiscard() { manager.orphans.expect() }
 
 // DiscardOrphans は、前回のengineが残したコンテナを止める。
 //
-// 引き継がない。そのコンテナがどの設定で経路を張ったのかを確かめられない以上、
+// 引き継がない。そのコンテナがどの設定でルートを確立したのかを確かめられない以上、
 // 使い続けるより止める方が安全である。Docker が無くても、予告した待ちは解く。
 func (manager *Manager) DiscardOrphans(ctx context.Context) error {
 	defer manager.orphans.finish()
@@ -77,7 +77,7 @@ func (manager *Manager) DiscardOrphans(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// 1台ずつ止めると、停止を待つ時間が台数だけ積み重なり、そのあいだ経路の
+	// 1台ずつ止めると、停止を待つ時間が台数だけ積み重なり、そのあいだルートの
 	// 起動も待たされる。並べて止める。
 	var stopping sync.WaitGroup
 	for _, container := range strings.Fields(output) {

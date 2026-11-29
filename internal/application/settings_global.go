@@ -26,7 +26,7 @@ type GlobalSettings struct {
 
 // GlobalTerminalSettings は、埋め込みターミナルの設定のうち全体に置くものである。
 type GlobalTerminalSettings struct {
-	// Reconnect は、輸送が落ちたときに繋ぎ直しを試みる回数である。nil は既定、0 は繋ぎ直さない。
+	// Reconnect は、輸送が落ちたときに再接続を試みる回数である。nil は既定、0 は再接続しない。
 	Reconnect *int `json:"reconnect,omitempty"`
 	// Verbosity は、接続の途中経過をどこまでターミナルへ書くかである。0 は書かない。
 	Verbosity int `json:"verbosity,omitempty"`

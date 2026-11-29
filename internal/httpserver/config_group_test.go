@@ -19,7 +19,7 @@ import (
 	"sshc/internal/storage"
 )
 
-// newGroupHarness は、グループ操作が鍵の一覧を読めるように Keys を渡した config の経路を組む。
+// newGroupHarness は、グループ操作が鍵の一覧を読めるように Keys を渡した config のルートを組む。
 // session と CSRF の検査は TestConfigEndpointsRequireASessionAndCSRF が受け持つので、ここでは省く。
 func newGroupHarness(t *testing.T, groups ...string) *testHarness {
 	t.Helper()

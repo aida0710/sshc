@@ -40,7 +40,7 @@ func runStatus(ctx context.Context, environment commandEnvironment, asJSON bool)
 	return 0
 }
 
-// verifiedStatus は、handoff の engine が秘密を持つことを確かめてから、その engine に
+// verifiedStatus は、handoff の engine がシークレットを持つことを確かめてから、その engine に
 // 状態を尋ねる。
 func verifiedStatus(ctx context.Context, stateDir string, client *http.Client) (handoff.Handoff, handoff.EngineStatus, error) {
 	found, err := verifiedHandoff(ctx, stateDir, client)
@@ -94,9 +94,9 @@ func requestStatus(ctx context.Context, found handoff.Handoff, client *http.Clie
 	return fetchEngineStatus(ctx, client, found, httpserver.StatusPath)
 }
 
-// verifiedHandoff は handoff を読み、その URL にいる process が handoff の秘密を持つ
+// verifiedHandoff は handoff を読み、その URL にいる process が handoff のシークレットを持つ
 // engine であることを確かめてから返す。engine が終了処理を経ずに消えると handoff
-// だけが残り、同じ port を別の process が取れる。確かめる前は秘密も認証情報も送らない。
+// だけが残り、同じ port を別の process が取れる。確かめる前はシークレットも認証情報も送らない。
 func verifiedHandoff(ctx context.Context, stateDir string, client *http.Client) (handoff.Handoff, error) {
 	found, err := readHandoff(stateDir)
 	if err != nil {
@@ -113,7 +113,7 @@ func verifiedHandoff(ctx context.Context, stateDir string, client *http.Client) 
 	return found, nil
 }
 
-// proveEngine は乱数を送り、handoff の秘密で署名した答えが返ることを確かめる。
+// proveEngine は乱数を送り、handoff のシークレットで署名した答えが返ることを確かめる。
 func proveEngine(ctx context.Context, found handoff.Handoff, client *http.Client) error {
 	challenge, err := handoff.MintChallenge(rand.Reader)
 	if err != nil {

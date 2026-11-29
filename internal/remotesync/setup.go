@@ -16,7 +16,7 @@ const setupSnapshotMessage = "Set up the synchronization target"
 
 // setupRollbackTimeout は、設定の保存に失敗したときに、置いたばかりのスナップショットを
 // 消す要求に与える時間。呼び出し元が取り消していても消し終えられるよう、呼び出し元の期限とは
-// 別に持つ。消せないと、誰も知らないキーで封じた世代が残り、次の設定が進めなくなるため。
+// 別に持つ。消せないと、誰も知らないキーで暗号化した世代が残り、次の設定が進めなくなるため。
 const setupRollbackTimeout = 30 * time.Second
 
 type SetupTargetState string
@@ -165,7 +165,7 @@ func (s *Service) JoinSetup(ctx context.Context, config Config, credentials obje
 // 意味も無い。
 //
 // 記録を残すのは、このマシンの次の送信が、このスナップショットを親にして置き換えるためと、
-// 最初の同期の前にキーを置き換えたとき、このスナップショットも新しいキーで封じ直すためである。
+// 最初の同期の前にキーを置き換えたとき、このスナップショットも新しいキーで暗号化し直すためである。
 // 記録は同期した操作を持たないので、画面には「まだ同期していません」と出る。
 func (s *Service) placeSetupSnapshot(ctx context.Context, client *objectstore.Client, config Config,
 	syncKey string) (func() error, error) {

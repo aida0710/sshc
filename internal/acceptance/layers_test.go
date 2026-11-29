@@ -18,7 +18,7 @@ const (
 // lowerLayers は、下の2つの層に置いたパッケージを、その層へ対応付ける。
 //
 // インフラは、ディスク・ネットワーク・OS ロックの原始操作（トランザクション、
-// ジャーナル、世代バックアップ、封、条件付き PUT、セッション cookie、ファイルの
+// ジャーナル、世代バックアップ、暗号化、条件付き PUT、セッション cookie、ファイルの
 // ロック、乱数から作る識別子とトークン）を持つ。
 // 純粋ロジックは、OS にもディスクにも依存しない値と規則（ssh_config の無損失パーサと
 // 解決器、入力検証、通信契約の型）を持つ。どちらも internal/platform の OS 抽象と、
@@ -148,8 +148,8 @@ var configEngine = []string{
 // 解決器を直接使わないようにする。
 //
 // cmd/sshc が自分で設定を解決していた頃、一覧と TUI は engine とは別の解決器を
-// 通っており、選んだ先と繋がる先が食い違っていた。設定の上限のような定数ひとつの
-// ために import しても、同じ経路が開く。
+// 通っており、選んだ先と接続する先が食い違っていた。設定の上限のような定数ひとつの
+// ために import しても、同じ通り道が開く。
 func TestEntryPointsDoNotResolveTheConfigThemselves(t *testing.T) {
 	t.Parallel()
 	var found []string

@@ -32,7 +32,7 @@ const upgradeSpeedLimitKiB = 2048
 
 // 前のリリースで、マスターパスワードのある Vault と設定を持つマシンを作り、今のビルドへ上げる。
 // sshc エンジンは Vault がロックされたまま起動し、ロックを解除でき、設定が残っていて、設定を変えて
-// 保存できる（保存は世代バックアップを Vault の鍵で封じる道を通る）。
+// 保存できる（保存は世代バックアップを Vault の鍵で暗号化する道を通る）。
 // 前のリリースが書いたデータで起動する道は、ほかの試験では通らない（v0.59.1 はここで止まった）。
 func TestUpgradingFromThePreviousReleaseStartsUnlocksAndKeepsTheSettings(t *testing.T) {
 	previous := os.Getenv(previousReleaseEnvironment)
@@ -167,8 +167,8 @@ func (machine upgradeMachine) run(binary string, arguments ...string) []byte {
 	return stdout.Bytes()
 }
 
-// runVault は、今の CLI の Vault の操作を、パスワードを打つ端末の代わりを付けて実行する。
-// CLI はパスワードを端末からしか読まないので、子プロセスでは打てない。
+// runVault は、今の CLI の Vault の操作を、パスワードを打つターミナルの代わりを付けて実行する。
+// CLI はパスワードをターミナルからしか読まないので、子プロセスでは打てない。
 //
 // 答えは1つずつ写して渡す。CLI は読んだパスワードを使い終わると消すので、同じ領域を渡すと、
 // 確認の入力を消したときに新しいパスワードも消え、Vault が 0 のパスワードで作られる。

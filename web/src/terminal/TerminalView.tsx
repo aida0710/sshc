@@ -118,7 +118,7 @@ type TerminalViewProps = {
   // onOpenNavigation は、スマホの上のバーからサイドバーを開く。スマホでは、このバーがアプリの見出しの代わりになる。
   onOpenNavigation?: (() => void) | undefined;
   osc52Enabled?: boolean;
-  // vpnProfile は、この接続が通るVPN経路の名前である。空なら通らない。
+  // vpnProfile は、この接続が通るVPNルートの名前である。空なら通らない。
   vpnProfile?: string;
   // runTarget は、このセッションが動いているエンジンの SSH の別名である。このマシンで動いていれば undefined。
   // クイックコマンドとポート転送は、そのエンジンへ送る。パスを SFTP で開く操作は、このマシンから同じ行き先に
@@ -648,7 +648,7 @@ export function TerminalView({
                   "--ui-term-tint": String(tint ?? defaultTint),
                 } as CSSProperties
               : {}),
-            // 画面は、ステータス行に1行を譲る。大きさの見張りが合わせ直す。
+            // 画面は、ステータス行に1行を譲る。大きさの監視が合わせ直す。
             ...(statusLineHeight === null ? {} : { bottom: `${statusLineHeight}px` }),
           }}
           // 画面に置いた2本の指は、ページではなく、ターミナルの文字をつまむ（attachFontZoom）。

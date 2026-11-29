@@ -12,7 +12,7 @@ import (
 //
 // 解決器は何も実行しない。それが、評価に確認ダイアログを要らなくしている
 // 理由である。exec の結果に依存する設定は、値を推測するのではなく解決できないと
-// 返す。~/.ssh/config は基準のまま残るので、そのユーザーは端末から ssh で繋げる。
+// 返す。~/.ssh/config は基準のまま残るので、そのユーザーはターミナルから ssh で接続できる。
 var ErrMatchExec = errors.New("Match exec is not evaluated")
 
 // ErrMatchUnsupported は、まだ評価できない Match 属性を報告する。
@@ -60,7 +60,7 @@ func (context MatchContext) hostForMatch() string {
 // MatchApplies は、Match ブロックがこの文脈に適用されるかを報告する。
 //
 // すべての条件が真のときだけ適用される。OpenSSH は Match 行の属性を AND で
-// 繋ぐので、ひとつでも外れれば、そのブロックは何も寄与しない。
+// つなぐので、ひとつでも外れれば、そのブロックは何も寄与しない。
 func MatchApplies(criteria []config.Criterion, context MatchContext) (bool, error) {
 	if len(criteria) == 0 {
 		return false, nil

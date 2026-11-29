@@ -37,7 +37,7 @@ func (s *Service) TerminalVerbosity() int {
 	return s.globalTerminalSettings().Verbosity
 }
 
-// TerminalReconnects は、繋ぎ直しを何回まで試みるかを返す。
+// TerminalReconnects は、再接続を何回まで試みるかを返す。
 func (s *Service) TerminalReconnects() int {
 	reconnect := s.globalTerminalSettings().Reconnect
 	if reconnect == nil {

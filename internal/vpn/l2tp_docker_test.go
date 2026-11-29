@@ -109,7 +109,7 @@ func startL2TPIPsec(t *testing.T, manager *Manager, ctx context.Context, image, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// agent.sh のうち、IPsec の段が使う関数だけを持ち込む。L2TP の段とトンネルの見張りは
+	// agent.sh のうち、IPsec の段が使う関数だけを持ち込む。L2TP の段とトンネルの監視は
 	// 走らせない。
 	script := agentFunctions(t, "pause", "fail", "seconds_since_boot", "remaining_seconds",
 		"timeout_seconds", "wait_for_step", "resolve_first_ipv4", "start_shutdown_budget",

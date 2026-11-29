@@ -51,7 +51,7 @@ func productionGoFiles(t *testing.T, visit func(relative, contents string)) {
 }
 
 // TestWebPasswordsUseTheSharedControl は、表示切替やアクセシビリティが画面ごとに
-// 分岐しないよう、秘密入力の実装場所を PasswordField に限定する。
+// 分岐しないよう、シークレットの入力の実装場所を PasswordField に限定する。
 func TestWebPasswordsUseTheSharedControl(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "web", "src")
@@ -176,7 +176,7 @@ func TestOnlyOnePlaceAssemblesTheSSHDialer(t *testing.T) {
 // もう片方のオブジェクトを借りることはできない。縛れるのは「どのパッケージが
 // 開いてよいか」の方である。cmd/sshc が自分で開いていた頃、一覧と TUI は engine とは
 // 別の解決器を通っており、Match ブロックの下に書かれた HostName は画面に出なかった
-// 選んだ先と繋がる先が食い違っていた。
+// 選んだ先と接続する先が食い違っていた。
 func TestOnlyTheCompositionRootOpensTheWorkspace(t *testing.T) {
 	t.Parallel()
 	var found []string
@@ -192,10 +192,10 @@ func TestOnlyTheCompositionRootOpensTheWorkspace(t *testing.T) {
 	}
 }
 
-// TestEveryManagerInTheEngineIsSealed は、封をされないマネージャが生まれないよう
+// TestEveryManagerInTheEngineIsSealed は、暗号化しないマネージャが生まれないよう
 // 監視する。
 //
-// 封をされないマネージャがひとつでもあると、置き換えられたファイルの以前の
+// 暗号化しないマネージャがひとつでもあると、置き換えられたファイルの以前の
 // 内容が平文で残る。鍵 vault のマネージャがそうなっていた期間があり、その間、
 // パスフレーズの変更は以前の平文の秘密鍵をバックアップに残していた。
 func TestEveryManagerInTheEngineIsSealed(t *testing.T) {
@@ -230,7 +230,7 @@ func TestEveryManagerInTheEngineIsSealed(t *testing.T) {
 
 // persistenceLayer は、ディスクとネットワークの原始操作を持つパッケージである。
 //
-// トランザクション・ジャーナル・世代バックアップ・封・条件付き PUT。外向きの
+// トランザクション・ジャーナル・世代バックアップ・暗号化・条件付き PUT。外向きの
 // 応答がここの用語で組まれてはならない。永続化の都合で付けた名前を変えるだけで
 // HTTP の契約が動いてしまう。実際、storage の sentinel error は 5 つのハンドラから
 // 直接 errors.Is され、そのままレスポンスの code に対応していた。

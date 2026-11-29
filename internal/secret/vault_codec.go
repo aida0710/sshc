@@ -33,7 +33,7 @@ var (
 )
 
 // SchemaVersionError は、復号後に判明したvault documentのバージョンの違いである。schema番号は
-// 秘密ではなく、診断へ載せても認証情報やpassphraseを明かさない。
+// シークレットではなく、診断へ載せても認証情報やpassphraseを明かさない。
 type SchemaVersionError struct {
 	Found     int
 	Supported int
@@ -56,7 +56,7 @@ func (e *SchemaVersionError) Is(target error) bool {
 // document は平文であり、この形でこのパッケージの外へ出ることは決してない。
 //
 // 認証情報のマップが二つ、そして種別ごとに参照のマップがひとつ。ホストは alias で、
-// 鍵はワークスペース相対のパスでキー付けされる。名前の付いた秘密は、いくつの
+// 鍵はワークスペース相対のパスでキー付けされる。名前の付いたシークレットは、いくつの
 // subject が指していても一度だけ保存される。この形により、
 // 20 台のマシンが共有するパスワードを、一か所でローテーションできる。
 type document struct {
@@ -71,7 +71,7 @@ type document struct {
 	TOTPs                   map[string]string `json:"totps"`
 	TOTPHosts               map[string]string `json:"totpHosts"`
 	TOTPBindings            map[string]string `json:"totpBindings,omitempty"`
-	// VPNs は、VPN プロファイルの秘密である。名前はプロファイル名で、subject を
+	// VPNs は、VPN プロファイルのシークレットである。名前はプロファイル名で、subject を
 	// 持たない。host にも鍵にも割り当てないからである。
 	VPNs map[string]string `json:"vpns"`
 }
@@ -210,7 +210,7 @@ func (v *Vault) Rekey(passphrase string) (envelope.Key, error) {
 
 // SealBytes は、任意のバイト列をこの vault の鍵で暗号化する。
 //
-// 世代バックアップはこれで封じる。置き換えられるファイルの前の内容（暗号化していない
+// 世代バックアップはこれで暗号化する。置き換えられるファイルの前の内容（暗号化していない
 // 秘密鍵を含む）が、平文のまま控えに残らないようにするためである。
 func (v *Vault) SealBytes(plaintext []byte) ([]byte, error) {
 	return v.key.Seal(plaintext)

@@ -24,7 +24,7 @@ const (
 	vaultPassphrase = "a vpn profile test passphrase"
 )
 
-// recordedRoutes は、止めるよう頼まれた経路の名前を覚える。
+// recordedRoutes は、止めるよう頼まれたルートの名前を覚える。
 type recordedRoutes struct {
 	stopped []string
 	// onStop は、止めるよう頼まれた時点の様子を確かめる。nil なら何もしない。
@@ -98,7 +98,7 @@ func newFixtureWithoutVault(t *testing.T, fileSystem storage.FileSystem) fixture
 	transactions := storage.NewManager(workspace, time.Now, rand.Reader)
 	config := application.NewService(workspace, transactions)
 	vault := secret.NewService(workspace, transactions, time.Now)
-	// engine と同じく、巻き戻し用の控えを Vault の鍵で封じる。
+	// engine と同じく、巻き戻し用の控えを Vault の鍵で暗号化する。
 	transactions.Seal, transactions.Unseal = vault.SealBackup, vault.OpenBackup
 	routes := &recordedRoutes{}
 	return fixture{
@@ -128,7 +128,7 @@ func officeProfile() application.VPNProfile {
 	}
 }
 
-// sentSecrets は、Update へ送る秘密である。
+// sentSecrets は、Update へ送るシークレットである。
 func sentSecrets(secrets vpn.SecretsDocument) *vpn.SecretsDocument { return &secrets }
 
 func (f fixture) create(t *testing.T, profile application.VPNProfile, secrets vpn.SecretsDocument) {
@@ -164,10 +164,10 @@ func (f fixture) profileNames(t *testing.T) []string {
 	return names
 }
 
-// 作成は、同じ名前で Vault に残っていた秘密を引き継がない。
+// 作成は、同じ名前で Vault に残っていたシークレットを引き継がない。
 func TestCreatingAProfileDoesNotInheritALeftoverSecret(t *testing.T) {
 	f := newFixture(t)
-	// 同じ名前の秘密だけが Vault に残っている。
+	// 同じ名前のシークレットだけが Vault に残っている。
 	leftover := `{"openconnectPassword":"a password left behind"}`
 	if _, err := f.vault.WithVPNSecretsTransaction(secret.VPNSecretsMutation{
 		Kind: secret.VPNSecretsSet, Profile: "lab", Document: leftover,
@@ -184,7 +184,7 @@ func TestCreatingAProfileDoesNotInheritALeftoverSecret(t *testing.T) {
 	}
 }
 
-// 更新は、空の項目の秘密を保存済みのまま残す。
+// 更新は、空の項目のシークレットを保存済みのまま残す。
 func TestUpdatingSettingsKeepsTheStoredSecrets(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, officeProfile(), vpn.SecretsDocument{OpenConnectPassword: "a password"})
@@ -200,7 +200,7 @@ func TestUpdatingSettingsKeepsTheStoredSecrets(t *testing.T) {
 	}
 }
 
-// 方式を変えた更新は、前の方式の秘密を捨てる。
+// 方式を変えた更新は、前の方式のシークレットを捨てる。
 func TestChangingTheBackendDropsTheSecretsOfTheOldBackend(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, officeProfile(), vpn.SecretsDocument{OpenConnectPassword: "a password"})
@@ -214,7 +214,7 @@ func TestChangingTheBackendDropsTheSecretsOfTheOldBackend(t *testing.T) {
 	}
 }
 
-// 方式を変えたのに新しい方式の秘密が無ければ、何も変えずに断る。
+// 方式を変えたのに新しい方式のシークレットが無ければ、何も変えずに断る。
 func TestChangingTheBackendWithoutItsSecretChangesNothing(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, officeProfile(), vpn.SecretsDocument{OpenConnectPassword: "a password"})
@@ -274,7 +274,7 @@ func TestUpdatingWithoutAVaultIsRefusedAndChangesNothing(t *testing.T) {
 	}
 }
 
-// ロック中の削除と改名は断り、経路も止めず、設定も秘密も変えない。
+// ロック中の削除と改名は断り、ルートも止めず、設定もシークレットも変えない。
 func TestALockedVaultRefusesRemovalAndRenameWithoutStoppingTheRoute(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -301,7 +301,7 @@ func TestALockedVaultRefusesRemovalAndRenameWithoutStoppingTheRoute(t *testing.T
 	}
 }
 
-// 書き込みが失敗したら、設定も秘密も変わらない。
+// 書き込みが失敗したら、設定もシークレットも変わらない。
 func TestAFailedCommitChangesNeitherTheProfileNorItsSecrets(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -324,7 +324,7 @@ func TestAFailedCommitChangesNeitherTheProfileNorItsSecrets(t *testing.T) {
 	}
 }
 
-// 改名の検査で断る場合は、使っている経路を止めない。
+// 改名の検査で断る場合は、使っているルートを止めない。
 func TestARefusedRenameDoesNotStopTheRoute(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -366,10 +366,10 @@ func TestRenamingToTheSameNameDoesNothing(t *testing.T) {
 	}
 }
 
-// 経路を止めるのは、設定を書いたあとである。
+// ルートを止めるのは、設定を書いたあとである。
 //
-// 先に止めると、止めてから書くまでのあいだに、Terminal の再接続が古い設定で経路を
-// 起こし直す。
+// 先に止めると、止めてから書くまでのあいだに、Terminal の再接続が古い設定でルートを
+// 起動し直す。
 func TestTheRouteIsStoppedOnlyAfterTheProfileIsGone(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -390,7 +390,7 @@ func TestTheRouteIsStoppedOnlyAfterTheProfileIsGone(t *testing.T) {
 	}
 }
 
-// 設定を書いたあとで経路を止められなくても、削除は成功にする。
+// 設定を書いたあとでルートを止められなくても、削除は成功にする。
 //
 // Docker が止まっていればコンテナも止まっている。書いた設定を失敗として見せると、
 // 利用者は消えたプロファイルをもう一度消そうとする。
@@ -407,7 +407,7 @@ func TestRemovingSucceedsEvenWhenTheRouteCannotBeStopped(t *testing.T) {
 	}
 }
 
-// 改名は、設定・秘密・接続の紐付けを一緒に移し、古い名前の経路を止める。
+// 改名は、設定・シークレット・接続の紐付けを一緒に移し、古い名前のルートを止める。
 func TestRenamingStopsTheRouteAndMovesEverythingTogether(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -454,7 +454,7 @@ func TestANameWithSpacesAndJapaneseKeepsItsSecretsAndBindings(t *testing.T) {
 	}
 }
 
-// 削除は、設定・紐付け・秘密を一緒に消し、経路を止める。
+// 削除は、設定・紐付け・シークレットを一緒に消し、ルートを止める。
 func TestRemovingStopsTheRouteAndForgetsEverything(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())

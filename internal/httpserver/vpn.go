@@ -14,22 +14,22 @@ import (
 	"sshc/internal/vpnprofile"
 )
 
-// VPN 経路の設定と、いまの状態を扱う。
+// VPN ルートの設定と、いまの状態を扱う。
 //
-// 秘密は、一覧と保存の応答には現れない。保存のときに受け取って Vault へ渡し、取り出すのは
+// シークレットは、一覧と保存の応答には現れない。保存のときに受け取って Vault へ渡し、取り出すのは
 // 確認のトークンを添えた RevealSecrets だけにする。
 
-// VPNHandlers は、プロファイルの保存と、経路の起動・切断を提供する。
+// VPNHandlers は、プロファイルの保存と、ルートの起動・切断を提供する。
 //
-// プロファイルの手順（設定と秘密をまとめて書く、経路を止めてから改名する）は
+// プロファイルの手順（設定とシークレットをまとめて書く、ルートを止めてから改名する）は
 // vpnprofile.Service が持つ。ここは入力の検査と応答への変換だけをする。
 type VPNHandlers struct {
 	// Config は、一覧と接続の紐付けを読み書きする。
 	Config   *application.Service
 	Profiles *vpnprofile.Service
-	// VPNRoutes は、VPN 経路の起動・切断と状態を扱う。HTTP のルートではない。
+	// VPNRoutes は、VPN ルートの起動・切断と状態を扱う。HTTP のルートではない。
 	VPNRoutes *vpn.Manager
-	// Actions は、秘密を取り出す確認のトークンを消費する。
+	// Actions は、シークレットを取り出す確認のトークンを消費する。
 	Actions ActionHandlers
 }
 
@@ -60,8 +60,8 @@ func profileNamed(handle func(c *echo.Context, name string) error) echo.HandlerF
 
 // Overview は、保存済みのプロファイルと、それぞれのいまの状態を返す。
 //
-// waitForRoutes=false なら、経路の状態を docker から読むのを待たない。まだ確かめて
-// いなければ checking を付けて返す。画面は、プロファイルの一覧を先に見せ、経路の
+// waitForRoutes=false なら、ルートの状態を docker から読むのを待たない。まだ確かめて
+// いなければ checking を付けて返す。画面は、プロファイルの一覧を先に見せ、ルートの
 // 状態はあとから読み直して埋める。
 func (h VPNHandlers) Overview(c *echo.Context) error {
 	wait := true
@@ -75,9 +75,9 @@ func (h VPNHandlers) Overview(c *echo.Context) error {
 	return h.overview(c, wait)
 }
 
-// CreateProfile は、新しいプロファイルを秘密と一緒に作る。同じ名前があれば断る。
+// CreateProfile は、新しいプロファイルをシークレットと一緒に作る。同じ名前があれば断る。
 //
-// 秘密は応答に現れない。
+// シークレットは応答に現れない。
 func (h VPNHandlers) CreateProfile(c *echo.Context) error {
 	var request VPNProfileRequest
 	if err := decodeJSON(c, &request); err != nil {
@@ -95,8 +95,8 @@ func (h VPNHandlers) CreateProfile(c *echo.Context) error {
 
 // UpdateProfile は、保存済みのプロファイルを置き換える。名前が無ければ断る。
 //
-// 秘密は省略でき、送られた項目だけが保存済みのものに重なる。設定だけを直すときに、
-// 秘密を入れ直させない。
+// シークレットは省略でき、送られた項目だけが保存済みのものに重なる。設定だけを直すときに、
+// シークレットを入れ直させない。
 func (h VPNHandlers) UpdateProfile(c *echo.Context, name string) error {
 	var request VPNProfileRequest
 	if err := decodeJSON(c, &request); err != nil {
@@ -111,8 +111,8 @@ func (h VPNHandlers) UpdateProfile(c *echo.Context, name string) error {
 	return h.respond(c)
 }
 
-// DeleteProfile は、プロファイルと、それを指している紐付けと、秘密を消す。
-// 動いている経路は止める。
+// DeleteProfile は、プロファイルと、それを指している紐付けと、シークレットを消す。
+// 動いているルートは止める。
 func (h VPNHandlers) DeleteProfile(c *echo.Context, name string) error {
 	if err := h.Profiles.Remove(c.Request().Context(), name); err != nil {
 		return vpnProblem(c, err)
@@ -120,7 +120,7 @@ func (h VPNHandlers) DeleteProfile(c *echo.Context, name string) error {
 	return h.respond(c)
 }
 
-// RenameProfile は、プロファイルの名前を変える。設定・秘密・接続の紐付けが
+// RenameProfile は、プロファイルの名前を変える。設定・シークレット・接続の紐付けが
 // 一緒に移る。
 func (h VPNHandlers) RenameProfile(c *echo.Context, name string) error {
 	var request VPNRenameRequest
@@ -133,7 +133,7 @@ func (h VPNHandlers) RenameProfile(c *echo.Context, name string) error {
 	return h.respond(c)
 }
 
-// RevealSecrets は、保存済みの秘密を返す。画面は、編集を開いたときにこれをフォームへ入れる。
+// RevealSecrets は、保存済みのシークレットを返す。画面は、編集を開いたときにこれをフォームへ入れる。
 //
 // 確認のトークン（kind は vpn_profile.reveal、target はプロファイルの名前）が要る。Vault が
 // ロック中なら、ほかの取り出しと同じく vault_locked で断る。
@@ -149,7 +149,7 @@ func (h VPNHandlers) RevealSecrets(c *echo.Context, name string) error {
 	return c.JSON(http.StatusOK, secrets)
 }
 
-// addVPNActions は、VPN の秘密を取り出す確認を、いま保存されている秘密に結び付ける。
+// addVPNActions は、VPN のシークレットを取り出す確認を、いま保存されているシークレットに結び付ける。
 func addVPNActions(registry actionRegistry, profiles *vpnprofile.Service) {
 	registry[session.ActionRevealVPNSecrets] = actionKind{
 		evidence: func(_ context.Context, name string) (string, error) { return profiles.SecretsEvidence(name) },
@@ -157,9 +157,9 @@ func addVPNActions(registry actionRegistry, profiles *vpnprofile.Service) {
 	}
 }
 
-// Logs は、engine がその経路を用意した記録とコンテナの直近の出力を、秘密を伏せて返す。
+// Logs は、engine がそのルートを用意した記録とコンテナの直近の出力を、シークレットを伏せて返す。
 //
-// 繋がらないときに最初に見る場所である。利用者に docker を直接叩かせない。
+// 接続できないときに最初に見る場所である。利用者に docker を直接叩かせない。
 func (h VPNHandlers) Logs(c *echo.Context, name string) error {
 	secrets, err := h.Profiles.LogRedactions(name)
 	if err != nil {
@@ -172,7 +172,7 @@ func (h VPNHandlers) Logs(c *echo.Context, name string) error {
 	return c.JSON(http.StatusOK, VPNLogs{Lines: lines})
 }
 
-// StartRoute は、プロファイルの経路を用意する。
+// StartRoute は、プロファイルのルートを用意する。
 func (h VPNHandlers) StartRoute(c *echo.Context, name string) error {
 	if err := h.VPNRoutes.Start(c.Request().Context(), name, h.Profiles.RouteSource(name)); err != nil {
 		return vpnProblem(c, err)
@@ -180,8 +180,8 @@ func (h VPNHandlers) StartRoute(c *echo.Context, name string) error {
 	return h.respond(c)
 }
 
-// DisconnectRoute は、利用者の求めで経路を切断する。切断で切れた接続は、自動再接続では
-// 経路を起動し直さない。
+// DisconnectRoute は、利用者の求めでルートを切断する。切断で切れた接続は、自動再接続では
+// ルートを起動し直さない。
 func (h VPNHandlers) DisconnectRoute(c *echo.Context, name string) error {
 	if err := h.VPNRoutes.Disconnect(c.Request().Context(), name); err != nil {
 		return vpnProblem(c, err)
@@ -208,7 +208,7 @@ func (h VPNHandlers) respond(c *echo.Context) error {
 }
 
 // overview は、いまの一覧と状態を返す。waitForRoutes が false なら、docker から
-// 経路の状態を読むのを待たず、まだ確かめていなければ checking を付ける。
+// ルートの状態を読むのを待たず、まだ確かめていなければ checking を付ける。
 func (h VPNHandlers) overview(c *echo.Context, waitForRoutes bool) error {
 	profiles, err := h.Config.VPNProfiles()
 	if err != nil {
@@ -251,7 +251,7 @@ func (h VPNHandlers) overview(c *echo.Context, waitForRoutes bool) error {
 	return c.JSON(http.StatusOK, response)
 }
 
-// unavailableReason は、VPN 経路を使えない理由の語を返す。画面と CLI はこれを訳して
+// unavailableReason は、VPN ルートを使えない理由の語を返す。画面と CLI はこれを訳して
 // 見せる。Detail の生の文は、訳せない理由を調べるためだけに添える。
 func unavailableReason(err error) VPNUnavailable {
 	if errors.Is(err, vpn.ErrDockerMissing) {

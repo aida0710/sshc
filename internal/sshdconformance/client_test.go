@@ -233,7 +233,7 @@ func TestRunRefusesAHostThatIsNotInKnownHosts(t *testing.T) {
 }
 
 // TestOpenAsksForThePasswordAndRunsAShell は、パスワード入力から PTY 上の
-// シェル実行までの対話経路を検証する。
+// シェル実行までの対話の流れを検証する。
 func TestOpenAsksForThePasswordAndRunsAShell(t *testing.T) {
 	remote := integrationServer(t)
 	if remote.password == "" {
@@ -306,7 +306,7 @@ func TestOpenPTYAllowsProgramsToEnterRawMode(t *testing.T) {
 }
 
 // Local Forwardのlistener、SSH direct-tcpip channel、container network、転送先を
-// 一続きで検証する。転送先OpenSSHのbannerまで届けば、往復の経路が通っている。
+// 一続きで検証する。転送先OpenSSHのbannerまで届けば、往復とも通っている。
 func TestLocalForwardCarriesTrafficThroughRealOpenSSH(t *testing.T) {
 	remote := integrationServer(t)
 	destination := forwardDestination(t)

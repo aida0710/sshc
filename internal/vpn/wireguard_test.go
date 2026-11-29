@@ -138,7 +138,7 @@ func TestShownLogsHideTheWireGuardKeys(t *testing.T) {
 	}
 }
 
-// 接続先が、どの Peer の AllowedIPs にも無ければ、connect は理由を返して繋ぎに行かない。
+// 接続先が、どの Peer の AllowedIPs にも無ければ、connect は理由を返して接続しに行かない。
 func TestATargetOutsideTheAllowedIPsIsRefusedByTheContainer(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the container backend requires a POSIX shell")

@@ -21,7 +21,7 @@ import (
 	"sshc/internal/validate"
 )
 
-// StreamPath は、ブラウザが端末の生 I/O を運ぶ場所である。
+// StreamPath は、ブラウザがターミナルの生 I/O を運ぶ場所である。
 //
 // これは意図的に /api/ の下に置かれていない。ブラウザは WebSocket の
 // ハンドシェイクにカスタムヘッダを付けられない。Security ミドルウェアは
@@ -58,7 +58,7 @@ type TerminalHandlers struct {
 	// launchd から起こせば `/` になる。利用者はそのどれも選んでいない。
 	//
 	// 関数なのは、設定が動いている最中に変わるからである。起動時に一度だけ
-	// 読むと、変えたユーザーは次に端末を開いても前の場所に立つ。nil ならこの
+	// 読むと、変えたユーザーは次にターミナルを開いても前の場所に立つ。nil ならこの
 	// プロセスの作業ディレクトリを継ぐ。
 	StartDirectory func() string
 	// ExpectedOrigin は、アップグレードで完全一致を求める値である。
@@ -76,7 +76,7 @@ type TerminalHandlers struct {
 	// コマンドは変数（シークレットを含む）を展開したもので、認証とリモートシェルの
 	// 起動が済んでから送る。送らない理由の案内も、同じ時点でターミナルへ書く。
 	Startup func(alias string) terminalopen.StartupSnippet
-	// ResolveTarget は、alias をこのエンジンの SSH の設定で解決する。繋ぎには行かない。
+	// ResolveTarget は、alias をこのエンジンの SSH の設定で解決する。接続はしない。
 	// nil なら行き先の受け口は alias_unresolvable で断る。
 	ResolveTarget func(alias string) (sshclient.Target, error)
 	// TypedPasswords は、ターミナルで打ったパスワードを保存するかの答えを受け取る。
@@ -376,7 +376,7 @@ func (h TerminalHandlers) Open(c *echo.Context) error {
 
 	ticket, err := h.Tickets.Issue(session.ID(), 0)
 	if err != nil {
-		// チケットを出せなければ誰も繋げない。開いたものは閉じる。
+		// チケットを出せなければ誰も接続できない。開いたものは閉じる。
 		_ = h.Registry.Close(session.ID())
 		return unexpectedProblem(c, "terminal_start_failed", err)
 	}
@@ -508,7 +508,7 @@ func (h TerminalHandlers) startProblem(c *echo.Context, err error) error {
 	return unexpectedProblem(c, "terminal_start_failed", err)
 }
 
-// Ticket は、すでに開いているセッションへ繋ぎ直すためのチケットを出す。
+// Ticket は、すでに開いているセッションへ接続し直すためのチケットを出す。
 //
 // チケットは単回使用のため、ページを再読み込みしたクライアントへ新しい値を発行する。
 // PTY は engine 内で継続しており、新しいチケットで再接続できる。
@@ -547,7 +547,7 @@ func terminalStreamCursor(c *echo.Context) (uint64, bool) {
 }
 
 // Reconnect は終了済みSSHセッションを、同じID、pane、scrollbackを保って
-// 新しいshellとして開き直す。host keyと認証は保存済みのOpen経路で再検査する。
+// 新しいshellとして開き直す。host keyと認証は保存済みのOpenの処理で再検査する。
 func (h TerminalHandlers) Reconnect(c *echo.Context) error {
 	id, ok := sessionIDParam(c)
 	if !ok {

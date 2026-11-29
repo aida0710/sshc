@@ -79,7 +79,7 @@ func sftpProblem(c *echo.Context, err error) error {
 	case errors.Is(err, sshcSFTP.ErrTraversalLimit):
 		return problem(c, http.StatusRequestEntityTooLarge, "sftp_traversal_limit")
 	}
-	// VPN の経路を用意できなかった理由は、VPN の語のまま返す。画面は VPN 画面と
+	// VPN のルートを用意できなかった理由は、VPN の語のまま返す。画面は VPN 画面と
 	// 同じ言い方で見せる。
 	if refusal, known := vpnrefusal.Of(err); known {
 		return problemWith(c, http.StatusBadGateway, problemPayload{

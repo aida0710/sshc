@@ -113,7 +113,7 @@ func TestInfoJSONUsesTheConnectionTargetWithoutAnEngine(t *testing.T) {
 	}
 }
 
-// どのVPN経路を通るかは、接続する前に読めなければ意味がない。
+// どのVPNルートを通るかは、接続する前に読めなければ意味がない。
 func TestInfoNamesTheVPNRouteTheConnectionTakes(t *testing.T) {
 	home := writeInfoFixture(t)
 	var stdout, stderr strings.Builder

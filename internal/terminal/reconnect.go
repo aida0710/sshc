@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// 落ちた SSH の輸送を自動で繋ぎ直す処理と、終了したセッションを利用者の操作で
-// 同じ ID のまま繋ぎ直す処理を扱う。
+// 落ちた SSH の輸送を自動で接続し直す処理と、終了したセッションを利用者の操作で
+// 同じ ID のまま接続し直す処理を扱う。
 
 // MaxReconnects は、自動再接続を試す回数の既定値で、設定で選べる最大の回数でもある。
 const MaxReconnects = 5
@@ -105,7 +105,7 @@ func (s *Session) stopReconnecting() {
 	}
 }
 
-// reconnect は、落ちた輸送を繋ぎ直せたなら真を返す。
+// reconnect は、落ちた輸送を接続し直せたなら真を返す。
 func (s *Session) reconnect(info ExitInfo, connectionErr error, now func() time.Time) bool {
 	lostToNetworkChange := s.takeTransportCheckPending() && connectionErr == nil
 	// Dialer.Open はハンドシェイク前に Process を返す。したがって終了コードが通常の
@@ -124,7 +124,7 @@ func (s *Session) reconnect(info ExitInfo, connectionErr error, now func() time.
 		s.mutex.Lock()
 		s.reconnection.noNetwork, s.reconnection.networkWaitAnnounced = false, false
 		if lostToNetworkChange {
-			// 回線が変わって切れたのは新しい切断である。機内モードから戻ると、モバイル回線で繋ぎ直した
+			// 回線が変わって切れたのは新しい切断である。機内モードから戻ると、モバイル回線で接続し直した
 			// 数秒後に Wi-Fi へ替わって切れる。その回数を持ち越すと、上限が1回の設定ではここで止まる。
 			s.reconnection.attempts = 0
 		}

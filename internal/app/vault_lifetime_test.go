@@ -63,7 +63,7 @@ func TestTheEngineRestoresTheConfiguredVaultClock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// 設定の保存は、前の内容の控えを Vault の鍵で封じるので、Vault が要る。
+			// 設定の保存は、前の内容の控えを Vault の鍵で暗号化するので、Vault が要る。
 			if err := first.vault.Initialise(""); err != nil {
 				t.Fatal(err)
 			}

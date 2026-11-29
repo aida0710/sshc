@@ -13,7 +13,7 @@ import (
 	"sshc/internal/vpn"
 )
 
-// recordingDialer は、ダイヤルしようとした宛先を控え、どこへも繋がない。
+// recordingDialer は、ダイヤルしようとした宛先を控え、どこへも接続しない。
 type recordingDialer struct{ dialled []string }
 
 func (d *recordingDialer) DialContext(_ context.Context, _, address string) (net.Conn, error) {
@@ -36,7 +36,7 @@ func TestTheEngineReachabilityCheckDoesNotDialAConnectionWithAVPN(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// engine は metadata の巻き戻し用の控えを Vault の鍵で封じるので、紐付けを書くには
+	// engine は metadata の巻き戻し用の控えを Vault の鍵で暗号化するので、紐付けを書くには
 	// Vault が要る。
 	if err := services.vault.Initialise("reachability test passphrase"); err != nil {
 		t.Fatal(err)

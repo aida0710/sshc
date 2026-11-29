@@ -37,7 +37,7 @@ func newService(t *testing.T) (*secret.Service, string) {
 }
 
 // newSealedService は、本番の配線（internal/app/services.go）と同じく、世代バックアップを
-// vault の鍵で封をする Service を組む。封をしないマネージャで作ったバックアップは
+// vault の鍵で暗号化する Service を組む。暗号化しないマネージャで作ったバックアップは
 // 本番に無い形になり、マスターパスワードの変更などを本番と違う入力で確かめてしまう。
 func newSealedService(workspace *storage.Workspace, now func() time.Time) (*secret.Service, *storage.Manager) {
 	manager := storage.NewManager(workspace, time.Now, rand.Reader)

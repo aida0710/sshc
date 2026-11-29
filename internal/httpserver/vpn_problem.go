@@ -19,8 +19,8 @@ var vpnRefusalStatus = map[string]int{
 
 // vpnProblem は、VPN の拒否を画面と CLI が扱える応答へ直す。
 //
-// 項目の誤りには `field`・`reason`・`limit` を、経路を用意できなかったときには
-// `reason` を添える。どれも Go が決めた語だけで、利用者の入力や秘密、ログの
+// 項目の誤りには `field`・`reason`・`limit` を、ルートを用意できなかったときには
+// `reason` を添える。どれも Go が決めた語だけで、利用者の入力やシークレット、ログの
 // 断片は載せない。
 func vpnProblem(c *echo.Context, err error) error {
 	refusal, known := vpnrefusal.Of(err)

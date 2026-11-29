@@ -140,7 +140,7 @@ func (c *Conn) Write(b []byte) (int, error) {
 // CloseWrite は、送る側が終わったことをプログラムへ伝える。
 func (c *Conn) CloseWrite() error { return c.writer.Close() }
 
-// translate は、締め切りで畳んだことを「閉じた」ではなく「間に合わなかった」
+// translate は、締め切りで切断したことを「閉じた」ではなく「間に合わなかった」
 // として返す。
 //
 // 相手側の終了とローカルの締め切りを区別し、後者は deadline error として返す。
@@ -160,7 +160,7 @@ func (c *Conn) translate(err error, reading bool) error {
 	return err
 }
 
-// Close は接続を畳み、プログラムを終わらせる。
+// Close は接続を切断し、プログラムを終わらせる。
 func (c *Conn) Close() error {
 	c.closeOnce.Do(func() {
 		c.mutex.Lock()
@@ -264,7 +264,7 @@ func (c *Conn) rearm(timer *time.Timer, t time.Time, fire func()) *time.Timer {
 
 // Addr は、この接続の相手を名指す。
 //
-// IP もポートも無い。相手はプログラムであり、どこへ繋がるかを知っているのは
+// IP もポートも無い。相手はプログラムであり、どこへ接続するかを知っているのは
 // そのプログラムだけである。表記をそのまま見せるのが、一番正確な結果である。
 type Addr struct{ Name string }
 

@@ -66,7 +66,7 @@ export function TerminalScreen({
   splitView: SplitViewController;
   settings: TerminalSettings;
   hostAppearance: Map<string, TerminalAppearance>;
-  // hostVPN は、alias ごとに通るVPN経路の名前である。
+  // hostVPN は、alias ごとに通るVPNルートの名前である。
   hostVPN: Map<string, string>;
   // hostSettingsRead は、hostAppearance と hostVPN が、今の実行先の SSH の設定から読んだものかどうか。
   // 実行先を替えた直後は、読み終えるまで空である。

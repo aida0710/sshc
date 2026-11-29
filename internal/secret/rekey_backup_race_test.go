@@ -21,7 +21,7 @@ func TestABackupWrittenWhileTheNewKeyIsDerivedIsReSealedWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 通常の commit が workspace のロックを持ち、バックアップを封じる直前まで進んだことを知らせる。
+	// 通常の commit が workspace のロックを持ち、バックアップを暗号化する直前まで進んだことを知らせる。
 	sealing := make(chan struct{})
 	var signalSealing sync.Once
 	manager.Seal = func(plaintext []byte) ([]byte, error) {
@@ -45,7 +45,7 @@ func TestABackupWrittenWhileTheNewKeyIsDerivedIsReSealedWithIt(t *testing.T) {
 				})
 				committed <- err
 			}()
-			// Commit がバックアップを封じる前に終わったら（失敗した、封じるバックアップが
+			// Commit がバックアップを暗号化する前に終わったら（失敗した、暗号化するバックアップが
 			// なかった）、ここで待ち続けずに先へ進め、あとで前提が崩れたとして落とす。
 			select {
 			case <-sealing:

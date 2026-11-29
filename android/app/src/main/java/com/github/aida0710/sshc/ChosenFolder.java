@@ -25,7 +25,7 @@ import java.util.Map;
 final class ChosenFolder {
     /** ファイルの中身を渡す URL のパス。engine には届かず、WebView の shouldInterceptRequest が答える。 */
     static final String PATH_PREFIX = "/__sshc-android-folder/";
-    // 一覧にするファイルの数と深さの上限。選んだフォルダが大きすぎても端末を止めない。
+    // 一覧にするファイルの数と深さの上限。選んだフォルダが大きすぎてもデバイスを止めない。
     // 転送キューは一度に 200 件までなので、それを超えた分は Web 画面がまとめて断る。
     static final int MAX_FILES = 10000;
     static final int MAX_DEPTH = 64;

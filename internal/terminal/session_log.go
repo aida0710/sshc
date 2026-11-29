@@ -16,7 +16,7 @@ type OutputLog interface {
 	Resize(size Size)
 	// Note は、セッションに何かが起きた時刻を伝える行を書く。
 	Note(text string)
-	// Hide は、これからログが書くものに、秘密の値を出さないようにする。
+	// Hide は、これからログが書くものに、シークレットの値を出さないようにする。
 	Hide(secrets []string)
 	// Close は、残りを書いてログを閉じる。
 	Close()
@@ -124,7 +124,7 @@ func (s *Session) endLogOfProcess(connected bool) {
 	}
 }
 
-// hideInLog は、sshc がシェルに打ち込む秘密の値を、セッションのログに出さないようにする。シェルは打ち込まれた
+// hideInLog は、sshc がシェルに打ち込むシークレットの値を、セッションのログに出さないようにする。シェルは打ち込まれた
 // ものを映すことがある。
 func (s *Session) hideInLog(secrets []string) {
 	s.mutex.Lock()
@@ -135,7 +135,7 @@ func (s *Session) hideInLog(secrets []string) {
 	}
 }
 
-// HideInLog は、秘密の値をセッションのログに出さないようにする。ターミナルに打ち込むコマンド（秘密の変数を
+// HideInLog は、シークレットの値をセッションのログに出さないようにする。ターミナルに打ち込むコマンド（シークレット変数を
 // 持つクイックコマンド）は、シェルが映す。
 func (s *Session) HideInLog(secrets []string) { s.hideInLog(secrets) }
 

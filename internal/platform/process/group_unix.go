@@ -99,8 +99,8 @@ func signalGroup(leader int, signal syscall.Signal) error {
 // KillSessionOnCancel は、KillGroupOnCancel と同じく ctx が終わったときに子プロセスごと
 // 止めるが、command を新しいプロセスグループではなく新しい session の先頭にする。
 //
-// 呼び出し元の制御端末を継がせないためである。前面や tmux で動く engine の端末を継いだ
-// 対話シェルは、job control のために端末を取りに行き、背景のプロセスグループとして
+// 呼び出し元の制御ターミナルを継がせないためである。前面や tmux で動く engine のターミナルを継いだ
+// 対話シェルは、job control のためにターミナルを取りに行き、背景のプロセスグループとして
 // SIGTTOU・SIGTTIN で止まる。session の先頭はプロセスグループの先頭でもあるので、
 // グループごと止める Cancel はそのまま効く。
 func KillSessionOnCancel(command *exec.Cmd, waitDelay time.Duration) {

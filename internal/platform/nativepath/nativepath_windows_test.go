@@ -82,7 +82,7 @@ func TestWindowsUNCCaseAliasesAreTheSameShare(t *testing.T) {
 
 // Identity と Contains は同じ正規化規則を使用する必要がある。
 //
-// 割れる向き次第では、別のファイルが同じ鍵に畳まれ、二つ目の Include が
+// 割れる向き次第では、別のファイルが同じ鍵にまとめられ、二つ目の Include が
 // 一度も読まれないまま消える。
 func TestWindowsIdentityAgreesWithContainmentFolding(t *testing.T) {
 	root := `C:\Users\A\.ssh`
@@ -105,7 +105,7 @@ func TestWindowsIdentityAgreesWithContainmentFolding(t *testing.T) {
 	}
 }
 
-// 別のファイルが同じ鍵に畳まれないことを、はっきり表明する。
+// 別のファイルが同じ鍵にまとめられないことを、はっきり表明する。
 func TestWindowsIdentitySeparatesDistinctFiles(t *testing.T) {
 	root := `C:\Users\A\.ssh`
 	if Identity(root+`\alpha`) == Identity(root+`\beta`) {

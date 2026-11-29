@@ -41,7 +41,7 @@ type engineProblem struct {
 	Retryable      bool
 	OutcomeUnknown bool
 	// Field・Reason・Limit は、engine が決まった語で返す、断った項目と理由である。
-	// 利用者の入力や秘密は含まない。
+	// 利用者の入力やシークレットは含まない。
 	Field  string
 	Reason string
 	Limit  int
@@ -74,7 +74,7 @@ type engineAPI struct {
 
 // fetchEngineStatus は、handoff が示す engine に path（/cli/status または
 // /cli/vault/status）で状態を尋ね、応答が handoff と同じ engine のものであることを
-// 確かめてから返す。status、vault、connect、service の全経路がここを通る。
+// 確かめてから返す。status、vault、connect、service のどの処理もここを通る。
 func fetchEngineStatus(ctx context.Context, client *http.Client, found handoff.Handoff, path string) (handoff.EngineStatus, error) {
 	var wire handoff.EngineStatusWire
 	err := newHandoffEndpoint(found, client).exchange(ctx,
@@ -416,7 +416,7 @@ func readAndCloseEngineResponse(response *http.Response) ([]byte, error) {
 }
 
 // readAndCloseBounded は本文を limit まで読んで閉じる。超過も読めない本文も呼び出し側の
-// 固定 error で返し、読み込んだ bytes は失敗経路で消す。
+// 固定 error で返し、読み込んだ bytes は失敗したときに消す。
 func readAndCloseBounded(response *http.Response, limit int, invalid, tooLarge error) ([]byte, error) {
 	if response == nil || response.Body == nil {
 		return nil, invalid

@@ -38,7 +38,7 @@ func (m *Manager) ReadBackup(path string) ([]byte, error) {
 		return contents, nil
 	}
 	plaintext, err := m.Unseal(contents)
-	// 暗号化された側も同じ秘密の写しである。開いたあとまで抱えない。
+	// 暗号化された側も同じシークレットの写しである。開いたあとまで抱えない。
 	clear(contents)
 	return plaintext, err
 }

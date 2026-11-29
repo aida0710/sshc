@@ -15,7 +15,7 @@ import (
 	"sshc/internal/vpnrefusal"
 )
 
-// VPN 経路は engine が持つ。この CLI は入力を集めて engine へ渡し、返ってきた
+// VPN ルートは engine が持つ。この CLI は入力を集めて engine へ渡し、返ってきた
 // 状態を出すだけである。コンテナも Vault も自分では触らない。
 
 func runVPN(ctx context.Context, called vpnInvocation, environment commandEnvironment) int {
@@ -75,7 +75,7 @@ func runVPN(ctx context.Context, called vpnInvocation, environment commandEnviro
 			return finishVPNFailure(called, err, environment)
 		}
 	case vpnUp:
-		// 経路が立つまで待つあいだ、何も出ないと止まって見える。初回はイメージの
+		// ルートが起動するまで待つあいだ、何も出ないと止まって見える。初回はイメージの
 		// 用意だけで分単位になる。
 		if !called.JSON {
 			fmt.Fprintf(stderr, "Connecting to the VPN \"%s\". The first time, building the container image "+
@@ -83,7 +83,7 @@ func runVPN(ctx context.Context, called vpnInvocation, environment commandEnviro
 		}
 		if err := engine.sendJSON(ctx, http.MethodPost, vpnRoutePath(called.Name), nil, &overview); err != nil {
 			code := finishVPNFailure(called, err, environment)
-			// ログに理由が残るのは、コンテナが経路を用意できなかったときだけである。
+			// ログに理由が残るのは、コンテナがルートを用意できなかったときだけである。
 			var problem engineProblem
 			if !called.JSON && errors.As(err, &problem) && vpnrefusal.HasLogs(problem.Code) {
 				fmt.Fprintln(stderr, vpnLogsHint(called.Name))
@@ -138,7 +138,7 @@ func vpnProfilePath(name string) string {
 	return vpnProfilesPath + "/" + url.PathEscape(name)
 }
 
-// vpnRoutePath は、プロファイルの経路の場所である。POST で起動し、DELETE で切断する。
+// vpnRoutePath は、プロファイルのルートの場所である。POST で起動し、DELETE で切断する。
 func vpnRoutePath(name string) string {
 	return vpnProfilePath(name) + "/route"
 }
@@ -187,7 +187,7 @@ func writeVPNOverview(out io.Writer, overview httpserver.VPNOverview) {
 	writeAlignedRows(out, rows)
 }
 
-// vpnPhaseWord は、経路を用意している段階を状態の欄の語に直す。知らない段階は語のまま返す。
+// vpnPhaseWord は、ルートを用意している段階を状態の欄の語に直す。知らない段階は語のまま返す。
 func vpnPhaseWord(phase vpn.StartPhase) string {
 	switch phase {
 	case vpn.PhaseImage:

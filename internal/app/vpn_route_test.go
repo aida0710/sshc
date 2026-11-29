@@ -12,7 +12,7 @@ import (
 	"sshc/internal/vpnrefusal"
 )
 
-// missingProfiles は、どの名前のプロファイルも無いと答える設定である。経路の起動は、
+// missingProfiles は、どの名前のプロファイルも無いと答える設定である。ルートの起動は、
 // 設定を読んだところで断られるので、ほかの操作は呼ばれない。
 type missingProfiles struct{ vpnprofile.Configuration }
 
@@ -20,7 +20,7 @@ func (missingProfiles) StoredVPNProfile(string) (application.VPNProfile, error) 
 	return application.VPNProfile{}, application.ErrUnknownVPNProfile
 }
 
-// 経路を断った理由は、Terminal の接続ログに出す文にし、元の失敗も辿れるようにする。
+// ルートを断った理由は、Terminal の接続ログに出す文にし、元の失敗も辿れるようにする。
 func TestARefusedRouteIsExplainedInTheConnectionLog(t *testing.T) {
 	route := vpnRoute(vpnprofile.New(vpnprofile.Dependencies{Configuration: missingProfiles{}}),
 		vpn.New(t.TempDir(), 1000, nil))

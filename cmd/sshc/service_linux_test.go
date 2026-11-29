@@ -306,7 +306,7 @@ func TestLinuxServiceInstallFailsWhenTheEngineNeverBecomesReady(t *testing.T) {
 }
 
 func TestServiceReadinessRequiresTheSystemdPIDAndStatusAPI(t *testing.T) {
-	// engineTestServer は testHandoff の秘密で challenge に答える。handoff の PID は 4242 である。
+	// engineTestServer は testHandoff のシークレットで challenge に答える。handoff の PID は 4242 である。
 	secret := testHandoff("").Secret
 	server := engineTestServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Header.Get(handoff.HeaderName) != secret {

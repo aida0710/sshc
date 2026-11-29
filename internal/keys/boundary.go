@@ -24,7 +24,7 @@ var (
 
 // IsExternalChange は、読んだときと書くときで中身が変わっていたことを報告する。
 //
-// 誰が変えたのかは分からない。別の端末かもしれず、手で開いたエディタかも
+// 誰が変えたのかは分からない。別のターミナルかもしれず、手で開いたエディタかも
 // しれない。分かるのは、いま書けばユーザーの変更を踏むということだけである。
 func IsExternalChange(err error) bool {
 	var conflict *storage.ConflictError

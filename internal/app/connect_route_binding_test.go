@@ -13,7 +13,7 @@ import (
 	"sshc/internal/secret/secrettest"
 )
 
-// bastionThroughLabConfig は、踏み台 bastion を通って web へ繋ぐ設定である。
+// bastionThroughLabConfig は、踏み台 bastion を通って web へ接続する設定である。
 const bastionThroughLabConfig = "Host bastion\n\tHostName 198.51.100.1\n\n" +
 	"Host web\n\tHostName 203.0.113.10\n\tProxyJump bastion\n"
 
@@ -23,7 +23,7 @@ type savedPasswordsAnswer struct {
 	StalePasswords []string          `json:"stalePasswords"`
 }
 
-// askToConnect は、`sshc ssh <alias>` と同じく、handoff の秘密を添えて接続に要るものを尋ねる。
+// askToConnect は、`sshc ssh <alias>` と同じく、handoff のシークレットを添えて接続に要るものを尋ねる。
 func askToConnect(t *testing.T, found handoff.Handoff, alias string) savedPasswordsAnswer {
 	t.Helper()
 	body, err := json.Marshal(map[string]string{"alias": alias})
@@ -51,7 +51,7 @@ func askToConnect(t *testing.T, found handoff.Handoff, alias string) savedPasswo
 	return answer
 }
 
-// VPN を付けた踏み台に保存したパスワードは、その踏み台へ単独で繋ぐ経路（VPN を通る）に
+// VPN を付けた踏み台に保存したパスワードは、その踏み台へ単独で接続するルート（VPN を通る）に
 // 結び付く。別の接続の踏み台として通るホップは VPN を通らないので、そのパスワードは渡さず、
 // `sshc ssh` には停止中として知らせる。sshcエンジンは、埋め込みターミナルが照合するのと
 // 同じホップとしての値で決める。単独の値で決めると、渡したパスワードを CLI が照合で

@@ -59,7 +59,7 @@ const IdleTimeout = 12 * time.Hour
 // 導出された鍵はこの構造体で保持し、ログやAPIへ返さない。パスワードなしの
 // 場合だけ、導出元となるマシン専用の乱数をローカルファイルへ保存する。
 //
-// 復号した値を外へ返すのは次のメソッドだけである。値を返す経路を足すときは
+// 復号した値を外へ返すのは次のメソッドだけである。値を返す手段を足すときは
 // ここへ並べ、監査の対象から漏れないようにする。
 //   - BoundFor、KeyPassphraseFor: 接続に使うパスワード、TOTP の provisioning
 //     data、鍵のパスフレーズ。埋め込みターミナルと /cli/connect が使う。
@@ -67,7 +67,7 @@ const IdleTimeout = 12 * time.Hour
 //   - VPNSecrets: VPN プロファイルのシークレット。
 //   - SyncSettings: 同期の設定と同期の鍵。
 //   - TravelDocument: 同期で持ち出す、復号した vault 文書。
-//   - OpenDocument: vault の鍵で封をしたアプリケーションの文書（snippets など）。
+//   - OpenDocument: vault の鍵で暗号化したアプリケーションの文書（snippets など）。
 type Service struct {
 	workspace    *storage.Workspace
 	transactions *storage.Manager
@@ -87,23 +87,23 @@ type Service struct {
 	mutex         sync.Mutex
 	vault         *Vault
 	passwordless  bool
-	// backupVaultは、未commitの候補鍵で世代backupを封じる間だけ存在する。
+	// backupVaultは、未commitの候補鍵で世代backupを暗号化する間だけ存在する。
 	// open/useはこれを返さないため、diskのcommit pointより先に候補が公開されない。
 	backupVault *Vault
 	baseline    []byte
 	// lastMigrationは、この実行で最後にunlockが自動更新したバージョンだけをstatusへ運ぶ。
-	// 秘密を含まず、lockまたは通常unlockで消える。
+	// シークレットを含まず、lockまたは通常unlockで消える。
 	lastMigration Migration
 	// refusals は、連続して誤ったマスターパスワードの回数を数える。これが、拒否のたび
 	// に前回より遅く応答させている。
 	refusals int
-	// used は、秘密が最後に読み書きされた時刻。ステータスの読み取りは意図的に「使用」
+	// used は、シークレットが最後に読み書きされた時刻。ステータスの読み取りは意図的に「使用」
 	// に含めない。開いたブラウザタブは画面がマウントされるたびにそれを尋ねるので、
 	// 忘れられたタブがひとつあるだけで、マシンの電源が入っているあいだじゅう vault が
 	// 開いたままになってはならない。
 	used time.Time
 	// idle は、触れられないまま閉じるまでの時間である。
-	// 決めるのは engine を起動した側である。ここは、自分が画面のある機械に
+	// 決めるのは engine を起動した側である。ここは、自分が画面のあるマシンに
 	// 居るのかサーバに居るのかを知らない。
 	idle time.Duration
 	// unattended は、いま走っている「誰も見ていない」呼び出しの数。0 でない

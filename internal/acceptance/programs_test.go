@@ -32,7 +32,7 @@ var startsAProcess = []string{
 // 名前を出すだけで、走らせるのは利用者である。`HardwareCommand` が返すのは
 // 画面に表示する引数の並びである。
 //
-// 接続には例外がひとつある。ProxyCommand は、利用者が「これで繋げ」と
+// 接続には例外がひとつある。ProxyCommand は、利用者が「これで接続して」と
 // 書いた表記をそのまま起動する設定であり、それを断ることは「その接続先は扱えない」
 // と言うことだった。起動する表記を選ぶのはこのアプリケーションではなく、
 // ~/.ssh/config を書いたユーザー本人である。
@@ -74,7 +74,7 @@ var allowedToStartPrograms = []string{
 	// service_launchd_unix.go と service_task.go である。WindowsはSystem32のschtasks.exeだけを
 	// 使い、SIDとmarkerを照合したタスクへ固定argvで操作する。
 	"cmd/sshc/service_runtime.go",
-	// ローカルシェルには擬似端末が要る。インターフェースは出力を集めて返すものなので、
+	// ローカルシェルには PTY が要る。インターフェースは出力を集めて返すものなので、
 	// PTY を握って対話し続けるこれは、そもそもあそこを通れない。
 	"internal/terminal/pty_unix.go",
 	// Windows のローカルシェルも同じ理由で擬似コンソール（ConPTY）を握る。擬似コンソールは
@@ -89,11 +89,11 @@ var allowedToStartPrograms = []string{
 	// CI の Go のテストを分ける道具も、配布される sshc runtime ではない。固定の argv の
 	// go list ./... だけを起動して package の並びを読む。
 	"internal/testsplit/cmd/testsplit/main.go",
-	// VPN 経路は、このマシンにすでにある docker に任せる。engine は docker socket を
+	// VPN ルートは、このマシンにすでにある docker に任せる。engine は docker socket を
 	// 自分で叩かず、ログインシェルの PATH で探した docker だけを固定の argv で起動
 	// する。argv へ入る利用者由来の値はプロファイル名と接続先だけで、プロファイル名は
-	// 保存する時点で、接続先は繋ぐ前に（vpn.Profile.Destination）形を確かめてある。
-	// 秘密は argv にも環境変数にも載せず、標準入力で渡す。
+	// 保存する時点で、接続先は接続する前に（vpn.Profile.Destination）形を確かめてある。
+	// シークレットは argv にも環境変数にも載せず、標準入力で渡す。
 	"internal/vpn/docker.go",
 	// ProxyCommand は、接続そのものを外部のプログラムに任せる設定である。
 	//
@@ -102,7 +102,7 @@ var allowedToStartPrograms = []string{
 	// argv を組み立てると、引用もリダイレクトも書けなくなる。それは ssh と
 	// 違う意味になる。
 	//
-	// 暗黙に起動しない。起動する表記は接続のたびに端末へ 1 行出る
+	// 暗黙に起動しない。起動する表記は接続のたびにターミナルへ 1 行出る
 	// （tracer.announce）。既定が無言であることの、ただ一つの例外である。
 	"internal/sshclient/proxycommand.go",
 	// 常駐engineがProxyCommandとdockerに渡すPATHだけをログインシェルから取得する。

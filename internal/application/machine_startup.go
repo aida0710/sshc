@@ -20,7 +20,7 @@ type MachineStart struct {
 // 決め（無ければ作る）、古い形のファイルを一度だけ移し、起動したことを今の状態に書く。
 //
 // マスターパスワードのある Vault は、この時点ではまだロックされている。世代バックアップは Vault の
-// 鍵で封じるので、ここで書く変更は控えを取らない。取ろうとすると封じられずに止まり、エンジンが
+// 鍵で暗号化するので、ここで書く変更は控えを取らない。取ろうとすると暗号化できずに止まり、エンジンが
 // 起動しない。
 func (s *Service) PrepareMachine(random io.Reader, start MachineStart) error {
 	id, err := s.ensureMachineID(random)
@@ -70,7 +70,7 @@ func (s *Service) migrateMetadataFile() error {
 }
 
 // rollBackUnstartedMetadataMigration は、この書き直しの記録のうち、まだどのファイルも置き換えて
-// いないものを巻き戻す。控えを封じられずに止まった書き直しがこれを残し、残っている間はどの変更も
+// いないものを巻き戻す。控えを暗号化できずに止まった書き直しがこれを残し、残っている間はどの変更も
 // 書けない。何も置き換えていないので、巻き戻しは記録を片付けるだけで、控えも Vault も要らない。
 func (s *Service) rollBackUnstartedMetadataMigration() error {
 	pending, err := s.manager.Pending()

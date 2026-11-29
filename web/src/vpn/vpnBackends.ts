@@ -1,6 +1,6 @@
 import type { VPNProfile } from "../api/vpn";
 
-// 経路の方式と、その画面での表示名。engine の BackendName と同じ語を使う。
+// ルートの方式と、その画面での表示名。engine の BackendName と同じ語を使う。
 // 表示名は製品や規格の名前なので、言語によって変えない。
 
 export type VPNBackend = VPNProfile["backend"];

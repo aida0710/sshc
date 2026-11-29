@@ -44,7 +44,7 @@ func shellFallbacks(goos string) []string {
 //
 // SHELL を先に見るのは、それが利用者自身の選択だからである。ただし相対パスと、
 // 存在しないパスは受け取らない。PATH 経由で解決されるシェルを起動すれば、
-// このアプリケーションが選んだのではないプログラムに端末を渡すことになる。
+// このアプリケーションが選んだのではないプログラムにターミナルを渡すことになる。
 func LoginShell(lookup func(string) (string, bool)) (string, error) {
 	if lookup != nil {
 		if value, ok := lookup("SHELL"); ok && filepath.IsAbs(value) && executable(value) {
@@ -63,7 +63,7 @@ func LoginShell(lookup func(string) (string, bool)) (string, error) {
 //
 // 先頭のハイフンが、そのシェルにログインシェルとしての起動を伝える。これが
 // 無いと、macOS の Terminal が開くシェルとは別のファイル群が読まれ、利用者の
-// PATH やプロンプトが手元の端末と食い違う。
+// PATH やプロンプトが手元のターミナルと食い違う。
 func LoginArgv0(shell string) string { return "-" + filepath.Base(shell) }
 
 // LoginArguments は空である。ログインシェルであることは argv[0] が伝えるので、

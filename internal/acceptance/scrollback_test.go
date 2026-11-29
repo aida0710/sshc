@@ -12,14 +12,14 @@ import (
 	"sshc/internal/testwait"
 )
 
-// scrollbackCanary は、端末の出力として PTY からこのプロセスへ入る文字列である。
+// scrollbackCanary は、ターミナルの出力として PTY からこのプロセスへ入る文字列である。
 //
 // リモートが表示した何もかもがスクロールバックに混ざる。保存済みパスワードを
 // 使った接続の痕跡もそこに入る。だからこの文字列は、~/.ssh/sshc/ のどのファイル
 // にも、どのログ行にも現れてはならない。
 const scrollbackCanary = "scrollback-canary-8d31f7"
 
-// TestTheScrollbackNeverReachesTheStateDirectory は、端末の出力がディスクへ
+// TestTheScrollbackNeverReachesTheStateDirectory は、ターミナルの出力がディスクへ
 // 出ていかないことを表明する。
 //
 // 既存の漏洩検査は注入した logger だけを見ているので、これは別に書いてある。
@@ -50,7 +50,7 @@ func TestTheScrollbackNeverReachesTheStateDirectory(t *testing.T) {
 		t.Fatalf("the response carried no session: %s", body)
 	}
 
-	// 端末が出力したことにする。これがスクロールバックへ入り、そこから先は
+	// ターミナルが出力したことにする。これがスクロールバックへ入り、そこから先は
 	// WebSocket 以外のどこへも出ていってはならない。
 	f.terminal.emit(scrollbackCanary + "\r\n")
 
@@ -107,7 +107,7 @@ func TestTheScrollbackNeverReachesTheStateDirectory(t *testing.T) {
 }
 
 // TestASessionLogIsWrittenOnlyWhereTheMachineKeepsItsLogs は、セッションのログを保存する設定にしたときだけ、
-// 端末の出力がそのマシンの決めたフォルダ（~/.ssh の外）にファイルとして残り、~/.ssh へは出ていかない
+// ターミナルの出力がそのマシンの決めたフォルダ（~/.ssh の外）にファイルとして残り、~/.ssh へは出ていかない
 // ことを表明する。
 func TestASessionLogIsWrittenOnlyWhereTheMachineKeepsItsLogs(t *testing.T) {
 	t.Parallel()

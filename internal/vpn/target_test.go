@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// connect が書いた理由の語を、そのまま繋げなかった理由にする。
+// connect が書いた理由の語を、そのまま接続できなかった理由にする。
 func TestAConnectFailureWordBecomesTheReason(t *testing.T) {
 	watch := newConnectWatch()
 	_, _ = watch.Write([]byte("sshc-vpn-failure: target_unre"))
@@ -25,7 +25,7 @@ func TestAnUnknownConnectFailureWordIsNotRepeated(t *testing.T) {
 	}
 }
 
-// socat が繋ぎに行って諦めたなら、接続先へ届かなかった。
+// socat が接続しに行って諦めたなら、接続先へ届かなかった。
 func TestSocatGivingUpMeansTheDestinationWasUnreachable(t *testing.T) {
 	watch := newConnectWatch()
 	_, _ = watch.Write([]byte("2026/09/24 10:00:00 socat[42] E connect(5, AF=2 10.77.0.1:2299, 16): Connection refused\n"))
@@ -40,7 +40,7 @@ func TestSocatGivingUpMeansTheDestinationWasUnreachable(t *testing.T) {
 	}
 }
 
-// connect まで届かずに終わったなら、経路そのものが無い。
+// connect まで届かずに終わったなら、ルートそのものが無い。
 func TestSilenceMeansTheRouteIsGone(t *testing.T) {
 	watch := newConnectWatch()
 	_, _ = watch.Write([]byte("Error response from daemon: container is not running\n"))
@@ -50,7 +50,7 @@ func TestSilenceMeansTheRouteIsGone(t *testing.T) {
 	}
 }
 
-// socat が中継を始めたら、繋がったと知らせる。
+// socat が中継を始めたら、接続できたと知らせる。
 func TestSocatStartingItsLoopMeansConnected(t *testing.T) {
 	watch := newConnectWatch()
 	_, _ = watch.Write([]byte("2026/09/24 10:00:00 socat[42] N starting data transfer loop with FDs [0,1] and [5,5]\n"))

@@ -10,7 +10,7 @@ import (
 
 // VPN プロファイルの作成・更新・改名・削除を、metadata の変更として計画する。
 //
-// 秘密は Vault にある。設定と秘密は名前でつながっているので、片方だけが書かれると
+// シークレットは Vault にある。設定とシークレットは名前でつながっているので、片方だけが書かれると
 // もう片方が古い名前や古い値を指したまま残る。だから計画（検査と変更の組み立て）と
 // 書き込みを分け、呼び手が Vault の変更と同じ storage.Request で書けるようにする。
 
@@ -74,7 +74,7 @@ func (s *Service) PlanVPNProfileUpdate(profile VPNProfile) (VPNProfileChange, er
 // PlanVPNProfileRename は、プロファイルの名前を変え、それを指している接続の
 // 紐付けも追従させる変更を作る。
 //
-// 別々に直すと、古い名前を指したままの接続が残る。その接続は繋ぐたびに断られ、
+// 別々に直すと、古い名前を指したままの接続が残る。その接続は接続するたびに断られ、
 // 利用者は設定のどこを直せばよいかを探すことになる。識別子は変えないので、割り当ての
 // 結び付けの値は変わらず、保存済みのパスワードなどは割り当て直さずに使える。
 func (s *Service) PlanVPNProfileRename(from, to string) (VPNProfileChange, error) {
@@ -106,7 +106,7 @@ func (s *Service) PlanVPNProfileRename(from, to string) (VPNProfileChange, error
 // PlanVPNProfileRemove は、プロファイルと、それを指している接続の紐付けを
 // 同時に消す変更を作る。
 //
-// 別々に消すと、消えたプロファイルを指したままの接続が残る。その接続は繋ぐ
+// 別々に消すと、消えたプロファイルを指したままの接続が残る。その接続は接続する
 // たびに「そのプロファイルは無い」と断られる。
 func (s *Service) PlanVPNProfileRemove(name string) (VPNProfileChange, error) {
 	stored, precondition, err := s.metadata.Load()

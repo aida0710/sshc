@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// 経路の先で繋ぐ相手（接続先）を確かめる。
+// ルートの先で接続する相手（接続先）を確かめる。
 //
 // 接続先はプロファイルには無い。プロファイルを付けた接続の HostName と Port から
 // 決まり、接続のたびに渡される。
@@ -30,11 +30,11 @@ func (failure *DestinationError) Error() string {
 
 func (failure *DestinationError) Unwrap() error { return ErrDestination }
 
-// Destination は、address（`host:port`）を、この経路の先で繋ぐ相手として確かめる。
+// Destination は、address（`host:port`）を、このルートの先で接続する相手として確かめる。
 //
-// 接続先は IPv4 アドレスか、名前である。名前は、コンテナの中でこの経路の DNS
+// 接続先は IPv4 アドレスか、名前である。名前は、コンテナの中でこのルートの DNS
 // サーバーだけを使って名前解決する。どちらの名前空間で名前解決するのかが決まらない
-// まま名前を許すと、ホストで名前解決した別のマシンへ繋ぎうる。だから名前で書いた
+// まま名前を許すと、ホストで名前解決した別のマシンへ接続しうる。だから名前で書いた
 // 接続先には、プロファイルの DNS サーバーが要る。
 func (profile Profile) Destination(address string) (Endpoint, error) {
 	refuse := func(reason Reason) (Endpoint, error) {
@@ -58,7 +58,7 @@ func (profile Profile) Destination(address string) (Endpoint, error) {
 		return Endpoint{Host: host, Port: port}, nil
 	}
 	// 数字とドットだけの名前は、getaddrinfo が IPv4 アドレスの略記と読む（10.1 は
-	// 10.0.0.1、010.0.0.1 は 8.0.0.1）。経路とパケットフィルタは別のアドレスと読むので、
+	// 10.0.0.1、010.0.0.1 は 8.0.0.1）。ルートとパケットフィルタは別のアドレスと読むので、
 	// 接続がトンネルの外へ出うる。アドレスは4つの10進数で書いてもらう。
 	if !validHostName(host) || numericDotted(host) {
 		return refuse(ReasonFormat)

@@ -7,7 +7,7 @@ import (
 	"sshc/internal/vpn"
 )
 
-// VPN プロファイルの保存形式である。秘密は Vault にあり、この文書には無い。
+// VPN プロファイルの保存形式である。シークレットは Vault にあり、この文書には無い。
 
 var (
 	// ErrMetadataVPN は、保存された VPN プロファイルが使えないことを表す。
@@ -19,7 +19,7 @@ var (
 	ErrUnknownConnection = errors.New("that connection cannot hold sshc metadata")
 )
 
-// VPNProfile は、metadata.json に保存する VPN 経路ひとつぶんである。
+// VPNProfile は、metadata.json に保存する VPN ルートひとつぶんである。
 //
 // 接続先は持たない。接続先は、このプロファイルを付けた接続（hosts[].vpn）の
 // HostName と Port で決まる。
@@ -44,7 +44,7 @@ type VPNProfile struct {
 	IKEv2 *IKEv2Profile `json:"ikev2,omitempty"`
 }
 
-// OpenConnectProfile は、openconnect backend の秘密でない設定である。
+// OpenConnectProfile は、openconnect backend のシークレットでない設定である。
 type OpenConnectProfile struct {
 	// Server は、VPNサーバーのホスト名またはアドレスである。ホスト名はコンテナの中で名前解決する。
 	Server string `json:"server"`
@@ -63,7 +63,7 @@ type OpenConnectProfile struct {
 	ApprovalWord string `json:"approvalWord,omitempty"`
 }
 
-// L2TPProfile は、l2tp_ipsec backend の秘密でない設定である。
+// L2TPProfile は、l2tp_ipsec backend のシークレットでない設定である。
 type L2TPProfile struct {
 	// Server は、VPNサーバーのホスト名またはアドレスである。ホスト名はコンテナの中で名前解決する。
 	Server string `json:"server"`
@@ -74,7 +74,7 @@ type L2TPProfile struct {
 	ESP string `json:"esp,omitempty"`
 }
 
-// WireGuardProfile は、wireguard backend の秘密でない設定である。設定ファイルは鍵を含むので
+// WireGuardProfile は、wireguard backend のシークレットでない設定である。設定ファイルは鍵を含むので
 // Vault にある。
 type WireGuardProfile struct {
 	// Servers は、設定ファイルの Endpoint のサーバーである。一覧に出す。

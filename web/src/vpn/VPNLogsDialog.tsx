@@ -8,8 +8,8 @@ import { useLoad } from "../ui/useLoad";
 import { ActionArea } from "../ui/ActionArea";
 import { PanelState } from "../ui/PanelState";
 
-// engine が経路を用意した記録と、コンテナの直近の出力を見せる。繋がらないときに
-// 最初に見る場所で、利用者に docker を直接叩かせないためにある。秘密は engine の
+// engine がルートを用意した記録と、コンテナの直近の出力を見せる。接続できないときに
+// 最初に見る場所で、利用者に docker を直接叩かせないためにある。シークレットは engine の
 // 側で伏せてある。
 export function VPNLogsDialog({
   name,

@@ -22,7 +22,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-// 本物の OpenVPN のサーバーに対して、設定ファイルで経路が成立することを確かめる。
+// 本物の OpenVPN のサーバーに対して、設定ファイルでルートを確立できることを確かめる。
 //
 // サーバーは sshc と同じイメージで起動する（イメージに openvpn が入っている）。証明書と
 // 鍵はテストの中で作り、設定ファイルにインラインで埋め込む。SSHC_VPN_DOCKER_TEST=1 の
@@ -34,7 +34,7 @@ const (
 	openVPNServerTunnelAddress = "10.88.0.1"
 	// openVPNServerPort は、テスト用のサーバーが待ち受ける UDP のポートである。
 	openVPNServerPort = 1194
-	// openVPNPushedNetwork は、サーバーが経路として配るネットワークである。sshc が
+	// openVPNPushedNetwork は、サーバーがルートとして配るネットワークである。sshc が
 	// 入れないことを確かめる。
 	openVPNPushedNetwork = "10.99.0.0"
 	// openVPNPushedResolver は、サーバーが DNS として配るアドレスである。sshc が使わない
@@ -159,7 +159,7 @@ const (
 
 // openVPNServerConfig は、テスト用のサーバーの設定ファイルである。
 //
-// サーバーは、既定経路、経路、DNS を配る。sshc がどれも入れないことを確かめるためである。
+// サーバーは、デフォルトルート、ルート、DNS を配る。sshc がどれも入れないことを確かめるためである。
 func openVPNServerConfig(credentials openVPNCredentials, authentication openVPNAuthentication) string {
 	lines := []string{
 		fmt.Sprintf("port %d", openVPNServerPort),
@@ -274,7 +274,7 @@ func startOpenVPNServer(
 	return strings.TrimSpace(address)
 }
 
-// openVPNRoute は、テスト用のサーバーへの経路ひとつぶんである。
+// openVPNRoute は、テスト用のサーバーへのルートひとつぶんである。
 type openVPNRoute struct {
 	profile Profile
 	secrets Secrets
@@ -282,7 +282,7 @@ type openVPNRoute struct {
 	server string
 }
 
-// newOpenVPNRoute は、サーバーを立て、それに繋ぐプロファイルとシークレットを作る。
+// newOpenVPNRoute は、サーバーを立て、それに接続するプロファイルとシークレットを作る。
 func newOpenVPNRoute(
 	t *testing.T, manager *Manager, ctx context.Context, name string, authentication openVPNAuthentication,
 ) openVPNRoute {
@@ -306,8 +306,8 @@ func newOpenVPNRoute(
 	return route
 }
 
-// requireOpenVPNLeavesTheServerSettingsAlone は、サーバーが配った既定経路・経路・DNS を
-// コンテナが使っていないことを確かめる。トンネルへ向かう経路は、接続先への /32 だけである。
+// requireOpenVPNLeavesTheServerSettingsAlone は、サーバーが配ったデフォルトルート・ルート・DNS を
+// コンテナが使っていないことを確かめる。トンネルへ向かうルートは、接続先への /32 だけである。
 func requireOpenVPNLeavesTheServerSettingsAlone(t *testing.T, manager *Manager, ctx context.Context, profileName string) {
 	t.Helper()
 	container := manager.containerName(profileName)
@@ -332,8 +332,8 @@ func requireOpenVPNLeavesTheServerSettingsAlone(t *testing.T, manager *Manager, 
 	}
 }
 
-// クライアントの証明書で本物の OpenVPN のサーバーへ繋ぎ、トンネルの中の相手へ届く。
-// サーバーが配る既定経路・経路・DNS は入れない。
+// クライアントの証明書で本物の OpenVPN のサーバーへ接続し、トンネルの中の相手へ届く。
+// サーバーが配るデフォルトルート・ルート・DNS は入れない。
 func TestAnOpenVPNTunnelCarriesAConnectionWithACertificate(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	requireHostDevice(t, backends[OpenVPN].device())
@@ -343,7 +343,7 @@ func TestAnOpenVPNTunnelCarriesAConnectionWithACertificate(t *testing.T) {
 		address: fmt.Sprintf("%s:%d", openVPNServerTunnelAddress, echoPort)}, "tunnelled")
 
 	requireOpenVPNLeavesTheServerSettingsAlone(t, manager, ctx, route.profile.Name)
-	// OpenVPN が実際に繋いだサーバーは、接続先にできない。
+	// OpenVPN が実際に接続したサーバーは、接続先にできない。
 	connection, err := manager.Dial(ctx, DialRequest{
 		Profile: route.profile.Name, Source: fixedRoute(route.profile, route.secrets),
 		Address: fmt.Sprintf("%s:%d", route.server, echoPort),
@@ -372,7 +372,7 @@ func TestAnOpenVPNTunnelCarriesAConnectionWithACertificate(t *testing.T) {
 	}
 }
 
-// ユーザー名とパスワードで本物の OpenVPN のサーバーへ繋ぎ、トンネルの中の相手へ届く。
+// ユーザー名とパスワードで本物の OpenVPN のサーバーへ接続し、トンネルの中の相手へ届く。
 func TestAnOpenVPNTunnelCarriesAConnectionWithAPassword(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	requireHostDevice(t, backends[OpenVPN].device())

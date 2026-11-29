@@ -10,8 +10,8 @@ import (
 	"sshc/internal/storage"
 )
 
-// マスターパスワードの変更がバックアップを封じ直している途中で落ちると、
-// バックアップの隣に一時ファイルが残る。これを封じ直そうとすると、以後の変更が
+// マスターパスワードの変更がバックアップを暗号化し直している途中で落ちると、
+// バックアップの隣に一時ファイルが残る。これを暗号化し直そうとすると、以後の変更が
 // 毎回失敗する。一時ファイルはバックアップではないので飛ばす。
 func TestChangeMasterPasswordSkipsATemporaryFileLeftAmongTheBackups(t *testing.T) {
 	service, home := newService(t)

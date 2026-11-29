@@ -16,7 +16,7 @@ import (
 	"sshc/internal/terminal"
 )
 
-// 端末の無い接続（SFTP のタブ）でも、接続を見ている人が答えられるなら、known_hosts に無い
+// ターミナルの無い接続（SFTP のタブ）でも、接続を見ている人が答えられるなら、known_hosts に無い
 // ホスト鍵をターミナルと同じ決まりで尋ねる。
 
 // watchingPerson は、接続を見ている人である。尋ねられた問いと、そのときの段階を覚え、
@@ -155,7 +155,7 @@ func TestSubsystemConnectionFollowsStrictHostKeyCheckingLikeTheTerminal(t *testi
 	}
 }
 
-// ホスト鍵に答えられる人がいても、認証の入力は尋ねない。SFTP は保存済みの認証情報だけで繋ぐ。
+// ホスト鍵に答えられる人がいても、認証の入力は尋ねない。SFTP は保存済みの認証情報だけで接続する。
 func TestSubsystemConnectionThatCanAskAboutAHostKeyStillAsksForNoPassword(t *testing.T) {
 	server := newTestServer(t, serverOptions{Password: "hunter2"})
 	dialer := dialerFor(t, server, sshclient.Auth{})

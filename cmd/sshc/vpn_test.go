@@ -54,7 +54,7 @@ func TestVPNListShowsEachProfileWithItsRouteAndConnections(t *testing.T) {
 	}
 }
 
-// 経路を作れないマシンでは、理由を英語の文で見せ、docker の生の文を添える。
+// ルートを作れないマシンでは、理由を英語の文で見せ、docker の生の文を添える。
 func TestVPNListSaysWhyTheMachineCannotOpenRoutes(t *testing.T) {
 	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -185,7 +185,7 @@ func TestAddingAProfileAsksTheEngineToCreateIt(t *testing.T) {
 	}
 }
 
-// 引用符や backslash を含む秘密も、壊れないJSONとして運ぶ。
+// 引用符や backslash を含むシークレットも、壊れないJSONとして運ぶ。
 func TestSecretsWithQuotesSurviveTheRequestBody(t *testing.T) {
 	password := []byte(`p"a\ss`)
 	payload, err := buildVPNProfilePayload(application.VPNProfile{
@@ -222,7 +222,7 @@ func TestSecretsWithQuotesSurviveTheRequestBody(t *testing.T) {
 	}
 }
 
-// relayConnected は、engine の中継が接続先へ繋げたときに1行目へ答える JSON である。
+// relayConnected は、engine の中継が接続先へ接続できたときに1行目へ答える JSON である。
 const relayConnected = "{}"
 
 // relayStub は、engine の中継の代わりに、1行目の接続先を受け取って reply を答える。
@@ -253,7 +253,7 @@ func relayStub(t *testing.T, reply string, carry func(net.Conn)) (socket string,
 	return socket, addresses
 }
 
-// readRequestedAddress は、繋ぐ側が1行目に送った接続先を読む。
+// readRequestedAddress は、接続する側が1行目に送った接続先を読む。
 func readRequestedAddress(connection net.Conn) string {
 	line := []byte{}
 	one := make([]byte, 1)
@@ -265,14 +265,14 @@ func readRequestedAddress(connection net.Conn) string {
 	}
 }
 
-// relayOverview は、経路が起動していて、その中継が socket にある一覧である。
+// relayOverview は、ルートが起動していて、その中継が socket にある一覧である。
 func relayOverview(t *testing.T, socket string) string {
 	return `{"available":true,"profiles":[{"profile":{"name":"lab","backend":"wireguard"},` +
 		`"running":true,"relaySocket":` + jsonString(t, socket) + `,"connections":[]}]}`
 }
 
-// relayEngineEnvironment は、経路の中継が socket にあると答える engine を立て、その
-// engine へ繋ぐ環境を返す。標準入出力は呼び出し側が埋める。
+// relayEngineEnvironment は、ルートの中継が socket にあると答える engine を立て、その
+// engine へ接続する環境を返す。標準入出力は呼び出し側が埋める。
 func relayEngineEnvironment(t *testing.T, socket string) commandEnvironment {
 	t.Helper()
 	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, request *http.Request) {
@@ -415,7 +415,7 @@ func TestTheProxyReturnsWhenTheRelayClosesFirstWhileStandardInputStaysOpen(t *te
 	}
 }
 
-// 接続先へ繋げなかったときは、engine が答えた理由を英語の文で出し、標準出力には
+// 接続先へ接続できなかったときは、engine が答えた理由を英語の文で出し、標準出力には
 // 何も書かない。
 func TestTheProxySaysWhyTheRouteCouldNotReachTheDestination(t *testing.T) {
 	socket, _ := relayStub(t, `{"code":"vpn_target_failed","reason":"target_unresolved"}`, nil)
@@ -497,7 +497,7 @@ func TestBringingARouteUpSaysWhatItIsWaitingForAndWhereToLookWhenItFails(t *test
 	}
 }
 
-// 用意している途中の経路は、どこまで進んだかを一覧に出す。
+// 用意している途中のルートは、どこまで進んだかを一覧に出す。
 func TestTheListSaysHowFarAStartingRouteHasGot(t *testing.T) {
 	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -519,7 +519,7 @@ func TestTheListSaysHowFarAStartingRouteHasGot(t *testing.T) {
 	}
 }
 
-// 経路を用意しているどの段階も、一覧の状態の欄では段階の語のままでなく英語の言葉で言う。
+// ルートを用意しているどの段階も、一覧の状態の欄では段階の語のままでなく英語の言葉で言う。
 func TestEveryStartPhaseHasAStateWordInTheList(t *testing.T) {
 	for _, phase := range []vpn.StartPhase{vpn.PhaseImage, vpn.PhaseContainer, vpn.PhaseTunnel, vpn.PhaseApproval} {
 		if word := vpnPhaseWord(phase); word == string(phase) {

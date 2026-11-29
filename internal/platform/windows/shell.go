@@ -24,7 +24,7 @@ var ErrNoCommandProcessor = errors.New("no trusted cmd.exe was found")
 //  3. %ComSpec%
 //
 // lookup が返すのは ProgramFiles、WINDIR、ComSpec の三つである。最初の
-// 二つは環境から取ってはならない。そこを差し替えられれば、端末に渡るのは
+// 二つは環境から取ってはならない。そこを差し替えられれば、ターミナルに渡るのは
 // 利用者のシェルではなくなる。呼び出し側が Windows 自身に尋ねて渡す。
 // stat が nil なら、実在する通常ファイルであることを確かめる。
 func LoginShell(lookup func(string) (string, bool), stat func(string) error) (string, error) {

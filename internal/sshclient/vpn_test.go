@@ -11,7 +11,7 @@ import (
 	"sshc/internal/sshclient"
 )
 
-// VPN を指定した接続は、その名前の経路を通って接続先へ届く。
+// VPN を指定した接続は、その名前のルートを通って接続先へ届く。
 func TestAVPNTargetIsReachedThroughTheNamedRoute(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
@@ -36,7 +36,7 @@ func TestAVPNTargetIsReachedThroughTheNamedRoute(t *testing.T) {
 	}
 }
 
-// 経路を作れない engine は、VPN を指定した接続を黙って素の回線へ落とさない。
+// ルートを作れない engine は、VPN を指定した接続を黙って素の回線へ落とさない。
 func TestAVPNTargetIsRefusedWhenTheEngineHasNoVPNTransport(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})

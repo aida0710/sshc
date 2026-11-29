@@ -39,7 +39,7 @@ func humanVPNFailure(called vpnInvocation, err error) string {
 	case "canceled":
 		return "sshc: the VPN operation was canceled"
 	case "outcome_unknown":
-		// 経路の起動や削除を頼んだあとで応答が途切れると、engine の側で終わったかは
+		// ルートの起動や削除を頼んだあとで応答が途切れると、engine の側で終わったかは
 		// 分からない。やり直す前に、いまの状態を見てもらう。
 		return "sshc: the connection to the engine ended before the VPN operation finished, " +
 			"so its outcome is unknown; run sshc vpn to see the current state"

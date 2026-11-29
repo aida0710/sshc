@@ -9,7 +9,7 @@ import (
 
 // 名前の付いたプリセットの一覧（設定のプリセットの標準のあとの並び、ショートカットのプリセット、
 // キーバーのプリセット）は、どれも metadata に同期する一覧である。ショートカットとキーバーの
-// プリセットは、設定のプリセットが ID で1つを選ぶ。ID と名前の決まりと、ほかの端末と取り合ったときの
+// プリセットは、設定のプリセットが ID で1つを選ぶ。ID と名前の決まりと、ほかのマシンと取り合ったときの
 // 保存の仕方はここにひとつ置く。
 
 // presetIDPattern は、プリセットの ID の形である。
@@ -23,7 +23,7 @@ func validPresetLibraryEntry(id, name string, maxNameLength int) bool {
 }
 
 // replacePresetLibrary は、画面が読んだときの一覧（base）が今も保存されているときだけ、一覧を presets に
-// 置き換える。ほかの端末が先に保存していれば conflict を返し、画面に読み直させる。
+// 置き換える。ほかのマシンが先に保存していれば conflict を返し、画面に読み直させる。
 func replacePresetLibrary[T any](s *Service, operation string, base, presets []T, library func(*Metadata) *[]T, conflict error) (SaveResult, error) {
 	return s.changeMetadata(operation, func(stored *Metadata) error {
 		current := library(stored)

@@ -21,7 +21,7 @@ func TestRevealingReturnsOnlyTheSecretsOfTheBackend(t *testing.T) {
 	}
 }
 
-// Vault がロック中なら取り出さない。無いプロファイルの秘密も取り出さない。
+// Vault がロック中なら取り出さない。無いプロファイルのシークレットも取り出さない。
 func TestRevealingIsRefusedWhileTheVaultIsLockedOrTheProfileIsUnknown(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, labProfile(), labSecrets())
@@ -38,7 +38,7 @@ func TestRevealingIsRefusedWhileTheVaultIsLockedOrTheProfileIsUnknown(t *testing
 	}
 }
 
-// 確認のトークンに結び付ける要約は、秘密が書き換わると変わる。
+// 確認のトークンに結び付ける要約は、シークレットが書き換わると変わる。
 func TestTheRevealEvidenceFollowsTheStoredSecrets(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, officeProfile(), vpn.SecretsDocument{OpenConnectPassword: "a password"})

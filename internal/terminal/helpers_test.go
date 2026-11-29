@@ -6,7 +6,7 @@ import (
 	"sshc/internal/terminal"
 )
 
-// snapshotOf は、いまスクロールバックに残っている出力を、製品と同じ経路
+// snapshotOf は、いまスクロールバックに残っている出力を、製品と同じ方法
 // （先頭からの AttachFrom）で読む。
 func snapshotOf(session *terminal.Session) []byte {
 	replay, stream, ok := session.AttachFrom(0)

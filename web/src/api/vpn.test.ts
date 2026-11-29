@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("vpnApi", () => {
-  // 経路の起動と切断は同じ場所へ送り、メソッドだけが違う。openapi はどちらにも本文を
+  // ルートの起動と切断は同じ場所へ送り、メソッドだけが違う。openapi はどちらにも本文を
   // 定めておらず、JSON を付けると送る前の検査（validateAPIRequest）が断る。
   it.each([
     { operation: "startVPNRoute", method: "POST" },

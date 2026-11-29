@@ -142,7 +142,7 @@ exit 0
 }
 
 // イメージの作成の途中で利用者が切断した起動は、イメージの作成の失敗ではなく切断で終わり、
-// 経路の記録にも失敗として残らない。起動を頼んだほかの入口（別のタブや sshc vpn up）に、
+// ルートの記録にも失敗として残らない。起動を頼んだほかの入口（別のタブや sshc vpn up）に、
 // 故障のように見せない。
 func TestAStartCutShortWhileBuildingTheImageEndsWithTheDisconnect(t *testing.T) {
 	directory := t.TempDir()
@@ -170,7 +170,7 @@ func TestAStartCutShortWhileBuildingTheImageEndsWithTheDisconnect(t *testing.T) 
 }
 
 // sshcエンジンの終了（Close）で打ち切った起動も、イメージの作成の失敗ではなく停止で終わり、
-// 経路の記録にも失敗として残らない。
+// ルートの記録にも失敗として残らない。
 func TestClosingTheManagerWhileBuildingTheImageEndsTheStartAsStopped(t *testing.T) {
 	directory := t.TempDir()
 	marker := filepath.Join(directory, "building")
@@ -252,7 +252,7 @@ func TestAStopAlsoEndsTheStartWaitingBehindTheOneInProgress(t *testing.T) {
 }
 
 // 起動は、停止が鍵を返すまで設定を読まない。削除の書き込みと停止のあとで起動した
-// 接続は、消えたプロファイルの設定では経路を起こさない。
+// 接続は、消えたプロファイルの設定ではルートを起動しない。
 func TestAStartReadsTheProfileOnlyAfterTheStopIsDone(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "calls")
 	manager := managerWithDocker(t, "echo \"$@\" >> '"+calls+"'\nexit 0\n")
@@ -302,7 +302,7 @@ func TestWaitingForTheDockerLookupFollowsTheCallersContext(t *testing.T) {
 	}
 }
 
-// プロファイルを削除したあとは、同じ名前の経路について、前の記録も用意できなかった
+// プロファイルを削除したあとは、同じ名前のルートについて、前の記録も用意できなかった
 // ときのログも見せない。
 func TestForgettingAProfileDropsItsRecordAndFailureLogs(t *testing.T) {
 	manager := managerWithDocker(t, "echo 'Error response from daemon: No such container: x' >&2\nexit 1\n")

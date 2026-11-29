@@ -36,7 +36,7 @@ func TestAddingOpenVPNCredentialsKeepsTheStoredConfig(t *testing.T) {
 }
 
 // サーバーの並びが保存済みの設定ファイルの remote と合わなければ、何も変えずに断る。
-// 一覧に出るサーバーと、実際に繋ぐサーバーを食い違わせない。
+// 一覧に出るサーバーと、実際に接続するサーバーを食い違わせない。
 func TestServersThatDisagreeWithTheStoredConfigAreRefused(t *testing.T) {
 	f := newFixture(t)
 	f.create(t, openVPNProfile(), vpn.SecretsDocument{OpenVPNConfig: testOpenVPNConfig})

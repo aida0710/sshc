@@ -71,7 +71,7 @@ type Registry struct {
 	// Start は PTY を確保する。nil の場合はセッションを開始できない。
 	Start  Starter
 	Limits func() Limits
-	// ReconnectDelay は、輸送が落ちたあと繋ぎ直すまでの間隔である。nil なら既定。
+	// ReconnectDelay は、輸送が落ちたあと接続し直すまでの間隔である。nil なら既定。
 	ReconnectDelay func(attempt int) time.Duration
 	// ReconnectLimit は、自動再接続を何回まで試みてよいかを返す。nil なら既定。
 	ReconnectLimit func() int
@@ -122,7 +122,7 @@ func (r *Registry) condition() *sync.Cond {
 	return r.waiters
 }
 
-// reconnectDelay は、繋ぎ直しを待つ間隔である。
+// reconnectDelay は、接続し直すまで待つ間隔である。
 func (r *Registry) reconnectDelay(attempt int, sessionID string) time.Duration {
 	if r.ReconnectDelay != nil {
 		return r.ReconnectDelay(attempt)
@@ -246,7 +246,7 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		cleanup:       spec.Cleanup,
 		done:          make(chan struct{}),
 		replies:       make(chan []byte, maxQueuedReplies),
-		// 繋ぎ直せるのは、開き方を知っているセッションだけである。
+		// 接続し直せるのは、開き方を知っているセッションだけである。
 		reopen:         spec.Reopen,
 		reconnectError: spec.ReconnectError,
 		stopNotice:     spec.ReconnectStopNotice,
@@ -467,7 +467,7 @@ func (r *Registry) WriteCommandInput(ctx context.Context, target CommandTarget, 
 	return session.WriteCommandInput(ctx, target.Generation, command, submit)
 }
 
-// HideInLog は、セッション id のログに秘密の値を出さないようにする（Session.HideInLog）。無くなった
+// HideInLog は、セッション id のログにシークレットの値を出さないようにする（Session.HideInLog）。無くなった
 // セッションはログを残さない。
 func (r *Registry) HideInLog(id string, secrets []string) {
 	if session, ok := r.Lookup(id); ok {

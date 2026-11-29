@@ -82,10 +82,10 @@ type Handoff struct {
 	RunTargetCompatibility int `json:"runTargetCompatibility"`
 }
 
-// HeaderName は、コマンドラインからのリクエストに秘密を載せる。
+// HeaderName は、コマンドラインからのリクエストにシークレットを載せる。
 const HeaderName = "X-SSHC-CLI"
 
-// Mint は、一回の実行のための秘密を返す。
+// Mint は、一回の実行のためのシークレットを返す。
 func Mint(random io.Reader) (string, error) {
 	return randomid.Token(random)
 }
@@ -238,9 +238,9 @@ func readHandoffBody(reader io.Reader) ([]byte, error) {
 	return body, nil
 }
 
-// Remove は、そこに残っているのがこの実行の秘密を持つ文書だけを取り除く。
+// Remove は、そこに残っているのがこの実行のシークレットを持つ文書だけを取り除く。
 //
-// URL や PID は次の実行で偶然再利用され得るが、実行ごとに発行する秘密は再利用
+// URL や PID は次の実行で偶然再利用され得るが、実行ごとに発行するシークレットは再利用
 // されない。そのため secret だけが、後から来た別 engine を消さない所有権になる。
 func Remove(directory, secret string) error {
 	return removeWith(directory, secret, defaultHandoffFileOperations())

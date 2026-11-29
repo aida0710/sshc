@@ -479,8 +479,8 @@ func TestTextSaveBodyCeilingOnlyAppliesToTextPUTRoutes(t *testing.T) {
 	}
 }
 
-// リモートセッションの操作は、このマシンの同じ操作と同じ大きさの本文を受ける。入口の上限を経路の文字列で
-// 決めるので、取り次ぐ経路（/api/v1/engines/<接続名>/…）を見落とすと、背景の画像の追加、範囲の
+// リモートセッションの操作は、このマシンの同じ操作と同じ大きさの本文を受ける。入口の上限をパスの文字列で
+// 決めるので、取り次ぐパス（/api/v1/engines/<接続名>/…）を見落とすと、背景の画像の追加、範囲の
 // アップロードの一片、大きいテキストの保存が、リモートセッションでだけ 413 で断られる。
 func TestAForwardedOperationAcceptsTheSameBodyAsThisMachinesOperation(t *testing.T) {
 	larger := 0
@@ -508,7 +508,7 @@ func TestAForwardedOperationAcceptsTheSameBodyAsThisMachinesOperation(t *testing
 	}
 }
 
-// sampleRoutePath は、経路の型（/sftp/:alias/text）の引数の部分を、例の値に置き換える。
+// sampleRoutePath は、ルートの型（/sftp/:alias/text）の引数の部分を、例の値に置き換える。
 func sampleRoutePath(pattern string) string {
 	segments := strings.Split(pattern, "/")
 	for index, segment := range segments {

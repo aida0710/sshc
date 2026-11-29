@@ -125,7 +125,7 @@ func adjustRestorePrivilege(token windows.Token, attributes uint32) (windows.Tok
 //
 // 中身を試すには、まず入れ物が正しくなければならない。private state の
 // 読み口は所有者と保護 DACL を先に確かめ、そこで断ったものは解析しない。素の
-// os.WriteFile ではそこへ届かないので、本番と同じ経路で作る。
+// os.WriteFile ではそこへ届かないので、本番と同じ処理で作る。
 func WritePrivateFile(t *testing.T, path string, body []byte) {
 	t.Helper()
 	if err := windowsacl.EnsureDirectory(filepath.Dir(path)); err != nil {

@@ -6,7 +6,7 @@ import (
 )
 
 // ikev2 backend が agent へ渡す文書。charon の設定（strongswan.conf）と、接続と
-// 秘密（swanctl.conf）と、指定した CA の証明書を組み立てる。
+// シークレット（swanctl.conf）と、指定した CA の証明書を組み立てる。
 
 // ikev2VirtualIPRequest は、サーバーに仮想 IP（IPv4）を配ってもらう指定である。
 // ipsec.conf の leftsourceip=%config にあたる。
@@ -26,7 +26,7 @@ type ikev2Document struct {
 }
 
 // ikev2Documents は、コンテナへ渡す本文を返す。charon の設定（strongswan.conf）、
-// 接続と秘密（swanctl.conf）、指定した CA の証明書（ca-<番号>.pem）である。
+// 接続とシークレット（swanctl.conf）、指定した CA の証明書（ca-<番号>.pem）である。
 func ikev2Documents(settings IKEv2Settings, secrets IKEv2Secrets) (map[string]string, error) {
 	documents := map[string]string{
 		"strongswan.conf": ikev2DaemonConfiguration(),
@@ -48,13 +48,13 @@ func ikev2Documents(settings IKEv2Settings, secrets IKEv2Secrets) (map[string]st
 }
 
 // ikev2DaemonConfiguration は、charon が読む strongswan.conf を作る。イメージの
-// 既定の設定を読み込み、この経路に要る違いだけを上書きする。
+// 既定の設定を読み込み、このルートに要る違いだけを上書きする。
 func ikev2DaemonConfiguration() string {
 	return strongSwanDaemonConfiguration("charon.log", []string{
-		// 経路は agent が接続先ごとに作る。サーバーが配るトラフィックセレクターを
-		// 経路表へ入れさせると、コンテナのほかの通信までトンネルへ向かう。
+		// ルートは agent が接続先ごとに作る。サーバーが配るトラフィックセレクターを
+		// ルーティングテーブルへ入れさせると、コンテナのほかの通信までトンネルへ向かう。
 		"    install_routes = no",
-		// 配られた仮想 IP は XFRM インターフェースに付ける。接続先への経路の
+		// 配られた仮想 IP は XFRM インターフェースに付ける。接続先へのルートの
 		// 送信元がこのアドレスになる。
 		"    install_virtual_ip_on = " + ikev2Link.Name,
 		"    plugins {",
@@ -71,7 +71,7 @@ func ikev2DaemonConfiguration() string {
 	})
 }
 
-// ikev2SwanctlConfiguration は、swanctl が読む接続と秘密を作る。authorities は、
+// ikev2SwanctlConfiguration は、swanctl が読む接続とシークレットを作る。authorities は、
 // サーバーの証明書を確かめる CA の証明書のパスである。空なら、agent が読み込んだ
 // 公的な認証局で確かめる。
 //
@@ -96,7 +96,7 @@ func ikev2SwanctlConfiguration(settings IKEv2Settings, secrets IKEv2Secrets, aut
 	}
 	local := []string{"id = " + swanctlQuote(settings.Identity)}
 	// サーバーの ID は必ず書く。書かなければ、信頼する認証局の証明書を持つ誰とでも
-	// 繋いでしまう。
+	// 接続してしまう。
 	remote := []string{"id = " + swanctlQuote(serverIdentity)}
 	var secret []string
 	if settings.Authentication == IKEv2AuthenticationPSK {
@@ -116,7 +116,7 @@ func ikev2SwanctlConfiguration(settings IKEv2Settings, secrets IKEv2Secrets, aut
 	}
 	child := []string{
 		// こちらはサーバーの向こう全体を求め、サーバーが許す範囲に狭めさせる。
-		// ポリシーは if_id でインターフェースに結び付くので、既定経路は奪わない。
+		// ポリシーは if_id でインターフェースに結び付くので、デフォルトルートは奪わない。
 		"remote_ts = 0.0.0.0/0",
 		fmt.Sprintf("if_id_in = %d", ikev2Link.ID),
 		fmt.Sprintf("if_id_out = %d", ikev2Link.ID),

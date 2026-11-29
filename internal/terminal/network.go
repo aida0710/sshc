@@ -13,7 +13,7 @@ type NetworkWatch struct {
 	changed     chan struct{}
 }
 
-// NewNetworkWatch は、別のことを言われるまで、回線があるものとして扱う見張りを返す。
+// NewNetworkWatch は、別のことを言われるまで、回線があるものとして扱う NetworkWatch を返す。
 func NewNetworkWatch() *NetworkWatch {
 	return &NetworkWatch{changed: make(chan struct{})}
 }
@@ -31,7 +31,7 @@ func (w *NetworkWatch) SetAvailable(available bool) {
 	w.changed = make(chan struct{})
 }
 
-// State は、回線があるかと、OS が次に何かを言ったときに閉じるチャネルを返す。nil の見張りのチャネルは
+// State は、回線があるかと、OS が次に何かを言ったときに閉じるチャネルを返す。nil の NetworkWatch のチャネルは
 // 閉じない。
 func (w *NetworkWatch) State() (available bool, changed <-chan struct{}) {
 	if w == nil {

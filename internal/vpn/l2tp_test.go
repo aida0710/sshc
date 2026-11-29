@@ -38,7 +38,7 @@ func TestTheServerAddressIsLeftForTheContainerToResolve(t *testing.T) {
 	}
 }
 
-// トンネルは接続先への経路だけを作る。既定経路を奪わない。
+// トンネルは接続先へのルートだけを作る。デフォルトルートを奪わない。
 func TestTheTunnelNeverTakesTheDefaultRoute(t *testing.T) {
 	documents := l2tpDocuments(*l2tpProfile().L2TP, *l2tpSecrets().L2TP)
 
@@ -193,7 +193,7 @@ func TestShownLogsHideAPreSharedKeyThatStartsWithThePassword(t *testing.T) {
 	}
 }
 
-// backend が要る秘密が無いまま繋ぎに行かない。
+// backend が要るシークレットが無いまま接続しに行かない。
 func TestL2TPSecretsAreRequiredBeforeConnecting(t *testing.T) {
 	profile := l2tpProfile()
 	for _, secrets := range []Secrets{

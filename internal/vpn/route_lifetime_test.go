@@ -12,11 +12,11 @@ import (
 	"time"
 )
 
-// 経路の寿命（起動の途中の失敗、取り消し、無操作の停止、前回のコンテナの回収）を、
+// ルートの寿命（起動の途中の失敗、取り消し、無操作の停止、前回のコンテナの回収）を、
 // 偽の docker で確かめる。本物の Docker を使う結合テスト（*_docker_test.go）は CI では
 // 一部しか走らないので、分岐ごとの振る舞いはここで固定する。
 
-// routeScript は、経路の起動を最後まで進める偽の docker の台本である。呼ばれた引数を
+// routeScript は、ルートの起動を最後まで進める偽の docker の台本である。呼ばれた引数を
 // calls に1行ずつ書く。この engine のコンテナはまだ無く、イメージは作成済みとして
 // 答える。run と exec（設定を渡す）は、それぞれの台本で答える。
 type routeScript struct {
@@ -69,7 +69,7 @@ func requireRemoved(t *testing.T, calls []string, container string) {
 	}
 }
 
-// 経路を起こせなかったら、起こす前に借りた分を返す。返さないと、その経路は誰も
+// ルートを起動できなかったら、起動する前に借りた分を返す。返さないと、そのルートは誰も
 // 使っていないのに、いつまでも無操作にならない。
 func TestAFailedStartGivesBackWhatTheConnectionBorrowed(t *testing.T) {
 	calls := dockerCallsFile(t)
@@ -89,7 +89,7 @@ func TestAFailedStartGivesBackWhatTheConnectionBorrowed(t *testing.T) {
 	}
 }
 
-// 無操作と見てから鍵を取るまでのあいだに経路を使い始めた接続があれば、畳まない。
+// 無操作と見てから鍵を取るまでのあいだにルートを使い始めた接続があれば、停止しない。
 func TestAnIdleStopLeavesARouteThatWasBorrowedBeforeItTookTheLock(t *testing.T) {
 	calls := dockerCallsFile(t)
 	manager := managerWithDocker(t, routeScript{calls: calls}.String())
@@ -172,7 +172,7 @@ func TestACanceledStartStillRemovesItsContainer(t *testing.T) {
 	requireRemoved(t, dockerCalls(t, calls), manager.containerName(profile.Name))
 }
 
-// 前回の engine のコンテナを回収すると予告したあいだは、経路を起こさない。起こした
+// 前回の engine のコンテナを回収すると予告したあいだは、ルートを起動しない。起動した
 // コンテナを、同じ engine の回収が止めてしまわないためである。
 func TestAStartWaitsForTheDiscardOfOrphans(t *testing.T) {
 	calls := dockerCallsFile(t)

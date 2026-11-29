@@ -17,7 +17,7 @@ import (
 	"sshc/internal/storage"
 )
 
-// 端末の背景画像。
+// ターミナルの背景画像。
 
 // BackgroundsDirectory は、画像を置く場所である。ワークスペース相対。容量の上限を
 // 決める storage と同じ場所を指すよう、storage の定数を使う。

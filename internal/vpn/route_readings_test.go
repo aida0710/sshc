@@ -154,8 +154,8 @@ func TestKnownStatusesDoNotWaitForDocker(t *testing.T) {
 	}
 }
 
-// sshcエンジンが読んだあとで停止した経路は、docker を読み直さずに停止中として返す。
-// 読む前に停止した経路は、docker の状態を使う。
+// sshcエンジンが読んだあとで停止したルートは、docker を読み直さずに停止中として返す。
+// 読む前に停止したルートは、docker の状態を使う。
 func TestARouteTheEngineStoppedAfterTheReadingIsShownStopped(t *testing.T) {
 	fake := &fakeContainers{containers: map[string]bool{"lab": true, "earlier": true}}
 	manager, _ := managerReading(t, fake)
@@ -165,7 +165,7 @@ func TestARouteTheEngineStoppedAfterTheReadingIsShownStopped(t *testing.T) {
 		!statuses["earlier"].Running {
 		t.Fatalf("Statuses = %+v, %v", statuses, err)
 	}
-	// 経路を停止した（state.running は偽のまま）。
+	// ルートを停止した（state.running は偽のまま）。
 	manager.noteChange(manager.state("lab"))
 
 	statuses, err := manager.Statuses(context.Background())
@@ -204,7 +204,7 @@ func TestAReadingStartedBeforeItWasForgottenIsNotKept(t *testing.T) {
 	}
 }
 
-// docker を探して使えなかった直後は、経路の状態を読むときに探し直さない。経路の
+// docker を探して使えなかった直後は、ルートの状態を読むときに探し直さない。ルートの
 // 起動のように利用者が求めた操作は、その場で探し直す。
 func TestAFailedDockerLookupIsReusedByReadsButNotByActions(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)

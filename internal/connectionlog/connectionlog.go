@@ -1,7 +1,7 @@
 // Package connectionlog は、接続の途中経過を、接続ログ（Terminal と CLI の
 // [sshc] と [sshc][debug1]〜[debug3]）へ届ける口である。
 //
-// 接続ログを書くのは sshclient である。VPN の経路のように、sshclient の外で
+// 接続ログを書くのは sshclient である。VPN のルートのように、sshclient の外で
 // 輸送を用意する部品は、ctx に載った Writer を通してここへ書く。Writer が
 // 載っていなければ何も書かない。
 package connectionlog
@@ -20,7 +20,7 @@ const (
 	// Notice は、接続ログの設定に関係なく出す行である（`[sshc]` で始まる）。
 	// 時間のかかる段階と、利用者が何かをする必要がある段階を知らせる。
 	Notice Level = 0
-	// Brief は `-v` に相当する。何が起き、どこへ繋いだか。
+	// Brief は `-v` に相当する。何が起き、どこへ接続したか。
 	Brief Level = 1
 	// Detailed は `-vv` に相当する。使った設定、掛かった時間、失敗の詳細。SSH では、
 	// 試した鍵とそのフィンガープリント、通った方式、ホスト鍵の照合結果、経由ホスト、
@@ -28,7 +28,7 @@ const (
 	Detailed Level = 2
 	// Full は `-vvv` に相当する。実行したコマンド、途中の出力のすべて。SSH では、
 	// 提示したアルゴリズム、ssh-agent の鍵の一覧、keyboard-interactive のプロンプトごとの扱い、
-	// 通った経路のアドレス。
+	// 通ったルートのアドレス。
 	Full Level = 3
 )
 
@@ -80,7 +80,7 @@ func Say(ctx context.Context, level Level, format string, args ...any) {
 	writer.Write(level, fmt.Sprintf(format, args...))
 }
 
-// ProgressSkipper は、途中の出力（Progress）を書かない書き先が満たす。経路ごとの
+// ProgressSkipper は、途中の出力（Progress）を書かない書き先が満たす。ルートごとの
 // 記録は行数に上限があり、docker build のように数百行になる途中の出力で、ほかの
 // 行を押し出さないために満たす。
 type ProgressSkipper interface {

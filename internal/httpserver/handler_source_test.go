@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// このファイルは、このパッケージのソースを読み、経路の登録と、各ハンドラが自分で書く
+// このファイルは、このパッケージのソースを読み、ルートの登録と、各ハンドラが自分で書く
 // 拒否の状態コードを取り出す。openapi.yaml と突き合わせる検査は
 // problem_status_contract_test.go にある。
 
@@ -50,23 +50,23 @@ var errorStatusByName = map[string]int{
 	"StatusInsufficientStorage":          http.StatusInsufficientStorage,
 }
 
-// operationMethods は、経路の登録と openapi.yaml の操作に使う HTTP メソッドである。
+// operationMethods は、ルートの登録と openapi.yaml の操作に使う HTTP メソッドである。
 var operationMethods = map[string]bool{
 	http.MethodGet: true, http.MethodPost: true, http.MethodPut: true, http.MethodPatch: true, http.MethodDelete: true,
 }
 
-// routePathHelpers は、経路の登録でパスを包む関数である。どれも引数のパスを group の中の
-// 相対パスに直すだけなので、API の経路かどうかは引数のパスで決める。
+// routePathHelpers は、ルートの登録でパスを包む関数である。どれも引数のパスを group の中の
+// 相対パスに直すだけなので、API のルートかどうかは引数のパスで決める。
 var routePathHelpers = map[string]bool{"cliRoute": true}
 
-// handlerAdapters は、経路の登録でハンドラを包む関数である。包む関数が自分で書く拒否も、
-// その経路の拒否として数える。
+// handlerAdapters は、ルートの登録でハンドラを包む関数である。包む関数が自分で書く拒否も、
+// そのルートの拒否として数える。
 var handlerAdapters = map[string]bool{"profileNamed": true}
 
-// echoPathParameter は、echo の経路の `:id` を、openapi.yaml の `{id}` に書き直すために探す。
+// echoPathParameter は、echo のルートの `:id` を、openapi.yaml の `{id}` に書き直すために探す。
 var echoPathParameter = regexp.MustCompile(`:([A-Za-z][A-Za-z0-9]*)`)
 
-// sourceRoute は、ソースに書かれた API の経路の登録 1 つである。
+// sourceRoute は、ソースに書かれた API のルートの登録 1 つである。
 type sourceRoute struct {
 	// Operation は openapi.yaml と同じ "PATCH /api/v1/terminal/sessions/{id}" の形である。
 	Operation string
@@ -134,7 +134,7 @@ func (source packageSource) indexDeclarations(file *ast.File) {
 	}
 }
 
-// indexImportedConstants は、経路のパスを共有するパッケージの文字列の定数を
+// indexImportedConstants は、ルートのパスを共有するパッケージの文字列の定数を
 // "handoff.SessionPath" の形で引けるようにする。CLI とリモートのエンジンが
 // 同じパスを呼ぶので、パスの正本は internal/handoff にある。
 func (source packageSource) indexImportedConstants(t *testing.T, packageName string) {

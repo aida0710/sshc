@@ -8,8 +8,8 @@ import (
 	"sshc/internal/session"
 )
 
-// TestNoConnectionRouteOpensAPseudoTerminal は、接続に関わる経路。設定の解決、
-// 実効値、到達性、認証、ホスト鍵の取得、公開鍵のリモート登録、対話ターミナル
+// TestNoConnectionRouteOpensAPseudoTerminal は、接続に関わる API（設定の解決、
+// 実効値、到達性、認証、ホスト鍵の取得、公開鍵のリモート登録、対話ターミナル）
 // のどれも PTY を確保しないことを見る。
 //
 // プロセスのインターフェースはもうこのハーネスに無い。外部プログラムを起動する場所を
@@ -23,7 +23,7 @@ func TestNoConnectionRouteOpensAPseudoTerminal(t *testing.T) {
 	f := newFixture(t)
 	f.scanner.reset()
 
-	// 確認を要する経路には正しい token を渡す。拒否されたから起動しなかった、
+	// 確認を要する API には正しい token を渡す。拒否されたから起動しなかった、
 	// では何も証明できない。
 	requests := []struct {
 		path  string

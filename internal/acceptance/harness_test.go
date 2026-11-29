@@ -71,7 +71,7 @@ type fixedToolchain struct{}
 
 func (fixedToolchain) KeyGen() (string, error) { return "/usr/bin/ssh-keygen", nil }
 
-// recordingTerminal は、埋め込みターミナルが確保するはずの擬似端末をすべて
+// recordingTerminal は、埋め込みターミナルが確保するはずの PTY をすべて
 // 記録し、1 つも確保しない。このスイートのどのテストも本物の PTY を開かず、
 // ssh もシェルも起動しない。
 type recordingTerminal struct {
@@ -89,7 +89,7 @@ func (t *recordingTerminal) Start(_ context.Context, command terminal.Command, _
 	return process, nil
 }
 
-// emit は、いちばん最後に開かれた擬似端末が出力したことにする。
+// emit は、いちばん最後に開かれた PTY が出力したことにする。
 func (t *recordingTerminal) emit(chunk string) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
@@ -99,7 +99,7 @@ func (t *recordingTerminal) emit(chunk string) {
 	t.ptys[len(t.ptys)-1].feed(chunk)
 }
 
-// launched は、開かれた端末セッションのプログラムを報告する。
+// launched は、開かれたターミナルのセッションのプログラムを報告する。
 func (t *recordingTerminal) launched() []string {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
@@ -118,7 +118,7 @@ func (t *recordingTerminal) reset() {
 }
 
 // idlePTY は、テストが押し込んだものだけを出力し、閉じられるまで生きている
-// 擬似端末である。実プロセスは一つも起きない。
+// PTY である。実プロセスは一つも起きない。
 type idlePTY struct {
 	mutex     sync.Mutex
 	pending   [][]byte
@@ -131,7 +131,7 @@ func newIdlePTY() *idlePTY {
 	return &idlePTY{ready: make(chan struct{}, 1), done: make(chan struct{})}
 }
 
-// feed は、端末が出力したことにする。
+// feed は、PTY が出力したことにする。
 func (p *idlePTY) feed(chunk string) {
 	p.mutex.Lock()
 	p.pending = append(p.pending, []byte(chunk))
@@ -461,7 +461,7 @@ func (f *fixture) adoptSession(t testing.TB, response *http.Response, from strin
 }
 
 // reenterAfterSignOut は、sweep が sign-out を踏んで失った session を、frontend と
-// 同じ経路（ブラウザ登録からの recover）で取り戻す。
+// 同じ手順（ブラウザ登録からの recover）で取り戻す。
 func (f *fixture) reenterAfterSignOut(t testing.TB, client *http.Client) {
 	t.Helper()
 	request, err := http.NewRequest(http.MethodPost, f.baseURL+"/api/v1/session/recover", nil)

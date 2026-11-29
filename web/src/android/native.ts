@@ -207,7 +207,7 @@ async function saveThroughBridge(bridge: AndroidBridge, blob: Blob, suggestedNam
   return true;
 }
 
-/** Android通知はファイル名を含めず、結果だけを端末へ知らせる。 */
+/** Android通知はファイル名を含めず、結果だけをデバイスへ知らせる。 */
 export function notifyAndroidTransfer(status: "completed" | "failed"): void {
   try {
     window.sshcAndroid?.notifyTransfer(status);

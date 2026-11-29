@@ -50,7 +50,7 @@ var (
 )
 
 // MinPassphraseLength は、Derive が受け付ける最短のパスフレーズ長で、同期鍵のように
-// 下限を指定しない封の既定である。別の下限が要る呼び出し側は DeriveWithMinimum に
+// 下限を指定しない暗号化の既定である。別の下限が要る呼び出し側は DeriveWithMinimum に
 // 渡す（Vault のマスターパスワードは secret.MinPassphraseLength を使う）。
 //
 // 求めるのは長さだけで、文字種の要件は課さない。それはユーザーを、覚えられない
@@ -124,7 +124,7 @@ var productionDerivationCost = Limits{Time: defaultTime, MemoryKiB: defaultMemor
 // 確かめるテストだけである。race detector の下では Argon2id の Go 実装
 // （アセンブリの無い arm64 など）が極端に遅く、push と pull のたびに鍵を導出する
 // テストが CI の上限を超える。コストはヘッダーに書かれ、開く側はヘッダーを
-// 読むので、下げたコストで封をしたブロブも同じ Open で開ける。CI と make test は
+// 読むので、下げたコストで暗号化したブロブも同じ Open で開ける。CI と make test は
 // ビルドタグ sshc_test_kdf を付けてテストを流し、すべてのテストで下げる
 // （derivation_cost_sshc_test_kdf.go）。
 var DerivationCost = productionDerivationCost

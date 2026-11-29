@@ -29,8 +29,8 @@ const (
 	vaultPassphrase   = "a vpn handler test passphrase"
 )
 
-// vpnServices は、VPN の経路を扱う engine の持ち主である。Docker は使わない。
-// ここで確かめるのは、設定と秘密の扱いと、応答の形だからである。
+// vpnServices は、VPN のルートを扱う engine の持ち主である。Docker は使わない。
+// ここで確かめるのは、設定とシークレットの扱いと、応答の形だからである。
 type vpnServices struct {
 	config    *application.Service
 	secrets   *secret.Service
@@ -63,7 +63,7 @@ func newVPNServices(t *testing.T) vpnServices {
 	return vpnServices{config: config, secrets: secrets, profiles: profiles, vpnRoutes: vpnRoutes}
 }
 
-// vpnEngine は、VPN の経路を扱う engine を一台組む。
+// vpnEngine は、VPN のルートを扱う engine を一台組む。
 func vpnEngine(t *testing.T) (*echo.Echo, *secret.Service, *application.Service) {
 	t.Helper()
 	services := newVPNServices(t)
@@ -74,7 +74,7 @@ func vpnEngine(t *testing.T) (*echo.Echo, *secret.Service, *application.Service)
 	return engine, services.secrets, services.config
 }
 
-// vpnRevealEngine は、秘密を取り出す確認のトークンまで扱う engine を、New と同じ組み方で組む。
+// vpnRevealEngine は、シークレットを取り出す確認のトークンまで扱う engine を、New と同じ組み方で組む。
 func vpnRevealEngine(t *testing.T) (*echo.Echo, *secret.Service, session.Credentials) {
 	t.Helper()
 	services := newVPNServices(t)
@@ -187,14 +187,14 @@ func TestNoVPNRouteEverReturnsTheStoredSecret(t *testing.T) {
 		}
 	}
 
-	// 設定だけを保存し直しても、秘密は残る。
+	// 設定だけを保存し直しても、シークレットは残る。
 	stored, err := secrets.VPNSecrets("lab")
 	if err != nil || !strings.Contains(stored, testVPNPrivateKey) {
 		t.Fatalf("VPNSecrets = %q, %v", stored, err)
 	}
 }
 
-// プロファイルを消すと、それを指していた接続の紐付けと秘密も消える。
+// プロファイルを消すと、それを指していた接続の紐付けとシークレットも消える。
 func TestRemovingAProfileClearsItsBindingsAndSecrets(t *testing.T) {
 	engine, secrets, config := vpnEngine(t)
 	send(t, engine, http.MethodPost, "/api/v1/vpn/profiles", labProfileBody(true), nil)
@@ -217,7 +217,7 @@ func TestRemovingAProfileClearsItsBindingsAndSecrets(t *testing.T) {
 	}
 }
 
-// 経路を作れない指定は、保存の時点で断る。
+// ルートを作れない指定は、保存の時点で断る。
 func TestAProfileThatCannotBecomeARouteIsRefused(t *testing.T) {
 	engine, _, _ := vpnEngine(t)
 	body := strings.Replace(labProfileBody(true), `"backend":"wireguard",`, `"backend":"wireguard","dns":["dns.example.jp"],`, 1)
@@ -244,7 +244,7 @@ func TestBindingToAnUnknownProfileIsRefused(t *testing.T) {
 	}
 }
 
-// 改名すると、設定・秘密・接続の紐付けが揃って新しい名前へ移る。
+// 改名すると、設定・シークレット・接続の紐付けが揃って新しい名前へ移る。
 func TestRenamingAProfileCarriesItsSecretsAndBindings(t *testing.T) {
 	engine, secrets, config := vpnEngine(t)
 	send(t, engine, http.MethodPost, "/api/v1/vpn/profiles", labProfileBody(true), nil)
@@ -426,7 +426,7 @@ func TestARefusedFieldCarriesItsPathReasonAndLimit(t *testing.T) {
 	}
 }
 
-// 作成に要る秘密が無ければ、どの秘密が無いかを返し、何も作らない。
+// 作成に要るシークレットが無ければ、どのシークレットが無いかを返し、何も作らない。
 func TestCreatingWithoutTheRequiredSecretNamesTheMissingSecret(t *testing.T) {
 	engine, _, config := vpnEngine(t)
 
@@ -442,7 +442,7 @@ func TestCreatingWithoutTheRequiredSecretNamesTheMissingSecret(t *testing.T) {
 	}
 }
 
-// Vault がロック中なら削除を断り、設定も秘密も残す。
+// Vault がロック中なら削除を断り、設定もシークレットも残す。
 func TestRemovingAProfileWhileTheVaultIsLockedChangesNothing(t *testing.T) {
 	engine, secrets, config := vpnEngine(t)
 	send(t, engine, http.MethodPost, "/api/v1/vpn/profiles", labProfileBody(true), nil)
@@ -501,7 +501,7 @@ func TestVPNRefusalsCarryTheirCodes(t *testing.T) {
 	}
 }
 
-// waitForRoutes=false なら、経路の状態を docker から読むのを待たずに答える。まだ
+// waitForRoutes=false なら、ルートの状態を docker から読むのを待たずに答える。まだ
 // 確かめていなければ checking を付ける。付けなければ待って確かめ、確かめた状態は
 // しばらく使い回す。
 func TestTheOverviewCanAnswerBeforeTheRoutesAreChecked(t *testing.T) {
@@ -524,7 +524,7 @@ func TestTheOverviewCanAnswerBeforeTheRoutesAreChecked(t *testing.T) {
 	}
 }
 
-// 保存済みの秘密は、確認のトークンを添えたときだけ取り出せる。応答は残さない。トークンは
+// 保存済みのシークレットは、確認のトークンを添えたときだけ取り出せる。応答は残さない。トークンは
 // 一度しか使えず、別のプロファイルのトークンでは取り出せない。
 func TestRevealingVPNSecretsRequiresAOneTimeTokenAndIsNeverCached(t *testing.T) {
 	engine, _, credentials := vpnRevealEngine(t)

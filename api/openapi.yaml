@@ -1857,9 +1857,9 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
-  # リロードしたページは、一覧から自分のセッションを見つけ、そこへ繋ぎ直す。
-  # チケットは使い捨てなので、繋ぎ直すたびに新しいものが要る。開くことと
-  # 繋ぐことを別のルートにしてあるのはそのためである。
+  # リロードしたページは、一覧から自分のセッションを見つけ、そこへ接続し直す。
+  # チケットは使い捨てなので、接続し直すたびに新しいものが要る。開くことと
+  # 接続することを別のルートにしてあるのはそのためである。
   /api/v1/terminal/sessions/{id}/stream:
     post:
       operationId: issueTerminalStreamTicket
@@ -2126,13 +2126,13 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
-  # VPN 経路。接続ひとつだけを専用の VPN へ通す。秘密は、確認のトークンを添えた reveal の応答にだけ現れる。
+  # VPN ルート。接続ひとつだけを専用の VPN へ通す。シークレットは、確認のトークンを添えた reveal の応答にだけ現れる。
   /api/v1/vpn:
     get:
       operationId: getVPNOverview
       parameters:
-        # false なら、経路の状態を docker から読むのを待たずに答える。まだ確かめて
-        # いなければ checking を真にする。画面はプロファイルの一覧を先に見せ、経路の
+        # false なら、ルートの状態を docker から読むのを待たずに答える。まだ確かめて
+        # いなければ checking を真にする。画面はプロファイルの一覧を先に見せ、ルートの
         # 状態はあとから読み直して埋める。
         - name: waitForRoutes
           in: query
@@ -4742,7 +4742,7 @@ components:
         # blockers は拒否理由を安定したコードで返す。
         # field・reason・limit は、入力のどの項目をどの理由で受け取れなかったかを
         # 決まった語で返す。field は保存形式の JSON のパス、limit は長さや数の上限。
-        # VPN の経路や接続先へ届かなかった応答（vpn_route_failed、vpn_target_failed、
+        # VPN のルートや接続先へ届かなかった応答（vpn_route_failed、vpn_target_failed、
         # vpn_destination_invalid）では reason だけが入る。
         field: { type: string }
         reason: { type: string }
@@ -4932,7 +4932,7 @@ components:
         # reachedCapacity は、出力が記録の上限（256 KiB）に達し、それより後を記録していないことを表す。
         reachedCapacity: { type: boolean }
         # output は、インストーラーの標準出力と標準エラー、続けて再起動の helper の経過を、
-        # 書かれた順に、端末の制御文字を除いて並べたものである。
+        # 書かれた順に、ターミナルの制御文字を除いて並べたものである。
         output: { type: string, maxLength: 65536 }
     ChangeMasterPasswordRequest:
       type: object
@@ -5375,7 +5375,7 @@ components:
         key: { type: string, minLength: 1, maxLength: 4096 }
         expectedFingerprint: { type: string, maxLength: 128 }
         acknowledged: { type: boolean }
-    # 開いている端末セッションひとつ。この一覧にはスクロールバックを含めない。
+    # 開いているターミナルのセッションひとつ。この一覧にはスクロールバックを含めない。
     # 画面描画用のraw bytesはWebSocketだけが運び、control APIはescape sequenceを
     # 除いたbounded plain textをautomation向けに別契約で返す。
     TerminalForward:
@@ -5445,7 +5445,7 @@ components:
         # it. Over SSH it may be under the remote home (`~/src`). Omitted when
         # unknown. A duplicate opens here.
         workingDirectory: { type: string }
-        # notificationVersion は、端末内のプログラムが OSC 9／99／777 で通知を
+        # notificationVersion は、ターミナル内のプログラムが OSC 9／99／777 で通知を
         # 求めるたびと、長いコマンドが終わるたびに増える。画面はこれを前回と
         # 比べて新しい通知を知る。
         notificationVersion: { type: integer, minimum: 0 }
@@ -5694,8 +5694,8 @@ components:
       required: [alias, connected]
       properties:
         alias: { type: string, minLength: 1, maxLength: 64 }
-        # connected は、このマシンのエンジンが今その実行先へ繋がっていて、取り次ぎが繋ぎ直しも
-        # 認証もせずに届くかである。画面は、繋がっていない実行先を読みに行かない。
+        # connected は、このマシンのエンジンが今その実行先へ接続していて、取り次ぎが接続し直しも
+        # 認証もせずに届くかである。画面は、接続していない実行先を読みに行かない。
         connected: { type: boolean }
     RemoteEngineList:
       type: object
@@ -5755,7 +5755,7 @@ components:
         problem: { type: string }
         # cursor の位置は、操作ごとに 0 から数える。
         cursor: { $ref: "#/components/schemas/TerminalControlCursor" }
-        # output は、接続先の sshc が書いた標準出力と標準エラーを、届いた順に、端末の
+        # output は、接続先の sshc が書いた標準出力と標準エラーを、届いた順に、ターミナルの
         # 制御文字を除いて並べたものである。
         output: { type: string, maxLength: 65536 }
     # ターミナルのセッションをまとめるワークスペース。default と agents は消せず、
@@ -5980,7 +5980,7 @@ components:
         # それが与えられるまで読めない。Access Key IDの識別用末尾以外やsecretは含めない。
         locked: { type: boolean }
         # エンドポイント・バケット・リージョンは、これが何を指しているかをユーザーが
-        # 見られるよう返す。Access Key IDの識別用末尾以外と秘密が返ることは決してない。
+        # 見られるよう返す。Access Key IDの識別用末尾以外とシークレットが返ることは決してない。
         endpoint: { type: string }
         bucket: { type: string }
         # 署名スコープに入る値。R2 では "auto"、本物の AWS ではバケットのリージョン
@@ -6228,7 +6228,7 @@ components:
       additionalProperties: false
       required: [document, keyGenerated]
       properties:
-        # 同期先と認証情報を同期鍵で封じた文書。同期鍵が無いと開けないので、ファイルにも
+        # 同期先と認証情報を同期鍵で暗号化した文書。同期鍵が無いと開けないので、ファイルにも
         # QRコードにもしてよい。
         document: { type: string, minLength: 1, maxLength: 16384 }
         # 同期鍵がengineの生成した形か。falseなら、文書を手に入れた人が鍵を手元で
@@ -6270,7 +6270,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        # 省略時は安全な値を生成する。端末間で共有するため、利用者が保管する。
+        # 省略時は安全な値を生成する。マシン間で共有するため、利用者が保管する。
         key: { type: string, minLength: 1, maxLength: 1024 }
         # 既存鍵の置換では過去のimmutable historyは旧鍵のまま残り、以後読めない。
         # 初回設定には不要。破壊的な結果を理解した明示確認として扱う。
@@ -6352,7 +6352,7 @@ components:
       properties:
         exists: { type: boolean }
         unlocked: { type: boolean }
-        # パスワードが保存されているホスト。名前の集合は秘密ではない。秘密なのは
+        # パスワードが保存されているホスト。名前の集合はシークレットではない。シークレットなのは
         # 値の方であり、どの操作もそれを返さない。
         aliases:
           type: array
@@ -6976,7 +6976,7 @@ components:
         # リモートセッションを選んでいる間の画面の枠と名札の色（#rrggbb、小文字）。接続先の色が先。
         # 省略はさし色（accent）。
         remoteSessionColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
-    # 端末の表示設定。接続単位と全体設定を項目ごとに解決し、未設定項目はアプリの
+    # ターミナルの表示設定。接続単位と全体設定を項目ごとに解決し、未設定項目はアプリの
     # テーマを使う。配色とフォントは名前で参照し、未知の名前は既定値へ戻す。
     TerminalAppearance:
       type: object
@@ -7089,14 +7089,14 @@ components:
         groups: { type: array, items: { $ref: "#/components/schemas/GroupMetadata" } }
         hosts: { type: array, items: { $ref: "#/components/schemas/HostMetadata" } }
         vpnProfiles: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/VPNProfile" } }
-    # 接続ごとに通せる VPN 経路の定義。秘密は Vault にあり、この文書には無い。
+    # 接続ごとに通せる VPN ルートの定義。シークレットは Vault にあり、この文書には無い。
     # 接続先は持たない。接続先は、プロファイルを付けた接続の HostName と Port で決まる。
     VPNOverview:
       type: object
       additionalProperties: false
       required: [available, profiles, checking]
       properties:
-        # このマシンで経路を作れるか。作れない理由の語は unavailable に入る。
+        # このマシンでルートを作れるか。作れない理由の語は unavailable に入る。
         available: { type: boolean }
         unavailable:
           type: string
@@ -7107,7 +7107,7 @@ components:
           type: array
           maxItems: 64
           items: { $ref: "#/components/schemas/VPNProfileStatus" }
-        # 経路の状態と、このマシンで経路を作れるかを、まだ確かめていない。
+        # ルートの状態と、このマシンでルートを作れるかを、まだ確かめていない。
         # waitForRoutes=false で、確かめるのを待たずに答えたときだけ真になる。
         checking: { type: boolean }
     VPNProfileStatus:
@@ -7118,21 +7118,21 @@ components:
         profile: { $ref: "#/components/schemas/VPNProfile" }
         running: { type: boolean }
         # engine の中継のソケットの場所。開いていなければ空になる。値があれば、
-        # トンネルは用意できている。CLI はここへ繋ぎ、1行目に接続先（`host:port`）を
+        # トンネルは用意できている。CLI はここへ接続し、1行目に接続先（`host:port`）を
         # 送る。engine は1行の JSON で答えてから、その接続先へのバイト列を運ぶ。
         relaySocket: { type: string }
         # このプロファイルを通る接続の alias。
         connections:
           type: array
           items: { type: string }
-        # コンテナの中のトンネルの様子。経路が無ければ省略する。
+        # コンテナの中のトンネルの様子。ルートが無ければ省略する。
         tunnel: { $ref: "#/components/schemas/VPNTunnel" }
-        # いま経路を用意している段階。用意していなければ省略する。初回は image
+        # いまルートを用意している段階。用意していなければ省略する。初回は image
         # だけで分単位になることがあるので、待っている人へ何を待っているかを示す。
         phase:
           type: string
           enum: [image, container, tunnel, approval]
-        # いまこの経路を通っている接続（Terminal、SFTP、CLI の中継）の数。経路を
+        # いまこのルートを通っている接続（Terminal、SFTP、CLI の中継）の数。ルートを
         # 止めると、これらの接続も切れる。画面は切断の前にこれを確かめる。
         openConnections: { type: integer, minimum: 0 }
     VPNTunnel:
@@ -7140,7 +7140,7 @@ components:
       additionalProperties: false
       properties:
         interface: { type: string }
-        # トンネル側でこの端末が名乗っているアドレス。L2TPでは相手から受け取る。
+        # トンネル側でこのマシンが名乗っているアドレス。L2TPでは相手から受け取る。
         address: { type: string }
         since: { type: string }
         backend: { type: string }
@@ -7155,7 +7155,7 @@ components:
       additionalProperties: false
       required: [lines]
       properties:
-        # 直近の出力。保存済みの秘密とその16進表記は伏せてある。
+        # 直近の出力。保存済みのシークレットとその16進表記は伏せてある。
         lines: { type: string, maxLength: 65536 }
     VPNProfileRequest:
       type: object
@@ -7163,8 +7163,8 @@ components:
       required: [profile]
       properties:
         profile: { $ref: "#/components/schemas/VPNProfile" }
-        # 省略すると、保存済みの秘密をそのまま残す。設定だけを直すときに、
-        # 秘密を入れ直させない。
+        # 省略すると、保存済みのシークレットをそのまま残す。設定だけを直すときに、
+        # シークレットを入れ直させない。
         secrets: { $ref: "#/components/schemas/VPNSecrets" }
     VPNSecrets:
       type: object
@@ -7388,7 +7388,7 @@ components:
         # ある。切りたいユーザーは 0 を置く。間隔は 1・2・5・10・15 秒なので、
         # 5 回なら諦めるまで 33 秒。
         reconnect: { type: integer, minimum: 0, maximum: 5 }
-        # 接続の途中経過をどこまで端末へ書くか。0 は無言、3 は `ssh -vvv` 相当。
+        # 接続の途中経過をどこまでターミナルへ書くか。0 は無言、3 は `ssh -vvv` 相当。
         verbosity: { type: integer, minimum: 0, maximum: 3 }
         # すべてのターミナルで、リモートのプログラムが OSC 52 でクリップボードへ書き込むのを許す。
         osc52: { type: boolean }

@@ -80,7 +80,7 @@ func TestSyncSetupCancelReturnsWhileWaitingForVisibleInputWithoutEnter(t *testin
 	}
 }
 
-// cancelWhenPromptShows は質問の文が端末に出た後で取り消す。出る前に取り消すと、
+// cancelWhenPromptShows は質問の文がターミナルに出た後で取り消す。出る前に取り消すと、
 // 読み取りを待つ前の確認で止まり、待っている読み取りを抜けられるかを確かめられない。
 func cancelWhenPromptShows(prompt io.Reader, label string, cancel context.CancelFunc) {
 	var shown strings.Builder

@@ -245,8 +245,8 @@ func TestForwardedOperationsAreAnsweredByTheRemoteEnginesOwnHandlers(t *testing.
 	})
 }
 
-// <audio> と <video> は CSRF のトークンを送れないので、実行先のメディアを読む経路だけは、トークン無しで通す。
-// チケットは実行先が確かめ、このマシンはセッションの cookie を求める。ほかの取り次ぐ経路は、読むだけでも
+// <audio> と <video> は CSRF のトークンを送れないので、実行先のメディアを読む API だけは、トークン無しで通す。
+// チケットは実行先が確かめ、このマシンはセッションの cookie を求める。ほかの取り次ぐ API は、読むだけでも
 // トークンが要る。
 func TestOnlyTheForwardedMediaRouteIsReadWithoutTheCSRFToken(t *testing.T) {
 	t.Parallel()

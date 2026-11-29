@@ -13,10 +13,10 @@ import (
 	"sshc/internal/testwait"
 )
 
-// noticeNetworkChange は、回線が変わって切れた接続を繋ぎ直すときにターミナルへ書く行である。
+// noticeNetworkChange は、回線が変わって切れた接続を接続し直すときにターミナルへ書く行である。
 const noticeNetworkChange = "ネットワークが切り替わったため、再接続します"
 
-// noticeTimedRetry は、待ち時間を置いて繋ぎ直すときにターミナルへ書く行である。
+// noticeTimedRetry は、待ち時間を置いて接続し直すときにターミナルへ書く行である。
 const noticeTimedRetry = "秒後に再接続します"
 
 // neverDuringTheTest は、待ち時間が飛ばされたことを見分けるための待ち時間である。
@@ -123,7 +123,7 @@ func TestAConnectionLostWhileItsCheckIsUnansweredReconnectsWithoutWaiting(t *tes
 	}
 }
 
-// 機内モードから戻ると、モバイル回線で繋ぎ直した数秒後に Wi-Fi へ替わって切れる。上限が1回でも繋ぎ直す。
+// 機内モードから戻ると、モバイル回線で接続し直した数秒後に Wi-Fi へ替わって切れる。上限が1回でも接続し直す。
 func TestALimitOfOneAttemptStillReconnectsAfterTheNetworkChanges(t *testing.T) {
 	spy := &checkableOpenSpy{}
 	registry, _ := newFastRegistry()

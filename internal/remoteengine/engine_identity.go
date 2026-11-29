@@ -15,7 +15,7 @@ import (
 	"sshc/internal/handoff"
 )
 
-// handoffCommand は、接続先で、そのエンジンの handoff（待ち受けのポートと CLI の秘密）を
+// handoffCommand は、接続先で、そのエンジンの handoff（待ち受けのポートと CLI のシークレット）を
 // 読む固定のコマンドである。接続先の sshc CLI が読むのと同じファイルを、同じ利用者として
 // 読む。無ければ（エンジンが動いていなければ）0 以外で終わる。
 const handoffCommand = `sh -c 'cat "$HOME/.ssh/sshc/cli"'`
@@ -24,13 +24,13 @@ const handoffCommand = `sh -c 'cat "$HOME/.ssh/sshc/cli"'`
 // SSH の往復を含めても数秒で終わる。
 const handoffLimit = 10 * time.Second
 
-// proofLimit は、開いた TCP の接続で、相手が handoff の秘密を持つことを確かめ終えるまでの
+// proofLimit は、開いた TCP の接続で、相手が handoff のシークレットを持つことを確かめ終えるまでの
 // 上限である。本物のエンジンは乱数に HMAC を返すだけなので、SSH の往復を含めても数秒で
 // 答える。答えない相手に、取り次ぎをいつまでも止めさせない。
 const proofLimit = 10 * time.Second
 
 // engineIdentity は、接続先のエンジンの待ち受けのポートと、そのエンジンだけが持つ
-// handoff の秘密である。接続先の利用者だけが読める handoff から読む。
+// handoff のシークレットである。接続先の利用者だけが読める handoff から読む。
 type engineIdentity struct {
 	port    int
 	secret  string
@@ -82,11 +82,11 @@ func isDialFailure(err error) bool {
 }
 
 // dialProven は、接続先の 127.0.0.1:<identity.port> へ TCP を開き、相手が handoff の
-// 秘密を持つことを確かめてから返す。
+// シークレットを持つことを確かめてから返す。
 //
 // 接続先のエンジンが起動し直すと、別のポートへ移る。空いた古いポートは、接続先の別の
-// 利用者でも取れる。最初の 1 回だけ確かめて資格を持ち続けると、cookie や Vault の
-// パスワードをそのプロセスへ渡してしまう。そこで、新しく開く TCP の接続ごとに、資格を
+// 利用者でも取れる。最初の 1 回だけ確かめて認証情報を持ち続けると、cookie や Vault の
+// パスワードをそのプロセスへ渡してしまう。そこで、新しく開く TCP の接続ごとに、認証情報を
 // 送る前に確かめる。確かめた接続は同じ相手のままなので、使い回してよい。
 func (h *hostLink) dialProven(ctx context.Context, identity engineIdentity) (net.Conn, error) {
 	connection, err := h.dialLoopback(ctx, identity.port)
@@ -101,7 +101,7 @@ func (h *hostLink) dialProven(ctx context.Context, identity engineIdentity) (net
 }
 
 // proveConnection は、開いたばかりの connection に /cli/challenge の要求を書き、handoff の
-// 秘密で署名した答えが返ることを確かめる。手順はこのマシンの sshc CLI と同じである。
+// シークレットで署名した答えが返ることを確かめる。手順はこのマシンの sshc CLI と同じである。
 // 確かめに失敗したら ErrUnproven を包んで返す。
 func proveConnection(ctx context.Context, connection net.Conn, identity engineIdentity) error {
 	ctx, cancel := context.WithTimeout(ctx, proofLimit)

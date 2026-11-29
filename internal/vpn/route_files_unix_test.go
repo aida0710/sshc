@@ -26,7 +26,7 @@ func routeFileWithin(t *testing.T, timeout time.Duration, read func()) {
 	}
 }
 
-// コンテナが経路の置き場所に置いた symlink、上限を超えるファイル、FIFO は、トンネルの
+// コンテナがルートの置き場所に置いた symlink、上限を超えるファイル、FIFO は、トンネルの
 // 様子として読まない。FIFO でも待たない。
 func TestTheTunnelStatusIgnoresWhatAContainerCannotHonestlyWrite(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.json")

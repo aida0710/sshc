@@ -124,10 +124,10 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 		dockerEnvironment = loginShellEnvironment
 	}
 
-	// VPN 経路はこの engine が持つ。コンテナも中継のソケットも、この利用者の
+	// VPN ルートはこの engine が持つ。コンテナも中継のソケットも、この利用者の
 	// ものだけを扱う。
 	vpnRoutes := vpn.New(filepath.Join(workspace.Root(), vpnStateDirectory), os.Getuid(), dockerEnvironment)
-	// 設定・秘密・経路をひとつの操作として扱う。engine の接続と HTTP API が同じものを使う。
+	// 設定・シークレット・ルートをひとつの操作として扱う。engine の接続と HTTP API が同じものを使う。
 	vpnProfiles := vpnprofile.New(vpnprofile.Dependencies{
 		Configuration: configService, Vault: vault, Routes: vpnRoutes,
 	})
@@ -277,7 +277,7 @@ func snippetRoute(target sshclient.Target) []snippets.RouteHop {
 	})
 }
 
-// buildSync は、リモートのスナップショットへ出入りする経路を組む。
+// buildSync は、リモートのスナップショットを読み書きする同期の処理を組む。
 func buildSync(
 	workspace *storage.Workspace,
 	transactions *storage.Manager,

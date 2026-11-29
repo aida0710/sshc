@@ -13,7 +13,7 @@ import (
 
 // failingFileSystem は OS の file system のうち 1 つの操作だけを失敗させる。
 // interface として包むので storage の native な原子的置き換えは選ばれず、
-// WriteTemp／Rename／SyncDir を順に呼ぶ経路を通る。どの段階で止まっても文書が
+// WriteTemp／Rename／SyncDir を順に呼ぶ処理を通る。どの段階で止まっても文書が
 // 公開されないことを見られる。
 type failingFileSystem struct {
 	storage.FileSystem

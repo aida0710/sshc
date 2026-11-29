@@ -15,7 +15,7 @@ import (
 	"sshc/internal/session"
 )
 
-// guardedRoute は、プロセスを起動する、通常の edit 経路の外で
+// guardedRoute は、プロセスを起動する、通常の edit の処理の外で
 // ファイルを変更する、あるいは key material を渡す操作の 1 つである。
 //
 // そのどれもが X-SSHC-Action ヘッダーで確認を受け取る。多くは汎用 action
@@ -63,7 +63,7 @@ func (f *fixture) editableCredentialTarget(t testing.TB) string {
 	return "password\nacceptance-edit"
 }
 
-// vpnProfileTarget は、取り出す秘密を持つ VPN のプロファイルを1つ作り、その名前を返す。
+// vpnProfileTarget は、取り出すシークレットを持つ VPN のプロファイルを1つ作り、その名前を返す。
 // 拒否の行ごとに別のプロファイルを使うので、呼ぶたびに名前を変える。
 func (f *fixture) vpnProfileTarget(t testing.TB) string {
 	t.Helper()
@@ -395,7 +395,7 @@ func TestNoResponseCarriesASecretItIsNotEntitledTo(t *testing.T) {
 	// 何かを証明することと何も証明しないことの違いである。
 	f.unlockAgain()
 
-	// Phase two: read 経路を本物の 200 まで駆動し、sweep が
+	// Phase two: read 側の API を本物の 200 まで駆動し、sweep が
 	// problem document ではなく中身の詰まった body を見るようにする。
 	record(http.MethodGet, "/api/v1/config/overview", nil)
 	record(http.MethodGet, "/api/v1/config/file?path=config", nil)

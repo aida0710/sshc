@@ -64,7 +64,7 @@ type HostMetadata struct {
 	DetectedOS        string       `json:"detectedOS,omitempty"`
 	DetectedOSBinding string       `json:"detectedOSBinding,omitempty"`
 	Orphan            bool         `json:"orphan,omitempty"`
-	// Appearance は、この接続を開いたときの端末の見た目である。
+	// Appearance は、この接続を開いたときのターミナルの見た目である。
 	Appearance *TerminalAppearance `json:"appearance,omitempty"`
 	// Encoding は、接続先との間で使う文字コード。空はUTF-8である。
 	Encoding string `json:"encoding,omitempty"`
@@ -82,7 +82,7 @@ type HostMetadata struct {
 	Tmux bool `json:"tmux,omitempty"`
 }
 
-// TerminalAppearance は、端末の見た目の選択である。
+// TerminalAppearance は、ターミナルの見た目の選択である。
 type TerminalAppearance struct {
 	Palette string `json:"palette,omitempty"`
 	Font    string `json:"font,omitempty"`
@@ -165,7 +165,7 @@ type EmbeddedTerminal struct {
 	BrowserScrollbackLines int `json:"browserScrollbackLines,omitempty"`
 	// RetainedTerminals は、表示から外れても browser に裏で残すターミナルの数である。
 	RetainedTerminals int `json:"retainedTerminals,omitempty"`
-	// JISYenBackslashはJIS配列の¥キーをbackslashとして端末へ送る。
+	// JISYenBackslashはJIS配列の¥キーをbackslashとしてターミナルへ送る。
 	JISYenBackslash bool `json:"jisYenBackslash,omitempty"`
 	// ComposerEnterSendsは、スマホの入力欄でEnterを押すと送る。falseなら改行し、送るのは横のボタンである。
 	ComposerEnterSends bool `json:"composerEnterSends,omitempty"`
@@ -204,7 +204,7 @@ type Metadata struct {
 	// Presets はプリセットの一覧である。先頭は必ず標準のプリセット（DefaultPresetID）で、
 	// DecodeMetadata と NewMetadata が用意する。
 	Presets []SettingsPreset `json:"presets"`
-	// VPNProfiles は、接続ごとに通せるVPN経路の定義である。秘密はVaultにあり、
+	// VPNProfiles は、接続ごとに通せるVPNルートの定義である。シークレットはVaultにあり、
 	// ここには無い。
 	VPNProfiles []VPNProfile    `json:"vpnProfiles,omitempty"`
 	Groups      []GroupMetadata `json:"groups,omitempty"`
@@ -336,7 +336,7 @@ func ValidateMetadata(metadata Metadata) error {
 		}
 		identities[host.Identity] = true
 		if host.VPN != "" {
-			// 名前の形だけを見る。指している先があるかは、繋ぐときに確かめる。
+			// 名前の形だけを見る。指している先があるかは、接続するときに確かめる。
 			// 参照が外れただけで metadata 全体を保存できなくしない。
 			if err := vpn.ValidateName(host.VPN); err != nil {
 				return fmt.Errorf("%w: %w", ErrMetadataVPN, err)

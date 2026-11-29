@@ -49,12 +49,12 @@ func WithLoginShellPath(ctx context.Context, environment []string) ([]string, er
 	if home, _ := lookup("HOME"); filepath.IsAbs(home) {
 		command.Dir = home
 	}
-	// 新しいsessionで起動し、engineの制御端末を継がせない。起動設定が待っている
+	// 新しいsessionで起動し、engineの制御ターミナルを継がせない。起動設定が待っている
 	// 子プロセスもまとめてキャンセルする。
 	process.KillSessionOnCancel(command, loginShellPathWaitDelay)
 	output := iowrite.NewCappedBuffer(loginShellPathOutputLimit)
 	command.Stdout = output
-	// stdinは/dev/null、stderrは破棄する。起動設定の出力や秘密をSSHへ流さない。
+	// stdinは/dev/null、stderrは破棄する。起動設定の出力やシークレットをSSHへ流さない。
 	if err := command.Run(); err != nil {
 		if ctx.Err() != nil {
 			return environment, ctx.Err()

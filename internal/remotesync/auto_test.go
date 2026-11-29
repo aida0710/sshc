@@ -200,7 +200,7 @@ func TestAutoPushesWhatChangedHere(t *testing.T) {
 	if len(bucket.object(remotesync.ObjectName)) == 0 {
 		t.Fatal("the live object was never written")
 	}
-	// 二巡目は何も送らない。変わっていないものを押し続ける巡回は、他の端末を
+	// 二巡目は何も送らない。変わっていないものを押し続ける巡回は、他のマシンを
 	// 毎分起動するだけである。
 	before, _ := bucket.uploads()
 	_ = once(t, auto)

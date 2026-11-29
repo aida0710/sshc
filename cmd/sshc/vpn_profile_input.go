@@ -17,7 +17,7 @@ import (
 // VPN プロファイルの作成（sshc vpn add）と編集（sshc vpn edit）で、ターミナルから
 // 入力を読み、engine へ渡す。
 //
-// 秘密は引数にも環境変数にも置かない。ターミナルから no-echo で読み、送ったあとに
+// シークレットは引数にも環境変数にも置かない。ターミナルから no-echo で読み、送ったあとに
 // その場で消す。
 
 const (
@@ -322,7 +322,7 @@ func readOpenConnectProfile(
 	return settings, secrets, nil
 }
 
-// vpnSecretField は、本文へ書く秘密ひとつである。値は []byte のまま運び、送った
+// vpnSecretField は、本文へ書くシークレットひとつである。値は []byte のまま運び、送った
 // あとに消せるようにする。Go の文字列にすると、消せる場所がなくなる。
 type vpnSecretField struct {
 	name  string
@@ -368,7 +368,7 @@ func splitVPNResolvers(value string) []string {
 // createVPNProfile は、新しいプロファイルを作るよう engine へ頼む。同じ名前が
 // あれば engine は断る。add で既存のプロファイルを黙って上書きしない。
 //
-// payload は秘密を含む。sendSecretJSON が送り終えた本文を消す。
+// payload はシークレットを含む。sendSecretJSON が送り終えた本文を消す。
 func createVPNProfile(ctx context.Context, engine *engineAPI, payload []byte, overview *httpserver.VPNOverview) error {
 	return engine.sendSecretJSON(ctx, http.MethodPost, vpnProfilesPath, payload, overview)
 }
@@ -376,7 +376,7 @@ func createVPNProfile(ctx context.Context, engine *engineAPI, payload []byte, ov
 // updateVPNProfile は、保存済みのプロファイルを更新するよう engine へ頼む。本文に
 // 含めなかったシークレットは、engine が保存済みの値のまま残す。
 //
-// payload は秘密を含む。sendSecretJSON が送り終えた本文を消す。
+// payload はシークレットを含む。sendSecretJSON が送り終えた本文を消す。
 func updateVPNProfile(
 	ctx context.Context, engine *engineAPI, name string, payload []byte, overview *httpserver.VPNOverview,
 ) error {

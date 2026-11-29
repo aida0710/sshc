@@ -26,7 +26,7 @@ import (
 // echoServer は、届いたバイト列に印を付けて返す本物の TCP 受け口である。
 //
 // これが転送の向こう側になる。端から端まで見る。設定に書いたポートへ
-// 繋いだバイト列が、SSH のチャンネルを通ってここへ届くことを確かめる。
+// 接続して送ったバイト列が、SSH のチャンネルを通ってここへ届くことを確かめる。
 func echoServer(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -379,7 +379,7 @@ func TestADynamicForwardRefusesCommandsItDoesNotHave(t *testing.T) {
 	}
 }
 
-// 転送先へ繋がらないのは、その 1 本の問題である。listener は実行中。
+// 転送先へ接続できないのは、その 1 本の問題である。listener は実行中。
 //
 // 転送先は、閉じたローカルのポートにする。すぐに断られ、どの環境でも答える相手がいない。私用の IP アドレス
 // （10.0.0.5 など）は、CI のネットワークでは実在する相手が答えることがある。

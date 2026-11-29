@@ -92,7 +92,7 @@ func (h DiagnosticsHandlers) CheckConfig(c *echo.Context) error {
 	return c.JSON(http.StatusOK, response)
 }
 
-// Effective は alias ひとつについて、エンジン自身の射影（値とその出所）、経路、
+// Effective は alias ひとつについて、エンジン自身の射影（値とその出所）、ルート、
 // 実行されうるディレクティブの一覧を返す。
 //
 // 設定を読むだけで何も実行しないので、action トークンによる確認は要らない。

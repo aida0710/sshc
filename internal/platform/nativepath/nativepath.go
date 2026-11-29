@@ -78,7 +78,7 @@ func Contains(root, candidate string) bool {
 
 // RelativeSlash は、root の下にある absolute を root からの slash 区切りの相対パスに
 // する。root の外（root 自身を含む）なら偽を返す。鍵の絶対パスを vault の保存値へ
-// 対応づける経路のように、ワークスペース相対の識別子が要る場所が使う。
+// 対応づける処理のように、ワークスペース相対の識別子が要る場所が使う。
 func RelativeSlash(root, absolute string) (string, bool) {
 	relative, ok := RelativeBelow(root, absolute)
 	if !ok {

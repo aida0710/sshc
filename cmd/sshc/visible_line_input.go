@@ -9,7 +9,7 @@ import (
 )
 
 // visibleInputWait は、見える入力の 1 バイトを読む前に、読めるようになるか ctx が
-// 取り消されるまで待つ。cooked の端末では Ctrl-C が 0x03 ではなく SIGINT になるので、
+// 取り消されるまで待つ。cooked のターミナルでは Ctrl-C が 0x03 ではなく SIGINT になるので、
 // 読み取りを待つ側が取り消しに気づけないと Enter を押すまで戻らない。
 type visibleInputWait interface {
 	waitReadable() error

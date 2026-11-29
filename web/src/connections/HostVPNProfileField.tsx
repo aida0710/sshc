@@ -10,7 +10,7 @@ import { deriveBasicField } from "./basicFields";
 // この接続に付けるVPNプロファイルを選ぶ。接続先は、この接続の HostName と Port である。
 //
 // 接続先をホスト名で書いた接続は、プロファイルに VPN 内の DNS サーバーが無いと、
-// 繋ぐときに engine が断る（vpn_destination_invalid の name_needs_dns）。選んだ時点で
+// 接続するときに engine が断る（vpn_destination_invalid の name_needs_dns）。選んだ時点で
 // そのことを注記する。
 //
 // 保存済みのパスワード・TOTP・起動スニペットの割り当ては、接続に付けたプロファイルに

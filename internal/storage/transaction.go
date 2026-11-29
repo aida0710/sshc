@@ -44,7 +44,7 @@ type Manager struct {
 	Validate  func(Request) error
 	// Seal と Unseal は、世代バックアップを暗号文にし、また戻す。
 	//
-	// これらを注入するのは、秘密がどこにあるかは secret パッケージの領分であり、
+	// これらを注入するのは、シークレットがどこにあるかは secret パッケージの領分であり、
 	// このパッケージはそれを尋ねるために import してはならないからだ。鍵 vault が
 	// パスフレーズを探すために import しないのと同じ理屈である。Seal を持たない
 	// マネージャは平文でバックアップを書く。マスターパスワードを持つ配線は、いずれも
@@ -167,7 +167,7 @@ func validateAtomicRequest(request Request) error {
 }
 
 // validateDiscardBackupsRequest は、バックアップを残さないトランザクションを、
-// 暗号化済み文書の置き換えだけに限る。巻き戻しに使う前のバイト列は封じずに持ち、
+// 暗号化済み文書の置き換えだけに限る。巻き戻しに使う前のバイト列は暗号化せずに持ち、
 // 境目で捨てるので、CommitAtomic が受け付ける移動・削除・ディレクトリの作成と削除も
 // 断る。
 func validateDiscardBackupsRequest(request Request) error {
@@ -375,7 +375,7 @@ func (m *Manager) commitStaged(record *journalRecord) error {
 			}
 			// rename がステージ済みファイルを消費する。進捗の数え上げより先にそれを
 			// 消しておくと、記録は途中のどの時点でも読み手の受理する形のままなので、
-			// 失敗経路はそれをそのまま永続化できる。
+			// 失敗したときの処理はそれをそのまま永続化できる。
 			record.Entries[index].Temp = ""
 			record.Committed = index + 1
 			if err := fileSystem.SyncDir(filepath.Dir(entry.Path)); err != nil {
@@ -438,7 +438,7 @@ func (m *Manager) finish(record *journalRecord, journalPath, status string) erro
 	// ステージ済みファイルを手放すのは、錠を持ったここと、staging のまま失敗した
 	// commit だけである。完了なら rename が使い切っており、巻き戻しなら捨てる。
 	// どちらでも、記録が履歴になる前に名前と対象の両方が消える。復旧がこれを読む
-	// だけの経路でやると、走っている最中のトランザクションの一時ファイルを消せて
+	// だけの処理でやると、走っている最中のトランザクションの一時ファイルを消せて
 	// しまう。
 	if err := m.removeStagedTemps(record); err != nil {
 		return err

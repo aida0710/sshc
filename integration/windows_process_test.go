@@ -38,7 +38,7 @@ func TestWhatALiveEngineWritesIsReadableOnlyByThisUser(t *testing.T) {
 }
 
 // 異常終了でもロックは解ける。LockFileEx はプロセスに紐づくので、
-// 畳む機会を失っても OS がそれを外す。外れなければ、次の owner は永久に
+// 片付ける機会を失っても OS がそれを外す。外れなければ、次の owner は永久に
 // 上がれない。これは Windows でしか確かめられない。
 func TestTheLockSurvivesNoOneAfterAnAbnormalDeath(t *testing.T) {
 	home := isolatedHome(t)

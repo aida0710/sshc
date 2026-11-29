@@ -1,6 +1,6 @@
 // Package vpnprofile は、VPN プロファイルの作成・更新・改名・削除の手順を持つ。
 //
-// プロファイルは、metadata.json の設定と Vault の秘密と、動いている経路の3つに
+// プロファイルは、metadata.json の設定と Vault のシークレットと、動いているルートの3つに
 // またがる。どれか1つだけが変わると、残りが古い名前や古い値を指したまま残る。
 // 手順をここに1か所だけ置き、HTTP の handler は入力の検査と応答への変換だけにする。
 package vpnprofile
@@ -28,7 +28,7 @@ type Configuration interface {
 	CommitVPNProfileChange(change application.VPNProfileChange, vaultChange *storage.Change) (application.SaveResult, error)
 }
 
-// Vault は、プロファイルの秘密を持つ。*secret.Service が満たす。
+// Vault は、プロファイルのシークレットを持つ。*secret.Service が満たす。
 type Vault interface {
 	Exists() (bool, error)
 	Unlocked() bool
@@ -39,7 +39,7 @@ type Vault interface {
 	) (storage.Result, error)
 }
 
-// Routes は、動いている経路を止め、その名前の記録を捨てる。*vpn.Manager が満たす。
+// Routes は、動いているルートを止め、その名前の記録を捨てる。*vpn.Manager が満たす。
 type Routes interface {
 	Forget(ctx context.Context, name string) error
 }
@@ -53,7 +53,7 @@ type Dependencies struct {
 
 // Service は、プロファイルの手順を持つ。状態を持たないので、同じ持ち主から
 // 複数作ってよい。書き込みの整合は、metadata の前提（precondition）と Vault の
-// 書き手の直列化が守る。保存済みの秘密に重ねる更新は、重ねる元の秘密を直列にした
+// 書き手の直列化が守る。保存済みのシークレットに重ねる更新は、重ねる元のシークレットを直列にした
 // あとで読む（secret.VPNSecretsRewrite）。
 type Service struct {
 	configuration Configuration
@@ -70,10 +70,10 @@ func New(dependencies Dependencies) *Service {
 	}
 }
 
-// Create は、新しいプロファイルを、秘密と一緒に1回の書き込みで作る。
+// Create は、新しいプロファイルを、シークレットと一緒に1回の書き込みで作る。
 //
-// 同じ名前の秘密が Vault に残っていても、必ず送られたもので置き換える。作り直した
-// プロファイルに、前のプロファイルの秘密を黙って引き継がせない。
+// 同じ名前のシークレットが Vault に残っていても、必ず送られたもので置き換える。作り直した
+// プロファイルに、前のプロファイルのシークレットを黙って引き継がせない。
 func (s *Service) Create(profile application.VPNProfile, secrets vpn.SecretsDocument) error {
 	change, err := s.configuration.PlanVPNProfileCreate(profile)
 	if err != nil {
@@ -84,11 +84,11 @@ func (s *Service) Create(profile application.VPNProfile, secrets vpn.SecretsDocu
 
 // Update は、保存済みのプロファイルを置き換える。
 //
-// 秘密は、送られた項目だけを保存済みのものに重ねる。空の項目は保存済みの値を残す。
-// 設定だけを直すときに、秘密を入れ直させないためである。方式を変えた場合は、
-// 前の方式の秘密を捨てる。sent が nil なら秘密は送られていない。
+// シークレットは、送られた項目だけを保存済みのものに重ねる。空の項目は保存済みの値を残す。
+// 設定だけを直すときに、シークレットを入れ直させないためである。方式を変えた場合は、
+// 前の方式のシークレットを捨てる。sent が nil ならシークレットは送られていない。
 //
-// 重ねる元の秘密は、Vault の書き手と直列にしてから読む。同じプロファイルの保存が2つ
+// 重ねる元のシークレットは、Vault の書き手と直列にしてから読む。同じプロファイルの保存が2つ
 // 重なっても（パスワードだけと、事前共有鍵だけ）、どちらの変更も残る。
 func (s *Service) Update(profile application.VPNProfile, sent *vpn.SecretsDocument) error {
 	change, err := s.configuration.PlanVPNProfileUpdate(profile)
@@ -115,10 +115,10 @@ func (s *Service) Update(profile application.VPNProfile, sent *vpn.SecretsDocume
 	})
 }
 
-// Rename は、プロファイルの名前を変える。設定・秘密・接続の紐付けを1回で書く。
+// Rename は、プロファイルの名前を変える。設定・シークレット・接続の紐付けを1回で書く。
 //
-// 動いている経路はコンテナの名前も変わるので、書いたあとで止める。名前の形式、
-// 重複、Vault のロックの解除を確かめて断る場合は、使っている経路を落とさない。
+// 動いているルートはコンテナの名前も変わるので、書いたあとで止める。名前の形式、
+// 重複、Vault のロックの解除を確かめて断る場合は、使っているルートを落とさない。
 func (s *Service) Rename(ctx context.Context, from, to string) error {
 	if from == to {
 		// 名前が変わらなくても、無い名前の改名は成功にしない。
@@ -141,10 +141,10 @@ func (s *Service) Rename(ctx context.Context, from, to string) error {
 	return nil
 }
 
-// Remove は、プロファイルと、それを指している接続の紐付けと、秘密を1回で消す。
+// Remove は、プロファイルと、それを指している接続の紐付けと、シークレットを1回で消す。
 //
-// Vault がロック中なら断る。設定だけを消して秘密を残すと、同じ名前で作り直した
-// 経路がそれを黙って引き継ぎうる。
+// Vault がロック中なら断る。設定だけを消してシークレットを残すと、同じ名前で作り直した
+// ルートがそれを黙って引き継ぎうる。
 func (s *Service) Remove(ctx context.Context, name string) error {
 	change, err := s.configuration.PlanVPNProfileRemove(name)
 	if err != nil {
@@ -160,15 +160,15 @@ func (s *Service) Remove(ctx context.Context, name string) error {
 	return nil
 }
 
-// RouteSource は、name の経路の設定と秘密を、読むたびに集め直す読み手を返す。経路の
+// RouteSource は、name のルートの設定とシークレットを、読むたびに集め直す読み手を返す。ルートの
 // 起動（vpn.Manager の Start と Dial）は、起動と停止の鍵を取ってからこれを呼ぶ。削除と
-// 改名は書き込みのあとで経路を止めるので、止めたあとに起動する側は、消えた名前を
+// 改名は書き込みのあとでルートを止めるので、止めたあとに起動する側は、消えた名前を
 // 「そのプロファイルは無い」で断られる。
 func (s *Service) RouteSource(name string) vpn.RouteSource {
 	return func() (vpn.Profile, vpn.Secrets, error) { return s.LoadProfileAndSecrets(name) }
 }
 
-// LoadProfileAndSecrets は、保存済みの設定と秘密を、経路ひとつぶんとして集める。
+// LoadProfileAndSecrets は、保存済みの設定とシークレットを、ルートひとつぶんとして集める。
 func (s *Service) LoadProfileAndSecrets(name string) (vpn.Profile, vpn.Secrets, error) {
 	stored, err := s.configuration.StoredVPNProfile(name)
 	if err != nil {
@@ -189,8 +189,8 @@ func (s *Service) LoadProfileAndSecrets(name string) (vpn.Profile, vpn.Secrets, 
 	return profile, secrets, nil
 }
 
-// RevealSecrets は、保存済みの秘密を、プロファイルの方式が使う項目だけ返す。画面は、編集を
-// 開いたときにこれをフォームへ入れる。秘密がまだ無ければ空である。
+// RevealSecrets は、保存済みのシークレットを、プロファイルの方式が使う項目だけ返す。画面は、編集を
+// 開いたときにこれをフォームへ入れる。シークレットがまだ無ければ空である。
 //
 // 呼び手（HTTP の handler）は、確認のトークンを消費してから呼ぶ。Vault がロック中なら
 // secret.ErrLocked を返す。
@@ -210,8 +210,9 @@ func (s *Service) RevealSecrets(name string) (vpn.SecretsDocument, error) {
 	return profile.OwnSecrets(secrets).Document(), nil
 }
 
-// SecretsEvidence は、秘密を取り出す確認のトークンを、いま保存されている秘密に結び付ける
-// 要約である。トークンを発行したあとに秘密が書き換わっていれば、そのトークンでは取り出せない。
+// SecretsEvidence は、シークレットを取り出す確認のトークンを、いま保存されている
+// シークレットに結び付ける要約である。トークンを発行したあとにシークレットが書き換わって
+// いれば、そのトークンでは取り出せない。
 func (s *Service) SecretsEvidence(name string) (string, error) {
 	if _, err := s.configuration.StoredVPNProfile(name); err != nil {
 		return "", err
@@ -226,10 +227,10 @@ func (s *Service) SecretsEvidence(name string) (string, error) {
 	return hex.EncodeToString(digest[:]), nil
 }
 
-// LogRedactions は、ログから伏せるための秘密を返す。プロファイルが無ければ断る。
+// LogRedactions は、ログから伏せるためのシークレットを返す。プロファイルが無ければ断る。
 //
-// 秘密は伏せるためだけに読む。Vault がロック中でも、秘密が壊れていても、ログは
-// 返せるように空の秘密を返す。伏せる相手が分からないときは、伏せられる範囲で伏せる。
+// シークレットは伏せるためだけに読む。Vault がロック中でも、シークレットが壊れていても、ログは
+// 返せるように空のシークレットを返す。伏せる相手が分からないときは、伏せられる範囲で伏せる。
 func (s *Service) LogRedactions(name string) (vpn.Secrets, error) {
 	if _, err := s.configuration.StoredVPNProfile(name); err != nil {
 		return vpn.Secrets{}, err
@@ -241,13 +242,13 @@ func (s *Service) LogRedactions(name string) (vpn.Secrets, error) {
 	return secrets, nil
 }
 
-// secretsToWrite は、書き込む前に確かめる設定と秘密の組である。
+// secretsToWrite は、書き込む前に確かめる設定とシークレットの組である。
 type secretsToWrite struct {
 	profile application.VPNProfile
 	secrets vpn.Secrets
 }
 
-// writeSecrets は、方式に合う秘密だけを残して確かめ、metadata の変更と一緒に書く。
+// writeSecrets は、方式に合うシークレットだけを残して確かめ、metadata の変更と一緒に書く。
 func (s *Service) writeSecrets(change application.VPNProfileChange, written secretsToWrite) error {
 	document, err := encodeOwnSecrets(written)
 	if err != nil {
@@ -258,8 +259,8 @@ func (s *Service) writeSecrets(change application.VPNProfileChange, written secr
 	})
 }
 
-// encodeOwnSecrets は、方式に合う秘密だけを残して確かめ、Vault の記録の本文にする。
-// 方式を変えた場合は、前の方式の秘密をここで捨てる。
+// encodeOwnSecrets は、方式に合うシークレットだけを残して確かめ、Vault の記録の本文にする。
+// 方式を変えた場合は、前の方式のシークレットをここで捨てる。
 func encodeOwnSecrets(written secretsToWrite) (string, error) {
 	profile, err := written.profile.Profile()
 	if err != nil {
@@ -281,7 +282,7 @@ func (s *Service) commitWithVault(change application.VPNProfileChange, mutation 
 	return err
 }
 
-// storedSecrets は、保存済みのプロファイルの秘密を返す。まだ無ければ空である。
+// storedSecrets は、保存済みのプロファイルのシークレットを返す。まだ無ければ空である。
 func (s *Service) storedSecrets(stored application.VPNProfile) (vpn.Secrets, error) {
 	record, err := s.vault.VPNSecrets(stored.Name)
 	if errors.Is(err, secret.ErrUnknownCredential) {
@@ -295,7 +296,7 @@ func (s *Service) storedSecrets(stored application.VPNProfile) (vpn.Secrets, err
 
 // requireUnlockedVault は、Vault がロック中なら ErrLocked を返す。
 //
-// Vault がまだ作られていなければ、動かす秘密も無いので通す。
+// Vault がまだ作られていなければ、動かすシークレットも無いので通す。
 func (s *Service) requireUnlockedVault() error {
 	if s.vault.Unlocked() {
 		return nil
@@ -310,14 +311,14 @@ func (s *Service) requireUnlockedVault() error {
 	return nil
 }
 
-// forgetRoute は、設定を書き終えたあとで、古い名前の経路を止め、その名前の記録を捨てる。
+// forgetRoute は、設定を書き終えたあとで、古い名前のルートを止め、その名前の記録を捨てる。
 //
 // 止めるのは書いたあとである。先に止めると、止めてから書くまでのあいだに、
-// Terminal の再接続が古い設定で経路を起こし直す。書いたあとなら、経路の起動は鍵を
+// Terminal の再接続が古い設定でルートを起動し直す。書いたあとなら、ルートの起動は鍵を
 // 取ってから設定を読み直すので（RouteSource）、「そのプロファイルは無い」で断られる。
 //
 // 止められなくても失敗にしない。設定はもう書いてある。Docker が止まっていれば
-// コンテナも止まっており、残った経路は、無操作の停止か、次の engine の起動で片付く。
+// コンテナも止まっており、残ったルートは、無操作の停止か、次の engine の起動で片付く。
 func (s *Service) forgetRoute(ctx context.Context, name string) {
 	_ = s.routes.Forget(ctx, name)
 }

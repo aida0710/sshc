@@ -116,7 +116,7 @@ func mustMarshal(t *testing.T, value any) []byte {
 	return encoded
 }
 
-// 設定を読むのに確認は要らない。この経路はもう何も起動しない。
+// 設定を読むのに確認は要らない。このルートはもう何も起動しない。
 func TestEffectiveEndpointAnswersWithoutStartingAnything(t *testing.T) {
 	engine, credentials, _, _ := newDiagnosticsServer(t)
 

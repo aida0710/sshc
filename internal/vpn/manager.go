@@ -15,21 +15,21 @@ import (
 	"sshc/internal/platform"
 )
 
-// ErrRouteDisconnected は、利用者が切断した経路を、自動再接続では起動し直さない
+// ErrRouteDisconnected は、利用者が切断したルートを、自動再接続では起動し直さない
 // ことを表す。起動の途中で利用者が切断したときも、起動はこの理由で終わる。
 var ErrRouteDisconnected = errors.New("the vpn route was disconnected by the user")
 
-// ErrRouteStopped は、起動の途中で経路が停止されたことを表す。sshcエンジンの終了
+// ErrRouteStopped は、起動の途中でルートが停止されたことを表す。sshcエンジンの終了
 // （Manager.Close）と、プロファイルの削除・名前の変更が、進んでいる起動と鍵を待っている
 // 起動を打ち切る。
 var ErrRouteStopped = errors.New("the vpn route was stopped while it was starting")
 
 // Manager は、この engine が持つVPNルートの全体である。
 //
-// Dockerが無い機械でも作れる。使えるかどうかは、使う時点で確かめて理由を返す。
+// Dockerが無いマシンでも作れる。使えるかどうかは、使う時点で確かめて理由を返す。
 // engineの起動が、入っていないかもしれないものに依存しないためである。
 type Manager struct {
-	// directory は、プロファイルごとの経路の置き場所（routeDirectory）を置く場所である。
+	// directory は、プロファイルごとのルートの置き場所（routeDirectory）を置く場所である。
 	directory string
 	// owner は、このengineを動かしている利用者である。コンテナの名前と札に使う。
 	owner int
@@ -39,7 +39,7 @@ type Manager struct {
 
 	// environment は、docker を探して起動する環境を返す。nil なら engine の環境を使う。
 	environment Environment
-	// imageName は、経路に使うイメージの名前（タグを除く）である。既定は
+	// imageName は、ルートに使うイメージの名前（タグを除く）である。既定は
 	// defaultImageName で、VPN の結合テストだけが別の名前にする。同じ名前のほかの
 	// イメージは、イメージを作るたびに消す（removeOtherImages）ので、テストが
 	// インストールした sshc のイメージを消さないように名前を分ける。
@@ -54,12 +54,12 @@ type Manager struct {
 	close    context.CancelFunc
 
 	// orphans は、前回の engine が残したコンテナの回収が終わると閉じる。
-	// 経路を起こす前にこれを待つ。起動直後に立てたコンテナを、同じ engine の
+	// ルートを起動する前にこれを待つ。起動直後に立てたコンテナを、同じ engine の
 	// 回収が止めてしまわないためである。
 	orphans *orphanGate
 
 	// lookup は、docker を探すのを1本にする。ログインシェルの起動と docker info を
-	// 待つあいだも、経路の状態は mutex で読める。待つ側は ctx が終われば待つのをやめる。
+	// 待つあいだも、ルートの状態は mutex で読める。待つ側は ctx が終われば待つのをやめる。
 	lookup contextLock
 	docker dockerCommand
 	found  bool
@@ -71,19 +71,19 @@ type Manager struct {
 	// pathSource は、docker を探した PATH をどこから取ったかの説明である。
 	pathSource string
 	// lookupFailure は、最後に docker を探して使えなかった理由と、その時刻である。
-	// 経路の状態を読むときは、routeReadingLifetime のあいだ探し直さずにこれを使う。
+	// ルートの状態を読むときは、routeReadingLifetime のあいだ探し直さずにこれを使う。
 	lookupFailure  error
 	lookupFailedAt time.Time
 
 	mutex  sync.Mutex
 	routes map[string]*routeState
 
-	// readings は、docker から読んだ経路の状態を短い時間だけ覚える。
+	// readings は、docker から読んだルートの状態を短い時間だけ覚える。
 	readings routeReadings
 	// readContainers は、コンテナがあるプロファイルと、そのコンテナが動いているかを
 	// 読む。既定は listContainers（docker ps）で、検査が差し替える。
 	readContainers func(context.Context) (map[string]bool, error)
-	// changes は、sshcエンジンが経路を起動・停止するたびに増える番号である。
+	// changes は、sshcエンジンがルートを起動・停止するたびに増える番号である。
 	// 覚えた状態と、その後の起動・停止のどちらが新しいかを見分ける。
 	changes atomic.Uint64
 }
@@ -105,7 +105,7 @@ func New(directory string, owner int, environment Environment) *Manager {
 	return manager
 }
 
-// Close は、進行中の起動を打ち切る。経路そのものは StopAll で畳む。
+// Close は、進行中の起動を打ち切る。ルートそのものは StopAll で停止する。
 func (manager *Manager) Close() { manager.close() }
 
 // Available は、このマシンでVPNルートを使えるかを返す。
@@ -121,14 +121,14 @@ func (manager *Manager) Available(ctx context.Context) error {
 // RouteSource は、プロファイルひとつぶんの保存済みの設定とシークレットを読む。
 // プロファイルが無くなっていれば、その理由を返す。
 //
-// 経路の起動は、起動と停止の鍵を取ったあとでこれを呼び、読み直す。削除や改名の書き込みの
-// 前に設定を読んだ接続が、そのあとの停止より遅れて、消えたプロファイルの経路を起こし
+// ルートの起動は、起動と停止の鍵を取ったあとでこれを呼び、読み直す。削除や改名の書き込みの
+// 前に設定を読んだ接続が、そのあとの停止より遅れて、消えたプロファイルのルートを起動し
 // 直さないためである。
 type RouteSource func() (Profile, Secrets, error)
 
-// DialRequest は、Dial がどのプロファイルの経路で、どこへ接続するかである。
+// DialRequest は、Dial がどのプロファイルのルートで、どこへ接続するかである。
 type DialRequest struct {
-	// Profile は、経路にするプロファイルの名前である。
+	// Profile は、ルートにするプロファイルの名前である。
 	Profile string
 	// Source は、そのプロファイルの設定とシークレットを読む。起動は鍵を取ってから読み直す。
 	Source RouteSource
@@ -136,9 +136,9 @@ type DialRequest struct {
 	Address string
 }
 
-// Dial は、request.Profile の経路を通して、request.Address へのTCP接続を返す。
+// Dial は、request.Profile のルートを通して、request.Address へのTCP接続を返す。
 //
-// 必要ならコンテナを起こし、経路ができるまで待つ。返るのはコンテナの中の中継の
+// 必要ならコンテナを起動し、ルートができるまで待つ。返るのはコンテナの中の中継の
 // 標準入出力であり、その先のTCPはコンテナのトンネルを通る。
 func (manager *Manager) Dial(ctx context.Context, request DialRequest) (net.Conn, error) {
 	if err := validateProfileName(request.Profile); err != nil {
@@ -168,7 +168,7 @@ func (manager *Manager) Dial(ctx context.Context, request DialRequest) (net.Conn
 	return manager.connectCounted(ctx, state, request.Profile, destination)
 }
 
-// dialRelay は、engine の中継が受けた接続のために、起動済みの経路で接続先へ繋ぐ。
+// dialRelay は、engine の中継が受けた接続のために、起動済みのルートで接続先へ接続する。
 func (manager *Manager) dialRelay(ctx context.Context, profile Profile, address string) (net.Conn, error) {
 	ctx = manager.recording(ctx, profile.Name)
 	connectionlog.Say(ctx, connectionlog.Detailed, "sshcエンジンの中継が、%sへの接続を受け付けました。", address)
@@ -182,8 +182,8 @@ func (manager *Manager) dialRelay(ctx context.Context, profile Profile, address 
 	return manager.connectCounted(ctx, state, profile.Name, destination)
 }
 
-// connectCounted は、借りを済ませた経路で接続先へ繋ぎ、閉じたときに借りを返す
-// 接続にする。繋げなければ借りを返す。
+// connectCounted は、借りを済ませたルートで接続先へ接続し、閉じたときに借りを返す
+// 接続にする。接続できなければ借りを返す。
 func (manager *Manager) connectCounted(
 	ctx context.Context, state *routeState, profileName string, destination Endpoint,
 ) (net.Conn, error) {
@@ -200,9 +200,9 @@ func (manager *Manager) connectCounted(
 	return &countedConnection{Conn: connection, release: func() { state.release(manager.now()) }}, nil
 }
 
-// StopIdle は、接続が一本も通っていない状態が idle を超えた経路を停止する。
+// StopIdle は、接続が一本も通っていない状態が idle を超えたルートを停止する。
 //
-// 停止しないままにすると、一度使った経路のコンテナが engine の寿命のあいだ
+// 停止しないままにすると、一度使ったルートのコンテナが engine の寿命のあいだ
 // 残り続ける。トンネルは使っているあいだだけあればよい。
 func (manager *Manager) StopIdle(ctx context.Context, idle time.Duration) {
 	for _, name := range manager.names() {
@@ -214,7 +214,7 @@ func (manager *Manager) StopIdle(ctx context.Context, idle time.Duration) {
 
 // stopIfIdle は、起動と停止の鍵を取ってから無操作かを確かめ直し、そうなら停止する。
 //
-// 確かめてから鍵を取るまでのあいだに、経路を使い始めた接続があるかもしれない。
+// 確かめてから鍵を取るまでのあいだに、ルートを使い始めた接続があるかもしれない。
 func (manager *Manager) stopIfIdle(ctx context.Context, name string, idle time.Duration) error {
 	if _, err := manager.command(ctx); err != nil {
 		return err
@@ -230,10 +230,10 @@ func (manager *Manager) stopIfIdle(ctx context.Context, name string, idle time.D
 	return manager.stopLocked(ctx, name)
 }
 
-// StopAll は、この engine が起こした経路をすべて、並べて畳む。engine を終える
+// StopAll は、この engine が起動したルートをすべて、並べて停止する。engine を終える
 // ときに使う。
 //
-// ひとつずつ畳むと、コンテナの停止を待つ時間が経路の数だけ積み重なる。
+// ひとつずつ停止すると、コンテナの停止を待つ時間がルートの数だけ積み重なる。
 func (manager *Manager) StopAll(ctx context.Context) {
 	var stopping sync.WaitGroup
 	for _, name := range manager.names() {
@@ -260,7 +260,7 @@ func (manager *Manager) names() []string {
 	return names
 }
 
-// Start は、プロファイル profileName のコンテナが経路を提供している状態にする。設定と
+// Start は、プロファイル profileName のコンテナがルートを提供している状態にする。設定と
 // シークレットは、起動と停止の鍵を取ってから source で読む。
 //
 // 呼び出し側の ctx が終わるか、Close が呼ばれるか、停止を頼まれたら、起動を打ち切って
@@ -309,7 +309,7 @@ func (manager *Manager) Start(ctx context.Context, profileName string, source Ro
 // してから呼ぶ。
 func (manager *Manager) startLocked(ctx context.Context, profileName string, source RouteSource) error {
 	state := manager.state(profileName)
-	// 起動できても、できずにコンテナを片付けても、経路の状態は docker から読んだ
+	// 起動できても、できずにコンテナを片付けても、ルートの状態は docker から読んだ
 	// ものより新しくなる。
 	defer manager.noteChange(state)
 	profile, secrets, err := source()
@@ -322,7 +322,7 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 	if err := profile.Validate(); err != nil {
 		return err
 	}
-	// 起動を求められたので、利用者が切断した経路でも、もう切断したままにはしない。
+	// 起動を求められたので、利用者が切断したルートでも、もう切断したままにはしない。
 	state.setDisconnected(false)
 
 	name := manager.containerName(profileName)
@@ -337,8 +337,8 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 			return err
 		}
 		if running {
-			// 起動を求められた経路は、いまから使われる。CLI は起動を求めてから
-			// engine の中継へ繋ぐので、そのあいだに停止されないよう、無操作の
+			// 起動を求められたルートは、いまから使われる。CLI は起動を求めてから
+			// engine の中継へ接続するので、そのあいだに停止されないよう、無操作の
 			// 起点をいまにする。
 			state.touch(manager.now())
 			connectionlog.Say(ctx, connectionlog.Detailed, "起動済みのVPNルート（コンテナ「%s」）を使います。", name)
@@ -358,13 +358,13 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 	if err := manager.start(ctx, profile, secrets, state.enterPhase); err != nil {
 		elapsed := connectionlog.Elapsed(time.Since(started))
 		if stopCauseOf(ctx) != nil {
-			// 停止で打ち切った起動は失敗ではない。失敗の詳細は経路の記録に残さない。
+			// 停止で打ち切った起動は失敗ではない。失敗の詳細はルートの記録に残さない。
 			connectionlog.Say(ctx, connectionlog.Brief, "VPNルートの起動を中止しました（%s）。", elapsed)
 			return err
 		}
 		connectionlog.Say(ctx, connectionlog.Detailed, "VPNルートの起動に失敗しました（%s）。", elapsed)
 		// 元のエラーは、接続ログでは接続の側（sshclient の「失敗の詳細」）が書く。
-		// こちらからも書くと同じ文が2回並ぶので、経路の記録にだけ残す。
+		// こちらからも書くと同じ文が2回並ぶので、ルートの記録にだけ残す。
 		state.record.Write(connectionlog.Detailed, fmt.Sprintf("失敗の詳細：%v", err))
 		return err
 	}
@@ -422,12 +422,12 @@ func (manager *Manager) Stop(ctx context.Context, profileName string) error {
 	return manager.stopLocked(ctx, profileName)
 }
 
-// Forget は、プロファイルを削除・改名したあとで、その名前の経路を止め、記録と
+// Forget は、プロファイルを削除・改名したあとで、その名前のルートを止め、記録と
 // 用意できなかったときのログも捨てる。
 //
 // 同じ名前でプロファイルを作り直したときに、前のプロファイルのサーバー名やエラーを
 // 新しいもののように見せない。名前の状態そのものは消さない。消す前に始まっていた
-// 起動が、見えなくなった状態に経路を付けて残すからである。
+// 起動が、見えなくなった状態にルートを付けて残すからである。
 func (manager *Manager) Forget(ctx context.Context, profileName string) error {
 	if err := validateProfileName(profileName); err != nil {
 		return err
@@ -445,11 +445,11 @@ func (manager *Manager) Forget(ctx context.Context, profileName string) error {
 	return manager.stopLocked(ctx, profileName)
 }
 
-// Disconnect は、利用者の求めで経路を切断する。
+// Disconnect は、利用者の求めでルートを切断する。
 //
-// Stop と違い、利用者が切断したことを覚えておく（Disconnected）。経路を止めると、
-// それを通っていた接続も切れる。その自動再接続で、切断した経路を起動し直さない
-// ためである。停止より先に覚える。停止の途中に切れた接続の再接続が、先に経路を
+// Stop と違い、利用者が切断したことを覚えておく（Disconnected）。ルートを止めると、
+// それを通っていた接続も切れる。その自動再接続で、切断したルートを起動し直さない
+// ためである。停止より先に覚える。停止の途中に切れた接続の再接続が、先にルートを
 // 起動し直さないようにする。
 func (manager *Manager) Disconnect(ctx context.Context, profileName string) error {
 	if err := validateProfileName(profileName); err != nil {
@@ -466,14 +466,14 @@ func (manager *Manager) Disconnect(ctx context.Context, profileName string) erro
 	defer state.transition.unlock()
 	state.setDisconnected(true)
 	if err := manager.stopLocked(ctx, profileName); err != nil {
-		// 止められなかった経路は動いているかもしれない。切断したとは覚えない。
+		// 止められなかったルートは動いているかもしれない。切断したとは覚えない。
 		state.setDisconnected(false)
 		return err
 	}
 	return nil
 }
 
-// Disconnected は、利用者がこの経路を切断し、まだ起動し直していないかを返す。
+// Disconnected は、利用者がこのルートを切断し、まだ起動し直していないかを返す。
 func (manager *Manager) Disconnected(profileName string) bool {
 	return manager.state(profileName).isDisconnected()
 }
@@ -481,7 +481,7 @@ func (manager *Manager) Disconnected(profileName string) bool {
 // stopLocked は、Stop の本体である。起動と停止の鍵を握って呼ぶこと。
 //
 // 鍵を取ったあとは、呼び出し側が諦めても止めきる。取り消しで何も止めずに終わると、
-// 経路が残る。docker が応えないときに止まったままにならないよう、上限は付ける。
+// ルートが残る。docker が応えないときに止まったままにならないよう、上限は付ける。
 func (manager *Manager) stopLocked(ctx context.Context, profileName string) error {
 	defer manager.noteChange(manager.state(profileName))
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inspectTimeout)
@@ -520,11 +520,11 @@ func (manager *Manager) command(ctx context.Context) (dockerCommand, error) {
 	return command, nil
 }
 
-// commandForReading は、経路の状態を読むための docker を返す。直前に探して使え
+// commandForReading は、ルートの状態を読むための docker を返す。直前に探して使え
 // なかったなら、routeReadingLifetime のあいだは探し直さずに同じ理由を返す。
 //
 // Docker Desktop を起動していない mac では、docker info は失敗するまでに1秒以上
-// かかる。画面の読み直しのたびに探し直すと、そのたびに一覧が遅れる。経路の起動
+// かかる。画面の読み直しのたびに探し直すと、そのたびに一覧が遅れる。ルートの起動
 // のように利用者が求めた操作は、command でその場で探し直す。
 func (manager *Manager) commandForReading(ctx context.Context) (dockerCommand, error) {
 	if err := manager.lookup.lock(ctx); err != nil {
@@ -560,7 +560,7 @@ func (manager *Manager) searchedPath() string {
 	return path
 }
 
-// describeDocker は、使う docker を接続ログの debug2 に書く。経路の起動と接続の
+// describeDocker は、使う docker を接続ログの debug2 に書く。ルートの起動と接続の
 // たびに書く。docker は一度だけ探すので、探したときの ctx には接続ログが無いことがある。
 func (manager *Manager) describeDocker(ctx context.Context) {
 	if !connectionlog.Enabled(ctx, connectionlog.Detailed) {

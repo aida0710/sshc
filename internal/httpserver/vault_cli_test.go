@@ -40,7 +40,7 @@ const (
 )
 
 // newCLIVaultService は、本番の配線（internal/app/services.go）と同じく、世代
-// バックアップを vault の鍵で封じる Service を組む。封じないマネージャの控えは本番に
+// バックアップを vault の鍵で暗号化する Service を組む。暗号化しないマネージャの控えは本番に
 // 無い形（vault の控えが入れ子でない）になり、マスターパスワードの変更がそれを断る。
 func newCLIVaultService(t *testing.T) *secret.Service {
 	t.Helper()
@@ -162,7 +162,7 @@ func TestCLIVaultChangeMapsLockedAndWrongCurrent(t *testing.T) {
 	engine := connectEngine(t, CLIHandlers{Secret: testCLISecret, Vault: service})
 	service.Lock()
 	// lock 状態そのものを先に報告する。current を検証できる状態ではないため、
-	// 入力が違っていても password oracle にせず 409 へ畳む。
+	// 入力が違っていても password oracle にせず 409 にまとめる。
 	body := `{"current":"not the current password","next":"another valid password"}`
 	if response := send(t, engine, http.MethodPost, testVaultChangePath, body, cliHeaders(testCLISecret)); response.Code != http.StatusConflict {
 		t.Fatalf("locked change = %d, want 409", response.Code)

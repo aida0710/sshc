@@ -49,13 +49,13 @@ type replayMessage struct {
 		// Screen は、Truncated のとき、start の時点の画面を表示させる列である。
 		// ブラウザは再生するバイトより先に書く（terminal.Replay）。
 		Screen string `json:"screen,omitempty"`
-		// Sizes は、出力を書いたときの端末の大きさ。ブラウザはその大きさで再生してから
+		// Sizes は、出力を書いたときのターミナルの大きさ。ブラウザはその大きさで再生してから
 		// 自分の大きさへ戻す（terminal.Replay）。
 		Sizes []replaySize `json:"sizes,omitempty"`
 	} `json:"replay"`
 }
 
-// replaySize は、出力の位置 at から後の出力が cols×rows の端末へ書かれたことを表す。
+// replaySize は、出力の位置 at から後の出力が cols×rows のターミナルへ書かれたことを表す。
 type replaySize struct {
 	At   uint64 `json:"at"`
 	Cols uint16 `json:"cols"`
@@ -87,12 +87,12 @@ const (
 	writeTimeout = 10 * time.Second
 )
 
-// Stream は、セッションひとつへ繋ぐ。
+// Stream は、セッションひとつへ接続する。
 //
 // 認可はチケットひとつである。使い捨てで、ひとつのセッション ID に束縛され、
 // 10 秒で失効する。無効・期限切れ・使用済みのいずれも、アップグレードせずに
 // 403 を返す。101 を返してから閉じると、拒否の理由がブラウザ側で
-// 「繋がったのに切れた」と区別できなくなる。
+// 「接続できたのに切れた」と区別できなくなる。
 func (h TerminalHandlers) Stream(c *echo.Context) error {
 	request := c.Request()
 	response := c.Response()
@@ -104,7 +104,7 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	}
 	// Sec-Fetch-Site がハンドシェイクに付くかはブラウザ次第である。付いたものは
 	// 検査し、付かないものはチケットと Origin だけで判断する。付くと決め打つと
-	// 送らないブラウザで端末が開けなくなり、無視すると送るブラウザで一枚失う。
+	// 送らないブラウザでターミナルが開けなくなり、無視すると送るブラウザで一枚失う。
 	if site := request.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 		return c.NoContent(http.StatusForbidden)
 	}
@@ -133,7 +133,7 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	return nil
 }
 
-// pump は、繋がっているあいだ両方向を運ぶ。
+// pump は、接続しているあいだ両方向を運ぶ。
 //
 // coder/websocket は同時に 1 つの読み手と 1 つの書き手を許すので、打鍵は
 // このゴルーチン、出力と終了は別のゴルーチンが扱う。
@@ -224,8 +224,8 @@ func (h TerminalHandlers) pump(parent context.Context, connection *websocket.Con
 		}
 	}
 
-	// 読み側が終わったので、書き側も畳む。WebSocket が切れてもセッションは
-	// 死なない。同じ ID へ新しいチケットで繋ぎ直せる。
+	// 読み側が終わったので、書き側も停止する。WebSocket が切れてもセッションは
+	// 死なない。同じ ID へ新しいチケットで接続し直せる。
 	stop()
 	session.Detach(stream)
 	<-writerDone

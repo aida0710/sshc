@@ -136,9 +136,9 @@ func TestExpandRouteStopsAtACycleAndReportsInvalidValues(t *testing.T) {
 
 // 踏み台の値も Match の下から来る。
 //
-// 経路の展開は Project を使っていた。あれは Match ブロックを一切適用しない
+// ルートの展開は Project を使っていた。あれは Match ブロックを一切適用しない
 // 条件が接続中の状態に依るからで、出所を並べる用途ではそれで正しい。
-// だがここが応答しているのは出所ではなく、踏み台へ実際に繋ぐ宛先である。
+// だがここが応答しているのは出所ではなく、踏み台へ実際に接続する宛先である。
 //
 // 症状は静かではない。Project は Match の存在を complexity として記録し、
 // この段は Complex を立てる。それでも HostName と User と Port そのものは
@@ -169,9 +169,9 @@ func TestExpandRouteReadsHopValuesThroughMatchBlocks(t *testing.T) {
 	}
 }
 
-// ProxyJump そのものが Match の下に書かれていれば、経路は存在する。
+// ProxyJump そのものが Match の下に書かれていれば、ルートは存在する。
 //
-// Project から読んでいる間、この設定の経路は空だった。画面は
+// Project から読んでいる間、この設定のルートは空だった。画面は
 // 「踏み台を通らない」と言い、実際には通る。
 func TestExpandRouteFindsAProxyJumpWrittenUnderMatch(t *testing.T) {
 	graph := graphFor(t, map[string]string{

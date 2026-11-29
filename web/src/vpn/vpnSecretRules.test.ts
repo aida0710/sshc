@@ -4,7 +4,7 @@ import type { VPNProfile } from "../api/vpn";
 import { emptySecrets } from "./vpnProfileDraft";
 import { type VPNSecretKey, vpnSecretsFieldError } from "./vpnSecretRules";
 
-// SecretCase は、Go の保存の経路と共有する表（internal/vpn/testdata/secret-cases.json）の1行である。
+// SecretCase は、Go の保存の処理と共有する表（internal/vpn/testdata/secret-cases.json）の1行である。
 type SecretCase = {
   name: string;
   profile: VPNProfile;

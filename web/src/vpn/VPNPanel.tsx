@@ -26,7 +26,7 @@ import { describeVPNProblem } from "./vpnProblemMessage";
 import { vpnProfileNameError } from "./vpnProfileRules";
 import { VPNUnavailableNotice } from "./VPNUnavailableNotice";
 
-// 接続ごとのVPN経路の画面。トンネルはengineが持つコンテナの中にあり、ここでは
+// 接続ごとのVPNルートの画面。トンネルはengineが持つコンテナの中にあり、ここでは
 // プロファイルの定義と、いまの状態と、どの接続がそれを使うかを扱う。接続へ
 // プロファイルを付けるのは Connections で行う。シークレットは保存のときに送り、編集を
 // 開いたときだけ、確認のトークンを添えてengineから取り出す。
@@ -53,7 +53,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
   const operation = useAsyncOperation();
   const [overview, setOverview] = useState<VPNOverview | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState("");
-  // pendingDisconnect は、切断を確かめている経路と、それを使っている接続の数である。
+  // pendingDisconnect は、切断を確かめているルートと、それを使っている接続の数である。
   const [pendingDisconnect, setPendingDisconnect] = useState<{ name: string; openConnections: number } | null>(null);
   const [pendingRename, setPendingRename] = useState("");
   // editingProfile は、いま編集のフォームを開いているプロファイルである。
@@ -62,13 +62,13 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
   // profileAction は、一覧の行から始めて待っている操作である。
   const profileAction = usePendingAction<ProfileActionKey>();
   const { start: startProfileAction } = profileAction;
-  // startingProfiles は、この画面がいま経路を用意させているプロファイルである。用意は
+  // startingProfiles は、この画面がいまルートを用意させているプロファイルである。用意は
   // 初回のイメージの作成で分単位になるので、ほかのプロファイルの操作は止めない。
   const [startingProfiles, setStartingProfiles] = useState<ReadonlySet<string>>(() => new Set());
   // abandonedStarts は、用意の途中で利用者が切断したプロファイルである。sshcエンジンは
   // その用意を打ち切るので、打ち切られた失敗は知らせない。
   const abandonedStarts = useRef(new Set<string>());
-  // failedProfile は、直前に経路を用意できなかったプロファイルである。失敗の文の
+  // failedProfile は、直前にルートを用意できなかったプロファイルである。失敗の文の
   // 横からそのログを開けるようにする。
   const [failedProfile, setFailedProfile] = useState("");
   // 編集と作成のフォームに、保存していない入力があるか。画面を離れると入力は消える。
@@ -128,8 +128,8 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     [act, startProfileAction],
   );
 
-  // 開いたときは、経路の状態を docker から読むのを待たずに一覧を読む。docker は
-  // mac では1回に1秒前後かかる。経路の状態は、下の読み直しが埋める。以降は、操作の
+  // 開いたときは、ルートの状態を docker から読むのを待たずに一覧を読む。docker は
+  // mac では1回に1秒前後かかる。ルートの状態は、下の読み直しが埋める。以降は、操作の
   // 応答と読み直しが最新の一覧を運ぶ。
   const loadOverview = useCallback(
     () => void act(() => api.vpnOverview({ waitForRoutes: false })),
@@ -152,13 +152,13 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
       .catch(() => undefined);
   }, [api, overviewGeneration, showOverview]);
 
-  // 経路の状態をまだ確かめていない一覧が届いたら、すぐに確かめに行く。
+  // ルートの状態をまだ確かめていない一覧が届いたら、すぐに確かめに行く。
   const checking = overview?.checking ?? false;
   useEffect(() => {
     if (checking) void refresh();
   }, [checking, refresh]);
 
-  // startProfile は、経路を用意させる。ほかの操作と違い、画面全体を待たせない。
+  // startProfile は、ルートを用意させる。ほかの操作と違い、画面全体を待たせない。
   const startProfile = useCallback(
     async (name: string) => {
       setStartingProfiles((current) => new Set(current).add(name));
@@ -209,7 +209,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     [actOnProfile, api, startingProfiles],
   );
 
-  // requestDisconnect は、経路を切断する。経路を使っている接続があれば、それらも
+  // requestDisconnect は、ルートを切断する。ルートを使っている接続があれば、それらも
   // 切れることを先に確かめる。
   const requestDisconnect = useCallback(
     (name: string, openConnections: number) => {
@@ -239,10 +239,10 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     [api, saveProfile, showToast, t],
   );
 
-  // 経路の状態は、この画面の外でも変わる。画面を開いているあいだは読み直し、
-  // 経路を用意しているあいだは、どこまで進んだかを見せるために間隔を縮める。
-  // ほかの操作の最中は読み直さない。その応答が一覧を運んでくるからである。経路を
-  // 用意させている最中だけは、その応答が経路が立つまで返らないので、段階を見せる
+  // ルートの状態は、この画面の外でも変わる。画面を開いているあいだは読み直し、
+  // ルートを用意しているあいだは、どこまで進んだかを見せるために間隔を縮める。
+  // ほかの操作の最中は読み直さない。その応答が一覧を運んでくるからである。ルートを
+  // 用意させている最中だけは、その応答がルートが確立するまで返らないので、段階を見せる
   // ために読み直し続ける。
   const preparingRoute = overview?.profiles.some((status) => (status.phase ?? "") !== "") ?? false;
   const startingAny = startingProfiles.size > 0;

@@ -529,7 +529,7 @@ jobs:
             done
           done
 
-  # gomobile、Gradle、manifest を含む配布経路で APK を検証する。
+  # gomobile、Gradle、manifest を含む配布の手順で APK を検証する。
   # NDK はリポジトリで固定したrevisionだけを使用する。
   android:
     name: Android APK

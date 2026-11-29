@@ -12,7 +12,7 @@ import (
 )
 
 // sealingWithALockedVault は、マスターパスワードのある Vault がまだロックされているときの、
-// 世代バックアップの封じ方である。
+// 世代バックアップの暗号化の仕方である。
 func sealingWithALockedVault([]byte) ([]byte, error) {
 	return nil, secret.ErrLocked
 }
@@ -39,7 +39,7 @@ func requireSchema10Metadata(t *testing.T, service *Service) {
 	}
 }
 
-// 起動の時点で Vault がロックされていて控えを封じられなくても、古い形のファイルを移して起動する。
+// 起動の時点で Vault がロックされていて控えを暗号化できなくても、古い形のファイルを移して起動する。
 func TestAMachineWhoseVaultIsLockedStillMovesItsOldFilesAtStart(t *testing.T) {
 	service, workspace := newTerminalService(t)
 	service.manager.Seal = sealingWithALockedVault
@@ -58,12 +58,12 @@ func TestAMachineWhoseVaultIsLockedStillMovesItsOldFilesAtStart(t *testing.T) {
 	}
 }
 
-// 控えを封じられずに止まった書き直しの記録が残っていても、それを片付けて書き直し、起動する。
+// 控えを暗号化できずに止まった書き直しの記録が残っていても、それを片付けて書き直し、起動する。
 func TestAMetadataMoveThatStoppedBeforeReplacingAnythingDoesNotBlockTheNextStart(t *testing.T) {
 	service, workspace := newTerminalService(t)
 	service.manager.Seal = sealingWithALockedVault
 	writeSchema9Files(t, service, workspace.StateDir())
-	// 控えを取る形で書き直そうとして、封じられずに止まる。
+	// 控えを取る形で書き直そうとして、暗号化できずに止まる。
 	migrated, err := migrateMetadataFromSchema9([]byte(metadataSchema9))
 	if err != nil {
 		t.Fatal(err)

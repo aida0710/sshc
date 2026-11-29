@@ -48,7 +48,7 @@ type AuthenticationResult struct {
 	Authenticated bool
 	// Method は認証に成功した方式。
 	Method string
-	// Detail は、結果をユーザーへ説明する文字列。上限つきで、秘密を含まない。
+	// Detail は、結果をユーザーへ説明する文字列。上限つきで、シークレットを含まない。
 	Detail    string
 	Truncated bool
 	Elapsed   time.Duration

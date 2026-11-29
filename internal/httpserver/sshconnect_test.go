@@ -47,7 +47,7 @@ func TestConnectProblemNamesFailuresThatNeedUserAction(t *testing.T) {
 	}
 }
 
-// 利用者が切断した VPN 経路で再接続を止めたときは、設定を直すよう促す既定の文では
+// 利用者が切断した VPN ルートで再接続を止めたときは、設定を直すよう促す既定の文では
 // なく、切断されたことを書く。
 func TestTheReconnectStopNoticeSaysTheVPNRouteWasDisconnected(t *testing.T) {
 	if notice := reconnectStopNotice("vpn_route_disconnected"); notice != "VPNルートが切断されたため、自動再接続を停止しました。" {
@@ -58,7 +58,7 @@ func TestTheReconnectStopNoticeSaysTheVPNRouteWasDisconnected(t *testing.T) {
 	}
 }
 
-// refusedDial は、閉じたポートへ実際に繋いだ失敗を返す。
+// refusedDial は、閉じたポートへ実際に接続を試みた失敗を返す。
 func refusedDial(t *testing.T) error {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

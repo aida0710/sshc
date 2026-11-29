@@ -22,7 +22,7 @@ type Refusal struct {
 	Code string
 	// Field は、項目の誤りのときの項目の JSON パスである。
 	Field string
-	// Reason は、項目の誤りの理由、または経路や接続先へ届かなかった理由の語である。
+	// Reason は、項目の誤りの理由、またはルートや接続先へ届かなかった理由の語である。
 	Reason string
 	// Limit は、長さや件数の上限である。無ければ 0。
 	Limit int
@@ -50,11 +50,11 @@ const (
 	// CodeChangedConcurrently は、読んでから書くまでのあいだに、ほかの操作が同じ
 	// 設定を変えたことを表す。何も書いていない。
 	CodeChangedConcurrently = "vpn_changed_concurrently"
-	// CodeRouteDisconnected は、利用者が経路を切断したため、経路を起動しなかった（起動の
+	// CodeRouteDisconnected は、利用者がルートを切断したため、ルートを起動しなかった（起動の
 	// 途中なら中止した）ことを表す。
 	CodeRouteDisconnected = "vpn_route_disconnected"
-	// CodeRouteStopped は、起動の途中で経路が停止されたため、起動を中止したことを表す。
-	// sshcエンジンの終了と、プロファイルの削除・名前の変更が経路を停止する。
+	// CodeRouteStopped は、起動の途中でルートが停止されたため、起動を中止したことを表す。
+	// sshcエンジンの終了と、プロファイルの削除・名前の変更がルートを停止する。
 	CodeRouteStopped       = "vpn_route_stopped"
 	CodeDestinationInvalid = vpn.CodeDestinationInvalid
 	CodeTargetFailed       = vpn.CodeTargetFailed
@@ -218,7 +218,7 @@ var destinationReasons = map[vpn.Reason]string{
 	vpn.ReasonNameNeedsDNS: "接続先をホスト名で指定する場合は、VPNプロファイルにVPN内のDNSサーバーを指定してください。",
 }
 
-// routeReasons は、経路を用意できなかった理由の言い方である。
+// routeReasons は、ルートを用意できなかった理由の言い方である。
 var routeReasons = map[vpn.FailureReason]string{
 	vpn.FailureUnknown:           "原因を特定できませんでした。",
 	vpn.FailureTimeout:           "接続がタイムアウトしました。",
@@ -230,7 +230,7 @@ var routeReasons = map[vpn.FailureReason]string{
 	vpn.FailureTunnelLost:        "接続が確立した直後にVPNが切断されました。",
 }
 
-// targetReasons は、経路はあるが接続先へ繋げなかった理由の言い方である。
+// targetReasons は、ルートはあるが接続先へ接続できなかった理由の言い方である。
 var targetReasons = map[vpn.FailureReason]string{
 	vpn.FailureTargetUnresolved:  "VPN内のDNSサーバーで接続先の名前解決に失敗しました。DNSサーバーとHostNameを確認してください。",
 	vpn.FailureTargetNeedsDNS:    destinationReasons[vpn.ReasonNameNeedsDNS],

@@ -263,7 +263,7 @@ func main() {
 // GOOS を継いだまま make を呼ぶと、レシピが何を組み立てるかが呼び出し側で変わる。
 // GOENV を off にするのは、開発機の go env の設定を持ち込まないためである。
 //
-// 表記の畳み込みは、internal/nativebuild が本番でやっているものと同じ形だが、
+// 表記の統一は、internal/nativebuild が本番でやっているものと同じ形だが、
 // 写しである。あちらの非公開のツールを、この検査のために公開したくない。
 func sanitizedGoTestEnvironment(environment []string) []string {
 	result := append([]string(nil), environment...)

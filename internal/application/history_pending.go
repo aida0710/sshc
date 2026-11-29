@@ -36,7 +36,7 @@ var revealedStateFiles = map[string]bool{
 const revealedMachinesPrefix = storage.StateDirectoryName + "/machines/"
 
 // PendingChanges は、中断した変更 identifier のファイルごとの変更前と変更後を、History で
-// 比べる形にして返す。秘密のファイル、文字でないファイル、大きすぎるファイルは中身を
+// 比べる形にして返す。シークレットのファイル、文字でないファイル、大きすぎるファイルは中身を
 // 入れず、理由だけを入れる。
 func (s *Service) PendingChanges(identifier string) (PendingChangesView, error) {
 	contents, err := s.manager.PendingContents(identifier)
@@ -75,8 +75,8 @@ func (s *Service) pendingFileChange(item storage.PendingContents) PendingFileCha
 	return change
 }
 
-// pendingContentsKind は、前と後の中身を見せるか、見せないならその理由を決める。秘密かどうかを
-// 先に決めるのは、読めなかった理由や大きさから、秘密のファイルの様子を伝えないためである。
+// pendingContentsKind は、前と後の中身を見せるか、見せないならその理由を決める。シークレットかどうかを
+// 先に決めるのは、読めなかった理由や大きさから、シークレットのファイルの様子を伝えないためである。
 func (s *Service) pendingContentsKind(item storage.PendingContents) string {
 	if !s.revealsContentsOf(item.Path) || looksLikePrivateKey(item.Before.Contents) || looksLikePrivateKey(item.After.Contents) {
 		return pendingContentsSecret

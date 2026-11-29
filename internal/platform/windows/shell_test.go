@@ -64,7 +64,7 @@ func TestTheLoginShellPrefersPowerShellSeven(t *testing.T) {
 }
 
 // 同梱の Windows PowerShell は、どの Windows にもある。PowerShell 7 が入って
-// いないマシンで端末が開かないことは、あってはならない。
+// いないマシンでターミナルが開かないことは、あってはならない。
 func TestTheLoginShellFallsBackToTheBundledWindowsPowerShell(t *testing.T) {
 	programFiles, windowsDirectory := t.TempDir(), t.TempDir()
 	want := writeShell(t, windowsDirectory, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
@@ -96,7 +96,7 @@ func TestTheLoginShellFallsBackToComSpec(t *testing.T) {
 
 // PATH に置かれた pwsh.exe は決して勝たない。
 //
-// 端末に渡すのは利用者のシェルであって、環境がたまたま先に挙げたプログラムでは
+// ターミナルに渡すのは利用者のシェルであって、環境がたまたま先に挙げたプログラムでは
 // ない。信頼できる場所に一本も無いなら、開かないことが結果である。
 func TestTheLoginShellNeverTakesAShellFromThePath(t *testing.T) {
 	poisoned := t.TempDir()
@@ -188,7 +188,7 @@ func TestTheLoginShellAcceptsOrdinaryWindowsSpellings(t *testing.T) {
 	}
 }
 
-// PowerShell は起動のたびに著作権表示を出す。端末を開いた利用者が最初に
+// PowerShell は起動のたびに著作権表示を出す。ターミナルを開いた利用者が最初に
 // 見るのはそれではない。プロファイルは読ませる。開いているのは利用者のシェルで
 // あって、素のインタプリタではないからだ。
 func TestLoginArgumentsSilenceOnlyTheBanner(t *testing.T) {

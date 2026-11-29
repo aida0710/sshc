@@ -123,7 +123,7 @@ func TestWithLoginShellPathCancelsShellStartupAndItsChild(t *testing.T) {
 const loginShellTerminalHelperEnvironment = "SSHC_TEST_LOGIN_SHELL_TERMINAL_HELPER"
 
 // loginShellTerminalHelperTimeout は、補助プロセスが PATH を待つ上限である。本番の上限
-// （loginShellPathTimeout）より短くし、端末で止まったシェルを上限の切れで見分ける。
+// （loginShellPathTimeout）より短くし、ターミナルで止まったシェルを上限の切れで見分ける。
 const loginShellTerminalHelperTimeout = 2 * time.Second
 
 // 補助プロセスの終了コード。0 は PATH を受け取れたことを表す。
@@ -133,15 +133,15 @@ const (
 )
 
 func TestWithLoginShellPathDoesNotStopWhenTheEngineHasAControllingTerminal(t *testing.T) {
-	// 対話シェルが job control を始めるときと同じく、制御端末を読みに行く。engine の
-	// 端末を継いだ背景の process group なら、ここで SIGTTIN を受けて止まる。
+	// 対話シェルが job control を始めるときと同じく、制御ターミナルを読みに行く。engine の
+	// ターミナルを継いだ背景の process group なら、ここで SIGTTIN を受けて止まる。
 	environment := proxyTestShell(t, `
 (read -r _ < /dev/tty) 2>/dev/null
 export PATH="$SSHC_TEST_PATH"
 exec /bin/sh -c "$3"
 `)
 	path := t.TempDir() + "/bin:/usr/bin:/bin"
-	// 前面や tmux の engine と同じく、制御端末を持つ session leader として補助プロセスを動かす。
+	// 前面や tmux の engine と同じく、制御ターミナルを持つ session leader として補助プロセスを動かす。
 	command := exec.Command(os.Args[0], "-test.run=^TestWithLoginShellPathTerminalHelperProcess$")
 	command.Env = append(environment, "SSHC_TEST_PATH="+path, loginShellTerminalHelperEnvironment+"=1")
 	terminal, err := pty.Start(command)

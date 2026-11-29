@@ -33,7 +33,7 @@ func TestSSHNonInteractiveTakesAnAliasDelimiterAndCommand(t *testing.T) {
 	}
 }
 
-// 語は空白ひとつで繋ぐ。OpenSSH の `ssh host cmd args` と同じで、引用の
+// 語は空白ひとつでつなぐ。OpenSSH の `ssh host cmd args` と同じで、引用の
 // 規則は相手のシェルのものである。こちらで包み直せば、どちらかのシェルで壊れる。
 func TestTheRemoteCommandIsJoinedWithoutRequoting(t *testing.T) {
 	got := remoteCommand([]string{"go", "test", "./...", "-run", "'Test[A-Z]'"})
@@ -590,7 +590,7 @@ func TestAskingForTheVersionTakesNoArguments(t *testing.T) {
 	}
 }
 
-// 入っているものを言うときは、どの機械のものかも言う。入れ方が増えたので、
+// 入っているものを言うときは、どのマシン向けのものかも言う。入れ方が増えたので、
 // 「入ったが動かない」の相談で最初に要るのはバージョンよりもそちらである。
 func TestTheVersionLineNamesTheBuildTarget(t *testing.T) {
 	var out strings.Builder

@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// 秘密は、プロファイルひとつにつき一件の記録として Vault に置く。秘密は同時に
+// シークレットは、プロファイルひとつにつき一件の記録として Vault に置く。シークレットは同時に
 // 作られ、同時に回し、同時に消えるので、backend ごとに分けて持つと、プロファイルを
 // 作る・改名する・消すたびに複数件の整合を取ることになる。
 //
@@ -13,7 +13,7 @@ import (
 // 別のバージョンの sshc が同じ記録を読む。Go の型との対応は、この file の Encode と Decode に
 // 閉じる。
 
-// Secrets は、プロファイルの秘密である。Vaultから読み、標準入力でコンテナへ渡す。
+// Secrets は、プロファイルのシークレットである。Vaultから読み、標準入力でコンテナへ渡す。
 //
 // 使うのは、そのプロファイルの backend の節だけである。
 type Secrets struct {
@@ -24,7 +24,7 @@ type Secrets struct {
 	IKEv2       *IKEv2Secrets
 }
 
-// L2TPSecrets は、l2tp_ipsec backend の秘密である。
+// L2TPSecrets は、l2tp_ipsec backend のシークレットである。
 type L2TPSecrets struct {
 	// Password は、VPNの利用者のパスワードである。
 	Password string
@@ -32,7 +32,7 @@ type L2TPSecrets struct {
 	PreSharedKey string
 }
 
-// OpenConnectSecrets は、openconnect backend の秘密である。
+// OpenConnectSecrets は、openconnect backend のシークレットである。
 type OpenConnectSecrets struct {
 	Password string
 	// TOTPSecret は、二要素認証のコードを作るシークレットである（base32 または otpauth URI）。
@@ -40,7 +40,7 @@ type OpenConnectSecrets struct {
 	TOTPSecret string
 }
 
-// 記録と API の本文で使う、秘密ひとつずつの JSON のキーである。CLI は秘密を Go の
+// 記録と API の本文で使う、シークレットひとつずつの JSON のキーである。CLI はシークレットを Go の
 // 文字列にせずに本文を組み立てるので、型ではなくキーの名前を共有する。
 const (
 	// SecretKeyWireGuardConfig は、WireGuard の設定ファイル（鍵を含む本文）である。
@@ -55,7 +55,7 @@ const (
 	SecretKeyIKEv2PSK              = "ikev2Psk"
 )
 
-// SecretsDocument は、秘密の JSON の形である。Vault の記録と、保存要求の本文が
+// SecretsDocument は、シークレットの JSON の形である。Vault の記録と、保存要求の本文が
 // この形を使う。空の項目は「値が無い」を表す。
 type SecretsDocument struct {
 	WireGuardConfig       string `json:"wireguardConfig,omitempty"`

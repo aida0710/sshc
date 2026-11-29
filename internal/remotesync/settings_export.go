@@ -12,26 +12,26 @@ import (
 	"sshc/internal/strictjson"
 )
 
-// 同期の設定の書き出し。設定済みのマシンが同期先とその認証情報を同期鍵で封じた文書を作り、
+// 同期の設定の書き出し。設定済みのマシンが同期先とその認証情報を同期鍵で暗号化した文書を作り、
 // 別のマシンは同期鍵を入力してそれを開く。文書はファイルにも QR コードにもなる。
 //
-// 封じるのは同期鍵である。取り込むマシンはどのみち同期鍵を入力するので、文書を開くために
-// 別の秘密を覚える必要が無い。書き出すマシンは同期鍵を Vault に持っているので、何も
+// 暗号化に使うのは同期鍵である。取り込むマシンはどのみち同期鍵を入力するので、文書を開くために
+// 別のシークレットを覚える必要が無い。書き出すマシンは同期鍵を Vault に持っているので、何も
 // 入力せずに書き出せる。
 //
 //	{"sshcSyncSettings":1,"sealed":"<base64 の envelope>"}
 //
 // 外側は、開く前に「これは同期の設定である」と見分けるためだけにあり、認証されない。
-// 信じてよいのは、封を開いて得た中身だけである。
+// 信じてよいのは、復号して得た中身だけである。
 
 const (
 	// settingsExportFormat は、外側の文書の形の版。
 	settingsExportFormat = 1
-	// settingsExportKind は、封の中身が同期の設定であることを示す印。同じ同期鍵は
-	// スナップショットも封じるので、スナップショットの封を設定として読まないために置く。
+	// settingsExportKind は、暗号文の中身が同期の設定であることを示す印。同じ同期鍵は
+	// スナップショットも暗号化するので、スナップショットの暗号文を設定として読まないために置く。
 	settingsExportKind = "sshc-sync-settings"
 	// MaxSettingsExportLength は、取り込む文書として受け付ける長さの上限。入力の上限
-	// いっぱいの設定（endpoint 2048、bucket と path 255、認証情報 512 ずつ）を封じて
+	// いっぱいの設定（endpoint 2048、bucket と path 255、認証情報 512 ずつ）を暗号化して
 	// base64 にしても 6 KiB に届かないので、その倍より少し上に置く。
 	MaxSettingsExportLength = 16 << 10
 )
@@ -67,7 +67,7 @@ type settingsExportContent struct {
 	SecretAccessKey string `json:"secretAccessKey"`
 }
 
-// SealSettingsExport は、settings を syncKey で封じた文書を返す。
+// SealSettingsExport は、settings を syncKey で暗号化した文書を返す。
 func SealSettingsExport(settings SettingsExport, syncKey string) (string, error) {
 	plaintext, err := json.Marshal(settingsExportContent{
 		Kind:     settingsExportKind,

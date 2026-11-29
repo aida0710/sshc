@@ -13,7 +13,7 @@ import (
 var errNoTargetResolver = errors.New("this engine does not resolve SSH targets")
 
 // Destination は、alias がこのエンジンの SSH の設定で行き着く先（最後の段の HostName・Port・User）を
-// 返す。繋ぎには行かない。実行先で開いた SSH のセッションのファイルをこのマシンから読む前に、画面が
+// 返す。接続はしない。実行先で開いた SSH のセッションのファイルをこのマシンから読む前に、画面が
 // 実行先の答えとこのマシンの答えを比べ、同じ行き先のときだけ読む（別のマシンのファイルを見せない）。
 func (h TerminalHandlers) Destination(c *echo.Context) error {
 	alias := c.Param("connectionAlias")

@@ -197,7 +197,7 @@ func TestNewTargetRefusesWhenNoHostNameWasDecided(t *testing.T) {
 // ProxyCommand は接続の一部として運ぶ。かつてここは断っていた。
 //
 // トークンはこの時点で展開する。解決器は生のまま返す。`ssh -G` がそうする
-// からで、OpenSSH が展開するのは繋ぐ瞬間である。展開しないと、`%h` を
+// からで、OpenSSH が展開するのは接続する瞬間である。展開しないと、`%h` を
 // 持ったままの表記がそのままプログラムの引数になる。
 func TestNewTargetCarriesProxyCommandWithItsTokensExpanded(t *testing.T) {
 	resolve := resolverFor(map[string]map[string][]string{
@@ -313,9 +313,9 @@ func TestAJumpListOverrideAlsoReachesTheHopProxyCommandTokens(t *testing.T) {
 	}
 }
 
-// ProxyJump のトークンは、繋ぐ側が展開する。
+// ProxyJump のトークンは、接続する側が展開する。
 //
-// `ssh -G` は生のまま報告する。OpenSSH がこれを展開するのは繋ぐ瞬間だから
+// `ssh -G` は生のまま報告する。OpenSSH がこれを展開するのは接続する瞬間だから
 // であり、解決器もそれに倣っている。だから展開はここでしか起きない。展開しないと
 // `%r@gateway` は「%r という名前の利用者」への認証になり、publickey は通らず、
 // 残る方式も無いままハンドシェイクが終わる。実際そうなっていた。
@@ -382,7 +382,7 @@ func TestProxyJumpNoneLeavesNoChain(t *testing.T) {
 }
 
 // 接続はするが honour しないものは notice になる。転送が無いことを理由に
-// 接続そのものを断ると、転送を使っていない日にも繋がらなくなる。
+// 接続そのものを断ると、転送を使っていない日にも接続できなくなる。
 func TestUnhonouredKeywordsBecomeNoticesRatherThanRefusals(t *testing.T) {
 	resolve := resolverFor(map[string]map[string][]string{
 		"work": {
@@ -535,7 +535,7 @@ func TestForwardsAreCarriedRatherThanNoticed(t *testing.T) {
 }
 
 // bind するのはループバックだけである。それ以外が書かれていたら束ねて
-// notice を出す。転送の設定ひとつで繋がらなくなる方が困る。
+// notice を出す。転送の設定ひとつで接続できなくなる方が困る。
 func TestANonLoopbackBindIsFoldedOntoLoopback(t *testing.T) {
 	resolve := resolverFor(map[string]map[string][]string{
 		"work": {"hostname": {"10.0.0.9"}, "localforward": {"0.0.0.0:8080 10.0.0.5:80"}},

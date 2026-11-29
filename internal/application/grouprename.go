@@ -39,7 +39,7 @@ func (s *Service) DeleteGroup(inventory *keys.Inventory, name, destination strin
 	})
 }
 
-// commitGroupPlan は、1 つのグループプランを保存と同じコミット経路に通す。
+// commitGroupPlan は、1 つのグループプランを保存と同じコミットの処理に通す。
 func (s *Service) commitGroupPlan(plan func(*config.Graph) (planned, error)) (SaveResult, error) {
 	if err := s.metadata.EnsureDirectory(); err != nil {
 		return SaveResult{}, err

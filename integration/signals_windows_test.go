@@ -34,9 +34,9 @@ func TestCtrlBreakStopsTheEngineWithTheInterruptedStatus(t *testing.T) {
 	if code := engine.wait(t, 30*time.Second); code != 130 {
 		t.Errorf("exit = %d, want 130\n%s", code, engine.Stderr.String())
 	}
-	// 畳んでから終わる。次の owner のために席が空いていることが、
+	// 片付けてから終わる。次の owner のために席が空いていることが、
 	// 片付けが最後まで走った証拠である。LockFileEx がプロセスと一緒に
-	// 消えただけなら、ここは通っても畳んだことにはならない。handoff を
+	// 消えただけなら、ここは通っても片付けたことにはならない。handoff を
 	// 置き換えられることまで見る。
 	takeOverAsHeadless(t, home)
 }

@@ -4,7 +4,7 @@ package machinestatus
 
 import "os"
 
-// readPlatform は /proc から読む。Android のアプリには /proc/stat を読ませない端末があり、
+// readPlatform は /proc から読む。Android のアプリには /proc/stat を読ませないデバイスがあり、
 // そのときは CPU を持たない。
 func readPlatform() Reading {
 	var reading Reading

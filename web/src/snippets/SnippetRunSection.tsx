@@ -6,7 +6,7 @@ import { snippetProblemLabelKey, snippetStatusLabelKey } from "./snippetLabels";
 import { codeBlock } from "../ui/form";
 
 // SnippetRunSection は、開いているスニペットを選んだホストでまとめて実行する節である。実行の前に、
-// ホストごとに展開したコマンドと経路を確認させ、実行中と終わった後はホストごとの出力を並べる。
+// ホストごとに展開したコマンドとルートを確認させ、実行中と終わった後はホストごとの出力を並べる。
 export function SnippetRunSection({
   aliases,
   targets,

@@ -111,7 +111,7 @@ func TestNoticesAreWrittenWhateverTheDepth(t *testing.T) {
 	}
 }
 
-// progressSkipping は、途中の出力を書かない書き先である（経路の記録と同じ）。
+// progressSkipping は、途中の出力を書かない書き先である（ルートの記録と同じ）。
 type progressSkipping struct{ recorded }
 
 func (*progressSkipping) SkipsProgress() {}

@@ -140,7 +140,7 @@ export function addressBits(address: ParsedAddress): number {
 }
 
 // isUnroutableIPv4 は、未指定・ループバック・マルチキャストの IPv4 アドレスかを返す。
-// コンテナの中でこのアドレスへの /32 の経路は作れない。
+// コンテナの中でこのアドレスへの /32 のルートは作れない。
 export function isUnroutableIPv4(octets: number[]): boolean {
   const first = octets[0] ?? 0;
   const unspecified = octets.every((octet) => octet === 0);

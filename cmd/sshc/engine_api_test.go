@@ -326,8 +326,8 @@ func TestEngineAPIMutationTransportFailureIsOutcomeUnknownAndSecretPayloadIsEras
 	}
 }
 
-// engine を確かめてから秘密を入力するあいだに、engine が消えて同じ port を別の
-// プロセスが取った状況である。送る直前に確かめ直すので、秘密はそのプロセスへ届かず、
+// engine を確かめてからシークレットを入力するあいだに、engine が消えて同じ port を別の
+// プロセスが取った状況である。送る直前に確かめ直すので、シークレットはそのプロセスへ届かず、
 // 本文も消える。
 func TestEngineAPISendsNoSecretWhenThePortChangesHandsAfterTheEngineWasProven(t *testing.T) {
 	script := &engineAPIScript{t: t, statusBody: validEngineStatus()}

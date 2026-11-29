@@ -17,7 +17,7 @@ import (
 var (
 	// ErrNotRunning は、接続先で sshc のエンジンが動いていないことを表す。
 	ErrNotRunning = errors.New("the sshc engine on the remote host is not running")
-	// ErrUnproven は、接続先のエンジンが handoff の秘密を持つことを示せなかったことを表す。
+	// ErrUnproven は、接続先のエンジンが handoff のシークレットを持つことを示せなかったことを表す。
 	ErrUnproven = errors.New("the remote engine could not prove that it owns its handoff")
 )
 
@@ -44,8 +44,8 @@ func (e *IncompatibleEngineError) Error() string {
 	return fmt.Sprintf("the remote engine runs sshc %s, which is not compatible with this engine's sshc %s", e.Remote, e.Local)
 }
 
-// remoteSession は、接続先のエンジンの API を使うための資格である。CLI と同じく
-// /cli/session で受け取る。transport は、この資格を受け取ったエンジンへだけ繋ぐ。
+// remoteSession は、接続先のエンジンの API を使うための認証情報である。CLI と同じく
+// /cli/session で受け取る。transport は、この認証情報を受け取ったエンジンへだけ接続する。
 type remoteSession struct {
 	engineIdentity
 	transport *http.Transport
@@ -58,14 +58,14 @@ func (s *remoteSession) origin() string { return "http://" + loopbackHost(s.port
 func (s *remoteSession) client() *http.Client {
 	return &http.Client{
 		Transport: s.transport,
-		// 接続先のエンジンは redirect を返さない。返されても、秘密や cookie を付けたまま
+		// 接続先のエンジンは redirect を返さない。返されても、シークレットや cookie を付けたまま
 		// 別の場所へ送らない。
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
-// newSessionTransport は、identity のエンジンへだけ繋ぐ Transport を返す。新しく開く
-// TCP の接続ごとに、資格を送る前に相手の身元を確かめる。
+// newSessionTransport は、identity のエンジンへだけ接続する Transport を返す。新しく開く
+// TCP の接続ごとに、認証情報を送る前に相手の身元を確かめる。
 func newSessionTransport(link *hostLink, identity engineIdentity) *http.Transport {
 	return &http.Transport{
 		// 宛先は接続先から見た 127.0.0.1:<identity.port> だけである。要求の URL が別の
@@ -86,12 +86,12 @@ type remoteEngine struct {
 	localVersion string
 	// sessionLimit は、/cli/session の答えを待つ上限（sessionAnswerLimit）である。試験だけが短くする。
 	sessionLimit time.Duration
-	// attaching は、同時に来た要求に、ひとつの資格の受け取りを待たせる。
+	// attaching は、同時に来た要求に、ひとつの認証情報の受け取りを待たせる。
 	attaching sharedAttempt[*remoteSession]
 
 	mutex   sync.Mutex
 	session *remoteSession
-	// generation は、資格を捨てるたびに増える。捨てたあとに終わった受け取りを持たない。
+	// generation は、認証情報を捨てるたびに増える。捨てたあとに終わった受け取りを持たない。
 	generation uint64
 }
 
@@ -101,14 +101,14 @@ func newRemoteEngine(link *hostLink, localVersion string, sessionLimit time.Dura
 	return engine
 }
 
-// attached は、接続先のエンジンの資格を今持っているかを答える。受け取りには行かない。
+// attached は、接続先のエンジンの認証情報を今持っているかを答える。受け取りには行かない。
 func (e *remoteEngine) attached() bool {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
 	return e.session != nil
 }
 
-// current は、使える資格を返す。まだ無ければ、接続先で handoff を読んで受け取る。
+// current は、使える認証情報を返す。まだ無ければ、接続先で handoff を読んで受け取る。
 //
 // 受け取りはロックの外で行い、そのあいだに来た要求は同じ受け取りを待つ。
 func (e *remoteEngine) current(ctx context.Context) (*remoteSession, error) {
@@ -132,13 +132,13 @@ func (e *remoteEngine) current(ctx context.Context) (*remoteSession, error) {
 	})
 }
 
-// attachLimit は、資格の受け取りひとつの上限である。SSH の接続を待ち、handoff を読み、
+// attachLimit は、認証情報の受け取りひとつの上限である。SSH の接続を待ち、handoff を読み、
 // /cli/session の答えを受け取るまでの、各段の上限の和にする。
 func (e *remoteEngine) attachLimit() time.Duration {
 	return e.link.attemptLimit + handoffLimit + e.sessionLimit
 }
 
-// forget は、断られた資格を捨てる。次の要求で受け取り直す。
+// forget は、断られた認証情報を捨てる。次の要求で受け取り直す。
 func (e *remoteEngine) forget(stale *remoteSession) {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
@@ -149,7 +149,7 @@ func (e *remoteEngine) forget(stale *remoteSession) {
 	}
 }
 
-// forgetAny は、持っている資格を捨てる。エンジンを止めたり起動し直したりしたあとに使う。
+// forgetAny は、持っている認証情報を捨てる。エンジンを止めたり起動し直したりしたあとに使う。
 func (e *remoteEngine) forgetAny() {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
@@ -170,8 +170,8 @@ func (e *remoteEngine) closeIdleConnections() {
 	}
 }
 
-// attach は、接続先の handoff を読み、相手がその秘密を持つエンジンかを確かめてから、
-// API の資格を受け取る。手順はこのマシンの sshc CLI と同じで、確かめるのは
+// attach は、接続先の handoff を読み、相手がそのシークレットを持つエンジンかを確かめてから、
+// API の認証情報を受け取る。手順はこのマシンの sshc CLI と同じで、確かめるのは
 // newSessionTransport が開く接続ごとである。
 func (e *remoteEngine) attach(ctx context.Context) (*remoteSession, error) {
 	identity, err := readIdentity(ctx, e.link)
@@ -194,7 +194,7 @@ func (e *remoteEngine) attach(ctx context.Context) (*remoteSession, error) {
 	return session, nil
 }
 
-// openSession は、handoff の秘密と引き換えに、API の cookie と CSRF のトークンを受け取る。
+// openSession は、handoff のシークレットと引き換えに、API の cookie と CSRF のトークンを受け取る。
 func (e *remoteEngine) openSession(ctx context.Context, session *remoteSession) error {
 	ctx, cancel := context.WithTimeout(ctx, e.sessionLimit)
 	defer cancel()
@@ -270,7 +270,7 @@ func (e *remoteEngine) status(ctx context.Context) (Status, error) {
 func (e *remoteEngine) readStatus(session *remoteSession, response *http.Response) (Status, error) {
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == http.StatusUnauthorized {
-		// 接続先のエンジンが起動し直して秘密が変わった。次に受け取り直す。
+		// 接続先のエンジンが起動し直してシークレットが変わった。次に受け取り直す。
 		e.forget(session)
 		return Status{}, ErrNotRunning
 	}

@@ -33,7 +33,7 @@ func describeVPNRefusal(problem engineProblem, called vpnInvocation) (string, bo
 	}), true
 }
 
-// vpnRouteError は、`sshc ssh <alias>` が VPN 経路を用意できなかったことを、
+// vpnRouteError は、`sshc ssh <alias>` が VPN ルートを用意できなかったことを、
 // `sshc vpn up` と同じ言い方で表す。元の失敗は Unwrap で辿れる。
 type vpnRouteError struct {
 	sentence string
@@ -44,7 +44,7 @@ func (failure *vpnRouteError) Error() string { return failure.sentence }
 
 func (failure *vpnRouteError) Unwrap() error { return failure.err }
 
-// describedVPNRouteError は、engine の拒否を人向けの文にし、経路を用意できなかった
+// describedVPNRouteError は、engine の拒否を人向けの文にし、ルートを用意できなかった
 // ときはログの読み方を添える。知らない失敗はそのまま返す。
 func describedVPNRouteError(profile string, err error) error {
 	var problem engineProblem
@@ -61,7 +61,7 @@ func describedVPNRouteError(profile string, err error) error {
 	return &vpnRouteError{sentence: sentence, err: err}
 }
 
-// vpnLogsHint は、経路を用意できなかった理由をログで読む方法を案内する文である。
+// vpnLogsHint は、ルートを用意できなかった理由をログで読む方法を案内する文である。
 func vpnLogsHint(profile string) string {
 	return fmt.Sprintf("See the logs with %s for details.", safeTerminalCell(vpnrefusal.ProfileCommand("logs", profile)))
 }

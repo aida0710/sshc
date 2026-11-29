@@ -3,7 +3,7 @@
 //
 // どれも本番の書き込みと同じ変更（secret.PasswordMutation など）と同じ書き方
 // （CommitAtomic）を通す。テストのためだけの書き口を secret.Service に持たせると、
-// 設定ファイルと vault の片方だけを変える経路が本番の公開 API に残るからである。
+// 設定ファイルと vault の片方だけを変える手段が本番の公開 API に残るからである。
 package secrettest
 
 import (
@@ -26,7 +26,7 @@ type DedicatedPassword struct {
 // 専用のパスワードと認証先を vault に書く。
 //
 // transactions には secrets を組んだときの storage.Manager を渡す。別の Manager では、
-// 世代バックアップの封じ方（Seal）が secrets の配線と食い違う。
+// 世代バックアップの暗号化の仕方（Seal）が secrets の配線と食い違う。
 func StoreDedicatedPassword(secrets *secret.Service, transactions *storage.Manager, password DedicatedPassword) error {
 	_, err := secrets.WithPasswordMutation(secret.PasswordMutation{
 		Kind:     secret.PasswordMutationDedicated,

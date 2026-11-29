@@ -13,7 +13,7 @@ import (
 	"github.com/creack/pty"
 )
 
-// UnixStarter は Unix の擬似端末を確保する。
+// UnixStarter は Unix の PTY を確保する。
 type UnixStarter struct{}
 
 func NewStarter() Starter { return UnixStarter{} }
@@ -31,7 +31,7 @@ func (UnixStarter) Start(ctx context.Context, command Command, size Size) (Proce
 	}
 	child.Env = command.Env
 	child.Dir = command.Dir
-	// pty.StartWithSize と同じ手順を自分で踏むのは、シェルが起動して端末の設定を
+	// pty.StartWithSize と同じ手順を自分で踏むのは、シェルが起動してターミナルの設定を
 	// 読む前に IUTF8 を立てるためである。
 	file, tty, err := pty.Open()
 	if err != nil {

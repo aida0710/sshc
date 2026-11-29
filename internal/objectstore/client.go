@@ -5,7 +5,7 @@
 //
 // このパッケージが残っているのは、SDK が面倒を見ない性質がいくつかあるからである。
 // エンドポイントはループバックでない限り https であること、本文には必ず上限が
-// あること、そしてストアの拒否理由がこのアプリケーションの用語へ畳まれ、S3 の
+// あること、そしてストアの拒否理由がこのアプリケーションの用語に分類され、S3 の
 // エラードキュメントが呼び出し側へ漏れないこと。
 package objectstore
 
@@ -153,7 +153,7 @@ func (c Client) api() (*s3.Client, error) {
 		Credentials: credentials.NewStaticCredentialsProvider(
 			c.Credentials.AccessKeyID, c.Credentials.SecretAccessKey, ""),
 		// 既定では、送るものごとに CRC32 を計算して aws-chunked のトレーラーで
-		// 送る。本文はここへ届く前に封をされており、その中身は AEAD のタグが
+		// 送る。本文はここへ届く前に暗号化されており、その中身は AEAD のタグが
 		// 守っている。転送の破損は署名が捕まえる。要求されたときだけ計算させて、
 		// 回線に載るものを単純に保つ。
 		RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
@@ -404,7 +404,7 @@ func (c Client) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// classify は、ストアの結果をこのアプリケーションの用語へ畳む。
+// classify は、ストアの結果をこのアプリケーションの用語に分類する。
 //
 // レスポンスを伴わないエラー（接続の拒否、名前解決の失敗、タイムアウト）は
 // そのまま返す。S3 のエラードキュメントを含みようがないからだ。レスポンスを

@@ -19,7 +19,7 @@ import { utf8Length } from "./utf8Length";
 // maxProfileNameLength は、プロファイル名の上限（文字数）である。一覧の1行に収まる長さで、
 // Go と API と同じ値である。名前はコンテナ名やパスには入らないので、字の種類は問わない。
 const maxProfileNameLength = 48;
-// maxResolvers は、1つの経路が使う DNS サーバーの数の上限である。
+// maxResolvers は、1つのルートが使う DNS サーバーの数の上限である。
 const maxResolvers = 3;
 // 次の上限は、Go（internal/vpn/validation.go）と API（api/openapi.yaml の VPNProfile）と
 // 同じ値である。
@@ -160,7 +160,7 @@ function matchesManyServers(identity: string): boolean {
 }
 
 // validateServerIdentity は、サーバーの ID を確かめる。ひとつのサーバーに決まらない値は
-// 断る。認証局の証明書を持つ誰とでも繋いでしまうからである。
+// 断る。認証局の証明書を持つ誰とでも接続してしまうからである。
 function validateServerIdentity(identity: string): Outcome {
   if (identity === "") return null;
   const field = "ikev2.serverIdentity";

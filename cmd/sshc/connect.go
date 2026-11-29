@@ -20,7 +20,7 @@ import (
 // connectAnswer は engine が返す接続情報である。
 type connectAnswer struct {
 	Alias string `json:"alias"`
-	// Passphrases は接続経路で使用する鍵パスフレーズ。キーはワークスペース相対パス。
+	// Passphrases は接続ルートで使用する鍵パスフレーズ。キーはワークスペース相対パス。
 	Passphrases map[string]string `json:"passphrases"`
 	// Passwords は、この接続に現れる alias ごとの保存済みアカウントパスワード。
 	// 行き先だけでなく ProxyJump の手前も含む。Passphrase とは別の名前空間である。
@@ -68,7 +68,7 @@ func runConnect(ctx context.Context, alias string, environment commandEnvironmen
 	}
 
 	writeConnectionNotices(stderr, answer)
-	// engine は ProxyJump を含む接続経路を解決済み。保存値が無い場合は端末で入力する。
+	// engine は ProxyJump を含む接続ルートを解決済み。保存値が無い場合はターミナルで入力する。
 	connection, err := app.NewCLIConnection(app.CLIConnectionOptions{
 		Home:        home,
 		Passphrase:  savedPassphraseFor(answer),
@@ -131,7 +131,7 @@ func requestConnection(ctx context.Context, found handoff.Handoff, alias string,
 	return answer, nil
 }
 
-// maxConnectAnswer は接続情報の応答を読む上限である。応答が運ぶのは、接続経路で使う
+// maxConnectAnswer は接続情報の応答を読む上限である。応答が運ぶのは、接続ルートで使う
 // 保存済みの鍵パスフレーズ・パスワード・ワンタイムパスワードと短い警告だけで、保存済みの
 // 値はどれも 1 MiB までの Vault から取り出す。JSON のエスケープで膨らんでも収まるよう、
 // Vault の上限の4倍を取る。

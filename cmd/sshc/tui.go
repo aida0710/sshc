@@ -116,11 +116,11 @@ func (model *tuiModel) move(by int) {
 	model.selected = target
 }
 
-// feed は端末から届いた 1 回分の読み取りを消費し、選ばれた alias と、この画面を
+// feed はターミナルから届いた 1 回分の読み取りを消費し、選ばれた alias と、この画面を
 // 終えるかどうかを返す。
 //
 // バイトごとではなくまとまりで扱うのは、Esc だけがそれ自体キーであり、同時に
-// すべての矢印キーの先頭でもあるからだ。端末は矢印を 1 回の読み取りで届けるので、
+// すべての矢印キーの先頭でもあるからだ。ターミナルは矢印を 1 回の読み取りで届けるので、
 // Esc が読み取りの最後のバイトであれば、それは Esc キーそのものである。1 バイト
 // ずつ待つ設計では、この二つを区別する手段は時間しかない。
 //
@@ -195,7 +195,7 @@ func (model *tuiModel) key(value byte) (string, bool) {
 	case 127, 8:
 		if len(model.query) > 0 {
 			// 末尾の 1 文字を消す。1 バイトではない。壊れた UTF-8 を作らない
-			// ためであり、それは同じ端末がそのまま表示するものだからだ。
+			// ためであり、それは同じターミナルがそのまま表示するものだからだ。
 			_, size := utf8.DecodeLastRuneInString(model.query)
 			model.query = model.query[:len(model.query)-size]
 			model.selected = 0
@@ -212,7 +212,7 @@ func (model *tuiModel) key(value byte) (string, bool) {
 	return "", false
 }
 
-// truncate は、行を端末の幅に収める。折り返した行は選択の反転表示を次の行へ
+// truncate は、行をターミナルの幅に収める。折り返した行は選択の反転表示を次の行へ
 // こぼし、画面全体を崩すからである。
 func truncate(line string, width int) string {
 	if width <= 0 {
@@ -316,7 +316,7 @@ func chooseTUIHost(ctx context.Context, picker tuiPicker) (string, error) {
 	defer restore()
 
 	model := &tuiModel{hosts: hosts, query: picker.initialQuery}
-	// 端末はまとめて届ける。矢印キーは 3 バイトで、貼り付けはそれより遥かに長い。
+	// ターミナルはまとめて届ける。矢印キーは 3 バイトで、貼り付けはそれより遥かに長い。
 	buffer := make([]byte, 1024)
 	for {
 		width, height, sizeErr := term.GetSize(int(output.Fd()))

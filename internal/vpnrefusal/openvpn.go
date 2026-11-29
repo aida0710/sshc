@@ -26,7 +26,7 @@ var openVPNFieldReasons = map[vpn.Reason]string{
 	vpn.ReasonUnlistedDirective: "sshcで使用できるOpenVPNの指示ではありません。",
 }
 
-// openVPNRouteReasons は、OpenVPN の経路を用意できなかった理由の言い方である。
+// openVPNRouteReasons は、OpenVPN のルートを用意できなかった理由の言い方である。
 var openVPNRouteReasons = map[vpn.FailureReason]string{
 	vpn.FailureOpenVPNAuthentication: "VPNサーバーが認証を拒否しました。ユーザー名とパスワードを確認してください。",
 	vpn.FailureOpenVPNTLS: "TLSのハンドシェイクに失敗しました。設定ファイルの証明書と鍵、" +

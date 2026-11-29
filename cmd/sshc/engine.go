@@ -86,7 +86,7 @@ func runEngineWithDependencies(
 	release, err := dependencies.acquire(paths.stateDir)
 	if errors.Is(err, errEngineRunning) {
 		// 2 台目は立てない。ただし、どこで起動したか分からない engine を探して
-		// 回らずに畳めるよう、走っているものを止める道は用意する。
+		// 回らずに停止できるよう、走っているものを止める道は用意する。
 		taken, takeErr := replaceRunningEngine(signalCtx, paths.stateDir, options, stdin, stdout, stderr, dependencies.acquire)
 		if takeErr != nil {
 			if signalCtx.Err() != nil {
@@ -268,7 +268,7 @@ func exitForCause(cause error) int {
 
 // announceReadiness は、受付が始まったことを伝える。
 //
-// アクセス URLはここに出さない。出せば、ログにも端末にもワンタイムの認証情報が
+// アクセス URLはここに出さない。出せば、ログにもターミナルにもワンタイムの認証情報が
 // 残る。アクセス URLは `sshc` が求めたときに 1 つずつ発行される。
 func announceReadiness(stdout io.Writer) func(app.Readiness) error {
 	return func(readiness app.Readiness) error {

@@ -78,7 +78,7 @@ func (h SFTPHandlers) AnswerHostKey(c *echo.Context) error {
 	return h.describeAttempt(c)
 }
 
-// describeAttempt は、経路の alias と attempt が指す試行の今の様子を返す。
+// describeAttempt は、パスの alias と attempt が指す試行の今の様子を返す。
 func (h SFTPHandlers) describeAttempt(c *echo.Context) error {
 	snapshot, ok := h.Attempts.Snapshot(c.Param("alias"), c.Param("attempt"))
 	if !ok {

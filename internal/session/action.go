@@ -101,7 +101,7 @@ func (m *Manager) clock() time.Time {
 }
 
 // IssueAction は確認をひとつ保存し、そのトークンを返す。トークンが返るのは一度
-// きりで、保持されるのはそのハッシュだけ。セッションの秘密とまったく同じである。
+// きりで、保持されるのはそのハッシュだけ。セッションのシークレットとまったく同じである。
 //
 // 表が満杯のときは場所を空けるのではなく拒否する。未使用のレコードを追い出せる
 // なら、トークンを要求できる者は誰でも、ユーザーがすでに与えた確認を流し去り、
@@ -170,7 +170,7 @@ func (m *Manager) ConsumeAction(sessionID, presented string, request ActionReque
 		return ErrActionExpired
 	}
 
-	// 秘密そのものは、保存されたハッシュと定数時間で比較する。Bootstrap や
+	// シークレットそのものは、保存されたハッシュと定数時間で比較する。Bootstrap や
 	// VerifyCSRF が使うのと同じ形なので、検証はマップがキーをどう比較するかには
 	// 依存しない。kind、target、evidence のすべてが、いま求められている操作と一致
 	// しなければならない。

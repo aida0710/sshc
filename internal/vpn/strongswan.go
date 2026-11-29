@@ -69,14 +69,14 @@ func validateProposals(section, ike, esp string) error {
 	return nil
 }
 
-// strongSwanSecret は、strongSwan の設定へ秘密を書く形である。16 進で書くと、
-// 引用符や backslash を含む秘密でも、strongSwan の構文として解釈されない。
+// strongSwanSecret は、strongSwan の設定へシークレットを書く形である。16 進で書くと、
+// 引用符や backslash を含むシークレットでも、strongSwan の構文として解釈されない。
 func strongSwanSecret(value string) string {
 	return "0x" + hex.EncodeToString([]byte(value))
 }
 
-// secretAndHexForms は、秘密と、その16進表記（小文字と大文字）である。
-// strongSwanSecret で書いた秘密は、その形のままログに現れうるので、どれも伏せる。
+// secretAndHexForms は、シークレットと、その16進表記（小文字と大文字）である。
+// strongSwanSecret で書いたシークレットは、その形のままログに現れうるので、どれも伏せる。
 func secretAndHexForms(value string) []string {
 	if value == "" {
 		return nil

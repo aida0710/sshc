@@ -17,7 +17,7 @@ import (
 //
 //   - コマンドやプログラムを実行する指示（up、plugin など）。コンテナの中で任意の
 //     コマンドが動き、fail closed の約束を破りうる。
-//   - 経路や DNS を変える指示（route、redirect-gateway など）。経路は sshc が接続先ごとに
+//   - ルートや DNS を変える指示（route、redirect-gateway など）。ルートは sshc が接続先ごとに
 //     /32 で足す。
 //   - sshc が決める指示（dev、daemon、log、management など）。
 //   - コンテナの中に無いファイルを指す指示（ca のファイル名など）。インラインのブロックは
@@ -42,7 +42,7 @@ const (
 	ReasonUnclosedInline Reason = "unclosed_inline"
 	// ReasonNotClient は、client も tls-client も無く、クライアントの設定ではないことを表す。
 	ReasonNotClient Reason = "not_client"
-	// ReasonNoRemote は、繋ぐ先（remote）が無いことを表す。
+	// ReasonNoRemote は、接続するサーバー（remote）が無いことを表す。
 	ReasonNoRemote Reason = "no_remote"
 	// ReasonRequiredByConfig は、設定ファイルがユーザー名とパスワードを求めているのに、
 	// プロファイルにユーザー名が無いことを表す。
@@ -145,19 +145,19 @@ var openVPNInlineDirectives = map[string]bool{
 //
 // OpenVPN 2.6 の man（generic-options、client-options、link-options、
 // protocol-options、tls-options、vpn-network-options、windows-options）と
-// src/openvpn/options.c で、コマンドを実行せず、ファイルを読み書きせず、経路と DNS を
+// src/openvpn/options.c で、コマンドを実行せず、ファイルを読み書きせず、ルートと DNS を
 // 変えないことを確かめたものだけを並べる。2.6 が読まなくなった指示（ncp-disable など）は
 // 載せない。
 // dev、dev-type、http-proxy、socks-proxy、setenv は、引数も確かめる
 // （openVPNDirectiveReason）。
 var allowedOpenVPNDirectives = map[string]bool{
-	// クライアントであること、繋ぐ先と繋ぎ方。
+	// クライアントであること、接続するサーバーと接続の仕方。
 	"client": true, "tls-client": true, "pull": true, "dev": true, "dev-type": true, "topology": true,
 	"proto": true, "proto-force": true, "remote": true, "remote-random": true,
 	"remote-random-hostname": true, "resolv-retry": true, "nobind": true, "bind": true, "local": true,
 	"port": true, "lport": true, "rport": true, "float": true, "http-proxy": true,
 	"http-proxy-option": true, "socks-proxy": true, "allow-pull-fqdn": true,
-	// 繋ぎ直しと生存確認。
+	// 再接続と生存確認。
 	"persist-key": true, "persist-tun": true, "persist-remote-ip": true, "persist-local-ip": true,
 	"connect-retry": true, "connect-retry-max": true, "connect-timeout": true,
 	"server-poll-timeout": true, "explicit-exit-notify": true, "keepalive": true, "ping": true,
@@ -181,7 +181,7 @@ var allowedOpenVPNDirectives = map[string]bool{
 	"fast-io": true, "tcp-nodelay": true, "tun-ipv6": true, "shaper": true, "passtos": true,
 	"tcp-queue-limit": true, "comp-lzo": true, "compress": true, "allow-compression": true,
 	"comp-noadapt": true,
-	// 経路を作らせない指示と、サーバーが配る指示の選び方。経路は sshc が作る。sshc は
+	// ルートを作らせない指示と、サーバーが配る指示の選び方。ルートは sshc が作る。sshc は
 	// --ifconfig-noexec で起動するので、ifconfig の値は openvpn-up が /32 で付けるだけになる。
 	"ifconfig": true, "ifconfig-ipv6": true, "route-nopull": true, "route-noexec": true,
 	"ifconfig-noexec": true, "route-gateway": true, "route-metric": true,

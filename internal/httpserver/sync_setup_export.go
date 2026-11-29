@@ -10,12 +10,12 @@ import (
 	"sshc/internal/remotesync"
 )
 
-// 同期の設定の書き出しと取り込み。設定済みのマシンが同期先と認証情報を同期鍵で封じた
+// 同期の設定の書き出しと取り込み。設定済みのマシンが同期先と認証情報を同期鍵で暗号化した
 // 文書を渡し、別のマシンは同期鍵を入力してそれを開き、同じ同期先に参加する。
 
-// ExportSetup は、このマシンの同期先と認証情報を、Vault にある同期鍵で封じて返す。
+// ExportSetup は、このマシンの同期先と認証情報を、Vault にある同期鍵で暗号化して返す。
 //
-// 認証情報がengineの外へ出るのは、この封じた形だけである。同期鍵を知らないと開けない。
+// 認証情報がengineの外へ出るのは、この暗号化した形だけである。同期鍵を知らないと開けない。
 func (h SyncHandlers) ExportSetup(c *echo.Context) error {
 	if h.Vault == nil {
 		return problem(c, http.StatusConflict, "vault_locked")

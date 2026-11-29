@@ -8,7 +8,7 @@ import (
 	"sshc/internal/connectionlog"
 )
 
-// 接続の試みは、接続ログが無くても経路ごとの記録に残る。
+// 接続の試みは、接続ログが無くてもルートごとの記録に残る。
 func TestAnAttemptIsRecordedEvenWithoutAConnectionLog(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)
 	profile := validProfile()
@@ -75,7 +75,7 @@ func TestDescribedArgumentsAreCut(t *testing.T) {
 	}
 }
 
-// connect が行ったことは debug2 に写し、繋げなかったときは出力も debug2 に写す。
+// connect が行ったことは debug2 に写し、接続できなかったときは出力も debug2 に写す。
 // socat の行は時刻を外して写す。コンテナの時計は UTC で、記録の現地時刻と並べると
 // 食い違って見える。
 func TestConnectNotesAndFailureOutputReachTheConnectionLog(t *testing.T) {
@@ -119,7 +119,7 @@ func (log *terminalLog) Write(_ connectionlog.Level, message string) {
 	log.lines = append(log.lines, message)
 }
 
-// 記録とは別に残したコンテナのログは、経路の記録に重ねず、見ているターミナルにだけ写す。
+// 記録とは別に残したコンテナのログは、ルートの記録に重ねず、見ているターミナルにだけ写す。
 func TestKeptContainerLogsAreShownOutsideTheRecord(t *testing.T) {
 	var record attemptRecord
 	terminal := &terminalLog{}

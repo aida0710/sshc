@@ -35,7 +35,7 @@ func (s *Service) SetIdleTimeout(timeout time.Duration) {
 // open は vault を返す。IdleTimeout より長く触れられていなければ、先にそれを
 // 閉じる。
 //
-// 秘密に触れるすべてのメソッドは、s.vault 自体を調べるのではなくここを通る。
+// シークレットに触れるすべてのメソッドは、s.vault 自体を調べるのではなくここを通る。
 // そのため、vault が開いているかを判断する場所はひとつだけになり、それを尋ね
 // 忘れたメソッドを書くことはできない。
 func (s *Service) open() *Vault {
@@ -75,8 +75,8 @@ func (s *Service) SetAfterLock(afterLock func()) {
 	s.afterLock = afterLock
 }
 
-// use は vault を返し、アイドルの時計をゼロに戻す。これは、秘密があるかどうかを
-// 報告するのではなく、まさに秘密を読み書きしようとするときにメソッドが呼ぶもので
+// use は vault を返し、アイドルの時計をゼロに戻す。これは、シークレットがあるかどうかを
+// 報告するのではなく、まさにシークレットを読み書きしようとするときにメソッドが呼ぶもので
 // ある。
 func (s *Service) use() *Vault {
 	vault := s.open()
@@ -129,7 +129,7 @@ func (s *Service) exists() (bool, error) {
 }
 
 // State は disk 上の存在と memory 上のロック解除状態を同じ mutation 境界で読む。
-// status polling は秘密を使わないため、idle deadline は更新しない。
+// status polling はシークレットを使わないため、idle deadline は更新しない。
 func (s *Service) State() (State, error) {
 	s.mutationMutex.Lock()
 	defer s.mutationMutex.Unlock()
@@ -358,7 +358,7 @@ func (s *Service) unlockHeld(passphrase string) error {
 
 // RecoverCompatibleBackup は、現在のvaultが復号後のschema不一致だった場合に限り、
 // 同じmaster passwordで開ける直近の現行schema世代へ戻す。世代backupはvault鍵で
-// 二重に封じられているが、envelope headerがsaltを運ぶためpassphraseから直接開ける。
+// 二重に暗号化されているが、envelope headerがsaltを運ぶためpassphraseから直接開ける。
 func (s *Service) RecoverCompatibleBackup(passphrase string) error {
 	s.mutationMutex.Lock()
 	defer s.mutationMutex.Unlock()
@@ -617,7 +617,7 @@ func (s *Service) ReloadAfterRecovery(paths []string) error {
 
 // Reload は、ディスク上の保管庫を読み直す。
 //
-// 同期が中身を差し替えたあと、走っているこの実行は古い秘密を配り続けてはならない。
+// 同期が中身を差し替えたあと、走っているこの実行は古いシークレットを配り続けてはならない。
 // マスターパスワードはもう持っていないので、いま手にしている鍵で開く。
 func (s *Service) Reload() error {
 	s.mutex.Lock()

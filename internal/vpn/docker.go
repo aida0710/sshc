@@ -59,7 +59,7 @@ type dockerCommand struct {
 type Environment func(context.Context) ([]string, error)
 
 // dockerInfoTimeout は、docker info の答えを待つ上限である。起動の途中の Docker Desktop
-// では docker info が長く返らないことがある。そのあいだ、経路の起動と一覧と停止を待たせ
+// では docker info が長く返らないことがある。そのあいだ、ルートの起動と一覧と停止を待たせ
 // 続けない。動いている daemon なら1秒ほどで答える。
 const dockerInfoTimeout = 20 * time.Second
 
@@ -131,8 +131,8 @@ func (command dockerCommand) combined(ctx context.Context, arguments ...string) 
 	return command.run(ctx, dockerCall{arguments: arguments, mergeOutput: true, callerShowsFailure: true})
 }
 
-// outputWithInput は、標準入力を渡して docker を実行する。秘密はここを通る。
-// 引数にも環境変数にも秘密を置かない。
+// outputWithInput は、標準入力を渡して docker を実行する。シークレットはここを通る。
+// 引数にも環境変数にもシークレットを置かない。
 func (command dockerCommand) outputWithInput(ctx context.Context, input string, arguments ...string) (string, error) {
 	return command.run(ctx, dockerCall{arguments: arguments, input: input})
 }
@@ -180,7 +180,7 @@ func isAbsent(err error) bool {
 
 // stream は、docker を起動し、その標準入出力を接続として返す。
 //
-// watch には docker の標準エラーが写る。接続先へ繋がったかどうかを読むのに使う。
+// watch には docker の標準エラーが写る。接続先へ接続できたかどうかを読むのに使う。
 func (command dockerCommand) stream(watch *connectWatch, arguments ...string) (*commandconn.Conn, error) {
 	child := exec.Command(command.path, arguments...)
 	child.Env = command.environment
@@ -191,7 +191,7 @@ func (command dockerCommand) stream(watch *connectWatch, arguments ...string) (*
 // maxDescribedArgumentBytes は、接続ログに出す docker の引数の長さの上限である。
 const maxDescribedArgumentBytes = 400
 
-// describeArguments は、docker の引数を接続ログに出す形にする。秘密は引数に
+// describeArguments は、docker の引数を接続ログに出す形にする。シークレットは引数に
 // 載せない決まりなので、そのまま出してよい。
 func describeArguments(arguments []string) string {
 	described := strings.Join(arguments, " ")
@@ -222,7 +222,7 @@ type dockerCall struct {
 // dockerWaitDelay は、キャンセルで docker を止めたあと、出力のパイプが閉じるのを待つ
 // 上限である。docker はプロセスグループごと止めるので、docker build が起動した
 // docker-buildx のような子もすぐ終わる。グループの外へ出たプロセスがパイプを持って
-// いても、経路の起動と停止をそれ以上待たせない。
+// いても、ルートの起動と停止をそれ以上待たせない。
 const dockerWaitDelay = 2 * time.Second
 
 // run は、docker を1回実行し、標準出力を返す。失敗したときは、標準エラーを
@@ -289,7 +289,7 @@ func sayRun(ctx context.Context, call dockerCall, elapsed time.Duration, err err
 	case err == nil:
 		connectionlog.Say(ctx, connectionlog.Full, "docker %s（%s）", described, elapsed)
 	case stopCauseOf(ctx) != nil:
-		// 経路の停止で打ち切ったコマンドは失敗ではない。出力も失敗として写さない。
+		// ルートの停止で打ち切ったコマンドは失敗ではない。出力も失敗として写さない。
 		connectionlog.Say(ctx, connectionlog.Full, "docker %s を取り消しました（%s）。", described, elapsed)
 	case call.absentSubject != "" && isAbsent(err):
 		connectionlog.Say(ctx, connectionlog.Full, "docker %s（%s）：その%sはありません", described, elapsed,

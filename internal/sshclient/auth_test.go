@@ -72,7 +72,7 @@ func writeKey(t *testing.T, directory, name string, passphrase []byte) (string, 
 	return path, signer
 }
 
-// connect は、この認証だけを使ってテストサーバーへ繋ぐ。
+// connect は、この認証だけを使ってテストサーバーへ接続する。
 //
 // 本物のハンドシェイクである。通ったかどうかを決めるのはサーバーであり、
 // このテストが「通したことにする」余地はない。
@@ -139,7 +139,7 @@ func TestAStoredPassphraseIsUsedWithoutAsking(t *testing.T) {
 	}
 }
 
-// 保存されていなければ端末で尋ねる。尋ねるのは Secret でなければならない。
+// 保存されていなければターミナルで尋ねる。尋ねるのは Secret でなければならない。
 func TestAnUnstoredPassphraseIsAskedWithoutEchoing(t *testing.T) {
 	home := t.TempDir()
 	path, signer := writeKey(t, home, "id_ed25519", []byte("correct horse"))
@@ -537,7 +537,7 @@ func TestWithoutAnyKeyPublicKeyAuthenticationIsNotOffered(t *testing.T) {
 	}
 }
 
-// 尋ねる手段が無ければ、尋ねる方式は提示しない。UI の無い経路でユーザーを待つと、
+// 尋ねる手段が無ければ、尋ねる方式は提示しない。UI の無い接続でユーザーを待つと、
 // その接続は永久に終わらない。
 func TestWithoutAPrompterOnlyPublicKeyIsOffered(t *testing.T) {
 	home := t.TempDir()

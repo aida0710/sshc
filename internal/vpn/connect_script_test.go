@@ -25,7 +25,7 @@ func connectSeconds(t *testing.T, name string) int {
 	return seconds
 }
 
-// connect は、鍵を待ち、名前解決し、接続先へ繋ぐまでを、engine が打ち切るより先に
+// connect は、鍵を待ち、名前解決し、接続先へ接続するまでを、engine が打ち切るより先に
 // 諦めて理由を返す。engine の上限は docker exec の起動の前から数えるので、その余裕を
 // 足しても先に諦める。engine が先に打ち切ると、利用者には「タイムアウト」しか残らない。
 func TestConnectGivesUpBeforeTheEngineDoes(t *testing.T) {

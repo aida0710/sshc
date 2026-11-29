@@ -10,7 +10,7 @@ import (
 
 var errNoForegroundGroup = errors.New("terminal: the pseudo terminal has no foreground process group")
 
-// foregroundGroup は、擬似端末の前面のプロセスグループの番号を返す。シェルが
+// foregroundGroup は、PTY の前面のプロセスグループの番号を返す。シェルが
 // コマンドを動かしていないあいだは、シェル自身のグループである。
 //
 // fd は SyscallConn から借りる。File.Fd を呼ぶと file が blocking に戻り、Close が
