@@ -21,7 +21,6 @@ export type CreateTransferJob = Omit<CreateTransferJobWire, "sourceAlias" | "sou
 export type TransferKind = TransferJob["kind"];
 export type TransferJobAction = components["schemas"]["SFTPTransferJobActionRequest"]["action"];
 export type TransferQueueMove = components["schemas"]["SFTPTransferQueueMoveRequest"]["move"];
-export type TransferSettings = components["schemas"]["SFTPTransferSettingsRequest"];
 export type TransferJobList = components["schemas"]["SFTPTransferJobList"];
 
 export type RemoteSearchResult = components["schemas"]["SFTPSearchResult"];

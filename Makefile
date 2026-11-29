@@ -31,7 +31,7 @@ generate:
 COMMITS_BASE ?= origin/main
 
 # push の前に走らせる検査。CI の Go native（Linux）のジョブ全体と、Web のジョブの
-# lint（Oxlint）・単体テスト・型検査・コメントの言語の検査と、Dead code のジョブと、Dependency security の
+# lint（Oxlint と knip）・単体テスト・型検査・コメントの言語の検査と、Dead code のジョブと、Dependency security の
 # ジョブの staticcheck に当たる。生成物の検査は make verify-generated、主要画面の axe 検査は make e2e に含まれる。
 #
 # Go のテストのうち2つ（CSP の trusted-types と、バイナリが埋め込んだ画面を配るかの検査）は、
@@ -57,6 +57,7 @@ test:
 	node --test scripts/ci/comment-language/*.test.mjs
 	node scripts/ci/check-comment-language.mjs "$(COMMITS_BASE)"
 	npm run lint --prefix web
+	npm run knip --prefix web
 	npm test --prefix web
 	npm run typecheck --prefix web
 

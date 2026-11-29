@@ -28,7 +28,7 @@ export function runTargetProblemText(t: Translate, error: unknown, alias: string
 
 // runTargetFailureText says the same for a problem code alone, as an action
 // on the host reports why it ended.
-export function runTargetFailureText(t: Translate, code: string, alias: string): string {
+function runTargetFailureText(t: Translate, code: string, alias: string): string {
   switch (code) {
     case "remote_engine_not_running":
       return t("runTarget.notRunning", { alias });

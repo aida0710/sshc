@@ -8,10 +8,10 @@ import type { Installation } from "./environment";
 
 // A name a line cannot break in the middle of, as cloud providers give them.
 export const longConnectionName = "customer-acme-corporation-production-kubernetes-node-pool-a-0001";
-export const unbreakableConnectionName = "a".repeat(96);
-export const japaneseConnectionName = "本番環境の東京リージョンにある踏み台サーバーのうちデータベースの移行に使っている第二世代のもの";
+const unbreakableConnectionName = "a".repeat(96);
+const japaneseConnectionName = "本番環境の東京リージョンにある踏み台サーバーのうちデータベースの移行に使っている第二世代のもの";
 export const longGroupName = "customer-acme-corporation-production-environment";
-export const japaneseGroupName = "東京リージョンの本番環境";
+const japaneseGroupName = "東京リージョンの本番環境";
 const longHostName = "ip-10-200-31-187.ap-northeast-1.compute.internal.customer-acme-corporation.example.com";
 const longUserName = "ec2-user-with-a-very-long-account-name-for-the-deployment-robot";
 const longKeyFileName = "id_ed25519_customer_acme_corporation_production_kubernetes_node_pool_a_0001";

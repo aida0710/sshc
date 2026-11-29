@@ -4,12 +4,6 @@ import { currentThisMachineSettings, interfaceState, setInterfaceState, type Int
 // transfer list view). The engine keeps it per machine and syncs it, but never reads it: each
 // value is the text the screen wrote, which the screen parses and checks again when it reads it.
 
-// readMachineState is the text kept under key, or null when nothing is kept.
-export function readMachineState(key: InterfaceStateKey): string | null {
-  const value = interfaceState(currentThisMachineSettings(), key);
-  return value === "" ? null : value;
-}
-
 // parseMachineStateJSON reads the JSON document in a kept value, treating an empty or malformed one as fallback.
 export function parseMachineStateJSON(value: string, fallback: unknown = null): unknown {
   if (value === "") return fallback;

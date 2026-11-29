@@ -639,6 +639,9 @@ jobs:
       # ルールの選定理由は web/.oxlintrc.json を参照。
       - name: Lint
         run: npm run lint
+      # 使われていないファイル・export・依存を見つける。入口と除くものは web/knip.jsonc にある。
+      - name: Unused files and exports
+        run: npm run knip
 
       - name: Build
         run: npm run build

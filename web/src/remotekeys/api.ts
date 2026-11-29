@@ -5,7 +5,6 @@ import { validateOpenAPISchema } from "../api/validators.generated";
 
 export type RemoteKeyPlan = components["schemas"]["RemoteKeyPlan"];
 export type RemoteKeyRegisterResponse = components["schemas"]["RemoteKeyRegisterResponse"];
-export type ExecutableDirective = components["schemas"]["ExecutableDirective"];
 
 export type RemoteKeyInput = components["schemas"]["RemoteKeyPlanRequest"];
 
