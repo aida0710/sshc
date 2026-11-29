@@ -294,6 +294,18 @@ func TestASecretWithASpaceBeforeTheBlankTheShellPutOnTheLastColumnIsHiddenWhole(
 	}, []string{prefix + "[secret]", "[secret] && echo ok"})
 }
 
+// ターミナルを低くしても、カーソルの行は画面に残り、上へ流れた行はログに入る。値が下の2行にまたがっていても、
+// どちらの行も欠けない。
+func TestASecretOnTheBottomRowsIsHiddenWholeAfterTheTerminalIsMadeShorter(t *testing.T) {
+	const prefix, secret = "$ unlock --vault dunlin --passphrase=", "r9鍵Tail9"
+	got := readLog(t, func(log *Log) {
+		log.Hide([]string{secret})
+		log.Write([]byte("one\r\ntwo\r\n" + prefix + secret))
+		log.Resize(terminal.Size{Cols: 40, Rows: 2})
+	})
+	checkLogLines(t, got, []string{"one", "two", prefix + "[secret]", "[secret]"})
+}
+
 // 画面を狭めて全角の字の右半分が新しい右端の外に出ても、ログはその字を書く。字はプログラムが書いたものである。
 func TestAWideCharacterCutByANarrowerTerminalStaysInTheLog(t *testing.T) {
 	const line = "$ echo pelican dunlin 鍵"

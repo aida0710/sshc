@@ -4,6 +4,7 @@ package vt
 // session's output and writes its state out for a browser terminal that cannot replay the output itself.
 
 import (
+	"slices"
 	"strings"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -190,6 +191,7 @@ func marginsOnScreen(params ansi.Params, size int) (first, past int, valid bool)
 // shown, so a program that left the alternate screen or restored its cursor after the terminal got smaller would write
 // below the last row, which panics.
 func (e *SnapshotEmulator) Resize(width, height int) {
+	e.scrollRowsOffToKeepTheCursorRow(height)
 	e.Emulator.Resize(width, height)
 	for index := range e.scrs {
 		screen := &e.scrs[index]
@@ -201,6 +203,41 @@ func (e *SnapshotEmulator) Resize(width, height int) {
 		if !e.leavingLines {
 			eraseWideCellsCutAtTheRightEdge(screen)
 		}
+	}
+}
+
+// scrollRowsOffToKeepTheCursorRow は、画面を height 行に低くする前に、カーソルの行が残るだけ上の行を流す。
+// xterm.js は、低くするとき、カーソルより下の行を先に捨て、足りない分は上の行をスクロールバックへ流す。上流は
+// 下の行を切るので、カーソルのある行（シェルのプロンプト）が消え、続く出力が別の行に重なる。主画面から流れた行は、
+// 出力で流れた行と同じに残す（keepLeavingLine）。
+func (e *SnapshotEmulator) scrollRowsOffToKeepTheCursorRow(height int) {
+	if height <= 0 {
+		return
+	}
+	// 流れた行の字は、いまの幅で読む（textLineOf）。
+	defer e.moveLeftLines()
+	for index := range e.scrs {
+		screen := &e.scrs[index]
+		rows := screen.buf.Lines
+		count := min(screen.cur.Y-(height-1), len(rows))
+		if count <= 0 {
+			continue
+		}
+		left := slices.Clone(rows[:count])
+		for _, row := range left {
+			if e.leavingLines && index == 0 {
+				screen.scrollback.Push(row)
+			}
+		}
+		copy(rows, rows[count:])
+		// 流した行は下へ回す。このあとの Resize が切る行である。
+		for offset, row := range left {
+			for column := range row {
+				row[column] = uv.EmptyCell
+			}
+			rows[len(rows)-count+offset] = row
+		}
+		screen.cur.Y -= count
 	}
 }
 

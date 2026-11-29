@@ -47,6 +47,15 @@ shift the row when the cursor is above or below the top and bottom margins too,
 as xterm.js does; upstream does nothing there. Otherwise, on narrow characters,
 they draw what upstream draws (`sshc_snapshot_test.go`).
 
+A shorter `Resize` keeps the row of the cursor, as xterm.js does
+(`scrollRowsOffToKeepTheCursorRow` in `sshc_snapshot.go`): the rows below the
+cursor go first, and for the rest the rows above it scroll off the top, where
+the emulator for the session log keeps them as lines that left the screen.
+Upstream cuts the bottom rows, so the row of the cursor (a shell's prompt) is
+lost and the output that follows lands on another row. xterm.js brings rows
+back from its scrollback when the screen grows again; the emulator keeps none,
+so it adds empty rows at the bottom.
+
 `sshc_pending_wrap.go` ends the wait to wrap after the last column on IL, DL,
 RI, DECRC, SCORC (CSI u, which upstream does not take: the cursor is not
 restored), `?1048l` and `?1049l`, and `shiftCells` ends it on ICH and DCH, as
