@@ -1,6 +1,6 @@
-import { useTranslate } from "../../i18n/context";
-import { Icon } from "../../ui/icons";
-import { IconButton } from "../../ui/IconButton";
+import { useTranslate } from "../i18n/context";
+import { Icon } from "../ui/icons";
+import { IconButton } from "../ui/IconButton";
 
 // PaneToolbar は、分割表示のペインの見出しの右端のボタンである。入れ替えと集中表示はふだん使わないので［…］に入れ、
 // 見出しには［×］だけを置く。集中表示の間は戻し方が分かるよう、［集中表示をやめる］も見えるまま出す。

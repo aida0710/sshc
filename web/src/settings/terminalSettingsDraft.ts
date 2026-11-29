@@ -2,7 +2,7 @@ import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
 import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../terminal/browserScrollback";
 import { fontSizeRange } from "../terminal/fontSize";
-import { maxRetainedTerminals, minRetainedTerminals } from "../terminal/splitView/retainedSessions";
+import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
 const bytesPerKiB = 1024;

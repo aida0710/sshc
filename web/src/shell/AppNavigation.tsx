@@ -1,8 +1,8 @@
 import { useSftpTransferManager } from "../sftp/useSftpTransferManager";
-import type { PaneEdge } from "../terminal/splitView/layout";
-import { SplitGroupList } from "../terminal/splitView/SplitGroupList";
-import type { SplitViewController } from "../terminal/splitView/useSplitView";
-import { useSplitReleaseDrop } from "../terminal/splitView/useSplitReleaseDrop";
+import type { PaneEdge } from "../splitView/layout";
+import { SplitGroupList } from "../splitView/SplitGroupList";
+import type { SplitViewController } from "../splitView/useSplitView";
+import { useSplitReleaseDrop } from "../splitView/useSplitReleaseDrop";
 import { dropTargetLook } from "../ui/dragAndDropLook";
 import { useBindings } from "../keyconfig/presets";
 import { shortcutLabel } from "../keyconfig/shortcutLabel";

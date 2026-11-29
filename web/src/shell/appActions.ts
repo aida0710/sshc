@@ -1,7 +1,7 @@
 import type { TerminalSession } from "../api/terminalSessions";
 import type { ShortcutAction } from "../keyconfig/bindings";
 import type { Section } from "../routing/sectionRoute";
-import type { PaneEdge } from "../terminal/splitView/layout";
+import type { PaneEdge } from "../splitView/layout";
 import { runTargetNumberActions } from "./runTargetChoice";
 
 // SessionShortcut is what the new session and close session shortcuts ask of the session list

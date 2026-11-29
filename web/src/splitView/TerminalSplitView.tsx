@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import type { TerminalSession } from "../../api/terminalSessions";
-import { useTranslate } from "../../i18n/context";
-import { shortcutsBlocked } from "../../keyconfig/bindings";
-import { SplitResizeHandle } from "../../ui/SplitResizeHandle";
-import { useTouchTerminal } from "../touchMode";
-import { terminalDisplayTitle } from "../terminalPresentation";
+import type { TerminalSession } from "../api/terminalSessions";
+import { useTranslate } from "../i18n/context";
+import { shortcutsBlocked } from "../keyconfig/bindings";
+import { SplitResizeHandle } from "../ui/SplitResizeHandle";
+import { useTouchTerminal } from "../terminal/touchMode";
+import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { splitViewGeometry } from "./geometry";
 import { maximumSplitViewPanes, type PaneEdge } from "./layout";
 import { maximumSplitGroups } from "./splitGroups";

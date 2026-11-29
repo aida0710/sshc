@@ -1,9 +1,9 @@
-import type { TerminalSession } from "../../api/terminalSessions";
-import { useTranslate } from "../../i18n/context";
-import { Icon } from "../../ui/icons";
-import { ModalShell } from "../../ui/ModalShell";
-import { terminalDisplayTitle } from "../terminalPresentation";
-import { sectionHeading } from "../../ui/form";
+import type { TerminalSession } from "../api/terminalSessions";
+import { useTranslate } from "../i18n/context";
+import { Icon } from "../ui/icons";
+import { ModalShell } from "../ui/ModalShell";
+import { terminalDisplayTitle } from "../terminal/terminalPresentation";
+import { sectionHeading } from "../ui/form";
 
 export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
   sessions: TerminalSession[];

@@ -3,7 +3,7 @@
   // TypeScript の型検査では検出できない Promise と React Hooks の規則と、識別子の綴りの規則だけを扱う。
   // 新しい規則は既存コードの誤検出を確認してから追加する。
   "plugins": ["typescript"],
-  "jsPlugins": ["./lint/idSpelling.mjs"],
+  "jsPlugins": ["./lint/plugin.mjs"],
   // Oxlint が最初から入れる correctness の規則も、既存コードの誤検出を確かめるまでは入れない。
   "categories": { "correctness": "off" },
   "options": {
@@ -41,7 +41,9 @@
     ],
 
     // 識別子を API の JSON と同じ `Id` の綴りに揃える（理由は lint/idSpelling.mjs）。
-    "sshc/id-spelling": "error"
+    "sshc/id-spelling": "error",
+    // ほかの最上位のディレクトリの内部を深く import しない（理由は lint/noDeepImport.mjs）。
+    "sshc/no-deep-import": "error"
   },
   "overrides": [
     {

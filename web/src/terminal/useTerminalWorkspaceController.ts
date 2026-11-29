@@ -4,7 +4,7 @@ import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import { sshSessionTarget } from "../connections/directDestination";
 import type { Section } from "../routing/sectionRoute";
 import { duplicateSessionRequest } from "./duplicateSessionRequest";
-import { useSplitView, type SplitRequest } from "./splitView/useSplitView";
+import { useSplitView, type SplitRequest } from "../splitView/useSplitView";
 import type { TerminalSessionsState } from "./sessions";
 import { useOpenAfterRemoteUnlock } from "./useOpenAfterRemoteUnlock";
 import { topSessionId } from "./workspaceGrouping";

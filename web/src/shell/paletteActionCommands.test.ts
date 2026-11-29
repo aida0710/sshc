@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { defaultBindings, shortcutActions } from "../keyconfig/bindings";
-import { en } from "../i18n/messages/en";
+import { en } from "../i18n/messages";
 import type { Translate } from "../i18n/context";
 import { paletteActionCommands } from "./paletteActionCommands";
 import { runTargetNumberActions } from "./runTargetChoice";

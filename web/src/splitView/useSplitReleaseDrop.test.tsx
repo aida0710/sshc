@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sessionDragMimeType } from "../sessionDrag";
-import { holdSession } from "../useHeldSession";
+import { sessionDragMimeType } from "../terminal/sessionDrag";
+import { holdSession } from "../terminal/useHeldSession";
 import type { SplitGroup } from "./splitGroups";
 import { useSplitReleaseDrop } from "./useSplitReleaseDrop";
 

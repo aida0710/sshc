@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import type { HostEntry } from "../../api/config";
-import type { OpenTerminalSessionRequest, TerminalSession } from "../../api/terminalSessions";
-import { sshSessionTarget } from "../../connections/directDestination";
-import { useTranslate } from "../../i18n/context";
-import { HostPickerDialog, type LocalChoice } from "../../shell/HostPickerDialog";
-import type { DirectDestinationActions } from "../../shell/useDirectDestinationActions";
-import { duplicateSessionRequest } from "../duplicateSessionRequest";
-import { localShellChoice, shellRequest } from "../localShellChoice";
-import { terminalDisplayTitle } from "../terminalPresentation";
+import type { HostEntry } from "../api/config";
+import type { OpenTerminalSessionRequest, TerminalSession } from "../api/terminalSessions";
+import { sshSessionTarget } from "../connections/directDestination";
+import { useTranslate } from "../i18n/context";
+import { HostPickerDialog, type LocalChoice } from "../shell/HostPickerDialog";
+import type { DirectDestinationActions } from "../shell/useDirectDestinationActions";
+import { duplicateSessionRequest } from "../terminal/duplicateSessionRequest";
+import { localShellChoice, shellRequest } from "../terminal/localShellChoice";
+import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { SplitSessionPicker } from "./SplitSessionPicker";
 import type { SplitRequest, SplitViewController } from "./useSplitView";
 

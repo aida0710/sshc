@@ -1,10 +1,10 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TerminalSession } from "../../api/terminalSessions";
-import { mobileViewportQuery } from "../../ui/useMediaQuery";
-import { paneDragMimeType, sessionDragMimeType } from "../sessionDrag";
-import { touchFirstQuery } from "../touchMode";
-import { holdSession, useHeldSession } from "../useHeldSession";
+import type { TerminalSession } from "../api/terminalSessions";
+import { mobileViewportQuery } from "../ui/useMediaQuery";
+import { paneDragMimeType, sessionDragMimeType } from "../terminal/sessionDrag";
+import { touchFirstQuery } from "../terminal/touchMode";
+import { holdSession, useHeldSession } from "../terminal/useHeldSession";
 import { TerminalSplitView } from "./TerminalSplitView";
 import { useSplitView, type SplitViewController } from "./useSplitView";
 

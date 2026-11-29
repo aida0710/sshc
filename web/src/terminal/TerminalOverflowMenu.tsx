@@ -5,8 +5,8 @@ import { MenuChoiceItem, MenuGroup, MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
 import { isScreenWakeLockSupported, saveKeepScreenAwake, useKeepScreenAwake } from "./keepScreenAwake";
 import { saveTouchMode, useDetectedTouchMode, useTouchMode, type FixedTouchMode } from "./touchMode";
-import type { PaneEdge } from "./splitView/layout";
-import type { MovingPane, SplitPaneControls } from "./splitView/paneControls";
+import type { PaneEdge } from "../splitView/layout";
+import type { MovingPane, SplitPaneControls } from "../splitView/paneControls";
 import { useSettingScopeLabel } from "../settings/SettingScopeTag";
 
 export function TerminalOverflowMenu({

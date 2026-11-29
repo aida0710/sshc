@@ -8,7 +8,7 @@ import { exitedAbnormally, sessionStateText, sessionStatusTone } from "./session
 import type { StreamLink } from "./streamLink";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
-import type { HeaderDragHandlers } from "./splitView/paneControls";
+import type { HeaderDragHandlers } from "../splitView/paneControls";
 
 // detailSize は、見出しの名前の後ろに並べる行き先と札の大きさである。残りの幅に全文が入らなければ「…」で縮むが、
 // 112px（basis-28）より狭くはしない。112px（それより短いものは全文の幅）も残らなければ、次の行へ折り返して隠れる。

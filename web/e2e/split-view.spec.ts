@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { minimumPanePx } from "../src/terminal/splitView/geometry";
+import { minimumPanePx } from "../src/splitView/geometry";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
 import { drawnRowsIn, hideTerminalScrollbars, terminalHostBottomOverflow, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";

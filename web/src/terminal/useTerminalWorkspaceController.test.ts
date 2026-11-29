@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import type { TerminalSessionsState } from "./sessions";
-import { paneSessionIds } from "./splitView/layout";
+import { paneSessionIds } from "../splitView/layout";
 import { useTerminalWorkspaceController } from "./useTerminalWorkspaceController";
 import type { Section } from "../routing/sectionRoute";
 

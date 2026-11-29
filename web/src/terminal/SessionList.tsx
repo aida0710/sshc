@@ -1,6 +1,6 @@
-import type { PaneEdge } from "./splitView/layout";
-import { SplitLayoutMap } from "./splitView/SplitLayoutMap";
-import type { SplitGroup } from "./splitView/splitGroups";
+import type { PaneEdge } from "../splitView/layout";
+import { SplitLayoutMap } from "../splitView/SplitLayoutMap";
+import type { SplitGroup } from "../splitView/splitGroups";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import type { TerminalForward, TerminalSession } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";

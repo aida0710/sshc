@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ja } from "../i18n/messages/ja";
+import { ja } from "../i18n/messages";
 import { jsxElements } from "../testing/jsxElements";
 import { waitingKeys } from "../testing/waitingWording";
 

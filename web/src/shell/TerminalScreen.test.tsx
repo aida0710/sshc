@@ -7,7 +7,7 @@ import type { RemoteEnginesApi } from "../api/remoteEngines";
 import type { TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useTerminalSessions } from "../terminal/sessions";
-import { useSplitView } from "../terminal/splitView/useSplitView";
+import { useSplitView } from "../splitView/useSplitView";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { engineActionLog } from "../testing/engineActionLog";
 import { TerminalScreen } from "./TerminalScreen";

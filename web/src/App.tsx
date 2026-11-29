@@ -79,8 +79,8 @@ import { useAppShortcuts, type SessionShortcutRequest } from "./shell/useAppShor
 import { chooseRunTarget, runTargetChoices } from "./shell/runTargetChoice";
 import { remoteSessionColorOf, remoteSessionFrameColor } from "./theme/remoteSessionColor";
 import type { HostIdentity } from "./api/config";
-import { paneSessionIds, type PaneEdge } from "./terminal/splitView/layout";
-import { SplitRequestDialog } from "./terminal/splitView/SplitRequestDialog";
+import { paneSessionIds, type PaneEdge } from "./splitView/layout";
+import { SplitRequestDialog } from "./splitView/SplitRequestDialog";
 import { TerminalRestorePrompt } from "./terminal/TerminalRestorePrompt";
 import { useFocusBackAfterInert } from "./ui/useFocusBackAfterInert";
 import { Icon } from "./ui/icons";

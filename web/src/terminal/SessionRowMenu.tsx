@@ -1,10 +1,10 @@
-import type { PaneEdge } from "./splitView/layout";
+import type { PaneEdge } from "../splitView/layout";
 import type { RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { MenuGroup, MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
-import { splitRoomRefusalKey } from "./splitView/splitRoomRefusal";
+import { splitRoomRefusalKey } from "../splitView/splitRoomRefusal";
 
 // A workspace the session can be moved to, already named for this screen.
 export type WorkspaceMoveTarget = { id: string; label: string };

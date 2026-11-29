@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { TerminalSession } from "../../api/terminalSessions";
-import { mobileViewportQuery, useMediaQuery } from "../../ui/useMediaQuery";
+import type { TerminalSession } from "../api/terminalSessions";
+import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import type { SplitArea } from "./geometry";
 import { paneSessionIds, type PaneEdge } from "./layout";
 import { activeSplitView, emptySplitGroups, reduceSplitGroups, type SplitGroupsAction, type SplitGroupsState } from "./splitGroups";

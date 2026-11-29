@@ -1,5 +1,5 @@
 import type { UpdateJob, UpdateStatus } from "../api/update";
-import type { MessageKey } from "../i18n/messages/en";
+import type { MessageKey } from "../i18n/messages";
 import { updateJobMessage } from "../shell/updateMessage";
 
 // One step of a check or an update, as the About page saw it. The message is kept

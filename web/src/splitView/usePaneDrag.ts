@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { paneDragMimeType, sessionDragMimeType } from "../sessionDrag";
-import { holdSession } from "../useHeldSession";
+import { paneDragMimeType, sessionDragMimeType } from "../terminal/sessionDrag";
+import { holdSession } from "../terminal/useHeldSession";
 import { nearestPaneEdge, paneDropZone } from "./geometry";
 import { maximumSplitViewPanes, paneSessionIds, type PaneEdge } from "./layout";
 import type { SplitViewController } from "./useSplitView";
