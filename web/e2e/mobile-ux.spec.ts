@@ -4,7 +4,7 @@ import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { samplePNG } from "./support/images";
 import { chooseEntryOnPhone } from "./support/sftp";
-import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan } from "./support/terminal";
+import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard } from "./support/terminal";
 
 // All screenshots are opt-in and contain only the isolated installation's
 // example hosts and synthetic SFTP/terminal data. Never capture real servers.
@@ -1765,6 +1765,35 @@ test("a key tapped while a flick still coasts through the scrollback keeps the l
     // 惰性が続いていれば、このあいだに行は古いほうへ10行あまり動き、最後の行は見えなくなる。
     for (let frame = 0; frame < 10; frame += 1) await nextFrame();
   }, key);
+  await expect(rows).toContainText("line 80");
+});
+
+// ターミナルへ直接打つと、xterm.js は一番下へ戻すが、指を離したあとの惰性は止めない。止めないと、次のフレームから
+// 惰性がまた古い行へ動かす。
+test("a letter typed straight into the terminal while a flick still coasts keeps the last line in sight", async ({ page, installation }) => {
+  await mockTerminalSession(page, longOutput);
+  const rows = await openMockedTerminal(page, installation);
+  await expect(rows).toContainText("line 80");
+  const keyboard = await terminalKeyboard(page).elementHandle();
+
+  await page.evaluate(async (keyboard) => {
+    const surface = document.querySelector<HTMLElement>(".sshc-select-overlay")!;
+    const touch = (type: string, y: number) => {
+      const finger = new Touch({ identifier: 1, target: surface, clientX: 200, clientY: y });
+      surface.dispatchEvent(new TouchEvent(type, { touches: type === "touchend" ? [] : [finger], changedTouches: [finger], bubbles: true, cancelable: true }));
+    };
+    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    touch("touchstart", 200);
+    for (const y of [230, 260, 290, 320]) {
+      await nextFrame();
+      touch("touchmove", y);
+    }
+    touch("touchend", 320);
+    await nextFrame();
+    // スマホのキーボードは、打った字をキーではなく入力欄の input として渡す。
+    (keyboard as HTMLTextAreaElement).dispatchEvent(new InputEvent("input", { data: "x", inputType: "insertText", bubbles: true }));
+    for (let frame = 0; frame < 15; frame += 1) await nextFrame();
+  }, keyboard);
   await expect(rows).toContainText("line 80");
 });
 

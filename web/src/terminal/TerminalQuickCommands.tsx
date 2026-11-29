@@ -18,6 +18,7 @@ import { codeBlock, control, hintText } from "../ui/form";
 import { QuickCommandSnippetForm } from "./QuickCommandSnippetForm";
 import { IconButton } from "../ui/IconButton";
 import { PanelState } from "../ui/PanelState";
+import { showNewestRowsOf } from "./terminalActions";
 
 type Prepared = {
   command: string;
@@ -149,6 +150,13 @@ export function TerminalQuickCommands({
     };
   }
 
+  // dispatch は確かめたコマンドをセッションへ送る。送ったものはターミナルの入力を通らないので、上へスクロールして
+  // いれば一番下へ戻し、返事の出る最後の行を見せる。
+  async function dispatch(confirmed: TerminalCommandPreview, request: TerminalCommandRequest, submit: boolean) {
+    await api.dispatch(confirmed, request, submit);
+    showNewestRowsOf(session.id);
+  }
+
   // A snippet with no variables is the text on the panel, so inserting it asks nothing more. It only reaches the
   // input line and runs nothing; running is still confirmed. The engine still reviews the command, so one with a
   // line break is refused here as it is after a review.
@@ -165,7 +173,7 @@ export function TerminalQuickCommands({
         submit: false,
         expectedReviewEvidence: preview.reviewEvidence,
       });
-      await api.dispatch(confirmed, request, false);
+      await dispatch(confirmed, request, false);
       onClose();
     } catch (error) {
       setProblem(describeTerminalCommandFailure(t, error));
@@ -235,7 +243,7 @@ export function TerminalQuickCommands({
         submit: false,
         expectedReviewEvidence: current.preview.reviewEvidence,
       });
-      await api.dispatch(confirmed, current.request, false);
+      await dispatch(confirmed, current.request, false);
       onClose();
     } catch (error) {
       await handleActionFailure(error, current);
@@ -256,7 +264,7 @@ export function TerminalQuickCommands({
         submit: true,
         expectedReviewEvidence: current.preview.reviewEvidence,
       });
-      await api.dispatch(confirmed, current.request, true);
+      await dispatch(confirmed, current.request, true);
       onClose();
     } catch (error) {
       await handleActionFailure(error, current);

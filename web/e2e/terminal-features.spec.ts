@@ -273,6 +273,37 @@ test("draws no bright line beside the scrollbar", async ({ page, installation })
   await expect.poll(paintedPixels).toBe(0);
 });
 
+// Quick Commands は sshcエンジンの API で送り、ターミナルの入力を通らない。それでも打ったときと同じく、上へスクロール
+// していれば一番下へ戻り、返事の出る最後の行が見える。
+test("runs a snippet from Quick Commands and shows its output though the terminal was scrolled up", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  const rows = drawnRows(page);
+  await expect(rows).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  await page.keyboard.type("i=1; while [ \"$i\" -le 120 ]; do printf 'quick-line-%03d\\n' \"$i\"; i=$((i+1)); done");
+  await page.keyboard.press("Enter");
+  await expect(rows).toContainText("quick-line-120");
+  const terminal = page.locator("[data-split-view-pane]");
+  await terminal.hover();
+  await page.mouse.wheel(0, -4000);
+  await expect(rows).not.toContainText("quick-line-120");
+
+  await terminal.getByRole("button", { name: "More terminal actions" }).click();
+  await page.getByRole("menuitem", { name: "Quick Commands", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Quick Commands" });
+  await panel.getByRole("button", { name: "Add snippet", exact: true }).click();
+  await panel.getByRole("textbox", { name: "Snippet name" }).fill("Say done");
+  await panel.getByRole("textbox", { name: "Command" }).fill("echo quick-commands-done");
+  await panel.getByRole("button", { name: "Save snippet", exact: true }).click();
+  await expect(panel.getByText("Snippet saved.")).toBeVisible();
+  await panel.getByRole("button", { name: "Preview execution", exact: true }).click();
+  await panel.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(panel).toBeHidden();
+
+  await expect(rows).toContainText("quick-commands-done");
+});
+
 test("adds a snippet with a variable from Quick Commands, and opens it in Snippets to edit", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openLocalShell(page);

@@ -9,7 +9,10 @@ export const terminalActionNames = [
 
 export type TerminalAction = (typeof terminalActionNames)[number];
 
-export type TerminalActions = Record<TerminalAction, () => void>;
+// TerminalActions は、ショートカットの操作に、ターミナルの外から送ったものを見せる showNewestRows を足したもの。
+// Quick Commands と一斉に送るパネルは sshcエンジンの API で送り、ターミナルの入力を通らないので、送ったあとで
+// これを呼んで、上へスクロールしていれば一番下へ戻す。
+export type TerminalActions = Record<TerminalAction, () => void> & { showNewestRows: () => void };
 
 const actionsBySession = new Map<string, TerminalActions>();
 
@@ -23,4 +26,9 @@ export function registerTerminalActions(sessionId: string, actions: TerminalActi
 
 export function runTerminalAction(sessionId: string, action: TerminalAction): void {
   actionsBySession.get(sessionId)?.[action]();
+}
+
+// showNewestRowsOf は、セッションのターミナルが上へスクロールしていれば一番下へ戻す。開いていなければ何もしない。
+export function showNewestRowsOf(sessionId: string): void {
+  actionsBySession.get(sessionId)?.showNewestRows();
 }
