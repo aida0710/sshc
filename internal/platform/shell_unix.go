@@ -42,7 +42,7 @@ func shellFallbacks(goos string) []string {
 
 // LoginShell は、埋め込みターミナルが開くシェルの絶対パスを返す。
 //
-// SHELL を先に見るのは、それが利用者自身の選択だからである。ただし相対パスと、
+// SHELL を先に見るのは、それがユーザー自身の選択だからである。ただし相対パスと、
 // 存在しないパスは受け取らない。PATH 経由で解決されるシェルを起動すれば、
 // このアプリケーションが選んだのではないプログラムにターミナルを渡すことになる。
 func LoginShell(lookup func(string) (string, bool)) (string, error) {
@@ -62,7 +62,7 @@ func LoginShell(lookup func(string) (string, bool)) (string, error) {
 // LoginArgv0 は、ログインシェルとして起動するための argv[0] である。
 //
 // 先頭のハイフンが、そのシェルにログインシェルとしての起動を伝える。これが
-// 無いと、macOS の Terminal が開くシェルとは別のファイル群が読まれ、利用者の
+// 無いと、macOS の Terminal が開くシェルとは別のファイル群が読まれ、ユーザーの
 // PATH やプロンプトが手元のターミナルと食い違う。
 func LoginArgv0(shell string) string { return "-" + filepath.Base(shell) }
 

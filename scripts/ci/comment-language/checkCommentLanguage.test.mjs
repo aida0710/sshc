@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const checker = fileURLToPath(new URL("../check-comment-language.mjs", import.meta.url));
 
-// 手元の git の設定（署名、既定のブランチ、利用者の名前）と、外の GIT_* の変数を読まない環境。
-// CI の runner には git の利用者の名前が無いので、名前はここで決める。
+// 手元の git の設定（署名、既定のブランチ、ユーザーの名前）と、外の GIT_* の変数を読まない環境。
+// CI の runner には git のユーザーの名前が無いので、名前はここで決める。
 const gitEnvironment = {
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))),
   GIT_CONFIG_GLOBAL: "/dev/null",

@@ -121,7 +121,7 @@ func (s Service) Search(ctx context.Context, options SearchOptions) (SearchResul
 	err = walkBoundedTree(ctx, remote, boundedTreeWalk{
 		root: root,
 		// 読めない枝は飛ばす。権限のない一つのディレクトリで検索全体を落とすほうが、
-		// 利用者にとって役に立たない。
+		// ユーザーにとって役に立たない。
 		skipUnreadable: func() { result.Truncated = true },
 		visit: func(directory string, child fs.FileInfo) error {
 			entry := entryFrom(directory, child)

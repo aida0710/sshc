@@ -126,7 +126,7 @@ func (s *Service) push(ctx context.Context, syncKey, forcedETag, message string)
 	if current.Base, err = s.comparableBase(current.Base, plainDigests{}.addManifest(&manifest)); err != nil {
 		return PushResult{}, err
 	}
-	// 親との差分は、保存するかどうかの判断、生成する message、利用者へ見せる
+	// 親との差分は、保存するかどうかの判断、生成する message、ユーザーへ見せる
 	// 変更一覧で同じものを指す。ここで一度だけ求める。
 	changes := diffManifests(current.Base, manifest)
 	if forcedETag == "" && sameTarget && current.Base != nil && !changes.any() {
@@ -208,7 +208,7 @@ type snapshotUpload struct {
 	createdAt string
 	origin    string
 	sealed    []byte
-	// forcedETag は、強制 push で利用者が確かめたライブの ETag である。空なら
+	// forcedETag は、強制 push でユーザーが確かめたライブの ETag である。空なら
 	// ふだんの push で、knownETag（前回の push か pull で知ったもの）を条件にする。
 	forcedETag string
 	knownETag  string
@@ -405,7 +405,7 @@ type ForcePushConfirmation struct {
 }
 
 // forcePushConfirmationTimeout は、強制 push の確認を作るときに、同期先の今の ETag を
-// 問い合わせる上限。利用者は確認の画面の前で待っているので、応答しない object store に
+// 問い合わせる上限。ユーザーは確認の画面の前で待っているので、応答しない object store に
 // objectstore の要求の上限（30分）まで待たせない。確認の発行と強制 push の本番の
 // どちらの入口から呼ばれても同じ上限になるよう、ハンドラではなくここで決める。
 const forcePushConfirmationTimeout = 30 * time.Second

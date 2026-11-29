@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// openvpn backend。利用者の設定ファイル（.ovpn）で、OpenVPN のトンネルを張る。
+// openvpn backend。ユーザーの設定ファイル（.ovpn）で、OpenVPN のトンネルを張る。
 //
 // 設定ファイルは鍵を含むことが多いので、中身は Vault に置く。一覧の表示と、接続先が
 // VPN サーバーそのものでないかの確かめには、設定ファイルの remote から取り出した

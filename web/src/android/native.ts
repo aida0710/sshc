@@ -104,7 +104,7 @@ export function showAndroidNotification(
   }
 }
 
-/** プログラムが利用者を待っていることの通知。音が鳴るチャンネルで出し、同じ待ちは1回だけ出す。 */
+/** プログラムがユーザーを待っていることの通知。音が鳴るチャンネルで出し、同じ待ちは1回だけ出す。 */
 export function showAndroidBlockedProgramNotification(
   { title, body, tag }: { title: string; body: string; tag: string },
   target: Window = window,

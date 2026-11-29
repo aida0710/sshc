@@ -135,7 +135,7 @@ func TestACancelledStartLeavesNoContainer(t *testing.T) {
 	}
 }
 
-// 同じ利用者でも、別の workspace の engine が立てたコンテナには触れない。
+// 同じユーザーでも、別の workspace の engine が立てたコンテナには触れない。
 func TestAnotherWorkspacesRouteIsNotDiscarded(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	profile, secrets := wireGuardRoute(t, manager, ctx, "neighbour")
@@ -307,7 +307,7 @@ func requireEcho(t *testing.T, connection net.Conn, line string) {
 	}
 }
 
-// 利用者が切断したルートは、もう一度起動するまで、切断したままと覚えておく。
+// ユーザーが切断したルートは、もう一度起動するまで、切断したままと覚えておく。
 // 覚えているあいだ、切断で切れた接続の自動再接続はルートを起動し直さない。
 func TestADisconnectedRouteIsRememberedUntilItIsStartedAgain(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
@@ -338,7 +338,7 @@ func TestADisconnectedRouteIsRememberedUntilItIsStartedAgain(t *testing.T) {
 }
 
 // 設定が同じでも、シークレット（WireGuard では設定ファイル）を変えてルートを求めると、コンテナを
-// 作り直す。作り直しは利用者の切断ではないので、切断したとは覚えず、作り直したルートの状態は
+// 作り直す。作り直しはユーザーの切断ではないので、切断したとは覚えず、作り直したルートの状態は
 // docker を読み直すのを待たずに一覧へ出る。同じシークレットのままなら作り直さない。
 func TestChangedSecretsRebuildTheRouteWithoutCountingAsADisconnect(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
@@ -360,7 +360,7 @@ func TestChangedSecretsRebuildTheRouteWithoutCountingAsADisconnect(t *testing.T)
 		t.Fatal("シークレットを変えたのに、前のコンテナを通る接続が残っている")
 	}
 	if manager.Disconnected(profile.Name) {
-		t.Fatal("シークレットを変えて作り直した経路を、利用者が切断したと覚えた")
+		t.Fatal("シークレットを変えて作り直した経路を、ユーザーが切断したと覚えた")
 	}
 	if statuses, err := manager.Statuses(ctx); err != nil || !statuses[profile.Name].Running ||
 		statuses[profile.Name].RelaySocket == "" {

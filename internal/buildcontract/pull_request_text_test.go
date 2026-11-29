@@ -30,8 +30,8 @@ func pullRequestTextScript(t *testing.T) string {
 	return script
 }
 
-// isolatedEnvironment は、手元の git の設定（署名、既定のブランチ、利用者の名前）と、テストを
-// 実行した環境の PR_TITLE・PR_BODY を読まない環境である。CI の runner には git の利用者の名前が
+// isolatedEnvironment は、手元の git の設定（署名、既定のブランチ、ユーザーの名前）と、テストを
+// 実行した環境の PR_TITLE・PR_BODY を読まない環境である。CI の runner には git のユーザーの名前が
 // 無いので、手元でだけ通るテストにしないためである。
 func isolatedEnvironment() []string {
 	var environment []string

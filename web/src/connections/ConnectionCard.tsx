@@ -22,11 +22,11 @@ export const connectionCardButton = "flex w-full min-w-0 items-center gap-3 roun
 // connectionCardGroup は、右端に出すグループの名前。
 export const connectionCardGroup = "max-w-[30%] shrink-0 truncate text-2xs text-ink-faint";
 
-// LastConnected は、名前の横の札に出す最後に接続した日時（at）と、その読み上げ（label）。
+// LastConnected は、名前の横のバッジに出す最後に接続した日時（at）と、その読み上げ（label）。
 export type LastConnected = { at: string; label: string };
 
-// ConnectionCardBody は、カードの中身。印、名前の行（名前、最後に接続した日時の札、名前の重なりの印）、
-// 住所の行、状態の行（status）、右端（end）。最後に接続した日時は名前の横の札にするので、札のあるカードも
+// ConnectionCardBody は、カードの中身。印、名前の行（名前、最後に接続した日時のバッジ、名前の重なりの印）、
+// 住所の行、状態の行（status）、右端（end）。最後に接続した日時は名前の横のバッジにするので、バッジのあるカードも
 // 無いカードも同じ高さになる。
 export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias = false, address, status, end }: {
   icon: ReactNode;

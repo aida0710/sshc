@@ -198,7 +198,7 @@ func TestStrictHostKeyCheckingDecidesWhatHappensToAnUnknownHost(t *testing.T) {
 }
 
 // x/crypto は、接続中の鍵の再交換（rekey）のたびにも同じ callback を呼ぶ。受け入れた
-// 鍵を rekey で尋ね直すと、問いがセッションの途中に出て、利用者の打鍵を答えとして読む。
+// 鍵を rekey で尋ね直すと、問いがセッションの途中に出て、ユーザーの打鍵を答えとして読む。
 func TestAnAcceptedHostKeyIsNotAskedOrWrittenAgainWhenTheKeysAreExchangedAgain(t *testing.T) {
 	for _, test := range []struct {
 		strict    string

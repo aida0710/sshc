@@ -38,7 +38,7 @@ const maxDockerOutputBytes = 1 << 20
 
 // dockerCommand は、docker の実行ファイルひとつと、それを起動する環境である。
 //
-// Docker API のclientを持たない。engineはdocker socketを直接叩かず、利用者の
+// Docker API のclientを持たない。engineはdocker socketを直接叩かず、ユーザーの
 // マシンにすでにある docker が使える範囲だけを使う。
 type dockerCommand struct {
 	path string
@@ -66,7 +66,7 @@ const dockerInfoTimeout = 20 * time.Second
 // findDocker は、variables の PATH で使える docker を探す。variables が nil なら
 // engine の環境で探す。
 //
-// 見つからない場合と、Docker が動いていない場合を分けて返す。利用者がすることが
+// 見つからない場合と、Docker が動いていない場合を分けて返す。ユーザーがすることが
 // 違う（インストールするか、起動するか）。
 func findDocker(ctx context.Context, variables []string) (dockerCommand, error) {
 	if variables == nil {

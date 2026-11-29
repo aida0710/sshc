@@ -5,7 +5,7 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { Button } from "../ui/surface";
 import { sectionHeading } from "../ui/form";
 
-// ConfigFileHead は、開いているファイルの見出しの行である。状態の点・名前・編集できるかの札と、
+// ConfigFileHead は、開いているファイルの見出しの行である。状態の点・名前・編集できるかのバッジと、
 // ファイルとディレクトリの操作の「…」、プレビューのボタンを並べる。
 export function ConfigFileHead({
   file,

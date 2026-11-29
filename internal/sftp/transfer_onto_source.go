@@ -13,7 +13,7 @@ type remoteTransferEnds struct {
 	source, target         Remote
 	sourcePath, targetPath string
 	sameAlias              bool
-	// overwrite は、利用者が転送先の上書きを承認したか。
+	// overwrite は、ユーザーが転送先の上書きを承認したか。
 	overwrite bool
 }
 

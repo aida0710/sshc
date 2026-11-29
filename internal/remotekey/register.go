@@ -197,7 +197,7 @@ type Registration struct {
 	Report effective.Report
 	Alias  string
 	Key    PublicKey
-	// Acknowledged は、利用者が Report のコマンドの実行を承認したかである。
+	// Acknowledged は、ユーザーが Report のコマンドの実行を承認したかである。
 	Acknowledged bool
 }
 

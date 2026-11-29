@@ -138,7 +138,7 @@ func remotePathOf(local string) string {
 }
 
 // SSH transportを残したままSFTP subsystemだけが終わった接続は、poolが次の操作へ
-// 貸さず、新しい接続を開く。貸し続けると、利用者が再試行するたびにconnection lostになる。
+// 貸さず、新しい接続を開く。貸し続けると、ユーザーが再試行するたびにconnection lostになる。
 func TestSFTPPoolOpensANewConnectionWhenOnlyTheSubsystemEnded(t *testing.T) {
 	server := startSFTPSubsystemServer(t)
 	var (

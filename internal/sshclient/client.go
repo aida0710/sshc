@@ -601,7 +601,7 @@ func (d Dialer) failSession(ctx context.Context, session *Session, err error) {
 	session.fail(err, connectionlog.Mark(connectionlog.Notice)+" "+FailureSentence(err))
 }
 
-// ExplainedError は、利用者向けの文を持つ失敗である。接続ログには、元の失敗の
+// ExplainedError は、ユーザー向けの文を持つ失敗である。接続ログには、元の失敗の
 // 文ではなくこの文を出す。
 //
 // DialVPN のように、この package の外で輸送を開く部品が使う。元の失敗の文は
@@ -618,7 +618,7 @@ func (failure *ExplainedError) Error() string { return failure.Sentence }
 
 func (failure *ExplainedError) Unwrap() error { return failure.Err }
 
-// explainFailure は、接続の失敗の詳細を debug2 から出す。元の失敗の文は、利用者
+// explainFailure は、接続の失敗の詳細を debug2 から出す。元の失敗の文は、ユーザー
 // 向けの文に置き換えたものでも、原因を調べるために debug2 に残す。
 func explainFailure(trace *tracer, err error) {
 	var explained *ExplainedError

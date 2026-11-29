@@ -552,7 +552,7 @@ func fixedProblem(err error) string {
 	case errors.Is(err, context.Canceled):
 		return "cancelled"
 	case errors.Is(err, context.DeadlineExceeded):
-		// 利用者が取り消していないのに、時間の上限で止まった。取り消しとは分ける。
+		// ユーザーが取り消していないのに、時間の上限で止まった。取り消しとは分ける。
 		return "timed_out"
 	default:
 		return "run_failed"

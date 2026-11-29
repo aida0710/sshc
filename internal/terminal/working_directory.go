@@ -20,7 +20,7 @@ const MaxWorkingDirectoryBytes = 4096
 // isDirectoryText は、シェルが報告したフォルダか API に送られたフォルダが、下の検査がさらに見てよい文字かを
 // 返す。空でなく、MaxWorkingDirectoryBytes に収まり、制御文字と書式の文字を含まず、ネットワークやデバイスの
 // パスでないことを確かめる。`//host/share` や `\\host\share` は Windows の UNC パスで、あるかを確かめる
-// だけで、そのホストへ SMB でつなぎ、利用者の Windows の認証情報を差し出してしまう。値を決めるのはシェルの
+// だけで、そのホストへ SMB でつなぎ、ユーザーの Windows の認証情報を差し出してしまう。値を決めるのはシェルの
 // 出力なので、何かが開く前に断る。
 func isDirectoryText(directory string) bool {
 	if directory == "" || len(directory) > MaxWorkingDirectoryBytes {
@@ -82,7 +82,7 @@ func checkedWorkingDirectory(directory string) (string, bool) {
 }
 
 // acceptWorkingDirectory は、今の世代の process のシェルが報告したフォルダを記録する。再接続をまたいで
-// 持ち続ける。次の process はホームフォルダで始まるが、開き直す価値があるのは、利用者が最後に作業していた
+// 持ち続ける。次の process はホームフォルダで始まるが、開き直す価値があるのは、ユーザーが最後に作業していた
 // 場所である。
 func (s *Session) acceptWorkingDirectory(generation uint64, directory string) {
 	s.mutex.Lock()

@@ -26,7 +26,7 @@ func (notes *hostBlockNotes) observe(header blockHeader, kind string) []Complexi
 	// ワイルドカードで一致したという別の話である。
 	//
 	// groups file のブロックも数えない。sshc が、ほかのファイルで宣言された接続先へ
-	// グループの共通設定を足すために、メンバーの alias を並べて書いたもので、利用者が
+	// グループの共通設定を足すために、メンバーの alias を並べて書いたもので、ユーザーが
 	// 直す重複ではない。値の出所としては、ほかのブロックと同じく扱う。
 	if DeclaresExactly(header.block.Patterns, notes.alias) && !header.inGroupsFile {
 		notes.declaring++

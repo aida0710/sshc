@@ -29,10 +29,10 @@ var startsAProcess = []string{
 //
 // このアプリケーションは OpenSSH のプログラムを自分から選んで実行しない。
 // 認証も、鍵の一覧も、agent への登録も、このプロセスの中で行う。`ssh-keygen` は
-// 名前を出すだけで、走らせるのは利用者である。`HardwareCommand` が返すのは
+// 名前を出すだけで、走らせるのはユーザーである。`HardwareCommand` が返すのは
 // 画面に表示する引数の並びである。
 //
-// 接続には例外がひとつある。ProxyCommand は、利用者が「これで接続して」と
+// 接続には例外がひとつある。ProxyCommand は、ユーザーが「これで接続して」と
 // 書いた表記をそのまま起動する設定であり、それを断ることは「その接続先は扱えない」
 // と言うことだった。起動する表記を選ぶのはこのアプリケーションではなく、
 // ~/.ssh/config を書いたユーザー本人である。
@@ -60,7 +60,7 @@ var allowedToStartPrograms = []string{
 	// Homebrewへ固定argvでformulaの場所を尋ねるだけである。
 	"cmd/sshc/installation_commands.go",
 	// 引数なしの sshc と sshc open は、engine が停止中なら、実行中の sshc 自身
-	// （os.Executable）を固定argv「engine --background」で切り離して起動する。利用者の入力を
+	// （os.Executable）を固定argv「engine --background」で切り離して起動する。ユーザーの入力を
 	// programや引数へ渡さず、出力は本人だけが読めるengineのログへ向ける。
 	"cmd/sshc/engine_background.go",
 	// Web更新の再起動helperは、照合済みのsshcへ固定argvだけを渡す。
@@ -68,7 +68,7 @@ var allowedToStartPrograms = []string{
 	"cmd/sshc/web_update_restart.go",
 	// service command（Linux は systemctl、macOS は launchctl、Windows は schtasks.exe）はここの runner だけから
 	// 起動する。tool は既知のpathまたはPATHから実行可能な絶対pathへ一度解決し、
-	// 固定argvで呼ぶ。利用者の入力をprogramや引数へ渡さず、sshc管理marker付きの
+	// 固定argvで呼ぶ。ユーザーの入力をprogramや引数へ渡さず、sshc管理marker付きの
 	// unit／plistだけを作成、確認、削除し、update連携も実行pathが一致するactiveな
 	// 管理unitの再起動だけに限定する。argv を組むのは service_linux.go と
 	// service_launchd_unix.go と service_task.go である。WindowsはSystem32のschtasks.exeだけを
@@ -91,13 +91,13 @@ var allowedToStartPrograms = []string{
 	"internal/testsplit/cmd/testsplit/main.go",
 	// VPN ルートは、このマシンにすでにある docker に任せる。engine は docker socket を
 	// 自分で叩かず、ログインシェルの PATH で探した docker だけを固定の argv で起動
-	// する。argv へ入る利用者由来の値はプロファイル名と接続先だけで、プロファイル名は
+	// する。argv へ入るユーザー由来の値はプロファイル名と接続先だけで、プロファイル名は
 	// 保存する時点で、接続先は接続する前に（vpn.Profile.Destination）形を確かめてある。
 	// シークレットは argv にも環境変数にも載せず、標準入力で渡す。
 	"internal/vpn/docker.go",
 	// ProxyCommand は、接続そのものを外部のプログラムに任せる設定である。
 	//
-	// ここだけは、利用者が書いた文字列をシェルに渡す。~/.ssh/config の
+	// ここだけは、ユーザーが書いた文字列をシェルに渡す。~/.ssh/config の
 	// その 1 行を、ssh が読むのと同じように解釈するためであり、表記を分解して
 	// argv を組み立てると、引用もリダイレクトも書けなくなる。それは ssh と
 	// 違う意味になる。

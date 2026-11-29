@@ -233,7 +233,7 @@ func TestStartupRecoversAPendingRecordFromEveryVaultOnlyWriter(t *testing.T) {
 }
 
 // マスターパスワードの vault は起動時に開けない。控えを開く鍵が無いので、保留記録は
-// 残して engine を起動し、利用者がロックを解除したあとで巻き戻せるようにする。
+// 残して engine を起動し、ユーザーがロックを解除したあとで巻き戻せるようにする。
 func TestStartupWithALockedVaultLeavesAVaultWriteThatNeedsTheKeyForAfterUnlock(t *testing.T) {
 	for name, write := range vaultOnlyWriters {
 		t.Run(name, func(t *testing.T) {

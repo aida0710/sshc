@@ -99,7 +99,7 @@ func TestNothingIsSentWhenTheDeviceOnlyWaitsForApproval(t *testing.T) {
 // 承認を待つことは、コンテナのログにも書く。
 //
 // 何も求めてこないVPNサーバーでは、承認するまで出力が止まる。理由が書いていないと、
-// 止まったのか待っているのかを利用者が区別できない。
+// 止まったのか待っているのかをユーザーが区別できない。
 func TestTheContainerIsToldThatItWaitsForApproval(t *testing.T) {
 	profile := validOpenConnectProfile()
 	profile.OpenConnect.SecondFactor = SecondFactorApprove
@@ -276,7 +276,7 @@ func decodeAgentDocument(t *testing.T, profile Profile, secrets Secrets) agentDo
 
 // コンテナは、engine が待つのをやめるより先に諦める。
 //
-// 先に engine が打ち切ると、利用者が受け取るのは「成立しませんでした」だけで、
+// 先に engine が打ち切ると、ユーザーが受け取るのは「成立しませんでした」だけで、
 // どの段階で何を待っていたのかがログに残らない。
 func TestTheContainerGivesUpBeforeTheEngineStopsWaiting(t *testing.T) {
 	for _, test := range []struct {

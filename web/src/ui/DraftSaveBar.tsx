@@ -41,7 +41,7 @@ function showAboveBar(element: Element | null): void {
   element?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
-// DraftSaveBar は、変更があるあいだ画面の下に固定する、保存するか破棄するかを選ぶ帯（利用者が選んだ形、2026-11-25）。
+// DraftSaveBar は、変更があるあいだ画面の下に固定する、保存するか破棄するかを選ぶ帯（ユーザーが選んだ形、2026-11-25）。
 // スマホでは下のバーの上に、キーボードを開いているあいだはそのすぐ上に出る。変更が無いときは置かない。
 export function DraftSaveBar({
   onDiscard,

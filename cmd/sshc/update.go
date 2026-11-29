@@ -18,7 +18,7 @@ const (
 	maxInstallerSize = 1 << 20
 
 	// updateReleaseCheckTimeout は、sshc update が最新リリースを尋ねる上限である。
-	// 利用者は確認そのものを求めて待っているので、engine の起動時の確認
+	// ユーザーは確認そのものを求めて待っているので、engine の起動時の確認
 	// （startupUpdateCheckTimeout）より長く、遅い回線でも答えを待つ。
 	updateReleaseCheckTimeout = 30 * time.Second
 	// installerDownloadTimeout は、installer（maxInstallerSize 以下のスクリプト）1 本を

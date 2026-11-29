@@ -90,7 +90,7 @@ type changeConfirmation struct {
 }
 
 // confirmChange は、「Continue? [y/N]」で進めてよいかを尋ねる。進めないときは、終える
-// 終了コードを返す。利用者が断ったときは、何も変えていないと伝えて 0 で終える。
+// 終了コードを返す。ユーザーが断ったときは、何も変えていないと伝えて 0 で終える。
 func confirmChange(ctx context.Context, confirmation changeConfirmation) (bool, int) {
 	confirmed, code := confirmAction(ctx, confirmation.yes, "Continue? [y/N] ", confirmation.confirmer, confirmation.stderr)
 	if code != 0 {

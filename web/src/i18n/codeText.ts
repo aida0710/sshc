@@ -11,7 +11,7 @@ export type CodeTextLookup = {
   fallback: MessageKey;
 };
 
-// codeText は、engine の値を画面に出す1文にする。code をそのまま見せても、利用者には
+// codeText は、engine の値を画面に出す1文にする。code をそのまま見せても、ユーザーには
 // 何が起きたか分からない。表に無い値と、code を持たない失敗（fetch の失敗など）は、
 // fallback の文に落とす。
 export function codeText(t: Translate, code: string, { messages, fallback }: CodeTextLookup): string {

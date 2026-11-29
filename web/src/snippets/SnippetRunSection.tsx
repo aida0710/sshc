@@ -84,7 +84,7 @@ export function SnippetRunSection({
             <h4 className="grow text-sm font-semibold">
               {t("snippets.results")} · {t(snippetStatusLabelKey(job.status))}
             </h4>
-            {job.status === "running" ? ( // busy-label-exempt: ［中止］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 利用者が決めた）。
+            {job.status === "running" ? ( // busy-label-exempt: ［中止］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 ユーザーが決めた）。
               <Button busy={cancelling} busyLabel={null} disabled={busy} onClick={() => onCancel(job.id)}>
                 {t("snippets.cancel")}
               </Button>

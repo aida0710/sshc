@@ -1,10 +1,10 @@
 package terminal
 
-// 利用者を待っているプログラム（OSC 7501 の state=blocked）は、利用者が sshc を見ていないときにも、利用者を
+// ユーザーを待っているプログラム（OSC 7501 の state=blocked）は、ユーザーが sshc を見ていないときにも、ユーザーを
 // 必要とする。Android は、通知をここ（エンジン）から出す。アプリが背後にあるあいだ、ページの JavaScript は
 // 止められることがあるが、エンジンのフォアグラウンドサービスは出力を読み続ける。
 
-// BlockedProgramChange は、セッションのプログラムが利用者を待ち始めたか、待ち終えたことを表す。セッション
+// BlockedProgramChange は、セッションのプログラムがユーザーを待ち始めたか、待ち終えたことを表す。セッション
 // 全体について伝える。同じセッションの2つめの記録が blocked になっても知らせず、blocked のプログラムが
 // もう一度報告しても知らせない。
 type BlockedProgramChange struct {

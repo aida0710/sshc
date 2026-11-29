@@ -91,7 +91,7 @@ func (service *Service) Register(ctx context.Context, request RegisterRequest) (
 
 // Deregister は、鍵ひとつをエージェントから外す。
 //
-// これが無いと、鍵を完全削除しても、利用者が破棄したばかりの鍵をエージェントが
+// これが無いと、鍵を完全削除しても、ユーザーが破棄したばかりの鍵をエージェントが
 // 持ち続け、エージェントの保持内容を並べる画面はそれを並べ続ける。
 //
 // agent プロトコルの削除要求は、鍵を公開鍵の blob で指定する。その blob は公開鍵

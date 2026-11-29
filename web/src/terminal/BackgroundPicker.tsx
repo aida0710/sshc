@@ -31,7 +31,7 @@ type BackgroundPickerProps = {
 const MiB = 1 << 20;
 
 // request_body_too_large は、1 枚の絶対上限を超えた本文を engine の入口が断ったときの code。
-// 利用者にとっては background_too_large と同じ「大きすぎる」である。
+// ユーザーにとっては background_too_large と同じ「大きすぎる」である。
 const addFailureMessages: Partial<Record<string, MessageKey>> = {
   background_too_large: "terminal.backgroundTooLarge",
   request_body_too_large: "terminal.backgroundTooLarge",

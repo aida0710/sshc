@@ -13,7 +13,7 @@ import (
 // 打つ文字列に、意味を持たない記号を混ぜない。
 const KeyBytes = 15
 
-// MaxKeyLength は、同期鍵として受け付ける長さの上限。生成した鍵だけでなく利用者が
+// MaxKeyLength は、同期鍵として受け付ける長さの上限。生成した鍵だけでなくユーザーが
 // 決めた鍵も受け付けるので、生成する 29 文字より広く取る。CLI の対話入力と HTTP が
 // 同じ値で断る。
 const MaxKeyLength = 1024
@@ -58,7 +58,7 @@ func NewKey() (string, error) {
 // KeyLooksGenerated は、syncKey が NewKey の作る形（120 ビット）かを報告する。
 //
 // 同期の設定を書き出すと、その文書を手に入れた人は同期鍵を手元で好きなだけ試せる。
-// 生成した鍵なら総当たりは現実的でないが、利用者が決めた鍵はそうとは限らないので、
+// 生成した鍵なら総当たりは現実的でないが、ユーザーが決めた鍵はそうとは限らないので、
 // 書き出しの画面はこの答えが false のときに注意を出す。
 func KeyLooksGenerated(syncKey string) bool {
 	groups := strings.Split(syncKey, "-")

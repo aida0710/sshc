@@ -40,12 +40,12 @@ const (
 var ErrInvalidJournal = errors.New("invalid transaction journal")
 
 // journalVersionRelease は、journalVersion の記録を書き始めた sshc の版。
-// JournalVersionError に載せ、利用者が手元の版と照らせるようにする。
+// JournalVersionError に載せ、ユーザーが手元の版と照らせるようにする。
 const journalVersionRelease = "v0.24.0"
 
 // JournalVersionError は、中断した変更の記録が journalVersion と違う版で書かれて
 // いて、この版では完了も巻き戻しもできないことを報告する。起動時の自動ロック解除も
-// この記録で止まるので、利用者が手で扱えるように記録の ID とファイルのパスを持つ。
+// この記録で止まるので、ユーザーが手で扱えるように記録の ID とファイルのパスを持つ。
 // errors.Is(err, ErrInvalidJournal) は true になる。
 type JournalVersionError struct {
 	ID      string

@@ -21,7 +21,7 @@ type routeState struct {
 	// use は、下の値を守る。どれも読み書きが一瞬で終わる。
 	use sync.Mutex
 	// started は、いまコンテナが提供しているルートである。設定かシークレットが
-	// 変わったら作り直す。古いまま接続し続けると、利用者が直した先へ行かない。
+	// 変わったら作り直す。古いまま接続し続けると、ユーザーが直した先へ行かない。
 	started routeIdentity
 	running bool
 	// open は、このルートを通っている接続と、これから通る予約の数である。
@@ -34,7 +34,7 @@ type routeState struct {
 	// failureLogs は、最後に用意できなかったときのコンテナのログである（シークレットは
 	// 伏せてある）。そのコンテナはもう無いので、ここにしか残っていない。
 	failureLogs string
-	// disconnected は、利用者がこのルートを切断し、まだ起動し直していないことを表す。
+	// disconnected は、ユーザーがこのルートを切断し、まだ起動し直していないことを表す。
 	// 切断で切れた接続の自動再接続が、ルートを起動し直さないようにするためである。
 	disconnected bool
 	// changedAt は、sshcエンジンがこのルートを最後に起動・停止したときの変更の番号
@@ -77,7 +77,7 @@ const (
 )
 
 // Notice は、この段階に入ったことを、接続ログの設定に関係なく知らせる文である。
-// 時間がかかる段階と、利用者が何かをする段階だけが文を持ち、それ以外は空を返す。
+// 時間がかかる段階と、ユーザーが何かをする段階だけが文を持ち、それ以外は空を返す。
 //
 // Terminal の接続は sshcエンジンの中でこの文を書き、CLI の接続は sshcエンジンの
 // 段階を見て同じ文を書く。
@@ -263,14 +263,14 @@ func (state *routeState) release(now time.Time) {
 	}
 }
 
-// setDisconnected は、利用者がこのルートを切断したままかどうかを記録する。
+// setDisconnected は、ユーザーがこのルートを切断したままかどうかを記録する。
 func (state *routeState) setDisconnected(disconnected bool) {
 	state.use.Lock()
 	defer state.use.Unlock()
 	state.disconnected = disconnected
 }
 
-// isDisconnected は、利用者がこのルートを切断し、まだ起動し直していないかを返す。
+// isDisconnected は、ユーザーがこのルートを切断し、まだ起動し直していないかを返す。
 func (state *routeState) isDisconnected() bool {
 	state.use.Lock()
 	defer state.use.Unlock()

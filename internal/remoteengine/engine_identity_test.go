@@ -16,7 +16,7 @@ import (
 	"sshc/internal/handoff"
 )
 
-// portSquatter は、接続先のエンジンが手放したポートを取った、接続先の別の利用者の
+// portSquatter は、接続先のエンジンが手放したポートを取った、接続先の別のユーザーの
 // プロセスである。handoff のシークレットを知らない。届いた要求を覚え、何にでも vault_locked で答える。
 type portSquatter struct {
 	server   *httptest.Server

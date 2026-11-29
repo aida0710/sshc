@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// readProcEnviron は、Linux が同じ利用者へ見せている環境をそのまま読む。
+// readProcEnviron は、Linux が同じユーザーへ見せている環境をそのまま読む。
 func readProcEnviron(pid int) (string, error) {
 	contents, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/environ")
 	if err != nil {

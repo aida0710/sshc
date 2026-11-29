@@ -5,7 +5,7 @@ import { vpnDestinationMessage, vpnRouteFailureMessage, vpnTargetFailureMessage 
 import { describeVPNFieldRefusal, vpnFieldErrorOf } from "./vpnFieldErrors";
 import { vpnRefusalMessages } from "./vpnRefusals";
 
-// engine が VPN の操作や接続を断ったときの problem を、利用者向けの1文にする。VPN 画面、
+// engine が VPN の操作や接続を断ったときの problem を、ユーザー向けの1文にする。VPN 画面、
 // SFTP など、VPN の拒否を受け取るどの画面も同じ言い方で見せる。組み立て方は Go の
 // vpnrefusal.Sentence と同じにする。
 

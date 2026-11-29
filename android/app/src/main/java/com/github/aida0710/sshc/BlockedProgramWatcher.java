@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import mobile.Mobile;
 
 /**
- * プログラムが利用者を待っている（OSC 7501 の blocked）ことをエンジンから受け取り、通知にする。
+ * プログラムがユーザーを待っている（OSC 7501 の blocked）ことをエンジンから受け取り、通知にする。
  * アプリが裏にいる間は Web 画面の JavaScript が止まることがあるので、Web 画面を通さない。
  * 通知の tag は Web 画面の通知と同じなので、押すとそのセッションが開き、見れば取り下げられる。
  */

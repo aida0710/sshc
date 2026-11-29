@@ -25,7 +25,7 @@ func (h TerminalHandlers) Destination(c *echo.Context) error {
 	}
 	target, err := h.ResolveTarget(alias)
 	if err != nil {
-		// 解決の失敗の文には、利用者が書いた ProxyCommand などが入りうるので返さない。
+		// 解決の失敗の文には、ユーザーが書いた ProxyCommand などが入りうるので返さない。
 		return problem(c, http.StatusUnprocessableEntity, "alias_unresolvable")
 	}
 	return c.JSON(http.StatusOK, api.TerminalDestination{

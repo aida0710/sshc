@@ -23,7 +23,7 @@ import (
 const backgroundsRoute = "/api/v1/terminal/backgrounds"
 
 // MaxBackgroundUploadBodyCeiling は、背景画像を追加する本文の入口の上限である。
-// 1 枚の絶対上限と同じにする。/api/ 共通の上限のままだと、利用者が容量を
+// 1 枚の絶対上限と同じにする。/api/ 共通の上限のままだと、ユーザーが容量を
 // 増やしても 2 MiB を超える画像を置けない。設定された容量は AddBackground が押さえる。
 const MaxBackgroundUploadBodyCeiling = int64(application.MaxBackgroundBytes)
 

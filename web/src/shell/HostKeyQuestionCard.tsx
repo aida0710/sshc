@@ -27,7 +27,7 @@ export function HostKeyQuestionCard({ question, hostKeyAnswer, focus, onDismiss 
     >
       {answer === undefined ? null : (
         <>
-          {/* busy-label-exempt: ［やめる］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 利用者が決めた）。 */}
+          {/* busy-label-exempt: ［やめる］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 ユーザーが決めた）。 */}
           <Button busy={answering === false} busyLabel={null} disabled={answering !== null} onClick={() => answer(question.fingerprint, false)} className={noticeCardButton}>{t("terminal.hostKeyReject")}</Button>
           <Button kind="primary" busy={answering === true} busyLabel={t("busy.connecting")} disabled={answering !== null} onClick={() => answer(question.fingerprint, true)} className={noticeCardButton}>{t("terminal.hostKeyAccept")}</Button>
         </>

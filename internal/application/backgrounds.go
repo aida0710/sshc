@@ -27,7 +27,7 @@ const (
 	MinBackgroundCapacityMiB     = 1
 	DefaultBackgroundCapacityMiB = 16
 	MaxBackgroundCapacityMiB     = 1024
-	// MaxBackgroundBytes は、利用者が明示的に許可できる画像 1 枚の絶対上限である。
+	// MaxBackgroundBytes は、ユーザーが明示的に許可できる画像 1 枚の絶対上限である。
 	MaxBackgroundBytes = storage.MaxAssetFileSize
 )
 

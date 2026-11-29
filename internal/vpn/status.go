@@ -151,7 +151,7 @@ func (manager *Manager) tunnelStatus(profileName string) TunnelStatus {
 // ログを、シークレットを伏せて返す。コンテナが無ければ、最後に用意できなかったときの
 // ログを返す。
 //
-// 接続できないときに利用者が最初に見る場所である。docker を直接叩かせない。
+// 接続できないときにユーザーが最初に見る場所である。docker を直接叩かせない。
 // Docker が使えないときも記録は返す。イメージの作成や docker の検出で失敗した
 // 理由は、記録にしか残っていない。
 func (manager *Manager) Logs(ctx context.Context, profileName string, secrets Secrets) (string, error) {

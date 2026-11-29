@@ -206,7 +206,7 @@ verify_public_release() {
 
 # vpn_snapshot_warning_days は、VPNイメージが固定したUbuntu snapshotの古さの目安である。
 # 固定した時刻より後のセキュリティ修正はイメージに入らず、タグは中身から決まるので、
-# Dockerfileを書き換えない限り利用者のマシンのイメージも作り直されない。月に一度は上げる。
+# Dockerfileを書き換えない限りユーザーのマシンのイメージも作り直されない。月に一度は上げる。
 vpn_snapshot_warning_days=30
 
 # civil_day_number は、YYYYMMDDの日付を暦の通し日数にする。dateの日付の読み方は

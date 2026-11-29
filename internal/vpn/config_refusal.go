@@ -2,7 +2,7 @@ package vpn
 
 import "fmt"
 
-// 利用者が書いた設定ファイル（OpenVPN の .ovpn、WireGuard の設定ファイル）の中の、
+// ユーザーが書いた設定ファイル（OpenVPN の .ovpn、WireGuard の設定ファイル）の中の、
 // 受け取れない行を表す。どの backend でも、何行目のどの指示かを添えて返す。
 
 // 設定ファイルを受け取れない理由のうち、どの backend でも使う語である。画面と CLI が翻訳する。

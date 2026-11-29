@@ -554,7 +554,7 @@ func TestOpeningASessionReturnsATicketAndListsIt(t *testing.T) {
 
 	// 始まる場所は設定が決める。継ぐと、エンジンを起動したものが
 	// たまたま居た場所でシェルが始まる。デスクトップのネイティブ層から起動すれば
-	// そのターミナルの作業ディレクトリ、launchd から起動すれば `/`。利用者はそのどれも選んでいない。
+	// そのターミナルの作業ディレクトリ、launchd から起動すれば `/`。ユーザーはそのどれも選んでいない。
 	if opened[0].Dir != "/home/tester" {
 		t.Fatalf("the shell started in %q, want the home directory", opened[0].Dir)
 	}

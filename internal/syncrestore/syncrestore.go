@@ -16,7 +16,7 @@ import (
 // client を組んで service を構成する。
 //
 // ロック中、未保存、解釈できない向きのときは何もしない。呼び出し側は、同期の状態の Locked や
-// Configured で利用者に伝える。明示的に構成し直した設定は上書きしない。objectStoreHTTP が
+// Configured でユーザーに伝える。明示的に構成し直した設定は上書きしない。objectStoreHTTP が
 // nil なら既定の HTTP client を使う（テストはここへ bucket の代わりを渡す）。
 func FromVault(service *remotesync.Service, vault *secret.Service, objectStoreHTTP *http.Client) {
 	if service == nil || vault == nil || !vault.Unlocked() || service.Configured() {

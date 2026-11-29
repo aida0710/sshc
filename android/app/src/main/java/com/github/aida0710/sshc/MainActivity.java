@@ -204,7 +204,7 @@ public final class MainActivity extends ComponentActivity {
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
-            // OS停止後にserviceを常駐再開しない。利用者がActivityを開き直したときだけ
+            // OS停止後にserviceを常駐再開しない。ユーザーがActivityを開き直したときだけ
             // 新しいengineと接続URLを作る。
         }
     };

@@ -40,7 +40,7 @@ func TestNamesDifferingOnlyInCaseGetSeparateRouteDirectories(t *testing.T) {
 	}
 }
 
-// コンテナがどのプロファイルのものかは、名前そのものを持つ札で確かめる。空白を含む
+// コンテナがどのプロファイルのものかは、名前そのものを持つラベルで確かめる。空白を含む
 // 名前も、区切りと取り違えない。
 func TestAContainerIsMatchedToItsProfileByItsLabel(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)
@@ -54,12 +54,12 @@ func TestAContainerIsMatchedToItsProfileByItsLabel(t *testing.T) {
 		t.Fatalf("requireOurContainer = %v, %v", ours, err)
 	}
 	if _, err := manager.requireOurContainer(context.Background(), container, "研究室"); !errors.Is(err, ErrContainerForeign) {
-		t.Fatalf("別のプロファイルの札のコンテナ = %v, want ErrContainerForeign", err)
+		t.Fatalf("別のプロファイルのラベルのコンテナ = %v, want ErrContainerForeign", err)
 	}
 }
 
 // 前のバージョンの名前の付け方（sshc-vpn-<プロファイル名>-…）で残ったコンテナも、起動時の
-// 回収で止める。回収はコンテナ名ではなく、利用者と workspace の札で探す。
+// 回収で止める。回収はコンテナ名ではなく、ユーザーと workspace のラベルで探す。
 func TestOrphansAreFoundByLabelWhateverTheirContainerName(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "calls")
 	manager := New(t.TempDir(), 1000, nil)
@@ -80,7 +80,7 @@ exit 0
 	text := string(contents)
 	if !strings.Contains(text, "label="+ownerLabel+"=1000") || !strings.Contains(text, "label="+workspaceLabel+"="+manager.workspace) ||
 		strings.Contains(text, "name=") {
-		t.Errorf("回収のための docker ps が札だけで探していない:\n%s", text)
+		t.Errorf("回収のための docker ps がラベルだけで探していない:\n%s", text)
 	}
 	stopped := regexp.MustCompile(`(?m)^stop .*sshc-vpn-lab-1000-` + manager.workspace + `$`)
 	if !stopped.MatchString(text) {

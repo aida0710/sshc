@@ -11,7 +11,7 @@ import (
 )
 
 // ProxyCommand は、ssh_config に記載された外部コマンドの標準入出力を SSH 接続に使う。
-// 実行前にコマンドを利用者へ表示する。
+// 実行前にコマンドをユーザーへ表示する。
 
 // ErrProxyCommandThroughJump は、踏み台の向こうのホップが ProxyCommand を
 // 持っている設定を断る。

@@ -43,7 +43,7 @@ func newGroupHarness(t *testing.T, groups ...string) *testHarness {
 	return harness
 }
 
-// writeWorkspaceFile は、~/.ssh の下へ利用者だけが読めるファイルを置く。
+// writeWorkspaceFile は、~/.ssh の下へユーザーだけが読めるファイルを置く。
 func writeWorkspaceFile(t *testing.T, workspace *storage.Workspace, relative string, contents []byte) {
 	t.Helper()
 	absolute := filepath.Join(workspace.Root(), filepath.FromSlash(relative))

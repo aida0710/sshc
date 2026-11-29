@@ -1592,7 +1592,7 @@ export const ja = {
   "appearance.remoteSessionColor.custom": "カスタム",
   "appearance.remoteSessionColor.picker": "リモートセッションの枠の色",
   "appearance.remoteSessionColor.code": "リモートセッションの枠の色のコード",
-  "appearance.remoteSessionColorLowContrast": "この色は今の配色の背景と見分けにくく、リモートセッションの枠と名札が見えにくくなります。",
+  "appearance.remoteSessionColorLowContrast": "この色は今の配色の背景と見分けにくく、リモートセッションの枠とラベルが見えにくくなります。",
 
   "section.home": "Home",
   "section.about": "About sshc",

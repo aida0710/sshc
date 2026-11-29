@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// denyConfigRead は、いまの利用者から ~/.ssh/config の読み取りを取り上げる。
+// denyConfigRead は、いまのユーザーから ~/.ssh/config の読み取りを取り上げる。
 //
 // mode 0000 では読めなくならない。Windows の Chmod が写すのは所有者の書き込み
 // ビットだけで、それは FILE_ATTRIBUTE_READONLY にしかならないからである。読めない

@@ -1,5 +1,5 @@
 // Package sshclient は、解決済みの ssh_config 設定を使ってプロセス内で SSH 接続を実行する。
-// 外部プログラムは、利用者が明示したProxyCommandとそのPATHの取得に使う。
+// 外部プログラムは、ユーザーが明示したProxyCommandとそのPATHの取得に使う。
 package sshclient
 
 import (
@@ -38,7 +38,7 @@ type Notice struct {
 // unhonoured は、読みはするが従わないキーワードである。
 //
 // ここに無いものは暗黙に無視される。OpenSSH の全キーワードを列挙するのでは
-// なく、「利用者が書いたのに効かない」と気づける必要があるものだけを挙げる。
+// なく、「ユーザーが書いたのに効かない」と気づける必要があるものだけを挙げる。
 //
 // 各メッセージには適用しない理由を含める。
 var unhonoured = map[string]string{
@@ -105,7 +105,7 @@ type Target struct {
 	// Direct は、設定ファイルに保存していない接続先（NewDirectTarget）であることを表す。
 	Direct bool
 	// authenticationBindingOverride は、非対話処理がhost key方針だけを安全側へ
-	// 強制した場合に、利用者が確認した元の接続のルートを保持する。接続先やルートを
+	// 強制した場合に、ユーザーが確認した元の接続のルートを保持する。接続先やルートを
 	// 変えたときに設定してはならない。
 	authenticationBindingOverride string
 	// Encoding is applied only to terminal and command payload bytes after the
@@ -369,7 +369,7 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 	notices := append(noticesFor(values), forwardNotices...)
 	// トークンを展開するのはここである。解決器は IdentityFile と ProxyJump を
 	// 生のまま返す。`ssh -G` がそうするからだ。%r が指すのは、いま組み立てている
-	// この行き先の利用者であり、手前のホップのそれではない。
+	// この行き先のユーザーであり、手前のホップのそれではない。
 	tokens := effective.TokenTarget{
 		Alias: alias, HostName: target.HostName, Port: target.Port, RemoteUser: target.User,
 		HostKeyAlias: target.HostKeyAlias,
@@ -607,7 +607,7 @@ func parseEnv(entries []string) []EnvVar {
 // 扱いを表す yes・no・accept-new・ask のどれかに揃える。
 //
 // OpenSSH の multistate_strict_hostkey と同じ対応で、true は yes、false と off は
-// no である。true を ask と同じに扱うと、利用者が決めた「未知のホストは断る」が
+// no である。true を ask と同じに扱うと、ユーザーが決めた「未知のホストは断る」が
 // 黙って「尋ねる」に弱まる。書かれていなければ空のまま返し、ask として扱う。
 func strictHostKeyChecking(value string) string {
 	switch lowered := strings.ToLower(value); lowered {

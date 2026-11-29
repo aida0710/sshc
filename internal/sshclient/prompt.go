@@ -12,7 +12,7 @@ import (
 // ErrPromptAborted は、ユーザーが問いに応答せずに打ち切ったことを報告する。
 var ErrPromptAborted = errors.New("the prompt was cancelled")
 
-// ErrPromptUnavailable は、利用者へ質問できない接続で追加の入力が必要になった
+// ErrPromptUnavailable は、ユーザーへ質問できない接続で追加の入力が必要になった
 // ことを報告する。保存済みの認証情報はこのエラーより先に試される。
 var ErrPromptUnavailable = errors.New("authentication requires user input, but this operation is non-interactive")
 
@@ -68,7 +68,7 @@ func (p hostKeyQuestionPrompter) Confirm(question string) (bool, error) {
 	return p.confirm(question)
 }
 
-// isNonInteractive は、保存済みの認証情報だけを使い、利用者へは尋ねない接続かを返す。
+// isNonInteractive は、保存済みの認証情報だけを使い、ユーザーへは尋ねない接続かを返す。
 // ホスト鍵だけを尋ねる接続も、認証については尋ねない。
 func isNonInteractive(prompt Prompter) bool {
 	switch prompt.(type) {
@@ -88,7 +88,7 @@ type StreamPrompter struct {
 	Out io.Writer
 	In  io.Reader
 	// begin と end は、非同期SSH sessionが通常入力と認証回答を区別するための
-	// 内部hookである。公開Prompterの利用者は設定しなくてよい。confirmation は、
+	// 内部hookである。公開Prompterのユーザーは設定しなくてよい。confirmation は、
 	// yes/no の問い（Confirm）のときだけその問いの文で、ほかの問いでは空である。
 	begin func(confirmation string)
 	end   func(confirmation string)

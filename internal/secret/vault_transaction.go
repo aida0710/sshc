@@ -19,7 +19,7 @@ const (
 )
 
 // 起動時に AutoUnlock が片付ける保留記録の Operation。どれもほかの設定と一緒に
-// 書かないので、利用者の判断を待たずに完了か巻き戻しで片付けてよい。
+// 書かないので、ユーザーの判断を待たずに完了か巻き戻しで片付けてよい。
 var (
 	// recoveredBeforeUnlock は、vault を開く前に片付ける。どれも巻き戻し用の控えを
 	// 暗号化せずに持つ（CommitAtomicDiscardBackups）ので、vault の鍵が要らない。

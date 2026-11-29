@@ -39,6 +39,8 @@ const retiredTerms = new Map<string, string>([
   ["文字の大きさ", "フォントサイズ"],
   ["裏に残す", "バックグラウンドで保持する"],
   ["コマンドの印", "コマンドのマーカー"],
+  ["利用者", "ユーザー"],
+  ["札", "バッジ（名前の横などに出す短い状態や数の印）、ラベル（リモートセッションの枠に出る接続名、Dockerのコンテナ）"],
 ]);
 
 type Wording = { text: string; location: string };
@@ -57,7 +59,7 @@ function androidOnlyJapanese(): Wording[] {
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));
 }
 
-// 利用者が読む日本語: 画面、Androidの文言、pages、sshcエンジンが書く文。
+// ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンが書く文。
 function userFacingJapanese(): Wording[] {
   const screen = Object.entries(ja).map(([key, text]) => ({ text, location: `ja.ts ${key}` }));
   const android = androidJapaneseLabels().map((text) => ({ text, location: "values-ja/strings.xml" }));
@@ -79,7 +81,7 @@ function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string
   );
 }
 
-describe("利用者が読む日本語", () => {
+describe("ユーザーが読む日本語", () => {
   it("使わないと決めた語を含まない", () => {
     expect(retiredTermsIn(userFacingJapanese(), retiredTerms)).toEqual([]);
   });
@@ -146,7 +148,7 @@ const versionMeaningEdition: Misuse = {
 };
 
 describe("versionの意味の「版」", () => {
-  it("利用者が読む日本語と、README、AGENTS.md、docs/では「バージョン」と書く", () => {
+  it("ユーザーが読む日本語と、README、AGENTS.md、docs/では「バージョン」と書く", () => {
     const wordings = [...userFacingJapanese(), ...linesOf(japaneseRepositoryDocuments())];
     expect(misusesIn(wordings, versionMeaningEdition)).toEqual([]);
   });
@@ -157,7 +159,7 @@ describe("versionの意味の「版」", () => {
 const secretMeaningHimitsu: Misuse = { pattern: /秘密(?!鍵)/, correction: "「秘密」→「シークレット」" };
 
 describe("secretの意味の「秘密」", () => {
-  it("利用者が読む日本語では「シークレット」と書く", () => {
+  it("ユーザーが読む日本語では「シークレット」と書く", () => {
     expect(misusesIn(userFacingJapanese(), secretMeaningHimitsu)).toEqual([]);
   });
 
@@ -172,7 +174,7 @@ const engineWithoutProductName: Misuse = { pattern: /(?<!sshc)エンジン/, cor
 const headingLine = /^(#{1,6}\s|title:)/;
 
 describe("sshcエンジンの呼び方", () => {
-  it("利用者が読む日本語と、README、AGENTS.mdの本文では「sshcエンジン」と書く", () => {
+  it("ユーザーが読む日本語と、README、AGENTS.mdの本文では「sshcエンジン」と書く", () => {
     const body = [...userFacingJapanese(), ...linesOf([japaneseReadme(), japaneseAgentInstructions()])].filter(
       (wording) => !headingLine.test(wording.text),
     );

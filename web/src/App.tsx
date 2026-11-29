@@ -143,7 +143,7 @@ export function App({
   // このマシンを選んでいる間は、それは一度読んだ `declared` である。
   const declaredHere = useDeclaredConfig(state === "ready" && runTargets.selected !== null, section, configApi);
   const thisMachineDeclared = runTargets.selected === null ? declared : declaredHere;
-  // リモートセッションの枠と名札の色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
+  // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
   // リモートセッションのエンジンの設定）の色の順で、どちらも無ければさし色。
   const settingsDocument = useSettings().document;
   const remoteFrameColor = runTargets.selected === null

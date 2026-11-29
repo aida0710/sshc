@@ -23,7 +23,7 @@ var errVPNRelayMissing = errors.New("the engine did not open a relay for that VP
 
 // vpnRouteThroughEngine は、engine にルートを起動させ、その中継から接続先へ接続する。
 //
-// CLI はシークレットを持たない。コンテナも Vault も engine が持ち、こちらは利用者だけが
+// CLI はシークレットを持たない。コンテナも Vault も engine が持ち、こちらはユーザーだけが
 // 開けるソケットへ接続するだけである。
 func vpnRouteThroughEngine(stateDir string, client *http.Client) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, profile, address string) (net.Conn, error) {

@@ -10,7 +10,7 @@ import (
 //
 // npm run から起動された常駐プロセスは npm の設定を環境に持っている。そのまま
 // 渡すと、開いたシェルの中で nvm が `npm_config_prefix` を見て「知らない prefix
-// だ」と警告する。利用者はそれを選んでいない。実際にそうなっていた。
+// だ」と警告する。ユーザーはそれを選んでいない。実際にそうなっていた。
 func TestLoginEnvironmentDropsWhatNpmInjected(t *testing.T) {
 	kept := LoginEnvironment([]string{
 		"HOME=/Users/someone",

@@ -34,7 +34,7 @@ func (r *requestDeadlines) RoundTrip(request *http.Request) (*http.Response, err
 // objectstore の要求の上限（30分）ではなく、確認の画面の前で待てる長さであることを確かめる。
 const confirmationDeadlineCeiling = time.Minute
 
-// 強制 push の確認は同期先の今の ETag を問い合わせるだけで、利用者は確認の画面の前で
+// 強制 push の確認は同期先の今の ETag を問い合わせるだけで、ユーザーは確認の画面の前で
 // 待っている。呼び出し側（HTTP の入口）が期限を付けなくても、問い合わせには
 // 確認用の短い期限が付く。
 func TestForcePushConfirmationBoundsTheBucketQueryWithoutACallerDeadline(t *testing.T) {

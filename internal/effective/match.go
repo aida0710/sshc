@@ -29,7 +29,7 @@ type MatchContext struct {
 	// Alias は、いま解決している名前。canonical 化しないので OriginalAlias と
 	// 同じ値になるが、OpenSSH の用語に合わせて二つ持つ。
 	Alias string
-	// OriginalAlias は、利用者が打った名前。
+	// OriginalAlias は、ユーザーが打った名前。
 	OriginalAlias string
 	// HostName は、ここまでに解決した HostName。OpenSSH の `Match host` は alias
 	// ではなくこれと比較する（`HostName` の %h は alias で展開済み）。まだ

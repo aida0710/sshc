@@ -36,7 +36,7 @@ export type VPNApi = {
   renameVPNProfile(from: string, to: string): Promise<VPNOverview>;
   vpnLogs(name: string): Promise<VPNLogs>;
   startVPNRoute(name: string): Promise<VPNOverview>;
-  // disconnectVPNRoute は、利用者の求めでルートを切断する。sshcエンジンは切断したことを
+  // disconnectVPNRoute は、ユーザーの求めでルートを切断する。sshcエンジンは切断したことを
   // 覚え、そのルートを通っていた接続の自動再接続ではルートを起動し直さない。
   disconnectVPNRoute(name: string): Promise<VPNOverview>;
 };
@@ -58,7 +58,7 @@ function profilePath(base: string, name: string): string {
 }
 
 // ルートの失敗は、この画面が自分で説明する。Dockerが無いことも、VPNの接続に
-// 失敗したことも、利用者が次に何をするかを決める情報である。
+// 失敗したことも、ユーザーが次に何をするかを決める情報である。
 const locallyExplainedVPNFailures = vpnProblemCodes;
 
 // createVPNApi is this API of the engine at base (engineApiBase): this machine's, or a run target's as this

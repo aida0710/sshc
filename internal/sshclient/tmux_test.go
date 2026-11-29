@@ -91,7 +91,7 @@ func TestAServerWithoutTmuxOpensAShellAndSaysSo(t *testing.T) {
 	}
 }
 
-// Host ブロックの RemoteCommand は利用者が決めた起動のしかたなので、それに従う。
+// Host ブロックの RemoteCommand はユーザーが決めた起動のしかたなので、それに従う。
 func TestARemoteCommandInTheHostBlockIsNotReplacedByTmux(t *testing.T) {
 	server, dialer, target := tmuxServer(t, true, false)
 	target.RemoteCommand = "htop"

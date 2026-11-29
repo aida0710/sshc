@@ -98,7 +98,7 @@ func validatePathParameter(value string) error {
 		return errInvalidPath
 	}
 	segments := strings.Split(value, "/")
-	// ~ で始まるパスは、利用者がホームから書いたものである。~/.ssh からの相対パスとして
+	// ~ で始まるパスは、ユーザーがホームから書いたものである。~/.ssh からの相対パスとして
 	// つなぐと、~/.ssh の中に ~ という名前のフォルダができてしまう。
 	if segments[0] == "~" {
 		return errInvalidPath

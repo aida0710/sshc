@@ -17,7 +17,7 @@ const (
 	// OpenConnect は openconnect でトンネルを張る。Cisco AnyConnect と
 	// その仲間（ocserv、GlobalProtect、Pulse など）へ接続する。
 	OpenConnect BackendName = "openconnect"
-	// OpenVPN は、利用者の設定ファイル（.ovpn）で OpenVPN のトンネルを張る。
+	// OpenVPN は、ユーザーの設定ファイル（.ovpn）で OpenVPN のトンネルを張る。
 	OpenVPN BackendName = "openvpn"
 	// IKEv2 は strongSwan（swanctl）で IKEv2/IPsec のトンネルを張る。Windows、macOS、
 	// スマートフォンの標準の VPN が話す方式である。
@@ -108,5 +108,5 @@ func backendFor(name BackendName) (backend, error) {
 // commonCapabilities は、既定の権限のまま NET_ADMIN だけを足す指定である。
 //
 // 要る権限を実際のVPNサーバーで確かめられていない backend が使う。確かめずに削ると、
-// 接続できなくなった理由が権限にあることを利用者が知る手段が無い。
+// 接続できなくなった理由が権限にあることをユーザーが知る手段が無い。
 var commonCapabilities = []string{"--cap-add", "NET_ADMIN"}

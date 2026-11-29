@@ -159,7 +159,7 @@ func addVPNActions(registry actionRegistry, profiles *vpnprofile.Service) {
 
 // Logs は、engine がそのルートを用意した記録とコンテナの直近の出力を、シークレットを伏せて返す。
 //
-// 接続できないときに最初に見る場所である。利用者に docker を直接叩かせない。
+// 接続できないときに最初に見る場所である。ユーザーに docker を直接叩かせない。
 func (h VPNHandlers) Logs(c *echo.Context, name string) error {
 	secrets, err := h.Profiles.LogRedactions(name)
 	if err != nil {
@@ -180,7 +180,7 @@ func (h VPNHandlers) StartRoute(c *echo.Context, name string) error {
 	return h.respond(c)
 }
 
-// DisconnectRoute は、利用者の求めでルートを切断する。切断で切れた接続は、自動再接続では
+// DisconnectRoute は、ユーザーの求めでルートを切断する。切断で切れた接続は、自動再接続では
 // ルートを起動し直さない。
 func (h VPNHandlers) DisconnectRoute(c *echo.Context, name string) error {
 	if err := h.VPNRoutes.Disconnect(c.Request().Context(), name); err != nil {

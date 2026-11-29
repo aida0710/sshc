@@ -139,7 +139,7 @@ type Options struct {
 	// IDs only and can never provide an arbitrary command line.
 	LocalShellProfiles        func() []platform.ShellProfile
 	TerminalLocalShellProfile func() string
-	// TerminalEnvironment は、ターミナルのセッションが継ぐ環境である。これは利用者が
+	// TerminalEnvironment は、ターミナルのセッションが継ぐ環境である。これはユーザーが
 	// 自分で行ったであろう接続なので、検査が使う最小環境ではなくユーザー本人の環境を継ぐ。
 	TerminalEnvironment func() []string
 }

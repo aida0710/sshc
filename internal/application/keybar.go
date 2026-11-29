@@ -34,7 +34,7 @@ var ErrKeyBarPresets = errors.New("invalid key bar presets")
 var ErrKeyBarConflict = errors.New("key bar presets changed; reload before saving")
 
 // keyBarPresetRules は、キーバーのプリセットの一覧の決まりである。後のビルドが足した用意したキーは、
-// そのキーだけを読み飛ばし、利用者が作った並びは残す。
+// そのキーだけを読み飛ばし、ユーザーが作った並びは残す。
 var keyBarPresetRules = presetLibraryRules[KeyBarPreset]{
 	limit: validate.MaxKeyBarPresets,
 	id:    func(p KeyBarPreset) string { return p.ID },

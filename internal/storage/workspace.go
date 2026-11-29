@@ -36,7 +36,7 @@ const mutationLockName = "mutation.lock"
 
 // MutationLockWait は、別の process の workspace 更新が終わるのを待つ上限である。越えると
 // ErrWorkspaceBusy を返す。同期の取り込みのような大きいトランザクションは待ち、止まった
-// process が握り続けるロックでは書き込みを永久には止めない。利用者へ待ち時間を伝える文も
+// process が握り続けるロックでは書き込みを永久には止めない。ユーザーへ待ち時間を伝える文も
 // この値から組み立てる。
 const MutationLockWait = 30 * time.Second
 

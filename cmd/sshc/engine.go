@@ -210,7 +210,7 @@ func runEngineApp(
 }
 
 // sftpDownloadSpoolRoot は、SFTP のダウンロードを送る前に用意する場所である。
-// 利用者のキャッシュは、ほかのアカウントから書き込めない。
+// ユーザーのキャッシュは、ほかのアカウントから書き込めない。
 func sftpDownloadSpoolRoot() (string, error) {
 	cache, err := os.UserCacheDir()
 	if err != nil {
@@ -277,7 +277,7 @@ func announceReadiness(stdout io.Writer) func(app.Readiness) error {
 	}
 }
 
-// readinessMessage は、受付を始めた engine の Vault について、利用者が次にすることを返す。
+// readinessMessage は、受付を始めた engine の Vault について、ユーザーが次にすることを返す。
 // パスワードなしの Vault は起動時にロックが解除されているので、解除を求めない。
 func readinessMessage(readiness app.Readiness) string {
 	switch {

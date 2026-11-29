@@ -166,7 +166,7 @@ func TestCumulativeNamesOnlyTheKeywordsOpenSSHAccumulates(t *testing.T) {
 
 // groups file の Host 行は、sshc がメンバーへグループの共通設定を足すために書いたもので、
 // alias の 2 つ目の宣言ではない。Project と Resolve のどちらもそれを重複として数えず、
-// 値の出所には並べる。利用者が書いた本当の重複は、今までどおり数える。
+// 値の出所には並べる。ユーザーが書いた本当の重複は、今までどおり数える。
 func TestTheGroupsFileDoesNotCountAsDeclaringTheAlias(t *testing.T) {
 	groupsFile := filepath.Join(testRoot, "groups.sshc.conf")
 	resolver := resolverFor(map[string]string{

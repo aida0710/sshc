@@ -586,7 +586,7 @@ func TestStartupCommandsAreSentOnceEveryConnectionBecomesReady(t *testing.T) {
 }
 
 // 起動スニペットを送らなかったことの知らせも、コマンドと同じく Ready の後に世代ごとに
-// 書く。認証の問いに紛れず、自動再接続した新しいシェルでも利用者に届く。
+// 書く。認証の問いに紛れず、自動再接続した新しいシェルでもユーザーに届く。
 func TestAStartupNoticeIsAnnouncedOnceEveryConnectionBecomesReady(t *testing.T) {
 	const notice = "起動スニペットを送りませんでした。"
 	spy := &readyOpenSpy{}
@@ -907,7 +907,7 @@ func TestStopReconnectingDuringTheHandshakeEndsTheSessionInsteadOfDroppingInput(
 	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected })
 
 	spy.at(0).exit(transportLost)
-	// reopen は代わりの process を返した。利用者が止めるよう求めた時点で、そのハンドシェイク（Ready）はまだ終わって
+	// reopen は代わりの process を返した。ユーザーが止めるよう求めた時点で、そのハンドシェイク（Ready）はまだ終わって
 	// いない。
 	testwait.Until(t, func() bool { return spy.count() >= 2 })
 	testwait.Until(t, func() bool { return session.View().State == terminal.StateReconnecting })
@@ -928,8 +928,8 @@ func TestStopReconnectingDuringTheHandshakeEndsTheSessionInsteadOfDroppingInput(
 	}
 }
 
-// 自動再接続の試みだけに印が付く。最初に開くときと［再接続］の操作は、利用者が
-// いま接続を求めているので印を付けない。接続を開く側は、これを見て、利用者が
+// 自動再接続の試みだけに印が付く。最初に開くときと［再接続］の操作は、ユーザーが
+// いま接続を求めているので印を付けない。接続を開く側は、これを見て、ユーザーが
 // 止めたもの（切断した VPN ルートなど）を自動再接続では起動し直さない。
 func TestOnlyAutomaticReconnectAttemptsAreMarked(t *testing.T) {
 	spy := &openSpy{}

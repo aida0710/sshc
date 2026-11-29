@@ -1822,7 +1822,7 @@ test("a touch that stops a flick coasting through the scrollback raises no keybo
   await expect(textBox).toBeFocused();
 });
 
-// 打っている行を押してカーソルを動かすのは、sshc が送る矢印で、利用者が打ったものではない。押した行が見えている
+// 打っている行を押してカーソルを動かすのは、sshc が送る矢印で、ユーザーが打ったものではない。押した行が見えている
 // ので、上へスクロールしていても画面は動かさない。PC のクリックと同じである。
 test("a tap on the line being typed moves the cursor and leaves the scrollback where it was", async ({ page, installation }) => {
   // 画面を消したあとは、プロンプトが一番上の行にあり、少し上へスクロールしても見えている。

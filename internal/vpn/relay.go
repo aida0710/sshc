@@ -91,7 +91,7 @@ func openEngineRelay(path string, dial relayDialer, requestTimeout time.Duration
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrRouteFailed, err)
 	}
-	// ディレクトリは 0700 だが、ソケットそのものも利用者だけにする。
+	// ディレクトリは 0700 だが、ソケットそのものもユーザーだけにする。
 	if err := os.Chmod(path, 0o600); err != nil {
 		_ = listener.Close()
 		return nil, err

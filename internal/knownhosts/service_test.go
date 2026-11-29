@@ -213,7 +213,7 @@ func TestEvidenceChangesWithTheFile(t *testing.T) {
 }
 
 // Known Hosts 画面は、読めない known_hosts を空として見せない。照合は OpenSSH と同じく
-// 空として続けるが、画面が空を見せると、利用者は保存済みの鍵が消えたと誤解する。
+// 空として続けるが、画面が空を見せると、ユーザーは保存済みの鍵が消えたと誤解する。
 func TestTheKnownHostsScreenReportsAFileItCannotRead(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a file mode does not take away read access on Windows")

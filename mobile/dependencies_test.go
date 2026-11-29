@@ -105,7 +105,7 @@ var androidFieldIntent = map[string]string{
 	"Lookup":      "wired: 常に未検出を返し、SHELL の値には依存しない",
 	"Environ":     "wired: 固定の環境。Android アプリの環境に有用な PATH が無い",
 
-	"ProgramBlocked": "wired: プログラムが利用者を待っていることを Android の通知へ渡す",
+	"ProgramBlocked": "wired: プログラムがユーザーを待っていることを Android の通知へ渡す",
 
 	"SFTPDownloadSpoolRoot": "wired: アプリの cacheDir の下。アプリのプロセスには HOME が無い",
 	"Updates":               "wired: 新しいリリースを調べる。入れるのはリリースページの APK から",

@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-// userPaths は、1 回の呼び出しが使う利用者の home と、そこから解決した sshc の
+// userPaths は、1 回の呼び出しが使うユーザーの home と、そこから解決した sshc の
 // state directory である。state directory は app.StateDir で一度だけ解決し、
 // engine lock・handoff の読み書きがどれも同じ答えを使うようにする。
 type userPaths struct {
@@ -26,7 +26,7 @@ type commandEnvironment struct {
 	stdout   io.Writer
 	stderr   io.Writer
 	terminal passwordTerminal
-	// confirm は、変更を進めてよいかを利用者に尋ねる。sftp だけが使う。
+	// confirm は、変更を進めてよいかをユーザーに尋ねる。sftp だけが使う。
 	confirm actionConfirmer
 }
 

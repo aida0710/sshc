@@ -412,7 +412,7 @@ test("keeps this machine's split view while a remote session engine is shown", a
   expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-split-view-pane")))).toEqual(splitSessions);
 });
 
-// 札は、縮まないと狭いペインで見出しのボタンに重なる長さにする（VPN プロファイルの名前は48字まで）。
+// バッジは、縮まないと狭いペインで見出しのボタンに重なる長さにする（VPN プロファイルの名前は48字まで）。
 const vpnRoute = "pelican-office-ikev2-primary-route-build-farm";
 
 // splitRemoteSessionsInRow は、bastion のセッション titles を、左から順に右へ足して分割表示に並べ、そのペインを返す。
@@ -438,7 +438,7 @@ test("shows the VPN route whole and clear of the buttons in a pane wide enough f
   await openApplication(page, installation);
   for (const terminal of await splitRemoteSessionsInRow(page, titles)) {
     const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
-    // この幅では縮めれば入りきるので、札は隠れずに見え、札の箱そのものがボタンの手前で終わる。札の上下も切れない。
+    // この幅では縮めれば入りきるので、バッジは隠れずに見え、バッジの箱そのものがボタンの手前で終わる。バッジの上下も切れない。
     const chip = terminal.getByText(`VPN: ${vpnRoute}`, { exact: true });
     const visible = await visibleBox(chip);
     expect(visible.width).toBeGreaterThan(0);
@@ -490,14 +490,14 @@ test("keeps the connection names in narrow panes' headers whole, and hides the a
       expect(await isShortened(name!)).toBe(false);
       continue;
     }
-    // 名前が入りきらないペインでは、行き先と札は1文字も見えない。
+    // 名前が入りきらないペインでは、行き先とバッジは1文字も見えない。
     expect(await isShortened(name!)).toBe(true);
     for (const detail of details) expect((await visibleBox(detail)).width).toBe(0);
   }
 });
 
 // visibleBox は、要素の見えている部分の右端と幅・高さ（px）と、切られる前の要素の高さ（wholeHeight）である。はみ出しを
-// 切る祖先の外は、横も縦も見えないものとする（見出しは入りきらない札を次の行へ折り返して隠すので、縦にも切る）。
+// 切る祖先の外は、横も縦も見えないものとする（見出しは入りきらないバッジを次の行へ折り返して隠すので、縦にも切る）。
 // 見えている部分が無ければ幅と高さは 0。
 async function visibleBox(element: Locator): Promise<{ right: number; width: number; height: number; wholeHeight: number }> {
   return element.evaluate((node) => {
@@ -550,8 +550,8 @@ test("frames the whole window and names the engine while a remote session is cho
   const tag = (await frame.locator("span").boundingBox())!;
   const header = (await page.locator("[data-app-header]").boundingBox())!;
   expect(header.y).toBeGreaterThanOrEqual(tag.y + tag.height);
-  // ダイアログを開いても名札は手前に出て、ダイアログは名札の下から始まる。スマホではアプリ全体が重なりの基準になり、
-  // その中に置いた名札は、body の直下に出るダイアログの下に隠れていた。
+  // ダイアログを開いてもラベルは手前に出て、ダイアログはラベルの下から始まる。スマホではアプリ全体が重なりの基準になり、
+  // その中に置いたラベルは、body の直下に出るダイアログの下に隠れていた。
   await page.keyboard.press("Control+k");
   const dialogFrame = page.locator(".sshc-modal-frame");
   await expect(dialogFrame).toBeVisible();

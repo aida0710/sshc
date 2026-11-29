@@ -32,7 +32,7 @@ func TestCompletionScriptsReadCurrentSSHAliases(t *testing.T) {
 	}
 }
 
-// 補完のスクリプトは利用者のシェルの設定へそのまま入るので、中のコメントも CLI の
+// 補完のスクリプトはユーザーのシェルの設定へそのまま入るので、中のコメントも CLI の
 // 出力として英語で書く。
 func TestCompletionScriptsAreWrittenInEnglish(t *testing.T) {
 	for _, shell := range []string{"bash", "zsh", "fish"} {

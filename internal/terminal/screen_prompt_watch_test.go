@@ -12,7 +12,7 @@ import (
 )
 
 // tmuxOutput は、本物の Claude Code 2.1.318 が、ファイル名が表す大きさのウィンドウで尋ねているあいだに、tmux の
-// クライアントがターミナルへ書いたものと、利用者が答えたあとに書いたものである。
+// クライアントがターミナルへ書いたものと、ユーザーが答えたあとに書いたものである。
 func tmuxOutput(t *testing.T, name string) (asking, answered string) {
 	t.Helper()
 	read := func(file string) string {

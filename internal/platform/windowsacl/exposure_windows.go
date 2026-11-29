@@ -22,7 +22,7 @@ const readRights = windows.FILE_READ_DATA |
 	windows.GENERIC_READ |
 	windows.GENERIC_ALL
 
-// ReadableByOthers は、この利用者本人・SYSTEM・Administrators 以外の誰かが、
+// ReadableByOthers は、このユーザー本人・SYSTEM・Administrators 以外の誰かが、
 // その道の中身を読めるか、読めるようにできるかを返す。
 //
 // これが Windows で判定できる唯一の問いである。mode ビットには誰が読める
@@ -106,12 +106,12 @@ func accessEntryOf(header *windows.ACCESS_ALLOWED_ACE) accessEntry {
 // 数えない SID を返す。
 //
 // 記述子の所有者だけでは足りない。昇格したトークンが作ったファイルの
-// 所有者は、その利用者ではなく Administrators になる。そこで所有者だけを
+// 所有者は、そのユーザーではなく Administrators になる。そこで所有者だけを
 // 見ると、鍵を実際に持っているユーザー本人が「別のユーザー」に分類される。
 // 普通に閉じている鍵が、全部危険と報告されることになる。
 //
 // 実機で確かめた: 昇格した SSH セッションが書いたファイルの所有者は
-// S-1-5-32-544 で、DACL が読みを与えている相手はその利用者の SID だった。
+// S-1-5-32-544 で、DACL が読みを与えている相手はそのユーザーの SID だった。
 //
 // 所有者を入れるのは、それがこのトークンのものと言えるときだけである。
 // 書き込みの側（restrictNativeHandle）と同じく ownedByThisToken で判断する。

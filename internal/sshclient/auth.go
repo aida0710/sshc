@@ -49,7 +49,7 @@ type Auth struct {
 	//
 	// vault を見るのはここである。尋ねた結果は保存しない。保存は
 	// Secrets 画面の仕事であり、接続の途中で暗黙に永続化しない。打ったパスワードを保存するのも、
-	// 認証が通ったあとに利用者が答えたときだけである（Dialer.OfferPasswordSave）。
+	// 認証が通ったあとにユーザーが答えたときだけである（Dialer.OfferPasswordSave）。
 	Stored func(path string) (string, bool)
 	// Password は、その alias について保存されているアカウントパスワードを返す。
 	//
@@ -355,7 +355,7 @@ func (round keyboardRound) storedPasswordQuestion() int {
 	return -1
 }
 
-// typedPassword は、利用者が打った答えのうち、アカウントのパスワードと言える値を返す。
+// typedPassword は、ユーザーが打った答えのうち、アカウントのパスワードと言える値を返す。
 //
 // 「パスワード」と名乗る、画面に出さない問いが、まだ答えていないものの中にひとつだけあるときに
 // 限る。保存済みのパスワードを出すときより狭いのは、名乗らない問い（「Enter PIN:」など）への
@@ -607,7 +607,7 @@ type challengeAnswers struct {
 	answered []bool
 }
 
-// answerKeyboardChallenge は、まだ答えていない問いを利用者に尋ね、答えを返す。
+// answerKeyboardChallenge は、まだ答えていない問いをユーザーに尋ね、答えを返す。
 func answerKeyboardChallenge(prompt Prompter, challenge keyboardChallenge, answers challengeAnswers) ([]string, error) {
 	// name と instruction は、サーバーがユーザーへ向けて書いた文である。捨てると
 	// 「何を応答すればよいか」がそのユーザーに届かない。最初の未回答の問いの前に置く。

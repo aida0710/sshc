@@ -7,7 +7,7 @@ import (
 	"sshc/internal/vpnrefusal"
 )
 
-// engine が VPN の操作を断った理由を、利用者向けの英語の文に直す。
+// engine が VPN の操作を断った理由を、ユーザー向けの英語の文に直す。
 //
 // engine は決まった語（コード、項目の JSON パス、理由）だけを返す。文は
 // internal/vpnrefusal にあり、画面の英語と同じ文面を使う。ここは、CLI の引数を

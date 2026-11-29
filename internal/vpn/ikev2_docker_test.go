@@ -28,7 +28,7 @@ const (
 	ikev2TunnelTarget = "10.66.0.1"
 	// ikev2PushedDNS は、サーバーが配る DNS サーバーである。コンテナは使わない。
 	ikev2PushedDNS = "10.66.0.53"
-	// テスト用のサーバーが受け付ける利用者である。
+	// テスト用のサーバーが受け付けるユーザーである。
 	ikev2Username     = "fixture"
 	ikev2Password     = "fixture-password"
 	ikev2PSKIdentity  = "psk-client"

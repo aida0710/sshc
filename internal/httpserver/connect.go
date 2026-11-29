@@ -239,7 +239,7 @@ const StatusPath = handoff.StatusPath
 //
 // どこで起動したか分からない engine を、止められる必要がある。tmux の中か、
 // 閉じたターミナルか、supervisor の下か。探して回るより、走っているものに頼む方が
-// 短い。認可は handoff のシークレットひとつで、それを読めるのはこの計算機の利用者だけ
+// 短い。認可は handoff のシークレットひとつで、それを読めるのはこの計算機のユーザーだけ
 // である。
 const StopPath = "/cli/stop"
 

@@ -9,7 +9,7 @@ import (
 )
 
 // Go の macOS test runner は /var/folders 以下に一時ディレクトリを作る。
-// /var は /private/var への root 管理の互換 alias なので、利用者が状態ディレクトリへ
+// /var は /private/var への root 管理の互換 alias なので、ユーザーが状態ディレクトリへ
 // 置いた symlink とは区別して lock を取得できなければならない。
 func TestTryAcquireThroughMacOSSystemVarAlias(t *testing.T) {
 	info, err := os.Lstat("/var")

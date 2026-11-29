@@ -84,7 +84,7 @@ sshc vault unlock
 
 登録できるのは、実行中ファイルの所有元を確認できたHomebrew版またはreceipt対応`install.sh`版だけです。Homebrew版はCellar内のversion付き実体ではなく、更新後も同じ場所を指すformulaの`opt/sshc/bin/sshc`を登録します。手動copy、`make install`、source buildは推測で登録しません。
 
-同名unitがすでに存在し、sshcの管理markerがない場合は上書きも削除もしません。手作業で作成したunitから移行する場合は、利用者自身で停止して退避します。
+同名unitがすでに存在し、sshcの管理markerがない場合は上書きも削除もしません。手作業で作成したunitから移行する場合は、ユーザー自身で停止して退避します。
 
 ```sh
 systemctl --user disable --now sshc
@@ -181,7 +181,7 @@ sshc service disable
 
 | 終了条件 | 終了コード | 意味 |
 | --- | --- | --- |
-| Ctrl+C / SIGINT | 130 | 利用者が停止した |
+| Ctrl+C / SIGINT | 130 | ユーザーが停止した |
 | SIGTERM | 0 | プロセス管理ツールが停止した |
 | エンジンロックの取得失敗 | 1 | 同じユーザーのエンジンが既に動作している |
 

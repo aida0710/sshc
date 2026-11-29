@@ -31,7 +31,7 @@ var (
 	// bypassing the resolved authentication-destination check.
 	ErrPasswordBindingRequired = errors.New("an authentication destination binding is required")
 	// ErrStorageBusy は、別のworkspace更新が完了せずvaultを書き込めないことを報告する。
-	// HTTP層へstorage実装を公開せず、利用者に再試行可能な競合として伝える境界である。
+	// HTTP層へstorage実装を公開せず、ユーザーに再試行可能な競合として伝える境界である。
 	ErrStorageBusy = storage.ErrWorkspaceBusy
 	// ErrTooManyBackups は、世代バックアップが多すぎて、1 回のトランザクションで
 	// 暗号化し直せないことを報告する。マスターパスワード変更と、未対応の vault の

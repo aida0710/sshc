@@ -14,7 +14,7 @@ import (
 // 決め、ここは大分類を status に変えるだけである。自動同期の表示が持つ code も
 // 同じ表から出るので、同じ失敗が場所によって別の名前になることはない。
 
-// vaultUnavailable は、Sync の操作が保管庫に届かなかった理由のうち、利用者がロックを
+// vaultUnavailable は、Sync の操作が保管庫に届かなかった理由のうち、ユーザーがロックを
 // 解除（または作成）すれば解ける 2 つをまとめる。Sync の文脈ではどちらも「保管庫が
 // 使えない」なので同じ vault_locked で返す。
 func vaultUnavailable(err error) bool {
@@ -26,7 +26,7 @@ func syncProblem(c *echo.Context, err error) error {
 	if syncFailureStatus(failure.Kind) == http.StatusInternalServerError {
 		logUnexpectedFailure(c, failure.Code, err)
 	}
-	// 送る対象のファイル名が原因なら、利用者が名前を変えるか除外できるように、
+	// 送る対象のファイル名が原因なら、ユーザーが名前を変えるか除外できるように、
 	// どのファイルかを ~/.ssh からの相対パスで添える。
 	var unportable *remotesync.UnportablePathError
 	if errors.As(err, &unportable) {

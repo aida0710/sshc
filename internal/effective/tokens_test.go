@@ -83,7 +83,7 @@ func TestExpandTokensHashesTheConnectionAndNamesTheHostKeyLikeOpenSSH(t *testing
 		t.Errorf("ExpandTokens = %q, %v; want %q", got, err, want)
 	}
 
-	// HostKeyAlias が無ければ %k は利用者が打った名前である。
+	// HostKeyAlias が無ければ %k はユーザーが打った名前である。
 	withoutAlias := effective.TokenTarget{Alias: "Bastion", HostName: "203.0.113.10"}
 	if got, err := effective.ExpandTokens("%k", facts, withoutAlias); err != nil || got != "Bastion" {
 		t.Errorf("ExpandTokens(%%k) = %q, %v; want the alias", got, err)

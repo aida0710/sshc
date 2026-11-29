@@ -141,7 +141,7 @@ exit 0
 `
 }
 
-// イメージの作成の途中で利用者が切断した起動は、イメージの作成の失敗ではなく切断で終わり、
+// イメージの作成の途中でユーザーが切断した起動は、イメージの作成の失敗ではなく切断で終わり、
 // ルートの記録にも失敗として残らない。起動を頼んだほかの入口（別のタブや sshc vpn up）に、
 // 故障のように見せない。
 func TestAStartCutShortWhileBuildingTheImageEndsWithTheDisconnect(t *testing.T) {

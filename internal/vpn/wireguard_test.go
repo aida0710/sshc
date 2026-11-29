@@ -51,7 +51,7 @@ func wireGuardConfigSecrets() Secrets {
 }
 
 // コンテナへは、wg setconf が読む形に直して渡す。wg-quick だけが読む項目と注釈は書かない。
-// AllowedIPs は利用者が書いたものを使う。
+// AllowedIPs はユーザーが書いたものを使う。
 func TestWireGuardIsGivenOnlyWhatWgSetconfReads(t *testing.T) {
 	document := decodeAgentDocument(t, wireGuardConfigProfile(), wireGuardConfigSecrets())
 
@@ -100,7 +100,7 @@ func TestAnEndpointWithoutKeepaliveGetsTheSshcInterval(t *testing.T) {
 	}
 }
 
-// 設定ファイルは、利用者が書いたとおりの本文のまま Vault に置く。書き直さない。
+// 設定ファイルは、ユーザーが書いたとおりの本文のまま Vault に置く。書き直さない。
 func TestTheConfigIsKeptAsWritten(t *testing.T) {
 	own := wireGuardConfigProfile().OwnSecrets(Secrets{
 		WireGuard: &WireGuardSecrets{Config: testWireGuardConfig},

@@ -184,7 +184,7 @@ func TestTouchingARouteInUseChangesNothing(t *testing.T) {
 	}
 }
 
-// 知らせる文は、時間のかかる段階と、利用者が何かをする段階だけが持つ。
+// 知らせる文は、時間のかかる段階と、ユーザーが何かをする段階だけが持つ。
 func TestOnlyLongOrHumanPhasesHaveANotice(t *testing.T) {
 	for phase, wanted := range map[StartPhase]bool{
 		PhaseImage: true, PhaseApproval: true, PhaseContainer: false, PhaseTunnel: false, "": false,

@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// tmuxSessionPrefix は、sshc が開く tmux のセッションの名前の先頭である。利用者がサーバーで作ったセッションと
+// tmuxSessionPrefix は、sshc が開く tmux のセッションの名前の先頭である。ユーザーがサーバーで作ったセッションと
 // 見分けるために付ける。
 const tmuxSessionPrefix = "sshc-"
 
 // TmuxResuming は、すでに動いていた tmux のセッションにつながったかもしれない Process が実装する。そこで
-// 走っているのは利用者が残したプログラムなので、何も打ち込まず、新しいシェルとしても扱わない。
+// 走っているのはユーザーが残したプログラムなので、何も打ち込まず、新しいシェルとしても扱わない。
 type TmuxResuming interface{ ResumedTmuxSession() bool }
 
 func resumedTmuxSession(process Process) bool {

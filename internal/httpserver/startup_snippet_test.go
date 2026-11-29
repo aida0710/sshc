@@ -67,7 +67,7 @@ func TestAStartupSnippetIsSentWhileTheDestinationIsUnchanged(t *testing.T) {
 }
 
 // 割り当てた後で接続先が変わったら送らず、そのことをターミナルでも知らせる。engine の
-// 記録だけでは、利用者は起動スニペットが止まったことに気付けない。
+// 記録だけでは、ユーザーは起動スニペットが止まったことに気付けない。
 func TestAStartupSnippetForAChangedDestinationIsHeldBackAndTheTerminalIsTold(t *testing.T) {
 	fixture := newStartupFixture(t)
 	fixture.destination = "moved"

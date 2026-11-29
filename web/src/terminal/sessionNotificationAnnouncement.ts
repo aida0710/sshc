@@ -28,7 +28,7 @@ export function announceSessionNotification(announcement: SessionAnnouncement): 
   showBrowserNotification(sessionBrowserNotification(announcement));
 }
 
-// プログラムが利用者を待っていることを知らせる。Android では、このマシンのエンジンが自分のセッションに出すのと同じ
+// プログラムがユーザーを待っていることを知らせる。Android では、このマシンのエンジンが自分のセッションに出すのと同じ
 // 許可待ちのチャンネルに出す。音はそのチャンネルの設定で鳴るので、この画面が鳴らすのはブラウザだけ。Android は
 // 同じ待ちを1回しか出さない（BlockedProgramWatcher.markAnnounced）。
 export function announceBlockedProgram(announcement: SessionAnnouncement): void {

@@ -87,7 +87,7 @@ func mirageAt(server *testServer, strict string, userKnownHostsFiles []string) s
 // SFTP の転送などの尋ねない接続は、未知の鍵を StrictHostKeyChecking に関わらず断るので含めない。
 type connectionRoute struct {
 	name string
-	// connect は接続し、利用者に見せる失敗の文（ターミナルの出力か、SFTP のタブの接続ログの文）と、
+	// connect は接続し、ユーザーに見せる失敗の文（ターミナルの出力か、SFTP のタブの接続ログの文）と、
 	// 失敗の理由を返す。
 	connect func(t *testing.T, dialer sshclient.Dialer, target sshclient.Target) (string, error)
 }
@@ -198,7 +198,7 @@ func TestAKeySavedBySSHOutsideSSHIsMatchedOnTheNextConnection(t *testing.T) {
 }
 
 // 保存しなくても今までどおり接続する設定。ask は接続のたびにフィンガープリントを見せて尋ねる。
-// UserKnownHostsFile が /dev/null か none なのは、鍵を覚えないという利用者の指定である（OpenSSH と同じ）。
+// UserKnownHostsFile が /dev/null か none なのは、鍵を覚えないというユーザーの指定である（OpenSSH と同じ）。
 func TestConnectionsThatNeverSaveTheKeyStillConnect(t *testing.T) {
 	for _, test := range []struct {
 		name                string

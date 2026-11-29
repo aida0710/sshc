@@ -18,7 +18,7 @@ import (
 // v0.3.1 の `brew install` は "no Go files in ..." で落ちた。formula は
 // `go build` に package を渡しておらず、tarball の root を建てようとしていた
 // main は ./cmd/sshc に居る。リリースは緑のまま出ており、気付いたのは
-// 利用者が打ったときだった。
+// ユーザーが打ったときだった。
 //
 // ここは brew を持たないマシンでも走る。読むのは formula に書いてある文字列で
 // あり、それを同じ引数で実行してみるだけである。
@@ -73,9 +73,9 @@ func TestTheFormulaBuildsTheWebUIBeforeTheBinary(t *testing.T) {
 	}
 }
 
-// formula の Node は CI・リリースの Node と版が違う（利用者の PATH の node を替えないため）。CI が formula の
+// formula の Node は CI・リリースの Node と版が違う（ユーザーの PATH の node を替えないため）。CI が formula の
 // Node でも組み立て、リリースと同じ画面になることを確かめる。ここが無いと、組み立ての失敗や画面の違いに、
-// 利用者が brew で入れるまで気付けない。
+// ユーザーが brew で入れるまで気付けない。
 func TestCIWorkflowBuildsTheSameWebUIWithTheNodeOfTheFormula(t *testing.T) {
 	const buildStep = "Build the same web UI with the Node of the Homebrew formula"
 	node := formulaNode(t, readFormula(t))
@@ -101,7 +101,7 @@ func TestCIWorkflowBuildsTheSameWebUIWithTheNodeOfTheFormula(t *testing.T) {
 	}
 }
 
-// formulaNode は、formula が画面を組み立てる Node のメジャー版を返す。版の付かない node は、入れると利用者の PATH の
+// formulaNode は、formula が画面を組み立てる Node のメジャー版を返す。版の付かない node は、入れるとユーザーの PATH の
 // node を替えるので、版の付いた keg-only の formula（node@24 など）でなければならない。
 func formulaNode(t *testing.T, formula string) string {
 	t.Helper()
@@ -176,7 +176,7 @@ func TestTheFormulaPassesTheTaggedCommitThatTheArchiveLacks(t *testing.T) {
 // formula が -X で名指す変数は、cmd/sshc に string の変数として実在しなければならない。
 //
 // go build は、存在しない変数への -X を何も言わずに無視する。名前を変えたり消したりすると、
-// Homebrew 版だけがバージョンやコミットを失い、気付くのは利用者が About sshc を開いたときになる。
+// Homebrew 版だけがバージョンやコミットを失い、気付くのはユーザーが About sshc を開いたときになる。
 func TestTheFormulaStampsVariablesThatExist(t *testing.T) {
 	stamped := regexp.MustCompile(`-X main\.(\w+)=`).FindAllStringSubmatch(readFormula(t), -1)
 	if len(stamped) == 0 {

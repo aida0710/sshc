@@ -29,14 +29,14 @@ function ShortcutHarness({ ready, openPalette }: { ready: boolean; openPalette: 
 }
 
 // IS_REACT_ACT_ENVIRONMENT は、React が act() の外の更新を警告するかを決める。この
-// テストはブラウザと同じ順（画面の書き換え → 利用者のキー入力 → 描画後の effect）を
+// テストはブラウザと同じ順（画面の書き換え → ユーザーのキー入力 → 描画後の effect）を
 // 作るので、act() で effect まで一度に流さず、その間だけ警告を止める。
 type ReactActEnvironment = { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
 
 describe("useAppShortcuts", () => {
   // ready の画面が出た直後、描画後の effect が走る前に押された Ctrl+K も
   // パレットを開く。画面は操作できるように見えるので、そこで押したキーを
-  // 捨てると、利用者には押しても何も起きなかったように見える。
+  // 捨てると、ユーザーには押しても何も起きなかったように見える。
   it("opens the palette for Ctrl+K pressed as soon as the ready screen is shown", async () => {
     const actEnvironment = globalThis as ReactActEnvironment;
     const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;

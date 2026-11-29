@@ -244,7 +244,7 @@ describe("VPNPanel", () => {
     expect(createVPNProfile.mock.calls[0]?.[0]).not.toHaveProperty("target");
   });
 
-  // 利用者が知っているのは製品の名前なので、プロトコルは製品名で選べる。送るのは
+  // ユーザーが知っているのは製品の名前なので、プロトコルは製品名で選べる。送るのは
   // openconnect のプロトコル名のままである。
   it("offers OpenConnect protocols by product name and sends the protocol name", async () => {
     const user = userEvent.setup();
@@ -461,7 +461,7 @@ describe("VPNPanel", () => {
       render(<VPNPanel api={buildApi({ vpnOverview, disconnectVPNRoute })} />);
       expect(await screen.findByText(/building the image/)).toBeVisible();
 
-      // 読み直しが始まり、その応答が返る前に、利用者がルートを止める。
+      // 読み直しが始まり、その応答が返る前に、ユーザーがルートを止める。
       await act(async () => {
         await vi.advanceTimersByTimeAsync(routeProgressIntervalMs * 2);
       });
@@ -744,7 +744,7 @@ describe("VPNPanel", () => {
 
     await user.click(within(route).getByRole("button", { name: "Connect" }));
 
-    // 用意している間は札が「connecting」と言うので、［Connect］は押せなくなるだけで、同じことを言わない。
+    // 用意している間はバッジが「connecting」と言うので、［Connect］は押せなくなるだけで、同じことを言わない。
     expect(within(route).getByText("connecting")).toBeVisible();
     expect(within(route).getByRole("button", { name: "Connect" })).toBeDisabled();
     expect(within(route).getByRole("button", { name: "Connect" })).not.toHaveAttribute("aria-busy");

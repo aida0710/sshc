@@ -163,7 +163,7 @@ func (s *Service) Add(candidate Candidate, expectedFingerprint string, acknowled
 
 // Remember は、接続のハンドシェイクで受け入れたホスト鍵を path の known_hosts へ 1 行追加する。
 //
-// 鍵を受け入れるかは、接続がすでに StrictHostKeyChecking と利用者の確認で決めて
+// 鍵を受け入れるかは、接続がすでに StrictHostKeyChecking とユーザーの確認で決めて
 // いる。path は UserKnownHostsFile の最初のファイルである。sshc が書けるのは
 // ワークスペース（~/.ssh）の中だけで、外のファイルには ErrNotWritable を返す。
 // ~/.ssh がシンボリックリンクでも、ホームの表記の path はリンク先の実体へ書く。
@@ -198,7 +198,7 @@ func candidateFingerprint(candidate Candidate) (string, error) {
 //
 // 追加は読む・重複を確かめる・書くの三段で、Workspace の全ペインを並行に開くと、
 // 未知のホストを同時に書く接続どうしが重なる。追加は完全一致の重複を書かないので、
-// 読み直して繰り返しても利用者の同意の意味は変わらない。数回で足りないのは誰かが
+// 読み直して繰り返してもユーザーの同意の意味は変わらない。数回で足りないのは誰かが
 // 書き続けている場合で、そのときは衝突として返す。
 const appendAttempts = 5
 

@@ -15,8 +15,8 @@ import (
 	"sshc/internal/platform"
 )
 
-// ErrRouteDisconnected は、利用者が切断したルートを、自動再接続では起動し直さない
-// ことを表す。起動の途中で利用者が切断したときも、起動はこの理由で終わる。
+// ErrRouteDisconnected は、ユーザーが切断したルートを、自動再接続では起動し直さない
+// ことを表す。起動の途中でユーザーが切断したときも、起動はこの理由で終わる。
 var ErrRouteDisconnected = errors.New("the vpn route was disconnected by the user")
 
 // ErrRouteStopped は、起動の途中でルートが停止されたことを表す。sshcエンジンの終了
@@ -31,9 +31,9 @@ var ErrRouteStopped = errors.New("the vpn route was stopped while it was startin
 type Manager struct {
 	// directory は、プロファイルごとのルートの置き場所（routeDirectory）を置く場所である。
 	directory string
-	// owner は、このengineを動かしている利用者である。コンテナの名前と札に使う。
+	// owner は、このengineを動かしているユーザーである。コンテナの名前とラベルに使う。
 	owner int
-	// workspace は、この engine の workspace を表す短い識別子である。同じ利用者の
+	// workspace は、この engine の workspace を表す短い識別子である。同じユーザーの
 	// 別の workspace の engine が立てたコンテナと取り違えないために使う。
 	workspace string
 
@@ -111,7 +111,7 @@ func (manager *Manager) Close() { manager.close() }
 // Available は、このマシンでVPNルートを使えるかを返す。
 //
 // ここで見るのは Docker だけである。トンネルのデバイスは backend ごとに違うので、
-// そのプロファイルを起こすときに確かめる。使えない理由は隠さない。利用者が何を
+// そのプロファイルを起こすときに確かめる。使えない理由は隠さない。ユーザーが何を
 // 用意すればよいかを決める情報である。
 func (manager *Manager) Available(ctx context.Context) error {
 	_, err := manager.command(ctx)
@@ -322,7 +322,7 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 	if err := profile.Validate(); err != nil {
 		return err
 	}
-	// 起動を求められたので、利用者が切断したルートでも、もう切断したままにはしない。
+	// 起動を求められたので、ユーザーが切断したルートでも、もう切断したままにはしない。
 	state.setDisconnected(false)
 
 	name := manager.containerName(profileName)
@@ -445,9 +445,9 @@ func (manager *Manager) Forget(ctx context.Context, profileName string) error {
 	return manager.stopLocked(ctx, profileName)
 }
 
-// Disconnect は、利用者の求めでルートを切断する。
+// Disconnect は、ユーザーの求めでルートを切断する。
 //
-// Stop と違い、利用者が切断したことを覚えておく（Disconnected）。ルートを止めると、
+// Stop と違い、ユーザーが切断したことを覚えておく（Disconnected）。ルートを止めると、
 // それを通っていた接続も切れる。その自動再接続で、切断したルートを起動し直さない
 // ためである。停止より先に覚える。停止の途中に切れた接続の再接続が、先にルートを
 // 起動し直さないようにする。
@@ -473,7 +473,7 @@ func (manager *Manager) Disconnect(ctx context.Context, profileName string) erro
 	return nil
 }
 
-// Disconnected は、利用者がこのルートを切断し、まだ起動し直していないかを返す。
+// Disconnected は、ユーザーがこのルートを切断し、まだ起動し直していないかを返す。
 func (manager *Manager) Disconnected(profileName string) bool {
 	return manager.state(profileName).isDisconnected()
 }
@@ -525,7 +525,7 @@ func (manager *Manager) command(ctx context.Context) (dockerCommand, error) {
 //
 // Docker Desktop を起動していない mac では、docker info は失敗するまでに1秒以上
 // かかる。画面の読み直しのたびに探し直すと、そのたびに一覧が遅れる。ルートの起動
-// のように利用者が求めた操作は、command でその場で探し直す。
+// のようにユーザーが求めた操作は、command でその場で探し直す。
 func (manager *Manager) commandForReading(ctx context.Context) (dockerCommand, error) {
 	if err := manager.lookup.lock(ctx); err != nil {
 		return dockerCommand{}, err

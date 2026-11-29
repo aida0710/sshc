@@ -28,7 +28,7 @@ export type VPNProfileActions = {
 
 // profileColumns は、見出しと行が揃えて使う列である（名前・状態・使う接続・操作）。見出しと行は別々の
 // グリッドなので、中身で幅の決まる列を使わない。状態と操作の列は幅を決め、残りを名前と接続で分ける。
-// 板が狭いと名前の列が残らないので、行を札にする。画面の幅でなく板の幅で決めるのは、PCではナビが
+// 板が狭いと名前の列が残らないので、行をバッジにする。画面の幅でなく板の幅で決めるのは、PCではナビが
 // 252pxを取るからである。
 const profileColumns = "@2xl:grid @2xl:grid-cols-[minmax(0,1.2fr)_11rem_minmax(0,1fr)_12rem] @2xl:gap-x-4";
 
@@ -136,7 +136,7 @@ export function VPNProfileRow({
         <ProfileConnections connections={status.connections} />
       </div>
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 @2xl:col-start-auto @2xl:row-start-auto @2xl:pr-1">
-        {/* ルートを用意している間は、左の札が回る印と「接続中」を出すので、［接続］は押せなくするだけにする
+        {/* ルートを用意している間は、左のバッジが回る印と「接続中」を出すので、［接続］は押せなくするだけにする
             （同じことを2か所で言わない。Home の接続先のカードと同じ形）。 */}
         <Button
           small
@@ -174,7 +174,7 @@ export function VPNProfileRow({
 }
 
 // TunnelDetail は、コンテナの中のトンネルが名乗っているものを見せる。接続できない
-// ときに、ルートがどこまでできているかを利用者が自分で読める場所である。列が狭いので
+// ときに、ルートがどこまでできているかをユーザーが自分で読める場所である。列が狭いので
 // 値だけを並べ、項目の名前は読み上げと title で伝える。
 function TunnelDetail({ tunnel }: { tunnel: NonNullable<VPNProfileStatus["tunnel"]> }) {
   const t = useTranslate();

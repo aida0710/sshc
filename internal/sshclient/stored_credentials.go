@@ -41,7 +41,7 @@ func (offer *passwordOffer) wasOffered() bool { return offer != nil && offer.off
 //
 // 2回目にTOTPを聞かれたなら、送ったコードは断られている。同じ時間窓では同じ
 // コードができるので、送り直してもまた断られ、サーバーの試行回数の制限を
-// 使い切るだけである。2回目からは利用者に尋ねる。
+// 使い切るだけである。2回目からはユーザーに尋ねる。
 type totpOffer struct {
 	target   Target
 	provider func(target Target, question string) (string, bool)
@@ -87,7 +87,7 @@ func (a Auth) newStoredCredentials(target Target) storedCredentials {
 	}
 }
 
-// explainUnanswered は、保存済みの値が拒否されたあとで利用者に尋ねられなかった
+// explainUnanswered は、保存済みの値が拒否されたあとでユーザーに尋ねられなかった
 // 失敗を、認証の拒否としても見分けられるようにする。
 //
 // 非対話の接続では、拒否のあとに尋ねる質問が ErrPromptUnavailable で終わる。

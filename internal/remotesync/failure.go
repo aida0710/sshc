@@ -59,7 +59,7 @@ func is(targets ...error) func(error) bool {
 
 // failureRules は、この package のあらゆる失敗を code と kind に写す唯一の表である。
 // HTTP の問題応答と自動同期の失敗（AutoFailed の Detail）が同じ表を使うので、同じ
-// 失敗が場所によって別の名前になることはない。自動同期が利用者の判断を待つ理由
+// 失敗が場所によって別の名前になることはない。自動同期がユーザーの判断を待つ理由
 // （AutoBlocked の Detail の remote_moved、remote_deleted、conflicts、removals）は
 // この表の外の語で、auto.go が決める。順序にも意味がある: io.ErrUnexpectedEOF は
 // net.Error に包まれて届くことがあり、ネットワーク一般より先に見る。

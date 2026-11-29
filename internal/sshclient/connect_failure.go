@@ -13,7 +13,7 @@ import (
 	"sshc/internal/keys"
 )
 
-// ConnectFailure は、接続できなかった理由の種類である。利用者向けの文（FailureSentence）と、
+// ConnectFailure は、接続できなかった理由の種類である。ユーザー向けの文（FailureSentence）と、
 // 画面の一覧に出す短い語（HTTP の層が通信形式の語へ変える）を選ぶのに使う。
 type ConnectFailure int
 
@@ -99,7 +99,7 @@ func connectionCut(err error) bool {
 		strings.Contains(err.Error(), disconnectText)
 }
 
-// failureSentence は、理由の種類ごとの利用者向けの文である。
+// failureSentence は、理由の種類ごとのユーザー向けの文である。
 var failureSentence = map[ConnectFailure]string{
 	ConnectFailureRefused:         "接続を拒否されました。SSHサーバーが動いているか、ポート番号が合っているかを確認してください。",
 	ConnectFailureTimedOut:        "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",

@@ -87,7 +87,7 @@ export function TerminalStatusBanners({ session, problem, link, onLinkNow, onLin
           role="status"
           actions={(
             <>
-              {/* busy-label-exempt: ［やめる］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 利用者が決めた）。 */}
+              {/* busy-label-exempt: ［やめる］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 ユーザーが決めた）。 */}
               <Button small busy={hostKeyAnswer.answering === false} busyLabel={null} disabled={hostKeyAnswer.answering !== null} onClick={() => hostKeyAnswer.answer?.(question.fingerprint, false)} className={bannerButton}>
                 {t("terminal.hostKeyReject")}
               </Button>

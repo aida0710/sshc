@@ -18,7 +18,7 @@
 # 環境変数:
 #   SSHC_VERSION      入れるバージョン（既定: 最新）
 #   SSHC_INSTALL_DIR  置き先（既定: root なら /usr/local/bin、他は ~/.local/bin）
-#   SSHC_INSTALL_CALLER  sshc update が "update" を渡す。利用者が設定するものではない
+#   SSHC_INSTALL_CALLER  sshc update が "update" を渡す。ユーザーが設定するものではない
 
 set -eu
 

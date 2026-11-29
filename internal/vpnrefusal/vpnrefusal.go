@@ -1,4 +1,4 @@
-// Package vpnrefusal は、VPN の操作や接続を断った理由を、決まった語と、利用者
+// Package vpnrefusal は、VPN の操作や接続を断った理由を、決まった語と、ユーザー
 // 向けの1文に直す。
 //
 // HTTP API の problem、engine の中継の答え、CLI の表示、Terminal の接続ログが同じ
@@ -50,7 +50,7 @@ const (
 	// CodeChangedConcurrently は、読んでから書くまでのあいだに、ほかの操作が同じ
 	// 設定を変えたことを表す。何も書いていない。
 	CodeChangedConcurrently = "vpn_changed_concurrently"
-	// CodeRouteDisconnected は、利用者がルートを切断したため、ルートを起動しなかった（起動の
+	// CodeRouteDisconnected は、ユーザーがルートを切断したため、ルートを起動しなかった（起動の
 	// 途中なら中止した）ことを表す。
 	CodeRouteDisconnected = "vpn_route_disconnected"
 	// CodeRouteStopped は、起動の途中でルートが停止されたため、起動を中止したことを表す。
@@ -149,7 +149,7 @@ func HasLogs(code string) bool {
 	return false
 }
 
-// RequiresAction は、利用者が何かを直さない限り、繰り返しても同じ理由で断られるかを
+// RequiresAction は、ユーザーが何かを直さない限り、繰り返しても同じ理由で断られるかを
 // 返す。Terminal はこれが真なら再接続を繰り返さない。
 func (refusal Refusal) RequiresAction() bool {
 	switch refusal.Code {

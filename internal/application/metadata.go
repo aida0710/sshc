@@ -144,7 +144,7 @@ type FileTransferSettings struct {
 }
 
 // BackgroundSettings は背景画像ライブラリの保存方針である。
-// 画像のバイト列は変換せず、ここでは利用者が許可する合計容量だけを持つ。
+// 画像のバイト列は変換せず、ここではユーザーが許可する合計容量だけを持つ。
 type BackgroundSettings struct {
 	CapacityMiB int `json:"capacityMiB,omitempty"`
 }

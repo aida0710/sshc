@@ -1,7 +1,7 @@
 import { useTranslate } from "../i18n/context";
 
-// この接続がVPNプロファイルのルートを通ることを、接続を見ている場所で示す小さな札。
-// Terminal と SFTP のどちらからも同じ言い方で出す。札は利用者が付けたルートの名前を持ち長さが決まらないので、
+// この接続がVPNプロファイルのルートを通ることを、接続を見ている場所で示す小さなバッジ。
+// Terminal と SFTP のどちらからも同じ言い方で出す。バッジはユーザーが付けたルートの名前を持ち長さが決まらないので、
 // 置き場所の幅に合わせて縮み、入りきらない分を「…」にする（全文は title で読める）。縮まないと、狭い
 // ペインの見出しで右のボタンに重なる。
 export function VPNProfileChip({ name, className = "" }: { name: string; className?: string }) {

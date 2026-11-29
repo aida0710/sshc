@@ -7,7 +7,7 @@ type Reopening struct {
 	Alias        string
 	ShellProfile string
 	Workspace    string
-	// PinnedTitle は、利用者がセッションに付けた名前である。付けていなければ ""。
+	// PinnedTitle は、ユーザーがセッションに付けた名前である。付けていなければ ""。
 	PinnedTitle string
 	// WorkingDirectory は、セッションが1度も報告しなかったとき "" である。
 	WorkingDirectory string
@@ -33,9 +33,9 @@ func (s *Session) Reopening() Reopening {
 	return reopening
 }
 
-// Reopenings は、まだ使っているセッションを、一覧の順に書き表す。利用者が閉じたセッションと、プログラムが
+// Reopenings は、まだ使っているセッションを、一覧の順に書き表す。ユーザーが閉じたセッションと、プログラムが
 // 終わったセッションは含めない。接続を失った SSH のセッションは、再接続を待っていても、あきらめていても、
-// まだ使っているものとする。利用者が手で再接続するために残したものである。
+// まだ使っているものとする。ユーザーが手で再接続するために残したものである。
 func (r *Registry) Reopenings() []Reopening {
 	sessions := r.listedSessions()
 	reopenings := make([]Reopening, 0, len(sessions))

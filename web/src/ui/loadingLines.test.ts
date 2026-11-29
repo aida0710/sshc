@@ -4,7 +4,7 @@ import { waitingKeys } from "../testing/waitingWording";
 
 // 区画の一部や全体を読み込んでいる間の1行は、PanelState（layout line か block）で出す（2026-11-25、字の大きさ・色・
 // 回る印の有無が場所ごとに違っていたのをそろえた）。この検査は、待っている間を言う文言を素の要素に直に書いたものを
-// 見つける。ボタンは busyButtons.test.ts が見る。ほかの役のもの（画面の上に浮かぶ知らせ、接続中のパネル、札など）
+// 見つける。ボタンは busyButtons.test.ts が見る。ほかの役のもの（画面の上に浮かぶ知らせ、接続中のパネル、バッジなど）
 // は、要素の前の行に loading-line-exempt と理由を書いて外す。
 const exemption = "loading-line-exempt";
 

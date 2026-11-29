@@ -65,7 +65,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
   // startingProfiles は、この画面がいまルートを用意させているプロファイルである。用意は
   // 初回のイメージの作成で分単位になるので、ほかのプロファイルの操作は止めない。
   const [startingProfiles, setStartingProfiles] = useState<ReadonlySet<string>>(() => new Set());
-  // abandonedStarts は、用意の途中で利用者が切断したプロファイルである。sshcエンジンは
+  // abandonedStarts は、用意の途中でユーザーが切断したプロファイルである。sshcエンジンは
   // その用意を打ち切るので、打ち切られた失敗は知らせない。
   const abandonedStarts = useRef(new Set<string>());
   // failedProfile は、直前にルートを用意できなかったプロファイルである。失敗の文の

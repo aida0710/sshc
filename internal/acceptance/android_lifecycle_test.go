@@ -42,7 +42,7 @@ func TestTheAndroidShellExcludesPrivateStateFromBackupAndDeviceTransfer(t *testi
 	}
 }
 
-// dataSyncのforeground serviceは、利用者がタスクを閉じたときとAndroidが時間切れを
+// dataSyncのforeground serviceは、ユーザーがタスクを閉じたときとAndroidが時間切れを
 // 通知したときに止まる。タスクを閉じたときは、エンジンが止まり終える（開き直しの記録を
 // 書き終える）までforegroundのまま残り、そのあとで外れる。起動に失敗した画面では、
 // serviceへの接続を保ったまま診断を出し、同じ画面から再試行できる。

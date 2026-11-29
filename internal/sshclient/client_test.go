@@ -875,7 +875,7 @@ func TestAHandshakeTheServerNeverAnswersFailsWithinItsTimeout(t *testing.T) {
 
 func TestAPasswordTypedAfterTheConnectTimeoutStillAuthenticates(t *testing.T) {
 	const connectTimeout = 300 * time.Millisecond
-	// 利用者が ConnectTimeout より長く考えてから答える。
+	// ユーザーが ConnectTimeout より長く考えてから答える。
 	const thinkingTime = 2 * connectTimeout
 	server := newTestServer(t, serverOptions{Password: "hunter2"})
 	target := targetWith(server)
@@ -900,7 +900,7 @@ func TestAPasswordTypedAfterTheConnectTimeoutStillAuthenticates(t *testing.T) {
 	}
 }
 
-// 認証中の待ちは、利用者の入力のほかにサーバーの側（プッシュ承認、PAMの遅延）や
+// 認証中の待ちは、ユーザーの入力のほかにサーバーの側（プッシュ承認、PAMの遅延）や
 // エージェントの側（Touch ID）にもある。OpenSSH と同じく ConnectTimeout では数えない。
 func TestAServerThatChecksAPasswordLongerThanTheConnectTimeoutStillAuthenticates(t *testing.T) {
 	const connectTimeout = 300 * time.Millisecond
@@ -921,7 +921,7 @@ func TestAServerThatChecksAPasswordLongerThanTheConnectTimeoutStillAuthenticates
 }
 
 // silencingConn は、silence のあとにサーバーから届くものをクライアントへ渡さない。
-// 利用者が答えたあとに応答しなくなったサーバーを再現する。
+// ユーザーが答えたあとに応答しなくなったサーバーを再現する。
 type silencingConn struct {
 	net.Conn
 	silenced  atomic.Bool
@@ -950,10 +950,10 @@ func (c *silencingConn) Close() error {
 }
 
 // 答えたら同じ長さで数え直す。数え直さなければ、答えたあとに応答しなくなった
-// サーバーへの接続は、利用者が閉じるまで終わらない。
+// サーバーへの接続は、ユーザーが閉じるまで終わらない。
 func TestAServerThatFallsSilentAfterTheHostKeyIsAcceptedFailsWithinTheConnectTimeout(t *testing.T) {
 	const connectTimeout = 300 * time.Millisecond
-	// 利用者が ConnectTimeout より長く考えてから答える。
+	// ユーザーが ConnectTimeout より長く考えてから答える。
 	const thinkingTime = 2 * connectTimeout
 	// 数え直した時計が切れるまでの待ちの上限。ConnectTimeout に十分な余裕を足す。
 	const giveUpWithin = 10 * connectTimeout

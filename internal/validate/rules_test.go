@@ -11,7 +11,7 @@ import (
 //
 // グループ名はディレクトリ名になり、その表記は Include のパスに現れる。alias で
 // 同じ理由から拒んでいるのと同じ危うさである。長らく Go はこれを受け入れ、画面だけが
-// 断っていた。画面の方が厳しいという、利用者に直しようのない食い違いだった。
+// 断っていた。画面の方が厳しいという、ユーザーに直しようのない食い違いだった。
 func TestAGroupNameCannotStartWithADash(t *testing.T) {
 	if validate.GroupName("-foo") == nil {
 		t.Error("a group name starting with a dash was accepted")

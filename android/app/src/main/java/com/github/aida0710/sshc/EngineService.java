@@ -17,7 +17,7 @@ import java.util.concurrent.Executors;
 
 import mobile.Mobile;
 
-/** 利用者が開始したtaskの生存中にengineを維持するforeground service。 */
+/** ユーザーが開始したtaskの生存中にengineを維持するforeground service。 */
 public final class EngineService extends Service {
     private static final String TAG = "sshc";
     private static final String CHANNEL = "engine";
@@ -75,7 +75,7 @@ public final class EngineService extends Service {
         return failure;
     }
 
-    /** 利用者がissueへ貼れる安定した失敗code。 */
+    /** ユーザーがissueへ貼れる安定した失敗code。 */
     String failureCode() {
         return failureCode;
     }
