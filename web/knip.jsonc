@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // 使われていないファイル、export、依存を見つける（make test と CI の Web の lint で流す）。
+  // 入口は Vite・Vitest・Playwright の設定から knip が読む。ここには、それ以外の入口と、見なくてよいものだけを書く。
+  "entry": [
+    // ブラウザが直接読む Service Worker と、つながらないときの画面。どこからも import されない。
+    "public/sw.js",
+    "public/offline.js"
+  ],
+  "ignore": [
+    // api/openapi.yaml と Go の規則から生成する。使わない名前も生成元に合わせて出す。
+    "src/api/schema.d.ts",
+    "src/rules/*.generated.ts"
+  ],
+  // Windows の e2e が、ファイルの権限を直すのに呼ぶ OS のコマンド。npm の依存ではない。
+  "ignoreBinaries": ["icacls"],
+  // ファイルの中だけで使う型は、名前を付けて export していてもよい（ほかのファイルの型の説明から指せる）。
+  "ignoreExportsUsedInFile": { "interface": true, "type": true }
+}

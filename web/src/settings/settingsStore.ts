@@ -17,7 +17,6 @@ export {
   standardPresetId,
   type GlobalSettings,
   type InterfaceSettings,
-  type InterfaceState,
   type InterfaceStateKey,
   type MachineSettings,
   type SettingsDocument,
@@ -86,7 +85,7 @@ export function useShownRunTarget(): string | null {
 
 // showSettingsOf は、画面が描く設定を、runTarget のエンジンのもの（null はこのマシン）にする。読むのは
 // useSettingsSync が行う。書きかけの変更は、始めたときのエンジンへ送る。
-export function showSettingsOf(runTarget: string | null): void {
+function showSettingsOf(runTarget: string | null): void {
   if (runTarget === shownRunTarget) return;
   shownRunTarget = runTarget;
   shownListeners.forEach((listener) => listener());

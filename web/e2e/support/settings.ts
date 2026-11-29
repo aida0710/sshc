@@ -13,7 +13,7 @@ export function standardPresetMetadata(preset: Omit<SettingsPreset, "id">): stri
 // The engine keeps the settings and this machine's screen state (GET /api/v1/settings). It writes the state
 // to its file only every half minute, so a test reads and seeds it through the API, as the page does.
 
-export async function readSettings(page: Page): Promise<SettingsDocument> {
+async function readSettings(page: Page): Promise<SettingsDocument> {
   return page.evaluate(async () => {
     const csrf = window.sessionStorage.getItem("sshc.session.csrf") ?? "";
     const response = await fetch("/api/v1/settings", { credentials: "same-origin", headers: { "X-SSHC-CSRF": csrf } });

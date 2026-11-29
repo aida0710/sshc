@@ -2,8 +2,8 @@ import { useEngineApis } from "../shell/engineApis";
 import { LockScreen } from "./LockScreen";
 import { useCallback, useEffect, useState } from "react";
 import { failureCode } from "../api/client";
-import { credentialsApi, type CredentialList, type CredentialKind, type CredentialsApi } from "../api/credentials";
-import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
+import type { CredentialList, CredentialKind, CredentialsApi } from "../api/credentials";
+import type { PasswordVaultStatus, VaultApi } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Button, Notice } from "../ui/surface";
@@ -24,7 +24,6 @@ import { credentialRows, type CredentialRow as Row } from "./credentialRows";
 // The secrets screen edits credentials, and opens, locks and re-keys the
 // vault that holds them.
 export type SecretsApi = CredentialsApi & VaultApi;
-export const secretsApi: SecretsApi = { ...credentialsApi, ...vaultApi };
 
 const mobileTouchTargets = "[&_button]:min-h-10 md:[&_button]:min-h-0";
 
