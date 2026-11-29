@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { useTranslate } from "../i18n/context";
-import { ActionMenu, revealOnHover, type ActionMenuItem } from "../ui/ActionMenu";
+import { ActionMenu, revealOnHoverAtPcSize, type ActionMenuItem } from "../ui/ActionMenu";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import { draggableCursor, dropTargetLook } from "../ui/dragAndDropLook";
 import { Icon } from "../ui/icons";
@@ -91,7 +91,7 @@ export function WorkspaceRow({
         {unread && !expanded ? (
           <span aria-label={t("terminal.unreadNotification")} className="size-2 shrink-0 rounded-full bg-notice-ink" />
         ) : null}
-        <span className={`shrink-0 text-2xs text-ink-faint ${revealOnHover}`}>{sessionCount}</span>
+        <span className={`shrink-0 text-2xs text-ink-faint ${revealOnHoverAtPcSize}`}>{sessionCount}</span>
       </button>
       <IconButton
         label={t("workspace.newSessionIn", { name })}
@@ -99,7 +99,7 @@ export function WorkspaceRow({
         dense
         disabled={!canOpenSession}
         onClick={onNewSession}
-        className={revealOnHover}
+        className={revealOnHoverAtPcSize}
       >
         <Icon name="plus" className="size-3.5" />
       </IconButton>
@@ -107,7 +107,7 @@ export function WorkspaceRow({
         label={t("workspace.actions", { name })}
         items={actions}
         triggerSize="row"
-        triggerClassName={revealOnHover}
+        triggerClassName={revealOnHoverAtPcSize}
         triggerTouchDense
         iconClassName="size-3.5"
       />

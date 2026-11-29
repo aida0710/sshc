@@ -271,6 +271,20 @@ test.describe("touch PC", () => {
     await expect(actions).toHaveCSS("opacity", "1");
     await expect(navigation.getByRole("button", { name: "Close Build" })).toBeVisible();
   });
+
+  test("shows a workspace's count and actions under the mouse, like a session's", async ({ page, installation }) => {
+    await openApplication(page, installation);
+    expect(await page.evaluate(() => matchMedia("(any-hover: hover)").matches)).toBe(false);
+    const navigation = page.getByRole("navigation", { name: "Primary" });
+    const newSession = navigation.getByRole("button", { name: "Open a session in Main" });
+    const actions = navigation.getByRole("button", { name: "Workspace actions for Main" });
+    await expect(newSession).toHaveCSS("opacity", "0");
+    await expect(actions).toHaveCSS("opacity", "0");
+
+    await navigation.getByRole("button", { name: /^Main/ }).hover();
+    await expect(newSession).toHaveCSS("opacity", "1");
+    await expect(actions).toHaveCSS("opacity", "1");
+  });
 });
 
 test("shows the sessions and workspaces another browser makes, even while this one has no session", async ({ page, installation, browser, context }) => {
