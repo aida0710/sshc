@@ -1456,7 +1456,7 @@ describe("SyncPanel", () => {
       await screen.findByRole("button", { name: "Apply the snapshot" }),
     ).toBeEnabled();
     expect(
-      screen.queryByRole("checkbox", { name: /overwrites files/i }),
+      screen.queryByRole("checkbox", { name: /overwrite files/i }),
     ).not.toBeInTheDocument();
   });
 

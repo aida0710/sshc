@@ -179,7 +179,7 @@ describe("OverviewPanel", () => {
     const cards = within(screen.getByRole("list", { name: "Available connections" })).getAllByRole("listitem");
     expect(database).toBeInTheDocument();
     expect(screen.getByText("bastion")).toBeInTheDocument();
-    expect(screen.queryByText("Host *.internal")).toBeNull();
+    expect(screen.queryByText(/\*\.internal/)).toBeNull();
     expect(launch).not.toHaveBeenCalled();
     expect(cards[0]).toHaveTextContent("database");
 

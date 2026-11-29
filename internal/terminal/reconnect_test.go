@@ -791,7 +791,7 @@ func TestClosingAConsoleDoesNotPromiseToDialAgain(t *testing.T) {
 	}
 
 	testwait.Until(t, func() bool { return !session.Live() })
-	if strings.Contains(string(snapshotOf(session)), "繋ぎ直します") {
+	if strings.Contains(string(snapshotOf(session)), "再接続します") {
 		t.Errorf("closed session announced a reconnect that will not occur:\n%s", snapshotOf(session))
 	}
 	if spy.count() != 1 {
@@ -853,7 +853,7 @@ func TestChoosingNoReconnectEndsTheSessionAtOnce(t *testing.T) {
 	if spy.count() != 1 {
 		t.Errorf("開き直しを %d 回試みた。0 を選んだのに繋ぎ直している", spy.count())
 	}
-	if strings.Contains(string(snapshotOf(session)), "試行上限に達しました") {
+	if strings.Contains(string(snapshotOf(session)), "上限に達しました") {
 		t.Errorf("繋ぎ直さない設定なのに、諦めたと書いた:\n%s", snapshotOf(session))
 	}
 }

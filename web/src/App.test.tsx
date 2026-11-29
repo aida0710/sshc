@@ -672,7 +672,7 @@ describe("App", () => {
     await user.click(await screen.findByRole("link", { name: "Connections" }));
     await screen.findByText("connections panel");
 
-    expect(screen.queryByRole("button", { name: /details/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Display and classification/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "offer inspector" }));
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Show Display and classification Needs attention" }));
