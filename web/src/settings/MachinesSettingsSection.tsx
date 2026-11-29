@@ -1,3 +1,4 @@
+import { SettingsLoadState } from "./SettingsLoadState";
 import { useState, type ReactNode } from "react";
 import { useLanguage } from "../i18n/context";
 import { ActionMenu } from "../ui/ActionMenu";
@@ -7,7 +8,6 @@ import { FieldProblems } from "../ui/FieldProblems";
 import { sizedControl } from "../ui/form";
 import { formatDateTime } from "../ui/format";
 import { InputDialog } from "../ui/InputDialog";
-import { PanelState } from "../ui/PanelState";
 import { Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
 import { presetName } from "./PresetPicker";
@@ -51,7 +51,7 @@ const whenStackedFullWidth = "col-span-2 @2xl/machines:col-span-1";
 // as they are saved (the preset). Renaming a machine, its log folder and removing it are done in their own dialogs.
 export function MachinesSettingsSection({ showHeading }: { showHeading: boolean }) {
   const { t } = useLanguage();
-  const { document, loadFailed, editMachine } = useSettingsDraft();
+  const { document, editMachine } = useSettingsDraft();
   const [failure, setFailure] = useState("");
   const [renaming, setRenaming] = useState<Machine | null>(null);
   const [choosingLogFolder, setChoosingLogFolder] = useState<Machine | null>(null);
@@ -67,7 +67,7 @@ export function MachinesSettingsSection({ showHeading }: { showHeading: boolean 
   return (
     <SettingsSection id="settings-machines" label={t("settings.machinesHeading")} icon="engine" showHeading={showHeading}>
       {document === null
-        ? (loadFailed ? <Notice tone="danger">{t("settings.loadFailed")}</Notice> : <PanelState tone="loading" title={t("settings.machinesLoading")} />)
+        ? <SettingsLoadState />
         : (
           <div className="flex flex-col gap-3">
             {failure === "" ? null : <Notice tone="danger" compact>{failure}</Notice>}

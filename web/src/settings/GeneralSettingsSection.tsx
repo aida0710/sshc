@@ -1,3 +1,4 @@
+import { SettingsLoadState } from "./SettingsLoadState";
 import { useTranslate } from "../i18n/context";
 import { isLocale, locales, localeLabelKeys } from "../i18n/locale";
 import type { MessageKey } from "../i18n/messages";
@@ -5,8 +6,6 @@ import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
 import { formatDuration } from "../ui/format";
 import { PageSection } from "../ui/page";
-import { PanelState } from "../ui/PanelState";
-import { Notice } from "../ui/surface";
 import { IntegerSetting } from "./IntegerSetting";
 import { SessionLogSettings } from "./SessionLogSettings";
 import { useSettingsDraft } from "./settingsDraftContext";
@@ -50,7 +49,7 @@ function withoutEmpty(settings: GlobalSettings): GlobalSettings {
 // The global settings: the same on every machine, whichever preset it uses.
 export function GeneralSettingsSection({ showHeading }: { showHeading: boolean }) {
   const t = useTranslate();
-  const { document, loadFailed, editGlobal } = useSettingsDraft();
+  const { document, editGlobal } = useSettingsDraft();
   const global = document?.global ?? {};
   const terminal = global.terminal ?? {};
   const transfers = global.fileTransfers ?? {};
@@ -61,7 +60,7 @@ export function GeneralSettingsSection({ showHeading }: { showHeading: boolean }
   if (document === null) {
     return (
       <SettingsSection id="settings-general" label={t("settings.generalHeading")} icon="global" showHeading={showHeading}>
-        {loadFailed ? <Notice tone="danger">{t("settings.loadFailed")}</Notice> : <PanelState tone="loading" title={t("terminal.settingsLoading")} />}
+        <SettingsLoadState />
       </SettingsSection>
     );
   }

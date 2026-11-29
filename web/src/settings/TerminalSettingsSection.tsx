@@ -1,3 +1,4 @@
+import { SettingsLoadState } from "./SettingsLoadState";
 import { useEffect, useState } from "react";
 import { failureCode } from "../api/client";
 import type { LocalShellProfile, SettingsApi } from "../api/settings";
@@ -5,7 +6,6 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
-import { Notice } from "../ui/surface";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
 import {
@@ -19,7 +19,6 @@ import { TerminalPreview } from "./TerminalPreview";
 import { TouchModeField } from "./TouchModeField";
 import { useDescribeFailure, useDraftProblem, useSettingsDraft } from "./settingsDraftContext";
 import { draftOf, settingsOf, unusableNumbers, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
-import { PanelState } from "../ui/PanelState";
 
 export type TerminalSettingsApi = Pick<SettingsApi, "localShellProfiles">;
 
@@ -75,7 +74,7 @@ export function TerminalSettingsSection({ api, presetId, showHeading }: {
   const compact = useMediaQuery(mobileViewportQuery);
   const [profiles, setProfiles] = useState<LocalShellProfile[]>([]);
   const [tab, setTab] = useState<TerminalSettingsTab>("look");
-  const { document, loadFailed, editPreset, discarded, savedCount } = useSettingsDraft();
+  const { document, editPreset, discarded, savedCount } = useSettingsDraft();
   const preset = document?.presets.find((candidate) => candidate.id === presetId);
   // typed is what the fields hold once one was changed, with numbers as they were typed; until then they follow the
   // preset.
@@ -147,7 +146,6 @@ export function TerminalSettingsSection({ api, presetId, showHeading }: {
   );
   return (
     <SettingsSection id="settings-terminal" label={t("terminal.settingsHeading")} icon="terminal" showHeading={showHeading}>
-      {loadFailed ? <Notice tone="danger">{t("terminal.settingsLoadFailed")}</Notice> : null}
       {compact ? null : (
         <SegmentedTabs
           label={t("terminal.settingsGroups")}
@@ -183,7 +181,7 @@ export function TerminalSettingsSection({ api, presetId, showHeading }: {
           </div>
         )}
       </fieldset>
-      {!ready && !loadFailed ? <PanelState layout="line" tone="loading" title={t("terminal.settingsLoading")} /> : null}
+      <SettingsLoadState layout="line" />
     </SettingsSection>
   );
 }
