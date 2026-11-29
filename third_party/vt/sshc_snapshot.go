@@ -84,6 +84,7 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 	e.RegisterCsiHandler('b', e.repeatPreviousCharacterOnScreen)
 	e.keepWideCharactersWholeWhenShifting()
 	e.stopWaitingToWrapAsXtermJSDoes()
+	e.keepTheLastColumnWhenErasingFromTheCursor()
 	e.parser.SetHandler(e.parserHandler())
 	return e
 }

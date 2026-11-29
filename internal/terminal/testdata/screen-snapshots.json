@@ -168,6 +168,30 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[1;40H\u001b[m\u001b7\u001b[m\u001b[1;40H"
   },
   {
+    "name": "erasing to the end of the row keeps the last column of a coloured word that fills the row",
+    "cols": 40,
+    "rows": 3,
+    "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u001b[01;31m\u001b[Kmatch\u001b[m\u001b[K\r\nnext",
+    "tail": "\r\nnext",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u001b[m\u001b[1;31mmatch\u001b[m\u001b[1;40H\u001b[1;31mh\u001b[m"
+  },
+  {
+    "name": "erasing to the end of the row keeps a wide character that fills the last two columns",
+    "cols": 40,
+    "rows": 3,
+    "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[Kx",
+    "tail": "x",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[1;39H\u001b[m日\u001b[m"
+  },
+  {
+    "name": "erasing to the end of the screen keeps a wide character that fills the last two columns",
+    "cols": 40,
+    "rows": 3,
+    "output": "\u001b[3;1Hbelow\u001b[1;1Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[Jx",
+    "tail": "x",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Haaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日\u001b[1;39H\u001b[m日\u001b[m"
+  },
+  {
     "name": "the saved cursor and the pen survive",
     "cols": 30,
     "rows": 6,

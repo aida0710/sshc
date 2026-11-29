@@ -10,9 +10,9 @@ import (
 // スナップショットのエミュレーターは、字の書き方、改行、画面の流し方、REP、回数の上限を自前で持つ（sshc_print.go、
 // sshc_snapshot.go、sshc_repeat.go、sshc_bounded_counts.go）。同じ出力なら、上流のエミュレーターとまったく同じ画面に
 // する。上流と違う画面にするのは、右端にかかる幅2の字、幅2の字を ICH・DCH でずらすときと画面を狭めて右半分を
-// 切るとき（sshc_wide_edge.go）、右端で折り返しを待つ間の ICH・DCH・IL・DL・RI・カーソルの復元（sshc_pending_wrap.go）
-// である。ここでは幅2の字を右端にかけずに書き、RI と ?1049l は待たない位置で送る。ICH・DCH は、幅1の字だけの出力で
-// 比べる（TestTheSnapshotEmulatorShiftsNarrowCharactersAsTheUpstreamOneDoes）。
+// 切るとき（sshc_wide_edge.go）、右端で折り返しを待つ間の ICH・DCH・IL・DL・RI・カーソルの復元・EL 0・ED 0
+// （sshc_pending_wrap.go）である。ここでは幅2の字を右端にかけずに書き、RI と ?1049l と EL 0 は待たない位置で送る。
+// ICH・DCH は、幅1の字だけの出力で比べる（TestTheSnapshotEmulatorShiftsNarrowCharactersAsTheUpstreamOneDoes）。
 func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
 	pieces := []func(*rand.Rand) string{
 		func(r *rand.Rand) string { return strings.Repeat("word ", 1+r.IntN(12)) },
@@ -26,7 +26,7 @@ func TestTheSnapshotEmulatorDrawsWhatTheUpstreamOneDraws(t *testing.T) {
 		func(*rand.Rand) string { return "\x1b[0m" },
 		func(*rand.Rand) string { return "\x1b[1;4m" },
 		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH", 1+r.IntN(12), 1+r.IntN(30)) },
-		func(*rand.Rand) string { return "\x1b[K" },
+		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dH\x1b[K", 1+r.IntN(12), 1+r.IntN(30)) },
 		func(*rand.Rand) string { return "\x1b[2J" },
 		func(r *rand.Rand) string { return fmt.Sprintf("\x1b[%d;%dr", 1+r.IntN(5), 6+r.IntN(6)) },
 		func(*rand.Rand) string { return "\x1b[r" },
