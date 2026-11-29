@@ -376,10 +376,13 @@ func TestADynamicForwardRefusesCommandsItDoesNotHave(t *testing.T) {
 }
 
 // 転送先へ繋がらないのは、その 1 本の問題である。listener は実行中。
+//
+// 転送先は、閉じたローカルのポートにする。すぐに断られ、どの環境でも答える相手がいない。私用の IP アドレス
+// （10.0.0.5 など）は、CI のネットワークでは実在する相手が答えることがある。
 func TestAnUnreachableDestinationLeavesTheListenerOpen(t *testing.T) {
 	port := freePort(t)
 	forwardingSession(t, []sshclient.ForwardSpec{{
-		Kind: terminal.ForwardLocal, ListenPort: port, To: "10.0.0.5:80",
+		Kind: terminal.ForwardLocal, ListenPort: port, To: "127.0.0.1:" + freePort(t),
 	}})
 
 	for attempt := 0; attempt < 2; attempt++ {
