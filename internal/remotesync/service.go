@@ -77,12 +77,12 @@ func snapshotKeyFor(config Config, createdAt, origin string, sealed []byte, sequ
 	if err != nil {
 		return "", err
 	}
-	originID := Digest([]byte(origin))[:16]
+	originID := storage.Digest([]byte(origin))[:16]
 	// The ciphertext contains a fresh random salt and nonce. Its digest keeps
 	// history unique across process restarts even when the stable origin and the
 	// second-resolution timestamp are identical. sequence also avoids relying
 	// on randomness alone for multiple pushes in one process.
-	snapshotID := Digest(sealed)[:16]
+	snapshotID := storage.Digest(sealed)[:16]
 	name := moment.UTC().Format(datedLayout) + "-" + originID + "-" + snapshotID + "-" + fmt.Sprintf("%06d", sequence)
 	return joinKey(config.Path, SnapshotPrefix+name+"."+archiveSuffix), nil
 }
@@ -241,7 +241,7 @@ type remoteBinding struct {
 }
 
 func targetID(config Config) string {
-	return Digest([]byte(strings.Join([]string{
+	return storage.Digest([]byte(strings.Join([]string{
 		config.Endpoint, config.Bucket, config.Region, ObjectKeyFor(config),
 	}, "\x00")))
 }

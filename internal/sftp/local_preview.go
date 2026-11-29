@@ -23,5 +23,5 @@ func ReadLocalPreview(ctx context.Context, value string) (preview Preview, err e
 	if contentType == "" {
 		return Preview{}, ErrPreviewType
 	}
-	return Preview{Entry: localMutationEntry(target.publicPath, read.metadata), ContentType: contentType, Contents: read.contents, Revision: contentRevision(read.contents)}, nil
+	return Preview{Entry: localEntryAtPath(target.publicPath, read.metadata), ContentType: contentType, Contents: read.contents, Revision: contentRevision(read.contents)}, nil
 }

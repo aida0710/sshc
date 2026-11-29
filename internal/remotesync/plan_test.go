@@ -13,7 +13,7 @@ import (
 
 const root = "/Users/tester/.ssh"
 
-func digestOf(contents string) string { return remotesync.Digest([]byte(contents)) }
+func digestOf(contents string) string { return storage.Digest([]byte(contents)) }
 
 func manifestOf(files ...remotesync.Entry) remotesync.Manifest {
 	return remotesync.Manifest{SchemaVersion: remotesync.SchemaVersion, Files: files}

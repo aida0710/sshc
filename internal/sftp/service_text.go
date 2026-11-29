@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 )
@@ -70,7 +69,7 @@ func (s Service) ReadPreview(ctx context.Context, alias, remotePath string) (Pre
 	if metadataRevision(before) != metadataRevision(after) {
 		return Preview{}, ErrConflict
 	}
-	entry := entryFrom(path.Dir(file.shown), namedInfo{FileInfo: after, name: path.Base(file.shown)})
+	entry := entryAtPath(file.shown, after)
 	return Preview{Entry: entry, ContentType: contentType, Contents: contents, Revision: contentRevision(contents)}, nil
 }
 
@@ -219,6 +218,6 @@ func readText(ctx context.Context, remote Remote, file fileLocation) (TextFile, 
 	if metadataRevision(before) != metadataRevision(after) {
 		return TextFile{}, ErrConflict
 	}
-	entry := entryFrom(path.Dir(file.shown), namedInfo{FileInfo: after, name: path.Base(file.shown)})
+	entry := entryAtPath(file.shown, after)
 	return TextFile{Entry: entry, Contents: string(contents), Revision: contentRevision(contents)}, nil
 }

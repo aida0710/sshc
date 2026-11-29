@@ -160,8 +160,7 @@ func (walker *localComparisonWalker) recordChild(directory string, child os.DirE
 		return err
 	}
 	absolute := filepath.Join(filepath.FromSlash(walker.rootPath), filepath.FromSlash(relative))
-	entry := entryFrom(filepath.ToSlash(filepath.Dir(absolute)), info)
-	entry.Path = filepath.ToSlash(absolute)
+	entry := localEntryAtPath(filepath.ToSlash(absolute), info)
 	walker.entries[relative] = entry
 	if walker.metadata != nil {
 		walker.metadata[relative] = info

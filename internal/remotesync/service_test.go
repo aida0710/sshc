@@ -266,7 +266,7 @@ func (b *fakeBucket) handler() http.HandlerFunc {
 			b.generation++
 			etag := `"` + string(rune('a'+b.generation)) + `"`
 			if b.contentAddressedETag {
-				etag = `"` + remotesync.Digest(body) + `"`
+				etag = `"` + storage.Digest(body) + `"`
 			}
 			b.objects[key] = storedObject{body: body, etag: etag}
 			if b.failAfterConditional && (ifMatch != "" || ifNone != "") {
@@ -3643,7 +3643,7 @@ func TestTheSyncStateKeepsOnlyAKeyedDigestOfTheVaultDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(state), remotesync.Digest(document)) {
+	if strings.Contains(string(state), storage.Digest(document)) {
 		t.Fatalf("the sync state holds the plain digest of the vault document:\n%s", state)
 	}
 	if !strings.Contains(string(state), `"sha256": "hmac-sha256:`) {

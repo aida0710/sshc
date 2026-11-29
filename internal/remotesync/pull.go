@@ -167,7 +167,7 @@ func (s *Service) pullWithRemoteAcceptance(
 	// from the locally acknowledged revision before treating it as an ordinary
 	// pull. PullHistory remains the explicit rollback path.
 	if historyKey == "" && !acceptRemoteHead {
-		follows, lineageErr := s.liveSnapshotFollows(ctx, binding, syncKey, base, manifest, Digest(object.Body))
+		follows, lineageErr := s.liveSnapshotFollows(ctx, binding, syncKey, base, manifest, storage.Digest(object.Body))
 		if lineageErr != nil {
 			return PullResult{}, lineageErr
 		}
@@ -433,7 +433,7 @@ func (s *Service) requireSnippetPrecondition(path string, expected storage.Preco
 	}
 	actual := ""
 	if document != nil {
-		actual = Digest(document)
+		actual = storage.Digest(document)
 	}
 	if expected.Exists == (document != nil) && (!expected.Exists || expected.Digest == actual) {
 		return nil
@@ -504,7 +504,7 @@ func (s *Service) requireVaultPrecondition(path string, expected storage.Precond
 	if err != nil {
 		return err
 	}
-	actual := Digest(document)
+	actual := storage.Digest(document)
 	if (!expected.Exists && document == nil) || (expected.Exists && expected.Digest == actual) {
 		return nil
 	}

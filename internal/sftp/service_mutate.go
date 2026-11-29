@@ -33,13 +33,13 @@ func (s Service) Mkdir(ctx context.Context, alias, remotePath string) (Entry, er
 		if !info.IsDir() {
 			return Entry{}, ErrAlreadyExists
 		}
-		return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)}), nil
+		return entryAtPath(cleaned, info), nil
 	}
 	info, err := remote.Lstat(cleaned)
 	if err != nil {
 		return Entry{}, err
 	}
-	return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)}), nil
+	return entryAtPath(cleaned, info), nil
 }
 
 // CreateEmptyFile creates a new zero-byte regular file without replacing an
@@ -72,7 +72,7 @@ func (s Service) CreateEmptyFile(ctx context.Context, alias, remotePath string) 
 	if !info.Mode().IsRegular() {
 		return Entry{}, ErrNotRegularFile
 	}
-	return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)}), nil
+	return entryAtPath(cleaned, info), nil
 }
 
 // Rename は既存の移動先を上書きしない。置換は Upload と SaveText だけが明示的に扱う。
@@ -105,7 +105,7 @@ func (s Service) Rename(ctx context.Context, alias, from, to string) (Entry, err
 	if err != nil {
 		return Entry{}, err
 	}
-	return entryFrom(path.Dir(target), namedInfo{FileInfo: info, name: path.Base(target)}), nil
+	return entryAtPath(target, info), nil
 }
 
 func (s Service) replace(

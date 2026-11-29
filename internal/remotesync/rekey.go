@@ -108,8 +108,8 @@ func (s *Service) replaceKey(ctx context.Context, oldKey, newKey string, confirm
 	recovery := keyRecoveryJournal{
 		SchemaVersion: keyRecoverySchemaVersion, Phase: keyRecoveryPrepared,
 		Target: targetID(binding.config), ObjectKey: objectKey, OldETag: object.ETag,
-		OldCiphertextSHA256: Digest(object.Body),
-		NewCiphertextSHA256: Digest(resealed),
+		OldCiphertextSHA256: storage.Digest(object.Body),
+		NewCiphertextSHA256: storage.Digest(resealed),
 	}
 	if err := s.writeKeyRecovery(recovery); err != nil {
 		return err
@@ -194,7 +194,7 @@ func (s *Service) resolveKeyRecovery(ctx context.Context, binding remoteBinding,
 	if object.ETag != etag {
 		return true, ErrRemoteMoved
 	}
-	bodyDigest := Digest(object.Body)
+	bodyDigest := storage.Digest(object.Body)
 	if bodyDigest == journal.OldCiphertextSHA256 {
 		if err := s.adoptRecoveredETag(binding.config, etag, nil); err != nil {
 			return true, err

@@ -135,7 +135,7 @@ func statLink(remote Remote, candidate string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	entry := entryFrom(path.Dir(candidate), namedInfo{FileInfo: info, name: path.Base(candidate)})
+	entry := entryAtPath(candidate, info)
 	entry.LinkTarget = target
 	entry.Revision = symlinkRevision(entry.Revision, target)
 	return entry, nil

@@ -139,7 +139,7 @@ func RevisionFor(manifest Manifest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return Digest(document), nil
+	return storage.Digest(document), nil
 }
 
 func decodeManifest(document []byte) (Manifest, error) {
@@ -413,7 +413,7 @@ func Read(archive []byte) (Manifest, map[string][]byte, error) {
 		if !ok {
 			return Manifest{}, nil, ErrManifestMismatch
 		}
-		if Digest(body) != entry.SHA256 {
+		if storage.Digest(body) != entry.SHA256 {
 			return Manifest{}, nil, ErrManifestMismatch
 		}
 	}

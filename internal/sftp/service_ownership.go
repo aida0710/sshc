@@ -2,7 +2,6 @@ package sftp
 
 import (
 	"context"
-	"path"
 )
 
 // OwnershipChange sets both SFTP v3 owner attributes without interpreting account names.
@@ -68,5 +67,5 @@ func (s Service) ChangeOwnership(ctx context.Context, alias string, change Owner
 	if owner.UID != change.UID || owner.GID != change.GID {
 		return Entry{}, ErrUnsupportedOperation
 	}
-	return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: updated, name: path.Base(cleaned)}), nil
+	return entryAtPath(cleaned, updated), nil
 }

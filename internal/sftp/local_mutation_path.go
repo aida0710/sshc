@@ -114,7 +114,9 @@ func joinLocalMutationPath(directory, name string) string {
 	return filepath.ToSlash(filepath.Join(filepath.FromSlash(directory), name))
 }
 
-func localMutationEntry(publicPath string, metadata fs.FileInfo) Entry {
+// localEntryAtPath は、このマシンの publicPath にある1件の項目の Entry を作る。Windows の UNC のパスは
+// path.Dir で親を求められないので、entryAtPath と違い、パスは渡されたままにし、名前は metadata から取る。
+func localEntryAtPath(publicPath string, metadata fs.FileInfo) Entry {
 	entry := entryFrom("", metadata)
 	entry.Path = publicPath
 	return entry

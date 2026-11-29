@@ -4,10 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strings"
-	"unicode/utf8"
 )
 
 // SettingsPreset はプリセット、つまり「スマホ」「PC」のように名前を付けて同期し、マシンごとに
@@ -70,9 +67,6 @@ var (
 	ErrUnknownPreset = errors.New("unknown preset")
 )
 
-// presetIDPattern はプリセットの ID の形である。
-var presetIDPattern = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
-
 var (
 	touchModes         = map[string]bool{"touch": true, "mouse": true}
 	notificationSounds = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
@@ -81,35 +75,36 @@ var (
 // maxNotificationVolume は、通知の音の大きさ（％）の上限である。
 const maxNotificationVolume = 100
 
+// namedPresetRules は、標準のプリセットのあとに並ぶ、名前の付いたプリセットの一覧の決まりである。
+// 設定のプリセットには読めない部分だけを落とす仕組みが無いので、決まりに合わないプリセットは丸ごと捨てる。
+var namedPresetRules = presetLibraryRules[SettingsPreset]{
+	limit:    MaxPresets - 1,
+	id:       func(preset SettingsPreset) string { return preset.ID },
+	valid:    func(preset SettingsPreset) bool { return preset.ID != DefaultPresetID && validatePreset(preset) == nil },
+	readable: func(preset SettingsPreset) SettingsPreset { return preset },
+}
+
 func validatePresets(presets []SettingsPreset) error {
-	if len(presets) == 0 || presets[0].ID != DefaultPresetID || len(presets) > MaxPresets {
+	if len(presets) == 0 || presets[0].ID != DefaultPresetID {
 		return fmt.Errorf("%w: the standard preset comes first", ErrPresets)
 	}
-	ids := map[string]bool{}
-	for _, preset := range presets {
-		if err := validatePreset(preset); err != nil {
-			return err
-		}
-		if ids[preset.ID] {
-			return fmt.Errorf("%w: duplicate id", ErrPresets)
-		}
-		ids[preset.ID] = true
+	if err := validatePreset(presets[0]); err != nil {
+		return err
+	}
+	if !validPresetLibrary(presets[1:], namedPresetRules) {
+		return fmt.Errorf("%w: named presets", ErrPresets)
 	}
 	return nil
 }
 
 // validatePreset は、プリセットの名前と、中身が範囲の中かを確かめる。
 func validatePreset(preset SettingsPreset) error {
-	if !presetIDPattern.MatchString(preset.ID) {
-		return fmt.Errorf("%w: id", ErrPresets)
-	}
 	if preset.ID == DefaultPresetID {
 		if preset.Name != "" {
 			return fmt.Errorf("%w: the standard preset has no name", ErrPresets)
 		}
-	} else if strings.TrimSpace(preset.Name) == "" || utf8.RuneCountInString(preset.Name) > MaxPresetNameLength ||
-		strings.ContainsAny(preset.Name, "\r\n\x00") {
-		return fmt.Errorf("%w: name", ErrPresets)
+	} else if !validPresetLibraryEntry(preset.ID, preset.Name, MaxPresetNameLength) {
+		return fmt.Errorf("%w: id or name", ErrPresets)
 	}
 	if err := validateAppearanceSettings(preset.Appearance); err != nil {
 		return err
@@ -164,22 +159,12 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 // 断られる。
 func withoutUnreadablePresets(metadata *Metadata) {
 	standard := SettingsPreset{ID: DefaultPresetID}
-	kept := []SettingsPreset{}
-	ids := map[string]bool{DefaultPresetID: true}
 	for _, preset := range metadata.Presets {
-		if preset.ID == DefaultPresetID {
-			if validatePreset(preset) == nil {
-				standard = preset
-			}
-			continue
+		if preset.ID == DefaultPresetID && validatePreset(preset) == nil {
+			standard = preset
 		}
-		if len(kept) >= MaxPresets-1 || validatePreset(preset) != nil || ids[preset.ID] {
-			continue
-		}
-		ids[preset.ID] = true
-		kept = append(kept, preset)
 	}
-	metadata.Presets = append([]SettingsPreset{standard}, kept...)
+	metadata.Presets = append([]SettingsPreset{standard}, readablePresetLibrary(metadata.Presets, namedPresetRules)...)
 }
 
 // presetByID は、ID のプリセットを返す。無ければ標準のプリセットを返す。

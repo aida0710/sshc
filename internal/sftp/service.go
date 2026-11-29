@@ -300,6 +300,12 @@ func (r *contextReader) Read(contents []byte) (int, error) {
 	}
 }
 
+// entryAtPath は、cleaned にある1件の項目の Entry を作る。一覧の外で1件を返すとき（作る・名前を変える・
+// 属性を変えたあとなど）は、名前を、渡されたパスの最後の要素にそろえる。
+func entryAtPath(cleaned string, info fs.FileInfo) Entry {
+	return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)})
+}
+
 type namedInfo struct {
 	fs.FileInfo
 	name string
