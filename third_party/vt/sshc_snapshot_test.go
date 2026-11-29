@@ -309,3 +309,25 @@ func checkNoWideCellPastTheRightEdge(t *testing.T, emulator *SnapshotEmulator, a
 		}
 	}
 }
+
+// 原点モード（?6h）のまま右端で折り返しを待っている画面も、スナップショットから同じ状態に戻る。xterm.js は、原点
+// モードを設定するとカーソルを原点へ動かして待ちをやめるので、スナップショットは、待ちを戻す字を書く前にモードを
+// 設定する。
+func TestASnapshotRestoresTheWaitToWrapInOriginMode(t *testing.T) {
+	for name, output := range map[string]string{
+		"after a narrow character": "\x1b[?6h\x1b[2;3r\x1b[1;1Haaaaaaaaaa",
+		"after a wide character":   "\x1b[?6h\x1b[2;3r\x1b[1;1Haaaaaaaa日",
+	} {
+		t.Run(name, func(t *testing.T) {
+			whole := NewSnapshotEmulator(10, 3)
+			writeAll(t, whole, output)
+			restored := NewSnapshotEmulator(10, 3)
+			writeAll(t, restored, whole.Snapshot())
+			// 待っていれば、次の字は次の行の頭に書かれる。
+			writeAll(t, whole, "x")
+			writeAll(t, restored, "x")
+			x, y := whole.scr.CursorPosition()
+			checkScreen(t, restored, shownScreen{rows: shownRows(whole), cursorX: x, cursorY: y})
+		})
+	}
+}

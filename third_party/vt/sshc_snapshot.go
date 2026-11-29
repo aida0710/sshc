@@ -469,10 +469,16 @@ func (e *SnapshotEmulator) writeState(b *strings.Builder, screen *Screen) {
 		b.WriteString(ansi.SetCursorStyle(cursorStyleNumber(cursor)))
 	}
 	position := cursor.Position
+	if e.isModeSet(ansi.ModeOrigin) {
+		// 原点モードでは、位置を上下の余白の上端から数える。設定するとカーソルが原点へ動くので、カーソルを置く前に
+		// 設定する。
+		b.WriteString(ansi.SetModeOrigin)
+		position.Y -= screen.scroll.Min.Y
+	}
 	if e.atPhantom {
 		// カーソルは最後の桁の先で待っていて、次の字は新しい行に書く。最後の桁を使う字をもう一度書くと、
 		// ターミナルも同じに待つ。
-		if column, last := characterInTheLastColumn(screen.buf.Line(position.Y)); last != nil {
+		if column, last := characterInTheLastColumn(screen.buf.Line(cursor.Y)); last != nil {
 			writeCursorPosition(b, uv.Pos(column, position.Y))
 			b.WriteString(last.Style.String())
 			b.WriteString(last.Content)
@@ -482,11 +488,6 @@ func (e *SnapshotEmulator) writeState(b *strings.Builder, screen *Screen) {
 	}
 	if !e.isModeSet(ansi.ModeAutoWrap) {
 		b.WriteString(ansi.ResetModeAutoWrap)
-	}
-	if e.isModeSet(ansi.ModeOrigin) {
-		// Origin mode puts the cursor at the top of the scroll region; positions count from there.
-		b.WriteString(ansi.SetModeOrigin)
-		position.Y -= screen.scroll.Min.Y
 	}
 	if position.X >= 0 {
 		writeCursorPosition(b, position)
