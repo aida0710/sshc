@@ -22,6 +22,7 @@ import type { RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useKeepScreenAwake } from "../terminal/keepScreenAwake";
 import { useScreenWakeLock } from "../terminal/useScreenWakeLock";
+import { useChangeCount } from "../ui/useChangeCount";
 
 const TerminalView = lazy(() =>
   import("../terminal/TerminalView").then(({ TerminalView }) => ({ default: TerminalView })),
@@ -93,6 +94,12 @@ export function TerminalScreen({
   // Opening a session on this machine shows nothing here: it takes no connection, and a failure stays on the screen it
   // was asked from. Reading its sessions is waited for like a run target's.
   const waitingForEngine = refusal === null && (!terminalSessions.loaded || (runTarget !== null && terminalSessions.opening));
+  // listed は、今の実行先の一覧を読み終え、そのターミナルを画面に出せるかである。
+  const listed = terminalSessions.loaded && refusal === null;
+  // onScreenChanges は、画面に出す実行先のターミナルが替わった（実行先を替えて、その一覧を読み終えた）回数である。
+  // 替わると、出したセッションにフォーカスする（focusRequest）。戻ってきた実行先のターミナルは描き直さないので、
+  // 分割の focusRevision だけでは、選んだときのフォーカスが入らない。
+  const onScreenChanges = useChangeCount(listed ? runTarget : undefined);
   const t = useTranslate();
   const session = terminalSessions.sessions.find((session) => session.id === activeSessionId) ?? null;
   const keepScreenAwake = useKeepScreenAwake();
@@ -132,7 +139,7 @@ export function TerminalScreen({
           session={session}
           active={onScreen && visible && activeSessionId === session.id}
           inPane={inPane}
-          focusRequest={shown.splitView.state.focusRevision}
+          focusRequest={shown.splitView.state.focusRevision + onScreenChanges}
           splitPane={splitPane}
           headerDrag={headerDrag}
           {...(shown.splitView.compact ? {} : { onSplit: (edge: PaneEdge) => shown.splitView.requestSplit({ targetSessionId: session.id, edge }) })}
@@ -190,7 +197,6 @@ export function TerminalScreen({
   // the size the text was zoomed to and what was being typed. A run target's own list is read again when it is shown;
   // until it answers, and while it is behind another, its terminals are drawn from what it listed last.
   const kept = useRef(new Map<string | null, ShownTerminals>()).current;
-  const listed = terminalSessions.loaded && refusal === null;
   if (listed) {
     // A terminal draws with the appearance its connection asks for. Those settings are read after the engine is
     // chosen, and are another engine's while it is behind: until this engine's are read, its terminals keep the ones

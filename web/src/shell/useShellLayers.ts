@@ -12,6 +12,10 @@ const inspectorOverlayQuery = "(max-width: 1023px)";
 
 const androidBackEvent = "sshc-android-back";
 
+function focusedElement(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null;
+}
+
 type ShellLayersOptions = {
   mobileLayout: boolean;
   ready: boolean;
@@ -94,17 +98,18 @@ export function useShellLayers({ mobileLayout, ready, section, onBackWithoutLaye
 
   // The palette gives focus back to what had it when it opened.
   const openPalette = useCallback(() => {
-    commandPaletteReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    commandPaletteReturnFocusRef.current = focusedElement();
     setCommandPaletteOpen(true);
   }, []);
 
-  // Opened from the navigation, which closes behind it, the palette gives
-  // focus back to the button that opened the navigation.
+  // ナビゲーションを重ねて開いている（スマホの組み方）ときは、ナビゲーションが後ろで閉じて［検索］も消えるので、
+  // ナビゲーションを開いたボタンへ返す。PC の組み方ではサイドバーが残るので、押した［検索］へ返す。ナビゲーションを
+  // 開いたボタンは PC の組み方では隠れていて、そこへ返すとフォーカスが body に落ちる。
   const openPaletteFromNavigation = useCallback(() => {
-    commandPaletteReturnFocusRef.current = navigationTriggerRef.current;
+    commandPaletteReturnFocusRef.current = navigationOpen ? navigationTriggerRef.current : focusedElement();
     setNavigationOpen(false);
     setCommandPaletteOpen(true);
-  }, []);
+  }, [navigationOpen]);
 
   return {
     navigationOpen,

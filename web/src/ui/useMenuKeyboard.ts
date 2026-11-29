@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { arrowKeyFocusIndex } from "./arrowKeyFocus";
 
 function items(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')]
@@ -24,18 +25,13 @@ export function useMenuKeyboard({
     items(activeMenu)[0]?.focus();
 
     function navigate(event: KeyboardEvent) {
-      const available = items(activeMenu);
-      if (available.length === 0) return;
-      const current = available.indexOf(document.activeElement as HTMLElement);
-      let next = -1;
-      if (event.key === "ArrowDown") next = (current + 1) % available.length;
-      else if (event.key === "ArrowUp") next = current <= 0 ? available.length - 1 : current - 1;
-      else if (event.key === "Home") next = 0;
-      else if (event.key === "End") next = available.length - 1;
-      else if (event.key === "Tab") {
+      if (event.key === "Tab") {
         queueMicrotask(() => close.current());
         return;
-      } else return;
+      }
+      const available = items(activeMenu);
+      const next = arrowKeyFocusIndex(event.key, available.indexOf(document.activeElement as HTMLElement), available.length);
+      if (next === null) return;
       event.preventDefault();
       available[next]?.focus();
     }

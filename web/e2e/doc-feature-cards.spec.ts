@@ -169,7 +169,8 @@ for (const locale of ["ja", "en"] as const) {
     await expect(dialog).toBeHidden();
     const terminal = page.getByRole("region", { name: /^Terminal for / });
     await expect(terminal).toContainText(/[$#%>]/, { timeout: 20_000 });
-    await expect(terminal).toContainText(`on ${remoteEngine}`);
+    // ペインのヘッダーは、セッションの行き先（リモートセッションのエンジン）を出す。
+    await expect(terminal).toContainText(remoteEngine);
     await typeInTerminal(page, `${setTitle(copy.title)}; ${reportProgramStatus(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
     await expect(sessionRows(page).first()).toContainText("Needs permission", { timeout: 15_000 });
     await expect(terminal).toContainText("Do you want to proceed?");

@@ -266,6 +266,22 @@ describe("CommandPalette", () => {
     expect(session).toBeGreaterThan(host);
   });
 
+  it("says each open session's state the way its sidebar row does", () => {
+    renderPalette({
+      sessions: [
+        { id: "back", kind: "ssh", workspaceId: "default", alias: "r100", title: "r100", startedAt: "2026-08-29T00:00:00Z", state: "reconnecting", problem: "", reconnect: { attempt: 2, limit: 5, retryAt: "2026-08-29T00:01:00Z", problem: "" } },
+        { id: "starting", kind: "ssh", workspaceId: "default", alias: "mirage", title: "mirage", startedAt: "2026-08-29T00:00:00Z", state: "connecting", problem: "" },
+        { id: "refused", kind: "ssh", workspaceId: "default", alias: "pelican", title: "pelican", startedAt: "2026-08-29T00:00:00Z", state: "connecting", problem: "connect_refused" },
+      ],
+    });
+
+    const detailOf = (title: string) =>
+      screen.getAllByRole("option").find((option) => option.textContent?.startsWith(`Session${title}`) === true)?.textContent;
+    expect(detailOf("r100")).toContain("reconnecting 2/5 · ");
+    expect(detailOf("mirage")).toContain("connecting · ");
+    expect(detailOf("pelican")).toContain("Connection refused · ");
+  });
+
   it("jumps to a live session and filters unread notifications without changing its order", async () => {
     const user = userEvent.setup();
     const onOpenSession = vi.fn();
