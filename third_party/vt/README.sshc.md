@@ -23,7 +23,12 @@ sshc prints as xterm.js does: the character goes to the next row and leaves the
 last column empty in the pen (a cell with no content, which the session log
 does not take for a space: `TextLine.WrapGap`), or with wraparound off it is
 left out. Every parser handler first puts out the character held back, so
-upstream's handleGrapheme is never reached.
+upstream's handleGrapheme is never reached. A character printed over half of a
+wide one leaves the other half blank in the pen, as xterm.js does (`putCell`):
+upstream leaves it in the look of the character erased, and a wide character
+printed over the left half of another leaves that one's right half as a cell of
+width 0, which a snapshot does not write, so the rest of the row moves one
+column left.
 
 `sshc_wide_edge.go` takes ICH and DCH (CSI Ps @ and P): it moves wide
 characters whole, where upstream's ICH blanks the copy it has just moved and
@@ -32,8 +37,10 @@ what is left of a wide character only half moved or deleted. It also erases a
 wide character that a narrower `Resize` leaves cut at the right edge: the
 snapshot would write it in the last column, and the browser's terminal would
 wrap it to the next row and, on the bottom row, scroll the screen. The
-emulator for the session log keeps it, as text the program wrote. On narrow
-characters ICH and DCH draw what upstream draws (`sshc_snapshot_test.go`).
+emulator for the session log keeps it, as text the program wrote. ICH and DCH
+shift the row when the cursor is above or below the top and bottom margins too,
+as xterm.js does; upstream does nothing there. Otherwise, on narrow characters,
+they draw what upstream draws (`sshc_snapshot_test.go`).
 
 `sshc_pending_wrap.go` ends the wait to wrap after the last column on IL, DL,
 RI, DECRC, SCORC (CSI u, which upstream does not take: the cursor is not
@@ -42,6 +49,35 @@ xterm.js does. Upstream keeps waiting, so the next character goes to the next
 row, and after IL or RI it overwrites a character there. sshc ends the wait
 after a narrow character in the last column too, where it differs from
 upstream.
+
+`sshc_erase.go` takes EL and ED (CSI K and J) where upstream erases other cells
+than xterm.js. While waiting to wrap, EL 0 and ED 0 erase nothing on the
+cursor's row and go on waiting: xterm.js keeps the cursor past the last column
+then, and upstream erases the last column (the last character of a coloured
+word that ends at the right edge, since programs such as grep send EL 0 after
+each). ED 1 erases up to the cursor, where upstream erases the whole of the
+cursor's row. A wide character that ECH, EL or ED erases half of is erased
+whole in the background of the time, where upstream leaves the other half in
+the look of the character.
+
+`sshc_left_margin.go` takes IL, DL and CR. Upstream returns the cursor to the
+left margin after IL and DL, and on CR in origin mode, by a call that counts
+the row from the top margin again, so with a top margin below the first row
+the cursor moves down by that many rows.
+
+`sshc_screens.go` takes the modes that switch screens (47, 1047, 1049) and
+origin mode (6) as xterm.js does. Entering the alternate screen keeps the
+cursor where it was, with a wait to wrap, and fills the screen in the
+background of the time; leaving it with 47 or 1047 keeps the alternate
+screen's cursor; `?1049l` restores the saved cursor on the normal screen too;
+setting or resetting origin mode moves the cursor to the origin. Upstream moves
+the cursor to the top left on entering, clears in the default background,
+gives the normal screen the cursor it had on leaving, does not take 47, and
+leaves the cursor where it is on origin mode.
+
+`sshc_missing_controls.go` takes SCORC (CSI u), which restores the cursor as
+DECRC does, and NEL (ESC E and the C1 control), neither of which upstream
+takes.
 
 Cases at the right edge that still differ from xterm.js include these:
 
@@ -59,6 +95,24 @@ Cases at the right edge that still differ from xterm.js include these:
   cell of width 0 in xterm.js, which a snapshot cannot write. sshc leaves a
   blank in the character's background there, which the WebGL renderer draws
   alike.
+- ED 2 in xterm.js, with `scrollOnEraseInDisplay` as sshc sets it, scrolls the
+  rows out through the scroll region as many times as there are rows down to
+  the last one holding a character. Rows outside a scroll region stay, and rows
+  holding no character keep their background. A blank the program printed and
+  a cell it erased are the same cell here, so sshc cannot count those rows; it
+  erases the whole screen in the background of the time.
+- xterm.js keeps the row of a saved cursor by its place in the scrollback, so
+  DECRC, SCORC, `?1048l` and `?1049l` restore to the row the text has scrolled
+  to, until the scrollback is full; how full it is differs from one browser to
+  the next. sshc restores to the same row of the screen.
+- xterm.js saves origin mode, wraparound mode and the character sets with the
+  cursor and restores them, and saves neither the cursor's visibility nor its
+  shape. sshc saves the position, the pen, the link, the visibility and the
+  shape, as upstream does.
+- A snapshot does not bring back what the terminal's parser remembers of the
+  character printed last. REP as the first thing after a checkpoint repeats
+  nothing in the browser, where a browser that read all the output repeats the
+  character.
 
 `sshc_shown_screen.go` reads the screen shown as text.
 `sshc_leaving_lines.go` has `NewLeavingLinesEmulator`, which keeps the lines
@@ -67,7 +121,9 @@ and reads output in pieces so that the scrollback, which drops its oldest line
 when full, never fills. `sshc_repeat.go` takes REP (CSI Ps b), which upstream
 prints as many times as asked, with no bound from the screen's size: it prints
 no more than fills the screen and leaves the same screen, cursor and session
-log. `sshc_bounded_counts.go` passes CHT, CBT and ECH (CSI Ps I, Z and X) to
+log. Like xterm.js it repeats only a character printed just before, of any
+length: upstream repeats the last one-byte character printed, however long
+ago, and no other. `sshc_bounded_counts.go` passes CHT, CBT and ECH (CSI Ps I, Z and X) to
 upstream with their count held to the screen's width: upstream loops over the
 count, and the parser bounds a count only to 31 bits.
 
