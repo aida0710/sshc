@@ -73,7 +73,7 @@ func (m *TransferManager) MkdirLocal(ctx context.Context, request LocalMkdirRequ
 	if err != nil {
 		return Entry{}, err
 	}
-	return localMutationEntry(target.publicPath, metadata), nil
+	return localEntryAtPath(target.publicPath, metadata), nil
 }
 
 func (m *TransferManager) RenameLocal(ctx context.Context, request LocalRenameRequest) (entry Entry, err error) {
@@ -114,5 +114,5 @@ func (m *TransferManager) RenameLocal(ctx context.Context, request LocalRenameRe
 	if err != nil {
 		return Entry{}, err
 	}
-	return localMutationEntry(joinLocalMutationPath(filepath.Dir(filepath.FromSlash(cleaned)), request.Name), updated), nil
+	return localEntryAtPath(joinLocalMutationPath(filepath.Dir(filepath.FromSlash(cleaned)), request.Name), updated), nil
 }

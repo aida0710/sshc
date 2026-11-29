@@ -206,7 +206,7 @@ func (s Service) Stat(ctx context.Context, alias, remotePath string) (Entry, err
 	if err != nil {
 		return Entry{}, err
 	}
-	entries := []Entry{entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)})}
+	entries := []Entry{entryAtPath(cleaned, info)}
 	describeLinks(remote, entries)
 	return entries[0], nil
 }

@@ -354,5 +354,5 @@ func (p *ChmodPlan) Entry(candidate string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	return entryFrom(path.Dir(cleaned), namedInfo{FileInfo: info, name: path.Base(cleaned)}), nil
+	return entryAtPath(cleaned, info), nil
 }

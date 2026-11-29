@@ -86,7 +86,7 @@ func localTextFile(target localMutationTarget, read localByteRead) (TextFile, er
 	}
 	// Content alone cannot detect replacement by another file with equal bytes.
 	revision := contentRevision([]byte(fmt.Sprintf("%s\x00%s\x00%s\x00%s", identity, metadataRevision(metadata), contentRevision(contents), read.textMetadata.revision)))
-	return TextFile{Entry: localMutationEntry(target.publicPath, metadata), Contents: string(contents), Revision: revision}, nil
+	return TextFile{Entry: localEntryAtPath(target.publicPath, metadata), Contents: string(contents), Revision: revision}, nil
 }
 
 func ReadLocalText(ctx context.Context, options LocalTextReadOptions) (file TextFile, err error) {
