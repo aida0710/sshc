@@ -43,11 +43,7 @@ func (e *SnapshotEmulator) shiftCells(by int) {
 	if x >= right {
 		return
 	}
-	blank := uv.EmptyCell
-	if cell := screen.blankCell(); cell != nil {
-		blank = *cell
-	}
-	shift := cellShift{row: row, from: x, to: right, count: min(max(by, -by), right-x), blank: blank}
+	shift := cellShift{row: row, from: x, to: right, count: min(max(by, -by), right-x), blank: screen.erasedCell()}
 	if by > 0 {
 		shift.insert()
 	} else {

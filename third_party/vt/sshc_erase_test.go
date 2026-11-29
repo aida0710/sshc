@@ -3,6 +3,8 @@ package vt
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // ED 1（CSI 1 J）は、画面の頭からカーソルのマスまでを消す。カーソルの行の、カーソルより右は残す。上流は、カーソルの
@@ -50,6 +52,32 @@ func TestErasingFromTheCursorWhileWaitingToWrapKeepsTheLastColumn(t *testing.T) 
 			e := NewSnapshotEmulator(40, 3)
 			writeAll(t, e, test.output)
 			checkScreen(t, e, test.want)
+		})
+	}
+}
+
+// ECH・EL・ED で半分だけ消した幅2の字は、xterm.js（BufferLine の replaceCells）と同じに、残った半分も消したマス
+// （そのときの背景色の空白）にする。上流は、残った半分を、消える字の見た目の空白にする。
+func TestTheHalfOfAWideCharacterLeftByErasingIsErasedToo(t *testing.T) {
+	const onTheLeftHalf, onTheRightHalf = "\x1b[1;1H", "\x1b[1;2H"
+	for name, test := range map[string]struct {
+		erase string
+		left  int
+	}{
+		"ECH on the left half":   {erase: onTheLeftHalf + "\x1b[X", left: 1},
+		"ECH on the right half":  {erase: onTheRightHalf + "\x1b[X", left: 0},
+		"EL 0 on the right half": {erase: onTheRightHalf + "\x1b[K", left: 0},
+		"EL 1 on the left half":  {erase: onTheLeftHalf + "\x1b[1K", left: 1},
+		"ED 0 on the right half": {erase: onTheRightHalf + "\x1b[J", left: 0},
+		"ED 1 on the left half":  {erase: onTheLeftHalf + "\x1b[1J", left: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := NewSnapshotEmulator(10, 2)
+			writeAll(t, e, "\x1b[41m語\x1b[44m"+test.erase)
+			cell := e.CellAt(test.left, 0)
+			if cell == nil || cell.Content != " " || cell.Width != 1 || cell.Style.Bg != ansi.Blue {
+				t.Fatalf("column %d is %+v, want it erased in the background of the time", test.left, cell)
+			}
 		})
 	}
 }
