@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { updateGlobalSettings, useSettings } from "../settings/settingsStore";
+import { updateGlobalSettings, useSettings, useShownRunTarget } from "../settings/settingsStore";
 import { runsInAndroidApp } from "../android/native";
 import { androidCatalogue } from "./androidCatalogue";
 import { messages, type MessageKey } from "./messages";
@@ -78,14 +78,16 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
     void updateGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
   }, []);
 
+  // Android のアプリは、電話の sshcエンジンを表示している間だけ「このマシン」を「このデバイス」と言う。
+  const showingThisDevice = useShownRunTarget() === null;
   const value = useMemo<LanguageState>(() => {
-    const catalogue = runsInAndroidApp() ? androidCatalogue(locale) : messages[locale];
+    const catalogue = runsInAndroidApp() ? androidCatalogue(locale, { showingThisDevice }) : messages[locale];
     return {
       locale,
       setLocale,
       t: (key, values) => interpolate(catalogue[key] ?? messages[defaultLocale][key], values),
     };
-  }, [locale, setLocale]);
+  }, [locale, setLocale, showingThisDevice]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
