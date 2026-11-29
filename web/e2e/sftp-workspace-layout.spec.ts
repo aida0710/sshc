@@ -179,6 +179,37 @@ for (const { language, connection, separator, filter, controls } of narrowedPane
   });
 }
 
+// 行を選んだときの帯は1行のまま、狭いペインでも、選んだものの名前と［リスト｜グリッド］をペインの中に収める。
+const selectionBandCases = [
+  { language: "en", clear: "Clear selection", selected: "Selected: notes.txt", view: "How the list is shown" },
+  { language: "ja", clear: "選択を解除", selected: "選択中：notes.txt", view: "一覧の表示形式" },
+] as const;
+
+for (const { language, clear, selected, view } of selectionBandCases) {
+  test(`keeps what is selected and the list's view inside a narrow side-by-side pane (${language})`, async ({ page, installation }) => {
+    await installation.write("band/notes.txt", "notes");
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await openApplication(page, installation);
+    await openSection(page, "SFTP");
+    await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory: join(installation.home, ".ssh/band") });
+    await page.getByRole("button", { name: "Side by side", exact: true }).click();
+    const pane = page.locator("[data-sftp-pane]").first();
+    await pane.getByRole("button", { name: "notes.txt", exact: true }).click();
+    if (language === "ja") await changeDisplayLanguage(page, "ja");
+    await page.setViewportSize({ width: 1024, height: 800 });
+
+    const band = pane.getByRole("button", { name: clear, exact: true }).locator("..");
+    await expect.poll(() => band.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    const viewSwitch = pane.getByRole("group", { name: view, exact: true });
+    await expect.poll(async () => {
+      const [paneBox, switchBox] = await Promise.all([pane.boundingBox(), viewSwitch.boundingBox()]);
+      return switchBox!.x + switchBox!.width <= paneBox!.x + paneBox!.width;
+    }).toBe(true);
+    // 選んだものの名前は、切れても読める幅を残す。
+    await expect.poll(async () => (await band.getByTitle(selected, { exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(80);
+  });
+}
+
 // 窓を狭めてペインが最小の幅まで広がったら、仕切りは見えている位置を値にし、キーはそこから動かす。
 // 動かせないキーでは保存した比率を変えないので、窓を広げ直すと元の幅に戻る。
 test("moves the divider from where a narrowed window shows it and keeps the split a key cannot move", async ({ page, installation }) => {

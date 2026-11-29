@@ -578,14 +578,14 @@ export function SFTPPanel({
         >
           {/* A pane with nothing listed has nothing to filter. The row stays for the file inputs it holds. */}
           {/* 狭いペインで絞り込みの欄が最小の幅を割るときは、［リスト｜グリッド］を次の行へ折り返す。
-              行を選んだときの帯は、選んだ名前を切って1行に収めるので折り返さない。 */}
+              行を選んだときの帯は、選んだ名前を切って1行に収めるので折り返さない。選んだ名前は最小の幅を残す。 */}
           <div hidden={mobileInteraction || !connected} className={mobileInteraction || !connected ? "hidden" : `relative flex shrink-0 items-center gap-1 border-b border-line px-3 py-1.5 ${showsSelectionBar ? "" : "flex-wrap"}`}>
             {showsSelectionBar ? (
               <>
                 <IconButton label={t("sftp.clearSelection")} size={mobileInteraction ? "barLarge" : "toolbar"} onClick={list.clearSelection}>
                   <Icon name="close" className={mobileInteraction ? "size-5" : "size-3.5"} />
                 </IconButton>
-                <span title={selectionLabel} className={`min-w-0 grow truncate font-medium text-ink ${mobileInteraction ? "text-sm" : "text-xs"}`}>
+                <span title={selectionLabel} className={`min-w-20 grow truncate font-medium text-ink ${mobileInteraction ? "text-sm" : "text-xs"}`}>
                   {selectedEntry === null
                     ? t("sftp.selectedCountSize", {
                         count: selectedEntries.length,
@@ -593,13 +593,15 @@ export function SFTPPanel({
                       })
                     : t("sftp.selected", { name: selectedEntry.name })}
                 </span>
-                <label className={mobileInteraction ? "hidden" : "relative min-w-20 max-w-32 grow"}>
+                {/* 狭いペインでは、選んだものの名前と［リスト｜グリッド］を1行に収めるため、選んでいる間は絞り込みの欄を
+                    出さない（スマホの帯と同じ）。選択を解除すれば欄に戻り、絞り込みはそのまま効いている。 */}
+                <label className={mobileInteraction || compactViewport ? "hidden" : "relative min-w-20 max-w-32 grow"}>
                   <span className="sr-only">{t("sftp.filter")}</span>
                   <Icon name="search" className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
                   {filterInput}
                 </label>
                 {compactViewport || !can?.details ? null : <button type="button" disabled={busy} onClick={showDetails} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.details")}</button>}
-                {compactViewport && !local ? null : <button type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
+                {compactViewport ? null : <button type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
                 {compactViewport || selectedEntry === null || !can?.rename ? null : <button type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
                 <IconButton label={selectionMenuLabel()} size={mobileInteraction ? "barLarge" : "toolbar"} className="focus:bg-select-fill"
                   aria-haspopup="menu"
