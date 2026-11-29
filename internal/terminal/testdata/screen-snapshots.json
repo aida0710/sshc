@@ -264,6 +264,38 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Hab\u001b[2;1Hcd\u001b[1;3H\u001b[41m\u001b7\u001b[m\u001b[2;3H"
   },
   {
+    "name": "inserting a line in a scroll region below the top row keeps the cursor on its row",
+    "cols": 20,
+    "rows": 4,
+    "output": "\u001b[2;4r\u001b[2;1Hab\u001b[Lx",
+    "tail": "x",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[3;1Hab\u001b[2;4r\u001b[2;1H"
+  },
+  {
+    "name": "deleting a line in a scroll region below the top row keeps the cursor on its row",
+    "cols": 20,
+    "rows": 4,
+    "output": "\u001b[2;4r\u001b[2;1Hab\r\ncd\u001b[2;2H\u001b[Mx",
+    "tail": "x",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[2;1Hcd\u001b[2;4r\u001b[2;1H"
+  },
+  {
+    "name": "erasing from the right half of a wide character erases its left half in the background of the time",
+    "cols": 20,
+    "rows": 3,
+    "output": "\u001b[41m語\u001b[44m\u001b[1;2H\u001b[K\u001b[0m\u001b[2;1Hy",
+    "tail": "\u001b[0m\u001b[2;1Hy",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[m\u001b[44m\u001b[20X\u001b[m\u001b[1;2H\u001b[44m"
+  },
+  {
+    "name": "erasing the left half of a wide character erases its right half in the background of the time",
+    "cols": 20,
+    "rows": 3,
+    "output": "\u001b[41m語\u001b[44m\u001b[1;1H\u001b[X\u001b[0m\u001b[2;1Hy",
+    "tail": "\u001b[0m\u001b[2;1Hy",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[H\u001b[m\u001b[44m\u001b[2X\u001b[3G\u001b[m\u001b[H\u001b[44m"
+  },
+  {
     "name": "the saved cursor and the pen survive",
     "cols": 30,
     "rows": 6,

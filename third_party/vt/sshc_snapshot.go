@@ -83,9 +83,10 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 	e.boundCountsByTheScreen()
 	e.RegisterCsiHandler('b', e.repeatPreviousCharacterOnScreen)
 	e.keepWideCharactersWholeWhenShifting()
-	// あとに登録したハンドラが先に走る。SCORC は、折り返しの待ちをやめてから（stopWaitingToWrapAsXtermJSDoes）、
-	// カーソルを戻す。
+	// あとに登録したハンドラが先に走る。SCORC・IL・DL は、折り返しの待ちをやめてから（stopWaitingToWrapAsXtermJSDoes）、
+	// カーソルを戻し、行を動かす。
 	e.takeControlsUpstreamLacks()
+	e.keepTheCursorRowWhenInsertingAndDeletingLines()
 	e.stopWaitingToWrapAsXtermJSDoes()
 	e.eraseWhatXtermJSErases()
 	e.parser.SetHandler(e.parserHandler())
@@ -119,10 +120,7 @@ func (e *SnapshotEmulator) scrollUpAtBottom() bool {
 	top := rows[region.Min.Y]
 	e.keepLeavingLine(top, region.Min.Y)
 	copy(rows[region.Min.Y:region.Max.Y-1], rows[region.Min.Y+1:region.Max.Y])
-	blank := uv.EmptyCell
-	if cell := screen.blankCell(); cell != nil {
-		blank = *cell
-	}
+	blank := screen.erasedCell()
 	if len(e.blankRow) != len(top) || !e.blankRow[0].Equal(&blank) {
 		e.blankRow = make(uv.Line, len(top))
 		for index := range e.blankRow {
