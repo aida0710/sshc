@@ -1,11 +1,9 @@
-package platform
+package terminal
 
 import (
 	"slices"
 	"strings"
 	"testing"
-
-	"sshc/internal/terminal"
 )
 
 // 端末は、それを起動したものの事情を継がない。
@@ -51,7 +49,7 @@ func TestLoginEnvironmentAlwaysDescribesTheEmbeddedTerminal(t *testing.T) {
 				terms = append(terms, entry)
 			}
 		}
-		if !slices.Equal(terms, []string{"TERM=" + terminal.DefaultTerminalType}) {
+		if !slices.Equal(terms, []string{"TERM=" + DefaultTerminalType}) {
 			t.Errorf("LoginEnvironment(%q) TERM entries = %q", environment, terms)
 		}
 	}

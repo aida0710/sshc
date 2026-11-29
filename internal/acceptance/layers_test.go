@@ -97,6 +97,40 @@ func TestLowerLayersImportOnlyTheirOwnLayerAndTheOSAbstraction(t *testing.T) {
 	}
 }
 
+// TestTheOSAbstractionImportsOnlyLeafPackages は、どの層からも使う OS 抽象（internal/platform）が、
+// 上の層のパッケージを import しないようにする。
+//
+// OS 抽象が使ってよい sshc のパッケージは、OS 抽象自身と、sshc のほかのパッケージを import しない
+// 葉のパッケージ（iowrite など）だけである。下の層の検査は、OS 抽象を import する側だけを見るので、
+// OS 抽象が terminal を import していたことに気付けなかった。
+func TestTheOSAbstractionImportsOnlyLeafPackages(t *testing.T) {
+	t.Parallel()
+	importsByPackage := map[string][]string{}
+	productionGoFiles(t, func(relative, contents string) {
+		importer := "sshc/" + path.Dir(relative)
+		importsByPackage[importer] = append(importsByPackage[importer], goImports(t, relative, contents)...)
+	})
+	isLeaf := func(imported string) bool {
+		return !slices.ContainsFunc(importsByPackage[imported], func(next string) bool { return strings.HasPrefix(next, "sshc/") })
+	}
+	var found []string
+	for importer, imports := range importsByPackage {
+		if !isOSAbstraction(importer) {
+			continue
+		}
+		for _, imported := range imports {
+			if strings.HasPrefix(imported, "sshc/") && !isOSAbstraction(imported) && !isLeaf(imported) {
+				found = append(found, importer+" -> "+imported)
+			}
+		}
+	}
+	slices.Sort(found)
+	found = slices.Compact(found)
+	if len(found) != 0 {
+		t.Errorf("OS 抽象が、葉でない sshc のパッケージを import している:\n  %s", strings.Join(found, "\n  "))
+	}
+}
+
 // entryPointDirectories は、argv やアプリの外殻からの入口を持つディレクトリである。
 var entryPointDirectories = []string{"cmd/sshc", "mobile"}
 

@@ -311,7 +311,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 			if dependencies.Environ != nil {
 				environment = dependencies.Environ()
 			}
-			return platform.LoginEnvironment(environment, version)
+			return terminal.LoginEnvironment(environment, version)
 		},
 	})
 	if err != nil {
