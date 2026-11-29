@@ -161,3 +161,38 @@ func TestGroupNameOrderBreaksADepthTieByOrderThenName(t *testing.T) {
 		}
 	}
 }
+
+func TestAGroupIsInsideOnlyItselfAndTheGroupsUnderIt(t *testing.T) {
+	for _, example := range []struct {
+		group, ancestor string
+		inside          bool
+	}{
+		{"work", "work", true},
+		{"work/eu", "work", true},
+		{"work/eu/lon", "work", true},
+		{"work-eu", "work", false},
+		{"work", "work/eu", false},
+		{"home", "work", false},
+	} {
+		if got := isGroupOrDescendant(example.group, example.ancestor); got != example.inside {
+			t.Errorf("isGroupOrDescendant(%q, %q) = %v, want %v", example.group, example.ancestor, got, example.inside)
+		}
+	}
+}
+
+func TestRenamingAGroupRenamesTheGroupsInsideItAndNothingElse(t *testing.T) {
+	for _, example := range []struct {
+		group, want string
+		renamed     bool
+	}{
+		{"work", "office", true},
+		{"work/eu", "office/eu", true},
+		{"work-eu", "", false},
+		{"home/work", "", false},
+	} {
+		got, renamed := renamedGroup(example.group, "work", "office")
+		if got != example.want || renamed != example.renamed {
+			t.Errorf("renamedGroup(%q, work, office) = %q, %v, want %q, %v", example.group, got, renamed, example.want, example.renamed)
+		}
+	}
+}

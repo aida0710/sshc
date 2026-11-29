@@ -223,7 +223,7 @@ func checkGroupSettingsWritable(metadata Metadata) error {
 func groupMembers(direct map[string][]string, aliasOrder []string, name string) []string {
 	collected := make(map[string]bool)
 	for candidate, aliases := range direct {
-		if candidate != name && !strings.HasPrefix(candidate, name+"/") {
+		if !isGroupOrDescendant(candidate, name) {
 			continue
 		}
 		for _, alias := range aliases {

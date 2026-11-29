@@ -81,19 +81,18 @@ func (s *Service) planGroupRename(graph *config.Graph, inventory *keys.Inventory
 	if from == to {
 		return planned{}, ErrKeyRelocateUnchanged
 	}
-	if strings.HasPrefix(to+"/", from+"/") {
+	if isGroupOrDescendant(to, from) {
 		return planned{}, ErrGroupSelfNesting
 	}
 
 	declared := s.declaredGroups(graph)
 	renamed := make(map[string]string)
 	for _, name := range declared {
-		switch {
-		case name == from:
-			renamed[name] = to
-		case strings.HasPrefix(name, from+"/"):
-			renamed[name] = to + strings.TrimPrefix(name, from)
-		case name == to || strings.HasPrefix(name, to+"/"):
+		if replacement, ok := renamedGroup(name, from, to); ok {
+			renamed[name] = replacement
+			continue
+		}
+		if isGroupOrDescendant(name, to) {
 			return planned{}, ErrGroupExists
 		}
 	}
@@ -150,7 +149,7 @@ func (s *Service) planGroupDelete(graph *config.Graph, inventory *keys.Inventory
 		if err := ValidateGroupName(destination); err != nil {
 			return planned{}, err
 		}
-		if strings.HasPrefix(destination+"/", name+"/") {
+		if isGroupOrDescendant(destination, name) {
 			return planned{}, ErrGroupSelfNesting
 		}
 	}
@@ -159,7 +158,7 @@ func (s *Service) planGroupDelete(graph *config.Graph, inventory *keys.Inventory
 	removed := make(map[string]bool)
 	next := make([]string, 0, len(declared))
 	for _, candidate := range declared {
-		if candidate == name || strings.HasPrefix(candidate, name+"/") {
+		if isGroupOrDescendant(candidate, name) {
 			removed[candidate] = true
 			continue
 		}

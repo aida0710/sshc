@@ -58,6 +58,21 @@ func groupOfPath(relative, root string) (string, bool) {
 	return name, true
 }
 
+// isGroupOrDescendant は、group が ancestor そのものか、その中のどの深さのグループかを報告する。
+// "work-eu" は "work" の中ではないので、"/" までを比べる。
+func isGroupOrDescendant(group, ancestor string) bool {
+	return group == ancestor || strings.HasPrefix(group, ancestor+"/")
+}
+
+// renamedGroup は、グループ from とその中のすべてを to へ名前を変えたときの、group の新しい名前である。
+// group が from の外なら ok は false になる。
+func renamedGroup(group, from, to string) (renamed string, ok bool) {
+	if !isGroupOrDescendant(group, from) {
+		return "", false
+	}
+	return to + strings.TrimPrefix(group, from), true
+}
+
 func ParentGroupName(name string) string {
 	index := strings.LastIndex(name, "/")
 	if index < 0 {
