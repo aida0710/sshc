@@ -1,7 +1,7 @@
-# openvpn backend。agent.sh が読み込む。利用者の設定ファイル（.ovpn）で OpenVPN のトンネルを張る。
+# openvpn backend。agent.sh が読み込む。ユーザーの設定ファイル（.ovpn）で OpenVPN のトンネルを確立する。
 #
 # 設定ファイルは engine が確かめてある（internal/vpn/openvpn_config.go）。コマンドを実行する
-# 指示、経路や DNS を変える指示、コンテナの中に無いファイルを指す指示は含まない。そのうえで、
+# 指示、ルートや DNS を変える指示、コンテナの中に無いファイルを指す指示は含まない。そのうえで、
 # sshc が決めることは設定ファイルのあとにコマンドラインで指定する。OpenVPN は、同じ指示が
 # 二度あれば後のものを使う。
 
@@ -9,7 +9,7 @@ interface=tun0
 openvpn_config="$runtime/openvpn.conf"
 # openvpn_credentials は、auth-user-pass で渡すユーザー名とパスワードである。tmpfs の上に
 # root だけが読める形で置く。--auth-nocache なので、OpenVPN は使うたびにここから読み直し、
-# 自分のメモリには残さない。再ネゴシエーションでも使うので、経路が続くあいだは消さない。
+# 自分のメモリには残さない。再ネゴシエーションでも使うので、ルートが続くあいだは消さない。
 openvpn_credentials="$runtime/openvpn.credentials"
 openvpn_log="$runtime/openvpn.log"
 
@@ -77,7 +77,7 @@ openvpn_fail_after_deadline() {
 }
 
 # openvpn_require_server は、名前解決できるサーバーがあるかを確かめる。どれも引けなければ、
-# OpenVPN を起動しても繋がらない。OpenVPN と同じく、コンテナの既定の DNS で名前解決する。
+# OpenVPN を起動しても接続できない。OpenVPN と同じく、コンテナの既定の DNS で名前解決する。
 openvpn_require_server() {
 	for server in $servers; do
 		resolve_first_ipv4 "$server"
@@ -114,7 +114,7 @@ openvpn_wait_until_ready() {
 backend_up() {
 	echo "VPNに接続します（OpenVPN）。"
 	openvpn_require_server
-	# サーバーが配る経路と DNS は受け取らない。下の --route-noexec と --ifconfig-noexec で
+	# サーバーが配るルートと DNS は受け取らない。下の --route-noexec と --ifconfig-noexec で
 	# 入れないうえに、ここでも捨てる。pull-filter は最初に合った規則を使うので、設定ファイル
 	# より前に置く。「route」は route-ipv6 と route-gateway にも合う。
 	set -- \
@@ -122,15 +122,15 @@ backend_up() {
 		--pull-filter ignore route --pull-filter ignore ifconfig-ipv6 --pull-filter ignore client-nat \
 		--pull-filter ignore dhcp-option --pull-filter ignore dns \
 		--config "$openvpn_config"
-	# interface は sshc が決める。connect は tun0 への経路とパケットフィルタを作る。DCO（カーネルが
+	# interface は sshc が決める。connect は tun0 へのルートとパケットフィルタを作る。DCO（カーネルが
 	# データを運ぶ方式）を使うと interface の種類が変わるので使わない。
 	set -- "$@" --dev "$interface" --dev-type tun --disable-dco
-	# 経路と interface のアドレスは OpenVPN に作らせない。アドレスは openvpn-up が /32 で付け、
-	# 接続先への経路は connect が1つずつ作る。script-security 2 は、この openvpn-up を
+	# ルートと interface のアドレスは OpenVPN に作らせない。アドレスは openvpn-up が /32 で付け、
+	# 接続先へのルートは connect が1つずつ作る。script-security 2 は、この openvpn-up を
 	# 呼ぶためだけに使う。設定ファイルのスクリプトの指示は engine が断ってある。
 	set -- "$@" --route-noexec --ifconfig-noexec --script-security 2 --up "$backend_directory/openvpn-up"
-	# 再接続のあいだも interface と、connect が作った経路を残す。interface が作り直された
-	# ときは backend_alive が気づき、経路ごと作り直す。
+	# 再接続のあいだも interface と、connect が作ったルートを残す。interface が作り直された
+	# ときは backend_alive が気づき、ルートごと作り直す。
 	set -- "$@" --persist-tun
 	# 認証に失敗したら再試行せずに終わる。ログの量は sshc が決める。5 より大きくすると、
 	# パケットの中身や鍵がログに出る。
@@ -142,7 +142,7 @@ backend_up() {
 	openvpn_pid=$!
 	openvpn_wait_until_ready
 	# 接続先が VPN サーバーそのものでないかを connect が確かめるのに使う。OpenVPN が実際に
-	# 繋いだ相手（プロキシを使うならプロキシ）のアドレスである。
+	# 接続した相手（プロキシを使うならプロキシ）のアドレスである。
 	server_address=$(sed -n 's/.* link remote: \[AF_INET\]\([0-9.]*\):[0-9]*.*/\1/p' "$openvpn_log" | tail -n 1)
 	if ! wait_for_address; then
 		openvpn_fail openvpn_failed "VPNサーバーからIPv4アドレスを受け取れませんでした。"
@@ -158,7 +158,7 @@ backend_ready() { :; }
 backend_allow() { :; }
 
 # OpenVPN が終わるか、interface が作り直されるか、アドレスが消えたら、トンネルは運べない。
-# 作り直された interface には、connect が作った経路が無い。
+# 作り直された interface には、connect が作ったルートが無い。
 backend_alive() {
 	openvpn_running &&
 		[ "$(cat "/sys/class/net/$interface/ifindex" 2>/dev/null)" = "$openvpn_interface_index" ] &&

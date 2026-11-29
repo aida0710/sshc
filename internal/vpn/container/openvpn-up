@@ -2,8 +2,8 @@
 # OpenVPN が TUN を開いたあとに呼ぶ（--up）。
 #
 # OpenVPN にアドレスを付けさせると、サーバーが配ったネットマスクのぶん、VPN のサブネット
-# 全体への経路が入る。ここでは interface を上げ、アドレスを /32 で付けるところで止める。
-# 接続先への経路は connect が1つずつ作る。openconnect の vpnc-script と同じ考え方である。
+# 全体へのルートが入る。ここでは interface を上げ、アドレスを /32 で付けるところで止める。
+# 接続先へのルートは connect が1つずつ作る。openconnect の vpnc-script と同じ考え方である。
 #
 # 値は OpenVPN が環境変数で渡す（dev、tun_mtu、ifconfig_local）。環境変数は設定ファイルの
 # setenv でも増やせるので、PATH はここで決め直す。

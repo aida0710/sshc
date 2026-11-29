@@ -1,4 +1,4 @@
-# openconnect backend。agent.sh が読み込む。AnyConnect 系の装置へ openconnect で繋ぐ。
+# openconnect backend。agent.sh が読み込む。AnyConnect 系の VPN機器へ openconnect で接続する。
 
 interface=vpn0
 openconnect_pid_file="$runtime/openconnect.pid"
@@ -11,14 +11,14 @@ backend_read() {
 	# パスワードは変数にだけ置き、引数にも環境変数にも渡さない。openconnect へは
 	# 標準入力で渡す。
 	password=$(jq -r '.openconnect.password' "$profile")
-	# 装置がもう一問聞いてきたときに送る1行。openconnect は、パスワードの次の
+	# VPN機器がもう一問聞いてきたときに送る1行。openconnect は、パスワードの次の
 	# 質問にも標準入力の次の行を使う。中身が何かは engine が決めてある。
 	second_factor=$(jq -r '.openconnect.secondFactor // ""' "$profile")
 	waits_for_approval=$(jq -r '.openconnect.waitsForApproval // false' "$profile")
 }
 
-# 答えは、聞かれるぶんだけ渡す。二段目が無いのに空行を渡すと、二段目を聞く
-# 装置に対して「空の答え」を送ってしまい、失敗の理由が分からなくなる。
+# 答えは、聞かれるぶんだけ渡す。二要素認証が無いのに空行を渡すと、二要素認証を聞く
+# VPN機器に対して「空の答え」を送ってしまい、失敗の理由が分からなくなる。
 send_answers() {
 	printf '%s\n' "$password"
 	if [ -n "$second_factor" ]; then
@@ -44,8 +44,8 @@ backend_up() {
 	if [ "$waits_for_approval" = "true" ]; then
 		echo "スマートフォンでの承認を待っています。承認するまでサーバーは応答しません。"
 	fi
-	# --background は、繋がったあとに自分を背後へ回す。ここが 0 で返らなければ
-	# 繋がっていない。承認待ちは長いので、止める合図を受けられるよう背後で待つ
+	# --background は、接続したあとに自分を背後へ回す。ここが 0 で返らなければ
+	# 接続できていない。承認待ちは長いので、止める合図を受けられるよう背後で待つ
 	# （wait_for_step）。$! は timeout で、止める合図は timeout の process group にいる
 	# openconnect へも届く（signal_waiting_step）。
 	# サーバーは -- の後ろに置き、オプションとして読ませない。
@@ -65,7 +65,7 @@ backend_up() {
 	fi
 }
 
-# 装置がアドレスを配ったことが、認証を通ったことを示している。
+# VPN機器がアドレスを配ったことが、認証を通ったことを示している。
 backend_ready() { :; }
 
 backend_allow() { :; }
@@ -80,8 +80,8 @@ backend_alive() {
 	openconnect_running && ip -4 address show dev "$interface" 2>/dev/null | grep -q 'inet '
 }
 
-# openconnect は SIGINT を受けると、装置へ logout を送ってから終わる。送らずに
-# 終わると、装置の側にセッションが残り、同時接続の枠を使い続ける。
+# openconnect は SIGINT を受けると、VPN機器へ logout を送ってから終わる。送らずに
+# 終わると、VPN機器の側にセッションが残り、同時接続の枠を使い続ける。
 backend_down() {
 	if ! openconnect_running; then
 		return 0

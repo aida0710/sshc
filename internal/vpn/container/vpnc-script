@@ -1,9 +1,9 @@
 #!/bin/sh
 # openconnect が接続の前後に呼ぶ。
 #
-# 既定の vpnc-script は、装置が配った既定経路とDNSをそのまま入れる。それでは、
+# 既定の vpnc-script は、VPN機器が配ったデフォルトルートとDNSをそのまま入れる。それでは、
 # このコンテナが「接続先ひとつだけを通す」約束を守れない。ここでは interface を
-# 上げてアドレスを付けるところで止め、接続先への経路は agent が作る。
+# 上げてアドレスを付けるところで止め、接続先へのルートは agent が作る。
 #
 # 受け取る値は openconnect が環境変数で渡す。reason が connect のときだけ働き、
 # それ以外（pre-init、disconnect、reconnect）では何もしない。

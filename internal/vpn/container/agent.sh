@@ -1,20 +1,20 @@
 #!/bin/sh
-# ひとつのトンネルを張り、接続先への経路を作れる状態にする。
+# ひとつのトンネルを確立し、接続先へのルートを作れる状態にする。
 #
 # 接続先ごとの中継は、engine が接続1本ごとに docker exec で connect を起動して
-# 行う。ここはトンネルを張って見張り、止める合図で相手へ切断を伝える。
+# 行う。ここはトンネルを確立して監視し、止める合図で相手へ切断を伝える。
 #
-# 秘密は引数にも環境変数にもイメージにも置かない。engineが docker exec の標準
+# シークレットは引数にも環境変数にもイメージにも置かない。engineが docker exec の標準
 # 入力で設定を書き込み、このスクリプトはそれが現れるのを待つ。読み終えた設定は
 # 消す。設定はtmpfsの上にしか存在しない。
 #
 # backend ごとの違いは backend-<名前>.sh に置き、ここは次の関数だけを呼ぶ。
 #   backend_read   設定から自分の節を読む（このあと設定は消える）
-#   backend_up     トンネルを張り、interface を決める
+#   backend_up     トンネルを確立し、interface を決める
 #   backend_ready  トンネルの相手と話せたことを確かめる
 #   backend_allow  接続先を、トンネルが運ぶ相手に足す（connect が呼ぶ）
 #   backend_alive  トンネルが生きているかを返す
-#   backend_down   相手へ切断を伝えて畳む
+#   backend_down   相手へ切断を伝えて停止する
 set -eu
 
 runtime=/run/sshc-vpn
@@ -29,7 +29,7 @@ profile="$runtime/profile.json"
 profile_wait_seconds=30
 
 # トンネルが生きているかを見に行く間隔。短くしても落ちた瞬間が早く分かるだけで、
-# 既に張られている接続は切れている。
+# 既に確立している接続は切れている。
 tunnel_check_seconds=5
 
 # 止める合図を受けてから、相手を待っている最中のコマンドを止め、backend が相手へ切断を
@@ -55,7 +55,7 @@ fail() {
 	echo "$*" >&2
 	printf '{"reason":"%s"}\n' "$reason" >"$shared_directory/failure.json" 2>/dev/null || true
 	chmod 644 "$shared_directory/failure.json" 2>/dev/null || true
-	# connect が新しい接続を受けないよう、経路の控えを先に消す。
+	# connect が新しい接続を受けないよう、ルートの控えを先に消す。
 	rm -f "$runtime/route.env"
 	start_shutdown_budget
 	backend_down 2>/dev/null || true
@@ -143,7 +143,7 @@ shutdown_timeout_seconds() {
 }
 
 # step_interrupt_seconds は、相手を待っている最中のコマンドへ SIGINT を送ってから、
-# SIGTERM を送るまでの長さである。openconnect は SIGINT を受けると、装置へログアウトを
+# SIGTERM を送るまでの長さである。openconnect は SIGINT を受けると、VPN機器へログアウトを
 # 送ってから終わる。sh は背後で起動したコマンドに SIGINT を無視させる。openconnect は
 # SIGINT の扱いを自分で決めるので受け取れるが、そうしないコマンドは SIGINT では止まらず、
 # SIGTERM で止まる。timeout を挟まずに起動した swanctl がそうで、uutils の timeout は
@@ -164,7 +164,7 @@ signal_waiting_step() {
 # stop_waiting_step は、相手を待っている最中のコマンドを、止める手順の持ち時間の中で
 # 止める。SIGINT、SIGTERM の順に送り、それでも終わらなければ SIGKILL で止める。
 #
-# 終わったコマンドは wait で片付けるまで残る（kill -0 が成功し続ける）ので、見張りの
+# 終わったコマンドは wait で片付けるまで残る（kill -0 が成功し続ける）ので、監視の
 # プロセスに合図を送らせて、こちらは wait で待つ。
 stop_waiting_step() {
 	if [ -z "$waiting_pid" ]; then
@@ -194,7 +194,7 @@ wait_for_address() {
 }
 
 # 止める合図（docker stop）を受けたら、相手へ切断を伝えてから終わる。伝えずに
-# 終わると、装置の側にセッションが残る。
+# 終わると、VPN機器の側にセッションが残る。
 shutdown() {
 	trap - TERM INT
 	start_shutdown_budget
@@ -244,7 +244,7 @@ rm -f "$profile"
 backend_up
 backend_ready
 
-# VPNの中のDNSは、この経路の中だけで使う。問い合わせもトンネルの中にしか出さ
+# VPNの中のDNSは、このルートの中だけで使う。問い合わせもトンネルの中にしか出さ
 # ない。ホストのresolv.confもDockerの既定のDNSも、このコンテナの外では変わらない。
 if [ -n "$resolvers" ]; then
 	for resolver in $resolvers; do
@@ -264,7 +264,7 @@ if [ -n "$resolvers" ]; then
 	cat "$runtime/resolv.conf" >/etc/resolv.conf
 fi
 
-# connect が読む経路の控え。秘密は書かない。値はどれも engine と backend が
+# connect が読むルートの控え。シークレットは書かない。値はどれも engine と backend が
 # 形を確かめたもの（方式の名前、interface、IPv4 アドレス）だけである。サーバーの
 # アドレスは、WireGuard の Peer が複数あれば空白で区切って並ぶので、引用符で囲む。
 {
@@ -276,10 +276,10 @@ fi
 
 # トンネルの実際の様子を書き出す。engine はホスト側からこのファイルを読む。
 # docker exec を呼ばずに状態を見せられるので、画面の更新が docker の応答に
-# 引きずられない。秘密は書かない。
+# 引きずられない。シークレットは書かない。
 #
 # このファイルが現れることが、トンネルと DNS まで用意できた合図である。engine は
-# これを待ってから、接続先へ繋ぎ始める。
+# これを待ってから、接続先へ接続し始める。
 tunnel_address=$(ip -4 -o address show dev "$interface" 2>/dev/null | awk '{print $4}' | head -1)
 printf '{"backend":"%s","interface":"%s","address":"%s","since":"%s"}\n' \
 	"$backend" "$interface" "$tunnel_address" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -290,7 +290,7 @@ echo "VPNの接続が完了しました。"
 
 # トンネルが落ちたら、このコンテナも終える。
 #
-# トンネルの無い経路が残ると、engine からは経路があるように見えたまま、繋いだ先で
+# トンネルの無いルートが残ると、engine からはルートがあるように見えたまま、接続した先で
 # 必ず失敗する。コンテナごと終われば、次に必要になったときに engine が作り直す。
 while backend_alive; do
 	pause "$tunnel_check_seconds"
