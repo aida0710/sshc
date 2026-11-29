@@ -83,8 +83,11 @@ func NewSnapshotEmulator(w, h int) *SnapshotEmulator {
 	e.boundCountsByTheScreen()
 	e.RegisterCsiHandler('b', e.repeatPreviousCharacterOnScreen)
 	e.keepWideCharactersWholeWhenShifting()
+	// あとに登録したハンドラが先に走る。SCORC は、折り返しの待ちをやめてから（stopWaitingToWrapAsXtermJSDoes）、
+	// カーソルを戻す。
+	e.takeControlsUpstreamLacks()
 	e.stopWaitingToWrapAsXtermJSDoes()
-	e.keepTheLastColumnWhenErasingFromTheCursor()
+	e.eraseWhatXtermJSErases()
 	e.parser.SetHandler(e.parserHandler())
 	return e
 }
