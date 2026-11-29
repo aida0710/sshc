@@ -9,6 +9,7 @@ import { Field, control, hintText, sectionHeading } from "../ui/form";
 import { Icon } from "../ui/icons";
 import { asciiTextEntry, literalTextEntry } from "../ui/softKeyboard";
 import { Button, Card, Notice } from "../ui/surface";
+import { usePendingResult } from "../ui/usePendingResult";
 import { useToast } from "../ui/useToast";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { defaultFields, draftOf, groupFrom, repeatedFieldKeywords } from "./groupSettingsDraft";
@@ -36,7 +37,8 @@ export function GroupEditor({ group, memberCount, actions, folders, onSave, onDi
   const [draft, setDraft] = useState(saved);
   const [newKeyword, setNewKeyword] = useState("");
   const [newValue, setNewValue] = useState("");
-  const [saving, setSaving] = useState(false);
+  const pendingSave = usePendingResult();
+  const saving = pendingSave.pending;
   const [draftError, setDraftError] = useState("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const parent = parentGroupName(group.name) === "" ? "" : `${parentGroupName(group.name)}/`;
@@ -78,9 +80,7 @@ export function GroupEditor({ group, memberCount, actions, folders, onSave, onDi
       return;
     }
     setDraftError("");
-    setSaving(true);
-    const ok = await onSave(next);
-    setSaving(false);
+    const ok = await pendingSave.wait(onSave(next)).catch(() => false);
     if (!ok) return;
     setSaved(draft);
     showToast(t("groupEditor.saved", { name: group.name }), { tone: "success" });
