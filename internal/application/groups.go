@@ -269,6 +269,3 @@ func declaredGroupSet(entry *config.File, metadata Metadata) []string {
 	}
 	return GroupNameOrder(names, order)
 }
-
-// NoticeGroupDirectoryCreated は、この保存が作るグループディレクトリに印を付ける。
-const NoticeGroupDirectoryCreated = "group_directory_created"

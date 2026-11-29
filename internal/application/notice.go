@@ -30,7 +30,6 @@ const (
 	NoticeUnstructuredLine    = "unstructured_line"
 	NoticeExternalFile        = "external_file"
 	NoticeOrphanMetadata      = "orphan_metadata"
-	NoticeGroupCycle          = "group_cycle"
 	NoticeGroupMemberMissing  = "group_member_missing"
 	NoticeExplainedValuesOnly = "explained_values_only"
 	// Refusal は設定を解決できなかった理由である。

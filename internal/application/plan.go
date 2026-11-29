@@ -111,6 +111,10 @@ func (s *Service) planMoveHost(graph *config.Graph, request EditRequest) (planne
 	if err != nil {
 		return planned{}, err
 	}
+	groupDirectory, err := s.destinationGroupDirectory(request.DestinationGroup)
+	if err != nil {
+		return planned{}, err
+	}
 	sourceAbsolute, err := AbsolutePath(root, request.Path)
 	if err != nil {
 		return planned{}, err
@@ -125,7 +129,7 @@ func (s *Service) planMoveHost(graph *config.Graph, request EditRequest) (planne
 	if _, err := s.workspace.ResolveForWrite(sourceAbsolute); err != nil {
 		return planned{}, err
 	}
-	if _, err := s.workspace.ResolveForWrite(destinationAbsolute); err != nil {
+	if _, err := s.workspace.ResolveForWriteUnder(destinationAbsolute, groupDirectory.plannedDirectories()); err != nil {
 		return planned{}, err
 	}
 
@@ -218,19 +222,8 @@ func (s *Service) planMoveHost(graph *config.Graph, request EditRequest) (planne
 			Detail: request.Alias,
 		})
 	}
-	if request.DestinationGroup != "" {
-		// ディレクトリは、Commit が書き込み path を解決する前に作成される。
-		directory, dirErr := AbsolutePath(root, GroupDirectory(request.DestinationGroup))
-		if dirErr != nil {
-			return planned{}, dirErr
-		}
-		prepared.directories = append(prepared.directories, directory)
-		prepared.preview.Notices = appendNotice(prepared.preview.Notices, Notice{
-			Code:   NoticeGroupDirectoryCreated,
-			Path:   GroupDirectory(request.DestinationGroup),
-			Detail: request.DestinationGroup,
-		})
-	}
+	// ディレクトリは、Commit が書き込み path を解決する前に作成される。
+	groupDirectory.addTo(&prepared)
 
 	// 移したブロックが宣言する接続名は、どれも書かれる場所が変わる。
 	prepared.previewAliases = appendUnrenamed(prepared.previewAliases, declaredAliases(moved)...)

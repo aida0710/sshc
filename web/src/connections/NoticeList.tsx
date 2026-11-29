@@ -16,7 +16,6 @@ const noticeKeys: Record<string, MessageKey> = {
   unstructured_line: "notice.unstructured_line",
   external_file: "notice.external_file",
   orphan_metadata: "notice.orphan_metadata",
-  group_cycle: "notice.group_cycle",
   group_member_missing: "notice.group_member_missing",
   explained_values_only: "notice.explained_values_only",
   match_exec_refused: "notice.match_exec_refused",
@@ -31,6 +30,9 @@ const noticeKeys: Record<string, MessageKey> = {
   group_directory_leftover: "notice.group_directory_leftover",
   group_not_declared: "notice.group_not_declared",
   group_directory_missing: "notice.group_directory_missing",
+  group_directory_created: "notice.group_directory_created",
+  directory_created: "notice.directory_created",
+  directory_removed: "notice.directory_removed",
   group_empty: "notice.group_empty",
   generated_region_damaged: "notice.generated_region_damaged",
 };

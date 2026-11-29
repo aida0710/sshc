@@ -2289,7 +2289,6 @@ export const en = {
     "This file is outside ~/.ssh. It is shown but never written.",
   "notice.orphan_metadata":
     "The host for this note no longer exists. Review the target before reassigning it.",
-  "notice.group_cycle": "This group's parent hierarchy is cyclic, so the group was skipped.",
   "notice.group_member_missing":
     "This group member has no host block in the configuration.",
   "refusal.directory_not_empty":
@@ -2310,6 +2309,9 @@ export const en = {
   "notice.group_directory_missing":
     "This group is declared, but its directory is missing. Its settings will not be loaded until you create the directory and add configuration files.",
   "notice.group_empty": "This group is declared but contains no files.",
+  "notice.group_directory_created": "The group's folder is missing, so it will be created.",
+  "notice.directory_created": "The folder will be created.",
+  "notice.directory_removed": "The folder will be removed.",
   "notice.generated_region_damaged":
     "~/.ssh/config has the opening marker of this application's generated block but not its closing one, so it cannot tell where its own lines stop. The Include lines in it still work; groups cannot be saved until the closing marker is put back. Add a line reading “# <<< sshc groups” after the last generated Include, or delete the whole block and save the groups again.",
   "notice.explained_values_only":
