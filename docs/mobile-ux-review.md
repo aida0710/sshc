@@ -1,6 +1,6 @@
 # スマホ操作レビュー
 
-2026-09-12 JST。正式版 v0.33.3 に含めるスマホ操作改善の記録です。以下の初回検証は `agent/mobile-ux-dev` の開発版 `0.33.2-mobile.1-dev` で行い、後続のHome・配色の検証は次節に記録しています。
+2026-09-12 JST。正式版v0.33.3に含めるスマホ操作改善の記録です。以下の初回検証は`agent/mobile-ux-dev`の開発版`0.33.2-mobile.1-dev`で行い、後続のHome・配色の検証は次節に記録しています。
 
 目的は、指での操作に応答を返し、一覧や入力対象に画面を使えるようにすることです。スマホ幅のブラウザとAndroid WebViewで共通のUIを使います。以下の「確認項目」は観点の一覧です。実行結果と未確認の範囲は後段で区別しています。
 
@@ -80,7 +80,7 @@ cd android
 ./gradlew testDebugUnitTest assembleDebug -PsshcVersionName=0.33.2-mobile.1
 ```
 
-APKは `android/app/build/outputs/apk/debug/app-debug.apk` に出力されます。Gradleが`-dev`を付けるため、`sshcVersionName`へ重ねて付けません。別のSDK／NDK配置を使う場合は、既存のAndroidビルド手順に従って`ANDROID_NDK_HOME`等を指定します。
+APKは`android/app/build/outputs/apk/debug/app-debug.apk`に出力されます。Gradleが`-dev`を付けるため、`sshcVersionName`へ重ねて付けません。別のSDK／NDK配置を使う場合は、既存のAndroidビルド手順に従って`ANDROID_NDK_HOME`等を指定します。
 
 リポジトリのrootへ戻り、テスト用のデバイスへインストールして起動します。
 
