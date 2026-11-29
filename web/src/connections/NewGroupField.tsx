@@ -4,6 +4,7 @@ import { control, fieldErrorText } from "../ui/form";
 import { Icon } from "../ui/icons";
 import { Button } from "../ui/surface";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
+import { usePendingResult } from "../ui/usePendingResult";
 import { groupSegmentProblem } from "./groupNameRules";
 
 type NewGroupFieldProps = {
@@ -19,7 +20,8 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
   const t = useTranslate();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const creation = usePendingResult();
+  const busy = creation.pending;
   const [problem, setProblem] = useState("");
   const problemId = useId();
 
@@ -36,9 +38,7 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
       setProblem(found);
       return;
     }
-    setBusy(true);
-    const created = await onCreate(name);
-    setBusy(false);
+    const created = await creation.wait(onCreate(name)).catch(() => false);
     if (!created) {
       setProblem(t("conn.createGroupFailed"));
       return;

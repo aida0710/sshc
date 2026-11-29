@@ -17,7 +17,7 @@ import "monaco-editor/languages/definitions/python/register.js";
 import "monaco-editor/languages/definitions/shell/register.js";
 import "monaco-editor/languages/definitions/typescript/register.js";
 import "monaco-editor/languages/definitions/yaml/register.js";
-import { editorFontFamily } from "./editorFont";
+import { editorFontSize, editorLookOptions, monacoTheme } from "./editorAppearance";
 import { useTheme } from "../theme/context";
 import { editorCursorBlinking } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
@@ -71,15 +71,13 @@ export function MonacoEditor({ path, value, onChange, readOnly = false, initialL
       model,
       readOnly,
       ...noUnrequestedEditOptions,
+      ...editorLookOptions,
       automaticLayout: true,
-      minimap: { enabled: false },
-      fontFamily: editorFontFamily,
-      fontSize: 13,
+      fontSize: editorFontSize,
       lineNumbersMinChars: 3,
       padding: { top: 10, bottom: 10 },
-      scrollBeyondLastLine: false,
       cursorBlinking: editorCursorBlinking(reducedMotion),
-      theme: scheme === "dark" ? "vs-dark" : "vs",
+      theme: monacoTheme(scheme),
     });
     startWithTabIndenting(view);
     const saveAction = view.addAction({ id: "sshc.saveFile", label: t("sftp.save"), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => { saveCallback.current?.(); } });
@@ -108,7 +106,7 @@ export function MonacoEditor({ path, value, onChange, readOnly = false, initialL
     editor.current?.updateOptions({
       readOnly,
       cursorBlinking: editorCursorBlinking(reducedMotion),
-      theme: scheme === "dark" ? "vs-dark" : "vs",
+      theme: monacoTheme(scheme),
     });
   }, [readOnly, reducedMotion, scheme]);
 

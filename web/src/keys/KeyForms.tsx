@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { PageSection } from "../ui/page";
 import type { Credential } from "../api/credentials";
@@ -16,9 +17,6 @@ import type {
 import { describeBlocker, noteLabels } from "./labels";
 import { usePendingResult } from "../ui/usePendingResult";
 import { literalTextEntry } from "../ui/softKeyboard";
-
-// どのフォームも、送った操作が終わるまで submission.pending で送信のボタンを busy にする。
-// 待つ間はボタンが押せないが、入力欄の Enter からの二度目の送信も onSubmit で止める。
 
 function namedStoredFor(
   phrases: Credential[],
@@ -44,6 +42,52 @@ function hasStoredFor(
   );
 }
 
+// KeyFormFrame は、一覧の下に開く鍵の操作のフォーム（場所の変更、パスフレーズの変更、エージェントへの登録）の枠である。
+// 見出しと説明、送信と［キャンセル］を並べる。送った操作が終わるまで送信のボタンを busy にし、待つ間に入力欄の
+// Enter から二度目に送られても onSubmit で止める。
+function KeyFormFrame({
+  headingId,
+  heading,
+  note,
+  submitLabel,
+  busyLabel,
+  onSubmit,
+  onCancel,
+  children,
+}: {
+  headingId: string;
+  heading: string;
+  note: string;
+  submitLabel: string;
+  busyLabel: string;
+  onSubmit: () => Promise<unknown>;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const t = useTranslate();
+  const submission = usePendingResult();
+  return (
+    <form
+      aria-labelledby={headingId}
+      className="flex flex-col gap-3 border-t border-line pt-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!submission.pending) submission.watch(onSubmit());
+      }}
+    >
+      <h3 id={headingId} className={sectionHeading}>{heading}</h3>
+      <p className="text-sm text-ink-muted">{note}</p>
+      {children}
+      <div className="flex gap-2">
+        <Button kind="primary" type="submit" busy={submission.pending} busyLabel={busyLabel}>
+          {submitLabel}
+        </Button>
+        <Button onClick={onCancel}>{t("keys.cancel")}</Button>
+      </div>
+    </form>
+  );
+}
+
 export function RelocateForm({
   form,
   groups,
@@ -54,22 +98,18 @@ export function RelocateForm({
   onSubmit: (item: KeyItem) => Promise<unknown>;
 }) {
   const t = useTranslate();
-  const submission = usePendingResult();
   const item = form.relocating;
   if (item === null) return null;
   return (
-    <form
-      aria-labelledby="relocate-heading"
-      className="flex flex-col gap-3 border-t border-line pt-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!submission.pending) submission.watch(onSubmit(item));
-      }}
+    <KeyFormFrame
+      headingId="relocate-heading"
+      heading={t("keys.relocateHeading", { path: item.relativePath })}
+      note={t("keys.relocateNote")}
+      submitLabel={t("keys.relocateSubmit")}
+      busyLabel={t("busy.changing")}
+      onSubmit={() => onSubmit(item)}
+      onCancel={form.close}
     >
-      <h3 id="relocate-heading" className={sectionHeading}>
-        {t("keys.relocateHeading", { path: item.relativePath })}
-      </h3>
-      <p className="text-sm text-ink-muted">{t("keys.relocateNote")}</p>
       <div>
         <FieldRow label={t("keys.relocateNewName")}>
           <input {...literalTextEntry}
@@ -93,13 +133,7 @@ export function RelocateForm({
           </select>
         </FieldRow>
       </div>
-      <div className="flex gap-2">
-        <Button kind="primary" type="submit" busy={submission.pending} busyLabel={t("busy.changing")}>
-          {t("keys.relocateSubmit")}
-        </Button>
-        <Button onClick={form.close}>{t("keys.cancel")}</Button>
-      </div>
-    </form>
+    </KeyFormFrame>
   );
 }
 
@@ -111,22 +145,18 @@ export function PassphraseForm({
   onSubmit: (item: KeyItem) => Promise<unknown>;
 }) {
   const t = useTranslate();
-  const submission = usePendingResult();
   const item = form.changingPassphrase;
   if (item === null) return null;
   return (
-    <form
-      aria-labelledby="passphrase-heading"
-      className="flex flex-col gap-3 border-t border-line pt-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!submission.pending) submission.watch(onSubmit(item));
-      }}
+    <KeyFormFrame
+      headingId="passphrase-heading"
+      heading={t("keys.passphraseHeading", { path: item.relativePath })}
+      note={t("keys.passphraseNote")}
+      submitLabel={t("keys.savePassphrase")}
+      busyLabel={t("busy.changing")}
+      onSubmit={() => onSubmit(item)}
+      onCancel={form.close}
     >
-      <h3 id="passphrase-heading" className={sectionHeading}>
-        {t("keys.passphraseHeading", { path: item.relativePath })}
-      </h3>
-      <p className="text-sm text-ink-muted">{t("keys.passphraseNote")}</p>
       <div>
         <FieldRow label={t("keys.currentPassphrase")} interactiveChildren>
           <PasswordInput
@@ -152,13 +182,7 @@ export function PassphraseForm({
           form.setNewPassphrase("");
         }}
       />
-      <div className="flex gap-2">
-        <Button kind="primary" type="submit" busy={submission.pending} busyLabel={t("busy.changing")}>
-          {t("keys.savePassphrase")}
-        </Button>
-        <Button onClick={form.close}>{t("keys.cancel")}</Button>
-      </div>
-    </form>
+    </KeyFormFrame>
   );
 }
 
@@ -174,25 +198,21 @@ export function AgentForm({
   onAssignPhrase: (item: KeyItem) => void;
 }) {
   const t = useTranslate();
-  const submission = usePendingResult();
   const item = form.registering;
   if (item === null) return null;
   const { phrases, dedicatedPhrasePaths, chosenPhrase, setChosenPhrase } =
     storedPhrases;
   const stored = hasStoredFor(phrases, dedicatedPhrasePaths, item);
   return (
-    <form
-      aria-labelledby="agent-register-heading"
-      className="flex flex-col gap-3 border-t border-line pt-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!submission.pending) submission.watch(onSubmit(item));
-      }}
+    <KeyFormFrame
+      headingId="agent-register-heading"
+      heading={t("keys.registerHeading", { path: item.relativePath })}
+      note={t("keys.registerNote")}
+      submitLabel={t("keys.registerSubmit")}
+      busyLabel={t("busy.adding")}
+      onSubmit={() => onSubmit(item)}
+      onCancel={form.close}
     >
-      <h3 id="agent-register-heading" className={sectionHeading}>
-        {t("keys.registerHeading", { path: item.relativePath })}
-      </h3>
-      <p className="text-sm text-ink-muted">{t("keys.registerNote")}</p>
       <div>
         {item.encrypted && (
           <FieldRow
@@ -256,13 +276,7 @@ export function AgentForm({
           </Button>
         </div>
       )}
-      <div className="flex gap-2">
-        <Button kind="primary" type="submit" busy={submission.pending} busyLabel={t("busy.adding")}>
-          {t("keys.registerSubmit")}
-        </Button>
-        <Button onClick={form.close}>{t("keys.cancel")}</Button>
-      </div>
-    </form>
+    </KeyFormFrame>
   );
 }
 
