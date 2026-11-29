@@ -388,6 +388,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
     showNewestRows();
     link.currentStream()?.send(prepareTerminalPaste(text, view.modes.bracketedPasteMode));
   };
+  // ターミナルへ直接打つと、xterm.js は一番下へ戻す（scrollOnUserInput）が、指を離したあとの惰性は止めない。止めないと、
+  // 次のフレームから惰性がまた古い行へ動かす。xterm.js が受け取った打鍵（onKey）と、スマホのキーボードが入力欄へ
+  // 渡す字（input）で止める。onData にはプログラムへの答えも通るので、onData では止めない。
+  const stopCoasting = () => touchScroll.cancel();
+  const typedKeys = view.onKey(stopCoasting);
+  view.textarea?.addEventListener("input", stopCoasting);
   view.onData((data) => {
     // xterm は、流し直した履歴の中の問い合わせ（DA1、カーソルの位置、kitty の画像の確認）に、新しい問い合わせの
     // ように答える。聞いたプログラムはとうに答えを受け取っていて、この答えは打った文字としてシェルに入る。
@@ -435,6 +441,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
   });
   const unregisterActions = registerTerminalActions(sessionId, {
     ...shortcutHandlers,
+    showNewestRows,
     terminalSearch: wiring.search.show,
     copy: terminalClipboard.copySelection,
     paste: terminalClipboard.paste,
@@ -467,6 +474,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
       link.close();
       stopObservingSize();
       stopWatchingShown();
+      typedKeys.dispose();
+      view.textarea?.removeEventListener("input", stopCoasting);
       touchScroll.detach();
       detachHeldButtonMouseModes();
       scrollbackOffset.dispose();

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { showNewestRowsOf } from "../terminalActions";
 import { Icon } from "../../ui/icons";
 import { useTranslate } from "../../i18n/context";
 import type { Snippet } from "../../snippets/api";
@@ -152,6 +153,8 @@ export function WorkspaceCommandCenter({
         prepared.preview,
         prepared.request,
       );
+      // 送ったものはターミナルの入力を通らないので、宛先のターミナルを一番下へ戻し、返事を見えるようにする。
+      for (const target of prepared.request.targets) showNewestRowsOf(target.sessionId);
       if (operationSequence.current === operation) {
         setDispatch(nextDispatch);
         setPrepared(null);
