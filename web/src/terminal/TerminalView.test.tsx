@@ -231,9 +231,14 @@ describe("TerminalView", () => {
       rerender(<TerminalView session={session} api={api} active focusRequest={2} />);
       expect(focus).not.toHaveBeenCalled();
       const overlay = document.querySelector(".sshc-select-overlay")!;
+      // 指を払って離すと、行は惰性で動き続ける。払う速さが決まるよう、指を動かす前に少し待つ。
       fireEvent.touchStart(overlay, { touches: [{ clientX: 20, clientY: 20 }] });
+      await new Promise((resolve) => setTimeout(resolve, 20));
       fireEvent.touchMove(overlay, { touches: [{ clientX: 20, clientY: 60 }] });
       fireEvent.touchEnd(overlay);
+      expect(focus).not.toHaveBeenCalled();
+      // 惰性で動く行を止める指はタップではない。止まった行を押す次の指がタップになる。
+      tap(overlay);
       expect(focus).not.toHaveBeenCalled();
       tap(overlay);
       expect(focus).toHaveBeenCalledOnce();

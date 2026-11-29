@@ -138,6 +138,8 @@ export type AssembledTerminal = {
   // moveCursorTo は、打っている行の cell へ、シェルのカーソルを矢印のキーで動かす。押した行は見えているので、
   // 画面は動かさない。
   moveCursorTo: (cell: BufferCell) => void;
+  // touchStoppedScrolling は、今の指（離したあとは最後の指）が、払ったあとの惰性で動いていた行に触れて止めたかである。
+  touchStoppedScrolling: () => boolean;
   copy: TerminalCopyActions;
   prompts: PromptJump;
   commandDisplay: CommandDisplay;
@@ -462,6 +464,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       const keys = promptCursor.arrowsTo(cell);
       if (keys !== null) send(keys);
     },
+    touchStoppedScrolling: touchScroll.stoppedScrolling,
     copy,
     prompts,
     commandDisplay,
