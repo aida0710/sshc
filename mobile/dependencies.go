@@ -89,7 +89,7 @@ func mobileEnvironment(goos, home, cache string) func() []string {
 	}
 	environ = append(environ,
 		"TERM="+terminal.DefaultTerminalType,
-		// 対象端末内のパスなので、ビルドホスト依存の filepath ではなく path を使う。
+		// 対象のマシン内のパスなので、ビルドホスト依存の filepath ではなく path を使う。
 		"TMPDIR="+path.Clean(cache),
 	)
 	return func() []string { return append([]string(nil), environ...) }

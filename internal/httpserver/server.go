@@ -80,14 +80,14 @@ type Options struct {
 	ProtocolVersion int
 	Logger          *slog.Logger
 	Config          *application.Service
-	// VPN は、接続ごとのVPN経路を持つ。nil なら、この engine は経路を扱わない。
+	// VPN は、接続ごとのVPNルートを持つ。nil なら、この engine はルートを扱わない。
 	VPN *vpn.Manager
-	// VPNProfiles は、VPN の設定・秘密・経路をひとつの操作として扱う。VPN と一緒に渡す。
+	// VPNProfiles は、VPN の設定・シークレット・ルートをひとつの操作として扱う。VPN と一緒に渡す。
 	VPNProfiles *vpnprofile.Service
 	Keys        KeyService
 	// Connect は、alias ひとつ分の対話セッションを開く。合成の根が組み立てる。
 	Connect terminalopen.Connector
-	// ResolveTarget は、alias をこのエンジンの SSH の設定で解決する。繋ぎには行かない。
+	// ResolveTarget は、alias をこのエンジンの SSH の設定で解決する。接続はしない。
 	ResolveTarget func(alias string) (sshclient.Target, error)
 	// RemoteEngines は、SSH の接続先のエンジンへの中継と、実行先としての取り次ぎを持つ。
 	// nil なら `sshc open <alias>` と実行先の受け口を登録しない。
@@ -95,7 +95,7 @@ type Options struct {
 	Diagnostics   *diagnostics.Service
 	KnownHosts    *knownhosts.Service
 	RemoteKeys    *remotekey.Service
-	// Recent は、この端末で成功した接続を現在の設定へ解決する。
+	// Recent は、このマシンで成功した接続を現在の設定へ解決する。
 	Recent *recent.Service
 	// MachineStatus は、このエンジンが動くマシンの状態を読む。nil なら CPU の使用率の無い状態を返す。
 	MachineStatus *machinestatus.Sampler
@@ -139,7 +139,7 @@ type Options struct {
 	// IDs only and can never provide an arbitrary command line.
 	LocalShellProfiles        func() []platform.ShellProfile
 	TerminalLocalShellProfile func() string
-	// TerminalEnvironment は、端末セッションが継ぐ環境である。これは利用者が
+	// TerminalEnvironment は、ターミナルのセッションが継ぐ環境である。これは利用者が
 	// 自分で行ったであろう接続なので、検査が使う最小環境ではなくユーザー本人の環境を継ぐ。
 	TerminalEnvironment func() []string
 }
@@ -344,7 +344,7 @@ func New(options Options) (*Server, error) {
 
 	host := net.JoinHostPort(handoff.EngineHost, strconv.Itoa(tcpAddress.Port))
 	e := echo.New()
-	// echo の既定の logger は stdout へ書く。注入された logger だけが秘密混入の検査を
+	// echo の既定の logger は stdout へ書く。注入された logger だけがシークレットの混入の検査を
 	// 受けるので、注入が無いときは何も出さない。
 	e.Logger = slog.New(slog.DiscardHandler)
 	if options.Logger != nil {

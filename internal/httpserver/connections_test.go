@@ -313,8 +313,8 @@ func connectionUpdateBody(password map[string]any) map[string]any {
 	}
 }
 
-// 接続エディタの保存も、設定の API と同じ相対パスの上限で断る。経路ごとに上限が
-// 違うと、同じ設定ファイルを片方の経路でだけ指せる。
+// 接続エディタの保存も、設定の API と同じ相対パスの上限で断る。ルートごとに上限が
+// 違うと、同じ設定ファイルを片方のルートでだけ指せる。
 func TestConnectionUpdateAcceptsTheSamePathLengthAsTheConfigAPI(t *testing.T) {
 	requestFor := func(path string) api.UpdateConnectionRequest {
 		t.Helper()

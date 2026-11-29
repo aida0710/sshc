@@ -10,12 +10,12 @@ import (
 
 // openconnect backend。
 //
-// openconnect は接続のたびに外部スクリプトを呼び、そこで interface と経路を
-// 作らせる。既定の vpnc-script はVPNサーバーが配った既定経路とDNSをそのまま入れる。
+// openconnect は接続のたびに外部スクリプトを呼び、そこで interface とルートを
+// 作らせる。既定の vpnc-script はVPNサーバーが配ったデフォルトルートとDNSをそのまま入れる。
 // それでは、このコンテナが「接続先ひとつだけを通す」約束を守れない。だから
 // 自分の script（container/vpnc-script）をイメージに焼き、それを呼ばせる。
 
-// OpenConnectSettings は、openconnect backendの秘密でない設定である。
+// OpenConnectSettings は、openconnect backendのシークレットでない設定である。
 type OpenConnectSettings struct {
 	// Server は、VPNサーバーのホスト名またはアドレスである。ホスト名はコンテナの中で名前解決する。
 	Server string

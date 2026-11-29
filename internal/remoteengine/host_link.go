@@ -39,7 +39,7 @@ type RunResult struct {
 }
 
 // linkAttemptLimit は、接続先への SSH の接続ひとつを試す上限である。sshclient は認証に入ると
-// ConnectTimeout の時計を止めるので、認証に答えない相手との試みはここで終える。VPN の経路の
+// ConnectTimeout の時計を止めるので、認証に答えない相手との試みはここで終える。VPN のルートの
 // 起動（スマートフォンでの承認の待ちが2分）と、認証の待ち（OpenSSH の LoginGraceTime の既定が
 // 2分）を足しても収まる長さにする。
 const linkAttemptLimit = 5 * time.Minute
@@ -72,9 +72,9 @@ func (h *hostLink) whenEnded(action func()) {
 	h.ended = append(h.ended, action)
 }
 
-// live は、生きている SSH の接続を返す。切れていれば、一度だけ繋ぎ直す。
+// live は、生きている SSH の接続を返す。切れていれば、一度だけ接続し直す。
 //
-// 繋ぎ直せなければ、そのまま失敗を返す。回数を重ねて試すと、繋がらない理由
+// 接続し直せなければ、そのまま失敗を返す。回数を重ねて試すと、接続できない理由
 // （ノートパソコンのスリープではなく、鍵や接続先の変更）が見えなくなる。
 //
 // 接続はロックの外で試す。接続先が応答しないと、試みは attemptLimit まで続く。
@@ -92,7 +92,7 @@ func (h *hostLink) live(ctx context.Context) (Link, error) {
 	return h.connecting.do(ctx, h.attemptLimit, h.connectOnce)
 }
 
-// connected は、SSH の接続を今持っているかを答える。繋ぎには行かない。
+// connected は、SSH の接続を今持っているかを答える。接続はしない。
 func (h *hostLink) connected() bool {
 	h.mutex.Lock()
 	defer h.mutex.Unlock()
@@ -120,7 +120,7 @@ func (h *hostLink) connectOnce(ctx context.Context) (Link, error) {
 // 往復1回で返るので、遅い回線でも数秒で足りる。
 const linkResponseLimit = 5 * time.Second
 
-// resetIfSilent は、SSH の接続が keepalive に答えなければ閉じ、次の要求で繋ぎ直させる。
+// resetIfSilent は、SSH の接続が keepalive に答えなければ閉じ、次の要求で接続し直させる。
 // SSH の接続は、相手が黙って消えると keepalive が気づくまで（数十秒から2分ほど）生きている
 // ように見える。
 //
@@ -142,7 +142,7 @@ func (h *hostLink) resetIfSilent() {
 	_ = link.Close()
 }
 
-// forgetWhenEnded は、接続が終わったら、次の要求で繋ぎ直すよう手放す。
+// forgetWhenEnded は、接続が終わったら、次の要求で接続し直すよう手放す。
 func (h *hostLink) forgetWhenEnded(link Link) {
 	_ = link.Wait()
 	h.mutex.Lock()

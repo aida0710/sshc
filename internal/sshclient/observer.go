@@ -8,9 +8,9 @@ import (
 	"sshc/internal/terminal"
 )
 
-// ConnectionObserver は、端末の無い接続（SFTP など）が接続するあいだに報告するものの
+// ConnectionObserver は、ターミナルの無い接続（SFTP など）が接続するあいだに報告するものの
 // 受け取り先である。Progress には各ホップの段階が、Log には接続ログの設定の深さで
-// 書かれる行が届く。Log の行は、端末へ書くときと同じく CRLF で終わる。
+// 書かれる行が届く。Log の行は、ターミナルへ書くときと同じく CRLF で終わる。
 type ConnectionObserver struct {
 	Progress func(terminal.ConnectionProgress)
 	Log      io.Writer
@@ -38,7 +38,7 @@ func connectionObserverIn(ctx context.Context) (ConnectionObserver, bool) {
 }
 
 // observingTracer は、ctx に観測者があればその接続の tracer を返す。無ければ nil で、
-// 何も書かない（これまでの端末の無い接続と同じ）。
+// 何も書かない（これまでのターミナルの無い接続と同じ）。
 func (d Dialer) observingTracer(ctx context.Context) *tracer {
 	observer, ok := connectionObserverIn(ctx)
 	if !ok {

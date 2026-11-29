@@ -53,7 +53,7 @@ func setVPNSecrets(t *testing.T, service *secret.Service, manager *storage.Manag
 	}
 }
 
-// VPN の秘密は保存して読み出せ、消すと読めなくなる。
+// VPN のシークレットは保存して読み出せ、消すと読めなくなる。
 func TestVPNSecretsAreStoredAndReadBack(t *testing.T) {
 	service, manager := newVPNSecretsService(t)
 	setVPNSecrets(t, service, manager, "tundra", wireGuardRecord)
@@ -72,7 +72,7 @@ func TestVPNSecretsAreStoredAndReadBack(t *testing.T) {
 	}
 }
 
-// 改名すると秘密が新しい名前へ移り、移し先に残っていた記録は捨てられる。
+// 改名するとシークレットが新しい名前へ移り、移し先に残っていた記録は捨てられる。
 func TestRenamingVPNSecretsReplacesALeftoverRecord(t *testing.T) {
 	service, manager := newVPNSecretsService(t)
 	setVPNSecrets(t, service, manager, "tundra", wireGuardRecord)
@@ -91,7 +91,7 @@ func TestRenamingVPNSecretsReplacesALeftoverRecord(t *testing.T) {
 	}
 }
 
-// 秘密を持たないプロファイルを改名しても、移し先に残っていた記録は引き継がない。
+// シークレットを持たないプロファイルを改名しても、移し先に残っていた記録は引き継がない。
 func TestRenamingAProfileWithoutSecretsDropsTheLeftoverRecord(t *testing.T) {
 	service, manager := newVPNSecretsService(t)
 	setVPNSecrets(t, service, manager, "kiwi01", `{"wireguardConfig":"leftover"}`)
@@ -166,7 +166,7 @@ func TestSettingTheSameVPNSecretsLeavesTheVaultUnwritten(t *testing.T) {
 	}
 }
 
-// VPN の秘密は、認証情報の画面と API の名前空間には現れない。
+// VPN のシークレットは、認証情報の画面と API の名前空間には現れない。
 func TestVPNSecretsAreNotReachableThroughTheCredentialNamespaces(t *testing.T) {
 	service, manager := newVPNSecretsService(t)
 	setVPNSecrets(t, service, manager, "tundra", wireGuardRecord)

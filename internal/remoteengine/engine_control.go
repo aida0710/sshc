@@ -59,7 +59,7 @@ func (m *Manager) StartAction(ctx context.Context, alias string, action EngineAc
 	}
 	err = m.goAction(func(ctx context.Context) {
 		result, err := link.Run(ctx, RunRequest{Command: remoteSSHC(arguments), Limit: actionLimit, Observe: log})
-		// エンジンが起動し直すと、受け取っていた資格は使えなくなる。
+		// エンジンが起動し直すと、受け取っていた認証情報は使えなくなる。
 		engine.forgetAny()
 		log.finish(actionOutcome(result, err))
 	})

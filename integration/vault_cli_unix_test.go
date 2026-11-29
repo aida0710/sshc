@@ -15,9 +15,9 @@ import (
 // canary は、このテストが探して回るための、ほかに現れようのない語である。
 const canary = "correct-horse-battery-staple-9f2c1"
 
-// 見つけたものを書き出さない。秘密を探す検査が、見つけた秘密を失敗の
+// 見つけたものを書き出さない。シークレットを探す検査が、見つけたシークレットを失敗の
 // 文言に載せてしまえば、それを CI のログへ配ることになる。どこで見つけたかは
-// 場所と経路だけで足りる。失敗の文では、canary を SHA-256 のハッシュで示す。
+// 場所と通り道だけで足りる。失敗の文では、canary を SHA-256 のハッシュで示す。
 func canaryDigest() string {
 	sum := sha256.Sum256([]byte(canary))
 	return hex.EncodeToString(sum[:])
@@ -37,7 +37,7 @@ func liveHeadless(t *testing.T) (string, *testProcess) {
 	return home, engine
 }
 
-// パスワードは端末からしか受け取らない。パイプの向こうから来たものは、
+// パスワードはターミナルからしか受け取らない。パイプの向こうから来たものは、
 // 履歴にもスクリプトにも残りうる。判定できない問いを書き置いて先へ進むより、
 // 断る方がよい。
 func TestVaultPasswordCommandsRefuseRedirectedInput(t *testing.T) {
@@ -45,7 +45,7 @@ func TestVaultPasswordCommandsRefuseRedirectedInput(t *testing.T) {
 
 	for _, action := range []string{"create", "unlock", "change-password"} {
 		process := start(t, home, "vault", action)
-		// stdin は端末ではない。exec が既定で /dev/null を渡す。
+		// stdin はターミナルではない。exec が既定で /dev/null を渡す。
 		code := process.wait(t, 20*time.Second)
 
 		if code == 0 {
@@ -58,7 +58,7 @@ func TestVaultPasswordCommandsRefuseRedirectedInput(t *testing.T) {
 	}
 }
 
-// create から lock、unlock までを、本物の端末の向こうで一巡させる。
+// create から lock、unlock までを、本物のターミナルの向こうで一巡させる。
 func TestVaultCreateUnlockAndLockThroughATerminal(t *testing.T) {
 	home, _ := liveHeadless(t)
 
@@ -95,7 +95,7 @@ func TestVaultCreateUnlockAndLockThroughATerminal(t *testing.T) {
 }
 
 // 打たれたパスワードは、どこにも書き残されない。引数にも、handoff にも、
-// state ディレクトリの中の何にも。端末に出ないことは create が echo を止めて
+// state ディレクトリの中の何にも。ターミナルに出ないことは create が echo を止めて
 // いることで、それは別の場所（cmd/sshc の PTY テスト）が見ている。ここが見る
 // のは、ディスクに残るものである。
 func TestTheTypedPasswordIsNowhereOnDisk(t *testing.T) {
@@ -110,7 +110,7 @@ func TestTheTypedPasswordIsNowhereOnDisk(t *testing.T) {
 		t.Fatalf("vault create exit = %d\n%s", code, create.output.String())
 	}
 
-	// 端末に返ってきたものにも現れない。no-echo が効いていれば、打った文字は
+	// ターミナルに返ってきたものにも現れない。no-echo が効いていれば、打った文字は
 	// 一度も戻ってこない。
 	if strings.Contains(create.output.String(), canary) {
 		t.Errorf("the password was echoed back to the terminal")
@@ -134,7 +134,7 @@ func TestTheTypedPasswordIsNowhereOnDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(found) != 0 {
-		// 場所だけを言う。中身を載せれば、この検査そのものが漏らす経路になる。
+		// 場所だけを言う。中身を載せれば、この検査そのものが漏らす通り道になる。
 		t.Errorf("the typed password (sha256 %s…) is readable in %v",
 			canaryDigest()[:12], found)
 	}

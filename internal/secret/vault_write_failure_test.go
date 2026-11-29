@@ -156,7 +156,7 @@ var vaultOnlyWriters = map[string]func(*secret.Service) error{
 }
 
 // newProductionWiredService は、本番の engine（app の buildServices）と同じく、世代
-// バックアップを vault の鍵で封じ、保留記録を片付けたら vault を読み直す manager と
+// バックアップを vault の鍵で暗号化し、保留記録を片付けたら vault を読み直す manager と
 // service を組む。
 func newProductionWiredService(t *testing.T, workspace *storage.Workspace) (*secret.Service, *storage.Manager) {
 	t.Helper()
@@ -174,7 +174,7 @@ func newProductionWiredService(t *testing.T, workspace *storage.Workspace) (*sec
 
 // leavePendingVaultWrite は、masterPassword（空ならパスワードなし）の vault に
 // write を加え、vault のファイルを置き換えたあとで落ちたときの保留記録を残す。
-// 巻き戻すには、vault の鍵で封じた控えを開く必要がある。
+// 巻き戻すには、vault の鍵で暗号化した控えを開く必要がある。
 func leavePendingVaultWrite(t *testing.T, masterPassword string, write func(*secret.Service) error) *storage.Workspace {
 	t.Helper()
 	home := t.TempDir()

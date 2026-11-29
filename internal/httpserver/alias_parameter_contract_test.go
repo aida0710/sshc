@@ -15,7 +15,7 @@ import (
 // 上限（config_requests.go の maxAliasLength）まで受け付ける。
 const hostBlockAliasOperation = "GET /api/v1/config/host"
 
-// 経路と query の alias は、handler が validate.Alias で確かめ、長すぎれば 400 unsafe_alias で
+// パスと query の alias は、handler が validate.Alias で確かめ、長すぎれば 400 unsafe_alias で
 // 断る。openapi.yaml がそれより長い alias を許すと、契約どおりの要求が断られる。
 func TestAliasParametersPromiseTheLengthTheHandlersAccept(t *testing.T) {
 	checked := 0
@@ -45,8 +45,8 @@ type openAPIParameter struct {
 	} `yaml:"schema"`
 }
 
-// aliasParametersByOperation は、名前に alias を含む経路と query の引数を、
-// "GET /api/v1/..." の形の操作ごとに集める。経路の共通の引数も各操作に含める。
+// aliasParametersByOperation は、名前に alias を含むパスと query の引数を、
+// "GET /api/v1/..." の形の操作ごとに集める。パスの共通の引数も各操作に含める。
 func aliasParametersByOperation(t *testing.T) map[string][]openAPIParameter {
 	t.Helper()
 	found := map[string][]openAPIParameter{}

@@ -29,7 +29,7 @@ func TestEachCACertificateBecomesItsOwnFile(t *testing.T) {
 }
 
 // サーバーの ID は、指定しなければサーバーの名前にする。空のまま（%any）にすると、
-// 信頼する認証局の証明書を持つ誰とでも繋いでしまう。
+// 信頼する認証局の証明書を持つ誰とでも接続してしまう。
 func TestTheServerIdentityDefaultsToTheServerName(t *testing.T) {
 	profile := ikev2EAPProfile()
 	configuration := ikev2SwanctlConfiguration(*profile.IKEv2, *ikev2Secrets().IKEv2, nil)
@@ -93,7 +93,7 @@ func TestPSKAuthenticatesBothSidesWithThePreSharedKey(t *testing.T) {
 	}
 }
 
-// トンネルは XFRM インターフェースに結び付け、strongSwan には経路も DNS も入れさせない。
+// トンネルは XFRM インターフェースに結び付け、strongSwan にはルートも DNS も入れさせない。
 func TestTheTunnelIsBoundToTheInterfaceAndInstallsNoRoutes(t *testing.T) {
 	configuration := ikev2SwanctlConfiguration(*ikev2EAPProfile().IKEv2, *ikev2Secrets().IKEv2, nil)
 	for _, want := range []string{

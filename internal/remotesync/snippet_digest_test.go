@@ -15,7 +15,7 @@ import (
 )
 
 // withVaultAndSnippets は、withVault に加えて、本番の配線（internal/app/services.go）
-// と同じく vault の鍵で封じたスニペットの文書を同期へ繋ぐ。
+// と同じく vault の鍵で暗号化したスニペットの文書を同期へつなぐ。
 func withVaultAndSnippets(t *testing.T, machine *installation, master string) (*secret.Service, *snippets.Store) {
 	t.Helper()
 	secrets := withVault(t, machine, master)

@@ -13,7 +13,7 @@ import (
 
 // ワークスペースの外の known_hosts は読むだけである。OpenSSH と同じく、無いファイルと
 // 通常のファイルでないもの（/dev/null）は空として扱い、シンボリックリンクはたどる。
-// どれかで失敗すると、UserKnownHostsFile /dev/null を書いた接続先に繋がらない。
+// どれかで失敗すると、UserKnownHostsFile /dev/null を書いた接続先に接続できない。
 func TestReadFileOutsideTheWorkspaceTreatsWhatItCannotUseAsEmpty(t *testing.T) {
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
@@ -71,7 +71,7 @@ func TestReadFileOutsideTheWorkspaceReadsADistributedFileLargerThanAConfigFile(t
 
 // ワークスペースの中の known_hosts も、照合のためには OpenSSH と同じく読む。
 // シンボリックリンクはたどり、リンク先が無いものと通常のファイルでないものは空とする。
-// 既定の ~/.ssh/known_hosts2 がリンクなだけで、どの接続先にも繋がらなくなっていた。
+// 既定の ~/.ssh/known_hosts2 がリンクなだけで、どの接続先にも接続できなくなっていた。
 func TestReadFileInsideTheWorkspaceFollowsALinkLikeOpenSSH(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating a symbolic link needs a privilege on Windows")

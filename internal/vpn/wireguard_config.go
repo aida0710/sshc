@@ -19,7 +19,7 @@ import (
 //
 // wg setconf が読むのは PrivateKey、ListenPort、FwMark と [Peer] の項目だけである。
 // Address、DNS、MTU、Table、PreUp などは wg-quick だけが読む。sshc は wg-quick を
-// 使わないので、Address、DNS、MTU は sshc が自分で扱い、コマンドを実行するものと経路を
+// 使わないので、Address、DNS、MTU は sshc が自分で扱い、コマンドを実行するものとルートを
 // 変えるものは断る。画面の web/src/vpn/wireGuardConfig.ts は同じ規則の写しで、
 // testdata/wireguard-config-cases.json に対するテストで揃える。
 
@@ -35,7 +35,7 @@ const (
 	ReasonMissingDirective Reason = "missing_directive"
 	// ReasonDuplicate は、ひとつしか書けない項目や節が重なっていることを表す。
 	ReasonDuplicate Reason = "duplicate"
-	// ReasonNoEndpoint は、どの [Peer] にも Endpoint が無く、繋ぎに行く先が無いことを表す。
+	// ReasonNoEndpoint は、どの [Peer] にも Endpoint が無く、接続しに行く先が無いことを表す。
 	ReasonNoEndpoint Reason = "no_endpoint"
 	// ReasonNotInAllowedIPs は、DNS サーバーが、どの [Peer] の AllowedIPs にも含まれない
 	// ことを表す。WireGuard はその DNS サーバーへの問い合わせをどこへも送らない。
@@ -67,7 +67,7 @@ const (
 	// defaultWireGuardKeepaliveSeconds は、Endpoint のある [Peer] に PersistentKeepalive が
 	// 無いときに使う間隔である。sshc は、ハンドシェイクが済んだことで鍵とサーバーが正しいと
 	// 判断する。keepalive が無いと、送るものが無いあいだハンドシェイクが起きない。NAT の
-	// 内側からでも経路を保てる長さにする。
+	// 内側からでも、NAT が対応付けを捨てない長さにする。
 	defaultWireGuardKeepaliveSeconds = 25
 	// minWireGuardMTU と maxWireGuardMTU は、MTU として受け付ける範囲である。576 は IPv4 の
 	// どのホストも受け取れる長さ、65535 は Linux の TUN の上限である。
@@ -97,7 +97,7 @@ func (key WireGuardKey) present() bool { return key.Line > 0 }
 type WireGuardPeer struct {
 	PublicKey    string
 	PresharedKey WireGuardKey
-	// Endpoint は、`host:port` である。空なら、相手から繋いでくるのを待つ。
+	// Endpoint は、`host:port` である。空なら、相手から接続してくるのを待つ。
 	Endpoint   string
 	AllowedIPs []netip.Prefix
 	// PersistentKeepalive は、秒数である。0 なら書いていないか off。
@@ -343,7 +343,7 @@ func (reader *wireGuardConfigReader) readInterfaceKey(name string, value []byte,
 		}
 		reader.config.MTU = mtu
 	case "Table":
-		// off は「経路を作らない」で、sshc のすることと同じである。
+		// off は「ルートを作らない」で、sshc のすることと同じである。
 		if !strings.EqualFold(text, "off") {
 			return refuse(ReasonChangesRoutes)
 		}

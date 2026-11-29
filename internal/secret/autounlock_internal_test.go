@@ -6,7 +6,7 @@ import (
 	"sshc/internal/storage"
 )
 
-// 起動時に vault の鍵の無いまま片付けてよいのは、巻き戻しが封じた控えを開かない
+// 起動時に vault の鍵の無いまま片付けてよいのは、巻き戻しが、暗号化した控えを開かない
 // 記録だけである。控えを読むのは、適用済みで控えを持つエントリだけである。
 func TestARollbackOpensASealedBackupOnlyForAnAppliedEntryThatHasOne(t *testing.T) {
 	for _, test := range []struct {

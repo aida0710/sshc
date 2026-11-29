@@ -7,11 +7,11 @@ import (
 	"strconv"
 )
 
-// コンテナと、ホスト側の経路の置き場所の名前を決める。
+// コンテナと、ホスト側のルートの置き場所の名前を決める。
 //
 // プロファイル名はそのまま使わない。名前には空白や日本語を使えるが、コンテナ名に
 // 使える字は限られる。また macOS と Windows のファイルシステムは既定で大文字と
-// 小文字を区別しないので、「Lab」と「lab」の経路の置き場所が重なる。名前から
+// 小文字を区別しないので、「Lab」と「lab」のルートの置き場所が重なる。名前から
 // 決まる固定長の識別子を使えば、どちらも起きない。コンテナがどのプロファイルの
 // ものかは、名前そのものを持つ札（profileLabel）で見分ける。
 
@@ -48,7 +48,7 @@ func (manager *Manager) containerName(profileName string) string {
 	return "sshc-vpn-" + profileIdentifier(profileName) + "-" + strconv.Itoa(manager.owner) + "-" + manager.workspace
 }
 
-// routeDirectory は、このプロファイルの経路がホスト側に置く場所である。engine の
+// routeDirectory は、このプロファイルのルートがホスト側に置く場所である。engine の
 // 中継のソケットと、agent が書くトンネルの様子と失敗の理由がここに置かれる。
 func (manager *Manager) routeDirectory(profileName string) string {
 	return filepath.Join(manager.directory, profileIdentifier(profileName))

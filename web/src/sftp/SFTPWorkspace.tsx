@@ -91,7 +91,7 @@ export function SFTPWorkspace({
   // title is the section name. The tab strips say where each pane is, so it is only read out as the heading.
   title: string;
   aliases: string[];
-  // hostVPN は、alias ごとに通るVPN経路の名前である。
+  // hostVPN は、alias ごとに通るVPNルートの名前である。
   hostVPN?: Map<string, string>;
   hosts?: HostEntry[];
   // hostLook は、何も開いていないペインのカードに出す、接続先の OS と色。

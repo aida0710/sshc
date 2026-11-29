@@ -45,7 +45,7 @@ func connectEngine(t *testing.T, handlers CLIHandlers) *echo.Echo {
 
 // アカウントのパスワードが、鍵のパスフレーズとして返ることは無い。
 //
-// 名前空間が別だからである。混ぜれば、ローカルの鍵を開くための秘密が
+// 名前空間が別だからである。混ぜれば、ローカルの鍵を開くためのシークレットが
 // リモートへログインパスワードとして送られる。
 func TestAnAccountPasswordNeverComesBackAsAKeyPassphrase(t *testing.T) {
 	const cliSecret = "the secret for this run"
@@ -159,7 +159,7 @@ func TestTOTPProvisioningTravelsOnlyForTheBoundJumpChain(t *testing.T) {
 	}
 }
 
-// 接続 1 回で、経路の認証先は一度だけ解く。途中で設定が変わっても、パスワードと
+// 接続 1 回で、ルートの認証先は一度だけ解く。途中で設定が変わっても、パスワードと
 // TOTP は同じ認証先に結び付いた値として返る。
 func TestConnectResolvesTheRouteBindingsOnceForPasswordAndTOTP(t *testing.T) {
 	const cliSecret = "the secret for this run"
@@ -187,7 +187,7 @@ func TestConnectResolvesTheRouteBindingsOnceForPasswordAndTOTP(t *testing.T) {
 	if err := vault.AssignBoundCredential(secret.BoundAssignment{Kind: secret.KindTOTP, Subject: "edge", Name: "edge-token", Binding: testPasswordBinding}); err != nil {
 		t.Fatal(err)
 	}
-	// 2 回目からは別の認証先を返す。解き直せば、TOTP だけが古い経路として断られる。
+	// 2 回目からは別の認証先を返す。解き直せば、TOTP だけが古い認証先の値として断られる。
 	resolutions := 0
 	engine := connectEngine(t, CLIHandlers{
 		Secret: cliSecret, Vault: vault,
@@ -417,8 +417,8 @@ func TestConnectRefusesWithoutTheSecretAndSaysNothingElse(t *testing.T) {
 	}
 }
 
-// /cli/ に足したルートも、handler で検査を書かなくても秘密なしでは届かない。
-// Challenge だけは、CLI が秘密を見せる前に呼ぶので例外である。
+// /cli/ に足したルートも、handler で検査を書かなくてもシークレットなしでは届かない。
+// Challenge だけは、CLI がシークレットを見せる前に呼ぶので例外である。
 func TestEveryCLIRouteExceptChallengeRefusesAMissingOrWrongSecret(t *testing.T) {
 	stopped := false
 	engine := connectEngine(t, CLIHandlers{
@@ -505,9 +505,9 @@ func TestConnectRefusesAnAliasItWouldNotPutOnACommandLine(t *testing.T) {
 	}
 }
 
-// 秘密を確かめたあとの断りは、problem の code で理由を名乗る。CLI はその code を
+// シークレットを確かめたあとの断りは、problem の code で理由を名乗る。CLI はその code を
 // 「the engine refused the request (code X)」に載せるので、本文の無い status だと
-// どの断りも http_error になり、理由を追えない。秘密を持たない要求の断りは、
+// どの断りも http_error になり、理由を追えない。シークレットを持たない要求の断りは、
 // 変わらず本文の無い 401 である（TestEveryCLIRouteExceptChallengeRefusesAMissingOrWrongSecret）。
 func TestAuthenticatedCLIRequestsAreRefusedWithTheirReasonCode(t *testing.T) {
 	const secret = "the secret for this run"
@@ -667,7 +667,7 @@ func TestStatusSaysThereIsNoVaultToUnlock(t *testing.T) {
 	}
 }
 
-// handoff の秘密を持たないものには応答しない。
+// handoff のシークレットを持たないものには応答しない。
 func TestStatusRefusesWithoutTheSecret(t *testing.T) {
 	engine := connectEngine(t, CLIHandlers{Secret: "the secret for this run"})
 	if recorder := send(t, engine, http.MethodGet, StatusPath, "", nil); recorder.Code != http.StatusUnauthorized {
@@ -743,7 +743,7 @@ func TestUnlockRefusesTheWrongPassphrase(t *testing.T) {
 	}
 }
 
-// handoff の秘密を持たないものには応答しない。
+// handoff のシークレットを持たないものには応答しない。
 func TestUnlockRefusesWithoutTheSecret(t *testing.T) {
 	engine := connectEngine(t, CLIHandlers{Secret: "the secret for this run"})
 	if recorder := send(t, engine, http.MethodPost, VaultUnlockPath, `{"passphrase":"anything"}`, nil); recorder.Code != http.StatusUnauthorized {
@@ -803,8 +803,8 @@ func TestKeyPassphrasesTravelForEveryHopOfTheConnection(t *testing.T) {
 	}
 }
 
-// CLI は秘密を送る前に、この engine が handoff の秘密を持つことを確かめる。
-// 答えは challenge ごとに違い、秘密そのものは含まない。
+// CLI はシークレットを送る前に、この engine が handoff のシークレットを持つことを確かめる。
+// 答えは challenge ごとに違い、シークレットそのものは含まない。
 func TestTheChallengeProvesTheHandoffSecretWithoutRevealingIt(t *testing.T) {
 	const cliSecret = "the secret for this run"
 	engine := connectEngine(t, CLIHandlers{Secret: cliSecret})
@@ -831,7 +831,7 @@ func TestTheChallengeProvesTheHandoffSecretWithoutRevealingIt(t *testing.T) {
 			t.Fatalf("%s: status = %d", name, refused.Code)
 		}
 	}
-	// handoff を書けなかった engine は秘密を持たないので、何も証明しない。
+	// handoff を書けなかった engine はシークレットを持たないので、何も証明しない。
 	unproven := connectEngine(t, CLIHandlers{})
 	if refused := send(t, unproven, http.MethodGet, ChallengePath, "", map[string]string{handoff.ChallengeHeader: challenge}); refused.Code != http.StatusBadRequest {
 		t.Fatalf("an engine without a secret answered: %d", refused.Code)

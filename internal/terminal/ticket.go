@@ -13,7 +13,7 @@ import (
 // TicketTTL は、発行から引き換えまでに許される時間である。
 const TicketTTL = 10 * time.Second
 
-// Tickets は、WebSocket のアップグレードを認可する使い捨ての秘密を持つ。
+// Tickets は、WebSocket のアップグレードを認可する使い捨てのシークレットを持つ。
 type Tickets struct {
 	// Now と Random は、テストが時計と値を固定するためにここにある。
 	Now    func() time.Time
@@ -32,7 +32,7 @@ type ticket struct {
 }
 
 // TicketClaim は、引き換えたチケット1枚に結び付いた、ターミナルのストリームの位置である。Cursor は、
-// WebSocket の URL ではなく、1度しか使えない秘密の中に持つ。そのため、チケットを発行したあとに、どのバイトを
+// WebSocket の URL ではなく、1度しか使えないシークレットの中に持つ。そのため、チケットを発行したあとに、どのバイトを
 // 流し直すかを呼び出し側が変えることはできない。
 type TicketClaim struct {
 	SessionID string

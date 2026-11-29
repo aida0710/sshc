@@ -18,7 +18,7 @@ var ErrUntrustedPipeOwner = errors.New("the named pipe was created by an untrust
 //
 // named pipe の名前は早い者勝ちである。ssh-agent サービスが止まっている
 // Windows（既定で無効）では、同じマシンにログオンした別のユーザーが先に同じ名前の
-// pipe を作れる。そこへ繋げば、Keys 画面で登録した秘密鍵がその相手へ届く。
+// pipe を作れる。そこへ接続すれば、Keys 画面で登録した秘密鍵がその相手へ届く。
 //
 // 相手のプロセスのトークンではなく、pipe の持ち主を見る。標準ユーザーは
 // LocalSystem で動くサービスのトークンを開けないので、トークンを条件にすると本物の

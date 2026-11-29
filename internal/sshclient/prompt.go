@@ -20,7 +20,7 @@ var ErrPromptUnavailable = errors.New("authentication requires user input, but t
 //
 // 尋ねることは 4 つある。未知のホスト鍵を受け入れるか、鍵のパスフレーズ、
 // パスワード、keyboard-interactive の質問。仕組みを 4 つ作らない。
-// どれも「端末へ書いて、端末から読む」という同じことである。
+// どれも「ターミナルへ書いて、ターミナルから読む」という同じことである。
 type Prompter interface {
 	// Line は打った文字が見える問い。
 	Line(prompt string) (string, error)
@@ -30,7 +30,7 @@ type Prompter interface {
 	Confirm(prompt string) (bool, error)
 }
 
-// nonInteractivePrompter は、保存済みの認証情報を対話接続と同じ認証経路へ
+// nonInteractivePrompter は、保存済みの認証情報を対話接続と同じ認証の処理へ
 // 通しつつ、追加質問だけを拒否する。nil を渡すと Auth.Methods が password と
 // keyboard-interactive 自体を除外し、vault に保存済みの結果まで使えなくなる。
 type nonInteractivePrompter struct{}
@@ -50,7 +50,7 @@ func (nonInteractivePrompter) Confirm(string) (bool, error) {
 var noPrompt Prompter = nonInteractivePrompter{}
 
 // hostKeyQuestionPrompter は、known_hosts に無いホスト鍵を受け入れるかだけを尋ね、認証の
-// 入力は尋ねない。端末の無い接続（SFTP のタブ）で、接続を見ている人が画面のボタンで鍵に
+// 入力は尋ねない。ターミナルの無い接続（SFTP のタブ）で、接続を見ている人が画面のボタンで鍵に
 // 答えられるときに使う。認証は nonInteractivePrompter と同じく保存済みの認証情報だけで行う。
 type hostKeyQuestionPrompter struct {
 	confirm func(question string) (bool, error)
@@ -78,11 +78,11 @@ func isNonInteractive(prompt Prompter) bool {
 	return false
 }
 
-// StreamPrompter は、端末のストリームへ問いを出す。
+// StreamPrompter は、ターミナルのストリームへ問いを出す。
 //
-// 端末は raw モードである（xterm.js はローカルエコーを持たない）。だから
-// 見える問いのエコーはこちらが書く。秘密の問いでは値の代わりに伏せ字を
-// 書く。結果を端末へ書き戻さないのは、それが画面にもスクロールバックにも
+// ターミナルは raw モードである（xterm.js はローカルエコーを持たない）。だから
+// 見える問いのエコーはこちらが書く。シークレットの問いでは値の代わりに伏せ字を
+// 書く。結果をターミナルへ書き戻さないのは、それが画面にもスクロールバックにも
 // 残るからである。
 type StreamPrompter struct {
 	Out io.Writer
@@ -172,7 +172,7 @@ func (p StreamPrompter) read(prompt string, echo promptEcho, confirmation string
 		}
 		switch character := buffer[0]; character {
 		case '\r', '\n':
-			// ブラウザの端末は Enter を CR で送る。両方を行末として扱う。
+			// ブラウザのターミナルは Enter を CR で送る。両方を行末として扱う。
 			if _, err := io.WriteString(p.Out, "\r\n"); err != nil {
 				return "", err
 			}
@@ -296,7 +296,7 @@ func (b *InputBuffer) Write(p []byte) (int, error) {
 		return 0, io.ErrClosedPipe
 	}
 	if b.gated && !b.usable && b.prompts == 0 {
-		// 端末のwriterは入力を再送できないため、拒否ではなく消費済みとして捨てる。
+		// ターミナルのwriterは入力を再送できないため、拒否ではなく消費済みとして捨てる。
 		return len(p), nil
 	}
 	if room := MaxBufferedInput - len(b.data); room > 0 {
@@ -306,7 +306,7 @@ func (b *InputBuffer) Write(p []byte) (int, error) {
 		b.data = append(b.data, p[:room]...)
 		b.ready.Broadcast()
 	}
-	// 捨てた分も書けたことにする。書き手は端末の入力であり、溢れたことを
+	// 捨てた分も書けたことにする。書き手はターミナルの入力であり、溢れたことを
 	// 伝える先が無い。伝えられるのはこの接続が固まることだけである。
 	return len(p), nil
 }

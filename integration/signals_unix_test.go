@@ -38,7 +38,7 @@ func TestHowTheEngineIsStoppedDecidesHowItEnds(t *testing.T) {
 			if code := engine.wait(t, 30*time.Second); code != test.want {
 				t.Errorf("exit = %d, want %d\n%s", code, test.want, engine.Stderr.String())
 			}
-			// 畳んでから終わる。次の owner のために席が空いていることが、
+			// 片付けてから終わる。次の owner のために席が空いていることが、
 			// 片付けが最後まで走った証拠である。
 			takeOverAsHeadless(t, home)
 		})

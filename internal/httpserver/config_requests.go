@@ -60,7 +60,7 @@ type problemPayload struct {
 	Blockers []string `json:"blockers,omitempty"`
 	// Field・Reason・Limit は、入力のどの項目を、どの理由で受け取れなかったかである。
 	// Field は保存形式の JSON のパス、Reason は決まった語で、画面と CLI が翻訳する。
-	// 経路を用意できなかったときは、Reason だけにその理由の語が入る。
+	// ルートを用意できなかったときは、Reason だけにその理由の語が入る。
 	Field  string `json:"field,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	Limit  int    `json:"limit,omitempty"`

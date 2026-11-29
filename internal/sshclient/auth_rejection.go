@@ -9,7 +9,7 @@ import (
 //
 // 鍵が authorized_keys から外された、パスワードが違う、差し出した鍵が多すぎて
 // MaxAuthTries で切られた、といった失敗である。設定か認証情報を直さない限り、
-// 繋ぎ直しても同じ理由で断られる。
+// 接続し直しても同じ理由で断られる。
 var ErrAuthenticationRejected = errors.New("the server rejected every authentication method offered")
 
 // rejectedAuthenticationText は、x/crypto/ssh が認証の拒否を言う文の頭である。

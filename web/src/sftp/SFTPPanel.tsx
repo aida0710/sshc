@@ -116,7 +116,7 @@ export function SFTPPanel({
   shown?: boolean;
   aliases: string[];
   hosts?: HostEntry[];
-  // hostVPN は、alias ごとに通るVPN経路の名前である。
+  // hostVPN は、alias ごとに通るVPNルートの名前である。
   hostVPN?: Map<string, string>;
   // hostLook は、何も開いていないペインのカードに出す、接続先の OS と色。
   hostLook?: ReadonlyMap<string, HostLook>;

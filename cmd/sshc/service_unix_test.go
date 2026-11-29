@@ -119,7 +119,7 @@ func TestServiceRestartFailsWhenTheDefinitionChangesWhileTheEngineStarts(t *test
 	}
 }
 
-// service の準備待ちも、challenge に答えられない相手には handoff の秘密を送らない。
+// service の準備待ちも、challenge に答えられない相手には handoff のシークレットを送らない。
 func TestServiceReadinessDoesNotSendTheSecretToAnUnprovenEngine(t *testing.T) {
 	var secretSent atomic.Bool
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {

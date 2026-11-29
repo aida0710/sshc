@@ -33,7 +33,7 @@ func TestTheEngineLogsAreSplitIntoTheRecordAndTheContainerLogs(t *testing.T) {
 	}
 }
 
-// CLI の接続が VPN 経路で失敗したら、sshcエンジンの記録を debug2 に写す。
+// CLI の接続が VPN ルートで失敗したら、sshcエンジンの記録を debug2 に写す。
 func TestAFailedRouteCopiesTheEngineRecordIntoTheConnectionLog(t *testing.T) {
 	harness, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "application/json")
@@ -54,7 +54,7 @@ func TestAFailedRouteCopiesTheEngineRecordIntoTheConnectionLog(t *testing.T) {
 	}
 }
 
-// 経路を用意できなかったときのコンテナのログは、記録には残したことだけが書かれるので、
+// ルートを用意できなかったときのコンテナのログは、記録には残したことだけが書かれるので、
 // コンテナのログの側からも写す。
 func TestAFailedRouteCopiesTheKeptContainerLogsToo(t *testing.T) {
 	_, server, stateDir := newSyncCommandHarness(t, func(response http.ResponseWriter, request *http.Request) {

@@ -13,7 +13,7 @@ import (
 //
 // errInterrupted は利用者の Ctrl-C で、終了コード 130 に変換される。engine を
 // 確かめている間の Ctrl-C も同じ理由で表す。errTerminated は、監督者の SIGTERM か、
-// 端末を閉じたときの SIGHUP である。
+// ターミナルを閉じたときの SIGHUP である。
 var (
 	errInterrupted = errors.New("interrupted")
 	errTerminated  = errors.New("terminated")

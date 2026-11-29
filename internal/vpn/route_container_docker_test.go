@@ -21,7 +21,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-// 本物のコンテナと本物のトンネルで、経路が成立することを確かめる。
+// 本物のコンテナと本物のトンネルで、ルートを確立できることを確かめる。
 //
 // Docker のイメージ作成に apt が要るので、既定では走らせない。CI の他の検査が
 // 外部のミラーの機嫌で落ちるようにしないためである。手元で確かめるときは
@@ -34,9 +34,9 @@ const (
 	tunnelClientAddress = "10.77.0.2/32"
 	// echoPort は、テスト用の相手が待ち受けるポートである。
 	echoPort = 2222
-	// secondEchoPort は、同じ経路で2つ目の接続先として使うポートである。
+	// secondEchoPort は、同じルートで2つ目の接続先として使うポートである。
 	secondEchoPort = 2223
-	// holdPort は、閉じられるまで受け取ったものを返し続けるポートである。経路を
+	// holdPort は、閉じられるまで受け取ったものを返し続けるポートである。ルートを
 	// 通って開いたままの接続（Terminal の SSH のような）の代わりに使う。
 	holdPort = 2224
 	// wireGuardPeerPort は、テスト用の相手が WireGuard で待ち受ける UDP のポートである。
@@ -48,7 +48,7 @@ const (
 	dockerPollInterval = time.Second
 )
 
-// ignorePhases は、経路の段階の知らせを受け取らない。イメージだけを用意する検査で
+// ignorePhases は、ルートの段階の知らせを受け取らない。イメージだけを用意する検査で
 // 使う。
 func ignorePhases(StartPhase) {}
 
@@ -159,7 +159,7 @@ func startTunnelPeerWithPresharedKey(
 	return public, strings.TrimSpace(address)
 }
 
-// トンネルの中にいる相手へ、engine が中継越しに繋げる。
+// トンネルの中にいる相手へ、engine が中継越しに接続できる。
 func TestAConnectionReachesTheTargetThroughTheTunnel(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	image, err := manager.ensureImage(ctx, ignorePhases)
@@ -174,7 +174,7 @@ func TestAConnectionReachesTheTargetThroughTheTunnel(t *testing.T) {
 	}.route("e2e")
 	t.Cleanup(func() { _ = manager.Stop(context.Background(), profile.Name) })
 
-	// 接続ログ（-vvv）には、経路の準備と接続先への接続の各段階が出る。
+	// 接続ログ（-vvv）には、ルートの準備と接続先への接続の各段階が出る。
 	var connectionLog attemptRecord
 	requireAnswer(t, manager, connectionlog.With(ctx, &connectionLog), dialTarget{profile: profile, secrets: secrets,
 		address: fmt.Sprintf("%s:%d", tunnelServerAddress, echoPort)}, "tunnelled")
@@ -190,11 +190,11 @@ func TestAConnectionReachesTheTargetThroughTheTunnel(t *testing.T) {
 			t.Fatalf("接続ログに %q が無い:\n%s", want, connectionLog.text())
 		}
 	}
-	// 同じ内容は、経路ごとの記録にも残り、ログとして読める。
+	// 同じ内容は、ルートごとの記録にも残り、ログとして読める。
 	if logs, err := manager.Logs(ctx, profile.Name, secrets); err != nil || !strings.Contains(logs, "VPNに接続しました") {
 		t.Fatalf("Logs = %v\n%s", err, logs)
 	}
-	// 同じ経路で、別の接続先へも届く。接続先はプロファイルではなく接続が決める。
+	// 同じルートで、別の接続先へも届く。接続先はプロファイルではなく接続が決める。
 	requireAnswer(t, manager, ctx, dialTarget{profile: profile, secrets: secrets,
 		address: fmt.Sprintf("%s:%d", tunnelServerAddress, secondEchoPort)}, "second")
 
@@ -207,7 +207,7 @@ func TestAConnectionReachesTheTargetThroughTheTunnel(t *testing.T) {
 	}
 }
 
-// testTunnel は、テスト用の相手へ繋ぐ WireGuard の経路の鍵と相手である。
+// testTunnel は、テスト用の相手へ接続する WireGuard のルートの鍵と相手である。
 type testTunnel struct {
 	peerAddress      string
 	peerPublicKey    string
@@ -216,7 +216,7 @@ type testTunnel struct {
 	dns []string
 }
 
-// route は、テスト用の相手へ繋ぐプロファイルと秘密を作る。
+// route は、テスト用の相手へ接続するプロファイルとシークレットを作る。
 func (tunnel testTunnel) route(name string) (Profile, Secrets) {
 	config := wireGuardConfigParts{
 		server:        Endpoint{Host: tunnel.peerAddress, Port: wireGuardPeerPort}.Address(),
@@ -230,14 +230,14 @@ func (tunnel testTunnel) route(name string) (Profile, Secrets) {
 	return profile, Secrets{WireGuard: &WireGuardSecrets{Config: config.Config(tunnel.clientPrivateKey)}}
 }
 
-// dialTarget は、経路ひとつと、その先で繋ぐ接続先である。
+// dialTarget は、ルートひとつと、その先の接続先である。
 type dialTarget struct {
 	profile Profile
 	secrets Secrets
 	address string
 }
 
-// requireAnswer は、経路を通して接続先へ繋ぎ、相手の返事に want が含まれることを確かめる。
+// requireAnswer は、ルートを通して接続先へ接続し、相手の返事に want が含まれることを確かめる。
 func requireAnswer(t *testing.T, manager *Manager, ctx context.Context, target dialTarget, want string) {
 	t.Helper()
 	connection, err := manager.Dial(ctx, DialRequest{
@@ -258,7 +258,7 @@ func requireAnswer(t *testing.T, manager *Manager, ctx context.Context, target d
 	}
 }
 
-// VPNサーバーそのものは接続先にできない。その経路は、トンネルの外側の通信を
+// VPNサーバーそのものは接続先にできない。そのルートは、トンネルの外側の通信を
 // トンネルの中へ曲げてしまう。
 func TestTheVPNServerItselfIsRefusedAsADestination(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
@@ -371,7 +371,7 @@ func TestTheTargetIsUnreachableWhileTheTunnelIsNotUp(t *testing.T) {
 
 // 前回のengineが残したコンテナは、引き継がずに止める。
 //
-// どの設定で経路を張ったのかを確かめられないものを使い続けるより、止めて
+// どの設定でルートを確立したのかを確かめられないものを使い続けるより、止めて
 // 作り直す方が安全である。
 func TestRoutesLeftByAPreviousEngineAreDiscarded(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
@@ -406,7 +406,7 @@ func TestRoutesLeftByAPreviousEngineAreDiscarded(t *testing.T) {
 
 // L2TP/IPsec の枝も、設定の書き出しからトンネルの開始までを実際に走らせる。
 //
-// 本物のVPNサーバーは用意しない。届かない相手に対して、設定の解釈・経路の準備・
+// 本物のVPNサーバーは用意しない。届かない相手に対して、設定の解釈・ルートの準備・
 // strongSwan の起動まで進み、そこで理由を添えて失敗することを確かめる。ここで
 // 止まらなければ、jq の読み出し、ファイルの書き出し、名前の解決、iptables、
 // ipsec の起動までは動いている。
@@ -450,7 +450,7 @@ func requireHostDevice(t *testing.T, device string) {
 	}
 }
 
-// requireFailureReason は、経路を用意できなかった理由が want であることを確かめる。
+// requireFailureReason は、ルートを用意できなかった理由が want であることを確かめる。
 func requireFailureReason(t *testing.T, err error, want FailureReason) {
 	t.Helper()
 	var failure *RouteFailure
@@ -459,7 +459,7 @@ func requireFailureReason(t *testing.T, err error, want FailureReason) {
 	}
 }
 
-// requireLogs は、終わったコンテナのログを、秘密を伏せて読む。
+// requireLogs は、終わったコンテナのログを、シークレットを伏せて読む。
 func requireLogs(t *testing.T, manager *Manager, ctx context.Context, profileName string, secrets Secrets) string {
 	t.Helper()
 	logs, err := manager.Logs(ctx, profileName, secrets)
@@ -527,7 +527,7 @@ func TestShownLogsCarryWhatTheContainerWroteToStandardError(t *testing.T) {
 	}
 }
 
-// 誰も通っていない経路は畳み、通っている経路は残す。
+// 誰も通っていないルートは停止し、通っているルートは残す。
 func TestAnIdleRouteIsStoppedAndAUsedOneIsKept(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	image, err := manager.ensureImage(ctx, ignorePhases)
@@ -554,14 +554,14 @@ func TestAnIdleRouteIsStoppedAndAUsedOneIsKept(t *testing.T) {
 		t.Fatalf("Dial = %v", err)
 	}
 
-	// 接続が開いているあいだは、どれだけ経っても畳まない。
+	// 接続が開いているあいだは、どれだけ経っても停止しない。
 	clock = clock.Add(time.Hour)
 	manager.StopIdle(ctx, time.Minute)
 	if status, err := manager.Status(ctx, profile.Name); err != nil || !status.Running {
 		t.Fatalf("通っている接続があるのに畳んだ: %+v, %v", status, err)
 	}
 
-	// 閉じてから時間が経てば畳む。
+	// 閉じてから時間が経てば停止する。
 	_ = connection.Close()
 	clock = clock.Add(time.Hour)
 	manager.StopIdle(ctx, time.Minute)
@@ -594,7 +594,7 @@ func anyConnectServerName() string {
 // startAnyConnectServer は、本物の AnyConnect 互換サーバー（ocserv）を1台立てる。
 //
 // パスワードのあとに OTP を聞く設定にする。openconnect がその二問目に答えられる
-// ことが、この経路の要だからである。ocserv は製品のイメージには入れない。検査の
+// ことが、このルートの要だからである。ocserv は製品のイメージには入れない。検査の
 // ときだけ、相手側のコンテナへ入れる。
 func startAnyConnectServer(
 	t *testing.T, manager *Manager, ctx context.Context, image string,
@@ -642,7 +642,7 @@ func startAnyConnectServer(
 		"run-as-user = root",
 		"run-as-group = root",
 		"socket-file = /run/ocserv.socket",
-		// 畳んだあとにセッションが残っていないかを occtl で確かめる。
+		// 停止したあとにセッションが残っていないかを occtl で確かめる。
 		"use-occtl = true",
 		"occtl-socket-file = /run/occtl.socket",
 		"server-cert = /etc/ocserv/server-cert.pem",
@@ -678,11 +678,11 @@ func startAnyConnectServer(
 		t.Fatal(err)
 	}
 	// 待つのは「証明書ができたこと」ではなく「待ち受けが始まったこと」である。
-	// 証明書は ocserv を起こす前にできるので、そこで先へ進むと、まだ誰も
-	// 聞いていない相手へ繋ぎに行く。apt の取得を含むので長めに待つ。
+	// 証明書は ocserv を起動する前にできるので、そこで先へ進むと、まだ誰も
+	// 聞いていない相手へ接続しに行く。apt の取得を含むので長めに待つ。
 	const anyConnectServerStartTimeout = 4 * time.Minute
 	// anyConnectServerPollInterval は、ログを見る間隔である。待つ時間が長いので、dockerPollInterval
-	// より間を空けて docker の CLI を起こす。
+	// より間を空けて docker の CLI を起動する。
 	const anyConnectServerPollInterval = 2 * time.Second
 	var logs string
 	var logsErr error

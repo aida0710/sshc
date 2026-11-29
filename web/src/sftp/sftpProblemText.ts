@@ -56,7 +56,7 @@ const sftpProblemMessages: CodeMessages = {
   download_revision_missing: "sftp.problem.downloadFailed",
 };
 
-// 転送一覧は失敗を code で記録するので、VPN の経路の拒否も code で残る。
+// 転送一覧は失敗を code で記録するので、VPN のルートの拒否も code で残る。
 const transferProblemMessages: CodeMessages = { ...vpnRefusalMessages, ...sftpProblemMessages };
 
 // sftpProblemCode は、失敗から表を引く code を取り出す。engine の problem code のほか、
@@ -70,7 +70,7 @@ export function sftpProblemCode(error: unknown): string {
 
 // sftpProblemText は、SFTP の操作の失敗を、画面に出す1文にする。
 //
-// VPN プロファイルを付けた接続では、VPN の経路や接続先の問題で失敗することがある。その
+// VPN プロファイルを付けた接続では、VPN のルートや接続先の問題で失敗することがある。その
 // ときは VPN 画面と同じ言い方の1文にする。汎用の失敗の文では、VPN の設定を直せば済む
 // ことが利用者に分からないからである。表に無い失敗は fallback の文にする。
 export function sftpProblemText(t: Translate, error: unknown, fallback: MessageKey = "sftp.problem.failed"): string {

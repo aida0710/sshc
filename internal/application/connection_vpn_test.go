@@ -45,7 +45,7 @@ func TestAConnectionCarriesTheNameOfItsVPNProfile(t *testing.T) {
 	}
 }
 
-// 保存した設定は、経路を作る側が使う形で読み出せる。
+// 保存した設定は、ルートを作る側が使う形で読み出せる。
 func TestAStoredProfileBecomesTheRouteDefinition(t *testing.T) {
 	metadata := NewMetadata()
 	metadata.VPNProfiles = []VPNProfile{labProfile()}
@@ -64,7 +64,7 @@ func TestAStoredProfileBecomesTheRouteDefinition(t *testing.T) {
 	}
 }
 
-// 無い名前は、繋ぐ前に理由が分かる。
+// 無い名前は、接続する前に理由が分かる。
 func TestAMissingProfileIsRefusedByName(t *testing.T) {
 	service := serviceWithVPNMetadata(t, NewMetadata())
 

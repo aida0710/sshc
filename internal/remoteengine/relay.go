@@ -15,7 +15,7 @@ const relayReadHeaderTimeout = 10 * time.Second
 
 // relay は、接続先ひとつ分の「別タブで開く」中継である。このマシンの
 // 127.0.0.1:<localPort> で待ち受け、SSH の接続を通して、接続先の 127.0.0.1:<remotePort>
-// のエンジンへ届ける。新しく開く TCP の接続ごとに、接続先のエンジンが handoff の秘密を
+// のエンジンへ届ける。新しく開く TCP の接続ごとに、接続先のエンジンが handoff のシークレットを
 // 持つことを確かめてから、ブラウザの要求を運ぶ。
 type relay struct {
 	link      *hostLink

@@ -55,7 +55,7 @@ func TestReplacingIsNotOfferedWhereNobodyCanAnswer(t *testing.T) {
 	found := handoff.Handoff{PID: 4242, URL: "http://127.0.0.1:34567"}
 	var out bytes.Buffer
 
-	// 端末ではない stdin。結果は No で、問いも出ない。
+	// ターミナルではない stdin。結果は No で、問いも出ない。
 	got, err := askToReplace(context.Background(), found, 0, false, strings.NewReader("y\n"), &out)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestReplacingIsNotOfferedWhereNobodyCanAnswer(t *testing.T) {
 	}
 }
 
-// 旗を書いたユーザーには従う。端末かどうかは関係ない。先に結果を決めてある。
+// 旗を書いたユーザーには従う。ターミナルかどうかは関係ない。先に結果を決めてある。
 func TestReplacingObeysTheFlagWithoutAsking(t *testing.T) {
 	var out bytes.Buffer
 	got, err := askToReplace(context.Background(), handoff.Handoff{PID: 1}, 3, true, strings.NewReader(""), &out)

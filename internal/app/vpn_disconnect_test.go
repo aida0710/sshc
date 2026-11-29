@@ -11,7 +11,7 @@ import (
 	"sshc/internal/vpn"
 )
 
-// 利用者が切断した経路は、その切断で切れた接続の自動再接続では起動し直さない。
+// 利用者が切断したルートは、その切断で切れた接続の自動再接続では起動し直さない。
 func TestAnAutomaticReconnectDoesNotRestartADisconnectedRoute(t *testing.T) {
 	err := refuseRestartAfterDisconnect(terminal.WithAutomaticReconnect(context.Background()), "lab", true)
 
@@ -24,7 +24,7 @@ func TestAnAutomaticReconnectDoesNotRestartADisconnectedRoute(t *testing.T) {
 	}
 }
 
-// ［再接続］の操作と新しく開いた接続は、切断した経路を起動し直す。利用者がいま
+// ［再接続］の操作と新しく開いた接続は、切断したルートを起動し直す。利用者がいま
 // 接続を求めている。
 func TestAReconnectAskedForByTheUserRestartsADisconnectedRoute(t *testing.T) {
 	if err := refuseRestartAfterDisconnect(context.Background(), "lab", true); err != nil {
@@ -32,7 +32,7 @@ func TestAReconnectAskedForByTheUserRestartsADisconnectedRoute(t *testing.T) {
 	}
 }
 
-// 切断していない経路は、自動再接続でも起動する（VPNが切れた、などで止まった経路）。
+// 切断していないルートは、自動再接続でも起動する（VPNが切れた、などで止まったルート）。
 func TestAnAutomaticReconnectStartsARouteThatWasNotDisconnected(t *testing.T) {
 	if err := refuseRestartAfterDisconnect(terminal.WithAutomaticReconnect(context.Background()), "lab", false); err != nil {
 		t.Fatalf("err = %v", err)

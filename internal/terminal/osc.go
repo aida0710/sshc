@@ -22,7 +22,7 @@ type Notification struct {
 }
 
 const (
-	// MaxOSCPayload は、見張るシーケンス1つの長さの上限である。ターミナルの任意の出力でメモリが増え続けない
+	// MaxOSCPayload は、監視するシーケンス1つの長さの上限である。ターミナルの任意の出力でメモリが増え続けない
 	// ようにする。これを超えた通知（OSC 9、OSC 777）は先頭だけを残す。それでも表示する長さより長い。ほかの
 	// シーケンスは無視する。途中で切れた名前やフォルダは誤ったものになるためである。
 	MaxOSCPayload = 4096
@@ -38,7 +38,7 @@ const (
 	// もう1つ識別子が届いたら、溜めている通知をすべて捨てる。これで、溜める文字は
 	// maxKittyPendingIdentifiers * 2 * maxKittyChunkBytes（名前と本文）を超えない。
 	maxKittyPendingIdentifiers = 8
-	// maxOSCNumberDigits は、';' の前に読む番号の桁数の上限である。この見張りが扱う番号
+	// maxOSCNumberDigits は、';' の前に読む番号の桁数の上限である。oscObserver が扱う番号
 	// （0、1、2、7、9、99、133、777、7501）はすべて収まる。それより長い番号は、本文を溜めずに、シーケンスの
 	// 終わりまで読み飛ばす。
 	maxOSCNumberDigits = 4
@@ -57,7 +57,7 @@ const (
 )
 
 // oscObserver は、出力の流れから、名前、通知、プログラムの進み具合と状態、シェルが報告する作業フォルダを
-// 見張る。バイトは1つも取り除かない。ブラウザのターミナルはすべてを受け取り、これらのシーケンスを自分で
+// 監視する。バイトは1つも取り除かない。ブラウザのターミナルはすべてを受け取り、これらのシーケンスを自分で
 // 当てる。エンジンは見たものを記録するだけで、セッションの一覧、ほかのタブ、画面の無いクライアントが
 // それを出せるようにする。
 type oscObserver struct {
@@ -71,7 +71,7 @@ type oscObserver struct {
 	programProgress *ProgramProgress
 }
 
-// oscReports は、見張りが見たものを受け取る。nil の欄の種類は無視する。
+// oscReports は、oscObserver が見たものを受け取る。nil の欄の種類は無視する。
 type oscReports struct {
 	Title     func(title string)
 	Notify    func(title, body string)
@@ -119,7 +119,7 @@ func (o *oscObserver) Observe(chunk []byte) {
 			case value == '\x1b':
 				o.state = oscDiscardEscape
 			default:
-				// この見張りが知らないシーケンスである。中に紛れた ';' が偽の本文を始めないよう、終わりまで読み飛ばす。
+				// oscObserver が知らないシーケンスである。中に紛れた ';' が偽の本文を始めないよう、終わりまで読み飛ばす。
 				o.state = oscDiscard
 			}
 		case oscPayload:

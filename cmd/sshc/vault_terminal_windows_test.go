@@ -77,7 +77,7 @@ func TestWindowsPasswordReaderCancellationWakesWaitAndRestoresExactMode(t *testi
 	// 取り消しが起動する」ことである。mode が変わった時点で取り消すと、reader は
 	// まだ待ちに入っておらず、ループの頭の ctx 検査で降りる。それも正しい
 	// 振る舞いだが、起動されたことにはならないので、合図は一度も要らない。
-	// 速い機械では reader が先に待ちへ入るので通り、混んだ CI で落ちていた。
+	// 速いマシンでは reader が先に待ちへ入るので通り、混んだ CI で落ちていた。
 	<-fake.waiting
 	cancel()
 	answer := receiveWindowsPasswordResult(t, result)

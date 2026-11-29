@@ -37,7 +37,7 @@ export function SFTPToolbar({
   browser: SFTPBrowserModel;
   aliases: string[];
   hosts?: HostEntry[] | undefined;
-  // vpnProfile は、いま選んでいる接続が通るVPN経路の名前である。
+  // vpnProfile は、いま選んでいる接続が通るVPNルートの名前である。
   vpnProfile?: string;
   onHostChange: (alias: string) => void;
   // What the refresh button re-reads. A pane showing search results re-runs

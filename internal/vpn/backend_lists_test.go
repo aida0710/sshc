@@ -30,7 +30,7 @@ func profileWithSection(backend BackendName, index int) Profile {
 }
 
 // Profile は方式ごとに節をひとつ持ち、foreignSection はどの方式でも、ほかの方式の節を
-// 見つける。足し忘れると、方式を切り替えたあとの古い節が経路の設定に紛れる。
+// 見つける。足し忘れると、方式を切り替えたあとの古い節がルートの設定に紛れる。
 func TestEveryBackendOwnsExactlyOneProfileSection(t *testing.T) {
 	fields := sectionFields(reflect.TypeFor[Profile]())
 	if len(fields) != len(backends) {

@@ -74,7 +74,7 @@ type completionCondition struct {
 	Number int
 	// Text は design §12 の逐語そのもの、行 13 のみ §10.1 の逐語である。
 	Text string
-	// Automated は、機械が検査するものすべてを指定する。
+	// Automated は、自動で検査するものすべてを指定する。
 	Automated []proof
 	// Manual は、automation が行ってはならない部分を指定する。
 	Manual []proof

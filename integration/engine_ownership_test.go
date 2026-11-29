@@ -56,7 +56,7 @@ func TestOpenStartsAnEngineThatOutlivesTheCommandUntilStopped(t *testing.T) {
 	}
 }
 
-// engine はアクセス URLを出さない。出せば、端末にもログにもワンタイムの認証情報
+// engine はアクセス URLを出さない。出せば、ターミナルにもログにもワンタイムの認証情報
 // が残る。読み手はスクロールバックであり、それは誰にでも見せられる場所ではない。
 func TestHeadlessRunsInTheForegroundWithoutPublishingABootstrapToken(t *testing.T) {
 	home := isolatedHome(t)
@@ -153,7 +153,7 @@ func TestOnlyOneOwnerWinsAStartRace(t *testing.T) {
 			continue
 		}
 		// 負けた側は、負けたと言って終わる。何かに躓いて落ちただけなら、
-		// この検査は「一台しか残らなかった」を偶然で満たしてしまう。理由を端末に
+		// この検査は「一台しか残らなかった」を偶然で満たしてしまう。理由をターミナルに
 		// 書いて 1 で終わるのが、ロックに弾かれたときの唯一の出方である。
 		//
 		// 以前はここが 3 も通していた。Electron のネイティブ層へ ownership の衝突を
@@ -173,7 +173,7 @@ func TestOnlyOneOwnerWinsAStartRace(t *testing.T) {
 	}
 }
 
-// 殺された engine は席を空ける。畳む機会は失われるが、OS のロックはその
+// 殺された engine は席を空ける。片付ける機会は失われるが、OS のロックはその
 // プロセスと一緒に消える。残った handoff は、次の owner が置き換える。
 func TestAKilledEngineReleasesItsLockAndItsHandoffIsReplaced(t *testing.T) {
 	home := isolatedHome(t)

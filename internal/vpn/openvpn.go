@@ -12,7 +12,7 @@ import (
 // サーバーを、シークレットでない設定として持つ。
 //
 // 設定ファイルの中身は InspectOpenVPNConfig で確かめる。コンテナでは、サーバーが配る
-// 経路と DNS を入れない指定と、sshc が決める指定（interface など）を、設定ファイルの
+// ルートと DNS を入れない指定と、sshc が決める指定（interface など）を、設定ファイルの
 // あとにコマンドラインで足す（container/backend-openvpn.sh）。
 
 // OpenVPNSettings は、openvpn backend のシークレットでない設定である。
@@ -81,7 +81,7 @@ func (openVPNBackend) validateSettings(profile Profile) error {
 // validateSecrets は、設定ファイルを確かめ、プロファイルの設定と合っているかを見る。
 //
 // 設定ファイルは Vault にしか無いので、サーバーの並びが合うことはここでしか確かめ
-// られない。合わないまま保存すると、一覧に出るサーバーと、実際に繋ぐサーバーが食い違う。
+// られない。合わないまま保存すると、一覧に出るサーバーと、実際に接続するサーバーが食い違う。
 func (openVPNBackend) validateSecrets(profile Profile, secrets Secrets) error {
 	var stored OpenVPNSecrets
 	if secrets.OpenVPN != nil {

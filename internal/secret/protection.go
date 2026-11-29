@@ -164,7 +164,7 @@ func (s *Service) recoverPending(recoverable func(storage.Pending) bool) error {
 }
 
 // rollbackOpensSealedBackup は、vault だけを書く変更の保留記録を巻き戻すときに、
-// vault の鍵で封じた控えを開く必要があるかを返す。巻き戻しが控えを読むのは、適用
+// vault の鍵で暗号化した控えを開く必要があるかを返す。巻き戻しが控えを読むのは、適用
 // 済みで控えを持つエントリだけである。
 func rollbackOpensSealedBackup(item storage.Pending) bool {
 	for _, entry := range item.Entries {

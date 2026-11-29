@@ -18,23 +18,23 @@ import (
 // Session は、開かれている SSH のセッションひとつである。
 //
 // terminal.Process を満たすが、プロセスを持たない。PTY も確保しない。
-// SSH のチャンネルがそのまま端末である。
+// SSH のチャンネルがそのままターミナルである。
 type Session struct {
-	// input は、端末から打たれたバイト列である。
+	// input は、ターミナルから打たれたバイト列である。
 	//
 	// ハンドシェイクのあいだは問いの結果として読まれ、シェルが始まったあとは
 	// リモートの stdin へ流れる。切り替えは要らない。順番に起きるからである。
 	input *InputBuffer
-	// reader と writer は、端末へ出ていくバイト列である。ハンドシェイクのあいだの
+	// reader と writer は、ターミナルへ出ていくバイト列である。ハンドシェイクのあいだの
 	// 問いも、シェルの出力も、同じ道を通る。
 	reader *io.PipeReader
 	writer *io.PipeWriter
-	// shellOutput は、writer へ流れるもののうち、リモートのシェルが書いたものだけを見張りへ渡す。
+	// shellOutput は、writer へ流れるもののうち、リモートのシェルが書いたものだけを監視する側へ渡す。
 	shellOutput shellOutput
 
 	// cancel は、まだハンドシェイクの途中なら、それごと止める。
 	//
-	// 閉じたセッションが繋ぎ続けてはならない。届かないアドレスへの接続は
+	// 閉じたセッションが接続を試み続けてはならない。届かないアドレスへの接続は
 	// タイムアウトまで goroutine とソケットを保持する。
 	cancel context.CancelFunc
 
@@ -60,7 +60,7 @@ type Session struct {
 
 	// forwarded は、この接続上の転送。セッション終了時にまとめて閉じる。
 	forwarded forwards
-	// trace は、この接続の接続ログである。端末へ出す先も、進捗を置く先も
+	// trace は、この接続の接続ログである。ターミナルへ出す先も、進捗を置く先も
 	// このセッションなので、接続処理はここから受け取る。
 	trace *tracer
 	// closingTrace は、シェルが終わるときの接続ログを、出力ではなく closingLog へ書く。
@@ -137,14 +137,14 @@ func (s *Session) StartForward(kind, listenPort, destination string) (terminal.F
 	if client == nil || closed {
 		return terminal.Forward{}, terminal.ErrNotConnected
 	}
-	// 一時転送の成否は呼び出し元へ同期的に返す。端末の出力 pipe へも書くと、
+	// 一時転送の成否は呼び出し元へ同期的に返す。ターミナルの出力 pipe へも書くと、
 	// WebSocket の読者がまだ付いていない場面で StartForward 自体が止まり得る。
 	return s.forwarded.startTemporary(client, spec)
 }
 
 func (s *Session) StopForward(id string) error { return s.forwarded.stop(id) }
 
-// Prompter は、この端末のストリームへ問いを出す。
+// Prompter は、このターミナルのストリームへ問いを出す。
 func (s *Session) Prompter() Prompter {
 	return StreamPrompter{
 		Out: s.writer, In: s.input,
@@ -316,7 +316,7 @@ func (s *Session) Wait() terminal.ExitInfo {
 	return s.exit
 }
 
-// Close は、繋いだものを手前まで含めて手放す。
+// Close は、接続したものを手前まで含めて手放す。
 func (s *Session) Close() error {
 	s.closeOnce.Do(func() {
 		s.markReady(context.Canceled)
@@ -338,7 +338,7 @@ func (s *Session) Close() error {
 		_ = s.input.Close()
 		_ = s.writer.Close()
 		// 自分から閉じたときも、シェルが終わったのではないので輸送の断絶として
-		// 残す。繋ぎ直さないのは、閉じる前に再接続を止める呼び出し側の役目である。
+		// 残す。接続し直さないのは、閉じる前に再接続を止める呼び出し側の役目である。
 		s.finish(terminal.ExitInfo{Code: terminal.ExitCodeUnknown, TransportLost: true, At: time.Now()})
 	})
 	return nil
@@ -368,7 +368,7 @@ func (s *Session) finish(info terminal.ExitInfo) {
 	})
 }
 
-// fail は、接続できなかった理由（line）を端末へ書いて終わらせる。reason は ReadyErr が返す。
+// fail は、接続できなかった理由（line）をターミナルへ書いて終わらせる。reason は ReadyErr が返す。
 // line が空なら何も書かない。
 //
 // セッションは残す。接続できなかった理由が読めるのはそこだけである。
@@ -390,7 +390,7 @@ func (s *Session) fail(reason error, line string) {
 	s.forwarded.close()
 }
 
-// terminalNewlines は、文の中の改行を端末の改行（CRLF）にする。LF のままだと、
+// terminalNewlines は、文の中の改行をターミナルの改行（CRLF）にする。LF のままだと、
 // 次の行が行頭へ戻らない。
 func terminalNewlines(text string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n")
@@ -460,7 +460,7 @@ func (s *Session) exitInfo(err error, client *ssh.Client, keepAlive keepAliveSet
 	case errors.As(err, &missing) && s.transportAnswers(client, keepAlive):
 		// exit-status の送信は RFC 4254 で SHOULD であり、送らないサーバーもある。
 		// Wait の結果だけでは輸送の断絶と区別できないので、輸送に尋ねて確かめる。
-		// 応答があるならシェルが終わったのであり、繋ぎ直してはならない。
+		// 応答があるならシェルが終わったのであり、接続し直してはならない。
 		// 終了コードは、OpenSSH の ssh と同じく 255 にする。
 		info.Code = RemoteFailureExit
 		info.Notice = exitStatusMissingNotice

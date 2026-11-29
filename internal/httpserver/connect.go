@@ -47,7 +47,7 @@ type CLIHandlers struct {
 	Aliases func(alias string) []string
 	// RouteBindings は、alias への接続に現れる alias ごとの認証先の digest
 	// （sshclient.Target.AuthenticationBinding）を、その接続が組み立てるとおりに返す。
-	// ProxyJump の踏み台はホップとしての値で、単独で繋ぐときの値とは違いうる（ホップは
+	// ProxyJump の踏み台はホップとしての値で、単独で接続するときの値とは違いうる（ホップは
 	// VPN を通らない）。埋め込みターミナルが照合するのも同じ値である。nil なら保存済みの
 	// パスワードと TOTP を返さない。
 	RouteBindings func(alias string) (map[string]string, error)
@@ -66,8 +66,8 @@ type CLIHandlers struct {
 	// StopEngine は engine の停止を要求する。nil の場合は停止 API を登録しない。
 	//
 	// 信号ではなく、頼みごとにする。Windows に SIGTERM は無く、
-	// TerminateProcess は即死である。開いている端末も転送も vault も畳まれない
-	// まま消える。自分自身に頼めば、どの OS でも同じ畳み方を通る。
+	// TerminateProcess は即死である。開いているターミナルも転送も vault も閉じられない
+	// まま消える。自分自身に頼めば、どの OS でも同じ停止の手順を通る。
 	StopEngine func()
 	// RemoteEngines は、SSH の接続先のエンジンへの中継を開く。nil なら受け口を登録しない。
 	RemoteEngines RemoteEngineOpener
@@ -97,12 +97,12 @@ type connectResponse struct {
 	// だけを渡すと、手前で止まる接続がそのたびに手入力を求める。
 	//
 	// Passphrase とは別の名前空間である。あちらはローカルの秘密鍵を開く
-	// ための秘密で、こちらはリモートのアカウントへログインするための秘密である。
-	// 混ぜれば、鍵を開くための秘密がそのままリモートへ送られる。
+	// ためのシークレットで、こちらはリモートのアカウントへログインするためのシークレットである。
+	// 混ぜれば、鍵を開くためのシークレットがそのままリモートへ送られる。
 	Passwords        map[string]string `json:"passwords,omitempty"`
 	PasswordBindings map[string]string `json:"passwordBindings,omitempty"`
-	// StalePasswords は、値は存在するが現在の認証経路には解放できなかった alias。
-	// 秘密そのものは含めず、CLI が突然の prompt の理由を説明するためだけに使う。
+	// StalePasswords は、値は存在するが現在の認証先には解放できなかった alias。
+	// シークレットそのものは含めず、CLI が突然の prompt の理由を説明するためだけに使う。
 	StalePasswords []string `json:"stalePasswords,omitempty"`
 	// TOTPs contains provisioning data only for explicitly assigned hosts on
 	// the resolved route. The CLI generates a fresh code when challenged.
@@ -115,9 +115,9 @@ type connectResponse struct {
 // authenticationBindings は、alias への接続に現れる alias ごとの認証先の digest を返す。
 //
 // パスワードと TOTP は同じ map を使うので、接続ごとに一度だけ解く。種類ごとに
-// 解き直すと、そのあいだに設定が変わったとき、2 つが別の経路に結び付いた値として
-// 返る。接続を組み立てられなければ空で、秘密は返らず、CLI が入力を求める（接続
-// そのものも同じ理由で失敗する）。保管庫が無ければ返す秘密も無いので、設定を解かない。
+// 解き直すと、そのあいだに設定が変わったとき、2 つが別の認証先に結び付いた値として
+// 返る。接続を組み立てられなければ空で、シークレットは返らず、CLI が入力を求める（接続
+// そのものも同じ理由で失敗する）。保管庫が無ければ返すシークレットも無いので、設定を解かない。
 func (h CLIHandlers) authenticationBindings(alias string) map[string]string {
 	if h.Vault == nil || h.RouteBindings == nil {
 		return nil
@@ -137,8 +137,8 @@ func (h CLIHandlers) authenticationBindings(alias string) map[string]string {
 // 要求元の `sshc` は受け取った値をプロセス内の SSH 接続で使い、別のプログラムへは
 // 渡さない。渡す先が増えないので、埋め込みターミナルと違う結果を返す理由も無い。
 //
-// この経路を読めるのは `~/.ssh/sshc/cli`（0600）を読める者だけであり、その者は
-// すでに、どの alias についても保存済みパスフレーズを引き出せる。秘密が一種類
+// このルートを読めるのは `~/.ssh/sshc/cli`（0600）を読める者だけであり、その者は
+// すでに、どの alias についても保存済みパスフレーズを引き出せる。シークレットが一種類
 // 増えることは書いておく。境界は動かないが、動かないことは自明ではない。
 // 返すのはこの接続に現れる alias のぶんだけで、Vault を一覧にはしない。
 // 尋ねられた接続に要るものと、要らないものを区別する。
@@ -187,7 +187,7 @@ func (h CLIHandlers) connectionAliases(alias string) []string {
 // savedPassphrases は、この接続に現れる鍵ごとの保存済みパスフレーズを返す。
 //
 // アカウントのパスワードはここに現れない。名前空間が別だからであり、混ぜれば、
-// ローカルの鍵を開くための秘密がリモートへログインパスワードとして送られる。
+// ローカルの鍵を開くためのシークレットがリモートへログインパスワードとして送られる。
 //
 // 連鎖ぶんを見る。手前に立つホストが別の鍵を指定していれば、その鍵の結果も
 // 要る。そうでないと、行き先には届く接続が手前で止まって手入力を求める。
@@ -232,20 +232,20 @@ type openResponse struct {
 // StatusPath は、走っている engine に「いまどうなっているか」を尋ねる場所である。
 //
 // これは CLI 専用のエンドポイントであり、Web UI は自身の session を使う。
-// ここが返す相手は `sshc status` であり、認可は handoff の秘密ひとつである。
+// ここが返す相手は `sshc status` であり、認可は handoff のシークレットひとつである。
 const StatusPath = handoff.StatusPath
 
-// StopPath は、走っている engine に「畳んで終わってくれ」と頼む場所である。
+// StopPath は、走っている engine に「停止してくれ」と頼む場所である。
 //
 // どこで起動したか分からない engine を、止められる必要がある。tmux の中か、
-// 閉じた端末か、supervisor の下か。探して回るより、走っているものに頼む方が
-// 短い。認可は handoff の秘密ひとつで、それを読めるのはこの計算機の利用者だけ
+// 閉じたターミナルか、supervisor の下か。探して回るより、走っているものに頼む方が
+// 短い。認可は handoff のシークレットひとつで、それを読めるのはこの計算機の利用者だけ
 // である。
 const StopPath = "/cli/stop"
 
-// ChallengePath は、CLI が秘密を送る前に「この engine は handoff の秘密を持って
+// ChallengePath は、CLI がシークレットを送る前に「この engine は handoff のシークレットを持って
 // いるか」を確かめる場所である。認可は要らない。答えは challenge に固有の HMAC で、
-// 秘密そのものは明かさない。
+// シークレットそのものは明かさない。
 const ChallengePath = handoff.ChallengePath
 
 type CLIStatus struct {
@@ -278,16 +278,16 @@ func countLiveTerminals(views []terminal.View) int {
 	return live
 }
 
-// cliPrefix は、handoff の秘密で認証する CLI 向けルートの共通の頭である。
+// cliPrefix は、handoff のシークレットで認証する CLI 向けルートの共通の頭である。
 const cliPrefix = "/cli"
 
 // registerCLIRoutes は /cli/ のルートを登録する。
 //
-// Challenge 以外は、handoff の秘密を確かめる group に置く。ルートを足した人が
-// handler で検査を書き忘れても、秘密なしでは handler に届かない。Challenge は、
-// CLI が秘密を見せる前に相手の engine が秘密を持っているかを確かめるためのものなので、
-// 秘密を求めない。group の検査は e.Use の stoppingGate より後に動くので、停止中は
-// 秘密を確かめる前に 503 を返す順序も変わらない。
+// Challenge 以外は、handoff のシークレットを確かめる group に置く。ルートを足した人が
+// handler で検査を書き忘れても、シークレットなしでは handler に届かない。Challenge は、
+// CLI がシークレットを見せる前に相手の engine がシークレットを持っているかを確かめるためのものなので、
+// シークレットを求めない。group の検査は e.Use の stoppingGate より後に動くので、停止中は
+// シークレットを確かめる前に 503 を返す順序も変わらない。
 func registerCLIRoutes(engine *echo.Echo, handlers CLIHandlers) {
 	engine.GET(ChallengePath, handlers.Challenge)
 	authenticated := engine.Group(cliPrefix, handlers.requireHandoffSecret)
@@ -315,7 +315,7 @@ func cliAuthorised(request *http.Request, expected string) bool {
 		subtle.ConstantTimeCompare([]byte(presented), []byte(expected)) == 1
 }
 
-// requireHandoffSecret は、handoff の秘密を示さない要求を handler へ届けずに 401 で断る。
+// requireHandoffSecret は、handoff のシークレットを示さない要求を handler へ届けずに 401 で断る。
 // あらゆる拒否は外から見て同じ形をしているので、secret を持たない呼び出し側は
 // どのルートがあるかも、どの alias が存在するかも知ることができない。
 func (h CLIHandlers) requireHandoffSecret(next echo.HandlerFunc) echo.HandlerFunc {
@@ -342,7 +342,7 @@ func (h CLIHandlers) Stop(c *echo.Context) error {
 }
 
 // Status は `sshc status` と停止確認に使う engine の現在状態を返す。
-// 停止は実行中の端末と転送も終了するため、明示的な要求だけを受け付ける。
+// 停止は実行中のターミナルと転送も終了するため、明示的な要求だけを受け付ける。
 func (h CLIHandlers) Status(c *echo.Context) error {
 	answer, err := h.cliStatus()
 	if err != nil {
@@ -383,7 +383,7 @@ func (h CLIHandlers) Open(c *echo.Context) error {
 	return c.JSON(http.StatusOK, openResponse{URL: h.BaseURL + "/#bootstrap=" + bootstrap})
 }
 
-// Challenge は、CLI の乱数に handoff の秘密で署名して返す。秘密を書けなかった
+// Challenge は、CLI の乱数に handoff のシークレットで署名して返す。シークレットを書けなかった
 // engine（Secret が空）は何も証明できないので断る。
 func (h CLIHandlers) Challenge(c *echo.Context) error {
 	challenge := c.Request().Header.Get(handoff.ChallengeHeader)

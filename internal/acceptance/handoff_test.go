@@ -49,7 +49,7 @@ func TestTheHandoffLetsTheCommandLineAskForOneConnection(t *testing.T) {
 		t.Errorf("answer = %+v", answer)
 	}
 	// このフィクスチャには保存済みパスフレーズが無い。結果は空でよい
-	//コマンドラインは端末で尋ねられる。
+	//コマンドラインはターミナルで尋ねられる。
 	if answer.Passphrase != "" {
 		t.Errorf("the answer carried a passphrase nobody stored: %+v", answer)
 	}

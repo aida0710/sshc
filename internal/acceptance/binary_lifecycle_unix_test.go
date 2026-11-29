@@ -102,7 +102,7 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatalf("the binary announced nothing within 15s; stderr:\n%s", stderr.String())
 	}
-	// engine はアクセス URLを出さない。出せば、ワンタイムの認証情報が端末にも
+	// engine はアクセス URLを出さない。出せば、ワンタイムの認証情報がターミナルにも
 	// ログにも残る。言うのは、次に何を打てばよいかだけである。
 	if announced != "sshc: create the password vault with `sshc vault create`" {
 		t.Fatalf("engine announcement = %q", announced)
@@ -153,11 +153,11 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 	}
 
 	// listener はループバックのみである。このマシンの
-	// 経路可能なアドレス上の同じポートへの接続は受け付けてはならない。
+	// ルーティング可能なアドレス上の同じポートへの接続は受け付けてはならない。
 	assertBoundToLoopbackOnly(t, host)
 
 	// engine はブートストラップを出力しない。認証情報は名簿にあり、それを
-	// 持つのは `sshc ssh <alias>` である。ここではその公開された経路を通す。
+	// 持つのは `sshc ssh <alias>` である。ここではその公開された API を通す。
 	status, err := http.NewRequestWithContext(context.Background(), http.MethodGet, base+httpserver.StatusPath, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 		t.Fatalf("cli status = %d", answeredStatus)
 	}
 
-	// 認証情報なしでは、同じ経路が応答してはならない。
+	// 認証情報なしでは、同じ API が応答してはならない。
 	unauthenticated, err := http.NewRequestWithContext(context.Background(), http.MethodGet, base+httpserver.StatusPath, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +211,7 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 	// した listener は、開いた API を保持し続ける。
 	assertTheEngineNoLongerAnswers(t, client, base, host, document.Secret)
 
-	// 名簿の秘密は、どこにも書き出されてはならない。
+	// 名簿のシークレットは、どこにも書き出されてはならない。
 	if strings.Contains(stderr.String(), document.Secret) || strings.Contains(announced, document.Secret) {
 		t.Fatal("the binary wrote the handoff secret to its own output")
 	}
@@ -220,7 +220,7 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 // assertBoundToLoopbackOnly は、バイナリが選んだ
 // ポートで 127.0.0.1 以外は応答しないことを確認する。
 //
-// このマシンの経路可能なアドレスは、存在する場合にのみ
+// このマシンのルーティング可能なアドレスは、存在する場合にのみ
 // 調べる。ループバック以外の IPv4 アドレスを持たない
 // マシンでは証明すべきものがなく、検査は成功と報告せず暗黙にスキップされる。
 func assertBoundToLoopbackOnly(t testing.TB, hostPort string) {
@@ -250,7 +250,7 @@ func assertBoundToLoopbackOnly(t testing.TB, hostPort string) {
 //
 // ポートが空いたことそのものは確かめない。解放された直後に、並行して走る別の
 // テストが同じ ephemeral port を取ることがある。その相手はこの engine の名簿の
-// 秘密を知らないので、秘密を付けた要求に 200 では答えない。
+// シークレットを知らないので、シークレットを付けた要求に 200 では答えない。
 func assertTheEngineNoLongerAnswers(t testing.TB, client *http.Client, base, hostPort, secret string) {
 	t.Helper()
 	connection, err := net.DialTimeout("tcp4", hostPort, 500*time.Millisecond)

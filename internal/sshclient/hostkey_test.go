@@ -319,11 +319,11 @@ func TestTheKnownKeyTypeIsPreferredWhenTheHostOffersSeveral(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = process.Close() }()
-	// 失敗したときも Wait が返るように、出力は読み続ける。繋げなかった理由は
-	// 端末へ書かれるので、誰も読まないとその書き込みで止まる。
+	// 失敗したときも Wait が返るように、出力は読み続ける。接続できなかった理由は
+	// ターミナルへ書かれるので、誰も読まないとその書き込みで止まる。
 	go func() { _, _ = io.Copy(io.Discard, process) }()
 
-	// 繋がったことは、向こうのシェルが終了コードを返したことで分かる。
+	// 接続できたことは、向こうのシェルが終了コードを返したことで分かる。
 	// ハンドシェイクがホスト鍵で終わっていれば、ここに来るのは別の数字である。
 	if info := process.Wait(); info.Code != 42 {
 		t.Fatalf("exit = %+v, want the shell on the other side to have run at all", info)
@@ -333,7 +333,7 @@ func TestTheKnownKeyTypeIsPreferredWhenTheHostOffersSeveral(t *testing.T) {
 // 知らないホストでは既定の順を返す。
 //
 // 何も渡さないと x/crypto の順になり、それは `ssh` の順ではない。初めて
-// 繋ぐホストについて覚える鍵の種類が二つのクライアントで食い違うのは、同じ
+// 接続するホストについて覚える鍵の種類が二つのクライアントで食い違うのは、同じ
 // known_hosts を両方が書く以上、避けられるなら避けたい。
 func TestAnUnknownHostGetsTheSameOrderOpenSSHWouldUse(t *testing.T) {
 	recorder := hostKeysFor(knownHostsLine("203.0.113.10", newHostKey(t).PublicKey()))
@@ -367,7 +367,7 @@ func TestWhatTheConfigurationWroteWinsOverKnownHosts(t *testing.T) {
 
 // RSA だけは、鍵の種類と署名アルゴリズムが一対一ではない。ssh-rsa としか
 // 書かれていない 1 行から、同じ鍵で名乗れるSHA-2の二つを出す。SHA-1を名乗ると、
-// それを断るサーバーには繋がらない。
+// それを断るサーバーには接続できない。
 func TestAnRSAEntryOffersTheSHA2SignaturesToo(t *testing.T) {
 	private, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -454,7 +454,7 @@ func TestARevokedKeyInAnyFileIsRefused(t *testing.T) {
 }
 
 // HostKeyAlias があれば、HostName と Port ではなくその名前で照合し、その名前で書く。
-// 踏み台越しに localhost:2222 へ繋ぐ構成で、別のホストの鍵と混ざらない。
+// 踏み台越しに localhost:2222 へ接続する構成で、別のホストの鍵と混ざらない。
 func TestHostKeyAliasNamesTheHostInKnownHosts(t *testing.T) {
 	known, offered := newHostKey(t), newHostKey(t)
 	files := &fakeKnownHostsFiles{contents: map[string]string{

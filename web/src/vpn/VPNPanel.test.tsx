@@ -45,7 +45,7 @@ const storedTundraSecrets = { l2tpPassword: "the stored password", ipsecPsk: "th
 const peerPublicKey = "bBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBA=";
 const privateKey = "aAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAA=";
 
-// startingOverview は、tundra の経路を用意している最中の一覧である。
+// startingOverview は、tundra のルートを用意している最中の一覧である。
 function startingOverview(): VPNOverview {
   return overview({
     profiles: [{
@@ -352,7 +352,7 @@ describe("VPNPanel", () => {
 
       expect(await screen.findByText(/building the image/)).toBeVisible();
 
-      // 読み直しの間隔を越えるまで時計を進める。遅い機械でも、読み直しが
+      // 読み直しの間隔を越えるまで時計を進める。遅いマシンでも、読み直しが
       // 始まる前に待ちを打ち切らない。
       await act(async () => {
         await vi.advanceTimersByTimeAsync(routeProgressIntervalMs * 2);
@@ -461,7 +461,7 @@ describe("VPNPanel", () => {
       render(<VPNPanel api={buildApi({ vpnOverview, disconnectVPNRoute })} />);
       expect(await screen.findByText(/building the image/)).toBeVisible();
 
-      // 読み直しが始まり、その応答が返る前に、利用者が経路を止める。
+      // 読み直しが始まり、その応答が返る前に、利用者がルートを止める。
       await act(async () => {
         await vi.advanceTimersByTimeAsync(routeProgressIntervalMs * 2);
       });
@@ -526,7 +526,7 @@ describe("VPNPanel", () => {
   it("shows a route that was started from somewhere else, and lets it be disconnected without reopening the screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      // 画面を開いたときは止まっていた経路を、ほかの画面の接続が起動する。
+      // 画面を開いたときは止まっていたルートを、ほかの画面の接続が起動する。
       const vpnOverview = vi.fn().mockResolvedValueOnce(stoppedOverview()).mockResolvedValue(overview());
       render(<VPNPanel api={buildApi({ vpnOverview })} />);
       const route = await screen.findByRole("article", { name: "tundra" });
@@ -546,7 +546,7 @@ describe("VPNPanel", () => {
   it("shows a route that was stopped from somewhere else as stopped without reopening the screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      // 誰も使わなくなった経路は、sshcエンジンが停止する。
+      // 誰も使わなくなったルートは、sshcエンジンが停止する。
       const vpnOverview = vi.fn().mockResolvedValueOnce(overview()).mockResolvedValue(stoppedOverview());
       render(<VPNPanel api={buildApi({ vpnOverview })} />);
       const route = await screen.findByRole("article", { name: "tundra" });
@@ -572,7 +572,7 @@ describe("VPNPanel", () => {
       options?.waitForRoutes === false ? Promise.resolve(overview({ checking: true })) : routes);
     render(<VPNPanel api={buildApi({ vpnOverview })} />);
 
-    // 経路の状態を確かめているあいだも、プロファイルは見えていて、状態は言わない。
+    // ルートの状態を確かめているあいだも、プロファイルは見えていて、状態は言わない。
     const route = await screen.findByRole("article", { name: "tundra" });
     expect(within(route).getByText(/checking/)).toBeVisible();
     expect(within(route).queryByText(/route open/)).toBeNull();

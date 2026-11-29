@@ -49,7 +49,7 @@ func TestTUIRenderKeepsSelectionVisible(t *testing.T) {
 	}
 }
 
-// 折り返した行は選択の反転表示を次の行へこぼす。行は端末の幅で終わらなければ
+// 折り返した行は選択の反転表示を次の行へこぼす。行はターミナルの幅で終わらなければ
 // ならない。
 func TestTUIRenderFitsTheTerminalWidth(t *testing.T) {
 	model := &tuiModel{hosts: []tuiHost{{
@@ -141,7 +141,7 @@ func TestTUIEscapeAloneCancelsButArrowKeysDoNot(t *testing.T) {
 	}
 }
 
-// 検索語の 1 文字は 1 バイトとは限らない。バイト単位で消すと、同じ端末が
+// 検索語の 1 文字は 1 バイトとは限らない。バイト単位で消すと、同じターミナルが
 // そのまま表示する文字を壊す。
 func TestTUIBackspaceRemovesAWholeCharacter(t *testing.T) {
 	model := &tuiModel{hosts: []tuiHost{{Alias: "alpha"}}}

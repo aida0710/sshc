@@ -24,7 +24,7 @@ func startSleeping(t *testing.T) *Conn {
 
 // 接続が終われば、プログラムも終わる。
 //
-// 終わらなければ、繋いだ回数だけプロセスが増える。engine は何週間も走るので、
+// 終わらなければ、接続した回数だけプロセスが増える。engine は何週間も走るので、
 // それは静かに積み上がる。
 func TestClosingTheConnectionReapsTheCommand(t *testing.T) {
 	conn := startSleeping(t)

@@ -58,7 +58,7 @@ ikev2_failure_reason
 	}
 }
 
-// swanctl が成功を返しても、この接続の CHILD_SA が入るまでは、経路を使えることに
+// swanctl が成功を返しても、この接続の CHILD_SA が入るまでは、ルートを使えることに
 // しない。IKE_SA だけではデータを運べない。
 func TestIKEv2IsUpOnlyAfterItsChildSAIsInstalled(t *testing.T) {
 	if runtime.GOOS == "windows" {

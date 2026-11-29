@@ -7,7 +7,7 @@ import type { ListFilter } from "./organizer";
 import { IconButton } from "../ui/IconButton";
 
 // KeyListToolbar は、鍵の一覧の節の見出しの右に置く、表示する種類の切り替えと検索欄である。
-// 狭い画面では、フォルダの選択と合わせて3つの欄が並ぶので、検索は虫眼鏡のボタンに畳み、押したら欄を開く。
+// 狭い画面では、フォルダの選択と合わせて3つの欄が並ぶので、検索は虫眼鏡のボタンに折りたたみ、押したら欄を開く。
 export function KeyListToolbar({
   listFilter,
   onListFilterChange,

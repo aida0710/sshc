@@ -27,7 +27,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
-  // vpnProfile は、この接続が通るVPN経路の名前である。空なら通らない。
+  // vpnProfile は、この接続が通るVPNルートの名前である。空なら通らない。
   vpnProfile: string;
   onOpenNavigation: (() => void) | undefined;
   // headerDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。

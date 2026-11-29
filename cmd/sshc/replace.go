@@ -21,20 +21,20 @@ import (
 // 走っている engine を止めてから起動する。
 //
 // どこで起動したか分からない engine を、止められる必要がある。tmux の中か、
-// 閉じた端末か、supervisor の下か。探して回るより、走っているものに頼む方が短い。
+// 閉じたターミナルか、supervisor の下か。探して回るより、走っているものに頼む方が短い。
 //
-// 暗黙に止めない。止めれば開いている端末も転送も落ち、Vault はロックされる。
-// 端末なら訊き、端末でなければ `--replace` を書いたユーザーにだけ従う。
+// 暗黙に止めない。止めれば開いているターミナルも転送も落ち、Vault はロックされる。
+// ターミナルなら訊き、ターミナルでなければ `--replace` を書いたユーザーにだけ従う。
 
 // engineReleaseTimeout は、頼んだ engine が席を空けるのを待つ上限である。
 //
-// engine 自身が engine lock を手放すまでの上限（VPN の経路を畳む時間を含む）から
-// 導く。あちらが畳むのに使ってよい時間より短く待てば、間に合ったはずのものを
+// engine 自身が engine lock を手放すまでの上限（VPN のルートを切断する時間を含む）から
+// 導く。あちらが停止に使ってよい時間より短く待てば、間に合ったはずのものを
 // 諦めることになる。
 const engineReleaseTimeout = app.MaxShutdownDuration + engineReleaseMargin
 
 // engineReleaseMargin は、engine の締切の外で掛かる時間への余裕である。頼みが
-// 届いてから畳み始めるまでの往復、強制で閉じたあとの締切の無い後始末（SFTP の
+// 届いてから停止を始めるまでの往復、強制で閉じたあとの締切の無い後始末（SFTP の
 // 接続を閉じる、Vault をロックする）、ロックが落ちるのを見に行く間隔がここに入る。
 // 測った値ではないので、どれもが遅れたときにも足りるよう、多めに取っている。
 const engineReleaseMargin = 10 * time.Second
@@ -95,10 +95,10 @@ func askToReplace(
 	return false, nil
 }
 
-// stopRunningEngine は、走っている engine に畳んで終わるよう頼み、席が空くのを待つ。
+// stopRunningEngine は、走っている engine に停止するよう頼み、席が空くのを待つ。
 //
-// 頼むのであって、殺すのではない。開いている端末も転送も vault も、engine
-// 自身にしか畳めない。
+// 頼むのであって、殺すのではない。開いているターミナルも転送も vault も、engine
+// 自身にしか後始末できない。
 func stopRunningEngine(
 	ctx context.Context, stateDir string, found handoff.Handoff, client *http.Client,
 	acquire func(string) (func() error, error),
@@ -116,7 +116,7 @@ func stopRunningEngine(
 		return err
 	}
 
-	// 席が空くまで待つ。頼んだ直後に自分が握りにいくと、まだ畳んでいる
+	// 席が空くまで待つ。頼んだ直後に自分が握りにいくと、まだ停止の途中にある
 	// 相手からロックを奪えず、理由の分からない失敗になる。
 	timeout := time.NewTimer(engineReleaseTimeout)
 	defer timeout.Stop()

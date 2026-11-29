@@ -12,11 +12,11 @@ import (
 	"sshc/internal/terminal"
 )
 
-// Attach は、このプロセスの端末を SSH のセッションへ繋ぐ。
+// Attach は、このプロセスのターミナルを SSH のセッションへつなぐ。
 //
 // 戻るのはセッションが終わったときで、返すのはリモートの終了コードである。
 //
-// 端末の状態は必ず元に戻す。戻さないと、このコマンドが終わったあとの
+// ターミナルの状態は必ず元に戻す。戻さないと、このコマンドが終わったあとの
 // シェルがエコーも改行も失ったままになる。だから復元は defer に置く。
 // 途中でどう抜けても通る道に置くしかない。
 func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.Writer) (int, error) {
@@ -70,7 +70,7 @@ func Attach(ctx context.Context, process terminal.Process, in *os.File, out io.W
 	return info.Code, nil
 }
 
-// watchResize は、端末の大きさが変わるたびにそれを送り直す。
+// watchResize は、ターミナルの大きさが変わるたびにそれを送り直す。
 //
 // SIGWINCH を見ないと、ウィンドウを広げた瞬間から向こうのプログラムが
 // 古い寸法で描き続ける。

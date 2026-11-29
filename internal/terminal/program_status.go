@@ -70,7 +70,7 @@ const (
 // すべて扱うという意味である。報告から来たものは何も含まない。
 const programStatusAnswer = "\x1b]7501;?\x1b\\"
 
-// programStatusReport は、見張りが読んだ OSC 7501 のシーケンス1つである。
+// programStatusReport は、oscObserver が読んだ OSC 7501 のシーケンス1つである。
 type programStatusReport struct {
 	// query は、ターミナルがこの仕組みを知っているかを尋ねる（OSC 7501 ; ?）。
 	query bool

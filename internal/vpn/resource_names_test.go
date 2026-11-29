@@ -13,7 +13,7 @@ import (
 // dockerContainerName は、docker がコンテナ名として受け付ける形である。
 var dockerContainerName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]+$`)
 
-// 空白や日本語を含む名前でも、コンテナ名と経路の置き場所は docker とファイルシステムが
+// 空白や日本語を含む名前でも、コンテナ名とルートの置き場所は docker とファイルシステムが
 // そのまま受け付ける字だけになる。
 func TestANameWithSpacesAndJapaneseMakesUsableContainerAndDirectoryNames(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)
@@ -28,7 +28,7 @@ func TestANameWithSpacesAndJapaneseMakesUsableContainerAndDirectoryNames(t *test
 	}
 }
 
-// 大文字と小文字だけが違う名前の経路は、大文字と小文字を区別しないファイルシステム
+// 大文字と小文字だけが違う名前のルートは、大文字と小文字を区別しないファイルシステム
 // （macOS と Windows の既定）でも別の置き場所になる。
 func TestNamesDifferingOnlyInCaseGetSeparateRouteDirectories(t *testing.T) {
 	manager := New(t.TempDir(), 1000, nil)

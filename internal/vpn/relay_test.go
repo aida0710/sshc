@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// dialEngineRelay は、engine の中継へ繋ぎ、1行目に address を送って答えを読む。
+// dialEngineRelay は、engine の中継へ接続し、1行目に address を送って答えを読む。
 func dialEngineRelay(t *testing.T, relay *engineRelay, address string) (net.Conn, RelayReply) {
 	t.Helper()
 	client, err := net.Dial("unix", relay.path)
@@ -33,7 +33,7 @@ func dialEngineRelay(t *testing.T, relay *engineRelay, address string) (net.Conn
 	return client, reply
 }
 
-// engine の中継は、1行目の接続先へ繋ぎ、答えを返してから両方向へ運ぶ。
+// engine の中継は、1行目の接続先へ接続し、答えを返してから両方向へ運ぶ。
 func TestTheEngineRelayCarriesBytesToTheRequestedDestination(t *testing.T) {
 	route, routeSide := net.Pipe()
 	defer func() { _ = routeSide.Close() }()
@@ -70,7 +70,7 @@ func TestTheEngineRelayCarriesBytesToTheRequestedDestination(t *testing.T) {
 	}
 }
 
-// 接続先へ繋げなければ、理由の語を答えてから閉じる。待たせたままにしない。
+// 接続先へ接続できなければ、理由の語を答えてから閉じる。待たせたままにしない。
 func TestTheEngineRelayAnswersWhyItCouldNotReachTheDestination(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -105,7 +105,7 @@ func TestTheEngineRelayAnswersWhyItCouldNotReachTheDestination(t *testing.T) {
 	}
 }
 
-// 1行目が長すぎれば、繋ぎに行かずに閉じる。
+// 1行目が長すぎれば、接続しに行かずに閉じる。
 func TestTheEngineRelayRefusesAnOverlongRequest(t *testing.T) {
 	var dialed atomic.Bool
 	relay, err := openEngineRelay(filepath.Join(shortSocketDirectory(t), engineRelaySocketName),
@@ -128,14 +128,14 @@ func TestTheEngineRelayRefusesAnOverlongRequest(t *testing.T) {
 	if read, err := client.Read(make([]byte, 1)); read != 0 || err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("Read = %d, %v, want the connection closed", read, err)
 	}
-	// 受けた接続は、繋ぎに行く前に閉じられている。
+	// 受けた接続は、接続しに行く前に閉じられている。
 	_ = relay.close()
 	if dialed.Load() {
 		t.Fatal("dialed for an overlong request")
 	}
 }
 
-// halfClosingRoute は、engine の中継が数える接続の形（countedConnection）で返す経路と、
+// halfClosingRoute は、engine の中継が数える接続の形（countedConnection）で返すルートと、
 // その向こう側（コンテナの中継の代わり）である。
 func halfClosingRoute(t *testing.T) (relayDialer, <-chan *net.UnixConn) {
 	t.Helper()
@@ -208,7 +208,7 @@ func TestTheEngineRelayPassesTheEndOfInputBothWays(t *testing.T) {
 	}
 }
 
-// 繋いだまま1行目を送らない接続は、上限を過ぎたら閉じ、接続先へは繋ぎに行かない。
+// 接続したまま1行目を送らない接続は、上限を過ぎたら閉じ、接続先へは接続しに行かない。
 func TestTheEngineRelayClosesAConnectionThatNeverSendsTheFirstLine(t *testing.T) {
 	var dialed atomic.Bool
 	relay, err := openEngineRelay(filepath.Join(shortSocketDirectory(t), engineRelaySocketName),
@@ -235,7 +235,7 @@ func TestTheEngineRelayClosesAConnectionThatNeverSendsTheFirstLine(t *testing.T)
 	}
 }
 
-// 中継を閉じると、接続先へ繋ぎに行っている途中の接続も打ち切り、繋いだ側を待たせない。
+// 中継を閉じると、接続先へ接続しに行っている途中の接続も打ち切り、接続した側を待たせない。
 func TestClosingTheEngineRelayCancelsADialInProgress(t *testing.T) {
 	entered := make(chan struct{})
 	dialEnded := make(chan error, 1)
@@ -280,7 +280,7 @@ func TestClosingTheEngineRelayCancelsADialInProgress(t *testing.T) {
 	}
 }
 
-// ソケットのパスが長すぎる場所では、経路を起こす前に断る。
+// ソケットのパスが長すぎる場所では、ルートを起動する前に断る。
 func TestADeepWorkspaceIsRefusedBeforeTheRouteStarts(t *testing.T) {
 	deep := "/" + strings.Repeat("d", maxSocketPathLength)
 

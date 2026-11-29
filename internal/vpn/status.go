@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// 経路のいまの様子を読む。どれも経路を変えない。
+// ルートのいまの様子を読む。どれもルートを変えない。
 
 // Status は、プロファイルひとつの状態である。
 type Status struct {
@@ -14,27 +14,27 @@ type Status struct {
 	// Running は、コンテナが動いていることを表す。
 	Running bool
 	// RelaySocket は、engine が差し出している中継のソケットの場所である。
-	// 経路が使えるときだけ値がある。
+	// ルートが使えるときだけ値がある。
 	RelaySocket string
-	// Tunnel は、コンテナの中のトンネルの様子である。経路が無ければゼロ値。
+	// Tunnel は、コンテナの中のトンネルの様子である。ルートが無ければゼロ値。
 	Tunnel TunnelStatus
-	// Phase は、いま経路を用意している段階である。用意していなければ空。
+	// Phase は、いまルートを用意している段階である。用意していなければ空。
 	Phase StartPhase
-	// OpenConnections は、この経路を通っている接続（と、経路を待っている接続）の
-	// 数である。経路を止めると、これらの接続も切れる。
+	// OpenConnections は、このルートを通っている接続（と、ルートを待っている接続）の
+	// 数である。ルートを止めると、これらの接続も切れる。
 	OpenConnections int
 }
 
 // TunnelStatus は、コンテナの agent が書き出したトンネルの様子である。
 //
-// 秘密は含まない。含めてよいのは、画面へ出して困らないものだけである。
+// シークレットは含まない。含めてよいのは、画面へ出して困らないものだけである。
 type TunnelStatus struct {
 	// Interface は、トンネルの network interface の名前である。
 	Interface string `json:"interface"`
-	// Address は、トンネル側でこの端末が名乗っているアドレスである。L2TP では
+	// Address は、トンネル側で VPN のコンテナが使っているアドレスである。L2TP では
 	// 相手から受け取った値になる。
 	Address string `json:"address"`
-	// Since は、経路が用意できた時刻である。
+	// Since は、ルートが用意できた時刻である。
 	Since string `json:"since"`
 	// Backend は、そのとき使った方式である。
 	Backend string `json:"backend"`
@@ -55,11 +55,11 @@ func (manager *Manager) Status(ctx context.Context, profileName string) (Status,
 	return Status{Name: profileName, Phase: manager.state(profileName).currentPhase()}, nil
 }
 
-// Statuses は、この engine のコンテナを持つ経路と、用意の途中の経路の状態を、
+// Statuses は、この engine のコンテナを持つルートと、用意の途中のルートの状態を、
 // プロファイル名ごとに返す。
 //
 // docker から読んだ状態は routeReadingLifetime のあいだ使い回す。画面は開いている
-// あいだ一覧を読み直し、CLI も経路の段階を読みに来るので、読み取りのたびに docker を
+// あいだ一覧を読み直し、CLI もルートの段階を読みに来るので、読み取りのたびに docker を
 // 呼ぶと、その数だけ応答が遅れる。Docker が使えなければ、その理由を返す。
 func (manager *Manager) Statuses(ctx context.Context) (map[string]Status, error) {
 	reading, err := manager.readRoutes(ctx)
@@ -72,15 +72,15 @@ func (manager *Manager) Statuses(ctx context.Context) (map[string]Status, error)
 	return manager.composeStatuses(reading), nil
 }
 
-// KnownStatuses は、docker を待たずに分かる経路の状態を返す。known が false なら、
-// 経路の状態をまだ確かめていない。そのときは docker から読み始め、sshcエンジンが
-// 自分で起動・停止した経路の状態だけを返す。
+// KnownStatuses は、docker を待たずに分かるルートの状態を返す。known が false なら、
+// ルートの状態をまだ確かめていない。そのときは docker から読み始め、sshcエンジンが
+// 自分で起動・停止したルートの状態だけを返す。
 //
 // 画面を開いたときに、プロファイルの一覧を docker を待たずに見せるために使う。
 func (manager *Manager) KnownStatuses() (statuses map[string]Status, known bool, err error) {
 	reading, known := manager.knownRoutes()
 	if !known {
-		// since が 0 の読み取りは、sshcエンジンが一度でも起動・停止した経路を
+		// since が 0 の読み取りは、sshcエンジンが一度でも起動・停止したルートを
 		// すべて、docker より新しいものとして扱う。
 		return manager.composeStatuses(&routeReading{}), false, nil
 	}
@@ -91,7 +91,7 @@ func (manager *Manager) KnownStatuses() (statuses map[string]Status, known bool,
 }
 
 // composeStatuses は、docker から読んだ状態に、sshcエンジンがその後に起動・停止した
-// 経路と、用意の途中の経路を重ねる。
+// ルートと、用意の途中のルートを重ねる。
 func (manager *Manager) composeStatuses(reading *routeReading) map[string]Status {
 	statuses := map[string]Status{}
 	for name, running := range reading.containers {
@@ -123,7 +123,7 @@ func (manager *Manager) containerStatus(profileName string, running bool) Status
 		Name: profileName, Running: running, Phase: state.currentPhase(), OpenConnections: state.openConnections(),
 	}
 	// コンテナが終わっても、ホスト側にはソケットのファイルが残る。動いている
-	// コンテナと engine の中継が揃っているときだけ、使える経路として見せる。
+	// コンテナと engine の中継が揃っているときだけ、使えるルートとして見せる。
 	if running {
 		status.RelaySocket = state.relaySocket()
 	}
@@ -134,7 +134,7 @@ func (manager *Manager) containerStatus(profileName string, running bool) Status
 }
 
 // tunnelStatus は、agent が書き出した様子を読む。読めなければゼロ値を返す。
-// 状態が読めないことは失敗ではない。経路があることは中継のソケットが示している。
+// 状態が読めないことは失敗ではない。ルートがあることは中継のソケットが示している。
 func (manager *Manager) tunnelStatus(profileName string) TunnelStatus {
 	contents, err := manager.readRouteFile(profileName, statusFileName, maxStatusBytes)
 	if err != nil {
@@ -147,11 +147,11 @@ func (manager *Manager) tunnelStatus(profileName string) TunnelStatus {
 	return tunnel
 }
 
-// Logs は、この経路について sshcエンジンが行ったことの記録と、コンテナの直近の
-// ログを、秘密を伏せて返す。コンテナが無ければ、最後に用意できなかったときの
+// Logs は、このルートについて sshcエンジンが行ったことの記録と、コンテナの直近の
+// ログを、シークレットを伏せて返す。コンテナが無ければ、最後に用意できなかったときの
 // ログを返す。
 //
-// 繋がらないときに利用者が最初に見る場所である。docker を直接叩かせない。
+// 接続できないときに利用者が最初に見る場所である。docker を直接叩かせない。
 // Docker が使えないときも記録は返す。イメージの作成や docker の検出で失敗した
 // 理由は、記録にしか残っていない。
 func (manager *Manager) Logs(ctx context.Context, profileName string, secrets Secrets) (string, error) {

@@ -16,18 +16,18 @@ import (
 	"sshc/internal/testwait"
 )
 
-// terminalProcess は、本物の端末の向こうで走る sshc ひとつである。
+// terminalProcess は、本物のターミナルの向こうで走る sshc ひとつである。
 //
 // パイプで代用できない。vault の command はパスワードを求める前に
-// 「これは端末か」を訊き、端末でなければ断る。その拒否こそ確かめたいものの
-// ひとつなので、確かめる側は本物の端末を用意しなければならない。
+// 「これはターミナルか」を訊き、ターミナルでなければ断る。その拒否こそ確かめたいものの
+// ひとつなので、確かめる側は本物のターミナルを用意しなければならない。
 type terminalProcess struct {
 	command  *exec.Cmd
 	terminal *os.File
 	output   *lockedBuffer
 	exited   chan error
-	// drained は、端末から読み切ったことを表す。command.Wait() は待ってくれ
-	// ない。あちらが待つのは子だけで、こちらが端末から写している goroutine は
+	// drained は、ターミナルから読み切ったことを表す。command.Wait() は待ってくれ
+	// ない。あちらが待つのは子だけで、こちらがターミナルから写している goroutine は
 	// 別に走っている。子が終わった瞬間に output を読むと、速く終わった子ほど
 	// 空に見える。落ちるのは、正しく動いているものの方である。
 	drained chan struct{}
@@ -56,7 +56,7 @@ func startOnTerminal(t *testing.T, home string, args ...string) *terminalProcess
 	}
 	go func() {
 		defer close(process.drained)
-		// 端末が閉じると Read は EIO で終わる。読み続けるのは、書いた側が
+		// ターミナルが閉じると Read は EIO で終わる。読み続けるのは、書いた側が
 		// 埋まって止まらないためでもある。
 		_, _ = io.Copy(process.output, terminal)
 	}()
@@ -70,7 +70,7 @@ func startOnTerminal(t *testing.T, home string, args ...string) *terminalProcess
 	return process
 }
 
-// expect は、端末に指定の文字列が現れるまで待つ。
+// expect は、ターミナルに指定の文字列が現れるまで待つ。
 func (process *terminalProcess) expect(t *testing.T, want string, within time.Duration) {
 	t.Helper()
 	if !testwait.ReachedWithin(within, func() bool { return bytes.Contains([]byte(process.output.String()), []byte(want)) }) {
@@ -104,7 +104,7 @@ func (process *terminalProcess) wait(t *testing.T, within time.Duration) int {
 	}
 }
 
-// waitForOutput は、端末から読み切るのを短く待つ。読み切れなくても進む
+// waitForOutput は、ターミナルから読み切るのを短く待つ。読み切れなくても進む
 // そこで落とすと、確かめたいものではなく後片付けを検査することになる。
 func (process *terminalProcess) waitForOutput() {
 	select {

@@ -26,7 +26,7 @@ var (
 	ErrNotRegularFile = errors.New("path is not a regular file")
 )
 
-// FileSystem は、このパッケージがディスクに触れる唯一の経路。テストは
+// FileSystem は、このパッケージがディスクに触れる唯一の通り道。テストは
 // OSFileSystem を包み、任意の段階で失敗を注入する。
 type FileSystem interface {
 	// ReadFile は、シンボリックリンクをたどらずに通常ファイルを読む。
@@ -44,8 +44,8 @@ type FileSystem interface {
 	// StagedFileのPublishで決める。
 	//
 	// ほかの任意実装（WriteAtomicなど）と違い、必須のメソッドにしてある。任意実装に
-	// すると、実装しないFileSystemのために中身をメモリへ読む代わりの経路が要り、
-	// FileSystemを包む側が転送を忘れたとき、黙ってその経路へ落ちる。
+	// すると、実装しないFileSystemのために中身をメモリへ読む代わりの処理が要り、
+	// FileSystemを包む側が転送を忘れたとき、黙ってその処理へ落ちる。
 	StageFile(request StageRequest) (*StagedFile, error)
 	Rename(oldPath, newPath string) error
 	// MovePrivate はオブジェクトの同一性と非公開状態のセキュリティ規則を維持したまま、
@@ -300,7 +300,7 @@ func (OSFileSystem) SyncDir(path string) error { return syncDirectory(path) }
 func (OSFileSystem) EvalSymlinks(path string) (string, error) { return filepath.EvalSymlinks(path) }
 
 // WriteAtomicFile は同じディレクトリの非公開一時ファイルへ書き、1回のrenameで公開する。
-// 失敗経路では一時ファイルを除去し、公開後は親ディレクトリを同期する。
+// 失敗したときは一時ファイルを除去し、公開後は親ディレクトリを同期する。
 func WriteAtomicFile(fileSystem FileSystem, path, prefix string, permission fs.FileMode, contents []byte) error {
 	if writer, ok := fileSystem.(atomicFileWriter); ok {
 		return writer.WriteAtomic(path, prefix, permission, contents)

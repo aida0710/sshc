@@ -27,15 +27,15 @@ type vpnInvocation struct {
 	Alias string
 	// Rename は、新しいプロファイル名である。rename だけが使う。
 	Rename string
-	// Target は、繋ごうとしている相手（`host:port`）である。proxy だけが使う。
+	// Target は、接続しようとしている相手（`host:port`）である。proxy だけが使う。
 	Target string
 	JSON   bool
 	Yes    bool
 }
 
-// parseVPNInvocation は、VPN経路の操作を決める。
+// parseVPNInvocation は、VPNルートの操作を決める。
 //
-// 秘密を引数で受け取らない。追加は対話で no-echo に読む。
+// シークレットを引数で受け取らない。追加は対話で no-echo に読む。
 func parseVPNInvocation(args []string) (invocation, error) {
 	if helpRequested(args) {
 		return helpInvocation(canonicalCLICommand(cliCommandVpn)), nil

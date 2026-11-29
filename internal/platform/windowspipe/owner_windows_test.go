@@ -69,7 +69,7 @@ func TestPipesOwnedByAnotherUserOrAServiceAccountAreRefused(t *testing.T) {
 	}
 }
 
-// 自分が作った pipe は持ち主の確認を通り、そのまま繋がる。
+// 自分が作った pipe は持ち主の確認を通り、そのまま接続できる。
 func TestDialingAPipeThisUserCreatedPassesTheOwnerCheck(t *testing.T) {
 	server := newPipeServer(t)
 	accepting := server.accepting()
@@ -86,7 +86,7 @@ var (
 	impersonateNamedPipeClient = advapi32.NewProc("ImpersonateNamedPipeClient")
 )
 
-// pipe を作った側は、繋いできた利用者が誰かを確かめられるだけで、その利用者として
+// pipe を作った側は、接続してきた利用者が誰かを確かめられるだけで、その利用者として
 // 振る舞えない。振る舞えるなら、鍵を受け取る前に利用者のファイルを開ける。
 func TestThePipeServerCanOnlyIdentifyTheClient(t *testing.T) {
 	server := newPipeServer(t)

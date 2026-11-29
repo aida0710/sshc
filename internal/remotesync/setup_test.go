@@ -151,7 +151,7 @@ func TestSettingUpAnEmptyTargetSendsNoFilesAndIsNotASync(t *testing.T) {
 	}
 }
 
-// 最初の同期の前にキーを置き換えたら、設定で置いたスナップショットも新しいキーで封じ直す。
+// 最初の同期の前にキーを置き換えたら、設定で置いたスナップショットも新しいキーで暗号化し直す。
 // 古いキーのまま残すと、2台目は新しいキーで参加できず、1台目も自分の世代を開けない。
 func TestReplacingTheKeyBeforeTheFirstSyncResealsTheSetupSnapshot(t *testing.T) {
 	bucket := &fakeBucket{}
@@ -209,7 +209,7 @@ func TestTwoMachinesSettingUpOneEmptyTargetAtOnceKeepOneKey(t *testing.T) {
 }
 
 // 設定の保存に失敗したら、置いたスナップショットを消し、同期の記録も元に戻す。残すと、誰も
-// 知らないキーで封じた世代のせいで、次の設定でキーを求められてしまう。
+// 知らないキーで暗号化した世代のせいで、次の設定でキーを求められてしまう。
 func TestAFailedSaveRemovesTheSetupSnapshotAndKeepsTheOldRecord(t *testing.T) {
 	oldBucket := &fakeBucket{}
 	machine := newInstallation(t, oldBucket, map[string]string{"config": "Host machine\n"})

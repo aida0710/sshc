@@ -26,7 +26,7 @@ type LogRead struct {
 	Start, Next, End uint64
 	// ReachedCapacity は、出力が LogCapacity に達し、それより後は記録していないことを表す。
 	ReachedCapacity bool
-	// Output は、[Start, Next) を、端末の制御文字を除いた文にしたものである。
+	// Output は、[Start, Next) を、ターミナルの制御文字を除いた文にしたものである。
 	Output string
 }
 
@@ -60,7 +60,7 @@ func (service *Service) Log(cursor uint64, limit int) (LogRead, error) {
 	return LogRead{
 		JobID: job.ID, Start: cursor, Next: next, End: end,
 		ReachedCapacity: end >= LogCapacity,
-		// 先頭から decode するのは、cursor が端末の制御の途中に落ちても正しく読み飛ばすためである。
+		// 先頭から decode するのは、cursor がターミナルの制御の途中に落ちても正しく読み飛ばすためである。
 		// 出力は LogCapacity までなので、毎回先頭から読んでも小さい。
 		Output: terminal.PlainTextFrom(content[:next], int(cursor)),
 	}, nil

@@ -85,7 +85,7 @@ type Dependencies struct {
 	// Network は、このマシンの回線について OS が言うことである（Android）。nil なら OS は何も言わない。
 	Network *terminal.NetworkWatch
 	Environ func() []string
-	// DockerEnvironment は、VPN 経路の docker を探して起動する環境を返す。nil なら、
+	// DockerEnvironment は、VPN ルートの docker を探して起動する環境を返す。nil なら、
 	// Environ から求めたログインシェルの環境を使う。受け入れテストは docker の無い
 	// 環境を渡し、テストを動かすマシンの docker に触れない。
 	DockerEnvironment vpn.Environment
@@ -110,7 +110,7 @@ const DefaultShutdownTimeout = 4 * time.Second
 
 // MaxShutdownDuration は、停止を始めた engine が engine lock を手放すまでの上限である
 // （ShutdownTimeout が既定のとき）。ターミナルと HTTP を強制で閉じるまでの
-// DefaultShutdownTimeout のあとに、VPN の経路を畳む vpnStopTimeout が続く。
+// DefaultShutdownTimeout のあとに、VPN のルートを停止する vpnStopTimeout が続く。
 // engine の外で終わりを待つ側（sshc engine --replace）は、待ち時間をここから導く。
 const MaxShutdownDuration = DefaultShutdownTimeout + vpnStopTimeout
 
@@ -143,7 +143,7 @@ func buildKeyService(workspace *storage.Workspace, dependencies Dependencies, co
 }
 
 // Build は、Run と同じ組み立てを通った HTTP サーバーと bootstrap を返す。
-// Serve も、VPN の経路の監視と自動同期の開始も、停止の後始末もしない。
+// Serve も、VPN のルートの監視と自動同期の開始も、停止の後始末もしない。
 //
 // 製品は Run を使い、これを呼ばない。受け入れテスト（internal/acceptance）が、
 // 製品と同じ配線のサーバーを自分で Serve して要求を送るための入口である。
@@ -333,8 +333,8 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 	// handoff を書けないことは致命である。書けなかった常駐は `sshc ssh <alias>` から
 	// 見えないまま動き続け、2 台目の engine が同じ handoff を書きに来る。
 	// 書き込みは rename のあとのディレクトリの同期で失敗しうるので、公開されたかは
-	// 不定である。どの失敗のあとでも自分の秘密で Remove を試みる。置き換わって
-	// いなければ、または別の秘密の handoff があれば、Remove は何も消さない。
+	// 不定である。どの失敗のあとでも自分のシークレットで Remove を試みる。置き換わって
+	// いなければ、または別のシークレットの handoff があれば、Remove は何も消さない。
 	stateDir := services.workspace.StateDir()
 	if err := handoff.Write(stateDir, document); err != nil {
 		if removeErr := handoff.Remove(stateDir, document.Secret); removeErr != nil {
@@ -391,8 +391,8 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 		return err
 	}
 
-	// 経路の監視は HTTP を受け付ける前に始める。前回の engine のコンテナを回収し
-	// 終えるまで経路の起動を待たせる予告を、最初の要求より先に済ませるためである。
+	// ルートの監視は HTTP を受け付ける前に始める。前回の engine のコンテナを回収し
+	// 終えるまでルートの起動を待たせる予告を、最初の要求より先に済ませるためである。
 	built.startVPNSupervisor(asked, dependencies.Logger)
 
 	serveErrors := make(chan error, 1)
@@ -407,7 +407,7 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 		go func() { defer close(built.releaseDone); dependencies.Updates.Run(watching) }()
 	}
 
-	// すべての経路で HTTP サーバーの停止完了を待つ。
+	// どの終わり方でも HTTP サーバーの停止完了を待つ。
 	stop := func(reason error) error {
 		unwound := built.unwind(dependencies)
 		return errors.Join(reason, unwound, <-serveErrors)
@@ -546,10 +546,10 @@ func (r runtime) unwind(dependencies Dependencies) error {
 	if r.remoteEngines != nil {
 		r.remoteEngines.Close()
 	}
-	// 経路は engine のものである。engine が終わったあとも動いているコンテナは、
+	// ルートは engine のものである。engine が終わったあとも動いているコンテナは、
 	// 誰も面倒を見ないまま残り、次の起動で回収されるまでトンネルを張り続ける。
 	if r.vpn != nil {
-		// 監視を先に止める。止める前に終わりを待つと、engine を畳む側と
+		// 監視を先に止める。止める前に終わりを待つと、engine を停止する側と
 		// 待たれる側が互いを待つ。
 		if r.vpnCancel != nil {
 			r.vpnCancel()
@@ -557,7 +557,7 @@ func (r runtime) unwind(dependencies Dependencies) error {
 		if r.vpnDone != nil {
 			<-r.vpnDone
 		}
-		// 用意の途中の経路を打ち切る。打ち切らないと、StopAll がその起動を
+		// 用意の途中のルートを打ち切る。打ち切らないと、StopAll がその起動を
 		// 分単位で待つ。
 		r.vpn.Close()
 		stopping, cancel := context.WithTimeout(context.Background(), vpnStopTimeout)
@@ -570,7 +570,7 @@ func (r runtime) unwind(dependencies Dependencies) error {
 	return errors.Join(joined...)
 }
 
-// startVPNSupervisor は、経路の寿命を見る仕事を engine の寿命に結び付ける。
+// startVPNSupervisor は、ルートの寿命を見る仕事を engine の寿命に結び付ける。
 func (r *runtime) startVPNSupervisor(parent context.Context, logger *slog.Logger) {
 	if r.vpn == nil {
 		return

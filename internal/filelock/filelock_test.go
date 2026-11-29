@@ -217,8 +217,8 @@ func TestTryAcquireRefusesASecondHolderInTheSameProcess(t *testing.T) {
 	}
 }
 
-// Release は Task 5 の終了経路から呼ばれる。そこでは同じ release が失敗経路と
-// 正常経路の両方に現れうるので、二度呼ばれても同じ結果を返さなければならない。
+// Release は Task 5 の終了の処理から呼ばれる。そこでは同じ release が失敗時の処理と
+// 正常時の処理の両方に現れうるので、二度呼ばれても同じ結果を返さなければならない。
 func TestReleaseIsIdempotentAndSafeToCallConcurrently(t *testing.T) {
 	path := lockPath(t)
 	release, err := TryAcquire(path)

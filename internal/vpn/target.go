@@ -15,16 +15,16 @@ import (
 	"sshc/internal/connectionlog"
 )
 
-// 経路の先の接続先へ、接続1本ぶんの中継を開く。
+// ルートの先の接続先へ、接続1本ぶんの中継を開く。
 //
 // engine はコンテナの中の connect を docker exec -i で起動し、その標準入出力を
 // 接続として使う。コンテナの中で作ったソケットをホストと共有する方法は、Docker
 // Desktop（macOS、Windows）ではホストから開けないので使わない。
 
-// ErrTargetFailed は、経路はあるが、接続先へ繋げなかったことを表す。
+// ErrTargetFailed は、ルートはあるが、接続先へ接続できなかったことを表す。
 var ErrTargetFailed = errors.New("the vpn route could not reach the destination")
 
-// TargetFailure は、接続先へ繋げなかったことと、その理由である。
+// TargetFailure は、接続先へ接続できなかったことと、その理由である。
 //
 // errors.Is(err, ErrTargetFailed) でも見分けられる。
 type TargetFailure struct {
@@ -43,33 +43,33 @@ func (failure *TargetFailure) Unwrap() error { return ErrTargetFailed }
 const (
 	// connectPath は、コンテナの中の中継の場所である（container/Dockerfile）。
 	connectPath = "/usr/local/lib/sshc-vpn/connect"
-	// targetConnectTimeout は、接続先へ繋がるまで待つ上限である。connect が自分で諦める
+	// targetConnectTimeout は、接続先へ接続できるまで待つ上限である。connect が自分で諦める
 	// 長さ（connect.sh の、鍵を待つ route_lock_seconds、名前解決の
 	// resolve_timeout_seconds、socat の connect_timeout_seconds の合計）に
 	// connectStartAllowance を足した長さより長くし、理由を読めるようにする。
 	targetConnectTimeout = 30 * time.Second
 	// connectStartAllowance は、connect が待つ上限の外でかかる長さの見込みである。
 	// targetConnectTimeout は docker exec で connect を起動する前から数え、Docker Desktop
-	// では exec の起動だけで1秒近くかかる。connect が経路とパケットフィルタを足す時間も
+	// では exec の起動だけで1秒近くかかる。connect がルートとパケットフィルタを足す時間も
 	// 上限の外にある。
 	connectStartAllowance = 3 * time.Second
 
-	// connectFailurePrefix は、connect が繋げなかった理由を書く行の始まりである。
+	// connectFailurePrefix は、connect が接続できなかった理由を書く行の始まりである。
 	connectFailurePrefix = "sshc-vpn-failure: "
 	// connectNotePrefix は、connect が行ったことを書く行の始まりである。
 	connectNotePrefix = "sshc-vpn-note: "
 	// maxConnectLines は、connect の標準エラーを接続ログへ写すために覚える行数の上限である。
 	maxConnectLines = 40
-	// connectStartedMark は、socat が接続先へ繋がり、中継を始めたときに書く文である。
+	// connectStartedMark は、socat が接続先へ接続し、中継を始めたときに書く文である。
 	// イメージのパッケージは固定してあるので、socat のバージョンとこの文も変わらない。
 	connectStartedMark = "starting data transfer loop"
 	// maxConnectLineBytes は、connect の標準エラーの1行を覚える上限である。
 	maxConnectLineBytes = 4 << 10
 )
 
-// connectTarget は、動いている経路の中から、destination への接続を1本開く。
+// connectTarget は、動いているルートの中から、destination への接続を1本開く。
 //
-// 返すのは、接続先へ繋がったあとの接続である。繋げなかったときは、connect が
+// 返すのは、接続先へ接続できたあとの接続である。接続できなかったときは、connect が
 // 書いた理由を TargetFailure で返す。
 func (manager *Manager) connectTarget(ctx context.Context, profileName string, destination Endpoint) (net.Conn, error) {
 	watch := newConnectWatch()
@@ -82,7 +82,7 @@ func (manager *Manager) connectTarget(ctx context.Context, profileName string, d
 	}
 	timer := time.NewTimer(targetConnectTimeout)
 	defer timer.Stop()
-	// connect が書いた行を接続ログへ写す。繋がった場合も、繋げなかった場合も写す。
+	// connect が書いた行を接続ログへ写す。接続できた場合も、接続できなかった場合も写す。
 	defer watch.describe(ctx)
 	refuse := func(reason FailureReason) error {
 		_ = connection.Close()
@@ -101,10 +101,10 @@ func (manager *Manager) connectTarget(ctx context.Context, profileName string, d
 	}
 }
 
-// connectWatch は、connect の標準エラーを1行ずつ読み、接続先へ繋がったか、
-// 繋げなかった理由を覚える。
+// connectWatch は、connect の標準エラーを1行ずつ読み、接続先へ接続できたか、
+// 接続できなかった理由を覚える。
 type connectWatch struct {
-	// started は、接続先へ繋がって中継が始まると閉じる。
+	// started は、接続先へ接続して中継が始まると閉じる。
 	started     chan struct{}
 	startedOnce sync.Once
 
@@ -178,7 +178,7 @@ func withoutSocatTimestamp(line string) string {
 	return socatTimestamp.ReplaceAllString(line, "")
 }
 
-// failureReason は、connect が終わったあとで、繋げなかった理由を返す。
+// failureReason は、connect が終わったあとで、接続できなかった理由を返す。
 func (watch *connectWatch) failureReason() FailureReason {
 	watch.mutex.Lock()
 	defer watch.mutex.Unlock()
@@ -186,7 +186,7 @@ func (watch *connectWatch) failureReason() FailureReason {
 	case watch.failure != "":
 		return watch.failure
 	case watch.spoke:
-		// connect は接続先へ繋ぎに行き、socat が諦めた（拒否、無応答、経路なし）。
+		// connect は接続先へ接続しに行き、socat が諦めた（拒否、無応答、ルートなし）。
 		return FailureTargetUnreachable
 	default:
 		return FailureTunnelLost
@@ -202,7 +202,7 @@ func appendBounded(lines []string, line string) []string {
 }
 
 // describe は、connect が行ったことを debug2 に、socat と docker の出力を debug3 に
-// 写す。繋げなかったときは、出力も debug2 に写す（原因はたいていそこにある）。
+// 写す。接続できなかったときは、出力も debug2 に写す（原因はたいていそこにある）。
 func (watch *connectWatch) describe(ctx context.Context) {
 	watch.mutex.Lock()
 	notes := append([]string(nil), watch.notes...)

@@ -98,7 +98,7 @@ func TestTheDetectedOSOfAConnectionThroughAVPNIsKept(t *testing.T) {
 	}
 }
 
-// VPN プロファイルの名前を変えても経路は変わらないので、検出した OS は次に接続するのを
+// VPN プロファイルの名前を変えてもルートは変わらないので、検出した OS は次に接続するのを
 // 待たずに一覧に残る。
 func TestRenamingTheVPNProfileKeepsTheDetectedOS(t *testing.T) {
 	service := serviceWithOSDetectedThroughLab(t)
@@ -112,7 +112,7 @@ func TestRenamingTheVPNProfileKeepsTheDetectedOS(t *testing.T) {
 }
 
 // VPN プロファイルを付け替えて停止中になったパスワードと TOTP は、基本設定の保存で
-// 経路を確認し直すと、付け替えた先のプロファイルを通る接続で使える。
+// ルートを確認し直すと、付け替えた先のプロファイルを通る接続で使える。
 func TestConfirmingTheRouteRebindsSavedCredentialsToTheNewVPNProfile(t *testing.T) {
 	const config = "Host edge\n\tHostName 10.9.9.1\n\tUser deploy\n"
 	harness := newConnectionUpdateHarness(t, config)

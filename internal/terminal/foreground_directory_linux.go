@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// ForegroundDirectory は、擬似端末の前面のプロセスグループの作業ディレクトリを返す。
+// ForegroundDirectory は、PTY の前面のプロセスグループの作業ディレクトリを返す。
 // シェルが Claude Code などを動かしているあいだは、そのプログラムのものになる。
 func (p *unixProcess) ForegroundDirectory() (string, error) {
 	group, err := p.foregroundGroup()

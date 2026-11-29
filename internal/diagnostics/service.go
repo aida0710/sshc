@@ -32,7 +32,7 @@ type ConfigReport struct {
 	Diagnostics []config.Diagnostic
 }
 
-// Inspection は、実効設定の出所、評価を拒否した理由、ジャンプ経路を保持する。
+// Inspection は、実効設定の出所、評価を拒否した理由、踏み台のルートを保持する。
 // SSH の実行結果は含まない。
 type Inspection struct {
 	Alias             string
@@ -212,7 +212,7 @@ var ErrUnsafeDestination = errors.New("the destination is not safe to dial")
 //
 // VPN プロファイルを付けた接続ではダイヤルしない。VPN の中でしか引けない名前を
 // このマシンの DNS へ問い合わせ、VPN の中にしか無いアドレスへこのマシンの回線で
-// 繋ぐことになり、結果が実際の接続経路と関係しないからである。
+// 接続することになり、結果が実際の接続のルートと関係しないからである。
 func (s *Service) Reach(ctx context.Context, alias string) (ReachabilityResult, error) {
 	hostname, port, err := s.Destination(alias)
 	if errors.Is(err, ErrUnresolvedDestination) {

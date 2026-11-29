@@ -8,7 +8,7 @@ import (
 	"sshc/internal/filelock"
 )
 
-// errEngineRunning は、エンジンを起動する資格を既に別のプロセスが握っていることを言う。
+// errEngineRunning は、エンジンを起動するためのロックを既に別のプロセスが握っていることを言う。
 //
 // 呼び出し側（runEngineWithDependencies）は、これを受けると走っている engine を
 // 置き換えるかを決める（replaceRunningEngine）。置き換えないなら exit 1 で終わる。

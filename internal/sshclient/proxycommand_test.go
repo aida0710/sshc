@@ -19,7 +19,7 @@ import (
 
 // relayTo は、この検査バイナリを ProxyCommand として起動したときの行き先である。
 //
-// 中継のために別のプログラムを持ち込まない。`nc` がある機械と無い機械が
+// 中継のために別のプログラムを持ち込まない。`nc` があるマシンと無いマシンが
 // あり、Windows にはそもそも無い。os/exec 自身の検査が使っているのと同じ手で、
 // この検査バイナリを自分で起動する。
 var relayTo = flag.String("sshc.relay", "", "ProxyCommand として起きたとき、ここへ中継する")
@@ -61,8 +61,8 @@ func relayCommand(t *testing.T, address string) string {
 
 // closedPort は、誰も待ち受けていないポートを返す。
 //
-// ここが要である。target の宛先をここに向けておけば、TCP で繋ぎに行った
-// 瞬間に失敗する。繋がったなら、通ったのは ProxyCommand である。
+// ここが要である。target の宛先をここに向けておけば、TCP で接続しに行った
+// 瞬間に失敗する。接続できたなら、通ったのは ProxyCommand である。
 func closedPort(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -122,7 +122,7 @@ func TestAConnectionGoesThroughItsProxyCommand(t *testing.T) {
 
 // 暗黙に起動しない。既定が無言であることの、ただ一つの例外である。
 //
-// 何が走るかを知らないまま走ることが無いようにするためであり、繋がるまで
+// 何が走るかを知らないまま走ることが無いようにするためであり、接続できるまで
 // 数秒かかる理由もそこにある。
 func TestTheProxyCommandIsAnnouncedEvenWhenQuiet(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -155,7 +155,7 @@ func TestTheProxyCommandIsAnnouncedEvenWhenQuiet(t *testing.T) {
 	readUntil(t, process, "ProxyCommandを実行します")
 }
 
-// 繋がらなかった理由は、たいていプログラムの標準エラーにしかない。
+// 接続できなかった理由は、たいていプログラムの標準エラーにしかない。
 //
 // `ssh -W` は "Connection refused" をそこへ書く。ハンドシェイクの失敗としてだけ見せると、
 // 読むユーザーには何が起きたのか分からない。

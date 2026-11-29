@@ -1,4 +1,4 @@
-// Package terminal は、このアプリケーション自身の中で開かれる端末セッションを持つ。
+// Package terminal は、このアプリケーション自身の中で開かれるターミナルのセッションを持つ。
 package terminal
 
 import (
@@ -67,15 +67,15 @@ type ForwardController interface {
 	StopForward(id string) error
 }
 
-// DirectoryReporter は、端末でいま前面にいるプログラムの作業ディレクトリを答える
+// DirectoryReporter は、ターミナルでいま前面にいるプログラムの作業ディレクトリを答える
 // Process である。プログラムが出力した相対パスは、このディレクトリから見たもので
-// ある。答えられるのは Linux の擬似端末だけで、SSH の接続先のものは分からない。
+// ある。答えられるのは Linux の PTY だけで、SSH の接続先のものは分からない。
 type DirectoryReporter interface {
 	ForegroundDirectory() (string, error)
 }
 
-// ForegroundReporter は、シェルが端末の前面で動かしているプログラムを答える Process
-// である。答えられるのは Linux と macOS の擬似端末だけで、SSH の接続先で何が動いて
+// ForegroundReporter は、シェルがターミナルの前面で動かしているプログラムを答える Process
+// である。答えられるのは Linux と macOS の PTY だけで、SSH の接続先で何が動いて
 // いるかは分からない。
 type ForegroundReporter interface {
 	// ForegroundProgram は、前面のプログラムを返す。シェル自身が前面にいるときと、
@@ -235,7 +235,7 @@ func DefaultSize() Size {
 	return Size{Cols: 80, Rows: 24}
 }
 
-// 端末の大きさの上限。ブラウザが送ってくる値であり、TIOCSWINSZ へそのまま渡る。
+// ターミナルの大きさの上限。ブラウザが送ってくる値であり、TIOCSWINSZ へそのまま渡る。
 const (
 	MaxCols = 1000
 	MaxRows = 1000
@@ -252,7 +252,7 @@ type ExitInfo struct {
 	Signal string
 	At     time.Time
 	// TransportLost は、シェルが終わったのではなく、その下の輸送（SSH の接続）が
-	// 落ちたことを表す。自動再接続はこれを見て繋ぎ直す。終了コードの値には
+	// 落ちたことを表す。自動再接続はこれを見て接続し直す。終了コードの値には
 	// この意味を載せない。
 	TransportLost bool
 	// TransportLossReason は、輸送が落ちた理由の元の文である。`sshc ssh` が出す。画面の

@@ -71,7 +71,7 @@ func (m *Manager) pendingItem(record journalRecord) Pending {
 	// その記録に対しては引き続き同じ理由で拒否する。
 	unresolved := reconcileErr != nil
 	// 一覧は何も書き換えない。ここは呼び出し側が変更用の錠を持たずに
-	// 呼ぶ経路であり、走っている最中のトランザクションの記録もそのまま読む。
+	// 呼ぶ処理であり、走っている最中のトランザクションの記録もそのまま読む。
 	// 数え直した結果は報告に使うだけで、永続化するのは Complete と Rollback が
 	// 通る loadPending だけである。
 	item := Pending{
@@ -182,7 +182,7 @@ func (m *Manager) rollback(identifier string) ([]string, error) {
 	return record.touchedPaths(), m.rollbackRecord(record, journalPath)
 }
 
-// rollbackRecord は CommitAtomic でも使用する。この経路では、対象の rename 後に
+// rollbackRecord は CommitAtomic でも使用する。その場合は、対象の rename 後に
 // SyncDir または journal の再書き込みが失敗し、メモリ上の記録が最新の永続記録より
 // 先へ進む場合がある。そのため実行中プロセスが適用した操作はこの記録を基準にする。
 func (m *Manager) rollbackRecord(record *journalRecord, journalPath string) error {
@@ -202,8 +202,8 @@ func (m *Manager) rollbackRecord(record *journalRecord, journalPath string) erro
 }
 
 // previousReader は、record の控え（置き換えや削除の前の内容）を読む関数を返す。
-// バックアップを捨てる記録（マスターパスワード変更）は、以前の内容を封じずに
-// そのまま控えている。ReadBackup は封じた控えを開くので、そこでは使わない。
+// バックアップを捨てる記録（マスターパスワード変更）は、以前の内容を暗号化せずに
+// そのまま控えている。ReadBackup は暗号化した控えを開くので、そこでは使わない。
 func (m *Manager) previousReader(record *journalRecord) func(path string) ([]byte, error) {
 	if record.DiscardBackups {
 		return m.workspace.ReadTransactionFile

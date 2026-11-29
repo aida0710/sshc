@@ -140,7 +140,7 @@ func (s *Service) stateChange(next state) (storage.Change, error) {
 		Path:         s.statePath(),
 		Contents:     body,
 		Precondition: precondition,
-		// state はシークレットを含む文書の digest を鍵付きでしか持たず、秘密を照合
+		// state はシークレットを含む文書の digest を鍵付きでしか持たず、シークレットを照合
 		// できる値を含まない。このアプリケーション自身のファイルであり、同期のたびにその
 		// 世代が増えるのは、バックアップディレクトリの中の雑音でしかない。
 		SkipBackup: true,

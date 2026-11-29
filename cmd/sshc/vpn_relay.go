@@ -15,16 +15,16 @@ import (
 	"sshc/internal/vpn"
 )
 
-// VPN 経路の中継へ繋ぐ。`sshc ssh <alias>` と、ホストの ssh が ProxyCommand として
+// VPN ルートの中継へ接続する。`sshc ssh <alias>` と、ホストの ssh が ProxyCommand として
 // 使う `sshc vpn proxy` が使う。
 
-// errVPNRelayMissing は、engine が経路を差し出さなかったことを表す。
+// errVPNRelayMissing は、engine がルートを差し出さなかったことを表す。
 var errVPNRelayMissing = errors.New("the engine did not open a relay for that VPN profile")
 
-// vpnRouteThroughEngine は、engine に経路を起こさせ、その中継から接続先へ繋ぐ。
+// vpnRouteThroughEngine は、engine にルートを起動させ、その中継から接続先へ接続する。
 //
-// CLI は秘密を持たない。コンテナも Vault も engine が持ち、こちらは利用者だけが
-// 開けるソケットへ繋ぐだけである。
+// CLI はシークレットを持たない。コンテナも Vault も engine が持ち、こちらは利用者だけが
+// 開けるソケットへ接続するだけである。
 func vpnRouteThroughEngine(stateDir string, client *http.Client) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, profile, address string) (net.Conn, error) {
 		connection, err := dialVPNRelay(ctx, stateDir, client, vpnRelayRequest{profile: profile, address: address})
@@ -50,13 +50,13 @@ type engineRecordRequest struct {
 	profile  string
 }
 
-// copyEngineRecord は、VPN 経路について sshcエンジンが行ったことの記録と、コンテナの
+// copyEngineRecord は、VPN ルートについて sshcエンジンが行ったことの記録と、コンテナの
 // ログを、CLI の接続ログへ写す。
 //
-// CLI の接続では、経路の準備（docker、イメージ、コンテナ）は sshcエンジンの中で
+// CLI の接続では、ルートの準備（docker、イメージ、コンテナ）は sshcエンジンの中で
 // 行われ、CLI の接続ログには何も出ない。失敗したときは debug2 から、成功した
 // ときは debug3 から写す。記録を読めなくても、接続の成否は変えない。記録には、
-// 経路を用意できなかったときのコンテナのログを残したことだけが書かれ、行はコンテナの
+// ルートを用意できなかったときのコンテナのログを残したことだけが書かれ、行はコンテナの
 // ログの側にあるので、両方を写す。
 func copyEngineRecord(ctx context.Context, request engineRecordRequest, level connectionlog.Level) {
 	if !connectionlog.Enabled(ctx, level) {
@@ -124,17 +124,17 @@ func lastLines(lines []string, limit int) []string {
 	return lines
 }
 
-// vpnRelayRequest は、engine の中継へ頼む経路と接続先である。
+// vpnRelayRequest は、engine の中継へ頼むルートと接続先である。
 type vpnRelayRequest struct {
 	profile string
 	// address は、接続先（`host:port`）である。
 	address string
 }
 
-// dialVPNRelay は、名前の付いた経路を起こし、その中継から接続先へ繋ぐ。
+// dialVPNRelay は、名前の付いたルートを起動し、その中継から接続先へ接続する。
 //
-// 中継へは1行目に接続先を送り、engine が繋げたと答えてから、バイト列を運ぶ。
-// 繋げなかったときは、engine が答えた理由を engineProblem として返す。
+// 中継へは1行目に接続先を送り、engine が接続できたと答えてから、バイト列を運ぶ。
+// 接続できなかったときは、engine が答えた理由を engineProblem として返す。
 func dialVPNRelay(ctx context.Context, stateDir string, client *http.Client, request vpnRelayRequest) (net.Conn, error) {
 	relaySocket, err := startVPNRoute(ctx, stateDir, client, request.profile)
 	if err != nil {
@@ -156,14 +156,14 @@ func dialVPNRelay(ctx context.Context, stateDir string, client *http.Client, req
 	return connection, nil
 }
 
-// startVPNRoute は、engine に経路を起こさせ、その中継のソケットの場所を返す。
+// startVPNRoute は、engine にルートを起動させ、その中継のソケットの場所を返す。
 func startVPNRoute(ctx context.Context, stateDir string, client *http.Client, profile string) (string, error) {
 	engine, err := openEngineAPI(ctx, stateDir, client)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = engine.Close() }()
-	// 経路を起こし終えるまで、初回はイメージの作成で数分かかる。待つあいだ、
+	// ルートを起動し終えるまで、初回はイメージの作成で数分かかる。待つあいだ、
 	// 時間のかかる段階に入ったことを知らせる。
 	watching, stopWatching := context.WithCancel(ctx)
 	watched := make(chan struct{})
@@ -201,7 +201,7 @@ func askVPNRelay(ctx context.Context, connection net.Conn, address string) (vpn.
 	return reply, err
 }
 
-// runVPNProxy は、標準入出力をその経路の中継へ繋ぐ。
+// runVPNProxy は、標準入出力をそのルートの中継へつなぐ。
 //
 // ホストの ssh・scp・git が ProxyCommand として使うための口である。SSH の
 // ハンドシェイクも鍵もそれらの側にあり、こちらが運ぶのはバイト列だけである。

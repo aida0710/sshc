@@ -18,7 +18,7 @@ import (
 
 // maxForwardedBody は、本文を溜めて取り次ぐ要求の本文の上限である。このマシンの入口の共通の上限と同じにする。
 // 小さいと、このマシンでは受ける本文（大きい SSH の設定の保存など）が、リモートセッションでだけ断られる。
-// これより大きい本文を受ける操作は、溜めずに流す（ForwardFileAPI）。本文は、資格を受け取り直して一度だけ
+// これより大きい本文を受ける操作は、溜めずに流す（ForwardFileAPI）。本文は、認証情報を受け取り直して一度だけ
 // 送り直すために読み切って持つ。
 const maxForwardedBody = handoff.MaxRequestBodyCeiling
 
@@ -31,16 +31,16 @@ const RemoteStreamPath = "/terminal/stream"
 const forwardedAnswerLimit = 20 * time.Second
 
 // slowForwardedAnswerLimit は、接続先のエンジンが、よそのマシンの答えを待ってから答える操作の上限である。
-// 認証の試し、ホスト鍵の読み取り、鍵の登録、VPN の経路の開始がそれで、一番長い VPN の承認待ち（2 分）が
+// 認証の試し、ホスト鍵の読み取り、鍵の登録、VPN のルートの開始がそれで、一番長い VPN の承認待ち（2 分）が
 // 収まる長さにする。forwardedAnswerLimit のままだと、接続先がまだ働いているうちに「届かない」と断り、
-// 資格を捨ててしまう。
+// 認証情報を捨ててしまう。
 const slowForwardedAnswerLimit = 3 * time.Minute
 
 // ErrRequestTooLarge は、取り次ぐ要求の本文が maxForwardedBody を超えたことを表す。
 var ErrRequestTooLarge = errors.New("the request body is too large to forward")
 
 // forwardedResponseHeaders は、接続先の答えのうち、ブラウザへそのまま渡すヘッダーである。cookie
-// （接続先の資格）やセキュリティのヘッダー（このマシンのエンジンが付ける）は渡さない。
+// （接続先の認証情報）やセキュリティのヘッダー（このマシンのエンジンが付ける）は渡さない。
 // Set-Cookie や Clear-Site-Data を渡すと、接続先がこのマシンの画面のセッションを上書き
 // したり消したりできる。Content-Type は、このマシンが1つに決めて書く（copyAnswerHeaders）。
 var forwardedResponseHeaders = []string{"Cache-Control"}
@@ -59,10 +59,10 @@ var forwardedUpgradeHeaders = []string{
 
 // ForwardAPI は、ブラウザの要求を、接続先のエンジンの remotePath（/api/v1/…）
 // へ取り次ぐ。ブラウザの cookie と CSRF のトークンはこのマシンのエンジンのもので、接続先へは
-// 送らない。代わりに、このマシンのエンジンが接続先から受け取った資格を付ける。
+// 送らない。代わりに、このマシンのエンジンが接続先から受け取った認証情報を付ける。
 //
-// 資格を用意できなかったときは、何も書かずにその理由を返す（呼び出し側が断りの形にする）。
-// 接続先が資格を断ったとき（資格が古くなった）は、受け取り直して一度だけ送り直す。
+// 認証情報を用意できなかったときは、何も書かずにその理由を返す（呼び出し側が断りの形にする）。
+// 接続先が認証情報を断ったとき（認証情報が古くなった）は、受け取り直して一度だけ送り直す。
 // 前のポートで接続先のエンジンが身元を示せないとき（起動し直してポートを移った）も、
 // handoff を読み直して一度だけ送り直す。
 func (m *Manager) ForwardAPI(w http.ResponseWriter, r *http.Request, alias, remotePath string) error {
@@ -148,8 +148,8 @@ const maxCalledAnswer = 1 << 20
 // ErrAnswerTooLarge は、接続先の答えが maxCalledAnswer を超えたことを表す。
 var ErrAnswerTooLarge = errors.New("the remote engine's answer is too large")
 
-// CallAPI は、call を接続先のエンジンへ送り、答えを返す。資格の扱いと送り直しは
-// ForwardAPI と同じである。接続先へ届かなかったときや、接続先が資格や Vault を
+// CallAPI は、call を接続先のエンジンへ送り、答えを返す。認証情報の扱いと送り直しは
+// ForwardAPI と同じである。接続先へ届かなかったときや、接続先が認証情報や Vault を
 // 断ったときは *RemoteRefusalError を返す。
 func (m *Manager) CallAPI(ctx context.Context, alias string, call APICall) (APIAnswer, error) {
 	engine, err := m.engine(alias)
@@ -173,7 +173,7 @@ func (m *Manager) CallAPI(ctx context.Context, alias string, call APICall) (APIA
 	return answer, readErr
 }
 
-// RemoteRefusalError は、接続先へ届かなかったこと、接続先のエンジンが資格や Vault を断ったこと、
+// RemoteRefusalError は、接続先へ届かなかったこと、接続先のエンジンが認証情報や Vault を断ったこと、
 // または接続先の答えをこのマシンが渡さないことを、このマシンの画面へ返す状態コードと語にしたものである。
 type RemoteRefusalError struct {
 	Status int
@@ -182,8 +182,8 @@ type RemoteRefusalError struct {
 
 func (e *RemoteRefusalError) Error() string { return "the remote engine refused: " + e.Code }
 
-// exchange は call を送り、答えを receive に渡す。receive は本文を閉じる。資格が古いか、
-// 前のポートに繋がらなかった1回目は、資格を受け取り直して一度だけ送り直す。
+// exchange は call を送り、答えを receive に渡す。receive は本文を閉じる。認証情報が古いか、
+// 前のポートに接続できなかった1回目は、認証情報を受け取り直して一度だけ送り直す。
 func (m *Manager) exchange(ctx context.Context, engine *remoteEngine, asked exchangeOf, receive func(*http.Response)) error {
 	for attempt := 0; ; attempt++ {
 		retry, err := m.exchangeOnce(ctx, engine, exchangeAttempt{call: asked.call, answerLimit: asked.answerLimit, first: attempt == 0}, receive)
@@ -216,7 +216,7 @@ func (m *Manager) exchangeOnce(ctx context.Context, engine *remoteEngine, attemp
 	defer stopWaiting()
 	response, err := session.client().Do(attempt.call.request(answerContext, session))
 	if err != nil && ctx.Err() == nil && errors.Is(answerContext.Err(), context.DeadlineExceeded) {
-		// 接続先が答えない。資格を捨て、SSH の接続も答えなければ捨てて、次の要求で繋ぎ直す。
+		// 接続先が答えない。認証情報を捨て、SSH の接続も答えなければ捨てて、次の要求で接続し直す。
 		engine.forget(session)
 		engine.link.resetIfSilent()
 		return false, &RemoteRefusalError{Status: http.StatusBadGateway, Code: "remote_engine_unreachable"}
@@ -248,7 +248,7 @@ func (m *Manager) exchangeOnce(ctx context.Context, engine *remoteEngine, attemp
 // maxRefusalBody は、接続先の断りの本文を読む上限である。断りは短い JSON だけである。
 const maxRefusalBody = 64 << 10
 
-// remoteRefusal は、接続先のエンジン自身の資格や Vault についての断りを、このマシンの
+// remoteRefusal は、接続先のエンジン自身の認証情報や Vault についての断りを、このマシンの
 // 画面が自分のものと取り違えない code に置き換える。置き換えないものは空を返し、本文は
 // 読まずに残す。
 //
@@ -306,7 +306,7 @@ var remoteRefusalCodes = map[string]string{
 	"cross_site_request": "remote_engine_refused",
 }
 
-// request は、call を接続先のエンジンへの要求にし、このマシンのエンジンが受け取った資格を付ける。
+// request は、call を接続先のエンジンへの要求にし、このマシンのエンジンが受け取った認証情報を付ける。
 func (call APICall) request(ctx context.Context, session *remoteSession) *http.Request {
 	target := url.URL{Scheme: "http", Host: loopbackHost(session.port), Path: call.Path, RawQuery: call.RawQuery}
 	request, _ := http.NewRequestWithContext(ctx, call.Method, target.String(), bytes.NewReader(call.Body))
@@ -321,7 +321,7 @@ func (call APICall) request(ctx context.Context, session *remoteSession) *http.R
 }
 
 // authorizeRemoteRequest は、接続先のエンジンの API への要求に、このマシンのエンジンが
-// 受け取った資格を付ける。
+// 受け取った認証情報を付ける。
 func authorizeRemoteRequest(request *http.Request, session *remoteSession) {
 	request.Header.Set("Accept", "application/json")
 	request.AddCookie(&http.Cookie{Name: handoff.SessionCookie, Value: session.cookie})
@@ -419,8 +419,8 @@ func (m *Manager) ForwardTerminalStream(w http.ResponseWriter, r *http.Request, 
 		Transport:      session.transport,
 		FlushInterval:  -1,
 		ErrorHandler: func(response http.ResponseWriter, _ *http.Request, err error) {
-			// チケットは前のエンジンが発行したものなので、ここでは送り直さない。資格だけを
-			// 捨て、画面が繋ぎ直すときに handoff を読み直す。
+			// チケットは前のエンジンが発行したものなので、ここでは送り直さない。認証情報だけを
+			// 捨て、画面が接続し直すときに handoff を読み直す。
 			if isDialFailure(err) {
 				engine.forget(session)
 			}

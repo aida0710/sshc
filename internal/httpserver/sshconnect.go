@@ -11,7 +11,7 @@ import (
 	"sshc/internal/vpnrefusal"
 )
 
-// problemVPNRouteDisconnected は、利用者が切断した VPN 経路のために、自動再接続を
+// problemVPNRouteDisconnected は、利用者が切断した VPN ルートのために、自動再接続を
 // 止めたことを表す語である。VPN の操作が断るときの語と同じ語を使う。
 const problemVPNRouteDisconnected = vpnrefusal.CodeRouteDisconnected
 
@@ -108,14 +108,14 @@ func connectProblem(err error) (string, bool) {
 	case errors.Is(err, sshclient.ErrVPNWithProxyCommand),
 		errors.Is(err, sshclient.ErrVPNThroughJump),
 		errors.Is(err, sshclient.ErrProxyCommandThroughJump):
-		// 経路の組み合わせが矛盾している。設定を直さない限り毎回同じ理由で断る。
+		// ルートの組み合わせが矛盾している。設定を直さない限り毎回同じ理由で断る。
 		return "route_misconfigured", true
 	}
-	// 利用者が切断した VPN 経路は、自動再接続では起動し直さない。
+	// 利用者が切断した VPN ルートは、自動再接続では起動し直さない。
 	if errors.Is(err, vpn.ErrRouteDisconnected) {
 		return problemVPNRouteDisconnected, true
 	}
-	// VPN の経路を用意できない理由のうち、設定を直さない限り同じ理由で断られる
+	// VPN のルートを用意できない理由のうち、設定を直さない限り同じ理由で断られる
 	// ものは、再接続を繰り返さない。理由の文は接続ログに出ている。
 	if refusal, known := vpnrefusal.Of(err); known && refusal.RequiresAction() {
 		return "vpn_route_refused", true

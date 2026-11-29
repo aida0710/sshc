@@ -7,16 +7,16 @@ import (
 	"sshc/internal/storage"
 )
 
-// VPN プロファイルの秘密は、認証情報の画面と API に現れない名前空間に置く。
+// VPN プロファイルのシークレットは、認証情報の画面と API に現れない名前空間に置く。
 // host にも鍵にも割り当てないので、割り当ての仕組みを通らない。
 //
 // 記録はプロファイルひとつにつき一件である。中身の形を決めるのは internal/vpn で、
-// ここは封をして運ぶだけである。
+// ここは暗号化して運ぶだけである。
 
 // ErrUnknownVPNSecretsMutation は、知らない種類の変更を断る。
 var ErrUnknownVPNSecretsMutation = errors.New("unknown vpn secrets mutation")
 
-// VPNSecretsMutationKind は、VPN プロファイルの秘密への変更の種類である。
+// VPNSecretsMutationKind は、VPN プロファイルのシークレットへの変更の種類である。
 type VPNSecretsMutationKind string
 
 const (
@@ -33,7 +33,7 @@ const (
 	VPNSecretsRewrite VPNSecretsMutationKind = "rewrite"
 )
 
-// VPNSecretsMutation は、プロファイルひとつぶんの秘密への変更である。
+// VPNSecretsMutation は、プロファイルひとつぶんのシークレットへの変更である。
 type VPNSecretsMutation struct {
 	Kind    VPNSecretsMutationKind
 	Profile string
@@ -46,7 +46,7 @@ type VPNSecretsMutation struct {
 	Rewrite func(current string, exists bool) (string, error)
 }
 
-// VPNSecrets は、プロファイルひとつぶんの秘密を返す。
+// VPNSecrets は、プロファイルひとつぶんのシークレットを返す。
 func (s *Service) VPNSecrets(profile string) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -61,12 +61,12 @@ func (s *Service) VPNSecrets(profile string) (string, error) {
 	return value, nil
 }
 
-// WithVPNSecretsTransaction は、秘密への変更を封じた vault の差し替えを作り、
+// WithVPNSecretsTransaction は、シークレットへの変更を加えて暗号化した vault の差し替えを作り、
 // 呼び手が metadata の変更と同じ storage.Request で書けるようにする。
 //
 // vault がロック中なら、何も書かずに ErrLocked を返す。vault がまだ無ければ、改名と
 // 削除だけは vault を書かずに commit へ進み、置き換えは ErrNoVault を返す。メモリ上の
-// vault は、commit が成功したときだけ差し替わる。秘密が変わらないときは、commit に
+// vault は、commit が成功したときだけ差し替わる。シークレットが変わらないときは、commit に
 // nil を渡す。
 func (s *Service) WithVPNSecretsTransaction(
 	mutation VPNSecretsMutation,
@@ -101,8 +101,8 @@ func applyVPNSecretsMutation(vault, clone *Vault, mutation VPNSecretsMutation) (
 		if mutation.Profile == mutation.NewName {
 			return false, nil
 		}
-		// 移し先の名前に前のバージョンが残した記録があれば捨てる。残すと、秘密を持たない
-		// プロファイルを改名したときに、無関係な秘密を黙って引き継ぐ。
+		// 移し先の名前に前のバージョンが残した記録があれば捨てる。残すと、シークレットを持たない
+		// プロファイルを改名したときに、無関係なシークレットを黙って引き継ぐ。
 		_, leftover := vault.Secret(KindVPN, mutation.NewName)
 		if leftover {
 			if err := clone.Delete(KindVPN, mutation.NewName); err != nil {

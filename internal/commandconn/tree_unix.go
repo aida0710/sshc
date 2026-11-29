@@ -11,13 +11,13 @@ import (
 
 // separateGroup は、起動するプログラムを自分のプロセスグループに分けるかを返す。
 //
-// 制御端末を持つプロセス（端末から実行した `sshc ssh`）では分けない。分けると、
+// 制御ターミナルを持つプロセス（ターミナルから実行した `sshc ssh`）では分けない。分けると、
 // ProxyCommand が /dev/tty で尋ねたとき（`ssh -W` の踏み台のパスワード）に、
-// 背景のグループとして SIGTTIN で止まる。制御端末を持たない engine では分けて、
+// 背景のグループとして SIGTTIN で止まる。制御ターミナルを持たない engine では分けて、
 // 閉じるときに子孫ごと止める。テストは決まった答えに差し替える。
 var separateGroup = func() bool { return !hasControllingTerminal() }
 
-// hasControllingTerminal は、このプロセスが制御端末を持つかを返す。持たなければ
+// hasControllingTerminal は、このプロセスが制御ターミナルを持つかを返す。持たなければ
 // /dev/tty は開けない（ENXIO）。
 func hasControllingTerminal() bool {
 	terminal, err := os.OpenFile("/dev/tty", os.O_RDWR, 0)

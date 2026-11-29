@@ -228,7 +228,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 
 // allow は、direct-tcpip でこの宛先へ通してよいと登録する。
 //
-// 本物の TCP へ繋ぐので、転送されたバイト列が端から端まで届くことを見られる。
+// 本物の TCP で接続するので、転送されたバイト列が端から端まで届くことを見られる。
 func (s *testServer) allow(address string) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -329,7 +329,7 @@ func (s *testServer) serve(conn net.Conn) {
 	}
 }
 
-// forward は direct-tcpip を、Reached に登録された接続へ繋ぐ。
+// forward は direct-tcpip を、Reached に登録された接続へつなぐ。
 //
 // これが ProxyJump の手前側である。奥のサーバーへの net.Conn を、この
 // チャンネルの上に載せる。
@@ -462,7 +462,7 @@ func (s *testServer) session(connection ssh.Conn, channel ssh.Channel, requests 
 	}
 }
 
-// openAgent は、借りた agent へリモート側から繋ぐ。
+// openAgent は、借りた agent へリモート側から接続する。
 func (s *testServer) openAgent(connection ssh.Conn) {
 	channel, requests, err := connection.OpenChannel("auth-agent@openssh.com", nil)
 	if err != nil {
@@ -653,7 +653,7 @@ func parseEnv(payload []byte) (name, value string) {
 }
 
 // この検査が、テストサーバー自身が本物のハンドシェイクを終えることを言う。
-// これが無いと、以下のすべての検査は「繋がらないので何も起きなかった」を
+// これが無いと、以下のすべての検査は「接続できないので何も起きなかった」を
 // 通過として数えうる。
 func TestTheTestServerCompletesAHandshake(t *testing.T) {
 	_, private, err := ed25519.GenerateKey(rand.Reader)

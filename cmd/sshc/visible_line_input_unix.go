@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// unixVisibleInputWait は端末を cooked のまま、入力と取り消しのパイプを同じ poll で待つ。
+// unixVisibleInputWait はターミナルを cooked のまま、入力と取り消しのパイプを同じ poll で待つ。
 type unixVisibleInputWait struct {
 	ctx     context.Context
 	inputFD int
@@ -28,7 +28,7 @@ func (wait *unixVisibleInputWait) waitReadable() error {
 	return waitUnixReadable(wait.ctx, wait.inputFD, wait.wake.fd(), unix.Poll)
 }
 
-// waitForLateCancel は待たない。Unix の cooked の端末では Ctrl-C は SIGINT になり、
+// waitForLateCancel は待たない。Unix の cooked のターミナルでは Ctrl-C は SIGINT になり、
 // 読み取りを EOF で戻さないので、EOF は入力が本当に尽きたことを表す。
 func (*unixVisibleInputWait) waitForLateCancel() {}
 

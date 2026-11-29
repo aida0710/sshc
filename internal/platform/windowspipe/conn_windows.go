@@ -3,11 +3,11 @@
 // Package windowspipe は、Windows の named pipe を net.Conn として通信する。
 //
 // これは agent のためにある。Unix のこのアプリケーションが SSH_AUTH_SOCK
-// の unix ソケットへ繋ぐところで、Windows の OpenSSH は固定の named pipe を
+// の unix ソケットへ接続するところで、Windows の OpenSSH は固定の named pipe を
 // 待っている。プロトコルは同じなので、必要なのは運ぶ管だけである。
 //
 // x/sys だけで書く。named pipe のために依存をひとつ増やすと、鍵とパス
-// フレーズが通る経路に、このプロジェクトが読んでいないコードが入る。
+// フレーズが通るところに、このプロジェクトが読んでいないコードが入る。
 package windowspipe
 
 import (
@@ -407,7 +407,7 @@ func (operation *operation) remaining() uint32 {
 }
 
 // pipeAddress は、この接続の宛先である。認証情報を持たない。
-// 名前は固定であり、そこに秘密は現れない。
+// 名前は固定であり、そこにシークレットは現れない。
 type pipeAddress string
 
 func (address pipeAddress) Network() string { return "pipe" }

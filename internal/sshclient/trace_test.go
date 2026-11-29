@@ -52,7 +52,7 @@ func TestATracerStopsAtTheDepthItWasGiven(t *testing.T) {
 	}
 }
 
-// 端末は行末にCRLFを要るが、行頭にも置くと連続する診断の間に空行が生まれる。
+// ターミナルは行末にCRLFを要るが、行頭にも置くと連続する診断の間に空行が生まれる。
 // PTYはここを通っていないので、必要な改行を出力側が一つだけ置く。
 func TestEveryTracedLineEndsTheWayATerminalNeeds(t *testing.T) {
 	var out bytes.Buffer
@@ -104,7 +104,7 @@ func TestEachTracedLineCarriesTheDepthThatProducedIt(t *testing.T) {
 	}
 }
 
-// debug2 では、ホップで使う設定と経路の種類を言う。
+// debug2 では、ホップで使う設定とルートの種類を言う。
 func TestTheHopSettingsAreDescribedAtDetailed(t *testing.T) {
 	var out strings.Builder
 	trace := newTracer(connectionlog.Detailed, &out)
@@ -132,7 +132,7 @@ func TestAnExplainedFailureKeepsItsDetailsAtDetailed(t *testing.T) {
 	}
 }
 
-// VPN の経路の知らせ（connectionlog.Notice）は、既定の無言でも [sshc] の行として出す。
+// VPN ルートの知らせ（connectionlog.Notice）は、既定の無言でも [sshc] の行として出す。
 // 深さの印は付けない。
 func TestAConnectionNoticeIsShownEvenWhenQuiet(t *testing.T) {
 	var out bytes.Buffer
@@ -148,7 +148,7 @@ func TestAConnectionNoticeIsShownEvenWhenQuiet(t *testing.T) {
 }
 
 // 複数行の文（docker build の出力など）は、行ごとに印を付けて CRLF で書く。LF の
-// ままだと端末で行頭へ戻らず、階段状に崩れる。
+// ままだとターミナルで行頭へ戻らず、階段状に崩れる。
 func TestAMultiLineMessageIsWrittenLineByLine(t *testing.T) {
 	var out bytes.Buffer
 	trace := newTracer(connectionlog.Detailed, &out)
@@ -169,7 +169,7 @@ func TestTheFailureLineLeavesTheReasonToTheFinalLine(t *testing.T) {
 	}
 }
 
-// 端末へ書く文の改行は CRLF にする。すでに CRLF の改行は二重にしない。
+// ターミナルへ書く文の改行は CRLF にする。すでに CRLF の改行は二重にしない。
 func TestTerminalNewlinesReturnToTheStartOfTheLine(t *testing.T) {
 	if got := terminalNewlines("a\nb\r\nc"); got != "a\r\nb\r\nc" {
 		t.Fatalf("terminalNewlines = %q", got)

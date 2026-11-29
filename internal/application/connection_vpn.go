@@ -7,13 +7,13 @@ import (
 	"sshc/internal/vpn"
 )
 
-// 接続とVPNプロファイルの紐付けを読む。書き込みは metadata の保存と同じ経路を通る。
+// 接続とVPNプロファイルの紐付けを読む。書き込みは metadata の保存と同じ処理を通る。
 
-// AttachedVPNProfile は、接続に付けたVPNプロファイルである。Name は経路の起動に、ID は
+// AttachedVPNProfile は、接続に付けたVPNプロファイルである。Name はルートの起動に、ID は
 // 保存済みのパスワードなどの結び付けの値（sshclient.Target.VPNProfileID）に使う。
 //
 // Name が空なら、この接続はVPNを通らない。付けた名前のプロファイルが無ければ ID が空に
-// なる。その接続は経路を起動できない。
+// なる。その接続はルートを起動できない。
 type AttachedVPNProfile struct {
 	Name string
 	ID   string
@@ -66,7 +66,7 @@ func attachedVPNProfile(stored Metadata, identity HostIdentity) AttachedVPNProfi
 // VPNProfile は、名前で保存済みのVPNプロファイルを返す。
 //
 // 無ければ理由を返す。接続の直前に「そのプロファイルは無い」と分かる方が、
-// 経路を作れないまま素の回線で繋ぐより良い。
+// ルートを作れないまま素の回線で接続するより良い。
 func (s *Service) VPNProfile(name string) (vpn.Profile, error) {
 	stored, _, err := s.metadata.Load()
 	if err != nil {
@@ -94,7 +94,7 @@ func (s *Service) StoredVPNProfile(name string) (VPNProfile, error) {
 	return VPNProfile{}, fmt.Errorf("%w: %s", ErrUnknownVPNProfile, name)
 }
 
-// VPNProfiles は、保存済みのプロファイルを名前順で返す。秘密は含まない。
+// VPNProfiles は、保存済みのプロファイルを名前順で返す。シークレットは含まない。
 func (s *Service) VPNProfiles() ([]VPNProfile, error) {
 	stored, _, err := s.metadata.Load()
 	if err != nil {

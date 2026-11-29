@@ -15,7 +15,7 @@ import (
 
 // SealBackup は世代バックアップをひとつ暗号化、OpenBackup はそれを開く。
 //
-// これらはストレージ層に import されるのではなく、そこへ渡される。秘密がどこに
+// これらはストレージ層に import されるのではなく、そこへ渡される。シークレットがどこに
 // あるかはこのパッケージの領分であり、トランザクションマネージャがそれを知らねば
 // ならない道理はない。閉じた vault は何も暗号化せず、何も開かない、アプリケーションは
 // マスターパスワードの後ろにあるので、何かが書かれている最中にそれが起きることは
@@ -64,7 +64,7 @@ func (s *Service) OpenBackup(sealed []byte) ([]byte, error) {
 // Vault がロック中なら ErrLocked で断る。
 //
 // ctx は錠を待つあいだの取り消しだけを見る。ほかの Vault の変更が終わるのを待って
-// いるうちに呼び手が諦めていたら、再封印を始めない。始めた再封印は途中で止めない。
+// いるうちに呼び手が諦めていたら、再暗号化を始めない。始めた再暗号化は途中で止めない。
 func (s *Service) ChangeMasterPassword(ctx context.Context, current, next string) error {
 	s.mutationMutex.Lock()
 	defer s.mutationMutex.Unlock()
@@ -109,9 +109,9 @@ func (s *Service) ChangeMasterPassword(ctx context.Context, current, next string
 	}
 	defer previous.Destroy()
 	// 稼働中の vault は commit point まで古い鍵のまま保つ。候補だけが新しい鍵で
-	// 暗号化し、失敗経路でプロセス内状態を戻す必要そのものをなくす。
+	// 暗号化し、失敗したときにプロセス内状態を戻す必要そのものをなくす。
 	// バックアップの一覧と再暗号化は workspace の変更のロックの内側で行う。ロックの
-	// 外で一覧を作ると、そのあとに通常の commit が旧鍵で封じたバックアップが
+	// 外で一覧を作ると、そのあとに通常の commit が旧鍵で暗号化したバックアップが
 	// トランザクションに入らず、新しい鍵では開けないまま残る。
 	var sealed []byte
 	build := func() (storage.Request, error) {
@@ -155,25 +155,25 @@ func (s *Service) ChangeMasterPassword(ctx context.Context, current, next string
 	return nil
 }
 
-// keyBoundReSealは、古い鍵で封じたファイルを新しい鍵で封じ直すときの鍵と範囲。
+// keyBoundReSealは、古い鍵で暗号化したファイルを新しい鍵で暗号化し直すときの鍵と範囲。
 type keyBoundReSeal struct {
-	// Vaultは、封じ直す新しい鍵を持つ候補のvault。
+	// Vaultは、暗号化し直すのに使う新しい鍵を持つ候補のvault。
 	Vault *Vault
-	// Previousは、今のファイルを封じている鍵。
+	// Previousは、今のファイルを暗号化している鍵。
 	Previous envelope.Key
 	// Passphraseは、Previousで開けない前の世代のファイルを開くマスターパスワード。
 	Passphrase string
-	// SkipBackupは、封じ直す前の暗号文を世代バックアップに残さない。復旧とresetでは
-	// 前の暗号文を封じた鍵が新しい鍵と違い、控えに残しても開けない入れ子になるので使う。
+	// SkipBackupは、暗号化し直す前の暗号文を世代バックアップに残さない。復旧とresetでは
+	// 前の暗号文を作った鍵が新しい鍵と違い、控えに残しても開けない入れ子になるので使う。
 	SkipBackup bool
-	// IncludeSettingsは、同期設定も封じ直す。同期設定を消すresetでは含めない。
+	// IncludeSettingsは、同期設定も暗号化し直す。同期設定を消すresetでは含めない。
 	IncludeSettings bool
 }
 
 // reSealKeyBoundArtifactsは、古い鍵が暗号化したすべてのファイルを読み、新しい鍵で暗号化し直す。
 // 同期状態に古い鍵で鍵付きにして残した vault 文書と保護文書の digest も、新しい鍵の値へ移す。
 //
-// 読むのは今の形（封じた保護文書と、入れ子の控え）だけである。
+// 読むのは今の形（暗号化した保護文書と、入れ子の控え）だけである。
 //
 // バックアップはマネージャ経由ではなく直接読む。マネージャは現在の新しい鍵を
 // 使用するため、古い鍵で暗号化されたバックアップを開けない。
@@ -214,7 +214,7 @@ func (s *Service) reSealKeyBoundArtifacts(reSeal keyBoundReSeal) ([]storage.Chan
 			return err
 		}
 		// クラッシュで残った一時ファイルはバックアップではない。どの鍵でも開けない
-		// ことがあり、封じ直そうとすると以後のマスターパスワード変更が毎回失敗する。
+		// ことがあり、暗号化し直そうとすると以後のマスターパスワード変更が毎回失敗する。
 		if entry.IsDir() || storage.IsTemporaryName(entry.Name()) {
 			return nil
 		}
@@ -316,8 +316,8 @@ func (s *Service) backupKeyBoundDocument(path string) (bool, func([]byte) error)
 	return false, nil
 }
 
-// reSealProtectedDocuments は、保護文書を新しい鍵で封じ直す変更と、文書のパスごとの
-// 平文の digest を返す。平文は封じ直しても変わらないので、digest は同期状態の値を
+// reSealProtectedDocuments は、保護文書を新しい鍵で暗号化し直す変更と、文書のパスごとの
+// 平文の digest を返す。平文は暗号化し直しても変わらないので、digest は同期状態の値を
 // 新しい鍵へ移すのに使える。
 func (s *Service) reSealProtectedDocuments(reSeal keyBoundReSeal) ([]storage.Change, map[string]string, error) {
 	changes := make([]storage.Change, 0, len(s.protectedDocuments))
@@ -352,7 +352,7 @@ func (s *Service) reSealProtectedDocuments(reSeal keyBoundReSeal) ([]storage.Cha
 }
 
 // TravelDocument は、同期用に復号した vault 文書を返す。
-// ディスク上の vault は端末固有のマスターパスワードで暗号化されているため、
+// ディスク上の vault はマシン固有のマスターパスワードで暗号化されているため、
 // その暗号文自体は同期しない。
 func (s *Service) TravelDocument() ([]byte, error) {
 	s.mutex.Lock()
@@ -391,7 +391,7 @@ func (s *Service) EmptyTravelDocument() ([]byte, error) {
 	return empty.Document()
 }
 
-// AdoptTravelDocument は、受信した vault 文書をこの端末の鍵で暗号化する。
+// AdoptTravelDocument は、受信した vault 文書をこのマシンの鍵で暗号化する。
 // 書き込みは呼び出し側がトランザクションとして行う。
 func (s *Service) AdoptTravelDocument(plain []byte) ([]byte, error) {
 	s.mutex.Lock()
@@ -404,7 +404,7 @@ func (s *Service) AdoptTravelDocument(plain []byte) ([]byte, error) {
 		return nil, ErrLocked
 	}
 	// 現行文書として完全に開けないものを暗号化しない。旧schemaや未知fieldを
-	// そのまま保存する互換経路は持たず、現行の正規形だけを採用する。
+	// そのまま保存する互換の処理は持たず、現行の正規形だけを採用する。
 	incoming, err := openDocument(plain, vault.key.Clone())
 	if err != nil {
 		return nil, err

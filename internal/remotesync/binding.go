@@ -126,7 +126,7 @@ func (s *Service) Direction() Direction {
 }
 
 // Target は、この実行が指しているエンドポイントとバケットを、表示のために返す。
-// アクセスキーと秘密は返さない。
+// アクセスキーとシークレットは返さない。
 func (s *Service) Target() (endpoint, bucket, path, region string) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()

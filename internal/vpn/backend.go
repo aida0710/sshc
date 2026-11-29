@@ -15,7 +15,7 @@ const (
 	// 会社のVPNサーバーに多い方式である。
 	L2TPIPsec BackendName = "l2tp_ipsec"
 	// OpenConnect は openconnect でトンネルを張る。Cisco AnyConnect と
-	// その仲間（ocserv、GlobalProtect、Pulse など）へ繋ぐ。
+	// その仲間（ocserv、GlobalProtect、Pulse など）へ接続する。
 	OpenConnect BackendName = "openconnect"
 	// OpenVPN は、利用者の設定ファイル（.ovpn）で OpenVPN のトンネルを張る。
 	OpenVPN BackendName = "openvpn"
@@ -26,7 +26,7 @@ const (
 
 // backend は、トンネルの張り方ひとつぶんの違いである。
 //
-// 共通の流れ（コンテナ、中継、経路、fail closed）はここに入れない。
+// 共通の流れ（コンテナ、中継、ルート、fail closed）はここに入れない。
 //
 // 方式を足すときは、その方式の file（<方式>.go、container/backend-<方式>.sh）と下の
 // backends の表のほかに、次の並びにも足す。【検査】と書いた並びは、足し忘れると
@@ -65,7 +65,7 @@ type backend interface {
 	writeAgentSection(request agentSectionRequest, document *agentDocument) error
 	// secretValues は、ログから伏せる値である。
 	secretValues(secrets Secrets) []string
-	// waitsForApproval は、人の承認を待つ経路かを返す。
+	// waitsForApproval は、人の承認を待つルートかを返す。
 	waitsForApproval(profile Profile) bool
 }
 
@@ -108,5 +108,5 @@ func backendFor(name BackendName) (backend, error) {
 // commonCapabilities は、既定の権限のまま NET_ADMIN だけを足す指定である。
 //
 // 要る権限を実際のVPNサーバーで確かめられていない backend が使う。確かめずに削ると、
-// 繋がらなくなった理由が権限にあることを利用者が知る手段が無い。
+// 接続できなくなった理由が権限にあることを利用者が知る手段が無い。
 var commonCapabilities = []string{"--cap-add", "NET_ADMIN"}

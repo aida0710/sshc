@@ -43,7 +43,7 @@ func newFileStore(t *testing.T) (*Store, *storage.Workspace) {
 	return NewStore(workspace, protection), workspace
 }
 
-// errNotSealed は、テストの封で封じていない文書を開いたときの失敗である。
+// errNotSealed は、テストの暗号化をしていない文書を開いたときの失敗である。
 var errNotSealed = errors.New("the document is not sealed")
 
 func validLibrary() Library {

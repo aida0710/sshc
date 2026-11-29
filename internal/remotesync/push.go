@@ -186,7 +186,7 @@ func baseRevision(base *Manifest) (string, error) {
 	return RevisionFor(*base)
 }
 
-// sealSnapshot は、manifest と中身を 1 つのアーカイブにし、同期鍵から導いた鍵で封じる。
+// sealSnapshot は、manifest と中身を 1 つのアーカイブにし、同期鍵から導いた鍵で暗号化する。
 func sealSnapshot(manifest Manifest, contents map[string][]byte, syncKey string) ([]byte, error) {
 	archive, err := Build(manifest, contents)
 	if err != nil {
@@ -201,7 +201,7 @@ func sealSnapshot(manifest Manifest, contents map[string][]byte, syncKey string)
 	return sealed, err
 }
 
-// snapshotUpload は、封じた世代を remote へ置くのに要るもの。
+// snapshotUpload は、暗号化した世代を remote へ置くのに要るもの。
 type snapshotUpload struct {
 	binding   remoteBinding
 	objectKey string

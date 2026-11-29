@@ -292,7 +292,7 @@ jobs:
             ANDROID_VERSION="${RELEASE_TAG#v}"
 
       # 保護環境の承認前にAPKを組み立てる。署名は全platformのbuildが成功した後、
-      # stage-release内で行うため、このjobは秘密を必要としない。
+      # stage-release内で行うため、このjobはシークレットを必要としない。
       - name: Assemble the unsigned release APK
         working-directory: android
         run: |
@@ -374,7 +374,7 @@ jobs:
           path: incoming
           pattern: release-*
 
-      # 保護環境の秘密を使う処理をこのjobへ集約し、releaseごとの承認を1回にする。
+      # 保護環境のシークレットを使う処理をこのjobへ集約し、releaseごとの承認を1回にする。
       - name: Sign and verify the Android APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

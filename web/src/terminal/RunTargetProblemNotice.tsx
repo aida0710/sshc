@@ -5,8 +5,8 @@ import type { RunTargetFailure } from "./runTargetProblem";
 import { Button, Notice } from "../ui/surface";
 
 // RunTargetProblemNotice は、リモートセッションの sshc エンジンについての失敗（足せない、状態を読めないなど）を知らせる。
-// 接続先で sshc エンジンが動いていないときは、見出しと接続名だけを見せ、接続先で打つコマンドは［直し方］に畳む。
-// サイドバーの高さを取らないため（利用者が畳んだ形を選んだ）。
+// 接続先で sshc エンジンが動いていないときは、見出しと接続名だけを見せ、接続先で打つコマンドは［直し方］に折りたたむ。
+// サイドバーの高さを取らないため（利用者が折りたたんだ形を選んだ）。
 export function RunTargetProblemNotice({ problem, showAlias = true, onRetry, onDismiss }: {
   problem: RunTargetFailure & { alias: string };
   // showAlias は、接続名を見出しの下に出すか。置いた場所の見出しが接続名を言うときは出さない。

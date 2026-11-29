@@ -8,7 +8,7 @@ import (
 )
 
 // fileDigester は任意実装とする。実装しない FileSystem（テストの fake や、それを包む
-// 障害注入）は、ReadFileLimited で読んでから Digest を求める従来の経路を通る。
+// 障害注入）は、ReadFileLimited で読んでから Digest を求める従来の処理を通る。
 type fileDigester interface {
 	DigestFileLimited(path string, maximum int64) (string, error)
 }

@@ -380,7 +380,7 @@ func TestChangePassphraseRewritesTheKeyAndKeepsItsComment(t *testing.T) {
 }
 
 // パスフレーズの変更も置き換える前の秘密鍵を世代バックアップに残すが、控えは
-// Vaultの鍵で封じる。平文の鍵がbackupsに残ってはならない。
+// Vaultの鍵で暗号化する。平文の鍵がbackupsに残ってはならない。
 func TestChangePassphraseKeepsKeyMaterialOutOfTheBackupDirectory(t *testing.T) {
 	t.Parallel()
 	service, workspace := newTestService(t)
@@ -1012,7 +1012,7 @@ func TestHardwareCommandNamesTheGroupDirectory(t *testing.T) {
 }
 
 // ソフトウェア鍵のコメントは ssh.MarshalPrivateKey が埋め込むもので、コマンドライン
-// には届かない。したがって、ハードウェアの経路が必要とするシェル引用のルールは
+// には届かない。したがって、ハードウェア鍵の処理が必要とするシェル引用のルールは
 // これには当てはまらない。"work laptop" は、ユーザーが実際に打ち込むものである。
 func TestValidateCommentAcceptsAnOrdinaryComment(t *testing.T) {
 	t.Parallel()
@@ -1032,7 +1032,7 @@ func TestValidateCommentStillRefusesWhatWouldBreakAFile(t *testing.T) {
 	}
 }
 
-// ハードウェアの経路は、ユーザーが実行するための ssh-keygen コマンドラインを
+// ハードウェア鍵の処理は、ユーザーが実行するための ssh-keygen コマンドラインを
 // 組み立てるので、より厳しいルールを保つ。
 func TestHardwareCommentKeepsTheShellSafeRule(t *testing.T) {
 	t.Parallel()
@@ -1099,7 +1099,7 @@ func TestDeregisterSaysSoWhenThereIsNoAgent(t *testing.T) {
 }
 
 // パスフレーズが保存されている鍵は、二段階ではなく一度の操作でエージェントに追加
-// される。この参照関数は validateGroup と同じやり方で注入される。秘密がどこにある
+// される。この参照関数は validateGroup と同じやり方で注入される。シークレットがどこにある
 // かは secret パッケージの領分であり、このパッケージはそれを尋ねるために import
 // してはならない。
 func TestRegisterUsesAStoredPassphraseWhenNoneIsTyped(t *testing.T) {

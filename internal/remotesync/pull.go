@@ -381,9 +381,9 @@ func (s *Service) applyWithSecretGeneration(result PullResult) error {
 
 // exchangeSnippets maps the logical plaintext snapshot entry onto the same
 // local path using this installation's master key.
-// 置き換える前の暗号文も今のvaultの鍵で封じてあるので、exchangeVaultと同じく世代
+// 置き換える前の暗号文も今のvaultの鍵で暗号化してあるので、exchangeVaultと同じく世代
 // バックアップに残す。マスターパスワードを変えるときは、secretがこの入れ子の控えも
-// 新しい鍵で封じ直す。
+// 新しい鍵で暗号化し直す。
 func (s *Service) exchangeSnippets(request *storage.Request) error {
 	local := filepath.Join(s.workspace.Root(), filepath.FromSlash(SnippetsPath))
 	for index := range request.Changes {

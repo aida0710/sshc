@@ -31,7 +31,7 @@ const (
 )
 
 // fakeRemoteEngine は、接続先のエンジンの /cli/ と /api/v1/terminal/ の一部を、本物と
-// 同じ規則（秘密、cookie、CSRF、Origin、Sec-Fetch-Site）で答える。
+// 同じ規則（シークレット、cookie、CSRF、Origin、Sec-Fetch-Site）で答える。
 type fakeRemoteEngine struct {
 	server   *httptest.Server
 	sessions atomic.Int32
@@ -350,8 +350,8 @@ func TestAnExpiredRemoteSessionIsIssuedAgainOnceAndTheRequestSentAgain(t *testin
 	}
 }
 
-// 一覧は、繋がっているかを答えるだけで、繋ぎには行かない。繋ぎに行くと、画面が実行先の一覧を
-// 読むたびに、繋がっていない接続先へ SSH の接続（と認証）を始めてしまう。
+// 一覧は、接続しているかを答えるだけで、接続はしない。接続すると、画面が実行先の一覧を
+// 読むたびに、接続していない接続先へ SSH の接続（と認証）を始めてしまう。
 func TestAnEngineIsConnectedOnlyWhileItHoldsTheLinkAndTheSessionAndAskingDoesNotConnect(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	connects := 0
@@ -381,8 +381,8 @@ func TestAnEngineIsConnectedOnlyWhileItHoldsTheLinkAndTheSessionAndAskingDoesNot
 	}
 }
 
-// このマシンのエンジン自身が送る要求も、取り次ぎと同じ資格で届き、確認のトークンを運ぶ。
-// 資格が古ければ受け取り直して一度だけ送り直す。
+// このマシンのエンジン自身が送る要求も、取り次ぎと同じ認証情報で届き、確認のトークンを運ぶ。
+// 認証情報が古ければ受け取り直して一度だけ送り直す。
 func TestACallToTheRemoteTerminalAPICarriesTheActionTokenAndRenewsAnExpiredSession(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")
@@ -533,7 +533,7 @@ func serveLikeThisMachine(t *testing.T, forward func(http.ResponseWriter, *http.
 	return servedAnswer{status: response.StatusCode, header: response.Header, body: string(body)}
 }
 
-// メディアの経路は、ブラウザが CSRF のトークン無しで開ける。接続先がページやスクリプトを返しても、
+// メディアのルートは、ブラウザが CSRF のトークン無しで開ける。接続先がページやスクリプトを返しても、
 // このマシンの画面のオリジンで開かないよう、音声か動画の答えだけを渡す。種類と Content-Disposition は
 // このマシンが1つだけ書く。
 func TestTheForwardedMediaRouteHandsOverOnlyAudioAndVideo(t *testing.T) {
@@ -827,7 +827,7 @@ func TestAnEngineIsUpdatedRestartedOrStoppedWithTheHostsOwnSSHCAndItsCredentials
 			t.Fatalf("%s ran %q, want it to contain %q", action, last, arguments)
 		}
 	}
-	// 資格を捨てたので、次の取り次ぎは受け取り直す。
+	// 認証情報を捨てたので、次の取り次ぎは受け取り直す。
 	forward(t, manager, http.MethodGet, "")
 	if got := remote.sessions.Load(); got != 2 {
 		t.Fatalf("sessions issued = %d, want 2", got)
@@ -859,7 +859,7 @@ func TestTheRemoteVaultIsUnlockedWithItsOwnCredentialsAndAWrongPasswordIsToldApa
 }
 
 // newManagerBehindRefusingStream は、ターミナルの入出力だけを refuse で断る接続先へ取り次ぐ Manager を返す。
-// ほかの要求（handoff、資格）には、偽の接続先が答える。
+// ほかの要求（handoff、認証情報）には、偽の接続先が答える。
 func newManagerBehindRefusingStream(t *testing.T, refuse func(http.ResponseWriter)) *Manager {
 	t.Helper()
 	remote := newFakeRemoteEngine(t)

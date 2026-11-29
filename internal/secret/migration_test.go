@@ -52,7 +52,7 @@ func TestSchemaFourFixtureRemainsMigratableAndReadable(t *testing.T) {
 	}
 }
 
-// schema 5 の vault も、そのままの秘密で開ける。
+// schema 5 の vault も、そのままのシークレットで開ける。
 func TestSchemaFiveFixtureRemainsMigratableAndReadable(t *testing.T) {
 	fixture, err := os.ReadFile("testdata/schema-v5.json")
 	if err != nil {
@@ -68,7 +68,7 @@ func TestSchemaFiveFixtureRemainsMigratableAndReadable(t *testing.T) {
 	if got, ok := vault.SecretFor(KindPassword, "bastion"); !ok || got != "fixture-shared-password" {
 		t.Fatalf("migrated fixture password = %q, %v", got, ok)
 	}
-	// 新しい名前空間は空で始まる。移行は既存の秘密に触れない。
+	// 新しい名前空間は空で始まる。移行は既存のシークレットに触れない。
 	if names := vault.Names(KindVPN); len(names) != 0 {
 		t.Fatalf("migrated fixture vpn names = %v", names)
 	}
@@ -282,7 +282,7 @@ func migrationHarness(
 		t.Fatal(err)
 	}
 	vaultPath := filepath.Join(workspace.Root(), filepath.FromSlash(WorkspacePath))
-	// 本番と同じprivate write経路を使う。os.WriteFileではWindowsのDACLが
+	// 本番と同じprivate writeの処理を使う。os.WriteFileではWindowsのDACLが
 	// 制限されず、migration以前にworkspaceのprivate read検査で拒否される。
 	if err := storage.WriteAtomicFile(fileSystem, vaultPath, ".migration-vault-", storage.FilePermission, original); err != nil {
 		t.Fatal(err)

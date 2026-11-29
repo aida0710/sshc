@@ -28,8 +28,8 @@ type Probe struct {
 
 // Probe は、接続して認証だけを試し、チャンネルを開かずに閉じる。
 //
-// 保存済みの認証情報は対話接続と同じ認証経路で使うが、追加質問は拒否する。
-// パスフレーズもパスワードも端末には出ず、入力も待たない。これは「上限つきで
+// 保存済みの認証情報は対話接続と同じ認証の処理で使うが、追加質問は拒否する。
+// パスフレーズもパスワードもターミナルには出ず、入力も待たない。これは「上限つきで
 // 非対話」というこの検査の約束をそのまま引き継いでいる。
 func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 	started := time.Now()
@@ -62,8 +62,8 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 	}, nil
 }
 
-// probeChain は、ProxyJump の手前側を普通に繋いでから、最後の一段だけを
-// 記録付きで繋ぐ。
+// probeChain は、ProxyJump の手前側へ普通に接続してから、最後の一段だけを
+// 記録付きで接続する。
 //
 // 手前のホップも認証を要求するが、応答したい問いは「最後のホストに認証できるか」
 // である。手前で止まったなら、それはそのまま失敗として返る。
@@ -100,8 +100,8 @@ func (d Dialer) probeChain(
 		HostKeyCallback: hostKeys.callback(nil, nil),
 		// 認証テストは、実接続と同じ鍵の種類を名乗る。既定の順序に任せると、
 		// 三種類の鍵を持つホストが known_hosts にある 1 行とは違う種類を出し、
-		// 実際には繋がるホストを host_key_changed と報告しうる。検査が本番と
-		// 違う条件で繋ぐなら、それは検査ではない。
+		// 実際には接続できるホストを host_key_changed と報告しうる。検査が本番と
+		// 違う条件で接続するなら、それは検査ではない。
 		HostKeyAlgorithms: hostKeys.algorithms(),
 		BannerCallback:    recorder.noteBanner,
 		Timeout:           timeout,
@@ -159,6 +159,6 @@ func (r *methodRecorder) banner() string {
 
 // ErrNoAuthMethod は、試せる認証方式がひとつも無いことを報告する。
 //
-// 鍵も agent も無く、尋ねる先も無い接続である。繋がらなかったのではなく、
+// 鍵も agent も無く、尋ねる先も無い接続である。接続できなかったのではなく、
 // 差し出すものが何も無かったので、失敗の理由としては別物である。
 var ErrNoAuthMethod = errors.New("no authentication method is available for this connection")

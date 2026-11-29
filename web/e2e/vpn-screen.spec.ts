@@ -4,11 +4,11 @@ import { vpnOverviewPath } from "./support/vpn";
 
 // VPN画面を開いたときと、「切断」。
 //
-// 画面を開いたときは、経路の状態を確かめる（docker を読む）のを待たずにプロファイルの
-// 一覧を見せる。経路の状態は画面の外でも変わるので、開いているあいだは読み直す。
-// 経路を使っている接続があれば、切断の前に本数を示して確かめる。
+// 画面を開いたときは、ルートの状態を確かめる（docker を読む）のを待たずにプロファイルの
+// 一覧を見せる。ルートの状態は画面の外でも変わるので、開いているあいだは読み直す。
+// ルートを使っている接続があれば、切断の前に本数を示して確かめる。
 //
-// 本物の経路には Docker と VPN サーバーが要るので、VPN の API は固定の値で答える。
+// 本物のルートには Docker と VPN サーバーが要るので、VPN の API は固定の値で答える。
 
 type RouteState = { running: boolean; openConnections: number; checking?: boolean };
 
@@ -69,7 +69,7 @@ test("the VPN screen shows a route that was started elsewhere, without being reo
   await expect(route).toContainText("stopped");
   await expect(route.getByRole("button", { name: "Disconnect" })).toBeDisabled();
 
-  // ほかの画面の SSH の接続が、経路を起動する。
+  // ほかの画面の SSH の接続が、ルートを起動する。
   state.running = true;
   state.openConnections = 1;
 
@@ -120,7 +120,7 @@ test("the VPN screen lists the profiles before the route states are checked", as
   });
   await page.route(vpnOverviewPath, async (route) => {
     const waitForRoutes = new URL(route.request().url()).searchParams.get("waitForRoutes") !== "false";
-    // 経路の状態を確かめる読み取りは、検査が許すまで答えない（mac の遅い docker の代わり）。
+    // ルートの状態を確かめる読み取りは、検査が許すまで答えない（mac の遅い docker の代わり）。
     if (waitForRoutes) await routesChecked;
     const body = overviewOf({ running: true, openConnections: 0, checking: !waitForRoutes });
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });

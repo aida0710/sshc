@@ -77,7 +77,7 @@ func agentKey(t *testing.T, passphrase []byte) (private, public []byte) {
 // NewAgent を通さない。あれが決めるのは「この OS の agent はどこに居るか」
 // であり、それは OS ごとに違う。Windows では固定の named pipe を指し、
 // SSH_AUTH_SOCK を読まない。ここで確かめたいのは宛先の決め方ではなく、
-// 繋がったあとのプロトコルの通信方式なので、宛先はテストが直接与える。
+// 接続したあとのプロトコルの通信方式なので、宛先はテストが直接与える。
 // unix ソケットは Windows 10 以降も使えるので、この管はどのホストでも通る。
 func agentFor(socket string) keys.Agent {
 	return keys.Agent{
@@ -156,7 +156,7 @@ func TestAgentDecryptsTheKeyBeforeHandingItOver(t *testing.T) {
 	}
 }
 
-// 変数があることは、その先に誰かがいることを意味しない。死んだ端末が残した
+// 変数があることは、その先に誰かがいることを意味しない。死んだターミナルが残した
 // SSH_AUTH_SOCK は、いつまでも残る。
 func TestAgentReportsAnUnreachableSocketAsUnavailable(t *testing.T) {
 	t.Parallel()

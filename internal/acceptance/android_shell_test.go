@@ -229,7 +229,7 @@ func TestTheAndroidShellRoutesModernBackNavigationThroughTheWebView(t *testing.T
 			t.Errorf("Androidの戻る導線に %q が無い", required)
 		}
 	}
-	// 直接KEYCODE_BACKを見ると、predictive backを持つ端末で二重に反応する。
+	// 直接KEYCODE_BACKを見ると、predictive backを持つデバイスで二重に反応する。
 	for _, forbidden := range []string{"KeyEvent.KEYCODE_BACK", "onKeyDown("} {
 		if strings.Contains(activity+backCallback, forbidden) {
 			t.Errorf("Androidの戻る導線が %q を直に扱っている", forbidden)
@@ -285,7 +285,7 @@ func TestTheAndroidShellBridgesDeviceSpecificWebFeatures(t *testing.T) {
 }
 
 // プログラムが利用者を待っているときの通知は、裏でも動くエンジンから直接出し、押すと
-// Web画面の通知と同じ経路でそのセッションを開く。tagの形がずれると押しても開かない。
+// Web画面の通知と同じ処理でそのセッションを開く。tagの形がずれると押しても開かない。
 func TestABlockedProgramIsNotifiedFromTheEngineWithTheTagThePageOpens(t *testing.T) {
 	t.Parallel()
 	service := readRepoFile(t, "android", "app", "src", "main", "java",

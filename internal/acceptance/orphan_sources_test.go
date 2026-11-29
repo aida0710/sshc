@@ -9,7 +9,7 @@ import (
 
 // Go でない原文が、連れの Go を失ったまま残ることがある。
 //
-// これは実際に起きた。生体認証を畳んだとき `biometric_darwin.go` と `.h` は消せた
+// これは実際に起きた。生体認証を廃止したとき `biometric_darwin.go` と `.h` は消せた
 // のに `.m` が残り、Linux では一度も見えなかった。`//go:build darwin` が
 // パッケージごと除外するからである。macOS の CI が初めてこう言った:
 //
@@ -22,7 +22,7 @@ func TestNoCompiledSourceOutlivesItsGoCompanion(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..")
 	// 並べるのは cgo が拾う拡張子である。拾わないものは、置いてあっても
-	// ビルドに入らないので、ここが見張る対象ではない。
+	// ビルドに入らないので、ここが検査する対象ではない。
 	compiled := map[string]bool{".m": true, ".mm": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".s": true}
 
 	orphans := []string{}

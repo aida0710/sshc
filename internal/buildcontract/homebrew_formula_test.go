@@ -20,7 +20,7 @@ import (
 // main は ./cmd/sshc に居る。リリースは緑のまま出ており、気付いたのは
 // 利用者が打ったときだった。
 //
-// ここは brew を持たない機械でも走る。読むのは formula に書いてある文字列で
+// ここは brew を持たないマシンでも走る。読むのは formula に書いてある文字列で
 // あり、それを同じ引数で実行してみるだけである。
 func TestTheFormulaBuildsSomethingThatExists(t *testing.T) {
 	formula := readFormula(t)

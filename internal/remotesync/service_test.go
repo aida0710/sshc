@@ -3489,7 +3489,7 @@ func TestSetKeyWaitsForSetupPersistenceAndReadsTheNewGeneration(t *testing.T) {
 	if path := <-committedTarget; path != "new" {
 		t.Fatalf("SetKey committed against path %q, want new binding", path)
 	}
-	// 設定で置いたスナップショットは、保存を待ってから読んだ新しいキーで封じ直してある。
+	// 設定で置いたスナップショットは、保存を待ってから読んだ新しいキーで暗号化し直してある。
 	requireOnlyTheSetupSnapshot(t, newBucket, "new", "a different strong shared synchronization key")
 }
 
@@ -3591,10 +3591,10 @@ func TestChangingTheObjectKeyDoesNotStrandAMachineThatHasSynced(t *testing.T) {
 	}
 }
 
-// withVault は、この設置に本物の保管庫を与え、同期へvault 変換関数を繋ぐ。
+// withVault は、この設置に本物の保管庫を与え、同期へvault 変換関数をつなぐ。
 //
 // 本番の配線（internal/app/services.go）と同じく、世代バックアップを vault の鍵で
-// 封じる。封じないマネージャの控えは本番に無い形（vault の控えが入れ子でない）になり、
+// 暗号化する。暗号化しないマネージャの控えは本番に無い形（vault の控えが入れ子でない）になり、
 // マスターパスワードの変更がそれを断る。
 func withVault(t *testing.T, machine *installation, master string) *secret.Service {
 	t.Helper()
@@ -3609,7 +3609,7 @@ func withVault(t *testing.T, machine *installation, master string) *secret.Servi
 	return secrets
 }
 
-// useVault は、同期の vault 文書の出入りを secrets へ繋ぐ。
+// useVault は、同期の vault 文書の出入りを secrets へつなぐ。
 func useVault(hooks *remotesync.IntegrationHooks, secrets *secret.Service) {
 	hooks.OpenVault = secrets.TravelDocument
 	hooks.SealVault = secrets.AdoptTravelDocument
@@ -3748,8 +3748,8 @@ func TestAMasterPasswordChangeKeepsTheVaultUnchangedSinceTheLastSync(t *testing.
 	}
 }
 
-// これがこの設計そのものである。保存したパスワードは端末をまたいで運ばれ、
-// マスターパスワードは端末ごとに別のままである。同期するのは復号済み文書であり、
+// これがこの設計そのものである。保存したパスワードはマシンをまたいで運ばれ、
+// マスターパスワードはマシンごとに別のままである。同期するのは復号済み文書であり、
 // というのはそういう意味である。
 func TestSavedPasswordsTravelWhileMasterPasswordsStayLocal(t *testing.T) {
 	bucket := &fakeBucket{}
@@ -3916,9 +3916,9 @@ func TestAnEmptyVaultDoesNotTravel(t *testing.T) {
 
 // 背景の画像も同期される。
 //
-// metadata が運ぶのは表記だけである。画像を置いていかれた端末は、
+// metadata が運ぶのは表記だけである。画像を置いていかれたマシンは、
 // 「選ばれているのに何も出ない」状態になる。そして Android はサンドボックスの
-// 外を見られないので、あの端末へ画像を持ち込む道はこれしかない。
+// 外を見られないので、あのマシンへ画像を持ち込む道はこれしかない。
 func TestASnapshotCarriesTheBackgroundImagesTheMetadataNames(t *testing.T) {
 	const background = storage.BackgroundsDirectory + "/office.png"
 	installation := newInstallation(t, &fakeBucket{}, map[string]string{

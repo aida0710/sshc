@@ -465,7 +465,7 @@ func TestAgainstARealBucketTwoFreshWorkspacesSurviveAFullSyncLifecycle(t *testin
 }
 
 // 4台が同じ履歴へ参加したとき、同期方向が操作制限だけでなく実際のS3転送にも
-// 反映され、競合時にどの端末も勝手に上書きしないことを確認する。
+// 反映され、競合時にどのマシンも勝手に上書きしないことを確認する。
 func TestAgainstARealBucketFourMachinesRespectDirectionsAndResolveConflicts(t *testing.T) {
 	ctx := context.Background()
 	remotePath := uniqueRealPath(t)
@@ -554,7 +554,7 @@ func TestAgainstARealBucketFourMachinesRespectDirectionsAndResolveConflicts(t *t
 		t.Fatalf("author did not apply the selected remote side: %q", got)
 	}
 
-	// 受信専用端末も同じfileをlocal変更しているため、自動受信は競合として停止する。
+	// 受信専用のマシンも同じfileをlocal変更しているため、自動受信は競合として停止する。
 	writeRealWorkspace(t, receiver, "config", "Host shared\n  HostName receiver-choice.example\n")
 	receiverView := autoFor(t, receiver, true).Poll(ctx)
 	if receiverView.Phase != remotesync.AutoBlocked || receiverView.Detail != "conflicts" {
@@ -574,7 +574,7 @@ func TestAgainstARealBucketFourMachinesRespectDirectionsAndResolveConflicts(t *t
 		t.Fatalf("receive-only machine did not apply the chosen side: %q", got)
 	}
 
-	// 送信専用端末はremoteが先へ進んだことだけを検出し、受信も上書きも行わない。
+	// 送信専用のマシンはremoteが先へ進んだことだけを検出し、受信も上書きも行わない。
 	senderView := autoFor(t, sender, true).Poll(ctx)
 	if senderView.Phase != remotesync.AutoBlocked || senderView.Detail != "remote_moved" {
 		t.Fatalf("send-only moved remote view = %+v, want blocked remote_moved", senderView)

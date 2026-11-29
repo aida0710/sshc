@@ -226,7 +226,7 @@ function readInterfaceKey(reader: Reader, name: string, value: string, line: num
       return;
     }
     case "Table":
-      // off は「経路を作らない」で、sshc のすることと同じである。
+      // off は「ルートを作らない」で、sshc のすることと同じである。
       if (lower !== "off") refuse("changes_routes", line, name);
       return;
     case "SaveConfig":

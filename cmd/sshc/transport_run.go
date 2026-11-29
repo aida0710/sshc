@@ -26,7 +26,7 @@ var errTransportInterrupted = errors.New("operation was interrupted")
 
 // transportExitCode は、Serial／Telnet の終了コードを、シグナルで止まった理由で直す。
 //
-// 対話接続を SIGTERM や SIGHUP で止めたのは、監督者か端末を閉じた利用者なので、
+// 対話接続を SIGTERM や SIGHUP で止めたのは、監督者かターミナルを閉じた利用者なので、
 // 失敗ではなく 0 で終える。自動処理は止められた時点で結果が出ていないので、
 // Ctrl-C と同じ 130 のまま返し、呼び出し側のスクリプトに成功と読ませない。
 func transportExitCode(kind invocationKind, code int, cause error) int {

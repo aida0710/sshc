@@ -6,7 +6,7 @@ import type { VPNDestinationReason } from "./vpnDestination";
 // 言い方に揃える。失敗の理由の語の網羅は、vpnFailureReasons.test.ts が Go と共有する表
 // （internal/vpnrefusal/testdata/failure-reasons.json）で確かめる。
 
-// 経路を用意できなかった理由（vpn_route_failed）である。
+// ルートを用意できなかった理由（vpn_route_failed）である。
 const routeFailureMessages: Record<string, MessageKey> = {
   unknown: "vpn.failure.unknown",
   timeout: "vpn.failure.timeout",
@@ -28,7 +28,7 @@ const routeFailureMessages: Record<string, MessageKey> = {
   xfrm_interface_unavailable: "vpn.failure.xfrm_interface_unavailable",
 };
 
-// 経路はあるが、VPN 経由で接続先へ接続できなかった理由（vpn_target_failed）である。
+// ルートはあるが、VPN 経由で接続先へ接続できなかった理由（vpn_target_failed）である。
 const targetFailureMessages: Record<string, MessageKey> = {
   target_unresolved: "vpn.targetFailure.target_unresolved",
   target_needs_dns: "vpn.destination.name_needs_dns",

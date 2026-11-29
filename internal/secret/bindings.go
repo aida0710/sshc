@@ -78,7 +78,7 @@ type ConnectionSecretsMutation struct {
 }
 
 // BoundFor は、alias の解決済み接続先が割り当てを確認したときと同じ場合だけ
-// 秘密（パスワードか TOTP の provisioning data）を返す。
+// シークレット（パスワードか TOTP の provisioning data）を返す。
 func (s *Service) BoundFor(kind Kind, alias, binding string) string {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -90,7 +90,7 @@ func (s *Service) BoundFor(kind Kind, alias, binding string) string {
 	return value
 }
 
-// HasAssignmentFor は、ロックを解除した vault に alias の割り当てがあるかを、秘密を
+// HasAssignmentFor は、ロックを解除した vault に alias の割り当てがあるかを、シークレットを
 // 解放せずに返す。呼び手はこれで「割り当てなし」と「束縛が古い」を区別する。
 func (s *Service) HasAssignmentFor(kind Kind, alias string) bool {
 	s.mutex.Lock()
@@ -141,7 +141,7 @@ func (s *Service) KeyPassphraseFor(relativePath string) (string, bool) {
 
 // WithKeyPassphraseRelocation は、鍵のパス変更に名前付きパスフレーズの割り当てと
 // 専用パスフレーズを追従させる vault の変更を作り、呼び手の storage トランザクションに
-// 載せる。秘密の値には触れず、vault 内の subject 参照だけを移す。
+// 載せる。シークレットの値には触れず、vault 内の subject 参照だけを移す。
 //
 // 鍵ファイルの移動と別の commit にすると、vault の書き込みだけが失敗したときに割り当てが
 // 旧パスに残り、あとから旧パスに置いた別の鍵にその割り当てが効く。そのためロック中は

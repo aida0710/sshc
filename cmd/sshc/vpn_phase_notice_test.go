@@ -13,7 +13,7 @@ import (
 	"sshc/internal/vpn"
 )
 
-// 経路を起こすのを待つあいだ、時間のかかる段階に入ったら、接続ログの設定に
+// ルートを起動するのを待つあいだ、時間のかかる段階に入ったら、接続ログの設定に
 // 関係なく1度だけ知らせる。ほかのプロファイルの段階は知らせない。
 func TestWaitingForARouteAnnouncesItsLongPhasesOnce(t *testing.T) {
 	phases := []string{"", "image", "image", "container", "approval", "approval"}

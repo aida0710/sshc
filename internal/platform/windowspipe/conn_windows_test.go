@@ -35,7 +35,7 @@ type pipeServer struct {
 func newPipeServer(t *testing.T) *pipeServer {
 	t.Helper()
 	// 名前はテストごとに変える。同じ名前を二つのテストが同時に使うと、
-	// どちらの client がどちらへ繋がったか分からなくなる。
+	// どちらの client がどちらへ接続したか分からなくなる。
 	name := fmt.Sprintf(`\\.\pipe\sshc-test-%d-%s`, os.Getpid(), strings.ReplaceAll(t.Name(), "/", "-"))
 	wide, err := windows.UTF16PtrFromString(name)
 	if err != nil {
@@ -55,7 +55,7 @@ func newPipeServer(t *testing.T) *pipeServer {
 	return server
 }
 
-// accept は、client が繋いでくるのを待って、その側の net.Conn を返す。
+// accept は、client が接続してくるのを待って、その側の net.Conn を返す。
 //
 // t.Fatal を使わない。これは別の goroutine から呼ばれるもので、そこでの
 // Fatal は呼んだ goroutine を終わらせるだけであり、テストは止まらない。
@@ -71,7 +71,7 @@ func (server *pipeServer) accept() (net.Conn, error) {
 	err = windows.ConnectNamedPipe(server.listener, overlapped)
 	switch {
 	case errors.Is(err, windows.ERROR_PIPE_CONNECTED):
-		// 待つ前に繋がっていた。
+		// 待つ前に接続していた。
 	case errors.Is(err, windows.ERROR_IO_PENDING):
 		waited, waitErr := windows.WaitForSingleObject(event, 10_000)
 		if waitErr != nil {
@@ -109,7 +109,7 @@ type acceptResult struct {
 	err  error
 }
 
-// serverSide は、繋がってきた側を受け取る。テストの goroutine で落とす。
+// serverSide は、接続してきた側を受け取る。テストの goroutine で落とす。
 func serverSide(t *testing.T, results <-chan acceptResult) net.Conn {
 	t.Helper()
 	select {
@@ -217,7 +217,7 @@ func TestClosingReleasesAPendingRead(t *testing.T) {
 	server := newPipeServer(t)
 	accepting := server.accepting()
 	client := dial(t, server)
-	// 繋がってきた側は、書き込まないまま持っておく。そのおかげで client の
+	// 接続してきた側は、書き込まないまま持っておく。そのおかげで client の
 	// 読みは待ち続ける。確かめたいのは、その待ちを閉鎖が解くことである。
 	serverSide(t, accepting)
 
@@ -244,8 +244,8 @@ func TestClosingReleasesAPendingRead(t *testing.T) {
 	}
 }
 
-// 繋げない相手は、繋げないと言う。存在しない名前をいつまでも待つと、
-// エージェントが居ない機械で鍵の一覧が固まる。
+// 接続できない相手は、接続できないと言う。存在しない名前をいつまでも待つと、
+// エージェントが居ないマシンで鍵の一覧が固まる。
 func TestDialingAPipeThatIsNotThereFails(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

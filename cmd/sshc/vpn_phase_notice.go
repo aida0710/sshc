@@ -9,11 +9,11 @@ import (
 	"sshc/internal/vpn"
 )
 
-// VPN 経路を起こすのを待つあいだ、時間のかかる段階と、利用者が何かをする段階に
+// VPN ルートを起動するのを待つあいだ、時間のかかる段階と、利用者が何かをする段階に
 // 入ったことを、接続ログの設定に関係なく知らせる。
 //
-// Terminal の接続は sshcエンジンの中で経路を用意し、同じ文（vpn.StartPhase.Notice）を
-// その場で書く。CLI の接続は sshcエンジンに経路を頼んで待つだけなので、こちらから
+// Terminal の接続は sshcエンジンの中でルートを用意し、同じ文（vpn.StartPhase.Notice）を
+// その場で書く。CLI の接続は sshcエンジンにルートを頼んで待つだけなので、こちらから
 // 段階を見に行って書く。知らせは接続ログの行なので、CLI が組み立てる英語の文ではなく、
 // 画面の Terminal と同じ日本語の文にする。
 
@@ -28,7 +28,7 @@ type phaseWatch struct {
 	interval time.Duration
 }
 
-// announcePhases は、ctx が終わるまで、経路の段階を見て、知らせる文のある段階に
+// announcePhases は、ctx が終わるまで、ルートの段階を見て、知らせる文のある段階に
 // 入ったら1度だけ書く。段階を読めなかったときは、黙って次を待つ。知らせは接続の
 // 成否を変えない。
 func announcePhases(ctx context.Context, watch phaseWatch) {
@@ -53,7 +53,7 @@ func announcePhases(ctx context.Context, watch phaseWatch) {
 	}
 }
 
-// routePhase は、一覧からそのプロファイルの経路の段階を返す。
+// routePhase は、一覧からそのプロファイルのルートの段階を返す。
 func routePhase(overview httpserver.VPNOverview, profile string) vpn.StartPhase {
 	for _, status := range overview.Profiles {
 		if status.Profile.Name == profile {

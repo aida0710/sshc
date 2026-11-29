@@ -66,7 +66,7 @@ func runInfo(alias, home string, asJSON bool, stdout, stderr io.Writer) int {
 	if err := validate.Alias(alias); err != nil {
 		return failed("invalid_alias", fmt.Sprintf("sshc: %q is not an alias this can describe", alias), 2)
 	}
-	// info は接続しない。解決した設定を見せるだけなので、経路も秘密も要らない。
+	// info は接続しない。解決した設定を見せるだけなので、ルートもシークレットも要らない。
 	connection, err := app.NewCLIConnection(app.CLIConnectionOptions{Home: home})
 	if err != nil {
 		return failed("ssh_config_unreadable", "sshc: could not read the SSH configuration", 1)
@@ -179,7 +179,7 @@ func configuredWord(configured bool) string {
 	return "not configured"
 }
 
-// vpnWord は、通るVPN経路の名前である。秘密ではないので、そのまま見せる。
+// vpnWord は、通るVPNルートの名前である。シークレットではないので、そのまま見せる。
 func vpnWord(profile string) string {
 	if profile == "" {
 		return "not configured"

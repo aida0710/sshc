@@ -9,7 +9,7 @@ import (
 
 // agentDocument は、コンテナのagentへ標準入力で渡す設定である。
 //
-// 秘密を含むので、コマンド引数・環境変数・イメージ・bind mountには置かない。
+// シークレットを含むので、コマンド引数・環境変数・イメージ・bind mountには置かない。
 // agentは読み終えたらこの文書を消す。
 type agentDocument struct {
 	Backend string `json:"backend"`
@@ -30,7 +30,7 @@ type agentDocument struct {
 	IKEv2          *ikev2Document       `json:"ikev2,omitempty"`
 }
 
-// newAgentDocument は、プロファイルと秘密から、コンテナへ渡す設定を作る。
+// newAgentDocument は、プロファイルとシークレットから、コンテナへ渡す設定を作る。
 //
 // now は、二要素認証のコードを作る時刻である。コードは 30 秒で変わるので、この文書は
 // コンテナへ渡す直前に作る。
@@ -57,12 +57,12 @@ func newAgentDocument(profile Profile, secrets Secrets, now time.Time) (string, 
 	return string(encoded), nil
 }
 
-// redactedMark は、伏せた秘密の代わりに出す印である。
+// redactedMark は、伏せたシークレットの代わりに出す印である。
 const redactedMark = "[REDACTED]"
 
-// redactLogs は、表示する文字列から秘密を伏せる。docker logs をそのまま見せない。
+// redactLogs は、表示する文字列からシークレットを伏せる。docker logs をそのまま見せない。
 //
-// どの backend の秘密が混じっているかは分からないので、持っている秘密をすべて
+// どの backend のシークレットが混じっているかは分からないので、持っているシークレットをすべて
 // 伏せる。
 func redactLogs(text string, secrets Secrets) string {
 	var values []string

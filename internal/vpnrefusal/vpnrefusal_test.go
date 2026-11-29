@@ -116,7 +116,7 @@ func TestATargetFailureSaysWhatFailedFirst(t *testing.T) {
 	}
 }
 
-// agent が書いてよい理由の語は、どれも経路か接続先の言い方を持つ。足し忘れると、
+// agent が書いてよい理由の語は、どれもルートか接続先の言い方を持つ。足し忘れると、
 // 「原因を特定できませんでした」の文が出る。
 func TestEveryFailureReasonOfTheEngineHasASentence(t *testing.T) {
 	for _, reason := range vpn.FailureReasons() {

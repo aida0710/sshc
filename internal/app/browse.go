@@ -13,7 +13,7 @@ import (
 	"sshc/internal/storage"
 )
 
-// Connection は、端末から指定できる接続先ひとつと、それを見分けるための値である。
+// Connection は、ターミナルから指定できる接続先ひとつと、それを見分けるための値である。
 type Connection struct {
 	Alias    string
 	HostName string

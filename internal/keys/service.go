@@ -112,7 +112,7 @@ type Service struct {
 	// 尋ねるためにそのエンジンを import してはならない。
 	validateGroup func(string) error
 	// storedPassphrase は、ある鍵のために保持されているパスフレーズがあり、vault が
-	// 開いていれば、それを返す。注入する理由は validateGroup と同じである。秘密が
+	// 開いていれば、それを返す。注入する理由は validateGroup と同じである。シークレットが
 	// どこにあるかは secret パッケージの領分であり、このパッケージはそれを尋ねるために
 	// import してはならない。nil なら、どの鍵にもパスフレーズが保存されていないものと
 	// して扱う。
@@ -152,7 +152,7 @@ func (service *Service) SetStoredPassphrase(lookup func(relativePath string) (st
 }
 
 // PassphraseVerification は復号成功を inventory item と検査済みの鍵内容へ関連付ける。
-// 鍵素材や秘密は含まない。
+// 鍵素材やシークレットは含まない。
 type PassphraseVerification struct {
 	KeyID        string
 	RelativePath string
@@ -388,8 +388,8 @@ type PassphraseResult struct {
 // トランザクションで行う。
 //
 // 置き換える前の秘密鍵は、ほかの変更と同じく世代バックアップに残す。控えはVaultの鍵で
-// 封じるので、~/.ssh/sshc/backups/に平文の鍵は残らない。ただしパスワードなしのVaultでは、
-// 封じる鍵を導く値（~/.ssh/sshc/local-vault-key）も同じマシンにある。新しい鍵を設置する
+// 暗号化するので、~/.ssh/sshc/backups/に平文の鍵は残らない。ただしパスワードなしのVaultでは、
+// 暗号化する鍵を導く値（~/.ssh/sshc/local-vault-key）も同じマシンにある。新しい鍵を設置する
 // renameは原子的なので、中断されても古い鍵か新しい鍵のどちらかが残り、中断された変更は
 // 完了させることも巻き戻すこともできる。
 //
@@ -505,7 +505,7 @@ type PublicKeyResult struct {
 
 // PublicKey は、公開鍵または証明書ひとつのテキストを返す。
 //
-// これは意図的に Reveal ではない。公開鍵は秘密ではないので、確認も、監査の記録も、
+// これは意図的に Reveal ではない。公開鍵はシークレットではないので、確認も、監査の記録も、
 // Cache-Control の小細工もない。それらは秘密鍵の素材が開示されるからこそ存在する
 // のであって、ここでは何ひとつ開示されない。そしてそれを真に保っているのが kind の
 // 検査である。スキャナが公開鍵または証明書と分類したものだけを受け付けるので、

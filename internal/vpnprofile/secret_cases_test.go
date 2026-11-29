@@ -24,7 +24,7 @@ type secretCase struct {
 	Limit   int                    `json:"limit"`
 }
 
-// 保存の経路は、共有の表のとおりにシークレットを受け取り、断る。保存済みの値に送った値を
+// 保存の処理は、共有の表のとおりにシークレットを受け取り、断る。保存済みの値に送った値を
 // 重ねてから確かめる（Update と同じ順番）。
 func TestSecretsFollowTheSharedValidationTable(t *testing.T) {
 	contents, err := os.ReadFile(secretCasesPath)

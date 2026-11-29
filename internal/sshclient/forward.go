@@ -19,7 +19,7 @@ import (
 
 // LoopbackHost は、転送が要求する待ち受けアドレスである。
 //
-// OpenSSH は `LocalForward 0.0.0.0:8080` や `GatewayPorts yes` で他の機械へ
+// OpenSSH は `LocalForward 0.0.0.0:8080` や `GatewayPorts yes` で他のマシンへ
 // 開けるが、ローカルでは開かず、逆向き転送でもSSH接続先へこのアドレスだけを
 // 要求する。外部へ意図せず公開される面を増やさないためである。逆向き転送の
 // 待ち受け設定を適用するのはSSHサーバーで、送信元の検査はremoteForwardが行う。
@@ -312,8 +312,8 @@ func describe(spec ForwardSpec) string {
 
 // maxConcurrentForwardConnections は、ひとつの listener が同時に扱う接続数である。
 //
-// loopback は外の機械から隠す境界であり、同じ機械の別ユーザーを隔離する境界では
-// ない。共有機械の別ユーザーが接続を握ったままにしても、SSH セッション全体の
+// loopback は外のマシンから隠す境界であり、同じマシンの別ユーザーを隔離する境界では
+// ない。共有マシンの別ユーザーが接続を握ったままにしても、SSH セッション全体の
 // goroutine とファイル記述子を際限なく増やせないようにする。
 const maxConcurrentForwardConnections = 64
 

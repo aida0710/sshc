@@ -64,7 +64,7 @@ func TestVPNFailuresAreToldInTermsOfVPNNotSync(t *testing.T) {
 	}
 }
 
-// Vault のロックは、engine の拒否で知っても、engine へ繋ぐ前に知っても、同じ文で書く。
+// Vault のロックは、engine の拒否で知っても、engine へ接続する前に知っても、同じ文で書く。
 func TestALockedVaultReadsTheSameWhicheverWayItWasFound(t *testing.T) {
 	var refused, beforeEngine strings.Builder
 	called := vpnInvocation{Action: vpnUp, Name: "lab"}

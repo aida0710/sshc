@@ -71,7 +71,7 @@ func TestMatchAppliesRefusesToRunAnything(t *testing.T) {
 
 	// ただし、先に外れる条件があれば exec には届かない。OpenSSH は Match 行の
 	// 属性を左から評価し、外れた時点で打ち切るので、そのブロックの exec は走らない
-	//走らないものを理由に解決を拒むと、繋げる設定を繋げないと言うことになる。
+	//走らないものを理由に解決を拒むと、接続できる設定を接続できないと言うことになる。
 	//
 	// これは OpenSSH の評価順に依存している。差分テストがそこを監視する。
 	applies, err := effective.MatchApplies([]config.Criterion{

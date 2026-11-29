@@ -55,7 +55,7 @@ type Auth struct {
 	//
 	// Stored とは別の名前空間である。Stored は秘密鍵のロック解除に使い、
 	// Password はリモートアカウントの認証に使う。
-	// 取り違えれば、鍵を開くための秘密がそのままリモートへ送られる。
+	// 取り違えれば、鍵を開くためのシークレットがそのままリモートへ送られる。
 	Password func(target Target) (string, bool)
 	// TOTP は、明示的なワンタイムコード質問にだけ現在のコードを返す。
 	// provisioning secretの判定と時刻依存の生成はprovider側に閉じ込める。
@@ -382,7 +382,7 @@ func (round keyboardRound) hasOneHiddenNonTOTPQuestion() bool {
 
 // traceChallenge は、サーバーが出した keyboard-interactive の問いを接続ログに書く。
 //
-// 問いの文はサーバーが書いたものなので、端末へ出す前に制御文字を落とす。
+// 問いの文はサーバーが書いたものなので、ターミナルへ出す前に制御文字を落とす。
 // 保存済みの認証情報で答えた問いはユーザーの画面に出ないため、何を聞かれて
 // いたかを知る手段はこの行だけである。
 func (a Auth) traceChallenge(name string, questions []string, echos []bool) {
@@ -569,7 +569,7 @@ func (a Auth) agentSigners() ([]ssh.Signer, error) {
 	if a.registerAgent != nil {
 		a.registerAgent(conn)
 	}
-	// Signer は認証中にこの接続を使う。methodsWithCleanupを使う接続経路は
+	// Signer は認証中にこの接続を使う。methodsWithCleanupを使う接続では、
 	// handshake終了時に明示的に閉じる。
 	signers, err := agent.NewClient(conn).Signers()
 	if err != nil {
@@ -611,7 +611,7 @@ type challengeAnswers struct {
 func answerKeyboardChallenge(prompt Prompter, challenge keyboardChallenge, answers challengeAnswers) ([]string, error) {
 	// name と instruction は、サーバーがユーザーへ向けて書いた文である。捨てると
 	// 「何を応答すればよいか」がそのユーザーに届かない。最初の未回答の問いの前に置く。
-	// ただし端末へそのまま書く文なので、OpenSSH の vis() と同じく制御文字は落とす。
+	// ただしターミナルへそのまま書く文なので、OpenSSH の vis() と同じく制御文字は落とす。
 	preamble := strings.TrimSpace(strings.TrimSpace(challenge.context) + "\r\n" +
 		terminal.DisplayText(challenge.name, maxChallengeTextRunes) + "\r\n" +
 		terminal.DisplayText(challenge.instruction, maxChallengeTextRunes))

@@ -22,11 +22,11 @@ const (
 // 書かないので、利用者の判断を待たずに完了か巻き戻しで片付けてよい。
 var (
 	// recoveredBeforeUnlock は、vault を開く前に片付ける。どれも巻き戻し用の控えを
-	// 封じずに持つ（CommitAtomicDiscardBackups）ので、vault の鍵が要らない。
+	// 暗号化せずに持つ（CommitAtomicDiscardBackups）ので、vault の鍵が要らない。
 	// 作成とマスターパスワードの変更は、パスワードなしの vault を開く鍵のファイルも
 	// 一緒に書き換えるので、そのファイルを読む前に片付けなければならない。
 	recoveredBeforeUnlock = []string{operationInitialise, operationRekey}
-	// vaultOnlyOperations は、控えを vault の鍵で封じる（CommitAtomic）。巻き戻しが
+	// vaultOnlyOperations は、控えを vault の鍵で暗号化する（CommitAtomic）。巻き戻しが
 	// 控えを開くなら、vault を開いたあとでなければ片付けられない。vault だけを書く
 	// 書き手を足したら、ここにも足す。
 	vaultOnlyOperations = []string{operationVault, operationCredentialUpdate}
@@ -36,7 +36,7 @@ var (
 // 同じ書き込みに載せるための指定である。
 //
 // vault の書き手（接続の保存、VPN プロファイルの保存、認証情報の追加・更新・削除、
-// 鍵のパスフレーズの付け替え）は、どれも「写しを封じて書き、成功したときだけ
+// 鍵のパスフレーズの付け替え）は、どれも「写しを暗号化して書き、成功したときだけ
 // メモリ上の vault を差し替える」手順を踏む。手順そのものはここに 1 か所だけ置き、
 // 変更の中身と書き方だけを呼び手が渡す。
 type vaultTransaction struct {
@@ -56,10 +56,10 @@ type vaultTransaction struct {
 	commit func(vaultChange *storage.Change) (storage.Result, error)
 }
 
-// commitVaultTransaction は、vault の書き手を直列にしたまま、写しを封じて commit へ
+// commitVaultTransaction は、vault の書き手を直列にしたまま、写しを暗号化して commit へ
 // 渡す。commit が成功したときだけ、メモリ上の vault と baseline を差し替える。
 //
-// mutex は storage が動いているあいだ手放す。storage は世代バックアップを封じるために
+// mutex は storage が動いているあいだ手放す。storage は世代バックアップを暗号化するために
 // 同じ service を呼ぶからである。mutationMutex は持ち続け、別の書き手に追い越させない。
 func (s *Service) commitVaultTransaction(transaction vaultTransaction) (storage.Result, error) {
 	s.mutationMutex.Lock()

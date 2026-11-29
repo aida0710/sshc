@@ -181,7 +181,7 @@ func (h VaultHandlers) ResetUnsupported(c *echo.Context) error {
 }
 
 // Change はマスターパスワードを変更し、ローカルのvault、同期設定、世代backupを
-// 再封印する。remote snapshotは専用の同期鍵で暗号化されるため変更しない。
+// 暗号化し直す。remote snapshotは専用の同期鍵で暗号化されるため変更しない。
 func (h VaultHandlers) Change(c *echo.Context) error {
 	var request api.ChangeMasterPasswordRequest
 	if err := decodeJSON(c, &request); err != nil {

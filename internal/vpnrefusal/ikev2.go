@@ -2,7 +2,7 @@ package vpnrefusal
 
 import "sshc/internal/vpn"
 
-// ikev2RouteReasons は、IKEv2/IPsec の経路を用意できなかった理由の言い方である。
+// ikev2RouteReasons は、IKEv2/IPsec のルートを用意できなかった理由の言い方である。
 var ikev2RouteReasons = map[vpn.FailureReason]string{
 	vpn.FailureIKEAuthentication:   "IKEv2の認証に失敗しました。ユーザー名、パスワード、事前共有鍵、IDを確認してください。",
 	vpn.FailureIKEServerUnverified: "VPNサーバーの証明書を検証できませんでした。サーバーのIDとCAの証明書を確認してください。",

@@ -58,8 +58,8 @@ type sshDependencies struct {
 	passphrase  func(absolute string) (string, bool)
 	password    func(target sshclient.Target) (string, bool)
 	oneTimeCode func(target sshclient.Target, question string) (string, bool)
-	// vpnRoute は、名前の付いたVPN経路を通して接続先へ繋ぐ。nil なら、VPNを
-	// 指定した接続は断る。経路を作れない機械で素の回線へ落とさないためである。
+	// vpnRoute は、名前の付いたVPNルートを通して接続先へ接続する。nil なら、VPNを
+	// 指定した接続は断る。ルートを作れないマシンで素の回線へ落とさないためである。
 	vpnRoute func(ctx context.Context, profile, address string) (net.Conn, error)
 }
 
@@ -159,7 +159,7 @@ func (p sshParts) aliases(alias string) []string {
 }
 
 // routeBindings は、alias への接続に現れる alias ごとの認証先の digest を、接続が
-// 組み立てるとおりに返す。踏み台はホップとしての値で、単独で繋ぐときの値とは違いうる
+// 組み立てるとおりに返す。踏み台はホップとしての値で、単独で接続するときの値とは違いうる
 // （VPN は行き先にだけ付く）。埋め込みターミナルも同じ Target の値で照合する
 // （storedPassword、storedTOTP）。同じ alias が2度現れれば後の値にする。行き先は最後に
 // 現れる。
@@ -436,10 +436,10 @@ type CLIConnectionOptions struct {
 	Passphrase  func(relativePath string) (string, bool)
 	Password    func(target sshclient.Target) (string, bool)
 	OneTimeCode func(target sshclient.Target, question string) (string, bool)
-	// VPNRoute は、名前の付いたVPN経路を通して接続先へ繋ぐ。nil なら、VPNを
+	// VPNRoute は、名前の付いたVPNルートを通して接続先へ接続する。nil なら、VPNを
 	// 指定した接続は素の回線へ落とさずに断る。
 	VPNRoute func(ctx context.Context, profile, address string) (net.Conn, error)
-	// DescribeFailure は、Open が端末へ書く接続の失敗の文を、CLI の案内に置き換える。
+	// DescribeFailure は、Open がターミナルへ書く接続の失敗の文を、CLI の案内に置き換える。
 	// nil なら元の失敗の文をそのまま書く（sshclient.Dialer.DescribeFailure）。
 	DescribeFailure func(error) error
 }
@@ -467,9 +467,9 @@ func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
 		return passphrase(relative)
 	}
 
-	// コマンドラインの接続は、engine が解決した接続情報を受け取って自分で繋ぐ。
-	// VPN 経路もコンテナも engine が持つので、ここは engine が差し出す中継へ
-	// 繋ぐだけである。渡されていなければ、VPN を指定した接続は断る。
+	// コマンドラインの接続は、engine が解決した接続情報を受け取って自分で接続する。
+	// VPN ルートもコンテナも engine が持つので、ここは engine が差し出す中継へ
+	// 接続するだけである。渡されていなければ、VPN を指定した接続は断る。
 	parts := newSSHParts(sshDependencies{
 		config: config, knownHosts: hosts, home: workspace.Home(),
 		passphrase: stored, password: password, oneTimeCode: oneTimeCode,
@@ -478,7 +478,7 @@ func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
 	parts.dialer.DescribeFailure = options.DescribeFailure
 	configuredVerbosity := parts.dialer.Verbosity
 	// `sshc ssh` はブラウザの接続中表示を持たないため、最低限の接続段階を
-	// 常に端末へ残す。詳細度を上げた設定はそのまま尊重する。
+	// 常にターミナルへ残す。詳細度を上げた設定はそのまま尊重する。
 	parts.dialer.Verbosity = func() connectionlog.Level {
 		level := connectionlog.Notice
 		if configuredVerbosity != nil {
@@ -493,7 +493,7 @@ func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
 }
 
 // Resolve は Open と Run が接続に使う target を、接続を始めずに返す。
-// 設定の診断用に別の解決経路を作ると、表示と実接続が分岐するため、同じ parts.target
+// 設定の診断用に解決の処理を別に作ると、表示と実接続が分岐するため、同じ parts.target
 // だけを公開する。
 func (c CLIConnection) Resolve(alias string) (sshclient.Target, error) {
 	return c.parts.target(alias)

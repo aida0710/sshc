@@ -296,7 +296,7 @@ func TestAStalledEngineOverAnAnsweringSSHConnectionKeepsTheConnection(t *testing
 }
 
 // よそのマシンを待ってから答える操作は、短い上限では切らない。接続先がまだ働いているうちに「届かない」と
-// 断ると、資格を捨て、受け取っていた確認のトークンも使えなくなる。
+// 断ると、認証情報を捨て、受け取っていた確認のトークンも使えなくなる。
 func TestAnOperationThatWaitsForAnotherHostIsGivenUpOnlyAtTheLongLimit(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	var current *fakeLink

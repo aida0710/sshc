@@ -11,14 +11,14 @@ import (
 
 // ikev2 backend。strongSwan の charon を swanctl で操作し、IKEv2 でトンネルを張る。
 //
-// 経路は route-based にする。トンネルは XFRM インターフェース（if_id）に結び付け、
-// strongSwan には経路を作らせない（install_routes = no）。サーバーが配るトラフィック
+// ルートは route-based にする。トンネルは XFRM インターフェース（if_id）に結び付け、
+// strongSwan にはルートを作らせない（install_routes = no）。サーバーが配るトラフィック
 // セレクターが 0.0.0.0/0 でも、IPsec のポリシーはこのインターフェースを通る通信
-// にしか効かない。接続先への経路は、ほかの backend と同じく connect が1つずつ
+// にしか効かない。接続先へのルートは、ほかの backend と同じく connect が1つずつ
 // このインターフェースへ作る。L2TP/IPsec の ipsec.conf（stroke）は if_id を
 // 扱えないので、こちらは swanctl を使う。
 
-// IKEv2Settings は、ikev2 backend の秘密でない設定である。
+// IKEv2Settings は、ikev2 backend のシークレットでない設定である。
 type IKEv2Settings struct {
 	// Server は、VPNサーバーの名前またはアドレスである。名前はコンテナの中で
 	// 名前解決する。
@@ -52,7 +52,7 @@ const (
 	IKEv2AuthenticationPSK = "psk"
 )
 
-// IKEv2Secrets は、ikev2 backend の秘密である。使うのは、認証の方式に合う方だけである。
+// IKEv2Secrets は、ikev2 backend のシークレットである。使うのは、認証の方式に合う方だけである。
 type IKEv2Secrets struct {
 	// Password は、EAP-MSCHAPv2 のパスワードである。
 	Password string
@@ -78,7 +78,7 @@ var ikev2Link = xfrmInterface{
 	Name: "ipsec0",
 	// ID は、IPsec のポリシーと SA をこのインターフェースに結び付ける if_id である。
 	// 0 は「どのインターフェースにも結び付けない」を表すので使えない。コンテナの
-	// 中にはこの経路しか無いので、ほかの値と重ならない。
+	// 中にはこのルートしか無いので、ほかの値と重ならない。
 	ID: 1,
 	// MTU は、ESP を UDP で包むヘッダ（外側の IP、UDP、ESP、IV、パディング、ICV で
 	// 100 バイトまで）を足しても 1500 に収まる大きさである。
@@ -133,7 +133,7 @@ func (ikev2Backend) validateSettings(profile Profile) error {
 // 書けるかを確かめる。空はサーバーの名前を使う。
 //
 // ひとつのサーバーに決まらない値は断る。サーバーの ID をそれにすると、信頼する
-// 認証局の証明書を持つ誰とでも繋ぎ、EAP のユーザー名とパスワードの応答を渡してしまう。
+// 認証局の証明書を持つ誰とでも接続し、EAP のユーザー名とパスワードの応答を渡してしまう。
 func validateServerIdentity(identity string) error {
 	const field = "ikev2.serverIdentity"
 	if identity == "" {

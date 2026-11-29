@@ -18,7 +18,7 @@ type RemoteEngineDirectory interface {
 	// RemoteEngineOpener は、CLI の sshc open <接続名> が使う。
 	RemoteEngineOpener
 	Engines() ([]string, error)
-	// Connected は、alias の実行先へ今繋がっているかを、繋ぎに行かずに答える。
+	// Connected は、alias の実行先へ今接続しているかを、接続を始めずに答える。
 	Connected(alias string) bool
 	AddEngine(ctx context.Context, alias string) error
 	RemoveEngine(alias string) error
@@ -51,14 +51,14 @@ type RemoteEngineHandlers struct {
 	forwards *runTargetForwardRelays
 }
 
-// enginesPrefix は、実行先のエンジンの受け口の頭である。:alias のあとの経路は、
+// enginesPrefix は、実行先のエンジンの受け口の頭である。:alias のあとのパスは、
 // 接続先のエンジンの /api/v1/… へそのまま取り次ぐ。
 const enginesPrefix = "/api/v1/engines"
 
 // registerRemoteEngineRoutes は、実行先のエンジンの受け口を登録する。取り次ぐのは、画面が
 // リモートセッションの実行先のものとして出す操作だけで、名指しで書いたものに限る。ターミナルの
 // 操作はここに、ほかの画面の操作は forwardedRoutes に書く。制御用の読み取りは取り次がない
-// （画面が出さない）。ここの経路は契約の検査がソースから読むので、一本ずつ書く。
+// （画面が出さない）。ここのルートは契約の検査がソースから読むので、一本ずつ書く。
 func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers) {
 	// 登録する受け口はどれも handlers の写しを持つので、共有する状態は登録の前に作る。
 	if handlers.forwards == nil {
@@ -148,7 +148,7 @@ func (h RemoteEngineHandlers) Add(c *echo.Context) error {
 	if err := h.Engines.AddEngine(c.Request().Context(), request.Alias); err != nil {
 		return remoteEngineProblem(c, err)
 	}
-	// 足すときに繋いで確かめたので、繋がっている。
+	// 足すときに接続して確かめたので、接続している。
 	return c.JSON(http.StatusCreated, api.RemoteEngine{Alias: request.Alias, Connected: true})
 }
 

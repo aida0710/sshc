@@ -114,8 +114,8 @@ func (m *Manager) Engines() ([]string, error) {
 	return m.options.Store.Engines()
 }
 
-// Connected は、alias の実行先へ、SSH の接続と接続先のエンジンの資格の両方を今持っているかを
-// 答える。持っていれば、取り次ぎは繋ぎ直しも認証もせずに届く。繋ぎには行かない。
+// Connected は、alias の実行先へ、SSH の接続と接続先のエンジンの認証情報の両方を今持っているかを
+// 答える。持っていれば、取り次ぎは接続し直しも認証もせずに届く。接続はしない。
 func (m *Manager) Connected(alias string) bool {
 	m.mutex.Lock()
 	target := m.hosts[alias]
@@ -130,7 +130,7 @@ func (m *Manager) Connected(alias string) bool {
 
 // DialRunTargetLoopback は、実行先 alias の 127.0.0.1:port へ、取り次ぎに使う SSH の接続の上で
 // TCP を開く。実行先のセッションのポート転送を、このマシンの待ち受けからつなぐのに使う。
-// SSH の接続が切れていれば繋ぎ直す。
+// SSH の接続が切れていれば接続し直す。
 func (m *Manager) DialRunTargetLoopback(ctx context.Context, alias string, port int) (net.Conn, error) {
 	engine, err := m.engine(alias)
 	if err != nil {

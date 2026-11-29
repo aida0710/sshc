@@ -226,7 +226,7 @@ const (
 // defaultHostKeyAlgorithms は、他に手がかりが無いときに名乗る順である。
 //
 // 順番は OpenSSH の既定に合わせてある。x/crypto の既定表は ECDSA と RSA を
-// Ed25519 より前に置くが、それに従うと、初めて繋ぐホストについて覚える鍵の種類が
+// Ed25519 より前に置くが、それに従うと、初めて接続するホストについて覚える鍵の種類が
 // `ssh` の覚えるものと変わる。同じ known_hosts を二つのクライアントが書くのだから、
 // 順番は揃っている方がよい。
 //
@@ -286,7 +286,7 @@ func (lookup *hostKeyLookup) algorithms() []string {
 // Knows は、照合に使う known_hosts のどれかが、このホストの鍵をすでに持っているかを
 // 報告する。@revoked と @cert-authority の行は鍵として数えない。
 //
-// 保存したパスワードで繋ぐ非対話の経路は、未知のホストの確認に答えられない。
+// 保存したパスワードで接続する非対話の処理は、未知のホストの確認に答えられない。
 // 画面は保存の前にこれを尋ね、接続と同じ照合で警告を出す。
 func (h HostKeys) Knows(target Target) (bool, error) {
 	entries, err := h.entriesFor(target)
@@ -337,7 +337,7 @@ func (h HostKeys) entriesFor(target Target) ([]hostEntry, error) {
 //
 // RSA だけは、鍵の種類と署名アルゴリズムが一対一ではない。known_hosts は
 // ssh-rsa としか書かないが、それをそのまま名乗ると SHA-1 の署名だけを求める
-// ことになり、SHA-1 を断る今どきのサーバーとは繋がらない。同じ鍵で名乗れる
+// ことになり、SHA-1 を断る今どきのサーバーとは接続できない。同じ鍵で名乗れる
 // SHA-2の二つをOpenSSHと同じ順で返す。SHA-1のssh-rsaは利用者が
 // HostKeyAlgorithmsで明示した接続だけに限る。
 func signatureAlgorithms(keyType string) []string {
@@ -484,7 +484,7 @@ func (h HostKeys) remember(target Target, key ssh.PublicKey, offered string) (st
 
 // UnknownHostPrompt は、OpenSSH が同じ場面で出す問いに寄せた文言である。
 //
-// フィンガープリントを見せるのは、そのユーザーが別の経路で確かめられるようにするため
+// フィンガープリントを見せるのは、そのユーザーが別の手段で確かめられるようにするため
 // である。見せずに「続けますか」とだけ尋ねるのは、確かめる手段を持たない問いである。
 func UnknownHostPrompt(target Target, key ssh.PublicKey) string {
 	fingerprint := ssh.FingerprintSHA256(key)

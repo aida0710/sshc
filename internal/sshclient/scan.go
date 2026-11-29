@@ -52,7 +52,7 @@ func ScanHostKeys(
 		if err != nil {
 			lastErr = err
 			if !reached {
-				// 繋がらなかった。種別の問題ではない。残りを試しても
+				// 接続できなかった。種別の問題ではない。残りを試しても
 				// 同じ理由で同じだけ待つだけである。
 				break
 			}
@@ -76,7 +76,7 @@ func ScanHostKeys(
 
 // scanOne は、ひとつの種別について鍵を尋ねる。
 //
-// reached は、そのアドレスに繋がったかを報告する。繋がらなかったことと、
+// reached は、そのアドレスに接続できたかを報告する。接続できなかったことと、
 // その種別を持っていなかったことは別の結果である。
 func scanOne(
 	ctx context.Context,

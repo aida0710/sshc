@@ -212,7 +212,7 @@ func (m *TransferManager) persistJobsLocked(force bool) error {
 	return err
 }
 
-// writeQueueAtomically は他の状態 file と同じ storage の経路で書く。symlink を辿らず、
+// writeQueueAtomically は他の状態 file と同じ storage の処理で書く。symlink を辿らず、
 // Windows では所有者だけの ACL と write-through の置換になる。
 func writeQueueAtomically(filename string, contents []byte) error {
 	if len(contents) > maxTransferQueueBytes {

@@ -8,15 +8,15 @@ import (
 	"time"
 )
 
-// 経路の状態（どのコンテナが動いているか）を、docker から短い時間だけ覚えて使い回す。
+// ルートの状態（どのコンテナが動いているか）を、docker から短い時間だけ覚えて使い回す。
 //
-// 経路の状態を読むには docker ps が要る。Docker Desktop の mac では1回に1秒近く
+// ルートの状態を読むには docker ps が要る。Docker Desktop の mac では1回に1秒近く
 // かかることがある。VPN画面の読み直し、別のタブ、CLI の段階の知らせが同じ時間に
 // 読みに来ても、docker は1回だけ呼び、その結果を分け合う。Docker が使えないことも
 // 同じ長さだけ覚え、docker info を読み取りのたびには呼ばない。sshcエンジンが自分で
-// 起動・停止した経路は、覚えた内容より新しいので、docker を待たずに反映する。
+// 起動・停止したルートは、覚えた内容より新しいので、docker を待たずに反映する。
 
-// routeReadingLifetime は、docker から読んだ経路の状態を使い回す長さである。
+// routeReadingLifetime は、docker から読んだルートの状態を使い回す長さである。
 //
 // VPN画面の読み直しの間隔（5秒）より短くし、読み直すたびに新しい状態を見せる。
 // 同じ時間に来た読み取りは、1回の docker ps を分け合う。sshcエンジンの外で起きた
@@ -24,11 +24,11 @@ import (
 // 画面の読み直しの間隔の和までになる。
 const routeReadingLifetime = 3 * time.Second
 
-// routeReadingTimeout は、経路の状態を読みに行く docker を待つ上限である。応えない
+// routeReadingTimeout は、ルートの状態を読みに行く docker を待つ上限である。応えない
 // docker を待ち続けて、読み取りが積み重ならないようにする。
 const routeReadingTimeout = 30 * time.Second
 
-// routeReading は、docker から一度に読んだ経路の状態である。
+// routeReading は、docker から一度に読んだルートの状態である。
 type routeReading struct {
 	// containers は、この engine のコンテナがあるプロファイルと、そのコンテナが
 	// 動いているかである。
@@ -36,7 +36,7 @@ type routeReading struct {
 	// err は、読めなかった理由である（Docker が無い、動いていない）。
 	err error
 	// since は、読み始めたときの変更の番号である。これより後に sshcエンジンが
-	// 起動・停止した経路は、読んだ内容より新しい。
+	// 起動・停止したルートは、読んだ内容より新しい。
 	since uint64
 	// readAt は、読み終えた時刻である。使い回してよいかの判定に使う。
 	readAt time.Time
@@ -46,7 +46,7 @@ type routeReading struct {
 	done chan struct{}
 }
 
-// routeReadings は、最後に読み終えた経路の状態と、いま読んでいる途中のものである。
+// routeReadings は、最後に読み終えたルートの状態と、いま読んでいる途中のものである。
 type routeReadings struct {
 	mutex   sync.Mutex
 	latest  *routeReading
@@ -94,7 +94,7 @@ func (manager *Manager) startReadingRoutes() (*routeReading, bool) {
 	return readings.pending, false
 }
 
-// readRoutesFromDocker は、docker から経路の状態を読み、読み終えたものとして覚える。
+// readRoutesFromDocker は、docker からルートの状態を読み、読み終えたものとして覚える。
 //
 // 読みに来た要求の ctx には結び付けない。最初に来た要求が取り消されても、同じ結果を
 // 待っているほかの要求のために読み切る。
@@ -116,7 +116,7 @@ func (manager *Manager) readRoutesFromDocker(reading *routeReading) {
 	close(reading.done)
 }
 
-// forgetRoutes は、覚えている経路の状態と、いま読んでいる途中のものを捨てる。次の
+// forgetRoutes は、覚えているルートの状態と、いま読んでいる途中のものを捨てる。次の
 // 読み取りは docker から読み直す。
 func (manager *Manager) forgetRoutes() {
 	readings := &manager.readings
@@ -150,7 +150,7 @@ func (manager *Manager) listContainers(ctx context.Context) (map[string]bool, er
 	return containers, nil
 }
 
-// noteChange は、sshcエンジンがこの経路を起動・停止したことを記録する。docker から
+// noteChange は、sshcエンジンがこのルートを起動・停止したことを記録する。docker から
 // 読んだ状態より新しいので、状態を組み立てるときにこちらを使う。
 func (manager *Manager) noteChange(state *routeState) {
 	state.noteChanged(manager.changes.Add(1))

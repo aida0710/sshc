@@ -967,7 +967,7 @@ func (b *destinationCapturingBody) Read(destination []byte) (int, error) {
 
 func (b *destinationCapturingBody) Close() error { b.closed = true; return nil }
 
-// 送れなかった要求の応答は、サーバーが映した秘密を heap に残さないよう、読んだ bytes を消してから捨てる。
+// 送れなかった要求の応答は、サーバーが映したシークレットを heap に残さないよう、読んだ bytes を消してから捨てる。
 func TestDiscardingAResponseErasesTheReadBuffer(t *testing.T) {
 	body := &destinationCapturingBody{contents: []byte("server reflected " + vaultPasswordCanary)}
 	response := &http.Response{StatusCode: http.StatusInternalServerError, Body: body, Header: make(http.Header)}
@@ -1196,8 +1196,8 @@ func TestRunVaultPasswordlessActionsDoNotAskForCurrentPassword(t *testing.T) {
 }
 
 // engine が終了処理を経ずに消えて handoff だけが残り、同じ port を別の process が
-// 取った状況である。そいつは status に本物らしい答えを返せるが、handoff の秘密は
-// 知らない。CLI は秘密を送らず、password prompt にも進まない。
+// 取った状況である。そいつは status に本物らしい答えを返せるが、handoff のシークレットは
+// 知らない。CLI はシークレットを送らず、password prompt にも進まない。
 func TestRunVaultUnlockSendsNothingToAnEngineThatCannotProveTheHandoffSecret(t *testing.T) {
 	var secretSeen, passwordPrompted bool
 	var requests []string
@@ -1207,7 +1207,7 @@ func TestRunVaultUnlockSendsNothingToAnEngineThatCannotProveTheHandoffSecret(t *
 			secretSeen = true
 		}
 		if request.URL.Path == httpserver.ChallengePath {
-			// 秘密を知らないので、適当な proof を返す。
+			// シークレットを知らないので、適当な proof を返す。
 			response.Header().Set(handoff.ProofHeader, handoff.Prove("not the secret", request.Header.Get(handoff.ChallengeHeader)))
 			response.WriteHeader(http.StatusNoContent)
 			return
@@ -1237,7 +1237,7 @@ func TestRunVaultUnlockSendsNothingToAnEngineThatCannotProveTheHandoffSecret(t *
 
 // engine を確かめたあと、パスワードを入力しているあいだに engine が消え、同じ port を
 // 別のプロセスが取った状況である。送る直前に確かめ直すので、パスワードも handoff の
-// 秘密もそのプロセスへは届かない。
+// シークレットもそのプロセスへは届かない。
 func TestRunVaultUnlockSendsNothingWhenThePortChangesHandsDuringThePrompt(t *testing.T) {
 	secret := testHandoff("").Secret
 	replaced := false

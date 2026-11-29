@@ -71,7 +71,7 @@ func TestListSkipsAliasesThisApplicationRefusesToEvaluate(t *testing.T) {
 			t.Errorf("stderr = %q, want it to report %q", stderr.String(), refused)
 		}
 	}
-	// 落とした alias を報告するときも、端末制御文字はそのまま書かない。
+	// 落とした alias を報告するときも、ターミナルの制御文字はそのまま書かない。
 	if strings.ContainsRune(stderr.String(), '\x1b') {
 		t.Errorf("stderr = %q, want the escape sequence quoted", stderr.String())
 	}

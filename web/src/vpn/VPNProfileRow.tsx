@@ -11,7 +11,7 @@ import { vpnPhases } from "./vpnPhases";
 
 // VPNプロファイルの一覧の1行と、その列の見出し。行は、方式とサーバー・いまの状態とコンテナの中の
 // トンネル・このプロファイルを使う接続を見せる。接続と切断は行のボタンで、ログ・編集・名前の変更・
-// 削除は「…」で受け付ける。動いている経路の［接続］は、編集で変わった設定で経路を作り直させる。接続へプロファイルを付けたり外したりするのは Connections で行う。
+// 削除は「…」で受け付ける。動いているルートの［接続］は、編集で変わった設定でルートを作り直させる。接続へプロファイルを付けたり外したりするのは Connections で行う。
 
 // VPNProfileRowAction は、行から始め、画面全体を待たせる操作である。名前の変更と削除は
 // ダイアログを閉じてから始まるので、待つ間は行の「…」の場所に回転の印を出す。
@@ -70,11 +70,11 @@ export function VPNProfileRow({
   busy: boolean;
   // busyWith は、その操作をこの行から始めて待っているかを答える。
   busyWith: (action: VPNProfileRowAction) => boolean;
-  // starting は、この画面がこのプロファイルの経路を用意させている最中であることを表す。
+  // starting は、この画面がこのプロファイルのルートを用意させている最中であることを表す。
   starting: boolean;
-  // available は、このマシンが経路を作れるかどうかである。
+  // available は、このマシンがルートを作れるかどうかである。
   available: boolean;
-  // checking は、経路の状態をまだ確かめていないことを表す。確かめるまでは、状態を
+  // checking は、ルートの状態をまだ確かめていないことを表す。確かめるまでは、状態を
   // 見せず、接続と切断も受け付けない。
   checking: boolean;
   // editing は、この行の下に編集のフォームを開いていることを表す。
@@ -84,7 +84,7 @@ export function VPNProfileRow({
   const t = useTranslate();
   const name = status.profile.name;
   const phase = vpnPhases[status.phase ?? ""];
-  // preparing は、この画面かほかの入口（CLI、Terminal）が経路を用意している最中である。
+  // preparing は、この画面かほかの入口（CLI、Terminal）がルートを用意している最中である。
   // 用意の途中でも切断でき、sshcエンジンは用意を打ち切る。
   const preparing = starting || phase !== undefined;
   const up = status.relaySocket !== "";
@@ -136,7 +136,7 @@ export function VPNProfileRow({
         <ProfileConnections connections={status.connections} />
       </div>
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 @2xl:col-start-auto @2xl:row-start-auto @2xl:pr-1">
-        {/* 経路を用意している間は、左の札が回る印と「接続中」を出すので、［接続］は押せなくするだけにする
+        {/* ルートを用意している間は、左の札が回る印と「接続中」を出すので、［接続］は押せなくするだけにする
             （同じことを2か所で言わない。Home の接続先のカードと同じ形）。 */}
         <Button
           small
@@ -173,8 +173,8 @@ export function VPNProfileRow({
   );
 }
 
-// TunnelDetail は、コンテナの中のトンネルが名乗っているものを見せる。繋がらない
-// ときに、経路がどこまでできているかを利用者が自分で読める場所である。列が狭いので
+// TunnelDetail は、コンテナの中のトンネルが名乗っているものを見せる。接続できない
+// ときに、ルートがどこまでできているかを利用者が自分で読める場所である。列が狭いので
 // 値だけを並べ、項目の名前は読み上げと title で伝える。
 function TunnelDetail({ tunnel }: { tunnel: NonNullable<VPNProfileStatus["tunnel"]> }) {
   const t = useTranslate();

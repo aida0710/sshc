@@ -50,7 +50,7 @@ func TestRunSendsStdinAndReadsTheOutput(t *testing.T) {
 	}
 }
 
-// 非対話処理なので端末を要求しない。
+// 非対話処理なのでターミナルを要求しない。
 func TestRunRequestsNoTerminal(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})

@@ -3,7 +3,7 @@ package vpnrefusal
 import "sshc/internal/vpn"
 
 // WireGuard の設定ファイルとプロファイルを受け取れなかった理由と、VPN 経由で接続先へ
-// 繋げなかった理由の言い方である。
+// 接続できなかった理由の言い方である。
 
 // wireGuardDirectiveReasons は、WireGuard の設定ファイルの項目ひとつを断った理由の言い方である。
 var wireGuardDirectiveReasons = map[vpn.Reason]string{
@@ -29,7 +29,7 @@ var wireGuardFieldReasons = map[vpn.Reason]string{
 	vpn.ReasonMTUOutOfRange: "MTUは576〜65535で指定してください。",
 }
 
-// wireGuardTargetReasons は、WireGuard の経路で接続先へ繋げなかった理由の言い方である。
+// wireGuardTargetReasons は、WireGuard のルートで接続先へ接続できなかった理由の言い方である。
 var wireGuardTargetReasons = map[vpn.FailureReason]string{
 	vpn.FailureTargetNotAllowed: "接続先が、WireGuardのどの[Peer]のAllowedIPsにも含まれていません。" +
 		"設定ファイルのAllowedIPsと、接続のHostNameを確認してください。",

@@ -200,7 +200,7 @@ func TestTheImagePhaseIsReportedOnlyWhenTheImageIsBuilt(t *testing.T) {
 	}
 }
 
-// VPN経路の起動に失敗したとき、元のエラーは経路の記録にだけ残す。接続ログには
+// VPNルートの起動に失敗したとき、元のエラーはルートの記録にだけ残す。接続ログには
 // 接続の側（sshclient の「失敗の詳細」）が書くので、ここからも書くと2回並ぶ。
 // docker build の出力の最後の行は1回だけ写し、エラーの文には要点の1行だけを残す。
 // （-vvv で見ている Terminal には、これとは別に途中の出力も流れる。）
@@ -258,7 +258,7 @@ func (shown *shownLines) Write(_ connectionlog.Level, message string) {
 }
 
 // イメージを作るあいだ、docker build の行を書かれるたびに -vvv の接続ログへ流す。
-// 経路の記録には流さない。数百行になり、記録の上限から準備の行を押し出す。
+// ルートの記録には流さない。数百行になり、記録の上限から準備の行を押し出す。
 func TestTheImageBuildIsShownLineByLineButNotRecorded(t *testing.T) {
 	docker := fakeDocker(t, `case "$1" in
 image) echo 'Error response from daemon: No such image: x' >&2; exit 1 ;;
@@ -287,7 +287,7 @@ exit 0
 	}
 }
 
-// 経路の起動を取り消すと、docker が起動した子プロセス（docker build の docker-buildx の
+// ルートの起動を取り消すと、docker が起動した子プロセス（docker build の docker-buildx の
 // ような）が出力を持っていても、待たずに戻る。
 func TestCancellingDockerDoesNotWaitForItsChildren(t *testing.T) {
 	const promptly = 5 * time.Second
@@ -319,7 +319,7 @@ func TestCancellingDockerDoesNotWaitForItsChildren(t *testing.T) {
 	}
 }
 
-// docker logs が出力のあとで失敗しても、接続ログと経路の記録にシークレットを書かない。
+// docker logs が出力のあとで失敗しても、接続ログとルートの記録にシークレットを書かない。
 // 読めた行は伏せてから返す。
 func TestContainerLogsThatFailMidwayAreRedacted(t *testing.T) {
 	const secretPassword = "hunter2-secret"

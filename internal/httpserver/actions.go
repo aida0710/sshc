@@ -90,7 +90,7 @@ func (h ActionHandlers) IssueAction(c *echo.Context) error {
 
 // issueEvidence は、別のレスポンスに確認トークンを同梱するサブシステム向けに、
 // サーバーが導出した計画全体へトークンを結び付ける。evidence を HTTP 入力から
-// 受け取る経路は公開しない。
+// 受け取る手段は公開しない。
 //
 // consume と同じく、真偽値が false のときは拒否のレスポンスを書き込み済みである。
 // problem() は書き込みに成功すると nil を返すので、error だけで判定すると

@@ -165,7 +165,7 @@ func TestBrowserDemoNeededScriptFollowsWhatTheDemoRuns(t *testing.T) {
 }
 
 // 全E2E は実バイナリをブラウザから操作するため時間がかかる。独立jobにはせず、
-// Makefile のローカル実行経路を維持する。主要画面のaxe検査だけはweb jobで走る。
+// Makefile でローカルに実行する手順を維持する。主要画面のaxe検査だけはweb jobで走る。
 func TestCIWorkflowLeavesTheFullEndToEndSuiteForLocalRuns(t *testing.T) {
 	document := readWorkflowDocument(t)
 	for _, id := range []string{"e2e", "e2e-windows"} {

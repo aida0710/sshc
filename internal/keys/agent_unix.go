@@ -9,7 +9,7 @@ import (
 
 // newPlatformAgent は、SSH_AUTH_SOCK の指す Unix ソケットへ接続する。
 //
-// 変数を読むのは OpenSSH 自身がそう約束しているからである。端末ごとに
+// 変数を読むのは OpenSSH 自身がそう約束しているからである。ターミナルごとに
 // 別の agent が立つ環境があり、どれに通信するかを決めているのはその変数だけである。
 func newPlatformAgent(lookup func(string) (string, bool)) Agent {
 	return Agent{

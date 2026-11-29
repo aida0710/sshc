@@ -15,10 +15,10 @@ import (
 
 // Windows では、エージェントの宛先を環境から変えられない。
 //
-// Unix の SSH_AUTH_SOCK は OpenSSH 自身の約束であり、端末ごとに別の agent が
+// Unix の SSH_AUTH_SOCK は OpenSSH 自身の約束であり、ターミナルごとに別の agent が
 // 立つ環境ではそれが唯一の手掛かりである。Windows にその約束は無い。読める変数
 // をひとつでも見れば、それは「鍵とパスフレーズを任意のパイプへ渡す方法」に
-// なる。この経路を通るのは復号済みの秘密鍵である。
+// なる。そのパイプを通るのは復号済みの秘密鍵である。
 func TestTheWindowsAgentReadsNoEnvironmentToFindItsPipe(t *testing.T) {
 	t.Parallel()
 	consulted := make([]string, 0, 4)
@@ -48,7 +48,7 @@ func TestTheWindowsAgentReadsNoEnvironmentToFindItsPipe(t *testing.T) {
 	}
 }
 
-// 宛先に認証情報は現れない。エラーもログもこの文字列を含むので、そこに秘密が
+// 宛先に認証情報は現れない。エラーもログもこの文字列を含むので、そこにシークレットが
 // 混ざる余地を残さない。
 func TestTheWindowsAgentPipeNameCarriesNothingPrivate(t *testing.T) {
 	t.Parallel()
@@ -62,6 +62,6 @@ func TestTheWindowsAgentPipeNameCarriesNothingPrivate(t *testing.T) {
 	}
 }
 
-// このテストは繋いだ先で何かをするのではなく、どこへ繋ごうとしたかだけを
+// このテストは接続した先で何かをするのではなく、どこへ接続しようとしたかだけを
 // 見る。だから dial は必ず断る。
 var errAgentTestRefused = errors.New("refused by the test")

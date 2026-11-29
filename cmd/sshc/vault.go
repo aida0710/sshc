@@ -40,7 +40,7 @@ var (
 )
 
 // passwordTerminal は、マスターパスワードを通常の stdin pipe から分離する。
-// no-echo 読み取りができない入力を先に拒むことで、パイプや履歴へ秘密を置かない。
+// no-echo 読み取りができない入力を先に拒むことで、パイプや履歴へシークレットを置かない。
 type passwordTerminal interface {
 	IsTerminal(fd int) bool
 	// ReadPassword calls prompt only after no-echo input is active. It restores the
@@ -340,7 +340,7 @@ func finishVaultMutation(ctx context.Context, environment commandEnvironment, mu
 	}
 	// パスワードの入力を待つあいだに engine が終わり、別のプロセスが同じ port を
 	// 取っているかもしれない。最初に確かめた engine のままであることを、handoff の
-	// 秘密とパスワードを送る直前に確かめ直す。
+	// シークレットとパスワードを送る直前に確かめ直す。
 	if err := proveEngine(ctx, found, noRedirectClient(client)); err != nil {
 		clear(payload)
 		return reportEngineUnreachable(ctx, err, stderr)
@@ -416,8 +416,8 @@ func fetchVaultStatus(
 	return fetchEngineStatus(ctx, client, found, httpserver.VaultStatusPath)
 }
 
-// sendVaultPOST は payload の所有権を受け取り、Do が戻るすべての経路で消去する。
-// oneShotSecretPayload は Seek/GetBody を持たず、redirect に秘密を再送できない。
+// sendVaultPOST は payload の所有権を受け取り、Do がどう戻っても消去する。
+// oneShotSecretPayload は Seek/GetBody を持たず、redirect にシークレットを再送できない。
 func sendVaultPOST(
 	ctx context.Context,
 	client *http.Client,
@@ -432,7 +432,7 @@ func sendVaultPOST(
 
 // vaultCommandClient は対話的な Vault 操作を短い接続確認タイムアウトから分離する。
 // パスワード変更の engine 側は、ほかの sshc が workspace を持っていれば最長 30 秒
-// 待ち、そのあと Vault、同期設定、すべての世代バックアップを再封印する。バックアップは
+// 待ち、そのあと Vault、同期設定、すべての世代バックアップを暗号化し直す。バックアップは
 // 履歴とともに増え、遅いマシンでは数十秒かかりうるので、余裕を持たせる。リモートの
 // スナップショットには書かない。キャンセルは引き続きリクエストコンテキストで伝播し、
 // engine は錠を待つあいだに諦められた変更を始めない。

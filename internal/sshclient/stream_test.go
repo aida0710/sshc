@@ -34,8 +34,8 @@ func streamSetup(
 }
 
 // stdout と stderr は分かれて届く。混ざれば、出力を集めた側はコマンドの
-// 結果と診断を区別できない。対話セッションがこれを一本に畳んでいるのは端末が
-// ひとつだからで、端末が無いここではその理由が無い。
+// 結果と診断を区別できない。対話セッションがこれを一本にまとめているのはターミナルが
+// ひとつだからで、ターミナルが無いここではその理由が無い。
 func TestStreamKeepsTheTwoOutputsApart(t *testing.T) {
 	_, dialer, target := streamSetup(t, serverOptions{
 		OnShell: func(channel ssh.Channel) {
@@ -149,7 +149,7 @@ func TestStreamHandsTheCommandOverUnchanged(t *testing.T) {
 	}
 }
 
-// 端末を要求しない。要求すれば相手の出力に画面制御が混ざり、集めた側が
+// ターミナルを要求しない。要求すれば相手の出力に画面制御が混ざり、集めた側が
 // 読めなくなる。
 func TestStreamNeverAsksForATerminal(t *testing.T) {
 	server, dialer, target := streamSetup(t, serverOptions{})
@@ -168,7 +168,7 @@ func TestStreamNeverAsksForATerminal(t *testing.T) {
 // 増やしてはならない。
 func TestStreamRefusesAnUnknownHostInsteadOfTrustingIt(t *testing.T) {
 	_, dialer, target := streamSetup(t, serverOptions{})
-	// 覚えていない状態にする。設定が accept-new でも、この経路は yes で読む。
+	// 覚えていない状態にする。設定が accept-new でも、この入口は yes で読む。
 	target.Strict = "accept-new"
 	dialer.HostKeys = sshclient.HostKeys{Read: func(string) ([]byte, error) { return nil, nil }}
 
@@ -234,7 +234,7 @@ func TestStreamStopsWhenTheContextIsDone(t *testing.T) {
 		finished <- err
 	}()
 	// コマンドが走り出してから取り消す。接続の途中で取り消すと、動いている
-	// ストリームを止める経路ではなく、接続を諦める経路を試すことになる。
+	// ストリームを止める処理ではなく、接続を諦める処理を試すことになる。
 	<-started
 	cancel()
 
@@ -248,8 +248,8 @@ func TestStreamStopsWhenTheContextIsDone(t *testing.T) {
 	}
 }
 
-// 走らせるものが無いなら、繋ぐ前に断る。空のコマンドはシェルを開く指示では
-// ない。この入口は端末を開かないので、それは何も起きないことになる。
+// 走らせるものが無いなら、接続する前に断る。空のコマンドはシェルを開く指示では
+// ない。この入口はターミナルを開かないので、それは何も起きないことになる。
 func TestStreamRefusesAnEmptyCommandBeforeConnecting(t *testing.T) {
 	server, dialer, target := streamSetup(t, serverOptions{})
 

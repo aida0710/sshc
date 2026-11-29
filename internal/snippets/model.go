@@ -174,7 +174,7 @@ type RunFunc func(ctx context.Context, command string) (CommandOutput, error)
 type Resolution struct {
 	Target Target
 	Run    RunFunc
-	// Binding は、解決した接続先と経路の digest（sshclient.Target の
+	// Binding は、解決した接続先とルートの digest（sshclient.Target の
 	// AuthenticationBinding）である。起動スニペットの割り当てをこの値に結び付ける。
 	Binding string
 }

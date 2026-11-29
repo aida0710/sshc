@@ -65,7 +65,7 @@ func syncEngineOn(t *testing.T, bucket *measuredSyncBucket) (*echo.Echo, *remote
 		t.Fatal(err)
 	}
 	// 暗号化する鍵は保管庫から来る。押したユーザーが打つものではない。製品は
-	// 接続先の設定と同じ経路で鍵を書くので、テストもそれを通す。
+	// 接続先の設定と同じ処理で鍵を書くので、テストもそれを通す。
 	if err := secrets.SetSyncKeyIfSettingsMatch(secret.SyncSettings{}, measuredSyncKey); err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +574,7 @@ func TestForcePushRequiresAOneTimeConfirmationForTheCurrentRemoteGeneration(t *t
 func TestPullResponseReportsEachDownloadAndTheAppliedOperation(t *testing.T) {
 	bucket := &measuredSyncBucket{}
 	_, producer, _ := measuredSyncEngine(t, bucket, map[string]string{"config": "Host edge\n"})
-	// producer も consumer も、同じ鍵で暗号化して開く。それが「端末をまたいで
+	// producer も consumer も、同じ鍵で暗号化して開く。それが「マシンをまたいで
 	// 共有される鍵」の意味である。
 	if _, err := producer.PushUsing(context.Background(), keyOf(measuredSyncKey), ""); err != nil {
 		t.Fatal(err)
@@ -1071,7 +1071,7 @@ func TestSetupCanReuseCredentialsWithoutReturningThem(t *testing.T) {
 	}
 }
 
-// リージョンは秘密ではない。それは署名スコープに入る値であり、R2 の "auto" と
+// リージョンはシークレットではない。それは署名スコープに入る値であり、R2 の "auto" と
 // 本物の AWS のバケットのリージョンとでは違うので、画面が現在値を出せなければ
 // 利用者は自分が何を設定したのかを確かめられない。
 func TestSyncStatusSaysWhichRegionIsConfigured(t *testing.T) {
@@ -1390,7 +1390,7 @@ func TestTheAutoSyncSwitchIsRememberedAndReported(t *testing.T) {
 	if err := json.Unmarshal(status.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	// この engine には巡回が繋がっていないので、入っていても走る場所が無い。
+	// この engine には巡回がつながっていないので、入っていても走る場所が無い。
 	// 画面が読むのは phase であり、そこは常に埋まっていなければならない。
 	if body.Auto.Phase == "" {
 		t.Fatalf("status carried no phase: %s", status.Body.String())

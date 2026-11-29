@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// 設定ファイル（wg-quick の形）で作った WireGuard の経路を、本物のコンテナと本物の
+// 設定ファイル（wg-quick の形）で作った WireGuard のルートを、本物のコンテナと本物の
 // トンネルで確かめる。相手は route_container_docker_test.go と同じテスト用の WireGuard である。
 // SSHC_VPN_DOCKER_TEST=1 のときだけ走る。
 
@@ -38,7 +38,7 @@ type wireGuardConfigRoute struct {
 	presharedKey string
 }
 
-// newWireGuardConfigRoute は、PresharedKey を使うテスト用の相手を立て、それに繋ぐ設定ファイルを
+// newWireGuardConfigRoute は、PresharedKey を使うテスト用の相手を立て、それに接続する設定ファイルを
 // 作る。設定ファイルは、鍵を含む本文のままシークレットとして渡す。
 func newWireGuardConfigRoute(t *testing.T, manager *Manager, ctx context.Context, name, allowedIPs string) wireGuardConfigRoute {
 	t.Helper()
@@ -72,8 +72,8 @@ func newWireGuardConfigRoute(t *testing.T, manager *Manager, ctx context.Context
 	}
 }
 
-// 設定ファイルの形で、PresharedKey を使う相手へ繋ぎ、トンネルの中の相手へ届く。MTU は設定
-// ファイルの値になり、経路は接続先の /32 だけである。
+// 設定ファイルの形で、PresharedKey を使う相手へ接続し、トンネルの中の相手へ届く。MTU は設定
+// ファイルの値になり、ルートは接続先の /32 だけである。
 func TestAWireGuardConfigWithAPresharedKeyCarriesAConnection(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	route := newWireGuardConfigRoute(t, manager, ctx, "wg-config", "10.77.0.0/24")
@@ -97,7 +97,7 @@ func TestAWireGuardConfigWithAPresharedKeyCarriesAConnection(t *testing.T) {
 	}
 }
 
-// AllowedIPs に無い接続先へは、WireGuard がパケットを送らない。繋ぎに行かずに、その理由を返す。
+// AllowedIPs に無い接続先へは、WireGuard がパケットを送らない。接続しに行かずに、その理由を返す。
 func TestATargetOutsideTheAllowedIPsSaysSo(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	route := newWireGuardConfigRoute(t, manager, ctx, "wg-allowed", tunnelServerAddress+"/32")

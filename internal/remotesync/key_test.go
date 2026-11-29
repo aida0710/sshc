@@ -23,7 +23,7 @@ func TestNewKeyIsReadableAndStrongEnoughToSealWith(t *testing.T) {
 		}
 	}
 
-	// 読み違いは、鍵を別の端末へ運ぶこの用途では「開かない」になる。
+	// 読み違いは、鍵を別のマシンへ運ぶこの用途では「開かない」になる。
 	if index := strings.IndexAny(key, "ILOU"); index >= 0 {
 		t.Fatalf("key %q contains a character that reads as another: %q", key, key[index])
 	}

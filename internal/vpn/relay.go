@@ -16,14 +16,14 @@ import (
 	"sshc/internal/netaccept"
 )
 
-// engine が経路ごとに差し出す中継である。
+// engine がルートごとに差し出す中継である。
 //
-// CLI（`sshc ssh <alias>`）とホストの ssh（`sshc vpn proxy`）は、ここへ繋ぐ。engine を
+// CLI（`sshc ssh <alias>`）とホストの ssh（`sshc vpn proxy`）は、ここへ接続する。engine を
 // 通すのは、どの入口からの接続も同じように数えるためである。数えられない接続が
-// あると、使っている経路を無操作と見なして停止してしまう。
+// あると、使っているルートを無操作と見なして停止してしまう。
 //
-// 繋いだ側は、最初に接続先を1行（`host:port\n`）送る。engine はその接続先へ繋ぎ、
-// 結果を1行の JSON（RelayReply）で返してから、両方向のバイト列を運ぶ。繋いだ側は
+// 接続した側は、最初に接続先を1行（`host:port\n`）送る。engine はその接続先へ接続し、
+// 結果を1行の JSON（RelayReply）で返してから、両方向のバイト列を運ぶ。接続した側は
 // 答えを読むまで何も送らない。
 
 // engineRelaySocketName は、engine が差し出す中継の名前である。
@@ -38,8 +38,8 @@ const (
 	// maxRelayLineBytes は、1行目（接続先）と答えの長さの上限である。名前の上限
 	// （253 字）とポートが収まる。
 	maxRelayLineBytes = 300
-	// relayRequestTimeout は、繋いでから1行目が届くまで待つ上限の既定値である。
-	// 繋いだまま何も送らない接続に、goroutine とファイル記述子を持たせ続けない。
+	// relayRequestTimeout は、接続してから1行目が届くまで待つ上限の既定値である。
+	// 接続したまま何も送らない接続に、goroutine とファイル記述子を持たせ続けない。
 	relayRequestTimeout = 10 * time.Second
 )
 
@@ -47,16 +47,16 @@ const (
 const (
 	// CodeDestinationInvalid は、接続先を VPN 経由で使えないことを表す。
 	CodeDestinationInvalid = "vpn_destination_invalid"
-	// CodeTargetFailed は、経路はあるが接続先へ繋げなかったことを表す。
+	// CodeTargetFailed は、ルートはあるが接続先へ接続できなかったことを表す。
 	CodeTargetFailed = "vpn_target_failed"
-	// CodeRouteFailed は、経路が使えないことを表す。
+	// CodeRouteFailed は、ルートが使えないことを表す。
 	CodeRouteFailed = "vpn_route_failed"
 )
 
 // ErrSocketPath は、中継のソケットを置く場所のパスが長すぎることを表す。
 var ErrSocketPath = errors.New("the vpn relay socket path is too long")
 
-// RelayReply は、engine の中継が1行目に答える1行である。Code が空なら繋がった。
+// RelayReply は、engine の中継が1行目に答える1行である。Code が空なら接続できた。
 type RelayReply struct {
 	Code   string `json:"code,omitempty"`
 	Reason string `json:"reason,omitempty"`
@@ -65,17 +65,17 @@ type RelayReply struct {
 // relayDialer は、engine の中継が受けた接続のために、接続先への接続を開く。
 type relayDialer func(ctx context.Context, address string) (net.Conn, error)
 
-// engineRelay は、ひとつの経路の中継の待ち受けである。
+// engineRelay は、ひとつのルートの中継の待ち受けである。
 type engineRelay struct {
 	path     string
 	listener net.Listener
 	// accepting は、受け付けの goroutine が終わると閉じる。
 	accepting chan struct{}
 	// lifetime は、待ち受けをやめると取り消される。1行目を待っている接続と、
-	// 接続先へ繋ぎに行っている接続を打ち切る。
+	// 接続先へ接続しに行っている接続を打ち切る。
 	lifetime context.Context
 	stop     context.CancelFunc
-	// requestTimeout は、繋いでから1行目が届くまで待つ上限である。
+	// requestTimeout は、接続してから1行目が届くまで待つ上限である。
 	requestTimeout time.Duration
 }
 
@@ -110,7 +110,7 @@ func (relay *engineRelay) accept(dial relayDialer) {
 	netaccept.Serve(relay.listener, 0, func(client net.Conn) { relay.serve(client, dial) })
 }
 
-// serve は、1行目の接続先へ繋ぎ、答えを返してから、両方向へバイト列を運ぶ。
+// serve は、1行目の接続先へ接続し、答えを返してから、両方向へバイト列を運ぶ。
 func (relay *engineRelay) serve(client net.Conn, dial relayDialer) {
 	defer func() { _ = client.Close() }()
 	_ = client.SetReadDeadline(time.Now().Add(relay.requestTimeout))
@@ -151,7 +151,7 @@ func readRelayLine(client io.Reader) (string, error) {
 	return "", errors.New("the relay line is too long")
 }
 
-// WriteRelayRequest は、繋ぐ側が1行目（接続先）を送る。
+// WriteRelayRequest は、接続する側が1行目（接続先）を送る。
 func WriteRelayRequest(writer io.Writer, address string) error {
 	if len(address) > maxRelayLineBytes || bytes.ContainsAny([]byte(address), "\r\n") {
 		return &DestinationError{Address: address, Reason: ReasonFormat}
@@ -169,7 +169,7 @@ func writeRelayReply(writer io.Writer, reply RelayReply) error {
 	return err
 }
 
-// ReadRelayReply は、繋ぐ側が engine の答えを読む。答えのあとのバイト列は読まない。
+// ReadRelayReply は、接続する側が engine の答えを読む。答えのあとのバイト列は読まない。
 func ReadRelayReply(reader io.Reader) (RelayReply, error) {
 	line, err := readRelayLine(reader)
 	if err != nil {
@@ -182,7 +182,7 @@ func ReadRelayReply(reader io.Reader) (RelayReply, error) {
 	return reply, nil
 }
 
-// relayReplyFor は、繋げなかった理由を答えの形へ直す。
+// relayReplyFor は、接続できなかった理由を答えの形へ直す。
 func relayReplyFor(err error) RelayReply {
 	var destination *DestinationError
 	if errors.As(err, &destination) {
@@ -199,7 +199,7 @@ func relayReplyFor(err error) RelayReply {
 	return RelayReply{Code: CodeRouteFailed, Reason: string(FailureUnknown)}
 }
 
-// pipeRelay は、受けた接続と経路の接続のあいだで、両方向へバイト列を運ぶ。
+// pipeRelay は、受けた接続とルートの接続のあいだで、両方向へバイト列を運ぶ。
 func pipeRelay(client, route net.Conn) {
 	var copying sync.WaitGroup
 	copying.Add(2)
@@ -228,7 +228,7 @@ func closeWrite(connection net.Conn) {
 	}
 }
 
-// close は、待ち受けをやめ、ソケットを消す。通っている接続は、経路の側が
+// close は、待ち受けをやめ、ソケットを消す。通っている接続は、ルートの側が
 // 閉じれば終わる。
 func (relay *engineRelay) close() error {
 	relay.stop()
@@ -243,7 +243,7 @@ func (relay *engineRelay) close() error {
 	return nil
 }
 
-// requireSocketPath は、この経路の中継のソケットのパスが長さの上限に収まるかを
+// requireSocketPath は、このルートの中継のソケットのパスが長さの上限に収まるかを
 // 確かめる。
 //
 // 収まらないと、中継が分かりにくい失敗の仕方で開けない。workspace が深い場所に

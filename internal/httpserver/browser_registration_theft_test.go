@@ -22,7 +22,7 @@ const (
 	theftTestProbe  = "/api/v1/probe-test"
 )
 
-// browserEntranceServer は、登録からの入り直しとサインアウトを本番と同じ経路で
+// browserEntranceServer は、登録からの入り直しとサインアウトを本番と同じルートで
 // 通す。登録の猶予とセッションの期限は同じ時計で進める。
 type browserEntranceServer struct {
 	server    *echo.Echo

@@ -21,7 +21,7 @@ import (
 //go:embed container
 var container embed.FS
 
-// defaultImageName は、sshc が経路に使うイメージの名前である。タグは中身から決まる。
+// defaultImageName は、sshc がルートに使うイメージの名前である。タグは中身から決まる。
 // VPN の結合テストは別の名前を使う（Manager.imageName）。
 const defaultImageName = "sshc-vpn"
 
@@ -143,7 +143,7 @@ func buildFailureSummary(output string) string {
 // タグは中身から決まるので、sshc を更新するたびに新しいイメージが1つ増える。消さないと、
 // 使わなくなったものが数百 MB ずつ残り続ける。どのバージョンの sshc が作ったかは
 // 見ないので、同じ Docker を使う、中身の違う sshc（新しいバージョンも含む）のイメージも
-// 消える。消された側は、次に経路を起動するときに作り直す。タグが2つ以上あるイメージは、
+// 消える。消された側は、次にルートを起動するときに作り直す。タグが2つ以上あるイメージは、
 // そのタグだけが外れる。動いているコンテナが使っているイメージは docker が消させない
 // ので、その失敗は無視する。
 //

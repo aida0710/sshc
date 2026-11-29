@@ -9,7 +9,7 @@ import "fmt"
 const (
 	// ReasonRunsCommand は、コマンドやプログラムを実行する指示であることを表す。
 	ReasonRunsCommand Reason = "runs_command"
-	// ReasonChangesRoutes は、経路や DNS を変える指示であることを表す。
+	// ReasonChangesRoutes は、ルートや DNS を変える指示であることを表す。
 	ReasonChangesRoutes Reason = "changes_routes"
 	// ReasonDecidedBySshc は、sshc が決める指示であることを表す。
 	ReasonDecidedBySshc Reason = "decided_by_sshc"

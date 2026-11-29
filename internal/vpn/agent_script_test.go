@@ -16,7 +16,7 @@ import (
 )
 
 // agentFunctions は、container/agent.sh から、名前を挙げた関数の定義を取り出す。
-// agent.sh は読み込むと経路を張り始めるので、確かめたい関数だけを別の script に並べる。
+// agent.sh は読み込むとルートを確立し始めるので、確かめたい関数だけを別の script に並べる。
 func agentFunctions(t *testing.T, names ...string) string {
 	t.Helper()
 	contents, err := container.ReadFile("container/agent.sh")

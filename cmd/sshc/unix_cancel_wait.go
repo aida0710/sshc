@@ -55,7 +55,7 @@ func (wake *unixCancelWake) close() {
 }
 
 // waitUnixReadable は inputFD が読めるようになるか、wakeFD が鳴る（ctx が取り消される）まで待つ。
-// 端末を cooked のまま待てるので、Ctrl-C を SIGINT に変える端末でも読み取りの途中で抜けられる。
+// ターミナルを cooked のまま待てるので、Ctrl-C を SIGINT に変えるターミナルでも読み取りの途中で抜けられる。
 func waitUnixReadable(
 	ctx context.Context, inputFD, wakeFD int, poll func([]unix.PollFd, int) (int, error),
 ) error {

@@ -173,7 +173,7 @@ func TestTheBannerIsShownFromBriefUpwardsWithoutControlCharacters(t *testing.T) 
 }
 
 // セッションを開くときに何を頼んだかは、深さ 2 で分かる。効かない設定も
-// ここで言う。`sshc info` を開かずに、繋いだ端末でそのまま読めるためである。
+// ここで言う。`sshc info` を開かずに、接続したターミナルでそのまま読めるためである。
 func TestTheDetailedLogListsWhatTheSessionAskedFor(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{

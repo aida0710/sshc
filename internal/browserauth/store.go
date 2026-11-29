@@ -1,7 +1,7 @@
-// Package browserauth は、この端末で一度登録したブラウザを記録する。
+// Package browserauth は、このマシンで一度登録したブラウザを記録する。
 //
 // ブラウザへ渡した認証情報そのものは保存せず、ワークスペースにはハッシュだけを
-// 残す。この状態は端末固有であり、リモート同期の対象にはしない。
+// 残す。この状態はマシン固有であり、リモート同期の対象にはしない。
 //
 // 登録は固定 loopback origin に置く再利用可能な bearer なので、奪われた場合の
 // 被害を時間と回数で区切る。recover のたびに token を差し替え（rotation）、
@@ -121,7 +121,7 @@ func (s *Store) Path() string {
 	return filepath.Join(s.workspace.Root(), filepath.FromSlash(PathRelative))
 }
 
-// HasRegistrations は、この端末に期限内の登録済みブラウザがあるかを返す。
+// HasRegistrations は、このマシンに期限内の登録済みブラウザがあるかを返す。
 func (s *Store) HasRegistrations() (bool, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()

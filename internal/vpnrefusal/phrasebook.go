@@ -15,9 +15,9 @@ type phrasebook struct {
 	fields map[vpn.Reason]string
 	// destinations は、接続先を VPN 経由で使えない理由の言い方である。
 	destinations map[vpn.Reason]string
-	// routes は、経路を用意できなかった理由の言い方である。
+	// routes は、ルートを用意できなかった理由の言い方である。
 	routes map[vpn.FailureReason]string
-	// targets は、経路はあるが接続先へ繋げなかった理由の言い方である。
+	// targets は、ルートはあるが接続先へ接続できなかった理由の言い方である。
 	targets map[vpn.FailureReason]string
 	// directives は、設定ファイルの指示ひとつを断った理由の言い方である。%s には
 	// 断った指示が入る。

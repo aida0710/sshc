@@ -388,7 +388,7 @@ func buildNativeCLI(request nativeBuildRequest, version string, dependencies nat
 		return err
 	}
 	// ファイル名ではなくバイナリヘッダーからターゲットを検証する。
-	// 焼いた直後にしか安く確かめられない。配ってからでは、動かない機械の
+	// 焼いた直後にしか安く確かめられない。配ってからでは、動かないマシンの
 	// 上でしか分からない。
 	if dependencies.verifyBinary == nil {
 		return nil
@@ -592,10 +592,10 @@ func containsControlCharacter(value string) bool {
 
 func withTargetEnvironment(environment []string, request nativeBuildRequest) []string {
 	result := append([]string(nil), environment...)
-	// GOENV をここでも畳み込む。Makefile も override GOENV = off を輸出している
+	// GOENV の表記をここでも統一する。Makefile も override GOENV = off を輸出している
 	// が、GNU Make の Windows 移植は変数名を大文字小文字で区別するので、呼び出し元
 	// が持っていた別表記が同じ環境に生き残り、大文字小文字を区別しない Windows の
-	// プロセス環境ではそちらが勝つ。setEnvironmentValue は表記違いをまとめて畳む
+	// プロセス環境ではそちらが勝つ。setEnvironmentValue は表記違いをまとめて一つにする
 	// ので、子の go build が見る GOENV はどの表記でも off ひとつになる。
 	result = setEnvironmentValue(result, "GOENV", "off")
 	result = setEnvironmentValue(result, "GOOS", request.goos)

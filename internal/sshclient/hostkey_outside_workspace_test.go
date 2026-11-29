@@ -83,7 +83,7 @@ func mirageAt(server *testServer, strict string, userKnownHostsFiles []string) s
 	return target
 }
 
-// connectionRoute は、StrictHostKeyChecking に従って未知のホスト鍵を受け入れる接続の経路である。
+// connectionRoute は、StrictHostKeyChecking に従って未知のホスト鍵を受け入れる接続のルートである。
 // SFTP の転送などの尋ねない接続は、未知の鍵を StrictHostKeyChecking に関わらず断るので含めない。
 type connectionRoute struct {
 	name string

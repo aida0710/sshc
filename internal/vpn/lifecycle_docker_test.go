@@ -16,9 +16,9 @@ import (
 	"sshc/internal/testwait"
 )
 
-// 経路の寿命を、本物のコンテナで確かめる。SSHC_VPN_DOCKER_TEST=1 のときだけ走る。
+// ルートの寿命を、本物のコンテナで確かめる。SSHC_VPN_DOCKER_TEST=1 のときだけ走る。
 
-// wireGuardRoute は、テスト用の相手へ繋ぐ wireguard の経路と、その秘密を返す。
+// wireGuardRoute は、テスト用の相手へ接続する wireguard のルートと、そのシークレットを返す。
 func wireGuardRoute(t *testing.T, manager *Manager, ctx context.Context, name string) (Profile, Secrets) {
 	t.Helper()
 	image, err := manager.ensureImage(ctx, ignorePhases)
@@ -34,7 +34,7 @@ func wireGuardRoute(t *testing.T, manager *Manager, ctx context.Context, name st
 	return profile, secrets
 }
 
-// CLI とホストの ssh は engine の中継へ繋ぐ。その接続も数え、通っているあいだは畳まない。
+// CLI とホストの ssh は engine の中継へ接続する。その接続も数え、通っているあいだは停止しない。
 func TestAConnectionThroughTheEngineRelayKeepsTheRouteUp(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	profile, secrets := wireGuardRoute(t, manager, ctx, "relayed")
@@ -179,11 +179,11 @@ func waitUntil(t *testing.T, condition func() bool) {
 	}
 }
 
-// stopAllowance は、経路を畳むのにかかってよい長さである。agent が合図を受けて
+// stopAllowance は、ルートを停止するのにかかってよい長さである。agent が合図を受けて
 // すぐ終わるなら、docker stop の猶予（10秒）を待ち切ることはない。
 const stopAllowance = 5 * time.Second
 
-// 経路は合図を受けてすぐ畳まれる。docker stop の猶予を待ち切らない。
+// ルートは合図を受けてすぐ停止する。docker stop の猶予を待ち切らない。
 func TestARouteStopsWithoutWaitingOutTheStopTimeout(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	profile, secrets := wireGuardRoute(t, manager, ctx, "quick-stop")
@@ -224,7 +224,7 @@ func TestImagesOfEarlierVersionsAreRemoved(t *testing.T) {
 	}
 }
 
-// 一覧は、この engine の経路の状態をまとめて返す。
+// 一覧は、この engine のルートの状態をまとめて返す。
 func TestStatusesListTheRoutesOfThisEngine(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	profile, secrets := wireGuardRoute(t, manager, ctx, "listed")
@@ -245,8 +245,8 @@ func TestStatusesListTheRoutesOfThisEngine(t *testing.T) {
 	}
 }
 
-// 経路をひとつ止めても、ほかの経路と、それを通っている接続はそのまま残る。
-// 止めた経路を通っていた接続だけが切れる。
+// ルートをひとつ止めても、ほかのルートと、それを通っている接続はそのまま残る。
+// 止めたルートを通っていた接続だけが切れる。
 func TestStoppingOneRouteLeavesTheOtherRouteAndItsConnections(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	stopped, stoppedSecrets := wireGuardRoute(t, manager, ctx, "stopped")
@@ -255,7 +255,7 @@ func TestStoppingOneRouteLeavesTheOtherRouteAndItsConnections(t *testing.T) {
 	cut := dialHolding(t, manager, ctx, stopped, stoppedSecrets, holding)
 	carried := dialHolding(t, manager, ctx, kept, keptSecrets, holding)
 
-	// 画面は、切断の前に、その経路を通っている接続の数を見せる。
+	// 画面は、切断の前に、そのルートを通っている接続の数を見せる。
 	statuses, err := manager.Statuses(ctx)
 	if err != nil {
 		t.Fatalf("Statuses = %v", err)
@@ -281,7 +281,7 @@ func TestStoppingOneRouteLeavesTheOtherRouteAndItsConnections(t *testing.T) {
 	}
 }
 
-// dialHolding は、経路を通して、閉じるまで返事をし続ける相手へ繋ぐ。
+// dialHolding は、ルートを通して、閉じるまで返事をし続ける相手へ接続する。
 func dialHolding(t *testing.T, manager *Manager, ctx context.Context, profile Profile, secrets Secrets, address string) net.Conn {
 	t.Helper()
 	connection, err := manager.Dial(ctx, DialRequest{Profile: profile.Name, Source: fixedRoute(profile, secrets), Address: address})
@@ -307,8 +307,8 @@ func requireEcho(t *testing.T, connection net.Conn, line string) {
 	}
 }
 
-// 利用者が切断した経路は、もう一度起動するまで、切断したままと覚えておく。
-// 覚えているあいだ、切断で切れた接続の自動再接続は経路を起動し直さない。
+// 利用者が切断したルートは、もう一度起動するまで、切断したままと覚えておく。
+// 覚えているあいだ、切断で切れた接続の自動再接続はルートを起動し直さない。
 func TestADisconnectedRouteIsRememberedUntilItIsStartedAgain(t *testing.T) {
 	manager, ctx := requireDockerTest(t)
 	profile, secrets := wireGuardRoute(t, manager, ctx, "disconnected")
@@ -337,8 +337,8 @@ func TestADisconnectedRouteIsRememberedUntilItIsStartedAgain(t *testing.T) {
 	}
 }
 
-// 設定が同じでも、シークレット（WireGuard では設定ファイル）を変えて経路を求めると、コンテナを
-// 作り直す。作り直しは利用者の切断ではないので、切断したとは覚えず、作り直した経路の状態は
+// 設定が同じでも、シークレット（WireGuard では設定ファイル）を変えてルートを求めると、コンテナを
+// 作り直す。作り直しは利用者の切断ではないので、切断したとは覚えず、作り直したルートの状態は
 // docker を読み直すのを待たずに一覧へ出る。同じシークレットのままなら作り直さない。
 func TestChangedSecretsRebuildTheRouteWithoutCountingAsADisconnect(t *testing.T) {
 	manager, ctx := requireDockerTest(t)

@@ -26,7 +26,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-// scriptedPTY は、テストが押し込んだものを返す擬似端末である。実プロセスは
+// scriptedPTY は、テストが押し込んだものを返す PTY である。実プロセスは
 // 一つも起きない。
 type scriptedPTY struct {
 	mutex   sync.Mutex
@@ -226,7 +226,7 @@ func (s *scriptedStarter) opened() []terminal.Command {
 	return append([]terminal.Command(nil), s.commands...)
 }
 
-// terminalFixture は、端末のルートだけを載せた本物のサーバーである。
+// terminalFixture は、ターミナルのルートだけを載せた本物のサーバーである。
 //
 // Security ミドルウェアはここでは要らない。このスイートが見るのは、その手前を
 // 通り抜けたあとにハンドラ自身が何を拒否するかだからだ。トランスポートの規則は
@@ -553,8 +553,8 @@ func TestOpeningASessionReturnsATicketAndListsIt(t *testing.T) {
 	assertOpenedAsALoginShell(t, opened[0])
 
 	// 始まる場所は設定が決める。継ぐと、エンジンを起動したものが
-	// たまたま居た場所でシェルが始まる。デスクトップのネイティブ層から起こせば
-	// その端末の作業ディレクトリ、launchd から起こせば `/`。利用者はそのどれも選んでいない。
+	// たまたま居た場所でシェルが始まる。デスクトップのネイティブ層から起動すれば
+	// そのターミナルの作業ディレクトリ、launchd から起動すれば `/`。利用者はそのどれも選んでいない。
 	if opened[0].Dir != "/home/tester" {
 		t.Fatalf("the shell started in %q, want the home directory", opened[0].Dir)
 	}
@@ -953,7 +953,7 @@ func TestClosingForceStopsAndForgetsInOneRequest(t *testing.T) {
 }
 
 // チケットは使い捨てである。二度目も、別のユーザーが考えた値も、アップグレードせずに
-// 403 を返す。101 を返してから閉じると、拒否の理由が「繋がったのに切れた」と
+// 403 を返す。101 を返してから閉じると、拒否の理由が「接続できたのに切れた」と
 // 区別できなくなる。
 func TestTheStreamRefusesAnythingButOneFreshTicket(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
@@ -1096,7 +1096,7 @@ func TestTheStreamCarriesOutputKeystrokesAndTheExit(t *testing.T) {
 }
 
 // WebSocket が切れてもセッションは死なない。同じ ID へ新しいチケットで
-// 繋ぎ直せ、そのとき先にスクロールバックが再生される。
+// 接続し直せ、そのとき先にスクロールバックが再生される。
 func TestReattachingReplaysTheScrollbackAndKeepsTheSessionAlive(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	id, ticket := fixture.openShell(t)
@@ -1133,7 +1133,7 @@ func TestReattachingReplaysTheScrollbackAndKeepsTheSessionAlive(t *testing.T) {
 		return strings.Contains(string(snapshotOf(session)), "while detached")
 	})
 
-	// 新しいチケットで繋ぎ直す。リロードしたページにはチケットが残っていない。
+	// 新しいチケットで接続し直す。リロードしたページにはチケットが残っていない。
 	fresh := fixture.newTicket(t, id, uint64(len(first)))
 	again, _ := fixture.dial(t, fresh)
 	if again == nil {
@@ -1262,7 +1262,7 @@ func TestTheBrowserSayingItHidesTheTerminalReachesTheProgram(t *testing.T) {
 	testwait.Until(t, func() bool { return process.keystrokes() == "\x1b[?999;1n\x1b[?999;2n" })
 }
 
-// newTicket は、すでに開いているセッションへ繋ぎ直すためのチケットを取る。
+// newTicket は、すでに開いているセッションへ接続し直すためのチケットを取る。
 func (f *terminalFixture) newTicket(t *testing.T, id string, cursors ...uint64) string {
 	t.Helper()
 	path := "/api/v1/terminal/sessions/" + id + "/stream"

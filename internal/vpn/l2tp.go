@@ -11,7 +11,7 @@ import (
 // 名前解決して埋める。IPsec はサーバーのアドレスを設定に書くので、名前解決する場所が違えば
 // 別のVPNサーバーへ接続しうる。
 
-// L2TPSettings は、l2tp_ipsec backendの秘密でない設定である。
+// L2TPSettings は、l2tp_ipsec backendのシークレットでない設定である。
 type L2TPSettings struct {
 	// Server は、VPNサーバーのホスト名またはアドレスである。ホスト名はコンテナの中で
 	// 名前解決する。IPsecはサーバーのアドレスを設定に書くので、名前解決する場所が違えば
@@ -122,7 +122,7 @@ func l2tpDocuments(settings L2TPSettings, secrets L2TPSecrets) map[string]string
 		"    right=" + serverAddressPlaceholder,
 		"    rightid=%any",
 		"    rightprotoport=17/1701",
-		// NAT の内側から繋ぐことが多い。UDP 4500 へ包む。
+		// NAT の内側から接続することが多い。UDP 4500 へ包む。
 		"    forceencaps=yes",
 		"    keyingtries=1",
 		"    dpdaction=clear",
@@ -139,7 +139,7 @@ func l2tpDocuments(settings L2TPSettings, secrets L2TPSecrets) map[string]string
 		"noauth",
 		"noccp",
 		"noipdefault",
-		// 既定経路を奪わせない。接続先への /32 だけを、この名前空間に作る。
+		// デフォルトルートを奪わせない。接続先への /32 だけを、この名前空間に作る。
 		"nodefaultroute",
 		"noipv6",
 		"unit 0",

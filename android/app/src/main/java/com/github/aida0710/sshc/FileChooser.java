@@ -12,7 +12,7 @@ final class FileChooser {
 
     /**
      * input の accept から、選択画面で絞り込む MIME type を返す。空なら絞り込まない。
-     * 拡張子（.conf など）は端末側の MIME type が当てにならず（.conf は application/octet-stream になる）、
+     * 拡張子（.conf など）はデバイス側の MIME type が当てにならず（.conf は application/octet-stream になる）、
      * 絞り込むと目的のファイルが選べなくなるため、拡張子を含む accept では絞り込まない。
      */
     static List<String> mimeTypes(String[] acceptTypes) {

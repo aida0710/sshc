@@ -38,8 +38,8 @@ const socksNegotiationTimeout = 10 * time.Second
 // CONNECT だけを受ける。BIND も UDP ASSOCIATE も、このクライアントが
 // 持たない機能である。持たないものを受け付けて暗黙に失敗するより、その場で断る。
 //
-// 認証は「認証なし」だけを受ける。ループバックは接続元を同じ機械に限定するが、
-// 同じ OS ユーザーに限定するものではない。そのため共有機械では、別ユーザーからも
+// 認証は「認証なし」だけを受ける。ループバックは接続元を同じマシンに限定するが、
+// 同じ OS ユーザーに限定するものではない。そのため共有マシンでは、別ユーザーからも
 // このプロキシへ到達できることを前提に扱う。
 func readSOCKS5(conn net.Conn) (string, error) {
 	if err := conn.SetReadDeadline(time.Now().Add(socksNegotiationTimeout)); err != nil {
@@ -92,8 +92,8 @@ func readSOCKS5(conn net.Conn) (string, error) {
 	}
 	port := binary.BigEndian.Uint16(portBytes)
 
-	// 成功を先に返す。SOCKS5 は、こちらが繋いだあとに返すことも許すが、
-	// 返してから繋ぐ実装が広く使われており、繋がらなかった場合は接続を閉じる
+	// 成功を先に返す。SOCKS5 は、こちらが接続したあとに返すことも許すが、
+	// 返してから接続する実装が広く使われており、接続できなかった場合は接続を閉じる
 	// ことで伝わる。
 	if _, err := conn.Write(socksReply(socksSucceeded)); err != nil {
 		return "", err

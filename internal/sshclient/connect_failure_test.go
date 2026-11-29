@@ -17,7 +17,7 @@ import (
 	"sshc/internal/terminal"
 )
 
-// refusedDial は、閉じたポートへ実際に繋いだ失敗を返す。文でなく OS のエラー番号で見分けることを確かめる。
+// refusedDial は、閉じたポートへ実際に接続して失敗したときのエラーを返す。文でなく OS のエラー番号で見分けることを確かめる。
 func refusedDial(t *testing.T) error {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")

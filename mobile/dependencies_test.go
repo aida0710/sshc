@@ -51,7 +51,7 @@ func TestAndroidHasNeitherToolchainNorAgent(t *testing.T) {
 	}
 }
 
-// Android 端末に固定の安全な環境変数を渡すことを検証する。
+// Android のターミナルに固定の安全な環境変数を渡すことを検証する。
 func TestAndroidTerminalInheritsAFixedEnvironment(t *testing.T) {
 	got := build(t).Environ()
 	want := []string{

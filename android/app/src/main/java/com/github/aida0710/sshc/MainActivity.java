@@ -232,7 +232,7 @@ public final class MainActivity extends ComponentActivity {
         rememberOpenedNotification(getIntent());
         chosenFolder = new ChosenFolder(getContentResolver());
         // service worker が扱う画面では、その通信は WebViewClient を通らない。選んだフォルダのファイルの
-        // URL にはどちらの経路からでも答える。
+        // URL にはどちらの通り道からでも答える。
         ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
@@ -358,7 +358,7 @@ public final class MainActivity extends ComponentActivity {
         // targetSdk 35 以降の edge-to-edge 表示に合わせ、system bar と display cutout の
         // 余白は固定値ではなく WindowInsets から取得する。
 
-        // WebView内の遷移は現在のengine originだけに限定し、通常の外部リンクは端末browserへ渡す。
+        // WebView内の遷移は現在のengine originだけに限定し、通常の外部リンクはデバイスのブラウザへ渡す。
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {

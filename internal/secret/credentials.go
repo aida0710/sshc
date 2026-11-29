@@ -9,7 +9,7 @@ import (
 )
 
 // mutateVault は、vault の写しへ mutate を加え、vault のファイルだけを書く。
-// 手順（写しを封じて書き、成功したときだけメモリ上の vault を差し替える）は
+// 手順（写しを暗号化して書き、成功したときだけメモリ上の vault を差し替える）は
 // commitVaultTransaction に 1 か所だけ置く。
 func (s *Service) mutateVault(mutate func(*Vault) error) error {
 	return s.commitVaultOnlyTransaction(operationVault, func(clone *Vault) (bool, error) {
@@ -19,8 +19,8 @@ func (s *Service) mutateVault(mutate func(*Vault) error) error {
 
 // Credentials は、両方の種別のすべての認証情報の名前と、その使用先を列挙する。
 //
-// 名前と使用先だけで、値は決して返さない。これは各画面が読むものであり、秘密を
-// 読める画面があれば、それは侵害されたブラウザがそこから秘密を読める画面だという
+// 名前と使用先だけで、値は決して返さない。これは各画面が読むものであり、シークレットを
+// 読める画面があれば、それは侵害されたブラウザがそこからシークレットを読める画面だという
 // ことになる。
 func (s *Service) Credentials() (map[Kind]map[string][]string, error) {
 	s.mutex.Lock()
@@ -45,7 +45,7 @@ func (s *Service) Credentials() (map[Kind]map[string][]string, error) {
 
 // SetCredential は、認証情報を作るか、その値を置き換える。
 //
-// 置き換えは、共有された秘密をローテーションする方法である。その名前を指している
+// 置き換えは、共有されたシークレットをローテーションする方法である。その名前を指している
 // すべての subject が新しい値を読む。名前が存在する理由そのものだ。
 func (s *Service) SetCredential(kind Kind, name, value string) error {
 	return s.mutateVault(func(vault *Vault) error { return vault.Set(kind, name, value) })
@@ -147,7 +147,7 @@ func (s *Service) AssignCredential(kind Kind, subject, name string) error {
 	return s.mutateVault(func(vault *Vault) error { return vault.Assign(kind, subject, name) })
 }
 
-// BoundAssignment は、経路に束縛される認証情報（パスワード・TOTP）を alias に
+// BoundAssignment は、接続ルートに束縛される認証情報（パスワード・TOTP）を alias に
 // 割り当てる要求。Binding は割り当てを確認したときの解決済み接続先。
 type BoundAssignment struct {
 	Kind    Kind

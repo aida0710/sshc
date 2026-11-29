@@ -125,7 +125,7 @@ func TestWindowsResolveReturnsTheValidatedRootSpelling(t *testing.T) {
 
 // ワークスペースのルートそのものは、書き込み先でも作成先でもない。
 //
-// 素の文字列比較で弾いてはならない。まわりの包含判断は大小文字を畳むので、
+// 素の文字列比較で弾いてはならない。まわりの包含判断は大小文字を区別しないので、
 // ルートの別表記だけがそこをすり抜ける。
 func TestWindowsResolveRefusesACaseVariantOfTheRootItself(t *testing.T) {
 	_, workspace := newTestManager(t)

@@ -14,7 +14,7 @@ import (
 // ErrKnownHostsFile は、UserKnownHostsFile か GlobalKnownHostsFile のファイル名を
 // 決められなかったことを報告する。
 //
-// 読み飛ばして繋ぐことはしない。そのファイルにある鍵と照合できないまま、未知の
+// 読み飛ばして接続することはしない。そのファイルにある鍵と照合できないまま、未知の
 // ホストとして鍵を受け入れることになるからである。断るのはホスト鍵を照合する
 // ときだけで、Target の組み立て（認証の束縛の計算や設定の保存）は止めない。
 var ErrKnownHostsFile = errors.New("a known_hosts file name cannot be expanded")
@@ -79,7 +79,7 @@ func knownHostsPaths(written, defaults []string, expand func(string) (string, er
 	}
 	paths := make([]string, 0, len(written))
 	for _, entry := range written {
-		// 使い捨てのホストに繋ぐ設定の `UserKnownHostsFile /dev/null` は、OS を
+		// 使い捨てのホストに接続する設定の `UserKnownHostsFile /dev/null` は、OS を
 		// 問わず書かれる。Windows 版の OpenSSH と同じく、この OS の null デバイスに読み替える。
 		if entry == unixNullDevice {
 			paths = append(paths, os.DevNull)

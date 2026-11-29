@@ -15,10 +15,10 @@ export type VPNLogs = components["schemas"]["VPNLogs"];
 export const VPN_REVEAL_ACTION_KIND = "vpn_profile.reveal";
 
 // VPNOverviewOptions は、一覧の読み方である。waitForRoutes が false なら、sshcエンジンは
-// 経路の状態を docker から読むのを待たずに答え、まだ確かめていなければ checking を付ける。
+// ルートの状態を docker から読むのを待たずに答え、まだ確かめていなければ checking を付ける。
 export type VPNOverviewOptions = { waitForRoutes?: boolean };
 
-// ひとつのSSH接続だけを専用のVPNへ通す経路。トンネルはengineが持つコンテナの
+// ひとつのSSH接続だけを専用のVPNへ通すルート。トンネルはengineが持つコンテナの
 // 中にあり、ブラウザは設定と状態だけを扱う。シークレットは保存のときに送り、一覧と保存の
 // 応答には現れない。編集で見せるときだけ、確認のトークンを添えて取り出す。接続へ
 // プロファイルを付けるのは、接続の設定（Connections）である。
@@ -36,8 +36,8 @@ export type VPNApi = {
   renameVPNProfile(from: string, to: string): Promise<VPNOverview>;
   vpnLogs(name: string): Promise<VPNLogs>;
   startVPNRoute(name: string): Promise<VPNOverview>;
-  // disconnectVPNRoute は、利用者の求めで経路を切断する。sshcエンジンは切断したことを
-  // 覚え、その経路を通っていた接続の自動再接続では経路を起動し直さない。
+  // disconnectVPNRoute は、利用者の求めでルートを切断する。sshcエンジンは切断したことを
+  // 覚え、そのルートを通っていた接続の自動再接続ではルートを起動し直さない。
   disconnectVPNRoute(name: string): Promise<VPNOverview>;
 };
 
@@ -57,7 +57,7 @@ function profilePath(base: string, name: string): string {
   return `${base}/vpn/profiles/${encodeURIComponent(name)}`;
 }
 
-// 経路の失敗は、この画面が自分で説明する。Dockerが無いことも、VPNの接続に
+// ルートの失敗は、この画面が自分で説明する。Dockerが無いことも、VPNの接続に
 // 失敗したことも、利用者が次に何をするかを決める情報である。
 const locallyExplainedVPNFailures = vpnProblemCodes;
 

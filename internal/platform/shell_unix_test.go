@@ -57,7 +57,7 @@ func TestResolveShellProfileRejectsPathsAndUnknownIDs(t *testing.T) {
 	}
 }
 
-// PATH 経由で解決される表記は受け取らない。受け取れば、端末に渡るのは
+// PATH 経由で解決される表記は受け取らない。受け取れば、ターミナルに渡るのは
 // このアプリケーションが選んだのではないプログラムになる。ディレクトリと、
 // 実行できないファイルも同じく候補ではない。
 func TestTheLoginShellFallsBackWhenTheChoiceIsNotAShell(t *testing.T) {

@@ -213,7 +213,7 @@ func TestAnUnresolvableAliasHasNoDestination(t *testing.T) {
 	}
 }
 
-// VPN を付けた接続では、このマシンからダイヤルしない。直接のダイヤルは VPN の経路を
+// VPN を付けた接続では、このマシンからダイヤルしない。直接のダイヤルは VPN のルートを
 // 通らず、VPN の中の名前をこのマシンの DNS へ問い合わせることになるからである。
 func TestReachDoesNotDialAConnectionThatGoesThroughAVPN(t *testing.T) {
 	service := diagnostics.NewService(newServiceWorkspace(t, serviceConfig), nil, effective.LocalFacts{})

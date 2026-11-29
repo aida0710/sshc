@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// FailureReason は、コンテナが経路を用意できなかった理由の語である。
+// FailureReason は、コンテナがルートを用意できなかった理由の語である。
 //
 // agent が決まった語だけを書き、engine はそれを読んで返す。画面と CLI は語を
 // 翻訳して見せる。生のログは IP アドレスやパスを含むので、応答には載せない。
@@ -14,7 +14,7 @@ type FailureReason string
 const (
 	// FailureUnknown は、理由を読めなかったことを表す。ログを見るよう案内する。
 	FailureUnknown FailureReason = "unknown"
-	// FailureTimeout は、engine が待つ上限までに経路ができなかったことを表す。
+	// FailureTimeout は、engine が待つ上限までにルートができなかったことを表す。
 	FailureTimeout FailureReason = "timeout"
 	// FailureServerUnresolved は、VPNサーバーのホスト名を名前解決できなかったことを表す。
 	FailureServerUnresolved FailureReason = "server_unresolved"
@@ -34,7 +34,7 @@ const (
 	// FailureTargetIsServer は、接続先が VPN サーバーそのものであることを表す。
 	FailureTargetIsServer FailureReason = "target_is_server"
 	// FailureTargetUnreachable は、VPN の中で接続先へ接続できなかったことを表す
-	// （接続の拒否、応答なし、経路なし）。
+	// （接続の拒否、応答なし、ルートなし）。
 	FailureTargetUnreachable FailureReason = "target_unreachable"
 	// FailureTargetNotAllowed は、接続先が WireGuard のどの Peer の AllowedIPs にも含まれない
 	// ことを表す。WireGuard はその接続先へのパケットをどの Peer にも送らない。
@@ -95,7 +95,7 @@ func FailureReasons() []FailureReason {
 	return reasons
 }
 
-// RouteFailure は、経路を用意できなかったことと、その理由である。
+// RouteFailure は、ルートを用意できなかったことと、その理由である。
 //
 // errors.Is(err, ErrRouteFailed) でも見分けられる。
 type RouteFailure struct {

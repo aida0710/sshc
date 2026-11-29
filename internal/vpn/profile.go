@@ -1,7 +1,7 @@
-// Package vpn は、選んだSSH接続だけを専用のVPNへ通す経路を用意する。
+// Package vpn は、選んだSSH接続だけを専用のVPNへ通すルートを用意する。
 //
-// ホストの既定経路もDNSも変えない。VPNはプロファイルごとのコンテナの中だけに
-// 存在し、engineは接続1本ごとにそのコンテナの中の中継を起動して繋ぐ。SSHの
+// ホストのデフォルトルートもDNSも変えない。VPNはプロファイルごとのコンテナの中だけに
+// 存在し、engineは接続1本ごとにそのコンテナの中の中継を起動して接続する。SSHの
 // ハンドシェイク・認証・ホスト鍵の照合はengineが行うので、鍵もVaultもコンテナへは
 // 渡らない。
 package vpn
@@ -23,7 +23,7 @@ func (endpoint Endpoint) Address() string {
 	return net.JoinHostPort(endpoint.Host, fmt.Sprint(endpoint.Port))
 }
 
-// Profile は、ひとつのVPN経路である。
+// Profile は、ひとつのVPNルートである。
 //
 // 接続先は持たない。接続先は、このプロファイルを付けた接続の HostName と Port で
 // 決まり、接続のたびに Destination で確かめる。
@@ -32,7 +32,7 @@ func (endpoint Endpoint) Address() string {
 type Profile struct {
 	Name    string
 	Backend BackendName
-	// DNS は、VPNの中で接続先を名前解決するDNSサーバーである（IPv4）。この経路の
+	// DNS は、VPNの中で接続先を名前解決するDNSサーバーである（IPv4）。このルートの
 	// 中だけで使い、ホストのDNSもコンテナの既定のDNSも変えない。
 	DNS         []string
 	WireGuard   *WireGuardSettings
@@ -42,9 +42,9 @@ type Profile struct {
 	IKEv2       *IKEv2Settings
 }
 
-// sameRouteAs は、この設定がもう一方と同じ経路を作るかを返す。
+// sameRouteAs は、この設定がもう一方と同じルートを作るかを返す。
 //
-// 設定が変わったコンテナは作り直す。古い設定のまま繋ぎ続けると、利用者が直した
+// 設定が変わったコンテナは作り直す。古い設定のまま接続し続けると、利用者が直した
 // 先へ行かない。
 func (profile Profile) sameRouteAs(other Profile) bool {
 	return reflect.DeepEqual(profile.normalized(), other.normalized())
@@ -59,7 +59,7 @@ func (profile Profile) normalized() Profile {
 	return profile
 }
 
-// Validate は、このプロファイルで経路を作れるかを確かめる。
+// Validate は、このプロファイルでルートを作れるかを確かめる。
 func (profile Profile) Validate() error {
 	if err := validateProfileName(profile.Name); err != nil {
 		return err
@@ -102,7 +102,7 @@ func (profile Profile) foreignSection() string {
 }
 
 // OwnSecrets は、secrets のうち、このプロファイルの backend の節だけを残した写しを
-// 返す。方式を切り替えたあとに、使わなくなった方式の秘密を Vault に残さない。
+// 返す。方式を切り替えたあとに、使わなくなった方式のシークレットを Vault に残さない。
 // このバージョンの知らない backend なら、何も残さない。
 func (profile Profile) OwnSecrets(secrets Secrets) Secrets {
 	chosen, err := backendFor(profile.Backend)
@@ -112,7 +112,7 @@ func (profile Profile) OwnSecrets(secrets Secrets) Secrets {
 	return chosen.ownSecrets(profile, secrets)
 }
 
-// ValidateSecrets は、このbackendが要る秘密が揃っているかを確かめる。
+// ValidateSecrets は、このbackendが要るシークレットが揃っているかを確かめる。
 func (profile Profile) ValidateSecrets(secrets Secrets) error {
 	chosen, err := backendFor(profile.Backend)
 	if err != nil {
@@ -121,7 +121,7 @@ func (profile Profile) ValidateSecrets(secrets Secrets) error {
 	return chosen.validateSecrets(profile, secrets)
 }
 
-// WaitsForApproval は、この経路が人の承認を待つかを返す。
+// WaitsForApproval は、このルートが人の承認を待つかを返す。
 func (profile Profile) WaitsForApproval() bool {
 	chosen, err := backendFor(profile.Backend)
 	return err == nil && chosen.waitsForApproval(profile)

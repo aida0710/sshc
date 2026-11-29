@@ -165,7 +165,7 @@ func TestShownLogsHideThePrivateKey(t *testing.T) {
 	}
 }
 
-// 同じ機械の別の利用者や、同じ利用者の別の workspace のコンテナを、名前だけで掴まない。
+// 同じマシンの別の利用者や、同じ利用者の別の workspace のコンテナを、名前だけで掴まない。
 func TestContainerNamesSeparateProfilesUsersAndWorkspaces(t *testing.T) {
 	directory := t.TempDir()
 	mine := New(directory, 1000, nil)
@@ -225,7 +225,7 @@ func TestSecretsSurviveTheirStoredForm(t *testing.T) {
 	}
 }
 
-// 選んだ backend と違う backend の節は、経路の設定として受け取らない。
+// 選んだ backend と違う backend の節は、ルートの設定として受け取らない。
 func TestAProfileCarryingAnotherBackendsSettingsIsRefused(t *testing.T) {
 	profile := validProfile()
 	profile.L2TP = &L2TPSettings{Server: "vpn.example.jp", Username: "user"}
@@ -275,7 +275,7 @@ func TestARefusalNamesTheFieldAndTheReason(t *testing.T) {
 	}
 }
 
-// DNS を使わない書き方が nil でも空の並びでも、同じ経路として扱う。
+// DNS を使わない書き方が nil でも空の並びでも、同じルートとして扱う。
 func TestAnEmptyResolverListIsTheSameRouteAsNone(t *testing.T) {
 	withNil := validProfile()
 	withEmpty := validProfile()

@@ -211,7 +211,7 @@ func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.
 }
 
 // 画面のログイン（session）と、リモートセッションの一覧（engines）は、リモートセッションを選んでいてもこのマシンの
-// ものである。取り次ぐ経路に入ると、画面の操作が実行先のマシンを変えてしまう。
+// ものである。取り次ぐルートに入ると、画面の操作が実行先のマシンを変えてしまう。
 func TestWhatStaysThisMachinesIsNeverForwarded(t *testing.T) {
 	directory := &fakeEngineDirectory{}
 	engine := remoteEnginesEngine(directory)
@@ -283,7 +283,7 @@ func TestOperationsThatCarryAFileAreForwardedAsStreams(t *testing.T) {
 			t.Errorf("%s %s = %d, forwarded %v, as a stream %v", tc.method, tc.path, recorder.Code, directory.forwarded, directory.streamedFiles)
 		}
 	}
-	// トークン無しで読めるのはメディアの経路だけで、音声か動画の答えだけを渡す取り次ぎを通る。
+	// トークン無しで読めるのはメディアのルートだけで、音声か動画の答えだけを渡す取り次ぎを通る。
 	directory.forwarded, directory.mediaOnly = nil, nil
 	if recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/sftp/media/ticket-1", "", nil); recorder.Code != http.StatusOK || len(directory.mediaOnly) != 1 {
 		t.Errorf("the media route = %d, as media only %v", recorder.Code, directory.mediaOnly)

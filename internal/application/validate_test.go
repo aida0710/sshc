@@ -178,7 +178,7 @@ func TestStateOnlyWritesDoNotNeedAResolvableGraph(t *testing.T) {
 
 // known_hosts は設定のグラフに入らない。同じ storage.Manager を通る書き込みを、
 // 設定にすでにある誤りを理由に断らない。断ると、~/.ssh/config の無いマシンで
-// 初めて繋いだホストの鍵を保存できず、接続そのものが失敗する。
+// 初めて接続したホストの鍵を保存できず、接続そのものが失敗する。
 func TestKnownHostsWritesIgnoreErrorsAlreadyInTheConfiguration(t *testing.T) {
 	for _, testCase := range []struct {
 		name   string

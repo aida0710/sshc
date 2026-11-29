@@ -93,7 +93,7 @@ func withoutUnknownKeyBarKeys(keys []KeyBarKey) []KeyBarKey {
 }
 
 // SetKeyBarPresets は、キーバーのプリセットの一覧を presets に置き換える。base は画面が読んだときの
-// 一覧で、ほかの端末が先に変えていれば ErrKeyBarConflict を返す。
+// 一覧で、ほかのマシンが先に変えていれば ErrKeyBarConflict を返す。
 func (s *Service) SetKeyBarPresets(base, presets []KeyBarPreset) (SaveResult, error) {
 	if err := validateKeyBarPresets(presets); err != nil {
 		return SaveResult{}, err

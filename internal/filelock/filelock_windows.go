@@ -21,7 +21,7 @@ const lockedByteCount = 1
 // OS がハンドルを閉じ、ロックはそこで必ず外れる。
 //
 // ディレクトリとファイルは windowsacl の同一ハンドル owner/DACL/reparse 契約を
-// 通す。ロックファイルは秘密を持たないが所有の証拠であり、別のユーザーが
+// 通す。ロックファイルはシークレットを持たないが所有の証拠であり、別のユーザーが
 // 書けるロックは直列化そのものを歪められる。
 func tryAcquire(path string) (func() error, error) {
 	directory, err := windowsacl.OpenPrivateDirectory(filepath.Dir(path))

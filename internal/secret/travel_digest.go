@@ -44,7 +44,7 @@ type TravelDigestRekey struct {
 	// Digest は、変更のあとの vault 文書の素の digest。同期が集めるときと同じく、
 	// 空の vault は空の文書の digest になる。
 	Digest string
-	// ProtectedDigests は、封じ直した保護文書の平文の素の digest。キーは文書の
+	// ProtectedDigests は、暗号化し直した保護文書の平文の素の digest。キーは文書の
 	// ファイルのパス（RegisterProtectedDocument の Path）。ファイルの無い文書は含まない。
 	ProtectedDigests map[string]string
 	// Previous は、変更の前の鍵で素の digest を鍵付きにする。

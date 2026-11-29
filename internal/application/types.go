@@ -132,7 +132,7 @@ type PendingChangesView struct {
 }
 
 // PendingFileChange は、中断した変更のファイルひとつである。Contents が "text" のときだけ
-// Before と After に中身が入る。ほかの値は中身を入れない理由（秘密、文字でない、大きすぎる、
+// Before と After に中身が入る。ほかの値は中身を入れない理由（シークレット、文字でない、大きすぎる、
 // Vault がロック中、読めない）か、中身を持たない操作（"none"。移動とディレクトリ）を言う。
 type PendingFileChange struct {
 	Path         string

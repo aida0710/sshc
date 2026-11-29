@@ -10,26 +10,26 @@ import (
 	"sshc/internal/connectionlog"
 )
 
-// 経路ごとに、sshcエンジンが行ったことを記録する。
+// ルートごとに、sshcエンジンが行ったことを記録する。
 //
 // 接続ログ（Terminal と CLI の [sshc][debugN]）へ書く行を、同じ深さの印を付けて
 // ここにも残す。sshc vpn logs と画面の「ログ」は、コンテナのログと一緒にこれを
 // 見せる。コンテナが起動する前に失敗した場合（イメージの作成、Docker が無い）、
-// 残るのはこの記録だけである。CLI の接続は sshcエンジンの中で経路を用意するので、
+// 残るのはこの記録だけである。CLI の接続は sshcエンジンの中でルートを用意するので、
 // CLI の接続ログにはここから写す。
 
-// maxRecordLines は、経路ひとつぶんの記録を覚える行数の上限である。古い行から
+// maxRecordLines は、ルートひとつぶんの記録を覚える行数の上限である。古い行から
 // 捨てる。数回ぶんの接続の試みが収まる長さにする。
 const maxRecordLines = 400
 
-// attemptRecord は、経路ひとつぶんの記録である。connectionlog の書き先になる。
+// attemptRecord は、ルートひとつぶんの記録である。connectionlog の書き先になる。
 type attemptRecord struct {
 	mutex sync.Mutex
 	lines []string
 }
 
 // SkipsProgress は、途中の出力（docker build の行など）を記録しないことを表す。
-// 数百行になり、上限の行数から、経路の準備と失敗の行を押し出すためである。
+// 数百行になり、上限の行数から、ルートの準備と失敗の行を押し出すためである。
 func (record *attemptRecord) SkipsProgress() {}
 
 // Enabled は、どの深さの行も記録することを表す。
@@ -85,7 +85,7 @@ func sayOutput(ctx context.Context, level connectionlog.Level, output string) {
 }
 
 // showOutputOutsideTheRecord は、sayOutput と同じ行を、その場で接続を見ている書き先
-// （Terminal）へだけ書き、経路の記録には書かない。記録とは別に残してある出力
+// （Terminal）へだけ書き、ルートの記録には書かない。記録とは別に残してある出力
 // （コンテナのログ）を、記録へ重ねないために使う。
 func showOutputOutsideTheRecord(ctx context.Context, level connectionlog.Level, output string) {
 	for _, line := range shownOutputLines(output) {

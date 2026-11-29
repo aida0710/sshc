@@ -216,7 +216,7 @@ func TestALostTransportIsDialledAgain(t *testing.T) {
 
 	spy.at(0).exit(transportLost)
 
-	testwait.Until(t, func() bool { return spy.count() >= 2 }) // 繋ぎ直しに行かなかった
+	testwait.Until(t, func() bool { return spy.count() >= 2 }) // 接続し直しに行かなかった
 	if !session.Live() {
 		t.Error("繋ぎ直しているあいだに、終了済みにされた")
 	}
@@ -930,7 +930,7 @@ func TestStopReconnectingDuringTheHandshakeEndsTheSessionInsteadOfDroppingInput(
 
 // 自動再接続の試みだけに印が付く。最初に開くときと［再接続］の操作は、利用者が
 // いま接続を求めているので印を付けない。接続を開く側は、これを見て、利用者が
-// 止めたもの（切断した VPN 経路など）を自動再接続では起動し直さない。
+// 止めたもの（切断した VPN ルートなど）を自動再接続では起動し直さない。
 func TestOnlyAutomaticReconnectAttemptsAreMarked(t *testing.T) {
 	spy := &openSpy{}
 	registry, _ := newFastRegistry()

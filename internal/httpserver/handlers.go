@@ -145,7 +145,7 @@ func (h Handlers) Recover(c *echo.Context) error {
 
 // SignOut は、このブラウザのセッションを消し、登録 token が添えられていれば
 // 登録と、その登録から入ったほかのセッションも消す。cookie と CSRF の検査は他の
-// API と同じ経路で済んでいる。登録を消すと engine を再起動しても入り直せないので、
+// API と同じ処理で済んでいる。登録を消すと engine を再起動しても入り直せないので、
 // 次に入るには `sshc open` の URL が要る。
 func (h Handlers) SignOut(c *echo.Context) error {
 	if h.Sessions == nil {

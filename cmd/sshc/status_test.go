@@ -20,7 +20,7 @@ import (
 	"sshc/internal/platform/windowsacl/acltest"
 )
 
-// 秘密を持たない者には応答しない。本物がそうなので、偽物もそうする
+// シークレットを持たない者には応答しない。本物がそうなので、偽物もそうする
 // 偽物が本物より寛容だと、この検査は製品が壊れていても緑のままになる。
 func TestEngineStatusReadsUnlockedAndSessions(t *testing.T) {
 	server := engineTestServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +103,7 @@ func testHandoff(target string) handoff.Handoff {
 	}
 }
 
-// 手順の中から読まれる口でもある。エンジンに繋がらないとき、stdout に
+// 手順の中から読まれる口でもある。エンジンに接続できないとき、stdout に
 // 半端な表を残さず、非 0 の終了コードで応える必要がある。
 func TestRunStatusFailsWhenTheEngineIsNotThere(t *testing.T) {
 	var out, errOut strings.Builder
@@ -168,7 +168,7 @@ func TestStatusGivesUpOnASilentEngineWithinTheCallersTimeout(t *testing.T) {
 	}
 }
 
-// 入れた直後の機械では、handoff がまだ無い。
+// 入れた直後のマシンでは、handoff がまだ無い。
 //
 // ファイル操作エラーをそのまま返さず、engine の起動方法を案内する。
 func TestAskingAMachineThatHasNeverRunAnEngineGetsAnAnswerItCanAct(t *testing.T) {
@@ -245,8 +245,8 @@ func TestStatusPrintsATableAndStillSpeaksJSON(t *testing.T) {
 	}
 }
 
-// engineTestServer は、テスト用 handoff の秘密（testHandoff）を知る偽 engine として
-// CLI の challenge に答え、それ以外の要求を handler へ渡す。CLI は秘密や認証情報を
+// engineTestServer は、テスト用 handoff のシークレット（testHandoff）を知る偽 engine として
+// CLI の challenge に答え、それ以外の要求を handler へ渡す。CLI はシークレットや認証情報を
 // 送る前に必ずこの証明を求めるので、偽 engine を立てる全テストがここを通る。
 func engineTestServer(handler http.Handler) *httptest.Server {
 	secret := testHandoff("").Secret
