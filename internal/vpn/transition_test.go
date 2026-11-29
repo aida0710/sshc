@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sshc/internal/connectionlog"
+	"sshc/internal/testwait"
 )
 
 // promptly は、検査の相手が詰まったときに、検査そのものを止めないための上限である。
@@ -41,12 +42,8 @@ func receiveWithin(t *testing.T, done <-chan error, what string) error {
 // what を名指して検査を止める。
 func waitFor(t *testing.T, what string, condition func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(promptly)
-	for !condition() {
-		if time.Now().After(deadline) {
-			t.Fatalf("%s のを待ったが、時間切れになった", what)
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !testwait.ReachedWithin(promptly, condition) {
+		t.Fatalf("%s のを待ったが、時間切れになった", what)
 	}
 }
 

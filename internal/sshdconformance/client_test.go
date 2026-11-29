@@ -26,6 +26,7 @@ import (
 
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 const (
@@ -413,15 +414,13 @@ func freePort(t *testing.T) string {
 }
 
 func dialEventually(address string, wait time.Duration) (net.Conn, error) {
-	deadline := time.Now().Add(wait)
+	var connection net.Conn
 	var last error
-	for time.Now().Before(deadline) {
-		connection, err := net.DialTimeout("tcp", address, time.Second)
-		if err == nil {
-			return connection, nil
-		}
-		last = err
-		time.Sleep(20 * time.Millisecond)
+	if testwait.ReachedWithin(wait, func() bool {
+		connection, last = net.DialTimeout("tcp", address, time.Second)
+		return last == nil
+	}) {
+		return connection, nil
 	}
 	return nil, last
 }

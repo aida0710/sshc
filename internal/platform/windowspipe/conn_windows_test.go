@@ -228,6 +228,7 @@ func TestClosingReleasesAPendingRead(t *testing.T) {
 	}()
 	// 読みが実際に待ち始めるまでの間を置く。閉じるのが先だと、確かめたい
 	// 「待っている最中の閉鎖」ではなく「閉じたあとの読み」になる。
+	// sleep-allowed: Read が待ち始めたことを外から知る手段が無い。
 	time.Sleep(200 * time.Millisecond)
 	if err := client.Close(); err != nil {
 		t.Fatalf("close: %v", err)

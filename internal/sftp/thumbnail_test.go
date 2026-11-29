@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // thumbnailHostFixture is a host with a fake SFTP connection behind a real pool. It counts what the thumbnails cost.
@@ -385,9 +387,7 @@ func TestAReadThatStopsRespondingClosesTheConnection(t *testing.T) {
 		_, err := thumbnails.ForRemote(context.Background(), "edge", "/a.png", file.revision())
 		finished <- err
 	}()
-	for fixture.remote.Alive() {
-		time.Sleep(time.Millisecond)
-	}
+	testwait.Until(t, func() bool { return !fixture.remote.Alive() })
 	close(unblocked)
 	<-finished
 }

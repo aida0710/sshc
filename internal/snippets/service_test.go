@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 type memoryRepository struct {
@@ -454,6 +456,10 @@ func TestExecutionRequestRejectsAmbiguousSourcesAndTargets(t *testing.T) {
 	}
 }
 
+// concurrentRunsLimit は、一斉に送るジョブが、許した数のコマンドを同時に走らせるまで待つ上限である。
+// 偽のコマンドはすぐ始まるので、混んだ CI でも足りる長さを取る。
+const concurrentRunsLimit = time.Second
+
 func TestMultiExecutionIsBoundedAndKeepsHostResults(t *testing.T) {
 	var active atomic.Int32
 	var maximum atomic.Int32
@@ -488,10 +494,8 @@ func TestMultiExecutionIsBoundedAndKeepsHostResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(time.Second)
-	for maximum.Load() < 2 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	// 同時に走る数が上限に届くのを待ってから放す。届かなくても、下の検査が最大の数を報告する。
+	testwait.ReachedWithin(concurrentRunsLimit, func() bool { return maximum.Load() >= 2 })
 	close(release)
 	finished := waitForJob(t, service, job.ID)
 	if maximum.Load() != 2 || finished.Status != JobCompleted || len(finished.Results) != 4 {
@@ -594,22 +598,25 @@ func TestSecretValuesAreRedactedFromRemoteOutputAndErrorsAreStable(t *testing.T)
 	}
 }
 
+// jobFinishLimit は、偽のコマンドを走らせたジョブが終わるまで待つ上限である。終わればすぐ返るので、
+// 混んだ CI でも足りる長さを取る。
+const jobFinishLimit = 10 * time.Second
+
 // waitForJob は、製品の画面と同じく Job を読み直して終わるのを待つ。
 func waitForJob(t *testing.T, service *Service, id string) Job {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		job, err := service.Job(id)
+	var job Job
+	if !testwait.ReachedWithin(jobFinishLimit, func() bool {
+		var err error
+		job, err = service.Job(id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if job.Status != JobRunning {
-			return job
-		}
-		time.Sleep(5 * time.Millisecond)
+		return job.Status != JobRunning
+	}) {
+		t.Fatalf("job %s did not finish", id)
 	}
-	t.Fatalf("job %s did not finish", id)
-	return Job{}
+	return job
 }
 
 // changingDestinationService は、alias の接続先を途中で変えられる resolver を持つ。

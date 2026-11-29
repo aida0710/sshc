@@ -13,6 +13,7 @@ import (
 
 	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
+	"sshc/internal/testwait"
 )
 
 func TestRunSendsStdinAndReadsTheOutput(t *testing.T) {
@@ -142,7 +143,8 @@ func TestRunLetsACommandOutliveTheConnectTimeout(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{
 		AcceptKeys: []ssh.PublicKey{public},
-		OnShell:    func(ssh.Channel) { time.Sleep(600 * time.Millisecond) },
+		// sleep-allowed: 偽のサーバーで、ConnectTimeout より長く走るコマンドを真似る。
+		OnShell: func(ssh.Channel) { time.Sleep(600 * time.Millisecond) },
 	})
 	auth := sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }}
 	target := targetWith(server, path)
@@ -161,7 +163,8 @@ func TestRunSendsTheConfiguredKeepAliveWhileACommandRuns(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{
 		AcceptKeys: []ssh.PublicKey{public},
-		OnShell:    func(ssh.Channel) { time.Sleep(300 * time.Millisecond) },
+		// sleep-allowed: 偽のサーバーで、キープアライブを何度か送るあいだ走り続けるコマンドを真似る。
+		OnShell: func(ssh.Channel) { time.Sleep(300 * time.Millisecond) },
 	})
 	auth := sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }}
 	target := targetWith(server, path)
@@ -210,10 +213,9 @@ func TestRunStopsWhenTheContextIsDone(t *testing.T) {
 		_, err := dialerFor(t, server, auth).Run(ctx, targetWith(server, path), sshclient.Command{Line: "sleep forever"})
 		finished <- err
 	}()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && server.Command() == "" {
-		time.Sleep(10 * time.Millisecond)
-	}
+	// remoteCommandStartLimit は、偽のサーバーでコマンドが始まるまで待つ上限である。始まればすぐ返る。
+	const remoteCommandStartLimit = 5 * time.Second
+	testwait.ReachedWithin(remoteCommandStartLimit, func() bool { return server.Command() != "" })
 	if server.Command() == "" {
 		t.Fatal("the remote command never started")
 	}

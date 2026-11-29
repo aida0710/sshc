@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // 本物の strongSwan のサーバーを立て、L2TP/IPsec の IPsec の段（IKE と transport mode の
@@ -78,16 +80,12 @@ func startL2TPIPsecServer(t *testing.T, manager *Manager, ctx context.Context, i
 		_, _ = manager.docker.output(context.Background(), "rm", "--force", name)
 	})
 	// starter が接続を charon へ渡し終えるまで待つ。渡す前に届いた IKE は断られる。
-	deadline := time.Now().Add(l2tpTestServerStartTimeout)
-	for {
-		if _, err := manager.docker.output(ctx, "exec", name, "sh", "-c",
-			"ipsec statusall 2>/dev/null | grep -q ' l2tp: '"); err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("L2TP/IPsec のサーバーが受け付けを始めない")
-		}
-		time.Sleep(time.Second)
+	if !testwait.ReachedWithinEvery(l2tpTestServerStartTimeout, dockerPollInterval, func() bool {
+		_, err := manager.docker.output(ctx, "exec", name, "sh", "-c",
+			"ipsec statusall 2>/dev/null | grep -q ' l2tp: '")
+		return err == nil
+	}) {
+		t.Fatal("L2TP/IPsec のサーバーが受け付けを始めない")
 	}
 	address, err := manager.docker.output(ctx, "container", "inspect", "--format",
 		"{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)

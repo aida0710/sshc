@@ -14,9 +14,15 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+
+	"sshc/internal/testwait"
 )
 
 const signalHelperEnvironment = "SSHC_SIGNAL_HELPER"
+
+// ctrlBreakDeliveryLimit は、子のプロセスグループへ Ctrl-Break を送れるようになるまで待つ上限である。
+// 送れないまま過ぎたら、合図を送れない環境とみなして飛ばす。
+const ctrlBreakDeliveryLimit = 10 * time.Second
 
 // Ctrl-Break を別に登録しない。ランタイムがそれを os.Interrupt として
 // 配るので、Ctrl-C と同じ 130 になる。ここはその事実そのものを固定する
@@ -66,16 +72,12 @@ func TestWindowsCtrlBreakEndsWithTheInterruptCode(t *testing.T) {
 	}
 
 	// プロセスグループへ Ctrl-Break を送る。Ctrl-C はグループを指定できない。
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		err := windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(helper.Process.Pid))
-		if err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Skipf("Ctrl-Break could not be delivered in this environment: %v", err)
-		}
-		time.Sleep(50 * time.Millisecond)
+	var deliveryErr error
+	if !testwait.ReachedWithin(ctrlBreakDeliveryLimit, func() bool {
+		deliveryErr = windows.GenerateConsoleCtrlEvent(windows.CTRL_BREAK_EVENT, uint32(helper.Process.Pid))
+		return deliveryErr == nil
+	}) {
+		t.Skipf("Ctrl-Break could not be delivered in this environment: %v", deliveryErr)
 	}
 
 	waited := make(chan error, 1)

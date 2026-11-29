@@ -26,6 +26,7 @@ import (
 	"sshc/internal/handoff"
 	"sshc/internal/httpserver"
 	"sshc/internal/isolatedhome"
+	"sshc/internal/testwait"
 )
 
 // TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM は本物の
@@ -112,19 +113,18 @@ func TestBuiltBinaryServesTheEmbeddedUIAndStopsOnSIGTERM(t *testing.T) {
 		}
 	}
 
+	// handoffPublishLimit は、起動を告げた engine が handoff を書くまで待つ上限である。書けば
+	// すぐ返るので、混んだ CI でも足りる長さを取る。
+	const handoffPublishLimit = 15 * time.Second
+
 	// アクセス URLは名簿から読む。それが `sshc ssh <alias>` の通る道であり、engine が
 	// 実際に受け付けていることの公開された証拠である。
 	var document handoff.Handoff
-	deadline := time.Now().Add(15 * time.Second)
-	for {
+	if !testwait.ReachedWithin(handoffPublishLimit, func() bool {
 		document, err = handoff.Read(filepath.Join(home, ".ssh", "sshc"))
-		if err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no handoff was published within 15s: %v; stderr:\n%s", err, stderr.String())
-		}
-		time.Sleep(20 * time.Millisecond)
+		return err == nil
+	}) {
+		t.Fatalf("no handoff was published within %s: %v; stderr:\n%s", handoffPublishLimit, err, stderr.String())
 	}
 	base := document.URL
 	if !strings.HasPrefix(base, "http://127.0.0.1:") {

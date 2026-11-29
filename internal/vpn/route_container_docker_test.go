@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/curve25519"
 
 	"sshc/internal/connectionlog"
+	"sshc/internal/testwait"
 )
 
 // 本物のコンテナと本物のトンネルで、経路が成立することを確かめる。
@@ -42,6 +43,9 @@ const (
 	wireGuardPeerPort = 51820
 	// dockerTestTimeout は、イメージ作成を含む一連の操作の上限である。
 	dockerTestTimeout = 6 * time.Minute
+	// dockerPollInterval は、docker の CLI でテスト用のサーバーの状態を見る間隔である。見るたびに
+	// docker のプロセスを起こすので、間を詰めると、起動を待っているコンテナから CPU を奪う。
+	dockerPollInterval = time.Second
 )
 
 // ignorePhases は、経路の段階の知らせを受け取らない。イメージだけを用意する検査で
@@ -676,16 +680,17 @@ func startAnyConnectServer(
 	// 待つのは「証明書ができたこと」ではなく「待ち受けが始まったこと」である。
 	// 証明書は ocserv を起こす前にできるので、そこで先へ進むと、まだ誰も
 	// 聞いていない相手へ繋ぎに行く。apt の取得を含むので長めに待つ。
-	deadline := time.Now().Add(4 * time.Minute)
-	for {
-		logs, err := manager.docker.combined(ctx, "logs", "--tail", "20", name)
-		if err == nil && strings.Contains(logs, "listening (TCP)") {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("AnyConnect互換サーバーが待ち受けを始めない: %v\n%s", err, logs)
-		}
-		time.Sleep(2 * time.Second)
+	const anyConnectServerStartTimeout = 4 * time.Minute
+	// anyConnectServerPollInterval は、ログを見る間隔である。待つ時間が長いので、dockerPollInterval
+	// より間を空けて docker の CLI を起こす。
+	const anyConnectServerPollInterval = 2 * time.Second
+	var logs string
+	var logsErr error
+	if !testwait.ReachedWithinEvery(anyConnectServerStartTimeout, anyConnectServerPollInterval, func() bool {
+		logs, logsErr = manager.docker.combined(ctx, "logs", "--tail", "20", name)
+		return logsErr == nil && strings.Contains(logs, "listening (TCP)")
+	}) {
+		t.Fatalf("AnyConnect互換サーバーが待ち受けを始めない: %v\n%s", logsErr, logs)
 	}
 	pin, err := manager.docker.output(ctx, "exec", name, "sh", "-c",
 		"certtool --certificate-info --infile /etc/ocserv/server-cert.pem"+

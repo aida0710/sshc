@@ -51,6 +51,8 @@ func (o *outstandingRequests) answered(kind byte, id uint32) {
 	if kind != sftpPacketStatus && kind != sftpPacketData {
 		return
 	}
+	// 遅いあいだに、先に送った要求がいくつ重なるかを数える。
+	// sleep-allowed: 偽のサーバーが、応答の遅い相手を真似る。
 	time.Sleep(responseLatency)
 	o.mutex.Lock()
 	defer o.mutex.Unlock()

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"sshc/internal/testwait"
 )
 
 // launcherWriteDeadline は、xdg-open の代わりの sh が 1 行を書き終えるのを待つ上限。
@@ -36,17 +38,18 @@ func installFakeXDGOpen(t *testing.T, report string) string {
 // 改行を除いたその行を返す。
 func waitForLauncherReport(t *testing.T, marker string) string {
 	t.Helper()
-	deadline := time.Now().Add(launcherWriteDeadline)
-	for {
-		written, err := os.ReadFile(marker)
-		if line, complete := strings.CutSuffix(string(written), "\n"); err == nil && complete {
-			return line
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("launcher wrote %q (err %v) within %s, want one line", written, err, launcherWriteDeadline)
-		}
-		time.Sleep(10 * time.Millisecond)
+	var written []byte
+	var err error
+	var line string
+	if !testwait.ReachedWithin(launcherWriteDeadline, func() bool {
+		var complete bool
+		written, err = os.ReadFile(marker)
+		line, complete = strings.CutSuffix(string(written), "\n")
+		return err == nil && complete
+	}) {
+		t.Fatalf("launcher wrote %q (err %v) within %s, want one line", written, err, launcherWriteDeadline)
 	}
+	return line
 }
 
 func TestOpenInBrowserLetsTheLauncherFinishAfterReturning(t *testing.T) {

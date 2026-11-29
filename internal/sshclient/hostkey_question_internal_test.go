@@ -10,6 +10,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 func offeredKey(t *testing.T) ssh.PublicKey {
@@ -24,6 +25,10 @@ func offeredKey(t *testing.T) ssh.PublicKey {
 	}
 	return key
 }
+
+// promptOpenLimit は、尋ねる goroutine を始めてから、セッションが問いを出すまで待つ上限である。
+// 出せばすぐ返るので、混んだ CI でも足りる長さを取る。
+const promptOpenLimit = 5 * time.Second
 
 // askingSession is a connecting session whose first hop offered key and now
 // asks, in the terminal, whether to trust it. The answer arrives on the channel.
@@ -42,16 +47,13 @@ func askingSession(t *testing.T, key ssh.PublicKey) (*Session, <-chan bool) {
 		accepted, _ := session.Prompter().Confirm(UnknownHostPrompt(target, key))
 		answered <- accepted
 	}()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if _, asking := session.HostKeyQuestion(); asking {
-			return session, answered
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the session never told the question it asks")
-		}
-		time.Sleep(time.Millisecond)
+	if !testwait.ReachedWithin(promptOpenLimit, func() bool {
+		_, asking := session.HostKeyQuestion()
+		return asking
+	}) {
+		t.Fatal("the session never told the question it asks")
 	}
+	return session, answered
 }
 
 func answerOf(t *testing.T, answered <-chan bool) bool {
@@ -131,12 +133,8 @@ func TestAPasswordPromptIsNeverAnsweredByTheHostKeyButtons(t *testing.T) {
 	t.Cleanup(func() { _ = session.Close() })
 	go func() { _, _ = io.Copy(io.Discard, session.reader) }()
 	go func() { _, _ = session.Prompter().Secret("deploy@web-01's password: ") }()
-	deadline := time.Now().Add(5 * time.Second)
-	for !session.AwaitingPrompt() {
-		if time.Now().After(deadline) {
-			t.Fatal("the password prompt never opened")
-		}
-		time.Sleep(time.Millisecond)
+	if !testwait.ReachedWithin(promptOpenLimit, session.AwaitingPrompt) {
+		t.Fatal("the password prompt never opened")
 	}
 	if session.AnswerHostKey("SHA256:", true) {
 		t.Fatal("a host key answer went into a password prompt")

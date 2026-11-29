@@ -2087,6 +2087,7 @@ func TestParallelWrongVerifiesWaitOneAtATime(t *testing.T) {
 				break
 			}
 		}
+		// sleep-allowed: 偽の待ちに実際の時間とどまり、並べた試行の待ちが重なるかを数える。
 		time.Sleep(refusalHold)
 		waiting.Add(-1)
 	})

@@ -21,6 +21,7 @@ import (
 	"sshc/internal/handoff"
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
+	"sshc/internal/testwait"
 )
 
 type stuckProcess struct {
@@ -265,12 +266,11 @@ func TestARunningEngineRecordsItsSessionsBeforeItStops(t *testing.T) {
 		})
 		return found
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for !recorded() {
-		if time.Now().After(deadline) {
-			t.Fatal("the running engine never recorded its session")
-		}
-		time.Sleep(10 * time.Millisecond)
+	// sessionRecordLimit は、動いている engine がセッションを書き出すまで待つ上限である。書き出しは
+	// RestoreRecordInterval ごとに走り、書けばすぐ返るので、混んだ CI でも足りる長さを取る。
+	const sessionRecordLimit = 5 * time.Second
+	if !testwait.ReachedWithin(sessionRecordLimit, recorded) {
+		t.Fatal("the running engine never recorded its session")
 	}
 
 	process.ForceClose()

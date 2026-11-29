@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+
+	"sshc/internal/testwait"
 )
 
 // terminalProcess は、本物の端末の向こうで走る sshc ひとつである。
@@ -71,14 +73,9 @@ func startOnTerminal(t *testing.T, home string, args ...string) *terminalProcess
 // expect は、端末に指定の文字列が現れるまで待つ。
 func (process *terminalProcess) expect(t *testing.T, want string, within time.Duration) {
 	t.Helper()
-	deadline := time.Now().Add(within)
-	for time.Now().Before(deadline) {
-		if bytes.Contains([]byte(process.output.String()), []byte(want)) {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testwait.ReachedWithin(within, func() bool { return bytes.Contains([]byte(process.output.String()), []byte(want)) }) {
+		t.Fatalf("%q never appeared on the terminal; saw:\n%s", want, process.output.String())
 	}
-	t.Fatalf("%q never appeared on the terminal; saw:\n%s", want, process.output.String())
 }
 
 func (process *terminalProcess) typeLine(t *testing.T, line string) {

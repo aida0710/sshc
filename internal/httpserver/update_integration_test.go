@@ -21,6 +21,7 @@ import (
 	"sshc/internal/releasewatch"
 	"sshc/internal/selfupdate"
 	"sshc/internal/session"
+	"sshc/internal/testwait"
 )
 
 type webUpdateHarness struct {
@@ -88,23 +89,31 @@ func (harness *webUpdateHarness) preview(t *testing.T) api.UpdatePreview {
 	return preview
 }
 
+// webUpdateProgressLimit は、偽のインストーラーで進めた更新が、状態やログに表れるまで待つ上限である。
+// 表れればすぐ返るので、混んだ CI でも足りる長さを取る。
+const webUpdateProgressLimit = 3 * time.Second
+
+// restartRequestLimit は、更新のジョブが再起動を求めるまで待つ上限である。求めればすぐ返る。
+const restartRequestLimit = time.Second
+
 func awaitWebUpdate(t *testing.T, harness *webUpdateHarness, state string) api.UpdateStatus {
 	t.Helper()
-	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	var status api.UpdateStatus
+	if !testwait.ReachedWithin(webUpdateProgressLimit, func() bool {
 		response := sendKeyRequest(t, harness.engine, harness.credentials, http.MethodGet, "/api/v1/update", nil, "")
 		if response.Code != http.StatusOK {
 			t.Fatalf("status = %d: %s", response.Code, response.Body.String())
 		}
-		var status api.UpdateStatus
-		if err := json.Unmarshal(response.Body.Bytes(), &status); err != nil {
+		var current api.UpdateStatus
+		if err := json.Unmarshal(response.Body.Bytes(), &current); err != nil {
 			t.Fatal(err)
 		}
-		if status.Job != nil && string(status.Job.State) == state {
-			return status
-		}
+		status = current
+		return status.Job != nil && string(status.Job.State) == state
+	}) {
+		t.Fatalf("did not reach %s", state)
 	}
-	t.Fatalf("did not reach %s", state)
-	return api.UpdateStatus{}
+	return status
 }
 
 func TestWebUpdateStartsOnceReportsFailureAndRejectsTokenReplay(t *testing.T) {
@@ -153,8 +162,7 @@ func TestWebUpdateResultSurvivesRestartAndIsReadableWithALockedVault(t *testing.
 			}
 			harness.installResult <- nil
 			awaitWebUpdate(t, harness, "restarting")
-			for deadline := time.Now().Add(time.Second); harness.restarted.Load() == 0 && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-			}
+			testwait.ReachedWithin(restartRequestLimit, func() bool { return harness.restarted.Load() != 0 })
 			if harness.restarted.Load() != 1 {
 				t.Fatal("restart was not requested")
 			}
@@ -297,13 +305,14 @@ func TestWebUpdateLogShowsInstallerOutputBeforeTheInstallerEnds(t *testing.T) {
 	}
 	awaitWebUpdate(t, harness, "installing")
 	var log api.UpdateLog
-	for deadline := time.Now().Add(3 * time.Second); log.Output == "" && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+	testwait.ReachedWithin(webUpdateProgressLimit, func() bool {
 		var code int
 		code, log, _ = readUpdateLog(t, harness, "?cursor=0")
 		if code != http.StatusOK {
 			t.Fatalf("log while installing = %d", code)
 		}
-	}
+		return log.Output != ""
+	})
 	// The installer has not returned yet: it still waits for installResult.
 	if log.JobId != job.Id || log.Output != "sshc: installing sshc-linux-amd64 (v1.1.0)\n" || log.Cursor.Next != log.Cursor.End || log.ReachedCapacity {
 		t.Fatalf("log while installing = %+v", log)

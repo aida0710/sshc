@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // cancelWhenReady は、installerの代わりのshellがreadyへ書き込んだら（準備ができたら）ctxを取り消す。
@@ -53,6 +55,10 @@ echo finished
 	}
 }
 
+// orphanReapLimit は、SIGKILLで止めた孤児のprocessをinitが回収するまで待つ上限である。
+// 回収されればすぐ返るので、混んだCIでも足りる長さを取る。
+const orphanReapLimit = 10 * time.Second
+
 // SIGTERMを無視して残ったものは、installerが終わった後にSIGKILLで止める。shellだけが
 // 終わって、downloadがprocess groupに残ることはない。
 func TestCanceledUpdateCommandLeavesNothingInItsProcessGroup(t *testing.T) {
@@ -81,16 +87,8 @@ wait
 		t.Fatal(err)
 	}
 	// SIGKILLの後、孤児になったprocessをinitが回収するまでは少しかかる。
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		err := syscall.Kill(pid, 0)
-		if errors.Is(err, syscall.ESRCH) {
-			return
-		}
-		if time.Now().After(deadline) {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-			t.Fatalf("process %d that ignored SIGTERM is still running after the canceled update", pid)
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testwait.ReachedWithin(orphanReapLimit, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }) {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+		t.Fatalf("process %d that ignored SIGTERM is still running after the canceled update", pid)
 	}
 }

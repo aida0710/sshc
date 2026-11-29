@@ -39,8 +39,10 @@ func TestAWaitingRemoteJobDoesNotAskForASlotUntilOneOpens(t *testing.T) {
 	const id = "transfer_waiting_slot"
 	createRemoteJob(t, manager, id, sftp.RemoteCopy)
 
+	// sleep-allowed: ジョブを作ったときのキューの読み取りが済んだことを外から知る手段が無い。
 	time.Sleep(50 * time.Millisecond)
 	before := queueRequests.Load()
+	// sleep-allowed: 空きが無いあいだはキューへ要求しないことを確かめるので、待つ相手が無い。
 	time.Sleep(600 * time.Millisecond)
 	if waiting := queueRequests.Load() - before; waiting != 0 {
 		t.Fatalf("the waiting job made %d queue requests while no slot opened", waiting)
@@ -67,6 +69,7 @@ func TestAWaitingRemoteJobStartsWhenProcessingResumes(t *testing.T) {
 	stop(true)
 	const id = "transfer_stopped_queue"
 	createRemoteJob(t, manager, id, sftp.RemoteCopy)
+	// sleep-allowed: 処理を止めているあいだはジョブを始めないことを確かめるので、待つ相手が無い。
 	time.Sleep(50 * time.Millisecond)
 	if job := waitForJob(t, manager, id, func(sftp.TransferJob) bool { return true }); job.Status != sftp.TransferQueued {
 		t.Fatalf("status while processing is stopped = %s, want queued", job.Status)

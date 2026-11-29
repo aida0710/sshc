@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 func TestARealPseudoTerminalCarriesTheOutputAndTheExitStatus(t *testing.T) {
@@ -37,13 +38,9 @@ func TestARealPseudoTerminalCarriesTheOutputAndTheExitStatus(t *testing.T) {
 		t.Fatalf("Open() = %v", err)
 	}
 
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if strings.Contains(string(snapshotOf(session)), "embedded-terminal-canary") {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	testwait.ReachedWithin(realShellLimit, func() bool {
+		return strings.Contains(string(snapshotOf(session)), "embedded-terminal-canary")
+	})
 
 	if got := string(snapshotOf(session)); !strings.Contains(got, "embedded-terminal-canary") {
 		t.Fatalf("the scrollback never received the output: %q", got)
@@ -51,10 +48,7 @@ func TestARealPseudoTerminalCarriesTheOutputAndTheExitStatus(t *testing.T) {
 	if _, err := session.Write([]byte("\n")); err != nil {
 		t.Fatalf("release the shell: %v", err)
 	}
-	deadline = time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) && session.Exit() == nil {
-		time.Sleep(5 * time.Millisecond)
-	}
+	testwait.ReachedWithin(realShellLimit, func() bool { return session.Exit() != nil })
 	info := session.Exit()
 	if info == nil {
 		t.Fatal("the session never recorded an exit")
@@ -90,10 +84,7 @@ func TestTheShellReadsLinesAsUTF8(t *testing.T) {
 		t.Fatalf("Open() = %v", err)
 	}
 
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) && !strings.Contains(string(snapshotOf(session)), ":end") {
-		time.Sleep(5 * time.Millisecond)
-	}
+	testwait.ReachedWithin(realShellLimit, func() bool { return strings.Contains(string(snapshotOf(session)), ":end") })
 	got := string(snapshotOf(session))
 	if !strings.Contains(got, ":end") {
 		t.Fatalf("stty never answered: %q", got)
@@ -115,6 +106,10 @@ func TestOpeningAMissingProgramFails(t *testing.T) {
 		t.Fatal("a failed start left a session behind")
 	}
 }
+
+// realShellLimit は、本物のシェルの出力、終了、タイトル、作業フォルダが、セッションに表れるまで
+// 待つ上限である。表れればすぐ返るので、混んだ CI でも足りる長さを取る。
+const realShellLimit = 10 * time.Second
 
 func lookProgram(t *testing.T, name string) string {
 	t.Helper()

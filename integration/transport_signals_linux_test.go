@@ -10,7 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
+
+	"sshc/internal/testwait"
 )
 
 // synSentState は、/proc/net/tcp の st の欄で TCP_SYN_SENT を表す値。
@@ -79,12 +80,13 @@ func TestAnAutomatedTelnetRunStoppedWhileConnectingReportsAnInterruption(t *test
 				"--connect-timeout", "30s", "--timeout", "30s",
 				"--expect", `never-sent# $`, "--json", "--", "show", "version",
 			)
-			deadline := time.Now().Add(automatedTelnetReadyTimeout)
-			for !connectingTo(t, port) {
-				if !run.running() || time.Now().After(deadline) {
-					t.Fatalf("sshc telnet did not start connecting\n%s", run.Stderr.String())
-				}
-				time.Sleep(10 * time.Millisecond)
+			connecting := false
+			testwait.ReachedWithin(automatedTelnetReadyTimeout, func() bool {
+				connecting = connectingTo(t, port)
+				return connecting || !run.running()
+			})
+			if !connecting {
+				t.Fatalf("sshc telnet did not start connecting\n%s", run.Stderr.String())
 			}
 
 			if err := run.Command.Process.Signal(test.signal); err != nil {

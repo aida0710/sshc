@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sshc/internal/sftp"
+	"sshc/internal/testwait"
 )
 
 const (
@@ -16,10 +17,6 @@ const (
 	// remote job; the fakes answer at once, so this only guards against a
 	// stalled worker.
 	remoteJobSettleTimeout = 3 * time.Second
-	// remoteJobPollInterval is how often a test looks at the queue while it
-	// waits. The fakes settle within microseconds, so a short interval keeps
-	// the tests fast without spinning.
-	remoteJobPollInterval = 5 * time.Millisecond
 )
 
 // fakeConnection stands for one SFTP connection to a shared fake. Workers that
@@ -59,20 +56,17 @@ func createRemoteJob(t *testing.T, manager *sftp.TransferManager, id string, ope
 
 func waitForJob(t *testing.T, manager *sftp.TransferManager, id string, settled func(sftp.TransferJob) bool) sftp.TransferJob {
 	t.Helper()
-	deadline := time.Now().Add(remoteJobSettleTimeout)
 	var current sftp.TransferJob
-	for time.Now().Before(deadline) {
+	if !testwait.ReachedWithin(remoteJobSettleTimeout, func() bool {
 		for _, job := range listJobs(t, manager) {
 			if job.ID == id {
 				current = job
 			}
 		}
-		if settled(current) {
-			return current
-		}
-		time.Sleep(remoteJobPollInterval)
+		return settled(current)
+	}) {
+		t.Fatalf("job %s did not settle: %+v", id, current)
 	}
-	t.Fatalf("job %s did not settle: %+v", id, current)
 	return current
 }
 

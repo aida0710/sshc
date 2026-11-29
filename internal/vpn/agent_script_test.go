@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"sshc/internal/testwait"
 )
 
 // agentFunctions は、container/agent.sh から、名前を挙げた関数の定義を取り出す。
@@ -171,6 +173,7 @@ func stopWhileWaiting(t *testing.T, agent waitingAgent) (time.Duration, string) 
 	for _, line := range agent.readyLines {
 		waitForOutput(t, &output, line)
 	}
+	// sleep-allowed: wait_for_step が待ち始めたことを外から知る手段が無いので、猶予を置く。
 	time.Sleep(waitStartGrace)
 
 	started := time.Now()
@@ -202,12 +205,9 @@ func (buffer *lockedBuffer) String() string {
 // waitForOutput は、output に want が現れるまで待つ。
 func waitForOutput(t *testing.T, output *lockedBuffer, want string) {
 	t.Helper()
+	// patience は、agent のスクリプトが want を書くまで待つ上限である。書けばすぐ返る。
 	const patience = 5 * time.Second
-	deadline := time.Now().Add(patience)
-	for !strings.Contains(output.String(), want) {
-		if time.Now().After(deadline) {
-			t.Fatalf("%q が出ない:\n%s", want, output.String())
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !testwait.ReachedWithin(patience, func() bool { return strings.Contains(output.String(), want) }) {
+		t.Fatalf("%q が出ない:\n%s", want, output.String())
 	}
 }

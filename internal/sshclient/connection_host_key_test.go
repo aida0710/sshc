@@ -193,6 +193,7 @@ func TestSubsystemConnectionWaitsForTheAnswerLongerThanTheConnectTimeout(t *test
 	target.Timeout = connectTimeout
 	ctx := sshclient.WithConnectionObserver(context.Background(), sshclient.ConnectionObserver{
 		ConfirmHostKey: func(context.Context, string) (bool, error) {
+			// sleep-allowed: ユーザーが ConnectTimeout より長く考えてから答えるのを真似る。
 			time.Sleep(thinkingTime)
 			return true, nil
 		},

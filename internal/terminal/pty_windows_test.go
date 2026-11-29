@@ -84,11 +84,13 @@ func runDescendantHelper() int {
 		return 1
 	}
 	fmt.Printf("descendant %d\n", grandchild.Process.Pid)
+	// sleep-allowed: 孫のプロセスを残したまま、親に止められるまで子のヘルパープロセスを残す。
 	time.Sleep(10 * time.Minute)
 	return 0
 }
 
 func runIdleHelper() int {
+	// sleep-allowed: 親に止められるまで、子のヘルパープロセスを残す。
 	time.Sleep(10 * time.Minute)
 	return 0
 }

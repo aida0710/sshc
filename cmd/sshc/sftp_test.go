@@ -161,6 +161,8 @@ func TestSFTPDownloadPollsConnectionProgressWhileEnginePreparesFile(t *testing.T
 				}},
 			})
 		case "/download":
+			// 用意を待つあいだに、CLI が進み具合を読みに来るかを見る。
+			// sleep-allowed: 偽の sshc エンジンが、用意に時間のかかるダウンロードを真似る。
 			time.Sleep(180 * time.Millisecond)
 			response.Header().Set("ETag", `"revision"`)
 			response.WriteHeader(http.StatusOK)

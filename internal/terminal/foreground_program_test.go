@@ -5,9 +5,9 @@ package terminal_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
@@ -33,12 +33,12 @@ func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
 	waitForTitle := func(want string) {
 		t.Helper()
 		got := ""
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-			if got = session.View().Presentation.DisplayTitle; got == want {
-				return
-			}
+		if !testwait.ReachedWithin(realShellLimit, func() bool {
+			got = session.View().Presentation.DisplayTitle
+			return got == want
+		}) {
+			t.Fatalf("title = %q, want %q", got, want)
 		}
-		t.Fatalf("title = %q, want %q", got, want)
 	}
 
 	waitForTitle("sh")

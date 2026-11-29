@@ -184,6 +184,7 @@ func TestInteractiveSignalHelperProcess(t *testing.T) {
 	fmt.Printf("%s%d\n", interactiveSignalHelperReturned, code)
 	// 選択画面の読み取りの goroutine は os.Stdin の Read に残っている。ここで
 	// 行を読むとそれと取り合うので、親がエコーを確かめて止めるまで待つだけにする。
+	// sleep-allowed: 親に止められるまで、子のヘルパープロセスを残す。
 	time.Sleep(time.Minute)
 	os.Exit(code)
 }

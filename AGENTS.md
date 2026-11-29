@@ -61,6 +61,7 @@ pushの前に次を実行します。
 - 不具合を直すときは、先に失敗するテストを書き、失敗を確認してから直します
 - テストに書く接続名とホスト名には、`r100`、`mirage`、`pelican`、`dunlin`のような架空の名前を使います
 - Goのテストを`go test`で直接実行するときは、`Makefile`の`test`と同じ引数（race detectorとテスト用のビルドタグ）を付けます
+- Goのテストで状態が変わるのを待つときは、`time.Sleep`ではなく`internal/testwait`の待ち方を使います。待つ相手（チャネル、context）があれば、それを待ちます。遅い相手を真似るなど理由があって`time.Sleep`を残すときは、すぐ上の行に`// sleep-allowed: 理由`を日本語で書きます。`internal/acceptance/sleeps_test.go`が検査します
 
 ## 依頼なしに作らない機能
 

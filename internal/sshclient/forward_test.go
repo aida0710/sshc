@@ -20,6 +20,7 @@ import (
 
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 // echoServer は、届いたバイト列に印を付けて返す本物の TCP 受け口である。
@@ -212,16 +213,19 @@ func TestClosingTheSessionReleasesTheForwardedPort(t *testing.T) {
 	if err := process.Close(); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
+	// portReleaseLimit は、セッションを閉じてから、転送のポートが空くまで待つ上限である。空けば
+	// すぐ返るので、混んだ CI でも足りる長さを取る。
+	const portReleaseLimit = 10 * time.Second
+	if !testwait.ReachedWithin(portReleaseLimit, func() bool {
 		listener, err := net.Listen("tcp", "127.0.0.1:"+port)
-		if err == nil {
-			_ = listener.Close()
-			return
+		if err != nil {
+			return false
 		}
-		time.Sleep(20 * time.Millisecond)
+		_ = listener.Close()
+		return true
+	}) {
+		t.Fatal("the port is still held after the session closed")
 	}
-	t.Fatal("the port is still held after the session closed")
 }
 
 func TestATemporaryForwardCanBeAddedAndStoppedWithoutClosingTheSession(t *testing.T) {
