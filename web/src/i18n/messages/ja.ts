@@ -156,7 +156,7 @@ export const ja = {
   "shell.active": "ローカルセッション稼働中 · {version}",
   "shell.bootstrapFailed":
     "ローカルセッションを開始できませんでした。ターミナルでsshcを一度実行し、このブラウザを登録し直してください。",
-  "shell.bootstrapRetry": "もう一度試す",
+  "shell.bootstrapRetry": "再試行",
   "shell.sessionEndedHeading": "セッションが終了しました",
   "shell.sessionEnded":
     "再読み込みするとローカルセッションを自動で復旧します。このブラウザの登録が無効な場合だけ、ターミナルでsshcを一度実行してください。",
@@ -479,8 +479,8 @@ export const ja = {
   "sftp.manager.clearFailed": "失敗項目を一覧から削除",
   "sftp.manager.remove": "一覧から削除",
   "sftp.manager.controlChanged": "転送状態が変わりました。最新の状態に更新しました。",
-  "sftp.manager.cleanupFailed": "リモートの一時ファイルを削除できませんでした。接続を確認して、もう一度お試しください。",
-  "sftp.manager.controlFailed": "転送を操作できませんでした。接続を確認して、もう一度お試しください。",
+  "sftp.manager.cleanupFailed": "リモートの一時ファイルを削除できませんでした。接続を確認して、再試行してください。",
+  "sftp.manager.controlFailed": "転送を操作できませんでした。接続を確認して、再試行してください。",
   "sftp.manager.items": "転送ファイル",
   "sftp.manager.folder": "フォルダ",
   "sftp.manager.upload": "アップロード",
@@ -677,7 +677,7 @@ export const ja = {
   "runTarget.startHint": "接続先で、次のどちらかを実行してください。",
   "runTarget.startAsService": "サービスとして起動する",
   "runTarget.startOnce": "サービスにせずに起動する",
-  "runTarget.tryAgain": "もう一度試す",
+  "runTarget.tryAgain": "再試行",
   "runTarget.showHowToFix": "直し方",
   "runTarget.hostKeyUnknown": "{alias}のホスト鍵を確認していません。先にターミナルで{alias}へ一度接続してください。",
   "runTarget.hostKeyChanged": "{alias}のホスト鍵が変わりました。Known Hostsを確認してから接続し直してください。",
@@ -700,7 +700,7 @@ export const ja = {
   "runTarget.lockedReason": "パスワードを入力すると、{alias}のセッションを開けます。",
   "runTarget.incompatibleReason": "このマシンのsshcと組み合わせて使えないバージョンです。{alias}のsshcを更新すると使えます。このマシンのほうが古いときは、このマシンのsshcを更新してください。",
   "runTarget.lastTried": "最後に試した時刻",
-  "runTarget.retrying": "前の試みが終わると、{seconds}秒後にもう一度試します",
+  "runTarget.retrying": "前の試行が完了すると、{seconds}秒後に再試行します",
   "runTarget.connecting": "{alias}に接続しています",
   "runTarget.connectingDetail": "接続先が応答しないときは、SSHの接続の上限時間（既定は30秒）まで待ちます。",
   "runTarget.awaitingEngine": "{alias}のsshcエンジンの応答を待っています",
@@ -1171,7 +1171,7 @@ export const ja = {
   "terminal.noticeNotificationPermissionBody": "Claude Codeなどが許可や入力を待つと、このタブを見ていないあいだブラウザの通知で知らせます。",
   "terminal.noticeReconnecting": "再接続しています（{attempt}/{limit}）",
   "terminal.noticeConnectionLost": "{title}との接続が切れました",
-  "terminal.noticeNextTry": "{seconds}秒後にもう一度試します。",
+  "terminal.noticeNextTry": "{seconds}秒後に再試行します。",
   "terminal.noticeNetworkBack": "ネットワークが復旧したら再接続します。",
   "terminal.resumeTitle": "前のシェルで{program}を実行していました",
   "terminal.resumeRun": "再開する",
@@ -1184,7 +1184,7 @@ export const ja = {
   "terminal.reconnectStopped": "SSHの接続が切れ、自動再接続を停止しました。",
   "terminal.notReconnecting": "このセッションは再接続待ちではありません。",
   "terminal.manualReconnectFailed":
-    "SSHセッションへ再接続できませんでした。接続設定とネットワークを確認して、もう一度試してください。",
+    "SSHセッションへ再接続できませんでした。接続設定とネットワークを確認して、再試行してください。",
   "terminal.openFailed": "ターミナルを開けませんでした。",
   "terminal.keyBar": "画面上のキー",
   "terminal.composer": "送る文の入力欄",
@@ -1245,7 +1245,7 @@ export const ja = {
   "terminal.linkConnecting": "接続しています…",
   "terminal.linkRetrying": "接続しています…（{attempt}回目）",
   "terminal.linkWaiting":
-    "接続が切れました。{seconds}秒後に{attempt}回目の再接続を試みます。",
+    "接続が切れました。{seconds}秒後に再接続します（{attempt}回目）。",
   "terminal.linkWaitingAnnouncement": "接続が切れました。{attempt}回目の再接続を待っています。",
   "terminal.linkStopped":
     "再試行を停止しました。セッションは残っているため、いつでも再接続できます。",
@@ -2186,9 +2186,9 @@ export const ja = {
   "diagnostic.requestFailedHint":
     "sshcでエラーが発生しました（{code}）。問い合わせの際は診断情報を確認してください。",
   "diagnostic.workspaceBusy":
-    "別のsshcがこのマシンの設定を30秒以上更新し続けています。完了してから、もう一度お試しください。",
+    "別のsshcがこのマシンの設定を30秒以上更新し続けています。完了してから、再試行してください。",
   "diagnostic.workspacePendingTransaction":
-    "中断した変更が残っているため、保存できませんでした。「History」で中断した変更を完了するか取り消してから、もう一度お試しください。",
+    "中断した変更が残っているため、保存できませんでした。「History」で中断した変更を完了するか取り消してから、再試行してください。",
   "diagnostic.showDetails": "診断情報を表示",
   "diagnostic.dismiss": "エラーを閉じる",
 
@@ -2456,7 +2456,7 @@ export const ja = {
     "暗号化キーを自分で決めています。短いキーや推測しやすいキーだと、このファイルやQRコードを手に入れた人に解読されるおそれがあります。信頼できる相手にだけ渡してください。",
   "sync.export.failed": "設定を書き出せませんでした。",
   "sync.export.saveFailed": "ファイルを保存できませんでした。",
-  "qrScanner.cameraDenied": "カメラを使えません。カメラの使用を許可してから、もう一度お試しください。",
+  "qrScanner.cameraDenied": "カメラを使えません。カメラの使用を許可してから、再試行してください。",
   "qrScanner.cameraUnavailable": "カメラを起動できませんでした。",
   "qrScanner.stop": "キャンセル",
   "sync.role.main": "このマシンで送受信",
@@ -2566,9 +2566,9 @@ export const ja = {
   "sync.localChanged":
     "確認後にこのマシンの設定が変更されました。上書きせずに停止しました。もう一度「変更を確認」からやり直してください。",
   "sync.workspaceBusy":
-    "別の処理がこのマシンの設定を更新しています。完了してから、もう一度お試しください。",
+    "別の処理がこのマシンの設定を更新しています。完了してから、再試行してください。",
   "sync.pendingTransaction":
-    "中断した変更が残っているため、同期できませんでした。「History」で中断した変更を完了するか取り消してから、もう一度お試しください。",
+    "中断した変更が残っているため、同期できませんでした。「History」で中断した変更を完了するか取り消してから、再試行してください。",
   "sync.localPathUnportable":
     "~/.sshに、ほかのマシンで同じ名前として扱えないファイルがあるため送信できません（Windowsの予約名、「:」や「?」などWindowsのファイル名に使えない文字を含む名前、末尾がピリオドか空白の名前、大文字と小文字だけが違う名前など）。名前を変更するか、「同期するファイル」で除外してください。",
   "sync.localPathUnportableAt":
@@ -3157,7 +3157,7 @@ export const ja = {
   "conn.createName": "接続名",
   "conn.createGroup": "グループ",
   "conn.createNewGroupName": "新しいグループの名前",
-  "conn.createGroupFailed": "グループを作れませんでした。もう一度試してください。",
+  "conn.createGroupFailed": "グループを作れませんでした。再試行してください。",
   "conn.createNoGroup": "グループなし",
   "conn.createHostName": "ホスト名またはIPアドレス",
   "conn.createUser": "ユーザー",
@@ -3309,7 +3309,7 @@ export const ja = {
   "conn.basicCredentialOptionsFailed":
     "保存済みパスワードの選択肢を読み込めませんでした。",
   "conn.basicSaveFailed":
-    "基本設定を保存できませんでした。変更は行われていません。エラーを確認するか、再読み込みしてもう一度試してください。",
+    "基本設定を保存できませんでした。変更は行われていません。エラーを確認するか、再読み込みして再試行してください。",
   "conn.basicRefreshFailed":
     "設定は保存されましたが、更新後のパスワード状態を読み込めませんでした。この接続先を再読み込みしてください。",
   "conn.connectionRefreshFailed":
@@ -3462,13 +3462,13 @@ export const ja = {
   "keys.noMatches": "この検索に一致する鍵はありません。",
   "keys.reading": "~/.sshフォルダを読み込んでいます…",
   "keys.unreadable":
-    "~/.sshフォルダを読み取れませんでした。sshcを再起動して、もう一度試してください。",
+    "~/.sshフォルダを読み取れませんでした。sshcを再起動して、再試行してください。",
   "keys.refreshFailed":
     "鍵の一覧を読み直せませんでした。表示している一覧は古いかもしれません。",
   "keys.createFailed":
     "鍵を作成できませんでした。名前、アルゴリズム、パスフレーズを確認してください。",
   "keys.passphraseFailed":
-    "パスフレーズを変更できませんでした。現在のパスフレーズを確認して、もう一度試してください。",
+    "パスフレーズを変更できませんでした。現在のパスフレーズを確認して、再試行してください。",
   "keys.agentFailed":
     "鍵をssh-agentに追加できませんでした。パスフレーズとssh-agentの接続状態を確認してください。",
   "keys.publicKeyFailed": "公開鍵を読み取れませんでした。",

@@ -36,7 +36,7 @@ export type RunTargetsState = {
   engineInfo: EngineInfoDialogState;
 };
 
-// RunTargetProblem は、どの接続先へのどの操作が失敗したか。［もう一度試す］で同じ操作をやり直すのに使う。
+// RunTargetProblem は、どの接続先へのどの操作が失敗したか。［再試行］で同じ操作をやり直すのに使う。
 export type RunTargetProblem = RunTargetFailure & {
   alias: string;
   action: "add" | "remove";
@@ -70,7 +70,7 @@ export function useRunTargets({
   const [loaded, setLoaded] = useState(false);
   // The run target follows this machine's state, which choosing one here updates at once.
   const stored = interfaceState(useThisMachineSettings().document, "runTarget");
-  // 前の失敗の知らせは、操作を始めたときには消さず、済んだか失敗したときに替える。［もう一度試す］の間に知らせが
+  // 前の失敗の知らせは、操作を始めたときには消さず、済んだか失敗したときに替える。［再試行］の間に知らせが
   // 消えて出直すと、押したボタンの待ちの印が見えず、フォーカスも外れ、開いた［直し方］も閉じるため。
   const [problem, setProblem] = useState<RunTargetProblem | null>(null);
   const [busy, setBusy] = useState(false);

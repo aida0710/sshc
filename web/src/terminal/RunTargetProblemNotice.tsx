@@ -11,7 +11,7 @@ export function RunTargetProblemNotice({ problem, showAlias = true, onRetry, onD
   problem: RunTargetFailure & { alias: string };
   // showAlias は、接続名を見出しの下に出すか。置いた場所の見出しが接続名を言うときは出さない。
   showAlias?: boolean;
-  // onRetry は、失敗した操作のやり直し。あると［もう一度試す］を出し、終わるまで待ちの印を出す。
+  // onRetry は、失敗した操作のやり直し。あると［再試行］を出し、終わるまで待ちの印を出す。
   onRetry?: (() => Promise<void>) | undefined;
   onDismiss?: (() => void) | undefined;
 }) {
