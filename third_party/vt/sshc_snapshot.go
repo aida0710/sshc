@@ -423,10 +423,11 @@ func writeRow(b *strings.Builder, line uv.Line) {
 	setPen(uv.Style{})
 }
 
-// colouredBlanks counts the blank cells with style and no link at the start of cells, when style has a colour
-// that erasing keeps (the background).
+// colouredBlanks は、cells の頭に並ぶ、見た目が style でリンクの無い空白の数を返す。数えるのは、style が背景色だけの
+// ときである。消したマスが持つのは背景色だけなので、そういう空白は消したマスとして書ける。反転などほかの見た目も
+// 持つ空白は、プログラムが書いた空白で、消したマスとして書くとその見た目が消える。
 func colouredBlanks(cells []uv.Cell, style uv.Style) int {
-	if style.Bg == nil {
+	if erased := (uv.Style{Bg: style.Bg}); style.Bg == nil || !style.Equal(&erased) {
 		return 0
 	}
 	count := 0

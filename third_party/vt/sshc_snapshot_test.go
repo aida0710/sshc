@@ -331,3 +331,17 @@ func TestASnapshotRestoresTheWaitToWrapInOriginMode(t *testing.T) {
 		})
 	}
 }
+
+// 背景色のほかの見た目（反転など）も持つ空白は、プログラムが書いた空白なので、スナップショットは空白として書く。
+// 背景色で消したマスとして書くと、消したマスが持つのは背景色だけなので、反転が消える。
+func TestASnapshotKeepsTheLookOfBlanksPrintedInMoreThanABackground(t *testing.T) {
+	whole := NewSnapshotEmulator(20, 2)
+	writeAll(t, whole, "\x1b[7;44m   \x1b[0mx")
+	restored := NewSnapshotEmulator(20, 2)
+	writeAll(t, restored, whole.Snapshot())
+	for column := range 3 {
+		if got, want := restored.CellAt(column, 0), whole.CellAt(column, 0); got == nil || !got.Equal(want) {
+			t.Fatalf("column %d comes back as %+v, want %+v", column, got, want)
+		}
+	}
+}

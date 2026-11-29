@@ -150,6 +150,8 @@ func screenSnapshotCases(t *testing.T) []screenSnapshotFixture {
 			"aé\x1b[2b", "X"),
 		snapshotFixture(t, "a repeat after an escape sequence repeats nothing", 20, 3,
 			"ab\x1b[1m\x1b[3b", "X\x1b[2b\x1b[2bY"),
+		snapshotFixture(t, "blanks printed in reverse video with a background keep the reverse video", 20, 3,
+			"\x1b[7;44m   \x1b[0mx", "\r\nnext"),
 		snapshotFixture(t, "the saved cursor and the pen survive", 30, 6,
 			"\x1b[3;5H\x1b[4;35m\x1b7\x1b[1;1Hhome\x1b[0m", "\x1b8saved"),
 		snapshotFixture(t, "a scroll region with origin mode", 30, 10,
