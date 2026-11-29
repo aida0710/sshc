@@ -1,9 +1,9 @@
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TerminalSession } from "../../api/terminalSessions";
-import { sessionDragMimeType } from "../sessionDrag";
-import { holdSession, useHeldSession } from "../useHeldSession";
+import type { TerminalSession } from "../api/terminalSessions";
+import { sessionDragMimeType } from "../terminal/sessionDrag";
+import { holdSession, useHeldSession } from "../terminal/useHeldSession";
 import type { SplitGroup } from "./splitGroups";
 import { SplitGroupList } from "./SplitGroupList";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptySplitView, paneSessionIds, reduceSplitView, type PaneEdge, type SplitViewNode } from "./layout";
-import { fitSplitRatio } from "../../ui/SplitResizeHandle";
+import { fitSplitRatio } from "../ui/SplitResizeHandle";
 import { minimumExtentPx, minimumPanePx, nearestPaneEdge, paneDropZone, splitViewGeometry, type SplitArea } from "./geometry";
 
 const single = reduceSplitView(emptySplitView, { type: "select", sessionId: "one" });

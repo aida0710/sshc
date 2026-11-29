@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TerminalSession } from "../../api/terminalSessions";
-import type { TerminalSessionsState } from "../sessions";
-import { useTerminalWorkspaceController } from "../useTerminalWorkspaceController";
+import type { TerminalSession } from "../api/terminalSessions";
+import type { TerminalSessionsState } from "../terminal/sessions";
+import { useTerminalWorkspaceController } from "../terminal/useTerminalWorkspaceController";
 import { minimumPanePx } from "./geometry";
 import { paneSessionIds } from "./layout";
 

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const oxlint = resolve("node_modules/.bin/oxlint");
-const plugin = resolve("lint/idSpelling.mjs");
+const plugin = resolve("lint/plugin.mjs");
 
 // 本物の Oxlint にこの規則だけを入れて、咎めた名前を返す。
 function flaggedNames(source) {

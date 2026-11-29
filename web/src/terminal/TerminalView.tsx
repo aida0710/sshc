@@ -66,9 +66,9 @@ import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
 import { ToastMessage } from "../ui/ToastMessage";
 import { toastVisibleMs } from "../ui/ToastProvider";
-import type { PaneEdge } from "./splitView/layout";
-import type { HeaderDragHandlers, SplitPaneControls } from "./splitView/paneControls";
-import { PaneToolbar } from "./splitView/PaneToolbar";
+import type { PaneEdge } from "../splitView/layout";
+import type { HeaderDragHandlers, SplitPaneControls } from "../splitView/paneControls";
+import { PaneToolbar } from "../splitView/PaneToolbar";
 import { isTypingElsewhere, isTypingOutsideTerminals } from "./terminalFocus";
 import { IconButton } from "../ui/IconButton";
 

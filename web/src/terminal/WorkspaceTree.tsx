@@ -1,5 +1,5 @@
-import type { PaneEdge } from "./splitView/layout";
-import type { SplitGroup } from "./splitView/splitGroups";
+import type { PaneEdge } from "../splitView/layout";
+import type { SplitGroup } from "../splitView/splitGroups";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HostEntry } from "../api/config";
 import type { TerminalSession, TerminalSessionPlace } from "../api/terminalSessions";

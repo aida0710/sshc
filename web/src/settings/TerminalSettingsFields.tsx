@@ -8,7 +8,7 @@ import {
   maxBrowserScrollbackLines,
   minBrowserScrollbackLines,
 } from "../terminal/browserScrollback";
-import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../terminal/splitView/retainedSessions";
+import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
 import { fonts } from "../ui/monospaceFonts";
 import { palettes } from "../terminal/palettes";
 import type { DescribableControlProps } from "../ui/describeControl";

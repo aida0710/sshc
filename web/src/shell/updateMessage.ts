@@ -1,5 +1,5 @@
 import type { UpdateJob, UpdateStatus } from "../api/update";
-import type { MessageKey } from "../i18n/messages/en";
+import type { MessageKey } from "../i18n/messages";
 import { isUpdateActive } from "./useUpdateStatus";
 
 const updateMessages: Readonly<Record<string, MessageKey>> = {

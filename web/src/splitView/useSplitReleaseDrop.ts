@@ -1,6 +1,6 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { sessionDragMimeType } from "../sessionDrag";
-import { useHeldSession } from "../useHeldSession";
+import { sessionDragMimeType } from "../terminal/sessionDrag";
+import { useHeldSession } from "../terminal/useHeldSession";
 import type { SplitViewController } from "./useSplitView";
 
 // useSplitReleaseDrop は、サイドバーを、分割表示からつかんだセッションを分割表示から外す落とし先にする。

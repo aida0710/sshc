@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { fitSplitRatio, type SplitDirection, type SplitMinimum } from "../../ui/SplitResizeHandle";
+import { fitSplitRatio, type SplitDirection, type SplitMinimum } from "../ui/SplitResizeHandle";
 import type { PaneEdge, SplitPath, SplitViewBranch, SplitViewNode } from "./layout";
 
 // minimumPanePx は、余白を含めてペインに残す最小の大きさである（PC の組み方で測った）。仕切りをドラッグしたとき、

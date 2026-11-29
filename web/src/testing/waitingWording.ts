@@ -1,4 +1,4 @@
-import { ja } from "../i18n/messages/ja";
+import { ja } from "../i18n/messages";
 
 // 待っている間を言う文言は「〜中…」「〜しています…」で終わる。「sshcエンジンを追加…」のように、押すと続きの
 // 画面が開くことを言う「…」は入れない。

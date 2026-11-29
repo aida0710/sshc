@@ -1,4 +1,4 @@
-import { clampSplitRatio, evenSplitRatio, minimumShareRatio, type SplitDirection } from "../../ui/SplitResizeHandle";
+import { clampSplitRatio, evenSplitRatio, minimumShareRatio, type SplitDirection } from "../ui/SplitResizeHandle";
 import { fitsSplitArea, splitMinimum, type SplitArea } from "./geometry";
 
 // Four panes keep terminals usable at desktop widths.

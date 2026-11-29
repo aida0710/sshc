@@ -46,7 +46,7 @@ function namesSomething(node) {
   return parent[namingKeys[parent.type]] === node;
 }
 
-const idSpelling = {
+export const idSpelling = {
   meta: { type: "suggestion", messages: { spelling: "`{{name}}` の末尾の `ID` を `Id` にする。" } },
   create(context) {
     return {
@@ -59,4 +59,3 @@ const idSpelling = {
   },
 };
 
-export default { meta: { name: "sshc" }, rules: { "id-spelling": idSpelling } };
