@@ -95,6 +95,20 @@ describe("findTerminalLinks", () => {
     ]);
   });
 
+  // 日本語の文では、URL のすぐあとに全角のかっこや句点が空白なしで続く。そこから先は URL ではない。
+  it("ends a URL at the full-width punctuation of a Japanese sentence", () => {
+    expect(findTerminalLinks("手順は導入のページ（https://example.test/setup?lang=ja&section=android）にあります。").map(({ target }) => target))
+      .toEqual(["https://example.test/setup?lang=ja&section=android"]);
+    expect(findTerminalLinks("参考: https://example.test/a/b。次の文、https://example.test/c」").map(({ target }) => target))
+      .toEqual(["https://example.test/a/b", "https://example.test/c"]);
+  });
+
+  // パスに漢字や仮名を書く URL はある。区切りの記号のほかは URL のうちである。
+  it("keeps the kanji and kana of a URL's path", () => {
+    expect(findTerminalLinks("https://example.test/wiki/日本語の記事 を見る").map(({ target }) => target))
+      .toEqual(["https://example.test/wiki/日本語の記事"]);
+  });
+
   it("preserves the closing bracket of an IPv6 URL", () => {
     expect(findTerminalLinks("see https://[::1],").map(({ kind, target }) => ({ kind, target }))).toEqual([
       { kind: "url", target: "https://[::1]" },

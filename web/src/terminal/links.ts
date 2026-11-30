@@ -42,7 +42,10 @@ export function osc8Link({ target, visibleText, start, end }: { target: string; 
 }
 
 const maxLinkLength = 4096;
-const urlPattern = /https?:\/\/[^\s<>"'`]+/giu;
+// 日本語の文の区切りの記号（、。「」（）など）は、空白なしで URL のすぐあとに続いても URL に含めない。漢字と仮名と
+// 々は URL のパスにありうる（日本語の記事の名前など）ので、区切りの記号だけを除く。
+const sentencePunctuation = "\u3000-\u3004\u3008-\u3011\u3014-\u301f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65";
+const urlPattern = new RegExp(`https?://[^\\s<>"'\`${sentencePunctuation}]+`, "giu");
 function overlaps(matches: TerminalLinkMatch[], start: number, end: number): boolean {
   return matches.some((match) => start < match.end && end > match.start);
 }
