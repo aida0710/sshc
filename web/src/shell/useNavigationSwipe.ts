@@ -143,6 +143,25 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
     let gesture: Gesture | null = null;
     // The spring finishing the last drag, while it runs, and what it moves.
     let settling: { run: SpringRun; panel: HTMLElement; backdrop: HTMLElement | null } | null = null;
+    // touched は、指を置いた要素である。ブラウザはタッチの続きをこの要素へ送り、描き直しでこの要素がページから
+    // 外れたあとも送り続ける。外れた要素からは document まで上がってこないので、続きはここで待つ（遅いスマホが
+    // 開いた画面を描いている途中にスワイプすると、ナビが途中まで出たまま止まっていた）。
+    let touched: EventTarget | null = null;
+
+    function follow(target: EventTarget | null) {
+      unfollow();
+      touched = target;
+      touched?.addEventListener("touchmove", move as EventListener, { passive: false });
+      touched?.addEventListener("touchend", end as EventListener);
+      touched?.addEventListener("touchcancel", end as EventListener);
+    }
+
+    function unfollow() {
+      touched?.removeEventListener("touchmove", move as EventListener);
+      touched?.removeEventListener("touchend", end as EventListener);
+      touched?.removeEventListener("touchcancel", end as EventListener);
+      touched = null;
+    }
 
     function start(event: TouchEvent) {
       // A second finger while one drags the panel is not a new swipe; the first finger's lifting settles it.
@@ -150,6 +169,7 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
       const panel = panelRef.current;
       const touch = event.touches[0];
       gesture = null;
+      unfollow();
       if (panel === null || touch === undefined || event.touches.length > 1) return;
       if (dialogOpen(panel) || ownsTheTouch(event.target)) return;
       gesture = {
@@ -165,6 +185,7 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
         width: panel.getBoundingClientRect().width,
         tracker: newVelocityTracker(touch.clientX, touch.clientY, event.timeStamp),
       };
+      follow(event.target);
     }
 
     function move(event: TouchEvent) {
@@ -180,6 +201,7 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
         const pressedLong = event.timeStamp - gesture.startTime >= longPressMillis;
         if (!sideways || !towardsSettling || pressedLong) {
           gesture = null;
+          unfollow();
           return;
         }
         gesture.dragging = true;
@@ -200,6 +222,7 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
     function end(event: TouchEvent) {
       const finished = gesture;
       gesture = null;
+      unfollow();
       if (finished === null || !finished.dragging) return;
       const travelled = Math.abs(finished.offset - finished.base);
       const speed = finished.tracker.velocity(event.timeStamp).x;
@@ -223,14 +246,9 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
     }
 
     document.addEventListener("touchstart", start, { passive: true });
-    document.addEventListener("touchmove", move, { passive: false });
-    document.addEventListener("touchend", end);
-    document.addEventListener("touchcancel", end);
     return () => {
       document.removeEventListener("touchstart", start);
-      document.removeEventListener("touchmove", move);
-      document.removeEventListener("touchend", end);
-      document.removeEventListener("touchcancel", end);
+      unfollow();
       // Swiping stops being offered mid-drag or mid-spring (the screen turned wider): the panel is handed back to the
       // stylesheet where its open state puts it.
       if (settling !== null) {
