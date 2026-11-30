@@ -20,6 +20,7 @@ import { useSyncRemoteState } from "./useSyncRemoteState";
 import { useSyncOperation, type SyncRunOptions } from "./useSyncOperation";
 import { useSyncPullPreview } from "./useSyncPullPreview";
 import { SyncForcePushDialog } from "./SyncForcePushDialog";
+import { SyncDirectionDialog } from "./SyncDirectionDialog";
 import { SyncPullPreviewDialog } from "./SyncPullPreviewDialog";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { SyncOverviewCard } from "./SyncOverviewCard";
@@ -105,6 +106,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   } = useSyncRemoteState(api, t);
   const [historyDiff, setHistoryDiff] = useState<SyncHistoryDiff | null>(null);
   const [forcePushOpen, setForcePushOpen] = useState(false);
+  const [directionOpen, setDirectionOpen] = useState(false);
   const operation = useSyncOperation(t, syncRefusals, syncPathRefusals);
   const {
     resultView,
@@ -257,7 +259,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
 
       {/* 強制送信と適用のダイアログは、同じ失敗を自分の中に出す。背面にも出すと、
           スクリーンリーダーが同じ文を 2 回読み上げる。 */}
-      {forcePushOpen || preview !== null ? null : <SyncErrorNotice message={error} code={errorCode} />}
+      {forcePushOpen || directionOpen || preview !== null ? null : <SyncErrorNotice message={error} code={errorCode} />}
       {revealed === "" ? null : (
         <Notice tone="notice">
           <span className="block">{t("sync.keyShownOnce")}</span>
@@ -292,6 +294,32 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
             clearError();
             setForcePushOpen(true);
           }}
+          onChangeDirection={() => {
+            clearError();
+            setDirectionOpen(true);
+          }}
+        />
+      ) : null}
+
+      {status.configured && directionOpen ? (
+        <SyncDirectionDialog
+          api={api}
+          current={status.direction}
+          busy={busy}
+          error={error}
+          errorCode={errorCode}
+          t={t}
+          onClose={() => setDirectionOpen(false)}
+          onSubmit={(direction) =>
+            void run(() => api.setSyncDirection(direction), {
+              apply: (next) => {
+                setDirectionOpen(false);
+                adoptAndRefresh(next);
+                setNotice(t("sync.directionChanged"));
+              },
+              failure: t("sync.directionFailed"),
+            })
+          }
         />
       ) : null}
 

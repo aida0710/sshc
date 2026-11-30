@@ -1888,6 +1888,13 @@ type SyncBucketStatus struct {
 	LocalIsLive      bool               `json:"localIsLive"`
 }
 
+// SyncChangedPaths defines model for SyncChangedPaths.
+type SyncChangedPaths struct {
+	Added    []string `json:"added"`
+	Modified []string `json:"modified"`
+	Removed  []string `json:"removed"`
+}
+
 // SyncConflict defines model for SyncConflict.
 type SyncConflict struct {
 	BaseMode     *string `json:"baseMode,omitempty"`
@@ -1900,6 +1907,11 @@ type SyncConflict struct {
 
 // SyncDirection defines model for SyncDirection.
 type SyncDirection string
+
+// SyncDirectionRequest defines model for SyncDirectionRequest.
+type SyncDirectionRequest struct {
+	Direction SyncDirection `json:"direction"`
+}
 
 // SyncExclusionCandidate defines model for SyncExclusionCandidate.
 type SyncExclusionCandidate struct {
@@ -1987,10 +1999,11 @@ type SyncOperationKind string
 
 // SyncPushDraft defines model for SyncPushDraft.
 type SyncPushDraft struct {
-	Added    int    `json:"added"`
-	Message  string `json:"message"`
-	Modified int    `json:"modified"`
-	Removed  int    `json:"removed"`
+	Added    int              `json:"added"`
+	Message  string           `json:"message"`
+	Modified int              `json:"modified"`
+	Paths    SyncChangedPaths `json:"paths"`
+	Removed  int              `json:"removed"`
 }
 
 // SyncPushRequest defines model for SyncPushRequest.

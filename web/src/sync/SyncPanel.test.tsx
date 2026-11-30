@@ -106,6 +106,7 @@ function buildApi(
       added: 0,
       modified: 1,
       removed: 0,
+      paths: { added: [], modified: ["config"], removed: [] },
     }),
     syncExclusions: vi.fn().mockResolvedValue({
       document: "*.tmp\n",
@@ -283,6 +284,7 @@ describe("SyncPanel", () => {
         added: 0,
         modified: 0,
         removed: 0,
+        paths: { added: [], modified: [], removed: [] },
       }),
     });
     render(<SyncPanel api={api} />);
@@ -1566,8 +1568,20 @@ describe("SyncPanel", () => {
   });
 
   describe("the commit message after a cycle", () => {
-    const threeChanges = { message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more", added: 1, modified: 1, removed: 1 };
-    const noChanges = { message: "Record current workspace", added: 0, modified: 0, removed: 0 };
+    const threeChanges = {
+      message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more",
+      added: 1,
+      modified: 1,
+      removed: 1,
+      paths: { added: ["config"], modified: ["known_hosts"], removed: ["id_old"] },
+    };
+    const noChanges = {
+      message: "Record current workspace",
+      added: 0,
+      modified: 0,
+      removed: 0,
+      paths: { added: [], modified: [], removed: [] },
+    };
 
     it("follows the new draft once Sync now has sent the changes", async () => {
       const api = buildApi(configured, nothingToDo, {

@@ -39,6 +39,31 @@ func (s *Service) configure(config Config, credentials objectstore.Credentials, 
 	s.bindingVersion++
 }
 
+// SetDirection は、このマシンの同期の方向だけを変え、persist で保存する。
+//
+// 同期先は変わらないので、最後に同期した世代の記録（state）はそのまま次の同期で比べる元になる。
+// 合わせ直したり、記録を捨てたりはしない。方向を見る操作（push、pull、apply、自動同期）は
+// operationMutex を持って始まるので、それを持って保存し当て直せば、操作の途中で方向が変わる
+// ことはない。同期先は同じなので、接続一式の世代（bindingVersion）は進めない。
+func (s *Service) SetDirection(direction Direction, persist func() error) error {
+	s.operationMutex.Lock()
+	defer s.operationMutex.Unlock()
+	binding, err := s.configuredBinding()
+	if err != nil {
+		return err
+	}
+	if binding.config.Direction == direction {
+		return nil
+	}
+	if err := persist(); err != nil {
+		return err
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.binding.config.Direction = direction
+	return nil
+}
+
 // Forget は、同期先の接続一式（アクセスキーとシークレットを含む）を手放す。
 //
 // 同期の設定は Vault の中にあり、Vault が閉じているあいだは読めない。Vault が

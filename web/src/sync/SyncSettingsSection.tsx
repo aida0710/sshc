@@ -150,7 +150,9 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
                   />
                 </FieldRow>
 
-                <SyncDirectionField direction={direction} onChange={setDirection} />
+                {/* 設定したあとは、方向を概要の［方向を変更］で変える。ここで変えると、送り始める前に送る
+                    変更を確かめる画面を通らない。バケットを編集しても、方向は今のまま保存する。 */}
+                {status.configured ? null : <SyncDirectionField direction={direction} onChange={setDirection} />}
               </div>
               <div className="mt-1 flex flex-col gap-3 border-t border-line pt-4">
                 {setupCheck === null ? null : (

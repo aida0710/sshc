@@ -1440,6 +1440,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/direction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setSyncDirection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/now": {
         parameters: {
             query?: never;
@@ -3983,6 +3999,12 @@ export interface components {
             added: number;
             modified: number;
             removed: number;
+            paths: components["schemas"]["SyncChangedPaths"];
+        };
+        SyncChangedPaths: {
+            added: string[];
+            modified: string[];
+            removed: string[];
         };
         SyncExclusionCandidate: {
             path: string;
@@ -4110,6 +4132,9 @@ export interface components {
         };
         AutoSyncRequest: {
             enabled: boolean;
+        };
+        SyncDirectionRequest: {
+            direction: components["schemas"]["SyncDirection"];
         };
         SyncKeyRequest: {
             key?: string;
@@ -8540,6 +8565,35 @@ export interface operations {
         };
         responses: {
             /** @description Whether the loop is on, and where it stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
+    setSyncDirection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncDirectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The direction this machine now moves data in */
             200: {
                 headers: {
                     [name: string]: unknown;

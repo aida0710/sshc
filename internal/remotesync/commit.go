@@ -12,6 +12,15 @@ type PushDraft struct {
 	Added    int    `json:"added"`
 	Modified int    `json:"modified"`
 	Removed  int    `json:"removed"`
+	// Paths は、次の送信が送る変更のパス。受信のみから送る側へ方向を変える前に、何が出ていくかを見せる。
+	Paths ChangedPaths `json:"paths"`
+}
+
+// ChangedPaths は、親のスナップショットからの変更を、種類ごとに並べたパス。
+type ChangedPaths struct {
+	Added    []string `json:"added"`
+	Modified []string `json:"modified"`
+	Removed  []string `json:"removed"`
 }
 
 type manifestChanges struct {
@@ -63,7 +72,10 @@ func draftFor(base *Manifest, next Manifest) PushDraft {
 }
 
 func draftFrom(changes manifestChanges) PushDraft {
-	draft := PushDraft{Added: len(changes.added), Modified: len(changes.modified), Removed: len(changes.removed)}
+	draft := PushDraft{
+		Added: len(changes.added), Modified: len(changes.modified), Removed: len(changes.removed),
+		Paths: ChangedPaths{Added: changes.added, Modified: changes.modified, Removed: changes.removed},
+	}
 	type namedChange struct{ action, path string }
 	items := make([]namedChange, 0, draft.Added+draft.Modified+draft.Removed)
 	for _, path := range changes.added {

@@ -79,6 +79,8 @@ export type SyncApi = {
     confirmHistoryLoss?: boolean,
   ): Promise<SyncKeyResponse>;
   setAutoSync(enabled: boolean): Promise<SyncStatus>;
+  // setSyncDirection は、保存してある同期先・認証情報・鍵のまま、このマシンの方向だけを変える。
+  setSyncDirection(direction: SyncDirection): Promise<SyncStatus>;
   syncNow(): Promise<SyncStatus>;
 
 };
@@ -237,6 +239,11 @@ export function createSyncApi(base: string): SyncApi {
     async setAutoSync(enabled) {
       return validateSyncStatus(
         await putJSON<unknown>(`${base}/sync/auto`, { enabled }),
+      );
+    },
+    async setSyncDirection(direction) {
+      return validateSyncStatus(
+        await putJSON<unknown>(`${base}/sync/direction`, { direction }),
       );
     },
     async syncNow() {

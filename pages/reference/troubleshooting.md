@@ -136,7 +136,7 @@ Vaultのロックが解除されているか、同期方向が合っているか
 | `bucket_timeout` / `bucket_unreachable` | 保存先へ到達できない | ネットワーク、VPN、ファイアウォールを確認する |
 | `endpoint_must_be_https` / `endpoint_must_have_no_path` | エンドポイントがhttps://で始まっていない、またはバケット名やパスを含んでいる | エンドポイントにはhttps://で始まるアカウントのURLだけを指定し、バケット名は［バケット名］に入力する |
 | `unsafe_bucket_name` / `unsafe_object_path` | バケット名、またはバケット内のパスに使用できない文字がある | 英数字、ハイフン、ピリオド、アンダースコアだけで入力する |
-| `sync_push_refused` / `sync_apply_refused` | 同期の方向が「受信のみ」のマシンで送信した、または「送信のみ」のマシンで適用した | ［同期の方向］を変更する |
+| `sync_push_refused` / `sync_apply_refused` | 同期の方向が「受信のみ」のマシンで送信した、または「送信のみ」のマシンで適用した | Syncの［方向を変更］で同期の方向を変更する |
 | `wrong_passphrase` | 同じ保存先を使うマシンの暗号化キーが一致していない | 最初のマシンで保管した暗号化キーを設定し直す |
 | `sync_settings_export_rejected` | 取り込んだファイルやQRコードが、sshcで書き出した同期設定として読み取れない | 設定済みのマシンで、同期設定をもう一度書き出す |
 | `sync_setup_target_empty` | 書き出した同期設定の保存先に同期データがない。書き出したあとで保存先を空にしたか、別の保存先へ変更した | 設定済みのマシンで、同期設定をもう一度書き出す |

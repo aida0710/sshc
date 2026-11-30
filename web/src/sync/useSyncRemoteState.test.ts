@@ -8,7 +8,7 @@ function bucketCheckedAt(checkedAt: string): SyncBucketStatus {
 }
 
 function draftWithMessage(message: string): SyncPushDraft {
-  return { message, added: 0, modified: 0, removed: 0 };
+  return { message, added: 0, modified: 0, removed: 0, paths: { added: [], modified: [], removed: [] } };
 }
 
 describe("useSyncRemoteState", () => {
