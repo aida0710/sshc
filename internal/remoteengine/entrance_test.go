@@ -36,3 +36,22 @@ func TestAnEntranceThatDoesNotPointAtTheRemoteLoopbackIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// 入口の URL は sshc open が標準出力へ出し、ブラウザを開くコマンドにも渡る。接続先の出力は
+// 接続先のサーバーが決められるので、sshc の入口に現れない文字（シェルや cmd.exe が読むもの）を含む
+// URL は入口として受け取らない。
+func TestAnEntranceWithCharactersThatAShellReadsIsRefused(t *testing.T) {
+	for _, output := range []string{
+		"http://127.0.0.1:54447/#bootstrap=abc&calc",
+		"http://127.0.0.1:54447/#bootstrap=abc|calc",
+		"http://127.0.0.1:54447/#bootstrap=abc^&calc",
+		"http://127.0.0.1:54447/#bootstrap=%PATH%",
+		`http://127.0.0.1:54447/#bootstrap="abc`,
+		"http://127.0.0.1:54447/#bootstrap=abc;calc",
+		"http://127.0.0.1:54447/?next=x&y=z",
+	} {
+		if _, err := parseEntrance([]byte(output)); !errors.Is(err, ErrNoEntrance) {
+			t.Errorf("parseEntrance(%q) = %v, want ErrNoEntrance", output, err)
+		}
+	}
+}
