@@ -46,6 +46,15 @@ describe("the status line router", () => {
     }
   });
 
+  it("hands a control sequence that never ends to the screen instead of holding it without end", () => {
+    const { router, screen } = harness();
+    // 接続先のプログラムは、終わらない CSI をいくらでも書ける。終わるまで溜めると、溜めた分を書き込みのたびに
+    // 読み直すので、タブのメモリと時間を使い果たす。
+    router.write("\u001b[");
+    for (let index = 0; index < 1000; index += 1) router.write("1;".repeat(500));
+    expect(screen().startsWith("\u001b[1;1;")).toBe(true);
+  });
+
   it("leaves the screen's own sequences alone, and a question about the status line in a DCS string", () => {
     const { router, screen, statusLine } = harness();
     // DECRQSS asks for the active display with $} as its text.
