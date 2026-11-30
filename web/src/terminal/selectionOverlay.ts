@@ -1,4 +1,5 @@
-import { viewportText, type ViewportBuffer } from "./buffer";
+import { alignedRuns, screenCharacters, type ScreenCharacter } from "./cellAlignedRows";
+import { createGlyphWidths, type GlyphAdvance } from "./glyphWidths";
 import { measureCells, type MeasurableTerminal } from "./metrics";
 import type { ScreenPoint } from "./tappedLink";
 
@@ -8,9 +9,16 @@ export const overlayClass = "sshc-select-overlay";
 const tapSlopPixels = 8;
 const tapHoldMillis = 400;
 
+type OverlayCell = { getChars(): string; getWidth(): number };
+type OverlayBuffer = {
+  readonly viewportY: number;
+  getLine(index: number): { getCell(x: number, cell?: OverlayCell): OverlayCell | undefined } | undefined;
+  // getNullCell は、getCell が中身を書き込んで使い回すセルを返す（xterm.js）。行のマスごとにセルを作らずに済む。
+  getNullCell?(): OverlayCell;
+};
 type OverlayTerminal = MeasurableTerminal & {
   readonly cols: number;
-  readonly buffer: { readonly active: ViewportBuffer };
+  readonly buffer: { readonly active: OverlayBuffer };
   focus(): void;
   blur(): void;
   onRender(handler: () => void): { dispose(): void };
@@ -50,6 +58,58 @@ export function attachSelectionOverlay(
   let laidOut = "";
   // heldAtPaint is whether the last paint left the text as it was because a selection held it.
   let heldAtPaint = false;
+  const glyphWidths = createGlyphWidths(overlay);
+  // fingersDown は、画面に触れている指の数である。指が触れた要素には、指を離すまでタッチのイベントが届き続ける。
+  // その要素（字の間隔をそろえた span）を書き直しで外すと、そのあとの指の動きが container に届かず、スクロールも
+  // タップも途中で止まる。触れているあいだは書き直さず、離したら書く（fillWaiting）。
+  let fingersDown = 0;
+  let fillWaiting = false;
+  // filledRows は、最後に層へ書いた行と字の幅である。カーソルの点滅のような、字の変わらない描き直しでは書かない。
+  let filledRows = "";
+
+  // fill は、画面の行を層に書く。字ごとに、画面でその字が占めるマスの幅になるよう字の間隔を足し引きする
+  // （cellAlignedRows.ts）。層の地の間隔は、空白（1マス）に要る間隔にする。ASCII のように地の間隔でよい字は、要素を
+  // 作らずに文字のまま並べ、要素（span）は日本語の字や罫線のような、幅の違う字だけにする。fontSpacing は、字の幅を
+  // はかれないとき（jsdom）の層の間隔である。
+  const fill = ({ cellWidth, font, fontSpacing }: { cellWidth: number | null; font: string; fontSpacing: string }) => {
+    if (fingersDown > 0) {
+      fillWaiting = true;
+      return;
+    }
+    fillWaiting = false;
+    const buffer = view.buffer.active;
+    const reusable = buffer.getNullCell?.();
+    const rows: ScreenCharacter[][] = [];
+    for (let row = 0; row < view.rows; row += 1) rows.push(screenCharacters(buffer.getLine(buffer.viewportY + row), view.cols, reusable));
+    const shown = `${cellWidth} ${font} ${fontSpacing}\n${rows.map((characters) => characters.map(({ chars }) => chars).join("")).join("\n")}`;
+    if (shown === filledRows) return;
+    filledRows = shown;
+    const advance: GlyphAdvance =
+      cellWidth === null ? () => undefined : glyphWidths.advanceFor([" ", ...rows.flatMap((characters) => characters.map(({ chars }) => chars))], font);
+    const aligned = (characters: readonly ScreenCharacter[]) => alignedRuns(characters, { cellWidth: cellWidth ?? 0, advance });
+    const layerSpacing = aligned([{ chars: " ", cells: 1 }])[0]?.letterSpacing ?? null;
+    overlay.style.letterSpacing = layerSpacing === null ? fontSpacing : `${layerSpacing}px`;
+    const document = overlay.ownerDocument;
+    const nodes: Node[] = [];
+    let text = "";
+    rows.forEach((characters, row) => {
+      if (row > 0) text += "\n";
+      for (const run of aligned(characters)) {
+        if (run.letterSpacing === null || run.letterSpacing === layerSpacing) {
+          text += run.text;
+          continue;
+        }
+        if (text !== "") nodes.push(document.createTextNode(text));
+        text = "";
+        const spaced = document.createElement("span");
+        spaced.style.letterSpacing = `${run.letterSpacing}px`;
+        spaced.textContent = run.text;
+        nodes.push(spaced);
+      }
+    });
+    if (text !== "") nodes.push(document.createTextNode(text));
+    overlay.replaceChildren(...nodes);
+  };
 
   const paint = () => {
     if (view.rows <= 0 || view.cols <= 0) return;
@@ -70,23 +130,28 @@ export function attachSelectionOverlay(
     heldAtPaint = held && !relaidOut;
     if (relaidOut && held) overlay.ownerDocument.getSelection()?.removeAllRanges();
 
-    if (relaidOut || !held) {
-      overlay.textContent = viewportText(view.buffer.active, view.rows, view.cols);
+    if (cells !== null && relaidOut) {
+      laidOut = shape;
+      overlay.style.left = `${cells.rect.left - base.left}px`;
+      overlay.style.top = `${cells.rect.top - base.top}px`;
+      overlay.style.width = `${cells.rect.width}px`;
+      overlay.style.height = `${cells.rect.height}px`;
+      overlay.style.lineHeight = `${cells.cellHeight}px`;
+      overlay.style.fontFamily = cells.font.family;
+      overlay.style.fontSize = cells.font.size;
+      overlay.style.fontWeight = cells.font.weight;
+      overlay.style.fontKerning = "none";
     }
 
-    if (cells === null || !relaidOut) return;
-    laidOut = shape;
-
-    overlay.style.left = `${cells.rect.left - base.left}px`;
-    overlay.style.top = `${cells.rect.top - base.top}px`;
-    overlay.style.width = `${cells.rect.width}px`;
-    overlay.style.height = `${cells.rect.height}px`;
-    overlay.style.lineHeight = `${cells.cellHeight}px`;
-    overlay.style.fontFamily = cells.font.family;
-    overlay.style.fontSize = cells.font.size;
-    overlay.style.fontWeight = cells.font.weight;
-    overlay.style.letterSpacing = cells.font.letterSpacing;
-    overlay.style.fontKerning = "none";
+    if (relaidOut || !held) {
+      fill(cells === null
+        ? { cellWidth: null, font: "", fontSpacing: overlay.style.letterSpacing }
+        : {
+            cellWidth: cells.rect.width / view.cols,
+            font: `${cells.font.family} ${cells.font.size} ${cells.font.weight}`,
+            fontSpacing: cells.font.letterSpacing,
+          });
+    }
   };
 
   let touchedAt = 0;
@@ -97,7 +162,16 @@ export function attachSelectionOverlay(
   let beganWithSelection = false;
   // tapAction は、今の指がタップだったときにすること（tapAt が指の触れたときに決めたもの）である。
   let tapAction: (() => boolean) | null = null;
+  // fingersOn は、ターミナルの中に触れている指の数である。キーバーなど、ほかの所に置いたままの指は数えない。
+  // 合成したイベントには touches が無いことがあり、そのときは触れている指は無い。
+  const fingersOn = (event: TouchEvent) =>
+    [...(event.touches ?? [])].filter((finger) => finger.target instanceof Node && container.contains(finger.target)).length;
+  const countFingers = (event: TouchEvent) => {
+    fingersDown = fingersOn(event);
+    if (fingersDown === 0 && fillWaiting) paint();
+  };
   const began = (event: TouchEvent) => {
+    fingersDown = fingersOn(event);
     const finger = event.touches[0];
     touching = event.touches.length === 1 && finger !== undefined;
     touchedAt = Date.now();
@@ -140,13 +214,25 @@ export function attachSelectionOverlay(
   const selectionChanged = () => {
     if (heldAtPaint && !selectionHeldIn(overlay)) paint();
   };
+  // 字体の読み込みが済むと、字体の名前は同じまま字の幅が変わる。読み込む前に代わりの字体ではかった幅を捨てて、
+  // 書き直す。
+  const fonts = container.ownerDocument.fonts as FontFaceSet | undefined;
+  const fontsLoaded = () => {
+    glyphWidths.forget();
+    filledRows = "";
+    paint();
+  };
   const swallowCompatMouse = (event: MouseEvent) => event.preventDefault();
   container.addEventListener("touchstart", began, { passive: true });
   container.addEventListener("touchmove", moved, { passive: true });
+  // 指の数は、タップを扱う前に数え直す。待っていた書き直しを先に済ませる。
+  container.addEventListener("touchend", countFingers, { passive: true });
+  container.addEventListener("touchcancel", countFingers, { passive: true });
   container.addEventListener("touchend", ended, { passive: true });
   container.addEventListener("touchcancel", cancelled, { passive: true });
   container.addEventListener("mousedown", swallowCompatMouse);
   container.ownerDocument.addEventListener("selectionchange", selectionChanged);
+  fonts?.addEventListener("loadingdone", fontsLoaded);
 
   const render = view.onRender(paint);
   paint();
@@ -155,10 +241,13 @@ export function attachSelectionOverlay(
     render.dispose();
     container.removeEventListener("touchstart", began);
     container.removeEventListener("touchmove", moved);
+    container.removeEventListener("touchend", countFingers);
+    container.removeEventListener("touchcancel", countFingers);
     container.removeEventListener("touchend", ended);
     container.removeEventListener("touchcancel", cancelled);
     container.removeEventListener("mousedown", swallowCompatMouse);
     container.ownerDocument.removeEventListener("selectionchange", selectionChanged);
+    fonts?.removeEventListener("loadingdone", fontsLoaded);
     overlay.remove();
   };
 }
