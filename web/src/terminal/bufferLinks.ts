@@ -15,6 +15,9 @@ const pathContinuationCharacter = /^[\p{L}\p{N}\p{M}_./\\~%\-]/u;
 const urlMark = /^[=&?#+:;,@!$()*]/u;
 // Characters of the middle of a URL that the words of a sentence rarely hold.
 const urlMiddleCharacter = /[/?#&=%+~]/u;
+// 全画面のプログラムが右に残す余白の桁数の上限。Claude Code は、自分で文を折り返すとき右に4桁を残す。行が右端まで
+// 埋まっていなくても、終わりがこの余白の中なら、字下げした次の行は URL の続きでありうる。
+const programRightMarginColumns = 6;
 
 type PositionedLink = { match: TerminalLinkMatch; range: IBufferRange };
 
@@ -26,11 +29,23 @@ function startsContinuation(line: IBufferLine, column: number): boolean {
   return urlMark.test(first) && /^\S/u.test(line.getCell(column + 1)?.getChars() ?? "");
 }
 
-function continuationColumn(buffer: IBuffer, row: number): number | null {
+// Continuation は、行が前の行の続きであるときの、続きの始まりの桁と、前の行が右端まで埋まらずに余白の中で終わったか
+// （soft）である。soft な変わり目は、URL だけがまたげる。
+type Continuation = { column: number; soft: boolean };
+
+// lastFilledColumn は、行の最後の空白でないセルの桁で、空の行は -1。
+function lastFilledColumn(line: IBufferLine): number {
+  for (let column = line.length - 1; column >= 0; column -= 1) {
+    if (/\S/u.test(line.getCell(column)?.getChars() ?? "")) return column;
+  }
+  return -1;
+}
+
+function continuationOf(buffer: IBuffer, row: number): Continuation | null {
   const line = buffer.getLine(row);
   const previous = buffer.getLine(row - 1);
   if (!line || !previous) return null;
-  if (line.isWrapped) return 0;
+  if (line.isWrapped) return { column: 0, soft: false };
   let column = 0;
   while (column < line.length && /^\s*$/u.test(line.getCell(column)?.getChars() ?? "")) column += 1;
   // Indentation is evidence of a program's continuation, but its width is
@@ -38,11 +53,13 @@ function continuationColumn(buffer: IBuffer, row: number): number | null {
   if (column === 0 || !startsContinuation(line, column)) return null;
   const last = previous.getCell(previous.length - 1);
   if (!last) return null;
-  if (last.getWidth() === 0 || /\S/u.test(last.getChars())) return column;
+  if (last.getWidth() === 0 || /\S/u.test(last.getChars())) return { column, soft: false };
   // A two-cell character cannot fit in the one remaining column. Accept only
   // an empty padding cell here, not a printed space or a generally short row.
   if (last.getChars() === "" && line.getCell(column)?.getWidth() === 2 &&
-    /\S/u.test(previous.translateToString(false, previous.length - 2, previous.length - 1))) return column;
+    /\S/u.test(previous.translateToString(false, previous.length - 2, previous.length - 1))) return { column, soft: false };
+  const filled = lastFilledColumn(previous);
+  if (filled >= 0 && previous.length - 1 - filled <= programRightMarginColumns) return { column, soft: true };
   return null;
 }
 
@@ -62,10 +79,19 @@ function urlContinuesAcross(match: TerminalLinkMatch, boundary: number, nextBoun
   return urlMiddleCharacter.test(match.text.slice(boundary - match.start, (nextBoundary ?? match.end) - match.start));
 }
 
-function linksAcrossBoundaries(text: string, boundaries: number[], allowWindowsPaths: boolean): TerminalLinkMatch[] {
+type Boundaries = {
+  boundaries: number[];
+  // softBoundaries は、boundaries のうち、前の行が右端まで埋まらずに余白の中で終わった変わり目である。
+  softBoundaries: number[];
+  allowWindowsPaths: boolean;
+};
+
+function linksAcrossBoundaries(text: string, { boundaries, softBoundaries, allowWindowsPaths }: Boundaries): TerminalLinkMatch[] {
   const matches = findTerminalLinks(text, allowWindowsPaths);
   const rejected = boundaries.find((boundary) => !matches.some((match) => {
     if (urlContinuesAcross(match, boundary, boundaries.find((offset) => offset > boundary))) return true;
+    // 右端まで埋まらない行のあとは、行の終わりのファイル名と次の行の語の見分けがつかないので、パスではつながない。
+    if (softBoundaries.includes(boundary)) return false;
     if (!crossesPathBoundary(match, boundary)) return false;
     const prefix = text.slice(match.start, boundaries.find((offset) => offset > match.start) ?? boundary);
     // A slash before the break distinguishes paths from the last word of
@@ -76,9 +102,14 @@ function linksAcrossBoundaries(text: string, boundaries: number[], allowWindowsP
   if (rejected === undefined) return matches;
   // Parse rejected joins independently. This also restores ordinary links on
   // either side without returning fragments of any accepted, joined path.
+  const shifted = (offsets: number[]) => offsets.filter((offset) => offset > rejected).map((offset) => offset - rejected);
   return [
-    ...linksAcrossBoundaries(text.slice(0, rejected), boundaries.filter((offset) => offset < rejected), allowWindowsPaths),
-    ...linksAcrossBoundaries(text.slice(rejected), boundaries.filter((offset) => offset > rejected).map((offset) => offset - rejected), allowWindowsPaths)
+    ...linksAcrossBoundaries(text.slice(0, rejected), {
+      boundaries: boundaries.filter((offset) => offset < rejected),
+      softBoundaries: softBoundaries.filter((offset) => offset < rejected),
+      allowWindowsPaths,
+    }),
+    ...linksAcrossBoundaries(text.slice(rejected), { boundaries: shifted(boundaries), softBoundaries: shifted(softBoundaries), allowWindowsPaths })
       .map((match) => ({ ...match, start: match.start + rejected, end: match.end + rejected })),
   ];
 }
@@ -98,40 +129,47 @@ export function bufferRangeText(buffer: IBuffer, range: IBufferRange): string {
   return text;
 }
 
+// WrappedRows は、折り返された行のつながりを1続きにした文字と、soft な変わり目（continuationOf）の位置である。
+type WrappedRows = LogicalLine & { softBoundaries: number[] };
+
 // wrappedRowsLine は、lineNumber の行を含む、折り返された行のつながりを1続きの文字にする。xterm が折り返した行
-// （isWrapped）と、プログラムが右端で改行して字下げした続きをつなぐ。長すぎるつながりは null。
-function wrappedRowsLine(buffer: IBuffer, lineNumber: number): LogicalLine | null {
+// （isWrapped）と、プログラムが右端（または右の余白の中）で改行して字下げした続きをつなぐ。長すぎるつながりは null。
+function wrappedRowsLine(buffer: IBuffer, lineNumber: number): WrappedRows | null {
   let firstRow = lineNumber - 1;
   let cellCount = 0;
   let hardWrappedRows = 1;
-  while (firstRow > 0 && continuationColumn(buffer, firstRow) !== null) {
+  while (firstRow > 0 && continuationOf(buffer, firstRow) !== null) {
     cellCount += buffer.getLine(firstRow)?.length ?? 0;
     if (!buffer.getLine(firstRow)?.isWrapped) hardWrappedRows += 1;
     if (cellCount > maxLogicalLineCells || hardWrappedRows > maxHardWrappedRows) return null;
     firstRow -= 1;
   }
 
-  const logical = newLogicalLine();
+  const logical: WrappedRows = { ...newLogicalLine(), softBoundaries: [] };
   cellCount = 0;
   hardWrappedRows = 1;
-  for (let row = firstRow; row < buffer.length; row += 1) {
+  let continuation: Continuation | null = { column: 0, soft: false };
+  for (let row = firstRow; row < buffer.length && continuation !== null; row += 1) {
     const line = buffer.getLine(row);
-    const firstColumn = row === firstRow ? 0 : continuationColumn(buffer, row);
-    if (!line || firstColumn === null) break;
+    if (!line) break;
     cellCount += line.length;
     if (row > firstRow && !line.isWrapped) {
       hardWrappedRows += 1;
       logical.boundaries.push(logical.text.length);
+      if (continuation.soft) logical.softBoundaries.push(logical.text.length);
     }
     if (cellCount > maxLogicalLineCells || hardWrappedRows > maxHardWrappedRows) return null;
-    for (let column = firstColumn; column < line.length; column += 1) {
+    const next = continuationOf(buffer, row + 1);
+    // 余白の中で終わった行の、余白の空白は、URL の途中に入れない。
+    const lastColumn = next?.soft === true ? lastFilledColumn(line) : line.length - 1;
+    for (let column = continuation.column; column <= lastColumn; column += 1) {
       const cell = line.getCell(column);
       if (!cell || cell.getWidth() === 0) continue;
       // Padding before a wide continuation is not part of the printed path.
-      const nextColumn = column === line.length - 1 ? continuationColumn(buffer, row + 1) : null;
-      if (cell.getChars() === "" && nextColumn !== null && buffer.getLine(row + 1)?.getCell(nextColumn)?.getWidth() === 2) continue;
+      if (column === line.length - 1 && cell.getChars() === "" && next !== null && buffer.getLine(row + 1)?.getCell(next.column)?.getWidth() === 2) continue;
       appendCell(logical, cell, { row, column });
     }
+    continuation = next;
   }
   return logical;
 }
@@ -160,5 +198,6 @@ export function findBufferLinks(buffer: IBuffer, lineNumber: number, allowWindow
   const cells = tableCellLines(buffer, lineNumber - 1);
   if (cells !== null) return cells.flatMap((cell) => linksOnRow(cell, findTerminalLinks(cell.text, allowWindowsPaths), lineNumber));
   const rows = wrappedRowsLine(buffer, lineNumber);
-  return rows === null ? [] : linksOnRow(rows, linksAcrossBoundaries(rows.text, rows.boundaries, allowWindowsPaths), lineNumber);
+  if (rows === null) return [];
+  return linksOnRow(rows, linksAcrossBoundaries(rows.text, { boundaries: rows.boundaries, softBoundaries: rows.softBoundaries, allowWindowsPaths }), lineNumber);
 }
