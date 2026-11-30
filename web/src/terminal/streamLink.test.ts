@@ -331,6 +331,34 @@ describe("createStreamLink", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // ターミナルを開いてすぐ打つと、チケットが届いて最初のストリームが付く前に字が届く（負荷の高いマシンで、打った最初の
+  // 字が消えていた）。
+  it("keeps what is typed before the first stream is attached, and sends it to that stream in order", async () => {
+    let issue: (value: { streamTicket: string }) => void = () => {};
+    const { controller } = startLink(() => new Promise((resolve) => { issue = resolve; }));
+
+    controller.send("e");
+    controller.sendBinary("\u001b[M !!");
+    controller.send("xit\r");
+    issue({ streamTicket: "first" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const attached = streams[0]!.stream;
+    expect(vi.mocked(attached.send).mock.calls).toEqual([["e"], ["xit\r"]]);
+    expect(attached.sendBinary).toHaveBeenCalledWith("\u001b[M !!");
+    expect(vi.mocked(attached.send).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(attached.sendBinary).mock.invocationCallOrder[0]!);
+    expect(vi.mocked(attached.sendBinary).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(attached.send).mock.invocationCallOrder[1]!);
+  });
+
+  it("sends what is typed straight to the attached stream", async () => {
+    const { controller } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+
+    controller.send("ls\r");
+
+    expect(streams[0]!.stream.send).toHaveBeenCalledWith("ls\r");
+  });
+
   it("keeps a stopped link stopped when the page or the network comes back", async () => {
     const { controller, ticket } = startLink(async () => {
       throw new Error("offline");

@@ -51,6 +51,10 @@ export type StreamLinkController = {
   // すでに付け直しているリンクには何もしない。
   attachAfterExit: () => void;
   currentStream: () => TerminalStream | null;
+  // send と sendBinary は、打ったもの・貼り付けたものを今のストリームへ送る。最初のストリームが付く前に打ったものは、
+  // 付くまで持ち、付いたら打った順に送る。
+  send: (data: string) => void;
+  sendBinary: (data: string) => void;
   close: () => void;
 };
 
@@ -65,6 +69,9 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
   // replacing is a live stream being attached afresh. It takes what is typed until the new stream is
   // attached, so nothing typed in between is dropped, and is closed then.
   let replacing: TerminalStream | null = null;
+  // typedBeforeAttach は、最初のストリームが付くまでに打たれたものを、打った順に持つ。ターミナルを開いてすぐ打つと、
+  // チケットが届く前に字が届き、送る先がまだ無い。最初のストリームが付いたら null にし、そのあとは持たない。
+  let typedBeforeAttach: ((target: TerminalStream) => void)[] | null = [];
   let closed = false;
   let stopped = false;
   // ended は、プログラムの終了を受け取ってから、次に付け直すまでのあいだ真である。
@@ -151,6 +158,9 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
           },
         });
         stream = attached;
+        const typed = typedBeforeAttach ?? [];
+        typedBeforeAttach = null;
+        for (const deliver of typed) deliver(attached);
         releaseReplaced();
         options.onLink({ phase: "live" });
         options.onAttached();
@@ -206,6 +216,15 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
   };
   const stopWatchingResumes = whenPageResumes(attachAfresh);
 
+  const deliverTyped = (deliver: (target: TerminalStream) => void) => {
+    const target = stream ?? replacing;
+    if (target !== null) {
+      deliver(target);
+      return;
+    }
+    typedBeforeAttach?.push(deliver);
+  };
+
   return {
     connect,
     stopRetrying: () => {
@@ -218,8 +237,11 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
       if (ended && !closed) connect();
     },
     currentStream: () => stream ?? replacing,
+    send: (data) => deliverTyped((target) => target.send(data)),
+    sendBinary: (data) => deliverTyped((target) => target.sendBinary(data)),
     close: () => {
       closed = true;
+      typedBeforeAttach = null;
       clearInterval(countdown);
       stopWatchingResumes();
       releaseReplaced();
