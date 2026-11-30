@@ -1347,21 +1347,22 @@ type PendingFileChange struct {
 
 // Problem defines model for Problem.
 type Problem struct {
-	Blockers        *[]string       `json:"blockers,omitempty"`
-	Code            string          `json:"code"`
-	Column          *int            `json:"column,omitempty"`
-	Conflict        *ConflictReport `json:"conflict,omitempty"`
-	CurrentVersion  *int            `json:"currentVersion,omitempty"`
-	Detail          *string         `json:"detail,omitempty"`
-	Diagnostics     *[]Diagnostic   `json:"diagnostics,omitempty"`
-	Directive       *string         `json:"directive,omitempty"`
-	Field           *string         `json:"field,omitempty"`
-	Limit           *int            `json:"limit,omitempty"`
-	Line            *int            `json:"line,omitempty"`
-	Message         string          `json:"message"`
-	Path            *string         `json:"path,omitempty"`
-	Reason          *string         `json:"reason,omitempty"`
-	RequiredVersion *int            `json:"requiredVersion,omitempty"`
+	Blockers               *[]string                   `json:"blockers,omitempty"`
+	Code                   string                      `json:"code"`
+	Column                 *int                        `json:"column,omitempty"`
+	Conflict               *ConflictReport             `json:"conflict,omitempty"`
+	CurrentVersion         *int                        `json:"currentVersion,omitempty"`
+	Detail                 *string                     `json:"detail,omitempty"`
+	Diagnostics            *[]Diagnostic               `json:"diagnostics,omitempty"`
+	Directive              *string                     `json:"directive,omitempty"`
+	Field                  *string                     `json:"field,omitempty"`
+	Limit                  *int                        `json:"limit,omitempty"`
+	Line                   *int                        `json:"line,omitempty"`
+	Message                string                      `json:"message"`
+	Path                   *string                     `json:"path,omitempty"`
+	Reason                 *string                     `json:"reason,omitempty"`
+	RequiredVersion        *int                        `json:"requiredVersion,omitempty"`
+	RunTargetCompatibility *RunTargetCompatibilityPair `json:"runTargetCompatibility,omitempty"`
 }
 
 // PublicKeyResponse defines model for PublicKeyResponse.
@@ -1480,6 +1481,12 @@ type ReleaseNotes struct {
 	PageUrl     string     `json:"pageUrl"`
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 	Version     string     `json:"version"`
+}
+
+// ReleaseRunTargetCompatibility defines model for ReleaseRunTargetCompatibility.
+type ReleaseRunTargetCompatibility struct {
+	Compatibility int    `json:"compatibility"`
+	Version       string `json:"version"`
 }
 
 // RelocateKeyRequest defines model for RelocateKeyRequest.
@@ -1643,6 +1650,18 @@ type RewrittenKeyReference struct {
 	From       string `json:"from"`
 	Line       int    `json:"line"`
 	To         string `json:"to"`
+}
+
+// RunTargetCompatibility defines model for RunTargetCompatibility.
+type RunTargetCompatibility struct {
+	Current int                            `json:"current"`
+	Latest  *ReleaseRunTargetCompatibility `json:"latest,omitempty"`
+}
+
+// RunTargetCompatibilityPair defines model for RunTargetCompatibilityPair.
+type RunTargetCompatibilityPair struct {
+	Remote      int `json:"remote"`
+	ThisMachine int `json:"thisMachine"`
 }
 
 // SFTPChangeSymlinkRequest defines model for SFTPChangeSymlinkRequest.

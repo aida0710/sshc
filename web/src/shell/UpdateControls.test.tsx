@@ -1,12 +1,17 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import type { UpdateApi, UpdateStatus } from "../api/update";
 import { UpdateBadge } from "./UpdateBadge";
 import { UpdateControls } from "./UpdateControls";
+
+// 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
+vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
+beforeEach(() => { vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5 }); });
 
 const available: UpdateStatus = { current: "v1.0.0", latest: "v1.1.0", available: true, canUpdate: true, manager: "install.sh" };
 function updater(): UpdateApi {
@@ -23,8 +28,8 @@ function localSessions(sessions: TerminalSession[] = []): Pick<TerminalSessionsA
 }
 
 // The update is confirmed on About; these tests give the controls the status the page loaded.
-async function renderControls(api: UpdateApi, sessions = localSessions()) {
-  render(<UpdateControls status={await api.updateStatus()} api={api} sessions={sessions} onStart={vi.fn()} />);
+async function renderControls(api: UpdateApi, sessions = localSessions(), runTarget: string | null = null) {
+  render(<UpdateControls status={await api.updateStatus()} api={api} sessions={sessions} runTarget={runTarget} onStart={vi.fn()} />);
 }
 
 describe("Web self update", () => {
@@ -40,6 +45,31 @@ describe("Web self update", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Update sshc" }));
     expect(api.startUpdate).toHaveBeenCalledExactlyOnceWith("v1.1.0", "confirmed-plan");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("says how the remote session compatibility changes, and whether the other side needs updating", async () => {
+    vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v1.1.0", compatibility: 6 } });
+    await renderControls(updater());
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+    const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
+    await waitFor(() => expect(dialog).toHaveTextContent("Remote session compatibility: 5 → 6"));
+    expect(dialog).toHaveTextContent("until the sshc on the remote host is updated too");
+  });
+
+  it("says the compatibility stays when the release keeps it, for a remote session's sshc too", async () => {
+    vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v1.1.0", compatibility: 5 } });
+    await renderControls(updater(), localSessions(), "r100");
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+    const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
+    await waitFor(() => expect(dialog).toHaveTextContent("Remote session compatibility: 5 → 5"));
+    expect(dialog).toHaveTextContent("this machine’s sshc keeps working with it without an update");
+  });
+
+  it("says the compatibility after the update is not known when the release's number could not be read", async () => {
+    await renderControls(updater());
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+    const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
+    await waitFor(() => expect(dialog).toHaveTextContent("Remote session compatibility: 5 now. The number after the update could not be checked."));
   });
 
   it("names the running terminals of this machine that the update ends", async () => {

@@ -6,6 +6,8 @@ import { useTranslate, type Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useEngineInfo } from "../terminal/useEngineInfo";
+import { isThisMachineOlder, type CompatibilitySides } from "../terminal/runTargetCompatibility";
+import { RunTargetCompatibilityChange } from "../terminal/RunTargetCompatibilityChange";
 import { EngineEndingSessionsList } from "../terminal/EndingSessionsList";
 import { CommandOutput } from "../ui/CommandOutput";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -52,6 +54,8 @@ export function EngineInfoDialog({
   const [confirming, setConfirming] = useState<RemoteEngineAction | null>(null);
   const sessions = useMemo(() => terminalSessionsOf(alias), [terminalSessionsOf, alias]);
   const busy = info.running !== null;
+  // 古いのがこのマシンなら、接続先を更新しても使えるようにならないので、更新を主のボタンにしない。
+  const thisMachineOlder = isThisMachineOlder(info.compatibility);
 
   return (
     <>
@@ -70,12 +74,12 @@ export function EngineInfoDialog({
           <EngineFacts status={info.status} remoteVersion={info.remoteVersion} localVersion={targets.localVersion} t={t} onUnlock={busy ? undefined : () => targets.vaultUnlock.ask(alias)} />
         )}
         {info.remoteVersion === null ? null : (
-          <Notice tone="danger" compact>{t("engineInfo.incompatible", { alias })}</Notice>
+          <Notice tone="danger" compact>{t(incompatibleNoticeKey(info.compatibility), { alias })}</Notice>
         )}
         {info.problem === null ? null : <RunTargetProblemNotice problem={{ ...info.problem, alias }} showAlias={false} />}
         <div className="flex flex-wrap gap-2">
           {engineActions.map((action) => (
-            <Button key={action} kind={action === "update" ? "primary" : action === "stop" ? "danger" : "secondary"} busy={info.running === action} busyLabel={t(actionLabels[action].busy)} disabled={busy} onClick={() => setConfirming(action)}>
+            <Button key={action} kind={action === "update" && !thisMachineOlder ? "primary" : action === "stop" ? "danger" : "secondary"} busy={info.running === action} busyLabel={t(actionLabels[action].busy)} disabled={busy} onClick={() => setConfirming(action)}>
               {t(actionLabels[action].button)}
             </Button>
           ))}
@@ -98,6 +102,11 @@ export function EngineInfoDialog({
           body={(
             <>
               <p className="text-sm text-ink-muted">{confirmBody(t, confirming, info.status)}</p>
+              {confirming !== "update" ? null : (
+                <div className="text-sm text-ink-muted">
+                  <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias, sides: info.compatibility }} />
+                </div>
+              )}
               <EngineEndingSessionsList api={sessions} />
             </>
           )}
@@ -117,6 +126,12 @@ export function EngineInfoDialog({
       )}
     </>
   );
+}
+
+// incompatibleNoticeKey は、互換でない sshc への知らせ。どちらが古いかが分かれば、更新するほうを言う。
+function incompatibleNoticeKey(sides: CompatibilitySides | null): MessageKey {
+  if (sides === null) return "engineInfo.incompatible";
+  return isThisMachineOlder(sides) ? "engineInfo.thisMachineOlder" : "engineInfo.remoteOlder";
 }
 
 function EngineFacts({

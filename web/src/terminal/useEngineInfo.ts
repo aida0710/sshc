@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import type { RemoteEnginesApi, RemoteEngineStatus } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
+import { compatibilitySidesOf, type CompatibilitySides } from "./runTargetCompatibility";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useEngineAction, type EngineActionState } from "./useEngineAction";
 
@@ -12,6 +13,8 @@ export type EngineInfoState = EngineActionState & {
   problem: RunTargetFailure | null;
   // remoteVersion is the version of an engine refused as incompatible.
   remoteVersion: string | null;
+  // compatibility は、互換でないと断られたときの、このマシンと接続先の互換の番号。
+  compatibility: CompatibilitySides | null;
 };
 
 // useEngineInfo reads the state of a run-target engine and stops, restarts or
@@ -32,16 +35,19 @@ export function useEngineInfo({
   const [status, setStatus] = useState<RemoteEngineStatus | null>(null);
   const [problem, setProblem] = useState<RunTargetFailure | null>(null);
   const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
+  const [compatibility, setCompatibility] = useState<CompatibilitySides | null>(null);
 
   const readStatus = useCallback(async () => {
     try {
       setStatus(await api.status(alias));
       setProblem(null);
       setRemoteVersion(null);
+      setCompatibility(null);
     } catch (error) {
       setStatus(null);
       const incompatible = error instanceof ApiError && error.code === "remote_engine_incompatible";
       setRemoteVersion(incompatible ? error.problem?.detail ?? "" : null);
+      setCompatibility(error instanceof ApiError ? compatibilitySidesOf(error) : null);
       setProblem(incompatible ? null : runTargetFailure(translate, error, alias));
     }
   }, [alias, api, translate]);
@@ -52,5 +58,5 @@ export function useEngineInfo({
   // or stops the engine.
   const engineAction = useEngineAction({ alias, api, translate, onEnded: () => void readStatus() });
 
-  return { status, problem, remoteVersion, ...engineAction };
+  return { status, problem, remoteVersion, compatibility, ...engineAction };
 }

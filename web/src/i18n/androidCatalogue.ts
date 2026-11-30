@@ -38,9 +38,20 @@ const deviceRewordings: Rewordings = {
 const thisAppEngineKeys: ReadonlySet<string> = new Set<MessageKey>([
   "runTarget.thisMachineNote",
   "runTarget.incompatibleReason",
+  "runTarget.remoteOlderReason",
+  "runTarget.thisMachineOlderHeading",
+  "runTarget.thisMachineOlderReason",
+  "runTarget.updateThisMachine",
+  "runTarget.updateThisMachineHint",
+  "compatibility.sameForRemote",
+  "compatibility.changesForRemote",
+  "compatibility.matchesThisMachine",
+  "compatibility.differsFromThisMachine",
   "runTarget.loadingThisMachine",
   "engineInfo.versionDiffers",
   "engineInfo.incompatible",
+  "engineInfo.remoteOlder",
+  "engineInfo.thisMachineOlder",
   "terminal.remoteIncompatible",
 ]);
 

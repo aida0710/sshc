@@ -10,6 +10,7 @@ import (
 	"sshc/internal/api"
 	"sshc/internal/releasecheck"
 	"sshc/internal/releasewatch"
+	"sshc/internal/remoteengine"
 	"sshc/internal/selfupdate"
 	"sshc/internal/session"
 )
@@ -29,6 +30,7 @@ type UpdateHandlers struct {
 
 func registerUpdateRoutes(engine *echo.Echo, handlers *UpdateHandlers) {
 	engine.GET("/api/v1/update", handlers.Status)
+	engine.GET("/api/v1/run-target-compatibility", handlers.RunTargetCompatibility)
 	engine.POST("/api/v1/update/check", handlers.Refresh)
 	engine.GET("/api/v1/update/log", handlers.Log)
 	engine.POST("/api/v1/update/preview", handlers.Preview)
@@ -101,6 +103,32 @@ func (h *UpdateHandlers) status(c *echo.Context, refresh bool) error {
 	}
 	canUpdate = canUpdate && status.Available
 	return c.JSON(http.StatusOK, status)
+}
+
+// RunTargetCompatibility は、このマシンの sshc のリモートセッションの互換の番号と、最新のリリースの番号を答える。
+// 更新の確認に出すためのもので、覚えているリリースの確認だけを使い、GitHub には尋ねない。
+func (h *UpdateHandlers) RunTargetCompatibility(c *echo.Context) error {
+	answer := api.RunTargetCompatibility{Current: remoteengine.Compatibility}
+	if h.Watcher != nil {
+		answer.Latest = latestRunTargetCompatibility(h.Current, h.Watcher.Cached().Latest)
+	}
+	return c.JSON(http.StatusOK, answer)
+}
+
+// latestRunTargetCompatibility は、最新のリリース latest の互換の番号である。今の版 current が最新そのものなら、
+// 番号はこのエンジンのものである。今の版が最新より新しくても、その番号を最新のものとはしない。リリースが
+// 分からないときと、番号を読めなかったときは nil を返す。
+func latestRunTargetCompatibility(current string, latest releasecheck.Release) *api.ReleaseRunTargetCompatibility {
+	switch {
+	case latest.Version == "":
+		return nil
+	case releasecheck.SameVersion(current, latest.Version):
+		return &api.ReleaseRunTargetCompatibility{Version: latest.Version, Compatibility: remoteengine.Compatibility}
+	case latest.RunTargetCompatibility <= 0:
+		return nil
+	default:
+		return &api.ReleaseRunTargetCompatibility{Version: latest.Version, Compatibility: latest.RunTargetCompatibility}
+	}
 }
 
 func applyReleaseSnapshot(status *api.UpdateStatus, snapshot releasewatch.Snapshot) {

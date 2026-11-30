@@ -337,6 +337,13 @@ export function App({
     closeNavigation();
     navigate("Passwords");
   }, [closeNavigation, navigate]);
+  // このマシンの sshc の更新の画面を開く。リモートセッションを選んでいる間、About はリモートの sshc のものなので、
+  // localhost に戻してから開く。保存していない下書きを残すと決めて戻れなかったときは、開かない。
+  const openThisMachineUpdate = useCallback(() => {
+    if (runTargets.selected !== null && !runTargets.select(null)) return;
+    closeNavigation();
+    navigate("About");
+  }, [runTargets, closeNavigation, navigate]);
   const runTargetList = useMemo(() => runTargetChoices(runTargets.engines), [runTargets.engines]);
   // リモートセッションの一覧から、その接続先（このマシンの Connections）の色などの設定を開く。リモートセッションを
   // 選んでいる間、Connections はリモートの接続先を出すので、localhost に戻してから開く。保存していない下書きを残すと
@@ -615,6 +622,7 @@ export function App({
                       onOpenSnippet={openSnippet}
                       onOpenNavigation={navigationPinned ? undefined : () => setNavigationOpen(true)}
                       onOpenVault={openVault}
+                      onOpenThisMachineUpdate={openThisMachineUpdate}
                     />
                   </div>
                 ) : null}

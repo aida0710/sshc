@@ -55,9 +55,12 @@ export function TerminalScreen({
   onOSC52Change,
   onOpenNavigation,
   onOpenVault,
+  onOpenThisMachineUpdate,
 }: {
   // onOpenVault は、選んでいる sshc エンジンの Vault の画面を開く（Vault が無いときに作る）。
   onOpenVault: () => void;
+  // onOpenThisMachineUpdate は、このマシンに戻して、このマシンの sshc の更新の画面を開く。
+  onOpenThisMachineUpdate: () => void;
   // onOpenNavigation opens the sidebar from a phone's terminal top bar; undefined while the sidebar stays open.
   onOpenNavigation?: (() => void) | undefined;
   visible: boolean;
@@ -247,6 +250,7 @@ export function TerminalScreen({
       onUseThisMachine={() => runTargets.select(null)}
       onUnlocked={runTargets.vaultUnlock.unlocked}
       onOpenVault={onOpenVault}
-      onOpenEngineInfo={() => runTargets.engineInfo.ask(runTarget)} />}
+      onOpenEngineInfo={() => runTargets.engineInfo.ask(runTarget)}
+      onOpenThisMachineUpdate={onOpenThisMachineUpdate} />}
   </div>;
 }
