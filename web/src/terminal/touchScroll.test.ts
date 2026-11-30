@@ -54,7 +54,7 @@ describe("newTouchScroll", () => {
   });
 });
 
-function flickHarness(options: { canScroll?: () => boolean; reducedMotion?: () => boolean } = {}) {
+function flickHarness(options: { canScroll?: () => boolean; reducedMotion?: () => boolean; rowsMoving?: () => boolean } = {}) {
   const { view, sent } = recorder();
   let time = 0;
   let nextId = 0;
@@ -122,6 +122,15 @@ describe("touch scroll momentum", () => {
     expect(scroll.stoppedScrolling()).toBe(true);
     scroll.end();
 
+    scroll.start(100);
+    expect(scroll.stoppedScrolling()).toBe(false);
+  });
+
+  // 全画面のプログラムの端では、惰性がホイールを送っても行は動かない。そこを押した指は、止まって見える行を押している。
+  it("counts a finger that lands while the coasting no longer moves the rows as a tap", () => {
+    const { flick, advance, scroll } = flickHarness({ rowsMoving: () => false });
+    flick();
+    advance(16);
     scroll.start(100);
     expect(scroll.stoppedScrolling()).toBe(false);
   });

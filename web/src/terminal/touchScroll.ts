@@ -35,6 +35,9 @@ type TouchScrollOptions = {
   cancelFrame?: (id: number) => void;
   canScroll?: () => boolean;
   reducedMotion?: () => boolean;
+  // rowsMoving は、画面の行が今動いて描かれているかである（rowsMotion.ts）。惰性が続いていても、行が動いて
+  // いなければ、触れた指は行を止める指ではない。
+  rowsMoving?: () => boolean;
 };
 
 export function newTouchScroll(view: Scroller, cellHeight: () => number, options: TouchScrollOptions = {}) {
@@ -162,7 +165,7 @@ export function newTouchScroll(view: Scroller, cellHeight: () => number, options
     // start begins a gesture. smoothScrollback is what it moves by the pixel, if anything; a finger that lands on rows
     // still settling or coasting takes them where they are drawn.
     start(y: number, smoothScrollback: SmoothScrollback | null = null) {
-      stoppedByFinger = coasting;
+      stoppedByFinger = coasting && (options.rowsMoving?.() ?? true);
       if (smoothScrollback !== smooth) cancel();
       stop();
       smooth = smoothScrollback;

@@ -231,9 +231,13 @@ test("the folder menu holds what is done to the folder, and the order is chosen 
   await expect(page.getByTestId("sftp-current-path")).toHaveAttribute("data-path", "/");
 });
 
-// mockTerminalSession stands in for one shell whose output is the given text, and returns what the page sends it.
-// redraw is sent again each time the page resizes the terminal, as a full-screen program redraws its screen then.
-async function mockTerminalSession(page: Page, output: string, redraw = ""): Promise<string[]> {
+// mockTerminalSession は、output を出す1つのシェルを模し、ページが送ったものを返す。redraw は、ページがターミナルの
+// 大きさを変えるたびに送り直す画面で、全画面のプログラムがそのとき描き直すのを模す。answer は、ページが送ったものへの
+// プログラムの答え（答えないときは null）である。
+async function mockTerminalSession(page: Page, output: string, { redraw = "", answer }: {
+  redraw?: string;
+  answer?: (message: string) => string | null;
+} = {}): Promise<string[]> {
   const messages: string[] = [];
   await page.route("**/api/v1/terminal/sessions**", (route) => {
     if (new URL(route.request().url()).pathname.endsWith("/stream")) {
@@ -247,6 +251,8 @@ async function mockTerminalSession(page: Page, output: string, redraw = ""): Pro
       const message = typeof data === "string" ? data : data.toString("utf8");
       messages.push(message);
       if (redraw !== "" && message.startsWith('{"resize"')) socket.send(Buffer.from(redraw));
+      const answered = answer?.(message) ?? null;
+      if (answered !== null) socket.send(Buffer.from(answered));
     });
   });
   return messages;
@@ -1615,7 +1621,7 @@ function countSent(messages: string[], sequence: RegExp): number {
 for (const program of fullScreenPrograms) {
   test(`a swipe reaches a full-screen program that ${program.name}`, async ({ page, installation }) => {
     // The program starts once it knows the terminal's size, so it draws (and sets its modes) on each resize.
-    const messages = await mockTerminalSession(page, `${longOutput}\r\n`, `${program.modes}\x1b[2J\x1b[HFull-screen program`);
+    const messages = await mockTerminalSession(page, `${longOutput}\r\n`, { redraw: `${program.modes}\x1b[2J\x1b[HFull-screen program` });
     // A flick coasts on after the finger lifts. With reduced motion it does not, so each swipe sends only its own turns.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openMockedTerminal(page, installation);
@@ -1694,7 +1700,7 @@ test("a slanted swipe that opens the navigation leaves the terminal's scrollback
 
 test("a slanted swipe that opens the navigation sends no wheel turns to a full-screen program", async ({ page, installation }) => {
   const program = fullScreenPrograms[0]!;
-  const messages = await mockTerminalSession(page, `${longOutput}\r\n`, `${program.modes}\x1b[2J\x1b[HFull-screen program`);
+  const messages = await mockTerminalSession(page, `${longOutput}\r\n`, { redraw: `${program.modes}\x1b[2J\x1b[HFull-screen program` });
   await openMockedTerminal(page, installation);
   const screen = page.getByRole("region", { name: "Terminal for Demo shell" });
   await expect(screen).toContainText("Full-screen program");
@@ -1820,6 +1826,46 @@ test("a touch that stops a flick coasting through the scrollback raises no keybo
   const box = (await rows.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(textBox).toBeFocused();
+});
+
+// 全画面のプログラムは、ホイールの報告を受けるたびに画面を描き直して、自分の文をスクロールする（Claude Code の
+// 途中）。惰性で動いているその行に触れた指は、行を止める指で、キーボードを上げない。
+test("a touch that stops a flick coasting through a full-screen program's text raises no keyboard", async ({ page, installation }) => {
+  let top = 200;
+  // 画面に収まる行だけを描く。はみ出すと、画面の上の行が押し出される。
+  const screenFrom = (first: number) => `\x1b[H\x1b[2J${Array.from({ length: 20 }, (_, index) => `row ${first + index}`).join("\r\n")}`;
+  const program = fullScreenPrograms[0]!;
+  await mockTerminalSession(page, "", {
+    redraw: `${program.modes}${screenFrom(top)}`,
+    answer: (message) => {
+      const turns = countSent([message], program.forward) - countSent([message], program.back);
+      if (turns === 0) return null;
+      top = Math.max(0, top + turns * program.rowsPerStep);
+      return screenFrom(top);
+    },
+  });
+  const rows = await openMockedTerminal(page, installation);
+  await expect(rows).toContainText(`row ${top}`);
+  const textBox = page.getByLabel("Text to send to the terminal", { exact: true });
+
+  expect(await flickDownThen(page, { kind: "touch" })).toBe(true);
+  await expect(textBox).not.toBeFocused();
+});
+
+// 全画面のプログラムが文の端まで来ていると、払った惰性がホイールを送り続けても、行は動かない。止まって見える行を
+// 押した指は、惰性を止める指ではなくタップである。Claude Code の一番下で払ってから URL を押す形である。
+test("a tap on a link right after a flick that the full-screen program at its end does not follow opens the link", async ({ page, installation }) => {
+  await mockTerminalSession(page, "", { redraw: `${fullScreenPrograms[0]!.modes}\x1b[2J\x1b[Hhttps://example.test/at-the-end` });
+  await openMockedTerminal(page, installation);
+  const screen = page.getByRole("region", { name: "Terminal for Demo shell" });
+  await expect(screen).toContainText("at-the-end");
+  const box = (await screen.boundingBox())!;
+  const link = (await drawnSpan(page, "at-the-end").last().boundingBox())!;
+
+  await swipe(page, { x: box.x + box.width / 2, y: box.y + box.height * 0.7 }, { x: box.x + box.width / 2, y: box.y + box.height * 0.3 });
+  await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
+
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/at-the-end");
 });
 
 // 打っている行を押してカーソルを動かすのは、sshc が送る矢印で、ユーザーが打ったものではない。押した行が見えている

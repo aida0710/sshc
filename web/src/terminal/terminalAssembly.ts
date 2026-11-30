@@ -27,6 +27,7 @@ import { createTerminalOutput } from "./output";
 import { inspectTerminalPaste } from "./pasteGuard";
 import { attachPromptCursorClicks } from "./promptCursor";
 import { attachPromptJumpKeys, type PromptJump } from "./promptJump";
+import { watchRowsMotion } from "./rowsMotion";
 import { createScrollbackOffset } from "./scrollbackOffset";
 import { asksForSecret, secretPromptRowsRead } from "./secretPrompt";
 import { selectionHeldIn } from "./selectionOverlay";
@@ -335,10 +336,21 @@ export function assembleTerminal({ container, live, start, wiring }: {
 
   // 指はスクロールバックを、ブラウザのページのようにピクセル単位で動かす。xterm.js だけでは1行ずつ動く。
   const scrollbackOffset = createScrollbackOffset(container, view);
-  const touchScroll = attachTouchScroll(container, terminalTouchScrollTarget(view, scrollbackOffset), {
+  // 行が動いて描かれているかは、払ったあとに触れた指が、動く行を止めたのか、止まった行を押したのかを分ける。
+  // 1行の途中までずらすのは xterm.js の描き直しではないので、ここで伝える。
+  const rowsMotion = watchRowsMotion(view);
+  const smoothScrollback = {
+    room: () => scrollbackOffset.room(),
+    show: (fraction: number) => {
+      rowsMotion.moved();
+      scrollbackOffset.show(fraction);
+    },
+  };
+  const touchScroll = attachTouchScroll(container, terminalTouchScrollTarget(view, smoothScrollback), {
     cellHeight: () => cellHeight(view, container),
     selectionHeld: () => selectionHeldIn(container),
     reducedMotion: () => live().reducedMotion,
+    rowsMoving: rowsMotion.moving,
   });
   const detachHeldButtonMouseModes = attachHeldButtonMouseModes(view, container);
   const zoomTo = (size: number) => wiring.zoom({ base: live().settingsFontSize, size });
@@ -481,6 +493,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       typedKeys.dispose();
       view.textarea?.removeEventListener("input", stopCoasting);
       touchScroll.detach();
+      rowsMotion.dispose();
       detachHeldButtonMouseModes();
       scrollbackOffset.dispose();
       detachFontZoom();
