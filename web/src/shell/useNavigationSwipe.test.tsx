@@ -224,6 +224,24 @@ describe("useNavigationSwipe", () => {
     expect(panel.style.transform).toBe("");
   });
 
+  // ブラウザはタッチの続きを、指を置いた要素へ送る。遅いスマホが開いた画面を描いている途中で、その要素がページから
+  // 外れたあとも送り続け、そのイベントは document まで上がってこない。
+  it("finishes a swipe whose element under the finger left the page on the way", () => {
+    const { onOpenChange, panel } = renderHarness();
+    const underFinger = document.createElement("p");
+    document.body.append(underFinger);
+
+    touch(underFinger, "touchstart", { x: 150, y: 400, at: 0 });
+    touch(underFinger, "touchmove", { x: 170, y: 400, at: 100 });
+    underFinger.remove();
+    for (const [x, at] of [[220, 200], [270, 300]] as const) touch(underFinger, "touchmove", { x, y: 400, at });
+    touch(underFinger, "touchend", { x: 270, y: 400, at: 310 });
+    finishSettling();
+
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(panel.style.transform).toBe("");
+  });
+
   it("closes the open navigation with a swipe to the left", () => {
     const { onOpenChange } = renderHarness(true);
 
