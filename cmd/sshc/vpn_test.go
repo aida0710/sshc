@@ -247,7 +247,12 @@ func relayStub(t *testing.T, reply string, carry func(net.Conn)) (socket string,
 		addresses <- readRequestedAddress(connection)
 		_, _ = connection.Write([]byte(reply + "\n"))
 		if reply == relayConnected {
-			carry(vpn.FramedRelay(connection))
+			framed := vpn.FramedRelay(connection)
+			carry(framed)
+			// engine の中継と同じく、閉じる前に送り終えたことを知らせる。知らせずに接続ごと閉じると、Windows の
+			// AF_UNIX では、閉じるのと同じ頃に読み始めた proxy の Read に終わりが届かないことがある（#982）。
+			// carry が先に閉じたときは何も送らない。
+			_ = framed.(interface{ CloseWrite() error }).CloseWrite()
 		}
 	}()
 	return socket, addresses
