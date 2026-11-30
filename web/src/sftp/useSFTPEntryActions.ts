@@ -13,12 +13,16 @@ import { remoteJoin as join, remoteParentOf as parentOf, type SFTPSource } from 
 import { startsAtHome } from "./remotePathInput";
 import type { SFTPBrowserModel } from "./useSFTPBrowser";
 
-type SFTPInputIntent =
+type SFTPInputChange =
   | { kind: "mkdir" }
   | { kind: "createFile" }
   | { kind: "duplicate"; entry: RemoteEntry }
   | { kind: "moveTo"; entries: RemoteEntry[] }
   | { kind: "rename"; entry: RemoteEntry };
+
+// 名前の入力のダイアログは、開いたときにペインが見せていた接続先を持つ。ダイアログが指す項目は
+// その接続先の一覧のもので、ほかの接続先では別のものを指してしまう。
+type SFTPInputIntent = SFTPInputChange & { source: SFTPSource };
 
 // Everything that changes entries on a host: creating, renaming, moving,
 // copying and deleting, with the state of the dialogs that ask
@@ -210,9 +214,8 @@ export function useSFTPEntryActions({
     await queueRemoteOperation(entries, "move", (entry) => join(directory, entry.name));
   }
 
-  // Whether the pane's source still takes the change the dialog asks for. The
-  // menus offer only the changes it takes; this keeps a dialog left open from
-  // acting on a source that has changed since.
+  // ペインの接続先が、ダイアログの求める変更を今も受け付けるか。メニューは受け付ける変更だけを出すが、
+  // 開いたままのダイアログが、そのあとで受け付けなくなった接続先に対して操作しないようにする。
   function sourceTakes(intent: SFTPInputIntent): boolean {
     const can = source?.can;
     if (can === undefined) return false;
@@ -230,7 +233,8 @@ export function useSFTPEntryActions({
   async function submit(value: string) {
     const intent = inputIntent;
     if (intent === null) return;
-    if (source === null || !sourceTakes(intent)) {
+    // ターミナルのパスの操作は、ダイアログを開いたままのペインを別の接続先へ移せる。
+    if (source === null || !isSameSource(source, intent.source) || !sourceTakes(intent)) {
       setInputIntent(null);
       return;
     }
@@ -309,10 +313,11 @@ export function useSFTPEntryActions({
     setDeleteIntent({ entries: selectedEntries, source, path, isCurrent: generation.observe() });
   }
 
-  function ask(intent: SFTPInputIntent) {
+  function ask(change: SFTPInputChange) {
+    if (source === null) return;
     onInteract?.();
     setInputProblem("");
-    setInputIntent(intent);
+    setInputIntent({ ...change, source });
   }
 
   function renameSelection() {
@@ -361,3 +366,8 @@ export function useSFTPEntryActions({
 }
 
 export type SFTPEntryActionsModel = ReturnType<typeof useSFTPEntryActions>;
+
+// 同じ接続名（またはこのマシン）なら、今それを表すオブジェクトが別のものでも同じ接続先とみなす。
+function isSameSource(current: SFTPSource, asked: SFTPSource): boolean {
+  return current.alias === asked.alias && current.local === asked.local;
+}

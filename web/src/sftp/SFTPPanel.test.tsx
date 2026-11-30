@@ -1551,6 +1551,35 @@ describe("SFTPPanel uploads", () => {
     expect(api.mkdir).toHaveBeenLastCalledWith("edge", "/remote/logs");
   });
 
+  it("does not rename on the host the pane moved to while the name dialog was open", async () => {
+    api.list.mockImplementation(async (alias: string) => ({
+      path: "/remote",
+      entries: alias === "edge"
+        ? [{ name: "notes.txt", path: "/remote/notes.txt", type: "file", size: 12, mode: "0644", modifiedAt: "", revision: "file" }]
+        : [],
+    }));
+    const { rerender } = render(<SFTPPanel aliases={["edge", "mirage"]} />);
+    await chooseHost("edge");
+    await userEvent.click(await screen.findByRole("button", { name: "notes.txt" }));
+    await userEvent.click(screen.getByRole("button", { name: "Actions for notes.txt" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    expect(screen.getByRole("dialog", { name: "Rename" })).toBeVisible();
+
+    // ターミナルのパスの操作は、ダイアログを開いたままのペインを別の接続先へ移せる。
+    rerender(<SFTPPanel aliases={["edge", "mirage"]} target={{ alias: "mirage", path: "/remote/other", action: "browse", request: 1 }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Host" })).toHaveAttribute("data-value", "mirage"));
+    const dialog = screen.queryByRole("dialog", { name: "Rename" });
+    if (dialog !== null) {
+      const name = within(dialog).getByRole("textbox", { name: "New name" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "notes.md");
+      await userEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    }
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Rename" })).not.toBeInTheDocument());
+    expect(api.rename).not.toHaveBeenCalled();
+  });
+
   it("keeps the rename dialog waiting until the entry is renamed", async () => {
     api.list.mockResolvedValue({
       path: "/remote",
