@@ -247,7 +247,7 @@ func relayStub(t *testing.T, reply string, carry func(net.Conn)) (socket string,
 		addresses <- readRequestedAddress(connection)
 		_, _ = connection.Write([]byte(reply + "\n"))
 		if reply == relayConnected {
-			carry(connection)
+			carry(vpn.FramedRelay(connection))
 		}
 	}()
 	return socket, addresses
@@ -309,8 +309,9 @@ func runProxyWithinTimeout(t *testing.T, environment commandEnvironment, stuck s
 // ProxyCommand は、接続先を engine の中継へ伝えてから、標準入力を中継へ、中継から
 // 届いたものを標準出力へ運ぶ。
 //
-// 中継は標準入力に置いたバイト数だけ読み、答えを返して閉じる。標準入力の終わりが中継へ
-// 届くことには頼らない。それは TestTheProxyTellsTheRelayWhenStandardInputEnds が確かめる。
+// 中継は標準入力に置いたバイト数を読んで答えを返し、engine の中継と同じく、送り終えたことを
+// 受け取るまで読んでから閉じる。読み残して閉じると、proxy は接続のリセットを受け取る。送り終えた
+// ことが届くことは、TestTheProxyTellsTheRelayWhenStandardInputEnds が確かめる。
 func TestTheProxyPipesStandardInputAndOutputThroughTheRoute(t *testing.T) {
 	const sent, greeting = "SSH-2.0-local\r\n", "SSH-2.0-remote\r\n"
 	served := make(chan string, 1)
@@ -319,6 +320,7 @@ func TestTheProxyPipesStandardInputAndOutputThroughTheRoute(t *testing.T) {
 		read, _ := io.ReadFull(connection, received)
 		served <- string(received[:read])
 		_, _ = connection.Write([]byte(greeting))
+		_, _ = io.Copy(io.Discard, connection)
 	})
 	environment := relayEngineEnvironment(t, socket)
 	environment.stdin = writeTemporaryFile(t, sent)
@@ -341,13 +343,10 @@ func TestTheProxyPipesStandardInputAndOutputThroughTheRoute(t *testing.T) {
 	}
 }
 
-// 標準入力が終わったら、送る側だけを閉じて中継へ伝え、中継から届くものは受け取り
+// 標準入力が終わったら、送り終えたことを中継へ伝え、中継から届くものは受け取り
 // 続ける。伝えないと、入力の終わりを待って答える接続先とのあいだで止まったままになる。
-//
-// Windows では、相手が CloseWrite するのと同時に読み始めた Read が起こされず、止まった
-// ままになることがある。Go の net の TestCloseWrite も、Windows と macOS/arm64 では読むのと
-// 閉じるのが重ならないよう待っている（go.dev/issue/49352）。そのときは proxyReturnTimeout で
-// 落ちる。
+// 終わりはフレームで伝わるので、Windows の AF_UNIX で、相手の CloseWrite と同時に読み始めた
+// Read に終わりが届かないこと（#982）には当たらない。
 func TestTheProxyTellsTheRelayWhenStandardInputEnds(t *testing.T) {
 	const farewell = "bye\r\n"
 	endOfInput := make(chan error, 1)
@@ -383,7 +382,7 @@ func TestTheProxyReturnsWhenTheRelayClosesFirstWhileStandardInputStaysOpen(t *te
 	closings := map[string]func(net.Conn){
 		"中継が接続を閉じる": func(connection net.Conn) { _ = connection.Close() },
 		"中継が送る側だけを閉じる": func(connection net.Conn) {
-			_ = connection.(*net.UnixConn).CloseWrite()
+			_ = connection.(interface{ CloseWrite() error }).CloseWrite()
 			_, _ = io.Copy(io.Discard, connection)
 		},
 	}

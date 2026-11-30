@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -30,7 +29,7 @@ func dialEngineRelay(t *testing.T, relay *engineRelay, address string) (net.Conn
 	if err != nil {
 		t.Fatalf("ReadRelayReply = %v", err)
 	}
-	return client, reply
+	return FramedRelay(client), reply
 }
 
 // engine の中継は、1行目の接続先へ接続し、答えを返してから両方向へ運ぶ。
@@ -136,22 +135,25 @@ func TestTheEngineRelayRefusesAnOverlongRequest(t *testing.T) {
 }
 
 // halfClosingRoute は、engine の中継が数える接続の形（countedConnection）で返すルートと、
-// その向こう側（コンテナの中継の代わり）である。
-func halfClosingRoute(t *testing.T) (relayDialer, <-chan *net.UnixConn) {
+// その向こう側（コンテナの中継の代わり）である。本物のルートは docker exec の標準入出力の
+// パイプで、送る側だけを閉じられる。ここでは同じことのできる TCP の接続で代える。AF_UNIX に
+// すると、Windows では、この代わりの側で読みかけの Read に CloseWrite の終わりが届かない
+// ことがある（#982）。
+func halfClosingRoute(t *testing.T) (relayDialer, <-chan *net.TCPConn) {
 	t.Helper()
-	listener, err := net.Listen("unix", filepath.Join(shortSocketDirectory(t), "route.sock"))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
-	far := make(chan *net.UnixConn, 1)
+	far := make(chan *net.TCPConn, 1)
 	go func() {
 		if accepted, err := listener.Accept(); err == nil {
-			far <- accepted.(*net.UnixConn)
+			far <- accepted.(*net.TCPConn)
 		}
 	}()
 	dial := func(ctx context.Context, _ string) (net.Conn, error) {
-		near, err := (&net.Dialer{}).DialContext(ctx, "unix", listener.Addr().String())
+		near, err := (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
 		if err != nil {
 			return nil, err
 		}
@@ -161,16 +163,9 @@ func halfClosingRoute(t *testing.T) (relayDialer, <-chan *net.UnixConn) {
 }
 
 // 送る側の終わりは、両方向とも相手へ届く。届かないと、入力の終わりを待って答える
-// 相手とのあいだで、sshc vpn proxy と中継が止まったままになる。
-//
-// Windows の AF_UNIX では、相手の CloseWrite と同じ頃に読み始めた Read に、終わり（EOF）が届かないことがある
-// （2026-10-01 の cmd/sshc の proxy のテストと、#761 の CI で起きた）。中継はいつも読みかけなので、ここで確かめる
-// 形はその重なりを避けられない。Windows では確かめず、データを運ぶことは
-// TestTheEngineRelayCarriesBytesToTheRequestedDestination が確かめる。
+// 相手とのあいだで、sshc vpn proxy と中継が止まったままになる。接続した側との終わりは
+// フレームで伝わるので、Windows の AF_UNIX でも届く（#982）。
 func TestTheEngineRelayPassesTheEndOfInputBothWays(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows の AF_UNIX は、読みかけの相手へ CloseWrite の終わりを届けないことがある")
-	}
 	dial, far := halfClosingRoute(t)
 	relay, err := openEngineRelay(filepath.Join(shortSocketDirectory(t), engineRelaySocketName), dial, relayRequestTimeout)
 	if err != nil {
@@ -181,7 +176,7 @@ func TestTheEngineRelayPassesTheEndOfInputBothWays(t *testing.T) {
 	if reply.Code != "" {
 		t.Fatalf("reply = %+v", reply)
 	}
-	var route *net.UnixConn
+	var route *net.TCPConn
 	select {
 	case route = <-far:
 	case <-time.After(promptly):
@@ -190,7 +185,7 @@ func TestTheEngineRelayPassesTheEndOfInputBothWays(t *testing.T) {
 	defer func() { _ = route.Close() }()
 	_ = route.SetDeadline(time.Now().Add(promptly))
 
-	if err := client.(*net.UnixConn).CloseWrite(); err != nil {
+	if err := client.(interface{ CloseWrite() error }).CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
 	if read, err := route.Read(make([]byte, 1)); read != 0 || !errors.Is(err, io.EOF) {
