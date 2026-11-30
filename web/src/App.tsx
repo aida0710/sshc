@@ -69,7 +69,7 @@ import { somethingForBackToClose, useBackOwnership } from "./android/backOwnersh
 import { useBackGestureMotion } from "./android/backGestureMotion";
 import { sectionIcons, sectionLabels } from "./shell/sectionPresentation";
 import { TerminalScreen } from "./shell/TerminalScreen";
-import { useDeclaredConfig } from "./shell/useDeclaredConfig";
+import { useDeclaredConfigs } from "./shell/useDeclaredConfigs";
 import { useDirectDestinationActions } from "./shell/useDirectDestinationActions";
 import { useOSC52Setting } from "./shell/useOSC52Setting";
 import { useSectionHandoffs } from "./shell/useSectionHandoffs";
@@ -138,11 +138,10 @@ export function App({
   useFirstScreenReport(state !== "starting" && (state !== "ready" || settingsLoaded));
   // The screens work with the engine chosen for the remote session: what the SSH configuration declares, too.
   const engineApis = useEngineApisOf(runTargets.selected, runTargets.vaultUnlock.revision);
-  const declared = useDeclaredConfig(state === "ready", section, engineApis.config);
   // リモートセッションに足す sshc エンジンを選ぶ一覧と、リモートセッションの枠の色は、このマシンの接続先を使う。
-  // このマシンを選んでいる間は、それは一度読んだ `declared` である。
-  const declaredHere = useDeclaredConfig(state === "ready" && runTargets.selected !== null, section, configApi);
-  const thisMachineDeclared = runTargets.selected === null ? declared : declaredHere;
+  const { shown: declared, thisMachine: thisMachineDeclared } = useDeclaredConfigs({
+    enabled: state === "ready", section, thisMachine: configApi, shown: engineApis.config,
+  });
   // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
   // リモートセッションのエンジンの設定）の色の順で、どちらも無ければさし色。
   const settingsDocument = useSettings().document;
