@@ -4864,6 +4864,7 @@ export interface components {
             sftpQueueView?: string;
             collapsedTerminalWorkspaces?: string;
             showHiddenTerminalWorkspaces?: string;
+            remoteSessionPresets?: string;
         };
         MachineState: {
             facts: components["schemas"]["MachineFacts"];

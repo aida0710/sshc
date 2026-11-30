@@ -11,7 +11,8 @@ import { RemoteSessionColorField } from "./RemoteSessionColorField";
 import { SettingsSection } from "./SettingsSection";
 import { FieldRow } from "../ui/FieldRow";
 import { useSettingsDraft } from "./settingsDraftContext";
-import { standardPresetId, type SettingsPreset } from "./settingsStore";
+import { useScreenPreset } from "./screenPreset";
+import type { SettingsPreset } from "./settingsStore";
 
 const accentLabelKeys: Record<AccentOption, MessageKey> = {
   lavender: "appearance.accent.lavender",
@@ -38,9 +39,10 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
   const { document, editPreset } = useSettingsDraft();
   const preset: SettingsPreset = document?.presets.find((candidate) => candidate.id === presetId) ?? { id: presetId };
   const themeOnScreen = useTheme().theme;
+  const presetOnScreen = useScreenPreset().id;
   const storedTheme = preset.appearance?.theme;
-  // While the preset this machine uses has chosen no theme, the one on screen is in force.
-  const inForce = presetId === (document?.presetInUse ?? standardPresetId) ? themeOnScreen : defaultTheme;
+  // 画面が読むプリセットがテーマを選んでいないあいだは、画面に出ているテーマが効いている。
+  const inForce = presetId === presetOnScreen ? themeOnScreen : defaultTheme;
   const theme: Theme = isTheme(storedTheme) ? storedTheme : inForce;
   const accent = accentChoiceOf(preset);
   const chosen = chosenOption(accent);

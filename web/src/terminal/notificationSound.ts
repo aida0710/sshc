@@ -1,5 +1,6 @@
 import type { InterfaceChange } from "../settings/presetInterface";
-import { currentSettings, presetInUse, type InterfaceSettings, type SettingsPreset } from "../settings/settingsStore";
+import { currentScreenPreset } from "../settings/screenPreset";
+import type { InterfaceSettings, SettingsPreset } from "../settings/settingsStore";
 
 // The sound played when a terminal asks for attention while sshc is out of
 // sight. The choice is kept in the preset this machine uses; the engine never
@@ -32,9 +33,9 @@ export function notificationSoundOf(preset: SettingsPreset): NotificationSoundPr
   };
 }
 
-// loadNotificationSoundPreferences is the sound of the preset this machine uses: the one a notification plays.
+// loadNotificationSoundPreferences は、画面が読むプリセットの音で、通知が鳴らす音である。
 export function loadNotificationSoundPreferences(): NotificationSoundPreferences {
-  return notificationSoundOf(presetInUse(currentSettings()));
+  return notificationSoundOf(currentScreenPreset());
 }
 
 // withNotificationSound is a preset's screen settings with the sound. The default sound is not written, so a preset

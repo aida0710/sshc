@@ -1,6 +1,7 @@
 import { useBindings } from "./keyconfig/presets";
 import { usePresetLibrarySync } from "./settings/presetLibrary";
-import { presetInUse, useSettings, useSettingsSync } from "./settings/settingsStore";
+import { useScreenPreset } from "./settings/screenPreset";
+import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
 import { opensInThisPage } from "./ui/linkClick";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
@@ -145,10 +146,10 @@ export function App({
   const thisMachineDeclared = runTargets.selected === null ? declared : declaredHere;
   // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
   // リモートセッションのエンジンの設定）の色の順で、どちらも無ければさし色。
-  const settingsDocument = useSettings().document;
+  const screenPreset = useScreenPreset();
   const remoteFrameColor = runTargets.selected === null
     ? null
-    : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(presetInUse(settingsDocument)));
+    : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(screenPreset));
   const [desktopNavigationWidth, resizeDesktopNavigation] = useColumnWidth(navigationWidth);
   const [desktopNavigation, setDesktopNavigation] = useStoredValue(navigationShown);
   const {

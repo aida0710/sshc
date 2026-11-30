@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
-import { presetInUse, useSettings, type GlobalSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
+import { useScreenPreset } from "./screenPreset";
+import { useSettings, type GlobalSettings, type SettingsPreset } from "./settingsStore";
 
 // The embedded terminal's settings as a terminal applies them: the preset's (how it looks and behaves, the
 // limits, where a local shell starts) with the global ones (reconnects, the connection log, OSC 52).
@@ -13,11 +14,10 @@ function terminalSettingsOf(preset: SettingsPreset, global: GlobalSettings): Ter
   return { ...preset.terminal, ...global.terminal };
 }
 
-function terminalSettingsInUse(document: SettingsDocument | null): TerminalSettings {
-  return document === null ? {} : terminalSettingsOf(presetInUse(document), document.global);
-}
-
-// useTerminalSettings is the terminal settings this machine's terminals use.
+// useTerminalSettings は、画面のターミナルが使う設定で、画面が読むプリセット（screenPreset.ts）のものである。
+// 上限と開始フォルダは、sshc エンジンが自分で使うプリセットのものを当てる。
 export function useTerminalSettings(): TerminalSettings {
-  return terminalSettingsInUse(useSettings().document);
+  const document = useSettings().document;
+  const screen = useScreenPreset();
+  return document === null ? {} : terminalSettingsOf(screen, document.global);
 }
