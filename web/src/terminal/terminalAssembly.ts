@@ -16,6 +16,7 @@ import { createTerminalView } from "./createTerminalView";
 import { resizeRewritingCursorLine } from "./cursorLineRewrite";
 import { textBeforeCursor } from "./cursorLineText";
 import { steppedFontSize } from "./fontSize";
+import { forwardTerminalData } from "./forwardTerminalData";
 import { attachHeldButtonMouseModes } from "./heldButtonMouseModes";
 import { encodeIntlYen } from "./intlYenKey";
 import type { LigatureDrawing } from "./ligatures";
@@ -390,7 +391,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       if (text === "\r") reconnect();
       return;
     }
-    link.currentStream()?.send(text);
+    link.send(text);
   };
   // sendTyped は、ユーザーが打ったものを送る。
   const sendTyped = (text: string) => {
@@ -401,7 +402,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
   const paste = (text: string) => {
     if (disposed) return;
     showNewestRows();
-    link.currentStream()?.send(prepareTerminalPaste(text, view.modes.bracketedPasteMode));
+    link.send(prepareTerminalPaste(text, view.modes.bracketedPasteMode));
   };
   // ターミナルへ直接打つと、xterm.js は一番下へ戻す（scrollOnUserInput）が、指を離したあとの惰性は止めない。止めないと、
   // 次のフレームから惰性がまた古い行へ動かす。xterm.js が受け取った打鍵（onKey）と、スマホのキーボードが入力欄へ
@@ -409,17 +410,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
   const stopCoasting = () => touchScroll.cancel();
   const typedKeys = view.onKey(stopCoasting);
   view.textarea?.addEventListener("input", stopCoasting);
-  view.onData((data) => {
-    // xterm は、流し直した履歴の中の問い合わせ（DA1、カーソルの位置、kitty の画像の確認）に、新しい問い合わせの
-    // ように答える。聞いたプログラムはとうに答えを受け取っていて、この答えは打った文字としてシェルに入る。
-    if (output.isReplaying()) return;
-    send(withModifiers(data, wiring.takeModifiers()));
-  });
+  forwardTerminalData(view, { replaying: output.isReplaying, forward: (data) => send(withModifiers(data, wiring.takeModifiers())) });
   // 届いたものが画面に出たあと、多くても1フレームに1度呼ばれる。流し直した画面もここを通る。
   const secretPromptWatch = view.onWriteParsed(() => wiring.cursorAtSecretPrompt(asksForSecret(textBeforeCursor(view, secretPromptRowsRead))));
   // SGR（1006）なしでマウスの報告を有効にしたプログラムは、既定の形式で報告を受け取る。xterm.js はそれを
   // onData ではなくここへ渡す。
-  view.onBinary((data) => link.currentStream()?.sendBinary(data));
+  view.onBinary((data) => link.sendBinary(data));
 
   link.connect();
 
@@ -450,7 +446,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     enhancedKey: (event) => encodeIntlYen(event, live().jisYenBackslash),
     sendEnhancedKey: (sequence) => {
       showNewestRows();
-      link.currentStream()?.send(sequence);
+      link.send(sequence);
     },
     selectionIsSearchMatch: wiring.search.isSelectingMatch,
   });

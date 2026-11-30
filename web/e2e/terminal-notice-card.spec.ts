@@ -40,13 +40,18 @@ test("the card of a failed shell closes the session", async ({ page, installatio
   await expect(list.getByRole("listitem")).toHaveCount(sessionsBefore - 1);
 });
 
+// 開いてから 250ms 未満で終わったシェルは、終了コードが0でも、シェルやプロファイルの設定の誤りとして知らせる
+// （src/terminal/sessionStatus.ts の endedRightAwayMs）。打った字は開いてすぐシェルに届くので、きれいに終わったときの
+// 見え方を確かめるには、シェル自身にそれより長く待たせてから終える。
+const outlastRightAwayExit = "sleep 0.3; ";
+
 test("a clean exit stays in the strip above, without a card", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSection(page, "Terminal");
   await openLocalShell(page);
   const screen = page.getByRole("region", { name: /^Terminal for / });
   await terminalKeyboard(page).first().focus();
-  await page.keyboard.type("exit\n");
+  await page.keyboard.type(`${outlastRightAwayExit}exit\n`);
 
   await expect(screen.getByText("The program exited with status 0.")).toBeVisible();
   await expect(screen.getByRole("button", { name: "Hide this notice" })).toHaveCount(0);
