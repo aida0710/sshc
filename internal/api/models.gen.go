@@ -796,6 +796,11 @@ type ChangePassphraseResponse struct {
 	TransactionId string   `json:"transactionId"`
 }
 
+// ChooseRemoteEngineScreenPresetRequest defines model for ChooseRemoteEngineScreenPresetRequest.
+type ChooseRemoteEngineScreenPresetRequest struct {
+	PresetId string `json:"presetId"`
+}
+
 // ComplexityNote defines model for ComplexityNote.
 type ComplexityNote struct {
 	Code      string `json:"code"`
@@ -1504,8 +1509,9 @@ type RelocatedKeyFile struct {
 
 // RemoteEngine defines model for RemoteEngine.
 type RemoteEngine struct {
-	Alias     string `json:"alias"`
-	Connected bool   `json:"connected"`
+	Alias        string  `json:"alias"`
+	Connected    bool    `json:"connected"`
+	ScreenPreset *string `json:"screenPreset,omitempty"`
 }
 
 // RemoteEngineAction defines model for RemoteEngineAction.

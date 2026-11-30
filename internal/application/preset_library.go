@@ -2,9 +2,10 @@ package application
 
 import (
 	"reflect"
-	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"sshc/internal/validate"
 )
 
 // 名前の付いたプリセットの一覧（設定のプリセットの標準のあとの並び、ショートカットのプリセット、
@@ -12,13 +13,10 @@ import (
 // プリセットは、設定のプリセットが ID で1つを選ぶ。ID と名前の決まりと、ほかの画面やマシンと取り合ったときの
 // 保存の仕方はここにひとつ置く。
 
-// presetIDPattern は、プリセットの ID の形である。
-var presetIDPattern = regexp.MustCompile(`^[a-zA-Z0-9-]{1,64}$`)
-
 // validPresetLibraryEntry は、一覧のプリセットの ID と名前が決まりどおりかを返す。"default" は
 // 標準のプリセットと既定の並びを指すので、一覧のプリセットの ID には使えない。
 func validPresetLibraryEntry(id, name string, maxNameLength int) bool {
-	return presetIDPattern.MatchString(id) && id != DefaultPresetID &&
+	return validate.PresetID(id) && id != DefaultPresetID &&
 		strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= maxNameLength && !strings.ContainsAny(name, "\r\n\x00")
 }
 

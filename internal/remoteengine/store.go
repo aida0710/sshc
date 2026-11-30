@@ -18,7 +18,8 @@ const (
 	// PathRelative は、接続先のエンジンについて覚えておくファイルである。実行先に足した
 	// エンジンの一覧と、接続先ごとに「別タブで開く」中継が待ち受けたポートを持つ。
 	// ブラウザの保存（設定、途中のダウンロード）はポートごとに分かれるので、開くたびに
-	// ポートが変わると、それが毎回空に戻る。このマシンだけのものなので、同期では運ばない。
+	// ポートが変わると、それが毎回空に戻る。実行先ごとに、このマシンの画面が読むプリセットも持つ。
+	// このマシンだけのものなので、同期では運ばない。
 	PathRelative       = "sshc/remote-engines.json"
 	storeTemporaryName = ".remote-engines-"
 )
@@ -31,6 +32,8 @@ type storeDocument struct {
 	// Engines は、実行先に足したエンジンの alias を、足した順に並べる。
 	Engines []string       `json:"engines"`
 	Ports   map[string]int `json:"ports"`
+	// ScreenPresets は、実行先の alias から、その実行先でこのマシンの画面が読む、接続先のプリセットの ID を引く。
+	ScreenPresets map[string]string `json:"screenPresets,omitempty"`
 }
 
 // Store は、実行先に足したエンジンと、接続先の alias ごとに中継が待ち受けたこのマシンの
@@ -107,7 +110,40 @@ func (s *Store) AddEngine(alias string) error {
 	return s.write(stored)
 }
 
-// RemoveEngine は、実行先からエンジンを外す。中継のポートは残す。
+// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。選んでいない実行先は無い。
+func (s *Store) ScreenPresets() (map[string]string, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	return stored.ScreenPresets, nil
+}
+
+// ChooseScreenPreset は、alias の実行先で画面が読むプリセットを presetID にする。実行先に足していなければ
+// ErrNotAdded を返す。プリセットが接続先にあるかは確かめない。接続先で消えたら、画面は接続先が使うプリセットを読む。
+func (s *Store) ChooseScreenPreset(alias, presetID string) error {
+	if !validate.PresetID(presetID) {
+		return ErrInvalidStore
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(stored.Engines, alias) {
+		return ErrNotAdded
+	}
+	if stored.ScreenPresets[alias] == presetID {
+		return nil
+	}
+	stored.ScreenPresets[alias] = presetID
+	return s.write(stored)
+}
+
+// RemoveEngine は、実行先からエンジンを外す。中継のポートは残し、画面が読むプリセットは忘れる。
 func (s *Store) RemoveEngine(alias string) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -120,11 +156,12 @@ func (s *Store) RemoveEngine(alias string) error {
 		return nil
 	}
 	stored.Engines = slices.Delete(stored.Engines, index, index+1)
+	delete(stored.ScreenPresets, alias)
 	return s.write(stored)
 }
 
 func (s *Store) load() (storeDocument, error) {
-	empty := storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, Ports: map[string]int{}}
+	empty := storeDocument{SchemaVersion: storeSchemaVersion, Engines: []string{}, Ports: map[string]int{}, ScreenPresets: map[string]string{}}
 	contents, err := s.workspace.FileSystem().ReadFile(s.path())
 	if errors.Is(err, fs.ErrNotExist) {
 		return empty, nil
@@ -150,6 +187,12 @@ func (s *Store) load() (storeDocument, error) {
 			return storeDocument{}, ErrInvalidStore
 		}
 		empty.Engines = append(empty.Engines, alias)
+	}
+	for alias, presetID := range stored.ScreenPresets {
+		if !slices.Contains(empty.Engines, alias) || !validate.PresetID(presetID) {
+			return storeDocument{}, ErrInvalidStore
+		}
+		empty.ScreenPresets[alias] = presetID
 	}
 	return empty, nil
 }

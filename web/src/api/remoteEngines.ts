@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import { postJSON } from "./guards";
+import { postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
 
@@ -52,6 +52,12 @@ export const remoteEnginesApi: RemoteEnginesApi = {
     await postJSON<void>(`${enginePath(alias)}/vault/unlock`, { passphrase });
   },
 };
+
+// chooseRemoteEngineScreenPreset は、alias のリモートセッションで、このマシンの画面が読む接続先のプリセットを選び、
+// 選んだものの入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
+export async function chooseRemoteEngineScreenPreset(alias: string, presetId: string): Promise<RemoteEngineList> {
+  return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>(`${enginePath(alias)}/screen-preset`, { presetId }));
+}
 
 // localApiBase is the API of this machine's engine. engineApiBase is the API of the engine a screen works with:
 // this machine's (runTarget null), or a run target's as this machine's engine forwards it. Only the routes this

@@ -390,6 +390,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/screen-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Chooses the preset of the remote engine that this machine's screen reads its screen-only settings from in that remote session. The choice stays on this machine. */
+        put: operations["chooseRemoteEngineScreenPreset"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/status": {
         parameters: {
             query?: never;
@@ -3807,6 +3824,10 @@ export interface components {
         RemoteEngine: {
             alias: string;
             connected: boolean;
+            screenPreset?: string;
+        };
+        ChooseRemoteEngineScreenPresetRequest: {
+            presetId: string;
         };
         RemoteEngineList: {
             engines: components["schemas"]["RemoteEngine"][];
@@ -4864,7 +4885,6 @@ export interface components {
             sftpQueueView?: string;
             collapsedTerminalWorkspaces?: string;
             showHiddenTerminalWorkspaces?: string;
-            remoteSessionPresets?: string;
         };
         MachineState: {
             facts: components["schemas"]["MachineFacts"];
@@ -6436,6 +6456,39 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The remaining engines; the remote engine and its terminals keep running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteEngineList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    chooseRemoteEngineScreenPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseRemoteEngineScreenPresetRequest"];
+            };
+        };
+        responses: {
+            /** @description The engines, with the choice */
             200: {
                 headers: {
                     [name: string]: unknown;

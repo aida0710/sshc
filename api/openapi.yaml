@@ -621,6 +621,45 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/screen-preset:
+    put:
+      operationId: chooseRemoteEngineScreenPreset
+      description: Chooses the preset of the remote engine that this machine's screen reads its screen-only settings from in that remote session. The choice stays on this machine.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChooseRemoteEngineScreenPresetRequest'
+      responses:
+        '200':
+          description: The engines, with the choice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteEngineList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/status:
     get:
       operationId: getRemoteEngineStatus
@@ -5718,6 +5757,15 @@ components:
         # connected は、このマシンのエンジンが今その実行先へ接続していて、取り次ぎが接続し直しも
         # 認証もせずに届くかである。画面は、接続していない実行先を読みに行かない。
         connected: { type: boolean }
+        # screenPreset は、このリモートセッションで、画面だけが読む設定（見た目、ターミナルの表示と操作、
+        # タッチ操作など）を読む、接続先のプリセットの id。選んでいなければ無く、接続先が使うプリセットを読む。
+        screenPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+    ChooseRemoteEngineScreenPresetRequest:
+      type: object
+      additionalProperties: false
+      required: [presetId]
+      properties:
+        presetId: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
     RemoteEngineList:
       type: object
       additionalProperties: false
@@ -7536,10 +7584,6 @@ components:
         sftpQueueView: { type: string, maxLength: 65536 }
         collapsedTerminalWorkspaces: { type: string, maxLength: 65536 }
         showHiddenTerminalWorkspaces: { type: string, maxLength: 65536 }
-        # リモートセッションで、画面だけが読む設定（見た目、ターミナルの表示と操作、タッチ操作など）を読む
-        # プリセット。接続名から、その接続先のプリセットの id を引く JSON。選んでいない接続先は、接続先が
-        # 使うプリセットを読む。
-        remoteSessionPresets: { type: string, maxLength: 65536 }
     # 1台のマシンの今の状態。同期するが、そのマシンのエンジンだけが書く。
     MachineState:
       type: object

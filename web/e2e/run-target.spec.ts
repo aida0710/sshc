@@ -37,17 +37,25 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   await page.route("**/api/v1/health", async (route) => {
     await route.fulfill({ json: { status: "ok", version: localVersion } });
   });
+  // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
+  let screenPreset: string | undefined;
+  const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
   await page.route("**/api/v1/engines", async (route) => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ alias: "bastion" });
       added = true;
       await route.fulfill({ status: 201, json: { alias: "bastion", connected: true } });
     } else {
-      await route.fulfill({ json: { engines: added ? [{ alias: "bastion", connected: true }] : [] } });
+      await route.fulfill({ json: { engines: added ? [bastion()] : [] } });
     }
   });
   await page.route("**/api/v1/engines/bastion/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/screen-preset")) {
+      screenPreset = route.request().postDataJSON().presetId;
+      await route.fulfill({ json: { engines: [bastion()] } });
+      return;
+    }
     if (path.endsWith("/control")) {
       actions.push(route.request().postDataJSON());
       await route.fulfill({ status: 202, json: { generation: 1 } });

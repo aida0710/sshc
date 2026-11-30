@@ -136,7 +136,7 @@ export function App({
   // プリセットも）で描く。アプリの枠は設定を待つ（settingsLoaded）ので、既定の幅や表示で先に開かない。
   usePresetLibrarySync(state === "ready", runTargets.selected);
   const settingsLoaded = useSettingsSync(state === "ready", runTargets.selected);
-  useFirstScreenReport(state !== "starting" && (state !== "ready" || settingsLoaded));
+  useFirstScreenReport(state !== "starting" && (state !== "ready" || (settingsLoaded && runTargets.listed)));
   // The screens work with the engine chosen for the remote session: what the SSH configuration declares, too.
   const engineApis = useEngineApisOf(runTargets.selected, runTargets.vaultUnlock.revision);
   // リモートセッションに足す sshc エンジンを選ぶ一覧と、リモートセッションの枠の色は、このマシンの接続先を使う。
@@ -594,7 +594,7 @@ export function App({
               connectionDraft={handoffs.connectionDraft}
               onReturnToConnectionDraft={() => navigate("Connections")}
             />
-            {state === "ready" && settingsLoaded ? (
+            {state === "ready" && settingsLoaded && runTargets.listed ? (
               <div className="relative min-h-0 flex-1 overflow-hidden">
                 {terminalScreenMounted ? (
                   <div className={terminalFace ? "h-full" : "hidden"}>

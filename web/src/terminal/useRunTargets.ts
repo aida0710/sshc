@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { remoteEnginesApi, type RemoteEnginesApi } from "../api/remoteEngines";
+import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
 import { keepMachineState } from "../settings/machineState";
+import { keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
@@ -11,6 +12,9 @@ import { useRunTargetUnread } from "./useRunTargetUnread";
 export type RunTargetsState = {
   // engines are the SSH hosts whose engine was added as a run target.
   engines: string[];
+  // listed は、一覧を一度読み終えた（または読めなかった）か。リモートセッションごとに選んだ画面のプリセットも
+  // 一覧にあるので、アプリの枠は、接続先が使うプリセットで先に描かずにこれを待つ。
+  listed: boolean;
   // selected は、画面が使う sshc エンジン（Snippets・設定・同期・更新のほかの画面）。null はこのマシン。
   selected: string | null;
   // problem は、足す・外すが失敗したこと。次の操作が済むまで残るので、dismissProblem で消せる。
@@ -78,15 +82,21 @@ export function useRunTargets({
   const [engineInfoFor, setEngineInfoFor] = useState<string | null>(null);
   const closeEngineInfo = useCallback(() => setEngineInfoFor(null), []);
 
+  // adopt は、読んだ一覧を持つ。一覧には、リモートセッションごとに選んだ画面のプリセットもある。
+  const adopt = useCallback((listed: RemoteEngineList) => {
+    setEngines(listed.engines.map((engine) => engine.alias));
+    keepChosenScreenPresets(listed);
+  }, []);
+
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     void api.list()
-      .then((listed) => { if (active) setEngines(listed.engines.map((engine) => engine.alias)); })
+      .then((listed) => { if (active) adopt(listed); })
       .catch(() => undefined)
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [api, enabled]);
+  }, [adopt, api, enabled]);
 
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
@@ -129,14 +139,13 @@ export function useRunTargets({
 
   const remove = useCallback(async (alias: string) => {
     try {
-      const listed = await api.remove(alias);
-      setEngines(listed.engines.map((engine) => engine.alias));
+      adopt(await api.remove(alias));
       setProblem(null);
       if (stored === alias) select(null);
     } catch (error) {
       report(error, alias, "remove");
     }
-  }, [api, report, select, stored]);
+  }, [adopt, api, report, select, stored]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {
@@ -145,7 +154,7 @@ export function useRunTargets({
     if (action === "add") await add(alias);
     else await remove(alias);
   }, [add, problem, remove]);
-  return { engines, selected, problem, dismissProblem, retryProblem, busy, select, add, remove, api, localVersion, vaultUnlock, unread,
+  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, busy, select, add, remove, api, localVersion, vaultUnlock, unread,
     engineInfo: { openFor: engineInfoFor, ask: setEngineInfoFor, close: closeEngineInfo },
   };
 }

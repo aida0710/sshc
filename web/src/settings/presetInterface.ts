@@ -1,5 +1,6 @@
 import { currentScreenPreset, screenPresetOf, useScreenPreset } from "./screenPreset";
-import { currentShownRunTarget, currentThisMachineSettings, updatePreset, useSettings, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
+import { currentChosenScreenPresets } from "./remoteSessionScreenPresets";
+import { currentShownRunTarget, updatePreset, useSettings, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
 
 // プリセットのうち、画面だけが読む設定（InterfaceSettings）。ターミナルがタッチをどう扱うか、通知音、画面を
 // 消さないか、ショートカットのプリセットなどで、sshc エンジンは読まない。欄の幅と Home の表示形式はブラウザに
@@ -9,7 +10,7 @@ import { currentShownRunTarget, currentThisMachineSettings, updatePreset, useSet
 // presetOf は presetId のプリセット。presetId が無ければ、画面が読むプリセット。
 function presetOf(document: SettingsDocument | null, presetId?: string): SettingsPreset | undefined {
   return presetId === undefined
-    ? screenPresetOf({ shown: document, runTarget: currentShownRunTarget(), thisMachine: currentThisMachineSettings() })
+    ? screenPresetOf({ shown: document, runTarget: currentShownRunTarget(), chosen: currentChosenScreenPresets() })
     : document?.presets.find((preset) => preset.id === presetId);
 }
 
