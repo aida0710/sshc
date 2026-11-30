@@ -667,7 +667,9 @@ test("draws a remote session with the preset chosen for this screen, and leaves 
   await page.getByRole("menuitem", { name: "New preset" }).click();
   await page.getByLabel("Preset name").fill("Phone");
   await page.getByRole("dialog").getByRole("button", { name: "New preset" }).click();
-  await expect(picker.getByLabel("Preset to edit")).toHaveValue(/.+/);
+  // 名前を付けるダイアログが閉じ、作ったプリセットの設定に描き替わってから選ぶ。
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(picker.getByLabel("Preset to edit").locator("option:checked")).toHaveText("Phone");
   await page.getByRole("radio", { name: "Light", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   // 作っただけでは、画面は bastion が使うプリセットのままである。
