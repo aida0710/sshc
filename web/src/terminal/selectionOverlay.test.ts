@@ -8,6 +8,16 @@ function tapping(onTap: (point: { clientX: number; clientY: number }) => boolean
   return (point) => () => onTap(point);
 }
 
+// wideCharacters は、試験の中で画面に2マスで描く字である。xterm.js と同じく、右半分は幅0のマスにする。
+const wideCharacters = /[\u3000-\u9fff]/u;
+
+function screenCells(line: string) {
+  return [...line].flatMap((chars) => {
+    const cell = { getChars: () => chars, getWidth: () => (wideCharacters.test(chars) ? 2 : 1) };
+    return wideCharacters.test(chars) ? [cell, { getChars: () => "", getWidth: () => 0 }] : [cell];
+  });
+}
+
 function harness(
   lines: string[],
   tapAt?: TapAt,
@@ -34,11 +44,11 @@ function harness(
     buffer: {
       active: {
         viewportY: 0,
-        length: lines.length,
         getLine: (index: number) => {
           const line = lines[index];
           if (line === undefined) return undefined;
-          return { translateToString: (trim?: boolean) => (trim ? line.trimEnd() : line) };
+          const cells = screenCells(line);
+          return { getCell: (x: number) => cells[x] ?? { getChars: () => "", getWidth: () => 1 } };
         },
       },
     },
@@ -55,7 +65,7 @@ function harness(
   return { container, overlay, view, screen, detach, repaint: () => repaint() };
 }
 
-type Finger = { clientX: number; clientY: number };
+type Finger = { clientX: number; clientY: number; target?: EventTarget };
 
 // touch は、ブラウザと同じ形のタッチのイベントを送る。touches は触れたままの指、changedTouches は離した指である。
 function touch(node: HTMLElement, type: string, { touches = [], changedTouches = [] }: { touches?: Finger[]; changedTouches?: Finger[] } = {}) {
@@ -77,6 +87,95 @@ describe("attachSelectionOverlay", () => {
   it("carries the visible rows", () => {
     const { overlay, detach } = harness(["first line", "second line"]);
     expect(overlay.textContent).toBe("first line\nsecond line");
+    detach();
+  });
+
+  it("keeps a blank row so every row stays on its own line, without the blank cells at the end of a row", () => {
+    const { overlay, detach } = harness(["done   ", "", "next"]);
+    expect(overlay.textContent).toBe("done\n\nnext");
+    detach();
+  });
+
+  // スマホの WebGL のマスは、字体の幅より細い。日本語の字と罫線は、字体には1emで描かれるが、画面では2マスと1マスである。
+  it("lays each character over the cells the screen draws it in, Japanese and box drawing included", () => {
+    const glyphWidth = (text: string) => [...text].reduce((sum, chars) => sum + (/[項目─]/u.test(chars) ? 12 : 6), 0);
+    const measured = vi.spyOn(HTMLSpanElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLSpanElement) {
+      return { left: 0, top: 0, width: glyphWidth(this.textContent ?? ""), height: 10 } as DOMRect;
+    });
+    const { overlay, detach, repaint, screen } = harness(["ab 項目 ─"]);
+    // 40桁で 200px なので、1マスは 5px である。
+    screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 10 }) as DOMRect;
+    repaint();
+
+    // ASCII の字は層の地の間隔（-1px）のまま、文字として並べる。
+    expect(overlay.style.letterSpacing).toBe("-1px");
+    const spaced = [...overlay.querySelectorAll("span")].map((span) => [span.textContent, span.style.letterSpacing]);
+    expect(spaced).toEqual([["項目", "-2px"], ["─", "-7px"]]);
+    expect(overlay.textContent).toBe("ab 項目 ─");
+    measured.mockRestore();
+    detach();
+  });
+
+  // 指が触れた要素には、指を離すまでタッチのイベントが届き続ける。書き直しで外すと、そのあとの指の動きが届かない。
+  it("keeps the text a finger touches in place until the finger lifts, then catches up with the screen", () => {
+    const lines = ["before"];
+    const { overlay, detach, repaint } = harness(lines);
+    const touched = overlay.firstChild;
+    const finger = { clientX: 5, clientY: 5, target: overlay };
+    touch(overlay, "touchstart", { touches: [finger] });
+
+    lines[0] = "after";
+    repaint();
+    expect(overlay.firstChild).toBe(touched);
+    expect(overlay.textContent).toBe("before");
+
+    touch(overlay, "touchend", { changedTouches: [finger] });
+    expect(overlay.textContent).toBe("after");
+    detach();
+  });
+
+  it("does not wait for a finger held outside the terminal, as on the key bar", () => {
+    const lines = ["before"];
+    const { overlay, detach, repaint } = harness(lines);
+    const onKeyBar = { clientX: 5, clientY: 500, target: document.body };
+    const onTerminal = { clientX: 5, clientY: 5, target: overlay };
+    touch(overlay, "touchstart", { touches: [onKeyBar, onTerminal] });
+    touch(overlay, "touchend", { touches: [onKeyBar], changedTouches: [onTerminal] });
+
+    lines[0] = "after";
+    repaint();
+    expect(overlay.textContent).toBe("after");
+    detach();
+  });
+
+  // 字体の読み込みが済むと、字体の名前は同じまま字の幅が変わる。
+  it("measures the characters again once the fonts have loaded", () => {
+    const fonts = new EventTarget();
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+    let wideWidth = 12;
+    const measured = vi.spyOn(HTMLSpanElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLSpanElement) {
+      const width = [...(this.textContent ?? "")].reduce((sum, chars) => sum + (/[項目]/u.test(chars) ? wideWidth : 5), 0);
+      return { left: 0, top: 0, width, height: 10 } as DOMRect;
+    });
+    const { overlay, detach, repaint, screen } = harness(["項目"]);
+    screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 10 }) as DOMRect;
+    repaint();
+    expect(overlay.querySelector("span")?.style.letterSpacing).toBe("-2px");
+
+    wideWidth = 9;
+    fonts.dispatchEvent(new Event("loadingdone"));
+
+    expect(overlay.querySelector("span")?.style.letterSpacing).toBe("1px");
+    measured.mockRestore();
+    detach();
+    Reflect.deleteProperty(document, "fonts");
+  });
+
+  it("leaves the text as it is when the screen is drawn again unchanged, as the cursor blinks", () => {
+    const { overlay, detach, repaint } = harness(["same"]);
+    const drawn = overlay.firstChild;
+    repaint();
+    expect(overlay.firstChild).toBe(drawn);
     detach();
   });
 

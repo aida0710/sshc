@@ -4,7 +4,7 @@ import type { ElementHandle, Locator, Page, WebSocketRoute } from "@playwright/t
 import { changeDisplayLanguage, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { samplePNG } from "./support/images";
 import { chooseEntryOnPhone } from "./support/sftp";
-import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard } from "./support/terminal";
+import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard, terminalScreen } from "./support/terminal";
 
 // slowReleasePauseMs は、指を止めてから離すまでの間である。止まってから離した指は、払った勢いを残さない。
 const slowReleasePauseMs = 150;
@@ -888,6 +888,38 @@ async function raiseKeyboardForTextBox(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "true");
 }
 
+// 長押しで文字を選ぶと、入力欄からフォーカスが外れてキーボードが下がり、画面が下へ伸びる。伸びた画面に合わせて
+// 行を増やすと、選択用の層が形を変えて選択を放すので、選び終わるまで今の行のままにする。
+test("text selected with the keyboard up stays selected as the keyboard goes down, and the rows grow once it is let go", async ({ page, installation }) => {
+  await openShellOnPhone(page, installation);
+  const rowsWithoutKeyboard = await drawnRowCount(page);
+  await raiseKeyboardForTextBox(page);
+  // キーボードの分だけ行を減らし、選択用の層がその画面に重なるのを待つ。
+  await expect.poll(() => drawnRowCount(page)).toBeLessThan(rowsWithoutKeyboard);
+  await expect.poll(async () => {
+    const layer = await page.locator(".sshc-select-overlay").boundingBox();
+    const screen = await terminalScreen(page).boundingBox();
+    return Math.abs((layer?.height ?? 0) - (screen?.height ?? Number.POSITIVE_INFINITY));
+  }).toBeLessThan(1);
+  const rowsWithKeyboard = await drawnRowCount(page);
+
+  // 長押しが選ぶのは Android の取っ手で、試験からは出せない。長押しのあとの状態（入力欄から外れたフォーカスと選択）を作る。
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.getSelection()!.selectAllChildren(document.querySelector(".sshc-select-overlay")!);
+  });
+  await page.setViewportSize(phoneViewport);
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "false");
+  // 大きさの変化を見てから合わせ直すまでには、数フレームかかる。
+  await page.evaluate(() => new Promise<void>((resolve) => { let frames = 5; const next = () => (--frames === 0 ? resolve() : requestAnimationFrame(next)); requestAnimationFrame(next); }));
+  const selected = () => page.evaluate(() => document.getSelection()?.isCollapsed === false);
+  expect(await selected()).toBe(true);
+  expect(await drawnRowCount(page)).toBe(rowsWithKeyboard);
+
+  await page.evaluate(() => document.getSelection()!.removeAllRanges());
+  await expect.poll(() => drawnRowCount(page)).toBeGreaterThan(rowsWithKeyboard);
+});
+
 test("hides what is typed while a program asks for a password, and brings the text box back once it is answered", async ({ page, installation }) => {
   const requestBodies: string[] = [];
   page.on("request", (request) => { requestBodies.push(request.postData() ?? ""); });
@@ -1591,6 +1623,35 @@ test("a tap on the second row of a URL a program linked with OSC 8 opens the who
   await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", url);
 });
 
+// leftOfWord は、root の中の字のうち word の最初の字の左端である。字が描かれた所と、選択用の層の字の所を比べる。
+function leftOfWord(root: Locator, word: string): Promise<number | null> {
+  return root.evaluate((element, word) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+      const at = node.data.indexOf(word);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      return range.getBoundingClientRect().left;
+    }
+    return null;
+  }, word);
+}
+
+// 長押しで選ぶのは、画面の上に重ねた透明な層の字である。日本語の字は画面では2マスだが、層の字体では1emなので、
+// そろえなければ、その後ろの字ほど左へずれて、押した所と別の字が選ばれる。
+test("the text a long press selects lies over the drawn text, after Japanese on the same row", async ({ page, installation }) => {
+  await openShellPrinting(page, installation, "項目24: 設定を見直してください end-of-row\r\n$ ");
+  await expect(drawnSpan(page, "end-of-row").last()).toBeVisible();
+
+  const drawn = await leftOfWord(drawnRows(page).filter({ visible: true }).first(), "end-of-row");
+  const laid = await leftOfWord(page.locator(".sshc-select-overlay"), "end-of-row");
+
+  expect(drawn).not.toBeNull();
+  expect(Math.abs(laid! - drawn!)).toBeLessThan(1);
+});
+
 // swipe drags one finger across the screen through real touch events, in small steps as a finger moves.
 async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   const client = await page.context().newCDPSession(page);
@@ -1856,6 +1917,52 @@ test("a touch that stops a flick coasting through the scrollback raises no keybo
   const box = (await rows.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await expect(textBox).toBeFocused();
+});
+
+// 指が触れた字は、指を離すまで、触れたときの要素に届き続ける。画面が描き直されて、その要素が選択用の層から
+// 外れると、そのあとの指の動きはターミナルに届かない。字は、層の中で字の間隔をそろえた要素に入る。字から払っても、
+// 行の右の字の無い所（層そのもの）から同じだけ払ったのと同じだけスクロールすることを確かめる。
+test("a swipe that starts on a character scrolls the shell's scrollback as far as one that starts where there is none", async ({ page, installation }) => {
+  const lines = Array.from({ length: 80 }, (_, index) => `行${index + 1}: 設定を見直して、もう一度試して`).join("\r\n");
+  await mockTerminalSession(page, lines);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const rows = await openMockedTerminal(page, installation);
+  await expect(rows).toContainText("行80:");
+  const box = (await rows.boundingBox())!;
+  const rowHeight = await drawnRowsIn(page.getByRole("region", { name: "Terminal for Demo shell" })).first().evaluate((row) => row.getBoundingClientRect().height);
+  // 画面の上から4行目の「設」の字の真ん中と、同じ行の右端（字の無い所）。
+  const onCharacter = await page.locator(".sshc-select-overlay").evaluate((overlay, top) => {
+    const walker = document.createTreeWalker(overlay, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+      for (let at = node.data.indexOf("設"); at >= 0; at = node.data.indexOf("設", at + 1)) {
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const rect = range.getBoundingClientRect();
+        if (rect.top > top) return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+    }
+    throw new Error("no 設 on the screen");
+  }, box.y + rowHeight * 3);
+  const beyondText = { x: box.x + box.width - 4, y: onCharacter.y };
+  const touchedThere = (point: { x: number; y: number }) => page.evaluate(({ x, y }) => {
+    const touched = document.elementFromPoint(x, y);
+    return touched?.classList.contains("sshc-select-overlay") === true ? "layer" : touched?.closest(".sshc-select-overlay") === null ? "elsewhere" : "inside the layer";
+  }, point);
+  const firstShown = async () => Number(/行(\d+):/u.exec(await rows.innerText())?.[1]);
+  const scrolledBySwipeFrom = async (from: { x: number; y: number }) => {
+    const before = await firstShown();
+    await swipe(page, from, { x: from.x, y: from.y + rowHeight * 10 });
+    await expect.poll(firstShown).toBeLessThan(before);
+    return before - (await firstShown());
+  };
+
+  expect(await touchedThere(onCharacter)).toBe("inside the layer");
+  expect(await touchedThere(beyondText)).toBe("layer");
+  const fromCharacter = await scrolledBySwipeFrom(onCharacter);
+  const fromBeyondText = await scrolledBySwipeFrom(beyondText);
+
+  expect(Math.abs(fromCharacter - fromBeyondText)).toBeLessThanOrEqual(1);
 });
 
 // 全画面のプログラムは、ホイールの報告を受けるたびに画面を描き直して、自分の文をスクロールする（Claude Code の

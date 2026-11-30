@@ -31,6 +31,7 @@ import { attachPromptJumpKeys, type PromptJump } from "./promptJump";
 import { watchRowsMotion } from "./rowsMotion";
 import { createScrollbackOffset } from "./scrollbackOffset";
 import { asksForSecret, secretPromptRowsRead } from "./secretPrompt";
+import { attachSelectionFitHold } from "./selectionFitHold";
 import { selectionHeldIn } from "./selectionOverlay";
 import { createStatusLineRouter } from "./statusLine";
 import { createStatusLineTerminal, type StatusLineTerminal } from "./statusLineTerminal";
@@ -162,7 +163,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
 }): AssembledTerminal {
   const sessionId = live().session.id;
   const translate: Translate = (key, values) => live().t(key, values);
-  // fitLater は、あとで作る fitAndSync を、先に作る部品から呼ぶための入口である。
+  // fitLater は、あとで作る合わせ直し（fitAndSync を、文字を選んでいるあいだ待たせる形で包んだもの）を、先に作る
+  // 部品から呼ぶための入口である。
   let fitLater: () => void = () => {};
 
   const parts = createTerminalView(container, {
@@ -331,9 +333,14 @@ export function assembleTerminal({ container, live, start, wiring }: {
     syncSize();
     view.refresh(0, Math.max(0, view.rows - 1));
   };
-  // キーボードや向きが変わったら、文字を選んでいる最中でも PTY の大きさを変える。選択の重ね絵は、形が
-  // 変わると取っ手を放す。最初の合わせは、残りをつないだあとで observeTerminalSize が行う。
-  fitLater = fitAndSync;
+  // キーボードや向きが変わったら、PTY の大きさを変える。文字を選んでいるあいだに画面が伸びただけなら、選び
+  // 終わるまで待つ（selectionFitHold.ts）。最初の合わせは、残りをつないだあとで observeTerminalSize が行う。
+  const selectionFitHold = attachSelectionFitHold(container, {
+    fit: fitAndSync,
+    current: () => ({ cols: view.cols, rows: view.rows }),
+    proposed: () => fit.proposeDimensions(),
+  });
+  fitLater = selectionFitHold.fit;
 
   // 指はスクロールバックを、ブラウザのページのようにピクセル単位で動かす。xterm.js だけでは1行ずつ動く。
   const scrollbackOffset = createScrollbackOffset(container, view);
@@ -460,12 +467,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
     nextPrompt: () => prompts.jump(1),
   });
 
-  const stopObservingSize = observeTerminalSize(view, container, fitAndSync);
+  const stopObservingSize = observeTerminalSize(view, container, selectionFitHold.fit);
   const stopWatchingShown = watchTerminalShown(container, (shown) => link.currentStream()?.reportShown(shown));
 
   return {
     view,
-    fit: fitAndSync,
+    fit: selectionFitHold.fit,
     send: sendTyped,
     sendKey: (key) => sendTyped(keyBarInput(key, wiring.takeModifiers(), { applicationCursorKeys: view.modes.applicationCursorKeysMode })),
     paste,
@@ -485,6 +492,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       disposed = true;
       link.close();
       stopObservingSize();
+      selectionFitHold.dispose();
       stopWatchingShown();
       typedKeys.dispose();
       view.textarea?.removeEventListener("input", stopCoasting);

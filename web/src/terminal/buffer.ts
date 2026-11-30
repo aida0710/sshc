@@ -4,7 +4,6 @@ export type BufferLine = {
   translateToString(trimRight?: boolean, startColumn?: number, endColumn?: number): string;
 };
 export type ReadableBuffer = { length: number; getLine(index: number): BufferLine | undefined };
-export type ViewportBuffer = ReadableBuffer & { viewportY: number };
 
 const contextControlCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 
@@ -25,12 +24,4 @@ export function recentBufferText(buffer: ReadableBuffer, maxRows = 200, maxChara
   while (logicalLines.at(-1) === "") logicalLines.pop();
   const joined = logicalLines.join("\n");
   return joined.length <= maxCharacters ? joined : joined.slice(joined.length - maxCharacters);
-}
-
-export function viewportText(buffer: ViewportBuffer, rows: number, cols: number): string {
-  const lines: string[] = [];
-  for (let row = 0; row < rows; row += 1) {
-    lines.push(buffer.getLine(buffer.viewportY + row)?.translateToString(true, 0, cols) ?? "");
-  }
-  return lines.join("\n");
 }

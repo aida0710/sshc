@@ -1050,14 +1050,29 @@ test("lays a selectable layer over the terminal, outside the element that blocks
     return {
       sameFamily: layer.fontFamily === drawn.fontFamily,
       sameSize: layer.fontSize === drawn.fontSize,
-      sameSpacing: layer.letterSpacing === drawn.letterSpacing,
       colour: layer.color,
     };
   }, source);
   expect(metrics.sameFamily).toBe(true);
   expect(metrics.sameSize).toBe(true);
-  expect(metrics.sameSpacing).toBe(true);
   expect(metrics.colour).toBe("rgba(0, 0, 0, 0)");
+  // 層の字の間隔は、字が画面のマスに重なるように層が決める（cellAlignedRows.ts）。字の位置で比べる。
+  const leftOfWord = (root: import("@playwright/test").Locator) => root.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
+      const at = node.data.indexOf("zzq");
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at + 2);
+      range.setEnd(node, at + 3);
+      return range.getBoundingClientRect().left;
+    }
+    return null;
+  });
+  const drawnLeft = await leftOfWord(rows.first());
+  const laidLeft = await leftOfWord(overlay);
+  expect(drawnLeft).not.toBeNull();
+  expect(Math.abs(laidLeft! - drawnLeft!)).toBeLessThanOrEqual(1);
 
   const selected = await page.evaluate(() => {
     const layer = document.querySelector(".sshc-select-overlay")!;
