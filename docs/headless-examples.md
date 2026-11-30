@@ -66,7 +66,7 @@ sshc vpn down tundra
 
 プロファイルを付けた接続はTerminal、SFTP、`sshc ssh <接続先>`のいずれからでも同じルートを通る。ルートを作れないマシンでは、素の回線へ切り替えずに拒否する。ホストの`ssh`・`scp`・`git`から使う場合は、プロファイルを付けずに`ProxyCommand sshc vpn proxy tundra %h %p`を書く（`%h %p`は必須）。
 
-`relaySocket`へ接続するクライアントは、1行目に接続先（`host:port\n`）を送り、engineが返す1行のJSON（`{}`なら接続できた、`{"code":…,"reason":…}`なら理由）を読んでから、バイト列を送る。
+`relaySocket`へ接続するクライアントは、1行目に接続先（`host:port\n`）を送り、engineが返す1行のJSON（`{}`なら接続できた、`{"code":…,"reason":…}`なら理由）を読む。そのあとは両方向とも、バイト列をフレームに区切って送る。フレームは長さ（4バイト、ビッグエンディアン、64KiBまで）とその長さの中身で、長さ0のフレームは送り終えたことを知らせる。WindowsのAF_UNIXでは、ソケットの`shutdown`（CloseWrite）が読みかけの相手に届かないことがあるので、送り終えたことはフレームで知らせる。
 
 ## systemd（ユーザーサービス）
 

@@ -133,7 +133,8 @@ type vpnRelayRequest struct {
 
 // dialVPNRelay は、名前の付いたルートを起動し、その中継から接続先へ接続する。
 //
-// 中継へは1行目に接続先を送り、engine が接続できたと答えてから、バイト列を運ぶ。
+// 中継へは1行目に接続先を送り、engine が接続できたと答えてから、バイト列をフレームに区切って運ぶ
+// （vpn.FramedRelay）。
 // 接続できなかったときは、engine が答えた理由を engineProblem として返す。
 func dialVPNRelay(ctx context.Context, stateDir string, client *http.Client, request vpnRelayRequest) (net.Conn, error) {
 	relaySocket, err := startVPNRoute(ctx, stateDir, client, request.profile)
@@ -153,7 +154,7 @@ func dialVPNRelay(ctx context.Context, stateDir string, client *http.Client, req
 		_ = connection.Close()
 		return nil, engineProblem{Code: reply.Code, Reason: reply.Reason}
 	}
-	return connection, nil
+	return vpn.FramedRelay(connection), nil
 }
 
 // startVPNRoute は、engine にルートを起動させ、その中継のソケットの場所を返す。

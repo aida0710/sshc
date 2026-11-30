@@ -23,8 +23,8 @@ import (
 // あると、使っているルートを無操作と見なして停止してしまう。
 //
 // 接続した側は、最初に接続先を1行（`host:port\n`）送る。engine はその接続先へ接続し、
-// 結果を1行の JSON（RelayReply）で返してから、両方向のバイト列を運ぶ。接続した側は
-// 答えを読むまで何も送らない。
+// 結果を1行の JSON（RelayReply）で返してから、両方向のバイト列をフレームに区切って運ぶ
+// （relay_frames.go）。接続した側は答えを読むまで何も送らない。
 
 // engineRelaySocketName は、engine が差し出す中継の名前である。
 const engineRelaySocketName = "engine.sock"
@@ -110,7 +110,8 @@ func (relay *engineRelay) accept(dial relayDialer) {
 	netaccept.Serve(relay.listener, 0, func(client net.Conn) { relay.serve(client, dial) })
 }
 
-// serve は、1行目の接続先へ接続し、答えを返してから、両方向へバイト列を運ぶ。
+// serve は、1行目の接続先へ接続し、答えを返してから、両方向へバイト列を運ぶ。接続した側とは
+// フレームでやり取りし、送り終えたことも、フレームで受け取って接続先へ伝える。
 func (relay *engineRelay) serve(client net.Conn, dial relayDialer) {
 	defer func() { _ = client.Close() }()
 	_ = client.SetReadDeadline(time.Now().Add(relay.requestTimeout))
@@ -130,7 +131,7 @@ func (relay *engineRelay) serve(client net.Conn, dial relayDialer) {
 	if err := writeRelayReply(client, RelayReply{}); err != nil {
 		return
 	}
-	pipeRelay(client, route)
+	pipeRelay(FramedRelay(client), route)
 }
 
 // readRelayLine は、1行を読む。

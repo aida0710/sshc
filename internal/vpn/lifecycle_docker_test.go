@@ -64,7 +64,7 @@ func TestAConnectionThroughTheEngineRelayKeepsTheRouteUp(t *testing.T) {
 		t.Fatalf("engine の中継の答え = %+v, %v", reply, err)
 	}
 	answer := make([]byte, 9)
-	if _, err := io.ReadFull(connection, answer); err != nil || string(answer) != "tunnelled" {
+	if _, err := io.ReadFull(FramedRelay(connection), answer); err != nil || string(answer) != "tunnelled" {
 		t.Fatalf("engine の中継越しの返事 = %q, %v", answer, err)
 	}
 
