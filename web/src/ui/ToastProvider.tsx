@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ToastContext, type ShowToast, type ToastTone } from "./toastContext";
+import { Presence } from "./Presence";
 import { ToastMessage } from "./ToastMessage";
 
 // 一行の知らせを読み切れて、居座らない長さ。Terminal の知らせと同じにする。
@@ -32,11 +33,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="status"
         className="pointer-events-none fixed inset-x-0 bottom-[max(calc(1rem+var(--mobile-navigation-inset)),calc(1rem+env(safe-area-inset-bottom,0px)))] z-above-dialog flex justify-center px-4"
       >
-        {toast === null ? null : (
-          <ToastMessage key={toast.id} tone={toast.tone} className="max-w-md">
-            {toast.message}
-          </ToastMessage>
-        )}
+        <Presence>
+          {toast === null ? null : (
+            <ToastMessage key={toast.id} tone={toast.tone} className="max-w-md">
+              {toast.message}
+            </ToastMessage>
+          )}
+        </Presence>
       </div>
     </ToastContext.Provider>
   );

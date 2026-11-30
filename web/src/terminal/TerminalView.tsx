@@ -64,6 +64,7 @@ import type { RemotePathAction } from "../sftp/SFTPPanel";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
+import { Presence } from "../ui/Presence";
 import { ToastMessage } from "../ui/ToastMessage";
 import { toastVisibleMs } from "../ui/ToastProvider";
 import type { PaneEdge } from "../splitView/layout";
@@ -705,11 +706,13 @@ export function TerminalView({
           </div>
         )}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)} />
-        {terminalNotice === "" ? null : (
-          <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
-            {terminalNotice}
-          </ToastMessage>
-        )}
+        <Presence>
+          {terminalNotice === "" ? null : (
+            <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
+              {terminalNotice}
+            </ToastMessage>
+          )}
+        </Presence>
       </div>
       {quickCommandsOpen ? (
         <TerminalQuickCommands
