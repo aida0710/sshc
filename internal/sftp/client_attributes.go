@@ -48,7 +48,7 @@ func (reader *attributeReader) Read(destination []byte) (int, error) {
 			return 0, err
 		}
 		packet := frame[len(header):]
-		if status := reader.directories.overLimitStatus(packet); status != nil {
+		if status := reader.directories.observeResponse(packet); status != nil {
 			packet = status
 			binary.BigEndian.PutUint32(header[:], uint32(len(packet)))
 			frame = append(header[:], packet...)
