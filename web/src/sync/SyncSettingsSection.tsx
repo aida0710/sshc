@@ -67,7 +67,8 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
           heading={t("sync.bucketHeading")}
           actions={status.configured ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-xs text-ink-muted">
+                {/* バケット名にはハイフンの無い63字もありうる。どこでも折り返さないと、枠の外へ突き抜ける。 */}
+                <p className="min-w-0 [overflow-wrap:anywhere] font-mono text-xs text-ink-muted">
                   {[status.endpoint, status.bucket, status.path]
                     .filter((part) => part !== "" && part !== undefined)
                     .join("/")}

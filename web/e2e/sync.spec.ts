@@ -740,3 +740,46 @@ test("reviews and accepts a diverged remote head on a receive-only machine", asy
     page.getByText("Applied. The change is in History and can be rolled back."),
   ).toBeVisible();
 });
+
+// S3 のバケット名は63字まで書けて、ハイフンが無ければ折り返す所が無い。スマホの幅でも、同期先は枠の中で
+// 折り返し、［Edit bucket settings］も押せるまま残る。
+test("wraps a long bucket name inside the bucket card on a phone", async ({ page, installation }) => {
+  const bucket = "sshcsyncbucketwithaverylongnameforcheckingthelayout123456789012";
+  await page.route("**/api/v1/sync**", async (route) => {
+    const request = route.request();
+    if (new URL(request.url()).pathname === "/api/v1/sync" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          configured: true,
+          keyConfigured: true,
+          locked: false,
+          auto: { enabled: false, phase: "idle" },
+          endpoint: "https://r2.example.test",
+          bucket,
+          path: "team",
+          region: "auto",
+          synced: false,
+          direction: "both",
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openApplication(page, installation);
+  await openSection(page, "Sync");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByText("Manage sync settings").click();
+  const card = page.getByRole("heading", { name: "Bucket", exact: true }).locator("xpath=ancestor::section[1]");
+  const destination = card.getByText(bucket, { exact: false });
+  await expect(destination).toBeVisible();
+  const [cardBox, destinationBox] = await Promise.all([card.boundingBox(), destination.boundingBox()]);
+  expect(destinationBox!.x).toBeGreaterThanOrEqual(cardBox!.x);
+  expect(destinationBox!.x + destinationBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+  const edit = card.getByRole("button", { name: "Edit bucket settings" });
+  await edit.scrollIntoViewIfNeeded();
+  await expect(edit).toBeInViewport();
+});
