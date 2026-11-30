@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { attachSelectionOverlay, overlayClass, selectionHeldIn } from "./selectionOverlay";
 
+type TapAt = (point: { clientX: number; clientY: number }) => () => boolean;
+
+// tapping は、指が離れたときに押した点で onTap を呼ぶ tapAt である。
+function tapping(onTap: (point: { clientX: number; clientY: number }) => boolean): TapAt {
+  return (point) => () => onTap(point);
+}
+
 function harness(
   lines: string[],
-  onTap?: (point: { clientX: number; clientY: number }) => boolean,
+  tapAt?: TapAt,
   stoppedScrolling?: () => boolean,
 ) {
   const container = document.createElement("div");
@@ -43,7 +50,7 @@ function harness(
     },
   };
 
-  const detach = attachSelectionOverlay(container, view, { onTap, stoppedScrolling });
+  const detach = attachSelectionOverlay(container, view, { tapAt, stoppedScrolling });
   const overlay = container.querySelector(`.${overlayClass}`) as HTMLElement;
   return { container, overlay, view, screen, detach, repaint: () => repaint() };
 }
@@ -177,7 +184,7 @@ describe("attachSelectionOverlay", () => {
 
   it("does not focus after a tap that opened a link", () => {
     const onTap = vi.fn(() => true);
-    const { overlay, view, detach } = harness(["one"], onTap);
+    const { overlay, view, detach } = harness(["one"], tapping(onTap));
     touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(onTap).toHaveBeenCalledWith({ clientX: 12, clientY: 10 });
@@ -185,8 +192,27 @@ describe("attachSelectionOverlay", () => {
     detach();
   });
 
+  // 全画面のプログラムが書いている最中は、指を離すまでのあいだにも行が動く。押したのは、指が触れたときの字である。
+  it("decides what a tap does from the screen as it was when the finger landed", () => {
+    const lines = ["https://example.test/landed"];
+    const opened: string[] = [];
+    const { overlay, view, detach } = harness(lines, () => {
+      const under = lines[0]!;
+      return () => {
+        opened.push(under);
+        return true;
+      };
+    });
+    touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
+    lines[0] = "the next row of the answer";
+    touch(overlay, "touchend");
+    expect(opened).toEqual(["https://example.test/landed"]);
+    expect(view.focus).not.toHaveBeenCalled();
+    detach();
+  });
+
   it("focuses after a tap with no link under it", () => {
-    const { overlay, view, detach } = harness(["one"], () => false);
+    const { overlay, view, detach } = harness(["one"], tapping(() => false));
     touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(view.focus).toHaveBeenCalled();
@@ -195,7 +221,7 @@ describe("attachSelectionOverlay", () => {
 
   it("neither focuses nor taps where a touch only stopped the scrolling text", () => {
     const onTap = vi.fn(() => false);
-    const { overlay, view, detach } = harness(["one"], onTap, () => true);
+    const { overlay, view, detach } = harness(["one"], tapping(onTap), () => true);
     touch(overlay, "touchstart", { touches: [{ clientX: 12, clientY: 10 }] });
     touch(overlay, "touchend");
     expect(onTap).not.toHaveBeenCalled();
