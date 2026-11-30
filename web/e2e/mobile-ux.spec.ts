@@ -1548,6 +1548,33 @@ test("a tap on a row of a URL broken over the rows of a table cell opens the who
   await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/guides/installation/index.html");
 });
 
+// Claude Code は、右に4桁の余白を残して自分で折り返し、続きを字下げして出す。自分で打った依頼の文の URL には行き先
+// （OSC 8）を付けないので、画面の文字からつなぐ。
+test("a tap on the second row of a URL a program wrapped before its right margin opens the whole URL", async ({ page, installation }) => {
+  const url = `https://example.test/prompt/${"very-long-segment/".repeat(5)}end?prompt=1`;
+  // 今の幅で折り返した行。プログラムは、大きさを知るたびに描き直す。
+  let shown: string[] = [];
+  await mockTerminalSession(page, "", {
+    answer: (message) => {
+      const cols = Number(/"cols":(\d+)/u.exec(message)?.[1] ?? 0);
+      if (!message.startsWith('{"resize"') || cols === 0) return null;
+      const width = cols - 4;
+      let rest = `❯ ${url}`;
+      shown = [rest.slice(0, width)];
+      for (rest = rest.slice(width); rest !== ""; rest = rest.slice(width - 2)) shown.push(`  ${rest.slice(0, width - 2)}`);
+      return `${fullScreenPrograms[0]!.modes}\x1b[2J\x1b[H${shown.join("\r\n")}`;
+    },
+  });
+  await openMockedTerminal(page, installation);
+  const screen = page.getByRole("region", { name: "Terminal for Demo shell" });
+  await expect(screen).toContainText("prompt=1");
+  const second = await printedBounds(page, shown[1]!.trim());
+
+  await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
+
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", url);
+});
+
 // Claude Code は、出した URL に OSC 8 で宛先を付ける。続きの行に / や = が1つも無い URL は、画面の文字だけでは
 // 次の語と見分けられないが、宛先はプログラムが渡している。
 test("a tap on the second row of a URL a program linked with OSC 8 opens the whole URL", async ({ page, installation }) => {
