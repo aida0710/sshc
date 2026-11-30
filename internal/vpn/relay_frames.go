@@ -123,6 +123,21 @@ func (relay *framedRelay) CloseWrite() error {
 	return relay.writeFrame(nil)
 }
 
+// Close は、まだ送り終えたことを知らせていなければ知らせてから閉じる。相手が接続ごと閉じるのを読みかけの
+// Read で待つと、Windows の AF_UNIX では、閉じたことも届かないことがある（#982。相手が先に閉じて proxy が
+// 戻るとき、engine の中継は proxy からの終わりを待っている）。別の goroutine が書いている最中なら、知らせずに
+// 閉じる。書き終わるのを待つと、相手が読まなくなったときに閉じられない。
+func (relay *framedRelay) Close() error {
+	if relay.writing.TryLock() {
+		if !relay.finished {
+			relay.finished = true
+			_ = relay.writeFrame(nil)
+		}
+		relay.writing.Unlock()
+	}
+	return relay.Conn.Close()
+}
+
 // writeFrame は、長さと中身を 1 回の書き込みで送る。
 func (relay *framedRelay) writeFrame(chunk []byte) error {
 	frame := make([]byte, relayFrameHeaderBytes, relayFrameHeaderBytes+len(chunk))

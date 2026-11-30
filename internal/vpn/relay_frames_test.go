@@ -98,3 +98,17 @@ func TestAFramedRelayReadsTheEndWhenThePeerClosesTheConnection(t *testing.T) {
 		t.Fatalf("受け取ったもの = %q, %v", received, err)
 	}
 }
+
+// 閉じるときは、まだ知らせていなければ、送り終えたことを先に知らせる。相手は、接続ごと閉じるのを待たずに
+// 終わりを読める。
+func TestClosingAFramedRelayTellsThePeerThatSendingEndedFirst(t *testing.T) {
+	near, far := net.Pipe()
+	defer func() { _ = far.Close() }()
+	_ = far.SetDeadline(time.Now().Add(5 * time.Second))
+	go func() { _ = FramedRelay(near).Close() }()
+
+	header := make([]byte, relayFrameHeaderBytes)
+	if _, err := io.ReadFull(far, header); err != nil || binary.BigEndian.Uint32(header) != 0 {
+		t.Fatalf("閉じる前に届いたもの = %v, %v, want a frame of length 0", header, err)
+	}
+}
