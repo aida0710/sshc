@@ -201,18 +201,46 @@ func (s *Store) Recover(presented string) (Recovery, error) {
 	if recent, ok := s.rotations[presentedHash]; ok && now.Before(recent.until) {
 		return Recovery{Token: recent.token, Registration: s.identifiers.of(hashToken(recent.token))}, nil
 	}
-	if index := indexOf(live, presentedHash, retiredHashes); index >= 0 {
-		// 猶予を過ぎた退役 token の提示。正規のブラウザと複製の片方は既に新しい
-		// token で動いているので、これは複製された token である。登録ごと失効する。
-		stolen := s.identifiers.of(live[index].Hash)
-		stored.Registrations = append(live[:index:index], live[index+1:]...)
-		if err := s.write(stored); err != nil {
-			return Recovery{}, err
-		}
-		s.pruneRotations(stored.Registrations)
-		return Recovery{Stolen: stolen}, nil
+	stolen, err := s.removeCloned(stored, live, presentedHash)
+	return Recovery{Stolen: stolen}, err
+}
+
+// RevokeCloned は、bootstrap で入り直すブラウザが添えた token が、猶予を過ぎた退役 token なら、Recover と
+// 同じく複製とみなして登録を消し、その識別子を返す。そうでなければ何もせず空を返す。
+func (s *Store) RevokeCloned(presented string) (string, error) {
+	if !randomid.IsToken(presented) {
+		return "", nil
 	}
-	return Recovery{}, nil
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return "", err
+	}
+	presentedHash := hashToken(presented)
+	live := s.live(stored.Registrations)
+	s.pruneRotations(live)
+	if recent, ok := s.rotations[presentedHash]; ok && s.now().Before(recent.until) {
+		return "", nil
+	}
+	return s.removeCloned(stored, live, presentedHash)
+}
+
+// removeCloned は、presentedHash が退役 token なら、その登録を消して識別子を返す。猶予を過ぎた退役 token の
+// 提示は、正規のブラウザと複製の片方が既に新しい token で動いているので、複製された token である。
+// 登録ごと失効する。猶予のうちかは呼び出し側が先に確かめる。mutex を持って呼ぶ。
+func (s *Store) removeCloned(stored document, live []registration, presentedHash string) (string, error) {
+	index := indexOf(live, presentedHash, retiredHashes)
+	if index < 0 {
+		return "", nil
+	}
+	stolen := s.identifiers.of(live[index].Hash)
+	stored.Registrations = append(live[:index:index], live[index+1:]...)
+	if err := s.write(stored); err != nil {
+		return "", err
+	}
+	s.pruneRotations(stored.Registrations)
+	return stolen, nil
 }
 
 // Forget は、提示された token の登録を消し、その識別子を返す。サインアウトした

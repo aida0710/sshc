@@ -65,3 +65,15 @@ func (e Entrance) SignOut(sessionID, presented string) error {
 	e.Sessions.Revoke(sessionID)
 	return nil
 }
+
+// Register は、bootstrap で入ったブラウザを登録する。添えた token が複製されたもの（猶予を過ぎた退役 token）
+// なら、Recover と同じく、その登録から入ったセッションをすべて失効させてから、このブラウザを登録し直す。
+// bootstrap は一度きりのシークレットで本人と分かるので、断らずに新しい登録を発行する。
+func (e Entrance) Register(presented string) (string, bool, error) {
+	stolen, err := e.Registrations.RevokeCloned(presented)
+	if err != nil {
+		return "", false, err
+	}
+	e.Sessions.RevokeRegistration(stolen)
+	return e.Registrations.Register(presented)
+}
