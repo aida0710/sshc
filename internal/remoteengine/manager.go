@@ -114,6 +114,16 @@ func (m *Manager) Engines() ([]string, error) {
 	return m.options.Store.Engines()
 }
 
+// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。
+func (m *Manager) ScreenPresets() (map[string]string, error) {
+	return m.options.Store.ScreenPresets()
+}
+
+// ChooseScreenPreset は、alias の実行先で画面が読むプリセットを presetID にする。
+func (m *Manager) ChooseScreenPreset(alias, presetID string) error {
+	return m.options.Store.ChooseScreenPreset(alias, presetID)
+}
+
 // Connected は、alias の実行先へ、SSH の接続と接続先のエンジンの認証情報の両方を今持っているかを
 // 答える。持っていれば、取り次ぎは接続し直しも認証もせずに届く。接続はしない。
 func (m *Manager) Connected(alias string) bool {

@@ -65,3 +65,35 @@ func TestAddedEnginesAreKeptInOrderAndRemovedWithoutTouchingPorts(t *testing.T) 
 		t.Fatalf("port after removing the engine = %d, %v, %v", port, found, err)
 	}
 }
+
+func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t *testing.T) {
+	store := newStore(t)
+	if err := store.ChooseScreenPreset("r100", "phone"); !errors.Is(err, ErrNotAdded) {
+		t.Fatalf("choosing for an engine that was not added = %v, want ErrNotAdded", err)
+	}
+	for _, alias := range []string{"r100", "mirage"} {
+		if err := store.AddEngine(alias); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.ChooseScreenPreset("r100", "phone"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ChooseScreenPreset("r100", "not a preset id"); !errors.Is(err, ErrInvalidStore) {
+		t.Fatalf("an invalid preset id = %v, want ErrInvalidStore", err)
+	}
+	chosen, err := store.ScreenPresets()
+	if err != nil || len(chosen) != 1 || chosen["r100"] != "phone" {
+		t.Fatalf("screen presets = %v, %v", chosen, err)
+	}
+
+	if err := store.RemoveEngine("r100"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddEngine("r100"); err != nil {
+		t.Fatal(err)
+	}
+	if chosen, err := store.ScreenPresets(); err != nil || len(chosen) != 0 {
+		t.Fatalf("screen presets after removing the engine = %v, %v", chosen, err)
+	}
+}

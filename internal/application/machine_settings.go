@@ -13,6 +13,7 @@ import (
 	"sshc/internal/handoff"
 	"sshc/internal/storage"
 	"sshc/internal/strictjson"
+	"sshc/internal/validate"
 )
 
 // マシンごとの設定（名前・使うプリセット・ポート）。同期するが、そのマシンにだけ効く。
@@ -69,7 +70,7 @@ func validateMachineSettings(settings MachineSettings) error {
 	if utf8.RuneCountInString(settings.Name) > MaxMachineNameLength || strings.ContainsAny(settings.Name, "\r\n\x00") {
 		return fmt.Errorf("%w: name", ErrMachineSettings)
 	}
-	if settings.PresetID != "" && !presetIDPattern.MatchString(settings.PresetID) {
+	if settings.PresetID != "" && !validate.PresetID(settings.PresetID) {
 		return fmt.Errorf("%w: presetId", ErrMachineSettings)
 	}
 	// 形（絶対パスか ~/ か）はそのマシンの OS でしか決まらない。別のマシンの画面からも変えるので、ここでは

@@ -24,9 +24,11 @@ import (
 // fakeEngineDirectory は、実行先の一覧と、取り次ぎに渡された alias と接続先のパスを覚える。
 type fakeEngineDirectory struct {
 	fakeRemoteEngines
-	engines   []string
-	addErr    error
-	forwarded []string
+	engines []string
+	// screenPresets は、実行先ごとに画面が読むプリセットとして選んだものである。
+	screenPresets map[string]string
+	addErr        error
+	forwarded     []string
 	// mediaOnly は、音声か動画の答えだけを渡す形で取り次いだ操作である。
 	mediaOnly []string
 	// streamedFiles は、本文を流して取り次いだ操作である。
@@ -47,6 +49,19 @@ type fakeEngineDirectory struct {
 
 func (f *fakeEngineDirectory) Engines() ([]string, error)  { return f.engines, nil }
 func (f *fakeEngineDirectory) Connected(alias string) bool { return f.connected[alias] }
+func (f *fakeEngineDirectory) ScreenPresets() (map[string]string, error) {
+	return f.screenPresets, nil
+}
+func (f *fakeEngineDirectory) ChooseScreenPreset(alias, presetID string) error {
+	if !slices.Contains(f.engines, alias) {
+		return remoteengine.ErrNotAdded
+	}
+	if f.screenPresets == nil {
+		f.screenPresets = map[string]string{}
+	}
+	f.screenPresets[alias] = presetID
+	return nil
+}
 func (f *fakeEngineDirectory) DialRunTargetLoopback(context.Context, string, int) (net.Conn, error) {
 	return nil, remoteengine.ErrNotAdded
 }
@@ -146,6 +161,30 @@ func TestAnAddedEngineIsListedAndAnIncompatibleEngineNamesTheRemoteVersion(t *te
 	problem := decodeAs[api.Problem](t, recorder.Body.String())
 	if recorder.Code != http.StatusConflict || problem.Code != "remote_engine_incompatible" || problem.Detail == nil || *problem.Detail != "v0.51.0" {
 		t.Fatalf("incompatible = %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *testing.T) {
+	directory := &fakeEngineDirectory{engines: []string{"r100", "mirage"}}
+	engine := remoteEnginesEngine(directory)
+	json := map[string]string{"Content-Type": "application/json"}
+
+	recorder := send(t, engine, http.MethodPut, "/api/v1/engines/r100/screen-preset", `{"presetId":"phone"}`, json)
+	list := decodeAs[api.RemoteEngineList](t, recorder.Body.String())
+	if recorder.Code != http.StatusOK || list.Engines[0].ScreenPreset == nil || *list.Engines[0].ScreenPreset != "phone" || list.Engines[1].ScreenPreset != nil {
+		t.Fatalf("choose = %d %s", recorder.Code, recorder.Body.String())
+	}
+	if len(directory.forwarded) != 0 {
+		t.Fatalf("the choice was forwarded to the engine: %v", directory.forwarded)
+	}
+
+	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/r100/screen-preset", `{"presetId":"not a preset id"}`, json)
+	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusBadRequest || problem.Code != "invalid_request" {
+		t.Fatalf("an invalid preset id = %d %s", recorder.Code, recorder.Body.String())
+	}
+	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/pelican/screen-preset", `{"presetId":"phone"}`, json)
+	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusNotFound || problem.Code != "remote_engine_not_added" {
+		t.Fatalf("an engine that was not added = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 

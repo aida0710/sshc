@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"sshc/internal/validate"
 )
 
 // SettingsPreset はプリセット、つまり「スマホ」「PC」のように名前を付けて同期し、マシンごとに
@@ -145,10 +147,10 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 		(!notificationSounds[sound.Sound] || sound.Volume < 0 || sound.Volume > maxNotificationVolume) {
 		return fmt.Errorf("%w: notificationSound", ErrPresets)
 	}
-	if settings.ShortcutPreset != "" && !presetIDPattern.MatchString(settings.ShortcutPreset) {
+	if settings.ShortcutPreset != "" && !validate.PresetID(settings.ShortcutPreset) {
 		return fmt.Errorf("%w: shortcutPreset", ErrPresets)
 	}
-	if settings.KeyBarPreset != "" && !presetIDPattern.MatchString(settings.KeyBarPreset) {
+	if settings.KeyBarPreset != "" && !validate.PresetID(settings.KeyBarPreset) {
 		return fmt.Errorf("%w: keyBarPreset", ErrPresets)
 	}
 	return nil

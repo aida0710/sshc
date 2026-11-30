@@ -18,6 +18,9 @@ type RemoteEngineDirectory interface {
 	// RemoteEngineOpener は、CLI の sshc open <接続名> が使う。
 	RemoteEngineOpener
 	Engines() ([]string, error)
+	// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。
+	ScreenPresets() (map[string]string, error)
+	ChooseScreenPreset(alias, presetID string) error
 	// Connected は、alias の実行先へ今接続しているかを、接続を始めずに答える。
 	Connected(alias string) bool
 	AddEngine(ctx context.Context, alias string) error
@@ -67,6 +70,7 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	engine.GET("/api/v1/engines", handlers.List)
 	engine.POST("/api/v1/engines", handlers.Add)
 	engine.DELETE("/api/v1/engines/:alias", handlers.Remove)
+	engine.PUT("/api/v1/engines/:alias/screen-preset", handlers.ChooseScreenPreset)
 	engine.GET("/api/v1/engines/:alias/status", handlers.Status)
 	engine.POST("/api/v1/engines/:alias/control", handlers.Control)
 	engine.GET("/api/v1/engines/:alias/control/log", handlers.ActionLog)
@@ -114,9 +118,17 @@ func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 	if err != nil {
 		return api.RemoteEngineList{}, err
 	}
+	screenPresets, err := h.Engines.ScreenPresets()
+	if err != nil {
+		return api.RemoteEngineList{}, err
+	}
 	engines := make([]api.RemoteEngine, 0, len(aliases))
 	for _, alias := range aliases {
-		engines = append(engines, api.RemoteEngine{Alias: alias, Connected: h.Engines.Connected(alias)})
+		listed := api.RemoteEngine{Alias: alias, Connected: h.Engines.Connected(alias)}
+		if presetID, chosen := screenPresets[alias]; chosen {
+			listed.ScreenPreset = &presetID
+		}
+		engines = append(engines, listed)
 	}
 	return api.RemoteEngineList{Engines: engines}, nil
 }
@@ -162,6 +174,26 @@ func (h RemoteEngineHandlers) Remove(c *echo.Context) error {
 		return remoteEngineProblem(c, err)
 	}
 	h.forwards.keepOnly(alias, nil)
+	list, err := h.engineList()
+	if err != nil {
+		return remoteEngineProblem(c, err)
+	}
+	return c.JSON(http.StatusOK, list)
+}
+
+// ChooseScreenPreset は、alias の実行先で、このマシンの画面が読むプリセットを選ぶ。接続先には何も送らない。
+func (h RemoteEngineHandlers) ChooseScreenPreset(c *echo.Context) error {
+	alias, ok := aliasParam(c)
+	if !ok {
+		return problem(c, http.StatusBadRequest, "unsafe_alias")
+	}
+	var request api.ChooseRemoteEngineScreenPresetRequest
+	if err := decodeJSON(c, &request); err != nil || !validate.PresetID(request.PresetId) {
+		return problem(c, http.StatusBadRequest, "invalid_request")
+	}
+	if err := h.Engines.ChooseScreenPreset(alias, request.PresetId); err != nil {
+		return remoteEngineProblem(c, err)
+	}
 	list, err := h.engineList()
 	if err != nil {
 		return remoteEngineProblem(c, err)

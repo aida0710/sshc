@@ -37,17 +37,25 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   await page.route("**/api/v1/health", async (route) => {
     await route.fulfill({ json: { status: "ok", version: localVersion } });
   });
+  // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
+  let screenPreset: string | undefined;
+  const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
   await page.route("**/api/v1/engines", async (route) => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ alias: "bastion" });
       added = true;
       await route.fulfill({ status: 201, json: { alias: "bastion", connected: true } });
     } else {
-      await route.fulfill({ json: { engines: added ? [{ alias: "bastion", connected: true }] : [] } });
+      await route.fulfill({ json: { engines: added ? [bastion()] : [] } });
     }
   });
   await page.route("**/api/v1/engines/bastion/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/screen-preset")) {
+      screenPreset = route.request().postDataJSON().presetId;
+      await route.fulfill({ json: { engines: [bastion()] } });
+      return;
+    }
     if (path.endsWith("/control")) {
       actions.push(route.request().postDataJSON());
       await route.fulfill({ status: 202, json: { generation: 1 } });
@@ -659,7 +667,9 @@ test("draws a remote session with the preset chosen for this screen, and leaves 
   await page.getByRole("menuitem", { name: "New preset" }).click();
   await page.getByLabel("Preset name").fill("Phone");
   await page.getByRole("dialog").getByRole("button", { name: "New preset" }).click();
-  await expect(picker.getByLabel("Preset to edit")).toHaveValue(/.+/);
+  // 名前を付けるダイアログが閉じ、作ったプリセットの設定に描き替わってから選ぶ。
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(picker.getByLabel("Preset to edit").locator("option:checked")).toHaveText("Phone");
   await page.getByRole("radio", { name: "Light", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   // 作っただけでは、画面は bastion が使うプリセットのままである。

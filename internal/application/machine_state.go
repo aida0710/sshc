@@ -45,7 +45,6 @@ var interfaceStateKeys = map[string]bool{
 	"sftpQueueView":                true,
 	"collapsedTerminalWorkspaces":  true,
 	"showHiddenTerminalWorkspaces": true,
-	"remoteSessionPresets":         true,
 }
 
 var ErrMachineState = errors.New("machine state is invalid")
