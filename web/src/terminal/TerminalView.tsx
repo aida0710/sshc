@@ -436,16 +436,19 @@ export function TerminalView({
     if (!touchTerminal || container === null || view === null) return;
     const releaseImeKeys = attachImeKeys({ container, textarea: view.textarea ?? container });
     const detachOverlay = attachSelectionOverlay(container, view, {
-      onTap: (point) => {
+      // 押した字のリンクと、打っている行のマスは、指が触れたときの画面で決める（selectionOverlay の tapAt）。
+      tapAt: (point) => {
         const link = linkAtPoint(view, point, live.current.allowWindowsPaths);
-        if (link !== null) {
-          selectLinkAt(link, point);
-          return true;
-        }
-        // 打っている行を押すと、カーソルもそこへ動く。その場所で打てるよう、キーボードも上げる。
-        const cell = cellAtPoint(view, point);
-        if (cell !== null) assembled.current?.moveCursorTo(cell);
-        return false;
+        const cell = link === null ? cellAtPoint(view, point) : null;
+        return () => {
+          if (link !== null) {
+            selectLinkAt(link, point);
+            return true;
+          }
+          // 打っている行を押すと、カーソルもそこへ動く。その場所で打てるよう、キーボードも上げる。
+          if (cell !== null) assembled.current?.moveCursorTo(cell);
+          return false;
+        };
       },
       // スマホは入力欄に打つ。日本語は、送る前にそこで変換する。キーバーの Ctrl や Alt を付けて打つキーは、
       // ターミナルが受け取る（下の holdModifier）。

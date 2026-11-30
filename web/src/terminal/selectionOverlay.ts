@@ -24,16 +24,18 @@ export function selectionHeldIn(node: HTMLElement): boolean {
 // Focusable is what a tap types into: the terminal, or the phone's text box under it.
 export type Focusable = { focus(): void; blur(): void };
 
-// onTap returns true when it handled the tap (for example by opening a link),
-// so the tap does not also focus the terminal and raise the keyboard.
+// tapAt は、指が触れたときの画面で、タップだったときにすることを決めて返す。返した関数は、指を離してタップだったと
+// 分かったときに呼び、リンクを開いたなど自分で扱ったら true を返す（そのタップでは、ターミナルにフォーカスしてキーボードを
+// 上げない）。全画面のプログラムが答えを書いている最中は、指を離すまでのあいだにも行が動く。離したときの画面で
+// 探すと、押した字とは別の行の字になる。
 // typingTarget is where a tap types, the terminal unless it says otherwise.
 // stoppedScrolling は、指が、払ったあとの惰性で動いていた行に触れて止めたかである。止めるために触れた指は、タップ
 // として扱わない。扱うと、スクロールを止めるたびにキーボードが上がり、打っている行ならカーソルも動く。
 export function attachSelectionOverlay(
   container: HTMLElement,
   view: OverlayTerminal,
-  { onTap, typingTarget, stoppedScrolling }: {
-    onTap?: ((point: ScreenPoint) => boolean) | undefined;
+  { tapAt, typingTarget, stoppedScrolling }: {
+    tapAt?: ((point: ScreenPoint) => () => boolean) | undefined;
     typingTarget?: (() => Focusable) | undefined;
     stoppedScrolling?: (() => boolean) | undefined;
   } = {},
@@ -93,6 +95,8 @@ export function attachSelectionOverlay(
   let dragged = false;
   let touching = false;
   let beganWithSelection = false;
+  // tapAction は、今の指がタップだったときにすること（tapAt が指の触れたときに決めたもの）である。
+  let tapAction: (() => boolean) | null = null;
   const began = (event: TouchEvent) => {
     const finger = event.touches[0];
     touching = event.touches.length === 1 && finger !== undefined;
@@ -101,6 +105,7 @@ export function attachSelectionOverlay(
     touchedY = finger?.clientY ?? 0;
     dragged = false;
     beganWithSelection = selectionHeldIn(overlay);
+    tapAction = touching ? (tapAt?.({ clientX: touchedX, clientY: touchedY }) ?? null) : null;
   };
   const markDraggedIfMoved = (finger: Pick<Touch, "clientX" | "clientY"> | undefined) => {
     if (finger !== undefined && Math.hypot((finger.clientX ?? 0) - touchedX, finger.clientY - touchedY) > tapSlopPixels) dragged = true;
@@ -122,7 +127,7 @@ export function attachSelectionOverlay(
       paint();
       return;
     }
-    if (onTap?.({ clientX: touchedX, clientY: touchedY }) === true) return;
+    if (tapAction?.() === true) return;
     // Android may keep the textarea focused after Back hides the IME. Refocus
     // only after a deliberate tap so that tapping can reopen that keyboard.
     const target = typingTarget?.() ?? view;

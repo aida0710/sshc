@@ -234,9 +234,11 @@ test("the folder menu holds what is done to the folder, and the order is chosen 
 // mockTerminalSession は、output を出す1つのシェルを模し、ページが送ったものを返す。redraw は、ページがターミナルの
 // 大きさを変えるたびに送り直す画面で、全画面のプログラムがそのとき描き直すのを模す。answer は、ページが送ったものへの
 // プログラムの答え（答えないときは null）である。
-async function mockTerminalSession(page: Page, output: string, { redraw = "", answer }: {
+async function mockTerminalSession(page: Page, output: string, { redraw = "", answer, opened }: {
   redraw?: string;
   answer?: (message: string) => string | null;
+  // opened は、つながったときに、プログラムがあとから出す出力を送る関数を受け取る。
+  opened?: (send: (output: string) => void) => void;
 } = {}): Promise<string[]> {
   const messages: string[] = [];
   await page.route("**/api/v1/terminal/sessions**", (route) => {
@@ -247,6 +249,7 @@ async function mockTerminalSession(page: Page, output: string, { redraw = "", an
   });
   await page.routeWebSocket("**/terminal/stream?**", (socket) => {
     socket.send(Buffer.from(output + redraw));
+    opened?.((later) => socket.send(Buffer.from(later)));
     socket.onMessage((data) => {
       const message = typeof data === "string" ? data : data.toString("utf8");
       messages.push(message);
@@ -1850,6 +1853,35 @@ test("a touch that stops a flick coasting through a full-screen program's text r
 
   expect(await flickDownThen(page, { kind: "touch" })).toBe(true);
   await expect(textBox).not.toBeFocused();
+});
+
+// Claude Code が答えを書いている最中は、指を離すまでのあいだにも行が上へ動く。開くのは、指が触れたときに押した字の
+// リンクで、離したときにそこへ来た別の行のリンクではない。
+test("a tap on a link while the program moves its rows opens the link the finger landed on", async ({ page, installation }) => {
+  // プログラムは、大きさを知るたびに今の画面を描き直す。top は、画面の一番上に出ている行である。
+  let top = 0;
+  const screenFrom = (first: number) => `\x1b[H\x1b[2J${["https://example.test/first", "https://example.test/second", "https://example.test/third"].slice(first).join("\r\n")}`;
+  let send: (output: string) => void = () => {};
+  await mockTerminalSession(page, "", {
+    answer: (message) => (message.startsWith('{"resize"') ? `${fullScreenPrograms[0]!.modes}${screenFrom(top)}` : null),
+    opened: (later) => { send = later; },
+  });
+  await openMockedTerminal(page, installation);
+  const screen = page.getByRole("region", { name: "Terminal for Demo shell" });
+  await expect(screen).toContainText("first");
+  let first: { x: number; y: number; width: number; height: number } | null = null;
+  await expect.poll(async () => (first = await drawnSpan(page, "example.test/first").last().boundingBox())).not.toBeNull();
+  const finger = { x: first!.x + first!.width / 2, y: first!.y + first!.height / 2 };
+
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
+  top = 1;
+  send(screenFrom(top));
+  await expect(drawnSpan(page, "example.test/first")).toHaveCount(0);
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await client.detach();
+
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/first");
 });
 
 // 全画面のプログラムが文の端まで来ていると、払った惰性がホイールを送り続けても、行は動かない。止まって見える行を
