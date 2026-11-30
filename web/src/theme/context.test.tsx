@@ -63,6 +63,23 @@ describe("ThemeProvider", () => {
     expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("dark");
   });
 
+  // このマシンのプリセットがテーマを選んでいないとき、リモートセッションへ行って戻っても、行く前のテーマで描く。
+  it("draws an engine whose preset chooses none with the theme it had before another engine was shown", () => {
+    window.localStorage.setItem(localStorageKeys.theme, "light");
+    render(<ThemeProvider><Probe /></ThemeProvider>);
+    const thisMachine = settingsDocument();
+    const remote = settingsDocument({ machineId: "ffffffffffffffffffffffffffffffff", presets: [{ id: "default", appearance: { theme: "dark" } }] });
+    act(() => resetSettingsForTests(thisMachine));
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
+
+    act(() => resetSettingsForTests(remote));
+    expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
+    act(() => resetSettingsForTests(thisMachine));
+
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
+    expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("light");
+  });
+
   it("switches to the theme of the preset in use, and copies it", () => {
     window.localStorage.setItem(localStorageKeys.theme, "light");
     render(<ThemeProvider><Probe /></ThemeProvider>);

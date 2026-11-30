@@ -32,18 +32,25 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
   const synced = isTheme(chosen) ? chosen : null;
 
   // drawnFor は、テーマを写した設定のエンジン（machineId）。リモートセッションを替えた先の設定がテーマを選んで
-  // いなければ、前のエンジンのテーマを残さず、既定のテーマで描く。
+  // いなければ、前のエンジンのテーマを残さず、そのエンジンを前に描いたときのテーマ（themesDrawn）で描く。初めて描く
+  // エンジンは既定のテーマで描く。このマシンがテーマを選んでいないとき、リモートセッションへ行って戻ると別のテーマに
+  // なるのを避ける。
   const machineId = settingsDocument?.machineId ?? null;
   const drawnFor = useRef<string | null>(null);
+  const themesDrawn = useRef(new Map<string, Theme>());
   useEffect(() => {
     if (initial !== undefined || machineId === null) return;
     const anotherEngine = drawnFor.current !== null && drawnFor.current !== machineId;
     drawnFor.current = machineId;
-    const next = synced ?? (anotherEngine ? defaultTheme : null);
+    const next = synced ?? (anotherEngine ? themesDrawn.current.get(machineId) ?? defaultTheme : null);
     if (next === null) return;
     setThemeState(next);
     copyTheme(next);
   }, [initial, machineId, synced]);
+  // 上の effect が次のテーマを決めたあとの描画で、そのエンジンのテーマとして覚える。
+  useEffect(() => {
+    if (drawnFor.current !== null) themesDrawn.current.set(drawnFor.current, theme);
+  }, [theme, machineId]);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
