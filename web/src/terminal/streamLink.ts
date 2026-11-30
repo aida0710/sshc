@@ -70,7 +70,9 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
   // attached, so nothing typed in between is dropped, and is closed then.
   let replacing: TerminalStream | null = null;
   // typedBeforeAttach は、最初のストリームが付くまでに打たれたものを、打った順に持つ。ターミナルを開いてすぐ打つと、
-  // チケットが届く前に字が届き、送る先がまだ無い。最初のストリームが付いたら null にし、そのあとは持たない。
+  // チケットが届く前に字が届き、送る先がまだ無い。持つのは最初に付けに行っているあいだだけで、付いたときも
+  // 付けられなかったときも null にする。つなげずに待つあいだに打ったものを、何秒もあとに付いたシェルへ送ると、
+  // 古い打鍵がコマンドとして走る。
   let typedBeforeAttach: ((target: TerminalStream) => void)[] | null = [];
   let closed = false;
   let stopped = false;
@@ -167,6 +169,7 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
       })
       .catch((error: unknown) => {
         if (request !== attachRequests) return;
+        typedBeforeAttach = null;
         // The stream being replaced could not be attached afresh, so it most likely leads nowhere.
         releaseReplaced();
         if (halted()) return;

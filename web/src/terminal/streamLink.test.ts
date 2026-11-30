@@ -350,6 +350,17 @@ describe("createStreamLink", () => {
     expect(vi.mocked(attached.sendBinary).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(attached.send).mock.invocationCallOrder[1]!);
   });
 
+  // つなげずに待つあいだに打ったものを、何秒もあとに付いたシェルへ送ると、古い打鍵がコマンドとして走る。
+  it("drops what was typed before the first stream when that first attach fails", async () => {
+    const tickets = [Promise.reject(new Error("offline")), Promise.resolve({ streamTicket: "second" })];
+    const { controller } = startLink(() => tickets.shift()!);
+
+    controller.send("rm -rf build\r");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(streams[0]!.stream.send).not.toHaveBeenCalled();
+  });
+
   it("sends what is typed straight to the attached stream", async () => {
     const { controller } = startLink();
     await vi.advanceTimersByTimeAsync(0);
