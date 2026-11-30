@@ -1,6 +1,7 @@
 package sftp
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -114,5 +115,48 @@ func TestReadDirStopsAtTheByteLimitWhenTheServerSendsLongNames(t *testing.T) {
 	// 名前だけで上限に届く項目数に、送り手が先に出した分の余裕を足した数で止まる。
 	if limit := maxDirectoryListingBytes/nameBytes + 8; listed > limit {
 		t.Fatalf("server listed %d long names before the byte limit stopped the listing, want at most %d", listed, limit)
+	}
+}
+
+// sftpString は、SFTP の長さ付きの文字列の欄である。
+func sftpString(value string) []byte {
+	return append(binary.BigEndian.AppendUint32(nil, uint32(len(value))), value...)
+}
+
+// requestFrame は、pkg/sftp が送る形（長さの欄、種類、要求ID、本文）の要求である。
+func requestFrame(packetType byte, requestID uint32, body ...[]byte) []byte {
+	payload := binary.BigEndian.AppendUint32([]byte{packetType}, requestID)
+	for _, part := range body {
+		payload = append(payload, part...)
+	}
+	return append(binary.BigEndian.AppendUint32(nil, uint32(len(payload))), payload...)
+}
+
+// responsePacket は、長さの欄を除いたサーバーの応答である。
+func responsePacket(packetType byte, requestID uint32, body ...[]byte) []byte {
+	packet := binary.BigEndian.AppendUint32([]byte{packetType}, requestID)
+	for _, part := range body {
+		packet = append(packet, part...)
+	}
+	return packet
+}
+
+func TestClosingAFileWithTheSameHandleDoesNotLiftTheLimitOfAFolderStillBeingListed(t *testing.T) {
+	limit := newDirectoryListingLimit()
+	// ハンドルの文字列はサーバーが決める。開いたフォルダとファイルに、同じ "h" を返せる。
+	limit.observeRequest(requestFrame(sftpOpendirPacket, 1, sftpString("/large")))
+	limit.observeResponse(responsePacket(sftpHandlePacket, 1, sftpString("h")))
+	limit.observeRequest(requestFrame(sftpOpenPacket, 2, sftpString("/other"), make([]byte, 8)))
+	limit.observeResponse(responsePacket(sftpHandlePacket, 2, sftpString("h")))
+
+	limit.observeRequest(requestFrame(sftpReaddirPacket, 3, sftpString("h")))
+	if status := limit.observeResponse(responsePacket(sftpNamesPacket, 3, binary.BigEndian.AppendUint32(nil, maxDirectoryEntries))); status != nil {
+		t.Fatal("the listing was stopped before it went past the entry limit")
+	}
+	limit.observeRequest(requestFrame(sftpClosePacket, 4, sftpString("h")))
+
+	limit.observeRequest(requestFrame(sftpReaddirPacket, 5, sftpString("h")))
+	if status := limit.observeResponse(responsePacket(sftpNamesPacket, 5, binary.BigEndian.AppendUint32(nil, 1))); status == nil {
+		t.Fatal("the listing went past the entry limit after a file with the same handle was closed")
 	}
 }
