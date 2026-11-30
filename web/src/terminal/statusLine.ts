@@ -27,6 +27,10 @@ const stringEnds = /[\u0007\u0018\u001a\u001b]/g;
 
 const hostWritableStatusLine = 2;
 const statusLineDisplay = 1;
+// 書き込みの終わりで切れた制御シーケンスを、続きが来るまで溜めておく長さの上限。ステータスラインの命令は
+// 数文字で、xterm.js も CSI の引数を 32 個までしか読まない。これより長いものは命令ではないので、溜めずに
+// 画面へ渡して xterm.js に任せる。溜め続けると、溜めた分を書き込みのたびに頭から読み直すことになる。
+const maxHeldSequenceLength = 1024;
 
 // createStatusLineRouter hands the output to the screen or the status line. It
 // takes the place of the terminal for createTerminalOutput: a write callback
@@ -172,7 +176,8 @@ export function createStatusLineRouter(options: StatusLineRouterOptions): Writer
         index += 1;
       }
       if (state === "escape" || state === "csi") {
-        held = text.slice(sequenceStart);
+        // 上限より長いものは溜めずに画面へ渡す。続きは画面の xterm.js が同じシーケンスとして読む。
+        if (text.length - sequenceStart <= maxHeldSequenceLength) held = text.slice(sequenceStart);
         state = "ground";
       }
       send(text.length - held.length, true);
