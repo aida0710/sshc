@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { presetInUse, updatePresetInUse, useSettings } from "../settings/settingsStore";
+import { updateScreenPreset, useScreenPreset } from "../settings/screenPreset";
+import { useSettings } from "../settings/settingsStore";
 import { applyTheme, copyTheme, defaultTheme, detectTheme, isTheme, resolveTheme, schemeOf, type ColorScheme, type ColorTheme, type Theme } from "./theme";
 
 type ThemeState = {
@@ -19,15 +20,15 @@ function systemPrefersDark(): boolean {
   return window.matchMedia(darkQuery).matches;
 }
 
-// ThemeProvider draws with the copied theme until the synced settings arrive, then with the theme of the
-// preset this machine uses. While the preset chooses none, the theme on screen stays, so one picked before
-// unlocking, or kept in this browser before settings were synced, is not replaced by the default. A test that
-// passes initial keeps that theme.
+// ThemeProvider は、同期した設定が届くまでは写しておいたテーマで描き、届いたあとは画面が読むプリセット
+// （screenPreset.ts）のテーマで描く。プリセットがテーマを選んでいないあいだは、画面に出ているテーマを残す。
+// ロックを解除する前に選んだテーマや、設定を同期する前にこのブラウザに残したテーマを、既定で置き換えないため
+// である。テストが initial を渡したときは、そのテーマのままにする。
 export function ThemeProvider({ children, initial }: { children: ReactNode; initial?: Theme }) {
   const [theme, setThemeState] = useState<Theme>(() => initial ?? detectTheme());
   const [prefersDark, setPrefersDark] = useState<boolean>(() => systemPrefersDark());
   const settingsDocument = useSettings().document;
-  const chosen = presetInUse(settingsDocument).appearance?.theme;
+  const chosen = useScreenPreset().appearance?.theme;
   const synced = isTheme(chosen) ? chosen : null;
 
   // drawnFor は、テーマを写した設定のエンジン（machineId）。リモートセッションを替えた先の設定がテーマを選んで
@@ -65,7 +66,7 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
     setThemeState(next);
     copyTheme(next);
     // A refused save leaves the theme on screen; the next read of the settings puts the synced one back.
-    void updatePresetInUse((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } })).catch(() => undefined);
+    void updateScreenPreset((preset) => ({ ...preset, appearance: { ...preset.appearance, theme: next } })).catch(() => undefined);
   }, []);
 
   const value = useMemo<ThemeState>(

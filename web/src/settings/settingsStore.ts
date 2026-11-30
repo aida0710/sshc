@@ -83,6 +83,11 @@ export function useShownRunTarget(): string | null {
   return useSyncExternalStore(subscribeShownSwitch, () => shownRunTarget);
 }
 
+// currentShownRunTarget は、画面が描いているエンジン（null はこのマシン）である。React の外で読む。
+export function currentShownRunTarget(): string | null {
+  return shownRunTarget;
+}
+
 // showSettingsOf は、画面が描く設定を、runTarget のエンジンのもの（null はこのマシン）にする。読むのは
 // useSettingsSync が行う。書きかけの変更は、始めたときのエンジンへ送る。
 function showSettingsOf(runTarget: string | null): void {
@@ -163,11 +168,6 @@ export function updatePreset(id: string, change: (preset: SettingsPreset) => Set
     path: `/settings/presets/${encodeURIComponent(id)}`,
     body: (base, preset) => ({ base, preset }),
   }, change);
-}
-
-// updatePresetInUse changes the settings of the preset this machine uses.
-export function updatePresetInUse(change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return updatePreset(presetInUse(currentSettings()).id, change);
 }
 
 // updatePresets replaces the list of presets: adding, renaming, removing or reordering them.

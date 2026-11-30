@@ -6,6 +6,7 @@ import type { Metadata } from "../api/config";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import { usePolling } from "../ui/usePolling";
 import { presetInterfaceOf, updatePresetInterface, type InterfaceChange } from "./presetInterface";
+import { useScreenPreset } from "./screenPreset";
 import { currentSettings, useSettings, type InterfaceSettings, type SettingsDocument } from "./settingsStore";
 
 // A preset library is a list of named presets synced in the metadata (the shortcut presets, the key bar
@@ -133,13 +134,15 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
     usePresets(settingsPresetId, document) {
       const library = useSyncExternalStore(subscribe, snapshot);
       const saved = useSettings().document;
-      const chosen = chosenId(document === undefined ? saved : document, settingsPresetId);
+      const screen = useScreenPreset();
+      const chosen = chosenId(document === undefined ? saved : document, settingsPresetId ?? screen.id);
       return { ...library, selected: chosenIn(library.presets, chosen) === undefined ? defaultPresetId : chosen };
     },
     useChosen(settingsPresetId, document) {
       const library = useSyncExternalStore(subscribe, snapshot);
       const saved = useSettings().document;
-      return chosenIn(library.presets, chosenId(document === undefined ? saved : document, settingsPresetId));
+      const screen = useScreenPreset();
+      return chosenIn(library.presets, chosenId(document === undefined ? saved : document, settingsPresetId ?? screen.id));
     },
     currentChosen: () => chosenIn(state.presets, chosenId(currentSettings())),
     update,

@@ -18,7 +18,8 @@ import { TerminalSettingsSection } from "./TerminalSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
 import { settingsPageMeta, type SettingsGroup, type SettingsPage } from "./settingsRoute";
-import { standardPresetId, useSettings } from "./settingsStore";
+import { useScreenPreset } from "./screenPreset";
+import { useSettings } from "./settingsStore";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -107,13 +108,13 @@ function SettingsPages({
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
   const settingsDocument = useSettings().document;
-  // chosenPreset is the preset someone picked to edit; until then the preset pages edit the one this machine
-  // uses. A preset deleted elsewhere falls back the same way.
+  // chosenPreset は、編集するために選んだプリセット。選ぶまでは、画面が読むプリセット（screenPreset.ts。この
+  // マシンのもの、リモートセッションではその接続先に選んだもの）を編集する。ほかで消されたプリセットも同じ扱い。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
-  const presetInUse = settingsDocument?.presetInUse ?? standardPresetId;
+  const presetOnScreen = useScreenPreset().id;
   const editingPreset = chosenPreset !== null && settingsDocument?.presets.some((preset) => preset.id === chosenPreset)
     ? chosenPreset
-    : presetInUse;
+    : presetOnScreen;
   const all = page === "All";
   const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;

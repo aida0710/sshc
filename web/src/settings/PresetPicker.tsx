@@ -4,10 +4,10 @@ import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
-import { Button, Notice } from "../ui/surface";
-import { Tag } from "../ui/Tag";
+import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { useSettingsDraft } from "./settingsDraftContext";
+import { PresetEngineSettingsNote, PresetUseStatus } from "./PresetUseStatus";
 import { standardPresetId, updateMachine, updatePresets, useSettings, type SettingsPreset } from "./settingsStore";
 
 // The limits the engine keeps to (application.MaxPresets and MaxPresetNameLength).
@@ -90,9 +90,9 @@ export function PresetPicker({ editing, onEdit, layout }: {
       {presets.map((preset) => <option key={preset.id} value={preset.id}>{presetName(preset, t("settings.presetStandard"))}</option>)}
     </select>
   );
-  const status = edited.id === inUse
-    ? <Tag tone="accent" truncate>{t("settings.presetInUse")}</Tag>
-    : <Button small disabled={blocked} title={blockedReason} onClick={useHere}>{t("settings.presetUseHere")}</Button>;
+  const status = <PresetUseStatus edited={edited} inUse={inUse} blocked={blocked} blockedReason={blockedReason}
+    onUseOnEngine={useHere} onFailure={() => setFailure(t("settings.presetSaveFailed"))} />;
+  const inUseName = presetName(presets.find((preset) => preset.id === inUse) ?? { id: standardPresetId }, t("settings.presetStandard"));
   const menu = <ActionMenu label={t("settings.presetActions", { name: editedName })} items={actions}
     triggerSize="compact" />;
 
@@ -102,11 +102,12 @@ export function PresetPicker({ editing, onEdit, layout }: {
       : "mt-3 flex flex-col gap-2 rounded-inset border border-hairline bg-surface-subtle px-3 py-2.5"}>
       <span className="px-0.5 text-xs text-ink-faint">{t("settings.presetToEdit")}</span>
       {layout === "list" ? select : <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>}
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {status}
         <span className="grow" />
         {layout === "list" ? menu : null}
       </div>
+      <PresetEngineSettingsNote edited={edited} inUse={inUse} inUseName={inUseName} />
       {failure === "" || naming !== null ? null : <Notice tone="danger" compact>{failure}</Notice>}
       {naming === null ? null : (
         <InputDialog

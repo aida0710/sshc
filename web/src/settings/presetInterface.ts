@@ -1,13 +1,16 @@
-import { currentSettings, presetInUse, updatePreset, useSettings, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
+import { currentScreenPreset, screenPresetOf, useScreenPreset } from "./screenPreset";
+import { currentShownRunTarget, currentThisMachineSettings, updatePreset, useSettings, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
 
-// The screen's own settings in a preset (InterfaceSettings): how terminals take touch, the notification sound,
-// keeping the screen on and the shortcut preset. The engine never reads them. Where no preset id is given, they
-// are those of the preset this machine uses. The column widths and the Home view are kept in the browser
-// (browserStorageKeys.ts).
+// プリセットのうち、画面だけが読む設定（InterfaceSettings）。ターミナルがタッチをどう扱うか、通知音、画面を
+// 消さないか、ショートカットのプリセットなどで、sshc エンジンは読まない。欄の幅と Home の表示形式はブラウザに
+// 置く（browserStorageKeys.ts）。プリセットの id を渡さないときは、画面が読むプリセット（screenPreset.ts）の
+// ものを読み書きする。
 
-// presetOf is the preset presetId names, or the one this machine uses when presetId is left out.
+// presetOf は presetId のプリセット。presetId が無ければ、画面が読むプリセット。
 function presetOf(document: SettingsDocument | null, presetId?: string): SettingsPreset | undefined {
-  return presetId === undefined ? presetInUse(document) : document?.presets.find((preset) => preset.id === presetId);
+  return presetId === undefined
+    ? screenPresetOf({ shown: document, runTarget: currentShownRunTarget(), thisMachine: currentThisMachineSettings() })
+    : document?.presets.find((preset) => preset.id === presetId);
 }
 
 export function presetInterfaceOf(document: SettingsDocument | null, presetId?: string): InterfaceSettings {
@@ -15,7 +18,8 @@ export function presetInterfaceOf(document: SettingsDocument | null, presetId?: 
 }
 
 export function usePresetInterface(presetId?: string): InterfaceSettings {
-  return presetInterfaceOf(useSettings().document, presetId);
+  const screen = useScreenPreset();
+  return presetInterfaceOf(useSettings().document, presetId ?? screen.id);
 }
 
 // InterfaceChange is the screen's settings after a change; undefined removes a setting.
@@ -34,5 +38,5 @@ export function withInterface(preset: SettingsPreset, change: (settings: Interfa
 // updatePresetInterface changes the screen's settings of a preset and saves them at once, for the controls outside
 // the settings pages (a terminal's "…").
 export function updatePresetInterface(change: (settings: InterfaceSettings) => InterfaceChange, presetId?: string): Promise<void> {
-  return updatePreset(presetId ?? presetInUse(currentSettings()).id, (preset) => withInterface(preset, change));
+  return updatePreset(presetId ?? currentScreenPreset().id, (preset) => withInterface(preset, change));
 }

@@ -647,6 +647,32 @@ test("frames the window in the accent colour, or in the colour chosen in the cho
   expect(remote.screenWrites).toContain("/settings/presets/default");
 });
 
+// リモートセッションでは、画面だけが読む設定（ここではテーマ）を、このマシンが接続先に選んだプリセットから読む。
+// 接続先が自分で使うプリセットは変えない。
+test("draws a remote session with the preset chosen for this screen, and leaves the engine's own preset as it is", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  await chooseBastion(page);
+  await page.goto(new URL("/settings/appearance", page.url()).toString());
+  const picker = page.locator("[data-preset-picker]").first();
+  await picker.getByRole("button", { name: "Actions for Standard" }).click();
+  await page.getByRole("menuitem", { name: "New preset" }).click();
+  await page.getByLabel("Preset name").fill("Phone");
+  await page.getByRole("dialog").getByRole("button", { name: "New preset" }).click();
+  await expect(picker.getByLabel("Preset to edit")).toHaveValue(/.+/);
+  await page.getByRole("radio", { name: "Light", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // 作っただけでは、画面は bastion が使うプリセットのままである。
+  await expect(picker.getByRole("button", { name: "Use on bastion" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+
+  await picker.getByRole("button", { name: "Use on this screen" }).click();
+  await expect(picker.getByText("In use on this screen")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(picker.getByRole("button", { name: "Use on bastion" })).toBeVisible();
+  await expect(picker).toContainText("follow the preset bastion uses");
+});
+
 test("keeps this machine's terminal as it was while a remote session engine is shown", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);

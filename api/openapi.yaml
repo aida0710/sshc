@@ -7536,6 +7536,10 @@ components:
         sftpQueueView: { type: string, maxLength: 65536 }
         collapsedTerminalWorkspaces: { type: string, maxLength: 65536 }
         showHiddenTerminalWorkspaces: { type: string, maxLength: 65536 }
+        # リモートセッションで、画面だけが読む設定（見た目、ターミナルの表示と操作、タッチ操作など）を読む
+        # プリセット。接続名から、その接続先のプリセットの id を引く JSON。選んでいない接続先は、接続先が
+        # 使うプリセットを読む。
+        remoteSessionPresets: { type: string, maxLength: 65536 }
     # 1台のマシンの今の状態。同期するが、そのマシンのエンジンだけが書く。
     MachineState:
       type: object
