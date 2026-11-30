@@ -68,7 +68,7 @@ func (h Handlers) Bootstrap(c *echo.Context) error {
 
 	response := api.BootstrapResponse{CsrfToken: credentials.CSRFToken}
 	if h.BrowserAuth != nil {
-		browserToken, issued, registerErr := h.BrowserAuth.Register(c.Request().Header.Get("X-SSHC-Browser"))
+		browserToken, issued, registerErr := h.entrance().Register(c.Request().Header.Get("X-SSHC-Browser"))
 		if registerErr != nil {
 			if setCookie {
 				h.Sessions.Revoke(credentials.SessionID)
