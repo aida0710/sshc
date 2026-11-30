@@ -52,6 +52,7 @@ func registerSyncRoutes(engine *echo.Echo, handlers SyncHandlers) {
 	engine.PUT("/api/v1/sync/exclusions", handlers.SaveExclusions)
 	engine.PUT("/api/v1/sync/key", handlers.SetKey)
 	engine.PUT("/api/v1/sync/auto", handlers.SetAuto)
+	engine.PUT("/api/v1/sync/direction", handlers.SetDirection)
 	engine.POST("/api/v1/sync/now", handlers.Now)
 	engine.GET("/api/v1/sync/push", handlers.PushDraft)
 	engine.POST("/api/v1/sync/push", handlers.Push)

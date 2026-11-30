@@ -1248,6 +1248,56 @@ func TestSyncSettingsAreSealedBesideTheVaultAndNotInIt(t *testing.T) {
 	}
 }
 
+// 方向を変えるのに、同期先・認証情報・鍵を入れ直させない。方向のほかは保存したままである。
+func TestChangingTheSyncDirectionKeepsEverythingElse(t *testing.T) {
+	service, _ := newService(t)
+	if err := service.Initialise(passphrase); err != nil {
+		t.Fatal(err)
+	}
+	settings := secret.SyncSettings{
+		Endpoint: "https://s3.example", Bucket: "b", Region: "auto",
+		AccessKeyID: "AKIAEXAMPLE", SecretAccessKey: "s3cret-key", Direction: "pull", Key: "shared-key", Auto: true,
+	}
+	if err := service.SetSyncSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SetSyncAuto(true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.SetSyncDirection("both"); err != nil {
+		t.Fatalf("SetSyncDirection = %v", err)
+	}
+	read, err := service.SyncSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := settings
+	want.Direction = "both"
+	if read != want {
+		t.Errorf("settings = %#v, want %#v", read, want)
+	}
+}
+
+// 同期先の無い設定に方向だけを書くと、設定したように見える壊れた設定になる。
+func TestTheSyncDirectionIsNotWrittenBeforeSyncIsSetUp(t *testing.T) {
+	service, _ := newService(t)
+	if err := service.Initialise(passphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.SetSyncDirection("pull"); !errors.Is(err, secret.ErrSyncNotConfigured) {
+		t.Fatalf("SetSyncDirection = %v, want ErrSyncNotConfigured", err)
+	}
+	read, err := service.SyncSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read != (secret.SyncSettings{}) {
+		t.Errorf("settings = %#v, want nothing saved", read)
+	}
+}
+
 // 一度も設定されていないことは失敗ではなく状態である。設定を与えられていない
 // マシンはゼロ値を返すので、画面はエラーではなく空のフォームを表示
 // できる。

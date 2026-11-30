@@ -2564,6 +2564,27 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/sync/direction:
+    put:
+      operationId: setSyncDirection
+      # 方向だけを変える。同期先・認証情報・鍵は保存してあるものを使い続け、最後に同期した世代の
+      # 記録も保つ。次の同期は、その記録と比べて続ける。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyncDirectionRequest" }
+      responses:
+        "200":
+          description: The direction this machine now moves data in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncStatus" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
   /api/v1/sync/now:
     post:
       operationId: syncNow
@@ -6047,12 +6068,33 @@ components:
     SyncPushDraft:
       type: object
       additionalProperties: false
-      required: [message, added, modified, removed]
+      required: [message, added, modified, removed, paths]
       properties:
         message: { type: string, minLength: 1, maxLength: 240 }
         added: { type: integer, minimum: 0, maximum: 4096 }
         modified: { type: integer, minimum: 0, maximum: 4096 }
         removed: { type: integer, minimum: 0, maximum: 4096 }
+        # 次の送信が送る変更のパス。受信のみから送る側へ方向を変える前に、何が出ていくかを見せる。
+        # パスだけで、内容は運ばない（PushResult と同じ）。同期するパスに長さの上限は無いので、
+        # 項目の長さは縛らない。
+        paths: { $ref: "#/components/schemas/SyncChangedPaths" }
+    SyncChangedPaths:
+      type: object
+      additionalProperties: false
+      required: [added, modified, removed]
+      properties:
+        added:
+          type: array
+          maxItems: 4096
+          items: { type: string }
+        modified:
+          type: array
+          maxItems: 4096
+          items: { type: string }
+        removed:
+          type: array
+          maxItems: 4096
+          items: { type: string }
     SyncExclusionCandidate:
       type: object
       additionalProperties: false
@@ -6266,6 +6308,12 @@ components:
       required: [enabled]
       properties:
         enabled: { type: boolean }
+    SyncDirectionRequest:
+      type: object
+      additionalProperties: false
+      required: [direction]
+      properties:
+        direction: { $ref: "#/components/schemas/SyncDirection" }
     SyncKeyRequest:
       type: object
       additionalProperties: false

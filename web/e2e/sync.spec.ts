@@ -312,12 +312,19 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
         contentType: "application/json",
         body: JSON.stringify(
           localChanges
-            ? { message: "Update config", added: 1, modified: 1, removed: 0 }
+            ? {
+                message: "Update config",
+                added: 1,
+                modified: 1,
+                removed: 0,
+                paths: { added: ["config.d/edge"], modified: ["config"], removed: [] },
+              }
             : {
                 message: "Record current workspace",
                 added: 0,
                 modified: 0,
                 removed: 0,
+                paths: { added: [], modified: [], removed: [] },
               },
         ),
       });
@@ -546,8 +553,14 @@ test("replaces the drafted commit message after Sync now, but keeps one typed by
     synced: true,
     direction: "both",
   };
-  const threeChanges = { message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more", added: 1, modified: 1, removed: 1 };
-  const noChanges = { message: "Record current workspace", added: 0, modified: 0, removed: 0 };
+  const threeChanges = {
+    message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more",
+    added: 1,
+    modified: 1,
+    removed: 1,
+    paths: { added: ["config"], modified: ["known_hosts"], removed: ["id_old"] },
+  };
+  const noChanges = { message: "Record current workspace", added: 0, modified: 0, removed: 0, paths: { added: [], modified: [], removed: [] } };
   let draft = threeChanges;
   await page.route("**/api/v1/sync**", async (route) => {
     const request = route.request();
@@ -631,6 +644,7 @@ test("reviews and accepts a diverged remote head on a receive-only machine", asy
           added: 0,
           modified: 0,
           removed: 0,
+          paths: { added: [], modified: [], removed: [] },
         }),
       });
       return;
@@ -782,4 +796,68 @@ test("wraps a long bucket name inside the bucket card on a phone", async ({ page
   const edit = card.getByRole("button", { name: "Edit bucket settings" });
   await edit.scrollIntoViewIfNeeded();
   await expect(edit).toBeInViewport();
+});
+
+// 受信のみのマシンを送受信に変える前に、次の同期で送る変更を見せる。方向だけを送り、認証情報や鍵は送らない。
+test("changes the direction of a receive-only machine after listing what it will send", async ({ page, installation }) => {
+  let direction = "pull";
+  let changed: unknown;
+  const status = () => ({
+    configured: true,
+    keyConfigured: true,
+    locked: false,
+    auto: { enabled: false, phase: "idle" },
+    endpoint: "https://r2.example.test",
+    bucket: "sshc",
+    path: "team",
+    region: "auto",
+    synced: false,
+    direction,
+  });
+  await page.route("**/api/v1/sync**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/sync" && request.method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(status()) });
+      return;
+    }
+    if (path === "/api/v1/sync/push" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          message: "2 changes (+1 ~1 -0): id_dunlin, config",
+          added: 1,
+          modified: 1,
+          removed: 0,
+          paths: { added: ["id_dunlin"], modified: ["config"], removed: [] },
+        }),
+      });
+      return;
+    }
+    if (path === "/api/v1/sync/direction" && request.method() === "PUT") {
+      changed = request.postDataJSON();
+      direction = "both";
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(status()) });
+      return;
+    }
+    await route.continue();
+  });
+
+  await openApplication(page, installation);
+  await openSection(page, "Sync");
+  await page.getByRole("button", { name: "Change direction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change the sync direction" });
+  await dialog.getByLabel("Direction").selectOption("both");
+  await expect(dialog.getByText("id_dunlin")).toBeVisible();
+  await expect(dialog.getByText("config", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Change direction" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(changed).toEqual({ direction: "both" });
+  await expect(page.getByText("The sync direction was changed.")).toBeVisible();
+  // 設定したあとは、バケットの設定を編集しても方向の欄を出さない。方向は上のダイアログだけで変える。
+  await page.getByText("Manage sync settings").click();
+  await page.getByRole("button", { name: "Edit bucket settings" }).click();
+  await expect(page.getByLabel("Direction")).toHaveCount(0);
 });

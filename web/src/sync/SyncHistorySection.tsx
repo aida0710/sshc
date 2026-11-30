@@ -11,6 +11,7 @@ import { formatStorageBytes } from "./SyncResultCard";
 import { syncHistoryRelationLabelKeys } from "./syncMessageKeys";
 import type { HistoryState } from "./useSyncRemoteState";
 import { PanelState } from "../ui/PanelState";
+import { SyncChangedPaths } from "./SyncChangedPaths";
 
 type SyncHistorySectionProps = {
   busy: boolean;
@@ -155,33 +156,11 @@ export function SyncHistorySection({
                   {historyDiff === null ? (
                     <PanelState layout="line" tone={busy ? "loading" : "empty"} title={t(busy ? "sync.historyDiffLoading" : "sync.historyDiffEmpty")} />
                   ) : (
-                    <div className="grid gap-2 text-xs sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-                      {(
-                        [
-                          ["added", "sync.historyDiff.added", historyDiff.added, "text-success"],
-                          ["modified", "sync.historyDiff.modified", historyDiff.modified, "text-notice-ink"],
-                          ["removed", "sync.historyDiff.removed", historyDiff.removed, "text-danger"],
-                        ] as const
-                      ).map(([kind, labelKey, paths, tone]) => (
-                        <div
-                          key={kind}
-                          className="min-w-0 rounded-md bg-toolbar p-2"
-                        >
-                          <p className={`font-medium ${tone}`}>
-                            {t(labelKey, {
-                              count: paths.length,
-                            })}
-                          </p>
-                          <ul className="mt-1 max-h-24 space-y-0.5 overflow-auto font-mono text-2xs text-ink-muted">
-                            {paths.map((path) => (
-                              <li key={path} className="[overflow-wrap:anywhere]">
-                                {path}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                    </div>
+                    <SyncChangedPaths
+                      paths={historyDiff}
+                      className="grid gap-2 text-xs sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3"
+                      t={t}
+                    />
                   )}
                   <p className={hintText}>{t("sync.historyRestoreHint")}</p>
                   <Button

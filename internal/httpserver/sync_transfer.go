@@ -53,6 +53,11 @@ func (h SyncHandlers) PushDraft(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, api.SyncPushDraft{
 		Message: draft.Message, Added: draft.Added, Modified: draft.Modified, Removed: draft.Removed,
+		Paths: api.SyncChangedPaths{
+			Added:    append([]string{}, draft.Paths.Added...),
+			Modified: append([]string{}, draft.Paths.Modified...),
+			Removed:  append([]string{}, draft.Paths.Removed...),
+		},
 	})
 }
 

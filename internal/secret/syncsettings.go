@@ -117,7 +117,22 @@ func (s *Service) SetSyncAuto(enabled bool) error {
 	})
 }
 
+// SetSyncDirection は、同期の方向だけを置き換える。同期先、認証情報、鍵、自動同期の入切は保つ。
+// 同期先の無い設定に方向だけを書くと、設定したように見える壊れた設定ができるので断る。
+func (s *Service) SetSyncDirection(direction string) error {
+	return s.writeSyncSettings(func(stored SyncSettings) (SyncSettings, error) {
+		if stored.Bucket == "" {
+			return SyncSettings{}, ErrSyncNotConfigured
+		}
+		stored.Direction = direction
+		return stored, nil
+	})
+}
+
 var ErrSyncSettingsChanged = errors.New("the synchronization settings changed")
+
+// ErrSyncNotConfigured は、同期先を設定していないマシンで、設定の一部だけを変えようとしたことを表す。
+var ErrSyncNotConfigured = errors.New("synchronization is not configured")
 
 // SetSyncKeyIfSettingsMatch commits a rotated key only to the exact remote
 // binding whose ciphertext was changed. Auto is deliberately excluded: toggling

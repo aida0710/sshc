@@ -106,6 +106,7 @@ function buildApi(
       added: 0,
       modified: 1,
       removed: 0,
+      paths: { added: [], modified: ["config"], removed: [] },
     }),
     syncExclusions: vi.fn().mockResolvedValue({
       document: "*.tmp\n",
@@ -283,6 +284,7 @@ describe("SyncPanel", () => {
         added: 0,
         modified: 0,
         removed: 0,
+        paths: { added: [], modified: [], removed: [] },
       }),
     });
     render(<SyncPanel api={api} />);
@@ -859,6 +861,37 @@ describe("SyncPanel", () => {
     expect(
       screen.getByRole("heading", { name: "Previous success" }),
     ).toBeInTheDocument();
+  });
+
+  // バケットの設定を編集しているあいだに［方向を変更］で方向を変えても、編集を保存すると開いたときの方向に
+  // 戻さない。設定したあとの方向は、送る変更を確かめるダイアログだけで変える。
+  it("keeps the direction changed in the dialog when the edited bucket is saved", async () => {
+    let direction: SyncStatus["direction"] = "both";
+    const api = buildApi(configured, nothingToDo, {
+      syncStatus: vi.fn(() => Promise.resolve({ ...configured, direction })),
+      setSyncDirection: vi.fn((next: SyncStatus["direction"]) => {
+        direction = next;
+        return Promise.resolve({ ...configured, direction });
+      }),
+    });
+    render(<SyncPanel api={api} />);
+    await userEvent.click(await screen.findByText("Manage sync settings"));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit bucket settings" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Change direction" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Direction"), "pull");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Change direction" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText("Access key ID"), "AKID");
+    await userEvent.type(screen.getByLabelText("Secret access key"), "the-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Check connection" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Verify and save" }));
+
+    await waitFor(() =>
+      expect(api.completeSyncSetup).toHaveBeenCalledWith(expect.objectContaining({ direction: "pull" })),
+    );
   });
 
   it("sends the chosen direction with the bucket", async () => {
@@ -1566,8 +1599,20 @@ describe("SyncPanel", () => {
   });
 
   describe("the commit message after a cycle", () => {
-    const threeChanges = { message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more", added: 1, modified: 1, removed: 1 };
-    const noChanges = { message: "Record current workspace", added: 0, modified: 0, removed: 0 };
+    const threeChanges = {
+      message: "3 changes (+1 ~1 -1): config, known_hosts, and 1 more",
+      added: 1,
+      modified: 1,
+      removed: 1,
+      paths: { added: ["config"], modified: ["known_hosts"], removed: ["id_old"] },
+    };
+    const noChanges = {
+      message: "Record current workspace",
+      added: 0,
+      modified: 0,
+      removed: 0,
+      paths: { added: [], modified: [], removed: [] },
+    };
 
     it("follows the new draft once Sync now has sent the changes", async () => {
       const api = buildApi(configured, nothingToDo, {

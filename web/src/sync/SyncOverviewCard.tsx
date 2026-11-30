@@ -27,6 +27,7 @@ export function SyncOverviewCard({
   onPreviewRemoteHead,
   onPreview,
   onForcePush,
+  onChangeDirection,
 }: {
   status: SyncStatus;
   busy: boolean;
@@ -38,6 +39,8 @@ export function SyncOverviewCard({
   onPreviewRemoteHead: () => Promise<unknown>;
   onPreview: () => Promise<unknown>;
   onForcePush: () => void;
+  // 方向を変えるダイアログを開く。
+  onChangeDirection: () => void;
 }) {
   const { locale, t } = useLanguage();
   // busy は、この画面のどこで始めた同期の操作でも立つ。回転の印は、このカードで押したボタン
@@ -48,9 +51,14 @@ export function SyncOverviewCard({
       heading={t("sync.overviewHeading")}
       hint={describeLastSync(t, status, locale)}
       actions={(
-        <span className={tagClass("accent")}>
-          {t(syncDirectionLabelKeys[status.direction])}
-        </span>
+        <>
+          <span className={tagClass("accent")}>
+            {t(syncDirectionLabelKeys[status.direction])}
+          </span>
+          <Button small disabled={busy} onClick={onChangeDirection}>
+            {t("sync.changeDirection")}
+          </Button>
+        </>
       )}
     >
       <div className="flex flex-col gap-4">
