@@ -863,6 +863,37 @@ describe("SyncPanel", () => {
     ).toBeInTheDocument();
   });
 
+  // バケットの設定を編集しているあいだに［方向を変更］で方向を変えても、編集を保存すると開いたときの方向に
+  // 戻さない。設定したあとの方向は、送る変更を確かめるダイアログだけで変える。
+  it("keeps the direction changed in the dialog when the edited bucket is saved", async () => {
+    let direction: SyncStatus["direction"] = "both";
+    const api = buildApi(configured, nothingToDo, {
+      syncStatus: vi.fn(() => Promise.resolve({ ...configured, direction })),
+      setSyncDirection: vi.fn((next: SyncStatus["direction"]) => {
+        direction = next;
+        return Promise.resolve({ ...configured, direction });
+      }),
+    });
+    render(<SyncPanel api={api} />);
+    await userEvent.click(await screen.findByText("Manage sync settings"));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit bucket settings" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Change direction" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Direction"), "pull");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Change direction" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.type(screen.getByLabelText("Access key ID"), "AKID");
+    await userEvent.type(screen.getByLabelText("Secret access key"), "the-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Check connection" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Verify and save" }));
+
+    await waitFor(() =>
+      expect(api.completeSyncSetup).toHaveBeenCalledWith(expect.objectContaining({ direction: "pull" })),
+    );
+  });
+
   it("sends the chosen direction with the bucket", async () => {
     const api = buildApi(unconfigured, nothingToDo);
     render(<SyncPanel api={api} />);

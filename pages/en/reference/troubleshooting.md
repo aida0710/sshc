@@ -122,7 +122,7 @@ Sync failures show a cause, and **More details** shows a stable code.
 | `bucket_timeout`, `bucket_unreachable` | Network reachability |
 | `endpoint_must_be_https`, `endpoint_must_have_no_path` | The endpoint is not just an account URL that starts with https://. Put the bucket name in its own field |
 | `unsafe_bucket_name`, `unsafe_object_path` | The bucket name or the path in the bucket uses characters other than letters, digits, hyphens, periods and underscores |
-| `sync_push_refused`, `sync_apply_refused` | The machine's direction is Receive only or Send only. Change the direction to send or apply |
+| `sync_push_refused`, `sync_apply_refused` | The machine's direction is Receive only or Send only. Use Change direction in Sync to send or apply |
 | `wrong_passphrase` | The encryption key does not match the data at that target |
 | `sync_settings_export_rejected` | The imported file or QR code cannot be read as sync settings exported by sshc. Export the settings again on a device that is set up |
 | `sync_setup_target_empty` | The target in the exported settings has no sync data: it was emptied or changed after the export. Export the settings again on a device that is set up |

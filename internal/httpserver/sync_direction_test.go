@@ -31,6 +31,17 @@ func TestTheDirectionAloneChangesWithTheSavedSettings(t *testing.T) {
 	if got := service.Direction(); got != remotesync.DirectionBoth {
 		t.Errorf("the service moves data %q, want both", got)
 	}
+
+	// Vault に保存してある。メモリの接続一式を手放すと（Vault のロックと同じ）、次の要求は Vault から組み直す。
+	service.Forget()
+	restored := sendSync(t, engine, http.MethodGet, "/api/v1/sync", "")
+	var after api.SyncStatus
+	if err := json.Unmarshal(restored.Body.Bytes(), &after); err != nil {
+		t.Fatal(err)
+	}
+	if after.Direction != api.SyncDirection("both") || !after.Configured {
+		t.Errorf("rebuilt from the vault, the direction is %q (configured %v), want both", after.Direction, after.Configured)
+	}
 }
 
 func TestAnUnknownDirectionChangesNothing(t *testing.T) {

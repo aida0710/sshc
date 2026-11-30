@@ -380,8 +380,11 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           })
         }
         onCompleteSetup={async () => {
-          const request = form.setupRequest();
-          if (request === null) return;
+          const drafted = form.setupRequest();
+          if (drafted === null) return;
+          // 設定したあとは、編集を開いたときの方向ではなく今の方向で保存する。編集のあいだに［方向を変更］で
+          // 変えた方向を、送る変更を確かめないまま戻さないためである。
+          const request = status.configured ? { ...drafted, direction: status.direction } : drafted;
           await run(() => api.completeSyncSetup(request), {
             apply: (next) => {
               adoptAndRefresh(next.status);

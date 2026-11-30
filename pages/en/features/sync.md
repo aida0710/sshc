@@ -52,6 +52,8 @@ Choose bidirectional, send-only, or receive-only sync.
 - Send-only checks whether the remote moved before sending, but never applies remote content locally.
 - Receive-only applies remote content and never uploads changes from that device.
 
+You can change the direction after setup with Change direction in Sync. The access keys and the encryption key are not entered again, and the record of the last sync is kept. Before a receive-only device starts sending, Sync lists the files the next sync would send.
+
 Receive-only is useful for a secondary read-only device. If its history diverges, review the current remote snapshot and explicitly receive it. This operation does not write to the bucket.
 
 Connection and receive failures distinguish authentication refusal, timeout, DNS, TLS, an incorrect encryption key, unsupported formats and damaged snapshots. An unclassified failure shows a stable diagnostic code for support.
