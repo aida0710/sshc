@@ -79,7 +79,22 @@ func parseEntrance(stdout []byte) (entrance, error) {
 	if rest == "" {
 		rest = "/"
 	}
+	if strings.IndexFunc(rest, isNotEntranceCharacter) >= 0 {
+		return entrance{}, ErrNoEntrance
+	}
 	return entrance{port: port, rest: rest}, nil
+}
+
+// entrancePunctuation は、sshc が入口の URL のパスより後ろに書く記号である（/#bootstrap= と base64url の -_）。
+const entrancePunctuation = "-._~/#="
+
+// isNotEntranceCharacter は、sshc の入口の URL に現れない文字かを返す。接続先の出力は接続先のサーバーが
+// 決められ、入口の URL は sshc open の出力にもブラウザを開くコマンドにも渡る。シェルや cmd.exe が読む文字
+// （& | ^ " ; など）を含む URL を、入口として受け取らないために使う。
+func isNotEntranceCharacter(character rune) bool {
+	isLetterOrDigit := 'a' <= character && character <= 'z' || 'A' <= character && character <= 'Z' ||
+		'0' <= character && character <= '9'
+	return !isLetterOrDigit && !strings.ContainsRune(entrancePunctuation, character)
 }
 
 // at は、同じ入口をこのマシンの 127.0.0.1 の port で開く URL を返す。
