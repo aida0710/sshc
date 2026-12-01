@@ -207,7 +207,7 @@ describe("SettingsPanel", () => {
     const onNavigatePage = vi.fn();
     render(<SettingsPanel api={buildApi()} page="Sessions" ofThisMachine onNavigatePage={onNavigatePage} />);
 
-    expect(screen.getByText("These settings apply only to sessions on desk (the client). To change them for sessions on pelican, use Sessions of pelican.")).toBeVisible();
+    expect(screen.getByText("These are the client's (desk) settings and do not apply to sessions on pelican. To change them for sessions on pelican, use Sessions of pelican.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Open Sessions of pelican" }));
     expect(onNavigatePage).toHaveBeenCalledWith("/settings/sessions");
   });
@@ -222,7 +222,7 @@ describe("SettingsPanel", () => {
 
     expect(await screen.findByRole("region", { name: page })).toBeVisible();
     await waitFor(() => expect(screen.queryByText("Loading the settings…")).toBeNull());
-    expect(screen.queryByText(/apply only to sessions on desk/)).toBeNull();
+    expect(screen.queryByText(/do not apply to sessions on pelican/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Open .+ of pelican$/ })).toBeNull();
   });
 
@@ -230,7 +230,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Sessions" onNavigatePage={vi.fn()} />);
 
     expect(screen.getByRole("region", { name: "Sessions" })).toBeVisible();
-    expect(screen.queryByText(/apply only to sessions on/)).toBeNull();
+    expect(screen.queryByText(/do not apply to sessions on/)).toBeNull();
   });
 
   it("saves this machine's Sessions in the preset chosen to edit, on this machine, while a remote session is chosen", async () => {

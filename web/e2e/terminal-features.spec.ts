@@ -189,16 +189,17 @@ test("keeps terminal actions compact and exposes terminal settings", async ({ pa
   await page.keyboard.press("Escape");
   await openSettingsPage(page, "Terminal");
   const settings = page.getByRole("region", { name: "Terminal" });
-  await settings.getByRole("tab", { name: "Connection", exact: true }).click();
+  await settings.getByRole("tab", { name: "Behaviour", exact: true }).click();
   await expect(settings.getByLabel("Browser scrollback (lines)")).toBeVisible();
+  await expect(settings.getByText("Send the JIS ¥ key as backslash")).toBeVisible();
 
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: join(visualDirectory, "terminal-settings-desktop.png"), fullPage: true });
   }
 
-  await settings.getByRole("tab", { name: "Behaviour", exact: true }).click();
-  await expect(settings.getByLabel("Default local shell")).toBeVisible();
-  await expect(settings.getByText("Send the JIS ¥ key as backslash")).toBeVisible();
+  // sshc エンジンが読むターミナルの設定は、Sessions のページにある。
+  await openSettingsPage(page, "Sessions");
+  await expect(page.getByRole("region", { name: "Sessions", exact: true }).getByLabel("Default local shell")).toBeVisible();
 
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: join(visualDirectory, "terminal-input-settings-desktop.png"), fullPage: true });

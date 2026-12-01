@@ -53,7 +53,7 @@ The host picker searches aliases, groups, destination hosts and users, and switc
 
 While the tab waits for the connection it shows the current stage, such as "connecting to bastion · 1/1", as Terminal does.
 
-- When **Connection log** under Settings → Terminal is set to anything other than **None**, the log at that depth appears where the file list will be.
+- When **Connection log** under Settings → General is set to anything other than **None**, the log at that depth appears where the file list will be.
 - A connection that fails always ends its log with the reason, whatever the setting.
 
 ### Reusing a connection
@@ -301,7 +301,7 @@ These keep the icon of their kind:
 - Symlinks
 - Images in a folder of more than 1000 of them
 
-In the phone app the sshc engine runs on the phone, so what it reads for thumbnails counts as mobile data. **Show thumbnails of images** in Settings > SFTP turns them off. It is a preset's setting, so it can be off on the phone alone.
+In the phone app the sshc engine runs on the phone, so what it reads for thumbnails counts as mobile data. **Show thumbnails of images** in Settings > Appearance turns them off. It is a preset's setting, so it can be off on the phone alone.
 
 ## Symbolic links
 

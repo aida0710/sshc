@@ -33,14 +33,16 @@ export function SettingsNavigation({
     shared: t("settings.groupAllMachines"),
   };
   return (
-    // sticky: the list stays in view while a long settings page scrolls beside it.
-    <nav aria-label={t("settings.heading")} className="sticky top-2 hidden w-[220px] shrink-0 flex-col gap-0.5 self-start px-2.5 py-4 md:flex">
+    // sticky: 長い設定のページをスクロールしても、一覧は横に見えたままにする。max-h: 一覧がウィンドウより高いと、下の行は
+    // ページを最後までスクロールしないと出てこないので、ウィンドウの高さ（上下の8pxを除く）に収めて一覧の中でスクロールする。
+    // 見出しは truncate で縮められる行になるので、shrink-0 で高さを保つ。
+    <nav aria-label={t("settings.heading")} className="sticky top-2 hidden max-h-[calc(var(--app-viewport-height,100dvh)-1rem)] w-[220px] shrink-0 flex-col gap-0.5 self-start overflow-y-auto px-2.5 py-4 md:flex">
       <h2 className="px-2 pb-2 text-xs font-medium text-ink-faint">{t("settings.heading")}</h2>
       <div className="mb-3 px-2"><SettingsOwner tab={tab} /></div>
       {/* 編集するプリセットは、画面の設定のページにも sshc エンジンの設定のページにも効くので、どちらの見出しよりも上に置く。 */}
       {tab !== "thisMachine" ? null : (
         <>
-          <div className="truncate px-2 pb-1 text-2xs font-medium text-ink-faint">{t("settings.tabPreset")}</div>
+          <div className="shrink-0 truncate px-2 pb-1 text-2xs font-medium text-ink-faint">{t("settings.tabPreset")}</div>
           <PresetPicker layout="list" editing={editingPreset} onEdit={onEditPreset} />
         </>
       )}
@@ -55,7 +57,7 @@ export function SettingsNavigation({
           <div key={page} className="contents">
             {!startsGroup ? null : heading === undefined
               ? <div className="mx-2 my-2 border-t border-line" />
-              : <div className={`truncate px-2 pb-1 text-2xs font-medium text-ink-faint ${previous === undefined && tab !== "thisMachine" ? "" : "pt-3"}`}>{heading}</div>}
+              : <div className={`shrink-0 truncate px-2 pb-1 text-2xs font-medium text-ink-faint ${previous === undefined && tab !== "thisMachine" ? "" : "pt-3"}`}>{heading}</div>}
             <a
               href={path}
               aria-current={active ? "page" : undefined}

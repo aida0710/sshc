@@ -75,7 +75,7 @@ sshc does not use a key whose `IdentityFile` is a relative path (`id_work`), ano
 
 Earlier versions of sshc opened a relative path from the home directory, so a setting such as `IdentityFile id_work` can stop public key authentication after the update. Rewrite it as a path starting with `~` or an absolute path, such as `~/.ssh/id_work`.
 
-Set **Settings → Terminal → Connection log** to **Keys, hops and timings (-vv)** or above to see which keys were not used. [Keys and known hosts](/en/connections/keys) lists the forms that are expanded and the ones that are not used.
+Set **Settings → General → Connection log** to **Keys, hops and timings (-vv)** or above to see which keys were not used. [Keys and known hosts](/en/connections/keys) lists the forms that are expanded and the ones that are not used.
 
 ## ProxyJump asks for a password
 

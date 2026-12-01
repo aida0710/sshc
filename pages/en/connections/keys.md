@@ -30,7 +30,7 @@ sshc does not use a key whose `IdentityFile` has one of these forms. The connect
 - A token sshc does not expand, such as `%T`.
 - `${NAME}` naming a variable that is not set.
 
-With **Settings → Terminal → Connection log** at **Keys, hops and timings (-vv)** or above, the connection log lists each such key and the reason as a setting that is not applied. `sshc info <alias>` shows a `notice identityfile` row.
+With **Settings → General → Connection log** at **Keys, hops and timings (-vv)** or above, the connection log lists each such key and the reason as a setting that is not applied. `sshc info <alias>` shows a `notice identityfile` row.
 
 ::: warning
 Encrypted sync does not pick only the keys referenced by `IdentityFile`: every regular file under `~/.ssh` that is not excluded is included. The private keys in scope are encrypted on this device together with the rest of the snapshot before upload. Check the actual scope under **Sync → Synced files** or in `.sshcignore`.

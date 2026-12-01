@@ -168,6 +168,7 @@ const pageRoutes: readonly (readonly [string, string])[] = [
   ["settings-general", "/settings/general"],
   ["settings-appearance", "/settings/appearance"],
   ["settings-terminal", "/settings/terminal"],
+  ["settings-sessions", "/settings/sessions"],
   ["settings-sftp", "/settings/sftp"],
   ["settings-shortcuts", "/settings/shortcuts"],
   ["settings-keybar", "/settings/keybar"],
@@ -302,12 +303,11 @@ async function lookAtPageForms(page: Page, walk: Walk): Promise<void> {
   await settle(page);
   await page.getByLabel(ja("settings.presetToEdit")).first().selectOption({ label: longGroupName });
   await walk.look("settings-terminal-long-preset");
-  for (const [tab, screen] of [["terminal.settingsGroupConnection", "settings-terminal-connection"], ["terminal.settingsGroupOperation", "settings-terminal-operation"]] as const) {
-    const named = page.getByRole("tab", { name: ja(tab), exact: true });
-    if (await named.isVisible()) {
-      await named.click();
-      await walk.look(screen);
-    }
+  // スマホは表示と操作を1枚に並べるので、タブは PC にだけある。
+  const operation = page.getByRole("tab", { name: ja("terminal.settingsGroupOperation"), exact: true });
+  if (await operation.isVisible()) {
+    await operation.click();
+    await walk.look("settings-terminal-operation");
   }
 
   await goTo(page, "/settings/keybar");

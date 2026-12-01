@@ -695,7 +695,25 @@ test("frames the window in the accent colour, or in the colour chosen in this ma
 
 // リモートセッションでも、画面だけが読む設定（ここではテーマ）は、このマシンのプリセットから読む。接続先ごとに、
 // このマシンのどのプリセットで描くかを選べる。接続先の設定には何も書かない。
+// nameThisMachine は、このマシンの名前を作った名前にして見せる。画像に、テストを動かすマシンの本当の名前を写さない
+// ためである。答えはページの中で変える。ページの外から代わりに送った要求は、sshc エンジンが断るからである。
+async function nameThisMachine(page: Page, name: string): Promise<void> {
+  await page.addInitScript((shownName) => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await realFetch(input, init);
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (url.pathname !== "/api/v1/settings" || (init?.method ?? "GET") !== "GET" || !response.ok) return response;
+      const settings = await response.clone().json() as { machineId: string; machines: { id: string; settings: { name?: string } }[] };
+      const thisMachine = settings.machines.find((machine) => machine.id === settings.machineId);
+      if (thisMachine !== undefined) thisMachine.settings.name = shownName;
+      return new Response(JSON.stringify(settings), { status: response.status, headers: response.headers });
+    };
+  }, name);
+}
+
 test("draws a remote session with this machine's preset chosen for it, and writes nothing to the engine's settings", async ({ page, installation }) => {
+  if (process.env.SSHC_VISUAL_DIR !== undefined) await nameThisMachine(page, "mirage");
   const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   // bastion の設定は、このマシンのものと違う。プリセットは標準だけで、テーマはダークパープル、文字は20px。
   await page.route(`**${bastionBase}/settings`, async (route) => {

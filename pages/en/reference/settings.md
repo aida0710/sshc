@@ -5,15 +5,35 @@ description: Global settings, presets, and settings for each machine.
 
 # Settings
 
-Settings fall into three groups, and the list on the left of each settings page shows them under these three headings:
+Settings has a separate screen for each owner of settings. The top of the list of settings pages names the owner, with a line under the name.
 
-- Global: **General**. The same values on every machine, whichever preset it uses.
-- Presets: **Appearance**, **Terminal**, **SFTP**, **Keyboard shortcuts**, **Key bar**, **Notifications**, and **Vault**. They edit the preset chosen under **Preset to edit** above the list.
-- Machines: **Machines**. Each machine that syncs chooses the preset it uses and its port.
+| Line under the name | Owner |
+|---|---|
+| **The machine sshc runs on** | The machine sshc runs on, while no remote session is chosen |
+| **Client** | The machine that shows the screen, while a remote session is chosen |
+| **The remote session's engine** | The host of the chosen remote session |
 
-Every setting is stored under `~/.ssh/sshc` and synced to your other machines. **Open connections** is not a setting: it closes the connections open on this machine.
+A machine goes by the name given to it under **Machines**, and a host by its connection name. [While a remote session is chosen](#while-a-remote-session-is-chosen) describes the screens during a remote session.
 
-Menu lists each page with a line on what it is for, and links directly to the settings pages. Connection-specific behavior lives in the connection's **Display & terminal** tab.
+The list shows the pages under these headings:
+
+| Heading | What it lists |
+|---|---|
+| **Presets** | The **Preset to edit** box |
+| **Screen** | How the screen looks and is used: **Appearance**, **Terminal**, **Keyboard shortcuts**, **Key bar**, and **Notifications** |
+| **Engine** | The settings the sshc engine uses: **Sessions**, **SFTP**, and **Vault** |
+| **All machines** | Settings that reach every machine that syncs: **General** and **Machines** |
+
+The values on the **Screen** and **Engine** pages are saved in the preset chosen under **Preset to edit**. Every setting is stored under `~/.ssh/sshc` and synced to your other machines. **Open connections**, at the end of the list, is not a setting: it closes the open connections.
+
+Menu is divided into bands by owner and lists each page with a line on what it is for. It links directly to the settings pages.
+
+| Band | What it lists |
+|---|---|
+| The machine's name | **Connection files**, **Keys and hosts**, **Vault**, **Presets**, **Settings**, and **Maintenance** |
+| sshc | **Others** and **Preferences** |
+
+**Presets** in Menu lists the **Screen** pages, and **Settings** lists the other settings pages. Connection-specific behavior lives in the connection's **Display & terminal** tab.
 
 The tag beside a page's name says how far its settings reach.
 
@@ -21,10 +41,34 @@ The tag beside a page's name says how far its settings reach.
 |---|---|
 | **All machines** | Every machine, the same value whatever the preset |
 | The preset's name, such as **Preset: Standard** | The machines that use that preset |
+| The host's name and its preset's name, such as **bastion's preset: Standard** | The preset the host of the remote session uses |
 | **Each machine** | A separate value for each machine (the list in Machines) |
+| The name of a machine or a host, such as **bastion only** | The named machine or host only (**Open connections**) |
 | **This machine only** | This machine only; not synced |
 
 The switches in a terminal's "…" menu sit under headings with the same tags. A field left empty in a connection's **Display & terminal** tab follows the preset its machine uses.
+
+## While a remote session is chosen
+
+The client's settings and the host's settings are separate screens. Choose which to open from the bands in Menu.
+
+| Band in Menu | What it lists |
+|---|---|
+| The host | **Connection files**, **Keys and hosts**, **Vault**, **Settings**, and **Maintenance** |
+| The client | **Presets** and **Settings** |
+| sshc | **Others** and **Preferences** |
+
+The list of settings pages depends on the owner.
+
+| Owner | Headings in the list |
+|---|---|
+| The client | **Presets**, **Screen**, **Engine**, and **All machines** |
+| The host | **Engine** and **All machines**, then **Open connections** |
+
+- How the screen looks and is used comes from the client's presets. The host's list has no **Screen** pages.
+- The host's list has no **Preset to edit** box. The host's **Engine** pages edit the preset the host uses.
+- The values on the client's **Sessions**, **SFTP**, and **Vault** pages do not apply to sessions on the remote session's machine. A notice at the top of the page says so, with a button that opens the same page of the host, such as **Open Sessions of bastion**.
+- **Display language** is on the client's **General** page and not on the host's.
 
 ## Saving settings
 
@@ -34,7 +78,7 @@ Going to another page or another preset with unsaved changes asks whether to dis
 
 These act at once, without the bar:
 
-- Making, renaming and deleting presets, and **Use on this machine**
+- Making, renaming and deleting presets, and **Use on this screen**
 - Duplicating, renaming and deleting key bindings and key orders
 - Renaming a machine, changing where its logs are kept, and **Remove from the list**
 - Adding, renaming and deleting background images, allowing notifications, and changing the master password
@@ -44,11 +88,12 @@ These act at once, without the bar:
 To use different values on different machines, such as a larger font on a phone than on a PC, make a preset. A preset holds the appearance, the terminal settings, the SFTP transfer settings, the shortcuts, the notification sound, the Vault auto-lock, keeping the screen on, and touch handling. The navigation and connection-list widths, the Home view and the SFTP split are not part of a preset; each browser remembers its own.
 
 - **Standard** is there from the start. A machine that has not chosen a preset uses Standard.
-- The preset this machine uses is marked **In use here**. With another preset open, press **Use on this machine** to have this machine use it. Choose the preset another machine uses under **Machines**.
+- The preset the screen reads is marked **In use on this screen**. With another preset open, press **Use on this screen** to have the machine sshc runs on use the open preset. Choose the preset another machine uses under **Machines**.
+- While a remote session is chosen, the two carry the connection name: **In use on the screen of bastion** and **Use on the screen of bastion**. Pressing the button changes which of the client's presets draws that host's screen. It does not change the preset the client or the host uses.
 - **New preset** under "…" copies the values of the preset that is open. **Rename** and **Delete** do not apply to Standard. A machine that used a deleted preset goes back to Standard. Up to 16 presets, Standard included, can be made.
 - A change to a preset takes effect on the machines that use it once the change reaches them through Sync.
 
-On a phone, the preset is chosen at the top of each settings page.
+A phone does not show the list. The owner is named at the top of the page, and the preset is chosen at the top of each **Screen** and **Engine** page.
 
 ## General
 
@@ -121,11 +166,12 @@ The **Key order** selector switches between named orders. The "…" beside it sa
 
 ## Appearance
 
-**Settings → Appearance** sets the theme, the accent colour, and the remote session frame colour for the whole app in the preset being edited:
+**Settings → Appearance** sets the theme, the accent colour, the remote session frame colour, and the SFTP thumbnails for the whole app in the preset being edited:
 
 - Theme: match the system, light, white blue, white purple, dark, dark blue, or dark purple. Light and dark use greys without a tint; white blue and dark blue tint them blue, and white purple tints them purple. With the lavender accent, white purple uses a slightly deeper purple. Dark purple uses a lighter untinted grey and, with the lavender accent, a purple of its own, which also colours the terminal selection and cursor
 - Accent colour: lavender, blue, sky, pink, mono, or custom. It marks the current item, buttons, and the focused terminal pane. Custom takes one colour of your own from the colour picker or as a code (#rrggbb), used in both the light and the dark theme. A colour that is hard to tell from the background of the theme on screen brings up a notice.
 - Remote session frame colour: accent colour or custom. The colour of the frame and its tag around the screen while a remote session is chosen. A remote session whose connection has a colour uses that colour instead ([Remote session](/en/features/remote-session))
+- Thumbnails: **Show thumbnails of images**. Whether image rows in SFTP lists carry a thumbnail ([Thumbnails and the grid](/en/features/sftp#thumbnails-and-the-grid))
 
 Each settings page lists the other settings pages on its left, so you can move between them.
 
@@ -155,18 +201,15 @@ A passwordless Vault is neither auto-locked nor lockable by hand: it opens when 
 
 ## Terminal
 
-**Settings → Terminal** holds the terminal settings of the preset being edited. On a phone every group is shown as its own section.
+**Settings → Terminal** holds the terminal's display and behaviour settings of the preset being edited. On a phone every group is shown as its own section.
 
 | Tab | Contents |
 |---|---|
 | **Display** | Color scheme, font, background |
-| **Connection** | Limits |
-| **Behaviour** | Starting directory, local shell, clipboard and keyboard, touch input and its link underlines |
+| **Behaviour** | Clipboard and keyboard, touch input and its link underlines, limits |
 
-Reconnecting, the connection log, OSC 52 and session logs are under **General**.
+The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are under **General**.
 
-- Maximum concurrent sessions from 1 to 200, with a default of 50
-- Engine replay buffer from 16 KiB to 4 MiB, with a default of 256 KiB
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
 - Font size, color scheme, font, background, and tint
@@ -176,11 +219,6 @@ Reconnecting, the connection log, OSC 52 and session logs are under **General**.
 - Whether to use font ligatures (off by default)
 - Whether to show the VT320 status line a program shows (on by default; when off, what is written to it stays off the screen as well)
 - With shell integration (OSC 133): command marks, the command kept above its output, and command marks on the scrollbar (all on by default)
-- Whether to put the name of the command running in a local shell in front of the pane title (on by default; sshc engines on Linux and macOS only; see [Titles and notifications](/en/terminal/notifications#the-running-command))
-
-The engine replay buffer retains bytes in memory so it can replay output when a browser reconnects. Browser scrollback is the separate number of display lines retained by xterm. Neither setting writes terminal output to disk. When output keeps coming faster than the browser can draw it and the browser falls further behind than the replay buffer holds, the part no longer in the buffer is skipped and the terminal says so.
-
-When a terminal needs output older than the replay buffer holds (one rebuilt after more than the kept hidden terminals were shown, or a new tab), the engine first shows the screen it keeps and then replays what the buffer holds. A program that draws its screen once and then rewrites only what changes, such as Claude Code, is shown with what it drew earlier. Lines from before the replay buffer cannot be scrolled back to.
 
 Encoding may be overridden per connection. OSC 8 and Kitty keyboard behavior are protocol-driven.
 
@@ -194,13 +232,32 @@ The library capacity is set under **General** (16 MiB by default, 1 to 1024 MiB)
 
 When an image is renamed, its extension follows the detected format and preset and per-connection references are updated in the same operation. An existing image is never overwritten. Deleting an image clears references to it in the same transaction.
 
+## Sessions
+
+**Settings → Sessions** holds the session settings the sshc engine uses. The values are saved in the preset being edited.
+
+| Section | Contents |
+|---|---|
+| **Startup** | **Starting directory** and **Default local shell** |
+| **Connection** | **Limits** and **Show the running command in the pane title** |
+
+- Maximum concurrent sessions from 1 to 200, with a default of 50
+- Engine replay buffer from 16 KiB to 4 MiB, with a default of 256 KiB
+- Whether to put the name of the command running in a local shell in front of the pane title (on by default; sshc engines on Linux and macOS only; see [Titles and notifications](/en/terminal/notifications#the-running-command))
+
+The engine replay buffer retains bytes in memory so it can replay output when a browser reconnects. Browser scrollback is the separate number of display lines retained by xterm. Neither setting writes terminal output to disk. When output keeps coming faster than the browser can draw it and the browser falls further behind than the replay buffer holds, the part no longer in the buffer is skipped and the terminal says so.
+
+When a terminal needs output older than the replay buffer holds (one rebuilt after more than the kept hidden terminals were shown, or a new tab), the engine first shows the screen it keeps and then replays what the buffer holds. A program that draws its screen once and then rewrites only what changes, such as Claude Code, is shown with what it drew earlier. Lines from before the replay buffer cannot be scrolled back to.
+
 ## SFTP
 
 **Settings → SFTP** holds the SFTP transfer settings of the preset being edited: the speed limit, concurrency, split transfers, and transfer exclusions. **Transfer settings** in the SFTP Transfer Manager opens the same page. On the machines that use the preset, browser and CLI transfers share them. Clearing finished transfers and resuming after a lost connection are under **General**. See [Transfer Manager](/en/sftp/transfers) for details.
 
+Whether image rows carry a thumbnail is under **Appearance**.
+
 ## Local shell and notifications
 
-Choose a default shell profile and start directory under the **Behaviour** tab of **Settings → Terminal**; both are preset settings. Detected choices include PowerShell variants on Windows and available zsh, fish, bash, and similar shells on Unix systems. **Open Terminal here** from a local SFTP folder uses that default profile with the displayed folder as its start directory. **New session** lists one local shell: it opens the shell chosen here, in the start directory configured here, or the system login shell when no shell is chosen.
+Choose a default shell profile and start directory under **Startup** in **Settings → Sessions**; both are preset settings. Detected choices include PowerShell variants on Windows and available zsh, fish, bash, and similar shells on Unix systems. **Open Terminal here** from a local SFTP folder uses that default profile with the displayed folder as its start directory. **New session** lists one local shell: it opens the shell chosen here, in the start directory configured here, or the system login shell when no shell is chosen.
 
 Browser notification permission is requested only after an explicit click. Configure, in the preset being edited, the sound and volume used when a terminal program sends a notification through OSC 9/99/777, and test delivery. See [Titles and notifications](/en/terminal/notifications) for details.
 
@@ -224,4 +281,4 @@ The browser registration token is not stored in `~/.ssh` or sync snapshots; the 
 
 A changed engine port or a presentation of a superseded token revokes the registration, and `sshc` (or `sshc open`) issues a fresh URL to register again.
 
-"Sign out of this browser" under Menu → Sign out removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Opening sshc again then needs the URL from `sshc` (or `sshc open`).
+"Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Opening sshc again then needs the URL from `sshc` (or `sshc open`).

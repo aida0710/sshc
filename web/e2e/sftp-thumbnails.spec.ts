@@ -193,12 +193,12 @@ test("the grid selects, opens and takes the keyboard like the rows, and is kept 
   await expect(page.getByRole("button", { name: "Grid", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Settings > SFTP turns the thumbnails off, and the list asks for nothing", async ({ page, installation }) => {
+test("Settings > Appearance turns the thumbnails off, and the list asks for nothing", async ({ page, installation }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const directory = await folderOfPhotos(installation.home);
   const asked = asksForThumbnails(page);
   await openApplication(page, installation);
-  await openSettingsPage(page, "SFTP");
+  await openSettingsPage(page, "Appearance");
   const thumbnails = page.getByRole("checkbox", { name: "Show thumbnails of images" });
   await expect(thumbnails).toBeChecked();
   await thumbnails.click();
