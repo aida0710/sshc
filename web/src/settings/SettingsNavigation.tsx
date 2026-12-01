@@ -3,10 +3,11 @@ import { Icon } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
 import { PresetPicker } from "./PresetPicker";
 import { settingsPageMeta, settingsTabPagePath, settingsTabPages, type SettingsGroup, type SettingsPage, type SettingsTab } from "./settingsRoute";
+import { SettingsOwner } from "./SettingsOwner";
 import { useSettingsTabs } from "./useSettingsTabs";
 
-// ページの一覧。開いているページからほかのページへ1回で移れるように、ページの横に出す。誰の設定かは上のタブで
-// 選び（SettingsTabs）、ここには、そのタブのページだけを並べる。プリセットのタブでは、編集する
+// ページの一覧。開いているページからほかのページへ1回で移れるように、ページの横に出す。設定の画面は相手ごとに別々で
+// （SettingsOwner）、ここには、その相手のページだけを並べる。ほかの相手の設定へは Menu から移る。プリセットのタブでは、編集する
 // プリセットを一覧の上で選ぶ。マシンのタブでは、そのマシンだけの設定のあとに、そのマシンと設定を共有する
 // すべてのマシンに届く設定を、見出しで分けて置く。行の見た目はサイドバーと同じ。
 export function SettingsNavigation({
@@ -30,6 +31,7 @@ export function SettingsNavigation({
     // sticky: the list stays in view while a long settings page scrolls beside it.
     <nav aria-label={t("settings.heading")} className="sticky top-2 hidden w-[220px] shrink-0 flex-col gap-0.5 self-start px-2.5 py-4 md:flex">
       <h2 className="px-2 pb-2 text-xs font-medium text-ink-faint">{t("settings.heading")}</h2>
+      <div className="mb-3 px-2"><SettingsOwner tab={tab} /></div>
       {tab === "preset" ? <PresetPicker layout="list" editing={editingPreset} onEdit={onEditPreset} /> : null}
       {pages.map((page, index) => {
         const meta = settingsPageMeta[page];

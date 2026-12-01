@@ -19,7 +19,8 @@ import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSecti
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
 import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
-import { SettingsTabs } from "./SettingsTabs";
+import { SettingsOwner } from "./SettingsOwner";
+import { useSettingsTabs } from "./useSettingsTabs";
 import { useScreenPreset } from "./screenPreset";
 import { presetInUse, useSettingsOf, useShownRunTarget, useThisMachineSettings, type SettingsLibrary } from "./settingsStore";
 import { PageHeader } from "../ui/page";
@@ -139,7 +140,8 @@ function SettingsPages({
   const enginePreset = presetInUse(useSettingsOf(library).document).id;
   const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
   // 見出しの横のタグは、タブが言うマシンと同じ名前で範囲を言う。
-  const pageScope = all ? undefined : settingsPageMeta[page].scope === "engine" && !ofRemote ? "thisMachine" : settingsPageMeta[page].scope;
+  const pageScope = all ? undefined : settingsPageMeta[page].scope;
+  const ownerName = useSettingsTabs().tabs.find((candidate) => candidate.tab === tab)?.label;
   const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
@@ -161,20 +163,19 @@ function SettingsPages({
     <div className="contents" onKeyDown={saveOnEnter}>
     <PageBoard
       saveBar
-      top={onNavigatePage === undefined || tab === null ? undefined : <SettingsTabs current={tab} onNavigate={onNavigatePage} />}
       aside={onNavigatePage === undefined || tab === null ? null : (
         <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
       )}
       className={mobileTouchTargets}
     >
-      {/* スマホではページの一覧が出ないので、誰の設定かを選ぶ帯をページの上に置く。 */}
-      {compact && onNavigatePage !== undefined ? <div className="mb-3"><SettingsTabs current={tab} onNavigate={onNavigatePage} /></div> : null}
+      {/* スマホではページの一覧が出ないので、誰の設定かをページの上で言う。 */}
+      {compact && tab !== null ? <div className="mb-3"><SettingsOwner tab={tab} /></div> : null}
       <PageHeader
         title={t(pageTitle)}
         meta={pageScope === undefined ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
-            <SettingScopeTag scope={pageScope} presetId={editingPreset} />
+            <SettingScopeTag scope={pageScope} presetId={editingPreset} engineName={ownerName} />
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />

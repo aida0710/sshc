@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { hintText, sizedControl } from "../ui/form";
+import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
@@ -108,7 +108,6 @@ export function PresetPicker({ editing, onEdit, layout }: {
       <span className="px-0.5 text-xs text-ink-faint">{t("settings.presetToEdit")}</span>
       <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">{status}</div>
-      {runTarget === null ? null : <p className={hintText}>{t("settings.presetThisMachineNote")}</p>}
       {failure === "" || naming !== null ? null : <Notice tone="danger" compact>{failure}</Notice>}
       {naming === null ? null : (
         <InputDialog

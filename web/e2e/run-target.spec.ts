@@ -743,7 +743,7 @@ test("draws a remote session with this machine's preset chosen for it, and write
     const shoot = async (path: string, name: string) => {
       await page.goto(new URL(path, page.url()).toString());
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-settings-tab]").first()).toBeVisible();
+      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-settings-owner]").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `${directory}/${name}.png` });
       await page.setViewportSize({ width: 390, height: 844 });

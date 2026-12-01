@@ -22,12 +22,14 @@ const scopeLabels: Record<Exclude<SettingScope, "preset" | "engine">, MessageKey
 
 // useSettingScopeLabel names a scope. プリセットはこのマシンのもので、名前を添える。
 // presetId が無ければ画面が読むプリセットで、Settings の外の設定が書く先である。
-export function useSettingScopeLabel(): (scope: SettingScope, presetId?: string) => string {
+// engineName は、engine の範囲で名前を言うマシン。無ければ、画面が相手にしているエンジンである。
+export function useSettingScopeLabel(): (scope: SettingScope, presetId?: string, engineName?: string) => string {
   const t = useTranslate();
   const settingsDocument = useThisMachineSettings().document;
   const runTarget = useShownRunTarget();
   const onScreen = useScreenPreset();
-  return (scope, presetId) => {
+  return (scope, presetId, engineName) => {
+    if (scope === "engine" && engineName !== undefined) return t("settings.scopeEngineNamed", { name: engineName });
     if (scope === "engine") return runTarget === null ? t("settings.scopeThisMachine") : t("settings.scopeEngineNamed", { name: runTarget });
     if (scope !== "preset") return t(scopeLabels[scope]);
     const preset = presetId === undefined ? onScreen : settingsDocument?.presets.find((candidate) => candidate.id === presetId);
@@ -36,8 +38,8 @@ export function useSettingScopeLabel(): (scope: SettingScope, presetId?: string)
   };
 }
 
-export function SettingScopeTag({ scope, presetId }: { scope: SettingScope; presetId?: string }) {
+export function SettingScopeTag({ scope, presetId, engineName }: { scope: SettingScope; presetId?: string; engineName?: string | undefined }) {
   const label = useSettingScopeLabel();
   // プリセットの名前はユーザーが付けるので、長さが決まらない。
-  return <Tag truncate={scope === "preset"}>{label(scope, presetId)}</Tag>;
+  return <Tag truncate={scope === "preset"}>{label(scope, presetId, engineName)}</Tag>;
 }
