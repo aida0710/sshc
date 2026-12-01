@@ -1242,7 +1242,6 @@ export const en = {
   "sftp.manager.reconnectAttempt": "Reconnect {attempt}/{maximum} (pause to stop)",
   "sftp.manager.settings": "Transfer settings",
   "sftp.settingsHeading": "SFTP",
-  "sftp.settingsListHeading": "File list",
   "sftp.settingsThumbnailsRow": "Thumbnails",
   "sftp.settingsThumbnails": "Show thumbnails of images",
   "sftp.settingsThumbnailsHint": "They are made by reading the images from the host, which adds to mobile data.",

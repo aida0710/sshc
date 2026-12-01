@@ -1245,7 +1245,6 @@ export const ja = {
   "sftp.manager.reconnectAttempt": "再接続 {attempt}/{maximum}（一時停止で中止）",
   "sftp.manager.settings": "転送設定",
   "sftp.settingsHeading": "SFTP",
-  "sftp.settingsListHeading": "一覧",
   "sftp.settingsThumbnailsRow": "サムネイル",
   "sftp.settingsThumbnails": "画像のサムネイルを出す",
   "sftp.settingsThumbnailsHint": "画像を接続先から読み込んで作成するため、モバイル回線では通信量が増えます。",
