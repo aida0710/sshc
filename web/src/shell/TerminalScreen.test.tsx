@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
+import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useTerminalSessions } from "../terminal/sessions";
@@ -11,6 +12,9 @@ import { useSplitView } from "../splitView/useSplitView";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { engineActionLog } from "../testing/engineActionLog";
 import { TerminalScreen } from "./TerminalScreen";
+
+// 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
+vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
 
 const emptyList = { sessions: [], maxSessions: 50 };
 
@@ -72,8 +76,19 @@ function Screen({ api, targets, connectedEngines = new Set() }: { api: TerminalS
       onOpenSnippet={vi.fn()}
       onOSC52Change={vi.fn(async () => undefined)}
       onOpenVault={vi.fn()}
+      onOpenThisMachineUpdate={openThisMachineUpdate}
     />
   );
+}
+
+// openThisMachineUpdate は、パネルが「このマシンの更新」を開くよう頼んだことを数える。
+const openThisMachineUpdate = vi.fn();
+
+// incompatible は、互換の番号が違うと断られたこと。remote と thisMachine は、それぞれの番号。
+function incompatible(remoteVersion: string, compatibility: { thisMachine: number; remote: number }) {
+  return new ApiError("remote_engine_incompatible", 409, {
+    code: "remote_engine_incompatible", message: "request rejected", detail: remoteVersion, runTargetCompatibility: compatibility,
+  });
 }
 
 function refusal(code: string, reason?: string, detail?: string) {
@@ -98,6 +113,10 @@ function buttonNames(panel: HTMLElement): string[] {
     .map((button) => button.textContent ?? "");
 }
 
+beforeEach(() => {
+  vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5 });
+  openThisMachineUpdate.mockClear();
+});
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("TerminalScreen while the run target refuses its session list", () => {
@@ -209,6 +228,29 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("names the older side and its compatibility, and says what updating the engine changes", async () => {
+    vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v0.54.0", compatibility: 5 } });
+    const older = incompatible("v0.51.0", { thisMachine: 5, remote: 4 });
+    const { panel } = await renderRefused(older, runTargets("r100", enginesApi({ status: vi.fn().mockRejectedValue(older) })));
+    expect(panel).toHaveTextContent("The sshc on r100 is the older one");
+    expect(panel).toHaveTextContent("Compatibility 4");
+    expect(panel).toHaveTextContent("Compatibility 5");
+    await waitFor(() => expect(panel).toHaveTextContent("Remote session compatibility: 4 → 5"));
+    expect(panel).toHaveTextContent("r100 can be used as a remote session");
+  });
+
+  it("sends the person to this machine's update, not the engine's, when this machine is the older side", async () => {
+    const user = userEvent.setup();
+    const api = enginesApi();
+    const { panel } = await renderRefused(incompatible("v0.60.0", { thisMachine: 5, remote: 6 }), runTargets("r100", api));
+    expect(panel).toHaveAccessibleName("This machine’s sshc is too old to work with r100");
+    expect(panel).toHaveTextContent("Updating sshc on r100 does not help");
+    expect(buttonNames(panel)).not.toContain("Update r100");
+    await user.click(within(panel).getByRole("button", { name: "Check this machine’s update" }));
+    expect(openThisMachineUpdate).toHaveBeenCalledOnce();
+    expect(api.control).not.toHaveBeenCalled();
+  });
+
   it("switches back to this machine and opens engine information for the run target", async () => {
     const user = userEvent.setup();
     const { panel, targets } = await renderRefused(refusal("remote_engine_unreachable"));
@@ -252,6 +294,7 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       onOpenSnippet={vi.fn()}
       onOSC52Change={vi.fn(async () => undefined)}
       onOpenVault={vi.fn()}
+      onOpenThisMachineUpdate={openThisMachineUpdate}
     />
   );
 }

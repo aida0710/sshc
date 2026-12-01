@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"sshc/internal/releasecheck"
+	"sshc/internal/remoteengine"
 )
 
 func TestRunUpdateRefusesAnUnmanagedExecutableBeforeNetworkAccess(t *testing.T) {
@@ -508,5 +509,43 @@ func TestUpdateDoesNotAskToUnlockAPasswordlessVaultAfterRestartingTheService(t *
 	}
 	if len(status.asked) != 1 || status.asked[0] != "/home/test" {
 		t.Fatalf("asked homes = %q, want the update's home once", status.asked)
+	}
+}
+
+func TestRunUpdateSaysHowTheRemoteSessionCompatibilityChangesBeforeAsking(t *testing.T) {
+	for name, tc := range map[string]struct {
+		read func(context.Context, string) (int, error)
+		want string
+	}{
+		"the release keeps the number": {
+			read: func(context.Context, string) (int, error) { return remoteengine.Compatibility, nil },
+			want: fmt.Sprintf("remote session compatibility stays %d;", remoteengine.Compatibility),
+		},
+		"the release raises the number": {
+			read: func(context.Context, string) (int, error) { return remoteengine.Compatibility + 1, nil },
+			want: fmt.Sprintf("remote session compatibility changes from %d to %d; remote sessions need sshc updated on both sides", remoteengine.Compatibility, remoteengine.Compatibility+1),
+		},
+		"the number could not be read": {
+			read: func(context.Context, string) (int, error) { return 0, releasecheck.ErrCompatibilityUnknown },
+			want: "the number after the update could not be checked",
+		},
+	} {
+		var stdout bytes.Buffer
+		var asked string
+		code := runUpdate(context.Background(), updateRun{current: "v0.13.6", yes: true, stdout: &stdout, stderr: io.Discard, dependencies: updateDependencies{
+			executable: func() (string, error) { return "/managed/sshc", nil },
+			detect:     func(string) (installation, error) { return installation{manager: managerShell}, nil },
+			latest: func(context.Context) (releasecheck.Release, error) {
+				return releasecheck.Release{Version: "0.14.0"}, nil
+			},
+			compatibility: func(ctx context.Context, tag string) (int, error) {
+				asked = tag
+				return tc.read(ctx, tag)
+			},
+			install: func(context.Context, installation, releasecheck.Release, io.Writer, io.Writer) error { return nil },
+		}})
+		if code != 0 || asked != "v0.14.0" || !strings.Contains(stdout.String(), tc.want) {
+			t.Errorf("%s: code=%d asked=%q stdout=%q", name, code, asked, stdout.String())
+		}
 	}
 }

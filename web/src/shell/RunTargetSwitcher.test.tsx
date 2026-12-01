@@ -3,8 +3,9 @@ import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
 import type { HostEntry } from "../api/config";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { engineActionLog } from "../testing/engineActionLog";
@@ -54,6 +55,17 @@ function vaultUnlockState(overrides: Partial<RemoteVaultUnlockState> = {}): Remo
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+// 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
+vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
+beforeEach(() => { vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5 }); });
+
+// incompatibleBy は、互換の番号が違うと断られたこと。番号から、どちらが古いかが分かる。
+function incompatibleBy(compatibility: { thisMachine: number; remote: number }) {
+  return new ApiError("remote_engine_incompatible", 409, {
+    code: "remote_engine_incompatible", message: "request rejected", detail: "v0.51.0", runTargetCompatibility: compatibility,
+  });
+}
 
 function incompatibleEngine() {
   return new ApiError("remote_engine_incompatible", 409, { code: "remote_engine_incompatible", message: "request rejected", detail: "v0.51.0" });
@@ -439,6 +451,26 @@ describe("EngineInfoDialog", () => {
     expect(within(dialog).getAllByText("Version")).toHaveLength(1);
     expect(within(dialog).getByText("v0.53.0")).toBeInTheDocument();
     expect(within(dialog).getByText("Vault")).toBeInTheDocument();
+  });
+
+  it("names the older engine, and says in the confirmation how its compatibility changes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5, latest: { version: "v0.53.0", compatibility: 5 } });
+    const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 4 })) });
+    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
+    expect(await within(dialog).findByText(/its sshc is the older one .* Update it\?/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Update" }));
+    const confirmation = screen.getByRole("dialog", { name: "Update sshc on r100?" });
+    await waitFor(() => expect(confirmation).toHaveTextContent("Remote session compatibility: 4 → 5"));
+    expect(confirmation).toHaveTextContent("r100 can be used as a remote session");
+  });
+
+  it("says to update this machine when this machine is the older side", async () => {
+    const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 6 })) });
+    render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
+    expect(await within(dialog).findByText(/this machine’s sshc is the older one .* Updating r100 does not help\./)).toBeInTheDocument();
   });
 
   it("says the engine is not running with the commands that start it, without naming the host again", async () => {

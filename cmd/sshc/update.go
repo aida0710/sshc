@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"sshc/internal/releasecheck"
+	"sshc/internal/remoteengine"
 )
 
 const (
@@ -36,9 +37,11 @@ var errHomebrewTapNotRefreshed = errors.New("Homebrew may not have refreshed " +
 	", for example because HOMEBREW_NO_AUTO_UPDATE is set")
 
 type updateDependencies struct {
-	executable        func() (string, error)
-	detect            func(string) (installation, error)
-	latest            func(context.Context) (releasecheck.Release, error)
+	executable func() (string, error)
+	detect     func(string) (installation, error)
+	latest     func(context.Context) (releasecheck.Release, error)
+	// compatibility は、tag のリリースのリモートセッションの互換の番号を読む。確認に出すだけで、nil なら出さない。
+	compatibility     func(ctx context.Context, tag string) (int, error)
 	install           func(context.Context, installation, releasecheck.Release, io.Writer, io.Writer) error
 	installWeb        func(context.Context, webInstallRequest) error
 	upgradeHomebrew   func(context.Context, webInstallRequest) (string, error)
@@ -51,17 +54,19 @@ type updateDependencies struct {
 
 func defaultUpdateDependencies() updateDependencies {
 	checker := &releasecheck.Checker{
-		API:  releasecheck.LatestAPI,
-		Page: releasecheck.LatestPage,
-		HTTP: &http.Client{Timeout: updateReleaseCheckTimeout},
+		API:    releasecheck.LatestAPI,
+		Page:   releasecheck.LatestPage,
+		Source: releasecheck.RunTargetCompatibilitySource,
+		HTTP:   &http.Client{Timeout: updateReleaseCheckTimeout},
 	}
 	installerClient := taggedInstallerHTTPClient()
 	commands := systemInstallationCommands{}
 	installers := webInstallers{client: installerClient, commands: commands}
 	return updateDependencies{
-		executable: os.Executable,
-		detect:     detectInstallation,
-		latest:     checker.Latest,
+		executable:    os.Executable,
+		detect:        detectInstallation,
+		latest:        checker.Latest,
+		compatibility: checker.RunTargetCompatibility,
 		install: func(ctx context.Context, found installation, release releasecheck.Release, stdout, stderr io.Writer) error {
 			installer := updateInstaller{client: installerClient, commands: commands, stdout: stdout, stderr: stderr}
 			return installer.install(ctx, found, release)
@@ -203,9 +208,27 @@ func (run updateRun) confirm(ctx context.Context, plan updatePlan) (bool, int) {
 	} else if run.dependencies.restartService != nil {
 		fmt.Fprintln(run.stdout, "sshc: if its managed service is active, it will restart and a password-protected vault will lock")
 	}
+	if run.dependencies.compatibility != nil {
+		after, err := run.dependencies.compatibility(ctx, plan.latest.Version)
+		fmt.Fprintln(run.stdout, "sshc: "+runTargetCompatibilityNotice(remoteengine.Compatibility, after, err == nil))
+	}
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
 	})
+}
+
+// runTargetCompatibilityNotice は、更新でリモートセッションの互換の番号がどう変わるかを言う。番号が変わると、
+// リモートセッションの相手の sshc も更新するまで、その相手とは使えない。known が false なら、更新後の番号は
+// 読めなかった。
+func runTargetCompatibilityNotice(before, after int, known bool) string {
+	switch {
+	case !known:
+		return fmt.Sprintf("remote session compatibility is %d now; the number after the update could not be checked", before)
+	case before == after:
+		return fmt.Sprintf("remote session compatibility stays %d; remote sessions keep working without updating the other side", before)
+	default:
+		return fmt.Sprintf("remote session compatibility changes from %d to %d; remote sessions need sshc updated on both sides", before, after)
+	}
 }
 
 // install は、見つけた管理元で新しい版を入れる。

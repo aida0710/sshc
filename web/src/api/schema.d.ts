@@ -1602,6 +1602,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/run-target-compatibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reports the run-target compatibility of this machine's sshc and of the latest release, from the retained release check. Never contacts GitHub. */
+        get: operations["getRunTargetCompatibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/update/check": {
         parameters: {
             query?: never;
@@ -3231,6 +3248,19 @@ export interface components {
             reason?: string;
             limit?: number;
             directive?: string;
+            runTargetCompatibility?: components["schemas"]["RunTargetCompatibilityPair"];
+        };
+        RunTargetCompatibilityPair: {
+            thisMachine: number;
+            remote: number;
+        };
+        RunTargetCompatibility: {
+            current: number;
+            latest?: components["schemas"]["ReleaseRunTargetCompatibility"];
+        };
+        ReleaseRunTargetCompatibility: {
+            version: string;
+            compatibility: number;
         };
         KeyReference: {
             directive: string;
@@ -8873,6 +8903,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["About"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    getRunTargetCompatibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run-target compatibility of this sshc and of the latest release */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTargetCompatibility"];
                 };
             };
             401: components["responses"]["Problem"];

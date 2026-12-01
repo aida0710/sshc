@@ -2761,6 +2761,19 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/run-target-compatibility:
+    get:
+      operationId: getRunTargetCompatibility
+      description: Reports the run-target compatibility of this machine's sshc and of the latest release, from the retained release check. Never contacts GitHub.
+      responses:
+        "200":
+          description: Run-target compatibility of this sshc and of the latest release
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunTargetCompatibility" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/update/check:
     post:
       operationId: refreshUpdate
@@ -4810,6 +4823,35 @@ components:
         # 設定ファイル（OpenVPN の .ovpn）の中の誤りでは、断った指示の名前が入る。行番号は
         # line に入る。どちらも engine が決めた語と数だけで、設定ファイルの中身は載せない。
         directive: { type: string }
+        # remote_engine_incompatible のときの、このマシンと接続先のリモートセッションの互換の番号。画面は、
+        # 古いほうを更新するよう案内する。
+        runTargetCompatibility: { $ref: "#/components/schemas/RunTargetCompatibilityPair" }
+    RunTargetCompatibilityPair:
+      type: object
+      additionalProperties: false
+      required: [thisMachine, remote]
+      properties:
+        thisMachine: { type: integer, minimum: 1 }
+        # 0 は、番号を書かない古い sshc。
+        remote: { type: integer, minimum: 0 }
+    # このマシンの sshc のリモートセッションの互換の番号と、最新のリリースの番号。更新の確認に出す。
+    # このマシンのエンジンだけが答え、リモートセッションには取り次がない。番号が同じ相手とは、相手も同じ番号を
+    # 持つので、リモートセッションの sshc の今の番号もこれで分かる。
+    RunTargetCompatibility:
+      type: object
+      additionalProperties: false
+      required: [current]
+      properties:
+        current: { type: integer, minimum: 1 }
+        # 最新のリリースと、その番号。リリースを確かめられていないときと、番号を読めなかったときは無い。
+        latest: { $ref: "#/components/schemas/ReleaseRunTargetCompatibility" }
+    ReleaseRunTargetCompatibility:
+      type: object
+      additionalProperties: false
+      required: [version, compatibility]
+      properties:
+        version: { type: string }
+        compatibility: { type: integer, minimum: 1 }
     KeyReference:
       type: object
       additionalProperties: false

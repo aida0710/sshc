@@ -188,6 +188,23 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 	}
 }
 
+func TestAnIncompatibleEngineIsRefusedWithBothCompatibilitiesSoTheOlderSideCanBeNamed(t *testing.T) {
+	directory := &fakeEngineDirectory{engines: []string{"r100"}}
+	engine := remoteEnginesEngine(directory)
+	for name, tc := range map[string]struct{ named, want int }{
+		"a newer remote":                {named: remoteengine.Compatibility + 1, want: remoteengine.Compatibility + 1},
+		"a remote that names no number": {named: 0, want: 0},
+		"a remote that names nonsense":  {named: -3, want: 0},
+	} {
+		directory.statusErr = &remoteengine.IncompatibleEngineError{Local: "v0.53.0", Remote: "v0.54.0", RemoteCompatibility: tc.named}
+		recorder := send(t, engine, http.MethodGet, "/api/v1/engines/r100/status", "", nil)
+		pair := decodeAs[api.Problem](t, recorder.Body.String()).RunTargetCompatibility
+		if pair == nil || pair.ThisMachine != remoteengine.Compatibility || pair.Remote != tc.want {
+			t.Errorf("%s: %s", name, recorder.Body.String())
+		}
+	}
+}
+
 func TestATerminalOperationIsForwardedToTheSamePathOnTheRemoteEngine(t *testing.T) {
 	directory := &fakeEngineDirectory{}
 	engine := remoteEnginesEngine(directory)

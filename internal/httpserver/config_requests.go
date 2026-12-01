@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/api"
 	"sshc/internal/application"
 )
 
@@ -67,6 +68,8 @@ type problemPayload struct {
 	// Directive は、設定ファイル（OpenVPN の .ovpn）の中で断った指示の名前である。行番号は
 	// Line に入る。どちらも Go が決めた語と数だけで、設定ファイルの中身は載せない。
 	Directive string `json:"directive,omitempty"`
+	// RunTargetCompatibility は、remote_engine_incompatible のときの、このマシンと接続先の互換の番号である。
+	RunTargetCompatibility *api.RunTargetCompatibilityPair `json:"runTargetCompatibility,omitempty"`
 }
 
 // declaredGroup は、拒否された directory 操作が対象としていた group を示す。

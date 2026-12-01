@@ -53,6 +53,27 @@ describe("AboutPage", () => {
     expect(within(notes[0] as HTMLElement).getByRole("link", { name: "View on GitHub" })).toHaveAttribute("href", status.releases?.[0]?.pageUrl);
   });
 
+  it("shows the compatibility number of the running sshc and of the newer version among the update facts", async () => {
+    const readCompatibility = vi.fn().mockResolvedValue({ current: 5, latest: { version: "v1.2.0", compatibility: 6 } });
+    render(<AboutPage api={api} updates={updates()} readCompatibility={readCompatibility} />);
+    const facts = (await screen.findByText("Remote session compatibility")).closest("dl") as HTMLElement;
+    expect(within(facts).getByText("5 (v1.2.0: 6)")).toBeVisible();
+  });
+
+  it("leaves out the newer version's compatibility number when the number read is for another version", async () => {
+    const readCompatibility = vi.fn().mockResolvedValue({ current: 5, latest: { version: "v1.1.0", compatibility: 6 } });
+    render(<AboutPage api={api} updates={updates()} readCompatibility={readCompatibility} />);
+    const facts = (await screen.findByText("Remote session compatibility")).closest("dl") as HTMLElement;
+    expect(within(facts).getByText("5")).toBeVisible();
+  });
+
+  it("reads the compatibility numbers again after checking for an update", async () => {
+    const readCompatibility = vi.fn().mockResolvedValue({ current: 5 });
+    render(<AboutPage api={api} updates={updates()} readCompatibility={readCompatibility} />);
+    expect(await screen.findByText("Remote session compatibility")).toBeVisible();
+    await waitFor(() => expect(readCompatibility.mock.calls.length).toBeGreaterThan(1));
+  });
+
   it("shows a release's notes without linking to a page that is not sshc's release page", async () => {
     const elsewhere = { version: "v1.2.0", pageUrl: "https://example.invalid/aida0710/sshc/releases/tag/v1.2.0", body: "Notes from elsewhere" };
     const { container } = render(<AboutPage api={api} updates={updates({ ...status, releases: [elsewhere, ...(status.releases ?? []).slice(1)] })} />);

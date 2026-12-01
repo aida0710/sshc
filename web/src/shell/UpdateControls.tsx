@@ -4,6 +4,7 @@ import type { TerminalSessionsApi } from "../api/terminalSessions";
 import type { UpdateApi, UpdateJob, UpdatePreview, UpdateStatus } from "../api/update";
 import { useTranslate } from "../i18n/context";
 import { EngineEndingSessionsList } from "../terminal/EndingSessionsList";
+import { RunTargetCompatibilityChange } from "../terminal/RunTargetCompatibilityChange";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Button } from "../ui/surface";
 import { updateMessage } from "./updateMessage";
@@ -16,10 +17,12 @@ type UpdateControlsProps = {
   // sessions is this machine's terminal API: the update restarts this
   // machine's engine, whatever run target the terminal shows.
   sessions: Pick<TerminalSessionsApi, "terminalSessions">;
+  // runTarget は、api が更新するのがリモートセッションの sshc のときの、その接続名。null はこのマシン。
+  runTarget: string | null;
   onStart: (job: UpdateJob) => void;
 };
 
-export function UpdateControls({ status, api, sessions, onStart }: UpdateControlsProps) {
+export function UpdateControls({ status, api, sessions, runTarget, onStart }: UpdateControlsProps) {
   const t = useTranslate();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [preview, setPreview] = useState<UpdatePreview | null>(null);
@@ -73,11 +76,15 @@ export function UpdateControls({ status, api, sessions, onStart }: UpdateControl
           body={
             <>
               {preview === null ? <PanelState layout="line" tone="loading" title={t("update.preparing")} /> : (
-                <p>{t(preview.manager === "homebrew" ? "update.confirmHomebrewVersion" : "update.confirmVersion", {
-                  current: preview.current,
-                  target: preview.target,
-                  manager: preview.manager === "homebrew" ? "Homebrew" : preview.manager,
-                })}</p>
+                <>
+                  <p>{t(preview.manager === "homebrew" ? "update.confirmHomebrewVersion" : "update.confirmVersion", {
+                    current: preview.current,
+                    target: preview.target,
+                    manager: preview.manager === "homebrew" ? "Homebrew" : preview.manager,
+                  })}</p>
+                  <RunTargetCompatibilityChange target={preview.target}
+                    side={runTarget === null ? { kind: "thisMachine" } : { kind: "remote", alias: runTarget, sides: null }} />
+                </>
               )}
               <p>{t("update.disconnectWarning")}</p>
               <EngineEndingSessionsList api={sessions} />
