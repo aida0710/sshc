@@ -113,8 +113,8 @@ const limitLabel = "col-span-3 grid grid-cols-subgrid items-center sm:inline-fle
 
 const limitRow = `grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-[18px] ${unitText}`;
 
-// The numbers of one row in a sentence-like line. Each input keeps its full name (the short words beside them only
-// make sense together), and all take the row's description.
+// 1行の数を、文のように並べる。欄の横の短い語は並べて初めて意味が通るので、どの欄も自分の名前を全部持ち、
+// 行の説明を受け取る。
 function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGroupProps & DescribableControlProps) {
   const t = useTranslate();
   const maxSessions = useFieldError(problems.maxSessions ?? "", description);

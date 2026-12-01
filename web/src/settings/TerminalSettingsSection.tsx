@@ -28,13 +28,13 @@ function tabId(tab: TerminalSettingsTab): string {
   return `terminal-settings-${tab}-tab`;
 }
 
-// The font size is the only typed number on the look tab.
+// 表示のタブで打ち込む数は、フォントサイズだけである。
 function tabOfNumber(field: TypedNumber["field"]): TerminalSettingsTab {
   return field === "fontSize" ? "look" : "operation";
 }
 
-// 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限。A computer
-// shows the groups as tabs so each fits on one screen; a phone shows every group as a card.
+// 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限。PC では、
+// まとまりごとのタブにして1画面に収める。スマホでは、どのまとまりもカードにして並べる。
 //
 // このページは、設定のページの上で選んだプリセット（presetId。このマシンのもの）を編集する。sshc エンジンが読む
 // ターミナルの設定（開始フォルダ、最大セッション数など）は Sessions のページにある。

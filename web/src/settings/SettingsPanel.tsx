@@ -155,7 +155,7 @@ function SettingsPages({
   const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
-  // On a phone the list of pages is not shown, so a screen page carries the picker itself.
+  // スマホではページの一覧が出ないので、プリセットに保存するページが、編集するプリセットの欄を自分で持つ。
   const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "screen" || (settingsPageMeta[page].group === "engine" && !ofRemote));
 
   // A dialog opened from the page has its own fields and Enter; its events reach here through React's tree only.
