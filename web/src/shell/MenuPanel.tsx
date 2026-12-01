@@ -13,6 +13,7 @@ import { PageBoard } from "../ui/PageBoard";
 import { Notice } from "../ui/surface";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useScreenPresetChoice } from "../settings/useScreenPresetChoice";
+import { useSettingsGroupLabels } from "../settings/useSettingsGroupLabels";
 import type { MenuGroup, MenuItem } from "./menuEntries";
 import { availableRelease, useUpdateStatus } from "./useUpdateStatus";
 
@@ -37,6 +38,13 @@ export function MenuPanel({
   const api = givenApi ?? engineUpdates;
   const compact = useMediaQuery(mobileViewportQuery);
   const release = availableRelease(useUpdateStatus(api).status);
+  const settingsGroupLabels = useSettingsGroupLabels();
+
+  // Settings のまとまりは、どこに置く設定かが分かるように、見出しにグループの名前を足す。
+  function heading(group: MenuGroup) {
+    const name = group.settingsGroup === undefined ? null : settingsGroupLabels[group.settingsGroup];
+    return name === null ? t(group.label) : t("menu.settingsGroup", { group: name });
+  }
 
   // About tells of a published version in place of its usual line, so the Menu shows it without a badge.
   function describe(item: MenuItem) {
@@ -47,7 +55,7 @@ export function MenuPanel({
   const groups = columns.map((column, index) => (
     <div key={index} className="flex min-w-0 flex-col gap-[18px]">
       {column.map((group) => (
-        <MenuGroupSection key={group.label} label={t(group.label)} compact={compact}>
+        <MenuGroupSection key={`${group.label}/${group.settingsGroup ?? ""}`} label={heading(group)} compact={compact}>
           {group.items.map((item) => (
             <MenuLink key={item.key} item={item} description={describe(item)} compact={compact} onNavigate={onNavigate} />
           ))}

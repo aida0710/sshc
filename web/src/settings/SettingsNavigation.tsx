@@ -4,14 +4,13 @@ import { Icon } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
 import { PresetPicker } from "./PresetPicker";
 import { settingsPageMeta, settingsPages, type SettingsGroup, type SettingsPage } from "./settingsRoute";
-import { useShownRunTarget } from "./settingsStore";
+import { useSettingsGroupLabels } from "./useSettingsGroupLabels";
 
-const groupOrder: readonly SettingsGroup[] = ["screen", "engine", "shared", "actions"];
+const groupOrder: readonly SettingsGroup[] = ["shared", "screen", "engine", "actions"];
 
 // ページの一覧。開いているページからほかのページへ1回で移れるように、ページの横に出す。グループは、設定の
-// 置き場所で分ける: 画面の設定（このマシンのプリセット。上で編集するものを選ぶ）と、sshc エンジンの設定
-// （選んでいるリモートセッションのエンジン。選んでいなければこのマシン）と、そのエンジンと設定を共有する
-// すべてのマシンに届く設定。そのエンジンのセッションへの操作は、
+// 置き場所で分ける: すべてのマシンに届く設定、画面の設定（このマシンのプリセット。上で編集するものを選ぶ）と、sshc エンジンの設定
+// （選んでいるリモートセッションのエンジン。選んでいなければこのマシン）。そのエンジンのセッションへの操作は、
 // 名前の代わりに線で区切って最後に置く。行の見た目はサイドバーと同じ。
 export function SettingsNavigation({
   current,
@@ -25,13 +24,7 @@ export function SettingsNavigation({
   onEditPreset: (id: string) => void;
 }) {
   const t = useTranslate();
-  const runTarget = useShownRunTarget();
-  const groupLabels: Record<SettingsGroup, string | null> = {
-    screen: t("settings.groupScreen"),
-    engine: runTarget ?? t("settings.groupThisMachine"),
-    shared: t("settings.scopeAllMachines"),
-    actions: null,
-  };
+  const groupLabels = useSettingsGroupLabels();
   return (
     // sticky: the list stays in view while a long settings page scrolls beside it.
     <nav aria-label={t("settings.heading")} className="sticky top-2 hidden w-[220px] shrink-0 flex-col gap-0.5 self-start px-2.5 py-4 md:flex">

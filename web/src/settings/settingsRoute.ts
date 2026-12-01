@@ -3,6 +3,8 @@ import type { IconName } from "../ui/icons";
 import type { SettingsLibrary } from "./settingsStore";
 
 export const settingsPages = [
+  "General",
+  "Machines",
   "Appearance",
   "Terminal",
   "Shortcuts",
@@ -11,8 +13,6 @@ export const settingsPages = [
   "Sessions",
   "SFTP",
   "Vault",
-  "General",
-  "Machines",
   "Connections",
 ] as const;
 

@@ -1,6 +1,6 @@
 import type { MessageKey } from "../i18n/messages";
 import { sectionPath, type Section } from "../routing/sectionRoute";
-import { settingsPageMeta, settingsPages, type SettingsPage } from "../settings/settingsRoute";
+import { settingsPageMeta, settingsPages, type SettingsGroup, type SettingsPage } from "../settings/settingsRoute";
 import type { IconName } from "../ui/icons";
 import { sectionIcons, sectionLabels } from "./sectionPresentation";
 
@@ -15,6 +15,8 @@ export type MenuItem = {
 
 export type MenuGroup = {
   label: MessageKey;
+  // settingsGroup は、Settings のページのまとまりにだけ付く。Menu は、見出しにそのグループの名前を足す。
+  settingsGroup?: SettingsGroup;
   items: MenuItem[];
 };
 
@@ -59,16 +61,22 @@ const vault: MenuGroup = {
   ],
 };
 
-const settings: MenuGroup = {
-  label: "section.settings",
-  items: settingsPages.map((page) => ({
-    key: page,
-    label: settingsPageMeta[page].label,
-    description: settingsDescriptions[page],
-    icon: settingsPageMeta[page].icon,
-    href: settingsPageMeta[page].path,
-  })),
-};
+// Settings のページは、Settings の一覧と同じグループに分けて出す。セッションへの操作（actions）は、その
+// エンジンのグループの最後に置く。
+function settingsGroup(group: SettingsGroup, ...withGroups: SettingsGroup[]): MenuGroup {
+  const groups = [group, ...withGroups];
+  return {
+    label: "section.settings",
+    settingsGroup: group,
+    items: settingsPages.filter((page) => groups.includes(settingsPageMeta[page].group)).map((page) => ({
+      key: page,
+      label: settingsPageMeta[page].label,
+      description: settingsDescriptions[page],
+      icon: settingsPageMeta[page].icon,
+      href: settingsPageMeta[page].path,
+    })),
+  };
+}
 
 const tools: MenuGroup = {
   label: "shell.navMaintenance",
@@ -90,6 +98,6 @@ const others: MenuGroup = {
 // the settings, and the tools. Narrower screens show the same groups in this order.
 export const menuColumns: MenuGroup[][] = [
   [configuration, security, vault],
-  [settings],
+  [settingsGroup("shared"), settingsGroup("screen"), settingsGroup("engine", "actions")],
   [tools, others],
 ];
