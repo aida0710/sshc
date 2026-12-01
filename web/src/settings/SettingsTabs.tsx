@@ -1,18 +1,19 @@
 import { useTranslate } from "../i18n/context";
+import { Icon } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
-import { segmentClass, segmentedStrip } from "../ui/segmentedStyle";
 import { settingsTabPagePath, settingsTabPages, type SettingsTab } from "./settingsRoute";
 import { useSettingsTabs } from "./useSettingsTabs";
 
 // SettingsTabs は、誰の設定を開くかを選ぶ帯: プリセット（画面の設定）、このマシン、リモートセッションの接続先。
-// ページの一覧より先に選ぶものなので、Settings のいちばん上に置く。選ぶと、そのタブの最初のページへ移る。
-// ページを移るリンクなので、タブの一覧ではなくナビゲーションとして読み上げる。
+// ページの一覧より先に選ぶものなので、Settings のいちばん上に、一覧とページの両方にまたがる幅で置く。名前の下に、
+// 何の設定かを1行で添える。選ぶと、そのタブの最初のページへ移る。ページを移るリンクなので、タブの一覧ではなく
+// ナビゲーションとして読み上げる。
 export function SettingsTabs({ current, onNavigate }: { current: SettingsTab | null; onNavigate: (path: string) => void }) {
   const t = useTranslate();
   const { tabs, remoteShown } = useSettingsTabs();
   return (
-    <nav aria-label={t("settings.tabsLabel")} className={`${segmentedStrip} flex w-full min-w-0`}>
-      {tabs.map(({ tab, label }) => {
+    <nav aria-label={t("settings.tabsLabel")} className="flex min-w-0 gap-1.5 rounded-lg border border-line bg-well p-1.5">
+      {tabs.map(({ tab, label, caption, icon }) => {
         const first = settingsTabPages(tab, remoteShown)[0];
         if (first === undefined) return null;
         const path = settingsTabPagePath(first, tab, remoteShown);
@@ -28,10 +29,15 @@ export function SettingsTabs({ current, onNavigate }: { current: SettingsTab | n
               event.preventDefault();
               if (!selected) onNavigate(path);
             }}
-            // 接続名は長さが決まらないので、縮むのはそのタブだけにする。
-            className={`${segmentClass(selected)} flex items-center justify-center !px-1.5 ${tab === "remote" ? "min-w-0 flex-1" : remoteShown ? "shrink-0" : "flex-1"} ${selected ? "font-medium" : ""}`}
+            className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-3 py-2 transition-colors ${
+              selected ? "bg-sidebar text-ink shadow-pane" : "text-ink-muted hover:bg-hover hover:text-ink"
+            }`}
           >
-            <span className="min-w-0 truncate">{label}</span>
+            <Icon name={icon} className={`hidden size-[18px] shrink-0 md:block ${selected ? "text-accent" : ""}`} />
+            <span className="min-w-0 flex-1 text-center md:text-left">
+              <span className={`block truncate text-sm ${selected ? "font-medium" : ""}`}>{label}</span>
+              <span className="hidden truncate text-xs text-ink-faint md:block">{caption}</span>
+            </span>
           </a>
         );
       })}

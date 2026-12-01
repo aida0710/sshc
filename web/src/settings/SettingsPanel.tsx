@@ -161,6 +161,7 @@ function SettingsPages({
     <div className="contents" onKeyDown={saveOnEnter}>
     <PageBoard
       saveBar
+      top={onNavigatePage === undefined || tab === null ? undefined : <SettingsTabs current={tab} onNavigate={onNavigatePage} />}
       aside={onNavigatePage === undefined || tab === null ? null : (
         <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
       )}

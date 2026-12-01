@@ -21,6 +21,7 @@ import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 export function PageBoard({
   labelledBy,
   aside,
+  top,
   fill = false,
   wide = false,
   stretch = false,
@@ -31,6 +32,8 @@ export function PageBoard({
   // labelledBy names the region after the page's heading, when the page has one.
   labelledBy?: string;
   aside?: ReactNode;
+  // top は、横の一覧と板の両方の上に、幅いっぱいで置くもの（Settings の、誰の設定かを選ぶタブ）。
+  top?: ReactNode;
   fill?: boolean;
   wide?: boolean;
   stretch?: boolean;
@@ -49,8 +52,8 @@ export function PageBoard({
   const card = compact
     ? fill ? "flex min-h-0 flex-1 flex-col" : `px-3 pb-[18px] pt-3.5 [--save-bar-end:18px] [--save-bar-x:0.75rem] ${column ? "flex flex-1 flex-col" : ""}`
     : `@container min-w-0 flex-1 rounded-lg border border-line bg-sidebar shadow-pane ${fill ? "flex min-h-0 flex-col overflow-hidden" : `px-8 py-[26px] [--save-bar-end:26px] [--save-bar-x:2rem] ${column ? "flex flex-col" : ""}`}`;
-  return (
-    <div className={frame}>
+  const board = (
+    <>
       {compact ? null : aside}
       <section aria-labelledby={labelledBy} className={`${card} ${className}`}>
         {saveBar ? (
@@ -61,6 +64,13 @@ export function PageBoard({
           </SaveBarSlotContext.Provider>
         ) : children}
       </section>
+    </>
+  );
+  if (top === undefined || compact) return <div className={frame}>{board}</div>;
+  return (
+    <div className={`${frame} flex-col`}>
+      {top}
+      <div className="flex min-h-0 flex-1 gap-2">{board}</div>
     </div>
   );
 }
