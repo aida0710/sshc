@@ -104,6 +104,27 @@ export function useSettings(): SettingsState {
   return useSyncExternalStore(subscribeShown, () => shownSettings().snapshot());
 }
 
+// SettingsLibrary は、設定の画面のページがどのエンジンの設定を読み書きするか。画面の設定のページはこのマシン、
+// ほかのページは選んでいるリモートセッションのエンジン（選んでいなければこのマシン）である。
+export type SettingsLibrary = "thisMachine" | "shownEngine";
+
+function subscribeThisMachine(listener: () => void) {
+  return thisMachineSettings.subscribe(listener);
+}
+
+// useSettingsOf は、library のエンジンの設定。
+export function useSettingsOf(library: SettingsLibrary): SettingsState {
+  return useSyncExternalStore(
+    library === "thisMachine" ? subscribeThisMachine : subscribeShown,
+    () => (library === "thisMachine" ? thisMachineSettings : shownSettings()).snapshot(),
+  );
+}
+
+// updatePresetOf は、library のエンジンのプリセットを1つ変える。設定の画面の下書きの保存が使う。
+export function updatePresetOf(library: SettingsLibrary, id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
+  return (library === "thisMachine" ? thisMachineSettings : shownSettings()).changePart(presetPart(id), change);
+}
+
 // useThisMachineSettings は、このマシンのエンジンの設定。画面だけが読む設定と、このマシンの画面の状態
 // （interfaceState）を読むのに使う。
 export function useThisMachineSettings(): SettingsState {
@@ -174,29 +195,27 @@ function presetPart(id: string): SettingsPart<SettingsPreset> {
   };
 }
 
-// updatePreset changes one preset's settings. The preset's id and name are changed with updatePresets.
-export function updatePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return shownSettings().changePart(presetPart(id), change);
-}
-
 // updateThisMachinePreset は、このマシンのエンジンのプリセットを1つ変える。Settings の外で、画面だけが読む設定を
 // 変える操作（テーマの切り替え、ターミナルの［…］のタッチ操作）が使う。
 export function updateThisMachinePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
   return thisMachineSettings.changePart(presetPart(id), change);
 }
 
-// updatePresets replaces the list of presets: adding, renaming, removing or reordering them.
-export function updatePresets(change: (presets: SettingsPreset[]) => SettingsPreset[]): Promise<void> {
-  return shownSettings().changePart({
-    read: (document) => document.presets,
-    place: (document, presets) => ({
-      ...document,
-      presets,
-      presetInUse: presets.some((preset) => preset.id === document.presetInUse) ? document.presetInUse : standardPresetId,
-    }),
-    path: "/settings/presets",
-    body: (base, presets) => ({ base, presets }),
-  }, change);
+const presetsPart: SettingsPart<SettingsPreset[]> = {
+  read: (document) => document.presets,
+  place: (document, presets) => ({
+    ...document,
+    presets,
+    presetInUse: presets.some((preset) => preset.id === document.presetInUse) ? document.presetInUse : standardPresetId,
+  }),
+  path: "/settings/presets",
+  body: (base, presets) => ({ base, presets }),
+};
+
+// updateThisMachinePresets は、このマシンのプリセットの一覧を置き換える（追加、名前の変更、削除）。プリセットは
+// 画面の設定なので、どのリモートセッションを選んでいても、このマシンのものを変える。
+export function updateThisMachinePresets(change: (presets: SettingsPreset[]) => SettingsPreset[]): Promise<void> {
+  return thisMachineSettings.changePart(presetsPart, change);
 }
 
 const globalPart: SettingsPart<GlobalSettings> = {
@@ -216,9 +235,8 @@ export function updateThisMachineGlobalSettings(change: (settings: GlobalSetting
   return thisMachineSettings.changePart(globalPart, change);
 }
 
-// updateMachine changes a machine's settings: its name, the preset it uses and its port.
-export function updateMachine(id: string, change: (settings: MachineSettings) => MachineSettings): Promise<void> {
-  return shownSettings().changePart({
+function machinePart(id: string): SettingsPart<MachineSettings> {
+  return {
     read: (document) => document.machines.find((candidate) => candidate.id === id)?.settings,
     place: (document, settings) => ({
       ...document,
@@ -229,7 +247,19 @@ export function updateMachine(id: string, change: (settings: MachineSettings) =>
     }),
     path: `/settings/machines/${encodeURIComponent(id)}`,
     body: (base, settings) => ({ base, settings }),
-  }, change);
+  };
+}
+
+// updateMachine changes a machine's settings: its name, the preset it uses and its port.
+export function updateMachine(id: string, change: (settings: MachineSettings) => MachineSettings): Promise<void> {
+  return shownSettings().changePart(machinePart(id), change);
+}
+
+// chooseThisMachinePreset は、このマシンが使うプリセットを presetId にする。
+export function chooseThisMachinePreset(presetId: string): Promise<void> {
+  const machineId = thisMachineSettings.snapshot().document?.machineId ?? "";
+  return thisMachineSettings.changePart(machinePart(machineId), ({ presetId: _previous, ...machine }) =>
+    presetId === standardPresetId ? machine : { ...machine, presetId });
 }
 
 // removeMachine takes a machine that is no longer used off the list.

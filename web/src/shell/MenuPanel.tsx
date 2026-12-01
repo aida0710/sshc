@@ -12,8 +12,7 @@ import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { Notice } from "../ui/surface";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { settingsPages, settingsPagesFor } from "../settings/settingsRoute";
-import { useShownRunTarget } from "../settings/settingsStore";
+import { useScreenPresetChoice } from "../settings/useScreenPresetChoice";
 import type { MenuGroup, MenuItem } from "./menuEntries";
 import { availableRelease, useUpdateStatus } from "./useUpdateStatus";
 
@@ -39,10 +38,6 @@ export function MenuPanel({
   const compact = useMediaQuery(mobileViewportQuery);
   const release = availableRelease(useUpdateStatus(api).status);
 
-  // リモートセッションを選んでいる間は、画面だけが読む設定のページを出さない（settingsRoute.ts）。
-  const shownSettingsPages = settingsPagesFor(useShownRunTarget());
-  const hiddenSettingsPages = new Set<string>(settingsPages.filter((page) => !shownSettingsPages.includes(page)));
-
   // About tells of a published version in place of its usual line, so the Menu shows it without a badge.
   function describe(item: MenuItem) {
     if (item.key === "About" && release !== undefined) return { text: t("menu.updateAvailable", { version: release }), notice: true };
@@ -53,13 +48,14 @@ export function MenuPanel({
     <div key={index} className="flex min-w-0 flex-col gap-[18px]">
       {column.map((group) => (
         <MenuGroupSection key={group.label} label={t(group.label)} compact={compact}>
-          {group.items.filter((item) => !hiddenSettingsPages.has(item.key)).map((item) => (
+          {group.items.map((item) => (
             <MenuLink key={item.key} item={item} description={describe(item)} compact={compact} onNavigate={onNavigate} />
           ))}
         </MenuGroupSection>
       ))}
       {index === columns.length - 1 ? (
         <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
+          <ScreenPresetRow compact={compact} />
           <LanguageRow compact={compact} />
           {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
           {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
@@ -139,6 +135,24 @@ function MenuLink({ item, description, compact, onNavigate }: {
         </span>
         <Icon name="chevronRight" className="size-[15px] text-ink-faint" />
       </a>
+    </li>
+  );
+}
+
+// この画面が読むプリセットを切り替える行。
+function ScreenPresetRow({ compact }: { compact: boolean }) {
+  const { t } = useLanguage();
+  const selectId = useId();
+  const { value, options, choose } = useScreenPresetChoice();
+  return (
+    <li>
+      <div className={rowClassName(compact, "py-1.5")}>
+        <RowIcon name="appearance" compact={compact} />
+        <label htmlFor={selectId} className="min-w-0 flex-1 text-sm text-ink">{t("menu.screenPreset")}</label>
+        <ChevronSelect id={selectId} data-screen-preset-switcher value={value} onChange={(event) => choose(event.target.value)} className="bg-well">
+          {options}
+        </ChevronSelect>
+      </div>
     </li>
   );
 }

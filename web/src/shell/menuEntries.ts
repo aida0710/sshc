@@ -26,6 +26,7 @@ const settingsDescriptions: Record<SettingsPage, MessageKey> = {
   General: "menu.generalDescription",
   Appearance: "menu.appearanceDescription",
   Terminal: "menu.terminalDescription",
+  Sessions: "menu.sessionsDescription",
   SFTP: "menu.sftpDescription",
   Shortcuts: "menu.shortcutsDescription",
   KeyBar: "menu.keyBarDescription",

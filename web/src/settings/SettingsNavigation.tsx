@@ -1,26 +1,17 @@
 import { Fragment } from "react";
 import { useTranslate } from "../i18n/context";
-import type { MessageKey } from "../i18n/messages";
 import { Icon } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
 import { PresetPicker } from "./PresetPicker";
-import { settingsPageMeta, settingsPagesFor, type SettingsGroup, type SettingsPage } from "./settingsRoute";
+import { settingsPageMeta, settingsPages, type SettingsGroup, type SettingsPage } from "./settingsRoute";
 import { useShownRunTarget } from "./settingsStore";
 
-// groupLabels names the groups the list is split into. The actions on this machine's sessions come last,
-// under a line rather than a name.
-const groupLabels: Record<SettingsGroup, MessageKey | null> = {
-  global: "settings.groupGlobal",
-  preset: "settings.groupPreset",
-  machines: "settings.groupMachines",
-  actions: null,
-};
+const groupOrder: readonly SettingsGroup[] = ["screen", "engine", "actions"];
 
-const groupOrder: readonly SettingsGroup[] = ["global", "preset", "machines", "actions"];
-
-// The settings pages listed beside the open one, so a page is one click from another, in the groups the
-// settings are kept in: the global settings, the preset chosen above its pages, and the machines. The rows
-// look like the sidebar's.
+// ページの一覧。開いているページからほかのページへ1回で移れるように、ページの横に出す。グループは、設定の
+// 置き場所で分ける: 画面の設定（このマシンのプリセット。上で編集するものを選ぶ）と、sshc エンジンの設定
+// （選んでいるリモートセッションのエンジン。選んでいなければこのマシン）。そのエンジンのセッションへの操作は、
+// 名前の代わりに線で区切って最後に置く。行の見た目はサイドバーと同じ。
 export function SettingsNavigation({
   current,
   onNavigate,
@@ -33,7 +24,12 @@ export function SettingsNavigation({
   onEditPreset: (id: string) => void;
 }) {
   const t = useTranslate();
-  const pages = settingsPagesFor(useShownRunTarget());
+  const runTarget = useShownRunTarget();
+  const groupLabels: Record<SettingsGroup, string | null> = {
+    screen: t("settings.groupScreen"),
+    engine: runTarget ?? t("settings.groupThisMachine"),
+    actions: null,
+  };
   return (
     // sticky: the list stays in view while a long settings page scrolls beside it.
     <nav aria-label={t("settings.heading")} className="sticky top-2 hidden w-[220px] shrink-0 flex-col gap-0.5 self-start px-2.5 py-4 md:flex">
@@ -44,9 +40,9 @@ export function SettingsNavigation({
           <Fragment key={group}>
             {label === null
               ? <div className="mx-2 my-2 border-t border-line" />
-              : <div className="px-2 pb-1 pt-3 text-2xs font-medium text-ink-faint first-of-type:pt-0">{t(label)}</div>}
-            {group === "preset" ? <PresetPicker layout="list" editing={editingPreset} onEdit={onEditPreset} /> : null}
-            {pages.filter((page) => settingsPageMeta[page].group === group).map((page) => {
+              : <div className="truncate px-2 pb-1 pt-3 text-2xs font-medium text-ink-faint first-of-type:pt-0">{label}</div>}
+            {group === "screen" ? <PresetPicker layout="list" editing={editingPreset} onEdit={onEditPreset} /> : null}
+            {settingsPages.filter((page) => settingsPageMeta[page].group === group).map((page) => {
               const meta = settingsPageMeta[page];
               const active = page === current;
               return (

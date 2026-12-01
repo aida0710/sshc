@@ -15,6 +15,7 @@ import { WorkspaceTree } from "../terminal/WorkspaceTree";
 import type { TerminalWorkspacesState } from "../terminal/useTerminalWorkspaces";
 import { UpdateBadge } from "./UpdateBadge";
 import { RunTargetSwitcher } from "./RunTargetSwitcher";
+import { SidebarScreenPreset } from "./SidebarScreenPreset";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
@@ -248,6 +249,7 @@ export function AppNavigation({
       </div>
 
       <div className="shrink-0">
+        <SidebarScreenPreset />
         <RunTargetSwitcher targets={runTargets} link={runTargetLink} aliases={engineChoices.aliases} hosts={engineChoices.hosts} onShowTerminal={onShowTerminal} onOpenConnectionSettings={onOpenConnectionSettings} onOpenVault={onOpenVault} />
       </div>
 

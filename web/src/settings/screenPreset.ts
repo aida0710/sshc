@@ -8,6 +8,7 @@ import {
 } from "./remoteSessionScreenPresets";
 import {
   currentShownRunTarget,
+  chooseThisMachinePreset,
   currentThisMachineSettings,
   interfaceState,
   presetInUse,
@@ -74,8 +75,15 @@ export function useScreenPresetSettled(): boolean {
 }
 
 // chooseRemoteSessionPreset は、runTarget の接続先で、この画面が読むこのマシンのプリセットを presetId にする。
-export async function chooseRemoteSessionPreset(runTarget: string, presetId: string): Promise<void> {
+async function chooseRemoteSessionPreset(runTarget: string, presetId: string): Promise<void> {
   keepChosenScreenPresets(await chooseRemoteEngineScreenPreset(runTarget, presetId));
+}
+
+// chooseScreenPreset は、この画面が読むプリセットを presetId にする。このマシンの画面では、このマシンが使う
+// プリセットを変える。リモートセッションでは、その接続先で読むプリセットとして覚える。
+export function chooseScreenPreset(presetId: string): Promise<void> {
+  const runTarget = currentShownRunTarget();
+  return runTarget === null ? chooseThisMachinePreset(presetId) : chooseRemoteSessionPreset(runTarget, presetId);
 }
 
 // updateScreenPreset は、画面だけが読む設定を、この画面が読むプリセットに保存する。Settings の外の操作

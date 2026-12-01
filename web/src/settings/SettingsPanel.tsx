@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
 import type { SettingsApi } from "../api/settings";
@@ -15,15 +15,16 @@ import { MasterPasswordSection } from "./MasterPasswordSection";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
 import { SettingsSection } from "./SettingsSection";
 import { TerminalSettingsSection } from "./TerminalSettingsSection";
+import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
-import { settingsPageMeta, settingsPagesFor, type SettingsGroup, type SettingsPage } from "./settingsRoute";
-import { presetInUse, useSettings, useShownRunTarget } from "./settingsStore";
-import { Notice } from "../ui/surface";
+import { settingsLibraryOf, settingsPageMeta, type SettingsPage } from "./settingsRoute";
+import { useScreenPreset } from "./screenPreset";
+import { presetInUse, useSettings, useThisMachineSettings } from "./settingsStore";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { SettingScopeTag, type SettingScope } from "./SettingScopeTag";
+import { SettingScopeTag } from "./SettingScopeTag";
 import { SettingsDraftProvider } from "./SettingsDraftProvider";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { SettingsSaveBar } from "./SettingsSaveBar";
@@ -53,25 +54,29 @@ type SettingsPanelProps = {
   onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
 };
 
-// pageScopes is how far the settings of a page reach, by its group. A part of a page that reaches elsewhere
-// (the master password on the Vault page) says so on its own heading.
-const pageScopes: Record<SettingsGroup, SettingScope> = {
-  global: "allMachines",
-  preset: "preset",
-  machines: "eachMachine",
-  actions: "thisMachine",
-};
-
-// The settings page is a list of independent sections. What is changed in any of them waits in one draft
-// (SettingsDraftProvider) until Save in the bar at the bottom. This component decides which sections to show, and
-// which preset the preset pages edit: the one chosen above the list of pages (or, on a phone, above the page), at
-// first the one this machine uses.
+// 設定の画面は、独立した節の並び。どの節で変えたものも、下の帯の［保存］まで1つの下書き
+// （SettingsDraftProvider）で待つ。下書きは、開いているページの設定を持つエンジンのもの: 画面の設定のページは
+// このマシン、ほかのページは選んでいるエンジン。エンジンが変わるページへ移るときは、下書きを作り直す。
 export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, ...props }: SettingsPanelProps) {
+  const library = props.page === undefined || props.page === "All" ? "shownEngine" : settingsLibraryOf(props.page);
+  // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
+  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   return (
-    <SettingsDraftProvider onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
-      <SettingsPages {...props} />
+    <SettingsDraftProvider key={library} library={library} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
+      <SettingsPages {...props} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
     </SettingsDraftProvider>
   );
+}
+
+// useEditingPreset は、画面の設定のページが編集するプリセットの id。選ぶまでは、この画面が読むプリセットを編集
+// する。ほかで消されたプリセットも同じ扱い。保存していない変更があるあいだに、Settings の外でこの画面が読む
+// プリセットを切り替えても、編集しているプリセットは変えない: 下書きは、そのプリセットへの変更である。
+function useEditingPreset(chosenPreset: string | null, dirty: boolean): string {
+  const presets = useThisMachineSettings().document?.presets;
+  const onScreen = useScreenPreset().id;
+  const followed = useRef(onScreen);
+  if (!dirty) followed.current = onScreen;
+  return chosenPreset !== null && presets?.some((preset) => preset.id === chosenPreset) ? chosenPreset : followed.current;
 }
 
 // useVaultPasswordless は、Vault にマスターパスワードが無いか。このマシンのものは App が知っている（given）。
@@ -100,30 +105,27 @@ function SettingsPages({
   onVaultChanged,
   passwordless: givenPasswordless,
   onNavigatePage,
-}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation">) {
+  chosenPreset,
+  onChoosePreset,
+}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation"> & {
+  chosenPreset: string | null;
+  onChoosePreset: (id: string) => void;
+}) {
   const t = useTranslate();
   const engine = useEngineApis();
   const api = useMemo<SettingsPanelApi>(() => givenApi ?? { ...engine.settings, ...engine.secrets }, [givenApi, engine]);
   const passwordless = useVaultPasswordless(api, givenPasswordless);
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
-  const settingsDocument = useSettings().document;
-  // chosenPreset は、編集するために選んだプリセット。選ぶまでは、その設定の sshc エンジンが使うプリセットを
-  // 編集する。ほかで消されたプリセットも同じ扱い。
-  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
-  const editingPreset = chosenPreset !== null && settingsDocument?.presets.some((preset) => preset.id === chosenPreset)
-    ? chosenPreset
-    : presetInUse(settingsDocument).id;
+  const editingPreset = useEditingPreset(chosenPreset, draft.dirty);
+  // sshc エンジンの設定のページは、選んでいるエンジンが使うプリセットに置いた値を編集する。
+  const enginePreset = presetInUse(useSettings().document).id;
   const all = page === "All";
-  // リモートセッションを選んでいる間は、画面だけが読む設定のページを出さない。その設定は、このマシンのものを読む。
-  const runTarget = useShownRunTarget();
-  const offered = settingsPagesFor(runTarget);
-  const shows = (candidate: SettingsPage) => (all || page === candidate) && offered.includes(candidate);
-  const onThisMachineOnly = !all && !offered.includes(page);
+  const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
-  // On a phone the list of pages is not shown, so a preset page carries the picker itself.
-  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "preset");
+  // On a phone the list of pages is not shown, so a screen page carries the picker itself.
+  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "screen");
 
   // A dialog opened from the page has its own fields and Enter; its events reach here through React's tree only.
   function saveOnEnter(event: KeyboardEvent) {
@@ -133,7 +135,7 @@ function SettingsPages({
   }
 
   // Another preset's settings are another draft.
-  const editPreset = (id: string) => draft.confirmBeforeDiscarding(() => setChosenPreset(id));
+  const editPreset = (id: string) => draft.confirmBeforeDiscarding(() => onChoosePreset(id));
 
   // The list of pages on the left and the open page as one card, as in the design.
   return (
@@ -147,19 +149,19 @@ function SettingsPages({
     >
       <PageHeader
         title={t(pageTitle)}
-        meta={all || onThisMachineOnly ? undefined : (
+        meta={all ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
-            <SettingScopeTag scope={pageScopes[settingsPageMeta[page].group]} presetId={editingPreset} />
+            <SettingScopeTag scope={settingsPageMeta[page].scope} presetId={editingPreset} />
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
-      {onThisMachineOnly ? <Notice>{t("settings.screenOnlyPageNote", { name: runTarget ?? "" })}</Notice> : null}
-      {presetPickerOnPage && !onThisMachineOnly ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
+      {presetPickerOnPage ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
       {shows("General") ? <GeneralSettingsSection showHeading={all} /> : null}
       {shows("Appearance") ? <AppearanceSettingsSection presetId={editingPreset} showHeading={all} /> : null}
-      {shows("Terminal") ? <TerminalSettingsSection api={api} presetId={editingPreset} showHeading={all} /> : null}
-      {shows("SFTP") ? <SFTPSettingsSection presetId={editingPreset} showHeading={all} /> : null}
+      {shows("Terminal") ? <TerminalSettingsSection presetId={editingPreset} showHeading={all} /> : null}
+      {shows("Sessions") ? <TerminalSessionsSettingsSection api={api} presetId={enginePreset} showHeading={all} /> : null}
+      {shows("SFTP") ? <SFTPSettingsSection presetId={enginePreset} showHeading={all} /> : null}
       {shows("Shortcuts") ? (
         <SettingsSection id="settings-shortcuts" label={t("shortcuts.heading")} icon="settings" showHeading={all}>
           <KeyConfig presetId={editingPreset} />
@@ -174,7 +176,7 @@ function SettingsPages({
       {shows("Vault") ? (
         <SettingsSection id="settings-vault" label={t("settings.vaultHeading")} icon="secrets" showHeading={all}>
           <div className="flex flex-col gap-5">
-            <VaultAutoLockSection presetId={editingPreset} passwordless={passwordless} />
+            <VaultAutoLockSection presetId={enginePreset} passwordless={passwordless} />
             <MasterPasswordSection api={api} onVaultChanged={onVaultChanged} />
           </div>
         </SettingsSection>
