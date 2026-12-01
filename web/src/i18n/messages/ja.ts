@@ -1556,7 +1556,7 @@ export const ja = {
   "settings.presetThisMachineNote": "プリセットはこのマシンのものです。",
   "settings.tabPreset": "プリセット",
   "settings.tabsLabel": "設定の対象",
-  "menu.settingsGroup": "Settings: {group}",
+  "menu.appCaption": "ライセンス・言語・サインアウト",
   "settings.tabThisMachine": "このマシン",
   "settings.tabPresetCaption": "見た目と操作",
   "settings.tabThisMachineCaption": "このマシンのsshcエンジン",

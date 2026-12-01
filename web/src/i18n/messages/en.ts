@@ -1558,7 +1558,7 @@ export const en = {
   "settings.presetThisMachineNote": "Presets belong to this machine.",
   "settings.tabPreset": "Presets",
   "settings.tabsLabel": "Whose settings",
-  "menu.settingsGroup": "Settings: {group}",
+  "menu.appCaption": "License, language and signing out",
   "settings.tabThisMachine": "This machine",
   "settings.tabPresetCaption": "Look and controls",
   "settings.tabThisMachineCaption": "The sshc engine on this machine",

@@ -13,18 +13,19 @@ import { PageBoard } from "../ui/PageBoard";
 import { Notice } from "../ui/surface";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useSettingsTabs } from "../settings/useSettingsTabs";
-import type { MenuGroup, MenuItem } from "./menuEntries";
+import type { MenuBand, MenuItem } from "./menuEntries";
 import { availableRelease, useUpdateStatus } from "./useUpdateStatus";
 
-// MenuPanel lists every page the sidebar does not, each with a line on what it is for. On a wide
-// screen it is one card, like Settings, with the groups in columns; on a phone each group is a card.
+// MenuPanel は、サイドバーに無いページをすべて、何のためのページかの1行と一緒に並べる。誰のものかで帯に分け、
+// 帯の見出しは Settings のタブと同じ名前と説明にする。広い画面では1枚の板で、帯の中はまとまりの列。スマホでは
+// まとまりごとに板にする。
 export function MenuPanel({
-  columns,
+  bands,
   onNavigate,
   onOpenSearch,
   api: givenApi,
 }: {
-  columns: MenuGroup[][];
+  bands: MenuBand[];
   onNavigate: (href: string) => void;
   // onOpenSearch opens the search. On a phone the Menu leads with it: the pages fill three screens, and the
   // search in the side navigation is behind the drawer.
@@ -39,36 +40,55 @@ export function MenuPanel({
   const release = availableRelease(useUpdateStatus(api).status);
   const settingsTabs = useSettingsTabs().tabs;
 
-  // Settings のまとまりは、誰の設定かが分かるように、見出しにタブの名前を足す。
-  function heading(group: MenuGroup) {
-    const tab = settingsTabs.find((candidate) => candidate.tab === group.settingsTab);
-    return tab === undefined ? t(group.label) : t("menu.settingsGroup", { group: tab.label });
-  }
-
   // About tells of a published version in place of its usual line, so the Menu shows it without a badge.
   function describe(item: MenuItem) {
     if (item.key === "About" && release !== undefined) return { text: t("menu.updateAvailable", { version: release }), notice: true };
     return { text: t(item.description), notice: false };
   }
 
-  const groups = columns.map((column, index) => (
-    <div key={index} className="flex min-w-0 flex-col gap-[18px]">
-      {column.map((group) => (
-        <MenuGroupSection key={`${group.label}/${group.settingsTab ?? ""}`} label={heading(group)} compact={compact}>
-          {group.items.map((item) => (
-            <MenuLink key={item.key} item={item} description={describe(item)} compact={compact} onNavigate={onNavigate} />
-          ))}
-        </MenuGroupSection>
-      ))}
-      {index === columns.length - 1 ? (
-        <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
-          <LanguageRow compact={compact} />
-          {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
-          {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
-        </MenuGroupSection>
-      ) : null}
-    </div>
+  const links = (items: MenuItem[]) => items.map((item) => (
+    <MenuLink key={item.key} item={item} description={describe(item)} compact={compact} onNavigate={onNavigate} />
   ));
+  const grid = "grid items-start gap-x-7 gap-y-[18px] @2xl:grid-cols-2 @4xl:grid-cols-3";
+
+  function bandBody(band: MenuBand) {
+    const flatItems = band.flat === true ? band.columns.flat().flatMap((group) => group.items) : null;
+    if (flatItems !== null) {
+      return <ul className={compact ? phoneCard : grid.replace("gap-y-[18px]", "gap-y-0")}>{links(flatItems)}</ul>;
+    }
+    const columns = band.columns.map((column, index) => (
+      <div key={index} className="flex min-w-0 flex-col gap-[18px]">
+        {column.map((group) => (
+          <MenuGroupSection key={group.label} label={t(group.label)} compact={compact}>{links(group.items)}</MenuGroupSection>
+        ))}
+      </div>
+    ));
+    const preferences = band.tab !== "app" ? null : (
+      <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
+        <LanguageRow compact={compact} />
+        {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
+        {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
+      </MenuGroupSection>
+    );
+    return compact ? <div className="flex flex-col gap-[18px]">{columns}{preferences}</div> : <div className={grid}>{columns}{preferences}</div>;
+  }
+
+  const sections = bands.map((band, index) => {
+    const owner = band.tab === "app"
+      ? { label: "sshc", caption: t("menu.appCaption"), icon: "info" as const }
+      : settingsTabs.find((candidate) => candidate.tab === band.tab);
+    if (owner === undefined) return null;
+    return (
+      <section key={band.tab} data-menu-band={band.tab} className={index === 0 ? "" : compact ? "mt-2" : "mt-6 border-t border-line pt-5"}>
+        <header className={`mb-3 flex items-center gap-2.5 ${compact ? "px-1.5" : "px-2.5"}`}>
+          <Icon name={owner.icon} className="size-[18px] shrink-0 text-accent" />
+          <h2 className="min-w-0 truncate text-base font-medium text-ink">{owner.label}</h2>
+          <span className="min-w-0 truncate text-xs text-ink-faint">{owner.caption}</span>
+        </header>
+        {bandBody(band)}
+      </section>
+    );
+  });
 
   return (
     <PageBoard labelledBy="menu-heading" className={compact ? "flex flex-col gap-[18px]" : ""}>
@@ -83,17 +103,19 @@ export function MenuPanel({
           <span className="min-w-0 flex-1 truncate">{t("menu.search")}</span>
         </button>
       ) : null}
-      {compact ? groups : <div className="grid items-start gap-x-7 gap-y-[18px] @2xl:grid-cols-2 @4xl:grid-cols-3">{groups}</div>}
+      {sections}
     </PageBoard>
   );
 }
+
+const phoneCard = "overflow-hidden rounded-card border border-line bg-sidebar [&>li+li>:first-child]:border-t [&>li+li>:first-child]:border-line";
 
 function MenuGroupSection({ label, compact, children }: { label: string; compact: boolean; children: ReactNode }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId}>
       <h3 id={headingId} className={`pb-1.5 text-xs leading-[17px] text-ink-faint ${compact ? "px-1.5" : "px-2.5"}`}>{label}</h3>
-      <ul className={compact ? "overflow-hidden rounded-card border border-line bg-sidebar [&>li+li>:first-child]:border-t [&>li+li>:first-child]:border-line" : ""}>
+      <ul className={compact ? phoneCard : ""}>
         {children}
       </ul>
     </section>

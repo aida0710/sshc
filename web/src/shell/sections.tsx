@@ -9,7 +9,7 @@ import { lazyWithPreload } from "../ui/lazyWithPreload";
 import { RouteSkeleton } from "../ui/RouteSkeleton";
 import { saveBarScrollRoom } from "../ui/saveBarSlot";
 import { useTranslate } from "../i18n/context";
-import { menuColumns } from "./menuEntries";
+import { menuBands } from "./menuEntries";
 import { MenuPanel } from "./MenuPanel";
 import { sectionLabels } from "./sectionPresentation";
 import type { Declared, Handoff, Navigation, Shell } from "./sectionProps";
@@ -169,7 +169,7 @@ export function SectionView(props: SectionViewProps) {
     // The Menu keeps its own margins: 8px around its card on a wide screen, as in the design.
     return (
       <div className={pageScroller}>
-        <MenuPanel columns={menuColumns(props.shell.runTarget !== null)} onNavigate={props.navigation.onNavigateLocation} onOpenSearch={props.navigation.onOpenSearch} />
+        <MenuPanel bands={menuBands(props.shell.runTarget !== null)} onNavigate={props.navigation.onNavigateLocation} onOpenSearch={props.navigation.onOpenSearch} />
       </div>
     );
   }

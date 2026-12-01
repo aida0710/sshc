@@ -13,10 +13,17 @@ export type MenuItem = {
   href: string;
 };
 
+// MenuBand は、誰のものかで分けた Menu の大きなまとまり。tab は Settings のタブと同じ相手で、"app" は sshc の
+// アプリそのもの（ライセンス、言語、サインアウト）。flat は、まとまりが1つだけで、見出しを付けずに項目を横に並べる
+// 帯である。
+export type MenuBand = {
+  tab: SettingsTab | "app";
+  columns: MenuGroup[][];
+  flat?: boolean;
+};
+
 export type MenuGroup = {
   label: MessageKey;
-  // settingsTab は、Settings のページのまとまりにだけ付く。Menu は、見出しにそのタブの名前を足す。
-  settingsTab?: SettingsTab;
   items: MenuItem[];
 };
 
@@ -65,7 +72,6 @@ const vault: MenuGroup = {
 function settingsOf(tab: SettingsTab, remoteShown: boolean): MenuGroup {
   return {
     label: "section.settings",
-    settingsTab: tab,
     items: settingsTabPages(tab, remoteShown).map((page) => ({
       key: `${tab}/${page}`,
       label: settingsPageMeta[page].label,
@@ -92,12 +98,15 @@ const others: MenuGroup = {
   items: [sectionItem("License", "menu.licenseDescription"), sectionItem("About", "menu.aboutDescription")],
 };
 
-// menuColumns は、広い画面での Menu の列: ~/.ssh に置くものと道具、画面とこのマシンの設定、リモートセッションの
-// 接続先の設定（選んでいるあいだだけ）とそのほか。狭い画面では、同じまとまりをこの順に出す。
-export function menuColumns(remoteShown: boolean): MenuGroup[][] {
+// menuBands は、Menu の帯。画面が相手にしている sshc エンジンのもの（~/.ssh に置くもの、Vault、道具、その設定）を
+// 先に置く。リモートセッションを選んでいるあいだは、それが接続先のものになり、画面を出しているこのマシンの設定の
+// 帯が増える。プリセットは、どちらを相手にしていてもこのマシンのものである。
+export function menuBands(remoteShown: boolean): MenuBand[] {
+  const shown: SettingsTab = remoteShown ? "remote" : "thisMachine";
   return [
-    [configuration, security, vault],
-    [settingsOf("preset", remoteShown), settingsOf("thisMachine", remoteShown)],
-    [...(remoteShown ? [settingsOf("remote", remoteShown)] : []), tools, others],
+    { tab: shown, columns: [[configuration, security], [vault, settingsOf(shown, remoteShown)], [tools]] },
+    ...(remoteShown ? [{ tab: "thisMachine" as const, columns: [[settingsOf("thisMachine", remoteShown)]], flat: true }] : []),
+    { tab: "preset", columns: [[settingsOf("preset", remoteShown)]], flat: true },
+    { tab: "app", columns: [[others]] },
   ];
 }

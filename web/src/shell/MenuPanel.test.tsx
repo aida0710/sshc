@@ -39,7 +39,7 @@ function updateApi(status: UpdateStatus): UpdateApi {
 function renderMenu({ onNavigate = vi.fn(), status = { current: "v1.0.0", available: false } }: { onNavigate?: () => void; status?: UpdateStatus } = {}) {
   render(
     <LanguageProvider initial="en">
-      <MenuPanel columns={[[configuration], [settings], [others]]} onNavigate={onNavigate} api={updateApi(status)} />
+      <MenuPanel bands={[{ tab: "thisMachine", columns: [[configuration], [settings]] }, { tab: "app", columns: [[others]] }]} onNavigate={onNavigate} api={updateApi(status)} />
     </LanguageProvider>,
   );
 }
@@ -50,7 +50,7 @@ describe("MenuPanel", () => {
     const onOpenSearch = vi.fn();
     render(
       <LanguageProvider initial="en">
-        <MenuPanel columns={[[configuration], [settings], [others]]} onNavigate={vi.fn()} onOpenSearch={onOpenSearch} api={updateApi({ current: "v1.0.0", available: false })} />
+        <MenuPanel bands={[{ tab: "thisMachine", columns: [[configuration], [settings]] }, { tab: "app", columns: [[others]] }]} onNavigate={vi.fn()} onOpenSearch={onOpenSearch} api={updateApi({ current: "v1.0.0", available: false })} />
       </LanguageProvider>,
     );
 
