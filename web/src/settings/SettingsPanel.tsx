@@ -18,6 +18,7 @@ import { TerminalSettingsSection } from "./TerminalSettingsSection";
 import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
+import { ClientEngineSettingsNote } from "./ClientEngineSettingsNote";
 import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
 import { SettingsOwner } from "./SettingsOwner";
 import { useSettingsTabs } from "./useSettingsTabs";
@@ -141,7 +142,11 @@ function SettingsPages({
   const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
   // 見出しの横のタグは、タブが言うマシンと同じ名前で範囲を言う。
   const pageScope = all ? undefined : settingsPageMeta[page].scope;
-  const ownerName = useSettingsTabs().tabs.find((candidate) => candidate.tab === tab)?.label;
+  const tabs = useSettingsTabs().tabs;
+  const ownerName = tabs.find((candidate) => candidate.tab === tab)?.label;
+  const remoteName = tabs.find((candidate) => candidate.tab === "remote")?.label;
+  // クライアント側のマシンの sshc エンジンの設定は、選んでいるリモートセッションには効かない。
+  const clientEnginePage = !all && tab === "thisMachine" && remoteName !== undefined && settingsPageMeta[page].group === "engine" ? page : null;
   const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
@@ -179,6 +184,9 @@ function SettingsPages({
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
+      {clientEnginePage === null || ownerName === undefined || remoteName === undefined ? null : (
+        <ClientEngineSettingsNote page={clientEnginePage} client={ownerName} remote={remoteName} onNavigate={onNavigatePage} />
+      )}
       {presetPickerOnPage ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
       {shows("General") ? <GeneralSettingsSection showHeading={all} ofRemote={ofRemote} /> : null}
       {shows("Appearance") ? <AppearanceSettingsSection presetId={editingPreset} showHeading={all} /> : null}

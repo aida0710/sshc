@@ -1560,6 +1560,8 @@ export const en = {
   "settings.tabThisMachine": "This machine",
   "settings.groupEngine": "sshc engine",
   "settings.tabThisMachineCaption": "The machine sshc runs on",
+  "settings.clientEngineNote": "These settings apply only to sessions on {client} (the client). To change them for sessions on {remote}, use {page} of {remote}.",
+  "settings.clientEngineNoteOpen": "Open {page} of {remote}",
   "settings.tabClientCaption": "Client",
   "settings.tabRemoteCaption": "The remote session's engine",
   "settings.scopeEngineNamed": "{name} only",

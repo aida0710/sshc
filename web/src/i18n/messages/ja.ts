@@ -1558,6 +1558,8 @@ export const ja = {
   "settings.tabThisMachine": "このマシン",
   "settings.groupEngine": "sshcエンジン",
   "settings.tabThisMachineCaption": "sshcが動いているマシン",
+  "settings.clientEngineNote": "この設定は{client}（クライアント）のセッションにだけ適用されます。{remote}のセッションの設定は、{remote}の{page}で変えます。",
+  "settings.clientEngineNoteOpen": "{remote}の{page}を開く",
   "settings.tabClientCaption": "クライアント",
   "settings.tabRemoteCaption": "リモートセッションの接続先",
   "settings.scopeEngineNamed": "{name}だけ",
