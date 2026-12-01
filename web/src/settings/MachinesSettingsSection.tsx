@@ -215,7 +215,7 @@ function MachineRow({ machine, document, onEdit, onRename, onChooseLogFolder, on
             { label: t("settings.machineRename"), onSelect: onRename },
             {
               label: t("settings.machineSessionLogFolderAction"), onSelect: onChooseLogFolder,
-              disabled: !keepsSessionLogs(machine), title: keepsSessionLogs(machine) ? undefined : t("settings.machineSessionLogUnsupported"),
+              disabled: !keepsSessionLogs(machine), title: keepsSessionLogs(machine) ? undefined : t("settings.machineSessionLogUnsupported", { name }),
             },
             { label: t("settings.machineRemove"), onSelect: onRemove, tone: "danger", disabled: self },
           ]} />

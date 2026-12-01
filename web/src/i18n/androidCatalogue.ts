@@ -1,7 +1,5 @@
 import type { Locale } from "./locale";
-import { messages, type MessageKey } from "./messages";
-
-type Catalogue = Record<MessageKey, string>;
+import { messageTemplates, type Catalogue } from "./shownMachineWording";
 
 // The Android app draws the same pages as a browser, but a person holding it has no browser tab, no command line and
 // no way to open sshc's files. What it says differently is kept here, so that a screen asks for one key whichever it
@@ -19,17 +17,6 @@ const appRewordings: Rewordings = {
     [/\bthis browser\b/gu, "this device"],
     [/\bThis browser\b/gu, "This device"],
     [/\bthe browser's memory\b/gu, "the app's memory"],
-  ],
-};
-
-// deviceRewordings は、「このマシン」を電話のことと言い換える（docs/writing-style.md の「デバイス」）。多くの文の
-// 「このマシン」は、画面が表示している sshcエンジンのマシンを指す。リモートセッションを選んでいる間は別の PC なので、
-// 電話のエンジンを表示している間だけ言い換える。同期するマシンを指す「マシン」は変えない。
-const deviceRewordings: Rewordings = {
-  ja: [[/このマシン/gu, "このデバイス"]],
-  en: [
-    [/\bthis machine\b/gu, "this device"],
-    [/\bThis machine\b/gu, "This device"],
   ],
 };
 
@@ -92,23 +79,21 @@ function reword(text: string, rewordings: Rewordings[Locale]): string {
   return rewordings.reduce((worded, [pattern, replacement]) => worded.replace(pattern, replacement), text);
 }
 
-function reworded(locale: Locale, showingThisDevice: boolean): Catalogue {
-  const entries = Object.entries(messages[locale]).map(([key, text]) => {
-    const forApp = reword(text, appRewordings[locale]);
-    return [key, showingThisDevice ? reword(forApp, deviceRewordings[locale]) : forApp];
-  });
+function reworded(locale: Locale): Catalogue {
+  const entries = Object.entries(messageTemplates[locale]).map(([key, text]) => [key, reword(text, appRewordings[locale])]);
   return Object.fromEntries(entries) as Catalogue;
 }
 
 const built = new Map<string, Catalogue>();
 
-// androidCatalogue は、Android のアプリの文言である。showingThisDevice は、画面が電話の sshcエンジンを表示しているか
-// （リモートセッションを選んでいないか）。
+// androidCatalogue は、Android のアプリの文のひな形である。画面が相手にしているマシンの名前（{shownMachine}）は、
+// ブラウザと同じく t() が入れる（shownMachineWording.ts）。showingThisDevice は、画面が電話の sshcエンジンを表示して
+// いるか（リモートセッションを選んでいないか）。
 export function androidCatalogue(locale: Locale, { showingThisDevice }: { showingThisDevice: boolean }): Catalogue {
   const cacheKey = `${locale}:${showingThisDevice}`;
   const existing = built.get(cacheKey);
   if (existing !== undefined) return existing;
-  const catalogue = { ...reworded(locale, showingThisDevice), ...replacements[locale], ...(showingThisDevice ? thisDeviceReplacements[locale] : {}) };
+  const catalogue = { ...reworded(locale), ...replacements[locale], ...(showingThisDevice ? thisDeviceReplacements[locale] : {}) };
   built.set(cacheKey, catalogue);
   return catalogue;
 }

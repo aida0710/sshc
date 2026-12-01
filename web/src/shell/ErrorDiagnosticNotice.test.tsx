@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "../i18n/context";
+import { showRunTargetForTests } from "../settings/settingsStore";
 import { ErrorDiagnosticNotice, diagnosticReport } from "./ErrorDiagnosticNotice";
 
 describe("ErrorDiagnosticNotice", () => {
@@ -44,6 +45,25 @@ describe("ErrorDiagnosticNotice", () => {
     );
 
     expect(screen.getByText(/Complete or roll it back in History/)).toBeInTheDocument();
+  });
+
+  // リモートセッションを選んでいるあいだも、クライアントのエンジンへの要求は失敗する。
+  it("speaks of the machine whose engine refused the request, whichever remote session is chosen", () => {
+    showRunTargetForTests("bastion");
+    const busy = { code: "workspace_busy", status: 409, method: "PUT" };
+    const { rerender } = render(
+      <LanguageProvider initial="en">
+        <ErrorDiagnosticNotice version="0.13.5" diagnostic={{ ...busy, path: "/api/v1/settings/presets/default" }} onClose={() => {}} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText(/has kept updating settings on the client for more than 30 seconds/)).toBeInTheDocument();
+
+    rerender(
+      <LanguageProvider initial="en">
+        <ErrorDiagnosticNotice version="0.13.5" diagnostic={{ ...busy, path: "/api/v1/engines/bastion/config/save" }} onClose={() => {}} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText(/has kept updating settings on bastion for more than 30 seconds/)).toBeInTheDocument();
   });
 
   it("labels a failed network request without exposing an exception", () => {

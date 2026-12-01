@@ -55,7 +55,7 @@ A session that failed to connect shows a short reason on the second line of its 
 | Connection refused | The connection was refused. Check that the SSH server is running and that the port is right. | The host's SSH server, `Port` |
 | No answer | The connection does not answer. Check its power, its network and any firewall. | The host's power, network and firewall, `ConnectTimeout` |
 | Name not found | The connection's name has no IP address. Check HostName. | `HostName`. After renaming or deleting a jump host, also `ProxyJump` ([Connections used as jump hosts](/en/connections/manage#connections-used-as-jump-hosts)) |
-| No network | Cannot reach the network. Check this device's connection. | This machine's network |
+| No network | Cannot reach the network. Check the client's network connection. | This machine's network |
 | Not reachable | The connection cannot be reached. Check the network and its power. | The network route, VPN |
 | Closed by the other side | The other side closed the connection. Check its SSH server. | The host's SSH server log |
 | Host key changed | The host key changed. Review Known Hosts before connecting again. | Why it changed, in Known Hosts |
@@ -135,5 +135,5 @@ Sync failures show a cause, and **More details** shows a stable code.
 | `sync_remote_moved` | Another device pushed first |
 | `sync_remote_deleted` | The synced remote is gone |
 | `preview_stale`, `sync_local_changed` | Something changed after the preview. Review again |
-| `sync_conflicts` | Both sides changed. Choose Keep this machine or Take the other machine |
+| `sync_conflicts` | Both sides changed. Choose Keep the client's version or Take the other machine |
 | `sync_internal_failed` | An unclassified product failure. Report it with its diagnostic code |

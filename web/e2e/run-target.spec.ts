@@ -5,7 +5,7 @@ import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal
 const localVersion = "v0.53.0";
 const remoteVersion = "v0.51.0";
 const newerRemoteVersion = "v0.60.0";
-const incompatibleHeading = "The sshc on bastion does not work with this machine’s";
+const incompatibleHeading = "The sshc on bastion does not work with the client’s";
 const vaultPassword = "bastion vault password";
 const sessionsPath = "/api/v1/engines/bastion/terminal/sessions";
 
@@ -326,7 +326,7 @@ test("sends the person to this machine's update when this machine's sshc is the 
   await openApplication(page, installation);
   await openSection(page, "Terminal");
   await chooseBastion(page);
-  const panel = page.getByRole("region", { name: "This machine’s sshc is too old to work with bastion", exact: true });
+  const panel = page.getByRole("region", { name: "The client’s sshc is too old to work with bastion", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(newerRemoteVersion, { exact: true })).toBeVisible();
   await expect(panel).toContainText("Updating sshc on bastion does not help");
@@ -334,7 +334,7 @@ test("sends the person to this machine's update when this machine's sshc is the 
   await expect(panel.getByRole("button", { name: "Update bastion", exact: true })).toHaveCount(0);
   await screenshotInJapanese(page, "run-target-this-machine-older");
 
-  await panel.getByRole("button", { name: "Check this machine’s update", exact: true }).click();
+  await panel.getByRole("button", { name: "Check the client’s update", exact: true }).click();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("button", { name: /^Choose the remote session engine \(now: localhost/ }).first()).toBeVisible();
   expect(remote.actions).toEqual([]);
@@ -980,7 +980,7 @@ test("uses a compatible engine of another version without a panel", async ({ pag
   await page.getByRole("menuitem", { name: "Engine information…", exact: true }).click();
   const information = page.getByRole("dialog", { name: "Engine on bastion", exact: true });
   await expect(information.getByRole("definition").filter({ hasText: remoteVersion })).toBeVisible();
-  await expect(information.getByText(`this machine runs ${localVersion}`, { exact: true })).toBeVisible();
+  await expect(information.getByText(`the client runs ${localVersion}`, { exact: true })).toBeVisible();
 });
 
 test("says the host is being reached while a session opens, and why it could not be", async ({ page, installation }) => {

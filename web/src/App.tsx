@@ -12,7 +12,7 @@ import type { SessionState } from "./session/bootstrap";
 import { addressesByAlias } from "./connections/connectionAddress";
 import { blankConnectionDraft, type CreationPrerequisite } from "./connections/createConnectionDraft";
 import { LockScreen } from "./secrets/LockScreen";
-import { useLanguage } from "./i18n/context";
+import { ShownMachineWording, useLanguage } from "./i18n/context";
 import { InspectorPane, InspectorToggle } from "./ui/Inspector";
 import { PageChromeContext, type PageChrome } from "./ui/pageChrome";
 import { useTheme } from "./theme/context";
@@ -445,16 +445,19 @@ export function App({
   useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout });
 
   if (state === "locked") {
+    // ここでロックを解除するのは、リモートセッションを選んでいても、クライアントの Vault である。
     return (
-      <LockScreen
-        exists={vaultExists}
-        passwordless={session.passwordless}
-        minPassphraseLength={session.minPassphraseLength}
-        version={version}
-        offerSignOut={!runsInAndroidApp()}
-        onExists={session.markVaultExists}
-        onOpen={session.openVault}
-      />
+      <ShownMachineWording runTarget={null}>
+        <LockScreen
+          exists={vaultExists}
+          passwordless={session.passwordless}
+          minPassphraseLength={session.minPassphraseLength}
+          version={version}
+          offerSignOut={!runsInAndroidApp()}
+          onExists={session.markVaultExists}
+          onOpen={session.openVault}
+        />
+      </ShownMachineWording>
     );
   }
 

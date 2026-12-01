@@ -485,7 +485,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
     await page.setViewportSize({ width: 1280, height: 720 });
     await changeDisplayLanguage(page, "en");
   }
-  await page.getByRole("button", { name: "Push this machine's settings" }).click();
+  await page.getByRole("button", { name: "Push the client's settings" }).click();
   expect(pushedMessage).toBe("Update config");
   await expect(page.getByRole("heading", { name: "This push" })).toBeVisible();
   await expect(
@@ -495,7 +495,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
     page.getByText("There are no local changes to push."),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Push this machine's settings" }),
+    page.getByRole("button", { name: "Push the client's settings" }),
   ).toBeDisabled();
   if (visualDirectory !== undefined) {
     await page.getByLabel("Commit message").scrollIntoViewIfNeeded();
@@ -527,7 +527,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
   ).toBeVisible();
   await page.getByText("Manage sync settings").click();
   refusePush = true;
-  await page.getByRole("button", { name: "Push this machine's settings" }).click();
+  await page.getByRole("button", { name: "Push the client's settings" }).click();
   await expect(pageAlert(page)).toContainText("update was cancelled");
   await expect(pageAlert(page)).toContainText(
     "cancelled before retrying",
@@ -587,7 +587,7 @@ test("replaces the drafted commit message after Sync now, but keeps one typed by
 
   await expect(message).toHaveValue(noChanges.message);
   await expect(page.getByText("There are no local changes to push.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Push this machine's settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Push the client's settings" })).toBeDisabled();
 
   await message.fill("Rotate the deploy key");
   const nextDraftRead = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/sync/push");

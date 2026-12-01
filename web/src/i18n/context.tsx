@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { updateThisMachineGlobalSettings, useShownRunTarget, useThisMachineSettings } from "../settings/settingsStore";
 import { runsInAndroidApp } from "../android/native";
 import { androidCatalogue } from "./androidCatalogue";
+import { interpolate, type Values } from "./interpolate";
 import { messages, type MessageKey } from "./messages";
 import { browserLocale, copyLocale, defaultLocale, detectLocale, forgetLocale, isLocale, type Locale } from "./locale";
+import { messageTemplates, shownMachineValues, type ShownMachine } from "./shownMachineWording";
 
-export type Values = Record<string, string | number>;
+export type { Values };
 
 export type Translate = (key: MessageKey, values?: Values) => string;
 
@@ -17,11 +19,12 @@ type LanguageState = {
 
 const LanguageContext = createContext<LanguageState | null>(null);
 
-function interpolate(template: string, values: Values | undefined): string {
-  if (values === undefined) return template;
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    name in values ? String(values[name]) : whole,
-  );
+// translateFor は、shown のエンジンを相手にする画面の t である。ひな形の {shownMachine} には、呼び出し側が渡さなくても
+// そのエンジンのマシンの名前を入れる。接続名に { } があっても読み替えないよう、呼び出し側の値と一度に入れる。
+function translateFor(locale: Locale, shown: ShownMachine): Translate {
+  const templates = shown.inAndroidApp ? androidCatalogue(locale, { showingThisDevice: shown.runTarget === null }) : messageTemplates[locale];
+  const machine = shownMachineValues(locale, shown);
+  return (key, values) => interpolate(templates[key] ?? messageTemplates[defaultLocale][key], { ...machine, ...values });
 }
 
 // LanguageProvider draws with the copied language (or the browser's) until the synced settings arrive, then
@@ -66,20 +69,29 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
     void updateThisMachineGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
   }, []);
 
-  // Android のアプリは、電話の sshcエンジンを表示している間だけ「このマシン」を「このデバイス」と言う。
-  const showingThisDevice = useShownRunTarget() === null;
-  const value = useMemo<LanguageState>(() => {
-    const catalogue = runsInAndroidApp() ? androidCatalogue(locale, { showingThisDevice }) : messages[locale];
-    return {
-      locale,
-      setLocale,
-      t: (key, values) => interpolate(catalogue[key] ?? messages[defaultLocale][key], values),
-    };
-  }, [locale, setLocale, showingThisDevice]);
+  // 画面は、選んでいるリモートセッションのエンジンを相手にする。文に入れるマシンの名前もそれに合わせる。
+  const runTarget = useShownRunTarget();
+  const value = useMemo<LanguageState>(
+    () => ({ locale, setLocale, t: translateFor(locale, { runTarget, inAndroidApp: runsInAndroidApp() }) }),
+    [locale, setLocale, runTarget],
+  );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
+// ShownMachineWording は、この部品の木の文に入れるマシンの名前を、runTarget のエンジン（null はクライアント）のものに
+// する。リモートセッションを選んでいるあいだもクライアントのエンジンを相手にする画面（クライアントの Vault のロック
+// 画面、Settings のクライアントのページ）を包む。
+export function ShownMachineWording({ runTarget, children }: { runTarget: string | null; children: ReactNode }) {
+  const language = useLanguage();
+  const value = useMemo<LanguageState>(
+    () => ({ ...language, t: translateFor(language.locale, { runTarget, inAndroidApp: runsInAndroidApp() }) }),
+    [language, runTarget],
+  );
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+// Provider の外（部品だけを描く単体テスト）では、リモートセッションを選んでいないときの文を返す。
 const fallback: LanguageState = {
   locale: defaultLocale,
   setLocale: () => undefined,

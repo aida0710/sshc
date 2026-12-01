@@ -11,6 +11,7 @@ import {
 import { engineCodeOutsideComments, repositoryComments } from "../testing/repositorySources";
 import { androidCatalogue } from "./androidCatalogue";
 import { ja, type MessageKey } from "./messages";
+import { shownMachineValues, wordedCatalogue } from "./shownMachineWording";
 
 // docs/writing-style.mdの用語表で使わないと決めた語のうち、文脈によらず誤りと言えるもの。
 // 「つなぐ」「名乗る」のように文脈によっては使える語は、誤検出になるので入れない。
@@ -53,7 +54,8 @@ function linesOf(pages: JapanesePage[]): Wording[] {
 // 画面の文として読む。
 function androidOnlyJapanese(): Wording[] {
   // 電話の sshcエンジンを表示している間の文が、言い換えと差し替えを全部含む。
-  const android = androidCatalogue("ja", { showingThisDevice: true });
+  const templates = androidCatalogue("ja", { showingThisDevice: true });
+  const android = wordedCatalogue(templates, shownMachineValues("ja", { runTarget: null, inAndroidApp: true }));
   return (Object.keys(ja) as MessageKey[])
     .filter((key) => android[key] !== ja[key])
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));

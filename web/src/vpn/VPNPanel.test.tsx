@@ -600,7 +600,7 @@ describe("VPNPanel", () => {
     render(<VPNPanel api={buildApi({ vpnOverview })} />);
 
     await screen.findByRole("article", { name: "tundra" });
-    expect(screen.queryByText("This machine cannot open VPN routes.")).toBeNull();
+    expect(screen.queryByText("The client cannot open VPN routes.")).toBeNull();
     expect(screen.queryByText(/Docker was not found/)).toBeNull();
   });
 

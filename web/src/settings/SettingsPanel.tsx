@@ -4,7 +4,7 @@ import { KeyBarConfig } from "../keybar/KeyBarConfig";
 import { settingsApi, type SettingsApi } from "../api/settings";
 import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useEngineApis } from "../shell/engineApis";
-import { useTranslate } from "../i18n/context";
+import { ShownMachineWording, useTranslate } from "../i18n/context";
 import { SettingsNavigation } from "./SettingsNavigation";
 import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { SessionSettingsSection, type SessionSettingsState } from "./SessionSettingsSection";
@@ -70,9 +70,13 @@ export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, .
     : settingsLibraryOf({ page: props.page, ofThisMachine: props.ofThisMachine === true });
   // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
+  const shownRunTarget = useShownRunTarget();
   return (
     <SettingsDraftProvider key={library} library={library} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
-      <SettingsPages {...props} library={library} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
+      {/* クライアントのページは、リモートセッションを選んでいるあいだも、クライアントのエンジンを相手にする。 */}
+      <ShownMachineWording runTarget={library === "shownEngine" ? shownRunTarget : null}>
+        <SettingsPages {...props} library={library} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
+      </ShownMachineWording>
     </SettingsDraftProvider>
   );
 }

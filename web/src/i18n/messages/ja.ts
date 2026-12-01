@@ -209,7 +209,7 @@ export const ja = {
   "palette.openRemoteFiles": "リモートファイルを開く",
   "palette.openRemoteFilesDetail": "SFTPで接続先のファイルを見る",
   "palette.openLocalShell": "ローカルシェルを開く",
-  "palette.openLocalShellDetail": "このマシンでターミナルを起動する",
+  "palette.openLocalShellDetail": "{shownMachine}でターミナルを起動する",
   "palette.lockVault": "Vaultをロック",
   "palette.lockVaultDetail": "マスターパスワードの入力をもう一度求める",
   "palette.theme": "テーマ: {name}",
@@ -260,7 +260,7 @@ export const ja = {
   "sftp.moveTabToOtherPane": "もう一方のペインへ移動",
   "sftp.swapPanes": "左右のペインを入れ替え",
   "sftp.sideBySide": "左右に並べる",
-  "sftp.sideBySideHint": "右のペインにこのマシンを開きます",
+  "sftp.sideBySideHint": "右のペインにローカルファイルを開きます",
   "sftp.tabHasUnsavedEdits": "保存していない変更があるため、ほかのペインへは移せません。",
   "sftp.dropTabLeft": "左に新しいペインで開く",
   "sftp.dropTabRight": "右に新しいペインで開く",
@@ -1166,7 +1166,7 @@ export const ja = {
   "terminal.connectRefused": "接続を拒否されました。SSHサーバーが動いているか、ポート番号が合っているかを確認してください。",
   "terminal.connectTimedOut": "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",
   "terminal.connectHostNotFound": "接続先のホスト名を名前解決できません。HostNameを確認してください。",
-  "terminal.connectNoNetwork": "ネットワークに接続できません。このマシンのネットワーク接続を確認してください。",
+  "terminal.connectNoNetwork": "ネットワークに接続できません。{shownMachine}のネットワーク接続を確認してください。",
   "terminal.connectHostUnreachable": "接続先に到達できません。ネットワークと接続先の電源を確認してください。",
   "terminal.connectClosed": "接続先が接続を切断しました。接続先のSSHサーバーの状態を確認してください。",
   "terminal.connectFailed":
@@ -1718,7 +1718,7 @@ export const ja = {
   "settings.scopeAllMachines": "全マシン共通",
   "settings.scopePreset": "プリセット: {name}",
   "settings.scopeEachMachine": "マシンごと",
-  "settings.scopeThisMachine": "このマシンだけ",
+  "settings.scopeThisMachine": "{shownMachine}だけ",
   "settings.presetToEdit": "編集するプリセット",
   "settings.presetActions": "{name}の操作",
   "settings.languageLabel": "表示言語",
@@ -1733,7 +1733,7 @@ export const ja = {
   "settings.machineColumnPreset": "使うプリセット",
   "settings.machineColumnPort": "ポート",
   "settings.machineColumnStarted": "最後の起動",
-  "settings.thisMachine": "このマシン",
+  "settings.thisMachine": "{shownMachine}",
   "settings.machinePortAutomatic": "自動",
   "settings.machinePortHint": "ポートは、そのマシンで次にsshcエンジンを起動したときから適用されます。空欄なら、マシンごとの固定ポート（初期値54447）を使います。",
   "settings.machineActions": "{name}の操作",
@@ -1751,11 +1751,11 @@ export const ja = {
   "settings.machineSessionLogDefault": "空にすると、決まった場所（{path}）に置きます。",
   "settings.machineSessionLogSave": "保存",
   "settings.machineSessionLogInvalid": "絶対パスか、~/で始まるパスを入力してください。",
-  "settings.machineSessionLogUnsupported": "このマシンではログを保存できません（Androidか、ログに対応する前のsshc）。",
+  "settings.machineSessionLogUnsupported": "{name}ではログを保存できません（Androidか、ログに対応する前のsshc）。",
   "settings.machineRenameHeading": "マシンの名前を変更",
   "settings.machineNameLabel": "マシンの名前",
   "settings.machineRemove": "一覧から外す",
-  "settings.machineRemoveHeading": "このマシンを一覧から外しますか？",
+  "settings.machineRemoveHeading": "マシンを一覧から外しますか？",
   "settings.machineRemoveBody": "{name}は同期しているすべてのマシンの一覧から外れます。そのマシンのsshcエンジンが次に起動すると、また一覧に並びます。",
   "settings.machineSaveFailed": "マシンの設定を保存できませんでした。",
   "settings.machineNeverStarted": "記録なし",
@@ -1896,13 +1896,13 @@ export const ja = {
   "section.keyPassphrases": "Key passphrases",
   "section.otp": "OTP",
   "lock.explainNew":
-    "このマシンのVaultをパスワードで保護するか選んでください。パスワードを使う場合は4文字以上で設定できます。",
+    "{shownMachine}のVaultをパスワードで保護するか選んでください。パスワードを使う場合は4文字以上で設定できます。",
   "lock.explainOpen": "sshcを開くにはマスターパスワードを入力してください。",
   "lock.noRecovery":
     "マスターパスワードは復旧できません。紛失するとVault、スニペット、暗号化されたバックアップを開けなくなります。",
-  "lock.explainPasswordless": "このマシンではVaultをパスワードなしで使えます。",
+  "lock.explainPasswordless": "{shownMachine}ではVaultをパスワードなしで使えます。",
   "lock.withoutPassword": "パスワードなしで使う",
-  "lock.withoutPasswordHint": "sshcの起動時に自動でロックを解除します。ローカルデータの保護はOSアカウントとこのマシンのセキュリティに任せます。同期データの暗号化は維持されます。",
+  "lock.withoutPasswordHint": "sshcの起動時に自動でロックを解除します。ローカルデータの保護はOSアカウントと{shownMachine}のセキュリティに任せます。同期データの暗号化は維持されます。",
   "lock.shortPasswordHint": "短いパスワードは、ローカルファイルを持ち出された場合の保護が弱くなります。長く予測しにくいパスワードほど強く保護できます。",
   "lock.password": "マスターパスワード",
   "lock.confirm": "マスターパスワード（確認）",
@@ -1994,10 +1994,10 @@ export const ja = {
   "section.vpn": "VPN",
   "vpn.heading": "VPN",
   "vpn.description":
-    "Dockerが動いているマシンで使えます。VPNはsshcエンジンのコンテナの中で動き、このマシンのルーティングとDNSは変わりません。",
+    "Dockerが動いているマシンで使えます。VPNはsshcエンジンのコンテナの中で動き、{shownMachine}のルーティングとDNSは変わりません。",
   "vpn.loading": "VPNの設定を読み込んでいます…",
   "vpn.failed": "VPNの操作に失敗しました。",
-  "vpn.unavailable": "このマシンではVPNルートを使用できません。",
+  "vpn.unavailable": "{shownMachine}ではVPNルートを使用できません。",
   "vpn.unavailableDetail": "詳細：{detail}",
   "vpn.empty": "まだありません。",
   "vpn.profilesHeading": "VPNプロファイル",
@@ -2091,7 +2091,7 @@ export const ja = {
   "vpn.ikev2AuthenticationPSK": "事前共有鍵（PSK）",
   "vpn.ikev2Identity": "ユーザー名またはローカルID",
   "vpn.localIdentity": "ローカルID",
-  "vpn.localIdentityHint": "VPNサーバーに登録されている、このマシンのIDです。",
+  "vpn.localIdentityHint": "VPNサーバーに登録されている、{shownMachine}のIDです。",
   "vpn.serverIdentity": "サーバーのID（リモートID）",
   "vpn.serverIdentityHint": "空欄ならVPNサーバーの欄と同じ値を使います。ユーザー名とパスワードで認証する場合は、サーバーの証明書に記載された名前を指定します。",
   "vpn.caCertificate": "CAの証明書（PEM）",
@@ -2218,7 +2218,7 @@ export const ja = {
   "diagnostic.requestFailedHint":
     "sshcでエラーが発生しました（{code}）。問い合わせの際は診断情報を確認してください。",
   "diagnostic.workspaceBusy":
-    "別のsshcがこのマシンの設定を30秒以上更新し続けています。完了してから、再試行してください。",
+    "別のsshcが{shownMachine}の設定を30秒以上更新し続けています。完了してから、再試行してください。",
   "diagnostic.workspacePendingTransaction":
     "中断した変更が残っているため、保存できませんでした。「History」で中断した変更を完了するか取り消してから、再試行してください。",
   "diagnostic.showDetails": "診断情報を表示",
@@ -2491,10 +2491,10 @@ export const ja = {
   "qrScanner.cameraDenied": "カメラを使えません。カメラの使用を許可してから、再試行してください。",
   "qrScanner.cameraUnavailable": "カメラを起動できませんでした。",
   "qrScanner.stop": "キャンセル",
-  "sync.role.main": "このマシンで送受信",
-  "sync.role.receive": "このマシンでは受信のみ",
+  "sync.role.main": "{shownMachine}で送受信",
+  "sync.role.receive": "{shownMachine}では受信のみ",
   "sync.role.advanced": "同期モードの詳細設定",
-  "sync.role.send": "このマシンでは送信のみ",
+  "sync.role.send": "{shownMachine}では送信のみ",
   "sync.pageDescription":
     "~/.sshを暗号化してから、オブジェクトストレージのバケット経由でマシン間に同期します。",
   "sync.flowHeading": "同期を始める手順",
@@ -2506,7 +2506,7 @@ export const ja = {
   "sync.warningMore": "詳しく",
   "sync.warningLess": "閉じる",
   "sync.warning":
-    "同期対象には、同期除外ルールに一致しない~/.ssh配下の通常ファイルが含まれます。秘密鍵も含まれる場合があります。スナップショットはアップロード前にこのマシン上で下のキーを使って暗号化されるため、ストレージ事業者に同期対象の平文は送信されません。ただし、バケットの認証情報を持つ第三者は暗号化済みスナップショットを取得し、暗号化キーの総当たりをオフラインで続けられます。",
+    "同期対象には、同期除外ルールに一致しない~/.ssh配下の通常ファイルが含まれます。秘密鍵も含まれる場合があります。スナップショットはアップロード前に{shownMachine}上で下のキーを使って暗号化されるため、ストレージ事業者に同期対象の平文は送信されません。ただし、バケットの認証情報を持つ第三者は暗号化済みスナップショットを取得し、暗号化キーの総当たりをオフラインで続けられます。",
   "sync.statusFailed": "同期設定を読み取れませんでした。",
   "sync.bucketHeading": "バケット",
   "sync.notConfigured": "まだバケットが設定されていません。",
@@ -2527,31 +2527,31 @@ export const ja = {
     "この設定はマスターパスワードで暗号化されています。表示するにはVaultのロックを解除してください。",
   "sync.unlockFailed": "マスターパスワードが違います。",
   "sync.noVault":
-    "このマシンにはまだVaultがありません。「Vault」で作成してから、もう一度この画面を開いてください。",
+    "{shownMachine}にはまだVaultがありません。「Vault」で作成してから、もう一度この画面を開いてください。",
   "sync.direction": "同期の方向",
   "sync.direction.both": "送信と受信",
   "sync.direction.push": "送信のみ",
   "sync.direction.pull": "受信のみ",
   "sync.direction.both.hint":
-    "このマシンの変更を送信し、他のマシンが送信した変更を適用できます。",
+    "{shownMachine}の変更を送信し、他のマシンが送信した変更を適用できます。",
   "sync.direction.push.hint":
-    "このマシンからの送信のみを行います。他のマシンの変更は適用されませんが、変更内容の確認はできます。",
+    "{shownMachine}からの送信のみを行います。他のマシンの変更は適用されませんが、変更内容の確認はできます。",
   "sync.direction.pull.hint":
-    "このマシンでは受信のみを行います。ローカルの変更はバケットや他のマシンへ送信されません。",
+    "{shownMachine}では受信のみを行います。{shownMachine}の変更はバケットや他のマシンへ送信されません。",
   "sync.changeDirection": "方向を変更",
   "sync.directionDialog.heading": "同期の方向を変更",
   "sync.directionDialog.loading": "送信する変更を確認しています…",
   "sync.directionDialog.listFailed": "送信する変更を確認できませんでした。確認できるまで、方向は変更できません。",
-  "sync.directionDialog.nothingToSend": "このマシンに、送信していない変更はありません。",
-  "sync.directionDialog.willSend": "変更すると、次の同期で、下に並べたこのマシンの変更をバケットへ送信します。同じバケットを使う他のマシンにも届きます。",
-  "sync.directionDialog.willKeep": "変更すると、下に並べたこのマシンの変更は送信されず、このマシンにだけ残ります。",
+  "sync.directionDialog.nothingToSend": "{shownMachine}に、送信していない変更はありません。",
+  "sync.directionDialog.willSend": "変更すると、次の同期で、下に並べた{shownMachine}の変更をバケットへ送信します。同じバケットを使う他のマシンにも届きます。",
+  "sync.directionDialog.willKeep": "変更すると、下に並べた{shownMachine}の変更は送信されず、{shownMachine}にだけ残ります。",
   "sync.directionChanged": "同期の方向を変更しました。",
   "sync.directionFailed": "同期の方向を変更できませんでした。",
   "sync.editSettings": "バケット設定を編集",
   "sync.cancelSettings": "編集をキャンセル",
   "sync.configureFailed": "指定したバケットを設定できませんでした。",
   "sync.detailsHeading": "詳細・履歴",
-  "sync.neverSynced": "このマシンはまだ同期していません。",
+  "sync.neverSynced": "{shownMachine}はまだ同期していません。",
   "sync.lastSynced": "最終同期：{at}、{count}ファイル。",
   "sync.key": "暗号化キー",
   "sync.keyHint":
@@ -2585,11 +2585,11 @@ export const ja = {
   "sync.bucketTimeout":
     "オブジェクトストレージが時間内に応答しませんでした。ネットワーク接続とエンドポイントを確認してください。",
   "sync.bucketDNSFailed":
-    "エンドポイントのホスト名の名前解決に失敗しました。入力したアドレスとこのマシンのDNS設定を確認してください。",
+    "エンドポイントのホスト名の名前解決に失敗しました。入力したアドレスと{shownMachine}のDNS設定を確認してください。",
   "sync.bucketTLSFailed":
-    "エンドポイントとの安全な接続を検証できませんでした。HTTPSのアドレスとこのマシンの日時を確認してください。",
+    "エンドポイントとの安全な接続を検証できませんでした。HTTPSのアドレスと{shownMachine}の日時を確認してください。",
   "sync.bucketUnreachable":
-    "オブジェクトストレージへ接続できませんでした。このマシンのネットワーク接続とエンドポイントを確認してください。",
+    "オブジェクトストレージへ接続できませんでした。{shownMachine}のネットワーク接続とエンドポイントを確認してください。",
   "sync.snapshotDownloadIncomplete":
     "暗号化スナップショットの受信が途中で終了しました。ネットワーク接続を確認して、もう一度受信してください。",
   "sync.snapshotCostRefused":
@@ -2605,9 +2605,9 @@ export const ja = {
   "sync.internalFailed":
     "同期処理で分類できない内部エラーが発生しました。下の診断コードを添えて報告してください。",
   "sync.localChanged":
-    "確認後にこのマシンの設定が変更されました。上書きせずに停止しました。もう一度「変更を確認」からやり直してください。",
+    "確認後に{shownMachine}の設定が変更されました。上書きせずに停止しました。もう一度「変更を確認」からやり直してください。",
   "sync.workspaceBusy":
-    "別の処理がこのマシンの設定を更新しています。完了してから、再試行してください。",
+    "別の処理が{shownMachine}の設定を更新しています。完了してから、再試行してください。",
   "sync.pendingTransaction":
     "中断した変更が残っているため、同期できませんでした。「History」で中断した変更を完了するか取り消してから、再試行してください。",
   "sync.localPathUnportable":
@@ -2623,31 +2623,31 @@ export const ja = {
   "sync.objectPathInvalid":
     "バケット内のパスに使用できない値があります。スラッシュ（/）で区切った各部分を、英数字、ハイフン（-）、ピリオド（.）、アンダースコア（_）だけで入力してください。",
   "sync.pullConflicts":
-    "このマシンと他のマシンの両方で変更されたファイルがあるため、何も適用していません。「変更を確認」で、ファイルごとに残す内容を選んでください。",
+    "{shownMachine}と他のマシンの両方で変更されたファイルがあるため、何も適用していません。「変更を確認」で、ファイルごとに残す内容を選んでください。",
   "sync.pushRefused":
-    "このマシンは同期の方向が「受信のみ」のため、送信できません。送信するには、同期の方向を変更してください。",
+    "{shownMachine}は同期の方向が「受信のみ」のため、送信できません。送信するには、同期の方向を変更してください。",
   "sync.applyRefused":
-    "このマシンは同期の方向が「送信のみ」のため、リモートの変更を適用できません。適用するには、同期の方向を変更してください。",
+    "{shownMachine}は同期の方向が「送信のみ」のため、リモートの変更を適用できません。適用するには、同期の方向を変更してください。",
   "sync.forcePushTargetInvalid":
     "置き換えの確認が有効ではありません。何も変更していません。「バケットの状態を更新」を押してから、もう一度置き換えてください。",
   "sync.historyTargetInvalid": "選択したスナップショットは、このバケットの履歴として読み込めません。［スナップショットの履歴を更新］を押してから、選び直してください。",
   "sync.autoHint.both":
-    "Vaultのロックが解除されている間、1分ごとにリモートの更新を確認します。このマシンの設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。競合は自動では解消せず、ファイルを削除する変更も自動適用しません。どちらの場合も自動同期を停止して通知します。",
+    "Vaultのロックが解除されている間、1分ごとにリモートの更新を確認します。{shownMachine}の設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。競合は自動では解消せず、ファイルを削除する変更も自動適用しません。どちらの場合も自動同期を停止して通知します。",
   "sync.autoHint.pull":
-    "Vaultのロックが解除されている間、1分ごとにリモートの更新を確認します。このマシンの変更は送信しません。競合やファイルを削除する変更を見つけた場合は、自動受信を停止して通知します。",
+    "Vaultのロックが解除されている間、1分ごとにリモートの更新を確認します。{shownMachine}の変更は送信しません。競合やファイルを削除する変更を見つけた場合は、自動受信を停止して通知します。",
   "sync.autoHint.push":
-    "Vaultのロックが解除されている間、リモートが更新されていないか確認します。このマシンの設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。リモートの内容は受信しません。",
-  "sync.autoEnable": "このマシンを自動で同期する",
+    "Vaultのロックが解除されている間、リモートが更新されていないか確認します。{shownMachine}の設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。リモートの内容は受信しません。",
+  "sync.autoEnable": "{shownMachine}を自動で同期する",
   "sync.autoIdle": "停止中",
   "sync.autoLastRan": "最終確認：{at}",
   "sync.autoBlockedConflicts":
-    "自動同期を停止しました。同じファイルがこのマシンと他のマシンの両方で変更されています。「変更を確認」で内容を比較してください。",
+    "自動同期を停止しました。同じファイルが{shownMachine}と他のマシンの両方で変更されています。「変更を確認」で内容を比較してください。",
   "sync.autoBlockedRemovals":
-    "自動同期を停止しました。適用すると、このマシンからファイルが削除されます。「変更を確認」で対象を確認してください。",
+    "自動同期を停止しました。適用すると、{shownMachine}からファイルが削除されます。「変更を確認」で対象を確認してください。",
   "sync.autoBlockedRemoteMoved":
     "別のマシンがリモートスナップショットを変更したため、送信前に自動同期を停止しました。変更を取得するか、確認したリモートスナップショットを明示的に置き換えてください。",
   "sync.autoBlockedRemoteMovedPull":
-    "現在のリモートは、このマシンが最後に受信した履歴から分岐しています。意図しない巻き戻しを防ぐため、自動受信を停止しました。",
+    "現在のリモートは、{shownMachine}が最後に受信した履歴から分岐しています。意図しない巻き戻しを防ぐため、自動受信を停止しました。",
   "sync.remoteHeadReviewHint":
     "受信専用では、現在のリモートを正として明示的に受信できます。作成日時・作成元・変更されるファイルを確認してから適用します。",
   "sync.remoteHeadReview": "現在のリモートを確認",
@@ -2661,7 +2661,7 @@ export const ja = {
   "sync.autoFailedLast":
     "前回はバケットに接続できませんでした。次回の自動同期で再試行します。",
   "sync.autoFailedWrongKey":
-    "このマシンの暗号化キーではリモートスナップショットを開けません。同じスナップショットの自動取得は再試行しません。",
+    "{shownMachine}の暗号化キーではリモートスナップショットを開けません。同じスナップショットの自動取得は再試行しません。",
   "sync.autoFailedSchema":
     "リモートスナップショットの形式に対応していません。同じスナップショットの自動取得は再試行しません。",
   "sync.autoFailed": "設定を保存できませんでした。",
@@ -2671,9 +2671,9 @@ export const ja = {
   "sync.autoNowFailed": "同期の確認を実行できませんでした。",
   "sync.transferHeading": "送信・変更確認",
   "sync.transferHint.both":
-    "このマシンの内容を送信するか、他のマシンの変更を確認してから適用します。",
+    "{shownMachine}の内容を送信するか、他のマシンの変更を確認してから適用します。",
   "sync.transferHint.push":
-    "このマシンの内容を送信します。リモートの内容はこのマシンへ適用しません。",
+    "{shownMachine}の内容を送信します。リモートの内容は{shownMachine}へ適用しません。",
   "sync.commitMessage": "コミットメッセージ",
   "sync.commitMessagePlaceholder": "このスナップショットの変更内容",
   "sync.commitMessageHint":
@@ -2692,9 +2692,9 @@ export const ja = {
   "sync.bucketLive": "現在のスナップショット",
   "sync.bucketLiveEmpty": "バケットに現在のスナップショットはありません。",
   "sync.bucketLocalCurrent":
-    "このマシンは現在のリモートスナップショットを確認済みです。",
+    "{shownMachine}は現在のリモートスナップショットを確認済みです。",
   "sync.bucketLocalBehind":
-    "リモートスナップショットが、このマシンで最後に確認した内容から更新されています。",
+    "リモートスナップショットが、{shownMachine}で最後に確認した内容から更新されています。",
   "sync.bucketHistory": "日付付き履歴 · {count}件",
   "sync.bucketHistoryShowing": "{count}件のうち最新{shown}件を表示しています。",
   "sync.bucketHistoryExpand": "すべての履歴を表示",
@@ -2707,7 +2707,7 @@ export const ja = {
   "sync.bucketCheckedAt": "バケット確認時刻：{at}",
   "sync.historyHeading": "暗号化されたスナップショットの履歴",
   "sync.historyHint":
-    "このマシン上で最近の履歴を上限付きで復号し、コミットグラフとして表示します。ファイルの内容は画面に表示しません。",
+    "{shownMachine}上で最近の履歴を上限付きで復号し、コミットグラフとして表示します。ファイルの内容は画面に表示しません。",
   "sync.historyRefresh": "スナップショットの履歴を更新",
   "sync.historyNeedsKey": "暗号化キーを設定するとスナップショットの履歴を読めます。",
   "sync.historyLoading": "最近のスナップショットを復号しています…",
@@ -2737,9 +2737,9 @@ export const ja = {
   "sync.historyRestorePreview": "このスナップショットの復元を確認",
   "sync.forceHeading": "リモートスナップショットを置き換える",
   "sync.forceHint":
-    "読み取れない、または不要なスナップショットがあるバケットへ変更した場合に使います。このマシンの設定を暗号化し、上に表示した現在のリモートスナップショットだけを置き換えます。確認後に内容が変わった場合は中止します。既存の日付付き履歴は削除しません。",
+    "読み取れない、または不要なスナップショットがあるバケットへ変更した場合に使います。{shownMachine}の設定を暗号化し、上に表示した現在のリモートスナップショットだけを置き換えます。確認後に内容が変わった場合は中止します。既存の日付付き履歴は削除しません。",
   "sync.forceConfirm":
-    "現在のリモートスナップショットを、このマシンの設定で置き換えることを理解しました。",
+    "現在のリモートスナップショットを、{shownMachine}の設定で置き換えることを理解しました。",
   "sync.forcePush": "リモートスナップショットを置き換える",
   "sync.forcePushShort": "強制送信",
   "sync.forcePull": "強制受信",
@@ -2747,10 +2747,10 @@ export const ja = {
   "sync.forcePushed": "確認したリモートスナップショットを置き換えました。",
   "sync.forceFailed":
     "リモートスナップショットを置き換えられませんでした。バケットの状態を更新し、もう一度確認してください。",
-  "sync.push": "このマシンの設定を送信",
-  "sync.pushed": "このマシンの設定を送信しました。",
+  "sync.push": "{shownMachine}の設定を送信",
+  "sync.pushed": "{shownMachine}の設定を送信しました。",
   "sync.pushFailed":
-    "スナップショットを送信できませんでした。他のマシンがこのマシンの最終同期後に送信している場合は、先にその変更を取得してください。",
+    "スナップショットを送信できませんでした。他のマシンが{shownMachine}の最終同期後に送信している場合は、先にその変更を取得してください。",
   "sync.noLocalChanges": "送信するローカル変更はありません。",
   "sync.remoteMoved":
     "別のマシンが最新のスナップショットを変更したため、再送信せず停止しました。先に変更を取得するか、確認したリモートスナップショットを明示的に置き換えてください。",
@@ -2767,18 +2767,18 @@ export const ja = {
   "sync.preview": "変更を確認",
   "sync.pullFailed": "スナップショットを読み取れませんでした。",
   "sync.alreadyMatches":
-    "このマシンの設定は既にスナップショットと一致しています。",
+    "{shownMachine}の設定は既にスナップショットと一致しています。",
   "sync.previewHeading": "受信すると適用される変更",
   "sync.conflictExplain":
-    "これらのファイルは、このマシンと他のマシンの両方で変更されています。同じ設定ブロックを自動的に統合できないため、何も適用していません。［SSH Config］で手動で統合するか、採用する内容を持つマシンから送信してください。",
+    "これらのファイルは、{shownMachine}と他のマシンの両方で変更されています。同じ設定ブロックを自動的に統合できないため、何も適用していません。［SSH Config］で手動で統合するか、採用する内容を持つマシンから送信してください。",
   "sync.conflictPermissions":
-    "権限：前回の同期{base}・このマシン{local}・リモート{remote}",
-  "sync.keepMine": "このマシンの内容を残す",
+    "権限：前回の同期は{base}、{shownMachine}は{local}、リモートは{remote}",
+  "sync.keepMine": "{shownMachine}の内容を残す",
   "sync.takeTheirs": "他のマシンの内容を使用",
   "sync.wouldWrite": "{count}件のファイルが書き込まれます：",
   "sync.wouldRemove": "{count}件のファイルが削除されます：",
   "sync.confirmOverwrite":
-    "~/.sshのファイルを上書きし、上記のファイルをこのマシンから削除します。変更対象は事前に~/.ssh/sshc/backups/へバックアップされ、履歴から復元できます。続行しますか？",
+    "~/.sshのファイルを上書きし、上記のファイルを{shownMachine}から削除します。変更対象は事前に~/.ssh/sshc/backups/へバックアップされ、履歴から復元できます。続行しますか？",
   "sync.apply": "スナップショットを適用",
   "sync.applied": "適用しました。この変更は履歴に残り、あとから取り消せます。",
   "sync.applyFailed": "スナップショットを適用できませんでした。",
@@ -2851,7 +2851,7 @@ export const ja = {
   "diag.outcome.authenticationFailed": "認証テストに失敗しました。",
   "diag.directDialNotice": "この確認は接続先へ直接接続しました。ProxyJump、ProxyCommand、踏み台のファイアウォールは使っていないため、踏み台を経由しないと届かないホストはここで失敗します。",
   "diag.vpnRouteNotice":
-    "この接続先へはVPNを経由するため、直接は接続していません。このマシンから直接接続してもVPNのルートは通りません。VPNを経由した確認は、認証の確認で行えます。",
+    "この接続先へはVPNを経由するため、直接は接続していません。{shownMachine}から直接接続してもVPNのルートは通りません。VPNを経由した確認は、認証の確認で行えます。",
   "diag.complexity.wildcardPattern": "このブロックはワイルドカードのパターンで一致しています。",
   "diag.complexity.negatedPattern": "このブロックは否定のパターン（!）で一部のホストを除外しています。",
   "diag.complexity.matchBlock": "Matchの条件は接続時に評価されるため、このブロックがここに表示した値を上書きする可能性があります。",
