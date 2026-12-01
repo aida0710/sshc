@@ -49,15 +49,17 @@ describe("the Android app's wording", () => {
   it("leaves no mark for the machine's name in any message, whichever engine is shown", () => {
     for (const locale of locales) {
       for (const runTarget of [null, "bastion"]) {
-        expect(Object.entries(androidWording(locale, runTarget)).filter(([, text]) => /\{shown\w+\}/iu.test(text))).toEqual([]);
+        expect(Object.entries(androidWording(locale, runTarget)).filter(([, text]) => /\{(?:shown|client)Machine\}/iu.test(text))).toEqual([]);
       }
     }
   });
 
-  it("calls the phone's own engine the client beside a remote session's, and the browser the app, whichever is shown", () => {
-    expect(androidWording("ja", "bastion")["runTarget.thisMachineNote"]).toBe("クライアント");
-    expect(androidWording("ja", "bastion")["engineInfo.versionDiffers"]).toContain("クライアント");
-    expect(androidWording("en", "bastion")["runTarget.thisMachineNote"]).toBe("the client");
+  it("calls the phone this device beside a remote session's engine too, and the browser the app, whichever is shown", () => {
+    expect(androidWording("ja", "bastion")["runTarget.thisMachineNote"]).toBe("このデバイス");
+    expect(androidWording("ja", "bastion")["engineInfo.versionDiffers"]).toContain("このデバイス");
+    expect(androidWording("ja", "bastion")["settings.tabClientCaption"]).toBe("このデバイス");
+    expect(androidWording("en", "bastion")["runTarget.thisMachineNote"]).toBe("this device");
+    expect(androidWording("en", "bastion")["runTarget.thisMachineOlderHeading"]).toBe("This device’s sshc is too old to work with {alias}");
     expect(androidWording("ja", "bastion")["sftp.previewMediaUnsupported"]).toContain("このデバイス");
   });
 

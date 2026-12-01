@@ -243,7 +243,7 @@ describe("the machine of the engine a screen works with", () => {
   });
 
   it("leaves no mark for the machine's name in any message read straight from the catalogue", () => {
-    const marked = [...Object.entries(en), ...Object.entries(ja)].filter(([, text]) => /\{shown\w+\}/iu.test(text));
+    const marked = [...Object.entries(en), ...Object.entries(ja)].filter(([, text]) => /\{(?:shown|client)Machine\}/iu.test(text));
 
     expect(marked).toEqual([]);
   });

@@ -6,13 +6,16 @@ import { ja } from "./messages/ja";
 export type Catalogue = Record<MessageKey, string>;
 
 // messageTemplates は、画面の文のひな形である。画面が相手にしている sshcエンジンのマシン（Sync、Vault、VPN などが
-// 読み書きするマシン）の名前が入る所を {shownMachine} と書く。英語の文頭は {ShownMachine} と書く。名前は
+// 読み書きするマシン）の名前が入る所を {shownMachine}、画面を出している側のマシンの名前が入る所を {clientMachine} と書く。名前は
 // shownMachineValues が決めるので、t() を呼ぶ側は渡さない。
 export const messageTemplates = { en, ja } satisfies Record<Locale, Catalogue>;
 
 // ShownMachine は、画面が相手にしている sshcエンジンである。runTarget は選んでいるリモートセッションの接続名で、
 // null はクライアント（画面を出している側のマシン）のエンジン。
 export type ShownMachine = { runTarget: string | null; inAndroidApp: boolean };
+
+// client は、画面を出している側のマシンの呼び名である。
+const client: Record<Locale, string> = { ja: "クライアント", en: "the client" };
 
 // Android のアプリでは、クライアントは手に持っている電話である（docs/writing-style.md の「デバイス」）。
 const thisDevice: Record<Locale, string> = { ja: "このデバイス", en: "this device" };
@@ -21,13 +24,15 @@ function atSentenceStart(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-// shownMachineValues は、ひな形の {shownMachine} と {ShownMachine} に入れる名前である。リモートセッションを選んで
-// いるあいだは接続名をそのまま入れる。選んでいないときは「クライアント」、Android のアプリでは「このデバイス」。
+// shownMachineValues は、ひな形に入れるマシンの名前である。{clientMachine} は画面を出している側のマシンで、
+// 「クライアント」、Android のアプリでは「このデバイス」。{shownMachine} は画面が相手にしているエンジンのマシンで、
+// リモートセッションを選んでいるあいだは接続名をそのまま入れ、選んでいないときは {clientMachine} と同じ名前にする。
+// {ClientMachine} と {ShownMachine} は、英語の文頭に置く形である。
 export function shownMachineValues(locale: Locale, { runTarget, inAndroidApp }: ShownMachine): Values {
-  if (runTarget !== null) return { shownMachine: runTarget, ShownMachine: runTarget };
-  // 「クライアント」は、リモートセッションの一覧が localhost に添える語と同じにする。
-  const name = inAndroidApp ? thisDevice[locale] : messageTemplates[locale]["runTarget.thisMachineNote"];
-  return { shownMachine: name, ShownMachine: atSentenceStart(name) };
+  const clientMachine = inAndroidApp ? thisDevice[locale] : client[locale];
+  const names = { clientMachine, ClientMachine: atSentenceStart(clientMachine) };
+  if (runTarget !== null) return { ...names, shownMachine: runTarget, ShownMachine: runTarget };
+  return { ...names, shownMachine: clientMachine, ShownMachine: names.ClientMachine };
 }
 
 // wordedCatalogue は、ひな形の全部の文に values を入れたものである。{count} のような、values に無い差し込みは残る。
