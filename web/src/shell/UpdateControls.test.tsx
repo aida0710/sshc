@@ -62,7 +62,7 @@ describe("Web self update", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
     const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
     await waitFor(() => expect(dialog).toHaveTextContent("Remote session compatibility: 5 → 5"));
-    expect(dialog).toHaveTextContent("this machine’s sshc keeps working with it without an update");
+    expect(dialog).toHaveTextContent("the client’s sshc keeps working with it without an update");
   });
 
   it("says the compatibility after the update is not known when the release's number could not be read", async () => {

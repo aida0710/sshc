@@ -773,8 +773,8 @@ test("draws a remote session with this machine's preset chosen for it, and write
     await shoot("/settings/sessions", "remote-sessions");
     await shoot("/menu", "remote-menu");
     await shoot("/settings/general", "remote-general");
-    await shoot("/settings/this-machine/sessions", "remote-this-machine-sessions");
-    await shoot("/settings/this-machine/sftp", "remote-this-machine-sftp");
+    await shoot("/settings/client/sessions", "remote-this-machine-sessions");
+    await shoot("/settings/client/sftp", "remote-this-machine-sftp");
     await changeDisplayLanguage(page, "en");
     await chooseLocalhost(page);
     await changeDisplayLanguage(page, "ja");

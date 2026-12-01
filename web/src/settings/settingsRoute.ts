@@ -120,10 +120,10 @@ export const settingsPageMeta: Record<
 export type SettingsTab = "thisMachine" | "remote";
 
 // SettingsLocation は、URL が指す設定のページ。ofThisMachine は、リモートセッションを選んでいるあいだに、
-// このマシンのエンジンのページを開くための印（/settings/this-machine/...）。
+// このマシンのエンジンのページを開くための印（/settings/client/...）。
 export type SettingsLocation = { page: SettingsPage; ofThisMachine: boolean };
 
-const thisMachinePrefix = "/settings/this-machine/";
+const thisMachinePrefix = "/settings/client/";
 
 // settingsTabOf は、ページが誰の設定の画面に入るか。remoteShown は、リモートセッションを選んでいるか。
 export function settingsTabOf({ page, ofThisMachine }: SettingsLocation, remoteShown: boolean): SettingsTab {

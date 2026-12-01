@@ -33,29 +33,6 @@ const deviceRewordings: Rewordings = {
   ],
 };
 
-// thisAppEngineKeys は、どのエンジンを表示していても、このアプリ（電話）のエンジンを「このマシン」と言う文である
-// （リモートセッションの一覧、リモートのエンジンとの版の比較、リモートセッションの Settings で画面の設定の出どころを
-// 言う文）。いつも言い換える。
-const thisAppEngineKeys: ReadonlySet<string> = new Set<MessageKey>([
-  "runTarget.thisMachineNote",
-  "runTarget.incompatibleReason",
-  "runTarget.remoteOlderReason",
-  "runTarget.thisMachineOlderHeading",
-  "runTarget.thisMachineOlderReason",
-  "runTarget.updateThisMachine",
-  "runTarget.updateThisMachineHint",
-  "compatibility.sameForRemote",
-  "compatibility.changesForRemote",
-  "compatibility.matchesThisMachine",
-  "compatibility.differsFromThisMachine",
-  "runTarget.loadingThisMachine",
-  "engineInfo.versionDiffers",
-  "engineInfo.incompatible",
-  "engineInfo.remoteOlder",
-  "engineInfo.thisMachineOlder",
-  "terminal.remoteIncompatible",
-]);
-
 // replacements are the strings a rewording cannot put right.
 const replacements: Record<Locale, Partial<Catalogue>> = {
   ja: {
@@ -118,7 +95,7 @@ function reword(text: string, rewordings: Rewordings[Locale]): string {
 function reworded(locale: Locale, showingThisDevice: boolean): Catalogue {
   const entries = Object.entries(messages[locale]).map(([key, text]) => {
     const forApp = reword(text, appRewordings[locale]);
-    return [key, showingThisDevice || thisAppEngineKeys.has(key) ? reword(forApp, deviceRewordings[locale]) : forApp];
+    return [key, showingThisDevice ? reword(forApp, deviceRewordings[locale]) : forApp];
   });
   return Object.fromEntries(entries) as Catalogue;
 }

@@ -35,10 +35,10 @@ describe("the Android app's wording", () => {
     expect(androidCatalogue("ja", remoteEngine)["vpn.description"]).toBe(messages.ja["vpn.description"]);
   });
 
-  it("calls the phone's own engine this device beside a remote session's, and the browser the app, whichever is shown", () => {
-    expect(androidCatalogue("ja", remoteEngine)["runTarget.thisMachineNote"]).toBe("このデバイス");
-    expect(androidCatalogue("ja", remoteEngine)["engineInfo.versionDiffers"]).toContain("このデバイス");
-    expect(androidCatalogue("en", remoteEngine)["runTarget.thisMachineNote"]).toBe("this device");
+  it("calls the phone's own engine the client beside a remote session's, and the browser the app, whichever is shown", () => {
+    expect(androidCatalogue("ja", remoteEngine)["runTarget.thisMachineNote"]).toBe("クライアント");
+    expect(androidCatalogue("ja", remoteEngine)["engineInfo.versionDiffers"]).toContain("クライアント");
+    expect(androidCatalogue("en", remoteEngine)["runTarget.thisMachineNote"]).toBe("the client");
     expect(androidCatalogue("ja", remoteEngine)["sftp.previewMediaUnsupported"]).toContain("このデバイス");
   });
 

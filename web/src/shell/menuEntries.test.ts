@@ -35,7 +35,7 @@ describe("menuBands", () => {
       "settings.sessionsHeading": "/settings/sessions",
       "desktop.closeAllHeading": "/settings/connections",
     });
-    expect(hrefsOf(thisMachine, settings)).toMatchObject({ "settings.sessionsHeading": "/settings/this-machine/sessions" });
+    expect(hrefsOf(thisMachine, settings)).toMatchObject({ "settings.sessionsHeading": "/settings/client/sessions" });
     expect(hrefsOf(thisMachine, settings)).not.toHaveProperty(["desktop.closeAllHeading"]);
     // ~/.ssh に置くものは、画面が相手にしている sshc エンジンのものである。
     expect(hrefsOf(remote, "shell.navConnections")).toMatchObject({ "section.config": "/config" });
