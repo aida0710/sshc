@@ -17,7 +17,8 @@ import { SettingsSection } from "./SettingsSection";
 import { TerminalSettingsSection } from "./TerminalSettingsSection";
 import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
-import { PresetPicker } from "./PresetPicker";
+import { PresetPicker, presetName } from "./PresetPicker";
+import { Tag } from "../ui/Tag";
 import { ClientEngineSettingsNote } from "./ClientEngineSettingsNote";
 import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
 import { SettingsOwner } from "./SettingsOwner";
@@ -137,11 +138,15 @@ function SettingsPages({
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
   const editingPreset = useEditingPreset(chosenPreset, draft.dirty);
-  // sshc エンジンの設定のページは、そのエンジンが使うプリセットに置いた値を編集する。
-  const enginePreset = presetInUse(useSettingsOf(library).document).id;
   const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
+  // sshc エンジンの設定もプリセットに置く。クライアントのページは編集するために選んだプリセットを、リモート
+  // セッションのページは、その接続先が使っているプリセットを編集する（接続先のプリセットは、ここでは選ばない）。
+  const remotePreset = presetInUse(useSettingsOf(library).document);
+  const enginePreset = ofRemote ? remotePreset.id : editingPreset;
   // 見出しの横のタグは、タブが言うマシンと同じ名前で範囲を言う。
   const pageScope = all ? undefined : settingsPageMeta[page].scope;
+  // sshc エンジンの設定のページも、値はプリセットに置く。
+  const inPreset = !all && settingsPageMeta[page].group !== "shared" && settingsPageMeta[page].group !== "actions";
   const tabs = useSettingsTabs().tabs;
   const ownerName = tabs.find((candidate) => candidate.tab === tab)?.label;
   const remoteName = tabs.find((candidate) => candidate.tab === "remote")?.label;
@@ -151,7 +156,7 @@ function SettingsPages({
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
   // On a phone the list of pages is not shown, so a screen page carries the picker itself.
-  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "screen");
+  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "screen" || (settingsPageMeta[page].group === "engine" && !ofRemote));
 
   // A dialog opened from the page has its own fields and Enter; its events reach here through React's tree only.
   function saveOnEnter(event: KeyboardEvent) {
@@ -180,7 +185,9 @@ function SettingsPages({
         meta={pageScope === undefined ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
-            <SettingScopeTag scope={pageScope} presetId={editingPreset} engineName={ownerName} />
+            {!inPreset ? <SettingScopeTag scope={pageScope} presetId={editingPreset} engineName={ownerName} />
+              : ofRemote ? <Tag truncate>{t("settings.scopePresetOf", { owner: ownerName ?? "", name: presetName(remotePreset, t("settings.presetStandard")) })}</Tag>
+              : <SettingScopeTag scope="preset" presetId={editingPreset} />}
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
