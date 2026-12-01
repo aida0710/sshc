@@ -754,6 +754,7 @@ test("draws a remote session with this machine's preset chosen for it, and write
     await shoot("/settings/appearance", "remote-appearance");
     await shoot("/settings/sessions", "remote-sessions");
     await shoot("/menu", "remote-menu");
+    await shoot("/settings/general", "remote-general");
     await changeDisplayLanguage(page, "en");
     await chooseLocalhost(page);
     await changeDisplayLanguage(page, "ja");

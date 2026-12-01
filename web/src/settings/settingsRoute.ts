@@ -8,10 +8,10 @@ export const settingsPages = [
   "Shortcuts",
   "KeyBar",
   "Notifications",
-  "General",
   "Sessions",
   "SFTP",
   "Vault",
+  "General",
   "Machines",
   "Connections",
 ] as const;
@@ -20,9 +20,9 @@ export type SettingsPage = (typeof settingsPages)[number];
 
 // SettingsGroup は、一覧でページが入るグループ。screen は画面の設定で、このマシンのプリセットに置く。どの
 // リモートセッションを選んでいても、このマシンのものを編集する。engine は sshc エンジンの設定で、選んでいる
-// リモートセッションのエンジン（選んでいなければこのマシン）のものを編集する。actions は、そのエンジンの
-// セッションへの操作。
-export type SettingsGroup = "screen" | "engine" | "actions";
+// リモートセッションのエンジン（選んでいなければこのマシン）のものを編集する。shared は、そのエンジンと設定を
+// 共有するすべてのマシンに届く設定。actions は、そのエンジンのセッションへの操作。
+export type SettingsGroup = "screen" | "engine" | "shared" | "actions";
 
 // SettingsPageScope は、ページの設定が届く範囲（SettingScopeTag）。
 export type SettingsPageScope = "preset" | "engine" | "allMachines" | "eachMachine";
@@ -37,7 +37,7 @@ export const settingsPageMeta: Record<
     path: "/settings/general",
     label: "settings.generalHeading",
     icon: "global",
-    group: "engine",
+    group: "shared",
     scope: "allMachines",
   },
   Appearance: {
@@ -103,7 +103,7 @@ export const settingsPageMeta: Record<
     label: "settings.machinesHeading",
     description: "settings.machinesDescription",
     icon: "engine",
-    group: "engine",
+    group: "shared",
     scope: "eachMachine",
   },
   Connections: {
