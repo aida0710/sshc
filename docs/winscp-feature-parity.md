@@ -148,7 +148,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 |---|---|---|---|
 | transfer options dialog | 未対応 | 即時queue登録 | 普段は省略可能な確認sheetを追加 |
 | destination directory／operation mask | 部分 | current path＋元file名のみ | 転送前にdestinationとrename maskを指定可能にする |
-| default transfer settings | 部分 | SettingsのSFTPで同時転送数、完了項目の保持、分割転送、速度上限、自動復旧、除外ルールを変更し、sshcエンジンに保存する。CLIの`sshc sftp settings`でも共有設定を変更できる | 名前付きプリセットと転送ごとの設定画面は未対応 |
+| default transfer settings | 部分 | SettingsのSFTPで同時転送数、分割転送、速度上限、除外ルールを、Generalで完了項目の保持と自動復旧を変更し、sshcエンジンに保存する。CLIの`sshc sftp settings`でも共有設定を変更できる | 名前付きプリセットと転送ごとの設定画面は未対応 |
 | per-transfer settings | 部分 | CLIのget／putでは同時数や分割転送の設定をその実行だけ変更できる | Webの転送ごとの設定画面は未対応 |
 | named preset | 未対応 | なし | host／path rule付きpresetは後段 |
 | background／foreground選択 | 判断 | sshcは常にbackground | UIをblockするforegroundは導入しない |

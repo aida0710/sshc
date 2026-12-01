@@ -11,6 +11,8 @@ sshc is a terminal app that uses your existing OpenSSH configuration. Open SSH s
 
 On desktop, the left navigation opens Home, Connections, SFTP, Menu, and your live terminals. On mobile, Connections, SFTP, and Menu are in the bar at the bottom of the screen. The navigation lists Home and your live terminals: open it with the menu button or a swipe to the right across the screen, and close it by tapping outside it or swiping left. A sideways swipe over the terminal opens it too. A swipe on something that scrolls sideways or on a text field does not.
 
+These pages call the machine that shows the screen (the machine running the sshc your browser or app is connected to) the client. While a [remote session](/en/features/remote-session) is chosen, Vault, VPN, Sync, History and the like belong to the host's sshc engine, so "the client" in their descriptions then means that host.
+
 ## When to use it
 
 - You want SSH, local shells, SFTP, and port forwarding in one app.

@@ -9,9 +9,9 @@ description: Make the whole screen, from terminals, connections and SFTP to sett
 
 A remote session runs your terminals on the sshc engine of another machine. **Remote session** at the bottom of the sidebar chooses which engine.
 
-Keep an sshc engine running on an SSH host (an always-on server, for example), and this machine's browser can use that engine's terminals. They keep running there after the browser or this machine is closed, which suits agents left running for a long time.
+Keep an sshc engine running on an SSH host (an always-on server, for example), and the browser of the client (the machine that shows the screen) can use that engine's terminals. They keep running there after the browser is closed or the client is shut down, which suits agents left running for a long time.
 
-A regular SSH session differs in which engine holds the connection. This machine's engine holds it, so the session ends when this machine's engine stops. A remote session runs on the host's engine, so it stays connected when this machine's engine stops.
+A regular SSH session differs in which engine holds the connection. The client's engine holds it, so the session ends when the client's engine stops. A remote session runs on the host's engine, so it stays connected when the client's engine stops.
 
 While a remote session is chosen, the whole screen is the remote engine's machine's:
 
@@ -20,15 +20,17 @@ While a remote session is chosen, the whole screen is the remote engine's machin
 - SSH Keys, Known Hosts and Remote Keys
 - The vault (passwords, key passphrases, OTP and changing the master password)
 - VPN and Diagnostics
-- SFTP. "Local" is the files of the remote engine's machine. Uploads and downloads from the browser pass through this machine's engine to the remote engine.
+- SFTP. "Local" is the files of the remote engine's machine. Uploads and downloads from the browser pass through the client's engine to the remote engine.
 - Snippets
 - The settings the engine uses (connections, the session limit, the start folder, SFTP transfers, the vault's auto-lock and the machines)
 - Sync, About and updating sshc
 
-These stay this machine's whatever engine is chosen:
+The machine named in the text of these screens changes too, from "the client" to the connection name (bastion, for example).
+
+These stay the client's whatever engine is chosen:
 
 - Signing in to the screen
-- How the screen looks and is used: the theme, the accent colour, the language, the terminal's look and controls, the shortcuts, the key bar and the notification sound. They come from a preset of the client (the machine that shows the screen), so a phone that chooses a PC's engine keeps its phone settings
+- How the screen looks and is used: the theme, the accent colour, the language, the terminal's look and controls, the shortcuts, the key bar and the notification sound. They come from a preset of the client, so a phone that chooses a PC's engine keeps its phone settings
 - The list in **Remote session** and which one is chosen
 - The screen's layout (the SFTP tabs, folded workspaces and so on)
 
@@ -40,8 +42,8 @@ While a remote session is chosen, **Settings** has separate screens for the clie
 
 ## Usage
 
-1. Install sshc on the host and keep its engine running, for example with `sshc service install`. Using the same version as on this machine is the safest choice.
-2. Connect to that host once from a terminal on this machine to confirm its host key. Save any passphrase or password it needs in Connections.
+1. Install sshc on the host and keep its engine running, for example with `sshc service install`. Using the same version as on the client is the safest choice.
+2. Connect to that host once from a terminal on the client to confirm its host key. Save any passphrase or password it needs in Connections.
 3. Open **Remote session** at the bottom of the sidebar and choose the host from **Add an engine…**. If it cannot be added, the reason appears above **Remote session**. When the sshc engine is not running on the host, **How to fix** lists the commands to run there, each with a button that copies it. Once the engine runs, choose **Try again**. **×** hides the reason.
 4. Choose the host in the list: the workspaces and sessions become that engine's.
 
@@ -51,19 +53,19 @@ While a remote session is chosen, every screen has a frame around the whole wind
 
 The colour of the frame and its tag is the first of these:
 
-1. The connection's colour: the **Colour** under **Display & terminal** of that connection in this machine's Connections. **Open connection settings** in the "…" of its row in **Remote session** opens it too. While a remote session is chosen, this switches back to localhost first, because Connections then shows the remote engine's connections
-2. **Remote session frame colour** under this machine's **Settings → Appearance**
+1. The connection's colour: the **Colour** under **Display & terminal** of that connection in the client's Connections. **Open connection settings** in the "…" of its row in **Remote session** opens it too. While a remote session is chosen, this switches back to localhost first, because Connections then shows the remote engine's connections
+2. **Remote session frame colour** under the client's **Settings → Appearance**
 3. The accent colour
 
 Switching engines keeps the terminals you were shown behind the new engine's. When you switch back, their scrollback, the size you zoomed the text to and what you were typing in a phone's text box are as you left them. What is kept is the terminals that were shown and as many more as the setting for terminals kept behind allows.
 
 Switching engines opens the session you last had open on that engine. If it has been closed, the session at the top of the sidebar opens instead (sessions in hidden workspaces are not picked).
 
-Which engine is chosen is saved as this machine's state, so it stays after a reload. Only the session you last had open is remembered by this browser tab alone: after a reload, the top of the sidebar opens first.
+Which engine is chosen is saved as the client's state, so it stays after a reload. Only the session you last had open is remembered by this browser tab alone: after a reload, the top of the sidebar opens first.
 
 Each host's **…** offers **Engine information…**, **Open connection settings** and **Remove from the list**. Removing it stops neither the host's engine nor its terminals.
 
-If the chosen host's vault is locked, the terminal area shows a field for that vault's password. Pressing the chosen row in **Remote session** again opens the unlock dialog too. This machine's engine passes the password to the host's engine inside the SSH connection and does not save it here. Once the vault is unlocked, the session the lock kept from opening opens.
+If the chosen host's vault is locked, the terminal area shows a field for that vault's password. Pressing the chosen row in **Remote session** again opens the unlock dialog too. The client's engine passes the password to the host's engine inside the SSH connection and does not save it on the client. Once the vault is unlocked, the session the lock kept from opening opens.
 
 ## Which engine a session opens on
 
@@ -88,18 +90,18 @@ Home, Connections and **New session** in the sidebar list the connections of the
 |---|---|
 | ● Remote session | Connected, and the list can be read |
 | Connecting | Waiting for the host. It appears once reading the list takes longer than 0.6 seconds |
-| Loading | Reading this machine's session list |
+| Loading | Reading the client's session list |
 | Can't connect (red) | The host could not be reached |
 | Locked, Can't be used (red) | The host's vault is locked, or the two versions of sshc do not work together |
 
-The list also marks each host **Connected** or **Not connected**. **Not connected** is not a failure: this machine just holds no SSH connection to it yet.
+The list also marks each host **Connected** or **Not connected**. **Not connected** is not a failure: the client just holds no SSH connection to it yet.
 
 While it waits, the terminal area shows the step and the seconds elapsed.
 
 - Connecting to the host: the SSH connection is being tried. If the host does not answer, this waits until the connection times out (`ConnectTimeout`, 30 seconds by default). Once authentication has begun, one attempt waits up to 5 minutes, which includes waiting for a host key answer or a password.
 - Waiting for the sshc engine on the host: the SSH connection is up. If the engine does not answer, this gives up after 20 seconds.
 
-**Switch back to localhost** works during the wait too. It stops the reads to the host, so this machine's screens do not wait for them.
+**Switch back to localhost** works during the wait too. It stops the reads to the host, so the client's screens do not wait for them.
 
 ## When the host cannot be reached
 
@@ -109,27 +111,27 @@ It also shows when the list was last tried. The list is read again every few sec
 
 - When the host cannot be reached: **Reconnect now** reads the list again at once. When the reason is known, the terminal area shows one of the sentences in the table below.
 - When the host's vault is locked: enter the vault password there and choose **Unlock**. If the host has no vault yet, choose **Open Vault** and create it on the host's Vault page.
-- When sshc on the host does not work with this machine’s: both versions are shown side by side with their remote session compatibility numbers; the smaller number is the older sshc. When the host's is the older one, the update button there runs `sshc update --yes` on the host, and the line under it says how the update changes the host's number. While it runs, the seconds elapsed and what the host's `sshc` writes are shown as it is written; when it ends, the list is read again. Updating ends every session running on the host. Leaving the page does not stop the update on the host. If this machine's sshc is the older one, updating the host does not help, so that button is not offered: **Check this machine’s update** switches back to localhost and opens the update page of this machine's sshc.
+- When sshc on the host does not work with the client’s: both versions are shown side by side with their remote session compatibility numbers; the smaller number is the older sshc. When the host's is the older one, the update button there runs `sshc update --yes` on the host, and the line under it says how the update changes the host's number. While it runs, the seconds elapsed and what the host's `sshc` writes are shown as it is written; when it ends, the list is read again. Updating ends every session running on the host. Leaving the page does not stop the update on the host. If the client's sshc is the older one, updating the host does not help, so that button is not offered: **Check the client’s update** switches back to localhost and opens the update page of the client's sshc.
 
-In every case, **Switch back to localhost** returns to this machine's terminals. **Details** shows the error code and detail the engine returned, and **Engine information…** is also offered. From any other page, pressing the chosen row in **Remote session** again takes you to the terminal area.
+In every case, **Switch back to localhost** returns to the client's terminals. **Details** shows the error code and detail the engine returned, and **Engine information…** is also offered. From any other page, pressing the chosen row in **Remote session** again takes you to the terminal area.
 
 | Shown | What to do |
 |---|---|
 | The sshc engine on 〈name〉 is not running | Run one of the commands listed under it on the host: `sshc service install` (start it as a service) or `sshc open` (start it without a service) |
-| The host key of 〈name〉 has not been confirmed. | Connect to it once from a terminal on this machine and accept its host key |
+| The host key of 〈name〉 has not been confirmed. | Connect to it once from a terminal on the client and accept its host key |
 | The host key of 〈name〉 changed. | Find out why in Known Hosts before connecting again |
 | The host key of 〈name〉 is marked as revoked, so sshc does not connect to it. | Check the entry in Known Hosts |
 | Connecting to 〈name〉 needs a passphrase or password that is not saved. | Save it in Connections |
 | The SSH server on 〈name〉 does not allow forwarding (AllowTcpForwarding). | Set `AllowTcpForwarding` to `yes` or `local` in the host's `sshd_config` |
 | sshc is not installed on 〈name〉. | Install sshc on the host |
 | The engine on 〈name〉 could not be verified. | Run `sshc status` on the host to check its engine |
-| Could not connect to 〈name〉. | See the reason in **Details**, or connect from a terminal on this machine to find out |
+| Could not connect to 〈name〉. | See the reason in **Details**, or connect from a terminal on the client to find out |
 
 ## Engine information
 
 **Engine information…** shows the host engine's version, its vault state and how many sessions run on it. From there you can run the following. Each one ends every terminal on that host, so it asks first.
 
-- **Update**: runs `sshc update --yes` on the host. Use it to bring the host up to this machine's version after updating this machine.
+- **Update**: runs `sshc update --yes` on the host. Use it to bring the host up to the client's version after updating the client.
 - **Restart**: runs `sshc service restart --yes` on the host. It works only for an engine running as the sshc-managed service.
 - **Stop**: runs `sshc stop` on the host. To use it again, run `sshc open` or `systemctl --user start sshc` on the host.
 
@@ -139,23 +141,23 @@ While an action runs, the dialog shows what the host's `sshc` writes as it is wr
 
 ## Requirements and limits
 
-- sshc on the host can be a different version from this machine’s as long as both versions handle remote sessions the same way. When they differ, the version line in the engine information dialog also shows this machine’s version.
-- When a release changes how remote sessions work between machines, update sshc on the host to that release or later too. The release notes of such a release say that hosts need updating. If sshc on the host does not work with this machine’s, update the host right from the terminal area. How remote sessions work between machines is numbered (the remote session compatibility), and the confirmation of an update, on screen and in `sshc update`, says how the update changes the number (it stays 5, or goes from 5 to 6, for example). After an update that changes it, remote sessions with a machine cannot be used until sshc on that machine is updated too.
+- sshc on the host can be a different version from the client’s as long as both versions handle remote sessions the same way. When they differ, the version line in the engine information dialog also shows the client’s version.
+- When a release changes how remote sessions work between machines, update sshc on the host to that release or later too. The release notes of such a release say that hosts need updating. If sshc on the host does not work with the client’s, update the host right from the terminal area. How remote sessions work between machines is numbered (the remote session compatibility), and the confirmation of an update, on screen and in `sshc update`, says how the update changes the number (it stays 5, or goes from 5 to 6, for example). After an update that changes it, remote sessions with a machine cannot be used until sshc on that machine is updated too.
 - The host's SSH server must allow TCP forwarding to its `127.0.0.1` (`AllowTcpForwarding yes` or `local`).
 - If the host has no vault yet, create it on the Vault page while the remote session is chosen.
-- SSH sessions opened in a remote session can use port forwarding. For Local and Dynamic forwards, this machine listens on its `127.0.0.1` and carries each connection to the remote sshc engine. A Remote forward's destination is resolved from the remote sshc engine. These forwards are temporary and cannot be saved to the connection's settings.
+- SSH sessions opened in a remote session can use port forwarding. For Local and Dynamic forwards, the client listens on its `127.0.0.1` and carries each connection to the remote sshc engine. A Remote forward's destination is resolved from the remote sshc engine. These forwards are temporary and cannot be saved to the connection's settings.
 - Quick Commands and sending a command to several sessions also work in remote sessions. The snippets are the remote engine's, and the remote engine fills in their variables and secrets. A command is sent only to sessions on the engine being shown (never across engines).
 - Path preview and **Open current directory in SFTP** for a session opened in a remote session use the files and connections of the sshc engine that runs the session.
-- When a terminal on an engine that is not chosen sends a notification, the **Remote session** button and that engine's row get a mark. Only engines that this machine's engine is connected to get marks (sshc does not connect or ask for a password to show one). sshc checks every 15 seconds, so a mark can appear a little late. Choosing that engine clears the mark, and the rows of the sessions that sent notifications get their own unread marks.
+- When a terminal on an engine that is not chosen sends a notification, the **Remote session** button and that engine's row get a mark. Only engines that the client's engine is connected to get marks (sshc does not connect or ask for a password to show one). sshc checks every 15 seconds, so a mark can appear a little late. Choosing that engine clears the mark, and the rows of the sessions that sent notifications get their own unread marks.
 - The host must run macOS or Linux.
 
 ## How it works
 
-This machine's engine opens a single SSH connection to the host and forwards, through it, the terminals' input and output and the operations of the screens that belong to the remote engine.
+The client's engine opens a single SSH connection to the host and forwards, through it, the terminals' input and output and the operations of the screens that belong to the remote engine.
 
 ```mermaid
 flowchart TD
-  browser["This machine's browser"] <--> local["This machine's engine<br/>Signing in, the remote session list"]
+  browser["The client's browser"] <--> local["The client's engine<br/>Signing in, the remote session list"]
   local <-- "One SSH connection" --> remote["The host's engine<br/>Connections, SFTP, Vault, Settings, Snippets, Sync and more"]
   remote <--> shell["Terminals"]
 ```

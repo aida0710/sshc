@@ -327,7 +327,7 @@ These are not retried:
 
 ### Changing the settings from the CLI
 
-`--speed-limit` is KiB/s and changes the speed limit of the preset this machine uses. `--reconnect-attempts` is a global setting, and `0` disables recovery. Changes also affect other transfers.
+`--speed-limit` is KiB/s and changes the speed limit of the preset used by the machine sshc runs on. `--reconnect-attempts` is a global setting, and `0` disables recovery. Changes also affect other transfers.
 
 ```sh
 sshc sftp settings --speed-limit 2048 --reconnect-attempts 3

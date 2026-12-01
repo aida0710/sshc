@@ -30,7 +30,7 @@ docsHome:
           image: /images/remote-session-desktop-en.png
           alt: The remote session menu with the engine on an SSH host chosen
           body: >-
-            Run terminals on the sshc engine of an always-on server, and use them from this machine's browser or the Android app. Claude Code and other programs keep running on the server after the browser or this machine is closed.
+            Run terminals on the sshc engine of an always-on server, and use them from the browser of the client (the machine that shows the screen) or the Android app. Claude Code and other programs keep running on the server after the browser is closed or the client is shut down.
           wide: true
         - title: Claude Code status, automatically
           link: /en/terminal/notifications#claude-code-status
@@ -78,7 +78,7 @@ docsHome:
           image: /images/vpn-desktop-en.png
           alt: VPN screen listing profiles and the connections that use them
           body: >-
-            Route only the connections you choose through a VPN of their own, without changing this machine's routing or DNS. WireGuard, OpenVPN, IKEv2/IPsec, and more are supported.
+            Route only the connections you choose through a VPN of their own, without changing the client's routing or DNS. WireGuard, OpenVPN, IKEv2/IPsec, and more are supported.
         - title: Android app
           image: /images/android-features.png
           alt: Home and Connections screens of the Android app

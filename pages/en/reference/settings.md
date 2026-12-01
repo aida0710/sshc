@@ -43,7 +43,7 @@ The tag beside a page's name says how far its settings reach.
 | The host's name and its preset's name, such as **bastion's preset: Standard** | The preset the host of the remote session uses |
 | **Each machine** | A separate value for each machine (the list in Machines) |
 | The name of a machine or a host, such as **bastion only** | The named machine or host only (**Open connections**) |
-| **The client only** | This machine only; not synced |
+| **The client only** | Only the machine that shows the screen; not synced |
 
 The switches in a terminal's "…" menu sit under headings with the same tags. A field left empty in a connection's **Display & terminal** tab follows the preset its machine uses.
 
@@ -106,12 +106,12 @@ Settings that are the same on every machine and every preset.
 
 ## Machines
 
-Lists the machines that sync, this machine first. A machine joins the list when this version of the sshc engine first starts on it.
+Lists the machines that sync, the client first. A machine joins the list when this version of the sshc engine first starts on it.
 
 - **Preset**: the preset the machine uses. A change takes effect on that machine once it reaches it through Sync.
 - **Port**: the port that machine's sshc engine listens on, from its next start.
 - **Last start**: when the sshc engine last started on that machine.
-- "…": **Rename**, **Change where logs are kept…** and **Remove from the list**. **Change where logs are kept…** changes the folder the machine keeps its [session logs](/en/features/terminal#session-logs) in; leaving it empty goes back to the usual place for its OS. A machine no longer in use can be removed; this machine cannot. A removed machine comes back the next time sshc runs on it.
+- "…": **Rename**, **Change where logs are kept…** and **Remove from the list**. **Change where logs are kept…** changes the folder the machine keeps its [session logs](/en/features/terminal#session-logs) in; leaving it empty goes back to the usual place for its OS. A machine no longer in use can be removed; the client cannot. A removed machine comes back the next time sshc runs on it.
 
 Desktop uses a device-local stable port so bookmarks and the installed web app keep the same URL. With **Port** left empty, it first tries `127.0.0.1:54447`, then stores an available fallback for that machine if that port is already in use. You may change the port, but must enrol the browser again at the new origin. The Android app's port cannot be changed: the app keeps its saved data per port, so another port would lose the browser's enrolment.
 

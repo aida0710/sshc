@@ -21,8 +21,8 @@ The relay of `sshc open <alias>` and remote sessions reach an engine on an SSH h
 
 - Each time it opens a connection to the remote engine, the local engine checks with the secret in the remote `~/.ssh/sshc/cli` that the other side is that engine before it sends a browser request or credentials. If the remote engine restarts on another port and another OS user on the remote host listens on the old port, neither the cookie nor the vault password reaches that program.
 - If the check fails, nothing but the check is sent and an error is shown. A remote session reads the remote `~/.ssh/sshc/cli` again and reconnects once. For the relay in another tab, run `sshc open <alias>` again.
-- With a remote session, headers such as cookies returned by the remote engine are not passed to this machine's UI, so the remote engine cannot overwrite or clear this machine's sign-in.
-- Terminal input and output of a remote session is forwarded only while you are signed in to this machine's UI and this machine's vault is unlocked.
+- With a remote session, headers such as cookies returned by the remote engine are not passed to the UI of the client (the machine that shows the screen), so the remote engine cannot overwrite or clear the client's sign-in.
+- Terminal input and output of a remote session is forwarded only while you are signed in to the client's UI and the client's vault is unlocked.
 
 ## Vault
 
@@ -46,10 +46,10 @@ Without a password, a random unlock secret is stored on the device and the vault
 
 [Per-connection VPN](/en/features/vpn) starts one Docker container per VPN profile and connects to the VPN inside it. Check the following before using it.
 
-- Anyone who can drive Docker generally holds strong privileges on this machine. Using VPN requires the OS user that runs sshc to be able to drive Docker.
+- Anyone who can drive Docker generally holds strong privileges on the client. Using VPN requires the OS user that runs sshc to be able to drive Docker.
 - The container receives only the VPN settings and secrets and the target's address and port. Secrets never appear in command arguments or environment variables; they are written through standard input to an in-memory file (tmpfs) inside the container and disappear when the container stops. For OpenConnect's second factor, only the generated code is passed, never the TOTP secret.
 - Settings that are not secrets, such as the type, VPN server and DNS inside the VPN, are stored outside the vault without encryption so that the list can show them while the vault is locked.
-- No SSH private key, account password or vault key reaches the container. The SSH handshake, authentication and host-key checks run in the engine on this machine.
+- No SSH private key, account password or vault key reaches the container. The SSH handshake, authentication and host-key checks run in the engine on the client.
 - Neither `--privileged` nor `--network host` is used. The devices and capabilities given to the container depend on the type; see [Per-connection VPN](/en/features/vpn).
 - Traffic to a target is fail closed. The container rejects packets to the target that would leave through anything but the tunnel, so while the VPN is disconnected nothing reaches the target over Docker's ordinary network.
 - The VPN screen's logs and `sshc vpn logs` replace stored secrets with `[REDACTED]`.
@@ -128,7 +128,7 @@ Telnet neither encrypts traffic nor authenticates the server. sshc warns before 
 
 sshc does not trust the file names and attributes that an SFTP server returns. In case you connect to a malicious or compromised server, it handles them as follows.
 
-- When saving to this machine, sshc checks every name the server returned. If a name would point outside the destination folder, such as one containing `\` or `..`, the transfer fails before it starts.
+- When saving to the client, sshc checks every name the server returned. If a name would point outside the destination folder, such as one containing `\` or `..`, the transfer fails before it starts.
 - When downloading a folder as a ZIP file, sshc writes only the read, write and execute permissions of each file. It does not write the setuid, setgid or sticky bits.
 - sshc reads at most 100,000 entries from a single folder listing. If the server never ends the listing, sshc stops reading at that limit and reports an error.
 
