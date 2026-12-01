@@ -13,7 +13,7 @@ import { Tag } from "../ui/Tag";
 import { presetName } from "./PresetPicker";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingsDraft } from "./settingsDraftContext";
-import { removeMachine, standardPresetId, updateMachine, type MachineSettings, type SettingsDocument } from "./settingsStore";
+import { removeMachine, standardPresetId, updateMachine, type MachineSettings, type SettingsDocument, type SettingsLibrary } from "./settingsStore";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 
 type Machine = SettingsDocument["machines"][number];
@@ -49,7 +49,8 @@ const whenStackedFullWidth = "col-span-2 @2xl/machines:col-span-1";
 // The machines that sync: which preset each uses, the port its engine listens on, and when it last started.
 // Any machine's settings can be changed from here; its engine reads them when it next starts (the port) or as soon
 // as they are saved (the preset). Renaming a machine, its log folder and removing it are done in their own dialogs.
-export function MachinesSettingsSection({ showHeading }: { showHeading: boolean }) {
+// library は、一覧のマシンの設定を持つエンジン。
+export function MachinesSettingsSection({ showHeading, library }: { showHeading: boolean; library: SettingsLibrary }) {
   const { t } = useLanguage();
   const { document, editMachine } = useSettingsDraft();
   const [failure, setFailure] = useState("");
@@ -61,7 +62,7 @@ export function MachinesSettingsSection({ showHeading }: { showHeading: boolean 
 
   function changeAtOnce(id: string, update: Parameters<typeof updateMachine>[1]) {
     setFailure("");
-    updateMachine(id, update).catch(() => setFailure(t("settings.machineSaveFailed")));
+    updateMachine(id, update, library).catch(() => setFailure(t("settings.machineSaveFailed")));
   }
 
   return (
@@ -144,7 +145,7 @@ export function MachinesSettingsSection({ showHeading }: { showHeading: boolean 
           onConfirm={() => {
             const id = removing.id;
             setRemoving(null);
-            removeMachine(id).catch(() => setFailure(t("settings.machineSaveFailed")));
+            removeMachine(id, library).catch(() => setFailure(t("settings.machineSaveFailed")));
           }}
         />
       )}

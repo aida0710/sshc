@@ -14,8 +14,7 @@ export type DraftPart = {
 // DraftProblem は、まだ保存できない理由。outOfSight は、その欄が画面に出ていないとき。
 export type DraftProblem = { text: string; outOfSight: boolean };
 
-// DescribeFailure は、保存できなかった理由を文にする。自分の項目の失敗でなければ null を返す。その項目を見える所に
-// 出す（Terminal のタブを開く）のもここでする。
+// DescribeFailure は、保存できなかった理由を文にする。自分の項目の失敗でなければ null を返す。
 export type DescribeFailure = (error: unknown) => string | null;
 
 export type SettingsDraft = {

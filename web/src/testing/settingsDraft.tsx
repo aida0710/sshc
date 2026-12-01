@@ -6,7 +6,7 @@ import { SettingsSaveBar } from "../settings/SettingsSaveBar";
 
 // SettingsWithBar は、設定の項目を、設定の画面と同じ下書きと保存の帯の中に置く。
 export function SettingsWithBar({ children }: { children: ReactNode }) {
-  return <SettingsDraftProvider>{children}<SettingsSaveBar /></SettingsDraftProvider>;
+  return <SettingsDraftProvider library="shownEngine">{children}<SettingsSaveBar /></SettingsDraftProvider>;
 }
 
 export function renderSettings(children: ReactNode) {

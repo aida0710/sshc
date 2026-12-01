@@ -1,10 +1,12 @@
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UpdateApi, UpdateStatus } from "../api/update";
 import { LanguageProvider } from "../i18n/context";
-import type { MenuGroup } from "./menuEntries";
+import { resetSettingsForTests, showRunTargetForTests } from "../settings/settingsStore";
+import { settingsDocument } from "../testing/settingsServer";
+import { menuBands, type MenuGroup } from "./menuEntries";
 import { MenuPanel } from "./MenuPanel";
 
 const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }));
@@ -39,18 +41,59 @@ function updateApi(status: UpdateStatus): UpdateApi {
 function renderMenu({ onNavigate = vi.fn(), status = { current: "v1.0.0", available: false } }: { onNavigate?: () => void; status?: UpdateStatus } = {}) {
   render(
     <LanguageProvider initial="en">
-      <MenuPanel columns={[[configuration], [settings], [others]]} onNavigate={onNavigate} api={updateApi(status)} />
+      <MenuPanel bands={[{ tab: "thisMachine", columns: [[configuration], [settings]] }, { tab: "app", columns: [[others]] }]} onNavigate={onNavigate} api={updateApi(status)} />
     </LanguageProvider>,
   );
 }
 
+// renderMenuOfApp は、アプリと同じ帯（menuBands）で Menu を描く。このマシンの名前は desk である。
+function renderMenuOfApp(runTarget: string | null) {
+  resetSettingsForTests(settingsDocument());
+  act(() => showRunTargetForTests(runTarget));
+  const { container } = render(
+    <LanguageProvider initial="en">
+      <MenuPanel bands={menuBands(runTarget !== null)} onNavigate={vi.fn()} api={updateApi({ current: "v1.0.0", available: false })} />
+    </LanguageProvider>,
+  );
+  return {
+    bandNames: () => [...container.querySelectorAll<HTMLElement>("[data-menu-band]")].map((band) => within(band).getAllByRole("heading", { level: 2 })[0]?.textContent),
+    band: (tab: string) => container.querySelector<HTMLElement>(`[data-menu-band="${tab}"]`)!,
+  };
+}
+
+afterEach(() => resetSettingsForTests());
+
 describe("MenuPanel", () => {
+  it("shows two bands while no remote session is chosen: this machine by its name, and sshc itself", () => {
+    const menu = renderMenuOfApp(null);
+
+    expect(menu.bandNames()).toEqual(["desk", "sshc"]);
+    const thisMachine = menu.band("thisMachine");
+    expect(within(thisMachine).getByText("The machine sshc runs on")).toBeVisible();
+    expect(within(within(thisMachine).getByRole("region", { name: "Presets" })).getByRole("link", { name: "Open Terminal" })).toHaveAttribute("href", "/settings/terminal");
+    expect(within(within(thisMachine).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/sessions");
+  });
+
+  it("shows three bands while a remote session is chosen, with the presets in the client's band", () => {
+    const menu = renderMenuOfApp("pelican");
+
+    expect(menu.bandNames()).toEqual(["pelican", "desk", "sshc"]);
+    const remote = menu.band("remote");
+    const client = menu.band("thisMachine");
+    expect(within(remote).getByText("The remote session's engine")).toBeVisible();
+    expect(within(client).getByText("Client")).toBeVisible();
+    expect(within(remote).queryByRole("region", { name: "Presets" })).toBeNull();
+    expect(within(within(client).getByRole("region", { name: "Presets" })).getByRole("link", { name: "Open Terminal" })).toHaveAttribute("href", "/settings/terminal");
+    expect(within(within(remote).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/sessions");
+    expect(within(within(client).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/this-machine/sessions");
+  });
+
   it("leads with the search on a phone and opens it", async () => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: true, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     const onOpenSearch = vi.fn();
     render(
       <LanguageProvider initial="en">
-        <MenuPanel columns={[[configuration], [settings], [others]]} onNavigate={vi.fn()} onOpenSearch={onOpenSearch} api={updateApi({ current: "v1.0.0", available: false })} />
+        <MenuPanel bands={[{ tab: "thisMachine", columns: [[configuration], [settings]] }, { tab: "app", columns: [[others]] }]} onNavigate={vi.fn()} onOpenSearch={onOpenSearch} api={updateApi({ current: "v1.0.0", available: false })} />
       </LanguageProvider>,
     );
 

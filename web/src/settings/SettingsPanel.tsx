@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
-import type { SettingsApi } from "../api/settings";
-import type { PasswordVaultStatus, VaultApi } from "../api/vault";
+import { settingsApi, type SettingsApi } from "../api/settings";
+import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useEngineApis } from "../shell/engineApis";
 import { useTranslate } from "../i18n/context";
 import { SettingsNavigation } from "./SettingsNavigation";
@@ -15,15 +15,20 @@ import { MasterPasswordSection } from "./MasterPasswordSection";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
 import { SettingsSection } from "./SettingsSection";
 import { TerminalSettingsSection } from "./TerminalSettingsSection";
+import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
-import { PresetPicker } from "./PresetPicker";
-import { settingsPageMeta, settingsPagesFor, type SettingsGroup, type SettingsPage } from "./settingsRoute";
-import { presetInUse, useSettings, useShownRunTarget } from "./settingsStore";
-import { Notice } from "../ui/surface";
+import { PresetPicker, presetName } from "./PresetPicker";
+import { Tag } from "../ui/Tag";
+import { ClientEngineSettingsNote } from "./ClientEngineSettingsNote";
+import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
+import { SettingsOwner } from "./SettingsOwner";
+import { useSettingsTabs } from "./useSettingsTabs";
+import { useScreenPreset } from "./screenPreset";
+import { presetInUse, useSettingsOf, useShownRunTarget, useThisMachineSettings, type SettingsLibrary } from "./settingsStore";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { SettingScopeTag, type SettingScope } from "./SettingScopeTag";
+import { SettingScopeTag } from "./SettingScopeTag";
 import { SettingsDraftProvider } from "./SettingsDraftProvider";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { SettingsSaveBar } from "./SettingsSaveBar";
@@ -45,6 +50,8 @@ type SettingsPanelProps = {
   // api は、渡さなければ、選んでいる sshc エンジン（リモートセッション）の背景の画像と Vault の API。
   api?: SettingsPanelApi;
   page?: SettingsPage | "All";
+  // ofThisMachine は、リモートセッションを選んでいるあいだに、このマシンのエンジンのページを開いているか。
+  ofThisMachine?: boolean;
   terminalSessions?: SessionSettingsState;
   // onNavigatePage moves to another settings page from the list beside the card.
   onNavigatePage?: (path: string) => void;
@@ -53,25 +60,32 @@ type SettingsPanelProps = {
   onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
 };
 
-// pageScopes is how far the settings of a page reach, by its group. A part of a page that reaches elsewhere
-// (the master password on the Vault page) says so on its own heading.
-const pageScopes: Record<SettingsGroup, SettingScope> = {
-  global: "allMachines",
-  preset: "preset",
-  machines: "eachMachine",
-  actions: "thisMachine",
-};
-
-// The settings page is a list of independent sections. What is changed in any of them waits in one draft
-// (SettingsDraftProvider) until Save in the bar at the bottom. This component decides which sections to show, and
-// which preset the preset pages edit: the one chosen above the list of pages (or, on a phone, above the page), at
-// first the one this machine uses.
+// 設定の画面は、独立した節の並び。どの節で変えたものも、下の帯の［保存］まで1つの下書き
+// （SettingsDraftProvider）で待つ。下書きは、開いているページの設定を持つエンジンのもの: プリセットとこのマシンの
+// タブのページはこのマシン、リモートセッションのタブのページはそのエンジン。エンジンが変わるページへ移るときは、
+// 下書きを作り直す。
 export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, ...props }: SettingsPanelProps) {
+  const library: SettingsLibrary = props.page === undefined || props.page === "All"
+    ? "shownEngine"
+    : settingsLibraryOf({ page: props.page, ofThisMachine: props.ofThisMachine === true });
+  // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
+  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   return (
-    <SettingsDraftProvider onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
-      <SettingsPages {...props} />
+    <SettingsDraftProvider key={library} library={library} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
+      <SettingsPages {...props} library={library} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
     </SettingsDraftProvider>
   );
+}
+
+// useEditingPreset は、画面の設定のページが編集するプリセットの id。選ぶまでは、この画面が読むプリセットを編集
+// する。ほかで消されたプリセットも同じ扱い。保存していない変更があるあいだに、Settings の外でこの画面が読む
+// プリセットを切り替えても、編集しているプリセットは変えない: 下書きは、そのプリセットへの変更である。
+function useEditingPreset(chosenPreset: string | null, dirty: boolean): string {
+  const presets = useThisMachineSettings().document?.presets;
+  const onScreen = useScreenPreset().id;
+  const followed = useRef(onScreen);
+  if (!dirty) followed.current = onScreen;
+  return chosenPreset !== null && presets?.some((preset) => preset.id === chosenPreset) ? chosenPreset : followed.current;
 }
 
 // useVaultPasswordless は、Vault にマスターパスワードが無いか。このマシンのものは App が知っている（given）。
@@ -96,34 +110,53 @@ function savesOnEnter(field: EventTarget): boolean {
 function SettingsPages({
   api: givenApi,
   page = "All",
+  ofThisMachine = false,
+  library,
   terminalSessions,
   onVaultChanged,
   passwordless: givenPasswordless,
   onNavigatePage,
-}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation">) {
+  chosenPreset,
+  onChoosePreset,
+}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation"> & {
+  library: SettingsLibrary;
+  chosenPreset: string | null;
+  onChoosePreset: (id: string) => void;
+}) {
   const t = useTranslate();
   const engine = useEngineApis();
-  const api = useMemo<SettingsPanelApi>(() => givenApi ?? { ...engine.settings, ...engine.secrets }, [givenApi, engine]);
-  const passwordless = useVaultPasswordless(api, givenPasswordless);
+  const all = page === "All";
+  const remoteShown = useShownRunTarget() !== null;
+  // ofRemote は、リモートセッションのエンジンのページを開いているか。それ以外は、このマシンのエンジンを相手にする。
+  const ofRemote = remoteShown && library === "shownEngine";
+  const api = useMemo<SettingsPanelApi>(
+    () => givenApi ?? (ofRemote || !remoteShown ? { ...engine.settings, ...engine.secrets } : { ...settingsApi, ...vaultApi }),
+    [givenApi, engine, ofRemote, remoteShown],
+  );
+  // App が持つ Vault の状態は、画面が相手にしているエンジンのもの。ほかのエンジンのページでは、その Vault に尋ねる。
+  const passwordless = useVaultPasswordless(api, remoteShown && !ofRemote ? undefined : givenPasswordless);
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
-  const settingsDocument = useSettings().document;
-  // chosenPreset は、編集するために選んだプリセット。選ぶまでは、その設定の sshc エンジンが使うプリセットを
-  // 編集する。ほかで消されたプリセットも同じ扱い。
-  const [chosenPreset, setChosenPreset] = useState<string | null>(null);
-  const editingPreset = chosenPreset !== null && settingsDocument?.presets.some((preset) => preset.id === chosenPreset)
-    ? chosenPreset
-    : presetInUse(settingsDocument).id;
-  const all = page === "All";
-  // リモートセッションを選んでいる間は、画面だけが読む設定のページを出さない。その設定は、このマシンのものを読む。
-  const runTarget = useShownRunTarget();
-  const offered = settingsPagesFor(runTarget);
-  const shows = (candidate: SettingsPage) => (all || page === candidate) && offered.includes(candidate);
-  const onThisMachineOnly = !all && !offered.includes(page);
+  const editingPreset = useEditingPreset(chosenPreset, draft.dirty);
+  const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
+  // sshc エンジンの設定もプリセットに置く。クライアントのページは編集するために選んだプリセットを、リモート
+  // セッションのページは、その接続先が使っているプリセットを編集する（接続先のプリセットは、ここでは選ばない）。
+  const remotePreset = presetInUse(useSettingsOf(library).document);
+  const enginePreset = ofRemote ? remotePreset.id : editingPreset;
+  // 見出しの横のタグは、タブが言うマシンと同じ名前で範囲を言う。
+  const pageScope = all ? undefined : settingsPageMeta[page].scope;
+  // sshc エンジンの設定のページも、値はプリセットに置く。
+  const inPreset = !all && settingsPageMeta[page].group !== "shared" && settingsPageMeta[page].group !== "actions";
+  const tabs = useSettingsTabs().tabs;
+  const ownerName = tabs.find((candidate) => candidate.tab === tab)?.label;
+  const remoteName = tabs.find((candidate) => candidate.tab === "remote")?.label;
+  // クライアント側のマシンの sshc エンジンの設定は、選んでいるリモートセッションには効かない。
+  const clientEnginePage = !all && tab === "thisMachine" && remoteName !== undefined && settingsPageMeta[page].group === "engine" ? page : null;
+  const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
-  // On a phone the list of pages is not shown, so a preset page carries the picker itself.
-  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "preset");
+  // スマホではページの一覧が出ないので、プリセットに保存するページが、編集するプリセットの欄を自分で持つ。
+  const presetPickerOnPage = (compact || onNavigatePage === undefined) && (all || settingsPageMeta[page].group === "screen" || (settingsPageMeta[page].group === "engine" && !ofRemote));
 
   // A dialog opened from the page has its own fields and Enter; its events reach here through React's tree only.
   function saveOnEnter(event: KeyboardEvent) {
@@ -133,33 +166,40 @@ function SettingsPages({
   }
 
   // Another preset's settings are another draft.
-  const editPreset = (id: string) => draft.confirmBeforeDiscarding(() => setChosenPreset(id));
+  const editPreset = (id: string) => draft.confirmBeforeDiscarding(() => onChoosePreset(id));
 
   // The list of pages on the left and the open page as one card, as in the design.
   return (
     <div className="contents" onKeyDown={saveOnEnter}>
     <PageBoard
       saveBar
-      aside={onNavigatePage === undefined ? null : (
-        <SettingsNavigation current={all ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
+      aside={onNavigatePage === undefined || tab === null ? null : (
+        <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
       )}
       className={mobileTouchTargets}
     >
+      {/* スマホではページの一覧が出ないので、誰の設定かをページの上で言う。 */}
+      {compact && tab !== null ? <div className="mb-3"><SettingsOwner tab={tab} /></div> : null}
       <PageHeader
         title={t(pageTitle)}
-        meta={all || onThisMachineOnly ? undefined : (
+        meta={pageScope === undefined ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
-            <SettingScopeTag scope={pageScopes[settingsPageMeta[page].group]} presetId={editingPreset} />
+            {!inPreset ? <SettingScopeTag scope={pageScope} presetId={editingPreset} engineName={ownerName} />
+              : ofRemote ? <Tag truncate>{t("settings.scopePresetOf", { owner: ownerName ?? "", name: presetName(remotePreset, t("settings.presetStandard")) })}</Tag>
+              : <SettingScopeTag scope="preset" presetId={editingPreset} />}
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
-      {onThisMachineOnly ? <Notice>{t("settings.screenOnlyPageNote", { name: runTarget ?? "" })}</Notice> : null}
-      {presetPickerOnPage && !onThisMachineOnly ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
-      {shows("General") ? <GeneralSettingsSection showHeading={all} /> : null}
+      {clientEnginePage === null || ownerName === undefined || remoteName === undefined ? null : (
+        <ClientEngineSettingsNote page={clientEnginePage} client={ownerName} remote={remoteName} onNavigate={onNavigatePage} />
+      )}
+      {presetPickerOnPage ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
+      {shows("General") ? <GeneralSettingsSection showHeading={all} ofRemote={ofRemote} /> : null}
       {shows("Appearance") ? <AppearanceSettingsSection presetId={editingPreset} showHeading={all} /> : null}
-      {shows("Terminal") ? <TerminalSettingsSection api={api} presetId={editingPreset} showHeading={all} /> : null}
-      {shows("SFTP") ? <SFTPSettingsSection presetId={editingPreset} showHeading={all} /> : null}
+      {shows("Terminal") ? <TerminalSettingsSection presetId={editingPreset} showHeading={all} /> : null}
+      {shows("Sessions") ? <TerminalSessionsSettingsSection api={api} presetId={enginePreset} showHeading={all} /> : null}
+      {shows("SFTP") ? <SFTPSettingsSection presetId={enginePreset} showHeading={all} /> : null}
       {shows("Shortcuts") ? (
         <SettingsSection id="settings-shortcuts" label={t("shortcuts.heading")} icon="settings" showHeading={all}>
           <KeyConfig presetId={editingPreset} />
@@ -174,12 +214,12 @@ function SettingsPages({
       {shows("Vault") ? (
         <SettingsSection id="settings-vault" label={t("settings.vaultHeading")} icon="secrets" showHeading={all}>
           <div className="flex flex-col gap-5">
-            <VaultAutoLockSection presetId={editingPreset} passwordless={passwordless} />
+            <VaultAutoLockSection presetId={enginePreset} passwordless={passwordless} />
             <MasterPasswordSection api={api} onVaultChanged={onVaultChanged} />
           </div>
         </SettingsSection>
       ) : null}
-      {shows("Machines") ? <MachinesSettingsSection showHeading={all} /> : null}
+      {shows("Machines") ? <MachinesSettingsSection showHeading={all} library={library} /> : null}
       {terminalSessions !== undefined && shows("Connections") ? <SessionSettingsSection terminalSessions={terminalSessions} showHeading={all} /> : null}
       <SettingsSaveBar />
     </PageBoard>

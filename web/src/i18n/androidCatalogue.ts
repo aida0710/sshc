@@ -54,9 +54,6 @@ const thisAppEngineKeys: ReadonlySet<string> = new Set<MessageKey>([
   "engineInfo.remoteOlder",
   "engineInfo.thisMachineOlder",
   "terminal.remoteIncompatible",
-  "settings.screenPresetLabel",
-  "settings.screenPresetNote",
-  "settings.screenOnlyPageNote",
 ]);
 
 // replacements are the strings a rewording cannot put right.

@@ -618,18 +618,23 @@ describe("App", () => {
     expect(within(vault).getByText("Key passphrases", { exact: true })).toBeInTheDocument();
     expect(within(vault).getByText("OTP", { exact: true })).toBeInTheDocument();
 
+    // 画面の設定のページは Presets、sshc エンジンの設定とすべてのマシンに届く設定のページは Settings に並ぶ。
+    const presets = within(menu).getByRole("region", { name: "Presets" });
+    for (const label of ["Terminal", "Notifications"]) {
+      expect(within(presets).getByText(label, { exact: true })).toBeInTheDocument();
+    }
     const settings = within(menu).getByRole("region", { name: "Settings" });
     for (const label of [
-      "General",
-      "Terminal",
+      "Sessions",
       "SFTP",
-      "Notifications",
       "Vault",
+      "General",
       "Machines",
       "Open connections",
     ]) {
       expect(within(settings).getByText(label, { exact: true })).toBeInTheDocument();
     }
+    expect(within(settings).queryByText("Terminal", { exact: true })).toBeNull();
 
     await user.click(within(settings).getByRole("link", { name: "Machinesを開く" }));
     expect(await screen.findByRole("heading", { name: "Machines" })).toBeInTheDocument();

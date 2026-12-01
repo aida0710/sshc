@@ -1,5 +1,5 @@
 import { currentScreenPreset, updateScreenPreset, useScreenPreset } from "./screenPreset";
-import { updatePreset, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
+import { updateThisMachinePreset, type InterfaceSettings, type SettingsDocument, type SettingsPreset } from "./settingsStore";
 
 // プリセットのうち、画面だけが読む設定（InterfaceSettings）。ターミナルがタッチをどう扱うか、通知音、画面を
 // 消さないか、ショートカットのプリセットなどで、sshc エンジンは読まない。欄の幅と Home の表示形式はブラウザに
@@ -43,5 +43,5 @@ export function updateScreenInterface(change: (settings: InterfaceSettings) => I
 // updatePresetInterface は、Settings のページが編集しているプリセット（presetId）の、画面だけが読む設定を変えて
 // すぐ保存する。
 export function updatePresetInterface(change: (settings: InterfaceSettings) => InterfaceChange, presetId: string): Promise<void> {
-  return updatePreset(presetId, (preset) => withInterface(preset, change));
+  return updateThisMachinePreset(presetId, (preset) => withInterface(preset, change));
 }

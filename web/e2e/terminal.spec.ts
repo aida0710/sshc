@@ -53,18 +53,29 @@ async function seedTerminalSettings(installation: Installation) {
   );
 }
 
-// openLoadedTerminalSettings leaves Settings > Terminal on its Connection tab, where the sentinel is.
-async function openLoadedTerminalSettings(page: Page): Promise<Locator> {
-  await openSettingsPage(page, "Terminal");
-  const region = page.getByRole("region", { name: "Terminal" });
-  await openTerminalSettingsTab(region, "Connection");
-  // The sentinel proves that the Settings effect has applied its metadata GET.
-  // Without this gate, a slow initial GET can overwrite a value filled by the test.
+// openLoadedSessionsSettings は、Settings > Sessions を開き、設定の読み込みが済むまで待つ。
+async function openLoadedSessionsSettings(page: Page): Promise<Locator> {
+  await openSettingsPage(page, "Sessions");
+  const region = page.getByRole("region", { name: "Sessions", exact: true });
+  // seedTerminalSettings の値が欄に出ていれば、設定の読み込みは済んでいる。この待ちが無いと、遅れて届いた設定が、
+  // テストが打った値を上書きすることがある。
   await expect(region.getByLabel("Sessions open at once")).toHaveValue("2");
   return region;
 }
 
-async function openTerminalSettingsTab(region: Locator, name: "Display" | "Connection" | "Behaviour"): Promise<void> {
+// openLoadedTerminalSettings は、Settings > Terminal の tab を開き、設定の読み込みが済むまで待つ。
+async function openLoadedTerminalSettings(page: Page, tab: TerminalSettingsTab): Promise<Locator> {
+  await openSettingsPage(page, "Terminal");
+  const region = page.getByRole("region", { name: "Terminal" });
+  // このページの欄は、設定を読み終えるまで押せない。最初に出ている Display のタブの欄で確かめる。
+  await expect(region.getByLabel("Font size")).toBeEnabled();
+  await openTerminalSettingsTab(region, tab);
+  return region;
+}
+
+type TerminalSettingsTab = "Display" | "Behaviour";
+
+async function openTerminalSettingsTab(region: Locator, name: TerminalSettingsTab): Promise<void> {
   await region.getByRole("tab", { name, exact: true }).click();
 }
 
@@ -421,7 +432,7 @@ test("applies the session limit set from the settings screen", async ({ page, in
   await seedTerminalSettings(installation);
   await openApplication(page, installation);
 
-  const region = await openLoadedTerminalSettings(page);
+  const region = await openLoadedSessionsSettings(page);
   await region.getByLabel("Sessions open at once").fill("1");
   const saved = await saveSettings(page);
   expect(saved.request().postDataJSON()).toEqual(expect.objectContaining({
@@ -456,8 +467,7 @@ test("starts local shells where the setting says", async ({ page, installation }
   await installation.write("../workspace/marker", "");
   await openApplication(page, installation);
 
-  const region = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(region, "Behaviour");
+  const region = await openLoadedSessionsSettings(page);
   await region.getByLabel("Starting directory").fill("~/workspace");
   await saveSettings(page);
 
@@ -933,8 +943,7 @@ test("can turn automatic selection copy off for an already open session", async 
   const screen = await typeIntoTerminal(page, "echo copy-setting-canary");
   await expect(screen).toContainText("copy-setting-canary", { timeout: 20_000 });
 
-  const settings = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(settings, "Behaviour");
+  const settings = await openLoadedTerminalSettings(page, "Behaviour");
   await settings.getByRole("checkbox", { name: "Copy selected text automatically" }).uncheck();
   await saveSettings(page);
 
@@ -1184,8 +1193,7 @@ test("paints the terminal in the colour scheme that was chosen", async ({ page, 
   const beforeSurface = await surface();
   const beforeRed = await drawnRed();
 
-  const settings = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(settings, "Display");
+  const settings = await openLoadedTerminalSettings(page, "Display");
   await settings.getByLabel("Colour scheme").selectOption("dracula");
   await saveSettings(page);
 
@@ -1207,8 +1215,7 @@ test("loads the font it ships and hands it to the terminal", async ({ page, inst
   const family = async () => (await drawnRowFont(page)).fontFamily;
   expect(await family()).not.toContain("JetBrains Mono");
 
-  const settings = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(settings, "Display");
+  const settings = await openLoadedTerminalSettings(page, "Display");
   await settings.getByLabel("Font family").selectOption("jetbrains-mono");
   await saveSettings(page);
 
@@ -1237,8 +1244,7 @@ test("wears the image that was brought in, and gets out of its way", async ({ pa
     return canvas.toDataURL("image/png");
   });
 
-  const settings = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(settings, "Display");
+  const settings = await openLoadedTerminalSettings(page, "Display");
   await settings.getByRole("button", { name: "Change", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Background image library" });
   await library.locator('input[type="file"]').setInputFiles({
@@ -1261,8 +1267,7 @@ test("wears the image that was brought in, and gets out of its way", async ({ pa
   expect(wiring.image).toMatch(/^linear-gradient\(/);
   expect(wiring.viewport).toBe("rgba(0, 0, 0, 0)");
 
-  const cleared = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(cleared, "Display");
+  const cleared = await openLoadedTerminalSettings(page, "Display");
   await cleared.getByRole("button", { name: "Clear", exact: true }).click();
   const saved = await saveSettings(page);
   expect(saved.request().postDataJSON()).not.toHaveProperty("appearance");
@@ -1313,8 +1318,7 @@ test("expands the transfer manager from its empty header space", async ({ page, 
 test("draws the terminals with the preset this machine uses", async ({ page, installation }) => {
   await seedTerminalSettings(installation);
   await openApplication(page, installation);
-  const region = await openLoadedTerminalSettings(page);
-  await openTerminalSettingsTab(region, "Display");
+  const region = await openLoadedTerminalSettings(page, "Display");
 
   await page.getByRole("button", { name: "Actions for Standard" }).click();
   await page.getByRole("menuitem", { name: "New preset" }).click();
@@ -1332,8 +1336,8 @@ test("draws the terminals with the preset this machine uses", async ({ page, ins
   await region.getByLabel("Font size").press("Enter");
   expect((await presetSave).ok()).toBe(true);
   await expect(saveBar(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Use on this machine" }).click();
-  await expect(page.getByText("In use here")).toBeVisible();
+  await page.getByRole("button", { name: "Use on this screen", exact: true }).click();
+  await expect(page.getByText("In use on this screen", { exact: true })).toBeVisible();
 
   await openSessionList(page);
   await openLocalShell(page);

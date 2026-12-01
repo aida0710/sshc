@@ -7,16 +7,11 @@ test("opens License from Others at the bottom of Menu and reads notices without 
   await openSection(page, "Menu");
   const others = page.getByRole("region", { name: "Others" });
   await expect(others).toBeVisible();
-  // Others はリンクの節の最後にある。その後ろは、言語とサインアウトの入った Preferences の節だけである。
-  expect(
-    await others.evaluate((node) => {
-      const following: (string | null | undefined)[] = [];
-      for (let next = node.nextElementSibling; next !== null; next = next.nextElementSibling) {
-        following.push(next.querySelector("h3")?.textContent);
-      }
-      return following;
-    }),
-  ).toEqual(["Preferences"]);
+  // Others は最後の帯（sshc そのものの帯）にあるリンクのまとまりである。その後ろは、言語とサインアウトの入った
+  // Preferences だけである。
+  const lastBand = page.locator("[data-menu-band]").last();
+  await expect(lastBand).toHaveAttribute("data-menu-band", "app");
+  expect(await lastBand.getByRole("heading", { level: 3 }).allTextContents()).toEqual(["Others", "Preferences"]);
   await others.getByRole("link", { name: "Open License" }).click();
   await expect(page).toHaveURL(/\/license$/);
   await page.getByRole("searchbox").fill("Devicon");

@@ -1,6 +1,6 @@
 import type { MessageKey } from "../i18n/messages";
 import { sectionPath, type Section } from "../routing/sectionRoute";
-import { settingsPageMeta, settingsPages, type SettingsPage } from "../settings/settingsRoute";
+import { settingsPageMeta, settingsTabPagePath, settingsTabPages, type SettingsPage, type SettingsTab } from "../settings/settingsRoute";
 import type { IconName } from "../ui/icons";
 import { sectionIcons, sectionLabels } from "./sectionPresentation";
 
@@ -11,6 +11,13 @@ export type MenuItem = {
   description: MessageKey;
   icon: IconName;
   href: string;
+};
+
+// MenuBand は、誰のものかで分けた Menu の大きなまとまり。tab は設定の画面と同じ相手で、"app" は sshc の
+// アプリそのもの（ライセンス、言語、サインアウト）。
+export type MenuBand = {
+  tab: SettingsTab | "app";
+  columns: MenuGroup[][];
 };
 
 export type MenuGroup = {
@@ -26,6 +33,7 @@ const settingsDescriptions: Record<SettingsPage, MessageKey> = {
   General: "menu.generalDescription",
   Appearance: "menu.appearanceDescription",
   Terminal: "menu.terminalDescription",
+  Sessions: "menu.sessionsDescription",
   SFTP: "menu.sftpDescription",
   Shortcuts: "menu.shortcutsDescription",
   KeyBar: "menu.keyBarDescription",
@@ -58,16 +66,19 @@ const vault: MenuGroup = {
   ],
 };
 
-const settings: MenuGroup = {
-  label: "section.settings",
-  items: settingsPages.map((page) => ({
-    key: page,
-    label: settingsPageMeta[page].label,
-    description: settingsDescriptions[page],
-    icon: settingsPageMeta[page].icon,
-    href: settingsPageMeta[page].path,
-  })),
-};
+// settingsOf は、その相手の設定のページのまとまり。presets は、画面の設定（プリセット）のページのほうを指す。
+function settingsOf(tab: SettingsTab, remoteShown: boolean, presets = false): MenuGroup {
+  return {
+    label: presets ? "settings.tabPreset" : "section.settings",
+    items: settingsTabPages(tab, remoteShown).filter((page) => (settingsPageMeta[page].group === "screen") === presets).map((page) => ({
+      key: `${tab}/${page}`,
+      label: settingsPageMeta[page].label,
+      description: settingsDescriptions[page],
+      icon: settingsPageMeta[page].icon,
+      href: settingsTabPagePath(page, tab, remoteShown),
+    })),
+  };
+}
 
 const tools: MenuGroup = {
   label: "shell.navMaintenance",
@@ -85,10 +96,20 @@ const others: MenuGroup = {
   items: [sectionItem("License", "menu.licenseDescription"), sectionItem("About", "menu.aboutDescription")],
 };
 
-// menuColumns is the Menu's three columns on a wide screen, as in the design: what is kept in ~/.ssh,
-// the settings, and the tools. Narrower screens show the same groups in this order.
-export const menuColumns: MenuGroup[][] = [
-  [configuration, security, vault],
-  [settings],
-  [tools, others],
-];
+// menuBands は、Menu の帯。画面が相手にしている sshc エンジンのもの（~/.ssh に置くもの、Vault、道具、その設定）を
+// 先に置く。リモートセッションを選んでいるあいだは、それが接続先のものになり、画面を出しているこのマシンの帯が
+// 増える。プリセットは画面の設定なので、どちらを相手にしていても、このマシンの帯に置く。
+export function menuBands(remoteShown: boolean): MenuBand[] {
+  const presets = settingsOf("thisMachine", remoteShown, true);
+  if (!remoteShown) {
+    return [
+      { tab: "thisMachine", columns: [[configuration, security, vault], [presets, settingsOf("thisMachine", remoteShown)], [tools]] },
+      { tab: "app", columns: [[others]] },
+    ];
+  }
+  return [
+    { tab: "remote", columns: [[configuration, security], [vault, settingsOf("remote", remoteShown)], [tools]] },
+    { tab: "thisMachine", columns: [[presets], [settingsOf("thisMachine", remoteShown)]] },
+    { tab: "app", columns: [[others]] },
+  ];
+}

@@ -25,12 +25,12 @@ afterEach(() => {
   document.documentElement.removeAttribute("style");
 });
 
-function renderSection() {
+function renderSection(presetId = "default") {
   return renderSettings(
     <ThemeProvider>
       <AccentProvider>
         <MotionProvider>
-          <AppearanceSettingsSection presetId="default" showHeading />
+          <AppearanceSettingsSection presetId={presetId} showHeading />
         </MotionProvider>
       </AccentProvider>
     </ThemeProvider>,
@@ -136,5 +136,22 @@ describe("AppearanceSettingsSection", () => {
 
     await saveSettings();
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
+  });
+
+  it("turns SFTP thumbnails off in the preset being edited, and on again by leaving nothing behind", async () => {
+    const server = fakeSettingsServer({ presets: [{ id: "default" }, { id: "phone", name: "Phone" }] });
+    renderSection("phone");
+    const interfaceOf = (id: string) => server.document().presets.find((preset) => preset.id === id)?.interface;
+
+    const thumbnails = screen.getByRole("checkbox", { name: "Show thumbnails of images" });
+    expect(thumbnails).toBeChecked();
+    await userEvent.click(thumbnails);
+    await saveSettings();
+    expect(interfaceOf("phone")).toEqual({ hideSFTPThumbnails: true });
+    expect(interfaceOf("default")).toBeUndefined();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show thumbnails of images" }));
+    await userEvent.click(saveButton());
+    await vi.waitFor(() => expect(interfaceOf("phone")).toBeUndefined());
   });
 });

@@ -90,18 +90,20 @@ function FontSizeInput({ value, onChange, ...description }: { value: string; onC
 }
 
 // The limits on one row. Reconnecting and the connection log are global settings (GeneralSettingsSection).
-export function TerminalConnectionFields({ draft, edit, problems }: TerminalGroupProps) {
+// screen は画面が持つ上限（ブラウザのスクロールバックと保持するターミナル）、engine は sshc エンジンが持つ上限
+// （最大セッション数と再生バッファ）。
+export function TerminalLimitFields({ draft, edit, problems, limits }: TerminalGroupProps & { limits: "screen" | "engine" }) {
   const t = useTranslate();
   return (
-    <>
-      <FieldRow
-        label={t("terminal.limitsLabel")}
-        hint={t("terminal.limitsHint")}
-        interactiveChildren
-      >
-        <TerminalLimitInputs draft={draft} edit={edit} problems={problems} />
-      </FieldRow>
-    </>
+    <FieldRow
+      label={t("terminal.limitsLabel")}
+      hint={limits === "screen" ? t("terminal.limitsHint") : undefined}
+      interactiveChildren
+    >
+      {limits === "screen"
+        ? <ScreenLimitInputs draft={draft} edit={edit} problems={problems} />
+        : <EngineLimitInputs draft={draft} edit={edit} problems={problems} />}
+    </FieldRow>
   );
 }
 
@@ -109,16 +111,16 @@ export function TerminalConnectionFields({ draft, edit, problems }: TerminalGrou
 // columns (the parent's grid) rather than starting wherever the name happens to end.
 const limitLabel = "col-span-3 grid grid-cols-subgrid items-center sm:inline-flex sm:gap-2";
 
-// TerminalLimitInputs are the four numbers in one sentence-like line. Each input keeps its full name (the
-// short words beside them only make sense together), and all four take the row's description.
-function TerminalLimitInputs({ draft, edit, problems, ...description }: TerminalGroupProps & DescribableControlProps) {
+const limitRow = `grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-[18px] ${unitText}`;
+
+// 1行の数を、文のように並べる。欄の横の短い語は並べて初めて意味が通るので、どの欄も自分の名前を全部持ち、
+// 行の説明を受け取る。
+function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGroupProps & DescribableControlProps) {
   const t = useTranslate();
   const maxSessions = useFieldError(problems.maxSessions ?? "", description);
   const scrollback = useFieldError(problems.scrollback ?? "", description);
-  const browserScrollback = useFieldError(problems.browserScrollbackLines ?? "", description);
-  const retainedTerminals = useFieldError(problems.retainedTerminals ?? "", description);
   return (
-    <span className={`grid grid-cols-[max-content_max-content_minmax(0,1fr)] items-center gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-[18px] ${unitText}`}>
+    <span className={limitRow}>
       <label className={limitLabel}>
         {t("terminal.maxSessionsShort")}
         <input
@@ -148,6 +150,16 @@ function TerminalLimitInputs({ draft, edit, problems, ...description }: Terminal
         />
         KiB
       </label>
+    </span>
+  );
+}
+
+function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGroupProps & DescribableControlProps) {
+  const t = useTranslate();
+  const browserScrollback = useFieldError(problems.browserScrollbackLines ?? "", description);
+  const retainedTerminals = useFieldError(problems.retainedTerminals ?? "", description);
+  return (
+    <span className={limitRow}>
       <label className={limitLabel}>
         {t("terminal.browserScrollbackShort")}
         <input
@@ -213,7 +225,7 @@ export function TerminalStartFields({ draft, edit, profiles }: TerminalGroupProp
   );
 }
 
-type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks" | "runningCommandTitle";
+type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks";
 
 // In reading order: two to a row on a computer.
 const switches: { key: Switch; label: MessageKey; hint: MessageKey }[] = [
@@ -227,7 +239,6 @@ const switches: { key: Switch; label: MessageKey; hint: MessageKey }[] = [
   { key: "commandMarks", label: "terminal.commandMarksLabel", hint: "terminal.commandMarksHint" },
   { key: "stickyCommand", label: "terminal.stickyCommandLabel", hint: "terminal.stickyCommandHint" },
   { key: "commandScrollbarMarks", label: "terminal.commandScrollbarMarksLabel", hint: "terminal.commandScrollbarMarksHint" },
-  { key: "runningCommandTitle", label: "terminal.runningCommandTitleLabel", hint: "terminal.runningCommandTitleHint" },
 ];
 
 // The clipboard, keyboard and drawing switches, in two columns with a line between rows. The first row of
@@ -242,5 +253,14 @@ export function TerminalSwitches({ draft, edit }: TerminalGroupProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+// 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
+export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <CheckboxField label={t("terminal.runningCommandTitleLabel")} hint={t("terminal.runningCommandTitleHint")}
+      checked={draft.runningCommandTitle} onChange={(checked) => edit({ runningCommandTitle: checked })} />
   );
 }

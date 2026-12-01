@@ -26,6 +26,8 @@ describe("Settings > SFTP", () => {
     expect(screen.getByRole("spinbutton", { name: "Streams" })).toHaveValue(4);
     expect(screen.getByRole("spinbutton", { name: "Chunk" })).toHaveValue(32);
     expect(within(exclusions).getByRole("textbox", { name: "Exclusion patterns (one per line)" })).toBeVisible();
+    // 一覧にサムネイルを出すかは画面の設定で、Appearance のページにある。
+    expect(screen.queryByRole("checkbox", { name: "Show thumbnails of images" })).toBeNull();
   });
 
   it("saves the changes in the preset being edited, leaving the defaults out", async () => {
@@ -70,22 +72,5 @@ describe("Settings > SFTP", () => {
 
     expect(await screen.findByText("The settings could not be saved.")).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Concurrent transfers" })).toHaveValue("5");
-  });
-
-  it("turns thumbnails off in the preset being edited, and on again by leaving nothing behind", async () => {
-    const server = fakeSettingsServer({ presets: [{ id: "default" }, { id: "phone", name: "Phone" }] });
-    renderSettings(<SFTPSettingsSection presetId="phone" showHeading={false} />);
-    const interfaceOf = (id: string) => server.document().presets.find((preset) => preset.id === id)?.interface;
-
-    const thumbnails = screen.getByRole("checkbox", { name: "Show thumbnails of images" });
-    expect(thumbnails).toBeChecked();
-    await userEvent.click(thumbnails);
-    await saveSettings();
-    expect(interfaceOf("phone")).toEqual({ hideSFTPThumbnails: true });
-    expect(interfaceOf("default")).toBeUndefined();
-
-    await userEvent.click(screen.getByRole("checkbox", { name: "Show thumbnails of images" }));
-    await userEvent.click(saveButton());
-    await vi.waitFor(() => expect(interfaceOf("phone")).toBeUndefined());
   });
 });

@@ -6,10 +6,11 @@ import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
+import { chooseScreenPreset, useScreenPreset } from "./screenPreset";
 import { useSettingsDraft } from "./settingsDraftContext";
-import { PresetEngineSettingsNote, PresetUseStatus } from "./PresetUseStatus";
-import { RemoteSessionScreenPreset } from "./RemoteSessionScreenPreset";
-import { standardPresetId, updateMachine, updatePresets, useSettings, type SettingsPreset } from "./settingsStore";
+import { standardPresetId, updateThisMachinePresets, useShownRunTarget, useThisMachineSettings, type SettingsPreset } from "./settingsStore";
+import { Button } from "../ui/surface";
+import { Tag } from "../ui/Tag";
 
 // The limits the engine keeps to (application.MaxPresets and MaxPresetNameLength).
 const maxPresets = 16;
@@ -22,24 +23,25 @@ export function presetName(preset: SettingsPreset, standardName: string): string
   return preset.id === standardPresetId ? standardName : preset.name ?? "";
 }
 
-// PresetPicker chooses the preset the settings pages edit, says whether this machine uses it (or offers to
-// use it here), and holds the actions that add, rename and delete presets. The standard preset cannot be
-// renamed or deleted. The actions act at once on the saved presets, so they wait while there are unsaved
-// changes. It sits above the list of settings pages, and at the top of each preset page on a phone, where
-// that list is not shown (layout "bar").
+// PresetPicker は、画面の設定のページが編集するプリセットを選ぶ。そのプリセットをこの画面が読んでいるかを示し、
+// 読んでいなければ、この画面で使うボタンを出す。プリセットの追加、名前の変更、削除もここにある。プリセットは
+// 画面の設定なので、どのリモートセッションを選んでいても、このマシンのものを扱う。標準のプリセットは、名前の
+// 変更も削除もできない。操作は保存済みのプリセットにすぐ効くので、保存していない変更があるあいだは待つ。
+// ページの一覧の上に置く。スマホではその一覧が出ないので、画面の設定のページの上に置く（layout "bar"）。
 export function PresetPicker({ editing, onEdit, layout }: {
   editing: string;
   onEdit: (id: string) => void;
   layout: "list" | "bar";
 }) {
   const t = useTranslate();
-  const { document } = useSettings();
+  const { document } = useThisMachineSettings();
+  const runTarget = useShownRunTarget();
+  const onScreen = useScreenPreset().id;
   const { dirty } = useSettingsDraft();
   const [naming, setNaming] = useState<Naming | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState("");
   const presets = document?.presets ?? [{ id: standardPresetId }];
-  const inUse = document?.presetInUse ?? standardPresetId;
   const edited = presets.find((preset) => preset.id === editing) ?? presets[0] ?? { id: standardPresetId };
   const editedName = presetName(edited, t("settings.presetStandard"));
   const unavailable = document === null;
@@ -50,11 +52,11 @@ export function PresetPicker({ editing, onEdit, layout }: {
     setFailure("");
     try {
       if (naming?.kind === "rename") {
-        await updatePresets((current) => current.map((preset) => preset.id === edited.id ? { ...preset, name: value } : preset));
+        await updateThisMachinePresets((current) => current.map((preset) => preset.id === edited.id ? { ...preset, name: value } : preset));
       } else {
         // A new preset starts as a copy of the one open, so only what should differ needs changing.
         const created: SettingsPreset = { ...structuredClone(edited), id: newIdentifier(), name: value };
-        await updatePresets((current) => [...current, created]);
+        await updateThisMachinePresets((current) => [...current, created]);
         onEdit(created.id);
       }
       setNaming(null);
@@ -66,18 +68,15 @@ export function PresetPicker({ editing, onEdit, layout }: {
   async function remove() {
     setDeleting(false);
     try {
-      await updatePresets((current) => current.filter((preset) => preset.id !== edited.id));
+      await updateThisMachinePresets((current) => current.filter((preset) => preset.id !== edited.id));
       onEdit(standardPresetId);
     } catch {
       setFailure(t("settings.presetSaveFailed"));
     }
   }
 
-  function useHere() {
-    const machineId = document?.machineId ?? "";
-    updateMachine(machineId, ({ presetId: _previous, ...machine }) =>
-      edited.id === standardPresetId ? machine : { ...machine, presetId: edited.id })
-      .catch(() => setFailure(t("settings.presetSaveFailed")));
+  function showOnScreen() {
+    chooseScreenPreset(edited.id).catch(() => setFailure(t("settings.presetSaveFailed")));
   }
 
   const actions: ActionMenuItem[] = [
@@ -91,8 +90,14 @@ export function PresetPicker({ editing, onEdit, layout }: {
       {presets.map((preset) => <option key={preset.id} value={preset.id}>{presetName(preset, t("settings.presetStandard"))}</option>)}
     </select>
   );
-  const status = <PresetUseStatus edited={edited} inUse={inUse} blocked={blocked} blockedReason={blockedReason} onUseOnEngine={useHere} />;
-  const inUseName = presetName(presets.find((preset) => preset.id === inUse) ?? { id: standardPresetId }, t("settings.presetStandard"));
+  // リモートセッションでは、その接続先の画面で読むプリセットとして覚えるので、接続名を添える。
+  const status = edited.id === onScreen
+    ? <Tag tone="accent" truncate>{runTarget === null ? t("settings.presetOnScreen") : t("settings.presetOnScreenFor", { name: runTarget })}</Tag>
+    : (
+      <Button small disabled={blocked} title={blockedReason} onClick={showOnScreen}>
+        {runTarget === null ? t("settings.presetUseOnScreen") : t("settings.presetUseOnScreenFor", { name: runTarget })}
+      </Button>
+    );
   const menu = <ActionMenu label={t("settings.presetActions", { name: editedName })} items={actions}
     triggerSize="compact" />;
 
@@ -101,14 +106,8 @@ export function PresetPicker({ editing, onEdit, layout }: {
       ? "mx-0.5 mb-1.5 flex flex-col gap-1.5 rounded-inset border border-hairline bg-surface-subtle p-2"
       : "mt-3 flex flex-col gap-2 rounded-inset border border-hairline bg-surface-subtle px-3 py-2.5"}>
       <span className="px-0.5 text-xs text-ink-faint">{t("settings.presetToEdit")}</span>
-      {layout === "list" ? select : <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {status}
-        <span className="grow" />
-        {layout === "list" ? menu : null}
-      </div>
-      <PresetEngineSettingsNote edited={edited} inUse={inUse} inUseName={inUseName} />
-      <RemoteSessionScreenPreset onFailure={() => setFailure(t("settings.presetSaveFailed"))} />
+      <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">{status}</div>
       {failure === "" || naming !== null ? null : <Notice tone="danger" compact>{failure}</Notice>}
       {naming === null ? null : (
         <InputDialog

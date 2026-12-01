@@ -28,9 +28,15 @@ While a remote session is chosen, the whole screen is the remote engine's machin
 These stay this machine's whatever engine is chosen:
 
 - Signing in to the screen
-- How the screen looks and is used: the theme, the accent colour, the language, the terminal's look and controls, the shortcuts, the key bar and the notification sound. They come from this machine's preset, so a phone that chooses a PC's engine keeps its phone settings. For each host you can choose which of this machine's presets draws it: open **Settings** while its remote session is chosen and pick in the list under the preset box. To change the settings themselves, go back to localhost and open **Settings**
+- How the screen looks and is used: the theme, the accent colour, the language, the terminal's look and controls, the shortcuts, the key bar and the notification sound. They come from a preset of the client (the machine that shows the screen), so a phone that chooses a PC's engine keeps its phone settings
 - The list in **Remote session** and which one is chosen
 - The screen's layout (the SFTP tabs, folded workspaces and so on)
+
+While a remote session is chosen, **Settings** has separate screens for the client's settings and the host's. Choose which to open from the bands in Menu ([Settings](/en/reference/settings#while-a-remote-session-is-chosen)).
+
+- The host's session, SFTP transfer and vault auto-lock settings open from **Settings** in the host's band.
+- The settings for how the screen looks and is used open from **Presets** in the client's band.
+- For each host you can choose which of the client's presets draws its screen: choose the preset under **Preset to edit** in the client's settings, then press the button that carries the connection name, such as **Use on the screen of bastion**.
 
 ## Usage
 

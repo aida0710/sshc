@@ -9,6 +9,7 @@ import { defaultTheme, isFirstDarkTheme, isTheme, themeAttributes, themeLabel, t
 import { ColorCodeInput } from "./ColorCodeInput";
 import { RemoteSessionColorField } from "./RemoteSessionColorField";
 import { SettingsSection } from "./SettingsSection";
+import { SFTPThumbnailsField } from "./SFTPThumbnailsField";
 import { FieldRow } from "../ui/FieldRow";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { useScreenPreset } from "./screenPreset";
@@ -122,6 +123,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
         </div>
       </FieldRow>
       <RemoteSessionColorField presetId={presetId} />
+      <SFTPThumbnailsField presetId={presetId} />
     </SettingsSection>
   );
 }

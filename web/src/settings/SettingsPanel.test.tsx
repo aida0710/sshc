@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LanguageProvider } from "../i18n/context";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { discardSettings, saveBar, saveButton, saveSettings, savingButton } from "../testing/settingsDraft";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
-import { refreshSettings, resetSettingsForTests, type SettingsPreset } from "./settingsStore";
+import { refreshSettings, resetSettingsForTests, showRunTargetForTests, type SettingsPreset } from "./settingsStore";
 import { SettingsPanel } from "./SettingsPanel";
 import type { SettingsPanelApi } from "./SettingsPanel";
 
@@ -43,8 +43,8 @@ async function fillMasterPassword(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Confirm new master password"), "the new one is long");
 }
 
-// openTerminalTab moves Settings > Terminal to one of its tabs; on a computer each group of fields is a tab.
-function openTerminalTab(region: HTMLElement, name: "Display" | "Connection" | "Behaviour") {
+// openTerminalTab は、Settings > Terminal のタブを開く。PC では、欄のまとまりごとにタブになる。
+function openTerminalTab(region: HTMLElement, name: "Display" | "Behaviour") {
   fireEvent.click(within(region).getByRole("tab", { name }));
 }
 
@@ -74,6 +74,45 @@ function refuseWrites(code: string) {
   vi.mocked(apiClient.mutate).mockRejectedValue(new ApiError(code, 400, { code, message: "no" }));
 }
 
+// showRemoteSession は、このマシン（desk）からリモートセッション pelican を選んだ状態にする。pelican の sshc エンジンの
+// 設定は remote で、このマシンの設定は thisMachine から始める。
+async function showRemoteSession({ thisMachine = {}, remote = {} }: {
+  thisMachine?: Parameters<typeof fakeSettingsServer>[0];
+  remote?: Parameters<typeof settingsDocument>[0];
+} = {}) {
+  vi.restoreAllMocks();
+  const remoteDocument = settingsDocument({ machineId: "22222222222222222222222222222222", ...remote });
+  server = fakeSettingsServer(thisMachine, {
+    read: async (path) => {
+      if (path === "/api/v1/engines/pelican/settings") return structuredClone(remoteDocument);
+      throw new Error(`unexpected read ${path}`);
+    },
+  });
+  act(() => showRunTargetForTests("pelican"));
+  await refreshSettings();
+}
+
+// expectInOrder は、nodes が画面にこの順で並んでいることを確かめる。
+function expectInOrder(nodes: HTMLElement[]) {
+  nodes.slice(1).forEach((node, index) => {
+    expect(nodes[index]!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+}
+
+// 数の欄は、画面の設定（Terminal）と sshc エンジンの設定（Sessions）のページに分かれている。設定を読む前と読めなかった
+// ときの扱いは、どちらのページでも同じである。
+const numberFields = [
+  { page: "Terminal", tab: "Behaviour", label: "Terminals kept hidden", stored: { retainedTerminals: 2 } },
+  { page: "Sessions", tab: null, label: "Sessions open at once", stored: { maxSessions: 2 } },
+] as const;
+
+// numberFieldOf は、開いているページの数の欄。Terminal のページでは、欄のあるタブを先に開く。
+function numberFieldOf({ page, tab, label }: (typeof numberFields)[number]): { region: HTMLElement; field: HTMLElement } {
+  const region = screen.getByRole("region", { name: page });
+  if (tab !== null) openTerminalTab(region, tab);
+  return { region, field: within(region).getByLabelText(label) };
+}
+
 describe("SettingsPanel", () => {
   it("renders only the selected settings page", () => {
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
@@ -96,39 +135,150 @@ describe("SettingsPanel", () => {
     expect(screen.getByText("Each machine")).toBeVisible();
   });
 
-  it("lists the pages in the global settings, the preset being edited and the machines", () => {
+  it("lists the preset being edited first, then the pages of the screen, of the engine and of every machine", () => {
     render(<SettingsPanel api={buildApi()} page="Terminal" onNavigatePage={vi.fn()} />);
 
     const navigation = screen.getByRole("navigation", { name: "Settings" });
-    expect(within(navigation).getByText("Global")).toBeVisible();
-    expect(within(navigation).getByRole("combobox", { name: "Preset to edit" })).toHaveValue("default");
-    expect(within(navigation).getByText("In use here")).toBeVisible();
+    const picker = within(navigation).getByRole("combobox", { name: "Preset to edit" });
+    expect(picker).toHaveValue("default");
+    expect(within(navigation).getByText("In use on this screen")).toBeVisible();
     expect(within(navigation).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "General", "Appearance", "Terminal", "SFTP", "Keyboard shortcuts", "Key bar", "Notifications", "Vault", "Machines", "Open connections",
+      "Appearance", "Terminal", "Keyboard shortcuts", "Key bar", "Notifications", "Sessions", "SFTP", "Vault", "General", "Machines", "Open connections",
     ]);
+    expectInOrder([
+      within(navigation).getByText("Presets"),
+      picker,
+      within(navigation).getByText("Screen"),
+      within(navigation).getByRole("link", { name: "Appearance" }),
+      within(navigation).getByText("Engine"),
+      within(navigation).getByRole("link", { name: "Sessions" }),
+      within(navigation).getByText("All machines"),
+      within(navigation).getByRole("link", { name: "General" }),
+    ]);
+    expect(within(navigation).getByRole("link", { name: "Terminal" })).toHaveAttribute("aria-current", "page");
+    expect(within(navigation).getByRole("link", { name: "Sessions" })).toHaveAttribute("href", "/settings/sessions");
   });
 
-  it("edits the preset chosen above the pages and offers to use it on this machine", async () => {
+  it("edits the preset chosen above the pages and offers to use it on this screen", async () => {
     const user = userEvent.setup();
-    withSettings({ presets: [{ id: "default" }, { id: "phone", name: "Phone", terminal: { maxSessions: 3 } }] });
+    withSettings({ presets: [{ id: "default" }, { id: "phone", name: "Phone", terminal: { fontSize: 13 } }] });
     render(<SettingsPanel api={buildApi()} page="Terminal" onNavigatePage={vi.fn()} />);
     const navigation = screen.getByRole("navigation", { name: "Settings" });
 
     await user.selectOptions(within(navigation).getByRole("combobox", { name: "Preset to edit" }), "phone");
     const region = screen.getByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
-    expect(within(region).getByLabelText("Sessions open at once")).toHaveValue(3);
-    await user.clear(within(region).getByLabelText("Sessions open at once"));
-    await user.type(within(region).getByLabelText("Sessions open at once"), "4");
+    expect(within(region).getByLabelText("Font size")).toHaveValue(13);
+    await user.clear(within(region).getByLabelText("Font size"));
+    await user.type(within(region).getByLabelText("Font size"), "14");
     // What acts on the saved presets waits until the changes are saved or discarded.
-    expect(within(navigation).getByRole("button", { name: "Use on this machine" })).toBeDisabled();
+    expect(within(navigation).getByRole("button", { name: "Use on this screen" })).toBeDisabled();
     await saveSettings(user);
-    expect(presetSaved("phone")?.terminal).toEqual({ maxSessions: 4 });
+    expect(presetSaved("phone")?.terminal).toEqual({ fontSize: 14 });
     expect(presetSaved("default")).toEqual({ id: "default" });
 
-    await user.click(within(navigation).getByRole("button", { name: "Use on this machine" }));
+    await user.click(within(navigation).getByRole("button", { name: "Use on this screen" }));
     await waitFor(() => expect(server.document().machines[0]?.settings.presetId).toBe("phone"));
-    expect(await within(navigation).findByText("In use here")).toBeVisible();
+    expect(await within(navigation).findByText("In use on this screen")).toBeVisible();
+  });
+
+  it("saves the engine's settings of this machine in the preset chosen above the pages too", async () => {
+    const user = userEvent.setup();
+    withSettings({ presets: [{ id: "default" }, { id: "phone", name: "Phone", terminal: { maxSessions: 3 } }] });
+    render(<SettingsPanel api={buildApi()} page="Sessions" onNavigatePage={vi.fn()} />);
+    const navigation = screen.getByRole("navigation", { name: "Settings" });
+    expect(screen.getByText("Preset: Standard")).toBeVisible();
+
+    await user.selectOptions(within(navigation).getByRole("combobox", { name: "Preset to edit" }), "phone");
+    expect(screen.getByText("Preset: Phone")).toBeVisible();
+    const sessions = within(screen.getByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once");
+    expect(sessions).toHaveValue(3);
+    await user.clear(sessions);
+    await user.type(sessions, "4");
+    await saveSettings(user);
+
+    expect(presetSaved("phone")?.terminal).toEqual({ maxSessions: 4 });
+    expect(presetSaved("default")).toEqual({ id: "default" });
+    expect(server.requests.map((request) => request.path)).toEqual(["/api/v1/settings/presets/phone"]);
+  });
+
+  it("says on this machine's Sessions that a remote session reads its own, and leads to the same page of the remote session", async () => {
+    const user = userEvent.setup();
+    await showRemoteSession();
+    const onNavigatePage = vi.fn();
+    render(<SettingsPanel api={buildApi()} page="Sessions" ofThisMachine onNavigatePage={onNavigatePage} />);
+
+    expect(screen.getByText("These are the client's (desk) settings and do not apply to sessions on pelican. To change them for sessions on pelican, use Sessions of pelican.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Sessions of pelican" }));
+    expect(onNavigatePage).toHaveBeenCalledWith("/settings/sessions");
+  });
+
+  it.each([
+    { name: "a page of the presets", page: "Terminal", ofThisMachine: false },
+    { name: "the remote session's own Sessions", page: "Sessions", ofThisMachine: false },
+    { name: "a page for every machine", page: "General", ofThisMachine: true },
+  ] as const)("does not point to the remote session from $name", async ({ page, ofThisMachine }) => {
+    await showRemoteSession();
+    render(<SettingsPanel api={buildApi()} page={page} ofThisMachine={ofThisMachine} onNavigatePage={vi.fn()} />);
+
+    expect(await screen.findByRole("region", { name: page })).toBeVisible();
+    await waitFor(() => expect(screen.queryByText("Loading the settings…")).toBeNull());
+    expect(screen.queryByText(/do not apply to sessions on pelican/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Open .+ of pelican$/ })).toBeNull();
+  });
+
+  it("does not point anywhere from this machine's Sessions while no remote session is chosen", () => {
+    render(<SettingsPanel api={buildApi()} page="Sessions" onNavigatePage={vi.fn()} />);
+
+    expect(screen.getByRole("region", { name: "Sessions" })).toBeVisible();
+    expect(screen.queryByText(/do not apply to sessions on/)).toBeNull();
+  });
+
+  it("saves this machine's Sessions in the preset chosen to edit, on this machine, while a remote session is chosen", async () => {
+    const user = userEvent.setup();
+    await showRemoteSession({
+      thisMachine: { presets: [{ id: "default" }, { id: "phone", name: "Phone" }] },
+      remote: { presets: [{ id: "default" }, { id: "phone", name: "Phone" }] },
+    });
+    render(<SettingsPanel api={buildApi()} page="Sessions" ofThisMachine onNavigatePage={vi.fn()} />);
+    const navigation = screen.getByRole("navigation", { name: "Settings" });
+
+    await user.selectOptions(within(navigation).getByRole("combobox", { name: "Preset to edit" }), "phone");
+    expect(screen.getByText("Preset: Phone")).toBeVisible();
+    await user.type(within(screen.getByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once"), "4");
+    await saveSettings(user);
+
+    // pelican の sshc エンジンへの書き込みは /api/v1/engines/pelican/… に行く。
+    expect(server.requests.map((request) => request.path)).toEqual(["/api/v1/settings/presets/phone"]);
+    expect(presetSaved("phone")?.terminal).toEqual({ maxSessions: 4 });
+    expect(presetSaved("default")).toEqual({ id: "default" });
+  });
+
+  it("edits the preset the remote session uses on its own Sessions, named with the remote session, and offers no preset to choose", async () => {
+    const user = userEvent.setup();
+    await showRemoteSession({
+      remote: { presets: [{ id: "default" }, { id: "wide", name: "Wide", terminal: { maxSessions: 9 } }], presetInUse: "wide" },
+    });
+    const written: { path: string; preset: unknown }[] = [];
+    vi.mocked(apiClient.mutate).mockImplementation(async (path, init) => {
+      const body = typeof init.body === "string" ? JSON.parse(init.body) as { preset?: unknown } : {};
+      written.push({ path, preset: body.preset });
+      return { transactionId: "test", written: [] };
+    });
+    render(<SettingsPanel api={buildApi()} page="Sessions" onNavigatePage={vi.fn()} />);
+    const navigation = screen.getByRole("navigation", { name: "Settings" });
+
+    expect(within(navigation).queryByRole("combobox", { name: "Preset to edit" })).toBeNull();
+    expect(await screen.findByText("pelican's preset: Wide")).toBeVisible();
+    const sessions = within(screen.getByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once");
+    expect(sessions).toHaveValue(9);
+    await user.clear(sessions);
+    await user.type(sessions, "5");
+    await user.click(saveButton());
+
+    await waitFor(() => expect(written).toEqual([{
+      path: "/api/v1/engines/pelican/settings/presets/wide",
+      preset: { id: "wide", name: "Wide", terminal: { maxSessions: 5 } },
+    }]));
   });
 
   it("makes a new preset from the one open and names it", async () => {
@@ -367,31 +517,28 @@ describe("SettingsPanel", () => {
     expect(presetSaved()?.interface?.notificationSound).toEqual({ sound: "pulse", volume: 35 });
   });
 
-  it("does not accept terminal edits before the settings arrive", async () => {
+  it.each(numberFields)("does not accept edits on $page before the settings arrive", async (numberField) => {
     resetSettingsForTests();
-    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    render(<SettingsPanel api={buildApi()} page={numberField.page} />);
 
-    const region = screen.getByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
-    const sessions = within(region).getByLabelText("Sessions open at once");
-    expect(sessions).toBeDisabled();
+    const { region, field } = numberFieldOf(numberField);
+    expect(field).toBeDisabled();
     expect(within(region).getByRole("status")).toHaveTextContent("Loading the settings…");
 
-    resetSettingsForTests(settingsDocument({ presets: [{ id: "default", terminal: { maxSessions: 2 } }] }));
-    await waitFor(() => expect(sessions).toBeEnabled());
-    expect(sessions).toHaveValue(2);
+    resetSettingsForTests(settingsDocument({ presets: [{ id: "default", terminal: numberField.stored }] }));
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(field).toHaveValue(2);
   });
 
-  it("says the terminal settings could not be read and keeps the fields closed", async () => {
+  it.each(numberFields)("says on $page that the settings could not be read and keeps the fields closed", async (numberField) => {
     resetSettingsForTests();
     vi.mocked(apiClient.read).mockRejectedValue(new Error("engine restarting"));
     await refreshSettings();
-    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    render(<SettingsPanel api={buildApi()} page={numberField.page} />);
 
-    const region = screen.getByRole("region", { name: "Terminal" });
+    const { region, field } = numberFieldOf(numberField);
     expect(within(region).getByRole("alert")).toHaveTextContent("Settings could not be loaded. They cannot be saved until they load.");
-    openTerminalTab(region, "Connection");
-    expect(within(region).getByLabelText("Sessions open at once")).toBeDisabled();
+    expect(field).toBeDisabled();
   });
 
   it("says the Vault auto-lock could not be read instead of loading for ever, and reads it again on Try again", async () => {
@@ -414,10 +561,9 @@ describe("SettingsPanel", () => {
 
   it("saves the starting directory as it was written", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Behaviour");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     await user.type(within(region).getByLabelText(/^Starting directory/), "~/work");
     expect(server.writesTo("/api/v1/settings/presets/default")).toEqual([]);
 
@@ -427,53 +573,82 @@ describe("SettingsPanel", () => {
 
   it("sends nothing for the fields left empty", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     await user.type(within(region).getByLabelText("Sessions open at once"), "4");
     await saveSettings(user);
 
     expect(presetSaved()?.terminal).toEqual({ maxSessions: 4 });
   });
 
-  it("saves both scrollback scopes, shell profile and the JIS yen key, changed on two tabs", async () => {
+  it("saves the engine's replay buffer, the shell profile and whether to show the running command, from Sessions", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     await waitFor(() => expect(within(region).getByLabelText("Engine replay buffer (KiB)")).toBeEnabled());
     await user.type(within(region).getByLabelText("Engine replay buffer (KiB)"), "64");
-    await user.type(within(region).getByLabelText("Browser scrollback (lines)"), "12000");
-    await user.type(within(region).getByLabelText("Terminals kept hidden"), "20");
-    await user.click(within(region).getByRole("tab", { name: "Behaviour" }));
     await waitFor(() => expect(within(region).getByLabelText(/^Default local shell/)).toBeEnabled());
     await user.selectOptions(within(region).getByLabelText(/^Default local shell/), "fish");
+    await user.click(within(region).getByRole("checkbox", { name: "Show the running command in the pane title" }));
+    await saveSettings(user);
+
+    await waitFor(() => expect(presetSaved()?.terminal).toEqual({ scrollbackBytes: 65536, localShellProfile: "fish", runningCommandTitle: false }));
+  });
+
+  it("saves the browser's scrollback, the terminals kept hidden, the JIS yen key and ligatures, from Terminal", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+
+    const region = await screen.findByRole("region", { name: "Terminal" });
+    openTerminalTab(region, "Behaviour");
+    await waitFor(() => expect(within(region).getByLabelText("Browser scrollback (lines)")).toBeEnabled());
+    await user.type(within(region).getByLabelText("Browser scrollback (lines)"), "12000");
+    await user.type(within(region).getByLabelText("Terminals kept hidden"), "20");
     await user.click(within(region).getByRole("checkbox", { name: /Send the JIS/ }));
     await user.click(within(region).getByRole("checkbox", { name: /Use font ligatures/ }));
     await saveSettings(user);
 
     await waitFor(() => expect(presetSaved()?.terminal).toEqual({
-      scrollbackBytes: 65536,
       browserScrollbackLines: 12000,
       retainedTerminals: 20,
-      localShellProfile: "fish",
       jisYenBackslash: true,
       ligatures: true,
     }));
   });
 
-  it("edits the chosen preset, with the engine's and the browser's limits apart and the global settings elsewhere", async () => {
-    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+  it("keeps what Sessions saved in the preset when Terminal saves the same preset after it", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<SettingsPanel api={buildApi()} page="Sessions" />);
+    await user.type(within(await screen.findByRole("region", { name: "Sessions" })).getByLabelText("Sessions open at once"), "4");
+    await saveSettings(user);
+
+    rerender(<SettingsPanel api={buildApi()} page="Terminal" />);
+    await user.type(within(await screen.findByRole("region", { name: "Terminal" })).getByLabelText("Font size"), "14");
+    await saveSettings(user);
+
+    expect(presetSaved()?.terminal).toEqual({ maxSessions: 4, fontSize: 14 });
+  });
+
+  it("keeps the browser's limits on Terminal and the engine's on Sessions, with the global settings elsewhere", async () => {
+    const { rerender } = render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
     const terminal = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(terminal, "Connection");
-    expect(within(terminal).getByLabelText("Engine replay buffer (KiB)")).toHaveAttribute("max", "4096");
+    openTerminalTab(terminal, "Behaviour");
     expect(within(terminal).getByLabelText("Browser scrollback (lines)")).toHaveAttribute("max", "100000");
-    expect(within(terminal).getByLabelText("Sessions open at once")).toHaveAttribute("max", "200");
     expect(within(terminal).getByLabelText("Terminals kept hidden")).toHaveAttribute("max", "99");
+    expect(within(terminal).queryByLabelText("Engine replay buffer (KiB)")).toBeNull();
+    expect(within(terminal).queryByLabelText("Sessions open at once")).toBeNull();
     expect(within(terminal).queryByLabelText(/^Reconnect after a dropped connection/)).toBeNull();
+
+    rerender(<SettingsPanel api={buildApi()} page="Sessions" />);
+    const sessions = await screen.findByRole("region", { name: "Sessions" });
+    expect(within(sessions).getByLabelText("Engine replay buffer (KiB)")).toHaveAttribute("max", "4096");
+    expect(within(sessions).getByLabelText("Sessions open at once")).toHaveAttribute("max", "200");
+    expect(within(sessions).queryByLabelText("Browser scrollback (lines)")).toBeNull();
+    expect(within(sessions).queryByLabelText("Terminals kept hidden")).toBeNull();
+    expect(within(sessions).queryByLabelText(/^Reconnect after a dropped connection/)).toBeNull();
   });
 
   it("shows both clipboard conveniences on by default and saves each disabled choice", async () => {
@@ -520,23 +695,20 @@ describe("SettingsPanel", () => {
 
   it("shows the stored numbers and leaves the unset ones blank", async () => {
     withSettings({ presets: [{ id: "default", terminal: { maxSessions: 4 } }] });
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     await waitFor(() => expect(within(region).getByLabelText("Sessions open at once")).toHaveValue(4));
     expect(within(region).getByLabelText("Engine replay buffer (KiB)")).toHaveValue(null);
-    openTerminalTab(region, "Behaviour");
     expect(within(region).getByLabelText(/^Starting directory/)).toHaveValue("");
   });
 
   it("shows the stored replay buffer in KiB and keeps saving it in bytes", async () => {
     const user = userEvent.setup();
     withSettings({ presets: [{ id: "default", terminal: { scrollbackBytes: 65536 } }] });
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     const replayBuffer = within(region).getByLabelText("Engine replay buffer (KiB)");
     await waitFor(() => expect(replayBuffer).toHaveValue(64));
 
@@ -549,10 +721,9 @@ describe("SettingsPanel", () => {
 
   it("says which number is out of range and what it accepts, without saving", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     const replayBuffer = within(region).getByLabelText("Engine replay buffer (KiB)");
     await waitFor(() => expect(replayBuffer).toBeEnabled());
     await user.type(replayBuffer, "8");
@@ -567,25 +738,28 @@ describe("SettingsPanel", () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
     const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
-    await user.type(within(region).getByLabelText("Engine replay buffer (KiB)"), "8");
+    openTerminalTab(region, "Behaviour");
+    await user.type(within(region).getByLabelText("Terminals kept hidden"), "100");
+    expect(within(region).getByText("Enter terminals kept hidden from 1 to 99.")).toBeVisible();
     expect(saveBar()).toHaveTextContent("Correct the fields to save");
 
     openTerminalTab(region, "Display");
-    expect(saveBar()).toHaveTextContent("Enter a replay buffer from 16 to 4096 KiB.");
+    expect(saveBar()).toHaveTextContent("Enter terminals kept hidden from 1 to 99.");
   });
 
-  it("says which way the directory was refused", async () => {
+  it("says which way the directory was refused, and keeps what was typed", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
     refuseWrites("start_directory_missing");
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Behaviour");
-    await user.type(within(region).getByLabelText(/^Starting directory/), "~/nowhere");
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const directory = within(region).getByLabelText(/^Starting directory/);
+    await waitFor(() => expect(directory).toBeEnabled());
+    await user.type(directory, "~/nowhere");
     await user.click(saveButton());
 
     expect(await screen.findByText("The specified directory does not exist.")).toBeVisible();
+    expect(directory).toHaveValue("~/nowhere");
   });
 
   it("keeps what was typed on one tab while another is open, and saves both", async () => {
@@ -593,45 +767,26 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
     const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
-    const sessions = within(region).getByLabelText("Sessions open at once");
-    await waitFor(() => expect(sessions).toBeEnabled());
-    await user.type(sessions, "7");
+    openTerminalTab(region, "Behaviour");
+    const retained = within(region).getByLabelText("Terminals kept hidden");
+    await waitFor(() => expect(retained).toBeEnabled());
+    await user.type(retained, "7");
     await user.click(within(region).getByRole("tab", { name: "Display" }));
     await user.type(within(region).getByLabelText("Font size"), "14");
-    await user.click(within(region).getByRole("tab", { name: "Connection" }));
+    await user.click(within(region).getByRole("tab", { name: "Behaviour" }));
 
-    expect(within(region).getByRole("tab", { name: "Connection" })).toHaveAttribute("aria-selected", "true");
-    expect(within(region).getByLabelText("Sessions open at once")).toHaveValue(7);
-    await saveSettings(user);
-    expect(presetSaved()?.terminal).toEqual({ maxSessions: 7, fontSize: 14 });
-  });
-
-  it("opens the tab of the field a refused save is about", async () => {
-    const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} page="Terminal" />);
-    refuseWrites("start_directory_missing");
-
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Behaviour");
-    const directory = within(region).getByLabelText(/^Starting directory/);
-    await waitFor(() => expect(directory).toBeEnabled());
-    await user.type(directory, "~/nowhere");
-    await user.click(within(region).getByRole("tab", { name: "Display" }));
-    await user.click(saveButton());
-
-    expect(await screen.findByText("The specified directory does not exist.")).toBeVisible();
     expect(within(region).getByRole("tab", { name: "Behaviour" })).toHaveAttribute("aria-selected", "true");
-    expect(within(region).getByLabelText(/^Starting directory/)).toHaveValue("~/nowhere");
+    expect(within(region).getByLabelText("Terminals kept hidden")).toHaveValue(7);
+    await saveSettings(user);
+    expect(presetSaved()?.terminal).toEqual({ retainedTerminals: 7, fontSize: 14 });
   });
 
   it("keeps the fields open while the changes are being saved, and says when they were", async () => {
     const user = userEvent.setup();
-    render(<ToastProvider><SettingsPanel api={buildApi()} /></ToastProvider>);
+    render(<ToastProvider><SettingsPanel api={buildApi()} page="Sessions" /></ToastProvider>);
     const release = holdWrites();
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    openTerminalTab(region, "Connection");
+    const region = await screen.findByRole("region", { name: "Sessions" });
     const sessions = within(region).getByLabelText("Sessions open at once");
     await user.type(sessions, "3");
     await user.click(saveButton());
@@ -959,7 +1114,7 @@ describe("SettingsPanel", () => {
     expect(preview).toHaveStyle({ fontSize: "16px" });
   });
 
-  it("shows every terminal group as its own card on a phone, without tabs", async () => {
+  it("shows every group of Terminal and of Sessions as its own card on a phone, without tabs", async () => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: true,
       media: query,
@@ -970,15 +1125,24 @@ describe("SettingsPanel", () => {
       removeListener: vi.fn(),
       dispatchEvent: vi.fn(),
     })));
-    render(<SettingsPanel api={buildApi()} page="Terminal" />);
+    const { rerender } = render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
-    const region = await screen.findByRole("region", { name: "Terminal" });
-    expect(within(region).queryByRole("tablist")).not.toBeInTheDocument();
-    for (const heading of ["Startup", "Connection", "Display", "Behaviour"]) {
-      expect(within(region).getByRole("region", { name: heading })).toBeVisible();
+    const terminal = await screen.findByRole("region", { name: "Terminal" });
+    expect(within(terminal).queryByRole("tablist")).not.toBeInTheDocument();
+    for (const heading of ["Display", "Behaviour"]) {
+      expect(within(terminal).getByRole("region", { name: heading })).toBeVisible();
     }
-    expect(within(region).getByLabelText(/^Starting directory/)).toBeInTheDocument();
-    expect(within(region).getByRole("checkbox", { name: "Use WebGL rendering" })).toBeInTheDocument();
+    expect(within(terminal).getByLabelText("Font size")).toBeInTheDocument();
+    expect(within(terminal).getByRole("checkbox", { name: "Use WebGL rendering" })).toBeInTheDocument();
+
+    rerender(<SettingsPanel api={buildApi()} page="Sessions" />);
+    const sessions = await screen.findByRole("region", { name: "Sessions" });
+    expect(within(sessions).queryByRole("tablist")).not.toBeInTheDocument();
+    for (const heading of ["Startup", "Connection"]) {
+      expect(within(sessions).getByRole("region", { name: heading })).toBeVisible();
+    }
+    expect(within(sessions).getByLabelText(/^Starting directory/)).toBeInTheDocument();
+    expect(within(sessions).getByLabelText("Sessions open at once")).toBeInTheDocument();
   });
 
   it("closes every open connection at once", async () => {

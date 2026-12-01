@@ -66,7 +66,7 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
 
 ### Connection log
 
-**Settings → Terminal → Connection log** shows diagnostics for newly opened connections at the depth of OpenSSH's `-v`, `-vv` and `-vvv`. Each line carries the depth that produced it, such as `[sshc][debug1]`.
+**Settings → General → Connection log** shows diagnostics for newly opened connections at the depth of OpenSSH's `-v`, `-vv` and `-vvv`. Each line carries the depth that produced it, such as `[sshc][debug1]`.
 
 - **Basic details (-v)**: the target, each hop as it connects, the server banner and the session start
 - **Keys, hops and timings (-vv)**: **Basic details (-v)**, plus:
@@ -474,7 +474,7 @@ In a local shell on Windows, mode 2027 and the VT320 status line have no effect:
 
 | Choose | What opens |
 | --- | --- |
-| **Local shell** at the top | The shell chosen in **Default local shell** under **Settings** → **Terminal**, or the system login shell when none is chosen |
+| **Local shell** at the top | The shell chosen in **Default local shell** under **Settings** → **Sessions**, or the system login shell when none is chosen |
 | Search, recent connections and groups | An SSH host |
 | Type `user@host[:port]` in the search, then **Connect** | Connects without saving |
 | Type `user@host[:port]` in the search, then **Save as a connection and connect** | Writes a Host block and connects (in a [remote session](./remote-session#which-engine-a-session-opens-on), on the remote engine's machine) |

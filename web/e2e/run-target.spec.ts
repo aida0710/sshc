@@ -695,7 +695,25 @@ test("frames the window in the accent colour, or in the colour chosen in this ma
 
 // リモートセッションでも、画面だけが読む設定（ここではテーマ）は、このマシンのプリセットから読む。接続先ごとに、
 // このマシンのどのプリセットで描くかを選べる。接続先の設定には何も書かない。
+// nameThisMachine は、このマシンの名前を作った名前にして見せる。画像に、テストを動かすマシンの本当の名前を写さない
+// ためである。答えはページの中で変える。ページの外から代わりに送った要求は、sshc エンジンが断るからである。
+async function nameThisMachine(page: Page, name: string): Promise<void> {
+  await page.addInitScript((shownName) => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await realFetch(input, init);
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+      if (url.pathname !== "/api/v1/settings" || (init?.method ?? "GET") !== "GET" || !response.ok) return response;
+      const settings = await response.clone().json() as { machineId: string; machines: { id: string; settings: { name?: string } }[] };
+      const thisMachine = settings.machines.find((machine) => machine.id === settings.machineId);
+      if (thisMachine !== undefined) thisMachine.settings.name = shownName;
+      return new Response(JSON.stringify(settings), { status: response.status, headers: response.headers });
+    };
+  }, name);
+}
+
 test("draws a remote session with this machine's preset chosen for it, and writes nothing to the engine's settings", async ({ page, installation }) => {
+  if (process.env.SSHC_VISUAL_DIR !== undefined) await nameThisMachine(page, "mirage");
   const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   // bastion の設定は、このマシンのものと違う。プリセットは標準だけで、テーマはダークパープル、文字は20px。
   await page.route(`**${bastionBase}/settings`, async (route) => {
@@ -732,25 +750,41 @@ test("draws a remote session with this machine's preset chosen for it, and write
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   expect((await drawnRowFont(page)).fontSize).toBe("13px");
-  // 画面だけが読む設定のページは、リモートセッションの Settings には出さない。
+  // 画面の設定のページは、リモートセッションでもこのマシンのプリセットを編集する。
   await page.goto(new URL("/settings/appearance", page.url()).toString());
-  await expect(page.getByText("This screen uses this machine's settings for this page.")).toBeVisible();
-  const pages = page.getByRole("navigation", { name: "Settings", exact: true });
-  await expect(pages.getByRole("link", { name: "Appearance", exact: true })).toHaveCount(0);
-  await pages.getByRole("link", { name: "Terminal", exact: true }).click();
-  await page.getByLabel("This machine's preset this screen reads on bastion").selectOption({ label: "Phone" });
+  const remotePicker = page.locator("[data-preset-picker]").first();
+  await remotePicker.getByLabel("Preset to edit").selectOption({ label: "Phone" });
+  await remotePicker.getByRole("button", { name: "Use on the screen of bastion", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+  const directory = process.env.SSHC_VISUAL_DIR;
+  if (directory !== undefined) {
+    const shoot = async (path: string, name: string) => {
+      await page.goto(new URL(path, page.url()).toString());
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-settings-owner]").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({ path: `${directory}/${name}.png` });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: `${directory}/${name}-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 1280, height: 800 });
+    };
     await changeDisplayLanguage(page, "ja");
-    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-settings.png` });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-settings-mobile.png`, fullPage: true });
-    await page.goto(new URL("/settings/appearance", page.url()).toString());
-    await expect(page.getByText("この画面では、このページの設定にこのマシンのものを使います。")).toBeVisible();
-    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-screen-only-page-mobile.png` });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-screen-only-page.png` });
+    await shoot("/settings/appearance", "remote-appearance");
+    await shoot("/settings/sessions", "remote-sessions");
+    await shoot("/menu", "remote-menu");
+    await shoot("/settings/general", "remote-general");
+    await shoot("/settings/this-machine/sessions", "remote-this-machine-sessions");
+    await shoot("/settings/this-machine/sftp", "remote-this-machine-sftp");
     await changeDisplayLanguage(page, "en");
+    await chooseLocalhost(page);
+    await changeDisplayLanguage(page, "ja");
+    await shoot("/settings/appearance", "local-appearance");
+    await shoot("/settings/terminal", "local-terminal");
+    await shoot("/settings/sessions", "local-sessions");
+    await shoot("/settings/sftp", "local-sftp");
+    await shoot("/menu", "local-menu");
+    await changeDisplayLanguage(page, "en");
+    await chooseBastion(page);
   }
 
   await chooseLocalhost(page);

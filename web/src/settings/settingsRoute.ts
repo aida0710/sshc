@@ -1,119 +1,176 @@
 import type { MessageKey } from "../i18n/messages";
 import type { IconName } from "../ui/icons";
+import type { SettingsLibrary } from "./settingsStore";
 
 export const settingsPages = [
-  "General",
   "Appearance",
   "Terminal",
-  "SFTP",
   "Shortcuts",
   "KeyBar",
   "Notifications",
+  "Sessions",
+  "SFTP",
   "Vault",
+  "General",
   "Machines",
   "Connections",
 ] as const;
 
 export type SettingsPage = (typeof settingsPages)[number];
 
-// SettingsGroup is where a page sits in the list beside it: the global settings, the settings of the preset
-// being edited, the machines, and what acts on this machine's sessions.
-export type SettingsGroup = "global" | "preset" | "machines" | "actions";
+// SettingsGroup は、一覧でページが入るグループ。screen は画面の設定で、このマシンのプリセットに置く。どの
+// リモートセッションを選んでいても、このマシンのものを編集する。engine は sshc エンジンの設定で、選んでいる
+// リモートセッションのエンジン（選んでいなければこのマシン）のものを編集する。shared は、そのエンジンと設定を
+// 共有するすべてのマシンに届く設定。actions は、そのエンジンのセッションへの操作。
+export type SettingsGroup = "screen" | "engine" | "shared" | "actions";
+
+// SettingsPageScope は、ページの設定が届く範囲（SettingScopeTag）。
+export type SettingsPageScope = "preset" | "engine" | "allMachines" | "eachMachine";
 
 export const settingsPageMeta: Record<
   SettingsPage,
   // description is only for what a person would not learn from the page itself. A line that restates what
   // the page shows is left out.
-  // screenOnly は、画面だけが読む設定のページ。画面はこの設定をこのマシンから読むので（screenPreset.ts）、
-  // リモートセッションを選んでいる間は、接続先のこのページを出さない。
-  { path: string; label: MessageKey; description?: MessageKey; icon: IconName; group: SettingsGroup; screenOnly?: true }
+  { path: string; label: MessageKey; description?: MessageKey; icon: IconName; group: SettingsGroup; scope: SettingsPageScope }
 > = {
   General: {
     path: "/settings/general",
     label: "settings.generalHeading",
     icon: "global",
-    group: "global",
+    group: "shared",
+    scope: "allMachines",
   },
   Appearance: {
     path: "/settings/appearance",
     label: "appearance.heading",
     icon: "appearance",
-    group: "preset",
-    screenOnly: true,
+    group: "screen",
+    scope: "preset",
   },
   Terminal: {
     path: "/settings/terminal",
     label: "terminal.settingsHeading",
     icon: "terminal",
-    group: "preset",
+    group: "screen",
+    scope: "preset",
+  },
+  Sessions: {
+    path: "/settings/sessions",
+    label: "settings.sessionsHeading",
+    icon: "terminal",
+    group: "engine",
+    scope: "engine",
   },
   SFTP: {
     path: "/settings/sftp",
     label: "sftp.settingsHeading",
     icon: "files",
-    group: "preset",
+    group: "engine",
+    scope: "engine",
   },
   Shortcuts: {
     path: "/settings/shortcuts",
     label: "shortcuts.heading",
     description: "shortcuts.description",
     icon: "keyboard",
-    group: "preset",
-    screenOnly: true,
+    group: "screen",
+    scope: "preset",
   },
   KeyBar: {
     path: "/settings/keybar",
     label: "keyBar.heading",
     description: "keyBar.description",
     icon: "otp",
-    group: "preset",
-    screenOnly: true,
+    group: "screen",
+    scope: "preset",
   },
   Notifications: {
     path: "/settings/notifications",
     label: "terminal.browserNotificationsHeading",
     icon: "notification",
-    group: "preset",
-    screenOnly: true,
+    group: "screen",
+    scope: "preset",
   },
   Vault: {
     path: "/settings/vault",
     label: "settings.vaultHeading",
     icon: "secrets",
-    group: "preset",
+    group: "engine",
+    scope: "engine",
   },
   Machines: {
     path: "/settings/machines",
     label: "settings.machinesHeading",
     description: "settings.machinesDescription",
     icon: "engine",
-    group: "machines",
+    group: "shared",
+    scope: "eachMachine",
   },
   Connections: {
     path: "/settings/connections",
     label: "desktop.closeAllHeading",
     icon: "disconnect",
     group: "actions",
+    scope: "engine",
   },
 };
 
-// settingsPagesFor は、runTarget（選んでいるリモートセッション。null はこのマシン）の設定として出すページである。
-export function settingsPagesFor(runTarget: string | null): readonly SettingsPage[] {
-  return runTarget === null ? settingsPages : settingsPages.filter((page) => settingsPageMeta[page].screenOnly !== true);
+// SettingsTab は、設定の画面が誰のものか。thisMachine は画面を出しているこのマシンで、その sshc エンジンの設定と、
+// 画面の設定（プリセット）を持つ。remote は選んでいるリモートセッションのエンジンで、選んでいるあいだだけある。
+export type SettingsTab = "thisMachine" | "remote";
+
+// SettingsLocation は、URL が指す設定のページ。ofThisMachine は、リモートセッションを選んでいるあいだに、
+// このマシンのエンジンのページを開くための印（/settings/this-machine/...）。
+export type SettingsLocation = { page: SettingsPage; ofThisMachine: boolean };
+
+const thisMachinePrefix = "/settings/this-machine/";
+
+// settingsTabOf は、ページが誰の設定の画面に入るか。remoteShown は、リモートセッションを選んでいるか。
+export function settingsTabOf({ page, ofThisMachine }: SettingsLocation, remoteShown: boolean): SettingsTab {
+  if (settingsPageMeta[page].group === "screen") return "thisMachine";
+  return remoteShown && !ofThisMachine ? "remote" : "thisMachine";
 }
 
-export function settingsPagePath(page: SettingsPage): string {
-  return settingsPageMeta[page].path;
+// settingsTabPages は、その画面に入るページ。プリセットのページはこのマシンにだけある。セッションへの操作は、
+// 画面が今相手にしているエンジンにだけ置く。
+export function settingsTabPages(tab: SettingsTab, remoteShown: boolean): SettingsPage[] {
+  return settingsPages.filter((page) => {
+    const group = settingsPageMeta[page].group;
+    if (group === "screen") return tab === "thisMachine";
+    if (group === "actions") return tab === "remote" || !remoteShown;
+    return true;
+  });
 }
 
-export function parseSettingsPage(pathname: string): SettingsPage | null {
-  return settingsPages.find((page) => {
-    const path = settingsPagePath(page);
-    return pathname === path || pathname === `${path}/`;
-  }) ?? null;
+// settingsLibraryOf は、ページがどのエンジンの設定を読み書きするか。
+export function settingsLibraryOf({ page, ofThisMachine }: SettingsLocation): SettingsLibrary {
+  return ofThisMachine || settingsPageMeta[page].group === "screen" ? "thisMachine" : "shownEngine";
+}
+
+export function settingsPagePath(page: SettingsPage, ofThisMachine = false): string {
+  const path = settingsPageMeta[page].path;
+  return ofThisMachine ? `${thisMachinePrefix}${path.slice("/settings/".length)}` : path;
+}
+
+// settingsTabPagePath は、タブの中のページの URL。
+export function settingsTabPagePath(page: SettingsPage, tab: SettingsTab, remoteShown: boolean): string {
+  return settingsPagePath(page, tab === "thisMachine" && remoteShown && settingsPageMeta[page].group !== "screen");
+}
+
+export function parseSettingsLocation(pathname: string): SettingsLocation | null {
+  for (const ofThisMachine of [false, true]) {
+    const page = settingsPages.find((candidate) => {
+      const group = settingsPageMeta[candidate].group;
+      if (ofThisMachine && (group === "screen" || group === "actions")) return false;
+      const path = settingsPagePath(candidate, ofThisMachine);
+      return pathname === path || pathname === `${path}/`;
+    });
+    if (page !== undefined) return { page, ofThisMachine };
+  }
+  return null;
 }
 
 export function canonicalSettingsPath(pathname: string): string | null {
-  const page = parseSettingsPage(pathname);
-  return page === null ? null : settingsPagePath(page);
+  const location = parseSettingsLocation(pathname);
+  return location === null ? null : settingsPagePath(location.page, location.ofThisMachine);
 }
