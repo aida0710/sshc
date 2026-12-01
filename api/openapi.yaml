@@ -624,7 +624,7 @@ paths:
   /api/v1/engines/{alias}/screen-preset:
     put:
       operationId: chooseRemoteEngineScreenPreset
-      description: Chooses the preset of the remote engine that this machine's screen reads its screen-only settings from in that remote session. The choice stays on this machine.
+      description: Chooses which of this machine's presets its screen reads its screen-only settings from in that remote session. The choice stays on this machine.
       parameters:
       - name: alias
         in: path
@@ -5800,7 +5800,7 @@ components:
         # 認証もせずに届くかである。画面は、接続していない実行先を読みに行かない。
         connected: { type: boolean }
         # screenPreset は、このリモートセッションで、画面だけが読む設定（見た目、ターミナルの表示と操作、
-        # タッチ操作など）を読む、接続先のプリセットの id。選んでいなければ無く、接続先が使うプリセットを読む。
+        # タッチ操作など）を読む、このマシンのプリセットの id。選んでいなければ無く、このマシンが使うプリセットを読む。
         screenPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
     ChooseRemoteEngineScreenPresetRequest:
       type: object

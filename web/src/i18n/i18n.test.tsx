@@ -5,7 +5,7 @@ import { LanguageProvider, useTranslate, useLanguage } from "./context";
 import { en, ja } from "./messages";
 import { detectLocale } from "./locale";
 import { localStorageKeys } from "../ui/browserStorageKeys";
-import { resetSettingsForTests, updateGlobalSettings } from "../settings/settingsStore";
+import { resetSettingsForTests, showRunTargetForTests, updateGlobalSettings } from "../settings/settingsStore";
 import { fakeSettingsServer, settingsDocument } from "../testing/settingsServer";
 
 afterEach(() => {
@@ -221,18 +221,15 @@ describe("the synced language", () => {
     expect(window.localStorage.getItem(localStorageKeys.locale)).toBe("ja");
   });
 
-  // リモートセッションを替えると、画面はそのエンジンの設定で描く。替えた先が言語を選んでいなければ、ブラウザの言語にする。
-  it("follows the browser once the settings of another engine choose no language", () => {
-    vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
+  // 言語は、どのリモートセッションを選んでいても、このマシンの設定から読む。
+  it("keeps this machine's language while a remote session is shown", () => {
     render(<LanguageProvider><Probe /></LanguageProvider>);
     act(() => resetSettingsForTests(settingsDocument({ global: { language: "ja" } })));
+
+    act(() => showRunTargetForTests("pelican"));
+
     expect(screen.getByText("locale:ja")).toBeInTheDocument();
-
-    act(() => resetSettingsForTests(null));
-    act(() => resetSettingsForTests(settingsDocument({ machineId: "ffffffffffffffffffffffffffffffff" })));
-
-    expect(screen.getByText("locale:en")).toBeInTheDocument();
-    expect(window.localStorage.getItem(localStorageKeys.locale)).toBeNull();
+    expect(window.localStorage.getItem(localStorageKeys.locale)).toBe("ja");
   });
 
   it("switches to the language the synced settings choose, and copies it", () => {

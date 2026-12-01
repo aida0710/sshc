@@ -7,7 +7,7 @@ import { terminalTheme } from "./theme";
 import { reconnectsOnEnter } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { defaultTint } from "./appearance";
-import { useBackgroundImage } from "./backgroundImage";
+import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
 import { attachImeKeys } from "./imeKeys";
 import { attachSelectionOverlay } from "./selectionOverlay";
 import { cellAtPoint, linkAtPoint, type ScreenPoint } from "./tappedLink";
@@ -111,6 +111,8 @@ type TerminalViewProps = {
   webgl?: boolean;
   palette?: string;
   background?: string;
+  // backgroundLibrary は、background の画像を持つエンジン。
+  backgroundLibrary?: BackgroundLibrary;
   tint?: number;
   font?: string;
   onOpenRemotePath?: (alias: string, path: string, action: RemotePathAction) => void;
@@ -176,6 +178,7 @@ export function TerminalView({
   palette,
   font,
   background,
+  backgroundLibrary = "thisMachine",
   tint,
   onOpenRemotePath,
   onOpenSnippet,
@@ -222,7 +225,7 @@ export function TerminalView({
   const [shownStatusLineHeight, setStatusLineHeight] = useState<number | null>(null);
   const statusLineHeight = statusLineEnabled ? shownStatusLineHeight : null;
   const region = useRef<HTMLElement>(null);
-  const backgroundURL = useBackgroundImage(background ?? "");
+  const backgroundURL = useBackgroundImage(background ?? "", backgroundLibrary);
   const backgroundConfigured = (background ?? "") !== "";
   const hasBackground = backgroundURL !== "";
   // assembled は組み立てたターミナル（terminalAssembly.ts）、terminal はその xterm.js である。組み立てる前と

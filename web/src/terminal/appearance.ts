@@ -6,6 +6,9 @@ export type Resolved = {
   readonly palette: string;
   readonly font: string;
   readonly background: string;
+  // backgroundFromConnection は、background を接続ごとの見た目が選んだか。選んだ画像は、その設定を持つエンジンの
+  // ライブラリにある（backgroundImage.ts）。
+  readonly backgroundFromConnection: boolean;
   readonly tint: number | undefined;
 };
 export const defaultTint = 55;
@@ -18,7 +21,8 @@ export function resolveAppearance(
       ? forConnection[key]
       : (overall?.[key] ?? "");
   const tint = forConnection?.backgroundTint ?? overall?.backgroundTint;
-  return { palette: pick("palette"), font: pick("font"), background: pick("background"), tint };
+  const backgroundFromConnection = (forConnection?.background ?? "") !== "";
+  return { palette: pick("palette"), font: pick("font"), background: pick("background"), backgroundFromConnection, tint };
 }
 export type AppearanceChange = { [Key in keyof TerminalAppearance]?: TerminalAppearance[Key] | undefined };
 

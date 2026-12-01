@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRef, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "../i18n/context";
-import { presetInterfaceOf } from "../settings/presetInterface";
-import { currentSettings } from "../settings/settingsStore";
+import { currentScreenInterface } from "../settings/presetInterface";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { TerminalOverflowMenu } from "./TerminalOverflowMenu";
 
@@ -173,7 +172,7 @@ describe("TerminalOverflowMenu", () => {
     expect(item).toHaveAttribute("aria-checked", "false");
     await userEvent.click(item);
 
-    expect(presetInterfaceOf(currentSettings()).keepScreenAwake).toBe(true);
+    expect(currentScreenInterface().keepScreenAwake).toBe(true);
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -193,11 +192,11 @@ describe("TerminalOverflowMenu", () => {
     await userEvent.click(detect);
     // The menu stays open so that the fixed input can be picked; jsdom has no touch screen, so mouse is kept.
     expect(close).not.toHaveBeenCalled();
-    expect(presetInterfaceOf(currentSettings()).touchMode).toBe("mouse");
+    expect(currentScreenInterface().touchMode).toBe("mouse");
     expect(screen.getByRole("menuitemradio", { name: "Use by mouse" })).toHaveAttribute("aria-checked", "true");
 
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Use by touch" }));
-    expect(presetInterfaceOf(currentSettings()).touchMode).toBe("touch");
+    expect(currentScreenInterface().touchMode).toBe("touch");
     expect(close).toHaveBeenCalledOnce();
   });
 });

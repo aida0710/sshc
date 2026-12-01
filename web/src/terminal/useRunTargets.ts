@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
 import { keepMachineState } from "../settings/machineState";
-import { keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
+import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
@@ -94,7 +94,11 @@ export function useRunTargets({
     void api.list()
       .then((listed) => { if (active) adopt(listed); })
       .catch(() => undefined)
-      .finally(() => { if (active) setLoaded(true); });
+      .finally(() => {
+        if (!active) return;
+        finishReadingChosenScreenPresets();
+        setLoaded(true);
+      });
     return () => { active = false; };
   }, [adopt, api, enabled]);
 

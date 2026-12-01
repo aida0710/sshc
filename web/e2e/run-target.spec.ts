@@ -663,8 +663,8 @@ test("opens the settings of a remote session's connection on this machine from i
   await expect(frame).toHaveCSS("border-top-color", "rgb(47, 127, 216)");
 });
 
-// 接続先に色が無ければ、さし色。設定（Appearance）で決めた色があれば、そちら。
-test("frames the window in the accent colour, or in the colour chosen in the chosen engine's Settings, for a connection with no colour", async ({ page, installation }) => {
+// 接続先に色が無ければ、さし色。このマシンの設定（Appearance）で決めた色があれば、そちら。
+test("frames the window in the accent colour, or in the colour chosen in this machine's Settings, for a connection with no colour", async ({ page, installation }) => {
   const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
   await chooseBastion(page);
@@ -679,23 +679,38 @@ test("frames the window in the accent colour, or in the colour chosen in the cho
   });
   await expect(frame).toHaveCSS("border-top-color", accent);
 
+  // 枠の色は画面だけが読む設定なので、このマシンの Settings で決める。
+  await chooseLocalhost(page);
   await page.goto(new URL("/settings/appearance", page.url()).toString());
   const field = page.getByRole("group", { name: "Remote session frame colour", exact: true });
   await field.getByRole("button", { name: "Custom", exact: true }).click();
   const code = page.getByLabel("Remote session frame colour code", { exact: true });
   await code.fill("#22aa55");
   await code.press("Enter");
+  await expect(page.locator("[data-save-bar]")).toHaveCount(0);
+  await chooseBastion(page);
   await expect(frame).toHaveCSS("border-top-color", "rgb(34, 170, 85)");
-  // Settings は bastion のもので、変えた色も bastion の設定へ書く。
-  expect(remote.screenWrites).toContain("/settings/presets/default");
+  expect(remote.screenWrites).toEqual([]);
 });
 
-// リモートセッションでは、画面だけが読む設定（ここではテーマ）を、このマシンが接続先に選んだプリセットから読む。
-// 接続先が自分で使うプリセットは変えない。
-test("draws a remote session with the preset chosen for this screen, and leaves the engine's own preset as it is", async ({ page, installation }) => {
-  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+// リモートセッションでも、画面だけが読む設定（ここではテーマ）は、このマシンのプリセットから読む。接続先ごとに、
+// このマシンのどのプリセットで描くかを選べる。接続先の設定には何も書かない。
+test("draws a remote session with this machine's preset chosen for it, and writes nothing to the engine's settings", async ({ page, installation }) => {
+  const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  // bastion の設定は、このマシンのものと違う。プリセットは標準だけで、テーマはダークパープル、文字は20px。
+  await page.route(`**${bastionBase}/settings`, async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch({
+      url: new URL("/api/v1/settings", route.request().url()).href,
+      headers: { ...route.request().headers(), "sec-fetch-site": "same-origin" },
+    });
+    const settings = await response.json();
+    await route.fulfill({ json: { ...settings, presets: [{ id: "default", appearance: { theme: "dark-purple" }, terminal: { fontSize: 20 } }], presetInUse: "default" } });
+  });
   await openApplication(page, installation);
-  await chooseBastion(page);
   await page.goto(new URL("/settings/appearance", page.url()).toString());
   const picker = page.locator("[data-preset-picker]").first();
   await picker.getByRole("button", { name: "Actions for Standard" }).click();
@@ -707,15 +722,40 @@ test("draws a remote session with the preset chosen for this screen, and leaves 
   await expect(picker.getByLabel("Preset to edit").locator("option:checked")).toHaveText("Phone");
   await page.getByRole("radio", { name: "Light", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  // 作っただけでは、画面は bastion が使うプリセットのままである。
-  await expect(picker.getByRole("button", { name: "Use on bastion" })).toBeVisible();
+  await expect(page.locator("[data-save-bar]")).toHaveCount(0);
+  // 作っただけでは、このマシンが使うプリセットのままである。
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
 
-  await picker.getByRole("button", { name: "Use on this screen" }).click();
-  await expect(picker.getByText("In use on this screen")).toBeVisible();
+  // bastion を選んでも、bastion のために選ぶまでは、このマシンが使うプリセットで描く。bastion のプリセットの
+  // テーマとフォントサイズは読まない。
+  await chooseBastion(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
+  expect((await drawnRowFont(page)).fontSize).toBe("13px");
+  // 画面だけが読む設定のページは、リモートセッションの Settings には出さない。
+  await page.goto(new URL("/settings/appearance", page.url()).toString());
+  await expect(page.getByText("This screen uses this machine's settings for this page.")).toBeVisible();
+  const pages = page.getByRole("navigation", { name: "Settings", exact: true });
+  await expect(pages.getByRole("link", { name: "Appearance", exact: true })).toHaveCount(0);
+  await pages.getByRole("link", { name: "Terminal", exact: true }).click();
+  await page.getByLabel("This machine's preset this screen reads on bastion").selectOption({ label: "Phone" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(picker.getByRole("button", { name: "Use on bastion" })).toBeVisible();
-  await expect(picker).toContainText("follow the preset bastion uses");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await changeDisplayLanguage(page, "ja");
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-settings.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-settings-mobile.png`, fullPage: true });
+    await page.goto(new URL("/settings/appearance", page.url()).toString());
+    await expect(page.getByText("この画面では、このページの設定にこのマシンのものを使います。")).toBeVisible();
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-screen-only-page-mobile.png` });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-session-screen-only-page.png` });
+    await changeDisplayLanguage(page, "en");
+  }
+
+  await chooseLocalhost(page);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+  expect(remote.screenWrites).toEqual([]);
 });
 
 test("keeps this machine's terminal as it was while a remote session engine is shown", async ({ page, installation }) => {

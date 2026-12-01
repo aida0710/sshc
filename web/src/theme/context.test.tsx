@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "./context";
 import { localStorageKeys } from "../ui/browserStorageKeys";
-import { resetSettingsForTests } from "../settings/settingsStore";
+import { keepChosenScreenPresets, resetChosenScreenPresetsForTests } from "../settings/remoteSessionScreenPresets";
+import { resetSettingsForTests, showRunTargetForTests } from "../settings/settingsStore";
 import { settingsDocument } from "../testing/settingsServer";
 
 let prefersDark = false;
@@ -24,6 +25,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetChosenScreenPresetsForTests();
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.removeAttribute("data-scheme");
@@ -50,34 +52,67 @@ describe("ThemeProvider", () => {
     expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("light");
   });
 
-  // リモートセッションを替えると、画面はそのエンジンの設定で描く。替えた先がテーマを選んでいなければ、前のエンジンの
-  // テーマを残さない。
-  it("draws with the default theme once the settings of another engine choose none", () => {
+  // リモートセッションでも、画面はこのマシンのプリセットで描く。その接続先に選んだプリセットがテーマを選んで
+  // いなければ、前のプリセットのテーマを残さない。
+  it("draws with the default theme once the preset chosen for a remote session chooses none", () => {
     render(<ThemeProvider><Probe /></ThemeProvider>);
-    act(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", appearance: { theme: "light" } }] })));
+    act(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", appearance: { theme: "light" } }, { id: "phone", name: "Phone" }] })));
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
 
-    act(() => resetSettingsForTests(settingsDocument({ machineId: "ffffffffffffffffffffffffffffffff" })));
+    act(() => {
+      keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] });
+      showRunTargetForTests("pelican");
+    });
 
     expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
     expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("dark");
   });
 
-  // このマシンのプリセットがテーマを選んでいないとき、リモートセッションへ行って戻っても、行く前のテーマで描く。
-  it("draws an engine whose preset chooses none with the theme it had before another engine was shown", () => {
+  // このマシンが使うプリセットがテーマを選んでいないとき、別のプリセットを選んだリモートセッションへ行って戻っても、
+  // 行く前のテーマで描く。
+  it("draws a preset that chooses none with the theme it had before another preset was read", () => {
     window.localStorage.setItem(localStorageKeys.theme, "light");
     render(<ThemeProvider><Probe /></ThemeProvider>);
-    const thisMachine = settingsDocument();
-    const remote = settingsDocument({ machineId: "ffffffffffffffffffffffffffffffff", presets: [{ id: "default", appearance: { theme: "dark" } }] });
-    act(() => resetSettingsForTests(thisMachine));
+    act(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default" }, { id: "phone", name: "Phone", appearance: { theme: "dark" } }] })));
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
 
-    act(() => resetSettingsForTests(remote));
+    act(() => {
+      keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] });
+      showRunTargetForTests("pelican");
+    });
     expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
-    act(() => resetSettingsForTests(thisMachine));
+    act(() => showRunTargetForTests(null));
 
     expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
     expect(window.localStorage.getItem(localStorageKeys.theme)).toBe("light");
+  });
+
+  // 接続先のプリセットのテーマは読まない。接続先のテーマは、接続先自身の画面のものである。
+  it("keeps this machine's theme in a remote session that chose no preset", () => {
+    render(<ThemeProvider><Probe /></ThemeProvider>);
+    act(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", appearance: { theme: "light" } }] })));
+
+    act(() => showRunTargetForTests("pelican"));
+
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
+  });
+
+  // リモートセッションを開いたまま読み込み直すと、選んだプリセットの一覧を読むまで、このマシンが使うプリセットが
+  // 読まれる。そのあいだに、写しておいたテーマ（選んだプリセットのもの）をそのプリセットのテーマとして覚えない。
+  it("does not take the copied theme for this machine's preset before the preset chosen for the remote session is known", () => {
+    window.localStorage.setItem(localStorageKeys.theme, "light");
+    render(<ThemeProvider><Probe /></ThemeProvider>);
+    act(() => resetSettingsForTests(settingsDocument({
+      presets: [{ id: "default" }, { id: "phone", name: "Phone", appearance: { theme: "light" } }],
+      state: { facts: { os: "linux" }, interface: { runTarget: "pelican" } },
+    })));
+    act(() => showRunTargetForTests("pelican"));
+    act(() => keepChosenScreenPresets({ engines: [{ alias: "pelican", connected: true, screenPreset: "phone" }] }));
+    expect(screen.getByText("choice light resolved light")).toBeInTheDocument();
+
+    act(() => showRunTargetForTests(null));
+
+    expect(screen.getByText("choice dark resolved dark")).toBeInTheDocument();
   });
 
   it("switches to the theme of the preset in use, and copies it", () => {

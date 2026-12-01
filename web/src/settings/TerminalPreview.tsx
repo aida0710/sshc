@@ -19,7 +19,7 @@ export function TerminalPreview({
   tint: number | undefined;
   fontSize: string;
 }) {
-  const backgroundURL = useBackgroundImage(background);
+  const backgroundURL = useBackgroundImage(background, "shownEngine");
   const chosenSize = Number(fontSize);
   const previewSize = Number.isFinite(chosenSize) && chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
   const hasBackground = background !== "" && backgroundURL !== "";

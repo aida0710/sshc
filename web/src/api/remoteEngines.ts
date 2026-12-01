@@ -53,7 +53,7 @@ export const remoteEnginesApi: RemoteEnginesApi = {
   },
 };
 
-// chooseRemoteEngineScreenPreset は、alias のリモートセッションで、このマシンの画面が読む接続先のプリセットを選び、
+// chooseRemoteEngineScreenPreset は、alias のリモートセッションで、このマシンの画面が読むこのマシンのプリセットを選び、
 // 選んだものの入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
 export async function chooseRemoteEngineScreenPreset(alias: string, presetId: string): Promise<RemoteEngineList> {
   return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>(`${enginePath(alias)}/screen-preset`, { presetId }));

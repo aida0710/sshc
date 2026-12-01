@@ -1,12 +1,19 @@
 import { chooseRemoteEngineScreenPreset } from "../api/remoteEngines";
-import { currentChosenScreenPresets, keepChosenScreenPresets, useChosenScreenPresets } from "./remoteSessionScreenPresets";
 import {
-  currentSettings,
+  currentChosenScreenPresets,
+  currentChosenScreenPresetsRead,
+  keepChosenScreenPresets,
+  useChosenScreenPresets,
+  useChosenScreenPresetsRead,
+} from "./remoteSessionScreenPresets";
+import {
   currentShownRunTarget,
+  currentThisMachineSettings,
+  interfaceState,
   presetInUse,
-  updatePreset,
-  useSettings,
+  updateThisMachinePreset,
   useShownRunTarget,
+  useThisMachineSettings,
   type SettingsDocument,
   type SettingsPreset,
 } from "./settingsStore";
@@ -14,39 +21,59 @@ import {
 // 画面だけが読む設定（テーマ、さし色、リモートセッションの枠の色、ターミナルの表示と操作、タッチ操作、通知音
 // など）を、どのプリセットから読むか。
 //
-// このマシンの画面では、このマシンが使うプリセットから読む。リモートセッションでは、画面は接続先のものになる
-// が、目の前の機器は接続先とは違う（スマホで PC 向けのプリセットが効く）。そこで、このマシンが接続先ごとに選んだ
-// 接続先のプリセットから読む。選んでいないとき、選んだプリセットが消えたときは、接続先が使うプリセットから読む。
-// 選んだものは、このマシンのリモートセッションの一覧に残す（remoteSessionScreenPresets.ts）。設定の文書は接続先へ
-// 取り次ぐ答えと同期するファイルの形なので、そこへ項目を足すと、古い sshc が読めなくなる。
+// どのリモートセッションを選んでいても、このマシンのプリセットから読む。画面は接続先のものになるが、目の前の機器は
+// このマシンで、見た目と操作はその機器に合わせたものだからである。接続先のプリセットのこの部分は読まない。
+// このマシンの画面では、このマシンが使うプリセットから読む。リモートセッションでは、このマシンが接続先ごとに選んだ
+// このマシンのプリセットから読み、接続先ごとに見た目を変えられる。選んでいないとき、選んだプリセットが消えた
+// ときは、このマシンが使うプリセットから読む。選んだものは、このマシンのリモートセッションの一覧に残す
+// （remoteSessionScreenPresets.ts）。
 // sshc エンジンが読む設定（最大セッション数、開始フォルダ、SFTP の転送、Vault の自動ロック）は、どのときも
 // エンジンが自分で使うプリセットのものが効く。
 
-// screenPresetOf は、shown（画面が描くエンジンの設定）のうち、画面だけが読む設定を読むプリセットである。
-// chosen は、接続名から、このマシンが選んだプリセットの id を引く。
-export function screenPresetOf({ shown, runTarget, chosen }: {
-  shown: SettingsDocument | null;
+// screenPresetOf は、thisMachine（このマシンのエンジンの設定）のうち、画面だけが読む設定を読むプリセットである。
+// runTarget は選んでいるリモートセッション（null はこのマシン）、chosen は、接続名から、このマシンが選んだ
+// プリセットの id を引く。
+export function screenPresetOf({ thisMachine, runTarget, chosen }: {
+  thisMachine: SettingsDocument | null;
   runTarget: string | null;
   chosen: Readonly<Record<string, string>>;
 }): SettingsPreset {
-  if (runTarget === null) return presetInUse(shown);
-  return shown?.presets.find((preset) => preset.id === chosen[runTarget]) ?? presetInUse(shown);
+  if (runTarget === null) return presetInUse(thisMachine);
+  return thisMachine?.presets.find((preset) => preset.id === chosen[runTarget]) ?? presetInUse(thisMachine);
 }
 
 // useScreenPreset は、画面だけが読む設定を読むプリセットである。選んだものが変われば読み直す。
 export function useScreenPreset(): SettingsPreset {
-  const shown = useSettings().document;
+  const thisMachine = useThisMachineSettings().document;
   const runTarget = useShownRunTarget();
   const chosen = useChosenScreenPresets();
-  return screenPresetOf({ shown, runTarget, chosen });
+  return screenPresetOf({ thisMachine, runTarget, chosen });
 }
 
 // currentScreenPreset は、React の外で読む useScreenPreset である。
 export function currentScreenPreset(): SettingsPreset {
-  return screenPresetOf({ shown: currentSettings(), runTarget: currentShownRunTarget(), chosen: currentChosenScreenPresets() });
+  return screenPresetOf({ thisMachine: currentThisMachineSettings(), runTarget: currentShownRunTarget(), chosen: currentChosenScreenPresets() });
 }
 
-// chooseRemoteSessionPreset は、runTarget の接続先で、この画面が読むプリセットを presetId にする。
+// isScreenPresetSettled は、画面が読むプリセットが決まったか。起動してすぐは、このマシンの設定を読んでも、選んで
+// いたリモートセッションに画面を切り替える前や、接続先ごとに選んだプリセットの一覧を読む前で、別のプリセットが
+// 読まれる。そのあいだのプリセットを、画面が読むものとして覚えない（テーマ）ために使う。
+export function isScreenPresetSettled(): boolean {
+  const thisMachine = currentThisMachineSettings();
+  if (thisMachine === null) return false;
+  const startsOnThisMachine = currentShownRunTarget() === null && interfaceState(thisMachine, "runTarget") === "";
+  return startsOnThisMachine || currentChosenScreenPresetsRead();
+}
+
+// useScreenPresetSettled は、isScreenPresetSettled を画面から読む。
+export function useScreenPresetSettled(): boolean {
+  useThisMachineSettings();
+  useShownRunTarget();
+  useChosenScreenPresetsRead();
+  return isScreenPresetSettled();
+}
+
+// chooseRemoteSessionPreset は、runTarget の接続先で、この画面が読むこのマシンのプリセットを presetId にする。
 export async function chooseRemoteSessionPreset(runTarget: string, presetId: string): Promise<void> {
   keepChosenScreenPresets(await chooseRemoteEngineScreenPreset(runTarget, presetId));
 }
@@ -54,5 +81,5 @@ export async function chooseRemoteSessionPreset(runTarget: string, presetId: str
 // updateScreenPreset は、画面だけが読む設定を、この画面が読むプリセットに保存する。Settings の外の操作
 // （ターミナルの［…］のタッチ操作、テーマの切り替え）が使う。
 export function updateScreenPreset(change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return updatePreset(currentScreenPreset().id, change);
+  return updateThisMachinePreset(currentScreenPreset().id, change);
 }

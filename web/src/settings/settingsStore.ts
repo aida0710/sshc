@@ -9,6 +9,7 @@ import {
   type MachineSettings,
   type SettingsDocument,
   type SettingsDocumentStore,
+  type SettingsPart,
   type SettingsPreset,
   type SettingsState,
 } from "./settingsDocumentStore";
@@ -25,9 +26,11 @@ export {
 
 // 画面が描く設定と、このマシンの画面の状態。
 //
-// 画面は、選んでいるリモートセッションのエンジンの設定で描く（テーマ、言語、フォント、ターミナル、プリセット）。
-// 設定の画面で変えたものも、そのエンジンへ書く。どれを選んでいるか（runTarget）と、このブラウザの画面の並び
-// （interface: SFTP のタブ、たたんだワークスペースなど）は、どれを選んでいても、このマシンのエンジンに残す。
+// 設定の画面は、選んでいるリモートセッションのエンジンの設定を出し、変えたものもそのエンジンへ書く（useSettings）。
+// 画面だけが読む設定（テーマ、言語、フォント、ターミナルの表示と操作。screenPreset.ts）は、どれを選んでいても、
+// このマシンのエンジンのものを読む（useThisMachineSettings）。目の前の機器に合わせた設定だからである。どれを選んで
+// いるか（runTarget）と、このブラウザの画面の並び（interface: SFTP のタブ、たたんだワークスペースなど）も、
+// このマシンのエンジンに残す。
 
 // A setting changed on another synced machine arrives with the next sync; a few seconds keeps this browser in
 // step without a request per keystroke.
@@ -96,12 +99,13 @@ function showSettingsOf(runTarget: string | null): void {
   shownListeners.forEach((listener) => listener());
 }
 
-// useSettings は、画面が描く設定（選んでいるリモートセッションのエンジンのもの）。
+// useSettings は、設定の画面が出す設定（選んでいるリモートセッションのエンジンのもの）。
 export function useSettings(): SettingsState {
   return useSyncExternalStore(subscribeShown, () => shownSettings().snapshot());
 }
 
-// useThisMachineSettings は、このマシンのエンジンの設定。このマシンの画面の状態（interfaceState）を読むのに使う。
+// useThisMachineSettings は、このマシンのエンジンの設定。画面だけが読む設定と、このマシンの画面の状態
+// （interfaceState）を読むのに使う。
 export function useThisMachineSettings(): SettingsState {
   return useSyncExternalStore(thisMachineSettings.subscribe, thisMachineSettings.snapshot);
 }
@@ -111,7 +115,7 @@ export function currentSettings(): SettingsDocument | null {
   return shownSettings().snapshot().document;
 }
 
-// currentThisMachineSettings は、このマシンのエンジンの設定。React の外で、このマシンの画面の状態を読むのに使う。
+// currentThisMachineSettings は、React の外で読む useThisMachineSettings である。
 export function currentThisMachineSettings(): SettingsDocument | null {
   return thisMachineSettings.snapshot().document;
 }
@@ -160,14 +164,25 @@ export function useSettingsSync(enabled: boolean, runTarget: string | null = nul
   return readOnce.current;
 }
 
-// updatePreset changes one preset's settings. The preset's id and name are changed with updatePresets.
-export function updatePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
-  return shownSettings().changePart({
+// presetPart は、設定のうち id のプリセットである。
+function presetPart(id: string): SettingsPart<SettingsPreset> {
+  return {
     read: (document) => document.presets.find((preset) => preset.id === id),
     place: (document, preset) => ({ ...document, presets: document.presets.map((candidate) => candidate.id === id ? preset : candidate) }),
     path: `/settings/presets/${encodeURIComponent(id)}`,
     body: (base, preset) => ({ base, preset }),
-  }, change);
+  };
+}
+
+// updatePreset changes one preset's settings. The preset's id and name are changed with updatePresets.
+export function updatePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
+  return shownSettings().changePart(presetPart(id), change);
+}
+
+// updateThisMachinePreset は、このマシンのエンジンのプリセットを1つ変える。Settings の外で、画面だけが読む設定を
+// 変える操作（テーマの切り替え、ターミナルの［…］のタッチ操作）が使う。
+export function updateThisMachinePreset(id: string, change: (preset: SettingsPreset) => SettingsPreset): Promise<void> {
+  return thisMachineSettings.changePart(presetPart(id), change);
 }
 
 // updatePresets replaces the list of presets: adding, renaming, removing or reordering them.
@@ -184,13 +199,21 @@ export function updatePresets(change: (presets: SettingsPreset[]) => SettingsPre
   }, change);
 }
 
+const globalPart: SettingsPart<GlobalSettings> = {
+  read: (document) => document.global,
+  place: (document, settings) => ({ ...document, global: settings }),
+  path: "/settings/global",
+  body: (base, settings) => ({ base, settings }),
+};
+
 export function updateGlobalSettings(change: (settings: GlobalSettings) => GlobalSettings): Promise<void> {
-  return shownSettings().changePart({
-    read: (document) => document.global,
-    place: (document, settings) => ({ ...document, global: settings }),
-    path: "/settings/global",
-    body: (base, settings) => ({ base, settings }),
-  }, change);
+  return shownSettings().changePart(globalPart, change);
+}
+
+// updateThisMachineGlobalSettings は、このマシンのエンジンの全体の設定を変える。画面の言語のように、画面だけが読む
+// 全体の設定を Settings の外で変える操作が使う。
+export function updateThisMachineGlobalSettings(change: (settings: GlobalSettings) => GlobalSettings): Promise<void> {
+  return thisMachineSettings.changePart(globalPart, change);
 }
 
 // updateMachine changes a machine's settings: its name, the preset it uses and its port.
@@ -230,6 +253,12 @@ export function setTransfersStopped(stopped: boolean): Promise<void> {
 // （useThisMachineSettings、currentThisMachineSettings）を渡す。
 export function interfaceState(document: SettingsDocument | null, key: InterfaceStateKey): string {
   return document?.state.interface?.[key] ?? "";
+}
+
+// showRunTargetForTests は、テストで、選んでいるリモートセッション（null はこのマシン）を runTarget にする。アプリでは
+// useSettingsSync が行う。
+export function showRunTargetForTests(runTarget: string | null): void {
+  showSettingsOf(runTarget);
 }
 
 // resetSettingsForTests forgets the documents, for tests that start each case from nothing. The screens are drawn
