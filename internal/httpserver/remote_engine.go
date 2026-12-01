@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/api"
 	"sshc/internal/remoteengine"
 	"sshc/internal/sshclient"
 	"sshc/internal/validate"
@@ -96,7 +97,13 @@ func remoteEngineFailure(err error) (status int, payload problemPayload, known b
 		}, true
 	case errors.As(err, &incompatible):
 		// detail は接続先のバージョンだけである。このマシンのバージョンは画面と CLI が知っている。
-		return http.StatusConflict, problemPayload{Code: "remote_engine_incompatible", Detail: boundedProblemDetail(incompatible.Remote)}, true
+		// 互換の番号は、どちらが古いかを画面が案内するために添える。接続先が名乗った番号は、負なら無いものとして扱う。
+		return http.StatusConflict, problemPayload{
+			Code: "remote_engine_incompatible", Detail: boundedProblemDetail(incompatible.Remote),
+			RunTargetCompatibility: &api.RunTargetCompatibilityPair{
+				ThisMachine: remoteengine.Compatibility, Remote: max(incompatible.RemoteCompatibility, 0),
+			},
+		}, true
 	case errors.Is(err, remoteengine.ErrNotRunning):
 		return http.StatusBadGateway, problemPayload{Code: "remote_engine_not_running"}, true
 	case errors.Is(err, remoteengine.ErrUnproven):

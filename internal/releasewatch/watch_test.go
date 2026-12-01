@@ -187,3 +187,13 @@ func TestANewerReleaseIsToldEvenWhenItsNotesCouldNotBeRead(t *testing.T) {
 		t.Errorf("second check = %+v", second)
 	}
 }
+
+func TestTheCompatibilityOfTheSameReleaseIsKeptWhenALaterCheckCannotReadIt(t *testing.T) {
+	previous := releasecheck.Catalog{Latest: releasecheck.Release{Version: "v1.2.0", RunTargetCompatibility: 6}}
+	if kept := keepWhatWasRead(previous, releasecheck.Catalog{Latest: releasecheck.Release{Version: "v1.2.0"}}); kept.Latest.RunTargetCompatibility != 6 {
+		t.Fatalf("the same release: %+v", kept.Latest)
+	}
+	if kept := keepWhatWasRead(previous, releasecheck.Catalog{Latest: releasecheck.Release{Version: "v1.3.0"}}); kept.Latest.RunTargetCompatibility != 0 {
+		t.Fatalf("another release took the number of the previous one: %+v", kept.Latest)
+	}
+}

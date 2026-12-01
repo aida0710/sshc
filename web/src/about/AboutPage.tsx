@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AboutApi } from "../api/about";
+import { readRunTargetCompatibility, type RunTargetCompatibility } from "../api/runTargetCompatibility";
 import { runTargetTerminalSessionsApi, terminalSessionsApi, type TerminalSessionsApi } from "../api/terminalSessions";
 import type { UpdateApi } from "../api/update";
 import { useEngineApis } from "../shell/engineApis";
@@ -21,10 +22,16 @@ import { UpdateOutput } from "./UpdateOutput";
 import { useUpdateActivity } from "./useUpdateActivity";
 import { useUpdateOutput } from "./useUpdateOutput";
 import { PanelState } from "../ui/PanelState";
+import { compatibilityFacts } from "./compatibilityFacts";
 
-type AboutPageProps = { api?: AboutApi; updates?: UpdateApi; sessions?: Pick<TerminalSessionsApi, "terminalSessions"> };
+type AboutPageProps = {
+  api?: AboutApi;
+  updates?: UpdateApi;
+  sessions?: Pick<TerminalSessionsApi, "terminalSessions">;
+  readCompatibility?: () => Promise<RunTargetCompatibility>;
+};
 
-export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: givenSessions }: AboutPageProps) {
+export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: givenSessions, readCompatibility = readRunTargetCompatibility }: AboutPageProps) {
   const { t, locale } = useLanguage();
   // バージョンと更新は、選んでいる sshc エンジン（リモートセッション）のもの。更新で終わるセッションも、そのエンジンのもの。
   const engine = useEngineApis();
@@ -34,6 +41,10 @@ export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: give
   const sessions = givenSessions ?? engineSessions;
   const aboutLoad = useLoad(useCallback(() => api.about(), [api]));
   const about = aboutLoad.state === "loaded" ? aboutLoad.value : null;
+  // 互換の番号は、どのリモートセッションを選んでいても、このマシンのエンジンが答える（つながっている接続先の番号は
+  // このマシンと同じ）。最新のリリースの番号は更新の確認で読み直されるので、確認のあとに読み直す。
+  const compatibilityLoad = useLoad(readCompatibility);
+  const compatibility = compatibilityLoad.state === "loaded" ? compatibilityLoad.value : null;
   const [checking, setChecking] = useState(false);
   // A stored result may be days old; only a successful check on this page
   // can establish whether a newer version exists.
@@ -59,6 +70,7 @@ export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: give
       setCheckedOnThisPage(!checked.checkError);
       setCheckFailure(checked.checkError ?? "");
       activity.record(checkResultActivity(checked));
+      compatibilityLoad.retry();
     } catch {
       activity.record(checkRequestFailedActivity);
     } finally {
@@ -89,6 +101,7 @@ export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: give
   const updateFacts: Fact[] = [];
   if (status?.latest !== undefined) updateFacts.push({ label: t("about.latest"), value: status.latest });
   if (status?.publishedAt !== undefined) updateFacts.push({ label: t("about.publishedAt"), value: formatDateTime(status.publishedAt, locale) });
+  updateFacts.push(...compatibilityFacts({ t, compatibility, latestVersion: status?.available ? status.latest : undefined }));
   updateFacts.push({ label: t("about.checkedAt"), value: status?.checkedAt === undefined ? t("about.notChecked") : formatDateTime(status.checkedAt, locale) });
 
   return (
@@ -105,7 +118,7 @@ export function AboutPage({ api: givenApi, updates: givenUpdates, sessions: give
           {reason === undefined ? null : <p>{t(updateMessage(reason))}</p>}
           <div className="flex flex-wrap items-baseline gap-4">
             <Button busy={checking} busyLabel={t("busy.checking")} onClick={() => { void checkUpdate(); }}>{t("about.check")}</Button>
-            {status === null ? null : <UpdateControls status={status} api={updates} sessions={sessions} onStart={(job) => setStatus({ ...status, canUpdate: false, job })} />}
+            {status === null ? null : <UpdateControls status={status} api={updates} sessions={sessions} runTarget={givenUpdates === undefined ? engine.runTarget : null} onStart={(job) => setStatus({ ...status, canUpdate: false, job })} />}
             {status === null ? null : <ReleasePageLink status={status} />}
             {/* The sidebar's progress dialog stays closed here, so its reload button is offered on the page. */}
             {status?.job?.state === "restarting" ? <Button onClick={() => window.location.reload()}>{t("update.reload")}</Button> : null}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/coder/websocket"
 
 	"sshc/internal/handoff"
+	"sshc/internal/releasecheck"
 	"sshc/internal/testwait"
 )
 
@@ -954,5 +956,20 @@ func TestTheRemoteEnginesVaultAndSessionCodesAreReplacedWhateverTheStatus(t *tes
 	answer.Store(remoteRefusalAnswer{http.StatusNotFound, "terminal_session_not_found"})
 	if status, body, _ := forward(t, manager, http.MethodGet, ""); status != http.StatusNotFound || !strings.Contains(body, "terminal_session_not_found") {
 		t.Errorf("another refusal = %d %s, want it passed through", status, body)
+	}
+}
+
+// 更新の確認は、更新先のタグのこのファイルから互換の番号を読む（releasecheck.RunTargetCompatibilitySource）。
+// ファイルの場所か宣言の形を変えると、古い sshc が新しいリリースの番号を読めなくなる。
+func TestTheSourceDeclaresTheCompatibilityWhereAnUpdateConfirmationReadsIt(t *testing.T) {
+	if !strings.HasSuffix(releasecheck.RunTargetCompatibilitySource, "/internal/remoteengine/remote_engine.go") {
+		t.Fatalf("the confirmation reads %s, which is not this package's remote_engine.go", releasecheck.RunTargetCompatibilitySource)
+	}
+	source, err := os.ReadFile("remote_engine.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if compatibility, ok := releasecheck.ParseRunTargetCompatibility(source); !ok || compatibility != Compatibility {
+		t.Fatalf("the confirmation reads %d (found %v) from remote_engine.go, want %d", compatibility, ok, Compatibility)
 	}
 }

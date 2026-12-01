@@ -37,6 +37,8 @@ type Release struct {
 	PageURL     string
 	PublishedAt time.Time
 	Body        string
+	// RunTargetCompatibility は、このリリースのリモートセッションの互換の番号である。0 は分からないことを表す。
+	RunTargetCompatibility int
 }
 
 // Checker は、最新リリースが何かを GitHub に尋ねる。
@@ -45,7 +47,9 @@ type Checker struct {
 	API string
 	// Page は、API が断ったときに最新の版を尋ねるページである。空なら尋ねない。
 	Page string
-	HTTP *http.Client
+	// Source は、タグのソースから互換の番号を読む場所（RunTargetCompatibilitySource の形）である。空なら読まない。
+	Source string
+	HTTP   *http.Client
 }
 
 type githubRelease struct {
@@ -140,6 +144,13 @@ func Newer(current, candidate string) bool {
 		return true
 	}
 	return semver.Compare(candidateVersion, currentVersion) > 0
+}
+
+// SameVersion は、a と b が同じバージョンかを報告する。どちらかが SemVer でなければ（"dev" など）同じとはしない。
+func SameVersion(a, b string) bool {
+	left, leftOK := semanticVersion(a)
+	right, rightOK := semanticVersion(b)
+	return leftOK && rightOK && semver.Compare(left, right) == 0
 }
 
 // StableTag は、GitHub Releaseとinstallerへ渡してよい正規の安定バージョンのtagを返す。

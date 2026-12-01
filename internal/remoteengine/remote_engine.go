@@ -34,11 +34,19 @@ var (
 // SFTP まで）。画面はそれらの答えを自分の版の形で確かめるので、4 までの相手の答えが通るとは限らない。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
+//
+// 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
+// （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
 const Compatibility = 5
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。
-type IncompatibleEngineError struct{ Local, Remote string }
+// RemoteCompatibility は接続先の互換の番号で、番号を書かない古い sshc では 0 である。このマシンの番号
+// （Compatibility）より大きければ、古いのはこのマシンである。
+type IncompatibleEngineError struct {
+	Local, Remote       string
+	RemoteCompatibility int
+}
 
 func (e *IncompatibleEngineError) Error() string {
 	return fmt.Sprintf("the remote engine runs sshc %s, which is not compatible with this engine's sshc %s", e.Remote, e.Local)
@@ -179,7 +187,7 @@ func (e *remoteEngine) attach(ctx context.Context) (*remoteSession, error) {
 		return nil, err
 	}
 	if identity.compatibility != Compatibility {
-		return nil, &IncompatibleEngineError{Local: e.localVersion, Remote: identity.version}
+		return nil, &IncompatibleEngineError{Local: e.localVersion, Remote: identity.version, RemoteCompatibility: identity.compatibility}
 	}
 	session := &remoteSession{engineIdentity: identity, transport: newSessionTransport(e.link, identity)}
 	if err := e.openSession(ctx, session); err != nil {

@@ -6,6 +6,8 @@ import { formatTimeOfDay } from "../ui/format";
 import { Icon, type IconName } from "../ui/icons";
 import { Button } from "../ui/surface";
 import { RunTargetEngineUpdate } from "./RunTargetEngineUpdate";
+import { RunTargetThisMachineUpdate } from "./RunTargetThisMachineUpdate";
+import { compatibilitySidesOf, isThisMachineOlder } from "./runTargetCompatibility";
 import { RemoteEngineStartCommands } from "./RemoteEngineStartCommands";
 import { RunTargetRefusalDetails } from "./RunTargetRefusalDetails";
 import { RunTargetVaultUnlock } from "./RunTargetVaultUnlock";
@@ -31,6 +33,7 @@ export function RunTargetRefusalPanel({
   onUnlocked,
   onOpenVault,
   onOpenEngineInfo,
+  onOpenThisMachineUpdate,
 }: {
   alias: string;
   refusal: ApiError;
@@ -46,6 +49,9 @@ export function RunTargetRefusalPanel({
   // onOpenVault は、その sshc エンジンの Vault の画面を開く。
   onOpenVault: () => void;
   onOpenEngineInfo: () => void;
+  // onOpenThisMachineUpdate は、このマシンに戻して、このマシンの sshc の更新の画面を開く。古いのがこのマシンの
+  // ときに出す。
+  onOpenThisMachineUpdate: () => void;
 }) {
   const { t, locale } = useLanguage();
   const headingId = useId();
@@ -53,6 +59,7 @@ export function RunTargetRefusalPanel({
   const [reconnecting, setReconnecting] = useState(false);
   const [detailsShown, setDetailsShown] = useState(false);
   const { heading, reason } = runTargetRefusalText(t, refusal, alias);
+  const sides = compatibilitySidesOf(refusal);
 
   async function reconnect() {
     setReconnecting(true);
@@ -70,8 +77,12 @@ export function RunTargetRefusalPanel({
       actions = <RunTargetVaultUnlock alias={alias} api={api} onUnlocked={onUnlocked} onOpenVault={onOpenVault}>{useThisMachine}</RunTargetVaultUnlock>;
       break;
     case "remote_engine_incompatible":
-      actions = (
-        <RunTargetEngineUpdate alias={alias} api={api} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} vaultRevision={vaultRevision} onUpdated={() => void onReconnect()}>
+      actions = sides !== null && isThisMachineOlder(sides) ? (
+        <RunTargetThisMachineUpdate alias={alias} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} onOpenThisMachineUpdate={onOpenThisMachineUpdate}>
+          {useThisMachine}
+        </RunTargetThisMachineUpdate>
+      ) : (
+        <RunTargetEngineUpdate alias={alias} api={api} remoteVersion={refusal.problem?.detail ?? ""} localVersion={localVersion} sides={sides} vaultRevision={vaultRevision} onUpdated={() => void onReconnect()}>
           {useThisMachine}
         </RunTargetEngineUpdate>
       );

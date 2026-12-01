@@ -4,6 +4,7 @@ import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal
 
 const localVersion = "v0.53.0";
 const remoteVersion = "v0.51.0";
+const newerRemoteVersion = "v0.60.0";
 const incompatibleHeading = "The sshc on bastion does not work with this machine’s";
 const vaultPassword = "bastion vault password";
 const sessionsPath = "/api/v1/engines/bastion/terminal/sessions";
@@ -21,7 +22,10 @@ const updateOutput = [
 // password unlocks, or an engine that cannot be reached, or whose host SSH
 // cannot connect to, until the test says it can. An engine fixed from the start (compatibleVersion)
 // refuses from when the test says it does.
-type Refusal = "version" | "unreachable" | "connectFailed" | "locked";
+type Refusal = "version" | "newerVersion" | "unreachable" | "connectFailed" | "locked";
+
+// thisMachineCompatibility は、このマシンのリモートセッションの互換の番号として答える値。
+const thisMachineCompatibility = 5;
 
 async function stubRunTarget(page: Page, { added = true, refusal = "version", compatibleVersion, sessions = [], recentConnections = [] }: { added?: boolean; refusal?: Refusal; compatibleVersion?: string; sessions?: unknown[]; recentConnections?: unknown[] } = {}) {
   let fixed = compatibleVersion !== undefined;
@@ -40,6 +44,10 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
   let screenPreset: string | undefined;
   const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
+  // このマシンは最新のリリースで、更新した bastion はこのマシンと同じ番号になる。
+  await page.route("**/api/v1/run-target-compatibility", async (route) => {
+    await route.fulfill({ json: { current: thisMachineCompatibility, latest: { version: localVersion, compatibility: thisMachineCompatibility } } });
+  });
   await page.route("**/api/v1/engines", async (route) => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ alias: "bastion" });
@@ -198,8 +206,12 @@ function actionLog({ done, from, output }: { done: boolean; from: number; output
 
 function refusalResponse(refusal: Refusal) {
   switch (refusal) {
+    // bastion の sshc のほうが古い。
     case "version":
-      return { status: 409, contentType: "application/problem+json", json: { code: "remote_engine_incompatible", message: "request rejected", detail: remoteVersion } };
+      return { status: 409, contentType: "application/problem+json", json: { code: "remote_engine_incompatible", message: "request rejected", detail: remoteVersion, runTargetCompatibility: { thisMachine: thisMachineCompatibility, remote: thisMachineCompatibility - 1 } } };
+    // このマシンの sshc のほうが古い。
+    case "newerVersion":
+      return { status: 409, contentType: "application/problem+json", json: { code: "remote_engine_incompatible", message: "request rejected", detail: newerRemoteVersion, runTargetCompatibility: { thisMachine: thisMachineCompatibility, remote: thisMachineCompatibility + 1 } } };
     case "locked":
       return { status: 423, contentType: "application/problem+json", json: { code: "remote_engine_vault_locked", message: "request rejected" } };
     case "unreachable":
@@ -287,6 +299,10 @@ test("updates an incompatible engine from the terminal area and recovers", async
   await expect(panel.getByText(localVersion, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("alert")).toHaveCount(0);
+  // どちらが古いかと、更新で bastion の番号がどう変わるかを言う。
+  await expect(panel).toContainText("The sshc on bastion is the older one");
+  await expect(panel).toContainText("Remote session compatibility: 4 → 5");
+  await expect(panel).toContainText("bastion can be used as a remote session");
   await screenshotInJapanese(page, "run-target-incompatible");
 
   const update = panel.getByRole("button", { name: "Update bastion", exact: true });
@@ -303,6 +319,25 @@ test("updates an incompatible engine from the terminal area and recovers", async
   await expect(panel).toBeHidden();
   expect(remote.actions).toEqual([{ action: "update" }]);
   await expect(page.getByRole("list", { name: "Workspaces", exact: true }).getByRole("button", { name: /^Main/ }).first()).toBeVisible();
+});
+
+test("sends the person to this machine's update when this machine's sshc is the older one", async ({ page, installation }) => {
+  const remote = await stubRunTarget(page, { refusal: "newerVersion" });
+  await openApplication(page, installation);
+  await openSection(page, "Terminal");
+  await chooseBastion(page);
+  const panel = page.getByRole("region", { name: "This machine’s sshc is too old to work with bastion", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(newerRemoteVersion, { exact: true })).toBeVisible();
+  await expect(panel).toContainText("Updating sshc on bastion does not help");
+  // 接続先を更新しても使えるようにならないので、接続先の更新は出さない。
+  await expect(panel.getByRole("button", { name: "Update bastion", exact: true })).toHaveCount(0);
+  await screenshotInJapanese(page, "run-target-this-machine-older");
+
+  await panel.getByRole("button", { name: "Check this machine’s update", exact: true }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole("button", { name: /^Choose the remote session engine \(now: localhost/ }).first()).toBeVisible();
+  expect(remote.actions).toEqual([]);
 });
 
 // Switching the language leaves the terminal screen, which would stop following

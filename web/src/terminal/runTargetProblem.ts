@@ -1,6 +1,7 @@
 import { ApiError, failureCode } from "../api/client";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { compatibilitySidesOf, isThisMachineOlder, type CompatibilitySides } from "./runTargetCompatibility";
 import { terminalProblemKey } from "./sessions";
 
 // RunTargetFailure は、リモートセッションの sshc エンジンについての失敗。message は理由の1文（接続名を含む）で、
@@ -66,7 +67,7 @@ export function runTargetRefusalText(t: Translate, error: ApiError, alias: strin
     case "remote_engine_vault_locked":
       return { heading: t("runTarget.lockedHeading", { alias }), reason: t("runTarget.lockedReason", { alias }) };
     case "remote_engine_incompatible":
-      return { heading: t("runTarget.incompatibleHeading", { alias }), reason: t("runTarget.incompatibleReason", { alias }) };
+      return incompatibleRefusalText(t, compatibilitySidesOf(error), alias);
     case "remote_engine_unreachable":
     case "remote_engine_refused":
       return { heading: unavailable, reason: t(terminalProblemKey(error.code)) };
@@ -80,6 +81,16 @@ export function runTargetRefusalText(t: Translate, error: ApiError, alias: strin
     default:
       return { heading: unavailable, reason: runTargetProblemText(t, error, alias) };
   }
+}
+
+// incompatibleRefusalText は、互換でない sshc について、古いのがどちらかと、どちらを更新すればよいかを言う。
+// 番号が分からないとき（sides が null）は、どちらが古いとも言わない。
+function incompatibleRefusalText(t: Translate, sides: CompatibilitySides | null, alias: string): { heading: string; reason: string } {
+  if (isThisMachineOlder(sides)) {
+    return { heading: t("runTarget.thisMachineOlderHeading", { alias }), reason: t("runTarget.thisMachineOlderReason", { alias }) };
+  }
+  const reason = sides === null ? "runTarget.incompatibleReason" : "runTarget.remoteOlderReason";
+  return { heading: t("runTarget.incompatibleHeading", { alias }), reason: t(reason, { alias }) };
 }
 
 // runTargetRefusalCause は、一覧の行に、接続できない理由を1文で添える。どうすればよいか（打つコマンドなど）は

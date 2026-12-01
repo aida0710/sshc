@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, openApplication, test } from "./support/environment";
+import { changeDisplayLanguage, expect, openApplication, test } from "./support/environment";
 
 test("opens About from the menu and version link, checks for updates on opening and reads plain release notes", async ({ page, installation }) => {
   const current = "v1.0.0";
@@ -17,6 +17,10 @@ test("opens About from the menu and version link, checks for updates on opening 
     version: current, revision: "abcdef0123456789abcdef0123456789abcdef0123", goVersion: "go1.26.9", os: "linux", arch: "amd64", manager: "unknown", executable: "/fixture/sshc",
   } }));
   await page.route("**/api/v1/update", (route) => route.fulfill({ json: status() }));
+  // 新しい v1.2.0 は、リモートセッションの互換の番号が 5 から 6 に変わる。
+  await page.route("**/api/v1/run-target-compatibility", (route) => route.fulfill({ json: {
+    current: 5, ...(checked() ? { latest: { version: "v1.2.0", compatibility: 6 } } : {}),
+  } }));
   await page.route("**/api/v1/update/check", async (route) => {
     expect(route.request().method()).toBe("POST");
     checks += 1;
@@ -34,6 +38,9 @@ test("opens About from the menu and version link, checks for updates on opening 
   await expect(progress.getByRole("listitem")).toHaveText([/Checking GitHub for the latest release…/, /The latest release on GitHub is v1\.2\.0\./]);
   await expect(progress.locator("time").first()).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
   expect(checks).toBe(1);
+  // 更新の欄は、使っている sshc の互換の番号に、新しいバージョンの番号を添える。
+  const updateFacts = about.getByRole("region", { name: "Updates", exact: true }).locator("dl");
+  await expect(updateFacts.locator("div").filter({ hasText: "Remote session compatibility" }).locator("dd")).toHaveText("5 (v1.2.0: 6)");
   await expect(about.getByText("Stored release notes")).toHaveCount(0);
   await expect(about.locator("details").first()).toHaveAttribute("open", "");
   await expect(about.getByText("# Notes", { exact: false })).toContainText("<script>window.aboutInjected = true</script>");
@@ -52,4 +59,12 @@ test("opens About from the menu and version link, checks for updates on opening 
   await page.getByRole("link", { name: "Open About sshc" }).click();
   await expect(about).toBeVisible();
   await expect.poll(() => checks).toBe(3);
+  // 画面を撮るのは最後にする。表示言語を変えるとこのページが開き直され、更新の確認の回数が増えるため。
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await changeDisplayLanguage(page, "ja");
+    await expect(about.getByText("5（v1.2.0は6）")).toBeVisible();
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/about-compatibility.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/about-compatibility-mobile.png`, fullPage: true });
+  }
 });

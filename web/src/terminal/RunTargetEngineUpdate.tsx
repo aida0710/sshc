@@ -7,6 +7,9 @@ import { Button, Notice } from "../ui/surface";
 import { useElapsedSeconds } from "../ui/useElapsedSeconds";
 import { RunTargetProblemNotice } from "./RunTargetProblemNotice";
 import { useEngineInfo } from "./useEngineInfo";
+import { RunTargetCompatibilityChange } from "./RunTargetCompatibilityChange";
+import type { CompatibilitySides } from "./runTargetCompatibility";
+import { VersionCard } from "./RunTargetVersionCard";
 import { hintText } from "../ui/form";
 
 // RunTargetEngineUpdate shows the two sshc versions that do not work together
@@ -19,6 +22,7 @@ export function RunTargetEngineUpdate({
   api,
   remoteVersion,
   localVersion,
+  sides,
   vaultRevision,
   onUpdated,
   children,
@@ -28,6 +32,8 @@ export function RunTargetEngineUpdate({
   // remoteVersion is the version the engine was refused with.
   remoteVersion: string;
   localVersion: string;
+  // sides は、このマシンと接続先の互換の番号。分からなければ null。
+  sides: CompatibilitySides | null;
   vaultRevision: number;
   // onUpdated reads the session list again once the host's sshc has ended
   // and succeeded.
@@ -46,9 +52,9 @@ export function RunTargetEngineUpdate({
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <VersionCard label={alias} version={remoteVersion} differs />
+        <VersionCard label={alias} version={remoteVersion} compatibility={sides?.remote} differs />
         <span aria-hidden="true" className="text-ink-faint">→</span>
-        <VersionCard label={t("runTarget.thisMachineNote")} version={localVersion} differs={false} />
+        <VersionCard label={t("runTarget.thisMachineNote")} version={localVersion} compatibility={sides?.thisMachine} differs={false} />
       </div>
       {updating ? (
         <p role="status" className="flex items-center gap-2 text-xs text-ink-muted">
@@ -67,16 +73,10 @@ export function RunTargetEngineUpdate({
         </Button>
         {children}
       </div>
-      <p className={hintText}>{t("runTarget.updateConsequence", { alias })}</p>
-    </div>
-  );
-}
-
-function VersionCard({ label, version, differs }: { label: string; version: string; differs: boolean }) {
-  return (
-    <div className="min-w-0 rounded-md border border-line px-3 py-2">
-      <p className="truncate text-xs text-ink-muted">{label}</p>
-      <p className={`truncate font-mono text-sm ${differs ? "text-danger" : "text-ink"}`}>{version}</p>
+      <div className={hintText}>
+        <p>{t("runTarget.updateConsequence", { alias })}</p>
+        <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias, sides }} />
+      </div>
     </div>
   );
 }

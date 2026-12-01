@@ -46,7 +46,7 @@ func New(parent context.Context, fetch Fetch) *Watcher {
 // NewForVersion watches the project's GitHub releases for an engine of this version. The client has no timeout of
 // its own: checkTimeout bounds a whole check, and the list of releases is megabytes on a slow line.
 func NewForVersion(parent context.Context, version string) *Watcher {
-	checker := releasecheck.Checker{API: releasecheck.LatestAPI, Page: releasecheck.LatestPage}
+	checker := releasecheck.Checker{API: releasecheck.LatestAPI, Page: releasecheck.LatestPage, Source: releasecheck.RunTargetCompatibilitySource}
 	return New(parent, func(ctx context.Context) (releasecheck.Catalog, error) { return checker.Catalog(ctx, version) })
 }
 
@@ -116,15 +116,23 @@ func (w *Watcher) fetchCatalog(pending *releaseCheck) {
 	close(pending.done)
 }
 
-// keepWhatWasRead keeps what an earlier check read and this one could not: its notes, and the date of the same release
-// when this check learned only the version.
+// keepWhatWasRead は、前の確認が読めて今回は読めなかったものを残す。リリースノートと、同じリリースの公開日と
+// リモートセッションの互換の番号である。
 func keepWhatWasRead(previous, next releasecheck.Catalog) releasecheck.Catalog {
 	if next.Releases == nil {
 		next.Releases = previous.Releases
 	}
-	if next.Latest.Version == previous.Latest.Version && next.Latest.PublishedAt.IsZero() {
+	if next.Latest.Version != previous.Latest.Version {
+		return next
+	}
+	compatibility := next.Latest.RunTargetCompatibility
+	if next.Latest.PublishedAt.IsZero() {
 		next.Latest = previous.Latest
 	}
+	if compatibility == 0 {
+		compatibility = previous.Latest.RunTargetCompatibility
+	}
+	next.Latest.RunTargetCompatibility = compatibility
 	return next
 }
 

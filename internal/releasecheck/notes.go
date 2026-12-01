@@ -46,6 +46,11 @@ func (c Checker) Catalog(ctx context.Context, current string) (Catalog, error) {
 	if err != nil {
 		return Catalog{}, err
 	}
+	// 更新の確認に出す番号で、読めなくても確認は成功である。今の版が最新そのものなら、番号は今のエンジンが
+	// 知っている。今の版が最新より新しいとき（リリース前のビルド）も、接続先の sshc update は最新を入れるので読む。
+	if !SameVersion(current, latest.Version) {
+		latest.RunTargetCompatibility, _ = c.RunTargetCompatibility(ctx, latest.Version)
+	}
 	// 新しいリリースがあると分かれば、本文を読めなくても確認は成功である。一覧は大きく、API の回数も使うので、
 	// 読めないことがある。Releases が nil のときは読めなかったことを表す。
 	releases, err := c.notes(ctx, current, latest.Version)
