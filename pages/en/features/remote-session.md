@@ -51,6 +51,8 @@ The keyboard switches too. By default Alt+Shift+PageDown / Alt+Shift+PageUp go t
 
 While a remote session is chosen, every screen has a frame around the whole window and a tag with the connection name at the top edge. They go away when you switch back to localhost. In the Android app, the frame's corners follow the rounded corners of the screen, so the frame is not cut off there.
 
+If you do not want the frame, choose **Tag** (the tag alone) or **None** under **Shown during a remote session**, below the list of remote sessions. The **Remote session** button at the bottom of the sidebar names the connection whichever you choose. The choice belongs to the client and is not synced to your other machines.
+
 The colour of the frame and its tag is the first of these:
 
 1. The connection's colour: the **Colour** under **Display & terminal** of that connection in the client's Connections. **Open connection settings** in the "…" of its row in **Remote session** opens it too. While a remote session is chosen, this switches back to localhost first, because Connections then shows the remote engine's connections
