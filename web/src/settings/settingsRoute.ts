@@ -3,8 +3,6 @@ import type { IconName } from "../ui/icons";
 import type { SettingsLibrary } from "./settingsStore";
 
 export const settingsPages = [
-  "General",
-  "Machines",
   "Appearance",
   "Terminal",
   "Shortcuts",
@@ -13,6 +11,8 @@ export const settingsPages = [
   "Sessions",
   "SFTP",
   "Vault",
+  "General",
+  "Machines",
   "Connections",
 ] as const;
 
@@ -115,23 +115,62 @@ export const settingsPageMeta: Record<
   },
 };
 
+// SettingsTab は、設定の画面のいちばん上で選ぶ、誰の設定か。preset は画面の設定（このマシンのプリセット）、
+// thisMachine はこのマシンの sshc エンジンの設定、remote は選んでいるリモートセッションのエンジンの設定。
+// remote は、リモートセッションを選んでいるあいだだけある。
+export type SettingsTab = "preset" | "thisMachine" | "remote";
+
+// SettingsLocation は、URL が指す設定のページ。ofThisMachine は、リモートセッションを選んでいるあいだに、
+// このマシンのエンジンのページを開くための印（/settings/this-machine/...）。
+export type SettingsLocation = { page: SettingsPage; ofThisMachine: boolean };
+
+const thisMachinePrefix = "/settings/this-machine/";
+
+// settingsTabOf は、ページが入るタブ。remoteShown は、リモートセッションを選んでいるか。
+export function settingsTabOf({ page, ofThisMachine }: SettingsLocation, remoteShown: boolean): SettingsTab {
+  if (settingsPageMeta[page].group === "screen") return "preset";
+  return remoteShown && !ofThisMachine ? "remote" : "thisMachine";
+}
+
+// settingsTabPages は、タブに入るページ。セッションへの操作は、画面が今相手にしているエンジンのタブにだけ置く。
+export function settingsTabPages(tab: SettingsTab, remoteShown: boolean): SettingsPage[] {
+  return settingsPages.filter((page) => {
+    const group = settingsPageMeta[page].group;
+    if (tab === "preset") return group === "screen";
+    if (group === "actions") return tab === "remote" || !remoteShown;
+    return group !== "screen";
+  });
+}
+
 // settingsLibraryOf は、ページがどのエンジンの設定を読み書きするか。
-export function settingsLibraryOf(page: SettingsPage): SettingsLibrary {
-  return settingsPageMeta[page].group === "screen" ? "thisMachine" : "shownEngine";
+export function settingsLibraryOf({ page, ofThisMachine }: SettingsLocation): SettingsLibrary {
+  return ofThisMachine || settingsPageMeta[page].group === "screen" ? "thisMachine" : "shownEngine";
 }
 
-export function settingsPagePath(page: SettingsPage): string {
-  return settingsPageMeta[page].path;
+export function settingsPagePath(page: SettingsPage, ofThisMachine = false): string {
+  const path = settingsPageMeta[page].path;
+  return ofThisMachine ? `${thisMachinePrefix}${path.slice("/settings/".length)}` : path;
 }
 
-export function parseSettingsPage(pathname: string): SettingsPage | null {
-  return settingsPages.find((page) => {
-    const path = settingsPagePath(page);
-    return pathname === path || pathname === `${path}/`;
-  }) ?? null;
+// settingsTabPagePath は、タブの中のページの URL。
+export function settingsTabPagePath(page: SettingsPage, tab: SettingsTab, remoteShown: boolean): string {
+  return settingsPagePath(page, tab === "thisMachine" && remoteShown);
+}
+
+export function parseSettingsLocation(pathname: string): SettingsLocation | null {
+  for (const ofThisMachine of [false, true]) {
+    const page = settingsPages.find((candidate) => {
+      const group = settingsPageMeta[candidate].group;
+      if (ofThisMachine && (group === "screen" || group === "actions")) return false;
+      const path = settingsPagePath(candidate, ofThisMachine);
+      return pathname === path || pathname === `${path}/`;
+    });
+    if (page !== undefined) return { page, ofThisMachine };
+  }
+  return null;
 }
 
 export function canonicalSettingsPath(pathname: string): string | null {
-  const page = parseSettingsPage(pathname);
-  return page === null ? null : settingsPagePath(page);
+  const location = parseSettingsLocation(pathname);
+  return location === null ? null : settingsPagePath(location.page, location.ofThisMachine);
 }

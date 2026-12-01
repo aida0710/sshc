@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
-import type { SettingsApi } from "../api/settings";
-import type { PasswordVaultStatus, VaultApi } from "../api/vault";
+import { settingsApi, type SettingsApi } from "../api/settings";
+import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useEngineApis } from "../shell/engineApis";
 import { useTranslate } from "../i18n/context";
 import { SettingsNavigation } from "./SettingsNavigation";
@@ -18,9 +18,10 @@ import { TerminalSettingsSection } from "./TerminalSettingsSection";
 import { TerminalSessionsSettingsSection } from "./TerminalSessionsSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
-import { settingsLibraryOf, settingsPageMeta, type SettingsPage } from "./settingsRoute";
+import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
+import { SettingsTabs } from "./SettingsTabs";
 import { useScreenPreset } from "./screenPreset";
-import { presetInUse, useSettings, useThisMachineSettings } from "./settingsStore";
+import { presetInUse, useSettingsOf, useShownRunTarget, useThisMachineSettings, type SettingsLibrary } from "./settingsStore";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -46,6 +47,8 @@ type SettingsPanelProps = {
   // api は、渡さなければ、選んでいる sshc エンジン（リモートセッション）の背景の画像と Vault の API。
   api?: SettingsPanelApi;
   page?: SettingsPage | "All";
+  // ofThisMachine は、リモートセッションを選んでいるあいだに、このマシンのエンジンのページを開いているか。
+  ofThisMachine?: boolean;
   terminalSessions?: SessionSettingsState;
   // onNavigatePage moves to another settings page from the list beside the card.
   onNavigatePage?: (path: string) => void;
@@ -55,15 +58,18 @@ type SettingsPanelProps = {
 };
 
 // 設定の画面は、独立した節の並び。どの節で変えたものも、下の帯の［保存］まで1つの下書き
-// （SettingsDraftProvider）で待つ。下書きは、開いているページの設定を持つエンジンのもの: 画面の設定のページは
-// このマシン、ほかのページは選んでいるエンジン。エンジンが変わるページへ移るときは、下書きを作り直す。
+// （SettingsDraftProvider）で待つ。下書きは、開いているページの設定を持つエンジンのもの: プリセットとこのマシンの
+// タブのページはこのマシン、リモートセッションのタブのページはそのエンジン。エンジンが変わるページへ移るときは、
+// 下書きを作り直す。
 export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, ...props }: SettingsPanelProps) {
-  const library = props.page === undefined || props.page === "All" ? "shownEngine" : settingsLibraryOf(props.page);
+  const library: SettingsLibrary = props.page === undefined || props.page === "All"
+    ? "shownEngine"
+    : settingsLibraryOf({ page: props.page, ofThisMachine: props.ofThisMachine === true });
   // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   return (
     <SettingsDraftProvider key={library} library={library} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
-      <SettingsPages {...props} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
+      <SettingsPages {...props} library={library} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
     </SettingsDraftProvider>
   );
 }
@@ -101,6 +107,8 @@ function savesOnEnter(field: EventTarget): boolean {
 function SettingsPages({
   api: givenApi,
   page = "All",
+  ofThisMachine = false,
+  library,
   terminalSessions,
   onVaultChanged,
   passwordless: givenPasswordless,
@@ -108,19 +116,30 @@ function SettingsPages({
   chosenPreset,
   onChoosePreset,
 }: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation"> & {
+  library: SettingsLibrary;
   chosenPreset: string | null;
   onChoosePreset: (id: string) => void;
 }) {
   const t = useTranslate();
   const engine = useEngineApis();
-  const api = useMemo<SettingsPanelApi>(() => givenApi ?? { ...engine.settings, ...engine.secrets }, [givenApi, engine]);
-  const passwordless = useVaultPasswordless(api, givenPasswordless);
+  const all = page === "All";
+  const remoteShown = useShownRunTarget() !== null;
+  // ofRemote は、リモートセッションのエンジンのページを開いているか。それ以外は、このマシンのエンジンを相手にする。
+  const ofRemote = remoteShown && library === "shownEngine";
+  const api = useMemo<SettingsPanelApi>(
+    () => givenApi ?? (ofRemote || !remoteShown ? { ...engine.settings, ...engine.secrets } : { ...settingsApi, ...vaultApi }),
+    [givenApi, engine, ofRemote, remoteShown],
+  );
+  // App が持つ Vault の状態は、画面が相手にしているエンジンのもの。ほかのエンジンのページでは、その Vault に尋ねる。
+  const passwordless = useVaultPasswordless(api, remoteShown && !ofRemote ? undefined : givenPasswordless);
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
   const editingPreset = useEditingPreset(chosenPreset, draft.dirty);
-  // sshc エンジンの設定のページは、選んでいるエンジンが使うプリセットに置いた値を編集する。
-  const enginePreset = presetInUse(useSettings().document).id;
-  const all = page === "All";
+  // sshc エンジンの設定のページは、そのエンジンが使うプリセットに置いた値を編集する。
+  const enginePreset = presetInUse(useSettingsOf(library).document).id;
+  const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
+  // 見出しの横のタグは、タブが言うマシンと同じ名前で範囲を言う。
+  const pageScope = all ? undefined : settingsPageMeta[page].scope === "engine" && !ofRemote ? "thisMachine" : settingsPageMeta[page].scope;
   const shows = (candidate: SettingsPage) => all || page === candidate;
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
@@ -142,22 +161,24 @@ function SettingsPages({
     <div className="contents" onKeyDown={saveOnEnter}>
     <PageBoard
       saveBar
-      aside={onNavigatePage === undefined ? null : (
-        <SettingsNavigation current={all ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
+      aside={onNavigatePage === undefined || tab === null ? null : (
+        <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
       )}
       className={mobileTouchTargets}
     >
+      {/* スマホではページの一覧が出ないので、誰の設定かを選ぶ帯をページの上に置く。 */}
+      {compact && onNavigatePage !== undefined ? <div className="mb-3"><SettingsTabs current={tab} onNavigate={onNavigatePage} /></div> : null}
       <PageHeader
         title={t(pageTitle)}
-        meta={all ? undefined : (
+        meta={pageScope === undefined ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
-            <SettingScopeTag scope={settingsPageMeta[page].scope} presetId={editingPreset} />
+            <SettingScopeTag scope={pageScope} presetId={editingPreset} />
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
       {presetPickerOnPage ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
-      {shows("General") ? <GeneralSettingsSection showHeading={all} /> : null}
+      {shows("General") ? <GeneralSettingsSection showHeading={all} ofRemote={ofRemote} /> : null}
       {shows("Appearance") ? <AppearanceSettingsSection presetId={editingPreset} showHeading={all} /> : null}
       {shows("Terminal") ? <TerminalSettingsSection presetId={editingPreset} showHeading={all} /> : null}
       {shows("Sessions") ? <TerminalSessionsSettingsSection api={api} presetId={enginePreset} showHeading={all} /> : null}
@@ -181,7 +202,7 @@ function SettingsPages({
           </div>
         </SettingsSection>
       ) : null}
-      {shows("Machines") ? <MachinesSettingsSection showHeading={all} /> : null}
+      {shows("Machines") ? <MachinesSettingsSection showHeading={all} library={library} /> : null}
       {terminalSessions !== undefined && shows("Connections") ? <SessionSettingsSection terminalSessions={terminalSessions} showHeading={all} /> : null}
       <SettingsSaveBar />
     </PageBoard>

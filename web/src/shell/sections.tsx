@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { OverviewPanel } from "../overview/OverviewPanel";
 import type { Section } from "../routing/sectionRoute";
-import { parseSettingsPage } from "../settings/settingsRoute";
+import { parseSettingsLocation } from "../settings/settingsRoute";
 import type { SFTPTarget } from "../sftp/SFTPPanel";
 import { sessionSlotsLeft } from "../terminal/sessions";
 import { PageBoard } from "../ui/PageBoard";
@@ -169,7 +169,7 @@ export function SectionView(props: SectionViewProps) {
     // The Menu keeps its own margins: 8px around its card on a wide screen, as in the design.
     return (
       <div className={pageScroller}>
-        <MenuPanel columns={menuColumns} onNavigate={props.navigation.onNavigateLocation} onOpenSearch={props.navigation.onOpenSearch} />
+        <MenuPanel columns={menuColumns(props.shell.runTarget !== null)} onNavigate={props.navigation.onNavigateLocation} onOpenSearch={props.navigation.onOpenSearch} />
       </div>
     );
   }
@@ -276,7 +276,8 @@ function SectionPage({
     return (
       <SettingsPanel
         key={shell.runTarget ?? ""}
-        page={parseSettingsPage(navigation.location.pathname) ?? "General"}
+        page={parseSettingsLocation(navigation.location.pathname)?.page ?? "General"}
+        ofThisMachine={parseSettingsLocation(navigation.location.pathname)?.ofThisMachine === true}
         terminalSessions={terminalSessions}
         // このマシンの Vault の状態は App が持つ。リモートセッションの Vault は、設定の画面がその Vault に尋ねる。
         {...(shell.runTarget === null ? { onVaultChanged, passwordless } : {})}

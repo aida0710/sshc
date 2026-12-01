@@ -1,6 +1,6 @@
 import type { MessageKey } from "../i18n/messages";
 import { sectionPath, type Section } from "../routing/sectionRoute";
-import { settingsPageMeta, settingsPages, type SettingsGroup, type SettingsPage } from "../settings/settingsRoute";
+import { settingsPageMeta, settingsTabPagePath, settingsTabPages, type SettingsPage, type SettingsTab } from "../settings/settingsRoute";
 import type { IconName } from "../ui/icons";
 import { sectionIcons, sectionLabels } from "./sectionPresentation";
 
@@ -15,8 +15,8 @@ export type MenuItem = {
 
 export type MenuGroup = {
   label: MessageKey;
-  // settingsGroup は、Settings のページのまとまりにだけ付く。Menu は、見出しにそのグループの名前を足す。
-  settingsGroup?: SettingsGroup;
+  // settingsTab は、Settings のページのまとまりにだけ付く。Menu は、見出しにそのタブの名前を足す。
+  settingsTab?: SettingsTab;
   items: MenuItem[];
 };
 
@@ -61,19 +61,17 @@ const vault: MenuGroup = {
   ],
 };
 
-// Settings のページは、Settings の一覧と同じグループに分けて出す。セッションへの操作（actions）は、その
-// エンジンのグループの最後に置く。
-function settingsGroup(group: SettingsGroup, ...withGroups: SettingsGroup[]): MenuGroup {
-  const groups = [group, ...withGroups];
+// Settings のページは、Settings の画面と同じタブごとに分けて出す。
+function settingsOf(tab: SettingsTab, remoteShown: boolean): MenuGroup {
   return {
     label: "section.settings",
-    settingsGroup: group,
-    items: settingsPages.filter((page) => groups.includes(settingsPageMeta[page].group)).map((page) => ({
-      key: page,
+    settingsTab: tab,
+    items: settingsTabPages(tab, remoteShown).map((page) => ({
+      key: `${tab}/${page}`,
       label: settingsPageMeta[page].label,
       description: settingsDescriptions[page],
       icon: settingsPageMeta[page].icon,
-      href: settingsPageMeta[page].path,
+      href: settingsTabPagePath(page, tab, remoteShown),
     })),
   };
 }
@@ -94,10 +92,12 @@ const others: MenuGroup = {
   items: [sectionItem("License", "menu.licenseDescription"), sectionItem("About", "menu.aboutDescription")],
 };
 
-// menuColumns is the Menu's three columns on a wide screen, as in the design: what is kept in ~/.ssh,
-// the settings, and the tools. Narrower screens show the same groups in this order.
-export const menuColumns: MenuGroup[][] = [
-  [configuration, security, vault],
-  [settingsGroup("shared"), settingsGroup("screen"), settingsGroup("engine", "actions")],
-  [tools, others],
-];
+// menuColumns は、広い画面での Menu の列: ~/.ssh に置くものと道具、画面とこのマシンの設定、リモートセッションの
+// 接続先の設定（選んでいるあいだだけ）とそのほか。狭い画面では、同じまとまりをこの順に出す。
+export function menuColumns(remoteShown: boolean): MenuGroup[][] {
+  return [
+    [configuration, security, vault],
+    [settingsOf("preset", remoteShown), settingsOf("thisMachine", remoteShown)],
+    [...(remoteShown ? [settingsOf("remote", remoteShown)] : []), tools, others],
+  ];
+}

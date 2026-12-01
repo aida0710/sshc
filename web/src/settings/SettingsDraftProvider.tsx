@@ -8,12 +8,11 @@ import { SettingsDraftContext, type DescribeFailure, type DraftPart, type DraftP
 import { changedParts, editGlobal, editMachine, editPreset, noEdits, withEdits, withoutPart, type SettingsEdits, type SettingsPartChange } from "./settingsEdits";
 import { updateGlobalSettings, updateMachine, updatePresetOf, updateThisMachineGlobalSettings, useSettingsOf, type SettingsLibrary } from "./settingsStore";
 
-// savePart は、下書きの1つの宛先を library のエンジンに書く。マシンの設定を変えるページは、選んでいるエンジンの
-// 設定のページだけである。
+// savePart は、下書きの1つの宛先を library のエンジンに書く。
 function savePart(library: SettingsLibrary, part: SettingsPartChange): Promise<void> {
   if (part.kind === "preset") return updatePresetOf(library, part.id, part.change);
   if (part.kind === "global") return library === "thisMachine" ? updateThisMachineGlobalSettings(part.change) : updateGlobalSettings(part.change);
-  return updateMachine(part.id, part.change);
+  return updateMachine(part.id, part.change, library);
 }
 
 type SettingsDraftProviderProps = {

@@ -106,12 +106,8 @@ export function PresetPicker({ editing, onEdit, layout }: {
       ? "mx-0.5 mb-1.5 flex flex-col gap-1.5 rounded-inset border border-hairline bg-surface-subtle p-2"
       : "mt-3 flex flex-col gap-2 rounded-inset border border-hairline bg-surface-subtle px-3 py-2.5"}>
       <span className="px-0.5 text-xs text-ink-faint">{t("settings.presetToEdit")}</span>
-      {layout === "list" ? select : <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>}
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {status}
-        <span className="grow" />
-        {layout === "list" ? menu : null}
-      </div>
+      <div className="flex min-w-0 items-center gap-2">{select}{menu}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">{status}</div>
       {runTarget === null ? null : <p className={hintText}>{t("settings.presetThisMachineNote")}</p>}
       {failure === "" || naming !== null ? null : <Notice tone="danger" compact>{failure}</Notice>}
       {naming === null ? null : (

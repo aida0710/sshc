@@ -10,7 +10,7 @@ import { IntegerSetting } from "./IntegerSetting";
 import { SessionLogSettings } from "./SessionLogSettings";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { SettingsSection } from "./SettingsSection";
-import { useShownRunTarget, type GlobalSettings } from "./settingsStore";
+import type { GlobalSettings } from "./settingsStore";
 
 const reconnectChoices: { value: string; label: MessageKey }[] = [
   { value: "", label: "terminal.reconnectDefault" },
@@ -47,10 +47,10 @@ function withoutEmpty(settings: GlobalSettings): GlobalSettings {
 }
 
 // The global settings: the same on every machine, whichever preset it uses.
-export function GeneralSettingsSection({ showHeading }: { showHeading: boolean }) {
+// ofRemote は、リモートセッションのエンジンの設定を出しているか。画面の言語はこのマシンのものなので、そこには出さない。
+export function GeneralSettingsSection({ showHeading, ofRemote }: { showHeading: boolean; ofRemote: boolean }) {
   const t = useTranslate();
   const { document, editGlobal } = useSettingsDraft();
-  const runTarget = useShownRunTarget();
   const global = document?.global ?? {};
   const terminal = global.terminal ?? {};
   const transfers = global.fileTransfers ?? {};
@@ -69,7 +69,7 @@ export function GeneralSettingsSection({ showHeading }: { showHeading: boolean }
     <SettingsSection id="settings-general" label={t("settings.generalHeading")} icon="global" showHeading={showHeading}>
       <div className="flex flex-col gap-3.5 md:gap-5">
         {/* 画面の言語は、このマシンの設定から読む（i18n/context.tsx）。接続先の言語は、接続先自身の画面のもの。 */}
-        {runTarget !== null ? null : <PageSection heading={t("settings.generalDisplayHeading")}>
+        {ofRemote ? null : <PageSection heading={t("settings.generalDisplayHeading")}>
           <div>
             <FieldRow label={t("settings.languageLabel")}>
               <select className={control} value={global.language ?? ""} onChange={(event) => {

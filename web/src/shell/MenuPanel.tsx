@@ -12,8 +12,7 @@ import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { Notice } from "../ui/surface";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { useScreenPresetChoice } from "../settings/useScreenPresetChoice";
-import { useSettingsGroupLabels } from "../settings/useSettingsGroupLabels";
+import { useSettingsTabs } from "../settings/useSettingsTabs";
 import type { MenuGroup, MenuItem } from "./menuEntries";
 import { availableRelease, useUpdateStatus } from "./useUpdateStatus";
 
@@ -38,12 +37,12 @@ export function MenuPanel({
   const api = givenApi ?? engineUpdates;
   const compact = useMediaQuery(mobileViewportQuery);
   const release = availableRelease(useUpdateStatus(api).status);
-  const settingsGroupLabels = useSettingsGroupLabels();
+  const settingsTabs = useSettingsTabs().tabs;
 
-  // Settings のまとまりは、どこに置く設定かが分かるように、見出しにグループの名前を足す。
+  // Settings のまとまりは、誰の設定かが分かるように、見出しにタブの名前を足す。
   function heading(group: MenuGroup) {
-    const name = group.settingsGroup === undefined ? null : settingsGroupLabels[group.settingsGroup];
-    return name === null ? t(group.label) : t("menu.settingsGroup", { group: name });
+    const tab = settingsTabs.find((candidate) => candidate.tab === group.settingsTab);
+    return tab === undefined ? t(group.label) : t("menu.settingsGroup", { group: tab.label });
   }
 
   // About tells of a published version in place of its usual line, so the Menu shows it without a badge.
@@ -55,7 +54,7 @@ export function MenuPanel({
   const groups = columns.map((column, index) => (
     <div key={index} className="flex min-w-0 flex-col gap-[18px]">
       {column.map((group) => (
-        <MenuGroupSection key={`${group.label}/${group.settingsGroup ?? ""}`} label={heading(group)} compact={compact}>
+        <MenuGroupSection key={`${group.label}/${group.settingsTab ?? ""}`} label={heading(group)} compact={compact}>
           {group.items.map((item) => (
             <MenuLink key={item.key} item={item} description={describe(item)} compact={compact} onNavigate={onNavigate} />
           ))}
@@ -63,7 +62,6 @@ export function MenuPanel({
       ))}
       {index === columns.length - 1 ? (
         <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
-          <ScreenPresetRow compact={compact} />
           <LanguageRow compact={compact} />
           {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
           {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
@@ -143,24 +141,6 @@ function MenuLink({ item, description, compact, onNavigate }: {
         </span>
         <Icon name="chevronRight" className="size-[15px] text-ink-faint" />
       </a>
-    </li>
-  );
-}
-
-// この画面が読むプリセットを切り替える行。
-function ScreenPresetRow({ compact }: { compact: boolean }) {
-  const { t } = useLanguage();
-  const selectId = useId();
-  const { value, options, choose } = useScreenPresetChoice();
-  return (
-    <li>
-      <div className={rowClassName(compact, "py-1.5")}>
-        <RowIcon name="appearance" compact={compact} />
-        <label htmlFor={selectId} className="min-w-0 flex-1 text-sm text-ink">{t("menu.screenPreset")}</label>
-        <ChevronSelect id={selectId} data-screen-preset-switcher value={value} onChange={(event) => choose(event.target.value)} className="bg-well">
-          {options}
-        </ChevronSelect>
-      </div>
     </li>
   );
 }

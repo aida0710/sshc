@@ -743,7 +743,7 @@ test("draws a remote session with this machine's preset chosen for it, and write
     const shoot = async (path: string, name: string) => {
       await page.goto(new URL(path, page.url()).toString());
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-preset-picker]").first()).toBeVisible();
+      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-settings-tab]").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `${directory}/${name}.png` });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -755,6 +755,7 @@ test("draws a remote session with this machine's preset chosen for it, and write
     await shoot("/settings/sessions", "remote-sessions");
     await shoot("/menu", "remote-menu");
     await shoot("/settings/general", "remote-general");
+    await shoot("/settings/this-machine/sessions", "remote-this-machine-sessions");
     await changeDisplayLanguage(page, "en");
     await chooseLocalhost(page);
     await changeDisplayLanguage(page, "ja");

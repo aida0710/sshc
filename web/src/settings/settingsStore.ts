@@ -251,8 +251,8 @@ function machinePart(id: string): SettingsPart<MachineSettings> {
 }
 
 // updateMachine changes a machine's settings: its name, the preset it uses and its port.
-export function updateMachine(id: string, change: (settings: MachineSettings) => MachineSettings): Promise<void> {
-  return shownSettings().changePart(machinePart(id), change);
+export function updateMachine(id: string, change: (settings: MachineSettings) => MachineSettings, library: SettingsLibrary = "shownEngine"): Promise<void> {
+  return (library === "thisMachine" ? thisMachineSettings : shownSettings()).changePart(machinePart(id), change);
 }
 
 // chooseThisMachinePreset は、このマシンが使うプリセットを presetId にする。
@@ -263,8 +263,8 @@ export function chooseThisMachinePreset(presetId: string): Promise<void> {
 }
 
 // removeMachine takes a machine that is no longer used off the list.
-export function removeMachine(id: string): Promise<void> {
-  return shownSettings().removeMachine(id);
+export function removeMachine(id: string, library: SettingsLibrary = "shownEngine"): Promise<void> {
+  return (library === "thisMachine" ? thisMachineSettings : shownSettings()).removeMachine(id);
 }
 
 // setInterfaceState は、このマシンの画面の状態を1つ残す（空の値は消す）。どのリモートセッションを選んでいても、
