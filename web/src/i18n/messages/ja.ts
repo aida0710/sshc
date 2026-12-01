@@ -1638,6 +1638,8 @@ export const ja = {
   "about.available": "新しいバージョン{version}が公開されています。",
   "about.latest": "最新バージョン",
   "about.publishedAt": "公開日時",
+  "about.compatibility": "リモートセッションの互換の番号",
+  "about.compatibilityWithLatest": "{current}（{version}は{latest}）",
   "about.checkedAt": "最後に確認した日時",
   "about.notChecked": "未確認",
   "about.check": "更新を確認",

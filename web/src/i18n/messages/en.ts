@@ -1640,6 +1640,8 @@ export const en = {
   "about.available": "sshc {version} is available.",
   "about.latest": "Latest version",
   "about.publishedAt": "Published",
+  "about.compatibility": "Remote session compatibility",
+  "about.compatibilityWithLatest": "{current} ({version}: {latest})",
   "about.checkedAt": "Last checked",
   "about.notChecked": "Not checked yet",
   "about.check": "Check for updates",
