@@ -1553,7 +1553,7 @@ export const ja = {
   "settings.presetUseOnScreen": "この画面で使う",
   "settings.presetOnScreenFor": "{name}の画面で使用中",
   "settings.presetUseOnScreenFor": "{name}の画面で使う",
-  "settings.tabPreset": "プリセット",
+  "settings.tabPreset": "Presets",
   "menu.appCaption": "ライセンス・言語・サインアウト",
   "settings.tabThisMachine": "このマシン",
   "settings.groupEngine": "sshcエンジン",
