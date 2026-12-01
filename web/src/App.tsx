@@ -1,5 +1,6 @@
 import { useBindings } from "./keyconfig/presets";
 import { usePresetLibrarySync } from "./settings/presetLibrary";
+import { useRemoteSessionIndicator } from "./settings/remoteSessionIndicator";
 import { useScreenPreset } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
@@ -149,6 +150,10 @@ export function App({
   const remoteFrameColor = runTargets.selected === null
     ? null
     : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(screenPreset));
+  // リモートセッションを選んでいる間に画面へ出すもの（枠とラベル、ラベルだけ）。選んでいないときと、選んだ表示を
+  // まだ読んでいないときは、何も出さない設定と同じ none。
+  const chosenRemoteIndicator = useRemoteSessionIndicator();
+  const remoteIndicator = runTargets.selected === null ? "none" : chosenRemoteIndicator ?? "none";
   const [desktopNavigationWidth, resizeDesktopNavigation] = useColumnWidth(navigationWidth);
   const [desktopNavigation, setDesktopNavigation] = useStoredValue(navigationShown);
   const {
@@ -473,8 +478,8 @@ export function App({
 
   const app = (
     <EngineApisProvider apis={engineApis}>
-    <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${runTargets.selected === null ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
-      {runTargets.selected === null ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} />}
+    <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${remoteIndicator === "none" ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
+      {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} />}
       <div
         ref={rechecked}
         className="contents"

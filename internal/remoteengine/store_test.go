@@ -97,3 +97,25 @@ func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t
 		t.Fatalf("screen presets after removing the engine = %v, %v", chosen, err)
 	}
 }
+
+func TestTheSessionIndicatorIsTheFrameUntilAnotherOneIsChosen(t *testing.T) {
+	store := newStore(t)
+	if indicator, err := store.SessionIndicator(); err != nil || indicator != SessionIndicatorFrame {
+		t.Fatalf("indicator before choosing = %q, %v", indicator, err)
+	}
+	if err := store.ChooseSessionIndicator("banner"); !errors.Is(err, ErrInvalidStore) {
+		t.Fatalf("an indicator that is not offered = %v, want ErrInvalidStore", err)
+	}
+	if err := store.ChooseSessionIndicator(SessionIndicatorNone); err != nil {
+		t.Fatal(err)
+	}
+	if indicator, err := store.SessionIndicator(); err != nil || indicator != SessionIndicatorNone {
+		t.Fatalf("indicator after choosing none = %q, %v", indicator, err)
+	}
+	if err := store.ChooseSessionIndicator(SessionIndicatorFrame); err != nil {
+		t.Fatal(err)
+	}
+	if indicator, err := store.SessionIndicator(); err != nil || indicator != SessionIndicatorFrame {
+		t.Fatalf("indicator after going back to the frame = %q, %v", indicator, err)
+	}
+}

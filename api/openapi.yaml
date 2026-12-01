@@ -621,6 +621,33 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/remote-session-indicator:
+    put:
+      operationId: chooseRemoteSessionIndicator
+      description: Chooses what this machine's screen shows around itself while a remote session is chosen. The choice stays on this machine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChooseRemoteSessionIndicatorRequest'
+      responses:
+        '200':
+          description: The engines, with the choice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteEngineList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/screen-preset:
     put:
       operationId: chooseRemoteEngineScreenPreset
@@ -5808,12 +5835,26 @@ components:
       required: [presetId]
       properties:
         presetId: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+    # リモートセッションを選んでいる間、このマシンの画面に出すもの。frame は画面の枠と上の端のラベル、label は
+    # ラベルだけ、none は何も出さない。
+    RemoteSessionIndicator:
+      type: string
+      enum: [frame, label, none]
+    ChooseRemoteSessionIndicatorRequest:
+      type: object
+      additionalProperties: false
+      required: [indicator]
+      properties:
+        indicator: { $ref: "#/components/schemas/RemoteSessionIndicator" }
     RemoteEngineList:
       type: object
       additionalProperties: false
       required: [engines]
       properties:
         engines: { type: array, items: { $ref: "#/components/schemas/RemoteEngine" } }
+        # indicator は、このマシンが選んだリモートセッションの表示。この一覧と同じく、このマシンだけのもので、
+        # 接続先には送らず、同期もしない。
+        indicator: { $ref: "#/components/schemas/RemoteSessionIndicator" }
     AddRemoteEngineRequest:
       type: object
       additionalProperties: false

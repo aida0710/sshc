@@ -44,6 +44,12 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
   let screenPreset: string | undefined;
   const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
+  // indicator は、このマシンが選んだリモートセッションの表示。一覧がそれを返す。
+  let indicator = "frame";
+  await page.route("**/api/v1/remote-session-indicator", async (route) => {
+    indicator = route.request().postDataJSON().indicator;
+    await route.fulfill({ json: { engines: added ? [bastion()] : [], indicator } });
+  });
   // このマシンは最新のリリースで、更新した bastion はこのマシンと同じ番号になる。
   await page.route("**/api/v1/run-target-compatibility", async (route) => {
     await route.fulfill({ json: { current: thisMachineCompatibility, latest: { version: localVersion, compatibility: thisMachineCompatibility } } });
@@ -54,7 +60,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
       added = true;
       await route.fulfill({ status: 201, json: { alias: "bastion", connected: true } });
     } else {
-      await route.fulfill({ json: { engines: added ? [bastion()] : [] } });
+      await route.fulfill({ json: { engines: added ? [bastion()] : [], indicator } });
     }
   });
   await page.route("**/api/v1/engines/bastion/**", async (route) => {
@@ -691,6 +697,57 @@ test("frames the window in the accent colour, or in the colour chosen in this ma
   await chooseBastion(page);
   await expect(frame).toHaveCSS("border-top-color", "rgb(34, 170, 85)");
   expect(remote.screenWrites).toEqual([]);
+});
+
+// 枠が強すぎるときは、リモートセッションの一覧で、ラベルだけにするか、何も出さないようにできる。
+test("shows only the tag, or nothing, around a remote session once that is chosen in the list of remote sessions", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  await openApplication(page, installation);
+  await chooseBastion(page);
+  const frame = page.locator("[data-remote-session-frame]");
+  await expect(frame).toHaveCSS("border-top-width", "3px");
+  const switcher = page.getByRole("button", { name: /^Choose the remote session engine/ });
+  const chooseIndicator = async (name: string) => {
+    await switcher.click();
+    await page.getByRole("group", { name: "Shown during a remote session", exact: true }).getByRole("button", { name, exact: true }).click();
+  };
+
+  await chooseIndicator("Tag");
+  await expect(frame).toHaveCSS("border-top-width", "0px");
+  await expect(frame).toHaveText("Remote session: bastion");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await changeDisplayLanguage(page, "ja");
+    // 選んでも一覧は開いたままなので、そのまま撮る。
+    await expect(page.getByRole("group", { name: "リモートセッション中の表示", exact: true })).toBeVisible();
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-label-pc.png` });
+    await changeDisplayLanguage(page, "en");
+  }
+  await page.keyboard.press("Escape");
+  // スマホでは、ラベルの高さだけアプリを下げる。
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-app-navigation]")).not.toBeInViewport();
+  const tag = (await frame.locator("span").boundingBox())!;
+  expect(tag.y).toBe(0);
+  await expect(page.locator(".sshc-app")).toHaveCSS("padding-top", `${tag.height}px`);
+  if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-label-phone.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 何も出さないときも、一覧のボタンには接続名が出る。スマホでもアプリは上の端から始まる。
+  await chooseIndicator("None");
+  await expect(frame).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(switcher).toContainText("bastion");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-none-pc.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-app-navigation]")).not.toBeInViewport();
+  await expect(page.locator(".sshc-app")).toHaveCSS("padding-top", "0px");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-none-phone.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 選んだものはこのマシンに残り、開き直しても同じ。
+  await page.reload();
+  await expect(switcher).toContainText("bastion");
+  await expect(frame).toHaveCount(0);
 });
 
 // リモートセッションでも、画面だけが読む設定（ここではテーマ）は、このマシンのプリセットから読む。接続先ごとに、
