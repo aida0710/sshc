@@ -1558,7 +1558,7 @@ export const en = {
   "settings.tabPreset": "Presets",
   "menu.appCaption": "License, language and signing out",
   "settings.tabThisMachine": "This machine",
-  "settings.tabPresetCaption": "Look and controls",
+  "settings.groupEngine": "sshc engine",
   "settings.tabThisMachineCaption": "The machine sshc runs on",
   "settings.tabClientCaption": "Client",
   "settings.tabRemoteCaption": "The remote session's engine",

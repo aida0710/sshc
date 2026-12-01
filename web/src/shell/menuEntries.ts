@@ -13,13 +13,11 @@ export type MenuItem = {
   href: string;
 };
 
-// MenuBand は、誰のものかで分けた Menu の大きなまとまり。tab は Settings のタブと同じ相手で、"app" は sshc の
-// アプリそのもの（ライセンス、言語、サインアウト）。flat は、まとまりが1つだけで、見出しを付けずに項目を横に並べる
-// 帯である。
+// MenuBand は、誰のものかで分けた Menu の大きなまとまり。tab は設定の画面と同じ相手で、"app" は sshc の
+// アプリそのもの（ライセンス、言語、サインアウト）。
 export type MenuBand = {
   tab: SettingsTab | "app";
   columns: MenuGroup[][];
-  flat?: boolean;
 };
 
 export type MenuGroup = {
@@ -68,11 +66,11 @@ const vault: MenuGroup = {
   ],
 };
 
-// Settings のページは、Settings の画面と同じタブごとに分けて出す。
-function settingsOf(tab: SettingsTab, remoteShown: boolean): MenuGroup {
+// settingsOf は、その相手の設定のページのまとまり。presets は、画面の設定（プリセット）のページのほうを指す。
+function settingsOf(tab: SettingsTab, remoteShown: boolean, presets = false): MenuGroup {
   return {
-    label: "section.settings",
-    items: settingsTabPages(tab, remoteShown).map((page) => ({
+    label: presets ? "settings.tabPreset" : "section.settings",
+    items: settingsTabPages(tab, remoteShown).filter((page) => (settingsPageMeta[page].group === "screen") === presets).map((page) => ({
       key: `${tab}/${page}`,
       label: settingsPageMeta[page].label,
       description: settingsDescriptions[page],
@@ -99,14 +97,19 @@ const others: MenuGroup = {
 };
 
 // menuBands は、Menu の帯。画面が相手にしている sshc エンジンのもの（~/.ssh に置くもの、Vault、道具、その設定）を
-// 先に置く。リモートセッションを選んでいるあいだは、それが接続先のものになり、画面を出しているこのマシンの設定の
-// 帯が増える。プリセットは、どちらを相手にしていてもこのマシンのものである。
+// 先に置く。リモートセッションを選んでいるあいだは、それが接続先のものになり、画面を出しているこのマシンの帯が
+// 増える。プリセットは画面の設定なので、どちらを相手にしていても、このマシンの帯に置く。
 export function menuBands(remoteShown: boolean): MenuBand[] {
-  const shown: SettingsTab = remoteShown ? "remote" : "thisMachine";
+  const presets = settingsOf("thisMachine", remoteShown, true);
+  if (!remoteShown) {
+    return [
+      { tab: "thisMachine", columns: [[configuration, security, vault], [presets, settingsOf("thisMachine", remoteShown)], [tools]] },
+      { tab: "app", columns: [[others]] },
+    ];
+  }
   return [
-    { tab: shown, columns: [[configuration, security], [vault, settingsOf(shown, remoteShown)], [tools]] },
-    ...(remoteShown ? [{ tab: "thisMachine" as const, columns: [[settingsOf("thisMachine", remoteShown)]], flat: true }] : []),
-    { tab: "preset", columns: [[settingsOf("preset", remoteShown)]], flat: true },
+    { tab: "remote", columns: [[configuration, security], [vault, settingsOf("remote", remoteShown)], [tools]] },
+    { tab: "thisMachine", columns: [[presets], [settingsOf("thisMachine", remoteShown)]] },
     { tab: "app", columns: [[others]] },
   ];
 }

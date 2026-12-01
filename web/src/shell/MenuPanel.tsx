@@ -52,10 +52,6 @@ export function MenuPanel({
   const grid = "grid items-start gap-x-7 gap-y-[18px] @2xl:grid-cols-2 @4xl:grid-cols-3";
 
   function bandBody(band: MenuBand) {
-    const flatItems = band.flat === true ? band.columns.flat().flatMap((group) => group.items) : null;
-    if (flatItems !== null) {
-      return <ul className={compact ? phoneCard : grid.replace("gap-y-[18px]", "gap-y-0")}>{links(flatItems)}</ul>;
-    }
     const columns = band.columns.map((column, index) => (
       <div key={index} className="flex min-w-0 flex-col gap-[18px]">
         {column.map((group) => (

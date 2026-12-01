@@ -1556,7 +1556,7 @@ export const ja = {
   "settings.tabPreset": "プリセット",
   "menu.appCaption": "ライセンス・言語・サインアウト",
   "settings.tabThisMachine": "このマシン",
-  "settings.tabPresetCaption": "見た目と操作",
+  "settings.groupEngine": "sshcエンジン",
   "settings.tabThisMachineCaption": "sshcが動いているマシン",
   "settings.tabClientCaption": "クライアント",
   "settings.tabRemoteCaption": "リモートセッションの接続先",

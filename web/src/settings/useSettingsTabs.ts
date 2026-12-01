@@ -15,7 +15,6 @@ export function useSettingsTabs(): { tabs: SettingsTabLabel[]; remoteShown: bool
   const thisMachine = useThisMachineSettings().document;
   const machineName = thisMachine?.machines.find((machine) => machine.id === thisMachine.machineId)?.settings.name ?? "";
   const tabs: SettingsTabLabel[] = [
-    { tab: "preset", label: t("settings.tabPreset"), caption: t("settings.tabPresetCaption"), icon: "appearance" },
     {
       tab: "thisMachine",
       label: machineName === "" ? t("settings.tabThisMachine") : machineName,

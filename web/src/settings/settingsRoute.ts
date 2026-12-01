@@ -115,10 +115,9 @@ export const settingsPageMeta: Record<
   },
 };
 
-// SettingsTab は、設定の画面のいちばん上で選ぶ、誰の設定か。preset は画面の設定（このマシンのプリセット）、
-// thisMachine はこのマシンの sshc エンジンの設定、remote は選んでいるリモートセッションのエンジンの設定。
-// remote は、リモートセッションを選んでいるあいだだけある。
-export type SettingsTab = "preset" | "thisMachine" | "remote";
+// SettingsTab は、設定の画面が誰のものか。thisMachine は画面を出しているこのマシンで、その sshc エンジンの設定と、
+// 画面の設定（プリセット）を持つ。remote は選んでいるリモートセッションのエンジンで、選んでいるあいだだけある。
+export type SettingsTab = "thisMachine" | "remote";
 
 // SettingsLocation は、URL が指す設定のページ。ofThisMachine は、リモートセッションを選んでいるあいだに、
 // このマシンのエンジンのページを開くための印（/settings/this-machine/...）。
@@ -126,19 +125,20 @@ export type SettingsLocation = { page: SettingsPage; ofThisMachine: boolean };
 
 const thisMachinePrefix = "/settings/this-machine/";
 
-// settingsTabOf は、ページが入るタブ。remoteShown は、リモートセッションを選んでいるか。
+// settingsTabOf は、ページが誰の設定の画面に入るか。remoteShown は、リモートセッションを選んでいるか。
 export function settingsTabOf({ page, ofThisMachine }: SettingsLocation, remoteShown: boolean): SettingsTab {
-  if (settingsPageMeta[page].group === "screen") return "preset";
+  if (settingsPageMeta[page].group === "screen") return "thisMachine";
   return remoteShown && !ofThisMachine ? "remote" : "thisMachine";
 }
 
-// settingsTabPages は、タブに入るページ。セッションへの操作は、画面が今相手にしているエンジンのタブにだけ置く。
+// settingsTabPages は、その画面に入るページ。プリセットのページはこのマシンにだけある。セッションへの操作は、
+// 画面が今相手にしているエンジンにだけ置く。
 export function settingsTabPages(tab: SettingsTab, remoteShown: boolean): SettingsPage[] {
   return settingsPages.filter((page) => {
     const group = settingsPageMeta[page].group;
-    if (tab === "preset") return group === "screen";
+    if (group === "screen") return tab === "thisMachine";
     if (group === "actions") return tab === "remote" || !remoteShown;
-    return group !== "screen";
+    return true;
   });
 }
 
@@ -154,7 +154,7 @@ export function settingsPagePath(page: SettingsPage, ofThisMachine = false): str
 
 // settingsTabPagePath は、タブの中のページの URL。
 export function settingsTabPagePath(page: SettingsPage, tab: SettingsTab, remoteShown: boolean): string {
-  return settingsPagePath(page, tab === "thisMachine" && remoteShown);
+  return settingsPagePath(page, tab === "thisMachine" && remoteShown && settingsPageMeta[page].group !== "screen");
 }
 
 export function parseSettingsLocation(pathname: string): SettingsLocation | null {
