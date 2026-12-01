@@ -662,6 +662,19 @@ test("frames the window in the accent colour, or in the colour chosen in this ma
 // このマシンのどのプリセットで描くかを選べる。接続先の設定には何も書かない。
 test("draws a remote session with this machine's preset chosen for it, and writes nothing to the engine's settings", async ({ page, installation }) => {
   const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
+  // bastion の設定は、このマシンのものと違う。プリセットは標準だけで、テーマはダークパープル、文字は20px。
+  await page.route(`**${bastionBase}/settings`, async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch({
+      url: new URL("/api/v1/settings", route.request().url()).href,
+      headers: { ...route.request().headers(), "sec-fetch-site": "same-origin" },
+    });
+    const settings = await response.json();
+    await route.fulfill({ json: { ...settings, presets: [{ id: "default", appearance: { theme: "dark-purple" }, terminal: { fontSize: 20 } }], presetInUse: "default" } });
+  });
   await openApplication(page, installation);
   await page.goto(new URL("/settings/appearance", page.url()).toString());
   const picker = page.locator("[data-preset-picker]").first();
@@ -678,9 +691,12 @@ test("draws a remote session with this machine's preset chosen for it, and write
   // 作っただけでは、このマシンが使うプリセットのままである。
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
 
-  // bastion を選んでも、bastion のために選ぶまでは、このマシンが使うプリセットで描く。
+  // bastion を選んでも、bastion のために選ぶまでは、このマシンが使うプリセットで描く。bastion のプリセットの
+  // テーマとフォントサイズは読まない。
   await chooseBastion(page);
-  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
+  expect((await drawnRowFont(page)).fontSize).toBe("13px");
   // 画面だけが読む設定のページは、リモートセッションの Settings には出さない。
   await page.goto(new URL("/settings/appearance", page.url()).toString());
   await expect(page.getByText("This screen uses this machine's settings for this page.")).toBeVisible();

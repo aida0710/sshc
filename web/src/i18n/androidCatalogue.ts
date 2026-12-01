@@ -34,7 +34,8 @@ const deviceRewordings: Rewordings = {
 };
 
 // thisAppEngineKeys は、どのエンジンを表示していても、このアプリ（電話）のエンジンを「このマシン」と言う文である
-// （リモートセッションの一覧と、リモートのエンジンとの版の比較）。いつも言い換える。
+// （リモートセッションの一覧、リモートのエンジンとの版の比較、リモートセッションの Settings で画面の設定の出どころを
+// 言う文）。いつも言い換える。
 const thisAppEngineKeys: ReadonlySet<string> = new Set<MessageKey>([
   "runTarget.thisMachineNote",
   "runTarget.incompatibleReason",
@@ -42,6 +43,9 @@ const thisAppEngineKeys: ReadonlySet<string> = new Set<MessageKey>([
   "engineInfo.versionDiffers",
   "engineInfo.incompatible",
   "terminal.remoteIncompatible",
+  "settings.screenPresetLabel",
+  "settings.screenPresetNote",
+  "settings.screenOnlyPageNote",
 ]);
 
 // replacements are the strings a rewording cannot put right.

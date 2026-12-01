@@ -398,7 +398,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Chooses the preset of the remote engine that this machine's screen reads its screen-only settings from in that remote session. The choice stays on this machine. */
+        /** @description Chooses which of this machine's presets its screen reads its screen-only settings from in that remote session. The choice stays on this machine. */
         put: operations["chooseRemoteEngineScreenPreset"];
         post?: never;
         delete?: never;

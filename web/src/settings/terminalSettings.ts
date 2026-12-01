@@ -14,10 +14,12 @@ function terminalSettingsOf(preset: SettingsPreset, global: GlobalSettings): Ter
   return { ...preset.terminal, ...global.terminal };
 }
 
-// useTerminalSettings は、画面のターミナルが使う設定で、画面が読むプリセット（screenPreset.ts）のものである。
-// 上限と開始フォルダは、sshc エンジンが自分で使うプリセットのものを当てる。
+// useTerminalSettings は、画面のターミナルが使う設定である。表示と操作は、画面が読むプリセット（screenPreset.ts。
+// このマシンのもの）から読む。再接続・接続のログ・OSC 52 は、選んでいる sshc エンジンの全体の設定から読み、
+// それを読めていなくても、表示と操作はこのマシンのプリセットのままにする。上限と開始フォルダは、sshc エンジンが
+// 自分で使うプリセットのものを当てる。
 export function useTerminalSettings(): TerminalSettings {
-  const document = useSettings().document;
+  const engineGlobal = useSettings().document?.global ?? {};
   const screen = useScreenPreset();
-  return document === null ? {} : terminalSettingsOf(screen, document.global);
+  return terminalSettingsOf(screen, engineGlobal);
 }

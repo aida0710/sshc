@@ -32,7 +32,7 @@ type storeDocument struct {
 	// Engines は、実行先に足したエンジンの alias を、足した順に並べる。
 	Engines []string       `json:"engines"`
 	Ports   map[string]int `json:"ports"`
-	// ScreenPresets は、実行先の alias から、その実行先でこのマシンの画面が読む、接続先のプリセットの ID を引く。
+	// ScreenPresets は、実行先の alias から、その実行先でこのマシンの画面が読む、このマシンのプリセットの ID を引く。
 	ScreenPresets map[string]string `json:"screenPresets,omitempty"`
 }
 
@@ -122,7 +122,7 @@ func (s *Store) ScreenPresets() (map[string]string, error) {
 }
 
 // ChooseScreenPreset は、alias の実行先で画面が読むプリセットを presetID にする。実行先に足していなければ
-// ErrNotAdded を返す。プリセットが接続先にあるかは確かめない。接続先で消えたら、画面は接続先が使うプリセットを読む。
+// ErrNotAdded を返す。プリセットがあるかは確かめない。消えたら、画面はこのマシンが使うプリセットを読む。
 func (s *Store) ChooseScreenPreset(alias, presetID string) error {
 	if !validate.PresetID(presetID) {
 		return ErrInvalidStore
