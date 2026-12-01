@@ -707,8 +707,9 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   const frame = page.locator("[data-remote-session-frame]");
   await expect(frame).toHaveCSS("border-top-width", "3px");
   const switcher = page.getByRole("button", { name: /^Choose the remote session engine/ });
+  // 選んでも一覧は開いたままなので、閉じているときだけ開く。
   const chooseIndicator = async (name: string) => {
-    await switcher.click();
+    if (await switcher.getAttribute("aria-expanded") !== "true") await switcher.click();
     await page.getByRole("group", { name: "Shown during a remote session", exact: true }).getByRole("button", { name, exact: true }).click();
   };
 
@@ -717,7 +718,6 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   await expect(frame).toHaveText("Remote session: bastion");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await changeDisplayLanguage(page, "ja");
-    // 選んでも一覧は開いたままなので、そのまま撮る。
     await expect(page.getByRole("group", { name: "リモートセッション中の表示", exact: true })).toBeVisible();
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-label-pc.png` });
     await changeDisplayLanguage(page, "en");
