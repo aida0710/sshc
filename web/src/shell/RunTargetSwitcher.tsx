@@ -9,6 +9,7 @@ import { Spinner } from "../ui/Spinner";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { EngineInfoDialog } from "./EngineInfoDialog";
 import { RunTargetProblemNotice } from "../terminal/RunTargetProblemNotice";
+import { RemoteSessionIndicatorChoice } from "./RemoteSessionIndicatorChoice";
 import { RemoteVaultUnlockDialog } from "./RemoteVaultUnlockDialog";
 import { HostPickerDialog } from "./HostPickerDialog";
 import { chooseRunTarget, runTargetChoices } from "./runTargetChoice";
@@ -198,6 +199,13 @@ export function RunTargetSwitcher({
             {targets.busy ? <Spinner /> : <Icon name="plus" className="size-3.5" aria-hidden="true" />}
             {t(targets.busy ? "busy.connecting" : "runTarget.add")}
           </button>
+          {/* 表示は、リモートセッションを選んでいる間のものなので、足したエンジンがあるときだけ選ばせる。 */}
+          {targets.engines.length === 0 ? null : (
+            <>
+              <div className="my-1 border-t border-line" />
+              <RemoteSessionIndicatorChoice />
+            </>
+          )}
         </div>
       ) : null}
       {targets.problem === null ? null : (

@@ -804,6 +804,10 @@
 :root {
   --remote-session-tag-room: 21px;
 }
+/* ラベルだけを出す設定では枠が無いので、ラベルの行の高さだけを空ける。 */
+:root:has([data-remote-session-indicator="label"]) {
+  --remote-session-tag-room: 18px;
+}
 :root:has([data-remote-session-frame]) .sshc-modal-frame {
   @variant mobile-layout {
     top: calc(var(--app-viewport-top, 0px) + var(--remote-session-tag-room));
