@@ -171,7 +171,7 @@ export function TerminalScreen({
           {...(appearance.font === "" ? {} : { font: appearance.font })}
           {...(appearance.background === ""
             ? {}
-            : { background: appearance.background })}
+            : { background: appearance.background, backgroundLibrary: appearance.backgroundFromConnection ? "shownEngine" as const : "thisMachine" as const })}
           {...(appearance.tint === undefined
             ? {}
             : { tint: appearance.tint })}

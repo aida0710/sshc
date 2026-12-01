@@ -1,15 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
-import { presetInterfaceOf, updatePresetInterface } from "../settings/presetInterface";
+import { currentScreenInterface, updateScreenInterface } from "../settings/presetInterface";
 import { withPresetChoice } from "../settings/presetLibrary";
-import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import { defaultBindings } from "./bindings";
 import { currentBindings, refreshPresets, savePresetBindings, shortcutPresetLibrary, usePresets, type Preset } from "./presets";
 
 const { update: updatePresets } = shortcutPresetLibrary;
-const selectPreset = (id: string) => updatePresetInterface((settings) => withPresetChoice(settings, "shortcutPreset", id));
+const selectPreset = (id: string) => updateScreenInterface((settings) => withPresetChoice(settings, "shortcutPreset", id));
 
 let remote: Preset[];
 let server: ReturnType<typeof fakeSettingsServer>;
@@ -88,5 +87,5 @@ it("does not let an older refresh response undo a completed save", async () => {
   finish({ schemaVersion: 10, presets: [{ id: "default" }], shortcutPresets: [] });
   await pending;
   expect(currentBindings().home).toEqual(["Alt+H"]);
-  expect(presetInterfaceOf(currentSettings()).shortcutPreset).toBe(remote[0]!.id);
+  expect(currentScreenInterface().shortcutPreset).toBe(remote[0]!.id);
 });

@@ -8,6 +8,7 @@ import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { PresetEngineSettingsNote, PresetUseStatus } from "./PresetUseStatus";
+import { RemoteSessionScreenPreset } from "./RemoteSessionScreenPreset";
 import { standardPresetId, updateMachine, updatePresets, useSettings, type SettingsPreset } from "./settingsStore";
 
 // The limits the engine keeps to (application.MaxPresets and MaxPresetNameLength).
@@ -90,8 +91,7 @@ export function PresetPicker({ editing, onEdit, layout }: {
       {presets.map((preset) => <option key={preset.id} value={preset.id}>{presetName(preset, t("settings.presetStandard"))}</option>)}
     </select>
   );
-  const status = <PresetUseStatus edited={edited} inUse={inUse} blocked={blocked} blockedReason={blockedReason}
-    onUseOnEngine={useHere} onFailure={() => setFailure(t("settings.presetSaveFailed"))} />;
+  const status = <PresetUseStatus edited={edited} inUse={inUse} blocked={blocked} blockedReason={blockedReason} onUseOnEngine={useHere} />;
   const inUseName = presetName(presets.find((preset) => preset.id === inUse) ?? { id: standardPresetId }, t("settings.presetStandard"));
   const menu = <ActionMenu label={t("settings.presetActions", { name: editedName })} items={actions}
     triggerSize="compact" />;
@@ -108,6 +108,7 @@ export function PresetPicker({ editing, onEdit, layout }: {
         {layout === "list" ? menu : null}
       </div>
       <PresetEngineSettingsNote edited={edited} inUse={inUse} inUseName={inUseName} />
+      <RemoteSessionScreenPreset onFailure={() => setFailure(t("settings.presetSaveFailed"))} />
       {failure === "" || naming !== null ? null : <Notice tone="danger" compact>{failure}</Notice>}
       {naming === null ? null : (
         <InputDialog

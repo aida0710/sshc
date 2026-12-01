@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { updateGlobalSettings, useSettings, useShownRunTarget } from "../settings/settingsStore";
+import { updateThisMachineGlobalSettings, useShownRunTarget, useThisMachineSettings } from "../settings/settingsStore";
 import { runsInAndroidApp } from "../android/native";
 import { androidCatalogue } from "./androidCatalogue";
 import { messages, type MessageKey } from "./messages";
@@ -30,7 +30,8 @@ function interpolate(template: string, values: Values | undefined): string {
 // that passes initial keeps that language.
 export function LanguageProvider({ children, initial }: { children: ReactNode; initial?: Locale }) {
   const [locale, setLocaleState] = useState<Locale>(() => initial ?? detectLocale());
-  const settings = useSettings().document;
+  // 言語は目の前の機器で読む人のものなので、どのリモートセッションを選んでいても、このマシンの設定から読む。
+  const settings = useThisMachineSettings().document;
   const settingsRead = settings !== null;
   const chosen = settings?.global.language;
   const synced = isLocale(chosen) ? chosen : null;
@@ -40,19 +41,6 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
     setLocaleState(synced);
     copyLocale(synced);
   }, [initial, synced]);
-
-  // readFor は、言語を写した設定のエンジン（machineId）。リモートセッションを替えた先の設定が言語を選んでいなければ、
-  // 前のエンジンの言語を残さず、ブラウザの言語にする。
-  const machineId = settings?.machineId ?? null;
-  const readFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (initial !== undefined || machineId === null) return;
-    const anotherEngine = readFor.current !== null && readFor.current !== machineId;
-    readFor.current = machineId;
-    if (!anotherEngine || synced !== null) return;
-    setLocaleState(browserLocale());
-    forgetLocale();
-  }, [initial, machineId, synced]);
 
   // A language the settings chose and then dropped (the settings page, here or on another machine) means following
   // the browser from then on.
@@ -75,7 +63,7 @@ export function LanguageProvider({ children, initial }: { children: ReactNode; i
     setLocaleState(next);
     copyLocale(next);
     // A refused save leaves the language on screen; the next read of the settings puts the synced one back.
-    void updateGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
+    void updateThisMachineGlobalSettings((settings) => ({ ...settings, language: next })).catch(() => undefined);
   }, []);
 
   // Android のアプリは、電話の sshcエンジンを表示している間だけ「このマシン」を「このデバイス」と言う。

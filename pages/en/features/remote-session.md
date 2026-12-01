@@ -22,12 +22,13 @@ While a remote session is chosen, the whole screen is the remote engine's machin
 - VPN and Diagnostics
 - SFTP. "Local" is the files of the remote engine's machine. Uploads and downloads from the browser pass through this machine's engine to the remote engine.
 - Snippets
-- Settings (presets, appearance, shortcuts, the key bar and background images), the language and the theme. The screen is drawn with the remote engine's settings too.
+- The settings the engine uses (connections, the session limit, the start folder, SFTP transfers, the vault's auto-lock and the machines)
 - Sync, About and updating sshc
 
 These stay this machine's whatever engine is chosen:
 
 - Signing in to the screen
+- How the screen looks and is used: the theme, the accent colour, the language, the terminal's look and controls, the shortcuts, the key bar and the notification sound. They come from this machine's preset, so a phone that chooses a PC's engine keeps its phone settings. For each host you can choose which of this machine's presets draws it: open **Settings** while its remote session is chosen and pick in the list under the preset box. To change the settings themselves, go back to localhost and open **Settings**
 - The list in **Remote session** and which one is chosen
 - The screen's layout (the SFTP tabs, folded workspaces and so on)
 
@@ -45,7 +46,7 @@ While a remote session is chosen, every screen has a frame around the whole wind
 The colour of the frame and its tag is the first of these:
 
 1. The connection's colour: the **Colour** under **Display & terminal** of that connection in this machine's Connections. **Open connection settings** in the "…" of its row in **Remote session** opens it too. While a remote session is chosen, this switches back to localhost first, because Connections then shows the remote engine's connections
-2. **Remote session frame colour** under **Settings → Appearance**
+2. **Remote session frame colour** under this machine's **Settings → Appearance**
 3. The accent colour
 
 Switching engines keeps the terminals you were shown behind the new engine's. When you switch back, their scrollback, the size you zoomed the text to and what you were typing in a phone's text box are as you left them. What is kept is the terminals that were shown and as many more as the setting for terminals kept behind allows.

@@ -4,7 +4,8 @@ import type { MessageKey } from "../i18n/messages";
 import { Icon } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
 import { PresetPicker } from "./PresetPicker";
-import { settingsPageMeta, settingsPages, type SettingsGroup, type SettingsPage } from "./settingsRoute";
+import { settingsPageMeta, settingsPagesFor, type SettingsGroup, type SettingsPage } from "./settingsRoute";
+import { useShownRunTarget } from "./settingsStore";
 
 // groupLabels names the groups the list is split into. The actions on this machine's sessions come last,
 // under a line rather than a name.
@@ -32,6 +33,7 @@ export function SettingsNavigation({
   onEditPreset: (id: string) => void;
 }) {
   const t = useTranslate();
+  const pages = settingsPagesFor(useShownRunTarget());
   return (
     // sticky: the list stays in view while a long settings page scrolls beside it.
     <nav aria-label={t("settings.heading")} className="sticky top-2 hidden w-[220px] shrink-0 flex-col gap-0.5 self-start px-2.5 py-4 md:flex">
@@ -44,7 +46,7 @@ export function SettingsNavigation({
               ? <div className="mx-2 my-2 border-t border-line" />
               : <div className="px-2 pb-1 pt-3 text-2xs font-medium text-ink-faint first-of-type:pt-0">{t(label)}</div>}
             {group === "preset" ? <PresetPicker layout="list" editing={editingPreset} onEdit={onEditPreset} /> : null}
-            {settingsPages.filter((page) => settingsPageMeta[page].group === group).map((page) => {
+            {pages.filter((page) => settingsPageMeta[page].group === group).map((page) => {
               const meta = settingsPageMeta[page];
               const active = page === current;
               return (

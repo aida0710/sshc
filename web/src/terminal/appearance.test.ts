@@ -13,7 +13,7 @@ describe("resolveAppearance", () => {
 
   it("keeps the overall font when the connection only chose a palette", () => {
     const resolved = resolveAppearance({ palette: "nord" }, { palette: "dracula", font: "jetbrains-mono" });
-    expect(resolved).toEqual({ palette: "nord", font: "jetbrains-mono", background: "", tint: undefined });
+    expect(resolved).toEqual({ palette: "nord", font: "jetbrains-mono", background: "", backgroundFromConnection: false, tint: undefined });
   });
 
   it("reads an empty choice as no choice, not as a reset of everything", () => {
@@ -25,8 +25,14 @@ describe("resolveAppearance", () => {
       palette: "",
       font: "",
       background: "",
+      backgroundFromConnection: false,
       tint: undefined,
     });
+  });
+
+  it("says whether the connection or the overall choice picked the background image", () => {
+    expect(resolveAppearance({ background: "harbor.png" }, { background: "dunes.png" }).backgroundFromConnection).toBe(true);
+    expect(resolveAppearance({ palette: "nord" }, { background: "dunes.png" }).backgroundFromConnection).toBe(false);
   });
 });
 

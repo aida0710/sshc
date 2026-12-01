@@ -134,7 +134,7 @@ export function App({
   const runTargets = useRunTargets({ translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine });
   // 設定はエンジンが使えるようになってから読む。画面は、選んでいるリモートセッションのエンジンの設定（キー設定の
   // プリセットも）で描く。アプリの枠は設定を待つ（settingsLoaded）ので、既定の幅や表示で先に開かない。
-  usePresetLibrarySync(state === "ready", runTargets.selected);
+  usePresetLibrarySync(state === "ready");
   const settingsLoaded = useSettingsSync(state === "ready", runTargets.selected);
   useFirstScreenReport(state !== "starting" && (state !== "ready" || (settingsLoaded && runTargets.listed)));
   // The screens work with the engine chosen for the remote session: what the SSH configuration declares, too.

@@ -5,8 +5,7 @@ import { putJSON } from "../api/guards";
 import type { Metadata } from "../api/config";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import { usePolling } from "../ui/usePolling";
-import { presetInterfaceOf, updatePresetInterface, type InterfaceChange } from "./presetInterface";
-import { useScreenPreset } from "./screenPreset";
+import { currentScreenInterface, presetInterfaceOf, updatePresetInterface, updateScreenInterface, useScreenInterface, type InterfaceChange } from "./presetInterface";
 import { currentSettings, useSettings, type InterfaceSettings, type SettingsDocument } from "./settingsStore";
 
 // A preset library is a list of named presets synced in the metadata (the shortcut presets, the key bar
@@ -64,10 +63,9 @@ let generation = 0;
 let syncing = false;
 // refreshing is the read under way, or null.
 let refreshing: Promise<void> | null = null;
-// libraryBase は、プリセットを読み書きするエンジン（画面が描く設定と同じ、選んでいるリモートセッションのもの）の API。
-let libraryBase = engineApiBase(null);
-// refreshingBase は、読み取りの途中（refreshing）のエンジンの API。
-let refreshingBase = libraryBase;
+// libraryBase は、プリセットを読み書きするエンジンの API。どのリモートセッションを選んでいても、このマシンのもので
+// ある。どれを使うかを選ぶ設定（画面だけが読む設定）を、このマシンのプリセットから読むためである。
+const libraryBase = engineApiBase(null);
 
 // A library whose screen is loaded later (the key bar's) registers after the first read, and cannot take the answer of
 // one already under way. It is read at once, not at the next poll, so that the person's own preset shows with its screen.
@@ -92,9 +90,12 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
   const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
   const snapshot = () => state;
 
-  // chosenId is the choice as stored, which may name a preset deleted since.
-  const chosenId = (document: SettingsDocument | null, settingsPresetId?: string) =>
-    presetInterfaceOf(document, settingsPresetId)[choice] ?? defaultPresetId;
+  // idIn は、保存してある選択。そのあと消されたプリセットを指していることもある。
+  const idIn = (settings: InterfaceSettings) => settings[choice] ?? defaultPresetId;
+  // currentChosenId は、Settings のページが編集しているプリセット（settingsPresetId）か、無ければこの画面が選んだ
+  // ものである。
+  const currentChosenId = (settingsPresetId?: string) =>
+    idIn(settingsPresetId === undefined ? currentScreenInterface() : presetInterfaceOf(currentSettings(), settingsPresetId));
   const savedIn = (presets: Preset[], id: string) => presets.find((preset) => preset.id === id);
   const chosenIn = (presets: Preset[], id: string) => savedIn(presets, id) ?? builtIn.find((preset) => preset.id === id);
 
@@ -112,8 +113,17 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
     setLoading() { publish({ loading: true }); },
   });
 
-  const select = (id: string, settingsPresetId?: string) =>
-    updatePresetInterface((settings) => withPresetChoice(settings, choice, id), settingsPresetId);
+  // useChosenId は、currentChosenId を画面から読む。document は、Settings のページの下書き（無ければ保存したもの）。
+  function useChosenId(settingsPresetId?: string, document?: SettingsDocument | null): string {
+    const saved = useSettings().document;
+    const screen = useScreenInterface();
+    return idIn(settingsPresetId === undefined ? screen : presetInterfaceOf(document === undefined ? saved : document, settingsPresetId));
+  }
+
+  const select = (id: string, settingsPresetId?: string) => {
+    const change = (settings: InterfaceSettings) => withPresetChoice(settings, choice, id);
+    return settingsPresetId === undefined ? updateScreenInterface(change) : updatePresetInterface(change, settingsPresetId);
+  };
 
   async function update(next: Preset[], selected: string, settingsPresetId?: string) {
     if (state.busy || state.loading || state.error) throw new Error("Presets are not ready; reload before saving");
@@ -126,28 +136,24 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
       publish({ error: true });
       throw error;
     } finally { publish({ busy: false }); }
-    if (selected !== chosenId(currentSettings(), settingsPresetId)) await select(selected, settingsPresetId);
+    if (selected !== currentChosenId(settingsPresetId)) await select(selected, settingsPresetId);
   }
 
   return {
     choice,
     usePresets(settingsPresetId, document) {
       const library = useSyncExternalStore(subscribe, snapshot);
-      const saved = useSettings().document;
-      const screen = useScreenPreset();
-      const chosen = chosenId(document === undefined ? saved : document, settingsPresetId ?? screen.id);
+      const chosen = useChosenId(settingsPresetId, document);
       return { ...library, selected: chosenIn(library.presets, chosen) === undefined ? defaultPresetId : chosen };
     },
     useChosen(settingsPresetId, document) {
       const library = useSyncExternalStore(subscribe, snapshot);
-      const saved = useSettings().document;
-      const screen = useScreenPreset();
-      return chosenIn(library.presets, chosenId(document === undefined ? saved : document, settingsPresetId ?? screen.id));
+      return chosenIn(library.presets, useChosenId(settingsPresetId, document));
     },
-    currentChosen: () => chosenIn(state.presets, chosenId(currentSettings())),
+    currentChosen: () => chosenIn(state.presets, currentChosenId()),
     update,
     async saveChosen(build, settingsPresetId) {
-      const saved = savedIn(state.presets, chosenId(currentSettings(), settingsPresetId));
+      const saved = savedIn(state.presets, currentChosenId(settingsPresetId));
       const preset = build(saved);
       const next = saved === undefined ? [...state.presets, preset] : state.presets.map((p) => p.id === preset.id ? preset : p);
       await update(next, preset.id, settingsPresetId);
@@ -155,14 +161,11 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
   };
 }
 
-// refreshPresetLibraries reads the metadata once and gives every library its list. 別のエンジンの読み取りの途中で
-// エンジンを替えたときは、その読み取りの答え（捨てられる）を待ってから、替えた先を読む。
+// refreshPresetLibraries は、metadata を1回読み、どの一覧にもその中身を渡す。
 export async function refreshPresetLibraries() {
-  const base = libraryBase;
-  if (refreshing !== null && refreshingBase === base) return;
-  const read = (refreshing ?? Promise.resolve()).then(() => readPresetLibraries(base));
+  if (refreshing !== null) return;
+  const read = readPresetLibraries();
   refreshing = read;
-  refreshingBase = base;
   try {
     await read;
   } finally {
@@ -170,20 +173,18 @@ export async function refreshPresetLibraries() {
   }
 }
 
-async function readPresetLibraries(base: string) {
+async function readPresetLibraries() {
   const finishers = [...registrations].map((registration) => registration.begin(generation)).filter((finish) => finish !== null);
   try {
-    const metadata = validateOpenAPISchema<Metadata>("Metadata", await apiClient.read(`${base}/metadata`));
+    const metadata = validateOpenAPISchema<Metadata>("Metadata", await apiClient.read(`${libraryBase}/metadata`));
     finishers.forEach((finish) => finish(metadata));
   } catch { finishers.forEach((finish) => finish(null)); }
 }
 
-// usePresetLibrarySync keeps every library in step with the metadata while the vault is open (ready). runTarget は
-// 画面が相手にするエンジン（選んでいるリモートセッション）で、替えたらそのエンジンのプリセットを読み直す。
-export function usePresetLibrarySync(ready: boolean, runTarget: string | null = null) {
+// usePresetLibrarySync は、Vault が開いているあいだ（ready）、どの一覧も metadata に合わせ続ける。
+export function usePresetLibrarySync(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
-    libraryBase = engineApiBase(runTarget);
     ++generation;
     syncing = true;
     registrations.forEach((registration) => registration.setLoading());
@@ -191,6 +192,6 @@ export function usePresetLibrarySync(ready: boolean, runTarget: string | null = 
     const refresh = () => { void refreshPresetLibraries(); };
     window.addEventListener("focus", refresh);
     return () => { ++generation; syncing = false; window.removeEventListener("focus", refresh); };
-  }, [ready, runTarget]);
+  }, [ready]);
   usePolling(refreshPresetLibraries, { intervalMs: presetPollIntervalMs, enabled: ready, whileHidden: true });
 }

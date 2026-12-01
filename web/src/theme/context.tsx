@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { updateScreenPreset, useScreenPreset } from "../settings/screenPreset";
-import { useSettings } from "../settings/settingsStore";
+import { currentScreenPreset, isScreenPresetSettled, updateScreenPreset, useScreenPreset, useScreenPresetSettled } from "../settings/screenPreset";
 import { applyTheme, copyTheme, defaultTheme, detectTheme, isTheme, resolveTheme, schemeOf, type ColorScheme, type ColorTheme, type Theme } from "./theme";
 
 type ThemeState = {
@@ -27,30 +26,34 @@ function systemPrefersDark(): boolean {
 export function ThemeProvider({ children, initial }: { children: ReactNode; initial?: Theme }) {
   const [theme, setThemeState] = useState<Theme>(() => initial ?? detectTheme());
   const [prefersDark, setPrefersDark] = useState<boolean>(() => systemPrefersDark());
-  const settingsDocument = useSettings().document;
-  const chosen = useScreenPreset().appearance?.theme;
+  const settled = useScreenPresetSettled();
+  const screenPreset = useScreenPreset();
+  const chosen = screenPreset.appearance?.theme;
   const synced = isTheme(chosen) ? chosen : null;
 
-  // drawnFor は、テーマを写した設定のエンジン（machineId）。リモートセッションを替えた先の設定がテーマを選んで
-  // いなければ、前のエンジンのテーマを残さず、そのエンジンを前に描いたときのテーマ（themesDrawn）で描く。初めて描く
-  // エンジンは既定のテーマで描く。このマシンがテーマを選んでいないとき、リモートセッションへ行って戻ると別のテーマに
-  // なるのを避ける。
-  const machineId = settingsDocument?.machineId ?? null;
+  // drawnFor は、テーマを写したプリセットの id。リモートセッションを替えて、画面が読むプリセットが別のものになり、
+  // それがテーマを選んでいなければ、前のプリセットのテーマを残さず、そのプリセットで前に描いたときのテーマ
+  // （themesDrawn）で描く。初めて描くプリセットは既定のテーマで描く。このマシンが使うプリセットがテーマを選んで
+  // いないとき、別のプリセットを選んだリモートセッションへ行って戻ると別のテーマになるのを避ける。
+  // 起動してすぐの、画面が読むプリセットが決まる前（isScreenPresetSettled）のプリセットは、写さない。
+  const presetId = settled ? screenPreset.id : null;
   const drawnFor = useRef<string | null>(null);
   const themesDrawn = useRef(new Map<string, Theme>());
   useEffect(() => {
-    if (initial !== undefined || machineId === null) return;
-    const anotherEngine = drawnFor.current !== null && drawnFor.current !== machineId;
-    drawnFor.current = machineId;
-    const next = synced ?? (anotherEngine ? themesDrawn.current.get(machineId) ?? defaultTheme : null);
+    // 選んでいるリモートセッションは、この描画のあと、effect の前に替わることがある（useSettingsSync）。描画のときの
+    // 値ではなく、今の値で確かめる。
+    if (initial !== undefined || presetId === null || !isScreenPresetSettled() || currentScreenPreset().id !== presetId) return;
+    const anotherPreset = drawnFor.current !== null && drawnFor.current !== presetId;
+    drawnFor.current = presetId;
+    const next = synced ?? (anotherPreset ? themesDrawn.current.get(presetId) ?? defaultTheme : null);
     if (next === null) return;
     setThemeState(next);
     copyTheme(next);
-  }, [initial, machineId, synced]);
-  // 上の effect が次のテーマを決めたあとの描画で、そのエンジンのテーマとして覚える。
+  }, [initial, presetId, synced]);
+  // 上の effect が次のテーマを決めたあとの描画で、そのプリセットのテーマとして覚える。
   useEffect(() => {
     if (drawnFor.current !== null) themesDrawn.current.set(drawnFor.current, theme);
-  }, [theme, machineId]);
+  }, [theme, presetId]);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;

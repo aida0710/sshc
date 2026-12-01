@@ -1,4 +1,4 @@
-import { updatePresetInterface, usePresetInterface, type InterfaceChange } from "../settings/presetInterface";
+import { updateScreenInterface, useScreenInterface, type InterfaceChange } from "../settings/presetInterface";
 import type { InterfaceSettings } from "../settings/settingsStore";
 import { useMediaQuery } from "../ui/useMediaQuery";
 
@@ -24,11 +24,11 @@ export function withTouchMode(settings: InterfaceSettings, mode: TouchMode): Int
 
 // saveTouchMode keeps the choice in the preset this machine uses, for a terminal's "…".
 export function saveTouchMode(mode: TouchMode): void {
-  void updatePresetInterface((settings) => withTouchMode(settings, mode)).catch(() => undefined);
+  void updateScreenInterface((settings) => withTouchMode(settings, mode)).catch(() => undefined);
 }
 
 export function useTouchMode(): TouchMode {
-  return usePresetInterface().touchMode ?? "auto";
+  return useScreenInterface().touchMode ?? "auto";
 }
 
 // What "auto" picks now. The browser answers again when a 2-in-1 PC changes shape.

@@ -24,11 +24,10 @@ const scopeLabels: Record<Exclude<SettingScope, "preset">, MessageKey> = {
 export function useSettingScopeLabel(): (scope: SettingScope, presetId?: string) => string {
   const t = useTranslate();
   const settingsDocument = useSettings().document;
-  const onScreen = useScreenPreset().id;
+  const onScreen = useScreenPreset();
   return (scope, presetId) => {
     if (scope !== "preset") return t(scopeLabels[scope]);
-    const id = presetId ?? onScreen;
-    const preset = settingsDocument?.presets.find((candidate) => candidate.id === id);
+    const preset = presetId === undefined ? onScreen : settingsDocument?.presets.find((candidate) => candidate.id === presetId);
     const name = preset === undefined ? t("settings.presetStandard") : presetName(preset, t("settings.presetStandard"));
     return t("settings.scopePreset", { name });
   };

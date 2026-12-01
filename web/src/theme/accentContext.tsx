@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useScreenPreset } from "../settings/screenPreset";
-import { useSettings, type SettingsPreset } from "../settings/settingsStore";
+import { useThisMachineSettings, type SettingsPreset } from "../settings/settingsStore";
 import { applyAccent, defaultAccentChoice, isAccent, type AccentChoice } from "./accent";
 import { isAccentColor } from "./accentColor";
 
@@ -17,7 +17,7 @@ export function accentChoiceOf(preset: SettingsPreset): AccentChoice {
 // ThemeProvider が同じことをする。
 // Before the settings arrive (lock screen, first paint) the default accent shows.
 export function AccentProvider({ children }: { children: ReactNode }) {
-  const settings = useSettings();
+  const settings = useThisMachineSettings();
   const screen = useScreenPreset();
   const choice = useMemo(
     () => settings.document === null ? defaultAccentChoice : accentChoiceOf(screen),

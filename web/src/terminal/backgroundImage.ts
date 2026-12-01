@@ -18,11 +18,16 @@ async function backgroundImageURL(base: string, name: string): Promise<string> {
   });
 }
 
-// useBackgroundImage は、背景の画像 name を描ける URL にする。画像は、それを選んだ設定のエンジン（選んでいる
-// リモートセッション）のライブラリから読む。
-export function useBackgroundImage(name: string): string {
+// BackgroundLibrary は、背景の画像を持つエンジンである。画像は、それを選んだ設定のエンジンのライブラリにある。
+// thisMachine は画面が読むプリセット（このマシンのもの）が選んだ画像、shownEngine は選んでいるリモートセッションの
+// エンジンの設定（接続ごとの見た目、Settings のページが編集しているプリセット）が選んだ画像である。
+export type BackgroundLibrary = "thisMachine" | "shownEngine";
+
+// useBackgroundImage は、library の背景の画像 name を描ける URL にする。
+export function useBackgroundImage(name: string, library: BackgroundLibrary): string {
   const [url, setURL] = useState("");
-  const base = engineApiBase(useEngineApis().runTarget);
+  const shownRunTarget = useEngineApis().runTarget;
+  const base = engineApiBase(library === "thisMachine" ? null : shownRunTarget);
   useEffect(() => {
     if (name === "") {
       setURL("");

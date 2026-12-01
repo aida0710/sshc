@@ -17,9 +17,9 @@ import { SettingsSection } from "./SettingsSection";
 import { TerminalSettingsSection } from "./TerminalSettingsSection";
 import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker } from "./PresetPicker";
-import { settingsPageMeta, type SettingsGroup, type SettingsPage } from "./settingsRoute";
-import { useScreenPreset } from "./screenPreset";
-import { useSettings } from "./settingsStore";
+import { settingsPageMeta, settingsPagesFor, type SettingsGroup, type SettingsPage } from "./settingsRoute";
+import { presetInUse, useSettings, useShownRunTarget } from "./settingsStore";
+import { Notice } from "../ui/surface";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -108,15 +108,18 @@ function SettingsPages({
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
   const settingsDocument = useSettings().document;
-  // chosenPreset は、編集するために選んだプリセット。選ぶまでは、画面が読むプリセット（screenPreset.ts。この
-  // マシンのもの、リモートセッションではその接続先に選んだもの）を編集する。ほかで消されたプリセットも同じ扱い。
+  // chosenPreset は、編集するために選んだプリセット。選ぶまでは、その設定の sshc エンジンが使うプリセットを
+  // 編集する。ほかで消されたプリセットも同じ扱い。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
-  const presetOnScreen = useScreenPreset().id;
   const editingPreset = chosenPreset !== null && settingsDocument?.presets.some((preset) => preset.id === chosenPreset)
     ? chosenPreset
-    : presetOnScreen;
+    : presetInUse(settingsDocument).id;
   const all = page === "All";
-  const shows = (candidate: SettingsPage) => all || page === candidate;
+  // リモートセッションを選んでいる間は、画面だけが読む設定のページを出さない。その設定は、このマシンのものを読む。
+  const runTarget = useShownRunTarget();
+  const offered = settingsPagesFor(runTarget);
+  const shows = (candidate: SettingsPage) => (all || page === candidate) && offered.includes(candidate);
+  const onThisMachineOnly = !all && !offered.includes(page);
   const pageTitle = all ? "settings.heading" : settingsPageMeta[page].label;
   const pageDescription = all ? undefined : settingsPageMeta[page].description;
   // On a phone the list of pages is not shown, so a preset page carries the picker itself.
@@ -144,14 +147,15 @@ function SettingsPages({
     >
       <PageHeader
         title={t(pageTitle)}
-        meta={all ? undefined : (
+        meta={all || onThisMachineOnly ? undefined : (
           // A long preset name is cut short inside this frame rather than widening the page.
           <span className="inline-flex min-w-0 max-w-full items-center">
             <SettingScopeTag scope={pageScopes[settingsPageMeta[page].group]} presetId={editingPreset} />
           </span>
         )}
         description={pageDescription === undefined ? undefined : t(pageDescription)} titleOnPhone />
-      {presetPickerOnPage ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
+      {onThisMachineOnly ? <Notice>{t("settings.screenOnlyPageNote", { name: runTarget ?? "" })}</Notice> : null}
+      {presetPickerOnPage && !onThisMachineOnly ? <PresetPicker layout="bar" editing={editingPreset} onEdit={editPreset} /> : null}
       {shows("General") ? <GeneralSettingsSection showHeading={all} /> : null}
       {shows("Appearance") ? <AppearanceSettingsSection presetId={editingPreset} showHeading={all} /> : null}
       {shows("Terminal") ? <TerminalSettingsSection api={api} presetId={editingPreset} showHeading={all} /> : null}

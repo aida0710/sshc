@@ -22,7 +22,7 @@ import { SFTPEntryList } from "./SFTPEntryList";
 import { SFTPEntryViewSwitch } from "./SFTPEntryViewSwitch";
 import { entriesShowThumbnails } from "./entryThumbnails";
 import type { SFTPEntryView } from "./sftpPanes";
-import { usePresetInterface } from "../settings/presetInterface";
+import { useScreenInterface } from "../settings/presetInterface";
 import { SFTPMenuActionList, type SFTPMenuAction } from "./SFTPMenuActionList";
 import { SFTPPhoneListHeader } from "./SFTPPhoneListHeader";
 import { sftpSortColumns, sortEntries, type SFTPSort, type SFTPSortState } from "./sftpEntrySort";
@@ -214,7 +214,7 @@ export function SFTPPanel({
     },
   });
   const displayedEntries = search.matches(sortEntries(search.listedEntries, sort));
-  const thumbnailsHidden = usePresetInterface().hideSFTPThumbnails === true;
+  const thumbnailsHidden = useScreenInterface().hideSFTPThumbnails === true;
   // A pane reads thumbnails only once it shows a listing, so a pane that has not connected opens nothing for them.
   const thumbnailAlias = connected && !thumbnailsHidden && entriesShowThumbnails(displayedEntries) ? alias : null;
   const canOpenParent = search.search === null && !browser.atRoot;

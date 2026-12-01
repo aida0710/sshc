@@ -24,7 +24,9 @@ export const settingsPageMeta: Record<
   SettingsPage,
   // description is only for what a person would not learn from the page itself. A line that restates what
   // the page shows is left out.
-  { path: string; label: MessageKey; description?: MessageKey; icon: IconName; group: SettingsGroup }
+  // screenOnly は、画面だけが読む設定のページ。画面はこの設定をこのマシンから読むので（screenPreset.ts）、
+  // リモートセッションを選んでいる間は、接続先のこのページを出さない。
+  { path: string; label: MessageKey; description?: MessageKey; icon: IconName; group: SettingsGroup; screenOnly?: true }
 > = {
   General: {
     path: "/settings/general",
@@ -37,6 +39,7 @@ export const settingsPageMeta: Record<
     label: "appearance.heading",
     icon: "appearance",
     group: "preset",
+    screenOnly: true,
   },
   Terminal: {
     path: "/settings/terminal",
@@ -56,6 +59,7 @@ export const settingsPageMeta: Record<
     description: "shortcuts.description",
     icon: "keyboard",
     group: "preset",
+    screenOnly: true,
   },
   KeyBar: {
     path: "/settings/keybar",
@@ -63,12 +67,14 @@ export const settingsPageMeta: Record<
     description: "keyBar.description",
     icon: "otp",
     group: "preset",
+    screenOnly: true,
   },
   Notifications: {
     path: "/settings/notifications",
     label: "terminal.browserNotificationsHeading",
     icon: "notification",
     group: "preset",
+    screenOnly: true,
   },
   Vault: {
     path: "/settings/vault",
@@ -90,6 +96,11 @@ export const settingsPageMeta: Record<
     group: "actions",
   },
 };
+
+// settingsPagesFor は、runTarget（選んでいるリモートセッション。null はこのマシン）の設定として出すページである。
+export function settingsPagesFor(runTarget: string | null): readonly SettingsPage[] {
+  return runTarget === null ? settingsPages : settingsPages.filter((page) => settingsPageMeta[page].screenOnly !== true);
+}
 
 export function settingsPagePath(page: SettingsPage): string {
   return settingsPageMeta[page].path;
