@@ -1738,7 +1738,7 @@ export const ja = {
   "settings.machineColumnPreset": "使うプリセット",
   "settings.machineColumnPort": "ポート",
   "settings.machineColumnStarted": "最後の起動",
-  "settings.thisMachine": "{shownMachine}",
+  "settings.thisMachine": "使用中",
   "settings.machinePortAutomatic": "自動",
   "settings.machinePortHint": "ポートは、そのマシンで次にsshcエンジンを起動したときから適用されます。空欄なら、マシンごとの固定ポート（初期値54447）を使います。",
   "settings.machineActions": "{name}の操作",

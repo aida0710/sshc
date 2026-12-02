@@ -33,14 +33,14 @@ describe("the Android app's wording", () => {
 
   it("calls the machine of the phone's own engine this device while that engine is shown", () => {
     expect(androidWording("ja", null)["sync.push"]).toBe("このデバイスの設定を送信");
-    expect(androidWording("ja", null)["settings.thisMachine"]).toBe("このデバイス");
+    expect(androidWording("ja", null)["settings.scopeThisMachine"]).toBe("このデバイスだけ");
     expect(androidWording("en", null)["sync.push"]).toBe("Push this device's settings");
     expect(androidWording("en", null)["sync.neverSynced"]).toBe("This device has not synced yet.");
   });
 
   it("names the machine of a remote session's engine by its connection name, as it is another PC", () => {
     expect(androidWording("ja", "bastion")["sync.push"]).toBe("bastionの設定を送信");
-    expect(androidWording("ja", "bastion")["settings.thisMachine"]).toBe("bastion");
+    expect(androidWording("ja", "bastion")["settings.scopeThisMachine"]).toBe("bastionだけ");
     expect(androidWording("en", "bastion")["sync.neverSynced"]).toBe("bastion has not synced yet.");
     expect(androidWording("ja", "bastion")["sftp.local.engine"]).toBe(messages.ja["sftp.local.engine"]);
     expect(androidWording("ja", "bastion")["vpn.description"]).toContain("bastionのルーティングとDNSは変わりません");

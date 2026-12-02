@@ -1740,7 +1740,7 @@ export const en = {
   "settings.machineColumnPreset": "Preset",
   "settings.machineColumnPort": "Port",
   "settings.machineColumnStarted": "Last start",
-  "settings.thisMachine": "{ShownMachine}",
+  "settings.thisMachine": "In use",
   "settings.machinePortAutomatic": "Automatic",
   "settings.machinePortHint": "A port takes effect when that machine's sshc engine starts next. Left empty, each machine uses its own fixed port (54447 at first).",
   "settings.machineActions": "Actions for {name}",

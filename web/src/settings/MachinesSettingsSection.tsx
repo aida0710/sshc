@@ -13,7 +13,7 @@ import { Tag } from "../ui/Tag";
 import { presetName } from "./PresetPicker";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingsDraft } from "./settingsDraftContext";
-import { removeMachine, standardPresetId, updateMachine, type MachineSettings, type SettingsDocument, type SettingsLibrary } from "./settingsStore";
+import { removeMachine, standardPresetId, updateMachine, type MachineSettings, type SettingsDocument, type SettingsLibrary, useShownRunTarget } from "./settingsStore";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 
 type Machine = SettingsDocument["machines"][number];
@@ -53,6 +53,10 @@ const whenStackedFullWidth = "col-span-2 @2xl/machines:col-span-1";
 export function MachinesSettingsSection({ showHeading, library }: { showHeading: boolean; library: SettingsLibrary }) {
   const { t } = useLanguage();
   const { document, editMachine } = useSettingsDraft();
+  const runTarget = useShownRunTarget();
+  // 一覧のどのマシンもクライアントになり得るので、クライアントの一覧では、いま使っているマシンに「使用中」と付ける。
+  // リモートセッションの一覧では、その sshc エンジンが動くマシンに接続名を付ける。
+  const ownMachineTag = library === "shownEngine" && runTarget !== null ? runTarget : t("settings.thisMachine");
   const [failure, setFailure] = useState("");
   const [renaming, setRenaming] = useState<Machine | null>(null);
   const [choosingLogFolder, setChoosingLogFolder] = useState<Machine | null>(null);
@@ -85,6 +89,7 @@ export function MachinesSettingsSection({ showHeading, library }: { showHeading:
                   key={machine.id}
                   machine={machine}
                   document={document}
+                  ownMachineTag={ownMachineTag}
                   onEdit={(field, change) => editMachine(machine.id, field, change)}
                   onRename={() => setRenaming(machine)}
                   onChooseLogFolder={() => setChoosingLogFolder(machine)}
@@ -155,9 +160,11 @@ export function MachinesSettingsSection({ showHeading, library }: { showHeading:
 
 type EditMachine = (field: string, change: (settings: MachineSettings) => MachineSettings) => void;
 
-function MachineRow({ machine, document, onEdit, onRename, onChooseLogFolder, onRemove }: {
+function MachineRow({ machine, document, ownMachineTag, onEdit, onRename, onChooseLogFolder, onRemove }: {
   machine: Machine;
   document: SettingsDocument;
+  // ownMachineTag は、この一覧の設定を持つ sshc エンジンが動くマシンの行に付ける印。
+  ownMachineTag: string;
   onEdit: EditMachine;
   onRename: () => void;
   onChooseLogFolder: () => void;
@@ -185,7 +192,7 @@ function MachineRow({ machine, document, onEdit, onRename, onChooseLogFolder, on
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
             <span title={name} className="truncate">{name}</span>
-            {self ? <span className="font-normal"><Tag>{t("settings.thisMachine")}</Tag></span> : null}
+            {self ? <span className="font-normal"><Tag>{ownMachineTag}</Tag></span> : null}
           </div>
           {facts === "" ? null : <div className="text-xs text-ink-faint">{facts}</div>}
         </div>

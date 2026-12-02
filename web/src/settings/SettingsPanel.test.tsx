@@ -922,7 +922,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Machines" />);
     const region = screen.getByRole("region", { name: "Machines" });
 
-    expect(within(region).getByText("The client")).toBeVisible();
+    expect(within(region).getByText("In use")).toBeVisible();
     expect(within(region).getByText("Linux · sshc 0.59.0")).toBeVisible();
     const [, laptopPreset] = within(region).getAllByRole("combobox", { name: "Preset" });
     await user.selectOptions(laptopPreset!, "phone");
@@ -971,14 +971,14 @@ describe("SettingsPanel", () => {
   });
 
   // 一覧の印は、開いているページの設定を持つ sshcエンジンのマシンに付く。
-  it("marks the client's own machine as the client on the client's Machines, and the remote session's by its connection name on its own", async () => {
+  it("marks the machine in use on the client's Machines, and the remote session's by its connection name on its own", async () => {
     await showRemoteSession({
       thisMachine: { machines: [{ id: testMachineId, settings: { name: "desk" }, facts: { os: "linux" } }] },
       remote: { machines: [{ id: "22222222222222222222222222222222", settings: { name: "rack" }, facts: { os: "linux" } }] },
     });
 
     const { unmount } = render(<SettingsPanel api={buildApi()} page="Machines" ofThisMachine />);
-    expect(within(screen.getByRole("region", { name: "Machines" })).getByText("The client")).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Machines" })).getByText("In use")).toBeVisible();
     unmount();
 
     render(<SettingsPanel api={buildApi()} page="Machines" />);
