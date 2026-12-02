@@ -314,7 +314,7 @@ describe("SettingsPanel", () => {
 
     const master = screen.getByRole("region", { name: "Master password" });
     expect(within(master).getByRole("heading", { name: "Master password" })).toBeVisible();
-    expect(within(master).getByText("This machine only")).toBeVisible();
+    expect(within(master).getByText("The client only")).toBeVisible();
     expect(within(screen.getByRole("region", { name: "Vault auto-lock" })).queryByLabelText("Current master password")).toBeNull();
   });
 
@@ -922,7 +922,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Machines" />);
     const region = screen.getByRole("region", { name: "Machines" });
 
-    expect(within(region).getByText("This machine")).toBeVisible();
+    expect(within(region).getByText("In use")).toBeVisible();
     expect(within(region).getByText("Linux · sshc 0.59.0")).toBeVisible();
     const [, laptopPreset] = within(region).getAllByRole("combobox", { name: "Preset" });
     await user.selectOptions(laptopPreset!, "phone");
@@ -968,6 +968,21 @@ describe("SettingsPanel", () => {
 
     expect(within(region).getAllByRole("spinbutton", { name: "Port" })).toHaveLength(1);
     expect(within(region).getByText(/54447/u)).toBeVisible();
+  });
+
+  // 一覧の印は、開いているページの設定を持つ sshcエンジンのマシンに付く。
+  it("marks the machine in use on the client's Machines, and the remote session's by its connection name on its own", async () => {
+    await showRemoteSession({
+      thisMachine: { machines: [{ id: testMachineId, settings: { name: "desk" }, facts: { os: "linux" } }] },
+      remote: { machines: [{ id: "22222222222222222222222222222222", settings: { name: "rack" }, facts: { os: "linux" } }] },
+    });
+
+    const { unmount } = render(<SettingsPanel api={buildApi()} page="Machines" ofThisMachine />);
+    expect(within(screen.getByRole("region", { name: "Machines" })).getByText("In use")).toBeVisible();
+    unmount();
+
+    render(<SettingsPanel api={buildApi()} page="Machines" />);
+    expect(within(screen.getByRole("region", { name: "Machines" })).getByText("pelican")).toBeVisible();
   });
 
   it("does not offer to take this machine off the list", async () => {

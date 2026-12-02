@@ -1,7 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LanguageProvider, useTranslate, useLanguage } from "./context";
+import { LanguageProvider, ShownMachineWording, useTranslate, useLanguage } from "./context";
+import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { en, ja } from "./messages";
 import { detectLocale } from "./locale";
 import { localStorageKeys } from "../ui/browserStorageKeys";
@@ -162,6 +163,89 @@ describe("the catalogue", () => {
     );
 
     expect(screen.getByText("Local session active · 0.1.0")).toBeInTheDocument();
+  });
+});
+
+// MachineProbe は、画面が相手にしている sshcエンジンのマシンの名前が入る文を出す。
+function MachineProbe() {
+  const t = useTranslate();
+  return (
+    <>
+      <p>{t("sync.push")}</p>
+      <p>{t("sync.neverSynced")}</p>
+      <p>{t("sync.conflictPermissions", { base: "0600", local: "0700", remote: "0644" })}</p>
+    </>
+  );
+}
+
+describe("the machine of the engine a screen works with", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is called the client while no remote session is chosen, and by the connection name while one is", () => {
+    render(<LanguageProvider initial="ja"><MachineProbe /></LanguageProvider>);
+    expect(screen.getByText("クライアントの設定を送信")).toBeInTheDocument();
+    expect(screen.getByText("クライアントはまだ同期していません。")).toBeInTheDocument();
+
+    act(() => showRunTargetForTests("bastion"));
+
+    expect(screen.getByText("bastionの設定を送信")).toBeInTheDocument();
+    expect(screen.getByText("bastionはまだ同期していません。")).toBeInTheDocument();
+    expect(screen.getByText("権限：前回の同期は0600、bastionは0700、リモートは0644")).toBeInTheDocument();
+  });
+
+  it("starts an English sentence with a capital for the client, and leaves a connection name as it is", () => {
+    render(<LanguageProvider initial="en"><MachineProbe /></LanguageProvider>);
+    expect(screen.getByText("Push the client's settings")).toBeInTheDocument();
+    expect(screen.getByText("The client has not synced yet.")).toBeInTheDocument();
+
+    act(() => showRunTargetForTests("bastion"));
+
+    expect(screen.getByText("Push bastion's settings")).toBeInTheDocument();
+    expect(screen.getByText("bastion has not synced yet.")).toBeInTheDocument();
+  });
+
+  it("is called this device in the Android app while the phone's engine is shown, and by the connection name during a remote session", () => {
+    vi.stubGlobal("sshcAndroid", fakeAndroidBridge());
+    render(<LanguageProvider initial="ja"><MachineProbe /></LanguageProvider>);
+    expect(screen.getByText("このデバイスの設定を送信")).toBeInTheDocument();
+
+    act(() => showRunTargetForTests("bastion"));
+
+    expect(screen.getByText("bastionの設定を送信")).toBeInTheDocument();
+  });
+
+  it("stays the client under a part that works with the client's engine while a remote session is chosen", () => {
+    render(
+      <LanguageProvider initial="ja">
+        <ShownMachineWording runTarget={null}><MachineProbe /></ShownMachineWording>
+      </LanguageProvider>,
+    );
+
+    act(() => showRunTargetForTests("bastion"));
+
+    expect(screen.getByText("クライアントの設定を送信")).toBeInTheDocument();
+  });
+
+  it("is called the client where no LanguageProvider is above the part", () => {
+    render(<MachineProbe />);
+
+    expect(screen.getByText("Push the client's settings")).toBeInTheDocument();
+  });
+
+  it("puts in a connection name written with braces as it is", () => {
+    render(<LanguageProvider initial="en"><MachineProbe /></LanguageProvider>);
+
+    act(() => showRunTargetForTests("{local}"));
+
+    expect(screen.getByText("Permissions: last sync 0600 · {local} 0700 · remote 0644")).toBeInTheDocument();
+  });
+
+  it("leaves no mark for the machine's name in any message read straight from the catalogue", () => {
+    const marked = [...Object.entries(en), ...Object.entries(ja)].filter(([, text]) => /\{(?:shown|client)Machine\}/iu.test(text));
+
+    expect(marked).toEqual([]);
   });
 });
 

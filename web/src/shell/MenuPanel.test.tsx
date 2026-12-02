@@ -69,7 +69,7 @@ describe("MenuPanel", () => {
 
     expect(menu.bandNames()).toEqual(["desk", "sshc"]);
     const thisMachine = menu.band("thisMachine");
-    expect(within(thisMachine).getByText("The machine sshc runs on")).toBeVisible();
+    expect(within(thisMachine).getByText("Client")).toBeVisible();
     expect(within(within(thisMachine).getByRole("region", { name: "Presets" })).getByRole("link", { name: "Open Terminal" })).toHaveAttribute("href", "/settings/terminal");
     expect(within(within(thisMachine).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/sessions");
   });
@@ -85,7 +85,7 @@ describe("MenuPanel", () => {
     expect(within(remote).queryByRole("region", { name: "Presets" })).toBeNull();
     expect(within(within(client).getByRole("region", { name: "Presets" })).getByRole("link", { name: "Open Terminal" })).toHaveAttribute("href", "/settings/terminal");
     expect(within(within(remote).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/sessions");
-    expect(within(within(client).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/this-machine/sessions");
+    expect(within(within(client).getByRole("region", { name: "Settings" })).getByRole("link", { name: "Open Sessions" })).toHaveAttribute("href", "/settings/client/sessions");
   });
 
   it("leads with the search on a phone and opens it", async () => {

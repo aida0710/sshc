@@ -14,7 +14,7 @@ sshc is a local terminal application for SSH and local shells. It combines SFTP 
 - Put several sessions side by side with [split views](./split-view)
 - [Reopen](./terminal#reopen-sessions-after-a-stop) the sessions that were open when the sshc engine stopped
 - Click a file path printed in the terminal to [preview](./terminal#links-and-remote-paths) an image, text, audio or video in place
-- Use the terminals of an sshc engine that stays running on an SSH host from this machine's browser with a [remote session](./remote-session)
+- Use the terminals of an sshc engine that stays running on an SSH host from the browser of the client (the machine that shows the screen) with a [remote session](./remote-session)
 - Search, choose encodings, and open links and remote paths
 - Use [Quick Commands and snippets](/en/terminal/commands) with confirmation before running, automatic runs on connect, and runs across several connections
 - Show session names and notifications sent by programs with [titles and notifications](/en/terminal/notifications), including notifications from Claude Code and Codex
@@ -53,7 +53,7 @@ Passwords and key passphrases are encrypted in the [vault](/en/connections/crede
 
 ## VPN
 
-[Per-connection VPN](./vpn) routes only the SSH connections you choose through a VPN of their own. The routes and DNS of this machine stay unchanged. It supports WireGuard, L2TP/IPsec, OpenConnect, OpenVPN, and IKEv2/IPsec, and needs Docker running on the machine. VPN secrets are kept in the vault.
+[Per-connection VPN](./vpn) routes only the SSH connections you choose through a VPN of their own. The routes and DNS of the client stay unchanged. It supports WireGuard, L2TP/IPsec, OpenConnect, OpenVPN, and IKEv2/IPsec, and needs Docker running on the machine. VPN secrets are kept in the vault.
 
 ## SFTP
 

@@ -30,7 +30,7 @@ docsHome:
           image: /images/remote-session-desktop-ja.png
           alt: リモートセッションのメニューで、接続先のsshcエンジンを選んだ画面
           body: >-
-            常時動いているサーバーのsshcエンジンでターミナルを動かし、このマシンのブラウザやAndroidアプリから操作できます。ブラウザやこのマシンを閉じても、Claude Codeなどのプログラムはサーバーで動き続けます。
+            常時動いているサーバーのsshcエンジンでターミナルを動かし、クライアント（画面を出している側のマシン）のブラウザやAndroidアプリから操作できます。ブラウザを閉じても、クライアントの電源を切っても、Claude Codeなどのプログラムはサーバーで動き続けます。
           wide: true
         - title: Claude Codeの状態を自動で表示
           link: /terminal/notifications#claude-codeの状態
@@ -73,12 +73,12 @@ docsHome:
           image: /images/sync-desktop-ja.png
           alt: 暗号化スナップショットを管理するSync画面
           body: >-
-            接続設定、認証情報、スニペット、同期対象のSSH鍵をこのマシン上で暗号化し、ユーザーが用意したS3互換ストレージを介して同期できます。復号できるのは、同じ暗号化キーを設定したマシンだけです。ストレージ事業者もsshcの開発者も、内容を平文では取得できません。
+            接続設定、認証情報、スニペット、同期対象のSSH鍵をクライアント上で暗号化し、ユーザーが用意したS3互換ストレージを介して同期できます。復号できるのは、同じ暗号化キーを設定したマシンだけです。ストレージ事業者もsshcの開発者も、内容を平文では取得できません。
         - title: 接続ごとのVPN
           image: /images/vpn-desktop-ja.png
           alt: VPNプロファイルと使用する接続を並べたVPN画面
           body: >-
-            選んだ接続だけを、その接続専用のVPN経由で接続します。このマシンのルーティングとDNSは変更しません。WireGuard、OpenVPN、IKEv2/IPsecなどに対応しています。
+            選んだ接続だけを、その接続専用のVPN経由で接続します。クライアントのルーティングとDNSは変更しません。WireGuard、OpenVPN、IKEv2/IPsecなどに対応しています。
         - title: Androidアプリ
           image: /images/android-features.png
           alt: AndroidアプリのHome画面とConnections画面

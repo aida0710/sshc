@@ -5,7 +5,7 @@ import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal
 const localVersion = "v0.53.0";
 const remoteVersion = "v0.51.0";
 const newerRemoteVersion = "v0.60.0";
-const incompatibleHeading = "The sshc on bastion does not work with this machine’s";
+const incompatibleHeading = "The sshc on bastion does not work with the client’s";
 const vaultPassword = "bastion vault password";
 const sessionsPath = "/api/v1/engines/bastion/terminal/sessions";
 
@@ -332,7 +332,7 @@ test("sends the person to this machine's update when this machine's sshc is the 
   await openApplication(page, installation);
   await openSection(page, "Terminal");
   await chooseBastion(page);
-  const panel = page.getByRole("region", { name: "This machine’s sshc is too old to work with bastion", exact: true });
+  const panel = page.getByRole("region", { name: "The client’s sshc is too old to work with bastion", exact: true });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(newerRemoteVersion, { exact: true })).toBeVisible();
   await expect(panel).toContainText("Updating sshc on bastion does not help");
@@ -340,7 +340,7 @@ test("sends the person to this machine's update when this machine's sshc is the 
   await expect(panel.getByRole("button", { name: "Update bastion", exact: true })).toHaveCount(0);
   await screenshotInJapanese(page, "run-target-this-machine-older");
 
-  await panel.getByRole("button", { name: "Check this machine’s update", exact: true }).click();
+  await panel.getByRole("button", { name: "Check the client’s update", exact: true }).click();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("button", { name: /^Choose the remote session engine \(now: localhost/ }).first()).toBeVisible();
   expect(remote.actions).toEqual([]);
@@ -752,7 +752,10 @@ test("shows only the tag, or nothing, around a remote session once that is chose
 
 // リモートセッションでも、画面だけが読む設定（ここではテーマ）は、このマシンのプリセットから読む。接続先ごとに、
 // このマシンのどのプリセットで描くかを選べる。接続先の設定には何も書かない。
-// nameThisMachine は、このマシンの名前を作った名前にして見せる。画像に、テストを動かすマシンの本当の名前を写さない
+// 画像を撮る実行に与える時間。十数ページを PC とスマホの幅で撮り終えるのに足りる長さにする。
+const visualRunTimeoutMs = 180_000;
+
+// nameThisMachine は、クライアントのマシンの名前を作った名前にして見せる。画像に、テストを動かすマシンの本当の名前を写さない
 // ためである。答えはページの中で変える。ページの外から代わりに送った要求は、sshc エンジンが断るからである。
 async function nameThisMachine(page: Page, name: string): Promise<void> {
   await page.addInitScript((shownName) => {
@@ -760,17 +763,23 @@ async function nameThisMachine(page: Page, name: string): Promise<void> {
     window.fetch = async (input, init) => {
       const response = await realFetch(input, init);
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      if (url.pathname !== "/api/v1/settings" || (init?.method ?? "GET") !== "GET" || !response.ok) return response;
+      const ofEngine = /^\/api\/v1(\/engines\/[^/]+)?\/settings$/u.exec(url.pathname);
+      if (ofEngine === null || (init?.method ?? "GET") !== "GET" || !response.ok) return response;
       const settings = await response.clone().json() as { machineId: string; machines: { id: string; settings: { name?: string } }[] };
       const thisMachine = settings.machines.find((machine) => machine.id === settings.machineId);
-      if (thisMachine !== undefined) thisMachine.settings.name = shownName;
+      // リモートセッションの sshc エンジンの設定では、そのエンジンのマシンにも作った名前を付ける。
+      if (thisMachine !== undefined) thisMachine.settings.name = ofEngine[1] === undefined ? shownName : "pelican";
       return new Response(JSON.stringify(settings), { status: response.status, headers: response.headers });
     };
   }, name);
 }
 
 test("draws a remote session with this machine's preset chosen for it, and writes nothing to the engine's settings", async ({ page, installation }) => {
-  if (process.env.SSHC_VISUAL_DIR !== undefined) await nameThisMachine(page, "mirage");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    // 画像を撮るときは、撮るページの数だけ長くかかる。
+    test.setTimeout(visualRunTimeoutMs);
+    await nameThisMachine(page, "mirage");
+  }
   const remote = await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   // bastion の設定は、このマシンのものと違う。プリセットは標準だけで、テーマはダークパープル、文字は20px。
   await page.route(`**${bastionBase}/settings`, async (route) => {
@@ -818,7 +827,7 @@ test("draws a remote session with this machine's preset chosen for it, and write
     const shoot = async (path: string, name: string) => {
       await page.goto(new URL(path, page.url()).toString());
       await page.setViewportSize({ width: 1280, height: 800 });
-      await expect(page.locator(path === "/menu" ? "#menu-heading" : "[data-settings-owner]").first()).toBeVisible();
+      await expect(page.locator(path === "/menu" ? "#menu-heading" : path.startsWith("/settings/") ? "[data-settings-owner]" : "h1, h2").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: `${directory}/${name}.png` });
       await page.setViewportSize({ width: 390, height: 844 });
@@ -830,8 +839,12 @@ test("draws a remote session with this machine's preset chosen for it, and write
     await shoot("/settings/sessions", "remote-sessions");
     await shoot("/menu", "remote-menu");
     await shoot("/settings/general", "remote-general");
-    await shoot("/settings/this-machine/sessions", "remote-this-machine-sessions");
-    await shoot("/settings/this-machine/sftp", "remote-this-machine-sftp");
+    await shoot("/settings/client/sessions", "remote-this-machine-sessions");
+    await shoot("/settings/client/sftp", "remote-this-machine-sftp");
+    await shoot("/settings/machines", "remote-machines");
+    await shoot("/settings/client/machines", "remote-this-machine-machines");
+    await shoot("/settings/vault", "remote-vault");
+    await shoot("/sync", "remote-sync");
     await changeDisplayLanguage(page, "en");
     await chooseLocalhost(page);
     await changeDisplayLanguage(page, "ja");
@@ -840,6 +853,9 @@ test("draws a remote session with this machine's preset chosen for it, and write
     await shoot("/settings/sessions", "local-sessions");
     await shoot("/settings/sftp", "local-sftp");
     await shoot("/menu", "local-menu");
+    await shoot("/settings/machines", "local-machines");
+    await shoot("/settings/vault", "local-vault");
+    await shoot("/sync", "local-sync");
     await changeDisplayLanguage(page, "en");
     await chooseBastion(page);
   }
@@ -1037,7 +1053,7 @@ test("uses a compatible engine of another version without a panel", async ({ pag
   await page.getByRole("menuitem", { name: "Engine information…", exact: true }).click();
   const information = page.getByRole("dialog", { name: "Engine on bastion", exact: true });
   await expect(information.getByRole("definition").filter({ hasText: remoteVersion })).toBeVisible();
-  await expect(information.getByText(`this machine runs ${localVersion}`, { exact: true })).toBeVisible();
+  await expect(information.getByText(`the client runs ${localVersion}`, { exact: true })).toBeVisible();
 });
 
 test("says the host is being reached while a session opens, and why it could not be", async ({ page, installation }) => {

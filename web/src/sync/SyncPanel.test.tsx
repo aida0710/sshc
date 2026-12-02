@@ -2,6 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { LanguageProvider } from "../i18n/context";
+import { showRunTargetForTests } from "../settings/settingsStore";
 import { vaultStatus } from "../testing/vaultStatus";
 import { formatDateTime } from "../ui/format";
 import { ToastProvider } from "../ui/ToastProvider";
@@ -293,8 +295,15 @@ describe("SyncPanel", () => {
       await screen.findByText("There are no local changes to push."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Push this machine's settings" }),
+      screen.getByRole("button", { name: "Push the client's settings" }),
     ).toBeDisabled();
+  });
+
+  it("speaks of the remote session's machine by its connection name while one is chosen", async () => {
+    showRunTargetForTests("bastion");
+    render(<LanguageProvider initial="en"><SyncPanel api={buildApi(configured, nothingToDo)} /></LanguageProvider>);
+
+    expect(await screen.findByRole("button", { name: "Push bastion's settings" })).toBeInTheDocument();
   });
 
   it("compares and restores one encrypted revision without rewinding the remote head", async () => {
@@ -422,14 +431,14 @@ describe("SyncPanel", () => {
     expect(message).toHaveValue("Update config");
     await userEvent.clear(message);
     expect(
-      screen.getByRole("button", { name: "Push this machine's settings" }),
+      screen.getByRole("button", { name: "Push the client's settings" }),
     ).toBeDisabled();
     await userEvent.type(message, "Refresh production hosts");
     expect(
-      screen.getByRole("button", { name: "Push this machine's settings" }),
+      screen.getByRole("button", { name: "Push the client's settings" }),
     ).toBeEnabled();
     await userEvent.click(
-      screen.getByRole("button", { name: "Push this machine's settings" }),
+      screen.getByRole("button", { name: "Push the client's settings" }),
     );
     await waitFor(() =>
       expect(pushSnapshot).toHaveBeenCalledWith("Refresh production hosts"),
@@ -550,7 +559,7 @@ describe("SyncPanel", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Verify and save" }));
 
     expect(await screen.findByLabelText("Commit message")).toHaveValue("Update config");
-    expect(screen.getByRole("button", { name: "Push this machine's settings" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Push the client's settings" })).toBeEnabled();
   });
 
   it("keeps configured credentials collapsed until they need editing", async () => {
@@ -633,7 +642,7 @@ describe("SyncPanel", () => {
       await screen.findByRole("button", { name: "Check connection" }),
     ).toBeDisabled();
     expect(
-      screen.queryByRole("button", { name: "Push this machine's settings" }),
+      screen.queryByRole("button", { name: "Push the client's settings" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Check for changes" }),
@@ -730,11 +739,11 @@ describe("SyncPanel", () => {
     );
 
     expect(
-      await screen.findByText(/changed on this machine and another machine/),
+      await screen.findByText(/changed on the client and another machine/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Permissions: last sync 0600 · this machine 0700 · remote 0600",
+        "Permissions: last sync 0600 · the client 0700 · remote 0600",
       ),
     ).toBeInTheDocument();
     expect(
@@ -760,7 +769,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     );
 
     expect(
@@ -849,7 +858,7 @@ describe("SyncPanel", () => {
       await screen.findByRole("heading", { name: "Previous success" }),
     ).toBeInTheDocument();
     await userEvent.click(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -937,11 +946,11 @@ describe("SyncPanel", () => {
       screen.getByRole("button", { name: "Review remote changes" }),
     ).toBeEnabled();
     expect(
-      screen.queryByRole("button", { name: "Push this machine's settings" }),
+      screen.queryByRole("button", { name: "Push the client's settings" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Commit message")).not.toBeInTheDocument();
     expect(
-      screen.getByText(/Changes on this machine are never pushed/),
+      screen.getByText(/Changes on the client are never pushed/),
     ).toBeInTheDocument();
     expect(api.syncPushDraft).not.toHaveBeenCalled();
 
@@ -1073,7 +1082,7 @@ describe("SyncPanel", () => {
       screen.getByRole("button", { name: "Apply the snapshot" }),
     ).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: "Push this machine's settings" }),
+      screen.getByRole("button", { name: "Push the client's settings" }),
     ).toBeEnabled();
   });
 
@@ -1090,7 +1099,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1106,7 +1115,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1159,7 +1168,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1251,7 +1260,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     expect(
-      await screen.findByRole("button", { name: "Push this machine's settings" }),
+      await screen.findByRole("button", { name: "Push the client's settings" }),
     ).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Check for changes" }),
@@ -1515,7 +1524,7 @@ describe("SyncPanel", () => {
     render(<SyncPanel api={api} />);
 
     expect(
-      await screen.findByText(/would remove files from this machine/i),
+      await screen.findByText(/would remove files from the client/i),
     ).toBeInTheDocument();
   });
 
@@ -1575,14 +1584,14 @@ describe("SyncPanel", () => {
 
     await userEvent.click(
       await screen.findByRole("checkbox", {
-        name: /Keep this machine in sync/i,
+        name: /Keep the client in sync/i,
       }),
     );
 
     await waitFor(() => expect(setAutoSync).toHaveBeenCalledWith(true));
     expect(
       await screen.findByRole("checkbox", {
-        name: /Keep this machine in sync/i,
+        name: /Keep the client in sync/i,
       }),
     ).toBeChecked();
   });
@@ -1627,7 +1636,7 @@ describe("SyncPanel", () => {
 
       await waitFor(() => expect(message).toHaveValue(noChanges.message));
       expect(screen.getByText("There are no local changes to push.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Push this machine's settings" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Push the client's settings" })).toBeDisabled();
     });
 
     it("keeps a message typed by hand, because Sync now did not send it", async () => {
@@ -1768,7 +1777,7 @@ describe("SyncPanel", () => {
     );
     await userEvent.click(
       await screen.findByRole("button", {
-        name: "Keep this machine's version",
+        name: "Keep the client's version",
       }),
     );
 

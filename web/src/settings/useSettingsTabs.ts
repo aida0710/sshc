@@ -8,7 +8,7 @@ export type SettingsTabLabel = { tab: SettingsTab; label: string; caption: strin
 
 // useSettingsTabs は、設定のタブとその名前。Settings の画面と Menu で同じ並びと名前を出すために、ここで決める。
 // マシンは、接続先と同じように名前で呼ぶ（Machines で付けた名前）。リモートセッションを選んでいるあいだは、その
-// 接続名のタブが増え、画面を出している側のマシンには「クライアント」と添える。
+// 接続名のタブが増える。画面を出している側のマシンには、いつも「クライアント」と添える。
 export function useSettingsTabs(): { tabs: SettingsTabLabel[]; remoteShown: boolean } {
   const t = useTranslate();
   const runTarget = useShownRunTarget();
@@ -18,7 +18,7 @@ export function useSettingsTabs(): { tabs: SettingsTabLabel[]; remoteShown: bool
     {
       tab: "thisMachine",
       label: machineName === "" ? t("settings.tabThisMachine") : machineName,
-      caption: t(runTarget === null ? "settings.tabThisMachineCaption" : "settings.tabClientCaption"),
+      caption: t("settings.tabClientCaption"),
       icon: "engine",
     },
   ];

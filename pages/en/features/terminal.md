@@ -121,7 +121,7 @@ To return to the same screen after a disconnect, select **Open in tmux** under *
 
 ## Reopen sessions after a stop
 
-When the sshc engine stops (an update, a restart of the computer, a manual stop), it records the connection, workspace and working folder of each open session on this machine only.
+When the sshc engine stops (an update, a restart of the computer, a manual stop), it records the connection, workspace and working folder of each open session only on the machine the engine runs on.
 
 ```mermaid
 flowchart TD
@@ -236,7 +236,7 @@ Besides the configurable font size, pinching two fingers on a terminal, or turni
 
 ### Keep screen on
 
-**Keep screen on**, under the heading that names the preset in a terminal's "…" menu, keeps the screen from turning off while Terminal is shown (Screen Wake Lock API). It applies to every terminal and is saved in the preset this machine uses. It appears only when the browser opened sshc over HTTPS or `localhost`.
+**Keep screen on**, under the heading that names the preset in a terminal's "…" menu, keeps the screen from turning off while Terminal is shown (Screen Wake Lock API). It applies to every terminal and is saved in the preset the client (the machine that shows the screen) uses. It appears only when the browser opened sshc over HTTPS or `localhost`.
 
 ### Visibility reports and the status line
 

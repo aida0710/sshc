@@ -11,6 +11,8 @@ A VPN profile holds only what it takes to reach the VPN: its settings and secret
 
 This needs Docker 20.10 or later on the machine (the container is started with `docker run --pull never`). When Docker is missing or not running, sshc says so and refuses rather than falling back.
 
+This page calls the machine that shows the screen the client. While a [remote session](./remote-session) is chosen, VPN runs on the remote session's machine, so "the client" on this page then means that machine.
+
 ## What happens
 
 ```mermaid
@@ -292,7 +294,7 @@ A value that does not pin down one server is refused, because it would accept a 
 - One containing `*`, such as `*.example.jp`
 - `0.0.0.0` or `::`, and address ranges such as `10.0.0.0/8`
 
-With a pre-shared key, the server authenticates with the same key. The local ID is the ID the VPN server knows this machine by. No CA certificate is used.
+With a pre-shared key, the server authenticates with the same key. The local ID is the ID the VPN server knows the client by. No CA certificate is used.
 
 Set IKE and ESP proposals only when the VPN server does not accept the defaults. They are written as for L2TP/IPsec: the given proposals are offered first and the defaults after them, and a trailing `!` offers only the given ones.
 
@@ -478,7 +480,7 @@ When the target cannot be reached, it refuses rather than falling back to the or
 ## Limits
 
 - A target is an IPv4 address or a name; IPv6 addresses are not supported. Write an IPv4 address as four numbers, as in `10.0.0.1`; shorthand such as `10.1` and numbers with a leading zero such as `010.0.0.1` are refused. The VPN server itself cannot be a target.
-- Not available for hops beyond a jump host: those travel inside the first SSH connection, where this machine's VPN cannot apply.
-- A connection with a profile cannot also use `ProxyCommand`, which runs on this machine and is therefore outside the VPN. To reach the route from a `ProxyCommand`, leave the profile off and use `sshc vpn proxy` as shown above.
-- **Check reachability** does not dial a connection with a profile, because a direct dial from this machine does not travel through the VPN. Use **Check authentication with saved settings** in Connections, or **Test authentication** in Diagnostics, to see whether the host answers through the VPN; it goes through the route and starts the route when it is not up.
+- Not available for hops beyond a jump host: those travel inside the first SSH connection, where the client's VPN cannot apply.
+- A connection with a profile cannot also use `ProxyCommand`, which runs on the client and is therefore outside the VPN. To reach the route from a `ProxyCommand`, leave the profile off and use `sshc vpn proxy` as shown above.
+- **Check reachability** does not dial a connection with a profile, because a direct dial from the client does not travel through the VPN. Use **Check authentication with saved settings** in Connections, or **Test authentication** in Diagnostics, to see whether the host answers through the VPN; it goes through the route and starts the route when it is not up.
 - Verified on Linux so far. IKEv2/IPsec uses the XFRM interface of Docker's Linux kernel (Linux 4.19 or later).

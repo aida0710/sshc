@@ -1,9 +1,10 @@
-import { useTranslate } from "../i18n/context";
+import { ShownMachineWording, useTranslate } from "../i18n/context";
 import { DisclosureSummary } from "../ui/DisclosureSummary";
 import { Banner, bannerButton } from "../ui/Banner";
 import { CopyButton } from "../ui/CopyButton";
 import { Button } from "../ui/surface";
 import type { RequestFailureDiagnostic } from "../api/client";
+import { runTargetOfPath } from "../api/remoteEngines";
 import { workspaceRefusalMessages } from "../api/workspaceRefusals";
 
 export function diagnosticReport(version: string, diagnostic: RequestFailureDiagnostic): string {
@@ -17,15 +18,23 @@ export function diagnosticReport(version: string, diagnostic: RequestFailureDiag
   return lines.join("\n");
 }
 
-export function ErrorDiagnosticNotice({
-  diagnostic,
-  version,
-  onClose,
-}: {
+type ErrorDiagnosticNoticeProps = {
   diagnostic: RequestFailureDiagnostic;
   version: string;
   onClose: () => void;
-}) {
+};
+
+// 失敗の文は、失敗した要求が相手にしたエンジンのマシンの話として出す。リモートセッションを選んでいるあいだも、
+// クライアントのエンジンへの要求（画面が読むプリセットの保存など）は失敗する。
+export function ErrorDiagnosticNotice(props: ErrorDiagnosticNoticeProps) {
+  return (
+    <ShownMachineWording runTarget={runTargetOfPath(props.diagnostic.path)}>
+      <RequestFailureBanner {...props} />
+    </ShownMachineWording>
+  );
+}
+
+function RequestFailureBanner({ diagnostic, version, onClose }: ErrorDiagnosticNoticeProps) {
   const t = useTranslate();
   const report = diagnosticReport(version, diagnostic);
 

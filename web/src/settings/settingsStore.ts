@@ -80,8 +80,8 @@ function subscribeShownSwitch(listener: () => void) {
   };
 }
 
-// useShownRunTarget は、画面が描いているエンジン（null はこのマシン）である。Android のアプリが、「このマシン」を
-// 電話のことと言い換えてよいかを決めるのに使う。
+// useShownRunTarget は、画面が描いているエンジン（null はクライアント）である。画面の文に入れるマシンの名前
+// （i18n/shownMachineWording.ts）も、これで決める。
 export function useShownRunTarget(): string | null {
   return useSyncExternalStore(subscribeShownSwitch, () => shownRunTarget);
 }

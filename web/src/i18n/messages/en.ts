@@ -207,7 +207,7 @@ export const en = {
   "palette.openRemoteFiles": "Open remote files",
   "palette.openRemoteFilesDetail": "Browse a host over SFTP",
   "palette.openLocalShell": "Open a local shell",
-  "palette.openLocalShellDetail": "Start a terminal on this machine",
+  "palette.openLocalShellDetail": "Start a terminal on {shownMachine}",
   "palette.lockVault": "Lock the vault",
   "palette.lockVaultDetail": "Require the master password again",
   "palette.theme": "Theme: {name}",
@@ -258,7 +258,7 @@ export const en = {
   "sftp.moveTabToOtherPane": "Move to the other pane",
   "sftp.swapPanes": "Swap the left and right panes",
   "sftp.sideBySide": "Side by side",
-  "sftp.sideBySideHint": "Open this machine in a pane on the right",
+  "sftp.sideBySideHint": "Open local files in a pane on the right",
   "sftp.tabHasUnsavedEdits": "This tab has unsaved changes, so it cannot move to another pane.",
   "sftp.dropTabLeft": "Open in a new left pane",
   "sftp.dropTabRight": "Open in a new right pane",
@@ -662,7 +662,7 @@ export const en = {
   "runTarget.choose": "Choose the remote session engine (now: {name})",
   "runTarget.heading": "Engines",
   "runTarget.thisMachine": "localhost",
-  "runTarget.thisMachineNote": "this machine",
+  "runTarget.thisMachineNote": "{clientMachine}",
   "runTarget.unread": "New notifications",
   "runTarget.unreadElsewhere": "Another engine has new notifications",
   "runTarget.actions": "Actions for engine {alias}",
@@ -694,17 +694,17 @@ export const en = {
   "runTarget.actionLogLost": "Could not read the progress of the action on {alias}. Check the result on that host.",
   "runTarget.unavailableHeading": "Could not connect to {alias}",
   "runTarget.lockedHeading": "The vault on {alias} is locked",
-  "runTarget.incompatibleHeading": "The sshc on {alias} does not work with this machine’s",
+  "runTarget.incompatibleHeading": "The sshc on {alias} does not work with {clientMachine}’s",
   "runTarget.reconnect": "Reconnect now",
   "runTarget.useThisMachine": "Switch back to localhost",
   "runTarget.connectFailedHeading": "Could not connect to {alias} over SSH",
   "runTarget.lockedReason": "Enter its password to open the sessions on {alias}.",
-  "runTarget.incompatibleReason": "Its version does not work with this machine’s sshc. Update sshc on {alias} to use it. If this machine’s sshc is the older one, update it here instead.",
-  "runTarget.remoteOlderReason": "The sshc on {alias} is the older one and does not work with this machine’s. Update sshc on {alias} to use it.",
-  "runTarget.thisMachineOlderHeading": "This machine’s sshc is too old to work with {alias}",
-  "runTarget.thisMachineOlderReason": "The sshc on {alias} is the newer one and does not work with this machine’s. Update this machine’s sshc to use it. Updating sshc on {alias} does not help.",
-  "runTarget.updateThisMachine": "Check this machine’s update",
-  "runTarget.updateThisMachineHint": "Switches back to localhost and opens the update page of this machine’s sshc. The sessions running on {alias} keep running.",
+  "runTarget.incompatibleReason": "Its version does not work with {clientMachine}’s sshc. Update sshc on {alias} to use it. If {clientMachine}’s sshc is the older one, update it here instead.",
+  "runTarget.remoteOlderReason": "The sshc on {alias} is the older one and does not work with {clientMachine}’s. Update sshc on {alias} to use it.",
+  "runTarget.thisMachineOlderHeading": "{ClientMachine}’s sshc is too old to work with {alias}",
+  "runTarget.thisMachineOlderReason": "The sshc on {alias} is the newer one and does not work with {clientMachine}’s. Update {clientMachine}’s sshc to use it. Updating sshc on {alias} does not help.",
+  "runTarget.updateThisMachine": "Check {clientMachine}’s update",
+  "runTarget.updateThisMachineHint": "Switches back to localhost and opens the update page of {clientMachine}’s sshc. The sessions running on {alias} keep running.",
   "runTarget.compatibilityOf": "Compatibility {number}",
   "runTarget.lastTried": "Last tried",
   "runTarget.retrying": "Tries again {seconds} s after each attempt ends",
@@ -712,7 +712,7 @@ export const en = {
   "runTarget.connectingDetail": "If the host does not answer, this waits until the SSH connection times out (30 seconds by default).",
   "runTarget.awaitingEngine": "Waiting for the sshc engine on {alias}",
   "runTarget.awaitingEngineDetail": "The SSH connection is up. If the engine does not answer, this gives up after about 25 seconds.",
-  "runTarget.loadingThisMachine": "Loading this machine's sessions",
+  "runTarget.loadingThisMachine": "Loading {clientMachine}'s sessions",
   "runTarget.elapsed": "{seconds} s elapsed",
   "runTarget.chooseWhile": "Choose the remote session engine (now: {name}, {state})",
   "runTarget.stateConnecting": "Connecting",
@@ -732,24 +732,24 @@ export const en = {
   "compatibility.changeUnknown": "Remote session compatibility: {from} now. The number after the update could not be checked.",
   "compatibility.none": "none",
   "compatibility.sameForThisMachine": "The number stays the same, so the sshc on your remote hosts keeps working without an update.",
-  "compatibility.sameForRemote": "The number stays the same, so this machine’s sshc keeps working with it without an update.",
+  "compatibility.sameForRemote": "The number stays the same, so {clientMachine}’s sshc keeps working with it without an update.",
   "compatibility.changesForThisMachine": "The number changes, so remote sessions cannot be used until the sshc on the remote host is updated too.",
-  "compatibility.changesForRemote": "The number changes, so {alias} cannot be used as a remote session until this machine’s sshc is updated too.",
-  "compatibility.matchesThisMachine": "It becomes the same number as this machine’s ({thisMachine}), so {alias} can be used as a remote session.",
-  "compatibility.differsFromThisMachine": "This machine’s is {thisMachine}, so {alias} still cannot be used as a remote session after the update.",
+  "compatibility.changesForRemote": "The number changes, so {alias} cannot be used as a remote session until {clientMachine}’s sshc is updated too.",
+  "compatibility.matchesThisMachine": "It becomes the same number as {clientMachine}’s ({thisMachine}), so {alias} can be used as a remote session.",
+  "compatibility.differsFromThisMachine": "{ClientMachine}’s is {thisMachine}, so {alias} still cannot be used as a remote session after the update.",
   "engineInfo.open": "Engine information…",
   "engineInfo.heading": "Engine on {alias}",
   "engineInfo.version": "Version",
-  "engineInfo.versionDiffers": "this machine runs {local}",
+  "engineInfo.versionDiffers": "{clientMachine} runs {local}",
   "engineInfo.vault": "Vault",
   "engineInfo.sessions": "Sessions",
   "engineInfo.sessionCount": "{count}",
   "engineInfo.vaultNone": "not created",
   "engineInfo.vaultLocked": "locked",
   "engineInfo.vaultUnlocked": "unlocked",
-  "engineInfo.incompatible": "Cannot connect to {alias} because its sshc version does not work with this machine’s. Update it?",
-  "engineInfo.remoteOlder": "Cannot connect to {alias} because its sshc is the older one and does not work with this machine’s. Update it?",
-  "engineInfo.thisMachineOlder": "Cannot connect to {alias} because this machine’s sshc is the older one and does not work with the sshc on {alias}. Update this machine’s sshc. Updating {alias} does not help.",
+  "engineInfo.incompatible": "Cannot connect to {alias} because its sshc version does not work with {clientMachine}’s. Update it?",
+  "engineInfo.remoteOlder": "Cannot connect to {alias} because its sshc is the older one and does not work with {clientMachine}’s. Update it?",
+  "engineInfo.thisMachineOlder": "Cannot connect to {alias} because {clientMachine}’s sshc is the older one and does not work with the sshc on {alias}. Update {clientMachine}’s sshc. Updating {alias} does not help.",
   "engineInfo.update": "Update",
   "engineInfo.restart": "Restart",
   "engineInfo.stop": "Stop",
@@ -961,7 +961,7 @@ export const en = {
   "terminal.sessionList": "Open sessions",
   "terminal.endingSessions": "Sessions that end",
   "terminal.openShell": "Local shell",
-  "terminal.remoteIncompatible": "Cannot connect to the remote sshc engine because its sshc version does not work with this machine’s.",
+  "terminal.remoteIncompatible": "Cannot connect to the remote sshc engine because its sshc version does not work with {clientMachine}’s.",
   "terminal.remoteVaultLocked": "The vault of the remote sshc engine is locked.",
   "terminal.remoteEngineUnavailable": "The remote sshc engine cannot be reached. Reconnect, or switch back to localhost.",
   "terminal.newSessionSearch": "Search, or user@host:port",
@@ -1168,7 +1168,7 @@ export const en = {
   "terminal.connectRefused": "The connection was refused. Check that the SSH server is running and that the port is right.",
   "terminal.connectTimedOut": "The connection does not answer. Check its power, its network and any firewall.",
   "terminal.connectHostNotFound": "The connection's name has no IP address. Check HostName.",
-  "terminal.connectNoNetwork": "Cannot reach the network. Check this device's connection.",
+  "terminal.connectNoNetwork": "Cannot reach the network. Check {shownMachine}'s network connection.",
   "terminal.connectHostUnreachable": "The connection cannot be reached. Check the network and its power.",
   "terminal.connectClosed": "The other side closed the connection. Check its SSH server.",
   "terminal.connectFailed":
@@ -1561,12 +1561,11 @@ export const en = {
   "settings.presetUseOnScreenFor": "Use on the screen of {name}",
   "settings.tabPreset": "Presets",
   "menu.appCaption": "License, language and signing out",
-  "settings.tabThisMachine": "This machine",
+  "settings.tabThisMachine": "Client",
   "settings.groupScreen": "Screen",
   "settings.groupEngine": "Engine",
   "settings.groupAllMachines": "All machines",
   "settings.scopePresetOf": "{owner}'s preset: {name}",
-  "settings.tabThisMachineCaption": "The machine sshc runs on",
   "settings.clientEngineNote": "These are the client's ({client}) settings and do not apply to sessions on {remote}. To change them for sessions on {remote}, use {page} of {remote}.",
   "settings.clientEngineNoteOpen": "Open {page} of {remote}",
   "settings.tabClientCaption": "Client",
@@ -1726,7 +1725,7 @@ export const en = {
   "settings.scopeAllMachines": "All machines",
   "settings.scopePreset": "Preset: {name}",
   "settings.scopeEachMachine": "Each machine",
-  "settings.scopeThisMachine": "This machine only",
+  "settings.scopeThisMachine": "{ShownMachine} only",
   "settings.presetToEdit": "Preset to edit",
   "settings.presetActions": "Actions for {name}",
   "settings.languageLabel": "Display language",
@@ -1741,7 +1740,7 @@ export const en = {
   "settings.machineColumnPreset": "Preset",
   "settings.machineColumnPort": "Port",
   "settings.machineColumnStarted": "Last start",
-  "settings.thisMachine": "This machine",
+  "settings.thisMachine": "In use",
   "settings.machinePortAutomatic": "Automatic",
   "settings.machinePortHint": "A port takes effect when that machine's sshc engine starts next. Left empty, each machine uses its own fixed port (54447 at first).",
   "settings.machineActions": "Actions for {name}",
@@ -1759,11 +1758,11 @@ export const en = {
   "settings.machineSessionLogDefault": "Leave it empty for the usual place ({path}).",
   "settings.machineSessionLogSave": "Save",
   "settings.machineSessionLogInvalid": "Enter an absolute path or one that starts with ~/.",
-  "settings.machineSessionLogUnsupported": "This machine keeps no logs (Android, or an sshc from before session logs).",
+  "settings.machineSessionLogUnsupported": "{name} keeps no logs (Android, or an sshc from before session logs).",
   "settings.machineRenameHeading": "Rename machine",
   "settings.machineNameLabel": "Machine name",
   "settings.machineRemove": "Remove from the list",
-  "settings.machineRemoveHeading": "Remove this machine from the list?",
+  "settings.machineRemoveHeading": "Remove the machine from the list?",
   "settings.machineRemoveBody": "{name} is taken off the list on every synced machine. Its sshc engine adds it again the next time it starts.",
   "settings.machineSaveFailed": "The machine's settings could not be saved.",
   "settings.machineNeverStarted": "Not recorded",
@@ -1904,13 +1903,13 @@ export const en = {
   "section.keyPassphrases": "Key passphrases",
   "section.otp": "OTP",
   "lock.explainNew":
-    "Choose whether to protect this device’s vault with a password. A password must contain at least 4 characters.",
+    "Choose whether to protect {shownMachine}’s vault with a password. A password must contain at least 4 characters.",
   "lock.explainOpen": "Enter your master password to unlock sshc.",
   "lock.noRecovery":
     "The master password cannot be recovered. If you lose it, the vault, snippets, and encrypted backups cannot be opened.",
-  "lock.explainPasswordless": "This device uses the vault without a password.",
+  "lock.explainPasswordless": "{ShownMachine} uses the vault without a password.",
   "lock.withoutPassword": "Use without a password",
-  "lock.withoutPasswordHint": "Opens automatically when sshc starts. Protection of local data relies on your OS account and device security. Sync encryption stays enabled.",
+  "lock.withoutPasswordHint": "Opens automatically when sshc starts. Protection of local data relies on your OS account and the security of {shownMachine}. Sync encryption stays enabled.",
   "lock.shortPasswordHint": "A short password offers limited protection if local files are copied. A longer, unpredictable password provides stronger protection.",
   "lock.password": "Master password",
   "lock.confirm": "Confirm master password",
@@ -2003,10 +2002,10 @@ export const en = {
   "section.vpn": "VPN",
   "vpn.heading": "VPN",
   "vpn.description":
-    "Requires Docker on this machine. The VPN runs in a container held by the engine, so this machine's routing and DNS are untouched.",
+    "Requires Docker on {shownMachine}. The VPN runs in a container held by the engine, so {shownMachine}'s routing and DNS are untouched.",
   "vpn.loading": "Loading VPN profiles…",
   "vpn.failed": "The VPN operation failed.",
-  "vpn.unavailable": "This machine cannot open VPN routes.",
+  "vpn.unavailable": "{ShownMachine} cannot open VPN routes.",
   "vpn.unavailableDetail": "Details: {detail}",
   "vpn.empty": "None yet.",
   "vpn.profilesHeading": "VPN profiles",
@@ -2100,7 +2099,7 @@ export const en = {
   "vpn.ikev2AuthenticationPSK": "Pre-shared key (PSK)",
   "vpn.ikev2Identity": "Username or local ID",
   "vpn.localIdentity": "Local ID",
-  "vpn.localIdentityHint": "The ID the VPN server knows this machine by.",
+  "vpn.localIdentityHint": "The ID the VPN server knows {shownMachine} by.",
   "vpn.serverIdentity": "Server ID (remote ID)",
   "vpn.serverIdentityHint": "Blank uses the VPN server field. With a username and a password, give the name written in the server's certificate.",
   "vpn.caCertificate": "CA certificate (PEM)",
@@ -2227,7 +2226,7 @@ export const en = {
   "diagnostic.requestFailedHint":
     "sshc reported {code}. Open the safe diagnostic details when reporting the problem.",
   "diagnostic.workspaceBusy":
-    "Another sshc process has kept updating settings on this machine for more than 30 seconds. Try again after it finishes.",
+    "Another sshc process has kept updating settings on {shownMachine} for more than 30 seconds. Try again after it finishes.",
   "diagnostic.workspacePendingTransaction":
     "An interrupted change is still pending, so nothing was saved. Complete or roll it back in History, then try again.",
   "diagnostic.showDetails": "Show diagnostic details",
@@ -2513,7 +2512,7 @@ export const en = {
   "sync.warningMore": "Details",
   "sync.warningLess": "Hide details",
   "sync.warning":
-    "The sync includes regular files under ~/.ssh that do not match the exclusion rules; this may include private keys. The snapshot is encrypted on this machine with the key below before upload, so the storage provider does not receive the synchronised content in plaintext. However, anyone with the bucket credentials can download the encrypted snapshot and attempt to guess the encryption key offline without a time limit.",
+    "The sync includes regular files under ~/.ssh that do not match the exclusion rules; this may include private keys. The snapshot is encrypted on {shownMachine} with the key below before upload, so the storage provider does not receive the synchronised content in plaintext. However, anyone with the bucket credentials can download the encrypted snapshot and attempt to guess the encryption key offline without a time limit.",
   "sync.statusFailed": "The sync settings could not be read.",
   "sync.bucketHeading": "Bucket",
   "sync.notConfigured": "No bucket is configured yet.",
@@ -2535,31 +2534,31 @@ export const en = {
     "These settings are encrypted with the master password. Unlock the vault to view them.",
   "sync.unlockFailed": "The master password is incorrect.",
   "sync.noVault":
-    "This machine has no vault yet. Create one from a Vault page, then come back.",
+    "{ShownMachine} has no vault yet. Create one from a Vault page, then come back.",
   "sync.direction": "Direction",
   "sync.direction.both": "Send and receive",
   "sync.direction.push": "Send only",
   "sync.direction.pull": "Receive only",
   "sync.direction.both.hint":
-    "This machine can send local changes and apply changes sent by other machines.",
+    "{ShownMachine} can send its changes and apply changes sent by other machines.",
   "sync.direction.push.hint":
-    "This machine only sends changes. Changes from other machines are not applied, but you can still preview them.",
+    "{ShownMachine} only sends changes. Changes from other machines are not applied, but you can still preview them.",
   "sync.direction.pull.hint":
-    "This machine only receives changes. Local changes are not sent to the bucket or other machines.",
+    "{ShownMachine} only receives changes. Its changes are not sent to the bucket or other machines.",
   "sync.changeDirection": "Change direction",
   "sync.directionDialog.heading": "Change the sync direction",
   "sync.directionDialog.loading": "Checking the changes to send…",
   "sync.directionDialog.listFailed": "The changes to send could not be checked. The direction cannot be changed until they are.",
-  "sync.directionDialog.nothingToSend": "This machine has no changes waiting to be sent.",
-  "sync.directionDialog.willSend": "After the change, the next sync sends these changes from this machine to the bucket. They reach every other machine that uses it.",
-  "sync.directionDialog.willKeep": "After the change, these changes on this machine are not sent and stay only here.",
+  "sync.directionDialog.nothingToSend": "{ShownMachine} has no changes waiting to be sent.",
+  "sync.directionDialog.willSend": "After the change, the next sync sends these changes from {shownMachine} to the bucket. They reach every other machine that uses it.",
+  "sync.directionDialog.willKeep": "After the change, these changes are not sent and stay only on {shownMachine}.",
   "sync.directionChanged": "The sync direction was changed.",
   "sync.directionFailed": "The sync direction could not be changed.",
   "sync.editSettings": "Edit bucket settings",
   "sync.cancelSettings": "Cancel editing",
   "sync.configureFailed": "The bucket could not be configured.",
   "sync.detailsHeading": "Details and history",
-  "sync.neverSynced": "This machine has not synced yet.",
+  "sync.neverSynced": "{ShownMachine} has not synced yet.",
   "sync.lastSynced": "Last synced {at}, {count} files.",
   "sync.key": "Encryption key",
   "sync.keyHint":
@@ -2594,11 +2593,11 @@ export const en = {
   "sync.bucketTimeout":
     "The object store did not respond in time. Check the network and endpoint.",
   "sync.bucketDNSFailed":
-    "The endpoint hostname could not be resolved. Check the address and this device's DNS connection.",
+    "The endpoint hostname could not be resolved. Check the address and {shownMachine}'s DNS settings.",
   "sync.bucketTLSFailed":
-    "The secure connection to the endpoint could not be verified. Check the HTTPS address and this device's clock.",
+    "The secure connection to the endpoint could not be verified. Check the HTTPS address and {shownMachine}'s clock.",
   "sync.bucketUnreachable":
-    "The object store could not be reached. Check this device's network and the endpoint.",
+    "The object store could not be reached. Check {shownMachine}'s network and the endpoint.",
   "sync.snapshotDownloadIncomplete":
     "The encrypted snapshot download ended early. Check the network and try receiving it again.",
   "sync.snapshotCostRefused":
@@ -2614,9 +2613,9 @@ export const en = {
   "sync.internalFailed":
     "Sync encountered an unclassified internal error. Include the diagnostic code below when reporting it.",
   "sync.localChanged":
-    "Settings on this machine changed after the preview. Nothing was overwritten. Check for changes again.",
+    "Settings on {shownMachine} changed after the preview. Nothing was overwritten. Check for changes again.",
   "sync.workspaceBusy":
-    "Another operation is updating settings on this machine. Try again after it finishes.",
+    "Another operation is updating settings on {shownMachine}. Try again after it finishes.",
   "sync.pendingTransaction":
     "An interrupted change is still pending, so sync could not run. Complete or roll it back in History, then try again.",
   "sync.localPathUnportable":
@@ -2632,31 +2631,31 @@ export const en = {
   "sync.objectPathInvalid":
     "The path in the bucket contains a value that cannot be used. In each part between slashes (/), use only letters, digits, hyphens (-), periods (.) and underscores (_).",
   "sync.pullConflicts":
-    "Some files changed on both this machine and another machine, so nothing was applied. Use Check for changes to choose which version to keep for each file.",
+    "Some files changed on both {shownMachine} and another machine, so nothing was applied. Use Check for changes to choose which version to keep for each file.",
   "sync.pushRefused":
-    "This machine is set to Receive only, so it cannot send. To send from it, change the direction.",
+    "{ShownMachine} is set to Receive only, so it cannot send. To send from it, change the direction.",
   "sync.applyRefused":
-    "This machine is set to Send only, so it cannot apply remote changes. To apply them, change the direction.",
+    "{ShownMachine} is set to Send only, so it cannot apply remote changes. To apply them, change the direction.",
   "sync.forcePushTargetInvalid":
     "The replacement confirmation is not valid. Nothing was changed. Refresh bucket status, then replace the snapshot again.",
   "sync.historyTargetInvalid": "The selected revision cannot be read from this bucket's history. Refresh revision history, then select it again.",
   "sync.autoHint.both":
-    "While the Vault is unlocked, sshc checks the remote once a minute. After a local setting changes, it waits until five seconds pass without another change and pushes once. Conflicts and changes that remove files are not applied automatically; automatic sync stops and reports them.",
+    "While the Vault is unlocked, sshc checks the remote once a minute. After a setting on {shownMachine} changes, it waits until five seconds pass without another change and pushes once. Conflicts and changes that remove files are not applied automatically; automatic sync stops and reports them.",
   "sync.autoHint.pull":
-    "While the Vault is unlocked, sshc checks the remote once a minute. Changes on this machine are never pushed. Automatic receiving stops and reports conflicts or changes that would remove files.",
+    "While the Vault is unlocked, sshc checks the remote once a minute. Changes on {shownMachine} are never pushed. Automatic receiving stops and reports conflicts or changes that would remove files.",
   "sync.autoHint.push":
-    "While the Vault is unlocked, sshc checks whether the remote has changed. After a local setting changes, it waits until five seconds pass without another change and pushes once. Remote content is never applied to this machine.",
-  "sync.autoEnable": "Keep this machine in sync automatically",
+    "While the Vault is unlocked, sshc checks whether the remote has changed. After a setting on {shownMachine} changes, it waits until five seconds pass without another change and pushes once. Remote content is never applied to {shownMachine}.",
+  "sync.autoEnable": "Keep {shownMachine} in sync automatically",
   "sync.autoIdle": "Stopped",
   "sync.autoLastRan": "Last checked {at}.",
   "sync.autoBlockedConflicts":
-    "Automatic sync stopped because the same files changed on this machine and another machine. Select Check for changes to compare them.",
+    "Automatic sync stopped because the same files changed on {shownMachine} and another machine. Select Check for changes to compare them.",
   "sync.autoBlockedRemovals":
-    "Automatic sync stopped because applying the snapshot would remove files from this machine. Select Check for changes to review them.",
+    "Automatic sync stopped because applying the snapshot would remove files from {shownMachine}. Select Check for changes to review them.",
   "sync.autoBlockedRemoteMoved":
     "Automatic sync stopped before uploading because another machine changed the remote snapshot. Download those changes or explicitly replace the confirmed remote snapshot.",
   "sync.autoBlockedRemoteMovedPull":
-    "The current remote has diverged from the last revision received by this machine. Automatic receiving stopped to prevent an unintended rollback.",
+    "The current remote has diverged from the last revision received by {shownMachine}. Automatic receiving stopped to prevent an unintended rollback.",
   "sync.remoteHeadReviewHint":
     "A receive-only machine can explicitly accept the current remote as authoritative. Review when it was created, its source, and the affected files before applying it.",
   "sync.remoteHeadReview": "Review current remote",
@@ -2670,7 +2669,7 @@ export const en = {
   "sync.autoFailedLast":
     "The previous check could not reach the bucket. Automatic sync will try again.",
   "sync.autoFailedWrongKey":
-    "The remote snapshot cannot be opened with this machine's synchronization key. The same generation will not be downloaded again automatically.",
+    "The remote snapshot cannot be opened with {shownMachine}'s synchronization key. The same generation will not be downloaded again automatically.",
   "sync.autoFailedSchema":
     "The remote snapshot uses an unsupported format. The same generation will not be downloaded again automatically.",
   "sync.autoFailed": "The setting could not be saved.",
@@ -2680,9 +2679,9 @@ export const en = {
   "sync.autoNowFailed": "The sync check could not be run.",
   "sync.transferHeading": "Send or review changes",
   "sync.transferHint.both":
-    "Push this machine's settings, or review the remote snapshot before applying it.",
+    "Push {shownMachine}'s settings, or review the remote snapshot before applying it.",
   "sync.transferHint.push":
-    "Push this machine's settings. Remote content is not applied to this machine.",
+    "Push {shownMachine}'s settings. Remote content is not applied to {shownMachine}.",
   "sync.commitMessage": "Commit message",
   "sync.commitMessagePlaceholder": "Describe this snapshot",
   "sync.commitMessageHint":
@@ -2701,9 +2700,9 @@ export const en = {
   "sync.bucketLive": "Current snapshot",
   "sync.bucketLiveEmpty": "The bucket has no current snapshot.",
   "sync.bucketLocalCurrent":
-    "This machine has acknowledged the current remote generation.",
+    "{ShownMachine} has acknowledged the current remote generation.",
   "sync.bucketLocalBehind":
-    "The remote generation differs from this machine's last acknowledged snapshot.",
+    "The remote generation differs from {shownMachine}'s last acknowledged snapshot.",
   "sync.bucketHistory": "Dated history · {count}",
   "sync.bucketHistoryShowing": "Showing the latest {shown} of {count} entries.",
   "sync.bucketHistoryExpand": "Show all history",
@@ -2716,7 +2715,7 @@ export const en = {
   "sync.bucketCheckedAt": "Bucket checked at {at}.",
   "sync.historyHeading": "Encrypted revision history",
   "sync.historyHint":
-    "Decrypts a bounded recent window on this machine and shows it as a commit graph. File contents never enter the API response.",
+    "Decrypts a bounded recent window on {shownMachine} and shows it as a commit graph. File contents never enter the API response.",
   "sync.historyRefresh": "Refresh revision history",
   "sync.historyNeedsKey":
     "Set the shared encryption key to read revision history.",
@@ -2747,9 +2746,9 @@ export const en = {
   "sync.historyRestorePreview": "Preview restoring this revision",
   "sync.forceHeading": "Replace the remote snapshot",
   "sync.forceHint":
-    "Use this when changing to a bucket that already contains an unreadable or unwanted snapshot. This machine's settings are encrypted and replace only the exact remote generation shown above. If it changes after confirmation, the operation is cancelled. Existing dated history is not deleted.",
+    "Use this when changing to a bucket that already contains an unreadable or unwanted snapshot. {ShownMachine}'s settings are encrypted and replace only the exact remote generation shown above. If it changes after confirmation, the operation is cancelled. Existing dated history is not deleted.",
   "sync.forceConfirm":
-    "I understand that the current remote snapshot will be replaced with this machine's settings.",
+    "I understand that the current remote snapshot will be replaced with {shownMachine}'s settings.",
   "sync.forcePush": "Replace the remote snapshot",
   "sync.forcePushShort": "Force send",
   "sync.forcePull": "Force receive",
@@ -2757,10 +2756,10 @@ export const en = {
   "sync.forcePushed": "Replaced the confirmed remote snapshot.",
   "sync.forceFailed":
     "The remote snapshot could not be replaced. Refresh the bucket status and confirm again.",
-  "sync.push": "Push this machine's settings",
+  "sync.push": "Push {shownMachine}'s settings",
   "sync.pushed": "Pushed.",
   "sync.pushFailed":
-    "The snapshot could not be uploaded. If another machine uploaded changes after this machine's last sync, download those changes first.",
+    "The snapshot could not be uploaded. If another machine uploaded changes after {shownMachine}'s last sync, download those changes first.",
   "sync.noLocalChanges": "There are no local changes to push.",
   "sync.remoteMoved":
     "Another machine changed the current snapshot, so the update was cancelled before retrying. Download the other machine's changes or explicitly replace the confirmed remote snapshot.",
@@ -2776,18 +2775,18 @@ export const en = {
     "I understand that older history snapshots stay in the bucket encrypted with the previous key. sshc can no longer read them with the new key, and anyone who knows the previous key can still decrypt them.",
   "sync.preview": "Check for changes",
   "sync.pullFailed": "The snapshot could not be read.",
-  "sync.alreadyMatches": "This machine's settings already match the snapshot.",
+  "sync.alreadyMatches": "{ShownMachine}'s settings already match the snapshot.",
   "sync.previewHeading": "What a pull would change",
   "sync.conflictExplain":
-    "These files changed on this machine and another machine. The same configuration block cannot be merged automatically, so nothing was applied. Merge the files manually in the Configuration files screen, or upload from the machine whose version you want to keep.",
+    "These files changed on {shownMachine} and another machine. The same configuration block cannot be merged automatically, so nothing was applied. Merge the files manually in the Configuration files screen, or upload from the machine whose version you want to keep.",
   "sync.conflictPermissions":
-    "Permissions: last sync {base} · this machine {local} · remote {remote}",
-  "sync.keepMine": "Keep this machine's version",
+    "Permissions: last sync {base} · {shownMachine} {local} · remote {remote}",
+  "sync.keepMine": "Keep {shownMachine}'s version",
   "sync.takeTheirs": "Use the other machine's version",
   "sync.wouldWrite": "{count} files would be written:",
   "sync.wouldRemove": "{count} files would be removed:",
   "sync.confirmOverwrite":
-    "This will overwrite files in ~/.ssh and remove the files listed above from this machine. Every affected file is first copied to ~/.ssh/sshc/backups/ and can be restored from History. Continue?",
+    "This will overwrite files in ~/.ssh and remove the files listed above from {shownMachine}. Every affected file is first copied to ~/.ssh/sshc/backups/ and can be restored from History. Continue?",
   "sync.apply": "Apply the snapshot",
   "sync.applied": "Applied. The change is in History and can be rolled back.",
   "sync.applyFailed": "The snapshot could not be applied.",
@@ -2861,7 +2860,7 @@ export const en = {
   "diag.outcome.authenticationFailed": "The authentication test failed.",
   "diag.directDialNotice": "This check connected to the destination directly. ProxyJump, ProxyCommand and any jump-host firewall were not used, so a host reachable only through a jump host fails here.",
   "diag.vpnRouteNotice":
-    "This connection goes through a VPN, so the check did not connect to the destination: a direct connection from this machine does not use the VPN route. The authentication check connects through the VPN.",
+    "This connection goes through a VPN, so the check did not connect to the destination: a direct connection from {shownMachine} does not use the VPN route. The authentication check connects through the VPN.",
   "diag.complexity.wildcardPattern": "This block applies through a wildcard pattern.",
   "diag.complexity.negatedPattern": "This block excludes some hosts with a negated pattern (!).",
   "diag.complexity.matchBlock": "Match conditions are evaluated while connecting, so this block may override the values shown here.",

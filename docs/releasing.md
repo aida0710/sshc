@@ -16,7 +16,7 @@
 
 ## リモートセッションの互換の番号
 
-このマシンのsshcエンジンは、リモートのsshcエンジン（SSHの接続先で動くsshcエンジン）を、sshcのバージョンではなく互換の番号で照合します。番号は`internal/remoteengine/remote_engine.go`の`Compatibility`の1か所にだけあり、sshcエンジンはhandoffの`runTargetCompatibility`に書きます。番号が同じなら、バージョンが違ってもリモートセッションに使えます。
+クライアント（画面を出している側のマシン）のsshcエンジンは、リモートのsshcエンジン（SSHの接続先で動くsshcエンジン）を、sshcのバージョンではなく互換の番号で照合します。番号は`internal/remoteengine/remote_engine.go`の`Compatibility`の1か所にだけあり、sshcエンジンはhandoffの`runTargetCompatibility`に書きます。番号が同じなら、バージョンが違ってもリモートセッションに使えます。
 
 次のどれかを、古いsshcと通じない形に変えた変更では、同じ変更で`Compatibility`を1つ上げてください。
 
@@ -24,7 +24,7 @@
 - handoffと`/cli/`の手順（資格の受け取り方、身元の確かめ方）
 - ターミナルの入出力のストリームの形
 
-取り次ぐAPIの答えに項目を足すだけの変更も、古いsshcと通じません。画面は答えを自分のバージョンのschemaで確かめ、知らない項目のある答えを断るためです。設定の文書（`/api/v1/settings`の答え）に入る、プリセット・マシンの設定・画面の状態（`interface`）の項目も同じです。同期するファイル（`state.json`など）も、古いsshcエンジンは知らない項目を断ります。このマシンだけが使う値は、取り次がず同期もしない場所（`/api/v1/engines`の一覧、新しい操作）に置けば、番号を上げずに済みます。
+取り次ぐAPIの答えに項目を足すだけの変更も、古いsshcと通じません。画面は答えを自分のバージョンのschemaで確かめ、知らない項目のある答えを断るためです。設定の文書（`/api/v1/settings`の答え）に入る、プリセット・マシンの設定・画面の状態（`interface`）の項目も同じです。同期するファイル（`state.json`など）も、古いsshcエンジンは知らない項目を断ります。クライアントだけが使う値は、取り次がず同期もしない場所（`/api/v1/engines`の一覧、新しい操作）に置けば、番号を上げずに済みます。
 
 更新の確認（画面と`sshc update`）は、更新で番号がどう変わるかを表示します。更新先の番号はそのタグの`internal/remoteengine/remote_engine.go`の`const Compatibility = N`の行から読みます（`internal/releasecheck/run_target_compatibility.go`）。このファイルの場所と行の形を変えると、公開済みのsshcが新しいリリースの番号を読めなくなり、「確認できませんでした」と表示します。`internal/remoteengine`のテストが今のソースをこの形で読めることを確かめます。
 
@@ -56,7 +56,7 @@ scripts/release/publish.sh v0.33.2
 2. 注釈付きタグを作成してpush
 3. Releaseワークフローのrunを見つけ、`release` environmentだけを実行者の認証情報で承認（確認の入力は求めない）
 4. ワークフローのすべてのjobが成功するまで、状態の変化を表示
-5. Immutable Release、11個の成果物（デモ一式のtar.gzとmanifestを含む）、`checksums.txt`、すべてのattestation、APK、このマシン向けのバイナリが報告するバージョン、Releaseの本文を検証
+5. Immutable Release、11個の成果物（デモ一式のtar.gzとmanifestを含む）、`checksums.txt`、すべてのattestation、APK、スクリプトを実行したマシン向けのバイナリが報告するバージョン、Releaseの本文を検証
 6. 安定バージョンでは、Homebrewのformulaが指すタグとソースのSHA-256を検証
 
 main CIかReleaseワークフローが失敗した場合、タグを動かしたり削除したりせず終了します。対処は次の「失敗したとき」を参照してください。

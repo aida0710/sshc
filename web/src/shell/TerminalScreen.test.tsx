@@ -218,7 +218,7 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     const user = userEvent.setup();
     const api = enginesApi({ status: vi.fn().mockRejectedValue(refusal("remote_engine_incompatible", undefined, "v0.51.0")) });
     const { panel, terminalSessions } = await renderRefused(refusal("remote_engine_incompatible", undefined, "v0.51.0"), runTargets("r100", api));
-    expect(panel).toHaveAccessibleName("The sshc on r100 does not work with this machine’s");
+    expect(panel).toHaveAccessibleName("The sshc on r100 does not work with the client’s");
     expect(within(panel).getByText("v0.51.0")).toBeInTheDocument();
     expect(within(panel).getByText("v0.54.0")).toBeInTheDocument();
     const calls = terminalSessions.mock.calls.length;
@@ -243,10 +243,10 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     const user = userEvent.setup();
     const api = enginesApi();
     const { panel } = await renderRefused(incompatible("v0.60.0", { thisMachine: 5, remote: 6 }), runTargets("r100", api));
-    expect(panel).toHaveAccessibleName("This machine’s sshc is too old to work with r100");
+    expect(panel).toHaveAccessibleName("The client’s sshc is too old to work with r100");
     expect(panel).toHaveTextContent("Updating sshc on r100 does not help");
     expect(buttonNames(panel)).not.toContain("Update r100");
-    await user.click(within(panel).getByRole("button", { name: "Check this machine’s update" }));
+    await user.click(within(panel).getByRole("button", { name: "Check the client’s update" }));
     expect(openThisMachineUpdate).toHaveBeenCalledOnce();
     expect(api.control).not.toHaveBeenCalled();
   });
@@ -319,7 +319,7 @@ describe("TerminalScreen before the engine in use answers", () => {
 
   it("says this machine's sessions are being read, with no way back to offer", async () => {
     render(<Screen api={neverAnswers()} targets={runTargets(null)} />);
-    expect(await screen.findByRole("heading", { name: "Loading this machine's sessions" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Loading the client's sessions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Switch back to localhost" })).not.toBeInTheDocument();
   });
 });

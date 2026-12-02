@@ -14,7 +14,7 @@ sshc does not auto-merge snapshots. It compares local and remote revisions and m
 
 `sshc sync now` runs one automatic sync in the configured direction. With send and receive, it first takes in remote changes that do not conflict and do not delete local files, then sends local changes. Receive-only only receives and send-only only sends. It stops without overwriting anything when changes on both sides conflict, when receiving would delete local files, or when the reviewed remote history has moved or been deleted.
 
-Conflict previews show `0600` and `0700` permission differences alongside content changes, separated into the last sync, this machine, and the remote. Files kept locally as `0400` or executable `0500` are checked against their actual permissions before replacement.
+Conflict previews show `0600` and `0700` permission differences alongside content changes, separated into the last sync, the client (the machine that shows the screen), and the remote. Files kept locally as `0400` or executable `0500` are checked against their actual permissions before replacement.
 
 When automatic sync is enabled, sshc polls remote state once a minute while the Vault is unlocked, without uploading during the check. Changes made through sshc are pushed once after a five-second quiet period. Changes from external editors are detected by the next remote check and use the same delay. A remote update is handled before any local push.
 

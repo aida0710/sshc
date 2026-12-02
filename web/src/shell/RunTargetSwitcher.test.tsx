@@ -218,7 +218,7 @@ describe("RunTargetSwitcher says how the connection is going", () => {
     expect(screen.getByRole("button", { name: /^r100/ })).toHaveTextContent("Connected");
     expect(screen.getByRole("button", { name: /^nas/ })).toHaveTextContent("Not connected");
     expect(screen.getByRole("button", { name: /^nas/ }).querySelector("[data-link-mark]")).toHaveAttribute("data-link-mark", "idle");
-    expect(screen.getByRole("button", { name: /^localhost/ })).toHaveTextContent("this machine");
+    expect(screen.getByRole("button", { name: /^localhost/ })).toHaveTextContent("the client");
   });
 });
 
@@ -374,7 +374,7 @@ describe("RunTargetSwitcher", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.51.0");
-    expect(within(dialog).getByText("this machine runs v0.53.0")).toBeInTheDocument();
+    expect(within(dialog).getByText("the client runs v0.53.0")).toBeInTheDocument();
     expect(within(dialog).queryByText(/Cannot connect to r100/)).not.toBeInTheDocument();
     expect(within(dialog).getByText("locked")).toBeInTheDocument();
 
@@ -436,11 +436,11 @@ describe("EngineInfoDialog", () => {
     const api = enginesApi({ status });
     render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
-    const prompt = "Cannot connect to r100 because its sshc version does not work with this machine’s. Update it?";
+    const prompt = "Cannot connect to r100 because its sshc version does not work with the client’s. Update it?";
     expect(await within(dialog).findByText(prompt)).toBeInTheDocument();
     expect(within(dialog).getAllByText("Version")).toHaveLength(1);
     expect(within(dialog).getByText("v0.51.0")).toBeInTheDocument();
-    expect(within(dialog).getByText("this machine runs v0.53.0")).toBeInTheDocument();
+    expect(within(dialog).getByText("the client runs v0.53.0")).toBeInTheDocument();
     expect(within(dialog).queryByText("Vault")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Update" }));
     const confirmation = screen.getByRole("dialog", { name: "Update sshc on r100?" });
@@ -470,7 +470,7 @@ describe("EngineInfoDialog", () => {
     const api = enginesApi({ status: vi.fn().mockRejectedValue(incompatibleBy({ thisMachine: 5, remote: 6 })) });
     render(<EngineInfoDialog alias="r100" targets={targets({ api })} onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
-    expect(await within(dialog).findByText(/this machine’s sshc is the older one .* Updating r100 does not help\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/the client’s sshc is the older one .* Updating r100 does not help\./)).toBeInTheDocument();
   });
 
   it("says the engine is not running with the commands that start it, without naming the host again", async () => {

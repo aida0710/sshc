@@ -74,6 +74,18 @@ export function engineApiBase(runTarget: string | null): string {
   return runTarget === null ? localApiBase : enginePath(runTarget);
 }
 
+// runTargetOfPath は、path の要求が相手にした sshcエンジンである。リモートセッションへ取り次ぐ要求なら接続名、ほかは
+// null（クライアントのエンジン）。失敗した要求が、どのマシンの話かを言うのに使う。
+export function runTargetOfPath(path: string): string | null {
+  const forwarded = /^\/api\/v1\/engines\/([^/]+)\//u.exec(path);
+  if (forwarded === null) return null;
+  try {
+    return decodeURIComponent(forwarded[1]!);
+  } catch {
+    return null;
+  }
+}
+
 // engineTerminalBase is the terminal API of a run-target engine, as this
 // machine's engine forwards it; engineStreamPath is its terminal stream.
 export function engineTerminalBase(alias: string): string {

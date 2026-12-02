@@ -28,17 +28,17 @@ describe("settings routes", () => {
     expect(canonicalSettingsPath("/settings/unknown")).toBeNull();
   });
 
-  it("reads /settings/this-machine/<page> as this machine's page of the engine's and the shared settings", () => {
-    expect(parseSettingsLocation("/settings/this-machine/sessions")).toEqual({ page: "Sessions", ofThisMachine: true });
-    expect(parseSettingsLocation("/settings/this-machine/general/")).toEqual({ page: "General", ofThisMachine: true });
-    expect(canonicalSettingsPath("/settings/this-machine/sessions/")).toBe("/settings/this-machine/sessions");
+  it("reads /settings/client/<page> as this machine's page of the engine's and the shared settings", () => {
+    expect(parseSettingsLocation("/settings/client/sessions")).toEqual({ page: "Sessions", ofThisMachine: true });
+    expect(parseSettingsLocation("/settings/client/general/")).toEqual({ page: "General", ofThisMachine: true });
+    expect(canonicalSettingsPath("/settings/client/sessions/")).toBe("/settings/client/sessions");
     expect(parseSettingsLocation("/settings/sessions")).toEqual({ page: "Sessions", ofThisMachine: false });
   });
 
-  it("has no /settings/this-machine/ path for a page of the presets or for the open connections", () => {
-    expect(parseSettingsLocation("/settings/this-machine/terminal")).toBeNull();
-    expect(parseSettingsLocation("/settings/this-machine/connections")).toBeNull();
-    expect(parseSettingsLocation("/settings/this-machine/unknown")).toBeNull();
+  it("has no /settings/client/ path for a page of the presets or for the open connections", () => {
+    expect(parseSettingsLocation("/settings/client/terminal")).toBeNull();
+    expect(parseSettingsLocation("/settings/client/connections")).toBeNull();
+    expect(parseSettingsLocation("/settings/client/unknown")).toBeNull();
   });
 });
 
@@ -64,9 +64,9 @@ describe("the settings of each owner", () => {
     expect(remote).toContain("Connections");
   });
 
-  it("opens this machine's engine pages under /settings/this-machine/ while a remote session is chosen, and the presets where they always are", () => {
-    expect(settingsTabPagePath("Sessions", "thisMachine", true)).toBe("/settings/this-machine/sessions");
-    expect(settingsTabPagePath("Machines", "thisMachine", true)).toBe("/settings/this-machine/machines");
+  it("opens this machine's engine pages under /settings/client/ while a remote session is chosen, and the presets where they always are", () => {
+    expect(settingsTabPagePath("Sessions", "thisMachine", true)).toBe("/settings/client/sessions");
+    expect(settingsTabPagePath("Machines", "thisMachine", true)).toBe("/settings/client/machines");
     expect(settingsTabPagePath("Terminal", "thisMachine", true)).toBe("/settings/terminal");
     expect(settingsTabPagePath("Sessions", "remote", true)).toBe("/settings/sessions");
   });

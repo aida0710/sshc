@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { vaultStatePollIntervalMs } from "./session/useAppSession";
 import type { InspectorContent } from "./ui/Inspector";
-import { LanguageProvider } from "./i18n/context";
+import { LanguageProvider, useTranslate } from "./i18n/context";
 import { ThemeProvider } from "./theme/context";
+import { showRunTargetForTests } from "./settings/settingsStore";
 import { ja } from "./i18n/messages";
 import { ApiError, apiClient } from "./api/client";
 import { announceVaultLocked } from "./secrets/vaultLockSignal";
@@ -206,6 +207,11 @@ vi.mock("./remotekeys/RemoteKeyPanel", () => ({
     </div>
   ),
 }));
+// LockedVaultOwner は、ロック画面が、どのマシンの Vault のこととして文を出すかを見せる。
+function LockedVaultOwner() {
+  return <span>{useTranslate()("lock.explainPasswordless")}</span>;
+}
+
 vi.mock("./secrets/LockScreen", () => ({
   LockScreen: ({ exists, onOpen }: {
     exists: boolean;
@@ -213,6 +219,7 @@ vi.mock("./secrets/LockScreen", () => ({
   }) => (
     <div>
       <span>{exists ? "existing vault fixture" : "new vault fixture"}</span>
+      <LockedVaultOwner />
       <button type="button" onClick={() => onOpen()}>unlock fixture</button>
       <button type="button" onClick={() => onOpen({ migratedFromVersion: 4, migratedToVersion: 5 })}>
         migrate fixture
@@ -1152,6 +1159,24 @@ describe("App", () => {
     await user.click(await screen.findByRole("button", { name: "lock fixture" }));
 
     expect(screen.getByText("existing vault fixture")).toBeInTheDocument();
+  });
+
+  // ロック画面でロックを解除するのは、クライアントの Vault である。
+  it("speaks of the client's vault on the lock screen while a remote session stays chosen", async () => {
+    render(
+      <LanguageProvider initial="en">
+        <App
+          bootstrap={vi.fn().mockResolvedValue({ csrfToken })}
+          health={vi.fn().mockResolvedValue({ status: "ok", version: "0.1.0" })}
+          vault={vi.fn().mockResolvedValue(vaultStatus({ unlocked: false }))}
+        />
+      </LanguageProvider>,
+    );
+    expect(await screen.findByText("existing vault fixture")).toBeInTheDocument();
+
+    act(() => showRunTargetForTests("bastion"));
+
+    expect(screen.getByText("The client uses the vault without a password.")).toBeInTheDocument();
   });
 
   it.each(["/missing", "/settings"])("keeps unknown URL %s and links back to Home", async (path) => {
