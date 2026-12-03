@@ -45,13 +45,13 @@ function accentsWritten(server: ReturnType<typeof fakeSettingsServer>): unknown[
 }
 
 describe("AppearanceSettingsSection", () => {
-  it("offers the five presets and a custom colour with lavender chosen by default", () => {
+  it("offers the presets and a custom colour with lavender chosen by default", () => {
     fakeSettingsServer();
     renderSection();
 
     const accents = screen.getByRole("radiogroup", { name: "Accent colour" });
     const names = within(accents).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent);
-    expect(names).toEqual(["Lavender", "Blue", "Sky", "Pink", "Mono", "Custom"]);
+    expect(names).toEqual(["Lavender", "Blue", "Sky", "Teal", "Pink", "Fuchsia", "Slate", "Mono", "Custom"]);
     expect(within(accents).getByRole("radio", { name: "Lavender" })).toBeChecked();
   });
 

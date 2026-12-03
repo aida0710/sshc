@@ -2,7 +2,7 @@ import { readableInkOn } from "./accentColor";
 
 // The order the settings page shows the presets in. Amber, green and red are
 // missing on purpose: they mean an unread notification, connected and an error.
-export const presetAccents = ["lavender", "blue", "sky", "pink", "mono"] as const;
+export const presetAccents = ["lavender", "blue", "sky", "teal", "pink", "fuchsia", "slate", "mono"] as const;
 
 // Accent is the name of a preset colour for the current item, buttons and the
 // focused pane. The preset colours live in index.css under [data-accent]; this

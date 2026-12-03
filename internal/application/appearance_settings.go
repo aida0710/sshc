@@ -12,7 +12,7 @@ var ErrMetadataAppearance = errors.New("appearance settings are out of range")
 
 // appearanceAccents は、用意したさし色の名前である。未読の通知（橙）・接続済み（緑）・
 // エラー（赤）と見分けがつく色だけにする。色の値は画面（web/src/index.css）が持つ。
-var appearanceAccents = []string{"lavender", "blue", "sky", "pink", "mono"}
+var appearanceAccents = []string{"lavender", "blue", "sky", "teal", "pink", "fuchsia", "slate", "mono"}
 
 // accentColorPattern は、ユーザーが決めた色の形（#rrggbb、小文字）である。画面は
 // <input type="color"> の値をそのまま送り、その値は常にこの形になる。
