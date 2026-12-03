@@ -22,7 +22,7 @@ import (
 )
 
 // reportSkippedEntries は、計画から外した entry を1行ずつ書く。get のパスは SFTP サーバーが決めた名前を
-// 含むので、転送の行と同じく、端末の制御文字として解釈されない形にして書く。
+// 含むので、転送の行と同じく、ターミナルの制御文字として解釈されない形にして書く。
 func reportSkippedEntries(plan sftpCLIPlan, stderr io.Writer) {
 	for _, skipped := range plan.SkippedPaths {
 		fmt.Fprintf(stderr, "skip %s: %s\n", safeTerminalCell(skipped.Path), skipped.Reason)

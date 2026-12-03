@@ -10,7 +10,7 @@ import (
 )
 
 // serverChosenName は、SFTP サーバーが決められるファイル名の例。ESC で始まる列（OSC と CSI）と、
-// 1文字で CSI になる C1 の制御文字を含む。端末がそのまま受け取ると、画面やクリップボードを書き換える。
+// 1文字で CSI になる C1 の制御文字を含む。ターミナルがそのまま受け取ると、画面やクリップボードを書き換える。
 const serverChosenName = "report\x1b]52;c;cmVwb3J0\x07\x1b[1A\u009b2K.txt"
 
 // terminalControlCharacters は、output のうち、改行のほかの制御文字を返す。

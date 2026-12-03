@@ -58,7 +58,7 @@ func newSFTPCLIProgressDisplay(engine *engineAPI, output io.Writer, files int) *
 }
 
 // track は、始めたダウンロードを描く対象に加える。name は SFTP サーバーが決めたファイル名なので、
-// 端末の制御文字として解釈されない形にしてから持つ。
+// ターミナルの制御文字として解釈されない形にしてから持つ。
 func (display *sftpCLIProgressDisplay) track(id, name string) {
 	display.mutex.Lock()
 	display.state.active = append(display.state.active, sftpCLIActiveDownload{id: id, name: safeTerminalCell(name)})

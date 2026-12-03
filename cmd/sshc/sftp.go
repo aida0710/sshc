@@ -318,7 +318,7 @@ func classifySFTPFailure(err error) commandFailure {
 
 // writeHumanSFTPFailure は、SFTP の転送に固有の失敗の種別を人向けの文で書く。一部の文は、
 // どのファイルかを示すために元の失敗 cause を含める。cause には SFTP サーバーが決めたパスが
-// 入ることがあるので、端末の制御文字として解釈されない形にして書く。
+// 入ることがあるので、ターミナルの制御文字として解釈されない形にして書く。
 func writeHumanSFTPFailure(stderr io.Writer, failure commandFailure, cause error) {
 	switch failure.Kind {
 	case "recursive_required":
