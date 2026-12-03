@@ -82,7 +82,7 @@ When other connections go through a connection with `ProxyJump`, renaming and de
 
 - Rename: the same save rewrites the name in every `ProxyJump` of the configuration files. The preview before saving lists those files too.
 - Delete: the confirmation lists the connections that go through it. Once it is deleted, they cannot connect through it.
-- A name in **Connect through** under **Advanced** that is not a saved connection gets the note "〈name〉 is not a saved connection. ssh connects to it as a host name." Names with a dot (DNS names and IP addresses) do not.
+- **Connect through** under **Advanced** lists the saved connections. To go through several jump hosts, or a host that is not saved, choose **Other (type it)** and write it. A name that is not a saved connection gets the note "〈name〉 is not a saved connection. ssh connects to it as a host name." Names with a dot (DNS names and IP addresses) do not.
 
 ## Settings without a connection
 

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { HostDetail } from "../api/config";
@@ -53,12 +53,16 @@ describe("AdvancedSettings", () => {
     renderAdvanced("Settings");
     const jump = screen.getByLabelText("ProxyJump");
     expect(screen.queryByText(/is not a saved connection/)).not.toBeInTheDocument();
-    await user.clear(jump);
-    await user.type(jump, "jump");
+    // 一覧には、保存した接続先のうち、編集している接続先のほかが並ぶ。
+    expect(within(jump).getAllByRole("option").map((option) => option.textContent)).toEqual(["edge", "gateway", "Other (type it)"]);
+    await user.selectOptions(jump, "Other (type it)");
+    const typed = screen.getByLabelText("Connect through (typed)");
+    await user.clear(typed);
+    await user.type(typed, "jump");
     expect(screen.getByText("jump is not a saved connection. ssh connects to it as a host name.")).toBeVisible();
-    await user.clear(jump);
-    await user.type(jump, "gateway");
+    await user.selectOptions(jump, "gateway");
     expect(screen.queryByText(/is not a saved connection/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Connect through (typed)")).not.toBeInTheDocument();
   });
 
   it("keeps a Raw draft across internal views and blocks another editor until discard", async () => {
@@ -82,8 +86,7 @@ describe("AdvancedSettings", () => {
   it("keeps Raw read-only while a directive draft owns the editor", async () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
-    await user.clear(screen.getByLabelText("ProxyJump"));
-    await user.type(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
 
     harness.rerender(<AdvancedSettings {...harness.props} area="Raw" />);
     expect(screen.getByLabelText(/Block text/)).toBeDisabled();
@@ -93,8 +96,7 @@ describe("AdvancedSettings", () => {
   it("sends semantic field edits only from the active directive draft", async () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
-    await user.clear(screen.getByLabelText("ProxyJump"));
-    await user.type(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(harness.props.onFieldEdits).toHaveBeenCalledWith([
@@ -120,8 +122,7 @@ describe("AdvancedSettings", () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
     harness.props.onFieldEdits.mockRejectedValue(new Error("stale_base"));
-    await user.clear(screen.getByLabelText("ProxyJump"));
-    await user.type(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByLabelText("ProxyJump")).toHaveValue("gateway");
@@ -268,10 +269,13 @@ describe("AdvancedSettings", () => {
     const user = userEvent.setup();
     const direct: HostDetail = { ...detail, form: { ...detail.form, fields: detail.form.fields.filter((field) => field.keyword !== "ProxyJump") } };
     const harness = renderAdvanced("Settings", direct);
-    await user.type(screen.getByLabelText("Connect through"), "bastion");
+    const jump = screen.getByLabelText("Connect through");
+    expect(jump).toHaveValue("");
+    expect(within(jump).getByRole("option", { name: "None (connect directly)" })).toBeInTheDocument();
+    await user.selectOptions(jump, "edge");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(harness.props.onFieldEdits).toHaveBeenCalledWith([{ action: "add", keyword: "ProxyJump", values: ["bastion"] }]);
+    expect(harness.props.onFieldEdits).toHaveBeenCalledWith([{ action: "add", keyword: "ProxyJump", values: ["edge"] }]);
   });
 
   it("goes back from the block's text to the settings", async () => {

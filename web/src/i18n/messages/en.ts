@@ -3409,6 +3409,8 @@ export const en = {
   "advanced.jumpHeading": "Jump host",
   "advanced.jumpVia": "Connect through",
   "advanced.jumpUnsaved": "{names} is not a saved connection. ssh connects to it as a host name.",
+  "advanced.jumpCustom": "Other (type it)",
+  "advanced.jumpCustomValue": "Connect through (typed)",
   "advanced.jumpNone": "None (connect directly)",
   "advanced.forwardListen": "Listens on",
   "advanced.rowActions": "Actions",

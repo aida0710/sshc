@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FieldEdit, FormField, HostDetail } from "../api/config";
 import { useTranslate } from "../i18n/context";
+import { JumpHostField } from "./JumpHostField";
 import { forwardDirective, forwardHintKeys, forwardLabelKeys, forwardKindForKeyword, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import type { AdvancedArea } from "../routing/connectionRoute";
 import { control, hintText } from "../ui/form";
@@ -65,6 +66,9 @@ export function AdvancedSettings({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<number[]>([]);
   const [additions, setAdditions] = useState<FieldEdit[]>([]);
+  // 経由する接続先に選べるのは、保存した接続先のうち、編集している接続先のほかである。
+  const ownAliases = detail.form.entry.patterns;
+  const jumpCandidates = savedAliases.filter((alias) => !ownAliases.includes(alias)).sort((left, right) => left.localeCompare(right));
   const [newJump, setNewJump] = useState("");
   const [newKeyword, setNewKeyword] = useState("");
   const [newValue, setNewValue] = useState("");
@@ -213,21 +217,27 @@ export function AdvancedSettings({
         {jumpFields.map((field) => (
           <FieldRow key={fieldKey(field)} density="editor" interactiveChildren label={field.keyword.toLowerCase() === "proxyjump" ? t("advanced.jumpVia") : field.keyword}
             warning={field.keyword.toLowerCase() === "proxyjump" && !removed.includes(field.line) ? jumpWarning(draftFor(field)) : undefined}>
-            <span className="flex items-center gap-2">
-              <input {...literalTextEntry}
-                aria-label={field.keyword}
-                value={draftFor(field)}
-                disabled={fieldsDisabled || !field.editable || removed.includes(field.line)}
-                onChange={(event) => setDrafts({ ...drafts, [fieldKey(field)]: event.target.value })}
-                className={`${control} font-mono ${removed.includes(field.line) ? "line-through" : ""}`}
-              />
+            <span className="flex items-start gap-2">
+              {field.keyword.toLowerCase() === "proxyjump" && field.editable ? (
+                <JumpHostField label={field.keyword} value={draftFor(field)} candidates={jumpCandidates} allowNone={false}
+                  disabled={fieldsDisabled || removed.includes(field.line)} struck={removed.includes(field.line)}
+                  onChange={(next) => setDrafts({ ...drafts, [fieldKey(field)]: next })} />
+              ) : (
+                <input {...literalTextEntry}
+                  aria-label={field.keyword}
+                  value={draftFor(field)}
+                  disabled={fieldsDisabled || !field.editable || removed.includes(field.line)}
+                  onChange={(event) => setDrafts({ ...drafts, [fieldKey(field)]: event.target.value })}
+                  className={`${control} font-mono ${removed.includes(field.line) ? "line-through" : ""}`}
+                />
+              )}
               {removeButton(field)}
             </span>
           </FieldRow>
         ))}
         {offerProxyJump ? (
-          <FieldRow density="editor" label={t("advanced.jumpVia")} warning={jumpWarning(newJump)}>
-            <input {...asciiTextEntry} value={newJump} disabled={fieldsDisabled} placeholder={t("advanced.jumpNone")} onChange={(event) => setNewJump(event.target.value)} className={`${control} font-mono`} />
+          <FieldRow density="editor" interactiveChildren label={t("advanced.jumpVia")} warning={jumpWarning(newJump)}>
+            <JumpHostField label={t("advanced.jumpVia")} value={newJump} candidates={jumpCandidates} allowNone disabled={fieldsDisabled} onChange={setNewJump} />
           </FieldRow>
         ) : null}
       </EditorSection>
