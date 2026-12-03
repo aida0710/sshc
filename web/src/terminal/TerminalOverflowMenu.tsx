@@ -23,8 +23,6 @@ export function TerminalOverflowMenu({
   onRemoveFromSplit,
   splitPane,
   onSearch,
-  onPreviousPrompt,
-  onNextPrompt,
   splitRefusal,
   triggerRef,
 }: {
@@ -44,9 +42,6 @@ export function TerminalOverflowMenu({
   splitPane?: Pick<SplitPaneControls, "moving" | "focusMode" | "onMove" | "onFocusMode"> | undefined;
   // onSearch is offered here on a phone, whose top bar keeps only the other actions.
   onSearch?: (() => void) | undefined;
-  // The previous and next prompt, offered on a phone, which has no keys for them.
-  onPreviousPrompt?: (() => void) | undefined;
-  onNextPrompt?: (() => void) | undefined;
   // splitRefusal は、このターミナルの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
   triggerRef: RefObject<HTMLElement | null>;
@@ -67,16 +62,6 @@ export function TerminalOverflowMenu({
       {onSearch === undefined ? null : (
         <MenuItem onSelect={action(onSearch)}>
           {t("terminal.search")}
-        </MenuItem>
-      )}
-      {onPreviousPrompt === undefined ? null : (
-        <MenuItem onSelect={action(onPreviousPrompt)}>
-          {t("shortcuts.previousPrompt")}
-        </MenuItem>
-      )}
-      {onNextPrompt === undefined ? null : (
-        <MenuItem onSelect={action(onNextPrompt)}>
-          {t("shortcuts.nextPrompt")}
         </MenuItem>
       )}
       {onSplit === undefined ? null : (["right", "bottom"] as const).map((edge) => {

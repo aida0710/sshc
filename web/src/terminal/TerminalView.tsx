@@ -670,8 +670,6 @@ export function TerminalView({
           <TerminalOverflowMenu
             {...(mobile ? {
               onSearch: search.toggle,
-              onPreviousPrompt: () => assembled.current?.prompts.jump(-1),
-              onNextPrompt: () => assembled.current?.prompts.jump(1),
             } : {})}
             onSplit={onSplit}
             splitPane={splitPane}
