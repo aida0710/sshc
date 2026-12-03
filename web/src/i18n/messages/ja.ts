@@ -3774,5 +3774,5 @@ export const ja = {
   "terminal.conversationBackgroundLabel": "Claude Codeのチャットに背景画像を表示する",
   "terminal.conversationBackgroundHint": "ターミナルに背景画像があるとき、チャットの後ろにも表示します。",
   "terminal.conversationTintLabel": "チャットで画像に重ねる色の不透明度",
-  "terminal.conversationViewHint": "ターミナルでClaude Codeを動かしたときに、初めに出す形です。ターミナルのヘッダーでいつでも切り替えられます。スマホでは、横並びはチャットになります。",
+  "terminal.conversationViewHint": "Claude Codeを動かしているターミナルの表示です。ターミナルのヘッダーのボタンで切り替えると、この設定も変わります。横に並べる幅が無いとき（スマホなど）は、横並びはターミナルになります。",
 } satisfies Record<MessageKey, string>;

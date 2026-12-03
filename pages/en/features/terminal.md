@@ -258,7 +258,7 @@ When Claude Code runs in a terminal, a button that switches the view appears lef
 | Side by side | A chat to the right of the terminal (on a computer, when the terminal is at least 900px wide) |
 | Chat | The chat alone |
 
-Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with. When the terminal has a background image, the chat shows it behind the conversation too. "Show the background image in the Claude Code chat" in the same place turns that off, and the opacity of the colour over the image is chosen apart from the terminal's.
+The view you choose is used for every terminal and is saved in the settings (Settings → Terminal → Display → "Claude Code view"). With side by side chosen and no room for it (a phone), the terminal is shown. When the terminal has a background image, the chat shows it behind the conversation too. "Show the background image in the Claude Code chat" in the same place turns that off, and the opacity of the colour over the image is chosen apart from the terminal's.
 
 In the chat you can:
 
