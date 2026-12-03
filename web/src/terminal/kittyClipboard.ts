@@ -42,6 +42,11 @@ const chunkBytes = 4096;
 // The protocol asks terminals to take at least 64 MB in one write.
 const maximumWriteBytes = 64 * 1024 * 1024;
 const base64 = /^[A-Za-z0-9+/]*={0,2}$/;
+// 答えは打った入力としてプログラムへ戻るので、プログラムが付けた id を答えに入れるのは、空白もシェルの記号も
+// 含まない、この文字だけの id に限る。合わない id は無かったものとして答える。
+const echoableRequestId = /^[A-Za-z0-9_+.-]+$/;
+// sshc で決めた上限。UUID（36文字）のようなふつうの id より十分に長く、答えが入力を長く埋めない長さにした。
+const maximumRequestIdLength = 256;
 
 type Write = { id: string | undefined; parts: Map<string, string[]>; aliases: Map<string, string[]>; bytes: number; failed: boolean };
 type Paste = { password: string; items: PastedItem[] };
@@ -53,6 +58,13 @@ function metadataOf(text: string): Map<string, string> {
     if (separator > 0) entries.set(field.slice(0, separator), field.slice(separator + 1));
   }
   return entries;
+}
+
+// requestIdOf は、要求の id のうち、答えに付けてよいものを返す。
+function requestIdOf(metadata: Map<string, string>): string | undefined {
+  const id = metadata.get("id");
+  if (id === undefined || id.length > maximumRequestIdLength || !echoableRequestId.test(id)) return undefined;
+  return id;
 }
 
 function decodeBase64(text: string): Uint8Array<ArrayBuffer> | null {
@@ -124,7 +136,7 @@ export function attachKittyClipboard(options: KittyClipboardOptions): KittyClipb
 
   const acceptWrite = (metadata: Map<string, string>, payload: string) => {
     const type = metadata.get("type");
-    const id = metadata.get("id");
+    const id = requestIdOf(metadata);
     if (type === "write") {
       write = { id, parts: new Map(), aliases: new Map(), bytes: 0, failed: false };
       // A browser has no primary selection.
@@ -178,7 +190,7 @@ export function attachKittyClipboard(options: KittyClipboardOptions): KittyClipb
   };
 
   const acceptRead = (metadata: Map<string, string>, payload: string) => {
-    const id = metadata.get("id");
+    const id = requestIdOf(metadata);
     const current = paste;
     const password = metadata.get("pw");
     // A password counts only with a name, as the protocol says; it is good for one read.
