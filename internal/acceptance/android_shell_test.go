@@ -323,3 +323,44 @@ func TestTheAndroidShellKeepsTheVisibleWebViewAcrossAppSwitches(t *testing.T) {
 		t.Error("同じengine入口の再通知でWebViewを読み直す可能性がある")
 	}
 }
+
+// Android版の画面には FLAG_SECURE を付けない（docs/design.md「画面の境界」）。ユーザーが
+// スクリーンショットで画面を共有できるようにするためで、2026-10-23 の監査で一度付け、
+// ユーザーの判断で外した。監査のたびに付け直されやすいので、アプリに入るソースのどこにも
+// 書かれていないことを確かめる。
+func TestTheAndroidScreensLetTheUserTakeScreenshots(t *testing.T) {
+	t.Parallel()
+	sources := filepath.Join("..", "..", "android", "app", "src")
+	var found []string
+	err := filepath.WalkDir(sources, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			// テストのソースはアプリに入らない。
+			if entry.Name() == "test" || entry.Name() == "androidTest" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		contents, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(contents), "FLAG_SECURE") {
+			relative, err := filepath.Rel(sources, path)
+			if err != nil {
+				return err
+			}
+			found = append(found, filepath.ToSlash(relative))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 0 {
+		t.Errorf("Android の画面に FLAG_SECURE を付けている。ユーザーがスクリーンショットで画面を共有できなくなる"+
+			"（docs/design.md「画面の境界」）:\n  %s", strings.Join(found, "\n  "))
+	}
+}

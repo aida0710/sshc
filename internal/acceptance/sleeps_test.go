@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -28,7 +27,7 @@ func unexplainedSleeps(relative, contents string) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	timePackage := timePackageName(file)
+	timePackage := importedPackageName(file, "time")
 	if timePackage == "" {
 		return nil, nil
 	}
@@ -50,20 +49,6 @@ func unexplainedSleeps(relative, contents string) ([]int, error) {
 		return true
 	})
 	return unexplained, nil
-}
-
-// timePackageName は、file が "time" を import するときの名前を返す。import しなければ空を返す。
-func timePackageName(file *ast.File) string {
-	for _, spec := range file.Imports {
-		if imported, err := strconv.Unquote(spec.Path.Value); err != nil || imported != "time" {
-			continue
-		}
-		if spec.Name != nil {
-			return spec.Name.Name
-		}
-		return "time"
-	}
-	return ""
 }
 
 // statesASleepReason は、line が「// sleep-allowed: 日本語の理由」だけの行かを返す。

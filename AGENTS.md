@@ -43,7 +43,7 @@ pushの前に次を実行します。
 - 同じ形の処理を3回書きません。3回目を書く前に共通化します。たまたま似ているだけで、変更の理由が違うものは共通化しません
 - 意味のある数値、待ち時間、上限、保存のキーは名前付きの定数にし、なぜその値かを1行のコメントに書きます
 - 競合をタイムアウトや再試行の回数で隠しません。待つ相手（チャネル、Promise、context）があれば、それを待ちます
-- 待ち合わせ、整合性、状態の遷移はドメインの層に置きます。HTTPのハンドラは入力の検証、ドメインの呼び出し、結果の変換だけにします
+- 待ち合わせ、整合性、状態の遷移はドメインの層に置きます。HTTPのハンドラは入力の検証、ドメインの呼び出し、結果の変換だけにします。ハンドラがファイルやプロセスに直接触らないことを`internal/acceptance/layers_test.go`が検査します
 - 画面に出す文字列は`web/src/i18n/messages/ja.ts`と`en.ts`に置きます。使わなくなったキーは同じ変更で消します
 
 ## 設計の決まり
@@ -54,7 +54,9 @@ pushの前に次を実行します。
   - リモートセッションのやり取りの互換の番号（`remoteengine.Compatibility`）
 - 設定と編集の画面は、画面の下に固定した帯（`web/src/ui/DraftSaveBar.tsx`）でまとめて保存します。対象の画面は[docs/design.mdの「設定の置き場所」](docs/design.md#設定の置き場所)にあります
 - 角丸、フォントサイズ、重なりの順は[docs/design.mdの「見た目の境界」](docs/design.md#見た目の境界)の段階だけを、色はテーマのトークンだけを使います。直書きは`web/src/ui/`のテスト（`radius.test.ts`、`palette.test.ts`など）が検出します
-- Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）
+- Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）。`internal/acceptance/android_shell_test.go`が検査します
+- ログは注入されたlogger（`app.Build`に渡したもの）に書きます。`slog`と`log`の既定のloggerに書いた行は、ログのシークレットの検査を素通りします（[docs/design.mdの「強化とリリースの境界」](docs/design.md#強化とリリースの境界)）。`internal/acceptance/injected_logger_test.go`が検査します
+- 画面にHTMLを文字列のまま差し込まず、`javascript:`のURLを置きません。チャットのMarkdownもHTMLを描画しません（`rehype-raw`を使いません）。Oxlintが検査します
 
 ## テスト
 
