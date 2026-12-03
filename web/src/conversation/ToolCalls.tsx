@@ -61,9 +61,10 @@ export function ToolCallGroup({ calls, grouped }: { calls: IdentifiedToolCall[];
       : t("conversation.toolsRanWithErrors", { count: calls.length, errored });
   return (
     <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-9 items-center gap-1.5 text-left text-ui text-ink-faint">
+      {/* 行の幅いっぱいを押せる所にする。 */}
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-9 w-full items-center justify-between gap-1.5 rounded-md text-left text-ui text-ink-faint hover:text-ink-muted">
         {label}
-        <Icon name="chevronRight" className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
+        <Icon name="chevronRight" className={`size-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open ? <div className="mt-1 space-y-2">{cards}</div> : null}
     </div>

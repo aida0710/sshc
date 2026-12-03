@@ -699,17 +699,17 @@ test("frames the window in the accent colour, or in the colour chosen in this ma
   expect(remote.screenWrites).toEqual([]);
 });
 
-// 枠が強すぎるときは、リモートセッションの一覧で、ラベルだけにするか、何も出さないようにできる。
-test("shows only the tag, or nothing, around a remote session once that is chosen in the list of remote sessions", async ({ page, installation }) => {
+// 枠が強すぎるときは、Settings の Appearance で、ラベルだけにするか、何も出さないようにできる。
+test("shows only the tag, or nothing, around a remote session once that is chosen in the settings", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
   await chooseBastion(page);
   const frame = page.locator("[data-remote-session-frame]");
   await expect(frame).toHaveCSS("border-top-width", "3px");
   const switcher = page.getByRole("button", { name: /^Choose the remote session engine/ });
-  // 選んでも一覧は開いたままなので、閉じているときだけ開く。
+  // 選ぶ欄は Appearance のページにあり、選ぶとすぐ変わる。
   const chooseIndicator = async (name: string) => {
-    if (await switcher.getAttribute("aria-expanded") !== "true") await switcher.click();
+    if (!page.url().includes("/settings/appearance")) await page.goto(new URL("/settings/appearance", page.url()).toString());
     await page.getByRole("group", { name: "Shown during a remote session", exact: true }).getByRole("button", { name, exact: true }).click();
   };
 

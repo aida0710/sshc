@@ -173,6 +173,10 @@ type EmbeddedTerminal struct {
 	// ConversationViewは、Claude Codeが動いているターミナルを、初めにどの形で出すか。空ならターミナルだけ、
 	// splitならターミナルの右にチャット、conversationならチャットだけ。
 	ConversationView string `json:"conversationView,omitempty"`
+	// ConversationBackgroundは、Claude Codeのチャットの後ろに、ターミナルの背景の画像を出すか。nilなら出す。
+	ConversationBackground *bool `json:"conversationBackground,omitempty"`
+	// ConversationTintは、チャットで画像の上にかぶせる濃さ（0〜100）。nilなら画面の既定。
+	ConversationTint *int `json:"conversationTint,omitempty"`
 	// Ligaturesは、ターミナルの文字をフォントの合字（->、!= など）で描く。falseなら1文字ずつ描く。
 	Ligatures bool `json:"ligatures,omitempty"`
 	// StatusLineは、プログラムが出すVT320のステータス行を表示するか。nilなら表示する。
@@ -400,6 +404,9 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	}
 	if !slices.Contains([]string{"", "split", "conversation"}, settings.ConversationView) {
 		return fmt.Errorf("%w: conversationView", ErrMetadataTerminal)
+	}
+	if tint := settings.ConversationTint; tint != nil && (*tint < 0 || *tint > maxBackgroundTint) {
+		return fmt.Errorf("%w: conversationTint %d", ErrMetadataTerminal, *tint)
 	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)

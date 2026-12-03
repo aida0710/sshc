@@ -3,6 +3,7 @@ package claudecode
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,8 +17,10 @@ const (
 	maximumToolTextBytes = 16 << 10
 	// maximumSummaryRunes は、道具の1行の説明の長さの上限である。画面は1行に収まる分だけを出す。
 	maximumSummaryRunes = 200
-	// maximumSettingNameBytes は、モデルやモードの名前として読む長さの上限である。実物は30バイトほど。
-	maximumSettingNameBytes = 96
+	// maximumQueuedPrompts は、順番待ちとして持つ発言の数の上限である。ユーザーが作業中に続けて送る数より多い。
+	maximumQueuedPrompts = 32
+	// maximumQueuedPromptBytes は、順番待ちの発言1つとして返す大きさの上限である。画面は始めの部分を出す。
+	maximumQueuedPromptBytes = 4 << 10
 	// maximumEntryIDBytes は、項目の番号として使う長さの上限である。Claude Code の番号は40バイトほど。
 	maximumEntryIDBytes = 100
 	// maximumToolNameRunes は、道具の名前の長さの上限である。MCP の道具は、サーバーの名前が付いて長くなる。
@@ -31,10 +34,10 @@ type transcriptLine struct {
 	IsMeta           bool   `json:"isMeta"`
 	IsSidechain      bool   `json:"isSidechain"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
-	Effort           string `json:"effort"`
-	PermissionMode   string `json:"permissionMode"`
-	Message          struct {
-		Model   string          `json:"model"`
+	// Operation と Content は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。
+	Operation string `json:"operation"`
+	Content   string `json:"content"`
+	Message   struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -58,8 +61,10 @@ type conversationBuilder struct {
 	toolEntries map[string]int
 	// lines は、読んだ行の数である。番号の無い行の項目に、番号の代わりに使う。
 	lines int
-	// model、effort、permissionMode は、最後に読んだ行が言ったものである。
-	model, effort, permissionMode string
+	// offset は、いま読んでいる行の、記録の中の位置である。
+	offset int64
+	// queue は、順番を待っている発言である。Claude Code が差し込んだ知らせも、出し入れを数えるために持つ。
+	queue []string
 }
 
 func newConversationBuilder() *conversationBuilder {
@@ -67,8 +72,9 @@ func newConversationBuilder() *conversationBuilder {
 }
 
 // addLine は、記録の1行を会話に足す。読めない行と、会話でない行は足さない。
-func (b *conversationBuilder) addLine(raw []byte) {
+func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	b.lines++
+	b.offset = offset
 	var line transcriptLine
 	if json.Unmarshal(raw, &line) != nil {
 		return
@@ -85,30 +91,44 @@ func (b *conversationBuilder) addLine(raw []byte) {
 	case "user":
 		b.addUserLine(line)
 	case "assistant":
-		b.noteModel(line)
 		b.addAssistantLine(line)
-	case "permission-mode":
-		b.permissionMode = settingName(line.PermissionMode)
+	case "queue-operation":
+		b.changeQueue(line.Operation, line.Content)
 	}
 }
 
-// noteModel は、Claude の発言の行から、その発言に使ったモデルと effort を覚える。Claude Code が API を呼ばずに
-// 自分で書いた発言（エラーの知らせ）は、モデルを "<synthetic>" と言うので使わない。
-func (b *conversationBuilder) noteModel(line transcriptLine) {
-	if model := settingName(line.Message.Model); model != "" && !strings.HasPrefix(model, "<") {
-		b.model = model
-	}
-	if effort := settingName(line.Effort); effort != "" {
-		b.effort = effort
+// changeQueue は、順番待ちの発言の出し入れ1つを queue に当てる。enqueue は終わりに足し、dequeue は先頭を取り出し、
+// remove は同じ文のものを外す（作業の途中で Claude Code が読んだとき）。知らない操作は何もしない。
+func (b *conversationBuilder) changeQueue(operation string, content string) {
+	switch operation {
+	case "enqueue":
+		b.queue = append(b.queue, content)
+		// 出し入れの一部を読めなかった記録でも、溜まり続けないようにする。
+		if len(b.queue) > maximumQueuedPrompts {
+			b.queue = b.queue[1:]
+		}
+	case "dequeue":
+		if len(b.queue) > 0 {
+			b.queue = b.queue[1:]
+		}
+	case "remove":
+		if index := slices.Index(b.queue, content); index >= 0 {
+			b.queue = slices.Delete(b.queue, index, index+1)
+		}
 	}
 }
 
-// settingName は、設定の名前として画面に出せる長さのものだけを返す。
-func settingName(name string) string {
-	if len(name) > maximumSettingNameBytes {
-		return ""
+// queuedPrompts は、順番を待っている発言のうち、ユーザーが送ったものを返す。
+func (b *conversationBuilder) queuedPrompts() []string {
+	prompts := []string{}
+	for _, content := range b.queue {
+		text := strings.TrimSpace(content)
+		if text == "" || insertedByClaudeCode.MatchString(text) {
+			continue
+		}
+		prompts = append(prompts, bounded(text, maximumQueuedPromptBytes))
 	}
-	return name
+	return prompts
 }
 
 func (b *conversationBuilder) addUserLine(line transcriptLine) {
@@ -128,9 +148,9 @@ func (b *conversationBuilder) addUserLine(line transcriptLine) {
 }
 
 // insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
-// その出力、! で打ったコマンド、差し込んだ注意）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
+// その出力、! で打ったコマンド、差し込んだ注意、作業を止めたことの印）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
 // これに当たらない。
-var insertedByClaudeCode = regexp.MustCompile(`^<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>`)
+var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|\[Request interrupted by user)`)
 
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
 func (b *conversationBuilder) addUserText(id string, text string) {
@@ -138,7 +158,7 @@ func (b *conversationBuilder) addUserText(id string, text string) {
 	if text == "" || insertedByClaudeCode.MatchString(text) {
 		return
 	}
-	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Text: bounded(text, maximumTextBytes)})
+	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Offset: b.offset, Text: bounded(text, maximumTextBytes)})
 }
 
 func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
@@ -146,7 +166,7 @@ func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
 		switch block.Type {
 		case "text":
 			if text := strings.TrimSpace(block.Text); text != "" {
-				b.entries = append(b.entries, Entry{ID: line.UUID + "/" + strconv.Itoa(index), Kind: EntryReply, Text: bounded(text, maximumTextBytes)})
+				b.entries = append(b.entries, Entry{ID: line.UUID + "/" + strconv.Itoa(index), Kind: EntryReply, Offset: b.offset, Text: bounded(text, maximumTextBytes)})
 			}
 		case "tool_use":
 			// 結果は呼び出しの番号で届く。番号の無い呼び出しは、終わったかが分からないので出さない。
@@ -155,7 +175,7 @@ func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
 			}
 			call := describeToolCall(block.Name, block.Input)
 			b.toolEntries[block.ID] = len(b.entries)
-			b.entries = append(b.entries, Entry{ID: block.ID, Kind: EntryTool, Tool: &call})
+			b.entries = append(b.entries, Entry{ID: block.ID, Kind: EntryTool, Offset: b.offset, Tool: &call})
 		}
 	}
 }

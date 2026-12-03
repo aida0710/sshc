@@ -92,7 +92,8 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	write(filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), `{"pid":`+strconv.Itoa(processID)+`,"sessionId":"`+sessionID+`"}`)
 	write(filepath.Join(configDirectory, "projects", "-work-pelican", sessionID+".jsonl"),
 		`{"type":"user","uuid":"u1","message":{"content":"並び順を直して"}}`+"\n"+
-			`{"type":"assistant","uuid":"a1","effort":"medium","message":{"model":"claude-fable-5-2","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"make test"}}]}}`+"\n")
+			`{"type":"queue-operation","operation":"enqueue","content":"テストも足して"}`+"\n"+
+			`{"type":"assistant","uuid":"a1","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"make test"}}]}}`+"\n")
 	status, conversation := ask("")
 	if status != http.StatusOK || len(conversation.Entries) != 2 {
 		t.Fatalf("conversation = %d: %+v", status, conversation)
@@ -103,8 +104,11 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	if call := conversation.Entries[1].Tool; call == nil || call.Name != "Bash" || call.Summary != "make test" || call.State != api.Pending {
 		t.Fatalf("second entry = %+v", conversation.Entries[1])
 	}
-	if conversation.Model == nil || *conversation.Model != "claude-fable-5-2" {
-		t.Fatalf("model = %v", conversation.Model)
+	if len(conversation.Queued) != 1 || conversation.Queued[0] != "テストも足して" {
+		t.Fatalf("queued = %v", conversation.Queued)
+	}
+	if status, _ := ask("?before=not-a-position"); status != http.StatusBadRequest {
+		t.Fatalf("a cursor that is not a position = %d, want 400", status)
 	}
 
 	// 画面が持っている revision のままなら、項目を送り直さない。

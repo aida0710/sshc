@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/labstack/echo/v5"
 
@@ -31,25 +32,46 @@ func (h TerminalHandlers) Conversation(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	// 画面は数秒ごとに聞き直す。伸びていない記録は読み直さない。
-	if shown := c.QueryParam("revision"); shown != "" {
-		revision, err := claudecode.Revision(transcript)
-		if err == nil && revision == shown {
-			return c.JSON(http.StatusOK, api.TerminalConversation{Revision: revision, Unchanged: true, Entries: []api.TerminalConversationEntry{}})
-		}
+	conversation, unchanged, err := readAskedConversation(transcript, c.QueryParam("before"), c.QueryParam("revision"))
+	if errors.Is(err, errInvalidConversationCursor) {
+		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	conversation, err := claudecode.ReadConversation(transcript)
 	if errors.Is(err, claudecode.ErrNoTranscript) {
 		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
 	}
 	if err != nil {
 		return err
 	}
-	answer, err := boundedConversationAnswer(conversationView(conversation))
+	if unchanged {
+		return c.JSON(http.StatusOK, api.TerminalConversation{Revision: conversation.Revision, Unchanged: true, Entries: []api.TerminalConversationEntry{}, Queued: []string{}})
+	}
+	answer, err := boundedConversationAnswer(conversation)
 	if err != nil {
 		return err
 	}
 	return c.JSONBlob(http.StatusOK, answer)
+}
+
+var errInvalidConversationCursor = errors.New("httpserver: the conversation cursor is not a position")
+
+// readAskedConversation は、画面が聞いた部分の会話を読む。before があれば、その位置より前の部分。無ければ記録の
+// 終わりの部分で、画面が持っている revision のままなら読まずに unchanged で答える（画面は数秒ごとに聞き直す）。
+func readAskedConversation(transcript string, before string, shown string) (conversation claudecode.Conversation, unchanged bool, err error) {
+	if before != "" {
+		position, err := strconv.ParseInt(before, 10, 64)
+		if err != nil || position <= 0 {
+			return claudecode.Conversation{}, false, errInvalidConversationCursor
+		}
+		conversation, err := claudecode.ReadEarlier(transcript, position)
+		return conversation, false, err
+	}
+	if shown != "" {
+		if revision, err := claudecode.Revision(transcript); err == nil && revision == shown {
+			return claudecode.Conversation{Revision: revision}, true, nil
+		}
+	}
+	conversation, err = claudecode.ReadConversation(transcript)
+	return conversation, false, err
 }
 
 // maximumConversationAnswerBytes は、会話の答えの JSON の大きさの上限である。リモートセッションでは、転送を
@@ -59,9 +81,9 @@ const maximumConversationAnswerBytes = 768 << 10
 
 // boundedConversationAnswer は、会話を JSON にする。maximumConversationAnswerBytes を超えるあいだ、古い半分を
 // 落とす。いちばん新しい項目は、それだけで超えていても返す（項目1つの上限は、書き直しを入れても収まる）。
-func boundedConversationAnswer(conversation api.TerminalConversation) ([]byte, error) {
+func boundedConversationAnswer(conversation claudecode.Conversation) ([]byte, error) {
 	for {
-		encoded, err := json.Marshal(conversation)
+		encoded, err := json.Marshal(conversationView(conversation))
 		if err != nil {
 			return nil, err
 		}
@@ -70,6 +92,7 @@ func boundedConversationAnswer(conversation api.TerminalConversation) ([]byte, e
 		}
 		conversation.Entries = conversation.Entries[(len(conversation.Entries)+1)/2:]
 		conversation.Earlier = true
+		conversation.Start = conversation.Entries[0].Offset
 	}
 }
 
@@ -110,16 +133,14 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 		}
 		entries = append(entries, view)
 	}
-	return api.TerminalConversation{
-		Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries,
-		Model: optionalText(conversation.Model), Effort: optionalText(conversation.Effort), PermissionMode: optionalText(conversation.PermissionMode),
+	view := api.TerminalConversation{Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries, Queued: conversation.Queued}
+	if view.Queued == nil {
+		view.Queued = []string{}
 	}
-}
-
-// optionalText は、空の文字を「無い」として返す。
-func optionalText(text string) *string {
-	if text == "" {
-		return nil
+	// それより前を読む位置は、前があるときだけ渡す。
+	if conversation.Earlier && conversation.Start > 0 {
+		cursor := strconv.FormatInt(conversation.Start, 10)
+		view.Cursor = &cursor
 	}
-	return &text
+	return view
 }

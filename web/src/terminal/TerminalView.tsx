@@ -3,10 +3,10 @@ import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useElementWidth } from "../ui/useElementWidth";
-import type { Conversation } from "../conversation/conversationBlocks";
+import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationPanel } from "../conversation/ConversationPanel";
-import { minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
-import { ConversationViewSwitch } from "../conversation/ConversationViewSwitch";
+import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
+import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
@@ -100,6 +100,10 @@ type TerminalViewProps = {
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation">;
   // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
   conversationView?: ConversationView;
+  // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
+  // かぶせる濃さ（無ければ既定）。
+  conversationBackground?: boolean;
+  conversationTint?: number | undefined;
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
@@ -176,6 +180,8 @@ export function TerminalView({
   splitRefusal,
   api = terminalSessionsApi,
   conversationView = "terminal",
+  conversationBackground = true,
+  conversationTint,
   onScreen = true,
   onExit,
   onProgramStateChanged,
@@ -604,13 +610,16 @@ export function TerminalView({
     />
   );
 
-  const conversationPanel = (shown: Conversation) => (
+  const conversationPanel = (shown: ConversationHistory) => (
     <ConversationPanel
       conversation={shown}
+      loadingEarlier={conversation.loadingEarlier}
+      onLoadEarlier={conversation.loadEarlier}
       programStatus={session.programStatus}
       mobile={mobile}
       // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
       enterSends={mobile ? composerEnterSends : true}
+      background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
       actions={conversation.actions}
     />
   );
@@ -618,7 +627,6 @@ export function TerminalView({
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
-        {conversation.conversation === null ? null : <ConversationViewSwitch view={conversation.view} splitFits={splitFits} onChange={conversation.setView} />}
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
@@ -628,6 +636,7 @@ export function TerminalView({
         {mobile && notices.severity !== null ? (
           <TerminalNoticesButton severity={notices.severity} expanded={notices.mobileOpen} onToggle={notices.toggleMobile} buttonRef={notices.buttonRef} />
         ) : null}
+        {conversation.conversation === null ? null : <ConversationViewButton view={conversation.view} splitFits={splitFits} mobile={mobile} onChange={conversation.setView} />}
         <IconButton
           ref={overflowTrigger}
           label={t("terminal.moreActions")}

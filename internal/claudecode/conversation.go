@@ -41,6 +41,8 @@ const (
 type Entry struct {
 	ID   string
 	Kind EntryKind
+	// Offset は、この項目が書かれた行の、記録の中の位置（バイト）である。
+	Offset int64
 	// Text は発言である。Claude の発言は Markdown で書かれている。
 	Text string
 	Tool *ToolCall
@@ -66,18 +68,19 @@ type Question struct {
 	Options []string
 }
 
-// Conversation は、会話の記録の終わりの部分である。
+// Conversation は、会話の記録のひと続きの部分である。
 type Conversation struct {
 	// Revision は、記録が同じあいだ変わらない。
 	Revision string
 	Entries  []Entry
 	// Earlier は、Entries より前の発言が記録にあるかである。
 	Earlier bool
-	// Model、Effort、PermissionMode は、読んだ範囲で最後に記録されたものである。分からなければ ""。
-	// Claude Code の言い方のまま（claude-fable-5-2、medium、acceptEdits）で返す。
-	Model          string
-	Effort         string
-	PermissionMode string
+	// Start は、Entries の最初の項目が書かれた、記録の中の位置（バイト）である。それより前を読むとき
+	// （ReadEarlier）に渡す。
+	Start int64
+	// Queued は、Claude Code が作業しているあいだにユーザーが送り、順番を待っている発言である。送った順に並ぶ。
+	// 記録の終わりの部分（ReadConversation）にだけ入る。
+	Queued []string
 }
 
 const (
@@ -109,6 +112,35 @@ func revisionOf(info os.FileInfo) string {
 
 // ReadConversation は、場所 path の記録の終わりの部分を会話として読む。
 func ReadConversation(path string) (Conversation, error) {
+	return readWindow(path, endOfTranscript)
+}
+
+// ReadEarlier は、場所 path の記録のうち、位置 before より前の部分を会話として読む。before には、前に読んだ
+// Conversation の Start を渡す。
+//
+// 結果が before より後ろにある道具の呼び出しは、終わったものとして返す。続きの部分は、画面がすでに持っている。
+func ReadEarlier(path string, before int64) (Conversation, error) {
+	if before <= 0 {
+		return Conversation{}, ErrNoTranscript
+	}
+	conversation, err := readWindow(path, before)
+	if err != nil {
+		return Conversation{}, err
+	}
+	for _, entry := range conversation.Entries {
+		if entry.Tool != nil && entry.Tool.State == ToolPending {
+			entry.Tool.State = ToolFinished
+		}
+	}
+	conversation.Queued = nil
+	return conversation, nil
+}
+
+// endOfTranscript は、readWindow に、記録の終わりまでを読ませる。
+const endOfTranscript = -1
+
+// readWindow は、記録の位置 end（endOfTranscript なら終わり）より前の、maximumTranscriptTailBytes までを読む。
+func readWindow(path string, end int64) (Conversation, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return Conversation{}, errors.Join(ErrNoTranscript, err)
@@ -118,23 +150,31 @@ func ReadConversation(path string) (Conversation, error) {
 	if err != nil {
 		return Conversation{}, errors.Join(ErrNoTranscript, err)
 	}
-	start := max(info.Size()-maximumTranscriptTailBytes, 0)
+	if end == endOfTranscript || end > info.Size() {
+		end = info.Size()
+	}
+	start := max(end-maximumTranscriptTailBytes, 0)
 	if _, err := file.Seek(start, io.SeekStart); err != nil {
 		return Conversation{}, err
 	}
-	reader := bufio.NewReaderSize(io.LimitReader(file, info.Size()-start), 64<<10)
+	reader := bufio.NewReaderSize(io.LimitReader(file, end-start), 64<<10)
+	position := start
 	if start > 0 {
 		// 途中から読み始めた行は欠けているので捨てる。
-		if err := skipLine(reader); err != nil {
+		skipped, err := skipLine(reader)
+		if err != nil {
 			return Conversation{}, err
 		}
+		position += skipped
 	}
+	firstLine := position
 	builder := newConversationBuilder()
 	for {
-		line, err := readLine(reader)
+		line, read, err := readLine(reader)
 		if len(bytes.TrimSpace(line)) > 0 {
-			builder.addLine(line)
+			builder.addLine(line, position)
 		}
+		position += read
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -152,10 +192,12 @@ func ReadConversation(path string) (Conversation, error) {
 		entries = kept
 		earlier = true
 	}
-	return Conversation{
-		Revision: revisionOf(info), Entries: entries, Earlier: earlier,
-		Model: builder.model, Effort: builder.effort, PermissionMode: builder.permissionMode,
-	}, nil
+	// 会話の項目が1つも無い部分でも、それより前へ進めるように、読み始めた位置を返す。
+	conversationStart := firstLine
+	if len(entries) > 0 {
+		conversationStart = entries[0].Offset
+	}
+	return Conversation{Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts()}, nil
 }
 
 // newestWithin は、entries の終わりから、文字を合わせて limit バイトに収まる分を返す。いちばん新しい項目は、
@@ -178,25 +220,30 @@ func entrySize(entry Entry) int {
 	return len(entry.Tool.Summary) + len(entry.Tool.Detail) + len(entry.Tool.Output)
 }
 
-func skipLine(reader *bufio.Reader) error {
+// skipLine は、次の改行までを読み捨て、読み捨てたバイト数を返す。
+func skipLine(reader *bufio.Reader) (int64, error) {
+	var skipped int64
 	for {
-		_, err := reader.ReadSlice('\n')
+		part, err := reader.ReadSlice('\n')
+		skipped += int64(len(part))
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
 		if errors.Is(err, io.EOF) {
-			return nil
+			return skipped, nil
 		}
-		return err
+		return skipped, err
 	}
 }
 
-// readLine は、次の1行を返す。maximumLineBytes を超える行は、読み飛ばして空で返す。
-func readLine(reader *bufio.Reader) ([]byte, error) {
+// readLine は、次の1行と、読んだバイト数を返す。maximumLineBytes を超える行は、読み飛ばして空で返す。
+func readLine(reader *bufio.Reader) ([]byte, int64, error) {
 	var line []byte
+	var read int64
 	oversized := false
 	for {
 		part, err := reader.ReadSlice('\n')
+		read += int64(len(part))
 		if !oversized {
 			line = append(line, part...)
 			if len(line) > maximumLineBytes {
@@ -206,6 +253,6 @@ func readLine(reader *bufio.Reader) ([]byte, error) {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		return line, err
+		return line, read, err
 	}
 }

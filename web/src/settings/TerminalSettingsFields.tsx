@@ -1,5 +1,5 @@
 import type { LocalShellProfile } from "../api/settings";
-import type { ConversationView } from "../conversation/conversationView";
+import { defaultConversationTint, type ConversationView } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { AppearancePicker } from "../terminal/AppearancePicker";
@@ -273,6 +273,25 @@ export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
         {conversationViews.map((view) => <option key={view.value} value={view.value}>{t(view.label)}</option>)}
       </select>
     </FieldRow>
+  );
+}
+
+// Claude Code のチャットの後ろに、ターミナルの背景の画像を出すかと、その上にかぶせる濃さ。画像はターミナルで選んだ
+// ものを使う。濃さをターミナルと別にするのは、チャットの文が画像のすぐ上に載るためである。
+export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  const tint = draft.conversationTint ?? defaultConversationTint;
+  return (
+    <div className="flex flex-col gap-2 border-t border-line py-3">
+      <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={draft.conversationBackground}
+        onChange={(checked) => edit({ conversationBackground: checked })} />
+      {draft.conversationBackground ? (
+        <label className="flex flex-col gap-1 pl-7">
+          <span className="text-xs text-ink-muted">{t("terminal.conversationTintLabel")} · {tint}</span>
+          <input type="range" min={0} max={100} step={5} value={tint} onChange={(event) => edit({ conversationTint: Number(event.target.value) })} />
+        </label>
+      ) : null}
+    </div>
   );
 }
 

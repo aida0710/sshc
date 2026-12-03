@@ -83,7 +83,7 @@ export function UpdateBadge({ api: givenApi, current = "", leading, indicator, e
           <>
             {indicator}
             {/* A phone stretches links in the sidebar to 44px touch targets, so the text is centred in the link. */}
-            <a href={sectionPath("About")} onClick={followAbout} aria-label={versionLabel} className="flex min-w-0 items-center font-mono hover:text-ink hover:underline"><span className="truncate">{displayedCurrent}</span></a>
+            <a href={sectionPath("About")} onClick={followAbout} aria-label={versionLabel} data-focus-ring="none" className="flex min-w-0 items-center font-mono hover:text-ink hover:underline"><span className="truncate">{displayedCurrent}</span></a>
           </>
         )}
         {!hasDetails ? null : (

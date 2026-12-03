@@ -14,5 +14,9 @@ export function shownConversationView(view: ConversationView, splitFits: boolean
   return !splitFits && view === "split" ? "conversation" : view;
 }
 
+// defaultConversationTint は、チャットで背景の画像に重ねる地の濃さ（%）の既定である。ターミナルの既定（55）より
+// 濃い。ターミナルの文字はマスごとに地を持てるが、チャットの文は画像のすぐ上に載るので、濃くしないと読めない。
+export const defaultConversationTint = 80;
+
 // claudeCodeProgram は、Claude Code が状態の報告（OSC 7501）で名乗る名前である。
 export const claudeCodeProgram = "claude-code";
