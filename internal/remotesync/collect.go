@@ -78,6 +78,12 @@ var neverTravels = slices.Concat([]string{
 	// 状態を取り合う。持ち主は application で、remotesync より上の層なので参照しない。
 	// app のテストが持ち主の定数と照合する。
 	"sshc/machine-id",
+	// 次の 2 つは、このマシンの sshcエンジンの起動とサービスの操作を 1 つに絞るロック。
+	// 運んだり受け取ったりすると、動いている sshcエンジンのロックのファイルが消えたり置き換わったり
+	// する。既定の .sshcignore の *.lock だけに頼ると、ユーザーが規則を変えたときに外れる。
+	// 持ち主は cmd/sshc で参照できないので、cmd/sshc のテストが持ち主の定数と照合する。
+	"sshc/engine.lock",
+	"sshc/service.mutation.lock",
 	// vault の暗号文はマシン固有のマスターパスワードで暗号化される。同期では復号済み文書を
 	// スナップショット全体の暗号化内に一度だけ載せ、受信側で再暗号化する。
 	VaultPath,

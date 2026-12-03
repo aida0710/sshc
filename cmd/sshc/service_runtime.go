@@ -159,15 +159,19 @@ func startServiceIfFailed(ctx context.Context, service failedService, executable
 	return true, nil
 }
 
+// serviceMutationLockName は、サービスの登録・無効化・再起動を直列にするロックのファイル名。
+// Windows では状態ディレクトリ（~/.ssh/sshc）に置く。このマシンだけのものなので、同期では運ばない。
+const serviceMutationLockName = "service.mutation.lock"
+
 // serviceOperationLock は、install／disable／restart を同じ home で直列化する。
 func serviceOperationLock(home string) func() (func() error, error) {
-	path := filepath.Join(home, ".config", "sshc", "service.mutation.lock")
+	path := filepath.Join(home, ".config", "sshc", serviceMutationLockName)
 	if runtime.GOOS == "windows" {
 		stateDir, err := app.StateDir(home)
 		if err != nil {
 			return func() (func() error, error) { return nil, err }
 		}
-		path = filepath.Join(stateDir, "service.mutation.lock")
+		path = filepath.Join(stateDir, serviceMutationLockName)
 	}
 	return func() (func() error, error) {
 		release, err := filelock.TryAcquire(path)

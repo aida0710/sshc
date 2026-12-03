@@ -14,6 +14,10 @@ import (
 // 置き換えるかを決める（replaceRunningEngine）。置き換えないなら exit 1 で終わる。
 var errEngineRunning = errors.New("an sshc engine is already running")
 
+// engineLockName は、状態ディレクトリ（~/.ssh/sshc）の中の、sshcエンジンの起動を1つに絞る
+// ロックのファイル名。このマシンのsshcエンジンだけのものなので、同期では運ばない。
+const engineLockName = "engine.lock"
+
 // lockEngineStart は、状態ディレクトリの engine.lock を OS のロックで押さえる。
 //
 // 仕組みそのものは internal/filelock にある。ここに残っているのは、この
@@ -21,7 +25,7 @@ var errEngineRunning = errors.New("an sshc engine is already running")
 // 握っているのは別の engine だと言い換えることだけである。filelock の失敗は
 // 包んで返すので、後始末のエラーも捨てずに済む。
 func lockEngineStart(stateDir string) (func() error, error) {
-	release, err := filelock.TryAcquire(filepath.Join(stateDir, "engine.lock"))
+	release, err := filelock.TryAcquire(filepath.Join(stateDir, engineLockName))
 	if errors.Is(err, filelock.ErrHeld) {
 		return nil, fmt.Errorf("%w: %w", errEngineRunning, err)
 	}
