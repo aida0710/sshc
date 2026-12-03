@@ -3,9 +3,10 @@ package com.github.aida0710.sshc;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * WebView のファイル選択の要求と結果を扱う。Android API に依存しないため JVM テストで検証できる。
+ * WebView のファイル選択の要求と、選択画面の結果を扱う。Android API に依存しないため JVM テストで検証できる。
  */
 final class FileChooser {
     private FileChooser() {}
@@ -37,5 +38,19 @@ final class FileChooser {
     static <T> List<T> chosen(T data, List<T> clipItems) {
         if (!clipItems.isEmpty()) return clipItems;
         return data == null ? Collections.emptyList() : Collections.singletonList(data);
+    }
+
+    /**
+     * 選択画面（ファイル・フォルダ・保存先）が返した URI を、受け付けてよいかを返す。
+     * 選択画面には第三者のアプリも応えられる。file の URI や sshc 自身の authority を返されると、
+     * sshc の権限で sshc の非公開のファイルを読み書きしてしまう。そのため、ほかのアプリが content
+     * provider で渡した URI だけを通す。authority の前の「ユーザーの番号@」は、Android が同じ
+     * provider として扱うので外して比べる。
+     */
+    static boolean isOtherAppContent(String scheme, String authority, String ownPackage) {
+        if (!"content".equals(scheme) || authority == null) return false;
+        String provider = authority.substring(authority.lastIndexOf('@') + 1).toLowerCase(Locale.ROOT);
+        String own = ownPackage.toLowerCase(Locale.ROOT);
+        return !provider.isEmpty() && !provider.equals(own) && !provider.startsWith(own + ".");
     }
 }

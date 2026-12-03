@@ -454,7 +454,7 @@ public final class MainActivity extends ComponentActivity {
             ValueCallback<Uri[]> callback = fileChooser;
             fileChooser = null;
             if (callback != null) {
-                callback.onReceiveValue(chosenFiles(resultCode, data));
+                callback.onReceiveValue(acceptedFiles(chosenFiles(resultCode, data)));
             }
             return;
         }
@@ -462,6 +462,8 @@ public final class MainActivity extends ComponentActivity {
             Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
             if (tree == null) {
                 reportChosenFolder("cancelled");
+            } else if (!isOtherAppContent(tree)) {
+                reportChosenFolder("failed");
             } else {
                 listChosenFolder(tree);
             }
@@ -473,6 +475,10 @@ public final class MainActivity extends ComponentActivity {
             if (requestId == null) return;
             if (resultCode != RESULT_OK || data == null || data.getData() == null) {
                 reportSaveDestination(requestId, "cancelled");
+                return;
+            }
+            if (!isOtherAppContent(data.getData())) {
+                reportSaveDestination(requestId, "failed");
                 return;
             }
             try {
@@ -507,6 +513,25 @@ public final class MainActivity extends ComponentActivity {
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         return intent;
+    }
+
+    /** 選択画面が返した URI を、FileChooser.isOtherAppContent の規則で受け付けるかを返す。 */
+    private boolean isOtherAppContent(Uri uri) {
+        return FileChooser.isOtherAppContent(uri.getScheme(), uri.getAuthority(), getPackageName());
+    }
+
+    /**
+     * 選んだファイルが一つでも受け付けられない URI なら、全部を断って知らせる。一部だけを渡すと、
+     * 選んだはずのファイルが黙って抜け落ちる。
+     */
+    private Uri[] acceptedFiles(Uri[] chosen) {
+        if (chosen == null) return null;
+        for (Uri uri : chosen) {
+            if (isOtherAppContent(uri)) continue;
+            Toast.makeText(this, R.string.file_picker_rejected, Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        return chosen;
     }
 
     /** 選択画面の結果を WebView へ返す形にする。取り消しと空の結果は null で知らせる。 */
