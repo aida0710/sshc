@@ -30,8 +30,11 @@ var (
 	// ユーザーが自分で断ったことを、確かめる手段の無い接続で断られたこと（対話で接続し直すよう勧める）と
 	// 分けて伝える。
 	ErrHostKeyDeclined = fmt.Errorf("%w; its host key was not trusted", ErrHostKeyUnknown)
-	// ErrHostKeyRevoked は、@revoked と印の付いた鍵を断る。
-	ErrHostKeyRevoked = errors.New("this host key is marked revoked in known_hosts")
+	// ErrHostKeyRevoked は、失効させた鍵を断る。known_hosts で @revoked と印の付いた鍵と、
+	// RevokedHostKeys のファイルが載せている鍵である。
+	ErrHostKeyRevoked = errors.New("this host key is revoked")
+	// ErrRevokedHostKeysUnreadable は、RevokedHostKeys のファイルを読めないことを報告する。
+	ErrRevokedHostKeysUnreadable = errors.New("the RevokedHostKeys file cannot be read")
 	// ErrHostKeyChangedDuringRekey は、接続中の鍵の再交換（rekey）で、最初の鍵交換と
 	// 違うホスト鍵を提示したホストを断る。OpenSSH も rekey では最初のホスト鍵と
 	// 同じ鍵であることを求める。
@@ -384,13 +387,16 @@ func (lookup *hostKeyLookup) tookConfirmation() bool {
 func (lookup *hostKeyLookup) verifyAgainstKnownHosts(key ssh.PublicKey, prompt Prompter) (hostKeyVerdict, error) {
 	offered := base64.StdEncoding.EncodeToString(key.Marshal())
 	var verdict hostKeyVerdict
+	if err := refuseRevokedHostKey(lookup.target.RevokedHostKeys, key); err != nil {
+		return verdict, err
+	}
 	entries, err := lookup.hostEntries()
 	if err != nil {
 		return verdict, err
 	}
 	for _, found := range entries {
 		if strings.EqualFold(found.entry.Marker, "@revoked") && found.entry.Key == offered {
-			return verdict, ErrHostKeyRevoked
+			return verdict, fmt.Errorf("%w: it is marked @revoked in %s line %d", ErrHostKeyRevoked, found.at.path, found.at.number)
 		}
 	}
 	for _, found := range entries {

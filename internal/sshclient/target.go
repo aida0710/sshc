@@ -159,6 +159,9 @@ type Target struct {
 	// HostKeyAlias は、known_hosts でこのホストを探して書く名前である。空なら
 	// HostName と Port から作る。
 	HostKeyAlias string
+	// RevokedHostKeys は、失効させたホスト鍵の一覧のファイルである。ここに載る鍵は
+	// known_hosts にあっても受け入れない。
+	RevokedHostKeys RevokedHostKeysFile
 
 	SetEnv        []EnvVar
 	KeepAlive     time.Duration
@@ -387,6 +390,7 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 	target.Identities = identities
 	notices = append(notices, identityNotices...)
 	target.KnownHosts = knownHostsFilesFrom(values, b.facts, tokens)
+	target.RevokedHostKeys = revokedHostKeysFrom(values, b.facts, tokens)
 	// KnownHostsCommand が返すはずの鍵と照合できないので、未知に見えるホストを
 	// 尋ねずに受け入れない。
 	if noneToEmpty(values.First("knownhostscommand")) != "" && (target.Strict == "no" || target.Strict == "accept-new") {
