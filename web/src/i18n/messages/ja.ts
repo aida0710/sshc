@@ -3757,6 +3757,7 @@ export const ja = {
   "conversation.allow": "許可",
   "conversation.deny": "拒否",
   "conversation.answerInTerminal": "ターミナルで答える",
+  "conversation.invisibleCharactersShown": "不可視文字を<U+…>の形で表示しています。",
   "conversation.stop": "止める",
   "conversation.questionMultiSelect": "いくつでも選べます。",
   "conversation.sendAnswers": "答えを送る",

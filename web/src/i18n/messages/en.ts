@@ -3755,6 +3755,7 @@ export const en = {
   "conversation.allow": "Allow",
   "conversation.deny": "Deny",
   "conversation.answerInTerminal": "Answer in the terminal",
+  "conversation.invisibleCharactersShown": "Invisible characters are shown as <U+…>.",
   "conversation.stop": "Stop",
   "conversation.questionMultiSelect": "Choose any number.",
   "conversation.sendAnswers": "Send answers",
