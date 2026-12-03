@@ -1194,7 +1194,7 @@ select:not([multiple]):not([size]) {
 }
 
 /* フォーカスの枠を出さないと決めた所（チャットの入力欄、サイドバーのバージョン。ユーザーの判断、2026-12-03）。
-   下の枠の決まりより詳しい指定なので、こちらが勝つ。ほかの部品には付けない。 */
+   下の枠の決まりからも外してある。ここでは、ブラウザが自分で描く枠を消す。ほかの部品には付けない。 */
 [data-focus-ring="none"]:focus-visible {
   outline: none;
 }
@@ -1202,8 +1202,9 @@ select:not([multiple]):not([size]) {
 /* Keyboard focus uses the same accent as the current page and selection.
    Terminal and editor surfaces keep their own focus/selection rendering.
    フォーカスの枠はこの1つの形だけにする。layer の外にあるので、要素に付けた focus:outline-none や
-   outline の太さ・間隔のクラスには負けない。リングや枠線の色を重ねない。 */
-:where(button, a, [role="button"], [role="menuitem"], summary, input, select, textarea):not(.monaco-editor *):not(.xterm *):focus-visible {
+   outline の太さ・間隔のクラスには負けない。リングや枠線の色を重ねない。
+   data-focus-ring="none" の所には描かない（上の決まり）。 */
+:where(button, a, [role="button"], [role="menuitem"], summary, input, select, textarea):not(.monaco-editor *):not(.xterm *):not([data-focus-ring="none"]):focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
   /* 親がはみ出しを切っていて外側の枠が欠ける要素は、枠を内側に描く。 */

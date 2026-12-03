@@ -62,6 +62,9 @@ export type TerminalSessionsApi = {
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<TerminalConversation | null>;
   // terminalSessionConversationImage は、会話の項目に付いた画像1枚（会話の答えが渡した ID のもの）を返す。
   terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
+  // attachTerminalSessionConversationImage は、チャットから送る画像を、セッションのシェルが動くマシンのファイルに
+  // 書き、その場所を返す。
+  attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string>;
   // shellProfiles lists the shells this engine can open: a run target's own,
   // not this machine's.
   shellProfiles(): Promise<LocalShellProfileList>;
@@ -202,6 +205,17 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         if (conversationUnknownCodes.includes(failureCode(error))) return null;
         throw error;
       }
+    },
+    async attachTerminalSessionConversationImage(id, image) {
+      const attached = validateOpenAPISchema<components["schemas"]["TerminalConversationAttachedImage"]>(
+        "TerminalConversationAttachedImage",
+        await apiClient.mutate<unknown>(`${base}/sessions/${encodeURIComponent(id)}/conversation/images`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: image,
+        }),
+      );
+      return attached.path;
     },
     async terminalSessionConversationImage(id, imageId) {
       const response = await apiClient.send(`${base}/sessions/${encodeURIComponent(id)}/conversation/images/${encodeURIComponent(imageId)}`, { method: "GET" }, { locallyHandledCodes: conversationImageUnknownCodes });

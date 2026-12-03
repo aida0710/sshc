@@ -60,8 +60,9 @@ type ToolCall struct {
 	DetailKind DetailKind
 	Output     string
 	State      ToolState
-	// Question は、道具がユーザーに選択肢を1つ選んでもらう問いのとき、その問いである。それ以外は nil。
-	Question *Question
+	// Questions は、道具がユーザーに選択肢から選んでもらう問い（AskUserQuestion）のとき、その問いである。
+	// 画面に出る順に並ぶ。それ以外は nil。
+	Questions []Question
 }
 
 // Image は、会話の項目に付いた画像1枚である。中身は記録の行の中にあり、大きいので項目には入れない。
@@ -75,6 +76,8 @@ type Image struct {
 type Question struct {
 	Text    string
 	Options []string
+	// MultiSelect は、選択肢をいくつも選べる問いかである。
+	MultiSelect bool
 }
 
 // Conversation は、会話の記録のひと続きの部分である。
@@ -90,6 +93,12 @@ type Conversation struct {
 	// Queued は、Claude Code が作業しているあいだにユーザーが送り、順番を待っている発言である。送った順に並ぶ。
 	// 記録の終わりの部分（ReadConversation）にだけ入る。
 	Queued []string
+	// Model、Effort、PermissionMode は、読んだ範囲で最後に記録されたものである。分からなければ ""。
+	// PermissionMode は、ユーザーが発言したときにだけ記録に書かれる。そのあとで切り替えたモードは、次の発言まで
+	// 分からない。
+	Model          string
+	Effort         string
+	PermissionMode string
 }
 
 const (
@@ -207,7 +216,10 @@ func readWindow(path string, end int64) (Conversation, error) {
 	if len(entries) > 0 {
 		conversationStart = entries[0].Offset
 	}
-	return Conversation{Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts()}, nil
+	return Conversation{
+		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts(),
+		Model: builder.model, Effort: builder.effort, PermissionMode: builder.permissionMode,
+	}, nil
 }
 
 // newestWithin は、entries の終わりから、文字を合わせて limit バイトに収まる分を返す。いちばん新しい項目は、

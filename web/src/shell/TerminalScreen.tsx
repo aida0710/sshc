@@ -33,7 +33,7 @@ type ShownTerminals = {
   runTarget: string | null;
   sessions: TerminalSession[];
   splitView: SplitViewController;
-  api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage">;
+  api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
 } & HostSettings;
 
 // Terminals stay mounted behind other sections so output keeps flowing.
@@ -75,7 +75,7 @@ export function TerminalScreen({
   // 実行先を替えた直後は、読み終えるまで空である。
   hostSettingsRead: boolean;
   // api is the terminal API of the run target the sessions belong to.
-  api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage">;
+  api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
   // runTargets says which engine that is; its selected alias is null for this
   // machine.
   runTargets: RunTargetsState;

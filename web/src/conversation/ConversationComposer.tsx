@@ -1,9 +1,13 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Icon } from "../ui/icons";
 import { isImeComposing } from "../ui/imeComposition";
 import { matchingSlashCommands, type SlashCommand } from "./slashCommands";
+import type { AttachedImage } from "./useAttachedImages";
+
+// attachableImageTypes は、Claude Code に渡せる画像の種類である（エンジンが受け取る種類と同じ）。
+const attachableImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 // maximumComposerLines は、入力欄が文字に合わせて伸びる行数である。それより長い文は欄の中でスクロールし、
 // 会話が画面の大半を保つ。
@@ -21,8 +25,8 @@ const roundButton = "flex size-11 shrink-0 items-center justify-center rounded-f
 
 // ConversationComposer は、チャットの入力欄である。打った文は、ターミナルの Claude Code に貼り付けとして送る。
 // 送信は欄の横に置く。Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に
-// 戻る（送った文は Claude Code が順番を待たせる）。
-export function ConversationComposer({ text, sendable, placeholder, enterSends, working, awaiting, onChange, onSubmit, onStop, onSendCommand }: {
+// 戻る（送った文は Claude Code が順番を待たせる）。画像は、欄の左のボタンか、欄への貼り付けで付ける。
+export function ConversationComposer({ text, sendable, placeholder, enterSends, working, awaiting, images, handingOverImages, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
   text: string;
   // sendable は、いま送れるかである。false のあいだも onSubmit は走り、送れない理由を知らせる。
   sendable: boolean;
@@ -35,6 +39,11 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   // 待っているあいだにターミナルへ送ったものは、その確認が受け取る。許可の確認では Enter が「はい」になるので、
   // 入力欄からは送らない。問いは打った文を答えとして受け取るので送れる。コマンドは、どちらのあいだも送らない。
   awaiting: "question" | "other" | null;
+  // images は、付けた、まだ送っていない画像である。handingOverImages は、それを Claude Code に渡している最中か。
+  images: readonly AttachedImage[];
+  handingOverImages: boolean;
+  onAttachImages: (images: readonly Blob[]) => void;
+  onRemoveImage: (id: number) => void;
   onChange: (text: string) => void;
   onSubmit: () => void;
   onStop: () => void;
@@ -43,6 +52,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
 }) {
   const t = useTranslate();
   const field = useRef<HTMLTextAreaElement>(null);
+  const imageChooser = useRef<HTMLInputElement>(null);
 
   // 文字に合わせて欄を伸ばす。CSS の field-sizing は、まだどのスマホのブラウザにもあるわけではない。
   useLayoutEffect(() => {
@@ -56,7 +66,17 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
     element.style.height = `${Math.min(element.scrollHeight, tallest)}px`;
   }, [text]);
 
-  const canSend = awaiting !== "other";
+  // 画像を渡しているあいだは、欄の文を変えさせず、重ねて送らせない。確認に答えるまでは、画像も付けさせない
+  // （貼り付けた場所を、確認が答えとして受け取る）。
+  const canSend = awaiting !== "other" && !handingOverImages;
+  const canAttach = awaiting === null && !handingOverImages;
+
+  function pasted(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const pastedImages = [...event.clipboardData.files].filter((file) => attachableImageTypes.includes(file.type));
+    if (pastedImages.length === 0 || !canAttach) return;
+    event.preventDefault();
+    onAttachImages(pastedImages);
+  }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // 日本語の変換を確定する Enter では送らない。
@@ -73,7 +93,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   }
 
   const suggestions = awaiting === null ? matchingSlashCommands(text) : [];
-  const showsStop = working && text === "";
+  const showsStop = working && text === "" && images.length === 0;
   return (
     <div className="px-2.5 pb-2.5 pt-1.5">
       <div className="pointer-events-auto mx-auto max-w-3xl">
@@ -88,7 +108,32 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             ))}
           </div>
         )}
+        {images.length === 0 ? null : (
+          <ul aria-label={t("conversation.attachedImages")} className="mb-2 flex flex-wrap gap-2">
+            {images.map((image) => (
+              <li key={image.id} className="relative">
+                <img src={image.previewURL} alt={t("conversation.image")} className="size-14 rounded-md border border-line object-cover shadow-float" />
+                {/* icon-button-exempt: 画像の角に重ねる小さな丸いボタン。 */}
+                <button type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
+                  className="absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full border border-line bg-card text-ink shadow-float">
+                  <Icon name="close" className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex items-end gap-2">
+          {/* icon-button-exempt: 入力欄の横の丸いボタン（送信と同じ形）。 */}
+          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} className={`${roundButton} border border-line bg-card/75 text-ink-muted backdrop-blur-md disabled:opacity-50`}
+            onClick={() => imageChooser.current?.click()}>
+            <Icon name="image" className="size-5" />
+          </button>
+          <input ref={imageChooser} type="file" multiple className="hidden" accept={attachableImageTypes.join(",")}
+            onChange={(event) => {
+              const chosen = [...(event.target.files ?? [])];
+              event.target.value = "";
+              onAttachImages(chosen);
+            }} />
           <textarea
             ref={field}
             rows={1}
@@ -103,8 +148,10 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             // 欄の地は少し透かし、裏へ流れた会話が見えるようにする。字が読めるよう、裏はぼかす。
             data-focus-ring="none"
             className="block min-h-11 min-w-0 grow resize-none rounded-composer border border-line bg-card/75 px-3.5 py-2.5 text-base leading-6 text-ink shadow-float backdrop-blur-md placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
+            readOnly={handingOverImages}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={keyDown}
+            onPaste={pasted}
           />
           {showsStop ? (
             // icon-button-exempt: 入力欄の横の丸いボタン。止める印は四角で、アイコンではない。

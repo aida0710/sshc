@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,9 @@ import (
 // foregroundProgramLimit は、対話のシェルがコマンドを前面に出すまで待つ長さである。本物のシェルを起動する
 // ので、混んだ CI でも足りる長さにする。
 const foregroundProgramLimit = 20 * time.Second
+
+// pngHeader は、PNG と見分けられる中身の始まりである。
+const pngHeader = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testing.T) {
 	shell := "/bin/sh"
@@ -70,7 +74,24 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 		}
 	}
 	engine := echo.New()
-	registerTerminalRoutes(engine, TerminalHandlers{Registry: registry, ClaudeCodeDirectory: func() (string, error) { return configDirectory, nil }})
+	attachedDirectory := filepath.Join(t.TempDir(), "attached")
+	registerTerminalRoutes(engine, TerminalHandlers{
+		Registry:               registry,
+		ClaudeCodeDirectory:    func() (string, error) { return configDirectory, nil },
+		AttachedImageDirectory: func() (string, error) { return attachedDirectory, nil },
+	})
+	attach := func(contents string) (int, api.TerminalConversationAttachedImage) {
+		t.Helper()
+		response := httptest.NewRecorder()
+		engine.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/terminal/sessions/"+session.ID()+"/conversation/images", strings.NewReader(contents)))
+		var attached api.TerminalConversationAttachedImage
+		if response.Code == http.StatusCreated {
+			if err := json.Unmarshal(response.Body.Bytes(), &attached); err != nil {
+				t.Fatalf("attached image = %s: %v", response.Body, err)
+			}
+		}
+		return response.Code, attached
+	}
 	ask := func(query string) (int, api.TerminalConversation) {
 		t.Helper()
 		response := httptest.NewRecorder()
@@ -87,6 +108,9 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	// Claude Code でないプログラムには記録が無い。
 	if status, _ := ask(""); status != http.StatusConflict {
 		t.Fatalf("conversation of a program without a transcript = %d, want 409", status)
+	}
+	if status, _ := attach(pngHeader); status != http.StatusConflict {
+		t.Fatalf("an image for a program that is not Claude Code = %d, want 409", status)
 	}
 
 	write(filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), `{"pid":`+strconv.Itoa(processID)+`,"sessionId":"`+sessionID+`"}`)
@@ -114,6 +138,18 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	}
 	if status, _ := ask("?before=not-a-position"); status != http.StatusBadRequest {
 		t.Fatalf("a cursor that is not a position = %d, want 400", status)
+	}
+
+	// チャットから送る画像は、このマシンのファイルになり、その場所が返る。画像でない中身は書かない。
+	status, attached := attach(pngHeader)
+	if status != http.StatusCreated || filepath.Dir(attached.Path) != attachedDirectory {
+		t.Fatalf("attached image = %d at %q, want a file in %q", status, attached.Path, attachedDirectory)
+	}
+	if written, err := os.ReadFile(attached.Path); err != nil || string(written) != pngHeader {
+		t.Fatalf("the attached file = %q, %v", written, err)
+	}
+	if status, _ := attach("#!/bin/sh\n"); status != http.StatusBadRequest {
+		t.Fatalf("contents that are not an image = %d, want 400", status)
 	}
 
 	// 画面が持っている revision のままなら、項目を送り直さない。

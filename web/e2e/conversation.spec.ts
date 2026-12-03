@@ -35,7 +35,15 @@ const entries = [
 const pushCall = { id: "t6", kind: "tool", tool: tool("Bash", "git push origin fix/sftp-sort-order", { state: "pending" }) };
 const questionCall = {
   id: "t7", kind: "tool",
-  tool: { ...tool("AskUserQuestion", "", { state: "pending" }), question: { text: "ローカルの一覧は、どの画面まで直しますか？", options: ["SFTPのローカル側だけ", "ファイルを選ぶダイアログも", "両方と、アップロードの一覧も"] } },
+  tool: { ...tool("AskUserQuestion", "", { state: "pending" }), questions: [{ text: "ローカルの一覧は、どの画面まで直しますか？", options: ["SFTPのローカル側だけ", "ファイルを選ぶダイアログも", "両方と、アップロードの一覧も"], multiSelect: false }] },
+};
+
+const severalQuestionsCall = {
+  id: "t8", kind: "tool",
+  tool: { ...tool("AskUserQuestion", "", { state: "pending" }), questions: [
+    { text: "ローカルの一覧は、どの画面まで直しますか？", options: ["SFTPのローカル側だけ", "ファイルを選ぶダイアログも"], multiSelect: false },
+    { text: "どの検査を流しますか？", options: ["単体テスト", "e2e", "lint"], multiSelect: true },
+  ] },
 };
 
 // answerConversation は、会話の答えを作りものにする。earlier を渡すと、記録にそれより前の部分があることにし、
@@ -46,6 +54,7 @@ async function answerConversation(page: Page, last: object[], more: { queued?: s
     if (before !== null) return route.fulfill({ json: { revision: "r", unchanged: false, earlier: false, entries: more.earlier ?? [], queued: [] } });
     return route.fulfill({ json: {
       revision: `r${last.length}`, unchanged: false, entries: [...entries, ...last], queued: more.queued ?? [],
+      model: "claude-opus-5-5", effort: "high", permissionMode: "plan",
       ...(more.earlier === undefined ? { earlier: false } : { earlier: true, cursor: "4096" }),
     } });
   });
@@ -103,8 +112,13 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await expect(log).toContainText("const byKind = kindRank(left) - kindRank(right);");
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
+  // モデルとeffortとモードは、会話の終わりに小さく出す。
+  await expect(log.getByLabel("Claude Code's model and mode")).toHaveText("Opus 5.5 · high · Plan mode");
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
+  // 入力欄には、フォーカスの枠を出さない。
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS("outline-style", "none");
   await field.press("Enter");
   await expect(field).toHaveValue("");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("push the branch too");
@@ -322,4 +336,56 @@ test("the view chosen in one terminal is kept for every terminal, and side by si
   await page.setViewportSize({ width: 412, height: 892 });
   await expect(page.getByRole("button", { name: "Switch view (now: Terminal, next: Chat)" }).last()).toBeVisible();
   await expect(log).toHaveCount(0);
+});
+
+test("several questions are answered together from the chat, one key at a time", async ({ page, installation }) => {
+  await answerConversation(page, [severalQuestionsCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  const send = log.getByRole("button", { name: "Send answers" });
+  await log.getByRole("radio", { name: /ファイルを選ぶダイアログも/ }).click();
+  // どの問いにも答えるまでは送れない。
+  await expect(send).toBeDisabled();
+  await log.getByRole("checkbox", { name: /lint/ }).click();
+  await log.getByRole("checkbox", { name: /単体テスト/ }).click();
+  await capture(page, "conversation-several-questions");
+  await send.click();
+  // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、3）で選んでから → で進み、Enter で送る。
+  await showView(page, "Terminal");
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("213^[[C");
+});
+
+test("an image attached in the chat is handed to Claude Code before the text is sent", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  let received = 0;
+  await page.route("**/api/v1/terminal/sessions/*/conversation/images", async (route) => {
+    received = route.request().postDataBuffer()?.length ?? 0;
+    await route.fulfill({ status: 201, json: { path: "/tmp/sshc-attached/pelican.png" } });
+  });
+  await openApplication(page, installation);
+  // Claude Code は、貼り付けた場所の画像を読むと、入力欄に [Image #n] の印を出す。それを真似る。
+  await runClaudeCodeStandIn(page, "state=idle");
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Control+c");
+  await page.keyboard.type("stty -icanon; perl -e '$|=1; print qq([Image #1]) while sysread(STDIN, $b, 4096)'");
+  await page.keyboard.press("Enter");
+  await showView(page, "Chat");
+
+  const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("input[type=file]").last().setInputFiles({ name: "pelican.png", mimeType: "image/png", buffer: picture });
+  const attached = page.getByRole("list", { name: "Attached images" });
+  await expect(attached.getByRole("listitem")).toHaveCount(1);
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.fill("what is in this picture");
+  await capture(page, "conversation-image-attached");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(attached).toHaveCount(0);
+  expect(received).toBe(picture.length);
+  await showView(page, "Terminal");
+  const terminal = page.getByRole("region", { name: /^Terminal for / });
+  await expect(terminal).toContainText("/tmp/sshc-attached/pelican.png");
+  await expect(terminal).toContainText("what is in this picture");
 });

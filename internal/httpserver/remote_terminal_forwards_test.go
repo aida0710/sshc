@@ -47,6 +47,19 @@ func (r *relayToEngine) CallAPI(_ context.Context, _ string, call remoteengine.A
 	return remoteengine.APIAnswer{Status: recorder.Code, ContentType: recorder.Header().Get(echo.HeaderContentType), Body: body}, nil
 }
 
+// ForwardFileAPI は、本文を流して運ぶ取り次ぎ（ファイルの中身、画像）を、同じプロセスの中で行う。
+func (r *relayToEngine) ForwardFileAPI(w http.ResponseWriter, request *http.Request, _ string, remotePath string) error {
+	body, err := io.ReadAll(request.Body)
+	if err != nil {
+		return err
+	}
+	recorder := sendKeyRequest(r.t, r.remote, r.credentials, request.Method, remotePath, body, "")
+	w.Header().Set(echo.HeaderContentType, recorder.Header().Get(echo.HeaderContentType))
+	w.WriteHeader(recorder.Code)
+	_, err = w.Write(recorder.Body.Bytes())
+	return err
+}
+
 // localEngineForRunTarget は、このマシンのエンジン（実行先の受け口）を立てる。
 func localEngineForRunTarget(t *testing.T, directory RemoteEngineDirectory) (*echo.Echo, session.Credentials) {
 	t.Helper()
@@ -403,5 +416,41 @@ func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testi
 	relayed := fixture.directory.relayed
 	if asked := relayed[len(relayed)-1]; !strings.HasSuffix(asked.Path, "/conversation") || asked.RawQuery != "revision="+conversation.Revision {
 		t.Fatalf("the run target was asked %s?%s, want the revision shown", asked.Path, asked.RawQuery)
+	}
+}
+
+// チャットから送る画像は、スマホの写真のように、ふつうの要求の上限（2 MiB）より大きい。リモートセッションでは、
+// 接続先のエンジンへ流して渡し、ファイルは接続先に書かれる。
+func TestAnImageAttachedInARunTargetSessionIsWrittenOnTheRunTarget(t *testing.T) {
+	const claudeCode, sessionID = 4242, "0f0e0d0c-1111-2222-3333-444455556666"
+	configDirectory := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", configDirectory)
+	// 画像の置き場所は、ユーザーのキャッシュのフォルダの下である。テストでは作りもののホームに向ける。
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	for path, content := range map[string]string{
+		filepath.Join("sessions", strconv.Itoa(claudeCode)+".json"):    `{"pid":` + strconv.Itoa(claudeCode) + `,"sessionId":"` + sessionID + `"}`,
+		filepath.Join("projects", "-work-pelican", sessionID+".jsonl"): `{"type":"user","uuid":"u1","message":{"content":"この画像を見て"}}` + "\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(configDirectory, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(configDirectory, path), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixture := runTargetForwardFixture(t)
+	fixture.process.foreground.Store(claudeCode)
+
+	picture := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), bytes.Repeat([]byte{0}, 3<<20)...)
+	answer := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/conversation/images", picture, "")
+	var attached api.TerminalConversationAttachedImage
+	if err := json.Unmarshal(answer.Body.Bytes(), &attached); answer.Code != http.StatusCreated || err != nil {
+		t.Fatalf("attached image = %d, %v: %.200s", answer.Code, err, answer.Body.String())
+	}
+	written, err := os.ReadFile(attached.Path)
+	if err != nil || !bytes.Equal(written, picture) {
+		t.Fatalf("the file at %q holds %d bytes (%v), want the %d bytes sent", attached.Path, len(written), err, len(picture))
 	}
 }

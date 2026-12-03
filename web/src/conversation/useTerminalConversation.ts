@@ -8,7 +8,11 @@ import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
 import { saveConversationView } from "./savedConversationView";
+import { useTranslate } from "../i18n/context";
+import type { TerminalScreen } from "./terminalScreen";
+import { useAttachedImages } from "./useAttachedImages";
 import { useConversation, type ConversationSource } from "./useConversation";
+import { useQuestionAnswers } from "./useQuestionAnswers";
 
 // TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
 export type TerminalConversation = {
@@ -27,7 +31,7 @@ export type TerminalConversation = {
 
 // useTerminalConversation は、セッションで動く Claude Code の会話を読み、チャットからの操作をターミナルへの
 // 入力にする。Claude Code はターミナルで動いたままなので、どの操作も、ターミナルで打つのと同じことをする。
-export function useTerminalConversation({ api, session, shown, splitFits, chosenView, composer, sendInput, sendPaste, sendKey }: {
+export function useTerminalConversation({ api, session, shown, splitFits, chosenView, composer, screen, sendInput, sendPaste, sendKey, notice }: {
   api: ConversationSource;
   session: TerminalSession;
   // shown は、このターミナルが画面に出ているかである。後ろに隠して持っているものと、Terminal の画面を離れて
@@ -38,11 +42,16 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
   // chosenView は、設定にある、選んだ表示である。見出しのボタンで選ぶと、設定が変わる。
   chosenView: ConversationView;
   composer: TerminalComposerState;
+  // screen は、このセッションのターミナルの画面である。Claude Code がキーや貼り付けを受け取ったことを確かめる。
+  screen: TerminalScreen;
   // sendInput は打ったものとして、sendPaste は貼り付けとして、sendKey はキーとして送る。
   sendInput: (text: string) => void;
   sendPaste: (text: string) => void;
   sendKey: (key: KeyBarKey) => void;
+  // notice は、チャットからの操作ができなかったことを、ターミナルの知らせに出す。
+  notice: (message: string) => void;
 }): TerminalConversation {
+  const t = useTranslate();
   const connected = session.state === "connected";
   const read = useConversation({
     api,
@@ -72,12 +81,41 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     saveConversationView(next);
   }, []);
 
+  const questionAnswers = useQuestionAnswers({
+    screen,
+    sendInput,
+    sendKey,
+    onStuck: () => {
+      notice(t("conversation.answersStuck"));
+      setAnsweringInTerminal(true);
+    },
+  });
+  const attached = useAttachedImages({
+    attach: (image) => api.attachTerminalSessionConversationImage(sessionId, image),
+    screen,
+    sendPaste,
+    onProblem: (problem) => notice(t(problem === "too-large" ? "conversation.imageTooLarge" : "conversation.imageNotSent")),
+  });
+
+  // submitWithImages は、付けた画像を Claude Code に渡してから、入力欄の文を送る。送れないあいだは、画像を
+  // 渡さずに、送れない理由を知らせてもらう。
+  async function submitWithImages() {
+    if (attached.images.length > 0 && composer.sendable && !(await attached.handOver())) return;
+    composer.submit();
+  }
+
   const actions: ConversationActions = {
     text: composer.text,
     setText: composer.setText,
     sendable: composer.sendable,
     placeholder: composer.placeholder,
-    submit: composer.submit,
+    submit: () => void submitWithImages(),
+    attachedImages: attached.images,
+    attachImages: attached.add,
+    removeAttachedImage: attached.remove,
+    handingOverImages: attached.handingOver,
+    answerQuestions: (questions, answers) => void questionAnswers.answer(questions, answers),
+    answeringQuestions: questionAnswers.sending,
     sendCommand(command, { opensMenu }) {
       sendPaste(command);
       sendInput("\r");

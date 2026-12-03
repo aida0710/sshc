@@ -1,6 +1,7 @@
 import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import type { MessageKey } from "../i18n/messages";
 import { Spinner } from "../ui/Spinner";
 import { Button } from "../ui/surface";
 import { useElementHeight } from "../ui/useElementHeight";
@@ -8,7 +9,10 @@ import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./c
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
+import { modelName } from "./modelName";
 import { PendingPromptCard } from "./PendingPromptCard";
+import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
+import type { AttachedImage } from "./useAttachedImages";
 import { ToolCallGroup } from "./ToolCalls";
 
 // Markdown を描く部品は、チャットを開いたときにだけ読み込む。
@@ -31,8 +35,18 @@ export type ConversationActions = {
   setText: (text: string) => void;
   sendable: boolean;
   placeholder: string | undefined;
-  // submit は、入力欄の文を送る。
+  // submit は、入力欄の文と、付けた画像を送る。
   submit: () => void;
+  // attachedImages は、入力欄に付けた、まだ送っていない画像である。
+  attachedImages: readonly AttachedImage[];
+  attachImages: (images: readonly Blob[]) => void;
+  removeAttachedImage: (id: number) => void;
+  // handingOverImages は、付けた画像を Claude Code に渡している最中かである。
+  handingOverImages: boolean;
+  // answerQuestions は、いくつもの問い・いくつも選べる問いに、問いごとの選んだ選択肢の位置で答える。
+  answerQuestions: (questions: readonly ConversationQuestion[], answers: number[][]) => void;
+  // answeringQuestions は、その答えを送っている最中かである。
+  answeringQuestions: boolean;
   // sendCommand は、スラッシュコマンドを送る。
   sendCommand: (command: string, options: { opensMenu: boolean }) => void;
   stop: () => void;
@@ -40,6 +54,16 @@ export type ConversationActions = {
   deny: () => void;
   chooseOption: (index: number) => void;
   showTerminal: () => void;
+};
+
+// permissionModeNames は、Claude Code のモードの名前（記録に書かれる言い方）と、画面に出す名前である。
+// ここに無いモードは、Claude Code の言い方のまま出す。
+const permissionModeNames: Record<string, MessageKey> = {
+  default: "conversation.modeDefault",
+  acceptEdits: "conversation.modeAcceptEdits",
+  plan: "conversation.modePlan",
+  auto: "conversation.modeAuto",
+  bypassPermissions: "conversation.modeBypassPermissions",
 };
 
 function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean }) {
@@ -110,6 +134,15 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   }, [conversation.revision, working, blocked, composerHeight, logHeight]);
 
   const awaited = blocked ? awaitedToolCall(conversation.entries) : null;
+  // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
+  // 決まらないときは、入力欄からは送らない。
+  const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
+  const mode = conversation.permissionMode === undefined ? undefined : permissionModeNames[conversation.permissionMode];
+  const settings = [
+    conversation.model === undefined ? "" : modelName(conversation.model),
+    conversation.effort ?? "",
+    mode === undefined ? (conversation.permissionMode ?? "") : t(mode),
+  ].filter((setting) => setting !== "");
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
   return (
@@ -142,7 +175,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               message={programStatus?.message ?? ""}
               onAllow={actions.allow}
               onDeny={actions.deny}
+              answering={actions.answeringQuestions}
               onChoose={actions.chooseOption}
+              onAnswer={(answers) => actions.answerQuestions(awaited?.questions ?? [], answers)}
               onShowTerminal={actions.showTerminal}
             />
           ) : null}
@@ -165,6 +200,11 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               <Button small onClick={actions.stop}>{t("conversation.sendQueuedNow")}</Button>
             </div>
           )}
+          {settings.length === 0 ? null : (
+            // モデルとモードは、会話の終わりに小さく出すだけにする。入力欄は欄と送信だけに保つ（ユーザーの判断、
+            // 2026-12-03）。変えるのは、/model と、ターミナルの Shift+Tab である。
+            <p aria-label={t("conversation.settings")} className="text-center text-2xs text-ink-faint">{settings.join(" · ")}</p>
+          )}
         </div>
       </div>
       {/* 入力欄の左右と上の余白は、裏の会話を押せるように、クリックを受けない。 */}
@@ -175,7 +215,11 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         placeholder={actions.placeholder}
         enterSends={enterSends}
         working={working}
-        awaiting={blocked ? (programStatus?.kind === "question" ? "question" : "other") : null}
+        awaiting={blocked ? (typedAnswerTaken ? "question" : "other") : null}
+        images={actions.attachedImages}
+        handingOverImages={actions.handingOverImages}
+        onAttachImages={actions.attachImages}
+        onRemoveImage={actions.removeAttachedImage}
         onChange={actions.setText}
         onSubmit={actions.submit}
         onStop={actions.stop}

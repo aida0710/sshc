@@ -998,6 +998,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminal/sessions/{id}/conversation/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attachTerminalSessionConversationImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminal/sessions/{id}/conversation/images/{image}": {
         parameters: {
             query?: never;
@@ -3875,6 +3891,9 @@ export interface components {
             earlier: boolean;
             cursor?: string;
             queued: string[];
+            model?: string;
+            effort?: string;
+            permissionMode?: string;
             entries: components["schemas"]["TerminalConversationEntry"][];
         };
         TerminalConversationEntry: {
@@ -3890,6 +3909,9 @@ export interface components {
             /** @enum {string} */
             mediaType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
         };
+        TerminalConversationAttachedImage: {
+            path: string;
+        };
         TerminalConversationToolCall: {
             name: string;
             summary: string;
@@ -3899,10 +3921,11 @@ export interface components {
             output: string;
             /** @enum {string} */
             state: "pending" | "finished" | "errored";
-            question?: components["schemas"]["TerminalConversationQuestion"];
+            questions?: components["schemas"]["TerminalConversationQuestion"][];
         };
         TerminalConversationQuestion: {
             text: string;
+            multiSelect: boolean;
             options: string[];
         };
         TerminalControlResponse: {
@@ -7860,6 +7883,38 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    attachTerminalSessionConversationImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The image was written to a file Claude Code can read */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalConversationAttachedImage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
         };
     };
     terminalSessionConversationImage: {

@@ -1,13 +1,15 @@
 import { useTranslate } from "../i18n/context";
 import { primaryAction, secondaryAction } from "../ui/form";
 import type { ConversationToolCall } from "./conversationBlocks";
+import { answersOneAtOnce } from "./questionAnswerSteps";
+import { QuestionsForm } from "./QuestionsForm";
 
 const card = "rounded-inset border border-notice-line bg-notice p-3";
 const heading = "text-ui font-semibold text-notice-ink";
 
 // PendingPromptCard は、Claude Code がユーザーの返事を待っているときに、会話の最後に出すカードである。
-// 許可の確認と、選択肢が1つの問いには、ここで答えられる。ほかの問いは、ターミナルで答える。
-export function PendingPromptCard({ kind, call, message, onAllow, onDeny, onChoose, onShowTerminal }: {
+// 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。
+export function PendingPromptCard({ kind, call, message, answering, onAllow, onDeny, onChoose, onAnswer, onShowTerminal }: {
   // kind は、Claude Code が報告した、待っているものの種類である。
   kind: "permission" | "question" | "auth" | undefined;
   // call は、返事を待っている道具の呼び出しである。会話の記録から1つに決められなければ null。
@@ -16,8 +18,12 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, onChoo
   message: string;
   onAllow: () => void;
   onDeny: () => void;
-  // onChoose は、問いの index 番目（0 から）の選択肢で答える。
+  // answering は、問いの答えを Claude Code に送っている最中かである。
+  answering: boolean;
+  // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
   onChoose: (index: number) => void;
+  // onAnswer は、いくつもの問い・いくつも選べる問いに、問いごとの選んだ選択肢の位置で答える。
+  onAnswer: (answers: number[][]) => void;
   onShowTerminal: () => void;
 }) {
   const t = useTranslate();
@@ -26,7 +32,16 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, onChoo
       {t("conversation.answerInTerminal")}
     </button>
   );
-  const question = call?.question;
+  const questions = call?.questions;
+  if (kind === "question" && questions !== undefined && !answersOneAtOnce(questions)) {
+    return (
+      <div className={card}>
+        <QuestionsForm questions={questions} sending={answering} onSend={onAnswer} />
+        {answerInTerminal}
+      </div>
+    );
+  }
+  const question = questions?.[0];
   if (kind === "question" && question !== undefined) {
     return (
       <div className={card}>

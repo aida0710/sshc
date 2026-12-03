@@ -6,15 +6,19 @@ import type { ConversationHistory } from "./conversationHistory";
 import { ConversationImageLoaderContext } from "./ConversationImages";
 import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
 
+const scope = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"], multiSelect: false };
+const checks = { text: "どの検査を流しますか？", options: ["単体", "e2e", "lint"], multiSelect: true };
+
 const call = (name: string, more: Partial<ConversationToolCall> = {}): ConversationToolCall => ({ name, summary: "", detail: "", detailKind: "plain", output: "", state: "finished", ...more });
 
 function conversationOf(entries: ConversationEntry[], more: Partial<ConversationHistory> = {}): ConversationHistory {
-  return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], ...more };
+  return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], model: undefined, effort: undefined, permissionMode: undefined, ...more };
 }
 
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
-    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(), ...more,
+    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
+    attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, answerQuestions: vi.fn(), answeringQuestions: false, ...more,
   };
 }
 
@@ -69,12 +73,53 @@ describe("ConversationPanel", () => {
     expect(screen.getByRole("button", { name: "Answer in the terminal" })).toBeInTheDocument();
   });
 
-  it("選択肢が1つの問いは、選択肢を押して答える", async () => {
+  it("1つの問いから1つ選ぶ形は、選択肢を押して答える", async () => {
     const given = renderPanel(conversationOf([
-      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", question: { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"] } }) },
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
     ]), { programStatus: { state: "blocked", kind: "question", version: 1 } });
     await userEvent.click(screen.getByRole("button", { name: /両方/ }));
     expect(given.chooseOption).toHaveBeenCalledWith(1);
+  });
+
+  it("いくつもの問いは、全部に答えを選んでからまとめて送る", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope, checks] }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1 } });
+    const send = screen.getByRole("button", { name: "Send answers" });
+    await userEvent.click(screen.getByRole("radio", { name: /両方/ }));
+    expect(send).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: /lint/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /単体/ }));
+    await userEvent.click(send);
+    expect(given.answerQuestions).toHaveBeenCalledWith([scope, checks], [[1], [2, 0]]);
+    // 問いが1つでないあいだは、入力欄の文が何の答えになるか決まらないので、入力欄からは送らない。
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+
+  it("答えを送っているあいだは、選び直しも送り直しもできない", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [checks] }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1 }, given: actions({ answeringQuestions: true }) });
+    expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  });
+
+  it("モデルとeffortとモードを、会話の終わりに出す", () => {
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "直しました" }], { model: "claude-opus-5-5", effort: "high", permissionMode: "plan" }));
+    expect(screen.getByLabelText("Claude Code's model and mode")).toHaveTextContent("Opus 5.5 · high · Plan mode");
+  });
+
+  it("付けた画像を入力欄の上に並べ、外せる", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ attachedImages: [{ id: 3, contents: new Blob(["x"]), previewURL: "data:image/png;base64,AA==" }] }) });
+    await userEvent.click(within(screen.getByRole("list", { name: "Attached images" })).getByRole("button", { name: "Remove the image" }));
+    expect(given.removeAttachedImage).toHaveBeenCalledWith(3);
+  });
+
+  it("選んだ画像のファイルを、入力欄に付ける", async () => {
+    const given = renderPanel(conversationOf([]));
+    const picture = new File(["x"], "shot.png", { type: "image/png" });
+    await userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, picture);
+    expect(given.attachImages).toHaveBeenCalledWith([picture]);
   });
 
   it("ここで答えられない問いは、ターミナルで答えるよう案内する", async () => {
@@ -94,8 +139,10 @@ describe("ConversationPanel", () => {
     expect(given.submit).not.toHaveBeenCalled();
   });
 
-  it("問いを待っているあいだは、入力欄の文を答えとして送れる", async () => {
-    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }]), { programStatus: { state: "blocked", kind: "question", version: 1 }, given: actions({ text: "どちらでもない" }) });
+  it("1つの問いから1つ選ぶ形を待っているあいだは、入力欄の文を答えとして送れる", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope] }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1 }, given: actions({ text: "どちらでもない" }) });
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(given.submit).toHaveBeenCalledOnce();
   });
