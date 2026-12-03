@@ -68,7 +68,9 @@ func (m *Manager) discardRollbackBackups(record *journalRecord) error {
 		if err := fileSystem.Remove(backup); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if err := fileSystem.SyncDir(filepath.Dir(backup)); err != nil {
+		// 前の片付けが途中で止まっていると、控えのディレクトリごともう無いことがある。記録はそれでも控えの
+		// 場所を持つので、無いディレクトリを同期できないことを失敗にすると、完了が二度と通らない。
+		if err := fileSystem.SyncDir(filepath.Dir(backup)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		record.Entries[index].Backup = ""
