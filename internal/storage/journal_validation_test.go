@@ -51,13 +51,13 @@ func TestLoadedJournalValidationRejectsMalformedRecords(t *testing.T) {
 		}},
 		{"bad digest", func(record *journalRecord) { record.Entries[0].Digest = "not-a-digest" }},
 		{"broad file mode", func(record *journalRecord) { record.Entries[0].Mode = 0o644 }},
-		{"atomic move", func(record *journalRecord) {
+		{"atomic removal without a backup", func(record *journalRecord) {
 			record.Atomic = true
 			record.Entries[0] = journalEntry{
-				Action:         actionMove,
-				Path:           filepath.Join(workspace.Root(), "source"),
-				Target:         filepath.Join(workspace.Root(), "target"),
+				Action:         actionRemove,
+				Path:           filepath.Join(workspace.Root(), "removed"),
 				HadPrevious:    true,
+				NoBackup:       true,
 				Mode:           0o600,
 				Digest:         Digest([]byte("value")),
 				PreviousDigest: Digest([]byte("value")),
