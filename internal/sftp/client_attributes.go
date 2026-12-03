@@ -27,6 +27,8 @@ type attributeReader struct {
 	source      io.Reader
 	pending     *bytes.Reader
 	directories *directoryListingLimit
+	// responses は、応答が pkg/sftp の読める形かを、渡す前に確かめる。
+	responses *responseShapeCheck
 }
 
 func (reader *attributeReader) Read(destination []byte) (int, error) {
@@ -48,6 +50,9 @@ func (reader *attributeReader) Read(destination []byte) (int, error) {
 			return 0, err
 		}
 		packet := frame[len(header):]
+		if err := reader.responses.validateResponse(packet); err != nil {
+			return 0, err
+		}
 		if status := reader.directories.observeResponse(packet); status != nil {
 			packet = status
 			binary.BigEndian.PutUint32(header[:], uint32(len(packet)))

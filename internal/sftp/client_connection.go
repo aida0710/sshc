@@ -39,8 +39,10 @@ func NewSSHClient(connection *ssh.Client, options ...pkgsftp.ClientOption) (*Cli
 
 func newClientPipe(reader io.Reader, writer io.WriteCloser, options ...pkgsftp.ClientOption) (*Client, error) {
 	directories := newDirectoryListingLimit()
-	attributes := &noFollowAttributesWriter{destination: writer, directories: directories}
-	client, err := pkgsftp.NewClientPipe(&attributeReader{source: reader, directories: directories}, attributes, options...)
+	responses := newResponseShapeCheck()
+	attributes := &noFollowAttributesWriter{destination: writer, directories: directories, responses: responses}
+	client, err := pkgsftp.NewClientPipe(
+		&attributeReader{source: reader, directories: directories, responses: responses}, attributes, options...)
 	if err != nil {
 		return nil, err
 	}

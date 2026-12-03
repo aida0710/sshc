@@ -23,6 +23,8 @@ type noFollowAttributesWriter struct {
 	permissions  bool
 	// directories は、この writer が区切る要求の頭を見て、フォルダの一覧の件数とバイト数を数える。
 	directories *directoryListingLimit
+	// responses は、この writer が区切る要求の頭を見て、中身を返すはずの要求を覚える。
+	responses *responseShapeCheck
 }
 
 func (writer *noFollowAttributesWriter) Close() error { return writer.destination.Close() }
@@ -48,6 +50,7 @@ func (writer *noFollowAttributesWriter) Write(packet []byte) (int, error) {
 	}
 	writer.payloadBytes = uint32(length - uint64(len(packet)))
 	writer.directories.observeRequest(packet)
+	writer.responses.observeRequest(packet)
 	if packet[4] != sftpSetstatPacket {
 		return writer.destination.Write(packet)
 	}

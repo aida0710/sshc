@@ -16,7 +16,8 @@ FUZZ_TARGETS = \
 	internal/knownhosts:FuzzParseKnownHostsRoundTrip \
 	internal/acceptance:FuzzAPIRequestBodies \
 	internal/remotesync:FuzzReadSnapshot \
-	internal/sftp:FuzzThumbnailOfAnyBytes
+	internal/sftp:FuzzThumbnailOfAnyBytes \
+	internal/sftp:FuzzSFTPServerResponses
 
 
 generate:
