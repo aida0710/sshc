@@ -1,7 +1,6 @@
 import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import type { MessageKey } from "../i18n/messages";
 import { Spinner } from "../ui/Spinner";
 import { Button } from "../ui/surface";
 import { useElementHeight } from "../ui/useElementHeight";
@@ -54,16 +53,6 @@ export type ConversationActions = {
   deny: () => void;
   chooseOption: (index: number) => void;
   showTerminal: () => void;
-};
-
-// permissionModeNames は、Claude Code のモードの名前（記録に書かれる言い方）と、画面に出す名前である。
-// ここに無いモードは、Claude Code の言い方のまま出す。
-const permissionModeNames: Record<string, MessageKey> = {
-  default: "conversation.modeDefault",
-  acceptEdits: "conversation.modeAcceptEdits",
-  plan: "conversation.modePlan",
-  auto: "conversation.modeAuto",
-  bypassPermissions: "conversation.modeBypassPermissions",
 };
 
 function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean }) {
@@ -137,12 +126,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
-  const mode = conversation.permissionMode === undefined ? undefined : permissionModeNames[conversation.permissionMode];
-  const settings = [
-    conversation.model === undefined ? "" : modelName(conversation.model),
-    conversation.effort ?? "",
-    mode === undefined ? (conversation.permissionMode ?? "") : t(mode),
-  ].filter((setting) => setting !== "");
+  const settings = [conversation.model === undefined ? "" : modelName(conversation.model), conversation.effort ?? ""].filter((setting) => setting !== "");
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
   return (
@@ -203,8 +187,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
             </div>
           )}
           {settings.length === 0 ? null : (
-            // モデルとモードは、会話の終わりに小さく出すだけにする。入力欄は欄と送信だけに保つ（ユーザーの判断、
-            // 2026-12-03）。変えるのは、/model と、ターミナルの Shift+Tab である。
+            // モデルと effort は、会話の終わりに小さく出すだけにする。入力欄は欄と送信だけに保つ（ユーザーの判断、
+            // 2026-12-03）。変えるのは、/model と /effort である。モードは、Claude Code が発言のときにしか記録せず、
+            // 切り替えた直後に前のモードを出してしまうので出さない（ユーザーの判断、2026-12-03）。
             <p className="text-center text-2xs text-ink-faint"><span className="sr-only">{t("conversation.settings")}: </span>{settings.join(" · ")}</p>
           )}
         </div>

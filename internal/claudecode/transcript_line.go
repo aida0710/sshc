@@ -41,10 +41,9 @@ type transcriptLine struct {
 	// Operation と Content は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。
 	Operation string `json:"operation"`
 	Content   string `json:"content"`
-	// Effort は Claude の発言の行が、PermissionMode は type が permission-mode の行が持つ。
-	Effort         string `json:"effort"`
-	PermissionMode string `json:"permissionMode"`
-	Message        struct {
+	// Effort は、Claude の発言の行が持つ。
+	Effort  string `json:"effort"`
+	Message struct {
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
@@ -100,8 +99,8 @@ type conversationBuilder struct {
 	offset int64
 	// queue は、順番を待っている発言である。Claude Code が差し込んだ知らせも、出し入れを数えるために持つ。
 	queue []string
-	// model、effort、permissionMode は、最後に読んだ行が言ったものである。
-	model, effort, permissionMode string
+	// model と effort は、最後に読んだ Claude の発言の行が言ったものである。
+	model, effort string
 }
 
 func newConversationBuilder() *conversationBuilder {
@@ -122,10 +121,6 @@ func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	}
 	// 補助のエージェントの会話、Claude Code が自分で足した発言、要約で置き換えた発言は、ユーザーの会話ではない。
 	if line.IsSidechain || line.IsMeta || line.IsCompactSummary {
-		return
-	}
-	if line.Type == "permission-mode" {
-		b.permissionMode = settingName(line.PermissionMode)
 		return
 	}
 	if content, ok := line.userContent(); ok {

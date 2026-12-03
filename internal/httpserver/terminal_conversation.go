@@ -249,7 +249,7 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 	}
 	view := api.TerminalConversation{
 		Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries, Queued: conversation.Queued,
-		Model: optionalText(conversation.Model), Effort: optionalText(conversation.Effort), PermissionMode: optionalText(conversation.PermissionMode),
+		Model: optionalText(conversation.Model), Effort: optionalText(conversation.Effort),
 	}
 	if view.Queued == nil {
 		view.Queued = []string{}

@@ -93,12 +93,9 @@ type Conversation struct {
 	// Queued は、Claude Code が作業しているあいだにユーザーが送り、順番を待っている発言である。送った順に並ぶ。
 	// 記録の終わりの部分（ReadConversation）にだけ入る。
 	Queued []string
-	// Model、Effort、PermissionMode は、読んだ範囲で最後に記録されたものである。分からなければ ""。
-	// PermissionMode は、ユーザーが発言したときにだけ記録に書かれる。そのあとで切り替えたモードは、次の発言まで
-	// 分からない。
-	Model          string
-	Effort         string
-	PermissionMode string
+	// Model と Effort は、読んだ範囲で最後の Claude の発言に使ったものである。分からなければ ""。
+	Model  string
+	Effort string
 }
 
 const (
@@ -218,7 +215,7 @@ func readWindow(path string, end int64) (Conversation, error) {
 	}
 	return Conversation{
 		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts(),
-		Model: builder.model, Effort: builder.effort, PermissionMode: builder.permissionMode,
+		Model: builder.model, Effort: builder.effort,
 	}, nil
 }
 

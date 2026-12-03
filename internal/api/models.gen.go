@@ -2330,15 +2330,14 @@ type TerminalControlResponseState string
 
 // TerminalConversation defines model for TerminalConversation.
 type TerminalConversation struct {
-	Cursor         *string                     `json:"cursor,omitempty"`
-	Earlier        bool                        `json:"earlier"`
-	Effort         *string                     `json:"effort,omitempty"`
-	Entries        []TerminalConversationEntry `json:"entries"`
-	Model          *string                     `json:"model,omitempty"`
-	PermissionMode *string                     `json:"permissionMode,omitempty"`
-	Queued         []string                    `json:"queued"`
-	Revision       string                      `json:"revision"`
-	Unchanged      bool                        `json:"unchanged"`
+	Cursor    *string                     `json:"cursor,omitempty"`
+	Earlier   bool                        `json:"earlier"`
+	Effort    *string                     `json:"effort,omitempty"`
+	Entries   []TerminalConversationEntry `json:"entries"`
+	Model     *string                     `json:"model,omitempty"`
+	Queued    []string                    `json:"queued"`
+	Revision  string                      `json:"revision"`
+	Unchanged bool                        `json:"unchanged"`
 }
 
 // TerminalConversationAttachedImage defines model for TerminalConversationAttachedImage.

@@ -299,16 +299,14 @@ func TestQuestionsCarryTheirOptionsInTheOrderClaudeCodeShowsThem(t *testing.T) {
 	}
 }
 
-func TestConversationSaysTheModelEffortAndPermissionModeLastUsed(t *testing.T) {
+func TestConversationSaysTheModelAndEffortOfTheLastReply(t *testing.T) {
 	conversation := readConversation(t,
-		`{"type":"permission-mode","permissionMode":"default"}`,
 		`{"type":"assistant","uuid":"a1","effort":"high","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"one"}]}}`,
-		`{"type":"permission-mode","permissionMode":"acceptEdits"}`,
 		`{"type":"assistant","uuid":"a2","effort":"medium","message":{"model":"claude-fable-5-2","content":[{"type":"text","text":"two"}]}}`,
 		`{"type":"assistant","uuid":"a3","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error"}]}}`,
 	)
-	if conversation.Model != "claude-fable-5-2" || conversation.Effort != "medium" || conversation.PermissionMode != "acceptEdits" {
-		t.Fatalf("model, effort, mode = %q, %q, %q", conversation.Model, conversation.Effort, conversation.PermissionMode)
+	if conversation.Model != "claude-fable-5-2" || conversation.Effort != "medium" {
+		t.Fatalf("model, effort = %q, %q", conversation.Model, conversation.Effort)
 	}
 }
 

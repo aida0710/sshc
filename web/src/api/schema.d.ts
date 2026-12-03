@@ -3893,7 +3893,6 @@ export interface components {
             queued: string[];
             model?: string;
             effort?: string;
-            permissionMode?: string;
             entries: components["schemas"]["TerminalConversationEntry"][];
         };
         TerminalConversationEntry: {

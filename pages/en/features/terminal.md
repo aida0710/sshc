@@ -272,7 +272,7 @@ In the chat you can:
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages (**Load earlier messages** at the start of the conversation)
 
-The end of the conversation shows Claude Code's model, effort and mode in small type. Claude Code records the mode only when you send a message, so right after Shift+Tab in the terminal the old mode stays until your next message.
+The end of the conversation shows, in small type, the model and effort Claude Code used for its last reply.
 
 On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.
 

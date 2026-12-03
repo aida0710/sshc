@@ -54,7 +54,7 @@ async function answerConversation(page: Page, last: object[], more: { queued?: s
     if (before !== null) return route.fulfill({ json: { revision: "r", unchanged: false, earlier: false, entries: more.earlier ?? [], queued: [] } });
     return route.fulfill({ json: {
       revision: `r${last.length}`, unchanged: false, entries: [...entries, ...last], queued: more.queued ?? [],
-      model: "claude-opus-5-5", effort: "high", permissionMode: "plan",
+      model: "claude-opus-5-5", effort: "high",
       ...(more.earlier === undefined ? { earlier: false } : { earlier: true, cursor: "4096" }),
     } });
   });
@@ -112,8 +112,8 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await expect(log).toContainText("const byKind = kindRank(left) - kindRank(right);");
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
-  // モデルとeffortとモードは、会話の終わりに小さく出す。
-  await expect(log.getByText(/Opus 5\.5/)).toHaveText("Claude Code's model and mode: Opus 5.5 · high · Plan mode");
+  // モデルとeffortは、会話の終わりに小さく出す。
+  await expect(log.getByText(/Opus 5\.5/)).toHaveText("Claude Code's model and effort: Opus 5.5 · high");
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
   // 入力欄には、フォーカスの枠を出さない。
