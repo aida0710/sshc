@@ -7,7 +7,7 @@ import { copiedVisibleMs } from "./useClipboardCopy";
 describe("CopyButton", () => {
   it("writes exactly the value it was given", async () => {
     const user = userEvent.setup();
-    render(<CopyButton value="ssh -- bastion" label="copy.remoteCommand" />);
+    render(<CopyButton value="ssh -- bastion" labelKey="copy.remoteCommand" />);
 
     await user.click(screen.getByRole("button", { name: "Copy remote command" }));
 
@@ -18,7 +18,7 @@ describe("CopyButton", () => {
   it("says the write was refused rather than claiming it succeeded", async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
-    render(<CopyButton value="ssh -- bastion" label="copy.remoteCommand" />);
+    render(<CopyButton value="ssh -- bastion" labelKey="copy.remoteCommand" />);
 
     await user.click(screen.getByRole("button", { name: "Copy remote command" }));
 
@@ -28,12 +28,12 @@ describe("CopyButton", () => {
 
   it("stops claiming a copy once the value has changed underneath it", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<CopyButton value="first" label="copy.remoteCommand" />);
+    const { rerender } = render(<CopyButton value="first" labelKey="copy.remoteCommand" />);
 
     await user.click(screen.getByRole("button", { name: "Copy remote command" }));
     expect(screen.getByText("Copied.")).toBeInTheDocument();
 
-    rerender(<CopyButton value="second" label="copy.remoteCommand" />);
+    rerender(<CopyButton value="second" labelKey="copy.remoteCommand" />);
 
     expect(screen.queryByText("Copied.")).not.toBeInTheDocument();
     expect(await navigator.clipboard.readText()).toBe("first");
@@ -43,7 +43,7 @@ describe("CopyButton", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      render(<CopyButton value="ssh -- bastion" label="copy.remoteCommand" />);
+      render(<CopyButton value="ssh -- bastion" labelKey="copy.remoteCommand" />);
 
       await user.click(screen.getByRole("button", { name: "Copy remote command" }));
       expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
@@ -59,8 +59,8 @@ describe("CopyButton", () => {
   it("names what it copies, so two buttons on one screen are distinguishable", () => {
     render(
       <>
-        <CopyButton value="a" label="copy.keyLine" />
-        <CopyButton value="b" label="copy.remoteCommand" />
+        <CopyButton value="a" labelKey="copy.keyLine" />
+        <CopyButton value="b" labelKey="copy.remoteCommand" />
       </>,
     );
 

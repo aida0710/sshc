@@ -67,7 +67,7 @@ export function RevealDialog({ keyId, relativePath, api, onClose }: RevealDialog
           </pre>
 
           <div className="mt-2">
-            <CopyButton value={material} label="copy.privateKey" />
+            <CopyButton value={material} labelKey="copy.privateKey" />
           </div>
         </>
       )}

@@ -26,7 +26,7 @@ export function PublicKeyPanel({
         {text}
       </pre>
       <div className="flex flex-wrap gap-2">
-        <CopyButton value={text} label="copy.publicKey" />
+        <CopyButton value={text} labelKey="copy.publicKey" />
         <Button onClick={onClose}>{t("keys.close")}</Button>
       </div>
     </section>

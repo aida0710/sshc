@@ -100,6 +100,7 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
                   <input {...asciiTextEntry}
                     value={endpoint}
                     onChange={(event) => setEndpoint(event.target.value)}
+                    // oxlint-disable-next-line sshc/no-literal-ui-text -- URL の入力例で、どの言語でも同じ
                     placeholder="https://s3.example.com"
                     className={control}
                   />

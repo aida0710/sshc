@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // TypeScript の型検査では検出できない Promise と React Hooks の規則と、識別子の綴り・import の範囲・待ち時間の
-  // 書き方・関数の形（引数の数とネストの深さ）・HTML の差し込みの規則だけを扱う。
+  // 書き方・関数の形（引数の数とネストの深さ）・HTML の差し込み・画面の文の直書きの規則だけを扱う。
   // 新しい規則は既存コードの誤検出を確認してから追加する。
   "plugins": ["typescript"],
   "jsPlugins": ["./lint/plugin.mjs"],
@@ -76,8 +76,16 @@
               { "name": "rehype-raw", "message": "Markdown の中の HTML を描画しない。HTML は文字として出す（docs/design.md「Claude Codeの会話の表示」）。" }
             ]
           }
-        ]
+        ],
+
+        // 画面に出す文を JSX に直接書かない（理由は lint/noLiteralUiText.mjs）。
+        "sshc/no-literal-ui-text": "error"
       }
+    },
+    {
+      // テストは、画面に出た文を確かめるために、文をそのまま書く。
+      "files": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "sshc/no-literal-ui-text": "off" }
     }
   ]
 }

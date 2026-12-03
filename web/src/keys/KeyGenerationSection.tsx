@@ -202,7 +202,7 @@ export function KeyGenerationSection({
           <div className="mt-2">
             <CopyButton
               value={terminalCommand.join(" ")}
-              label="copy.terminalCommand"
+              labelKey="copy.terminalCommand"
             />
           </div>
         </div>
