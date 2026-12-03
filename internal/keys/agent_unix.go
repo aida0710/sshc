@@ -13,6 +13,10 @@ import (
 // ErrUntrustedAgentOwner は、agent のソケットを待ち受けているのが、鍵を渡してよい相手ではないことを表す。
 var ErrUntrustedAgentOwner = errors.New("the ssh-agent socket is served by an untrusted user")
 
+// errAgentOwnerNotChecked は、この OS では agent のソケットの相手を確かめずに開くと決めたことを、
+// 相手を読む関数が伝えるための値である。読めなかったこと（開かない）とは区別する。
+var errAgentOwnerNotChecked = errors.New("this platform opens the ssh-agent socket without checking its owner")
+
 // newPlatformAgent は、SSH_AUTH_SOCK の指す Unix ソケットへ接続する。
 //
 // 変数を読むのは OpenSSH 自身がそう約束しているからである。ターミナルごとに
@@ -45,6 +49,9 @@ func dialAgentSocket(ctx context.Context, address string, owner func(*net.UnixCo
 		return nil, err
 	}
 	uid, err := owner(conn.(*net.UnixConn))
+	if errors.Is(err, errAgentOwnerNotChecked) {
+		return conn, nil
+	}
 	if err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("read the owner of the ssh-agent socket: %w", err)
