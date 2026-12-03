@@ -127,7 +127,7 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 	// ターミナルの一行目に書くためであり、失敗しても接続は続ける。
 	session.forwarded.open(client, target.Forwards, trace)
 	if target.AgentForward {
-		session.forwarded.forwardAgent(client, remote, d.Auth.Agent, trace)
+		session.forwarded.forwardAgent(client, remote, d.Auth.agentFor(target), trace)
 	}
 
 	if err := d.start(remote, target, session); err != nil {

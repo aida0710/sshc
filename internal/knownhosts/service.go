@@ -202,13 +202,30 @@ func candidateFingerprint(candidate Candidate) (string, error) {
 // 書き続けている場合で、そのときは衝突として返す。
 const appendAttempts = 5
 
-// appendEntry は path の known_hosts に鍵を 1 行追加する。同じ行がすでにあれば何もしない。
+// appendEntry は path の known_hosts に鍵を 1 行追加する。同じホストの同じ鍵がすでにあれば何もしない。
 func (s *Service) appendEntry(path string, candidate Candidate) (storage.Result, error) {
-	newLine := HostField(candidate.Host, candidate.Port) + " " + candidate.KeyType + " " + candidate.Key
+	field := HostField(candidate.Host, candidate.Port)
+	hostColumn := field
+	if candidate.HashHost {
+		hashed, err := hashHostField(field)
+		if err != nil {
+			return storage.Result{}, err
+		}
+		hostColumn = hashed
+	}
+	newLine := hostColumn + " " + candidate.KeyType + " " + candidate.Key
+	alreadyWritten := func(line Line) bool {
+		if strings.TrimSpace(line.Raw) == newLine {
+			return true
+		}
+		// ハッシュの欄は書くたびに salt が違うので、行の一致では同じホストと分からない。
+		return candidate.HashHost && line.Entry != nil && line.Entry.Hashed && line.Entry.Marker == "" &&
+			line.Entry.KeyType == candidate.KeyType && line.Entry.Key == candidate.Key && line.Entry.MatchesHost(field)
+	}
 	var result storage.Result
 	var err error
 	for attempt := 0; attempt < appendAttempts; attempt++ {
-		result, err = s.appendOnce(path, newLine)
+		result, err = s.appendOnce(path, newLine, alreadyWritten)
 		if !IsExternalChange(err) {
 			return result, err
 		}
@@ -216,14 +233,15 @@ func (s *Service) appendEntry(path string, candidate Candidate) (storage.Result,
 	return result, err
 }
 
-func (s *Service) appendOnce(path, newLine string) (storage.Result, error) {
+// appendOnce は、alreadyWritten に当たる行が無ければ newLine を足す。
+func (s *Service) appendOnce(path, newLine string, alreadyWritten func(Line) bool) (storage.Result, error) {
 	contents, err := readInWorkspace(s.Workspace, path)
 	if err != nil {
 		return storage.Result{}, err
 	}
 	for _, line := range ParseFile(contents).Lines {
-		if strings.TrimSpace(line.Raw) == newLine {
-			// 完全な重複。書くものはない。
+		if alreadyWritten(line) {
+			// 重複。書くものはない。
 			return storage.Result{}, nil
 		}
 	}

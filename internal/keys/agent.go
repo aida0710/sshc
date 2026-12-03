@@ -44,6 +44,17 @@ func NewAgent(lookup func(string) (string, bool)) Agent {
 	return newPlatformAgent(lookup)
 }
 
+// NewAgentAt は、address の agent に接続するアダプタを返す。設定の IdentityAgent が、
+// 既定の agent の代わりに名指した agent である。
+//
+// 開き方は NewAgent と同じで、Unix はソケットの相手、Windows は pipe の持ち主を確かめる。
+// 宛先を書いたのは、ユーザーだけが書ける ~/.ssh/config である。
+func NewAgentAt(address string) Agent {
+	agent := newPlatformAgent(nil)
+	agent.Socket = func() string { return address }
+	return agent
+}
+
 // Available は、このプロセスが agent に到達できるかを報告する。
 //
 // 開けるかどうかで返す。変数があることは、その先に誰かがいることを

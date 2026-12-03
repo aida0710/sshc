@@ -150,6 +150,8 @@ type Target struct {
 	Forwards []ForwardSpec
 	// AgentForward は、こちらの agent をリモートへ貸すかである。
 	AgentForward bool
+	// IdentityAgent は、公開鍵認証と agent 転送に使う agent の指定である。
+	IdentityAgent IdentityAgent
 
 	// HostKeyAlgorithms は、交渉で名乗るホスト鍵アルゴリズムの順である。
 	// 空なら、すでに known_hosts に持っている鍵の種類が順を決める。
@@ -162,6 +164,8 @@ type Target struct {
 	// RevokedHostKeys は、失効させたホスト鍵の一覧のファイルである。ここに載る鍵は
 	// known_hosts にあっても受け入れない。
 	RevokedHostKeys RevokedHostKeysFile
+	// HashKnownHosts は、受け入れた鍵を known_hosts へ書くときに、ホストの欄をハッシュにするかである。
+	HashKnownHosts bool
 
 	SetEnv        []EnvVar
 	KeepAlive     time.Duration
@@ -348,6 +352,7 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 
 		HostKeyAlgorithms: hostKeyAlgorithmsFrom(values),
 		HostKeyAlias:      hostKeyAliasFrom(values),
+		HashKnownHosts:    yes(values.First("hashknownhosts")),
 	}
 	if target.HostName == "" {
 		return Target{}, ErrNoHostName
@@ -389,6 +394,9 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 	identities, identityNotices := identityPaths(values.All("identityfile"), b.facts, tokens)
 	target.Identities = identities
 	notices = append(notices, identityNotices...)
+	identityAgent, identityAgentNotices := identityAgentFrom(values, b.facts, tokens)
+	target.IdentityAgent = identityAgent
+	notices = append(notices, identityAgentNotices...)
 	target.KnownHosts = knownHostsFilesFrom(values, b.facts, tokens)
 	target.RevokedHostKeys = revokedHostKeysFrom(values, b.facts, tokens)
 	// KnownHostsCommand が返すはずの鍵と照合できないので、未知に見えるホストを

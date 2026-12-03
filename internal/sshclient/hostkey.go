@@ -476,6 +476,7 @@ func (h HostKeys) remember(target Target, key ssh.PublicKey, offered string) (st
 	}
 	err = h.Add(path, knownhosts.Candidate{
 		Host: host, Port: port, KeyType: key.Type(), Key: offered, Fingerprint: fingerprint,
+		HashHost: target.HashKnownHosts,
 	})
 	switch {
 	case errors.Is(err, knownhosts.ErrNotWritable):

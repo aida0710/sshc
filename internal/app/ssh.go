@@ -84,7 +84,9 @@ func newSSHParts(dependencies sshDependencies) sshParts {
 				// 決める。Windows は SSH_AUTH_SOCK ではなく OpenSSH の固定の named pipe
 				// である。Keys 画面の値そのものは受け取らない。`sshc ssh` はこの部品を
 				// CLI のプロセスで組み、CLI を起動したシェルの agent を使うからである。
-				Agent:    keys.NewAgent(os.LookupEnv),
+				Agent: keys.NewAgent(os.LookupEnv),
+				// 設定の IdentityAgent が名指した agent も、同じ確かめ方で開く。
+				AgentAt:  func(address string) sshclient.AgentConnector { return keys.NewAgentAt(address) },
 				Stored:   passphrase,
 				Password: password,
 				TOTP:     oneTimeCode,

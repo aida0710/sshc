@@ -53,3 +53,16 @@ func TestTheUnixAgentWithoutTheVariableIsUnavailable(t *testing.T) {
 		t.Error("an agent with no SSH_AUTH_SOCK reported itself available")
 	}
 }
+
+// 設定の IdentityAgent が名指した agent は、SSH_AUTH_SOCK ではなく、名指したソケットで開く。
+func TestTheAgentNamedByIdentityAgentIsOpenedAtThatSocket(t *testing.T) {
+	t.Parallel()
+	socket, _ := runAgent(t)
+
+	if !keys.NewAgentAt(socket).Available(context.Background()) {
+		t.Fatal("the agent at the named socket was reported unreachable")
+	}
+	if keys.NewAgentAt(socket + ".gone").Available(context.Background()) {
+		t.Fatal("a socket nobody listens on was reported available")
+	}
+}

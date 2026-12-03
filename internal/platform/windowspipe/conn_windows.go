@@ -67,6 +67,10 @@ func DialContext(ctx context.Context, path string) (net.Conn, error) {
 			0,
 		)
 		if err == nil {
+			if err := verifyNamedPipe(handle); err != nil {
+				_ = windows.CloseHandle(handle)
+				return nil, &net.OpError{Op: "dial", Net: "pipe", Err: err}
+			}
 			if err := verifyPipeOwner(handle); err != nil {
 				_ = windows.CloseHandle(handle)
 				return nil, &net.OpError{Op: "dial", Net: "pipe", Err: err}
@@ -80,6 +84,24 @@ func DialContext(ctx context.Context, path string) (net.Conn, error) {
 			return nil, &net.OpError{Op: "dial", Net: "pipe", Err: err}
 		}
 	}
+}
+
+// ErrNotNamedPipe は、開いたものが named pipe ではないことを表す。
+var ErrNotNamedPipe = errors.New("the path is not a named pipe")
+
+// verifyNamedPipe は、開いたものが named pipe かを確かめる。
+//
+// 宛先は設定の IdentityAgent からも来る。ほかの OS 向けに書いたソケットのパスがふつうのファイルを
+// 指していても、そのファイルへ agent の要求を書き込まない。
+func verifyNamedPipe(handle windows.Handle) error {
+	kind, err := windows.GetFileType(handle)
+	if err != nil {
+		return err
+	}
+	if kind != windows.FILE_TYPE_PIPE {
+		return ErrNotNamedPipe
+	}
+	return nil
 }
 
 // waitForPipe は pipe instance が利用可能になるまで待機する。
