@@ -84,6 +84,11 @@ test("separates classification, filtered results, and connection detail without 
   await expect(advancedTab).toHaveAttribute("aria-selected", "true");
   await expect(advancedTab).toHaveCSS("border-bottom-width", "2px");
   await expect(page.getByRole("region", { name: "Jump host" })).toBeVisible();
+  // 経由する接続先は、保存した接続先から選ぶ。一覧に無い行き先は、［その他］で書く。編集している接続先自身は並べない。
+  const jump = page.getByRole("region", { name: "Jump host" }).getByRole("combobox").first();
+  await expect(jump.getByRole("option", { name: "Other (type it)" })).toBeAttached();
+  await expect(jump.getByRole("option", { name: "bastion", exact: true })).toHaveCount(0);
+  expect(await jump.getByRole("option").count()).toBeGreaterThan(2);
   await expect(page.getByRole("region", { name: "Port forwarding" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Other settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Discard changes" })).toHaveCount(0);

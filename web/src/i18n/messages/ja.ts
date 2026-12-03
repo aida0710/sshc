@@ -3408,6 +3408,8 @@ export const ja = {
   "advanced.jumpHeading": "踏み台",
   "advanced.jumpVia": "経由する接続先",
   "advanced.jumpUnsaved": "{names}は保存した接続先にありません。sshはホスト名として接続します。",
+  "advanced.jumpCustom": "その他（直接入力）",
+  "advanced.jumpCustomValue": "経由する行き先（直接入力）",
   "advanced.jumpNone": "なし（直接接続）",
   "advanced.forwardListen": "待ち受け",
   "advanced.rowActions": "操作",
