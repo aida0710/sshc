@@ -161,6 +161,24 @@ func (m *Manager) JoinOrIssue(existingSessionID, registration string) (Credentia
 	return credentials, setCookie, nil
 }
 
+// FirstValidSession は、sessionIDs のうち最初に見つかった有効なセッションを返す。どれも
+// 有効でなければ空を返す。
+//
+// 要求には同じ名前の cookie が複数届きうる。cookie はポートを区別しないので、127.0.0.1 の
+// 別のポートのページが JS で置いた cookie も届き、パスが長ければ正しい cookie より先に並ぶ。
+// 先頭の1つだけで入り直すと、有効なセッションがあるのに新しいセッションを発行して cookie を
+// 差し替え、同じブラウザで開いているほかのタブを切ってしまう。
+func (m *Manager) FirstValidSession(sessionIDs []string) string {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	for _, sessionID := range sessionIDs {
+		if _, ok := m.sessionLocked(sessionID); ok {
+			return sessionID
+		}
+	}
+	return ""
+}
+
 func (m *Manager) joinOrIssueLocked(existingSessionID string) (Credentials, bool, error) {
 	if existing, ok := m.sessionLocked(existingSessionID); ok {
 		csrf, err := randomid.Token(m.random)
