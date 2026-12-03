@@ -21,7 +21,7 @@ export function LicensePage() {
       {entries.length === 0 ? <p className="text-sm text-ink-muted">{t("license.noMatches")}</p> : null}
       <ul className="divide-y divide-line border-y border-line">
         {entries.map((entry) => (
-          <li key={`${entry.category}:${entry.name}`}>
+          <li key={`${entry.category}:${entry.name}:${entry.version}`}>
             <details className="group">
               <DisclosureSummary className="flex-wrap py-3">
                 <span className="ml-0.5 min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]">{entry.name}</span>

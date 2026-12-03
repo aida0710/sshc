@@ -1,0 +1,73 @@
+import { useState } from "react";
+import type { TerminalSession } from "../api/terminalSessions";
+import type { KeyBarKey } from "../keybar/keySequences";
+import type { TerminalComposerState } from "../terminal/useTerminalComposer";
+import type { Conversation } from "./conversationBlocks";
+import type { ConversationActions } from "./ConversationPanel";
+import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
+import { useConversation, type ConversationSource } from "./useConversation";
+
+// TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
+export type TerminalConversation = {
+  // conversation は、前面の Claude Code の会話である。読めないあいだは null で、チャットは出せない。
+  conversation: Conversation | null;
+  // view は、いま出している形である。会話を読めないあいだは terminal。
+  view: ConversationView;
+  setView: (view: ConversationView) => void;
+  actions: ConversationActions;
+};
+
+// useTerminalConversation は、セッションで動く Claude Code の会話を読み、チャットからの操作をターミナルへの
+// 入力にする。Claude Code はターミナルで動いたままなので、どの操作も、ターミナルで打つのと同じことをする。
+export function useTerminalConversation({ api, session, shown, mobile, defaultView, composer, sendInput, sendPaste, sendKey }: {
+  api: ConversationSource;
+  session: TerminalSession;
+  // shown は、このターミナルが画面に並ぶペインの1つかである。後ろに隠して持っているものは、会話を聞かない。
+  shown: boolean;
+  mobile: boolean;
+  // defaultView は、設定で選んだ、Claude Code を開いたときの形である。
+  defaultView: ConversationView;
+  composer: TerminalComposerState;
+  // sendInput は打ったものとして、sendPaste は貼り付けとして、sendKey はキーとして送る。
+  sendInput: (text: string) => void;
+  sendPaste: (text: string) => void;
+  sendKey: (key: KeyBarKey) => void;
+}): TerminalConversation {
+  const connected = session.state === "connected";
+  const read = useConversation({
+    api,
+    sessionId: session.id,
+    claudeCodeReported: connected && session.programStatus?.app === claudeCodeProgram,
+    shown: shown && connected,
+  });
+  // 切れたセッションの会話は、もう送れないので出さない。
+  const conversation = connected ? read : null;
+  // chosen は、このターミナルでユーザーが選んだ形である。選ぶまでは設定の形を使う。
+  const [chosen, setChosen] = useState<ConversationView | null>(null);
+  const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, mobile);
+
+  const actions: ConversationActions = {
+    text: composer.text,
+    setText: composer.setText,
+    sendable: composer.sendable,
+    placeholder: composer.placeholder,
+    submit: composer.submit,
+    sendCommand(command, { opensMenu }) {
+      sendPaste(command);
+      sendInput("\r");
+      if (opensMenu) setChosen("terminal");
+    },
+    stop: () => sendKey({ key: "Escape" }),
+    cycleMode: () => sendKey({ key: "Shift+Tab" }),
+    // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
+    allow: () => sendInput("1"),
+    deny: () => sendKey({ key: "Escape" }),
+    // 問いは1番目の選択肢を選んだ状態で出る。番号のキーに頼らず、下へ移ってから決める。
+    chooseOption(index) {
+      for (let moved = 0; moved < index; moved += 1) sendKey({ key: "ArrowDown" });
+      sendKey({ key: "Enter" });
+    },
+    showTerminal: () => setChosen("terminal"),
+  };
+  return { conversation, view, setView: setChosen, actions };
+}

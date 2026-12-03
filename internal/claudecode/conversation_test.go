@@ -1,0 +1,219 @@
+package claudecode_test
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"sshc/internal/claudecode"
+)
+
+const sessionID = "0f0e0d0c-1111-2222-3333-444455556666"
+
+// writeClaudeCode は、番号 processID の Claude Code が、行 lines の会話を書いている設定のフォルダを作る。
+func writeClaudeCode(t *testing.T, processID int, lines ...string) string {
+	t.Helper()
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "sessions", "4242.json"), `{"pid":`+jsonOf(t, processID)+`,"sessionId":"`+sessionID+`","cwd":"/work/pelican"}`)
+	writeFile(t, filepath.Join(directory, "projects", "-work-pelican", sessionID+".jsonl"), strings.Join(lines, "\n")+"\n")
+	return directory
+}
+
+func writeFile(t *testing.T, path string, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func jsonOf(t *testing.T, value any) string {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
+}
+
+func userLine(t *testing.T, id string, content any) string {
+	return `{"type":"user","uuid":"` + id + `","message":{"role":"user","content":` + jsonOf(t, content) + `}}`
+}
+
+func assistantLine(t *testing.T, id string, blocks ...map[string]any) string {
+	return `{"type":"assistant","uuid":"` + id + `","message":{"role":"assistant","content":` + jsonOf(t, blocks) + `}}`
+}
+
+func readConversation(t *testing.T, lines ...string) claudecode.Conversation {
+	t.Helper()
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), 4242)
+	if err != nil {
+		t.Fatalf("TranscriptPath() = %v", err)
+	}
+	conversation, err := claudecode.ReadConversation(path)
+	if err != nil {
+		t.Fatalf("ReadConversation() = %v", err)
+	}
+	return conversation
+}
+
+func TestConversationHasWhatThePersonAndClaudeSaidInOrder(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "並び順を直して"),
+		assistantLine(t, "a1", map[string]any{"type": "thinking", "thinking": "考える"}, map[string]any{"type": "text", "text": "確認します。"}),
+		userLine(t, "u2", []map[string]any{{"type": "text", "text": "テストも足して"}}),
+	)
+	var said []string
+	for _, entry := range conversation.Entries {
+		said = append(said, string(entry.Kind)+": "+entry.Text)
+	}
+	want := []string{"prompt: 並び順を直して", "reply: 確認します。", "prompt: テストも足して"}
+	if strings.Join(said, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("entries = %q, want %q", said, want)
+	}
+}
+
+func TestToolCallCarriesItsResultOnceTheResultIsWritten(t *testing.T) {
+	call := assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test", "description": "テストを実行"}})
+
+	waiting := readConversation(t, call)
+	if tool := waiting.Entries[0].Tool; tool.Name != "Bash" || tool.Summary != "make test" || tool.State != claudecode.ToolPending {
+		t.Fatalf("tool before its result = %+v", tool)
+	}
+
+	finished := readConversation(t, call, userLine(t, "u1", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "FAIL\n", "is_error": true}}))
+	if len(finished.Entries) != 1 {
+		t.Fatalf("a result became its own entry: %+v", finished.Entries)
+	}
+	if tool := finished.Entries[0].Tool; tool.Output != "FAIL" || tool.State != claudecode.ToolErrored {
+		t.Fatalf("tool after its result = %+v", tool)
+	}
+}
+
+func TestEditIsShownAsTheLinesItRemovesAndAdds(t *testing.T) {
+	conversation := readConversation(t, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Edit", "input": map[string]any{
+		"file_path":  "/work/pelican/order.go",
+		"old_string": "func compare() int {\n\treturn byName()\n}",
+		"new_string": "func compare() int {\n\treturn byKind()\n}",
+	}}))
+	tool := conversation.Entries[0].Tool
+	want := " func compare() int {\n-\treturn byName()\n+\treturn byKind()\n }"
+	if tool.Summary != "/work/pelican/order.go" || tool.DetailKind != claudecode.DetailDiff || tool.Detail != want {
+		t.Fatalf("edit = %+v, want detail %q", tool, want)
+	}
+}
+
+func TestWhatClaudeCodeInsertedItselfIsNotPartOfTheConversation(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "<task-notification>done</task-notification>"),
+		`{"type":"user","uuid":"u2","isMeta":true,"message":{"content":"Caveat"}}`,
+		`{"type":"assistant","uuid":"a1","isSidechain":true,"message":{"content":[{"type":"text","text":"補助のエージェント"}]}}`,
+		`{"type":"file-history-snapshot"}`,
+		`not json`,
+		userLine(t, "u3", "続けて"),
+	)
+	if len(conversation.Entries) != 1 || conversation.Entries[0].Text != "続けて" {
+		t.Fatalf("entries = %+v", conversation.Entries)
+	}
+}
+
+func TestLongConversationKeepsItsNewestEntries(t *testing.T) {
+	long := strings.Repeat("あ", 20_000)
+	var lines []string
+	for index := range 40 {
+		lines = append(lines, userLine(t, "u"+strconv.Itoa(index), long+strconv.Itoa(index)))
+	}
+	conversation := readConversation(t, lines...)
+	if !conversation.Earlier || len(conversation.Entries) == 0 || len(conversation.Entries) >= 40 {
+		t.Fatalf("entries = %d, earlier = %v; want the newest part of 40 long entries", len(conversation.Entries), conversation.Earlier)
+	}
+	if last := conversation.Entries[len(conversation.Entries)-1].Text; !strings.HasSuffix(last, "39") {
+		t.Fatalf("the last entry is not the newest: …%s", last[len(last)-8:])
+	}
+}
+
+func TestEntryWithoutAnIdentifierStillHasOneTheScreenCanTell(t *testing.T) {
+	conversation := readConversation(t,
+		`{"type":"user","message":{"content":"one"}}`,
+		`{"type":"user","message":{"content":"two"}}`,
+		`{"type":"assistant","uuid":"a1","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}`,
+	)
+	if len(conversation.Entries) != 2 || conversation.Entries[0].ID == "" || conversation.Entries[0].ID == conversation.Entries[1].ID {
+		t.Fatalf("entries = %+v", conversation.Entries)
+	}
+}
+
+func TestRevisionChangesWhenTheTranscriptGrows(t *testing.T) {
+	directory := writeClaudeCode(t, 4242, userLine(t, "u1", "one"))
+	path, err := claudecode.TranscriptPath(directory, 4242)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := claudecode.ReadConversation(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, err := claudecode.Revision(path); err != nil || same != read.Revision {
+		t.Fatalf("Revision() = %q, %v; the conversation read said %q", same, err, read.Revision)
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.WriteString(userLine(t, "u2", "two") + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	if grown, err := claudecode.Revision(path); err != nil || grown == read.Revision {
+		t.Fatalf("Revision() after another line = %q, %v; before it was %q", grown, err, read.Revision)
+	}
+}
+
+func TestProcessThatIsNotTheRecordedClaudeCodeHasNoTranscript(t *testing.T) {
+	// sessions/4242.json は、終わった Claude Code が残したもので、番号 4242 はいま別のプロセスである。
+	directory := writeClaudeCode(t, 9000, userLine(t, "u1", "one"))
+	for _, processID := range []int{4242, 5000} {
+		if _, err := claudecode.TranscriptPath(directory, processID); !errors.Is(err, claudecode.ErrNoTranscript) {
+			t.Fatalf("TranscriptPath(%d) = %v, want ErrNoTranscript", processID, err)
+		}
+	}
+}
+
+func TestConversationSaysTheModelEffortAndPermissionModeLastUsed(t *testing.T) {
+	conversation := readConversation(t,
+		`{"type":"permission-mode","permissionMode":"default"}`,
+		`{"type":"assistant","uuid":"a1","effort":"high","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"one"}]}}`,
+		`{"type":"permission-mode","permissionMode":"acceptEdits"}`,
+		`{"type":"assistant","uuid":"a2","effort":"medium","message":{"model":"claude-fable-5-2","content":[{"type":"text","text":"two"}]}}`,
+		`{"type":"assistant","uuid":"a3","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error"}]}}`,
+	)
+	if conversation.Model != "claude-fable-5-2" || conversation.Effort != "medium" || conversation.PermissionMode != "acceptEdits" {
+		t.Fatalf("model, effort, mode = %q, %q, %q", conversation.Model, conversation.Effort, conversation.PermissionMode)
+	}
+}
+
+func TestQuestionWithOneChoiceCarriesItsOptions(t *testing.T) {
+	ask := func(questions ...map[string]any) *claudecode.Question {
+		conversation := readConversation(t, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "AskUserQuestion", "input": map[string]any{"questions": questions}}))
+		return conversation.Entries[0].Tool.Question
+	}
+	options := []map[string]any{{"label": "ローカルだけ", "description": "…"}, {"label": "両方"}}
+
+	question := ask(map[string]any{"question": "どこまで直しますか？", "options": options})
+	if question == nil || question.Text != "どこまで直しますか？" || strings.Join(question.Options, "|") != "ローカルだけ|両方" {
+		t.Fatalf("question = %+v", question)
+	}
+	// ボタン1つでは答えられない問いは、問いとして出さない。
+	if question := ask(map[string]any{"question": "どれを直しますか？", "options": options, "multiSelect": true}); question != nil {
+		t.Fatalf("a question that takes several answers = %+v", question)
+	}
+	if question := ask(map[string]any{"question": "1つ目", "options": options}, map[string]any{"question": "2つ目", "options": options}); question != nil {
+		t.Fatalf("two questions at once = %+v", question)
+	}
+}

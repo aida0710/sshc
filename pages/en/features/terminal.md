@@ -248,6 +248,38 @@ Visibility reports (mode 2033): a program that asks is told whether any browser 
 
 The VT320 status line (DECSSDT, DECSASD): when a program shows it, it appears as one line under the terminal, and the program is told the terminal has one row fewer. Only the line a program writes (DECSSDT 2) is supported. The indicator line the terminal writes (DECSSDT 1) is not shown.
 
+## Showing Claude Code as a chat
+
+When Claude Code runs in a terminal, the header gets a view switch. Claude Code keeps running in the terminal, so you can switch at any time.
+
+| View | What it shows |
+|---|---|
+| Terminal | The terminal alone, as usual |
+| Side by side | A chat to the right of the terminal (computers only) |
+| Chat | The chat alone |
+
+Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with.
+
+In the chat you can:
+
+- Send what you type to Claude Code. What you send while it works is queued by Claude Code
+- Stop the work (while the text box is empty, a stop button takes the place of send)
+- Answer a permission question with Allow or Deny
+- Answer a question from Claude Code by pressing one of its options
+- Type `/` and pick a command
+- See the model and effort, and change the effort. To change the model, pick it in the terminal's menu
+- Switch the mode
+
+On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.
+
+### When the chat is available
+
+- Claude Code runs in a local shell on the same machine as the sshc engine. For Claude Code on an SSH host, choose that host as the [remote session](/en/features/remote-session)
+- The sshc engine runs on Linux or macOS
+- Claude Code is not inside tmux
+
+Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine, so read the older part of a long conversation in the terminal.
+
 ## Input and clipboard
 
 ### Selecting and copying

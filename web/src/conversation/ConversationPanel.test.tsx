@@ -1,0 +1,127 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { Conversation, ConversationEntry, ConversationToolCall } from "./conversationBlocks";
+import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
+
+const call = (name: string, more: Partial<ConversationToolCall> = {}): ConversationToolCall => ({ name, summary: "", detail: "", detailKind: "plain", output: "", state: "finished", ...more });
+
+function conversationOf(entries: ConversationEntry[], more: Partial<Conversation> = {}): Conversation {
+  return { revision: "r1", unchanged: false, earlier: false, entries, ...more };
+}
+
+function actions(more: Partial<ConversationActions> = {}): ConversationActions {
+  return {
+    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(),
+    cycleMode: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(), ...more,
+  };
+}
+
+function renderPanel(conversation: Conversation, { programStatus, mobile = false, given = actions() }: {
+  programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question"; message?: string; version: number };
+  mobile?: boolean;
+  given?: ConversationActions;
+} = {}) {
+  render(<ConversationPanel conversation={conversation} programStatus={programStatus} mobile={mobile} enterSends actions={given} />);
+  return given;
+}
+
+describe("ConversationPanel", () => {
+  it("スマホでは、続けて呼んだ道具を1行にまとめ、押すと呼び出しを出す", async () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Grep", { summary: "sortEntries" }) },
+      { id: "t2", kind: "tool", tool: call("Bash", { summary: "make test", state: "errored" }) },
+    ]), { mobile: true });
+    expect(screen.queryByText("sortEntries")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ran 2 tools (1 failed)" }));
+    expect(screen.getByText("sortEntries")).toBeInTheDocument();
+    expect(screen.getByText("make test")).toBeInTheDocument();
+  });
+
+  it("許可を待つ呼び出しは、カードで許可と拒否を選べる", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
+    ]), { programStatus: { state: "blocked", kind: "permission", version: 1 } });
+    expect(screen.getByText("Allow Bash to run?")).toBeInTheDocument();
+    // 待っている呼び出しは、カードだけが言う。
+    expect(screen.getAllByText("git push origin main")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(given.allow).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(given.deny).toHaveBeenCalledOnce();
+  });
+
+  it("どの呼び出しの許可かを記録から決められないときは、Claude Code が報告した文を出して答えさせる", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "make test", state: "pending" }) },
+      { id: "t2", kind: "tool", tool: call("Write", { summary: "/work/pelican/notes.md", state: "pending" }) },
+    ]), { programStatus: { state: "blocked", kind: "permission", message: "approve Bash: make test", version: 1 } });
+    expect(screen.getByText("approve Bash: make test")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(given.allow).toHaveBeenCalledOnce();
+  });
+
+  it("何の許可かが分からないときは、ターミナルで答えるよう案内する", () => {
+    renderPanel(conversationOf([{ id: "t1", kind: "tool", tool: call("Agent", { summary: "調べる", state: "pending" }) }]), { programStatus: { state: "blocked", kind: "permission", version: 1 } });
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Answer in the terminal" })).toBeInTheDocument();
+  });
+
+  it("選択肢が1つの問いは、選択肢を押して答える", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", question: { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"] } }) },
+    ]), { programStatus: { state: "blocked", kind: "question", version: 1 } });
+    await userEvent.click(screen.getByRole("button", { name: /両方/ }));
+    expect(given.chooseOption).toHaveBeenCalledWith(1);
+  });
+
+  it("ここで答えられない問いは、ターミナルで答えるよう案内する", async () => {
+    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }]), { programStatus: { state: "blocked", kind: "question", version: 1 } });
+    expect(screen.getByText("Claude Code is waiting for an answer.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Answer in the terminal" }));
+    expect(given.showTerminal).toHaveBeenCalledOnce();
+  });
+
+  it("許可を待っているあいだは、入力欄から送らず、コマンドの候補も出さない", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
+    ]), { programStatus: { state: "blocked", kind: "permission", version: 1 }, given: actions({ text: "/c" }) });
+    expect(screen.queryByRole("listbox", { name: "Commands" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Enter}");
+    expect(given.submit).not.toHaveBeenCalled();
+  });
+
+  it("問いを待っているあいだは、入力欄の文を答えとして送れる", async () => {
+    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }]), { programStatus: { state: "blocked", kind: "question", version: 1 }, given: actions({ text: "どちらでもない" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
+  it("作業中は止めるボタンを出し、文を打つと送信に戻る", async () => {
+    const working = { state: "working" as const, version: 1 };
+    const given = renderPanel(conversationOf([]), { programStatus: working });
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(given.stop).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("/ を打つとコマンドの候補が出て、選ぶと送る", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ text: "/com" }) });
+    const commands = screen.getByRole("listbox", { name: "Commands" });
+    await userEvent.click(within(commands).getByRole("option", { name: /\/compact/ }));
+    expect(given.sendCommand).toHaveBeenCalledWith("/compact", expect.objectContaining({ opensMenu: false }));
+  });
+
+  it("モデルとeffortを出し、effortを選ぶと /effort を送る", async () => {
+    const given = renderPanel(conversationOf([], { model: "claude-fable-5-2", effort: "medium", permissionMode: "acceptEdits" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fable 5.2 · Medium" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "High" }));
+    expect(given.sendCommand).toHaveBeenCalledWith("/effort high", { opensMenu: false });
+    await userEvent.click(screen.getByRole("button", { name: "Accept edits" }));
+    expect(given.cycleMode).toHaveBeenCalledOnce();
+    // 切り替えたあとのモードは、次の発言まで記録に出ない。古い名前は出さない。
+    expect(screen.queryByRole("button", { name: "Accept edits" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Switch mode" })).toBeInTheDocument();
+  });
+});

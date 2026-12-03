@@ -180,17 +180,18 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 	tint := 500
 
 	for name, settings := range map[string]EmbeddedTerminal{
-		"too many sessions":       {MaxSessions: 9999},
-		"negative sessions":       {MaxSessions: -1},
-		"scrollback too small":    {ScrollbackBytes: 1},
-		"scrollback too large":    {ScrollbackBytes: 99 << 20},
-		"browser lines too small": {BrowserScrollbackLines: 999},
-		"browser lines too large": {BrowserScrollbackLines: 100001},
-		"no terminal kept":        {RetainedTerminals: -1},
-		"too many terminals kept": {RetainedTerminals: 100},
-		"invalid shell profile":   {LocalShellProfile: "../../bin/sh"},
-		"backgroundTint":          {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
-		"palette":                 {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
+		"too many sessions":         {MaxSessions: 9999},
+		"negative sessions":         {MaxSessions: -1},
+		"scrollback too small":      {ScrollbackBytes: 1},
+		"scrollback too large":      {ScrollbackBytes: 99 << 20},
+		"browser lines too small":   {BrowserScrollbackLines: 999},
+		"browser lines too large":   {BrowserScrollbackLines: 100001},
+		"no terminal kept":          {RetainedTerminals: -1},
+		"too many terminals kept":   {RetainedTerminals: 100},
+		"invalid shell profile":     {LocalShellProfile: "../../bin/sh"},
+		"unknown conversation view": {ConversationView: "floating"},
+		"backgroundTint":            {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
+		"palette":                   {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := setStandardTerminal(t, service, settings); !errors.Is(err, ErrMetadataTerminal) {

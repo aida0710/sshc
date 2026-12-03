@@ -2,6 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import type { Conversation } from "../conversation/conversationBlocks";
+import { ConversationPanel } from "../conversation/ConversationPanel";
+import type { ConversationView } from "../conversation/conversationView";
+import { ConversationViewSwitch } from "../conversation/ConversationViewSwitch";
+import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
 import { reconnectsOnEnter } from "./sessionStatus";
@@ -91,7 +96,9 @@ type TerminalViewProps = {
   onRemoveFromSplit?: () => void;
   // splitRefusal は、このセッションの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
-  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory">;
+  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation">;
+  // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
+  conversationView?: ConversationView;
   // onExit は、ストリームが伝えた、プログラムの終わり方を渡す。
   onExit?: (exit: ExitReport) => void;
   // onProgramStateChanged は、プログラムの進み具合（OSC 9;4）が変わったか、プログラムが何をしているか
@@ -164,6 +171,7 @@ export function TerminalView({
   onRemoveFromSplit,
   splitRefusal,
   api = terminalSessionsApi,
+  conversationView = "terminal",
   onExit,
   onProgramStateChanged,
   onReconnect,
@@ -346,6 +354,19 @@ export function TerminalView({
     confirmPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text, fromComposer: true }),
     notice: setTerminalNotice,
   });
+  const conversation = useTerminalConversation({
+    api,
+    session,
+    shown: inPane,
+    mobile,
+    defaultView: conversationView,
+    composer,
+    sendInput: (text) => assembled.current?.send(text),
+    sendPaste: (text) => assembled.current?.paste(text),
+    sendKey: (key) => assembled.current?.sendKey(key),
+  });
+  // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
+  const phoneConversation = mobile && conversation.view === "conversation";
   const composerField = composer.fieldRef;
   const { setCursorAtSecretPrompt } = composer;
 
@@ -576,9 +597,21 @@ export function TerminalView({
     />
   );
 
+  const conversationPanel = (shown: Conversation) => (
+    <ConversationPanel
+      conversation={shown}
+      programStatus={session.programStatus}
+      mobile={mobile}
+      // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
+      enterSends={mobile ? composerEnterSends : true}
+      actions={conversation.actions}
+    />
+  );
+
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
+        {conversation.conversation === null ? null : <ConversationViewSwitch view={conversation.view} mobile={mobile} onChange={conversation.setView} />}
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
@@ -640,7 +673,16 @@ export function TerminalView({
       </TerminalHeader>
       {mobile ? null : statusBanners}
 
-      <div className={`relative min-h-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* スマホのチャットは、ターミナルとキーバーと入力欄の上に重ねる。下のものは外さず、大きさを保つ。
+          ターミナルの行数が変わると、Claude Code が切り替えのたびに描き直すためである。 */}
+      <div className="flex min-h-0 flex-1 flex-col" inert={phoneConversation}>
+      <div className="flex min-h-0 flex-1">
+      <div className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+        {!mobile && conversation.conversation !== null && conversation.view === "conversation" ? (
+          // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
+          <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>
+        ) : null}
         <div
           ref={host}
           data-terminal-host=""
@@ -716,6 +758,10 @@ export function TerminalView({
             </ToastMessage>
           )}
         </Presence>
+      </div>
+      {conversation.conversation !== null && conversation.view === "split" ? (
+        <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
+      ) : null}
       </div>
       {quickCommandsOpen ? (
         <TerminalQuickCommands
@@ -797,6 +843,9 @@ export function TerminalView({
         onSecretChange={composer.setSecret}
         onSubmit={composer.submit}
       />}
+      </div>
+      {phoneConversation && conversation.conversation !== null ? <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div> : null}
+      </div>
     </section>
   );
 }

@@ -13,6 +13,7 @@ export type OpenTerminalSessionResponse = components["schemas"]["OpenTerminalSes
 export type StartTerminalForwardRequest = components["schemas"]["StartTerminalForwardRequest"];
 export type TerminalStreamTicket = components["schemas"]["TerminalStreamTicket"];
 export type TerminalDirectory = components["schemas"]["TerminalDirectory"];
+export type TerminalConversation = components["schemas"]["TerminalConversation"];
 export type LocalShellProfileList = components["schemas"]["LocalShellProfileList"];
 export type TerminalHostKeyQuestion = components["schemas"]["TerminalHostKeyQuestion"];
 export type TerminalHostKeyAnswer = components["schemas"]["TerminalHostKeyAnswer"];
@@ -54,6 +55,10 @@ export type TerminalSessionsApi = {
   // shell works, or null when the engine cannot tell (an SSH session, macOS,
   // Windows, or a session that is not connected).
   terminalSessionDirectory(id: string): Promise<string | null>;
+  // terminalSessionConversation は、ローカルシェルの前面の Claude Code とユーザーの会話を返す。エンジンが
+  // 読めないとき（Claude Code が動いていない、SSH のセッション、Windows、この操作より古いエンジン）は null。
+  // 画面が出している revision を渡すと、変わっていない会話は項目なしで返る。
+  terminalSessionConversation(id: string, revision?: string): Promise<TerminalConversation | null>;
   // shellProfiles lists the shells this engine can open: a run target's own,
   // not this machine's.
   shellProfiles(): Promise<LocalShellProfileList>;
@@ -62,6 +67,10 @@ export type TerminalSessionsApi = {
 // The engine cannot say where a session's program works; the caller falls back
 // to what the shell reported, so these are not failures to show.
 const directoryUnknownCodes = ["terminal_directory_unavailable", "terminal_session_not_found"];
+// エンジンがセッションの会話を読めないか、エンジンに聞けないときのコード。画面はターミナルだけを出す。
+// 会話は数秒ごとに聞くので、失敗を毎回は知らせない。答えなくなったエンジンは、セッションの一覧を通して
+// すでに画面を変えている。この操作より古いエンジンには、この操作のパスが無い。
+const conversationUnknownCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed", "network_request_failed", "remote_engine_connect_failed", "remote_engine_not_running", "remote_engine_failed"];
 
 function validateTerminalSessionList(value: unknown): TerminalSessionList {
   return validateOpenAPISchema<TerminalSessionList>("TerminalSessionList", value);
@@ -171,6 +180,18 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         return directory.path;
       } catch (error) {
         if (directoryUnknownCodes.includes(failureCode(error))) return null;
+        throw error;
+      }
+    },
+    async terminalSessionConversation(id, revision) {
+      const query = revision === undefined ? "" : `?revision=${encodeURIComponent(revision)}`;
+      try {
+        return validateOpenAPISchema<TerminalConversation>("TerminalConversation", await apiClient.read(
+          `${base}/sessions/${encodeURIComponent(id)}/conversation${query}`,
+          { locallyHandledCodes: conversationUnknownCodes },
+        ));
+      } catch (error) {
+        if (conversationUnknownCodes.includes(failureCode(error))) return null;
         throw error;
       }
     },
