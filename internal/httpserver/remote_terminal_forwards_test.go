@@ -129,6 +129,17 @@ func (p *echoForwardProcess) StartForward(kind, listenPort, destination string) 
 	return forward, nil
 }
 
+// endConnection は、接続が終わったセッションの役である。sshclient と同じく、転送の待ち受けは閉じても一覧には残し、
+// シェルを終える。
+func (p *echoForwardProcess) endConnection() {
+	p.mutex.Lock()
+	for _, listener := range p.listeners {
+		_ = listener.Close()
+	}
+	p.mutex.Unlock()
+	p.exit(terminal.ExitInfo{Code: 0, At: time.Now()})
+}
+
 func (p *echoForwardProcess) StopForward(id string) error {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
@@ -162,6 +173,7 @@ type runTargetForward struct {
 	sessionID   string
 	process     *echoForwardProcess
 	directory   *relayWithLoopback
+	registry    *terminal.Registry
 }
 
 func runTargetForwardFixture(t *testing.T) runTargetForward {
@@ -212,7 +224,7 @@ func runTargetForwardFixture(t *testing.T) runTargetForward {
 	directory.engines = []string{"r100"}
 	local, credentials := localEngineForRunTarget(t, directory)
 	waitConnected(t, registry, opened.ID())
-	return runTargetForward{local: local, credentials: credentials, sessionID: opened.ID(), process: process, directory: directory}
+	return runTargetForward{local: local, credentials: credentials, sessionID: opened.ID(), process: process, directory: directory, registry: registry}
 }
 
 // runTargetConnectLimit は、リモートセッションのターミナルが偽の接続先とつながるまで待つ上限である。
@@ -322,6 +334,65 @@ func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
 	if stopped.Code != http.StatusOK || len(process.Forwards()) != 0 {
 		t.Fatalf("stop = %d: %s, run target forwards %+v", stopped.Code, stopped.Body.String(), process.Forwards())
+	}
+}
+
+// 実行先のセッションが接続し直すと、転送の ID は pf-1 から数え直しになる。同じ ID で開き直した転送の中継は、前の
+// 中継を置き換える。置き換えた待ち受けを閉じないと、止める操作でも実行先を外す操作でも閉じられなくなり、実行先が
+// もう閉じたポートへつなぎ続ける。
+func TestAForwardOpenedAgainUnderTheSameIDClosesTheEarlierListener(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	earlier := startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+	// 実行先で転送が終わった。画面はまだ一覧を読んでいない。
+	if err := fixture.process.StopForward("pf-1"); err != nil {
+		t.Fatal(err)
+	}
+	startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+	if _, err := net.DialTimeout("tcp", earlier, time.Second); err == nil {
+		t.Fatalf("the earlier listener %s still accepts after a forward of the same ID replaced it", earlier)
+	}
+}
+
+// 実行先が転送の待ち受けを閉じると、そのポートは実行先の別の OS ユーザーでも待ち受けられる。このマシンの待ち受けが
+// 開いたままだと、ユーザーのアプリの接続（DB のパスワードなど）をその相手へ渡す。転送の一覧を読んで、実行先がもう
+// 待ち受けていない転送の中継は閉じる。
+func TestARunTargetForwardThatNoLongerListensClosesThisMachinesListener(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		end  func(t *testing.T, fixture runTargetForward)
+	}{
+		{"the session reconnected and lists another forward under the same ID", func(t *testing.T, fixture runTargetForward) {
+			if err := fixture.process.StopForward("pf-1"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := fixture.process.StartForward("local", "0", "10.0.0.5:5432"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"the session ended and still lists the forward", func(t *testing.T, fixture runTargetForward) {
+			fixture.process.endConnection()
+			testwait.Until(t, func() bool {
+				for _, view := range fixture.registry.Sessions() {
+					if view.ID == fixture.sessionID {
+						return view.State == terminal.StateExited
+					}
+				}
+				return false
+			})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := runTargetForwardFixture(t)
+			listen := startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+			tc.end(t, fixture)
+			listed := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, "/api/v1/engines/r100/terminal/sessions", nil, "")
+			if listed.Code != http.StatusOK || strings.Contains(listed.Body.String(), listen) {
+				t.Fatalf("list = %d %s, want the forward without this machine's listener %s", listed.Code, listed.Body.String(), listen)
+			}
+			if _, err := net.DialTimeout("tcp", listen, time.Second); err == nil {
+				t.Fatalf("this machine's listener %s still accepts for a forward the run target no longer listens for", listen)
+			}
+		})
 	}
 }
 

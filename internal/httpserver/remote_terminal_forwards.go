@@ -45,40 +45,54 @@ type runTargetForwardKey struct {
 	forwardID string
 }
 
-// runTargetForwardRelays は、実行先のセッションの転送ごとの、このマシンの待ち受けの一覧である。
+// runTargetForwardRelay は、実行先の転送1つを、このマシンの待ち受けからつなぐ中継である。
+type runTargetForwardRelay struct {
+	listener net.Listener
+	// remoteListen は、実行先のエンジンが転送を開いた 127.0.0.1 の待ち受けのアドレスである。転送の ID は、
+	// セッションが接続し直すと pf-1 から数え直すので、同じ転送かは ID とこのアドレスの両方で見分ける。
+	remoteListen string
+}
+
+// runTargetForwardRelays は、実行先のセッションの転送ごとの、このマシンの中継の一覧である。
 type runTargetForwardRelays struct {
 	// starting は、転送を開く手順を1つずつにする。開いた転送は「開く前の一覧に無かったもの」で見分けるので、
 	// 2つを同時に開くと互いの転送を取り違える。
-	starting  sync.Mutex
-	mutex     sync.Mutex
-	listeners map[runTargetForwardKey]net.Listener
+	starting sync.Mutex
+	mutex    sync.Mutex
+	relays   map[runTargetForwardKey]runTargetForwardRelay
 }
 
 func newRunTargetForwardRelays() *runTargetForwardRelays {
-	return &runTargetForwardRelays{listeners: map[runTargetForwardKey]net.Listener{}}
+	return &runTargetForwardRelays{relays: map[runTargetForwardKey]runTargetForwardRelay{}}
 }
 
-func (r *runTargetForwardRelays) add(key runTargetForwardKey, listener net.Listener) {
+// add は key の中継を覚える。同じ key の前の中継（同じ ID で開き直す前の転送のもの）は閉じる。一覧から外れた
+// 待ち受けは、止める操作でも実行先を外す操作でも閉じられず、実行先がもう閉じたポートへつなぎ続けるからである。
+func (r *runTargetForwardRelays) add(key runTargetForwardKey, relay runTargetForwardRelay) {
 	r.mutex.Lock()
-	defer r.mutex.Unlock()
-	r.listeners[key] = listener
+	earlier, replaced := r.relays[key]
+	r.relays[key] = relay
+	r.mutex.Unlock()
+	if replaced {
+		_ = earlier.listener.Close()
+	}
 }
 
 // remove は key の中継を一覧から外して、待ち受けを閉じる。
 func (r *runTargetForwardRelays) remove(key runTargetForwardKey) {
 	r.mutex.Lock()
-	listener := r.listeners[key]
-	delete(r.listeners, key)
+	relay, found := r.relays[key]
+	delete(r.relays, key)
 	r.mutex.Unlock()
-	if listener != nil {
-		_ = listener.Close()
+	if found {
+		_ = relay.listener.Close()
 	}
 }
 
 func (r *runTargetForwardRelays) has(alias string) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	for key := range r.listeners {
+	for key := range r.relays {
 		if key.alias == alias {
 			return true
 		}
@@ -86,26 +100,26 @@ func (r *runTargetForwardRelays) has(alias string) bool {
 	return false
 }
 
-// localListen は、key の中継のこのマシンの待ち受けのアドレスを返す。
-func (r *runTargetForwardRelays) localListen(key runTargetForwardKey) (string, bool) {
+// localListen は、key の中継が実行先の remoteListen へつなぐものなら、中継のこのマシンの側の待ち受けのアドレスを返す。
+func (r *runTargetForwardRelays) localListen(key runTargetForwardKey, remoteListen string) (string, bool) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	listener, ok := r.listeners[key]
-	if !ok {
+	relay, found := r.relays[key]
+	if !found || relay.remoteListen != remoteListen {
 		return "", false
 	}
-	return listener.Addr().String(), true
+	return relay.listener.Addr().String(), true
 }
 
-// keepOnly は、実行先の今のセッションの一覧に無くなった転送（セッションが閉じた、実行先のエンジンが
-// 起動し直した）の待ち受けを閉じる。present が nil なら、その実行先の待ち受けをすべて閉じる。
-func (r *runTargetForwardRelays) keepOnly(alias string, present map[runTargetForwardKey]bool) {
+// keepOnly は、alias の中継のうち listening に無いもの（実行先がもう待ち受けていない転送のもの）の待ち受けを
+// 閉じる。listening が nil なら、その実行先の待ち受けをすべて閉じる。
+func (r *runTargetForwardRelays) keepOnly(alias string, listening map[runTargetForwardKey]bool) {
 	r.mutex.Lock()
 	var gone []net.Listener
-	for key, listener := range r.listeners {
-		if key.alias == alias && !present[key] {
-			gone = append(gone, listener)
-			delete(r.listeners, key)
+	for key, relay := range r.relays {
+		if key.alias == alias && !listening[key] {
+			gone = append(gone, relay.listener)
+			delete(r.relays, key)
 		}
 	}
 	r.mutex.Unlock()
@@ -179,8 +193,8 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		_ = listener.Close()
 		return unexpectedProblem(c, "terminal_forward_failed", errRunTargetForwardMissing)
 	}
-	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: opened}
-	h.forwards.add(key, listener)
+	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: opened.Id}
+	h.forwards.add(key, runTargetForwardRelay{listener: listener, remoteListen: opened.Listen})
 	go netaccept.Serve(listener, runTargetForwardConnectionLimit, func(local net.Conn) {
 		h.relayRunTargetConnection(alias, remotePort, local)
 	})
@@ -262,7 +276,7 @@ func (h RemoteEngineHandlers) runTargetForwardIDs(ctx context.Context, alias, se
 }
 
 // openedRunTargetForward は、一覧のうち before に無かった sessionID の転送と、その実行先のポートを返す。
-func openedRunTargetForward(listed api.TerminalSessionList, sessionID string, before map[string]bool) (string, int, bool) {
+func openedRunTargetForward(listed api.TerminalSessionList, sessionID string, before map[string]bool) (api.TerminalForward, int, bool) {
 	for _, session := range listed.Sessions {
 		if session.Id != sessionID || session.Forwards == nil {
 			continue
@@ -276,10 +290,10 @@ func openedRunTargetForward(listed api.TerminalSessionList, sessionID string, be
 			if err != nil || convErr != nil || number < 1 || number > 65535 {
 				continue
 			}
-			return forward.Id, number, true
+			return forward, number, true
 		}
 	}
-	return "", 0, false
+	return api.TerminalForward{}, 0, false
 }
 
 // relayRunTargetConnection は、このマシンの待ち受けに来た接続を、実行先の 127.0.0.1:remotePort へつなぐ。
@@ -306,25 +320,32 @@ func (h RemoteEngineHandlers) relayRunTargetConnection(alias string, remotePort 
 
 // withLocalListens は、実行先のセッションの一覧の転送の待ち受けのアドレスを、このマシンの待ち受けに
 // 替える。実行先のポートは、ユーザーがつなぐ先ではないからである。一覧は実行先のすべてのセッションを
-// 含むので、一覧に無い転送の待ち受けは閉じる。
+// 含むので、実行先がもう待ち受けていない転送の中継は閉じる。実行先が閉じたポートは、実行先の別の OS
+// ユーザーでも待ち受けられ、このマシンの待ち受けに来たアプリの接続をその相手へ渡してしまう。
 func (h RemoteEngineHandlers) withLocalListens(alias string, listed api.TerminalSessionList) api.TerminalSessionList {
-	present := map[runTargetForwardKey]bool{}
+	listening := map[runTargetForwardKey]bool{}
 	for index := range listed.Sessions {
 		session := &listed.Sessions[index]
-		if session.Forwards == nil {
+		if session.Forwards == nil || !runTargetSessionListens(*session) {
 			continue
 		}
 		for forwardIndex := range *session.Forwards {
 			forward := &(*session.Forwards)[forwardIndex]
 			key := runTargetForwardKey{alias: alias, sessionID: session.Id, forwardID: forward.Id}
-			present[key] = true
-			if local, ok := h.forwards.localListen(key); ok {
+			if local, ok := h.forwards.localListen(key, forward.Listen); ok {
+				listening[key] = true
 				forward.Listen = local
 			}
 		}
 	}
-	h.forwards.keepOnly(alias, present)
+	h.forwards.keepOnly(alias, listening)
 	return listed
+}
+
+// runTargetSessionListens は、実行先のセッションの転送が待ち受けているかを返す。接続が終わったセッション
+// （シェルの終了、接続し直しの途中）は、転送の待ち受けを閉じたあとも、その転送を一覧に残す。
+func runTargetSessionListens(session api.TerminalSession) bool {
+	return session.State == api.TerminalSessionStateConnected && session.Exited == nil
 }
 
 // forwardWithLocalListens は、このマシンが中継している転送のある実行先へ、ブラウザの要求を取り次ぐ。
