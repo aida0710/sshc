@@ -13,6 +13,9 @@ var summaryInputs = []string{"command", "file_path", "notebook_path", "pattern",
 // contentInputs は、道具が書く中身の項目の名前である（Write の content、NotebookEdit の new_source）。
 var contentInputs = []string{"content", "new_source"}
 
+// askUserQuestionTool は、ユーザーに選択肢から選んでもらう問いを出す道具の名前である。
+const askUserQuestionTool = "AskUserQuestion"
+
 // mcpToolPrefix は、MCP のサーバーの道具の名前の始まりである（mcp__<サーバー>__<道具>）。
 const mcpToolPrefix = "mcp__"
 
@@ -26,7 +29,9 @@ func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 	call := ToolCall{Name: boundedRunes(firstLine(name), maximumToolNameRunes), State: ToolPending, DetailKind: DetailPlain}
 	summarized := firstStringInput(input, summaryInputs)
 	call.Summary = firstLine(summarized)
-	call.Questions = askedQuestions(input)
+	if name == askUserQuestionTool {
+		call.Questions = askedQuestions(input)
+	}
 	switch {
 	case strings.HasPrefix(name, mcpToolPrefix):
 		// MCP の道具は、入力のどの項目が何をするのかを知らないので、入力をすべて見せる。

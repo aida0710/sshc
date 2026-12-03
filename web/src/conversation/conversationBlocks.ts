@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { reportContradictsCall } from "./permissionReport";
 
 export type Conversation = components["schemas"]["TerminalConversation"];
 export type ConversationEntry = components["schemas"]["TerminalConversationEntry"];
@@ -38,7 +39,10 @@ const agentTools = new Set(["Agent", "Task"]);
 // その道具の呼び出しを返す。会話の最後の呼び出しが結果を待っていて、続けて呼んだほかの呼び出しがどれも
 // 終わっているときである。同時に呼んだ道具がいくつも結果を待っているとき、補助のエージェントが動いているときは、
 // 確認がどれについてのものかを記録から決められないので null を返す。違うコマンドを見せて許可を押させないため。
-export function awaitedToolCall(entries: readonly ConversationEntry[]): ConversationToolCall | null {
+//
+// message は、Claude Code が状態の報告に付けた文である。記録は報告より遅れて読むので、記録の最後の呼び出しが、
+// 許可を求めている呼び出しの前のもののままのことがある。報告が言う許可の対象と違う呼び出しも返さない。
+export function awaitedToolCall(entries: readonly ConversationEntry[], message: string): ConversationToolCall | null {
   const last = entries.at(-1)?.tool;
   if (last === undefined || last.state !== "pending" || agentTools.has(last.name)) return null;
   for (let index = entries.length - 2; index >= 0; index -= 1) {
@@ -46,5 +50,5 @@ export function awaitedToolCall(entries: readonly ConversationEntry[]): Conversa
     if (earlier === undefined) break;
     if (earlier.state === "pending") return null;
   }
-  return last;
+  return reportContradictsCall(message, last) ? null : last;
 }

@@ -6,14 +6,14 @@ import (
 )
 
 // toolCallOf は、Claude Code が name の道具を input で呼んだ記録から読んだ呼び出しを返す。
-func toolCallOf(t *testing.T, name string, input map[string]any) (summary string, detail string) {
+func toolCallOf(t *testing.T, name string, input map[string]any) (summary string, detail string, questions int) {
 	t.Helper()
 	conversation := readConversation(t, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": name, "input": input}))
 	tool := conversation.Entries[0].Tool
 	if tool == nil {
 		t.Fatal("道具の呼び出しを読めない")
 	}
-	return tool.Summary, tool.Detail
+	return tool.Summary, tool.Detail, len(tool.Questions)
 }
 
 // 許可のカードは、呼び出しの Summary と Detail だけで、何を許可するのかを見せる。呼び出しが何に対して何をするかを
@@ -71,12 +71,23 @@ func TestInputsThatDecideWhatACallDoesAreShownInFull(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			summary, detail := toolCallOf(t, c.tool, c.input)
+			summary, detail, _ := toolCallOf(t, c.tool, c.input)
 			for _, value := range c.shown {
 				if !strings.Contains(summary, value) && !strings.Contains(detail, value) {
 					t.Errorf("%q が Summary にも Detail にも無い。Summary = %q, Detail = %q", value, summary, detail)
 				}
 			}
 		})
+	}
+}
+
+func TestOnlyAskUserQuestionIsReadAsQuestionsToAnswer(t *testing.T) {
+	questions := []map[string]any{{"question": "どの形式で出しますか？", "options": []map[string]any{{"label": "Markdown"}, {"label": "プレーン"}}}}
+	if _, _, asked := toolCallOf(t, "AskUserQuestion", map[string]any{"questions": questions}); asked != 1 {
+		t.Fatalf("AskUserQuestion の問いの数 = %d, want 1", asked)
+	}
+	// ほかの道具の入力の questions は、問いの画面とは関係が無い。画面のボタンで答えさせると、別の確認に答えてしまう。
+	if _, _, asked := toolCallOf(t, "mcp__tracker__create_issue", map[string]any{"title": "直す", "questions": questions}); asked != 0 {
+		t.Fatalf("MCP の道具の入力の questions を、問いとして読んだ（%d 個）", asked)
 	}
 }

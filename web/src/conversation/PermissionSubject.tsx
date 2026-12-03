@@ -1,16 +1,10 @@
 import { useTranslate } from "../i18n/context";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { revealInvisibleCharacters } from "./invisibleCharacters";
+import { summaryStartsDetail } from "./toolCallTarget";
 import { ToolCallDetail } from "./ToolCallDetail";
 
 const inputBlock = "mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
-
-// summaryStartsDetail は、Summary が Detail の最初の行（長ければその始め）を言っているだけかを返す。エンジンは、
-// Summary の1行に収まらないコマンドの全体を Detail に入れる。そのときに同じ行を2度出さない。
-function summaryStartsDetail(summary: string, detail: string): boolean {
-  const firstLine = detail.trimStart().split("\n", 1)[0] ?? "";
-  return firstLine === summary || (summary.endsWith("…") && firstLine.startsWith(summary.slice(0, -1)));
-}
 
 // PermissionSubject は、許可を求められているものである。会話の記録の呼び出しがあれば、何に対する呼び出しか（書く
 // 場所など）と、何をするか（書く中身、差分）の両方を出す。片方だけでは、何を許可するのかが分からない。呼び出しが
@@ -22,7 +16,8 @@ export function PermissionSubject({ call, message }: { call: ConversationToolCal
   const asked = call ?? { summary: message, detail: "", detailKind: "plain" as const };
   const summary = revealInvisibleCharacters(asked.summary);
   const detail = revealInvisibleCharacters(asked.detail);
-  const summaryRepeated = asked.detailKind === "plain" && summaryStartsDetail(summary, detail);
+  // Summary の1行に収まらない値の全体が Detail にあるときは、同じ行を2度出さない。
+  const summaryRepeated = summaryStartsDetail(asked);
   return (
     <>
       {detail === "" ? <pre className={inputBlock}>{summary}</pre> : (
