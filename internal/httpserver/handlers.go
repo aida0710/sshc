@@ -53,13 +53,15 @@ func (h Handlers) Bootstrap(c *echo.Context) error {
 		return problem(c, http.StatusForbidden, "bootstrap_forbidden")
 	}
 
-	existing := sessionCookie(c.Request())
+	existing := h.Sessions.FirstValidSession(sessionCookieValues(c.Request()))
 	credentials, setCookie, err := h.Sessions.BootstrapForSession(
 		c.Request().Header.Get("X-SSHC-Bootstrap"), existing,
 	)
 	switch {
 	case errors.Is(err, session.ErrInvalidBootstrap):
 		return problem(c, http.StatusUnauthorized, "invalid_bootstrap")
+	case errors.Is(err, session.ErrBootstrapExpired):
+		return problem(c, http.StatusUnauthorized, "bootstrap_expired")
 	case errors.Is(err, session.ErrBootstrapUsed):
 		return problem(c, http.StatusConflict, "bootstrap_used")
 	case err != nil:
@@ -128,7 +130,8 @@ func (h Handlers) Recover(c *echo.Context) error {
 	if h.mayBeFromAnotherOSUser(c.Request()) {
 		return problem(c, http.StatusForbidden, "recover_forbidden")
 	}
-	entry, err := h.entrance().Recover(sessionCookie(c.Request()), c.Request().Header.Get("X-SSHC-Browser"))
+	existing := h.Sessions.FirstValidSession(sessionCookieValues(c.Request()))
+	entry, err := h.entrance().Recover(existing, c.Request().Header.Get("X-SSHC-Browser"))
 	switch {
 	case errors.Is(err, browserauth.ErrRegistrationRejected):
 		return problem(c, http.StatusUnauthorized, "invalid_browser_registration")
@@ -161,14 +164,6 @@ func (h Handlers) SignOut(c *echo.Context) error {
 
 func (h Handlers) entrance() browserauth.Entrance {
 	return browserauth.Entrance{Registrations: h.BrowserAuth, Sessions: h.Sessions}
-}
-
-func sessionCookie(request *http.Request) string {
-	cookie, err := request.Cookie(SessionCookie)
-	if err != nil {
-		return ""
-	}
-	return cookie.Value
 }
 
 func setSessionCookie(c *echo.Context, sessionID string) {

@@ -313,6 +313,13 @@ type measuredSyncInstallation struct {
 
 func newMeasuredSyncInstallation(t *testing.T, bucket *measuredSyncBucket, files map[string]string) measuredSyncInstallation {
 	t.Helper()
+	return newMeasuredSyncInstallationAt(t, bucket, files, time.Now)
+}
+
+// newMeasuredSyncInstallationAt は、Vault の時計を now にした newMeasuredSyncInstallation。
+// 自動ロックの期限の前後を、実時間を待たずに確かめるためにある。
+func newMeasuredSyncInstallationAt(t *testing.T, bucket *measuredSyncBucket, files map[string]string, now func() time.Time) measuredSyncInstallation {
+	t.Helper()
 	home := t.TempDir()
 	root := filepath.Join(home, ".ssh")
 	if err := os.MkdirAll(root, 0o700); err != nil {
@@ -338,7 +345,7 @@ func newMeasuredSyncInstallation(t *testing.T, bucket *measuredSyncBucket, files
 	client := &objectstore.Client{
 		HTTP: server.Client(), Endpoint: server.URL, Bucket: "sshc", Region: "auto", Credentials: credentials,
 	}
-	secrets := secret.NewService(workspace, storage.NewManager(workspace, time.Now, rand.Reader), time.Now)
+	secrets := secret.NewService(workspace, storage.NewManager(workspace, time.Now, rand.Reader), now)
 	if err := secrets.Initialise(syncTestPassphrase); err != nil {
 		t.Fatal(err)
 	}

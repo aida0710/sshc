@@ -254,25 +254,36 @@ func (s Security) requireSignedInAndUnlocked(c *echo.Context, next echo.HandlerF
 
 // beginSessionRequest は、要求の cookie のうち有効なセッションのものを選び、そのセッションの
 // 要求を始める。断るときは空でない code を返す。
-//
-// 同じ名前の cookie は複数届きうる。cookie はポートを区別しないので、127.0.0.1 の別のポートの
-// ページ（悪性の実行先を別タブで開いた中継の画面など）が JS で `Path=/api` の sshc_session を
-// 置くと、ブラウザはパスの長いそれを先に送る。最初の1つだけを読むと、正しい cookie があるのに
-// このマシンの画面が入れなくなる。
 func (s Security) beginSessionRequest(request *http.Request) (string, func(), string) {
-	cookies := request.CookiesNamed(SessionCookie)
-	if len(cookies) == 0 {
+	sessionIDs := sessionCookieValues(request)
+	if len(sessionIDs) == 0 {
 		return "", nil, "session_required"
 	}
 	if s.Sessions == nil {
 		return "", nil, "invalid_session"
 	}
-	for _, cookie := range cookies {
-		if endRequest, authenticated := s.Sessions.BeginRequest(cookie.Value); authenticated {
-			return cookie.Value, endRequest, ""
+	for _, sessionID := range sessionIDs {
+		if endRequest, authenticated := s.Sessions.BeginRequest(sessionID); authenticated {
+			return sessionID, endRequest, ""
 		}
 	}
 	return "", nil, "invalid_session"
+}
+
+// sessionCookieValues は、要求に届いた sshc_session の cookie の値を、届いた順にすべて返す。
+//
+// 同じ名前の cookie は複数届きうる。cookie はポートを区別しないので、127.0.0.1 の別のポートの
+// ページ（悪性の実行先を別タブで開いた中継の画面など）が JS で `Path=/api` の sshc_session を
+// 置くと、ブラウザはパスの長いそれを先に送る。最初の1つだけを読むと、正しい cookie があるのに
+// このマシンの画面が入れなくなるか、入り直しで新しいセッションを発行してほかのタブを切る。
+// どれが有効かは呼び出し側がセッションに確かめる。
+func sessionCookieValues(request *http.Request) []string {
+	cookies := request.CookiesNamed(SessionCookie)
+	values := make([]string, 0, len(cookies))
+	for _, cookie := range cookies {
+		values = append(values, cookie.Value)
+	}
+	return values
 }
 
 // sandboxPolicy は、ファイルの中身を運ぶ答え（メディア、実行先のダウンロードやプレビュー）に、画面の CSP と

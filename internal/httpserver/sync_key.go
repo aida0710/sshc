@@ -19,6 +19,20 @@ import (
 // 取得できない場合は HTTP 応答を書き込み、ok=false を返す。
 func (h SyncHandlers) requireSyncKey(c *echo.Context) (string, bool, error) {
 	syncKey, err := h.currentSyncKey()
+	return syncKeyOrProblem(c, syncKey, err)
+}
+
+// requireSyncKeyWithoutVaultUse は requireSyncKey と同じ結果を返すが、暗号化キーの読み取りを
+// Vault の使用に数えない。画面を開いたときに自動で読むもの（履歴の一覧）のためにある。
+func (h SyncHandlers) requireSyncKeyWithoutVaultUse(c *echo.Context) (string, bool, error) {
+	var syncKey string
+	var err error
+	h.readWithoutVaultUse(func() { syncKey, err = h.currentSyncKey() })
+	return syncKeyOrProblem(c, syncKey, err)
+}
+
+// syncKeyOrProblem は、読めた暗号化キーを返すか、読めなかった理由を HTTP 応答に書いて ok=false を返す。
+func syncKeyOrProblem(c *echo.Context, syncKey string, err error) (string, bool, error) {
 	switch {
 	case vaultUnavailable(err):
 		return "", false, problem(c, http.StatusConflict, "vault_locked")
@@ -126,10 +140,15 @@ func (h SyncHandlers) SetKey(c *echo.Context) error {
 }
 
 // keyConfigured は、vault から値を公開せず、同期鍵の設定有無だけを返す。
+// 状態の表示なので、Vault の使用に数えない。
 func (h SyncHandlers) keyConfigured() bool {
 	if h.Vault == nil {
 		return false
 	}
-	settings, err := h.Vault.SyncSettings()
-	return err == nil && settings.Key != ""
+	configured := false
+	h.readWithoutVaultUse(func() {
+		settings, err := h.Vault.SyncSettings()
+		configured = err == nil && settings.Key != ""
+	})
+	return configured
 }

@@ -118,6 +118,7 @@ var typedFailureSentence = []struct {
 	{ErrHostKeyUnknown, "このホスト鍵はknown_hostsにありません。フィンガープリントを確認して登録してから、接続し直してください。"},
 	{ErrHostKeyChanged, "ホスト鍵が変わりました。Known Hostsを確認してから接続し直してください。"},
 	{ErrHostKeyRevoked, "ホスト鍵は失効済みとして登録されているため接続できません。"},
+	{ErrRevokedHostKeysUnreadable, "RevokedHostKeysのファイルを読めないため接続できません。ファイルの場所と形式を確認してください。"},
 	{ErrHostKeyChangedDuringRekey, "接続の途中でホスト鍵が変わったため、接続を切断しました。"},
 	{ErrNoIdentity, "利用できる秘密鍵またはssh-agentの鍵がありません。"},
 	{ErrNoAuthMethod, "この接続で利用できる認証方式がありません。"},

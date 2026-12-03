@@ -317,7 +317,8 @@ func classifySFTPFailure(err error) commandFailure {
 }
 
 // writeHumanSFTPFailure は、SFTP の転送に固有の失敗の種別を人向けの文で書く。一部の文は、
-// どのファイルかを示すために元の失敗 cause をそのまま含める。
+// どのファイルかを示すために元の失敗 cause を含める。cause には SFTP サーバーが決めたパスが
+// 入ることがあるので、ターミナルの制御文字として解釈されない形にして書く。
 func writeHumanSFTPFailure(stderr io.Writer, failure commandFailure, cause error) {
 	switch failure.Kind {
 	case "recursive_required":
@@ -327,15 +328,15 @@ func writeHumanSFTPFailure(stderr io.Writer, failure commandFailure, cause error
 	case "type_mismatch":
 		fmt.Fprintln(stderr, "sshc: a file and directory occupy the same destination path")
 	case "unsupported_file_type":
-		fmt.Fprintf(stderr, "sshc: %v; only files and directories (and links to them) are transferred\n", cause)
+		fmt.Fprintf(stderr, "sshc: %s; only files and directories (and links to them) are transferred\n", safeTerminalCell(cause.Error()))
 	case "remote_directory_missing":
-		fmt.Fprintf(stderr, "sshc: %v; create it first or put a directory with --recursive\n", cause)
+		fmt.Fprintf(stderr, "sshc: %s; create it first or put a directory with --recursive\n", safeTerminalCell(cause.Error()))
 	case "invalid_remote_path":
 		fmt.Fprintln(stderr, "sshc: remote paths must be absolute POSIX paths or start with ~/ (quote it, as in '~/logs', so that the shell does not replace it with the local home)")
 	case "recursive_limit":
-		fmt.Fprintf(stderr, "sshc: %v; choose a narrower source or raise the recursive limit explicitly\n", cause)
+		fmt.Fprintf(stderr, "sshc: %s; choose a narrower source or raise the recursive limit explicitly\n", safeTerminalCell(cause.Error()))
 	case "local_not_found":
-		fmt.Fprintf(stderr, "sshc: %v\n", cause)
+		fmt.Fprintf(stderr, "sshc: %s\n", safeTerminalCell(cause.Error()))
 	case "canceled":
 		fmt.Fprintln(stderr, "sshc: sftp transfer was canceled")
 	default:

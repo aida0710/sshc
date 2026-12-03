@@ -129,11 +129,18 @@ func NewAuto(service *Service, interval time.Duration, now func() string) *Auto 
 }
 
 // View は、画面へ渡す形の現在地。
+//
+// 入切は Vault の中にあるが、ここでの読み取りは状態を見せるためのもので、Vault の使用に
+// 数えない。数えると、同期の画面や Home を開いておくだけで自動ロックが来なくなる。
 func (a *Auto) View() AutoView {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 	view := a.view
-	view.Enabled = a.enabled()
+	if a.Unattended == nil {
+		view.Enabled = a.enabled()
+		return view
+	}
+	a.Unattended(func() { view.Enabled = a.enabled() })
 	return view
 }
 

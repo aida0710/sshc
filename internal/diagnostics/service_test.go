@@ -57,9 +57,11 @@ type countingFileSystem struct {
 	reads int
 }
 
-func (fileSystem *countingFileSystem) ReadFile(path string) ([]byte, error) {
+// ReadOwnedFile は、設定のファイルを読んだ回数を数える。設定のファイルは、ほかのユーザーが書き換え
+// られないかを確かめる読み方で読む（configresolver）。
+func (fileSystem *countingFileSystem) ReadOwnedFile(path string) ([]byte, error) {
 	fileSystem.reads++
-	return fileSystem.OSFileSystem.ReadFile(path)
+	return fileSystem.OSFileSystem.ReadOwnedFile(path)
 }
 
 func TestConnectionSnapshotDerivesEverythingFromOneGraphRead(t *testing.T) {

@@ -26,6 +26,7 @@ const (
 // 通す。登録の猶予とセッションの期限は同じ時計で進める。
 type browserEntranceServer struct {
 	server    *echo.Echo
+	sessions  *session.Manager
 	bootstrap string
 	now       time.Time
 }
@@ -53,7 +54,8 @@ func newBrowserEntranceServer(t *testing.T) *browserEntranceServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.Now = clock
+	manager.SetClock(clock)
+	entrance.sessions = manager
 	entrance.bootstrap = bootstrap
 	entrance.server = echo.New()
 	entrance.server.Use((Security{

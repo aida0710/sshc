@@ -79,6 +79,22 @@ func (h SyncHandlers) restore() {
 	syncrestore.FromVault(h.Service, h.Vault, h.ObjectStoreHTTP)
 }
 
+// readWithoutVaultUse は、同期の画面が自動で読むもの（状態、次の送信の内容、履歴の一覧）を、
+// Vault の使用に数えずに読む。画面はこれらを開いたときと定期的に読むので、数えると、画面を
+// 開いておくだけで自動ロックが来なくなる。
+//
+// Unattended はプロセス全体に効き、包んだあいだはほかの要求による使用も数えない。そのため、
+// 包むのは通信を含まない手元の読み取りだけにする。ただし次の送信の内容は、ほかの送受信が
+// 終わるまで同期の処理の順番を待つことがあり、そのあいだも数えない。数え漏れは Vault が早めに
+// ロックされる側に倒れ、自動ロックが遅れることは無い。
+func (h SyncHandlers) readWithoutVaultUse(read func()) {
+	if h.Vault == nil {
+		read()
+		return
+	}
+	h.Vault.Unattended(read)
+}
+
 func snapshotSummaryResponse(summary remotesync.SnapshotSummary) api.SnapshotSummary {
 	return api.SnapshotSummary{
 		CreatedAt: summary.CreatedAt, FileCount: summary.FileCount,

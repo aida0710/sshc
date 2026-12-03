@@ -36,7 +36,7 @@ func newTestManager(t *testing.T) (*Manager, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.Now = func() time.Time { return testEpoch }
+	manager.SetClock(func() time.Time { return testEpoch })
 	credentials, _, err := manager.BootstrapForSession(bootstrap, "")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestActionTokenIsSingleUseAndBoundToKindTargetAndEvidence(t *testing.T) {
 func TestActionTokenExpiresAndIsScopedToOneSession(t *testing.T) {
 	manager, sessionID := newTestManager(t)
 	now := testEpoch
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	request := ActionRequest{Kind: ActionReachability, Target: "bastion", Evidence: "digest"}
 
 	token, err := manager.IssueAction(sessionID, request)
@@ -132,7 +132,7 @@ func TestExpiredSessionCannotIssueOrConsumeActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	issuer, err := manager.IssueExpiring(Expiry{Lifetime: time.Minute})
 	if err != nil {
 		t.Fatal(err)
@@ -231,7 +231,7 @@ func TestActionTokenCapRefusesInsteadOfEvictingAConfirmation(t *testing.T) {
 func TestExpiredActionTokensReleaseCapacity(t *testing.T) {
 	manager, sessionID := newTestManager(t)
 	now := testEpoch
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	request := ActionRequest{Kind: ActionKnownHostsScan, Target: "bastion", Evidence: "digest"}
 
 	for index := 0; index < MaxActionTokensPerSession; index++ {

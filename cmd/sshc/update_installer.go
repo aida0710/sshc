@@ -170,7 +170,11 @@ func (installer updateInstaller) runInstallerScript(ctx context.Context, script 
 	}
 	shell, arguments := "sh", []string{temporaryPath}
 	if script.name == "install.ps1" {
-		shell = "powershell.exe"
+		powerShell, err := installerPowerShellPath()
+		if err != nil {
+			return err
+		}
+		shell = powerShell
 		arguments = []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", temporaryPath}
 	}
 	if err := installer.commands.Run(ctx, installationProcess{

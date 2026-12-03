@@ -21,9 +21,11 @@ import (
 	sftpcore "sshc/internal/sftp"
 )
 
+// reportSkippedEntries は、計画から外した entry を1行ずつ書く。get のパスは SFTP サーバーが決めた名前を
+// 含むので、転送の行と同じく、ターミナルの制御文字として解釈されない形にして書く。
 func reportSkippedEntries(plan sftpCLIPlan, stderr io.Writer) {
 	for _, skipped := range plan.SkippedPaths {
-		fmt.Fprintf(stderr, "skip %s: %s\n", skipped.Path, skipped.Reason)
+		fmt.Fprintf(stderr, "skip %s: %s\n", safeTerminalCell(skipped.Path), skipped.Reason)
 	}
 }
 
@@ -67,7 +69,7 @@ func executeSFTPGet(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 	}
 	files := transferableSFTPFiles(plan.Files, called.SkipExisting)
 	for _, file := range files {
-		fmt.Fprintf(stderr, "get  %s:%s -> %s\n", plan.Alias, file.Source, file.Destination)
+		fmt.Fprintf(stderr, "get  %s:%s -> %s\n", safeTerminalCell(plan.Alias), safeTerminalCell(file.Source), safeTerminalCell(file.Destination))
 	}
 	if !called.JSON {
 		batch.progress = newSFTPCLIProgressDisplay(engine, stderr, len(files))
@@ -90,7 +92,7 @@ func executeSFTPPut(ctx context.Context, engine *engineAPI, plan sftpCLIPlan, ca
 	}
 	files := transferableSFTPFiles(plan.Files, called.SkipExisting)
 	for _, file := range files {
-		fmt.Fprintf(stderr, "put  %s -> %s:%s\n", file.Source, plan.Alias, file.Destination)
+		fmt.Fprintf(stderr, "put  %s -> %s:%s\n", safeTerminalCell(file.Source), safeTerminalCell(plan.Alias), safeTerminalCell(file.Destination))
 	}
 	batch.overwrite = called.Overwrite
 	return runSFTPFileWorkers(ctx, files, called.Jobs, func(workerContext context.Context, file sftpCLIFile) error {

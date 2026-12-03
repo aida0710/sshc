@@ -18,11 +18,17 @@ import (
 // ロック中、未保存、解釈できない向きのときは何もしない。呼び出し側は、同期の状態の Locked や
 // Configured でユーザーに伝える。明示的に構成し直した設定は上書きしない。objectStoreHTTP が
 // nil なら既定の HTTP client を使う（テストはここへ bucket の代わりを渡す）。
+//
+// 設定の読み取りは Vault の使用に数えない。これは同期の要求のたびに走る準備で、ユーザーが
+// シークレットを使ったことではないからだ。数えると、同期先を保存していないマシンでは、
+// 同期の画面や Home を開いておくだけで自動ロックが来なくなる。
 func FromVault(service *remotesync.Service, vault *secret.Service, objectStoreHTTP *http.Client) {
 	if service == nil || vault == nil || !vault.Unlocked() || service.Configured() {
 		return
 	}
-	settings, err := vault.SyncSettings()
+	var settings secret.SyncSettings
+	var err error
+	vault.Unattended(func() { settings, err = vault.SyncSettings() })
 	if err != nil || settings.Bucket == "" {
 		return
 	}

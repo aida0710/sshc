@@ -22,6 +22,10 @@ Linuxでは、同じマシンの別のOSユーザーも、`sshc`コマンドが�
 
 WindowsのOpenSSHのssh-agent（`\\.\pipe\openssh-ssh-agent`）は、そのnamed pipeを作ったのがLocalSystem、Administrators、自分のユーザーのどれかのときだけ使います。ssh-agentサービスが止まっているあいだに同じマシンの別のユーザーが同じ名前のpipeを作っても、SSH Keysの画面からssh-agentへ登録する秘密鍵も、公開鍵認証の要求も、そこへは送りません。
 
+macOSとLinuxのssh-agent（`SSH_AUTH_SOCK`のソケット）は、そのソケットを待ち受けているのが自分のユーザーかrootのときだけ使います。終わった`ssh -A`のセッションのソケットと同じパスに、同じマシンの別のユーザーがソケットを作り直しても、SSH Keysの画面からssh-agentへ登録する秘密鍵も、公開鍵認証の要求も、そこへは送りません。
+
+`IdentityAgent none`の接続先では、OpenSSHと同じく、公開鍵認証にもssh-agent転送にもssh-agentを使いません。`IdentityAgent`にソケットのパスを書いた接続先では、そのssh-agentを使います。
+
 ### 保護されないもの
 
 同じOSユーザーとして動くプロセスは、そのユーザーのSSHファイルやブラウザのデータへアクセスできる前提で扱っています。sshcは、同じ権限で動く悪意のあるプロセスからこれらを隔離しません。
@@ -98,9 +102,13 @@ sshcで変更を保存すると、変更前のファイルをバックアップ�
 
 保存先は`UserKnownHostsFile`の最初のファイルです。sshcが保存するのは`~/.ssh`の中のファイルだけで、`/dev/null`と`none`の場合は保存しません。
 
+`HashKnownHosts yes`の接続先では、OpenSSHと同じく、ホスト名をハッシュにして保存します。
+
 `UserKnownHostsFile`が`~/.ssh`の外のファイルを指し、`StrictHostKeyChecking`が`no`または`accept-new`の場合は、鍵を登録していないホストに接続できません。登録済みのホストには接続できます。鍵を登録するには、`UserKnownHostsFile`に`~/.ssh`の中のファイルを指定するか、`ssh`で一度接続してください。確認が表示される接続では、保存せずに接続し、次の接続でも確認が表示されます。
 
 `KnownHostsCommand`は実行しないため、これを設定した接続先では、`StrictHostKeyChecking`が`no`や`accept-new`でも確認が表示されます。
+
+`RevokedHostKeys`のファイルにある鍵は、OpenSSHと同じく、known_hostsに登録してあっても受け入れません。読めるのは、公開鍵を1行に1つ並べたファイルと、`ssh-keygen -k`で作ったKRLです。ファイルが無い場合や読めない場合は接続しません。
 
 `~/.ssh/known_hosts`などの保存先がシンボリックリンクの場合、sshcはリンク先に書き込まないため、新しいホストには接続できません。登録済みのホストには接続できます。新しいホストの鍵は、`ssh`で一度接続すると登録できます。`~/.ssh`そのものがシンボリックリンクの場合は、リンク先のフォルダに保存されます。
 
@@ -111,6 +119,8 @@ Known Hostsで表示・削除できるのは、`~/.ssh/known_hosts`のエント�
 ## ProxyCommand
 
 SSH設定に`ProxyCommand`がある場合、sshcは接続時にそのコマンドをローカルで実行します。SSH設定と`Include`先は、実行可能な設定として扱ってください。内容を確認し、信頼できるファイルだけを使用してください。
+
+macOSとLinuxでは、OpenSSHと同じく、`~/.ssh/config`と`Include`先のうち、持ち主が自分のユーザーでもrootでもないファイルや、グループかほかのユーザーが書き込めるファイルは読みません。SSH Configの画面に読めないファイルとして表示されるので、`chmod go-w <ファイル>`で権限を直してください。
 
 ## Sync
 

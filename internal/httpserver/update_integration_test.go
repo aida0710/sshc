@@ -230,7 +230,7 @@ func TestWebUpdateRejectsExpiredAndOtherSessionConfirmations(t *testing.T) {
 		t.Run(boundary, func(t *testing.T) {
 			harness := newWebUpdateHarness(t)
 			moment := time.Now()
-			harness.sessions.Now = func() time.Time { return moment }
+			harness.sessions.SetClock(func() time.Time { return moment })
 			preview := harness.preview(t)
 			credentials := harness.credentials
 			token := preview.ActionToken

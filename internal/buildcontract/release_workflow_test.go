@@ -65,6 +65,44 @@ func TestReleaseWorkflowRequiresAValidatedTagForAutomaticAndManualRuns(t *testin
 	}
 }
 
+// mainのRelease workflowを手動で動かして既存のタグを作り直すとき、タグの木にある検査の
+// スクリプトを動かすと、検査される側のタグが「mainの祖先か」「同じSHAのCIが成功したか」の
+// 中身を決められる。verify-sourceが動かすスクリプトは、workflow自身のコミット
+// （github.workflow_sha）を取り出した場所のものに限る。
+func TestReleaseSourceGateRunsOnlyTheWorkflowsOwnScripts(t *testing.T) {
+	document, _ := readReleaseWorkflow(t)
+	verify, present := document.Jobs["verify-source"]
+	if !present {
+		t.Fatal("the release has no verify-source job")
+	}
+	gate := ""
+	for _, step := range verify.Steps {
+		if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["ref"] == "${{ github.workflow_sha }}" {
+			gate, _ = step.With["path"].(string)
+		}
+	}
+	if gate == "" {
+		t.Fatal("verify-source does not check out the workflow's own commit into a path of its own")
+	}
+
+	scriptCall := regexp.MustCompile(`(?m)(?:^|[\s;&|(])((?:[\w.-]+/)*scripts/[\w./-]+)`)
+	runsGate := false
+	for _, step := range verify.Steps {
+		for _, call := range scriptCall.FindAllStringSubmatch(step.Run, -1) {
+			script := call[1]
+			if !strings.HasPrefix(script, gate+"/") {
+				t.Errorf("verify-source step %q runs %s from the tag it is verifying", step.Name, script)
+			}
+			if script == gate+"/scripts/ci/verify-release-source.sh" {
+				runsGate = true
+			}
+		}
+	}
+	if !runsGate {
+		t.Error("verify-source does not run verify-release-source.sh from the workflow's own commit")
+	}
+}
+
 func TestReleaseWorkflowSerializesEveryVersionAndNeverPromotesBackwards(t *testing.T) {
 	_, source := readReleaseWorkflow(t)
 	for _, required := range []string{

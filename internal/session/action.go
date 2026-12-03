@@ -94,8 +94,8 @@ type actionRecord struct {
 }
 
 func (m *Manager) clock() time.Time {
-	if m.Now != nil {
-		return m.Now()
+	if m.now != nil {
+		return m.now()
 	}
 	return time.Now()
 }

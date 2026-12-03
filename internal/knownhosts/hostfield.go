@@ -1,6 +1,12 @@
 package knownhosts
 
-import "strconv"
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha1"
+	"encoding/base64"
+	"strconv"
+)
 
 // DefaultPort は、known_hosts がホスト名だけで書く SSH のポートである。
 const DefaultPort = 22
@@ -25,4 +31,20 @@ func ParsePort(port string) int {
 		return DefaultPort
 	}
 	return parsed
+}
+
+// hashSaltSize は、ハッシュにしたホストの欄の salt の長さである。OpenSSH の host_hash と同じく、
+// HMAC-SHA1 の出力と同じ 20 バイトにする。
+const hashSaltSize = sha1.Size
+
+// hashHostField は、HostField の値を、OpenSSH の HashKnownHosts と同じ |1|base64(salt)|base64(HMAC-SHA1(salt, field))
+// の形にする。salt は書くたびに新しく作るので、同じホストでも毎回違う欄になる。照合は MatchesHost が同じ計算で行う。
+func hashHostField(field string) (string, error) {
+	salt := make([]byte, hashSaltSize)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	mac := hmac.New(sha1.New, salt)
+	mac.Write([]byte(field))
+	return "|1|" + base64.StdEncoding.EncodeToString(salt) + "|" + base64.StdEncoding.EncodeToString(mac.Sum(nil)), nil
 }

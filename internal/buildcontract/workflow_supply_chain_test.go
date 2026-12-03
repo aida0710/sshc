@@ -143,7 +143,8 @@ type workflowPermissionContract struct {
 	// workflow は、workflow 全体の権限である。すべての job が引き継ぐ。
 	workflow map[string]string
 	// writers は、書き込み権限を持ってよい job と、その job の権限である。
-	// ここに無い job は、書き込み権限を持てない。
+	// ここに無い job は、書き込み権限を持てない。ここにある job の checkout は、token を
+	// .git/config に残さない。残すと、envで渡していない手順まで、その token で書き込める。
 	writers map[string]map[string]string
 }
 
@@ -160,6 +161,11 @@ func validateWorkflowPermissions(document workflowDocument, contract workflowPer
 		}
 		if want := contract.writers[id]; !maps.Equal(job.Permissions, want) {
 			problems = append(problems, fmt.Sprintf("jobs.%s permissions = %v, want %v", id, job.Permissions, want))
+		}
+		for stepIndex, step := range job.Steps {
+			if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["persist-credentials"] != false {
+				problems = append(problems, fmt.Sprintf("jobs.%s step %d leaves its write token in .git/config for every later step", id, stepIndex))
+			}
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(document.Jobs)) {

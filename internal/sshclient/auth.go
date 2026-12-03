@@ -62,6 +62,9 @@ type Auth struct {
 	TOTP func(target Target, question string) (string, bool)
 	// Agent は ssh-agent の宛先と開き方である。nil か宛先が空なら agent は使わない。
 	Agent AgentConnector
+	// AgentAt は、設定の IdentityAgent が名指した宛先の agent を返す。nil なら、名指した agent は
+	// 使えず、その接続では agent を使わない。
+	AgentAt func(address string) AgentConnector
 	// ReadFile は鍵ファイルを読む。テストがフィクスチャを渡すためにある。
 	// nil なら os.ReadFile。
 	ReadFile func(path string) ([]byte, error)
@@ -439,7 +442,7 @@ func isPasswordQuestion(question string) bool {
 // 始める前にすべての鍵を復号すると、公開鍵認証を提示すらしないサーバーに対して
 // パスフレーズを尋ねることになる。
 func (a Auth) publicKey(target Target, prompt Prompter) (ssh.AuthMethod, bool) {
-	if len(target.Identities) == 0 && (target.IdentitiesOnly || !a.agentConfigured()) {
+	if len(target.Identities) == 0 && (target.IdentitiesOnly || a.agentFor(target) == nil) {
 		// 鍵がひとつも無い。OpenSSH の既定の探索順（~/.ssh/id_ed25519 など）は
 		// 持たない。バージョンとビルドで変わる表であり、internal/effective が
 		// IdentityFile の既定を持たないのと同じ理由である。
@@ -475,15 +478,19 @@ func (a Auth) Signers(target Target, prompt Prompter) ([]ssh.Signer, error) {
 	}
 
 	// IdentitiesOnly yes は、設定に書かれた鍵だけを使うという指定である。
-	if !target.IdentitiesOnly && a.agentConfigured() {
-		agentSigners, err := a.agentSigners()
+	connector := a.agentFor(target)
+	switch {
+	case connector != nil && !target.IdentitiesOnly:
+		agentSigners, err := a.agentSigners(connector)
 		if err != nil {
 			a.trace.say(connectionlog.Detailed, "ssh-agentの鍵は使えません：%v", err)
 			failures = append(failures, "agent: "+err.Error())
 		}
 		signers = append(signers, agentSigners...)
-	} else if target.IdentitiesOnly && a.agentConfigured() {
+	case connector != nil:
 		a.trace.say(connectionlog.Detailed, "IdentitiesOnly yesのためssh-agentの鍵は使いません。")
+	case target.IdentityAgent.Disabled:
+		a.trace.say(connectionlog.Detailed, "IdentityAgentの指定によりssh-agentは使いません。")
 	}
 
 	if len(signers) == 0 {
@@ -555,14 +562,29 @@ func (a Auth) signerFor(path string, prompt Prompter) (ssh.Signer, string, error
 	return nil, "", keys.ErrWrongPassphrase
 }
 
-// agentConfigured は、agent の宛先があるかを報告する。届くかどうかは開くまで分からず、
-// 開けなければ公開鍵認証の失敗として扱って次の方式へ進む。
-func (a Auth) agentConfigured() bool {
-	return a.Agent != nil && a.Agent.Address() != ""
+// agentFor は、この接続の公開鍵認証と agent 転送に使う agent を返す。nil なら agent を使わない。
+//
+// 設定の IdentityAgent が名指した agent を、既定の agent より先に選ぶ。名指した agent を開けない
+// ときに既定の agent へ替えることはしない。届くかどうかは開くまで分からず、開けなければ公開鍵認証の
+// 失敗として扱って次の方式へ進む。
+func (a Auth) agentFor(target Target) AgentConnector {
+	identityAgent := target.IdentityAgent
+	switch {
+	case identityAgent.Disabled:
+		return nil
+	case identityAgent.Address != "" && a.AgentAt == nil:
+		return nil
+	case identityAgent.Address != "":
+		return a.AgentAt(identityAgent.Address)
+	case a.Agent == nil || a.Agent.Address() == "":
+		return nil
+	default:
+		return a.Agent
+	}
 }
 
-func (a Auth) agentSigners() ([]ssh.Signer, error) {
-	conn, err := a.Agent.Connect(context.Background())
+func (a Auth) agentSigners(connector AgentConnector) ([]ssh.Signer, error) {
+	conn, err := connector.Connect(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -575,7 +597,7 @@ func (a Auth) agentSigners() ([]ssh.Signer, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.trace.say(connectionlog.Detailed, "ssh-agentの鍵：%d件（%s）", len(signers), a.Agent.Address())
+	a.trace.say(connectionlog.Detailed, "ssh-agentの鍵：%d件（%s）", len(signers), connector.Address())
 	for _, signer := range signers {
 		a.trace.say(connectionlog.Full, "ssh-agentの鍵：%s", describeKey(signer.PublicKey()))
 	}

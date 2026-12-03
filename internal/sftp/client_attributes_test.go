@@ -8,12 +8,14 @@ import (
 )
 
 func TestAttributeReaderPreservesFragmentedFramesAndLeavesFileDataUnchanged(t *testing.T) {
-	packet := []byte{103, 0, 0, 0, 1, 'x', 'y'}
+	responses := newResponseShapeCheck()
+	responses.observeRequest(requestFrame(sftpReadPacket, 1, sftpString("h"), make([]byte, 8), binary.BigEndian.AppendUint32(nil, 2)))
+	packet := responsePacket(sftpDataPacket, 1, sftpString("xy"))
 	frame := new(bytes.Buffer)
 	_ = binary.Write(frame, binary.BigEndian, uint32(len(packet)))
 	frame.Write(packet)
 	original := append([]byte(nil), frame.Bytes()...)
-	reader := &attributeReader{source: frame}
+	reader := &attributeReader{source: frame, responses: responses}
 	var actual bytes.Buffer
 	buffer := make([]byte, 1)
 	for {

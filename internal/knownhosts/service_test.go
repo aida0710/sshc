@@ -402,3 +402,24 @@ func TestHostFieldBracketsOnlyNonDefaultPorts(t *testing.T) {
 		t.Errorf("port 2222 = %q", got)
 	}
 }
+
+// 名前をハッシュにして書く鍵も、同じホストの同じ鍵を二度書かない。ペインを並べて開くと、未知のホストを
+// 受け入れた接続どうしが同時に書く。ハッシュは書くたびに salt が違うので、行の一致では重複を見分けられない。
+func TestRememberWritesAHashedHostOnce(t *testing.T) {
+	service := newTestService(t, "", &recordingCollector{})
+	candidate := knownhosts.Candidate{Host: "pelican", Port: 22, KeyType: fixtureKeyType, Key: fixtureKey, HashHost: true}
+
+	for range 2 {
+		if err := service.Remember(service.Path(), candidate); err != nil {
+			t.Fatalf("Remember = %v", err)
+		}
+	}
+	contents, err := os.ReadFile(service.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := knownhosts.ParseFile(contents).Lines
+	if len(lines) != 1 || lines[0].Entry == nil || !lines[0].Entry.Hashed || !lines[0].Entry.MatchesHost("pelican") {
+		t.Fatalf("known_hosts = %q, want one hashed line for pelican", contents)
+	}
+}

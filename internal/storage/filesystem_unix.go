@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sshc/internal/platform/nofollow"
 	"strings"
+	"syscall"
 
 	"golang.org/x/sys/unix"
 )
@@ -26,6 +27,28 @@ const (
 
 func openRegularNoFollow(path string) (*os.File, error) {
 	return nofollow.OpenRegular(path)
+}
+
+// verifyOwnedFile は、開いたファイルを、ほかのユーザーが書き換えられないかで確かめる。
+func verifyOwnedFile(file *os.File) error {
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	status, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !isOwnedFile(int(status.Uid), info.Mode(), os.Getuid()) {
+		return ErrBadOwnerOrPermissions
+	}
+	return nil
+}
+
+// isOwnedFile は、持ち主が owner で権限が mode のファイルを、currentUser の設定として読んでよいかを答える。
+//
+// OpenSSH の readconf.c（SSHCONF_CHECKPERM）と同じく、持ち主がこのユーザーか root で、グループと
+// ほかのユーザーが書けないことを求める。書ける人は ProxyCommand を足して、このユーザーとして
+// コマンドを実行できるからである。読めることは問わない。
+func isOwnedFile(owner int, mode fs.FileMode, currentUser int) bool {
+	return (owner == currentUser || owner == 0) && mode.Perm()&0o022 == 0
 }
 
 func openDirectoryNoFollow(path string) (*os.File, error) {

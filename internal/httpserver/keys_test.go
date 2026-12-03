@@ -289,7 +289,7 @@ func TestRevealIsRefusedWhenTheConfirmationHasExpired(t *testing.T) {
 	// 進められるのは session manager の時計だけであり、何も sleep しない。
 	// そのためテストは高速かつ決定的なままである。
 	moment := time.Now()
-	manager.Now = func() time.Time { return moment }
+	manager.SetClock(func() time.Time { return moment })
 	token := issueToken(t, engine, credentials, session.ActionRevealPrivateKey, "key-one")
 	moment = moment.Add(session.ActionTokenTTL + time.Second)
 

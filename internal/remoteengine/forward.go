@@ -39,12 +39,6 @@ const slowForwardedAnswerLimit = 3 * time.Minute
 // ErrRequestTooLarge は、取り次ぐ要求の本文が maxForwardedBody を超えたことを表す。
 var ErrRequestTooLarge = errors.New("the request body is too large to forward")
 
-// forwardedResponseHeaders は、接続先の答えのうち、ブラウザへそのまま渡すヘッダーである。cookie
-// （接続先の認証情報）やセキュリティのヘッダー（このマシンのエンジンが付ける）は渡さない。
-// Set-Cookie や Clear-Site-Data を渡すと、接続先がこのマシンの画面のセッションを上書き
-// したり消したりできる。Content-Type は、このマシンが1つに決めて書く（copyAnswerHeaders）。
-var forwardedResponseHeaders = []string{"Cache-Control"}
-
 // unknownContentType は、接続先の答えの種類が1つに決まらないとき（無い、2つ以上ある、読めない）に書く種類である。
 // 種類の無い答えには、このマシンの Go の server が本文から判定した text/html などを付ける
 // （X-Content-Type-Options: nosniff はブラウザへの指示で、server の判定は止めない）。種類が2つあると、
@@ -332,18 +326,16 @@ func authorizeRemoteRequest(request *http.Request, session *remoteSession) {
 	request.Header.Set("Origin", session.origin())
 }
 
+// copyResponse は、接続先の答えをブラウザへ渡す。ヘッダーは、種類（contentTypeOf で1つに決めたもの）の
+// ほかは渡さない。cookie（接続先の認証情報）を渡すと、Set-Cookie や Clear-Site-Data で、接続先がこのマシンの
+// 画面のセッションを上書きしたり消したりできる。Cache-Control とセキュリティのヘッダーは、このマシンの
+// エンジンが書いたもの（API の答えはすべて no-store）を保つ。接続先の Cache-Control を渡すと、接続先が
+// 答えをブラウザに残させ、作り直したあとも同じ URL で前の答えが返る。
 func copyResponse(w http.ResponseWriter, response *http.Response) {
 	defer func() { _ = response.Body.Close() }()
-	copyAnswerHeaders(w.Header(), response.Header, forwardedResponseHeaders)
+	w.Header().Set("Content-Type", contentTypeOf(response.Header))
 	w.WriteHeader(response.StatusCode)
 	_, _ = io.Copy(w, response.Body)
-}
-
-// copyAnswerHeaders は、接続先の答えのヘッダーのうち allowed に挙げたものを destination へ写し、
-// 種類は contentTypeOf で1つに決めて書く。
-func copyAnswerHeaders(destination, source http.Header, allowed []string) {
-	copyAllowedHeaders(destination, source, allowed)
-	destination.Set("Content-Type", contentTypeOf(source))
 }
 
 // contentTypeOf は、接続先の答えの種類を、ブラウザへ書く1つの値にして返す。種類がちょうど1つ、読める形で
@@ -382,13 +374,13 @@ func copyAllowedHeaders(destination, source http.Header, allowed []string) {
 }
 
 // keepStreamHeaders は、接続先の WebSocket の答えのヘッダーを、ブラウザへ渡してよいもの
-// だけにする。API の取り次ぎと同じく、接続先の cookie などはこのマシンの画面へ渡さない。
+// だけにする。断りの答えは、API の取り次ぎ（copyResponse）と同じく種類だけを渡す。
 func keepStreamHeaders(response *http.Response) error {
 	kept := http.Header{}
 	if response.StatusCode == http.StatusSwitchingProtocols {
 		copyAllowedHeaders(kept, response.Header, forwardedUpgradeHeaders)
 	} else {
-		copyAnswerHeaders(kept, response.Header, forwardedResponseHeaders)
+		kept.Set("Content-Type", contentTypeOf(response.Header))
 	}
 	response.Header = kept
 	return nil

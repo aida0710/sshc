@@ -47,7 +47,10 @@ func pushResultResponse(result remotesync.PushResult) api.PushResult {
 
 func (h SyncHandlers) PushDraft(c *echo.Context) error {
 	h.restore()
-	draft, err := h.Service.PushDraft()
+	// 下書きは手元のファイルだけから作り、通信を含まない（ほかの送受信の終わりを待つことはある）。
+	var draft remotesync.PushDraft
+	var err error
+	h.readWithoutVaultUse(func() { draft, err = h.Service.PushDraft() })
 	if err != nil {
 		return syncProblem(c, err)
 	}

@@ -31,7 +31,8 @@ const forwardedMediaRoute = enginesPrefix + "/:alias/sftp/media/:ticket"
 // forwardedRoutes は、リモートセッションを選んでいる間、画面が実行先のものとして出す操作である。
 // 画面はまるごと実行先のものになる（設定、キー設定、スニペット、同期、更新も）。ここに無い操作は取り次がない。
 // 画面のログイン（session）と、リモートセッションの一覧（engines）は、どれを選んでいてもこのマシンのものなので、
-// 足さない（TestWhatStaysThisMachinesIsNeverForwarded）。
+// 足さない（TestWhatStaysThisMachinesIsNeverForwarded）。取り次がない操作は、acceptance の
+// thisMachineOnlyOperations に理由を書く。どちらにも無い操作があると、acceptance の検査が落ちる。
 //
 // 短い JSON を送って JSON で答える操作は、そのまま足す（remoteengine.ForwardAPI の本文の上限に収まるもの）。
 // すぐには答えない操作には slow を、ファイルの中身を運ぶ操作には file を付ける。
@@ -207,6 +208,7 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodPost, path: "/sync/history/diff", slow: true},
 	{method: http.MethodPut, path: "/sync/key"},
 	{method: http.MethodPut, path: "/sync/auto"},
+	{method: http.MethodPut, path: "/sync/direction"},
 	{method: http.MethodPost, path: "/sync/now", slow: true},
 	{method: http.MethodPost, path: "/sync/pull", slow: true},
 	// sshc のバージョンと更新。公開されたリリースを確かめる操作は slow にする。更新の終わりに実行先の

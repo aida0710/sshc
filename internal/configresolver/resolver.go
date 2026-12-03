@@ -25,8 +25,11 @@ type workspaceLoader struct {
 	fileSystem storage.FileSystem
 }
 
+// ReadFile は、ほかのユーザーが書き換えられる設定のファイルを読まない（storage.ErrBadOwnerOrPermissions）。
+// OpenSSH も ~/.ssh/config と Include で読むファイルを同じ条件で断る。読めないファイルは
+// グラフの診断（include_unreadable）になり、その中身は接続に使われない。
 func (l workspaceLoader) ReadFile(path string) ([]byte, error) {
-	return l.fileSystem.ReadFile(path)
+	return l.fileSystem.ReadOwnedFile(path)
 }
 
 func (l workspaceLoader) Glob(pattern string) ([]string, error) {

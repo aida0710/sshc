@@ -146,6 +146,12 @@ func createPrivateTempRelative(parent windows.Handle, directory, prefix string) 
 	return nil, fmt.Errorf("create private Windows temp: collision limit exceeded")
 }
 
+// verifyOwnedFile は、Windows では何も確かめない。
+//
+// Windows の権限は ACL で表し、mode のビットは読み取り専用かどうかしか表さない。OpenSSH for
+// Windows の確かめ方（持ち主と、ACL で書き込みを許す相手）はまだ移していない。
+func verifyOwnedFile(*os.File) error { return nil }
+
 func openRegularNoFollow(path string) (*os.File, error) {
 	absolutePath, err := cleanAbsoluteDOSPath(path)
 	if err != nil {

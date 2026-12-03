@@ -55,7 +55,7 @@ func remoteEngineRefusal(alias string, refusal engineProblem) string {
 		case "host_key_changed":
 			return fmt.Sprintf("the host key of %s does not match the one in known_hosts; find out why it changed before you connect, and fix known_hosts in Known Hosts", alias)
 		case "host_key_revoked":
-			return fmt.Sprintf("the host key of %s is marked revoked in known_hosts; sshc does not connect to it", alias)
+			return fmt.Sprintf("the host key of %s is revoked (marked @revoked in known_hosts or listed in RevokedHostKeys); sshc does not connect to it", alias)
 		}
 		return fmt.Sprintf("could not connect to %s; run sshc ssh %s to see why", alias, alias)
 	case "remote_engine_not_installed":

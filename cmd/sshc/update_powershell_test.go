@@ -69,7 +69,7 @@ func TestPowerShellUpdatePinsTheScriptAndReleaseAndDelegatesEngineRestart(t *tes
 			var temporaryPath string
 			commands := fakeInstallationCommands{
 				run: func(_ context.Context, process installationProcess) error {
-					if process.name != "powershell.exe" || len(process.args) != 5 || !reflect.DeepEqual(process.args[:4], []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File"}) {
+					if !strings.EqualFold(filepath.Base(process.name), "powershell.exe") || len(process.args) != 5 || !reflect.DeepEqual(process.args[:4], []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File"}) {
 						t.Fatalf("process=%+v", process)
 					}
 					temporaryPath = process.args[4]

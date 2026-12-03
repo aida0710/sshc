@@ -27,6 +27,8 @@ type Candidate struct {
 	Key         string
 	Fingerprint string
 	Verified    bool
+	// HashHost は、known_hosts へ書くときにホストの欄をハッシュにするか（HashKnownHosts）である。
+	HashHost bool
 }
 
 // Scanner はホスト鍵の候補を取得する。

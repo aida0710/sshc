@@ -274,7 +274,7 @@ func TestExpiringSessionStopsAuthenticatingAtItsDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 
 	credentials, err := manager.IssueExpiring(Expiry{Lifetime: 10 * time.Minute})
 	if err != nil {
@@ -341,7 +341,7 @@ func TestASessionInUseOutlivesItsIdleTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	credentials, err := manager.IssueExpiring(Expiry{Lifetime: time.Hour, IdleTimeout: 10 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
@@ -367,7 +367,7 @@ func TestARequestInFlightKeepsItsSessionUntilItEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	credentials, err := manager.IssueExpiring(Expiry{Lifetime: time.Hour, IdleTimeout: 10 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +397,7 @@ func TestASessionInUseStillEndsAtItsLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	credentials, err := manager.IssueExpiring(Expiry{Lifetime: time.Hour, IdleTimeout: 10 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
@@ -420,7 +420,7 @@ func TestIssueExpiringPrunesExpiredCommandSessionsWithoutRemovingBrowserSessions
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 
 	if _, err := manager.IssueExpiring(Expiry{Lifetime: time.Minute}); err != nil {
 		t.Fatal(err)
@@ -452,7 +452,7 @@ func TestCommandSessionDoesNotConsumeBrowserBootstrap(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := testEpoch
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	if _, err := manager.IssueExpiring(Expiry{Lifetime: time.Minute}); err != nil {
 		t.Fatalf("IssueExpiring = %v", err)
 	}
@@ -467,7 +467,7 @@ func TestCommandSessionDoesNotConsumeBrowserBootstrap(t *testing.T) {
 
 	// The command session's short deadline is its own; the browser session
 	// keeps the browser lifetime.
-	manager.Now = func() time.Time { return now.Add(BrowserSessionIdleTimeout - time.Minute) }
+	now = now.Add(BrowserSessionIdleTimeout - time.Minute)
 	if !acceptsRequest(manager, browser.SessionID) {
 		t.Fatal("browser session expired with the command session")
 	}
@@ -512,7 +512,7 @@ func TestABrowserSessionExpiresWhenIdleAndAfterItsLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	browser, _, err := manager.BootstrapForSession(bootstrap, "")
 	if err != nil {
 		t.Fatal(err)
@@ -594,4 +594,58 @@ func acceptsRequest(manager *Manager, sessionID string) bool {
 		endRequest()
 	}
 	return ok
+}
+
+// `sshc open --no-browser` が出した URL を開かずに置くと、スクロールバックやログ、画面の共有を
+// あとから見た人が、その URL で入れてしまう。期限を過ぎた bootstrap ではセッションを受け取れない。
+func TestABootstrapLeftUnusedPastItsLifetimeOpensNoSession(t *testing.T) {
+	manager, _, err := NewManager(&countingReader{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := testEpoch
+	manager.SetClock(func() time.Time { return now })
+	printed, err := manager.Reissue()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(BootstrapLifetime)
+	if _, _, err := manager.BootstrapForSession(printed, ""); !errors.Is(err, ErrBootstrapExpired) {
+		t.Fatalf("a bootstrap left unused for its whole lifetime = %v, want it expired", err)
+	}
+}
+
+func TestABootstrapOpenedWithinItsLifetimeOpensASession(t *testing.T) {
+	manager, _, err := NewManager(&countingReader{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := testEpoch
+	manager.SetClock(func() time.Time { return now })
+	printed, err := manager.Reissue()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now = now.Add(BootstrapLifetime - time.Second)
+	if _, _, err := manager.BootstrapForSession(printed, ""); err != nil {
+		t.Fatalf("a bootstrap opened just before its lifetime ended = %v", err)
+	}
+}
+
+// 起動時の bootstrap（ブラウザ登録の無いマシンで sshc エンジンが開く URL、Android の WebView に渡す URL）も
+// 同じ期限で切れる。
+func TestTheBootstrapIssuedAtStartupAlsoExpires(t *testing.T) {
+	manager, startup, err := NewManager(&countingReader{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := testEpoch
+	manager.SetClock(func() time.Time { return now })
+
+	now = now.Add(BootstrapLifetime)
+	if _, _, err := manager.BootstrapForSession(startup, ""); !errors.Is(err, ErrBootstrapExpired) {
+		t.Fatalf("the startup bootstrap left unused for its whole lifetime = %v, want it expired", err)
+	}
 }

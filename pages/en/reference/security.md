@@ -13,6 +13,10 @@ On Linux, other OS users on the same machine can read the one-time registration 
 
 On Windows, sshc uses the OpenSSH agent pipe (`\\.\pipe\openssh-ssh-agent`) only when it was created by LocalSystem, Administrators or the current user, so another user who creates a pipe with that name while the ssh-agent service is stopped receives neither keys added from the SSH Keys screen nor authentication requests.
 
+On macOS and Linux, sshc uses the ssh-agent socket named by `SSH_AUTH_SOCK` only when the process listening on it runs as the current user or root, so another user on the same machine who recreates the socket of a finished `ssh -A` session at the same path receives neither keys added from the SSH Keys screen nor authentication requests.
+
+As in OpenSSH, hosts configured with `IdentityAgent none` use no ssh-agent for public key authentication or agent forwarding, and hosts that name a socket with `IdentityAgent` use that ssh-agent.
+
 A process running as the same OS user is assumed to have access to that user's SSH files already.
 
 ## Remote sshc engines
@@ -73,7 +77,7 @@ Host keys are checked against every file in `UserKnownHostsFile` and `GlobalKnow
 - `UserKnownHostsFile`: `~/.ssh/known_hosts` and `~/.ssh/known_hosts2`
 - `GlobalKnownHostsFile`: `/etc/ssh/ssh_known_hosts` and `/etc/ssh/ssh_known_hosts2` on macOS and Linux, `%ProgramData%\ssh\ssh_known_hosts` and `%ProgramData%\ssh\ssh_known_hosts2` on Windows
 
-In an interactive terminal an unknown host key is saved after you confirm it; hosts configured with `StrictHostKeyChecking no` or `accept-new` save it without confirmation, as OpenSSH does, and hosts configured with `yes` (or `true`) do not save it and do not connect. The key is saved to the first `UserKnownHostsFile`. sshc saves only to files inside `~/.ssh`, and does not save the key when that file is `/dev/null` or `none`. sshc does not run `KnownHostsCommand`, so hosts that set it are asked about even with `StrictHostKeyChecking no` or `accept-new`.
+In an interactive terminal an unknown host key is saved after you confirm it; hosts configured with `StrictHostKeyChecking no` or `accept-new` save it without confirmation, as OpenSSH does, and hosts configured with `yes` (or `true`) do not save it and do not connect. The key is saved to the first `UserKnownHostsFile`. sshc saves only to files inside `~/.ssh`, and does not save the key when that file is `/dev/null` or `none`. For hosts configured with `HashKnownHosts yes`, the host name is saved hashed, as OpenSSH does. sshc does not run `KnownHostsCommand`, so hosts that set it are asked about even with `StrictHostKeyChecking no` or `accept-new`. As in OpenSSH, a key listed in the `RevokedHostKeys` file is refused even if known_hosts has it. sshc reads a file with one public key per line and a KRL made with `ssh-keygen -k`, and does not connect when the file is missing or cannot be read.
 
 When `UserKnownHostsFile` names another file outside `~/.ssh` and `StrictHostKeyChecking` is `no` or `accept-new`, sshc does not connect to a host whose key is not saved yet; hosts already saved in that file still connect. To add the key, set `UserKnownHostsFile` to a file inside `~/.ssh`, or connect to the host once with `ssh`. When you are asked to confirm the key, sshc connects without saving it and asks again on the next connection.
 
@@ -86,6 +90,8 @@ The Known Hosts screen lists and deletes only the entries in `~/.ssh/known_hosts
 ## ProxyCommand
 
 When SSH configuration contains `ProxyCommand`, sshc runs that command locally while connecting. Treat the SSH configuration and any included files as executable configuration. Use only files that you have inspected and trust.
+
+On macOS and Linux, as in OpenSSH, sshc does not read `~/.ssh/config` or an included file that is owned by someone other than you or root, or that the group or other users can write. The SSH Config screen shows it as a file that cannot be read; fix it with `chmod go-w <file>`.
 
 ## Sync
 

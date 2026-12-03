@@ -77,7 +77,8 @@ func (h SyncHandlers) Bucket(c *echo.Context) error {
 
 func (h SyncHandlers) History(c *echo.Context) error {
 	h.restore()
-	syncKey, ok, err := h.requireSyncKey(c)
+	// 一覧の取得は通信を含むので、使用に数えないのは暗号化キーの読み取りだけにする。
+	syncKey, ok, err := h.requireSyncKeyWithoutVaultUse(c)
 	if !ok {
 		return err
 	}
