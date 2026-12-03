@@ -1,37 +1,66 @@
 package claudecode
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 )
 
 // summaryInputs は、道具の入力のうち、何に対する呼び出しかを1行で言う項目の名前である。先にあるものを使う。
 // 知らない道具は、説明なしで名前だけを出す。
-var summaryInputs = []string{"command", "file_path", "pattern", "query", "url", "description", "skill", "prompt"}
+var summaryInputs = []string{"command", "file_path", "notebook_path", "pattern", "query", "url", "path", "description", "skill", "prompt"}
+
+// contentInputs は、道具が書く中身の項目の名前である（Write の content、NotebookEdit の new_source）。
+var contentInputs = []string{"content", "new_source"}
+
+// mcpToolPrefix は、MCP のサーバーの道具の名前の始まりである（mcp__<サーバー>__<道具>）。
+const mcpToolPrefix = "mcp__"
 
 // describeToolCall は、道具の呼び出しを、画面に出す形にする。結果はまだ無い。
+//
+// 画面の許可のカードは、Summary と Detail だけで何を許可するのかを見せる。呼び出しが何に対して何をするかを
+// 決める入力は、どちらかに全体を入れる。
 func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 	var input map[string]json.RawMessage
 	_ = json.Unmarshal(rawInput, &input)
 	call := ToolCall{Name: boundedRunes(firstLine(name), maximumToolNameRunes), State: ToolPending, DetailKind: DetailPlain}
-	for _, key := range summaryInputs {
-		if value := stringInput(input, key); value != "" {
-			call.Summary = firstLine(value)
-			break
-		}
-	}
+	summarized := firstStringInput(input, summaryInputs)
+	call.Summary = firstLine(summarized)
 	call.Questions = askedQuestions(input)
 	switch {
+	case strings.HasPrefix(name, mcpToolPrefix):
+		// MCP の道具は、入力のどの項目が何をするのかを知らないので、入力をすべて見せる。
+		call.Detail = bounded(indentedJSON(rawInput), maximumToolTextBytes)
+	case call.Summary != strings.TrimSpace(summarized):
+		// Summary の1行に収まらない値（いくつもの行のコマンド、長い場所）は、全体を見せる。書く場所がこの形の
+		// ときは、書く中身や差分より、どこに書くのかを先に見せる。
+		call.Detail = bounded(summarized, maximumToolTextBytes)
 	case hasInput(input, "old_string") && hasInput(input, "new_string"):
 		call.Detail = bounded(replacementDiff(stringInput(input, "old_string"), stringInput(input, "new_string")), maximumToolTextBytes)
 		call.DetailKind = DetailDiff
-	case hasInput(input, "content"):
-		call.Detail = bounded(stringInput(input, "content"), maximumToolTextBytes)
-	case strings.Contains(stringInput(input, "command"), "\n") || len([]rune(stringInput(input, "command"))) > maximumSummaryRunes:
-		// 1行に収まるコマンドは Summary がすべてを言っている。
-		call.Detail = bounded(stringInput(input, "command"), maximumToolTextBytes)
+	default:
+		call.Detail = bounded(firstStringInput(input, contentInputs), maximumToolTextBytes)
 	}
 	return call
+}
+
+// firstStringInput は、keys のうち、入力に空でない文字として入っている最初の項目の値を返す。無ければ ""。
+func firstStringInput(input map[string]json.RawMessage, keys []string) string {
+	for _, key := range keys {
+		if value := stringInput(input, key); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// indentedJSON は、道具の入力を、項目ごとの行にして返す。Claude Code が書いた項目の順のままにする。
+func indentedJSON(rawInput json.RawMessage) string {
+	var indented bytes.Buffer
+	if json.Indent(&indented, rawInput, "", "  ") != nil {
+		return ""
+	}
+	return indented.String()
 }
 
 func hasInput(input map[string]json.RawMessage, key string) bool {
