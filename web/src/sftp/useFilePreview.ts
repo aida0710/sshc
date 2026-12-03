@@ -3,7 +3,7 @@ import { failureCode } from "../api/client";
 import type { MessageKey } from "../i18n/messages";
 import type { SftpApi } from "./api";
 import { useEngineApis } from "../shell/engineApis";
-import { blobDataURL } from "./blobDataURL";
+import { blobDataURL } from "../ui/blobDataURL";
 import { playableMediaKind, type PlayableMediaKind } from "./playableMedia";
 
 export type FilePreviewState =

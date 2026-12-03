@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
-import type { ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
+import type { ConversationImage, ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
+import { ConversationImages } from "./ConversationImages";
 
 const outputBlock = "max-h-56 overflow-auto rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
 
@@ -22,10 +23,10 @@ function ToolDetail({ call }: { call: ConversationToolCall }) {
 }
 
 // ToolCallCard は、道具の呼び出し1回である。開くと、入力と結果が出る。
-function ToolCallCard({ call }: { call: ConversationToolCall }) {
+function ToolCallCard({ call, images }: { call: ConversationToolCall; images: readonly ConversationImage[] }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
-  const openable = call.detail !== "" || call.output !== "";
+  const openable = call.detail !== "" || call.output !== "" || images.length > 0;
   const outcome = call.state === "errored" ? t("conversation.toolErrored") : call.state === "pending" ? t("conversation.toolPending") : "";
   return (
     <div className="rounded-inset border border-line bg-card">
@@ -40,6 +41,8 @@ function ToolCallCard({ call }: { call: ConversationToolCall }) {
         <div className="space-y-2 border-t border-line p-2">
           <ToolDetail call={call} />
           {call.output === "" ? null : <pre className={outputBlock}>{call.output}</pre>}
+          {/* 結果の画像は、呼び出しを開いたときにだけ取りに行く。 */}
+          <ConversationImages images={images} />
         </div>
       ) : null}
     </div>
@@ -50,7 +53,7 @@ function ToolCallCard({ call }: { call: ConversationToolCall }) {
 export function ToolCallGroup({ calls, grouped }: { calls: IdentifiedToolCall[]; grouped: boolean }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
-  const cards = calls.map(({ id, call }) => <ToolCallCard key={id} call={call} />);
+  const cards = calls.map(({ id, call, images }) => <ToolCallCard key={id} call={call} images={images} />);
   if (!grouped) return <>{cards}</>;
   const errored = calls.filter(({ call }) => call.state === "errored").length;
   const pending = calls.some(({ call }) => call.state === "pending");

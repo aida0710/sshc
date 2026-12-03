@@ -2063,6 +2063,29 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  # 会話の項目に付いた画像1枚。会話の答えが渡した ID で取りに来る。
+  /api/v1/terminal/sessions/{id}/conversation/images/{image}:
+    get:
+      operationId: terminalSessionConversationImage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - name: image
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[0-9]{1,18}(-[0-9]{1,4}){1,2}$" }
+      responses:
+        "200":
+          description: The image itself
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   # The directory a program in a local shell is working in, so a relative path
   # it printed can be read. Only a Linux pseudo-terminal can answer.
   /api/v1/terminal/sessions/{id}/directory:
@@ -5879,6 +5902,18 @@ components:
         # text は発言。prompt はユーザーの、reply は Claude のもの。reply は Markdown で書かれている。
         text: { type: string, maxLength: 70000 }
         tool: { $ref: "#/components/schemas/TerminalConversationToolCall" }
+        # images は、発言に付けた画像と、道具の結果に入っていた画像。中身は conversation/images/{image} で取る。
+        images:
+          type: array
+          maxItems: 16
+          items: { $ref: "#/components/schemas/TerminalConversationImage" }
+    TerminalConversationImage:
+      type: object
+      additionalProperties: false
+      required: [id, mediaType]
+      properties:
+        id: { type: string, pattern: "^[0-9]{1,18}(-[0-9]{1,4}){1,2}$" }
+        mediaType: { type: string, enum: ["image/png", "image/jpeg", "image/gif", "image/webp"] }
     TerminalConversationToolCall:
       type: object
       additionalProperties: false

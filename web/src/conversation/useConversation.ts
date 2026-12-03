@@ -11,6 +11,8 @@ export type ConversationSource = {
   // terminalSessionConversation は、セッションの前面の Claude Code の会話を返す。revision の会話のままなら
   // unchanged で答える。before を渡すと、その位置より前の部分を返す。会話を読めないセッションでは null。
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<Conversation | null>;
+  // terminalSessionConversationImage は、会話の項目に付いた画像1枚を返す。
+  terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
 };
 
 // ReadConversation は、読んだ会話と、それより前を読み足す操作である。

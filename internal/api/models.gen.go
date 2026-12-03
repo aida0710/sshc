@@ -485,6 +485,30 @@ func (e TerminalConversationEntryKind) Valid() bool {
 	}
 }
 
+// Defines values for TerminalConversationImageMediaType.
+const (
+	Imagegif  TerminalConversationImageMediaType = "image/gif"
+	Imagejpeg TerminalConversationImageMediaType = "image/jpeg"
+	Imagepng  TerminalConversationImageMediaType = "image/png"
+	Imagewebp TerminalConversationImageMediaType = "image/webp"
+)
+
+// Valid indicates whether the value is a known member of the TerminalConversationImageMediaType enum.
+func (e TerminalConversationImageMediaType) Valid() bool {
+	switch e {
+	case Imagegif:
+		return true
+	case Imagejpeg:
+		return true
+	case Imagepng:
+		return true
+	case Imagewebp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerminalConversationToolCallDetailKind.
 const (
 	Diff  TerminalConversationToolCallDetailKind = "diff"
@@ -2346,14 +2370,24 @@ type TerminalConversation struct {
 
 // TerminalConversationEntry defines model for TerminalConversationEntry.
 type TerminalConversationEntry struct {
-	Id   string                        `json:"id"`
-	Kind TerminalConversationEntryKind `json:"kind"`
-	Text *string                       `json:"text,omitempty"`
-	Tool *TerminalConversationToolCall `json:"tool,omitempty"`
+	Id     string                        `json:"id"`
+	Images *[]TerminalConversationImage  `json:"images,omitempty"`
+	Kind   TerminalConversationEntryKind `json:"kind"`
+	Text   *string                       `json:"text,omitempty"`
+	Tool   *TerminalConversationToolCall `json:"tool,omitempty"`
 }
 
 // TerminalConversationEntryKind defines model for TerminalConversationEntry.Kind.
 type TerminalConversationEntryKind string
+
+// TerminalConversationImage defines model for TerminalConversationImage.
+type TerminalConversationImage struct {
+	Id        string                             `json:"id"`
+	MediaType TerminalConversationImageMediaType `json:"mediaType"`
+}
+
+// TerminalConversationImageMediaType defines model for TerminalConversationImage.MediaType.
+type TerminalConversationImageMediaType string
 
 // TerminalConversationQuestion defines model for TerminalConversationQuestion.
 type TerminalConversationQuestion struct {

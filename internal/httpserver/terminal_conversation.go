@@ -52,6 +52,38 @@ func (h TerminalHandlers) Conversation(c *echo.Context) error {
 	return c.JSONBlob(http.StatusOK, answer)
 }
 
+// ConversationImage は、会話の項目に付いた画像1枚を返す。画像は記録の行の中にあり、大きいので、会話の答えには
+// 入れず、画面が出すときに1枚ずつ取りに来る。ブラウザが指定するのはセッションと、会話の答えが渡した画像の ID
+// だけで、読むのはそのセッションの Claude Code の記録に限る。
+func (h TerminalHandlers) ConversationImage(c *echo.Context) error {
+	id, ok := sessionIDParam(c)
+	if !ok {
+		return problem(c, http.StatusNotFound, "terminal_session_not_found")
+	}
+	session, ok := h.Registry.Lookup(id)
+	if !ok {
+		return problem(c, http.StatusNotFound, "terminal_session_not_found")
+	}
+	transcript, err := h.foregroundTranscript(session.ForegroundProcess())
+	if errors.Is(err, claudecode.ErrNoTranscript) {
+		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
+	}
+	if err != nil {
+		return err
+	}
+	mediaType, contents, err := claudecode.ReadImage(transcript, c.Param("image"))
+	if errors.Is(err, claudecode.ErrNoImage) {
+		return problem(c, http.StatusNotFound, "terminal_conversation_image_not_found")
+	}
+	if errors.Is(err, claudecode.ErrNoTranscript) {
+		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
+	}
+	if err != nil {
+		return err
+	}
+	return c.Blob(http.StatusOK, mediaType, contents)
+}
+
 var errInvalidConversationCursor = errors.New("httpserver: the conversation cursor is not a position")
 
 // readAskedConversation は、画面が聞いた部分の会話を読む。before があれば、その位置より前の部分。無ければ記録の
@@ -116,6 +148,13 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 	entries := make([]api.TerminalConversationEntry, 0, len(conversation.Entries))
 	for _, entry := range conversation.Entries {
 		view := api.TerminalConversationEntry{Id: entry.ID, Kind: api.TerminalConversationEntryKind(entry.Kind)}
+		if len(entry.Images) > 0 {
+			images := make([]api.TerminalConversationImage, 0, len(entry.Images))
+			for _, image := range entry.Images {
+				images = append(images, api.TerminalConversationImage{Id: image.ID, MediaType: api.TerminalConversationImageMediaType(image.MediaType)})
+			}
+			view.Images = &images
+		}
 		if entry.Tool == nil {
 			view.Text = &entry.Text
 		} else {

@@ -107,6 +107,11 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	if len(conversation.Queued) != 1 || conversation.Queued[0] != "テストも足して" {
 		t.Fatalf("queued = %v", conversation.Queued)
 	}
+	image := httptest.NewRecorder()
+	engine.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/api/v1/terminal/sessions/"+session.ID()+"/conversation/images/0-9", nil))
+	if image.Code != http.StatusNotFound {
+		t.Fatalf("an image that is not in the transcript = %d: %s, want 404", image.Code, image.Body)
+	}
 	if status, _ := ask("?before=not-a-position"); status != http.StatusBadRequest {
 		t.Fatalf("a cursor that is not a position = %d, want 400", status)
 	}

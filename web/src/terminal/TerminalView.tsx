@@ -4,6 +4,7 @@ import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } f
 import { useTranslate } from "../i18n/context";
 import { useElementWidth } from "../ui/useElementWidth";
 import type { ConversationHistory } from "../conversation/conversationHistory";
+import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
 import { ConversationPanel } from "../conversation/ConversationPanel";
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
@@ -97,7 +98,7 @@ type TerminalViewProps = {
   onRemoveFromSplit?: () => void;
   // splitRefusal は、このセッションの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
-  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation">;
+  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage">;
   // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
   conversationView?: ConversationView;
   // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
@@ -611,6 +612,7 @@ export function TerminalView({
   );
 
   const conversationPanel = (shown: ConversationHistory) => (
+    <ConversationImageLoaderContext.Provider value={conversation.loadImage}>
     <ConversationPanel
       conversation={shown}
       loadingEarlier={conversation.loadingEarlier}
@@ -622,6 +624,7 @@ export function TerminalView({
       background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
       actions={conversation.actions}
     />
+    </ConversationImageLoaderContext.Provider>
   );
 
   return (
