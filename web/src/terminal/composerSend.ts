@@ -20,10 +20,9 @@ export function pressesEnterOnly(text: string): boolean {
   return text === "";
 }
 
-// bracketedPaste is whether the program in the terminal enabled bracketed
-// paste. It then takes the text as one piece and a line break does not run
-// anything, so lines typed in the box are sent without asking. Control
-// characters are still asked about: one could end the bracketed paste early.
+// bracketedPaste は、ターミナルのプログラムが bracketed paste を有効にしているか。有効なら文は1つの貼り付けとして
+// 届き、改行では何も実行されないので、入力欄で打った改行は尋ねずに送る。制御文字（貼り付けを途中で終わらせうる）と
+// 双方向制御文字（入力欄で見える順と送る順を食い違わせる）は、有効でも尋ねる。
 export function planComposerSend(text: string, { bracketedPaste }: { bracketedPaste: boolean }): ComposerSend {
   if (pressesEnterOnly(text)) return { kind: "enter" };
   const { risks } = inspectTerminalPaste(text);

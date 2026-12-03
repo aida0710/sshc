@@ -3,24 +3,9 @@ import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import type { ConversationImage, ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
 import { ConversationImages } from "./ConversationImages";
+import { ToolCallDetail } from "./ToolCallDetail";
 
 const outputBlock = "max-h-56 overflow-auto rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
-
-function diffLineColor(line: string): string {
-  if (line.startsWith("+")) return "text-live";
-  if (line.startsWith("-")) return "text-danger";
-  return "";
-}
-
-function ToolDetail({ call }: { call: ConversationToolCall }) {
-  if (call.detail === "") return null;
-  if (call.detailKind !== "diff") return <pre className={outputBlock}>{call.detail}</pre>;
-  return (
-    <pre className={outputBlock}>
-      {call.detail.split("\n").map((line, index) => <div key={index} className={diffLineColor(line)}>{line}</div>)}
-    </pre>
-  );
-}
 
 // ToolCallCard は、道具の呼び出し1回である。開くと、入力と結果が出る。
 function ToolCallCard({ call, images }: { call: ConversationToolCall; images: readonly ConversationImage[] }) {
@@ -39,7 +24,7 @@ function ToolCallCard({ call, images }: { call: ConversationToolCall; images: re
       </button>
       {open ? (
         <div className="space-y-2 border-t border-line p-2">
-          <ToolDetail call={call} />
+          {call.detail === "" ? null : <ToolCallDetail detail={call.detail} kind={call.detailKind} className={outputBlock} />}
           {call.output === "" ? null : <pre className={outputBlock}>{call.output}</pre>}
           {/* 結果の画像は、呼び出しを開いたときにだけ取りに行く。 */}
           <ConversationImages images={images} />

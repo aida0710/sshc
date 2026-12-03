@@ -122,7 +122,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     if (element !== null && atEnd.current) element.scrollTop = element.scrollHeight;
   }, [conversation.revision, working, blocked, composerHeight, logHeight]);
 
-  const awaited = blocked ? awaitedToolCall(conversation.entries) : null;
+  const awaited = blocked ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);

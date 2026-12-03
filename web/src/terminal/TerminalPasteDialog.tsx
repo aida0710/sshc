@@ -1,10 +1,17 @@
 import { useId, useRef, useState } from "react";
 import { DisclosureSummary } from "../ui/DisclosureSummary";
 import { useTranslate } from "../i18n/context";
+import type { MessageKey } from "../i18n/messages";
 import { ModalShell } from "../ui/ModalShell";
 import { Button, Notice } from "../ui/surface";
-import { inspectTerminalPaste, removeFinalTerminalLineBreak } from "./pasteGuard";
+import { inspectTerminalPaste, removeFinalTerminalLineBreak, type TerminalPasteRisk } from "./pasteGuard";
 import { ActionArea } from "../ui/ActionArea";
+
+const riskMessageKeys = {
+  "line-break": "terminal.pasteRiskLineBreak",
+  "control-character": "terminal.pasteRiskControl",
+  "bidirectional-control": "terminal.pasteRiskBidirectional",
+} as const satisfies Record<TerminalPasteRisk, MessageKey>;
 
 export function TerminalPasteDialog({
   target,
@@ -39,8 +46,7 @@ export function TerminalPasteDialog({
       </p>
       <Notice live={false}>
         <ul className="list-disc space-y-1 pl-5">
-          {inspection.risks.includes("line-break") ? <li>{t("terminal.pasteRiskLineBreak")}</li> : null}
-          {inspection.risks.includes("control-character") ? <li>{t("terminal.pasteRiskControl")}</li> : null}
+          {inspection.risks.map((risk) => <li key={risk}>{t(riskMessageKeys[risk])}</li>)}
         </ul>
       </Notice>
       <label className="flex flex-col gap-1 text-sm text-ink">
@@ -55,7 +61,8 @@ export function TerminalPasteDialog({
           className="w-full resize-y rounded-md border border-control-line bg-control p-3 font-mono text-xs"
         />
       </label>
-      <details className="overflow-hidden rounded-md border border-control-line bg-control">
+      {/* 双方向制御文字があると、編集欄は送る文字と違う順に描かれる。見える形にした見本を最初から開いておく。 */}
+      <details open={inspection.risks.includes("bidirectional-control")} className="overflow-hidden rounded-md border border-control-line bg-control">
         <DisclosureSummary className="px-3 py-2 text-sm text-ink-muted hover:text-ink sshc-focus-inset">
           <span>{t("terminal.pastePreview")}</span>
         </DisclosureSummary>

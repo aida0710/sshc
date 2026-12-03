@@ -1,6 +1,8 @@
+import { escapeFormatCharacter, hasBidirectionalControl } from "../ui/unicodeFormatCharacters";
+
 const terminalPastePreviewCharacters = 4_096;
 
-export type TerminalPasteRisk = "line-break" | "control-character";
+export type TerminalPasteRisk = "line-break" | "control-character" | "bidirectional-control";
 
 export type TerminalPasteInspection = {
   requiresConfirmation: boolean;
@@ -42,7 +44,7 @@ function escapePreviewCharacter(character: string): string {
     default: {
       const codePoint = character.codePointAt(0) ?? 0;
       if (codePoint < 0x20 || (codePoint >= 0x7f && codePoint <= 0x9f)) return `\\x${codePoint.toString(16).padStart(2, "0")}`;
-      return character;
+      return escapeFormatCharacter(character);
     }
   }
 }
@@ -70,6 +72,7 @@ export function inspectTerminalPaste(
   const risks: TerminalPasteRisk[] = [];
   if (text.includes("\r") || text.includes("\n")) risks.push("line-break");
   if (unsafeControlCharacter.test(text)) risks.push("control-character");
+  if (hasBidirectionalControl(text)) risks.push("bidirectional-control");
   const { preview, truncated } = makePreview(text, previewCharacters);
   return {
     requiresConfirmation: risks.length > 0,

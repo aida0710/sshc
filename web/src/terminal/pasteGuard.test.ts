@@ -54,6 +54,22 @@ describe("terminal paste guard", () => {
     expect(inspectTerminalPaste("café\u00a0ok").requiresConfirmation).toBe(false);
   });
 
+  it("双方向制御文字を含む貼り付けは確認を求め、見本ではその文字を\\u{…}の形で見せる", () => {
+    expect(inspectTerminalPaste("echo mirage \u2067; echo pelican #\u2069")).toMatchObject({
+      requiresConfirmation: true,
+      risks: ["bidirectional-control"],
+      preview: "echo mirage \\u{2067}; echo pelican #\\u{2069}",
+    });
+    expect(inspectTerminalPaste("ls \u202edunlin").risks).toEqual(["bidirectional-control"]);
+  });
+
+  it("幅の無い書式文字は確認を求めないが、見本では見える形にする", () => {
+    expect(inspectTerminalPaste("r100\u200b.log")).toMatchObject({
+      requiresConfirmation: false,
+      preview: "r100\\u{200b}.log",
+    });
+  });
+
   it("makes line endings, tabs, and literal backslashes unambiguous in the preview", () => {
     expect(inspectTerminalPaste("one\\path\t\r\ntwo\rthree").preview).toBe(
       "one\\\\path\\t\\r\\n\ntwo\\rthree",

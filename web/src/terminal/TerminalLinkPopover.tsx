@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslate } from "../i18n/context";
 import { clipboard } from "../ui/clipboard";
-import { isSafeHttpURL, type TerminalLinkMatch } from "./links";
+import { isSafeHttpURL, urlHost, type TerminalLinkMatch } from "./links";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { useToast } from "../ui/useToast";
 
@@ -60,6 +60,7 @@ export function TerminalLinkPopover({
     onClose();
   }
 
+  const host = selection.link.kind === "url" ? urlHost(selection.link.target) : null;
   const actions: { label: string; run: () => void }[] = [
     ...(selection.link.kind === "url" ? [{ label: t("terminal.linkOpenBrowser"), run: openURL }] : []),
     { label: t("terminal.linkCopy"), run: copy },
@@ -73,7 +74,10 @@ export function TerminalLinkPopover({
       style={{ left: Math.min(selection.x, Math.max(8, window.innerWidth - 260)), top: Math.min(selection.y, Math.max(8, window.innerHeight - 220)) }}
       className="fixed z-above-dialog w-64 rounded-md border border-control-line bg-card p-2 shadow-overlay"
     >
-      <p className="truncate px-2 py-1 font-mono text-xs text-ink-muted" title={selection.link.target}>{selection.link.target}</p>
+      {/* 行き先は切り詰めずに折り返し、ホストも別の行に出す。@ の前のユーザー名や長いサブドメインで、開く先のホストが
+          吹き出しの外へ押し出されないようにする。 */}
+      {host === null ? null : <p className="break-all px-2 pt-1 text-sm font-medium text-ink">{host}</p>}
+      <p className="max-h-20 overflow-y-auto break-all px-2 py-1 font-mono text-xs text-ink-muted">{selection.link.target}</p>
       <div className="mt-1 grid gap-1">
         {actions.map((action, index) => (
           <button

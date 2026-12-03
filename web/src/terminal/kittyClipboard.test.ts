@@ -125,3 +125,26 @@ describe("reads through the Kitty clipboard protocol", () => {
     expect(clipboard.takePaste(() => [{ mime: "text/plain", data: "x" }])).toBe(false);
   });
 });
+
+describe("答えに付けるプログラムのid", () => {
+  it("英数字と-_+.だけのidは、答えにそのまま付ける", async () => {
+    const { replies, write } = harness();
+    await write(osc("type=read:id=r1-a_b+c.d", b64("text/plain")));
+
+    expect(replies).toEqual([osc("type=read:status=EPERM:id=r1-a_b+c.d")]);
+  });
+
+  it("空白や記号を含むid、長すぎるidは、答えに付けない", async () => {
+    const { replies, write, state } = harness();
+    state.allowed = false;
+    await write(osc("type=read:id=a b|c", b64("text/plain")));
+    await write(osc("type=write:id=w&1"));
+    await write(osc(`type=read:id=${"r".repeat(257)}`, b64("text/plain")));
+
+    expect(replies).toEqual([
+      osc("type=read:status=EPERM"),
+      osc("type=write:status=EPERM"),
+      osc("type=read:status=EPERM"),
+    ]);
+  });
+});

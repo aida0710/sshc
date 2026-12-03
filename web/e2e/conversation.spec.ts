@@ -61,13 +61,20 @@ async function answerConversation(page: Page, last: object[], more: { queued?: s
 }
 
 // reportAsClaudeCode は、シェルに Claude Code と同じ報告をさせ、そのあと打たれたものを画面に出させる。
-const reportAsClaudeCode = (fields: string) => `PS1=''; clear; printf '\\033]7501;${fields}:app=claude-code\\033\\\\'; cat -v`;
+// shows は、報告のあとに画面へ出す行で、printf の書式として打つ（Claude Code の問いのフッターなど）。
+const reportAsClaudeCode = (fields: string, shows: string) =>
+  `PS1=''; clear; printf '\\033]7501;${fields}:app=claude-code\\033\\\\'; ${shows === "" ? "" : `printf '${shows}\\n'; `}cat -v`;
 
-async function runClaudeCodeStandIn(page: Page, fields: string) {
+// questionFooter は、Claude Code が問い（AskUserQuestion）の選択肢の下に出すフッターである。チャットは、これが
+// 画面にあるあいだだけ答えのキーを送る。区切りの「·」は、シェルへ打つ文字を ASCII に保つため、printf の
+// 8進数（UTF-8 の C2 B7）で書く。
+const questionFooter = "Enter to select \\302\\267 Tab/Arrow keys to navigate \\302\\267 Esc to cancel";
+
+async function runClaudeCodeStandIn(page: Page, fields: string, shows = "") {
   await openLocalShell(page);
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(reportAsClaudeCode(fields));
+  await page.keyboard.type(reportAsClaudeCode(fields, shows));
   await page.keyboard.press("Enter");
 }
 
@@ -341,7 +348,7 @@ test("the view chosen in one terminal is kept for every terminal, and side by si
 test("several questions are answered together from the chat, one key at a time", async ({ page, installation }) => {
   await answerConversation(page, [severalQuestionsCall]);
   await openApplication(page, installation);
-  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question", questionFooter);
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   const send = log.getByRole("button", { name: "Send answers" });

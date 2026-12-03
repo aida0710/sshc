@@ -45,7 +45,7 @@ test("fixes a touch-first PC to the mouse, so drag selection and link clicks wor
   if (row === null) throw new Error("the URL row is not visible");
   await page.mouse.click(row.x + 25, row.y + row.height / 2);
   const actions = page.getByRole("dialog", { name: "Terminal link actions" });
-  await expect(actions.locator("p")).toHaveAttribute("title", url);
+  await expect(actions.getByText(url, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Settings > Terminal shows the same choice and turns detection back on once saved.

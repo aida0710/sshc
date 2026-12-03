@@ -296,7 +296,7 @@ Inside a program that uses the mouse, such as Claude Code, vim or tmux, a drag g
 
 ### Reviewing a paste
 
-A paste containing line breaks, a final Enter, or terminal control characters is not sent immediately. sshc shows the target, logical line count, and a bounded preview with control characters made visible. Edit the text in the review dialog, and the line count and warnings update with it.
+A paste containing line breaks, a final Enter, terminal control characters, or Unicode bidirectional control characters is not sent immediately. sshc shows the target, logical line count, and a bounded preview with control characters made visible. Bidirectional control characters reorder how the text is shown, so the preview starts open and shows them as `\u{2067}`. Edit the text in the review dialog, and the line count and warnings update with it.
 
 You can choose:
 
@@ -356,7 +356,7 @@ On mobile, a text box below the special keys is always shown. Japanese conversio
 | Ctrl+Enter (⌘+Enter on a Mac) on a hardware keyboard, with it off | Sends |
 | The key bar's **Type into the terminal** key | Hides the box to type straight into the terminal. Pressing it again brings the box back |
 
-Text with line breaks is sent as one paste when the program in the terminal uses bracketed paste. Otherwise, and whenever the text has control characters, it opens the same review as a paste and is sent only when you accept it.
+Text with line breaks is sent as one paste when the program in the terminal uses bracketed paste. Otherwise, and whenever the text has control characters or bidirectional control characters, it opens the same review as a paste and is sent only when you accept it.
 
 While the line holding the cursor ends in a question such as `Password:` or `パスワード:`, a password field takes the place of the box. What you type is hidden, is not stored, and is sent with Enter, and what you were writing comes back when the question is over.
 
@@ -365,6 +365,8 @@ While the line holding the cursor ends in a question such as `Password:` or `パ
 ### Opening links
 
 OSC 8 links and detected URLs open in the system browser. Ctrl-click (⌘-click on a Mac) opens one at once, except an OSC 8 link whose text is a different address from where it goes: that opens a menu showing the real destination first.
+
+Text hidden with the conceal attribute (SGR 8) is left out of detected URLs and of the text of OSC 8 links. The menu showing the destination puts the destination's host on a line of its own.
 
 A long URL that wraps at the right edge opens as one URL however many rows it takes, including when a program such as Claude Code breaks it at the edge itself and indents the rest. A URL broken over the rows of a table cell also opens as one URL from any of those rows. On a phone or tablet, a tap on a URL or an OSC 8 link opens a menu showing the destination. An OSC 8 link opens the destination its program named, however many rows its text takes.
 
