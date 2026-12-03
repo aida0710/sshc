@@ -117,8 +117,10 @@ func TestWhatClaudeCodeInsertedItselfIsNotPartOfTheConversation(t *testing.T) {
 		`{"type":"file-history-snapshot"}`,
 		`not json`,
 		userLine(t, "u3", "続けて"),
+		// ユーザーが貼った HTML は、ユーザーの発言である。
+		userLine(t, "u4", "<div>これを直して</div>"),
 	)
-	if len(conversation.Entries) != 1 || conversation.Entries[0].Text != "続けて" {
+	if len(conversation.Entries) != 2 || conversation.Entries[0].Text != "続けて" || conversation.Entries[1].Text != "<div>これを直して</div>" {
 		t.Fatalf("entries = %+v", conversation.Entries)
 	}
 }

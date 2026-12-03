@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -44,7 +45,32 @@ func (h TerminalHandlers) Conversation(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(http.StatusOK, conversationView(conversation))
+	answer, err := boundedConversationAnswer(conversationView(conversation))
+	if err != nil {
+		return err
+	}
+	return c.JSONBlob(http.StatusOK, answer)
+}
+
+// maximumConversationAnswerBytes は、会話の答えの JSON の大きさの上限である。リモートセッションでは、転送を
+// 中継している接続先への取り次ぎが、答えを 1 MiB までしか読まない（remoteengine の maxCalledAnswer）。JSON は
+// 改行や記号を数バイトに書き直すので、元のバイト数ではなく、書き出したあとのバイト数で収める。
+const maximumConversationAnswerBytes = 768 << 10
+
+// boundedConversationAnswer は、会話を JSON にする。maximumConversationAnswerBytes を超えるあいだ、古い半分を
+// 落とす。いちばん新しい項目は、それだけで超えていても返す（項目1つの上限は、書き直しを入れても収まる）。
+func boundedConversationAnswer(conversation api.TerminalConversation) ([]byte, error) {
+	for {
+		encoded, err := json.Marshal(conversation)
+		if err != nil {
+			return nil, err
+		}
+		if len(encoded) <= maximumConversationAnswerBytes || len(conversation.Entries) <= 1 {
+			return encoded, nil
+		}
+		conversation.Entries = conversation.Entries[(len(conversation.Entries)+1)/2:]
+		conversation.Earlier = true
+	}
 }
 
 // foregroundTranscript は、前面のプロセスが Claude Code なら、その会話の記録の場所を返す。

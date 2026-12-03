@@ -50,7 +50,8 @@ test("the Android app's settings speak of the device and offer no port", async (
   await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: "Open Machines", exact: true }).click();
   const machines = page.getByRole("region", { name: "Machines" });
-  await expect(machines.getByText("This device")).toBeVisible();
+  // 一覧のどのマシンもクライアントになり得るので、いま使っているマシンには「使用中」と付く。
+  await expect(machines.getByText("In use", { exact: true })).toBeVisible();
   await expect(machines.getByText("Android", { exact: true })).toBeVisible();
   await expect(machines.getByRole("spinbutton", { name: "Port" })).toHaveCount(0);
   await expect(machines).not.toContainText("54447");
