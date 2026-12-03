@@ -190,6 +190,14 @@ func (f *fakeRemoteEngine) serve(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "<script>steal()</script>")
 	case "/api/v1/sftp/media/an-untyped-page":
 		writeUntypedPage(w, http.StatusNonAuthoritativeInfo)
+	case "/api/v1/answers/overriding-headers":
+		writeHeadersOverridingThisMachines(w.Header())
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"keys":[]}`)
+	case "/api/v1/sftp/media/a-video-overriding-headers":
+		writeHeadersOverridingThisMachines(w.Header())
+		w.Header().Set("Content-Type", "video/mp4")
+		fmt.Fprint(w, "the bytes of a video")
 	case "/api/v1/answers/untyped":
 		writeUntypedPage(w, http.StatusOK)
 	case "/api/v1/answers/json-and-a-page":

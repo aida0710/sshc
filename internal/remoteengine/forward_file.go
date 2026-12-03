@@ -19,12 +19,11 @@ import (
 var forwardedFileRequestHeaders = []string{"Content-Type", "Range", "If-Range"}
 
 // forwardedFileResponseHeaders は、ファイルの中身を運ぶ答えのうち、ブラウザへそのまま渡すヘッダーである。
-// 長さと範囲、保存するときの名前（Content-Disposition）、ETag を足す。接続先の cookie や
-// セキュリティのヘッダーは渡さない。Content-Security-Policy と X-Content-Type-Options は、
-// このマシンのエンジンがどの答えにも付ける（httpserver の Security）。Content-Type は、このマシンが
-// 1つに決めて書く（copyAnswerHeaders）。
+// API の答え（copyResponse）の種類に、長さと範囲、保存するときの名前（Content-Disposition）、ETag を足す。
+// 接続先の cookie、Cache-Control、セキュリティのヘッダーは渡さない（理由は copyResponse）。Content-Type は、
+// このマシンが1つに決めて書く（contentTypeOf）。
 var forwardedFileResponseHeaders = []string{
-	"Cache-Control", "Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "ETag",
+	"Content-Length", "Content-Range", "Accept-Ranges", "Content-Disposition", "ETag",
 }
 
 // forwardedMediaResponseHeaders は、音声と動画の答えのうち、ブラウザへそのまま渡すヘッダーである。
@@ -143,7 +142,8 @@ func (m *Manager) forwardFileOnce(w http.ResponseWriter, r *http.Request, engine
 	if attempt.mediaOnly {
 		return false, handOverMedia(w, response)
 	}
-	copyAnswerHeaders(w.Header(), response.Header, forwardedFileResponseHeaders)
+	copyAllowedHeaders(w.Header(), response.Header, forwardedFileResponseHeaders)
+	w.Header().Set("Content-Type", contentTypeOf(response.Header))
 	w.WriteHeader(response.StatusCode)
 	streamBody(w, response.Body)
 	return false, nil
