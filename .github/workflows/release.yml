@@ -46,6 +46,16 @@ jobs:
         with:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      # 検査のスクリプトは、検査するタグの木ではなく、このworkflow自身のコミットから取り出す。
+      # mainのworkflowを手動で動かして作り直すとき、タグの木のスクリプトを動かすと、検査される
+      # 側のタグが検査の中身を決められる。タグのpushでは、workflow自身がタグのコミットにある。
+      # ルートへのcheckoutは作業フォルダを掃除するので、タグを取り出したあとに置く。
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-gate
+          sparse-checkout: scripts/ci
+          persist-credentials: false
       - name: Require protected main ancestry and successful CI for this SHA
         env:
           GH_TOKEN: ${{ github.token }}
@@ -53,7 +63,7 @@ jobs:
         run: |
           RELEASE_SHA=$(git rev-parse "$RELEASE_TAG^{commit}")
           export RELEASE_SHA
-          scripts/ci/verify-release-source.sh
+          release-gate/scripts/ci/verify-release-source.sh
 
       # 手動復旧ではcheckout先に旧バージョンのscriptが含まれ得るため、公開channelと単調性は
       # 現在のworkflow自身に置く。GitHubのlatest印ではなく公開済みstable tagの最大値を見る。
@@ -360,10 +370,12 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # version-controlled なリリース本文を取得するため checkout する。
+      # version-controlled なリリース本文を取得するため checkout する。書き込みのtokenは、
+      # 使う手順にだけGH_TOKENで渡し、.git/configには残さない。
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.verify-source.outputs.release-sha }}
+          persist-credentials: false
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
@@ -490,6 +502,8 @@ jobs:
             exit 1
           fi
           if [ "$RELEASE_CHANNEL" = stable ] && [ "$PROMOTE_LATEST" = true ]; then
+            # scriptは自分の木の文書を照合するので、タグの木のものを動かす。タグのコミットは、
+            # verify-sourceがworkflow自身の検査でmainの祖先と確かめてある。
             # 手動復旧ではscriptを持たない古いcommitのtagもcheckoutされ得る。照合できない
             # tagをlatestにしないよう、No such fileではなく理由を示して止める。
             if [ ! -x scripts/release/check-pinned-installers.sh ]; then

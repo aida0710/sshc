@@ -38,7 +38,7 @@ Homebrewのformulaは、タグのソースからNode.jsで画面を組み立て�
 
 ## Releaseワークフローはテストを流し直さない
 
-Releaseワークフローの最初の`verify-source` jobは、タグのコミットが`main`の履歴にあり、同じコミットでmain CIが成功したことを確かめてから先へ進みます。`main`へのpushと手動の実行のCIは、3OSのGoのテスト（raceを含む）、Web、deadcodeなどを流します（VPNのイメージの検査だけは、`internal/vpn`のテストに関わる変更のときに流します）。このため、macOS・Linux・Windowsのjobはテストを流し直さず、成果物をビルドして起動し、バージョンと画面が入っていることを確かめます。Windowsのjobは、公開する`install.ps1`での導入も試します。
+Releaseワークフローの最初の`verify-source` jobは、タグのコミットが`main`の履歴にあり、同じコミットでmain CIが成功したことを確かめてから先へ進みます。この検査のスクリプト（`scripts/ci/verify-release-source.sh`）は、タグの木ではなく、動いているワークフロー自身のコミットのものを使います。`main`のワークフローで作り直すときに、検査されるタグが検査の中身を変えられないようにするためです。`main`へのpushと手動の実行のCIは、3OSのGoのテスト（raceを含む）、Web、deadcodeなどを流します（VPNのイメージの検査だけは、`internal/vpn`のテストに関わる変更のときに流します）。このため、macOS・Linux・Windowsのjobはテストを流し直さず、成果物をビルドして起動し、バージョンと画面が入っていることを確かめます。Windowsのjobは、公開する`install.ps1`での導入も試します。
 
 CIのGoのjob（Go checks）は、PRでも`main`へのpushでも、リリースのjobと同じ手順で各OSのCLIを組み立てて確かめます（「Release build」）。FreeBSD・OpenBSDの組み立て、成果物の名前と形式の確認、起動の確認、Windowsのインストーラーの確認を含みます。バージョンには仮の`v0.0.0`を使います。`publish.sh`はmain CIが通ってからタグを付けるので、これらで止まる不具合はタグを付ける前に分かります。
 
