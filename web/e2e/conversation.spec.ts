@@ -1,3 +1,5 @@
+import { copyFile, mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
 import { drawnRowCount, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
@@ -53,6 +55,16 @@ async function runClaudeCodeStandIn(page: Page, fields: string) {
   await page.keyboard.press("Enter");
 }
 
+// showView は、切り替えのボタンを、name の形になるまで押す。
+async function showView(page: Page, name: "Terminal" | "Side by side" | "Chat") {
+  const view = page.getByRole("button", { name: /^Switch view/ });
+  for (let pressed = 0; pressed < 3; pressed += 1) {
+    if ((await view.getAttribute("aria-label"))?.includes(`now: ${name},`)) return;
+    await view.click();
+  }
+  await expect(view).toHaveAccessibleName(new RegExp(`now: ${name},`));
+}
+
 async function capture(page: Page, name: string) {
   const directory = process.env.SSHC_VISUAL_DIR;
   if (directory === undefined) return;
@@ -66,12 +78,14 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await answerConversation(page, []);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=working");
-  const view = page.getByRole("group", { name: "View" });
-  await expect(view).toBeVisible();
+  // 切り替えは、見出しの幅をセッションの名前に残すため、ボタン1つである。押すたびに次の形へ進む。
+  const view = page.getByRole("button", { name: /^Switch view/ });
+  await expect(view).toHaveAccessibleName("Switch view (now: Terminal, next: Side by side)");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   await expect(log).toHaveCount(0);
 
-  await view.getByRole("button", { name: "Side by side" }).click();
+  await view.click();
+  await expect(view).toHaveAccessibleName("Switch view (now: Side by side, next: Chat)");
   await expect(log).toContainText("並び順を決めている場所を確認します。");
   await expect(page.getByRole("region", { name: /^Terminal for / }).locator("[data-terminal-host]")).toBeVisible();
   // Markdown を描く。箇条書きは箇条書きに、コードはコードになる。
@@ -90,7 +104,8 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("push the branch too");
   await changeDisplayLanguage(page, "ja");
   await capture(page, "pc-split-working");
-  await page.getByRole("group", { name: "表示" }).getByRole("button", { name: "チャット" }).click();
+  await page.getByRole("button", { name: /^表示を切り替える/ }).click();
+  await expect(page.getByRole("button", { name: "表示を切り替える（今: チャット、次: ターミナル）" })).toBeVisible();
   await capture(page, "pc-conversation-working");
 });
 
@@ -98,7 +113,7 @@ test("a permission question is answered from the chat, and nothing else is sent 
   await answerConversation(page, [pushCall]);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=blocked:kind=permission");
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Chat" }).click();
+  await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   await expect(log).toContainText("Allow Bash to run?");
   await expect(log).toContainText("git push origin fix/sftp-sort-order");
@@ -110,7 +125,7 @@ test("a permission question is answered from the chat, and nothing else is sent 
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
 
   await log.getByRole("button", { name: "Allow", exact: true }).click();
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Terminal" }).click();
+  await showView(page, "Terminal");
   const terminal = page.getByRole("region", { name: /^Terminal for / });
   await expect(terminal).toContainText("1");
   await expect(terminal).not.toContainText("push the branch too");
@@ -124,20 +139,21 @@ test("on a phone the chat takes the place of the key bar, and a question is answ
   await page.setViewportSize({ width: 412, height: 892 });
   await waitForTerminalLayout(page);
   const rowsInTerminal = await drawnRowCount(page);
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Chat" }).click();
+  await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   await expect(log).toContainText("ローカルの一覧は、どの画面まで直しますか？");
   // チャットはキーバーと入力欄の上に重なる。下のターミナルは行数を保ち、Claude Code は描き直さない。
   expect(await drawnRowCount(page)).toBe(rowsInTerminal);
   // 続けて呼んだ道具は1行にまとまり、開くと呼び出しが出る。
   await expect(log.getByRole("button", { name: "Ran 3 tools (1 failed)" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "View" }).getByRole("button", { name: "Side by side" })).toHaveCount(0);
+  // スマホの幅に2つは並ばないので、切り替えはターミナルとチャットを行き来する。
+  await expect(page.getByRole("button", { name: "Switch view (now: Chat, next: Terminal)" })).toBeVisible();
   await changeDisplayLanguage(page, "ja");
   await capture(page, "phone-conversation-question");
 
   // 2番目の選択肢は、下へ1つ移ってから Enter。
   await page.getByRole("log", { name: "Claude Codeとの会話" }).getByRole("button", { name: /ファイルを選ぶダイアログも/ }).click();
-  await page.getByRole("group", { name: "表示" }).getByRole("button", { name: "ターミナル" }).click();
+  await page.getByRole("button", { name: /^表示を切り替える/ }).click();
   await expect(page.getByRole("region", { name: /のターミナル$/ })).toContainText("^[[B");
 });
 
@@ -147,7 +163,7 @@ test("on a phone a command is picked from the ones offered after a slash, and th
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=working");
   await page.setViewportSize({ width: 412, height: 892 });
-  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Chat" }).click();
+  await showView(page, "Chat");
   await changeDisplayLanguage(page, "ja");
   await expect(page.getByRole("button", { name: "止める" })).toBeVisible();
   await capture(page, "phone-conversation-working");
@@ -156,6 +172,83 @@ test("on a phone a command is picked from the ones offered after a slash, and th
   await expect(commands.getByRole("option")).toHaveCount(7);
   await capture(page, "phone-conversation-commands");
   await commands.getByRole("option", { name: /\/compact/ }).click();
-  await page.getByRole("group", { name: "表示" }).getByRole("button", { name: "ターミナル" }).click();
+  await page.getByRole("button", { name: /^表示を切り替える/ }).click();
   await expect(page.getByRole("region", { name: /のターミナル$/ })).toContainText("/compact");
+});
+
+test("the chat shows the terminal's background image faintly until that is turned off in the settings", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  const backgrounds = join(installation.home, ".ssh", "sshc", "backgrounds");
+  await mkdir(backgrounds, { recursive: true, mode: 0o700 });
+  await copyFile(resolve(process.cwd(), "..", "pages", "public", "images", "sftp-desktop.png"), join(backgrounds, "harbour.png"));
+  // 使っているプリセットのターミナルに、背景の画像を選んだことにする。
+  await page.route("**/api/v1/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    // エンジンは同じページからの要求だけを受け付ける。テストの側から取りに行くので、ブラウザが付ける印を足す。
+    const response = await route.fetch({ headers: { ...route.request().headers(), "sec-fetch-site": "same-origin" } });
+    if (!response.ok()) return route.fulfill({ response });
+    const settings = await response.json() as { presetInUse: string; presets: { id: string; terminal?: { appearance?: object } }[] };
+    const presets = settings.presets.map((preset) => preset.id !== settings.presetInUse ? preset : {
+      ...preset, terminal: { ...preset.terminal, appearance: { ...preset.terminal?.appearance, background: "harbour.png" } },
+    });
+    await route.fulfill({ response, json: { ...settings, presets } });
+  });
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=working");
+  await showView(page, "Chat");
+  const chat = page.locator("[data-conversation-background]");
+  await expect(chat).toBeVisible();
+  await expect(chat).toHaveCSS("background-image", /url\("data:image\/png/);
+  await capture(page, "pc-conversation-background");
+
+  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  const shown = page.getByRole("checkbox", { name: "Show the background image in the Claude Code chat" });
+  await expect(shown).toBeChecked();
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await changeDisplayLanguage(page, "ja");
+    await page.getByRole("checkbox", { name: "Claude Codeのチャットに背景画像を表示する" }).scrollIntoViewIfNeeded();
+    await capture(page, "settings-terminal-conversation");
+    await changeDisplayLanguage(page, "en");
+  }
+  await shown.uncheck();
+  await expect(shown).not.toBeChecked();
+  // 選んだものはこのマシンに残る。開き直しても、チャットは画像を出さない。
+  await page.goto(new URL("/terminal", page.url()).toString());
+  await showView(page, "Chat");
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" })).toBeVisible();
+  await expect(page.locator("[data-conversation-background]")).toHaveCount(0);
+});
+
+test("the conversation runs behind the chat's text box, and its end stops above the box", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  // 画面に収まらない長さの会話。
+  const earlier = [1, 2, 3].flatMap((round) => entries.map((entry) => ({ ...entry, id: `${entry.id}-${round}` })));
+  await answerConversation(page, earlier);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await expect(log).toContainText("直しました。");
+  const boxes = () => page.evaluate(() => {
+    const scroller = document.querySelector('[role="log"]')!.parentElement!;
+    const last = document.querySelector('[role="log"]')!.lastElementChild!;
+    const box = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!.closest(".rounded-composer")!;
+    return { scrollerBottom: scroller.getBoundingClientRect().bottom, lastBottom: last.getBoundingClientRect().bottom, boxTop: box.getBoundingClientRect().top, scrollTop: scroller.scrollTop };
+  });
+  // 会話の区画は入力欄の裏まで続く。終わりまで送ると、最後の発言は入力欄の上で止まる。
+  // Markdown を描き終えるまで、会話の高さは決まらない。
+  await expect.poll(async () => { const now = await boxes(); return Math.round(now.lastBottom - now.boxTop); }).toBeLessThanOrEqual(0);
+  const atEnd = await boxes();
+  expect(atEnd.scrollerBottom).toBeGreaterThan(atEnd.boxTop);
+  // さかのぼると、途中の発言が入力欄の裏に入る。
+  await log.hover();
+  await page.mouse.wheel(0, -260);
+  await expect.poll(async () => (await boxes()).scrollTop).toBeLessThan(atEnd.scrollTop);
+  expect((await boxes()).lastBottom).toBeGreaterThan(atEnd.boxTop);
+  await expect(field).toBeVisible();
+  await changeDisplayLanguage(page, "ja");
+  await capture(page, "phone-conversation-behind-box");
 });

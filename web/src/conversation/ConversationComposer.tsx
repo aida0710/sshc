@@ -111,8 +111,8 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
     : isEffortLevel(effort) ? t("conversation.modelWithEffort", { model: modelName(model), effort: t(effortNames[effort]) }) : modelName(model);
   const modeName = permissionMode === undefined ? undefined : permissionModeNames[permissionMode];
   return (
-    <div className="bg-canvas px-2.5 pb-2.5 pt-1.5">
-      <div className="mx-auto max-w-3xl">
+    <div className="px-2.5 pb-2.5 pt-1.5">
+      <div className="pointer-events-auto mx-auto max-w-3xl">
         {suggestions.length === 0 ? null : (
           <div role="listbox" aria-label={t("conversation.commands")} className="mb-2 overflow-hidden rounded-lg border border-line bg-card shadow-float">
             {suggestions.map((command) => (
@@ -124,7 +124,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             ))}
           </div>
         )}
-        <div className="rounded-composer border border-line bg-card px-2.5 pb-2.5 pt-3">
+        <div className="rounded-composer border border-line bg-card px-2.5 pb-2.5 pt-3 shadow-float">
           <textarea
             ref={field}
             rows={1}

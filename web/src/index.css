@@ -577,6 +577,15 @@
   background-position: center;
   background-repeat: no-repeat;
 }
+/* Claude Code のチャットの後ろに出す、ターミナルの背景の画像。重ねる地は画面の地の色にする。チャットの字と
+   カードは画面のテーマの色なので、ターミナルの配色の地を重ねると、明るいテーマで読めなくなる。 */
+[data-conversation-background] {
+  --conversation-veil-color: color-mix(in srgb, var(--ui-canvas) calc(var(--conversation-veil) * 1%), transparent);
+  background-image: linear-gradient(var(--conversation-veil-color), var(--conversation-veil-color)), var(--ui-term-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
 [data-term-background] .xterm-viewport {
   background-color: transparent !important;
 }

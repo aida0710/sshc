@@ -98,6 +98,25 @@ func TestAScreenPresetIsKeptForAnAddedEngineAndForgottenWhenTheEngineIsRemoved(t
 	}
 }
 
+func TestTheChatShowsTheBackgroundImageUntilItIsTurnedOff(t *testing.T) {
+	store := newStore(t)
+	if shown, err := store.ShowsConversationBackground(); err != nil || !shown {
+		t.Fatalf("before choosing = %v, %v; want shown", shown, err)
+	}
+	if err := store.ShowConversationBackground(false); err != nil {
+		t.Fatal(err)
+	}
+	if shown, err := store.ShowsConversationBackground(); err != nil || shown {
+		t.Fatalf("after turning it off = %v, %v", shown, err)
+	}
+	if err := store.ShowConversationBackground(true); err != nil {
+		t.Fatal(err)
+	}
+	if shown, err := store.ShowsConversationBackground(); err != nil || !shown {
+		t.Fatalf("after turning it back on = %v, %v", shown, err)
+	}
+}
+
 func TestTheSessionIndicatorIsTheFrameUntilAnotherOneIsChosen(t *testing.T) {
 	store := newStore(t)
 	if indicator, err := store.SessionIndicator(); err != nil || indicator != SessionIndicatorFrame {

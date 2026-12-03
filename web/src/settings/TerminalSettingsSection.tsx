@@ -6,7 +6,7 @@ import { PageSection } from "../ui/page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
-import { ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
+import { ConversationBackgroundField, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
@@ -55,6 +55,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
       <div className="min-w-0">
         <TerminalLookFields {...groupProps} />
         <ConversationViewField {...groupProps} />
+        <ConversationBackgroundField />
       </div>
       <TerminalPreview
         palette={draft.palette}

@@ -250,7 +250,7 @@ The VT320 status line (DECSSDT, DECSASD): when a program shows it, it appears as
 
 ## Showing Claude Code as a chat
 
-When Claude Code runs in a terminal, the header gets a view switch. Claude Code keeps running in the terminal, so you can switch at any time.
+When Claude Code runs in a terminal, a button that switches the view appears left of **…** in the header. Each press moves to the next view. Claude Code keeps running in the terminal, so you can switch at any time.
 
 | View | What it shows |
 |---|---|
@@ -258,7 +258,7 @@ When Claude Code runs in a terminal, the header gets a view switch. Claude Code 
 | Side by side | A chat to the right of the terminal (on a computer, when the terminal is at least 900px wide) |
 | Chat | The chat alone |
 
-Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with.
+Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with. When the terminal has a background image, the chat shows it faintly too; "Show the background image in the Claude Code chat" in the same place turns that off.
 
 In the chat you can:
 

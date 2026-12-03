@@ -658,6 +658,7 @@ export const en = {
   "runTarget.indicator.frame": "Frame and tag",
   "runTarget.indicator.label": "Tag",
   "runTarget.indicator.none": "None",
+  "runTarget.indicatorHint": "It changes as soon as you choose, and is not synced to other machines.",
   "runTarget.indicatorFailed": "Could not change what is shown.",
   "runTarget.choose": "Choose the remote session engine (now: {name})",
   "runTarget.heading": "Engines",
@@ -3729,7 +3730,7 @@ export const en = {
   "conversation.log": "Conversation with Claude Code",
   "conversation.empty": "Nothing has been said yet.",
   "conversation.earlierInTerminal": "Earlier messages are in the terminal.",
-  "conversation.viewLabel": "View",
+  "conversation.viewSwitch": "Switch view (now: {current}, next: {next})",
   "conversation.viewTerminal": "Terminal",
   "conversation.viewSplit": "Side by side",
   "conversation.viewConversation": "Chat",
@@ -3774,6 +3775,8 @@ export const en = {
   "conversation.commandContext": "See how much context is used",
   "conversation.commandHelp": "See help",
   "terminal.conversationViewLabel": "Claude Code view",
+  "terminal.conversationBackgroundLabel": "Show the background image in the Claude Code chat",
+  "terminal.conversationBackgroundHint": "When the terminal has a background image, the chat shows it faintly too. It changes as soon as you switch it, and is not synced to other machines.",
   "terminal.conversationViewHint": "How a terminal first shows Claude Code when it runs there. The terminal's header switches it at any time. On a phone, side by side becomes chat.",
 } as const;
 

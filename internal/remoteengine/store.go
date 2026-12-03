@@ -48,6 +48,9 @@ type storeDocument struct {
 	ScreenPresets map[string]string `json:"screenPresets,omitempty"`
 	// SessionIndicator は、リモートセッションを選んでいる間に画面へ出すもの。空は SessionIndicatorFrame。
 	SessionIndicator string `json:"sessionIndicator,omitempty"`
+	// ConversationBackgroundHidden は、Claude Code のチャットにターミナルの背景の画像を出さないと選んだか。
+	// 選んでいなければ出す。
+	ConversationBackgroundHidden bool `json:"conversationBackgroundHidden,omitempty"`
 }
 
 // Store は、実行先に足したエンジンと、接続先の alias ごとに中継が待ち受けたこのマシンの
@@ -194,6 +197,33 @@ func (s *Store) ChooseSessionIndicator(indicator string) error {
 	return s.write(stored)
 }
 
+// ShowsConversationBackground は、このマシンの画面が、Claude Code のチャットにターミナルの背景の画像を出すかを
+// 返す。選んでいなければ出す。
+func (s *Store) ShowsConversationBackground() (bool, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return false, err
+	}
+	return !stored.ConversationBackgroundHidden, nil
+}
+
+// ShowConversationBackground は、Claude Code のチャットにターミナルの背景の画像を出すかを shown にする。
+func (s *Store) ShowConversationBackground(shown bool) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return err
+	}
+	if stored.ConversationBackgroundHidden == !shown {
+		return nil
+	}
+	stored.ConversationBackgroundHidden = !shown
+	return s.write(stored)
+}
+
 // RemoveEngine は、実行先からエンジンを外す。中継のポートは残し、画面が読むプリセットは忘れる。
 func (s *Store) RemoveEngine(alias string) error {
 	s.mutex.Lock()
@@ -249,6 +279,7 @@ func (s *Store) load() (storeDocument, error) {
 		return storeDocument{}, ErrInvalidStore
 	}
 	empty.SessionIndicator = stored.SessionIndicator
+	empty.ConversationBackgroundHidden = stored.ConversationBackgroundHidden
 	return empty, nil
 }
 

@@ -407,6 +407,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversation-background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Chooses whether this machine's screen draws a terminal's background image behind the chat of Claude Code. The choice stays on this machine. */
+        put: operations["chooseConversationBackground"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/screen-preset": {
         parameters: {
             query?: never;
@@ -3948,6 +3965,10 @@ export interface components {
         RemoteEngineList: {
             engines: components["schemas"]["RemoteEngine"][];
             indicator?: components["schemas"]["RemoteSessionIndicator"];
+            conversationBackground?: boolean;
+        };
+        ChooseConversationBackgroundRequest: {
+            shown: boolean;
         };
         AddRemoteEngineRequest: {
             alias: string;
@@ -6602,6 +6623,35 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChooseRemoteSessionIndicatorRequest"];
+            };
+        };
+        responses: {
+            /** @description The engines, with the choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteEngineList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
+    chooseConversationBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseConversationBackgroundRequest"];
             };
         };
         responses: {

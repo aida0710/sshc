@@ -25,6 +25,9 @@ type RemoteEngineDirectory interface {
 	// SessionIndicator は、リモートセッションを選んでいる間に、このマシンの画面へ出すものである。
 	SessionIndicator() (string, error)
 	ChooseSessionIndicator(indicator string) error
+	// ShowsConversationBackground は、このマシンの画面が、Claude Code のチャットにターミナルの背景の画像を出すかである。
+	ShowsConversationBackground() (bool, error)
+	ShowConversationBackground(shown bool) error
 	// Connected は、alias の実行先へ今接続しているかを、接続を始めずに答える。
 	Connected(alias string) bool
 	AddEngine(ctx context.Context, alias string) error
@@ -76,6 +79,7 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	engine.DELETE("/api/v1/engines/:alias", handlers.Remove)
 	engine.PUT("/api/v1/engines/:alias/screen-preset", handlers.ChooseScreenPreset)
 	engine.PUT("/api/v1/remote-session-indicator", handlers.ChooseSessionIndicator)
+	engine.PUT("/api/v1/conversation-background", handlers.ChooseConversationBackground)
 	engine.GET("/api/v1/engines/:alias/status", handlers.Status)
 	engine.POST("/api/v1/engines/:alias/control", handlers.Control)
 	engine.GET("/api/v1/engines/:alias/control/log", handlers.ActionLog)
@@ -141,7 +145,11 @@ func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 		return api.RemoteEngineList{}, err
 	}
 	listedIndicator := api.RemoteSessionIndicator(indicator)
-	return api.RemoteEngineList{Engines: engines, Indicator: &listedIndicator}, nil
+	conversationBackground, err := h.Engines.ShowsConversationBackground()
+	if err != nil {
+		return api.RemoteEngineList{}, err
+	}
+	return api.RemoteEngineList{Engines: engines, Indicator: &listedIndicator, ConversationBackground: &conversationBackground}, nil
 }
 
 // aliasParam は、パスの :alias を、接続先として使ってよい alias として返す。
@@ -203,6 +211,23 @@ func (h RemoteEngineHandlers) ChooseScreenPreset(c *echo.Context) error {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	if err := h.Engines.ChooseScreenPreset(alias, request.PresetId); err != nil {
+		return remoteEngineProblem(c, err)
+	}
+	list, err := h.engineList()
+	if err != nil {
+		return remoteEngineProblem(c, err)
+	}
+	return c.JSON(http.StatusOK, list)
+}
+
+// ChooseConversationBackground は、このマシンの画面が、Claude Code のチャットにターミナルの背景の画像を出すかを選ぶ。
+// 接続先には何も送らない。
+func (h RemoteEngineHandlers) ChooseConversationBackground(c *echo.Context) error {
+	var request api.ChooseConversationBackgroundRequest
+	if err := decodeJSON(c, &request); err != nil {
+		return problem(c, http.StatusBadRequest, "invalid_request")
+	}
+	if err := h.Engines.ShowConversationBackground(request.Shown); err != nil {
 		return remoteEngineProblem(c, err)
 	}
 	list, err := h.engineList()
