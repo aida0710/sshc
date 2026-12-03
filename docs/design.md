@@ -553,6 +553,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
   - HTTPリクエストデコーダー（`FuzzAPIRequestBodies`）
   - リモートスナップショットのリーダー（`FuzzReadSnapshot`）
   - SFTPのサムネイルの読み取りとデコード（`FuzzThumbnailOfAnyBytes`）
+  - SFTPサーバーの応答の読み取り（`FuzzSFTPServerResponses`）。壊れた応答でもsshcエンジンが落ちず、その接続だけをエラーで閉じることを確かめます
   - ターミナルのタイトルと通知を読むOSC解析（`FuzzOSCObserverChunkingIsInvariant`）。SSHサーバーから届く列の区切り方によらず同じタイトルと通知を取り出し、保持する量が上限を超えないことを確かめます
 - seedの多くは手で書いた境界の入力です。Includeパターン展開、`ssh -G`出力パーサー、`known_hosts`リーダーはtestdataの実データもseedに加え、リモートスナップショットのリーダーはテストで組み立てた正しいアーカイブをseedにします。
 - アクセスURLを表示するのは`sshc`と`sshc open`だけで、要求ごとに1つ発行します。`sshc engine`はアクセスURLを表示しません。旧バージョンの`--own-engine`と`-open=false`はどちらも未定義であり、aliasや互換用optionもありません。
