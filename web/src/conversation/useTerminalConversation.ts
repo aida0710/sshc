@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { KeyBarKey } from "../keybar/keySequences";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
-import type { Conversation } from "./conversationBlocks";
+import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
 import { useConversation, type ConversationSource } from "./useConversation";
@@ -10,7 +10,10 @@ import { useConversation, type ConversationSource } from "./useConversation";
 // TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
 export type TerminalConversation = {
   // conversation は、前面の Claude Code の会話である。読めないあいだは null で、チャットは出せない。
-  conversation: Conversation | null;
+  conversation: ConversationHistory | null;
+  // loadingEarlier は、前の部分を読み足している最中かである。
+  loadingEarlier: boolean;
+  loadEarlier: () => void;
   // view は、いま出している形である。会話を読めないあいだは terminal。
   view: ConversationView;
   setView: (view: ConversationView) => void;
@@ -43,7 +46,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
     shown: shown && connected,
   });
   // 切れたセッションの会話は、もう送れないので出さない。
-  const conversation = connected ? read : null;
+  const conversation = connected ? read.history : null;
   // chosen は、このターミナルでユーザーが選んだ形である。選ぶまでは設定の形を使う。
   const [chosen, setChosen] = useState<ConversationView | null>(null);
   const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, splitFits);
@@ -60,7 +63,6 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
       if (opensMenu) setChosen("terminal");
     },
     stop: () => sendKey({ key: "Escape" }),
-    cycleMode: () => sendKey({ key: "Shift+Tab" }),
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
     allow: () => sendInput("1"),
     deny: () => sendKey({ key: "Escape" }),
@@ -71,5 +73,5 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
     },
     showTerminal: () => setChosen("terminal"),
   };
-  return { conversation, view, setView: setChosen, actions };
+  return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, view, setView: setChosen, actions };
 }

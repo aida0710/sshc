@@ -58,7 +58,8 @@ export type TerminalSessionsApi = {
   // terminalSessionConversation は、ローカルシェルの前面の Claude Code とユーザーの会話を返す。エンジンが
   // 読めないとき（Claude Code が動いていない、SSH のセッション、Windows、この操作より古いエンジン）は null。
   // 画面が出している revision を渡すと、変わっていない会話は項目なしで返る。
-  terminalSessionConversation(id: string, revision?: string): Promise<TerminalConversation | null>;
+  // before（前に受け取った cursor）を渡すと、記録の終わりではなく、その位置より前の部分を返す。
+  terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<TerminalConversation | null>;
   // shellProfiles lists the shells this engine can open: a run target's own,
   // not this machine's.
   shellProfiles(): Promise<LocalShellProfileList>;
@@ -183,8 +184,11 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         throw error;
       }
     },
-    async terminalSessionConversation(id, revision) {
-      const query = revision === undefined ? "" : `?revision=${encodeURIComponent(revision)}`;
+    async terminalSessionConversation(id, asked = {}) {
+      const parameters = new URLSearchParams();
+      if (asked.revision !== undefined) parameters.set("revision", asked.revision);
+      if (asked.before !== undefined) parameters.set("before", asked.before);
+      const query = parameters.size === 0 ? "" : `?${parameters.toString()}`;
       try {
         return validateOpenAPISchema<TerminalConversation>("TerminalConversation", await apiClient.read(
           `${base}/sessions/${encodeURIComponent(id)}/conversation${query}`,

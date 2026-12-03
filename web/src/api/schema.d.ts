@@ -3891,9 +3891,8 @@ export interface components {
             revision: string;
             unchanged: boolean;
             earlier: boolean;
-            model?: string;
-            effort?: string;
-            permissionMode?: string;
+            cursor?: string;
+            queued: string[];
             entries: components["schemas"]["TerminalConversationEntry"][];
         };
         TerminalConversationEntry: {
@@ -7470,6 +7469,7 @@ export interface operations {
         parameters: {
             query?: {
                 revision?: string;
+                before?: string;
             };
             header?: never;
             path: {
@@ -7912,6 +7912,7 @@ export interface operations {
         parameters: {
             query?: {
                 revision?: string;
+                before?: string;
             };
             header?: never;
             path: {
@@ -7930,6 +7931,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminalConversation"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

@@ -267,8 +267,8 @@ In the chat you can:
 - Answer a permission question with Allow or Deny
 - Answer a question from Claude Code by pressing one of its options
 - Type `/` and pick a command
-- See the model and effort, and change the effort. To change the model, pick it in the terminal's menu
-- Switch the mode
+- See what waits in the queue
+- Load earlier messages (**Load earlier messages** at the start of the conversation)
 
 On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.
 
@@ -278,7 +278,7 @@ On a phone the key bar is hidden while the chat is shown, and tools run in a row
 - The sshc engine runs on Linux or macOS (only Linux has been verified)
 - Claude Code is not inside tmux
 
-Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine, so read the older part of a long conversation in the terminal.
+Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine.
 
 ## Input and clipboard
 

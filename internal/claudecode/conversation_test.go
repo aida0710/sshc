@@ -187,16 +187,88 @@ func TestProcessThatIsNotTheRecordedClaudeCodeHasNoTranscript(t *testing.T) {
 	}
 }
 
-func TestConversationSaysTheModelEffortAndPermissionModeLastUsed(t *testing.T) {
+func TestQueuedPromptsAreTheOnesSentAndNotYetTaken(t *testing.T) {
+	queued := func(operation string, content string) string {
+		return `{"type":"queue-operation","operation":"` + operation + `","content":` + jsonOf(t, content) + `}`
+	}
 	conversation := readConversation(t,
-		`{"type":"permission-mode","permissionMode":"default"}`,
-		`{"type":"assistant","uuid":"a1","effort":"high","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"one"}]}}`,
-		`{"type":"permission-mode","permissionMode":"acceptEdits"}`,
-		`{"type":"assistant","uuid":"a2","effort":"medium","message":{"model":"claude-fable-5-2","content":[{"type":"text","text":"two"}]}}`,
-		`{"type":"assistant","uuid":"a3","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error"}]}}`,
+		userLine(t, "u1", "直して"),
+		queued("enqueue", "テストも足して"),
+		`{"type":"queue-operation","operation":"dequeue"}`,
+		queued("enqueue", "ドキュメントも"),
+		queued("enqueue", "<task-notification>done</task-notification>"),
+		queued("enqueue", "最後にpushして"),
+		queued("enqueue", "やっぱりこれは無し"),
+		queued("remove", "やっぱりこれは無し"),
 	)
-	if conversation.Model != "claude-fable-5-2" || conversation.Effort != "medium" || conversation.PermissionMode != "acceptEdits" {
-		t.Fatalf("model, effort, mode = %q, %q, %q", conversation.Model, conversation.Effort, conversation.PermissionMode)
+	if got := strings.Join(conversation.Queued, "|"); got != "ドキュメントも|最後にpushして" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
+	// 1度に読む大きさを超える記録。1行は約100 KiB。
+	long := strings.Repeat("あ", 33_000)
+	var lines []string
+	for index := range 60 {
+		lines = append(lines, userLine(t, "u"+strconv.Itoa(index), strconv.Itoa(index)+" "+long))
+	}
+	lines = append(lines, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}}))
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), 4242)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newest, err := claudecode.ReadConversation(path)
+	if err != nil || !newest.Earlier || newest.Start <= 0 {
+		t.Fatalf("newest part = earlier %v, start %d, %v", newest.Earlier, newest.Start, err)
+	}
+	number := func(entry claudecode.Entry) string {
+		text, _, _ := strings.Cut(entry.Text, " ")
+		return text
+	}
+	// 新しい部分と前の部分をつなぐと、欠けも重なりも無く、最初の発言まで届く。
+	seen := []string{}
+	for part, pages := newest, 0; ; pages++ {
+		numbers := []string{}
+		for _, entry := range part.Entries {
+			if entry.Tool == nil {
+				numbers = append(numbers, number(entry))
+			}
+		}
+		seen = append(numbers, seen...)
+		if !part.Earlier {
+			break
+		}
+		if pages > 60 {
+			t.Fatal("reading earlier parts does not reach the start")
+		}
+		if part, err = claudecode.ReadEarlier(path, part.Start); err != nil {
+			t.Fatalf("ReadEarlier() = %v", err)
+		}
+	}
+	want := []string{}
+	for index := range 60 {
+		want = append(want, strconv.Itoa(index))
+	}
+	if strings.Join(seen, ",") != strings.Join(want, ",") {
+		t.Fatalf("prompts read = %v", seen)
+	}
+}
+
+func TestToolCallInAnEarlierPartIsNotShownAsStillRunning(t *testing.T) {
+	call := assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}})
+	result := userLine(t, "u1", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"}})
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, call, result), 4242)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 呼び出しの行のすぐ後ろで切った、前の部分。結果はその後ろにある。
+	earlier, err := claudecode.ReadEarlier(path, int64(len(call)+1))
+	if err != nil || len(earlier.Entries) != 1 {
+		t.Fatalf("earlier part = %+v, %v", earlier.Entries, err)
+	}
+	if state := earlier.Entries[0].Tool.State; state != claudecode.ToolFinished {
+		t.Fatalf("state = %q, want finished", state)
 	}
 }
 

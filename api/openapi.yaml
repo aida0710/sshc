@@ -1625,6 +1625,12 @@ paths:
         schema:
           type: string
           maxLength: 64
+      - name: before
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^[0-9]{1,18}$"
       responses:
         '200':
           description: The conversation of the Claude Code in the foreground of the session
@@ -2068,12 +2074,18 @@ paths:
           in: query
           required: false
           schema: { type: string, maxLength: 64 }
+        # 前に受け取った cursor。付けると、記録の終わりではなく、その位置より前の部分を答える。
+        - name: before
+          in: query
+          required: false
+          schema: { type: string, pattern: "^[0-9]{1,18}$" }
       responses:
         "200":
           description: The conversation of the Claude Code in the foreground of the session
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalConversation" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -5864,7 +5876,7 @@ components:
     TerminalConversation:
       type: object
       additionalProperties: false
-      required: [revision, unchanged, earlier, entries]
+      required: [revision, unchanged, earlier, entries, queued]
       properties:
         # revision は、記録が同じあいだ変わらない。
         revision: { type: string, minLength: 1, maxLength: 64 }
@@ -5872,11 +5884,14 @@ components:
         unchanged: { type: boolean }
         # earlier は、返した項目より前の項目が記録にあるか。
         earlier: { type: boolean }
-        # model、effort、permissionMode は、記録が最後に言った値。Claude Code の言い方のまま
-        # （claude-fable-5-2、medium、acceptEdits）。読んだ範囲に無ければ付けない。
-        model: { type: string, minLength: 1, maxLength: 96 }
-        effort: { type: string, minLength: 1, maxLength: 96 }
-        permissionMode: { type: string, minLength: 1, maxLength: 96 }
+        # cursor は、返した項目より前を読むときに before に渡す値。earlier が true のときに付く。
+        cursor: { type: string, pattern: "^[0-9]{1,18}$" }
+        # queued は、Claude Code が作業しているあいだにユーザーが送り、順番を待っている発言。送った順に並ぶ。
+        # before を付けた要求の答えでは空。
+        queued:
+          type: array
+          maxItems: 32
+          items: { type: string, minLength: 1, maxLength: 5000 }
         entries:
           type: array
           maxItems: 300

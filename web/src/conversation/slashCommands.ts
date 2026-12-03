@@ -11,7 +11,7 @@ export type SlashCommand = {
 
 // slashCommands は、候補に出すコマンドである。Claude Code は使えるコマンドの一覧を外に出さないので、
 // よく使う組み込みのものだけを持つ（2.1.334 で確認）。ここに無いコマンドも、打てば送れる。
-export const slashCommands: readonly SlashCommand[] = [
+const slashCommands: readonly SlashCommand[] = [
   { name: "/clear", description: "conversation.commandClear", opensMenu: false },
   { name: "/compact", description: "conversation.commandCompact", opensMenu: false },
   { name: "/model", description: "conversation.commandModel", opensMenu: true },
@@ -26,7 +26,3 @@ export function matchingSlashCommands(typed: string): readonly SlashCommand[] {
   if (!typed.startsWith("/") || /\s/.test(typed)) return [];
   return slashCommands.filter((command) => command.name.startsWith(typed));
 }
-
-// effortLevels は、/effort に渡せる段階である（claude --effort の選択肢と同じ）。
-export const effortLevels = ["low", "medium", "high", "xhigh", "max"] as const;
-export type EffortLevel = (typeof effortLevels)[number];

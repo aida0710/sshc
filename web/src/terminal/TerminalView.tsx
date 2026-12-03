@@ -4,7 +4,7 @@ import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } f
 import { useTranslate } from "../i18n/context";
 import { useConversationBackground } from "../settings/conversationBackground";
 import { useElementWidth } from "../ui/useElementWidth";
-import type { Conversation } from "../conversation/conversationBlocks";
+import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationPanel } from "../conversation/ConversationPanel";
 import { minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
@@ -606,9 +606,11 @@ export function TerminalView({
     />
   );
 
-  const conversationPanel = (shown: Conversation) => (
+  const conversationPanel = (shown: ConversationHistory) => (
     <ConversationPanel
       conversation={shown}
+      loadingEarlier={conversation.loadingEarlier}
+      onLoadEarlier={conversation.loadEarlier}
       programStatus={session.programStatus}
       mobile={mobile}
       // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。

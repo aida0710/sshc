@@ -1,9 +1,11 @@
-import { Suspense, lazy, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Spinner } from "../ui/Spinner";
+import { Button } from "../ui/surface";
 import { useElementHeight } from "../ui/useElementHeight";
-import { awaitedToolCall, conversationBlocks, type Conversation, type ConversationBlock } from "./conversationBlocks";
+import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
+import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { ToolCallGroup } from "./ToolCalls";
@@ -37,7 +39,6 @@ export type ConversationActions = {
   // sendCommand は、スラッシュコマンドを送る。
   sendCommand: (command: string, options: { opensMenu: boolean }) => void;
   stop: () => void;
-  cycleMode: () => void;
   allow: () => void;
   deny: () => void;
   chooseOption: (index: number) => void;
@@ -63,8 +64,11 @@ function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean 
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, programStatus, mobile, enterSends, background, actions }: {
-  conversation: Conversation;
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, actions }: {
+  conversation: ConversationHistory;
+  // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
+  loadingEarlier: boolean;
+  onLoadEarlier: () => void;
   // programStatus は、Claude Code が報告した今の状態である。
   programStatus: TerminalSession["programStatus"];
   mobile: boolean;
@@ -83,6 +87,22 @@ export function ConversationPanel({ conversation, programStatus, mobile, enterSe
   const log = useRef<HTMLDivElement>(null);
   const logHeight = useElementHeight(log);
   const atEnd = useRef(true);
+  // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
+  const heightBeforeEarlier = useRef<number | null>(null);
+  const firstEntry = conversation.entries[0]?.id;
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element === null || heightBeforeEarlier.current === null) return;
+    element.scrollTop += element.scrollHeight - heightBeforeEarlier.current;
+    heightBeforeEarlier.current = null;
+  }, [firstEntry]);
+
+  function loadEarlier() {
+    // 読み足すのは前を読みたいときなので、終わりを追うのをやめる。
+    atEnd.current = false;
+    heightBeforeEarlier.current = scroller.current?.scrollHeight ?? null;
+    onLoadEarlier();
+  }
   const working = programStatus?.state === "working";
   const blocked = programStatus?.state === "blocked";
 
@@ -90,12 +110,6 @@ export function ConversationPanel({ conversation, programStatus, mobile, enterSe
     const element = scroller.current;
     if (element !== null && atEnd.current) element.scrollTop = element.scrollHeight;
   }, [conversation.revision, working, blocked, composerHeight, logHeight]);
-
-  // Claude Code は、モードを発言のときにだけ記録に書く。ボタンで切り替えたあと、次の発言までは、記録の名前は
-  // 切り替える前のものなので出さない。
-  const lastPrompt = conversation.entries.filter((entry) => entry.kind === "prompt").at(-1)?.id ?? "";
-  const [modeCycledAfter, setModeCycledAfter] = useState<string | null>(null);
-  const knownMode = modeCycledAfter === lastPrompt ? undefined : conversation.permissionMode;
 
   const awaited = blocked ? awaitedToolCall(conversation.entries) : null;
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
@@ -114,7 +128,13 @@ export function ConversationPanel({ conversation, programStatus, mobile, enterSe
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
         }}>
         <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-3xl space-y-3">
-          {conversation.earlier ? <p className="text-center text-xs text-ink-faint">{t("conversation.earlierInTerminal")}</p> : null}
+          {!conversation.earlier ? null : conversation.cursor === undefined
+            ? <p className="text-center text-xs text-ink-faint">{t("conversation.earlierInTerminal")}</p>
+            : (
+              <div className="flex justify-center">
+                <Button small busy={loadingEarlier} busyLabel={t("busy.loading")} onClick={loadEarlier}>{t("conversation.loadEarlier")}</Button>
+              </div>
+            )}
           {blocks.length === 0 ? <p className="text-center text-xs text-ink-faint">{t("conversation.empty")}</p> : null}
           {blocks.map((block) => <Block key={block.id} block={block} grouped={mobile} />)}
           {blocked ? (
@@ -134,6 +154,13 @@ export function ConversationPanel({ conversation, programStatus, mobile, enterSe
               <span>{t("terminal.programStatusWorking")}</span>
             </div>
           ) : null}
+          {conversation.queued.map((prompt, index) => (
+            // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
+            <div key={index} className="flex flex-col items-end gap-0.5">
+              <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-control-line px-3 py-2 text-ui leading-5 text-ink-muted">{prompt}</div>
+              <span className="text-2xs text-ink-faint">{t("conversation.queued")}</span>
+            </div>
+          ))}
         </div>
       </div>
       {/* 入力欄の左右と上の余白は、裏の会話を押せるように、クリックを受けない。 */}
@@ -145,17 +172,10 @@ export function ConversationPanel({ conversation, programStatus, mobile, enterSe
         enterSends={enterSends}
         working={working}
         awaiting={blocked ? (programStatus?.kind === "question" ? "question" : "other") : null}
-        model={conversation.model}
-        effort={conversation.effort}
-        permissionMode={knownMode}
         onChange={actions.setText}
         onSubmit={actions.submit}
         onStop={actions.stop}
         onSendCommand={actions.sendCommand}
-        onCycleMode={() => {
-          setModeCycledAfter(lastPrompt);
-          actions.cycleMode();
-        }}
       />
       </div>
     </div>

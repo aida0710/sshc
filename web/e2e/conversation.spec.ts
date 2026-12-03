@@ -37,11 +37,17 @@ const questionCall = {
   tool: { ...tool("AskUserQuestion", "", { state: "pending" }), question: { text: "ローカルの一覧は、どの画面まで直しますか？", options: ["SFTPのローカル側だけ", "ファイルを選ぶダイアログも", "両方と、アップロードの一覧も"] } },
 };
 
-async function answerConversation(page: Page, last: object[]) {
-  await page.route("**/api/v1/terminal/sessions/*/conversation*", (route) => route.fulfill({ json: {
-    revision: `r${last.length}`, unchanged: false, earlier: false, entries: [...entries, ...last],
-    model: "claude-fable-5-2", effort: "medium", permissionMode: "acceptEdits",
-  } }));
+// answerConversation は、会話の答えを作りものにする。earlier を渡すと、記録にそれより前の部分があることにし、
+// 画面が読み足すと earlier の項目を答える。
+async function answerConversation(page: Page, last: object[], more: { queued?: string[]; earlier?: object[] } = {}) {
+  await page.route("**/api/v1/terminal/sessions/*/conversation*", (route) => {
+    const before = new URL(route.request().url()).searchParams.get("before");
+    if (before !== null) return route.fulfill({ json: { revision: "r", unchanged: false, earlier: false, entries: more.earlier ?? [], queued: [] } });
+    return route.fulfill({ json: {
+      revision: `r${last.length}`, unchanged: false, entries: [...entries, ...last], queued: more.queued ?? [],
+      ...(more.earlier === undefined ? { earlier: false } : { earlier: true, cursor: "4096" }),
+    } });
+  });
 }
 
 // reportAsClaudeCode は、シェルに Claude Code と同じ報告をさせ、そのあと打たれたものを画面に出させる。
@@ -94,7 +100,6 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   // PC では、道具の呼び出しは1件ずつの行で、開くと入力と結果が出る。
   await log.getByRole("button", { name: /Edit/ }).click();
   await expect(log).toContainText("const byKind = kindRank(left) - kindRank(right);");
-  await expect(page.getByRole("button", { name: "Fable 5.2 · Medium" })).toBeVisible();
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
@@ -251,4 +256,29 @@ test("the conversation runs behind the chat's text box, and its end stops above 
   await expect(field).toBeVisible();
   await changeDisplayLanguage(page, "ja");
   await capture(page, "phone-conversation-behind-box");
+});
+
+test("earlier messages are loaded into the chat, and what waits in the queue is shown at its end", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  const before = [
+    { id: "u0", kind: "prompt", text: "まず、いまの並び順のテストを見せて。" },
+    { id: "a0", kind: "reply", text: "並び順のテストは `entryOrder.test.ts` にあります。" },
+  ];
+  await answerConversation(page, [], { earlier: before, queued: ["ローカルの一覧も同じにして"] });
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=working");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  // 順番を待っている発言は、会話の終わりに出る。
+  await expect(log.getByText("ローカルの一覧も同じにして")).toBeVisible();
+  await expect(log.getByText("Queued")).toBeVisible();
+  await capture(page, "phone-conversation-queued");
+
+  await expect(log).not.toContainText("まず、いまの並び順のテストを見せて。");
+  await log.getByRole("button", { name: "Load earlier messages" }).click();
+  await expect(log).toContainText("まず、いまの並び順のテストを見せて。");
+  // 記録の始めまで読むと、読み込むボタンは無くなる。
+  await expect(log.getByRole("button", { name: "Load earlier messages" })).toHaveCount(0);
+  await capture(page, "phone-conversation-earlier");
 });

@@ -1,29 +1,30 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Conversation, ConversationEntry, ConversationToolCall } from "./conversationBlocks";
+import type { ConversationEntry, ConversationToolCall } from "./conversationBlocks";
+import type { ConversationHistory } from "./conversationHistory";
 import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
 
 const call = (name: string, more: Partial<ConversationToolCall> = {}): ConversationToolCall => ({ name, summary: "", detail: "", detailKind: "plain", output: "", state: "finished", ...more });
 
-function conversationOf(entries: ConversationEntry[], more: Partial<Conversation> = {}): Conversation {
-  return { revision: "r1", unchanged: false, earlier: false, entries, ...more };
+function conversationOf(entries: ConversationEntry[], more: Partial<ConversationHistory> = {}): ConversationHistory {
+  return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], ...more };
 }
 
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
-    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(),
-    cycleMode: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(), ...more,
+    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(), ...more,
   };
 }
 
-function renderPanel(conversation: Conversation, { programStatus, mobile = false, given = actions() }: {
+function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions() }: {
   programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question"; message?: string; version: number };
   mobile?: boolean;
   given?: ConversationActions;
 } = {}) {
-  render(<ConversationPanel conversation={conversation} programStatus={programStatus} mobile={mobile} enterSends actions={given} />);
-  return given;
+  const onLoadEarlier = vi.fn();
+  render(<ConversationPanel conversation={conversation} loadingEarlier={false} onLoadEarlier={onLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends actions={given} />);
+  return Object.assign(given, { onLoadEarlier });
 }
 
 describe("ConversationPanel", () => {
@@ -113,15 +114,15 @@ describe("ConversationPanel", () => {
     expect(given.sendCommand).toHaveBeenCalledWith("/compact", expect.objectContaining({ opensMenu: false }));
   });
 
-  it("モデルとeffortを出し、effortを選ぶと /effort を送る", async () => {
-    const given = renderPanel(conversationOf([], { model: "claude-fable-5-2", effort: "medium", permissionMode: "acceptEdits" }));
-    await userEvent.click(screen.getByRole("button", { name: "Fable 5.2 · Medium" }));
-    await userEvent.click(screen.getByRole("menuitemradio", { name: "High" }));
-    expect(given.sendCommand).toHaveBeenCalledWith("/effort high", { opensMenu: false });
-    await userEvent.click(screen.getByRole("button", { name: "Accept edits" }));
-    expect(given.cycleMode).toHaveBeenCalledOnce();
-    // 切り替えたあとのモードは、次の発言まで記録に出ない。古い名前は出さない。
-    expect(screen.queryByRole("button", { name: "Accept edits" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Switch mode" })).toBeInTheDocument();
+  it("前の発言が記録にあれば、読み込むボタンを出す", async () => {
+    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "続きです" }], { earlier: true, cursor: "4096" }));
+    await userEvent.click(screen.getByRole("button", { name: "Load earlier messages" }));
+    expect(given.onLoadEarlier).toHaveBeenCalledOnce();
+  });
+
+  it("順番を待っている発言を、会話の終わりに出す", () => {
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }], { queued: ["テストも足して"] }), { programStatus: { state: "working", version: 1 } });
+    expect(screen.getByText("テストも足して")).toBeInTheDocument();
+    expect(screen.getByText("Queued")).toBeInTheDocument();
   });
 });

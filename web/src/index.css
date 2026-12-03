@@ -1004,6 +1004,12 @@ select:not([multiple]):not([size]) {
   }
 }
 
+/* フォーカスの枠を出さないと決めた所（チャットの入力欄、サイドバーのバージョン。ユーザーの判断、2026-12-03）。
+   下の枠の決まりより詳しい指定なので、こちらが勝つ。ほかの部品には付けない。 */
+[data-focus-ring="none"]:focus-visible {
+  outline: none;
+}
+
 /* Keyboard focus uses the same accent as the current page and selection.
    Terminal and editor surfaces keep their own focus/selection rendering.
    フォーカスの枠はこの1つの形だけにする。layer の外にあるので、要素に付けた focus:outline-none や
