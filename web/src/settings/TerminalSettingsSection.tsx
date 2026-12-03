@@ -6,7 +6,7 @@ import { PageSection } from "../ui/page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
-import { TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
+import { ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
@@ -52,7 +52,10 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   // the board's width, not the screen's: on a PC the navigation and the list of settings pages take 470px.
   const look = (
     <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="min-w-0"><TerminalLookFields {...groupProps} /></div>
+      <div className="min-w-0">
+        <TerminalLookFields {...groupProps} />
+        <ConversationViewField {...groupProps} />
+      </div>
       <TerminalPreview
         palette={draft.palette}
         font={draft.font}

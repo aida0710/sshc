@@ -783,6 +783,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        get: operations["remoteEngineTerminalSessionConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/terminal/sessions/{id}": {
         parameters: {
             query?: never;
@@ -974,6 +991,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["controlTerminalSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["terminalSessionConversation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3837,6 +3870,37 @@ export interface components {
         TerminalDirectory: {
             path: string;
         };
+        TerminalConversation: {
+            revision: string;
+            unchanged: boolean;
+            earlier: boolean;
+            model?: string;
+            effort?: string;
+            permissionMode?: string;
+            entries: components["schemas"]["TerminalConversationEntry"][];
+        };
+        TerminalConversationEntry: {
+            id: string;
+            /** @enum {string} */
+            kind: "prompt" | "reply" | "tool";
+            text?: string;
+            tool?: components["schemas"]["TerminalConversationToolCall"];
+        };
+        TerminalConversationToolCall: {
+            name: string;
+            summary: string;
+            detail: string;
+            /** @enum {string} */
+            detailKind: "plain" | "diff";
+            output: string;
+            /** @enum {string} */
+            state: "pending" | "finished" | "errored";
+            question?: components["schemas"]["TerminalConversationQuestion"];
+        };
+        TerminalConversationQuestion: {
+            text: string;
+            options: string[];
+        };
         TerminalControlResponse: {
             session: components["schemas"]["TerminalSession"];
             /** Format: uint64 */
@@ -4849,6 +4913,8 @@ export interface components {
             webgl?: boolean;
             jisYenBackslash?: boolean;
             composerEnterSends?: boolean;
+            /** @enum {string} */
+            conversationView?: "split" | "conversation";
             ligatures?: boolean;
             statusLine?: boolean;
             commandMarks?: boolean;
@@ -7350,6 +7416,38 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    remoteEngineTerminalSessionConversation: {
+        parameters: {
+            query?: {
+                revision?: string;
+            };
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation of the Claude Code in the foreground of the session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalConversation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
     remoteEngineCloseTerminalSession: {
         parameters: {
             query?: never;
@@ -7754,6 +7852,34 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    terminalSessionConversation: {
+        parameters: {
+            query?: {
+                revision?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation of the Claude Code in the foreground of the session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalConversation"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];

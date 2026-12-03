@@ -464,6 +464,66 @@ func (e TerminalControlResponseState) Valid() bool {
 	}
 }
 
+// Defines values for TerminalConversationEntryKind.
+const (
+	Prompt TerminalConversationEntryKind = "prompt"
+	Reply  TerminalConversationEntryKind = "reply"
+	Tool   TerminalConversationEntryKind = "tool"
+)
+
+// Valid indicates whether the value is a known member of the TerminalConversationEntryKind enum.
+func (e TerminalConversationEntryKind) Valid() bool {
+	switch e {
+	case Prompt:
+		return true
+	case Reply:
+		return true
+	case Tool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TerminalConversationToolCallDetailKind.
+const (
+	Diff  TerminalConversationToolCallDetailKind = "diff"
+	Plain TerminalConversationToolCallDetailKind = "plain"
+)
+
+// Valid indicates whether the value is a known member of the TerminalConversationToolCallDetailKind enum.
+func (e TerminalConversationToolCallDetailKind) Valid() bool {
+	switch e {
+	case Diff:
+		return true
+	case Plain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TerminalConversationToolCallState.
+const (
+	Errored  TerminalConversationToolCallState = "errored"
+	Finished TerminalConversationToolCallState = "finished"
+	Pending  TerminalConversationToolCallState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the TerminalConversationToolCallState enum.
+func (e TerminalConversationToolCallState) Valid() bool {
+	switch e {
+	case Errored:
+		return true
+	case Finished:
+		return true
+	case Pending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerminalDeterminateProgressState.
 const (
 	TerminalDeterminateProgressStateError  TerminalDeterminateProgressState = "error"
@@ -2273,6 +2333,51 @@ type TerminalControlResponse struct {
 
 // TerminalControlResponseState defines model for TerminalControlResponse.State.
 type TerminalControlResponseState string
+
+// TerminalConversation defines model for TerminalConversation.
+type TerminalConversation struct {
+	Earlier        bool                        `json:"earlier"`
+	Effort         *string                     `json:"effort,omitempty"`
+	Entries        []TerminalConversationEntry `json:"entries"`
+	Model          *string                     `json:"model,omitempty"`
+	PermissionMode *string                     `json:"permissionMode,omitempty"`
+	Revision       string                      `json:"revision"`
+	Unchanged      bool                        `json:"unchanged"`
+}
+
+// TerminalConversationEntry defines model for TerminalConversationEntry.
+type TerminalConversationEntry struct {
+	Id   string                        `json:"id"`
+	Kind TerminalConversationEntryKind `json:"kind"`
+	Text *string                       `json:"text,omitempty"`
+	Tool *TerminalConversationToolCall `json:"tool,omitempty"`
+}
+
+// TerminalConversationEntryKind defines model for TerminalConversationEntry.Kind.
+type TerminalConversationEntryKind string
+
+// TerminalConversationQuestion defines model for TerminalConversationQuestion.
+type TerminalConversationQuestion struct {
+	Options []string `json:"options"`
+	Text    string   `json:"text"`
+}
+
+// TerminalConversationToolCall defines model for TerminalConversationToolCall.
+type TerminalConversationToolCall struct {
+	Detail     string                                 `json:"detail"`
+	DetailKind TerminalConversationToolCallDetailKind `json:"detailKind"`
+	Name       string                                 `json:"name"`
+	Output     string                                 `json:"output"`
+	Question   *TerminalConversationQuestion          `json:"question,omitempty"`
+	State      TerminalConversationToolCallState      `json:"state"`
+	Summary    string                                 `json:"summary"`
+}
+
+// TerminalConversationToolCallDetailKind defines model for TerminalConversationToolCall.DetailKind.
+type TerminalConversationToolCallDetailKind string
+
+// TerminalConversationToolCallState defines model for TerminalConversationToolCall.State.
+type TerminalConversationToolCallState string
 
 // TerminalDestination defines model for TerminalDestination.
 type TerminalDestination struct {

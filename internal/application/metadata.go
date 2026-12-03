@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -169,6 +170,9 @@ type EmbeddedTerminal struct {
 	JISYenBackslash bool `json:"jisYenBackslash,omitempty"`
 	// ComposerEnterSendsは、スマホの入力欄でEnterを押すと送る。falseなら改行し、送るのは横のボタンである。
 	ComposerEnterSends bool `json:"composerEnterSends,omitempty"`
+	// ConversationViewは、Claude Codeが動いているターミナルを、初めにどの形で出すか。空ならターミナルだけ、
+	// splitならターミナルの右にチャット、conversationならチャットだけ。
+	ConversationView string `json:"conversationView,omitempty"`
 	// Ligaturesは、ターミナルの文字をフォントの合字（->、!= など）で描く。falseなら1文字ずつ描く。
 	Ligatures bool `json:"ligatures,omitempty"`
 	// StatusLineは、プログラムが出すVT320のステータス行を表示するか。nilなら表示する。
@@ -393,6 +397,9 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 		(settings.RetainedTerminals < terminal.MinRetainedTerminals ||
 			settings.RetainedTerminals > terminal.MaxRetainedTerminals) {
 		return fmt.Errorf("%w: retainedTerminals %d", ErrMetadataTerminal, settings.RetainedTerminals)
+	}
+	if !slices.Contains([]string{"", "split", "conversation"}, settings.ConversationView) {
+		return fmt.Errorf("%w: conversationView", ErrMetadataTerminal)
 	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)

@@ -1573,6 +1573,52 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/terminal/sessions/{id}/conversation:
+    get:
+      operationId: remoteEngineTerminalSessionConversation
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: revision
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: The conversation of the Claude Code in the foreground of the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalConversation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/terminal/sessions/{id}:
     delete:
       operationId: remoteEngineCloseTerminalSession
@@ -1976,6 +2022,31 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalControlResponse" }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  # ローカルシェルの前面の Claude Code とユーザーの会話。Claude Code がこのマシンに書く記録から読み、画面が
+  # チャットの形で出す。答えられるのは Linux と macOS の PTY だけ。
+  /api/v1/terminal/sessions/{id}/conversation:
+    get:
+      operationId: terminalSessionConversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        # 画面がすでに出している revision。記録がそのままなら、項目を付けずに答える。
+        - name: revision
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: The conversation of the Claude Code in the foreground of the session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalConversation" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -5763,6 +5834,64 @@ components:
       required: [path]
       properties:
         path: { type: string, minLength: 1, maxLength: 4096 }
+    TerminalConversation:
+      type: object
+      additionalProperties: false
+      required: [revision, unchanged, earlier, entries]
+      properties:
+        # revision は、記録が同じあいだ変わらない。
+        revision: { type: string, minLength: 1, maxLength: 64 }
+        # unchanged は、記録が要求の revision のままのとき true。そのとき entries は空。
+        unchanged: { type: boolean }
+        # earlier は、返した項目より前の項目が記録にあるか。
+        earlier: { type: boolean }
+        # model、effort、permissionMode は、記録が最後に言った値。Claude Code の言い方のまま
+        # （claude-fable-5-2、medium、acceptEdits）。読んだ範囲に無ければ付けない。
+        model: { type: string, minLength: 1, maxLength: 96 }
+        effort: { type: string, minLength: 1, maxLength: 96 }
+        permissionMode: { type: string, minLength: 1, maxLength: 96 }
+        entries:
+          type: array
+          maxItems: 300
+          items: { $ref: "#/components/schemas/TerminalConversationEntry" }
+    TerminalConversationEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 128 }
+        kind: { type: string, enum: [prompt, reply, tool] }
+        # text は発言。prompt はユーザーの、reply は Claude のもの。reply は Markdown で書かれている。
+        text: { type: string, maxLength: 70000 }
+        tool: { $ref: "#/components/schemas/TerminalConversationToolCall" }
+    TerminalConversationToolCall:
+      type: object
+      additionalProperties: false
+      required: [name, summary, detail, detailKind, output, state]
+      properties:
+        name: { type: string, maxLength: 128 }
+        # summary は、何に対する呼び出しかを1行で言う（コマンド、パス、検索の語）。
+        summary: { type: string, maxLength: 1024 }
+        # detail は、呼び出しを開いたときに見せる入力。diff の行は " "、"-"、"+" で始まる。
+        detail: { type: string, maxLength: 20000 }
+        detailKind: { type: string, enum: [plain, diff] }
+        output: { type: string, maxLength: 20000 }
+        # pending は、結果がまだ無い。許可を待っている呼び出しもこれである。
+        state: { type: string, enum: [pending, finished, errored] }
+        # question は、呼び出しが、1つの問いの選択肢から1つを選んでもらうものであるときに付く。
+        question: { $ref: "#/components/schemas/TerminalConversationQuestion" }
+    TerminalConversationQuestion:
+      type: object
+      additionalProperties: false
+      required: [text, options]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 401 }
+        # options は、Claude Code が並べる順。
+        options:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { type: string, minLength: 1, maxLength: 401 }
     TerminalControlResponse:
       type: object
       additionalProperties: false
@@ -7512,6 +7641,9 @@ components:
         jisYenBackslash: { type: boolean }
         # スマホの入力欄で Enter を押したときに送るか。無いときは改行し、送るのは横のボタンである。
         composerEnterSends: { type: boolean }
+        # Claude Code が動いているターミナルを、初めにどの形で出すか。split はターミナルの右にチャット、
+        # conversation はチャットだけ。無いときはターミナルだけ。
+        conversationView: { type: string, enum: [split, conversation] }
         # フォントの合字で描くか。無いときは1文字ずつ描く。
         ligatures: { type: boolean }
         # プログラムが出す VT320 のステータス行を表示するか。無いときは表示する。

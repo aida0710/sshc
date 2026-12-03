@@ -1,0 +1,47 @@
+import type { components } from "../api/schema";
+
+export type Conversation = components["schemas"]["TerminalConversation"];
+export type ConversationEntry = components["schemas"]["TerminalConversationEntry"];
+export type ConversationToolCall = components["schemas"]["TerminalConversationToolCall"];
+
+// IdentifiedToolCall は、道具の呼び出しと、その項目の番号である。
+export type IdentifiedToolCall = { id: string; call: ConversationToolCall };
+
+// ConversationBlock は、画面に並べる会話のまとまりである。続けて呼んだ道具は1つのまとまりになる。
+export type ConversationBlock =
+  | { kind: "prompt" | "reply"; id: string; text: string }
+  | { kind: "tools"; id: string; calls: IdentifiedToolCall[] };
+
+// conversationBlocks は、会話の項目を、画面に並べるまとまりにする。
+export function conversationBlocks(entries: readonly ConversationEntry[]): ConversationBlock[] {
+  const blocks: ConversationBlock[] = [];
+  for (const entry of entries) {
+    if (entry.tool === undefined) {
+      if (entry.kind !== "tool") blocks.push({ kind: entry.kind, id: entry.id, text: entry.text ?? "" });
+      continue;
+    }
+    const last = blocks.at(-1);
+    if (last?.kind === "tools") last.calls.push({ id: entry.id, call: entry.tool });
+    else blocks.push({ kind: "tools", id: entry.id, calls: [{ id: entry.id, call: entry.tool }] });
+  }
+  return blocks;
+}
+
+// 補助のエージェントを動かす道具の名前。その中の道具の呼び出しは会話に出ないので、エージェントが結果を
+// 待っているあいだの確認は、何についてのものか分からない。
+const agentTools = new Set(["Agent", "Task"]);
+
+// awaitedToolCall は、Claude Code が許可や答えを待っているときに、何を待っているかが1つに決まる場合だけ、
+// その道具の呼び出しを返す。会話の最後の呼び出しが結果を待っていて、続けて呼んだほかの呼び出しがどれも
+// 終わっているときである。同時に呼んだ道具がいくつも結果を待っているとき、補助のエージェントが動いているときは、
+// 確認がどれについてのものかを記録から決められないので null を返す。違うコマンドを見せて許可を押させないため。
+export function awaitedToolCall(entries: readonly ConversationEntry[]): ConversationToolCall | null {
+  const last = entries.at(-1)?.tool;
+  if (last === undefined || last.state !== "pending" || agentTools.has(last.name)) return null;
+  for (let index = entries.length - 2; index >= 0; index -= 1) {
+    const earlier = entries[index]?.tool;
+    if (earlier === undefined) break;
+    if (earlier.state === "pending") return null;
+  }
+  return last;
+}

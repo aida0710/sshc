@@ -1,3 +1,4 @@
+import type { ConversationView } from "../conversation/conversationView";
 import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
 import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../terminal/browserScrollback";
@@ -33,6 +34,7 @@ export type TerminalDraft = {
   webgl: boolean;
   jisYenBackslash: boolean;
   composerEnterSends: boolean;
+  conversationView: ConversationView;
   ligatures: boolean;
   statusLine: boolean;
   commandMarks: boolean;
@@ -61,6 +63,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     webgl: settings.webgl ?? true,
     jisYenBackslash: settings.jisYenBackslash ?? false,
     composerEnterSends: settings.composerEnterSends ?? false,
+    conversationView: settings.conversationView ?? "terminal",
     ligatures: settings.ligatures ?? false,
     statusLine: settings.statusLine ?? true,
     commandMarks: settings.commandMarks ?? true,
@@ -122,6 +125,7 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.webgl ? {} : { webgl: false }),
     ...(draft.jisYenBackslash ? { jisYenBackslash: true } : {}),
     ...(draft.composerEnterSends ? { composerEnterSends: true } : {}),
+    ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
     ...(draft.ligatures ? { ligatures: true } : {}),
     ...(draft.statusLine ? {} : { statusLine: false }),
     ...(draft.commandMarks ? {} : { commandMarks: false }),

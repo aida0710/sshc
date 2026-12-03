@@ -123,6 +123,9 @@ var servedStringEnums = map[string]func(string) bool{
 	"NotificationSound.sound": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Interface = &application.InterfaceSettings{NotificationSound: &application.NotificationSound{Sound: value}}
 	}),
+	"EmbeddedTerminal.conversationView": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{ConversationView: value}
+	}),
 	"KeyBarKey.key": func(value string) bool {
 		metadata := application.NewMetadata()
 		metadata.KeyBarPresets = []application.KeyBarPreset{{ID: "phone", Name: "Phone", Keys: []application.KeyBarKey{{Key: value}}, MoreKeys: []application.KeyBarKey{}}}

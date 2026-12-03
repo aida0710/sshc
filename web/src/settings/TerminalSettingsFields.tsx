@@ -1,4 +1,5 @@
 import type { LocalShellProfile } from "../api/settings";
+import type { ConversationView } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { AppearancePicker } from "../terminal/AppearancePicker";
@@ -253,6 +254,25 @@ export function TerminalSwitches({ draft, edit }: TerminalGroupProps) {
         </div>
       ))}
     </div>
+  );
+}
+
+const conversationViews: { value: ConversationView; label: MessageKey }[] = [
+  { value: "terminal", label: "conversation.viewTerminal" },
+  { value: "split", label: "conversation.viewSplit" },
+  { value: "conversation", label: "conversation.viewConversation" },
+];
+
+// Claude Code が動いているターミナルを、初めにどの形で出すか。
+export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <FieldRow label={t("terminal.conversationViewLabel")} hint={t("terminal.conversationViewHint")}>
+      <select className={control} value={draft.conversationView}
+        onChange={(event) => edit({ conversationView: conversationViews.find((view) => view.value === event.target.value)?.value ?? "terminal" })}>
+        {conversationViews.map((view) => <option key={view.value} value={view.value}>{t(view.label)}</option>)}
+      </select>
+    </FieldRow>
   );
 }
 

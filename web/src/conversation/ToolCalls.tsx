@@ -1,0 +1,71 @@
+import { useState } from "react";
+import { useTranslate } from "../i18n/context";
+import { Icon } from "../ui/icons";
+import type { ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
+
+const outputBlock = "max-h-56 overflow-auto rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
+
+function diffLineColor(line: string): string {
+  if (line.startsWith("+")) return "text-live";
+  if (line.startsWith("-")) return "text-danger";
+  return "";
+}
+
+function ToolDetail({ call }: { call: ConversationToolCall }) {
+  if (call.detail === "") return null;
+  if (call.detailKind !== "diff") return <pre className={outputBlock}>{call.detail}</pre>;
+  return (
+    <pre className={outputBlock}>
+      {call.detail.split("\n").map((line, index) => <div key={index} className={diffLineColor(line)}>{line}</div>)}
+    </pre>
+  );
+}
+
+// ToolCallCard は、道具の呼び出し1回である。開くと、入力と結果が出る。
+function ToolCallCard({ call }: { call: ConversationToolCall }) {
+  const t = useTranslate();
+  const [open, setOpen] = useState(false);
+  const openable = call.detail !== "" || call.output !== "";
+  const outcome = call.state === "errored" ? t("conversation.toolErrored") : call.state === "pending" ? t("conversation.toolPending") : "";
+  return (
+    <div className="rounded-inset border border-line bg-card">
+      <button type="button" aria-expanded={openable ? open : undefined} disabled={!openable} onClick={() => setOpen(!open)}
+        className="flex min-h-8 w-full items-center gap-2 px-2.5 py-1.5 text-left mobile-layout:min-h-11">
+        <Icon name="chevronRight" className={`size-3.5 shrink-0 text-ink-faint transition-transform ${open ? "rotate-90" : ""} ${openable ? "" : "invisible"}`} />
+        <span className="shrink-0 text-xs font-semibold text-ink">{call.name}</span>
+        <span className="min-w-0 grow truncate font-mono text-xs text-ink-muted">{call.summary}</span>
+        {outcome === "" ? null : <span className={`shrink-0 text-2xs ${call.state === "errored" ? "text-danger" : "text-ink-faint"}`}>{outcome}</span>}
+      </button>
+      {open ? (
+        <div className="space-y-2 border-t border-line p-2">
+          <ToolDetail call={call} />
+          {call.output === "" ? null : <pre className={outputBlock}>{call.output}</pre>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ToolCallGroup は、続けて呼んだ道具である。grouped なら1行にまとめ、押すと中の呼び出しが出る。
+export function ToolCallGroup({ calls, grouped }: { calls: IdentifiedToolCall[]; grouped: boolean }) {
+  const t = useTranslate();
+  const [open, setOpen] = useState(false);
+  const cards = calls.map(({ id, call }) => <ToolCallCard key={id} call={call} />);
+  if (!grouped) return <>{cards}</>;
+  const errored = calls.filter(({ call }) => call.state === "errored").length;
+  const pending = calls.some(({ call }) => call.state === "pending");
+  const label = pending
+    ? t("conversation.toolsRunning")
+    : errored === 0
+      ? t("conversation.toolsRan", { count: calls.length })
+      : t("conversation.toolsRanWithErrors", { count: calls.length, errored });
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-9 items-center gap-1.5 text-left text-ui text-ink-faint">
+        {label}
+        <Icon name="chevronRight" className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open ? <div className="mt-1 space-y-2">{cards}</div> : null}
+    </div>
+  );
+}
