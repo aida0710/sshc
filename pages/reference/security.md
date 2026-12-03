@@ -22,6 +22,8 @@ Linuxでは、同じマシンの別のOSユーザーも、`sshc`コマンドが�
 
 WindowsのOpenSSHのssh-agent（`\\.\pipe\openssh-ssh-agent`）は、そのnamed pipeを作ったのがLocalSystem、Administrators、自分のユーザーのどれかのときだけ使います。ssh-agentサービスが止まっているあいだに同じマシンの別のユーザーが同じ名前のpipeを作っても、SSH Keysの画面からssh-agentへ登録する秘密鍵も、公開鍵認証の要求も、そこへは送りません。
 
+macOSとLinuxのssh-agent（`SSH_AUTH_SOCK`のソケット）は、そのソケットを待ち受けているのが自分のユーザーかrootのときだけ使います。終わった`ssh -A`のセッションのソケットと同じパスに、同じマシンの別のユーザーがソケットを作り直しても、SSH Keysの画面からssh-agentへ登録する秘密鍵も、公開鍵認証の要求も、そこへは送りません。
+
 ### 保護されないもの
 
 同じOSユーザーとして動くプロセスは、そのユーザーのSSHファイルやブラウザのデータへアクセスできる前提で扱っています。sshcは、同じ権限で動く悪意のあるプロセスからこれらを隔離しません。

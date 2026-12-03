@@ -13,6 +13,8 @@ On Linux, other OS users on the same machine can read the one-time registration 
 
 On Windows, sshc uses the OpenSSH agent pipe (`\\.\pipe\openssh-ssh-agent`) only when it was created by LocalSystem, Administrators or the current user, so another user who creates a pipe with that name while the ssh-agent service is stopped receives neither keys added from the SSH Keys screen nor authentication requests.
 
+On macOS and Linux, sshc uses the ssh-agent socket named by `SSH_AUTH_SOCK` only when the process listening on it runs as the current user or root, so another user on the same machine who recreates the socket of a finished `ssh -A` session at the same path receives neither keys added from the SSH Keys screen nor authentication requests.
+
 A process running as the same OS user is assumed to have access to that user's SSH files already.
 
 ## Remote sshc engines
