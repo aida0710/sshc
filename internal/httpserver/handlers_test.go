@@ -195,6 +195,21 @@ func TestBootstrapHandlerRejectsWrongTokenWithoutCookie(t *testing.T) {
 	}
 }
 
+// 期限を過ぎた bootstrap は 401 で断る。登録のあるブラウザの画面は、401 を受けたら登録から入り直す。
+func TestBootstrapHandlerRefusesAnExpiredBootstrapWithoutCookie(t *testing.T) {
+	entrance := newBrowserEntranceServer(t)
+	entrance.now = entrance.now.Add(session.BootstrapLifetime)
+
+	response := entrance.send(http.MethodPost, "/api/v1/session/bootstrap", browserVisit{},
+		http.Header{"X-Sshc-Bootstrap": {entrance.bootstrap}})
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("expired bootstrap = %d: %s", response.Code, response.Body.String())
+	}
+	if cookies := response.Result().Cookies(); len(cookies) != 0 {
+		t.Fatalf("cookies = %#v", cookies)
+	}
+}
+
 func TestBootstrapFromAnotherOSUserIsRefusedAndLeftForTheBrowser(t *testing.T) {
 	manager, bootstrap, err := session.NewManager(bytes.NewReader(bytes.Repeat([]byte{0x64}, 96)))
 	if err != nil {

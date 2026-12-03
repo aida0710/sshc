@@ -14,6 +14,7 @@ import (
 var (
 	ErrInvalidBootstrap = errors.New("invalid bootstrap token")
 	ErrBootstrapUsed    = errors.New("bootstrap token already used")
+	ErrBootstrapExpired = errors.New("bootstrap token expired")
 	ErrInvalidLifetime  = errors.New("session lifetime must be positive")
 )
 
@@ -65,6 +66,9 @@ const (
 	BrowserSessionLifetime = 7 * 24 * time.Hour
 	// lastUsedAt の更新は書き込みロックなので、この間隔より短くは更新しない。
 	lastUsedCoalesce = time.Minute
+	// bootstrap は発行から 10 分で切れる。`sshc open --no-browser` の URL を写し、ssh -L を張って
+	// から開くまでの数分は足り、開かずにスクロールバックやログに残った URL では入れない。
+	BootstrapLifetime = 10 * time.Minute
 )
 
 var browserExpiry = Expiry{Lifetime: BrowserSessionLifetime, IdleTimeout: BrowserSessionIdleTimeout}
@@ -74,11 +78,13 @@ type Manager struct {
 	random        io.Reader
 	bootstrapHash [sha256.Size]byte
 	bootstrapUsed bool
-	sessions      map[[sha256.Size]byte]Session
+	// bootstrapIssuedAt は、今の bootstrap を発行した時刻。BootstrapLifetime はここから数える。
+	bootstrapIssuedAt time.Time
+	sessions          map[[sha256.Size]byte]Session
 
-	// Now は、セッションとアクショントークンの失効に使う時計。本番では nil で
-	// time.Now が使われる。テストは、マネージャが共有される前に一度だけこれを設定する。
-	Now func() time.Time
+	// now は、セッション、アクショントークン、bootstrap の期限を数える時計。nil なら
+	// time.Now で数える。差し替えるのはテストだけで、SetClock を使う。
+	now func() time.Time
 }
 
 func NewManager(random io.Reader) (*Manager, string, error) {
@@ -87,11 +93,25 @@ func NewManager(random io.Reader) (*Manager, string, error) {
 		return nil, "", err
 	}
 
-	return &Manager{
+	manager := &Manager{
 		random:        random,
 		bootstrapHash: sha256.Sum256([]byte(bootstrap)),
 		sessions:      make(map[[sha256.Size]byte]Session),
-	}, bootstrap, nil
+	}
+	manager.bootstrapIssuedAt = manager.clock()
+	return manager, bootstrap, nil
+}
+
+// SetClock は、期限を数える時計を now に差し替える。テストが、マネージャを共有する前に呼ぶ。
+//
+// NewManager が発行した bootstrap の時刻は time.Now で記録してあるので、差し替えた時計の今に
+// 記録し直す。ずれたままだと、未来の時刻を返す時計のテストで、その bootstrap が初めから期限切れに
+// なる。時を進めるテストは、SetClock を呼び直さずに now が返す時刻を進める。
+func (m *Manager) SetClock(now func() time.Time) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+	m.now = now
+	m.bootstrapIssuedAt = m.clock()
 }
 
 // Reissue は新しいブートストラップトークンを発行し、マネージャが持つものを置き換える。
@@ -113,6 +133,7 @@ func (m *Manager) Reissue() (string, error) {
 	defer m.mutex.Unlock()
 	m.bootstrapHash = sha256.Sum256([]byte(fresh))
 	m.bootstrapUsed = false
+	m.bootstrapIssuedAt = m.clock()
 	return fresh, nil
 }
 
@@ -130,6 +151,9 @@ func (m *Manager) BootstrapForSession(presented, existingSessionID string) (Cred
 	presentedHash := sha256.Sum256([]byte(presented))
 	if subtle.ConstantTimeCompare(presentedHash[:], m.bootstrapHash[:]) != 1 {
 		return Credentials{}, false, ErrInvalidBootstrap
+	}
+	if !m.clock().Before(m.bootstrapIssuedAt.Add(BootstrapLifetime)) {
+		return Credentials{}, false, ErrBootstrapExpired
 	}
 
 	credentials, setCookie, err := m.joinOrIssueLocked(existingSessionID)

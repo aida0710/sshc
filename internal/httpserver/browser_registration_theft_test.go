@@ -54,7 +54,7 @@ func newBrowserEntranceServer(t *testing.T) *browserEntranceServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.Now = clock
+	manager.SetClock(clock)
 	entrance.sessions = manager
 	entrance.bootstrap = bootstrap
 	entrance.server = echo.New()

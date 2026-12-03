@@ -60,6 +60,8 @@ func (h Handlers) Bootstrap(c *echo.Context) error {
 	switch {
 	case errors.Is(err, session.ErrInvalidBootstrap):
 		return problem(c, http.StatusUnauthorized, "invalid_bootstrap")
+	case errors.Is(err, session.ErrBootstrapExpired):
+		return problem(c, http.StatusUnauthorized, "bootstrap_expired")
 	case errors.Is(err, session.ErrBootstrapUsed):
 		return problem(c, http.StatusConflict, "bootstrap_used")
 	case err != nil:

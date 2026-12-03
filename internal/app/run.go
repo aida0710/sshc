@@ -244,7 +244,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		return runtime{}, fmt.Errorf("session: %w", err)
 	}
 	if dependencies.SessionNow != nil {
-		sessions.Now = dependencies.SessionNow
+		sessions.SetClock(dependencies.SessionNow)
 	}
 
 	cliSecret, err := handoff.Mint(dependencies.Random)

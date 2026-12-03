@@ -122,7 +122,7 @@ func TestCLISessionRequiresHandoffAndUsesNormalAPISecurity(t *testing.T) {
 func TestCLISessionEndsWhenRevokedOrLeftUnused(t *testing.T) {
 	engine, manager, _ := newCLISessionEngine(t)
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 
 	cookie, csrf := issuedCLISession(t, engine)
 	revoke := httptest.NewRequest(http.MethodDelete, CLISessionPath, nil)
@@ -150,7 +150,7 @@ func TestCLISessionEndsWhenRevokedOrLeftUnused(t *testing.T) {
 func TestCLISessionSurvivesARequestLongerThanItsIdleTimeout(t *testing.T) {
 	engine, manager, _ := newCLISessionEngine(t)
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 	engine.GET("/api/v1/long-download-test", func(c *echo.Context) error {
 		now = now.Add(3 * CLISessionIdleTimeout)
 		return c.NoContent(http.StatusNoContent)
@@ -171,7 +171,7 @@ func TestCLISessionSurvivesARequestLongerThanItsIdleTimeout(t *testing.T) {
 func TestCLISessionInUseOutlivesItsIdleTimeout(t *testing.T) {
 	engine, manager, _ := newCLISessionEngine(t)
 	now := time.Unix(1_800_000_000, 0).UTC()
-	manager.Now = func() time.Time { return now }
+	manager.SetClock(func() time.Time { return now })
 
 	cookie, csrf := issuedCLISession(t, engine)
 	for elapsed := time.Minute; elapsed <= 3*CLISessionIdleTimeout; elapsed += time.Minute {
