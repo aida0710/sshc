@@ -390,23 +390,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/remote-session-indicator": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** @description Chooses what this machine's screen shows around itself while a remote session is chosen. The choice stays on this machine. */
-        put: operations["chooseRemoteSessionIndicator"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/engines/{alias}/screen-preset": {
         parameters: {
             query?: never;
@@ -3961,14 +3944,8 @@ export interface components {
         ChooseRemoteEngineScreenPresetRequest: {
             presetId: string;
         };
-        /** @enum {string} */
-        RemoteSessionIndicator: "frame" | "label" | "none";
-        ChooseRemoteSessionIndicatorRequest: {
-            indicator: components["schemas"]["RemoteSessionIndicator"];
-        };
         RemoteEngineList: {
             engines: components["schemas"]["RemoteEngine"][];
-            indicator?: components["schemas"]["RemoteSessionIndicator"];
         };
         AddRemoteEngineRequest: {
             alias: string;
@@ -4741,6 +4718,8 @@ export interface components {
             accent?: string;
             theme?: string;
             remoteSessionColor?: string;
+            /** @enum {string} */
+            remoteSessionIndicator?: "label" | "none";
         };
         TerminalAppearance: {
             palette?: string;
@@ -6613,35 +6592,6 @@ export interface operations {
             409: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
-        };
-    };
-    chooseRemoteSessionIndicator: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChooseRemoteSessionIndicatorRequest"];
-            };
-        };
-        responses: {
-            /** @description The engines, with the choice */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RemoteEngineList"];
-                };
-            };
-            400: components["responses"]["Problem"];
-            401: components["responses"]["Problem"];
-            403: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-            500: components["responses"]["Problem"];
         };
     };
     chooseRemoteEngineScreenPreset: {

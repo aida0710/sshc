@@ -1,7 +1,6 @@
 import { useBindings } from "./keyconfig/presets";
 import { usePresetLibrarySync } from "./settings/presetLibrary";
-import { useRemoteSessionIndicator } from "./settings/remoteSessionIndicator";
-import { useScreenPreset } from "./settings/screenPreset";
+import { useScreenPreset, useScreenPresetSettled } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
 import { opensInThisPage } from "./ui/linkClick";
@@ -80,6 +79,7 @@ import type { AppActionContext, SessionShortcut } from "./shell/appActions";
 import { useAppShortcuts, type SessionShortcutRequest } from "./shell/useAppShortcuts";
 import { chooseRunTarget, runTargetChoices } from "./shell/runTargetChoice";
 import { remoteSessionColorOf, remoteSessionFrameColor } from "./theme/remoteSessionColor";
+import { remoteSessionIndicatorOf } from "./theme/remoteSessionIndicator";
 import type { HostIdentity } from "./api/config";
 import { paneSessionIds, type PaneEdge } from "./splitView/layout";
 import { SplitRequestDialog } from "./splitView/SplitRequestDialog";
@@ -150,10 +150,11 @@ export function App({
   const remoteFrameColor = runTargets.selected === null
     ? null
     : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(screenPreset));
-  // リモートセッションを選んでいる間に画面へ出すもの（枠とラベル、ラベルだけ）。選んでいないときと、選んだ表示を
-  // まだ読んでいないときは、何も出さない設定と同じ none。
-  const chosenRemoteIndicator = useRemoteSessionIndicator();
-  const remoteIndicator = runTargets.selected === null ? "none" : chosenRemoteIndicator ?? "none";
+  // リモートセッションを選んでいる間に画面へ出すもの（枠とラベル、ラベルだけ）。選んでいないときと、画面が読む
+  // プリセットがまだ決まっていないときは、何も出さない設定と同じ none。何も出さないと選んだ画面に、起動して
+  // すぐ枠が出て消えるのを避ける。
+  const screenPresetSettled = useScreenPresetSettled();
+  const remoteIndicator = runTargets.selected === null || !screenPresetSettled ? "none" : remoteSessionIndicatorOf(screenPreset);
   const [desktopNavigationWidth, resizeDesktopNavigation] = useColumnWidth(navigationWidth);
   const [desktopNavigation, setDesktopNavigation] = useStoredValue(navigationShown);
   const {

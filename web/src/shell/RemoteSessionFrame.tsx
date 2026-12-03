@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { type CornerReach, type ScreenCorners, useScreenCorners } from "../android/screenCorners";
 import { useTranslate } from "../i18n/context";
 import { readableInkOn } from "../theme/accentColor";
-import type { RemoteSessionIndicator } from "../api/remoteEngines";
+import type { RemoteSessionIndicator } from "../theme/remoteSessionIndicator";
 
 // スマホの組み方では、ラベルがヘッダーやターミナルの上のバーに重なるので、アプリの上にこの高さの余白を空ける。
 // 高さは index.css の --remote-session-tag-room で、ダイアログも同じだけ下げる。ラベルを出さない（表示なし）ときは空けない。

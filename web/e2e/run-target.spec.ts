@@ -1,3 +1,4 @@
+import { saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal";
@@ -44,12 +45,6 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   // screenPreset は、このマシンが bastion の画面のために選んだプリセット。一覧がそれを返す。
   let screenPreset: string | undefined;
   const bastion = () => ({ alias: "bastion", connected: true, ...(screenPreset === undefined ? {} : { screenPreset }) });
-  // indicator は、このマシンが選んだリモートセッションの表示。一覧がそれを返す。
-  let indicator = "frame";
-  await page.route("**/api/v1/remote-session-indicator", async (route) => {
-    indicator = route.request().postDataJSON().indicator;
-    await route.fulfill({ json: { engines: added ? [bastion()] : [], indicator } });
-  });
   // このマシンは最新のリリースで、更新した bastion はこのマシンと同じ番号になる。
   await page.route("**/api/v1/run-target-compatibility", async (route) => {
     await route.fulfill({ json: { current: thisMachineCompatibility, latest: { version: localVersion, compatibility: thisMachineCompatibility } } });
@@ -60,7 +55,7 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
       added = true;
       await route.fulfill({ status: 201, json: { alias: "bastion", connected: true } });
     } else {
-      await route.fulfill({ json: { engines: added ? [bastion()] : [], indicator } });
+      await route.fulfill({ json: { engines: added ? [bastion()] : [] } });
     }
   });
   await page.route("**/api/v1/engines/bastion/**", async (route) => {
@@ -707,10 +702,11 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   const frame = page.locator("[data-remote-session-frame]");
   await expect(frame).toHaveCSS("border-top-width", "3px");
   const switcher = page.getByRole("button", { name: /^Choose the remote session engine/ });
-  // 選ぶ欄は Appearance のページにあり、選ぶとすぐ変わる。
+  // 選ぶ欄は Appearance のページにあり、ほかの設定と同じく［保存］で保存する。
   const chooseIndicator = async (name: string) => {
     if (!page.url().includes("/settings/appearance")) await page.goto(new URL("/settings/appearance", page.url()).toString());
     await page.getByRole("group", { name: "Shown during a remote session", exact: true }).getByRole("button", { name, exact: true }).click();
+    await saveSettings(page);
   };
 
   await chooseIndicator("Tag");
@@ -744,7 +740,7 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-none-phone.png` });
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // 選んだものはこのマシンに残り、開き直しても同じ。
+  // 選んだものはプリセットに残り、開き直しても同じ。
   await page.reload();
   await expect(switcher).toContainText("bastion");
   await expect(frame).toHaveCount(0);

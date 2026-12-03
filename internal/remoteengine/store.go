@@ -19,22 +19,9 @@ const (
 	// エンジンの一覧と、接続先ごとに「別タブで開く」中継が待ち受けたポートを持つ。
 	// ブラウザの保存（設定、途中のダウンロード）はポートごとに分かれるので、開くたびに
 	// ポートが変わると、それが毎回空に戻る。実行先ごとに、このマシンの画面が読むプリセットも持つ。
-	// リモートセッションを選んでいる間に、このマシンの画面へ出すもの（SessionIndicators）も持つ。
-	// このマシンだけのものなので、同期では運ばない。
 	PathRelative       = "sshc/remote-engines.json"
 	storeTemporaryName = ".remote-engines-"
 )
-
-// リモートセッションを選んでいる間、このマシンの画面に出すもの。画面の枠と上の端のラベル、ラベルだけ、何も出さない、
-// のどれかである。
-const (
-	SessionIndicatorFrame = "frame"
-	SessionIndicatorLabel = "label"
-	SessionIndicatorNone  = "none"
-)
-
-// SessionIndicators は、選べるリモートセッションの表示である。
-var SessionIndicators = []string{SessionIndicatorFrame, SessionIndicatorLabel, SessionIndicatorNone}
 
 // ErrInvalidStore は、覚えておくファイルが読めない形であることを表す。
 var ErrInvalidStore = errors.New("the saved remote engines are invalid")
@@ -46,8 +33,6 @@ type storeDocument struct {
 	Ports   map[string]int `json:"ports"`
 	// ScreenPresets は、実行先の alias から、その実行先でこのマシンの画面が読む、このマシンのプリセットの ID を引く。
 	ScreenPresets map[string]string `json:"screenPresets,omitempty"`
-	// SessionIndicator は、リモートセッションを選んでいる間に画面へ出すもの。空は SessionIndicatorFrame。
-	SessionIndicator string `json:"sessionIndicator,omitempty"`
 }
 
 // Store は、実行先に足したエンジンと、接続先の alias ごとに中継が待ち受けたこのマシンの
@@ -157,43 +142,6 @@ func (s *Store) ChooseScreenPreset(alias, presetID string) error {
 	return s.write(stored)
 }
 
-// SessionIndicator は、リモートセッションを選んでいる間に、このマシンの画面へ出すものを返す。選んでいなければ
-// SessionIndicatorFrame。
-func (s *Store) SessionIndicator() (string, error) {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	stored, err := s.load()
-	if err != nil {
-		return "", err
-	}
-	if stored.SessionIndicator == "" {
-		return SessionIndicatorFrame, nil
-	}
-	return stored.SessionIndicator, nil
-}
-
-// ChooseSessionIndicator は、リモートセッションを選んでいる間に画面へ出すものを indicator にする。
-func (s *Store) ChooseSessionIndicator(indicator string) error {
-	if !slices.Contains(SessionIndicators, indicator) {
-		return ErrInvalidStore
-	}
-	// 既定の値は書かず、選んでいないファイルと同じ形にする。
-	if indicator == SessionIndicatorFrame {
-		indicator = ""
-	}
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
-	stored, err := s.load()
-	if err != nil {
-		return err
-	}
-	if stored.SessionIndicator == indicator {
-		return nil
-	}
-	stored.SessionIndicator = indicator
-	return s.write(stored)
-}
-
 // RemoveEngine は、実行先からエンジンを外す。中継のポートは残し、画面が読むプリセットは忘れる。
 func (s *Store) RemoveEngine(alias string) error {
 	s.mutex.Lock()
@@ -245,10 +193,6 @@ func (s *Store) load() (storeDocument, error) {
 		}
 		empty.ScreenPresets[alias] = presetID
 	}
-	if stored.SessionIndicator != "" && !slices.Contains(SessionIndicators, stored.SessionIndicator) {
-		return storeDocument{}, ErrInvalidStore
-	}
-	empty.SessionIndicator = stored.SessionIndicator
 	return empty, nil
 }
 

@@ -182,27 +182,6 @@ func (e RemoteEngineAction) Valid() bool {
 	}
 }
 
-// Defines values for RemoteSessionIndicator.
-const (
-	Frame RemoteSessionIndicator = "frame"
-	Label RemoteSessionIndicator = "label"
-	None  RemoteSessionIndicator = "none"
-)
-
-// Valid indicates whether the value is a known member of the RemoteSessionIndicator enum.
-func (e RemoteSessionIndicator) Valid() bool {
-	switch e {
-	case Frame:
-		return true
-	case Label:
-		return true
-	case None:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SFTPComparisonMode.
 const (
 	Content  SFTPComparisonMode = "content"
@@ -904,11 +883,6 @@ type ChangePassphraseResponse struct {
 // ChooseRemoteEngineScreenPresetRequest defines model for ChooseRemoteEngineScreenPresetRequest.
 type ChooseRemoteEngineScreenPresetRequest struct {
 	PresetId string `json:"presetId"`
-}
-
-// ChooseRemoteSessionIndicatorRequest defines model for ChooseRemoteSessionIndicatorRequest.
-type ChooseRemoteSessionIndicatorRequest struct {
-	Indicator RemoteSessionIndicator `json:"indicator"`
 }
 
 // ComplexityNote defines model for ComplexityNote.
@@ -1657,8 +1631,7 @@ type RemoteEngineActionStarted struct {
 
 // RemoteEngineList defines model for RemoteEngineList.
 type RemoteEngineList struct {
-	Engines   []RemoteEngine          `json:"engines"`
-	Indicator *RemoteSessionIndicator `json:"indicator,omitempty"`
+	Engines []RemoteEngine `json:"engines"`
 }
 
 // RemoteEngineStatus defines model for RemoteEngineStatus.
@@ -1711,9 +1684,6 @@ type RemoteKeyRegisterResponse struct {
 	Stderr    string `json:"stderr"`
 	Truncated bool   `json:"truncated"`
 }
-
-// RemoteSessionIndicator defines model for RemoteSessionIndicator.
-type RemoteSessionIndicator string
 
 // RenameTerminalBackgroundRequest defines model for RenameTerminalBackgroundRequest.
 type RenameTerminalBackgroundRequest struct {

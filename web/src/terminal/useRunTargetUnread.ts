@@ -1,4 +1,3 @@
-import { keepRemoteSessionIndicator } from "../settings/remoteSessionIndicator";
 import { keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
@@ -41,7 +40,6 @@ export function useRunTargetUnread({ api, selected, enabled }: {
     const listed = await api.list();
     // ほかのタブで選び直した画面のプリセットと表示も、ここで追い付く。
     keepChosenScreenPresets(listed);
-    keepRemoteSessionIndicator(listed);
     const watched = listed.engines.filter((engine) => engine.connected && engine.alias !== selected).map((engine) => engine.alias);
     for (const alias of [...seen.current.keys()]) {
       if (!watched.includes(alias)) seen.current.delete(alias);

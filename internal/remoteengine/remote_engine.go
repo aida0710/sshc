@@ -35,7 +35,8 @@ var (
 // 6 は、設定のプリセットのターミナルに conversationView（Claude Code の表示）を足した番号である。5 までの相手は、
 // この項目のある設定を断る。
 // 7 は、Claude Code の会話の答え（/terminal/sessions/{id}/conversation）から model・effort・permissionMode を外し、
-// cursor と queued を足し、設定のプリセットのターミナルに conversationBackground と conversationTint を足した番号である。
+// cursor と queued と images を足し、設定のプリセットに項目（ターミナルの conversationBackground と conversationTint、
+// 見た目の remoteSessionIndicator、さし色の名前）を足した番号である。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //

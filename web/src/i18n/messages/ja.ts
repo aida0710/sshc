@@ -662,8 +662,6 @@ export const ja = {
   "runTarget.indicator.frame": "枠とラベル",
   "runTarget.indicator.label": "ラベル",
   "runTarget.indicator.none": "なし",
-  "runTarget.indicatorHint": "選ぶとすぐに変わります。ほかのマシンへは同期しません。",
-  "runTarget.indicatorFailed": "表示を変えられませんでした。",
   "runTarget.choose": "リモートセッションのsshcエンジンを選ぶ（いま: {name}）",
   "runTarget.heading": "実行中のsshcエンジン",
   "runTarget.thisMachine": "localhost",

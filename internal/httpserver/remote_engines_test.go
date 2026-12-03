@@ -45,24 +45,12 @@ type fakeEngineDirectory struct {
 	logAsked   []string
 	unlocked   []string
 	connected  map[string]bool
-	// sessionIndicator は、選んだリモートセッションの表示。空は選んでいない。
-	sessionIndicator string
 }
 
 func (f *fakeEngineDirectory) Engines() ([]string, error)  { return f.engines, nil }
 func (f *fakeEngineDirectory) Connected(alias string) bool { return f.connected[alias] }
 func (f *fakeEngineDirectory) ScreenPresets() (map[string]string, error) {
 	return f.screenPresets, nil
-}
-func (f *fakeEngineDirectory) SessionIndicator() (string, error) {
-	if f.sessionIndicator == "" {
-		return remoteengine.SessionIndicatorFrame, nil
-	}
-	return f.sessionIndicator, nil
-}
-func (f *fakeEngineDirectory) ChooseSessionIndicator(indicator string) error {
-	f.sessionIndicator = indicator
-	return nil
 }
 func (f *fakeEngineDirectory) ChooseScreenPreset(alias, presetID string) error {
 	if !slices.Contains(f.engines, alias) {
@@ -197,29 +185,6 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/pelican/screen-preset", `{"presetId":"phone"}`, json)
 	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusNotFound || problem.Code != "remote_engine_not_added" {
 		t.Fatalf("an engine that was not added = %d %s", recorder.Code, recorder.Body.String())
-	}
-}
-
-func TestTheChosenSessionIndicatorIsListedWithTheEnginesAndIsNotSentToAnyEngine(t *testing.T) {
-	directory := &fakeEngineDirectory{engines: []string{"r100"}}
-	engine := remoteEnginesEngine(directory)
-	json := map[string]string{"Content-Type": "application/json"}
-
-	recorder := send(t, engine, http.MethodGet, "/api/v1/engines", "", nil)
-	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); list.Indicator == nil || *list.Indicator != "frame" {
-		t.Fatalf("list before choosing = %s", recorder.Body.String())
-	}
-	recorder = send(t, engine, http.MethodPut, "/api/v1/remote-session-indicator", `{"indicator":"label"}`, json)
-	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); recorder.Code != http.StatusOK || list.Indicator == nil || *list.Indicator != "label" {
-		t.Fatalf("choose = %d %s", recorder.Code, recorder.Body.String())
-	}
-	if len(directory.forwarded) != 0 {
-		t.Fatalf("the choice was forwarded to an engine: %v", directory.forwarded)
-	}
-
-	recorder = send(t, engine, http.MethodPut, "/api/v1/remote-session-indicator", `{"indicator":"banner"}`, json)
-	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusBadRequest || problem.Code != "invalid_request" {
-		t.Fatalf("an indicator that is not offered = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 

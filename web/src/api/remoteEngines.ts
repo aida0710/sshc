@@ -4,7 +4,6 @@ import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type RemoteEngineList = components["schemas"]["RemoteEngineList"];
-export type RemoteSessionIndicator = components["schemas"]["RemoteSessionIndicator"];
 export type RemoteEngineStatus = components["schemas"]["RemoteEngineStatus"];
 export type RemoteEngineAction = components["schemas"]["RemoteEngineAction"];
 export type RemoteEngineActionStarted = components["schemas"]["RemoteEngineActionStarted"];
@@ -58,12 +57,6 @@ export const remoteEnginesApi: RemoteEnginesApi = {
 // 選んだものの入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
 export async function chooseRemoteEngineScreenPreset(alias: string, presetId: string): Promise<RemoteEngineList> {
   return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>(`${enginePath(alias)}/screen-preset`, { presetId }));
-}
-
-// chooseRemoteSessionIndicator は、リモートセッションを選んでいる間にこのマシンの画面へ出すものを選び、選んだものの
-// 入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
-export async function chooseRemoteSessionIndicator(indicator: RemoteSessionIndicator): Promise<RemoteEngineList> {
-  return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>("/api/v1/remote-session-indicator", { indicator }));
 }
 
 // localApiBase is the API of this machine's engine. engineApiBase is the API of the engine a screen works with:
