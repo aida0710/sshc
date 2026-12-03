@@ -44,6 +44,8 @@ type TerminalHandlers struct {
 	Connect terminalopen.Connector
 	// ClaudeCodeDirectory は、Claude Code の設定のフォルダを返す。nil なら、このユーザーのものを使う。
 	ClaudeCodeDirectory func() (string, error)
+	// AttachedImageDirectory は、チャットから送る画像を置くフォルダを返す。nil なら、このユーザーのものを使う。
+	AttachedImageDirectory func() (string, error)
 	// Shell はローカルシェルの絶対パスを解決する。
 	Shell func() (string, error)
 	// ShellProfiles returns only executables detected and validated on this machine.
@@ -111,6 +113,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation", handlers.Conversation)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
+	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)
 	engine.DELETE("/api/v1/terminal/sessions/:id", handlers.Close)
 	engine.GET(StreamPath, handlers.Stream)

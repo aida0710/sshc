@@ -265,11 +265,14 @@ In the chat you can:
 - Send what you type to Claude Code. What you send while it works is queued by Claude Code
 - Stop the work (while the text box is empty, a stop button takes the place of send)
 - Answer a permission question with Allow or Deny
-- Answer a question from Claude Code by pressing one of its options
+- Answer a question from Claude Code by pressing one of its options. When it asks several questions, or one that takes several answers, choose an answer for each and send them with **Send answers**
+- Send images. Choose them with the button left of the text box, or paste them into it (PNG, JPEG, GIF, WebP, up to 20 MiB each)
 - Type `/` and pick a command
 - See the images you pasted and the ones Claude Code read (press one to show it larger)
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages (**Load earlier messages** at the start of the conversation)
+
+The end of the conversation shows Claude Code's model, effort and mode in small type. Claude Code records the mode only when you send a message, so right after Shift+Tab in the terminal the old mode stays until your next message.
 
 On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.
 

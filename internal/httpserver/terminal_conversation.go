@@ -3,8 +3,10 @@ package httpserver
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/labstack/echo/v5"
 
@@ -82,6 +84,75 @@ func (h TerminalHandlers) ConversationImage(c *echo.Context) error {
 		return err
 	}
 	return c.Blob(http.StatusOK, mediaType, contents)
+}
+
+// conversationImagesRoute は、チャットから送る画像を受け取る操作である。
+const conversationImagesRoute = "/api/v1/terminal/sessions/:id/conversation/images"
+
+// isConversationImagesPath は、path が conversationImagesRoute の形かを返す。
+func isConversationImagesPath(path string) bool {
+	session, found := strings.CutPrefix(path, "/api/v1/terminal/sessions/")
+	if !found {
+		return false
+	}
+	id, rest, found := strings.Cut(session, "/")
+	return found && id != "" && rest == "conversation/images"
+}
+
+// MaxConversationImageBodyCeiling は、チャットから送る画像1枚の大きさの上限である。スマホの写真やスクリーン
+// ショットが収まる。Claude Code は、読んだ画像を自分で縮めてから送る。
+const MaxConversationImageBodyCeiling = int64(20 << 20)
+
+// AttachConversationImage は、チャットから送る画像を、セッションのシェルが動くマシン（このエンジンのマシン）の
+// ファイルに書き、その場所を答える。画面はその場所を Claude Code の入力欄に貼り付け、Claude Code が画像として読む。
+// 書く場所と名前はここで決め、ブラウザからは受け取らない。
+func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
+	id, ok := sessionIDParam(c)
+	if !ok {
+		return problem(c, http.StatusNotFound, "terminal_session_not_found")
+	}
+	session, ok := h.Registry.Lookup(id)
+	if !ok {
+		return problem(c, http.StatusNotFound, "terminal_session_not_found")
+	}
+	// 画像を読めるのは、このマシンで動く Claude Code だけである。
+	if _, err := h.foregroundTranscript(session.ForegroundProcess()); err != nil {
+		if errors.Is(err, claudecode.ErrNoTranscript) {
+			return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
+		}
+		return err
+	}
+	contents, err := io.ReadAll(io.LimitReader(c.Request().Body, MaxConversationImageBodyCeiling+1))
+	if err != nil {
+		return problem(c, http.StatusBadRequest, "invalid_request")
+	}
+	if int64(len(contents)) > MaxConversationImageBodyCeiling {
+		return problem(c, http.StatusRequestEntityTooLarge, "request_body_too_large")
+	}
+	attachedImageDirectory := h.AttachedImageDirectory
+	if attachedImageDirectory == nil {
+		attachedImageDirectory = claudecode.AttachedImageDirectory
+	}
+	directory, err := attachedImageDirectory()
+	if err != nil {
+		return err
+	}
+	path, err := claudecode.SaveAttachedImage(directory, contents)
+	if errors.Is(err, claudecode.ErrNotAnImage) {
+		return problem(c, http.StatusBadRequest, "terminal_conversation_not_an_image")
+	}
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusCreated, api.TerminalConversationAttachedImage{Path: path})
+}
+
+// optionalText は、空でない文字だけを、答えに付ける値にする。
+func optionalText(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 var errInvalidConversationCursor = errors.New("httpserver: the conversation cursor is not a position")
@@ -166,13 +237,20 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 				Output:     entry.Tool.Output,
 				State:      api.TerminalConversationToolCallState(entry.Tool.State),
 			}
-			if question := entry.Tool.Question; question != nil {
-				view.Tool.Question = &api.TerminalConversationQuestion{Text: question.Text, Options: question.Options}
+			if len(entry.Tool.Questions) > 0 {
+				questions := make([]api.TerminalConversationQuestion, 0, len(entry.Tool.Questions))
+				for _, question := range entry.Tool.Questions {
+					questions = append(questions, api.TerminalConversationQuestion{Text: question.Text, Options: question.Options, MultiSelect: question.MultiSelect})
+				}
+				view.Tool.Questions = &questions
 			}
 		}
 		entries = append(entries, view)
 	}
-	view := api.TerminalConversation{Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries, Queued: conversation.Queued}
+	view := api.TerminalConversation{
+		Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries, Queued: conversation.Queued,
+		Model: optionalText(conversation.Model), Effort: optionalText(conversation.Effort), PermissionMode: optionalText(conversation.PermissionMode),
+	}
 	if view.Queued == nil {
 		view.Queued = []string{}
 	}

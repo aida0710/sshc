@@ -174,6 +174,7 @@ var forwardedRoutes = []forwardedRoute{
 	// Claude Code の会話の画像。会話そのものはターミナルの操作として取り次ぐ（ForwardTerminal）。画像は大きいので、
 	// 溜めずに流す。
 	{method: http.MethodGet, path: "/terminal/sessions/:id/conversation/images/:image", file: true},
+	{method: http.MethodPost, path: "/terminal/sessions/:id/conversation/images", file: true},
 	{method: http.MethodGet, path: "/terminal/backgrounds"},
 	{method: http.MethodPost, path: "/terminal/backgrounds", file: true},
 	{method: http.MethodPut, path: "/terminal/backgrounds/capacity"},

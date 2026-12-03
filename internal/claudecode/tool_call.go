@@ -20,7 +20,7 @@ func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 			break
 		}
 	}
-	call.Question = singleChoiceQuestion(input)
+	call.Questions = askedQuestions(input)
 	switch {
 	case hasInput(input, "old_string") && hasInput(input, "new_string"):
 		call.Detail = bounded(replacementDiff(stringInput(input, "old_string"), stringInput(input, "new_string")), maximumToolTextBytes)
@@ -81,37 +81,42 @@ func replacementDiff(before string, after string) string {
 }
 
 const (
+	// maximumQuestions は、1回の呼び出しの問いとして読む数の上限である。Claude Code は4つまでしか受け取らない。
+	maximumQuestions = 4
 	// maximumQuestionOptions は、問いの選択肢として読む数の上限である。Claude Code は4つまでしか受け取らない。
 	maximumQuestionOptions = 8
 	// maximumQuestionRunes は、問いと選択肢のそれぞれの長さの上限である。
 	maximumQuestionRunes = 400
 )
 
-// singleChoiceQuestion は、入力が「問いが1つで、選択肢から1つを選ぶ」形（AskUserQuestion）のとき、その問いを返す。
-// 問いがいくつもあるものと、いくつも選べるものは、画面のボタンでは答えられないので nil を返す。
-func singleChoiceQuestion(input map[string]json.RawMessage) *Question {
-	var questions []struct {
+// askedQuestions は、入力が選択肢から選んでもらう問い（AskUserQuestion）の形のとき、その問いを返す。1つでも画面の
+// ボタンで答えられない問い（選択肢が無い、多すぎる）があれば、全部をターミナルで答えてもらうので nil を返す。
+func askedQuestions(input map[string]json.RawMessage) []Question {
+	var asked []struct {
 		Question    string `json:"question"`
 		MultiSelect bool   `json:"multiSelect"`
 		Options     []struct {
 			Label string `json:"label"`
 		} `json:"options"`
 	}
-	if json.Unmarshal(input["questions"], &questions) != nil || len(questions) != 1 {
+	if json.Unmarshal(input["questions"], &asked) != nil || len(asked) == 0 || len(asked) > maximumQuestions {
 		return nil
 	}
-	asked := questions[0]
-	if asked.MultiSelect || asked.Question == "" || len(asked.Options) == 0 || len(asked.Options) > maximumQuestionOptions {
-		return nil
-	}
-	question := Question{Text: boundedRunes(asked.Question, maximumQuestionRunes)}
-	for _, option := range asked.Options {
-		if option.Label == "" {
+	questions := make([]Question, 0, len(asked))
+	for _, one := range asked {
+		if one.Question == "" || len(one.Options) == 0 || len(one.Options) > maximumQuestionOptions {
 			return nil
 		}
-		question.Options = append(question.Options, boundedRunes(option.Label, maximumQuestionRunes))
+		question := Question{Text: boundedRunes(one.Question, maximumQuestionRunes), MultiSelect: one.MultiSelect}
+		for _, option := range one.Options {
+			if option.Label == "" {
+				return nil
+			}
+			question.Options = append(question.Options, boundedRunes(option.Label, maximumQuestionRunes))
+		}
+		questions = append(questions, question)
 	}
-	return &question
+	return questions
 }
 
 func boundedRunes(text string, limit int) string {

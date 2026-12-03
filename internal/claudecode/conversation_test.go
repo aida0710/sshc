@@ -273,22 +273,54 @@ func TestToolCallInAnEarlierPartIsNotShownAsStillRunning(t *testing.T) {
 	}
 }
 
-func TestQuestionWithOneChoiceCarriesItsOptions(t *testing.T) {
-	ask := func(questions ...map[string]any) *claudecode.Question {
+func TestQuestionsCarryTheirOptionsInTheOrderClaudeCodeShowsThem(t *testing.T) {
+	ask := func(questions ...map[string]any) []claudecode.Question {
 		conversation := readConversation(t, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "AskUserQuestion", "input": map[string]any{"questions": questions}}))
-		return conversation.Entries[0].Tool.Question
+		return conversation.Entries[0].Tool.Questions
 	}
 	options := []map[string]any{{"label": "ローカルだけ", "description": "…"}, {"label": "両方"}}
 
-	question := ask(map[string]any{"question": "どこまで直しますか？", "options": options})
-	if question == nil || question.Text != "どこまで直しますか？" || strings.Join(question.Options, "|") != "ローカルだけ|両方" {
-		t.Fatalf("question = %+v", question)
+	questions := ask(
+		map[string]any{"question": "どこまで直しますか？", "options": options},
+		map[string]any{"question": "どれを直しますか？", "options": options, "multiSelect": true},
+	)
+	if len(questions) != 2 {
+		t.Fatalf("questions = %+v", questions)
 	}
-	// ボタン1つでは答えられない問いは、問いとして出さない。
-	if question := ask(map[string]any{"question": "どれを直しますか？", "options": options, "multiSelect": true}); question != nil {
-		t.Fatalf("a question that takes several answers = %+v", question)
+	if first := questions[0]; first.Text != "どこまで直しますか？" || first.MultiSelect || strings.Join(first.Options, "|") != "ローカルだけ|両方" {
+		t.Fatalf("the first question = %+v", first)
 	}
-	if question := ask(map[string]any{"question": "1つ目", "options": options}, map[string]any{"question": "2つ目", "options": options}); question != nil {
-		t.Fatalf("two questions at once = %+v", question)
+	if second := questions[1]; second.Text != "どれを直しますか？" || !second.MultiSelect {
+		t.Fatalf("the second question = %+v", second)
+	}
+	// 選択肢の無い問いが混じると、画面のボタンでは答えきれないので、問いとして出さない。
+	if questions := ask(map[string]any{"question": "1つ目", "options": options}, map[string]any{"question": "2つ目"}); questions != nil {
+		t.Fatalf("questions with one that has no options = %+v", questions)
+	}
+}
+
+func TestConversationSaysTheModelEffortAndPermissionModeLastUsed(t *testing.T) {
+	conversation := readConversation(t,
+		`{"type":"permission-mode","permissionMode":"default"}`,
+		`{"type":"assistant","uuid":"a1","effort":"high","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"one"}]}}`,
+		`{"type":"permission-mode","permissionMode":"acceptEdits"}`,
+		`{"type":"assistant","uuid":"a2","effort":"medium","message":{"model":"claude-fable-5-2","content":[{"type":"text","text":"two"}]}}`,
+		`{"type":"assistant","uuid":"a3","message":{"model":"<synthetic>","content":[{"type":"text","text":"API Error"}]}}`,
+	)
+	if conversation.Model != "claude-fable-5-2" || conversation.Effort != "medium" || conversation.PermissionMode != "acceptEdits" {
+		t.Fatalf("model, effort, mode = %q, %q, %q", conversation.Model, conversation.Effort, conversation.PermissionMode)
+	}
+}
+
+func TestPromptWithImagesLeavesOutTheMarksClaudeCodePutInItsText(t *testing.T) {
+	conversation := readConversation(t, `{"type":"user","uuid":"u1","message":{"content":[`+
+		`{"type":"text","text":"[Image #1] [Image #2]この二枚を比べて"},`+
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}},`+
+		`{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}]}}`)
+	if len(conversation.Entries) != 1 {
+		t.Fatalf("entries = %+v", conversation.Entries)
+	}
+	if said := conversation.Entries[0]; said.Text != "この二枚を比べて" || len(said.Images) != 2 {
+		t.Fatalf("the prompt = %q with %d images", said.Text, len(said.Images))
 	}
 }

@@ -106,6 +106,9 @@ func requestBodyCeiling(request *http.Request) int64 {
 	if request.Method == http.MethodPost && path == backgroundsRoute {
 		return MaxBackgroundUploadBodyCeiling
 	}
+	if request.Method == http.MethodPost && isConversationImagesPath(path) {
+		return MaxConversationImageBodyCeiling
+	}
 	return MaxRequestBodyCeiling
 }
 

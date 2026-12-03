@@ -13,6 +13,8 @@ export type ConversationSource = {
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<Conversation | null>;
   // terminalSessionConversationImage は、会話の項目に付いた画像1枚を返す。
   terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
+  // attachTerminalSessionConversationImage は、チャットから送る画像をエンジンのマシンのファイルに書き、その場所を返す。
+  attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string>;
 };
 
 // ReadConversation は、読んだ会話と、それより前を読み足す操作である。

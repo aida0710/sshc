@@ -9,6 +9,7 @@ import { ConversationPanel } from "../conversation/ConversationPanel";
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
+import { shownScreenText, waitForOutput } from "./screenWaits";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
 import { reconnectsOnEnter } from "./sessionStatus";
@@ -98,7 +99,7 @@ type TerminalViewProps = {
   onRemoveFromSplit?: () => void;
   // splitRefusal は、このセッションの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
-  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage">;
+  api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
   // conversationView は、Claude Code が動いているターミナルを、どの形で出すか（設定で選んだもの）である。
   conversationView?: ConversationView;
   // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
@@ -375,9 +376,20 @@ export function TerminalView({
     splitFits,
     chosenView: conversationView,
     composer,
+    screen: {
+      redrawn: (limitMs, until) => {
+        const view = assembled.current?.view;
+        return view === undefined ? Promise.resolve(false) : waitForOutput(view, limitMs, until);
+      },
+      shownText: () => {
+        const view = assembled.current?.view;
+        return view === undefined ? "" : shownScreenText(view);
+      },
+    },
     sendInput: (text) => assembled.current?.send(text),
     sendPaste: (text) => assembled.current?.paste(text),
     sendKey: (key) => assembled.current?.sendKey(key),
+    notice: setTerminalNotice,
   });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
@@ -658,8 +670,6 @@ export function TerminalView({
           <TerminalOverflowMenu
             {...(mobile ? {
               onSearch: search.toggle,
-              onPreviousPrompt: () => assembled.current?.prompts.jump(-1),
-              onNextPrompt: () => assembled.current?.prompts.jump(1),
             } : {})}
             onSplit={onSplit}
             splitPane={splitPane}

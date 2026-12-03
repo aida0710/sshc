@@ -2330,12 +2330,20 @@ type TerminalControlResponseState string
 
 // TerminalConversation defines model for TerminalConversation.
 type TerminalConversation struct {
-	Cursor    *string                     `json:"cursor,omitempty"`
-	Earlier   bool                        `json:"earlier"`
-	Entries   []TerminalConversationEntry `json:"entries"`
-	Queued    []string                    `json:"queued"`
-	Revision  string                      `json:"revision"`
-	Unchanged bool                        `json:"unchanged"`
+	Cursor         *string                     `json:"cursor,omitempty"`
+	Earlier        bool                        `json:"earlier"`
+	Effort         *string                     `json:"effort,omitempty"`
+	Entries        []TerminalConversationEntry `json:"entries"`
+	Model          *string                     `json:"model,omitempty"`
+	PermissionMode *string                     `json:"permissionMode,omitempty"`
+	Queued         []string                    `json:"queued"`
+	Revision       string                      `json:"revision"`
+	Unchanged      bool                        `json:"unchanged"`
+}
+
+// TerminalConversationAttachedImage defines model for TerminalConversationAttachedImage.
+type TerminalConversationAttachedImage struct {
+	Path string `json:"path"`
 }
 
 // TerminalConversationEntry defines model for TerminalConversationEntry.
@@ -2361,8 +2369,9 @@ type TerminalConversationImageMediaType string
 
 // TerminalConversationQuestion defines model for TerminalConversationQuestion.
 type TerminalConversationQuestion struct {
-	Options []string `json:"options"`
-	Text    string   `json:"text"`
+	MultiSelect bool     `json:"multiSelect"`
+	Options     []string `json:"options"`
+	Text        string   `json:"text"`
 }
 
 // TerminalConversationToolCall defines model for TerminalConversationToolCall.
@@ -2371,7 +2380,7 @@ type TerminalConversationToolCall struct {
 	DetailKind TerminalConversationToolCallDetailKind `json:"detailKind"`
 	Name       string                                 `json:"name"`
 	Output     string                                 `json:"output"`
-	Question   *TerminalConversationQuestion          `json:"question,omitempty"`
+	Questions  *[]TerminalConversationQuestion        `json:"questions,omitempty"`
 	State      TerminalConversationToolCallState      `json:"state"`
 	Summary    string                                 `json:"summary"`
 }
