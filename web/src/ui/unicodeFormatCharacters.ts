@@ -15,3 +15,14 @@ export function escapeFormatCharacter(character: string): string {
   if (!formatCharacter.test(character)) return character;
   return `\\u{${(character.codePointAt(0) ?? 0).toString(16)}}`;
 }
+
+// invisibleCharacter は、画面に何も描かれないか、前後の文字の並びや見え方を変える文字である。書式の文字に加えて、
+// 行と段落の区切りと、改行とタブのほかの制御文字を含む。許可のカードのように、プログラムが実行する前の文を
+// 見せる所で使う。
+const invisibleCharacter = /[\p{Cf}\p{Zl}\p{Zp}]|[^\P{Cc}\n\t]/gu;
+
+// revealInvisibleCharacters は、不可視文字を <U+202E> の形に置き換える。ブラウザは双方向の制御文字に従って文字を
+// 並べ替えて描くので、そのままでは、実行されるコマンドと違う並びに見える。
+export function revealInvisibleCharacters(text: string): string {
+  return text.replace(invisibleCharacter, (character) => `<U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}>`);
+}

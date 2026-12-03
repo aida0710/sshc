@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { revealInvisibleCharacters } from "./invisibleCharacters";
+import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
 
 describe("revealInvisibleCharacters", () => {
   it("双方向の制御文字を、並べ替えられない <U+…> の形にする", () => {

@@ -1,6 +1,6 @@
 import { useTranslate } from "../i18n/context";
 import type { ConversationToolCall } from "./conversationBlocks";
-import { revealInvisibleCharacters } from "./invisibleCharacters";
+import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
 import { summaryStartsDetail } from "./toolCallTarget";
 import { ToolCallDetail } from "./ToolCallDetail";
 
