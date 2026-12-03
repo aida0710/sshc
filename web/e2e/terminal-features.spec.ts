@@ -54,7 +54,7 @@ test("opens and copies a complete URL from its wrapped continuation", async ({ p
   const clickPosition = { x: rowBounds.x + 25, y: rowBounds.y + rowBounds.height / 2 };
   await page.mouse.click(clickPosition.x, clickPosition.y);
   const actions = page.getByRole("dialog", { name: "Terminal link actions" });
-  await expect(actions.locator("p")).toHaveAttribute("title", url);
+  await expect(actions.getByText(url, { exact: true })).toBeVisible();
   if (visualDirectory !== undefined) {
     await page.screenshot({ path: join(visualDirectory, "terminal-wrapped-url.png"), fullPage: true });
   }

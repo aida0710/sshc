@@ -1560,7 +1560,7 @@ test("a tap on the second row of a URL that a program broke before a mark opens 
 
   await page.touchscreen.tap(rest.x + rest.width / 2, rest.y + rest.height / 2);
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", `${firstRow}=http%3A%2F%2F127.0.0.1%2Fcallback`);
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText(`${firstRow}=http%3A%2F%2F127.0.0.1%2Fcallback`, { exact: true })).toBeVisible();
 });
 
 test("a tap on a row of a URL broken over the rows of a table cell opens the whole URL", async ({ page, installation }) => {
@@ -1577,7 +1577,7 @@ test("a tap on a row of a URL broken over the rows of a table cell opens the who
 
   await page.touchscreen.tap(middle.x + middle.width * 0.7, middle.y + middle.height / 2);
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/guides/installation/index.html");
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText("https://example.test/guides/installation/index.html", { exact: true })).toBeVisible();
 });
 
 // Claude Code は、右に4桁の余白を残して自分で折り返し、続きを字下げして出す。自分で打った依頼の文の URL には行き先
@@ -1604,7 +1604,7 @@ test("a tap on the second row of a URL a program wrapped before its right margin
 
   await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", url);
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText(url, { exact: true })).toBeVisible();
 });
 
 // Claude Code は、出した URL に OSC 8 で宛先を付ける。続きの行に / や = が1つも無い URL は、画面の文字だけでは
@@ -1620,7 +1620,7 @@ test("a tap on the second row of a URL a program linked with OSC 8 opens the who
 
   await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", url);
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText(url, { exact: true })).toBeVisible();
 });
 
 // leftOfWord は、root の中の字のうち word の最初の字の左端である。字が描かれた所と、選択用の層の字の所を比べる。
@@ -2015,7 +2015,7 @@ test("a tap on a link while the program moves its rows opens the link the finger
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await client.detach();
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/first");
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText("https://example.test/first", { exact: true })).toBeVisible();
 });
 
 // 全画面のプログラムが文の端まで来ていると、払った惰性がホイールを送り続けても、行は動かない。止まって見える行を
@@ -2031,7 +2031,7 @@ test("a tap on a link right after a flick that the full-screen program at its en
   await swipe(page, { x: box.x + box.width / 2, y: box.y + box.height * 0.7 }, { x: box.x + box.width / 2, y: box.y + box.height * 0.3 });
   await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
 
-  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).locator("p")).toHaveAttribute("title", "https://example.test/at-the-end");
+  await expect(page.getByRole("dialog", { name: "Terminal link actions" }).getByText("https://example.test/at-the-end", { exact: true })).toBeVisible();
 });
 
 // 打っている行を押してカーソルを動かすのは、sshc が送る矢印で、ユーザーが打ったものではない。押した行が見えている

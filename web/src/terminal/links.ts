@@ -19,6 +19,15 @@ export function isSafeHttpURL(value: string): boolean {
   }
 }
 
+// urlHost は、URL が開くホスト（ポートを含む）を返す。URL として読めなければ null。
+export function urlHost(value: string): string | null {
+  try {
+    return new URL(value).host;
+  } catch {
+    return null;
+  }
+}
+
 export function modifierOpensLink(event: Pick<MouseEvent, "ctrlKey" | "metaKey">): boolean {
   return event.ctrlKey || event.metaKey;
 }

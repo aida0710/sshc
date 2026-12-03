@@ -114,19 +114,22 @@ function linksAcrossBoundaries(text: string, { boundaries, softBoundaries, allow
   ];
 }
 
-// bufferRangeText returns the text that a link range covers, read by cells: a
-// slice of the row's string is shifted by one for every two-cell character
-// before the link. The range continues across wrapped rows.
+// bufferRangeText は、リンクの範囲が覆う文字を、セルごとに画面に見えるとおりに読む（appendCell）。行の文字列を
+// 切り出すと、リンクより前の2桁の文字の数だけ位置がずれ、見えないセルの文字も入る。範囲は折り返した行をまたいで続く。
 export function bufferRangeText(buffer: IBuffer, range: IBufferRange): string {
-  let text = "";
+  const logical = newLogicalLine();
   for (let row = range.start.y; row <= range.end.y; row += 1) {
     const line = buffer.getLine(row - 1);
     if (!line) return "";
     const start = row === range.start.y ? range.start.x - 1 : 0;
     const end = row === range.end.y ? range.end.x : line.length;
-    text += line.translateToString(false, start, end);
+    for (let column = start; column < end; column += 1) {
+      const cell = line.getCell(column);
+      // 2桁の文字の右半分のセルは、左のセルが文字を持つ。
+      if (cell && cell.getWidth() !== 0) appendCell(logical, cell, { row: row - 1, column });
+    }
   }
-  return text;
+  return logical.text;
 }
 
 // WrappedRows は、折り返された行のつながりを1続きにした文字と、soft な変わり目（continuationOf）の位置である。

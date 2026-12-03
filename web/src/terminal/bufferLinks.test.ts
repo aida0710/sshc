@@ -2,6 +2,7 @@ import { Terminal } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
 import { bufferRangeText, findBufferLinks } from "./bufferLinks";
 import { attachLinkProvider } from "./linkProvider";
+import { linkTextNamesTarget, osc8Link } from "./links";
 import type { ILinkProvider, ILink } from "@xterm/xterm";
 
 async function terminalWithOutput(output: string, cols = 30): Promise<Terminal> {
@@ -141,6 +142,37 @@ describe("the text a link range covers", () => {
     try {
       expect(bufferRangeText(terminal.buffer.active, { start: { x: 5, y: 1 }, end: { x: 16, y: 2 } }))
         .toBe("https://example.test/a-long-path");
+    } finally { terminal.dispose(); }
+  });
+});
+
+// 見えない属性（SGR 8）のセルは、xterm.js の描画では何も出ない。リンクの文字は、画面に見える文字だけで読む。
+describe("見えないセルを含むリンク", () => {
+  const visible = "https://mirage.test";
+  const concealed = "@pelican.test/login";
+  const output = `${visible}\u001b[8m${concealed}\u001b[28m`;
+
+  it("修飾キーで押すと、見えている文字の行き先だけを開く", async () => {
+    const terminal = await terminalWithOutput(output, 80);
+    let provider: ILinkProvider | undefined;
+    terminal.registerLinkProvider = (registered) => { provider = registered; return { dispose() {} }; };
+    const opened: string[] = [];
+    attachLinkProvider(terminal, { open: (target) => opened.push(target), select: () => {}, point: () => {} });
+    try {
+      const links = await new Promise<ILink[] | undefined>((resolve) => provider?.provideLinks(1, resolve));
+      for (const link of links ?? []) link.activate(new MouseEvent("click", { ctrlKey: true }), link.text);
+      expect(opened).toEqual([visible]);
+    } finally { terminal.dispose(); }
+  });
+
+  it("表示の文字の一部が見えないOSC 8のリンクは、行き先と同じ文字とみなさない", async () => {
+    const target = `${visible}${concealed}`;
+    const terminal = await terminalWithOutput(`\u001b]8;;${target}\u001b\\${output}\u001b]8;;\u001b\\`, 80);
+    try {
+      const range = { start: { x: 1, y: 1 }, end: { x: target.length, y: 1 } };
+      const link = osc8Link({ target, visibleText: bufferRangeText(terminal.buffer.active, range), start: 0, end: range.end.x });
+      expect(link?.text.trim()).toBe(visible);
+      expect(linkTextNamesTarget(link!)).toBe(false);
     } finally { terminal.dispose(); }
   });
 });

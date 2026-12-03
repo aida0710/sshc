@@ -73,6 +73,25 @@ describe("TerminalLinkPopover", () => {
     expect(writeText).toHaveBeenCalledWith("https://example.com/actual");
   });
 
+  it("URLの行き先は、ホストを別の行に出し、ホストもURL全体も切り詰めない", () => {
+    const target = "https://mirage.test.sign-in.account-verification.session-0123456789@pelican.test/login";
+    render(
+      <LanguageProvider>
+        <TerminalLinkPopover
+          selection={{ link: { kind: "url", text: "sign in", target, start: 0, end: 7 }, x: 20, y: 30 }}
+          onClose={() => undefined}
+        />
+      </LanguageProvider>,
+    );
+
+    // 画面の幅を測れない jsdom では、切り詰めないことを truncate の有無で確かめる。
+    const host = screen.getByText("pelican.test");
+    const address = screen.getByText(target);
+    expect(host).not.toBe(address);
+    expect(host).not.toHaveClass("truncate");
+    expect(address).not.toHaveClass("truncate");
+  });
+
   it("moves focus to the first action and returns it to the terminal when closed with Escape", async () => {
     const user = userEvent.setup();
     const terminalInput = document.createElement("textarea");
