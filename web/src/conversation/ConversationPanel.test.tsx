@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationEntry, ConversationToolCall } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
+import { ConversationImageLoaderContext } from "./ConversationImages";
 import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
 
 const call = (name: string, more: Partial<ConversationToolCall> = {}): ConversationToolCall => ({ name, summary: "", detail: "", detailKind: "plain", output: "", state: "finished", ...more });
@@ -130,5 +131,33 @@ describe("ConversationPanel", () => {
     const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }], { queued: ["テストも足して"] }), { programStatus: { state: "working", version: 1 } });
     await userEvent.click(screen.getByRole("button", { name: "Stop the work and send now" }));
     expect(given.stop).toHaveBeenCalledOnce();
+  });
+
+  it("発言に付けた画像を出し、押すと大きく出す", async () => {
+    const loadImage = vi.fn(async () => "data:image/png;base64,AAAA");
+    render(
+      <ConversationImageLoaderContext.Provider value={loadImage}>
+        <ConversationPanel conversation={conversationOf([{ id: "u1", kind: "prompt", text: "この画面を直して", images: [{ id: "120-1", mediaType: "image/png" }] }])}
+          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
+      </ConversationImageLoaderContext.Provider>,
+    );
+    const image = await screen.findByRole("img", { name: "Image" });
+    expect(image).toHaveAttribute("src", "data:image/png;base64,AAAA");
+    expect(loadImage).toHaveBeenCalledWith("120-1");
+    await userEvent.click(screen.getByRole("button", { name: "Show the image larger" }));
+    expect(screen.getByRole("button", { name: "Show the image smaller" })).toBeInTheDocument();
+  });
+
+  it("道具の結果の画像は、呼び出しを開いたときにだけ取りに行く", async () => {
+    const loadImage = vi.fn(async () => "data:image/png;base64,AAAA");
+    render(
+      <ConversationImageLoaderContext.Provider value={loadImage}>
+        <ConversationPanel conversation={conversationOf([{ id: "t1", kind: "tool", tool: call("Read", { summary: "/work/pelican/shot.png" }), images: [{ id: "300-0-0", mediaType: "image/png" }] }])}
+          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
+      </ConversationImageLoaderContext.Provider>,
+    );
+    expect(loadImage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Read/ }));
+    expect(await screen.findByRole("img", { name: "Image" })).toBeInTheDocument();
   });
 });

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { blobDataURL } from "../ui/blobDataURL";
+import type { ConversationImageLoader } from "./ConversationImages";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { KeyBarKey } from "../keybar/keySequences";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
@@ -14,6 +16,8 @@ export type TerminalConversation = {
   // loadingEarlier は、前の部分を読み足している最中かである。
   loadingEarlier: boolean;
   loadEarlier: () => void;
+  // loadImage は、会話の項目に付いた画像を、描ける URL にして返す。
+  loadImage: ConversationImageLoader;
   // view は、いま出している形である。会話を読めないあいだは terminal。
   view: ConversationView;
   setView: (view: ConversationView) => void;
@@ -47,6 +51,16 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
   });
   // 切れたセッションの会話は、もう送れないので出さない。
   const conversation = connected ? read.history : null;
+  // 1度読んだ画像は持っておく。チャットを出し直すたびに取り直さない。
+  const loadedImages = useRef(new Map<string, Promise<string>>());
+  const sessionId = session.id;
+  const loadImage = useCallback<ConversationImageLoader>((imageId) => {
+    const loaded = loadedImages.current.get(imageId) ?? api.terminalSessionConversationImage(sessionId, imageId).then(blobDataURL);
+    loadedImages.current.set(imageId, loaded);
+    // 読めなかった画像は、次に出すときに取り直す。
+    loaded.catch(() => loadedImages.current.delete(imageId));
+    return loaded;
+  }, [api, sessionId]);
   // chosen は、このターミナルでユーザーが選んだ形である。選ぶまでは設定の形を使う。
   const [chosen, setChosen] = useState<ConversationView | null>(null);
   const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, splitFits);
@@ -73,5 +87,5 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
     },
     showTerminal: () => setChosen("terminal"),
   };
-  return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, view, setView: setChosen, actions };
+  return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, loadImage, view, setView: setChosen, actions };
 }

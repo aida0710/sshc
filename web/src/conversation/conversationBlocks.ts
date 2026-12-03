@@ -4,12 +4,14 @@ export type Conversation = components["schemas"]["TerminalConversation"];
 export type ConversationEntry = components["schemas"]["TerminalConversationEntry"];
 export type ConversationToolCall = components["schemas"]["TerminalConversationToolCall"];
 
-// IdentifiedToolCall は、道具の呼び出しと、その項目の番号である。
-export type IdentifiedToolCall = { id: string; call: ConversationToolCall };
+export type ConversationImage = components["schemas"]["TerminalConversationImage"];
+
+// IdentifiedToolCall は、道具の呼び出しと、その項目の番号、結果に入っていた画像である。
+export type IdentifiedToolCall = { id: string; call: ConversationToolCall; images: readonly ConversationImage[] };
 
 // ConversationBlock は、画面に並べる会話のまとまりである。続けて呼んだ道具は1つのまとまりになる。
 export type ConversationBlock =
-  | { kind: "prompt" | "reply"; id: string; text: string }
+  | { kind: "prompt" | "reply"; id: string; text: string; images: readonly ConversationImage[] }
   | { kind: "tools"; id: string; calls: IdentifiedToolCall[] };
 
 // conversationBlocks は、会話の項目を、画面に並べるまとまりにする。
@@ -17,12 +19,13 @@ export function conversationBlocks(entries: readonly ConversationEntry[]): Conve
   const blocks: ConversationBlock[] = [];
   for (const entry of entries) {
     if (entry.tool === undefined) {
-      if (entry.kind !== "tool") blocks.push({ kind: entry.kind, id: entry.id, text: entry.text ?? "" });
+      if (entry.kind !== "tool") blocks.push({ kind: entry.kind, id: entry.id, text: entry.text ?? "", images: entry.images ?? [] });
       continue;
     }
     const last = blocks.at(-1);
-    if (last?.kind === "tools") last.calls.push({ id: entry.id, call: entry.tool });
-    else blocks.push({ kind: "tools", id: entry.id, calls: [{ id: entry.id, call: entry.tool }] });
+    const call = { id: entry.id, call: entry.tool, images: entry.images ?? [] };
+    if (last?.kind === "tools") last.calls.push(call);
+    else blocks.push({ kind: "tools", id: entry.id, calls: [call] });
   }
   return blocks;
 }

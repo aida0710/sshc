@@ -267,6 +267,7 @@ In the chat you can:
 - Answer a permission question with Allow or Deny
 - Answer a question from Claude Code by pressing one of its options
 - Type `/` and pick a command
+- See the images you pasted and the ones Claude Code read (press one to show it larger)
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages (**Load earlier messages** at the start of the conversation)
 

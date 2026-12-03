@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
@@ -280,4 +280,27 @@ test("earlier messages are loaded into the chat, and what waits in the queue is 
   // 記録の始めまで読むと、読み込むボタンは無くなる。
   await expect(log.getByRole("button", { name: "Load earlier messages" })).toHaveCount(0);
   await capture(page, "phone-conversation-earlier");
+});
+
+test("an image pasted with a prompt, and one in a tool's result, are shown in the chat", async ({ page, installation }) => {
+  const picture = await readFile(resolve(process.cwd(), "..", "pages", "public", "images", "sftp-desktop.png"));
+  const asked: string[] = [];
+  await page.route("**/api/v1/terminal/sessions/*/conversation/images/*", (route) => {
+    asked.push(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
+    return route.fulfill({ contentType: "image/png", body: picture });
+  });
+  await answerConversation(page, [
+    { id: "u9", kind: "prompt", text: "この画面の一覧の並びを直して。", images: [{ id: "4096-1", mediaType: "image/png" }] },
+    { id: "t9", kind: "tool", tool: tool("Read", "/work/pelican/shot.png"), images: [{ id: "8192-0-0", mediaType: "image/png" }] },
+  ]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  // 発言の画像はすぐ出る。道具の結果の画像は、呼び出しを開くまで取りに行かない。
+  await expect(log.getByRole("img", { name: "Image" })).toHaveCount(1);
+  expect(asked).toEqual(["4096-1"]);
+  await log.getByRole("button", { name: /Read \/work\/pelican\/shot\.png/ }).click();
+  await expect(log.getByRole("img", { name: "Image" })).toHaveCount(2);
+  await capture(page, "pc-conversation-images");
 });

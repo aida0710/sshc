@@ -7,6 +7,7 @@ import { useElementHeight } from "../ui/useElementHeight";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
+import { ConversationImages } from "./ConversationImages";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { ToolCallGroup } from "./ToolCalls";
 
@@ -45,8 +46,9 @@ function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean 
   if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={grouped} />;
   if (block.kind === "prompt") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-select-fill px-3 py-2 text-ui leading-5 text-ink">{block.text}</div>
+      <div className="flex flex-col items-end gap-1.5">
+        <ConversationImages images={block.images} align="end" />
+        {block.text === "" ? null : <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-select-fill px-3 py-2 text-ui leading-5 text-ink">{block.text}</div>}
       </div>
     );
   }

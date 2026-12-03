@@ -17,6 +17,8 @@ const (
 	maximumToolTextBytes = 16 << 10
 	// maximumSummaryRunes は、道具の1行の説明の長さの上限である。画面は1行に収まる分だけを出す。
 	maximumSummaryRunes = 200
+	// maximumEntryImages は、1つの項目に付ける画像の数の上限である。
+	maximumEntryImages = 16
 	// maximumQueuedPrompts は、順番待ちとして持つ発言の数の上限である。ユーザーが作業中に続けて送る数より多い。
 	maximumQueuedPrompts = 32
 	// maximumQueuedPromptBytes は、順番待ちの発言1つとして返す大きさの上限である。画面は始めの部分を出す。
@@ -40,6 +42,27 @@ type transcriptLine struct {
 	Message   struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// Attachment は、type が attachment の行の中身である。Claude Code が作業している途中で受け取ったユーザーの
+	// 発言は、発言の行ではなく、この形（Type が queued_command）で書かれる。
+	Attachment struct {
+		Type   string          `json:"type"`
+		Prompt json.RawMessage `json:"prompt"`
+		Origin struct {
+			Kind string `json:"kind"`
+		} `json:"origin"`
+	} `json:"attachment"`
+}
+
+// userContent は、この行がユーザーの発言なら、その中身（文か、ブロックの並び）を返す。発言の行と、作業の途中で
+// 受け取った発言の行がこれに当たる。終わったタスクの知らせのように、Claude Code が自分で差し込んだものは違う。
+func (line transcriptLine) userContent() (json.RawMessage, bool) {
+	switch {
+	case line.Type == "user":
+		return line.Message.Content, true
+	case line.Type == "attachment" && line.Attachment.Type == "queued_command" && line.Attachment.Origin.Kind == "human":
+		return line.Attachment.Prompt, true
+	}
+	return nil, false
 }
 
 // contentBlock は、発言の中の1ブロックである。
@@ -52,6 +75,12 @@ type contentBlock struct {
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
 	IsError   bool            `json:"is_error"`
+	// Source は、画像のブロックの中身である。
+	Source struct {
+		Type      string `json:"type"`
+		MediaType string `json:"media_type"`
+		Data      string `json:"data"`
+	} `json:"source"`
 }
 
 // conversationBuilder は、記録の行を順に受け取り、会話の項目にする。
@@ -87,9 +116,11 @@ func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	if line.IsSidechain || line.IsMeta || line.IsCompactSummary {
 		return
 	}
+	if content, ok := line.userContent(); ok {
+		b.addUserContent(line.UUID, content)
+		return
+	}
 	switch line.Type {
-	case "user":
-		b.addUserLine(line)
 	case "assistant":
 		b.addAssistantLine(line)
 	case "queue-operation":
@@ -131,20 +162,46 @@ func (b *conversationBuilder) queuedPrompts() []string {
 	return prompts
 }
 
-func (b *conversationBuilder) addUserLine(line transcriptLine) {
+// addUserContent は、ユーザーの発言の行の中身を足す。id は行の番号である。
+func (b *conversationBuilder) addUserContent(id string, content json.RawMessage) {
 	var text string
-	if json.Unmarshal(line.Message.Content, &text) == nil {
-		b.addUserText(line.UUID, text)
+	if json.Unmarshal(content, &text) == nil {
+		_ = b.addUserText(id, text)
 		return
 	}
-	for index, block := range blocksOf(line.Message.Content) {
+	// 発言に付けた画像は、同じ行の文の項目に入れる。文の無い発言（画像だけを貼った）は、画像だけの項目にする。
+	var images []Image
+	prompt := -1
+	for index, block := range blocksOf(content) {
 		switch block.Type {
 		case "text":
-			b.addUserText(line.UUID+"/"+strconv.Itoa(index), block.Text)
+			if b.addUserText(id+"/"+strconv.Itoa(index), block.Text) && prompt < 0 {
+				prompt = len(b.entries) - 1
+			}
+		case "image":
+			if image, ok := b.imageAt(block, strconv.Itoa(index)); ok {
+				images = append(images, image)
+			}
 		case "tool_result":
-			b.finishTool(block)
+			b.finishTool(block, index)
 		}
 	}
+	if len(images) == 0 {
+		return
+	}
+	if prompt < 0 {
+		b.entries = append(b.entries, Entry{ID: id + "/images", Kind: EntryPrompt, Offset: b.offset})
+		prompt = len(b.entries) - 1
+	}
+	b.entries[prompt].Images = images
+}
+
+// imageAt は、いま読んでいる行の、番号 path のブロックの画像を返す。画面に出せる種類の画像でなければ false。
+func (b *conversationBuilder) imageAt(block contentBlock, path string) (Image, bool) {
+	if block.Source.Type != "base64" || !shownImageTypes[block.Source.MediaType] {
+		return Image{}, false
+	}
+	return Image{ID: strconv.FormatInt(b.offset, 10) + "-" + path, MediaType: block.Source.MediaType}, true
 }
 
 // insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
@@ -153,12 +210,14 @@ func (b *conversationBuilder) addUserLine(line transcriptLine) {
 var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|\[Request interrupted by user)`)
 
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
-func (b *conversationBuilder) addUserText(id string, text string) {
+// 足したかを返す。
+func (b *conversationBuilder) addUserText(id string, text string) bool {
 	text = strings.TrimSpace(text)
 	if text == "" || insertedByClaudeCode.MatchString(text) {
-		return
+		return false
 	}
 	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Offset: b.offset, Text: bounded(text, maximumTextBytes)})
+	return true
 }
 
 func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
@@ -181,10 +240,19 @@ func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
 }
 
 // finishTool は、道具の結果を、その呼び出しの項目に入れる。呼び出しが読んだ範囲より前にある結果は捨てる。
-func (b *conversationBuilder) finishTool(result contentBlock) {
+// blockIndex は、結果のブロックの、行の中の番号である。
+func (b *conversationBuilder) finishTool(result contentBlock, blockIndex int) {
 	index, ok := b.toolEntries[result.ToolUseID]
 	if !ok {
 		return
+	}
+	for inner, block := range blocksOf(result.Content) {
+		if block.Type != "image" || len(b.entries[index].Images) >= maximumEntryImages {
+			continue
+		}
+		if image, ok := b.imageAt(block, strconv.Itoa(blockIndex)+"-"+strconv.Itoa(inner)); ok {
+			b.entries[index].Images = append(b.entries[index].Images, image)
+		}
 	}
 	call := b.entries[index].Tool
 	call.Output = bounded(strings.TrimRight(resultText(result.Content), "\n"), maximumToolTextBytes)

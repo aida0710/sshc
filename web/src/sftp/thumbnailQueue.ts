@@ -1,5 +1,5 @@
 import type { SftpApi } from "./api";
-import { blobDataURL } from "./blobDataURL";
+import { blobDataURL } from "../ui/blobDataURL";
 
 // maxThumbnailsInFlight is how many thumbnails the page asks for at once. The engine makes a host's one at a time, so
 // a longer line would only be requests that a scroll has to cancel. The rest of the page's requests keep the

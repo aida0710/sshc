@@ -46,6 +46,8 @@ type Entry struct {
 	// Text は発言である。Claude の発言は Markdown で書かれている。
 	Text string
 	Tool *ToolCall
+	// Images は、発言に付けた画像と、道具の結果に入っていた画像である。中身は ReadImage で読む。
+	Images []Image
 }
 
 // ToolCall は、道具の呼び出し1回と、その結果である。
@@ -60,6 +62,13 @@ type ToolCall struct {
 	State      ToolState
 	// Question は、道具がユーザーに選択肢を1つ選んでもらう問いのとき、その問いである。それ以外は nil。
 	Question *Question
+}
+
+// Image は、会話の項目に付いた画像1枚である。中身は記録の行の中にあり、大きいので項目には入れない。
+type Image struct {
+	// ID は、記録の中の画像の場所である（行の位置と、行の中のブロックの番号）。ReadImage に渡す。
+	ID        string
+	MediaType string
 }
 
 // Question は、Claude がユーザーに尋ねる問い1つと、その選択肢である。選択肢は画面に出る順に並ぶ。
@@ -92,8 +101,9 @@ const (
 	// maximumConversationBytes は、返す項目の文字を合わせた大きさの上限である。超える分は古い項目から落とす。
 	// 画面は数秒ごとに受け取り、リモートセッションでは SSH の上を通るので、1回の答えを抑える。
 	maximumConversationBytes = 1 << 20
-	// maximumLineBytes は、記録の1行として読む大きさの上限である。画像を含む行はこれを超えるので読み飛ばす。
-	maximumLineBytes = 2 << 20
+	// maximumLineBytes は、記録の1行として読む大きさの上限である。画像を含む行は数 MiB になる（Claude Code は
+	// 画像を縮めてから記録に入れる）。API とのやり取りをまるごと写した行はこれを超えるので、読み飛ばす。
+	maximumLineBytes = 8 << 20
 )
 
 // Revision は、場所 path の記録の今の Revision を返す。記録を読まずに、変わったかを確かめるのに使う。

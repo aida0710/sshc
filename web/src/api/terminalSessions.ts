@@ -60,6 +60,8 @@ export type TerminalSessionsApi = {
   // 画面が出している revision を渡すと、変わっていない会話は項目なしで返る。
   // before（前に受け取った cursor）を渡すと、記録の終わりではなく、その位置より前の部分を返す。
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<TerminalConversation | null>;
+  // terminalSessionConversationImage は、会話の項目に付いた画像1枚（会話の答えが渡した ID のもの）を返す。
+  terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
   // shellProfiles lists the shells this engine can open: a run target's own,
   // not this machine's.
   shellProfiles(): Promise<LocalShellProfileList>;
@@ -71,6 +73,8 @@ const directoryUnknownCodes = ["terminal_directory_unavailable", "terminal_sessi
 // エンジンがセッションの会話を読めないか、エンジンに聞けないときのコード。画面はターミナルだけを出す。
 // 会話は数秒ごとに聞くので、失敗を毎回は知らせない。答えなくなったエンジンは、セッションの一覧を通して
 // すでに画面を変えている。この操作より古いエンジンには、この操作のパスが無い。
+// 画像を読めないときは、その画像の場所に何も出さないだけにする。
+const conversationImageUnknownCodes = ["terminal_conversation_image_not_found", "terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed", "network_request_failed"];
 const conversationUnknownCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed", "network_request_failed", "remote_engine_connect_failed", "remote_engine_not_running", "remote_engine_failed"];
 
 function validateTerminalSessionList(value: unknown): TerminalSessionList {
@@ -198,6 +202,11 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         if (conversationUnknownCodes.includes(failureCode(error))) return null;
         throw error;
       }
+    },
+    async terminalSessionConversationImage(id, imageId) {
+      const response = await apiClient.send(`${base}/sessions/${encodeURIComponent(id)}/conversation/images/${encodeURIComponent(imageId)}`, { method: "GET" }, { locallyHandledCodes: conversationImageUnknownCodes });
+      if (!response.ok) throw new Error("conversation_image_unreadable");
+      return await response.blob();
     },
     async moveTerminalSession(id, { workspaceId, beforeId }) {
       return validateTerminalSessionList(
