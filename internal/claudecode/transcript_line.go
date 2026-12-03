@@ -2,6 +2,7 @@ package claudecode
 
 import (
 	"encoding/json"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -126,11 +127,15 @@ func (b *conversationBuilder) addUserLine(line transcriptLine) {
 	}
 }
 
-// addUserText は、ユーザーが打った発言を足す。タグで始まる発言は、Claude Code が会話に差し込んだ知らせ
-// （終わったタスク、スラッシュコマンドの出力）で、ユーザーの言葉ではない。
+// insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
+// その出力、! で打ったコマンド、差し込んだ注意）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
+// これに当たらない。
+var insertedByClaudeCode = regexp.MustCompile(`^<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>`)
+
+// addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
 func (b *conversationBuilder) addUserText(id string, text string) {
 	text = strings.TrimSpace(text)
-	if text == "" || strings.HasPrefix(text, "<") {
+	if text == "" || insertedByClaudeCode.MatchString(text) {
 		return
 	}
 	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Text: bounded(text, maximumTextBytes)})

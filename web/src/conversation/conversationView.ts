@@ -4,10 +4,14 @@
 // - conversation: チャットだけ
 export type ConversationView = "terminal" | "split" | "conversation";
 
-// shownConversationView は、選んだ view を、この画面で出せる形にする。スマホの幅に2つは並ばないので、
-// 横並びはチャットだけにする。
-export function shownConversationView(view: ConversationView, mobile: boolean): ConversationView {
-  return mobile && view === "split" ? "conversation" : view;
+// minimumSplitWidthPx は、ターミナルとチャットを横に並べるのに要る、ターミナルの区画の幅である。チャットの幅は
+// 320px より狭くならないので、これより狭い区画では、ターミナルに80桁ぶんの幅が残らない。
+export const minimumSplitWidthPx = 900;
+
+// shownConversationView は、選んだ view を、この画面で出せる形にする。2つを並べる幅が無い（スマホ、分割した
+// 狭いペイン）ときは、横並びをチャットだけにする。
+export function shownConversationView(view: ConversationView, splitFits: boolean): ConversationView {
+  return !splitFits && view === "split" ? "conversation" : view;
 }
 
 // claudeCodeProgram は、Claude Code が状態の報告（OSC 7501）で名乗る名前である。

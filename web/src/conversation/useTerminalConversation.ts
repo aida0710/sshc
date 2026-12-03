@@ -19,12 +19,14 @@ export type TerminalConversation = {
 
 // useTerminalConversation は、セッションで動く Claude Code の会話を読み、チャットからの操作をターミナルへの
 // 入力にする。Claude Code はターミナルで動いたままなので、どの操作も、ターミナルで打つのと同じことをする。
-export function useTerminalConversation({ api, session, shown, mobile, defaultView, composer, sendInput, sendPaste, sendKey }: {
+export function useTerminalConversation({ api, session, shown, splitFits, defaultView, composer, sendInput, sendPaste, sendKey }: {
   api: ConversationSource;
   session: TerminalSession;
-  // shown は、このターミナルが画面に並ぶペインの1つかである。後ろに隠して持っているものは、会話を聞かない。
+  // shown は、このターミナルが画面に出ているかである。後ろに隠して持っているものと、Terminal の画面を離れて
+  // いるあいだは、会話を聞かない。
   shown: boolean;
-  mobile: boolean;
+  // splitFits は、ターミナルとチャットを横に並べる幅があるかである。
+  splitFits: boolean;
   // defaultView は、設定で選んだ、Claude Code を開いたときの形である。
   defaultView: ConversationView;
   composer: TerminalComposerState;
@@ -44,7 +46,7 @@ export function useTerminalConversation({ api, session, shown, mobile, defaultVi
   const conversation = connected ? read : null;
   // chosen は、このターミナルでユーザーが選んだ形である。選ぶまでは設定の形を使う。
   const [chosen, setChosen] = useState<ConversationView | null>(null);
-  const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, mobile);
+  const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, splitFits);
 
   const actions: ConversationActions = {
     text: composer.text,

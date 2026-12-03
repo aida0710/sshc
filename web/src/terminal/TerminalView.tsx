@@ -2,9 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import { useElementWidth } from "../ui/useElementWidth";
 import type { Conversation } from "../conversation/conversationBlocks";
 import { ConversationPanel } from "../conversation/ConversationPanel";
-import type { ConversationView } from "../conversation/conversationView";
+import { minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewSwitch } from "../conversation/ConversationViewSwitch";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import { useTheme } from "../theme/context";
@@ -99,6 +100,9 @@ type TerminalViewProps = {
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation">;
   // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
   conversationView?: ConversationView;
+  // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
+  // 画面に出ないものを確かめ続けない。
+  onScreen?: boolean;
   // onExit は、ストリームが伝えた、プログラムの終わり方を渡す。
   onExit?: (exit: ExitReport) => void;
   // onProgramStateChanged は、プログラムの進み具合（OSC 9;4）が変わったか、プログラムが何をしているか
@@ -172,6 +176,7 @@ export function TerminalView({
   splitRefusal,
   api = terminalSessionsApi,
   conversationView = "terminal",
+  onScreen = true,
   onExit,
   onProgramStateChanged,
   onReconnect,
@@ -354,11 +359,13 @@ export function TerminalView({
     confirmPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text, fromComposer: true }),
     notice: setTerminalNotice,
   });
+  const regionWidth = useElementWidth(region);
+  const splitFits = !mobile && regionWidth >= minimumSplitWidthPx;
   const conversation = useTerminalConversation({
     api,
     session,
-    shown: inPane,
-    mobile,
+    shown: inPane && onScreen,
+    splitFits,
     defaultView: conversationView,
     composer,
     sendInput: (text) => assembled.current?.send(text),
@@ -611,7 +618,7 @@ export function TerminalView({
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
-        {conversation.conversation === null ? null : <ConversationViewSwitch view={conversation.view} mobile={mobile} onChange={conversation.setView} />}
+        {conversation.conversation === null ? null : <ConversationViewSwitch view={conversation.view} splitFits={splitFits} onChange={conversation.setView} />}
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>

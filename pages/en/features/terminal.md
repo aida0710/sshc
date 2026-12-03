@@ -255,7 +255,7 @@ When Claude Code runs in a terminal, the header gets a view switch. Claude Code 
 | View | What it shows |
 |---|---|
 | Terminal | The terminal alone, as usual |
-| Side by side | A chat to the right of the terminal (computers only) |
+| Side by side | A chat to the right of the terminal (on a computer, when the terminal is at least 900px wide) |
 | Chat | The chat alone |
 
 Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with.
@@ -275,7 +275,7 @@ On a phone the key bar is hidden while the chat is shown, and tools run in a row
 ### When the chat is available
 
 - Claude Code runs in a local shell on the same machine as the sshc engine. For Claude Code on an SSH host, choose that host as the [remote session](/en/features/remote-session)
-- The sshc engine runs on Linux or macOS
+- The sshc engine runs on Linux or macOS (only Linux has been verified)
 - Claude Code is not inside tmux
 
 Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine, so read the older part of a long conversation in the terminal.

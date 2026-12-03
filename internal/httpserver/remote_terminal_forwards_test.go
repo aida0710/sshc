@@ -16,6 +16,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"os"
+	"path/filepath"
 	"sshc/internal/api"
 	"sshc/internal/remoteengine"
 	"sshc/internal/session"
@@ -23,6 +25,7 @@ import (
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
 	"sshc/internal/testwait"
+	"sync/atomic"
 )
 
 // relayToEngine は、実行先の役のエンジンへ、このマシンのエンジンが受け取った認証情報で要求を送る
@@ -71,6 +74,13 @@ type echoForwardProcess struct {
 	listeners map[string]net.Listener
 	forwards  []terminal.Forward
 	asked     []string
+	// foreground は、前面のプログラムとして答えるプロセスの番号である。0 のあいだは、シェルが前面にいると答える。
+	foreground atomic.Int64
+}
+
+func (p *echoForwardProcess) ForegroundProgram() (terminal.ForegroundProgram, bool) {
+	group := int(p.foreground.Load())
+	return terminal.ForegroundProgram{Group: group, Name: "claude"}, group != 0
 }
 
 func (p *echoForwardProcess) Forwards() []terminal.Forward {
@@ -345,5 +355,53 @@ func TestARunTargetRelayingAForwardStillReceivesTheConfirmationToken(t *testing.
 	if got := relayed[0]; got.Path != "/api/v1/terminal/commands" || got.ActionToken != "token-the-run-target-issued" ||
 		got.ContentType != "application/json" || !bytes.Equal(got.Body, command) {
 		t.Fatalf("the run target received %s %s (%s) with the token %q: %s", got.Method, got.Path, got.ContentType, got.ActionToken, got.Body)
+	}
+}
+
+// 会話は数秒ごとに聞かれる。転送を中継している接続先への取り次ぎは、答えを溜めてから返し、読む大きさに上限が
+// ある（remoteengine の maxCalledAnswer）。長い会話の答えがそこに収まり、画面が持っている revision が接続先へ
+// 送られる。
+func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testing.T) {
+	const claudeCode, sessionID = 4242, "0f0e0d0c-1111-2222-3333-444455556666"
+	configDirectory := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", configDirectory)
+	// JSON が6バイトに書き直す文字ばかりの長い発言を並べる。
+	var transcript strings.Builder
+	for index := range 40 {
+		line, err := json.Marshal(map[string]any{"type": "user", "uuid": "u" + strconv.Itoa(index), "message": map[string]any{"content": "記号 " + strings.Repeat("<", 60_000)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		transcript.Write(line)
+		transcript.WriteByte('\n')
+	}
+	for path, content := range map[string]string{
+		filepath.Join("sessions", strconv.Itoa(claudeCode)+".json"):    `{"pid":` + strconv.Itoa(claudeCode) + `,"sessionId":"` + sessionID + `"}`,
+		filepath.Join("projects", "-work-pelican", sessionID+".jsonl"): transcript.String(),
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(configDirectory, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(configDirectory, path), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixture := runTargetForwardFixture(t)
+	fixture.process.foreground.Store(claudeCode)
+	path := "/api/v1/engines/r100/terminal/sessions/" + fixture.sessionID + "/conversation"
+
+	startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+	first := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, path, nil, "")
+	var conversation api.TerminalConversation
+	if err := json.Unmarshal(first.Body.Bytes(), &conversation); first.Code != http.StatusOK || err != nil {
+		t.Fatalf("conversation = %d, %v: %.200s", first.Code, err, first.Body.String())
+	}
+	if len(conversation.Entries) == 0 || !conversation.Earlier || first.Body.Len() > maximumConversationAnswerBytes {
+		t.Fatalf("entries = %d, earlier = %v, %d bytes; want the newest part within %d bytes", len(conversation.Entries), conversation.Earlier, first.Body.Len(), maximumConversationAnswerBytes)
+	}
+	sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodGet, path+"?revision="+conversation.Revision, nil, "")
+	relayed := fixture.directory.relayed
+	if asked := relayed[len(relayed)-1]; !strings.HasSuffix(asked.Path, "/conversation") || asked.RawQuery != "revision="+conversation.Revision {
+		t.Fatalf("the run target was asked %s?%s, want the revision shown", asked.Path, asked.RawQuery)
 	}
 }
