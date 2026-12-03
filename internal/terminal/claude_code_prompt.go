@@ -20,7 +20,8 @@ type claudeCodePromptShape struct {
 
 // claudeCodePromptShapes は、エンジンが読める問いである。Claude Code 2.1.318 の描き方による。もとにした画面は
 // testdata/claude_code_prompts にある。あとの版が言い回しを変えた問いは読めなくなるので、誤って報告される
-// のではなく、気づかれないままになる。そのときは、画面をそこに足し、言葉をここに足す。
+// のではなく、気づかれないままになる。そのときは、画面をそこに足し、言葉をここに足す。チャットから問いに答える
+// 画面（web/src/conversation/claudeCodeQuestionScreen.ts）も、問いの印を同じ画面で確かめている。
 var claudeCodePromptShapes = []claudeCodePromptShape{
 	// AskUserQuestion。問いと選択肢は、モデルがどの言語でも書くので、これを最初に置く。Claude Code のものは
 	// フッターだけである。"to navigate" が無いと、ユーザーが開いた /theme のような Claude Code 自身のメニューも
