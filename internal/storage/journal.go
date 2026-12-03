@@ -396,16 +396,15 @@ func (m *Manager) validateLoadedJournalEntry(record journalRecord, entry journal
 			entry.PreviousMode != 0 || !validOwnerFileMode(entry.Mode) || !digestValid || entry.PreviousDigest != entry.Digest {
 			return invalidJournal("invalid move entry")
 		}
-		if record.Atomic {
-			return invalidJournal("atomic record contains a move")
-		}
 	case actionRemove:
 		if entry.Target != "" || entry.Temp != "" || !entry.HadPrevious || !validOwnerFileMode(entry.Mode) ||
 			entry.PreviousMode != 0 || !digestValid || entry.PreviousDigest != entry.Digest {
 			return invalidJournal("invalid remove entry")
 		}
-		if record.Atomic {
-			return invalidJournal("atomic record contains a removal")
+		// CommitAtomic は控えを残す削除だけを受け付ける（validateAtomicRequest）。控えの無い削除は
+		// 巻き戻せないので、atomic の記録にあれば壊れている。
+		if record.Atomic && entry.NoBackup {
+			return invalidJournal("atomic record contains a removal without a backup")
 		}
 		if err := m.validateLoadedBackup(record, entry, pending); err != nil {
 			return err

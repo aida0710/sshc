@@ -488,7 +488,8 @@ func (m *Manager) removeStagedTemps(record *journalRecord) error {
 
 // removeLeftoverTemps は、この記録の ID で始まる一時ファイルのうち、記録に名前が
 // 載らなかったものを消す。ステージの途中でプロセスが落ちると、staging の記録は
-// 一時ファイルの名前を持たないまま残る。ID はトランザクションごとに一意なので、
+// 一時ファイルの名前を持たないまま残る。巻き戻しの書き戻しの途中で落ちたときも、
+// 書き込みか削除の対象の隣に残る。ID はトランザクションごとに一意なので、
 // 走っている別のトランザクションの一時ファイルは消さない。
 func (m *Manager) removeLeftoverTemps(record *journalRecord) error {
 	fileSystem := m.workspace.FileSystem()
@@ -496,7 +497,7 @@ func (m *Manager) removeLeftoverTemps(record *journalRecord) error {
 	scanned := map[string]bool{}
 	for _, entry := range record.Entries {
 		directory := filepath.Dir(entry.Path)
-		if entry.Action != actionWrite || scanned[directory] {
+		if (entry.Action != actionWrite && entry.Action != actionRemove) || scanned[directory] {
 			continue
 		}
 		scanned[directory] = true

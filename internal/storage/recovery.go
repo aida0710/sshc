@@ -186,19 +186,48 @@ func (m *Manager) rollback(identifier string) ([]string, error) {
 // SyncDir または journal の再書き込みが失敗し、メモリ上の記録が最新の永続記録より
 // 先へ進む場合がある。そのため実行中プロセスが適用した操作はこの記録を基準にする。
 func (m *Manager) rollbackRecord(record *journalRecord, journalPath string) error {
+	if !record.Atomic && record.Status == statusStaging {
+		// 非 atomic の staging 記録は進捗を持たない（validateLoadedJournalRecord が断る）。変わりうるのは
+		// makeDirectories が作ったディレクトリだけなので、それを全部見直す。無いものと空でないものは、
+		// rollbackMakeDirectory が触らない。
+		record.Committed = leadingDirectoryCreations(record)
+	}
 	for index := 0; index < record.Committed; index++ {
 		if err := record.Entries[index].checkReversible(); err != nil {
 			return err
 		}
 	}
-	readPrevious := m.previousReader(record)
+	// ステージ済みの一時ファイルを先に消す。作ったディレクトリは空のときだけ消すので、一時ファイルが
+	// 残っていると、巻き戻しのあとに空のディレクトリが残る。
+	if err := m.removeStagedTemps(record); err != nil {
+		return err
+	}
+	if err := m.removeLeftoverTemps(record); err != nil {
+		return err
+	}
+	source := rollbackSource{
+		readPrevious: m.previousReader(record),
+		// 書き戻しの一時ファイルにも記録の ID を付ける。書き戻しの途中で止まっても、次の巻き戻しと
+		// finish が removeLeftoverTemps で見つけて消せる。
+		temporaryPrefix: temporaryPrefix + record.ID + "-",
+	}
 	for index := record.Committed - 1; index >= 0; index-- {
-		if err := m.rollbackEntry(record.Entries[index], readPrevious); err != nil {
+		if err := m.rollbackEntry(record.Entries[index], source); err != nil {
 			return err
 		}
 	}
 	record.Committed = 0
 	return m.finish(record, journalPath, statusRolledBack)
+}
+
+// leadingDirectoryCreations は、記録の先頭に並ぶディレクトリの作成の数を返す。計画はディレクトリの
+// 作成を最初に置く（commitBuilder.stage）。
+func leadingDirectoryCreations(record *journalRecord) int {
+	count := 0
+	for count < len(record.Entries) && record.Entries[count].Action == actionMakeDir {
+		count++
+	}
+	return count
 }
 
 // previousReader は、record の控え（置き換えや削除の前の内容）を読む関数を返す。
@@ -211,9 +240,16 @@ func (m *Manager) previousReader(record *journalRecord) func(path string) ([]byt
 	return m.ReadBackup
 }
 
-// rollbackEntry は、適用済みのエントリひとつを元に戻す。readPrevious は、置き換えや
-// 削除の前の内容を控えから読む。
-func (m *Manager) rollbackEntry(entry journalEntry, readPrevious func(path string) ([]byte, error)) error {
+// rollbackSource は、巻き戻しが前の内容を書き戻すのに使うものである。
+type rollbackSource struct {
+	// readPrevious は、置き換えや削除の前の内容を控えから読む。
+	readPrevious func(path string) ([]byte, error)
+	// temporaryPrefix は、書き戻しの一時ファイルの名前の始まりである。
+	temporaryPrefix string
+}
+
+// rollbackEntry は、適用済みのエントリひとつを元に戻す。
+func (m *Manager) rollbackEntry(entry journalEntry, source rollbackSource) error {
 	switch {
 	case entry.Action == actionMove:
 		return m.rollbackMove(entry)
@@ -222,7 +258,7 @@ func (m *Manager) rollbackEntry(entry journalEntry, readPrevious func(path strin
 	case entry.Action == actionRemoveDir:
 		return m.rollbackRemoveDirectory(entry)
 	case entry.HadPrevious:
-		return m.restorePrevious(entry, readPrevious)
+		return m.restorePrevious(entry, source)
 	default:
 		return m.removeCreatedFile(entry)
 	}
@@ -277,7 +313,7 @@ func (m *Manager) rollbackRemoveDirectory(entry journalEntry) error {
 }
 
 // restorePrevious は、置き換えか削除の前の内容を書き戻す。
-func (m *Manager) restorePrevious(entry journalEntry, readPrevious func(path string) ([]byte, error)) error {
+func (m *Manager) restorePrevious(entry journalEntry, source rollbackSource) error {
 	if entry.noOpWrite() && entry.Backup == "" {
 		// 変わっていないものを、作られなかった控えから戻す必要はない。
 		return nil
@@ -287,11 +323,11 @@ func (m *Manager) restorePrevious(entry journalEntry, readPrevious func(path str
 		if readErr != nil {
 			return readErr
 		}
-		writeErr := m.writeFile(entry.Path, contents, fs.FileMode(entry.PreviousMode))
+		writeErr := WriteAtomicFile(m.workspace.FileSystem(), entry.Path, source.temporaryPrefix, fs.FileMode(entry.PreviousMode), contents)
 		clear(contents)
 		return writeErr
 	}
-	contents, readErr := readPrevious(entry.Backup)
+	contents, readErr := source.readPrevious(entry.Backup)
 	if readErr != nil {
 		return readErr
 	}
@@ -299,7 +335,7 @@ func (m *Manager) restorePrevious(entry journalEntry, readPrevious func(path str
 	if entry.Action == actionWrite {
 		restoreMode = entry.PreviousMode
 	}
-	writeErr := m.writeFile(entry.Path, contents, fs.FileMode(restoreMode))
+	writeErr := WriteAtomicFile(m.workspace.FileSystem(), entry.Path, source.temporaryPrefix, fs.FileMode(restoreMode), contents)
 	// 復元したのは秘密鍵かもしれない。書き終えた控えは残さない。
 	clear(contents)
 	return writeErr
@@ -384,7 +420,7 @@ func (m *Manager) readPendingRecord(identifier string) (journalRecord, string, e
 // Rollback で記録を使う前に対象を観測して再計算する。
 //
 // 非 atomic の staging 記録は対象外とする。commitStaged に達しておらず、対象は未変更である。
-// 進捗はディレクトリ作成だけで、これは永続文書に記録しない。
+// 進捗はディレクトリ作成だけで、これは永続文書に記録しない（巻き戻しは rollbackRecord が見直す）。
 func (m *Manager) reconcileRecord(record *journalRecord) (bool, error) {
 	if record.Status == statusCompleted || record.Status == statusRolledBack {
 		return false, nil
