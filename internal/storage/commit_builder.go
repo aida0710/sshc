@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -83,16 +84,35 @@ func (b *commitBuilder) stage() error {
 //
 // これが先である。変更には置き場所が要り、移動には存在する行き先が要る。
 func (b *commitBuilder) stageDirectories() error {
-	// ディレクトリが先。変更には置き場所が要り、移動には存在する
-	// 行き先が要る。
+	targets := make([]string, 0, len(b.request.Directories))
 	for _, create := range b.request.Directories {
 		target, err := b.manager.workspace.ResolveDirectory(create.Path)
 		if err != nil {
 			return err
 		}
+		targets = append(targets, target)
+	}
+	// 浅いものから順に計画する。要求に親と子の両方があるとき、親の記録が子より先になり、巻き戻し
+	// （記録の逆順）は子を消してから親を消せる。
+	sort.SliceStable(targets, func(i, j int) bool {
+		return strings.Count(targets[i], string(filepath.Separator)) < strings.Count(targets[j], string(filepath.Separator))
+	})
+	recorded := map[string]bool{}
+	for _, target := range targets {
 		if err := b.claim(target); err != nil {
 			return err
 		}
+		// 欠けている親も、このトランザクションが作るので、それぞれ記録する。記録しないと、巻き戻しは
+		// 作った親を空のまま残す。
+		missing, err := b.missingAncestors(target, recorded)
+		if err != nil {
+			return err
+		}
+		for _, ancestor := range missing {
+			b.plan.add(journalEntry{Action: actionMakeDir, Path: ancestor, Mode: uint32(DirectoryPermission)}, nil, nil)
+			recorded[ancestor] = true
+		}
+		recorded[target] = true
 		// すでにそこにあるかどうかが、巻き戻しの内容を決める。このトランザクションが
 		// 作っていないディレクトリを取り除けば、誰も触れてくれと頼んでいないものを
 		// 削除することになる。
@@ -110,6 +130,28 @@ func (b *commitBuilder) stageDirectories() error {
 		}, nil, nil)
 	}
 	return nil
+}
+
+// missingAncestors は、target の親のうち、ルートより下でまだディスクに無く、この計画がまだ記録して
+// いないものを、ルートに近い順に返す。
+func (b *commitBuilder) missingAncestors(target string, recorded map[string]bool) ([]string, error) {
+	workspace := b.manager.workspace
+	var missing []string
+	for current := filepath.Dir(target); workspace.Contains(current) && current != workspace.Root(); current = filepath.Dir(current) {
+		if recorded[current] {
+			break
+		}
+		_, statErr := workspace.FileSystem().Lstat(current)
+		if statErr == nil {
+			break
+		}
+		if !errors.Is(statErr, fs.ErrNotExist) {
+			return nil, statErr
+		}
+		missing = append(missing, current)
+	}
+	slices.Reverse(missing)
+	return missing, nil
 }
 
 // stageChanges は、ファイルの置き換えを計画する。前提条件が合わなければ、ここで衝突を返す。
