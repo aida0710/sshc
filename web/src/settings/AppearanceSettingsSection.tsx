@@ -127,7 +127,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
         </div>
       </FieldRow>
       <RemoteSessionColorField presetId={presetId} />
-      <RemoteSessionIndicatorField />
+      <RemoteSessionIndicatorField presetId={presetId} />
       <SFTPThumbnailsField presetId={presetId} />
     </SettingsSection>
   );

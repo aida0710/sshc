@@ -658,8 +658,6 @@ export const en = {
   "runTarget.indicator.frame": "Frame and tag",
   "runTarget.indicator.label": "Tag",
   "runTarget.indicator.none": "None",
-  "runTarget.indicatorHint": "It changes as soon as you choose, and is not synced to other machines.",
-  "runTarget.indicatorFailed": "Could not change what is shown.",
   "runTarget.choose": "Choose the remote session engine (now: {name})",
   "runTarget.heading": "Engines",
   "runTarget.thisMachine": "localhost",

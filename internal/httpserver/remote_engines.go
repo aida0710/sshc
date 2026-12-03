@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"slices"
 
 	"github.com/labstack/echo/v5"
 
@@ -22,9 +21,6 @@ type RemoteEngineDirectory interface {
 	// ScreenPresets は、実行先の alias から、その実行先で画面が読むプリセットの ID を引く。
 	ScreenPresets() (map[string]string, error)
 	ChooseScreenPreset(alias, presetID string) error
-	// SessionIndicator は、リモートセッションを選んでいる間に、このマシンの画面へ出すものである。
-	SessionIndicator() (string, error)
-	ChooseSessionIndicator(indicator string) error
 	// Connected は、alias の実行先へ今接続しているかを、接続を始めずに答える。
 	Connected(alias string) bool
 	AddEngine(ctx context.Context, alias string) error
@@ -75,7 +71,6 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	engine.POST("/api/v1/engines", handlers.Add)
 	engine.DELETE("/api/v1/engines/:alias", handlers.Remove)
 	engine.PUT("/api/v1/engines/:alias/screen-preset", handlers.ChooseScreenPreset)
-	engine.PUT("/api/v1/remote-session-indicator", handlers.ChooseSessionIndicator)
 	engine.GET("/api/v1/engines/:alias/status", handlers.Status)
 	engine.POST("/api/v1/engines/:alias/control", handlers.Control)
 	engine.GET("/api/v1/engines/:alias/control/log", handlers.ActionLog)
@@ -136,12 +131,7 @@ func (h RemoteEngineHandlers) engineList() (api.RemoteEngineList, error) {
 		}
 		engines = append(engines, listed)
 	}
-	indicator, err := h.Engines.SessionIndicator()
-	if err != nil {
-		return api.RemoteEngineList{}, err
-	}
-	listedIndicator := api.RemoteSessionIndicator(indicator)
-	return api.RemoteEngineList{Engines: engines, Indicator: &listedIndicator}, nil
+	return api.RemoteEngineList{Engines: engines}, nil
 }
 
 // aliasParam は、パスの :alias を、接続先として使ってよい alias として返す。
@@ -203,22 +193,6 @@ func (h RemoteEngineHandlers) ChooseScreenPreset(c *echo.Context) error {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	if err := h.Engines.ChooseScreenPreset(alias, request.PresetId); err != nil {
-		return remoteEngineProblem(c, err)
-	}
-	list, err := h.engineList()
-	if err != nil {
-		return remoteEngineProblem(c, err)
-	}
-	return c.JSON(http.StatusOK, list)
-}
-
-// ChooseSessionIndicator は、リモートセッションを選んでいる間に、このマシンの画面へ出すものを選ぶ。接続先には何も送らない。
-func (h RemoteEngineHandlers) ChooseSessionIndicator(c *echo.Context) error {
-	var request api.ChooseRemoteSessionIndicatorRequest
-	if err := decodeJSON(c, &request); err != nil || !slices.Contains(remoteengine.SessionIndicators, string(request.Indicator)) {
-		return problem(c, http.StatusBadRequest, "invalid_request")
-	}
-	if err := h.Engines.ChooseSessionIndicator(string(request.Indicator)); err != nil {
 		return remoteEngineProblem(c, err)
 	}
 	list, err := h.engineList()

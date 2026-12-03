@@ -123,6 +123,9 @@ var servedStringEnums = map[string]func(string) bool{
 	"NotificationSound.sound": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Interface = &application.InterfaceSettings{NotificationSound: &application.NotificationSound{Sound: value}}
 	}),
+	"AppearanceSettings.remoteSessionIndicator": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Appearance = &application.AppearanceSettings{RemoteSessionIndicator: value}
+	}),
 	"EmbeddedTerminal.conversationView": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{ConversationView: value}
 	}),

@@ -124,16 +124,6 @@ func (m *Manager) ChooseScreenPreset(alias, presetID string) error {
 	return m.options.Store.ChooseScreenPreset(alias, presetID)
 }
 
-// SessionIndicator は、リモートセッションを選んでいる間に、このマシンの画面へ出すものを返す。
-func (m *Manager) SessionIndicator() (string, error) {
-	return m.options.Store.SessionIndicator()
-}
-
-// ChooseSessionIndicator は、リモートセッションを選んでいる間に画面へ出すものを indicator にする。
-func (m *Manager) ChooseSessionIndicator(indicator string) error {
-	return m.options.Store.ChooseSessionIndicator(indicator)
-}
-
 // Connected は、alias の実行先へ、SSH の接続と接続先のエンジンの認証情報の両方を今持っているかを
 // 答える。持っていれば、取り次ぎは接続し直しも認証もせずに届く。接続はしない。
 func (m *Manager) Connected(alias string) bool {
