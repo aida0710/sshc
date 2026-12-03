@@ -313,13 +313,22 @@ type measuredSyncInstallation struct {
 
 func newMeasuredSyncInstallation(t *testing.T, bucket *measuredSyncBucket, files map[string]string) measuredSyncInstallation {
 	t.Helper()
-	return newMeasuredSyncInstallationAt(t, bucket, files, time.Now)
+	return newMeasuredSyncInstallationAt(t, measuredSyncSetup{bucket: bucket, files: files, now: time.Now})
+}
+
+// measuredSyncSetup は、newMeasuredSyncInstallationAt が組み立てる同期の環境である。
+type measuredSyncSetup struct {
+	bucket *measuredSyncBucket
+	// files は、~/.ssh に置くファイルの、相対の名前と中身である。
+	files map[string]string
+	// now は、Vault の時計である。
+	now func() time.Time
 }
 
 // newMeasuredSyncInstallationAt は、Vault の時計を now にした newMeasuredSyncInstallation。
-// 自動ロックの期限の前後を、実時間を待たずに確かめるためにある。
-func newMeasuredSyncInstallationAt(t *testing.T, bucket *measuredSyncBucket, files map[string]string, now func() time.Time) measuredSyncInstallation {
+func newMeasuredSyncInstallationAt(t *testing.T, setup measuredSyncSetup) measuredSyncInstallation {
 	t.Helper()
+	bucket, files, now := setup.bucket, setup.files, setup.now
 	home := t.TempDir()
 	root := filepath.Join(home, ".ssh")
 	if err := os.MkdirAll(root, 0o700); err != nil {

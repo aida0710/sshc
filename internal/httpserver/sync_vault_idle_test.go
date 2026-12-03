@@ -32,7 +32,7 @@ func syncScreenReads() []string {
 // 自動ロックの時間と自動同期の入切の読み方は、製品の配線（internal/app/services.go）と同じにする。
 func idleSyncInstallation(t *testing.T, now func() time.Time) (*echo.Echo, measuredSyncInstallation) {
 	t.Helper()
-	installation := newMeasuredSyncInstallationAt(t, &measuredSyncBucket{}, map[string]string{"config": "Host mirage\n"}, now)
+	installation := newMeasuredSyncInstallationAt(t, measuredSyncSetup{bucket: &measuredSyncBucket{}, files: map[string]string{"config": "Host mirage\n"}, now: now})
 	installation.secrets.SetIdleTimeout(syncVaultIdleTimeout)
 	auto := remotesync.NewAuto(installation.service, remotesync.AutoInterval, func() string { return "2026-12-03T00:00:00Z" })
 	auto.Enabled = func() bool {
