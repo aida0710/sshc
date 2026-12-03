@@ -92,6 +92,9 @@ describe("ConversationPanel", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: /単体/ }));
     await userEvent.click(send);
     expect(given.answerQuestions).toHaveBeenCalledWith([scope, checks], [[1], [2, 0]]);
+    // 送ったあとは、Claude Code が問いを閉じるまで、もう1度は送れない。
+    expect(send).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
     // 問いが1つでないあいだは、入力欄の文が何の答えになるか決まらないので、入力欄からは送らない。
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
@@ -106,7 +109,7 @@ describe("ConversationPanel", () => {
 
   it("モデルとeffortとモードを、会話の終わりに出す", () => {
     renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "直しました" }], { model: "claude-opus-5-5", effort: "high", permissionMode: "plan" }));
-    expect(screen.getByLabelText("Claude Code's model and mode")).toHaveTextContent("Opus 5.5 · high · Plan mode");
+    expect(screen.getByText(/Opus 5\.5/)).toHaveTextContent("Claude Code's model and mode: Opus 5.5 · high · Plan mode");
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {

@@ -113,7 +113,7 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
   // モデルとeffortとモードは、会話の終わりに小さく出す。
-  await expect(log.getByLabel("Claude Code's model and mode")).toHaveText("Opus 5.5 · high · Plan mode");
+  await expect(log.getByText(/Opus 5\.5/)).toHaveText("Claude Code's model and mode: Opus 5.5 · high · Plan mode");
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
   // 入力欄には、フォーカスの枠を出さない。
@@ -352,6 +352,8 @@ test("several questions are answered together from the chat, one key at a time",
   await log.getByRole("checkbox", { name: /単体テスト/ }).click();
   await capture(page, "conversation-several-questions");
   await send.click();
+  // 送ったあとは、Claude Code が問いを閉じるまで、もう1度は送れない（番号のキーは選ぶ・外すの切り替えである）。
+  await expect(send).toBeDisabled();
   // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、3）で選んでから → で進み、Enter で送る。
   await showView(page, "Terminal");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("213^[[C");
@@ -388,4 +390,28 @@ test("an image attached in the chat is handed to Claude Code before the text is 
   const terminal = page.getByRole("region", { name: /^Terminal for / });
   await expect(terminal).toContainText("/tmp/sshc-attached/pelican.png");
   await expect(terminal).toContainText("what is in this picture");
+});
+
+test("on a phone several questions and an attached image fit the width, and the menu has no prompt jumps", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, [severalQuestionsCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await waitForTerminalLayout(page);
+  // スマホの［…］には、プロンプトへ移る項目を置かない（ユーザーの判断、2026-12-03）。
+  await page.getByRole("button", { name: "More terminal actions" }).click();
+  const menu = page.getByRole("menu", { name: "More terminal actions" });
+  await expect(menu.getByRole("menuitem", { name: "Find" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /prompt/i })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await log.getByRole("checkbox", { name: /lint/ }).click();
+  // 選択肢と送信は、画面の幅からはみ出さない。
+  const width = await log.evaluate((element) => ({ scroll: element.scrollWidth, client: element.clientWidth }));
+  expect(width.scroll).toBeLessThanOrEqual(width.client);
+  await changeDisplayLanguage(page, "ja");
+  await capture(page, "phone-conversation-several-questions");
 });

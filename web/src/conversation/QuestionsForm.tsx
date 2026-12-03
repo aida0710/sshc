@@ -15,6 +15,10 @@ export function QuestionsForm({ questions, sending, onSend }: {
 }) {
   const t = useTranslate();
   const [answers, setAnswers] = useState<number[][]>(() => questions.map(() => []));
+  // sent は、この問いの答えをもう送ったかである。キーを送り終えてから、Claude Code が問いを閉じてカードが
+  // 消えるまでのあいだに、もう1度送らせない。番号のキーは、問いが閉じたあとでは Claude Code の入力欄に入る。
+  const [sent, setSent] = useState(false);
+  const locked = sending || sent;
 
   function toggle(questionIndex: number, option: number) {
     const question = questions[questionIndex];
@@ -29,7 +33,7 @@ export function QuestionsForm({ questions, sending, onSend }: {
   return (
     <div className="flex flex-col gap-4">
       {questions.map((question, questionIndex) => (
-        <fieldset key={questionIndex} disabled={sending} className="flex flex-col gap-2">
+        <fieldset key={questionIndex} disabled={locked} className="flex flex-col gap-2">
           <legend className="text-ui font-semibold text-notice-ink">{question.text}</legend>
           {question.multiSelect ? <p className={hintText}>{t("conversation.questionMultiSelect")}</p> : null}
           {question.options.map((option, optionIndex) => {
@@ -45,7 +49,11 @@ export function QuestionsForm({ questions, sending, onSend }: {
         </fieldset>
       ))}
       <div>
-        <Button kind="primary" busy={sending} busyLabel={t("busy.sending")} disabled={!isAnswerable(questions, answers)} onClick={() => onSend(answers)}>
+        <Button kind="primary" busy={sending} busyLabel={t("busy.sending")} disabled={sent || !isAnswerable(questions, answers)}
+          onClick={() => {
+            setSent(true);
+            onSend(answers);
+          }}>
           {t("conversation.sendAnswers")}
         </Button>
       </div>

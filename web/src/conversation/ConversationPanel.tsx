@@ -170,6 +170,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {blocks.map((block) => <Block key={block.id} block={block} grouped={mobile} />)}
           {blocked ? (
             <PendingPromptCard
+              // 問いが替わったら、選んだ答えと、送ったことの記憶を持ち越さない。
+              key={conversation.entries.at(-1)?.id}
               kind={programStatus?.kind}
               call={awaited}
               message={programStatus?.message ?? ""}
@@ -203,7 +205,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {settings.length === 0 ? null : (
             // モデルとモードは、会話の終わりに小さく出すだけにする。入力欄は欄と送信だけに保つ（ユーザーの判断、
             // 2026-12-03）。変えるのは、/model と、ターミナルの Shift+Tab である。
-            <p aria-label={t("conversation.settings")} className="text-center text-2xs text-ink-faint">{settings.join(" · ")}</p>
+            <p className="text-center text-2xs text-ink-faint"><span className="sr-only">{t("conversation.settings")}: </span>{settings.join(" · ")}</p>
           )}
         </div>
       </div>
