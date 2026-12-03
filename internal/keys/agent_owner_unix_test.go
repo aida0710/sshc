@@ -113,3 +113,34 @@ func TestAgentOpensASocketServedByThisUserOrRoot(t *testing.T) {
 		}
 	}
 }
+
+// 相手を確かめないと決めた OS（OpenBSD）では、OpenSSH の ssh と同じく相手を読まずに agent を開く。
+// 断ると、ssh -A で転送された agent を含め、その OS の sshc から agent を使えなくなる。
+func TestAgentOpensASocketWhereThePlatformDoesNotCheckTheOwner(t *testing.T) {
+	t.Parallel()
+	socket, _ := listenAgent(t)
+
+	if !agentWhoseOwnerReads(socket, errAgentOwnerNotChecked).Available(context.Background()) {
+		t.Fatal("the agent was reported unavailable on a platform that does not check the owner")
+	}
+}
+
+// 相手を確かめると決めた OS で相手を読めなかったときは、確かめられない相手に鍵を渡さない。
+func TestAgentDoesNotOpenASocketWhoseOwnerCannotBeRead(t *testing.T) {
+	t.Parallel()
+	socket, _ := listenAgent(t)
+
+	if agentWhoseOwnerReads(socket, errors.New("the peer credentials were not returned")).Available(context.Background()) {
+		t.Fatal("the agent whose owner could not be read was reported available")
+	}
+}
+
+// agentWhoseOwnerReads は、ソケットの相手を読むと readErr を返す agent を組み立てる。
+func agentWhoseOwnerReads(socket string, readErr error) Agent {
+	return Agent{
+		Socket: func() string { return socket },
+		Dial: func(ctx context.Context, address string) (net.Conn, error) {
+			return dialAgentSocket(ctx, address, func(*net.UnixConn) (int, error) { return 0, readErr })
+		},
+	}
+}
