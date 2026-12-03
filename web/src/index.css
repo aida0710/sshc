@@ -75,6 +75,22 @@
   --ui-accent-ink: #ffffff;
 }
 
+
+[data-accent="teal"] {
+  --ui-accent: #0f6f6a;
+  --ui-accent-ink: #ffffff;
+}
+
+[data-accent="fuchsia"] {
+  --ui-accent: #9c27a8;
+  --ui-accent-ink: #ffffff;
+}
+
+[data-accent="slate"] {
+  --ui-accent: #4a5870;
+  --ui-accent-ink: #ffffff;
+}
+
 [data-scheme="dark"][data-accent="blue"],
 [data-scheme="dark"] [data-accent="blue"] {
   --ui-accent: #8fb3ff;
@@ -97,6 +113,25 @@
 [data-scheme="dark"] [data-accent="mono"] {
   --ui-accent: #eceef0;
   --ui-accent-ink: #111214;
+}
+
+
+[data-scheme="dark"][data-accent="teal"],
+[data-scheme="dark"] [data-accent="teal"] {
+  --ui-accent: #6fdccf;
+  --ui-accent-ink: #052a27;
+}
+
+[data-scheme="dark"][data-accent="fuchsia"],
+[data-scheme="dark"] [data-accent="fuchsia"] {
+  --ui-accent: #eaa7f5;
+  --ui-accent-ink: #2c0b31;
+}
+
+[data-scheme="dark"][data-accent="slate"],
+[data-scheme="dark"] [data-accent="slate"] {
+  --ui-accent: #c3cee0;
+  --ui-accent-ink: #151b26;
 }
 
 /* カスタムはユーザーが選んだ1色を、どちらの配色でも使う。色と、その上で読める文字の色（黒か白）は
@@ -497,6 +532,160 @@
   --ui-term-bright-magenta: #d79ae6;
   --ui-term-bright-cyan: #66c9d4;
   --ui-term-bright-white: #ffffff;
+}
+[data-term-palette="tokyo-night"] {
+  --ui-term-bg: #1a1b26;
+  --ui-term-fg: #c0caf5;
+  --ui-term-cursor: #c0caf5;
+  --ui-term-selection: rgb(40 52 87 / 0.85);
+  --ui-term-black: #15161e;
+  --ui-term-red: #f7768e;
+  --ui-term-green: #9ece6a;
+  --ui-term-yellow: #e0af68;
+  --ui-term-blue: #7aa2f7;
+  --ui-term-magenta: #bb9af7;
+  --ui-term-cyan: #7dcfff;
+  --ui-term-white: #a9b1d6;
+  --ui-term-bright-black: #414868;
+  --ui-term-bright-red: #ff899d;
+  --ui-term-bright-green: #9fe044;
+  --ui-term-bright-yellow: #faba4a;
+  --ui-term-bright-blue: #8db0ff;
+  --ui-term-bright-magenta: #c7a9ff;
+  --ui-term-bright-cyan: #a4daff;
+  --ui-term-bright-white: #c0caf5;
+}
+[data-term-palette="catppuccin-mocha"] {
+  --ui-term-bg: #1e1e2e;
+  --ui-term-fg: #cdd6f4;
+  --ui-term-cursor: #f5e0dc;
+  --ui-term-selection: rgb(88 91 112 / 0.75);
+  --ui-term-black: #45475a;
+  --ui-term-red: #f38ba8;
+  --ui-term-green: #a6e3a1;
+  --ui-term-yellow: #f9e2af;
+  --ui-term-blue: #89b4fa;
+  --ui-term-magenta: #f5c2e7;
+  --ui-term-cyan: #94e2d5;
+  --ui-term-white: #bac2de;
+  --ui-term-bright-black: #585b70;
+  --ui-term-bright-red: #f37799;
+  --ui-term-bright-green: #89d88b;
+  --ui-term-bright-yellow: #ebd391;
+  --ui-term-bright-blue: #74a8fc;
+  --ui-term-bright-magenta: #f2aede;
+  --ui-term-bright-cyan: #6bd7ca;
+  --ui-term-bright-white: #a6adc8;
+}
+[data-term-palette="catppuccin-latte"] {
+  --ui-term-bg: #eff1f5;
+  --ui-term-fg: #4c4f69;
+  --ui-term-cursor: #dc8a78;
+  --ui-term-selection: rgb(172 176 190 / 0.6);
+  --ui-term-black: #5c5f77;
+  --ui-term-red: #d20f39;
+  --ui-term-green: #40a02b;
+  --ui-term-yellow: #df8e1d;
+  --ui-term-blue: #1e66f5;
+  --ui-term-magenta: #ea76cb;
+  --ui-term-cyan: #179299;
+  --ui-term-white: #acb0be;
+  --ui-term-bright-black: #6c6f85;
+  --ui-term-bright-red: #de293e;
+  --ui-term-bright-green: #49af3d;
+  --ui-term-bright-yellow: #eea02d;
+  --ui-term-bright-blue: #456eff;
+  --ui-term-bright-magenta: #fe85d8;
+  --ui-term-bright-cyan: #2d9fa8;
+  --ui-term-bright-white: #bcc0cc;
+}
+[data-term-palette="github-dark"] {
+  --ui-term-bg: #0d1117;
+  --ui-term-fg: #e6edf3;
+  --ui-term-cursor: #2f81f7;
+  --ui-term-selection: rgb(56 139 253 / 0.4);
+  --ui-term-black: #484f58;
+  --ui-term-red: #ff7b72;
+  --ui-term-green: #3fb950;
+  --ui-term-yellow: #d29922;
+  --ui-term-blue: #58a6ff;
+  --ui-term-magenta: #bc8cff;
+  --ui-term-cyan: #39c5cf;
+  --ui-term-white: #b1bac4;
+  --ui-term-bright-black: #6e7681;
+  --ui-term-bright-red: #ffa198;
+  --ui-term-bright-green: #56d364;
+  --ui-term-bright-yellow: #e3b341;
+  --ui-term-bright-blue: #79c0ff;
+  --ui-term-bright-magenta: #d2a8ff;
+  --ui-term-bright-cyan: #56d4dd;
+  --ui-term-bright-white: #ffffff;
+}
+[data-term-palette="github-light"] {
+  --ui-term-bg: #ffffff;
+  --ui-term-fg: #1f2328;
+  --ui-term-cursor: #0969da;
+  --ui-term-selection: rgb(84 174 255 / 0.4);
+  --ui-term-black: #24292f;
+  --ui-term-red: #cf222e;
+  --ui-term-green: #116329;
+  --ui-term-yellow: #4d2d00;
+  --ui-term-blue: #0969da;
+  --ui-term-magenta: #8250df;
+  --ui-term-cyan: #1b7c83;
+  --ui-term-white: #6e7781;
+  --ui-term-bright-black: #57606a;
+  --ui-term-bright-red: #a40e26;
+  --ui-term-bright-green: #1a7f37;
+  --ui-term-bright-yellow: #633c01;
+  --ui-term-bright-blue: #218bff;
+  --ui-term-bright-magenta: #a475f9;
+  --ui-term-bright-cyan: #3192aa;
+  --ui-term-bright-white: #8c959f;
+}
+[data-term-palette="monokai"] {
+  --ui-term-bg: #272822;
+  --ui-term-fg: #f8f8f2;
+  --ui-term-cursor: #f8f8f0;
+  --ui-term-selection: rgb(73 72 62 / 0.85);
+  --ui-term-black: #272822;
+  --ui-term-red: #f92672;
+  --ui-term-green: #a6e22e;
+  --ui-term-yellow: #f4bf75;
+  --ui-term-blue: #66d9ef;
+  --ui-term-magenta: #ae81ff;
+  --ui-term-cyan: #a1efe4;
+  --ui-term-white: #f8f8f2;
+  --ui-term-bright-black: #75715e;
+  --ui-term-bright-red: #f92672;
+  --ui-term-bright-green: #a6e22e;
+  --ui-term-bright-yellow: #f4bf75;
+  --ui-term-bright-blue: #66d9ef;
+  --ui-term-bright-magenta: #ae81ff;
+  --ui-term-bright-cyan: #a1efe4;
+  --ui-term-bright-white: #f9f8f5;
+}
+[data-term-palette="rose-pine"] {
+  --ui-term-bg: #191724;
+  --ui-term-fg: #e0def4;
+  --ui-term-cursor: #524f67;
+  --ui-term-selection: rgb(64 61 82 / 0.85);
+  --ui-term-black: #26233a;
+  --ui-term-red: #eb6f92;
+  --ui-term-green: #31748f;
+  --ui-term-yellow: #f6c177;
+  --ui-term-blue: #9ccfd8;
+  --ui-term-magenta: #c4a7e7;
+  --ui-term-cyan: #ebbcba;
+  --ui-term-white: #e0def4;
+  --ui-term-bright-black: #6e6a86;
+  --ui-term-bright-red: #eb6f92;
+  --ui-term-bright-green: #31748f;
+  --ui-term-bright-yellow: #f6c177;
+  --ui-term-bright-blue: #9ccfd8;
+  --ui-term-bright-magenta: #c4a7e7;
+  --ui-term-bright-cyan: #ebbcba;
+  --ui-term-bright-white: #e0def4;
 }
 @font-face {
   font-family: "JetBrains Mono";

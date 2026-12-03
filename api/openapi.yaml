@@ -7293,7 +7293,7 @@ components:
         # （緑）・エラー（赤）と見分けがつく色だけにする。
         accent:
           type: string
-          pattern: "^(lavender|blue|sky|pink|mono|#[0-9a-f]{6})$"
+          pattern: "^(lavender|blue|sky|teal|pink|fuchsia|slate|mono|#[0-9a-f]{6})$"
         # system（OS に合わせる）かテーマの名前。省略は既定の dark。知らない名前は既定として描く。
         theme: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
         # リモートセッションを選んでいる間の画面の枠とラベルの色（#rrggbb、小文字）。接続先の色が先。
