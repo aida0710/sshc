@@ -131,7 +131,8 @@ test("saves a group's defaults from the editor shown beside its connections", as
   await groupList(page).getByRole("button", { name: "work", exact: true }).click();
   const editor = page.getByRole("region", { name: "work", exact: true });
   await editor.getByLabel("User name").fill("deploy");
-  await editor.getByLabel("Jump host").fill("bastion");
+  // 踏み台は、保存した接続先から選ぶ。
+  await editor.getByLabel("Jump host").selectOption("bastion");
   expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 

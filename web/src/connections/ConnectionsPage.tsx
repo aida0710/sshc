@@ -610,6 +610,7 @@ export function ConnectionsPage({
               memberCount={listActions.groupListings.find((group) => group.name === editedGroup.name)?.count ?? 0}
               actions={listActions.groupActionItems(editedGroup.name, { inEditor: true })}
               folders={editedGroupView === undefined ? null : <GroupFolders group={editedGroupView} hosts={overview.hosts} />}
+              savedAliases={savedAliases}
               onSave={groups.saveGroup}
               onDirtyChange={setGroupDraftDirty}
             />
