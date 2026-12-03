@@ -3772,7 +3772,7 @@ export const en = {
   "terminal.conversationBackgroundLabel": "Show the background image in the Claude Code chat",
   "terminal.conversationBackgroundHint": "When the terminal has a background image, the chat shows it behind the conversation too.",
   "terminal.conversationTintLabel": "Opacity of the colour over the image in the chat",
-  "terminal.conversationViewHint": "How a terminal first shows Claude Code when it runs there. The terminal's header switches it at any time. On a phone, side by side becomes chat.",
+  "terminal.conversationViewHint": "How a terminal running Claude Code is shown. The button in the terminal's header changes this setting too. Where there is no room side by side (a phone), side by side becomes the terminal.",
 } as const;
 
 export type MessageKey = keyof typeof en;

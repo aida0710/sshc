@@ -7,6 +7,7 @@ import type { TerminalComposerState } from "../terminal/useTerminalComposer";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
+import { saveConversationView } from "./savedConversationView";
 import { useConversation, type ConversationSource } from "./useConversation";
 
 // TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
@@ -26,7 +27,7 @@ export type TerminalConversation = {
 
 // useTerminalConversation は、セッションで動く Claude Code の会話を読み、チャットからの操作をターミナルへの
 // 入力にする。Claude Code はターミナルで動いたままなので、どの操作も、ターミナルで打つのと同じことをする。
-export function useTerminalConversation({ api, session, shown, splitFits, defaultView, composer, sendInput, sendPaste, sendKey }: {
+export function useTerminalConversation({ api, session, shown, splitFits, chosenView, composer, sendInput, sendPaste, sendKey }: {
   api: ConversationSource;
   session: TerminalSession;
   // shown は、このターミナルが画面に出ているかである。後ろに隠して持っているものと、Terminal の画面を離れて
@@ -34,8 +35,8 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
   shown: boolean;
   // splitFits は、ターミナルとチャットを横に並べる幅があるかである。
   splitFits: boolean;
-  // defaultView は、設定で選んだ、Claude Code を開いたときの形である。
-  defaultView: ConversationView;
+  // chosenView は、設定にある、選んだ表示である。見出しのボタンで選ぶと、設定が変わる。
+  chosenView: ConversationView;
   composer: TerminalComposerState;
   // sendInput は打ったものとして、sendPaste は貼り付けとして、sendKey はキーとして送る。
   sendInput: (text: string) => void;
@@ -61,9 +62,15 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
     loaded.catch(() => loadedImages.current.delete(imageId));
     return loaded;
   }, [api, sessionId]);
-  // chosen は、このターミナルでユーザーが選んだ形である。選ぶまでは設定の形を使う。
-  const [chosen, setChosen] = useState<ConversationView | null>(null);
-  const view = conversation === null ? "terminal" : shownConversationView(chosen ?? defaultView, splitFits);
+  // 表示は、どのターミナルにも同じもの（設定の chosenView）を使う。answeringInTerminal は、このターミナルだけを
+  // 一時的にターミナルに戻していることである（Claude Code がターミナルにメニューを開いた、ターミナルで答える）。
+  // 次に見出しのボタンで表示を選ぶまで続く。
+  const [answeringInTerminal, setAnsweringInTerminal] = useState(false);
+  const view = conversation === null || answeringInTerminal ? "terminal" : shownConversationView(chosenView, splitFits);
+  const setView = useCallback((next: ConversationView) => {
+    setAnsweringInTerminal(false);
+    saveConversationView(next);
+  }, []);
 
   const actions: ConversationActions = {
     text: composer.text,
@@ -74,7 +81,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
     sendCommand(command, { opensMenu }) {
       sendPaste(command);
       sendInput("\r");
-      if (opensMenu) setChosen("terminal");
+      if (opensMenu) setAnsweringInTerminal(true);
     },
     stop: () => sendKey({ key: "Escape" }),
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
@@ -85,7 +92,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, defaul
       for (let moved = 0; moved < index; moved += 1) sendKey({ key: "ArrowDown" });
       sendKey({ key: "Enter" });
     },
-    showTerminal: () => setChosen("terminal"),
+    showTerminal: () => setAnsweringInTerminal(true),
   };
-  return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, loadImage, view, setView: setChosen, actions };
+  return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, loadImage, view, setView, actions };
 }

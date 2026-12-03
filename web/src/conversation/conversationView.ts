@@ -9,9 +9,10 @@ export type ConversationView = "terminal" | "split" | "conversation";
 export const minimumSplitWidthPx = 900;
 
 // shownConversationView は、選んだ view を、この画面で出せる形にする。2つを並べる幅が無い（スマホ、分割した
-// 狭いペイン）ときは、横並びをチャットだけにする。
+// 狭いペイン）ときは、横並びをターミナルだけにする。PC で横並びにした人がスマホで開いたときに見たいのは、
+// 並べた左のターミナルである（ユーザーの判断、2026-12-03）。
 export function shownConversationView(view: ConversationView, splitFits: boolean): ConversationView {
-  return !splitFits && view === "split" ? "conversation" : view;
+  return !splitFits && view === "split" ? "terminal" : view;
 }
 
 // defaultConversationTint は、チャットで背景の画像に重ねる地の濃さ（%）の既定である。ターミナルの既定（55）より

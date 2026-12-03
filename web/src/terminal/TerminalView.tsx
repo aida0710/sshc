@@ -99,7 +99,7 @@ type TerminalViewProps = {
   // splitRefusal は、このセッションの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage">;
-  // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
+  // conversationView は、Claude Code が動いているターミナルを、どの形で出すか（設定で選んだもの）である。
   conversationView?: ConversationView;
   // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
   // かぶせる濃さ（無ければ既定）。
@@ -373,7 +373,7 @@ export function TerminalView({
     session,
     shown: inPane && onScreen,
     splitFits,
-    defaultView: conversationView,
+    chosenView: conversationView,
     composer,
     sendInput: (text) => assembled.current?.send(text),
     sendPaste: (text) => assembled.current?.paste(text),

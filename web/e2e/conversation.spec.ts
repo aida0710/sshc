@@ -304,3 +304,22 @@ test("an image pasted with a prompt, and one in a tool's result, are shown in th
   await expect(log.getByRole("img", { name: "Image" })).toHaveCount(2);
   await capture(page, "pc-conversation-images");
 });
+
+test("the view chosen in one terminal is kept for every terminal, and side by side is the terminal on a phone", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Side by side");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log).toBeVisible();
+  // 開き直しても、選んだ表示のまま。別のターミナルも同じ表示で開く。
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Switch view (now: Side by side, next: Chat)" }).first()).toBeVisible({ timeout: 20_000 });
+  await runClaudeCodeStandIn(page, "state=idle");
+  await expect(page.getByRole("button", { name: "Switch view (now: Side by side, next: Chat)" }).last()).toBeVisible();
+  // スマホの幅には2つを並べられない。横並びを選んでいるときは、ターミナルを出す。
+  await page.setViewportSize({ width: 412, height: 892 });
+  await expect(page.getByRole("button", { name: "Switch view (now: Terminal, next: Chat)" }).last()).toBeVisible();
+  await expect(log).toHaveCount(0);
+});
