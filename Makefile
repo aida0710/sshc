@@ -1,4 +1,4 @@
-.PHONY: generate test deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
+.PHONY: generate test verify-storage-crash deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
 
 # FUZZTIME は target ごとの実行時間。長時間試す場合は、たとえば
 # `make fuzz FUZZTIME=10m` のように上書きする。
@@ -90,6 +90,11 @@ e2e: build
 
 # APIモデルを再生成し、コミット済みの生成物と異なれば失敗する。
 # api/openapi.yaml をGoとTypeScriptの共通schemaとして扱う。
+# ~/.ssh への書き込みのトランザクションを、復旧の途中でもう一度止まる場合も含めて、止まるすべての位置で
+# 確かめる（.claude/skills/verify-storage-crash-recovery/SKILL.md）。make test は復旧の途中では止めない分だけを流す。
+verify-storage-crash:
+	SSHC_STORAGE_CRASH_EXHAUSTIVE=1 go test -count=1 -run '^TestATransactionStoppedAnywhereRecoversToTheOldOrTheNewContents$$' ./internal/storage
+
 verify-generated: generate
 	git diff --exit-code -- cmd/sshc/cli_contract.gen.go internal/api/models.gen.go \
 		web/src/api/schema.d.ts web/src/api/validators.generated.ts \
