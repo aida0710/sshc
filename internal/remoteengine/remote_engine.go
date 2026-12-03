@@ -32,12 +32,14 @@ var (
 // 5 は、取り次ぐ API を、設定・キー設定・スニペット・同期・更新・About・背景の画像・Vault のマスターパスワードの
 // 変更まで広げ、画面をまるごと実行先のものにした番号である（4 は、接続先の管理・鍵・Vault・VPN・診断・History・
 // SFTP まで）。画面はそれらの答えを自分の版の形で確かめるので、4 までの相手の答えが通るとは限らない。
+// 6 は、設定のプリセットのターミナルに conversationView（Claude Code の表示）を足した番号である。5 までの相手は、
+// この項目のある設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 5
+const Compatibility = 6
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。
