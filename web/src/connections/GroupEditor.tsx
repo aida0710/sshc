@@ -14,6 +14,9 @@ import { useToast } from "../ui/useToast";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { defaultFields, draftOf, groupFrom, repeatedFieldKeywords } from "./groupSettingsDraft";
 import { IconButton } from "../ui/IconButton";
+import { JumpHostField } from "./JumpHostField";
+
+const proxyJumpKeyword = "ProxyJump";
 
 type GroupEditorProps = {
   group: GroupMetadata;
@@ -21,6 +24,8 @@ type GroupEditorProps = {
   actions: ActionMenuItem[];
   // folders は、見出しのすぐ下に置く、グループのフォルダの中身（GroupFolders）。
   folders?: ReactNode;
+  // savedAliases は保存した接続先の名前で、踏み台の欄の選択肢にする。
+  savedAliases: readonly string[];
   onSave: (next: GroupMetadata) => Promise<boolean>;
   // 保存していない変更があるかを知らせる。画面はほかへ移る前に捨ててよいかを確かめる。
   onDirtyChange: (dirty: boolean) => void;
@@ -28,8 +33,9 @@ type GroupEditorProps = {
 
 // GroupEditor は、グループを選んで接続先を開いていないときに右側に出す、グループの編集欄である。
 // SSH の設定はキーワードを打ち込ませず、接続先の編集と同じ名前の欄で既定値として見せる。
-export function GroupEditor({ group, memberCount, actions, folders, onSave, onDirtyChange }: GroupEditorProps) {
+export function GroupEditor({ group, memberCount, actions, folders, savedAliases, onSave, onDirtyChange }: GroupEditorProps) {
   const t = useTranslate();
+  const jumpCandidates = [...savedAliases].sort((left, right) => left.localeCompare(right));
   const showToast = useToast();
   const [saved, setSaved] = useState(() => draftOf(group));
   // 欄にしないで「その他の設定」で編集する項目（2回以上指定されているもの）。
@@ -117,7 +123,12 @@ export function GroupEditor({ group, memberCount, actions, folders, onSave, onDi
         <h4 className={sectionHeading}>{t("groupEditor.defaults")}</h4>
         <p className={hintText}>{t("groupEditor.defaultsHint")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {defaultFields.map((field) => (
+          {defaultFields.map((field) => field.keyword === proxyJumpKeyword && !repeated.has(field.keyword) ? (
+            <Field key={field.keyword} label={t(field.label)} interactiveChildren>
+              <JumpHostField label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates} allowNone disabled={false}
+                onChange={(next) => setDraft({ ...draft, defaults: { ...draft.defaults, [field.keyword]: next } })} />
+            </Field>
+          ) : (
             <Field
               key={field.keyword}
               label={t(field.label)}
