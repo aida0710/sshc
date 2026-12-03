@@ -25,6 +25,10 @@ describe("planComposerSend", () => {
   it("asks first when the text has a control character, even in a bracketed paste", () => {
     expect(planComposerSend("echo \u001b[31mred", bracketed)).toEqual({ kind: "confirm", text: "echo \u001b[31mred" });
   });
+
+  it("双方向制御文字を含む文は、bracketed pasteでも先に尋ねる", () => {
+    expect(planComposerSend("echo \u2067mirage\u2069", bracketed)).toEqual({ kind: "confirm", text: "echo \u2067mirage\u2069" });
+  });
 });
 
 describe("composerSendBlock", () => {

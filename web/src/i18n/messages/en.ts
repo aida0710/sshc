@@ -1288,6 +1288,7 @@ export const en = {
     "Review this paste before anything is sent. Logical line count: {lines}.",
   "terminal.pasteRiskLineBreak": "Line breaks can run one or more commands immediately.",
   "terminal.pasteRiskControl": "Terminal control characters can change terminal state or input.",
+  "terminal.pasteRiskBidirectional": "Bidirectional control characters can show the text in a different order from the one sent. Check the preview.",
   "terminal.pastePreview": "Paste preview with control characters made visible",
   "terminal.pastePreviewTruncated": "The preview is truncated. The action still applies to the complete paste.",
   "terminal.pasteNotSent": "Nothing has been sent to the terminal yet.",

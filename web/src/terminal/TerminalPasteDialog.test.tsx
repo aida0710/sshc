@@ -40,6 +40,14 @@ describe("TerminalPasteDialog", () => {
     expect(onPaste).toHaveBeenCalledExactlyOnceWith(original);
   });
 
+  it("双方向制御文字を含む貼り付けは、その警告を出し、見本を開いてその文字を見える形で出す", () => {
+    open("echo mirage \u2067; echo pelican #\u2069");
+    expect(screen.getByText(/Bidirectional control characters/u)).toBeInTheDocument();
+    const preview = screen.getByLabelText("Paste preview with control characters made visible");
+    expect(preview.closest("details")).toHaveAttribute("open");
+    expect(preview).toHaveTextContent("echo mirage \\u{2067}; echo pelican #\\u{2069}");
+  });
+
   it("edits the complete text even when the escaped preview is truncated", async () => {
     const { editor, onPaste, onCancel } = open("x".repeat(5000) + "\n");
     expect(editor).toHaveValue("x".repeat(5000) + "\n");
