@@ -32,6 +32,7 @@
 - 画面で編集した値は、OpenSSHのargv_splitが同じ値に読み戻す引用で書きます。ただし`ProxyCommand`、`RemoteCommand`、`LocalCommand`、`KnownHostsCommand`はOpenSSHが行の残りをそのまま値にし、シェルが読むため、書かれたとおりの行の残りを1つの値として編集し、引用し直さずに書きます。グループの共通設定も同じです。閉じない引用、改行、先頭の`=`を含む値は断ります。以前のバージョンがグループ設定に空白で分けて保存した値は、metadataをschema 9へ移行するときに、以前のバージョンが書いていた行と同じ1つの値にまとめます。
 - 書き込みは解決済みの`~/.ssh`配下だけに限定します。`..`、シンボリックリンク、外部パスで書き込み範囲は広がりません。読み取りは`O_NOFOLLOW`を使います。`~/.ssh`自身や`$HOME`がシンボリックリンクの場合（GNU stowでまとめた`~/.ssh`など）は、解決した先をrootにします。engine lock、handoff、SFTPの転送キューも`app.StateDir`で同じ解決済みのstate directoryに置くので、設定を書く側とengineを起動する側でstate directoryの場所が分かれません。
 - `Include`が`~/.ssh`の外を指す場合は、グラフ表示と読み取りのみ許可します。
+- macOSとLinuxでは、OpenSSHと同じく、`~/.ssh/config`と`Include`で読むファイルのうち、持ち主が自分のユーザーでもrootでもないもの、グループかほかのユーザーが書けるものを読みません（`storage.ErrBadOwnerOrPermissions`）。書ける人が`ProxyCommand`を足すと、このユーザーとしてコマンドを実行できるためです。確かめるのは開いたファイルで、読めないファイルとして`include_unreadable`に報告し、その中身は接続に使いません。WindowsはACLで権限を表すため、まだ確かめていません。
 - `%h`など接続先が決まるまで確定しないトークンは展開せず、`include_unsupported_expansion`として報告します。
 - 変更は`~/.ssh/sshc/journal/`に予定を記録し、全ファイルを一時ファイルへ書き出してfsyncした後にatomic renameします。中断した場合は`~/.ssh/sshc/backups/<id>/`の世代バックアップから復旧するか、staged内容で完了させるかを選べます。
 - 通常の設定文書は保存・読み込みとも1 MiBを上限とします。背景画像は専用の容量設定に従い、絶対上限は1 GiBです。背景画像の改名・削除・同期・世代backup・復元にも同じ画像上限を適用し、暗号化backupの読み込みではenvelopeによる増加分を確保します。

@@ -24,6 +24,9 @@ const (
 var (
 	ErrFileTooLarge   = errors.New("file is larger than the supported maximum")
 	ErrNotRegularFile = errors.New("path is not a regular file")
+	// ErrBadOwnerOrPermissions は、持ち主がこのユーザーでも root でもないか、グループかほかの
+	// ユーザーが書けるファイルを表す。OpenSSH が同じファイルを断るときの言葉に合わせ、直し方を添える。
+	ErrBadOwnerOrPermissions = errors.New("bad owner or permissions; it must be owned by you or root and writable only by its owner (chmod go-w)")
 )
 
 // FileSystem は、このパッケージがディスクに触れる唯一の通り道。テストは
@@ -31,6 +34,10 @@ var (
 type FileSystem interface {
 	// ReadFile は、シンボリックリンクをたどらずに通常ファイルを読む。
 	ReadFile(path string) ([]byte, error)
+	// ReadOwnedFile は ReadFile と同じく読む。ただし macOS と Linux では、開いたファイルの持ち主が
+	// このユーザーか root でないか、グループかほかのユーザーが書けるなら ErrBadOwnerOrPermissions を
+	// 返す。OpenSSH が ~/.ssh/config と Include で読むファイルに求める条件である。
+	ReadOwnedFile(path string) ([]byte, error)
 	Lstat(path string) (fs.FileInfo, error)
 	ReadDir(path string) ([]fs.DirEntry, error)
 	// Glob は辞書順で一致を返す。
@@ -127,6 +134,20 @@ func writeAtomicFileNativeWith(path, prefix string, permission fs.FileMode, cont
 
 func (OSFileSystem) ReadFile(path string) ([]byte, error) {
 	return ReadFileLimited(OSFileSystem{}, path, MaxFileSize)
+}
+
+func (OSFileSystem) ReadOwnedFile(path string) ([]byte, error) {
+	file, err := openRegularNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	// パスではなく開いたファイルで確かめる。確かめてから開くまでの間に差し替えられても、読む中身は
+	// 確かめたファイルのものである。
+	if err := verifyOwnedFile(file); err != nil {
+		return nil, &fs.PathError{Op: "open", Path: path, Err: err}
+	}
+	return readBoundedRegularFile(file, MaxFileSize)
 }
 
 // ReadFileLimited reads a regular file without following a symbolic link and

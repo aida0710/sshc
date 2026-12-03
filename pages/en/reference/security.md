@@ -89,6 +89,8 @@ The Known Hosts screen lists and deletes only the entries in `~/.ssh/known_hosts
 
 When SSH configuration contains `ProxyCommand`, sshc runs that command locally while connecting. Treat the SSH configuration and any included files as executable configuration. Use only files that you have inspected and trust.
 
+On macOS and Linux, as in OpenSSH, sshc does not read `~/.ssh/config` or an included file that is owned by someone other than you or root, or that the group or other users can write. The SSH Config screen shows it as a file that cannot be read; fix it with `chmod go-w <file>`.
+
 ## Sync
 
 Sync is end-to-end encrypted (E2EE): only devices configured with the same encryption key can decrypt it. Encryption uses AES-256-GCM, with the cipher key derived from the sync encryption key by Argon2id. Connection settings, Vault credentials, Snippets, and the SSH keys in scope are encrypted on this device with a dedicated sync encryption key before upload; the storage provider and anyone holding the S3 credentials cannot read them in plaintext. The bucket name, S3 object names, object sizes, and modification times are not encrypted.
