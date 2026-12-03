@@ -55,7 +55,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
       <div className="min-w-0">
         <TerminalLookFields {...groupProps} />
         <ConversationViewField {...groupProps} />
-        <ConversationBackgroundField />
+        <ConversationBackgroundField {...groupProps} />
       </div>
       <TerminalPreview
         palette={draft.palette}

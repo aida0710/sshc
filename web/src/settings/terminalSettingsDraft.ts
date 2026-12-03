@@ -35,6 +35,8 @@ export type TerminalDraft = {
   jisYenBackslash: boolean;
   composerEnterSends: boolean;
   conversationView: ConversationView;
+  conversationBackground: boolean;
+  conversationTint: number | undefined;
   ligatures: boolean;
   statusLine: boolean;
   commandMarks: boolean;
@@ -64,6 +66,8 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     jisYenBackslash: settings.jisYenBackslash ?? false,
     composerEnterSends: settings.composerEnterSends ?? false,
     conversationView: settings.conversationView ?? "terminal",
+    conversationBackground: settings.conversationBackground ?? true,
+    conversationTint: settings.conversationTint,
     ligatures: settings.ligatures ?? false,
     statusLine: settings.statusLine ?? true,
     commandMarks: settings.commandMarks ?? true,
@@ -126,6 +130,8 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.jisYenBackslash ? { jisYenBackslash: true } : {}),
     ...(draft.composerEnterSends ? { composerEnterSends: true } : {}),
     ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
+    ...(draft.conversationBackground ? {} : { conversationBackground: false }),
+    ...(draft.conversationTint === undefined ? {} : { conversationTint: draft.conversationTint }),
     ...(draft.ligatures ? { ligatures: true } : {}),
     ...(draft.statusLine ? {} : { statusLine: false }),
     ...(draft.commandMarks ? {} : { commandMarks: false }),

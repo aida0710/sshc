@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
 import { keepMachineState } from "../settings/machineState";
-import { finishReadingThisMachineChoices, keepThisMachineChoices } from "../settings/thisMachineChoices";
+import { finishReadingRemoteSessionIndicator, keepRemoteSessionIndicator } from "../settings/remoteSessionIndicator";
+import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
@@ -85,7 +86,8 @@ export function useRunTargets({
   // adopt は、読んだ一覧を持つ。一覧には、リモートセッションごとに選んだ画面のプリセットと、選んだ表示もある。
   const adopt = useCallback((listed: RemoteEngineList) => {
     setEngines(listed.engines.map((engine) => engine.alias));
-    keepThisMachineChoices(listed);
+    keepChosenScreenPresets(listed);
+    keepRemoteSessionIndicator(listed);
   }, []);
 
   useEffect(() => {
@@ -96,7 +98,8 @@ export function useRunTargets({
       .catch(() => undefined)
       .finally(() => {
         if (!active) return;
-        finishReadingThisMachineChoices();
+        finishReadingChosenScreenPresets();
+        finishReadingRemoteSessionIndicator();
         setLoaded(true);
       });
     return () => { active = false; };

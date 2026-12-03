@@ -648,33 +648,6 @@ paths:
           $ref: '#/components/responses/Problem'
         '500':
           $ref: '#/components/responses/Problem'
-  /api/v1/conversation-background:
-    put:
-      operationId: chooseConversationBackground
-      description: Chooses whether this machine's screen draws a terminal's background image behind the chat of Claude Code. The choice stays on this machine.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ChooseConversationBackgroundRequest'
-      responses:
-        '200':
-          description: The engines, with the choice
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RemoteEngineList'
-        '400':
-          $ref: '#/components/responses/Problem'
-        '401':
-          $ref: '#/components/responses/Problem'
-        '403':
-          $ref: '#/components/responses/Problem'
-        '409':
-          $ref: '#/components/responses/Problem'
-        '500':
-          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/screen-preset:
     put:
       operationId: chooseRemoteEngineScreenPreset
@@ -6026,15 +5999,6 @@ components:
         # indicator は、このマシンが選んだリモートセッションの表示。この一覧と同じく、このマシンだけのもので、
         # 接続先には送らず、同期もしない。
         indicator: { $ref: "#/components/schemas/RemoteSessionIndicator" }
-        # conversationBackground は、このマシンの画面が、Claude Code のチャットにターミナルの背景の画像を出すか。
-        # indicator と同じく、このマシンだけのもの。
-        conversationBackground: { type: boolean }
-    ChooseConversationBackgroundRequest:
-      type: object
-      additionalProperties: false
-      required: [shown]
-      properties:
-        shown: { type: boolean }
     AddRemoteEngineRequest:
       type: object
       additionalProperties: false
@@ -7695,6 +7659,10 @@ components:
         # Claude Code が動いているターミナルを、初めにどの形で出すか。split はターミナルの右にチャット、
         # conversation はチャットだけ。無いときはターミナルだけ。
         conversationView: { type: string, enum: [split, conversation] }
+        # Claude Code のチャットの後ろに、ターミナルの背景の画像を出すか。無いときは出す。
+        conversationBackground: { type: boolean }
+        # チャットで画像の上にかぶせる濃さ（0〜100）。無いときは画面の既定。
+        conversationTint: { type: integer, minimum: 0, maximum: 100 }
         # フォントの合字で描くか。無いときは1文字ずつ描く。
         ligatures: { type: boolean }
         # プログラムが出す VT320 のステータス行を表示するか。無いときは表示する。

@@ -129,16 +129,6 @@ func (m *Manager) SessionIndicator() (string, error) {
 	return m.options.Store.SessionIndicator()
 }
 
-// ShowsConversationBackground は、このマシンの画面が、Claude Code のチャットにターミナルの背景の画像を出すかを返す。
-func (m *Manager) ShowsConversationBackground() (bool, error) {
-	return m.options.Store.ShowsConversationBackground()
-}
-
-// ShowConversationBackground は、Claude Code のチャットにターミナルの背景の画像を出すかを shown にする。
-func (m *Manager) ShowConversationBackground(shown bool) error {
-	return m.options.Store.ShowConversationBackground(shown)
-}
-
 // ChooseSessionIndicator は、リモートセッションを選んでいる間に画面へ出すものを indicator にする。
 func (m *Manager) ChooseSessionIndicator(indicator string) error {
 	return m.options.Store.ChooseSessionIndicator(indicator)

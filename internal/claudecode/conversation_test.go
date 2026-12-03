@@ -116,6 +116,7 @@ func TestWhatClaudeCodeInsertedItselfIsNotPartOfTheConversation(t *testing.T) {
 		`{"type":"assistant","uuid":"a1","isSidechain":true,"message":{"content":[{"type":"text","text":"補助のエージェント"}]}}`,
 		`{"type":"file-history-snapshot"}`,
 		`not json`,
+		userLine(t, "u2b", []map[string]any{{"type": "text", "text": "[Request interrupted by user]"}}),
 		userLine(t, "u3", "続けて"),
 		// ユーザーが貼った HTML は、ユーザーの発言である。
 		userLine(t, "u4", "<div>これを直して</div>"),

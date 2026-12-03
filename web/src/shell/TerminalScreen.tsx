@@ -162,6 +162,8 @@ export function TerminalScreen({
           jisYenBackslash={settings.jisYenBackslash ?? false}
           composerEnterSends={settings.composerEnterSends ?? false}
           conversationView={settings.conversationView ?? "terminal"}
+          conversationBackground={settings.conversationBackground ?? true}
+          conversationTint={settings.conversationTint}
           onScreen={onScreen && visible}
           ligatures={settings.ligatures ?? false}
           statusLine={settings.statusLine ?? true}

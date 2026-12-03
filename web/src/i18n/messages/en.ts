@@ -3730,6 +3730,7 @@ export const en = {
   "conversation.log": "Conversation with Claude Code",
   "conversation.empty": "Nothing has been said yet.",
   "conversation.loadEarlier": "Load earlier messages",
+  "conversation.sendQueuedNow": "Stop the work and send now",
   "conversation.queued": "Queued",
   "conversation.earlierInTerminal": "Earlier messages are in the terminal.",
   "conversation.viewSwitch": "Switch view (now: {current}, next: {next})",
@@ -3763,7 +3764,8 @@ export const en = {
   "conversation.commandHelp": "See help",
   "terminal.conversationViewLabel": "Claude Code view",
   "terminal.conversationBackgroundLabel": "Show the background image in the Claude Code chat",
-  "terminal.conversationBackgroundHint": "When the terminal has a background image, the chat shows it faintly too. It changes as soon as you switch it, and is not synced to other machines.",
+  "terminal.conversationBackgroundHint": "When the terminal has a background image, the chat shows it behind the conversation too.",
+  "terminal.conversationTintLabel": "Opacity of the colour over the image in the chat",
   "terminal.conversationViewHint": "How a terminal first shows Claude Code when it runs there. The terminal's header switches it at any time. On a phone, side by side becomes chat.",
 } as const;
 

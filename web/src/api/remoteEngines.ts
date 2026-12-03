@@ -66,12 +66,6 @@ export async function chooseRemoteSessionIndicator(indicator: RemoteSessionIndic
   return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>("/api/v1/remote-session-indicator", { indicator }));
 }
 
-// chooseConversationBackground は、このマシンの画面が Claude Code のチャットにターミナルの背景の画像を出すかを選び、
-// 選んだものの入った一覧を返す。選んだものはこのマシンに残り、接続先には送らない。
-export async function chooseConversationBackground(shown: boolean): Promise<RemoteEngineList> {
-  return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await putJSON<unknown>("/api/v1/conversation-background", { shown }));
-}
-
 // localApiBase is the API of this machine's engine. engineApiBase is the API of the engine a screen works with:
 // this machine's (runTarget null), or a run target's as this machine's engine forwards it. Only the routes this
 // machine's engine names are forwarded (registerRemoteEngineRoutes); what stays this machine's is never read with it.

@@ -1,7 +1,5 @@
-import { useState } from "react";
 import type { LocalShellProfile } from "../api/settings";
-import type { ConversationView } from "../conversation/conversationView";
-import { chooseConversationBackground, useConversationBackground } from "./conversationBackground";
+import { defaultConversationTint, type ConversationView } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { AppearancePicker } from "../terminal/AppearancePicker";
@@ -17,7 +15,7 @@ import { palettes } from "../terminal/palettes";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
-import { CheckboxField, control, fieldErrorText, sizedControl } from "../ui/form";
+import { CheckboxField, control, sizedControl } from "../ui/form";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
@@ -278,20 +276,21 @@ export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
   );
 }
 
-// Claude Code のチャットに、ターミナルの背景の画像を出すか。プリセットではなくこのマシンが持つ値なので、下書きに
-// せず、切り替えたらすぐこのマシンに残す（conversationBackground.ts）。
-export function ConversationBackgroundField() {
+// Claude Code のチャットの後ろに、ターミナルの背景の画像を出すかと、その上にかぶせる濃さ。画像はターミナルで選んだ
+// ものを使う。濃さをターミナルと別にするのは、チャットの文が画像のすぐ上に載るためである。
+export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
-  const shown = useConversationBackground();
-  const [failed, setFailed] = useState(false);
+  const tint = draft.conversationTint ?? defaultConversationTint;
   return (
-    <div className="border-t border-line py-3">
-      <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={shown}
-        onChange={(checked) => {
-          setFailed(false);
-          chooseConversationBackground(checked).catch(() => setFailed(true));
-        }} />
-      {failed ? <p role="alert" className={fieldErrorText}>{t("terminal.settingsSaveFailed")}</p> : null}
+    <div className="flex flex-col gap-2 border-t border-line py-3">
+      <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={draft.conversationBackground}
+        onChange={(checked) => edit({ conversationBackground: checked })} />
+      {draft.conversationBackground ? (
+        <label className="flex flex-col gap-1 pl-7">
+          <span className="text-xs text-ink-muted">{t("terminal.conversationTintLabel")} · {tint}</span>
+          <input type="range" min={0} max={100} step={5} value={tint} onChange={(event) => edit({ conversationTint: Number(event.target.value) })} />
+        </label>
+      ) : null}
     </div>
   );
 }

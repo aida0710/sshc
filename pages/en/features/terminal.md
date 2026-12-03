@@ -258,7 +258,7 @@ When Claude Code runs in a terminal, a button that switches the view appears lef
 | Side by side | A chat to the right of the terminal (on a computer, when the terminal is at least 900px wide) |
 | Chat | The chat alone |
 
-Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with. When the terminal has a background image, the chat shows it faintly too; "Show the background image in the Claude Code chat" in the same place turns that off.
+Settings → Terminal → Display → "Claude Code view" chooses the view a terminal starts with. When the terminal has a background image, the chat shows it behind the conversation too. "Show the background image in the Claude Code chat" in the same place turns that off, and the opacity of the colour over the image is chosen apart from the terminal's.
 
 In the chat you can:
 
@@ -267,7 +267,7 @@ In the chat you can:
 - Answer a permission question with Allow or Deny
 - Answer a question from Claude Code by pressing one of its options
 - Type `/` and pick a command
-- See what waits in the queue
+- See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages (**Load earlier messages** at the start of the conversation)
 
 On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.

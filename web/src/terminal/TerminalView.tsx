@@ -2,11 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { useConversationBackground } from "../settings/conversationBackground";
 import { useElementWidth } from "../ui/useElementWidth";
 import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationPanel } from "../conversation/ConversationPanel";
-import { minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
+import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import { useTheme } from "../theme/context";
@@ -101,6 +100,10 @@ type TerminalViewProps = {
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation">;
   // conversationView は、Claude Code が動いているターミナルを、初めにどの形で出すかである。
   conversationView?: ConversationView;
+  // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
+  // かぶせる濃さ（無ければ既定）。
+  conversationBackground?: boolean;
+  conversationTint?: number | undefined;
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
@@ -177,6 +180,8 @@ export function TerminalView({
   splitRefusal,
   api = terminalSessionsApi,
   conversationView = "terminal",
+  conversationBackground = true,
+  conversationTint,
   onScreen = true,
   onExit,
   onProgramStateChanged,
@@ -360,7 +365,6 @@ export function TerminalView({
     confirmPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text, fromComposer: true }),
     notice: setTerminalNotice,
   });
-  const showsConversationBackground = useConversationBackground();
   const regionWidth = useElementWidth(region);
   const splitFits = !mobile && regionWidth >= minimumSplitWidthPx;
   const conversation = useTerminalConversation({
@@ -615,7 +619,7 @@ export function TerminalView({
       mobile={mobile}
       // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
       enterSends={mobile ? composerEnterSends : true}
-      background={hasBackground && showsConversationBackground ? { imageURL: backgroundURL, tint: tint ?? defaultTint } : undefined}
+      background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
       actions={conversation.actions}
     />
   );

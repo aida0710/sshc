@@ -3732,6 +3732,7 @@ export const ja = {
   "conversation.log": "Claude Codeとの会話",
   "conversation.empty": "まだ発言がありません。",
   "conversation.loadEarlier": "前の発言を読み込む",
+  "conversation.sendQueuedNow": "作業を止めて今すぐ送る",
   "conversation.queued": "順番待ち",
   "conversation.earlierInTerminal": "これより前の発言はターミナルにあります。",
   "conversation.viewSwitch": "表示を切り替える（今: {current}、次: {next}）",
@@ -3765,6 +3766,7 @@ export const ja = {
   "conversation.commandHelp": "ヘルプを見る",
   "terminal.conversationViewLabel": "Claude Codeの表示",
   "terminal.conversationBackgroundLabel": "Claude Codeのチャットに背景画像を表示する",
-  "terminal.conversationBackgroundHint": "ターミナルに背景画像があるとき、チャットにも薄く表示します。切り替えるとすぐに変わり、ほかのマシンへは同期しません。",
+  "terminal.conversationBackgroundHint": "ターミナルに背景画像があるとき、チャットの後ろにも表示します。",
+  "terminal.conversationTintLabel": "チャットで画像に重ねる色の不透明度",
   "terminal.conversationViewHint": "ターミナルでClaude Codeを動かしたときに、初めに出す形です。ターミナルのヘッダーでいつでも切り替えられます。スマホでは、横並びはチャットになります。",
 } satisfies Record<MessageKey, string>;

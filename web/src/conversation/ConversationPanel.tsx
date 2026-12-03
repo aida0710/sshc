@@ -20,13 +20,9 @@ const stickToEndPx = 48;
 // ConversationBackground は、チャットの後ろに出す、ターミナルの背景の画像である。
 export type ConversationBackground = {
   imageURL: string;
-  // tint は、ターミナルで画像に重ねる地の濃さ（0〜100）である。
+  // tint は、画像に重ねる地の濃さ（0〜100）である。
   tint: number;
 };
-
-// minimumConversationVeil は、チャットで画像に重ねる地の濃さの下限（%）である。ターミナルの文字はマスごとに地を
-// 持てるが、チャットの文は画像のすぐ上に載るので、ターミナルより濃くしないと読めない。
-const minimumConversationVeil = 78;
 
 // ConversationActions は、チャットからターミナルの Claude Code にすることである。
 export type ConversationActions = {
@@ -118,7 +114,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     <div className="relative h-full min-h-0 bg-canvas"
       {...(background === undefined ? {} : {
         "data-conversation-background": "",
-        style: { "--ui-term-image": `url("${background.imageURL}")`, "--conversation-veil": String(Math.max(background.tint, minimumConversationVeil)) } as CSSProperties,
+        style: { "--ui-term-image": `url("${background.imageURL}")`, "--conversation-veil": String(background.tint) } as CSSProperties,
       })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
           知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは下の effect だけにする。 */}
@@ -161,6 +157,12 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               <span className="text-2xs text-ink-faint">{t("conversation.queued")}</span>
             </div>
           ))}
+          {conversation.queued.length === 0 || !working ? null : (
+            // 作業を止めると、Claude Code は順番待ちの発言をすぐ次の依頼として受け取る（2.1.334 で確認）。
+            <div className="flex justify-end">
+              <Button small onClick={actions.stop}>{t("conversation.sendQueuedNow")}</Button>
+            </div>
+          )}
         </div>
       </div>
       {/* 入力欄の左右と上の余白は、裏の会話を押せるように、クリックを受けない。 */}

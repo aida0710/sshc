@@ -47,8 +47,6 @@ type fakeEngineDirectory struct {
 	connected  map[string]bool
 	// sessionIndicator は、選んだリモートセッションの表示。空は選んでいない。
 	sessionIndicator string
-	// conversationBackgroundHidden は、チャットに背景の画像を出さないと選んだか。
-	conversationBackgroundHidden bool
 }
 
 func (f *fakeEngineDirectory) Engines() ([]string, error)  { return f.engines, nil }
@@ -61,13 +59,6 @@ func (f *fakeEngineDirectory) SessionIndicator() (string, error) {
 		return remoteengine.SessionIndicatorFrame, nil
 	}
 	return f.sessionIndicator, nil
-}
-func (f *fakeEngineDirectory) ShowsConversationBackground() (bool, error) {
-	return !f.conversationBackgroundHidden, nil
-}
-func (f *fakeEngineDirectory) ShowConversationBackground(shown bool) error {
-	f.conversationBackgroundHidden = !shown
-	return nil
 }
 func (f *fakeEngineDirectory) ChooseSessionIndicator(indicator string) error {
 	f.sessionIndicator = indicator
@@ -206,28 +197,6 @@ func TestAScreenPresetChosenForAnEngineIsListedWithItAndIsNotSentToTheEngine(t *
 	recorder = send(t, engine, http.MethodPut, "/api/v1/engines/pelican/screen-preset", `{"presetId":"phone"}`, json)
 	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusNotFound || problem.Code != "remote_engine_not_added" {
 		t.Fatalf("an engine that was not added = %d %s", recorder.Code, recorder.Body.String())
-	}
-}
-
-func TestWhetherTheChatShowsTheBackgroundImageIsListedWithTheEnginesAndIsNotSentToAnyEngine(t *testing.T) {
-	directory := &fakeEngineDirectory{engines: []string{"r100"}}
-	engine := remoteEnginesEngine(directory)
-	json := map[string]string{"Content-Type": "application/json"}
-
-	recorder := send(t, engine, http.MethodGet, "/api/v1/engines", "", nil)
-	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); list.ConversationBackground == nil || !*list.ConversationBackground {
-		t.Fatalf("list before choosing = %s, want the background shown", recorder.Body.String())
-	}
-	recorder = send(t, engine, http.MethodPut, "/api/v1/conversation-background", `{"shown":false}`, json)
-	if list := decodeAs[api.RemoteEngineList](t, recorder.Body.String()); recorder.Code != http.StatusOK || list.ConversationBackground == nil || *list.ConversationBackground {
-		t.Fatalf("choose = %d %s", recorder.Code, recorder.Body.String())
-	}
-	if len(directory.forwarded) != 0 {
-		t.Fatalf("the choice was forwarded to an engine: %v", directory.forwarded)
-	}
-	recorder = send(t, engine, http.MethodPut, "/api/v1/conversation-background", `{"shown":"no"}`, json)
-	if problem := decodeAs[api.Problem](t, recorder.Body.String()); recorder.Code != http.StatusBadRequest || problem.Code != "invalid_request" {
-		t.Fatalf("a choice that is not a boolean = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 

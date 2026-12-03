@@ -148,9 +148,9 @@ func (b *conversationBuilder) addUserLine(line transcriptLine) {
 }
 
 // insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
-// その出力、! で打ったコマンド、差し込んだ注意）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
+// その出力、! で打ったコマンド、差し込んだ注意、作業を止めたことの印）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
 // これに当たらない。
-var insertedByClaudeCode = regexp.MustCompile(`^<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>`)
+var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|\[Request interrupted by user)`)
 
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
 func (b *conversationBuilder) addUserText(id string, text string) {

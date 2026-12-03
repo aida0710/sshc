@@ -2,6 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
+import { saveSettings } from "./support/saveBar";
 import { drawnRowCount, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 
 // 会話は、エンジンが Claude Code の記録から読むものである。ここでは答えを作りものにし、シェルに Claude Code と
@@ -181,25 +182,21 @@ test("on a phone a command is picked from the ones offered after a slash, and th
   await expect(page.getByRole("region", { name: /のターミナル$/ })).toContainText("/compact");
 });
 
-test("the chat shows the terminal's background image faintly until that is turned off in the settings", async ({ page, installation }) => {
+test("the chat shows the terminal's background image until that is turned off in the settings", async ({ page, installation }) => {
   test.setTimeout(90_000);
   const backgrounds = join(installation.home, ".ssh", "sshc", "backgrounds");
   await mkdir(backgrounds, { recursive: true, mode: 0o700 });
   await copyFile(resolve(process.cwd(), "..", "pages", "public", "images", "sftp-desktop.png"), join(backgrounds, "harbour.png"));
-  // 使っているプリセットのターミナルに、背景の画像を選んだことにする。
-  await page.route("**/api/v1/settings", async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    // エンジンは同じページからの要求だけを受け付ける。テストの側から取りに行くので、ブラウザが付ける印を足す。
-    const response = await route.fetch({ headers: { ...route.request().headers(), "sec-fetch-site": "same-origin" } });
-    if (!response.ok()) return route.fulfill({ response });
-    const settings = await response.json() as { presetInUse: string; presets: { id: string; terminal?: { appearance?: object } }[] };
-    const presets = settings.presets.map((preset) => preset.id !== settings.presetInUse ? preset : {
-      ...preset, terminal: { ...preset.terminal, appearance: { ...preset.terminal?.appearance, background: "harbour.png" } },
-    });
-    await route.fulfill({ response, json: { ...settings, presets } });
-  });
   await answerConversation(page, []);
   await openApplication(page, installation);
+  // ターミナルの背景に、ライブラリの画像を選ぶ。
+  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  const library = page.getByRole("dialog", { name: "Background image library" });
+  await library.getByText("harbour.png").click();
+  await library.getByRole("button", { name: "Use this image", exact: true }).click();
+  await saveSettings(page);
+  await page.goto(new URL("/terminal", page.url()).toString());
   await runClaudeCodeStandIn(page, "state=working");
   await showView(page, "Chat");
   const chat = page.locator("[data-conversation-background]");
@@ -216,9 +213,11 @@ test("the chat shows the terminal's background image faintly until that is turne
     await capture(page, "settings-terminal-conversation");
     await changeDisplayLanguage(page, "en");
   }
+  // 濃さは、ターミナルの背景とは別に選べる。
+  await expect(page.getByRole("slider", { name: /^Opacity of the colour over the image in the chat/ })).toHaveValue("80");
   await shown.uncheck();
-  await expect(shown).not.toBeChecked();
-  // 選んだものはこのマシンに残る。開き直しても、チャットは画像を出さない。
+  await saveSettings(page);
+  // 保存した設定は残る。開き直しても、チャットは画像を出さない。
   await page.goto(new URL("/terminal", page.url()).toString());
   await showView(page, "Chat");
   await expect(page.getByRole("log", { name: "Conversation with Claude Code" })).toBeVisible();

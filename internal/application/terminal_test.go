@@ -190,6 +190,7 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"too many terminals kept":   {RetainedTerminals: 100},
 		"invalid shell profile":     {LocalShellProfile: "../../bin/sh"},
 		"unknown conversation view": {ConversationView: "floating"},
+		"conversationTint":          {ConversationTint: &tint},
 		"backgroundTint":            {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
 		"palette":                   {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
 	} {

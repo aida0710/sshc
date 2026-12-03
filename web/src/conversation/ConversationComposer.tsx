@@ -100,8 +100,9 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             autoCorrect="off"
             spellCheck={false}
             // 入力欄にはフォーカスの枠を出さない（ユーザーの判断、2026-12-03）。打つ場所はカーソルで分かる。
+            // 欄の地は少し透かし、裏へ流れた会話が見えるようにする。字が読めるよう、裏はぼかす。
             data-focus-ring="none"
-            className="block min-h-11 min-w-0 grow resize-none rounded-composer border border-line bg-card px-3.5 py-2.5 text-base leading-6 text-ink shadow-float placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
+            className="block min-h-11 min-w-0 grow resize-none rounded-composer border border-line bg-card/75 px-3.5 py-2.5 text-base leading-6 text-ink shadow-float backdrop-blur-md placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={keyDown}
           />

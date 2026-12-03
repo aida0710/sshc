@@ -877,11 +877,6 @@ type ChangePassphraseResponse struct {
 	TransactionId string   `json:"transactionId"`
 }
 
-// ChooseConversationBackgroundRequest defines model for ChooseConversationBackgroundRequest.
-type ChooseConversationBackgroundRequest struct {
-	Shown bool `json:"shown"`
-}
-
 // ChooseRemoteEngineScreenPresetRequest defines model for ChooseRemoteEngineScreenPresetRequest.
 type ChooseRemoteEngineScreenPresetRequest struct {
 	PresetId string `json:"presetId"`
@@ -1638,9 +1633,8 @@ type RemoteEngineActionStarted struct {
 
 // RemoteEngineList defines model for RemoteEngineList.
 type RemoteEngineList struct {
-	ConversationBackground *bool                   `json:"conversationBackground,omitempty"`
-	Engines                []RemoteEngine          `json:"engines"`
-	Indicator              *RemoteSessionIndicator `json:"indicator,omitempty"`
+	Engines   []RemoteEngine          `json:"engines"`
+	Indicator *RemoteSessionIndicator `json:"indicator,omitempty"`
 }
 
 // RemoteEngineStatus defines model for RemoteEngineStatus.

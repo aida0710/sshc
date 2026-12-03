@@ -1,4 +1,5 @@
-import { keepThisMachineChoices } from "../settings/thisMachineChoices";
+import { keepRemoteSessionIndicator } from "../settings/remoteSessionIndicator";
+import { keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { runTargetTerminalSessionsApi } from "../api/terminalSessions";
@@ -39,7 +40,8 @@ export function useRunTargetUnread({ api, selected, enabled }: {
   const read = useCallback(async (isCurrent: () => boolean) => {
     const listed = await api.list();
     // ほかのタブで選び直した画面のプリセットと表示も、ここで追い付く。
-    keepThisMachineChoices(listed);
+    keepChosenScreenPresets(listed);
+    keepRemoteSessionIndicator(listed);
     const watched = listed.engines.filter((engine) => engine.connected && engine.alias !== selected).map((engine) => engine.alias);
     for (const alias of [...seen.current.keys()]) {
       if (!watched.includes(alias)) seen.current.delete(alias);

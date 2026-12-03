@@ -125,4 +125,10 @@ describe("ConversationPanel", () => {
     expect(screen.getByText("テストも足して")).toBeInTheDocument();
     expect(screen.getByText("Queued")).toBeInTheDocument();
   });
+
+  it("順番待ちがあるあいだは、作業を止めて今すぐ送れる", async () => {
+    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "確認します" }], { queued: ["テストも足して"] }), { programStatus: { state: "working", version: 1 } });
+    await userEvent.click(screen.getByRole("button", { name: "Stop the work and send now" }));
+    expect(given.stop).toHaveBeenCalledOnce();
+  });
 });
