@@ -42,6 +42,7 @@ export function JumpHostField({ label, value, candidates, disabled, allowNone, s
         <option value={customChoice}>{t("advanced.jumpCustom")}</option>
       </select>
       {custom ? (
+        // oxlint-disable-next-line sshc/no-literal-ui-text -- 踏み台の入力例で、どの言語でも同じ
         <input {...asciiTextEntry} aria-label={t("advanced.jumpCustomValue")} value={value} disabled={disabled} placeholder="user@host:22"
           onChange={(event) => onChange(event.target.value)} className={`${control} font-mono ${struck ? "line-through" : ""}`} />
       ) : null}

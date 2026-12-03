@@ -55,6 +55,7 @@ export function TerminalSearchBar({ search, mobile }: { search: TerminalSearch; 
         onMouseDown={keepQueryFocus}
         onClick={() => search.setCaseSensitive((current) => !current)}
       >
+        {/* oxlint-disable-next-line sshc/no-literal-ui-text -- 大文字と小文字を区別する切り替えの印で、名前は aria-label で読み上げる */}
         Aa
       </Button>
       <Button

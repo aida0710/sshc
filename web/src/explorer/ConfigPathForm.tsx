@@ -58,6 +58,7 @@ export function ConfigPathForm({
           autoFocus
           value={path}
           onChange={(event) => onPathChange(event.target.value)}
+          // oxlint-disable-next-line sshc/no-literal-ui-text -- パスの入力例で、どの言語でも同じ
           placeholder={task === "rename" ? currentPath : "conf.d/30-lab.conf"}
           aria-invalid={problem === "" ? undefined : true}
           aria-describedby={problem === "" ? "config-path-note" : "config-path-problem config-path-note"}

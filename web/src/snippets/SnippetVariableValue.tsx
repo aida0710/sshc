@@ -27,7 +27,9 @@ export function SnippetVariableValue({
         <option value="">
           {variable.default === undefined ? "" : t("workspace.useDefaultOption", { value: variable.default })}
         </option>
+        {/* oxlint-disable-next-line sshc/no-literal-ui-text -- 変数に入る値そのもので、どの言語でも同じに書く */}
         <option value="true">true</option>
+        {/* oxlint-disable-next-line sshc/no-literal-ui-text -- 変数に入る値そのもので、どの言語でも同じに書く */}
         <option value="false">false</option>
       </select>
     );

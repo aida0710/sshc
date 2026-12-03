@@ -8,13 +8,20 @@ import (
 	"testing"
 )
 
-// writeConfigWithMode は、path に contents を書き、umask に左右されないよう chmod で mode にする。
-func writeConfigWithMode(t *testing.T, path, contents string, mode os.FileMode) {
+// configFile は、テストが書く設定のファイルである。
+type configFile struct {
+	path     string
+	contents string
+	mode     os.FileMode
+}
+
+// writeConfigWithMode は、file.path に file.contents を書き、umask に左右されないよう chmod で file.mode にする。
+func writeConfigWithMode(t *testing.T, file configFile) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+	if err := os.WriteFile(file.path, []byte(file.contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(path, mode); err != nil {
+	if err := os.Chmod(file.path, file.mode); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -24,8 +31,8 @@ func writeConfigWithMode(t *testing.T, path, contents string, mode os.FileMode) 
 func TestAnIncludedFileOtherUsersCanWriteIsNotUsedToConnect(t *testing.T) {
 	service, workspace := newTestService(t)
 	shared := filepath.Join(t.TempDir(), "team.conf")
-	writeConfigWithMode(t, shared, "Host mirage\n  HostName 192.0.2.10\n  ProxyCommand nc %h %p\n", 0o666)
-	writeConfigWithMode(t, filepath.Join(workspace.Root(), "config"), "Include "+shared+"\n", 0o600)
+	writeConfigWithMode(t, configFile{path: shared, contents: "Host mirage\n  HostName 192.0.2.10\n  ProxyCommand nc %h %p\n", mode: 0o666})
+	writeConfigWithMode(t, configFile{path: filepath.Join(workspace.Root(), "config"), contents: "Include " + shared + "\n", mode: 0o600})
 
 	resolved, err := service.ResolveConnection("mirage")
 	if err != nil {
@@ -39,8 +46,9 @@ func TestAnIncludedFileOtherUsersCanWriteIsNotUsedToConnect(t *testing.T) {
 // グループが書ける ~/.ssh/config も読まない。OpenSSH は "Bad owner or permissions" で止まる。
 func TestAUserConfigTheGroupCanWriteIsNotUsedToConnect(t *testing.T) {
 	service, workspace := newTestService(t)
-	writeConfigWithMode(t, filepath.Join(workspace.Root(), "config"),
-		"Host pelican\n  HostName 192.0.2.11\n  ProxyCommand nc %h %p\n", 0o664)
+	writeConfigWithMode(t, configFile{
+		path: filepath.Join(workspace.Root(), "config"), contents: "Host pelican\n  HostName 192.0.2.11\n  ProxyCommand nc %h %p\n", mode: 0o664,
+	})
 
 	resolved, err := service.ResolveConnection("pelican")
 	if err != nil {
@@ -54,8 +62,9 @@ func TestAUserConfigTheGroupCanWriteIsNotUsedToConnect(t *testing.T) {
 // 持ち主だけが書けるファイルは、ほかのユーザーが読めても（0644）これまでどおり使う。
 func TestAUserConfigOnlyItsOwnerCanWriteIsUsedToConnect(t *testing.T) {
 	service, workspace := newTestService(t)
-	writeConfigWithMode(t, filepath.Join(workspace.Root(), "config"),
-		"Host dunlin\n  HostName 192.0.2.12\n  ProxyCommand nc %h %p\n", 0o644)
+	writeConfigWithMode(t, configFile{
+		path: filepath.Join(workspace.Root(), "config"), contents: "Host dunlin\n  HostName 192.0.2.12\n  ProxyCommand nc %h %p\n", mode: 0o644,
+	})
 
 	resolved, err := service.ResolveConnection("dunlin")
 	if err != nil {

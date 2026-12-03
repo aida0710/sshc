@@ -54,6 +54,7 @@ function SessionLogRulesField({ rules, change }: { rules: string; change: Change
         value={typed.shown}
         minLines={4}
         maxLines={12}
+        // oxlint-disable-next-line sshc/no-literal-ui-text -- 規則の入力例で、どの言語でも同じに書く
         placeholder={"prod-*\n!prod-web\n@local"}
         onChange={typed.type}
         onBlur={typed.leave}

@@ -75,6 +75,7 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
           autoFocus
           aria-label={t("conn.createNewGroupName")}
           value={name}
+          // oxlint-disable-next-line sshc/no-literal-ui-text -- グループの名前の入力例
           placeholder="work"
           disabled={busy}
           onChange={(event) => {

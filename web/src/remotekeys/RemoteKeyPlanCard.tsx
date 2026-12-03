@@ -44,12 +44,12 @@ export function RemoteKeyPlanCard({ plan, manual }: { plan: RemoteKeyPlan; manua
           <pre aria-label={t("rk.keyLineLabel")} className="mt-3 overflow-x-auto rounded-lg border border-line bg-canvas p-3 font-mono text-xs">
             {plan.keyLine}
           </pre>
-          <div className="mt-2"><CopyButton value={plan.keyLine} label="copy.keyLine" /></div>
+          <div className="mt-2"><CopyButton value={plan.keyLine} labelKey="copy.keyLine" /></div>
           <p className="mt-5 text-ink-muted">{t("rk.remoteRuns")}</p>
           <pre aria-label={t("rk.remoteCommandLabel")} className="mt-2 overflow-x-auto rounded-lg border border-line bg-canvas p-3 font-mono text-xs">
             {plan.routine}
           </pre>
-          <div className="mt-1"><CopyButton value={plan.routine} label="copy.remoteCommand" /></div>
+          <div className="mt-1"><CopyButton value={plan.routine} labelKey="copy.remoteCommand" /></div>
           {manual ? (
             <div className="mt-4">
               <Notice live={false} titleLevel={5} title={t("rk.manualHeading")}>

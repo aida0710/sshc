@@ -67,6 +67,7 @@ export function SnippetRunSection({
               {(target.target.route ?? []).map((hop, index) => (
                 <p key={`${hop.alias}-${index}`} className="mt-1 break-all text-xs text-ink-muted">
                   {index + 1}. {hop.user}@{hop.hostName}:{hop.port}
+                  {/* oxlint-disable-next-line sshc/no-literal-ui-text -- ssh_config のキーワードで、どの言語でも同じ */}
                   {hop.proxyCommand === undefined || hop.proxyCommand === "" ? "" : ` · ProxyCommand: ${hop.proxyCommand}`}
                 </p>
               ))}

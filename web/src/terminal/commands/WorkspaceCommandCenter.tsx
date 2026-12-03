@@ -232,6 +232,7 @@ export function WorkspaceCommandCenter({
                     setCommand(event.target.value);
                     invalidate();
                   }}
+                  // oxlint-disable-next-line sshc/no-literal-ui-text -- コマンドの入力例で、どの言語でも同じ
                   placeholder="uname -a"
                   className={`mt-1 block font-mono ${control}`}
                 />

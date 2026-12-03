@@ -162,6 +162,7 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <div className="min-w-40 flex-1">
             <Field label={t("groupEditor.keyword")}>
+              {/* oxlint-disable-next-line sshc/no-literal-ui-text -- ssh_config のキーワードの入力例で、どの言語でも同じ */}
               <input {...asciiTextEntry} value={newKeyword} placeholder="ServerAliveInterval" onChange={(event) => setNewKeyword(event.currentTarget.value)} className={control} />
             </Field>
           </div>

@@ -59,6 +59,7 @@ export function IKEv2ProfileFields({
             className={`${control} font-mono`}
             rows={4}
             spellCheck={false}
+            // oxlint-disable-next-line sshc/no-literal-ui-text -- PEM の書き出しの例で、どの言語でも同じ
             placeholder="-----BEGIN CERTIFICATE-----"
             value={draft.caCertificate}
             onChange={(event) => onEdit("caCertificate")(event.target.value)}

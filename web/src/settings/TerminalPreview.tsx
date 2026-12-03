@@ -1,3 +1,4 @@
+/* oxlint-disable sshc/no-literal-ui-text -- ターミナルの画面を真似た見本で、ターミナルの出力はどの言語でも同じに出る */
 import type { CSSProperties } from "react";
 import { defaultTint } from "../terminal/appearance";
 import { useBackgroundImage } from "../terminal/backgroundImage";

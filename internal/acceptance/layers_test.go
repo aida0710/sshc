@@ -1,6 +1,8 @@
 package acceptance_test
 
 import (
+	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"path"
@@ -169,5 +171,128 @@ func TestEntryPointsDoNotResolveTheConfigThemselves(t *testing.T) {
 	slices.Sort(found)
 	if len(found) != 0 {
 		t.Errorf("入口が ssh_config のパーサか解決器を直接 import している:\n  %s", strings.Join(found, "\n  "))
+	}
+}
+
+// handlerLayer は、HTTP のハンドラを置くパッケージである。
+const handlerLayer = "internal/httpserver"
+
+// leftToTheDomain は、ハンドラの層が import しないパッケージである。プロセスの起動と、ディスクへの保存の
+// 原始操作（トランザクション、暗号化、条件付き PUT、ファイルのロック）は、ドメインの層を通して使う。
+var leftToTheDomain = []string{
+	"os/exec",
+	"sshc/internal/storage",
+	"sshc/internal/objectstore",
+	"sshc/internal/envelope",
+	"sshc/internal/filelock",
+}
+
+// handlerReachesPastTheDomain は、ハンドラの層の Go のファイルひとつから、ドメインを通さずにファイルや
+// プロセスに触る所を返す。leftToTheDomain の import と、os の関数の呼び出しを数える。os の型
+// （*os.LinkError など）を見るだけなら数えない。
+func handlerReachesPastTheDomain(relative, contents string) ([]string, error) {
+	fileSet := token.NewFileSet()
+	file, err := parser.ParseFile(fileSet, relative, contents, 0)
+	if err != nil {
+		return nil, err
+	}
+	var reaches []string
+	for _, spec := range file.Imports {
+		if imported, err := strconv.Unquote(spec.Path.Value); err == nil && slices.Contains(leftToTheDomain, imported) {
+			reaches = append(reaches, fmt.Sprintf("%d: import %s", fileSet.Position(spec.Pos()).Line, imported))
+		}
+	}
+	osPackage := importedPackageName(file, "os")
+	if osPackage == "" {
+		return reaches, nil
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		selector, isSelector := call.Fun.(*ast.SelectorExpr)
+		if !isSelector {
+			return true
+		}
+		if receiver, isIdentifier := selector.X.(*ast.Ident); isIdentifier && receiver.Name == osPackage {
+			reaches = append(reaches, fmt.Sprintf("%d: %s.%s", fileSet.Position(call.Pos()).Line, osPackage, selector.Sel.Name))
+		}
+		return true
+	})
+	return reaches, nil
+}
+
+// TestHTTPHandlersLeaveFilesAndProgramsToTheDomain は、HTTP のハンドラが、ファイルの読み書きと
+// プロセスの起動と保存の原始操作を自分で行わないようにする。
+//
+// ハンドラは、入力の検証、ドメインの呼び出し、結果の変換だけを行う（AGENTS.md「コードの書き方」）。
+// ハンドラが直接ファイルに書くと、待ち合わせや整合性の決まりがドメインの外に漏れ、ほかの入口（CLI、
+// リモートセッション）から同じ操作をしたときと振る舞いが分かれる。
+func TestHTTPHandlersLeaveFilesAndProgramsToTheDomain(t *testing.T) {
+	t.Parallel()
+	var found []string
+	productionGoFiles(t, func(relative, contents string) {
+		if !strings.HasPrefix(relative, handlerLayer+"/") {
+			return
+		}
+		reaches, err := handlerReachesPastTheDomain(relative, contents)
+		if err != nil {
+			t.Fatalf("parse %s: %v", relative, err)
+		}
+		for _, reach := range reaches {
+			found = append(found, relative+":"+reach)
+		}
+	})
+	slices.Sort(found)
+	if len(found) != 0 {
+		t.Errorf("HTTP のハンドラが、ドメインを通さずにファイルやプロセスに触っている。その処理はドメインの層に置き、"+
+			"ハンドラはそれを呼ぶ:\n  %s", strings.Join(found, "\n  "))
+	}
+}
+
+func TestTheHandlerLayerCheckFlagsFileAndProcessAccess(t *testing.T) {
+	t.Parallel()
+	for _, example := range []struct {
+		name        string
+		source      string
+		wantReaches []string
+	}{
+		{
+			name:        "reading a file with os is flagged",
+			source:      "import \"os\"\n\nfunc load(path string) ([]byte, error) {\n\treturn os.ReadFile(path)\n}\n",
+			wantReaches: []string{"6: os.ReadFile"},
+		},
+		{
+			name:        "removing a file through a renamed os is flagged",
+			source:      "import system \"os\"\n\nfunc drop(path string) error {\n\treturn system.Remove(path)\n}\n",
+			wantReaches: []string{"6: system.Remove"},
+		},
+		{
+			name:        "importing os/exec is flagged",
+			source:      "import \"os/exec\"\n\nvar _ = exec.ErrNotFound\n",
+			wantReaches: []string{"3: import os/exec"},
+		},
+		{
+			name:        "importing storage is flagged",
+			source:      "import \"sshc/internal/storage\"\n\nvar _ storage.Store\n",
+			wantReaches: []string{"3: import sshc/internal/storage"},
+		},
+		{
+			name: "looking at the type of an os error is not flagged",
+			source: "import (\n\t\"errors\"\n\t\"os\"\n)\n\n" +
+				"func linkFailed(err error) bool {\n\tvar link *os.LinkError\n\treturn errors.As(err, &link)\n}\n",
+		},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			t.Parallel()
+			reaches, err := handlerReachesPastTheDomain("example.go", "package example\n\n"+example.source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(reaches, example.wantReaches) {
+				t.Errorf("reaches = %q, want %q", reaches, example.wantReaches)
+			}
+		})
 	}
 }

@@ -146,7 +146,7 @@ export function TerminalPortForwards({
                       {forward.problem === "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardRetryHint")}</p>}
                     </div>
                     <div className="flex shrink-0 gap-2">
-                      {forward.kind === "agent" ? null : <CopyButton value={forwardCopyValue(forward)} label="copy.address" small={false} />}
+                      {forward.kind === "agent" ? null : <CopyButton value={forwardCopyValue(forward)} labelKey="copy.address" small={false} />}
                       {forward.kind === "agent" || forward.id === "" || forward.problem !== "" ? null : (
                         <Button kind="danger" busy={stopping === forward.id} busyLabel={t("busy.stopping")} disabled={stopping !== ""} onClick={() => void stop(forward)}>
                           {t("terminal.forwardStop")}

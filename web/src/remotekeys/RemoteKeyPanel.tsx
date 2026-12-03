@@ -368,7 +368,7 @@ export function RemoteKeyPanel({
                 {unavoidable.map(({ alias, directive }) => (
                   <li key={`${alias}:${directive.path}:${directive.line}:${directive.keyword}`}>
                     <span className="text-ink-muted">
-                      {alias} · {directive.keyword} at {directive.path}:{directive.line}
+                      {alias} · {t("conn.checksDirectiveAt", { keyword: directive.keyword, path: directive.path, line: directive.line })}
                     </span>
                     <pre className="whitespace-pre-wrap break-all text-ink">{directive.command}</pre>
                   </li>

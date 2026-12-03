@@ -37,14 +37,14 @@ pushの前に次を実行します。
   - 自前の略語（`cfg`、`btn`、`conn`、`mgr`など）を作りません。`id`、`url`、`ssh`のように定着した略語は使えます
   - `is`・`has`は真偽値、`use`はReactのhook、`get`は副作用のない取得だけに使います
   - 同じものを別の名前で呼びません。既存のコードと[日本語の用語](docs/writing-style.md#日本語の用語)に合わせます
-- 位置引数は3つまでにします。それを超えるときは、名前付きの引数（オブジェクトや構造体）にします
-- ネストは3段までにします。深くなる所は、早期returnか、意味のある名前の関数への抽出で浅くします。Webのコードでは、位置引数の数とネストの深さをOxlintの`max-params`と`max-depth`が検査します
+- 位置引数は3つまでにします。それを超えるときは、名前付きの引数（オブジェクトや構造体）にします。Goの`context.Context`は数えません。先頭の引数で渡す決まりで、呼び出し側では`ctx`と書くだけなので、読み違えないためです
+- ネストは3段までにします。深くなる所は、早期returnか、意味のある名前の関数への抽出で浅くします。位置引数の数とネストの深さは、WebのコードではOxlintの`max-params`と`max-depth`が、Goのコードでは`internal/acceptance/function_shape_test.go`が検査します。Goで今超えている関数は`scripts/ci/go-function-shape-allowed.tsv`に載せてあります。新しく書く関数のために行を足しません
 - 1つのファイルには1つの責務を持たせます。UIの部品、状態を持つhook、APIのクライアント、純粋な処理、型は別のファイルにします。`utils.ts`、`helpers.ts`、`common.ts`、`misc.go`のように何でも入る名前のファイルは作りません
 - 同じ形の処理を3回書きません。3回目を書く前に共通化します。たまたま似ているだけで、変更の理由が違うものは共通化しません
 - 意味のある数値、待ち時間、上限、保存のキーは名前付きの定数にし、なぜその値かを1行のコメントに書きます
 - 競合をタイムアウトや再試行の回数で隠しません。待つ相手（チャネル、Promise、context）があれば、それを待ちます
-- 待ち合わせ、整合性、状態の遷移はドメインの層に置きます。HTTPのハンドラは入力の検証、ドメインの呼び出し、結果の変換だけにします
-- 画面に出す文字列は`web/src/i18n/messages/ja.ts`と`en.ts`に置きます。使わなくなったキーは同じ変更で消します
+- 待ち合わせ、整合性、状態の遷移はドメインの層に置きます。HTTPのハンドラは入力の検証、ドメインの呼び出し、結果の変換だけにします。ハンドラがファイルやプロセスに直接触らないことを`internal/acceptance/layers_test.go`が検査します
+- 画面に出す文字列は`web/src/i18n/messages/ja.ts`と`en.ts`に置きます。使わなくなったキーは同じ変更で消します。JSXに直接書いた文は、Oxlintの`sshc/no-literal-ui-text`が検査します。どの言語でも同じに書く入力例や名前は、`oxlint-disable-next-line`に理由を添えて外します
 
 ## 設計の決まり
 
@@ -54,7 +54,9 @@ pushの前に次を実行します。
   - リモートセッションのやり取りの互換の番号（`remoteengine.Compatibility`）
 - 設定と編集の画面は、画面の下に固定した帯（`web/src/ui/DraftSaveBar.tsx`）でまとめて保存します。対象の画面は[docs/design.mdの「設定の置き場所」](docs/design.md#設定の置き場所)にあります
 - 角丸、フォントサイズ、重なりの順は[docs/design.mdの「見た目の境界」](docs/design.md#見た目の境界)の段階だけを、色はテーマのトークンだけを使います。直書きは`web/src/ui/`のテスト（`radius.test.ts`、`palette.test.ts`など）が検出します
-- Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）
+- Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）。`internal/acceptance/android_shell_test.go`が検査します
+- ログは注入されたlogger（`app.Build`に渡したもの）に書きます。`slog`と`log`の既定のloggerに書いた行は、ログのシークレットの検査を素通りします（[docs/design.mdの「強化とリリースの境界」](docs/design.md#強化とリリースの境界)）。`internal/acceptance/injected_logger_test.go`が検査します
+- 画面にHTMLを文字列のまま差し込まず、`javascript:`のURLを置きません。チャットのMarkdownもHTMLを描画しません（`rehype-raw`を使いません）。Oxlintが検査します
 
 ## テスト
 

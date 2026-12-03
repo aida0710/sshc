@@ -47,6 +47,7 @@ export function SessionEndedScreen() {
   return (
     <EntryScreen heading={t("shell.sessionEndedHeading")} description={<p role="alert">{t("shell.sessionEnded")}</p>}>
       <div className="flex flex-col gap-3.5">
+        {/* oxlint-disable-next-line sshc/no-literal-ui-text -- ターミナルで打つコマンドで、どの言語でも同じ */}
         {runsInAndroidApp() ? null : <CommandBlock>$ sshc</CommandBlock>}
         <Button kind="primary" className="h-[38px] w-full text-sm" onClick={reloadHere}>
           {t("shell.sessionReload")}

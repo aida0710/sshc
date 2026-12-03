@@ -55,7 +55,7 @@ function RequestFailureBanner({ diagnostic, version, onClose }: ErrorDiagnosticN
             {report}
           </pre>
           <div className="mt-2">
-            <CopyButton value={report} label="copy.diagnosticReport" />
+            <CopyButton value={report} labelKey="copy.diagnosticReport" />
           </div>
         </details>
       )}

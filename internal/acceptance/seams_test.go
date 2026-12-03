@@ -18,6 +18,18 @@ import (
 // 縛りたい本番の性質ではなく検査の書き方を縛ることになる。
 func productionGoFiles(t *testing.T, visit func(relative, contents string)) {
 	t.Helper()
+	goSourceFiles(t, func(relative, contents string) {
+		if strings.HasSuffix(relative, "_test.go") {
+			return
+		}
+		visit(relative, contents)
+	})
+}
+
+// goSourceFiles は、リポジトリの Go ファイルを、テストも含めて走査する。git に追加する前の
+// ファイルも見るので、make test を流した時点で、CI と同じ結果が出る。
+func goSourceFiles(t *testing.T, visit func(relative, contents string)) {
+	t.Helper()
 	repository := filepath.Join("..", "..")
 	err := filepath.WalkDir(repository, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -30,8 +42,7 @@ func productionGoFiles(t *testing.T, visit func(relative, contents string)) {
 			}
 			return nil
 		}
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+		if !strings.HasSuffix(entry.Name(), ".go") {
 			return nil
 		}
 		contents, err := os.ReadFile(path)
