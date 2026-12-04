@@ -245,6 +245,20 @@ describe("SessionList", () => {
     expect(props.onRename).toHaveBeenCalledWith("a", "prod bastion");
   });
 
+  it("renames a session in place when its row is double-clicked", async () => {
+    const user = userEvent.setup();
+    const props = renderList();
+
+    await user.dblClick(screen.getByRole("button", { name: "bastion" }));
+    const field = screen.getByRole("textbox", { name: "New name for bastion" });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("bastion");
+    await user.clear(field);
+    await user.type(field, "prod bastion{Enter}");
+
+    expect(props.onRename).toHaveBeenCalledWith("a", "prod bastion");
+  });
+
   describe.each([
     { isComposing: true },
     { isComposing: false, keyCode: 229 },
