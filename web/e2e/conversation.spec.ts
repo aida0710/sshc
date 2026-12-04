@@ -550,3 +550,27 @@ test("on a phone a long path in a reply's code breaks at the end of the line, no
   expect(Math.abs(lines.code - lines.before)).toBeLessThan(4);
   expect(lines.count).toBeGreaterThan(1);
 });
+
+test("on a phone the remove button of an attached image is a small disc on the image's corner, with a 44px place to press", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await showView(page, "Chat");
+  const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("input[type=file]").last().setInputFiles({ name: "pelican.png", mimeType: "image/png", buffer: picture });
+  const attached = page.getByRole("list", { name: "Attached images" });
+  const remove = attached.getByRole("button", { name: "Remove the image" });
+  const image = await attached.getByRole("img").boundingBox();
+  const place = await remove.boundingBox();
+  const disc = await remove.locator("span").first().boundingBox();
+  if (image === null || place === null || disc === null) throw new Error("the attached image is not drawn");
+  // 押せる範囲は指の 44px。見える丸は小さく、画像の右上の角に中心を置くので、画像はほとんど隠れない。
+  expect(place.width).toBeGreaterThanOrEqual(44);
+  expect(place.height).toBeGreaterThanOrEqual(44);
+  expect(disc.width).toBeLessThanOrEqual(22);
+  expect(Math.abs(disc.x + disc.width / 2 - (image.x + image.width))).toBeLessThan(1.5);
+  expect(Math.abs(disc.y + disc.height / 2 - image.y)).toBeLessThan(1.5);
+  await remove.click();
+  await expect(attached).toHaveCount(0);
+});

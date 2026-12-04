@@ -31,6 +31,10 @@ const fieldText = "px-2 py-2.5 text-base leading-6 desktop-layout:text-ui deskto
 const cornerButton = "absolute bottom-0 flex size-11 items-center justify-center rounded-full";
 const buttonDisc = "flex size-9 items-center justify-center rounded-full";
 
+// removeDisc は、付けた画像（56px）の角に出す、外すボタンの見える丸である。押せる範囲の 44px のまま丸を描くと、
+// 画像の半分を覆う。
+const removeDisc = "flex size-5 items-center justify-center rounded-full border border-line bg-card shadow-float";
+
 // ConversationComposer は、チャットの入力欄である。打った文は、ターミナルの Claude Code に貼り付けとして送る。
 // 欄と、画像のボタンと、送信を1枚のカードに入れ、文が2行目に入るとボタンを欄の下の段に分けて、カードごと上へ伸ばす。
 // Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に戻る（送った文は Claude Code
@@ -114,14 +118,17 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
           </div>
         )}
         {images.length === 0 ? null : (
-          <ul aria-label={t("conversation.attachedImages")} className="mb-2 flex flex-wrap gap-2">
+          // 外す丸は画像の右上の角からはみ出すので、上と画像のあいだに、はみ出す分を空ける。
+          <ul aria-label={t("conversation.attachedImages")} className="mb-2 flex flex-wrap gap-3 pt-2.5">
             {images.map((image) => (
               <li key={image.id} className="relative">
                 <img src={image.previewURL} alt={t("conversation.image")} className="size-14 rounded-md border border-line object-cover shadow-float" />
-                {/* icon-button-exempt: 画像の角に重ねる小さな丸いボタン。 */}
+                {/* 外すボタンは、中心を画像の右上の角に置く。押せる範囲はボタンの大きさ（スマホではタッチの決まりの 44px）で、
+                    見える丸（removeDisc）は画像を隠さないよう小さくする。 */}
+                {/* icon-button-exempt: 画像の角に重ねる、見える丸が押せる範囲より小さいボタン。 */}
                 <button type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
-                  className="absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full border border-line bg-card text-ink shadow-float">
-                  <Icon name="close" className="size-3.5" />
+                  className="absolute right-0 top-0 flex size-6 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full text-ink">
+                  <span className={removeDisc}><Icon name="close" className="size-3" /></span>
                 </button>
               </li>
             ))}
