@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Icon } from "../ui/icons";
 import { isImeComposing } from "../ui/imeComposition";
 import { matchingSlashCommands, type SlashCommand } from "./slashCommands";
 import type { AttachedImage } from "./useAttachedImages";
+import { useComposerLayout } from "./useComposerLayout";
 
 // attachableImageTypes は、Claude Code に渡せる画像の種類である（エンジンが受け取る種類と同じ）。
 const attachableImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -21,11 +22,19 @@ const composerPlaceholders: Record<"ready" | "working" | "question" | "other", M
   other: "conversation.composerAnswerFirstPlaceholder",
 };
 
-const roundButton = "flex size-11 shrink-0 items-center justify-center rounded-full shadow-float";
+// fieldText は、文を打つ欄と、その高さを測る写しの欄に共通の、字の大きさと余白である。違うと測った高さがずれる。
+// 1行の欄は、タッチの決まり（index.css）の 44px にし、上下の余白で行をボタンの丸と同じ高さの真ん中に置く。
+const fieldText = "px-2 py-2.5 text-base leading-6 desktop-layout:text-ui desktop-layout:leading-6";
+
+// cornerButton は、カードの左下と右下に置くボタンである。押せる範囲はタッチの決まりの 44px にし、見える丸（buttonDisc）は
+// カードの中に収まる 36px にする。丸と欄のあいだの幅は、index.css の .sshc-composer-card の --composer-button-slot が決める。
+const cornerButton = "absolute bottom-0 flex size-11 items-center justify-center rounded-full";
+const buttonDisc = "flex size-9 items-center justify-center rounded-full";
 
 // ConversationComposer は、チャットの入力欄である。打った文は、ターミナルの Claude Code に貼り付けとして送る。
-// 送信は欄の横に置く。Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に
-// 戻る（送った文は Claude Code が順番を待たせる）。画像は、欄の左のボタンか、欄への貼り付けで付ける。
+// 欄と、画像のボタンと、送信を1枚のカードに入れ、文が2行目に入るとボタンを欄の下の段に分けて、カードごと上へ伸ばす。
+// Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に戻る（送った文は Claude Code
+// が順番を待たせる）。画像は、左下のボタンか、欄への貼り付けで付ける。
 export function ConversationComposer({ text, sendable, placeholder, enterSends, working, awaiting, images, handingOverImages, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
   text: string;
   // sendable は、いま送れるかである。false のあいだも onSubmit は走り、送れない理由を知らせる。
@@ -54,19 +63,13 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   const field = useRef<HTMLTextAreaElement>(null);
   const imageChooser = useRef<HTMLInputElement>(null);
 
-  // 文字に合わせて欄を伸ばす。CSS の field-sizing は、まだどのスマホのブラウザにもあるわけではない。
-  useLayoutEffect(() => {
-    const element = field.current;
-    if (element === null) return;
-    const style = getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight);
-    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
-    // 欄の高さは枠線を含む（border-box）が、scrollHeight は含まない。足さないと、枠線の分だけいつもスクロールできる。
-    const border = Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    element.style.height = "auto";
-    const tallest = Number.isFinite(lineHeight) ? maximumComposerLines * lineHeight + padding : Number.POSITIVE_INFINITY;
-    element.style.height = `${Math.min(element.scrollHeight, tallest) + border}px`;
-  }, [text]);
+  const card = useRef<HTMLDivElement>(null);
+  const mirror = useRef<HTMLTextAreaElement>(null);
+  const shownPlaceholder = placeholder ?? t(composerPlaceholders[awaiting ?? (working ? "working" : "ready")]);
+  // 文字に合わせて欄を伸ばす。CSS の field-sizing は、まだどのスマホのブラウザにもあるわけではなく、高さを動かせない。
+  const layout = useComposerLayout({ card, field, mirror, text: text === "" ? shownPlaceholder : text, maximumLines: maximumComposerLines });
+  // scrolledPastFirstLine は、欄の中の文を、先頭の行が上に隠れるところまでスクロールしているかである。
+  const [scrolledPastFirstLine, setScrolledPastFirstLine] = useState(false);
 
   // 画像を渡しているあいだは、欄の文を変えさせず、重ねて送らせない。確認に答えるまでは、画像も付けさせない
   // （貼り付けた場所を、確認が答えとして受け取る）。
@@ -124,11 +127,44 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             ))}
           </ul>
         )}
-        <div className="flex items-end gap-2">
-          {/* icon-button-exempt: 入力欄の横の丸いボタン（送信と同じ形）。 */}
-          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} className={`${roundButton} border border-line bg-card/75 text-ink-muted backdrop-blur-md disabled:opacity-50`}
+        {/* 欄の地は少し透かし、裏へ流れた会話が見えるようにする。字が読めるよう、裏はぼかす。2段にするかは
+            data-stacked で切り替え、動きは index.css の .sshc-composer-card が描く。 */}
+        <div ref={card} data-stacked={layout.stacked} className="sshc-composer-card relative rounded-composer border border-line bg-card/75 px-1 shadow-float backdrop-blur-md">
+          <textarea
+            ref={field}
+            rows={1}
+            value={text}
+            aria-label={t("conversation.composerField")}
+            placeholder={shownPlaceholder}
+            // 送る先はプログラムなので、打ったとおりに送る。
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            // 入力欄にはフォーカスの枠を出さない（ユーザーの判断、2026-12-03）。打つ場所はカーソルで分かる。
+            data-focus-ring="none"
+            // 上限を超えた文は欄の中でスクロールして読む。細い欄にスクロールバーは出さず、上に隠れた行があるあいだは
+            // 上の端をぼかす（ユーザーの判断、2026-12-04）。
+            data-lines-above={layout.overflowing && scrolledPastFirstLine}
+            className={`sshc-composer-field ${fieldText} block min-h-11 resize-none border-0 bg-transparent text-ink [scrollbar-width:none] placeholder:text-ink-faint`}
+            readOnly={handingOverImages}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={keyDown}
+            onPaste={pasted}
+            onScroll={(event) => {
+              // 先頭へ戻しても、欄はカーソルに合わせて余白より少し下で止まることがある。先頭の行が半分より多く
+              // 隠れたら、上に隠れた行があるとみなす。
+              const element = event.currentTarget;
+              const style = getComputedStyle(element);
+              setScrolledPastFirstLine(element.scrollTop > Number.parseFloat(style.paddingTop) + Number.parseFloat(style.lineHeight) / 2);
+            }}
+          />
+          {/* 欄の高さを測るための、見えない写しの欄（useComposerLayout）。読み上げにもフォーカスにも出さない。 */}
+          <textarea ref={mirror} aria-hidden="true" tabIndex={-1} disabled rows={1}
+            className={`${fieldText} pointer-events-none invisible absolute left-0 top-0 h-0 resize-none overflow-hidden border-0`} />
+          {/* icon-button-exempt: 入力欄のカードの左下の丸いボタン（送信と同じ大きさ）。 */}
+          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} className={`${cornerButton} left-0 text-ink-muted disabled:opacity-50`}
             onClick={() => imageChooser.current?.click()}>
-            <Icon name="image" className="size-5" />
+            <span className={buttonDisc}><Icon name="image" className="size-5" /></span>
           </button>
           <input ref={imageChooser} type="file" multiple className="hidden" accept={attachableImageTypes.join(",")}
             onChange={(event) => {
@@ -136,36 +172,18 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
               event.target.value = "";
               onAttachImages(chosen);
             }} />
-          <textarea
-            ref={field}
-            rows={1}
-            value={text}
-            aria-label={t("conversation.composerField")}
-            placeholder={placeholder ?? t(composerPlaceholders[awaiting ?? (working ? "working" : "ready")])}
-            // 送る先はプログラムなので、打ったとおりに送る。
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            // 入力欄にはフォーカスの枠を出さない（ユーザーの判断、2026-12-03）。打つ場所はカーソルで分かる。
-            // 欄の地は少し透かし、裏へ流れた会話が見えるようにする。字が読めるよう、裏はぼかす。
-            data-focus-ring="none"
-            // 上限を超えた文は欄の中でスクロールして読む。細い欄にスクロールバーは出さない（ユーザーの判断、2026-12-04）。
-            className="block min-h-11 min-w-0 grow resize-none [scrollbar-width:none] rounded-composer border border-line bg-card/75 px-3.5 py-2.5 text-base leading-6 text-ink shadow-float backdrop-blur-md placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
-            readOnly={handingOverImages}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={keyDown}
-            onPaste={pasted}
-          />
           {showsStop ? (
-            // icon-button-exempt: 入力欄の横の丸いボタン。止める印は四角で、アイコンではない。
-            <button type="button" aria-label={t("conversation.stop")} className={`${roundButton} border border-line bg-card`} onClick={onStop}>
-              <span aria-hidden="true" className="size-3 rounded-[2px] border-2 border-ink" />
+            // icon-button-exempt: 入力欄のカードの右下の丸いボタン。止める印は四角で、アイコンではない。
+            <button type="button" aria-label={t("conversation.stop")} className={`${cornerButton} right-0`} onClick={onStop}>
+              <span className={`${buttonDisc} border border-line bg-card`}>
+                <span aria-hidden="true" className="size-3 rounded-[2px] border-2 border-ink" />
+              </span>
             </button>
           ) : (
             // icon-button-exempt: 入力欄の送信は、アクセントの色で塗った丸いボタンにする（スマホの入力欄の送信と同じ形）。
             <button type="button" aria-label={t("terminal.composerSend")} aria-disabled={!sendable} disabled={!canSend} onClick={onSubmit}
-              className={`${roundButton} bg-accent text-accent-ink disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
-              <Icon name="arrowUp" className="size-5" />
+              className={`${cornerButton} right-0 disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
+              <span className={`${buttonDisc} bg-accent text-accent-ink`}><Icon name="arrowUp" className="size-5" /></span>
             </button>
           )}
         </div>

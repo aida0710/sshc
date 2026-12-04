@@ -1173,6 +1173,46 @@ select:not([multiple]):not([size]) {
 .sshc-slow-status {
   animation: sshc-slow-status-enter 150ms ease-out 400ms both;
 }
+/* チャットの入力欄（conversation/ConversationComposer.tsx）。1枚のカードに、文を打つ欄と、左下の画像のボタンと、右下の
+   送信を置く。1行のあいだは、欄をボタンのあいだに置いて1段にする。2行目に入ったら（data-stacked）、欄を幅いっぱいに広げ、
+   ボタンを欄の下の段に分ける。ボタンは動かさず、欄の左右の空きと下の段の高さだけを動かす（ユーザーの判断、2026-12-04）。
+   layer の外にあるので、Tailwind のクラスに負けない。 */
+.sshc-composer-card {
+  /* ボタンの丸（36px）と、カードの縁とのあいだ（4px）の幅。1段では欄の左右を、2段では下の段の高さを、この幅だけ
+     空ける。欄の高さを測る useComposerLayout も、この値を読む。 */
+  --composer-button-slot: 40px;
+  /* 欄の形を変える動きの長さと緩急。打つ手を待たせないよう短くする。 */
+  --composer-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 2段になるときは、先にカードを上へ伸ばしてから欄を左へ広げる。1段に戻るときは、先に欄を寄せてから下の段を畳む。
+     同時に動かすと、2行目の字が画像のボタンの上を横切る。後に動かす側を、これだけ遅らせる。 */
+  --composer-motion-after: 120ms;
+  transition: padding-bottom var(--composer-motion) var(--composer-motion-after);
+}
+.sshc-composer-card[data-stacked="true"] {
+  padding-bottom: var(--composer-button-slot);
+  transition: padding-bottom var(--composer-motion);
+}
+.sshc-composer-field {
+  width: calc(100% - 2 * var(--composer-button-slot));
+  margin-left: var(--composer-button-slot);
+  transition: height var(--composer-motion) var(--composer-motion-after), width var(--composer-motion), margin-left var(--composer-motion);
+}
+.sshc-composer-card[data-stacked="true"] > .sshc-composer-field {
+  width: 100%;
+  margin-left: 0;
+  transition: height var(--composer-motion), width var(--composer-motion) var(--composer-motion-after),
+    margin-left var(--composer-motion) var(--composer-motion-after);
+}
+/* 欄の上限を超えた文の、上に隠れた行があるあいだは、上の端をぼかして続きがあることを示す（欄にスクロールバーは出さない）。
+   マスクは濃さだけを使うので、色はどれでもよい。 */
+.sshc-composer-field[data-lines-above="true"] {
+  mask-image: linear-gradient(to bottom, transparent, black 22px);
+}
+/* 動きを減らす規則（上の :root[data-motion="reduce"]）は動きの長さだけを縮める。順番に動かすための待ちも消さないと、
+   形が2回に分けて飛ぶ。 */
+:root[data-motion="reduce"] :is(.sshc-composer-card, .sshc-composer-field) {
+  transition-delay: 0s !important;
+}
 @keyframes sshc-slow-status-enter {
   from { opacity: 0; }
   to { opacity: 1; }

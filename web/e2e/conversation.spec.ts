@@ -311,6 +311,81 @@ test("the chat's text box grows with its lines and never scrolls by itself", asy
   await expect(field).toHaveCSS("scrollbar-width", "none");
 });
 
+test("the chat's buttons sit beside one line of text, and below the text from its second line", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  const card = field.locator("xpath=..");
+  const attach = card.getByRole("button", { name: "Attach an image" });
+  const send = card.getByRole("button", { name: "Send" });
+  const boxes = async () => ({ field: (await field.boundingBox())!, attach: (await attach.boundingBox())!, send: (await send.boundingBox())! });
+  const besideButtons = async () => {
+    const now = await boxes();
+    return now.field.x >= now.attach.x + now.attach.width - 1 && now.field.x + now.field.width <= now.send.x + 1 && now.field.y < now.attach.y + now.attach.height;
+  };
+  // ボタンの押せる範囲は、見える丸より大きく欄に少し重なる。欄の下の端が、ボタンの中ほどより上にあればよい。
+  const aboveButtons = async () => {
+    const now = await boxes();
+    return now.field.y + now.field.height <= now.attach.y + now.attach.height / 2 && now.field.x < now.attach.x + now.attach.width;
+  };
+  // 1行のあいだは、画像のボタンと送信のあいだに欄を置く。
+  await field.fill("SFTPの一覧");
+  await expect.poll(besideButtons).toBe(true);
+  const before = await boxes();
+  // 2行目に入ると、欄を幅いっぱいに広げ、ボタンは動かさずに欄の下の段に置く。
+  await field.fill("SFTPの一覧\nテストも足して");
+  await expect.poll(aboveButtons).toBe(true);
+  const after = await boxes();
+  expect(after.attach.x).toBe(before.attach.x);
+  expect(after.send.x).toBe(before.send.x);
+  // 1行に戻すと、ボタンの横に戻る。
+  await field.fill("SFTP");
+  await expect.poll(besideButtons).toBe(true);
+});
+
+test("the top of the chat's text box fades only while lines above are scrolled out of it", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  const mask = () => field.evaluate((element) => getComputedStyle(element).maskImage);
+  const lines = (count: number) => Array.from({ length: count }, (_, index) => `${index + 1}行目`).join("\n");
+  // 欄に収まる6行では、ぼかさない。
+  await field.fill(lines(6));
+  await field.press("ControlOrMeta+End");
+  await expect.poll(mask).toBe("none");
+  // 収まらない分が上に隠れると、上の端をぼかして続きがあることを示す。
+  await field.fill(lines(9));
+  await field.press("ControlOrMeta+End");
+  await expect.poll(mask).not.toBe("none");
+  // 先頭まで戻すと、上に隠れた行は無いので、ぼかさない。
+  await field.press("ControlOrMeta+Home");
+  await expect.poll(mask).toBe("none");
+});
+
+test("with reduced motion, the chat's text box changes its shape at once", async ({ page, installation }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+  // 2行目に入ったら、次の描画までに形を変え終える。動きの長さだけ省いて、順番に動かすための待ちを残すと、
+  // 形が2回に分けて飛ぶ。
+  await field.fill("SFTPの一覧\nテストも足して");
+  const stackedAtOnce = await field.evaluate(async (element) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const attach = element.parentElement!.querySelector('button[aria-label="Attach an image"]')!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return box.bottom <= attach.top + attach.height / 2 && box.left < attach.right;
+  });
+  expect(stackedAtOnce).toBe(true);
+});
+
 test("earlier messages are loaded into the chat, and what waits in the queue is shown at its end", async ({ page, installation }) => {
   test.setTimeout(90_000);
   const before = [
