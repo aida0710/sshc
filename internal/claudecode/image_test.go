@@ -29,7 +29,7 @@ func TestPromptCarriesTheImagesPastedWithIt(t *testing.T) {
 		userLine(t, "u1", "先に1行"),
 		userLine(t, "u2", []map[string]any{{"type": "text", "text": "この画面を直して"}, imageBlock("image/png", onePixelPNG)}),
 		userLine(t, "u3", []map[string]any{imageBlock("image/png", onePixelPNG)}),
-	), 4242)
+	), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestToolCallCarriesTheImagesInItsResult(t *testing.T) {
 	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242,
 		assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Read", "input": map[string]any{"file_path": "/work/pelican/shot.png"}}),
 		userLine(t, "u1", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "content": []map[string]any{imageBlock("image/png", onePixelPNG)}}}),
-	), 4242)
+	), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestOnlyWhatABrowserDrawsAsAnImageIsServed(t *testing.T) {
 		// 種類を PNG と名乗る HTML。
 		userLine(t, "u1", []map[string]any{{"type": "text", "text": "これは？"}, imageBlock("image/png", []byte("<html><script>alert(1)</script></html>"))}),
 		userLine(t, "u2", []map[string]any{{"type": "text", "text": "SVG"}, imageBlock("image/svg+xml", []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"))}),
-	), 4242)
+	), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestPromptSentWhileClaudeCodeWorksIsPartOfTheConversation(t *testing.T) {
 		// 終わったタスクの知らせも同じ形で届くが、ユーザーの発言ではない。
 		sentMidTurn("task-notification", "<task-notification>done</task-notification>"),
 		`{"type":"attachment","uuid":"h1","attachment":{"type":"hook_success"}}`,
-	), 4242)
+	), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}

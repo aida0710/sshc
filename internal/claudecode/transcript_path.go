@@ -25,26 +25,39 @@ var sessionIdentifier = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-
 // それより桁違いに大きいファイルは別のものなので読まない。
 const maximumSessionRecordBytes = 64 << 10
 
-// TranscriptPath は、番号 processID の Claude Code がいま書いている会話の記録の場所を返す。
+// RunningProcess は、Claude Code かもしれない、動いているプロセス1つである。
+type RunningProcess struct {
+	ID int
+	// StartMark は、OS が覚えているプロセスの開始の値である（Linux は /proc/<pid>/stat の starttime）。Claude Code
+	// は同じ値を記録の procStart に書く。空なら比べない。
+	StartMark string
+}
+
+// TranscriptPath は、Claude Code のプロセス process がいま書いている会話の記録の場所を返す。
 // configDirectory は、そのプロセスの Claude Code の設定のフォルダ（ProcessConfigDirectory）である。
 //
 // Claude Code は、動いているあいだ sessions/<プロセスの番号>.json に会話の番号を書き、会話を
 // projects/<作業フォルダから作った名前>/<会話の番号>.jsonl に追記する。フォルダの名前の作り方には頼らず、
 // 会話の番号で探す。
-func TranscriptPath(configDirectory string, processID int) (string, error) {
-	record, err := readBounded(filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), maximumSessionRecordBytes)
+func TranscriptPath(configDirectory string, process RunningProcess) (string, error) {
+	record, err := readBounded(filepath.Join(configDirectory, "sessions", strconv.Itoa(process.ID)+".json"), maximumSessionRecordBytes)
 	if err != nil {
 		return "", errors.Join(ErrNoTranscript, err)
 	}
 	var session struct {
-		ProcessID int    `json:"pid"`
-		SessionID string `json:"sessionId"`
+		ProcessID    int    `json:"pid"`
+		SessionID    string `json:"sessionId"`
+		ProcessStart string `json:"procStart"`
 	}
 	if err := json.Unmarshal(record, &session); err != nil {
 		return "", errors.Join(ErrNoTranscript, err)
 	}
-	// 終わったプロセスの番号は別のプロセスに使い回される。記録が自分の番号を言っているものだけを使う。
-	if session.ProcessID != processID || !sessionIdentifier.MatchString(session.SessionID) {
+	// 終わったプロセスの番号は別のプロセスに使い回される。記録が自分の番号を言っているものだけを使う。強制終了
+	// された Claude Code は記録を消さないので、番号が同じでも開始の値が違えば、前のプロセスの記録である。
+	if session.ProcessID != process.ID || !sessionIdentifier.MatchString(session.SessionID) {
+		return "", ErrNoTranscript
+	}
+	if process.StartMark != "" && session.ProcessStart != "" && session.ProcessStart != process.StartMark {
 		return "", ErrNoTranscript
 	}
 	transcripts, err := filepath.Glob(filepath.Join(escapeGlob(configDirectory), "projects", "*", session.SessionID+".jsonl"))

@@ -96,6 +96,11 @@ func (p *echoForwardProcess) ForegroundProgram() (terminal.ForegroundProgram, bo
 	return terminal.ForegroundProgram{Group: group, Name: "claude"}, group != 0
 }
 
+func (p *echoForwardProcess) ForegroundProcesses() ([]terminal.ForegroundProcess, bool) {
+	group := int(p.foreground.Load())
+	return []terminal.ForegroundProcess{{ID: group}}, group != 0
+}
+
 func (p *echoForwardProcess) Forwards() []terminal.Forward {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()

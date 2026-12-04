@@ -29,59 +29,29 @@ const foregroundProgramLimit = 20 * time.Second
 const pngHeader = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
 func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testing.T) {
-	shell := "/bin/sh"
-	if _, err := os.Stat(shell); err != nil {
-		t.Skipf("%s was not found; this machine cannot run the real pseudo-terminal check", shell)
-	}
 	// エンジンの CLAUDE_CONFIG_DIR は、Claude Code に渡したものと違うフォルダにする。シェルのエイリアスなどで
 	// Claude Code にだけ別のフォルダを渡す使い方があり、エンジンは Claude Code のプロセスのものを使う。
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	configDirectory := t.TempDir()
-	registry := &terminal.Registry{
-		Start:  terminal.NewStarter(),
-		Limits: func() terminal.Limits { return terminal.Limits{MaxSessions: 2, Scrollback: 16 << 10} },
-	}
-	t.Cleanup(func() {
-		registry.ForceClose()
-		_ = registry.Wait()
-	})
-	session, err := registry.Open(context.Background(), terminal.Spec{
-		Kind: terminal.KindShell, Title: "sh",
-		Size:    terminal.Size{Cols: 80, Rows: 24},
-		Command: terminal.Command{Path: shell, Dir: "/", Arguments: []string{"-i"}},
-	})
-	if err != nil {
-		t.Fatalf("Open() = %v", err)
-	}
+	shell := openConversationShell(t)
+	session, engine := shell.session, shell.engine
 	// 前面のプログラムを Claude Code に見立てる。エンジンは名前を見ず、そのプロセスの番号の記録があるかを見る。
 	if _, err := session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sleep 60\n")); err != nil {
 		t.Fatal(err)
 	}
 	processID := 0
 	if !testwait.ReachedWithin(foregroundProgramLimit, func() bool {
-		running := false
-		processID, running = session.ForegroundProcess()
-		return running
+		processes, running := session.ForegroundProcesses()
+		if running && len(processes) == 1 {
+			processID = processes[0].ID
+		}
+		return processID != 0
 	}) {
 		t.Fatal("the shell did not put its command in the foreground")
 	}
 
 	const sessionID = "0f0e0d0c-1111-2222-3333-444455556666"
-	write := func(path string, content string) {
-		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	engine := echo.New()
-	attachedDirectory := filepath.Join(t.TempDir(), "attached")
-	registerTerminalRoutes(engine, TerminalHandlers{
-		Registry:               registry,
-		AttachedImageDirectory: func() (string, error) { return attachedDirectory, nil },
-	})
+	attachedDirectory := shell.attachedDirectory
 	attach := func(contents string) (int, api.TerminalConversationAttachedImage) {
 		t.Helper()
 		response := httptest.NewRecorder()
@@ -96,15 +66,7 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	}
 	ask := func(query string) (int, api.TerminalConversation) {
 		t.Helper()
-		response := httptest.NewRecorder()
-		engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/terminal/sessions/"+session.ID()+"/conversation"+query, nil))
-		var conversation api.TerminalConversation
-		if response.Code == http.StatusOK {
-			if err := json.Unmarshal(response.Body.Bytes(), &conversation); err != nil {
-				t.Fatalf("conversation = %s: %v", response.Body, err)
-			}
-		}
-		return response.Code, conversation
+		return askConversation(t, shell, query)
 	}
 
 	// Claude Code でないプログラムには記録が無い。
@@ -115,8 +77,8 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 		t.Fatalf("an image for a program that is not Claude Code = %d, want 409", status)
 	}
 
-	write(filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), `{"pid":`+strconv.Itoa(processID)+`,"sessionId":"`+sessionID+`"}`)
-	write(filepath.Join(configDirectory, "projects", "-work-pelican", sessionID+".jsonl"),
+	writeTestFile(t, filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), `{"pid":`+strconv.Itoa(processID)+`,"sessionId":"`+sessionID+`"}`)
+	writeTestFile(t, filepath.Join(configDirectory, "projects", "-work-pelican", sessionID+".jsonl"),
 		`{"type":"user","uuid":"u1","message":{"content":"並び順を直して"}}`+"\n"+
 			`{"type":"queue-operation","operation":"enqueue","content":"テストも足して"}`+"\n"+
 			`{"type":"assistant","uuid":"a1","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"make test"}}]}}`+"\n")
@@ -164,5 +126,149 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	status, again := ask("?revision=" + conversation.Revision)
 	if status != http.StatusOK || !again.Unchanged || len(again.Entries) != 0 || again.Revision != conversation.Revision {
 		t.Fatalf("conversation at the revision already shown = %d: %+v", status, again)
+	}
+}
+
+func TestTerminalConversationFindsClaudeCodeStartedByAWrapper(t *testing.T) {
+	configDirectory := t.TempDir()
+	shell := openConversationShell(t)
+	// npx やラッパーのスクリプトは、Claude Code を子のプロセスとして起動して終わりを待つ。前面のグループの先頭は
+	// ラッパーで、Claude Code はその中の1つのプロセスになる。
+	directory := t.TempDir()
+	wrapper := filepath.Join(directory, "wrapper.sh")
+	writeTestFile(t, wrapper, "sh -c 'echo $$ > \"$1\"; exec sleep 60' claude \"$1\"\n")
+	childFile := filepath.Join(directory, "child")
+	if _, err := shell.session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sh '" + wrapper + "' '" + childFile + "'\n")); err != nil {
+		t.Fatal(err)
+	}
+	child := startedChild(t, childFile)
+
+	writeClaudeCodeSession(t, configDirectory, fakeClaudeCode{processID: child, sessionID: "0f0e0d0c-1111-2222-3333-444455556666", prompt: "ラッパーから起動した"})
+	status, conversation := 0, api.TerminalConversation{}
+	testwait.ReachedWithin(foregroundProgramLimit, func() bool {
+		status, conversation = askConversation(t, shell, "")
+		return status == http.StatusOK
+	})
+	if status != http.StatusOK || len(conversation.Entries) != 1 || conversation.Entries[0].Text == nil || *conversation.Entries[0].Text != "ラッパーから起動した" {
+		t.Fatalf("conversation = %d: %+v", status, conversation)
+	}
+}
+
+func TestTerminalConversationIsNotShownWhenTwoProgramsInTheForegroundHaveTranscripts(t *testing.T) {
+	configDirectory := t.TempDir()
+	shell := openConversationShell(t)
+	directory := t.TempDir()
+	wrapper := filepath.Join(directory, "wrapper.sh")
+	writeTestFile(t, wrapper, "sh -c 'echo $$ > \"$1\"; exec sleep 60' claude \"$1\" &\nsh -c 'echo $$ > \"$1\"; exec sleep 60' claude \"$2\" &\nwait\n")
+	firstFile, secondFile := filepath.Join(directory, "first"), filepath.Join(directory, "second")
+	if _, err := shell.session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sh '" + wrapper + "' '" + firstFile + "' '" + secondFile + "'\n")); err != nil {
+		t.Fatal(err)
+	}
+	first, second := startedChild(t, firstFile), startedChild(t, secondFile)
+
+	writeClaudeCodeSession(t, configDirectory, fakeClaudeCode{processID: first, sessionID: "0f0e0d0c-1111-2222-3333-444455556666", prompt: "1つ目"})
+	if !testwait.ReachedWithin(foregroundProgramLimit, func() bool {
+		status, _ := askConversation(t, shell, "")
+		return status == http.StatusOK
+	}) {
+		t.Fatal("the transcript of the only Claude Code in the foreground was not read")
+	}
+	// チャットはこのターミナルにキーを送るので、どちらの会話かを推測すると、答えが別の問いに届きうる。
+	writeClaudeCodeSession(t, configDirectory, fakeClaudeCode{processID: second, sessionID: "0f0e0d0c-7777-8888-9999-aaaabbbbcccc", prompt: "2つ目"})
+	if status, conversation := askConversation(t, shell, ""); status != http.StatusConflict {
+		t.Fatalf("conversation with two Claude Code in the foreground = %d: %+v, want 409", status, conversation)
+	}
+}
+
+// conversationShell は、本物の PTY で開いた対話のシェルと、その会話を答えるエンジンである。
+type conversationShell struct {
+	session           *terminal.Session
+	engine            *echo.Echo
+	attachedDirectory string
+}
+
+func openConversationShell(t *testing.T) conversationShell {
+	t.Helper()
+	shell := "/bin/sh"
+	if _, err := os.Stat(shell); err != nil {
+		t.Skipf("%s was not found; this machine cannot run the real pseudo-terminal check", shell)
+	}
+	registry := &terminal.Registry{
+		Start:  terminal.NewStarter(),
+		Limits: func() terminal.Limits { return terminal.Limits{MaxSessions: 2, Scrollback: 16 << 10} },
+	}
+	t.Cleanup(func() {
+		registry.ForceClose()
+		_ = registry.Wait()
+	})
+	session, err := registry.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindShell, Title: "sh",
+		Size:    terminal.Size{Cols: 80, Rows: 24},
+		Command: terminal.Command{Path: shell, Dir: "/", Arguments: []string{"-i"}},
+	})
+	if err != nil {
+		t.Fatalf("Open() = %v", err)
+	}
+	engine := echo.New()
+	attachedDirectory := filepath.Join(t.TempDir(), "attached")
+	registerTerminalRoutes(engine, TerminalHandlers{
+		Registry:               registry,
+		AttachedImageDirectory: func() (string, error) { return attachedDirectory, nil },
+	})
+	return conversationShell{session: session, engine: engine, attachedDirectory: attachedDirectory}
+}
+
+func askConversation(t *testing.T, shell conversationShell, query string) (int, api.TerminalConversation) {
+	t.Helper()
+	response := httptest.NewRecorder()
+	shell.engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/terminal/sessions/"+shell.session.ID()+"/conversation"+query, nil))
+	var conversation api.TerminalConversation
+	if response.Code == http.StatusOK {
+		if err := json.Unmarshal(response.Body.Bytes(), &conversation); err != nil {
+			t.Fatalf("conversation = %s: %v", response.Body, err)
+		}
+	}
+	return response.Code, conversation
+}
+
+// startedChild は、子のプロセスが file に書いた自分の番号を読む。
+func startedChild(t *testing.T, file string) int {
+	t.Helper()
+	child := 0
+	if !testwait.ReachedWithin(foregroundProgramLimit, func() bool {
+		written, err := os.ReadFile(file)
+		if err != nil {
+			return false
+		}
+		child, err = strconv.Atoi(strings.TrimSpace(string(written)))
+		return err == nil
+	}) {
+		t.Fatalf("the child did not write its process number to %s", file)
+	}
+	return child
+}
+
+// fakeClaudeCode は、Claude Code に見立てるプロセスと、その会話である。
+type fakeClaudeCode struct {
+	processID int
+	sessionID string
+	// prompt は、会話の最初の発言である。
+	prompt string
+}
+
+// writeClaudeCodeSession は、fake.processID のプロセスを、fake の会話の Claude Code に見立てる記録を書く。
+func writeClaudeCodeSession(t *testing.T, configDirectory string, fake fakeClaudeCode) {
+	t.Helper()
+	writeTestFile(t, filepath.Join(configDirectory, "projects", "-work-pelican", fake.sessionID+".jsonl"), `{"type":"user","uuid":"u1","message":{"content":`+strconv.Quote(fake.prompt)+`}}`+"\n")
+	writeTestFile(t, filepath.Join(configDirectory, "sessions", strconv.Itoa(fake.processID)+".json"), `{"pid":`+strconv.Itoa(fake.processID)+`,"sessionId":"`+fake.sessionID+`"}`)
+}
+
+func writeTestFile(t *testing.T, path string, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
