@@ -13,6 +13,10 @@ import (
 // claudeCodePromptScreens は、Claude Code 2.1.318 が tmux 3.6 の中で描いたものを持つ。エンジンのエミュレーターが
 // tmux の出力を読んだ形で、ユーザー名とホスト名は置き換えてある。フォルダの名前が、その画面をどう読むべきかを
 // 表す。
+//
+// question/several-questions-review-2.1.336-80x24.txt だけは撮ったものではない。2.1.318 の同じ画面から、2.1.336 が
+// 描かない "Ready to submit your answers?" の行を除いて作った。2.1.336 がスマホのターミナルに描いた同じタブの
+// スクリーンショットと、本体の描き方（見出し、答え、選択肢の順）で確かめた。
 const claudeCodePromptScreens = "testdata/claude_code_prompts"
 
 // screenWithText は、その大きさのエミュレーターが、text を1行ずつ出したあとに見せる画面である。

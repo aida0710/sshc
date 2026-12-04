@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTranslate } from "../i18n/context";
+import { useTranslate, type Translate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import type { ConversationImage, ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
 import { ConversationImages } from "./ConversationImages";
@@ -34,6 +34,12 @@ function ToolCallCard({ call, images }: { call: ConversationToolCall; images: re
   );
 }
 
+// ranToolsLabel は、終わった呼び出しをまとめた行の文である。英語は1件のときに単数形にするので、文を分ける。
+function ranToolsLabel(t: Translate, count: number, errored: number): string {
+  if (errored === 0) return count === 1 ? t("conversation.toolsRanOne") : t("conversation.toolsRan", { count });
+  return count === 1 ? t("conversation.toolsRanWithErrorsOne") : t("conversation.toolsRanWithErrors", { count, errored });
+}
+
 // ToolCallGroup は、続けて呼んだ道具である。grouped なら1行にまとめ、押すと中の呼び出しが出る。
 export function ToolCallGroup({ calls, grouped }: { calls: IdentifiedToolCall[]; grouped: boolean }) {
   const t = useTranslate();
@@ -42,11 +48,7 @@ export function ToolCallGroup({ calls, grouped }: { calls: IdentifiedToolCall[];
   if (!grouped) return <>{cards}</>;
   const errored = calls.filter(({ call }) => call.state === "errored").length;
   const pending = calls.some(({ call }) => call.state === "pending");
-  const label = pending
-    ? t("conversation.toolsRunning")
-    : errored === 0
-      ? t("conversation.toolsRan", { count: calls.length })
-      : t("conversation.toolsRanWithErrors", { count: calls.length, errored });
+  const label = pending ? t("conversation.toolsRunning") : ranToolsLabel(t, calls.length, errored);
   return (
     <div>
       {/* 行の幅いっぱいを押せる所にする。 */}

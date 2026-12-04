@@ -44,6 +44,14 @@ describe("ConversationPanel", () => {
     expect(screen.getByText("make test")).toBeInTheDocument();
   });
 
+  it.for([
+    ["finished", "Ran 1 tool"],
+    ["errored", "Ran 1 tool (1 failed)"],
+  ] as const)("スマホでは、1つだけ呼んだ道具（%s）を単数で言う", ([state, label]) => {
+    renderPanel(conversationOf([{ id: "t1", kind: "tool", tool: call("Grep", { summary: "sortEntries", state }) }]), { mobile: true });
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+  });
+
   it("許可を待つ呼び出しは、カードで許可と拒否を選べる", async () => {
     const given = renderPanel(conversationOf([
       { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
