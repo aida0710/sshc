@@ -137,6 +137,9 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
                   const pane = event.currentTarget;
                   if (compact || touchTerminal) return;
                   if (!pane.contains(event.target as Node) || pane.contains(document.activeElement)) return;
+                  // 文字を選んだクリック（ドラッグ、ダブルクリック）では、フォーカスを動かさない。ターミナルへ移すと、
+                  // チャットで選んだ範囲が消える。
+                  if (!(window.getSelection()?.isCollapsed ?? true)) return;
                   selectSession(sessionId);
                 }}
                 onDragEnter={(event) => drag.dragOver(event, sessionId)}

@@ -119,8 +119,8 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await expect(log).toContainText("const byKind = kindRank(left) - kindRank(right);");
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
-  // モデルとeffortは、会話の終わりに小さく出す。
-  await expect(log.getByText(/Opus 5\.5/)).toHaveText("Claude Code's model and effort: Opus 5.5 · high");
+  // モデルとeffortは出さない。会話の答えに入っていても出さない。
+  await expect(log).not.toContainText("Opus 5.5");
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
   // 入力欄には、フォーカスの枠を出さない。
@@ -276,6 +276,39 @@ test("the conversation runs behind the chat's text box, and its end stops above 
   await expect(field).toBeVisible();
   await changeDisplayLanguage(page, "ja");
   await capture(page, "phone-conversation-behind-box");
+});
+
+test("words in the chat can be selected, and stay selected while the chat reads the conversation again", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  const selected = () => page.evaluate(() => window.getSelection()?.toString() ?? "");
+  // Claude の返事も、自分の発言も、言葉を選べる。
+  await log.getByText("並び順を決めている場所を確認します。").dblclick();
+  await expect.poll(selected).not.toBe("");
+  await log.getByText(/^SFTPの一覧の並び順/).dblclick();
+  await expect.poll(selected).not.toBe("");
+  // 画面は会話を数秒ごとに読み直す。読み直しても、選んだ言葉は選んだままである。
+  for (let read = 0; read < 2; read += 1) await page.waitForResponse("**/api/v1/terminal/sessions/*/conversation*");
+  expect(await selected()).not.toBe("");
+});
+
+test("the chat's text box grows with its lines and never scrolls by itself", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  const overflow = () => field.evaluate((element) => element.scrollHeight - element.clientHeight);
+  // 1行でも、行が増えて欄が伸びても、欄の中はスクロールしない。
+  await expect(field).toBeVisible();
+  expect(await overflow()).toBe(0);
+  await field.fill("1\n2\n3");
+  await expect.poll(overflow).toBe(0);
+  // 欄の上限を超えた分はスクロールで読む。スクロールバーは出さない。
+  await expect(field).toHaveCSS("scrollbar-width", "none");
 });
 
 test("earlier messages are loaded into the chat, and what waits in the queue is shown at its end", async ({ page, installation }) => {

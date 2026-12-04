@@ -8,7 +8,6 @@ import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./c
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
-import { modelName } from "./modelName";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
@@ -126,7 +125,6 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
-  const settings = [conversation.model === undefined ? "" : modelName(conversation.model), conversation.effort ?? ""].filter((setting) => setting !== "");
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
   return (
@@ -142,7 +140,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           const element = event.currentTarget;
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
         }}>
-        <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-3xl space-y-3">
+        {/* アプリの言葉は選べないようにしてある（index.css の body）。会話の言葉は写したいものなので選べるようにし、
+            中のボタンだけは、長押しで名前が選ばれないよう選べないままにする。 */}
+        <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-3xl space-y-3 select-text [&_:is(button,summary,label,[role=button])]:select-none">
           {!conversation.earlier ? null : conversation.cursor === undefined
             ? <p className="text-center text-xs text-ink-faint">{t("conversation.earlierInTerminal")}</p>
             : (
@@ -185,12 +185,6 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
             <div className="flex justify-end">
               <Button small onClick={actions.stop}>{t("conversation.sendQueuedNow")}</Button>
             </div>
-          )}
-          {settings.length === 0 ? null : (
-            // モデルと effort は、会話の終わりに小さく出すだけにする。入力欄は欄と送信だけに保つ（ユーザーの判断、
-            // 2026-12-03）。変えるのは、/model と /effort である。モードは、Claude Code が発言のときにしか記録せず、
-            // 切り替えた直後に前のモードを出してしまうので出さない（ユーザーの判断、2026-12-03）。
-            <p className="text-center text-2xs text-ink-faint"><span className="sr-only">{t("conversation.settings")}: </span>{settings.join(" · ")}</p>
           )}
         </div>
       </div>

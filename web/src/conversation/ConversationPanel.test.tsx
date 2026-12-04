@@ -161,9 +161,10 @@ describe("ConversationPanel", () => {
     expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
   });
 
-  it("モデルとeffortを、会話の終わりに出す", () => {
+  it("モデルとeffortは、会話の答えに入っていても出さない", () => {
     renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "直しました" }], { model: "claude-opus-5-5", effort: "high" }));
-    expect(screen.getByText(/Opus 5\.5/)).toHaveTextContent("Claude Code's model and effort: Opus 5.5 · high");
+    expect(screen.getByText("直しました")).toBeVisible();
+    expect(screen.queryByText(/opus|high/i)).not.toBeInTheDocument();
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {

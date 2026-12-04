@@ -61,9 +61,11 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
     const style = getComputedStyle(element);
     const lineHeight = Number.parseFloat(style.lineHeight);
     const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    // 欄の高さは枠線を含む（border-box）が、scrollHeight は含まない。足さないと、枠線の分だけいつもスクロールできる。
+    const border = Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
     element.style.height = "auto";
     const tallest = Number.isFinite(lineHeight) ? maximumComposerLines * lineHeight + padding : Number.POSITIVE_INFINITY;
-    element.style.height = `${Math.min(element.scrollHeight, tallest)}px`;
+    element.style.height = `${Math.min(element.scrollHeight, tallest) + border}px`;
   }, [text]);
 
   // 画像を渡しているあいだは、欄の文を変えさせず、重ねて送らせない。確認に答えるまでは、画像も付けさせない
@@ -147,7 +149,8 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             // 入力欄にはフォーカスの枠を出さない（ユーザーの判断、2026-12-03）。打つ場所はカーソルで分かる。
             // 欄の地は少し透かし、裏へ流れた会話が見えるようにする。字が読めるよう、裏はぼかす。
             data-focus-ring="none"
-            className="block min-h-11 min-w-0 grow resize-none rounded-composer border border-line bg-card/75 px-3.5 py-2.5 text-base leading-6 text-ink shadow-float backdrop-blur-md placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
+            // 上限を超えた文は欄の中でスクロールして読む。細い欄にスクロールバーは出さない（ユーザーの判断、2026-12-04）。
+            className="block min-h-11 min-w-0 grow resize-none [scrollbar-width:none] rounded-composer border border-line bg-card/75 px-3.5 py-2.5 text-base leading-6 text-ink shadow-float backdrop-blur-md placeholder:text-ink-faint desktop-layout:text-ui desktop-layout:leading-6"
             readOnly={handingOverImages}
             onChange={(event) => onChange(event.target.value)}
             onKeyDown={keyDown}

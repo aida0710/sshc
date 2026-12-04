@@ -3765,7 +3765,6 @@ export const en = {
   "conversation.removeImage": "Remove the image",
   "conversation.imageTooLarge": "An image over 20 MiB cannot be sent.",
   "conversation.imageNotSent": "The image could not be handed to Claude Code. Send it again.",
-  "conversation.settings": "Claude Code's model and effort",
   "conversation.commands": "Commands",
   "conversation.composerField": "Text to send to Claude Code",
   "conversation.composerPlaceholder": "Send to Claude Code",
