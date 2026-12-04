@@ -36,19 +36,12 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	shell := openConversationShell(t)
 	session, engine := shell.session, shell.engine
 	// 前面のプログラムを Claude Code に見立てる。エンジンは名前を見ず、そのプロセスの番号の記録があるかを見る。
-	if _, err := session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sleep 60\n")); err != nil {
+	// sh は自分の番号を書いてから、同じ番号のまま sleep に置き換わる。
+	processIDFile := filepath.Join(t.TempDir(), "process")
+	if _, err := session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sh -c 'echo $$ > \"$1\"; exec sleep 60' claude '" + processIDFile + "'\n")); err != nil {
 		t.Fatal(err)
 	}
-	processID := 0
-	if !testwait.ReachedWithin(foregroundProgramLimit, func() bool {
-		processes, running := session.ForegroundProcesses()
-		if running && len(processes) == 1 {
-			processID = processes[0].ID
-		}
-		return processID != 0
-	}) {
-		t.Fatal("the shell did not put its command in the foreground")
-	}
+	processID := startedChild(t, processIDFile)
 
 	const sessionID = "0f0e0d0c-1111-2222-3333-444455556666"
 	attachedDirectory := shell.attachedDirectory
