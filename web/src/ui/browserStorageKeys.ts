@@ -19,8 +19,9 @@ export const localStorageKeys = {
   theme: "sshc.theme",
   locale: "sshc.language",
   browserRegistration: "sshc.browser.registration.v1",
-  // The update job whose result dialog this browser has shown, so it opens once.
-  updateShownResult: "sshc.update.shown-result.v1",
+  // このブラウザが結果のダイアログを見せた更新（JSON の並び。新しいものが後ろ）。どれも1度だけ開く。エンジン
+  // （クライアントと、リモートセッションに選ぶ接続先）は、それぞれ自分の最後の更新を答える。
+  updateShownResults: "sshc.update.shown-result.v2",
   // Layout values that a drag or a click changes: the column widths (px), the Home view ("list", or nothing for
   // the panels) and the SFTP split (the left pane's share, %). Synced, each change would be a change of the
   // synced settings, and a width fits the screen in front of the user, so each browser keeps its own. They keep

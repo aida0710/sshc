@@ -9,7 +9,7 @@ import { availableRelease, isUpdateActive, useUpdateStatus } from "./useUpdateSt
 import { UpdateResultDialog } from "./UpdateResultDialog";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import { explainedUpdateReason, installsFromReleasePage, updateMessage } from "./updateMessage";
-import { readShownUpdateResult, updateDialogKey, updateJobToShow } from "./updateResultShown";
+import { readShownUpdateResults, updateDialogKey, updateJobToShow } from "./updateResultShown";
 import { isReleasePageURL } from "./sshcRepository";
 
 type UpdateBadgeProps = {
@@ -35,8 +35,9 @@ export function UpdateBadge({ api: givenApi, current = "", leading, indicator, e
   const engineUpdates = useEngineApis().update;
   const api = givenApi ?? engineUpdates;
   const { status } = useUpdateStatus(api, enabled);
-  const [shownResultId] = useState(readShownUpdateResult);
-  const [closedDialogKey, setClosedDialogKey] = useState<string | null>(null);
+  const [shownResults] = useState(readShownUpdateResults);
+  // 閉じたダイアログは、リモートセッションを切り替えて、そのエンジンの同じ更新をまた受け取っても開き直さない。
+  const [closedDialogKeys, setClosedDialogKeys] = useState<ReadonlySet<string>>(new Set());
   const foldedRelease = useSettings().document?.global.updateNoticeFoldedRelease ?? "";
   const [isReasonOpen, setReasonOpen] = useState(false);
   const detailsId = useId();
@@ -70,9 +71,9 @@ export function UpdateBadge({ api: givenApi, current = "", leading, indicator, e
     onNavigate(event);
   }
 
-  const dialogJob = status === null ? undefined : updateJobToShow(status, shownResultId);
+  const dialogJob = status === null ? undefined : updateJobToShow(status, shownResults);
   const isProgressOnPage = !showsProgressDialog && isUpdateActive(dialogJob);
-  const openDialogJob = dialogJob !== undefined && !isProgressOnPage && updateDialogKey(dialogJob) !== closedDialogKey ? dialogJob : undefined;
+  const openDialogJob = dialogJob !== undefined && !isProgressOnPage && !closedDialogKeys.has(updateDialogKey(dialogJob)) ? dialogJob : undefined;
   const offersUpdate = status?.canUpdate === true && !isUpdateActive(status.job);
 
   return (
@@ -112,7 +113,7 @@ export function UpdateBadge({ api: givenApi, current = "", leading, indicator, e
         )}
       </div>
       {openDialogJob === undefined ? null : (
-        <UpdateResultDialog job={openDialogJob} onClose={() => setClosedDialogKey(updateDialogKey(openDialogJob))} />
+        <UpdateResultDialog job={openDialogJob} onClose={() => setClosedDialogKeys((closed) => new Set(closed).add(updateDialogKey(openDialogJob)))} />
       )}
     </div>
   );

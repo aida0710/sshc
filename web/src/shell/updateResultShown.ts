@@ -7,20 +7,32 @@ import { isUpdateActive } from "./useUpdateStatus";
 // progress and result open in a dialog: progress while it runs, and the result
 // once per job in this browser.
 
-export function readShownUpdateResult(): string | null {
-  return readStoredValue(localStorageKeys.updateShownResult);
+// shownUpdateResultsLimit は、結果を見せた更新をいくつまで覚えるかである。要るのは、このブラウザが相手にする
+// エンジン（クライアントと、リモートセッションに選ぶ接続先）ごとの最後の1つだけなので、ふつうの数より多めにする。
+const shownUpdateResultsLimit = 32;
+
+export function readShownUpdateResults(): ReadonlySet<string> {
+  const stored = readStoredValue(localStorageKeys.updateShownResults);
+  if (stored === null) return new Set();
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
 }
 
 export function rememberShownUpdateResult(jobId: string) {
-  writeStoredValue(localStorageKeys.updateShownResult, jobId);
+  const others = [...readShownUpdateResults()].filter((id) => id !== jobId);
+  writeStoredValue(localStorageKeys.updateShownResults, JSON.stringify([...others, jobId].slice(-shownUpdateResultsLimit)));
 }
 
-// updateJobToShow returns the job whose dialog should open. shownResultId is the job
-// whose result this browser had shown when the page loaded.
-export function updateJobToShow(status: UpdateStatus, shownResultId: string | null): UpdateJob | undefined {
+// updateJobToShow は、ダイアログを開く更新を返す。shownResults は、ページを開いたときに、このブラウザが結果を
+// 見せ終えていた更新である。
+export function updateJobToShow(status: UpdateStatus, shownResults: ReadonlySet<string>): UpdateJob | undefined {
   const job = status.job;
   if (job === undefined || isUpdateActive(job)) return job;
-  if (job.id === shownResultId) return undefined;
+  if (shownResults.has(job.id)) return undefined;
   // A success for another version means sshc was updated another way since; it is no news.
   if (job.state === "succeeded" && (job.installedVersion ?? job.target) !== status.current) return undefined;
   return job;
