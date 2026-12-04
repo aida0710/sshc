@@ -39,6 +39,29 @@ describe("UpdateBadge", () => {
     rerender(<UpdateBadge api={api} />);
     expect(await screen.findByRole("dialog", { name: "sshc update" })).toHaveTextContent("Updating to v1.1.0…");
   });
+  it("shows the result of each engine's update once, however often the remote session is switched", async () => {
+    // リモートセッションを切り替えると、画面はそのエンジンの最後の更新の結果を受け取る。
+    const client = buildApi({ current: "v1.1.0", available: false, job: { id: "client-job", target: "v1.1.0", state: "succeeded", problem: "", installedVersion: "v1.1.0" } });
+    const pelican = buildApi({ current: "v1.2.0", available: false, job: { id: "pelican-job", target: "v1.2.0", state: "succeeded", problem: "", installedVersion: "v1.2.0" } });
+    const { rerender, unmount } = render(<UpdateBadge api={client} />);
+    (await screen.findByRole("button", { name: "Close" })).click();
+    rerender(<UpdateBadge api={pelican} />);
+    (await screen.findByRole("button", { name: "Close" })).click();
+
+    rerender(<UpdateBadge api={client} />);
+    await screen.findByRole("link", { name: "Version v1.1.0" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    rerender(<UpdateBadge api={pelican} />);
+    await screen.findByRole("link", { name: "Version v1.2.0" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // 開き直したページでも、どちらの結果も出し直さない。
+    unmount();
+    render(<UpdateBadge api={client} />);
+    await screen.findByRole("link", { name: "Version v1.1.0" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("shows the version and offers nothing when there is nothing newer", async () => {
     render(<UpdateBadge api={buildApi({ current: "0.1.0", available: false })} />);
 
