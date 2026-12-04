@@ -64,11 +64,11 @@ func (r *programStatusRecords) drop(states ...ProgramStatusState) {
 	}
 }
 
-// hasLiveReport は、プログラムが、今していることを伝えているかを返す。done と failed の記録は数えない。
-// プログラムが去ったあとも残るためである。
+// hasLiveReport は、プログラムが、今していることを OSC 7501 で伝えているかを返す。done と failed の記録は
+// 数えない。プログラムが去ったあとも残るためである。エンジンが画面やタイトルから読んだ記録も数えない。
 func (r *programStatusRecords) hasLiveReport() bool {
 	for id, record := range r.byID {
-		if id == screenPromptRecordID {
+		if id == screenPromptRecordID || id == geminiCLITitleRecordID {
 			continue
 		}
 		switch record.State {

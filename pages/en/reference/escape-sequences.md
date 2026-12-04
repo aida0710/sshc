@@ -11,7 +11,7 @@ These are the OSC (Operating System Command) sequences that sshc acts on when a 
 
 | Number | What it does | Taken by | Notes |
 | --- | --- | --- | --- |
-| 0, 1, 2 | Title | sshc engine | Becomes the pane name, the name in the session list and in command search. Control characters are removed and up to 64 characters are kept. 1 (icon name) is taken as the title too. [Titles and notifications](/en/terminal/notifications) |
+| 0, 1, 2 | Title | sshc engine | Becomes the pane name, the name in the session list and in command search. Control characters are removed and up to 64 characters are kept. 1 (icon name) is taken as the title too. Gemini CLI's titles are also read as its program status ([Codex CLI and Gemini CLI status](/en/terminal/notifications#codex-cli-and-gemini-cli-status)). [Titles and notifications](/en/terminal/notifications) |
 | 4, 104 | Change or reset a numbered color | xterm.js | |
 | 7 | Working directory (`file://host/path`) | sshc engine, browser | Used where a reopened session starts, for previews of relative paths and to open the folder in SFTP |
 | 8 | Hyperlink | browser | When the visible text is an address other than the destination, sshc shows a menu with the destination instead of opening it at once |

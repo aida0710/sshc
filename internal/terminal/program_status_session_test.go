@@ -42,6 +42,49 @@ func TestAShellPromptEndsWhatTheProgramWasDoingButKeepsItsResult(t *testing.T) {
 	testwait.Until(t, func() bool { return programStatusOf(session) == "" })
 }
 
+// Codex CLI は、0.163.0 から状態を OSC 7501 で送る。シーケンスは、Codex CLI のソース（rust-v0.174.0 の
+// codex-rs/tui/src/terminal_program_status.rs）が書くとおりである。
+func TestWhatCodexCLIReportsShowsInTheSessionList(t *testing.T) {
+	registry, starter := newRegistry(terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	session := openShell(t, registry)
+	process := starter.last()
+
+	steps := []struct {
+		name, sequence string
+		state          terminal.ProgramStatusState
+		kind           terminal.ProgramStatusKind
+	}{
+		{"working", "\x1b]7501;state=working:app=codex\x1b\\", terminal.ProgramStatusWorking, ""},
+		// 0.163.0 は、何を待っているかを言わない。
+		{"waiting, as 0.163.0 says it", "\x1b]7501;state=blocked:app=codex\x1b\\", terminal.ProgramStatusBlocked, ""},
+		// 0.164.0 から、何を待っているかと、完了と失敗を言う。
+		{"waiting for a permission", "\x1b]7501;state=blocked:app=codex:kind=permission\x1b\\", terminal.ProgramStatusBlocked, terminal.ProgramStatusPermission},
+		{"waiting for an answer", "\x1b]7501;state=blocked:app=codex:kind=question\x1b\\", terminal.ProgramStatusBlocked, terminal.ProgramStatusQuestion},
+		{"waiting to sign in", "\x1b]7501;state=blocked:app=codex:kind=auth\x1b\\", terminal.ProgramStatusBlocked, terminal.ProgramStatusAuth},
+		{"done", "\x1b]7501;state=done:app=codex\x1b\\", terminal.ProgramStatusDone, ""},
+		{"failed", "\x1b]7501;state=error:app=codex\x1b\\", terminal.ProgramStatusError, ""},
+		{"idle", "\x1b]7501;state=idle:app=codex\x1b\\", terminal.ProgramStatusIdle, ""},
+		// 0.174.0 から、起動のときの確認（フォルダを信頼するか）を、別の記録で言う。
+		{"a startup dialog", "\x1b]7501;state=blocked:app=codex:kind=permission:id=startup/trust\x1b\\", terminal.ProgramStatusBlocked, terminal.ProgramStatusPermission},
+		{"the startup dialog closed", "\x1b]7501;state=clear:id=startup/trust\x1b\\", terminal.ProgramStatusIdle, ""},
+		// 終わるときは、すべての記録を消す。
+		{"exited", "\x1b]7501;state=clear\x1b\\", "", ""},
+	}
+	for _, step := range steps {
+		process.feed(step.sequence)
+		shown := testwait.Reached(func() bool {
+			status := session.View().ProgramStatus
+			if step.state == "" {
+				return status == nil
+			}
+			return status != nil && status.State == step.state && status.Kind == step.kind && status.App == "codex"
+		})
+		if !shown {
+			t.Fatalf("%s: status = %+v, want %s %s", step.name, session.View().ProgramStatus, step.state, step.kind)
+		}
+	}
+}
+
 func TestANewShellDropsWhatTheOldProcessWasDoingButKeepsItsResult(t *testing.T) {
 	spy := &openSpy{}
 	registry, _ := newFastRegistry()

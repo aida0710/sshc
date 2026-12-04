@@ -51,6 +51,7 @@ func (s *Session) UnpinTitle() {
 //
 // どのプログラムが名前を送ったかも記録する。走っているプログラムが自分で送った名前は、そのまま出す。
 // シェルがプロンプトで送った名前には、走っているコマンドの名前を前に付ける（running_command_title.go）。
+// Gemini CLI がタイトルで知らせる状態も記録する（gemini_cli_status.go）。
 func (s *Session) acceptTitle(generation uint64, title string) {
 	program, running := s.foregroundProgram()
 	s.mutex.Lock()
@@ -67,6 +68,8 @@ func (s *Session) acceptTitle(generation uint64, title string) {
 		s.noteWorkingDirectoryLocked(directory)
 	}
 	s.recomputeTitleLocked()
+	// 名前を決めたあとに呼ぶ。待ち始めた知らせは、セッションの名前を付けて出る。
+	s.noteGeminiCLITitleLocked(title)
 }
 
 // acceptNotification は、OSC 9/99/777 の通知を記録する。クライアントは、問い合わせのたびに
