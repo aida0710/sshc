@@ -574,3 +574,101 @@ test("on a phone the remove button of an attached image is a small disc on the i
   await remove.click();
   await expect(attached).toHaveCount(0);
 });
+
+// codeReply は、コードブロックを持つ返事である。チャットの見た目の検査が、コードブロックの大きさも読む。
+const codeReply = { id: "a5", kind: "reply", text: "直した所です。\n\n```ts\nconst byKind = kindRank(left) - kindRank(right);\n```" };
+
+// chatLook は、チャットの文のフォントサイズと行の高さ（[大きさ, 行の高さ]）、字体、幅と間を、画面が描いたまま px で
+// 読む。端数は 0.1px に丸める。
+function chatLook(page: Page) {
+  return page.getByRole("log", { name: "Conversation with Claude Code" }).evaluate((log) => {
+    const pixels = (value: string | number) => Math.round(Number.parseFloat(String(value)) * 10) / 10;
+    const style = (element: Element) => getComputedStyle(element);
+    const text = (element: Element) => [pixels(style(element).fontSize), pixels(style(element).lineHeight)];
+    const gap = (above: Element, below: Element) => pixels(below.getBoundingClientRect().top - above.getBoundingClientRect().bottom);
+    const reply = [...log.querySelectorAll("p")].find((paragraph) => paragraph.textContent === "並び順を決めている場所を確認します。")!;
+    const prompt = [...log.querySelectorAll("div")].find((bubble) => bubble.children.length === 0 && bubble.textContent?.startsWith("SFTPの一覧の並び順") === true)!;
+    const list = log.querySelector("ul")!;
+    const field = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!;
+    return {
+      reply: text(reply),
+      replyFont: style(reply).fontFamily,
+      prompt: text(prompt),
+      code: pixels(style(log.querySelector("p code")!).fontSize),
+      codeBlock: text(log.querySelector("pre")!),
+      // 入力欄は [大きさ, 行の高さ, 上の余白]。
+      field: [...text(field), pixels(style(field).paddingTop)],
+      width: style(log).maxWidth,
+      messageGap: gap(log.children[0]!, log.children[1]!),
+      paragraphGap: gap(list.previousElementSibling!, list),
+    };
+  });
+}
+
+test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, [codeReply]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" }).locator("pre")).toBeVisible();
+  // PC の返事は 13px で、行は 22px。自分の発言は 13px で、行は 20px。コードは 12px。
+  expect(await chatLook(page)).toMatchObject({
+    reply: [13, 22], prompt: [13, 20], code: 12, codeBlock: [12, 18], field: [13, 24, 10], width: "768px", messageGap: 12, paragraphGap: 8,
+  });
+  expect((await chatLook(page)).replyFont).toContain("ui-sans-serif");
+
+  // スマホの返事は 16px で、行は 28px。入力欄は、フォーカスで拡大するブラウザがあるので 16px にする。
+  await page.setViewportSize({ width: 412, height: 892 });
+  await expect.poll(async () => (await chatLook(page)).reply).toEqual([16, 28]);
+  expect(await chatLook(page)).toMatchObject({ prompt: [13, 20], code: 12, codeBlock: [12, 18], field: [16, 24, 10], messageGap: 12, paragraphGap: 8 });
+});
+
+// chooseChatLook は、Settings → Terminal でチャットの見た目を選んで保存する。
+async function chooseChatLook(page: Page, look: { fontSize: string; width: string; font: string; spacing: string }) {
+  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  await page.getByRole("spinbutton", { name: "Chat font size" }).fill(look.fontSize);
+  await page.getByRole("combobox", { name: "Chat width" }).selectOption({ label: look.width });
+  await page.getByRole("combobox", { name: "Chat font family" }).selectOption({ label: look.font });
+  await page.getByRole("combobox", { name: "Chat spacing" }).selectOption({ label: look.spacing });
+  await saveSettings(page);
+  await page.goto(new URL("/terminal", page.url()).toString());
+}
+
+test("the chat's font size, width, font and spacing chosen in the settings change the chat on a PC and a phone", async ({ page, installation }) => {
+  test.setTimeout(120_000);
+  await answerConversation(page, [codeReply]);
+  await openApplication(page, installation);
+  await chooseChatLook(page, { fontSize: "18", width: "Wide (1100px)", font: "Same as the terminal", spacing: "Relaxed" });
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" }).locator("pre")).toBeVisible();
+  // 行の高さは「倍率 × フォントサイズ」。ゆったりの倍率は 1.95。自分の発言は今の倍率（20/13）のまま。
+  // コードは返事の文に比例する（PC の今の 12/13）。入力欄の行は 1.5 倍で、1行の欄を 44px に保つよう余白を減らす。
+  expect(await chatLook(page)).toMatchObject({
+    reply: [18, 35.1], prompt: [18, 27.7], code: 16.6, codeBlock: [16.6, 24.9], field: [18, 27, 8.5], width: "1100px", messageGap: 24, paragraphGap: 14,
+  });
+  expect((await chatLook(page)).replyFont).toContain("monospace");
+
+  // 数字を入れると、スマホでも同じ大きさになる。コードはスマホの今の比（12/16）で比例する。
+  await page.setViewportSize({ width: 412, height: 892 });
+  await expect.poll(async () => (await chatLook(page)).code).toBe(13.5);
+  expect(await chatLook(page)).toMatchObject({ reply: [18, 35.1], prompt: [18, 27.7], field: [18, 27, 8.5], messageGap: 24, paragraphGap: 14 });
+});
+
+test("on a phone the chat's text box stays at 16px when a smaller chat font size is chosen", async ({ page, installation }) => {
+  test.setTimeout(120_000);
+  await answerConversation(page, [codeReply]);
+  await openApplication(page, installation);
+  await chooseChatLook(page, { fontSize: "14", width: "Narrow (560px)", font: "Same as the app", spacing: "Compact" });
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" }).locator("pre")).toBeVisible();
+  expect(await chatLook(page)).toMatchObject({ reply: [14, 20.3], field: [14, 24, 10], width: "560px", messageGap: 6, paragraphGap: 4 });
+  expect((await chatLook(page)).replyFont).toContain("ui-sans-serif");
+
+  // スマホの入力欄は、フォーカスで拡大するブラウザがあるので、16px より小さくしない。
+  await page.setViewportSize({ width: 412, height: 892 });
+  await expect.poll(async () => (await chatLook(page)).field).toEqual([16, 24, 10]);
+  expect((await chatLook(page)).reply).toEqual([14, 20.3]);
+});

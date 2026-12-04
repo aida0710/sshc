@@ -260,6 +260,15 @@ When Claude Code runs in a terminal, a button that switches the view appears lef
 
 The view you choose is used for every terminal and is saved in the settings (Settings → Terminal → Display → "Claude Code view"). With side by side chosen and no room for it (a phone), the terminal is shown. When the terminal has a background image, the chat shows it behind the conversation too. "Show the background image in the Claude Code chat" in the same place turns that off, and the opacity of the colour over the image is chosen apart from the terminal's.
 
+The chat's look is chosen in the same place. Each setting changes only the chat, not the terminal.
+
+| Setting | What it does |
+|---|---|
+| Chat font size | The size of the replies and your own messages (10–24px). Blank uses 13px on a computer and 16px on a phone. A number is used on both, and code and tables follow it. On a phone the text box stays at 16px or larger |
+| Chat width | The width of the conversation and the text box: Narrow (560px), Standard (768px), Wide (1100px), or Full width |
+| Chat font family | Same as the app, or Same as the terminal (the terminal's font setting) |
+| Chat spacing | Compact, Standard, or Relaxed. It changes the line height, the space between messages, and the space between paragraphs |
+
 In the chat you can:
 
 - Send what you type to Claude Code. What you send while it works is queued by Claude Code

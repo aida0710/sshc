@@ -15,10 +15,15 @@ const lengthWritten = /^\[[\d.]+(?:px|rem|em)\]$/;
 // 丸い印の中に描く記号（✓ や ! ）は、8px 以下の大きさで描く。文字の段階には入れない。
 const signInsideMark = /^\[[1-8]px\]$/;
 const textClass = /(?<![\w-])text-([\w.[\]]+)(?![\w-])/g;
+// CSS 変数から読む大きさ（text-(length:--x)、text-[length:var(--x)]）。
+const sizeFromVariable = /(?<![\w-])text-(?:\(length:(--[\w-]+)\)|\[length:var\((--[\w-]+)\)\])/g;
+// チャットの文の大きさは、ユーザーが Settings → Terminal で px の数字を選ぶ（conversation/conversationLook.ts が
+// 変数に置く）ので、段階の外にある。変数から読む大きさは、チャットのものだけを受け付ける。
+const chatSizeVariable = /^--conversation-/;
 
 function fontSizesOutsideScale(line: string, added: string[]): string[] {
   if (!mayHoldClassNames(line)) return [];
-  return [...line.matchAll(textClass)]
+  const fromClasses = [...line.matchAll(textClass)]
     .filter((found) => {
       const value = found[1] ?? "";
       if (signInsideMark.test(value)) return false;
@@ -26,6 +31,10 @@ function fontSizesOutsideScale(line: string, added: string[]): string[] {
       return tailwindSizeName.test(value) && !tailwindSteps.includes(value) && !added.includes(value);
     })
     .map((found) => found[0]);
+  const fromVariables = [...line.matchAll(sizeFromVariable)]
+    .filter((found) => !chatSizeVariable.test(found[1] ?? found[2] ?? ""))
+    .map((found) => found[0]);
+  return [...fromClasses, ...fromVariables];
 }
 
 describe("the font size scale", () => {
@@ -69,6 +78,15 @@ describe("looking for a font size outside the scale", () => {
 
   it("ignores the word in a comment", () => {
     expect(fontSizesOutsideScale("// the row's text-[13px] name", added)).toEqual([]);
+  });
+
+  it("reports a size read from a CSS variable", () => {
+    expect(fontSizesOutsideScale('<p className="text-(length:--card-size)" />', added)).toEqual(["text-(length:--card-size)"]);
+    expect(fontSizesOutsideScale('<p className="text-[length:var(--card-size)]" />', added)).toEqual(["text-[length:var(--card-size)]"]);
+  });
+
+  it("accepts the chat's sizes, which the user chooses in pixels", () => {
+    expect(fontSizesOutsideScale('<p className="text-(length:--conversation-text-size) leading-(--conversation-line-height)" />', added)).toEqual([]);
   });
 });
 

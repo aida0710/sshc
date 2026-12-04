@@ -1,3 +1,4 @@
+import { conversationFontSizeRange, conversationLookOf, type ConversationFont, type ConversationSpacing, type ConversationWidth } from "../conversation/conversationLook";
 import type { ConversationView } from "../conversation/conversationView";
 import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
@@ -37,6 +38,10 @@ export type TerminalDraft = {
   conversationView: ConversationView;
   conversationBackground: boolean;
   conversationTint: number | undefined;
+  conversationFontSize: string;
+  conversationWidth: ConversationWidth;
+  conversationFont: ConversationFont;
+  conversationSpacing: ConversationSpacing;
   ligatures: boolean;
   statusLine: boolean;
   commandMarks: boolean;
@@ -47,6 +52,7 @@ export type TerminalDraft = {
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
   const text = (value: number | undefined) => value === undefined ? "" : String(value);
+  const conversationLook = conversationLookOf(settings);
   return {
     startDirectory: settings.startDirectory ?? "",
     localShellProfile: settings.localShellProfile ?? "",
@@ -68,6 +74,10 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     conversationView: settings.conversationView ?? "terminal",
     conversationBackground: settings.conversationBackground ?? true,
     conversationTint: settings.conversationTint,
+    conversationFontSize: text(conversationLook.fontSize),
+    conversationWidth: conversationLook.width,
+    conversationFont: conversationLook.font,
+    conversationSpacing: conversationLook.spacing,
     ligatures: settings.ligatures ?? false,
     statusLine: settings.statusLine ?? true,
     commandMarks: settings.commandMarks ?? true,
@@ -85,7 +95,7 @@ function numberOr(text: string): number | undefined {
 }
 
 export type TypedNumber = {
-  field: "maxSessions" | "scrollback" | "browserScrollbackLines" | "retainedTerminals" | "fontSize";
+  field: "maxSessions" | "scrollback" | "browserScrollbackLines" | "retainedTerminals" | "fontSize" | "conversationFontSize";
   range: { readonly min: number; readonly max: number };
   outOfRange: MessageKey;
 };
@@ -96,6 +106,7 @@ const typedNumbers: TypedNumber[] = [
   { field: "browserScrollbackLines", range: { min: minBrowserScrollbackLines, max: maxBrowserScrollbackLines }, outOfRange: "terminal.browserScrollbackOutOfRange" },
   { field: "retainedTerminals", range: { min: minRetainedTerminals, max: maxRetainedTerminals }, outOfRange: "terminal.retainedTerminalsOutOfRange" },
   { field: "fontSize", range: fontSizeRange, outOfRange: "terminal.fontSizeOutOfRange" },
+  { field: "conversationFontSize", range: conversationFontSizeRange, outOfRange: "terminal.conversationFontSizeOutOfRange" },
 ];
 
 // unusableNumbers are the typed numbers the engine would refuse, so the page can say which and what it accepts
@@ -116,6 +127,7 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
   const lines = numberOr(draft.browserScrollbackLines);
   const retained = numberOr(draft.retainedTerminals);
   const size = numberOr(draft.fontSize);
+  const conversationSize = numberOr(draft.conversationFontSize);
   const directory = draft.startDirectory.trim();
   return {
     ...(directory === "" ? {} : { startDirectory: directory }),
@@ -132,6 +144,10 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
     ...(draft.conversationBackground ? {} : { conversationBackground: false }),
     ...(draft.conversationTint === undefined ? {} : { conversationTint: draft.conversationTint }),
+    ...(conversationSize === undefined ? {} : { conversationFontSize: conversationSize }),
+    ...(draft.conversationWidth === "standard" ? {} : { conversationWidth: draft.conversationWidth }),
+    ...(draft.conversationFont === "screen" ? {} : { conversationFont: draft.conversationFont }),
+    ...(draft.conversationSpacing === "standard" ? {} : { conversationSpacing: draft.conversationSpacing }),
     ...(draft.ligatures ? { ligatures: true } : {}),
     ...(draft.statusLine ? {} : { statusLine: false }),
     ...(draft.commandMarks ? {} : { commandMarks: false }),

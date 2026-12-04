@@ -246,7 +246,9 @@
 }
 
 :root {
-  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* 画面の字体。チャットのフォントの「画面と同じ」も、これを読む（conversation/conversationLook.ts）。 */
+  --app-font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: var(--app-font-family);
   background: var(--ui-canvas);
   color: var(--ui-ink);
   /* 横に払う操作（タッチの画面・タッチパッド）を、ブラウザの「戻る」「進む」にしない。sshc は 1 ページの

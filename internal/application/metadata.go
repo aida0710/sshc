@@ -103,6 +103,9 @@ const (
 	MaxBackgroundNameLength = 128
 	maxBackgroundTint       = 100
 	maxStartDirectoryLength = 4096
+	// チャットのフォントサイズは、画面の文字の段階の下端（text-3xs の 10px）から上端（text-2xl の 24px）までにする。
+	minConversationFontSize = 10
+	maxConversationFontSize = 24
 )
 
 func validateAppearance(appearance *TerminalAppearance) error {
@@ -177,6 +180,14 @@ type EmbeddedTerminal struct {
 	ConversationBackground *bool `json:"conversationBackground,omitempty"`
 	// ConversationTintは、チャットで画像の上にかぶせる濃さ（0〜100）。nilなら画面の既定。
 	ConversationTint *int `json:"conversationTint,omitempty"`
+	// ConversationFontSizeは、チャットの発言の文のフォントサイズ（px）。0なら画面の既定（PCは13、スマホは16）。
+	ConversationFontSize int `json:"conversationFontSize,omitempty"`
+	// ConversationWidthは、チャットの幅。空なら標準、narrow・wide・fullは狭い・広い・画面いっぱい。
+	ConversationWidth string `json:"conversationWidth,omitempty"`
+	// ConversationFontは、チャットの発言の文のフォント。空なら画面と同じ、terminalならターミナルと同じ。
+	ConversationFont string `json:"conversationFont,omitempty"`
+	// ConversationSpacingは、チャットの行間と発言どうしの間。空なら標準、compactは詰める、relaxedはゆったり。
+	ConversationSpacing string `json:"conversationSpacing,omitempty"`
 	// Ligaturesは、ターミナルの文字をフォントの合字（->、!= など）で描く。falseなら1文字ずつ描く。
 	Ligatures bool `json:"ligatures,omitempty"`
 	// StatusLineは、プログラムが出すVT320のステータス行を表示するか。nilなら表示する。
@@ -402,11 +413,8 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 			settings.RetainedTerminals > terminal.MaxRetainedTerminals) {
 		return fmt.Errorf("%w: retainedTerminals %d", ErrMetadataTerminal, settings.RetainedTerminals)
 	}
-	if !slices.Contains([]string{"", "split", "conversation"}, settings.ConversationView) {
-		return fmt.Errorf("%w: conversationView", ErrMetadataTerminal)
-	}
-	if tint := settings.ConversationTint; tint != nil && (*tint < 0 || *tint > maxBackgroundTint) {
-		return fmt.Errorf("%w: conversationTint %d", ErrMetadataTerminal, *tint)
+	if err := validateConversationSettings(settings); err != nil {
+		return err
 	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)
@@ -416,6 +424,29 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	}
 	if err := validateAppearance(settings.Appearance); err != nil {
 		return err
+	}
+	return nil
+}
+
+// validateConversationSettings は、Claude Code のチャットの表示と見た目の設定が、画面の選べる値かを確かめる。
+func validateConversationSettings(settings *EmbeddedTerminal) error {
+	if !slices.Contains([]string{"", "split", "conversation"}, settings.ConversationView) {
+		return fmt.Errorf("%w: conversationView", ErrMetadataTerminal)
+	}
+	if tint := settings.ConversationTint; tint != nil && (*tint < 0 || *tint > maxBackgroundTint) {
+		return fmt.Errorf("%w: conversationTint %d", ErrMetadataTerminal, *tint)
+	}
+	if size := settings.ConversationFontSize; size != 0 && (size < minConversationFontSize || size > maxConversationFontSize) {
+		return fmt.Errorf("%w: conversationFontSize %d", ErrMetadataTerminal, size)
+	}
+	if !slices.Contains([]string{"", "narrow", "wide", "full"}, settings.ConversationWidth) {
+		return fmt.Errorf("%w: conversationWidth", ErrMetadataTerminal)
+	}
+	if !slices.Contains([]string{"", "terminal"}, settings.ConversationFont) {
+		return fmt.Errorf("%w: conversationFont", ErrMetadataTerminal)
+	}
+	if !slices.Contains([]string{"", "compact", "relaxed"}, settings.ConversationSpacing) {
+		return fmt.Errorf("%w: conversationSpacing", ErrMetadataTerminal)
 	}
 	return nil
 }

@@ -3786,6 +3786,21 @@ export const en = {
   "terminal.conversationBackgroundHint": "When the terminal has a background image, the chat shows it behind the conversation too.",
   "terminal.conversationTintLabel": "Opacity of the colour over the image in the chat",
   "terminal.conversationViewHint": "How a terminal running Claude Code is shown. The button in the terminal's header changes this setting too. Where there is no room side by side (a phone), side by side becomes the terminal.",
+  "terminal.conversationFontSizeLabel": "Chat font size",
+  "terminal.conversationFontSizeHint": "Blank uses {desktop}px on a PC and {mobile}px on a phone.",
+  "terminal.conversationFontSizeOutOfRange": "Enter a chat font size from {min} to {max} px.",
+  "terminal.conversationWidthLabel": "Chat width",
+  "terminal.conversationWidthNarrow": "Narrow ({width}px)",
+  "terminal.conversationWidthStandard": "Standard ({width}px)",
+  "terminal.conversationWidthWide": "Wide ({width}px)",
+  "terminal.conversationWidthFull": "Full width",
+  "terminal.conversationFontLabel": "Chat font family",
+  "terminal.conversationFontScreen": "Same as the app",
+  "terminal.conversationFontTerminal": "Same as the terminal",
+  "terminal.conversationSpacingLabel": "Chat spacing",
+  "terminal.conversationSpacingCompact": "Compact",
+  "terminal.conversationSpacingStandard": "Standard",
+  "terminal.conversationSpacingRelaxed": "Relaxed",
 } as const;
 
 export type MessageKey = keyof typeof en;

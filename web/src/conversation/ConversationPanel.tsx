@@ -8,6 +8,7 @@ import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./c
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
+import { conversationLookVariables, standardConversationLook, type ConversationLook } from "./conversationLook";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
@@ -54,18 +55,23 @@ export type ConversationActions = {
   showTerminal: () => void;
 };
 
+// 発言の文の大きさ・行の高さ・字体は、プリセットで選んだチャットの見た目（conversationLook.ts）が板に置く CSS 変数で
+// 決める。promptText は自分の発言の吹き出し、replyText は Claude の返事である。
+const promptText = "text-(length:--conversation-prompt-text-size) leading-(--conversation-prompt-line-height) font-(family-name:--conversation-font)";
+const replyText = "text-(length:--conversation-text-size) leading-(--conversation-line-height) font-(family-name:--conversation-font)";
+
 function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean }) {
   if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={grouped} />;
   if (block.kind === "prompt") {
     return (
       <div className="flex flex-col items-end gap-1.5">
         <ConversationImages images={block.images} align="end" />
-        {block.text === "" ? null : <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-select-fill px-3 py-2 text-ui leading-5 text-ink">{block.text}</div>}
+        {block.text === "" ? null : <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-select-fill px-3 py-2 ${promptText} text-ink`}>{block.text}</div>}
       </div>
     );
   }
   return (
-    <div className="space-y-2 break-words text-ui leading-[22px] text-ink mobile-layout:text-base mobile-layout:leading-7">
+    <div className={`space-y-(--conversation-paragraph-gap) break-words ${replyText} text-ink`}>
       <Suspense fallback={<p className="whitespace-pre-wrap">{block.text}</p>}>
         <MarkdownText text={block.text} />
       </Suspense>
@@ -74,7 +80,7 @@ function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean 
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, look = standardConversationLook, terminalFont = "", actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -85,6 +91,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   enterSends: boolean;
   // background は、後ろに薄く出すターミナルの背景の画像である。出さないときは undefined。
   background?: ConversationBackground | undefined;
+  // look は、プリセットで選んだチャットの見た目である。terminalFont は、ターミナルのフォントの設定（monospaceFonts の
+  // 名前）で、look がターミナルと同じフォントを選んだときに使う。
+  look?: ConversationLook;
+  terminalFont?: string;
   actions: ConversationActions;
 }) {
   const t = useTranslate();
@@ -127,12 +137,13 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
+  const lookVariables = conversationLookVariables({ look, mobile, terminalFont });
+  const style = {
+    ...lookVariables,
+    ...(background === undefined ? {} : { "--ui-term-image": `url("${background.imageURL}")`, "--conversation-veil": String(background.tint) }),
+  } as CSSProperties;
   return (
-    <div className="relative h-full min-h-0 bg-canvas"
-      {...(background === undefined ? {} : {
-        "data-conversation-background": "",
-        style: { "--ui-term-image": `url("${background.imageURL}")`, "--conversation-veil": String(background.tint) } as CSSProperties,
-      })}>
+    <div className="relative h-full min-h-0 bg-canvas" style={style} {...(background === undefined ? {} : { "data-conversation-background": "" })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
           知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは下の effect だけにする。 */}
       <div ref={scroller} className="absolute inset-0 overflow-y-auto p-3 [overflow-anchor:none]" style={{ paddingBottom: composerHeight }}
@@ -142,7 +153,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         }}>
         {/* アプリの言葉は選べないようにしてある（index.css の body）。会話の言葉は写したいものなので選べるようにし、
             中のボタンだけは、長押しで名前が選ばれないよう選べないままにする。 */}
-        <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-3xl space-y-3 select-text [&_:is(button,summary,label,[role=button])]:select-none">
+        <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-(--conversation-width) space-y-(--conversation-message-gap) select-text [&_:is(button,summary,label,[role=button])]:select-none">
           {!conversation.earlier ? null : conversation.cursor === undefined
             ? <p className="text-center text-xs text-ink-faint">{t("conversation.earlierInTerminal")}</p>
             : (
@@ -176,7 +187,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {conversation.queued.map((prompt, index) => (
             // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
             <div key={index} className="flex flex-col items-end gap-0.5">
-              <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-control-line px-3 py-2 text-ui leading-5 text-ink-muted">{prompt}</div>
+              <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-control-line px-3 py-2 ${promptText} text-ink-muted`}>{prompt}</div>
               <span className="text-2xs text-ink-faint">{t("conversation.queued")}</span>
             </div>
           ))}
@@ -205,6 +216,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         onSubmit={actions.submit}
         onStop={actions.stop}
         onSendCommand={actions.sendCommand}
+        fieldTextSize={lookVariables["--conversation-composer-text-size"]}
       />
       </div>
     </div>

@@ -68,7 +68,7 @@ async function openLoadedTerminalSettings(page: Page, tab: TerminalSettingsTab):
   await openSettingsPage(page, "Terminal");
   const region = page.getByRole("region", { name: "Terminal" });
   // このページの欄は、設定を読み終えるまで押せない。最初に出ている Display のタブの欄で確かめる。
-  await expect(region.getByLabel("Font size")).toBeEnabled();
+  await expect(region.getByLabel("Font size", { exact: true })).toBeEnabled();
   await openTerminalSettingsTab(region, tab);
   return region;
 }
@@ -1216,7 +1216,7 @@ test("loads the font it ships and hands it to the terminal", async ({ page, inst
   expect(await family()).not.toContain("JetBrains Mono");
 
   const settings = await openLoadedTerminalSettings(page, "Display");
-  await settings.getByLabel("Font family").selectOption("jetbrains-mono");
+  await settings.getByRole("combobox", { name: "Font family", exact: true }).selectOption("jetbrains-mono");
   await saveSettings(page);
 
   await reopenFirstSession(panel);
@@ -1329,11 +1329,11 @@ test("draws the terminals with the preset this machine uses", async ({ page, ins
   await expect(page.getByRole("combobox", { name: "Preset to edit" }).locator("option:checked")).toHaveText("Large");
 
   await openTerminalSettingsTab(region, "Display");
-  await region.getByLabel("Font size").fill("22");
+  await region.getByLabel("Font size", { exact: true }).fill("22");
   const presetSave = page.waitForResponse((response) =>
     new URL(response.url()).pathname.startsWith("/api/v1/settings/presets/") && response.request().method() === "PUT");
   // Enter in a one-line field saves as the button does.
-  await region.getByLabel("Font size").press("Enter");
+  await region.getByLabel("Font size", { exact: true }).press("Enter");
   expect((await presetSave).ok()).toBe(true);
   await expect(saveBar(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Use on this screen", exact: true }).click();
