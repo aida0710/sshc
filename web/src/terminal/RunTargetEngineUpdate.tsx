@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { useTranslate } from "../i18n/context";
 import { CommandOutput } from "../ui/CommandOutput";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { Button, Notice } from "../ui/surface";
 import { useElapsedSeconds } from "../ui/useElapsedSeconds";
 import { RunTargetProblemNotice } from "./RunTargetProblemNotice";
@@ -58,7 +58,7 @@ export function RunTargetEngineUpdate({
       </div>
       {updating ? (
         <p role="status" className="flex items-center gap-2 text-xs text-ink-muted">
-          <Spinner />
+          <WorkingMark />
           {t("runTarget.updateProgress", { alias, seconds: String(elapsed) })}
         </p>
       ) : null}

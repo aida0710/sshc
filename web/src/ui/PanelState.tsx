@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Spinner } from "./Spinner";
+import { WorkingMark } from "./WorkingMark";
 import { loadingPlaceholder } from "./loadingPlaceholder";
 
 export type PanelStateTone = "loading" | "empty" | "failed";
@@ -44,7 +44,7 @@ export function PanelState({
         aria-busy={tone === "loading"}
         className={`flex items-center gap-1.5 text-xs ${toneClasses[tone]} ${tone === "loading" ? "sshc-slow-status" : ""} ${className}`}
       >
-        {tone === "loading" ? <Spinner className="size-3" /> : null}
+        {tone === "loading" ? <WorkingMark className="size-3" /> : null}
         <span className="min-w-0">{title}</span>
       </p>
     );
@@ -56,7 +56,7 @@ export function PanelState({
       {...(tone === "loading" ? loadingPlaceholder : {})}
       className={`flex min-h-32 flex-col items-center justify-center gap-2 px-4 py-8 text-center ${className}`}
     >
-      {icon ?? (tone === "loading" ? <Spinner className="size-4 text-ink-muted" /> : null)}
+      {icon ?? (tone === "loading" ? <WorkingMark className="size-4 text-ink-muted" /> : null)}
       <p className={`text-sm ${toneClasses[tone]}`}>{title}</p>
       {detail === undefined ? null : <p className="max-w-prose text-xs text-ink-faint">{detail}</p>}
       {action}

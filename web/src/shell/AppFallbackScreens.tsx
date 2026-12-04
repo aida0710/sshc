@@ -7,7 +7,7 @@ import { secondaryAction } from "../ui/form";
 import { EntryScreen } from "../ui/EntryScreen";
 import { Icon } from "../ui/icons";
 import { PageBoard } from "../ui/PageBoard";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { Button, Notice } from "../ui/surface";
 import { ErrorDiagnosticNotice } from "./ErrorDiagnosticNotice";
 
@@ -76,7 +76,7 @@ export function VaultRecheckMark() {
     <div className="pointer-events-none fixed inset-x-0 top-14 z-fallback flex justify-center px-4">
       {/* loading-line-exempt: 区画の中ではなく、画面の上に浮かべて出す知らせなので、バッジの形にする。 */}
       <p role="status" className="sshc-slow-status flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-xs text-ink-muted shadow-card">
-        <Spinner />
+        <WorkingMark />
         {t("shell.vaultChecking")}
       </p>
     </div>
@@ -90,7 +90,7 @@ export function VaultRecheckOverlay() {
   return (
     <div className="fixed inset-0 z-fallback">
       <EntryScreen heading={t("shell.title")} description={<p role="status">{t("shell.vaultCheckRetrying")}</p>}>
-        <Spinner className="size-5 self-center" />
+        <WorkingMark className="size-5 self-center" />
       </EntryScreen>
     </div>
   );

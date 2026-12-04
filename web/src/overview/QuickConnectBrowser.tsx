@@ -19,7 +19,7 @@ import { ConnectionCardBody, connectionCardButton, connectionCardClass, connecti
 import { hostMatchesQuery, normalizeHostQuery } from "../connections/hostSearch";
 import { connectionAddress } from "../connections/connectionAddress";
 import { revealOnHover } from "../ui/ActionMenu";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { formatDateTime } from "../ui/format";
 import { resultCountText } from "../connections/resultCount";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -193,7 +193,7 @@ export function QuickConnectBrowser({
                 {opening ? (
                   // loading-line-exempt: 接続先のカードの状態の行。読み込みではなく、接続していることをカードの中で言う。
                   <span className="mt-1 flex items-center gap-1.5 text-2xs text-ink-muted">
-                    <Spinner className="size-3" />
+                    <WorkingMark className="size-3" />
                     {t("home.opening")}
                   </span>
                 ) : null}

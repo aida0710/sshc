@@ -1,7 +1,6 @@
 import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { Spinner } from "../ui/Spinner";
 import { Button } from "../ui/surface";
 import { useElementHeight } from "../ui/useElementHeight";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
@@ -13,6 +12,7 @@ import { PendingPromptCard } from "./PendingPromptCard";
 import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
 import { ToolCallGroup } from "./ToolCalls";
+import { WorkingStatusPill } from "./WorkingStatusPill";
 
 // Markdown を描く部品は、チャットを開いたときにだけ読み込む。
 const MarkdownText = lazy(() => import("./MarkdownText"));
@@ -178,12 +178,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               onShowTerminal={actions.showTerminal}
             />
           ) : null}
-          {working ? (
-            <div className="flex items-center gap-2 text-xs text-ink-muted">
-              <Spinner className="size-3" />
-              <span>{t("terminal.programStatusWorking")}</span>
-            </div>
-          ) : null}
+          {working ? <WorkingStatusPill label={t("terminal.programStatusWorking")} /> : null}
           {conversation.queued.map((prompt, index) => (
             // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
             <div key={index} className="flex flex-col items-end gap-0.5">

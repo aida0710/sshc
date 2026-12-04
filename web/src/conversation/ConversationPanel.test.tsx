@@ -215,6 +215,31 @@ describe("ConversationPanel", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
   });
 
+  it("作業中は、会話の終わりに作業中の表示を出し、その縁を光が回る", () => {
+    renderPanel(conversationOf([]), { programStatus: { state: "working", version: 1 } });
+
+    const status = screen.getByText("Working").parentElement;
+    expect(status?.querySelector('[data-play="travel"]')).not.toBeNull();
+  });
+
+  it("文を送ると、入力欄の縁を光が1周する", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ text: "テストも足して" }) });
+    expect(document.querySelector('[data-play="once"]')).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(given.submit).toHaveBeenCalledOnce();
+    expect(document.querySelector('[data-play="once"]')).not.toBeNull();
+  });
+
+  it("送る文も画像も無いときは、入力欄を光らせない", async () => {
+    renderPanel(conversationOf([]));
+
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(document.querySelector('[data-play="once"]')).toBeNull();
+  });
+
   it("/ を打つとコマンドの候補が出て、選ぶと送る", async () => {
     const given = renderPanel(conversationOf([]), { given: actions({ text: "/com" }) });
     const commands = screen.getByRole("listbox", { name: "Commands" });

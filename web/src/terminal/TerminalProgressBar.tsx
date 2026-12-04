@@ -11,7 +11,6 @@ const barColors = {
 // The track shows the whole length, so that 40% reads as a share of it and not as a short underline under the title.
 const trackColors = {
   normal: "bg-accent/20",
-  indeterminate: "bg-accent/20",
   error: "bg-danger/20",
   paused: "bg-notice-ink/20",
 } as const;
@@ -29,10 +28,11 @@ export function TerminalProgressBar({ progress }: { progress: TerminalProgress }
       aria-valuemin={0}
       aria-valuemax={100}
       {...(indeterminate ? {} : { "aria-valuenow": progress.percent })}
-      className={`pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden ${trackColors[progress.state]}`}
+      className={`pointer-events-none absolute inset-x-0 bottom-0 ${indeterminate ? "sshc-progress-light" : `h-[3px] overflow-hidden ${trackColors[progress.state]}`}`}
     >
       {indeterminate ? (
-        <div className="h-full w-1/3 animate-[sshc-progress-indeterminate_1.4s_ease-in-out_infinite] bg-accent" />
+        // どこまでか分からないあいだは、尾を引く光が流れる（index.css の .sshc-progress-light）。
+        <div className="h-full w-1/3" />
       ) : (
         <div className={`h-full ${barColors[progress.state]}`} style={{ width: `${progress.percent}%` }} />
       )}

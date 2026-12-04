@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 
-// 回る印（animate-spin）は、付いた瞬間から回り始める。そのままだと、同じ画面にある2つの印の向きが
-// そろわない（片方は上、片方は下を向いて回る）。useSharedTurn は、印のアニメーションの始まりをページの
-// 時計の 0 に置き、いつ付いた印も同じ向きで回るようにする。返す ref を回る要素に付ける。
+// 回る印（Spinner の輪、WorkingMark）は、付いた瞬間から回り始める。そのままだと、同じ画面にある2つの印の向きや
+// 形がそろわない（片方は上、片方は下を向いて回る）。useSharedTurn は、印のアニメーションの始まりをページの
+// 時計の 0 に置き、いつ付いた印も同じ向きと形で回るようにする。返す ref を回る要素に付ける。
 export function useSharedTurn<Mark extends Element>() {
   const mark = useRef<Mark>(null);
   useLayoutEffect(() => {

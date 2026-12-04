@@ -261,7 +261,9 @@ test("the conversation runs behind the chat's text box, and its end stops above 
     return { scrollerBottom: scroller.getBoundingClientRect().bottom, lastBottom: last.getBoundingClientRect().bottom, boxTop: box.getBoundingClientRect().top, scrollTop: scroller.scrollTop };
   });
   // 会話の区画は入力欄の裏まで続く。終わりまで送ると、最後の発言は入力欄の上で止まる。
-  // Markdown を描き終えるまで、会話の高さは決まらない。
+  // Markdown を描き終えるまで、会話の高さは決まらない。読み込むあいだは文字のまま出ていて、描き終えると高さが変わり、
+  // 終わりへ送り直す。その前に測ってさかのぼると、送り直しがホイールを打ち消すので、箇条書きが描かれるのを待つ。
+  await expect(log.locator("li").first()).toBeVisible();
   await expect.poll(async () => { const now = await boxes(); return Math.round(now.lastBottom - now.boxTop); }).toBeLessThanOrEqual(0);
   const atEnd = await boxes();
   expect(atEnd.scrollerBottom).toBeGreaterThan(atEnd.boxTop);

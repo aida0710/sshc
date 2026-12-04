@@ -5,6 +5,7 @@ import { ActionMenu, revealOnHover, type ActionMenuItem } from "../ui/ActionMenu
 import { tableHeadRow } from "../ui/form";
 import { formatDateTime } from "../ui/format";
 import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { Button } from "../ui/surface";
 import { vpnBackendLabel } from "./vpnBackends";
 import { vpnPhases } from "./vpnPhases";
@@ -127,7 +128,7 @@ export function VPNProfileRow({
       </div>
       <div className="col-span-2 row-start-2 flex min-w-0 flex-col items-start gap-1 @2xl:col-span-1 @2xl:row-start-auto @2xl:px-2.5">
         <span className={up ? goodTag : neutralTag}>
-          {preparing && !up ? <Spinner className="size-2.5" /> : null}
+          {preparing && !up ? <WorkingMark className="size-2.5" /> : null}
           {state}
         </span>
         {status.tunnel === undefined || checking ? null : <TunnelDetail tunnel={status.tunnel} />}
