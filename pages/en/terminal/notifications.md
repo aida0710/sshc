@@ -135,6 +135,16 @@ Claude Code reports its own state over OSC 7501. Start it, and the session list 
 
 Inside tmux, only needs permission and has a question are shown. See [Inside tmux](#inside-tmux).
 
+## Codex CLI and Gemini CLI status
+
+Codex CLI and Gemini CLI also show their state in the session list as soon as you start them. Only Claude Code can be shown as a chat.
+
+- Codex CLI reports its own state over OSC 7501 from 0.163.0. The list shows when it is working or waiting, and from 0.164.0 also when it needs permission, has a question, needs sign-in, is done or failed.
+- Gemini CLI shows its state in the window title (such as `✋  Action Required`) from v0.25.0. The sshc engine reads that title and shows when it is working or waiting. The title does not say what it waits for (permission or a question) or that it is done, so neither is shown.
+- Gemini CLI's state is not shown when its settings turn `ui.hideWindowTitle` on or `ui.dynamicWindowTitle` off.
+
+Inside tmux, neither is shown: tmux does not pass OSC 7501 on, and sends titles in its own form.
+
 ## Receiving Claude Code notifications
 
 Notifications for needs permission and has a question arrive with no setup (see [Program status](#program-status)). To also receive the desktop notifications Claude Code sends itself, set the following.
