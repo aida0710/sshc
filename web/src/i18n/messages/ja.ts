@@ -3767,7 +3767,6 @@ export const ja = {
   "conversation.removeImage": "画像を外す",
   "conversation.imageTooLarge": "20 MiBを超える画像は送れません。",
   "conversation.imageNotSent": "画像をClaude Codeに渡せませんでした。もう一度送ってください。",
-  "conversation.settings": "Claude Codeのモデルとeffort",
   "conversation.commands": "コマンド",
   "conversation.composerField": "Claude Codeに送るテキスト",
   "conversation.composerPlaceholder": "Claude Codeに送る",
