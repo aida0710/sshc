@@ -3,7 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { HostKeyQuestionCard } from "../shell/HostKeyQuestionCard";
 import type { HostKeyAnswer } from "../shell/useHostKeyAnswer";
 import { NoticeFrame, noticeCardButton, type NoticeFocus } from "../ui/NoticeFrame";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { requestBrowserNotificationPermission } from "../ui/browserNotifications";
 import { Button } from "../ui/surface";
 import { exitText } from "./exitText";
@@ -71,7 +71,7 @@ function ReconnectingCard({ session, title, recovery, frame }: {
   return (
     <NoticeFrame
       tone="notice"
-      kicker={<><Spinner className="size-3.5" />{waitingForNetwork ? t("terminal.waitingForNetwork") : t("terminal.noticeReconnecting", { attempt, limit })}</>}
+      kicker={<><WorkingMark className="size-3.5" />{waitingForNetwork ? t("terminal.waitingForNetwork") : t("terminal.noticeReconnecting", { attempt, limit })}</>}
       title={t("terminal.noticeConnectionLost", { title })}
       body={waitingForNetwork
         ? t("terminal.noticeNetworkBack")

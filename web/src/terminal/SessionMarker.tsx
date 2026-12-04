@@ -28,12 +28,10 @@ const progressRingColors: Record<Exclude<ProgramProgress["state"], "indeterminat
   paused: "text-notice-ink",
 };
 
-// SessionMarker is the mark at the start of a session's row. What the program
-// in it says takes the place of the dot that says whether the session is
-// connected: first a program status that needs the person (OSC 7501), then how
-// far the program has got (OSC 9;4) as a ring filled that far, then a turning
-// ring while it works without saying how far. The row's status text says the
-// same for screen readers, so the mark is hidden from them.
+// SessionMarker は、セッションの行の先頭の印である。中のプログラムが知らせることは、セッションがつながっているかを
+// 示す点の代わりに出す。まず、ユーザーを待つプログラムの状態（OSC 7501）。次に、どこまで進んだか（OSC 9;4）を、
+// その分だけ埋めた輪で。どこまでか分からないまま作業しているあいだは、回りながら形を変える印。読み上げには行の状態の
+// 文が同じことを伝えるので、印は読み上げから隠す。
 export function SessionMarker({ session, unread, programStatus, programProgress }: {
   session: TerminalSession;
   unread: boolean;
@@ -55,14 +53,15 @@ export function SessionMarker({ session, unread, programStatus, programProgress 
       style={{ "--sshc-progress": `${programProgress.percent}%` } as CSSProperties} />;
   }
   if (programStatus !== null || programProgress !== null) {
-    return <TurningRing source={programStatus === null ? { "data-program-progress": "indeterminate" } : { "data-program-status": "working" }} />;
+    return <WorkingRowMark source={programStatus === null ? { "data-program-progress": "indeterminate" } : { "data-program-status": "working" }} />;
   }
   return <span aria-hidden="true" className={`${markerCircle} ${sessionMarkerClass(session, unread)}`} />;
 }
 
-// TurningRing is the ring that turns while a program works without saying how far. It is a component of its own so
-// that it is set in step with the other rows' rings when it appears, whenever its program began.
-function TurningRing({ source }: { source: { "data-program-progress": "indeterminate" } | { "data-program-status": "working" } }) {
-  const ring = useSharedTurn<HTMLSpanElement>();
-  return <span ref={ring} aria-hidden="true" {...source} className={`${markerCircle} animate-spin border-2 border-accent/25 border-t-accent`} />;
+// WorkingRowMark は、プログラムがどこまでか分からないまま作業しているあいだの印である。形と動きは WorkingMark と同じ
+// （index.css の .sshc-working-mark）で、大きさと位置は行のほかの印にそろえる。部品を分けてあるのは、いつ始まった
+// プログラムの印も、出たときにほかの行の印と向きと形をそろえるため。
+function WorkingRowMark({ source }: { source: { "data-program-progress": "indeterminate" } | { "data-program-status": "working" } }) {
+  const mark = useSharedTurn<HTMLSpanElement>();
+  return <span ref={mark} aria-hidden="true" {...source} className={`${markerCircle} sshc-working-mark bg-accent text-accent`} />;
 }

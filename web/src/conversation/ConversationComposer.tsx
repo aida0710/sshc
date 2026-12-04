@@ -1,6 +1,7 @@
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { EdgeGlow } from "../ui/EdgeGlow";
 import { Icon } from "../ui/icons";
 import { isImeComposing } from "../ui/imeComposition";
 import { matchingSlashCommands, type SlashCommand } from "./slashCommands";
@@ -9,6 +10,9 @@ import { useComposerLayout } from "./useComposerLayout";
 
 // attachableImageTypes は、Claude Code に渡せる画像の種類である（エンジンが受け取る種類と同じ）。
 const attachableImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+// composerRadius は、カードの角丸（index.css の --radius-composer）である。縁をなぞる光（EdgeGlow）に渡す。
+const composerRadius = 22;
 
 // maximumComposerLines は、入力欄が文字に合わせて伸びる行数である。それより長い文は欄の中でスクロールし、
 // 会話が画面の大半を保つ。
@@ -28,6 +32,7 @@ const composerPlaceholders: Record<"ready" | "working" | "question" | "other", M
 // index.css の決まりは layer の外にあるので、大きさは important で上書きする（変数はスマホでは 16px より小さくならない）。
 const fieldText = "px-2 py-(--conversation-composer-padding) text-(length:--conversation-composer-text-size)! leading-(--conversation-composer-line-height)";
 
+// カードの丸いボタンは、PC の組み方では押しているあいだ縮む（data-press-shrink、index.css）。
 // cornerButton は、カードの左下と右下に置くボタンである。押せる範囲はタッチの決まりの 44px にし、見える丸（buttonDisc）は
 // カードの中に収まる 36px にする。丸と欄のあいだの幅は、index.css の .sshc-composer-card の --composer-button-slot が決める。
 const cornerButton = "absolute bottom-0 flex size-11 items-center justify-center rounded-full";
@@ -84,6 +89,13 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   // （貼り付けた場所を、確認が答えとして受け取る）。
   const canSend = awaiting !== "other" && !handingOverImages;
   const canAttach = awaiting === null && !handingOverImages;
+  // sentCount は、この欄から文か画像を送った回数である。送るたびに、カードの縁を光が1周して消える。
+  const [sentCount, setSentCount] = useState(0);
+
+  function submit() {
+    if (sendable && (text !== "" || images.length > 0)) setSentCount((count) => count + 1);
+    onSubmit();
+  }
 
   function pasted(event: ClipboardEvent<HTMLTextAreaElement>) {
     const pastedImages = [...event.clipboardData.files].filter((file) => attachableImageTypes.includes(file.type));
@@ -98,7 +110,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
     const sends = enterSends ? !event.shiftKey : event.ctrlKey || event.metaKey;
     if (!sends) return;
     event.preventDefault();
-    if (canSend) onSubmit();
+    if (canSend) submit();
   }
 
   function chooseCommand(command: SlashCommand) {
@@ -174,7 +186,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
           <textarea ref={mirror} aria-hidden="true" tabIndex={-1} disabled rows={1}
             className={`${fieldText} pointer-events-none invisible absolute left-0 top-0 h-0 resize-none overflow-hidden border-0`} />
           {/* icon-button-exempt: 入力欄のカードの左下の丸いボタン（送信と同じ大きさ）。 */}
-          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} className={`${cornerButton} left-0 text-ink-muted disabled:opacity-50`}
+          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} data-press-shrink="" className={`${cornerButton} left-0 text-ink-muted disabled:opacity-50`}
             onClick={() => imageChooser.current?.click()}>
             <span className={buttonDisc}><Icon name="image" className="size-5" /></span>
           </button>
@@ -186,18 +198,19 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             }} />
           {showsStop ? (
             // icon-button-exempt: 入力欄のカードの右下の丸いボタン。止める印は四角で、アイコンではない。
-            <button type="button" aria-label={t("conversation.stop")} className={`${cornerButton} right-0`} onClick={onStop}>
+            <button type="button" aria-label={t("conversation.stop")} data-press-shrink="" className={`${cornerButton} right-0`} onClick={onStop}>
               <span className={`${buttonDisc} border border-line bg-card`}>
                 <span aria-hidden="true" className="size-3 rounded-[2px] border-2 border-ink" />
               </span>
             </button>
           ) : (
             // icon-button-exempt: 入力欄の送信は、アクセントの色で塗った丸いボタンにする（スマホの入力欄の送信と同じ形）。
-            <button type="button" aria-label={t("terminal.composerSend")} aria-disabled={!sendable} disabled={!canSend} onClick={onSubmit}
-              className={`${cornerButton} right-0 disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
+            <button type="button" aria-label={t("terminal.composerSend")} aria-disabled={!sendable} disabled={!canSend} onClick={submit}
+              data-press-shrink="" className={`${cornerButton} right-0 disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
               <span className={`${buttonDisc} bg-accent text-accent-ink`}><Icon name="arrowUp" className="size-5" /></span>
             </button>
           )}
+          {sentCount === 0 ? null : <EdgeGlow key={sentCount} radius={composerRadius} play="once" />}
         </div>
       </div>
     </div>

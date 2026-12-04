@@ -275,6 +275,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled === true || busy}
       aria-busy={busy || undefined}
+      // data-press-shrink: PC の組み方では、押しているあいだ縮む（index.css）。
+      data-press-shrink=""
       className={`${base} ${busyLayout} ${className}`}
       {...rest}
     >

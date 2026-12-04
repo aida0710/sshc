@@ -6,6 +6,7 @@ import type { RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { Icon } from "../ui/icons";
 import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { EngineInfoDialog } from "./EngineInfoDialog";
 import { RunTargetProblemNotice } from "../terminal/RunTargetProblemNotice";
@@ -267,7 +268,7 @@ function chosenMark(link: RunTargetLink): LinkMarkKind {
 
 // LinkMark shows the state of a connection beside its name, which says it in words too.
 function LinkMark({ mark }: { mark: LinkMarkKind }) {
-  if (mark === "waiting") return <Spinner className="size-2.5 text-ink-muted" />;
+  if (mark === "waiting") return <WorkingMark className="size-2.5 text-ink-muted" />;
   const fill = { live: "bg-live", idle: "bg-ink-faint", failed: "bg-danger" }[mark];
   return <span aria-hidden="true" data-link-mark={mark} className={`size-1.5 shrink-0 rounded-full ${fill}`} />;
 }

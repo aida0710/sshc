@@ -70,12 +70,12 @@ describe("SessionList", () => {
     expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription(`connected · ${description}`);
   });
 
-  it("turns the ring for progress of unknown length without claiming a percentage", () => {
+  it("shows the working mark for progress of unknown length without claiming a percentage", () => {
     renderList({ sessions: [{ ...live, programProgress: { state: "indeterminate" as const } }] });
 
-    const ring = screen.getByRole("button", { name: "bastion" }).querySelector("[data-program-progress]");
-    expect(ring).toHaveAttribute("data-program-progress", "indeterminate");
-    expect(ring).toHaveClass("animate-spin");
+    const mark = screen.getByRole("button", { name: "bastion" }).querySelector("[data-program-progress]");
+    expect(mark).toHaveAttribute("data-program-progress", "indeterminate");
+    expect(mark).toHaveClass("sshc-working-mark");
     expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("connected · Program progress");
   });
 
