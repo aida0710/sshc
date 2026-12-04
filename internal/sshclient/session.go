@@ -11,7 +11,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"sshc/internal/claudecode"
 	"sshc/internal/connectionlog"
+	sshcSFTP "sshc/internal/sftp"
 	"sshc/internal/terminal"
 )
 
@@ -60,6 +62,12 @@ type Session struct {
 
 	// forwarded は、この接続上の転送。セッション終了時にまとめて閉じる。
 	forwarded forwards
+	// claudeCode は、対話のシェルが前面で動かしている、接続先の Claude Code を探す。
+	claudeCode *claudecode.RemoteFinder
+	// sftp は、接続先のファイルを読む SFTP のチャンネルである。sftpMutex は、それを開くあいだも持つので、接続先との
+	// 往復のあいだ mutex を持たないように分ける。
+	sftpMutex sync.Mutex
+	sftp      *sshcSFTP.Client
 	// trace は、この接続の接続ログである。ターミナルへ出す先も、進捗を置く先も
 	// このセッションなので、接続処理はここから受け取る。
 	trace *tracer
@@ -80,10 +88,12 @@ func newSession(size terminal.Size, cancel context.CancelFunc) *Session {
 	reader, writer := io.Pipe()
 	input := NewInputBuffer()
 	input.enablePromptGate()
-	return &Session{
+	session := &Session{
 		input: input, reader: reader, writer: writer,
 		size: size, cancel: cancel, done: make(chan struct{}), ready: make(chan struct{}),
 	}
+	session.claudeCode = claudecode.NewRemoteFinder(claudeCodeHost{session: session})
+	return session
 }
 
 // ResumedTmuxSession は、動いていた tmux のセッションに戻ったかを報告する。

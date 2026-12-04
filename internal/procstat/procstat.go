@@ -7,7 +7,7 @@ import "strings"
 // 欄の番号は proc(5) の番号（1 から数える）である。
 const (
 	ProcessGroup = 5
-	// TerminalForegroundGroup は、プロセスの制御端末の、前面のプロセスグループ（tpgid）である。
+	// TerminalForegroundGroup は、プロセスが属する PTY の、前面のプロセスグループ（tpgid）である。
 	TerminalForegroundGroup = 8
 	// StartTime は、マシンが起動してから、プロセスが始まるまでの長さ（clock tick）である。
 	StartTime = 22

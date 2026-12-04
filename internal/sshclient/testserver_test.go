@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	pkgsftp "github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -66,6 +67,8 @@ type testServer struct {
 	keepAlives int
 	// disconnected は、届いた要求を読み終えて終わった接続の数である。
 	disconnected int
+	// sftpOpened は、開いた SFTP の subsystem の数である。
+	sftpOpened int
 }
 
 type serverOptions struct {
@@ -117,6 +120,8 @@ type serverOptions struct {
 	OnGlobalRequest func(ssh.Conn, *ssh.Request) bool
 	// Banner は、認証の前にサーバーが送る文言である。
 	Banner string
+	// ServeSFTP は、SFTP の subsystem を、このマシンのファイルで答える。
+	ServeSFTP bool
 	// ECDSAHostKey は、ed25519 に加えて ECDSA のホスト鍵も持たせる。普通の
 	// Ubuntu が三種類持っているのと同じ状況であり、どれを名乗るかを決めるのは
 	// クライアントの優先順である。
@@ -456,10 +461,35 @@ func (s *testServer) session(connection ssh.Conn, channel ssh.Channel, requests 
 				}
 			}
 			go s.run(channel, true)
+		case "subsystem":
+			if !s.options.ServeSFTP || string(request.Payload[4:]) != "sftp" {
+				s.reply(request, false)
+				continue
+			}
+			s.mutex.Lock()
+			s.sftpOpened++
+			s.mutex.Unlock()
+			s.reply(request, true)
+			go serveSFTP(channel)
 		default:
 			s.reply(request, false)
 		}
 	}
+}
+
+func serveSFTP(channel ssh.Channel) {
+	server, err := pkgsftp.NewServer(channel)
+	if err == nil {
+		_ = server.Serve()
+	}
+	_ = channel.Close()
+}
+
+// SFTPOpened は、開いた SFTP の subsystem の数である。
+func (s *testServer) SFTPOpened() int {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.sftpOpened
 }
 
 // openAgent は、借りた agent へリモート側から接続する。
@@ -487,6 +517,9 @@ func (s *testServer) run(channel ssh.Channel, command bool) {
 }
 
 func answerExec(channel ssh.Channel, stdout string, status uint32) {
+	// 本物のシェルのように、標準入力を終わりまで読んでから答える。読まずに閉じると、まだ書いている標準入力の
+	// 送り先が無くなる。
+	_, _ = io.Copy(io.Discard, channel)
 	_, _ = io.WriteString(channel, stdout)
 	exit := struct{ Status uint32 }{Status: status}
 	_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(&exit))

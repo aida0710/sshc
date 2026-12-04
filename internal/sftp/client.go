@@ -61,6 +61,9 @@ func (c *Client) ReadDir(ctx context.Context, path string) ([]fs.FileInfo, error
 
 func (c *Client) Lstat(path string) (fs.FileInfo, error) { return c.client.Lstat(path) }
 
+// Stat は、シンボリックリンクをたどった先の情報を返す。
+func (c *Client) Stat(path string) (fs.FileInfo, error) { return c.client.Stat(path) }
+
 func (c *Client) ReadLink(path string) (string, error) { return c.client.ReadLink(path) }
 
 func (c *Client) Open(path string) (io.ReadCloser, error) { return c.client.Open(path) }
