@@ -43,10 +43,15 @@ type fakeRemoteEngine struct {
 	stalled atomic.Bool
 	// sessionStalled が立つと、/cli/session に答えない（身元は示すのに止まったエンジン）。
 	sessionStalled atomic.Bool
-	mutex          sync.Mutex
-	cookie         string
-	csrf           string
-	seen           []string
+	// vaultMissing が立つと、状態の問い合わせ（/cli/status）に、Vault がまだ無いと答える。
+	vaultMissing atomic.Bool
+	// statusBroken が立つと、状態の問い合わせに 500 で答える。statusStalled が立つと、答えない。
+	statusBroken  atomic.Bool
+	statusStalled atomic.Bool
+	mutex         sync.Mutex
+	cookie        string
+	csrf          string
+	seen          []string
 }
 
 func newFakeRemoteEngine(t *testing.T) *fakeRemoteEngine {
@@ -116,7 +121,16 @@ func (f *fakeRemoteEngine) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(Status{Version: "v9", Vault: true, Unlocked: true, Sessions: 3})
+		if f.statusStalled.Load() {
+			<-r.Context().Done()
+			return
+		}
+		if f.statusBroken.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		hasVault := !f.vaultMissing.Load()
+		_ = json.NewEncoder(w).Encode(Status{Version: "v9", Vault: hasVault, Unlocked: hasVault, Sessions: 3})
 	case "/api/v1/terminal/sessions":
 		if !f.authorized(w, r) {
 			return
@@ -253,6 +267,19 @@ func writeUntypedPage(w http.ResponseWriter, status int) {
 	w.Header()["Content-Type"] = nil
 	w.WriteHeader(status)
 	fmt.Fprint(w, "<!doctype html><script>steal()</script>")
+}
+
+// asked は、接続先のエンジンが path への要求を受けた回数である。
+func (f *fakeRemoteEngine) asked(path string) int {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	count := 0
+	for _, seen := range f.seen {
+		if strings.HasSuffix(seen, " "+path) {
+			count++
+		}
+	}
+	return count
 }
 
 // authorized は、接続先のエンジンの API の規則（Origin、cookie、CSRF）を確かめる。

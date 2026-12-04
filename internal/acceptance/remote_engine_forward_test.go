@@ -167,6 +167,18 @@ func TestFilesOfTheRemoteMachineAreStreamedThroughTheForward(t *testing.T) {
 	})
 }
 
+// 本物の接続先のエンジンは、Vault がまだ無いときも、ロックしているときと同じ vault_locked で断る。このマシンの
+// エンジンは状態を尋ねて、画面が Vault を作る案内を出せる語にする。
+func TestARemoteEngineWithNoVaultYetIsToldApartFromALockedOne(t *testing.T) {
+	t.Parallel()
+	remote := newFixtureWithoutVault(t)
+	manager := forwardingTo(t, remote)
+	status, body := forwarded(t, manager, http.MethodGet, "/api/v1/terminal/sessions", "", nil)
+	if status != http.StatusBadGateway || !strings.Contains(body, `"code":"remote_engine_vault_missing"`) {
+		t.Fatalf("the session list of an engine with no vault = %d %s", status, body)
+	}
+}
+
 // 取り次ぎの相手を代役ではなく本物のサーバーにして、画面が頼る答えを確かめる: 確認のトークンで守られた操作、
 // Vault のロック、マスターパスワードの間違い。
 func TestForwardedOperationsAreAnsweredByTheRemoteEnginesOwnHandlers(t *testing.T) {

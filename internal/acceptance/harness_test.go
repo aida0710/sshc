@@ -237,8 +237,19 @@ type fixture struct {
 }
 
 // newFixture は隔離された ~/.ssh を書き出し、それに対して
-// production server を起動し、bootstrap token を session と引き換える。
+// production server を起動し、bootstrap token を session と引き換え、Vault を作る。
 func newFixture(t testing.TB) *fixture {
+	t.Helper()
+	f := newFixtureWithoutVault(t)
+	// 今やすべての route が master password の背後にあるため、それを設定することは
+	// パスワードに関するテストの一部ではなく、アプリケーション起動の一部である。
+	f.unlockApplication()
+	return f
+}
+
+// newFixtureWithoutVault は、Vault をまだ作っていない newFixture である。初回起動の直後と同じく、
+// ロックの解除の前に使える route のほかは vault_locked で断る。
+func newFixtureWithoutVault(t testing.TB) *fixture {
 	t.Helper()
 	home := t.TempDir()
 	root := filepath.Join(home, ".ssh")
@@ -312,9 +323,6 @@ func newFixture(t testing.TB) *fixture {
 		},
 	}
 	f.bootstrapSession(bootstrap)
-	// 今やすべての route が master password の背後にあるため、それを設定することは
-	// パスワードに関するテストの一部ではなく、アプリケーション起動の一部である。
-	f.unlockApplication()
 	return f
 }
 

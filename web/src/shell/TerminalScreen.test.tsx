@@ -75,7 +75,7 @@ function Screen({ api, targets, connectedEngines = new Set() }: { api: TerminalS
       onOpenRemotePath={vi.fn()}
       onOpenSnippet={vi.fn()}
       onOSC52Change={vi.fn(async () => undefined)}
-      onOpenVault={vi.fn()}
+      onOpenVault={openVault}
       onOpenThisMachineUpdate={openThisMachineUpdate}
     />
   );
@@ -83,6 +83,8 @@ function Screen({ api, targets, connectedEngines = new Set() }: { api: TerminalS
 
 // openThisMachineUpdate は、パネルが「このマシンの更新」を開くよう頼んだことを数える。
 const openThisMachineUpdate = vi.fn();
+// openVault は、パネルが選んでいるエンジンの Vault の画面を開くよう頼んだことを数える。
+const openVault = vi.fn();
 
 // incompatible は、互換の番号が違うと断られたこと。remote と thisMachine は、それぞれの番号。
 function incompatible(remoteVersion: string, compatibility: { thisMachine: number; remote: number }) {
@@ -116,6 +118,7 @@ function buttonNames(panel: HTMLElement): string[] {
 beforeEach(() => {
   vi.mocked(readRunTargetCompatibility).mockResolvedValue({ current: 5 });
   openThisMachineUpdate.mockClear();
+  openVault.mockClear();
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -202,6 +205,19 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     expect(api.unlockVault).toHaveBeenCalledWith("r100", "secret");
     expect(targets.vaultUnlock.unlocked).toHaveBeenCalled();
     expect(targets.vaultUnlock.ask).not.toHaveBeenCalled();
+  });
+
+  it("says the engine has no Vault yet and opens its Vault page instead of asking for a password", async () => {
+    const user = userEvent.setup();
+    const api = enginesApi();
+    const { panel } = await renderRefused(refusal("remote_engine_vault_missing"), runTargets("r100", api));
+    expect(panel).toHaveAccessibleName("r100 has no vault");
+    expect(within(panel).getByText("To use the terminals of the engine on r100, create its vault first in Vault.")).toBeInTheDocument();
+    expect(within(panel).queryByLabelText("Vault password for r100")).not.toBeInTheDocument();
+    expect(buttonNames(panel)).toEqual(["Open Vault", "Switch back to localhost", "Details", "Engine information…"]);
+    await user.click(within(panel).getByRole("button", { name: "Open Vault" }));
+    expect(openVault).toHaveBeenCalledOnce();
+    expect(api.status).not.toHaveBeenCalled();
   });
 
   it("says in the panel when the Vault password is wrong", async () => {
@@ -293,7 +309,7 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       onOpenRemotePath={vi.fn()}
       onOpenSnippet={vi.fn()}
       onOSC52Change={vi.fn(async () => undefined)}
-      onOpenVault={vi.fn()}
+      onOpenVault={openVault}
       onOpenThisMachineUpdate={openThisMachineUpdate}
     />
   );

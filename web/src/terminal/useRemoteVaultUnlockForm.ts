@@ -11,10 +11,6 @@ export type RemoteVaultUnlockForm = {
   busy: boolean;
   // error says why the password was not accepted; empty when it was not tried.
   error: string;
-  // vaultMissing is null until the engine says whether it has a Vault. An
-  // engine with no Vault yet is refused the same way as a locked one; that
-  // Vault is created in the engine's own screen.
-  vaultMissing: boolean | null;
   unlock: (event: FormEvent) => Promise<void>;
 };
 
@@ -41,8 +37,6 @@ export function useRemoteVaultUnlockForm({
   useEffect(() => {
     if (unlockedElsewhere) onUnlocked();
   }, [unlockedElsewhere, onUnlocked]);
-  // A status that could not be read still asks for the password; unlocking says what is wrong.
-  const vaultMissing = status.state === "loading" ? null : status.state === "loaded" && !status.value.vault;
 
   async function unlock(event: FormEvent) {
     event.preventDefault();
@@ -56,5 +50,5 @@ export function useRemoteVaultUnlockForm({
     });
   }
 
-  return { password, setPassword, busy: operation.busy, error: operation.error, vaultMissing, unlock };
+  return { password, setPassword, busy: operation.busy, error: operation.error, unlock };
 }

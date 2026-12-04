@@ -135,7 +135,7 @@ func (m *Manager) forwardFileOnce(w http.ResponseWriter, r *http.Request, engine
 		engine.forget(session)
 		return true, nil
 	}
-	if code := remoteRefusal(response); code != "" {
+	if code := m.refusalOf(r.Context(), engine, response); code != "" {
 		return false, &RemoteRefusalError{Status: http.StatusBadGateway, Code: code}
 	}
 	defer func() { _ = response.Body.Close() }()

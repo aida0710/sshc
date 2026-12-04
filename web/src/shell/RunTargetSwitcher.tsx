@@ -36,7 +36,6 @@ export function RunTargetSwitcher({
   hosts,
   onShowTerminal,
   onOpenConnectionSettings,
-  onOpenVault,
 }: {
   targets: RunTargetsState;
   link: RunTargetLink;
@@ -47,8 +46,6 @@ export function RunTargetSwitcher({
   onShowTerminal: () => void;
   // onOpenConnectionSettings は、その sshc エンジンの接続先（このマシンの Connections）の設定を開く。色はそこで変える。
   onOpenConnectionSettings: (identity: HostIdentity) => void;
-  // onOpenVault は、選んでいる sshc エンジンの Vault の画面を開く（Vault が無いときに作る）。
-  onOpenVault: () => void;
 }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
@@ -249,10 +246,6 @@ export function RunTargetSwitcher({
           alias={targets.vaultUnlock.unlockFor}
           api={targets.api}
           onUnlocked={targets.vaultUnlock.unlocked}
-          onOpenVault={() => {
-            targets.vaultUnlock.close();
-            onOpenVault();
-          }}
           onClose={targets.vaultUnlock.close}
         />
       )}

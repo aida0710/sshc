@@ -13,31 +13,17 @@ export function RunTargetVaultUnlock({
   alias,
   api,
   onUnlocked,
-  onOpenVault,
   children,
 }: {
   alias: string;
   api: RemoteEnginesApi;
   onUnlocked: () => void;
-  // onOpenVault は、選んでいるエンジンの Vault の画面を開く。Vault が無いときは、そこで作る。
-  onOpenVault: () => void;
   // children are the panel's other actions, shown under the form.
   children: ReactNode;
 }) {
   const t = useTranslate();
   const form = useRemoteVaultUnlockForm({ alias, api, translate: t, onUnlocked });
 
-  if (form.vaultMissing === true) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="break-words text-sm text-ink-muted">{t("runTarget.vaultMissingBody", { alias })}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button kind="primary" onClick={onOpenVault}>{t("runTarget.openVault")}</Button>
-          {children}
-        </div>
-      </div>
-    );
-  }
   return (
     <form onSubmit={(event) => void form.unlock(event)} className="flex flex-col gap-3">
       <PasswordField label={t("runTarget.unlockPassword", { alias })} value={form.password} onChange={form.setPassword} error={form.error} disabled={form.busy} />
