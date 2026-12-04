@@ -26,7 +26,7 @@ var sessionIdentifier = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-
 const maximumSessionRecordBytes = 64 << 10
 
 // TranscriptPath は、番号 processID の Claude Code がいま書いている会話の記録の場所を返す。
-// configDirectory は Claude Code の設定のフォルダ（~/.claude）である。
+// configDirectory は、そのプロセスの Claude Code の設定のフォルダ（ProcessConfigDirectory）である。
 //
 // Claude Code は、動いているあいだ sessions/<プロセスの番号>.json に会話の番号を書き、会話を
 // projects/<作業フォルダから作った名前>/<会話の番号>.jsonl に追記する。フォルダの名前の作り方には頼らず、

@@ -42,8 +42,6 @@ type TerminalHandlers struct {
 	// 外部の ssh は起動しない。プロセス内で SSH 接続を行うため、確保する
 	// PTY も無い。nil なら SSH のセッションは開けない。
 	Connect terminalopen.Connector
-	// ClaudeCodeDirectory は、Claude Code の設定のフォルダを返す。nil なら、このユーザーのものを使う。
-	ClaudeCodeDirectory func() (string, error)
 	// AttachedImageDirectory は、チャットから送る画像を置くフォルダを返す。nil なら、このユーザーのものを使う。
 	AttachedImageDirectory func() (string, error)
 	// Shell はローカルシェルの絶対パスを解決する。
