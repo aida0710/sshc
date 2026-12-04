@@ -61,6 +61,10 @@ describe("チャットの見た目", () => {
     });
   });
 
+  it("小さいフォントサイズを選んでも、コードは 11px より小さくならない", () => {
+    expect(conversationLookVariables({ look: look({ fontSize: 10 }), mobile: true, terminalFont: "" })).toMatchObject({ "--conversation-small-text-size": "11px" });
+  });
+
   it("スマホの入力欄は、選んだ大きさが 16px より小さくても 16px にする", () => {
     expect(conversationLookVariables({ look: look({ fontSize: 12 }), mobile: true, terminalFont: "" })).toMatchObject({ "--conversation-composer-text-size": "16px" });
     expect(conversationLookVariables({ look: look({ fontSize: 12 }), mobile: false, terminalFont: "" })).toMatchObject({ "--conversation-composer-text-size": "12px" });
