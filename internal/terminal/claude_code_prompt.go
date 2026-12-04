@@ -18,17 +18,19 @@ type claudeCodePromptShape struct {
 	footer *regexp.Regexp
 }
 
-// claudeCodePromptShapes は、エンジンが読める問いである。Claude Code 2.1.318 の描き方による。もとにした画面は
-// testdata/claude_code_prompts にある。あとの版が言い回しを変えた問いは読めなくなるので、誤って報告される
-// のではなく、気づかれないままになる。そのときは、画面をそこに足し、言葉をここに足す。チャットから問いに答える
-// 画面（web/src/conversation/claudeCodeQuestionScreen.ts）も、問いの印を同じ画面で確かめている。
+// claudeCodePromptShapes は、エンジンが読める問いである。Claude Code 2.1.318 の描き方による（いくつもの問いの
+// 最後のタブは 2.1.336 の描き方による）。もとにした画面は testdata/claude_code_prompts にある。あとの版が言い回しを
+// 変えた問いは読めなくなるので、誤って報告されるのではなく、気づかれないままになる。そのときは、画面をそこに足し、
+// 言葉をここに足す。チャットから問いに答える画面（web/src/conversation/claudeCodeQuestionScreen.ts）も、問いの印を
+// 同じ画面で確かめている。
 var claudeCodePromptShapes = []claudeCodePromptShape{
 	// AskUserQuestion。問いと選択肢は、モデルがどの言語でも書くので、これを最初に置く。Claude Code のものは
 	// フッターだけである。"to navigate" が無いと、ユーザーが開いた /theme のような Claude Code 自身のメニューも
 	// 読んでしまう。
 	{kind: ProgramStatusQuestion, footer: regexp.MustCompile(`^Enter to select .*to navigate .*Esc to cancel$`)},
-	// AskUserQuestion がいくつも尋ねるときの、最後のタブ。
-	{kind: ProgramStatusQuestion, above: "Ready to submit your answers?"},
+	// AskUserQuestion がいくつも尋ねるときの、答えを確かめる最後のタブ。タブの見出しで見る。2.1.336 は、選択肢の
+	// すぐ上に問いかけの行を描かない。
+	{kind: ProgramStatusQuestion, above: "Review your answers"},
 	// Bash、Write、Edit、WebFetch。"Do you want to proceed?"、"Do you want to create hello.txt?"。
 	{kind: ProgramStatusPermission, above: "Do you want"},
 	// ExitPlanMode。計画があるときと、無いとき。

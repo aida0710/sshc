@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { isClaudeCodeQuestionShown } from "./claudeCodeQuestionScreen";
 
-// 画面は、sshc エンジンが Claude Code の問いを読む検査と同じもの（Claude Code 2.1.318 で撮った画面）を使う。
+// 画面は、sshc エンジンが Claude Code の問いを読む検査と同じもの（internal/terminal/claude_code_prompt_test.go の
+// claudeCodePromptScreens）を使う。
 const promptScreens = join(dirname(fileURLToPath(import.meta.url)), "../../../internal/terminal/testdata/claude_code_prompts");
 
 function screensIn(folder: string, names: RegExp = /./u): [string, string][] {

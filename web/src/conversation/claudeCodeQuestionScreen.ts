@@ -4,8 +4,8 @@
 // questionFooter は、問い（AskUserQuestion）の選択肢の下のフッターである。"to navigate" が無いと、Claude Code
 // 自身のメニュー（/theme など）にも合う。
 const questionFooter = /Enter to select .*to navigate .*Esc to cancel/u;
-// answersReview は、いくつもの問いの最後の、答えを確かめるタブにある言葉である。
-const answersReview = "Ready to submit your answers?";
+// answersReview は、いくつもの問いの最後の、答えを確かめるタブの見出しである。
+const answersReview = "Review your answers";
 
 // isClaudeCodeQuestionShown は、ターミナルの画面（1画面ぶんの文字）に、Claude Code の問いが出ているかを返す。
 // 狭いペインではフッターが折り返すので、行をつないで見る。
