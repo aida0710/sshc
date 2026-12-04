@@ -133,6 +133,29 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await capture(page, "pc-conversation-working");
 });
 
+test("while Claude Code works, its marks and the light on the working row move by transform and opacity alone", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=working");
+  await page.getByRole("button", { name: /^Switch view/ }).click();
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" })).toContainText("並び順を決めている場所を確認します。");
+
+  // 作業中の印と光は、プログラムが動いているあいだ出し続ける。transform と opacity だけの動きは合成で進むが、
+  // ほかのプロパティ（角丸、線の位置など）を動かすと、そのあいだずっとメインスレッドで描き直すことになる。
+  const moving = () => page.evaluate(() => {
+    const timingNames = new Set(["offset", "computedOffset", "easing", "composite"]);
+    const lasting = document.getAnimations()
+      .map((animation) => animation.effect)
+      .filter((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect)
+      .filter((effect) => effect.getComputedTiming().iterations === Infinity)
+      .filter((effect) => effect.target?.closest(".sshc-working-mark, .sshc-edge-glow, .sshc-progress-light") != null);
+    const names = lasting.flatMap((effect) => effect.getKeyframes().flatMap((keyframe) => Object.keys(keyframe)));
+    return [...new Set(names.filter((name) => !timingNames.has(name)))].sort();
+  });
+  // 一覧の印と、「作業中」の表示の印と光が動いている。
+  await expect.poll(moving).toEqual(["transform"]);
+});
+
 test("a permission question is answered from the chat, and nothing else is sent while it waits", async ({ page, installation }) => {
   await answerConversation(page, [pushCall]);
   await openApplication(page, installation);

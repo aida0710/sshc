@@ -6,8 +6,9 @@ import { useLayoutEffect, useRef } from "react";
 export function useSharedTurn<Mark extends Element>() {
   const mark = useRef<Mark>(null);
   useLayoutEffect(() => {
-    // 動きを減らす設定ではアニメーションが無く、何もしない。jsdom は getAnimations を持たない。
-    for (const animation of mark.current?.getAnimations?.() ?? []) animation.startTime = 0;
+    // 動きを減らす設定ではアニメーションが無く、何もしない。jsdom は getAnimations を持たない。印の形を作る
+    // 擬似要素（WorkingMark の ::before・::after）の動きも、同じ始まりにそろえる。
+    for (const animation of mark.current?.getAnimations?.({ subtree: true }) ?? []) animation.startTime = 0;
   }, []);
   return mark;
 }

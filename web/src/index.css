@@ -382,18 +382,61 @@
 }
 
 /* 作業中や読み込み中の印（ui/WorkingMark.tsx）。回りながら、丸、角の丸い四角、葉の形へと変わり、3秒で元に戻る。
-   にじみは印の色から作る。動きを減らす設定では、丸のまま止まる。 */
+   形は、丸（本体）に、角の丸い四角（::before）と葉の形（::after）を重ね、この2枚を丸の内側に隠れる大きさから
+   広げて、角を出し入れして変える。動かすのは transform だけにする。プログラムが作業しているあいだ出し続ける印
+   なので、border-radius を動かすと、そのあいだずっとメインスレッドで描き直すことになる。にじみは印の色から作る。
+   動きを減らす設定では、丸のまま止まる。 */
 .sshc-working-mark {
+  position: relative;
   border-radius: 50%;
   box-shadow: 0 0 4px 0 color-mix(in srgb, currentColor 45%, transparent);
-  animation: sshc-working-mark 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+  animation: sshc-working-mark-turn 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
 }
-@keyframes sshc-working-mark {
-  0% { border-radius: 50%; transform: rotate(0deg) scale(0.86); }
-  22% { border-radius: 30%; transform: rotate(120deg) scale(1); }
-  50% { border-radius: 50% 16% 50% 16%; transform: rotate(270deg) scale(1.08); }
-  78% { border-radius: 16% 50% 16% 50%; transform: rotate(420deg) scale(1); }
-  100% { border-radius: 50%; transform: rotate(540deg) scale(0.86); }
+.sshc-working-mark::before,
+.sshc-working-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+}
+/* 丸の内側に隠れる大きさで止めておく。動きを減らす設定では、この大きさのまま丸だけが見える。 */
+.sshc-working-mark::before {
+  border-radius: 30%;
+  transform: scale(0.85);
+  animation: sshc-working-mark-square 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+.sshc-working-mark::after {
+  border-radius: 50% 16% 50% 16%;
+  transform: scale(0.76);
+  animation: sshc-working-mark-leaf 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+@keyframes sshc-working-mark-turn {
+  0% { transform: rotate(0deg) scale(0.86); }
+  22% { transform: rotate(120deg) scale(1); }
+  50% { transform: rotate(270deg) scale(1.08); }
+  78% { transform: rotate(420deg) scale(1); }
+  100% { transform: rotate(540deg) scale(0.86); }
+}
+/* 2枚の大きさは、角丸を 50%（丸）から 30%（22% の所）、16%（葉の形のとがった角）へ変えたときに、角が対角の
+   向きへ出る量に合わせてある。四角は 0.857 倍、葉の形は 0.78 倍で、角が丸の縁にちょうど届く。
+   50% から 78% は、葉の形がとがる角を入れ替える。真ん中（61.9% の所）で4つの角がそろい、葉の形は四角の内側に
+   隠れるので、そこで葉の形の向きを 90 度変える。この区切りの前後の進み方は、区切らないときの進み方
+   （cubic-bezier(0.5, 0, 0.3, 1)）を、真ん中で2つに分けたものである。 */
+@keyframes sshc-working-mark-square {
+  0% { transform: scale(0.857); }
+  22% { transform: scale(1); }
+  50% { transform: scale(0.857); animation-timing-function: cubic-bezier(0.588, 0, 0.765, 0.5); }
+  61.9% { transform: scale(0.978); animation-timing-function: cubic-bezier(0.174, 0.5, 0.391, 1); }
+  78%, 100% { transform: scale(0.857); }
+}
+@keyframes sshc-working-mark-leaf {
+  0% { transform: rotate(0deg) scale(0.78); }
+  22% { transform: rotate(0deg) scale(0.909); }
+  50% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(0.588, 0, 0.765, 0.5); }
+  61.9% { transform: rotate(0deg) scale(0.89); animation-timing-function: linear; }
+  61.91% { transform: rotate(90deg) scale(0.89); animation-timing-function: cubic-bezier(0.174, 0.5, 0.391, 1); }
+  78% { transform: rotate(90deg) scale(1); }
+  100% { transform: rotate(90deg) scale(0.78); }
 }
 
 /* 進み具合がどこまでか分からないあいだ、ターミナルのヘッダーの下を流れる光（TerminalProgressBar）。
@@ -434,9 +477,14 @@
   filter: blur(3px);
   opacity: 0.45;
 }
-/* 置いているあいだ、4秒で1周する。 */
-.sshc-edge-glow[data-play="travel"] .sshc-edge-glow-light {
-  animation: sshc-edge-glow-travel 4s linear infinite;
+/* 回り続ける光の粒（ui/TravellingEdgeLight.tsx）。粒は中心を箱の左上に置き、縁の上を transform で動かす。 */
+.sshc-edge-glow-sprites {
+  position: absolute;
+  inset: 0;
+  color: var(--ui-accent);
+}
+.sshc-edge-glow-sprites > i {
+  position: absolute;
 }
 /* 1周だけ光って消える。縁の全体の色づきも一緒に出して消す。 */
 .sshc-edge-glow[data-play="once"] rect {
