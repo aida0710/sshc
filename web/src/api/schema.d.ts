@@ -3891,8 +3891,6 @@ export interface components {
             earlier: boolean;
             cursor?: string;
             queued: string[];
-            model?: string;
-            effort?: string;
             entries: components["schemas"]["TerminalConversationEntry"][];
         };
         TerminalConversationEntry: {

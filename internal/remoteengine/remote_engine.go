@@ -40,7 +40,8 @@ var (
 // 8 は、会話の答えの道具の呼び出しの question を questions（問いの並び）に替え、model・effort を
 // 足し、チャットから送る画像を受け取る操作（/terminal/sessions/{id}/conversation/images の POST）を足した番号である。
 // 9 は、設定のプリセットのターミナルに、チャットの見た目の項目（conversationFontSize、conversationWidth、
-// conversationFont、conversationSpacing）を足した番号である。8 までの相手は、この項目のある設定を断る。
+// conversationFont、conversationSpacing）を足し、会話の答えから model・effort を除いた番号である。8 までの相手は、
+// この項目のある設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //

@@ -12,7 +12,7 @@ const checks = { text: "どの検査を流しますか？", options: ["単体", 
 const call = (name: string, more: Partial<ConversationToolCall> = {}): ConversationToolCall => ({ name, summary: "", detail: "", detailKind: "plain", output: "", state: "finished", ...more });
 
 function conversationOf(entries: ConversationEntry[], more: Partial<ConversationHistory> = {}): ConversationHistory {
-  return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], model: undefined, effort: undefined, ...more };
+  return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], ...more };
 }
 
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
@@ -167,12 +167,6 @@ describe("ConversationPanel", () => {
     ]), { programStatus: { state: "blocked", kind: "question", version: 1 }, given: actions({ answeringQuestions: true }) });
     expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
-  });
-
-  it("モデルとeffortは、会話の答えに入っていても出さない", () => {
-    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "直しました" }], { model: "claude-opus-5-5", effort: "high" }));
-    expect(screen.getByText("直しました")).toBeVisible();
-    expect(screen.queryByText(/opus|high/i)).not.toBeInTheDocument();
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {

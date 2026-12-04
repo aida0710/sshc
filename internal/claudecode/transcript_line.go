@@ -23,8 +23,6 @@ const (
 	maximumQueuedPrompts = 32
 	// maximumQueuedPromptBytes は、順番待ちの発言1つとして返す大きさの上限である。画面は始めの部分を出す。
 	maximumQueuedPromptBytes = 4 << 10
-	// maximumSettingNameBytes は、モデルやモードの名前として読む長さの上限である。実物は30バイトほど。
-	maximumSettingNameBytes = 96
 	// maximumEntryIDBytes は、項目の番号として使う長さの上限である。Claude Code の番号は40バイトほど。
 	maximumEntryIDBytes = 100
 	// maximumToolNameRunes は、道具の名前の長さの上限である。MCP の道具は、サーバーの名前が付いて長くなる。
@@ -41,10 +39,7 @@ type transcriptLine struct {
 	// Operation と Content は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。
 	Operation string `json:"operation"`
 	Content   string `json:"content"`
-	// Effort は、Claude の発言の行が持つ。
-	Effort  string `json:"effort"`
-	Message struct {
-		Model   string          `json:"model"`
+	Message   struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 	// Attachment は、type が attachment の行の中身である。Claude Code が作業している途中で受け取ったユーザーの
@@ -99,8 +94,6 @@ type conversationBuilder struct {
 	offset int64
 	// queue は、順番を待っている発言である。Claude Code が差し込んだ知らせも、出し入れを数えるために持つ。
 	queue []string
-	// model と effort は、最後に読んだ Claude の発言の行が言ったものである。
-	model, effort string
 }
 
 func newConversationBuilder() *conversationBuilder {
@@ -129,7 +122,6 @@ func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	}
 	switch line.Type {
 	case "assistant":
-		b.noteModel(line)
 		b.addAssistantLine(line)
 	case "queue-operation":
 		b.changeQueue(line.Operation, line.Content)
@@ -308,23 +300,4 @@ func bounded(text string, limit int) string {
 		cut--
 	}
 	return text[:cut] + "\n…"
-}
-
-// noteModel は、Claude の発言の行から、その発言に使ったモデルと effort を覚える。Claude Code が API を呼ばずに
-// 自分で書いた発言（エラーの知らせ）は、モデルを "<synthetic>" と言うので使わない。
-func (b *conversationBuilder) noteModel(line transcriptLine) {
-	if model := settingName(line.Message.Model); model != "" && !strings.HasPrefix(model, "<") {
-		b.model = model
-	}
-	if effort := settingName(line.Effort); effort != "" {
-		b.effort = effort
-	}
-}
-
-// settingName は、設定の名前として画面に出せる長さのものだけを返す。
-func settingName(name string) string {
-	if len(name) > maximumSettingNameBytes {
-		return ""
-	}
-	return name
 }

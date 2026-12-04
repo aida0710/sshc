@@ -12,9 +12,6 @@ export type ConversationHistory = {
   // revision は、最後に受け取った記録の終わりの部分のものである。
   revision: string;
   queued: string[];
-  // model と effort は、記録の最後の Claude の発言に使った、モデルと effort である。まだ分からなければ undefined。
-  model: string | undefined;
-  effort: string | undefined;
 };
 
 // maximumHeldEntries は、画面が持つ項目の数の上限である。長い作業では項目が増え続け、項目は結果の文字も
@@ -27,12 +24,10 @@ const maximumHeldEntries = 1500;
 export function withNewestPart(held: ConversationHistory | null, newest: Conversation): ConversationHistory {
   const first = newest.entries[0];
   const overlap = held === null || first === undefined ? -1 : held.entries.findIndex((entry) => entry.id === first.id);
-  // 記録の終わりの部分に Claude の発言が無いときは、前に読んだモデルと effort を持ち続ける。
-  const settings = { model: newest.model ?? held?.model, effort: newest.effort ?? held?.effort };
   if (held === null || overlap < 0) {
-    return { entries: newest.entries, earlier: newest.earlier, cursor: newest.cursor, revision: newest.revision, queued: newest.queued, ...settings };
+    return { entries: newest.entries, earlier: newest.earlier, cursor: newest.cursor, revision: newest.revision, queued: newest.queued };
   }
-  return bounded({ ...held, entries: [...held.entries.slice(0, overlap), ...newest.entries], revision: newest.revision, queued: newest.queued, ...settings });
+  return bounded({ ...held, entries: [...held.entries.slice(0, overlap), ...newest.entries], revision: newest.revision, queued: newest.queued });
 }
 
 // withEarlierPart は、持っている会話 held の前に、それより前の部分 earlier をつなぐ。

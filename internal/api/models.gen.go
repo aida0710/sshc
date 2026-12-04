@@ -2332,9 +2332,7 @@ type TerminalControlResponseState string
 type TerminalConversation struct {
 	Cursor    *string                     `json:"cursor,omitempty"`
 	Earlier   bool                        `json:"earlier"`
-	Effort    *string                     `json:"effort,omitempty"`
 	Entries   []TerminalConversationEntry `json:"entries"`
-	Model     *string                     `json:"model,omitempty"`
 	Queued    []string                    `json:"queued"`
 	Revision  string                      `json:"revision"`
 	Unchanged bool                        `json:"unchanged"`
