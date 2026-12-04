@@ -76,6 +76,18 @@ func TestGeminiCLIStatusEndsWhenItIsReadyOrLeaves(t *testing.T) {
 	testwait.Until(t, func() bool { return programStatusOf(session) == "" })
 }
 
+func TestAGeminiCLIWaitIsHeardWithTheTitleThatSaysIt(t *testing.T) {
+	_, process, log := openWatchedShell(t)
+	process.feed(geminiCLITitle("✦  Working… (sshc)"))
+	process.feed(geminiCLITitle("✋  Action Required (sshc)"))
+
+	// 通知は、待っていると言ったタイトルを名前にする。その前の「Working…」ではない。
+	changes := log.waitForCount(t, 1)
+	if changes[0].SessionTitle != "✋  Action Required (sshc)" || changes[0].Status == nil {
+		t.Fatalf("change = %+v, want the wait named by its own title", changes[0])
+	}
+}
+
 func TestAShellPromptEndsWhatGeminiCLIWasDoing(t *testing.T) {
 	session, process := openShellWithOutput(t)
 	process.feed(geminiCLITitle("✋  Action Required (sshc)"))

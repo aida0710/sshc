@@ -67,8 +67,9 @@ func (s *Session) acceptTitle(generation uint64, title string) {
 	if directory, ok := workingDirectoryFromTitle(title); ok {
 		s.noteWorkingDirectoryLocked(directory)
 	}
-	s.noteGeminiCLITitleLocked(title)
 	s.recomputeTitleLocked()
+	// 名前を決めたあとに呼ぶ。待ち始めた知らせは、セッションの名前を付けて出る。
+	s.noteGeminiCLITitleLocked(title)
 }
 
 // acceptNotification は、OSC 9/99/777 の通知を記録する。クライアントは、問い合わせのたびに
