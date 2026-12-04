@@ -87,7 +87,9 @@ export function MenuPanel({
   });
 
   return (
-    <PageBoard labelledBy="menu-heading" className={compact ? "flex flex-col gap-[18px]" : ""}>
+    // 板は、Home や Connections と同じく区画の幅いっぱいに広げる（wide）。幅に上限を付けると、広い画面で板が
+    // ほかのページより狭くなり、中央に寄る。
+    <PageBoard wide labelledBy="menu-heading" className={compact ? "flex flex-col gap-[18px]" : ""}>
       <PageHeader title={t("section.menu")} headingId="menu-heading" className="mb-[18px]" />
       {compact && onOpenSearch !== undefined ? (
         <button
