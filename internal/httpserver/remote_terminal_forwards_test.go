@@ -451,9 +451,6 @@ func TestARunTargetRelayingAForwardStillReceivesTheConfirmationToken(t *testing.
 // ある（remoteengine の maxCalledAnswer）。長い会話の答えがそこに収まり、画面が持っている revision が接続先へ
 // 送られる。
 func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testing.T) {
-	const claudeCode, sessionID = 4242, "0f0e0d0c-1111-2222-3333-444455556666"
-	configDirectory := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", configDirectory)
 	// JSON が6バイトに書き直す文字ばかりの長い発言を並べる。
 	var transcript strings.Builder
 	for index := range 40 {
@@ -464,19 +461,9 @@ func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testi
 		transcript.Write(line)
 		transcript.WriteByte('\n')
 	}
-	for path, content := range map[string]string{
-		filepath.Join("sessions", strconv.Itoa(claudeCode)+".json"):    `{"pid":` + strconv.Itoa(claudeCode) + `,"sessionId":"` + sessionID + `"}`,
-		filepath.Join("projects", "-work-pelican", sessionID+".jsonl"): transcript.String(),
-	} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(configDirectory, path)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(configDirectory, path), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFakeClaudeCode(t, transcript.String())
 	fixture := runTargetForwardFixture(t)
-	fixture.process.foreground.Store(claudeCode)
+	fixture.process.foreground.Store(fakeClaudeCodeProcess)
 	path := "/api/v1/engines/r100/terminal/sessions/" + fixture.sessionID + "/conversation"
 
 	startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
@@ -498,26 +485,11 @@ func TestTheConversationOfARunTargetSessionPassesThroughWithItsRevision(t *testi
 // チャットから送る画像は、スマホの写真のように、ふつうの要求の上限（2 MiB）より大きい。リモートセッションでは、
 // 接続先のエンジンへ流して渡し、ファイルは接続先に書かれる。
 func TestAnImageAttachedInARunTargetSessionIsWrittenOnTheRunTarget(t *testing.T) {
-	const claudeCode, sessionID = 4242, "0f0e0d0c-1111-2222-3333-444455556666"
-	configDirectory := t.TempDir()
-	t.Setenv("CLAUDE_CONFIG_DIR", configDirectory)
+	home := writeFakeClaudeCode(t, `{"type":"user","uuid":"u1","message":{"content":"この画像を見て"}}`+"\n")
 	// 画像の置き場所は、ユーザーのキャッシュのフォルダの下である。テストでは作りもののホームに向ける。
-	home := t.TempDir()
-	t.Setenv("HOME", home)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
-	for path, content := range map[string]string{
-		filepath.Join("sessions", strconv.Itoa(claudeCode)+".json"):    `{"pid":` + strconv.Itoa(claudeCode) + `,"sessionId":"` + sessionID + `"}`,
-		filepath.Join("projects", "-work-pelican", sessionID+".jsonl"): `{"type":"user","uuid":"u1","message":{"content":"この画像を見て"}}` + "\n",
-	} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(configDirectory, path)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(configDirectory, path), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	fixture := runTargetForwardFixture(t)
-	fixture.process.foreground.Store(claudeCode)
+	fixture.process.foreground.Store(fakeClaudeCodeProcess)
 
 	picture := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), bytes.Repeat([]byte{0}, 3<<20)...)
 	answer := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/conversation/images", picture, "")
@@ -529,4 +501,33 @@ func TestAnImageAttachedInARunTargetSessionIsWrittenOnTheRunTarget(t *testing.T)
 	if err != nil || !bytes.Equal(written, picture) {
 		t.Fatalf("the file at %q holds %d bytes (%v), want the %d bytes sent", attached.Path, len(written), err, len(picture))
 	}
+}
+
+// fakeClaudeCodeProcess は、テストで前面の Claude Code として答えるプロセスの番号である。作りものの番号なので、
+// テストを流すマシンでは、別のプロセスが同じ番号で動いていることがある。
+const fakeClaudeCodeProcess = 4242
+
+// writeFakeClaudeCode は、番号 fakeClaudeCodeProcess の Claude Code が transcript の会話をしているように、設定の
+// フォルダを作り、作りもののホームを返す。エンジンは、その番号のプロセスの環境変数を読めればそこから、読めなければ
+// 自分の環境変数から CLAUDE_CONFIG_DIR を決め、空なら ~/.claude を使う。同じ番号の別のプロセスの環境変数を
+// 読んでも同じフォルダに行き着くように、設定のフォルダを作りもののホームの .claude にする。
+func writeFakeClaudeCode(t *testing.T, transcript string) (home string) {
+	t.Helper()
+	const sessionID = "0f0e0d0c-1111-2222-3333-444455556666"
+	home = t.TempDir()
+	t.Setenv("HOME", home)
+	configDirectory := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", configDirectory)
+	for path, content := range map[string]string{
+		filepath.Join("sessions", strconv.Itoa(fakeClaudeCodeProcess)+".json"): `{"pid":` + strconv.Itoa(fakeClaudeCodeProcess) + `,"sessionId":"` + sessionID + `"}`,
+		filepath.Join("projects", "-work-pelican", sessionID+".jsonl"):         transcript,
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(configDirectory, path)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(configDirectory, path), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home
 }
