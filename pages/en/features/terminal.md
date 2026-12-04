@@ -278,11 +278,12 @@ On a phone the key bar is hidden while the chat is shown, and tools run in a row
 
 ### When the chat is available
 
-- Claude Code runs in a local shell on the same machine as the sshc engine. For Claude Code on an SSH host, choose that host as the [remote session](/en/features/remote-session)
-- The sshc engine runs on Linux or macOS (only Linux has been verified)
-- Claude Code is not inside tmux
+- Claude Code runs in one of these shells:
+  - A local shell on the same machine as the sshc engine, with the sshc engine on Linux or macOS (only Linux has been verified)
+  - The shell of an SSH host that runs Linux and allows SFTP and running commands. Nothing has to be installed on the host. Choosing the host as the [remote session](/en/features/remote-session) works too
+- Claude Code is not inside tmux. Hosts set to **Open in tmux**, and Claude Code run inside screen or a container, cannot be read either
 
-Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine.
+Otherwise the switch is not shown and the terminal is shown alone. The conversation is read from the transcript Claude Code writes on that machine. On an SSH host it is read over SFTP on the same connection, and images sent from the chat are written to the cache folder of the host (usually `~/.cache/sshc/attached-images`).
 
 ## Input and clipboard
 
