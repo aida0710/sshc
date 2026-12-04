@@ -41,8 +41,9 @@ var (
 // 特定は exec のチャンネルで1度だけ行う（remote_foreground_probe.sh）。そのあとは要求ごとに、シェルと Claude Code
 // の /proc/<pid>/stat を SFTP で読み直して、特定したときと同じであることを確かめ、変わっていたら特定し直す。
 //
-// 接続先が Linux でない、exec や SFTP を断られた、対話のシェルを1つに決められない、のどれかなら、その接続では
-// もう試さない。何度試しても変わらず、チャンネルを開くたびに接続先に記録が残るからである。
+// 接続先が Linux でない、exec や SFTP を断られた、対話のシェルを1つに決められない、スクリプトの出力が決めた形で
+// ない、のどれかなら、その接続ではもう試さない。何度試しても変わらず、チャンネルを開くたびに接続先に記録が残る
+// からである。
 type RemoteFinder struct {
 	host RemoteHost
 	// mutex は、要求を1つずつ通す。特定のチャンネルを、同時に2つ開かないためでもある。
@@ -111,11 +112,11 @@ func (f *RemoteFinder) Find(ctx context.Context) (Foreground, error) {
 	}, nil
 }
 
-// giveUp は、この接続では探せないと決め、その理由を ErrNoTranscript として返す。要求が取り消されて止まったとき
-// は、接続先のせいではないので、決めずに返す。
+// giveUp は、この接続では探せないと決め、その理由を ErrNoTranscript として返す。要求が取り消されて止まったときと、
+// 接続先が待つ上限までに答えなかったとき（混んでいた）は、次の要求で変わりうるので、決めずに返す。
 func (f *RemoteFinder) giveUp(ctx context.Context, err error) error {
-	if ctx.Err() != nil {
-		return errors.Join(ErrNoTranscript, ctx.Err())
+	if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
+		return errors.Join(ErrNoTranscript, err)
 	}
 	f.unavailable = err
 	f.identified, f.found = nil, nil

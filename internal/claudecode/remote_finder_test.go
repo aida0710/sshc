@@ -130,20 +130,27 @@ func newPelican(t *testing.T, lines ...string) *fakeRemote {
 	remote.probe = probeOutput(remoteShell, remoteGroup,
 		probeProcess{id: remoteWrapper, start: "46486311", environment: claudeCodeEnvironment},
 		probeProcess{id: remoteClaudeCode, start: remoteStart, environment: claudeCodeEnvironment})
-	remote.writeStat(t, remoteShell, remoteShell, remoteGroup, "46485400")
-	remote.writeStat(t, remoteWrapper, remoteGroup, remoteGroup, "46486311")
-	remote.writeStat(t, remoteClaudeCode, remoteGroup, remoteGroup, remoteStart)
+	remote.writeStat(t, fakeStat{id: remoteShell, group: remoteShell, foreground: remoteGroup, start: "46485400"})
+	remote.writeStat(t, fakeStat{id: remoteWrapper, group: remoteGroup, foreground: remoteGroup, start: "46486311"})
+	remote.writeStat(t, fakeStat{id: remoteClaudeCode, group: remoteGroup, foreground: remoteGroup, start: remoteStart})
 	remote.writeSessionRecord(t, remoteClaudeCode, sessionID)
 	writeFile(t, remote.local(remoteConfig+"/projects/-work-pelican/"+sessionID+".jsonl"), strings.Join(lines, "\n")+"\n")
 	return remote
 }
 
-// writeStat は、プロセス id の /proc/<pid>/stat を書く。group はそのプロセスのグループ、foreground はその PTY の前面の
-// グループである。
-func (r *fakeRemote) writeStat(t *testing.T, id, group, foreground int, start string) {
+// fakeStat は、/proc/<pid>/stat に書くプロセス1つである。group はそのプロセスのグループ、foreground はその PTY の
+// 前面のグループである。
+type fakeStat struct {
+	id, group, foreground int
+	start                 string
+}
+
+// writeStat は、プロセス stat.id の /proc/<pid>/stat を書く。
+func (r *fakeRemote) writeStat(t *testing.T, stat fakeStat) {
 	t.Helper()
-	line := fmt.Sprintf("%d (node (x)) S 1 %d %d 34816 %d 4194304 0 0 0 0 0 0 0 0 20 0 1 0 %s 1000 100 0\n", id, group, group, foreground, start)
-	writeFile(t, r.local("/proc/"+strconv.Itoa(id)+"/stat"), line)
+	line := fmt.Sprintf("%d (node (x)) S 1 %d %d 34816 %d 4194304 0 0 0 0 0 0 0 0 20 0 1 0 %s 1000 100 0\n",
+		stat.id, stat.group, stat.group, stat.foreground, stat.start)
+	writeFile(t, r.local("/proc/"+strconv.Itoa(stat.id)+"/stat"), line)
 }
 
 func (r *fakeRemote) writeSessionRecord(t *testing.T, id int, session string) {
@@ -196,7 +203,7 @@ func TestAnotherProgramInFrontOfTheShellMakesTheFinderIdentifyAgain(t *testing.T
 	finder := claudecode.NewRemoteFinder(remote)
 	findConversation(t, finder)
 	// Claude Code を止め（Ctrl-Z）、シェルがプロンプトに戻った。
-	remote.writeStat(t, remoteShell, remoteShell, remoteShell, "46485400")
+	remote.writeStat(t, fakeStat{id: remoteShell, group: remoteShell, foreground: remoteShell, start: "46485400"})
 	remote.probe = probeOutput(remoteShell, remoteShell, probeProcess{id: remoteShell, start: "46485400", environment: []string{"HOME=/home/r100"}})
 	if _, err := finder.Find(context.Background()); !errors.Is(err, claudecode.ErrNoTranscript) {
 		t.Fatalf("Find() at the prompt = %v, want ErrNoTranscript", err)
@@ -211,7 +218,7 @@ func TestClaudeCodeRestartedUnderTheSameNumberIsIdentifiedAgain(t *testing.T) {
 	finder := claudecode.NewRemoteFinder(remote)
 	findConversation(t, finder)
 	// ラッパーが Claude Code を起動し直し、前の番号が使い回された。記録は前のプロセスのものである。
-	remote.writeStat(t, remoteClaudeCode, remoteGroup, remoteGroup, "46499999")
+	remote.writeStat(t, fakeStat{id: remoteClaudeCode, group: remoteGroup, foreground: remoteGroup, start: "46499999"})
 	remote.probe = probeOutput(remoteShell, remoteGroup,
 		probeProcess{id: remoteWrapper, start: "46486311", environment: claudeCodeEnvironment},
 		probeProcess{id: remoteClaudeCode, start: "46499999", environment: claudeCodeEnvironment})
@@ -251,6 +258,21 @@ func TestHostThatRefusesSFTPIsNeitherProbedNorAskedAgain(t *testing.T) {
 	}
 }
 
+func TestProbeThatTimedOutIsTriedAgainOnTheNextRequest(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	// 混んでいる接続先で、スクリプトが待つ上限までに終わらなかった。
+	remote.probeErr = fmt.Errorf("the remote command did not finish within its time limit: %w", context.DeadlineExceeded)
+	finder := claudecode.NewRemoteFinder(remote)
+	if _, err := finder.Find(context.Background()); !errors.Is(err, claudecode.ErrNoTranscript) {
+		t.Fatalf("Find() = %v, want ErrNoTranscript", err)
+	}
+	remote.probeErr = nil
+	findConversation(t, finder)
+	if probes := remote.probes.Load(); probes != 2 {
+		t.Fatalf("probes = %d, want the probe tried again", probes)
+	}
+}
+
 func TestCanceledRequestDoesNotStopLaterOnes(t *testing.T) {
 	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
 	remote.probeErr = context.Canceled
@@ -269,7 +291,7 @@ func TestTwoClaudeCodesInFrontAreNotGuessedBetween(t *testing.T) {
 	// ラッパーも Claude Code の記録を持っている。
 	remote.writeSessionRecord(t, remoteWrapper, "0f0e0d0c-1111-2222-3333-777788889999")
 	writeFile(t, remote.local(remoteConfig+"/projects/-work-pelican/0f0e0d0c-1111-2222-3333-777788889999.jsonl"), userLine(t, "u1", "other")+"\n")
-	remote.writeStat(t, remoteWrapper, remoteGroup, remoteGroup, remoteStart)
+	remote.writeStat(t, fakeStat{id: remoteWrapper, group: remoteGroup, foreground: remoteGroup, start: remoteStart})
 	remote.probe = probeOutput(remoteShell, remoteGroup,
 		probeProcess{id: remoteWrapper, start: remoteStart, environment: claudeCodeEnvironment},
 		probeProcess{id: remoteClaudeCode, start: remoteStart, environment: claudeCodeEnvironment})
@@ -316,6 +338,27 @@ func TestOnlyTheGrownPartOfARemoteTranscriptIsReadAgain(t *testing.T) {
 		t.Fatalf("entries = %+v", conversation.Entries)
 	}
 	// 読み足すのは、伸びた行と、書き直されていないかを確かめる重なりと、/proc の2つのファイルだけである。
+	if read := remote.read.Load() - before; read > int64(len(line)+1+512+2*200) {
+		t.Fatalf("read %d bytes for a line of %d", read, len(line)+1)
+	}
+}
+
+func TestOnlyTheGrownPartOfARemoteTranscriptLongerThanWhatIsKeptIsReadAgain(t *testing.T) {
+	// 写しに持つ 4 MiB より長い記録。行は 64 KiB ずつで、写しの始まりは行の途中になる。
+	lines := make([]string, 0, 80)
+	for index := range 80 {
+		lines = append(lines, userLine(t, "u"+strconv.Itoa(index), strings.Repeat("pelican ", 8<<10)))
+	}
+	remote := newPelican(t, lines...)
+	finder := claudecode.NewRemoteFinder(remote)
+	findConversation(t, finder)
+	line := userLine(t, "last", "next")
+	remote.appendLine(t, line)
+	before := remote.read.Load()
+	conversation := findConversation(t, finder)
+	if last := conversation.Entries[len(conversation.Entries)-1]; last.Text != "next" {
+		t.Fatalf("last entry = %+v", last)
+	}
 	if read := remote.read.Load() - before; read > int64(len(line)+1+512+2*200) {
 		t.Fatalf("read %d bytes for a line of %d", read, len(line)+1)
 	}
