@@ -300,6 +300,8 @@ export function SessionList({
                       aria-describedby={statusId}
                       aria-current={isSelected ? "true" : undefined}
                       onClick={() => onSelect(session.id)}
+                      // ダブルクリックは［…］→［名前を変更］と同じ欄を開く。1回目のクリックでセッションは選ばれている。
+                      onDoubleClick={() => startRename(session)}
                       className={`flex min-w-0 grow items-start gap-2.5 py-0.5 text-left after:absolute after:inset-0 after:rounded-md md:py-0 ${rowCursor}`}
                     >
                       {marker}
