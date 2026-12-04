@@ -530,3 +530,23 @@ test("on a phone several questions and an attached image fit the width, and the 
   await changeDisplayLanguage(page, "ja");
   await capture(page, "phone-conversation-several-questions");
 });
+
+test("on a phone a long path in a reply's code breaks at the end of the line, not before it", async ({ page, installation }) => {
+  const path = "/home/pelican/projects/mirage/web/src/sftp/entryOrder.ts";
+  await answerConversation(page, [{ id: "a4", kind: "reply", text: `原因は \`${path}\` の \`compareEntries\` でした。` }]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await showView(page, "Chat");
+  const code = page.getByRole("log", { name: "Conversation with Claude Code" }).locator("code", { hasText: path });
+  await expect(code).toBeVisible();
+  // パスは、前の文と同じ行から始まる。丸ごと次の行へ送ると、前の行の終わりが空く。
+  const lines = await code.evaluate((element) => {
+    const before = document.createRange();
+    before.selectNodeContents(element.previousSibling!);
+    const middle = (rectangle: DOMRect) => rectangle.top + rectangle.height / 2;
+    return { before: middle(before.getBoundingClientRect()), code: middle(element.getClientRects()[0]!), count: element.getClientRects().length };
+  });
+  expect(Math.abs(lines.code - lines.before)).toBeLessThan(4);
+  expect(lines.count).toBeGreaterThan(1);
+});

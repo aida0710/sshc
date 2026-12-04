@@ -15,9 +15,11 @@ const components: Components = {
   a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline">{children}</a>,
   blockquote: ({ children }) => <blockquote className="border-l-2 border-line pl-3 text-ink-muted">{children}</blockquote>,
   pre: ({ children }) => <pre className={codeBlock}>{children}</pre>,
-  // pre の中の code は、pre の見た目を受け継ぐ。文の中の code だけに地を付ける。
+  // pre の中の code は、pre の見た目を受け継ぐ。文の中の code だけに地を付ける。文の中の code は、どの字のあいだでも
+  // 折り返す（break-all）。長いパスを丸ごと次の行へ送ると、前の行の終わりが空くためである。pre の中は折り返さない
+  // （white-space: pre）ので変わらない。
   code: ({ className, children }) => className === undefined
-    ? <code className="rounded-sm bg-code-bg px-1 py-px font-mono text-xs text-code-fg [pre_&]:bg-transparent [pre_&]:p-0">{children}</code>
+    ? <code className="break-all rounded-sm bg-code-bg px-1 py-px font-mono text-xs text-code-fg [pre_&]:bg-transparent [pre_&]:p-0">{children}</code>
     : <code className={className}>{children}</code>,
   table: ({ children }) => <div className="overflow-x-auto"><table className="border-collapse text-xs">{children}</table></div>,
   th: ({ children }) => <th className="border border-line px-2 py-1 text-left font-semibold">{children}</th>,
