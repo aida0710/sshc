@@ -10,13 +10,14 @@ import (
 
 	"sshc/internal/app"
 	"sshc/internal/handoff"
+	"sshc/internal/platform"
 	"sshc/internal/terminal"
 )
 
 func build(t *testing.T) app.Dependencies {
 	t.Helper()
 	dependencies, err := newDependencies(dependencyOptions{
-		ctx: t.Context(), goos: "android", home: "/data/user/0/app/files", cache: "/data/user/0/app/cache",
+		ctx: t.Context(), goos: "android", home: "/data/user/0/app/files", cache: "/data/user/0/app/cache", hostname: "localhost",
 		logger: slog.Default(), announce: func(app.Readiness) error { return nil },
 		programBlocked: func(terminal.BlockedProgramChange) {},
 	})
@@ -56,12 +57,21 @@ func TestAndroidTerminalInheritsAFixedEnvironment(t *testing.T) {
 	got := build(t).Environ()
 	want := []string{
 		"HOME=/data/user/0/app/files",
+		"HOSTNAME=localhost",
 		"PATH=/system/bin:/system/xbin",
 		"TERM=xterm-256color",
 		"TMPDIR=/data/user/0/app/cache",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Environ() = %q, want %q", got, want)
+	}
+}
+
+// Android の sh（mksh）は HOSTNAME を自分で決めず、/system/etc/mkshrc のプロンプトは "$HOSTNAME:$PWD $ " なので、
+// 渡さないとプロンプトが ":" から始まる。
+func TestTheAndroidShellPromptStartsWithTheHostName(t *testing.T) {
+	if hostname, _ := platform.LookupEnvironment(build(t).Environ(), "HOSTNAME"); hostname != "localhost" {
+		t.Errorf("HOSTNAME = %q, want the host name of the device", hostname)
 	}
 }
 
@@ -164,7 +174,7 @@ func TestTheEnvironmentOnlyNamesAPathWhereOneCanBeWalked(t *testing.T) {
 		{goos: "android", wantPath: true},
 		{goos: "ios", wantPath: false},
 	} {
-		environ := mobileEnvironment(probe.goos, "/home", "/cache")()
+		environ := mobileEnvironment(dependencyOptions{goos: probe.goos, home: "/home", cache: "/cache"})()
 		found := false
 		for _, entry := range environ {
 			if strings.HasPrefix(entry, "PATH=") {
@@ -180,7 +190,7 @@ func TestTheEnvironmentOnlyNamesAPathWhereOneCanBeWalked(t *testing.T) {
 // HOME、TMPDIR、TERM は Android と iOS の両方に設定する。
 func TestTheEnvironmentAlwaysNamesTheHomeAndTheScratch(t *testing.T) {
 	for _, goos := range []string{"android", "ios"} {
-		environ := mobileEnvironment(goos, "/files", "/caches")()
+		environ := mobileEnvironment(dependencyOptions{goos: goos, home: "/files", cache: "/caches"})()
 		for _, want := range []string{"HOME=/files", "TMPDIR=/caches", "TERM=xterm-256color"} {
 			if !slices.Contains(environ, want) {
 				t.Errorf("%s environment = %q, want it to contain %q", goos, environ, want)
@@ -191,7 +201,7 @@ func TestTheEnvironmentAlwaysNamesTheHomeAndTheScratch(t *testing.T) {
 
 // 呼び出し側の変更が次回の環境へ混入しないことを検証する。
 func TestTheEnvironmentIsCopiedForEveryCaller(t *testing.T) {
-	build := mobileEnvironment("android", "/files", "/caches")
+	build := mobileEnvironment(dependencyOptions{goos: "android", home: "/files", cache: "/caches"})
 	first := build()
 	_ = append(first, "INJECTED=1")
 	for _, entry := range build() {
