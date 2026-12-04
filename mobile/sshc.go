@@ -76,6 +76,18 @@ func Start(home, cache string) (string, error) {
 	return startWith(home, cache, app.Run, probeEntrance)
 }
 
+// unknownHostname は、ホスト名を読めないときに使う名前である。Android がホスト名を決めていないときに返す
+// 名前と同じにする。
+const unknownHostname = "localhost"
+
+// deviceHostname は、このデバイスのホスト名である。ローカルシェルのプロンプトに出る。
+func deviceHostname() string {
+	if hostname, err := os.Hostname(); err == nil && hostname != "" {
+		return hostname
+	}
+	return unknownHostname
+}
+
 type engineRunner func(context.Context, app.Dependencies, string) error
 type entranceProbe func(context.Context, string) error
 
@@ -109,7 +121,7 @@ func startWith(home, cache string, run engineRunner, probe entranceProbe) (strin
 
 	entrance := make(chan string, 1)
 	dependencies, err := newDependencies(dependencyOptions{
-		ctx: ctx, goos: runtime.GOOS, home: home, cache: cache, logger: logger,
+		ctx: ctx, goos: runtime.GOOS, home: home, cache: cache, hostname: deviceHostname(), logger: logger,
 		announce: func(readiness app.Readiness) error {
 			entrance <- readiness.Entrance
 			return nil

@@ -29,9 +29,11 @@ type dependencyOptions struct {
 	// ctx は engine の寿命である。リリースの確認はこれが取り消されると止まる。
 	ctx context.Context
 	// goos はテスト可能にするため引数で受ける。
-	goos     string
-	home     string
-	cache    string
+	goos  string
+	home  string
+	cache string
+	// hostname は、このデバイスのホスト名である。テストで決められるよう、os.Hostname をここで読まない。
+	hostname string
 	logger   *slog.Logger
 	announce func(app.Readiness) error
 	// programBlocked は、プログラムがユーザーを待ち始めた・待つのをやめたことを Android の通知へ渡す。
@@ -61,7 +63,7 @@ func newDependencies(options dependencyOptions) (app.Dependencies, error) {
 		KeyAgent:  nil,
 		// モバイルアプリの SHELL 環境変数には依存しない。
 		Lookup:         func(string) (string, bool) { return "", false },
-		Environ:        mobileEnvironment(options.goos, options.home, options.cache),
+		Environ:        mobileEnvironment(options),
 		ProgramBlocked: options.programBlocked,
 		// モバイルアプリはバイナリを置換できないので SelfUpdate は無い。新しいリリースは調べて、
 		// 画面がリリースページへ案内する。
@@ -77,20 +79,25 @@ func newDependencies(options dependencyOptions) (app.Dependencies, error) {
 // os.Environ を渡さないのは、モバイルアプリの環境に有用な PATH が無いためで
 // ある。そのまま渡せば、/system/bin すら見えないシェルが開く。
 //
-// goos を引数で受けるのは、この表がテストできるようにするためである。
+// goos を options で受けるのは、この表がテストできるようにするためである。
 // runtime.GOOS をここで読むと、走っているマシンでしか通らない表明になる。
 //
 // 呼び出し側の変更が残らないよう、毎回 slice のコピーを返す。
-func mobileEnvironment(goos, home, cache string) func() []string {
-	environ := []string{"HOME=" + home}
+func mobileEnvironment(options dependencyOptions) func() []string {
+	environ := []string{"HOME=" + options.home}
 	// Android はシェルを起動できるため system PATH を設定する。iOS では省略する。
-	if goos == "android" {
-		environ = append(environ, "PATH=/system/bin:/system/xbin")
+	if options.goos == "android" {
+		environ = append(environ,
+			// Android の sh（mksh）は HOSTNAME を自分で決めないが、/system/etc/mkshrc のプロンプトは
+			// "$HOSTNAME:$PWD $ " である。渡さないと、プロンプトが ":" から始まる。
+			"HOSTNAME="+options.hostname,
+			"PATH=/system/bin:/system/xbin",
+		)
 	}
 	environ = append(environ,
 		"TERM="+terminal.DefaultTerminalType,
 		// 対象のマシン内のパスなので、ビルドホスト依存の filepath ではなく path を使う。
-		"TMPDIR="+path.Clean(cache),
+		"TMPDIR="+path.Clean(options.cache),
 	)
 	return func() []string { return append([]string(nil), environ...) }
 }
