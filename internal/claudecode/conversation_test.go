@@ -52,7 +52,7 @@ func assistantLine(t *testing.T, id string, blocks ...map[string]any) string {
 
 func readConversation(t *testing.T, lines ...string) claudecode.Conversation {
 	t.Helper()
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), 4242)
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatalf("TranscriptPath() = %v", err)
 	}
@@ -154,7 +154,7 @@ func TestEntryWithoutAnIdentifierStillHasOneTheScreenCanTell(t *testing.T) {
 
 func TestRevisionChangesWhenTheTranscriptGrows(t *testing.T) {
 	directory := writeClaudeCode(t, 4242, userLine(t, "u1", "one"))
-	path, err := claudecode.TranscriptPath(directory, 4242)
+	path, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,9 +182,23 @@ func TestProcessThatIsNotTheRecordedClaudeCodeHasNoTranscript(t *testing.T) {
 	// sessions/4242.json は、終わった Claude Code が残したもので、番号 4242 はいま別のプロセスである。
 	directory := writeClaudeCode(t, 9000, userLine(t, "u1", "one"))
 	for _, processID := range []int{4242, 5000} {
-		if _, err := claudecode.TranscriptPath(directory, processID); !errors.Is(err, claudecode.ErrNoTranscript) {
+		if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: processID}); !errors.Is(err, claudecode.ErrNoTranscript) {
 			t.Fatalf("TranscriptPath(%d) = %v, want ErrNoTranscript", processID, err)
 		}
+	}
+}
+
+func TestRecordLeftByAKilledClaudeCodeIsNotReadForANewProcessWithTheSameNumber(t *testing.T) {
+	// 強制終了された Claude Code は sessions/4242.json を消さない。番号 4242 が別のプロセスに使い回されても、
+	// 開始の値（procStart）が違うので見分けられる。
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "sessions", "4242.json"), `{"pid":4242,"sessionId":"`+sessionID+`","procStart":"1000"}`)
+	writeFile(t, filepath.Join(directory, "projects", "-work-pelican", sessionID+".jsonl"), userLine(t, "u1", "one")+"\n")
+	if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242, StartMark: "2000"}); !errors.Is(err, claudecode.ErrNoTranscript) {
+		t.Fatalf("TranscriptPath() for a process that started later = %v, want ErrNoTranscript", err)
+	}
+	if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242, StartMark: "1000"}); err != nil {
+		t.Fatalf("TranscriptPath() for the process that wrote the record = %v", err)
 	}
 }
 
@@ -215,7 +229,7 @@ func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
 		lines = append(lines, userLine(t, "u"+strconv.Itoa(index), strconv.Itoa(index)+" "+long))
 	}
 	lines = append(lines, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}}))
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), 4242)
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +273,7 @@ func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
 func TestToolCallInAnEarlierPartIsNotShownAsStillRunning(t *testing.T) {
 	call := assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}})
 	result := userLine(t, "u1", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"}})
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, call, result), 4242)
+	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, call, result), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}

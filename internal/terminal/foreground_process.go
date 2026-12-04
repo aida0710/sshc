@@ -1,8 +1,12 @@
 package terminal
 
-// ForegroundProcess は、シェルが前面で動かしているプログラムのプロセスの番号を返す。シェル自身が前面に
-// いるとき、接続していないとき、Process が答えられないときは false を返す。
-func (s *Session) ForegroundProcess() (int, bool) {
-	program, ok := s.foregroundProgram()
-	return program.Group, ok
+// ForegroundProcesses は、シェルが前面で動かしているプロセスグループの、すべてのプロセスを返す。シェル自身が
+// 前面にいるとき、接続していないとき、Process が答えられないときは false を返す。
+func (s *Session) ForegroundProcesses() ([]ForegroundProcess, bool) {
+	process, connected := s.connectedProcess()
+	reporter, ok := process.(ForegroundGroupReporter)
+	if !connected || !ok {
+		return nil, false
+	}
+	return reporter.ForegroundProcesses()
 }

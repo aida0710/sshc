@@ -83,6 +83,23 @@ type ForegroundReporter interface {
 	ForegroundProgram() (ForegroundProgram, bool)
 }
 
+// ForegroundGroupReporter は、シェルが前面で動かしているプロセスグループの、すべてのプロセスを答える Process
+// である。プログラムは npx やラッパーのスクリプトから子のプロセスとして起動されることがあり、グループの先頭が
+// そのプログラムとは限らない。答えられるのは Linux と macOS の PTY だけである。
+type ForegroundGroupReporter interface {
+	// ForegroundProcesses は、前面のグループのプロセスを返す。シェル自身が前面にいるときと、分からないときは
+	// false を返す。
+	ForegroundProcesses() ([]ForegroundProcess, bool)
+}
+
+// ForegroundProcess は、前面のプロセスグループの中のプロセス1つである。
+type ForegroundProcess struct {
+	ID int
+	// StartMark は、OS が覚えているプロセスの開始の値である（Linux は /proc/<pid>/stat の starttime）。番号が
+	// 別のプロセスに使い回されても、値は前のプロセスと違う。分からない OS では空である。
+	StartMark string
+}
+
 // ForegroundProgram は、シェルが前面で動かしているプログラムである。Group はその
 // プロセスグループの番号で、タイトルをそのプログラムが送ったかを見分けるのに使う。
 // Running は、そのプログラムが動き始めてからの長さである。

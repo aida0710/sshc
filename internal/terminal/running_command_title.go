@@ -22,14 +22,20 @@ func (s *Session) showsRunningCommand() bool {
 
 // foregroundProgram は、シェルが前面で動かしているプログラムを Process に聞く。
 func (s *Session) foregroundProgram() (ForegroundProgram, bool) {
-	s.mutex.Lock()
-	reporter, ok := s.process.(ForegroundReporter)
-	connected := s.state == StateConnected && s.exited == nil && !s.stoppedLocked()
-	s.mutex.Unlock()
-	if !ok || !connected {
+	process, connected := s.connectedProcess()
+	reporter, ok := process.(ForegroundReporter)
+	if !connected || !ok {
 		return ForegroundProgram{}, false
 	}
 	return reporter.ForegroundProgram()
+}
+
+// connectedProcess は、セッションの Process と、それがいまつながっていて前面を聞けるかを返す。Process に聞く
+// ことはシステムコールになるので、Session.mutex を放してから聞く。
+func (s *Session) connectedProcess() (Process, bool) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.process, s.state == StateConnected && s.exited == nil && !s.stoppedLocked()
 }
 
 // displayTitleLocked は、一覧とペインに出す名前を返す。running は、シェルが前面で
