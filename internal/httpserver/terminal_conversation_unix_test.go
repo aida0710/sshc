@@ -33,6 +33,10 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	if _, err := os.Stat(shell); err != nil {
 		t.Skipf("%s was not found; this machine cannot run the real pseudo-terminal check", shell)
 	}
+	// エンジンの CLAUDE_CONFIG_DIR は、Claude Code に渡したものと違うフォルダにする。シェルのエイリアスなどで
+	// Claude Code にだけ別のフォルダを渡す使い方があり、エンジンは Claude Code のプロセスのものを使う。
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	configDirectory := t.TempDir()
 	registry := &terminal.Registry{
 		Start:  terminal.NewStarter(),
 		Limits: func() terminal.Limits { return terminal.Limits{MaxSessions: 2, Scrollback: 16 << 10} },
@@ -50,7 +54,7 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 		t.Fatalf("Open() = %v", err)
 	}
 	// 前面のプログラムを Claude Code に見立てる。エンジンは名前を見ず、そのプロセスの番号の記録があるかを見る。
-	if _, err := session.Write([]byte("sleep 60\n")); err != nil {
+	if _, err := session.Write([]byte("CLAUDE_CONFIG_DIR='" + configDirectory + "' sleep 60\n")); err != nil {
 		t.Fatal(err)
 	}
 	processID := 0
@@ -63,7 +67,6 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	}
 
 	const sessionID = "0f0e0d0c-1111-2222-3333-444455556666"
-	configDirectory := t.TempDir()
 	write := func(path string, content string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -77,7 +80,6 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	attachedDirectory := filepath.Join(t.TempDir(), "attached")
 	registerTerminalRoutes(engine, TerminalHandlers{
 		Registry:               registry,
-		ClaudeCodeDirectory:    func() (string, error) { return configDirectory, nil },
 		AttachedImageDirectory: func() (string, error) { return attachedDirectory, nil },
 	})
 	attach := func(contents string) (int, api.TerminalConversationAttachedImage) {
@@ -118,7 +120,13 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 		`{"type":"user","uuid":"u1","message":{"content":"並び順を直して"}}`+"\n"+
 			`{"type":"queue-operation","operation":"enqueue","content":"テストも足して"}`+"\n"+
 			`{"type":"assistant","uuid":"a1","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"make test"}}]}}`+"\n")
-	status, conversation := ask("")
+	// シェルが前面のグループを替えてから sleep の exec を終えるまでは、sleep の環境変数が空に見え、エンジンは
+	// 記録のフォルダを決められない。起動し終えるのを待つ。
+	status, conversation := 0, api.TerminalConversation{}
+	testwait.ReachedWithin(foregroundProgramLimit, func() bool {
+		status, conversation = ask("")
+		return status == http.StatusOK
+	})
 	if status != http.StatusOK || len(conversation.Entries) != 2 {
 		t.Fatalf("conversation = %d: %+v", status, conversation)
 	}

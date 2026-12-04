@@ -204,11 +204,7 @@ func (h TerminalHandlers) foregroundTranscript(processID int, running bool) (str
 	if !running {
 		return "", claudecode.ErrNoTranscript
 	}
-	configDirectory := h.ClaudeCodeDirectory
-	if configDirectory == nil {
-		configDirectory = claudecode.ConfigDirectory
-	}
-	directory, err := configDirectory()
+	directory, err := claudecode.ProcessConfigDirectory(processID)
 	if err != nil {
 		return "", errors.Join(claudecode.ErrNoTranscript, err)
 	}
