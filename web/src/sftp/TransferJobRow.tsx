@@ -10,6 +10,7 @@ import { TransferJobRoute } from "./TransferJobRoute";
 import { TransferExclusionSummary } from "./TransferExclusionSummary";
 import { sftpTransferProblemText } from "./sftpProblemText";
 import { WorkingMark } from "../ui/WorkingMark";
+import { ProgressLine } from "../ui/ProgressLine";
 import { usePendingResult } from "../ui/usePendingResult";
 import type { RunTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
@@ -27,6 +28,14 @@ function statusClass(status: DisplayedTransferStatus): string {
   if (status === "completed") return "text-live";
   if (status === "needs_overwrite" || status === "reconcile") return "text-notice-ink";
   return "text-ink-muted";
+}
+
+// progressLineColor は、行の下の進み具合の線の色である。ペインのヘッダーの下の線と同じに、失敗は赤、止まっているか
+// ユーザーを待っているものは注意の色、ほかはさし色にする。
+function progressLineColor(status: DisplayedTransferStatus): string {
+  if (status === "failed") return "text-danger";
+  if (status === "paused" || status === "reattach" || status === "needs_overwrite" || status === "reconcile" || status === "reconnecting") return "text-notice-ink";
+  return "text-accent";
 }
 
 function operationIcon(job: ManagedTransferJob): IconName {
@@ -108,7 +117,8 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
         </IconButton>
       </div>
     </div>
-    <progress aria-label={t("sftp.manager.progress", { name: job.name })} className="block h-0.5 w-full accent-accent" max={total} value={job.transferredBytes} />
+    <ProgressLine label={t("sftp.manager.progress", { name: job.name })} percent={Math.min(100, Math.round((100 * job.transferredBytes) / total))}
+      className={progressLineColor(displayedStatus)} />
     {detailsOpen ? <div id={detailsId} className="space-y-2 bg-toolbar/30 px-3 py-3 text-xs">
       <TransferJobRoute job={job} />
       <TransferExclusionSummary patterns={job.excludePatterns ?? []} />

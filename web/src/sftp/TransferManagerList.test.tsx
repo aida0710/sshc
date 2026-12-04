@@ -156,6 +156,21 @@ describe("the transfer queue", () => {
     expect(manager.pause).toHaveBeenCalledOnce();
   });
 
+  it("進み具合の線は、進んだ割合を出し、失敗した転送では赤く、止めた転送では注意の色にする", () => {
+    manager.setJobs([
+      { ...job("going.iso", { status: "running" }), transferredBytes: 40 },
+      { ...job("stopped.iso", { status: "paused" }), transferredBytes: 60 },
+      { ...job("broken.iso", { status: "failed", allowedActions: ["retry", "remove"] }), transferredBytes: 80 },
+    ]);
+    render(<TransferManagerList />);
+
+    const line = (name: string) => screen.getByRole("progressbar", { name: new RegExp(name) });
+    expect(line("going.iso")).toHaveAttribute("aria-valuenow", "40");
+    expect(line("going.iso")).toHaveClass("text-accent");
+    expect(line("stopped.iso")).toHaveClass("text-notice-ink");
+    expect(line("broken.iso")).toHaveClass("text-danger");
+  });
+
   it("shows a reconnect wait with its budget and a manual pause action", () => {
     manager.getMaxReconnectAttempts.mockReturnValue(3);
     manager.setJobs([{ ...job("waiting"), status: "reconnecting", reconnectAttempt: 2 }]);
