@@ -1,4 +1,5 @@
-// Package claudecode は、このマシンで動いている Claude Code の会話の記録を読む。
+// Package claudecode は、ターミナルで動いている Claude Code の会話の記録を読む。sshc エンジンのマシンの
+// Claude Code の記録はそのまま読み、SSH の接続先の Claude Code の記録は SFTP で読む。
 //
 // 読むのは Claude Code が自分のために書く非公開のファイルで、形はバージョンで変わりうる（2.1.334 で確認）。
 // 読めないものは誤って出さず、読めなかったと答える。
@@ -7,15 +8,17 @@ package claudecode
 import (
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strconv"
+	"sync"
 )
 
 // ErrNoTranscript は、そのプロセスの会話の記録が見つからないことを表す。Claude Code でないプロセス、
 // 記録の形が変わったバージョン、まだ1度も発言していない会話がこれに当たる。
 var ErrNoTranscript = errors.New("claudecode: no transcript for the process")
+
+var errUnexpectedFile = errors.New("claudecode: not a file of the expected size")
 
 // sessionIdentifier は、Claude Code の会話の番号（UUID）の形である。ファイル名の一部にするので、
 // ほかの文字を含むものは使わない。
@@ -25,6 +28,10 @@ var sessionIdentifier = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-
 // それより桁違いに大きいファイルは別のものなので読まない。
 const maximumSessionRecordBytes = 64 << 10
 
+// transcriptSearchConcurrency は、記録を探すときに、いちどに確かめるフォルダの数である。SFTP では1つの確かめが
+// 1往復になるので、重ねて待つ時間を減らす。pkg/sftp が1本の接続で同時に送る要求の数（64）より少なくする。
+const transcriptSearchConcurrency = 16
+
 // RunningProcess は、Claude Code かもしれない、動いているプロセス1つである。
 type RunningProcess struct {
 	ID int
@@ -33,54 +40,92 @@ type RunningProcess struct {
 	StartMark string
 }
 
-// TranscriptPath は、Claude Code のプロセス process がいま書いている会話の記録の場所を返す。
-// configDirectory は、そのプロセスの Claude Code の設定のフォルダ（ProcessConfigDirectory）である。
+// Transcript は、Claude Code の会話の記録1つと、それを読む口である。
+type Transcript struct {
+	files Files
+	path  string
+}
+
+// sessionRecord は、Claude Code が動いているあいだ sessions/<プロセスの番号>.json に書く記録である。
+type sessionRecord struct {
+	ProcessID    int    `json:"pid"`
+	SessionID    string `json:"sessionId"`
+	ProcessStart string `json:"procStart"`
+}
+
+// FindTranscript は、Claude Code のプロセス process がいま書いている会話の記録を、files で探す。
+// configDirectory は、そのプロセスの Claude Code の設定のフォルダである。
 //
 // Claude Code は、動いているあいだ sessions/<プロセスの番号>.json に会話の番号を書き、会話を
 // projects/<作業フォルダから作った名前>/<会話の番号>.jsonl に追記する。フォルダの名前の作り方には頼らず、
 // 会話の番号で探す。
-func TranscriptPath(configDirectory string, process RunningProcess) (string, error) {
-	record, err := readBounded(filepath.Join(configDirectory, "sessions", strconv.Itoa(process.ID)+".json"), maximumSessionRecordBytes)
+func FindTranscript(files Files, configDirectory string, process RunningProcess) (Transcript, error) {
+	record, err := readSessionRecord(files, configDirectory, process)
 	if err != nil {
-		return "", errors.Join(ErrNoTranscript, err)
+		return Transcript{}, err
 	}
-	var session struct {
-		ProcessID    int    `json:"pid"`
-		SessionID    string `json:"sessionId"`
-		ProcessStart string `json:"procStart"`
+	found, err := findTranscriptFile(files, configDirectory, record.SessionID)
+	if err != nil {
+		return Transcript{}, err
 	}
-	if err := json.Unmarshal(record, &session); err != nil {
-		return "", errors.Join(ErrNoTranscript, err)
+	return Transcript{files: files, path: found}, nil
+}
+
+// sessionRecordPath は、番号 processID の Claude Code が会話の番号を書くファイルの場所である。
+func sessionRecordPath(configDirectory string, processID int) string {
+	return path.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json")
+}
+
+// readSessionRecord は、プロセス process の Claude Code の記録を読み、それが process 自身のものかを確かめる。
+func readSessionRecord(files Files, configDirectory string, process RunningProcess) (sessionRecord, error) {
+	contents, err := readBounded(files, sessionRecordPath(configDirectory, process.ID), maximumSessionRecordBytes)
+	if err != nil {
+		return sessionRecord{}, errors.Join(ErrNoTranscript, err)
+	}
+	var record sessionRecord
+	if err := json.Unmarshal(contents, &record); err != nil {
+		return sessionRecord{}, errors.Join(ErrNoTranscript, err)
 	}
 	// 終わったプロセスの番号は別のプロセスに使い回される。記録が自分の番号を言っているものだけを使う。強制終了
 	// された Claude Code は記録を消さないので、番号が同じでも開始の値が違えば、前のプロセスの記録である。
-	if session.ProcessID != process.ID || !sessionIdentifier.MatchString(session.SessionID) {
-		return "", ErrNoTranscript
+	// 会話の番号はパスの一部にするので、形を確かめてから使う。
+	if record.ProcessID != process.ID || !sessionIdentifier.MatchString(record.SessionID) {
+		return sessionRecord{}, ErrNoTranscript
 	}
-	if process.StartMark != "" && session.ProcessStart != "" && session.ProcessStart != process.StartMark {
-		return "", ErrNoTranscript
+	if process.StartMark != "" && record.ProcessStart != "" && record.ProcessStart != process.StartMark {
+		return sessionRecord{}, ErrNoTranscript
 	}
-	transcripts, err := filepath.Glob(filepath.Join(escapeGlob(configDirectory), "projects", "*", session.SessionID+".jsonl"))
-	if err != nil || len(transcripts) != 1 {
-		return "", ErrNoTranscript
-	}
-	return transcripts[0], nil
+	return record, nil
 }
 
-var globMeta = regexp.MustCompile(`[\\*?\[]`)
-
-// escapeGlob は、フォルダの名前を、Glob がそのままの文字として読む形にする。
-func escapeGlob(path string) string {
-	return globMeta.ReplaceAllString(path, `\$0`)
-}
-
-func readBounded(path string, limit int64) ([]byte, error) {
-	info, err := os.Stat(path)
+// findTranscriptFile は、projects/*/<sessionID>.jsonl に当たるファイルを探す。ちょうど1つのときだけ答える。
+func findTranscriptFile(files Files, configDirectory string, sessionID string) (string, error) {
+	projects := path.Join(configDirectory, "projects")
+	folders, err := files.ReadDir(projects)
 	if err != nil {
-		return nil, err
+		return "", errors.Join(ErrNoTranscript, err)
 	}
-	if !info.Mode().IsRegular() || info.Size() > limit {
-		return nil, errors.New("claudecode: not a file of the expected size")
+	var (
+		mutex   sync.Mutex
+		found   []string
+		waiting sync.WaitGroup
+	)
+	slots := make(chan struct{}, transcriptSearchConcurrency)
+	for _, folder := range folders {
+		candidate := path.Join(projects, folder.Name(), sessionID+".jsonl")
+		slots <- struct{}{}
+		waiting.Go(func() {
+			defer func() { <-slots }()
+			if info, err := files.Stat(candidate); err == nil && info.Mode().IsRegular() {
+				mutex.Lock()
+				found = append(found, candidate)
+				mutex.Unlock()
+			}
+		})
 	}
-	return os.ReadFile(path)
+	waiting.Wait()
+	if len(found) != 1 {
+		return "", ErrNoTranscript
+	}
+	return found[0], nil
 }

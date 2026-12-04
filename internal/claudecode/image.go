@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -19,21 +18,22 @@ var ErrNoImage = errors.New("claudecode: no image at that place of the transcrip
 // 中でスクリプトを動かせる種類は通さない。
 var shownImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
-// ReadImage は、場所 path の記録から、id の画像の種類と中身を読む。id は、会話の項目の Image.ID である。
-func ReadImage(path string, id string) (mediaType string, contents []byte, err error) {
+// imageLineReadBytes は、画像のある行を読むときに、1度に読む大きさである。画像の行は数 MiB になり、SFTP では1度の
+// 読み取りが往復になるので、大きく読んで往復を減らす。
+const imageLineReadBytes = 1 << 20
+
+// ReadImage は、記録から、id の画像の種類と中身を読む。id は、会話の項目の Image.ID である。
+func (t Transcript) ReadImage(id string) (mediaType string, contents []byte, err error) {
 	offset, blocks, ok := parseImageID(id)
 	if !ok {
 		return "", nil, ErrNoImage
 	}
-	file, err := os.Open(path)
+	file, err := t.files.OpenAt(t.path, offset)
 	if err != nil {
 		return "", nil, errors.Join(ErrNoTranscript, err)
 	}
 	defer file.Close()
-	if _, err := file.Seek(offset, io.SeekStart); err != nil {
-		return "", nil, ErrNoImage
-	}
-	raw, _, err := readLine(bufio.NewReaderSize(file, 64<<10))
+	raw, _, err := readLine(bufio.NewReaderSize(file, imageLineReadBytes))
 	if err != nil && !errors.Is(err, io.EOF) {
 		return "", nil, err
 	}

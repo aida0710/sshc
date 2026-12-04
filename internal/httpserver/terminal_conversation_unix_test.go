@@ -210,12 +210,17 @@ func openConversationShell(t *testing.T) conversationShell {
 		t.Fatalf("Open() = %v", err)
 	}
 	engine := echo.New()
-	attachedDirectory := filepath.Join(t.TempDir(), "attached")
-	registerTerminalRoutes(engine, TerminalHandlers{
-		Registry:               registry,
-		AttachedImageDirectory: func() (string, error) { return attachedDirectory, nil },
-	})
-	return conversationShell{session: session, engine: engine, attachedDirectory: attachedDirectory}
+	// チャットから送る画像は、ユーザーのキャッシュのフォルダに置く。テストのあいだは一時的なフォルダにする（Linux は
+	// XDG_CACHE_HOME、macOS は ~/Library/Caches を見る）。
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("HOME", cache)
+	cache, err = os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerTerminalRoutes(engine, TerminalHandlers{Registry: registry})
+	return conversationShell{session: session, engine: engine, attachedDirectory: filepath.Join(cache, "sshc", "attached-images")}
 }
 
 func askConversation(t *testing.T, shell conversationShell, query string) (int, api.TerminalConversation) {
