@@ -41,6 +41,7 @@ var lowerLayers = map[string]string{
 	"sshc/internal/sshmatch":    layerPureLogic,
 	"sshc/internal/validate":    layerPureLogic,
 	"sshc/internal/api":         layerPureLogic,
+	"sshc/internal/procstat":    layerPureLogic,
 }
 
 // osAbstraction は、どの層からも使ってよい OS 抽象のパッケージの接頭辞である。
