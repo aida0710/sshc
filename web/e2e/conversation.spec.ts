@@ -105,10 +105,16 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await expect(view).toHaveAccessibleName("Switch view (now: Terminal, next: Side by side)");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   await expect(log).toHaveCount(0);
+  // ターミナルだけの表示では、作業中をヘッダーの下の光が知らせる。Claude Code は進み具合（OSC 9;4）を送らない。
+  const headerLight = page.getByRole("progressbar", { name: "Program progress", exact: true });
+  await expect(headerLight).toBeVisible();
 
   await view.click();
   await expect(view).toHaveAccessibleName("Switch view (now: Side by side, next: Chat)");
   await expect(log).toContainText("並び順を決めている場所を確認します。");
+  // チャットが見えているあいだは、会話の終わりの「作業中」の表示が知らせるので、ヘッダーの光は出さない。
+  await expect(log.getByText("Working", { exact: true })).toBeVisible();
+  await expect(headerLight).toHaveCount(0);
   await expect(page.getByRole("region", { name: /^Terminal for / }).locator("[data-terminal-host]")).toBeVisible();
   // Markdown を描く。箇条書きは箇条書きに、コードはコードになる。
   await expect(log.getByRole("listitem")).toHaveCount(2);
@@ -148,7 +154,7 @@ test("while Claude Code works, its marks and the light on the working row move b
       .map((animation) => animation.effect)
       .filter((effect): effect is KeyframeEffect => effect instanceof KeyframeEffect)
       .filter((effect) => effect.getComputedTiming().iterations === Infinity)
-      .filter((effect) => effect.target?.closest(".sshc-working-mark, .sshc-edge-glow, .sshc-progress-light") != null);
+      .filter((effect) => effect.target?.closest(".sshc-working-mark, .sshc-edge-glow, .sshc-progress-line") != null);
     const names = lasting.flatMap((effect) => effect.getKeyframes().flatMap((keyframe) => Object.keys(keyframe)));
     return [...new Set(names.filter((name) => !timingNames.has(name)))].sort();
   });

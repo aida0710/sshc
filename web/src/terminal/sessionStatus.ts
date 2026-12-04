@@ -115,7 +115,7 @@ export function exitedAbnormally(session: TerminalSession): boolean {
 // つながっているものは緑にする。未読の通知に、ユーザーが選んださし色は使わない。
 export function sessionMarkerClass(session: TerminalSession, unread: boolean): string {
   if (unread) return "bg-notice-ink shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-notice-ink)_22%,transparent)]";
-  if (waitsForConnection(session)) return "border-2 border-notice-ink";
+  if (sessionWaitsForConnection(session)) return "border-2 border-notice-ink";
   if (session.state !== "exited") return "bg-live";
   return exitedAbnormally(session) ? "bg-danger" : "bg-ink-faint";
 }
@@ -123,7 +123,7 @@ export function sessionMarkerClass(session: TerminalSession, unread: boolean): s
 // sessionShowsDestination は、行の2行目に接続先を出すかである。つながっていて問題の無いときだけ
 // 出し、それ以外はその場所に状態の文（sessionStatusText）を出す。
 export function sessionShowsDestination(session: TerminalSession): boolean {
-  return session.problem === "" && !waitsForConnection(session) && session.state !== "exited";
+  return session.problem === "" && !sessionWaitsForConnection(session) && session.state !== "exited";
 }
 
 // sessionStatusTone は、行の2行目に出す状態の文の色である。終わっただけなら薄く、失敗で
@@ -133,7 +133,8 @@ export function sessionStatusTone(session: TerminalSession): string {
   return exitedAbnormally(session) ? "text-danger" : "text-ink-faint";
 }
 
-function waitsForConnection(session: TerminalSession): boolean {
+// sessionWaitsForConnection は、セッションが接続か再接続を待っているかである。
+export function sessionWaitsForConnection(session: TerminalSession): boolean {
   return session.state === "reconnecting" || session.state === "connecting";
 }
 

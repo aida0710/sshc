@@ -354,6 +354,11 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
 }
+/* 輪のにじみ。ヘッダーの下の進み具合の線（.sshc-progress-line）と同じ色と濃さにする。輪は mask で抜いてあり、
+   自分の影は一緒に抜けるので、輪を包む要素に付ける。 */
+.sshc-progress-ring-glow {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 55%, transparent));
+}
 
 @keyframes sshc-progress-indeterminate {
   from {
@@ -371,14 +376,6 @@
   to {
     background-position: -100% 0;
   }
-}
-
-/* 光の芯の色。暗いテーマでは白に寄せ、明るいテーマでは地に埋もれないよう、さし色のままにする。 */
-:root {
-  --sshc-light-core: color-mix(in oklab, var(--ui-accent) 55%, white);
-}
-:root[data-scheme="light"] {
-  --sshc-light-core: var(--ui-accent);
 }
 
 /* 作業中や読み込み中の印（ui/WorkingMark.tsx）。回りながら、丸、角の丸い四角、葉の形へと変わり、3秒で元に戻る。
@@ -439,18 +436,30 @@
   100% { transform: rotate(90deg) scale(0.78); }
 }
 
-/* 進み具合がどこまでか分からないあいだ、ターミナルのヘッダーの下を流れる光（TerminalProgressBar）。
-   にじみは上下にはみ出させ、左右はヘッダーの幅で切る。 */
-.sshc-progress-light {
+/* ペインのヘッダーの下の、進み具合の線（TerminalProgressBar）。色は文字の色から作る。進んだ分は光る線で、先の端を
+   明るくする。どこまでか分からないあいだは、尾を引く光が流れる。にじみは上下にはみ出させ、左右はヘッダーの幅で切る。
+   暗いテーマでは明るい所を白に寄せ、明るいテーマでは地に埋もれないよう、その色のままにする。 */
+.sshc-progress-line {
+  --progress-core: color-mix(in oklab, currentColor 55%, white);
   height: 2px;
   overflow: visible;
   clip-path: inset(-14px 0 -14px 0);
-  background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
-.sshc-progress-light > div {
+:root[data-scheme="light"] .sshc-progress-line {
+  --progress-core: currentColor;
+}
+.sshc-progress-line > div {
+  height: 100%;
   border-radius: 1px;
-  background: linear-gradient(90deg, transparent, var(--ui-accent) 60%, var(--sshc-light-core) 96%, transparent);
-  box-shadow: 0 0 6px 0 color-mix(in srgb, var(--ui-accent) 55%, transparent);
+  box-shadow: 0 0 6px 0 color-mix(in srgb, currentColor 55%, transparent);
+}
+.sshc-progress-line > [data-progress="amount"] {
+  background: linear-gradient(90deg, currentColor, currentColor calc(100% - 36px), var(--progress-core));
+}
+.sshc-progress-line > [data-progress="indeterminate"] {
+  width: 33.333%;
+  background: linear-gradient(90deg, transparent, currentColor 60%, var(--progress-core) 96%, transparent);
   animation: sshc-progress-indeterminate 1.5s ease-in-out infinite;
 }
 

@@ -9,7 +9,7 @@ import { getDisplayedTransferStatus, type DisplayedTransferStatus } from "./tran
 import { TransferJobRoute } from "./TransferJobRoute";
 import { TransferExclusionSummary } from "./TransferExclusionSummary";
 import { sftpTransferProblemText } from "./sftpProblemText";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
 import { usePendingResult } from "../ui/usePendingResult";
 import type { RunTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
@@ -45,7 +45,7 @@ function JobAction({ label, icon, tone = "text-ink-muted", disabled = false, onC
   const control = usePendingResult();
   return <button type="button" aria-label={label} title={label} disabled={disabled || control.pending} aria-busy={control.pending || undefined} onClick={() => control.watch(onClick())}
     className={`flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-hover md:size-8 mobile-layout:size-11 ${tone}`}>
-    {control.pending ? <Spinner className="size-4" /> : <Icon name={icon} className="size-4" />}
+    {control.pending ? <WorkingMark className="size-4" /> : <Icon name={icon} className="size-4" />}
   </button>;
 }
 

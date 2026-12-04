@@ -4,7 +4,8 @@ import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { VPNProfileChip } from "../vpn/VPNProfileChip";
 import { useSessionDestination } from "./sessionDestination";
-import { exitedAbnormally, sessionStateText, sessionStatusTone } from "./sessionStatus";
+import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForConnection } from "./sessionStatus";
+import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
@@ -55,16 +56,17 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
       <div className={`min-w-0 flex-1 ${headerDrag === undefined ? "" : "cursor-grab"}`}
         {...(headerDrag === undefined ? {} : { draggable: true, onDragStart: headerDrag.onDragStart, onDragEnd: headerDrag.onDragEnd })}>
         <div className="flex min-w-0 items-center">
-          <span
-            aria-hidden="true"
-            className={`mr-[9px] size-2 shrink-0 rounded-full ${
-              session.state === "exited"
-                ? exitedAbnormally(session) ? "bg-danger" : "bg-ink-faint"
-                : session.state === "reconnecting" || session.state === "connecting" || link.phase !== "live"
-                  ? "bg-notice-ink"
-                  : "bg-live"
-            }`}
-          />
+          {/* 接続を待っているあいだは、一覧の行と同じく、形の変わる印にする。 */}
+          {sessionWaitsForConnection(session) ? <WorkingMark className="mr-[9px] size-2 text-notice-ink" /> : (
+            <span
+              aria-hidden="true"
+              className={`mr-[9px] size-2 shrink-0 rounded-full ${
+                session.state === "exited"
+                  ? exitedAbnormally(session) ? "bg-danger" : "bg-ink-faint"
+                  : link.phase !== "live" ? "bg-notice-ink" : "bg-live"
+              }`}
+            />
+          )}
           {/* 名前は最後に縮める。行き先とバッジは、名前が幅を取った残りにだけ並べる。 */}
           <p title={displayTitle} className={`min-w-0 truncate font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`}>{displayTitle}</p>
           {mobile ? stateText : (
