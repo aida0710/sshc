@@ -6,6 +6,7 @@ import { useElementWidth } from "../ui/useElementWidth";
 import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
 import { ConversationPanel } from "../conversation/ConversationPanel";
+import { standardConversationLook, type ConversationLook } from "../conversation/conversationLook";
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
@@ -106,6 +107,8 @@ type TerminalViewProps = {
   // かぶせる濃さ（無ければ既定）。
   conversationBackground?: boolean;
   conversationTint?: number | undefined;
+  // conversationLook は、チャットのフォントサイズ・幅・フォント・行間と余白（設定で選んだもの）である。
+  conversationLook?: ConversationLook;
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
@@ -184,6 +187,7 @@ export function TerminalView({
   conversationView = "terminal",
   conversationBackground = true,
   conversationTint,
+  conversationLook = standardConversationLook,
   onScreen = true,
   onExit,
   onProgramStateChanged,
@@ -634,6 +638,8 @@ export function TerminalView({
       // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
       enterSends={mobile ? composerEnterSends : true}
       background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
+      look={conversationLook}
+      terminalFont={font ?? ""}
       actions={conversation.actions}
     />
     </ConversationImageLoaderContext.Provider>

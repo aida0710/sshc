@@ -3891,8 +3891,6 @@ export interface components {
             earlier: boolean;
             cursor?: string;
             queued: string[];
-            model?: string;
-            effort?: string;
             entries: components["schemas"]["TerminalConversationEntry"][];
         };
         TerminalConversationEntry: {
@@ -4939,6 +4937,13 @@ export interface components {
             conversationView?: "split" | "conversation";
             conversationBackground?: boolean;
             conversationTint?: number;
+            conversationFontSize?: number;
+            /** @enum {string} */
+            conversationWidth?: "narrow" | "wide" | "full";
+            /** @enum {string} */
+            conversationFont?: "terminal";
+            /** @enum {string} */
+            conversationSpacing?: "compact" | "relaxed";
             ligatures?: boolean;
             statusLine?: boolean;
             commandMarks?: boolean;

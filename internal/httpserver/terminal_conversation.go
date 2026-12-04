@@ -139,14 +139,6 @@ func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	return c.JSON(http.StatusCreated, api.TerminalConversationAttachedImage{Path: path})
 }
 
-// optionalText は、空でない文字だけを、答えに付ける値にする。
-func optionalText(text string) *string {
-	if text == "" {
-		return nil
-	}
-	return &text
-}
-
 var errInvalidConversationCursor = errors.New("httpserver: the conversation cursor is not a position")
 
 // readAskedConversation は、画面が聞いた部分の会話を読む。before があれば、その位置より前の部分。無ければ記録の
@@ -225,7 +217,6 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 	}
 	view := api.TerminalConversation{
 		Revision: conversation.Revision, Earlier: conversation.Earlier, Entries: entries, Queued: conversation.Queued,
-		Model: optionalText(conversation.Model), Effort: optionalText(conversation.Effort),
 	}
 	if view.Queued == nil {
 		view.Queued = []string{}

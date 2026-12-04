@@ -212,6 +212,7 @@ The starting directory, the default local shell, the session limit and the repla
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
 - Font size, color scheme, font, background, and tint
+- The Claude Code view, and the chat's background image, font size, width, font family, and spacing ([the Claude Code chat](/en/features/terminal#showing-claude-code-as-a-chat))
 - Copy on select and right-click paste
 - JIS yen-key to backslash behavior
 - Whether Enter sends from the phone's text box (it starts a new line by default)

@@ -129,6 +129,15 @@ var servedStringEnums = map[string]func(string) bool{
 	"EmbeddedTerminal.conversationView": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{ConversationView: value}
 	}),
+	"EmbeddedTerminal.conversationWidth": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{ConversationWidth: value}
+	}),
+	"EmbeddedTerminal.conversationFont": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{ConversationFont: value}
+	}),
+	"EmbeddedTerminal.conversationSpacing": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{ConversationSpacing: value}
+	}),
 	"KeyBarKey.key": func(value string) bool {
 		metadata := application.NewMetadata()
 		metadata.KeyBarPresets = []application.KeyBarPreset{{ID: "phone", Name: "Phone", Keys: []application.KeyBarKey{{Key: value}}, MoreKeys: []application.KeyBarKey{}}}

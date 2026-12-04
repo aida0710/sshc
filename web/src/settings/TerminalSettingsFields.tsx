@@ -16,6 +16,7 @@ import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
@@ -53,7 +54,8 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
         />
       </FieldRow>
       <FieldRow label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
-        <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })} />
+        <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })}
+          label={t("terminal.fontSizeLabel")} range={fontSizeRange} placeholder={String(defaultFontSize)} />
       </FieldRow>
       <FieldRow label={t("terminal.backgroundLabel")} hint={t("terminal.backgroundHint")} interactiveChildren>
         <BackgroundPicker
@@ -68,21 +70,26 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
   );
 }
 
-// FontSizeInput is the size and its unit. FieldRow describes the control it is given, so the description is
-// passed on to the input. The input keeps its own name so the unit is not read as part of it.
-function FontSizeInput({ value, onChange, ...description }: { value: string; onChange: (value: string) => void } & DescribableControlProps) {
-  const t = useTranslate();
+// FontSizeInput は、フォントサイズの欄と単位である。FieldRow は渡した部品に説明を結び付けるので、説明を欄へ渡す。
+// 単位を名前の一部として読ませないよう、欄は自分の名前（label）を持つ。placeholder は、空欄のときに使う大きさである。
+export function FontSizeInput({ value, onChange, label, range, placeholder, ...description }: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  range: { readonly min: number; readonly max: number };
+  placeholder: string;
+} & DescribableControlProps) {
   return (
     <span className="flex items-center gap-2">
       <input
         type="number"
-        min={fontSizeRange.min}
-        max={fontSizeRange.max}
-        aria-label={t("terminal.fontSizeLabel")}
+        min={range.min}
+        max={range.max}
+        aria-label={label}
         {...description}
         className={`${sizedControl("w-[110px]")} font-mono`}
         value={value}
-        placeholder={String(defaultFontSize)}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
       />
       <span aria-hidden="true" className={unitText}>px</span>
@@ -268,10 +275,8 @@ export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
     <FieldRow label={t("terminal.conversationViewLabel")} hint={t("terminal.conversationViewHint")}>
-      <select className={control} value={draft.conversationView}
-        onChange={(event) => edit({ conversationView: conversationViews.find((view) => view.value === event.target.value)?.value ?? "terminal" })}>
-        {conversationViews.map((view) => <option key={view.value} value={view.value}>{t(view.label)}</option>)}
-      </select>
+      <ChoiceSelect value={draft.conversationView} choices={conversationViews.map((view) => ({ value: view.value, label: t(view.label) }))}
+        onChange={(next) => edit({ conversationView: next })} />
     </FieldRow>
   );
 }

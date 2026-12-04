@@ -5888,10 +5888,6 @@ components:
           type: array
           maxItems: 32
           items: { type: string, minLength: 1, maxLength: 5000 }
-        # model と effort は、記録の最後の Claude の発言に使った値。Claude Code の言い方のまま
-        # （claude-fable-5-2、medium）。読んだ範囲に無ければ付けない。
-        model: { type: string, minLength: 1, maxLength: 96 }
-        effort: { type: string, minLength: 1, maxLength: 96 }
         entries:
           type: array
           maxItems: 300
@@ -7707,6 +7703,15 @@ components:
         conversationBackground: { type: boolean }
         # チャットで画像の上にかぶせる濃さ（0〜100）。無いときは画面の既定。
         conversationTint: { type: integer, minimum: 0, maximum: 100 }
+        # チャットの発言の文のフォントサイズ（px）。無いときは画面の既定（PC は 13、スマホは 16）。範囲は画面の
+        # 文字の段階の下端（10px）から上端（24px）まで。
+        conversationFontSize: { type: integer, minimum: 10, maximum: 24 }
+        # チャットの幅。narrow は 560px、wide は 1100px、full は画面いっぱい。無いときは標準（768px）。
+        conversationWidth: { type: string, enum: [narrow, wide, full] }
+        # チャットの発言の文のフォント。terminal はターミナルと同じ。無いときは画面と同じ。
+        conversationFont: { type: string, enum: [terminal] }
+        # チャットの行間と発言どうしの間。compact は詰める、relaxed はゆったり。無いときは標準。
+        conversationSpacing: { type: string, enum: [compact, relaxed] }
         # フォントの合字で描くか。無いときは1文字ずつ描く。
         ligatures: { type: boolean }
         # プログラムが出す VT320 のステータス行を表示するか。無いときは表示する。

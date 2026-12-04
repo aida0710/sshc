@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftOf, settingsOf } from "./terminalSettingsDraft";
+import { draftOf, settingsOf, unusableNumbers } from "./terminalSettingsDraft";
 
 describe("Claude Code の表示の設定", () => {
   it("選んだ形は保存した設定に入り、読み直すと同じ形になる", () => {
@@ -25,5 +25,25 @@ describe("チャットの背景の設定", () => {
     const saved = settingsOf({ ...draftOf({}), conversationBackground: false, conversationTint: 65 });
     expect(saved).toMatchObject({ conversationBackground: false, conversationTint: 65 });
     expect(draftOf(saved)).toMatchObject({ conversationBackground: false, conversationTint: 65 });
+  });
+});
+
+describe("チャットの見た目の設定", () => {
+  it("既定は、フォントサイズが空欄で、幅・フォント・行間が標準になり、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ conversationFontSize: "", conversationWidth: "standard", conversationFont: "screen", conversationSpacing: "standard" });
+    const saved = settingsOf(draftOf({}));
+    for (const key of ["conversationFontSize", "conversationWidth", "conversationFont", "conversationSpacing"]) expect(saved).not.toHaveProperty(key);
+  });
+
+  it("選んだ見た目は保存した設定に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), conversationFontSize: "18", conversationWidth: "wide", conversationFont: "terminal", conversationSpacing: "relaxed" });
+    expect(saved).toMatchObject({ conversationFontSize: 18, conversationWidth: "wide", conversationFont: "terminal", conversationSpacing: "relaxed" });
+    expect(draftOf(saved)).toMatchObject({ conversationFontSize: "18", conversationWidth: "wide", conversationFont: "terminal", conversationSpacing: "relaxed" });
+  });
+
+  it("範囲の外のフォントサイズは、保存の前に使えない数として知らせる", () => {
+    expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "9" }).map((number) => number.field)).toEqual(["conversationFontSize"]);
+    expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "25" }).map((number) => number.field)).toEqual(["conversationFontSize"]);
+    expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "24" })).toEqual([]);
   });
 });

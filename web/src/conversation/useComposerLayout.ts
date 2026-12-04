@@ -6,16 +6,19 @@ export type ComposerLayout = { stacked: boolean; overflowing: boolean };
 
 const singleRow: ComposerLayout = { stacked: false, overflowing: false };
 
-// useComposerLayout は、入力欄の文とカードの幅から、欄の高さを決めて欄に書き、欄の形を返す。カードの幅が変わったときも
-// 測り直す。欄の高さを auto に戻して測ると、高さの動きが毎回そこから始まって動かなくなるので、見えない写しの欄（mirror）
-// に文と幅を入れて測る。写しは、欄と同じ字の大きさと余白を持つ。
-export function useComposerLayout({ card, field, mirror, text, maximumLines }: {
+// useComposerLayout は、入力欄の文とカードの幅から、欄の高さを決めて欄に書き、欄の形を返す。カードの幅か、欄の字の
+// 大きさが変わったときも測り直す。欄の高さを auto に戻して測ると、高さの動きが毎回そこから始まって動かなくなるので、
+// 見えない写しの欄（mirror）に文と幅を入れて測る。写しは、欄と同じ字の大きさと余白を持つ。
+export function useComposerLayout({ card, field, mirror, text, maximumLines, textSize }: {
   card: RefObject<HTMLElement | null>;
   field: RefObject<HTMLTextAreaElement | null>;
   mirror: RefObject<HTMLTextAreaElement | null>;
   // text は、測る文である。欄が空のときは、欄に出す案内を渡す。
   text: string;
   maximumLines: number;
+  // textSize は、欄の字の大きさ（CSS の値）である。高さは描いた欄から測るので値は使わないが、設定で変わったら
+  // 測り直す。
+  textSize: string;
 }): ComposerLayout {
   const [layout, setLayout] = useState(singleRow);
 
@@ -41,7 +44,7 @@ export function useComposerLayout({ card, field, mirror, text, maximumLines }: {
     const observer = new ResizeObserver(measure);
     observer.observe(cardElement);
     return () => observer.disconnect();
-  }, [card, field, mirror, text, maximumLines]);
+  }, [card, field, mirror, text, maximumLines, textSize]);
 
   return layout;
 }

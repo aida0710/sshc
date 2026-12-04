@@ -152,6 +152,10 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		RunningCommandTitle:    &off,
 		LocalShellProfile:      "fish",
 		Appearance:             &TerminalAppearance{Palette: "dracula"},
+		ConversationFontSize:   18,
+		ConversationWidth:      "wide",
+		ConversationFont:       "terminal",
+		ConversationSpacing:    "relaxed",
 	}
 	if err := setStandardTerminal(t, service, want); err != nil {
 		t.Fatal(err)
@@ -191,6 +195,11 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"invalid shell profile":     {LocalShellProfile: "../../bin/sh"},
 		"unknown conversation view": {ConversationView: "floating"},
 		"conversationTint":          {ConversationTint: &tint},
+		"chat font size too small":  {ConversationFontSize: 9},
+		"chat font size too large":  {ConversationFontSize: 25},
+		"unknown chat width":        {ConversationWidth: "huge"},
+		"unknown chat font":         {ConversationFont: "serif"},
+		"unknown chat spacing":      {ConversationSpacing: "airy"},
 		"backgroundTint":            {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
 		"palette":                   {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
 	} {

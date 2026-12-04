@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from "react";
 import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
+import { conversationLookOf } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
 import { resolveAppearance } from "../terminal/appearance";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
@@ -164,6 +165,7 @@ export function TerminalScreen({
           conversationView={settings.conversationView ?? "terminal"}
           conversationBackground={settings.conversationBackground ?? true}
           conversationTint={settings.conversationTint}
+          conversationLook={conversationLookOf(settings)}
           onScreen={onScreen && visible}
           ligatures={settings.ligatures ?? false}
           statusLine={settings.statusLine ?? true}

@@ -6,6 +6,7 @@ import { PageSection } from "../ui/page";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
+import { ConversationLookFields } from "./ConversationLookFields";
 import { ConversationBackgroundField, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TouchModeField } from "./TouchModeField";
@@ -28,9 +29,9 @@ function tabId(tab: TerminalSettingsTab): string {
   return `terminal-settings-${tab}-tab`;
 }
 
-// 表示のタブで打ち込む数は、フォントサイズだけである。
+// 表示のタブで打ち込む数は、ターミナルとチャットのフォントサイズだけである。
 function tabOfNumber(field: TypedNumber["field"]): TerminalSettingsTab {
-  return field === "fontSize" ? "look" : "operation";
+  return field === "fontSize" || field === "conversationFontSize" ? "look" : "operation";
 }
 
 // 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限。PC では、
@@ -56,6 +57,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
         <TerminalLookFields {...groupProps} />
         <ConversationViewField {...groupProps} />
         <ConversationBackgroundField {...groupProps} />
+        <ConversationLookFields {...groupProps} />
       </div>
       <TerminalPreview
         palette={draft.palette}
