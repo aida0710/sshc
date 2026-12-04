@@ -143,7 +143,7 @@ Codex CLI and Gemini CLI also show their state in the session list as soon as yo
 - Gemini CLI shows its state in the window title (such as `✋  Action Required`) from v0.25.0. The sshc engine reads that title and shows when it is working or waiting. The title does not say what it waits for (permission or a question) or that it is done, so neither is shown.
 - Gemini CLI's state is not shown when its settings turn `ui.hideWindowTitle` on or `ui.dynamicWindowTitle` off.
 
-Inside tmux, neither is shown: tmux does not pass OSC 7501 on, and sends titles in its own form.
+Inside tmux, neither is shown: tmux does not pass OSC 7501 on, and by default puts its session name and more before the titles it sends.
 
 ## Receiving Claude Code notifications
 

@@ -143,7 +143,7 @@ Codex CLIとGemini CLIも、起動するだけでセッション一覧に状態�
 - Gemini CLIは、v0.25.0からウィンドウのタイトル（`✋  Action Required`など）で状態を示します。sshcエンジンがこのタイトルを読み、作業中と入力待ちを表示します。何を待っているか（許可か問いか）と完了はタイトルから分からないので、表示しません。
 - Gemini CLIの設定で`ui.hideWindowTitle`をオンにしたときと、`ui.dynamicWindowTitle`をオフにしたときは、Gemini CLIの状態を表示しません。
 
-tmuxの中では、どちらの状態も表示しません。tmuxはOSC 7501を通さず、タイトルは自分の形で送るためです。
+tmuxの中では、どちらの状態も表示しません。tmuxはOSC 7501を通さず、タイトルは既定ではtmuxのセッションの名前などを前に付けて送るためです。
 
 ## Claude Codeで通知を受け取る
 
