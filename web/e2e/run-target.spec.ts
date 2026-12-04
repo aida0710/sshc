@@ -22,8 +22,8 @@ const updateOutput = [
 // an incompatible version, which updating fixes, a locked Vault, which its
 // password unlocks, or an engine that cannot be reached, or whose host SSH
 // cannot connect to, until the test says it can. An engine fixed from the start (compatibleVersion)
-// refuses from when the test says it does.
-type Refusal = "version" | "newerVersion" | "unreachable" | "connectFailed" | "locked";
+// refuses from when the test says it does. vaultMissing は、まだ Vault の無いエンジンで、Vault の画面で作るまで断る。
+type Refusal = "version" | "newerVersion" | "unreachable" | "connectFailed" | "locked" | "vaultMissing";
 
 // thisMachineCompatibility は、このマシンのリモートセッションの互換の番号として答える値。
 const thisMachineCompatibility = 5;
@@ -86,6 +86,11 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
       expect(route.request().postDataJSON()).toEqual({ passphrase: vaultPassword });
       fixed = true;
       await route.fulfill({ status: 204 });
+      return;
+    }
+    if (refusal === "vaultMissing" && path.endsWith("/passwords")) {
+      // bastion の Vault の状態は、ロックを解く前でも読める（Vault の画面が作るための欄を出す）。
+      await route.fulfill({ json: { exists: false, unlocked: false, aliases: [], dedicatedKeyPassphrases: [] } });
       return;
     }
     if (refusal === "locked" && path.endsWith("/status")) {
@@ -215,6 +220,8 @@ function refusalResponse(refusal: Refusal) {
       return { status: 409, contentType: "application/problem+json", json: { code: "remote_engine_incompatible", message: "request rejected", detail: newerRemoteVersion, runTargetCompatibility: { thisMachine: thisMachineCompatibility, remote: thisMachineCompatibility + 1 } } };
     case "locked":
       return { status: 423, contentType: "application/problem+json", json: { code: "remote_engine_vault_locked", message: "request rejected" } };
+    case "vaultMissing":
+      return { status: 502, contentType: "application/problem+json", json: { code: "remote_engine_vault_missing", message: "request rejected" } };
     case "unreachable":
       return { status: 502, contentType: "application/problem+json", json: { code: "remote_engine_unreachable", message: "request rejected" } };
     case "connectFailed":
@@ -379,6 +386,23 @@ test("unlocks a locked vault from the terminal area without a dialog", async ({ 
   await panel.getByRole("button", { name: "Unlock", exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole("list", { name: "Workspaces", exact: true }).getByRole("button", { name: /^Main/ }).first()).toBeVisible();
+});
+
+test("says a host has no vault yet, in the terminal area and in the list, and opens its Vault page to create one", async ({ page, installation }) => {
+  await stubRunTarget(page, { refusal: "vaultMissing" });
+  await openApplication(page, installation);
+  await openSection(page, "Terminal");
+  await chooseBastion(page);
+  const panel = page.getByRole("region", { name: "bastion has no vault", exact: true });
+  await expect(panel.getByText("To use the terminals of the engine on bastion, create its vault first in Vault.", { exact: true })).toBeVisible();
+  await expect(panel.getByLabel("Vault password for bastion", { exact: true })).toHaveCount(0);
+  const switcher = page.getByRole("button", { name: "Choose the remote session engine (now: bastion, No vault)", exact: true });
+  await switcher.click();
+  await expect(page.getByRole("list", { name: "Engines", exact: true }).getByText("No vault", { exact: true })).toBeVisible();
+  await switcher.click();
+
+  await panel.getByRole("button", { name: "Open Vault", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Create the vault", exact: true })).toBeVisible();
 });
 
 test("shows an unreachable host in the terminal area and goes away on Reconnect now", async ({ page, installation }) => {

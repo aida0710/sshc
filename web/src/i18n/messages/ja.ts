@@ -724,6 +724,7 @@ export const ja = {
   "runTarget.stateNotConnected": "未接続",
   "runTarget.stateUnreachable": "接続できません",
   "runTarget.stateLocked": "ロック中",
+  "runTarget.stateNoVault": "Vaultなし",
   "runTarget.stateIncompatible": "使えません",
   "runTarget.details": "詳しく",
   "runTarget.errorCode": "エラーの種類",

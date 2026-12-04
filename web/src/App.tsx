@@ -595,7 +595,6 @@ export function App({
             hosts={declared.hosts}
             engineChoices={{ aliases: thisMachineDeclared.knownAliases, hosts: thisMachineDeclared.hosts }}
             onOpenConnectionSettings={openThisMachineConnectionSettings}
-            onOpenVault={openVault}
             onConnect={(alias, workspaceId) => void openSSHSession(alias, undefined, workspaceId)}
             directDestination={directDestination}
             onOpenCommandPalette={openPaletteFromNavigation}

@@ -232,7 +232,7 @@ func (m *Manager) exchangeOnce(ctx context.Context, engine *remoteEngine, attemp
 		engine.forget(session)
 		return true, nil
 	}
-	if code := remoteRefusal(response); code != "" {
+	if code := m.refusalOf(ctx, engine, response); code != "" {
 		return false, &RemoteRefusalError{Status: http.StatusBadGateway, Code: code}
 	}
 	receive(response)
@@ -291,7 +291,7 @@ func problemCode(body []byte) string {
 // remoteRefusalCodes は、このマシンの画面が自分のセッションや Vault の状態として読む
 // code と、接続先のものとして置き換える code である。
 var remoteRefusalCodes = map[string]string{
-	"vault_locked":     "remote_engine_vault_locked",
+	"vault_locked":     remoteVaultLocked,
 	"session_required": "remote_engine_refused",
 	"invalid_session":  "remote_engine_refused",
 	"invalid_csrf":     "remote_engine_refused",

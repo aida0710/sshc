@@ -46,7 +46,7 @@ export function RunTargetRefusalPanel({
   onReconnect: () => Promise<void>;
   onUseThisMachine: () => void;
   onUnlocked: () => void;
-  // onOpenVault は、その sshc エンジンの Vault の画面を開く。
+  // onOpenVault は、その sshc エンジンの Vault の画面を開く。Vault が無いときは、そこで作る。
   onOpenVault: () => void;
   onOpenEngineInfo: () => void;
   // onOpenThisMachineUpdate は、このマシンに戻して、このマシンの sshc の更新の画面を開く。古いのがこのマシンの
@@ -74,7 +74,16 @@ export function RunTargetRefusalPanel({
   let actions;
   switch (refusal.code) {
     case "remote_engine_vault_locked":
-      actions = <RunTargetVaultUnlock alias={alias} api={api} onUnlocked={onUnlocked} onOpenVault={onOpenVault}>{useThisMachine}</RunTargetVaultUnlock>;
+      actions = <RunTargetVaultUnlock alias={alias} api={api} onUnlocked={onUnlocked}>{useThisMachine}</RunTargetVaultUnlock>;
+      break;
+    // Vault が無いことはエンジンが確かめてある（remoteengine の vaultRefusal）ので、パスワードは尋ねない。
+    case "remote_engine_vault_missing":
+      actions = (
+        <div className="flex flex-wrap gap-2">
+          <Button kind="primary" onClick={onOpenVault}>{t("runTarget.openVault")}</Button>
+          {useThisMachine}
+        </div>
+      );
       break;
     case "remote_engine_incompatible":
       actions = sides !== null && isThisMachineOlder(sides) ? (
@@ -131,10 +140,10 @@ export function RunTargetRefusalPanel({
   );
 }
 
-// refusalIcon pictures what stands in the way: a lock, a version to update,
-// or a connection that did not reach the engine.
+// refusalIcon は、断りの元を絵で示す。Vault（ロックしているか、まだ無い）、更新するバージョン、エンジンに届かなかった
+// 接続のどれかである。
 function refusalIcon(code: string): IconName {
-  if (code === "remote_engine_vault_locked") return "secrets";
+  if (code === "remote_engine_vault_locked" || code === "remote_engine_vault_missing") return "secrets";
   if (code === "remote_engine_incompatible") return "arrowUp";
   return "disconnect";
 }

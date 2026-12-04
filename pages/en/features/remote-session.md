@@ -94,7 +94,9 @@ Home, Connections and **New session** in the sidebar list the connections of the
 | Connecting | Waiting for the host. It appears once reading the list takes longer than 0.6 seconds |
 | Loading | Reading the client's session list |
 | Can't connect (red) | The host could not be reached |
-| Locked, Can't be used (red) | The host's vault is locked, or the two versions of sshc do not work together |
+| Locked (red) | The host's vault is locked |
+| No vault (red) | The host has no vault yet |
+| Can't be used (red) | The two versions of sshc do not work together |
 
 The list also marks each host **Connected** or **Not connected**. **Not connected** is not a failure: the client just holds no SSH connection to it yet.
 
@@ -112,7 +114,8 @@ While the session list cannot be read from the chosen host's engine, the middle 
 It also shows when the list was last tried. The list is read again every few seconds, so this goes away by itself once the host can be reached.
 
 - When the host cannot be reached: **Reconnect now** reads the list again at once. When the reason is known, the terminal area shows one of the sentences in the table below.
-- When the host's vault is locked: enter the vault password there and choose **Unlock**. If the host has no vault yet, choose **Open Vault** and create it on the host's Vault page.
+- When the host's vault is locked: enter the vault password there and choose **Unlock**.
+- When the host has no vault yet: choose **Open Vault** and create it on the host's Vault page.
 - When sshc on the host does not work with the client’s: both versions are shown side by side with their remote session compatibility numbers; the smaller number is the older sshc. When the host's is the older one, the update button there runs `sshc update --yes` on the host, and the line under it says how the update changes the host's number. While it runs, the seconds elapsed and what the host's `sshc` writes are shown as it is written; when it ends, the list is read again. Updating ends every session running on the host. Leaving the page does not stop the update on the host. If the client's sshc is the older one, updating the host does not help, so that button is not offered: **Check the client’s update** switches back to localhost and opens the update page of the client's sshc.
 
 In every case, **Switch back to localhost** returns to the client's terminals. **Details** shows the error code and detail the engine returned, and **Engine information…** is also offered. From any other page, pressing the chosen row in **Remote session** again takes you to the terminal area.

@@ -720,6 +720,7 @@ export const en = {
   "runTarget.stateNotConnected": "Not connected",
   "runTarget.stateUnreachable": "Can't connect",
   "runTarget.stateLocked": "Locked",
+  "runTarget.stateNoVault": "No vault",
   "runTarget.stateIncompatible": "Can't be used",
   "runTarget.details": "Details",
   "runTarget.errorCode": "Error code",

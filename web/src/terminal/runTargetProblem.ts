@@ -66,6 +66,8 @@ export function runTargetRefusalText(t: Translate, error: ApiError, alias: strin
   switch (error.code) {
     case "remote_engine_vault_locked":
       return { heading: t("runTarget.lockedHeading", { alias }), reason: t("runTarget.lockedReason", { alias }) };
+    case "remote_engine_vault_missing":
+      return { heading: t("runTarget.vaultMissingHeading", { alias }), reason: t("runTarget.vaultMissingBody", { alias }) };
     case "remote_engine_incompatible":
       return incompatibleRefusalText(t, compatibilitySidesOf(error), alias);
     case "remote_engine_unreachable":
@@ -105,6 +107,8 @@ export function runTargetRefusalState(t: Translate, error: ApiError | null): str
   switch (error?.code) {
     case "remote_engine_vault_locked":
       return t("runTarget.stateLocked");
+    case "remote_engine_vault_missing":
+      return t("runTarget.stateNoVault");
     case "remote_engine_incompatible":
       return t("runTarget.stateIncompatible");
     default:
