@@ -52,11 +52,11 @@ func assistantLine(t *testing.T, id string, blocks ...map[string]any) string {
 
 func readConversation(t *testing.T, lines ...string) claudecode.Conversation {
 	t.Helper()
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
+	transcript, err := claudecode.FindTranscript(claudecode.LocalFiles{}, writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
-		t.Fatalf("TranscriptPath() = %v", err)
+		t.Fatalf("FindTranscript() = %v", err)
 	}
-	conversation, err := claudecode.ReadConversation(path)
+	conversation, err := transcript.ReadConversation()
 	if err != nil {
 		t.Fatalf("ReadConversation() = %v", err)
 	}
@@ -154,18 +154,18 @@ func TestEntryWithoutAnIdentifierStillHasOneTheScreenCanTell(t *testing.T) {
 
 func TestRevisionChangesWhenTheTranscriptGrows(t *testing.T) {
 	directory := writeClaudeCode(t, 4242, userLine(t, "u1", "one"))
-	path, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242})
+	transcript, err := claudecode.FindTranscript(claudecode.LocalFiles{}, directory, claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := claudecode.ReadConversation(path)
+	read, err := transcript.ReadConversation()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if same, err := claudecode.Revision(path); err != nil || same != read.Revision {
+	if same, err := transcript.Revision(); err != nil || same != read.Revision {
 		t.Fatalf("Revision() = %q, %v; the conversation read said %q", same, err, read.Revision)
 	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	file, err := os.OpenFile(filepath.Join(directory, "projects", "-work-pelican", sessionID+".jsonl"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestRevisionChangesWhenTheTranscriptGrows(t *testing.T) {
 		t.Fatal(err)
 	}
 	file.Close()
-	if grown, err := claudecode.Revision(path); err != nil || grown == read.Revision {
+	if grown, err := transcript.Revision(); err != nil || grown == read.Revision {
 		t.Fatalf("Revision() after another line = %q, %v; before it was %q", grown, err, read.Revision)
 	}
 }
@@ -182,8 +182,8 @@ func TestProcessThatIsNotTheRecordedClaudeCodeHasNoTranscript(t *testing.T) {
 	// sessions/4242.json は、終わった Claude Code が残したもので、番号 4242 はいま別のプロセスである。
 	directory := writeClaudeCode(t, 9000, userLine(t, "u1", "one"))
 	for _, processID := range []int{4242, 5000} {
-		if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: processID}); !errors.Is(err, claudecode.ErrNoTranscript) {
-			t.Fatalf("TranscriptPath(%d) = %v, want ErrNoTranscript", processID, err)
+		if _, err := claudecode.FindTranscript(claudecode.LocalFiles{}, directory, claudecode.RunningProcess{ID: processID}); !errors.Is(err, claudecode.ErrNoTranscript) {
+			t.Fatalf("FindTranscript(%d) = %v, want ErrNoTranscript", processID, err)
 		}
 	}
 }
@@ -194,11 +194,11 @@ func TestRecordLeftByAKilledClaudeCodeIsNotReadForANewProcessWithTheSameNumber(t
 	directory := t.TempDir()
 	writeFile(t, filepath.Join(directory, "sessions", "4242.json"), `{"pid":4242,"sessionId":"`+sessionID+`","procStart":"1000"}`)
 	writeFile(t, filepath.Join(directory, "projects", "-work-pelican", sessionID+".jsonl"), userLine(t, "u1", "one")+"\n")
-	if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242, StartMark: "2000"}); !errors.Is(err, claudecode.ErrNoTranscript) {
-		t.Fatalf("TranscriptPath() for a process that started later = %v, want ErrNoTranscript", err)
+	if _, err := claudecode.FindTranscript(claudecode.LocalFiles{}, directory, claudecode.RunningProcess{ID: 4242, StartMark: "2000"}); !errors.Is(err, claudecode.ErrNoTranscript) {
+		t.Fatalf("FindTranscript() for a process that started later = %v, want ErrNoTranscript", err)
 	}
-	if _, err := claudecode.TranscriptPath(directory, claudecode.RunningProcess{ID: 4242, StartMark: "1000"}); err != nil {
-		t.Fatalf("TranscriptPath() for the process that wrote the record = %v", err)
+	if _, err := claudecode.FindTranscript(claudecode.LocalFiles{}, directory, claudecode.RunningProcess{ID: 4242, StartMark: "1000"}); err != nil {
+		t.Fatalf("FindTranscript() for the process that wrote the record = %v", err)
 	}
 }
 
@@ -229,11 +229,11 @@ func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
 		lines = append(lines, userLine(t, "u"+strconv.Itoa(index), strconv.Itoa(index)+" "+long))
 	}
 	lines = append(lines, assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}}))
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
+	transcript, err := claudecode.FindTranscript(claudecode.LocalFiles{}, writeClaudeCode(t, 4242, lines...), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
-	newest, err := claudecode.ReadConversation(path)
+	newest, err := transcript.ReadConversation()
 	if err != nil || !newest.Earlier || newest.Start <= 0 {
 		t.Fatalf("newest part = earlier %v, start %d, %v", newest.Earlier, newest.Start, err)
 	}
@@ -257,7 +257,7 @@ func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
 		if pages > 60 {
 			t.Fatal("reading earlier parts does not reach the start")
 		}
-		if part, err = claudecode.ReadEarlier(path, part.Start); err != nil {
+		if part, err = transcript.ReadEarlier(part.Start); err != nil {
 			t.Fatalf("ReadEarlier() = %v", err)
 		}
 	}
@@ -273,12 +273,12 @@ func TestEarlierPartIsReadFromWhereTheNewerPartStarts(t *testing.T) {
 func TestToolCallInAnEarlierPartIsNotShownAsStillRunning(t *testing.T) {
 	call := assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}})
 	result := userLine(t, "u1", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"}})
-	path, err := claudecode.TranscriptPath(writeClaudeCode(t, 4242, call, result), claudecode.RunningProcess{ID: 4242})
+	transcript, err := claudecode.FindTranscript(claudecode.LocalFiles{}, writeClaudeCode(t, 4242, call, result), claudecode.RunningProcess{ID: 4242})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 呼び出しの行のすぐ後ろで切った、前の部分。結果はその後ろにある。
-	earlier, err := claudecode.ReadEarlier(path, int64(len(call)+1))
+	earlier, err := transcript.ReadEarlier(int64(len(call) + 1))
 	if err != nil || len(earlier.Entries) != 1 {
 		t.Fatalf("earlier part = %+v, %v", earlier.Entries, err)
 	}

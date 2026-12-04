@@ -13,7 +13,7 @@ import (
 
 func TestAttachedImageIsWrittenWhereOnlyTheUserReadsIt(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "attached")
-	path, err := claudecode.SaveAttachedImage(directory, onePixelPNG)
+	path, err := claudecode.SaveAttachedImage(claudecode.LocalFiles{}, directory, onePixelPNG)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestAttachedImageIsWrittenWhereOnlyTheUserReadsIt(t *testing.T) {
 }
 
 func TestContentsThatAreNotAnImageAreRefused(t *testing.T) {
-	_, err := claudecode.SaveAttachedImage(t.TempDir(), []byte("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"))
+	_, err := claudecode.SaveAttachedImage(claudecode.LocalFiles{}, t.TempDir(), []byte("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"))
 	if !errors.Is(err, claudecode.ErrNotAnImage) {
 		t.Fatalf("err = %v, want ErrNotAnImage", err)
 	}
@@ -39,7 +39,7 @@ func TestContentsThatAreNotAnImageAreRefused(t *testing.T) {
 
 func TestSavingAnImageRemovesTheOnesSentLongAgo(t *testing.T) {
 	directory := t.TempDir()
-	old, err := claudecode.SaveAttachedImage(directory, onePixelPNG)
+	old, err := claudecode.SaveAttachedImage(claudecode.LocalFiles{}, directory, onePixelPNG)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestSavingAnImageRemovesTheOnesSentLongAgo(t *testing.T) {
 	if err := os.Chtimes(old, longAgo, longAgo); err != nil {
 		t.Fatal(err)
 	}
-	recent, err := claudecode.SaveAttachedImage(directory, onePixelPNG)
+	recent, err := claudecode.SaveAttachedImage(claudecode.LocalFiles{}, directory, onePixelPNG)
 	if err != nil {
 		t.Fatal(err)
 	}

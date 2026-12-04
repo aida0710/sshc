@@ -12,13 +12,12 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/claudecode"
-	"sshc/internal/terminal"
 )
 
 // Conversation は、セッションの前面の Claude Code とユーザーの会話を答える。画面はこれをチャットの形で出す。
-// ブラウザが指定するのはセッションだけで、どの記録を読むかは、そのセッションの PTY が動かしているプロセスから
-// ここで決める。ブラウザは SFTP のプレビューでローカルのファイルをすでに読めるので、この答えが新しく見せる
-// ものは無い。
+// ブラウザが指定するのはセッションだけで、どの記録を読むかは、そのセッションのシェルが前面で動かしている
+// プロセスからエンジンが決める（ローカルシェルはこのマシン、SSH のセッションは接続先）。ブラウザは SFTP の
+// プレビューで、どちらのファイルもすでに読めるので、この答えが新しく見せるものは無い。
 func (h TerminalHandlers) Conversation(c *echo.Context) error {
 	id, ok := sessionIDParam(c)
 	if !ok {
@@ -28,14 +27,14 @@ func (h TerminalHandlers) Conversation(c *echo.Context) error {
 	if !ok {
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
 	}
-	transcript, err := h.foregroundTranscript(session.ForegroundProcesses())
+	foreground, err := session.ForegroundClaudeCode(c.Request().Context())
 	if errors.Is(err, claudecode.ErrNoTranscript) {
 		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
 	}
 	if err != nil {
 		return err
 	}
-	conversation, unchanged, err := readAskedConversation(transcript, c.QueryParam("before"), c.QueryParam("revision"))
+	conversation, unchanged, err := readAskedConversation(foreground.Transcript, c.QueryParam("before"), c.QueryParam("revision"))
 	if errors.Is(err, errInvalidConversationCursor) {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
@@ -67,14 +66,14 @@ func (h TerminalHandlers) ConversationImage(c *echo.Context) error {
 	if !ok {
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
 	}
-	transcript, err := h.foregroundTranscript(session.ForegroundProcesses())
+	foreground, err := session.ForegroundClaudeCode(c.Request().Context())
 	if errors.Is(err, claudecode.ErrNoTranscript) {
 		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
 	}
 	if err != nil {
 		return err
 	}
-	mediaType, contents, err := claudecode.ReadImage(transcript, c.Param("image"))
+	mediaType, contents, err := foreground.Transcript.ReadImage(c.Param("image"))
 	if errors.Is(err, claudecode.ErrNoImage) {
 		return problem(c, http.StatusNotFound, "terminal_conversation_image_not_found")
 	}
@@ -104,9 +103,9 @@ func isConversationImagesPath(path string) bool {
 // ショットが収まる。Claude Code は、読んだ画像を自分で縮めてから送る。
 const MaxConversationImageBodyCeiling = int64(20 << 20)
 
-// AttachConversationImage は、チャットから送る画像を、セッションのシェルが動くマシン（このエンジンのマシン）の
-// ファイルに書き、その場所を答える。画面はその場所を Claude Code の入力欄に貼り付け、Claude Code が画像として読む。
-// 書く場所と名前はここで決め、ブラウザからは受け取らない。
+// AttachConversationImage は、チャットから送る画像を、セッションの前面の Claude Code が動くマシン（ローカルシェルは
+// このマシン、SSH のセッションは接続先）のファイルに書き、その場所を答える。画面はその場所を Claude Code の入力欄に
+// 貼り付け、Claude Code が画像として読む。書く場所と名前はエンジンが決め、ブラウザからは受け取らない。
 func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	id, ok := sessionIDParam(c)
 	if !ok {
@@ -116,11 +115,11 @@ func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	if !ok {
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
 	}
-	// 画像を読めるのは、このマシンで動く Claude Code だけである。
-	if _, err := h.foregroundTranscript(session.ForegroundProcesses()); err != nil {
-		if errors.Is(err, claudecode.ErrNoTranscript) {
-			return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
-		}
+	foreground, err := session.ForegroundClaudeCode(c.Request().Context())
+	if errors.Is(err, claudecode.ErrNoTranscript) {
+		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
+	}
+	if err != nil {
 		return err
 	}
 	contents, err := io.ReadAll(io.LimitReader(c.Request().Body, MaxConversationImageBodyCeiling+1))
@@ -130,15 +129,7 @@ func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	if int64(len(contents)) > MaxConversationImageBodyCeiling {
 		return problem(c, http.StatusRequestEntityTooLarge, "request_body_too_large")
 	}
-	attachedImageDirectory := h.AttachedImageDirectory
-	if attachedImageDirectory == nil {
-		attachedImageDirectory = claudecode.AttachedImageDirectory
-	}
-	directory, err := attachedImageDirectory()
-	if err != nil {
-		return err
-	}
-	path, err := claudecode.SaveAttachedImage(directory, contents)
+	path, err := foreground.AttachedImages.Save(contents)
 	if errors.Is(err, claudecode.ErrNotAnImage) {
 		return problem(c, http.StatusBadRequest, "terminal_conversation_not_an_image")
 	}
@@ -160,21 +151,21 @@ var errInvalidConversationCursor = errors.New("httpserver: the conversation curs
 
 // readAskedConversation は、画面が聞いた部分の会話を読む。before があれば、その位置より前の部分。無ければ記録の
 // 終わりの部分で、画面が持っている revision のままなら読まずに unchanged で答える（画面は数秒ごとに聞き直す）。
-func readAskedConversation(transcript string, before string, shown string) (conversation claudecode.Conversation, unchanged bool, err error) {
+func readAskedConversation(transcript claudecode.Transcript, before string, shown string) (conversation claudecode.Conversation, unchanged bool, err error) {
 	if before != "" {
 		position, err := strconv.ParseInt(before, 10, 64)
 		if err != nil || position <= 0 {
 			return claudecode.Conversation{}, false, errInvalidConversationCursor
 		}
-		conversation, err := claudecode.ReadEarlier(transcript, position)
+		conversation, err := transcript.ReadEarlier(position)
 		return conversation, false, err
 	}
 	if shown != "" {
-		if revision, err := claudecode.Revision(transcript); err == nil && revision == shown {
+		if revision, err := transcript.Revision(); err == nil && revision == shown {
 			return claudecode.Conversation{Revision: revision}, true, nil
 		}
 	}
-	conversation, err = claudecode.ReadConversation(transcript)
+	conversation, err = transcript.ReadConversation()
 	return conversation, false, err
 }
 
@@ -198,18 +189,6 @@ func boundedConversationAnswer(conversation claudecode.Conversation) ([]byte, er
 		conversation.Earlier = true
 		conversation.Start = conversation.Entries[0].Offset
 	}
-}
-
-// foregroundTranscript は、前面のプロセスグループに Claude Code がいれば、その会話の記録の場所を返す。
-func (h TerminalHandlers) foregroundTranscript(processes []terminal.ForegroundProcess, running bool) (string, error) {
-	if !running {
-		return "", claudecode.ErrNoTranscript
-	}
-	candidates := make([]claudecode.RunningProcess, 0, len(processes))
-	for _, process := range processes {
-		candidates = append(candidates, claudecode.RunningProcess{ID: process.ID, StartMark: process.StartMark})
-	}
-	return claudecode.GroupTranscript(candidates)
 }
 
 func conversationView(conversation claudecode.Conversation) api.TerminalConversation {

@@ -3,6 +3,8 @@ package terminal
 import (
 	"os"
 	"strconv"
+
+	"sshc/internal/procstat"
 )
 
 // ForegroundProcesses は、前面のプロセスグループのプロセスを /proc から探す。Linux には、グループの
@@ -41,9 +43,9 @@ func groupMember(name string, group int) (ForegroundProcess, bool) {
 	if err != nil {
 		return ForegroundProcess{}, false
 	}
-	_, fields, ok := processStatFields(string(stat))
-	if !ok || fields[processGroupField] != strconv.Itoa(group) {
+	parsed, ok := procstat.Parse(string(stat))
+	if !ok || parsed.Field(procstat.ProcessGroup) != strconv.Itoa(group) {
 		return ForegroundProcess{}, false
 	}
-	return ForegroundProcess{ID: id, StartMark: fields[startTimeField]}, true
+	return ForegroundProcess{ID: id, StartMark: parsed.Field(procstat.StartTime)}, true
 }

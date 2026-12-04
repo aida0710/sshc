@@ -22,11 +22,11 @@ function imageMarkCount(text: string): number {
 
 // useAttachedImages は、チャットの入力欄に付けた画像を持ち、Claude Code に渡す。
 //
-// 画像は、エンジンのマシンのファイルに書き、その場所を Claude Code の入力欄に貼り付ける。Claude Code は貼り付けた
-// 場所の画像を読み、入力欄に [Image #n] の印を出す。読み終える前に文を送ると画像が付かないので（2.1.335 で
+// 画像は、Claude Code と同じマシン（SSH のセッションなら接続先）のファイルに書き、その場所を Claude Code の入力欄に
+// 貼り付ける。Claude Code は貼り付けた場所の画像を読み、入力欄に [Image #n] の印を出す。読み終える前に文を送ると画像が付かないので（2.1.335 で
 // 確認）、印が出るのを待ってから次へ進む。
 export function useAttachedImages({ attach, screen, sendPaste, onProblem }: {
-  // attach は、画像をエンジンのマシンのファイルに書き、その場所を返す。
+  // attach は、画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
   attach: (image: Blob) => Promise<string>;
   screen: TerminalScreen;
   sendPaste: (text: string) => void;

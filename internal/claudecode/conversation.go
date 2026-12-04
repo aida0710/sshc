@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"os"
+	"io/fs"
 	"strconv"
 )
 
@@ -112,9 +112,9 @@ const (
 	maximumLineBytes = 8 << 20
 )
 
-// Revision は、場所 path の記録の今の Revision を返す。記録を読まずに、変わったかを確かめるのに使う。
-func Revision(path string) (string, error) {
-	info, err := os.Stat(path)
+// Revision は、記録の今の Revision を返す。記録を読まずに、変わったかを確かめるのに使う。
+func (t Transcript) Revision() (string, error) {
+	info, err := t.files.Stat(t.path)
 	if err != nil {
 		return "", errors.Join(ErrNoTranscript, err)
 	}
@@ -122,24 +122,24 @@ func Revision(path string) (string, error) {
 }
 
 // revisionOf は、大きさと書き換えた時刻から Revision を作る。記録は追記だけなので、大きさが同じなら中身も同じである。
-func revisionOf(info os.FileInfo) string {
+func revisionOf(info fs.FileInfo) string {
 	return strconv.FormatInt(info.Size(), 36) + "-" + strconv.FormatInt(info.ModTime().UnixNano(), 36)
 }
 
-// ReadConversation は、場所 path の記録の終わりの部分を会話として読む。
-func ReadConversation(path string) (Conversation, error) {
-	return readWindow(path, endOfTranscript)
+// ReadConversation は、記録の終わりの部分を会話として読む。
+func (t Transcript) ReadConversation() (Conversation, error) {
+	return t.readWindow(endOfTranscript)
 }
 
-// ReadEarlier は、場所 path の記録のうち、位置 before より前の部分を会話として読む。before には、前に読んだ
-// Conversation の Start を渡す。
+// ReadEarlier は、記録のうち、位置 before より前の部分を会話として読む。before には、前に読んだ Conversation の
+// Start を渡す。
 //
 // 結果が before より後ろにある道具の呼び出しは、終わったものとして返す。続きの部分は、画面がすでに持っている。
-func ReadEarlier(path string, before int64) (Conversation, error) {
+func (t Transcript) ReadEarlier(before int64) (Conversation, error) {
 	if before <= 0 {
 		return Conversation{}, ErrNoTranscript
 	}
-	conversation, err := readWindow(path, before)
+	conversation, err := t.readWindow(before)
 	if err != nil {
 		return Conversation{}, err
 	}
@@ -156,13 +156,8 @@ func ReadEarlier(path string, before int64) (Conversation, error) {
 const endOfTranscript = -1
 
 // readWindow は、記録の位置 end（endOfTranscript なら終わり）より前の、maximumTranscriptTailBytes までを読む。
-func readWindow(path string, end int64) (Conversation, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return Conversation{}, errors.Join(ErrNoTranscript, err)
-	}
-	defer file.Close()
-	info, err := file.Stat()
+func (t Transcript) readWindow(end int64) (Conversation, error) {
+	info, err := t.files.Stat(t.path)
 	if err != nil {
 		return Conversation{}, errors.Join(ErrNoTranscript, err)
 	}
@@ -170,10 +165,11 @@ func readWindow(path string, end int64) (Conversation, error) {
 		end = info.Size()
 	}
 	start := max(end-maximumTranscriptTailBytes, 0)
-	if _, err := file.Seek(start, io.SeekStart); err != nil {
-		return Conversation{}, err
+	window, err := t.readRange(start, end)
+	if err != nil {
+		return Conversation{}, errors.Join(ErrNoTranscript, err)
 	}
-	reader := bufio.NewReaderSize(io.LimitReader(file, end-start), 64<<10)
+	reader := bufio.NewReaderSize(bytes.NewReader(window), 64<<10)
 	position := start
 	if start > 0 {
 		// 途中から読み始めた行は欠けているので捨てる。
@@ -217,6 +213,22 @@ func readWindow(path string, end int64) (Conversation, error) {
 		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts(),
 		Model: builder.model, Effort: builder.effort,
 	}, nil
+}
+
+// readRange は、記録の位置 start から end の手前までを読む。SFTP で読むときに往復を重ねられるように、1度に
+// 読む。記録が end より短ければ、終わりまでを返す。
+func (t Transcript) readRange(start, end int64) ([]byte, error) {
+	reader, err := t.files.OpenAt(t.path, start)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	contents := make([]byte, end-start)
+	read, err := io.ReadFull(reader, contents)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, err
+	}
+	return contents[:read], nil
 }
 
 // newestWithin は、entries の終わりから、文字を合わせて limit バイトに収まる分を返す。いちばん新しい項目は、

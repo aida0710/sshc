@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"sshc/internal/procstat"
 )
 
 // userHZ は、/proc の時間の単位である。Linux は USER_HZ の刻みで報告し、Go がビルドできるどのアーキテクチャでも
@@ -36,38 +38,18 @@ func (p *unixProcess) ForegroundProgram() (ForegroundProgram, bool) {
 	return ForegroundProgram{Group: group, Name: name, Running: max(since-started, 0)}, true
 }
 
-// /proc/<pid>/stat の、名前のあと（3番目の state）から数えた欄の位置である。
-const (
-	processGroupField = 5 - 3
-	startTimeField    = 22 - 3
-)
-
 // parseProcessStat は、/proc/<pid>/stat の行 `pid (name) state ppid ... starttime ...` から、名前と（起動から
 // 数えた）開始時刻を読む。
 func parseProcessStat(stat string) (string, time.Duration, bool) {
-	name, fields, ok := processStatFields(stat)
+	parsed, ok := procstat.Parse(stat)
 	if !ok {
 		return "", 0, false
 	}
-	ticks, err := strconv.ParseUint(fields[startTimeField], 10, 64)
+	ticks, err := strconv.ParseUint(parsed.Field(procstat.StartTime), 10, 64)
 	if err != nil {
 		return "", 0, false
 	}
-	return cleanDisplayText(name, MaxTitle), time.Duration(ticks) * time.Second / userHZ, true
-}
-
-// processStatFields は、/proc/<pid>/stat の行を、名前と、そのあとの欄に分ける。名前そのものが空白や括弧を
-// 含むことがあるので、名前は最後の `)` で終わる。開始時刻の欄まで無い行は読まない。
-func processStatFields(stat string) (string, []string, bool) {
-	open, closing := strings.IndexByte(stat, '('), strings.LastIndexByte(stat, ')')
-	if open < 0 || closing < open {
-		return "", nil, false
-	}
-	fields := strings.Fields(stat[closing+1:])
-	if len(fields) <= startTimeField {
-		return "", nil, false
-	}
-	return stat[open+1 : closing], fields, true
+	return cleanDisplayText(parsed.Name, MaxTitle), time.Duration(ticks) * time.Second / userHZ, true
 }
 
 // parseUptime は、マシンが起動してからの長さを /proc/uptime から読む。

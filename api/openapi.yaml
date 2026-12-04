@@ -2005,8 +2005,8 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
-  # ローカルシェルの前面の Claude Code とユーザーの会話。Claude Code がこのマシンに書く記録から読み、画面が
-  # チャットの形で出す。答えられるのは Linux と macOS の PTY だけ。
+  # セッションの前面の Claude Code とユーザーの会話。Claude Code がそのマシンに書く記録から読み、画面が
+  # チャットの形で出す。答えられるのは、Linux と macOS のローカルシェルと、Linux の SSH の接続先だけ。
   /api/v1/terminal/sessions/{id}/conversation:
     get:
       operationId: terminalSessionConversation
