@@ -26,7 +26,6 @@ import { KeyTrashConfirmation } from "./KeyTrashConfirmation";
 import { KeyTrashTable } from "./KeyTrashTable";
 import { KeyGenerationSection } from "./KeyGenerationSection";
 import { useTranslate } from "../i18n/context";
-import { primaryAction } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
 import { Icon } from "../ui/icons";
 import { PageHeader, PageSection, PageSectionFrame, PageStateFrame, SummaryStat, SummaryStats } from "../ui/page";
@@ -367,16 +366,16 @@ export function KeysScreen({
         title={t("keys.heading")}
         actions={
           // The form to create a key opens above the list only when asked for, as the Vault pages add an item.
-          <button
-            type="button"
+          <Button
+            kind="primary"
             aria-expanded={creating}
             aria-controls="create-key-heading"
             onClick={() => setCreating((open) => !open)}
-            className={`${primaryAction} inline-flex min-h-11 items-center gap-1.5 md:min-h-0`}
+            className="inline-flex min-h-11 items-center gap-1.5 md:min-h-0"
           >
             <Icon name="plus" className="size-[15px]" />
             {t("keys.createHeading")}
-          </button>
+          </Button>
         }
       />
       {noKeys ? null : (

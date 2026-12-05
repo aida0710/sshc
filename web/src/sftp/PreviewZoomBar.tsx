@@ -21,15 +21,15 @@ export function PreviewZoomBar({ scale, placement, onZoomIn, onZoomOut, onFit }:
     <div role="group" aria-label={t("sftp.previewZoom")} data-preview-chrome onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
       className={`absolute right-2 z-10 flex items-center rounded-full border border-line bg-card/90 p-0.5 shadow-pane ${placement === "top" ? "top-2 mobile-layout:top-24" : "bottom-2"}`}>
       {/* icon-button-exempt: 画像の上の丸い拡大の帯の中のボタン。帯に合わせて丸い。 */}
-      <button type="button" className={button} aria-label={t("sftp.previewZoomOut")} title={t("sftp.previewZoomOut")} disabled={scale <= 1} onClick={onZoomOut}>
+      <button data-press-shrink="" type="button" className={button} aria-label={t("sftp.previewZoomOut")} title={t("sftp.previewZoomOut")} disabled={scale <= 1} onClick={onZoomOut}>
         <Icon name="zoomOut" className="size-4" />
       </button>
-      <button type="button" className="h-8 min-w-12 rounded-full px-1 text-xs tabular-nums text-ink-muted hover:bg-hover hover:text-ink disabled:hover:bg-transparent"
+      <button data-press-shrink="" type="button" className="h-8 min-w-12 rounded-full px-1 text-xs tabular-nums text-ink-muted hover:bg-hover hover:text-ink disabled:hover:bg-transparent"
         aria-label={t("sftp.previewZoomFit", { percent })} title={t("sftp.previewZoomFit", { percent })} disabled={scale === 1} onClick={onFit}>
         {percent}
       </button>
       {/* icon-button-exempt: 画像の上の丸い拡大の帯の中のボタン。帯に合わせて丸い。 */}
-      <button type="button" className={button} aria-label={t("sftp.previewZoomIn")} title={t("sftp.previewZoomIn")} disabled={scale >= maxPreviewScale} onClick={onZoomIn}>
+      <button data-press-shrink="" type="button" className={button} aria-label={t("sftp.previewZoomIn")} title={t("sftp.previewZoomIn")} disabled={scale >= maxPreviewScale} onClick={onZoomIn}>
         <Icon name="zoomIn" className="size-4" />
       </button>
     </div>

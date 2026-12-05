@@ -88,7 +88,7 @@ export function UpdateBadge({ api: givenApi, current = "", leading, indicator, e
           </>
         )}
         {!hasDetails ? null : (
-          <button type="button" aria-label={t("update.toggleNotice")} aria-expanded={isOpen}
+          <button data-press-shrink="" type="button" aria-label={t("update.toggleNotice")} aria-expanded={isOpen}
             aria-controls={detailsId} className="rounded-sm p-1 hover:bg-hover hover:text-ink" onClick={toggleDetails}>
             <DisclosureChevron expanded={isOpen} className="size-3" />
           </button>

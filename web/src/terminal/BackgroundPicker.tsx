@@ -245,7 +245,7 @@ export function BackgroundPicker({ value, onChange, tint, onTintChange, unchosen
           {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
         </div>
         <ActionArea placement="band" className="bg-toolbar px-4 py-3"
-          start={<button type="button" className="text-sm text-ink-muted transition-colors duration-150 hover:text-ink" onClick={() => setDraft("")}>{t("terminal.backgroundUseNone")}</button>}>
+          start={<button data-press-shrink="" type="button" className="text-sm text-ink-muted transition-colors duration-150 hover:text-ink" onClick={() => setDraft("")}>{t("terminal.backgroundUseNone")}</button>}>
           <Button kind="primary" disabled={busy} onClick={() => { onChange(draft); setLibraryOpen(false); }}>{t("terminal.backgroundUse")}</Button>
         </ActionArea>
       </ModalShell> : null}

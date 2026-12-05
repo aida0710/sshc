@@ -25,7 +25,7 @@ export function HostBlockText({ raw, dirty, onChange, onBack, blockedByFields, d
   return (
     <section aria-label={t("conn.editAsText")} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">
+        <button data-press-shrink="" type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">
           <Icon name="chevronLeft" className="size-3.5" />
           {t("advanced.backToSettings")}
         </button>

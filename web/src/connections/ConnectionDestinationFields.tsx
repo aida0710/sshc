@@ -96,7 +96,7 @@ function DestinationInput({ name, entry, problem, numeric = false }: {
         )}
         {canReset ? (
           // icon-button-exempt: 入力欄の中、高さいっぱいに重ねる戻すボタン（右の角だけ丸め、載せたときだけ出す）。
-          <button
+          <button data-press-shrink=""
             type="button"
             data-touch-compact
             aria-label={t(labels[name].reset)}

@@ -359,7 +359,7 @@ function RemoveToggle({ removed, disabled, label, onToggle }: { removed: boolean
   const t = useTranslate();
   if (removed) {
     return (
-      <button type="button" aria-label={t("advanced.keepNamed", { keyword: label })} disabled={disabled} onClick={onToggle} className="h-[30px] shrink-0 rounded-md px-2 text-xs text-accent hover:bg-hover">
+      <button data-press-shrink="" type="button" aria-label={t("advanced.keepNamed", { keyword: label })} disabled={disabled} onClick={onToggle} className="h-[30px] shrink-0 rounded-md px-2 text-xs text-accent hover:bg-hover">
         {t("host.keep")}
       </button>
     );

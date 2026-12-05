@@ -26,7 +26,7 @@ export function FontSizeTip({ tip, size, settingsSize, onReset }: Props) {
         >
           <span className="py-1 font-mono tabular-nums">{t("terminal.fontSizeTipSize", { size })}</span>
           {!zoomed ? null : (
-            <button
+            <button data-press-shrink=""
               type="button"
               className="rounded-sm px-2 py-1 text-ink-muted hover:bg-hover hover:text-ink mobile-layout:min-h-11 mobile-layout:px-3"
               title={t("terminal.fontSizeTipResetTitle", { size: settingsSize })}

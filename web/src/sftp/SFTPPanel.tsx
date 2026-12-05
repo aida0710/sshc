@@ -552,13 +552,13 @@ export function SFTPPanel({
         <p role="status" className="flex items-center gap-3 rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-muted">
           {/* A phone has no pointer to rest on the words for a tooltip, so they wrap there. */}
           <span title={searchSummary} className={`min-w-0 grow ${mobileInteraction ? "[overflow-wrap:anywhere]" : "truncate"}`}>{searchSummary}</span>
-          <button type="button" disabled={busy} onClick={search.endSearch} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.searchEnd")}</button>
+          <button data-press-shrink="" type="button" disabled={busy} onClick={search.endSearch} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.searchEnd")}</button>
         </p>
       )}
       {actions.undo === null ? null : (
         <p role="status" className="flex items-center gap-3 rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-muted">
           <span title={actions.undo.label} className="min-w-0 grow truncate">{actions.undo.label}</span>
-          <button type="button" disabled={busy} onClick={() => void actions.undo?.run()} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.undo")}</button>
+          <button data-press-shrink="" type="button" disabled={busy} onClick={() => void actions.undo?.run()} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.undo")}</button>
           <IconButton label={t("sftp.dismissUndo")} size={mobileInteraction ? "barLarge" : "compact"} onClick={actions.dismissUndo}>
             <Icon name="close" className={mobileInteraction ? "size-5" : "size-3"} />
           </IconButton>
@@ -600,9 +600,9 @@ export function SFTPPanel({
                   <Icon name="search" className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
                   {filterInput}
                 </label>
-                {compactViewport || !can?.details ? null : <button type="button" disabled={busy} onClick={showDetails} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.details")}</button>}
-                {compactViewport ? null : <button type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
-                {compactViewport || selectedEntry === null || !can?.rename ? null : <button type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
+                {compactViewport || !can?.details ? null : <button data-press-shrink="" type="button" disabled={busy} onClick={showDetails} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.details")}</button>}
+                {compactViewport ? null : <button data-press-shrink="" type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
+                {compactViewport || selectedEntry === null || !can?.rename ? null : <button data-press-shrink="" type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
                 <IconButton label={selectionMenuLabel()} size={mobileInteraction ? "barLarge" : "toolbar"} className="focus:bg-select-fill"
                   aria-haspopup="menu"
                   aria-expanded={!mobileInteraction && menu?.kind === "selected"}

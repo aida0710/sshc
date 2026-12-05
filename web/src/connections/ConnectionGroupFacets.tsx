@@ -199,7 +199,7 @@ export function ConnectionGroupFacets({
           </button>
         </div>
         {hiddenCount === 0 ? null : (
-          <button
+          <button data-press-shrink=""
             type="button"
             aria-pressed={showHidden}
             onClick={() => setShowHidden((current) => !current)}

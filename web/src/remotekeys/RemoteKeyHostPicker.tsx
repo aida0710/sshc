@@ -54,10 +54,10 @@ export function RemoteKeyHostPicker({
             <span className="mr-1 text-xs text-ink-muted">
               {t("rk.hostsSelected", { count: selectedAliases.length })}
             </span>
-            <button type="button" disabled={busy || matchingHosts.length === 0} onClick={onSelectMatches} className={quietAction}>
+            <button data-press-shrink="" type="button" disabled={busy || matchingHosts.length === 0} onClick={onSelectMatches} className={quietAction}>
               {t("rk.selectMatches")}
             </button>
-            <button type="button" disabled={busy || selectedAliases.length === 0} onClick={onClear} className={quietAction}>
+            <button data-press-shrink="" type="button" disabled={busy || selectedAliases.length === 0} onClick={onClear} className={quietAction}>
               {t("rk.clearSelection")}
             </button>
           </div>

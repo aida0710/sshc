@@ -1,5 +1,5 @@
 import { useTranslate } from "../i18n/context";
-import { primaryAction, secondaryAction } from "../ui/form";
+import { Button } from "../ui/surface";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { PermissionSubject } from "./PermissionSubject";
 import { answersOneAtOnce } from "./questionAnswerSteps";
@@ -69,8 +69,8 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
         <p className={heading}>{shownCall === null ? t("conversation.permissionWaiting") : t("conversation.permissionQuestion", { tool: shownCall.name })}</p>
         <PermissionSubject call={shownCall} message={message} />
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <button type="button" className={primaryAction} onClick={onAllow}>{t("conversation.allow")}</button>
-          <button type="button" className={secondaryAction} onClick={onDeny}>{t("conversation.deny")}</button>
+          <Button kind="primary" onClick={onAllow}>{t("conversation.allow")}</Button>
+          <Button onClick={onDeny}>{t("conversation.deny")}</Button>
         </div>
         {answerInTerminal}
       </div>
