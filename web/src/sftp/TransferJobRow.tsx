@@ -52,7 +52,7 @@ function JobAction({ label, icon, tone = "text-ink-muted", disabled = false, onC
   label: string; icon: IconName; tone?: string; disabled?: boolean; onClick: () => Promise<unknown>;
 }) {
   const control = usePendingResult();
-  return <button type="button" aria-label={label} title={label} disabled={disabled || control.pending} aria-busy={control.pending || undefined} onClick={() => control.watch(onClick())}
+  return <button data-press-shrink="" type="button" aria-label={label} title={label} disabled={disabled || control.pending} aria-busy={control.pending || undefined} onClick={() => control.watch(onClick())}
     className={`flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-hover md:size-8 mobile-layout:size-11 ${tone}`}>
     {control.pending ? <WorkingMark className="size-4" /> : <Icon name={icon} className="size-4" />}
   </button>;

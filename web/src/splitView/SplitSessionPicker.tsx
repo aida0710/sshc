@@ -29,7 +29,7 @@ export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
           </li>
         )}
       </ul>
-      <button type="button" className="self-end rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover" onClick={onClose}>{t("splitView.cancel")}</button>
+      <button data-press-shrink="" type="button" className="self-end rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover" onClick={onClose}>{t("splitView.cancel")}</button>
     </ModalShell>
   );
 }

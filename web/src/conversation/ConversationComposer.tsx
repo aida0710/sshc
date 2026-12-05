@@ -143,7 +143,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
                 {/* 外すボタンは、中心を画像の右上の角に置く。押せる範囲はボタンの大きさ（スマホではタッチの決まりの 44px）で、
                     見える丸（removeDisc）は画像を隠さないよう小さくする。 */}
                 {/* icon-button-exempt: 画像の角に重ねる、見える丸が押せる範囲より小さいボタン。 */}
-                <button type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
+                <button data-press-shrink="" type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
                   className="absolute right-0 top-0 flex size-6 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full text-ink">
                   <span className={removeDisc}><Icon name="close" className="size-3" /></span>
                 </button>

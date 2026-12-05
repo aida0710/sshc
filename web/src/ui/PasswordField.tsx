@@ -87,7 +87,7 @@ export function PasswordInput({
         onChange={(event) => onChange(event.target.value)}
         className={`${className} min-w-0 grow pr-14`}
       />
-      <button
+      <button data-press-shrink=""
         type="button"
         disabled={disabled}
         onClick={() => setShown(!shown)}

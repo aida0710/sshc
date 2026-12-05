@@ -22,7 +22,7 @@ function CopyableCode({ code, label, className }: { code: string; label: string;
   const { state, copy } = useClipboardCopy(code);
   const refused = state === "failed";
   return (
-    <button
+    <button data-press-shrink=""
       type="button"
       aria-label={label}
       title={refused ? t("copy.refused") : label}

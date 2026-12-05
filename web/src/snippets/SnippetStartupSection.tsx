@@ -53,7 +53,7 @@ export function SnippetStartupSection({
             <Button busy={assigning} busyLabel={t("busy.setting")} disabled={busy || alias === ""} onClick={onAssign}>
               {t("snippets.setStartup")}
             </Button>
-            <button
+            <button data-press-shrink=""
               type="button"
               disabled={busy || alias === ""}
               className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors duration-150 hover:text-ink"

@@ -21,7 +21,7 @@ export function KeyBarPreview({ layout, selected, onSelect, disabled }: {
   const row = (name: KeyBarRow) => layout[name].map((key, index) => {
     const isSelected = selected?.row === name && selected.index === index;
     return (
-      <button key={`${name}-${index}`} type="button" data-touch-compact disabled={disabled} aria-pressed={isSelected}
+      <button data-press-shrink="" key={`${name}-${index}`} type="button" data-touch-compact disabled={disabled} aria-pressed={isSelected}
         aria-label={spokenKeyName(t, key)}
         onClick={() => onSelect(isSelected ? null : { row: name, index })}
         className={`${keyShape} ${isSelected ? "bg-select-fill text-ink ring-2 ring-inset ring-accent" : "bg-card text-ink"}`}>

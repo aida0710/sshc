@@ -12,7 +12,7 @@ export function ReleasePageLink({ status }: { status: UpdateStatus }) {
   const { pageUrl } = status;
   if (!installsFromReleasePage(status) || availableRelease(status) === undefined || !isReleasePageURL(pageUrl)) return null;
   return (
-    <a href={pageUrl} target="_blank" rel="noopener noreferrer" className={`${primaryAction} inline-flex min-h-11 items-center md:min-h-0`}>
+    <a href={pageUrl} target="_blank" rel="noopener noreferrer" data-press-shrink="" className={`${primaryAction} inline-flex min-h-11 items-center md:min-h-0`}>
       {t("update.openReleasePage")}
     </a>
   );

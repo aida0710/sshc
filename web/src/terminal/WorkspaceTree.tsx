@@ -261,7 +261,7 @@ export function WorkspaceTree({
           {t("workspace.heading")}
         </span>
         {unreadInOrder.length === 0 ? null : (
-          <button
+          <button data-press-shrink=""
             type="button"
             data-touch-dense
             title={t("terminal.openNextUnread")}

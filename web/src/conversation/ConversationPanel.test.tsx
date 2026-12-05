@@ -65,6 +65,14 @@ describe("ConversationPanel", () => {
     expect(given.deny).toHaveBeenCalledOnce();
   });
 
+  it("カードの許可と拒否は、ほかのボタンと同じく、PCでは押しているあいだ縮む", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
+    ]), { programStatus: { state: "blocked", kind: "permission", version: 1 } });
+    expect(screen.getByRole("button", { name: "Allow" })).toHaveAttribute("data-press-shrink");
+    expect(screen.getByRole("button", { name: "Deny" })).toHaveAttribute("data-press-shrink");
+  });
+
   it("どの呼び出しの許可かを記録から決められないときは、Claude Code が報告した文を出して答えさせる", async () => {
     const given = renderPanel(conversationOf([
       { id: "t1", kind: "tool", tool: call("Bash", { summary: "make test", state: "pending" }) },
