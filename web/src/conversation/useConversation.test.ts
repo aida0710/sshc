@@ -9,6 +9,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const answer = (revision: string): Conversation => ({ revision, unchanged: false, earlier: false, entries: [], queued: [] });
@@ -66,6 +67,25 @@ describe("useConversation", () => {
     const afterNotice = source.reads.mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     expect(source.reads.mock.calls.length).toBeGreaterThanOrEqual(afterNotice + 2);
+  });
+
+  it("ページが隠れているあいだは知らせを頼まず、見えたら頼み直して読み直す", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    const source = sourceStandIn();
+    const engine = noticesStandIn();
+    renderConversation(source, engine);
+    await engine.tell(true);
+    expect(engine.watching()).toBe(true);
+    visibility = "hidden";
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(engine.watching()).toBe(false);
+    visibility = "visible";
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(engine.watching()).toBe(true);
+    const beforeNotice = source.reads.mock.calls.length;
+    await engine.tell(true);
+    expect(source.reads).toHaveBeenCalledTimes(beforeNotice + 1);
   });
 
   it("読んでいるあいだに来た知らせは、読み終えてから1度だけ読み直す", async () => {

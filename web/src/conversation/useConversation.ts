@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageVisible } from "../ui/usePageVisible";
 import { usePolling } from "../ui/usePolling";
 import type { Conversation } from "./conversationBlocks";
 import { withEarlierPart, withNewestPart, type ConversationHistory } from "./conversationHistory";
@@ -42,6 +43,8 @@ export type ReadConversation = {
 //
 // 読んでいるあいだは、エンジンに会話の変化を知らせてもらい、知らせが来たときに読み直す。エンジンが記録を見て
 // いないあいだ（記録がまだ無い、知らせない古いエンジン、ストリームが切れている）は、決まった間隔で聞き直す。
+// ページが隠れているあいだは知らせを頼まない。エンジンは頼まれているあいだ記録を見張り続けるので、裏に回した
+// タブがその手間を残さないためである。間隔の聞き直しも、ページが隠れているあいだは止まる（usePolling）。
 export function useConversation({ api, sessionId, claudeCodeReported, shown, notices }: {
   api: ConversationSource;
   sessionId: string;
@@ -58,6 +61,8 @@ export function useConversation({ api, sessionId, claudeCodeReported, shown, not
   const held = useRef(history);
   held.current = history;
   const reading = shown && (claudeCodeReported || history !== null);
+  const pageVisible = usePageVisible();
+  const watching = reading && pageVisible;
 
   const readNewest = async (isCurrent: () => boolean) => {
     const answer = await api.terminalSessionConversation(sessionId, { revision: held.current?.revision });
@@ -71,7 +76,7 @@ export function useConversation({ api, sessionId, claudeCodeReported, shown, not
   usePolling(readNewest, { intervalMs: conversationPollMs, enabled: reading && !watched, immediately: true });
 
   useEffect(() => {
-    if (!reading) return;
+    if (!watching) return;
     let stopped = false;
     // 読み直しは1つずつにする。読んでいるあいだに来た知らせは、読み終えてからもう1度だけ読み直す。
     let inFlight = false;
@@ -98,7 +103,7 @@ export function useConversation({ api, sessionId, claudeCodeReported, shown, not
       stopWatching();
       setWatched(false);
     };
-  }, [reading, notices]);
+  }, [watching, notices]);
 
   const loadEarlier = useCallback(() => {
     const asked = held.current;
