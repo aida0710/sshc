@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
@@ -10,7 +10,8 @@ import { standardConversationLook, type ConversationLook } from "../conversation
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
-import { shownScreenCells, shownScreenText, waitForOutput } from "./screenWaits";
+import type { TerminalScreen } from "../conversation/terminalScreen";
+import { shownScreenCells, shownScreenText, waitForOutput, watchRedraws } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
@@ -377,6 +378,27 @@ export function TerminalView({
   });
   const regionWidth = useElementWidth(region);
   const splitFits = !mobile && regionWidth >= minimumSplitWidthPx;
+  // conversationScreen は、チャットからの操作が読むターミナルの画面である。描画のたびに作り直さない。画面が変わるまで
+  // 待つ処理が、作り直されるたびに待ち直さないためである。
+  const conversationScreen = useMemo<TerminalScreen>(() => ({
+    redrawn: (limitMs, until) => {
+      const view = assembled.current?.view;
+      return view === undefined ? Promise.resolve(false) : waitForOutput(view, limitMs, until);
+    },
+    watchRedraws: (onRedrawn) => {
+      const view = assembled.current?.view;
+      return view === undefined ? () => undefined : watchRedraws(view, onRedrawn);
+    },
+    shownText: () => {
+      const view = assembled.current?.view;
+      return view === undefined ? "" : shownScreenText(view);
+    },
+    shownCells: () => {
+      const view = assembled.current?.view;
+      return view === undefined ? [] : shownScreenCells(view);
+    },
+    columns: () => assembled.current?.view.cols ?? 0,
+  }), []);
   const conversation = useTerminalConversation({
     api,
     session,
@@ -385,20 +407,7 @@ export function TerminalView({
     chosenView: conversationView,
     composer,
     conversationNotices: conversationWatch,
-    screen: {
-      redrawn: (limitMs, until) => {
-        const view = assembled.current?.view;
-        return view === undefined ? Promise.resolve(false) : waitForOutput(view, limitMs, until);
-      },
-      shownText: () => {
-        const view = assembled.current?.view;
-        return view === undefined ? "" : shownScreenText(view);
-      },
-      shownCells: () => {
-        const view = assembled.current?.view;
-        return view === undefined ? [] : shownScreenCells(view);
-      },
-    },
+    screen: conversationScreen,
     sendInput: (text) => assembled.current?.send(text),
     sendPaste: (text) => assembled.current?.paste(text),
     sendKey: (key) => assembled.current?.sendKey(key),

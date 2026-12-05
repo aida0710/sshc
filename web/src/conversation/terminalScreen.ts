@@ -11,8 +11,12 @@ export type TerminalScreen = {
   // 待ち始めてから送ること。何かが描かれただけでは、送ったものをプログラムが受け取ったとは限らないので、until で
   // 待つ画面を必ず言う。
   redrawn: (limitMs: number, until: () => boolean) => Promise<boolean>;
+  // watchRedraws は、ターミナルが出力を描くたびに onRedrawn を呼ぶ。返す関数で止める。
+  watchRedraws: (onRedrawn: () => void) => () => void;
   // shownText は、プログラムがいま描いている1画面ぶんの文字を返す。
   shownText: () => string;
   // shownCells は、shownText と同じ1画面ぶんを、行ごとのマスの並びで返す。字の飾りで見分けるときに使う。
   shownCells: () => ScreenCell[][];
+  // columns は、画面の桁数である。shownText は行の右の空白を除くので、行が端まで埋まっているかはこれと比べる。
+  columns: () => number;
 };

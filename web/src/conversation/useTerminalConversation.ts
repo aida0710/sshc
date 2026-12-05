@@ -12,6 +12,7 @@ import { saveConversationView } from "./savedConversationView";
 import { useTranslate } from "../i18n/context";
 import type { TerminalScreen } from "./terminalScreen";
 import { useAttachedImages } from "./useAttachedImages";
+import { usePermissionChoices } from "./usePermissionChoices";
 import { useConversation, type ConversationNotices, type ConversationSource } from "./useConversation";
 import { useQuestionAnswers } from "./useQuestionAnswers";
 
@@ -101,11 +102,19 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     onProblem: (problem) => notice(t(problem === "too-large" ? "conversation.imageTooLarge" : "conversation.imageNotSent")),
   });
 
+  const programStatus = session.programStatus;
+  const permissionChoices = usePermissionChoices({
+    screen,
+    askedVersion: connected && programStatus?.state === "blocked" && programStatus.kind === "permission" ? programStatus.version : null,
+    sendInput,
+    onStillOpen: () => setAnsweringInTerminal(true),
+  });
+
   // terminalInputClear は、ターミナルの Claude Code の入力欄に、送っていない文が無いかを確かめる。チャットの文は貼り付けと
   // Enter で送るので、ターミナルで打ちかけた文があると、その後ろにつながって一緒に送られる。あれば送らずに知らせる。
   // 返事を待っているあいだは、送った文を確認や問いが受け取り、入力欄には入らないので確かめない。
   function terminalInputClear(): boolean {
-    if (session.programStatus?.state === "blocked" || !claudeCodeInputHasDraft(screen.shownCells())) return true;
+    if (programStatus?.state === "blocked" || !claudeCodeInputHasDraft(screen.shownCells())) return true;
     notice(t("conversation.terminalDraft"));
     return false;
   }
@@ -141,6 +150,9 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
     allow: () => sendInput("1"),
     deny: () => sendKey({ key: "Escape" }),
+    permissionOptions: permissionChoices.options,
+    choosingPermissionOption: permissionChoices.choosing,
+    choosePermissionOption: permissionChoices.choose,
     // 問いは1番目の選択肢を選んだ状態で出る。番号のキーに頼らず、下へ移ってから決める。
     chooseOption(index) {
       for (let moved = 0; moved < index; moved += 1) sendKey({ key: "ArrowDown" });

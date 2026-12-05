@@ -21,6 +21,12 @@ export function waitForOutput(view: WaitedTerminal, limitMs: number, until: () =
   });
 }
 
+// watchRedraws は、ターミナルが出力を描くたびに onRedrawn を呼ぶ。返す関数で止める。
+export function watchRedraws(view: WaitedTerminal, onRedrawn: () => void): () => void {
+  const parsed = view.onWriteParsed(onRedrawn);
+  return () => parsed.dispose();
+}
+
 // shownScreenText は、ターミナルのいちばん下の1画面ぶんの文字を返す。さかのぼって読んでいても、プログラムが
 // いま描いている画面を返す。
 export function shownScreenText(view: WaitedTerminal): string {
