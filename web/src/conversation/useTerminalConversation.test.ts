@@ -22,8 +22,15 @@ function renderConversation(terminalInput: string) {
     terminalSessionConversationImage: () => Promise.reject(new Error("unused")),
     attachTerminalSessionConversationImage: () => Promise.reject(new Error("unused")),
   };
-  // 会話の知らせは届かないことにする。描画のたびに作り直さない。
+  // 会話の知らせは届かないことにする。画面と知らせは、描画のたびに作り直さない。
   const conversationNotices = { watch: () => () => undefined };
+  const screen = {
+    redrawn: () => Promise.resolve(true),
+    watchRedraws: () => () => undefined,
+    shownText: () => "",
+    shownCells: () => inputBoxRows(terminalInput),
+    columns: () => 80,
+  };
   const { result } = renderHook(() => useTerminalConversation({
     api,
     session,
@@ -31,11 +38,7 @@ function renderConversation(terminalInput: string) {
     splitFits: true,
     chosenView: "conversation",
     composer,
-    screen: {
-      redrawn: () => Promise.resolve(true),
-      shownText: () => "",
-      shownCells: () => inputBoxRows(terminalInput),
-    },
+    screen,
     conversationNotices,
     sendInput: (text) => { sent.push(text); },
     sendPaste: (text) => { sent.push(`paste:${text}`); },

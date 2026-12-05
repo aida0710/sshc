@@ -218,6 +218,46 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   await expect(shown).not.toContainText("push the branch too");
 });
 
+const fetchCall = { id: "t9", kind: "tool", tool: tool("WebFetch", "https://example.com/", { detail: "prompt: summarize", state: "pending" }) };
+
+// fetchPermissionPrompt は、Claude Code が URL を読む許可を求めるときの、選択肢までの画面である。選んでいる印の「❯」は、
+// シェルへ打つ文字を ASCII に保つため、printf の8進数（UTF-8 の E2 9D AF）で書く。printf の書式は ' で囲むので、
+// 文の中の ' は '\'' にする。
+const fetchPermissionPrompt = [
+  " Do you want to allow Claude to fetch this content?",
+  " \\342\\235\\257 1. Yes",
+  "   2. Yes, and don't ask again for example.com",
+  "   3. No, and tell Claude what to do differently (esc)",
+].join("\\n").replaceAll("'", "'\\''");
+
+test("a permission prompt is answered with the options Claude Code shows in the terminal", async ({ page, installation }) => {
+  await answerConversation(page, [fetchCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission", fetchPermissionPrompt);
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log).toContainText("Allow WebFetch to run?");
+  await changeDisplayLanguage(page, "ja");
+  const chat = page.getByRole("log", { name: "Claude Codeとの会話" });
+  await expect(chat).toContainText("WebFetchの実行を許可しますか？");
+  // 選択肢は、ターミナルの画面のとおりに出る。［許可］［拒否］の代わりに、選んだ番号のキーを送る。
+  await expect(chat.getByRole("button", { name: /^(Yes|No)\b/ })).toHaveText(["1Yes", "2Yes, and don't ask again for example.com", "3No, and tell Claude what to do differently (esc)"]);
+  await expect(chat.getByRole("button", { name: "許可", exact: true })).toHaveCount(0);
+  // 撮る前に会話の終わりまで送る。
+  await chat.hover();
+  await page.mouse.wheel(0, 2000);
+  await capture(page, "pc-conversation-permission-options");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await capture(page, "phone-conversation-permission-options");
+  // Claude Code は大きさが変わると確認を描き直すが、代わりのシェルは描き直さず、選択肢の行がターミナルの折り返しで
+  // 崩れたままになる。カードは画面の選択肢がカードと違うと番号を送らないので、元の大きさに戻してから選ぶ。
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await chat.getByRole("button", { name: /don't ask again for example\.com/ }).click();
+  await page.getByRole("button", { name: /^表示を切り替える/ }).click();
+  // 打ったキーは、画面の最後の行（選択肢の下）に出る。
+  await expect(page.getByRole("region", { name: /のターミナル$/ }).locator("[data-terminal-host]")).toContainText("(esc)2");
+});
+
 test("on a phone the chat takes the place of the key bar, and a question is answered by its options", async ({ page, installation }) => {
   test.setTimeout(90_000);
   await answerConversation(page, [questionCall]);

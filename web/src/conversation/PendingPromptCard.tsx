@@ -2,6 +2,7 @@ import { useTranslate } from "../i18n/context";
 import { Button } from "../ui/surface";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { PermissionSubject } from "./PermissionSubject";
+import { PromptOptionButton } from "./PromptOptionButton";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
 
@@ -10,7 +11,7 @@ const heading = "text-ui font-semibold text-notice-ink";
 
 // PendingPromptCard は、Claude Code がユーザーの返事を待っているときに、会話の最後に出すカードである。
 // 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。
-export function PendingPromptCard({ kind, call, message, answering, onAllow, onDeny, onChoose, onAnswer, onShowTerminal }: {
+export function PendingPromptCard({ kind, call, message, answering, onAllow, onDeny, permissionOptions, choosingPermissionOption, onChoosePermissionOption, onChoose, onAnswer, onShowTerminal }: {
   // kind は、Claude Code が報告した、待っているものの種類である。
   kind: "permission" | "question" | "auth" | undefined;
   // call は、返事を待っている道具の呼び出しである。会話の記録から1つに決められなければ null。
@@ -19,6 +20,11 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
   message: string;
   onAllow: () => void;
   onDeny: () => void;
+  // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である（「Yes, and don't ask again for …」など）。
+  // 読めなければ null で、［許可］［拒否］を出す。
+  permissionOptions: readonly string[] | null;
+  choosingPermissionOption: boolean;
+  onChoosePermissionOption: (index: number) => void;
   // answering は、問いの答えを Claude Code に送っている最中かである。
   answering: boolean;
   // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
@@ -49,11 +55,7 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
         <p className={heading}>{question.text}</p>
         <div className="mt-2.5 flex flex-col gap-2">
           {question.options.map((option, index) => (
-            <button key={index} type="button" onClick={() => onChoose(index)}
-              className="flex min-h-11 items-center gap-2.5 rounded-md border border-control-line bg-card px-3 py-2 text-left text-ui text-ink hover:bg-hover">
-              <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-sm bg-well text-2xs text-ink-muted">{index + 1}</span>
-              {option}
-            </button>
+            <PromptOptionButton key={index} number={index + 1} label={option} onClick={() => onChoose(index)} />
           ))}
         </div>
         {answerInTerminal}
@@ -68,10 +70,19 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
       <div className={card}>
         <p className={heading}>{shownCall === null ? t("conversation.permissionWaiting") : t("conversation.permissionQuestion", { tool: shownCall.name })}</p>
         <PermissionSubject call={shownCall} message={message} />
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <Button kind="primary" onClick={onAllow}>{t("conversation.allow")}</Button>
-          <Button onClick={onDeny}>{t("conversation.deny")}</Button>
-        </div>
+        {permissionOptions === null ? (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button kind="primary" onClick={onAllow}>{t("conversation.allow")}</Button>
+            <Button onClick={onDeny}>{t("conversation.deny")}</Button>
+          </div>
+        ) : (
+          // 選択肢の文は Claude Code の画面のまま（英語）出す。訳すと、ターミナルの画面と見比べられなくなる。
+          <div className="mt-2.5 flex flex-col gap-2">
+            {permissionOptions.map((option, index) => (
+              <PromptOptionButton key={index} number={index + 1} label={option} disabled={choosingPermissionOption} onClick={() => onChoosePermissionOption(index)} />
+            ))}
+          </div>
+        )}
         {answerInTerminal}
       </div>
     );

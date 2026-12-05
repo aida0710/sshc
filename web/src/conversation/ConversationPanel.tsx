@@ -53,6 +53,11 @@ export type ConversationActions = {
   stop: () => void;
   allow: () => void;
   deny: () => void;
+  // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である。読めなければ null で、［許可］［拒否］で
+  // 答えてもらう。choosePermissionOption は index 番目（0 から）の選択肢で答え、choosingPermissionOption はその最中かである。
+  permissionOptions: readonly string[] | null;
+  choosingPermissionOption: boolean;
+  choosePermissionOption: (index: number) => void;
   chooseOption: (index: number) => void;
   showTerminal: () => void;
 };
@@ -176,6 +181,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               message={programStatus?.message ?? ""}
               onAllow={actions.allow}
               onDeny={actions.deny}
+              permissionOptions={actions.permissionOptions}
+              choosingPermissionOption={actions.choosingPermissionOption}
+              onChoosePermissionOption={actions.choosePermissionOption}
               answering={actions.answeringQuestions}
               onChoose={actions.chooseOption}
               onAnswer={(answers) => actions.answerQuestions(awaited?.questions ?? [], answers)}

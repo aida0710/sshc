@@ -18,7 +18,8 @@ function conversationOf(entries: ConversationEntry[], more: Partial<Conversation
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
     text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
-    attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, answerQuestions: vi.fn(), answeringQuestions: false, ...more,
+    attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, answerQuestions: vi.fn(), answeringQuestions: false,
+    permissionOptions: null, choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
   };
 }
 
@@ -71,6 +72,18 @@ describe("ConversationPanel", () => {
     ]), { programStatus: { state: "blocked", kind: "permission", version: 1 } });
     expect(screen.getByRole("button", { name: "Allow" })).toHaveAttribute("data-press-shrink");
     expect(screen.getByRole("button", { name: "Deny" })).toHaveAttribute("data-press-shrink");
+  });
+
+  it("ターミナルの確認の選択肢が読めたら、その選択肢で答えさせる", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("WebFetch", { summary: "https://example.com/", state: "pending" }) },
+    ]), {
+      programStatus: { state: "blocked", kind: "permission", version: 1 },
+      given: actions({ permissionOptions: ["Yes", "Yes, and don't ask again for example.com", "No, and tell Claude what to do differently (esc)"] }),
+    });
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /don't ask again for example\.com/ }));
+    expect(given.choosePermissionOption).toHaveBeenCalledWith(1);
   });
 
   it("どの呼び出しの許可かを記録から決められないときは、Claude Code が報告した文を出して答えさせる", async () => {
