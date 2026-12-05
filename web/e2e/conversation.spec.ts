@@ -488,6 +488,28 @@ test("with reduced motion, the chat's text box changes its shape at once", async
   expect(stackedAtOnce).toBe(true);
 });
 
+test("with reduced motion, the chat opens at the end of the conversation, above its text box", async ({ page, installation }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // 画面に収まらない長さの会話。
+  const replies = Array.from({ length: 4 }, (_, index) => ({ id: `r${index}`, kind: "reply", text: `返事 ${index}\n\n- 一つ目\n- 二つ目` }));
+  await answerConversation(page, [...entries, ...replies, pushCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log).toContainText("Allow Bash to run?");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+  // 終わりまで送ると、残りのスクロールは無く、最後のカードは入力欄の上で止まる。
+  const leftBelow = () => page.evaluate(() => {
+    const scroller = document.querySelector('[role="log"]')!.parentElement!;
+    const last = document.querySelector('[role="log"]')!.lastElementChild!;
+    const box = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!.closest(".rounded-composer")!;
+    return { scroll: Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight), overBox: Math.round(last.getBoundingClientRect().bottom - box.getBoundingClientRect().top) };
+  });
+  await expect.poll(async () => (await leftBelow()).scroll).toBe(0);
+  expect((await leftBelow()).overBox).toBeLessThanOrEqual(0);
+});
+
 test("earlier messages are loaded into the chat, and what waits in the queue is shown at its end", async ({ page, installation }) => {
   test.setTimeout(90_000);
   const before = [
