@@ -184,6 +184,40 @@ test("a permission question is answered from the chat, and nothing else is sent 
   await expect(terminal).not.toContainText("push the branch too");
 });
 
+// claudeCodeInputBox は、Claude Code が画面の下に出す入力欄（横いっぱいの線2本に挟まれた行）である。typed は欄に打った
+// 文。線（─）と印（❯）は、シェルへ打つ文字を ASCII に保つため、printf の8進数で書く。線の長さは、スマホの幅の
+// ターミナルにも1行で収まる 40 にする。
+const claudeCodeInputBox = (typed: string) => {
+  const rule = "\\342\\224\\200".repeat(40);
+  return `${rule}\\n\\342\\235\\257 ${typed}\\n${rule}`;
+};
+
+test("text typed but not sent in the terminal's Claude Code keeps the chat from sending, and says why", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle", claudeCodeInputBox("half typed"));
+  await showView(page, "Chat");
+  // チャットの文は貼り付けと Enter で送るので、送ると打ちかけの文の後ろにつながる。送らずに、入力欄の文を残す。
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.fill("push the branch too");
+  await field.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Claude Code's input in the terminal has unsent text." })).toBeVisible();
+  await expect(field).toHaveValue("push the branch too");
+  await changeDisplayLanguage(page, "ja");
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
+  await capture(page, "pc-conversation-terminal-draft");
+  await page.setViewportSize({ width: 412, height: 892 });
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
+  await capture(page, "phone-conversation-terminal-draft");
+  // スマホのターミナルの入力欄はチャットと同じ文を持つので、ターミナルの画面だけを見る。
+  await page.getByRole("button", { name: /^表示を切り替える/ }).click();
+  const shown = page.getByRole("region", { name: /のターミナル$/ }).locator("[data-terminal-host]");
+  await expect(shown).toContainText("half typed");
+  await expect(shown).not.toContainText("push the branch too");
+});
+
 test("on a phone the chat takes the place of the key bar, and a question is answered by its options", async ({ page, installation }) => {
   test.setTimeout(90_000);
   await answerConversation(page, [questionCall]);

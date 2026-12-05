@@ -1,6 +1,8 @@
 import type { Terminal } from "@xterm/xterm";
+import type { ScreenCell } from "../conversation/terminalScreen";
 
 type WaitedTerminal = Pick<Terminal, "onWriteParsed" | "buffer" | "rows">;
+type ReadTerminal = Pick<Terminal, "buffer" | "rows" | "cols">;
 
 // waitForOutput は、ターミナルが次の出力を描き、until が true を返すまで待つ。limitMs までに来なければ false。
 // 送ったキーをプログラムが受け取って描き直したことを確かめるのに使う。待ち始めてから送ること（先に送ると、
@@ -28,4 +30,21 @@ export function shownScreenText(view: WaitedTerminal): string {
     lines.push(buffer.getLine(buffer.baseY + row)?.translateToString(true) ?? "");
   }
   return lines.join("\n");
+}
+
+// shownScreenCells は、shownScreenText と同じ1画面ぶんを、行ごとのマスの並びで返す。何も書いていないマスは空白にする。
+export function shownScreenCells(view: ReadTerminal): ScreenCell[][] {
+  const buffer = view.buffer.active;
+  const rows: ScreenCell[][] = [];
+  for (let row = 0; row < view.rows; row += 1) {
+    const line = buffer.getLine(buffer.baseY + row);
+    const cells: ScreenCell[] = [];
+    for (let column = 0; line !== undefined && column < view.cols; column += 1) {
+      const cell = line.getCell(column);
+      if (cell === undefined || cell.getWidth() === 0) continue;
+      cells.push({ text: cell.getChars() || " ", dim: cell.isDim() !== 0 });
+    }
+    rows.push(cells);
+  }
+  return rows;
 }

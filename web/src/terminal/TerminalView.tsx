@@ -10,7 +10,7 @@ import { standardConversationLook, type ConversationLook } from "../conversation
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
-import { shownScreenText, waitForOutput } from "./screenWaits";
+import { shownScreenCells, shownScreenText, waitForOutput } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
@@ -394,6 +394,10 @@ export function TerminalView({
         const view = assembled.current?.view;
         return view === undefined ? "" : shownScreenText(view);
       },
+      shownCells: () => {
+        const view = assembled.current?.view;
+        return view === undefined ? [] : shownScreenCells(view);
+      },
     },
     sendInput: (text) => assembled.current?.send(text),
     sendPaste: (text) => assembled.current?.paste(text),
@@ -402,6 +406,8 @@ export function TerminalView({
   });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
+  // チャットだけを出しているあいだは、ターミナルの右下はチャットの裏に隠れるので、知らせはチャットの入力欄の上に出す。
+  const noticeInConversation = conversation.conversation !== null && conversation.view === "conversation";
   const composerField = composer.fieldRef;
   const { setCursorAtSecretPrompt } = composer;
 
@@ -646,6 +652,7 @@ export function TerminalView({
       background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
       look={conversationLook}
       terminalFont={font ?? ""}
+      notice={noticeInConversation ? terminalNotice : ""}
       actions={conversation.actions}
     />
     </ConversationImageLoaderContext.Provider>
@@ -798,7 +805,7 @@ export function TerminalView({
         )}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)} />
         <Presence>
-          {terminalNotice === "" ? null : (
+          {terminalNotice === "" || noticeInConversation ? null : (
             <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
               {terminalNotice}
             </ToastMessage>
