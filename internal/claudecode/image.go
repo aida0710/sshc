@@ -33,7 +33,7 @@ func (t Transcript) ReadImage(id string) (mediaType string, contents []byte, err
 		return "", nil, errors.Join(ErrNoTranscript, err)
 	}
 	defer file.Close()
-	raw, _, err := readLine(bufio.NewReaderSize(file, imageLineReadBytes))
+	raw, _, _, err := readLine(bufio.NewReaderSize(file, imageLineReadBytes))
 	if err != nil && !errors.Is(err, io.EOF) {
 		return "", nil, err
 	}

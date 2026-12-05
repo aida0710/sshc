@@ -179,8 +179,10 @@ func (t Transcript) readWindow(end int64) (Conversation, error) {
 	firstLine := position
 	builder := newConversationBuilder()
 	for {
-		line, read, err := readLine(reader)
-		if len(bytes.TrimSpace(line)) > 0 {
+		line, read, oversized, err := readLine(reader)
+		if oversized {
+			builder.skipOversizedLine()
+		} else if len(bytes.TrimSpace(line)) > 0 {
 			builder.addLine(line, position)
 		}
 		position += read
@@ -191,7 +193,7 @@ func (t Transcript) readWindow(end int64) (Conversation, error) {
 			return Conversation{}, err
 		}
 	}
-	entries := builder.entries
+	entries := builder.branchEntries()
 	earlier := start > 0
 	if len(entries) > maximumEntries {
 		entries = entries[len(entries)-maximumEntries:]
@@ -263,13 +265,11 @@ func skipLine(reader *bufio.Reader) (int64, error) {
 	}
 }
 
-// readLine は、次の1行と、読んだバイト数を返す。maximumLineBytes を超える行は、読み飛ばして空で返す。
-func readLine(reader *bufio.Reader) ([]byte, int64, error) {
-	var line []byte
-	var read int64
-	oversized := false
+// readLine は、次の1行と、読んだバイト数を返す。maximumLineBytes を超える行は、読み飛ばして空で返し、oversized を
+// true にする。
+func readLine(reader *bufio.Reader) (line []byte, read int64, oversized bool, err error) {
 	for {
-		part, err := reader.ReadSlice('\n')
+		part, readErr := reader.ReadSlice('\n')
 		read += int64(len(part))
 		if !oversized {
 			line = append(line, part...)
@@ -277,9 +277,9 @@ func readLine(reader *bufio.Reader) ([]byte, int64, error) {
 				line, oversized = nil, true
 			}
 		}
-		if errors.Is(err, bufio.ErrBufferFull) {
+		if errors.Is(readErr, bufio.ErrBufferFull) {
 			continue
 		}
-		return line, read, err
+		return line, read, oversized, readErr
 	}
 }

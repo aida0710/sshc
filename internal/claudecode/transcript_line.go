@@ -31,12 +31,18 @@ const (
 
 // transcriptLine は、記録の1行のうち、会話に使う部分である。
 type transcriptLine struct {
-	Type             string `json:"type"`
-	UUID             string `json:"uuid"`
-	IsMeta           bool   `json:"isMeta"`
-	IsSidechain      bool   `json:"isSidechain"`
-	IsCompactSummary bool   `json:"isCompactSummary"`
-	// Operation と Content は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。
+	Type    string `json:"type"`
+	Subtype string `json:"subtype"`
+	UUID    string `json:"uuid"`
+	// ParentUUID は、この行が続く親の行の番号である。会話の最初の行は null。行が書いていなければ空。
+	ParentUUID json.RawMessage `json:"parentUuid"`
+	// LogicalParentUUID は、会話を要約で縮めた境目の行（親が null）が、縮める前のどの行から続くかである。
+	LogicalParentUUID string `json:"logicalParentUuid"`
+	IsMeta            bool   `json:"isMeta"`
+	IsSidechain       bool   `json:"isSidechain"`
+	IsCompactSummary  bool   `json:"isCompactSummary"`
+	// Operation は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。Content は、その発言と、
+	// スラッシュコマンドの書き写し（type が system の行）が持つ。
 	Operation string `json:"operation"`
 	Content   string `json:"content"`
 	Message   struct {
@@ -63,6 +69,41 @@ func (line transcriptLine) userContent() (json.RawMessage, bool) {
 		return line.Attachment.Prompt, true
 	}
 	return nil, false
+}
+
+// parent は、この行が続く親の行の番号を返す。会話の最初の行は rootParent。行が親を書いていないか、読めない
+// 形なら false。要約で縮めた境目の行は、縮める前の行から続くものとする。
+func (line transcriptLine) parent() (string, bool) {
+	if len(line.ParentUUID) == 0 {
+		return "", false
+	}
+	if string(line.ParentUUID) == "null" {
+		if line.LogicalParentUUID != "" {
+			return line.LogicalParentUUID, true
+		}
+		return rootParent, true
+	}
+	var parent string
+	if json.Unmarshal(line.ParentUUID, &parent) != nil || parent == "" {
+		return "", false
+	}
+	return parent, true
+}
+
+// commandEcho は、Claude Code がスラッシュコマンドを書き写した行の始まりである。古いバージョンはユーザーの発言の行に、
+// 新しいバージョンは type が system（subtype が local_command）の行に書く。
+var commandEcho = regexp.MustCompile(`^\s*(<command-message>[^<]*</command-message>\s*)?<command-name>/`)
+
+// isCommandEcho は、ユーザーが打ったスラッシュコマンドを Claude Code が書き写した行かを返す。
+func (line transcriptLine) isCommandEcho() bool {
+	switch {
+	case line.Type == "system" && line.Subtype == "local_command":
+		return commandEcho.MatchString(line.Content)
+	case line.Type == "user" && !line.IsMeta:
+		var text string
+		return json.Unmarshal(line.Message.Content, &text) == nil && commandEcho.MatchString(text)
+	}
+	return false
 }
 
 // contentBlock は、発言の中の1ブロックである。
@@ -94,10 +135,27 @@ type conversationBuilder struct {
 	offset int64
 	// queue は、順番を待っている発言である。Claude Code が差し込んだ知らせも、出し入れを数えるために持つ。
 	queue []string
+	// branch は、行の親子のつながりである。ユーザーが捨てた枝の項目を、最後に落とすのに使う。
+	branch *conversationBranch
 }
 
 func newConversationBuilder() *conversationBuilder {
-	return &conversationBuilder{toolEntries: map[string]int{}}
+	return &conversationBuilder{toolEntries: map[string]int{}, branch: newConversationBranch()}
+}
+
+// branchEntries は、足した項目のうち、ユーザーが捨てた枝（/rewind で戻る前のターンなど）にないものを返す。
+func (b *conversationBuilder) branchEntries() []Entry {
+	abandoned := b.branch.abandonedOffsets()
+	if len(abandoned) == 0 {
+		return b.entries
+	}
+	kept := make([]Entry, 0, len(b.entries))
+	for _, entry := range b.entries {
+		if !abandoned[entry.Offset] {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
 }
 
 // addLine は、記録の1行を会話に足す。読めない行と、会話でない行は足さない。
@@ -106,19 +164,42 @@ func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	b.offset = offset
 	var line transcriptLine
 	if json.Unmarshal(raw, &line) != nil {
+		b.branch.forgetLast()
 		return
 	}
+	// 補助のエージェントの会話は、ユーザーの会話ではなく、会話のつながりにも入らない。
+	if line.IsSidechain {
+		return
+	}
+	recorded := line.UUID != "" && len(line.UUID) <= maximumEntryIDBytes
+	identifier := line.UUID
 	// 項目の番号は画面が項目を見分けるのに使う。無い行と、番号らしくない長さの行には、行の位置から作る。
-	if line.UUID == "" || len(line.UUID) > maximumEntryIDBytes {
+	if !recorded {
 		line.UUID = "line-" + strconv.Itoa(b.lines)
 	}
-	// 補助のエージェントの会話、Claude Code が自分で足した発言、要約で置き換えた発言は、ユーザーの会話ではない。
-	if line.IsSidechain || line.IsMeta || line.IsCompactSummary {
+	prompted := b.addConversationLine(line)
+	if !recorded {
 		return
 	}
+	parent, hasParent := line.parent()
+	b.branch.add(branchLine{
+		id: identifier, parent: parent, hasParent: hasParent, offset: offset, prompt: prompted, command: line.isCommandEcho(),
+	})
+}
+
+// skipOversizedLine は、大きすぎて読まなかった行があったことを伝える。
+func (b *conversationBuilder) skipOversizedLine() {
+	b.branch.forgetLast()
+}
+
+// addConversationLine は、行の中の会話の項目を足す。ユーザーが打った発言を足したかを返す。
+func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
+	// Claude Code が自分で足した発言と、要約で置き換えた発言は、ユーザーの会話ではない。
+	if line.IsMeta || line.IsCompactSummary {
+		return false
+	}
 	if content, ok := line.userContent(); ok {
-		b.addUserContent(line.UUID, content)
-		return
+		return b.addUserContent(line.UUID, content)
 	}
 	switch line.Type {
 	case "assistant":
@@ -126,6 +207,7 @@ func (b *conversationBuilder) addLine(raw []byte, offset int64) {
 	case "queue-operation":
 		b.changeQueue(line.Operation, line.Content)
 	}
+	return false
 }
 
 // changeQueue は、順番待ちの発言の出し入れ1つを queue に当てる。enqueue は終わりに足し、dequeue は先頭を取り出し、
@@ -162,12 +244,11 @@ func (b *conversationBuilder) queuedPrompts() []string {
 	return prompts
 }
 
-// addUserContent は、ユーザーの発言の行の中身を足す。id は行の番号である。
-func (b *conversationBuilder) addUserContent(id string, content json.RawMessage) {
+// addUserContent は、ユーザーの発言の行の中身を足す。id は行の番号である。発言（文か画像）を足したかを返す。
+func (b *conversationBuilder) addUserContent(id string, content json.RawMessage) bool {
 	var text string
 	if json.Unmarshal(content, &text) == nil {
-		_ = b.addUserText(id, text)
-		return
+		return b.addUserText(id, text)
 	}
 	// 発言に付けた画像は、同じ行の文の項目に入れる。文の無い発言（画像だけを貼った）は、画像だけの項目にする。
 	var images []Image
@@ -187,7 +268,7 @@ func (b *conversationBuilder) addUserContent(id string, content json.RawMessage)
 		}
 	}
 	if len(images) == 0 {
-		return
+		return prompt >= 0
 	}
 	if prompt < 0 {
 		b.entries = append(b.entries, Entry{ID: id + "/images", Kind: EntryPrompt, Offset: b.offset})
@@ -196,6 +277,7 @@ func (b *conversationBuilder) addUserContent(id string, content json.RawMessage)
 	b.entries[prompt].Images = images
 	// 画像そのものを出すので、Claude Code が入力欄で画像の代わりに出していた印は、文から外す。
 	b.entries[prompt].Text = strings.TrimSpace(imageMark.ReplaceAllString(b.entries[prompt].Text, ""))
+	return true
 }
 
 // imageMark は、Claude Code が、入力欄に付けた画像の代わりに発言の文に残す印である（[Image #1]）。
