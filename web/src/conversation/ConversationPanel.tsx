@@ -154,8 +154,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   return (
     <div className="relative h-full min-h-0 bg-canvas" style={style} {...(background === undefined ? {} : { "data-conversation-background": "" })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
-          知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは下の effect だけにする。 */}
-      <div ref={scroller} className="absolute inset-0 overflow-y-auto p-3 [overflow-anchor:none]" style={{ paddingBottom: composerHeight }}
+          知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは上の effect だけにする。
+          終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて
+          移すので、余白が次の描画まで前の高さのままになり、effect が入力欄の高さぶん手前までしか送れない。 */}
+      <div ref={scroller} className="absolute inset-0 overflow-y-auto p-3 transition-none [overflow-anchor:none]" style={{ paddingBottom: composerHeight }}
         onScroll={(event) => {
           const element = event.currentTarget;
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
