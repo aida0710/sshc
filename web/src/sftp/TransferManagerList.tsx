@@ -17,6 +17,7 @@ import { getTransferQueueSummary } from "./transferQueueSummaryModel";
 import { TransferQueueSummary } from "./TransferQueueSummary";
 import { useTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
+import { ProgressLine } from "../ui/ProgressLine";
 
 const minQueueHeight = 96;
 const maxQueueHeight = 560;
@@ -183,7 +184,10 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
         {compactViewport ? <div className="order-last w-full pb-2">
           <TransferQueueSummary summary={summary} id={`${headingId}-summary`} />
         </div> : null}
-        {collapsed && summary.totalBytes > 0 ? <progress className="hidden w-28 sm:block" max={summary.totalBytes} value={summary.transferredBytes} /> : null}
+        {collapsed && summary.totalBytes > 0 ? (
+          <ProgressLine label={t("sftp.manager.heading")} percent={Math.min(100, Math.round((100 * summary.transferredBytes) / summary.totalBytes))}
+            className="hidden w-28 text-accent sm:block" />
+        ) : null}
         {collapsed ? null : (
         <>
           <IconButton

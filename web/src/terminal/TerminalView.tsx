@@ -13,7 +13,7 @@ import { useTerminalConversation } from "../conversation/useTerminalConversation
 import { shownScreenText, waitForOutput } from "./screenWaits";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
-import { reconnectsOnEnter } from "./sessionStatus";
+import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { defaultTint } from "./appearance";
 import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
@@ -36,6 +36,7 @@ import { TerminalQuickCommands } from "./TerminalQuickCommands";
 import { TerminalOverflowMenu } from "./TerminalOverflowMenu";
 import { TerminalPortForwards } from "./TerminalPortForwards";
 import { useProgramProgress } from "./useProgramProgress";
+import { headerProgress } from "./headerProgress";
 import { TerminalProgressBar } from "./TerminalProgressBar";
 import { TerminalHeader } from "./TerminalHeader";
 import { defaultFontSize } from "./fontSize";
@@ -704,7 +705,12 @@ export function TerminalView({
             onClose={() => setOverflowOpen(false)}
           />
         ) : null}
-        <TerminalProgressBar progress={programProgress} />
+        <TerminalProgressBar progress={headerProgress({
+          reported: programProgress,
+          // 一覧の行と同じく、つながっていて問題の無いあいだの知らせだけを使う。
+          working: sessionShowsDestination(session) && session.programStatus?.state === "working",
+          chatShown: conversation.conversation !== null && conversation.view !== "terminal",
+        })} />
       </TerminalHeader>
       {mobile ? null : statusBanners}
 

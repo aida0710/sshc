@@ -4,7 +4,6 @@ import { useLanguage, useTranslate } from "../i18n/context";
 import { ActionMenu, revealOnHover, type ActionMenuItem } from "../ui/ActionMenu";
 import { tableHeadRow } from "../ui/form";
 import { formatDateTime } from "../ui/format";
-import { Spinner } from "../ui/Spinner";
 import { WorkingMark } from "../ui/WorkingMark";
 import { Button } from "../ui/surface";
 import { vpnBackendLabel } from "./vpnBackends";
@@ -159,7 +158,7 @@ export function VPNProfileRow({
         </Button>
         {menuPending ? (
           <span className="flex size-10 items-center justify-center text-ink-muted @2xl:size-7">
-            <Spinner />
+            <WorkingMark />
           </span>
         ) : (
           <ActionMenu

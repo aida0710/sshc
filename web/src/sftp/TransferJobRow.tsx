@@ -9,7 +9,8 @@ import { getDisplayedTransferStatus, type DisplayedTransferStatus } from "./tran
 import { TransferJobRoute } from "./TransferJobRoute";
 import { TransferExclusionSummary } from "./TransferExclusionSummary";
 import { sftpTransferProblemText } from "./sftpProblemText";
-import { Spinner } from "../ui/Spinner";
+import { WorkingMark } from "../ui/WorkingMark";
+import { ProgressLine } from "../ui/ProgressLine";
 import { usePendingResult } from "../ui/usePendingResult";
 import type { RunTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
@@ -29,6 +30,14 @@ function statusClass(status: DisplayedTransferStatus): string {
   return "text-ink-muted";
 }
 
+// progressLineColor は、行の下の進み具合の線の色である。ペインのヘッダーの下の線と同じに、失敗は赤、止まっているか
+// ユーザーを待っているものは注意の色、ほかはさし色にする。
+function progressLineColor(status: DisplayedTransferStatus): string {
+  if (status === "failed") return "text-danger";
+  if (status === "paused" || status === "reattach" || status === "needs_overwrite" || status === "reconcile" || status === "reconnecting") return "text-notice-ink";
+  return "text-accent";
+}
+
 function operationIcon(job: ManagedTransferJob): IconName {
   if (job.operation === "delete") return "delete";
   if (job.operation === "put" || job.direction === "upload") return "upload";
@@ -45,7 +54,7 @@ function JobAction({ label, icon, tone = "text-ink-muted", disabled = false, onC
   const control = usePendingResult();
   return <button type="button" aria-label={label} title={label} disabled={disabled || control.pending} aria-busy={control.pending || undefined} onClick={() => control.watch(onClick())}
     className={`flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-hover md:size-8 mobile-layout:size-11 ${tone}`}>
-    {control.pending ? <Spinner className="size-4" /> : <Icon name={icon} className="size-4" />}
+    {control.pending ? <WorkingMark className="size-4" /> : <Icon name={icon} className="size-4" />}
   </button>;
 }
 
@@ -108,7 +117,8 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
         </IconButton>
       </div>
     </div>
-    <progress aria-label={t("sftp.manager.progress", { name: job.name })} className="block h-0.5 w-full accent-accent" max={total} value={job.transferredBytes} />
+    <ProgressLine label={t("sftp.manager.progress", { name: job.name })} percent={Math.min(100, Math.round((100 * job.transferredBytes) / total))}
+      className={progressLineColor(displayedStatus)} />
     {detailsOpen ? <div id={detailsId} className="space-y-2 bg-toolbar/30 px-3 py-3 text-xs">
       <TransferJobRoute job={job} />
       <TransferExclusionSummary patterns={job.excludePatterns ?? []} />

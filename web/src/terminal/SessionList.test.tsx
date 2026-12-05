@@ -48,6 +48,14 @@ describe("SessionList", () => {
     expect(props.onMoveToWorkspace).toHaveBeenCalledWith("a", "w1");
   });
 
+  it("接続を待っている行は、作業中の行と同じ形の変わる印を、注意の色で出す", () => {
+    renderList({ sessions: [{ ...live, state: "connecting" as const }, shell], selected: shell.id });
+
+    const mark = screen.getByRole("button", { name: "bastion" }).querySelector<HTMLElement>("[data-connection]");
+    expect(mark).toHaveClass("sshc-working-mark");
+    expect(mark).toHaveClass("text-notice-ink");
+  });
+
   it("draws a session's program progress as a ring filled that far in place of its dot, and says the percent to screen readers", () => {
     const background = { ...live, programProgress: { state: "normal" as const, percent: 40 } };
     renderList({ sessions: [background, shell], selected: shell.id });

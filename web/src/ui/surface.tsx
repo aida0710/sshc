@@ -12,7 +12,7 @@ import { DisclosureSummary } from "./DisclosureSummary";
 import { Icon } from "./icons";
 import { dangerAction, dangerTextAction, hintText, primaryAction, secondaryAction, smallSecondaryAction } from "./form";
 import { segmentClass, segmentedStrip } from "./segmentedStyle";
-import { Spinner } from "./Spinner";
+import { WorkingMark } from "./WorkingMark";
 import { IconButton } from "./IconButton";
 
 type CardElement = "div" | "section" | "article" | "dl" | "ul";
@@ -280,7 +280,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={`${base} ${busyLayout} ${className}`}
       {...rest}
     >
-      {busy ? <Spinner /> : null}
+      {busy ? <WorkingMark /> : null}
       {busy && typeof busyLabel === "string" ? busyLabel : children}
     </button>
   );

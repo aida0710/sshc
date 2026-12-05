@@ -5,7 +5,6 @@ import { runTargetRefusalCause, runTargetRefusalState } from "../terminal/runTar
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { Icon } from "../ui/icons";
-import { Spinner } from "../ui/Spinner";
 import { WorkingMark } from "../ui/WorkingMark";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { EngineInfoDialog } from "./EngineInfoDialog";
@@ -193,7 +192,7 @@ export function RunTargetSwitcher({
             onClick={() => setPicking(true)}
             className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-ink-muted hover:bg-hover md:min-h-7"
           >
-            {targets.busy ? <Spinner /> : <Icon name="plus" className="size-3.5" aria-hidden="true" />}
+            {targets.busy ? <WorkingMark /> : <Icon name="plus" className="size-3.5" aria-hidden="true" />}
             {t(targets.busy ? "busy.connecting" : "runTarget.add")}
           </button>
         </div>
