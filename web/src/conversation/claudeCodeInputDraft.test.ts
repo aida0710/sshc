@@ -36,6 +36,14 @@ describe("claudeCodeInputHasDraft", () => {
     expect(await hasDraft(screen("\x1b[39m❯ half typed"))).toBe(true);
   });
 
+  it("チャットが渡した画像の印だけなら、打ちかけの文は無い", async () => {
+    expect(await hasDraft(screen("\x1b[39m❯\u00a0[Image #1] [Image #2] "))).toBe(false);
+  });
+
+  it("画像の印のあとに打った文は、打ちかけの文である", async () => {
+    expect(await hasDraft(screen("\x1b[39m❯\u00a0[Image #1] half typed"))).toBe(true);
+  });
+
   it("2行目以降に打った文も見る", async () => {
     expect(await hasDraft(screen("\x1b[39m❯ ", "  line two"))).toBe(true);
   });

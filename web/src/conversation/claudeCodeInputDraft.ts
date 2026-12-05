@@ -6,6 +6,10 @@ import type { ScreenCell } from "./terminalScreen";
 // inputMark は、入力欄の1行目の印である。shellModeMark は、! を打ってシェルのコマンドを打つ状態にしたときの印である。
 const inputMark = "❯";
 const shellModeMark = "!";
+// imageMarks は、Claude Code が、貼り付けた画像の代わりに入力欄に出す印である（[Image #1]。薄くない字で出る）。チャットは
+// 画像を先に渡してから文を送るので、渡しかけで止まると印だけが残る。印は送る文とつながっても文を変えないので、
+// 打ちかけとは見なさない。
+const imageMarks = /\[Image #\d+\]/gu;
 
 type InputBox = { mark: string; cells: ScreenCell[] };
 
@@ -43,7 +47,8 @@ function inputBox(rows: readonly (readonly ScreenCell[])[]): InputBox | null {
   return null;
 }
 
-// hasTypedText は、入力欄の中身に、薄くない字があるかを返す。
+// hasTypedText は、入力欄の中身に、画像の印のほかに薄くない字があるかを返す。
 function hasTypedText(cells: readonly ScreenCell[]): boolean {
-  return cells.some((cell) => !cell.dim && cell.text.trim() !== "");
+  const typed = cells.map((cell) => (cell.dim ? " " : cell.text)).join("");
+  return typed.replace(imageMarks, "").trim() !== "";
 }
