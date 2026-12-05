@@ -7,6 +7,7 @@ import type { TerminalComposerState } from "../terminal/useTerminalComposer";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeInputHasDraft } from "./claudeCodeInputDraft";
+import { closeFileMention } from "./claudeCodeFileMention";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
 import { saveConversationView } from "./savedConversationView";
 import { useTranslate } from "../i18n/context";
@@ -121,11 +122,11 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
 
   // submitWithImages は、付けた画像を Claude Code に渡してから、入力欄の文を送る。送れないあいだは、画像を
   // 渡さずに、送れない理由を知らせてもらう。打ちかけの文は、画像を渡す前に確かめる。渡した画像の印も入力欄に入るため
-  // である。
+  // である。最後の語が `@ファイル` の文は、ファイルの候補を閉じてから送る。
   async function submitWithImages() {
     if (composer.sendable && !terminalInputClear()) return;
     if (attached.images.length > 0 && composer.sendable && !(await attached.handOver())) return;
-    composer.submit();
+    composer.submit(closeFileMention(composer.text));
   }
 
   const actions: ConversationActions = {

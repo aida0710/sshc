@@ -24,7 +24,8 @@ export type TerminalComposerState = {
   sendable: boolean;
   // placeholder は、送ることが文字を送る以外のこと（つなぎ直す）をするときの案内である。
   placeholder: string | undefined;
-  submit: () => void;
+  // submit は、欄の文を送る。sent を渡すと、欄の文の代わりにそれを送る（チャットが Claude Code に合わせて整えた文）。
+  submit: (sent?: string) => void;
   // fieldRef は、打鍵を受ける欄が出ているあいだ、その欄を指す。
   fieldRef: RefObject<ComposerField | null>;
   // setCursorAtSecretPrompt は、ターミナルのカーソルがパスワードの問いにあるかを伝える。
@@ -60,7 +61,7 @@ export function useTerminalComposer({ session, link, reconnect, bracketedPaste, 
   // 問いへの答えは問いと一緒に終わるので、伏せずに出ることが無い。
   if (!masked && typedSecret !== "") setTypedSecret("");
 
-  function submit() {
+  function submit(sent = text) {
     // 欄に打ったものは残す。つなぎ直したシェルへ送るためである。
     if (reconnect !== null) {
       reconnect();
@@ -77,7 +78,7 @@ export function useTerminalComposer({ session, link, reconnect, bracketedPaste, 
       setTypedSecret("");
       return;
     }
-    const plan = planComposerSend(text, { bracketedPaste: bracketedPaste() });
+    const plan = planComposerSend(sent, { bracketedPaste: bracketedPaste() });
     if (plan.kind === "confirm") {
       confirmPaste(plan.text);
       return;
