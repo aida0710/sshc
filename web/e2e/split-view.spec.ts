@@ -64,8 +64,21 @@ function sessionRow(page: Page, title: string): Locator {
   return page.getByRole("navigation", { name: "Primary" }).getByRole("list", { name: "Open sessions" }).getByRole("listitem").filter({ has: page.getByRole("button", { name: title, exact: true }) });
 }
 
+// panesOverlap は、ペインどうしが重なっているかを返す。分けた直後は、新しいペインが出てから、前からあるペインが
+// 縮むまでに間があり、そのあいだは重なっている。
+async function panesOverlap(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const boxes = [...document.querySelectorAll("[data-split-view-pane]")].map((element) => element.getBoundingClientRect());
+    const tolerance = 1;
+    return boxes.some((one, index) => boxes.slice(index + 1).some((other) =>
+      one.left < other.right - tolerance && other.left < one.right - tolerance && one.top < other.bottom - tolerance && other.top < one.bottom - tolerance));
+  });
+}
+
 async function dragSession(page: Page, options: { title: string; target: Locator; edge: "left" | "right" | "top" | "bottom" }) {
   const row = sessionRow(page, options.title);
+  // 落とす位置はペインの大きさから決める。前の分割でペインが縮み終わる前の大きさで決めると、仕切りの上に落ちる。
+  await expect.poll(() => panesOverlap(page)).toBe(false);
   const bounds = await options.target.boundingBox();
   if (bounds === null) throw new Error("missing pane bounds");
   const edgeInset = 8; // Stay within the pane's drop area, away from the divider.
