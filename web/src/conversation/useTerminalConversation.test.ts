@@ -11,11 +11,11 @@ function inputBoxRows(input: string): ScreenCell[][] {
   return [cells("─".repeat(20)), cells(`❯ ${input}`), cells("─".repeat(20))];
 }
 
-function renderConversation(terminalInput: string) {
+function renderConversation(terminalInput: string, chatText = "テストを足して") {
   const sent: string[] = [];
   const notices: string[] = [];
   const submit = vi.fn();
-  const composer = { text: "テストを足して", sendable: true, submit } as unknown as TerminalComposerState;
+  const composer = { text: chatText, sendable: true, submit } as unknown as TerminalComposerState;
   const session = { id: "s1", kind: "ssh", state: "connected" } as TerminalSession;
   const api = {
     terminalSessionConversation: () => Promise.resolve(null),
@@ -52,8 +52,14 @@ describe("useTerminalConversation", () => {
   it("ターミナルの入力欄が空なら、チャットの文を送る", async () => {
     const chat = renderConversation("");
     await act(async () => chat.actions().submit());
-    expect(chat.submit).toHaveBeenCalledOnce();
+    expect(chat.submit).toHaveBeenCalledExactlyOnceWith("テストを足して");
     expect(chat.notices).toEqual([]);
+  });
+
+  it("最後の語が @ファイル の文は、空白を足してファイルの候補を閉じてから送る", async () => {
+    const chat = renderConversation("", "まとめて @README.md");
+    await act(async () => chat.actions().submit());
+    expect(chat.submit).toHaveBeenCalledExactlyOnceWith("まとめて @README.md ");
   });
 
   it("ターミナルの入力欄に打ちかけの文があると、チャットの文を送らずに知らせる", async () => {
