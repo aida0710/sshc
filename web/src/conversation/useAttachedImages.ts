@@ -28,7 +28,7 @@ function imageMarkCount(text: string): number {
 export function useAttachedImages({ attach, screen, sendPaste, onProblem }: {
   // attach は、画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
   attach: (image: Blob) => Promise<string>;
-  screen: TerminalScreen;
+  screen: Pick<TerminalScreen, "redrawn" | "shownText">;
   sendPaste: (text: string) => void;
   onProblem: (problem: AttachedImageProblem) => void;
 }) {

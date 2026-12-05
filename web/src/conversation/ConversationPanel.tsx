@@ -2,6 +2,8 @@ import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "rea
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Button } from "../ui/surface";
+import { Presence } from "../ui/Presence";
+import { ToastMessage } from "../ui/ToastMessage";
 import { useElementHeight } from "../ui/useElementHeight";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
@@ -80,7 +82,7 @@ function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean 
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, look = standardConversationLook, terminalFont = "", actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, look = standardConversationLook, terminalFont = "", notice = "", actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -95,6 +97,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 名前）で、look がターミナルと同じフォントを選んだときに使う。
   look?: ConversationLook;
   terminalFont?: string;
+  // notice は、入力欄の上に出す短い知らせ（チャットからの操作ができなかったことなど）である。無ければ ""。
+  notice?: string;
   actions: ConversationActions;
 }) {
   const t = useTranslate();
@@ -196,6 +200,14 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       </div>
       {/* 入力欄の左右と上の余白は、裏の会話を押せるように、クリックを受けない。 */}
       <div ref={composerFrame} className="pointer-events-none absolute inset-x-0 bottom-0">
+      {/* 知らせは入力欄の枠の外の上に置く。枠の高さは会話の終わりの余白に使うので、知らせで変えない。 */}
+      <Presence>
+        {notice === "" ? null : (
+          <div className="absolute inset-x-0 bottom-full flex justify-center px-3 pb-2">
+            <ToastMessage role="status" className="max-w-[min(40rem,100%)]">{notice}</ToastMessage>
+          </div>
+        )}
+      </Presence>
       <ConversationComposer
         text={actions.text}
         sendable={actions.sendable}

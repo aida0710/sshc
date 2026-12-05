@@ -6,6 +6,7 @@ import type { KeyBarKey } from "../keybar/keySequences";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
+import { claudeCodeInputHasDraft } from "./claudeCodeInputDraft";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
 import { saveConversationView } from "./savedConversationView";
 import { useTranslate } from "../i18n/context";
@@ -100,9 +101,20 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     onProblem: (problem) => notice(t(problem === "too-large" ? "conversation.imageTooLarge" : "conversation.imageNotSent")),
   });
 
+  // terminalInputClear は、ターミナルの Claude Code の入力欄に、送っていない文が無いかを確かめる。チャットの文は貼り付けと
+  // Enter で送るので、ターミナルで打ちかけた文があると、その後ろにつながって一緒に送られる。あれば送らずに知らせる。
+  // 返事を待っているあいだは、送った文を確認や問いが受け取り、入力欄には入らないので確かめない。
+  function terminalInputClear(): boolean {
+    if (session.programStatus?.state === "blocked" || !claudeCodeInputHasDraft(screen.shownCells())) return true;
+    notice(t("conversation.terminalDraft"));
+    return false;
+  }
+
   // submitWithImages は、付けた画像を Claude Code に渡してから、入力欄の文を送る。送れないあいだは、画像を
-  // 渡さずに、送れない理由を知らせてもらう。
+  // 渡さずに、送れない理由を知らせてもらう。打ちかけの文は、画像を渡す前に確かめる。渡した画像の印も入力欄に入るため
+  // である。
   async function submitWithImages() {
+    if (composer.sendable && !terminalInputClear()) return;
     if (attached.images.length > 0 && composer.sendable && !(await attached.handOver())) return;
     composer.submit();
   }
@@ -120,6 +132,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     answerQuestions: (questions, answers) => void questionAnswers.answer(questions, answers),
     answeringQuestions: questionAnswers.sending,
     sendCommand(command, { opensMenu }) {
+      if (!terminalInputClear()) return;
       sendPaste(command);
       sendInput("\r");
       if (opensMenu) setAnsweringInTerminal(true);

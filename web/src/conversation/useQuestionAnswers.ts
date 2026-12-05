@@ -13,7 +13,7 @@ const answerRedrawLimitMs = 3000;
 // キーは1つずつ、Claude Code が描き直すのを待ってから次を送る。まとめて送ると、Claude Code は選んだものを
 // 取りこぼす（2.1.335 で確認）。
 export function useQuestionAnswers({ screen, sendInput, sendKey, onStuck }: {
-  screen: TerminalScreen;
+  screen: Pick<TerminalScreen, "redrawn" | "shownText">;
   sendInput: (text: string) => void;
   sendKey: (key: KeyBarKey) => void;
   // onStuck は、途中で描き直しが来ず、続きを送らなかったときに呼ぶ。残りはターミナルで答えてもらう。
