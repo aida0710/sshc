@@ -907,6 +907,43 @@ func TestTheStreamSaysWhenAReconnectReplacedTheShell(t *testing.T) {
 	}
 }
 
+func TestTheStreamSaysWhetherTheConversationIsWatchedWhenTheBrowserAsks(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"bastion"}`)
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("open = %d: %s", response.StatusCode, body)
+	}
+	var opened api.OpenTerminalSessionResponse
+	if err := json.Unmarshal([]byte(body), &opened); err != nil {
+		t.Fatal(err)
+	}
+	connection, _ := fixture.dial(t, fixture.newTicket(t, opened.Session.Id))
+	if connection == nil {
+		t.Fatal("the stream was unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	readReplayNotice(t, connection, ctx)
+
+	if err := connection.Write(ctx, websocket.MessageText, []byte(`{"watchConversation":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	// この接続の前面に Claude Code はいないので、記録は見ていない。ブラウザは自分で聞き直す。
+	for {
+		kind, payload, err := connection.Read(ctx)
+		if err != nil {
+			t.Fatalf("no conversation notice before the stream ended: %v", err)
+		}
+		if kind != websocket.MessageText {
+			continue
+		}
+		if string(payload) != `{"conversation":{"watched":false}}` {
+			t.Fatalf("control message = %s, want the conversation notice", payload)
+		}
+		break
+	}
+}
+
 func TestExplicitReconnectRefusesALocalShell(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	id, _ := fixture.openShell(t)

@@ -21,14 +21,25 @@ import (
 //
 // clientMessage は、ブラウザからの制御メッセージである。大きさを変えたか、
 // 出力をどこまで解析し終えたか（outputFlow）か、ターミナルを見せているか
-// （visibility reports、internal/terminal/visibility_reports.go）を持つ。
+// （visibility reports、internal/terminal/visibility_reports.go）か、会話が変わったことを
+// 知りたいか（internal/terminal/conversation_watch.go）を持つ。
 type clientMessage struct {
 	Resize *struct {
 		Cols int `json:"cols"`
 		Rows int `json:"rows"`
 	} `json:"resize,omitempty"`
-	Ack     *uint64 `json:"ack,omitempty"`
-	Visible *bool   `json:"visible,omitempty"`
+	Ack               *uint64 `json:"ack,omitempty"`
+	Visible           *bool   `json:"visible,omitempty"`
+	WatchConversation *bool   `json:"watchConversation,omitempty"`
+}
+
+// conversationMessage は、セッションの前面の Claude Code の会話が変わったかもしれないことを伝える。ブラウザは
+// 受け取ったら会話を読み直す。Watched は、エンジンが会話の記録を見ていて、次に変わったときも知らせられるかで
+// ある。見ていなければ（記録が無い、探せない）、ブラウザは自分で聞き直す。
+type conversationMessage struct {
+	Conversation struct {
+		Watched bool `json:"watched"`
+	} `json:"conversation"`
 }
 
 type exitMessage struct {
@@ -212,6 +223,9 @@ func (h TerminalHandlers) pump(parent context.Context, connection *websocket.Con
 			if message.Visible != nil {
 				session.SetStreamVisible(stream, *message.Visible)
 			}
+			if message.WatchConversation != nil {
+				session.SetStreamWatchingConversation(stream, *message.WatchConversation)
+			}
 			if message.Resize == nil {
 				continue
 			}
@@ -232,7 +246,7 @@ func (h TerminalHandlers) pump(parent context.Context, connection *websocket.Con
 	_ = connection.CloseNow()
 }
 
-// forwardOutput は、出力とシェルの差し替えの知らせを、出力が閉じるまで送る。
+// forwardOutput は、出力と、シェルの差し替えと会話の変化の知らせを、出力が閉じるまで送る。
 // 届いている出力はまとめて送り、ブラウザが追いつくまでは待つ（outputFlow）。
 // 書き出しに失敗したら false を返す。
 func forwardOutput(ctx context.Context, connection *websocket.Conn, stream *terminal.Stream, flow *outputFlow) bool {
@@ -260,6 +274,13 @@ func forwardOutput(ctx context.Context, connection *websocket.Conn, stream *term
 			flow.wrote(len(output.Data))
 		case <-stream.ShellReplaced():
 			encoded, err := json.Marshal(shellReplacedMessage{})
+			if err != nil || !writeFrame(ctx, connection, websocket.MessageText, encoded) {
+				return false
+			}
+		case <-stream.ConversationChanged():
+			var message conversationMessage
+			message.Conversation.Watched = stream.ConversationWatched()
+			encoded, err := json.Marshal(message)
 			if err != nil || !writeFrame(ctx, connection, websocket.MessageText, encoded) {
 				return false
 			}

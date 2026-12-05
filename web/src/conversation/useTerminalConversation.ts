@@ -11,7 +11,7 @@ import { saveConversationView } from "./savedConversationView";
 import { useTranslate } from "../i18n/context";
 import type { TerminalScreen } from "./terminalScreen";
 import { useAttachedImages } from "./useAttachedImages";
-import { useConversation, type ConversationSource } from "./useConversation";
+import { useConversation, type ConversationNotices, type ConversationSource } from "./useConversation";
 import { useQuestionAnswers } from "./useQuestionAnswers";
 
 // TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
@@ -31,7 +31,7 @@ export type TerminalConversation = {
 
 // useTerminalConversation は、セッションで動く Claude Code の会話を読み、チャットからの操作をターミナルへの
 // 入力にする。Claude Code はターミナルで動いたままなので、どの操作も、ターミナルで打つのと同じことをする。
-export function useTerminalConversation({ api, session, shown, splitFits, chosenView, composer, screen, sendInput, sendPaste, sendKey, notice }: {
+export function useTerminalConversation({ api, session, shown, splitFits, chosenView, composer, screen, conversationNotices, sendInput, sendPaste, sendKey, notice }: {
   api: ConversationSource;
   session: TerminalSession;
   // shown は、このターミナルが画面に出ているかである。後ろに隠して持っているものと、Terminal の画面を離れて
@@ -44,6 +44,8 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
   composer: TerminalComposerState;
   // screen は、このセッションのターミナルの画面である。Claude Code がキーや貼り付けを受け取ったことを確かめる。
   screen: TerminalScreen;
+  // conversationNotices は、会話が変わったことの、エンジンからの知らせである。描画のたびに作り直さない。
+  conversationNotices: ConversationNotices;
   // sendInput は打ったものとして、sendPaste は貼り付けとして、sendKey はキーとして送る。
   sendInput: (text: string) => void;
   sendPaste: (text: string) => void;
@@ -58,6 +60,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     sessionId: session.id,
     claudeCodeReported: connected && session.programStatus?.app === claudeCodeProgram,
     shown: shown && connected,
+    notices: conversationNotices,
   });
   // 切れたセッションの会話は、もう送れないので出さない。
   const conversation = connected ? read.history : null;

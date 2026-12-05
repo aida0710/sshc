@@ -11,6 +11,7 @@ import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } f
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import { shownScreenText, waitForOutput } from "./screenWaits";
+import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
@@ -257,6 +258,8 @@ export function TerminalView({
   // assembled は組み立てたターミナル（terminalAssembly.ts）、terminal はその xterm.js である。組み立てる前と
   // 片付けたあとは null。
   const assembled = useRef<AssembledTerminal | null>(null);
+  // conversationWatch は、会話が変わったことの知らせを、今のストリームで受け取る。組み立て直しても作り直さない。
+  const [conversationWatch] = useState(() => createConversationWatch(() => assembled.current?.link.currentStream() ?? null));
   const terminal = useRef<Terminal | null>(null);
   const [problem, setProblem] = useState("");
   const [link, setLink] = useState<StreamLink>({ phase: "connecting", attempt: 1 });
@@ -381,6 +384,7 @@ export function TerminalView({
     splitFits,
     chosenView: conversationView,
     composer,
+    conversationNotices: conversationWatch,
     screen: {
       redrawn: (limitMs, until) => {
         const view = assembled.current?.view;
@@ -471,6 +475,7 @@ export function TerminalView({
         search,
         typingElsewhere: () => isTypingElsewhere(region.current),
         linkDrawnLive: () => drawnLive.current,
+        conversation: conversationWatch,
       },
     });
     assembled.current = built;

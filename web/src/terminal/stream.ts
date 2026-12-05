@@ -18,6 +18,9 @@ export type StreamHandlers = {
   onExit: (exit: ExitReport) => void;
   // A reconnect replaced the shell behind this stream with a new one.
   onShellReplaced: () => void;
+  // onConversation は、セッションの前面の Claude Code の会話が変わったかもしれないときに呼ぶ。watched は、エンジンが
+  // 会話の記録を見ていて、次に変わったときも知らせられるかである（internal/terminal/conversation_watch.go）。
+  onConversation: (watched: boolean) => void;
   onClose: () => void;
 };
 
@@ -35,6 +38,9 @@ export type TerminalStream = {
   // reportShown tells the engine whether this browser shows the terminal, for
   // the programs that asked for visibility reports (mode 2033).
   reportShown: (shown: boolean) => void;
+  // watchConversation は、会話が変わったことを知りたいかをエンジンへ伝える。知りたいと伝えると、エンジンはすぐに
+  // 今の様子を onConversation で知らせる。知らせない古いエンジンは、この伝えを読み捨てる。
+  watchConversation: (watching: boolean) => void;
   close: () => void;
 };
 
@@ -103,6 +109,11 @@ export function openStream(ticket: string, streamPath: string, handlers: StreamH
         handlers.onShellReplaced();
         return;
       }
+      const conversation = (message as { conversation?: { watched?: unknown } }).conversation;
+      if (conversation !== undefined) {
+        handlers.onConversation(conversation.watched === true);
+        return;
+      }
       const exit = (message as { exit?: ExitReport }).exit;
       if (exit === undefined) return;
       exited = true;
@@ -138,6 +149,9 @@ export function openStream(ticket: string, streamPath: string, handlers: StreamH
     },
     reportShown(shown) {
       push(JSON.stringify({ visible: shown }));
+    },
+    watchConversation(watching) {
+      push(JSON.stringify({ watchConversation: watching }));
     },
     acknowledge(bytes) {
       parsed += bytes;
