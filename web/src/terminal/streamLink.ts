@@ -145,6 +145,9 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
           onShellReplaced: () => {
             if (!muted.has(attached)) options.onShellReplaced();
           },
+          onConversation: (watched) => {
+            if (!muted.has(attached)) options.onConversation(watched);
+          },
           onExit: (exit) => {
             if (muted.has(attached)) return;
             stopped = true;

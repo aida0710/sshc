@@ -59,6 +59,9 @@ type Session struct {
 	// プログラムへ向かう途中の返事を持つ。visibility_reports.go。
 	visible bool
 	replies chan []byte
+	// conversation は、会話が変わったことを知りたいストリームがあるあいだの、会話の見張りである。いなければ nil。
+	// conversation_watch.go。
+	conversation *conversationWatch
 
 	connectedCallback func()
 	connectedOnce     sync.Once

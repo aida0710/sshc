@@ -64,7 +64,7 @@ function withFakeSocket(): typeof FakeSocket {
 }
 
 function streamHandlers(chosen: Partial<StreamHandlers> = {}): StreamHandlers {
-  return { onReplay: vi.fn(), onOutput: vi.fn(), onSkipped: vi.fn(), onExit: vi.fn(), onShellReplaced: vi.fn(), onClose: vi.fn(), ...chosen };
+  return { onReplay: vi.fn(), onOutput: vi.fn(), onSkipped: vi.fn(), onExit: vi.fn(), onShellReplaced: vi.fn(), onConversation: vi.fn(), onClose: vi.fn(), ...chosen };
 }
 
 describe("openStream", () => {
@@ -132,6 +132,22 @@ describe("openStream", () => {
     stream.reportShown(true);
 
     expect(socket.sent.map((frame) => JSON.parse(String(frame)))).toEqual([{ visible: false }, { visible: true }]);
+  });
+
+  it("会話が変わったことを知りたいかを伝え、エンジンの知らせを、記録を見ているかと一緒に渡す", () => {
+    withFakeSocket();
+    const onConversation = vi.fn();
+    const stream = openStream("one-time", "/terminal/stream", streamHandlers({ onConversation }));
+    const socket = FakeSocket.last!;
+    socket.open();
+
+    stream.watchConversation(true);
+    socket.emit("message", { data: JSON.stringify({ conversation: { watched: true } }) });
+    socket.emit("message", { data: JSON.stringify({ conversation: { watched: false } }) });
+    stream.watchConversation(false);
+
+    expect(socket.sent.map((frame) => JSON.parse(String(frame)))).toEqual([{ watchConversation: true }, { watchConversation: false }]);
+    expect(onConversation.mock.calls).toEqual([[true], [false]]);
   });
 
   it("sends keystrokes as bytes and resizes as JSON", () => {

@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePolling } from "../ui/usePolling";
 import type { Conversation } from "./conversationBlocks";
 import { withEarlierPart, withNewestPart, type ConversationHistory } from "./conversationHistory";
 
-// conversationPollMs は、会話の記録を確かめ直す間隔である。変わっていなければエンジンは記録を読み直さないので、
-// 打った発言が1〜2秒で出る短さにできる。
+// conversationPollMs は、エンジンが会話の変化を知らせないときに、会話の記録を確かめ直す間隔である。変わって
+// いなければエンジンは記録を読み直さないので、打った発言が1〜2秒で出る短さにできる。
 const conversationPollMs = 1500;
 
 export type ConversationSource = {
@@ -15,6 +15,13 @@ export type ConversationSource = {
   terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
   // attachTerminalSessionConversationImage は、チャットから送る画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
   attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string>;
+};
+
+// ConversationNotices は、会話が変わったことの、エンジンからの知らせである（ターミナルのストリームで届く）。
+export type ConversationNotices = {
+  // watch は、知らせを onChanged で受け取り始める。返す関数でやめる。watched は、エンジンが会話の記録を見ていて、
+  // 次に変わったときも知らせられるかである。
+  watch: (onChanged: (watched: boolean) => void) => () => void;
 };
 
 // ReadConversation は、読んだ会話と、それより前を読み足す操作である。
@@ -32,24 +39,66 @@ export type ReadConversation = {
 // エンジンが読めないと答えるまで読み続ける。Claude Code が報告をやめても（待機に戻る、報告を消す）、
 // 動いているあいだはチャットを出したままにするためである。shown が false（画面に出ていないターミナル）の
 // あいだは聞かず、前に読んだ会話を持っておく。
-export function useConversation({ api, sessionId, claudeCodeReported, shown }: {
+//
+// 読んでいるあいだは、エンジンに会話の変化を知らせてもらい、知らせが来たときに読み直す。エンジンが記録を見て
+// いないあいだ（記録がまだ無い、知らせない古いエンジン、ストリームが切れている）は、決まった間隔で聞き直す。
+export function useConversation({ api, sessionId, claudeCodeReported, shown, notices }: {
   api: ConversationSource;
   sessionId: string;
   claudeCodeReported: boolean;
   shown: boolean;
+  // notices は、描画のたびに作り直さないものを渡す。
+  notices: ConversationNotices;
 }): ReadConversation {
   const [history, setHistory] = useState<ConversationHistory | null>(null);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
+  // watched は、最後の知らせで、エンジンが会話の記録を見ていると言ったかである。
+  const [watched, setWatched] = useState(false);
   // 読み足しの答えを待つあいだに会話が別のものに替わったら、その答えは捨てる。
   const held = useRef(history);
   held.current = history;
+  const reading = shown && (claudeCodeReported || history !== null);
 
-  usePolling(async (isCurrent) => {
-    const answer = await api.terminalSessionConversation(sessionId, { revision: history?.revision });
+  const readNewest = async (isCurrent: () => boolean) => {
+    const answer = await api.terminalSessionConversation(sessionId, { revision: held.current?.revision });
     if (!isCurrent()) return;
     if (answer === null) setHistory(null);
     else if (!answer.unchanged) setHistory((current) => withNewestPart(current, answer));
-  }, { intervalMs: conversationPollMs, enabled: shown && (claudeCodeReported || history !== null), immediately: true });
+  };
+  const latestReadNewest = useRef(readNewest);
+  latestReadNewest.current = readNewest;
+
+  usePolling(readNewest, { intervalMs: conversationPollMs, enabled: reading && !watched, immediately: true });
+
+  useEffect(() => {
+    if (!reading) return;
+    let stopped = false;
+    // 読み直しは1つずつにする。読んでいるあいだに来た知らせは、読み終えてからもう1度だけ読み直す。
+    let inFlight = false;
+    let again = false;
+    const readOnNotice = () => {
+      if (inFlight) {
+        again = true;
+        return;
+      }
+      inFlight = true;
+      void latestReadNewest.current(() => !stopped).catch(() => undefined).finally(() => {
+        inFlight = false;
+        if (!again || stopped) return;
+        again = false;
+        readOnNotice();
+      });
+    };
+    const stopWatching = notices.watch((nowWatched) => {
+      setWatched(nowWatched);
+      readOnNotice();
+    });
+    return () => {
+      stopped = true;
+      stopWatching();
+      setWatched(false);
+    };
+  }, [reading, notices]);
 
   const loadEarlier = useCallback(() => {
     const asked = held.current;

@@ -24,12 +24,16 @@ type Stream struct {
 	// shellReplaced は、表示していたシェルが新しいシェルに替わったことを知らせる。
 	// 受け手が知りたいのは替わったかどうかだけなので、知らせは 1 つ溜まれば足りる。
 	shellReplaced chan struct{}
+	// watchingConversation は、このつなぎの先のブラウザが、会話が変わったことを知りたいかである。session.mutex の
+	// 中で扱う。conversationChanged は、その知らせである。conversation_watch.go。
+	watchingConversation bool
+	conversationChanged  chan struct{}
 }
 
 func newStream(session *Session, cursor uint64) *Stream {
 	return &Stream{
 		session: session, cursor: cursor, open: true, visible: true,
-		ready: make(chan struct{}, 1), shellReplaced: make(chan struct{}, 1),
+		ready: make(chan struct{}, 1), shellReplaced: make(chan struct{}, 1), conversationChanged: make(chan struct{}, 1),
 	}
 }
 
@@ -165,6 +169,7 @@ func (s *Session) Detach(stream *Stream) {
 	defer s.mutex.Unlock()
 	delete(s.streams, stream)
 	stream.closeLocked()
+	s.stopUnwatchedConversationLocked()
 	s.queueReply(s.visibilityChangedLocked())
 }
 
@@ -181,6 +186,7 @@ func (s *Session) closeStreamsLocked() {
 		delete(s.streams, stream)
 		stream.closeLocked()
 	}
+	s.stopUnwatchedConversationLocked()
 }
 
 // announceShellReplacedLocked は、アタッチしているものへシェルが替わったことを知らせる。

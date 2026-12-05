@@ -12,6 +12,7 @@ import { attachTerminalShortcuts } from "./attachTerminalShortcuts";
 import { attachTerminalClipboard, prepareTerminalPaste, type TerminalClipboardSettings } from "./clipboard";
 import type { CommandBlock } from "./commandBlocks";
 import { attachCommandDisplay, type CommandDisplay } from "./commandDisplay";
+import type { ConversationWatch } from "./conversationWatch";
 import { createTerminalView } from "./createTerminalView";
 import { resizeRewritingCursorLine } from "./cursorLineRewrite";
 import { textBeforeCursor } from "./cursorLineText";
@@ -126,6 +127,9 @@ export type TerminalWiring = {
   typingElsewhere: () => boolean;
   // linkDrawnLive は、リンクがつながっているときの形で画面が描かれているか（上に「接続中」の帯が無いか）を返す。
   linkDrawnLive: () => boolean;
+  // conversation は、会話が変わったことの知らせを受け取る口である。ストリームを付け直すたびに頼み直させる。
+  // 組み立て直しても知らせの受け手が替わらないよう、組み立てる側が持つ。
+  conversation: ConversationWatch;
 };
 
 // AssembledTerminal は、組み立てた1つのセッションのターミナルである。
@@ -284,6 +288,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       output.abandonReplay();
       // 新しいストリームは、エンジンから見ると「見えている」で始まる。本当のところをすぐ伝える。
       link.currentStream()?.reportShown(isTerminalShown(container));
+      wiring.conversation.attached();
       const current = live();
       if (current.active && !current.touch && current.session.state !== "exited" && !wiring.search.hasFocus() && !wiring.typingElsewhere() && !isInNoticeCard()) {
         view.focus();
@@ -306,6 +311,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     onOutput: output.write,
     // 貼り付けは、もう無いシェルに向けて確かめたものである。
     onShellReplaced: wiring.dropPasteReview,
+    onConversation: wiring.conversation.received,
     onExit: (exit) => {
       view.options.cursorBlink = false;
       wiring.dropPasteReview();
@@ -314,6 +320,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     onClose: () => {
       output.abandonReplay();
       wiring.dropPasteReview();
+      wiring.conversation.closed();
     },
   });
 

@@ -6,7 +6,7 @@ import { createStreamLink, stableStreamResetMs, type StreamLink } from "./stream
 const streams: { handlers: StreamHandlers; stream: TerminalStream }[] = [];
 vi.mock("./stream", () => ({
   openStream: (_ticket: string, _streamPath: string, handlers: StreamHandlers) => {
-    const stream: TerminalStream = { send: vi.fn(), sendBinary: vi.fn(), resize: vi.fn(), acknowledge: vi.fn(), reportShown: vi.fn(), close: vi.fn() };
+    const stream: TerminalStream = { send: vi.fn(), sendBinary: vi.fn(), resize: vi.fn(), acknowledge: vi.fn(), reportShown: vi.fn(), watchConversation: vi.fn(), close: vi.fn() };
     streams.push({ handlers, stream });
     return stream;
   },
@@ -35,6 +35,7 @@ function startLink(terminalStreamTicket: TicketIssuer = async () => ({ streamTic
     onSkipped,
     onExit,
     onShellReplaced: vi.fn(),
+    onConversation: vi.fn(),
     onClose,
   });
   controller.connect();
