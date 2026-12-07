@@ -385,7 +385,8 @@ test("the conversation runs behind the chat's text box, and its end stops above 
   // Markdown を描き終えるまで、会話の高さは決まらない。読み込むあいだは文字のまま出ていて、描き終えると高さが変わり、
   // 終わりへ送り直す。その前に測ってさかのぼると、送り直しがホイールを打ち消すので、箇条書きが描かれるのを待つ。
   await expect(log.locator("li").first()).toBeVisible();
-  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+  // 最後の発言と入力欄のあいだには、20px の間が空く（入力欄の枠の余白 6px と、会話の終わりの余白 14px）。
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBe(-20);
   const atEnd = await conversationPlaces(page);
   expect(atEnd.scrollerBottom).toBeGreaterThan(atEnd.boxTop);
   // さかのぼると、途中の発言が入力欄の裏に入る。
@@ -789,10 +790,11 @@ test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone",
   });
   expect((await chatLook(page)).replyFont).toContain("ui-sans-serif");
 
-  // スマホの返事は 16px で、行は 28px。入力欄は、フォーカスで拡大するブラウザがあるので 16px にする。
+  // スマホの返事は 16px で、行は 26px。自分の発言も同じ大きさで、文の中のコードは 14px、コードブロックは 12px。発言と段落の間は PC より広い。
+  // 入力欄は、フォーカスで拡大するブラウザがあるので 16px にする。
   await page.setViewportSize(phoneScreen);
-  await expect.poll(async () => (await chatLook(page)).reply).toEqual([16, 28]);
-  expect(await chatLook(page)).toMatchObject({ prompt: [13, 20], code: 12, codeBlock: [12, 18], field: [16, 24, 10], messageGap: 12, paragraphGap: 8 });
+  await expect.poll(async () => (await chatLook(page)).reply).toEqual([16, 26]);
+  expect(await chatLook(page)).toMatchObject({ prompt: [16, 26], code: 14, codeBlock: [12, 18], field: [16, 24, 10], messageGap: 22, paragraphGap: 12 });
 });
 
 // chooseChatLook は、Settings → Terminal でチャットの見た目を選んで保存する。
@@ -821,10 +823,11 @@ test("the chat's font size, width, font and spacing chosen in the settings chang
   });
   expect((await chatLook(page)).replyFont).toContain("monospace");
 
-  // 数字を入れると、スマホでも同じ大きさになる。コードはスマホの今の比（12/16）で比例する。
+  // 数字を入れると、スマホでも同じ大きさになる。コードはスマホの今の比（14/16）で、自分の発言の行はスマホの今の
+  // 倍率（26/16）で比例する。
   await page.setViewportSize(phoneScreen);
-  await expect.poll(async () => (await chatLook(page)).code).toBe(13.5);
-  expect(await chatLook(page)).toMatchObject({ reply: [18, 35.1], prompt: [18, 27.7], field: [18, 27, 8.5], messageGap: 24, paragraphGap: 14 });
+  await expect.poll(async () => (await chatLook(page)).code).toBe(15.8);
+  expect(await chatLook(page)).toMatchObject({ reply: [18, 35.1], prompt: [18, 29.3], field: [18, 27, 8.5], messageGap: 24, paragraphGap: 14 });
 });
 
 test("on a phone the chat's text box stays at 16px when a smaller chat font size is chosen", async ({ page, installation }) => {

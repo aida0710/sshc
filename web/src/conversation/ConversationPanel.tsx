@@ -62,18 +62,25 @@ export type ConversationActions = {
   showTerminal: () => void;
 };
 
+// conversationEndGapPx は、会話の終わり（最後の発言や作業中の表示）と入力欄の間に足す余白（px）である。入力欄の
+// 枠の上の余白（6px）だけでは、終わりまで送ったとき、最後のものが入力欄にくっついて見える。
+const conversationEndGapPx = 14;
+
 // 発言の文の大きさ・行の高さ・字体は、プリセットで選んだチャットの見た目（conversationLook.ts）が板に置く CSS 変数で
 // 決める。promptText は自分の発言の吹き出し、replyText は Claude の返事である。
-const promptText = "text-(length:--conversation-prompt-text-size) leading-(--conversation-prompt-line-height) font-(family-name:--conversation-font)";
+const promptText = "text-(length:--conversation-text-size) leading-(--conversation-prompt-line-height) font-(family-name:--conversation-font)";
+// 吹き出しの形。スマホは字が大きいので、余白と角丸を一段大きくする。
+const promptBubble = (mobile: boolean) => `max-w-[85%] whitespace-pre-wrap break-words ${mobile ? "rounded-card px-3.5 py-2.5" : "rounded-lg px-3 py-2"} ${promptText}`;
 const replyText = "text-(length:--conversation-text-size) leading-(--conversation-line-height) font-(family-name:--conversation-font)";
 
-function Block({ block, grouped }: { block: ConversationBlock; grouped: boolean }) {
-  if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={grouped} />;
+function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean }) {
+  // スマホでは、続けて呼んだ道具を1行にまとめる。
+  if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={mobile} />;
   if (block.kind === "prompt") {
     return (
       <div className="flex flex-col items-end gap-1.5">
         <ConversationImages images={block.images} align="end" />
-        {block.text === "" ? null : <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-select-fill px-3 py-2 ${promptText} text-ink`}>{block.text}</div>}
+        {block.text === "" ? null : <div className={`${promptBubble(mobile)} bg-select-fill text-ink`}>{block.text}</div>}
       </div>
     );
   }
@@ -160,7 +167,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは上の effect だけにする。
           終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて
           移すので、余白が次の描画まで前の高さのままになり、effect が入力欄の高さぶん手前までしか送れない。 */}
-      <div ref={scroller} className="absolute inset-0 overflow-y-auto p-3 transition-none [overflow-anchor:none]" style={{ paddingBottom: composerHeight }}
+      <div ref={scroller} className={`absolute inset-0 overflow-y-auto py-3 transition-none [overflow-anchor:none] ${mobile ? "px-4.5" : "px-3"}`} style={{ paddingBottom: composerHeight + conversationEndGapPx }}
         onScroll={(event) => {
           const element = event.currentTarget;
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
@@ -176,7 +183,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               </div>
             )}
           {blocks.length === 0 ? <p className="text-center text-xs text-ink-faint">{t("conversation.empty")}</p> : null}
-          {blocks.map((block) => <Block key={block.id} block={block} grouped={mobile} />)}
+          {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} />)}
           {blocked ? (
             <PendingPromptCard
               // 問いが替わったら、選んだ答えと、送ったことの記憶を持ち越さない。
@@ -195,11 +202,12 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               onShowTerminal={actions.showTerminal}
             />
           ) : null}
-          {working ? <WorkingStatusPill label={t("terminal.programStatusWorking")} /> : null}
+          {/* 作業中の表示は発言ではないので、上下に少し間を足して、前の発言と入力欄から離す。 */}
+          {working ? <div className="py-1"><WorkingStatusPill label={t("terminal.programStatusWorking")} /></div> : null}
           {conversation.queued.map((prompt, index) => (
             // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
             <div key={index} className="flex flex-col items-end gap-0.5">
-              <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg border border-dashed border-control-line px-3 py-2 ${promptText} text-ink-muted`}>{prompt}</div>
+              <div className={`${promptBubble(mobile)} border border-dashed border-control-line text-ink-muted`}>{prompt}</div>
               <span className="text-2xs text-ink-faint">{t("conversation.queued")}</span>
             </div>
           ))}

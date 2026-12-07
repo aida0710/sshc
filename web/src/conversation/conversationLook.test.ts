@@ -4,15 +4,16 @@ import { conversationLookVariables, standardConversationLook, type ConversationL
 const look = (chosen: Partial<ConversationLook>): ConversationLook => ({ ...standardConversationLook, ...chosen });
 
 describe("チャットの見た目", () => {
-  it("何も選ばないと、PC の返事は 13px で行は 22px、自分の発言は 13px で行は 20px になる", () => {
+  it("何も選ばないと、PC の返事は 13px で行は 22px、自分の発言の行は 20px になる", () => {
     expect(conversationLookVariables({ look: standardConversationLook, mobile: false, terminalFont: "" })).toMatchObject({
       "--conversation-text-size": "13px",
       "--conversation-line-height": "22px",
-      "--conversation-prompt-text-size": "13px",
       "--conversation-prompt-line-height": "20px",
       "--conversation-small-text-size": "12px",
+      "--conversation-code-block-text-size": "12px",
       "--conversation-message-gap": "12px",
       "--conversation-paragraph-gap": "8px",
+      "--conversation-list-item-gap": "4px",
       "--conversation-width": "768px",
       "--conversation-composer-text-size": "13px",
       "--conversation-composer-line-height": "24px",
@@ -20,12 +21,16 @@ describe("チャットの見た目", () => {
     });
   });
 
-  it("何も選ばないと、スマホの返事は 16px で行は 28px、入力欄は 16px になる", () => {
+  it("何も選ばないと、スマホの返事は 16px で行は 26px、文の中のコードは 14px、コードブロックは 12px、発言と段落の間は PC より広くなる", () => {
     expect(conversationLookVariables({ look: standardConversationLook, mobile: true, terminalFont: "" })).toMatchObject({
       "--conversation-text-size": "16px",
-      "--conversation-line-height": "28px",
-      "--conversation-prompt-text-size": "13px",
-      "--conversation-small-text-size": "12px",
+      "--conversation-line-height": "26px",
+      "--conversation-prompt-line-height": "26px",
+      "--conversation-small-text-size": "14px",
+      "--conversation-code-block-text-size": "12px",
+      "--conversation-message-gap": "22px",
+      "--conversation-paragraph-gap": "12px",
+      "--conversation-list-item-gap": "8px",
       "--conversation-composer-text-size": "16px",
       "--conversation-composer-line-height": "24px",
     });
@@ -41,11 +46,11 @@ describe("チャットの見た目", () => {
     });
   });
 
-  it("フォントサイズを選ぶと、PC でもスマホでも返事と自分の発言がその大きさになり、コードは比例する", () => {
+  it("フォントサイズを選ぶと、PC でもスマホでも返事がその大きさになり、コードは比例する", () => {
     const desktop = conversationLookVariables({ look: look({ fontSize: 18 }), mobile: false, terminalFont: "" });
     const mobile = conversationLookVariables({ look: look({ fontSize: 18 }), mobile: true, terminalFont: "" });
-    expect(desktop).toMatchObject({ "--conversation-text-size": "18px", "--conversation-prompt-text-size": "18px", "--conversation-small-text-size": "16.62px" });
-    expect(mobile).toMatchObject({ "--conversation-text-size": "18px", "--conversation-prompt-text-size": "18px", "--conversation-small-text-size": "13.5px" });
+    expect(desktop).toMatchObject({ "--conversation-text-size": "18px", "--conversation-small-text-size": "16.62px" });
+    expect(mobile).toMatchObject({ "--conversation-text-size": "18px", "--conversation-small-text-size": "15.75px", "--conversation-code-block-text-size": "13.5px" });
   });
 
   it("行の高さは、選んだ行間の倍率とフォントサイズの積になる", () => {
