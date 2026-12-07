@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { HostInspector } from "./HostInspector";
@@ -426,5 +426,31 @@ describe("HostInspector", () => {
     render(<HostInspector detail={build()} onSave={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: "Clear colour" })).not.toBeInTheDocument();
+  });
+
+  it("saves a terminal background colour for this connection", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<HostInspector detail={build()} onSave={onSave} />);
+
+    await user.click(within(screen.getByRole("group", { name: "Terminal background colour" })).getByRole("button", { name: "Custom" }));
+    fireEvent.input(screen.getByLabelText("Terminal background colour", { selector: "input" }), { target: { value: "#102030" } });
+    await user.click(saveButton()!);
+
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ appearance: { backgroundColor: "#102030" } }));
+  });
+
+  it("returns a connection's terminal background colour to the preset's", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const detail = build();
+    detail.metadata = { ...detail.metadata, appearance: { backgroundColor: "#102030" } };
+    render(<HostInspector detail={detail} onSave={onSave} />);
+
+    await user.click(within(screen.getByRole("group", { name: "Terminal background colour" })).getByRole("button", { name: "Use the preset's" }));
+    await user.click(saveButton()!);
+
+    expect(onSave.mock.lastCall![0]).not.toHaveProperty("appearance");
+    expect(screen.queryByLabelText("Terminal background colour", { selector: "input" })).toBeNull();
   });
 });

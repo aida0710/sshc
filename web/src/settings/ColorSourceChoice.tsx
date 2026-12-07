@@ -1,0 +1,37 @@
+import { parseAccentColor } from "../theme/accentColor";
+import { Segmented } from "../ui/surface";
+
+type ColorSource = "standard" | "custom";
+
+// ColorSourceChoice は、決まった色（さし色、配色の色、テーマの色、プリセットの色）のままにするか、自分で決める色に
+// するかを選ぶ部品である。color は自分で決めた色（#rrggbb）で、決まった色のままなら null。
+export function ColorSourceChoice({ label, color, choiceLabels, startFrom, onChange }: {
+  // label は、選ぶ部品の名前。
+  label: string;
+  color: string | null;
+  choiceLabels: { standard: string; custom: string };
+  // 自分で決める色に替えるときは、いま画面にある色（variable の CSS 変数）から始める。替えただけでは見た目が変わらず、
+  // 色を動かして初めて変わる。withoutStyles は、スタイルシートが無いとき（テスト）に始める色。
+  startFrom: { variable: string; withoutStyles: string };
+  onChange: (color: string | null) => void;
+}) {
+  const chosen: ColorSource = color === null ? "standard" : "custom";
+
+  function choose(next: ColorSource) {
+    if (next === chosen) return;
+    if (next === "standard") return onChange(null);
+    onChange(parseAccentColor(getComputedStyle(document.documentElement).getPropertyValue(startFrom.variable)) ?? startFrom.withoutStyles);
+  }
+
+  return (
+    <Segmented
+      label={label}
+      value={chosen}
+      options={[
+        { value: "standard", label: choiceLabels.standard },
+        { value: "custom", label: choiceLabels.custom },
+      ]}
+      onChange={choose}
+    />
+  );
+}

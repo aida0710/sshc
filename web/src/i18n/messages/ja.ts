@@ -1450,6 +1450,7 @@ export const ja = {
   "terminal.backgroundColor.code": "ターミナルの背景色のコード",
   "terminal.backgroundColorLowContrast": "この色は今の配色の文字の色と見分けにくく、ターミナルの文字が読みにくくなります。",
   "terminal.backgroundFollowsOverall": "プリセットに従う",
+  "terminal.backgroundColorFollowsOverall": "プリセットに従う",
   "terminal.backgroundAdd": "画像を追加",
   "terminal.backgroundChoose": "変更",
   "terminal.backgroundClear": "解除",
@@ -1492,6 +1493,7 @@ export const ja = {
   "terminal.tintHint":
     "値を大きくすると画像が暗くなり、文字を読みやすくできます。",
   "connection.backgroundLabel": "背景画像",
+  "connection.backgroundColorLabel": "背景色",
   "terminal.fontHint": "JetBrains MonoとBIZ UDGothicはアプリに同梱しています。「JetBrains Mono + BIZ UDGothic」は、日本語をBIZ UDGothicで表示します。",
   "terminal.fontFollowsSystem": "システムの等幅フォントを使用",
   "terminal.fontFollowsOverall": "プリセットに従う",

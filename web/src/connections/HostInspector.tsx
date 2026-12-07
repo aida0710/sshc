@@ -24,6 +24,7 @@ import { chooseAppearance } from "../terminal/appearance";
 import { fonts } from "../ui/monospaceFonts";
 import { operatingSystems, OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { palettes } from "../terminal/palettes";
+import { ColorSourceChoice } from "../settings/ColorSourceChoice";
 
 type HostInspectorProps = {
   detail: HostDetail;
@@ -166,6 +167,27 @@ export function HostInspector({
               onTintChange={(chosen) => setDraft(chooseAppearance(draft, { backgroundTint: chosen }))}
               unchosen={t("terminal.backgroundFollowsOverall")}
             />
+          </FieldRow>
+
+          <FieldRow density="editor" label={t("connection.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
+            <div className="flex flex-wrap items-center gap-3">
+              <ColorSourceChoice
+                label={t("connection.backgroundColorLabel")}
+                color={draft.appearance?.backgroundColor ?? null}
+                choiceLabels={{ standard: t("terminal.backgroundColorFollowsOverall"), custom: t("terminal.backgroundColor.custom") }}
+                startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
+                onChange={(chosen) => setDraft(chooseAppearance(draft, { backgroundColor: chosen ?? "" }))}
+              />
+              {draft.appearance?.backgroundColor === undefined ? null : (
+                <input
+                  type="color"
+                  aria-label={t("terminal.backgroundColor.picker")}
+                  value={draft.appearance.backgroundColor}
+                  onChange={(event) => setDraft(chooseAppearance(draft, { backgroundColor: event.target.value }))}
+                  className="h-8 w-14 rounded-md border border-control-line bg-control mobile-layout:h-11"
+                />
+              )}
+            </div>
           </FieldRow>
 
           <FieldRow density="editor" label={t("connection.encodingLabel")} hint={t("connection.encodingHint")}>
