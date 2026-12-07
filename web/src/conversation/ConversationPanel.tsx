@@ -115,6 +115,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 会話の高さは、発言が増えたときのほかに、Markdown の部品を読み終えて描き直したときにも変わる。
   const log = useRef<HTMLDivElement>(null);
   const logHeight = useElementHeight(log);
+  // 会話の区画は、スマホでキーボードが出ると縮む。縮んでもスクロールの位置は変わらないので、終わりを見ていた人の
+  // 最後の発言がキーボードの側に隠れる。区画の高さが変わったときも、終わりへ送り直す。
+  const scrollerHeight = useElementHeight(scroller);
   const atEnd = useRef(true);
   // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
   const heightBeforeEarlier = useRef<number | null>(null);
@@ -138,7 +141,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element !== null && atEnd.current) element.scrollTop = element.scrollHeight;
-  }, [conversation.revision, working, blocked, composerHeight, logHeight]);
+  }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight]);
 
   const awaited = blocked ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
