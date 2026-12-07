@@ -48,6 +48,11 @@ const severalQuestionsCall = {
 
 // answerConversation は、会話の答えを作りものにする。earlier を渡すと、記録にそれより前の部分があることにし、
 // 画面が読み足すと earlier の項目を答える。
+// phoneScreen は、スマホの画面の大きさである。phoneScreenWithKeyboard は、キーボードが下を取っているあいだに
+// アプリが使える大きさである。
+const phoneScreen = { width: 412, height: 892 };
+const phoneScreenWithKeyboard = { width: 412, height: 520 };
+
 async function answerConversation(page: Page, last: object[], more: { queued?: string[]; earlier?: object[] } = {}) {
   await page.route("**/api/v1/terminal/sessions/*/conversation*", (route) => {
     const before = new URL(route.request().url()).searchParams.get("before");
@@ -85,6 +90,25 @@ async function showView(page: Page, name: "Terminal" | "Side by side" | "Chat") 
     await view.click();
   }
   await expect(view).toHaveAccessibleName(new RegExp(`now: ${name},`));
+}
+
+// conversationPlaces は、会話の区画・最後の発言・入力欄の位置を測る。lastBelowBoxTop は、最後の発言の下の端が
+// 入力欄の上の端よりどれだけ下にあるか（0 以下なら、最後の発言は入力欄の上に全部見えている）。leftToScroll は、
+// 終わりまでに残っているスクロールの長さである。
+function conversationPlaces(page: Page) {
+  return page.evaluate(() => {
+    const scroller = document.querySelector('[role="log"]')!.parentElement!;
+    const last = document.querySelector('[role="log"]')!.lastElementChild!;
+    const box = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!.closest(".rounded-composer")!;
+    const boxTop = box.getBoundingClientRect().top;
+    return {
+      scrollerBottom: scroller.getBoundingClientRect().bottom,
+      boxTop,
+      lastBelowBoxTop: Math.round(last.getBoundingClientRect().bottom - boxTop),
+      scrollTop: scroller.scrollTop,
+      leftToScroll: Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight),
+    };
+  });
 }
 
 async function capture(page: Page, name: string) {
@@ -207,7 +231,7 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "pc-conversation-terminal-draft");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "phone-conversation-terminal-draft");
@@ -247,7 +271,7 @@ test("a permission prompt is answered with the options Claude Code shows in the 
   await chat.hover();
   await page.mouse.wheel(0, 2000);
   await capture(page, "pc-conversation-permission-options");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await capture(page, "phone-conversation-permission-options");
   // Claude Code は大きさが変わると確認を描き直すが、代わりのシェルは描き直さず、選択肢の行がターミナルの折り返しで
   // 崩れたままになる。カードは画面の選択肢がカードと違うと番号を送らないので、元の大きさに戻してから選ぶ。
@@ -263,7 +287,7 @@ test("on a phone the chat takes the place of the key bar, and a question is answ
   await answerConversation(page, [questionCall]);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=blocked:kind=question");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await waitForTerminalLayout(page);
   const rowsInTerminal = await drawnRowCount(page);
   await showView(page, "Chat");
@@ -289,7 +313,7 @@ test("on a phone a command is picked from the ones offered after a slash, and th
   await answerConversation(page, []);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=working");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   await changeDisplayLanguage(page, "ja");
   await expect(page.getByRole("button", { name: "止める" })).toBeVisible();
@@ -352,32 +376,61 @@ test("the conversation runs behind the chat's text box, and its end stops above 
   await answerConversation(page, earlier);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=idle");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await expect(log).toContainText("直しました。");
-  const boxes = () => page.evaluate(() => {
-    const scroller = document.querySelector('[role="log"]')!.parentElement!;
-    const last = document.querySelector('[role="log"]')!.lastElementChild!;
-    const box = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!.closest(".rounded-composer")!;
-    return { scrollerBottom: scroller.getBoundingClientRect().bottom, lastBottom: last.getBoundingClientRect().bottom, boxTop: box.getBoundingClientRect().top, scrollTop: scroller.scrollTop };
-  });
   // 会話の区画は入力欄の裏まで続く。終わりまで送ると、最後の発言は入力欄の上で止まる。
   // Markdown を描き終えるまで、会話の高さは決まらない。読み込むあいだは文字のまま出ていて、描き終えると高さが変わり、
   // 終わりへ送り直す。その前に測ってさかのぼると、送り直しがホイールを打ち消すので、箇条書きが描かれるのを待つ。
   await expect(log.locator("li").first()).toBeVisible();
-  await expect.poll(async () => { const now = await boxes(); return Math.round(now.lastBottom - now.boxTop); }).toBeLessThanOrEqual(0);
-  const atEnd = await boxes();
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+  const atEnd = await conversationPlaces(page);
   expect(atEnd.scrollerBottom).toBeGreaterThan(atEnd.boxTop);
   // さかのぼると、途中の発言が入力欄の裏に入る。
   await log.hover();
   await page.mouse.wheel(0, -260);
-  await expect.poll(async () => (await boxes()).scrollTop).toBeLessThan(atEnd.scrollTop);
-  expect((await boxes()).lastBottom).toBeGreaterThan(atEnd.boxTop);
+  await expect.poll(async () => (await conversationPlaces(page)).scrollTop).toBeLessThan(atEnd.scrollTop);
+  expect((await conversationPlaces(page)).lastBelowBoxTop).toBeGreaterThan(0);
   await expect(field).toBeVisible();
   await changeDisplayLanguage(page, "ja");
   await capture(page, "phone-conversation-behind-box");
+});
+
+test("on a phone the end of the conversation stays above the text box when the keyboard takes part of the screen", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  // 画面に収まらない長さの会話。
+  const long = [1, 2, 3].flatMap((round) => entries.map((entry) => ({ ...entry, id: `${entry.id}-${round}` })));
+  await answerConversation(page, long);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await page.setViewportSize(phoneScreen);
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log.locator("li").first()).toBeVisible();
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+
+  // キーボードは画面の下を取り、アプリの見える高さだけが縮む。終わりを見ていた人には、最後の発言が見えたままになる。
+  await page.setViewportSize(phoneScreenWithKeyboard);
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+  await page.setViewportSize(phoneScreen);
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+
+  // さかのぼって読んでいる人の位置は、キーボードが出ても動かさない。
+  await log.hover();
+  await page.mouse.wheel(0, -600);
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeGreaterThan(0);
+  // ホイールの送りは少しずつ進む。続けて測った位置が同じになるまで待つ。
+  let readingEarlier = Number.NaN;
+  await expect.poll(async () => {
+    const before = readingEarlier;
+    readingEarlier = (await conversationPlaces(page)).scrollTop;
+    return readingEarlier === before;
+  }).toBe(true);
+  await page.setViewportSize(phoneScreenWithKeyboard);
+  await expect.poll(() => page.evaluate(() => document.querySelector('[role="log"]')!.parentElement!.clientHeight)).toBeLessThan(phoneScreenWithKeyboard.height);
+  expect((await conversationPlaces(page)).scrollTop).toBe(readingEarlier);
 });
 
 test("words in the chat can be selected, and stay selected while the chat reads the conversation again", async ({ page, installation }) => {
@@ -500,14 +553,8 @@ test("with reduced motion, the chat opens at the end of the conversation, above 
   await expect(log).toContainText("Allow Bash to run?");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
   // 終わりまで送ると、残りのスクロールは無く、最後のカードは入力欄の上で止まる。
-  const leftBelow = () => page.evaluate(() => {
-    const scroller = document.querySelector('[role="log"]')!.parentElement!;
-    const last = document.querySelector('[role="log"]')!.lastElementChild!;
-    const box = document.querySelector('textarea[aria-label="Text to send to Claude Code"]')!.closest(".rounded-composer")!;
-    return { scroll: Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight), overBox: Math.round(last.getBoundingClientRect().bottom - box.getBoundingClientRect().top) };
-  });
-  await expect.poll(async () => (await leftBelow()).scroll).toBe(0);
-  expect((await leftBelow()).overBox).toBeLessThanOrEqual(0);
+  await expect.poll(async () => (await conversationPlaces(page)).leftToScroll).toBe(0);
+  expect((await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
 });
 
 test("earlier messages are loaded into the chat, and what waits in the queue is shown at its end", async ({ page, installation }) => {
@@ -519,7 +566,7 @@ test("earlier messages are loaded into the chat, and what waits in the queue is 
   await answerConversation(page, [], { earlier: before, queued: ["ローカルの一覧も同じにして"] });
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=working");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   // 順番を待っている発言は、会話の終わりに出る。
@@ -572,7 +619,7 @@ test("the view chosen in one terminal is kept for every terminal, and side by si
   await runClaudeCodeStandIn(page, "state=idle");
   await expect(page.getByRole("button", { name: "Switch view (now: Side by side, next: Chat)" }).last()).toBeVisible();
   // スマホの幅には2つを並べられない。横並びを選んでいるときは、ターミナルを出す。
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await expect(page.getByRole("button", { name: "Switch view (now: Terminal, next: Chat)" }).last()).toBeVisible();
   await expect(log).toHaveCount(0);
 });
@@ -636,7 +683,7 @@ test("on a phone several questions and an attached image fit the width, and the 
   await answerConversation(page, [severalQuestionsCall]);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=blocked:kind=question");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await waitForTerminalLayout(page);
   // スマホの［…］には、プロンプトへ移る項目を置かない（ユーザーの判断、2026-12-03）。
   await page.getByRole("button", { name: "More terminal actions" }).click();
@@ -660,7 +707,7 @@ test("on a phone a long path in a reply's code breaks at the end of the line, no
   await answerConversation(page, [{ id: "a4", kind: "reply", text: `原因は \`${path}\` の \`compareEntries\` でした。` }]);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=idle");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   const code = page.getByRole("log", { name: "Conversation with Claude Code" }).locator("code", { hasText: path });
   await expect(code).toBeVisible();
@@ -679,7 +726,7 @@ test("on a phone the remove button of an attached image is a small disc on the i
   await answerConversation(page, []);
   await openApplication(page, installation);
   await runClaudeCodeStandIn(page, "state=idle");
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.locator("input[type=file]").last().setInputFiles({ name: "pelican.png", mimeType: "image/png", buffer: picture });
@@ -743,7 +790,7 @@ test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone",
   expect((await chatLook(page)).replyFont).toContain("ui-sans-serif");
 
   // スマホの返事は 16px で、行は 28px。入力欄は、フォーカスで拡大するブラウザがあるので 16px にする。
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await expect.poll(async () => (await chatLook(page)).reply).toEqual([16, 28]);
   expect(await chatLook(page)).toMatchObject({ prompt: [13, 20], code: 12, codeBlock: [12, 18], field: [16, 24, 10], messageGap: 12, paragraphGap: 8 });
 });
@@ -775,7 +822,7 @@ test("the chat's font size, width, font and spacing chosen in the settings chang
   expect((await chatLook(page)).replyFont).toContain("monospace");
 
   // 数字を入れると、スマホでも同じ大きさになる。コードはスマホの今の比（12/16）で比例する。
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await expect.poll(async () => (await chatLook(page)).code).toBe(13.5);
   expect(await chatLook(page)).toMatchObject({ reply: [18, 35.1], prompt: [18, 27.7], field: [18, 27, 8.5], messageGap: 24, paragraphGap: 14 });
 });
@@ -792,7 +839,7 @@ test("on a phone the chat's text box stays at 16px when a smaller chat font size
   expect((await chatLook(page)).replyFont).toContain("ui-sans-serif");
 
   // スマホの入力欄は、フォーカスで拡大するブラウザがあるので、16px より小さくしない。
-  await page.setViewportSize({ width: 412, height: 892 });
+  await page.setViewportSize(phoneScreen);
   await expect.poll(async () => (await chatLook(page)).field).toEqual([16, 24, 10]);
   expect((await chatLook(page)).reply).toEqual([14, 20.3]);
 });
