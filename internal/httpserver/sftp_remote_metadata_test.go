@@ -112,7 +112,7 @@ func TestMetadataHTTPRequiresConfirmationBindsParametersAndConsumesOnlyOnce(t *t
 			transfers := sshcSFTP.NewTransferManager(service, t.TempDir())
 			defer transfers.Close()
 			engine := echo.New()
-			engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+			engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 			registerActionRoutes(engine, actions)
 			registerSFTPRoutes(engine, SFTPHandlers{Service: service, Transfers: transfers, Actions: actions})
 			revisionPath := "/link"

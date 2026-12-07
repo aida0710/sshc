@@ -29,7 +29,7 @@ func TestBootstrapHandlerSetsStrictSessionCookieAndRejectsReplay(t *testing.T) {
 	e.Use((Security{
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	e.POST("/api/v1/session/bootstrap", (Handlers{Sessions: manager, Version: "test-version"}).Bootstrap)
 
@@ -96,7 +96,7 @@ func TestRegisteredBrowserRecoversWithoutReplacingAValidSessionCookie(t *testing
 		e := echo.New()
 		e.Use((Security{
 			ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123",
-			Sessions: manager, Unlocked: alwaysUnlocked,
+			Sessions: manager, WatchLock: neverLocked,
 		}).Middleware)
 		handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 		e.POST("/api/v1/session/bootstrap", handlers.Bootstrap)
@@ -175,7 +175,7 @@ func TestBootstrapHandlerRejectsWrongTokenWithoutCookie(t *testing.T) {
 	e.Use((Security{
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	e.POST("/api/v1/session/bootstrap", (Handlers{Sessions: manager}).Bootstrap)
 
@@ -222,7 +222,7 @@ func TestBootstrapFromAnotherOSUserIsRefusedAndLeftForTheBrowser(t *testing.T) {
 	e.Use((Security{
 		ExpectedHost:   engineAddress.String(),
 		ExpectedOrigin: "http://" + engineAddress.String(),
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	e.POST("/api/v1/session/bootstrap", (Handlers{
 		Sessions: manager,
@@ -283,7 +283,7 @@ func TestRecoverFromAnotherOSUserIsRefusedWithoutRotatingTheToken(t *testing.T) 
 	e.Use((Security{
 		ExpectedHost:   engineAddress.String(),
 		ExpectedOrigin: "http://" + engineAddress.String(),
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	e.POST("/api/v1/session/recover", (Handlers{
 		Sessions: manager, BrowserAuth: registrations,
@@ -330,7 +330,7 @@ func TestHealthRequiresSessionCookie(t *testing.T) {
 	e.Use((Security{
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	e.GET("/api/v1/health", (Handlers{Sessions: manager, Version: "test-version"}).Health)
 
@@ -374,7 +374,7 @@ func TestSignOutRevokesTheSessionAndTheRegistrationItNames(t *testing.T) {
 	e := echo.New()
 	e.Use((Security{
 		ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions: manager, Unlocked: alwaysUnlocked,
+		Sessions: manager, WatchLock: neverLocked,
 	}).Middleware)
 	handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 	e.POST("/api/v1/session/bootstrap", handlers.Bootstrap)

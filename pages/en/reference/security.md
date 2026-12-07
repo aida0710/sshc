@@ -26,7 +26,7 @@ The relay of `sshc open <alias>` and remote sessions reach an engine on an SSH h
 - Each time it opens a connection to the remote engine, the local engine checks with the secret in the remote `~/.ssh/sshc/cli` that the other side is that engine before it sends a browser request or credentials. If the remote engine restarts on another port and another OS user on the remote host listens on the old port, neither the cookie nor the vault password reaches that program.
 - If the check fails, nothing but the check is sent and an error is shown. A remote session reads the remote `~/.ssh/sshc/cli` again and reconnects once. For the relay in another tab, run `sshc open <alias>` again.
 - With a remote session, headers such as cookies returned by the remote engine are not passed to the UI of the client (the machine that shows the screen), so the remote engine cannot overwrite or clear the client's sign-in.
-- Terminal input and output of a remote session is forwarded only while you are signed in to the client's UI and the client's vault is unlocked.
+- Terminal input and output of a remote session is forwarded only while you are signed in to the client's UI and the client's vault is unlocked. Locking the client's vault while it is being forwarded cuts the forwarding.
 
 ## Vault
 
@@ -41,6 +41,8 @@ With password protection, that key is derived from the master password.
 - At least four characters are required, with no character-class restrictions. Protection against copied local files depends on password strength.
 - Passwords are not accepted through command-line arguments or environment variables.
 - Automatic locking defaults to 12 hours and can be configured in Settings.
+- The vault is locked automatically even when no page is open.
+- Locking the vault cuts the input and output of every open terminal, including the ones open in another browser or tab. The terminal sessions and their SSH connections keep running, and after you unlock the vault the same sessions continue where they were.
 
 The sync record (`sshc/sync-state.json`) stores the last synchronized vault and snippet contents only as hashes keyed with the vault key, so it cannot be used to check guesses about those contents. After an update from an earlier release, sshc rewrites the record into this form the first time the vault is unlocked (at engine start for a vault without a password).
 

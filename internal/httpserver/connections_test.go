@@ -116,7 +116,7 @@ func newConnectionHTTPHarness(t *testing.T, initialise bool) *connectionHTTPHarn
 	engine := echo.New()
 	engine.Use((Security{
 		ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions: sessions, Unlocked: alwaysUnlocked,
+		Sessions: sessions, WatchLock: neverLocked,
 	}).Middleware)
 	keyStub := &stubKeyService{
 		verifyPhrase: "correct key phrase",

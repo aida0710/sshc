@@ -116,6 +116,11 @@ type Service struct {
 	// afterLock は、開いていた vault が閉じた直後に呼ぶ（SetAfterLock）。nil なら
 	// 何もしない。
 	afterLock func()
+	// lockWatch は、今開いている vault が閉じたときに閉じる（WatchLock）。受け手が居なければ nil。
+	lockWatch chan struct{}
+	// idleDeadlineMoved は、自動ロックの期限が早まりうる変化を LockWhenIdle へ伝える
+	// （idleDeadlineMayBeEarlier）。
+	idleDeadlineMoved chan struct{}
 	// travelDigestRekey は、vault の鍵が変わる変更に載せる同期の記録の書き換えを
 	// 作る（SetTravelDigestRekey）。nil なら何も載せない。
 	travelDigestRekey func(TravelDigestRekey) ([]storage.Change, error)
@@ -145,6 +150,8 @@ func NewService(workspace *storage.Workspace, transactions *storage.Manager, now
 		now:          now,
 		migrations:   registeredDocumentMigrations,
 		idle:         IdleTimeout,
+		// 知らせは「数え直せ」の1種類なので、1つ持てば足りる。
+		idleDeadlineMoved: make(chan struct{}, 1),
 	}
 }
 

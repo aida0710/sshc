@@ -248,8 +248,10 @@ type terminalFixture struct {
 	asking        []*askingReadinessPTY
 	// forwardBindFailure は、次に作る転送できるセッションの StartForward が返す失敗である。
 	forwardBindFailure error
-	forwarders         []*forwardingReadinessPTY
-	recorded           []string
+	// vault は、入出力がロックの状態を読む Vault の役である。
+	vault      *lockableVault
+	forwarders []*forwardingReadinessPTY
+	recorded   []string
 	// typedPassword は、次に作るセッションで打ったことにするパスワードである。
 	typedPassword  string
 	passwordSavers []*passwordSavingReadinessPTY
@@ -413,7 +415,7 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		Start:  starter,
 		Limits: func() terminal.Limits { return limits },
 	}
-	fixture := &terminalFixture{starter: starter, registry: registry}
+	fixture := &terminalFixture{starter: starter, registry: registry, vault: newLockableVault()}
 
 	// ハンドラは期待するオリジンと完全一致を求めるので、待ち受けるアドレスを
 	// 先に確定させてからルートを登録する。
@@ -441,6 +443,7 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		Workspaces:     terminalworkspace.NewService(storageRoot, nil),
 		RestoreOffers:  restore,
 		Tickets:        &terminal.Tickets{},
+		WatchLock:      fixture.vault.watch,
 		Shell:          func() (string, error) { return "/bin/zsh", nil },
 		StartDirectory: func() string { return "/home/tester" },
 		// SSH はプロセス内で通信する。この検査は PTY の継ぎ目を見ているので、
@@ -1499,4 +1502,59 @@ func snapshotOf(session *terminal.Session) []byte {
 	}
 	session.Detach(stream)
 	return replay.Data
+}
+
+func TestLockingTheVaultCutsAnOpenStreamAndLeavesTheSessionRunning(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	id, ticket := fixture.openShell(t)
+	process := fixture.starter.last()
+	connection, _ := fixture.dial(t, ticket)
+	if connection == nil {
+		t.Fatal("the stream refused a fresh ticket")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	readReplayNotice(t, connection, ctx)
+
+	fixture.vault.lock()
+
+	if _, _, err := connection.Read(ctx); err == nil {
+		t.Fatal("the stream went on after the vault was locked")
+	} else if ctx.Err() != nil {
+		t.Fatal("the stream stayed open after the vault was locked")
+	}
+	// 切るのは入出力だけで、プログラムは動き続ける。ロックのあいだの出力は、解除したあとの接続で届く。
+	process.feed("printed while locked\r\n")
+	fixture.vault.unlock()
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions/"+id+"/stream", "")
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("a ticket after the unlock = %d: %s", response.StatusCode, body)
+	}
+	var issued api.TerminalStreamTicket
+	if err := json.Unmarshal([]byte(body), &issued); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := fixture.dial(t, issued.StreamTicket)
+	if again == nil {
+		t.Fatal("the stream refused the session after the unlock")
+	}
+	readReplayNotice(t, again, ctx)
+	if _, payload, err := again.Read(ctx); err != nil || string(payload) != "printed while locked\r\n" {
+		t.Fatalf("output from the locked time = %q, %v", payload, err)
+	}
+}
+
+func TestTheStreamRefusesATicketIssuedBeforeTheVaultWasLocked(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	_, ticket := fixture.openShell(t)
+
+	fixture.vault.lock()
+
+	connection, response := fixture.dial(t, ticket)
+	if connection != nil {
+		t.Fatal("a ticket from before the lock opened the stream")
+	}
+	if response == nil || response.StatusCode != http.StatusConflict {
+		t.Fatalf("the refusal = %#v, want 409", response)
+	}
 }

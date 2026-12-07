@@ -86,7 +86,7 @@ func sftpHTTPEngine(t *testing.T, handlers SFTPHandlers) (*echo.Echo, session.Cr
 		t.Fatal(err)
 	}
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	registerSFTPRoutes(engine, handlers)
 	return engine, credentials
 }

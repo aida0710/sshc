@@ -448,7 +448,7 @@ func newRenewServer(t *testing.T) (*echo.Echo, session.Credentials) {
 	engine.Use((Security{
 		ExpectedHost:   renewTestHost,
 		ExpectedOrigin: "http://" + renewTestHost,
-		Sessions:       manager, Unlocked: alwaysUnlocked,
+		Sessions:       manager, WatchLock: neverLocked,
 	}).Middleware)
 	engine.POST("/api/v1/session/renew", Handlers{Sessions: manager}.Renew)
 	return engine, credentials

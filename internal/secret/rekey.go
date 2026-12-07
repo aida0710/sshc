@@ -148,6 +148,7 @@ func (s *Service) ChangeMasterPassword(ctx context.Context, current, next string
 		s.vault = candidate
 		s.baseline = slices.Clone(sealed)
 		s.mutex.Unlock()
+		s.idleDeadlineMayBeEarlier()
 	}); err != nil {
 		candidate.Destroy()
 		return err

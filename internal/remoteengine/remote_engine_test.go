@@ -768,6 +768,51 @@ func TestATerminalStreamReachesTheRemoteEngineWithItsOriginAndNoCookie(t *testin
 	}
 }
 
+// このマシンの Vault がロックされると、受け口は取り次ぐ要求の context を終わらせる。開いている入出力は、
+// そこで切れなければならない。
+func TestEndingTheRequestCutsATerminalStreamThatIsAlreadyOpen(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	manager := newEngineManager(t, remote, "v9")
+	if err := manager.AddEngine(context.Background(), "r100"); err != nil {
+		t.Fatal(err)
+	}
+	whileOpen, endRequest := context.WithCancel(context.Background())
+	defer endRequest()
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		forwarded, release := context.WithCancel(r.Context())
+		defer release()
+		context.AfterFunc(whileOpen, release)
+		if err := manager.ForwardTerminalStream(w, r.WithContext(forwarded), "r100"); err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+		}
+	}))
+	defer local.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	header := http.Header{}
+	header.Set("Origin", local.URL)
+	connection, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(local.URL, "http")+"/engines/r100/terminal/stream?ticket=t", &websocket.DialOptions{HTTPHeader: header})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.CloseNow()
+	if err := connection.Write(ctx, websocket.MessageBinary, []byte("ls")); err != nil {
+		t.Fatal(err)
+	}
+	if _, message, err := connection.Read(ctx); err != nil || string(message) != "remote:ls" {
+		t.Fatalf("stream answer = %q, %v", message, err)
+	}
+
+	endRequest()
+
+	if _, _, err := connection.Read(ctx); err == nil {
+		t.Fatal("the stream went on after its request ended")
+	} else if ctx.Err() != nil {
+		t.Fatal("the stream stayed open after its request ended")
+	}
+}
+
 func TestTheRemoteEnginesOwnRefusalsAreNotMistakenForThisMachines(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
 	manager := newEngineManager(t, remote, "v9")

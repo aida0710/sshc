@@ -116,8 +116,8 @@ type Security struct {
 	ExpectedHost   string
 	ExpectedOrigin string
 	Sessions       *session.Manager
-	// Unlocked は vault のロック解除状態を返す。nil は安全側としてロック中と扱う。
-	Unlocked func() bool
+	// WatchLock は Vault のロックの状態を返す。nil は安全側としてロック中と扱う。
+	WatchLock vaultLockWatch
 }
 
 // gateExempt は、vault がロック中でも利用できる初期化・認証ルートを指定する。
@@ -220,7 +220,7 @@ func (s Security) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 
 		// 未登録パスは router に 404 を返させ、vault_locked と区別する。
-		if claimed && !gateExempt(request.Method, request.URL.Path) && (s.Unlocked == nil || !s.Unlocked()) {
+		if claimed && !gateExempt(request.Method, request.URL.Path) && !s.WatchLock.unlocked() {
 			return problem(c, http.StatusConflict, "vault_locked")
 		}
 
@@ -237,18 +237,21 @@ func (s Security) Middleware(next echo.HandlerFunc) echo.HandlerFunc {
 // 要求で接続先への SSH 接続と CLI セッションの発行まで進む。WebSocket は CSRF の
 // トークンをヘッダーで送れないので、cookie（SameSite=Strict）と Origin（取り次ぐ受け口が
 // 完全一致を求める）で同じページからの要求に限る。ロック中に断るのは、取り次ぐ
-// ターミナルの API と同じ扱いにするためである。
+// ターミナルの API と同じ扱いにするためである。開いたあとにロックされたら、要求の context を
+// 終わらせて取り次ぎを切る。
 func (s Security) requireSignedInAndUnlocked(c *echo.Context, next echo.HandlerFunc) error {
 	_, endRequest, refusal := s.beginSessionRequest(c.Request())
 	if refusal != "" {
 		return problem(c, http.StatusUnauthorized, refusal)
 	}
-	// 入出力が続くあいだセッションを使用中として持ち続けない。このマシンの
-	// /terminal/stream と同じく、開くときに一度だけ確かめる。
+	// 入出力が続くあいだセッションを使用中として持ち続けない。セッションは開くときに一度だけ確かめる。
 	endRequest()
-	if s.Unlocked == nil || !s.Unlocked() {
+	whileUnlocked, release, unlocked := s.WatchLock.untilLocked(c.Request().Context())
+	if !unlocked {
 		return problem(c, http.StatusConflict, "vault_locked")
 	}
+	defer release()
+	c.SetRequest(c.Request().WithContext(whileUnlocked))
 	return next(c)
 }
 

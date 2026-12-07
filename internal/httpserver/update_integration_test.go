@@ -70,7 +70,7 @@ func newWebUpdateHarness(t *testing.T) *webUpdateHarness {
 		},
 		Restart: func(context.Context, selfupdate.Job) error { harness.restarted.Add(1); return nil }}
 	harness.updater = selfupdate.New(harness.dependencies)
-	harness.engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: func() bool { return !harness.locked }}).Middleware)
+	harness.engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: unlockedWhile(func() bool { return !harness.locked })}).Middleware)
 	harness.handlers = &UpdateHandlers{Current: "v1.0.0", Service: harness.updater, Actions: ActionHandlers{Sessions: manager}}
 	registerUpdateRoutes(harness.engine, harness.handlers)
 	return harness
@@ -171,7 +171,7 @@ func TestWebUpdateResultSurvivesRestartAndIsReadableWithALockedVault(t *testing.
 			harness.engine = echo.New()
 			manager, bootstrap, _ := session.NewManager(rand.Reader)
 			harness.credentials, _, _ = manager.BootstrapForSession(bootstrap, "")
-			harness.engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: func() bool { return false }}).Middleware)
+			harness.engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: unlockedWhile(func() bool { return false })}).Middleware)
 			registerUpdateRoutes(harness.engine, &UpdateHandlers{Current: scenario.installedVersion, Service: harness.updater, Actions: ActionHandlers{Sessions: manager}})
 			status := awaitWebUpdate(t, harness, "succeeded")
 			if status.Current != scenario.installedVersion {

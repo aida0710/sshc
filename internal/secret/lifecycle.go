@@ -30,6 +30,7 @@ func (s *Service) SetIdleTimeout(timeout time.Duration) {
 	// すでに新しい期限を超えていれば、次のrequestを待たずに破棄する。
 	s.open()
 	s.mutex.Unlock()
+	s.idleDeadlineMayBeEarlier()
 }
 
 // open は vault を返す。IdleTimeout より長く触れられていなければ、先にそれを
@@ -59,7 +60,11 @@ func (s *Service) closeLocked() {
 	s.vault = nil
 	s.baseline = nil
 	s.lastMigration = Migration{}
-	if wasOpen && s.afterLock != nil {
+	if !wasOpen {
+		return
+	}
+	s.tellLockWatchers()
+	if s.afterLock != nil {
 		s.afterLock()
 	}
 }
@@ -216,6 +221,7 @@ func (s *Service) Initialise(passphrase string) error {
 	s.used = s.now()
 	s.lastMigration = Migration{}
 	s.mutex.Unlock()
+	s.idleDeadlineMayBeEarlier()
 	return nil
 }
 
@@ -352,6 +358,7 @@ func (s *Service) unlockHeld(passphrase string) error {
 		// 通ったパスワードは、誤ったものが積み上げたものを消し去る。
 		s.refusals = 0
 		s.mutex.Unlock()
+		s.idleDeadlineMayBeEarlier()
 	}
 	return nil
 }
@@ -560,6 +567,7 @@ func (s *Service) replaceVault(
 	s.refusals = 0
 	s.lastMigration = migration
 	s.mutex.Unlock()
+	s.idleDeadlineMayBeEarlier()
 	return nil
 }
 
