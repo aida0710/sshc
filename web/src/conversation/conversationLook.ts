@@ -55,10 +55,13 @@ const lineHeightRatios: Record<Exclude<ConversationSpacing, "standard">, number>
 // 空欄のときの行の高さ（px）は下のとおり。行間の選択は返事にだけ効き、吹き出しはこの倍率のまま大きさに合わせる。
 const standardPromptLineHeight: Record<Layout, number> = { desktop: 20, mobile: 26 };
 
-// 返事の中で小さく出すもの（行内コード、コードブロック、表）は、空欄なら PC は text-xs の 12px、スマホは 14px。
+// 返事の中で小さく出すもの（行内コード、表）は、空欄なら PC は text-xs の 12px、スマホは 14px。
 // 文の中のコードが文よりずっと小さいと読みにくい。大きさを選ぶと、返事の文との今の比のまま大きくする。
 const standardSmallTextSize: Record<Layout, number> = { desktop: 12, mobile: 14 };
-// 小さく出すものの下限。スマホの比（12/16）のまま小さい大きさを選ぶと、コードが 7.5px まで縮んで読めなくなる
+// コードブロックは、空欄ならスマホでも 12px にする。コードは行を折り返さずに読むので、狭い画面では 1 行に入る
+// 字の数を優先する。
+const standardCodeBlockTextSize: Record<Layout, number> = { desktop: 12, mobile: 12 };
+// 小さく出すものの下限。スマホのコードブロックの比（12/16）のまま小さい大きさを選ぶと、コードが 7.5px まで縮んで読めなくなる
 // ので、画面の文字の段階の text-2xs（11px）で止める。
 const minimumSmallTextSize = 11;
 
@@ -90,6 +93,11 @@ function px(value: number): string {
   return `${Math.round(value * 100) / 100}px`;
 }
 
+// 返事の文との今の比のまま、小さく出すものの大きさを決める。
+function smallerThanReply({ replySize, standardSize, layout }: { replySize: number; standardSize: number; layout: Layout }): string {
+  return px(Math.max(minimumSmallTextSize, (replySize * standardSize) / standardConversationFontSize[layout]));
+}
+
 function replyLineHeightRatio(spacing: ConversationSpacing, layout: Layout): number {
   if (spacing !== "standard") return lineHeightRatios[spacing];
   return standardReplyLineHeight[layout] / standardConversationFontSize[layout];
@@ -108,7 +116,8 @@ export function conversationLookVariables({ look, mobile, terminalFont }: { look
     "--conversation-text-size": px(replySize),
     "--conversation-line-height": px(replySize * replyLineHeightRatio(look.spacing, layout)),
     "--conversation-prompt-line-height": px((replySize * standardPromptLineHeight[layout]) / standardConversationFontSize[layout]),
-    "--conversation-small-text-size": px(Math.max(minimumSmallTextSize, (replySize * standardSmallTextSize[layout]) / standardConversationFontSize[layout])),
+    "--conversation-small-text-size": smallerThanReply({ replySize, standardSize: standardSmallTextSize[layout], layout }),
+    "--conversation-code-block-text-size": smallerThanReply({ replySize, standardSize: standardCodeBlockTextSize[layout], layout }),
     "--conversation-font": look.font === "terminal" ? fontStack(terminalFont) : "var(--app-font-family)",
     "--conversation-message-gap": px(gaps.message),
     "--conversation-paragraph-gap": px(gaps.paragraph),

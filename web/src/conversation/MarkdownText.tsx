@@ -1,11 +1,12 @@
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-// 返事の中で小さく出すもの（行内コード、コードブロック、表）の大きさは、チャットの見た目（conversationLook.ts）が
-// 板に置く CSS 変数で決める。返事の文の大きさを選ぶと、これも比例して変わる。
+// 返事の中で小さく出すもの（行内コード、表、コードブロック）の大きさは、チャットの見た目（conversationLook.ts）が
+// 板に置く CSS 変数で決める。返事の文の大きさを選ぶと、これも比例して変わる。コードブロックだけは別の変数で、
+// スマホでも小さいままにする。
 const smallText = "text-(length:--conversation-small-text-size)";
 // コードブロックの行は、字の 1.5 倍（12px で 18px）。
-const codeBlock = `overflow-auto rounded-md bg-code-bg p-2 font-mono ${smallText} leading-normal text-code-fg`;
+const codeBlock = "overflow-auto rounded-md bg-code-bg p-2 font-mono text-(length:--conversation-code-block-text-size) leading-normal text-code-fg";
 
 // 見た目はテーマのトークンで決める。見出しは会話の中の小見出しなので、発言の文字より少しだけ強くする。
 const components: Components = {

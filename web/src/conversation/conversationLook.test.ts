@@ -10,6 +10,7 @@ describe("チャットの見た目", () => {
       "--conversation-line-height": "22px",
       "--conversation-prompt-line-height": "20px",
       "--conversation-small-text-size": "12px",
+      "--conversation-code-block-text-size": "12px",
       "--conversation-message-gap": "12px",
       "--conversation-paragraph-gap": "8px",
       "--conversation-list-item-gap": "4px",
@@ -20,12 +21,13 @@ describe("チャットの見た目", () => {
     });
   });
 
-  it("何も選ばないと、スマホの返事は 16px で行は 26px、コードは 14px、発言と段落の間は PC より広くなる", () => {
+  it("何も選ばないと、スマホの返事は 16px で行は 26px、文の中のコードは 14px、コードブロックは 12px、発言と段落の間は PC より広くなる", () => {
     expect(conversationLookVariables({ look: standardConversationLook, mobile: true, terminalFont: "" })).toMatchObject({
       "--conversation-text-size": "16px",
       "--conversation-line-height": "26px",
       "--conversation-prompt-line-height": "26px",
       "--conversation-small-text-size": "14px",
+      "--conversation-code-block-text-size": "12px",
       "--conversation-message-gap": "22px",
       "--conversation-paragraph-gap": "12px",
       "--conversation-list-item-gap": "8px",
@@ -48,7 +50,7 @@ describe("チャットの見た目", () => {
     const desktop = conversationLookVariables({ look: look({ fontSize: 18 }), mobile: false, terminalFont: "" });
     const mobile = conversationLookVariables({ look: look({ fontSize: 18 }), mobile: true, terminalFont: "" });
     expect(desktop).toMatchObject({ "--conversation-text-size": "18px", "--conversation-small-text-size": "16.62px" });
-    expect(mobile).toMatchObject({ "--conversation-text-size": "18px", "--conversation-small-text-size": "15.75px" });
+    expect(mobile).toMatchObject({ "--conversation-text-size": "18px", "--conversation-small-text-size": "15.75px", "--conversation-code-block-text-size": "13.5px" });
   });
 
   it("行の高さは、選んだ行間の倍率とフォントサイズの積になる", () => {
