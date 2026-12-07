@@ -1451,6 +1451,7 @@ export const en = {
   "terminal.backgroundColor.code": "Terminal background colour code",
   "terminal.backgroundColorLowContrast": "This colour is hard to tell from the colour scheme's text, so the terminal's text will be hard to read.",
   "terminal.backgroundFollowsOverall": "Use the preset's",
+  "terminal.backgroundColorFollowsOverall": "Use the preset's",
   "terminal.backgroundAdd": "Add an image",
   "terminal.backgroundChoose": "Change",
   "terminal.backgroundClear": "Clear",
@@ -1493,6 +1494,7 @@ export const en = {
   "terminal.tintHint":
     "Increase the opacity to darken the image and improve text readability.",
   "connection.backgroundLabel": "Terminal background image",
+  "connection.backgroundColorLabel": "Terminal background colour",
   "terminal.fontHint": "JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Japanese with BIZ UDGothic.",
   "terminal.fontFollowsSystem": "Use the device's monospace font",
   "terminal.fontFollowsOverall": "Use the preset's",
