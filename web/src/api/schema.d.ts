@@ -4746,6 +4746,7 @@ export interface components {
             font?: string;
             background?: string;
             backgroundTint?: number;
+            backgroundColor?: string;
         };
         GroupMetadata: {
             name: string;
@@ -4937,6 +4938,8 @@ export interface components {
             conversationView?: "split" | "conversation";
             conversationBackground?: boolean;
             conversationTint?: number;
+            conversationBackgroundImage?: string;
+            conversationBackgroundColor?: string;
             conversationFontSize?: number;
             /** @enum {string} */
             conversationWidth?: "narrow" | "wide" | "full";

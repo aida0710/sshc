@@ -5,6 +5,7 @@ import { Button } from "../ui/surface";
 import { Presence } from "../ui/Presence";
 import { ToastMessage } from "../ui/ToastMessage";
 import { useElementHeight } from "../ui/useElementHeight";
+import type { ConversationBackground } from "./conversationBackground";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
@@ -22,13 +23,6 @@ const MarkdownText = lazy(() => import("./MarkdownText"));
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
 const stickToEndPx = 48;
-
-// ConversationBackground は、チャットの後ろに出す、ターミナルの背景の画像である。
-export type ConversationBackground = {
-  imageURL: string;
-  // tint は、画像に重ねる地の濃さ（0〜100）である。
-  tint: number;
-};
 
 // ConversationActions は、チャットからターミナルの Claude Code にすることである。
 export type ConversationActions = {
@@ -103,7 +97,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   programStatus: TerminalSession["programStatus"];
   mobile: boolean;
   enterSends: boolean;
-  // background は、後ろに薄く出すターミナルの背景の画像である。出さないときは undefined。
+  // background は、後ろに出す画像と地の色である。どちらも無いときは undefined。
   background?: ConversationBackground | undefined;
   // look は、プリセットで選んだチャットの見た目である。terminalFont は、ターミナルのフォントの設定（monospaceFonts の
   // 名前）で、look がターミナルと同じフォントを選んだときに使う。
@@ -156,13 +150,17 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
+  const image = background?.imageURL ?? null;
+  const canvasColor = background?.color ?? null;
   const lookVariables = conversationLookVariables({ look, mobile, terminalFont });
   const style = {
     ...lookVariables,
-    ...(background === undefined ? {} : { "--ui-term-image": `url("${background.imageURL}")`, "--conversation-veil": String(background.tint) }),
+    ...(image === null ? {} : { "--ui-term-image": `url("${image}")`, "--conversation-veil": String(background?.tint) }),
+    ...(canvasColor === null ? {} : { "--conversation-canvas": canvasColor }),
   } as CSSProperties;
   return (
-    <div className="relative h-full min-h-0 bg-canvas" style={style} {...(background === undefined ? {} : { "data-conversation-background": "" })}>
+    <div className="relative h-full min-h-0 bg-canvas" style={style}
+      {...(image === null ? {} : { "data-conversation-background": "" })} {...(canvasColor === null ? {} : { "data-conversation-canvas": "" })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
           知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは上の effect だけにする。
           終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて

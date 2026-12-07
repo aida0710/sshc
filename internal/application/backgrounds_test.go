@@ -233,3 +233,61 @@ func TestBackgroundCapacityCanBeChangedWithoutRewritingImages(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// setChatBackground は、標準のプリセットのチャットの背景に画像 name を選ぶ。
+func setChatBackground(t *testing.T, service *Service, name string) {
+	t.Helper()
+	metadata, precondition, err := service.metadata.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata.Presets[0].Terminal = &EmbeddedTerminal{ConversationBackgroundImage: name}
+	change, err := service.metadata.Change(metadata, precondition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.manager.Commit(storage.Request{Operation: "fixture", Changes: []storage.Change{change}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenamingABackgroundTheChatUsesKeepsTheChatOnThatImage(t *testing.T) {
+	service, _ := newTerminalService(t)
+	added, err := service.AddBackground("office", bytes.NewReader(png("one")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	setChatBackground(t, service, added.Name)
+
+	renamed, err := service.RenameBackground(added.Name, "harbour")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _, err := service.metadata.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stored.Presets[0].Terminal.ConversationBackgroundImage; got != renamed.Name {
+		t.Fatalf("chat background = %q, want %q", got, renamed.Name)
+	}
+}
+
+func TestDeletingABackgroundTheChatUsesLeavesTheChatWithoutAnImageOfItsOwn(t *testing.T) {
+	service, _ := newTerminalService(t)
+	added, err := service.AddBackground("office", bytes.NewReader(png("one")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	setChatBackground(t, service, added.Name)
+
+	if err := service.RemoveBackground(added.Name); err != nil {
+		t.Fatal(err)
+	}
+	stored, _, err := service.metadata.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if terminal := stored.Presets[0].Terminal; terminal != nil && terminal.ConversationBackgroundImage != "" {
+		t.Fatalf("chat background = %q, want none", terminal.ConversationBackgroundImage)
+	}
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftOf, settingsOf, unusableNumbers } from "./terminalSettingsDraft";
+import { backgroundNameChanged, draftOf, settingsOf, unusableNumbers } from "./terminalSettingsDraft";
 
 describe("Claude Code の表示の設定", () => {
   it("選んだ形は保存した設定に入り、読み直すと同じ形になる", () => {
@@ -25,6 +25,35 @@ describe("チャットの背景の設定", () => {
     const saved = settingsOf({ ...draftOf({}), conversationBackground: false, conversationTint: 65 });
     expect(saved).toMatchObject({ conversationBackground: false, conversationTint: 65 });
     expect(draftOf(saved)).toMatchObject({ conversationBackground: false, conversationTint: 65 });
+  });
+});
+
+describe("背景の色と、チャットの画像の設定", () => {
+  it("既定は、どれも選ばず、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ backgroundColor: "", conversationBackgroundImage: "", conversationBackgroundColor: "" });
+    const saved = settingsOf(draftOf({}));
+    expect(saved).not.toHaveProperty("appearance");
+    expect(saved).not.toHaveProperty("conversationBackgroundImage");
+    expect(saved).not.toHaveProperty("conversationBackgroundColor");
+  });
+
+  it("選んだ色と画像は保存した設定に入り、読み直すと同じになる", () => {
+    const chosen = { backgroundColor: "#102030", conversationBackgroundImage: "harbour.png", conversationBackgroundColor: "#1c2b3a" };
+    const saved = settingsOf({ ...draftOf({}), ...chosen });
+    expect(saved).toMatchObject({ appearance: { backgroundColor: "#102030" }, conversationBackgroundImage: "harbour.png", conversationBackgroundColor: "#1c2b3a" });
+    expect(draftOf(saved)).toMatchObject(chosen);
+  });
+});
+
+describe("ライブラリの画像の名前が変わったとき", () => {
+  it("ターミナルとチャットのうち、その画像を選んでいる欄を新しい名前にする", () => {
+    const draft = { ...draftOf({}), background: "harbour.png", conversationBackgroundImage: "harbour.png" };
+    expect(backgroundNameChanged(draft, "harbour.png", "port.png")).toEqual({ background: "port.png", conversationBackgroundImage: "port.png" });
+  });
+
+  it("消えた画像を選んでいる欄は、選んでいない状態にし、ほかの画像を選んでいる欄は変えない", () => {
+    const draft = { ...draftOf({}), background: "dunes.png", conversationBackgroundImage: "harbour.png" };
+    expect(backgroundNameChanged(draft, "harbour.png", "")).toEqual({ conversationBackgroundImage: "" });
   });
 });
 

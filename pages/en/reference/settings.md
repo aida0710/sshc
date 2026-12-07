@@ -206,13 +206,14 @@ A passwordless Vault is neither auto-locked nor lockable by hand: it opens when 
 |---|---|
 | **Display** | Color scheme, font, background |
 | **Behaviour** | Clipboard and keyboard, touch input and its link underlines, limits |
+| **Claude Code chat** | The Claude Code view, and the chat's background image, background color, font size, width, font family, and spacing |
 
 The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are under **General**.
 
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
-- Font size, color scheme, font, background, and tint
-- The Claude Code view, and the chat's background image, font size, width, font family, and spacing ([the Claude Code chat](/en/features/terminal#showing-claude-code-as-a-chat))
+- Font size, color scheme, font, background, tint, and background color (one color used in place of the color scheme's background, chosen with the color picker or a `#rrggbb` code)
+- The Claude Code view, and the chat's background image (the terminal's image when none is chosen), background color, font size, width, font family, and spacing ([the Claude Code chat](/en/features/terminal#showing-claude-code-as-a-chat))
 - Copy on select and right-click paste
 - JIS yen-key to backslash behavior
 - Whether Enter sends from the phone's text box (it starts a new line by default)

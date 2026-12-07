@@ -91,6 +91,8 @@ type TerminalAppearance struct {
 	Background string `json:"background,omitempty"`
 	// BackgroundTint は、画像の上にかぶせる濃さ（0〜100）である。
 	BackgroundTint *int `json:"backgroundTint,omitempty"`
+	// BackgroundColor は、配色の地の色の代わりに使う色である（#rrggbb、小文字）。空なら配色の地の色。
+	BackgroundColor string `json:"backgroundColor,omitempty"`
 }
 
 // Empty は、何も選ばれていないことを返す。
@@ -108,6 +110,11 @@ const (
 	maxConversationFontSize = 24
 )
 
+// isBackgroundColor は、color が選んでいない（空）か、ユーザーが決めた色の形（#rrggbb、小文字）かを答える。
+func isBackgroundColor(color string) bool {
+	return color == "" || accentColorPattern.MatchString(color)
+}
+
 func validateAppearance(appearance *TerminalAppearance) error {
 	if appearance == nil {
 		return nil
@@ -120,6 +127,9 @@ func validateAppearance(appearance *TerminalAppearance) error {
 	}
 	if tint := appearance.BackgroundTint; tint != nil && (*tint < 0 || *tint > maxBackgroundTint) {
 		return fmt.Errorf("%w: backgroundTint %d", ErrMetadataTerminal, *tint)
+	}
+	if !isBackgroundColor(appearance.BackgroundColor) {
+		return fmt.Errorf("%w: backgroundColor %q", ErrMetadataTerminal, appearance.BackgroundColor)
 	}
 	return nil
 }
@@ -180,6 +190,10 @@ type EmbeddedTerminal struct {
 	ConversationBackground *bool `json:"conversationBackground,omitempty"`
 	// ConversationTintは、チャットで画像の上にかぶせる濃さ（0〜100）。nilなら画面の既定。
 	ConversationTint *int `json:"conversationTint,omitempty"`
+	// ConversationBackgroundImageは、チャットの後ろに出す画像の名前。空ならターミナルの背景の画像。中身は運ばない。
+	ConversationBackgroundImage string `json:"conversationBackgroundImage,omitempty"`
+	// ConversationBackgroundColorは、チャットの地の色（#rrggbb、小文字）。空なら画面のテーマの地の色。
+	ConversationBackgroundColor string `json:"conversationBackgroundColor,omitempty"`
 	// ConversationFontSizeは、チャットの発言の文のフォントサイズ（px）。0なら画面の既定（PCは13、スマホは16）。
 	ConversationFontSize int `json:"conversationFontSize,omitempty"`
 	// ConversationWidthは、チャットの幅。空なら標準、narrow・wide・fullは狭い・広い・画面いっぱい。
@@ -435,6 +449,12 @@ func validateConversationSettings(settings *EmbeddedTerminal) error {
 	}
 	if tint := settings.ConversationTint; tint != nil && (*tint < 0 || *tint > maxBackgroundTint) {
 		return fmt.Errorf("%w: conversationTint %d", ErrMetadataTerminal, *tint)
+	}
+	if len(settings.ConversationBackgroundImage) > MaxBackgroundNameLength {
+		return fmt.Errorf("%w: conversationBackgroundImage", ErrMetadataTerminal)
+	}
+	if !isBackgroundColor(settings.ConversationBackgroundColor) {
+		return fmt.Errorf("%w: conversationBackgroundColor %q", ErrMetadataTerminal, settings.ConversationBackgroundColor)
 	}
 	if size := settings.ConversationFontSize; size != 0 && (size < minConversationFontSize || size > maxConversationFontSize) {
 		return fmt.Errorf("%w: conversationFontSize %d", ErrMetadataTerminal, size)

@@ -5,6 +5,7 @@ import { useTranslate } from "../i18n/context";
 import { useElementWidth } from "../ui/useElementWidth";
 import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
+import { conversationBackgroundOf } from "../conversation/conversationBackground";
 import { ConversationPanel } from "../conversation/ConversationPanel";
 import { standardConversationLook, type ConversationLook } from "../conversation/conversationLook";
 import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
@@ -106,10 +107,14 @@ type TerminalViewProps = {
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
   // conversationView は、Claude Code が動いているターミナルを、どの形で出すか（設定で選んだもの）である。
   conversationView?: ConversationView;
-  // conversationBackground は、チャットの後ろにターミナルの背景の画像を出すか。conversationTint は、その上に
-  // かぶせる濃さ（無ければ既定）。
+  // conversationBackground は、チャットの後ろに背景の画像を出すか。conversationTint は、その上にかぶせる濃さ
+  // （無ければ既定）。conversationBackgroundImage は、チャットの後ろに出す画像の名前（このマシンのライブラリ）で、
+  // 空ならターミナルの背景の画像を出す。conversationBackgroundColor は、チャットの地の色（#rrggbb）で、空なら
+  // 画面のテーマの地の色。
   conversationBackground?: boolean;
   conversationTint?: number | undefined;
+  conversationBackgroundImage?: string;
+  conversationBackgroundColor?: string;
   // conversationLook は、チャットのフォントサイズ・幅・フォント・行間と余白（設定で選んだもの）である。
   conversationLook?: ConversationLook;
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
@@ -137,6 +142,8 @@ type TerminalViewProps = {
   // backgroundLibrary は、background の画像を持つエンジン。
   backgroundLibrary?: BackgroundLibrary;
   tint?: number;
+  // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。空なら配色の地の色。
+  backgroundColor?: string;
   font?: string;
   onOpenRemotePath?: (alias: string, path: string, action: RemotePathAction) => void;
   // onOpenSnippet は、クイックコマンドで選んだスニペットを Snippets の画面で開く。
@@ -190,6 +197,8 @@ export function TerminalView({
   conversationView = "terminal",
   conversationBackground = true,
   conversationTint,
+  conversationBackgroundImage = "",
+  conversationBackgroundColor = "",
   conversationLook = standardConversationLook,
   onScreen = true,
   onExit,
@@ -208,6 +217,7 @@ export function TerminalView({
   background,
   backgroundLibrary = "thisMachine",
   tint,
+  backgroundColor = "",
   onOpenRemotePath,
   onOpenSnippet,
   onOpenNavigation,
@@ -256,6 +266,11 @@ export function TerminalView({
   const backgroundURL = useBackgroundImage(background ?? "", backgroundLibrary);
   const backgroundConfigured = (background ?? "") !== "";
   const hasBackground = backgroundURL !== "";
+  // チャットの画像は、画面が読むプリセット（このマシンのもの）が選ぶ。選んでいなければ、ターミナルの画像を出す。
+  const ownConversationImageURL = useBackgroundImage(conversationBackground ? conversationBackgroundImage : "", "thisMachine");
+  const conversationImage = !conversationBackground ? "" : conversationBackgroundImage === "" ? backgroundURL : ownConversationImageURL;
+  // 配色は画面の要素ごとに地の色（--ui-term-bg）を置くので、選んだ色は、それを読む要素のそれぞれに置く。
+  const chosenBackgroundColor = backgroundColor === "" ? {} : { "--ui-term-bg": backgroundColor } as CSSProperties;
   // assembled は組み立てたターミナル（terminalAssembly.ts）、terminal はその xterm.js である。組み立てる前と
   // 片付けたあとは null。
   const assembled = useRef<AssembledTerminal | null>(null);
@@ -553,7 +568,7 @@ export function TerminalView({
   useEffect(() => {
     if (terminal.current === null || host.current === null) return;
     terminal.current.options.theme = terminalTheme(host.current, hasBackground);
-  }, [resolved, palette, hasBackground]);
+  }, [resolved, palette, hasBackground, backgroundColor]);
 
   // タッチのターミナルは、プリセットがオフにしていなければ、すべてのリンクに下線を引く。Windows のパスは、
   // エンジンが Windows で動いていると分かったあとにリンクになる。
@@ -658,7 +673,7 @@ export function TerminalView({
       mobile={mobile}
       // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
       enterSends={mobile ? composerEnterSends : true}
-      background={hasBackground && conversationBackground ? { imageURL: backgroundURL, tint: conversationTint ?? defaultConversationTint } : undefined}
+      background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint ?? defaultConversationTint, color: conversationBackgroundColor })}
       look={conversationLook}
       terminalFont={font ?? ""}
       notice={noticeInConversation ? terminalNotice : ""}
@@ -740,7 +755,7 @@ export function TerminalView({
           ターミナルの行数が変わると、Claude Code が切り替えのたびに描き直すためである。 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={phoneConversation}>
       <div className="flex min-h-0 flex-1">
-      <div className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+      <div style={chosenBackgroundColor} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
         {!mobile && conversation.conversation !== null && conversation.view === "conversation" ? (
           // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
           <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>
@@ -753,6 +768,7 @@ export function TerminalView({
           {...(font === undefined || font === "" ? {} : { "data-term-font": font })}
           {...(hasBackground ? { "data-term-background": background ?? "" } : {})}
           style={{
+            ...chosenBackgroundColor,
             ...(hasBackground
               ? {
                   "--ui-term-image": `url("${backgroundURL}")`,

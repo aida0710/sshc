@@ -13,7 +13,7 @@ describe("resolveAppearance", () => {
 
   it("keeps the overall font when the connection only chose a palette", () => {
     const resolved = resolveAppearance({ palette: "nord" }, { palette: "dracula", font: "jetbrains-mono" });
-    expect(resolved).toEqual({ palette: "nord", font: "jetbrains-mono", background: "", backgroundFromConnection: false, tint: undefined });
+    expect(resolved).toEqual({ palette: "nord", font: "jetbrains-mono", background: "", backgroundFromConnection: false, tint: undefined, backgroundColor: "" });
   });
 
   it("reads an empty choice as no choice, not as a reset of everything", () => {
@@ -27,12 +27,23 @@ describe("resolveAppearance", () => {
       background: "",
       backgroundFromConnection: false,
       tint: undefined,
+      backgroundColor: "",
     });
   });
 
   it("says whether the connection or the overall choice picked the background image", () => {
     expect(resolveAppearance({ background: "harbor.png" }, { background: "dunes.png" }).backgroundFromConnection).toBe(true);
     expect(resolveAppearance({ palette: "nord" }, { background: "dunes.png" }).backgroundFromConnection).toBe(false);
+  });
+});
+
+describe("背景色", () => {
+  it("接続が選んだ色を、全体の色より先に使う", () => {
+    expect(resolveAppearance({ backgroundColor: "#102030" }, { backgroundColor: "#405060" }).backgroundColor).toBe("#102030");
+  });
+
+  it("接続が選んでいなければ、全体の色を使う", () => {
+    expect(resolveAppearance({ palette: "nord" }, { backgroundColor: "#405060" }).backgroundColor).toBe("#405060");
   });
 });
 

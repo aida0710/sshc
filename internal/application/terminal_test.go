@@ -201,6 +201,9 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"unknown chat font":         {ConversationFont: "serif"},
 		"unknown chat spacing":      {ConversationSpacing: "airy"},
 		"backgroundTint":            {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
+		"background colour by name": {Appearance: &TerminalAppearance{BackgroundColor: "navy"}},
+		"chat colour in capitals":   {ConversationBackgroundColor: "#1F2A44"},
+		"chat image name too long":  {ConversationBackgroundImage: strings.Repeat("i", 129)},
 		"palette":                   {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
 	} {
 		t.Run(name, func(t *testing.T) {

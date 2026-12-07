@@ -20,7 +20,7 @@ test("background image library stays compact and searchable", async ({ page, ins
   await openApplication(page, installation);
   await openSettingsPage(page, "Terminal");
   await changeDisplayLanguage(page, "ja");
-  await page.getByText("変更", { exact: true }).click();
+  await page.getByRole("group", { name: "背景画像", exact: true }).getByRole("button", { name: "変更", exact: true }).click();
   const library = page.getByRole("dialog", { name: "背景画像ライブラリ" });
   await expect(library).toBeVisible();
   await expect(library.getByRole("heading", { name: "背景画像ライブラリ" })).toBeVisible();

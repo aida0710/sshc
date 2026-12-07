@@ -7353,6 +7353,8 @@ components:
         #
         # 0 は有効な値。省略時は上位設定または既定値を使う。
         backgroundTint: { type: integer, minimum: 0, maximum: 100 }
+        # 配色の地の色の代わりに使う色（#rrggbb、小文字）。省略は配色の地の色。画像にかぶせる色もこの色になる。
+        backgroundColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
     GroupMetadata:
       type: object
       additionalProperties: false
@@ -7703,6 +7705,10 @@ components:
         conversationBackground: { type: boolean }
         # チャットで画像の上にかぶせる濃さ（0〜100）。無いときは画面の既定。
         conversationTint: { type: integer, minimum: 0, maximum: 100 }
+        # チャットの後ろに出す画像の名前（置いてある画像）。無いときはターミナルの背景の画像。
+        conversationBackgroundImage: { type: string, minLength: 1, maxLength: 128 }
+        # チャットの地の色（#rrggbb、小文字）。無いときは画面のテーマの地の色。画像にかぶせる色もこの色になる。
+        conversationBackgroundColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
         # チャットの発言の文のフォントサイズ（px）。無いときは画面の既定（PC は 13、スマホは 16）。範囲は画面の
         # 文字の段階の下端（10px）から上端（24px）まで。
         conversationFontSize: { type: integer, minimum: 10, maximum: 24 }

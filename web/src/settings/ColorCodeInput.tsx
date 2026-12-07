@@ -11,12 +11,15 @@ import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 
 // ColorCodeInput は、自分で決める色を選ぶ行: システムのカラーピッカーと、同じ色をコードで打つ欄。さし色と、
 // リモートセッションの枠の色が使う。
-export function ColorCodeInput({ color, labels, contrastAgainst, onChange }: {
+export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette = "", onChange }: {
   color: string;
   // labels は、ピッカーと打つ欄の名前と、背景と見分けにくい色のときに出す注意。
   labels: { picker: string; code: string; lowContrast: string };
   // contrastAgainst は、この色が見分けられないと困る背景の色の CSS 変数（--ui-sidebar など）。
   contrastAgainst: string;
+  // contrastPalette は、contrastAgainst をターミナルの配色（data-term-palette）の色で読むときの、配色の名前。
+  // 空ならテーマの色で読む。
+  contrastPalette?: string;
   onChange: (color: string) => void;
 }) {
   const t = useTranslate();
@@ -40,11 +43,11 @@ export function ColorCodeInput({ color, labels, contrastAgainst, onChange }: {
     if (pageProbe.current === null) return;
     const page = parseAccentColor(getComputedStyle(pageProbe.current).getPropertyValue(contrastAgainst));
     setLowContrast(page !== null && contrastRatio(color, page) < minimumAccentContrast);
-  }, [color, resolved, contrastAgainst]);
+  }, [color, resolved, contrastAgainst, contrastPalette]);
 
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <span ref={pageProbe} {...themeAttributes(resolved)} hidden />
+      <span ref={pageProbe} {...themeAttributes(resolved)} {...(contrastPalette === "" ? {} : { "data-term-palette": contrastPalette })} hidden />
       <div className="flex items-center gap-2.5">
         <input
           type="color"

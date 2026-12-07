@@ -42,12 +42,14 @@ var (
 // 9 は、設定のプリセットのターミナルに、チャットの見た目の項目（conversationFontSize、conversationWidth、
 // conversationFont、conversationSpacing）を足し、会話の答えから model・effort を除いた番号である。8 までの相手は、
 // この項目のある設定を断る。
+// 10 は、設定のプリセットのターミナルに、背景の項目（conversationBackgroundImage、conversationBackgroundColor、
+// 見た目の backgroundColor）を足した番号である。9 までの相手は、この項目のある設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 9
+const Compatibility = 10
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。
