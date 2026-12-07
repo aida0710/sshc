@@ -127,6 +127,16 @@ export function unusableNumbers(draft: TerminalDraft): TypedNumber[] {
   });
 }
 
+// backgroundNameChanged は、ライブラリの画像の名前が previous から next に変わった（消えたなら next は空）とき、
+// 下書きのうちその画像を選んでいる欄の直しを返す。ターミナルとチャットは同じライブラリから選ぶので、片方の欄で
+// 名前を変えても、もう片方に古い名前を残さない。
+export function backgroundNameChanged(draft: TerminalDraft, previous: string, next: string): Partial<TerminalDraft> {
+  return {
+    ...(draft.background === previous ? { background: next } : {}),
+    ...(draft.conversationBackgroundImage === previous ? { conversationBackgroundImage: next } : {}),
+  };
+}
+
 // Turns the draft back into the preset's terminal settings, leaving out every field
 // that still has its default so the stored document says only what changed. The caller has
 // checked the numbers with unusableNumbers.

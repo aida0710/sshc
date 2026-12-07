@@ -6,7 +6,7 @@ type ColorChoice = "standard" | "custom";
 
 // OptionalColorField は、決まった色（さし色、配色の色、テーマの色）のままにするか、自分で決める色にするかを選ぶ欄で
 // ある。color は自分で決めた色（#rrggbb）で、決まった色のままなら null。
-export function OptionalColorField({ label, color, choiceLabels, startFrom, contrastAgainst, labels, onChange }: {
+export function OptionalColorField({ label, color, choiceLabels, startFrom, contrastAgainst, contrastPalette = "", labels, onChange }: {
   // label は、選ぶ部品の名前。
   label: string;
   color: string | null;
@@ -16,6 +16,8 @@ export function OptionalColorField({ label, color, choiceLabels, startFrom, cont
   startFrom: { variable: string; withoutStyles: string };
   // contrastAgainst は、この色と見分けられないと困る色の CSS 変数。
   contrastAgainst: string;
+  // contrastPalette は、contrastAgainst をターミナルの配色の色で読むときの、配色の名前。空ならテーマの色で読む。
+  contrastPalette?: string;
   labels: { picker: string; code: string; lowContrast: string };
   onChange: (color: string | null) => void;
 }) {
@@ -38,7 +40,7 @@ export function OptionalColorField({ label, color, choiceLabels, startFrom, cont
         ]}
         onChange={choose}
       />
-      {color === null ? null : <ColorCodeInput color={color} labels={labels} contrastAgainst={contrastAgainst} onChange={onChange} />}
+      {color === null ? null : <ColorCodeInput color={color} labels={labels} contrastAgainst={contrastAgainst} contrastPalette={contrastPalette} onChange={onChange} />}
     </div>
   );
 }

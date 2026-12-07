@@ -417,6 +417,19 @@ test("the chat shows an image and a colour of its own when they are chosen in th
   await capture(page, "pc-conversation-own-background");
 });
 
+test("a chat background colour that is hard to tell from the chat's text is pointed out in the settings", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openChatSettings(page);
+  await page.getByRole("group", { name: "Chat background colour" }).getByRole("button", { name: "Custom" }).click();
+  const notice = page.getByText("This colour is hard to tell from the theme's text, so the chat's text will be hard to read.");
+  // 始めの色は今の地の色なので、字とは見分けられる。
+  await expect(notice).toHaveCount(0);
+  // 字と同じ色を地に選ぶ。
+  const ink = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-ink").trim());
+  await page.getByRole("textbox", { name: "Chat background colour code" }).fill(ink);
+  await expect(notice).toBeVisible();
+});
+
 test("with no image at all, the chat takes the colour chosen in the settings", async ({ page, installation }) => {
   test.setTimeout(90_000);
   await answerConversation(page, []);

@@ -1225,6 +1225,21 @@ test("paints the terminal's background in the colour that was chosen in place of
   await expect.poll(() => surfaceToken(page, "--ui-term-bg")).toBe("#102030");
 });
 
+test("a terminal background colour that is hard to tell from the chosen colour scheme's text is pointed out in the settings", async ({ page, installation }) => {
+  await seedTerminalSettings(installation);
+  await openApplication(page, installation);
+  const settings = await openLoadedTerminalSettings(page, "Display");
+  await settings.getByLabel("Colour scheme").selectOption("dracula");
+  await settings.getByRole("group", { name: "Background colour", exact: true }).getByRole("button", { name: "Custom" }).click();
+  const notice = settings.getByText("This colour is hard to tell from the colour scheme's text, so the terminal's text will be hard to read.");
+  const code = settings.getByRole("textbox", { name: "Terminal background colour code" });
+  await code.fill("#102030");
+  await expect(notice).toHaveCount(0);
+  // Dracula の文字の色（#f8f8f2）に近い色を地に選ぶ。
+  await code.fill("#f0f0e8");
+  await expect(notice).toBeVisible();
+});
+
 test("loads the font it ships and hands it to the terminal", async ({ page, installation }) => {
   await seedTerminalSettings(installation);
   await openApplication(page, installation);

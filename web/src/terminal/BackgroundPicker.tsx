@@ -29,6 +29,9 @@ type BackgroundPickerProps = {
   tint?: number | undefined;
   onTintChange?: (next: number | undefined) => void;
   unchosen: string;
+  // onNameChange は、ライブラリの画像の名前が変わった（消えたなら next は空）ことを知らせる。同じライブラリから選ぶ
+  // 欄がほかにあるとき、そちらの値も直せるようにする。
+  onNameChange?: (previous: string, next: string) => void;
   api?: BackgroundApi;
 };
 
@@ -51,7 +54,7 @@ function addFailureMessage(code: string): MessageKey {
 // 回転の印を出す。
 type LibraryOperation = "add" | "capacity" | "rename" | "delete";
 
-export function BackgroundPicker({ label, value, onChange, tint, onTintChange, unchosen, api: givenApi }: BackgroundPickerProps) {
+export function BackgroundPicker({ label, value, onChange, tint, onTintChange, unchosen, onNameChange, api: givenApi }: BackgroundPickerProps) {
   const t = useTranslate();
   // 背景の画像は、選んでいる sshc エンジン（リモートセッション）のもの。
   const engineSettings = useEngineApis().settings;
@@ -137,6 +140,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
       }
       if (draft === name) setDraft("");
       if (value === name) onChange("");
+      onNameChange?.(name, "");
       setDeleteTarget(null);
       await loadLibrary();
     });
@@ -152,6 +156,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
         const renamed = await api.renameTerminalBackground(previousName, nextName);
         if (draft === previousName) setDraft(renamed.name);
         if (value === previousName) onChange(renamed.name);
+        onNameChange?.(previousName, renamed.name);
         setRenameTarget(null);
         await reload();
       } catch (error) {

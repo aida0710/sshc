@@ -428,9 +428,9 @@ func (s *Service) RenameBackground(current, suggested string) (Background, error
 		return Background{}, err
 	}
 	referenced := false
-	for _, appearance := range terminalAppearances(&metadata) {
-		if appearance.Background == current {
-			appearance.Background = next
+	for _, reference := range backgroundReferences(&metadata) {
+		if *reference == current {
+			*reference = next
 			referenced = true
 		}
 	}
@@ -493,13 +493,13 @@ func (s *Service) RemoveBackground(name string) error {
 	return err
 }
 
-// forgetBackground は、各プリセットと各接続の外観から、背景画像 name の指定を外す。外したものが
+// forgetBackground は、各プリセットと各接続の外観、各プリセットのチャットの背景から、背景画像 name の指定を外す。外したものが
 // あれば true を返す。外して空になった外観は、指定ごと消す。
 func forgetBackground(metadata *Metadata, name string) bool {
 	forgotten := false
-	for _, appearance := range terminalAppearances(metadata) {
-		if appearance.Background == name {
-			appearance.Background = ""
+	for _, reference := range backgroundReferences(metadata) {
+		if *reference == name {
+			*reference = ""
 			forgotten = true
 		}
 	}
@@ -516,19 +516,24 @@ func forgetBackground(metadata *Metadata, name string) bool {
 	return forgotten
 }
 
-// terminalAppearances は、背景画像を指しうる外観（各プリセットのターミナルと各接続）を、書き換え
-// られる形で返す。
-func terminalAppearances(metadata *Metadata) []*TerminalAppearance {
-	var appearances []*TerminalAppearance
+// backgroundReferences は、背景画像の名前を持つ設定（各プリセットのターミナルの外観とチャットの背景、各接続の
+// 外観）を、書き換えられる形で返す。
+func backgroundReferences(metadata *Metadata) []*string {
+	var references []*string
 	for index := range metadata.Presets {
-		if terminal := metadata.Presets[index].Terminal; terminal != nil && terminal.Appearance != nil {
-			appearances = append(appearances, terminal.Appearance)
+		terminal := metadata.Presets[index].Terminal
+		if terminal == nil {
+			continue
+		}
+		references = append(references, &terminal.ConversationBackgroundImage)
+		if terminal.Appearance != nil {
+			references = append(references, &terminal.Appearance.Background)
 		}
 	}
 	for index := range metadata.Hosts {
 		if appearance := metadata.Hosts[index].Appearance; appearance != nil {
-			appearances = append(appearances, appearance)
+			references = append(references, &appearance.Background)
 		}
 	}
-	return appearances
+	return references
 }

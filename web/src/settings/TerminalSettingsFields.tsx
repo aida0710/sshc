@@ -19,7 +19,7 @@ import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
-import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
+import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
@@ -66,6 +66,7 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           tint={draft.tint}
           onTintChange={(next) => edit({ tint: next })}
           unchosen={t("terminal.backgroundNone")}
+          onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
         />
       </FieldRow>
       <FieldRow label={t("terminal.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
@@ -74,8 +75,9 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           color={draft.backgroundColor === "" ? null : draft.backgroundColor}
           choiceLabels={{ standard: t("terminal.backgroundColor.palette"), custom: t("terminal.backgroundColor.custom") }}
           startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
-          // 地の色は、その上に載る文字と見分けられないと困る。
+          // 地の色は、その上に載る文字と見分けられないと困る。文字の色は、選んでいる配色のものと比べる。
           contrastAgainst="--ui-term-fg"
+          contrastPalette={draft.palette}
           labels={{ picker: t("terminal.backgroundColor.picker"), code: t("terminal.backgroundColor.code"), lowContrast: t("terminal.backgroundColorLowContrast") }}
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
@@ -315,6 +317,7 @@ export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps)
                 value={draft.conversationBackgroundImage}
                 onChange={(next) => edit({ conversationBackgroundImage: next })}
                 unchosen={t("terminal.conversationImageSameAsTerminal")}
+              onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
               />
             </div>
             <label className="flex flex-col gap-1">
