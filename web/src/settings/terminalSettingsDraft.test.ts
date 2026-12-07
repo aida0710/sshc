@@ -57,6 +57,21 @@ describe("ライブラリの画像の名前が変わったとき", () => {
   });
 });
 
+describe("チャットの操作の設定", () => {
+  it("既定は、Enter で送らず、前の発言を自動で読み込み、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ conversationEnterSends: false, conversationAutoLoadEarlier: true });
+    const saved = settingsOf(draftOf({}));
+    expect(saved).not.toHaveProperty("conversationEnterSends");
+    expect(saved).not.toHaveProperty("conversationAutoLoadEarlier");
+  });
+
+  it("Enter で送ることと、自動で読み込まないことは、保存した設定に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), conversationEnterSends: true, conversationAutoLoadEarlier: false });
+    expect(saved).toMatchObject({ conversationEnterSends: true, conversationAutoLoadEarlier: false });
+    expect(draftOf(saved)).toMatchObject({ conversationEnterSends: true, conversationAutoLoadEarlier: false });
+  });
+});
+
 describe("チャットの見た目の設定", () => {
   it("既定は、フォントサイズが空欄で、幅・フォント・行間が標準になり、保存した設定に書かない", () => {
     expect(draftOf({})).toMatchObject({ conversationFontSize: "", conversationWidth: "standard", conversationFont: "screen", conversationSpacing: "standard" });

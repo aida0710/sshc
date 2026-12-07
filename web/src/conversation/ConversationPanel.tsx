@@ -12,6 +12,7 @@ import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
 import { conversationLookVariables, standardConversationLook, type ConversationLook } from "./conversationLook";
 import { PendingPromptCard } from "./PendingPromptCard";
+import { useConversationFontZoom } from "./useConversationFontZoom";
 import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
 import { ToolCallGroup } from "./ToolCalls";
@@ -23,6 +24,10 @@ const MarkdownText = lazy(() => import("./MarkdownText"));
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
 const stickToEndPx = 48;
+
+// autoLoadEarlierPx は、会話の始めからこの距離までさかのぼったら、前の部分を読み足す長さである。始めに着く少し
+// 手前で読み始め、読み込みの待ちを短くする。
+const autoLoadEarlierPx = 120;
 
 // ConversationActions は、チャットからターミナルの Claude Code にすることである。
 export type ConversationActions = {
@@ -88,11 +93,13 @@ function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean })
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, programStatus, mobile, enterSends, background, look = standardConversationLook, terminalFont = "", notice = "", actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFont = "", notice = "", actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
   onLoadEarlier: () => void;
+  // autoLoadEarlier は、始めの側までさかのぼったとき、ボタンを押さなくても前の部分を読み足すかである。
+  autoLoadEarlier?: boolean;
   // programStatus は、Claude Code が報告した今の状態である。
   programStatus: TerminalSession["programStatus"];
   mobile: boolean;
@@ -108,6 +115,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   actions: ConversationActions;
 }) {
   const t = useTranslate();
+  const panel = useRef<HTMLDivElement>(null);
+  const look = useConversationFontZoom({ panel, look: settingsLook, mobile });
   const scroller = useRef<HTMLDivElement>(null);
   const composerFrame = useRef<HTMLDivElement>(null);
   // 入力欄は会話の上に浮かせ、会話は入力欄の裏まで流す。最後の発言を入力欄の上まで送れるよう、会話の終わりに
@@ -159,7 +168,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     ...(canvasColor === null ? {} : { "--conversation-canvas": canvasColor }),
   } as CSSProperties;
   return (
-    <div className="relative h-full min-h-0 bg-canvas" style={style}
+    <div ref={panel} className="relative h-full min-h-0 bg-canvas" style={style}
       {...(image === null ? {} : { "data-conversation-background": "" })} {...(canvasColor === null ? {} : { "data-conversation-canvas": "" })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
           知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは上の effect だけにする。
@@ -169,6 +178,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         onScroll={(event) => {
           const element = event.currentTarget;
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
+          // 読み足すのは、ユーザーがさかのぼって始めの側に着いたときだけにする。会話が区画に収まるあいだは
+          // スクロールが起きないので、開いただけで読み足し続けることはない。そのときはボタンで読み足す。
+          const canLoadEarlier = conversation.earlier && conversation.cursor !== undefined && !loadingEarlier;
+          if (autoLoadEarlier && canLoadEarlier && element.scrollTop <= autoLoadEarlierPx) loadEarlier();
         }}>
         {/* アプリの言葉は選べないようにしてある（index.css の body）。会話の言葉は写したいものなので選べるようにし、
             中のボタンだけは、長押しで名前が選ばれないよう選べないままにする。 */}

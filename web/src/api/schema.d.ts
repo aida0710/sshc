@@ -4936,6 +4936,8 @@ export interface components {
             composerEnterSends?: boolean;
             /** @enum {string} */
             conversationView?: "split" | "conversation";
+            conversationEnterSends?: boolean;
+            conversationAutoLoadEarlier?: boolean;
             conversationBackground?: boolean;
             conversationTint?: number;
             conversationBackgroundImage?: string;

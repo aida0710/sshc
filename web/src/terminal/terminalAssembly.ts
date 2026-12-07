@@ -8,7 +8,7 @@ import { clipboard } from "../ui/clipboard";
 import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { attachFontZoom } from "./attachFontZoom";
 import { attachTerminalSequences } from "./attachTerminalSequences";
-import { attachTerminalShortcuts } from "./attachTerminalShortcuts";
+import { attachShortcuts } from "../keyconfig/attachShortcuts";
 import { attachTerminalClipboard, prepareTerminalPaste, type TerminalClipboardSettings } from "./clipboard";
 import type { CommandBlock } from "./commandBlocks";
 import { attachCommandDisplay, type CommandDisplay } from "./commandDisplay";
@@ -380,7 +380,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     resetFontSize: () => wiring.zoom(null),
     quickCommands: wiring.openQuickCommands,
   };
-  const detachShortcuts = attachTerminalShortcuts(container, shortcutHandlers);
+  const detachShortcuts = attachShortcuts(container, shortcutHandlers);
 
   // disposed は、片付けたあと真である。片付けたターミナルへは何も送らない。
   let disposed = false;
