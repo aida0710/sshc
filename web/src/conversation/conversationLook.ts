@@ -44,28 +44,34 @@ type Layout = "desktop" | "mobile";
 // スマホは text-base。
 export const standardConversationFontSize: Record<Layout, number> = { desktop: 13, mobile: 16 };
 
-// 空欄のときの返事の行の高さ（px）。行の高さの標準の倍率は、これとフォントサイズの比である。
-const standardReplyLineHeight: Record<Layout, number> = { desktop: 22, mobile: 28 };
+// 空欄のときの返事の行の高さ（px）。行の高さの標準の倍率は、これとフォントサイズの比である。スマホは、行の間より
+// 段落と発言の間を広く取り、文のまとまりが見えるようにする。
+const standardReplyLineHeight: Record<Layout, number> = { desktop: 22, mobile: 26 };
 
 // 詰める・ゆったりの、行の高さの倍率（行の高さ ÷ フォントサイズ）。
 const lineHeightRatios: Record<Exclude<ConversationSpacing, "standard">, number> = { compact: 1.45, relaxed: 1.95 };
 
-// 自分の発言の吹き出しは、空欄なら PC でもスマホでも 13px で、行は 20px。行間の選択は返事にだけ効き、吹き出しは
-// この倍率のまま大きさに合わせる。
-const standardPrompt = { size: 13, lineHeight: 20 };
+// 自分の発言の吹き出しの文は、返事の文と同じ大きさにする。小さくすると、読む人の発言が注記のように見える。
+// 空欄のときの行の高さ（px）は下のとおり。行間の選択は返事にだけ効き、吹き出しはこの倍率のまま大きさに合わせる。
+const standardPromptLineHeight: Record<Layout, number> = { desktop: 20, mobile: 26 };
 
-// 返事の中で小さく出すもの（行内コード、コードブロック、表）は、空欄なら text-xs の 12px。大きさを選ぶと、
-// 返事の文との今の比のまま大きくする。
-const standardSmallTextSize = 12;
+// 返事の中で小さく出すもの（行内コード、コードブロック、表）は、空欄なら PC は text-xs の 12px、スマホは 14px。
+// 文の中のコードが文よりずっと小さいと読みにくい。大きさを選ぶと、返事の文との今の比のまま大きくする。
+const standardSmallTextSize: Record<Layout, number> = { desktop: 12, mobile: 14 };
 // 小さく出すものの下限。スマホの比（12/16）のまま小さい大きさを選ぶと、コードが 7.5px まで縮んで読めなくなる
 // ので、画面の文字の段階の text-2xs（11px）で止める。
 const minimumSmallTextSize = 11;
 
-// 発言どうしの間と、返事の中の段落の間（px）。標準は space-y-3 と space-y-2。
-const gaps: Record<ConversationSpacing, { message: number; paragraph: number }> = {
-  compact: { message: 6, paragraph: 4 },
-  standard: { message: 12, paragraph: 8 },
-  relaxed: { message: 24, paragraph: 14 },
+// 発言どうしの間、返事の中の段落の間、箇条書きの項目の間（px）。
+type Gaps = { message: number; paragraph: number; listItem: number };
+const chosenGaps: Record<Exclude<ConversationSpacing, "standard">, Gaps> = {
+  compact: { message: 6, paragraph: 4, listItem: 4 },
+  relaxed: { message: 24, paragraph: 14, listItem: 8 },
+};
+// 標準の間。PC は space-y-3・space-y-2・space-y-1。スマホは字が大きく1行が短いので、間を広く取る。
+const standardGaps: Record<Layout, Gaps> = {
+  desktop: { message: 12, paragraph: 8, listItem: 4 },
+  mobile: { message: 22, paragraph: 12, listItem: 8 },
 };
 
 // スマホの入力欄の文は 16px より小さくしない。16px より小さい欄にフォーカスすると、画面を拡大するブラウザが
@@ -95,18 +101,18 @@ function replyLineHeightRatio(spacing: ConversationSpacing, layout: Layout): num
 export function conversationLookVariables({ look, mobile, terminalFont }: { look: ConversationLook; mobile: boolean; terminalFont: string }) {
   const layout: Layout = mobile ? "mobile" : "desktop";
   const replySize = look.fontSize ?? standardConversationFontSize[layout];
-  const promptSize = look.fontSize ?? standardPrompt.size;
+  const gaps = look.spacing === "standard" ? standardGaps[layout] : chosenGaps[look.spacing];
   const composerSize = mobile ? Math.max(minimumMobileFieldSize, replySize) : replySize;
   const composerLineHeight = Math.max(minimumComposerLineHeight, composerSize * composerLineHeightRatio);
   return {
     "--conversation-text-size": px(replySize),
     "--conversation-line-height": px(replySize * replyLineHeightRatio(look.spacing, layout)),
-    "--conversation-prompt-text-size": px(promptSize),
-    "--conversation-prompt-line-height": px((promptSize * standardPrompt.lineHeight) / standardPrompt.size),
-    "--conversation-small-text-size": px(Math.max(minimumSmallTextSize, (replySize * standardSmallTextSize) / standardConversationFontSize[layout])),
+    "--conversation-prompt-line-height": px((replySize * standardPromptLineHeight[layout]) / standardConversationFontSize[layout]),
+    "--conversation-small-text-size": px(Math.max(minimumSmallTextSize, (replySize * standardSmallTextSize[layout]) / standardConversationFontSize[layout])),
     "--conversation-font": look.font === "terminal" ? fontStack(terminalFont) : "var(--app-font-family)",
-    "--conversation-message-gap": px(gaps[look.spacing].message),
-    "--conversation-paragraph-gap": px(gaps[look.spacing].paragraph),
+    "--conversation-message-gap": px(gaps.message),
+    "--conversation-paragraph-gap": px(gaps.paragraph),
+    "--conversation-list-item-gap": px(gaps.listItem),
     "--conversation-width": look.width === "full" ? "none" : px(conversationWidths[look.width]),
     "--conversation-composer-text-size": px(composerSize),
     "--conversation-composer-line-height": px(composerLineHeight),
