@@ -1,10 +1,10 @@
-import { matchesShortcut, shortcutsBlocked, type ShortcutAction } from "../keyconfig/bindings";
-import { currentBindings } from "../keyconfig/presets";
+import { matchesShortcut, shortcutsBlocked, type ShortcutAction } from "./bindings";
+import { currentBindings } from "./presets";
 
-// attachTerminalShortcuts runs the shortcuts that act on one terminal when they are pressed in it. They are read
-// before xterm.js takes the key from its textarea, which is inside container, so the program never gets them.
-// It returns what detaches them.
-export function attachTerminalShortcuts(
+// attachShortcuts は、container の中で押されたショートカットのうち、handlers にある操作を実行する。キーは、中の
+// 部品（xterm.js の textarea、チャットの入力欄）が受け取る前に読むので、プログラムや欄には届かない。外すための
+// 関数を返す。
+export function attachShortcuts(
   container: HTMLElement,
   handlers: Partial<Record<ShortcutAction, () => void>>,
 ): () => void {

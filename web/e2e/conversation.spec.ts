@@ -159,7 +159,11 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   // 入力欄には、フォーカスの枠を出さない。
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS("outline-style", "none");
+  // PC では、Enter は改行し、Shift+Enter が送る。
   await field.press("Enter");
+  await expect(field).toHaveValue("push the branch too\n");
+  await field.press("Backspace");
+  await field.press("Shift+Enter");
   await expect(field).toHaveValue("");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("push the branch too");
   await changeDisplayLanguage(page, "ja");
@@ -203,7 +207,7 @@ test("a permission question is answered from the chat, and nothing else is sent 
   // 許可の確認のあいだにターミナルへ送った Enter は「はい」になる。入力欄からは送らない。
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
-  await field.press("Enter");
+  await field.press("Shift+Enter");
   await expect(field).toHaveValue("push the branch too");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
 
@@ -230,15 +234,15 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   // チャットの文は貼り付けと Enter で送るので、送ると打ちかけの文の後ろにつながる。送らずに、入力欄の文を残す。
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
-  await field.press("Enter");
+  await field.press("Shift+Enter");
   await expect(page.getByRole("status").filter({ hasText: "Claude Code's input in the terminal has unsent text." })).toBeVisible();
   await expect(field).toHaveValue("push the branch too");
   await changeDisplayLanguage(page, "ja");
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Shift+Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "pc-conversation-terminal-draft");
   await page.setViewportSize(phoneScreen);
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Shift+Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "phone-conversation-terminal-draft");
   // スマホのターミナルの入力欄はチャットと同じ文を持つので、ターミナルの画面だけを見る。
@@ -660,6 +664,41 @@ test("earlier messages are loaded into the chat, and what waits in the queue is 
   await capture(page, "phone-conversation-earlier");
 });
 
+test("scrolling back to the start of the chat loads the earlier messages without the button, unless that is turned off in the settings", async ({ page, installation }) => {
+  test.setTimeout(120_000);
+  const before = [{ id: "u0", kind: "prompt", text: "まず、いまの並び順のテストを見せて。" }];
+  // 画面に収まらない長さの会話。
+  const long = [1, 2, 3].flatMap((round) => entries.map((entry) => ({ ...entry, id: `${entry.id}-${round}` })));
+  await answerConversation(page, long, { earlier: before });
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await page.setViewportSize(phoneScreen);
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log.locator("li").first()).toBeVisible();
+  await expect.poll(async () => (await conversationPlaces(page)).leftToScroll).toBe(0);
+  await expect(log).not.toContainText("まず、いまの並び順のテストを見せて。");
+  // 始めまでさかのぼると、ボタンを押さなくても前の発言が出る。
+  await log.hover();
+  await page.mouse.wheel(0, -20_000);
+  await expect(log).toContainText("まず、いまの並び順のテストを見せて。");
+
+  // 設定でオフにすると、さかのぼっても読み込まず、ボタンが残る。
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await openChatSettings(page);
+  await page.getByRole("checkbox", { name: "Load earlier messages when you scroll back to them" }).uncheck();
+  await saveSettings(page);
+  await page.goto(new URL("/terminal", page.url()).toString());
+  await page.setViewportSize(phoneScreen);
+  await expect(log.locator("li").first()).toBeVisible();
+  await expect.poll(async () => (await conversationPlaces(page)).leftToScroll).toBe(0);
+  await log.hover();
+  await page.mouse.wheel(0, -20_000);
+  await expect.poll(async () => (await conversationPlaces(page)).scrollTop).toBe(0);
+  await expect(log.getByRole("button", { name: "Load earlier messages" })).toBeVisible();
+  await expect(log).not.toContainText("まず、いまの並び順のテストを見せて。");
+});
+
 test("an image pasted with a prompt, and one in a tool's result, are shown in the chat", async ({ page, installation }) => {
   const picture = await readFile(resolve(process.cwd(), "..", "pages", "public", "images", "sftp-desktop.png"));
   const asked: string[] = [];
@@ -746,7 +785,7 @@ test("an image attached in the chat is handed to Claude Code before the text is 
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("what is in this picture");
   await capture(page, "conversation-image-attached");
-  await field.press("Enter");
+  await field.press("Shift+Enter");
   await expect(field).toHaveValue("");
   await expect(attached).toHaveCount(0);
   expect(received).toBe(picture.length);
@@ -884,6 +923,43 @@ async function chooseChatLook(page: Page, look: { fontSize: string; width: strin
   await saveSettings(page);
   await page.goto(new URL("/terminal", page.url()).toString());
 }
+
+test("with sending by Enter chosen in the settings, Enter sends from the chat on a PC and Shift+Enter starts a new line", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await openChatSettings(page);
+  await page.getByRole("checkbox", { name: "Send with Enter in the chat on a PC" }).check();
+  await saveSettings(page);
+  await page.goto(new URL("/terminal", page.url()).toString());
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.fill("push the branch too");
+  await field.press("Shift+Enter");
+  await expect(field).toHaveValue("push the branch too\n");
+  await field.press("Backspace");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+});
+
+test("Ctrl with + and - in the chat changes the size of the chat's text, and Ctrl+0 puts the chosen size back", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, [codeReply]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  await expect(page.getByRole("log", { name: "Conversation with Claude Code" }).locator("pre")).toBeVisible();
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.focus();
+  await page.keyboard.press("Control+=");
+  await page.keyboard.press("Control+=");
+  await expect.poll(async () => (await chatLook(page)).reply[0]).toBe(15);
+  await page.keyboard.press("Control+-");
+  await expect.poll(async () => (await chatLook(page)).reply[0]).toBe(14);
+  await page.keyboard.press("Control+0");
+  await expect.poll(async () => (await chatLook(page)).reply[0]).toBe(13);
+});
 
 test("the chat's font size, width, font and spacing chosen in the settings change the chat on a PC and a phone", async ({ page, installation }) => {
   test.setTimeout(120_000);

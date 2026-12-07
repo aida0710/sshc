@@ -206,7 +206,7 @@ A passwordless Vault is neither auto-locked nor lockable by hand: it opens when 
 |---|---|
 | **Display** | Color scheme, font, background |
 | **Behaviour** | Clipboard and keyboard, touch input and its link underlines, limits |
-| **Claude Code chat** | The Claude Code view, and the chat's background image, background color, font size, width, font family, and spacing |
+| **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
 
 The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are under **General**.
 

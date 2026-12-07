@@ -343,6 +343,19 @@ export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps)
   );
 }
 
+// チャットの操作: PC の入力欄で Enter が送るかと、さかのぼったときに前の発言を自動で読み込むか。
+export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <div className="flex flex-col gap-3 border-t border-line py-3">
+      <CheckboxField label={t("terminal.conversationEnterSendsLabel")} hint={t("terminal.conversationEnterSendsHint")} checked={draft.conversationEnterSends}
+        onChange={(checked) => edit({ conversationEnterSends: checked })} />
+      <CheckboxField label={t("terminal.conversationAutoLoadEarlierLabel")} hint={t("terminal.conversationAutoLoadEarlierHint")} checked={draft.conversationAutoLoadEarlier}
+        onChange={(checked) => edit({ conversationAutoLoadEarlier: checked })} />
+    </div>
+  );
+}
+
 // 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
 export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();

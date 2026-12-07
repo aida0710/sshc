@@ -52,7 +52,8 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   sendable: boolean;
   // placeholder は、送ることが文字を送る以外のこと（つなぎ直す）をするときの案内である。
   placeholder: string | undefined;
-  // enterSends は、Enter が送るかである。そうでなければ Enter は改行し、Ctrl+Enter が送る。
+  // enterSends は、Enter が送るかである（改行は Shift+Enter）。そうでなければ Enter は改行し、Shift+Enter が送る。
+  // Ctrl+Enter（macOS は ⌘+Enter）は、どちらでも送る。
   enterSends: boolean;
   working: boolean;
   // awaiting は、Claude Code がユーザーの返事を待っているときの、待っているものである。待っていなければ null。
@@ -107,7 +108,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // 日本語の変換を確定する Enter では送らない。
     if (event.key !== "Enter" || isImeComposing(event)) return;
-    const sends = enterSends ? !event.shiftKey : event.ctrlKey || event.metaKey;
+    const sends = event.ctrlKey || event.metaKey || (enterSends ? !event.shiftKey : event.shiftKey);
     if (!sends) return;
     event.preventDefault();
     if (canSend) submit();

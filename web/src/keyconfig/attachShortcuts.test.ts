@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { defaultBindings } from "../keyconfig/bindings";
-import { attachTerminalShortcuts } from "./attachTerminalShortcuts";
+import { defaultBindings } from "./bindings";
+import { attachShortcuts } from "./attachShortcuts";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -21,7 +21,7 @@ it("runs a terminal's shortcut pressed in it, and keeps the key from the program
   textarea.addEventListener("keydown", typed);
   const increase = vi.fn();
   const reset = vi.fn();
-  const detach = attachTerminalShortcuts(container, { increaseFontSize: increase, resetFontSize: reset });
+  const detach = attachShortcuts(container, { increaseFontSize: increase, resetFontSize: reset });
 
   const larger = press(textarea, { key: "=", ctrlKey: true });
   press(textarea, { key: "0", ctrlKey: true });
@@ -42,7 +42,7 @@ it("steps the text size on every repeat of a held key", () => {
   const container = document.createElement("div");
   document.body.append(container);
   const increase = vi.fn();
-  attachTerminalShortcuts(container, { increaseFontSize: increase });
+  attachShortcuts(container, { increaseFontSize: increase });
 
   press(container, { key: "=", ctrlKey: true });
   press(container, { key: "=", ctrlKey: true, repeat: true });

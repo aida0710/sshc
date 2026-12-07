@@ -113,6 +113,10 @@ type TerminalViewProps = {
   // 画面のテーマの地の色。
   conversationBackground?: boolean;
   conversationTint?: number | undefined;
+  // conversationEnterSends は、PC のチャットの入力欄で Enter が送るか（そうでなければ Enter は改行し、Shift+Enter が
+  // 送る）。conversationAutoLoadEarlier は、チャットを始めの側までさかのぼったとき、前の発言を自動で読み込むか。
+  conversationEnterSends?: boolean;
+  conversationAutoLoadEarlier?: boolean;
   conversationBackgroundImage?: string;
   conversationBackgroundColor?: string;
   // conversationLook は、チャットのフォントサイズ・幅・フォント・行間と余白（設定で選んだもの）である。
@@ -197,6 +201,8 @@ export function TerminalView({
   conversationView = "terminal",
   conversationBackground = true,
   conversationTint,
+  conversationEnterSends = false,
+  conversationAutoLoadEarlier = true,
   conversationBackgroundImage = "",
   conversationBackgroundColor = "",
   conversationLook = standardConversationLook,
@@ -671,8 +677,9 @@ export function TerminalView({
       onLoadEarlier={conversation.loadEarlier}
       programStatus={session.programStatus}
       mobile={mobile}
-      // スマホは入力欄の設定に従う。キーボードのある PC では、チャットと同じく Enter で送る。
-      enterSends={mobile ? composerEnterSends : true}
+      // スマホは、ターミナルの入力欄と同じ設定に従う。PC は、チャットの設定に従う。
+      enterSends={mobile ? composerEnterSends : conversationEnterSends}
+      autoLoadEarlier={conversationAutoLoadEarlier}
       background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint ?? defaultConversationTint, color: conversationBackgroundColor })}
       look={conversationLook}
       terminalFont={font ?? ""}

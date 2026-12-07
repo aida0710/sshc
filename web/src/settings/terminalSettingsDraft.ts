@@ -37,6 +37,10 @@ export type TerminalDraft = {
   webgl: boolean;
   jisYenBackslash: boolean;
   composerEnterSends: boolean;
+  // conversationEnterSends は、PC のチャットの入力欄で Enter が送るか。conversationAutoLoadEarlier は、チャットを
+  // 始めの側までさかのぼったとき、前の発言を自動で読み込むか。
+  conversationEnterSends: boolean;
+  conversationAutoLoadEarlier: boolean;
   conversationView: ConversationView;
   conversationBackground: boolean;
   conversationTint: number | undefined;
@@ -78,6 +82,8 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     webgl: settings.webgl ?? true,
     jisYenBackslash: settings.jisYenBackslash ?? false,
     composerEnterSends: settings.composerEnterSends ?? false,
+    conversationEnterSends: settings.conversationEnterSends ?? false,
+    conversationAutoLoadEarlier: settings.conversationAutoLoadEarlier ?? true,
     conversationView: settings.conversationView ?? "terminal",
     conversationBackground: settings.conversationBackground ?? true,
     conversationTint: settings.conversationTint,
@@ -160,6 +166,8 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.webgl ? {} : { webgl: false }),
     ...(draft.jisYenBackslash ? { jisYenBackslash: true } : {}),
     ...(draft.composerEnterSends ? { composerEnterSends: true } : {}),
+    ...(draft.conversationEnterSends ? { conversationEnterSends: true } : {}),
+    ...(draft.conversationAutoLoadEarlier ? {} : { conversationAutoLoadEarlier: false }),
     ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
     ...(draft.conversationBackground ? {} : { conversationBackground: false }),
     ...(draft.conversationTint === undefined ? {} : { conversationTint: draft.conversationTint }),

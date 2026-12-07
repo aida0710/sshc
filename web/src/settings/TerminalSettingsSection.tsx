@@ -7,7 +7,7 @@ import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
-import { ConversationBackgroundField, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
+import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
@@ -72,6 +72,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   const chat = (
     <>
       <ConversationViewField {...groupProps} />
+      <ConversationBehaviourFields {...groupProps} />
       <ConversationBackgroundField {...groupProps} />
       <ConversationLookFields {...groupProps} />
     </>

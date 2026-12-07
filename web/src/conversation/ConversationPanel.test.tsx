@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationEntry, ConversationToolCall } from "./conversationBlocks";
@@ -23,13 +23,15 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   };
 }
 
-function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions() }: {
+function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true }: {
   programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question"; message?: string; version: number };
   mobile?: boolean;
   given?: ConversationActions;
+  enterSends?: boolean;
+  autoLoadEarlier?: boolean;
 } = {}) {
   const onLoadEarlier = vi.fn();
-  render(<ConversationPanel conversation={conversation} loadingEarlier={false} onLoadEarlier={onLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends actions={given} />);
+  render(<ConversationPanel conversation={conversation} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends={enterSends} actions={given} />);
   return Object.assign(given, { onLoadEarlier });
 }
 
@@ -312,5 +314,81 @@ describe("ConversationPanel", () => {
     expect(loadImage).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: /Read/ }));
     expect(await screen.findByRole("img", { name: "Image" })).toBeInTheDocument();
+  });
+});
+
+describe("チャットの送信のキー", () => {
+  const field = () => screen.getByRole("textbox", { name: "Text to send to Claude Code" });
+
+  it("Enter で送る設定でなければ、Enter では送らず、Shift+Enter で送る", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ text: "直して" }), enterSends: false });
+    await userEvent.type(field(), "{Enter}");
+    expect(given.submit).not.toHaveBeenCalled();
+    await userEvent.type(field(), "{Shift>}{Enter}{/Shift}");
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
+  it("Enter で送る設定では、Enter で送り、Shift+Enter では送らない", async () => {
+    const given = renderPanel(conversationOf([]), { given: actions({ text: "直して" }), enterSends: true });
+    await userEvent.type(field(), "{Shift>}{Enter}{/Shift}");
+    expect(given.submit).not.toHaveBeenCalled();
+    await userEvent.type(field(), "{Enter}");
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
+  it("Ctrl+Enter は、どちらの設定でも送る", async () => {
+    for (const enterSends of [true, false]) {
+      const given = renderPanel(conversationOf([]), { given: actions({ text: "直して" }), enterSends });
+      await userEvent.type(field(), "{Control>}{Enter}{/Control}");
+      expect(given.submit).toHaveBeenCalledOnce();
+      cleanup();
+    }
+  });
+});
+
+describe("前の発言の読み足し", () => {
+  const earlier = conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { earlier: true, cursor: "4096" });
+  // scrollTo は、会話の区画を、始めから top の位置までさかのぼった状態にする。
+  function scrollTo(top: number) {
+    const scroller = screen.getByRole("log").parentElement!;
+    Object.defineProperties(scroller, { scrollTop: { value: top, configurable: true }, scrollHeight: { value: 2000, configurable: true }, clientHeight: { value: 600, configurable: true } });
+    fireEvent.scroll(scroller);
+  }
+
+  it("始めの近くまでさかのぼると、ボタンを押さなくても読み足す", () => {
+    const given = renderPanel(earlier);
+    scrollTo(800);
+    expect(given.onLoadEarlier).not.toHaveBeenCalled();
+    scrollTo(40);
+    expect(given.onLoadEarlier).toHaveBeenCalledOnce();
+  });
+
+  it("自動で読み込まない設定では、さかのぼっても読み足さず、ボタンで読み足す", async () => {
+    const given = renderPanel(earlier, { autoLoadEarlier: false });
+    scrollTo(0);
+    expect(given.onLoadEarlier).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Load earlier messages" }));
+    expect(given.onLoadEarlier).toHaveBeenCalledOnce();
+  });
+
+  it("前の発言が残っていなければ、さかのぼっても読み足さない", () => {
+    const given = renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }]));
+    scrollTo(0);
+    expect(given.onLoadEarlier).not.toHaveBeenCalled();
+  });
+});
+
+describe("チャットのフォントサイズのキー", () => {
+  const textSize = () => screen.getByRole("log").parentElement!.parentElement!.style.getPropertyValue("--conversation-text-size");
+
+  it("チャットの中で Ctrl と + を押すと文が1pxずつ大きくなり、Ctrl と 0 で設定の大きさに戻る", async () => {
+    renderPanel(conversationOf([]));
+    expect(textSize()).toBe("13px");
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Control>}=={/Control}");
+    expect(textSize()).toBe("15px");
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Control>}-{/Control}");
+    expect(textSize()).toBe("14px");
+    await userEvent.type(screen.getByRole("textbox", { name: "Text to send to Claude Code" }), "{Control>}0{/Control}");
+    expect(textSize()).toBe("13px");
   });
 });
