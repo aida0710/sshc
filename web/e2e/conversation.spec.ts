@@ -385,7 +385,8 @@ test("the conversation runs behind the chat's text box, and its end stops above 
   // Markdown を描き終えるまで、会話の高さは決まらない。読み込むあいだは文字のまま出ていて、描き終えると高さが変わり、
   // 終わりへ送り直す。その前に測ってさかのぼると、送り直しがホイールを打ち消すので、箇条書きが描かれるのを待つ。
   await expect(log.locator("li").first()).toBeVisible();
-  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+  // 最後の発言と入力欄のあいだには、20px の間が空く（入力欄の枠の余白 6px と、会話の終わりの余白 14px）。
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBe(-20);
   const atEnd = await conversationPlaces(page);
   expect(atEnd.scrollerBottom).toBeGreaterThan(atEnd.boxTop);
   // さかのぼると、途中の発言が入力欄の裏に入る。
