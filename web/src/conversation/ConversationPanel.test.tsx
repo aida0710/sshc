@@ -349,9 +349,10 @@ describe("チャットの送信のキー", () => {
 describe("前の発言の読み足し", () => {
   const earlier = conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { earlier: true, cursor: "4096" });
   // scrollTo は、会話の区画を、始めから top の位置までさかのぼった状態にする。
-  function scrollTo(top: number) {
+  // clientHeight は、会話の区画の高さ。
+  function scrollTo(top: number, { clientHeight = 600 }: { clientHeight?: number } = {}) {
     const scroller = screen.getByRole("log").parentElement!;
-    Object.defineProperties(scroller, { scrollTop: { value: top, configurable: true }, scrollHeight: { value: 2000, configurable: true }, clientHeight: { value: 600, configurable: true } });
+    Object.defineProperties(scroller, { scrollTop: { value: top, configurable: true }, scrollHeight: { value: 2000, configurable: true }, clientHeight: { value: clientHeight, configurable: true } });
     fireEvent.scroll(scroller);
   }
 
@@ -360,6 +361,21 @@ describe("前の発言の読み足し", () => {
     scrollTo(800);
     expect(given.onLoadEarlier).not.toHaveBeenCalled();
     scrollTo(40);
+    expect(given.onLoadEarlier).toHaveBeenCalledOnce();
+  });
+
+  it("区画の高さが変わって位置が動いただけでは、始めの近くにいても読み足さない", () => {
+    const given = renderPanel(earlier);
+    scrollTo(100);
+    scrollTo(40, { clientHeight: 300 });
+    expect(given.onLoadEarlier).not.toHaveBeenCalled();
+  });
+
+  it("開いてすぐ、始めの近くで終わりへ送られただけでは読み足さない", () => {
+    const given = renderPanel(earlier);
+    scrollTo(60);
+    expect(given.onLoadEarlier).not.toHaveBeenCalled();
+    scrollTo(20);
     expect(given.onLoadEarlier).toHaveBeenCalledOnce();
   });
 

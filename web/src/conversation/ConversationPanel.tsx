@@ -129,6 +129,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 最後の発言がキーボードの側に隠れる。区画の高さが変わったときも、終わりへ送り直す。
   const scrollerHeight = useElementHeight(scroller);
   const atEnd = useRef(true);
+  // 前のスクロールのときの位置と高さ。自動の読み足しが、ユーザーがさかのぼったのかを見分けるのに使う。
+  const lastScrollPlace = useRef<{ top: number; contentHeight: number; height: number } | null>(null);
   // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
   const heightBeforeEarlier = useRef<number | null>(null);
   const firstEntry = conversation.entries[0]?.id;
@@ -178,10 +180,15 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         onScroll={(event) => {
           const element = event.currentTarget;
           atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
-          // 読み足すのは、ユーザーがさかのぼって始めの側に着いたときだけにする。会話が区画に収まるあいだは
-          // スクロールが起きないので、開いただけで読み足し続けることはない。そのときはボタンで読み足す。
+          // 読み足すのは、ユーザーがさかのぼって始めの側に着いたときだけにする。終わりへ送り直したときや、区画や
+          // 会話の高さが変わって位置が動いたとき（キーボード、サイドバー、新しい発言）もスクロールは起きるので、
+          // 高さが前のスクロールから変わらず、位置だけが始めの側へ動いたものを、ユーザーがさかのぼったと読む。
+          const place = { top: element.scrollTop, contentHeight: element.scrollHeight, height: element.clientHeight };
+          const before = lastScrollPlace.current;
+          lastScrollPlace.current = place;
+          const scrolledBack = before !== null && before.contentHeight === place.contentHeight && before.height === place.height && place.top < before.top;
           const canLoadEarlier = conversation.earlier && conversation.cursor !== undefined && !loadingEarlier;
-          if (autoLoadEarlier && canLoadEarlier && element.scrollTop <= autoLoadEarlierPx) loadEarlier();
+          if (autoLoadEarlier && canLoadEarlier && scrolledBack && place.top <= autoLoadEarlierPx) loadEarlier();
         }}>
         {/* アプリの言葉は選べないようにしてある（index.css の body）。会話の言葉は写したいものなので選べるようにし、
             中のボタンだけは、長押しで名前が選ばれないよう選べないままにする。 */}
