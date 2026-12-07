@@ -82,6 +82,12 @@ async function runClaudeCodeStandIn(page: Page, fields: string, shows = "") {
   await page.keyboard.press("Enter");
 }
 
+// openChatSettings は、Settings → Terminal の、Claude Code のチャットの設定のタブを開く。
+async function openChatSettings(page: Page) {
+  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  await page.getByRole("tab", { name: "Claude Code chat", exact: true }).click();
+}
+
 // showView は、切り替えのボタンを、name の形になるまで押す。
 async function showView(page: Page, name: "Terminal" | "Side by side" | "Chat") {
   const view = page.getByRole("button", { name: /^Switch view/ });
@@ -336,7 +342,7 @@ test("the chat shows the terminal's background image until that is turned off in
   await openApplication(page, installation);
   // ターミナルの背景に、ライブラリの画像を選ぶ。
   await page.goto(new URL("/settings/terminal", page.url()).toString());
-  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByRole("group", { name: "Background image", exact: true }).getByRole("button", { name: "Change", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Background image library" });
   await library.getByText("harbour.png").click();
   await library.getByRole("button", { name: "Use this image", exact: true }).click();
@@ -349,15 +355,17 @@ test("the chat shows the terminal's background image until that is turned off in
   await expect(chat).toHaveCSS("background-image", /url\("data:image\/png/);
   await capture(page, "pc-conversation-background");
 
-  await page.goto(new URL("/settings/terminal", page.url()).toString());
-  const shown = page.getByRole("checkbox", { name: "Show the background image in the Claude Code chat" });
-  await expect(shown).toBeChecked();
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await page.goto(new URL("/settings/terminal", page.url()).toString());
     await changeDisplayLanguage(page, "ja");
-    await page.getByRole("checkbox", { name: "Claude Codeのチャットに背景画像を表示する" }).scrollIntoViewIfNeeded();
+    await page.getByRole("tab", { name: "Claude Codeのチャット", exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: "Claude Codeのチャットに背景画像を表示する" })).toBeVisible();
     await capture(page, "settings-terminal-conversation");
     await changeDisplayLanguage(page, "en");
   }
+  await openChatSettings(page);
+  const shown = page.getByRole("checkbox", { name: "Show the background image in the Claude Code chat" });
+  await expect(shown).toBeChecked();
   // 濃さは、ターミナルの背景とは別に選べる。
   await expect(page.getByRole("slider", { name: /^Opacity of the colour over the image in the chat/ })).toHaveValue("80");
   await shown.uncheck();
@@ -367,6 +375,62 @@ test("the chat shows the terminal's background image until that is turned off in
   await showView(page, "Chat");
   await expect(page.getByRole("log", { name: "Conversation with Claude Code" })).toBeVisible();
   await expect(page.locator("[data-conversation-background]")).toHaveCount(0);
+});
+
+test("the chat shows an image and a colour of its own when they are chosen in the settings", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  const backgrounds = join(installation.home, ".ssh", "sshc", "backgrounds");
+  await mkdir(backgrounds, { recursive: true, mode: 0o700 });
+  const pictures = resolve(process.cwd(), "..", "pages", "public", "images");
+  await copyFile(join(pictures, "sftp-desktop.png"), join(backgrounds, "harbour.png"));
+  await copyFile(join(pictures, "cli-desktop.png"), join(backgrounds, "dunes.png"));
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  const library = page.getByRole("dialog", { name: "Background image library" });
+  // ターミナルには harbour.png、チャットには dunes.png を選ぶ。
+  const chooseImage = async (picker: string, image: string) => {
+    await page.getByRole("group", { name: picker, exact: true }).getByRole("button", { name: "Change", exact: true }).click();
+    await library.getByText(image).click();
+    await library.getByRole("button", { name: "Use this image", exact: true }).click();
+  };
+  await chooseImage("Background image", "harbour.png");
+  await page.getByRole("tab", { name: "Claude Code chat", exact: true }).click();
+  await chooseImage("Chat background image", "dunes.png");
+  await page.getByRole("group", { name: "Chat background colour" }).getByRole("button", { name: "Custom" }).click();
+  await page.getByRole("textbox", { name: "Chat background colour code" }).fill("#1c2b3a");
+  await saveSettings(page);
+
+  await page.goto(new URL("/terminal", page.url()).toString());
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Side by side");
+  const chat = page.locator("[data-conversation-background]");
+  await expect(chat).toHaveCSS("background-image", /url\("data:image\/png/);
+  await expect(chat).toHaveCSS("background-color", "rgb(28, 43, 58)");
+  // チャットの画像は、ターミナルの画像とは別のものである。
+  const images = await page.evaluate(() => ({
+    chat: getComputedStyle(document.querySelector("[data-conversation-background]")!).getPropertyValue("--ui-term-image"),
+    terminal: getComputedStyle(document.querySelector("[data-term-background]")!).getPropertyValue("--ui-term-image"),
+  }));
+  expect(images.terminal).toContain("data:image/png");
+  expect(images.chat).not.toBe(images.terminal);
+  await capture(page, "pc-conversation-own-background");
+});
+
+test("with no image at all, the chat takes the colour chosen in the settings", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await openChatSettings(page);
+  await page.getByRole("group", { name: "Chat background colour" }).getByRole("button", { name: "Custom" }).click();
+  await page.getByRole("textbox", { name: "Chat background colour code" }).fill("#1c2b3a");
+  await saveSettings(page);
+  await page.goto(new URL("/terminal", page.url()).toString());
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const chat = page.locator("[data-conversation-canvas]");
+  await expect(chat).toHaveCSS("background-color", "rgb(28, 43, 58)");
+  await expect(chat).toHaveCSS("background-image", "none");
 });
 
 test("the conversation runs behind the chat's text box, and its end stops above the box", async ({ page, installation }) => {
@@ -799,7 +863,7 @@ test("with nothing chosen, the chat's text keeps its sizes on a PC and a phone",
 
 // chooseChatLook は、Settings → Terminal でチャットの見た目を選んで保存する。
 async function chooseChatLook(page: Page, look: { fontSize: string; width: string; font: string; spacing: string }) {
-  await page.goto(new URL("/settings/terminal", page.url()).toString());
+  await openChatSettings(page);
   await page.getByRole("spinbutton", { name: "Chat font size" }).fill(look.fontSize);
   await page.getByRole("combobox", { name: "Chat width" }).selectOption({ label: look.width });
   await page.getByRole("combobox", { name: "Chat font family" }).selectOption({ label: look.font });

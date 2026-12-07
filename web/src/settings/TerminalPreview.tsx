@@ -12,12 +12,15 @@ export function TerminalPreview({
   font,
   background,
   tint,
+  backgroundColor,
   fontSize,
 }: {
   palette: string;
   font: string;
   background: string;
   tint: number | undefined;
+  // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。選んでいなければ空。
+  backgroundColor: string;
   fontSize: string;
 }) {
   const backgroundURL = useBackgroundImage(background, "shownEngine");
@@ -28,6 +31,7 @@ export function TerminalPreview({
     color: "var(--ui-term-fg)",
     fontFamily: fontStack(font),
     fontSize: previewSize,
+    ...(backgroundColor === "" ? {} : { "--ui-term-bg": backgroundColor }),
     ...(hasBackground
       ? {
           "--ui-term-image": `url("${backgroundURL}")`,

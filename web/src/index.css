@@ -906,10 +906,14 @@
   background-position: center;
   background-repeat: no-repeat;
 }
-/* Claude Code のチャットの後ろに出す、ターミナルの背景の画像。重ねる地は画面の地の色にする。チャットの字と
-   カードは画面のテーマの色なので、ターミナルの配色の地を重ねると、明るいテーマで読めなくなる。 */
+/* Claude Code のチャットの地に、設定で選んだ色を使う。 */
+[data-conversation-canvas] {
+  background-color: var(--conversation-canvas);
+}
+/* Claude Code のチャットの後ろに出す背景の画像。重ねる地は、チャットの地の色（選んでいなければ画面の地の色）に
+   する。チャットの字とカードは画面のテーマの色なので、ターミナルの配色の地を重ねると、明るいテーマで読めなくなる。 */
 [data-conversation-background] {
-  --conversation-veil-color: color-mix(in srgb, var(--ui-canvas) calc(var(--conversation-veil) * 1%), transparent);
+  --conversation-veil-color: color-mix(in srgb, var(--conversation-canvas, var(--ui-canvas)) calc(var(--conversation-veil) * 1%), transparent);
   background-image: linear-gradient(var(--conversation-veil-color), var(--conversation-veil-color)), var(--ui-term-image);
   background-size: cover;
   background-position: center;

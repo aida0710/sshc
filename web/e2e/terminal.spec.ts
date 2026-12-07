@@ -1204,6 +1204,27 @@ test("paints the terminal in the colour scheme that was chosen", async ({ page, 
   expect(beforeRed).not.toBe("rgb(255, 85, 85)");
 });
 
+test("paints the terminal's background in the colour that was chosen in place of the colour scheme's", async ({ page, installation }) => {
+  await seedTerminalSettings(installation);
+  await openApplication(page, installation);
+
+  const panel = await openSessionList(page);
+  await openLocalShell(page);
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
+  const host = page.locator("[data-terminal-host]").first();
+
+  const settings = await openLoadedTerminalSettings(page, "Display");
+  await settings.getByRole("group", { name: "Background colour", exact: true }).getByRole("button", { name: "Custom" }).click();
+  await settings.getByRole("textbox", { name: "Terminal background colour code" }).fill("#102030");
+  const saved = await saveSettings(page);
+  expect(saved.request().postDataJSON()).toMatchObject({ preset: { terminal: { appearance: { backgroundColor: "#102030" } } } });
+
+  await reopenFirstSession(panel);
+  await expect(host).toHaveCSS("background-color", "rgb(16, 32, 48)");
+  // 文字のマスの地も同じ色で描く（xterm の配色の地）。
+  await expect.poll(() => surfaceToken(page, "--ui-term-bg")).toBe("#102030");
+});
+
 test("loads the font it ships and hands it to the terminal", async ({ page, installation }) => {
   await seedTerminalSettings(installation);
   await openApplication(page, installation);
@@ -1245,7 +1266,7 @@ test("wears the image that was brought in, and gets out of its way", async ({ pa
   });
 
   const settings = await openLoadedTerminalSettings(page, "Display");
-  await settings.getByRole("button", { name: "Change", exact: true }).click();
+  await settings.getByRole("group", { name: "Background image", exact: true }).getByRole("button", { name: "Change", exact: true }).click();
   const library = page.getByRole("dialog", { name: "Background image library" });
   await library.locator('input[type="file"]').setInputFiles({
     name: "Canary Wall.png",

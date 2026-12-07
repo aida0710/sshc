@@ -159,6 +159,7 @@ export function HostInspector({
 
           <FieldRow density="editor" label={t("connection.backgroundLabel")} interactiveChildren>
             <BackgroundPicker
+              label={t("connection.backgroundLabel")}
               value={draft.appearance?.background ?? ""}
               onChange={(chosen) => setDraft(chooseAppearance(draft, { background: chosen }))}
               tint={draft.appearance?.backgroundTint}

@@ -28,6 +28,23 @@ describe("チャットの背景の設定", () => {
   });
 });
 
+describe("背景の色と、チャットの画像の設定", () => {
+  it("既定は、どれも選ばず、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ backgroundColor: "", conversationBackgroundImage: "", conversationBackgroundColor: "" });
+    const saved = settingsOf(draftOf({}));
+    expect(saved).not.toHaveProperty("appearance");
+    expect(saved).not.toHaveProperty("conversationBackgroundImage");
+    expect(saved).not.toHaveProperty("conversationBackgroundColor");
+  });
+
+  it("選んだ色と画像は保存した設定に入り、読み直すと同じになる", () => {
+    const chosen = { backgroundColor: "#102030", conversationBackgroundImage: "harbour.png", conversationBackgroundColor: "#1c2b3a" };
+    const saved = settingsOf({ ...draftOf({}), ...chosen });
+    expect(saved).toMatchObject({ appearance: { backgroundColor: "#102030" }, conversationBackgroundImage: "harbour.png", conversationBackgroundColor: "#1c2b3a" });
+    expect(draftOf(saved)).toMatchObject(chosen);
+  });
+});
+
 describe("チャットの見た目の設定", () => {
   it("既定は、フォントサイズが空欄で、幅・フォント・行間が標準になり、保存した設定に書かない", () => {
     expect(draftOf({})).toMatchObject({ conversationFontSize: "", conversationWidth: "standard", conversationFont: "screen", conversationSpacing: "standard" });

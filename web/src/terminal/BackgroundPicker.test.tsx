@@ -45,7 +45,7 @@ describe("BackgroundPicker", () => {
     } satisfies Pick<SettingsApi, "terminalBackgrounds" | "addTerminalBackground" | "setTerminalBackgroundCapacity" | "renameTerminalBackground" | "deleteTerminalBackground">;
 
     render(
-      <BackgroundPicker
+      <BackgroundPicker label="Background image"
         value="wall.png"
         onChange={onChange}
         tint={55}
@@ -81,7 +81,7 @@ describe("BackgroundPicker", () => {
     } satisfies Pick<SettingsApi, "terminalBackgrounds" | "addTerminalBackground" | "setTerminalBackgroundCapacity" | "renameTerminalBackground" | "deleteTerminalBackground">;
 
     const { container } = render(
-      <BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />,
+      <BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />,
     );
     await user.click(await screen.findByRole("button", { name: "Change" }));
     const chooser = container.ownerDocument.querySelector<HTMLInputElement>('input[type="file"]');
@@ -93,7 +93,7 @@ describe("BackgroundPicker", () => {
 
   it("opens an image's actions as a menu that Escape closes without closing the library", async () => {
     const user = userEvent.setup();
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={libraryWithWall()} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={libraryWithWall()} />);
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     const actions = await screen.findByRole("button", { name: "Actions for wall.png" });
@@ -113,7 +113,7 @@ describe("BackgroundPicker", () => {
       ...wallLibrary,
       backgrounds: [...wallLibrary.backgrounds, { name: "sea.png", bytes: 12, type: "image/png" }],
     });
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     await user.click(await screen.findByRole("button", { name: "Actions for wall.png" }));
@@ -128,7 +128,7 @@ describe("BackgroundPicker", () => {
 
   it("keeps the library open behind the rename dialog and returns focus to the image's actions", async () => {
     const user = userEvent.setup();
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={libraryWithWall()} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={libraryWithWall()} />);
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     const actions = await screen.findByRole("button", { name: "Actions for wall.png" });
@@ -146,7 +146,7 @@ describe("BackgroundPicker", () => {
   it("says in the delete confirmation that the image could not be deleted and keeps it open", async () => {
     const user = userEvent.setup();
     const api = libraryWithWall({ deleteTerminalBackground: vi.fn().mockRejectedValue(new Error("settings_failed")) });
-    render(<BackgroundPicker value="wall.png" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="wall.png" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
 
     await user.click(await screen.findByRole("button", { name: "Change" }));
     await user.click(await screen.findByLabelText("Actions for wall.png"));
@@ -162,7 +162,7 @@ describe("BackgroundPicker", () => {
     const user = userEvent.setup();
     const api = libraryWithWall();
     api.terminalBackgrounds.mockResolvedValueOnce(wallLibrary).mockRejectedValueOnce(new Error("settings_failed"));
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
 
     await user.click(await screen.findByRole("button", { name: "Change" }));
     await user.click(await screen.findByLabelText("Actions for wall.png"));
@@ -181,7 +181,7 @@ describe("BackgroundPicker", () => {
       answer = resolve;
     }));
     const { container } = render(
-      <BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />,
+      <BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />,
     );
     await user.click(screen.getByRole("button", { name: "Change" }));
     const add = await screen.findByRole("button", { name: "Add an image" });
@@ -202,7 +202,7 @@ describe("BackgroundPicker", () => {
     api.setTerminalBackgroundCapacity.mockImplementation(() => new Promise((resolve) => {
       answer = () => resolve({ ...wallLibrary, capacityBytes: 32 * 1024 * 1024 });
     }));
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
     await user.click(screen.getByRole("button", { name: "Change" }));
     const limit = await screen.findByRole("spinbutton");
     await user.clear(limit);
@@ -220,7 +220,7 @@ describe("BackgroundPicker", () => {
     const user = userEvent.setup();
     const api = libraryWithWall();
     api.renameTerminalBackground.mockRejectedValue(new ApiError("background_already_exists", 409, null));
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     await user.click(await screen.findByRole("button", { name: "Actions for wall.png" }));
@@ -247,7 +247,7 @@ describe("BackgroundPicker", () => {
       renameTerminalBackground: vi.fn(),
       deleteTerminalBackground: vi.fn(),
     } satisfies Pick<SettingsApi, "terminalBackgrounds" | "addTerminalBackground" | "setTerminalBackgroundCapacity" | "renameTerminalBackground" | "deleteTerminalBackground">;
-    render(<BackgroundPicker value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
+    render(<BackgroundPicker label="Background image" value="" onChange={vi.fn()} tint={55} onTintChange={vi.fn()} unchosen="No image" api={api} />);
 
     await user.click(screen.getByRole("button", { name: "Change" }));
     expect(await screen.findByText("Saved images could not be read.")).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { SettingsLoadState } from "./SettingsLoadState";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
@@ -14,11 +14,12 @@ import { useDraftProblem } from "./settingsDraftContext";
 import type { TypedNumber } from "./terminalSettingsDraft";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
-type TerminalSettingsTab = "look" | "operation";
+type TerminalSettingsTab = "look" | "operation" | "chat";
 
 const tabLabels: Record<TerminalSettingsTab, MessageKey> = {
   look: "terminal.settingsGroupLook",
   operation: "terminal.settingsGroupOperation",
+  chat: "terminal.settingsGroupChat",
 };
 
 const tabs = Object.keys(tabLabels) as TerminalSettingsTab[];
@@ -29,12 +30,14 @@ function tabId(tab: TerminalSettingsTab): string {
   return `terminal-settings-${tab}-tab`;
 }
 
-// 表示のタブで打ち込む数は、ターミナルとチャットのフォントサイズだけである。
+// 打ち込む数の欄があるタブ。表示のタブはターミナルのフォントサイズ、チャットのタブはチャットのフォントサイズだけである。
 function tabOfNumber(field: TypedNumber["field"]): TerminalSettingsTab {
-  return field === "fontSize" || field === "conversationFontSize" ? "look" : "operation";
+  if (field === "fontSize") return "look";
+  return field === "conversationFontSize" ? "chat" : "operation";
 }
 
-// 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限。PC では、
+// 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限と、Claude Code の
+// チャットの表示・背景・字。チャットの設定は、ターミナルの見た目と混ざらないよう、まとまりを分ける。PC では、
 // まとまりごとのタブにして1画面に収める。スマホでは、どのまとまりもカードにして並べる。
 //
 // このページは、設定のページの上で選んだプリセット（presetId。このマシンのもの）を編集する。sshc エンジンが読む
@@ -55,18 +58,23 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
     <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_220px]">
       <div className="min-w-0">
         <TerminalLookFields {...groupProps} />
-        <ConversationViewField {...groupProps} />
-        <ConversationBackgroundField {...groupProps} />
-        <ConversationLookFields {...groupProps} />
       </div>
       <TerminalPreview
         palette={draft.palette}
         font={draft.font}
         background={draft.background}
         tint={draft.tint}
+        backgroundColor={draft.backgroundColor}
         fontSize={draft.fontSize}
       />
     </div>
+  );
+  const chat = (
+    <>
+      <ConversationViewField {...groupProps} />
+      <ConversationBackgroundField {...groupProps} />
+      <ConversationLookFields {...groupProps} />
+    </>
   );
   const operation = (
     <>
@@ -75,6 +83,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
       <div className="border-t border-line pt-1.5"><TerminalLimitFields {...groupProps} limits="screen" /></div>
     </>
   );
+  const panels: Record<TerminalSettingsTab, ReactNode> = { look, operation, chat };
   return (
     <SettingsSection id="settings-terminal" label={t("terminal.settingsHeading")} icon="terminal" showHeading={showHeading}>
       {compact ? null : (
@@ -93,10 +102,11 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
             {/* Each card's rows sit in their own box so the first row, right under the heading, has no line above it. */}
             <PageSection heading={t("terminal.settingsGroupLook")}>{look}</PageSection>
             <PageSection heading={t("terminal.settingsGroupOperation")}><div>{operation}</div></PageSection>
+            <PageSection heading={t("terminal.settingsGroupChat")}><div>{chat}</div></PageSection>
           </div>
         ) : (
           <div id={panelId} role="tabpanel" aria-labelledby={tabId(tab)} className="mt-[18px] border-t border-line pt-[18px]">
-            {tab === "look" ? look : operation}
+            {panels[tab]}
           </div>
         )}
       </fieldset>

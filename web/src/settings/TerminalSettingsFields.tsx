@@ -4,6 +4,7 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { AppearancePicker } from "../terminal/AppearancePicker";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
+import { OptionalColorField } from "./OptionalColorField";
 import {
   defaultBrowserScrollbackLines,
   maxBrowserScrollbackLines,
@@ -59,11 +60,24 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
       </FieldRow>
       <FieldRow label={t("terminal.backgroundLabel")} hint={t("terminal.backgroundHint")} interactiveChildren>
         <BackgroundPicker
+          label={t("terminal.backgroundLabel")}
           value={draft.background}
           onChange={(next) => edit({ background: next })}
           tint={draft.tint}
           onTintChange={(next) => edit({ tint: next })}
           unchosen={t("terminal.backgroundNone")}
+        />
+      </FieldRow>
+      <FieldRow label={t("terminal.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
+        <OptionalColorField
+          label={t("terminal.backgroundColorLabel")}
+          color={draft.backgroundColor === "" ? null : draft.backgroundColor}
+          choiceLabels={{ standard: t("terminal.backgroundColor.palette"), custom: t("terminal.backgroundColor.custom") }}
+          startFrom={{ variable: "--ui-term-bg", withoutStyles: "#14141a" }} // palette-exempt
+          // 地の色は、その上に載る文字と見分けられないと困る。
+          contrastAgainst="--ui-term-fg"
+          labels={{ picker: t("terminal.backgroundColor.picker"), code: t("terminal.backgroundColor.code"), lowContrast: t("terminal.backgroundColorLowContrast") }}
+          onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
       </FieldRow>
     </>
@@ -281,22 +295,48 @@ export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
   );
 }
 
-// Claude Code のチャットの後ろに、ターミナルの背景の画像を出すかと、その上にかぶせる濃さ。画像はターミナルで選んだ
-// ものを使う。濃さをターミナルと別にするのは、チャットの文が画像のすぐ上に載るためである。
+// Claude Code のチャットの後ろに背景の画像を出すか、どの画像を出すか、その上にかぶせる濃さと、チャットの地の色。
+// 画像を選ばなければ、ターミナルで選んだものを使う。濃さをターミナルと別にするのは、チャットの文が画像のすぐ上に
+// 載るためである。
 export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   const tint = draft.conversationTint ?? defaultConversationTint;
   return (
-    <div className="flex flex-col gap-2 border-t border-line py-3">
-      <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={draft.conversationBackground}
-        onChange={(checked) => edit({ conversationBackground: checked })} />
-      {draft.conversationBackground ? (
-        <label className="flex flex-col gap-1 pl-7">
-          <span className="text-xs text-ink-muted">{t("terminal.conversationTintLabel")} · {tint}</span>
-          <input type="range" min={0} max={100} step={5} value={tint} onChange={(event) => edit({ conversationTint: Number(event.target.value) })} />
-        </label>
-      ) : null}
-    </div>
+    <>
+      <div className="flex flex-col gap-2 border-t border-line py-3">
+        <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={draft.conversationBackground}
+          onChange={(checked) => edit({ conversationBackground: checked })} />
+        {draft.conversationBackground ? (
+          <div className="flex flex-col gap-3 pl-7">
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-ink-muted">{t("terminal.conversationImageLabel")}</span>
+              <BackgroundPicker
+                label={t("terminal.conversationImageLabel")}
+                value={draft.conversationBackgroundImage}
+                onChange={(next) => edit({ conversationBackgroundImage: next })}
+                unchosen={t("terminal.conversationImageSameAsTerminal")}
+              />
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="text-xs text-ink-muted">{t("terminal.conversationTintLabel")} · {tint}</span>
+              <input type="range" min={0} max={100} step={5} value={tint} onChange={(event) => edit({ conversationTint: Number(event.target.value) })} />
+            </label>
+          </div>
+        ) : null}
+      </div>
+      <FieldRow label={t("terminal.conversationColorLabel")} interactiveChildren>
+        <OptionalColorField
+          label={t("terminal.conversationColorLabel")}
+          color={draft.conversationBackgroundColor === "" ? null : draft.conversationBackgroundColor}
+          choiceLabels={{ standard: t("terminal.conversationColor.theme"), custom: t("terminal.backgroundColor.custom") }}
+          startFrom={{ variable: "--ui-canvas", withoutStyles: "#14141a" }} // palette-exempt
+          // 地の色は、その上に載る文字と見分けられないと困る。
+          contrastAgainst="--ui-ink"
+          labels={{ picker: t("terminal.conversationColor.picker"), code: t("terminal.conversationColor.code"), lowContrast: t("terminal.conversationColorLowContrast") }}
+          onChange={(next) => edit({ conversationBackgroundColor: next ?? "" })}
+        />
+      </FieldRow>
+    </>
   );
 }
 

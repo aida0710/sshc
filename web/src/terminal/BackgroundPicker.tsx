@@ -12,6 +12,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { PanelState } from "../ui/PanelState";
 import { Button, Notice } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
+import { defaultTint } from "./appearance";
 import { BackgroundCapacity } from "./BackgroundCapacity";
 import { BackgroundCard } from "./BackgroundCard";
 import { BackgroundThumbnail } from "./BackgroundThumbnail";
@@ -20,10 +21,13 @@ import { ActionArea } from "../ui/ActionArea";
 type BackgroundApi = Pick<SettingsApi, "terminalBackgrounds" | "addTerminalBackground" | "setTerminalBackgroundCapacity" | "renameTerminalBackground" | "deleteTerminalBackground">;
 
 type BackgroundPickerProps = {
+  // label は、何の画像を選ぶ部品か。1つの画面に2つ置くと、どちらも同じ名前のボタンを持つので、部品ごと名前を付ける。
+  label: string;
   value: string;
   onChange: (next: string) => void;
-  tint: number | undefined;
-  onTintChange: (next: number | undefined) => void;
+  // tint と onTintChange は、画像に重ねる濃さとその変更。濃さをほかの欄で決めるときは onTintChange を渡さない。
+  tint?: number | undefined;
+  onTintChange?: (next: number | undefined) => void;
   unchosen: string;
   api?: BackgroundApi;
 };
@@ -47,7 +51,7 @@ function addFailureMessage(code: string): MessageKey {
 // 回転の印を出す。
 type LibraryOperation = "add" | "capacity" | "rename" | "delete";
 
-export function BackgroundPicker({ value, onChange, tint, onTintChange, unchosen, api: givenApi }: BackgroundPickerProps) {
+export function BackgroundPicker({ label, value, onChange, tint, onTintChange, unchosen, api: givenApi }: BackgroundPickerProps) {
   const t = useTranslate();
   // 背景の画像は、選んでいる sshc エンジン（リモートセッション）のもの。
   const engineSettings = useEngineApis().settings;
@@ -158,7 +162,7 @@ export function BackgroundPicker({ value, onChange, tint, onTintChange, unchosen
 
   const selected = stored.find((image) => image.name === value);
   return (
-    <div className="flex flex-col gap-2">
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
       {/* The chosen image reads like a field: its name (or that there is none) in the box, the buttons beside it. */}
       <div className="flex min-w-0 items-stretch gap-2">
         <span className={`${sizedControl("w-[220px]")} flex min-w-0 shrink items-center gap-2`}>
@@ -171,10 +175,10 @@ export function BackgroundPicker({ value, onChange, tint, onTintChange, unchosen
         {value === "" ? null : <Button onClick={() => onChange("")}>{t("terminal.backgroundClear")}</Button>}
       </div>
 
-      {value === "" ? null : (
+      {value === "" || onTintChange === undefined ? null : (
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-ink-muted">{t("terminal.tintLabel")} · {tint ?? ""}</span>
-          <input type="range" min={0} max={100} step={5} value={tint ?? 55} onChange={(event) => onTintChange(Number(event.target.value))} />
+          <span className="text-xs text-ink-muted">{t("terminal.tintLabel")} · {tint ?? defaultTint}</span>
+          <input type="range" min={0} max={100} step={5} value={tint ?? defaultTint} onChange={(event) => onTintChange(Number(event.target.value))} />
           <span className="text-xs text-ink-faint">{t("terminal.tintHint")}</span>
         </label>
       )}

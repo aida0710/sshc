@@ -30,6 +30,8 @@ export type TerminalDraft = {
   font: string;
   background: string;
   tint: number | undefined;
+  // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。選んでいなければ空。
+  backgroundColor: string;
   copyOnSelect: boolean;
   rightClickPaste: boolean;
   webgl: boolean;
@@ -38,6 +40,10 @@ export type TerminalDraft = {
   conversationView: ConversationView;
   conversationBackground: boolean;
   conversationTint: number | undefined;
+  // conversationBackgroundImage は、チャットの後ろに出す画像の名前。空ならターミナルの背景の画像。
+  conversationBackgroundImage: string;
+  // conversationBackgroundColor は、チャットの地の色（#rrggbb）。選んでいなければ空。
+  conversationBackgroundColor: string;
   conversationFontSize: string;
   conversationWidth: ConversationWidth;
   conversationFont: ConversationFont;
@@ -66,6 +72,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     font: settings.appearance?.font ?? "",
     background: settings.appearance?.background ?? "",
     tint: settings.appearance?.backgroundTint,
+    backgroundColor: settings.appearance?.backgroundColor ?? "",
     copyOnSelect: settings.copyOnSelect ?? true,
     rightClickPaste: settings.rightClickPaste ?? true,
     webgl: settings.webgl ?? true,
@@ -74,6 +81,8 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     conversationView: settings.conversationView ?? "terminal",
     conversationBackground: settings.conversationBackground ?? true,
     conversationTint: settings.conversationTint,
+    conversationBackgroundImage: settings.conversationBackgroundImage ?? "",
+    conversationBackgroundColor: settings.conversationBackgroundColor ?? "",
     conversationFontSize: text(conversationLook.fontSize),
     conversationWidth: conversationLook.width,
     conversationFont: conversationLook.font,
@@ -144,6 +153,8 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
     ...(draft.conversationBackground ? {} : { conversationBackground: false }),
     ...(draft.conversationTint === undefined ? {} : { conversationTint: draft.conversationTint }),
+    ...(draft.conversationBackgroundImage === "" ? {} : { conversationBackgroundImage: draft.conversationBackgroundImage }),
+    ...(draft.conversationBackgroundColor === "" ? {} : { conversationBackgroundColor: draft.conversationBackgroundColor }),
     ...(conversationSize === undefined ? {} : { conversationFontSize: conversationSize }),
     ...(draft.conversationWidth === "standard" ? {} : { conversationWidth: draft.conversationWidth }),
     ...(draft.conversationFont === "screen" ? {} : { conversationFont: draft.conversationFont }),
@@ -155,6 +166,6 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
     ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
-    ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint }),
+    ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
   };
 }

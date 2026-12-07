@@ -165,6 +165,8 @@ export function TerminalScreen({
           conversationView={settings.conversationView ?? "terminal"}
           conversationBackground={settings.conversationBackground ?? true}
           conversationTint={settings.conversationTint}
+          conversationBackgroundImage={settings.conversationBackgroundImage ?? ""}
+          conversationBackgroundColor={settings.conversationBackgroundColor ?? ""}
           conversationLook={conversationLookOf(settings)}
           onScreen={onScreen && visible}
           ligatures={settings.ligatures ?? false}
@@ -184,6 +186,7 @@ export function TerminalScreen({
           {...(appearance.tint === undefined
             ? {}
             : { tint: appearance.tint })}
+          backgroundColor={appearance.backgroundColor}
           copyOnSelect={settings.copyOnSelect ?? true}
           rightClickPaste={settings.rightClickPaste ?? true}
           webgl={settings.webgl ?? true}
