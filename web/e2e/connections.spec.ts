@@ -868,3 +868,20 @@ test("keeps sshc-only settings in the connection editor", async ({
     });
   }
 });
+
+test("a connection keeps its own terminal background colour, and can return to the preset's", async ({ page, installation }) => {
+  await openBastion(page, installation.url);
+  await page.getByRole("tab", { name: "Display & terminal" }).click();
+  const choice = page.getByRole("group", { name: "Terminal background colour" });
+
+  await choice.getByRole("button", { name: "Custom" }).click();
+  await page.getByLabel("Terminal background colour", { exact: true }).and(page.locator("input")).fill("#102030");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Display & terminal" }).click();
+  await expect(page.getByLabel("Terminal background colour", { exact: true }).and(page.locator("input"))).toHaveValue("#102030");
+  await choice.getByRole("button", { name: "Use the preset's" }).click();
+  await expect(page.getByLabel("Terminal background colour", { exact: true }).and(page.locator("input"))).toHaveCount(0);
+});
