@@ -259,14 +259,9 @@ func (s *Store) Forget(presented string) (string, error) {
 	presentedHash := hashToken(presented)
 	live := s.live(stored.Registrations)
 	s.pruneRotations(live)
-	index := indexOf(live, presentedHash, currentHash)
+	index := s.currentRegistration(live, presented)
 	if index < 0 {
 		index = indexOf(live, presentedHash, retiredHashes)
-	}
-	if index < 0 {
-		if recent, ok := s.rotations[presentedHash]; ok {
-			index = indexOf(live, hashToken(recent.token), currentHash)
-		}
 	}
 	if index < 0 {
 		return "", nil

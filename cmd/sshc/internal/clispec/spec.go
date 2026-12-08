@@ -141,7 +141,7 @@ Automation: --expect REGEX | --read-for D | --script FILE|-
 		{Name: "create", Help: "usage:\n  sshc vault create\n\nCreate and unlock a new Vault.\n"},
 		{Name: "unlock", Help: "usage:\n  sshc vault unlock\n\nUnlock the Vault in the running engine.\n"},
 		{Name: "lock", Help: "usage:\n  sshc vault lock\n\nLock a password-protected Vault without closing SSH sessions. Passwordless Vaults remain unlocked.\n"},
-		{Name: "change-password", Help: "usage:\n  sshc vault change-password\n\nChange the master password. The current password is checked before asking for a new one and is skipped for passwordless Vaults. Leave the new password and confirmation empty to use a passwordless Vault.\n"},
+		{Name: "change-password", Help: "usage:\n  sshc vault change-password\n\nChange the master password. The current password is checked before asking for a new one and is skipped for passwordless Vaults. Leave the new password and confirmation empty to use a passwordless Vault. A change signs every browser out.\n"},
 	}},
 	{Name: "version", Route: "version", Aliases: []string{"-v", "--version"}, Help: "usage:\n  sshc version\n\nPrint the version and target operating system/architecture.\n"},
 	{Name: "help", Route: "help"},

@@ -438,6 +438,7 @@ func New(options Options) (*Server, error) {
 		}
 		registerVaultRoutes(e, VaultHandlers{
 			Service:     options.Vault,
+			Entrance:    browserauth.Entrance{Registrations: options.BrowserAuth, Sessions: options.Sessions},
 			Actions:     actions,
 			KeyHosts:    keyHosts,
 			Eligibility: eligibility,
@@ -577,6 +578,7 @@ func newCLIHandlers(options Options, host string) CLIHandlers {
 		Aliases:       options.ConnectAliases,
 		RouteBindings: options.ConnectBindings,
 		Bootstrap:     options.Sessions,
+		BrowserAuth:   options.BrowserAuth,
 		BaseURL:       "http://" + host,
 		LiveTerminalCount: func() int {
 			if options.Terminals == nil {
@@ -595,11 +597,21 @@ func watchVaultLock(options Options) vaultLockWatch {
 	return options.Vault.WatchLock
 }
 
+// watchSessionRevocation は、サインインのセッションの状態を読む口を返す。セッションの管理が未設定の場合も、
+// 安全側としてサインインしていないと扱う。
+func watchSessionRevocation(options Options) sessionRevocationWatch {
+	if options.Sessions == nil {
+		return nil
+	}
+	return options.Sessions.WatchRevocation
+}
+
 func newTerminalHandlers(options Options, actions ActionHandlers, host string) TerminalHandlers {
 	return TerminalHandlers{
 		Registry:            options.Terminals,
 		Tickets:             &terminal.Tickets{},
 		WatchLock:           watchVaultLock(options),
+		WatchSession:        watchSessionRevocation(options),
 		Snippets:            options.Snippets,
 		Actions:             actions,
 		Connect:             options.Connect,

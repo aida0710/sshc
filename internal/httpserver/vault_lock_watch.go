@@ -27,13 +27,6 @@ func (watch vaultLockWatch) untilLocked(parent context.Context) (whileUnlocked c
 	if !unlocked {
 		return nil, nil, false
 	}
-	whileUnlocked, release = context.WithCancel(parent)
-	go func() {
-		select {
-		case <-locked:
-			release()
-		case <-whileUnlocked.Done():
-		}
-	}()
+	whileUnlocked, release = contextEndedBy(parent, locked)
 	return whileUnlocked, release, true
 }

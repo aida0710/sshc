@@ -42,6 +42,8 @@ export type JSONRequest = {
   locallyHandledCodes?: readonly string[];
   // See MutationOptions: a refusal the endpoint explains in its own body.
   refusalStatus?: number;
+  // このブラウザの登録トークン。ほかのブラウザをサインアウトさせ、このブラウザを残す操作に添える。
+  browserToken?: string;
 };
 
 // Every JSON mutation goes through here so the content type, the action
@@ -49,6 +51,7 @@ export type JSONRequest = {
 export function sendJSON<T>(path: string, request: JSONRequest): Promise<T> {
   const headers: Record<string, string> = { ...jsonHeaders };
   if (request.actionToken) headers["X-SSHC-Action"] = request.actionToken;
+  if (request.browserToken) headers["X-SSHC-Browser"] = request.browserToken;
   const options: MutationOptions = {
     ...(request.locallyHandledCodes === undefined ? {} : { locallyHandledCodes: request.locallyHandledCodes }),
     ...(request.refusalStatus === undefined ? {} : { refusalStatus: request.refusalStatus }),
@@ -59,7 +62,7 @@ export function sendJSON<T>(path: string, request: JSONRequest): Promise<T> {
 export function postJSON<T>(
   path: string,
   body: unknown,
-  options: Pick<JSONRequest, "actionToken" | "locallyHandledCodes"> = {},
+  options: Pick<JSONRequest, "actionToken" | "locallyHandledCodes" | "browserToken"> = {},
 ): Promise<T> {
   return sendJSON<T>(path, { method: "POST", body, ...options });
 }

@@ -198,6 +198,12 @@ With **Do not auto-lock**, the Vault stays unlocked until you lock it manually o
 
 A passwordless Vault is neither auto-locked nor lockable by hand: it opens when sshc starts and this setting has no effect. The current-password field is hidden when changing protection; adding a password restores auto-lock, that field, and the lock controls.
 
+### Changing the master password
+
+Changing the master password signs out every browser except the one that changed it. Both the session and the registration are removed, so opening sshc in another browser then needs the URL from `sshc` (or `sshc open`). The input and output of the terminals those browsers had open is cut; the terminal sessions keep running.
+
+A change made with `sshc vault change-password`, or made to a remote engine from the remote session screen, signs out every browser of that engine. Running `sshc` commands and remote sessions opened from other machines continue.
+
 ## Terminal
 
 **Settings → Terminal** holds the terminal's display and behaviour settings of the preset being edited. On a phone every group is shown as its own section.
@@ -282,4 +288,4 @@ The browser registration token is not stored in `~/.ssh` or sync snapshots; the 
 
 A changed engine port or a presentation of a superseded token revokes the registration, and `sshc` (or `sshc open`) issues a fresh URL to register again.
 
-"Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Opening sshc again then needs the URL from `sshc` (or `sshc open`).
+"Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Signing out also cuts the input and output of the terminals that browser had open. Opening sshc again then needs the URL from `sshc` (or `sshc open`).

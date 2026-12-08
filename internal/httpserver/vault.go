@@ -15,6 +15,7 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/application"
+	"sshc/internal/browserauth"
 	"sshc/internal/secret"
 	"sshc/internal/session"
 	"sshc/internal/validate"
@@ -36,8 +37,10 @@ import (
 // CLIHandlers に登録する。
 type VaultHandlers struct {
 	Service *secret.Service
-	Actions ActionHandlers
-	Now     func() time.Time
+	// Entrance は、マスターパスワードを変えたときに、ほかのブラウザをサインアウトさせる。
+	Entrance browserauth.Entrance
+	Actions  ActionHandlers
+	Now      func() time.Time
 	// KeyHosts projects saved key subjects through the current SSH configuration.
 	// It returns relationships only; the vault values never cross this boundary.
 	KeyHosts func(relativePaths []string) (map[string][]string, error)
@@ -182,14 +185,21 @@ func (h VaultHandlers) ResetUnsupported(c *echo.Context) error {
 
 // Change はマスターパスワードを変更し、ローカルのvault、同期設定、世代backupを
 // 暗号化し直す。remote snapshotは専用の同期鍵で暗号化されるため変更しない。
+// 変更したブラウザのほかは、サインアウトさせる。
 func (h VaultHandlers) Change(c *echo.Context) error {
 	var request api.ChangeMasterPasswordRequest
 	if err := decodeJSON(c, &request); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	if err := withVault(h.Service, func(vault *secret.Service) error {
-		return vault.ChangeMasterPassword(c.Request().Context(), request.Current, request.Next)
-	}); err != nil {
+		return h.Entrance.ChangeMasterPassword(c.Request().Context(), vault, browserauth.MasterPasswordChange{
+			Current: request.Current, Next: request.Next,
+			Caller: browserauth.Caller{SessionID: sessionOf(c), BrowserToken: c.Request().Header.Get(BrowserTokenHeader)},
+		})
+	}); errors.Is(err, browserauth.ErrOtherBrowsersKeptRegistrations) {
+		// 変更は済んでいるので、成功として答える。
+		logUnexpectedFailure(c, "browser_registration_failed", err)
+	} else if err != nil {
 		return vaultProblem(c, err)
 	}
 

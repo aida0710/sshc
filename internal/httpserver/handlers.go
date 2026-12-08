@@ -33,7 +33,7 @@ func (h Handlers) Renew(c *echo.Context) error {
 	if h.Sessions == nil {
 		return unexpectedProblem(c, "bootstrap_failed", nil)
 	}
-	sessionID, _ := c.Get(SessionContextKey).(string)
+	sessionID := sessionOf(c)
 	if sessionID == "" {
 		return problem(c, http.StatusUnauthorized, "session_required")
 	}
@@ -70,7 +70,7 @@ func (h Handlers) Bootstrap(c *echo.Context) error {
 
 	response := api.BootstrapResponse{CsrfToken: credentials.CSRFToken}
 	if h.BrowserAuth != nil {
-		browserToken, issued, registerErr := h.entrance().Register(c.Request().Header.Get("X-SSHC-Browser"))
+		browserToken, issued, registerErr := h.entrance().Register(c.Request().Header.Get(BrowserTokenHeader))
 		if registerErr != nil {
 			if setCookie {
 				h.Sessions.Revoke(credentials.SessionID)
@@ -131,7 +131,7 @@ func (h Handlers) Recover(c *echo.Context) error {
 		return problem(c, http.StatusForbidden, "recover_forbidden")
 	}
 	existing := h.Sessions.FirstValidSession(sessionCookieValues(c.Request()))
-	entry, err := h.entrance().Recover(existing, c.Request().Header.Get("X-SSHC-Browser"))
+	entry, err := h.entrance().Recover(existing, c.Request().Header.Get(BrowserTokenHeader))
 	switch {
 	case errors.Is(err, browserauth.ErrRegistrationRejected):
 		return problem(c, http.StatusUnauthorized, "invalid_browser_registration")
@@ -154,8 +154,7 @@ func (h Handlers) SignOut(c *echo.Context) error {
 	if h.Sessions == nil {
 		return unexpectedProblem(c, "bootstrap_failed", nil)
 	}
-	sessionID, _ := c.Get(SessionContextKey).(string)
-	if err := h.entrance().SignOut(sessionID, c.Request().Header.Get("X-SSHC-Browser")); err != nil {
+	if err := h.entrance().SignOut(sessionOf(c), c.Request().Header.Get(BrowserTokenHeader)); err != nil {
 		return unexpectedProblem(c, "browser_registration_failed", err)
 	}
 	clearSessionCookie(c)

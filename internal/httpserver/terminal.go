@@ -38,8 +38,11 @@ type TerminalHandlers struct {
 	// WatchLock は Vault のロックの状態を返す。入出力（Stream）が、ロック中の接続を断り、接続したあとの
 	// ロックで切るために使う。nil は安全側としてロック中と扱う。
 	WatchLock vaultLockWatch
-	Snippets  *snippets.Service
-	Actions   ActionHandlers
+	// WatchSession は、サインインのセッションの状態を返す。入出力（Stream）が、チケットを求めたセッションが
+	// 失効していれば断り、接続したあとの失効で切るために使う。nil は安全側としてサインインしていないと扱う。
+	WatchSession sessionRevocationWatch
+	Snippets     *snippets.Service
+	Actions      ActionHandlers
 	// Connect は、alias ひとつ分の対話セッションを開く。
 	//
 	// 外部の ssh は起動しない。プロセス内で SSH 接続を行うため、確保する
@@ -380,7 +383,7 @@ func (h TerminalHandlers) Open(c *echo.Context) error {
 		return h.startProblem(c, err)
 	}
 
-	ticket, err := h.Tickets.Issue(session.ID(), 0)
+	ticket, err := h.Tickets.Issue(terminal.TicketClaim{SessionID: session.ID(), Requester: sessionOf(c)})
 	if err != nil {
 		// チケットを出せなければ誰も接続できない。開いたものは閉じる。
 		_ = h.Registry.Close(session.ID())
@@ -536,7 +539,7 @@ func (h TerminalHandlers) Ticket(c *echo.Context) error {
 	if !session.CanAttachFrom(cursor) {
 		return problem(c, http.StatusConflict, "terminal_cursor_ahead")
 	}
-	ticket, err := h.Tickets.Issue(session.ID(), cursor)
+	ticket, err := h.Tickets.Issue(terminal.TicketClaim{SessionID: session.ID(), Cursor: cursor, Requester: sessionOf(c)})
 	if err != nil {
 		return unexpectedProblem(c, "terminal_start_failed", err)
 	}

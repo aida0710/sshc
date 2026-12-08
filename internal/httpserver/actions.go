@@ -51,8 +51,7 @@ func registerActionRoutes(engine *echo.Echo, handlers ActionHandlers) {
 }
 
 func (h ActionHandlers) sessionID(c *echo.Context) string {
-	value, _ := c.Get(SessionContextKey).(string)
-	return value
+	return sessionOf(c)
 }
 
 // IssueAction は、1 個の操作が必要とする確認を発行する。

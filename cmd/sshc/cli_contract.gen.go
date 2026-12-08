@@ -274,7 +274,7 @@ var generatedCLIHelp = map[string]string{
 	"terminal wait":         "usage:\n  sshc terminal wait <session-id> --for <state> [--timeout D] [--json]\n\nStates: connecting, connected, reconnecting, exited.\n",
 	"update":                "usage:\n  sshc update [-y|--yes]\n\nUpdate an installation managed by Homebrew, install.sh or install.ps1. The command shows the plan and asks before changing the installation; -y or --yes skips the prompt.\n",
 	"vault":                 "usage:\n  sshc vault status\n  sshc vault create\n  sshc vault unlock\n  sshc vault lock\n  sshc vault change-password\n",
-	"vault change-password": "usage:\n  sshc vault change-password\n\nChange the master password. The current password is checked before asking for a new one and is skipped for passwordless Vaults. Leave the new password and confirmation empty to use a passwordless Vault.\n",
+	"vault change-password": "usage:\n  sshc vault change-password\n\nChange the master password. The current password is checked before asking for a new one and is skipped for passwordless Vaults. Leave the new password and confirmation empty to use a passwordless Vault. A change signs every browser out.\n",
 	"vault create":          "usage:\n  sshc vault create\n\nCreate and unlock a new Vault.\n",
 	"vault lock":            "usage:\n  sshc vault lock\n\nLock a password-protected Vault without closing SSH sessions. Passwordless Vaults remain unlocked.\n",
 	"vault status":          "usage:\n  sshc vault status\n\nDescribe the running engine and Vault.\n",

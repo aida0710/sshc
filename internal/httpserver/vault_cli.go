@@ -6,6 +6,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/browserauth"
 	"sshc/internal/secret"
 )
 
@@ -140,8 +141,15 @@ func (h CLIHandlers) VaultChange(c *echo.Context) error {
 		return c.NoContent(http.StatusBadRequest)
 	}
 	if err := withVault(h.Vault, func(vault *secret.Service) error {
-		return vault.ChangeMasterPassword(c.Request().Context(), *request.Current, *request.Next)
-	}); err != nil {
+		// CLI からの変更には、サインインしたまま残すブラウザが無い。
+		entrance := browserauth.Entrance{Registrations: h.BrowserAuth, Sessions: h.Bootstrap}
+		return entrance.ChangeMasterPassword(c.Request().Context(), vault, browserauth.MasterPasswordChange{
+			Current: *request.Current, Next: *request.Next,
+		})
+	}); errors.Is(err, browserauth.ErrOtherBrowsersKeptRegistrations) {
+		// 変更は済んでいるので、成功として答える。
+		logUnexpectedFailure(c, "", err)
+	} else if err != nil {
 		return vaultCLIProblem(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)

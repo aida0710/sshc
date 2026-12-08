@@ -1,5 +1,6 @@
 import { localApiBase } from "./remoteEngines";
 import { apiClient } from "./client";
+import { loadBrowserToken } from "../session/bootstrap";
 import { asRecord, postEmpty, postJSON } from "./guards";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
@@ -70,10 +71,10 @@ export function createVaultApi(base: string): VaultApi {
       );
     },
     async changeMasterPassword(current, next) {
-      const answer = await postJSON<unknown>(`${base}/passwords/change`, {
-        current,
-        next,
-      });
+      // sshcエンジンは、登録トークンを添えたブラウザだけを残し、ほかのブラウザをサインアウトさせる。このブラウザの
+      // 登録を持つのはクライアントの sshcエンジンだけなので、リモートの sshcエンジンにはトークンを送らない。
+      const browserToken = base === localApiBase ? loadBrowserToken() : "";
+      const answer = await postJSON<unknown>(`${base}/passwords/change`, { current, next }, { browserToken });
       const record = asRecord(answer);
       return { vault: validateVaultStatus(record.vault) };
     },

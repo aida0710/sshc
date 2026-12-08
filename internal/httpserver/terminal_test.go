@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/session"
 	"sshc/internal/storage"
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
@@ -249,7 +251,10 @@ type terminalFixture struct {
 	// forwardBindFailure は、次に作る転送できるセッションの StartForward が返す失敗である。
 	forwardBindFailure error
 	// vault は、入出力がロックの状態を読む Vault の役である。
-	vault      *lockableVault
+	vault *lockableVault
+	// sessions は、サインインのセッションを持つ。signedIn は、この土台の要求を送るブラウザのセッションである。
+	sessions   *session.Manager
+	signedIn   session.Credentials
 	forwarders []*forwardingReadinessPTY
 	recorded   []string
 	// typedPassword は、次に作るセッションで打ったことにするパスワードである。
@@ -416,6 +421,14 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		Limits: func() terminal.Limits { return limits },
 	}
 	fixture := &terminalFixture{starter: starter, registry: registry, vault: newLockableVault()}
+	sessions, _, err := session.NewManager(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.sessions = sessions
+	if fixture.signedIn, _, err = sessions.JoinOrIssue("", ""); err != nil {
+		t.Fatal(err)
+	}
 
 	// ハンドラは期待するオリジンと完全一致を求めるので、待ち受けるアドレスを
 	// 先に確定させてからルートを登録する。
@@ -438,12 +451,20 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		t.Fatal(err)
 	}
 	engine := echo.New()
+	// Security の Middleware の代わりに、確かめ終えたサインインのセッションだけを要求に載せる。
+	engine.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			c.Set(SessionContextKey, fixture.signedIn.SessionID)
+			return next(c)
+		}
+	})
 	registerTerminalRoutes(engine, TerminalHandlers{
 		Registry:       registry,
 		Workspaces:     terminalworkspace.NewService(storageRoot, nil),
 		RestoreOffers:  restore,
 		Tickets:        &terminal.Tickets{},
 		WatchLock:      fixture.vault.watch,
+		WatchSession:   sessions.WatchRevocation,
 		Shell:          func() (string, error) { return "/bin/zsh", nil },
 		StartDirectory: func() string { return "/home/tester" },
 		// SSH はプロセス内で通信する。この検査は PTY の継ぎ目を見ているので、
@@ -1556,5 +1577,69 @@ func TestTheStreamRefusesATicketIssuedBeforeTheVaultWasLocked(t *testing.T) {
 	}
 	if response == nil || response.StatusCode != http.StatusConflict {
 		t.Fatalf("the refusal = %#v, want 409", response)
+	}
+}
+
+func TestRevokingTheSessionThatAskedForTheTicketCutsItsOpenStream(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	id, ticket := fixture.openShell(t)
+	connection, _ := fixture.dial(t, ticket)
+	if connection == nil {
+		t.Fatal("the stream refused a fresh ticket")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	readReplayNotice(t, connection, ctx)
+
+	fixture.sessions.Revoke(fixture.signedIn.SessionID)
+
+	if _, _, err := connection.Read(ctx); err == nil {
+		t.Fatal("the stream went on after its session was revoked")
+	} else if ctx.Err() != nil {
+		t.Fatal("the stream stayed open after its session was revoked")
+	}
+	// 切るのは入出力だけで、ターミナルのセッションは残る。
+	if _, running := fixture.registry.Lookup(id); !running {
+		t.Fatal("revoking the browser's session closed the terminal session")
+	}
+}
+
+func TestTheStreamRefusesATicketWhoseSessionWasRevoked(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	_, ticket := fixture.openShell(t)
+
+	fixture.sessions.Revoke(fixture.signedIn.SessionID)
+
+	connection, response := fixture.dial(t, ticket)
+	if connection != nil {
+		t.Fatal("a ticket of a revoked session opened the stream")
+	}
+	if response == nil || response.StatusCode != http.StatusForbidden {
+		t.Fatalf("the refusal = %#v, want 403", response)
+	}
+}
+
+// ほかのブラウザのセッションを失効させても、このブラウザの入出力は続く。
+func TestRevokingAnotherSessionLeavesTheStreamOpen(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	_, ticket := fixture.openShell(t)
+	process := fixture.starter.last()
+	connection, _ := fixture.dial(t, ticket)
+	if connection == nil {
+		t.Fatal("the stream refused a fresh ticket")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	readReplayNotice(t, connection, ctx)
+	other, _, err := fixture.sessions.JoinOrIssue("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fixture.sessions.Revoke(other.SessionID)
+
+	process.feed("still attached\r\n")
+	if _, payload, err := connection.Read(ctx); err != nil || string(payload) != "still attached\r\n" {
+		t.Fatalf("output after another session was revoked = %q, %v", payload, err)
 	}
 }

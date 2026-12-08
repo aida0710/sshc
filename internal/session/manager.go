@@ -46,6 +46,12 @@ type Session struct {
 	// registration は、このセッションで入り直したブラウザ登録の識別子。登録が
 	// 消えたら、RevokeRegistration でこのセッションも失効させる。
 	registration string
+	// browser は、ブラウザに発行したセッションであることを表す。CLI の一回の実行に貸したセッション
+	// （IssueExpiring）は false で、ほかのブラウザのサインアウト（RevokeOtherBrowsers）の対象にしない。
+	browser bool
+	// revoked は、このセッションを失効させたときに閉じる（WatchRevocation）。ブラウザのセッションは、
+	// 期限で消すときにも閉じる（expireLocked）。
+	revoked chan struct{}
 }
 
 // Expiry は、発行するセッションがいつ切れるかを決める。
@@ -230,7 +236,7 @@ func (m *Manager) RevokeRegistration(registration string) int {
 	revoked := 0
 	for key, sessionValue := range m.sessions {
 		if sessionValue.registration == registration {
-			delete(m.sessions, key)
+			m.revokeLocked(key)
 			revoked++
 		}
 	}
@@ -241,7 +247,15 @@ func (m *Manager) RevokeRegistration(registration string) int {
 func (m *Manager) issueBrowserLocked() (Credentials, error) {
 	now := m.clock()
 	m.pruneExpiredLocked(now)
-	return m.issueLocked(now, browserExpiry)
+	credentials, err := m.issueLocked(now, browserExpiry)
+	if err != nil {
+		return Credentials{}, err
+	}
+	key := sha256.Sum256([]byte(credentials.SessionID))
+	issued := m.sessions[key]
+	issued.browser = true
+	m.sessions[key] = issued
+	return credentials, nil
 }
 
 // IssueExpiring は、ブラウザ用 bootstrap を消費せず、expiry に従って切れる
@@ -260,7 +274,7 @@ func (m *Manager) IssueExpiring(expiry Expiry) (Credentials, error) {
 func (m *Manager) pruneExpiredLocked(now time.Time) {
 	for key, sessionValue := range m.sessions {
 		if sessionValue.expired(now) {
-			delete(m.sessions, key)
+			m.expireLocked(key)
 		}
 	}
 }
@@ -288,6 +302,7 @@ func (m *Manager) issueLocked(now time.Time, expiry Expiry) (Credentials, error)
 		expiresAt:   now.Add(expiry.Lifetime),
 		idleTimeout: expiry.IdleTimeout,
 		lastUsedAt:  now,
+		revoked:     make(chan struct{}),
 	}
 	return Credentials{SessionID: sessionID, CSRFToken: csrf}, nil
 }
@@ -301,7 +316,7 @@ func (m *Manager) Revoke(sessionID string) bool {
 	if _, ok := m.sessions[key]; !ok {
 		return false
 	}
-	delete(m.sessions, key)
+	m.revokeLocked(key)
 	return true
 }
 
@@ -316,7 +331,7 @@ func (m *Manager) sessionLocked(sessionID string) (Session, bool) {
 	}
 	now := m.clock()
 	if sessionValue.expired(now) {
-		delete(m.sessions, key)
+		m.expireLocked(key)
 		return Session{}, false
 	}
 	if now.Sub(sessionValue.lastUsedAt) >= lastUsedCoalesce {
