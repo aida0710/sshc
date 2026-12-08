@@ -5,6 +5,7 @@ import { defaultKeyBarLayout, type KeyBarLayout } from "../keybar/keyBarLayout";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 import { modifierDoubleTapMilliseconds, releasedModifiers, type Modifiers } from "./modifierLatch";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
+import { fakeSettingsServer } from "../testing/settingsServer";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); delete document.documentElement.dataset.keyboardOpen; });
 
@@ -227,9 +228,25 @@ describe("the key bar's arrow joystick", () => {
     const knob = dial!.querySelector<HTMLElement>(".sshc-joystick-knob")!;
     expect(knob.style.translate).toBe("-18px 4px");
     expect(knob).toHaveAttribute("data-active");
+    // いちばん倒すと外周の矢印に重なるので、送っている向きはつまみの中にも出す。
+    expect(knob.querySelector("svg")).not.toBeNull();
     letGo();
     expect(knob.style.translate).toBe("0px 0px");
     expect(knob).not.toHaveAttribute("data-dragging");
+  });
+
+  it("repeats after the delay and at the speed the preset in use saved", () => {
+    fakeSettingsServer({ presets: [{ id: "default", interface: { joystickRepeatDelayMilliseconds: 150, joystickVerticalRepeatsPerSecond: 30 } }] });
+    vi.useFakeTimers();
+    try {
+      const { onKey } = showMobileKeyBar(releasedModifiers, joystickLayout);
+      pushJoystick(0, 30);
+      act(() => { vi.advanceTimersByTime(150 + 1_000); });
+      // 押した1回、待ちのあとの1回、そのあと1秒に30回。
+      expect(onKey).toHaveBeenCalledTimes(1 + 1 + 30);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is felt as an arrow starts and as it turns, not on every repeat", () => {

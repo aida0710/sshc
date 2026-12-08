@@ -16,11 +16,18 @@ const dialGap = 12;
 // ダイヤルを画面の左右の端から離す幅。端のキーを押しても、ダイヤルが画面の外へ切れない。
 const dialEdgeMargin = 8;
 
-const dialArrows: { direction: JoystickDirection; icon: IconName; place: string }[] = [
-  { direction: "ArrowUp", icon: "arrowUp", place: "left-1/2 top-1.5 -translate-x-1/2" },
-  { direction: "ArrowDown", icon: "arrowDown", place: "bottom-1.5 left-1/2 -translate-x-1/2" },
-  { direction: "ArrowLeft", icon: "arrowLeft", place: "left-1.5 top-1/2 -translate-y-1/2" },
-  { direction: "ArrowRight", icon: "arrowRight", place: "right-1.5 top-1/2 -translate-y-1/2" },
+const dialArrowIcons: Record<JoystickDirection, IconName> = {
+  ArrowUp: "arrowUp",
+  ArrowDown: "arrowDown",
+  ArrowLeft: "arrowLeft",
+  ArrowRight: "arrowRight",
+};
+
+const dialArrows: { direction: JoystickDirection; place: string }[] = [
+  { direction: "ArrowUp", place: "left-1/2 top-1.5 -translate-x-1/2" },
+  { direction: "ArrowDown", place: "bottom-1.5 left-1/2 -translate-x-1/2" },
+  { direction: "ArrowLeft", place: "left-1.5 top-1/2 -translate-y-1/2" },
+  { direction: "ArrowRight", place: "right-1.5 top-1/2 -translate-y-1/2" },
 ];
 
 // KeyBarJoystick は、キーバーの矢印4つを1つにまとめたキーである。押したまま倒すとその向きの矢印を送り、倒し
@@ -76,11 +83,15 @@ function JoystickDial({ place, direction, knob }: {
     <div aria-hidden="true" data-joystick-dial className="sshc-joystick-dial pointer-events-none fixed z-40 size-24 rounded-full border border-line bg-toolbar shadow-float"
       style={dialPosition(place)}>
       {dialArrows.map((arrow) => (
-        <Icon key={arrow.direction} name={arrow.icon}
+        <Icon key={arrow.direction} name={dialArrowIcons[arrow.direction]}
           className={`sshc-joystick-arrow absolute size-3.5 ${arrow.place} ${direction === arrow.direction ? "text-accent" : "text-ink-faint"}`} />
       ))}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span ref={knob} data-active={direction === null ? undefined : ""} className="sshc-joystick-knob size-9 rounded-full border border-control-line bg-card shadow-float" />
+        {/* いちばん倒すと、つまみが外周の矢印に重なる。送っている向きは、つまみの中の矢印でも示す。 */}
+        <span ref={knob} data-active={direction === null ? undefined : ""}
+          className="sshc-joystick-knob flex size-9 items-center justify-center rounded-full border border-control-line bg-card text-accent-ink shadow-float">
+          {direction === null ? null : <Icon name={dialArrowIcons[direction]} className="size-4" />}
+        </span>
       </span>
     </div>
   );
