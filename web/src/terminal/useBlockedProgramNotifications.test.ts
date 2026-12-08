@@ -112,19 +112,6 @@ describe("useBlockedProgramNotifications", () => {
       expectNoNotification();
     });
 
-    it("says nothing about a muted session, and takes the notification back once the session is muted", () => {
-      const { rerender } = renderWith({ ...working, muted: true });
-      rerender({ session: { ...waiting, muted: true }, on: true });
-      expectNoNotification();
-
-      rerender({ session: working, on: true });
-      rerender({ session: waiting, on: true });
-      expect(bridge.showBlockedProgramNotification).toHaveBeenCalledOnce();
-      rerender({ session: { ...waiting, muted: true }, on: true });
-
-      expect(bridge.cancelNotification).toHaveBeenCalledExactlyOnceWith("sshc-terminal-one");
-    });
-
     it("does nothing when another part of the app notifies", () => {
       const { rerender } = renderWith(working, false);
 

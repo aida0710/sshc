@@ -1576,52 +1576,6 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
-  /api/v1/engines/{alias}/terminal/sessions/{id}/notifications:
-    put:
-      operationId: remoteEngineSetTerminalSessionNotifications
-      parameters:
-      - name: alias
-        in: path
-        required: true
-        schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetTerminalSessionNotificationsRequest'
-      responses:
-        '200':
-          description: The session list after muting or marking the session
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TerminalSessionList'
-        '400':
-          $ref: '#/components/responses/Problem'
-        '401':
-          $ref: '#/components/responses/Problem'
-        '403':
-          $ref: '#/components/responses/Problem'
-        '404':
-          $ref: '#/components/responses/Problem'
-        '409':
-          $ref: '#/components/responses/Problem'
-        '500':
-          $ref: '#/components/responses/Problem'
-        '502':
-          $ref: '#/components/responses/Problem'
-      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
   /api/v1/engines/{alias}/terminal/sessions/{id}/workspace:
     put:
       operationId: remoteEngineMoveTerminalSession
@@ -2560,34 +2514,6 @@ paths:
       responses:
         "200":
           description: The session list after pinning or unpinning the display title
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TerminalSessionList" }
-        "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
-        "404": { $ref: "#/components/responses/Problem" }
-        "409": { $ref: "#/components/responses/Problem" }
-        "500": { $ref: "#/components/responses/Problem" }
-  # セッションごとの通知の扱い。ミュートは、そのセッションの通知・音・未読の数を止め、状態の印は残す。エンジンを
-  # 起動し直しても残る。unread は、あとで戻るために手で付ける未読の印で、音も通知も出さない。画面は、そのセッションを
-  # 次に見たときに unread を false にする。送らなかった項目は変えない。
-  /api/v1/terminal/sessions/{id}/notifications:
-    put:
-      operationId: setTerminalSessionNotifications
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string, minLength: 1, maxLength: 64 }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SetTerminalSessionNotificationsRequest" }
-      responses:
-        "200":
-          description: The session list after muting or marking the session
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalSessionList" }
@@ -5978,10 +5904,6 @@ components:
         # 通知と音が従う状態。programStatus と同じ選び方を、親の記録（祖先の記録が無い記録）だけでする。サブエージェント
         # のような子の記録が待っても、画面はこれが待つまで通知しない。programStatus があるときは必ずある。
         mainProgramStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
-        # ユーザーがこのセッションをミュートしているあいだだけ true。
-        muted: { type: boolean }
-        # ユーザーが手で未読の印を付けているあいだだけ true。
-        markedUnread: { type: boolean }
         exited: { $ref: "#/components/schemas/TerminalExit" }
         # 現在開いている転送。
         forwards: { type: array, items: { $ref: "#/components/schemas/TerminalForward" } }
@@ -6524,13 +6446,6 @@ components:
         # その問いには答えない。
         fingerprint: { type: string, minLength: 1, maxLength: 128 }
         accept: { type: boolean }
-    SetTerminalSessionNotificationsRequest:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        muted: { type: boolean }
-        unread: { type: boolean }
     SetTerminalSessionTitleRequest:
       type: object
       additionalProperties: false

@@ -338,18 +338,6 @@ func TestParseTerminalInvocations(t *testing.T) {
 					t.Fatalf("rename --auto = %#v", got)
 				}
 			}},
-		{[]string{"sshc", "terminal", "mute", id}, terminalMute,
-			func(t *testing.T, got terminalInvocation) {
-				if got.TurnOff || got.JSON {
-					t.Fatalf("mute = %#v", got)
-				}
-			}},
-		{[]string{"sshc", "terminal", "unread", id, "--off", "--json"}, terminalUnread,
-			func(t *testing.T, got terminalInvocation) {
-				if !got.TurnOff || !got.JSON {
-					t.Fatalf("unread --off = %#v", got)
-				}
-			}},
 		{[]string{"sshc", "terminal", "close", id}, terminalClose, nil},
 	}
 	for _, test := range tests {

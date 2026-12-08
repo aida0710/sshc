@@ -47,9 +47,8 @@ var (
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
 // 11 は、取り次ぐ API とプリセットに次の項目を足した番号である。10 までの相手は、これらの項目のある答えと設定と
 // キーバーの並びを断る。本文の無い開き直しの要求（/terminal/restore の POST）は、11 の相手が断る。
-//   - セッションの一覧の答え: プログラムの状態の changedAt、closed、mainProgramStatus、muted、markedUnread
-//   - 閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）と、セッションの通知の扱いを
-//     変える操作（/terminal/sessions/{id}/notifications の PUT）
+//   - セッションの一覧の答え: プログラムの状態の changedAt、closed、mainProgramStatus
+//   - 閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）
 //   - セッションの名前（presentation）: program、directory、titleSource の program
 //   - 開き直しの申し出（/terminal/restore の GET）のセッションの program と、開き直す要求の本文（startPrograms）
 //   - 設定のプリセットのターミナル: undoCloseSeconds、preferGeneratedTitle、programBackground、programBackgroundHeader、

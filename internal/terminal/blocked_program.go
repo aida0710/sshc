@@ -7,7 +7,7 @@ package terminal
 // BlockedProgramChange は、セッションのプログラムがユーザーを待ち始めたか、待ち終えたことを表す。セッション
 // 全体について伝える。同じセッションの2つめの記録が blocked になっても知らせず、blocked のプログラムが
 // もう一度報告しても知らせない。見るのは親の記録だけで（mainSummary）、サブエージェントのような子の記録が
-// 待っても知らせない。ミュートしたセッションは待っていないものとして伝えるので、出ている通知も取り下がる。
+// 待っても知らせない。
 type BlockedProgramChange struct {
 	SessionID string
 	// SessionAlias は、セッションが動いている接続である。ローカルのシェルでは ""。
@@ -26,7 +26,7 @@ func (s *Session) reportBlockedProgramLocked() {
 		return
 	}
 	status := s.programStatus.mainSummary()
-	if s.exited != nil || s.muted || status == nil || status.State != ProgramStatusBlocked {
+	if s.exited != nil || status == nil || status.State != ProgramStatusBlocked {
 		status = nil
 	}
 	blocked := status != nil

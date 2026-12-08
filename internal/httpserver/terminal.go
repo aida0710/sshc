@@ -121,7 +121,6 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)
-	engine.PUT("/api/v1/terminal/sessions/:id/notifications", handlers.SetNotifications)
 	engine.DELETE("/api/v1/terminal/sessions/:id", handlers.Close)
 	engine.POST("/api/v1/terminal/sessions/:id/close", handlers.CloseWithUndo)
 	engine.POST("/api/v1/terminal/sessions/:id/undo-close", handlers.UndoClose)
@@ -240,12 +239,6 @@ func describeSession(view terminal.View) api.TerminalSession {
 	}
 	if view.MainProgramStatus != nil {
 		described.MainProgramStatus = describeProgramStatus(*view.MainProgramStatus)
-	}
-	if view.Muted {
-		described.Muted = &view.Muted
-	}
-	if view.MarkedUnread {
-		described.MarkedUnread = &view.MarkedUnread
 	}
 	if view.Alias != "" {
 		alias := view.Alias

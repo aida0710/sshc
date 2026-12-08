@@ -2,7 +2,7 @@ import type { PaneEdge } from "../splitView/layout";
 import { SplitLayoutMap } from "../splitView/SplitLayoutMap";
 import type { SplitGroup } from "../splitView/splitGroups";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
-import type { TerminalForward, TerminalSession, TerminalSessionNotificationsChange } from "../api/terminalSessions";
+import type { TerminalForward, TerminalSession } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import { draggableCursor } from "../ui/dragAndDropLook";
 import { Icon } from "../ui/icons";
@@ -10,7 +10,6 @@ import { describeForwardProblem } from "./forwardProblem";
 import { sessionDragMimeType } from "./sessionDrag";
 import { SessionDestinationLine } from "./SessionDestinationLine";
 import { SessionMarker } from "./SessionMarker";
-import { MutedSessionMark } from "./MutedSessionMark";
 import { sessionStatusText } from "./sessionStatus";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
@@ -47,8 +46,6 @@ type SessionListProps = {
   onClose: (session: TerminalSession, skipConfirmation: boolean) => void;
   onRename: (id: string, title: string) => Promise<boolean>;
   onUnpinTitle: (id: string) => Promise<boolean>;
-  // onChangeNotifications は、セッションをミュートするか、手で未読の印を付けるか外す。
-  onChangeNotifications?: (id: string, change: TerminalSessionNotificationsChange) => void;
   onDuplicate: (id: string) => void;
   // moveTargets are every workspace a session can be moved to; a row leaves out
   // the one it is already in.
@@ -92,7 +89,6 @@ export function SessionList({
   onClose,
   onRename,
   onUnpinTitle,
-  onChangeNotifications = () => undefined,
   onDuplicate,
   moveTargets,
   onMoveToWorkspace,
@@ -213,14 +209,12 @@ export function SessionList({
                   status,
                   ...(programProgress === null ? [] : [programProgressText(t, programProgress)]),
                   ...(unread ? [t("terminal.unreadNotification")] : []),
-                  ...(session.muted === true ? [t("terminal.muted")] : []),
                 ].join(" · ")}
               </span>
             );
             const details = (
               <>
-                {/* 手で付けた未読の印は、届いた通知の文を出さない。印を付けた理由は、その通知とは限らないためである。 */}
-                {unread && session.markedUnread !== true && session.lastNotification !== undefined ? (
+                {unread && session.lastNotification !== undefined ? (
                   <span title={tooltips ? notificationText(t, session.lastNotification) : undefined} className="block truncate text-xs leading-4 text-notice-ink">
                     {notificationText(t, session.lastNotification)}
                   </span>
@@ -333,7 +327,6 @@ export function SessionList({
                               <SplitLayoutMap root={splitGroup.view.root} highlight={session.id} className="h-[11px] w-4" />
                             </span>
                           )}
-                          <MutedSessionMark muted={session.muted === true} />
                         </span>
                         <SessionDestinationLine session={session} programStatus={programStatus} tooltip={tooltips} />
                         {details}
@@ -380,7 +373,6 @@ export function SessionList({
                     canMoveDown={index < sessions.length - 1}
                     onRename={() => startRename(session)}
                     onUnpinTitle={() => void onUnpinTitle(session.id)}
-                    onChangeNotifications={(change) => onChangeNotifications(session.id, change)}
                     onDuplicate={() => onDuplicate(session.id)}
                     onMoveUp={() => move(session.id, -1)}
                     onMoveDown={() => move(session.id, 1)}

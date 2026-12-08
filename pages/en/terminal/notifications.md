@@ -90,17 +90,6 @@ printf '\e]9;Task complete\a'
 printf '\e]777;notify;Build finished;main.go compiled\a'
 ```
 
-## Mute and mark as unread
-
-Right-click a session's row, or press its **…** button, to choose:
-
-| Action | Effect |
-|---|---|
-| **Mute** | Stops the session's notifications, sounds and unread count. Its status mark (working, needs permission and so on) stays. The row shows a mark after the name. A session stays muted after the sshc engine restarts. |
-| **Mark as unread** | Puts an unread mark on the session to come back to later. It plays no sound and sends no notification, and goes away the next time you open the session. |
-
-The sshc engine keeps both, so other browsers see the same. Scripts and agents can change them with `sshc terminal mute` and `sshc terminal unread` ([CLI](/en/reference/cli#terminal-control)).
-
 ## Long commands finishing
 
 When the shell reports where a command starts and ends through OSC 133 (shell integration), the sshc engine times it. When a command that ran for 30 seconds or more finishes, sshc tells you by the same rules as a program's notification: an unread mark, a browser notification and the sound. The text reads “A command finished after 95 seconds.”, or “A command failed with exit code 2 after 95 seconds.” when the shell reports a nonzero exit code. Because the engine does the timing, commands in a session in another workspace, or outside the split view, are reported too.
@@ -162,7 +151,7 @@ The Group by status button beside the session list's heading switches the list f
 
 - The list spans workspaces and the remote sessions you are connected to. Choosing a row of another remote session switches to that remote session and opens it.
 - Each row shows how long ago its state changed and the program's latest words. The words of a waiting or failed program sit in a box.
-- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed. Muted sessions do not count.
+- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed.
 
 ## Claude Code status
 

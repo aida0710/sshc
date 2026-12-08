@@ -145,19 +145,6 @@ func TestAgentSessionsAreNotOpenedAgain(t *testing.T) {
 	}
 }
 
-func TestAMutedSessionIsRecordedMuted(t *testing.T) {
-	workspace := newWorkspace(t)
-	recorded := terminalrestore.FromReopenings([]terminal.Reopening{
-		{Kind: terminal.KindSSH, Alias: "edge", Workspace: terminalworkspace.DefaultID, Muted: true},
-	})
-	if err := newService(t, workspace).Save(recorded); err != nil {
-		t.Fatal(err)
-	}
-	if offer := newService(t, workspace).Offer(); len(offer) != 1 || !offer[0].Muted {
-		t.Fatalf("offer = %+v, want the session muted", offer)
-	}
-}
-
 func TestAnOfferedSessionOpenedAgainByHandIsRecordedOnce(t *testing.T) {
 	workspace := newWorkspace(t)
 	second := edge

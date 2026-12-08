@@ -1799,27 +1799,6 @@ select:not([multiple]):not([size]) {
   scale: 1 1;
   transition: opacity var(--transition-duration-fade) var(--ease-enter), scale var(--transition-duration-move) var(--ease-move);
 }
-/* セッションの行の、ミュートの印（terminal/MutedSessionMark.tsx）。ミュートを切り替えた行に、効いたことを伝える。
-   出るときは不透明度を0.15秒、大きさを止まり際をゆっくりにして0.32秒で変え、消えるほうは0.2秒と短くする。名前は
-   動かさず、印だけが名前の後ろで縮んで消える。 */
-.sshc-muted-mark {
-  animation: sshc-muted-mark-grow var(--transition-duration-move) var(--ease-move),
-    sshc-muted-mark-fade var(--transition-duration-fade) var(--ease-enter);
-  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
-}
-.sshc-muted-mark[data-settled] {
-  animation: none;
-}
-[data-presence="exiting"] > .sshc-muted-mark {
-  opacity: 0;
-  scale: 0.6;
-}
-@keyframes sshc-muted-mark-grow {
-  from { scale: 0.6; }
-}
-@keyframes sshc-muted-mark-fade {
-  from { opacity: 0; }
-}
 /* 開き直しの確認の、起動し直すプログラムのバッジ（terminal/TerminalRestoreDialog.tsx）。チェックボックスを切り替えると、
    色だけを短く（0.15秒）変えて、起動し直すセッションがどれかを伝える。形と位置は動かさない。 */
 .sshc-restore-program {

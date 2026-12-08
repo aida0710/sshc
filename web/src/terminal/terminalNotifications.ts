@@ -35,10 +35,10 @@ export function nextTerminalNotification(
 // blockedProgramNotification is what a notification says about a program waiting
 // for the person (OSC 7501), or null when the session's program does not wait.
 // サブエージェントのような子の記録だけが待っているときは知らせない。親の記録（mainProgramStatus）が待つまで、
-// 一覧の行の印だけが伝える。ミュートしたセッションも知らせない。
+// 一覧の行の印だけが伝える。
 export function blockedProgramNotification(t: Translate, session: TerminalSession): TerminalNotification | null {
   const status = session.mainProgramStatus;
-  if (session.muted === true || status?.state !== "blocked") return null;
+  if (status?.state !== "blocked") return null;
   return { title: notificationSubject(session), body: programStatusText(t, { ...status, state: "blocked" }) };
 }
 

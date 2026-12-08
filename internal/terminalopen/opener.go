@@ -127,9 +127,6 @@ func (o Opener) Reopen(ctx context.Context, saved terminalrestore.Session, optio
 	if saved.PinnedTitle != "" {
 		_ = session.Rename(saved.PinnedTitle)
 	}
-	if saved.Muted {
-		session.SetMuted(true)
-	}
 	return session, nil
 }
 

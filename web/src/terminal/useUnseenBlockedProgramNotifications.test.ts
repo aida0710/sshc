@@ -68,9 +68,8 @@ describe("useUnseenBlockedProgramNotifications", () => {
     expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
   });
 
-  it("stays quiet about a muted session and a subagent that waits", () => {
-    renderWith({ ...waiting, muted: true }, nothingSeen);
-    renderWith({ ...waiting, id: "two", mainProgramStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } }, nothingSeen);
+  it("stays quiet about a subagent that waits", () => {
+    renderWith({ ...waiting, mainProgramStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } }, nothingSeen);
     setPageHidden(true);
     expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
   });

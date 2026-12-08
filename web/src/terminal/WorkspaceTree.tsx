@@ -417,7 +417,6 @@ export function WorkspaceTree({
                         onClose={requestClose}
                         onRename={terminalSessions.rename}
                         onUnpinTitle={(id) => terminalSessions.unpinTitle?.(id) ?? Promise.resolve(false)}
-                        onChangeNotifications={(id, change) => void terminalSessions.changeNotifications?.(id, change)}
                         onDuplicate={onDuplicate}
                         moveTargets={moveTargets}
                         onMoveToWorkspace={(id, target) => moveSession(id, { workspaceId: target, beforeId: null })}

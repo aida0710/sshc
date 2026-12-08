@@ -1959,12 +1959,6 @@ type SFTPTextFile struct {
 	Revision string    `json:"revision"`
 }
 
-// SetTerminalSessionNotificationsRequest defines model for SetTerminalSessionNotificationsRequest.
-type SetTerminalSessionNotificationsRequest struct {
-	Muted  *bool `json:"muted,omitempty"`
-	Unread *bool `json:"unread,omitempty"`
-}
-
 // SetTerminalSessionTitleRequest defines model for SetTerminalSessionTitleRequest.
 type SetTerminalSessionTitleRequest struct {
 	Title *string `json:"title"`
@@ -2584,8 +2578,6 @@ type TerminalSession struct {
 	Kind                 TerminalSessionKind         `json:"kind"`
 	LastNotification     *TerminalNotification       `json:"lastNotification,omitempty"`
 	MainProgramStatus    *TerminalProgramStatus      `json:"mainProgramStatus,omitempty"`
-	MarkedUnread         *bool                       `json:"markedUnread,omitempty"`
-	Muted                *bool                       `json:"muted,omitempty"`
 	NotificationVersion  *int                        `json:"notificationVersion,omitempty"`
 	PasswordSaveQuestion *bool                       `json:"passwordSaveQuestion,omitempty"`
 	Presentation         *TerminalPresentation       `json:"presentation,omitempty"`
