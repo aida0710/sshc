@@ -2,6 +2,7 @@ import {
   expect,
   masterPassword,
   openApplication,
+  openLocalShell,
   openSection,
   openSettingsPage,
   sessionStatus,
@@ -331,4 +332,36 @@ test("lists saved one-time passwords with their current codes in both languages"
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/otp-desktop-ja.png` });
   }
+});
+
+test("changing the master password signs the other browser out and keeps this one signed in", async ({ page, installation, browser }) => {
+  const nextMasterPassword = "a replacement end to end password";
+  await openApplication(page, installation);
+  const second = await browser.newContext();
+  try {
+    const other = await second.newPage();
+    await other.goto(await installation.anotherEntryURL());
+    await expect(sessionStatus(other)).toContainText("Local session active");
+    await openLocalShell(other);
+    await expect(other.getByRole("region", { name: /^Terminal for / })).toBeVisible();
+
+    await openSettingsPage(page, "Vault");
+    const master = page.getByRole("region", { name: "Master password" });
+    await master.getByLabel("Current master password", { exact: true }).fill(masterPassword);
+    await master.getByLabel("New master password", { exact: true }).fill(nextMasterPassword);
+    await master.getByLabel("Confirm new master password", { exact: true }).fill(nextMasterPassword);
+    await master.getByRole("button", { name: "Change the master password" }).click();
+    await expect(master.getByRole("status")).toBeVisible();
+
+    await expect(other.getByRole("heading", { name: "Session ended" })).toBeVisible({ timeout: 20_000 });
+    await expect(other.getByRole("region", { name: /^Terminal for / })).toHaveCount(0);
+    await other.reload();
+    await expect(other.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
+
+  // 変更したブラウザは、サインインしたまま残る。
+  await page.reload();
+  await expect(sessionStatus(page)).toContainText("Local session active");
 });

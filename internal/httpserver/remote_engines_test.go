@@ -16,6 +16,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/browserauth"
 	"sshc/internal/remoteengine"
 	"sshc/internal/session"
 	"sshc/internal/terminal"
@@ -599,6 +600,54 @@ func TestLockingTheVaultCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
 		}
 	}) {
 		t.Fatal("the forwarded stream stayed open after the vault was locked")
+	}
+	<-served
+}
+
+func TestSigningOutCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
+	sessions, _, err := session.NewManager(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, _, err := sessions.JoinOrIssue("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := &holdingEngineDirectory{
+		fakeEngineDirectory: &fakeEngineDirectory{engines: []string{"r100"}},
+		opened:              make(chan struct{}), closed: make(chan struct{}),
+	}
+	engine := echo.New()
+	engine.Use((Security{
+		ExpectedHost: "127.0.0.1:54447", ExpectedOrigin: "http://127.0.0.1:54447",
+		Sessions: sessions, WatchLock: neverLocked,
+	}).Middleware)
+	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
+	request := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=x", nil)
+	request.Host = "127.0.0.1:54447"
+	request.Header.Set("Origin", "http://127.0.0.1:54447")
+	request.AddCookie(&http.Cookie{Name: SessionCookie, Value: credentials.SessionID})
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		engine.ServeHTTP(httptest.NewRecorder(), request)
+	}()
+	<-directory.opened
+
+	entrance := browserauth.Entrance{Sessions: sessions}
+	if err := entrance.SignOut(credentials.SessionID, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if !testwait.Reached(func() bool {
+		select {
+		case <-directory.closed:
+			return true
+		default:
+			return false
+		}
+	}) {
+		t.Fatal("the forwarded stream stayed open after the browser signed out")
 	}
 	<-served
 }

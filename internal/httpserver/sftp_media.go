@@ -22,11 +22,6 @@ type sftpMediaTicketResponse struct {
 	Ticket string `json:"ticket"`
 }
 
-func sessionOf(c *echo.Context) string {
-	session, _ := c.Get(SessionContextKey).(string)
-	return session
-}
-
 // IssueMediaTicket lets the preview's player read one audio or video file.
 // Only names that play are accepted, so a ticket never serves anything else.
 func (h SFTPHandlers) IssueMediaTicket(c *echo.Context) error {

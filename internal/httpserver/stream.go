@@ -105,6 +105,9 @@ const (
 // 403 を返す。101 を返してから閉じると、拒否の理由がブラウザ側で
 // 「接続できたのに切れた」と区別できなくなる。
 //
+// チケットを求めたサインインのセッションが失効していれば、チケットがあっても 403 で断る。接続したあとに
+// 失効させたら（サインアウト、マスターパスワードの変更など）、入出力を切る。
+//
 // Vault がロックされているあいだは、チケットがあっても 409 で断る。ロックの直前に発行した
 // チケットが、ロックのあとに使えてはならない。接続したあとにロックされたら、入出力を切る。
 // セッションは切らないので、ロックを解除すれば新しいチケットで同じセッションへ接続し直せる。
@@ -134,6 +137,11 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	if !ok {
 		return c.NoContent(http.StatusForbidden)
 	}
+	whileSignedIn, releaseSession, signedIn := h.WatchSession.untilRevoked(whileUnlocked, claim.Requester)
+	if !signedIn {
+		return c.NoContent(http.StatusForbidden)
+	}
+	defer releaseSession()
 	session, ok := h.Registry.Lookup(claim.SessionID)
 	if !ok {
 		return c.NoContent(http.StatusForbidden)
@@ -150,7 +158,7 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	// クライアントから届くのは打鍵と小さい制御フレームだけである。
 	connection.SetReadLimit(maxKeystrokeFrame)
 
-	h.pump(whileUnlocked, connection, session, claim.Cursor)
+	h.pump(whileSignedIn, connection, session, claim.Cursor)
 	return nil
 }
 

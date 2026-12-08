@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "./client";
-import { vaultApi } from "./vault";
+import { engineApiBase } from "./remoteEngines";
+import { createVaultApi, vaultApi } from "./vault";
+import { localStorageKeys } from "../ui/browserStorageKeys";
 import { sentJson } from "../testing/requests";
 import { vaultStatus } from "../testing/vaultStatus";
 
@@ -111,5 +113,40 @@ describe("vaultApi.passwordVault", () => {
     await expect(vaultApi.passwordVault()).rejects.toThrow(
       "invalid_response",
     );
+  });
+});
+
+describe("マスターパスワードの変更", () => {
+  const browserToken = "b".repeat(43);
+
+  beforeEach(() => {
+    window.localStorage.setItem(localStorageKeys.browserRegistration, browserToken);
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  function sentHeaders(fetcher: ReturnType<typeof vi.fn>): Headers {
+    const [, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    return new Headers(init.headers);
+  }
+
+  it("クライアントのsshcエンジンには、このブラウザの登録トークンを添える", async () => {
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse({ vault: vaultStatus() }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await vaultApi.changeMasterPassword("current password", "next password");
+
+    expect(sentHeaders(fetcher).get("X-SSHC-Browser")).toBe(browserToken);
+  });
+
+  it("リモートのsshcエンジンには、このブラウザの登録トークンを送らない", async () => {
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse({ vault: vaultStatus() }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await createVaultApi(engineApiBase("r100")).changeMasterPassword("current password", "next password");
+
+    expect(sentHeaders(fetcher).has("X-SSHC-Browser")).toBe(false);
   });
 });

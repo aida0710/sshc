@@ -20,7 +20,7 @@ func newTickets() (*terminal.Tickets, *testClock) {
 func TestATicketIsSpentByItsFirstUse(t *testing.T) {
 	tickets, _ := newTickets()
 
-	token, err := tickets.Issue("session-a", 42)
+	token, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-a", Cursor: 42})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,11 +40,11 @@ func TestATicketIsSpentByItsFirstUse(t *testing.T) {
 func TestATicketOnlyEverYieldsTheSessionItWasBoundTo(t *testing.T) {
 	tickets, _ := newTickets()
 
-	first, err := tickets.Issue("session-a", 10)
+	first, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-a", Cursor: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := tickets.Issue("session-b", 20)
+	second, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-b", Cursor: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +63,12 @@ func TestATicketOnlyEverYieldsTheSessionItWasBoundTo(t *testing.T) {
 func TestATicketExpires(t *testing.T) {
 	tickets, clock := newTickets()
 
-	token, err := tickets.Issue("session-a", 0)
+	token, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-a", Cursor: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
 	clock.advance(terminal.TicketTTL - time.Millisecond)
-	fresh, err := tickets.Issue("session-b", 0)
+	fresh, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-b", Cursor: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestATicketExpires(t *testing.T) {
 
 func TestAnUnknownOrEmptyTicketIsRefused(t *testing.T) {
 	tickets, _ := newTickets()
-	if _, err := tickets.Issue("session-a", 0); err != nil {
+	if _, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-a", Cursor: 0}); err != nil {
 		t.Fatal(err)
 	}
 	for _, presented := range []string{"", "not-a-ticket", "0000000000000000000000000000000000000000000"} {
@@ -97,11 +97,11 @@ func TestAnUnknownOrEmptyTicketIsRefused(t *testing.T) {
 func TestForgetDropsEveryTicketForOneSession(t *testing.T) {
 	tickets, _ := newTickets()
 
-	doomed, err := tickets.Issue("session-a", 0)
+	doomed, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-a", Cursor: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	kept, err := tickets.Issue("session-b", 0)
+	kept, err := tickets.Issue(terminal.TicketClaim{SessionID: "session-b", Cursor: 0})
 	if err != nil {
 		t.Fatal(err)
 	}

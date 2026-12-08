@@ -79,6 +79,8 @@ const knownHosts =
 export type Installation = {
   home: string;
   url: string;
+  // anotherEntryURL は、もう1つの一度きりの URL を返す。自分のセッションでサインインする2つ目のブラウザに使う。
+  anotherEntryURL(): Promise<string>;
   read(relative: string): Promise<string>;
   write(relative: string, contents: string): Promise<void>;
 };
@@ -137,6 +139,29 @@ function handoffPath(home: string): string {
 // handoffPollMs is how often the start waits for the handoff to appear.
 const handoffPollMs = 50;
 
+// askForEntryURL は、home の sshcエンジンに、ブラウザがサインインする一度きりの URL を求める。sshcエンジンが
+// まだ起動の途中で URL を返さなかったときは null を返す。
+function askForEntryURL(home: string): Promise<string | null> {
+  return new Promise((answer) => {
+    // --no-browser を付けないと、sshc は出した URL を既定のブラウザでも開く。URL は一度しか使えないので、
+    // 既定のブラウザが先に開くと、テストのページは bootstrap_rejected で断られる。テストを走らせた人の
+    // ブラウザにも、テストの数だけタブが開く。
+    const asking = spawn(binaryPath, ["open", "--no-browser"], {
+      env: isolatedEnvironment(home),
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    let printed = "";
+    asking.stdout?.on("data", (chunk: Buffer) => {
+      printed += chunk.toString("utf8");
+    });
+    asking.on("exit", (code) => {
+      const url = printed.trim();
+      answer(code === 0 && url.startsWith("http://") ? url : null);
+    });
+    asking.on("error", () => answer(null));
+  });
+}
+
 function startBinary(
   home: string,
 ): Promise<{ child: ChildProcess; url: string }> {
@@ -166,26 +191,10 @@ function startBinary(
         rejectPromise(new Error("sshc printed no URL within 15s"));
         return;
       }
-      // --no-browser を付けないと、sshc は出した URL を既定のブラウザでも開く。URL は一度しか使えないので、
-      // 既定のブラウザが先に開くと、テストのページは bootstrap_rejected で断られる。テストを走らせた人の
-      // ブラウザにも、テストの数だけタブが開く。
-      const asking = spawn(binaryPath, ["open", "--no-browser"], {
-        env: isolatedEnvironment(home),
-        stdio: ["ignore", "pipe", "ignore"],
+      void askForEntryURL(home).then((url) => {
+        if (url === null) setTimeout(ask, engineStartPollMs);
+        else resolvePromise({ child, url });
       });
-      let printed = "";
-      asking.stdout?.on("data", (chunk: Buffer) => {
-        printed += chunk.toString("utf8");
-      });
-      asking.on("exit", (code) => {
-        const url = printed.trim();
-        if (code === 0 && url.startsWith("http://")) {
-          resolvePromise({ child, url });
-          return;
-        }
-        setTimeout(ask, engineStartPollMs);
-      });
-      asking.on("error", () => setTimeout(ask, engineStartPollMs));
     };
     // sshc open starts an engine of its own when it finds none, and takes the engine lock for a moment to look. Run
     // before the engine started here held the lock, it made that engine find the lock taken and exit ("holds the lock
@@ -236,6 +245,11 @@ export const test = base.extend<{ installation: Installation }>({
     const installation: Installation = {
       home,
       url,
+      async anotherEntryURL() {
+        const another = await askForEntryURL(home);
+        if (another === null) throw new Error("the running engine gave no URL for another browser");
+        return another;
+      },
       async read(relative) {
         return readFile(join(home, ".ssh", relative), "utf8");
       },

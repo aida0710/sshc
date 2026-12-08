@@ -9320,7 +9320,9 @@ export interface operations {
     changeMasterPassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-SSHC-Browser"?: string;
+            };
             path?: never;
             cookie?: never;
         };

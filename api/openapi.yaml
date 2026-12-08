@@ -3010,7 +3010,14 @@ paths:
         "502": { $ref: "#/components/responses/Problem" }
   /api/v1/passwords/change:
     post:
+      # 変更を求めたブラウザのほかは、セッションを失効させ、登録も消す。登録 token を添えると、
+      # このブラウザの登録は残り、engine の再起動後も黙って入り直せる。
       operationId: changeMasterPassword
+      parameters:
+        - name: X-SSHC-Browser
+          in: header
+          required: false
+          schema: { type: string, minLength: 43, maxLength: 43 }
       requestBody:
         required: true
         content:

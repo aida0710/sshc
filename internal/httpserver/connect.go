@@ -8,6 +8,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"sshc/internal/browserauth"
 	"sshc/internal/handoff"
 	"sshc/internal/secret"
 	"sshc/internal/session"
@@ -56,6 +57,8 @@ type CLIHandlers struct {
 	// これは session manager を持たないビルドの状態である。
 	Bootstrap *session.Manager
 	BaseURL   string
+	// BrowserAuth は、ブラウザの登録を持つ。マスターパスワードを変えたときに、登録を消すために使う。
+	BrowserAuth *browserauth.Store
 	// LiveTerminalCount は、終了していないターミナルの本数を返す。nil なら 0。
 	LiveTerminalCount func() int
 	// Owner、Version、ProtocolVersion は handoff を読んだ CLI が、応答元を

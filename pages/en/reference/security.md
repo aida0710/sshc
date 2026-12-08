@@ -42,6 +42,7 @@ With password protection, that key is derived from the master password.
 - Passwords are not accepted through command-line arguments or environment variables.
 - Automatic locking defaults to 12 hours and can be configured in Settings.
 - The vault is locked automatically even when no page is open.
+- Changing the master password signs out every browser except the one that changed it. A browser that was signed in before the change cannot use the vault after it.
 - Locking the vault cuts the input and output of every open terminal, including the ones open in another browser or tab. The terminal sessions and their SSH connections keep running, and after you unlock the vault the same sessions continue where they were.
 
 The sync record (`sshc/sync-state.json`) stores the last synchronized vault and snippet contents only as hashes keyed with the vault key, so it cannot be used to check guesses about those contents. After an update from an earlier release, sshc rewrites the record into this form the first time the vault is unlocked (at engine start for a vault without a password).

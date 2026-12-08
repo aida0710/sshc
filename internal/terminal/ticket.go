@@ -26,17 +26,19 @@ type Tickets struct {
 }
 
 type ticket struct {
-	session string
-	cursor  uint64
+	claim   TicketClaim
 	expires time.Time
 }
 
-// TicketClaim は、引き換えたチケット1枚に結び付いた、ターミナルのストリームの位置である。Cursor は、
-// WebSocket の URL ではなく、1度しか使えないシークレットの中に持つ。そのため、チケットを発行したあとに、どのバイトを
-// 流し直すかを呼び出し側が変えることはできない。
+// TicketClaim は、チケット1枚に結び付けるものである。発行したあとは変えられない。
 type TicketClaim struct {
+	// SessionID は、接続するターミナルのセッション。
 	SessionID string
-	Cursor    uint64
+	// Cursor は、出力を流し直し始める位置。WebSocket の URL ではなく、1度しか使えないシークレットの中に
+	// 持つ。そのため、チケットを発行したあとに、どのバイトを流し直すかを呼び出し側が変えることはできない。
+	Cursor uint64
+	// Requester は、チケットを求めたサインインのセッション。入出力は、このセッションが失効したら切る。
+	Requester string
 }
 
 func (t *Tickets) now() time.Time {
@@ -60,8 +62,8 @@ func (t *Tickets) random() io.Reader {
 	return t.Random
 }
 
-// Issue は、ひとつのセッションと再生開始位置に束縛された使い捨てのチケットを作る。
-func (t *Tickets) Issue(sessionID string, cursor uint64) (string, error) {
+// Issue は、claim に束縛された使い捨てのチケットを作る。
+func (t *Tickets) Issue(claim TicketClaim) (string, error) {
 	token, err := randomid.Token(t.random())
 	if err != nil {
 		return "", err
@@ -73,12 +75,11 @@ func (t *Tickets) Issue(sessionID string, cursor uint64) (string, error) {
 		t.issued = map[string]ticket{}
 	}
 	t.sweep()
-	t.issued[token] = ticket{session: sessionID, cursor: cursor, expires: t.now().Add(t.ttl())}
+	t.issued[token] = ticket{claim: claim, expires: t.now().Add(t.ttl())}
 	return token, nil
 }
 
-// Redeem は、そのチケットが束縛しているセッションと再生開始位置を返し、
-// チケットを使い切る。
+// Redeem は、そのチケットに結び付けたものを返し、チケットを使い切る。
 func (t *Tickets) Redeem(token string) (TicketClaim, bool) {
 	if token == "" {
 		return TicketClaim{}, false
@@ -90,7 +91,7 @@ func (t *Tickets) Redeem(token string) (TicketClaim, bool) {
 		if len(candidate) == len(token) &&
 			subtle.ConstantTimeCompare([]byte(candidate), []byte(token)) == 1 {
 			delete(t.issued, candidate)
-			return TicketClaim{SessionID: entry.session, Cursor: entry.cursor}, true
+			return entry.claim, true
 		}
 	}
 	return TicketClaim{}, false
@@ -101,7 +102,7 @@ func (t *Tickets) Forget(sessionID string) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 	for token, entry := range t.issued {
-		if entry.session == sessionID {
+		if entry.claim.SessionID == sessionID {
 			delete(t.issued, token)
 		}
 	}
