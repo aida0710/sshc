@@ -31,6 +31,11 @@ func keyBarConstants() string {
 	fmt.Fprintf(&out, "export const maxKeyBarKeys = %d;\n", validate.MaxKeyBarKeys)
 	fmt.Fprintf(&out, "export const maxKeyBarMoreKeys = %d;\n", validate.MaxKeyBarMoreKeys)
 	fmt.Fprintf(&out, "export const maxKeyBarLabelLength = %d;\n", validate.MaxKeyBarLabelLength)
-	fmt.Fprintf(&out, "export const maxKeyBarTextLength = %d;\n", validate.MaxKeyBarTextLength)
+	fmt.Fprintf(&out, "export const maxKeyBarTextLength = %d;\n\n", validate.MaxKeyBarTextLength)
+	out.WriteString("// ジョイスティックを倒し続けたときの繰り返しの範囲。\n")
+	fmt.Fprintf(&out, "export const minJoystickRepeatDelayMilliseconds = %d;\n", validate.MinJoystickRepeatDelayMilliseconds)
+	fmt.Fprintf(&out, "export const maxJoystickRepeatDelayMilliseconds = %d;\n", validate.MaxJoystickRepeatDelayMilliseconds)
+	fmt.Fprintf(&out, "export const minJoystickRepeatsPerSecond = %d;\n", validate.MinJoystickRepeatsPerSecond)
+	fmt.Fprintf(&out, "export const maxJoystickRepeatsPerSecond = %d;\n", validate.MaxJoystickRepeatsPerSecond)
 	return out.String()
 }

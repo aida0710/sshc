@@ -17,10 +17,12 @@ const working: TerminalSession = {
   startedAt: "2026-11-04T01:00:00Z", state: "connected", problem: "",
   presentation: { displayTitle: "Claude Code", titleSource: "terminal", titlePinned: false },
   programStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+  mainProgramStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" },
 };
-const waiting: TerminalSession = {
-  ...working, programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2, changedAt: "2026-12-08T09:00:00Z" },
-};
+const waitingStatus = { state: "blocked", kind: "permission", message: "approve Bash", version: 2, changedAt: "2026-12-08T09:00:00Z" } as const;
+const waiting: TerminalSession = { ...working, programStatus: waitingStatus, mainProgramStatus: waitingStatus };
+// サブエージェント（子の記録）だけが待っている。行の印は待ちを出すが、親は作業を続けている。
+const subagentWaiting: TerminalSession = { ...working, programStatus: { ...waitingStatus, version: 3 } };
 
 function renderWith(initial: TerminalSession, enabled = true, onOpenSession: (id: string) => void = vi.fn()) {
   return renderHook(
@@ -72,7 +74,8 @@ describe("useBlockedProgramNotifications", () => {
     it("says nothing new while the program goes on waiting", () => {
       const { rerender } = renderWith(working);
       rerender({ session: waiting, on: true });
-      rerender({ session: { ...waiting, programStatus: { state: "blocked", message: "other words", version: 3, changedAt: "2026-12-08T09:00:00Z" } }, on: true });
+      const reworded = { state: "blocked", message: "other words", version: 3, changedAt: "2026-12-08T09:00:00Z" } as const;
+      rerender({ session: { ...waiting, programStatus: reworded, mainProgramStatus: reworded }, on: true });
 
       expect(bridge.showBlockedProgramNotification).toHaveBeenCalledOnce();
     });
@@ -99,6 +102,27 @@ describe("useBlockedProgramNotifications", () => {
       rerender({ session: waiting, on: true });
 
       expectNoNotification();
+    });
+
+    it("says nothing while only a subagent waits", () => {
+      const { rerender } = renderWith(working);
+
+      rerender({ session: subagentWaiting, on: true });
+
+      expectNoNotification();
+    });
+
+    it("says nothing about a muted session, and takes the notification back once the session is muted", () => {
+      const { rerender } = renderWith({ ...working, muted: true });
+      rerender({ session: { ...waiting, muted: true }, on: true });
+      expectNoNotification();
+
+      rerender({ session: working, on: true });
+      rerender({ session: waiting, on: true });
+      expect(bridge.showBlockedProgramNotification).toHaveBeenCalledOnce();
+      rerender({ session: { ...waiting, muted: true }, on: true });
+
+      expect(bridge.cancelNotification).toHaveBeenCalledExactlyOnceWith("sshc-terminal-one");
     });
 
     it("does nothing when another part of the app notifies", () => {
@@ -132,6 +156,22 @@ describe("useBlockedProgramNotifications", () => {
       expect(shown[0]?.options.body).toContain("approve Bash");
       shown[0]?.onclick?.();
       expect(open).toHaveBeenCalledExactlyOnceWith("one");
+    });
+
+    // 「完了」は一覧の行の印だけが伝える。Esc で止めたとき（idle に戻る）、ターンの合間、サブエージェントだけが
+    // 終わったときも、音も通知も出さない。
+    it("neither sounds nor notifies when the program finishes, is stopped with Esc, or only a subagent finishes", () => {
+      const { shown } = installFakeBrowserNotification();
+      const { rerender } = renderWith(working);
+
+      const done = { state: "done", message: "Docs built", version: 3, changedAt: "2026-12-08T09:00:00Z" } as const;
+      rerender({ session: { ...working, programStatus: done, mainProgramStatus: done }, on: true });
+      rerender({ session: { ...working, programStatus: { state: "idle", version: 4, changedAt: "2026-12-08T09:00:00Z" }, mainProgramStatus: { state: "idle", version: 4, changedAt: "2026-12-08T09:00:00Z" } }, on: true });
+      rerender({ session: { ...working, programStatus: { state: "working", version: 6, changedAt: "2026-12-08T09:00:00Z" }, mainProgramStatus: { state: "working", version: 6, changedAt: "2026-12-08T09:00:00Z" } }, on: true });
+      rerender({ session: { ...working, programStatus: { state: "done", version: 7, changedAt: "2026-12-08T09:00:00Z" }, mainProgramStatus: { state: "working", version: 6, changedAt: "2026-12-08T09:00:00Z" } }, on: true });
+
+      expect(shown).toHaveLength(0);
+      expect(playNotificationSound).not.toHaveBeenCalled();
     });
 
     it("takes the browser notification back once the program stops waiting", () => {

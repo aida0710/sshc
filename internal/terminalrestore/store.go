@@ -42,10 +42,11 @@ func (s store) load() ([]Session, error) {
 	if stored.SchemaVersion != SchemaVersion || len(stored.Sessions) > MaxSessions {
 		return nil, ErrInvalidDocument
 	}
-	for _, session := range stored.Sessions {
+	for index, session := range stored.Sessions {
 		if !session.valid() {
 			return nil, ErrInvalidDocument
 		}
+		stored.Sessions[index] = session.withUsableLaunch()
 	}
 	return stored.Sessions, nil
 }

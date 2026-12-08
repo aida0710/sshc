@@ -153,3 +153,28 @@ func TestAReconnectLeavesTheWaitUntilTheNewProcessReports(t *testing.T) {
 		t.Fatalf("changes = %+v, want one that says nothing waits", changes)
 	}
 }
+
+func TestASubagentWaitingIsNotHeardWhileItsParentWorks(t *testing.T) {
+	session, process, log := openWatchedShell(t)
+
+	process.feed("\x1b]7501;state=working:app=claude-code\x1b\\\x1b]7501;state=blocked:kind=permission:id=agent-1\x1b\\")
+	// 行の印は子の待ちも出すが、通知が従う親の記録は作業中のままである。
+	testwait.Until(t, func() bool { return programStatusOf(session) == terminal.ProgramStatusBlocked })
+	if main := session.View().MainProgramStatus; main == nil || main.State != terminal.ProgramStatusWorking {
+		t.Fatalf("main status = %+v, want the parent's working", main)
+	}
+	process.feed("\x1b]7501;state=blocked:kind=question:app=claude-code\x1b\\")
+	changes := log.waitForCount(t, 1)
+	if len(changes) != 1 || changes[0].Status == nil || changes[0].Status.Kind != terminal.ProgramStatusQuestion {
+		t.Fatalf("changes = %+v, want only the parent's question", changes)
+	}
+}
+
+func TestRecordsWithoutAParentAreEachHeard(t *testing.T) {
+	_, process, log := openWatchedShell(t)
+
+	process.feed("\x1b]7501;state=working:id=build\x1b\\\x1b]7501;state=blocked:kind=permission:id=deploy\x1b\\")
+	if changes := log.waitForCount(t, 1); changes[0].Status == nil {
+		t.Fatalf("changes = %+v, want deploy's wait heard", changes)
+	}
+}

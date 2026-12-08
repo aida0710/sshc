@@ -48,8 +48,13 @@ type Spec struct {
 	// ResumeProgram は、前のエンジンでこのセッションに動いていた、続きから始められるプログラムの
 	// OSC 7501 の名前である。無ければ空。
 	ResumeProgram string
+	// ResumeLaunch は、ResumeProgram を同じ会話で起動し直すのに要るものである。分からなければ空。
+	ResumeLaunch ProgramLaunch
 	// ResumeStartsInDirectory は、そのプログラムが動いていたフォルダで新しいシェルが始まることを表す。
 	ResumeStartsInDirectory bool
+	// RestartProgram は、最初のシェルに ResumeProgram を起動し直すコマンドを打ち込むことを表す。案内のカードを
+	// 出す代わりである。
+	RestartProgram bool
 }
 
 // Startup は、使える状態になった Process へ、接続のたびに送るものである。
@@ -280,9 +285,11 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 	if session.networkRetry == 0 {
 		session.networkRetry = networkRetryInterval
 	}
-	if isResumableProgram(spec.ResumeProgram) {
+	if ValidProgramLaunch(spec.ResumeProgram, spec.ResumeLaunch) {
 		session.resumeProgram = spec.ResumeProgram
+		session.resumeLaunch = spec.ResumeLaunch
 		session.resumeStartsInDirectory = spec.ResumeStartsInDirectory
+		session.restartProgramOnConnect = spec.RestartProgram
 	}
 	if spec.Alias != "" {
 		session.titleSource = TitleConnection

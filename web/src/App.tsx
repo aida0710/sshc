@@ -3,6 +3,7 @@ import { usePresetLibrarySync } from "./settings/presetLibrary";
 import { useScreenPreset, useScreenPresetSettled } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
+import { useSettingsItemRequest } from "./settings/useSettingsItemRequest";
 import { opensInThisPage } from "./ui/linkClick";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { runsInAndroidApp } from "./android/native";
@@ -34,6 +35,7 @@ import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
 import { SessionAddressesContext, SessionEngineContext } from "./terminal/sessionDestination";
 import { useRunTargetApis } from "./terminal/useRunTargetApis";
 import { useSessionProblemToast } from "./terminal/useSessionProblemToast";
+import { useClearMarkedUnreadOnVisit } from "./terminal/useClearMarkedUnreadOnVisit";
 import { useRunTargetLink } from "./terminal/useRunTargetLink";
 import { useRunTargets } from "./terminal/useRunTargets";
 import { TransferNotifications } from "./sftp/TransferNotifications";
@@ -376,6 +378,8 @@ export function App({
     (id: string) => navigateLocation(`${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`),
     [navigateLocation],
   );
+  // 設定の項目を開く求め。コマンドパレットの結果と、項目を指す URL（/settings/terminal?setting=font-size）から作る。
+  const settingsItems = useSettingsItemRequest({ location, navigateLocation });
   const chooseRunTargetHere = useCallback(
     (alias: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, alias),
     [runTargets, runTargetLink, showTerminalArea],
@@ -440,6 +444,10 @@ export function App({
     t,
     onOpenSession: showSession,
   });
+  useClearMarkedUnreadOnVisit(terminalSessions.sessions, {
+    activeSessionId: terminalFace ? activeSessionId : null,
+    onMarkRead: (id) => void terminalSessions.clearMarkedUnread?.(id),
+  });
   const seenByRunTarget = useSeenProgramStatus({
     sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded, activeSessionId: terminalFace ? activeSessionId : null, runTarget: runTargets.selected,
   });
@@ -468,6 +476,7 @@ export function App({
     onOSC52Change: changeOSC52,
     navigate,
     addConnection,
+    openSettingsItem: settingsItems.openSettingsItem,
     openLocalShell: () => void openLocalShell(),
     onLocked: session.lock,
     onStillUnlocked: session.openVault,
@@ -491,7 +500,7 @@ export function App({
   // (or whatever had it) afterwards, but not to a text field on a phone, where it would raise the keyboard.
   const heldForRecheck = state === "ready" && vaultRecheck !== "idle";
   const rechecked = useRef<HTMLDivElement>(null);
-  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout });
+  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout, reopenKeyboard: screenPreset.interface?.reopenKeyboardOnReturn === true });
 
   if (state === "locked") {
     // ここでロックを解除するのは、リモートセッションを選んでいても、クライアントの Vault である。
@@ -703,6 +712,7 @@ export function App({
                         onOpenFile: handoffs.openFile,
                         onNavigationBlockerChange: keptSections.setNavigationBlocker,
                         onOpenSearch: openPalette,
+                        settingsItemRequest: settingsItems.request,
                       },
                       handoff: {
                         connectionKey: handoffs.connectionKey,

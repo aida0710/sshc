@@ -3,8 +3,9 @@ import { join } from "node:path";
 import type { ElementHandle, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { samplePNG } from "./support/images";
+import { saveEverything } from "./support/saveBar";
 import { chooseEntryOnPhone } from "./support/sftp";
-import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard, terminalScreen } from "./support/terminal";
+import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
 // slowReleasePauseMs は、指を止めてから離すまでの間である。止まってから離した指は、払った勢いを残さない。
 const slowReleasePauseMs = 150;
@@ -891,10 +892,28 @@ async function raiseKeyboardForTextBox(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "true");
 }
 
+// enterAlternateScreen は、全画面のプログラムが使う代替画面へシェルごと移る。シェルはそこでもプロンプトを出す。
+async function enterAlternateScreen(page: Page) {
+  const textBox = page.getByLabel("Text to send to the terminal", { exact: true });
+  await textBox.fill("printf '\\033[?1049h'; clear; echo in-alternate-screen");
+  await page.getByRole("button", { name: "Send", exact: true }).tap();
+  await expect(drawnRows(page).filter({ visible: true })).toContainText("in-alternate-screen");
+}
+
+// keyboardSlideOffset は、ターミナルの箱を上へ滑らせている量（px）である（terminal/keyboardSlide.ts）。
+function keyboardSlideOffset(page: Page): Promise<number> {
+  return page.locator("[data-terminal-host]").filter({ visible: true }).evaluate((host) => {
+    const translate = getComputedStyle(host).translate;
+    return translate === "none" ? 0 : -Number.parseFloat(translate.split(" ")[1] ?? "0");
+  });
+}
+
 // 長押しで文字を選ぶと、入力欄からフォーカスが外れてキーボードが下がり、画面が下へ伸びる。伸びた画面に合わせて
-// 行を増やすと、選択用の層が形を変えて選択を放すので、選び終わるまで今の行のままにする。
+// 行を増やすと、選択用の層が形を変えて選択を放すので、選び終わるまで今の行のままにする。行を増やすのは、キーボードの
+// 上に収まるよう行を減らす全画面のプログラムである。
 test("text selected with the keyboard up stays selected as the keyboard goes down, and the rows grow once it is let go", async ({ page, installation }) => {
   await openShellOnPhone(page, installation);
+  await enterAlternateScreen(page);
   const rowsWithoutKeyboard = await drawnRowCount(page);
   await raiseKeyboardForTextBox(page);
   // キーボードの分だけ行を減らし、選択用の層がその画面に重なるのを待つ。
@@ -921,6 +940,139 @@ test("text selected with the keyboard up stays selected as the keyboard goes dow
 
   await page.evaluate(() => document.getSelection()!.removeAllRanges());
   await expect.poll(() => drawnRowCount(page)).toBeGreaterThan(rowsWithKeyboard);
+});
+
+// シェルの出力の画面は、キーボードを開いても行数を変えない。プログラムが描き直さないよう、画面を上へ滑らせて、
+// プロンプトの行をキーボードの上に出す。閉じると元の位置へ戻り、行数はそのままである。
+test("a shell keeps its rows while the keyboard is up, and slides up so the prompt stays above the keys", async ({ page, installation }) => {
+  const { rows, textBox, send, keyBar } = await openShellOnPhone(page, installation);
+  // どの文も入力欄の1行に収める。入力欄が2行に伸びると、そのぶんターミナルが縮むためである。
+  await textBox.fill("seq 1 200");
+  await send.tap();
+  await textBox.fill("echo https://example.test/x");
+  await send.tap();
+  await expect(rows).toContainText("https://example.test/x");
+  // 大きさが変わると、シェルは SIGWINCH を受け取る。受け取ったら W42 と出す（打った文には W42 の字は出ない）。
+  await textBox.fill("trap 'echo W$((6*7))' WINCH");
+  await send.tap();
+  await expect(rows).toContainText("WINCH");
+  const rowsWithoutKeyboard = await drawnRowCount(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await raiseKeyboardForTextBox(page);
+  await expect.poll(() => keyboardSlideOffset(page)).toBeGreaterThan(0);
+  expect(await drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+  // 動き終えると、プロンプトの行（カーソルの行）はキーバーの上に見えている。
+  await expect.poll(async () => {
+    const cursorRow = await page.evaluate(() => {
+      const textarea = document.querySelector<HTMLElement>("[data-terminal-host] .xterm-helper-textarea");
+      return textarea?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY;
+    });
+    const keys = (await keyBar.boundingBox())!;
+    return keys.y - cursorRow;
+  }).toBeGreaterThanOrEqual(0);
+
+  // 滑らせたままでも、押した所の字を押したことになる。
+  const link = await printedBounds(page, "example.test/x");
+  await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
+  const linkActions = page.getByRole("dialog", { name: "Terminal link actions" });
+  await expect(linkActions.getByText("https://example.test/x", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(linkActions).toBeHidden();
+
+  // 開いているあいだに出力が増えても、行数は変わらず、新しい行が見える。
+  await textBox.fill("echo after-output");
+  await send.tap();
+  await expect(rows).toContainText("after-output");
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.setViewportSize(phoneViewport);
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "false");
+  await expect.poll(() => keyboardSlideOffset(page)).toBe(0);
+  expect(await drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+  await textBox.fill("echo after-closing");
+  await send.tap();
+  await expect(rows).toContainText("after-closing");
+  await expect(rows).not.toContainText("W42");
+});
+
+// 上の端にプロンプトがあるような、キーボードの上に収まる画面は動かさない。
+test("a short screen near the top stays where it is when the keyboard opens", async ({ page, installation }) => {
+  const { rows, textBox, send } = await openShellOnPhone(page, installation);
+  await textBox.fill("clear; echo top-of-screen");
+  await send.tap();
+  await expect(rows).toContainText("top-of-screen");
+  const rowsWithoutKeyboard = await drawnRowCount(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await raiseKeyboardForTextBox(page);
+  await waitForTerminalLayout(page);
+  expect(await keyboardSlideOffset(page)).toBe(0);
+  expect(await drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+});
+
+// 全画面のプログラム（代替画面）は、上の行も使うので、今までどおりキーボードの上に収まるよう行を減らす。キーボードを
+// 開いたまま起動したプログラムも同じで、終わってシェルに戻ると、元の行数で滑らせる形に戻る。
+test("a full-screen program fits above the keyboard instead of sliding", async ({ page, installation }) => {
+  const { textBox, send } = await openShellOnPhone(page, installation);
+  await textBox.fill("seq 1 200");
+  await send.tap();
+  const rowsWithoutKeyboard = await drawnRowCount(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await raiseKeyboardForTextBox(page);
+  await expect.poll(() => keyboardSlideOffset(page)).toBeGreaterThan(0);
+
+  await enterAlternateScreen(page);
+  await expect.poll(() => drawnRowCount(page)).toBeLessThan(rowsWithoutKeyboard);
+  await expect.poll(() => keyboardSlideOffset(page)).toBe(0);
+
+  await textBox.fill("printf '\\033[?1049l'; echo back-in-the-shell");
+  await send.tap();
+  await expect(drawnRows(page).filter({ visible: true })).toContainText("back-in-the-shell");
+  await expect.poll(() => drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+  await expect.poll(() => keyboardSlideOffset(page)).toBeGreaterThan(0);
+});
+
+// 横向きでキーボードを開いたときの表示には手を入れない（AGENTS.md）。今までどおり行を減らす。
+test("a shell on a phone held sideways fits above the keyboard as before", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openApplication(page, installation);
+  await openShellFromNavigation(page);
+  await expect(drawnRows(page).filter({ visible: true })).toContainText(/[$#%>]/, { timeout: 20_000 });
+  const textBox = page.getByLabel("Text to send to the terminal", { exact: true });
+  await textBox.fill("seq 1 100");
+  await page.getByRole("button", { name: "Send", exact: true }).tap();
+  const rowsWithoutKeyboard = await drawnRowCount(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  await textBox.focus();
+  await page.setViewportSize({ width: 844, height: 200 });
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "true");
+  await expect.poll(() => drawnRowCount(page)).toBeLessThan(rowsWithoutKeyboard);
+  expect(await keyboardSlideOffset(page)).toBe(0);
+});
+
+// 設定で、ターミナルのタップではキーボードを開かず、キーバーのボタンでだけ開く。リンクを開く・カーソルを動かす
+// タップはそのまま効く。
+test("with the keyboard opened only from the key bar, a tap on the terminal leaves it down and the keyboard button raises it", async ({ page, installation }) => {
+  await page.setViewportSize(phoneViewport);
+  await openApplication(page, installation);
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).tap();
+  await page.getByRole("link", { name: "Open Key bar" }).tap();
+  await page.getByRole("checkbox", { name: "Don't open the keyboard when you tap the terminal" }).check();
+  await saveEverything(page);
+
+  await openShellFromNavigation(page);
+  const rows = drawnRows(page).filter({ visible: true });
+  await expect(rows).toContainText(/[$#%>]/, { timeout: 20_000 });
+  const textBox = page.getByLabel("Text to send to the terminal", { exact: true });
+  const screenBox = (await rows.boundingBox())!;
+  await page.touchscreen.tap(screenBox.x + screenBox.width / 2, screenBox.y + screenBox.height / 2);
+  await expect(textBox).not.toBeFocused();
+  expect(await terminalInputFocused(page)).toBe(false);
+
+  await page.getByLabel("On-screen keys", { exact: true }).getByRole("button", { name: "Show keyboard", exact: true }).tap();
+  await expect(textBox).toBeFocused();
 });
 
 test("hides what is typed while a program asks for a password, and brings the text box back once it is answered", async ({ page, installation }) => {

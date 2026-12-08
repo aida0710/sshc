@@ -167,9 +167,25 @@ func TestInterfaceSettingsOutOfRangeAreRefused(t *testing.T) {
 		"volume":                    {NotificationSound: &NotificationSound{Sound: "bell", Volume: 101}},
 		"shortcuts":                 {ShortcutPreset: "../x"},
 		"localhost link forwarding": {LocalhostLinkForwarding: "always"},
+		"joystick delay":            {JoystickRepeatDelayMilliseconds: 50},
+		"joystick up and down":      {JoystickVerticalRepeatsPerSecond: 120},
+		"joystick left and right":   {JoystickHorizontalRepeatsPerSecond: -1},
 	} {
 		if err := validateInterfaceSettings(&settings); !errors.Is(err, ErrPresets) {
 			t.Fatalf("%s: err = %v, want ErrPresets", name, err)
+		}
+	}
+}
+
+// ジョイスティックの繰り返しは、範囲の中の値なら保存でき、省略すれば画面の既定の値になる。
+func TestJoystickRepeatWithinRangeIsKept(t *testing.T) {
+	for name, settings := range map[string]InterfaceSettings{
+		"omitted":  {},
+		"slowest":  {JoystickRepeatDelayMilliseconds: 1000, JoystickVerticalRepeatsPerSecond: 2, JoystickHorizontalRepeatsPerSecond: 2},
+		"quickest": {JoystickRepeatDelayMilliseconds: 150, JoystickVerticalRepeatsPerSecond: 30, JoystickHorizontalRepeatsPerSecond: 30},
+	} {
+		if err := validateInterfaceSettings(&settings); err != nil {
+			t.Fatalf("%s: err = %v, want it kept", name, err)
 		}
 	}
 }

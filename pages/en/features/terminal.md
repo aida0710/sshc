@@ -105,7 +105,12 @@ While there is no network, reconnecting waits without using up an attempt and tr
 
 On Android, when Wi-Fi and mobile data switch, sshc checks that each connection still answers and reconnects after ten seconds of silence. That reconnect tries at once and does not add to the reconnect attempts so far.
 
-A reconnect or reopening that starts a new shell has lost the programs of the previous one. If Claude Code was running there, the terminal and a notice suggest `claude --continue`, and a button in the notice runs it. When the working directory is known, the command moves there first.
+A reconnect or reopening that starts a new shell has lost the programs of the previous one. If Claude Code was running there, the terminal and a notice suggest the command that continues it, and a button in the notice runs it. When the working directory is known, the command moves there first.
+
+| What the sshc engine knows | Suggested command |
+| --- | --- |
+| The conversation ID | `claude --resume <conversation ID>`, with the startup flags that are passed again ([table below](#resume-claude-code-in-its-conversation)) |
+| Nothing | `claude --continue` (the last conversation in that folder) |
 
 ### Open in tmux
 
@@ -151,16 +156,42 @@ flowchart TD
 
 After the next start, once the Vault is unlocked, sshc asks whether to reopen them.
 
-- **Reopen** opens them again in the same order, each in its working folder when that is known.
+- **Reopen** opens them again in the same order, each in its working folder when that is known. Sessions that ran Claude Code resume its conversation if you choose to ([below](#resume-claude-code-in-its-conversation)).
 - **Don't reopen** deletes the record, and sshc does not ask again.
 - If the engine stops before you answer, it asks again on the next start.
 
 A [remote session](./remote-session) works the same way: after the engine on the host restarts, sshc asks the first time you choose that engine with its Vault unlocked.
 
+### Resume Claude Code in its conversation
+
+When Claude Code was in front in a session before the engine stopped, the list in the question shows a Claude Code badge beside its name, and you can choose **Also resume Claude Code in its conversation** (on by default). Reopening with it on types this command in the shell, which starts in the working folder:
+
+```sh
+claude --resume <conversation ID> --model opus
+```
+
+Only these startup flags are passed again. Other flags (`--system-prompt`, `--mcp-config`, `--settings` and so on) can hold secrets, so they are not recorded.
+
+| Flags passed again | Values passed again |
+| --- | --- |
+| `--model`, `--effort`, `--agent` | Values of letters, digits and symbols such as `.` and `-` only |
+| `--permission-mode` | `plan`, `dontAsk`, `manual` |
+| `--chrome`, `--no-chrome`, `--ide`, `--verbose` | (no value) |
+
+Flags that relax permission checks (`--dangerously-skip-permissions`, and `--permission-mode` with `bypassPermissions`, `acceptEdits` or `auto`) are never passed again, so the resumed Claude Code asks for permissions as usual.
+
+In these cases nothing is typed, and the command is suggested as before:
+
+- The conversation ID is unknown (Claude Code in a local shell of an sshc engine on Windows, a host that is not Linux, and so on)
+- The working folder is unknown or gone
+- Claude Code had already exited to the shell prompt before the stop
+
+The command is typed once, in the first shell of the reopened session, and not again if Claude Code fails to start. Turn off **Resume Claude Code in its conversation when reopening sessions** in **Settings → Sessions** to leave the choice out of the question.
+
 ### What is not reopened
 
 - Sessions in the agents workspace are not reopened.
-- A crash or power loss skips the record.
+- After a crash or power loss, sessions opened and folders changed in the last five seconds or so can be missing from the record. The engine rewrites the record every five seconds while it runs.
 
 ### Reading the working folder
 
@@ -173,7 +204,7 @@ An SSH session with neither, or with a folder whose name contains quotes, `\`, `
 
 ### What the record holds
 
-The record holds connection names and folder paths only, never passwords or output, and is never synchronized to other machines.
+The record holds connection names, folder paths, and the Claude Code conversation ID and flags passed again, never passwords or output, and is never synchronized to other machines.
 
 **Duplicate session** also starts in the working folder of the original session.
 
@@ -364,12 +395,22 @@ Turned on, it applies to every terminal, whatever the connection. Switch it unde
 
 Kitty keyboard mode answers the remote application's query and follows its requests, including the levels that report key releases. A JIS option sends the yen key as backslash.
 
-Mobile adds a special-key row for Ctrl, Alt, Esc, Tab, and arrows. Ctrl and Alt work like this:
+Mobile adds a special-key row for Ctrl, Alt, Esc, Tab, and arrows. Ctrl, Alt, and Shift work like this:
 
 | Tap | Result |
 | --- | --- |
 | One tap | Applies to the next key only |
-| A quick double tap | Locks it until you tap it again. A locked key is shown in the accent colour |
+| A quick double tap | Locks it until you tap it again. A locked key is underlined |
+
+Put the **Arrow joystick** on the key bar to send all four arrows from one key.
+
+| Gesture | Result |
+| --- | --- |
+| Hold and push | Sends the arrow you push toward, and repeats it while you keep pushing |
+| A quick flick | Sends that arrow once |
+| A tap | Sends nothing |
+
+While you hold it, a dial above the key shows the arrow being sent. The repeat delay and the up-and-down and left-and-right speeds are under **Joystick** in **Menu → Key bar**.
 
 ### Command boundaries (OSC 133)
 
@@ -403,6 +444,19 @@ On mobile, a text box below the special keys is always shown. Japanese conversio
 Text with line breaks is sent as one paste when the program in the terminal uses bracketed paste. Otherwise, and whenever the text has control characters or bidirectional control characters, it opens the same review as a paste and is sent only when you accept it.
 
 While the line holding the cursor ends in a question such as `Password:` or `パスワード:`, a password field takes the place of the box. What you type is hidden, is not stored, and is sent with Enter, and what you were writing comes back when the question is over.
+
+### The mobile keyboard
+
+Opening the on-screen keyboard does not change the rows of a shell's screen. The screen slides up so the cursor and the last line sit above the keyboard, programs such as Claude Code do not redraw, and closing the keyboard slides it back. A screen that fits above the keyboard, such as a prompt near the top, does not move.
+
+A full-screen program (one that uses the alternate screen, such as vim) gets fewer rows so that it fits above the keyboard. A phone held sideways does the same, as before.
+
+**Menu → Key bar → Keyboard** chooses when the keyboard opens. Each settings preset keeps its own.
+
+| Setting | When on | Default |
+| --- | --- | --- |
+| Reopen the keyboard when you come back to the app | A keyboard that was open when you left the app opens again when you come back | Off |
+| Don't open the keyboard when you tap the terminal | A tap only opens links and moves the cursor. The text box or the button at the right end of the key bar opens and closes the keyboard | Off |
 
 ## Links and remote paths
 

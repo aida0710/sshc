@@ -145,6 +145,19 @@ func TestAgentSessionsAreNotOpenedAgain(t *testing.T) {
 	}
 }
 
+func TestAMutedSessionIsRecordedMuted(t *testing.T) {
+	workspace := newWorkspace(t)
+	recorded := terminalrestore.FromReopenings([]terminal.Reopening{
+		{Kind: terminal.KindSSH, Alias: "edge", Workspace: terminalworkspace.DefaultID, Muted: true},
+	})
+	if err := newService(t, workspace).Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	if offer := newService(t, workspace).Offer(); len(offer) != 1 || !offer[0].Muted {
+		t.Fatalf("offer = %+v, want the session muted", offer)
+	}
+}
+
 func TestAnOfferedSessionOpenedAgainByHandIsRecordedOnce(t *testing.T) {
 	workspace := newWorkspace(t)
 	second := edge
@@ -237,5 +250,44 @@ func TestAnUnansweredOfferStaysInTheRecordWrittenWhileRunning(t *testing.T) {
 	}
 	if offer := newService(t, workspace).Offer(); !reflect.DeepEqual(offer, []terminalrestore.Session{edge, local}) {
 		t.Fatalf("offer = %+v", offer)
+	}
+}
+
+func TestTheConversationOfARunningClaudeCodeAndItsKeptFlagsAreOfferedByTheNextEngine(t *testing.T) {
+	workspace := newWorkspace(t)
+	recorded := terminalrestore.FromReopenings([]terminal.Reopening{{
+		Kind: terminal.KindSSH, Alias: "dunlin", Workspace: "default", WorkingDirectory: "~/src", ResumeProgram: "claude-code",
+		ResumeLaunch: terminal.ProgramLaunch{Conversation: "0f0e0d0c-1111-2222-3333-444455556666", Flags: []string{"--model", "opus", "--effort", "high"}},
+	}})
+	if err := newService(t, workspace).Save(recorded); err != nil {
+		t.Fatal(err)
+	}
+	offer := newService(t, workspace).Offer()
+	if len(offer) != 1 || !offer[0].RestartsProgram() ||
+		!reflect.DeepEqual(offer[0].ProgramLaunch(), terminal.ProgramLaunch{Conversation: "0f0e0d0c-1111-2222-3333-444455556666", Flags: []string{"--model", "opus", "--effort", "high"}}) {
+		t.Fatalf("offer = %+v", offer)
+	}
+}
+
+func TestAStartCommandThatTheEngineWouldNotBuildIsDroppedAndTheSessionIsStillOffered(t *testing.T) {
+	for name, flags := range map[string]string{
+		"a flag that is not kept": "--dangerously-skip-permissions",
+		"a value a shell runs":    "--model $(curl pelican)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			workspace := newWorkspace(t)
+			if err := os.MkdirAll(filepath.Dir(recordPath(workspace)), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			record := `{"schemaVersion":1,"sessions":[{"kind":"ssh","alias":"dunlin","workspace":"default","workingDirectory":"~/src",` +
+				`"resumeProgram":"claude-code","resumeConversation":"0f0e0d0c-1111-2222-3333-444455556666","resumeFlags":"` + flags + `"}]}`
+			if err := os.WriteFile(recordPath(workspace), []byte(record), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			offer := newService(t, workspace).Offer()
+			if len(offer) != 1 || offer[0].ResumeProgram != "claude-code" || offer[0].ResumeConversation != "" || offer[0].ResumeFlags != "" {
+				t.Fatalf("offer = %+v", offer)
+			}
+		})
 	}
 }

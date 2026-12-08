@@ -21,6 +21,6 @@ describe("tapModifier", () => {
 
 describe("releaseAfterKey", () => {
   it("lets go of a modifier held for one key and keeps a locked one", () => {
-    expect(releaseAfterKey({ ctrl: "locked", alt: "once" })).toEqual({ ctrl: "locked", alt: "off" });
+    expect(releaseAfterKey({ ctrl: "locked", alt: "once", shift: "once" })).toEqual({ ctrl: "locked", alt: "off", shift: "off" });
   });
 });

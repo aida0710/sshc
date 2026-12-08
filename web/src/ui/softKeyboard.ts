@@ -37,6 +37,12 @@ export function keepKeyboardAsIs(event: { preventDefault(): void }): void {
   letGoOfFieldWhileKeyboardClosed();
 }
 
+// isViewportShortened は、キーボードの分だけ表示が短いかである。欄からフォーカスが外れても、キーボードが下がり
+// きるまでは true のままになる（useAppViewport）。
+export function isViewportShortened(): boolean {
+  return document.documentElement.dataset.viewportShortened === "true";
+}
+
 export function letGoOfFieldWhileKeyboardClosed(): void {
   if (isSoftKeyboardOpen()) return;
   const active = document.activeElement;

@@ -6,6 +6,8 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/terminal"
+	"sshc/internal/terminalopen"
 )
 
 func registerTerminalRestoreRoutes(engine *echo.Echo, handlers TerminalHandlers) {
@@ -18,6 +20,7 @@ func registerTerminalRestoreRoutes(engine *echo.Echo, handlers TerminalHandlers)
 // asks the user whether to open them again.
 func (h TerminalHandlers) RestoreOffer(c *echo.Context) error {
 	offer := h.RestoreOffers.Offer()
+	restartPrograms := h.restartsPrograms()
 	sessions := make([]api.TerminalRestoreSession, 0, len(offer))
 	for _, session := range offer {
 		described := api.TerminalRestoreSession{
@@ -32,6 +35,9 @@ func (h TerminalHandlers) RestoreOffer(c *echo.Context) error {
 		if session.WorkingDirectory != "" {
 			described.WorkingDirectory = &session.WorkingDirectory
 		}
+		if program := terminal.ResumableProgramName(session.ResumeProgram); restartPrograms && session.RestartsProgram() && program != "" {
+			described.Program = &program
+		}
 		sessions = append(sessions, described)
 	}
 	return c.JSON(http.StatusOK, api.TerminalRestoreOffer{Sessions: sessions})
@@ -40,19 +46,29 @@ func (h TerminalHandlers) RestoreOffer(c *echo.Context) error {
 // Restore ends the offer and opens its sessions in their saved order. One that
 // cannot be opened is counted and skipped, so the rest still open.
 func (h TerminalHandlers) Restore(c *echo.Context) error {
+	var request api.TerminalRestoreRequest
+	if err := decodeJSON(c, &request); err != nil {
+		return problem(c, http.StatusBadRequest, "invalid_request")
+	}
 	offer, err := h.RestoreOffers.Take()
 	if err != nil {
 		return unexpectedProblem(c, "terminal_restore_failed", err)
 	}
+	options := terminalopen.ReopenOptions{RestartProgram: request.StartPrograms && h.restartsPrograms()}
 	result := api.TerminalRestoreResult{}
 	for _, saved := range offer {
-		if _, err := h.opener().Reopen(c.Request().Context(), saved); err != nil {
+		if _, err := h.opener().Reopen(c.Request().Context(), saved, options); err != nil {
 			result.Failed++
 			continue
 		}
 		result.Opened++
 	}
 	return c.JSON(http.StatusOK, result)
+}
+
+// restartsPrograms は、開き直すときにプログラムの起動し直しを選ばせるかである。
+func (h TerminalHandlers) restartsPrograms() bool {
+	return h.RestartPrograms != nil && h.RestartPrograms()
 }
 
 // DeclineRestore ends the offer without opening anything.

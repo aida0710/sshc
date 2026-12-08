@@ -1959,6 +1959,12 @@ type SFTPTextFile struct {
 	Revision string    `json:"revision"`
 }
 
+// SetTerminalSessionNotificationsRequest defines model for SetTerminalSessionNotificationsRequest.
+type SetTerminalSessionNotificationsRequest struct {
+	Muted  *bool `json:"muted,omitempty"`
+	Unread *bool `json:"unread,omitempty"`
+}
+
 // SetTerminalSessionTitleRequest defines model for SetTerminalSessionTitleRequest.
 type SetTerminalSessionTitleRequest struct {
 	Title *string `json:"title"`
@@ -2537,6 +2543,11 @@ type TerminalRestoreOffer struct {
 	Sessions []TerminalRestoreSession `json:"sessions"`
 }
 
+// TerminalRestoreRequest defines model for TerminalRestoreRequest.
+type TerminalRestoreRequest struct {
+	StartPrograms bool `json:"startPrograms"`
+}
+
 // TerminalRestoreResult defines model for TerminalRestoreResult.
 type TerminalRestoreResult struct {
 	Failed int `json:"failed"`
@@ -2548,6 +2559,7 @@ type TerminalRestoreSession struct {
 	Alias            *string                    `json:"alias,omitempty"`
 	Kind             TerminalRestoreSessionKind `json:"kind"`
 	PinnedTitle      *string                    `json:"pinnedTitle,omitempty"`
+	Program          *string                    `json:"program,omitempty"`
 	WorkingDirectory *string                    `json:"workingDirectory,omitempty"`
 	WorkspaceId      string                     `json:"workspaceId"`
 }
@@ -2571,6 +2583,9 @@ type TerminalSession struct {
 	Id                   string                      `json:"id"`
 	Kind                 TerminalSessionKind         `json:"kind"`
 	LastNotification     *TerminalNotification       `json:"lastNotification,omitempty"`
+	MainProgramStatus    *TerminalProgramStatus      `json:"mainProgramStatus,omitempty"`
+	MarkedUnread         *bool                       `json:"markedUnread,omitempty"`
+	Muted                *bool                       `json:"muted,omitempty"`
 	NotificationVersion  *int                        `json:"notificationVersion,omitempty"`
 	PasswordSaveQuestion *bool                       `json:"passwordSaveQuestion,omitempty"`
 	Presentation         *TerminalPresentation       `json:"presentation,omitempty"`

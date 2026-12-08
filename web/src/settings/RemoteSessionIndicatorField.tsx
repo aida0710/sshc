@@ -1,7 +1,7 @@
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { remoteSessionIndicatorOf, remoteSessionIndicators, withRemoteSessionIndicator, type RemoteSessionIndicator } from "../theme/remoteSessionIndicator";
-import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { Segmented } from "../ui/surface";
 import { useSettingsDraft } from "./settingsDraftContext";
 
@@ -18,13 +18,13 @@ export function RemoteSessionIndicatorField({ presetId }: { presetId: string }) 
   const { document, editPreset } = useSettingsDraft();
   const preset = document?.presets.find((candidate) => candidate.id === presetId) ?? { id: presetId };
   return (
-    <FieldRow label={t("runTarget.indicator")} interactiveChildren>
+    <SettingRow setting="remote-session-indicator" label={t("runTarget.indicator")} interactiveChildren>
       <Segmented
         label={t("runTarget.indicator")}
         value={remoteSessionIndicatorOf(preset)}
         options={remoteSessionIndicators.map((option) => ({ value: option, label: t(indicatorLabelKeys[option]) }))}
         onChange={(next) => editPreset(presetId, "appearance.remoteSessionIndicator", (current) => withRemoteSessionIndicator(current, next))}
       />
-    </FieldRow>
+    </SettingRow>
   );
 }

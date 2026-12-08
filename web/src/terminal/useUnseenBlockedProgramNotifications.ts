@@ -27,7 +27,7 @@ export function useUnseenBlockedProgramNotifications(
       const { sessions: current, seen: seenNow, t: translate, openNotifiedSession: open } = latest.current;
       for (const session of current) {
         const notification = blockedProgramNotification(translate, session);
-        const version = session.programStatus?.version;
+        const version = session.mainProgramStatus?.version;
         if (notification === null || version === undefined) continue;
         if ((seenNow.get(session.id) ?? 0) >= version || announced.current.get(session.id) === version) continue;
         announced.current.set(session.id, version);

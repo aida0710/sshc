@@ -423,3 +423,39 @@ func TestImageForRemoteClaudeCodeIsWrittenInTheCacheFolderOfItsUser(t *testing.T
 		t.Fatal(err)
 	}
 }
+
+func TestRemoteClaudeCodeNamesItsConversationAndTheFlagsToStartItAgainWith(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	writeFile(t, remote.local("/proc/"+strconv.Itoa(remoteClaudeCode)+"/cmdline"),
+		"claude\x00--dangerously-skip-permissions\x00--model\x00opus\x00--system-prompt\x00be brief\x00")
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != sessionID || strings.Join(got.Flags, " ") != "--model opus" {
+		t.Errorf("Resumption = %+v", got)
+	}
+}
+
+func TestRemoteClaudeCodeWhoseArgumentsCannotBeReadIsStillContinuedInItsConversation(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != sessionID || len(got.Flags) != 0 {
+		t.Errorf("Resumption = %+v", got)
+	}
+}
+
+func TestRemoteClaudeCodeRunWithPrintIsNotContinued(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	writeFile(t, remote.local("/proc/"+strconv.Itoa(remoteClaudeCode)+"/cmdline"), "claude\x00-p\x00summarize\x00")
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != "" {
+		t.Errorf("Resumption = %+v, want nothing for a print run", got)
+	}
+}

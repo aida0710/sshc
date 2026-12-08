@@ -1,6 +1,6 @@
 import { useTranslate } from "../i18n/context";
 import { remoteSessionColorOf, withRemoteSessionColor } from "../theme/remoteSessionColor";
-import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { OptionalColorField } from "./OptionalColorField";
 import { useSettingsDraft } from "./settingsDraftContext";
 
@@ -12,7 +12,7 @@ export function RemoteSessionColorField({ presetId }: { presetId: string }) {
   const preset = document?.presets.find((candidate) => candidate.id === presetId) ?? { id: presetId };
 
   return (
-    <FieldRow label={t("appearance.remoteSessionColor")} hint={t("appearance.remoteSessionColorHint")} interactiveChildren>
+    <SettingRow setting="remote-session-color" label={t("appearance.remoteSessionColor")} hint={t("appearance.remoteSessionColorHint")} interactiveChildren>
       <OptionalColorField
         label={t("appearance.remoteSessionColor")}
         color={remoteSessionColorOf(preset)}
@@ -28,6 +28,6 @@ export function RemoteSessionColorField({ presetId }: { presetId: string }) {
         }}
         onChange={(next) => editPreset(presetId, "appearance.remoteSessionColor", (current) => withRemoteSessionColor(current, next))}
       />
-    </FieldRow>
+    </SettingRow>
   );
 }

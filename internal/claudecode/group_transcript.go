@@ -9,8 +9,8 @@ type transcriptCandidate struct {
 }
 
 // groupTranscript は、ターミナルの前面のプロセスグループ processes の中の、Claude Code の会話の記録を、このマシンの
-// ファイルから探す。
-func groupTranscript(processes []RunningProcess) (Transcript, error) {
+// ファイルから探し、その記録と、それを書いているプロセスを返す。
+func groupTranscript(processes []RunningProcess) (Transcript, RunningProcess, error) {
 	candidates := make([]transcriptCandidate, 0, len(processes))
 	for _, process := range processes {
 		directory, err := ProcessConfigDirectory(process.ID)
@@ -19,8 +19,11 @@ func groupTranscript(processes []RunningProcess) (Transcript, error) {
 		}
 		candidates = append(candidates, transcriptCandidate{process: process, configDirectory: directory})
 	}
-	transcript, _, err := soleTranscript(LocalFiles{}, candidates)
-	return transcript, err
+	transcript, index, err := soleTranscript(LocalFiles{}, candidates)
+	if err != nil {
+		return Transcript{}, RunningProcess{}, err
+	}
+	return transcript, candidates[index].process, nil
 }
 
 // soleTranscript は、前面のプロセスグループのプロセス candidates の中の、Claude Code の会話の記録を files で探し、

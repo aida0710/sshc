@@ -1406,6 +1406,17 @@ select:not([multiple]):not([size]) {
   transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
     background-color var(--transition-duration-color) var(--ease-standard);
 }
+/* スマホでキーボードを開閉したとき、ターミナルの箱を上へ滑らせる・戻す（terminal/keyboardSlide.ts）。移動なので止まり
+   際をゆっくりにして0.32秒（move）、キーボードが下がって戻るほうは settle の長さ（0.16秒）と短くする。出力に合わせて
+   動くときは属性を外し、すぐ動かす（スクロールと同じく、遅れて追いかけない）。薄くする動きと地の色の指定も並べ直す。 */
+.sshc-terminal-dimmable[data-keyboard-slide="rise"] {
+  transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
+    background-color var(--transition-duration-color) var(--ease-standard), translate var(--transition-duration-move) var(--ease-move);
+}
+.sshc-terminal-dimmable[data-keyboard-slide="settle"] {
+  transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
+    background-color var(--transition-duration-color) var(--ease-standard), translate var(--transition-duration-settle) var(--ease-move);
+}
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;
   filter: saturate(0.5);
@@ -1690,6 +1701,130 @@ select:not([multiple]):not([size]) {
 }
 @keyframes sshc-program-mark-fade {
   from { opacity: 0; }
+}
+/* キーバーのジョイスティック（terminal/KeyBarJoystick.tsx）。押すとキーの上にダイヤルを出す。大きさは止まり際を
+   ゆっくりにして0.32秒（move）、不透明度は0.15秒（fade）で、キーから生えるように下の端から広げる。消えるほうは0.2秒と短くする。
+   つまみは、押しているあいだは指と同じだけ動き（data-dragging で動きを切る）、離すと同じ曲線で真ん中へ戻る。
+   戻りは transition なので、戻る途中でつかめる。送っている矢印の色の変化は color の長さ（0.15秒）。 */
+.sshc-joystick-dial {
+  transform-origin: 50% 100%;
+  animation: sshc-joystick-dial-grow var(--transition-duration-move) var(--ease-move),
+    sshc-joystick-dial-fade var(--transition-duration-fade) var(--ease-enter);
+  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+}
+[data-presence="exiting"] > .sshc-joystick-dial {
+  opacity: 0;
+  scale: 0.96;
+}
+@keyframes sshc-joystick-dial-grow {
+  from { scale: 0.9; }
+}
+@keyframes sshc-joystick-dial-fade {
+  from { opacity: 0; }
+}
+.sshc-joystick-knob {
+  transition: translate var(--transition-duration-move) var(--ease-move), background-color var(--transition-duration-color) var(--ease-standard),
+    border-color var(--transition-duration-color) var(--ease-standard);
+}
+.sshc-joystick-knob[data-dragging] {
+  transition: background-color var(--transition-duration-color) var(--ease-standard), border-color var(--transition-duration-color) var(--ease-standard);
+}
+.sshc-joystick-knob[data-active] {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.sshc-joystick-arrow {
+  transition: color var(--transition-duration-color) var(--ease-standard);
+}
+/* 検索の結果や URL で開いた設定の項目（settings/settingSpotlight.ts）。どの行を開いたかを伝えるため、行の周りを1回だけ
+   光らせる。色はさし色の1色で、線と薄い地と小さいにじみの1層。不透明度だけを動かし、0.22秒で灯り、0.2秒で消える。
+   画面が行まで滑るあいだも見えているよう、灯ったままの時間を長めにとる（全部で1.8秒）。 */
+[data-spotlight] {
+  position: relative;
+  isolation: isolate;
+}
+[data-spotlight]::after {
+  content: "";
+  position: absolute;
+  inset: -2px -10px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 55%, transparent);
+  border-radius: var(--radius-inset);
+  background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 12%, transparent);
+  /* motion-exempt: 灯ったままの時間を含めた1回の光の長さで、キーフレームの割合（0.22秒で灯り、0.2秒で消える）と一緒に決めたもの。 */
+  animation: sshc-setting-spotlight 1800ms linear both;
+}
+@keyframes sshc-setting-spotlight {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  89% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 動きを減らす設定でも、どの行を開いたかは伝える。動きを省く規則（長さを0.01msにする）に勝つよう、ここだけ長さを戻し、
+   灯るのと消えるのを一瞬にする（step-end）。 */
+:root[data-motion="reduce"] [data-spotlight]::after {
+  /* motion-exempt: 上の光と同じ長さに戻し、灯るのと消えるのを一瞬にする。 */
+  animation-duration: 1800ms !important;
+  animation-timing-function: step-end !important;
+}
+/* 設定の行の、既定に戻すボタン（ui/ResetToDefaultButton.tsx）。既定から変えると、名前の右から大きくなりながら出て
+   （大きさは止まり際をゆっくりにして0.32秒、不透明度は0.15秒）、既定に戻ると縮みながら0.2秒で消える。 */
+.sshc-reset-default {
+  animation: sshc-reset-default-grow var(--transition-duration-move) var(--ease-move),
+    sshc-reset-default-fade var(--transition-duration-fade) var(--ease-enter);
+  /* 載せたときの字と地の色の変化（IconButton の transition-colors）も並べ直す。 */
+  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit),
+    color var(--transition-duration-color) var(--ease-standard), background-color var(--transition-duration-color) var(--ease-standard);
+}
+[data-presence="exiting"] > .sshc-reset-default {
+  opacity: 0;
+  scale: 0.6;
+}
+@keyframes sshc-reset-default-grow {
+  from { scale: 0.6; }
+}
+@keyframes sshc-reset-default-fade {
+  from { opacity: 0; }
+}
+/* ロックした修飾キー（terminal/KeyBar.tsx）の下線。1回だけ効く押さえ方の地の色に、下線を足して見分ける。ロックすると
+   真ん中から左右へ0.32秒で伸び、外すと0.2秒で消える。 */
+.sshc-modifier-lock {
+  opacity: 0;
+  scale: 0 1;
+  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+}
+.sshc-modifier-lock[data-locked] {
+  opacity: 1;
+  scale: 1 1;
+  transition: opacity var(--transition-duration-fade) var(--ease-enter), scale var(--transition-duration-move) var(--ease-move);
+}
+/* セッションの行の、ミュートの印（terminal/MutedSessionMark.tsx）。ミュートを切り替えた行に、効いたことを伝える。
+   出るときは不透明度を0.15秒、大きさを止まり際をゆっくりにして0.32秒で変え、消えるほうは0.2秒と短くする。名前は
+   動かさず、印だけが名前の後ろで縮んで消える。 */
+.sshc-muted-mark {
+  animation: sshc-muted-mark-grow var(--transition-duration-move) var(--ease-move),
+    sshc-muted-mark-fade var(--transition-duration-fade) var(--ease-enter);
+  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+}
+.sshc-muted-mark[data-settled] {
+  animation: none;
+}
+[data-presence="exiting"] > .sshc-muted-mark {
+  opacity: 0;
+  scale: 0.6;
+}
+@keyframes sshc-muted-mark-grow {
+  from { scale: 0.6; }
+}
+@keyframes sshc-muted-mark-fade {
+  from { opacity: 0; }
+}
+/* 開き直しの確認の、起動し直すプログラムのバッジ（terminal/TerminalRestoreDialog.tsx）。チェックボックスを切り替えると、
+   色だけを短く（0.15秒）変えて、起動し直すセッションがどれかを伝える。形と位置は動かさない。 */
+.sshc-restore-program {
+  transition: color var(--transition-duration-color) var(--ease-standard), background-color var(--transition-duration-color) var(--ease-standard);
 }
 /* 短い待ちには文を出さない。待っていると気づくほどの長さになってから出す。 */
 .sshc-slow-status {

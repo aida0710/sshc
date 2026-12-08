@@ -94,6 +94,13 @@ func (s *Service) TerminalPreferGeneratedTitle() bool {
 	return prefer == nil || *prefer
 }
 
+// TerminalRestartPrograms は、セッションを開き直すときに、前のシェルで走っていた Claude Code を同じ会話で起動し直す
+// かを選ばせるかを返す。書かれていなければ選ばせる。
+func (s *Service) TerminalRestartPrograms() bool {
+	restart := s.terminalPresetSettings().RestartPrograms
+	return restart == nil || *restart
+}
+
 // checkStartDirectoryChange は、プリセットの開始ディレクトリを変えるとき、このマシンに入れる
 // ディレクトリかを確かめる。変えないときは確かめない。開始ディレクトリは別の OS のマシンや後から
 // 消したディレクトリを指していることがあり、ほかの項目の保存まで止めないためである。

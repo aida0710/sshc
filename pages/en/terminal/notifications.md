@@ -90,6 +90,17 @@ printf '\e]9;Task complete\a'
 printf '\e]777;notify;Build finished;main.go compiled\a'
 ```
 
+## Mute and mark as unread
+
+Right-click a session's row, or press its **…** button, to choose:
+
+| Action | Effect |
+|---|---|
+| **Mute** | Stops the session's notifications, sounds and unread count. Its status mark (working, needs permission and so on) stays. The row shows a mark after the name. A session stays muted after the sshc engine restarts. |
+| **Mark as unread** | Puts an unread mark on the session to come back to later. It plays no sound and sends no notification, and goes away the next time you open the session. |
+
+The sshc engine keeps both, so other browsers see the same. Scripts and agents can change them with `sshc terminal mute` and `sshc terminal unread` ([CLI](/en/reference/cli#terminal-control)).
+
 ## Long commands finishing
 
 When the shell reports where a command starts and ends through OSC 133 (shell integration), the sshc engine times it. When a command that ran for 30 seconds or more finishes, sshc tells you by the same rules as a program's notification: an unread mark, a browser notification and the sound. The text reads “A command finished after 95 seconds.”, or “A command failed with exit code 2 after 95 seconds.” when the shell reports a nonzero exit code. Because the engine does the timing, commands in a session in another workspace, or outside the split view, are reported too.
@@ -125,9 +136,10 @@ printf '\e]9;4;1;40\a'; sleep 3; printf '\e]9;4;0\a'
 When a program reports its state (working, waiting for you, done, failed) with [OSC 7501](https://control-codes.page/proposals/osc-7501/), the session list turns the row's dot into a status mark and shows the state and the program's words on the second line, such as "Needs permission · Run rm -rf build?".
 
 - Working and waiting (for permission, an answer or a sign-in) clear when the program returns to the shell prompt (OSC 133 A) or the shell is replaced.
-- Done and failed clear once you view the session. As with unread notifications, this browser decides whether you have seen it.
+- Done and failed clear once you view the session. As with unread notifications, this browser decides whether you have seen it. Done and failed send no notification and play no sound.
+- Notifications and sounds follow only the program's parent records. When a child record (a report with an `id`), such as a Claude Code subagent, waits for input, sshc does not notify until the parent program waits too. The row still shows the child record's state.
 - Idle shows no mark. A session that is connecting, reconnecting or has ended shows its connection state instead.
-- In a browser, when a program starts waiting for input while the tab is in the background or the window does not have the focus, sshc shows a browser notification and plays the selected sound. Clicking it opens that session, and sshc takes it back once the program stops waiting. A wait that began while you were on another session is announced once, when you leave sshc. sshc asks for permission once with a notice, the first time a program reports its status; you can also allow it later under Settings → Notifications.
+- In a browser, when a program starts waiting for input while the tab is in the background or the window does not have the focus, sshc shows a browser notification and plays the selected sound. Clicking it opens that session, and sshc takes it back once the program stops waiting or starts working again. A wait that began while you were on another session is announced once, when you leave sshc. sshc asks for permission once with a notice, the first time a program reports its status; you can also allow it later under Settings → Notifications.
 - The Android app raises an Android notification when a program starts waiting for you while sshc is closed. Tapping it opens the session, and it goes away when the program stops waiting. The sound and the pop-up follow the "Programs waiting for you" notification channel in Android's settings. The app asks for the notification permission once, under Notices, the first time it receives a program status. For remote sessions, the notification comes only for the sshc engine selected, and while the app's screen keeps running in the background.
 
 To try it, run this inside a pane, then open another session and wait:

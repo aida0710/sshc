@@ -6,7 +6,7 @@ import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { SettingsSection } from "./SettingsSection";
-import { SessionTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
+import { RestartProgramsField, SessionTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
 import { useDescribeFailure, useDraftProblem } from "./settingsDraftContext";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
@@ -20,8 +20,8 @@ const saveFailures: Partial<Record<string, MessageKey>> = {
 };
 
 // sshc エンジンが読むターミナルの設定: ローカルシェルの開始フォルダと種類、最大セッション数、再生バッファ、閉じた
-// セッションを戻せる時間、動いているコマンドの名前を出すか。選んでいるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、
-// そのエンジンが使うプリセットである。
+// セッションを戻せる時間、セッションの名前の付け方、開き直すときに Claude Code を起動し直すかを選ばせるか。選んで
+// いるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、そのエンジンが使うプリセットである。
 export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: {
   api: TerminalSessionsSettingsApi;
   presetId: string;
@@ -58,6 +58,9 @@ export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: 
               <TerminalLimitFields {...groupProps} limits="engine" />
               <UndoCloseTimeField {...groupProps} />
               <SessionTitleField {...groupProps} />
+              <div className="border-t border-line pt-3">
+                <RestartProgramsField {...groupProps} />
+              </div>
             </div>
           </PageSection>
         </div>

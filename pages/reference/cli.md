@@ -308,6 +308,8 @@ sshc terminal send <session-id> --text 'partial input' --no-enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
+sshc terminal mute <session-id>
+sshc terminal unread <session-id> --off
 sshc terminal close <session-id>
 ```
 
@@ -322,3 +324,5 @@ sshc terminal close <session-id>
 - `--auto`を付けると固定を外し、画面の［自動の名前に戻す］と同じく、プログラムが設定したタイトル、無ければ接続名またはシェル名を表示します。名前と`--auto`は同時に指定できません。
 - `-`で始まる名前は、`sshc terminal rename <session-id> --json -- -dev`のように`--`の後ろに書いてください。`--`より後ろはオプションとして読みません。
 - `--json`の結果では、`presentation.titlePinned`で名前が固定されているかを確認できます。
+
+`mute`は、画面の［ミュート］と同じく、そのセッションの通知・通知音・未読の数を止めます。`unread`は、画面の［未読にする］と同じく、あとで戻るための未読の印を付けます。どちらも`--off`で外します。`--json`の結果では、`muted`と`markedUnread`で確認できます。

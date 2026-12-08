@@ -261,6 +261,8 @@ type terminalFixture struct {
 	typedPassword  string
 	passwordSavers []*passwordSavingReadinessPTY
 	typedAnswers   recordedTypedPasswordAnswers
+	// restartPrograms は、ターミナルの設定の restartPrograms である。
+	restartPrograms atomic.Bool
 }
 
 func (f *terminalFixture) connect(alias string) terminal.Process {
@@ -472,9 +474,10 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		Connect: func(_ context.Context, alias string, _ terminal.Size) (terminal.Process, error) {
 			return fixture.connect(alias), nil
 		},
-		Connected:      fixture.record,
-		TypedPasswords: &fixture.typedAnswers,
-		ExpectedOrigin: fixture.origin,
+		Connected:       fixture.record,
+		TypedPasswords:  &fixture.typedAnswers,
+		ExpectedOrigin:  fixture.origin,
+		RestartPrograms: fixture.restartPrograms.Load,
 	})
 	server.Config.Handler = engine
 	server.Start()

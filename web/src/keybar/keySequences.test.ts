@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { keyBarInput, withModifiers, type KeyModifiers } from "./keySequences";
 
-const none: KeyModifiers = { ctrl: false, alt: false };
-const ctrl: KeyModifiers = { ctrl: true, alt: false };
-const alt: KeyModifiers = { ctrl: false, alt: true };
+const none: KeyModifiers = { ctrl: false, alt: false, shift: false };
+const ctrl: KeyModifiers = { ...none, ctrl: true };
+const alt: KeyModifiers = { ...none, alt: true };
+const shift: KeyModifiers = { ...none, shift: true };
 const normalCursor = { applicationCursorKeys: false };
 const applicationCursor = { applicationCursorKeys: true };
 
@@ -35,16 +36,26 @@ describe("keyBarInput for the named keys", () => {
   it("adds a held Ctrl or Alt as xterm's modifier number", () => {
     expect(keyBarInput({ key: "ArrowLeft" }, ctrl, normalCursor)).toBe("\x1b[1;5D");
     expect(keyBarInput({ key: "ArrowLeft" }, alt, applicationCursor)).toBe("\x1b[1;3D");
-    expect(keyBarInput({ key: "F2" }, { ctrl: true, alt: true }, normalCursor)).toBe("\x1b[1;7Q");
+    expect(keyBarInput({ key: "F2" }, { ctrl: true, alt: true, shift: false }, normalCursor)).toBe("\x1b[1;7Q");
     expect(keyBarInput({ key: "Delete" }, ctrl, normalCursor)).toBe("\x1b[3;5~");
     expect(keyBarInput({ key: "Escape" }, alt, normalCursor)).toBe("\x1b\x1b");
     expect(keyBarInput({ key: "Backspace" }, ctrl, normalCursor)).toBe("\b");
     expect(keyBarInput({ key: "Ctrl+C" }, alt, normalCursor)).toBe("\x1b\x03");
   });
 
-  it("sends nothing for Ctrl and Alt, which are held for the next key", () => {
+  it("adds a held Shift as xterm does: a modifier number on the arrows, Shift+Tab on Tab", () => {
+    expect(keyBarInput({ key: "ArrowUp" }, shift, normalCursor)).toBe("\x1b[1;2A");
+    expect(keyBarInput({ key: "ArrowRight" }, { ctrl: true, alt: false, shift: true }, normalCursor)).toBe("\x1b[1;6C");
+    expect(keyBarInput({ key: "PageDown" }, shift, normalCursor)).toBe("\x1b[6;2~");
+    expect(keyBarInput({ key: "Tab" }, shift, normalCursor)).toBe("\x1b[Z");
+    expect(keyBarInput({ key: "Enter" }, shift, normalCursor)).toBe("\r");
+  });
+
+  it("sends nothing for the modifiers, which are held for the next key, nor for the joystick itself", () => {
     expect(keyBarInput({ key: "Control" }, none, normalCursor)).toBe("");
     expect(keyBarInput({ key: "Alt" }, none, normalCursor)).toBe("");
+    expect(keyBarInput({ key: "Shift" }, none, normalCursor)).toBe("");
+    expect(keyBarInput({ key: "ArrowJoystick" }, none, normalCursor)).toBe("");
   });
 });
 
@@ -66,8 +77,15 @@ describe("withModifiers for typed text", () => {
     expect(withModifiers("c", ctrl)).toBe("\x03");
     expect(withModifiers("C", ctrl)).toBe("\x03");
     expect(withModifiers("b", alt)).toBe("\x1bb");
-    expect(withModifiers("c", { ctrl: true, alt: true })).toBe("\x1b\x03");
+    expect(withModifiers("c", { ctrl: true, alt: true, shift: false })).toBe("\x1b\x03");
     expect(withModifiers("|", ctrl)).toBe("|");
+  });
+
+  it("types a held Shift's letter in capitals, with Ctrl and Alt still applied", () => {
+    expect(withModifiers("a", shift)).toBe("A");
+    expect(withModifiers("b", { ctrl: false, alt: true, shift: true })).toBe("\x1bB");
+    expect(withModifiers("c", { ctrl: true, alt: false, shift: true })).toBe("\x03");
+    expect(withModifiers("ls", shift)).toBe("ls");
   });
 
   it("leaves a run of text alone, even one that spells a key name", () => {

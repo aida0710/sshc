@@ -1,14 +1,16 @@
 import { useCallback, useRef, useState } from "react";
-import { isModifierHeld, releaseAfterKey, releasedModifiers, tapModifier, type ModifierName, type Modifiers } from "./modifierLatch";
+import { isModifierHeld, modifierNames, releaseAfterKey, releasedModifiers, tapModifier, type ModifierName, type Modifiers } from "./modifierLatch";
+import type { KeyModifiers } from "../keybar/keySequences";
 
-// useModifierKeys holds the key bar's Ctrl and Alt for one terminal.
-// takeModifiers is called from the terminal's input callbacks, which outlive a
-// render, so it reads the latest state through a ref instead of a captured value.
+// useModifierKeys は、1つのターミナルのキーバーの Ctrl・Alt・Shift を持つ。takeModifiers はターミナルの入力の
+// コールバックから呼ばれ、そのコールバックは描画より長く生きるので、閉じ込めた値ではなく ref から今の状態を読む。
 export function useModifierKeys() {
   const [modifiers, setModifiers] = useState<Modifiers>(releasedModifiers);
   const latest = useRef(modifiers);
   latest.current = modifiers;
-  const previousTap = useRef<Record<ModifierName, number>>({ ctrl: Number.NEGATIVE_INFINITY, alt: Number.NEGATIVE_INFINITY });
+  const previousTap = useRef<Record<ModifierName, number>>({
+    ctrl: Number.NEGATIVE_INFINITY, alt: Number.NEGATIVE_INFINITY, shift: Number.NEGATIVE_INFINITY,
+  });
 
   const tap = useCallback((name: ModifierName) => {
     const now = performance.now();
@@ -17,12 +19,11 @@ export function useModifierKeys() {
     setModifiers((current) => ({ ...current, [name]: tapModifier(current[name], elapsed) }));
   }, []);
 
-  // takeModifiers answers which modifiers apply to the key being sent and lets
-  // go of those that were held for that key only.
-  const takeModifiers = useCallback(() => {
-    const { ctrl, alt } = latest.current;
-    if (ctrl === "once" || alt === "once") setModifiers(releaseAfterKey);
-    return { ctrl: isModifierHeld(ctrl), alt: isModifierHeld(alt) };
+  // takeModifiers は、送るキーに効く修飾を答え、そのキーのためだけに押さえていた修飾を外す。
+  const takeModifiers = useCallback((): KeyModifiers => {
+    const current = latest.current;
+    if (modifierNames.some((name) => current[name] === "once")) setModifiers(releaseAfterKey);
+    return { ctrl: isModifierHeld(current.ctrl), alt: isModifierHeld(current.alt), shift: isModifierHeld(current.shift) };
   }, []);
 
   return { modifiers, tap, takeModifiers };

@@ -22,6 +22,8 @@ const (
 	terminalCreate
 	terminalRename
 	terminalClose
+	terminalMute
+	terminalUnread
 )
 
 type terminalInvocation struct {
@@ -36,13 +38,15 @@ type terminalInvocation struct {
 	// UnpinTitle は rename --auto で立つ。Title の代わりに表示名の固定を外し、
 	// 画面の「Use automatic name」と同じく自動の名前へ戻す。
 	UnpinTitle bool
-	Text       string
-	Cursor     uint64
-	Limit      int
-	WaitFor    string
-	Timeout    time.Duration
-	JSON       bool
-	Submit     bool
+	// TurnOff は mute --off と unread --off で立つ。ミュートか、手で付けた未読の印を外す。
+	TurnOff bool
+	Text    string
+	Cursor  uint64
+	Limit   int
+	WaitFor string
+	Timeout time.Duration
+	JSON    bool
+	Submit  bool
 }
 
 const (
@@ -61,6 +65,7 @@ const (
 var terminalActionNames = map[string]terminalAction{
 	"list": terminalList, "show": terminalShow, "read": terminalRead, "send": terminalSend,
 	"wait": terminalWait, "create": terminalCreate, "rename": terminalRename, "close": terminalClose,
+	"mute": terminalMute, "unread": terminalUnread,
 }
 
 var (
@@ -78,6 +83,12 @@ var (
 	terminalRenameOptions = commandOptions{command: "terminal rename", options: []commandOption{
 		switchOption("--auto"), jsonOption,
 	}, endsAtDelimiter: true}
+	terminalMuteOptions = commandOptions{command: "terminal mute", options: []commandOption{
+		switchOption("--off"), jsonOption,
+	}}
+	terminalUnreadOptions = commandOptions{command: "terminal unread", options: []commandOption{
+		switchOption("--off"), jsonOption,
+	}}
 	terminalReadLimitBounds = integerBounds{minimum: 0, maximum: terminalCLIMaxReadBytes, kind: "a number"}
 )
 
@@ -120,6 +131,10 @@ func parseTerminalInvocation(args []string) (invocation, error) {
 		err = readTerminalCreate(rest, &parsed)
 	case terminalRename:
 		err = readTerminalRename(rest, &parsed)
+	case terminalMute:
+		err = readTerminalTurnOff(terminalMuteOptions, rest, &parsed)
+	case terminalUnread:
+		err = readTerminalTurnOff(terminalUnreadOptions, rest, &parsed)
 	}
 	if err != nil {
 		return invalidInvocation(err.Error())
@@ -218,6 +233,17 @@ func readTerminalRename(args []string, parsed *terminalInvocation) error {
 		return fmt.Errorf("terminal rename requires a non-empty title or --auto")
 	}
 	parsed.Title = titles[0]
+	return nil
+}
+
+// readTerminalTurnOff は、mute と unread の --off と --json を読む。
+func readTerminalTurnOff(options commandOptions, args []string, parsed *terminalInvocation) error {
+	arguments, err := options.parseWithoutPositionals(args)
+	if err != nil {
+		return err
+	}
+	parsed.TurnOff = arguments.has("--off")
+	parsed.JSON = arguments.has("--json")
 	return nil
 }
 

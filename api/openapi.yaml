@@ -404,12 +404,18 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
     post:
       operationId: restoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TerminalRestoreRequest" }
       responses:
         "200":
           description: The offer was ended and its sessions opened, as far as they could be
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalRestoreResult" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -910,6 +916,12 @@ paths:
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
     post:
       operationId: remoteEngineRestoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminalRestoreRequest'
       responses:
         '200':
           description: The offer was ended and its sessions opened, as far as they could be
@@ -1545,6 +1557,52 @@ paths:
       responses:
         '200':
           description: The session list after pinning or unpinning the display title
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalSessionList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/engines/{alias}/terminal/sessions/{id}/notifications:
+    put:
+      operationId: remoteEngineSetTerminalSessionNotifications
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTerminalSessionNotificationsRequest'
+      responses:
+        '200':
+          description: The session list after muting or marking the session
           content:
             application/json:
               schema:
@@ -2502,6 +2560,34 @@ paths:
       responses:
         "200":
           description: The session list after pinning or unpinning the display title
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  # セッションごとの通知の扱い。ミュートは、そのセッションの通知・音・未読の数を止め、状態の印は残す。エンジンを
+  # 起動し直しても残る。unread は、あとで戻るために手で付ける未読の印で、音も通知も出さない。画面は、そのセッションを
+  # 次に見たときに unread を false にする。送らなかった項目は変えない。
+  /api/v1/terminal/sessions/{id}/notifications:
+    put:
+      operationId: setTerminalSessionNotifications
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetTerminalSessionNotificationsRequest" }
+      responses:
+        "200":
+          description: The session list after muting or marking the session
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalSessionList" }
@@ -5889,6 +5975,13 @@ components:
         programProgress: { $ref: "#/components/schemas/TerminalProgramProgress" }
         # プログラムが OSC 7501 で知らせた状態のうち、いちばんユーザーの手を要するもの。無ければ省略する。
         programStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
+        # 通知と音が従う状態。programStatus と同じ選び方を、親の記録（祖先の記録が無い記録）だけでする。サブエージェント
+        # のような子の記録が待っても、画面はこれが待つまで通知しない。programStatus があるときは必ずある。
+        mainProgramStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
+        # ユーザーがこのセッションをミュートしているあいだだけ true。
+        muted: { type: boolean }
+        # ユーザーが手で未読の印を付けているあいだだけ true。
+        markedUnread: { type: boolean }
         exited: { $ref: "#/components/schemas/TerminalExit" }
         # 現在開いている転送。
         forwards: { type: array, items: { $ref: "#/components/schemas/TerminalForward" } }
@@ -6097,6 +6190,17 @@ components:
         # The name the user gave the session, when it had one.
         pinnedTitle: { type: string }
         workingDirectory: { type: string }
+        # 前のシェルの前面で走っていて、開き直すときに同じ会話で起動し直せるプログラムの名前（Claude Code）。
+        # 会話の番号が分かり、作業フォルダで始まるセッションで、ターミナルの設定の restartPrograms がオフでない
+        # ときだけ付く。
+        program: { type: string, minLength: 1, maxLength: 64 }
+    TerminalRestoreRequest:
+      type: object
+      additionalProperties: false
+      required: [startPrograms]
+      properties:
+        # program の付いたセッションで、そのプログラムを同じ会話で起動し直すか。
+        startPrograms: { type: boolean }
     TerminalRestoreResult:
       type: object
       additionalProperties: false
@@ -6420,6 +6524,13 @@ components:
         # その問いには答えない。
         fingerprint: { type: string, minLength: 1, maxLength: 128 }
         accept: { type: boolean }
+    SetTerminalSessionNotificationsRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        muted: { type: boolean }
+        unread: { type: boolean }
     SetTerminalSessionTitleRequest:
       type: object
       additionalProperties: false
@@ -7680,7 +7791,7 @@ components:
       properties:
         key:
           type: string
-          enum: [DirectInput, Control, Alt, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
+          enum: [DirectInput, Control, Alt, Shift, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowJoystick, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
         # 自作のキーに出す文字。
         label: { type: string, minLength: 1, maxLength: 8 }
         # 自作のキーが送る内容。Tab と改行のほかの制御文字は送れない。
@@ -8004,6 +8115,9 @@ components:
         preferGeneratedTitle: { type: boolean }
         # 閉じたセッションを取り消せる秒数。0 は取り消せず、閉じるとすぐ止める。ほかは 10〜300。無いときは 30 秒。
         undoCloseSeconds: { type: integer, minimum: 0, maximum: 300 }
+        # sshc エンジンの再起動のあとにセッションを開き直すとき、前のシェルで走っていた Claude Code を同じ会話で
+        # 起動し直すかを、開き直す確認の中で選べるようにするか。無いときは選べる。
+        restartPrograms: { type: boolean }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }
@@ -8099,6 +8213,16 @@ components:
         shortcutPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
         # スマホで使うキーバーのプリセットの id。省略は既定の並び。
         keyBarPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+        # キーバーのジョイスティックを倒し続けたとき、繰り返し始めるまでの待ち（ミリ秒）。省略は画面の既定の値。
+        joystickRepeatDelayMilliseconds: { type: integer, minimum: 150, maximum: 1000 }
+        # 上下に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickVerticalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # 左右に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickHorizontalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # スマホでアプリに戻ったとき、離れたときに開いていたキーボードを開き直す。省略は開き直さない。
+        reopenKeyboardOnReturn: { type: boolean }
+        # スマホでターミナルをタップしてもキーボードを開かず、キーバーのキーボードのボタンでだけ開く。省略はタップで開く。
+        openKeyboardManually: { type: boolean }
     NotificationSound:
       type: object
       additionalProperties: false

@@ -229,6 +229,9 @@ type EmbeddedTerminal struct {
 	// UndoCloseSecondsは、閉じたセッションを取り消せる秒数。0なら取り消せず、閉じるとすぐ止める。nilなら既定
 	// （terminal.DefaultUndoCloseTime）。
 	UndoCloseSeconds *int `json:"undoCloseSeconds,omitempty"`
+	// RestartProgramsは、セッションを開き直すときに、前のシェルで走っていたClaude Codeを同じ会話で起動し直すかを
+	// 選ばせるか。nilなら選ばせる。
+	RestartPrograms *bool `json:"restartPrograms,omitempty"`
 	// LocalShellProfileは検出済みprofileの安定IDであり、command文字列ではない。
 	LocalShellProfile string `json:"localShellProfile,omitempty"`
 	// StartDirectory は、ローカルシェルが始まる場所である。

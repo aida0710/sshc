@@ -55,6 +55,9 @@ type Session struct {
 	// いなければ nil。blockedReported は、最後に知らせた内容である。blocked_program.go。
 	programBlocked  func(BlockedProgramChange)
 	blockedReported bool
+	// muted と markedUnread は、ユーザーが決めた通知の扱いである。notification_marks.go。
+	muted        bool
+	markedUnread bool
 	// screenPrompt は、問いを報告できないプログラムの画面から、問いを読み取る。screen_prompt_watch.go。
 	screenPrompt screenPromptWatch
 	// visible は、つながっているブラウザのどれかがこのセッションを見せているかもしれないかである。replies は、
@@ -75,8 +78,16 @@ type Session struct {
 	// 新しいシェルで何かを実行するまで持つ。resume_program.go。
 	resumeProgram   string
 	resumeDirectory string
+	// resumeLaunch は、resumeProgram を同じ会話で起動し直すのに要るものである。分からなければ空。
+	resumeLaunch ProgramLaunch
 	// resumeStartsInDirectory は、新しいシェルが、そのプログラムの走っていたフォルダで始まることを表す。
 	resumeStartsInDirectory bool
+	// restartProgramOnConnect は、開き直したセッションの最初のシェルに、resumeProgram を起動し直すコマンドを
+	// 打ち込むことを表す。ユーザーが開き直すときに選ぶ。
+	restartProgramOnConnect bool
+	// launchLookup は、今のシェルの前面のプログラムを同じ会話で起動し直すのに要るものを探す。
+	// program_launch_lookup.go。
+	launchLookup programLaunchLookup
 
 	reopen         func(ctx context.Context, size Size) (Process, error)
 	reconnectError func(error) (retry bool, problem string)
@@ -149,6 +160,12 @@ type View struct {
 	ProgramProgress *ProgramProgress
 	// ProgramStatus は、出す OSC 7501 の記録である。無ければ nil。
 	ProgramStatus *ProgramStatus
+	// MainProgramStatus は、通知と音が従う OSC 7501 の記録である。親の記録だけから選ぶ。無ければ nil。
+	MainProgramStatus *ProgramStatus
+	// Muted は、ユーザーがこのセッションの通知・音・未読の数を止めたかである。状態の印は止めない。
+	Muted bool
+	// MarkedUnread は、ユーザーがあとで戻るために手で付けた未読の印である。
+	MarkedUnread bool
 	// Forwards は、このセッションが開いている転送である。
 	Forwards     []Forward
 	Presentation Presentation
@@ -241,6 +258,7 @@ func (s *Session) View() View {
 			Program: title.program, Directory: title.directory,
 		},
 		NotificationVersion: s.notificationVersion,
+		Muted:               s.muted, MarkedUnread: s.markedUnread,
 	}
 	if s.lastNotification != nil {
 		notification := *s.lastNotification
@@ -251,6 +269,7 @@ func (s *Session) View() View {
 		view.ProgramProgress = &progress
 	}
 	view.ProgramStatus = s.programStatus.summary()
+	view.MainProgramStatus = s.programStatus.mainSummary()
 	view.Resume = s.resumeHintLocked()
 	if s.reconnection.view != nil {
 		status := *s.reconnection.view
@@ -493,6 +512,7 @@ func (s *Session) forceClose() error {
 func (s *Session) observeProcess(pending State, successMessage string) {
 	s.mutex.Lock()
 	s.noteProgramToResumeLocked()
+	s.launchLookup.forget()
 	// 前のシェルはもう無い。それが報告したこと（名前、進み具合、走っているコマンド、可視の報告の求め）は
 	// 新しいシェルのものではない。
 	s.forgetShellReportsLocked()
@@ -547,55 +567,72 @@ func (s *Session) observeProcess(pending State, successMessage string) {
 //
 // 動いていた tmux のセッションに戻ったなら、前のプログラムはそこで動いている。新しいシェルとは
 // 言わず、続きからの案内も、打ち込む起動時のコマンドも要らない。
+//
+// 開き直したセッションでユーザーがプログラムの起動し直しを選んでいれば、案内の代わりに、起動時のものの最後に
+// そのコマンドを打ち込む。打ち込んだコマンドはシェルが表示するので、同じことを案内の行とカードで言わない。
 func (s *Session) announceConnected(process Process, generation uint64, successMessage string) {
 	resumed := resumedTmuxSession(process)
+	s.mutex.Lock()
 	if resumed {
-		s.mutex.Lock()
-		s.resumeProgram, s.resumeDirectory = "", ""
-		s.mutex.Unlock()
+		s.forgetProgramToResumeLocked()
 	}
+	restart := s.takeProgramRestartLocked()
+	s.mutex.Unlock()
 	if successMessage != "" {
 		if resumed {
 			successMessage = reattachedTmuxMessage
 		}
 		s.publish([]byte(successMessage))
 	}
-	s.announceProgramToResume()
+	if restart == "" {
+		s.announceProgramToResume()
+	}
 	s.signalConnected()
 	s.startLog(process, generation)
 	if !resumed {
-		s.sendStartup(process)
+		s.sendStartup(process, restart)
 	}
 }
 
 // reattachedTmuxMessage は、再接続で動いていた tmux のセッションに戻ったときに書く行である。
 const reattachedTmuxMessage = "\r\n[sshc] 再接続しました。\r\n"
 
-// sendStartup は、Spec.Startup の知らせと手順を、使える状態になった Process へ送る。
+// sendStartup は、Spec.Startup の知らせと手順を、使える状態になった Process へ送る。restart が空でなければ、
+// 手順のあとにそれを打ち込む（プログラムの起動し直し）。起動時の手順がフォルダの移動や環境の用意をすることが
+// あるので、それが済んでから起動する。
 //
 // 世代ごとに呼ぶので、再接続した新しいシェルにも同じものが届く。SSH の Process では
 // Ready を待ってから送るので、手順は認証の問いへ答えとして流れず、知らせも
 // 認証の問いに紛れない。待つ文字列のある手順を含むときは、待つあいだ呼び手を止めない
 // よう、別の goroutine で送る（runStartupSteps）。
-func (s *Session) sendStartup(process Process) {
-	if s.startup == nil {
-		return
+func (s *Session) sendStartup(process Process, restart string) {
+	var startup Startup
+	if s.startup != nil {
+		startup = s.startup()
 	}
-	startup := s.startup()
+	if restart != "" {
+		startup.Steps = append(startup.Steps, StartupStep{Send: restart, Enter: true})
+	}
 	if announcer, ok := process.(Announcer); ok && startup.Notice != "" {
 		announcer.Announce(startup.Notice)
 	}
 	s.hideInLog(startup.Secrets)
+	s.mutex.Lock()
+	generation := s.generation
+	s.mutex.Unlock()
 	if !startupStepsWait(startup.Steps) {
 		for _, step := range startup.Steps {
 			_, _ = process.Write(step.payload())
 		}
+		s.forgetRestartedProgram(generation, restart)
 		return
 	}
-	s.mutex.Lock()
-	generation := s.generation
-	s.mutex.Unlock()
-	go s.runStartupSteps(process, generation, startup)
+	go func() {
+		// 手順が途中で止まったら、起動し直すコマンドは入力していないので、案内を残す。
+		if s.runStartupSteps(process, generation, startup) {
+			s.forgetRestartedProgram(generation, restart)
+		}
+	}()
 }
 
 // startPump は、セッションを動かし始める。回線の知らせは、呼び出し側へ戻る前に受け取り始める。

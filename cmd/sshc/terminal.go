@@ -114,6 +114,12 @@ func executeTerminal(ctx context.Context, engine *engineAPI, called terminalInvo
 			return nil, err
 		}
 		return resolveExactTerminalSession(updated.Sessions, session.Id)
+	case terminalMute, terminalUnread:
+		var updated api.TerminalSessionList
+		if err := engine.sendJSON(ctx, http.MethodPut, path+"/notifications", terminalNotificationsRequest(called), &updated); err != nil {
+			return nil, err
+		}
+		return resolveExactTerminalSession(updated.Sessions, session.Id)
 	case terminalClose:
 		var updated api.TerminalSessionList
 		if err := engine.sendJSON(ctx, http.MethodDelete, path, nil, &updated); err != nil {
@@ -137,6 +143,16 @@ func terminalTitleRequest(called terminalInvocation) api.SetTerminalSessionTitle
 		return api.SetTerminalSessionTitleRequest{Title: nil}
 	}
 	return api.SetTerminalSessionTitleRequest{Title: &called.Title}
+}
+
+// terminalNotificationsRequest は、PUT /notifications の本文を作る。mute はミュートだけを、unread は手で付ける
+// 未読の印だけを変え、もう一方は送らないので変わらない。
+func terminalNotificationsRequest(called terminalInvocation) api.SetTerminalSessionNotificationsRequest {
+	turnOn := !called.TurnOff
+	if called.Action == terminalMute {
+		return api.SetTerminalSessionNotificationsRequest{Muted: &turnOn}
+	}
+	return api.SetTerminalSessionNotificationsRequest{Unread: &turnOn}
 }
 
 func terminalSessions(ctx context.Context, engine *engineAPI) (api.TerminalSessionList, error) {

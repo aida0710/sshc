@@ -1,6 +1,6 @@
 import type { PaneEdge } from "../splitView/layout";
 import type { RefObject } from "react";
-import type { TerminalSession } from "../api/terminalSessions";
+import type { TerminalSession, TerminalSessionNotificationsChange } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { MenuGroup, MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
@@ -23,6 +23,7 @@ export function SessionRowMenu({
   canMoveDown,
   onRename,
   onUnpinTitle,
+  onChangeNotifications,
   onDuplicate,
   onMoveUp,
   onMoveDown,
@@ -44,6 +45,8 @@ export function SessionRowMenu({
   canMoveDown: boolean;
   onRename: () => void;
   onUnpinTitle: () => void;
+  // onChangeNotifications は、セッションをミュートするか、手で未読の印を付けるか外す。
+  onChangeNotifications: (change: TerminalSessionNotificationsChange) => void;
   onDuplicate: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -62,6 +65,12 @@ export function SessionRowMenu({
       {session.presentation?.titlePinned !== true ? null : (
         <MenuItem onSelect={choose(onUnpinTitle)}>{t("terminal.unpinTitle")}</MenuItem>
       )}
+      <MenuItem onSelect={choose(() => onChangeNotifications({ muted: session.muted !== true }))}>
+        {t(session.muted === true ? "terminal.unmute" : "terminal.mute")}
+      </MenuItem>
+      <MenuItem onSelect={choose(() => onChangeNotifications({ unread: session.markedUnread !== true }))}>
+        {t(session.markedUnread === true ? "terminal.markRead" : "terminal.markUnread")}
+      </MenuItem>
       <MenuItem disabled={!canDuplicate} onSelect={choose(onDuplicate)}>
         {t("terminal.duplicate")}
       </MenuItem>

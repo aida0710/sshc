@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -139,6 +140,50 @@ func TestTerminalRenamePinsTheTitleThroughTheTitleRoute(t *testing.T) {
 	}
 	if session := result.(api.TerminalSession); session.Title != "deploy" || pinned.Load() != 1 {
 		t.Fatalf("result = %#v, title requests = %d", result, pinned.Load())
+	}
+}
+
+// mute と unread は、画面の行のメニューと同じ PUT /notifications を通り、それぞれ自分の項目だけを送る。もう一方を
+// 送ると、エージェントがミュートしただけで、ユーザーが付けた未読の印まで消えてしまう。
+func TestTerminalMuteAndUnreadSendOnlyTheirOwnSetting(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		called terminalInvocation
+		want   string
+	}{
+		{"mute", terminalInvocation{Action: terminalMute}, `{"muted":true}`},
+		{"unmute", terminalInvocation{Action: terminalMute, TurnOff: true}, `{"muted":false}`},
+		{"mark unread", terminalInvocation{Action: terminalUnread}, `{"unread":true}`},
+		{"mark read", terminalInvocation{Action: terminalUnread, TurnOff: true}, `{"unread":false}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var sent atomic.Value
+			engine := testTerminalEngine(t, http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+				response.Header().Set("Content-Type", "application/json")
+				switch request.URL.Path {
+				case "/api/v1/terminal/sessions":
+					_ = json.NewEncoder(response).Encode(api.TerminalSessionList{Sessions: []api.TerminalSession{terminalTestSession("connected")}})
+				case "/api/v1/terminal/sessions/" + terminalTestID + "/notifications":
+					body, _ := io.ReadAll(request.Body)
+					if request.Method != http.MethodPut {
+						t.Errorf("method = %s, want PUT", request.Method)
+					}
+					sent.Store(strings.TrimSpace(string(body)))
+					_ = json.NewEncoder(response).Encode(api.TerminalSessionList{Sessions: []api.TerminalSession{terminalTestSession("connected")}})
+				default:
+					t.Errorf("unexpected %s %s", request.Method, request.URL.Path)
+					http.NotFound(response, request)
+				}
+			}))
+			called := test.called
+			called.Selector = terminalTestID[:8]
+			if _, err := executeTerminal(context.Background(), engine, called); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := sent.Load().(string); got != test.want {
+				t.Fatalf("body = %s, want %s", got, test.want)
+			}
+		})
 	}
 }
 

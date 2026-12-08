@@ -29,6 +29,7 @@ import { flushSync } from "react-dom";
 import { KeyBar } from "./KeyBar";
 import { useKeyBarLayout } from "../keybar/keyBarPresets";
 import { offersDirectInput } from "../keybar/keyBarLayout";
+import { useScreenInterface } from "../settings/presetInterface";
 import { setDirectInput, useDirectInput } from "./useDirectInput";
 import { useModifierKeys } from "./useModifierKeys";
 import type { ModifierName } from "./modifierLatch";
@@ -267,6 +268,9 @@ export function TerminalView({
   const reducedMotion = useReducedMotion();
   const mobile = useMediaQuery(mobileViewportQuery);
   const touchTerminal = useTouchTerminal();
+  // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。キーバーと入力欄はスマホの組み方に
+  // しか出ないので、タッチの PC の大きさの画面では、今までどおりタップで開く。
+  const keyboardFromButtonOnly = useScreenInterface().openKeyboardManually === true && mobile;
   const touchLinkUnderlines = useTouchLinkUnderlines();
   const everyLinkUnderlined = touchTerminal && touchLinkUnderlines;
   const resolvedFontSize = fontSize ?? defaultFontSize;
@@ -599,13 +603,14 @@ export function TerminalView({
       // ターミナルが受け取る（下の holdModifier）。
       typingTarget: () => composerField.current ?? view,
       stoppedScrolling: () => assembled.current?.touchStoppedScrolling() === true,
+      tapOpensKeyboard: !keyboardFromButtonOnly,
     });
     assembled.current?.fit();
     return () => {
       releaseImeKeys();
       detachOverlay();
     };
-  }, [touchTerminal, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled]);
+  }, [touchTerminal, keyboardFromButtonOnly, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled]);
 
   // セッションを出す（開く、選ぶ、ほかを閉じて残った）と、そのセッションにフォーカスする。タッチのターミナルは
   // そのままにする。フォーカスするとソフトウェアキーボードが上がる。キーボードは、ターミナルを押したときだけ
@@ -701,6 +706,12 @@ export function TerminalView({
     const typingInTerminal = terminal.current?.textarea !== undefined && document.activeElement === terminal.current.textarea;
     flushSync(() => setDirectInput(false));
     if (typingInTerminal) composerField.current?.focus();
+  }
+
+  // showKeyboard は、キーバーのキーボードのボタンから、打つ先（入力欄か、直接入力のときはターミナル）にフォーカスして
+  // キーボードを開く。
+  function showKeyboard() {
+    (composerField.current ?? terminal.current)?.focus();
   }
 
   function resumeProgram(command: string) {
@@ -992,6 +1003,7 @@ export function TerminalView({
         directInput={directInput}
         onKey={(key) => assembled.current?.sendKey(key)}
         onDirectInput={switchDirectInput}
+        onShowKeyboard={keyboardFromButtonOnly ? showKeyboard : undefined}
       />
       {directInput ? null : <TerminalComposer
         value={composer.text}

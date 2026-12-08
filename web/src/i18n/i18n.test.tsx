@@ -55,6 +55,7 @@ describe("the catalogue", () => {
         "menu.displaySettings",
         "menu.language",
         "menu.others",
+        "palette.settingPlace",
         "runTarget.thisMachine",
         "section.about",
         "section.connections",

@@ -78,6 +78,9 @@ type TerminalHandlers struct {
 	// RestoreOffers は、前のエンジンが止まったときに開いていたセッションを持つ。nil なら
 	// 開き直しの受け口を登録しない。
 	RestoreOffers *terminalrestore.Service
+	// RestartPrograms は、開き直すときに、前のシェルで走っていたプログラムを同じ会話で起動し直すかを選ばせるかを
+	// 返す（ターミナルの設定の restartPrograms）。nil なら選ばせない。
+	RestartPrograms func() bool
 	// Startup は、alias に割り当てた起動スニペットを、この接続で送るかを決める。
 	// コマンドは変数（シークレットを含む）を展開したもので、認証とリモートシェルの
 	// 起動が済んでから送る。送らない理由の案内も、同じ時点でターミナルへ書く。
@@ -118,6 +121,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)
+	engine.PUT("/api/v1/terminal/sessions/:id/notifications", handlers.SetNotifications)
 	engine.DELETE("/api/v1/terminal/sessions/:id", handlers.Close)
 	engine.POST("/api/v1/terminal/sessions/:id/close", handlers.CloseWithUndo)
 	engine.POST("/api/v1/terminal/sessions/:id/undo-close", handlers.UndoClose)
@@ -233,6 +237,15 @@ func describeSession(view terminal.View) api.TerminalSession {
 	}
 	if view.ProgramStatus != nil {
 		described.ProgramStatus = describeProgramStatus(*view.ProgramStatus)
+	}
+	if view.MainProgramStatus != nil {
+		described.MainProgramStatus = describeProgramStatus(*view.MainProgramStatus)
+	}
+	if view.Muted {
+		described.Muted = &view.Muted
+	}
+	if view.MarkedUnread {
+		described.MarkedUnread = &view.MarkedUnread
 	}
 	if view.Alias != "" {
 		alias := view.Alias

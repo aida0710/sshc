@@ -151,6 +151,7 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		CommandScrollbarMarks:  &off,
 		RunningCommandTitle:    &off,
 		PreferGeneratedTitle:   &off,
+		RestartPrograms:        &off,
 		LocalShellProfile:      "fish",
 		Appearance:             &TerminalAppearance{Palette: "dracula"},
 		ConversationFontSize:   18,
@@ -173,6 +174,16 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 	}
 	if service.TerminalPreferGeneratedTitle() {
 		t.Fatal("the generated title still goes before the shell's after the preset turned it off")
+	}
+	if service.TerminalRestartPrograms() {
+		t.Fatal("reopening still offers to start Claude Code again after the preset turned it off")
+	}
+}
+
+func TestReopeningOffersToStartClaudeCodeAgainUntilThePresetSaysOtherwise(t *testing.T) {
+	service, _ := newTerminalService(t)
+	if !service.TerminalRestartPrograms() {
+		t.Fatal("a preset that says nothing does not offer to start Claude Code again")
 	}
 }
 

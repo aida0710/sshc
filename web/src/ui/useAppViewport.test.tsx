@@ -30,6 +30,30 @@ it("fits the visual viewport and restores navigation after the keyboard closes",
   expect(document.documentElement.style.getPropertyValue("--app-viewport-height")).toBe("");
 });
 
+it("still marks the screen as short when the field lets go of the focus before the keyboard is down", async () => {
+  const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0, scale: 1 });
+  vi.stubGlobal("visualViewport", viewport);
+  vi.stubGlobal("innerHeight", 700);
+  const { unmount } = renderHook(useAppViewport);
+  const input = document.createElement("input");
+  document.body.append(input);
+  act(() => {
+    input.focus();
+    viewport.height = 360;
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await act(async () => { input.blur(); });
+  expect(document.documentElement.dataset.keyboardOpen).toBe("false");
+  expect(document.documentElement.dataset.viewportShortened).toBe("true");
+  act(() => {
+    viewport.height = 700;
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  expect(document.documentElement.dataset.viewportShortened).toBe("false");
+  unmount();
+  expect(document.documentElement.dataset.viewportShortened).toBeUndefined();
+});
+
 it("does not refit the terminal grid while pinch zoom is active", () => {
   const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0, scale: 1 });
   vi.stubGlobal("visualViewport", viewport);

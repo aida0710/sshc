@@ -782,6 +782,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        put: operations["remoteEngineSetTerminalSessionNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/terminal/sessions/{id}/workspace": {
         parameters: {
             query?: never;
@@ -1287,6 +1304,22 @@ export interface paths {
         };
         get?: never;
         put: operations["setTerminalSessionTitle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setTerminalSessionNotifications"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3887,6 +3920,9 @@ export interface components {
             resume?: components["schemas"]["TerminalResumeHint"];
             programProgress?: components["schemas"]["TerminalProgramProgress"];
             programStatus?: components["schemas"]["TerminalProgramStatus"];
+            mainProgramStatus?: components["schemas"]["TerminalProgramStatus"];
+            muted?: boolean;
+            markedUnread?: boolean;
             exited?: components["schemas"]["TerminalExit"];
             forwards?: components["schemas"]["TerminalForward"][];
             presentation?: components["schemas"]["TerminalPresentation"];
@@ -3998,6 +4034,10 @@ export interface components {
             workspaceId: string;
             pinnedTitle?: string;
             workingDirectory?: string;
+            program?: string;
+        };
+        TerminalRestoreRequest: {
+            startPrograms: boolean;
         };
         TerminalRestoreResult: {
             opened: number;
@@ -4169,6 +4209,10 @@ export interface components {
         TerminalHostKeyAnswer: {
             fingerprint: string;
             accept: boolean;
+        };
+        SetTerminalSessionNotificationsRequest: {
+            muted?: boolean;
+            unread?: boolean;
         };
         SetTerminalSessionTitleRequest: {
             title: string | null;
@@ -4933,7 +4977,7 @@ export interface components {
         };
         KeyBarKey: {
             /** @enum {string} */
-            key?: "DirectInput" | "Control" | "Alt" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
+            key?: "DirectInput" | "Control" | "Alt" | "Shift" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "ArrowJoystick" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
             label?: string;
             text?: string;
             enter?: boolean;
@@ -5098,6 +5142,7 @@ export interface components {
             runningCommandTitle?: boolean;
             preferGeneratedTitle?: boolean;
             undoCloseSeconds?: number;
+            restartPrograms?: boolean;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];
@@ -5152,6 +5197,11 @@ export interface components {
             hideSFTPThumbnails?: boolean;
             shortcutPreset?: string;
             keyBarPreset?: string;
+            joystickRepeatDelayMilliseconds?: number;
+            joystickVerticalRepeatsPerSecond?: number;
+            joystickHorizontalRepeatsPerSecond?: number;
+            reopenKeyboardOnReturn?: boolean;
+            openKeyboardManually?: boolean;
         };
         NotificationSound: {
             /** @enum {string} */
@@ -6492,7 +6542,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {
@@ -6503,6 +6557,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminalRestoreResult"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
@@ -7055,7 +7110,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {
@@ -7572,6 +7631,40 @@ export interface operations {
         };
         responses: {
             /** @description The session list after pinning or unpinning the display title */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    remoteEngineSetTerminalSessionNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTerminalSessionNotificationsRequest"];
+            };
+        };
+        responses: {
+            /** @description The session list after muting or marking the session */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -8546,6 +8639,38 @@ export interface operations {
         };
         responses: {
             /** @description The session list after pinning or unpinning the display title */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
+    setTerminalSessionNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTerminalSessionNotificationsRequest"];
+            };
+        };
+        responses: {
+            /** @description The session list after muting or marking the session */
             200: {
                 headers: {
                     [name: string]: unknown;
