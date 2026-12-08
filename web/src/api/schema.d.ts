@@ -4811,7 +4811,7 @@ export interface components {
         };
         KeyBarKey: {
             /** @enum {string} */
-            key?: "DirectInput" | "Control" | "Alt" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
+            key?: "DirectInput" | "Control" | "Alt" | "Shift" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "ArrowJoystick" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
             label?: string;
             text?: string;
             enter?: boolean;
@@ -5023,6 +5023,9 @@ export interface components {
             hideSFTPThumbnails?: boolean;
             shortcutPreset?: string;
             keyBarPreset?: string;
+            joystickRepeatDelayMilliseconds?: number;
+            joystickVerticalRepeatsPerSecond?: number;
+            joystickHorizontalRepeatsPerSecond?: number;
         };
         NotificationSound: {
             /** @enum {string} */

@@ -962,6 +962,54 @@ test("offers a key bar for Claude Code, whose keys reach the program as the keys
   await keys.getByRole("button", { name: "Ctrl+C", exact: true }).click();
 });
 
+test("puts the arrow joystick and Shift on the key bar, and the joystick held up repeats the up arrow", async ({ page, installation }) => {
+  test.skip(
+    process.platform === "win32",
+    "on-screen keys are a touch affordance; make e2e on Linux or macOS covers this path",
+  );
+  await openApplication(page, installation);
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).click();
+  await page.getByRole("link", { name: "Open Key bar" }).click();
+
+  const order = page.getByRole("group", { name: "Keys always shown" });
+  await order.getByRole("button", { name: "Esc", exact: true }).click();
+  await page.getByRole("group", { name: "Editing and moving" }).getByRole("button", { name: "Arrow joystick", exact: true }).click();
+  await page.getByRole("group", { name: "Input and modifiers" }).getByRole("button", { name: "Shift", exact: true }).click();
+  await expect(order.getByRole("button", { name: "Arrow joystick", exact: true })).toBeVisible();
+  await saveEverything(page);
+
+  await page.getByRole("button", { name: "Navigation", exact: true }).click();
+  await openLocalShell(page);
+  const rows = drawnRows(page);
+  await expect(rows).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  await page.keyboard.type("cat -v");
+  await page.keyboard.press("Enter");
+
+  // 押したまま上へ倒すと、上の矢印を送り続ける。ターミナルは打った矢印を ^[[A と返して見せる。
+  const keys = page.getByLabel("On-screen keys");
+  const joystick = (await keys.getByRole("button", { name: "Arrow joystick", exact: true }).boundingBox())!;
+  const center = { x: joystick.x + joystick.width / 2, y: joystick.y + joystick.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x, center.y - 30, { steps: 5 });
+  await expect(page.locator("[data-joystick-dial]")).toBeVisible();
+  await expect.poll(async () => ((await rows.allTextContents()).join("").match(/\^\[\[A/g) ?? []).length, { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(3);
+  await page.mouse.up();
+  await expect(page.locator("[data-joystick-dial]")).toBeHidden();
+
+  // Shift を1回たたいてから右へはじくと、Shift を付けた右の矢印を1回だけ送る。
+  await keys.getByRole("button", { name: "Shift", exact: true }).click();
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 30, center.y, { steps: 2 });
+  await page.mouse.up();
+  await expect(rows).toContainText("^[[1;2C", { timeout: 20_000 });
+  await expect(keys.getByRole("button", { name: "Shift", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await keys.getByRole("button", { name: "Ctrl+C", exact: true }).click();
+});
+
 test("types straight into the terminal after the direct input key, with the text box hidden, and back", async ({ page, installation }) => {
   test.skip(
     process.platform === "win32",

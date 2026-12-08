@@ -25,6 +25,7 @@ function Harness({ initiallyOpen = false, onOpenChange }: { initiallyOpen?: bool
       <div ref={backdropRef} data-testid="backdrop" />
       <p>page</p>
       <div data-terminal-host="">terminal</div>
+      <button type="button" data-owns-touch="">joystick</button>
       <p>selected text</p>
       <span>{open ? "open" : "closed"}</span>
     </div>
@@ -167,6 +168,15 @@ describe("useNavigationSwipe", () => {
     swipe(screen.getByText("terminal"), [100, 400], [300, 400]);
 
     expect(onOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("leaves a sideways drag on a part that reads the finger itself (the key bar's joystick) to that part", () => {
+    const { onOpenChange, panel } = renderHarness();
+
+    swipe(screen.getByText("joystick"), [100, 600], [300, 600]);
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(panel.style.transform).toBe("");
   });
 
   it("leaves a finger that pressed long before moving to the text it selects", () => {

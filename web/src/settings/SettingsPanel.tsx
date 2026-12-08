@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
+import { JoystickRepeatSettings } from "../keybar/JoystickRepeatSettings";
 import { settingsApi, type SettingsApi } from "../api/settings";
 import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useEngineApis } from "../shell/engineApis";
@@ -211,7 +212,10 @@ function SettingsPages({
       ) : null}
       {shows("KeyBar") ? (
         <SettingsSection id="settings-key-bar" label={t("keyBar.heading")} icon="settings" showHeading={all}>
-          <KeyBarConfig presetId={editingPreset} />
+          <div className="flex flex-col gap-5">
+            <KeyBarConfig presetId={editingPreset} />
+            <JoystickRepeatSettings presetId={editingPreset} />
+          </div>
         </SettingsSection>
       ) : null}
       {shows("Notifications") ? <NotificationSettingsSection presetId={editingPreset} showHeading={all} /> : null}

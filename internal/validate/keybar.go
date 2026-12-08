@@ -14,11 +14,12 @@ import (
 
 // KeyBarKeys は、キーバーに置ける用意したキーの名前である。名前は KeyboardEvent.key に合わせ、
 // Ctrl や Shift との組み合わせはショートカットの和音と同じ "Ctrl+C" の形にする。DirectInput はキーではなく、
-// 打った文字の行き先（下の入力欄か、ターミナルへそのまま）を切り替える。
+// 打った文字の行き先（下の入力欄か、ターミナルへそのまま）を切り替える。ArrowJoystick も KeyboardEvent.key には
+// 無く、矢印4つを1つのつまみにまとめたキーである。
 var KeyBarKeys = []string{
-	"DirectInput", "Control", "Alt", "Escape", "Tab", "Shift+Tab", "Enter",
+	"DirectInput", "Control", "Alt", "Shift", "Escape", "Tab", "Shift+Tab", "Enter",
 	"Backspace", "Delete", "Insert",
-	"ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "Home", "End", "PageUp", "PageDown",
+	"ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "ArrowJoystick", "Home", "End", "PageUp", "PageDown",
 	"Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E",
 	"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
 }
@@ -38,6 +39,21 @@ const (
 	MaxKeyBarLabelLength = 8
 	// MaxKeyBarTextLength は、自作のキーが送る内容の文字数の上限である。
 	MaxKeyBarTextLength = 1000
+)
+
+// キーバーのジョイスティックを倒し続けたときの繰り返しの範囲。設定のプリセット（InterfaceSettings）に置き、
+// 画面のつまみの端もこの値にする。
+const (
+	// MinJoystickRepeatDelayMilliseconds は、繰り返し始めるまでの待ちの下限である。これより短いと、
+	// 1回だけ送るつもりで倒した指が離れる前に2回目が出る。
+	MinJoystickRepeatDelayMilliseconds = 150
+	// MaxJoystickRepeatDelayMilliseconds は、繰り返し始めるまでの待ちの上限である。
+	MaxJoystickRepeatDelayMilliseconds = 1000
+	// MinJoystickRepeatsPerSecond は、1秒に送る矢印の数の下限である。
+	MinJoystickRepeatsPerSecond = 2
+	// MaxJoystickRepeatsPerSecond は、1秒に送る矢印の数の上限である。120Hz の画面の4コマに1回で、
+	// これより速いと指を戻すまでに行き過ぎる。
+	MaxJoystickRepeatsPerSecond = 30
 )
 
 var (

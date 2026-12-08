@@ -332,12 +332,22 @@ Turned on, it applies to every terminal, whatever the connection. Switch it unde
 
 Kitty keyboard mode answers the remote application's query and follows its requests, including the levels that report key releases. A JIS option sends the yen key as backslash.
 
-Mobile adds a special-key row for Ctrl, Alt, Esc, Tab, and arrows. Ctrl and Alt work like this:
+Mobile adds a special-key row for Ctrl, Alt, Esc, Tab, and arrows. Ctrl, Alt, and Shift work like this:
 
 | Tap | Result |
 | --- | --- |
 | One tap | Applies to the next key only |
-| A quick double tap | Locks it until you tap it again. A locked key is shown in the accent colour |
+| A quick double tap | Locks it until you tap it again. A locked key is underlined |
+
+Put the **Arrow joystick** on the key bar to send all four arrows from one key.
+
+| Gesture | Result |
+| --- | --- |
+| Hold and push | Sends the arrow you push toward, and repeats it while you keep pushing |
+| A quick flick | Sends that arrow once |
+| A tap | Sends nothing |
+
+While you hold it, a dial above the key shows the arrow being sent. The repeat delay and the up-and-down and left-and-right speeds are under **Joystick** in **Menu → Key bar**.
 
 ### Command boundaries (OSC 133)
 

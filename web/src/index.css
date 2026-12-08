@@ -1383,6 +1383,50 @@ select:not([multiple]):not([size]) {
     scale: 0.96;
   }
 }
+/* キーバーのジョイスティック（terminal/KeyBarJoystick.tsx）。押すとキーの上にダイヤルを出す。大きさは止まり際を
+   ゆっくりにして0.32秒、不透明度は0.16秒で、キーから生えるように下の端から広げる。消えるほうは0.2秒と短くする。
+   つまみは、押しているあいだは指と同じだけ動き（data-dragging で動きを切る）、離すと同じ曲線で真ん中へ戻る。
+   戻りは transition なので、戻る途中でつかめる。送っている矢印の色の変化は0.12秒。 */
+.sshc-joystick-dial {
+  transform-origin: 50% 100%;
+  animation: sshc-joystick-dial-grow 320ms cubic-bezier(0.32, 0.72, 0, 1), sshc-joystick-dial-fade 160ms ease-out;
+  transition: opacity 200ms ease-in, scale 200ms ease-in;
+}
+[data-presence="exiting"] > .sshc-joystick-dial {
+  opacity: 0;
+  scale: 0.96;
+}
+@keyframes sshc-joystick-dial-grow {
+  from { scale: 0.9; }
+}
+@keyframes sshc-joystick-dial-fade {
+  from { opacity: 0; }
+}
+.sshc-joystick-knob {
+  transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.sshc-joystick-knob[data-dragging] {
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.sshc-joystick-knob[data-active] {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.sshc-joystick-arrow {
+  transition: color 120ms ease-out;
+}
+/* ロックした修飾キー（terminal/KeyBar.tsx）の下線。1回だけ効く押さえ方の地の色に、下線を足して見分ける。ロックすると
+   真ん中から左右へ0.32秒で伸び、外すと0.2秒で消える。 */
+.sshc-modifier-lock {
+  opacity: 0;
+  scale: 0 1;
+  transition: opacity 200ms ease-in, scale 200ms ease-in;
+}
+.sshc-modifier-lock[data-locked] {
+  opacity: 1;
+  scale: 1 1;
+  transition: opacity 160ms ease-out, scale 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
 /* A short wait needs no word: this mark only comes up once the wait is long enough to be noticed. */
 .sshc-slow-status {
   animation: sshc-slow-status-enter 150ms ease-out 400ms both;

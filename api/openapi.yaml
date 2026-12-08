@@ -7444,7 +7444,7 @@ components:
       properties:
         key:
           type: string
-          enum: [DirectInput, Control, Alt, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
+          enum: [DirectInput, Control, Alt, Shift, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowJoystick, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
         # 自作のキーに出す文字。
         label: { type: string, minLength: 1, maxLength: 8 }
         # 自作のキーが送る内容。Tab と改行のほかの制御文字は送れない。
@@ -7850,6 +7850,12 @@ components:
         shortcutPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
         # スマホで使うキーバーのプリセットの id。省略は既定の並び。
         keyBarPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+        # キーバーのジョイスティックを倒し続けたとき、繰り返し始めるまでの待ち（ミリ秒）。省略は画面の既定の値。
+        joystickRepeatDelayMilliseconds: { type: integer, minimum: 150, maximum: 1000 }
+        # 上下に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickVerticalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # 左右に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickHorizontalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
     NotificationSound:
       type: object
       additionalProperties: false

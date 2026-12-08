@@ -42,6 +42,14 @@ type InterfaceSettings struct {
 	ShortcutPreset string `json:"shortcutPreset,omitempty"`
 	// KeyBarPreset は、スマホで使うキーバーのプリセットの ID である。空は既定の並び。
 	KeyBarPreset string `json:"keyBarPreset,omitempty"`
+	// JoystickRepeatDelayMilliseconds は、キーバーのジョイスティックを倒し続けたとき、繰り返し始めるまでの
+	// 待ちである。0 は画面の既定の値。
+	JoystickRepeatDelayMilliseconds int `json:"joystickRepeatDelayMilliseconds,omitempty"`
+	// JoystickVerticalRepeatsPerSecond と JoystickHorizontalRepeatsPerSecond は、上下と左右に倒し続けたとき、
+	// 1秒に送る矢印の数である。一覧を1つずつ動かす上下と、行の中でカーソルを運ぶ左右では、ほしい速さが違う。
+	// 0 は画面の既定の値。
+	JoystickVerticalRepeatsPerSecond   int `json:"joystickVerticalRepeatsPerSecond,omitempty"`
+	JoystickHorizontalRepeatsPerSecond int `json:"joystickHorizontalRepeatsPerSecond,omitempty"`
 }
 
 // NotificationSound は、通知のときに鳴らす音の種類と大きさである。
@@ -153,7 +161,24 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 	if settings.KeyBarPreset != "" && !validate.PresetID(settings.KeyBarPreset) {
 		return fmt.Errorf("%w: keyBarPreset", ErrPresets)
 	}
+	return validateJoystickRepeat(settings)
+}
+
+// validateJoystickRepeat は、ジョイスティックの繰り返しの設定が、省略（0）か範囲の中かを確かめる。
+func validateJoystickRepeat(settings *InterfaceSettings) error {
+	if !omittedOrWithin(settings.JoystickRepeatDelayMilliseconds, validate.MinJoystickRepeatDelayMilliseconds, validate.MaxJoystickRepeatDelayMilliseconds) {
+		return fmt.Errorf("%w: joystickRepeatDelayMilliseconds", ErrPresets)
+	}
+	for _, rate := range []int{settings.JoystickVerticalRepeatsPerSecond, settings.JoystickHorizontalRepeatsPerSecond} {
+		if !omittedOrWithin(rate, validate.MinJoystickRepeatsPerSecond, validate.MaxJoystickRepeatsPerSecond) {
+			return fmt.Errorf("%w: joystick repeats per second", ErrPresets)
+		}
+	}
 	return nil
+}
+
+func omittedOrWithin(value, minimum, maximum int) bool {
+	return value == 0 || (value >= minimum && value <= maximum)
 }
 
 // withoutUnreadablePresets は、このビルドが使えないプリセットを読み飛ばし、標準のプリセットを
