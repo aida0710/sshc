@@ -3,6 +3,7 @@ import { usePresetLibrarySync } from "./settings/presetLibrary";
 import { useScreenPreset, useScreenPresetSettled } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
+import { useSettingsItemRequest } from "./settings/useSettingsItemRequest";
 import { opensInThisPage } from "./ui/linkClick";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { runsInAndroidApp } from "./android/native";
@@ -365,6 +366,8 @@ export function App({
     (id: string) => navigateLocation(`${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`),
     [navigateLocation],
   );
+  // 設定の項目を開く求め。コマンドパレットの結果と、項目を指す URL（/settings/terminal?setting=font-size）から作る。
+  const settingsItems = useSettingsItemRequest({ location, navigateLocation });
   const chooseRunTargetHere = useCallback(
     (alias: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, alias),
     [runTargets, runTargetLink, showTerminalArea],
@@ -430,6 +433,7 @@ export function App({
     onOSC52Change: changeOSC52,
     navigate,
     addConnection,
+    openSettingsItem: settingsItems.openSettingsItem,
     openLocalShell: () => void openLocalShell(),
     onLocked: session.lock,
     onStillUnlocked: session.openVault,
@@ -655,6 +659,7 @@ export function App({
                         onOpenFile: handoffs.openFile,
                         onNavigationBlockerChange: keptSections.setNavigationBlocker,
                         onOpenSearch: openPalette,
+                        settingsItemRequest: settingsItems.request,
                       },
                       handoff: {
                         connectionKey: handoffs.connectionKey,

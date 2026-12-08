@@ -1,8 +1,8 @@
 import { useTranslate } from "../i18n/context";
 import { useDetectedTouchMode, withTouchMode, type FixedTouchMode, type TouchMode } from "../terminal/touchMode";
-import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, sizedControl } from "../ui/form";
 import { presetInterfaceOf } from "./presetInterface";
+import { SettingRow } from "./SettingRow";
 import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext";
 
 // How terminals take touch in the preset being edited, the same choice as in a terminal's "…" (which changes the
@@ -15,7 +15,7 @@ export function TouchModeField({ presetId }: { presetId: string }) {
   const detected = useDetectedTouchMode();
   const choose = (next: TouchMode) => editInterface("touchMode", (current) => withTouchMode(current, next));
   return (
-    <FieldRow label={t("terminal.touchModeLabel")} interactiveChildren>
+    <SettingRow setting="touch-input" label={t("terminal.touchModeLabel")} interactiveChildren>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <CheckboxField label={t("terminal.touchModeAutoShort")} checked={mode === "auto"}
@@ -32,6 +32,6 @@ export function TouchModeField({ presetId }: { presetId: string }) {
           checked={settings.hideTouchLinkUnderlines !== true}
           onChange={(checked) => editInterface("hideTouchLinkUnderlines", (current) => ({ ...current, hideTouchLinkUnderlines: !checked }))} />
       </div>
-    </FieldRow>
+    </SettingRow>
   );
 }

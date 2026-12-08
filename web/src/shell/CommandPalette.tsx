@@ -35,6 +35,9 @@ export type PaletteCommand = {
   kind?: "setting";
   // keys are the shortcuts assigned to it, the first of them shown beside it.
   keys?: readonly string[];
+  // onlyWhenSearched は、何か打ったときだけ並べるもの（設定の1項目ずつ）。打つ前の一覧は、全部をスクロールで見られる
+  // 数に収める。
+  onlyWhenSearched?: boolean;
   run: () => void | Promise<void>;
 };
 
@@ -47,6 +50,7 @@ type PaletteItem = {
   action: () => void | Promise<void>;
   host?: HostIdentity;
   keys?: readonly string[] | undefined;
+  onlyWhenSearched?: boolean | undefined;
 };
 
 const kindLabelKeys: Record<PaletteItem["kind"], MessageKey> = {
@@ -76,6 +80,7 @@ function paletteItemOf(command: PaletteCommand): PaletteItem {
     search: `${command.search} ${command.kind === "setting" ? "settings setting 設定" : "command action 実行 コマンド 操作"}`,
     action: command.run,
     keys: command.keys,
+    onlyWhenSearched: command.onlyWhenSearched,
   };
 }
 
@@ -228,10 +233,13 @@ export function CommandPalette({
       action: () => saveAndConnect(destination),
     }];
   }, [direct, query, t]);
-  const visible = useMemo(() => [
-    ...directItems,
-    ...searchPalette(items.map((item) => ({ ...item, name: item.host?.alias ?? item.label })), query),
-  ].slice(0, maximumShownResults), [directItems, items, query]);
+  const visible = useMemo(() => {
+    const searchable = query.trim() === "" ? items.filter((item) => item.onlyWhenSearched !== true) : items;
+    return [
+      ...directItems,
+      ...searchPalette(searchable.map((item) => ({ ...item, name: item.host?.alias ?? item.label })), query),
+    ].slice(0, maximumShownResults);
+  }, [directItems, items, query]);
 
   useEffect(() => {
     if (selected >= visible.length) setSelected(Math.max(0, visible.length - 1));

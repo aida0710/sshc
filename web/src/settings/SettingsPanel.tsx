@@ -22,7 +22,7 @@ import { VaultAutoLockSection } from "./VaultAutoLockSection";
 import { PresetPicker, presetName } from "./PresetPicker";
 import { Tag } from "../ui/Tag";
 import { ClientEngineSettingsNote } from "./ClientEngineSettingsNote";
-import { settingsLibraryOf, settingsPageMeta, settingsTabOf, type SettingsPage } from "./settingsRoute";
+import { settingsLibraryOf, settingsPageMeta, settingsPagePath, settingsTabOf, type SettingsPage } from "./settingsRoute";
 import { SettingsOwner } from "./SettingsOwner";
 import { useSettingsTabs } from "./useSettingsTabs";
 import { useScreenPreset } from "./screenPreset";
@@ -36,12 +36,15 @@ import { useSettingsDraft } from "./settingsDraftContext";
 import { SettingsSaveBar } from "./SettingsSaveBar";
 import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { isImeComposing } from "../ui/imeComposition";
+import { SettingSpotlightContext, useSettingSpotlightValue } from "./settingSpotlight";
+import type { SettingsItemRequest } from "./useSettingsItemRequest";
 
 // Settings also change the master password, which belongs to the vault.
 export type SettingsPanelApi = SettingsApi & Pick<VaultApi, "passwordVault" | "changeMasterPassword">;
 
+// 描いた大きさのままにするボタン（data-touch-compact。行の名前の右の、既定に戻すボタンなど）は高くしない。
 const mobileTouchTargets =
-  "[&_button]:min-h-10 [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center " +
+  "[&_button:not([data-touch-compact])]:min-h-10 [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center " +
   "md:[&_button]:min-h-0 md:[&_a]:min-h-0";
 
 type SettingsPanelProps = {
@@ -60,26 +63,32 @@ type SettingsPanelProps = {
   // 保存していない変更があるあいだ、ほかの画面へ移る前に確かめるために使う。
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
   onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
+  // itemRequest は、検索の結果や URL で開いた項目。その行へ画面を動かして光らせる。
+  itemRequest?: SettingsItemRequest | null;
 };
 
 // 設定の画面は、独立した節の並び。どの節で変えたものも、下の帯の［保存］まで1つの下書き
 // （SettingsDraftProvider）で待つ。下書きは、開いているページの設定を持つエンジンのもの: プリセットとこのマシンの
 // タブのページはこのマシン、リモートセッションのタブのページはそのエンジン。エンジンが変わるページへ移るときは、
 // 下書きを作り直す。
-export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, ...props }: SettingsPanelProps) {
+export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, itemRequest = null, ...props }: SettingsPanelProps) {
   const library: SettingsLibrary = props.page === undefined || props.page === "All"
     ? "shownEngine"
     : settingsLibraryOf({ page: props.page, ofThisMachine: props.ofThisMachine === true });
   // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   const shownRunTarget = useShownRunTarget();
+  const spotlight = useSettingSpotlightValue(itemRequest);
+  const pagePath = props.page === undefined || props.page === "All" ? undefined : settingsPagePath(props.page, props.ofThisMachine === true);
   return (
-    <SettingsDraftProvider key={library} library={library} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
+    <SettingSpotlightContext.Provider value={spotlight}>
+    <SettingsDraftProvider key={library} library={library} pagePath={pagePath} onNavigationBlockerChange={onNavigationBlockerChange} onNavigateLocation={onNavigateLocation}>
       {/* クライアントのページは、リモートセッションを選んでいるあいだも、クライアントのエンジンを相手にする。 */}
       <ShownMachineWording runTarget={library === "shownEngine" ? shownRunTarget : null}>
         <SettingsPages {...props} library={library} chosenPreset={chosenPreset} onChoosePreset={setChosenPreset} />
       </ShownMachineWording>
     </SettingsDraftProvider>
+    </SettingSpotlightContext.Provider>
   );
 }
 
@@ -124,7 +133,7 @@ function SettingsPages({
   onNavigatePage,
   chosenPreset,
   onChoosePreset,
-}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation"> & {
+}: Omit<SettingsPanelProps, "onNavigationBlockerChange" | "onNavigateLocation" | "itemRequest"> & {
   library: SettingsLibrary;
   chosenPreset: string | null;
   onChoosePreset: (id: string) => void;

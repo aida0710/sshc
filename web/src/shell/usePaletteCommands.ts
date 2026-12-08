@@ -6,6 +6,8 @@ import { appActions, type AppActionContext } from "./appActions";
 import type { PaletteCommand } from "./CommandPalette";
 import { paletteActionCommands } from "./paletteActionCommands";
 import { paletteRunTargetCommands } from "./paletteRunTargetCommands";
+import { paletteSettingsItems } from "./paletteSettingsItems";
+import type { SettingsItem } from "../settings/settingsItems";
 import { usePaletteSettingCommands } from "./usePaletteSettingCommands";
 import { usePendingTerminalAction } from "./usePendingTerminalAction";
 
@@ -20,6 +22,8 @@ type PaletteCommandsOptions = {
   onOSC52Change: (enabled: boolean) => Promise<void>;
   navigate: (section: Section) => boolean;
   addConnection: () => void;
+  // openSettingsItem は、設定の1項目を開き、その行を光らせる。
+  openSettingsItem: (item: SettingsItem) => void;
   openLocalShell: () => void;
   // The engine answers a lock with the Vault's state: still unlocked means
   // it refused, and the screen keeps working with that state.
@@ -29,7 +33,7 @@ type PaletteCommandsOptions = {
 
 // usePaletteCommands は、Ctrl/Cmd+K で移動だけでなく実行もできる操作を並べる。commands は何も打たなくても先頭に
 // 並べる操作で、どこからでも何度かクリックしないと届かないものを選んでいる。laterCommands は、ショートカットの操作と
-// 設定の切り替えで、接続先などのあとに続く。
+// 設定の切り替え、設定の1項目ずつ（打ったときだけ）で、接続先などのあとに続く。
 export function usePaletteCommands({
   passwordless,
   bindings,
@@ -39,6 +43,7 @@ export function usePaletteCommands({
   onOSC52Change,
   navigate,
   addConnection,
+  openSettingsItem,
   openLocalShell,
   onLocked,
   onStillUnlocked,
@@ -95,6 +100,7 @@ export function usePaletteCommands({
       run: removeActiveFromSplit,
     }]),
     ...settingCommands,
+    ...paletteSettingsItems({ t, openSettingsItem }),
   ];
   return { commands, laterCommands };
 }

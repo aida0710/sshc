@@ -3,6 +3,7 @@ import type { MessageKey } from "../i18n/messages";
 import { control } from "../ui/form";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { Notice } from "../ui/surface";
 import { PageSectionFrame } from "../ui/page";
 import { useSettingsDraft } from "./settingsDraftContext";
@@ -57,13 +58,13 @@ export function VaultAutoLockSection({ presetId, passwordless }: {
   return (
     <PageSectionFrame>
       <section aria-label={t("settings.vaultAutoLockLabel")}>
-        <FieldRow label={t("settings.vaultAutoLockLabel")} hint={t("settings.vaultAutoLockHint")}>
+        <SettingRow setting="vault-auto-lock" label={t("settings.vaultAutoLockLabel")} hint={t("settings.vaultAutoLockHint")}>
           <select className={control} value={mode} disabled={disabled}
             onChange={(event) => choose(event.target.value === "restart" ? { mode: "restart" } : idle)}>
             <option value="idle">{t("settings.vaultAutoLockIdle")}</option>
             <option value="restart">{t("settings.vaultAutoLockRestart")}</option>
           </select>
-        </FieldRow>
+        </SettingRow>
         {mode === "idle" ? (
           <FieldRow label={t("settings.vaultAutoLockValue")} interactiveChildren>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(8rem,0.65fr)] gap-2">

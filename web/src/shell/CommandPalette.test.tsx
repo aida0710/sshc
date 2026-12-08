@@ -5,7 +5,10 @@ import type { ComponentProps } from "react";
 import { LanguageProvider } from "../i18n/context";
 import { snippetsApi } from "../snippets/api";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
+import { en } from "../i18n/messages";
+import { interpolate } from "../i18n/interpolate";
 import { CommandPalette } from "./CommandPalette";
+import { paletteSettingsItems } from "./paletteSettingsItems";
 
 vi.mock("../snippets/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../snippets/api")>();
@@ -130,6 +133,39 @@ describe("CommandPalette", () => {
 
     await user.type(screen.getByRole("searchbox"), "appearance");
     expect(screen.getByRole("option", { name: /Theme: Dark/ })).toHaveTextContent("Setting");
+  });
+
+  describe("設定の1項目", () => {
+    const englishT = (key: keyof typeof en, values?: Record<string, string | number>) => interpolate(en[key], values);
+
+    it.each(["zoom", "大きく"])("名前に無い語（%s）でも見つかり、選ぶとその項目を開く", async (typed) => {
+      const user = userEvent.setup();
+      const openSettingsItem = vi.fn();
+      renderPalette({ laterCommands: paletteSettingsItems({ t: englishT, openSettingsItem }) });
+
+      await user.type(screen.getByRole("searchbox"), typed);
+      const option = screen.getAllByRole("option")[0]!;
+      expect(option).toHaveTextContent("Font size");
+      expect(option).toHaveTextContent("Terminal › Display");
+
+      await user.click(option);
+      expect(openSettingsItem).toHaveBeenCalledWith(expect.objectContaining({ id: "font-size", page: "Terminal" }));
+    });
+
+    it("画面の言語でない名前でも見つかる", async () => {
+      const user = userEvent.setup();
+      renderPalette({ laterCommands: paletteSettingsItems({ t: englishT, openSettingsItem: vi.fn() }) });
+
+      await user.type(screen.getByRole("searchbox"), "フォントサイズ");
+
+      expect(screen.getAllByRole("option")[0]).toHaveTextContent("Font size");
+    });
+
+    it("何も打たないうちは並べない", () => {
+      renderPalette({ laterCommands: paletteSettingsItems({ t: englishT, openSettingsItem: vi.fn() }) });
+
+      expect(screen.queryByRole("option", { name: /Font size/ })).toBeNull();
+    });
   });
 
   it("runs an action as well as navigating, and closes once it has", async () => {

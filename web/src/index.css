@@ -1424,6 +1424,54 @@ select:not([multiple]):not([size]) {
 .sshc-joystick-arrow {
   transition: color 120ms ease-out;
 }
+/* 検索の結果や URL で開いた設定の項目（settings/settingSpotlight.ts）。どの行を開いたかを伝えるため、行の周りを1回だけ
+   光らせる。色はさし色の1色で、線と薄い地と小さいにじみの1層。不透明度だけを動かし、0.22秒で灯り、0.2秒で消える。
+   画面が行まで滑るあいだも見えているよう、灯ったままの時間を長めにとる（全部で1.8秒）。 */
+[data-spotlight] {
+  position: relative;
+  isolation: isolate;
+}
+[data-spotlight]::after {
+  content: "";
+  position: absolute;
+  inset: -2px -10px;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 55%, transparent);
+  border-radius: var(--radius-inset);
+  background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 12%, transparent);
+  animation: sshc-setting-spotlight 1800ms linear both;
+}
+@keyframes sshc-setting-spotlight {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  89% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 動きを減らす設定でも、どの行を開いたかは伝える。動きを省く規則（長さを0.01msにする）に勝つよう、ここだけ長さを戻し、
+   灯るのと消えるのを一瞬にする（step-end）。 */
+:root[data-motion="reduce"] [data-spotlight]::after {
+  animation-duration: 1800ms !important;
+  animation-timing-function: step-end !important;
+}
+/* 設定の行の、既定に戻すボタン（ui/ResetToDefaultButton.tsx）。既定から変えると、名前の右から大きくなりながら出て
+   （大きさは止まり際をゆっくりにして0.32秒、不透明度は0.16秒）、既定に戻ると縮みながら0.2秒で消える。 */
+.sshc-reset-default {
+  animation: sshc-reset-default-grow 320ms cubic-bezier(0.32, 0.72, 0, 1), sshc-reset-default-fade 160ms ease-out;
+  /* 載せたときの字と地の色の変化（IconButton の transition-colors）も並べ直す。 */
+  transition: opacity 200ms ease-in, scale 200ms ease-in, color 150ms ease-out, background-color 150ms ease-out;
+}
+[data-presence="exiting"] > .sshc-reset-default {
+  opacity: 0;
+  scale: 0.6;
+}
+@keyframes sshc-reset-default-grow {
+  from { scale: 0.6; }
+}
+@keyframes sshc-reset-default-fade {
+  from { opacity: 0; }
+}
 /* ロックした修飾キー（terminal/KeyBar.tsx）の下線。1回だけ効く押さえ方の地の色に、下線を足して見分ける。ロックすると
    真ん中から左右へ0.32秒で伸び、外すと0.2秒で消える。 */
 .sshc-modifier-lock {

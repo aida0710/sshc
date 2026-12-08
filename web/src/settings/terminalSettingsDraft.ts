@@ -191,3 +191,17 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
   };
 }
+
+// defaultTerminalDraft は、プリセットに何も書いていないときの欄。保存する形は既定の値を省くので、空の設定から作れば
+// 既定の欄になる。
+const defaultTerminalDraft = draftOf({});
+
+// changedFromDefault は、fields のどれかが既定と違うか。
+export function changedFromDefault(draft: TerminalDraft, fields: readonly (keyof TerminalDraft)[]): boolean {
+  return fields.some((field) => draft[field] !== defaultTerminalDraft[field]);
+}
+
+// defaultsOf は、fields を既定に戻す直し。
+export function defaultsOf(fields: readonly (keyof TerminalDraft)[]): Partial<TerminalDraft> {
+  return Object.fromEntries(fields.map((field) => [field, defaultTerminalDraft[field]]));
+}

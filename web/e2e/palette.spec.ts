@@ -126,10 +126,12 @@ test("splits, opens and closes sessions by name, and offers what needs a session
   await openApplication(page, installation);
   await page.keyboard.press("Control+k");
   const options = palette(page).getByRole("option");
+  // 設定の項目（「分割転送」など）は、セッションが無くても見つかる。ここで見るのは操作だけ。
+  const actions = options.filter({ hasNotText: /^Setting/ });
   await palette(page).getByRole("searchbox").fill("split");
-  await expect(options).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
   await palette(page).getByRole("searchbox").fill("copy selection");
-  await expect(options).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
   await palette(page).getByRole("searchbox").fill("new session");
   await options.first().click();
   await page.getByRole("dialog", { name: "New session" }).getByRole("button", { name: /^Local shell, localhost/ }).click();

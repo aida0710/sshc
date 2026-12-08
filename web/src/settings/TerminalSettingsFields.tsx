@@ -17,9 +17,12 @@ import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
+import type { FieldReset } from "../ui/ResetToDefaultButton";
+import { SettingAnchor, SettingRow } from "./SettingRow";
+import { useSettingAnchor } from "./settingSpotlight";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
-import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
+import { changedFromDefault, defaultMaxSessions, defaultReplayBufferKiB, defaultsOf, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
@@ -33,32 +36,38 @@ export type TerminalGroupProps = {
 
 const unitText = "text-xs text-ink-muted";
 
+// fieldReset は、行の fields を既定に戻す操作（行の名前の右の戻すボタン）。戻した値も下書きに置き、［保存］まで適用しない。
+export function fieldReset({ draft, edit }: TerminalGroupProps, fields: readonly (keyof TerminalDraft)[]): FieldReset {
+  return { changed: changedFromDefault(draft, fields), onReset: () => edit(defaultsOf(fields)) };
+}
+
 // The colour scheme, font, size and background image.
-export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps) {
+export function TerminalLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
+  const { draft, edit, problems } = props;
   return (
     <>
-      <FieldRow label={t("terminal.paletteLabel")} hint={t("terminal.paletteHint")}>
+      <SettingRow setting="palette" reset={fieldReset(props, ["palette"])} label={t("terminal.paletteLabel")} hint={t("terminal.paletteHint")}>
         <AppearancePicker
           choices={palettes}
           value={draft.palette}
           onChange={(next) => edit({ palette: next })}
           unchosen={t("terminal.paletteFollowsTheme")}
         />
-      </FieldRow>
-      <FieldRow label={t("terminal.fontLabel")} hint={t("terminal.fontHint")}>
+      </SettingRow>
+      <SettingRow setting="font" reset={fieldReset(props, ["font"])} label={t("terminal.fontLabel")} hint={t("terminal.fontHint")}>
         <AppearancePicker
           choices={fonts}
           value={draft.font}
           onChange={(next) => edit({ font: next })}
           unchosen={t("terminal.fontFollowsSystem")}
         />
-      </FieldRow>
-      <FieldRow label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
+      </SettingRow>
+      <SettingRow setting="font-size" reset={fieldReset(props, ["fontSize"])} label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
         <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })}
           label={t("terminal.fontSizeLabel")} range={fontSizeRange} placeholder={String(defaultFontSize)} />
-      </FieldRow>
-      <FieldRow label={t("terminal.backgroundLabel")} hint={t("terminal.backgroundHint")} interactiveChildren>
+      </SettingRow>
+      <SettingRow setting="background-image" reset={fieldReset(props, ["background", "tint"])} label={t("terminal.backgroundLabel")} hint={t("terminal.backgroundHint")} interactiveChildren>
         <BackgroundPicker
           label={t("terminal.backgroundLabel")}
           value={draft.background}
@@ -68,8 +77,8 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           unchosen={t("terminal.backgroundNone")}
           onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
         />
-      </FieldRow>
-      <FieldRow label={t("terminal.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
+      </SettingRow>
+      <SettingRow setting="background-color" reset={fieldReset(props, ["backgroundColor"])} label={t("terminal.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
         <OptionalColorField
           label={t("terminal.backgroundColorLabel")}
           color={draft.backgroundColor === "" ? null : draft.backgroundColor}
@@ -81,7 +90,7 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           labels={{ picker: t("terminal.backgroundColor.picker"), code: t("terminal.backgroundColor.code"), lowContrast: t("terminal.backgroundColorLowContrast") }}
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
-      </FieldRow>
+      </SettingRow>
     </>
   );
 }
@@ -116,12 +125,14 @@ export function FontSizeInput({ value, onChange, label, range, placeholder, ...d
 // The limits on one row. Reconnecting and the connection log are global settings (GeneralSettingsSection).
 // screen は画面が持つ上限（ブラウザのスクロールバックと保持するターミナル）、engine は sshc エンジンが持つ上限
 // （最大セッション数と再生バッファ）。
-export function TerminalLimitFields({ draft, edit, problems, limits }: TerminalGroupProps & { limits: "screen" | "engine" }) {
+export function TerminalLimitFields({ limits, ...props }: TerminalGroupProps & { limits: "screen" | "engine" }) {
   const t = useTranslate();
+  const { draft, edit, problems } = props;
   return (
     <FieldRow
       label={t("terminal.limitsLabel")}
       hint={limits === "screen" ? t("terminal.limitsHint") : undefined}
+      reset={fieldReset(props, limits === "screen" ? ["browserScrollbackLines", "retainedTerminals"] : ["maxSessions", "scrollback"])}
       interactiveChildren
     >
       {limits === "screen"
@@ -143,9 +154,11 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
   const t = useTranslate();
   const maxSessions = useFieldError(problems.maxSessions ?? "", description);
   const scrollback = useFieldError(problems.scrollback ?? "", description);
+  const maxSessionsAnchor = useSettingAnchor<HTMLLabelElement>("max-sessions");
+  const scrollbackAnchor = useSettingAnchor<HTMLLabelElement>("replay-buffer");
   return (
     <span className={limitRow}>
-      <label className={limitLabel}>
+      <label {...maxSessionsAnchor} className={limitLabel}>
         {t("terminal.maxSessionsShort")}
         <input
           type="number"
@@ -159,7 +172,7 @@ function EngineLimitInputs({ draft, edit, problems, ...description }: TerminalGr
           onChange={(event) => edit({ maxSessions: event.target.value })}
         />
       </label>
-      <label className={limitLabel}>
+      <label {...scrollbackAnchor} className={limitLabel}>
         {t("terminal.scrollbackShort")}
         <input
           type="number"
@@ -182,9 +195,11 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
   const t = useTranslate();
   const browserScrollback = useFieldError(problems.browserScrollbackLines ?? "", description);
   const retainedTerminals = useFieldError(problems.retainedTerminals ?? "", description);
+  const browserScrollbackAnchor = useSettingAnchor<HTMLLabelElement>("browser-scrollback");
+  const retainedTerminalsAnchor = useSettingAnchor<HTMLLabelElement>("hidden-terminals");
   return (
     <span className={limitRow}>
-      <label className={limitLabel}>
+      <label {...browserScrollbackAnchor} className={limitLabel}>
         {t("terminal.browserScrollbackShort")}
         <input
           type="number"
@@ -199,7 +214,7 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
         />
         {t("terminal.linesUnit")}
       </label>
-      <label className={limitLabel}>
+      <label {...retainedTerminalsAnchor} className={limitLabel}>
         {t("terminal.retainedTerminalsShort")}
         <input
           type="number"
@@ -218,11 +233,12 @@ function ScreenLimitInputs({ draft, edit, problems, ...description }: TerminalGr
 }
 
 // Where a local shell starts and which shell it is.
-export function TerminalStartFields({ draft, edit, profiles }: TerminalGroupProps & { profiles: LocalShellProfile[] }) {
+export function TerminalStartFields({ profiles, ...props }: TerminalGroupProps & { profiles: LocalShellProfile[] }) {
   const t = useTranslate();
+  const { draft, edit } = props;
   return (
     <>
-      <FieldRow label={t("terminal.startLabel")} hint={t("terminal.startHint")}>
+      <SettingRow setting="start-directory" reset={fieldReset(props, ["startDirectory"])} label={t("terminal.startLabel")} hint={t("terminal.startHint")}>
         <input
           type="text"
           className={`${control} font-mono`}
@@ -231,8 +247,8 @@ export function TerminalStartFields({ draft, edit, profiles }: TerminalGroupProp
           placeholder="~/"
           onChange={(event) => edit({ startDirectory: event.target.value })}
         />
-      </FieldRow>
-      <FieldRow label={t("terminal.localShellProfileLabel")} hint={t("terminal.localShellProfileHint")}>
+      </SettingRow>
+      <SettingRow setting="local-shell" reset={fieldReset(props, ["localShellProfile"])} label={t("terminal.localShellProfileLabel")} hint={t("terminal.localShellProfileHint")}>
         <select
           className={control}
           value={draft.localShellProfile}
@@ -244,7 +260,7 @@ export function TerminalStartFields({ draft, edit, profiles }: TerminalGroupProp
             <option key={profile.id} value={profile.id}>{profile.label} — {profile.path}</option>
           ))}
         </select>
-      </FieldRow>
+      </SettingRow>
     </>
   );
 }
@@ -252,17 +268,18 @@ export function TerminalStartFields({ draft, edit, profiles }: TerminalGroupProp
 type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks";
 
 // In reading order: two to a row on a computer.
-const switches: { key: Switch; label: MessageKey; hint: MessageKey }[] = [
-  { key: "copyOnSelect", label: "terminal.copyOnSelectLabel", hint: "terminal.copyOnSelectHint" },
-  { key: "rightClickPaste", label: "terminal.rightClickPasteLabel", hint: "terminal.rightClickPasteHint" },
-  { key: "jisYenBackslash", label: "terminal.jisYenBackslashLabel", hint: "terminal.jisYenBackslashHint" },
-  { key: "composerEnterSends", label: "terminal.composerEnterSendsLabel", hint: "terminal.composerEnterSendsHint" },
-  { key: "webgl", label: "terminal.webglLabel", hint: "terminal.webglHint" },
-  { key: "ligatures", label: "terminal.ligaturesLabel", hint: "terminal.ligaturesHint" },
-  { key: "statusLine", label: "terminal.statusLineLabel", hint: "terminal.statusLineHint" },
-  { key: "commandMarks", label: "terminal.commandMarksLabel", hint: "terminal.commandMarksHint" },
-  { key: "stickyCommand", label: "terminal.stickyCommandLabel", hint: "terminal.stickyCommandHint" },
-  { key: "commandScrollbarMarks", label: "terminal.commandScrollbarMarksLabel", hint: "terminal.commandScrollbarMarksHint" },
+// setting は索引（settingsItems.ts）の項目の id。チェックボックスは押せば既定に戻るので、戻すボタンは出さない。
+const switches: { key: Switch; setting: string; label: MessageKey; hint: MessageKey }[] = [
+  { key: "copyOnSelect", setting: "copy-on-select", label: "terminal.copyOnSelectLabel", hint: "terminal.copyOnSelectHint" },
+  { key: "rightClickPaste", setting: "right-click-paste", label: "terminal.rightClickPasteLabel", hint: "terminal.rightClickPasteHint" },
+  { key: "jisYenBackslash", setting: "jis-yen-backslash", label: "terminal.jisYenBackslashLabel", hint: "terminal.jisYenBackslashHint" },
+  { key: "composerEnterSends", setting: "composer-enter-sends", label: "terminal.composerEnterSendsLabel", hint: "terminal.composerEnterSendsHint" },
+  { key: "webgl", setting: "webgl", label: "terminal.webglLabel", hint: "terminal.webglHint" },
+  { key: "ligatures", setting: "ligatures", label: "terminal.ligaturesLabel", hint: "terminal.ligaturesHint" },
+  { key: "statusLine", setting: "status-line", label: "terminal.statusLineLabel", hint: "terminal.statusLineHint" },
+  { key: "commandMarks", setting: "command-marks", label: "terminal.commandMarksLabel", hint: "terminal.commandMarksHint" },
+  { key: "stickyCommand", setting: "sticky-command", label: "terminal.stickyCommandLabel", hint: "terminal.stickyCommandHint" },
+  { key: "commandScrollbarMarks", setting: "command-scrollbar-marks", label: "terminal.commandScrollbarMarksLabel", hint: "terminal.commandScrollbarMarksHint" },
 ];
 
 // The clipboard, keyboard and drawing switches, in two columns with a line between rows. The first row of
@@ -271,10 +288,10 @@ export function TerminalSwitches({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
     <div className="grid lg:grid-cols-2 lg:gap-x-6">
-      {switches.map(({ key, label, hint }) => (
-        <div key={key} className="border-t border-line py-3 first:border-t-0 first:pt-0.5 lg:[&:nth-child(2)]:border-t-0 lg:[&:nth-child(2)]:pt-0.5">
+      {switches.map(({ key, setting, label, hint }) => (
+        <SettingAnchor key={key} setting={setting} className="border-t border-line py-3 first:border-t-0 first:pt-0.5 lg:[&:nth-child(2)]:border-t-0 lg:[&:nth-child(2)]:pt-0.5">
           <CheckboxField label={t(label)} hint={t(hint)} checked={draft[key]} onChange={(checked) => edit({ [key]: checked })} />
-        </div>
+        </SettingAnchor>
       ))}
     </div>
   );
@@ -287,25 +304,27 @@ const conversationViews: { value: ConversationView; label: MessageKey }[] = [
 ];
 
 // Claude Code が動いているターミナルを、初めにどの形で出すか。
-export function ConversationViewField({ draft, edit }: TerminalGroupProps) {
+export function ConversationViewField(props: TerminalGroupProps) {
   const t = useTranslate();
+  const { draft, edit } = props;
   return (
-    <FieldRow label={t("terminal.conversationViewLabel")} hint={t("terminal.conversationViewHint")}>
+    <SettingRow setting="conversation-view" reset={fieldReset(props, ["conversationView"])} label={t("terminal.conversationViewLabel")} hint={t("terminal.conversationViewHint")}>
       <ChoiceSelect value={draft.conversationView} choices={conversationViews.map((view) => ({ value: view.value, label: t(view.label) }))}
         onChange={(next) => edit({ conversationView: next })} />
-    </FieldRow>
+    </SettingRow>
   );
 }
 
 // Claude Code のチャットの後ろに背景の画像を出すか、どの画像を出すか、その上にかぶせる濃さと、チャットの地の色。
 // 画像を選ばなければ、ターミナルで選んだものを使う。濃さをターミナルと別にするのは、チャットの文が画像のすぐ上に
 // 載るためである。
-export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps) {
+export function ConversationBackgroundField(props: TerminalGroupProps) {
   const t = useTranslate();
+  const { draft, edit } = props;
   const tint = draft.conversationTint ?? defaultConversationTint;
   return (
     <>
-      <div className="flex flex-col gap-2 border-t border-line py-3">
+      <SettingAnchor setting="conversation-background" className="flex flex-col gap-2 border-t border-line py-3">
         <CheckboxField label={t("terminal.conversationBackgroundLabel")} hint={t("terminal.conversationBackgroundHint")} checked={draft.conversationBackground}
           onChange={(checked) => edit({ conversationBackground: checked })} />
         {draft.conversationBackground ? (
@@ -326,8 +345,8 @@ export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps)
             </label>
           </div>
         ) : null}
-      </div>
-      <FieldRow label={t("terminal.conversationColorLabel")} interactiveChildren>
+      </SettingAnchor>
+      <SettingRow setting="conversation-background-color" reset={fieldReset(props, ["conversationBackgroundColor"])} label={t("terminal.conversationColorLabel")} interactiveChildren>
         <OptionalColorField
           label={t("terminal.conversationColorLabel")}
           color={draft.conversationBackgroundColor === "" ? null : draft.conversationBackgroundColor}
@@ -338,7 +357,7 @@ export function ConversationBackgroundField({ draft, edit }: TerminalGroupProps)
           labels={{ picker: t("terminal.conversationColor.picker"), code: t("terminal.conversationColor.code"), lowContrast: t("terminal.conversationColorLowContrast") }}
           onChange={(next) => edit({ conversationBackgroundColor: next ?? "" })}
         />
-      </FieldRow>
+      </SettingRow>
     </>
   );
 }
@@ -348,10 +367,14 @@ export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps)
   const t = useTranslate();
   return (
     <div className="flex flex-col gap-3 border-t border-line py-3">
-      <CheckboxField label={t("terminal.conversationEnterSendsLabel")} hint={t("terminal.conversationEnterSendsHint")} checked={draft.conversationEnterSends}
-        onChange={(checked) => edit({ conversationEnterSends: checked })} />
-      <CheckboxField label={t("terminal.conversationAutoLoadEarlierLabel")} hint={t("terminal.conversationAutoLoadEarlierHint")} checked={draft.conversationAutoLoadEarlier}
-        onChange={(checked) => edit({ conversationAutoLoadEarlier: checked })} />
+      <SettingAnchor setting="conversation-enter-sends">
+        <CheckboxField label={t("terminal.conversationEnterSendsLabel")} hint={t("terminal.conversationEnterSendsHint")} checked={draft.conversationEnterSends}
+          onChange={(checked) => edit({ conversationEnterSends: checked })} />
+      </SettingAnchor>
+      <SettingAnchor setting="conversation-load-earlier">
+        <CheckboxField label={t("terminal.conversationAutoLoadEarlierLabel")} hint={t("terminal.conversationAutoLoadEarlierHint")} checked={draft.conversationAutoLoadEarlier}
+          onChange={(checked) => edit({ conversationAutoLoadEarlier: checked })} />
+      </SettingAnchor>
     </div>
   );
 }
@@ -360,8 +383,10 @@ export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps)
 export function RestartProgramsField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
-    <CheckboxField label={t("terminal.restartProgramsLabel")} hint={t("terminal.restartProgramsHint")}
-      checked={draft.restartPrograms} onChange={(checked) => edit({ restartPrograms: checked })} />
+    <SettingAnchor setting="restart-programs">
+      <CheckboxField label={t("terminal.restartProgramsLabel")} hint={t("terminal.restartProgramsHint")}
+        checked={draft.restartPrograms} onChange={(checked) => edit({ restartPrograms: checked })} />
+    </SettingAnchor>
   );
 }
 
@@ -369,7 +394,9 @@ export function RestartProgramsField({ draft, edit }: TerminalGroupProps) {
 export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
-    <CheckboxField label={t("terminal.runningCommandTitleLabel")} hint={t("terminal.runningCommandTitleHint")}
-      checked={draft.runningCommandTitle} onChange={(checked) => edit({ runningCommandTitle: checked })} />
+    <SettingAnchor setting="running-command-title">
+      <CheckboxField label={t("terminal.runningCommandTitleLabel")} hint={t("terminal.runningCommandTitleHint")}
+        checked={draft.runningCommandTitle} onChange={(checked) => edit({ runningCommandTitle: checked })} />
+    </SettingAnchor>
   );
 }

@@ -1,3 +1,4 @@
+import type { SettingsItemRequest } from "../settings/useSettingsItemRequest";
 import type { CreateConnectionDraft, CreationPrerequisite } from "../connections/createConnectionDraft";
 import type { GeneratedPrivateKeyHandoff, GeneratedPublicKeyHandoff } from "../keys/workflow";
 import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
@@ -21,6 +22,8 @@ export type Navigation = {
   onNavigationBlockerChange: (blocker: NavigationBlocker | null) => void;
   // onOpenSearch opens the search over sessions, connections, files, snippets and settings (the palette).
   onOpenSearch: () => void;
+  // settingsItemRequest は、検索の結果や URL で開いた設定の項目（Settings の画面が、その行へ動かして光らせる）。
+  settingsItemRequest: SettingsItemRequest | null;
 };
 
 export type Handoff = {

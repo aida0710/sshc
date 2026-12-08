@@ -174,3 +174,20 @@ export function canonicalSettingsPath(pathname: string): string | null {
   const location = parseSettingsLocation(pathname);
   return location === null ? null : settingsPagePath(location.page, location.ofThisMachine);
 }
+
+// settingsItemParameter は、設定のページの1項目を指す URL の問い合わせの名前（/settings/terminal?setting=font-size）。
+// # ではなく問い合わせにするのは、画面の場所（useSectionRoute）がパスと問い合わせだけを持ち、# は最初のログインの
+// 受け渡し（session/bootstrap.ts）が使うためである。
+const settingsItemParameter = "setting";
+
+// settingsItemPath は、page の id の項目を指す URL。
+export function settingsItemPath(page: SettingsPage, id: string): string {
+  return `${settingsPagePath(page)}?${new URLSearchParams({ [settingsItemParameter]: id }).toString()}`;
+}
+
+// settingsItemIdOf は、URL が指す設定の項目の id。設定のページでない、または項目を指さないときは null。
+export function settingsItemIdOf(location: { pathname: string; search: string }): string | null {
+  if (parseSettingsLocation(location.pathname) === null) return null;
+  const id = new URLSearchParams(location.search).get(settingsItemParameter);
+  return id === null || id === "" ? null : id;
+}

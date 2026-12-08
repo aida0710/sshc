@@ -4,7 +4,7 @@ import { maxJoystickRepeatDelayMilliseconds, maxJoystickRepeatsPerSecond, minJoy
 import { presetInterfaceOf } from "../settings/presetInterface";
 import { usePresetInterfaceEdit, useSettingsDraft } from "../settings/settingsDraftContext";
 import type { InterfaceSettings } from "../settings/settingsStore";
-import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "../settings/SettingRow";
 import { PageSection } from "../ui/page";
 import { defaultJoystickRepeat, joystickRepeatOf } from "./joystickRepeat";
 
@@ -15,6 +15,8 @@ type RepeatField = "joystickRepeatDelayMilliseconds" | "joystickVerticalRepeatsP
 
 type RepeatSlider = {
   field: RepeatField;
+  // setting は、索引（settings/settingsItems.ts）の項目の id。
+  setting: string;
   label: MessageKey;
   min: number;
   max: number;
@@ -34,18 +36,18 @@ export function JoystickRepeatSettings({ presetId }: { presetId: string }) {
   const rate = (count: number) => t("keyBar.joystickRateValue", { count: String(count) });
   const sliders: (RepeatSlider & { value: number })[] = [
     {
-      field: "joystickRepeatDelayMilliseconds", label: "keyBar.joystickDelay", value: repeat.delayMilliseconds,
+      field: "joystickRepeatDelayMilliseconds", setting: "joystick-delay", label: "keyBar.joystickDelay", value: repeat.delayMilliseconds,
       min: minJoystickRepeatDelayMilliseconds, max: maxJoystickRepeatDelayMilliseconds, step: delayStep,
       defaultValue: defaultJoystickRepeat.delayMilliseconds,
       shown: (value) => t("keyBar.joystickDelayValue", { milliseconds: String(value) }),
     },
     {
-      field: "joystickVerticalRepeatsPerSecond", label: "keyBar.joystickVertical", value: repeat.verticalPerSecond,
+      field: "joystickVerticalRepeatsPerSecond", setting: "joystick-vertical", label: "keyBar.joystickVertical", value: repeat.verticalPerSecond,
       min: minJoystickRepeatsPerSecond, max: maxJoystickRepeatsPerSecond, step: 1,
       defaultValue: defaultJoystickRepeat.verticalPerSecond, shown: rate,
     },
     {
-      field: "joystickHorizontalRepeatsPerSecond", label: "keyBar.joystickHorizontal", value: repeat.horizontalPerSecond,
+      field: "joystickHorizontalRepeatsPerSecond", setting: "joystick-horizontal", label: "keyBar.joystickHorizontal", value: repeat.horizontalPerSecond,
       min: minJoystickRepeatsPerSecond, max: maxJoystickRepeatsPerSecond, step: 1,
       defaultValue: defaultJoystickRepeat.horizontalPerSecond, shown: rate,
     },
@@ -58,7 +60,8 @@ export function JoystickRepeatSettings({ presetId }: { presetId: string }) {
   return (
     <PageSection heading={t("keyBar.joystickHeading")}>
       {sliders.map((slider) => (
-        <FieldRow key={slider.field} label={t(slider.label)} hint={slider.shown(slider.value)}>
+        <SettingRow key={slider.field} setting={slider.setting} label={t(slider.label)} hint={slider.shown(slider.value)}
+          reset={{ changed: slider.value !== slider.defaultValue, onReset: () => change(slider, slider.defaultValue) }}>
           <input
             aria-label={t(slider.label)}
             type="range"
@@ -69,7 +72,7 @@ export function JoystickRepeatSettings({ presetId }: { presetId: string }) {
             onChange={(event) => change(slider, Number(event.target.value))}
             className="h-9 w-full max-w-md accent-accent"
           />
-        </FieldRow>
+        </SettingRow>
       ))}
     </PageSection>
   );

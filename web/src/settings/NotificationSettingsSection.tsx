@@ -3,6 +3,7 @@ import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import {
+  defaultNotificationSoundPreferences,
   notificationSoundOf,
   notificationSoundPresets,
   playNotificationSound,
@@ -18,7 +19,7 @@ import {
   type BrowserNotificationPermission,
 } from "../ui/browserNotifications";
 import { control } from "../ui/form";
-import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { Button, Notice } from "../ui/surface";
 import { ActionArea } from "../ui/ActionArea";
 import { SettingsSection } from "./SettingsSection";
@@ -121,7 +122,9 @@ export function NotificationSettingsSection({ presetId, showHeading }: { presetI
           </ActionArea>
         ) : null}
         <div className="border-t border-line pt-5">
-          <FieldRow
+          <SettingRow
+            setting="notification-sound"
+            reset={{ changed: sounds.sound !== defaultNotificationSoundPreferences.sound, onReset: () => changeSounds({ ...sounds, sound: defaultNotificationSoundPreferences.sound }) }}
             label={t("terminal.notificationSound")}
             hint={t(notificationsComeFromAndroid() ? "terminal.androidNotificationSoundHint" : "terminal.notificationSoundHint")}
           >
@@ -145,8 +148,10 @@ export function NotificationSettingsSection({ presetId, showHeading }: { presetI
                 {t("terminal.notificationPreview")}
               </Button>
             </div>
-          </FieldRow>
-          <FieldRow
+          </SettingRow>
+          <SettingRow
+            setting="notification-volume"
+            reset={{ changed: sounds.volume !== defaultNotificationSoundPreferences.volume, onReset: () => changeSounds({ ...sounds, volume: defaultNotificationSoundPreferences.volume }) }}
             label={t("terminal.notificationVolume")}
             hint={t("terminal.notificationVolumeHint", { volume: String(sounds.volume) })}
           >
@@ -160,7 +165,7 @@ export function NotificationSettingsSection({ presetId, showHeading }: { presetI
               onChange={(event) => changeSounds({ ...sounds, volume: Number(event.target.value) })}
               className="h-9 w-full max-w-md accent-accent"
             />
-          </FieldRow>
+          </SettingRow>
         </div>
       </div>
     </SettingsSection>
