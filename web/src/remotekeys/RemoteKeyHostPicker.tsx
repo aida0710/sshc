@@ -9,7 +9,7 @@ import { asciiTextEntry } from "../ui/softKeyboard";
 
 // quietAction は、枠も地も無い文字だけのボタンである。行の端の補助の操作に使う。
 const quietAction =
-  "h-8 whitespace-nowrap rounded-md px-2 text-ui text-ink-muted transition-colors duration-150 hover:bg-hover hover:text-ink";
+  "h-8 whitespace-nowrap rounded-md px-2 text-ui text-ink-muted transition-colors hover:bg-hover hover:text-ink";
 
 export function RemoteKeyHostPicker({
   query,

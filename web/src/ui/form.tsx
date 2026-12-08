@@ -28,11 +28,11 @@ export const touchLinkTarget = "mobile-layout:inline-flex mobile-layout:min-h-11
 
 export const primaryAction =
   "whitespace-nowrap rounded-md bg-accent px-3.5 py-1.5 text-ui font-medium leading-5 text-accent-ink " +
-  "transition-[background-color,box-shadow,filter] duration-150 hover:brightness-110 active:brightness-95";
+  "transition-[background-color,box-shadow,filter] hover:brightness-110 active:brightness-95";
 
 const secondaryLook =
   "whitespace-nowrap rounded-md border border-line bg-well leading-5 text-ink " +
-  "transition-colors duration-150 hover:border-accent/50 hover:bg-hover active:bg-select-fill";
+  "transition-colors hover:border-accent/50 hover:bg-hover active:bg-select-fill";
 
 export const secondaryAction = `${secondaryLook} px-3.5 py-[5px] text-ui`;
 
@@ -41,12 +41,12 @@ export const smallSecondaryAction = `${secondaryLook} px-2.5 py-[2px] text-xs`;
 
 export const dangerAction =
   "whitespace-nowrap rounded-md border border-line px-3.5 py-[5px] text-ui leading-5 text-danger " +
-  "transition-colors duration-150 hover:border-danger/50 hover:bg-danger/10";
+  "transition-colors hover:border-danger/50 hover:bg-danger/10";
 
 // dangerTextAction is a removal offered in a list row: red words only, so a list of rows is not a column
 // of red boxes. A dialog that confirms the removal uses dangerAction.
 export const dangerTextAction =
-  "whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger/10";
+  "whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger/10";
 
 // codeBlock is a command or its output shown as code. The caller adds how tall it may grow and whether long
 // lines wrap.

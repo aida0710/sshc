@@ -8,7 +8,7 @@ import { IconButton, type IconButtonGround, type IconButtonSize, type IconButton
 // 触れたとき）だけ出し、それ以外（スマホの組み方、タッチだけの画面）では常に出すための class である。行やカードの
 // 側に group/row を付けて使う。「…」の下に重なるもの（件数、グループ名）は、hover-reveal のときだけ隠れ、
 // それ以外では「…」の分の場所を空けて並ぶ。
-export const revealOnHover = "transition-opacity duration-150 hover-reveal:opacity-0 hover-reveal:group-hover/row:opacity-100 hover-reveal:group-focus-within/row:opacity-100";
+export const revealOnHover = "transition-opacity duration-fade hover-reveal:opacity-0 hover-reveal:group-hover/row:opacity-100 hover-reveal:group-focus-within/row:opacity-100";
 
 // revealOnHoverAtPcSize は、場所の狭い行（Connections のグループの一覧、サイドバーのセッションの行）のための
 // revealOnHover である。PC の組み方の画面では、タッチ対応でも、乗せたとき（とキーボードで触れたとき）だけ出し、
@@ -17,7 +17,7 @@ export const revealOnHover = "transition-opacity duration-150 hover-reveal:opaci
 // 乗せたかどうかは、ブラウザの答える「乗せられる入力があるか」（any-hover。hover: の variant が見る）ではなく、
 // 実際に乗っているか（:hover）で決める。タッチ画面付きの PC は、マウスで操作していても any-hover を none と
 // 答えることがあり、隠したまま出せなくなるためである（2026-10-29、押した瞬間しか出ないと報告があった）。
-export const revealOnHoverAtPcSize = "transition-opacity duration-150 desktop-layout:opacity-0 desktop-layout:group-[:hover]/row:opacity-100 desktop-layout:group-focus-within/row:opacity-100";
+export const revealOnHoverAtPcSize = "transition-opacity duration-fade desktop-layout:opacity-0 desktop-layout:group-[:hover]/row:opacity-100 desktop-layout:group-focus-within/row:opacity-100";
 
 // hideOnHoverAtPcSize は、revealOnHoverAtPcSize で出す「…」に場所を譲るもの（グループの件数）に付ける。
 export const hideOnHoverAtPcSize = "desktop-layout:group-[:hover]/row:invisible desktop-layout:group-focus-within/row:invisible";

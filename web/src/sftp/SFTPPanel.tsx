@@ -552,13 +552,13 @@ export function SFTPPanel({
         <p role="status" className="flex items-center gap-3 rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-muted">
           {/* A phone has no pointer to rest on the words for a tooltip, so they wrap there. */}
           <span title={searchSummary} className={`min-w-0 grow ${mobileInteraction ? "[overflow-wrap:anywhere]" : "truncate"}`}>{searchSummary}</span>
-          <button data-press-shrink="" type="button" disabled={busy} onClick={search.endSearch} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.searchEnd")}</button>
+          <button data-press-shrink="" type="button" disabled={busy} onClick={search.endSearch} className={`shrink-0 rounded-md text-accent transition-colors hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.searchEnd")}</button>
         </p>
       )}
       {actions.undo === null ? null : (
         <p role="status" className="flex items-center gap-3 rounded-md border border-line bg-surface-subtle px-3 py-2 text-sm text-ink-muted">
           <span title={actions.undo.label} className="min-w-0 grow truncate">{actions.undo.label}</span>
-          <button data-press-shrink="" type="button" disabled={busy} onClick={() => void actions.undo?.run()} className={`shrink-0 rounded-md text-accent transition-colors duration-150 hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.undo")}</button>
+          <button data-press-shrink="" type="button" disabled={busy} onClick={() => void actions.undo?.run()} className={`shrink-0 rounded-md text-accent transition-colors hover:bg-hover ${mobileInteraction ? "min-h-12 px-2" : "px-1.5"}`}>{t("sftp.undo")}</button>
           <IconButton label={t("sftp.dismissUndo")} size={mobileInteraction ? "barLarge" : "compact"} onClick={actions.dismissUndo}>
             <Icon name="close" className={mobileInteraction ? "size-5" : "size-3"} />
           </IconButton>
