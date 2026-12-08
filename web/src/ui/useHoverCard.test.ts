@@ -125,4 +125,31 @@ describe("useHoverCard", () => {
     wait(hoverCardOpenDelayMs);
     expect(shownKey(result)).toBeNull();
   });
+
+  it("行を押したあとにフォーカスが動いても、その行を離れるまで出し直さない", () => {
+    const { result } = renderHook(() => useHoverCard());
+    act(() => result.current.point(r100));
+    wait(hoverCardOpenDelayMs);
+    act(() => result.current.hold("r100"));
+    act(() => result.current.blur());
+    act(() => result.current.point(r100));
+    wait(hoverCardOpenDelayMs);
+    expect(shownKey(result)).toBeNull();
+  });
+
+  it("フォーカスで出したカードはフォーカスが外れると閉じ、ポインターで出したカードは閉じない", () => {
+    const { result } = renderHook(() => useHoverCard());
+    act(() => result.current.focus(r100));
+    wait(hoverCardOpenDelayMs);
+    expect(shownKey(result)).toBe("r100");
+    act(() => result.current.blur());
+    wait(hoverCardCloseDelayMs);
+    expect(shownKey(result)).toBeNull();
+
+    act(() => result.current.point(mirage));
+    wait(hoverCardOpenDelayMs);
+    act(() => result.current.blur());
+    wait(hoverCardCloseDelayMs);
+    expect(shownKey(result)).toBe("mirage");
+  });
 });

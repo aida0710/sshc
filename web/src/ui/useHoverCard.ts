@@ -18,6 +18,8 @@ export type HoverCardTarget = { key: string; anchor: HTMLElement };
 //   閉じたあとは、別の行へ移っても、すぐには出さずにまた待つ。
 // - 行を押す・つかむ、Esc を押すと閉じ、ポインターがその行を離れるまで出し直さない。
 // - 行かカードを離れると、少し待って閉じる。そのあいだにカードへ入れば残す。
+// - キーボードのフォーカスで出したカードは、フォーカスが行を離れると閉じる。ポインターで出したカードは、フォーカスが
+//   動いても閉じない（行を押すとターミナルがフォーカスを取る）。
 export function useHoverCard() {
   const [shown, setShown] = useState<HoverCardTarget | null>(null);
   const shownRef = useRef<HoverCardTarget | null>(null);
@@ -27,6 +29,8 @@ export function useHoverCard() {
   const closing = useRef<number | null>(null);
   // held は、押したか Esc で閉じた行である。ポインターが離れるまで、その行には出さない。
   const held = useRef<string | null>(null);
+  // openedBy は、出している・待っているカードを、ポインターとキーボードのフォーカスのどちらで出そうとしたかである。
+  const openedBy = useRef<"pointer" | "focus">("pointer");
 
   const show = useCallback((target: HoverCardTarget | null) => {
     shownRef.current = target;
@@ -49,9 +53,9 @@ export function useHoverCard() {
     show(null);
   }, [cancelClosing, cancelOpening, show]);
 
-  // point は、ポインターかキーボードのフォーカスが行に来たときに呼ぶ。
-  const point = useCallback((target: HoverCardTarget) => {
+  const aim = useCallback((target: HoverCardTarget, by: "pointer" | "focus") => {
     if (held.current === target.key) return;
+    openedBy.current = by;
     cancelClosing();
     const current = shownRef.current;
     if (current?.key === target.key) return;
@@ -73,19 +77,32 @@ export function useHoverCard() {
     };
   }, [cancelClosing, cancelOpening, show]);
 
+  // point は、ポインターが行に来たときに、focus は、キーボードのフォーカスが行に来たときに呼ぶ。
+  const point = useCallback((target: HoverCardTarget) => aim(target, "pointer"), [aim]);
+  const focus = useCallback((target: HoverCardTarget) => aim(target, "focus"), [aim]);
+
   // quiet は、ポインターが行の中のボタンに乗ったときに呼ぶ。
   const quiet = closeNow;
 
-  // leave は、ポインターが行かカードを離れたとき、行からフォーカスが外れたときに呼ぶ。
-  const leave = useCallback(() => {
+  const closeSoon = useCallback(() => {
     cancelOpening();
-    held.current = null;
     if (shownRef.current === null || closing.current !== null) return;
     closing.current = window.setTimeout(() => {
       closing.current = null;
       show(null);
     }, hoverCardCloseDelayMs);
   }, [cancelOpening, show]);
+
+  // leave は、ポインターが行かカードを離れたときに呼ぶ。
+  const leave = useCallback(() => {
+    held.current = null;
+    closeSoon();
+  }, [closeSoon]);
+
+  // blur は、行からフォーカスが外れたときに呼ぶ。
+  const blur = useCallback(() => {
+    if (openedBy.current === "focus") closeSoon();
+  }, [closeSoon]);
 
   // keep は、ポインターがカードに入ったときに呼ぶ。
   const keep = cancelClosing;
@@ -112,8 +129,8 @@ export function useHoverCard() {
   // aimed は、出しているか、出そうと待っている行の key である。
   const aimed = shown?.key ?? waiting;
   return useMemo(
-    () => ({ shown, aimed, point, quiet, leave, keep, hold, dismiss, close: closeNow }),
-    [aimed, closeNow, dismiss, hold, keep, leave, point, quiet, shown],
+    () => ({ shown, aimed, point, focus, quiet, leave, blur, keep, hold, dismiss, close: closeNow }),
+    [aimed, blur, closeNow, dismiss, focus, hold, keep, leave, point, quiet, shown],
   );
 }
 

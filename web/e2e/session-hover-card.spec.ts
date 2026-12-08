@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { serveEngineFromThisMachine } from "./support/remoteEngine";
 import { terminalKeyboard } from "./support/terminal";
 
 // サイドバーのセッションの行にポインターを置くと出る、中の様子のカード。プログラムの状態は、Claude Code の代わりに
@@ -123,6 +124,61 @@ test("出ているあいだは別の行へすぐ替え、閉じるボタンか�
   await mirage.getByRole("button", { name: "mirage", exact: true }).hover();
   await expect(card).toHaveCount(0);
   await expect(card).toContainText("claude");
+});
+
+// moveWithin は、ポインターを、行の中で左端の近くから右の名前の上まで動かす。
+async function moveWithin(page: Page, row: Locator) {
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + 12, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+}
+
+test("押した行は、ポインターがその行を離れるまで、行の中で動かしてもカードを出し直さない", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openWorkingAndQuietShells(page);
+
+  const mirage = sessionRow(page, "mirage");
+  await mirage.getByRole("button", { name: "mirage", exact: true }).click();
+  await moveWithin(page, mirage);
+  await page.waitForTimeout(longerThanHoverDelayMs);
+  await expect(hoverCard(page)).toHaveCount(0);
+
+  // 状態ごとの並びの行も同じ。
+  await sidebar(page).getByRole("button", { name: "Group by status" }).click();
+  const working = sidebar(page).getByRole("list", { name: "Working" }).getByRole("listitem");
+  await expect(working).toHaveCount(1, { timeout: 15_000 });
+  await working.getByRole("button").click();
+  await moveWithin(page, working);
+  await page.waitForTimeout(longerThanHoverDelayMs);
+  await expect(hoverCard(page)).toHaveCount(0);
+
+  // 離れて戻れば、また出す。
+  await page.mouse.move(700, 400);
+  await working.getByRole("button").hover();
+  await expect(hoverCard(page)).toContainText("claude");
+});
+
+test("状態ごとの並びでは、ほかのリモートセッションの行にもカードを出し、押すとそのリモートセッションに切り替えて開く", async ({ page, installation }) => {
+  // pelican のエンジンの要求は、このマシンのエンジンへ送る。同じセッションが、このマシンと pelican の両方に見える。
+  await serveEngineFromThisMachine(page, { alias: "pelican" });
+  await openApplication(page, installation);
+  await openShell(page);
+  await typeInTerminal(page, [
+    reportProgramStatus("state=blocked:kind=permission:app=claude:id=main"),
+    reportProgramStatus(`state=working:id=main/explore:title=${base64Of("Explore the repository")}`),
+  ].join("; "));
+  await sidebar(page).getByRole("button", { name: "Group by status" }).click();
+
+  const onPelican = sidebar(page).getByRole("list", { name: "Waiting" }).getByRole("listitem").filter({ hasText: "Main · pelican" });
+  await expect(onPelican).toBeVisible({ timeout: 15_000 });
+  await onPelican.getByRole("button").hover();
+  const card = hoverCard(page);
+  await expect(card).toContainText("pelican");
+  await expect(card.getByRole("list", { name: "Subtasks" }).getByRole("listitem")).toHaveText([/Explore the repository/]);
+
+  await card.click();
+  await expect(sidebar(page).getByRole("button", { name: /^Choose the remote session engine/ })).toContainText("pelican");
+  await expect(onPelican.getByRole("button")).toHaveAttribute("aria-current", "true", { timeout: 15_000 });
 });
 
 test("キーボードで行にフォーカスするとカードを出し、Esc で閉じる", async ({ page, installation }) => {

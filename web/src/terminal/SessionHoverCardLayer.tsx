@@ -8,6 +8,7 @@ import { activityRowKey, type ActivitySession } from "./sessionActivity";
 import { sessionHoverCardContent } from "./sessionHoverCard";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { SessionHoverCardContext } from "./sessionHoverCardContext";
+import { sessionShowsDestination } from "./sessionStatus";
 import { useProgramStatusRecords } from "./useProgramStatusRecords";
 
 // SessionHoverCardLayer は、サイドバーのセッションの行に置いたポインターで出すカードを1枚だけ持つ。行は
@@ -40,9 +41,11 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
   useDismissOnPageChange(shown, card);
 
   const visible = shown !== null && entry !== undefined && !lost ? { shown, entry } : null;
-  // 待っているあいだから読み始め、カードが出たときに子の記録がそろっているようにする。
+  // 待っているあいだから読み始め、カードが出たときに子の記録がそろっているようにする。読むのは、プログラムが OSC 7501
+  // で何か言っていて、つながっているセッションだけにする。記録が1つも無ければ、一覧の記録も無いためである。
   const aimed = enabled && card.aimed !== null ? byKey.get(card.aimed) : undefined;
-  const records = useProgramStatusRecords(aimed === undefined ? null : { runTarget: aimed.runTarget, sessionId: aimed.session.id });
+  const readsRecords = aimed !== undefined && aimed.session.programStatus !== undefined && sessionShowsDestination(aimed.session);
+  const records = useProgramStatusRecords(readsRecords ? { runTarget: aimed.runTarget, sessionId: aimed.session.id } : null);
   return (
     <SessionHoverCardContext.Provider value={rows}>
       {children}

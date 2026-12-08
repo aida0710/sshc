@@ -12,13 +12,17 @@ type ProgramStatusRecordList = components["schemas"]["TerminalProgramStatusRecor
 const recordsUnknownCodes = ["terminal_session_not_found", "not_found", "request_failed", "network_request_failed", "remote_engine_connect_failed", "remote_engine_not_running", "remote_engine_failed"];
 
 // readProgramStatusRecords は、セッションの OSC 7501 の記録のすべてを返す。runTarget は、セッションを持つ sshc
-// エンジン（null はクライアント）。読めなければ null。
-export async function readProgramStatusRecords(runTarget: string | null, sessionId: string): Promise<ProgramStatusRecord[] | null> {
+// エンジン（null はクライアント）。読めなければ null。signal で、読むのをやめられる。
+export async function readProgramStatusRecords({ runTarget, sessionId, signal }: {
+  runTarget: string | null;
+  sessionId: string;
+  signal?: AbortSignal;
+}): Promise<ProgramStatusRecord[] | null> {
   const base = runTarget === null ? "/api/v1/terminal" : engineTerminalBase(runTarget);
   try {
     const listed = validateOpenAPISchema<ProgramStatusRecordList>("TerminalProgramStatusRecordList", await apiClient.read(
       `${base}/sessions/${encodeURIComponent(sessionId)}/program-statuses`,
-      { locallyHandledCodes: recordsUnknownCodes },
+      { locallyHandledCodes: recordsUnknownCodes, ...(signal === undefined ? {} : { signal }) },
     ));
     return listed.records;
   } catch (error) {

@@ -37,7 +37,7 @@ export function SessionHoverCard({ content, anchor, onSelect, onPointerEnter, on
       onPointerLeave={onPointerLeave}
       onClick={onSelect}
       style={{ width: cardWidthPx }}
-      className="sshc-session-hover-card fixed z-50 cursor-pointer overflow-y-auto rounded-lg border border-line bg-card px-3 py-2.5 text-xs leading-relaxed text-ink shadow-float [overflow-wrap:anywhere] hover:border-control-line"
+      className="sshc-session-hover-card fixed z-40 cursor-pointer overflow-y-auto rounded-lg border border-line bg-card px-3 py-2.5 text-xs leading-relaxed text-ink shadow-float [overflow-wrap:anywhere] hover:border-control-line"
     >
       <HoverCardBody content={content} />
     </div>

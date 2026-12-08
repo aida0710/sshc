@@ -10,7 +10,7 @@ import (
 
 // ProgramStatuses は、セッションが持つ OSC 7501 の記録のすべてを返す。セッションの一覧はいちばん急ぎの1つしか
 // 持たないので、画面は、行に載せたときのカードにプログラムの子（サブエージェントなど）を出すために、カードを
-// 開いているあいだだけこれを読む。
+// 出そうとしているあいだだけこれを読む。
 func (h TerminalHandlers) ProgramStatuses(c *echo.Context) error {
 	id, ok := sessionIDParam(c)
 	if !ok {

@@ -4,7 +4,7 @@ import type { ProgramStatusRecord } from "../api/terminalProgramStatuses";
 import { sessionListPollIntervalMs } from "./sessions";
 import { useProgramStatusRecords } from "./useProgramStatusRecords";
 
-const readProgramStatusRecords = vi.hoisted(() => vi.fn<(runTarget: string | null, sessionId: string) => Promise<ProgramStatusRecord[] | null>>());
+const readProgramStatusRecords = vi.hoisted(() => vi.fn<(asked: { runTarget: string | null; sessionId: string; signal?: AbortSignal }) => Promise<ProgramStatusRecord[] | null>>());
 vi.mock("../api/terminalProgramStatuses", () => ({ readProgramStatusRecords }));
 
 type Shown = { runTarget: string | null; sessionId: string } | null;
@@ -33,7 +33,7 @@ describe("useProgramStatusRecords", () => {
     });
     await settle();
     expect(result.current).toEqual([explore]);
-    expect(readProgramStatusRecords).toHaveBeenLastCalledWith("pelican", "mirage");
+    expect(readProgramStatusRecords).toHaveBeenLastCalledWith(expect.objectContaining({ runTarget: "pelican", sessionId: "mirage" }));
 
     await settle(sessionListPollIntervalMs);
     expect(readProgramStatusRecords).toHaveBeenCalledTimes(2);
@@ -55,7 +55,7 @@ describe("useProgramStatusRecords", () => {
   });
 
   it("別のセッションのカードに替わると、前のセッションの記録を出さない", async () => {
-    readProgramStatusRecords.mockResolvedValueOnce([explore]).mockReturnValueOnce(new Promise(() => {}));
+    readProgramStatusRecords.mockResolvedValueOnce([explore]).mockReturnValue(new Promise(() => {}));
     const { result, rerender } = renderHook(({ sessionId }) => useProgramStatusRecords({ runTarget: null, sessionId }), {
       initialProps: { sessionId: "mirage" },
     });
@@ -64,5 +64,9 @@ describe("useProgramStatusRecords", () => {
 
     rerender({ sessionId: "pelican" });
     expect(result.current).toEqual([]);
+    // mirage を読み直す途中のものは終わらせる。
+    expect(readProgramStatusRecords.mock.calls[1]?.[0].signal?.aborted).toBe(false);
+    rerender({ sessionId: "mirage" });
+    expect(readProgramStatusRecords.mock.calls[1]?.[0].signal?.aborted).toBe(true);
   });
 });

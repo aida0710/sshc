@@ -4,10 +4,11 @@ import { sessionListPollIntervalMs } from "./sessions";
 
 const noRecords: readonly ProgramStatusRecord[] = [];
 
-// useProgramStatusRecords は、カードを出しているセッションの OSC 7501 の記録のすべてを、出しているあいだだけ読む。
-// セッションの一覧はいちばん急ぎの記録しか持たず、子の記録が変わっても一覧の記録は変わらないことがあるので、
+// useProgramStatusRecords は、カードを出そうとしている（待っているか、出している）セッションの OSC 7501 の記録の
+// すべてを読む。待っているあいだから読むのは、カードが出たときに子の記録をそろえておくためである。セッションの
+// 一覧はいちばん急ぎの記録しか持たず、子の記録が変わっても一覧の記録は変わらないことがあるので、出しているあいだは
 // 一覧と同じ間隔で読み直す。読めない sshc エンジン（この操作より古いもの）からは一度で読むのをやめる。
-// shown が null のあいだは読まない。
+// 別の行へ移ったときと閉じたときは、答えを待っている読み取りを終わらせる。shown が null のあいだは読まない。
 export function useProgramStatusRecords(shown: { runTarget: string | null; sessionId: string } | null): readonly ProgramStatusRecord[] {
   const runTarget = shown?.runTarget ?? null;
   const sessionId = shown?.sessionId ?? null;
@@ -16,17 +17,17 @@ export function useProgramStatusRecords(shown: { runTarget: string | null; sessi
 
   useEffect(() => {
     if (key === null || sessionId === null) return;
-    let current = true;
+    const reads = new AbortController();
     let timer: number | undefined;
     const readAgain = async () => {
-      const records = await readProgramStatusRecords(runTarget, sessionId).catch(() => null);
-      if (!current) return;
+      const records = await readProgramStatusRecords({ runTarget, sessionId, signal: reads.signal }).catch(() => null);
+      if (reads.signal.aborted) return;
       setRead({ key, records: records ?? noRecords });
       if (records !== null) timer = window.setTimeout(() => void readAgain(), sessionListPollIntervalMs);
     };
     void readAgain();
     return () => {
-      current = false;
+      reads.abort();
       window.clearTimeout(timer);
     };
   }, [key, runTarget, sessionId]);

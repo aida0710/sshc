@@ -1,4 +1,5 @@
 import { createContext, useContext, type FocusEvent, type PointerEvent } from "react";
+import { isDismissibleLayerOpen } from "../ui/useDismissibleLayer";
 import type { HoverCardControls } from "../ui/useHoverCard";
 import { activityRowKey } from "./sessionActivity";
 
@@ -44,7 +45,8 @@ export function useSessionHoverCardRows(): (sessionId: string, runTarget?: strin
 function rowProps(card: HoverCardControls, key: string): SessionHoverCardRowProps {
   return {
     onPointerOver: (event) => {
-      if (!pointerCanHover(event)) return;
+      // メニューやダイアログを開いているあいだは出さない。カードがメニューの上に重なるためである。
+      if (!pointerCanHover(event) || isDismissibleLayerOpen()) return;
       if (inQuietPart(event.target)) card.quiet();
       else card.point({ key, anchor: event.currentTarget });
     },
@@ -53,8 +55,8 @@ function rowProps(card: HoverCardControls, key: string): SessionHoverCardRowProp
     // クリックで付いたフォーカスでは出さない。押したときに閉じたカードを、すぐ出し直さないためである。
     onFocus: (event) => {
       if (inQuietPart(event.target)) card.quiet();
-      else if (event.target instanceof Element && event.target.matches(":focus-visible")) card.point({ key, anchor: event.currentTarget });
+      else if (event.target instanceof Element && event.target.matches(":focus-visible")) card.focus({ key, anchor: event.currentTarget });
     },
-    onBlur: card.leave,
+    onBlur: card.blur,
   };
 }
