@@ -162,7 +162,7 @@ The Group by status button beside the session list's heading switches the list f
 
 - The list spans workspaces and the remote sessions you are connected to. Choosing a row of another remote session switches to that remote session and opens it.
 - Each row shows how long ago its state changed and the program's latest words. The words of a waiting or failed program sit in a box.
-- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed.
+- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed. Muted sessions do not count.
 
 ## Claude Code status
 
