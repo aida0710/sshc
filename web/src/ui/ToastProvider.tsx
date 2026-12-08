@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ToastContext, type ShowToast, type ToastTone } from "./toastContext";
 import { Presence } from "./Presence";
 import { ToastMessage } from "./ToastMessage";
 import { ToastStackContext } from "./toastStack";
+import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 
 // 一行の知らせを読み切れて、居座らない長さ。Terminal の知らせと同じにする。
 export const toastVisibleMs = 2500;
@@ -12,10 +13,15 @@ type VisibleToast = { id: number; message: string; tone: ToastTone };
 // ToastProvider は、アプリに一つだけ置き、useToast で出した知らせを画面の下に出す。スマホの
 // 浮かせた下タブがあれば、その上に出す。
 // 読み上げの領域は常に置いておき、中身を入れ替えて読ませる（出すたびに領域を作ると
-// 読み上げられないことがある）。操作の付いた知らせ（useToastStack）も同じ領域に出し、短い知らせの上に積む。
+// 読み上げられないことがある）。操作の付いた知らせ（useNoticeStacks）も同じ領域に出し、短い知らせの上に積む。
+// スマホの組み方では、下にターミナルのキーバーと入力欄があり、覆うと打てないので、操作の付いた知らせは上のバーの
+// すぐ下に積む領域を別に置く。
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<VisibleToast | null>(null);
   const [stack, setStack] = useState<HTMLElement | null>(null);
+  const [topStack, setTopStack] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery(mobileViewportQuery);
+  const stacks = useMemo(() => ({ bottom: stack, top: topStack }), [stack, topStack]);
   const nextId = useRef(0);
   const showToast = useCallback<ShowToast>((message, options) => {
     nextId.current += 1;
@@ -30,7 +36,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={showToast}>
-      <ToastStackContext.Provider value={stack}>{children}</ToastStackContext.Provider>
+      <ToastStackContext.Provider value={stacks}>{children}</ToastStackContext.Provider>
+      {phone ? (
+        <div
+          ref={setTopStack}
+          role="status"
+          className="pointer-events-none fixed inset-x-0 top-[calc(var(--app-viewport-top,0px)+3.5rem)] z-above-dialog flex flex-col items-center gap-2 px-4"
+        />
+      ) : null}
       <div
         ref={setStack}
         role="status"
