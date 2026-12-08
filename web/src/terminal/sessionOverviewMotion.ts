@@ -11,8 +11,16 @@ export const sessionOverviewMotion: SessionOverviewMotion = "zoom";
 // スマホを縦に持ったときの、キーバーと入力欄を除いたターミナルの枠の比に近い値。
 const fallbackPreviewAspect = 3 / 4;
 
+// スマホを縦に持ったときの、ターミナルの字の周りの余白（index.css の [data-terminal-host] > .xterm の 0.5rem）の、
+// ターミナルの枠の中の幅に対する比に近い値。
+const fallbackPreviewInset = 8 / 372;
+
 // Box は、全体表示の枠の左上から測った、要素の位置と大きさ（px）である。
 export type Box = { left: number; top: number; width: number; height: number };
+
+// TerminalFrame は、ターミナルの枠の位置と大きさに、ターミナルが字の周りに置く余白の、枠の中の幅に対する比（inset）を
+// 添えたものである。縮小画面は、この比の余白を置いて、ターミナルと同じ所に行を並べる。
+export type TerminalFrame = Box & { inset: number };
 
 // boxWithin は、画面の上の矩形を、frame の左上から測った位置にする。
 export function boxWithin(rect: DOMRectReadOnly, frame: DOMRectReadOnly): Box {
@@ -32,4 +40,9 @@ export function flightTransform(from: Box, to: Box): string {
 export function previewAspect(origin: Box | null): number {
   if (origin === null || origin.width <= 0 || origin.height <= 0) return fallbackPreviewAspect;
   return origin.width / origin.height;
+}
+
+// previewInset は、タイルの縮小画面に置く余白の比である。枠が分からなければ、スマホの縦の画面のターミナルに近い比にする。
+export function previewInset(origin: TerminalFrame | null): number {
+  return origin === null ? fallbackPreviewInset : origin.inset;
 }

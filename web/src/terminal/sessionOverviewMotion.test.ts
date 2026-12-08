@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flightTransform, previewAspect } from "./sessionOverviewMotion";
+import { flightTransform, previewAspect, previewInset } from "./sessionOverviewMotion";
 
 describe("flightTransform", () => {
   it("ターミナルの枠に置いた縮小画面を、タイルの位置と大きさへ重ねる", () => {
@@ -22,5 +22,15 @@ describe("previewAspect", () => {
 
   it("枠が分からなければ、スマホの縦の画面に近い比にする", () => {
     expect(previewAspect(null)).toBe(0.75);
+  });
+});
+
+describe("previewInset", () => {
+  it("タイルの縮小画面に、ターミナルの枠と同じ比の余白を置く", () => {
+    expect(previewInset({ left: 8, top: 54, width: 374, height: 440, inset: 8 / 372 })).toBeCloseTo(8 / 372);
+  });
+
+  it("枠が分からなければ、スマホの縦の画面のターミナルに近い比にする", () => {
+    expect(previewInset(null)).toBeGreaterThan(0);
   });
 });

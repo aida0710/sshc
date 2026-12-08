@@ -120,6 +120,20 @@ export function screenRect(page: Page): Promise<{ x: number; y: number; width: n
     return { x: box.x, y: box.y, width: box.width, height: box.height };
   });
 }
+type Rectangle = { x: number; y: number; width: number; height: number };
+// shownFirstRowRects は、表示しているターミナルの1行目の行と、それを囲む host（[data-terminal-host]）と、host を囲む
+// ターミナルの枠（線を含む）の、画面の上の矩形である。
+export function shownFirstRowRects(page: Page): Promise<{ row: Rectangle; host: Rectangle; frame: Rectangle }> {
+  return page.locator(DRAWN_ROWS).filter({ visible: true }).first().evaluate((rows) => {
+    const host = rows.closest("[data-terminal-host]");
+    if (host === null || host.parentElement === null || rows.firstElementChild === null) throw new Error("terminal rows have no host or no row");
+    const rectangle = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    };
+    return { row: rectangle(rows.firstElementChild), host: rectangle(host), frame: rectangle(host.parentElement) };
+  });
+}
 export function terminalFitRects(page: Page): Promise<{
   root: { x: number; y: number; width: number; height: number };
   host: { x: number; y: number; width: number; height: number };

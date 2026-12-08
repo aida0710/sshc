@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { boxWithin, type Box } from "./sessionOverviewMotion";
+import { screenInset } from "./metrics";
+import { boxWithin, type TerminalFrame } from "./sessionOverviewMotion";
 
 // SessionOverviewState は、セッションの全体表示の開き具合である。
 // - closed: 出していない
 // - open: 出している。shownKey は、開いたときにターミナルに出ていたセッション（activityRowKey）
 // - leaving: 閉じる動きの途中。chosenKey は選んだセッションで、選ばずに閉じたときは null
-// origin は、ターミナルの枠の位置と大きさ（measureOrigin）。分からなければ null。
+// origin は、ターミナルの枠の位置と大きさと余白の比（measureOrigin）。分からなければ null。
 export type SessionOverviewState =
   | { phase: "closed" }
-  | { phase: "open"; shownKey: string | null; origin: Box | null }
-  | { phase: "leaving"; shownKey: string | null; origin: Box | null; chosenKey: string | null };
+  | { phase: "open"; shownKey: string | null; origin: TerminalFrame | null }
+  | { phase: "leaving"; shownKey: string | null; origin: TerminalFrame | null; chosenKey: string | null };
 
 export type SessionOverviewControls = {
   state: SessionOverviewState;
@@ -20,7 +21,7 @@ export type SessionOverviewControls = {
   close: () => void;
   // finish は、閉じる動きが終わったことを知らせる。
   finish: () => void;
-  measureOrigin: () => Box | null;
+  measureOrigin: () => TerminalFrame | null;
 };
 
 // useSessionOverview は、セッションの全体表示を開く・選ぶ・閉じるの移り変わりを持つ。
@@ -38,11 +39,11 @@ export function useSessionOverview({ shownKey, available, frame, origin, onShow 
   onShow: (key: string) => void;
 }): SessionOverviewControls {
   const [state, setState] = useState<SessionOverviewState>({ phase: "closed" });
-  const measureOrigin = useCallback((): Box | null => {
+  const measureOrigin = useCallback((): TerminalFrame | null => {
     const terminal = origin.current;
     const overlaid = frame.current;
     if (terminal === null || overlaid === null || terminal.offsetWidth === 0) return null;
-    return boxWithin(terminal.getBoundingClientRect(), overlaid.getBoundingClientRect());
+    return { ...boxWithin(terminal.getBoundingClientRect(), overlaid.getBoundingClientRect()), inset: screenInset(terminal) };
   }, [frame, origin]);
   const open = useCallback(() => setState({ phase: "open", shownKey, origin: measureOrigin() }), [measureOrigin, shownKey]);
   const choose = useCallback((key: string) => {
@@ -72,8 +73,8 @@ export function useSessionOverview({ shownKey, available, frame, origin, onShow 
 function useFollowOrigin({ following, origin, measureOrigin, onMeasured }: {
   following: boolean;
   origin: RefObject<HTMLElement | null>;
-  measureOrigin: () => Box | null;
-  onMeasured: (origin: Box | null) => void;
+  measureOrigin: () => TerminalFrame | null;
+  onMeasured: (origin: TerminalFrame | null) => void;
 }) {
   const measured = useRef(onMeasured);
   measured.current = onMeasured;

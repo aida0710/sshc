@@ -30,6 +30,16 @@ export function terminalScreen(view: MeasurableTerminal): HTMLElement | null {
   return surface(view);
 }
 
+// screenInset は、ターミナルの枠 frame（[data-terminal-host] を中に持つ要素）の中で、xterm.js の画面が字の周りに置く
+// 余白（index.css の [data-terminal-host] > .xterm）の、枠の中の幅に対する比である。セッションの全体表示の縮小画面が、
+// 同じ比の余白を置くのに使う。ターミナルがまだ組み立てられていなければ 0。
+export function screenInset(frame: HTMLElement): number {
+  const root = frame.querySelector<HTMLElement>("[data-terminal-host] > .xterm");
+  if (root === null || frame.clientWidth === 0) return 0;
+  const padding = Number.parseFloat(getComputedStyle(root).paddingLeft);
+  return Number.isFinite(padding) ? padding / frame.clientWidth : 0;
+}
+
 // The part of xterm's render dimensions that a font or DPI change alters.
 type CellDimensions = { readonly css: { readonly cell: { readonly width: number; readonly height: number } } };
 

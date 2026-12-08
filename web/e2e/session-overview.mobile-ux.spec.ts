@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, test } from "./support/environment";
-import { drawnRows } from "./support/terminal";
+import { drawnRows, shownFirstRowRects } from "./support/terminal";
 
 // スマホのセッションの全体表示。ターミナルの上のバーの名前を押すと、開いているセッションの縮小画面が並ぶ。
 // ファイル名の .mobile-ux で、スマホの組み方の project（playwright.config.ts の mobile）で動かす。
@@ -77,6 +77,70 @@ test("上のバーの名前を押すと、セッションの最後の画面が�
   expect(await flightsSeen(page)).toEqual(["in moving", "out moving"]);
   // 選んだあとも、キーボードを上げない（フォーカスは入力欄にもターミナルにも無い）。
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("TEXTAREA");
+});
+
+// Margins は、画面の1行目の行の左上が、囲む枠の中の左上からどれだけ離れているかを、枠の幅と高さに対する比で表したもの。
+type Margins = { left: number; top: number };
+
+// terminalMargins は、出ているターミナルの1行目が、ターミナルの枠の中（線の内側）でどこにあるか。
+async function terminalMargins(page: Page): Promise<Margins> {
+  const { row, host } = await shownFirstRowRects(page);
+  return { left: (row.x - host.x) / host.width, top: (row.y - host.y) / host.height };
+}
+
+// tileMargins は、タイルの縮小画面の1行目が、縮小画面の枠の中でどこにあるか。
+function tileMargins(tileWithText: ReturnType<typeof tile>): Promise<Margins> {
+  return tileWithText.locator("[data-screen-preview]").evaluate((preview) => {
+    const frame = preview.getBoundingClientRect();
+    const row = preview.querySelector(":scope > span > span")!.getBoundingClientRect();
+    return { left: (row.left - frame.left) / frame.width, top: (row.top - frame.top) / frame.height };
+  });
+}
+
+test("タイルの縮小画面は、ターミナルと同じ比の余白を置き、1行目の字を枠と角で切らない", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openShellFromNavigation(page);
+  await say(page, "pelican");
+  const terminal = await terminalMargins(page);
+
+  await page.getByRole("button", { name: /show all sessions$/ }).tap();
+  await expect(page.locator("[data-session-overview-flight]")).toHaveCount(0);
+  const shown = await tileMargins(tile(page, "pelican-42"));
+
+  expect(terminal.left).toBeGreaterThan(0);
+  expect(shown.left).toBeCloseTo(terminal.left, 2);
+  expect(shown.top).toBeCloseTo(terminal.top, 2);
+});
+
+test("選んだタイルの縮小画面は、広がりきると1行目がターミナルの1行目と同じ所に来る", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openShellFromNavigation(page);
+  await say(page, "pelican");
+  await openShellFromNavigation(page);
+  await say(page, "dunlin");
+  await page.getByRole("button", { name: /show all sessions$/ }).tap();
+  await expect(page.locator("[data-session-overview-flight]")).toHaveCount(0);
+  // 広がる動きを長くして、動いているあいだに、広がりきった形（transform の無い形）を測る。
+  await page.evaluate(() => {
+    const slow = document.createElement("style");
+    slow.textContent = ":root { --transition-duration-move: 20s !important; }";
+    document.head.append(slow);
+  });
+
+  await tile(page, "pelican-42").getByRole("button").tap();
+  const flying = page.locator('[data-session-overview-flight="out"]');
+  await expect(flying).toHaveCount(1);
+  const flight = await flying.evaluate((element) => {
+    element.style.transition = "none";
+    element.style.transform = "none";
+    const frame = element.getBoundingClientRect();
+    const row = element.querySelector("[data-screen-preview] > span > span")!.getBoundingClientRect();
+    return { left: row.left - frame.left, top: row.top - frame.top };
+  });
+  const terminal = await shownFirstRowRects(page);
+
+  expect(Math.abs(flight.left - (terminal.row.x - terminal.frame.x))).toBeLessThanOrEqual(1);
+  expect(Math.abs(flight.top - (terminal.row.y - terminal.frame.y))).toBeLessThanOrEqual(1);
 });
 
 test("Android の戻るで、移らずに閉じる", async ({ page, installation }) => {

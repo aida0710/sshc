@@ -11,10 +11,12 @@ import { terminalDisplayTitle } from "./terminalPresentation";
 // SessionOverviewTile は、セッションの全体表示のタイル1つである。上に最後の画面の縮小、下に状態の印とタイトル、
 // その下にプログラムの最新の文を出す。印と文は、サイドバーの状態ごとの並びの行と同じものを使う。押すと、その
 // セッションへ移る。
-export function SessionOverviewTile({ entry, preview, current, hidden, buttonRef, previewRef, onChoose }: {
+export function SessionOverviewTile({ entry, preview, inset, current, hidden, buttonRef, previewRef, onChoose }: {
   entry: ActivitySession;
   // preview は、最後の画面の写し。このページでターミナルを組み立てたことの無いセッションでは null。
   preview: ScreenPreview | null;
+  // inset は、縮小画面に置く余白の比（previewInset）。
+  inset: number;
   // current は、全体表示を開く前に出ていたセッションのタイルか。
   current: boolean;
   // hidden は、縮小画面をタイルの外で動かしているあいだ、タイルの中の縮小画面を隠すか。
@@ -44,7 +46,7 @@ export function SessionOverviewTile({ entry, preview, current, hidden, buttonRef
           data-flying={hidden ? "" : undefined}
           className="sshc-session-overview-preview block w-full overflow-hidden rounded-inset border border-line"
         >
-          {preview === null ? <NoPreview /> : <ScreenPreviewImage preview={preview} />}
+          {preview === null ? <NoPreview /> : <ScreenPreviewImage preview={preview} inset={inset} />}
         </span>
         <span className="flex min-w-0 items-start gap-2 px-1">
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />
