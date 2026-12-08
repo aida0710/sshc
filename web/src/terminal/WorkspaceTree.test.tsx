@@ -138,35 +138,6 @@ describe("WorkspaceTree", () => {
     expect(within(tree).getByText("dev-shell")).toBeInTheDocument();
   });
 
-  it("counts unread notifications in the heading and opens the next one in sidebar order, going round", async () => {
-    const user = userEvent.setup();
-    const sessions = [session("one", "default"), session("two", "default"), session("three", "w1")];
-
-    const first = renderTree({ sessions, unread: new Set(["three", "one"]), selected: "one" });
-    await user.click(screen.getByRole("button", { name: "Unread 2" }));
-    expect(first.onSelect).toHaveBeenLastCalledWith("three");
-  });
-
-  it("goes back to the first unread session after the last one", async () => {
-    const user = userEvent.setup();
-    const sessions = [session("one", "default"), session("two", "default"), session("three", "w1")];
-
-    const props = renderTree({ sessions, unread: new Set(["three", "one"]), selected: "three" });
-    await user.click(screen.getByRole("button", { name: "Unread 2" }));
-    expect(props.onSelect).toHaveBeenLastCalledWith("one");
-  });
-
-  it("unfolds the workspace of the unread session it opens", async () => {
-    const user = userEvent.setup();
-    fakeSettingsServer({ state: { facts: {}, interface: { collapsedTerminalWorkspaces: '["w1"]' } } });
-    renderTree({ sessions: [session("one", "default"), session("three", "w1")], unread: new Set(["three"]) });
-    expect(screen.queryByText("three")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Unread 1" }));
-
-    expect(screen.getByText("three")).toBeInTheDocument();
-  });
-
   describe("セッションの履歴で着いたセッションの行", () => {
     // jsdom は並べないのでスクロールもしない。送った行だけを残す。
     function watchScrolls() {
@@ -230,11 +201,6 @@ describe("WorkspaceTree", () => {
 
       expect(scrolled.map((entry) => entry.row)).toEqual(["three", "three"]);
     });
-  });
-
-  it("says nothing about unread notifications when there are none", () => {
-    renderTree({ unread: new Set() });
-    expect(screen.queryByRole("button", { name: /^Unread/ })).not.toBeInTheDocument();
   });
 
   it("状態ごとの並びに切り替えると、待っているセッションを先に並べ、選んだ並べ方を覚える", async () => {

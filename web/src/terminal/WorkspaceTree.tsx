@@ -171,18 +171,6 @@ export function WorkspaceTree({
     if (selection.runTarget === runTarget) onSelect(selection.sessionId);
     else onShowSessionOnRunTarget?.(selection);
   }
-  // Sessions with an unread notification, in the order the sidebar shows them.
-  const unreadInOrder = groups.flatMap((group) => group.sessions).filter((session) => unreadBySession.has(session.id));
-
-  // openNextUnread opens the unread session after the selected one, going round to the first,
-  // and opens its workspace if it is folded.
-  function openNextUnread() {
-    const after = unreadInOrder.findIndex((session) => session.id === selected) + 1;
-    const next = unreadInOrder[after % unreadInOrder.length];
-    if (next === undefined) return;
-    if (collapsed.has(next.workspaceId)) toggleCollapsed(next.workspaceId);
-    onSelect(next.id);
-  }
   const atSessionLimit = sessionSlotsLeft({ sessions, maxSessions: terminalSessions.maxSessions }) === 0;
   const canOpenSession = !terminalSessions.busy && !atSessionLimit;
   const moveTargets = workspaces.workspaces.map((workspace) => ({ id: workspace.id, label: workspaceDisplayName(t, workspace) }));
@@ -305,23 +293,9 @@ export function WorkspaceTree({
           スマホの組み方では、木の行とボタン（この見出し、ワークスペース、セッション）の高さを、ふつうの 44px ではなく
           36px にして、画面に多くのセッションを収める。ボタンの幅は 44px のまま（index.css の data-touch-dense）。 */}
       <div className="sticky top-0 z-[2] mt-3.5 flex items-center bg-sidebar pr-1 md:pb-2.5 md:pt-1">
-        {/* 未読のバッジと3つのボタンが並ぶと幅が足りないことがあるので、見出しの語のほうを縮める。 */}
-        <span aria-hidden="true" className="block min-w-0 grow truncate px-2 text-xs text-ink-faint">
+        <span aria-hidden="true" className="block grow px-2 text-xs text-ink-faint">
           {grouping === "status" ? t("sessionActivity.heading") : t("workspace.heading")}
         </span>
-        {unreadInOrder.length === 0 ? null : (
-          <button data-press-shrink=""
-            type="button"
-            data-touch-dense
-            title={t("terminal.openNextUnread")}
-            onClick={openNextUnread}
-            // tag-exempt: バッジの形をした、押すと次の未読へ移るボタン。スマホでは指で押せる高さを持つので Tag にしない。
-            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-notice px-1.5 text-2xs text-notice-ink hover:brightness-110 md:min-h-5"
-          >
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-notice-ink" />
-            {t("terminal.unreadCount", { count: String(unreadInOrder.length) })}
-          </button>
-        )}
         <IconButton label={t("sessionActivity.groupByStatus")} size="row" dense tone="plain"
           aria-pressed={grouping === "status"}
           className={grouping === "status" ? "bg-select-fill text-accent" : "text-ink-muted hover:text-ink"}

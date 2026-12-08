@@ -1006,8 +1006,6 @@ export const en = {
   "terminal.programStatusWorkingPercent": "Working {percent}%",
   "terminal.programStatusDone": "Done",
   "terminal.programStatusFailed": "Failed",
-  "terminal.unreadCount": "Unread {count}",
-  "terminal.openNextUnread": "Open the next unread notification",
   "terminal.notificationFallback": "A program in this terminal sent a notification.",
   "terminal.programProgress": "Program progress",
   "terminal.programProgressError": "Program progress (error)",
