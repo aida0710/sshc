@@ -59,7 +59,7 @@ test("Alt+[ で前に見ていたセッションへ戻り、Alt+] で進み、�
   await expectShown(page, first!);
 });
 
-test("コマンド検索の「セッションの履歴を戻る」でも戻れる", async ({ page, installation }) => {
+test("コマンド検索の「前のセッションに戻る」でも戻れる", async ({ page, installation }) => {
   await openApplication(page, installation);
   const [first] = await openShells(page, 2);
 

@@ -976,7 +976,7 @@ test("puts the arrow joystick and Shift on the key bar, and the joystick held up
   await page.getByRole("group", { name: "Editing and moving" }).getByRole("button", { name: "Arrow joystick", exact: true }).click();
   await page.getByRole("group", { name: "Input and modifiers" }).getByRole("button", { name: "Shift", exact: true }).click();
   await expect(order.getByRole("button", { name: "Arrow joystick", exact: true })).toBeVisible();
-  // 上下の速さは、設定のプリセットに保存され、読み直しても残る。
+  // 上下のリピート速度は、設定のプリセットに保存され、読み直しても残る。
   await page.getByRole("slider", { name: "Up and down speed" }).fill("12");
   await saveEverything(page);
   await page.reload();
