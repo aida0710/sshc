@@ -42,6 +42,7 @@ export function SessionActivityRow({ row, entry, selected, showRunTarget, now, o
   const tooltips = !useSessionHoverCardEnabled();
   return (
     <li
+      data-session-row={session.id}
       data-flip-key={row.key}
       data-entering={row.entering ? "" : undefined}
       data-leaving={row.leaving ? "" : undefined}

@@ -230,6 +230,7 @@ export function SessionList({
             return (
               <li
                 key={session.id}
+                data-session-row={session.id}
                 draggable={rowsDraggable}
                 onDragStart={(event: DragEvent) => {
                   event.dataTransfer.setData(sessionDragMimeType, session.id);

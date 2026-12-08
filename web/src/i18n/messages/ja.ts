@@ -65,6 +65,8 @@ export const ja = {
   "shortcuts.splitBelow": "下に分割",
   "shortcuts.nextSession": "次のセッション",
   "shortcuts.previousSession": "前のセッション",
+  "shortcuts.navigateBack": "セッションの履歴を戻る",
+  "shortcuts.navigateForward": "セッションの履歴を進む",
   "shortcuts.toggleNavigation": "ナビゲーションを開閉",
   "shortcuts.home": "Homeを開く",
   "shortcuts.sftp": "SFTPを開く",

@@ -4832,6 +4832,8 @@ export interface components {
                 closeSession: string[];
                 nextSession: string[];
                 previousSession: string[];
+                navigateBack: string[];
+                navigateForward: string[];
                 nextPane: string[];
                 previousPane: string[];
                 splitRight: string[];

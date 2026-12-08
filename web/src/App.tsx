@@ -56,6 +56,8 @@ import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
 import { useSessionListGrouping } from "./terminal/sessionListGrouping";
 import { useActivityNeedsAttention, useActivitySources } from "./terminal/useSessionActivity";
 import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
+import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
+import { useSessionHistory } from "./terminal/useSessionHistory";
 import { useAppSession } from "./session/useAppSession";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
@@ -376,6 +378,26 @@ export function App({
     [runTargets, runTargetLink, showTerminalArea],
   );
 
+  // 状態ごとの並びの行と、セッションの履歴の戻る・進むで、ほかのリモートセッションのセッションを開くときは、
+  // そのエンジンを選んでから開く。接続の経過は、ターミナルの領域に出る。
+  const selectRunTargetForSession = useCallback((alias: string | null) => {
+    if (!runTargets.select(alias)) return false;
+    if (alias !== null) showTerminalArea();
+    return true;
+  }, [runTargets, showTerminalArea]);
+  const sessionJump = useShowSessionOnRunTarget({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
+    sessionsRefused: terminalSessions.remoteRefusal !== null, showSession, selectRunTarget: selectRunTargetForSession,
+  });
+  const isClosedSession = useClosedSessionCheck({
+    engines: runTargets.listed ? runTargets.engines : null, runTarget: runTargets.selected, sessions: terminalSessions.sessions,
+    listed: terminalSessions.loaded && terminalSessions.remoteRefusal === null, others: runTargets.others,
+  });
+  const sessionHistory = useSessionHistory({
+    current: { runTarget: runTargets.selected, sessionId: activeSessionId },
+    recording: terminalFace && terminalSessions.loaded,
+    jumping: sessionJump.jumping !== null, isGone: isClosedSession, show: sessionJump.show,
+  });
   const appActionContext: AppActionContext = {
     terminalFace,
     orderedSessions: terminalSessions.sessions,
@@ -390,6 +412,7 @@ export function App({
     runTargets: runTargetList,
     selectedRunTarget: runTargets.selected,
     chooseRunTarget: chooseRunTargetHere,
+    sessionHistory,
   };
   useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
 
@@ -422,17 +445,6 @@ export function App({
     unread: unreadSessions, seenByRunTarget, others: runTargets.others,
   });
   const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
-  // 状態ごとの並びで、ほかのリモートセッションのセッションを押したときは、そのエンジンを選んでから開く。接続の
-  // 経過は、ターミナルの領域に出る。
-  const selectRunTargetForSession = useCallback((alias: string | null) => {
-    if (!runTargets.select(alias)) return false;
-    if (alias !== null) showTerminalArea();
-    return true;
-  }, [runTargets, showTerminalArea]);
-  const showSessionOnRunTarget = useShowSessionOnRunTarget({
-    runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
-    showSession, selectRunTarget: selectRunTargetForSession,
-  });
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });
 
 
@@ -631,7 +643,8 @@ export function App({
             onOpenCommandPalette={openPaletteFromNavigation}
             sessionShortcut={sessionShortcut}
             activitySources={activitySources}
-            onShowSessionOnRunTarget={showSessionOnRunTarget}
+            onShowSessionOnRunTarget={sessionJump.show}
+            revealSession={sessionHistory.arrival}
           />
 
           <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">

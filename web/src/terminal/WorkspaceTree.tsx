@@ -38,6 +38,7 @@ import { hintText } from "../ui/form";
 import { activitySessions, type RunTargetActivitySource } from "./sessionActivity";
 import { SessionHoverCardLayer } from "./SessionHoverCardLayer";
 import { SessionActivityList, type ActivitySelection } from "./SessionActivityList";
+import { useRevealSessionRow, type SessionRowReveal } from "./useRevealSessionRow";
 import { keepSessionListGrouping, useSessionListGrouping } from "./sessionListGrouping";
 
 type WorkspaceTreeProps = {
@@ -75,6 +76,8 @@ type WorkspaceTreeProps = {
   activitySources?: readonly RunTargetActivitySource[];
   // onShowSessionOnRunTarget は、状態ごとの並びで押した、ほかのエンジンのセッションを開く。
   onShowSessionOnRunTarget?: (selection: ActivitySelection) => void;
+  // revealSession は、セッションの履歴の戻る・進むで着いたセッション。その行を見える位置へ送る。
+  revealSession?: SessionRowReveal | null;
 };
 
 type NameRequest = { kind: "create" } | { kind: "rename"; workspace: TerminalWorkspace };
@@ -112,6 +115,7 @@ export function WorkspaceTree({
   sessionShortcut = null,
   activitySources,
   onShowSessionOnRunTarget,
+  revealSession = null,
 }: WorkspaceTreeProps) {
   const t = useTranslate();
   const grouping = useSessionListGrouping();
@@ -228,6 +232,14 @@ export function WorkspaceTree({
     keepMachineStateJSON("collapsedTerminalWorkspaces", [...next]);
   }
 
+  const treeRef = useRef<HTMLDivElement>(null);
+  // 戻る・進むで着いたセッションが、たたんだワークスペースの中にあれば開く。状態ごとの並びにはワークスペースが無い。
+  const expandWorkspaceOf = (sessionId: string) => {
+    const workspaceId = sessions.find((session) => session.id === sessionId)?.workspaceId;
+    if (grouping === "workspace" && workspaceId !== undefined && collapsed.has(workspaceId)) toggleCollapsed(workspaceId);
+  };
+  useRevealSessionRow({ request: revealSession, listRef: treeRef, expandWorkspaceOf });
+
   // Moving up and down steps over the workspaces the tree shows; hidden ones left out of it keep their places.
   function workspaceActions(workspace: TerminalWorkspace, members: TerminalSession[], index: number): ActionMenuItem[] {
     const above = groups[index - 1]?.workspace.id;
@@ -274,7 +286,7 @@ export function WorkspaceTree({
   ];
 
   return (
-    <div className="flex flex-col gap-0.5">
+    <div ref={treeRef} className="flex flex-col gap-0.5">
       {/* 見出しは、セッションがその下をスクロールしても、サイドバーの一覧の上に残す。見出しのボタンにいつも手が届くようにするため。
           スマホの組み方では、木の行とボタン（この見出し、ワークスペース、セッション）の高さを、ふつうの 44px ではなく
           36px にして、画面に多くのセッションを収める。ボタンの幅は 44px のまま（index.css の data-touch-dense）。 */}

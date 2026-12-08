@@ -7,7 +7,7 @@ function session(id: string): TerminalSession {
   return { id, kind: "shell", workspaceId: "default", title: id, startedAt: "2026-12-08T09:00:00Z", state: "connected", problem: "" };
 }
 
-type Props = { runTarget: string | null; sessions: TerminalSession[]; sessionsLoaded: boolean };
+type Props = { runTarget: string | null; sessions: TerminalSession[]; sessionsLoaded: boolean; sessionsRefused?: boolean };
 
 function renderShow(initialProps: Props, selectRunTarget: (runTarget: string | null) => boolean = () => true) {
   const showSession = vi.fn();
@@ -20,7 +20,9 @@ describe("useShowSessionOnRunTarget", () => {
   it("選んでいるエンジンのセッションは、すぐ開く", () => {
     const { result, showSession, select } = renderShow({ runTarget: null, sessions: [session("r100")], sessionsLoaded: true });
 
-    act(() => result.current({ runTarget: null, sessionId: "r100" }));
+    act(() => {
+      result.current.show({ runTarget: null, sessionId: "r100" });
+    });
 
     expect(showSession).toHaveBeenCalledWith("r100");
     expect(select).not.toHaveBeenCalled();
@@ -29,7 +31,9 @@ describe("useShowSessionOnRunTarget", () => {
   it("ほかのエンジンのセッションは、そのエンジンを選び、一覧を読み終えてから開く", () => {
     const { result, rerender, showSession, select } = renderShow({ runTarget: null, sessions: [session("r100")], sessionsLoaded: true });
 
-    act(() => result.current({ runTarget: "pelican", sessionId: "mirage" }));
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
     expect(select).toHaveBeenCalledWith("pelican");
 
     rerender({ runTarget: "pelican", sessions: [], sessionsLoaded: false });
@@ -42,7 +46,9 @@ describe("useShowSessionOnRunTarget", () => {
   it("読み終えた一覧にもう無いセッションは開かない", () => {
     const { result, rerender, showSession } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true });
 
-    act(() => result.current({ runTarget: "pelican", sessionId: "mirage" }));
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
     rerender({ runTarget: "pelican", sessions: [session("dunlin")], sessionsLoaded: true });
 
     expect(showSession).not.toHaveBeenCalled();
@@ -51,9 +57,70 @@ describe("useShowSessionOnRunTarget", () => {
   it("エンジンを替えなかったときは、あとで同じエンジンを選んでも開かない", () => {
     const { result, rerender, showSession } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true }, () => false);
 
-    act(() => result.current({ runTarget: "pelican", sessionId: "mirage" }));
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
     rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
 
+    expect(showSession).not.toHaveBeenCalled();
+  });
+
+  it("開いたか、閉じていたか、一覧を断られて確かめられなかったかを知らせる", () => {
+    const outcomes: string[] = [];
+    const { result, rerender } = renderShow({ runTarget: null, sessions: [session("r100")], sessionsLoaded: true });
+
+    act(() => {
+      result.current.show({ runTarget: null, sessionId: "r100" }, (outcome) => outcomes.push(outcome));
+    });
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" }, (outcome) => outcomes.push(outcome));
+    });
+    rerender({ runTarget: "pelican", sessions: [session("dunlin")], sessionsLoaded: true });
+    act(() => {
+      result.current.show({ runTarget: "dunlin", sessionId: "mirage" }, (outcome) => outcomes.push(outcome));
+    });
+    rerender({ runTarget: "dunlin", sessions: [], sessionsLoaded: true, sessionsRefused: true });
+
+    expect(outcomes).toEqual(["shown", "gone", "unlisted"]);
+  });
+
+  it("エンジンを替えて待つあいだは、待っているセッションを jumping に出す", () => {
+    const { result, rerender } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true });
+
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
+    rerender({ runTarget: "pelican", sessions: [], sessionsLoaded: false });
+    expect(result.current.jumping).toEqual({ runTarget: "pelican", sessionId: "mirage" });
+
+    rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
+    expect(result.current.jumping).toBeNull();
+  });
+
+  it("待つあいだにほかのエンジンを選び直したら、あとで同じエンジンへ戻っても開かない", () => {
+    const { result, rerender, showSession } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true });
+
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
+    rerender({ runTarget: "dunlin", sessions: [], sessionsLoaded: false });
+    expect(result.current.jumping).toBeNull();
+    rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
+
+    expect(showSession).not.toHaveBeenCalled();
+  });
+
+  it("移った先のエンジンで一覧を待つあいだに元のエンジンへ戻ったら、待つのをやめる", () => {
+    const { result, rerender, showSession } = renderShow({ runTarget: null, sessions: [], sessionsLoaded: true });
+
+    act(() => {
+      result.current.show({ runTarget: "pelican", sessionId: "mirage" });
+    });
+    rerender({ runTarget: "pelican", sessions: [], sessionsLoaded: false });
+    rerender({ runTarget: null, sessions: [], sessionsLoaded: true });
+    expect(result.current.jumping).toBeNull();
+
+    rerender({ runTarget: "pelican", sessions: [session("mirage")], sessionsLoaded: true });
     expect(showSession).not.toHaveBeenCalled();
   });
 });

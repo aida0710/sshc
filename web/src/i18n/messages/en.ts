@@ -64,6 +64,8 @@ export const en = {
   "shortcuts.splitBelow": "Split below",
   "shortcuts.nextSession": "Next session",
   "shortcuts.previousSession": "Previous session",
+  "shortcuts.navigateBack": "Back in session history",
+  "shortcuts.navigateForward": "Forward in session history",
   "shortcuts.toggleNavigation": "Show or hide the navigation",
   "shortcuts.home": "Open Home",
   "shortcuts.sftp": "Open SFTP",

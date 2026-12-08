@@ -45,8 +45,9 @@ var (
 // 10 は、設定のプリセットのターミナルに、背景の項目（conversationBackgroundImage、conversationBackgroundColor、
 // 見た目の backgroundColor）と、チャットの操作の項目（conversationEnterSends、conversationAutoLoadEarlier）を
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
-// 11 は、セッションの一覧のプログラムの状態に、状態が変わった時刻（changedAt）を足した番号である。10 までの
-// 相手は、この項目のある一覧を読めない。
+// 11 は、セッションの一覧のプログラムの状態に、状態が変わった時刻（changedAt）を足し、キー設定のプリセットに
+// 操作（navigateBack・navigateForward）を足した番号である。10 までの相手は、この項目のある一覧を読めず、
+// この操作のあるプリセットを断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //

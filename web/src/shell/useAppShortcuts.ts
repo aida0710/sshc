@@ -1,13 +1,13 @@
 import { useLayoutEffect } from "react";
 import { matchesShortcut, shortcutKey, shortcutsBlocked, type Bindings, type ShortcutAction } from "../keyconfig/bindings";
-import { appActions, type AppActionContext, type SessionShortcut } from "./appActions";
+import { appActions, heldShortcutActions, type AppActionContext, type SessionShortcut } from "./appActions";
 
 // SessionShortcutRequest numbers each press, so pressing the same shortcut again asks again.
 export type SessionShortcutRequest = SessionShortcut & { serial: number };
 
 // Application-wide keyboard shortcuts (appActions). Listened for in the capture phase so that xterm never turns
 // one of them into SSH input.
-export function useAppShortcuts({ enabled, shortcuts, terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget }: AppActionContext & {
+export function useAppShortcuts({ enabled, shortcuts, terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory }: AppActionContext & {
   enabled: boolean;
   shortcuts: Bindings;
 }) {
@@ -28,9 +28,10 @@ export function useAppShortcuts({ enabled, shortcuts, terminalFace, orderedSessi
         }
         return;
       }
-      const actions = appActions({ terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget });
+      const actions = appActions({ terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory });
       const pressed = (Object.keys(actions) as ShortcutAction[]).find((action) => matchesShortcut(event, action, shortcuts));
-      if (pressed === undefined && !browserFind) return;
+      const held = heldShortcutActions.some((action) => matchesShortcut(event, action, shortcuts));
+      if (pressed === undefined && !browserFind && !held) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat && pressed !== undefined) actions[pressed]?.();
@@ -38,5 +39,5 @@ export function useAppShortcuts({ enabled, shortcuts, terminalFace, orderedSessi
     // Capture before xterm translates an application shortcut into SSH input.
     document.addEventListener("keydown", handleShortcut, true);
     return () => document.removeEventListener("keydown", handleShortcut, true);
-  }, [enabled, shortcuts, navigate, orderedSessions, activeSessionId, panes, splitBesideActive, showSession, terminalFace, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget]);
+  }, [enabled, shortcuts, navigate, orderedSessions, activeSessionId, panes, splitBesideActive, showSession, terminalFace, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory]);
 }

@@ -63,8 +63,10 @@ function renderTree(options: {
     ...(options.unread === undefined ? {} : { unreadBySession: options.unread }),
     ...options.extra,
   };
-  render(<WorkspaceTree {...props} />);
-  return props;
+  const view = render(<WorkspaceTree {...props} />);
+  // rerenderWith は、同じ木を、props の一部を替えて描き直す。
+  const rerenderWith = (changed: Partial<Parameters<typeof WorkspaceTree>[0]>) => view.rerender(<WorkspaceTree {...props} {...changed} />);
+  return { ...props, rerenderWith };
 }
 
 // jsdom has no DataTransfer; this one carries what a drag sets between events.
@@ -157,6 +159,71 @@ describe("WorkspaceTree", () => {
     await user.click(screen.getByRole("button", { name: "Unread 1" }));
 
     expect(screen.getByText("three")).toBeInTheDocument();
+  });
+
+  describe("セッションの履歴で着いたセッションの行", () => {
+    // jsdom は並べないのでスクロールもしない。送った行だけを残す。
+    function watchScrolls() {
+      const scrolled: { row: string | null; options: ScrollIntoViewOptions | undefined }[] = [];
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value(this: Element, options?: ScrollIntoViewOptions) {
+          scrolled.push({ row: this.getAttribute("data-session-row"), options });
+        },
+      });
+      return scrolled;
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("着いたセッションの行を、一覧の見える位置へなめらかに送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(scrolled).toEqual([{ row: "three", options: { block: "nearest", inline: "nearest", behavior: "smooth" } }]);
+    });
+
+    it("たたんだワークスペースの中のセッションなら、ワークスペースを開いてから送る", () => {
+      const scrolled = watchScrolls();
+      fakeSettingsServer({ state: { facts: {}, interface: { collapsedTerminalWorkspaces: '["w1"]' } } });
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+      expect(screen.queryByText("three")).not.toBeInTheDocument();
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(screen.getByText("three")).toBeInTheDocument();
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three"]);
+    });
+
+    it("動きを減らす設定では、なめらかに送らずにすぐ移す", () => {
+      const scrolled = watchScrolls();
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+        tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      } finally {
+        window.matchMedia = original;
+      }
+
+      expect(scrolled[0]?.options?.behavior).toBe("auto");
+    });
+
+    it("同じ頼みは一度だけ送り、同じセッションでも新しい頼みならもう一度送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 }, selected: "three" });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 2 }, selected: "three" });
+
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three", "three"]);
+    });
   });
 
   it("says nothing about unread notifications when there are none", () => {
