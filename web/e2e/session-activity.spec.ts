@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { serveEngineFromThisMachine } from "./support/remoteEngine";
 import { terminalKeyboard } from "./support/terminal";
 
 // サイドバーのセッションの一覧を、状態ごとに並べる（Activity）。プログラムの状態は、Claude Code の代わりにシェルの
@@ -67,17 +68,41 @@ test("状態ごとの並びは、待っているセッションを先に並べ�
   await expect(sidebar(page).getByRole("heading", { level: 2 })).toHaveText(["Waiting", "Other"], { timeout: 15_000 });
 });
 
+test("状態ごとの並びは、ほかのリモートセッションのセッションも並べ、押すとそのリモートセッションに切り替えて開く", async ({ page, installation }) => {
+  // pelican のエンジンの要求は、このマシンのエンジンへ送る。同じセッションが、このマシンと pelican の両方に見える。
+  await serveEngineFromThisMachine(page, { alias: "pelican" });
+  await openApplication(page, installation);
+  await openShell(page);
+  await typeInTerminal(page, `${reportProgramStatus("state=blocked:kind=permission")}; read -r _`);
+  await sidebar(page).getByRole("button", { name: "Group by status" }).click();
+
+  const waiting = sidebar(page).getByRole("list", { name: "Waiting" });
+  const onPelican = waiting.getByRole("listitem").filter({ hasText: "Main · pelican" });
+  await expect(onPelican).toBeVisible({ timeout: 15_000 });
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Main · localhost" })).toBeVisible();
+
+  await onPelican.getByRole("button").click();
+  await expect(sidebar(page).getByRole("button", { name: /^Choose the remote session engine/ })).toContainText("pelican");
+  await expect(onPelican.getByRole("button")).toHaveAttribute("aria-current", "true", { timeout: 15_000 });
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
+  // pelican を選んだあとは、このマシンのセッションが、ほかのエンジンの行として並ぶ。
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Main · localhost" })).toBeVisible({ timeout: 15_000 });
+  await expect(waiting.getByRole("listitem")).toHaveCount(2);
+});
+
 test("隠したサイドバーを開くボタンに、待っているセッションがあることを点で出す", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openShell(page);
-  // サイドバーを隠してから、少しして許可を待ち始める。
-  await typeInTerminal(page, `sleep 8; ${reportProgramStatus("state=blocked:kind=permission")}; read -r _`);
+  // Enter を押すまで待ってから、許可を待ち始める。
+  await typeInTerminal(page, `read -r _; ${reportProgramStatus("state=blocked:kind=permission")}; read -r _`);
   await page.evaluate(() => window.localStorage.setItem("sshc.navigation.hidden.v1", "hidden"));
   await page.reload();
   await expect(page.getByRole("button", { name: "Show the navigation", exact: true })).toBeVisible();
 
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Enter");
   const show = page.getByRole("button", { name: "Show the navigation (a session needs you)", exact: true });
-  await expect(show).toBeVisible({ timeout: 20_000 });
+  await expect(show).toBeVisible({ timeout: 15_000 });
   await expect(show.locator("[data-navigation-attention]")).toBeVisible();
 });
 

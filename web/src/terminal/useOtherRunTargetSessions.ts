@@ -88,7 +88,8 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     }
     const targets: (string | null)[] = selected === null ? watched : [null, ...watched];
     const lists = (await Promise.all(targets.map(readRunTarget))).filter((list): list is RunTargetSessions => list !== null);
-    if (!isCurrent()) return;
+    // 読んでいるあいだにエンジンを選び直したら、この読みは選ぶ前のもので、今選んでいるエンジンを含みうる。
+    if (!isCurrent() || shown.current !== selected) return;
     const notified: string[] = [];
     for (const list of lists) {
       if (list.runTarget === null) continue;

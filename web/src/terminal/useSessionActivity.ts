@@ -23,7 +23,11 @@ export function useActivitySources({ runTarget, sessions, workspaces, unread, se
 }): readonly RunTargetActivitySource[] {
   return useMemo(() => [
     { runTarget, sessions, workspaces, unread, seenProgramStatus: seenOn(seenByRunTarget, runTarget) },
-    ...others.map((other) => ({ ...other, unread: noUnread, seenProgramStatus: seenOn(seenByRunTarget, other.runTarget) })),
+    // 選び直す前に始めた読みが、選び直したあとに届くと、選んでいるエンジンが others にも入る。同じセッションを
+    // 2行にしないよう、選んでいるエンジンは others から読まない。
+    ...others
+      .filter((other) => other.runTarget !== runTarget)
+      .map((other) => ({ ...other, unread: noUnread, seenProgramStatus: seenOn(seenByRunTarget, other.runTarget) })),
   ], [others, runTarget, seenByRunTarget, sessions, unread, workspaces]);
 }
 

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
+import { serveEngineFromThisMachine } from "./support/remoteEngine";
 import { terminalKeyboard } from "./support/terminal";
 
 // The two feature cards at the top of the documentation's home page show these screens. A card is half the page's
@@ -119,29 +120,6 @@ for (const locale of ["ja", "en"] as const) {
 const remoteEngine = "gpu-server";
 const otherRemoteEngine = "build-server";
 
-// serveEngineFromThisMachine makes the browser see an engine on an SSH host, which the suite does not have, by sending
-// its terminal requests to this machine's engine: the two have the same API. The requests are redirected in the page
-// because the engine accepts only the browser's own same-origin requests.
-async function serveEngineFromThisMachine(page: Page) {
-  await page.addInitScript(({ alias }) => {
-    const toThisMachine = (url: string) => url.replace(`/engines/${alias}/`, "/");
-    const RealWebSocket = window.WebSocket;
-    window.WebSocket = class extends RealWebSocket {
-      constructor(url: string | URL, protocols?: string | string[]) {
-        super(toThisMachine(String(url)), protocols);
-      }
-    };
-    const realFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => (input instanceof Request ? realFetch(new Request(toThisMachine(input.url), input), init) : realFetch(toThisMachine(String(input)), init));
-  }, { alias: remoteEngine });
-  await page.route("**/api/v1/engines", async (route) => {
-    await route.fulfill({ json: { engines: [{ alias: otherRemoteEngine, connected: true }, { alias: remoteEngine, connected: true }] } });
-  });
-  await page.route(`**/api/v1/engines/${otherRemoteEngine}/**`, async (route) => {
-    await route.fulfill({ json: { sessions: [], maxSessions: 50 } });
-  });
-}
-
 const remoteSessionCopy = {
   ja: { engineList: "実行中のsshcエンジン", title: "テストの失敗を直す", prompt: "テストを実行して、失敗があれば直して" },
   en: { engineList: "Engines", title: "Fix failing tests", prompt: "Run the tests and fix any failures" },
@@ -153,7 +131,7 @@ for (const locale of ["ja", "en"] as const) {
   test(`runs the terminals on the engine chosen in the remote session menu (${locale})`, async ({ page, installation }) => {
     test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
     await allowNotifications(page);
-    await serveEngineFromThisMachine(page);
+    await serveEngineFromThisMachine(page, { alias: remoteEngine, otherEngines: [otherRemoteEngine] });
     await openApplication(page, installation);
 
     const navigation = page.getByRole("navigation", { name: "Primary" });
