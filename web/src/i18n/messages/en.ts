@@ -1342,7 +1342,7 @@ export const en = {
   "terminal.touchLinkUnderlinesHint": "With touch, the URLs and paths a tap opens get a line in the accent colour. With a mouse, only the link under the pointer gets one.",
   "terminal.localhostLinksLabel": "localhost links",
   "terminal.localhostLinksAsk": "Ask each time",
-  "terminal.localhostLinksHint": "How a localhost link in an SSH session opens. A forward listens only on 127.0.0.1.",
+  "terminal.localhostLinksHint": "How a localhost link in a terminal on another machine opens. A forward listens only on 127.0.0.1.",
   "terminal.osc52Hint":
     "Allow remote programs to write to the system clipboard via OSC 52 in every terminal",
   "terminal.osc52Enabled":

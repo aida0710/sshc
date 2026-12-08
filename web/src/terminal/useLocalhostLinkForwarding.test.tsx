@@ -39,7 +39,7 @@ describe("localhost のリンクを転送して開く", () => {
       stopTerminalForward: vi.fn(),
     };
     const onForwardsChanged = vi.fn();
-    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), api, onForwardsChanged }), { wrapper });
+    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), runTarget: undefined, api, onForwardsChanged }), { wrapper });
 
     act(() => result.current.open("http://localhost:5173/app?tab=1", "forwarded"));
     expect(api.startTerminalForward).toHaveBeenCalledWith("s1", { kind: "local", listenPort: 0, destination: "localhost:5173" });
@@ -56,7 +56,7 @@ describe("localhost のリンクを転送して開く", () => {
     const tab = reservedTab();
     const api = { startTerminalForward: vi.fn(), stopTerminalForward: vi.fn() };
     const session = sshSession([localForward({ id: "pf-3", listen: "127.0.0.1:40000" })]);
-    const { result } = renderHook(() => useLocalhostLinkForwarding({ session, api, onForwardsChanged: undefined }), { wrapper });
+    const { result } = renderHook(() => useLocalhostLinkForwarding({ session, runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
 
     act(() => result.current.open("http://localhost:5173/", "forwarded"));
     expect(api.startTerminalForward).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("localhost のリンクを転送して開く", () => {
   it("転送できなければ、開けておいたタブを閉じ、元のリンクは開かずに理由を知らせる", async () => {
     const tab = reservedTab();
     const api = { startTerminalForward: vi.fn().mockRejectedValue(new Error("refused")), stopTerminalForward: vi.fn() };
-    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), api, onForwardsChanged: undefined }), { wrapper });
+    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
 
     await act(async () => result.current.open("http://localhost:5173/", "forwarded"));
     expect(tab.close).toHaveBeenCalled();
@@ -79,7 +79,7 @@ describe("localhost のリンクを転送して開く", () => {
   it("転送を待っているあいだに押し直しても、転送は1つだけ始める", async () => {
     reservedTab();
     const api = { startTerminalForward: vi.fn(() => new Promise<TerminalSessionList>(() => undefined)), stopTerminalForward: vi.fn() };
-    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), api, onForwardsChanged: undefined }), { wrapper });
+    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
 
     act(() => result.current.open("http://localhost:5173/", "forwarded"));
     act(() => result.current.open("http://localhost:5173/", "forwarded"));
@@ -93,7 +93,7 @@ describe("localhost のリンクを転送して開く", () => {
       stopTerminalForward: vi.fn().mockResolvedValue(listWith([])),
     };
     let session = sshSession();
-    const { result, rerender } = renderHook(() => useLocalhostLinkForwarding({ session, api, onForwardsChanged: undefined }), { wrapper });
+    const { result, rerender } = renderHook(() => useLocalhostLinkForwarding({ session, runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
     await act(async () => result.current.open("http://localhost:5173/", "forwarded"));
     // セッションが接続し直すと、転送の ID は数え直す。止めるのは待ち受けのアドレスが同じ転送である。
     session = sshSession([localForward({ id: "pf-2", listen: "127.0.0.1:41234" })]);
@@ -104,11 +104,17 @@ describe("localhost のリンクを転送して開く", () => {
     await waitFor(() => expect(result.current.notice).toBeNull());
   });
 
-  it("ローカルシェルのリンクは、転送せずにそのまま開く", () => {
+  it("このマシンのローカルシェルのリンクはそのまま開き、リモートセッションのローカルシェルのリンクは転送する", () => {
     const api = { startTerminalForward: vi.fn(), stopTerminalForward: vi.fn() };
     const { alias: _alias, ...shell } = sshSession();
     const session: TerminalSession = { ...shell, kind: "shell" };
-    const { result } = renderHook(() => useLocalhostLinkForwarding({ session, api, onForwardsChanged: undefined }), { wrapper });
-    expect(result.current.openingOf("http://localhost:5173/")).toBe("direct");
+    const here = renderHook(() => useLocalhostLinkForwarding({ session, runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
+    expect(here.result.current.openingOf("http://localhost:5173/")).toBe("direct");
+
+    reservedTab();
+    const there = renderHook(() => useLocalhostLinkForwarding({ session, runTarget: "pelican", api, onForwardsChanged: undefined }), { wrapper });
+    expect(there.result.current.openingOf("http://localhost:5173/")).toBe("forward");
+    act(() => there.result.current.open("http://localhost:5173/", "forwarded"));
+    expect(there.result.current.notice).toMatchObject({ phase: "forwarding", machine: "pelican" });
   });
 });

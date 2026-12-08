@@ -26,9 +26,9 @@ describe("localhost のリンク", () => {
 });
 
 describe("リンクの開き方", () => {
-  const sshLink = { target: "http://localhost:5173/", sessionKind: "ssh" as const, forwarding: "on" as const, pageHostname: "127.0.0.1" };
+  const sshLink = { target: "http://localhost:5173/", sessionOnAnotherMachine: true, forwarding: "on" as const, pageHostname: "127.0.0.1" };
 
-  it("SSH のセッションの localhost のリンクは、転送してから開く", () => {
+  it("別のマシンで動くセッションの localhost のリンクは、転送してから開く", () => {
     expect(linkOpeningFor(sshLink)).toBe("forward");
   });
 
@@ -37,8 +37,8 @@ describe("リンクの開き方", () => {
     expect(linkOpeningFor({ ...sshLink, forwarding: "off" })).toBe("direct");
   });
 
-  it("ローカルシェルのリンクと、localhost でないリンクは、そのまま開く", () => {
-    expect(linkOpeningFor({ ...sshLink, sessionKind: "shell" })).toBe("direct");
+  it("このマシンのローカルシェルのリンクと、localhost でないリンクは、そのまま開く", () => {
+    expect(linkOpeningFor({ ...sshLink, sessionOnAnotherMachine: false })).toBe("direct");
     expect(linkOpeningFor({ ...sshLink, target: "https://example.test/" })).toBe("direct");
   });
 

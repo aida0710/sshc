@@ -587,7 +587,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. Remote forwards are not available yet. */
+        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. For a local shell of the run target, which has no SSH connection of its own, only a local forward to localhost or 127.0.0.1 is taken; this machine carries it to that port of the run target's 127.0.0.1 itself, and adds it to the run target's session list. */
         post: operations["remoteEngineStartTerminalForward"];
         delete?: never;
         options?: never;

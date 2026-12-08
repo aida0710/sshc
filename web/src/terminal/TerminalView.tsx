@@ -396,7 +396,7 @@ export function TerminalView({
   });
   const previewLinkedPath = pathPreview.previewLinkedPath;
   const forwardApi = useMemo(() => forwardApiFor(runTarget), [runTarget]);
-  const localhostLinks = useLocalhostLinkForwarding({ session, api: forwardApi, onForwardsChanged });
+  const localhostLinks = useLocalhostLinkForwarding({ session, runTarget, api: forwardApi, onForwardsChanged });
 
   const { modifiers, tap: tapModifier, takeModifiers } = useModifierKeys();
   const keyBarLayout = useKeyBarLayout();

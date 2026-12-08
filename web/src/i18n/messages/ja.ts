@@ -1344,7 +1344,7 @@ export const ja = {
   "terminal.touchLinkUnderlinesHint": "タッチで操作するとき、タップで開けるURLとパスにさし色の線を引きます。マウスで操作するときは、マウスを重ねたリンクにだけ引きます。",
   "terminal.localhostLinksLabel": "localhostのリンク",
   "terminal.localhostLinksAsk": "毎回聞く",
-  "terminal.localhostLinksHint": "SSHのセッションに出たlocalhostのリンクを押したときの開き方です。転送の待ち受けは127.0.0.1だけに開きます。",
+  "terminal.localhostLinksHint": "別のマシンのターミナルに出たlocalhostのリンクを押したときの開き方です。転送の待ち受けは127.0.0.1だけに開きます。",
   "terminal.osc52Hint":
     "すべてのターミナルで、リモートのプログラムがOSC 52でクリップボードへ書き込むことを許可します",
   "terminal.osc52Enabled":

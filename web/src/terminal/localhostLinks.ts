@@ -44,17 +44,17 @@ export function localhostLinkForwardingOf(settings: InterfaceSettings): Localhos
   return settings.localhostLinkForwarding ?? "on";
 }
 
-// linkOpeningFor は、セッションのターミナルで押した target の開き方を決める。転送するのは、別のマシンにつないだ
-// SSH のセッションの localhost のリンクだけである。ローカルシェルのリンクは、このマシンのポートを指すので
-// そのまま開く。ページを別のマシンから開いているときは、転送の待ち受け（このマシンの 127.0.0.1）にブラウザが
-// 届かないので、転送しない。
-export function linkOpeningFor({ target, sessionKind, forwarding, pageHostname }: {
+// linkOpeningFor は、セッションのターミナルで押した target の開き方を決める。転送するのは、別のマシンで動く
+// セッション（SSH のセッションと、リモートセッションのローカルシェル）の localhost のリンクだけである。このマシンの
+// ローカルシェルのリンクは、このマシンのポートを指すのでそのまま開く。ページを別のマシンから開いているときは、
+// 転送の待ち受け（このマシンの 127.0.0.1）にブラウザが届かないので、転送しない。
+export function linkOpeningFor({ target, sessionOnAnotherMachine, forwarding, pageHostname }: {
   target: string;
-  sessionKind: "ssh" | "shell";
+  sessionOnAnotherMachine: boolean;
   forwarding: LocalhostLinkForwarding;
   pageHostname: string;
 }): LinkOpening {
-  if (sessionKind !== "ssh" || forwarding === "off" || !pageLoopbackHostnames.has(pageHostname)) return "direct";
+  if (!sessionOnAnotherMachine || forwarding === "off" || !pageLoopbackHostnames.has(pageHostname)) return "direct";
   if (localhostLinkOf(target) === null) return "direct";
   return forwarding === "ask" ? "ask" : "forward";
 }

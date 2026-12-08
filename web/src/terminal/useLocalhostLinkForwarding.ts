@@ -40,10 +40,13 @@ export type LocalhostLinkOpener = {
 };
 
 // useLocalhostLinkForwarding は、session のターミナルで押した localhost のリンクを、そのセッションにローカル転送を
-// 足してから開く（localhostLinks.ts）。同じ転送先の転送が動いていれば、それを使う。ターミナルは組み立てたときの
+// 足してから開く（localhostLinks.ts）。リモートセッションのローカルシェルの転送は、このマシンのエンジンが開く
+// （internal/httpserver/remote_shell_forwards.go）。同じ転送先の転送が動いていれば、それを使う。ターミナルは組み立てたときの
 // 関数を持ち続けるので、返す関数は描き直しても替わらず、今のセッションと設定を読む。
-export function useLocalhostLinkForwarding({ session, api, onForwardsChanged }: {
+export function useLocalhostLinkForwarding({ session, runTarget, api, onForwardsChanged }: {
   session: TerminalSession;
+  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンで動いていれば undefined。
+  runTarget: string | undefined;
   // api は、セッションの動いているエンジンの転送の API（forwardApi.ts の forwardApiFor）である。
   api: Pick<TerminalSessionsApi, "startTerminalForward" | "stopTerminalForward">;
   onForwardsChanged: (() => void | Promise<void>) | undefined;
@@ -52,9 +55,9 @@ export function useLocalhostLinkForwarding({ session, api, onForwardsChanged }: 
   const showToast = useToast();
   const forwarding = localhostLinkForwardingOf(useScreenInterface());
   const [notice, setNotice] = useState<LocalhostForwardNotice | null>(null);
-  const current = useRef({ session, forwarding, api, notice, t, showToast, onForwardsChanged });
+  const current = useRef({ session, runTarget, forwarding, api, notice, t, showToast, onForwardsChanged });
   useEffect(() => {
-    current.current = { session, forwarding, api, notice, t, showToast, onForwardsChanged };
+    current.current = { session, runTarget, forwarding, api, notice, t, showToast, onForwardsChanged };
   });
   // 待っている転送がある間に押したリンクは受け付けない。二度押しで転送を2つ作らない。
   const pending = useRef(false);
@@ -62,7 +65,7 @@ export function useLocalhostLinkForwarding({ session, api, onForwardsChanged }: 
 
   const openingOf = useCallback((target: string): LinkOpening => linkOpeningFor({
     target,
-    sessionKind: current.current.session.kind,
+    sessionOnAnotherMachine: current.current.session.kind === "ssh" || current.current.runTarget !== undefined,
     forwarding: current.current.forwarding,
     pageHostname: window.location.hostname,
   }), []);
@@ -70,9 +73,10 @@ export function useLocalhostLinkForwarding({ session, api, onForwardsChanged }: 
   const openForwarded = useCallback(async (target: string) => {
     const link = localhostLinkOf(target);
     if (link === null || pending.current) return;
-    const { session: shown, api: forwardApi, t: translate } = current.current;
+    const { session: shown, runTarget: sessionEngine, api: forwardApi, t: translate } = current.current;
     const id = ++nextId.current;
-    const about = { id, machine: shown.alias ?? shown.title, destination: link.destination };
+    // localhost があるマシンは、SSH のセッションなら接続先、リモートセッションのローカルシェルならそのエンジンのマシンである。
+    const about = { id, machine: shown.alias ?? sessionEngine ?? shown.title, destination: link.destination };
     // タブは押したこの場で開けておき、転送ができてから行き先を入れる（reservedBrowserTab.ts）。
     const tab = reserveBrowserTab();
     const forwards = shown.forwards ?? [];

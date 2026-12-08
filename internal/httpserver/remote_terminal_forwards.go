@@ -51,6 +51,9 @@ type runTargetForwardRelay struct {
 	// remoteListen は、実行先のエンジンが転送を開いた 127.0.0.1 の待ち受けのアドレスである。転送の ID は、
 	// セッションが接続し直すと pf-1 から数え直すので、同じ転送かは ID とこのアドレスの両方で見分ける。
 	remoteListen string
+	// shellTo は、実行先のローカルシェルのために、このマシンが開いた転送（remote_shell_forwards.go）の転送先である。
+	// 実行先のエンジンはこの転送を知らない。ほかの転送では空。
+	shellTo string
 }
 
 // runTargetForwardRelays は、実行先のセッションの転送ごとの、このマシンの中継の一覧である。
@@ -60,6 +63,8 @@ type runTargetForwardRelays struct {
 	starting sync.Mutex
 	mutex    sync.Mutex
 	relays   map[runTargetForwardKey]runTargetForwardRelay
+	// shellForwards は、ローカルシェルの転送に付けた数である。転送の ID の番号にする。
+	shellForwards int
 }
 
 func newRunTargetForwardRelays() *runTargetForwardRelays {
@@ -105,7 +110,7 @@ func (r *runTargetForwardRelays) localListen(key runTargetForwardKey, remoteList
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	relay, found := r.relays[key]
-	if !found || relay.remoteListen != remoteListen {
+	if !found || relay.shellTo != "" || relay.remoteListen != remoteListen {
 		return "", false
 	}
 	return relay.listener.Addr().String(), true
@@ -162,11 +167,15 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 	}
 	h.forwards.starting.Lock()
 	defer h.forwards.starting.Unlock()
-	before, err := h.runTargetForwardIDs(c.Request().Context(), alias, sessionID)
+	current, err := h.runTargetSessions(c.Request().Context(), alias)
 	if err != nil {
 		_ = listener.Close()
 		return remoteEngineProblem(c, err)
 	}
+	if session, found := listedSession(current, sessionID); found && session.Kind == api.TerminalSessionKindShell {
+		return h.startRunTargetShellForward(c, runTargetShellForward{alias: alias, session: session, request: request, listener: listener, listed: current})
+	}
+	before := forwardIDs(current, sessionID)
 	remoteRequest := api.StartTerminalForwardRequest{Kind: request.Kind, ListenPort: runTargetAnyFreePort, Destination: request.Destination}
 	body, err := json.Marshal(remoteRequest)
 	if err != nil {
@@ -238,7 +247,11 @@ func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
 	if !sessionOK || !forwardOK {
 		return problem(c, http.StatusNotFound, "terminal_forward_not_found")
 	}
-	h.forwards.remove(runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: forwardID})
+	key := runTargetForwardKey{alias: alias, sessionID: sessionID, forwardID: forwardID}
+	if h.forwards.isShellForward(key) {
+		return h.stopRunTargetShellForward(c, key)
+	}
+	h.forwards.remove(key)
 	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, remoteengine.APICall{
 		Method: http.MethodDelete, Path: "/api/v1/terminal/sessions/" + sessionID + "/forwards/" + forwardID,
 	})
@@ -255,26 +268,41 @@ func (h RemoteEngineHandlers) StopRunTargetForward(c *echo.Context) error {
 	return c.JSON(http.StatusOK, h.withLocalListens(alias, listed))
 }
 
-// runTargetForwardIDs は、実行先のセッションに今ある転送の ID を返す。
-func (h RemoteEngineHandlers) runTargetForwardIDs(ctx context.Context, alias, sessionID string) (map[string]bool, error) {
+// runTargetSessions は、実行先のセッションの今の一覧を返す。読めない答えは、空の一覧にする（転送を開く前の
+// 見比べに使うだけなので、断りは転送を開く要求の答えで伝わる）。
+func (h RemoteEngineHandlers) runTargetSessions(ctx context.Context, alias string) (api.TerminalSessionList, error) {
 	reply, err := h.Engines.CallAPI(ctx, alias, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
 	if err != nil {
-		return nil, err
+		return api.TerminalSessionList{}, err
 	}
-	ids := map[string]bool{}
 	var listed api.TerminalSessionList
 	if reply.Status != http.StatusOK || json.Unmarshal(reply.Body, &listed) != nil {
-		return ids, nil
+		return api.TerminalSessionList{}, nil
 	}
+	return listed, nil
+}
+
+// listedSession は、一覧のうち sessionID のセッションを返す。
+func listedSession(listed api.TerminalSessionList, sessionID string) (api.TerminalSession, bool) {
 	for _, session := range listed.Sessions {
-		if session.Id != sessionID || session.Forwards == nil {
-			continue
-		}
-		for _, forward := range *session.Forwards {
-			ids[forward.Id] = true
+		if session.Id == sessionID {
+			return session, true
 		}
 	}
-	return ids, nil
+	return api.TerminalSession{}, false
+}
+
+// forwardIDs は、一覧の sessionID のセッションに今ある転送の ID を返す。
+func forwardIDs(listed api.TerminalSessionList, sessionID string) map[string]bool {
+	ids := map[string]bool{}
+	session, found := listedSession(listed, sessionID)
+	if !found || session.Forwards == nil {
+		return ids
+	}
+	for _, forward := range *session.Forwards {
+		ids[forward.Id] = true
+	}
+	return ids
 }
 
 // openedRunTargetForward は、一覧のうち before に無かった sessionID の転送と、その実行先のポートを返す。
@@ -328,7 +356,11 @@ func (h RemoteEngineHandlers) withLocalListens(alias string, listed api.Terminal
 	listening := map[runTargetForwardKey]bool{}
 	for index := range listed.Sessions {
 		session := &listed.Sessions[index]
-		if session.Forwards == nil || !runTargetSessionListens(*session) {
+		if !runTargetSessionListens(*session) {
+			continue
+		}
+		h.addShellForwards(alias, session, listening)
+		if session.Forwards == nil {
 			continue
 		}
 		for forwardIndex := range *session.Forwards {
