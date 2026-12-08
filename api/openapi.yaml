@@ -5883,9 +5883,15 @@ components:
       required: [displayTitle, titleSource, titlePinned]
       properties:
         displayTitle: { type: string }
-        # terminal は、シェルやプログラムが OSC 0／1／2 で設定した名前である。
-        titleSource: { type: string, enum: [user, terminal, connection, fallback] }
+        # terminal は、シェルやプログラムが OSC 0／1／2 で設定した名前である。program は、前面のプログラムと
+        # フォルダから sshc エンジンが作った名前（「vim ~/src」）である。
+        titleSource: { type: string, enum: [user, terminal, connection, fallback, program] }
         titlePinned: { type: boolean }
+        # 前面のプログラムの名前（Python などで動くものはスクリプトの名前）。画面はこれでアイコンを選ぶ。
+        # 読めないとき（Windows、Linux でない接続先、設定で出さないとき）は省く。
+        program: { type: string, maxLength: 48 }
+        # titleSource が program のとき、名前の後ろに淡く出す作業フォルダ（ホームの下は ~ で始める）。
+        directory: { type: string }
     TerminalNotification:
       type: object
       additionalProperties: false
@@ -7900,8 +7906,11 @@ components:
         commandMarks: { type: boolean }
         stickyCommand: { type: boolean }
         commandScrollbarMarks: { type: boolean }
-        # ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。無いときは出す。
+        # 前面のプログラムの名前（ローカルシェルと Linux の接続先）をペイン名に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
+        # シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。無いときは先に出す。false なら、シェルの名前の
+        # 前に走っているコマンドの名前を付ける。
+        preferGeneratedTitle: { type: boolean }
         # 閉じたセッションを取り消せる秒数。0 は取り消せず、閉じるとすぐ止める。ほかは 10〜300。無いときは 30 秒。
         undoCloseSeconds: { type: integer, minimum: 0, maximum: 300 }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }

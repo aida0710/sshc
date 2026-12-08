@@ -216,8 +216,10 @@ type EmbeddedTerminal struct {
 	CommandMarks          *bool `json:"commandMarks,omitempty"`
 	StickyCommand         *bool `json:"stickyCommand,omitempty"`
 	CommandScrollbarMarks *bool `json:"commandScrollbarMarks,omitempty"`
-	// RunningCommandTitleは、ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。nilなら出す。
+	// RunningCommandTitleは、前面のプログラムの名前をペイン名に出すか。nilなら出す。
 	RunningCommandTitle *bool `json:"runningCommandTitle,omitempty"`
+	// PreferGeneratedTitleは、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。nilなら先に出す。
+	PreferGeneratedTitle *bool `json:"preferGeneratedTitle,omitempty"`
 	// UndoCloseSecondsは、閉じたセッションを取り消せる秒数。0なら取り消せず、閉じるとすぐ止める。nilなら既定
 	// （terminal.DefaultUndoCloseTime）。
 	UndoCloseSeconds *int `json:"undoCloseSeconds,omitempty"`

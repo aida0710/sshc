@@ -81,11 +81,17 @@ func (s *Service) TerminalLocalShellProfile() string {
 	return s.terminalPresetSettings().LocalShellProfile
 }
 
-// TerminalRunningCommandTitle は、ローカルシェルで動いているコマンドの名前をペイン名に
-// 出すかを返す。書かれていなければ出す。
+// TerminalRunningCommandTitle は、前面のプログラムの名前をペイン名に出すかを返す。書かれていなければ出す。
 func (s *Service) TerminalRunningCommandTitle() bool {
 	show := s.terminalPresetSettings().RunningCommandTitle
 	return show == nil || *show
+}
+
+// TerminalPreferGeneratedTitle は、シェルが送った名前より「プログラム ~/フォルダ」を先に出すかを返す。書かれて
+// いなければ先に出す。
+func (s *Service) TerminalPreferGeneratedTitle() bool {
+	prefer := s.terminalPresetSettings().PreferGeneratedTitle
+	return prefer == nil || *prefer
 }
 
 // checkStartDirectoryChange は、プリセットの開始ディレクトリを変えるとき、このマシンに入れる

@@ -150,6 +150,7 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		StickyCommand:          &off,
 		CommandScrollbarMarks:  &off,
 		RunningCommandTitle:    &off,
+		PreferGeneratedTitle:   &off,
 		LocalShellProfile:      "fish",
 		Appearance:             &TerminalAppearance{Palette: "dracula"},
 		ConversationFontSize:   18,
@@ -170,12 +171,18 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 	if service.TerminalRunningCommandTitle() {
 		t.Fatal("the running command stays in the title after the preset turned it off")
 	}
+	if service.TerminalPreferGeneratedTitle() {
+		t.Fatal("the generated title still goes before the shell's after the preset turned it off")
+	}
 }
 
 func TestRunningCommandIsInTheTitleUntilThePresetSaysOtherwise(t *testing.T) {
 	service, _ := newTerminalService(t)
 	if !service.TerminalRunningCommandTitle() {
 		t.Fatal("a preset that says nothing keeps the running command out of the title")
+	}
+	if !service.TerminalPreferGeneratedTitle() {
+		t.Fatal("a preset that says nothing puts the shell's title before the generated one")
 	}
 }
 

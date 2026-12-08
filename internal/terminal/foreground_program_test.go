@@ -10,7 +10,7 @@ import (
 	"sshc/internal/testwait"
 )
 
-func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
+func TestTitleNamesTheCommandAnInteractiveShellRunsAndItsFolder(t *testing.T) {
 	shell := lookProgram(t, "sh")
 	registry := &terminal.Registry{
 		Start:  terminal.NewStarter(),
@@ -41,13 +41,13 @@ func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
 		}
 	}
 
-	waitForTitle("sh")
+	waitForTitle("sh /")
 	if _, err := session.Write([]byte("sleep 30\n")); err != nil {
 		t.Fatal(err)
 	}
-	waitForTitle("sleep")
+	waitForTitle("sleep /")
 	if _, err := session.Write([]byte{0x03}); err != nil {
 		t.Fatal(err)
 	}
-	waitForTitle("sh")
+	waitForTitle("sh /")
 }

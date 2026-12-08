@@ -75,9 +75,10 @@ type Registry struct {
 	ReconnectDelay func(attempt int) time.Duration
 	// ReconnectLimit は、自動再接続を何回まで試みてよいかを返す。nil なら既定。
 	ReconnectLimit func() int
-	// RunningCommandTitle は、ローカルシェルで動いているコマンドの名前をペイン名に出すかを
-	// 返す（running_command_title.go）。nil なら出す。
-	RunningCommandTitle func() bool
+	// RunningCommandTitle は、前面のプログラムの名前をペイン名に出すかを返す。PreferGeneratedTitle は、シェルが
+	// 送った名前より「プログラム ~/フォルダ」を先に出すかを返す（program_title.go）。どちらも nil なら出す。
+	RunningCommandTitle  func() bool
+	PreferGeneratedTitle func() bool
 	// ProgramBlocked は、セッションのプログラムがユーザーを待ち始めたとき・待ち終えたときに知らされる
 	// （blocked_program.go）。聞き手がいなければ nil。セッションの mutex の中で走るので、すぐに戻り、セッションを
 	// 呼んではならない。
@@ -267,13 +268,14 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		delay: func(attempt int) time.Duration {
 			return r.reconnectDelay(attempt, id)
 		},
-		reconnectLimit:      r.reconnectLimit,
-		runningCommandTitle: r.RunningCommandTitle,
-		now:                 r.now,
-		programBlocked:      r.ProgramBlocked,
-		network:             r.Network,
-		networkRetry:        r.NetworkRetryInterval,
-		tmuxSession:         tmuxSession,
+		reconnectLimit:       r.reconnectLimit,
+		runningCommandTitle:  r.RunningCommandTitle,
+		preferGeneratedTitle: r.PreferGeneratedTitle,
+		now:                  r.now,
+		programBlocked:       r.ProgramBlocked,
+		network:              r.Network,
+		networkRetry:         r.NetworkRetryInterval,
+		tmuxSession:          tmuxSession,
 	}
 	if session.networkRetry == 0 {
 		session.networkRetry = networkRetryInterval

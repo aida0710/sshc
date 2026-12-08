@@ -14,6 +14,8 @@ const (
 	TitleTerminal   TitleSource = "terminal"
 	TitleConnection TitleSource = "connection"
 	TitleFallback   TitleSource = "fallback"
+	// TitleProgram は、前面のプログラムとフォルダから作った名前（「vim ~/src」）である。program_title.go。
+	TitleProgram TitleSource = "program"
 )
 
 // Presentation は、名前の状態のうち、表示にだけ使う部分である。
@@ -21,6 +23,10 @@ type Presentation struct {
 	DisplayTitle string
 	TitleSource  TitleSource
 	TitlePinned  bool
+	// Program は、前面のプログラムの名前である。画面はこれでアイコンを選ぶ。分からなければ ""。
+	Program string
+	// Directory は、TitleSource が TitleProgram のとき、名前の後ろに淡く出すフォルダである。
+	Directory string
 }
 
 // Rename は一覧に出す名前を変える。
@@ -50,20 +56,21 @@ func (s *Session) UnpinTitle() {
 // 接続名に戻る。
 //
 // どのプログラムが名前を送ったかも記録する。走っているプログラムが自分で送った名前は、そのまま出す。
-// シェルがプロンプトで送った名前には、走っているコマンドの名前を前に付ける（running_command_title.go）。
+// シェルがプロンプトで送った名前は、作った名前に替えるか、走っているコマンドの名前を前に付ける（program_title.go）。
 // Gemini CLI がタイトルで知らせる状態も記録する（gemini_cli_status.go）。
 func (s *Session) acceptTitle(generation uint64, title string) {
-	program, running := s.foregroundProgram()
+	// 前面を聞く前に時刻を取る。届いたあとに読んだ前面の状態だけで、送り主を決める。
+	received := time.Now()
+	program, known := s.foregroundProgram()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if generation != s.generation || s.exited != nil {
 		return
 	}
 	s.shell.title = title
-	s.shell.titleGroup = 0
-	if running {
-		s.shell.titleGroup = program.Group
-	}
+	s.shell.titleReceivedAt = received
+	s.shell.titleGroup = titleGroupUnresolved
+	s.resolveTitleGroupLocked(program, known)
 	if directory, ok := workingDirectoryFromTitle(title); ok {
 		s.noteWorkingDirectoryLocked(directory)
 	}

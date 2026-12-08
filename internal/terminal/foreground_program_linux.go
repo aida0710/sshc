@@ -13,29 +13,72 @@ import (
 // 100 である。
 const userHZ = 100
 
-// ForegroundProgram は、シェルが前面で動かしているプログラムを /proc から読む。
-// 名前はカーネルが覚えている実行ファイルの名前（comm、15 バイトまで）である。
+// ForegroundProgram は、ターミナルの前面にいるプログラムを /proc から読む。名前はカーネルが覚えている実行ファイルの
+// 名前（comm、15 バイトまで）と起動の引数から決める（ProgramName）。
 func (p *unixProcess) ForegroundProgram() (ForegroundProgram, bool) {
-	group, ok := p.foregroundCommandGroup()
-	if !ok {
+	group, err := p.foregroundGroup()
+	if err != nil || p.child.Process == nil {
 		return ForegroundProgram{}, false
+	}
+	shellID := p.child.Process.Pid
+	front := ForegroundProgram{Group: group, AtPrompt: group == shellID, ObservedAt: time.Now()}
+	if shell, ok := readLocalProcess(shellID); ok {
+		front.Shell = shell.name
+	}
+	front.Directory = localProcessDirectory(group)
+	if front.AtPrompt {
+		front.Name = front.Shell
+		return front, front.Name != ""
 	}
 	// プロセスグループの番号は、その先頭のプロセスの番号でもある。先頭が先に
 	// 終わったグループ（パイプラインの途中など）は読めず、分からないと答える。
-	stat, err := os.ReadFile("/proc/" + strconv.Itoa(group) + "/stat")
-	if err != nil {
+	program, ok := readLocalProcess(group)
+	if !ok {
 		return ForegroundProgram{}, false
 	}
 	uptime, err := os.ReadFile("/proc/uptime")
 	if err != nil {
 		return ForegroundProgram{}, false
 	}
-	name, started, ok := parseProcessStat(string(stat))
-	since, sinceOK := parseUptime(string(uptime))
-	if !ok || !sinceOK || name == "" {
+	since, ok := parseUptime(string(uptime))
+	if !ok {
 		return ForegroundProgram{}, false
 	}
-	return ForegroundProgram{Group: group, Name: name, Running: max(since-started, 0)}, true
+	front.Name, front.Running = program.name, max(since-program.started, 0)
+	return front, true
+}
+
+// localProcess は、/proc から読んだプロセス1つの名前と開始時刻（起動から数えた長さ）である。
+type localProcess struct {
+	name    string
+	started time.Duration
+}
+
+// readLocalProcess は、番号 id のプロセスの名前と開始時刻を読む。起動の引数を読めないときは、カーネルが覚えている
+// 名前を使う。
+func readLocalProcess(id int) (localProcess, bool) {
+	directory := "/proc/" + strconv.Itoa(id)
+	stat, err := os.ReadFile(directory + "/stat")
+	if err != nil {
+		return localProcess{}, false
+	}
+	command, started, ok := parseProcessStat(string(stat))
+	if !ok || command == "" {
+		return localProcess{}, false
+	}
+	commandLine, _ := os.ReadFile(directory + "/cmdline")
+	name := ProgramName(command, SplitCommandLine(commandLine))
+	return localProcess{name: name, started: started}, name != ""
+}
+
+// localProcessDirectory は、番号 id のプロセスの作業フォルダを、ホームフォルダの下なら ~ で始めて返す。読めなければ
+// ""。
+func localProcessDirectory(id int) string {
+	directory, err := os.Readlink("/proc/" + strconv.Itoa(id) + "/cwd")
+	if err != nil || !isDirectoryText(directory) {
+		return ""
+	}
+	return HomeRelativeDirectory(directory, localHomeDirectory())
 }
 
 // parseProcessStat は、/proc/<pid>/stat の行 `pid (name) state ppid ... starttime ...` から、名前と（起動から

@@ -567,6 +567,7 @@ func (e TerminalIndeterminateProgressState) Valid() bool {
 const (
 	Connection TerminalPresentationTitleSource = "connection"
 	Fallback   TerminalPresentationTitleSource = "fallback"
+	Program    TerminalPresentationTitleSource = "program"
 	Terminal   TerminalPresentationTitleSource = "terminal"
 	User       TerminalPresentationTitleSource = "user"
 )
@@ -577,6 +578,8 @@ func (e TerminalPresentationTitleSource) Valid() bool {
 	case Connection:
 		return true
 	case Fallback:
+		return true
+	case Program:
 		return true
 	case Terminal:
 		return true
@@ -2478,7 +2481,9 @@ type TerminalPasswordSaveAnswer struct {
 
 // TerminalPresentation defines model for TerminalPresentation.
 type TerminalPresentation struct {
+	Directory    *string                         `json:"directory,omitempty"`
 	DisplayTitle string                          `json:"displayTitle"`
+	Program      *string                         `json:"program,omitempty"`
 	TitlePinned  bool                            `json:"titlePinned"`
 	TitleSource  TerminalPresentationTitleSource `json:"titleSource"`
 }

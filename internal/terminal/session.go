@@ -40,9 +40,11 @@ type Session struct {
 	screen screenCheckpoint
 	// shell は、今のシェルが報告してきたことである。シェルが替わったら丸ごと捨てる。shell_reports.go。
 	shell shellReports
-	// runningCommandTitle は、ペインの名前に走っているコマンドを出してよいと設定が言っているかを返す。nil なら
-	// 出してよい。running_command_title.go。
-	runningCommandTitle func() bool
+	// runningCommandTitle は、ペインの名前に前面のプログラムを出してよいと設定が言っているかを返す。nil なら
+	// 出してよい。preferGeneratedTitle は、シェルが送った名前より作った名前を先に出すかを返す。nil なら先に出す。
+	// program_title.go。
+	runningCommandTitle  func() bool
+	preferGeneratedTitle func() bool
 	// workingDirectory は、シェルが最後に報告したフォルダである。working_directory.go。
 	workingDirectory    string
 	notificationVersion uint64
@@ -222,18 +224,22 @@ func (s *Session) Live() bool { return s.Exit() == nil }
 // View は一覧に出すための写しである。
 func (s *Session) View() View {
 	directory := s.WorkingDirectory()
-	program, running := ForegroundProgram{}, false
+	program, known := ForegroundProgram{}, false
 	if s.showsRunningCommand() {
-		program, running = s.foregroundProgram()
+		program, known = s.foregroundProgram()
 	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	title := s.displayTitleLocked(program, running)
+	s.resolveTitleGroupLocked(program, known)
+	title := s.shownTitleLocked(program, known)
 	view := View{
-		ID: s.id, Kind: s.kind, Alias: s.alias, Title: title, Workspace: s.workspace,
+		ID: s.id, Kind: s.kind, Alias: s.alias, Title: title.text, Workspace: s.workspace,
 		Started: s.started, State: s.state, Problem: s.problem,
 		ShellProfile: s.shellProfile, WorkingDirectory: directory,
-		Presentation:        Presentation{DisplayTitle: title, TitleSource: s.titleSource, TitlePinned: s.titlePinned},
+		Presentation: Presentation{
+			DisplayTitle: title.text, TitleSource: title.source, TitlePinned: s.titlePinned,
+			Program: title.program, Directory: title.directory,
+		},
 		NotificationVersion: s.notificationVersion,
 	}
 	if s.lastNotification != nil {

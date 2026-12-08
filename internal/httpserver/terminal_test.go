@@ -711,6 +711,24 @@ func TestDescribeSessionIncludesSSHConnectionProgress(t *testing.T) {
 	}
 }
 
+func TestDescribedSessionNamesItsProgramAndTheFolderToDim(t *testing.T) {
+	described := describeSession(terminal.View{
+		ID: "one", Kind: terminal.KindShell, Title: "vim ~/src", Started: time.Now(), State: terminal.StateConnected,
+		Presentation: terminal.Presentation{
+			DisplayTitle: "vim ~/src", TitleSource: terminal.TitleProgram, Program: "vim", Directory: "~/src",
+		},
+	})
+	presentation := described.Presentation
+	if presentation.TitleSource != api.Program || presentation.Program == nil ||
+		*presentation.Program != "vim" || presentation.Directory == nil || *presentation.Directory != "~/src" {
+		t.Fatalf("presentation = %+v", presentation)
+	}
+	unknown := describeSession(terminal.View{ID: "two", Kind: terminal.KindSSH, Title: "r100", Started: time.Now()})
+	if unknown.Presentation.Program != nil || unknown.Presentation.Directory != nil {
+		t.Fatalf("presentation without a known program = %+v", unknown.Presentation)
+	}
+}
+
 func TestAHostKeyQuestionIsListedAndAnsweredFromTheAPI(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	fixture.askingHostKey = true

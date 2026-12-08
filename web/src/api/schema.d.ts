@@ -3885,8 +3885,10 @@ export interface components {
         TerminalPresentation: {
             displayTitle: string;
             /** @enum {string} */
-            titleSource: "user" | "terminal" | "connection" | "fallback";
+            titleSource: "user" | "terminal" | "connection" | "fallback" | "program";
             titlePinned: boolean;
+            program?: string;
+            directory?: string;
         };
         TerminalNotification: {
             title: string;
@@ -5046,6 +5048,7 @@ export interface components {
             stickyCommand?: boolean;
             commandScrollbarMarks?: boolean;
             runningCommandTitle?: boolean;
+            preferGeneratedTitle?: boolean;
             undoCloseSeconds?: number;
             localShellProfile?: string;
             startDirectory?: string;
