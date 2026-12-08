@@ -653,6 +653,6 @@ Webのupload／download planeは、domainが許可した再接続だけを実行
 
 - 前面のプログラムを読むのは、LinuxとmacOSのローカルシェル（`/proc`、sysctl）と、Linuxの接続先です。接続先は、Claude Codeを探す側と同じ1回の特定で対話のシェルを決め、そのあとは同じ接続のSFTPで`/proc`を読みます。名前を決める側を待たせないよう、前に読んだ値を返し、2秒より古ければ裏で読み直します（`internal/sshclient/remote_foreground.go`）。
 - 接続先の名前は、届いたあとに前面を読むまで送り主が分かりません。それまでは届いた名前をそのまま出し、`user@host: dir`の形だけはシェルの名前と見ます。プロンプトのたびに名前が入れ替わって見えないようにするためです。
-- 画面は、名前の前にプログラムの印を置き、作った名前のフォルダを淡く出します（`web/src/terminal/SessionTitle.tsx`）。印はOSアイコンと同じく単色のCSS maskで、字と同じ色にします。ロゴはDeviconのもの（`web/src/ui/program-icons/`）だけを使い、ロゴを配れないもの（Claude Code、Codex、Gemini CLI）は頭文字、製品のロゴが無い道具はlucideのアイコン、知らないものはターミナルのアイコンにします（`web/src/terminal/programLooks.ts`）。サイドバーの行の先頭の状態の印（11px）の位置と大きさは変えず、印は名前の行の中に置きます。
+- 画面は、名前の前にプログラムの印を置き、作った名前のフォルダを淡く出します（`web/src/terminal/SessionTitle.tsx`）。印はOSアイコンと同じく単色のCSS maskで、補助の字の色にします。ロゴはDeviconのもの（`web/src/ui/program-icons/`）だけを使い、ロゴを配れないもの（Claude Code、Codex、Gemini CLI）は頭文字、製品のロゴが無い道具はlucideのアイコン、知らないものはターミナルのアイコンにします（`web/src/terminal/programLooks.ts`）。サイドバーの行の先頭の状態の印（11px）の位置と大きさは変えず、印は名前の行の中に置きます。
 - プログラムが替わったときだけ、新しい印を小さい所から広げます（0.32秒）。名前の字は動かしません。
 

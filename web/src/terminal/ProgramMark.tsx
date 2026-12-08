@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "../ui/icons";
 import { programLook } from "./programLooks";
 
-// ProgramMark は、セッションの名前の前に置く、前面のプログラムの印である。字と同じ色の単色で描き、OS のアイコンと
+// ProgramMark は、セッションの名前の前に置く、前面のプログラムの印である。補助の字の色の単色で描き、OS のアイコンと
 // そろえる（docs/design.md の「見た目の境界」）。名前と同じことを言うので、読み上げからは隠す。
 //
 // プログラムが替わったとき（シェルから vim へ）だけ、新しい印を小さい所から浮かべる（index.css の
@@ -14,7 +14,7 @@ export function ProgramMark({ program }: { program: string }) {
   const { mark } = programLook(program);
   return (
     <span key={program} aria-hidden="true" data-program={program} {...(changed ? { "data-changed": "" } : {})}
-      className="sshc-program-mark grid size-3.5 shrink-0 place-items-center">
+      className="sshc-program-mark grid size-3.5 shrink-0 place-items-center text-ink-muted">
       {"logo" in mark ? (
         <span className="size-full bg-current [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]" style={{ maskImage: `url("${mark.logo}")` }} />
       ) : "letter" in mark ? (
