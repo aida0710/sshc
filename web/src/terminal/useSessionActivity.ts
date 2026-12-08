@@ -3,7 +3,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import { useTranslate } from "../i18n/context";
 import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
-import { activityNeedsAttention, activitySessions, type RunTargetActivitySource } from "./sessionActivity";
+import { activityNeedsAttention, activitySessions, type ActivitySession, type RunTargetActivitySource } from "./sessionActivity";
 import type { UnreadSessions } from "./terminalNotifications";
 import type { RunTargetSessions } from "./useOtherRunTargetSessions";
 import { seenOn, type SeenProgramStatusByRunTarget } from "./useSeenProgramStatus";
@@ -42,4 +42,13 @@ export function useActivityNeedsAttention(sources: readonly RunTargetActivitySou
   const t = useTranslate();
   const showHidden = useShowsHiddenWorkspaces();
   return useMemo(() => activitySessions({ sources, showHidden, t }).some(activityNeedsAttention), [showHidden, sources, t]);
+}
+
+// useSelectedRunTargetActivity は、画面の選んでいるエンジン（sources の先頭）のセッションを、サイドバーと同じ順
+// （ワークスペースの順）で、状態ごとの並びの行の形にする。スマホのセッションの全体表示が並べる。
+export function useSelectedRunTargetActivity(sources: readonly RunTargetActivitySource[]): readonly ActivitySession[] {
+  const t = useTranslate();
+  const showHidden = useShowsHiddenWorkspaces();
+  const selected = sources[0];
+  return useMemo(() => selected === undefined ? [] : activitySessions({ sources: [selected], showHidden, t }), [selected, showHidden, t]);
 }

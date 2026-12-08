@@ -1501,6 +1501,32 @@ select:not([multiple]):not([size]) {
     opacity: 0;
   }
 }
+/* スマホのセッションの全体表示（terminal/SessionOverview.tsx）。全体は短いフェードで出入りする（出るのと消えるのは
+   同じ fade の長さ）。縮小画面がターミナルの枠とタイルのあいだを動くのは、止まり際をゆっくりにした移動（0.32秒）に
+   する。動いている縮小画面の行き先のタイルは、中の縮小画面を隠して、2つ重ねて見せない。layer の外にあるので、
+   Tailwind のクラスに負けない。 */
+.sshc-session-overview {
+  animation: sshc-session-overview-fade var(--transition-duration-fade) var(--ease-enter);
+  transition: opacity var(--transition-duration-fade) var(--ease-exit);
+}
+.sshc-session-overview[data-leaving] {
+  opacity: 0;
+}
+.sshc-session-overview-preview {
+  aspect-ratio: var(--session-overview-aspect);
+}
+.sshc-session-overview-preview[data-flying] {
+  visibility: hidden;
+}
+.sshc-session-overview-flight {
+  transform-origin: 0 0;
+  transition: transform var(--transition-duration-move) var(--ease-move);
+}
+@keyframes sshc-session-overview-fade {
+  from {
+    opacity: 0;
+  }
+}
 /* 隠したサイドバーを開くボタンの点（App.tsx）。待っているセッションが出たことに気づけるよう、小さく膨らませて出す。 */
 .sshc-attention-dot {
   animation: sshc-attention-dot-enter var(--transition-duration-move) var(--ease-move);

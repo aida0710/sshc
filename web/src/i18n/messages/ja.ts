@@ -1007,6 +1007,10 @@ export const ja = {
   "terminal.programProgressPausedPercent": "プログラムの進み具合（一時停止）{percent}%",
   "terminal.hoverCardPercent": "{percent}%",
   "terminal.hoverCardChildren": "サブタスク",
+  "terminal.sessionOverviewOpen": "{title}、すべてのセッションを表示",
+  "terminal.sessionOverviewTitle": "セッション",
+  "terminal.sessionOverviewClose": "閉じる",
+  "terminal.sessionOverviewNoPreview": "プレビューなし",
   "terminal.browserNotificationsHeading": "Notifications",
   "terminal.browserNotificationsDefault":
     "このタブがバックグラウンドにあるとき、ターミナル内のプログラムからの通知（コーディングエージェントの入力待ちなど）やファイル転送の完了をsshcから通知できます。",

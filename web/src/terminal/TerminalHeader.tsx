@@ -24,13 +24,16 @@ const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
 // 上のバーになる（ナビゲーションを開くボタン、名前と行き先、右側の操作）。右側の操作は children で受け取る。
-export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, headerDrag, children }: {
+export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, onOpenOverview, headerDrag, children }: {
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
   // vpnProfile は、この接続が通るVPNルートの名前である。空なら通らない。
   vpnProfile: string;
   onOpenNavigation: (() => void) | undefined;
+  // onOpenOverview は、開いているセッションの縮小画面を並べる全体表示を開く。スマホの縦の組み方でだけ渡し、
+  // そのときは名前と行き先の部分がボタンになる。
+  onOpenOverview: (() => void) | undefined;
   // headerDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
   // 右のボタンからは動かせない。
   headerDrag: HeaderDragHandlers | undefined;
@@ -53,8 +56,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
           <Icon name="menu" className="size-5" />
         </IconButton>
       ) : null}
-      <div className={`min-w-0 flex-1 ${headerDrag === undefined ? "" : "cursor-grab"}`}
-        {...(headerDrag === undefined ? {} : { draggable: true, onDragStart: headerDrag.onDragStart, onDragEnd: headerDrag.onDragEnd })}>
+      <TitleArea title={displayTitle} headerDrag={headerDrag} onOpenOverview={mobile ? onOpenOverview : undefined}>
         <div className="flex min-w-0 items-center">
           {/* 接続を待っているあいだは、一覧の行と同じく、形の変わる印にする。 */}
           {sessionWaitsForConnection(session) ? <WorkingMark className="mr-[9px] size-2 text-notice-ink" /> : (
@@ -86,8 +88,31 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             {saysState ? <span className={`shrink-0 ${sessionStatusTone(session)}`}>· {connectionStatus}</span> : null}
           </p>
         ) : null}
-      </div>
+      </TitleArea>
       {children}
+    </div>
+  );
+}
+
+// TitleArea は、見出しの名前と行き先を入れる部分である。PC ではつかんでセッションを動かせる。全体表示を開けるときは、
+// 部分いっぱいに透明なボタンを重ね、押すと開く。名前と行き先（段落と、接続の状態を読み上げる領域）はボタンの外に
+// 置いたままにする。ボタンの中には文の段落も読み上げの領域も置けないためである。
+function TitleArea({ title, headerDrag, onOpenOverview, children }: {
+  title: string;
+  headerDrag: HeaderDragHandlers | undefined;
+  onOpenOverview: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  const t = useTranslate();
+  return (
+    <div className={`relative min-w-0 flex-1 ${headerDrag === undefined ? "" : "cursor-grab"}`}
+      {...(headerDrag === undefined ? {} : { draggable: true, onDragStart: headerDrag.onDragStart, onDragEnd: headerDrag.onDragEnd })}>
+      {children}
+      {onOpenOverview === undefined ? null : (
+        // 押したときの地が字のすぐ左と上下で切れないよう、部分より少し広げる。
+        <button type="button" aria-haspopup="dialog" aria-label={t("terminal.sessionOverviewOpen", { title })} onClick={onOpenOverview}
+          className="sshc-focus-inset absolute -inset-x-1 -inset-y-1 rounded-md" />
+      )}
     </div>
   );
 }

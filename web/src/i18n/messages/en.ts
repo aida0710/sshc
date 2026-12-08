@@ -1003,6 +1003,10 @@ export const en = {
   "terminal.programProgressPausedPercent": "Program progress (paused) {percent}%",
   "terminal.hoverCardPercent": "{percent}%",
   "terminal.hoverCardChildren": "Subtasks",
+  "terminal.sessionOverviewOpen": "{title}, show all sessions",
+  "terminal.sessionOverviewTitle": "Sessions",
+  "terminal.sessionOverviewClose": "Close",
+  "terminal.sessionOverviewNoPreview": "No preview",
   "terminal.browserNotificationsHeading": "Notifications",
   "terminal.browserNotificationsDefault":
     "Allow sshc to notify you when a program in a terminal asks for attention (for example a coding agent waiting for input) or a file transfer completes while this tab is in the background.",

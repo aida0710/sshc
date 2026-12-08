@@ -54,7 +54,7 @@ import { useTerminalNotifications } from "./terminal/useTerminalNotifications";
 import { notificationsComeFromAndroid } from "./ui/browserNotifications";
 import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
 import { useSessionListGrouping } from "./terminal/sessionListGrouping";
-import { useActivityNeedsAttention, useActivitySources } from "./terminal/useSessionActivity";
+import { useActivityNeedsAttention, useActivitySources, useSelectedRunTargetActivity } from "./terminal/useSessionActivity";
 import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
 import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
 import { useSessionHistory } from "./terminal/useSessionHistory";
@@ -445,6 +445,7 @@ export function App({
     unread: unreadSessions, seenByRunTarget, others: runTargets.others,
   });
   const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
+  const overviewEntries = useSelectedRunTargetActivity(activitySources);
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });
 
 
@@ -677,6 +678,8 @@ export function App({
                       onOpenNavigation={navigationPinned ? undefined : () => setNavigationOpen(true)}
                       onOpenVault={openVault}
                       onOpenThisMachineUpdate={openThisMachineUpdate}
+                      overviewEntries={overviewEntries}
+                      onShowSession={showSession}
                     />
                   </div>
                 ) : null}
