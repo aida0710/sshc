@@ -218,3 +218,29 @@ test("signs out of this browser and does not re-enter on its own", async ({ page
   await page.reload();
   await expect(page.getByRole("heading", { name: "Session ended" })).toBeVisible();
 });
+
+test("signs the other browsers out from the menu and keeps this one", async ({ page, installation, browser }) => {
+  await openApplication(page, installation);
+  const second = await browser.newContext();
+  try {
+    const other = await second.newPage();
+    await other.goto(await installation.anotherEntryURL());
+    await expect(sessionStatus(other)).toContainText("Local session active");
+
+    await openSection(page, "Menu");
+    const menu = page.getByRole("region", { name: "Menu" });
+    await menu.getByRole("button", { name: "Sign out other browsers" }).click();
+    await page.getByRole("dialog", { name: "Sign out the other browsers?" })
+      .getByRole("button", { name: "Sign them out" }).click();
+    await expect(page.getByText("The other browsers were signed out.")).toBeVisible();
+
+    await expect(other.getByRole("heading", { name: "Session ended" })).toBeVisible({ timeout: 20_000 });
+    await other.reload();
+    await expect(other.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
+
+  await page.reload();
+  await expect(sessionStatus(page)).toContainText("Local session active");
+});

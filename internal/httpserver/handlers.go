@@ -161,6 +161,19 @@ func (h Handlers) SignOut(c *echo.Context) error {
 	return c.NoContent(http.StatusNoContent)
 }
 
+// SignOutOthers は、このブラウザのほかのブラウザをすべてサインアウトさせる。知らないブラウザがサインイン
+// しているかもしれないときに、マスターパスワードを変えずに締め出すためにある。
+func (h Handlers) SignOutOthers(c *echo.Context) error {
+	if h.Sessions == nil {
+		return unexpectedProblem(c, "bootstrap_failed", nil)
+	}
+	caller := browserauth.Caller{SessionID: sessionOf(c), BrowserToken: c.Request().Header.Get(BrowserTokenHeader)}
+	if err := h.entrance().SignOutOthers(caller); err != nil {
+		return unexpectedProblem(c, "browser_registration_failed", err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
 func (h Handlers) entrance() browserauth.Entrance {
 	return browserauth.Entrance{Registrations: h.BrowserAuth, Sessions: h.Sessions}
 }

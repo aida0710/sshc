@@ -288,4 +288,6 @@ The browser registration token is not stored in `~/.ssh` or sync snapshots; the 
 
 A changed engine port or a presentation of a superseded token revokes the registration, and `sshc` (or `sshc open`) issues a fresh URL to register again.
 
-"Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Signing out also cuts the input and output of the terminals that browser had open. Opening sshc again then needs the URL from `sshc` (or `sshc open`).
+"Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Signing out also cuts the input and output of the terminals that browser had open.
+
+"Sign out other browsers" in the same place keeps only the browser you use it from and removes the session and registration of every other browser. Use it when a browser you do not recognise may be signed in. It is not available while the vault is locked. Opening sshc again then needs the URL from `sshc` (or `sshc open`).

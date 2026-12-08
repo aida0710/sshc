@@ -523,6 +523,11 @@ func (f *fixture) doAs(t testing.TB, client *http.Client, method, path string, b
 		request.Header.Set("Origin", f.baseURL)
 		request.Header.Set("Content-Type", "application/json")
 	}
+	if path == "/api/v1/session/sign-out-others" {
+		// frontend と同じく登録 token を添える。添えないと、このブラウザの登録も消え、あとで sign-out を
+		// 踏んだときに recover で入り直せない。
+		request.Header.Set(httpserver.BrowserTokenHeader, f.browserToken)
+	}
 	for _, apply := range adjust {
 		apply(request)
 	}
