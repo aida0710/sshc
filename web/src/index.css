@@ -1356,11 +1356,88 @@ select:not([multiple]):not([size]) {
 /* 切れているターミナル（terminal/TerminalOfflinePill.tsx、TerminalView.tsx）。最後の画面を薄く残し、知らせを浮かべる。
    薄くなるのは速く（0.22秒）。 */
 .sshc-terminal-dimmable {
-  transition: opacity 220ms ease-out, filter 220ms ease-out;
+  transition: opacity 220ms ease-out, filter 220ms ease-out, background-color 150ms ease-out;
 }
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;
   filter: saturate(0.5);
+}
+/* プログラムの背景色（terminal/programBackground.ts）。Vim などが塗った地の色を、ターミナルの余白（.xterm の
+   padding と、行に満たない下の端）にも使い、ペインを1色に見せる。背景の画像より優先する。プログラムのマスが画像を
+   覆っているので、余白にだけ画像が残ると枠に見えるためである。色の変わり目は 0.15秒で移る。 */
+[data-terminal-host][data-program-background] {
+  background-color: var(--program-background);
+  background-image: none;
+}
+/* xterm.js は、.xterm-viewport と、右端のスクロールバーの列を含む .xterm-scrollable-element の地に、配色の地の色を
+   直に書く（Viewport.ts）。どちらも上書きする。 */
+[data-terminal-host] > .xterm :is(.xterm-viewport, .xterm-scrollable-element) {
+  transition: background-color 150ms ease-out;
+}
+[data-terminal-host][data-program-background] > .xterm :is(.xterm-viewport, .xterm-scrollable-element) {
+  background-color: var(--program-background) !important;
+}
+/* PC のターミナルのヘッダー（terminal/TerminalHeader.tsx）。プログラムの背景色を地にしているあいだは、字・線・載せた
+   ときの地を、その色の上で読める字の色（--program-ink、黒か白）から作る。地と字は一緒に 0.15秒で移るよう、型を
+   決めた変数（@property）に置いて変数ごと動かす。ふだんはテーマの色そのものである。中のメニューは body へ出す
+   （MenuPanel）ので、ここの色を受け継がない。 */
+@property --header-ground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink-faint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+.sshc-terminal-header {
+  --header-ground: var(--ui-term-bg);
+  --header-ink: var(--ui-ink);
+  --header-ink-muted: var(--ui-ink-muted);
+  --header-ink-faint: var(--ui-ink-faint);
+  --header-line: var(--ui-line);
+  --header-hover: var(--ui-hover);
+  background-color: var(--header-ground);
+  transition-property: --header-ground, --header-ink, --header-ink-muted, --header-ink-faint, --header-line, --header-hover;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+.sshc-terminal-header[data-program-background] {
+  --header-ground: var(--program-background);
+  --header-ink: var(--program-ink);
+  /* 字の色を地に混ぜる割合。テーマの補助の字・線・載せたときの地と同じくらいの差にする。 */
+  --header-ink-muted: color-mix(in srgb, var(--program-ink) 80%, var(--program-background));
+  --header-ink-faint: color-mix(in srgb, var(--program-ink) 62%, var(--program-background));
+  --header-line: color-mix(in srgb, var(--program-ink) 22%, var(--program-background));
+  --header-hover: color-mix(in srgb, var(--program-ink) 10%, var(--program-background));
+}
+.sshc-terminal-header > * {
+  --ui-ink: var(--header-ink);
+  --ui-ink-muted: var(--header-ink-muted);
+  --ui-ink-faint: var(--header-ink-faint);
+  --ui-line: var(--header-line);
+  --ui-hover: var(--header-hover);
 }
 /* 状態の変わり目を伝える浮かべた知らせ（切れたターミナルの知らせ、閉じたセッションの［取り消す］）。止まり際をゆっくりに
    して下から浮かべ（0.32秒）、消えるほうは出るより短くする（0.2秒）。上の端に置く知らせ（チャットの上）は、上から降ろす。

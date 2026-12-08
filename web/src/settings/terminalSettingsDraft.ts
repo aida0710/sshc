@@ -4,6 +4,7 @@ import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
 import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../terminal/browserScrollback";
 import { fontSizeRange } from "../terminal/fontSize";
+import { programBackgroundFillOf, storedProgramBackground, type ProgramBackgroundFill } from "../terminal/programBackground";
 import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
@@ -57,6 +58,10 @@ export type TerminalDraft = {
   commandMarks: boolean;
   stickyCommand: boolean;
   commandScrollbarMarks: boolean;
+  // programBackground は、プログラムが塗った背景色を余白にも使うか。programBackgroundHeader は、そのあいだ PC の
+  // ヘッダーも同じ色にするか。
+  programBackground: ProgramBackgroundFill;
+  programBackgroundHeader: boolean;
   runningCommandTitle: boolean;
   // preferGeneratedTitle は、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。
   preferGeneratedTitle: boolean;
@@ -102,6 +107,8 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     commandMarks: settings.commandMarks ?? true,
     stickyCommand: settings.stickyCommand ?? true,
     commandScrollbarMarks: settings.commandScrollbarMarks ?? true,
+    programBackground: programBackgroundFillOf(settings),
+    programBackgroundHeader: settings.programBackgroundHeader ?? true,
     runningCommandTitle: settings.runningCommandTitle ?? true,
     preferGeneratedTitle: settings.preferGeneratedTitle ?? true,
     undoCloseSeconds: settings.undoCloseSeconds,
@@ -188,6 +195,8 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.commandMarks ? {} : { commandMarks: false }),
     ...(draft.stickyCommand ? {} : { stickyCommand: false }),
     ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
+    ...storedProgramBackground(draft.programBackground),
+    ...(draft.programBackgroundHeader ? {} : { programBackgroundHeader: false }),
     ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
     ...(draft.preferGeneratedTitle ? {} : { preferGeneratedTitle: false }),
     ...(draft.undoCloseSeconds === undefined ? {} : { undoCloseSeconds: draft.undoCloseSeconds }),

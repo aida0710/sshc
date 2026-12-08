@@ -7906,6 +7906,11 @@ components:
         commandMarks: { type: boolean }
         stickyCommand: { type: boolean }
         commandScrollbarMarks: { type: boolean }
+        # プログラムが塗った背景色を、ターミナルの余白にも使うか。off は使わない、always は全画面でないときも
+        # 使う。無いときは自動（全画面のプログラムが画面を塗ったときと、プログラムが背景色を設定したとき）。
+        programBackground: { type: string, enum: [off, always] }
+        # 余白をプログラムの背景色にしているあいだ、PC のターミナルのヘッダーも同じ色にするか。無いときは同じ色にする。
+        programBackgroundHeader: { type: boolean }
         # 前面のプログラムの名前（ローカルシェルと Linux の接続先）をペイン名に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
         # シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。無いときは先に出す。false なら、シェルの名前の

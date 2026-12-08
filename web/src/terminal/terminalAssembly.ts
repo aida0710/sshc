@@ -45,6 +45,8 @@ import { isInNoticeCard } from "./terminalFocus";
 import { openTerminalURL, type TerminalLinkSelection } from "./TerminalLinkPopover";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { terminalTheme } from "./theme";
+import type { ProgramBackgroundFill } from "./programBackground";
+import { watchProgramBackground, type ProgramBackgroundWatch } from "./programBackgroundWatch";
 import { attachTouchScroll } from "./touchScroll";
 import { terminalTouchScrollTarget } from "./touchScrollTarget";
 import { isTerminalShown, watchTerminalShown } from "./terminalVisibility";
@@ -71,6 +73,8 @@ export type TerminalLiveValues = {
   jisYenBackslash: boolean;
   commandMarks: boolean;
   commandScrollbarMarks: boolean;
+  // programBackgroundFill は、プログラムの背景色を余白に使うかの設定である。
+  programBackgroundFill: ProgramBackgroundFill;
   // reconnectByEnter は、エンジンの行が Enter でつなぎ直すと言っているあいだの、つなぎ直す操作である。
   // キーがセッションへ届くあいだは null。
   reconnectByEnter: (() => void) | null;
@@ -108,6 +112,8 @@ export type TerminalWiring = {
   leaveCommand: () => void;
   closeCommandCard: () => void;
   cursorAtSecretPrompt: (asking: boolean) => void;
+  // programBackground は、余白に使うプログラムの背景色（#rrggbb）を伝える。使わないなら null。
+  programBackground: (colour: string | null) => void;
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
@@ -153,6 +159,7 @@ export type AssembledTerminal = {
   linkUnderlines: LinkUnderlines;
   ligatureDrawing: LigatureDrawing | null;
   statusLine: StatusLineTerminal;
+  programBackground: ProgramBackgroundWatch;
   link: StreamLinkController;
   dispose: () => void;
 };
@@ -240,6 +247,10 @@ export function assembleTerminal({ container, live, start, wiring }: {
     point: wiring.pointCommand,
     leave: wiring.leaveCommand,
     topChanged: wiring.topCommand,
+  });
+  const programBackground = watchProgramBackground(view, {
+    fill: () => live().programBackgroundFill,
+    changed: wiring.programBackground,
   });
   const detachPromptJumpKeys = attachPromptJumpKeys(container, prompts);
   const detachPromptClicks = attachPromptCursorClicks({
@@ -494,6 +505,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     linkUnderlines,
     ligatureDrawing: parts.ligatureDrawing,
     statusLine,
+    programBackground,
     link,
     dispose: () => {
       disposed = true;
@@ -521,6 +533,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
       wiring.topCommand(null);
       secretPromptWatch.dispose();
       wiring.cursorAtSecretPrompt(false);
+      programBackground.dispose();
+      wiring.programBackground(null);
       sequences.dispose();
       terminalLinks.dispose();
       linkUnderlines.dispose();

@@ -5047,6 +5047,9 @@ export interface components {
             commandMarks?: boolean;
             stickyCommand?: boolean;
             commandScrollbarMarks?: boolean;
+            /** @enum {string} */
+            programBackground?: "off" | "always";
+            programBackgroundHeader?: boolean;
             runningCommandTitle?: boolean;
             preferGeneratedTitle?: boolean;
             undoCloseSeconds?: number;

@@ -3,6 +3,7 @@ import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { conversationLookOf } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
+import { programBackgroundFillOf } from "../terminal/programBackground";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
@@ -179,6 +180,8 @@ export function TerminalScreen({
           commandMarks={settings.commandMarks ?? true}
           stickyCommand={settings.stickyCommand ?? true}
           commandScrollbarMarks={settings.commandScrollbarMarks ?? true}
+          programBackgroundFill={programBackgroundFillOf(settings)}
+          programBackgroundHeader={settings.programBackgroundHeader ?? true}
           onOsc52Change={onOSC52Change}
           {...(onScreen ? { onForwardsChanged: terminalSessions.refresh } : {})}
           {...(appearance.palette === ""

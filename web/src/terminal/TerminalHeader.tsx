@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
@@ -10,6 +10,7 @@ import type { StreamLink } from "./streamLink";
 import { SessionTitle } from "./SessionTitle";
 import { IconButton } from "../ui/IconButton";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
+import { readableInkOn } from "../theme/accentColor";
 
 // detailSize は、見出しの名前の後ろに並べる行き先とバッジの大きさである。残りの幅に全文が入らなければ「…」で縮むが、
 // 112px（basis-28）より狭くはしない。112px（それより短いものは全文の幅）も残らなければ、次の行へ折り返して隠れる。
@@ -24,7 +25,7 @@ const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
 // 上のバーになる（ナビゲーションを開くボタン、名前と行き先、右側の操作）。右側の操作は children で受け取る。
-export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, headerDrag, children }: {
+export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, headerDrag, programBackground, children }: {
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
@@ -34,6 +35,9 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // headerDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
   // 右のボタンからは動かせない。
   headerDrag: HeaderDragHandlers | undefined;
+  // programBackground は、PC のヘッダーの地にするプログラムの背景色（#rrggbb）である。字はその上で読める色にする
+  // （index.css の .sshc-terminal-header）。null なら配色の地の色。
+  programBackground: string | null;
   children: ReactNode;
 }) {
   const t = useTranslate();
@@ -45,7 +49,13 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // スマホには言葉を置く幅が無いが、読み上げには残す。
   const stateText = <span role="status" className={!saysState || mobile ? "sr-only" : `shrink-0 text-xs ${sessionStatusTone(session)}`}>{connectionStatus}</span>;
   return (
-    <div className={`relative flex shrink-0 items-center ${mobile ? "h-[54px] gap-1.5 pl-0.5 pr-1.5" : "h-10 gap-[9px] bg-term-bg pl-3.5 pr-2.5"}`}>
+    <div
+      className={`relative flex shrink-0 items-center ${mobile ? "h-[54px] gap-1.5 pl-0.5 pr-1.5" : "sshc-terminal-header h-10 gap-[9px] pl-3.5 pr-2.5"}`}
+      {...(programBackground === null ? {} : {
+        "data-program-background": "",
+        style: { "--program-background": programBackground, "--program-ink": readableInkOn(programBackground) } as CSSProperties,
+      })}
+    >
       {mobile && onOpenNavigation !== undefined ? (
         <IconButton label={t("shell.navigationToggle")} size="bar" onClick={onOpenNavigation}>
           {/* ほかの画面の見出しのメニューのボタンと同じアイコンにする。‹ は「戻る」と読まれた。 */}

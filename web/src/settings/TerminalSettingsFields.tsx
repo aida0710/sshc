@@ -19,6 +19,7 @@ import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
+import type { ProgramBackgroundFill } from "../terminal/programBackground";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
@@ -82,7 +83,30 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
       </FieldRow>
+      <ProgramBackgroundField draft={draft} edit={edit} problems={problems} />
     </>
+  );
+}
+
+const programBackgroundChoices: readonly { value: ProgramBackgroundFill; label: MessageKey }[] = [
+  { value: "off", label: "terminal.programBackground.off" },
+  { value: "auto", label: "terminal.programBackground.auto" },
+  { value: "always", label: "terminal.programBackground.always" },
+];
+
+// プログラムが塗った背景色を余白にも使うか（terminal/programBackground.ts）。ヘッダーを合わせるかは、使うときだけ選べる。
+function ProgramBackgroundField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <FieldRow label={t("terminal.programBackgroundLabel")} hint={t("terminal.programBackgroundHint")}
+      actions={draft.programBackground === "off" ? undefined : (
+        <CheckboxField label={t("terminal.programBackgroundHeaderLabel")} checked={draft.programBackgroundHeader}
+          onChange={(checked) => edit({ programBackgroundHeader: checked })} />
+      )}>
+      <ChoiceSelect value={draft.programBackground}
+        choices={programBackgroundChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))}
+        onChange={(next) => edit({ programBackground: next })} />
+    </FieldRow>
   );
 }
 

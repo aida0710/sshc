@@ -45,6 +45,21 @@ describe("背景の色と、チャットの画像の設定", () => {
   });
 });
 
+describe("プログラムの背景色の設定", () => {
+  it("既定は、自動で余白を塗り、ヘッダーも合わせ、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ programBackground: "auto", programBackgroundHeader: true });
+    const saved = settingsOf(draftOf({}));
+    expect(saved).not.toHaveProperty("programBackground");
+    expect(saved).not.toHaveProperty("programBackgroundHeader");
+  });
+
+  it("選んだ形とヘッダーを合わせないことは保存した設定に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), programBackground: "always", programBackgroundHeader: false });
+    expect(saved).toMatchObject({ programBackground: "always", programBackgroundHeader: false });
+    expect(draftOf(saved)).toMatchObject({ programBackground: "always", programBackgroundHeader: false });
+  });
+});
+
 describe("ライブラリの画像の名前が変わったとき", () => {
   it("ターミナルとチャットのうち、その画像を選んでいる欄を新しい名前にする", () => {
     const draft = { ...draftOf({}), background: "harbour.png", conversationBackgroundImage: "harbour.png" };

@@ -216,6 +216,12 @@ type EmbeddedTerminal struct {
 	CommandMarks          *bool `json:"commandMarks,omitempty"`
 	StickyCommand         *bool `json:"stickyCommand,omitempty"`
 	CommandScrollbarMarks *bool `json:"commandScrollbarMarks,omitempty"`
+	// ProgramBackgroundは、プログラムが塗った背景色を、ターミナルの余白にも使うか。空なら自動（全画面のプログラムが
+	// 画面を塗ったときと、プログラムが背景色を設定したとき）、offは使わない、alwaysは全画面でないときも使う。
+	ProgramBackground string `json:"programBackground,omitempty"`
+	// ProgramBackgroundHeaderは、余白をプログラムの背景色にしているあいだ、PCのターミナルのヘッダーも同じ色にするか。
+	// nilなら同じ色にする。
+	ProgramBackgroundHeader *bool `json:"programBackgroundHeader,omitempty"`
 	// RunningCommandTitleは、前面のプログラムの名前をペイン名に出すか。nilなら出す。
 	RunningCommandTitle *bool `json:"runningCommandTitle,omitempty"`
 	// PreferGeneratedTitleは、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。nilなら先に出す。
@@ -439,6 +445,9 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	}
 	if err := validateConversationSettings(settings); err != nil {
 		return err
+	}
+	if !slices.Contains([]string{"", "off", "always"}, settings.ProgramBackground) {
+		return fmt.Errorf("%w: programBackground", ErrMetadataTerminal)
 	}
 	if seconds := settings.UndoCloseSeconds; seconds != nil && !validUndoCloseSeconds(*seconds) {
 		return fmt.Errorf("%w: undoCloseSeconds %d", ErrMetadataTerminal, *seconds)

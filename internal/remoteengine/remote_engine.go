@@ -48,8 +48,8 @@ var (
 // 11 は、閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）を足し、セッションの
 // 一覧の答えに closed を、設定のプリセットのターミナルに undoCloseSeconds を、ショートカットに undoCloseSession を
 // 足した番号である。同じ番号のうちに、セッションの名前（presentation）に program と directory と titleSource の
-// program を、設定のプリセットのターミナルに preferGeneratedTitle を足した。10 までの相手は、これらの項目のある
-// 答えと設定を断る。
+// program を、設定のプリセットのターミナルに preferGeneratedTitle と、programBackground・programBackgroundHeader を
+// 足した。10 までの相手は、これらの項目のある答えと設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //

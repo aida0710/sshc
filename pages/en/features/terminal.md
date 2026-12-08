@@ -246,6 +246,7 @@ Besides the configurable font size, pinching two fingers on a terminal, or turni
 | Feature | Behaviour |
 | --- | --- |
 | WebGL rendering | Falls back to the DOM renderer automatically when unavailable or when a background image is active. An option disables WebGL permanently |
+| Program background | When a full-screen program such as Vim paints the screen, or a program sets the background colour (OSC 11), the padding and the header on a PC take that colour, with the header text changed so it stays readable. Off, Automatic or Always under Settings → Terminal → Look |
 | JetBrains Mono ligatures (`->`, `!=` and so on) | Only when turned on in the settings, with every character kept in its own cell position |
 | Background image library | Uncompressed, with search, selection, rename, delete, a 1–1024 MiB capacity (**Settings → General**), and atomic updates to preset and per-connection references |
 | Cursor | Static in Terminal and the SFTP text editor when the operating system requests reduced motion |

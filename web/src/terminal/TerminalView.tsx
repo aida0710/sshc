@@ -16,6 +16,7 @@ import { shownScreenCells, shownScreenText, waitForOutput, watchRedraws } from "
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
 import { terminalTheme } from "./theme";
+import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { defaultTint } from "./appearance";
@@ -179,6 +180,10 @@ type TerminalViewProps = {
   commandMarks?: boolean;
   stickyCommand?: boolean;
   commandScrollbarMarks?: boolean;
+  // programBackgroundFill は、プログラムが塗った背景色を余白にも使うか（programBackground.ts）。
+  // programBackgroundHeader は、そのあいだ PC のヘッダーも同じ色にするか。
+  programBackgroundFill?: ProgramBackgroundFill;
+  programBackgroundHeader?: boolean;
 };
 
 // ステータス行は、画面からちょうど1行を取る。その行の上下の余白（index.css）は、文字の無い、画面の最後の行の
@@ -242,6 +247,8 @@ export function TerminalView({
   commandMarks = true,
   stickyCommand = true,
   commandScrollbarMarks = true,
+  programBackgroundFill = defaultProgramBackgroundFill,
+  programBackgroundHeader = true,
 }: TerminalViewProps) {
   const t = useTranslate();
   const { resolved } = useTheme();
@@ -321,6 +328,8 @@ export function TerminalView({
   } | null>(null);
   const allowWindowsPaths = useLocalWindowsPaths(session.kind, runTarget);
   const [currentDirectory, setCurrentDirectory] = useState("");
+  // programBackground は、余白に使うプログラムの背景色（#rrggbb）である。使わないあいだは null。
+  const [programBackground, setProgramBackground] = useState<string | null>(null);
   const {
     progress: programProgress,
     apply: applyProgramProgress,
@@ -345,6 +354,7 @@ export function TerminalView({
     jisYenBackslash,
     commandMarks,
     commandScrollbarMarks,
+    programBackgroundFill,
     reconnectByEnter,
     onExit,
     onProgramStateChanged,
@@ -504,6 +514,7 @@ export function TerminalView({
         leaveCommand: commandCard.leave,
         closeCommandCard: commandCard.close,
         cursorAtSecretPrompt: setCursorAtSecretPrompt,
+        programBackground: setProgramBackground,
         reviewPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text }),
         dropPasteReview: () => setPendingPaste(null),
         zoom,
@@ -576,7 +587,12 @@ export function TerminalView({
   useEffect(() => {
     if (terminal.current === null || host.current === null) return;
     terminal.current.options.theme = terminalTheme(host.current, hasBackground);
+    assembled.current?.programBackground.themeReplaced();
   }, [resolved, palette, hasBackground, backgroundColor]);
+
+  useEffect(() => {
+    assembled.current?.programBackground.refresh();
+  }, [programBackgroundFill]);
 
   // タッチのターミナルは、プリセットがオフにしていなければ、すべてのリンクに下線を引く。Windows のパスは、
   // エンジンが Windows で動いていると分かったあとにリンクになる。
@@ -658,6 +674,12 @@ export function TerminalView({
   }
 
   const offline = useOfflineCover(session, link);
+  // PC のヘッダーは、ターミナルだけを出しているあいだ、余白と同じプログラムの背景色にする。チャットを出しているときは、
+  // ヘッダーの下がターミナルだけではないので、色を合わせない。スマホのヘッダーはアプリの上のバーで、ターミナルの
+  // カードとは間が空いているので、合わせても1色のペインには見えない。
+  const headerProgramBackground = programBackgroundHeader && !mobile && (conversation.conversation === null || conversation.view === "terminal")
+    ? programBackground
+    : null;
   const offlinePill = (placement: "top" | "bottom") => (
     <TerminalOfflinePill
       state={offline}
@@ -703,7 +725,8 @@ export function TerminalView({
 
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
-      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
+      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}
+        programBackground={headerProgramBackground}>
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
@@ -787,8 +810,10 @@ export function TerminalView({
           {...(palette === undefined || palette === "" ? {} : { "data-term-palette": palette })}
           {...(font === undefined || font === "" ? {} : { "data-term-font": font })}
           {...(hasBackground ? { "data-term-background": background ?? "" } : {})}
+          {...(programBackground === null ? {} : { "data-program-background": "" })}
           style={{
             ...chosenBackgroundColor,
+            ...(programBackground === null ? {} : { "--program-background": programBackground } as CSSProperties),
             ...(hasBackground
               ? {
                   "--ui-term-image": `url("${backgroundURL}")`,
