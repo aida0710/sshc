@@ -5,6 +5,7 @@ import { useEngineApis } from "./engineApis";
 import { useLanguage } from "../i18n/context";
 import { localeLabelKeys, locales, type Locale } from "../i18n/locale";
 import { useSignOutConfirmation } from "../session/useSignOutConfirmation";
+import { useSignOutOthersConfirmation } from "../session/useSignOutOthersConfirmation";
 import { ChevronSelect } from "../ui/ChevronSelect";
 import { Icon, type IconName } from "../ui/icons";
 import { opensInThisPage } from "../ui/linkClick";
@@ -63,6 +64,7 @@ export function MenuPanel({
       <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
         <LanguageRow compact={compact} />
         {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
+        {runsInAndroidApp() ? null : <SignOutOthersRow compact={compact} />}
         {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
       </MenuGroupSection>
     );
@@ -181,13 +183,34 @@ function LanguageRow({ compact }: { compact: boolean }) {
   );
 }
 
+function SignOutOthersRow({ compact }: { compact: boolean }) {
+  const { t } = useLanguage();
+  const hintId = useId();
+  const { requestSignOutOthers, busy, error, dismissError, confirmation } = useSignOutOthersConfirmation();
+  // 広い画面では、押し間違えないよう Language から離す。
+  return (
+    <li className={compact ? "" : "mt-2.5"}>
+      {/* 行そのものが大きい押す場所なので、スマホの 44px の下限（index.css）から外す。 */}
+      <button type="button" data-touch-compact aria-label={t("menu.signOutOthers")} aria-describedby={hintId} disabled={busy} onClick={requestSignOutOthers}
+        className={`${rowClassName(compact)} w-full text-left transition-colors ${compact ? "active:bg-hover" : "hover:bg-hover"}`}>
+        <RowIcon name="signOut" compact={compact} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm leading-[18px] text-ink">{t("menu.signOutOthers")}</span>
+          <span id={hintId} className="block truncate text-xs leading-4 text-ink-faint">{t("menu.signOutOthersRowHint")}</span>
+        </span>
+      </button>
+      {error === "" ? null : <div className="px-2.5 pb-2"><Notice tone="danger" compact onDismiss={dismissError}>{error}</Notice></div>}
+      {confirmation}
+    </li>
+  );
+}
+
 function SignOutRow({ compact }: { compact: boolean }) {
   const { t } = useLanguage();
   const hintId = useId();
   const { requestSignOut, busy, error, dismissError, confirmation } = useSignOutConfirmation();
-  // Kept apart from Language on a wide screen, so the two are not pressed by mistake.
   return (
-    <li className={compact ? "" : "mt-2.5"}>
+    <li>
       {/* The row is already a large target, so it opts out of the phone's 44px minimum (index.css). */}
       <button type="button" data-touch-compact aria-label={t("menu.signOut")} aria-describedby={hintId} disabled={busy} onClick={requestSignOut}
         className={`${rowClassName(compact)} w-full text-left transition-colors hover:bg-danger/10`}>
