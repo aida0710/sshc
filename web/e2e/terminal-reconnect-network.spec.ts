@@ -29,7 +29,7 @@ async function playEngine(page: import("@playwright/test").Page, shown: Record<s
   return typed;
 }
 
-test("says it waits for the network, in the strip, the card and the row", async ({ page, installation }) => {
+test("says it waits for the network, in the pill over the terminal and the row", async ({ page, installation }) => {
   await playEngine(page, {
     ...session,
     state: "reconnecting",
@@ -39,10 +39,11 @@ test("says it waits for the network, in the strip, the card and the row", async 
   await openSection(page, "Terminal");
 
   const screen = page.getByRole("region", { name: "Terminal for gateway" });
-  await expect(screen.getByText("Waiting for the network. Reconnects as soon as it is back.")).toBeVisible();
-  const card = screen.getByRole("region", { name: "The connection to gateway was lost" });
-  await expect(card).toContainText("Reconnects as soon as the network is back.");
-  await expect(card).not.toContainText("2/5");
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Waiting for the network");
+  await expect(pill).not.toContainText("2/5");
+  // 同じことを、帯とカードでは言わない。
+  await expect(screen.locator("[data-notice-card]")).toHaveCount(0);
   await expect(page.locator("[data-session-status-text]")).toHaveText("Waiting for the network");
 });
 

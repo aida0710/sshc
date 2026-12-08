@@ -509,11 +509,14 @@ test("a phone says a notice once, in its card, and the strip keeps only what the
   await page.getByRole("button", { name: /^gateway/ }).first().tap();
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
+  // 再接続中であることと止める操作は、知らせを開かなくても、ターミナルの上に出ている。
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Reconnecting");
+  await expect(pill.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  // 接続の問題の理由は知らせには無いので、帯が言い続ける。
   await screen.getByRole("button", { name: "Notices", exact: true }).tap();
-  await expect(screen.getByRole("button", { name: "Stop reconnecting", exact: true })).toHaveCount(1);
-  await expect(screen.locator("[data-notice-card]").getByRole("button", { name: "Stop reconnecting", exact: true })).toBeVisible();
-  // Why the connection is in trouble is not in the card, so the strip still says it.
   await expect(screen.getByRole("alert")).toBeVisible();
+  await expect(screen.locator("[data-notice-card]")).toHaveCount(0);
 });
 
 test("Android's Back closes the terminal's search bar first, and leaves the terminal on the next press", async ({ page, installation }) => {

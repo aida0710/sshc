@@ -14,23 +14,6 @@ import { Button } from "../ui/surface";
 // 帯は、ターミナルの上に1行ずつ重なる。共通の Notice のように操作を文の下に置くと、帯ごとに1行増えて
 // ターミナルの行が減るので、区画の上の帯（Banner）にして、操作は文の右に並べる。
 
-function StreamLinkMessage({ link }: { link: Exclude<StreamLink, { phase: "live" }> }) {
-  const t = useTranslate();
-  if (link.phase === "connecting") {
-    return link.attempt === 1 ? t("terminal.linkConnecting") : t("terminal.linkRetrying", { attempt: String(link.attempt) });
-  }
-  if (link.phase === "stopped") return link.gone ? t("terminal.linkGone") : t("terminal.linkStopped");
-  // 秒読みは毎秒変わるので読み上げず、試行の回数が変わったときだけ読み上げる。
-  return (
-    <>
-      <span aria-hidden="true">
-        {t("terminal.linkWaiting", { seconds: String(link.seconds), attempt: String(link.attempt) })}
-      </span>
-      <span className="sr-only">{t("terminal.linkWaitingAnnouncement", { attempt: String(link.attempt) })}</span>
-    </>
-  );
-}
-
 // ReconnectMessage says which attempt the engine is on and whether it is waiting for the next one (with the seconds
 // left) or connecting now.
 function ReconnectMessage({ reconnect, awaitingInput }: { reconnect: TerminalSession["reconnect"]; awaitingInput: boolean }) {
@@ -48,15 +31,14 @@ function ReconnectMessage({ reconnect, awaitingInput }: { reconnect: TerminalSes
   );
 }
 
-// The strip of one-line notices between the terminal header and the screen: the engine's reconnect progress, the
-// browser's own stream link, and how the program ended. Which rows it shows is statusBannerRows.
-export function TerminalStatusBanners({ session, problem, link, onLinkNow, onLinkStop, recovery, hostKeyAnswer, onResumeProgram, hiddenRows = [] }: {
+// ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、sshcエンジンにもう無いセッション、
+// プログラムの終わり方を言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているだけのターミナルは、
+// 帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
+export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, hiddenRows = [] }: {
   session: TerminalSession;
   // A message from the view itself, such as a refused clipboard write.
   problem: string;
   link: StreamLink;
-  onLinkNow: () => void;
-  onLinkStop: () => void;
   // recovery reconnects an ended SSH session and stops the automatic reconnect; without it neither is offered.
   recovery?: SessionRecovery;
   // hostKeyAnswer answers the question about an unknown host key; without it the terminal is the way to answer.
@@ -119,26 +101,7 @@ export function TerminalStatusBanners({ session, problem, link, onLinkNow, onLin
         <Banner tone="notice" role="alert">{t(terminalProblemKey(session.problem))}</Banner>
       )}
 
-      {!rows.has("link") || link.phase === "live" ? null : (
-        <Banner
-          tone="notice"
-          role="status"
-          actions={link.phase === "stopped" && link.gone ? undefined : (
-            <>
-              <Button small disabled={link.phase === "connecting"} onClick={onLinkNow} className={bannerButton}>
-                {t("terminal.linkNow")}
-              </Button>
-              {link.phase === "stopped" ? null : (
-                <Button small onClick={onLinkStop} className={bannerButton}>
-                  {t("terminal.linkStop")}
-                </Button>
-              )}
-            </>
-          )}
-        >
-          <StreamLinkMessage link={link} />
-        </Banner>
-      )}
+      {!rows.has("link") ? null : <Banner tone="notice" role="status">{t("terminal.linkGone")}</Banner>}
       {!rows.has("resume-program") || session.resume === undefined ? null : (
         <Banner
           tone="notice"

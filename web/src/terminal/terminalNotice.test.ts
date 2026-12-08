@@ -32,12 +32,11 @@ describe("terminalNoticeFor", () => {
     expect(reported?.key).toBe(listed?.key);
   });
 
-  it("keeps one card through every attempt of an automatic reconnect", () => {
-    const attempt = (number: number): TerminalSession => ({
-      ...session, state: "reconnecting", reconnect: { attempt: number, limit: 5, retryAt: "2026-11-02T09:31:00Z", problem: "reconnect_failed" },
-    });
-    expect(terminalNoticeFor(attempt(1), live)).toEqual(terminalNoticeFor(attempt(2), live));
-    expect(terminalNoticeFor(attempt(1), live)?.kind).toBe("reconnecting");
+  it("has no card while an automatic reconnect covers the terminal", () => {
+    const reconnecting: TerminalSession = {
+      ...session, state: "reconnecting", reconnect: { attempt: 1, limit: 5, retryAt: "2026-11-02T09:31:00Z", problem: "reconnect_failed" },
+    };
+    expect(terminalNoticeFor(reconnecting, live)).toBeNull();
   });
 
   it("asks about an unknown host key while connecting, once per key", () => {
@@ -59,14 +58,14 @@ describe("terminalNoticeFor", () => {
   it("asks about a typed password in a session that works, after what stops it working", () => {
     const asking: TerminalSession = { ...session, passwordSaveQuestion: true };
     expect(terminalNoticeFor(asking, live)?.kind).toBe("password-save");
-    expect(terminalNoticeFor(asking, { phase: "stopped", gone: false })?.kind).toBe("link-stopped");
-    expect(terminalNoticeFor({ ...asking, state: "reconnecting" }, live)?.kind).toBe("reconnecting");
+    expect(terminalNoticeFor(asking, { phase: "stopped", gone: false })).toBeNull();
+    expect(terminalNoticeFor({ ...asking, state: "reconnecting" }, live)).toBeNull();
     expect(terminalNoticeFor(asking, live, true)?.kind).toBe("password-save");
   });
 
-  it("shows a card for the link to the engine only once it stopped retrying, and not for a session that is gone", () => {
+  it("has no card for the link to the engine, whose pill or strip says it", () => {
     expect(terminalNoticeFor(session, { phase: "waiting", attempt: 2, seconds: 3 })).toBeNull();
-    expect(terminalNoticeFor(session, { phase: "stopped", gone: false })?.kind).toBe("link-stopped");
+    expect(terminalNoticeFor(session, { phase: "stopped", gone: false })).toBeNull();
     expect(terminalNoticeFor(session, { phase: "stopped", gone: true })).toBeNull();
   });
 });

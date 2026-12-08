@@ -59,6 +59,8 @@ import { useTerminalSearch } from "./useTerminalSearch";
 import { TerminalSearchBar } from "./TerminalSearchBar";
 import { TerminalStatusBanners } from "./TerminalStatusBanners";
 import { TerminalNoticeCard } from "./TerminalNoticeCard";
+import { TerminalOfflinePill } from "./TerminalOfflinePill";
+import { useOfflineCover } from "./useOfflineCover";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
 import { savedConnectionOf } from "./terminalPresentation";
@@ -655,13 +657,23 @@ export function TerminalView({
     if (!touchTerminal) terminal.current?.focus();
   }
 
+  const offline = useOfflineCover(session, link);
+  const offlinePill = (placement: "top" | "bottom") => (
+    <TerminalOfflinePill
+      state={offline}
+      session={session}
+      placement={placement}
+      recovery={recovery}
+      onLinkNow={() => assembled.current?.link.connect()}
+      onLinkStop={() => assembled.current?.link.stopRetrying()}
+    />
+  );
+
   const statusBanners = (
     <TerminalStatusBanners
       session={session}
       problem={problem}
       link={link}
-      onLinkNow={() => assembled.current?.link.connect()}
-      onLinkStop={() => assembled.current?.link.stopRetrying()}
       recovery={recovery}
       hostKeyAnswer={hostKeyAnswer}
       onResumeProgram={resumeProgram}
@@ -770,6 +782,7 @@ export function TerminalView({
         <div
           ref={host}
           data-terminal-host=""
+          {...(offline.cover === null ? {} : { "data-offline": "" })}
           {...keyboardOwnerProps}
           {...(palette === undefined || palette === "" ? {} : { "data-term-palette": palette })}
           {...(font === undefined || font === "" ? {} : { "data-term-font": font })}
@@ -786,7 +799,7 @@ export function TerminalView({
             ...(statusLineHeight === null ? {} : { bottom: `${statusLineHeight}px` }),
           }}
           // 画面に置いた2本の指は、ページではなく、ターミナルの文字をつまむ（attachFontZoom）。
-          className="absolute inset-0 bg-term-bg [touch-action:pan-x_pan-y]"
+          className="sshc-terminal-dimmable absolute inset-0 bg-term-bg [touch-action:pan-x_pan-y]"
         />
         <div
           ref={statusLineHost}
@@ -813,7 +826,6 @@ export function TerminalView({
               key={notices.card.key}
               notice={notices.card}
               session={session}
-              title={displayTitle}
               recovery={recovery}
               hostKeyAnswer={hostKeyAnswer}
               notificationPermission={notices.notificationPermission}
@@ -827,7 +839,6 @@ export function TerminalView({
                   if (!live.current.touch) terminal.current?.focus();
                 },
               }}
-              onLinkNow={() => assembled.current?.link.connect()}
               onCloseSession={onCloseSession}
               onAnswerPasswordSave={onAnswerPasswordSave}
               onDismiss={notices.dismissCard}
@@ -835,6 +846,8 @@ export function TerminalView({
             />
           </div>
         )}
+        {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
+        {phoneConversation ? null : offlinePill(noticeInConversation ? "top" : "bottom")}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)} />
         <Presence>
           {terminalNotice === "" || noticeInConversation ? null : (
@@ -929,7 +942,12 @@ export function TerminalView({
         onSubmit={composer.submit}
       />}
       </div>
-      {phoneConversation && conversation.conversation !== null ? <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div> : null}
+      {phoneConversation && conversation.conversation !== null ? (
+        <div className="absolute inset-0 z-30">
+          {conversationPanel(conversation.conversation)}
+          {offlinePill("top")}
+        </div>
+      ) : null}
       </div>
     </section>
   );

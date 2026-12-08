@@ -68,20 +68,21 @@ test("stops the automatic reconnect loop from the pane", async ({ page, installa
   await openSection(page, "Terminal");
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
-  await expect(screen.getByText(/^reconnecting 3\/5 · /)).toBeVisible();
+  // 切れているあいだは、薄くしたターミナルの上の知らせ1つが、理由と操作を言う。
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Reconnecting");
+  await expect(pill).toContainText("3/5");
+  await expect(screen.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/reconnect-stop-banner.png`, fullPage: true });
   }
-  // The card over the terminal says it larger and offers the same action as the strip above.
-  const reconnectingCard = screen.getByRole("region", { name: "The connection to gateway was lost" });
-  await expect(reconnectingCard).toContainText("Reconnecting (3/5)");
-  await reconnectingCard.getByRole("button", { name: "Stop reconnecting" }).click();
+  await pill.getByRole("button", { name: "Stop", exact: true }).click();
 
   await expect.poll(() => stopRequests).toBe(1);
   const stoppedCard = screen.getByRole("region", { name: "The SSH connection was lost and automatic reconnecting was stopped." });
   await expect(stoppedCard.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Stop reconnecting" })).toHaveCount(0);
+  await expect(pill).toHaveCount(0);
   // Hidden to read the log under it, the card leaves the strip above to act from.
   await stoppedCard.getByRole("button", { name: "Hide this notice" }).click();
   await expect(stoppedCard).toBeHidden();
@@ -110,6 +111,5 @@ test("does not start the automatic reconnect loop when the first connection fail
   // offered a manual reconnect.
   await expect(screen.getByRole("button", { name: "Reconnect", exact: true }).first()).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByText(/^The connection was refused\./).first()).toBeVisible();
-  await expect(screen.getByText(/^reconnecting \d/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Stop reconnecting" })).toHaveCount(0);
+  await expect(screen.locator("[data-offline-pill]")).toHaveCount(0);
 });

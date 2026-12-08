@@ -11,8 +11,6 @@ const quiet = { problem: "", link: live, reconnectFailed: false, answersHostKey:
 describe("rowsSaidByCard", () => {
   it("names the row of each card that says the same", () => {
     expect(rowsSaidByCard("host-key")).toEqual(["host-key"]);
-    expect(rowsSaidByCard("reconnecting")).toEqual(["reconnecting"]);
-    expect(rowsSaidByCard("link-stopped")).toEqual(["link"]);
     expect(rowsSaidByCard("resume-program")).toEqual(["resume-program"]);
   });
 
@@ -58,9 +56,26 @@ describe("statusBannerRows", () => {
     const reconnecting: TerminalSession = { ...session, state: "reconnecting" };
     const rows = (shown: TerminalSession, link: typeof quiet.link | { phase: "stopped"; gone: boolean } = live) =>
       noticeSeverity(statusBannerRows({ ...quiet, session: shown, link }), { session: shown, link });
-    expect(rows(reconnecting)).toBe("notice");
-    expect(rows(session, { phase: "stopped", gone: false })).toBe("danger");
+    expect(rows({ ...reconnecting, awaitingPrompt: true })).toBe("notice");
+    expect(rows(session, { phase: "stopped", gone: true })).toBe("danger");
     expect(rows({ ...session, state: "exited", exited: { code: 0, signal: "", at: "2026-11-02T09:30:00Z" } })).toBe("notice");
     expect(rows({ ...session, state: "exited", exited: { code: 3, signal: "", at: "2026-11-02T09:30:00Z" } })).toBe("danger");
+  });
+
+  it("leaves to the pill what a covered terminal waits for", () => {
+    const reconnecting: TerminalSession = { ...session, state: "reconnecting" };
+    expect(statusBannerRows({ ...quiet, session: reconnecting })).toEqual([]);
+    expect(statusBannerRows({ ...quiet, session, link: { phase: "waiting", attempt: 2, seconds: 3 } })).toEqual([]);
+    expect(statusBannerRows({ ...quiet, session, link: { phase: "stopped", gone: false } })).toEqual([]);
+  });
+
+  it("says nothing while the view attaches for the first time", () => {
+    expect(statusBannerRows({ ...quiet, session, link: { phase: "connecting", attempt: 1 } })).toEqual([]);
+  });
+
+  it("says a reconnect that waits for a typed answer, and a session the engine no longer has", () => {
+    const awaiting: TerminalSession = { ...session, state: "reconnecting", awaitingPrompt: true };
+    expect(statusBannerRows({ ...quiet, session: awaiting })).toEqual(["reconnecting"]);
+    expect(statusBannerRows({ ...quiet, session, link: { phase: "stopped", gone: true } })).toEqual(["link"]);
   });
 });

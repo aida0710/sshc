@@ -39,7 +39,7 @@ function renderCard(
   const notice = terminalNoticeFor(shown, { phase: "live" }, asksNotificationPermission);
   if (notice === null) throw new Error("no card for this session");
   const notificationPermission = { due: asksNotificationPermission, finish: vi.fn() };
-  const view = render(<TerminalNoticeCard notice={notice} session={shown} title="web-01" recovery={actions} hostKeyAnswer={answers} notificationPermission={notificationPermission} focus={focus} onLinkNow={vi.fn()} onCloseSession={onCloseSession} onAnswerPasswordSave={onAnswerPasswordSave} onDismiss={onDismiss} onResumeProgram={onResumeProgram} />);
+  const view = render(<TerminalNoticeCard notice={notice} session={shown} recovery={actions} hostKeyAnswer={answers} notificationPermission={notificationPermission} focus={focus} onCloseSession={onCloseSession} onAnswerPasswordSave={onAnswerPasswordSave} onDismiss={onDismiss} onResumeProgram={onResumeProgram} />);
   return { onCloseSession, onDismiss, answers, focus, notificationPermission, view, onResumeProgram };
 }
 
@@ -114,26 +114,6 @@ describe("TerminalNoticeCard", () => {
     });
   });
 
-  it("says the reconnect waits for a password or code typed in the terminal", () => {
-    renderCard({
-      ...session, state: "reconnecting", awaitingPrompt: true,
-      reconnect: { attempt: 4, limit: 5, retryAt: "", problem: "" },
-    }, recovery());
-    const card = screen.getByRole("region", { name: "The connection to web-01 was lost" });
-    expect(card).toHaveTextContent("Waiting for you to type a password or code in the terminal.");
-  });
-
-  it("says it waits for the network without counting down an attempt", () => {
-    renderCard({
-      ...session, state: "reconnecting",
-      reconnect: { attempt: 1, limit: 5, retryAt: "2026-11-02T09:30:00Z", problem: "", waitingForNetwork: true },
-    }, recovery());
-    const card = screen.getByRole("region", { name: "The connection to web-01 was lost" });
-    expect(card).toHaveTextContent("Waiting for the network");
-    expect(card).toHaveTextContent("Reconnects as soon as the network is back.");
-    expect(card).not.toHaveTextContent("1/5");
-  });
-
   it("offers to start the previous shell's program again with the command the engine gave", async () => {
     const onResumeProgram = vi.fn();
     renderCard({ ...session, resume: { program: "Claude Code", command: "claude --continue" } }, recovery(), { onResumeProgram });
@@ -169,21 +149,6 @@ describe("TerminalNoticeCard", () => {
     renderCard({ ...shell, kind: "shell", state: "exited", exited: { code: 3, signal: "", at: "2026-11-02T09:30:00Z" } }, recovery());
     expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
-  });
-
-  it("counts down to the next automatic attempt and stops it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(new Date("2026-11-02T09:31:00Z"));
-      const actions = recovery();
-      renderCard({ ...session, state: "reconnecting", reconnect: { attempt: 2, limit: 5, retryAt: "2026-11-02T09:31:08Z", problem: "reconnect_failed" } }, actions);
-      expect(screen.getByText("Reconnecting (2/5)")).toBeVisible();
-      expect(screen.getByRole("region", { name: "The connection to web-01 was lost" })).toHaveTextContent("Trying again in 8 s.");
-      await act(async () => { screen.getByRole("button", { name: "Stop reconnecting" }).click(); });
-      expect(actions.stopReconnecting).toHaveBeenCalledOnce();
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("asks about an unknown host key with its fingerprint, and answers with the fingerprint asked about", async () => {
