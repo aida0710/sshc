@@ -126,6 +126,10 @@ func (s *Session) generatedTitleLocked(name, directory string) shownTitle {
 			directory = HomeRelativeDirectory(directory, localHomeDirectory())
 		}
 	}
+	// 接続先から読んだフォルダは、制御文字や向きを変える文字で、別の名前に見せかけられる。
+	if !isDirectoryText(directory) {
+		directory = ""
+	}
 	text := name
 	if directory != "" {
 		text += " " + directory

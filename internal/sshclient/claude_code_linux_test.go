@@ -144,6 +144,45 @@ func TestSessionReadsClaudeCodeOnTheRemoteWithOneProbeAndOneSFTPChannel(t *testi
 	}
 }
 
+func TestSessionReadsTheProgramInFrontOfTheRemoteShellForItsTitle(t *testing.T) {
+	shell, _ := startTerminalProgram(t)
+	probe := strings.Join([]string{
+		"sshc-foreground-probe", "shells", "1", "shell", strconv.Itoa(shell), strconv.Itoa(shell), "end", "",
+	}, "\x00")
+	shellEnds := make(chan struct{})
+	t.Cleanup(func() { close(shellEnds) })
+	path, contents, public := keyPair(t)
+	server := newTestServer(t, serverOptions{
+		AcceptKeys: []ssh.PublicKey{public},
+		ServeSFTP:  true,
+		OnShell:    func(ssh.Channel) { <-shellEnds },
+		AnswerExec: func(command string) (string, uint32, bool) {
+			return probe, 0, command == "exec sh -s"
+		},
+	})
+	dialer := dialerFor(t, server, sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }})
+	process := openForTest(t, dialer, targetWith(server, path))
+	go func() { _, _ = io.Copy(io.Discard, process) }()
+	<-process.(terminal.Readier).Ready()
+	if err := process.(terminal.Readier).ReadyErr(); err != nil {
+		t.Fatal(err)
+	}
+
+	reporter, ok := process.(terminal.ForegroundReporter)
+	if !ok {
+		t.Fatal("an SSH session does not read the program in front of the remote shell")
+	}
+	var program terminal.ForegroundProgram
+	testwait.Until(t, func() bool {
+		var known bool
+		program, known = reporter.ForegroundProgram()
+		return known
+	})
+	if !program.AtPrompt || program.Name != "sleep" || program.Shell != "sleep" || program.Directory == "" {
+		t.Fatalf("program = %+v", program)
+	}
+}
+
 func TestClosedSessionDoesNotLookForClaudeCode(t *testing.T) {
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}, ServeSFTP: true})

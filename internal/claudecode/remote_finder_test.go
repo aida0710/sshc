@@ -198,6 +198,35 @@ func TestRemoteClaudeCodeIsIdentifiedOnceAndOnlyCheckedOnLaterRequests(t *testin
 	}
 }
 
+func TestShellOfTheConnectionIsIdentifiedOnceForTitlesAndConversations(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	finder := claudecode.NewRemoteFinder(remote)
+	for range 2 {
+		shell, err := finder.InteractiveShell(context.Background())
+		if err != nil || shell != remoteShell {
+			t.Fatalf("InteractiveShell() = %d, %v; want %d", shell, err, remoteShell)
+		}
+	}
+	findConversation(t, finder)
+	if probes := remote.probes.Load(); probes != 1 {
+		t.Fatalf("probes = %d, want the shell identified once", probes)
+	}
+}
+
+func TestHostWhoseShellCannotBeToldIsNotProbedForItAgain(t *testing.T) {
+	remote := newPelican(t)
+	remote.probe = []byte("sshc-foreground-probe\x00no-proc\x00")
+	finder := claudecode.NewRemoteFinder(remote)
+	for range 2 {
+		if _, err := finder.InteractiveShell(context.Background()); err == nil {
+			t.Fatal("InteractiveShell() on a host without /proc succeeded")
+		}
+	}
+	if probes := remote.probes.Load(); probes != 1 {
+		t.Fatalf("probes = %d, want one", probes)
+	}
+}
+
 func TestAnotherProgramInFrontOfTheShellMakesTheFinderIdentifyAgain(t *testing.T) {
 	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
 	finder := claudecode.NewRemoteFinder(remote)
