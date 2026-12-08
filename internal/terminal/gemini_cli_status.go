@@ -1,5 +1,7 @@
 package terminal
 
+import "time"
+
 // Gemini CLI がタイトルで知らせる状態（gemini_cli_title.go）を、OSC 7501 の記録1つとして持つ。あとはその記録が、
 // プログラムが送った記録と同じように働く。セッションの一覧にも、通知にも出る。
 
@@ -24,7 +26,7 @@ func (s *Session) noteGeminiCLITitleLocked(title string) {
 		s.programStatus.apply(programStatusReport{
 			id:     geminiCLITitleRecordID,
 			status: ProgramStatus{State: state, App: geminiCLIApp},
-		})
+		}, time.Now())
 	}
 	s.reportBlockedProgramLocked()
 }

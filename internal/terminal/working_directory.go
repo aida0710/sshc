@@ -2,9 +2,11 @@ package terminal
 
 import (
 	"net/url"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -138,3 +140,28 @@ func onLocalDrive(path string) bool {
 	volume := filepath.VolumeName(path)
 	return len(volume) == 2 && volume[1] == ':'
 }
+
+// HomeRelativeDirectory は、フォルダ directory がホームフォルダ home の下なら、~ で始まる形にする。名前の後ろに
+// 出すフォルダを短くするためで、シェルのプロンプトと同じ書き方にそろえる。/home/aida2 は /home/aida の下ではない。
+func HomeRelativeDirectory(directory, home string) string {
+	home = strings.TrimRight(home, "/")
+	switch {
+	case home == "" || directory == "":
+		return directory
+	case directory == home:
+		return "~"
+	case strings.HasPrefix(directory, home+"/"):
+		return "~" + directory[len(home):]
+	}
+	return directory
+}
+
+// localHomeDirectory は、sshc エンジンを動かしているユーザーのホームフォルダである。ローカルシェルはこのユーザーで
+// 動く。分からなければ ""。
+var localHomeDirectory = sync.OnceValue(func() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.ToSlash(home)
+})

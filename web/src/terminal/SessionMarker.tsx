@@ -63,7 +63,8 @@ export function SessionMarker({ session, unread, programStatus, programProgress 
     return <WorkingRowMark tone="accent" source={programStatus === null ? { "data-program-progress": "indeterminate" } : { "data-program-status": "working" }} />;
   }
   if (!unread && sessionWaitsForConnection(session)) return <WorkingRowMark tone="notice" source={{ "data-connection": "waiting" }} />;
-  return <span aria-hidden="true" className={`${markerCircle} ${sessionMarkerClass(session, unread)}`} />;
+  // 未読になる・既読になるときは、点の色だけを color の長さ（0.15秒）で変える。形と位置は動かさない。
+  return <span aria-hidden="true" className={`${markerCircle} transition-[background-color,box-shadow] ${sessionMarkerClass(session, unread)}`} />;
 }
 
 const workingRowMarkTones = { accent: "bg-accent text-accent", notice: "bg-notice-ink text-notice-ink" } as const;

@@ -203,7 +203,7 @@ export function QuickConnectBrowser({
             // card keeps room for it. A connection in no group shows no name: "no group" would only fill the room.
             end={server.group === "" ? null : (
               <span
-                className={`${connectionCardGroup} transition-opacity duration-150 hover-reveal:group-hover/row:opacity-0 hover-reveal:group-focus-within/row:opacity-0`}
+                className={`${connectionCardGroup} transition-opacity duration-fade hover-reveal:group-hover/row:opacity-0 hover-reveal:group-focus-within/row:opacity-0`}
                 title={server.group}
               >
                 {server.group}

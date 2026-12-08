@@ -17,12 +17,13 @@ Install the signed APK from GitHub Releases. Android 13+ back navigation closes 
 - On a phone held sideways (less than 480px tall), the bottom navigation becomes a vertical rail at the left edge, so the screen's height goes to the page. SFTP leaves out the Transfer Manager row while nothing is being transferred.
 - On a tablet held upright (600px wide or more), the drawer stays open at the left and the bottom navigation is centred under the page, so you can see your sessions while moving between them.
 - Terminal scrolling continues with deceleration after a swipe. Touching again stops it; selection and leaving the screen also stop momentum. The system's reduced-motion preference is respected.
-- Esc, Tab, Ctrl, and arrows occupy one row of extra keys. Open “…” for Alt and symbols. Double-tap Ctrl or Alt to lock it. The keys remain available in landscape and preserve terminal input focus.
+- Esc, Tab, Ctrl, and arrows occupy one row of extra keys. Open “…” for Alt and symbols. Double-tap Ctrl, Alt, or Shift to lock it; a locked key is underlined. An arrow joystick that sends arrows as you push it can take the place of the four arrows. The keys remain available in landscape and preserve terminal input focus.
 - Tapping the terminal:
   - A URL or path opens a menu for opening it in the browser, copying it, and other actions. OSC 8 hyperlinks printed by programs cannot be opened by tapping.
   - Anywhere else moves the focus to the text box under the terminal and opens the keyboard.
 - The key bar (arrange it under **Menu → Key bar**):
-  - After Ctrl or Alt, the next key goes straight to the terminal.
+  - After Ctrl, Alt, or Shift, the next key goes straight to the terminal.
+  - Arrow joystick: hold and push to keep sending the arrow you push toward. A quick flick sends it once.
   - The key at the left (the keyboard icon) hides the text box and types straight into the terminal, so Backspace and moving the cursor work in the line being typed. Press it again to go back to the text box.
 - Dialogs and action sheets stay within the visible area above the keyboard. Long content scrolls inside them. Android Back dismisses the topmost menu before its parent dialog.
 

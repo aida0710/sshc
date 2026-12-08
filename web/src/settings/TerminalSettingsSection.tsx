@@ -1,5 +1,5 @@
 import { SettingsLoadState } from "./SettingsLoadState";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
@@ -9,8 +9,11 @@ import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
+import { LocalhostLinksField } from "./LocalhostLinksField";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
+import { settingsItemOf } from "./settingsItems";
+import { useSettingsItemRequested } from "./settingSpotlight";
 import type { TypedNumber } from "./terminalSettingsDraft";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
@@ -46,6 +49,13 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   const t = useTranslate();
   const compact = useMediaQuery(mobileViewportQuery);
   const [tab, setTab] = useState<TerminalSettingsTab>("look");
+  // 検索の結果や URL で開いた項目がほかのタブにあれば、そのタブを開く。開いたタブの行が、自分のところへ画面を動かす。
+  const requested = useSettingsItemRequested();
+  useEffect(() => {
+    const group = requested === null ? undefined : settingsItemOf(requested.id)?.group;
+    const requestedTab = tabs.find((candidate) => tabLabels[candidate] === group);
+    if (requestedTab !== undefined) setTab(requestedTab);
+  }, [requested]);
   const { ready, draft, unusable, problemOf, groupProps } = useTerminalSettingsDraft(presetId);
   // On a computer the field may be on another tab.
   const hidden = compact ? undefined : unusable.find((number) => tabOfNumber(number.field) !== tab);
@@ -81,6 +91,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
     <>
       <TerminalSwitches {...groupProps} />
       <div className="border-t border-line pt-1.5"><TouchModeField presetId={presetId} /></div>
+      <div className="border-t border-line pt-1.5"><LocalhostLinksField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><TerminalLimitFields {...groupProps} limits="screen" /></div>
     </>
   );

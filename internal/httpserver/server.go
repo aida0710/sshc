@@ -127,6 +127,9 @@ type Options struct {
 	// TerminalRestore は、前のエンジンが止まったときに開いていたセッションを持つ。
 	// nil なら開き直しの受け口を登録しない。
 	TerminalRestore *terminalrestore.Service
+	// TerminalRestartPrograms は、開き直すときに、前のシェルで走っていたプログラムを同じ会話で起動し直すかを
+	// 選ばせるかを返す。nil なら選ばせない。
+	TerminalRestartPrograms func() bool
 	// ConnectionOpened は、SSHセッションとstream ticketの両方を作れたあとに呼ぶ。
 	ConnectionOpened func(alias string)
 	// TerminalStartDirectory は、ローカルシェルが始まる場所を返す。空なら
@@ -626,6 +629,7 @@ func newTerminalHandlers(options Options, actions ActionHandlers, host string) T
 		Connected:           options.ConnectionOpened,
 		Workspaces:          options.TerminalWorkspaces,
 		RestoreOffers:       options.TerminalRestore,
+		RestartPrograms:     options.TerminalRestartPrograms,
 		Startup: func(alias string) terminalopen.StartupSnippet {
 			return prepareStartupSnippet(options.Snippets, options.Logger, alias)
 		},

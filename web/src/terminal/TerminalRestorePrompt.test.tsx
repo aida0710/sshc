@@ -4,6 +4,9 @@ import type { TerminalRestoreApi } from "../api/terminalRestore";
 import { LanguageProvider } from "../i18n/context";
 import { TerminalRestorePrompt } from "./TerminalRestorePrompt";
 
+// withClaudeCode は、前のシェルで Claude Code が会話を続けていたセッションである。
+const withClaudeCode = { kind: "ssh", alias: "dunlin", workspaceId: "default", workingDirectory: "~/src", program: "Claude Code" } as const;
+
 function restoreApi(overrides: Partial<TerminalRestoreApi> = {}): TerminalRestoreApi {
   return {
     offer: vi.fn().mockResolvedValue({
@@ -43,8 +46,32 @@ describe("TerminalRestorePrompt", () => {
     const onRestored = renderPrompt(api);
     fireEvent.click(await screen.findByRole("button", { name: "Reopen" }));
     await waitFor(() => expect(onRestored).toHaveBeenCalled());
-    expect(api.restore).toHaveBeenCalledTimes(1);
+    expect(api.restore).toHaveBeenCalledWith({ startPrograms: false });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no choice about programs when no session ran one it can resume", async () => {
+    renderPrompt(restoreApi());
+    await screen.findByRole("dialog");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("marks the sessions that ran Claude Code and resumes it by default", async () => {
+    const api = restoreApi({ offer: vi.fn().mockResolvedValue({ sessions: [withClaudeCode, { kind: "ssh", alias: "pelican", workspaceId: "default" }] }) });
+    renderPrompt(api);
+    const choice = await screen.findByRole("checkbox", { name: "Also resume Claude Code in its conversation" });
+    expect(choice).toHaveProperty("checked", true);
+    expect(screen.getAllByText("Claude Code")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith({ startPrograms: true }));
+  });
+
+  it("reopens without resuming Claude Code once the choice is cleared", async () => {
+    const api = restoreApi({ offer: vi.fn().mockResolvedValue({ sessions: [withClaudeCode] }) });
+    renderPrompt(api);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Also resume Claude Code in its conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith({ startPrograms: false }));
   });
 
   it("declining ends the offer without reopening anything", async () => {

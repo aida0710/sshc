@@ -1,9 +1,24 @@
 import type { TerminalSession } from "../api/terminalSessions";
 import { isDirectDestination } from "../connections/directDestination";
 import type { Translate } from "../i18n/context";
+import { programLabel } from "./programLooks";
 
+// TerminalTitleParts は、セッションの名前を、濃く出す部分と淡く出すフォルダに分けたものである。sshc エンジンが
+// 前面のプログラムとフォルダから作った名前（titleSource が program）だけが、フォルダを持つ。
+export type TerminalTitleParts = { name: string; directory: string };
+
+export function terminalTitleParts(session: TerminalSession): TerminalTitleParts {
+  const presentation = session.presentation;
+  if (presentation?.titleSource === "program" && presentation.program !== undefined) {
+    return { name: programLabel(presentation.program), directory: presentation.directory ?? "" };
+  }
+  return { name: presentation?.displayTitle ?? session.title, directory: "" };
+}
+
+// terminalDisplayTitle は、セッションの名前を1つの文にする。読み上げ、ブラウザのタブ、検索、知らせに使う。
 export function terminalDisplayTitle(session: TerminalSession): string {
-  return session.presentation?.displayTitle ?? session.title;
+  const { name, directory } = terminalTitleParts(session);
+  return directory === "" ? name : `${name} ${directory}`;
 }
 
 // Where the session talks to: the alias for ssh, the machine itself for a

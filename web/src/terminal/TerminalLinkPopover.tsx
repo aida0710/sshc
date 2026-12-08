@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslate } from "../i18n/context";
 import { clipboard } from "../ui/clipboard";
 import { isSafeHttpURL, urlHost, type TerminalLinkMatch } from "./links";
+import type { LinkOpenChoice, LinkOpening } from "./localhostLinks";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import { useToast } from "../ui/useToast";
 
@@ -23,11 +24,20 @@ export function openTerminalURL(target: string): boolean {
 // TerminalLinkPopover is the menu a clicked URL opens: it shows where the link goes before the browser
 // opens it. A file path opens its preview instead, and comes here only when this session's files cannot
 // be read, to be copied.
+//
+// opening は、別のマシンの localhost のリンク（localhostLinks.ts）の開き方である。forward なら［転送して開く］、ask なら
+// ［転送して開く］と［そのまま開く］を出し、選んだ方法を onOpen に渡す。onOpen が無ければ、そのまま開く。
 export function TerminalLinkPopover({
   selection,
+  opening = "direct",
+  onOpen = (choice) => {
+    if (choice === "direct") openTerminalURL(selection.link.target);
+  },
   onClose,
 }: {
   selection: TerminalLinkSelection;
+  opening?: LinkOpening;
+  onOpen?: (choice: LinkOpenChoice) => void;
   onClose: () => void;
 }) {
   const t = useTranslate();
@@ -54,15 +64,23 @@ export function TerminalLinkPopover({
       .finally(onClose);
   }
 
-  function openURL() {
+  function openURL(choice: LinkOpenChoice) {
     if (selection.link.kind !== "url") return;
-    openTerminalURL(selection.link.target);
+    onOpen(choice);
     onClose();
   }
 
   const host = selection.link.kind === "url" ? urlHost(selection.link.target) : null;
+  const openActions: Record<LinkOpening, { label: string; run: () => void }[]> = {
+    direct: [{ label: t("terminal.linkOpenBrowser"), run: () => openURL("direct") }],
+    forward: [{ label: t("terminal.linkOpenForwarded"), run: () => openURL("forwarded") }],
+    ask: [
+      { label: t("terminal.linkOpenForwarded"), run: () => openURL("forwarded") },
+      { label: t("terminal.linkOpenDirect"), run: () => openURL("direct") },
+    ],
+  };
   const actions: { label: string; run: () => void }[] = [
-    ...(selection.link.kind === "url" ? [{ label: t("terminal.linkOpenBrowser"), run: openURL }] : []),
+    ...(selection.link.kind === "url" ? openActions[opening] : []),
     { label: t("terminal.linkCopy"), run: copy },
   ];
 

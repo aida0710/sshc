@@ -3,6 +3,7 @@ import { usePresetLibrarySync } from "./settings/presetLibrary";
 import { useScreenPreset, useScreenPresetSettled } from "./settings/screenPreset";
 import { useSettingsSync } from "./settings/settingsStore";
 import { useTerminalSettings } from "./settings/terminalSettings";
+import { useSettingsItemRequest } from "./settings/useSettingsItemRequest";
 import { opensInThisPage } from "./ui/linkClick";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { runsInAndroidApp } from "./android/native";
@@ -52,9 +53,16 @@ import { useBlockedProgramNotifications } from "./terminal/useBlockedProgramNoti
 import { useUnseenBlockedProgramNotifications } from "./terminal/useUnseenBlockedProgramNotifications";
 import { useTerminalNotifications } from "./terminal/useTerminalNotifications";
 import { notificationsComeFromAndroid } from "./ui/browserNotifications";
-import { useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
+import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
+import { useSessionListGrouping } from "./terminal/sessionListGrouping";
+import { useActivityNeedsAttention, useActivitySources, useSelectedRunTargetActivity } from "./terminal/useSessionActivity";
+import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
+import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
+import { useSessionHistory } from "./terminal/useSessionHistory";
 import { useAppSession } from "./session/useAppSession";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
+import { ClosedSessionToast } from "./terminal/ClosedSessionToast";
+import { SessionClosingContext } from "./terminal/sessionClosingContext";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
 import { useAppViewport } from "./ui/useAppViewport";
 import { useFieldLetGoOnLeaving } from "./ui/useFieldLetGoOnLeaving";
@@ -132,7 +140,11 @@ export function App({
   // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
   // for the terminal.
   const mayChangeEngine = useCallback(() => mayLeaveFor("Terminal"), [mayLeaveFor]);
-  const runTargets = useRunTargets({ translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine });
+  // 状態ごとの並びは、ほかのリモートセッションのセッションも出すので、出しているあいだはそれを短い間隔で読む。
+  const sessionListGrouping = useSessionListGrouping();
+  const runTargets = useRunTargets({
+    translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine, otherSessionsShown: sessionListGrouping === "status",
+  });
   // 設定はエンジンが使えるようになってから読む。画面は、選んでいるリモートセッションのエンジンの設定（キー設定の
   // プリセットも）で描く。アプリの枠は設定を待つ（settingsLoaded）ので、既定の幅や表示で先に開かない。
   usePresetLibrarySync(state === "ready");
@@ -236,6 +248,7 @@ export function App({
   });
   const {
     splitView,
+    closedSessionUndo,
     activeSessionId,
     terminalScreenMounted,
     showSession,
@@ -364,11 +377,33 @@ export function App({
     (id: string) => navigateLocation(`${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`),
     [navigateLocation],
   );
+  // 設定の項目を開く求め。コマンドパレットの結果と、項目を指す URL（/settings/terminal?setting=font-size）から作る。
+  const settingsItems = useSettingsItemRequest({ location, navigateLocation });
   const chooseRunTargetHere = useCallback(
     (alias: string | null) => chooseRunTarget({ targets: runTargets, link: runTargetLink, showTerminal: showTerminalArea }, alias),
     [runTargets, runTargetLink, showTerminalArea],
   );
 
+  // 状態ごとの並びの行と、セッションの履歴の戻る・進むで、ほかのリモートセッションのセッションを開くときは、
+  // そのエンジンを選んでから開く。接続の経過は、ターミナルの領域に出る。
+  const selectRunTargetForSession = useCallback((alias: string | null) => {
+    if (!runTargets.select(alias)) return false;
+    if (alias !== null) showTerminalArea();
+    return true;
+  }, [runTargets, showTerminalArea]);
+  const sessionJump = useShowSessionOnRunTarget({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
+    sessionsRefused: terminalSessions.remoteRefusal !== null, showSession, selectRunTarget: selectRunTargetForSession,
+  });
+  const isClosedSession = useClosedSessionCheck({
+    engines: runTargets.listed ? runTargets.engines : null, runTarget: runTargets.selected, sessions: terminalSessions.sessions,
+    listed: terminalSessions.loaded && terminalSessions.remoteRefusal === null, others: runTargets.others,
+  });
+  const sessionHistory = useSessionHistory({
+    current: { runTarget: runTargets.selected, sessionId: activeSessionId },
+    recording: terminalFace && terminalSessions.loaded,
+    jumping: sessionJump.jumping !== null, isGone: isClosedSession, show: sessionJump.show,
+  });
   const appActionContext: AppActionContext = {
     terminalFace,
     orderedSessions: terminalSessions.sessions,
@@ -383,6 +418,8 @@ export function App({
     runTargets: runTargetList,
     selectedRunTarget: runTargets.selected,
     chooseRunTarget: chooseRunTargetHere,
+    sessionHistory,
+    ...(closedSessionUndo.canUndo ? { undoCloseSession: () => void closedSessionUndo.undoClose() } : {}),
   };
   useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
 
@@ -406,7 +443,16 @@ export function App({
     t,
     onOpenSession: showSession,
   });
-  const seenProgramStatus = useSeenProgramStatus(terminalSessions.sessions, terminalFace ? activeSessionId : null);
+  const seenByRunTarget = useSeenProgramStatus({
+    sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded, activeSessionId: terminalFace ? activeSessionId : null, runTarget: runTargets.selected,
+  });
+  const seenProgramStatus = seenOn(seenByRunTarget, runTargets.selected);
+  const activitySources = useActivitySources({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, workspaces: terminalWorkspaces.workspaces,
+    unread: unreadSessions, seenByRunTarget, others: runTargets.others,
+  });
+  const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
+  const overviewEntries = useSelectedRunTargetActivity(activitySources);
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });
 
 
@@ -425,6 +471,7 @@ export function App({
     onOSC52Change: changeOSC52,
     navigate,
     addConnection,
+    openSettingsItem: settingsItems.openSettingsItem,
     openLocalShell: () => void openLocalShell(),
     onLocked: session.lock,
     onStillUnlocked: session.openVault,
@@ -448,7 +495,7 @@ export function App({
   // (or whatever had it) afterwards, but not to a text field on a phone, where it would raise the keyboard.
   const heldForRecheck = state === "ready" && vaultRecheck !== "idle";
   const rechecked = useRef<HTMLDivElement>(null);
-  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout });
+  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout, reopenKeyboard: screenPreset.interface?.reopenKeyboardOnReturn === true });
 
   if (state === "locked") {
     // ここでロックを解除するのは、リモートセッションを選んでいても、クライアントの Vault である。
@@ -540,9 +587,14 @@ export function App({
           {navigationHidden ? (
             // The column the hidden navigation leaves (hiddenNavigationWidth): only the button that shows it again.
             <div className="flex justify-center pt-3">
-              <IconButton label={t("shell.navigationShow")} size="panel"
-                onClick={toggleNavigation}>
+              <IconButton label={sessionsNeedAttention ? t("shell.navigationShowAttention") : t("shell.navigationShow")} size="panel"
+                className="relative" onClick={toggleNavigation}>
                 <Icon name="navigationShow" className="size-4" />
+                {/* 待っているか失敗したセッションがあれば、隠したサイドバーを開くボタンに点を出す（PC だけ）。 */}
+                {sessionsNeedAttention ? (
+                  <span aria-hidden="true" data-navigation-attention
+                    className="sshc-attention-dot absolute right-1 top-1 size-1.5 rounded-full bg-notice-ink shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-notice-ink)_22%,transparent)]" />
+                ) : null}
               </IconButton>
             </div>
           ) : null}
@@ -599,6 +651,9 @@ export function App({
             directDestination={directDestination}
             onOpenCommandPalette={openPaletteFromNavigation}
             sessionShortcut={sessionShortcut}
+            activitySources={activitySources}
+            onShowSessionOnRunTarget={sessionJump.show}
+            revealSession={sessionHistory.arrival}
           />
 
           <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
@@ -631,6 +686,8 @@ export function App({
                       onOpenNavigation={navigationPinned ? undefined : () => setNavigationOpen(true)}
                       onOpenVault={openVault}
                       onOpenThisMachineUpdate={openThisMachineUpdate}
+                      overviewEntries={overviewEntries}
+                      onShowSession={showSession}
                     />
                   </div>
                 ) : null}
@@ -650,6 +707,7 @@ export function App({
                         onOpenFile: handoffs.openFile,
                         onNavigationBlockerChange: keptSections.setNavigationBlocker,
                         onOpenSearch: openPalette,
+                        settingsItemRequest: settingsItems.request,
                       },
                       handoff: {
                         connectionKey: handoffs.connectionKey,
@@ -750,6 +808,9 @@ export function App({
           />
         ) : null}
       </div>
+      {state === "ready" ? (
+        <ClosedSessionToast closed={closedSessionUndo.toast} onUndo={(id) => void closedSessionUndo.undoClose(id)} onDismiss={closedSessionUndo.dismissToast} />
+      ) : null}
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}
     </div>
@@ -757,7 +818,9 @@ export function App({
   );
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>
-      <SessionEngineContext.Provider value={runTargets.selected}>{app}</SessionEngineContext.Provider>
+      <SessionEngineContext.Provider value={runTargets.selected}>
+        <SessionClosingContext.Provider value={closedSessionUndo.closing}>{app}</SessionClosingContext.Provider>
+      </SessionEngineContext.Provider>
     </SessionAddressesContext.Provider>
   );
 }

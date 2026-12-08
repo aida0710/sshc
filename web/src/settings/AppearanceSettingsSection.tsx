@@ -9,8 +9,8 @@ import { defaultTheme, isFirstDarkTheme, isTheme, themeAttributes, themeLabel, t
 import { ColorCodeInput } from "./ColorCodeInput";
 import { RemoteSessionColorField } from "./RemoteSessionColorField";
 import { SettingsSection } from "./SettingsSection";
+import { SettingRow } from "./SettingRow";
 import { SFTPThumbnailsField } from "./SFTPThumbnailsField";
-import { FieldRow } from "../ui/FieldRow";
 import { RemoteSessionIndicatorField } from "./RemoteSessionIndicatorField";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { useScreenPreset } from "./screenPreset";
@@ -67,7 +67,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
 
   return (
     <SettingsSection id="settings-appearance" label={t("appearance.heading")} icon="appearance" showHeading={showHeading}>
-      <FieldRow label={t("appearance.theme")} interactiveChildren>
+      <SettingRow setting="theme" label={t("appearance.theme")} interactiveChildren>
         <div className="grid max-w-[720px] grid-cols-2 gap-3.5 md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]" role="radiogroup" aria-label={t("appearance.theme")}>
           {themes.map((option) => (
             <label key={option} className={`flex min-w-0 cursor-pointer flex-col gap-2 text-ui ${isFirstDarkTheme(option) ? "col-start-1" : ""}`}>
@@ -88,8 +88,8 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
             </label>
           ))}
         </div>
-      </FieldRow>
-      <FieldRow label={t("appearance.accent")} hint={t("appearance.accentHint")} interactiveChildren>
+      </SettingRow>
+      <SettingRow setting="accent" label={t("appearance.accent")} hint={t("appearance.accentHint")} interactiveChildren>
         <div>
           <div className="flex flex-wrap gap-[18px]" role="radiogroup" aria-label={t("appearance.accent")}>
             {accentOptions.map((option) => (
@@ -125,7 +125,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
             />
           ) : null}
         </div>
-      </FieldRow>
+      </SettingRow>
       <RemoteSessionColorField presetId={presetId} />
       <RemoteSessionIndicatorField presetId={presetId} />
       <SFTPThumbnailsField presetId={presetId} />

@@ -35,6 +35,9 @@ type InterfaceSettings struct {
 	KeepScreenAwake bool `json:"keepScreenAwake,omitempty"`
 	// HideTouchLinkUnderlines は、タッチのターミナルでリンクにいつも引く下線を引かない。既定（false）は引く。
 	HideTouchLinkUnderlines bool `json:"hideTouchLinkUnderlines,omitempty"`
+	// LocalhostLinkForwarding は、別のマシンのターミナルに出た localhost のリンクを押したときの開き方である。
+	// ask は開き方を選ばせ、off はそのまま開く。空は、ポートを転送してから開く。
+	LocalhostLinkForwarding string `json:"localhostLinkForwarding,omitempty"`
 	// HideSFTPThumbnails は、SFTP の一覧に画像のサムネイルを出さない。既定（false）は出す。作るときは画像を接続先から
 	// 読むので、モバイル回線で使うプリセットでは切れるようにしている。
 	HideSFTPThumbnails bool `json:"hideSFTPThumbnails,omitempty"`
@@ -42,6 +45,20 @@ type InterfaceSettings struct {
 	ShortcutPreset string `json:"shortcutPreset,omitempty"`
 	// KeyBarPreset は、スマホで使うキーバーのプリセットの ID である。空は既定の並び。
 	KeyBarPreset string `json:"keyBarPreset,omitempty"`
+	// JoystickRepeatDelayMilliseconds は、キーバーのジョイスティックを倒し続けたとき、繰り返し始めるまでの
+	// 待ちである。0 は画面の既定の値。
+	JoystickRepeatDelayMilliseconds int `json:"joystickRepeatDelayMilliseconds,omitempty"`
+	// JoystickVerticalRepeatsPerSecond と JoystickHorizontalRepeatsPerSecond は、上下と左右に倒し続けたとき、
+	// 1秒に送る矢印の数である。一覧を1つずつ動かす上下と、行の中でカーソルを運ぶ左右では、ほしい速さが違う。
+	// 0 は画面の既定の値。
+	JoystickVerticalRepeatsPerSecond   int `json:"joystickVerticalRepeatsPerSecond,omitempty"`
+	JoystickHorizontalRepeatsPerSecond int `json:"joystickHorizontalRepeatsPerSecond,omitempty"`
+	// ReopenKeyboardOnReturn は、スマホでアプリに戻ったとき、離れたときに開いていたキーボードを開き直す。
+	// 既定（false）は開き直さない。閉じて離れたキーボードは、どちらでも開かない。
+	ReopenKeyboardOnReturn bool `json:"reopenKeyboardOnReturn,omitempty"`
+	// OpenKeyboardManually は、スマホでターミナルをタップしてもキーボードを開かず、キーバーのキーボードのボタンで
+	// だけ開く。既定（false）はタップで開く。
+	OpenKeyboardManually bool `json:"openKeyboardManually,omitempty"`
 }
 
 // NotificationSound は、通知のときに鳴らす音の種類と大きさである。
@@ -70,8 +87,9 @@ var (
 )
 
 var (
-	touchModes         = map[string]bool{"touch": true, "mouse": true}
-	notificationSounds = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
+	touchModes               = map[string]bool{"touch": true, "mouse": true}
+	notificationSounds       = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
+	localhostLinkForwardings = map[string]bool{"ask": true, "off": true}
 )
 
 // maxNotificationVolume は、通知の音の大きさ（％）の上限である。
@@ -143,6 +161,9 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 	if settings.TouchMode != "" && !touchModes[settings.TouchMode] {
 		return fmt.Errorf("%w: touchMode", ErrPresets)
 	}
+	if settings.LocalhostLinkForwarding != "" && !localhostLinkForwardings[settings.LocalhostLinkForwarding] {
+		return fmt.Errorf("%w: localhostLinkForwarding", ErrPresets)
+	}
 	if sound := settings.NotificationSound; sound != nil &&
 		(!notificationSounds[sound.Sound] || sound.Volume < 0 || sound.Volume > maxNotificationVolume) {
 		return fmt.Errorf("%w: notificationSound", ErrPresets)
@@ -153,7 +174,24 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 	if settings.KeyBarPreset != "" && !validate.PresetID(settings.KeyBarPreset) {
 		return fmt.Errorf("%w: keyBarPreset", ErrPresets)
 	}
+	return validateJoystickRepeat(settings)
+}
+
+// validateJoystickRepeat は、ジョイスティックの繰り返しの設定が、省略（0）か範囲の中かを確かめる。
+func validateJoystickRepeat(settings *InterfaceSettings) error {
+	if !omittedOrWithin(settings.JoystickRepeatDelayMilliseconds, validate.MinJoystickRepeatDelayMilliseconds, validate.MaxJoystickRepeatDelayMilliseconds) {
+		return fmt.Errorf("%w: joystickRepeatDelayMilliseconds", ErrPresets)
+	}
+	for _, rate := range []int{settings.JoystickVerticalRepeatsPerSecond, settings.JoystickHorizontalRepeatsPerSecond} {
+		if !omittedOrWithin(rate, validate.MinJoystickRepeatsPerSecond, validate.MaxJoystickRepeatsPerSecond) {
+			return fmt.Errorf("%w: joystick repeats per second", ErrPresets)
+		}
+	}
 	return nil
+}
+
+func omittedOrWithin(value, minimum, maximum int) bool {
+	return value == 0 || (value >= minimum && value <= maximum)
 }
 
 // withoutUnreadablePresets は、このビルドが使えないプリセットを読み飛ばし、標準のプリセットを

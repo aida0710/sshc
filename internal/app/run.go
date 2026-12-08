@@ -303,6 +303,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		VPN:                       services.vpn,
 		VPNProfiles:               services.vpnProfiles,
 		TerminalStartDirectory:    services.config.TerminalStartDirectory,
+		TerminalRestartPrograms:   services.config.TerminalRestartPrograms,
 		LoginShell:                func() (string, error) { return platform.LoginShell(dependencies.Lookup) },
 		LocalShellProfiles:        func() []platform.ShellProfile { return platform.ShellProfiles(dependencies.Lookup) },
 		TerminalLocalShellProfile: services.config.TerminalLocalShellProfile,

@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 
 // The terminals on the screen, not the ones of sessions kept hidden after
@@ -15,6 +15,21 @@ const SCROLLBAR_SLIDER = `.xterm-scrollable-element${SHOWN} > .xterm-scrollbar.x
 const SCROLLBARS = `.xterm-scrollable-element${SHOWN} > .xterm-scrollbar`;
 // The canvas beside the scrollbar that xterm draws the marks of commands and search matches on.
 const OVERVIEW_RULER = ".xterm-decoration-overview-ruler";
+// programStatusCommand は、シェルで打つと、プログラムの状態の報告（OSC 7501、fields は state=working など）を
+// 出すコマンドである。POSIX のシェルの printf の書き方。
+export function programStatusCommand(fields: string): string {
+  return `printf '\\033]7501;${fields}\\033\\\\'`;
+}
+
+// reportProgramWorking は、表示しているシェルに、Claude Code が作業中だと報告させ、サイドバーの行がそれを言うまで
+// 待つ。作業中のセッションを閉じる前の確認を出すのに使う。
+export async function reportProgramWorking(page: Page): Promise<void> {
+  await terminalKeyboard(page).focus();
+  await page.keyboard.type(programStatusCommand("state=working:app=claude-code"));
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[id^="session-status-"]').filter({ hasText: "Working" })).toHaveCount(1, { timeout: 15_000 });
+}
+
 // These fit tests use 13px fonts: allow the 16px padding and one rounded row.
 export const maxTerminalUnusedHeightPx = 40;
 export async function waitForTerminalLayout(page: Page): Promise<void> {

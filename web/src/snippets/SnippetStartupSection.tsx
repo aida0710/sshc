@@ -56,7 +56,7 @@ export function SnippetStartupSection({
             <button data-press-shrink=""
               type="button"
               disabled={busy || alias === ""}
-              className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors duration-150 hover:text-ink"
+              className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
               onClick={onClear}
             >
               {t("snippets.clearStartup")}

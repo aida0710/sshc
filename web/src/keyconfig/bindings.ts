@@ -25,8 +25,14 @@ export const defaultBindings = {
   quickCommands: [],
   newSession: [],
   closeSession: [],
+  // Ctrl+Shift+T（ほかのターミナルとブラウザの「閉じたタブを開く」）はブラウザが取るので、ユーザーが選ぶまで空ける。
+  undoCloseSession: [],
   nextSession: ["Alt+PageDown"],
   previousSession: ["Alt+PageUp"],
+  // 前に見ていたセッションへ戻る・進む。ブラウザの戻る・進む（Alt+←／→、Mac の ⌘[／⌘]）と、入力欄で単語を選ぶ
+  // Mac の ⌥⇧←／→ は取らない。Alt+[ は Mac では Option が字を変えて届かないので、Mac には Ctrl+⌘ と矢印を置く。
+  navigateBack: ["Alt+[", "Ctrl+Meta+ArrowLeft"],
+  navigateForward: ["Alt+]", "Ctrl+Meta+ArrowRight"],
   nextPane: [],
   previousPane: [],
   splitRight: [],

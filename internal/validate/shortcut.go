@@ -33,11 +33,13 @@ var ShortcutCommandModifiers = []string{"Ctrl", "Alt", "Meta"}
 
 // ShortcutActions は、ショートカットを割り当てられる操作である。並びは設定画面の
 // 並びでもある。runTarget1〜9 は、リモートセッションの一覧の N 番目（1 番目はこのマシン）へ
-// 切り替える。
+// 切り替える。navigateBack・navigateForward は、前に見ていたセッションへ、ワークスペースとリモートセッションを
+// またいで戻る・進む。
 var ShortcutActions = []string{
 	"palette", "terminalSearch", "copy", "paste", "previousPrompt", "nextPrompt",
 	"increaseFontSize", "decreaseFontSize", "resetFontSize", "quickCommands",
-	"newSession", "closeSession", "nextSession", "previousSession", "nextPane", "previousPane",
+	"newSession", "closeSession", "undoCloseSession", "nextSession", "previousSession", "navigateBack", "navigateForward",
+	"nextPane", "previousPane",
 	"splitRight", "splitBelow", "toggleNavigation", "home", "sftp",
 	"nextRunTarget", "previousRunTarget",
 	"runTarget1", "runTarget2", "runTarget3", "runTarget4", "runTarget5",

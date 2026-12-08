@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"sshc/internal/effective"
 	"sshc/internal/remoteos"
@@ -221,8 +222,22 @@ type EmbeddedTerminal struct {
 	CommandMarks          *bool `json:"commandMarks,omitempty"`
 	StickyCommand         *bool `json:"stickyCommand,omitempty"`
 	CommandScrollbarMarks *bool `json:"commandScrollbarMarks,omitempty"`
-	// RunningCommandTitleは、ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。nilなら出す。
+	// ProgramBackgroundは、プログラムが塗った背景色を、ターミナルの余白にも使うか。空なら自動（全画面のプログラムが
+	// 画面を塗ったときと、プログラムが背景色を設定したとき）、offは使わない、alwaysは全画面でないときも使う。
+	ProgramBackground string `json:"programBackground,omitempty"`
+	// ProgramBackgroundHeaderは、余白をプログラムの背景色にしているあいだ、PCのターミナルのヘッダーも同じ色にするか。
+	// nilなら同じ色にする。
+	ProgramBackgroundHeader *bool `json:"programBackgroundHeader,omitempty"`
+	// RunningCommandTitleは、前面のプログラムの名前をペイン名に出すか。nilなら出す。
 	RunningCommandTitle *bool `json:"runningCommandTitle,omitempty"`
+	// PreferGeneratedTitleは、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。nilなら先に出す。
+	PreferGeneratedTitle *bool `json:"preferGeneratedTitle,omitempty"`
+	// UndoCloseSecondsは、閉じたセッションを取り消せる秒数。0なら取り消せず、閉じるとすぐ止める。nilなら既定
+	// （terminal.DefaultUndoCloseTime）。
+	UndoCloseSeconds *int `json:"undoCloseSeconds,omitempty"`
+	// RestartProgramsは、セッションを開き直すときに、前のシェルで走っていたClaude Codeを同じ会話で起動し直すかを
+	// 選ばせるか。nilなら選ばせる。
+	RestartPrograms *bool `json:"restartPrograms,omitempty"`
 	// LocalShellProfileは検出済みprofileの安定IDであり、command文字列ではない。
 	LocalShellProfile string `json:"localShellProfile,omitempty"`
 	// StartDirectory は、ローカルシェルが始まる場所である。
@@ -440,6 +455,12 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	if err := validateConversationSettings(settings); err != nil {
 		return err
 	}
+	if !slices.Contains([]string{"", "off", "always"}, settings.ProgramBackground) {
+		return fmt.Errorf("%w: programBackground", ErrMetadataTerminal)
+	}
+	if seconds := settings.UndoCloseSeconds; seconds != nil && !validUndoCloseSeconds(*seconds) {
+		return fmt.Errorf("%w: undoCloseSeconds %d", ErrMetadataTerminal, *seconds)
+	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)
 	}
@@ -479,6 +500,12 @@ func validateConversationSettings(settings *EmbeddedTerminal) error {
 		return fmt.Errorf("%w: conversationSpacing", ErrMetadataTerminal)
 	}
 	return nil
+}
+
+// validUndoCloseSeconds は、閉じたセッションを取り消せる秒数が、オフか選べる範囲の中かを返す。
+func validUndoCloseSeconds(seconds int) bool {
+	length := time.Duration(seconds) * time.Second
+	return seconds == 0 || length >= terminal.MinUndoCloseTime && length <= terminal.MaxUndoCloseTime
 }
 
 func validShellProfileID(value string) bool {

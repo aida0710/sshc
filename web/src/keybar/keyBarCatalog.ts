@@ -26,6 +26,7 @@ const looks: Record<KeyBarKeyName, KeyLook> = {
   DirectInput: { face: { kind: "icon", icon: "keyboard" }, spoken: { message: "keyBar.directInput" } },
   Control: { face: text("Ctrl") },
   Alt: { face: text("Alt") },
+  Shift: { face: { kind: "icon", icon: "arrowBigUp" }, spoken: { text: "Shift" } },
   Escape: { face: text("Esc") },
   Tab: { face: text("Tab") },
   "Shift+Tab": { face: { kind: "iconOverText", icon: "arrowBigUp", text: "Tab" }, spoken: { text: "Shift+Tab" } },
@@ -37,6 +38,7 @@ const looks: Record<KeyBarKeyName, KeyLook> = {
   ArrowUp: { face: { kind: "icon", icon: "arrowUp" }, spoken: { message: "terminal.keyArrowUp" } },
   ArrowDown: { face: { kind: "icon", icon: "arrowDown" }, spoken: { message: "terminal.keyArrowDown" } },
   ArrowRight: { face: { kind: "icon", icon: "arrowRight" }, spoken: { message: "terminal.keyArrowRight" } },
+  ArrowJoystick: { face: { kind: "icon", icon: "arrowJoystick" }, spoken: { message: "keyBar.arrowJoystick" } },
   Home: { face: text("Home") },
   End: { face: text("End") },
   PageUp: { face: text("PgUp"), spoken: { text: "Page Up" } },
@@ -76,8 +78,8 @@ const named = (...names: KeyBarKeyName[]): KeyBarKey[] => names.map((key) => ({ 
 const symbols = ["|", "-", "~", "/", "\\", "_", ":", ";", "`", "*", "&", "$", "@"];
 
 export const paletteGroups: PaletteGroup[] = [
-  { heading: "keyBar.groupInput", keys: named("DirectInput", "Control", "Alt", "Escape", "Tab", "Shift+Tab", "Enter") },
-  { heading: "keyBar.groupEditing", keys: named("Backspace", "Delete", "Insert", "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "Home", "End", "PageUp", "PageDown") },
+  { heading: "keyBar.groupInput", keys: named("DirectInput", "Control", "Alt", "Shift", "Escape", "Tab", "Shift+Tab", "Enter") },
+  { heading: "keyBar.groupEditing", keys: named("Backspace", "Delete", "Insert", "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "ArrowJoystick", "Home", "End", "PageUp", "PageDown") },
   { heading: "keyBar.groupControl", keys: named("Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E") },
   { heading: "keyBar.groupFunction", keys: named("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12") },
   { heading: "keyBar.groupSymbols", keys: symbols.map(symbolKey) },

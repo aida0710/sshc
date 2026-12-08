@@ -13,6 +13,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import { sessionRowStatusText } from "../terminal/sessionStatus";
 import { terminalDisplayTitle, terminalSubtitle } from "../terminal/terminalPresentation";
+import { SessionTitle } from "../terminal/SessionTitle";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { ModalShell } from "../ui/ModalShell";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -35,6 +36,9 @@ export type PaletteCommand = {
   kind?: "setting";
   // keys are the shortcuts assigned to it, the first of them shown beside it.
   keys?: readonly string[];
+  // onlyWhenSearched は、何か打ったときだけ並べるもの（設定の1項目ずつ）。打つ前の一覧は、全部をスクロールで見られる
+  // 数に収める。
+  onlyWhenSearched?: boolean;
   run: () => void | Promise<void>;
 };
 
@@ -47,6 +51,9 @@ type PaletteItem = {
   action: () => void | Promise<void>;
   host?: HostIdentity;
   keys?: readonly string[] | undefined;
+  // session は、開いているセッションの結果に、名前をプログラムの印と一緒に描くために持つ。
+  session?: TerminalSession;
+  onlyWhenSearched?: boolean | undefined;
 };
 
 const kindLabelKeys: Record<PaletteItem["kind"], MessageKey> = {
@@ -76,6 +83,7 @@ function paletteItemOf(command: PaletteCommand): PaletteItem {
     search: `${command.search} ${command.kind === "setting" ? "settings setting 設定" : "command action 実行 コマンド 操作"}`,
     action: command.run,
     keys: command.keys,
+    onlyWhenSearched: command.onlyWhenSearched,
   };
 }
 
@@ -180,6 +188,7 @@ export function CommandPalette({
         detail: t("terminal.rowDetail", { status, destination }),
         search: `session terminal console pane セッション ターミナル ${unread ? "@unread unread notification 未読 通知" : ""}`,
         action: () => onOpenSession(session.id),
+        session,
       };
     }),
     ...files.map((node) => ({
@@ -228,10 +237,13 @@ export function CommandPalette({
       action: () => saveAndConnect(destination),
     }];
   }, [direct, query, t]);
-  const visible = useMemo(() => [
-    ...directItems,
-    ...searchPalette(items.map((item) => ({ ...item, name: item.host?.alias ?? item.label })), query),
-  ].slice(0, maximumShownResults), [directItems, items, query]);
+  const visible = useMemo(() => {
+    const searchable = query.trim() === "" ? items.filter((item) => item.onlyWhenSearched !== true) : items;
+    return [
+      ...directItems,
+      ...searchPalette(searchable.map((item) => ({ ...item, name: item.host?.alias ?? item.label })), query),
+    ].slice(0, maximumShownResults);
+  }, [directItems, items, query]);
 
   useEffect(() => {
     if (selected >= visible.length) setSelected(Math.max(0, visible.length - 1));
@@ -308,7 +320,9 @@ export function CommandPalette({
                 className={`grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2.5 py-2 text-left text-sm ${item.host === undefined ? "" : "pr-12"} ${selected === index ? "bg-select-fill" : "hover:bg-hover"}`}
               >
                 <span className="row-span-2 font-mono text-3xs text-ink-faint">{t(kindLabelKeys[item.kind])}</span>
-                <span title={item.label} className="col-start-2 truncate font-medium text-ink">{item.label}</span>
+                {item.session === undefined
+                  ? <span title={item.label} className="col-start-2 truncate font-medium text-ink">{item.label}</span>
+                  : <span className="col-start-2 min-w-0"><SessionTitle session={item.session} textClassName="font-medium text-ink" /></span>}
                 {item.detail === "" ? null : <span title={item.detail} className="col-start-2 truncate font-mono text-2xs text-ink-muted">{item.detail}</span>}
                 {/* A phone has no keys to press, and its width goes to the name. */}
                 {item.keys?.[0] === undefined ? null : (

@@ -7,14 +7,15 @@ import {
   type ConversationWidth,
 } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
-import { FieldRow } from "../ui/FieldRow";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { ChoiceSelect, type Choice } from "./ChoiceSelect";
-import { FontSizeInput, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { SettingRow } from "./SettingRow";
+import { fieldReset, FontSizeInput, type TerminalGroupProps } from "./TerminalSettingsFields";
 
 // Claude Code のチャットのフォントサイズ・幅・フォント・行間と余白。どれもチャットにだけ効き、ターミナルは変えない。
-export function ConversationLookFields({ draft, edit, problems }: TerminalGroupProps) {
+export function ConversationLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
+  const { draft, edit, problems } = props;
   // 空欄の大きさは PC とスマホで違うので、欄には今の画面の大きさを薄く出す。
   const mobile = useMediaQuery(mobileViewportQuery);
   const widths: Choice<ConversationWidth>[] = [
@@ -34,21 +35,22 @@ export function ConversationLookFields({ draft, edit, problems }: TerminalGroupP
   ];
   return (
     <>
-      <FieldRow label={t("terminal.conversationFontSizeLabel")} hint={t("terminal.conversationFontSizeHint", standardConversationFontSize)}
+      <SettingRow setting="conversation-font-size" reset={fieldReset(props, ["conversationFontSize"])}
+        label={t("terminal.conversationFontSizeLabel")} hint={t("terminal.conversationFontSizeHint", standardConversationFontSize)}
         error={problems.conversationFontSize}>
         <FontSizeInput value={draft.conversationFontSize} onChange={(next) => edit({ conversationFontSize: next })}
           label={t("terminal.conversationFontSizeLabel")} range={conversationFontSizeRange}
           placeholder={String(standardConversationFontSize[mobile ? "mobile" : "desktop"])} />
-      </FieldRow>
-      <FieldRow label={t("terminal.conversationWidthLabel")}>
+      </SettingRow>
+      <SettingRow setting="conversation-width" reset={fieldReset(props, ["conversationWidth"])} label={t("terminal.conversationWidthLabel")}>
         <ChoiceSelect value={draft.conversationWidth} choices={widths} onChange={(next) => edit({ conversationWidth: next })} />
-      </FieldRow>
-      <FieldRow label={t("terminal.conversationFontLabel")}>
+      </SettingRow>
+      <SettingRow setting="conversation-font" reset={fieldReset(props, ["conversationFont"])} label={t("terminal.conversationFontLabel")}>
         <ChoiceSelect value={draft.conversationFont} choices={fonts} onChange={(next) => edit({ conversationFont: next })} />
-      </FieldRow>
-      <FieldRow label={t("terminal.conversationSpacingLabel")}>
+      </SettingRow>
+      <SettingRow setting="conversation-spacing" reset={fieldReset(props, ["conversationSpacing"])} label={t("terminal.conversationSpacingLabel")}>
         <ChoiceSelect value={draft.conversationSpacing} choices={spacings} onChange={(next) => edit({ conversationSpacing: next })} />
-      </FieldRow>
+      </SettingRow>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openSection, test, openLocalShell } from "./support/environment";
-import { drawnSpan, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
+import { drawnSpan, programStatusCommand, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 
 // spinnerPhaseOffsetMs は、2つ目のプログラムが1つ目より回る印の一回りの途中から始まるようにずらす時間である。
 const spinnerPhaseOffsetMs = 370;
@@ -173,7 +173,6 @@ async function recordBrowserNotifications(page: Page, permission: NotificationPe
   return () => page.evaluate(() => (window as unknown as { shownNotifications: { title: string; body: string; closed: boolean }[] }).shownNotifications);
 }
 
-const reportProgramStatus = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
 
 // A person away from the tab hears that a program waits for them, and that is taken back once it stops waiting.
 test("a browser notifies a person who is away that a program waits for them", async ({ page, installation }) => {
@@ -185,7 +184,7 @@ test("a browser notifies a person who is away that a program waits for them", as
   await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
   await page.evaluate(() => { document.hasFocus = () => false; });
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(`printf '\\033]0;agent\\a'; ${reportProgramStatus(`state=blocked:kind=permission:msg=${Buffer.from("Run rm -rf build?").toString("base64")}`)}; sleep 2; ${reportProgramStatus("state=working")}`);
+  await page.keyboard.type(`printf '\\033]0;agent\\a'; ${programStatusCommand(`state=blocked:kind=permission:msg=${Buffer.from("Run rm -rf build?").toString("base64")}`)}; sleep 2; ${programStatusCommand("state=working")}`);
   await page.keyboard.press("Enter");
 
   await expect.poll(notifications, { timeout: 15_000 }).toEqual([expect.objectContaining({ body: expect.stringContaining("Run rm -rf build?"), closed: false })]);
@@ -203,7 +202,7 @@ test("a browser asks once for permission to notify when a program first says wha
   const question = screen.getByText("Get notified when a program is waiting?");
   await expect(question).toHaveCount(0);
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(reportProgramStatus("state=working"));
+  await page.keyboard.type(programStatusCommand("state=working"));
   await page.keyboard.press("Enter");
 
   await expect(question).toBeVisible({ timeout: 15_000 });
@@ -240,7 +239,7 @@ test("a session's row follows a program that works for less than the time betwee
   const timesWorked = 4;
   await terminalKeyboard(page).focus();
   // Each spell of work and each rest is 0.7s. Read every 2s, the list would catch three spells at most.
-  await page.keyboard.type(`for spell in 1 2 3 4; do ${reportProgramStatus("state=working")}; sleep 0.7; ${reportProgramStatus("state=idle")}; sleep 0.7; done; echo spells-$((2+2))-over`);
+  await page.keyboard.type(`for spell in 1 2 3 4; do ${programStatusCommand("state=working")}; sleep 0.7; ${programStatusCommand("state=idle")}; sleep 0.7; done; echo spells-$((2+2))-over`);
   await page.keyboard.press("Enter");
   await expect(screen).toContainText("spells-4-over", { timeout: 20_000 });
 
@@ -265,7 +264,7 @@ test("the rings of two working programs turn in step, whenever each began", asyn
     await expect(screen).not.toContainText("read -r");
     await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
     await terminalKeyboard(page).focus();
-    await page.keyboard.type(`${reportProgramStatus("state=working")}; read -r _`);
+    await page.keyboard.type(`${programStatusCommand("state=working")}; read -r _`);
     await page.keyboard.press("Enter");
     await expect(rings).toHaveCount(2 - row, { timeout: 15_000 });
     // The second program begins a part of a turn after the first.
@@ -290,11 +289,10 @@ test("shows what a program says it is doing in its session's row until the resul
   await openLocalShell(page);
   const screen = page.getByRole("region", { name: /^Terminal for / });
   await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
-  const report = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
   const message = (text: string) => Buffer.from(text).toString("base64");
   await terminalKeyboard(page).focus();
   // The result comes after a pause, while another session is on screen.
-  await page.keyboard.type(`printf '\\033]0;agent\\a'; ${report(`state=blocked:kind=permission:msg=${message("Run rm -rf build?")}`)}; sleep 8; ${report(`state=done:msg=${message("Docs built")}`)}; read -r _`);
+  await page.keyboard.type(`printf '\\033]0;agent\\a'; ${programStatusCommand(`state=blocked:kind=permission:msg=${message("Run rm -rf build?")}`)}; sleep 8; ${programStatusCommand(`state=done:msg=${message("Docs built")}`)}; read -r _`);
   await page.keyboard.press("Enter");
 
   const sessions = page.getByRole("navigation", { name: "Primary" }).getByRole("list", { name: "Open sessions" });
@@ -306,7 +304,7 @@ test("shows what a program says it is doing in its session's row until the resul
   await expect(agent).toHaveAccessibleDescription("Done · Docs built", { timeout: 20_000 });
   await expect(agent.locator("[data-program-status]")).toHaveAttribute("data-program-status", "done");
   const mark = agent.locator(":scope > span[aria-hidden]");
-  const name = agent.getByTitle("agent", { exact: true });
+  const name = agent.getByText("agent", { exact: true });
   const doneMark = await mark.boundingBox();
   const doneName = await name.boundingBox();
 

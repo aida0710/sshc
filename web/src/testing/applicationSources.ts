@@ -8,19 +8,31 @@ const sourceRoot = join(__dirname, "..");
 // SourceLine は、ソースの1行と、報告に書く場所（src/ui/form.tsx:12 の形）である。
 export type SourceLine = { where: string; text: string };
 
-function sourceFilesUnder(directory: string): string[] {
+const scriptFile = (path: string) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path);
+const stylesheetFile = (path: string) => path.endsWith(".css");
+
+function filesUnder(directory: string, wanted: (path: string) => boolean): string[] {
   return readdirSync(directory).flatMap((entry) => {
     const path = join(directory, entry);
-    if (statSync(path).isDirectory()) return sourceFilesUnder(path);
-    return /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path) ? [path] : [];
+    if (statSync(path).isDirectory()) return filesUnder(path, wanted);
+    return wanted(path) ? [path] : [];
   });
 }
 
 // SourceFile は、ソースの1ファイルと、報告に書く名前（src/ui/form.tsx の形）である。
 export type SourceFile = { name: string; text: string };
 
+function readSourceFile(path: string): SourceFile {
+  return { name: path.slice(path.indexOf("/src/") + 1), text: readFileSync(path, "utf8") };
+}
+
 export function applicationSourceFiles(): SourceFile[] {
-  return sourceFilesUnder(sourceRoot).map((path) => ({ name: path.slice(path.indexOf("/src/") + 1), text: readFileSync(path, "utf8") }));
+  return filesUnder(sourceRoot, scriptFile).map(readSourceFile);
+}
+
+// applicationStylesheets は、src の下の CSS（index.css と、index.css が読み込むもの）を返す。
+export function applicationStylesheets(): SourceFile[] {
+  return filesUnder(sourceRoot, stylesheetFile).map(readSourceFile);
 }
 
 export function applicationSourceLines(): SourceLine[] {

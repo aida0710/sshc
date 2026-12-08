@@ -45,12 +45,26 @@ var (
 // 10 は、設定のプリセットのターミナルに、背景の項目（conversationBackgroundImage、conversationBackgroundColor、
 // 見た目の backgroundColor）と、チャットの操作の項目（conversationEnterSends、conversationAutoLoadEarlier）を
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
+// 11 は、取り次ぐ API とプリセットに次の項目を足した番号である。10 までの相手は、これらの項目のある答えと設定と
+// キーバーの並びを断る。本文の無い開き直しの要求（/terminal/restore の POST）は、11 の相手が断る。
+//   - セッションの一覧の答え: プログラムの状態の changedAt、closed、mainProgramStatus
+//   - 閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）
+//   - セッションの名前（presentation）: program、directory、titleSource の program
+//   - 開き直しの申し出（/terminal/restore の GET）のセッションの program と、開き直す要求の本文（startPrograms）
+//   - 設定のプリセットのターミナル: undoCloseSeconds、preferGeneratedTitle、programBackground、programBackgroundHeader、
+//     restartPrograms
+//   - 設定のプリセットの interface: localhostLinkForwarding、reopenKeyboardOnReturn、openKeyboardManually、
+//     ジョイスティックの繰り返し（joystickRepeatDelayMilliseconds、joystickVerticalRepeatsPerSecond、
+//     joystickHorizontalRepeatsPerSecond）
+//   - キーバーに置けるキー: Shift、ArrowJoystick
+//   - キー設定のプリセットの操作: navigateBack、navigateForward、undoCloseSession
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 10
+const Compatibility = 11
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

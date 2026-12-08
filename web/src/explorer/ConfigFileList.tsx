@@ -86,7 +86,7 @@ export function ConfigFileList({
           <li
             key={node.file.absolute}
             style={indent}
-            className={`rounded-lg ${current ? "bg-select-fill" : "transition-colors duration-150 hover:bg-hover"}`}
+            className={`rounded-lg ${current ? "bg-select-fill" : "transition-colors hover:bg-hover"}`}
           >
             <button
               type="button"

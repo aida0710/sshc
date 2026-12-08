@@ -65,13 +65,37 @@ export function programStatusText(t: Translate, status: ShownProgramStatus): str
   return said === undefined ? label : `${label} · ${said}`;
 }
 
-const tones: Record<ShownProgramStatus["state"], string> = {
+// programStateLabel は、記録の状態だけを言う。作業中の進み具合の数は言わない。カードは進み具合を棒と数で別に出す。
+export function programStateLabel(t: Translate, status: ProgramStatus): string {
+  switch (status.state) {
+    case "idle":
+      return t("terminal.programStatusIdle");
+    case "working":
+      return t("terminal.programStatusWorking");
+    default:
+      return programStatusLabel(t, { ...status, state: status.state });
+  }
+}
+
+// プログラムが OSC 7501 の app で名乗る ID のうち、製品の名前で呼ぶもの。ほかは名乗ったとおりに出す。
+const programNames: Readonly<Record<string, string>> = {
+  "claude-code": "Claude Code",
+  "gemini-cli": "Gemini CLI",
+};
+
+// programName は、プログラムが名乗った ID（app）を、画面で呼ぶ名前にする。
+export function programName(app: string): string {
+  return programNames[app] ?? app;
+}
+
+const tones: Record<ProgramStatus["state"], string> = {
+  idle: "text-ink-faint",
   blocked: "text-notice-ink",
   working: "text-accent",
   done: "text-live",
   error: "text-danger",
 };
 
-export function programStatusTone(status: ShownProgramStatus): string {
+export function programStatusTone(status: ProgramStatus): string {
   return tones[status.state];
 }

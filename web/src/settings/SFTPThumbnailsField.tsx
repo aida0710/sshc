@@ -1,5 +1,5 @@
 import { useTranslate } from "../i18n/context";
-import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { CheckboxField } from "../ui/form";
 import { presetInterfaceOf } from "./presetInterface";
 import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext";
@@ -10,13 +10,13 @@ export function SFTPThumbnailsField({ presetId }: { presetId: string }) {
   const { document } = useSettingsDraft();
   const editInterface = usePresetInterfaceEdit(presetId);
   return (
-    <FieldRow label={t("sftp.settingsThumbnailsRow")} interactiveChildren>
+    <SettingRow setting="sftp-thumbnails" label={t("sftp.settingsThumbnailsRow")} interactiveChildren>
       <CheckboxField
         label={t("sftp.settingsThumbnails")}
         hint={t("sftp.settingsThumbnailsHint")}
         checked={presetInterfaceOf(document, presetId).hideSFTPThumbnails !== true}
         onChange={(checked) => editInterface("hideSFTPThumbnails", (current) => ({ ...current, hideSFTPThumbnails: !checked }))}
       />
-    </FieldRow>
+    </SettingRow>
   );
 }

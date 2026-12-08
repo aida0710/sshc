@@ -38,6 +38,7 @@ function targets(overrides: Partial<RunTargetsState> = {}): RunTargetsState {
     api: enginesApi(), localVersion: "v0.53.0", vaultUnlock: vaultUnlockState(),
     engineInfo: { openFor: null, ask: vi.fn(), close: vi.fn() },
     unread: new Set(),
+    others: [],
     ...overrides,
   };
 }

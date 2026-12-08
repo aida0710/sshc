@@ -126,10 +126,12 @@ test("splits, opens and closes sessions by name, and offers what needs a session
   await openApplication(page, installation);
   await page.keyboard.press("Control+k");
   const options = palette(page).getByRole("option");
+  // 設定の項目（「分割転送」など）は、セッションが無くても見つかる。ここで見るのは操作だけ。
+  const actions = options.filter({ hasNotText: /^Setting/ });
   await palette(page).getByRole("searchbox").fill("split");
-  await expect(options).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
   await palette(page).getByRole("searchbox").fill("copy selection");
-  await expect(options).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
   await palette(page).getByRole("searchbox").fill("new session");
   await options.first().click();
   await page.getByRole("dialog", { name: "New session" }).getByRole("button", { name: /^Local shell, localhost/ }).click();
@@ -142,8 +144,14 @@ test("splits, opens and closes sessions by name, and offers what needs a session
   await choose(page, "remove from split", /Remove from split view/);
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
 
+  // 何も動いていないシェルは確かめずに閉じ、コマンド検索から戻せる。
+  const sessionRows = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+  await expect(sessionRows).toHaveCount(2);
   await choose(page, "close session", /Close session/);
-  await expect(page.getByRole("dialog", { name: /^Close / })).toBeVisible();
+  await expect(sessionRows).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await choose(page, "reopen closed", /Reopen closed session/);
+  await expect(sessionRows).toHaveCount(2);
 });
 
 test("shows the terminal when a session chosen on another page goes beside the one shown", async ({ page, installation }) => {

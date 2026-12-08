@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import { postEmpty } from "./guards";
+import { postJSON } from "./guards";
 import { readOptions, type ReadScope } from "./readScope";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
@@ -7,13 +7,14 @@ import { validateOpenAPISchema } from "./validators.generated";
 export type TerminalRestoreOffer = components["schemas"]["TerminalRestoreOffer"];
 export type TerminalRestoreSession = components["schemas"]["TerminalRestoreSession"];
 export type TerminalRestoreResult = components["schemas"]["TerminalRestoreResult"];
+export type TerminalRestoreRequest = components["schemas"]["TerminalRestoreRequest"];
 
 // The sessions an engine had open when it last stopped (an update, a restart
 // of the machine, a manual stop). The engine offers them once; restoring or
 // declining ends the offer.
 export type TerminalRestoreApi = {
   offer(): Promise<TerminalRestoreOffer>;
-  restore(): Promise<TerminalRestoreResult>;
+  restore(request: TerminalRestoreRequest): Promise<TerminalRestoreResult>;
   decline(): Promise<void>;
 };
 
@@ -26,8 +27,8 @@ export function createTerminalRestoreApi(base: string, reads?: ReadScope): Termi
     async offer() {
       return validateOpenAPISchema<TerminalRestoreOffer>("TerminalRestoreOffer", await apiClient.read(restorePath, readOptions(reads)));
     },
-    async restore() {
-      return validateOpenAPISchema<TerminalRestoreResult>("TerminalRestoreResult", await postEmpty<unknown>(restorePath));
+    async restore(request) {
+      return validateOpenAPISchema<TerminalRestoreResult>("TerminalRestoreResult", await postJSON<unknown>(restorePath, request));
     },
     async decline() {
       await apiClient.mutate<unknown>(restorePath, { method: "DELETE" });

@@ -15,6 +15,8 @@ type Reopening struct {
 	TmuxSession string
 	// ResumeProgram は、新しいシェルで起動し直せるプログラムの、OSC 7501 の名前である。無ければ ""。
 	ResumeProgram string
+	// ResumeLaunch は、ResumeProgram を同じ会話で起動し直すのに要るものである。分からなければ空。
+	ResumeLaunch ProgramLaunch
 }
 
 // Reopening は、開き直すために、このセッションを書き表す。
@@ -22,10 +24,11 @@ func (s *Session) Reopening() Reopening {
 	directory := s.WorkingDirectory()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	program, launch := s.programToResumeLocked()
 	reopening := Reopening{
 		Kind: s.kind, Alias: s.alias, ShellProfile: s.shellProfile,
 		Workspace: s.workspace, WorkingDirectory: directory,
-		TmuxSession: s.tmuxSession, ResumeProgram: s.programToResumeLocked(),
+		TmuxSession: s.tmuxSession, ResumeProgram: program, ResumeLaunch: launch,
 	}
 	if s.titlePinned {
 		reopening.PinnedTitle = s.title

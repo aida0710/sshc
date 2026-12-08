@@ -19,7 +19,7 @@ beforeEach(() => { fakeSettingsServer(); });
 describe("the SFTP transfer settings form", () => {
   it("hands on a choice as soon as it is made", async () => {
     const onChange = vi.fn();
-    renderSettings(<TransferSettingsForm settings={savedSettings} onChange={onChange} />);
+    renderSettings(<TransferSettingsForm settings={savedSettings} defaults={savedSettings} onChange={onChange} />);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Concurrent transfers" }), "5");
 
     expect(onChange).toHaveBeenCalledWith("maxConcurrent", 5);
@@ -27,7 +27,7 @@ describe("the SFTP transfer settings form", () => {
 
   it("hands on a number in the setting's own unit", () => {
     const onChange = vi.fn();
-    renderSettings(<TransferSettingsForm settings={savedSettings} onChange={onChange} />);
+    renderSettings(<TransferSettingsForm settings={savedSettings} defaults={savedSettings} onChange={onChange} />);
     fireEvent.change(screen.getByRole("spinbutton", { name: "Chunk" }), { target: { value: "64" } });
 
     expect(onChange).toHaveBeenCalledWith("largeFileChunkBytes", 64 << 20);
@@ -35,7 +35,7 @@ describe("the SFTP transfer settings form", () => {
 
   it("hands on nothing when a number is left without being changed", () => {
     const onChange = vi.fn();
-    renderSettings(<TransferSettingsForm settings={savedSettings} onChange={onChange} />);
+    renderSettings(<TransferSettingsForm settings={savedSettings} defaults={savedSettings} onChange={onChange} />);
     const chunk = screen.getByRole("spinbutton", { name: "Chunk" });
     fireEvent.focus(chunk);
     fireEvent.blur(chunk);

@@ -2,6 +2,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import type { ShortcutAction } from "../keyconfig/bindings";
 import type { Section } from "../routing/sectionRoute";
 import type { PaneEdge } from "../splitView/layout";
+import type { SessionHistoryState } from "../terminal/useSessionHistory";
 import { runTargetNumberActions } from "./runTargetChoice";
 
 // SessionShortcut is what the new session and close session shortcuts ask of the session list
@@ -27,7 +28,15 @@ export type AppActionContext = {
   selectedRunTarget: string | null;
   // chooseRunTarget は、一覧の行を押したときと同じことをする（runTargetChoice.ts の chooseRunTarget）。
   chooseRunTarget: (alias: string | null) => void;
+  // sessionHistory は、前に見ていたセッションへ戻る・進む（useSessionHistory）。
+  sessionHistory: Pick<SessionHistoryState, "canGoBack" | "canGoForward" | "go">;
+  // undoCloseSession は、いちばん新しく閉じたセッションを戻す。戻せるものが無いあいだは持たない。
+  undoCloseSession?: () => void;
 };
+
+// heldShortcutActions は、今は何もできないときも、キーをターミナルのプログラムへ渡さない操作である。履歴の端で
+// 押した Alt+[ が ESC [ としてシェルに届くと、次に打った字が制御の列の一部として読まれる。
+export const heldShortcutActions: readonly ShortcutAction[] = ["navigateBack", "navigateForward"];
 
 // cycled is the item delta places away from the one at currentIndex in items, going round at either end. Without a
 // current one (currentIndex -1), forwards starts at the first and backwards at the last.
@@ -55,7 +64,7 @@ function runTargetActions({ runTargets, selectedRunTarget, chooseRunTarget }: Ap
 // appActions is what the shortcut actions of the whole app do, as things stand: the ones that cannot act now are
 // left out. A shortcut and the command palette both run these.
 export function appActions(context: AppActionContext): Partial<Record<ShortcutAction, () => void>> {
-  const { terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation } = context;
+  const { terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, undoCloseSession } = context;
   const showNeighbour = (items: readonly string[], delta: number) => () => {
     const neighbour = cycled(items, activeSessionId === null ? -1 : items.indexOf(activeSessionId), delta);
     if (neighbour !== undefined) showSession(neighbour);
@@ -68,10 +77,13 @@ export function appActions(context: AppActionContext): Partial<Record<ShortcutAc
     toggleNavigation,
     newSession: () => requestSession({ action: "newSession" }),
     ...(terminalFace && activeSessionId !== null ? { closeSession: () => requestSession({ action: "closeSession", sessionId: activeSessionId }) } : {}),
+    ...(undoCloseSession === undefined ? {} : { undoCloseSession }),
     ...(terminalFace && splitBesideActive.right !== undefined ? { splitRight: splitBesideActive.right } : {}),
     ...(terminalFace && splitBesideActive.bottom !== undefined ? { splitBelow: splitBesideActive.bottom } : {}),
     ...(terminalFace && panes.length > 1 ? { nextPane: showNeighbour(panes, 1), previousPane: showNeighbour(panes, -1) } : {}),
     ...(sessionIds.length > 0 ? { nextSession: showNeighbour(sessionIds, 1), previousSession: showNeighbour(sessionIds, -1) } : {}),
+    ...(sessionHistory.canGoBack ? { navigateBack: () => sessionHistory.go("back") } : {}),
+    ...(sessionHistory.canGoForward ? { navigateForward: () => sessionHistory.go("forward") } : {}),
     ...runTargetActions(context),
   };
 }

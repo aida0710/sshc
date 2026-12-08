@@ -16,6 +16,8 @@ function api(overrides: Partial<TerminalSessionsApi> = {}): TerminalSessionsApi 
     answerTerminalHostKey: vi.fn().mockResolvedValue(list),
     answerTerminalPasswordSave: vi.fn().mockResolvedValue(list),
     closeTerminalSession: vi.fn().mockResolvedValue(list),
+    closeTerminalSessionWithUndo: vi.fn().mockResolvedValue(list),
+    undoCloseTerminalSession: vi.fn().mockResolvedValue(list),
     setTerminalSessionTitle: vi.fn().mockResolvedValue(list),
     moveTerminalSession: vi.fn().mockResolvedValue(list),
     ...overrides,
@@ -306,8 +308,8 @@ describe("useTerminalSessions", () => {
     let create: (value: unknown) => void = () => undefined;
     const openTerminalSession = vi.fn(() => new Promise((resolve) => { create = resolve; }));
     let answerClose: (value: unknown) => void = () => undefined;
-    const closeTerminalSession = vi.fn(() => new Promise((resolve) => { answerClose = resolve; }));
-    const client = api({ terminalSessions, openTerminalSession, closeTerminalSession } as never);
+    const closeTerminalSessionWithUndo = vi.fn(() => new Promise((resolve) => { answerClose = resolve; }));
+    const client = api({ terminalSessions, openTerminalSession, closeTerminalSessionWithUndo } as never);
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.sessions).toEqual([existing]));
 
@@ -315,7 +317,7 @@ describe("useTerminalSessions", () => {
       void result.current.open({ kind: "shell" });
       void result.current.close("old");
     });
-    await waitFor(() => expect(closeTerminalSession).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(closeTerminalSessionWithUndo).toHaveBeenCalledTimes(1));
     await act(async () => { create({ session: opened, streamTicket: "ticket" }); });
     expect(result.current.sessions).toEqual([existing, opened]);
 
@@ -479,8 +481,8 @@ describe("useTerminalSessions", () => {
     const terminalSessions = vi.fn()
       .mockResolvedValueOnce(beforeClose)
       .mockReturnValueOnce(stale);
-    const closeTerminalSession = vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50 });
-    const client = api({ terminalSessions, closeTerminalSession });
+    const closeTerminalSessionWithUndo = vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50 });
+    const client = api({ terminalSessions, closeTerminalSessionWithUndo });
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.sessions).toEqual([connected]));
 
@@ -516,15 +518,15 @@ describe("useTerminalSessions", () => {
     const terminalSessions = vi.fn()
       .mockResolvedValueOnce(initial)
       .mockResolvedValue(list);
-    const closeTerminalSession = vi.fn()
+    const closeTerminalSessionWithUndo = vi.fn()
       .mockReturnValueOnce(firstClose)
       .mockReturnValueOnce(secondClose);
-    const client = api({ terminalSessions, closeTerminalSession });
+    const client = api({ terminalSessions, closeTerminalSessionWithUndo });
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.sessions).toEqual([first, second]));
 
-    let closingFirst: Promise<void> = Promise.resolve();
-    let closingSecond: Promise<void> = Promise.resolve();
+    let closingFirst: Promise<unknown> = Promise.resolve();
+    let closingSecond: Promise<unknown> = Promise.resolve();
     act(() => {
       closingFirst = result.current.close("a");
       closingSecond = result.current.close("b");
@@ -558,13 +560,13 @@ describe("useTerminalSessions", () => {
       .mockResolvedValue({ sessions: [opened], maxSessions: 50 });
     const client = api({
       terminalSessions,
-      closeTerminalSession: vi.fn(() => closingResponse),
+      closeTerminalSessionWithUndo: vi.fn(() => closingResponse),
       openTerminalSession: vi.fn(async () => ({ session: opened, streamTicket: "ticket-b" })),
     });
     const { result } = renderHook(() => useTerminalSessions(client, translate));
     await waitFor(() => expect(result.current.sessions).toEqual([first]));
 
-    let closing: Promise<void> = Promise.resolve();
+    let closing: Promise<unknown> = Promise.resolve();
     act(() => { closing = result.current.close("a"); });
     await act(async () => { await result.current.open({ kind: "shell" }); });
     expect(result.current.sessions).toEqual([opened]);
@@ -766,6 +768,78 @@ describe("useTerminalSessions", () => {
 
     expect(result.current.problem).toBe("terminal.closeFailed");
     expect(result.current.sessions).toHaveLength(1);
+  });
+});
+
+describe("closing a session that can be brought back", () => {
+  const session = {
+    id: "a", kind: "ssh", workspaceId: "default", alias: "pelican", title: "pelican",
+    startedAt: "2026-12-08T09:00:00Z", state: "connected", problem: "",
+  } as const;
+
+  it("says the close can be undone, and until when, when the engine keeps the session", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const closeTerminalSessionWithUndo = vi.fn().mockResolvedValue({
+      sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 30 }],
+    });
+    const client = api({ terminalSessions: vi.fn().mockResolvedValue({ sessions: [session], maxSessions: 50 }), closeTerminalSessionWithUndo });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+
+    let closed: unknown;
+    await act(async () => { closed = await result.current.close("a"); });
+
+    expect(closed).toEqual({ kind: "undoable", closed: { id: "a", title: "pelican", undoUntil: 1_030_000 } });
+    expect(result.current.sessions).toEqual([]);
+    expect(result.current.closed).toEqual([{ id: "a", title: "pelican", undoUntil: 1_030_000 }]);
+  });
+
+  it("says the session stopped at once when the engine keeps nothing", async () => {
+    const client = api({ terminalSessions: vi.fn().mockResolvedValue({ sessions: [session], maxSessions: 50 }) });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+
+    let closed: unknown;
+    await act(async () => { closed = await result.current.close("a"); });
+
+    expect(closed).toEqual({ kind: "closed" });
+    expect(result.current.closed).toEqual([]);
+  });
+
+  it("takes the list with the session back when the undo is accepted", async () => {
+    const undoCloseTerminalSession = vi.fn().mockResolvedValue({ sessions: [session], maxSessions: 50 });
+    const client = api({
+      terminalSessions: vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 12 }] }),
+      undoCloseTerminalSession,
+    });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.closed).toHaveLength(1));
+
+    let brought = false;
+    await act(async () => { brought = await result.current.undoClose("a"); });
+
+    expect(brought).toBe(true);
+    expect(undoCloseTerminalSession).toHaveBeenCalledWith("a");
+    expect(result.current.sessions).toEqual([session]);
+    expect(result.current.closed).toEqual([]);
+  });
+
+  it.each([
+    ["terminal_close_not_undoable", 404, "terminal.undoCloseExpired"],
+    ["terminal_session_limit", 409, "terminal.undoCloseLimit"],
+  ] as const)("says why the undo was refused (%s)", async (code, status, said) => {
+    const client = api({
+      terminalSessions: vi.fn().mockResolvedValue({ sessions: [], maxSessions: 50, closed: [{ id: "a", title: "pelican", undoSeconds: 1 }] }),
+      undoCloseTerminalSession: vi.fn().mockRejectedValue(new ApiError(code, status, { code, message: "refused" })),
+    });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.closed).toHaveLength(1));
+
+    let brought = true;
+    await act(async () => { brought = await result.current.undoClose("a"); });
+
+    expect(brought).toBe(false);
+    expect(result.current.problem).toBe(said);
   });
 });
 

@@ -1,15 +1,16 @@
-// ModifierLatch is how a modifier key of the phone's key bar is held.
-// One tap holds it for the next key only; a quick second tap locks it until
-// it is tapped again, for typing several Ctrl keys in a row.
+// ModifierLatch は、スマホのキーバーの修飾キー（Ctrl・Alt・Shift）の押さえ方である。1回たたくと次の1キーにだけ
+// 効き、すぐにもう1回たたくと、もう1回たたくまで効き続ける（ロック）。Ctrl のキーを続けて打つときに使う。
 export type ModifierLatch = "off" | "once" | "locked";
-export type ModifierName = "ctrl" | "alt";
+export type ModifierName = "ctrl" | "alt" | "shift";
 export type Modifiers = Record<ModifierName, ModifierLatch>;
 
-// The same window as Android's double tap (ViewConfiguration.DOUBLE_TAP_TIMEOUT),
-// so the second tap feels as quick as everywhere else on the phone.
+export const modifierNames: readonly ModifierName[] = ["ctrl", "alt", "shift"];
+
+// Android のダブルタップ（ViewConfiguration.DOUBLE_TAP_TIMEOUT）と同じ間にする。2回目のたたき方が、スマホの
+// ほかの所と同じ速さで済む。
 export const modifierDoubleTapMilliseconds = 300;
 
-export const releasedModifiers: Modifiers = { ctrl: "off", alt: "off" };
+export const releasedModifiers: Modifiers = { ctrl: "off", alt: "off", shift: "off" };
 
 export function tapModifier(current: ModifierLatch, millisecondsSincePreviousTap: number): ModifierLatch {
   switch (current) {
@@ -26,10 +27,11 @@ export function isModifierHeld(latch: ModifierLatch): boolean {
   return latch !== "off";
 }
 
-// releaseAfterKey lets go of the modifiers that were held for one key; locked ones stay.
+// releaseAfterKey は、1キーのために押さえていた修飾を外す。ロックしたものは残す。
 export function releaseAfterKey(modifiers: Modifiers): Modifiers {
-  return {
-    ctrl: modifiers.ctrl === "once" ? "off" : modifiers.ctrl,
-    alt: modifiers.alt === "once" ? "off" : modifiers.alt,
-  };
+  const released = { ...modifiers };
+  for (const name of modifierNames) {
+    if (released[name] === "once") released[name] = "off";
+  }
+  return released;
 }

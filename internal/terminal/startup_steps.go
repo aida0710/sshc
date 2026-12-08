@@ -59,14 +59,14 @@ func startupStepsWait(steps []StartupStep) bool {
 	return false
 }
 
-// runStartupSteps は、startup の手順を、process へ1つずつ打ち込む。待つ文字のある手順は、まずそれを待つ。
-// 手順が終わったとき、手順の文字が時間内に出なかったとき、process がもうセッションのものでないとき
-// （再接続が入れ替えたか、セッションが終わった）に止まる。
-func (s *Session) runStartupSteps(process Process, generation uint64, startup Startup) {
+// runStartupSteps は、startup の手順を、process へ1つずつ打ち込み、すべて打ち込めたかを返す。待つ文字のある
+// 手順は、まずそれを待つ。手順が終わったとき、手順の文字が時間内に出なかったとき、process がもうセッションの
+// ものでないとき（再接続が入れ替えたか、セッションが終わった）に止まる。
+func (s *Session) runStartupSteps(process Process, generation uint64, startup Startup) bool {
 	shell, ok := process.(ShellOutput)
 	if !ok {
 		s.announceStartup(generation, startupStepsUnwatchableNotice)
-		return
+		return false
 	}
 	watched := newWatchedShellOutput()
 	stop := shell.WatchShellOutput(watched.add)
@@ -75,23 +75,24 @@ func (s *Session) runStartupSteps(process Process, generation uint64, startup St
 		if step.Wait != "" {
 			found := watched.waitFor(step.Wait, startup.Wait, s.stopping, s.done)
 			if !s.isGeneration(generation) {
-				return
+				return false
 			}
 			if !found {
 				if step.Optional {
 					continue
 				}
 				s.announceStartup(generation, fmt.Sprintf(startupStepTimedOutNotice, step.Wait, int(startup.Wait/time.Second)))
-				return
+				return false
 			}
 		}
 		if !s.isGeneration(generation) {
-			return
+			return false
 		}
 		// この手順の前にシェルが書いたものは、次の手順の答えにならない。
 		watched.forget()
 		_, _ = process.Write(step.payload())
 	}
+	return true
 }
 
 // isGeneration は、generation がまだセッションの process で、セッションが止まっていないかを返す。

@@ -1,3 +1,4 @@
+import { ApiError } from "../api/client";
 import type { Translate } from "../i18n/context";
 import { codeText, type CodeMessages } from "../i18n/codeText";
 
@@ -18,6 +19,20 @@ export function describeForwardProblem(t: Translate, problem: string): string {
 
 // forwardProblemIsSpecific は、理由の語だけで何が起きたかを言えるかを返す。言えない
 // ときは、engine の detail を補足として出す。
-export function forwardProblemIsSpecific(problem: string): boolean {
+function forwardProblemIsSpecific(problem: string): boolean {
   return problem !== "failed" && Object.hasOwn(forwardProblems, problem);
+}
+
+// describeForwardFailure は、転送を始める・止める操作が断られた理由の言い方である。
+export function describeForwardFailure(t: Translate, caught: unknown): string {
+  if (caught instanceof ApiError) {
+    if (caught.code === "terminal_forward_bind_failed") {
+      const reason = caught.problem?.reason ?? "";
+      if (forwardProblemIsSpecific(reason)) return describeForwardProblem(t, reason);
+      if (caught.problem?.detail) return t("terminal.forwardBindFailed", { detail: caught.problem.detail });
+    }
+    if (caught.code === "terminal_forward_unavailable") return t("terminal.forwardUnavailable");
+    if (caught.code === "invalid_terminal_forward" || caught.code === "invalid_request") return t("terminal.forwardInvalid");
+  }
+  return t("terminal.forwardFailed");
 }

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
-import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
+import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { DiscardDraftDialog } from "../ui/DiscardDraftDialog";
 import { useToast } from "../ui/useToast";
 import { SettingsDraftContext, type DescribeFailure, type DraftPart, type DraftProblem, type SettingsDraft } from "./settingsDraftContext";
 import { changedParts, editGlobal, editMachine, editPreset, noEdits, withEdits, withoutPart, type SettingsEdits, type SettingsPartChange } from "./settingsEdits";
+import { canonicalSettingsPath } from "./settingsRoute";
 import { updateGlobalSettings, updateMachine, updatePresetOf, updateThisMachineGlobalSettings, useSettingsOf, type SettingsLibrary } from "./settingsStore";
 
 // savePart は、下書きの1つの宛先を library のエンジンに書く。
@@ -18,6 +19,10 @@ function savePart(library: SettingsLibrary, part: SettingsPartChange): Promise<v
 type SettingsDraftProviderProps = {
   // library は、下書きを読み書きするエンジン。画面の設定のページはこのマシン、ほかは選んでいるエンジンである。
   library: SettingsLibrary;
+  // pagePath は、出しているページの URL のパス。同じページの別の項目を開く（問い合わせだけが変わる）ときは、ページは
+  // そのままなので下書きを残す。戻る・進むでは、ブラウザが先に URL を変えてから確かめに来るので、今の URL ではなく
+  // これと比べる。
+  pagePath?: string | undefined;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
   onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
   children: ReactNode;
@@ -26,7 +31,7 @@ type SettingsDraftProviderProps = {
 // SettingsDraftProvider は、設定の画面の保存していない変更を持ち、［保存］でまとめて書く。保存は宛先（全体の設定、
 // プリセット、マシン、ショートカットなど）ごとに分かれ、書けた宛先の変更だけを下書きから除く。保存していない変更が
 // あるあいだは、ほかのページや画面へ移る前に、破棄してよいかを確かめる。
-export function SettingsDraftProvider({ library, onNavigationBlockerChange, onNavigateLocation, children }: SettingsDraftProviderProps) {
+export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerChange, onNavigateLocation, children }: SettingsDraftProviderProps) {
   const t = useTranslate();
   const showToast = useToast();
   const { document: stored, loadFailed } = useSettingsOf(library);
@@ -52,7 +57,8 @@ export function SettingsDraftProvider({ library, onNavigationBlockerChange, onNa
     parts.forEach((part) => part.discard());
   }, [parts]);
 
-  const draftDiscard = useDraftDiscardConfirmation({ dirty, discard, onNavigationBlockerChange, onNavigateLocation });
+  const staysOnPage = useCallback((next: BrowserLocation) => pagePath !== undefined && canonicalSettingsPath(next.pathname) === pagePath, [pagePath]);
+  const draftDiscard = useDraftDiscardConfirmation({ dirty, discard, navigationKeepsDraft: staysOnPage, onNavigationBlockerChange, onNavigateLocation });
 
   async function save() {
     if (!dirty || inputInvalid || saving) return;

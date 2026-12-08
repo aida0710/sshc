@@ -582,7 +582,7 @@ describe("SettingsPanel", () => {
     expect(presetSaved()?.terminal).toEqual({ maxSessions: 4 });
   });
 
-  it("saves the engine's replay buffer, the shell profile and whether to show the running command, from Sessions", async () => {
+  it("saves the engine's replay buffer, the shell profile and how sessions are named, from Sessions", async () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
@@ -591,10 +591,24 @@ describe("SettingsPanel", () => {
     await user.type(within(region).getByLabelText("Engine replay buffer (KiB)"), "64");
     await waitFor(() => expect(within(region).getByLabelText(/^Default local shell/)).toBeEnabled());
     await user.selectOptions(within(region).getByLabelText(/^Default local shell/), "fish");
-    await user.click(within(region).getByRole("checkbox", { name: "Show the running command in the pane title" }));
+    await user.selectOptions(within(region).getByLabelText(/^Session name/), "Shell title with the running command");
     await saveSettings(user);
 
-    await waitFor(() => expect(presetSaved()?.terminal).toEqual({ scrollbackBytes: 65536, localShellProfile: "fish", runningCommandTitle: false }));
+    await waitFor(() => expect(presetSaved()?.terminal).toEqual({ scrollbackBytes: 65536, localShellProfile: "fish", preferGeneratedTitle: false }));
+  });
+
+  it("saves that reopening does not offer to resume Claude Code, from Sessions", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const checkbox = within(region).getByRole("checkbox", { name: "Resume Claude Code in its conversation when reopening sessions" });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    expect(checkbox).toBeChecked();
+    await user.click(checkbox);
+    await saveSettings(user);
+
+    await waitFor(() => expect(presetSaved()?.terminal).toEqual({ restartPrograms: false }));
   });
 
   it("saves the browser's scrollback, the terminals kept hidden, the JIS yen key and ligatures, from Terminal", async () => {

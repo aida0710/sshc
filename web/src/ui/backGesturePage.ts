@@ -9,8 +9,8 @@
 const shrinkAtEnd = 0.1;
 const shiftAtEnd = 16;
 const cornerAtEnd = 28;
-// A gesture taken back grows back to its place quickly, slowing down as it lands.
-const settleTransition = "200ms cubic-bezier(0.2, 0, 0, 1)";
+// やめた戻るジェスチャーのページは、指を待たせないよう短く元の場所へ戻し、止まり際をゆっくりにする。
+const settleTransition = "var(--transition-duration-settle) var(--ease-move)";
 
 function appElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(".sshc-app");

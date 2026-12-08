@@ -16,7 +16,7 @@ const shellMovesToSource = "\x1b]7;file://host/home/me\x1b\\\x1b]7;file://host/h
 
 // openLosing は、最初の接続に first を返し、次からは新しい Process を返すセッションを開く。
 // 返す spy は、開いた回数を言う。
-func openLosing(t *testing.T, first *fakeProcess) (*terminal.Session, *tmuxNameSpy) {
+func openLosing(t *testing.T, first terminal.Process) (*terminal.Session, *tmuxNameSpy) {
 	t.Helper()
 	spy := &tmuxNameSpy{process: func(open int) terminal.Process {
 		if open == 1 {

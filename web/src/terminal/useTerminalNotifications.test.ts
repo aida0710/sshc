@@ -112,6 +112,59 @@ describe("useTerminalNotifications", () => {
       await waitFor(() => expect(bridge.cancelNotification).toHaveBeenCalledWith("sshc-terminal-one"));
     });
 
+    // 同じセッションの通知は同じ tag で出るので、OS の通知センターでは新しい通知が古い通知を置き換える。
+    it("sends a newer notification of the same session under the same tag so that it replaces the older one", async () => {
+      const bridge = fakeAndroidBridge();
+      window.sshcAndroid = bridge;
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      const { rerender } = renderHook(
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: vi.fn() }),
+        { initialProps: { current: [initial] } },
+      );
+      rerender({ current: [notified(1)] });
+      rerender({ current: [notified(2)] });
+
+      await waitFor(() => expect(bridge.showNotification).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(bridge.showNotification).mock.calls.map(([tag]) => tag)).toEqual(["sshc-terminal-one", "sshc-terminal-one"]);
+    });
+
+    it("takes the notification back once the program starts working again", async () => {
+      const bridge = fakeAndroidBridge();
+      window.sshcAndroid = bridge;
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      const done = { state: "done", version: 4, changedAt: "2026-12-08T09:00:00Z" } as const;
+      const { rerender } = renderHook(
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: vi.fn() }),
+        { initialProps: { current: [{ ...initial, mainProgramStatus: done }] as TerminalSession[] } },
+      );
+      rerender({ current: [{ ...notified(1), mainProgramStatus: done }] });
+      await waitFor(() => expect(bridge.showNotification).toHaveBeenCalled());
+      // サブエージェントだけが動いても、親の記録は変わらないので取り下げない。
+      rerender({ current: [{ ...notified(1), mainProgramStatus: done, programStatus: { state: "working", version: 5, changedAt: "2026-12-08T09:00:00Z" } }] });
+      expect(bridge.cancelNotification).not.toHaveBeenCalled();
+
+      rerender({ current: [{ ...notified(1), mainProgramStatus: { state: "working", version: 6, changedAt: "2026-12-08T09:00:00Z" } }] });
+
+      expect(bridge.cancelNotification).toHaveBeenCalledExactlyOnceWith("sshc-terminal-one");
+    });
+
+    it("keeps a notification that came while the program works when the program only reports its work again", async () => {
+      const bridge = fakeAndroidBridge();
+      window.sshcAndroid = bridge;
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      const working = (version: number) => ({ state: "working", message: `step ${version}`, version, changedAt: "2026-12-08T09:00:00Z" }) as const;
+      const { rerender } = renderHook(
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: vi.fn() }),
+        { initialProps: { current: [{ ...initial, mainProgramStatus: working(1) }] as TerminalSession[] } },
+      );
+      rerender({ current: [{ ...notified(1), mainProgramStatus: working(1) }] });
+      await waitFor(() => expect(bridge.showNotification).toHaveBeenCalled());
+
+      rerender({ current: [{ ...notified(1), mainProgramStatus: working(2) }] });
+
+      expect(bridge.cancelNotification).not.toHaveBeenCalled();
+    });
+
     it("takes back the notifications of a session that was closed", async () => {
       const bridge = fakeAndroidBridge();
       window.sshcAndroid = bridge;

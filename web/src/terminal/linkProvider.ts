@@ -2,9 +2,9 @@ import type { IBufferRange, Terminal } from "@xterm/xterm";
 import { modifierOpensLink, type TerminalLinkMatch } from "./links";
 import { findBufferLinks } from "./bufferLinks";
 
-// Offers the URLs and paths found in the buffer to the mouse. A modifier-click opens a URL directly; a plain
-// click hands the match to the caller for a popover. xterm draws no line under the pointed link: point hands
-// its range over, and the caller underlines it as a touch terminal underlines its links (linkUnderlines.ts).
+// バッファの中の URL とパスを、マウスで押せるようにする。修飾キーを押したままのクリックは URL を open に渡し、
+// ただのクリックは、ポップオーバーを開けるよう呼ぶ側に渡す。指したリンクに xterm は線を引かない。point がその範囲を
+// 渡し、呼ぶ側がタッチのターミナルと同じ線を引く（linkUnderlines.ts）。
 export function attachLinkProvider(view: Terminal, {
   open,
   select,
@@ -12,7 +12,8 @@ export function attachLinkProvider(view: Terminal, {
   allowWindowsPaths = () => false,
 }: {
   allowWindowsPaths?: () => boolean;
-  open: (target: string) => void;
+  // open は、修飾キーを押したままのクリックで、URL をすぐ開く。開き方（転送するか）は呼ぶ側が決める。
+  open: (link: TerminalLinkMatch, event: MouseEvent) => void;
   select: (link: TerminalLinkMatch, event: MouseEvent) => void;
   // point follows the pointer onto a link (its range) and off it (null).
   point: (range: IBufferRange | null) => void;
@@ -28,7 +29,7 @@ export function attachLinkProvider(view: Terminal, {
         leave: () => point(null),
         activate: (event: MouseEvent) => {
           if (match.kind === "url" && modifierOpensLink(event)) {
-            open(match.target);
+            open(match, event);
             return;
           }
           select(match, event);

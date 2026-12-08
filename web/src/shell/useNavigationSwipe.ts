@@ -14,7 +14,8 @@ const longPressMillis = 400;
 // Where a swipe must not start: text fields select by dragging, and anything that scrolls sideways needs the
 // sideways swipe for itself. The terminal scrolls only up and down, so a sideways swipe over it is the
 // navigation's; its text is selected with a long press, which longPressMillis leaves alone.
-const ownsTouchSelector = "input, textarea, select, [contenteditable='true']";
+// data-owns-touch は、指の動きを自分で読む部品（キーバーのジョイスティック）に付ける。
+const ownsTouchSelector = "input, textarea, select, [contenteditable='true'], [data-owns-touch]";
 
 type Gesture = {
   // The panel the finger moves and the backdrop that darkens with it, taken when the finger goes down.

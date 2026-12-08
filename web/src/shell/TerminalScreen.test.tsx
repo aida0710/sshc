@@ -52,6 +52,7 @@ function runTargets(selected: string | null, api = enginesApi()): RunTargetsStat
     vaultUnlock: { unlockFor: null, revision: 0, ask: vi.fn(), close: vi.fn(), unlocked: vi.fn() },
     engineInfo: { openFor: null, ask: vi.fn(), close: vi.fn() },
     unread: new Set(),
+    others: [],
   };
 }
 
@@ -64,6 +65,8 @@ function Screen({ api, targets, connectedEngines = new Set() }: { api: TerminalS
       visible
       terminalSessions={terminalSessions}
       activeSessionId={null}
+      overviewEntries={[]}
+      onShowSession={vi.fn()}
       splitView={splitView}
       settings={{ appearance: { palette: "", font: "", background: "" } }}
       hostAppearance={new Map()}
@@ -298,6 +301,8 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       visible
       terminalSessions={terminalSessions}
       activeSessionId={null}
+      overviewEntries={[]}
+      onShowSession={vi.fn()}
       splitView={splitView}
       settings={{ appearance: { palette: "", font: "", background: "" } }}
       hostAppearance={new Map()}

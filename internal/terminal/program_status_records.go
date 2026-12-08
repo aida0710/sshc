@@ -1,6 +1,10 @@
 package terminal
 
-import "strings"
+import (
+	"sort"
+	"strings"
+	"time"
+)
 
 // programStatusRecords は、1つのセッションの OSC 7501 の記録を、id ごとに持つ。"" は根である。記録は画面では
 // なくセッションのものなので、代替画面は記録に触れない。done と error の記録は、報告が置き換えるか消すまで
@@ -12,8 +16,9 @@ type programStatusRecords struct {
 	updates uint64
 }
 
-// apply は、報告1つを受け取る。報告は記録を丸ごと置き換えるので、報告に無いキーは無くなる。
-func (r *programStatusRecords) apply(report programStatusReport) {
+// apply は、報告1つを at に受け取る。報告は記録を丸ごと置き換えるので、報告に無いキーは無くなる。前の記録と
+// 同じ状態の報告は、状態が変わった時刻（ChangedAt）を前の記録から引き継ぐ。
+func (r *programStatusRecords) apply(report programStatusReport, at time.Time) {
 	if report.clear {
 		r.clear(report.id)
 		return
@@ -24,6 +29,10 @@ func (r *programStatusRecords) apply(report programStatusReport) {
 	r.updates++
 	status := report.status
 	status.Version = r.updates
+	status.ChangedAt = at
+	if previous, found := r.byID[report.id]; found && previous.State == status.State {
+		status.ChangedAt = previous.ChangedAt
+	}
 	r.byID[report.id] = status
 	if len(r.byID) > maxProgramStatusRecords {
 		r.dropLeastRecentlyUpdated()
@@ -89,11 +98,41 @@ var programStatusUrgency = map[ProgramStatusState]int{
 	ProgramStatusBlocked: 4,
 }
 
-// summary は、セッションの一覧に出す記録である。いちばん急ぎのもの、同じならその中でいちばん新しいものを
-// 選び、それが属するプログラムの名前を付ける。無ければ nil。
+// summary は、セッションの一覧に出す記録である。子の記録（サブエージェントなど）も含めて選ぶ。
 func (r *programStatusRecords) summary() *ProgramStatus {
+	return r.summaryOf(func(string) bool { return true })
+}
+
+// mainSummary は、通知と音が従う記録である。親の記録だけから選ぶ。サブエージェントのような子の記録が待ったり
+// 終わったりしても、親のプログラムが同じことを言うまでは、ユーザーを呼ばない。
+func (r *programStatusRecords) mainSummary() *ProgramStatus {
+	return r.summaryOf(r.isMainRecord)
+}
+
+// isMainRecord は、記録が親の記録かを返す。祖先の記録（根の記録 "" を含む）が1つも無い記録を親とする。仕様では
+// どの記録も根の子だが、根を報告しないプログラムが id だけで並べた記録（build、deploy）は、それぞれを親として扱う。
+// エンジンが画面やタイトルから読んだ記録は、根を報告できないプログラムの代わりなので、いつも親である。
+func (r *programStatusRecords) isMainRecord(id string) bool {
+	if id == "" || id == screenPromptRecordID || id == geminiCLITitleRecordID {
+		return true
+	}
+	for ancestor := id; ancestor != ""; {
+		ancestor = parentProgramStatusID(ancestor)
+		if _, recorded := r.byID[ancestor]; recorded {
+			return false
+		}
+	}
+	return true
+}
+
+// summaryOf は、included が受け入れる記録のうち、いちばん急ぎのもの、同じならその中でいちばん新しいものを
+// 選び、それが属するプログラムの名前を付ける。無ければ nil。
+func (r *programStatusRecords) summaryOf(included func(id string) bool) *ProgramStatus {
 	chosenID, found := "", false
 	for id, record := range r.byID {
+		if !included(id) {
+			continue
+		}
 		if !found {
 			chosenID, found = id, true
 			continue
@@ -114,6 +153,28 @@ func (r *programStatusRecords) summary() *ProgramStatus {
 	}
 	status.App = r.appOf(chosenID)
 	return &status
+}
+
+// ProgramStatusRecord は、OSC 7501 の記録1つと、それを見分ける id である。id にスラッシュのある記録は、
+// プログラムの中の子（サブエージェントなど）である。
+type ProgramStatusRecord struct {
+	ID     string
+	Status ProgramStatus
+}
+
+// all は、記録のすべてを id の順に返す。どの記録にも、summary と同じく、それが属するプログラムの名前を付ける。
+func (r *programStatusRecords) all() []ProgramStatusRecord {
+	records := make([]ProgramStatusRecord, 0, len(r.byID))
+	for id, record := range r.byID {
+		if record.Progress != nil {
+			percent := *record.Progress
+			record.Progress = &percent
+		}
+		record.App = r.appOf(id)
+		records = append(records, ProgramStatusRecord{ID: id, Status: record})
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].ID < records[j].ID })
+	return records
 }
 
 // appOf は、記録 id の名前か、名前を持ついちばん近い親の名前である。あいだに記録が無くても、親として数える。
@@ -139,16 +200,25 @@ func parentProgramStatusID(id string) string {
 	return id[:index]
 }
 
-// acceptProgramStatus は、報告か問い合わせを、送った世代から受け取る。
-func (s *Session) acceptProgramStatus(generation uint64, report programStatusReport) {
+// ProgramStatusRecords は、セッションが持つ OSC 7501 の記録のすべてを id の順に返す。セッションの一覧は、いちばん
+// 急ぎの1つ（View の ProgramStatus）しか持たない。
+func (s *Session) ProgramStatusRecords() []ProgramStatusRecord {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.programStatus.all()
+}
+
+// acceptProgramStatus は、報告か問い合わせを、送った世代から at に受け取る。
+func (s *Session) acceptProgramStatus(generation uint64, report programStatusReport, at time.Time) {
 	s.mutex.Lock()
 	if generation != s.generation || s.exited != nil {
 		s.mutex.Unlock()
 		return
 	}
 	if !report.query {
-		s.programStatus.apply(report)
+		s.programStatus.apply(report, at)
 		s.reportBlockedProgramLocked()
+		s.requestProgramLaunchLocked()
 	}
 	s.mutex.Unlock()
 	if report.query {
@@ -171,6 +241,8 @@ func (s *Session) acceptPromptStarted(generation uint64) {
 	}
 	s.endActiveProgramStatusLocked()
 	s.reportBlockedProgramLocked()
+	// シェルがプロンプトに戻ったので、前面のプログラムは終わった。
+	s.launchLookup.forget()
 }
 
 // acceptTerminalReset は、RIS に従う。RIS はすべての記録を消す。

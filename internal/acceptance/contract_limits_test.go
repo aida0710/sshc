@@ -109,6 +109,12 @@ func TestAPILimitsMatchTheGoLimits(t *testing.T) {
 		{"KeyBarPreset", "moreKeys", "maxItems", validate.MaxKeyBarMoreKeys},
 		{"KeyBarKey", "label", "maxLength", validate.MaxKeyBarLabelLength},
 		{"KeyBarKey", "text", "maxLength", validate.MaxKeyBarTextLength},
+		{"InterfaceSettings", "joystickRepeatDelayMilliseconds", "minimum", validate.MinJoystickRepeatDelayMilliseconds},
+		{"InterfaceSettings", "joystickRepeatDelayMilliseconds", "maximum", validate.MaxJoystickRepeatDelayMilliseconds},
+		{"InterfaceSettings", "joystickVerticalRepeatsPerSecond", "minimum", validate.MinJoystickRepeatsPerSecond},
+		{"InterfaceSettings", "joystickVerticalRepeatsPerSecond", "maximum", validate.MaxJoystickRepeatsPerSecond},
+		{"InterfaceSettings", "joystickHorizontalRepeatsPerSecond", "minimum", validate.MinJoystickRepeatsPerSecond},
+		{"InterfaceSettings", "joystickHorizontalRepeatsPerSecond", "maximum", validate.MaxJoystickRepeatsPerSecond},
 
 		{"FileTransferSettings", "maxConcurrent", "maximum", sftp.MaxTransferConcurrency},
 		{"FileTransferSettings", "largeFileThresholdBytes", "minimum", sftp.MinLargeFileThreshold},

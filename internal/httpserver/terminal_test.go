@@ -261,6 +261,8 @@ type terminalFixture struct {
 	typedPassword  string
 	passwordSavers []*passwordSavingReadinessPTY
 	typedAnswers   recordedTypedPasswordAnswers
+	// restartPrograms は、ターミナルの設定の restartPrograms である。
+	restartPrograms atomic.Bool
 }
 
 func (f *terminalFixture) connect(alias string) terminal.Process {
@@ -472,9 +474,10 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 		Connect: func(_ context.Context, alias string, _ terminal.Size) (terminal.Process, error) {
 			return fixture.connect(alias), nil
 		},
-		Connected:      fixture.record,
-		TypedPasswords: &fixture.typedAnswers,
-		ExpectedOrigin: fixture.origin,
+		Connected:       fixture.record,
+		TypedPasswords:  &fixture.typedAnswers,
+		ExpectedOrigin:  fixture.origin,
+		RestartPrograms: fixture.restartPrograms.Load,
 	})
 	server.Config.Handler = engine
 	server.Start()
@@ -708,6 +711,24 @@ func TestDescribeSessionIncludesSSHConnectionProgress(t *testing.T) {
 	if described.Progress == nil || described.Progress.Phase != api.Authenticating ||
 		described.Progress.Alias != "bastion" || described.Progress.Hop != 1 || described.Progress.Hops != 2 {
 		t.Fatalf("progress = %+v", described.Progress)
+	}
+}
+
+func TestDescribedSessionNamesItsProgramAndTheFolderToDim(t *testing.T) {
+	described := describeSession(terminal.View{
+		ID: "one", Kind: terminal.KindShell, Title: "vim ~/src", Started: time.Now(), State: terminal.StateConnected,
+		Presentation: terminal.Presentation{
+			DisplayTitle: "vim ~/src", TitleSource: terminal.TitleProgram, Program: "vim", Directory: "~/src",
+		},
+	})
+	presentation := described.Presentation
+	if presentation.TitleSource != api.Program || presentation.Program == nil ||
+		*presentation.Program != "vim" || presentation.Directory == nil || *presentation.Directory != "~/src" {
+		t.Fatalf("presentation = %+v", presentation)
+	}
+	unknown := describeSession(terminal.View{ID: "two", Kind: terminal.KindSSH, Title: "r100", Started: time.Now()})
+	if unknown.Presentation.Program != nil || unknown.Presentation.Directory != nil {
+		t.Fatalf("presentation without a known program = %+v", unknown.Presentation)
 	}
 }
 

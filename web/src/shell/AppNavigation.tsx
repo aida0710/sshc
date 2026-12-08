@@ -29,6 +29,9 @@ import type { HostEntry, HostIdentity } from "../api/config";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import type { SeenProgramStatus } from "../terminal/programStatus";
 import { navigationWidth } from "./navigationLayout";
+import type { RunTargetActivitySource } from "../terminal/sessionActivity";
+import type { ActivitySelection } from "../terminal/SessionActivityList";
+import type { SessionRowReveal } from "../terminal/useRevealSessionRow";
 import type { SessionShortcutRequest } from "./useAppShortcuts";
 
 // A phone reaches the other sections and Menu from the bar at the bottom (MobileNavigation), so its
@@ -74,6 +77,9 @@ export function AppNavigation({
   directDestination,
   onOpenCommandPalette,
   sessionShortcut = null,
+  activitySources,
+  onShowSessionOnRunTarget,
+  revealSession = null,
 }: {
   navigationRef?: RefObject<HTMLElement | null>;
   navigationId: string;
@@ -118,6 +124,11 @@ export function AppNavigation({
   onOpenCommandPalette: () => void;
   // sessionShortcut is the last new session or close session shortcut, for the session list to answer.
   sessionShortcut?: SessionShortcutRequest | null;
+  // activitySources と onShowSessionOnRunTarget は、セッションの一覧の状態ごとの並びが使う（WorkspaceTree）。
+  activitySources?: readonly RunTargetActivitySource[];
+  onShowSessionOnRunTarget?: (selection: ActivitySelection) => void;
+  // revealSession は、セッションの履歴の戻る・進むで着いたセッション。その行を一覧の見える位置へ送る。
+  revealSession?: SessionRowReveal | null;
 }) {
   const sftpTransferManager = useSftpTransferManager();
   const t = useTranslate();
@@ -241,6 +252,9 @@ export function AppNavigation({
           runTarget={runTargets.selected}
           loading={runTargetLink.phase !== "ready" && runTargetLink.phase !== "refused"}
           sessionShortcut={sessionShortcut}
+          revealSession={revealSession}
+          {...(activitySources === undefined ? {} : { activitySources })}
+          {...(onShowSessionOnRunTarget === undefined ? {} : { onShowSessionOnRunTarget })}
         />
       </div>
 

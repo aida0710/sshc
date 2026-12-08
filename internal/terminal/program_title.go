@@ -1,0 +1,149 @@
+package terminal
+
+import (
+	"regexp"
+	"time"
+)
+
+// 一覧とペインの名前を、前面のプログラムから決める。既定では「プログラム ~/フォルダ」と出す（作った名前。Rex の
+// 「Prefer generated titles」と同じ）。ユーザーが付けた名前と、走っているプログラムが自分で送った名前（Claude Code の
+// 「✳ …」、vim）は、そのまま出す。シェルがプロンプトで送った名前（`aida@r100: ~`）より作った名前を先に出すかは、
+// 設定で選ぶ。選ばないときは、シェルの名前の前に走っているコマンドの名前を足す（「sleep · aida@r100: ~」）。名前を
+// 前に置くのは、一覧の幅で後ろが切れても、何が動いているかが残るようにするためである。
+
+// runningCommandTitleDelay は、コマンドの名前を出すまでに、そのコマンドが動いている
+// べき長さである。`ls` のようにすぐ終わるコマンドで、名前がちらつかないようにする。
+const runningCommandTitleDelay = time.Second
+
+// runningCommandTitleSeparator は、コマンドの名前とシェルが送ったタイトルのあいだに置く。
+const runningCommandTitleSeparator = " · "
+
+// titleGroupUnresolved は、名前を送ったのがシェルかプログラムかが、まだ分からないことを表す。SSH の接続先の前面は
+// 裏で読み直すので、名前が届いたときに手元にあるのは、それより前の状態である。
+const titleGroupUnresolved = -1
+
+// shownTitle は、一覧とペインに出す名前と、その出どころである。
+type shownTitle struct {
+	text   string
+	source TitleSource
+	// program は、名前の横にアイコンを出すプログラムの名前である。分からなければ ""。
+	program string
+	// directory は、source が TitleProgram のとき、プログラムの名前の後ろに淡く出すフォルダである。
+	directory string
+}
+
+// showsRunningCommand は、設定がペイン名に前面のプログラムを出すことを許しているかである。
+// 許していないときも、タイトルを送ったのがどのプログラムかは覚えておく（acceptTitle）。
+// 設定を戻したときに、すぐ正しい名前を出すためである。
+func (s *Session) showsRunningCommand() bool {
+	return s.runningCommandTitle == nil || s.runningCommandTitle()
+}
+
+// prefersGeneratedTitle は、シェルが送った名前より、作った名前を先に出すかである。
+func (s *Session) prefersGeneratedTitle() bool {
+	return s.preferGeneratedTitle == nil || s.preferGeneratedTitle()
+}
+
+// foregroundProgram は、前面のプログラムを Process に聞く。
+func (s *Session) foregroundProgram() (ForegroundProgram, bool) {
+	process, connected := s.connectedProcess()
+	reporter, ok := process.(ForegroundReporter)
+	if !connected || !ok {
+		return ForegroundProgram{}, false
+	}
+	return reporter.ForegroundProgram()
+}
+
+// connectedProcess は、セッションの Process と、それがいまつながっていて前面を聞けるかを返す。Process に聞く
+// ことはシステムコールになるので、Session.mutex を放してから聞く。
+func (s *Session) connectedProcess() (Process, bool) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.process, s.state == StateConnected && s.exited == nil && !s.stoppedLocked()
+}
+
+// resolveTitleGroupLocked は、送り主の分からない名前を、名前が届いたあとに読んだ前面の状態から決める。
+func (s *Session) resolveTitleGroupLocked(program ForegroundProgram, known bool) {
+	if s.shell.titleGroup != titleGroupUnresolved || !known || program.ObservedAt.Before(s.shell.titleReceivedAt) {
+		return
+	}
+	s.shell.titleGroup = 0
+	if !program.AtPrompt {
+		s.shell.titleGroup = program.Group
+	}
+}
+
+// promptTitleShape は、シェルがプロンプトで自動で送る名前の形である。`user@host: dir`（Debian と Ubuntu の bash の
+// 既定）、`user@host:dir`（oh-my-zsh）、フォルダだけ（fish）。
+var promptTitleShape = regexp.MustCompile(`^(?:[\w.-]+@[\w.-]+: ?)?[~/]\S*$`)
+
+// isPromptTitle は、名前がシェルがプロンプトで自動で送る形かを返す。この形の名前だけを、作った名前に替える。
+// シェルに送らせた名前（`printf '\e]0;deploy\a'`）は、ユーザーがわざわざ付けた名前なので残す。
+func isPromptTitle(title string) bool {
+	if _, ok := workingDirectoryFromTitle(title); ok {
+		return true
+	}
+	return promptTitleShape.MatchString(title)
+}
+
+// shownTitleLocked は、一覧とペインに出す名前を返す。known は、前面のプログラム program が分かったかである。
+func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownTitle {
+	plain := shownTitle{text: s.title, source: s.titleSource}
+	if !known {
+		return plain
+	}
+	commandShown := !program.AtPrompt && program.Running >= runningCommandTitleDelay
+	name := program.Shell
+	if commandShown {
+		name = program.Name
+	}
+	plain.program = name
+	// tmux を開く接続では、シェルの代わりに tmux のクライアントが前面にいる。「tmux ~」より接続名のほうが分かる。
+	if s.titlePinned || name == "" || s.tmuxSession != "" {
+		return plain
+	}
+	if title := s.shell.title; title != "" {
+		group := s.shell.titleGroup
+		// 送り主がまだ分からないときは、プロンプトの形ならシェルと見る。プロンプトのたびに届くので、分かるまで待つと、
+		// コマンドを打つたびに名前が入れ替わって見える。
+		fromShell := group == 0 || group == titleGroupUnresolved && isPromptTitle(title)
+		leftByEarlierProgram := group > 0 && !(commandShown && group == program.Group)
+		switch {
+		case leftByEarlierProgram:
+			// 終わったプログラムの名前は、作った名前に替える。
+		case !fromShell:
+			// 走っているプログラムが自分で付けた名前は、そのまま出す。送り主が分かるまでも、届いた名前を出す。
+			return plain
+		case !s.prefersGeneratedTitle():
+			if commandShown {
+				plain.text = name + runningCommandTitleSeparator + title
+			}
+			return plain
+		case !isPromptTitle(title):
+			return plain
+		}
+	}
+	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、シェルがプロンプトで送った名前より
+	// 作った名前を先に出す、のどれか。
+	return s.generatedTitleLocked(name, program.Directory)
+}
+
+// generatedTitleLocked は、「プログラム ~/フォルダ」の名前を作る。前面のプログラムのフォルダが分からなければ、
+// シェルが最後に報告したフォルダを使う。どちらも無ければ、プログラムの名前だけにする。
+func (s *Session) generatedTitleLocked(name, directory string) shownTitle {
+	if directory == "" {
+		directory = s.workingDirectory
+		if s.kind == KindShell {
+			directory = HomeRelativeDirectory(directory, localHomeDirectory())
+		}
+	}
+	// 接続先から読んだフォルダは、制御文字や向きを変える文字で、別の名前に見せかけられる。
+	if !isDirectoryText(directory) {
+		directory = ""
+	}
+	text := name
+	if directory != "" {
+		text += " " + directory
+	}
+	return shownTitle{text: text, source: TitleProgram, program: name, directory: directory}
+}

@@ -27,8 +27,12 @@ export function useAppViewport() {
       const height = viewport?.height ?? window.innerHeight;
       root.style.setProperty("--app-viewport-height", `${height}px`);
       root.style.setProperty("--app-viewport-top", `${viewport?.offsetTop ?? 0}px`);
-      const keyboardOpen = editing && Math.max(fullHeight, window.innerHeight) - height > 120;
+      const shortened = Math.max(fullHeight, window.innerHeight) - height > 120;
+      const keyboardOpen = editing && shortened;
       root.dataset.keyboardOpen = String(keyboardOpen);
+      // 欄からフォーカスが外れても、キーボードが下がりきるまで表示の高さは短いままである。その間も画面を短い
+      // ままに扱うもの（terminal/keyboardSlide.ts）のために、フォーカスに関わらず短さを示す。
+      root.dataset.viewportShortened = String(shortened);
       if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
       if (keyboardOpen && active instanceof HTMLElement && !active.closest("[data-terminal-host], .monaco-editor")) {
         // A modal's footer can obscure a field after the WebView shrinks or
@@ -56,6 +60,7 @@ export function useAppViewport() {
       root.style.removeProperty("--app-viewport-height");
       root.style.removeProperty("--app-viewport-top");
       delete root.dataset.keyboardOpen;
+      delete root.dataset.viewportShortened;
     };
   }, []);
 }

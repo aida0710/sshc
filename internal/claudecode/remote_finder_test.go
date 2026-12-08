@@ -198,6 +198,35 @@ func TestRemoteClaudeCodeIsIdentifiedOnceAndOnlyCheckedOnLaterRequests(t *testin
 	}
 }
 
+func TestShellOfTheConnectionIsIdentifiedOnceForTitlesAndConversations(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	finder := claudecode.NewRemoteFinder(remote)
+	for range 2 {
+		shell, err := finder.InteractiveShell(context.Background())
+		if err != nil || shell != remoteShell {
+			t.Fatalf("InteractiveShell() = %d, %v; want %d", shell, err, remoteShell)
+		}
+	}
+	findConversation(t, finder)
+	if probes := remote.probes.Load(); probes != 1 {
+		t.Fatalf("probes = %d, want the shell identified once", probes)
+	}
+}
+
+func TestHostWhoseShellCannotBeToldIsNotProbedForItAgain(t *testing.T) {
+	remote := newPelican(t)
+	remote.probe = []byte("sshc-foreground-probe\x00no-proc\x00")
+	finder := claudecode.NewRemoteFinder(remote)
+	for range 2 {
+		if _, err := finder.InteractiveShell(context.Background()); err == nil {
+			t.Fatal("InteractiveShell() on a host without /proc succeeded")
+		}
+	}
+	if probes := remote.probes.Load(); probes != 1 {
+		t.Fatalf("probes = %d, want one", probes)
+	}
+}
+
 func TestAnotherProgramInFrontOfTheShellMakesTheFinderIdentifyAgain(t *testing.T) {
 	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
 	finder := claudecode.NewRemoteFinder(remote)
@@ -392,5 +421,41 @@ func TestImageForRemoteClaudeCodeIsWrittenInTheCacheFolderOfItsUser(t *testing.T
 	}
 	if _, err := os.Stat(remote.local(path)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRemoteClaudeCodeNamesItsConversationAndTheFlagsToStartItAgainWith(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	writeFile(t, remote.local("/proc/"+strconv.Itoa(remoteClaudeCode)+"/cmdline"),
+		"claude\x00--dangerously-skip-permissions\x00--model\x00opus\x00--system-prompt\x00be brief\x00")
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != sessionID || strings.Join(got.Flags, " ") != "--model opus" {
+		t.Errorf("Resumption = %+v", got)
+	}
+}
+
+func TestRemoteClaudeCodeWhoseArgumentsCannotBeReadIsStillContinuedInItsConversation(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != sessionID || len(got.Flags) != 0 {
+		t.Errorf("Resumption = %+v", got)
+	}
+}
+
+func TestRemoteClaudeCodeRunWithPrintIsNotContinued(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	writeFile(t, remote.local("/proc/"+strconv.Itoa(remoteClaudeCode)+"/cmdline"), "claude\x00-p\x00summarize\x00")
+	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := foreground.Resumption; got.Conversation != "" {
+		t.Errorf("Resumption = %+v, want nothing for a print run", got)
 	}
 }

@@ -567,6 +567,7 @@ func (e TerminalIndeterminateProgressState) Valid() bool {
 const (
 	Connection TerminalPresentationTitleSource = "connection"
 	Fallback   TerminalPresentationTitleSource = "fallback"
+	Program    TerminalPresentationTitleSource = "program"
 	Terminal   TerminalPresentationTitleSource = "terminal"
 	User       TerminalPresentationTitleSource = "user"
 )
@@ -577,6 +578,8 @@ func (e TerminalPresentationTitleSource) Valid() bool {
 	case Connection:
 		return true
 	case Fallback:
+		return true
+	case Program:
 		return true
 	case Terminal:
 		return true
@@ -2214,6 +2217,13 @@ type TerminalBackground struct {
 	Type  string `json:"type"`
 }
 
+// TerminalClosedSession defines model for TerminalClosedSession.
+type TerminalClosedSession struct {
+	Id          string `json:"id"`
+	Title       string `json:"title"`
+	UndoSeconds int    `json:"undoSeconds"`
+}
+
 // TerminalCommandDispatchRequest defines model for TerminalCommandDispatchRequest.
 type TerminalCommandDispatchRequest struct {
 	Command   *string           `json:"command,omitempty"`
@@ -2471,7 +2481,9 @@ type TerminalPasswordSaveAnswer struct {
 
 // TerminalPresentation defines model for TerminalPresentation.
 type TerminalPresentation struct {
+	Directory    *string                         `json:"directory,omitempty"`
 	DisplayTitle string                          `json:"displayTitle"`
+	Program      *string                         `json:"program,omitempty"`
 	TitlePinned  bool                            `json:"titlePinned"`
 	TitleSource  TerminalPresentationTitleSource `json:"titleSource"`
 }
@@ -2484,13 +2496,14 @@ type TerminalProgramProgress = json.RawMessage
 
 // TerminalProgramStatus defines model for TerminalProgramStatus.
 type TerminalProgramStatus struct {
-	App      *string                    `json:"app,omitempty"`
-	Kind     *TerminalProgramStatusKind `json:"kind,omitempty"`
-	Message  *string                    `json:"message,omitempty"`
-	Progress *int                       `json:"progress,omitempty"`
-	State    TerminalProgramStatusState `json:"state"`
-	Title    *string                    `json:"title,omitempty"`
-	Version  int                        `json:"version"`
+	App       *string                    `json:"app,omitempty"`
+	ChangedAt time.Time                  `json:"changedAt"`
+	Kind      *TerminalProgramStatusKind `json:"kind,omitempty"`
+	Message   *string                    `json:"message,omitempty"`
+	Progress  *int                       `json:"progress,omitempty"`
+	State     TerminalProgramStatusState `json:"state"`
+	Title     *string                    `json:"title,omitempty"`
+	Version   int                        `json:"version"`
 }
 
 // TerminalProgramStatusKind defines model for TerminalProgramStatus.Kind.
@@ -2498,6 +2511,17 @@ type TerminalProgramStatusKind string
 
 // TerminalProgramStatusState defines model for TerminalProgramStatus.State.
 type TerminalProgramStatusState string
+
+// TerminalProgramStatusRecord defines model for TerminalProgramStatusRecord.
+type TerminalProgramStatusRecord struct {
+	Id     string                `json:"id"`
+	Status TerminalProgramStatus `json:"status"`
+}
+
+// TerminalProgramStatusRecordList defines model for TerminalProgramStatusRecordList.
+type TerminalProgramStatusRecordList struct {
+	Records []TerminalProgramStatusRecord `json:"records"`
+}
 
 // TerminalReconnect defines model for TerminalReconnect.
 type TerminalReconnect struct {
@@ -2513,6 +2537,11 @@ type TerminalRestoreOffer struct {
 	Sessions []TerminalRestoreSession `json:"sessions"`
 }
 
+// TerminalRestoreRequest defines model for TerminalRestoreRequest.
+type TerminalRestoreRequest struct {
+	StartPrograms bool `json:"startPrograms"`
+}
+
 // TerminalRestoreResult defines model for TerminalRestoreResult.
 type TerminalRestoreResult struct {
 	Failed int `json:"failed"`
@@ -2524,6 +2553,7 @@ type TerminalRestoreSession struct {
 	Alias            *string                    `json:"alias,omitempty"`
 	Kind             TerminalRestoreSessionKind `json:"kind"`
 	PinnedTitle      *string                    `json:"pinnedTitle,omitempty"`
+	Program          *string                    `json:"program,omitempty"`
 	WorkingDirectory *string                    `json:"workingDirectory,omitempty"`
 	WorkspaceId      string                     `json:"workspaceId"`
 }
@@ -2547,6 +2577,7 @@ type TerminalSession struct {
 	Id                   string                      `json:"id"`
 	Kind                 TerminalSessionKind         `json:"kind"`
 	LastNotification     *TerminalNotification       `json:"lastNotification,omitempty"`
+	MainProgramStatus    *TerminalProgramStatus      `json:"mainProgramStatus,omitempty"`
 	NotificationVersion  *int                        `json:"notificationVersion,omitempty"`
 	PasswordSaveQuestion *bool                       `json:"passwordSaveQuestion,omitempty"`
 	Presentation         *TerminalPresentation       `json:"presentation,omitempty"`
@@ -2572,9 +2603,10 @@ type TerminalSessionState string
 
 // TerminalSessionList defines model for TerminalSessionList.
 type TerminalSessionList struct {
-	MaxSessions  int               `json:"maxSessions"`
-	RestoreOffer *string           `json:"restoreOffer,omitempty"`
-	Sessions     []TerminalSession `json:"sessions"`
+	Closed       *[]TerminalClosedSession `json:"closed,omitempty"`
+	MaxSessions  int                      `json:"maxSessions"`
+	RestoreOffer *string                  `json:"restoreOffer,omitempty"`
+	Sessions     []TerminalSession        `json:"sessions"`
 }
 
 // TerminalStreamTicket defines model for TerminalStreamTicket.

@@ -587,7 +587,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. Remote forwards are not available yet. */
+        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. For a local shell of the run target, which has no SSH connection of its own, only a local forward to localhost or 127.0.0.1 is taken; this machine carries it to that port of the run target's 127.0.0.1 itself, and adds it to the run target's session list. */
         post: operations["remoteEngineStartTerminalForward"];
         delete?: never;
         options?: never;
@@ -697,6 +697,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        post: operations["remoteEngineCloseTerminalSessionWithUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/undo-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        post: operations["remoteEngineUndoCloseTerminalSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/terminal/sessions/{id}/host-key": {
         parameters: {
             query?: never;
@@ -774,6 +808,23 @@ export interface paths {
         };
         /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
         get: operations["remoteEngineTerminalSessionDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/program-statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        get: operations["remoteEngineTerminalSessionProgramStatuses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1062,6 +1113,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminal/sessions/{id}/program-statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every OSC 7501 record the session holds, in the order of their ids. The session list carries only the record that most needs the user; this one also has the records of the program's children (ids with a slash). */
+        get: operations["terminalSessionProgramStatuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminal/sessions/{id}/forwards": {
         parameters: {
             query?: never;
@@ -1121,6 +1189,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["stopTerminalReconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes the session from the list and keeps its process running for the undo time of the preset (terminal.undoCloseSeconds), after which the engine stops it; with the undo time off, it stops it at once. The answer lists the session under closed while it can be brought back. */
+        post: operations["closeTerminalSessionWithUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/undo-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Brings a closed session back to its place in the list, with the same ID and scrollback. 404 terminal_close_not_undoable when its undo time has passed; 409 terminal_session_limit when bringing back a live session would go over the session limit. */
+        post: operations["undoCloseTerminalSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3785,6 +3887,7 @@ export interface components {
             resume?: components["schemas"]["TerminalResumeHint"];
             programProgress?: components["schemas"]["TerminalProgramProgress"];
             programStatus?: components["schemas"]["TerminalProgramStatus"];
+            mainProgramStatus?: components["schemas"]["TerminalProgramStatus"];
             exited?: components["schemas"]["TerminalExit"];
             forwards?: components["schemas"]["TerminalForward"][];
             presentation?: components["schemas"]["TerminalPresentation"];
@@ -3813,12 +3916,23 @@ export interface components {
             title?: string;
             message?: string;
             version: number;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        TerminalProgramStatusRecordList: {
+            records: components["schemas"]["TerminalProgramStatusRecord"][];
+        };
+        TerminalProgramStatusRecord: {
+            id: string;
+            status: components["schemas"]["TerminalProgramStatus"];
         };
         TerminalPresentation: {
             displayTitle: string;
             /** @enum {string} */
-            titleSource: "user" | "terminal" | "connection" | "fallback";
+            titleSource: "user" | "terminal" | "connection" | "fallback" | "program";
             titlePinned: boolean;
+            program?: string;
+            directory?: string;
         };
         TerminalNotification: {
             title: string;
@@ -3867,7 +3981,13 @@ export interface components {
         TerminalSessionList: {
             sessions: components["schemas"]["TerminalSession"][];
             maxSessions: number;
+            closed?: components["schemas"]["TerminalClosedSession"][];
             restoreOffer?: string;
+        };
+        TerminalClosedSession: {
+            id: string;
+            title: string;
+            undoSeconds: number;
         };
         TerminalRestoreOffer: {
             sessions: components["schemas"]["TerminalRestoreSession"][];
@@ -3879,6 +3999,10 @@ export interface components {
             workspaceId: string;
             pinnedTitle?: string;
             workingDirectory?: string;
+            program?: string;
+        };
+        TerminalRestoreRequest: {
+            startPrograms: boolean;
         };
         TerminalRestoreResult: {
             opened: number;
@@ -4787,8 +4911,11 @@ export interface components {
                 quickCommands: string[];
                 newSession: string[];
                 closeSession: string[];
+                undoCloseSession: string[];
                 nextSession: string[];
                 previousSession: string[];
+                navigateBack: string[];
+                navigateForward: string[];
                 nextPane: string[];
                 previousPane: string[];
                 splitRight: string[];
@@ -4811,7 +4938,7 @@ export interface components {
         };
         KeyBarKey: {
             /** @enum {string} */
-            key?: "DirectInput" | "Control" | "Alt" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
+            key?: "DirectInput" | "Control" | "Alt" | "Shift" | "Escape" | "Tab" | "Shift+Tab" | "Enter" | "Backspace" | "Delete" | "Insert" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "ArrowRight" | "ArrowJoystick" | "Home" | "End" | "PageUp" | "PageDown" | "Ctrl+C" | "Ctrl+D" | "Ctrl+Z" | "Ctrl+L" | "Ctrl+R" | "Ctrl+A" | "Ctrl+E" | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10" | "F11" | "F12";
             label?: string;
             text?: string;
             enter?: boolean;
@@ -4977,7 +5104,13 @@ export interface components {
             commandMarks?: boolean;
             stickyCommand?: boolean;
             commandScrollbarMarks?: boolean;
+            /** @enum {string} */
+            programBackground?: "off" | "always";
+            programBackgroundHeader?: boolean;
             runningCommandTitle?: boolean;
+            preferGeneratedTitle?: boolean;
+            undoCloseSeconds?: number;
+            restartPrograms?: boolean;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];
@@ -5027,9 +5160,16 @@ export interface components {
             notificationSound?: components["schemas"]["NotificationSound"];
             keepScreenAwake?: boolean;
             hideTouchLinkUnderlines?: boolean;
+            /** @enum {string} */
+            localhostLinkForwarding?: "ask" | "off";
             hideSFTPThumbnails?: boolean;
             shortcutPreset?: string;
             keyBarPreset?: string;
+            joystickRepeatDelayMilliseconds?: number;
+            joystickVerticalRepeatsPerSecond?: number;
+            joystickHorizontalRepeatsPerSecond?: number;
+            reopenKeyboardOnReturn?: boolean;
+            openKeyboardManually?: boolean;
         };
         NotificationSound: {
             /** @enum {string} */
@@ -5061,6 +5201,7 @@ export interface components {
             sftpQueueView?: string;
             collapsedTerminalWorkspaces?: string;
             showHiddenTerminalWorkspaces?: string;
+            sessionListGrouping?: string;
         };
         MachineState: {
             facts: components["schemas"]["MachineFacts"];
@@ -6369,7 +6510,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {
@@ -6380,6 +6525,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminalRestoreResult"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
@@ -6932,7 +7078,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {
@@ -7302,6 +7452,68 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    remoteEngineCloseTerminalSessionWithUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list after the close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    remoteEngineUndoCloseTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list with the session back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     remoteEngineAnswerTerminalHostKey: {
         parameters: {
             query?: never;
@@ -7457,6 +7669,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalDirectory"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    remoteEngineTerminalSessionProgramStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every OSC 7501 record the session holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalProgramStatusRecordList"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -8026,6 +8268,32 @@ export interface operations {
             409: components["responses"]["Problem"];
         };
     };
+    terminalSessionProgramStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every OSC 7501 record the session holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalProgramStatusRecordList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     startTerminalForward: {
         parameters: {
             query?: never;
@@ -8140,6 +8408,62 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
+        };
+    };
+    closeTerminalSessionWithUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list after the close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    undoCloseTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list with the session back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     answerTerminalHostKey: {

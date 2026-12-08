@@ -78,6 +78,9 @@ type TerminalHandlers struct {
 	// RestoreOffers は、前のエンジンが止まったときに開いていたセッションを持つ。nil なら
 	// 開き直しの受け口を登録しない。
 	RestoreOffers *terminalrestore.Service
+	// RestartPrograms は、開き直すときに、前のシェルで走っていたプログラムを同じ会話で起動し直すかを選ばせるかを
+	// 返す（ターミナルの設定の restartPrograms）。nil なら選ばせない。
+	RestartPrograms func() bool
 	// Startup は、alias に割り当てた起動スニペットを、この接続で送るかを決める。
 	// コマンドは変数（シークレットを含む）を展開したもので、認証とリモートシェルの
 	// 起動が済んでから送る。送らない理由の案内も、同じ時点でターミナルへ書く。
@@ -113,11 +116,14 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.DELETE("/api/v1/terminal/sessions/:id/forwards/:forwardId", handlers.StopForward)
 	engine.GET("/api/v1/terminal/sessions/:id/control", handlers.Control)
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
+	engine.GET("/api/v1/terminal/sessions/:id/program-statuses", handlers.ProgramStatuses)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation", handlers.Conversation)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)
 	engine.DELETE("/api/v1/terminal/sessions/:id", handlers.Close)
+	engine.POST("/api/v1/terminal/sessions/:id/close", handlers.CloseWithUndo)
+	engine.POST("/api/v1/terminal/sessions/:id/undo-close", handlers.UndoClose)
 	engine.GET(StreamPath, handlers.Stream)
 	if handlers.Workspaces != nil {
 		registerTerminalWorkspaceRoutes(engine, handlers)
@@ -160,6 +166,12 @@ func describeSession(view terminal.View) api.TerminalSession {
 			TitleSource:  api.TerminalPresentationTitleSource(view.Presentation.TitleSource),
 			TitlePinned:  view.Presentation.TitlePinned,
 		},
+	}
+	if program := view.Presentation.Program; program != "" {
+		described.Presentation.Program = &program
+	}
+	if directory := view.Presentation.Directory; directory != "" {
+		described.Presentation.Directory = &directory
 	}
 	if view.ShellProfile != "" {
 		described.ShellProfileId = &view.ShellProfile
@@ -224,6 +236,9 @@ func describeSession(view terminal.View) api.TerminalSession {
 	}
 	if view.ProgramStatus != nil {
 		described.ProgramStatus = describeProgramStatus(*view.ProgramStatus)
+	}
+	if view.MainProgramStatus != nil {
+		described.MainProgramStatus = describeProgramStatus(*view.MainProgramStatus)
 	}
 	if view.Alias != "" {
 		alias := view.Alias
@@ -323,6 +338,9 @@ func (h TerminalHandlers) list() api.TerminalSessionList {
 		sessions = append(sessions, describeSession(view))
 	}
 	list := api.TerminalSessionList{Sessions: sessions, MaxSessions: h.Registry.MaxSessions()}
+	if closed := describeClosedSessions(h.Registry.ClosedSessions()); len(closed) > 0 {
+		list.Closed = &closed
+	}
 	if h.RestoreOffers != nil {
 		if id := h.RestoreOffers.OfferID(); id != "" {
 			list.RestoreOffer = &id
@@ -686,9 +704,10 @@ func (h TerminalHandlers) Close(c *echo.Context) error {
 // describeProgramStatus leaves out what the program did not say.
 func describeProgramStatus(status terminal.ProgramStatus) *api.TerminalProgramStatus {
 	described := &api.TerminalProgramStatus{
-		State:    api.TerminalProgramStatusState(status.State),
-		Progress: status.Progress,
-		Version:  int(status.Version),
+		State:     api.TerminalProgramStatusState(status.State),
+		Progress:  status.Progress,
+		Version:   int(status.Version),
+		ChangedAt: status.ChangedAt.UTC(),
 	}
 	if status.Kind != "" {
 		kind := api.TerminalProgramStatusKind(status.Kind)

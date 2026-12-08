@@ -6,17 +6,20 @@ import { subscribeAndroidNotificationOpened } from "../android/native";
 import { sessionIdFromNotificationTag } from "./notificationTags";
 import { primeNotificationSound } from "./notificationSound";
 import { announceSessionNotification, closeSessionNotification } from "./sessionNotificationAnnouncement";
-import { nextTerminalNotification, type UnreadSessions } from "./terminalNotifications";
+import { mainProgramState, nextTerminalNotification, programMovedOn, type ProgramStateSeen, type UnreadSessions } from "./terminalNotifications";
 import { useOpenNotifiedSession } from "./useOpenNotifiedSession";
 
 // useTerminalNotifications turns notificationVersion changes into unread marks,
 // sounds and browser notifications. A pane the user is looking at never
 // becomes unread; a hidden or background pane does, until it is focused.
+// 通知は、プログラムが作業を始め直したときにも取り下げる。
 export function useTerminalNotifications(
   sessions: TerminalSession[],
   { activeSessionId, t, onOpenSession }: { activeSessionId: string | null; t: Translate; onOpenSession: (id: string) => void },
 ): UnreadSessions {
   const seen = useRef(new Map<string, number>());
+  // programStates は、セッションごとに、通知が従うプログラムの状態を、前に見たときのまま持つ。
+  const programStates = useRef(new Map<string, ProgramStateSeen>());
   const activeSession = useRef(activeSessionId);
   const openSession = useRef(onOpenSession);
   const [unread, setUnread] = useState<Set<string>>(() => new Set());
@@ -77,9 +80,13 @@ export function useTerminalNotifications(
     for (const id of seen.current.keys()) {
       if (currentIds.has(id)) continue;
       seen.current.delete(id);
+      programStates.current.delete(id);
       closeSessionNotification(id);
     }
     for (const session of sessions) {
+      const previousProgram = programStates.current.get(session.id);
+      programStates.current.set(session.id, mainProgramState(session));
+      if (programMovedOn(previousProgram, session)) closeSessionNotification(session.id);
       const previous = seen.current.get(session.id);
       seen.current.set(session.id, session.notificationVersion ?? 0);
       if (previous === undefined) continue;

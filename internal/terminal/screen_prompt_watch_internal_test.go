@@ -91,7 +91,7 @@ func TestAQuestionOffTheScreenStaysUntilItHasBeenGoneForAWhile(t *testing.T) {
 func TestAProgramThatReportsForItselfIsNotRead(t *testing.T) {
 	for _, state := range []ProgramStatusState{ProgramStatusIdle, ProgramStatusWorking} {
 		session := sessionFollowingScreen(t, shownBashQuestion)
-		session.programStatus.apply(programStatusReport{status: ProgramStatus{State: state}})
+		session.programStatus.apply(programStatusReport{status: ProgramStatus{State: state}}, time.Now())
 		session.readScreenPrompt()
 		if status := session.programStatus.summary(); status.State != state {
 			t.Fatalf("status = %+v with the program reporting %s", status, state)
@@ -101,7 +101,7 @@ func TestAProgramThatReportsForItselfIsNotRead(t *testing.T) {
 
 func TestAResultLeftByAProgramThatWentDoesNotStopTheReading(t *testing.T) {
 	session := sessionFollowingScreen(t, shownBashQuestion)
-	session.programStatus.apply(programStatusReport{status: ProgramStatus{State: ProgramStatusDone}})
+	session.programStatus.apply(programStatusReport{status: ProgramStatus{State: ProgramStatusDone}}, time.Now())
 	session.readScreenPrompt()
 	if status := session.programStatus.summary(); status.State != ProgramStatusBlocked {
 		t.Fatalf("status = %+v, want the question read from the screen", status)
@@ -112,7 +112,7 @@ func TestAProgramStartingToReportTakesOverFromTheScreen(t *testing.T) {
 	session := sessionFollowingScreen(t, shownBashQuestion)
 	session.readScreenPrompt()
 
-	session.programStatus.apply(programStatusReport{status: ProgramStatus{State: ProgramStatusWorking}})
+	session.programStatus.apply(programStatusReport{status: ProgramStatus{State: ProgramStatusWorking}}, time.Now())
 	session.readScreenPrompt()
 	if status := session.programStatus.summary(); status.State != ProgramStatusWorking {
 		t.Fatalf("status = %+v, want only what the program reports", status)

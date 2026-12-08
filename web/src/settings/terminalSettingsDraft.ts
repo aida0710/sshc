@@ -4,6 +4,7 @@ import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
 import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../terminal/browserScrollback";
 import { fontSizeRange } from "../terminal/fontSize";
+import { programBackgroundFillOf, storedProgramBackground, type ProgramBackgroundFill } from "../terminal/programBackground";
 import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
@@ -57,7 +58,17 @@ export type TerminalDraft = {
   commandMarks: boolean;
   stickyCommand: boolean;
   commandScrollbarMarks: boolean;
+  // programBackground は、プログラムが塗った背景色を余白にも使うか。programBackgroundHeader は、そのあいだ PC の
+  // ヘッダーも同じ色にするか。
+  programBackground: ProgramBackgroundFill;
+  programBackgroundHeader: boolean;
   runningCommandTitle: boolean;
+  // preferGeneratedTitle は、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。
+  preferGeneratedTitle: boolean;
+  // undoCloseSeconds は、閉じたセッションを戻せる秒数。0 はオフ、undefined は既定（sshc エンジンが決める 30 秒）。
+  undoCloseSeconds: number | undefined;
+  // restartPrograms は、開き直すときに、前のシェルの Claude Code を同じ会話で起動し直すかを選ばせるか。
+  restartPrograms: boolean;
 };
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
@@ -98,7 +109,12 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     commandMarks: settings.commandMarks ?? true,
     stickyCommand: settings.stickyCommand ?? true,
     commandScrollbarMarks: settings.commandScrollbarMarks ?? true,
+    programBackground: programBackgroundFillOf(settings),
+    programBackgroundHeader: settings.programBackgroundHeader ?? true,
     runningCommandTitle: settings.runningCommandTitle ?? true,
+    preferGeneratedTitle: settings.preferGeneratedTitle ?? true,
+    undoCloseSeconds: settings.undoCloseSeconds,
+    restartPrograms: settings.restartPrograms ?? true,
   };
 }
 
@@ -182,8 +198,27 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.commandMarks ? {} : { commandMarks: false }),
     ...(draft.stickyCommand ? {} : { stickyCommand: false }),
     ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
+    ...storedProgramBackground(draft.programBackground),
+    ...(draft.programBackgroundHeader ? {} : { programBackgroundHeader: false }),
     ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
+    ...(draft.preferGeneratedTitle ? {} : { preferGeneratedTitle: false }),
+    ...(draft.undoCloseSeconds === undefined ? {} : { undoCloseSeconds: draft.undoCloseSeconds }),
+    ...(draft.restartPrograms ? {} : { restartPrograms: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
     ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
   };
+}
+
+// defaultTerminalDraft は、プリセットに何も書いていないときの欄。保存する形は既定の値を省くので、空の設定から作れば
+// 既定の欄になる。
+const defaultTerminalDraft = draftOf({});
+
+// changedFromDefault は、fields のどれかが既定と違うか。
+export function changedFromDefault(draft: TerminalDraft, fields: readonly (keyof TerminalDraft)[]): boolean {
+  return fields.some((field) => draft[field] !== defaultTerminalDraft[field]);
+}
+
+// defaultsOf は、fields を既定に戻す直し。
+export function defaultsOf(fields: readonly (keyof TerminalDraft)[]): Partial<TerminalDraft> {
+  return Object.fromEntries(fields.map((field) => [field, defaultTerminalDraft[field]]));
 }

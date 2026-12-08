@@ -404,12 +404,18 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
     post:
       operationId: restoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TerminalRestoreRequest" }
       responses:
         "200":
           description: The offer was ended and its sessions opened, as far as they could be
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalRestoreResult" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -910,6 +916,12 @@ paths:
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
     post:
       operationId: remoteEngineRestoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminalRestoreRequest'
       responses:
         '200':
           description: The offer was ended and its sessions opened, as far as they could be
@@ -1075,9 +1087,12 @@ paths:
       operationId: remoteEngineStartTerminalForward
       description: >-
         Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on
-        127.0.0.1 at listenPort; the run target opens the same forward on a free port of its own 127.0.0.1,
+        127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward
+        on a free port of its own 127.0.0.1,
         and connections are carried to it over this machine's SSH connection to the run target. The listen
-        address in the answer is this machine's. Remote forwards are not available yet.
+        address in the answer is this machine's. For a local shell of the run target, which has no SSH
+        connection of its own, only a local forward to localhost or 127.0.0.1 is taken; this machine carries it
+        to that port of the run target's 127.0.0.1 itself, and adds it to the run target's session list.
       parameters:
       - name: alias
         in: path
@@ -1339,6 +1354,90 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/engines/{alias}/terminal/sessions/{id}/close:
+    post:
+      operationId: remoteEngineCloseTerminalSessionWithUndo
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: The session list after the close
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalSessionList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/engines/{alias}/terminal/sessions/{id}/undo-close:
+    post:
+      operationId: remoteEngineUndoCloseTerminalSession
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: The session list with the session back
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalSessionList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
   /api/v1/engines/{alias}/terminal/sessions/{id}/host-key:
     post:
       operationId: remoteEngineAnswerTerminalHostKey
@@ -1549,6 +1648,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TerminalDirectory'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: remoteEngineTerminalSessionProgramStatuses
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalProgramStatusRecordList'
         '400':
           $ref: '#/components/responses/Problem'
         '401':
@@ -2123,6 +2262,27 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: terminalSessionProgramStatuses
+      description: >-
+        Every OSC 7501 record the session holds, in the order of their ids. The session list carries only the
+        record that most needs the user; this one also has the records of the program's children (ids with a slash).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalProgramStatusRecordList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/terminal/sessions/{id}/forwards:
     post:
       operationId: startTerminalForward
@@ -2214,6 +2374,54 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/close:
+    post:
+      operationId: closeTerminalSessionWithUndo
+      description: >-
+        Removes the session from the list and keeps its process running for the undo time of the preset
+        (terminal.undoCloseSeconds), after which the engine stops it; with the undo time off, it stops it at once.
+        The answer lists the session under closed while it can be brought back.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session list after the close
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/undo-close:
+    post:
+      operationId: undoCloseTerminalSession
+      description: >-
+        Brings a closed session back to its place in the list, with the same ID and scrollback. 404
+        terminal_close_not_undoable when its undo time has passed; 409 terminal_session_limit when bringing back a live
+        session would go over the session limit.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session list with the session back
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/v1/terminal/sessions/{id}/host-key:
     post:
       operationId: answerTerminalHostKey
@@ -5655,7 +5863,7 @@ components:
       properties:
         kind: { type: string, pattern: "^(local|remote|dynamic)$" }
         # 0 は、エンジンが空いているポートを選ぶ（local と dynamic だけ）。実行先の転送を、
-        # このマシンのエンジンが取り次ぐときに使う。
+        # このマシンのエンジンが取り次ぐときと、ターミナルの localhost のリンクを転送して開くときに使う。
         listenPort: { type: integer, minimum: 0, maximum: 65535 }
         destination: { type: string, maxLength: 512 }
     TerminalSession:
@@ -5693,6 +5901,9 @@ components:
         programProgress: { $ref: "#/components/schemas/TerminalProgramProgress" }
         # プログラムが OSC 7501 で知らせた状態のうち、いちばんユーザーの手を要するもの。無ければ省略する。
         programStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
+        # 通知と音が従う状態。programStatus と同じ選び方を、親の記録（祖先の記録が無い記録）だけでする。サブエージェント
+        # のような子の記録が待っても、画面はこれが待つまで通知しない。programStatus があるときは必ずある。
+        mainProgramStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
         exited: { $ref: "#/components/schemas/TerminalExit" }
         # 現在開いている転送。
         forwards: { type: array, items: { $ref: "#/components/schemas/TerminalForward" } }
@@ -5733,7 +5944,7 @@ components:
     TerminalProgramStatus:
       type: object
       additionalProperties: false
-      required: [state, version]
+      required: [state, version, changedAt]
       properties:
         state: { type: string, enum: [idle, working, blocked, done, error] }
         # blocked のときだけ。何を待っているか。
@@ -5745,15 +5956,41 @@ components:
         message: { type: string }
         # この記録を設定した報告の番号。セッションの中で増える一方なので、画面はまだ見せていない記録を見分けられる。
         version: { type: integer, minimum: 1 }
+        # 記録が今の state になった時刻。同じ state のまま文や進み具合だけが変わっても動かない。画面は、状態が変わってからの経過時間を出す。
+        changedAt: { type: string, format: date-time }
+    TerminalProgramStatusRecordList:
+      type: object
+      additionalProperties: false
+      required: [records]
+      properties:
+        records:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/TerminalProgramStatusRecord" }
+    # OSC 7501 の記録1つと、それを見分ける id。id にスラッシュのある記録は、プログラムの中の子（サブエージェントなど）
+    # である。status.app は、記録が名前を持たなければ、名前を持ついちばん近い親の名前である。
+    TerminalProgramStatusRecord:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { type: string, maxLength: 128 }
+        status: { $ref: "#/components/schemas/TerminalProgramStatus" }
     TerminalPresentation:
       type: object
       additionalProperties: false
       required: [displayTitle, titleSource, titlePinned]
       properties:
         displayTitle: { type: string }
-        # terminal は、シェルやプログラムが OSC 0／1／2 で設定した名前である。
-        titleSource: { type: string, enum: [user, terminal, connection, fallback] }
+        # terminal は、シェルやプログラムが OSC 0／1／2 で設定した名前である。program は、前面のプログラムと
+        # フォルダから sshc エンジンが作った名前（「vim ~/src」）である。
+        titleSource: { type: string, enum: [user, terminal, connection, fallback, program] }
         titlePinned: { type: boolean }
+        # 前面のプログラムの名前（Python などで動くものはスクリプトの名前）。画面はこれでアイコンを選ぶ。
+        # 読めないとき（Windows、Linux でない接続先、設定で出さないとき）は省く。
+        program: { type: string, maxLength: 48 }
+        # titleSource が program のとき、名前の後ろに淡く出す作業フォルダ（ホームの下は ~ で始める）。
+        directory: { type: string }
     TerminalNotification:
       type: object
       additionalProperties: false
@@ -5838,11 +6075,22 @@ components:
       properties:
         sessions: { type: array, items: { $ref: "#/components/schemas/TerminalSession" } }
         maxSessions: { type: integer, minimum: 0, maximum: 200 }
+        # 閉じたが、まだ取り消せるセッション。新しく閉じた順。無いときは省く。
+        closed: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/TerminalClosedSession" } }
         # Names the offer to reopen the sessions from before the engine last
         # stopped, while it waits for an answer (GET /terminal/restore). Each
         # engine start names a new one, so a screen that kept listing across a
         # quick restart still sees that there is something to ask.
         restoreOffer: { type: string, minLength: 1, maxLength: 64 }
+    TerminalClosedSession:
+      type: object
+      additionalProperties: false
+      required: [id, title, undoSeconds]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string }
+        # 取り消せる残りの秒数（切り上げ）。答えたエンジンの時計で数えるので、時刻ではなく長さで渡す。
+        undoSeconds: { type: integer, minimum: 0, maximum: 300 }
     TerminalRestoreOffer:
       type: object
       additionalProperties: false
@@ -5864,6 +6112,17 @@ components:
         # The name the user gave the session, when it had one.
         pinnedTitle: { type: string }
         workingDirectory: { type: string }
+        # 前のシェルの前面で走っていて、開き直すときに同じ会話で起動し直せるプログラムの名前（Claude Code）。
+        # 会話の番号が分かり、作業フォルダで始まるセッションで、ターミナルの設定の restartPrograms がオフでない
+        # ときだけ付く。
+        program: { type: string, minLength: 1, maxLength: 64 }
+    TerminalRestoreRequest:
+      type: object
+      additionalProperties: false
+      required: [startPrograms]
+      properties:
+        # program の付いたセッションで、そのプログラムを同じ会話で起動し直すか。
+        startPrograms: { type: boolean }
     TerminalRestoreResult:
       type: object
       additionalProperties: false
@@ -7402,7 +7661,7 @@ components:
         bindings:
           type: object
           additionalProperties: false
-          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, nextSession, previousSession, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
+          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, undoCloseSession, nextSession, previousSession, navigateBack, navigateForward, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
           properties:
             palette: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             terminalSearch: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7416,8 +7675,11 @@ components:
             quickCommands: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             newSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             closeSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            undoCloseSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            navigateBack: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            navigateForward: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             splitRight: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7444,7 +7706,7 @@ components:
       properties:
         key:
           type: string
-          enum: [DirectInput, Control, Alt, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
+          enum: [DirectInput, Control, Alt, Shift, Escape, Tab, "Shift+Tab", Enter, Backspace, Delete, Insert, ArrowLeft, ArrowUp, ArrowDown, ArrowRight, ArrowJoystick, Home, End, PageUp, PageDown, "Ctrl+C", "Ctrl+D", "Ctrl+Z", "Ctrl+L", "Ctrl+R", "Ctrl+A", "Ctrl+E", F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
         # 自作のキーに出す文字。
         label: { type: string, minLength: 1, maxLength: 8 }
         # 自作のキーが送る内容。Tab と改行のほかの制御文字は送れない。
@@ -7773,8 +8035,21 @@ components:
         commandMarks: { type: boolean }
         stickyCommand: { type: boolean }
         commandScrollbarMarks: { type: boolean }
-        # ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。無いときは出す。
+        # プログラムが塗った背景色を、ターミナルの余白にも使うか。off は使わない、always は全画面でないときも
+        # 使う。無いときは自動（全画面のプログラムが画面を塗ったときと、プログラムが背景色を設定したとき）。
+        programBackground: { type: string, enum: [off, always] }
+        # 余白をプログラムの背景色にしているあいだ、PC のターミナルのヘッダーも同じ色にするか。無いときは同じ色にする。
+        programBackgroundHeader: { type: boolean }
+        # 前面のプログラムの名前（ローカルシェルと Linux の接続先）をペイン名に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
+        # シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。無いときは先に出す。false なら、シェルの名前の
+        # 前に走っているコマンドの名前を付ける。
+        preferGeneratedTitle: { type: boolean }
+        # 閉じたセッションを取り消せる秒数。0 は取り消せず、閉じるとすぐ止める。ほかは 10〜300。無いときは 30 秒。
+        undoCloseSeconds: { type: integer, minimum: 0, maximum: 300 }
+        # sshc エンジンの再起動のあとにセッションを開き直すとき、前のシェルで走っていた Claude Code を同じ会話で
+        # 起動し直すかを、開き直す確認の中で選べるようにするか。無いときは選べる。
+        restartPrograms: { type: boolean }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }
@@ -7861,12 +8136,25 @@ components:
         keepScreenAwake: { type: boolean }
         # タッチのターミナルで、リンクにいつも引く下線を引かない。省略は引く。
         hideTouchLinkUnderlines: { type: boolean }
+        # 別のマシンのターミナルに出た localhost のリンクを押したとき、ポートを転送してから開くか。
+        # ask は開き方を選ばせ、off はそのまま開く。省略は転送してから開く。
+        localhostLinkForwarding: { type: string, enum: [ask, off] }
         # SFTP の一覧に画像のサムネイルを出さない。省略は出す。
         hideSFTPThumbnails: { type: boolean }
         # 使うショートカットのプリセットの id。省略は既定の割り当て。
         shortcutPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
         # スマホで使うキーバーのプリセットの id。省略は既定の並び。
         keyBarPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+        # キーバーのジョイスティックを倒し続けたとき、繰り返し始めるまでの待ち（ミリ秒）。省略は画面の既定の値。
+        joystickRepeatDelayMilliseconds: { type: integer, minimum: 150, maximum: 1000 }
+        # 上下に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickVerticalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # 左右に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
+        joystickHorizontalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # スマホでアプリに戻ったとき、離れたときに開いていたキーボードを開き直す。省略は開き直さない。
+        reopenKeyboardOnReturn: { type: boolean }
+        # スマホでターミナルをタップしてもキーボードを開かず、キーバーのキーボードのボタンでだけ開く。省略はタップで開く。
+        openKeyboardManually: { type: boolean }
     NotificationSound:
       type: object
       additionalProperties: false
@@ -7918,6 +8206,8 @@ components:
         sftpQueueView: { type: string, maxLength: 65536 }
         collapsedTerminalWorkspaces: { type: string, maxLength: 65536 }
         showHiddenTerminalWorkspaces: { type: string, maxLength: 65536 }
+        # サイドバーのセッションの並べ方。status は状態ごと、空はワークスペースごと。
+        sessionListGrouping: { type: string, maxLength: 65536 }
     # 1台のマシンの今の状態。同期するが、そのマシンのエンジンだけが書く。
     MachineState:
       type: object

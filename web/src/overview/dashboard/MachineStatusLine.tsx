@@ -2,7 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import type { MachineStatus } from "../../api/terminalOverview";
 import { useTranslate } from "../../i18n/context";
 import { formatBytes } from "../../ui/format";
-import { operatingSystemName, uptimeText } from "./machineStatusText";
+import { operatingSystemName } from "./machineStatusText";
+import { formatElapsed } from "../../ui/format";
 
 // A bar of the CPU chart is a quarter of a pixel high for each percent, up to 25px; at least 2px so 0% shows.
 const pixelsPerPercent = 0.25;
@@ -42,7 +43,7 @@ export function MachineStatusLine({
       : t("terminal.overview.memory", { used: formatBytes(machine.memoryUsedBytes), total }) });
   }
   if (machine.uptimeSeconds !== undefined) {
-    values.push({ key: "uptime", shown: t("terminal.overview.uptime", { duration: uptimeText(machine.uptimeSeconds, t) }) });
+    values.push({ key: "uptime", shown: t("terminal.overview.uptime", { duration: formatElapsed(machine.uptimeSeconds, t) }) });
   }
   const operatingSystem = operatingSystemName(machine.os);
   // The first name on the line stands out: the run target's, or this machine's own.

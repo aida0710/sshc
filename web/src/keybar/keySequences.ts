@@ -6,7 +6,7 @@ import type { components } from "../api/schema";
 export type KeyBarKey = components["schemas"]["KeyBarKey"];
 export type KeyBarKeyName = NonNullable<KeyBarKey["key"]>;
 
-export type KeyModifiers = { ctrl: boolean; alt: boolean };
+export type KeyModifiers = { ctrl: boolean; alt: boolean; shift: boolean };
 
 // TerminalKeyModes is what a program asked of the keys: DECCKM makes the cursor keys, Home and End send SS3
 // rather than CSI (vim, less).
@@ -61,23 +61,26 @@ const tildeKeys: Partial<Record<KeyBarKeyName, number>> = {
   F12: 24,
 };
 
-// modifierParameter is xterm's modifier number: 1, plus 2 for Alt, plus 4 for Ctrl.
-function modifierParameter({ ctrl, alt }: KeyModifiers): number {
-  return 1 + (alt ? 2 : 0) + (ctrl ? 4 : 0);
+// modifierParameter は xterm の修飾の番号である。1 に、Shift なら 1、Alt なら 2、Ctrl なら 4 を足す。
+function modifierParameter({ ctrl, alt, shift }: KeyModifiers): number {
+  return 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
 }
 
-// SentKeyName is a key that sends something when tapped: not Ctrl or Alt, which are held for the next key, and
-// not DirectInput, which switches where typing goes.
-type SentKeyName = Exclude<KeyBarKeyName, "Control" | "Alt" | "DirectInput">;
+// ModifierKeyName は、何も送らず、次のキーのために押さえる修飾キーの名前である。
+export type ModifierKeyName = "Control" | "Alt" | "Shift";
 
-// isModifierKey is whether the key holds Ctrl or Alt for the next key instead of sending anything.
-export function isModifierKey(name: KeyBarKeyName): name is "Control" | "Alt" {
-  return name === "Control" || name === "Alt";
+// SentKeyName は、押すと何かを送るキーである。修飾キーと、打つ先を切り替える DirectInput と、倒した向きの矢印を
+// 送る ArrowJoystick（KeyBarJoystick.tsx）を除く。
+type SentKeyName = Exclude<KeyBarKeyName, ModifierKeyName | "DirectInput" | "ArrowJoystick">;
+
+// isModifierKey は、何も送らずに次のキーのための修飾を押さえるキーかを返す。
+export function isModifierKey(name: KeyBarKeyName): name is ModifierKeyName {
+  return name === "Control" || name === "Alt" || name === "Shift";
 }
 
 // keySequence is what a key that is not a modifier sends, with the modifiers held for it.
 function keySequence(name: SentKeyName, modifiers: KeyModifiers, modes: TerminalKeyModes): string {
-  const held = modifiers.ctrl || modifiers.alt;
+  const held = modifiers.ctrl || modifiers.alt || modifiers.shift;
   const letter = letterKeys[name];
   if (letter !== undefined) {
     if (held) return `${escape}[1;${modifierParameter(modifiers)}${letter.letter}`;
@@ -86,15 +89,17 @@ function keySequence(name: SentKeyName, modifiers: KeyModifiers, modes: Terminal
   const tilde = tildeKeys[name];
   if (tilde !== undefined) return held ? `${escape}[${tilde};${modifierParameter(modifiers)}~` : `${escape}[${tilde}~`;
   // Ctrl+Backspace sends BS, as most terminals do, so a shell can tell it from Backspace.
-  const plain = name === "Backspace" ? (modifiers.ctrl ? "\b" : "\x7f") : plainKeys[name] ?? "";
+  if (name === "Backspace") return (modifiers.alt ? escape : "") + (modifiers.ctrl ? "\b" : "\x7f");
+  // Shift を押さえた Tab は、xterm と同じく Shift+Tab（CSI Z）を送る。
+  const plain = name === "Tab" && modifiers.shift ? plainKeys["Shift+Tab"] ?? "" : plainKeys[name] ?? "";
   return modifiers.alt ? escape + plain : plain;
 }
 
-// withModifiers is typed text with the key bar's Ctrl and Alt applied: Ctrl turns a letter into its control
-// character and Alt puts ESC in front. Text longer than one character (a finished Japanese word) is sent as it is.
-export function withModifiers(data: string, { ctrl, alt }: KeyModifiers): string {
+// withModifiers は、打った文字にキーバーの修飾を当てたものである。Shift は英字を大文字にし、Ctrl は英字を
+// 制御文字にし、Alt は前に ESC を置く。1文字より長いもの（変換を終えた日本語）は、そのまま送る。
+export function withModifiers(data: string, { ctrl, alt, shift }: KeyModifiers): string {
   if (data.length !== 1) return data;
-  let body = data;
+  let body = shift ? data.toUpperCase() : data;
   if (ctrl) {
     const code = data.toLowerCase().charCodeAt(0);
     if (code >= 97 && code <= 122) body = String.fromCharCode(code - 96);
@@ -110,10 +115,10 @@ function customKeyInput({ text, enter }: { text: string; enter: boolean }, modif
   return enter ? `${typed}\r` : typed;
 }
 
-// keyBarInput is what tapping a key of the key bar sends, with the Ctrl and Alt held for it. Ctrl, Alt and
-// DirectInput themselves send nothing.
+// keyBarInput は、キーバーのキーを押すと送るものである。押さえた修飾を当てる。修飾キーと DirectInput と
+// ArrowJoystick は、自分では何も送らない。
 export function keyBarInput(key: KeyBarKey, modifiers: KeyModifiers, modes: TerminalKeyModes): string {
   if (key.key === undefined) return customKeyInput({ text: key.text ?? "", enter: key.enter ?? false }, modifiers);
-  if (isModifierKey(key.key) || key.key === "DirectInput") return "";
+  if (isModifierKey(key.key) || key.key === "DirectInput" || key.key === "ArrowJoystick") return "";
   return keySequence(key.key, modifiers, modes);
 }

@@ -12,6 +12,7 @@ import type {
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { hostKeyProblemMessages } from "../shell/hostKeyProblems";
+import { closedSessionsOf, type ClosedSession } from "./closedSessions";
 import type { ExitReport } from "./stream";
 import { sessionsAfterMove } from "./workspaceGrouping";
 
@@ -23,11 +24,18 @@ export const sessionListPollIntervalMs = 2_000;
 export type TerminalSessionsApi = Pick<
   SessionsApi,
   "terminalSessions" | "openTerminalSession" | "reconnectTerminalSession" | "closeTerminalSession" | "setTerminalSessionTitle"
+  | "closeTerminalSessionWithUndo" | "undoCloseTerminalSession"
   | "stopTerminalReconnect" | "answerTerminalHostKey" | "answerTerminalPasswordSave" | "moveTerminalSession"
 >;
 
+// SessionCloseResult は、閉じた結果である。undoable は戻せる閉じ方をしたもの（closed はそのセッション）、closed は
+// 設定が取り消しをオフにしていてすぐ止まったもの、failed は閉じられなかったもの（理由は problem が言う）。
+export type SessionCloseResult = { kind: "undoable"; closed: ClosedSession } | { kind: "closed" } | { kind: "failed" };
+
 export type TerminalSessionsState = {
   sessions: TerminalSession[];
+  // closed は、閉じたが、まだ戻せるセッションである。新しく閉じた順。
+  closed: ClosedSession[];
   maxSessions: number;
   busy: boolean;
   problem: string;
@@ -64,7 +72,10 @@ export type TerminalSessionsState = {
   // answerPasswordSave answers whether to save the password typed for this session (its passwordSaveQuestion). It says
   // false when the answer could not be stored, and the question stays open.
   answerPasswordSave: (id: string, save: boolean) => Promise<boolean>;
-  close: (id: string) => Promise<void>;
+  // close は、画面で閉じたセッションを一覧から外す。エンジンは、設定の時間のあいだ戻せるように持っておく。
+  close: (id: string) => Promise<SessionCloseResult>;
+  // undoClose は、閉じたセッションを一覧の元の位置に戻す。戻せなければ理由を problem に出して false を返す。
+  undoClose: (id: string) => Promise<boolean>;
   closeAll: () => Promise<void>;
   refresh: () => Promise<void>;
   // markExited records how a session ended as soon as its stream says so,
@@ -81,6 +92,7 @@ export type TerminalSessionsState = {
 // noSessions is what is handed out before the engine in use answers. It is one
 // array, so that hooks depending on the list do not run again on every render.
 const noSessions: TerminalSession[] = [];
+const noClosedSessions: ClosedSession[] = [];
 
 export function useTerminalSessions(
   api: TerminalSessionsApi,
@@ -88,6 +100,7 @@ export function useTerminalSessions(
   enabled = true,
 ): TerminalSessionsState {
   const [sessions, setSessions] = useState<TerminalSession[]>([]);
+  const [closed, setClosed] = useState<ClosedSession[]>([]);
   const [maxSessions, setMaxSessions] = useState(0);
   const [restoreOffer, setRestoreOffer] = useState<string | undefined>(undefined);
   const [pendingOperations, setPendingOperations] = useState(0);
@@ -140,6 +153,7 @@ export function useTerminalSessions(
     // cannot resurrect a closed session or restore an old title/state.
     refreshGeneration.retire();
     setSessions(listed.sessions);
+    setClosed(closedSessionsOf(listed, Date.now()));
     setMaxSessions(listed.maxSessions);
     setRestoreOffer(listed.restoreOffer);
     setAnsweredApi(api);
@@ -153,6 +167,7 @@ export function useTerminalSessions(
       const listed = await api.terminalSessions();
       if (!isCurrent()) return;
       setSessions(listed.sessions);
+      setClosed(closedSessionsOf(listed, Date.now()));
       setMaxSessions(listed.maxSessions);
       setRestoreOffer(listed.restoreOffer);
       setListFailure(null);
@@ -204,6 +219,7 @@ export function useTerminalSessions(
     refreshGeneration.retire();
     mutationGeneration.retire();
     setSessions([]);
+    setClosed([]);
     setMaxSessions(0);
     setRestoreOffer(undefined);
     setOperationProblem({ api, text: "" });
@@ -321,10 +337,28 @@ export function useTerminalSessions(
   );
 
   const close = useCallback(
-    async (id: string) => {
-      await applyMutation(() => api.closeTerminalSession(id), () => setProblem(translate("terminal.closeFailed")));
+    async (id: string): Promise<SessionCloseResult> => {
+      let listed: TerminalSessionList | null = null;
+      const done = await applyMutation(async () => {
+        listed = await api.closeTerminalSessionWithUndo(id);
+        return listed;
+      }, () => setProblem(translate("terminal.closeFailed")));
+      if (!done || listed === null) return { kind: "failed" };
+      const kept = closedSessionsOf(listed, Date.now()).find((session) => session.id === id);
+      return kept === undefined ? { kind: "closed" } : { kind: "undoable", closed: kept };
     },
     [api, applyMutation, setProblem, translate],
+  );
+
+  const undoClose = useCallback(
+    (id: string): Promise<boolean> => {
+      setProblem("");
+      return applyMutation(() => api.undoCloseTerminalSession(id), async (error) => {
+        setProblem(translate(undoCloseProblemKey(failureCode(error))));
+        await refresh();
+      });
+    },
+    [api, applyMutation, refresh, setProblem, translate],
   );
 
   const reconnect = useCallback(
@@ -467,8 +501,9 @@ export function useTerminalSessions(
 
   return {
     sessions: loaded ? sessions : noSessions,
+    closed: loaded ? closed : noClosedSessions,
     maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, opening: pendingOpens > 0, loaded, restoreOffer,
-    rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, closeAll, refresh, markExited,
+    rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, undoClose, closeAll, refresh, markExited,
     programStateChanged, moveSession,
   };
 }
@@ -479,6 +514,18 @@ export function sessionSlotsLeft(state: Pick<TerminalSessionsState, "sessions" |
   if (state.maxSessions <= 0) return null;
   const live = state.sessions.filter((session) => session.exited === undefined).length;
   return Math.max(0, state.maxSessions - live);
+}
+
+// undoCloseProblemKey は、閉じたセッションを戻せなかった理由の文である。
+function undoCloseProblemKey(code: string): MessageKey {
+  switch (code) {
+    case "terminal_close_not_undoable":
+      return "terminal.undoCloseExpired";
+    case "terminal_session_limit":
+      return "terminal.undoCloseLimit";
+    default:
+      return "terminal.undoCloseFailed";
+  }
 }
 
 // sessionRequestName is the connection a request opens, as the person named it.

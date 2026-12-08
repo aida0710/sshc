@@ -44,7 +44,7 @@ export function SFTPSettingsSection({ presetId, showHeading }: { presetId: strin
         ? <SettingsLoadState />
         : (
           <div className="flex flex-col gap-3.5 md:gap-5">
-            <TransferSettingsForm settings={settings} onChange={change} />
+            <TransferSettingsForm settings={settings} defaults={defaultTransferSettings} onChange={change} />
           </div>
         )}
     </SettingsSection>

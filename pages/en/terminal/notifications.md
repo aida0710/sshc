@@ -29,23 +29,33 @@ To try it, run this inside a pane:
 printf '\e]0;hello\a'
 ```
 
-### The running command
+### Program and folder
 
-When a command runs for a second or longer in a local shell, sshc puts its name in front of the pane title. While `sleep 31` runs, the pane is called `sleep · aida@r100: ~`, and it goes back when the command ends. No shell setup is needed: the sshc engine asks the operating system for the name of the process the shell runs in the terminal.
+When the shell sends no title, or sends one at the prompt, sshc names the pane after the program in front and its folder (`vim ~/src`). The folder is dimmed and starts with `~` under the home folder. An icon of the program goes before the name.
 
 | Case | Pane title |
 |---|---|
-| The shell sends a title (as bash does by default on Debian and Ubuntu) | `sleep · aida@r100: ~` |
-| The shell sends no title | `sleep` |
+| The shell is at the prompt | `bash ~/src` |
+| A command has run for a second or longer | `sleep ~/src` |
+| A script that Python, Node and the like run | The script's name (`yt-dlp ~/media`) |
 | The running program sent a title itself (Claude Code, vim) | That program's title |
+| You named the pane from the shell with `printf` or the like | That name |
 | You pinned the pane name | The pinned name |
 
+- Only the titles a shell sends at the prompt (shaped like `aida@r100: ~/src` or `~/src`) are replaced.
 - A command that ends within a second (such as `ls`) is never named, so the pane title does not flicker.
-- Only local shells of an sshc engine running on Linux or macOS can be named. Engines on other systems, such as Windows, do not add the command name.
-- Names are limited to 15 characters; longer ones are cut.
-- Turn off **Show the running command in the pane title** under **Settings → Sessions** to leave the name out.
+- The program in front can be read in local shells of an sshc engine on Linux or macOS and on Linux hosts. On a host, sshc reads `/proc` over SFTP on the same connection, so the name takes a few seconds to change. Where it cannot be read, the pane shows the shell's title or the connection alias as before.
+- On macOS the working folder cannot be read, so the folder the shell reports with OSC 7 is used.
+- Connections that open tmux keep their pane title.
+- Choose how sessions are named under **Settings → Sessions → Session name**.
 
-In an SSH session sshc cannot name the command, because SSH does not tell what runs on the remote machine. Set up the remote shell to send a title before each command, and the pane title takes the same form.
+| **Session name** | When the shell sends a title at the prompt |
+|---|---|
+| **Program and folder (vim ~/src)** (default) | `sleep ~/src` |
+| **Shell title with the running command** | `sleep · aida@r100: ~` |
+| **Shell title only** | `aida@r100: ~` (and no icon) |
+
+To get the **Shell title with the running command** form on a host whose program in front cannot be read, set up the remote shell to send a title before each command.
 
 For zsh, add this to `~/.zshrc` on the remote machine:
 
@@ -115,9 +125,10 @@ printf '\e]9;4;1;40\a'; sleep 3; printf '\e]9;4;0\a'
 When a program reports its state (working, waiting for you, done, failed) with [OSC 7501](https://control-codes.page/proposals/osc-7501/), the session list turns the row's dot into a status mark and shows the state and the program's words on the second line, such as "Needs permission · Run rm -rf build?".
 
 - Working and waiting (for permission, an answer or a sign-in) clear when the program returns to the shell prompt (OSC 133 A) or the shell is replaced.
-- Done and failed clear once you view the session. As with unread notifications, this browser decides whether you have seen it.
+- Done and failed clear once you view the session. As with unread notifications, this browser decides whether you have seen it. Done and failed send no notification and play no sound.
+- Notifications and sounds follow only the program's parent records. When a child record (a report with an `id`), such as a Claude Code subagent, waits for input, sshc does not notify until the parent program waits too. The row still shows the child record's state.
 - Idle shows no mark. A session that is connecting, reconnecting or has ended shows its connection state instead.
-- In a browser, when a program starts waiting for input while the tab is in the background or the window does not have the focus, sshc shows a browser notification and plays the selected sound. Clicking it opens that session, and sshc takes it back once the program stops waiting. A wait that began while you were on another session is announced once, when you leave sshc. sshc asks for permission once with a notice, the first time a program reports its status; you can also allow it later under Settings → Notifications.
+- In a browser, when a program starts waiting for input while the tab is in the background or the window does not have the focus, sshc shows a browser notification and plays the selected sound. Clicking it opens that session, and sshc takes it back once the program stops waiting or starts working again. A wait that began while you were on another session is announced once, when you leave sshc. sshc asks for permission once with a notice, the first time a program reports its status; you can also allow it later under Settings → Notifications.
 - The Android app raises an Android notification when a program starts waiting for you while sshc is closed. Tapping it opens the session, and it goes away when the program stops waiting. The sound and the pop-up follow the "Programs waiting for you" notification channel in Android's settings. The app asks for the notification permission once, under Notices, the first time it receives a program status. For remote sessions, the notification comes only for the sshc engine selected, and while the app's screen keeps running in the background.
 
 To try it, run this inside a pane, then open another session and wait:
@@ -125,6 +136,22 @@ To try it, run this inside a pane, then open another session and wait:
 ```sh
 printf '\e]7501;state=working\e\\'; sleep 5; printf '\e]7501;state=done:msg=%s\e\\' "$(printf 'Docs built' | base64)"
 ```
+
+### Group by status
+
+The Group by status button beside the session list's heading switches the list from workspaces to status (Activity). Press it again to go back. The list stays the way you chose the next time you open sshc.
+
+| Group | Sessions in it |
+| --- | --- |
+| Waiting | Waiting for input (permission, an answer or a sign-in) |
+| Failed | A failed program, a failed connection, or a session that ended with a failure |
+| Done | A finished program or a notification you have not seen yet |
+| Working | Working, or reporting its progress |
+| Other | Everything else |
+
+- The list spans workspaces and the remote sessions you are connected to. Choosing a row of another remote session switches to that remote session and opens it.
+- Each row shows how long ago its state changed and the program's latest words. The words of a waiting or failed program sit in a box.
+- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed.
 
 ## Claude Code status
 

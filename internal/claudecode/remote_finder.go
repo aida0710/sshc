@@ -64,6 +64,9 @@ type remoteClaudeCode struct {
 	// record は、見つけたときの sessions/<pid>.json である。/clear や /resume で会話の番号が変わると、Claude Code
 	// はこのファイルを書き直す。
 	record fileStamp
+	// resumption は、見つけたときに起動の引数から読んだ、同じ会話で起動し直すのに要るものである。引数は
+	// プロセスが動いているあいだ変わらないので、見つけ直すまで読み直さない。
+	resumption Resumption
 }
 
 // fileStamp は、ファイルが書き換わったかを、中身を読まずに見分けるための、大きさと時刻である。
@@ -109,7 +112,25 @@ func (f *RemoteFinder) Find(ctx context.Context) (Foreground, error) {
 	return Foreground{
 		Transcript:     Transcript{files: tailFiles{Files: files, tail: &f.tail}, path: found.transcript},
 		AttachedImages: remoteAttachedImageFolder(files, found.process.cacheDirectory),
+		Resumption:     found.resumption,
 	}, nil
+}
+
+// InteractiveShell は、接続の対話のシェルのプロセスの番号を返す。まだ特定していなければ、Find と同じく exec の
+// チャンネルで1度だけ特定する。シェルの番号は接続のあいだ変わらないので、ペインの名前を決めるために接続先の前面を
+// 読む側（sshclient）が、特定をここと分け合う。探せない接続では、Find と同じ理由のエラーを返す。
+func (f *RemoteFinder) InteractiveShell(ctx context.Context) (int, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.unavailable != nil {
+		return 0, f.unavailable
+	}
+	if f.identified == nil {
+		if err := f.identify(ctx); err != nil {
+			return 0, err
+		}
+	}
+	return f.identified.shell, nil
 }
 
 // giveUp は、この接続では探せないと決め、その理由を ErrNoTranscript として返す。要求が取り消されて止まったときと、
@@ -191,7 +212,12 @@ func (f *RemoteFinder) claudeCode(files Files) (remoteClaudeCode, error) {
 	if err != nil {
 		return remoteClaudeCode{}, err
 	}
-	f.found = &remoteClaudeCode{process: owners[index], transcript: transcript.path, record: records[index]}
+	owner := owners[index]
+	arguments, argumentsErr := readProcCommandLine(files, owner.process.ID)
+	f.found = &remoteClaudeCode{
+		process: owner, transcript: transcript.path, record: records[index],
+		resumption: resumptionOf(transcript, arguments, argumentsErr),
+	}
 	return *f.found, nil
 }
 

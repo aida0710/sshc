@@ -60,6 +60,7 @@ function CountdownRing({ remaining, period, label }: { remaining: number; period
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - share)}
+          // motion-exempt: 残りの秒を1秒ごとに書き換えるので、輪も1秒かけて一定の速さで減らす。時計の長さで、動きの段階ではない。
           className="stroke-accent transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none"
         />
       </svg>

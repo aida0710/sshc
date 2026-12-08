@@ -1,6 +1,7 @@
 import { CodeField } from "../editor/CodeField";
 import { useTranslate } from "../i18n/context";
 import { FieldRow } from "../ui/FieldRow";
+import { SettingRow } from "./SettingRow";
 import { CheckboxField } from "../ui/form";
 import { PageSection } from "../ui/page";
 import type { GlobalSettings } from "./settingsStore";
@@ -18,13 +19,13 @@ export function SessionLogSettings({ terminal, change }: { terminal: GlobalTermi
   return (
     <PageSection heading={t("settings.sessionLogHeading")}>
       <div>
-        <FieldRow label={t("settings.sessionLogLabel")} hint={t("settings.sessionLogHint")} interactiveChildren>
+        <SettingRow setting="session-log" label={t("settings.sessionLogLabel")} hint={t("settings.sessionLogHint")} interactiveChildren>
           <CheckboxField label={t("settings.sessionLogKeep")} checked={enabled} className="pt-1.5"
             onChange={(checked) => change("terminal.sessionLog", (settings) => {
               const { sessionLog: _previous, ...rest } = settings.terminal ?? {};
               return { ...settings, terminal: checked ? { ...rest, sessionLog: true } : rest };
             })} />
-        </FieldRow>
+        </SettingRow>
         {enabled ? <SessionLogRulesField rules={terminal.sessionLogRules ?? ""} change={change} /> : null}
       </div>
     </PageSection>

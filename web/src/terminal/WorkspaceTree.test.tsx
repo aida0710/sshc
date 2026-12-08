@@ -1,4 +1,5 @@
 import { act, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
@@ -7,6 +8,7 @@ import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import type { TerminalSessionsState } from "./sessions";
+import { SessionClosingContext, type SessionClosing } from "./sessionClosingContext";
 import { sessionDragMimeType } from "./sessionDrag";
 import { holdSession, useHeldSession } from "./useHeldSession";
 import type { TerminalWorkspacesState } from "./useTerminalWorkspaces";
@@ -33,9 +35,10 @@ function workspacesState(overrides: Partial<TerminalWorkspacesState> = {}): Term
 
 function sessionsState(overrides: Partial<TerminalSessionsState> = {}): TerminalSessionsState {
   return {
-    sessions: [], maxSessions: 50, busy: false, problem: "", dismissProblem: vi.fn(), remoteRefusal: null, remoteRefusalAt: null, opening: false, loaded: true, restoreOffer: undefined,
+    sessions: [], closed: [], maxSessions: 50, busy: false, problem: "", dismissProblem: vi.fn(), remoteRefusal: null, remoteRefusalAt: null, opening: false, loaded: true, restoreOffer: undefined,
     rename: vi.fn(async () => true), open: vi.fn(async () => null), openEach: vi.fn(async () => []), reconnect: vi.fn(async () => true),
-    stopReconnect: vi.fn(async () => true), answerHostKey: vi.fn(async () => true), answerPasswordSave: vi.fn(async () => true), close: vi.fn(async () => undefined), closeAll: vi.fn(async () => undefined),
+    stopReconnect: vi.fn(async () => true), answerHostKey: vi.fn(async () => true), answerPasswordSave: vi.fn(async () => true),
+    close: vi.fn(async () => ({ kind: "closed" as const })), undoClose: vi.fn(async () => true), closeAll: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined), markExited: vi.fn(), programStateChanged: vi.fn(), moveSession: vi.fn(async () => true),
     ...overrides,
   };
@@ -48,6 +51,8 @@ function renderTree(options: {
   terminalSessions?: Partial<TerminalSessionsState>;
   aliases?: string[];
   unread?: ReadonlySet<string>;
+  extra?: Partial<Parameters<typeof WorkspaceTree>[0]>;
+  closing?: SessionClosing;
 } = {}) {
   const props = {
     workspaces: workspacesState(options.workspaces),
@@ -60,9 +65,14 @@ function renderTree(options: {
     onConnect: vi.fn(),
     aliases: options.aliases ?? [],
     ...(options.unread === undefined ? {} : { unreadBySession: options.unread }),
+    ...options.extra,
   };
-  render(<WorkspaceTree {...props} />);
-  return props;
+  // wrap は、木を閉じる動きの文脈（SessionClosingContext）で包む。描き直しのときも同じに包む。
+  const wrap = (tree: ReactElement) => options.closing === undefined ? tree : <SessionClosingContext.Provider value={options.closing}>{tree}</SessionClosingContext.Provider>;
+  const view = render(wrap(<WorkspaceTree {...props} />));
+  // rerenderWith は、同じ木を、props の一部を替えて描き直す。
+  const rerenderWith = (changed: Partial<Parameters<typeof WorkspaceTree>[0]>) => view.rerender(wrap(<WorkspaceTree {...props} {...changed} />));
+  return { ...props, rerenderWith };
 }
 
 // jsdom has no DataTransfer; this one carries what a drag sets between events.
@@ -128,38 +138,111 @@ describe("WorkspaceTree", () => {
     expect(within(tree).getByText("dev-shell")).toBeInTheDocument();
   });
 
-  it("counts unread notifications in the heading and opens the next one in sidebar order, going round", async () => {
-    const user = userEvent.setup();
-    const sessions = [session("one", "default"), session("two", "default"), session("three", "w1")];
+  describe("セッションの履歴で着いたセッションの行", () => {
+    // jsdom は並べないのでスクロールもしない。送った行だけを残す。
+    function watchScrolls() {
+      const scrolled: { row: string | null; options: ScrollIntoViewOptions | undefined }[] = [];
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value(this: Element, options?: ScrollIntoViewOptions) {
+          scrolled.push({ row: this.getAttribute("data-session-row"), options });
+        },
+      });
+      return scrolled;
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
 
-    const first = renderTree({ sessions, unread: new Set(["three", "one"]), selected: "one" });
-    await user.click(screen.getByRole("button", { name: "Unread 2" }));
-    expect(first.onSelect).toHaveBeenLastCalledWith("three");
+    it("着いたセッションの行を、一覧の見える位置へなめらかに送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(scrolled).toEqual([{ row: "three", options: { block: "nearest", inline: "nearest", behavior: "smooth" } }]);
+    });
+
+    it("たたんだワークスペースの中のセッションなら、ワークスペースを開いてから送る", () => {
+      const scrolled = watchScrolls();
+      fakeSettingsServer({ state: { facts: {}, interface: { collapsedTerminalWorkspaces: '["w1"]' } } });
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+      expect(screen.queryByText("three")).not.toBeInTheDocument();
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(screen.getByText("three")).toBeInTheDocument();
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three"]);
+    });
+
+    it("動きを減らす設定では、なめらかに送らずにすぐ移す", () => {
+      const scrolled = watchScrolls();
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+        tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      } finally {
+        window.matchMedia = original;
+      }
+
+      expect(scrolled[0]?.options?.behavior).toBe("auto");
+    });
+
+    it("同じ頼みは一度だけ送り、同じセッションでも新しい頼みならもう一度送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 }, selected: "three" });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 2 }, selected: "three" });
+
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three", "three"]);
+    });
   });
 
-  it("goes back to the first unread session after the last one", async () => {
+  it("状態ごとの並びに切り替えると、待っているセッションを先に並べ、選んだ並べ方を覚える", async () => {
+    fakeSettingsServer();
     const user = userEvent.setup();
-    const sessions = [session("one", "default"), session("two", "default"), session("three", "w1")];
+    renderTree({
+      sessions: [
+        session("main-shell", "default"),
+        session("dev-shell", "w1", { programStatus: { state: "blocked", kind: "permission", message: "Run npm test?", version: 2, changedAt: "2026-10-22T00:01:00Z" } }),
+      ],
+    });
 
-    const props = renderTree({ sessions, unread: new Set(["three", "one"]), selected: "three" });
-    await user.click(screen.getByRole("button", { name: "Unread 2" }));
-    expect(props.onSelect).toHaveBeenLastCalledWith("one");
+    await user.click(screen.getByRole("button", { name: "Group by status" }));
+
+    expect(screen.getByRole("button", { name: "Group by status" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Waiting", "Other"]);
+    expect(within(screen.getByRole("list", { name: "Waiting" })).getByRole("button", { name: "dev-shell" })).toHaveAccessibleDescription(/sshc dev.*Run npm test\?/);
+    expect(currentSettings()?.state.interface?.sessionListGrouping).toBe("status");
   });
 
-  it("unfolds the workspace of the unread session it opens", async () => {
+  it("状態ごとの並びで、ほかのリモートセッションのセッションを押すと、そのリモートセッションで開く", async () => {
+    fakeSettingsServer({ state: { facts: {}, interface: { sessionListGrouping: "status" } } });
     const user = userEvent.setup();
-    fakeSettingsServer({ state: { facts: {}, interface: { collapsedTerminalWorkspaces: '["w1"]' } } });
-    renderTree({ sessions: [session("one", "default"), session("three", "w1")], unread: new Set(["three"]) });
-    expect(screen.queryByText("three")).not.toBeInTheDocument();
+    const onShowSessionOnRunTarget = vi.fn();
+    const sessions = [session("main-shell", "default")];
+    const props = renderTree({
+      sessions,
+      extra: {
+        onShowSessionOnRunTarget,
+        activitySources: [
+          { runTarget: null, sessions, workspaces, unread: new Set(), seenProgramStatus: new Map() },
+          { runTarget: "pelican", sessions: [session("mirage", "default")], workspaces, unread: new Set(), seenProgramStatus: new Map() },
+        ],
+      },
+    });
 
-    await user.click(screen.getByRole("button", { name: "Unread 1" }));
+    await user.click(screen.getByRole("button", { name: "mirage" }));
+    expect(onShowSessionOnRunTarget).toHaveBeenCalledWith({ runTarget: "pelican", sessionId: "mirage" });
 
-    expect(screen.getByText("three")).toBeInTheDocument();
-  });
-
-  it("says nothing about unread notifications when there are none", () => {
-    renderTree({ unread: new Set() });
-    expect(screen.queryByRole("button", { name: /^Unread/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "main-shell" }));
+    expect(props.onSelect).toHaveBeenCalledWith("main-shell");
+    expect(screen.getByRole("button", { name: "mirage" })).toHaveAccessibleDescription(/pelican/);
   });
 
   it("shows hidden workspaces from the heading menu and remembers it", async () => {
@@ -392,5 +475,73 @@ describe("WorkspaceTree", () => {
     fireEvent.dragStart(workspaceRow("sshc dev"), { dataTransfer });
     dragAt("drop", workspaceItem("sshc dev"), { clientY: 10, dataTransfer });
     expect(props.workspaces.move).not.toHaveBeenCalled();
+  });
+
+  describe("closing a session", () => {
+    function closing(): SessionClosing {
+      return { closeSession: vi.fn(), motionOf: () => undefined };
+    }
+    const claudeWorking = session("mirage", "default", { programStatus: { state: "working", app: "claude-code", message: "Editing files", version: 2, changedAt: "2026-12-08T09:00:00Z" } });
+
+    it("closes a session where nothing runs without asking", async () => {
+      const sessionClosing = closing();
+      renderTree({ sessions: [session("pelican", "default")], closing: sessionClosing });
+      await userEvent.click(screen.getByRole("button", { name: "Close pelican" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("pelican");
+    });
+
+    it("asks first, naming the program and what it is doing, when a program is working in it", async () => {
+      const sessionClosing = closing();
+      renderTree({ sessions: [claudeWorking], closing: sessionClosing });
+      await userEvent.click(screen.getByRole("button", { name: "Close mirage" }));
+      const dialog = screen.getByRole("dialog", { name: "Close mirage?" });
+      expect(dialog).toHaveTextContent("Claude Code");
+      expect(dialog).toHaveTextContent("Working · Editing files");
+      expect(sessionClosing.closeSession).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
+    });
+
+    it("asks first about an unread notification", async () => {
+      renderTree({ sessions: [session("dunlin", "default")], unread: new Set(["dunlin"]), closing: closing() });
+      await userEvent.click(screen.getByRole("button", { name: "Close dunlin" }));
+      expect(screen.getByRole("dialog", { name: "Close dunlin?" })).toHaveTextContent("It has an unread notification.");
+    });
+
+    it("does not close a working session on a double tap of its ×", async () => {
+      const sessionClosing = closing();
+      renderTree({ sessions: [claudeWorking], closing: sessionClosing });
+      await userEvent.dblClick(screen.getByRole("button", { name: "Close mirage" }));
+      expect(sessionClosing.closeSession).not.toHaveBeenCalled();
+    });
+
+    it("puts the keyboard on the side that loses nothing, and keeps the session when the question is dismissed", async () => {
+      const sessionClosing = closing();
+      renderTree({ sessions: [claudeWorking], closing: sessionClosing });
+      await userEvent.click(screen.getByRole("button", { name: "Close mirage" }));
+      expect(screen.getByRole("button", { name: "Keep it open" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(sessionClosing.closeSession).not.toHaveBeenCalled();
+    });
+
+    it("closes a session that has ended without asking", async () => {
+      const sessionClosing = closing();
+      const ended = session("dunlin", "default", { state: "exited", exited: { code: 255, signal: "", at: "2026-12-08T09:02:01Z" } });
+      renderTree({ sessions: [ended], unread: new Set(["dunlin"]), closing: sessionClosing });
+      await userEvent.click(screen.getByRole("button", { name: "Close dunlin" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("dunlin");
+    });
+
+    it("closes without asking when Shift is held, even while a program works", async () => {
+      const sessionClosing = closing();
+      renderTree({ sessions: [claudeWorking], closing: sessionClosing });
+      fireEvent.click(screen.getByRole("button", { name: "Close mirage" }), { shiftKey: true });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
+    });
   });
 });

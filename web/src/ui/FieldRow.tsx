@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref, type RefObject } from "react";
 import { describeControl } from "./describeControl";
 import { FieldErrorContext, useReportedFieldErrors } from "./fieldError";
 import { fieldErrorText, fieldNoticeText } from "./form";
+import { ResetToDefaultButton, type FieldReset } from "./ResetToDefaultButton";
 
 // The two columns of a form: the names, then the controls. FieldRowNote lines up with the second. The names'
 // column fits twelve characters, so names such as 現在のマスターパスワード do not break mid-word. Other
@@ -44,6 +45,8 @@ export function FieldRow({
   actions,
   interactiveChildren = false,
   density = "page",
+  reset,
+  rowProps,
   children,
 }: {
   label: ReactNode;
@@ -63,6 +66,10 @@ export function FieldRow({
   interactiveChildren?: boolean;
   // density "editor" is for the connection editor's rows (see editorContainer).
   density?: Density;
+  // reset は、既定に戻せる行で渡す。既定から変えてあるあいだ、名前の右に戻すボタン（ResetToDefaultButton）を出す。
+  reset?: FieldReset | undefined;
+  // rowProps は、行そのものに付ける属性（設定の項目の印など。settings/SettingRow.tsx）。
+  rowProps?: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> | undefined };
   children: ReactNode;
 }) {
   const look = looks[density];
@@ -71,9 +78,13 @@ export function FieldRow({
   const warningId = useId();
   // reported は、行の中の部品が伝えた誤り（useFieldError）。
   const { reported, reportError } = useReportedFieldErrors();
-  const name = <span className={look.name}>{label}</span>;
+  const { controlKey, onReset, resetSlot } = useResetFocus(reset);
+  // 1列のときは、名前の行の右の端に戻すボタンを重ねるので、名前をその手前で折り返す。2列（lg）のときは、ボタンを名前の
+  // 列と欄の列の間の空き（gap-x-6、24px）に置き、名前の列の幅（12文字）を削らない。
+  const name = <span className={`${look.name} ${reset === undefined ? "" : "pr-7 lg:pr-0"}`}>{label}</span>;
   const control = (
-    <span className="flex min-w-0 flex-col">
+    // 戻したら、欄を作り直す。打った文字を自分で持つ欄（IntegerSetting など）が、戻した値を出すようにするため。
+    <span key={controlKey} className="flex min-w-0 flex-col">
       {describeControl(children, {
         descriptionIds: [hint === undefined ? undefined : hintId, error === undefined ? undefined : errorId, warning === undefined ? undefined : warningId],
         invalid: error !== undefined,
@@ -82,11 +93,20 @@ export function FieldRow({
   );
   // The name and the control share a subgrid, so the <label> holds just them and the hint below stays out
   // of the control's accessible name (it is its description instead).
+  // 戻すボタンは名前と同じ升（1行目の1列目）の右の端に重ねる。名前と欄の組を <label> の外に置かないと、ボタンの名前が
+  // 欄の名前に混ざる。組も升を明示しないと、先に置いたボタンを避けて2行目へずれる。組の幅を決める col-span（lg: など）は
+  // 始まりの列を消してしまうので、ここは important で全部の列に広げる。
+  const pairPlace = reset === undefined ? "" : "row-start-1! col-span-full!";
   return (
-    <div data-field-row className={look.row}>
+    <div data-field-row {...rowProps} className={`${look.row} ${reset === undefined ? "" : "group/row"} ${rowProps?.className ?? ""}`}>
       <FieldErrorContext.Provider value={reportError}>
-        {interactiveChildren ? <div className={look.pair}>{name}{control}</div> : <label className={look.pair}>{name}{control}</label>}
+        {interactiveChildren ? <div className={`${look.pair} ${pairPlace}`}>{name}{control}</div> : <label className={`${look.pair} ${pairPlace}`}>{name}{control}</label>}
       </FieldErrorContext.Provider>
+      {reset === undefined ? null : (
+        <div ref={resetSlot} className="row-start-1 col-start-1 mt-1 self-start justify-self-end lg:-mr-6">
+          <ResetToDefaultButton name={typeof label === "string" ? label : null} reset={{ ...reset, onReset }} />
+        </div>
+      )}
       {hint === undefined ? null : <span id={hintId} className={`text-xs leading-[18px] text-ink-faint ${look.second}`}>{hint}</span>}
       {error === undefined ? null : <span id={errorId} aria-live="polite" className={`${fieldErrorText} ${look.second}`}>{error}</span>}
       {[...reported].map(([id, text]) => (
@@ -97,6 +117,28 @@ export function FieldRow({
     </div>
   );
 }
+
+// useResetFocus は、戻したあと、行の欄へフォーカスを移す。戻すと値が既定になってボタンが消えるので、そのままでは
+// フォーカスがページの先頭へ飛ぶ。欄は作り直す（controlKey）ので、作り直したあとの欄を選ぶ。
+function useResetFocus(reset: FieldReset | undefined): { controlKey: number; onReset: () => void; resetSlot: RefObject<HTMLDivElement | null> } {
+  const [controlKey, setControlKey] = useState(0);
+  const resetSlot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (controlKey === 0) return;
+    resetSlot.current?.closest("[data-field-row]")?.querySelector<HTMLElement>(resetFocusTarget)?.focus();
+  }, [controlKey]);
+  return {
+    controlKey,
+    resetSlot,
+    onReset: () => {
+      reset?.onReset();
+      setControlKey((count) => count + 1);
+    },
+  };
+}
+
+// resetFocusTarget は、戻したあとにフォーカスを移す、行の中の最初の操作できる欄。
+const resetFocusTarget = "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not([data-reset-default])";
 
 // FieldRowNote is something under a row that belongs with the controls, such as a notice about the value
 // or a box that asks for the vault's password; it lines up with the controls' column.

@@ -34,8 +34,10 @@ export function nextTerminalNotification(
 
 // blockedProgramNotification is what a notification says about a program waiting
 // for the person (OSC 7501), or null when the session's program does not wait.
+// サブエージェントのような子の記録だけが待っているときは知らせない。親の記録（mainProgramStatus）が待つまで、
+// 一覧の行の印だけが伝える。
 export function blockedProgramNotification(t: Translate, session: TerminalSession): TerminalNotification | null {
-  const status = session.programStatus;
+  const status = session.mainProgramStatus;
   if (status?.state !== "blocked") return null;
   return { title: notificationSubject(session), body: programStatusText(t, { ...status, state: "blocked" }) };
 }
@@ -49,6 +51,21 @@ function notificationSubject(session: TerminalSession): string {
   const displayTitle = terminalDisplayTitle(session);
   const alias = session.kind === "ssh" ? session.alias : undefined;
   return alias === undefined || alias === displayTitle ? displayTitle : `${alias}（${displayTitle}）`;
+}
+
+// ProgramStateSeen は、通知が従うプログラム（親の記録）の状態を、前に見たときのまま持つ。null は記録が無かったこと。
+export type ProgramStateSeen = NonNullable<TerminalSession["mainProgramStatus"]>["state"] | null;
+
+// mainProgramState は、セッションの、通知が従うプログラムの今の状態である。
+export function mainProgramState(session: TerminalSession): ProgramStateSeen {
+  return session.mainProgramStatus?.state ?? null;
+}
+
+// programMovedOn は、通知が従うプログラムが、前に見たときから作業を始め直したかである。知らせた待ちや完了はもう
+// 古いので、出ている通知を取り下げる。作業中のまま報告し直しただけ（文や進み具合の更新）では取り下げない。最初に
+// 見たセッション（previous が undefined）は、これまでのことなので数えない。
+export function programMovedOn(previous: ProgramStateSeen | undefined, session: TerminalSession): boolean {
+  return previous !== undefined && previous !== "working" && mainProgramState(session) === "working";
 }
 
 // notificationText is what a terminal notification says: how a long command

@@ -19,11 +19,11 @@ export function tagClass(tone: TagTone): string {
 }
 
 // バッジはふつう縮まない。truncate のバッジは、ユーザーが付けた名前のような長さの決まらない文字を持つので、置き場所の
-// 幅に合わせて縮み、入りきらない分を「…」にする。全文は title で読める。
-export function Tag({ tone = "neutral", truncate = false, children }: { tone?: TagTone; truncate?: boolean; children: ReactNode }) {
+// 幅に合わせて縮み、入りきらない分を「…」にする。全文は title で読める。全文を別に出す所では tooltip を false にする。
+export function Tag({ tone = "neutral", truncate = false, tooltip = true, children }: { tone?: TagTone; truncate?: boolean; tooltip?: boolean; children: ReactNode }) {
   if (!truncate) return <span className={tagClass(tone)}>{children}</span>;
   return (
-    <span className={`${tagBase} min-w-0 ${tagTones[tone]}`} title={typeof children === "string" ? children : undefined}>
+    <span className={`${tagBase} min-w-0 ${tagTones[tone]}`} title={tooltip && typeof children === "string" ? children : undefined}>
       <span className="truncate">{children}</span>
     </span>
   );

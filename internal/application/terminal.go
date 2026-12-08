@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"time"
 
 	"sshc/internal/platform"
 	"sshc/internal/terminal"
@@ -46,6 +47,15 @@ func (s *Service) TerminalReconnects() int {
 	return terminal.NormaliseReconnects(*reconnect)
 }
 
+// TerminalUndoCloseTime は、閉じたセッションを取り消せる長さを返す。0 なら取り消せない。
+func (s *Service) TerminalUndoCloseTime() time.Duration {
+	seconds := s.terminalPresetSettings().UndoCloseSeconds
+	if seconds == nil {
+		return terminal.DefaultUndoCloseTime
+	}
+	return terminal.NormaliseUndoCloseTime(time.Duration(*seconds) * time.Second)
+}
+
 // TerminalLimits は、埋め込みターミナルが開くたびに読む上限を返す。
 func (s *Service) TerminalLimits() terminal.Limits {
 	settings := s.terminalPresetSettings()
@@ -71,11 +81,24 @@ func (s *Service) TerminalLocalShellProfile() string {
 	return s.terminalPresetSettings().LocalShellProfile
 }
 
-// TerminalRunningCommandTitle は、ローカルシェルで動いているコマンドの名前をペイン名に
-// 出すかを返す。書かれていなければ出す。
+// TerminalRunningCommandTitle は、前面のプログラムの名前をペイン名に出すかを返す。書かれていなければ出す。
 func (s *Service) TerminalRunningCommandTitle() bool {
 	show := s.terminalPresetSettings().RunningCommandTitle
 	return show == nil || *show
+}
+
+// TerminalPreferGeneratedTitle は、シェルが送った名前より「プログラム ~/フォルダ」を先に出すかを返す。書かれて
+// いなければ先に出す。
+func (s *Service) TerminalPreferGeneratedTitle() bool {
+	prefer := s.terminalPresetSettings().PreferGeneratedTitle
+	return prefer == nil || *prefer
+}
+
+// TerminalRestartPrograms は、セッションを開き直すときに、前のシェルで走っていた Claude Code を同じ会話で起動し直す
+// かを選ばせるかを返す。書かれていなければ選ばせる。
+func (s *Service) TerminalRestartPrograms() bool {
+	restart := s.terminalPresetSettings().RestartPrograms
+	return restart == nil || *restart
 }
 
 // checkStartDirectoryChange は、プリセットの開始ディレクトリを変えるとき、このマシンに入れる

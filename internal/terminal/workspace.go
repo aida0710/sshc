@@ -43,15 +43,20 @@ func (s *Session) Workspace() string {
 	return s.workspace
 }
 
-// indexOf は、一覧の中の id のセッションの位置を返す。無ければ -1。r.mutex を持って呼ぶ。
+// indexOf は、一覧の中の id のセッションの位置を返す。無いか、閉じて持っているものなら -1。r.mutex を持って
+// 呼ぶ。
 func (r *Registry) indexOf(id string) int {
-	return slices.IndexFunc(r.sessions, func(session *Session) bool { return session.id == id })
+	return slices.IndexFunc(r.sessions, func(session *Session) bool { return session.id == id && r.held[session] == nil })
 }
 
 // MoveWorkspaceSessions は、from のワークスペースに入っているセッションを、終了した
-// ものも含めてすべて to へ移す。ワークスペースを消すときに使う。
+// ものも含めてすべて to へ移す。ワークスペースを消すときに使う。閉じて持っているものも移すので、取り消すと
+// 移した先に戻る。
 func (r *Registry) MoveWorkspaceSessions(from, to string) {
-	for _, session := range r.listedSessions() {
+	r.mutex.Lock()
+	sessions := slices.Clone(r.sessions)
+	r.mutex.Unlock()
+	for _, session := range sessions {
 		session.mutex.Lock()
 		if session.workspace == from {
 			session.workspace = to

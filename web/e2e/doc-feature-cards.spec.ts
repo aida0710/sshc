@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
-import { terminalKeyboard } from "./support/terminal";
+import { serveEngineFromThisMachine } from "./support/remoteEngine";
+import { programStatusCommand, terminalKeyboard } from "./support/terminal";
 
 // The two feature cards at the top of the documentation's home page show these screens. A card is half the page's
 // width, so the screen is captured smaller than a desktop window for the sidebar's text to stay readable there, and
@@ -13,7 +14,6 @@ test.use({ viewport: cardViewport, deviceScaleFactor: cardScale });
 
 const claudeCodePermissionScreen = resolve("e2e/fixtures/claude-code-permission.txt");
 
-const reportProgramStatus = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
 const base64Of = (text: string) => Buffer.from(text).toString("base64");
 // A title is typed as base64 because the keyboard cannot type Japanese into the shell.
 const decoded = (text: string) => `"$(printf %s ${base64Of(text)} | base64 -d)"`;
@@ -94,15 +94,15 @@ for (const locale of ["ja", "en"] as const) {
     await openApplication(page, installation);
 
     await openShell(page);
-    await typeInTerminal(page, `${setTitle(copy.fixingTests)}; ${reportProgramStatus(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
+    await typeInTerminal(page, `${setTitle(copy.fixingTests)}; ${programStatusCommand(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
     await expect(sessionRows(page).first()).toContainText("Needs permission", { timeout: 15_000 });
 
     await openShell(page);
-    await typeInTerminal(page, `${setTitle(copy.updatingDocs)}; ${reportProgramStatus("state=working:app=claude-code")}; read -r _`);
+    await typeInTerminal(page, `${setTitle(copy.updatingDocs)}; ${programStatusCommand("state=working:app=claude-code")}; read -r _`);
 
     // The result comes once another session is on screen: a result the person has seen is not shown.
     await openShell(page);
-    await typeInTerminal(page, `${setTitle(copy.addingTests)}; sleep 4; ${reportProgramStatus(`state=done:app=claude-code:msg=${base64Of(copy.finished)}`)}; read -r _`);
+    await typeInTerminal(page, `${setTitle(copy.addingTests)}; sleep 4; ${programStatusCommand(`state=done:app=claude-code:msg=${base64Of(copy.finished)}`)}; read -r _`);
     await sessionRows(page).first().getByRole("button").first().click();
     await expect(sessionRows(page).nth(2)).toContainText("Done", { timeout: 15_000 });
 
@@ -119,29 +119,6 @@ for (const locale of ["ja", "en"] as const) {
 const remoteEngine = "gpu-server";
 const otherRemoteEngine = "build-server";
 
-// serveEngineFromThisMachine makes the browser see an engine on an SSH host, which the suite does not have, by sending
-// its terminal requests to this machine's engine: the two have the same API. The requests are redirected in the page
-// because the engine accepts only the browser's own same-origin requests.
-async function serveEngineFromThisMachine(page: Page) {
-  await page.addInitScript(({ alias }) => {
-    const toThisMachine = (url: string) => url.replace(`/engines/${alias}/`, "/");
-    const RealWebSocket = window.WebSocket;
-    window.WebSocket = class extends RealWebSocket {
-      constructor(url: string | URL, protocols?: string | string[]) {
-        super(toThisMachine(String(url)), protocols);
-      }
-    };
-    const realFetch = window.fetch.bind(window);
-    window.fetch = (input, init) => (input instanceof Request ? realFetch(new Request(toThisMachine(input.url), input), init) : realFetch(toThisMachine(String(input)), init));
-  }, { alias: remoteEngine });
-  await page.route("**/api/v1/engines", async (route) => {
-    await route.fulfill({ json: { engines: [{ alias: otherRemoteEngine, connected: true }, { alias: remoteEngine, connected: true }] } });
-  });
-  await page.route(`**/api/v1/engines/${otherRemoteEngine}/**`, async (route) => {
-    await route.fulfill({ json: { sessions: [], maxSessions: 50 } });
-  });
-}
-
 const remoteSessionCopy = {
   ja: { engineList: "実行中のsshcエンジン", title: "テストの失敗を直す", prompt: "テストを実行して、失敗があれば直して" },
   en: { engineList: "Engines", title: "Fix failing tests", prompt: "Run the tests and fix any failures" },
@@ -153,7 +130,7 @@ for (const locale of ["ja", "en"] as const) {
   test(`runs the terminals on the engine chosen in the remote session menu (${locale})`, async ({ page, installation }) => {
     test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
     await allowNotifications(page);
-    await serveEngineFromThisMachine(page);
+    await serveEngineFromThisMachine(page, { alias: remoteEngine, otherEngines: [otherRemoteEngine] });
     await openApplication(page, installation);
 
     const navigation = page.getByRole("navigation", { name: "Primary" });
@@ -171,7 +148,7 @@ for (const locale of ["ja", "en"] as const) {
     await expect(terminal).toContainText(/[$#%>]/, { timeout: 20_000 });
     // ペインのヘッダーは、セッションの行き先（リモートセッションのエンジン）を出す。
     await expect(terminal).toContainText(remoteEngine);
-    await typeInTerminal(page, `${setTitle(copy.title)}; ${reportProgramStatus(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
+    await typeInTerminal(page, `${setTitle(copy.title)}; ${programStatusCommand(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
     await expect(sessionRows(page).first()).toContainText("Needs permission", { timeout: 15_000 });
     await expect(terminal).toContainText("Do you want to proceed?");
 

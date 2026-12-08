@@ -117,23 +117,25 @@ Desktop uses a device-local stable port so bookmarks and the installed web app k
 
 ## Keyboard shortcuts
 
-Open **Menu → Keyboard shortcuts** to assign command search, terminal search, copy/paste, previous/next prompt, text size (larger, smaller, reset), quick commands, new session, close session, previous/next connection, previous/next pane of a split, splitting right or below, showing or hiding the navigation, Home, SFTP, and switching the remote session (previous/next and by number). Click a binding and press a chord with Ctrl, Alt or Win (⌘ on a Mac), or a function key. Escape cancels; Tab moves to the next control.
+Open **Menu → Keyboard shortcuts** to assign command search, terminal search, copy/paste, previous/next prompt, text size (larger, smaller, reset), quick commands, new session, close session, reopen closed session, previous/next connection, back and forward in session history, previous/next pane of a split, splitting right or below, showing or hiding the navigation, Home, SFTP, and switching the remote session (previous/next and by number). Click a binding and press a chord with Ctrl, Alt or Win (⌘ on a Mac), or a function key. Escape cancels; Tab moves to the next control.
 
 Duplicate bindings are rejected. Use **Clear** to disable an action.
 
 | Action | Default keys |
 |---|---|
 | Connection switching | Alt+PageDown / Alt+PageUp |
+| Back and forward in session history (Control+Command+Left / Right on a Mac) | Alt+[ / Alt+] |
 | Previous/next remote session | Alt+Shift+PageDown / Alt+Shift+PageUp |
 | Remote session 1 to 9 (Command on a Mac) | Ctrl+1 to Ctrl+9 |
 | Text size (Command on a Mac) | Ctrl+= (also Ctrl+; on a JIS keyboard) for larger, Ctrl+- for smaller and Ctrl+0 to go back to the settings' size |
 | Moving to the previous/next prompt | Ctrl+Shift+Up / Down (Command+Up / Down on a Mac) |
-| New session, close session, the panes, splitting, quick commands and showing or hiding the navigation | None |
+| New session, close session, reopen closed session, the panes, splitting, quick commands and showing or hiding the navigation | None |
 
 Some actions have no default keys because the ones other terminals use (Ctrl+Shift+T, Ctrl+Shift+W, Alt with the arrows) are taken first by the browser or by the program in the terminal.
 
 - Text size, like a pinch, changes only that terminal and is not saved.
-- Closing a session asks first, as its × does.
+- Closing a session asks first only when work is going on in it, as its × does ([Closing a session](/en/features/terminal#closing-a-session)).
+- Back and forward in session history move to the sessions you were viewing, across workspaces and remote sessions. Closed sessions are skipped, and the sidebar scrolls to the row of the session you land on. The history belongs to the browser tab and is separate from the browser's and Android's Back. Command search lists both too.
 - A remote session's number is its place in the **Remote session** list; the first is localhost. While there is no remote session with a number, its key goes to the program in the terminal, where Ctrl+3 to Ctrl+8 are control characters such as Escape.
 - When the shell marks its prompts through OSC 133 (shell integration), the prompt keys pass over long output to the prompt's line. On mobile, choose it from the terminal's **…** menu.
 - Copy, paste, terminal search, the prompt keys, text size and quick commands apply inside the terminal. Paste retains its normal confirmation and editing flow.
@@ -157,7 +159,20 @@ Open **Menu → Key bar** to arrange the key bar shown under the terminal on a p
 - Tap a key under **Key order** to select it, then move it with **Earlier** and **Later**, put it behind 「…」 with **Behind 「…」**, bring it back with **Always shown**, or take it off with **Remove**.
 - Tapping a key under **Keys to place** puts it after the selected key (at the end of the row always shown when none is selected).
 
-The keys on offer are the input switch (the keyboard icon), Ctrl, Alt, Esc, Tab, Enter; Backspace, Del, Ins, the arrows, Home, End, PgUp, PgDn; ^C, ^D, ^Z, ^L, ^R, ^A, ^E; F1 to F12; and symbols.
+The keys on offer are the input switch (the keyboard icon), Ctrl, Alt, Shift, Esc, Tab, Enter; Backspace, Del, Ins, the arrows, the arrow joystick, Home, End, PgUp, PgDn; ^C, ^D, ^Z, ^L, ^R, ^A, ^E; F1 to F12; and symbols.
+
+**Joystick** sets how the arrow joystick repeats while you keep pushing it. Each settings preset keeps its own.
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| Repeat delay | 400 ms | 150 to 1000 ms |
+| Up and down speed | 8 per second | 2 to 30 per second |
+| Left and right speed | 20 per second | 2 to 30 per second |
+
+**Keyboard** chooses when the phone's keyboard opens. Both are off by default, and each settings preset keeps its own. See [The mobile keyboard](/en/features/terminal#the-mobile-keyboard) for what they do.
+
+- Reopen the keyboard when you come back to the app
+- Don't open the keyboard when you tap the terminal
 
 **Make a key** makes a key that sends a fixed text or command in one tap. Give the text to show on the key (up to 8 characters) and what it sends; **Press Enter after sending** runs the command at once. The text is sent as if typed, with a line break sent as Enter. Control characters other than tabs and line breaks cannot be sent. Select a key you made and use **Edit** to change it.
 
@@ -181,6 +196,8 @@ The theme, the accent colour, and the remote session frame colour are preset set
 **General**, or Preferences in Menu, switches the display language (Japanese or English).
 
 Configure the terminal color scheme, font, background, and tint under **Settings → Terminal**.
+
+**Program background** (Off, Automatic or Always; Automatic by default) uses the colour a program such as Vim paints for the terminal's padding too. Automatic uses it only when a full-screen program paints the screen or a program sets the background colour. Always also uses it outside full-screen programs, whenever the whole screen is painted one colour. **Colour the header too (PC)** gives the terminal's header on a PC the same colour (on by default).
 
 The font is the device's monospace font, JetBrains Mono, or “JetBrains Mono + BIZ UDGothic”. JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Latin letters and symbols with JetBrains Mono and Japanese with BIZ UDGothic, a font made for reading Japanese. BIZ UDGothic has no italic design, so the browser slants Japanese letters for italic text.
 
@@ -246,11 +263,13 @@ When an image is renamed, its extension follows the detected format and preset a
 | Section | Contents |
 |---|---|
 | **Startup** | **Starting directory** and **Default local shell** |
-| **Connection** | **Limits** and **Show the running command in the pane title** |
+| **Connection** | **Limits**, **Time to undo closing a session**, **Session name** and **Resume Claude Code in its conversation when reopening sessions** |
 
 - Maximum concurrent sessions from 1 to 200, with a default of 50
 - Engine replay buffer from 16 KiB to 4 MiB, with a default of 256 KiB
-- Whether to put the name of the command running in a local shell in front of the pane title (on by default; sshc engines on Linux and macOS only; see [Titles and notifications](/en/terminal/notifications#the-running-command))
+- Time to undo closing a session: off, 10 seconds, 1, 2 or 5 minutes, with a default of 30 seconds ([Closing a session](/en/features/terminal#closing-a-session))
+- How sessions are named, with **Program and folder (vim ~/src)** by default (see [Titles and notifications](/en/terminal/notifications#program-and-folder))
+- Whether the question to reopen sessions after the sshc engine restarts lets you resume Claude Code in its conversation (on by default; see [Resume Claude Code in its conversation](/en/features/terminal#resume-claude-code-in-its-conversation))
 
 The engine replay buffer retains bytes in memory so it can replay output when a browser reconnects. Browser scrollback is the separate number of display lines retained by xterm. Neither setting writes terminal output to disk. When output keeps coming faster than the browser can draw it and the browser falls further behind than the replay buffer holds, the part no longer in the buffer is skipped and the terminal says so.
 

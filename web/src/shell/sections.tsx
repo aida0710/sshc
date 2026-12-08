@@ -284,6 +284,7 @@ function SectionPage({
         onNavigatePage={(path) => navigation.onNavigateLocation(path)}
         onNavigationBlockerChange={navigation.onNavigationBlockerChange}
         onNavigateLocation={onNavigateLocation}
+        itemRequest={navigation.settingsItemRequest}
       />
     );
   }

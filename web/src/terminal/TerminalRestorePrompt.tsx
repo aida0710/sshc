@@ -1,4 +1,4 @@
-import type { TerminalRestoreApi } from "../api/terminalRestore";
+import type { TerminalRestoreApi, TerminalRestoreRequest } from "../api/terminalRestore";
 import { useTranslate } from "../i18n/context";
 import { useToast } from "../ui/useToast";
 import { TerminalRestoreDialog } from "./TerminalRestoreDialog";
@@ -22,8 +22,8 @@ export function TerminalRestorePrompt({
   const offer = useTerminalRestoreOffer(api);
   if (offer.sessions.length === 0) return null;
 
-  async function restore() {
-    const result = await offer.restore();
+  async function restore(request: TerminalRestoreRequest) {
+    const result = await offer.restore(request);
     await onRestored();
     if (result.failed > 0) showToast(t("terminal.restorePartlyFailed", { count: result.failed }));
   }

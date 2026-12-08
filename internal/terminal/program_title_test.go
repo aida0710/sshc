@@ -1,0 +1,267 @@
+package terminal
+
+import (
+	"testing"
+	"time"
+)
+
+// foregroundStub は、名前に要る範囲での、シェルの Process である。前面のプログラムを返すか、分からないと返す。
+// これらの試験は、Process のほかのメソッドを呼ばない。
+type foregroundStub struct {
+	Process
+	program ForegroundProgram
+	known   bool
+	// observedAt は、前面を読んだ時刻を固定する。ゼロなら聞かれた時刻（ローカルの PTY と同じ）。
+	observedAt time.Time
+}
+
+func (p *foregroundStub) ForegroundProgram() (ForegroundProgram, bool) {
+	program := p.program
+	program.ObservedAt = p.observedAt
+	if program.ObservedAt.IsZero() {
+		program.ObservedAt = time.Now()
+	}
+	return program, p.known
+}
+
+func (p *foregroundStub) atPrompt(directory string) {
+	p.program, p.known = ForegroundProgram{Group: 100, Name: "bash", Shell: "bash", AtPrompt: true, Directory: directory}, true
+}
+
+func (p *foregroundStub) runs(group int, name string) {
+	p.program = ForegroundProgram{Group: group, Name: name, Shell: "bash", Directory: p.program.Directory}
+	p.known = true
+}
+
+// keepsRunning は、前面のプログラムを、さらに長く走らせる。
+func (p *foregroundStub) keepsRunning(duration time.Duration) { p.program.Running += duration }
+
+func (p *foregroundStub) returnsToPrompt() { p.atPrompt(p.program.Directory) }
+
+type shellForTitle struct {
+	session *Session
+	process *foregroundStub
+}
+
+func newShellForTitle() *shellForTitle {
+	shell := &shellForTitle{process: &foregroundStub{}}
+	shell.process.atPrompt("~/src")
+	shell.session = &Session{
+		id: "s1", kind: KindShell, title: "bash", fallbackTitle: "bash",
+		generation: 1, state: StateConnected, buffer: NewRing(32), process: shell.process,
+	}
+	shell.session.recomputeTitleLocked()
+	return shell
+}
+
+func (shell *shellForTitle) wait(duration time.Duration) { shell.process.keepsRunning(duration) }
+
+func (shell *shellForTitle) presentation() Presentation { return shell.session.View().Presentation }
+
+func (shell *shellForTitle) title() string { return shell.presentation().DisplayTitle }
+
+func TestShellAtThePromptIsNamedAfterItselfAndItsFolder(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.acceptTitle(1, "aida@r100: ~/src")
+	got := shell.presentation()
+	if got.DisplayTitle != "bash ~/src" || got.TitleSource != TitleProgram || got.Program != "bash" || got.Directory != "~/src" {
+		t.Fatalf("presentation at the prompt = %+v, want bash and its folder in place of the shell's title", got)
+	}
+}
+
+func TestCommandRunningASecondTakesTheNameAndShortOnesNeverShow(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.runs(4242, "sleep")
+	shell.wait(runningCommandTitleDelay / 2)
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title half a second into sleep = %q, want the shell's name until it has run a second", got)
+	}
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.presentation(); got.DisplayTitle != "sleep ~/src" || got.Program != "sleep" {
+		t.Fatalf("presentation while sleep runs = %+v", got)
+	}
+	shell.process.returnsToPrompt()
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title back at the prompt = %q", got)
+	}
+}
+
+func TestTitleTheRunningProgramSentIsShownAsItIs(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.acceptTitle(1, "aida@r100: ~/projects/sshc")
+	shell.process.runs(5000, "claude")
+	shell.session.acceptTitle(1, "✳ API認証の修正")
+	shell.wait(runningCommandTitleDelay)
+	got := shell.presentation()
+	if got.DisplayTitle != "✳ API認証の修正" || got.TitleSource != TitleTerminal || got.Program != "claude" {
+		t.Fatalf("presentation while Claude Code runs = %+v, want its own title with its icon", got)
+	}
+}
+
+func TestTitleAnEarlierProgramLeftGivesWayAtThePrompt(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.runs(5000, "claude")
+	shell.session.acceptTitle(1, "✳ API認証の修正")
+	shell.process.returnsToPrompt()
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title at the prompt after Claude Code = %q, want the shell's name rather than what Claude Code left", got)
+	}
+}
+
+func TestPinnedTitleStaysAndStillNamesTheProgramForItsIcon(t *testing.T) {
+	shell := newShellForTitle()
+	if err := shell.session.Rename("build"); err != nil {
+		t.Fatal(err)
+	}
+	shell.process.runs(4242, "make")
+	shell.wait(runningCommandTitleDelay)
+	got := shell.presentation()
+	if got.DisplayTitle != "build" || got.TitleSource != TitleUser || got.Program != "make" {
+		t.Fatalf("pinned presentation while make runs = %+v", got)
+	}
+}
+
+func TestSettingCanKeepTheShellsTitleWithTheRunningCommandInFront(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.preferGeneratedTitle = func() bool { return false }
+	shell.session.acceptTitle(1, "aida@r100: ~")
+	if got := shell.title(); got != "aida@r100: ~" {
+		t.Fatalf("title at the prompt = %q, want the shell's title", got)
+	}
+	shell.process.runs(4242, "sleep")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.presentation(); got.DisplayTitle != "sleep · aida@r100: ~" || got.TitleSource != TitleTerminal {
+		t.Fatalf("presentation while sleep runs = %+v", got)
+	}
+}
+
+func TestShellThatSendsNoTitleIsNamedAfterItsProgramEvenWithoutPreferringIt(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.preferGeneratedTitle = func() bool { return false }
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title of a shell that sends none = %q", got)
+	}
+}
+
+func TestSettingCanKeepTheProgramOutOfTheTitle(t *testing.T) {
+	shell := newShellForTitle()
+	show := false
+	shell.session.runningCommandTitle = func() bool { return show }
+	shell.session.acceptTitle(1, "aida@r100: ~")
+	shell.process.runs(4242, "sleep")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.presentation(); got.DisplayTitle != "aida@r100: ~" || got.Program != "" {
+		t.Fatalf("presentation with the setting off = %+v, want the shell's title alone and no program", got)
+	}
+	show = true
+	if got := shell.title(); got != "sleep ~/src" {
+		t.Fatalf("title once the setting is on again = %q", got)
+	}
+}
+
+func TestProgramWithoutAKnownFolderIsNamedAlone(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.atPrompt("")
+	if got := shell.title(); got != "bash" {
+		t.Fatalf("title without a folder = %q", got)
+	}
+}
+
+func TestFolderTheShellReportedIsUsedWhenTheProgramsIsUnknown(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.kind = KindSSH
+	shell.process.atPrompt("")
+	shell.session.acceptWorkingDirectory(1, "~/logs")
+	if got := shell.title(); got != "bash ~/logs" {
+		t.Fatalf("title with the folder the shell reported = %q", got)
+	}
+}
+
+func TestUnknownForegroundKeepsTheTitleAsItWas(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.known = false
+	shell.session.acceptTitle(1, "aida@r100: ~")
+	if got := shell.presentation(); got.DisplayTitle != "aida@r100: ~" || got.Program != "" {
+		t.Fatalf("presentation when the foreground cannot be read = %+v", got)
+	}
+}
+
+func TestTmuxConnectionKeepsItsTitle(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.tmuxSession = "sshc-r100"
+	shell.session.acceptTitle(1, "r100")
+	if got := shell.title(); got != "r100" {
+		t.Fatalf("title of a tmux connection = %q", got)
+	}
+}
+
+// 接続先の前面は裏で読み直すので、名前が届いたときに手元にあるのは、それより前に読んだ状態である。
+func TestTitleFromAnUnknownSenderIsShownUntilALaterReadingTellsWhoSentIt(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.kind = KindSSH
+	before := time.Now().Add(-time.Second)
+	shell.process.observedAt = before
+	shell.process.runs(5000, "claude")
+	shell.wait(runningCommandTitleDelay)
+	shell.process.returnsToPrompt()
+	shell.session.acceptTitle(1, "✳ API認証の修正")
+	if got := shell.title(); got != "✳ API認証の修正" {
+		t.Fatalf("title before the foreground is read again = %q, want it as it came", got)
+	}
+	shell.process.observedAt = time.Time{}
+	shell.process.runs(5000, "claude")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.title(); got != "✳ API認証の修正" {
+		t.Fatalf("title once Claude Code is read in front = %q, want its own title", got)
+	}
+}
+
+func TestPromptTitleFromAnUnknownSenderCountsAsTheShells(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.kind = KindSSH
+	shell.process.observedAt = time.Now().Add(-time.Second)
+	shell.session.acceptTitle(1, "aida@pelican: ~/src")
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title after a prompt title = %q, want the shell's name without waiting", got)
+	}
+}
+
+func TestNameTheShellWasToldToSendStaysWhileItsPromptTitleGivesWay(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.acceptTitle(1, "deploy checklist")
+	if got := shell.presentation(); got.DisplayTitle != "deploy checklist" || got.Program != "bash" {
+		t.Fatalf("presentation after printf set a name = %+v, want the name kept with the shell's icon", got)
+	}
+	shell.process.runs(4242, "sleep")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.title(); got != "deploy checklist" {
+		t.Fatalf("title while sleep runs = %q, want the name the user gave kept", got)
+	}
+}
+
+func TestPromptTitlesOfOtherShellsGiveWayToo(t *testing.T) {
+	for _, title := range []string{"aida@r100:~/src", "~/src", "/var/log"} {
+		shell := newShellForTitle()
+		shell.session.acceptTitle(1, title)
+		if got := shell.title(); got != "bash ~/src" {
+			t.Errorf("title after the prompt title %q = %q", title, got)
+		}
+	}
+}
+
+// SSH の先で別のマシンへ ssh すると、その先のシェルがプロンプトのたびに名前を送る。送り主は ssh である。
+func TestPromptTitlesFromAProgramInFrontKeepComingFromIt(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.kind = KindSSH
+	shell.process.runs(5000, "ssh")
+	shell.wait(runningCommandTitleDelay)
+	shell.session.acceptTitle(1, "aida@dunlin: ~")
+	if got := shell.title(); got != "aida@dunlin: ~" {
+		t.Fatalf("title from the shell behind ssh = %q", got)
+	}
+	shell.process.observedAt = time.Now().Add(-time.Second)
+	shell.session.acceptTitle(1, "aida@dunlin: ~/logs")
+	if got := shell.title(); got != "aida@dunlin: ~/logs" {
+		t.Fatalf("next prompt title behind ssh before the foreground is read again = %q, want it kept", got)
+	}
+}
