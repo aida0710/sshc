@@ -21,10 +21,16 @@ import (
 
 const (
 	// MetadataSchemaVersion はこのビルドが書き込むバージョンである。10 で、設定を全体の設定と
-	// プリセットに分けた（settings_global.go、settings_presets.go）。
-	MetadataSchemaVersion = 10
-	MetadataFileName      = "metadata.json"
-	DefaultGroupsFile     = "groups.sshc.conf"
+	// プリセットに分けた（settings_global.go、settings_presets.go）。11 は形を変えていない。
+	// 11 より前のビルドが知らない VPN の方式（tailscale）のプロファイルを、前のビルドに
+	// 読ませないための境界である。前のビルドは知らない方式のプロファイルがあると保存できなく
+	// なるので、バージョンで先に断るほうが、何が起きたかがユーザーに分かる。
+	MetadataSchemaVersion = 11
+	// sameShapeMetadataSchemaVersion は、今の schema と同じ形で、そのまま読める schema である。
+	// 次に保存するときに、今の schema で書く。
+	sameShapeMetadataSchemaVersion = 10
+	MetadataFileName               = "metadata.json"
+	DefaultGroupsFile              = "groups.sshc.conf"
 )
 
 var (
@@ -270,8 +276,8 @@ func DecodeMetadata(contents []byte) (Metadata, error) {
 	if err := json.Unmarshal(contents, &version); err != nil {
 		return Metadata{}, err
 	}
-	// 今の schema だけを読む。下位互換は持たないので、前の schema は読み替えずに断る。
-	if version.SchemaVersion != MetadataSchemaVersion {
+	// 今の schema と、同じ形の schema だけを読む。形の違う前の schema は、ここでは読み替えずに断る。
+	if version.SchemaVersion != MetadataSchemaVersion && version.SchemaVersion != sameShapeMetadataSchemaVersion {
 		return Metadata{}, ErrMetadataVersion
 	}
 	var metadata Metadata
