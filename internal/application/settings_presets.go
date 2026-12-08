@@ -35,6 +35,9 @@ type InterfaceSettings struct {
 	KeepScreenAwake bool `json:"keepScreenAwake,omitempty"`
 	// HideTouchLinkUnderlines は、タッチのターミナルでリンクにいつも引く下線を引かない。既定（false）は引く。
 	HideTouchLinkUnderlines bool `json:"hideTouchLinkUnderlines,omitempty"`
+	// LocalhostLinkForwarding は、別のマシンのターミナルに出た localhost のリンクを押したときの開き方である。
+	// ask は開き方を選ばせ、off はそのまま開く。空は、ポートを転送してから開く。
+	LocalhostLinkForwarding string `json:"localhostLinkForwarding,omitempty"`
 	// HideSFTPThumbnails は、SFTP の一覧に画像のサムネイルを出さない。既定（false）は出す。作るときは画像を接続先から
 	// 読むので、モバイル回線で使うプリセットでは切れるようにしている。
 	HideSFTPThumbnails bool `json:"hideSFTPThumbnails,omitempty"`
@@ -70,8 +73,9 @@ var (
 )
 
 var (
-	touchModes         = map[string]bool{"touch": true, "mouse": true}
-	notificationSounds = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
+	touchModes               = map[string]bool{"touch": true, "mouse": true}
+	notificationSounds       = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
+	localhostLinkForwardings = map[string]bool{"ask": true, "off": true}
 )
 
 // maxNotificationVolume は、通知の音の大きさ（％）の上限である。
@@ -142,6 +146,9 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 	}
 	if settings.TouchMode != "" && !touchModes[settings.TouchMode] {
 		return fmt.Errorf("%w: touchMode", ErrPresets)
+	}
+	if settings.LocalhostLinkForwarding != "" && !localhostLinkForwardings[settings.LocalhostLinkForwarding] {
+		return fmt.Errorf("%w: localhostLinkForwarding", ErrPresets)
 	}
 	if sound := settings.NotificationSound; sound != nil &&
 		(!notificationSounds[sound.Sound] || sound.Volume < 0 || sound.Volume > maxNotificationVolume) {

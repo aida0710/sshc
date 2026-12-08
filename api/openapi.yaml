@@ -1075,7 +1075,8 @@ paths:
       operationId: remoteEngineStartTerminalForward
       description: >-
         Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on
-        127.0.0.1 at listenPort; the run target opens the same forward on a free port of its own 127.0.0.1,
+        127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward
+        on a free port of its own 127.0.0.1,
         and connections are carried to it over this machine's SSH connection to the run target. The listen
         address in the answer is this machine's. Remote forwards are not available yet.
       parameters:
@@ -5787,7 +5788,7 @@ components:
       properties:
         kind: { type: string, pattern: "^(local|remote|dynamic)$" }
         # 0 は、エンジンが空いているポートを選ぶ（local と dynamic だけ）。実行先の転送を、
-        # このマシンのエンジンが取り次ぐときに使う。
+        # このマシンのエンジンが取り次ぐときと、ターミナルの localhost のリンクを転送して開くときに使う。
         listenPort: { type: integer, minimum: 0, maximum: 65535 }
         destination: { type: string, maxLength: 512 }
     TerminalSession:
@@ -8004,6 +8005,9 @@ components:
         keepScreenAwake: { type: boolean }
         # タッチのターミナルで、リンクにいつも引く下線を引かない。省略は引く。
         hideTouchLinkUnderlines: { type: boolean }
+        # 別のマシンのターミナルに出た localhost のリンクを押したとき、ポートを転送してから開くか。
+        # ask は開き方を選ばせ、off はそのまま開く。省略は転送してから開く。
+        localhostLinkForwarding: { type: string, enum: [ask, off] }
         # SFTP の一覧に画像のサムネイルを出さない。省略は出す。
         hideSFTPThumbnails: { type: boolean }
         # 使うショートカットのプリセットの id。省略は既定の割り当て。

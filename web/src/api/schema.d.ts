@@ -587,7 +587,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. Remote forwards are not available yet. */
+        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. Remote forwards are not available yet. */
         post: operations["remoteEngineStartTerminalForward"];
         delete?: never;
         options?: never;
@@ -5102,6 +5102,8 @@ export interface components {
             notificationSound?: components["schemas"]["NotificationSound"];
             keepScreenAwake?: boolean;
             hideTouchLinkUnderlines?: boolean;
+            /** @enum {string} */
+            localhostLinkForwarding?: "ask" | "off";
             hideSFTPThumbnails?: boolean;
             shortcutPreset?: string;
             keyBarPreset?: string;

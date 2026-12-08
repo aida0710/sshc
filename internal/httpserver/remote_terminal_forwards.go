@@ -149,7 +149,8 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		return h.startRunTargetRemoteForward(c, alias, sessionID, request)
 	}
 	destination := stringValue(request.Destination)
-	if (request.Kind != "local" && request.Kind != "dynamic") || request.ListenPort < 1 || request.ListenPort > 65535 ||
+	// 0 は、このマシンの空いているポートで待ち受ける（ターミナルの localhost のリンクを転送して開くときに使う）。
+	if (request.Kind != "local" && request.Kind != "dynamic") || request.ListenPort < 0 || request.ListenPort > 65535 ||
 		len(destination) > 512 || (request.Kind == "local" && destination == "") || (request.Kind == "dynamic" && destination != "") {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}

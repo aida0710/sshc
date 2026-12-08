@@ -309,6 +309,40 @@ func TestARunTargetForwardListensHereAndReachesThePortTheRunTargetOpened(t *test
 	}
 }
 
+func TestARunTargetForwardAskedForPortZeroListensOnAFreePortHereAndReportsIt(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer("localhost:5173")}
+	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
+		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards", mustMarshal(t, request), "")
+	if started.Code != http.StatusCreated {
+		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
+	}
+	var listed api.TerminalSessionList
+	if err := json.Unmarshal(started.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	forwards := *listed.Sessions[0].Forwards
+	if len(forwards) != 1 {
+		t.Fatalf("forwards = %+v, want the one just opened", forwards)
+	}
+	host, port, err := net.SplitHostPort(forwards[0].Listen)
+	if err != nil || host != "127.0.0.1" || port == "0" {
+		t.Fatalf("listen = %q, want a port this machine chose on 127.0.0.1", forwards[0].Listen)
+	}
+
+	connection, err := net.DialTimeout("tcp", forwards[0].Listen, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.WriteString(connection, "hello\n")
+	reply, err := bufio.NewReader(connection).ReadString('\n')
+	_ = connection.Close()
+	if err != nil || reply != "echo:hello\n" {
+		t.Fatalf("relayed reply = %q, %v", reply, err)
+	}
+}
+
 func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 	fixture := runTargetForwardFixture(t)
 	local, credentials, sessionID, process := fixture.local, fixture.credentials, fixture.sessionID, fixture.process
