@@ -48,7 +48,7 @@ function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
     >
       <span title={closed.title} className="min-w-0 truncate pr-2">{t("terminal.closedNotice", { title: closed.title })}</span>
       <button data-press-shrink="" type="button" onClick={() => onUndo(closed.id)}
-        className="shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors duration-150 hover:bg-hover mobile-layout:min-h-9 mobile-layout:px-3">
+        className="shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors hover:bg-hover mobile-layout:min-h-9 mobile-layout:px-3">
         {t("terminal.undoClose")}
       </button>
       <IconButton label={t("terminal.closedNoticeDismiss")} size="compact" onClick={onDismiss}>

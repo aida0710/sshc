@@ -15,7 +15,7 @@ import type { LocalhostForwardNotice as Notice } from "./useLocalhostLinkForward
 export const localhostForwardNoticeMs = 10_000;
 
 // 知らせの中の、字だけのボタン。閉じたセッションの［取り消す］と同じ形にする。
-const noticeAction = "shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors duration-150 hover:bg-hover disabled:text-ink-faint mobile-layout:min-h-9 mobile-layout:px-3";
+const noticeAction = "shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors hover:bg-hover disabled:text-ink-faint mobile-layout:min-h-9 mobile-layout:px-3";
 
 // LocalhostForwardNotice は、localhost のリンクを転送して開いたこと（useLocalhostLinkForwarding）の知らせである。
 // 転送を待つ・開いた・転送できなかった、の段ごとに、先頭の印と文を入れ替える。入れ替わりは短いフェードで見せ、

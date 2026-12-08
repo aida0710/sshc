@@ -1407,7 +1407,7 @@ select:not([multiple]):not([size]) {
     background-color var(--transition-duration-color) var(--ease-standard);
 }
 /* スマホでキーボードを開閉したとき、ターミナルの箱を上へ滑らせる・戻す（terminal/keyboardSlide.ts）。移動なので止まり
-   際をゆっくりにして0.32秒（move）、キーボードが下がって戻るほうは settle の長さ（0.16秒）と短くする。出力に合わせて
+   際をゆっくりにして0.32秒（move）、キーボードが下がって戻るほうは exit の長さ（0.2秒）と短くする。出力に合わせて
    動くときは属性を外し、すぐ動かす（スクロールと同じく、遅れて追いかけない）。薄くする動きと地の色の指定も並べ直す。 */
 .sshc-terminal-dimmable[data-keyboard-slide="rise"] {
   transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
@@ -1415,7 +1415,7 @@ select:not([multiple]):not([size]) {
 }
 .sshc-terminal-dimmable[data-keyboard-slide="settle"] {
   transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
-    background-color var(--transition-duration-color) var(--ease-standard), translate var(--transition-duration-settle) var(--ease-move);
+    background-color var(--transition-duration-color) var(--ease-standard), translate var(--transition-duration-exit) var(--ease-move);
 }
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;
@@ -1762,10 +1762,9 @@ select:not([multiple]):not([size]) {
   89% { opacity: 1; }
   100% { opacity: 0; }
 }
-/* 動きを減らす設定でも、どの行を開いたかは伝える。動きを省く規則（長さを0.01msにする）に勝つよう、ここだけ長さを戻し、
-   灯るのと消えるのを一瞬にする（step-end）。 */
+/* motion-exempt: 動きを減らす設定でも、どの行を開いたかは伝える。動きを省く規則（長さを0.01msにする）に勝つよう、
+   ここだけ上の光と同じ長さに戻し、灯るのと消えるのを一瞬にする（step-end）。 */
 :root[data-motion="reduce"] [data-spotlight]::after {
-  /* motion-exempt: 上の光と同じ長さに戻し、灯るのと消えるのを一瞬にする。 */
   animation-duration: 1800ms !important;
   animation-timing-function: step-end !important;
 }
