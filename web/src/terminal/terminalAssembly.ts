@@ -5,6 +5,7 @@ import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessio
 import type { Translate } from "../i18n/context";
 import { keyBarInput, withModifiers, type KeyBarKey, type KeyModifiers } from "../keybar/keySequences";
 import { clipboard } from "../ui/clipboard";
+import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { attachFontZoom } from "./attachFontZoom";
 import { attachTerminalSequences } from "./attachTerminalSequences";
@@ -20,6 +21,7 @@ import { steppedFontSize } from "./fontSize";
 import { forwardTerminalData } from "./forwardTerminalData";
 import { attachHeldButtonMouseModes } from "./heldButtonMouseModes";
 import { encodeIntlYen } from "./intlYenKey";
+import { attachKeyboardSlide } from "./keyboardSlide";
 import type { LigatureDrawing } from "./ligatures";
 import { attachLinkProvider } from "./linkProvider";
 import { attachLinkUnderlines, type LinkUnderlines } from "./linkUnderlines";
@@ -474,6 +476,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
     nextPrompt: () => prompts.jump(1),
   });
 
+  // スマホでキーボードを開いたときに箱を留める監視は、ターミナルの合わせ直しの監視より先に付ける（keyboardSlide.ts）。
+  // 検索の欄に打っているあいだは滑らせない。見つけた行を、xterm.js は画面の真ん中へ運ぶので、上の行が隠れていると
+  // 見えないことがある。
+  const detachKeyboardSlide = attachKeyboardSlide(container, view, {
+    enabled: () => live().touch && hasOnScreenKeyboard() && !wiring.search.hasFocus(),
+  });
   const stopObservingSize = observeTerminalSize(view, container, selectionFitHold.fit);
   const stopWatchingShown = watchTerminalShown(container, (shown) => link.currentStream()?.reportShown(shown));
 
@@ -499,6 +507,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       disposed = true;
       link.close();
       stopObservingSize();
+      detachKeyboardSlide();
       selectionFitHold.dispose();
       stopWatchingShown();
       typedKeys.dispose();

@@ -50,6 +50,12 @@ type InterfaceSettings struct {
 	// 0 は画面の既定の値。
 	JoystickVerticalRepeatsPerSecond   int `json:"joystickVerticalRepeatsPerSecond,omitempty"`
 	JoystickHorizontalRepeatsPerSecond int `json:"joystickHorizontalRepeatsPerSecond,omitempty"`
+	// ReopenKeyboardOnReturn は、スマホでアプリに戻ったとき、離れたときに開いていたキーボードを開き直す。
+	// 既定（false）は開き直さない。閉じて離れたキーボードは、どちらでも開かない。
+	ReopenKeyboardOnReturn bool `json:"reopenKeyboardOnReturn,omitempty"`
+	// OpenKeyboardManually は、スマホでターミナルをタップしてもキーボードを開かず、キーバーのキーボードのボタンで
+	// だけ開く。既定（false）はタップで開く。
+	OpenKeyboardManually bool `json:"openKeyboardManually,omitempty"`
 }
 
 // NotificationSound は、通知のときに鳴らす音の種類と大きさである。

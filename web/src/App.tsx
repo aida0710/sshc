@@ -448,7 +448,7 @@ export function App({
   // (or whatever had it) afterwards, but not to a text field on a phone, where it would raise the keyboard.
   const heldForRecheck = state === "ready" && vaultRecheck !== "idle";
   const rechecked = useRef<HTMLDivElement>(null);
-  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout });
+  useFocusBackAfterInert(rechecked, heldForRecheck, { keyboardOnScreen: mobileLayout, reopenKeyboard: screenPreset.interface?.reopenKeyboardOnReturn === true });
 
   if (state === "locked") {
     // ここでロックを解除するのは、リモートセッションを選んでいても、クライアントの Vault である。

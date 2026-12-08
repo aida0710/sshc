@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
 import { JoystickRepeatSettings } from "../keybar/JoystickRepeatSettings";
+import { KeyboardOpeningSettings } from "../keybar/KeyboardOpeningSettings";
 import { settingsApi, type SettingsApi } from "../api/settings";
 import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useEngineApis } from "../shell/engineApis";
@@ -215,6 +216,7 @@ function SettingsPages({
           <div className="flex flex-col gap-5">
             <KeyBarConfig presetId={editingPreset} />
             <JoystickRepeatSettings presetId={editingPreset} />
+            <KeyboardOpeningSettings presetId={editingPreset} />
           </div>
         </SettingsSection>
       ) : null}

@@ -5,7 +5,8 @@ import { isModifierHeld, modifierDoubleTapMilliseconds, type ModifierLatch, type
 import { KeyBarJoystick } from "./KeyBarJoystick";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
-import { keepKeyboardAsIs } from "../ui/softKeyboard";
+import { isTextEntry, keepKeyboardAsIs } from "../ui/softKeyboard";
+import { useSoftKeyboardOpen } from "../ui/useSoftKeyboardOpen";
 import type { KeyBarLayout } from "../keybar/keyBarLayout";
 import { isModifierKey, type KeyBarKey, type ModifierKeyName } from "../keybar/keySequences";
 import { KeyFace, spokenKeyName } from "../keybar/KeyFace";
@@ -53,6 +54,7 @@ export function KeyBar({
   onTap,
   onKey,
   onDirectInput,
+  onShowKeyboard,
 }: {
   layout: KeyBarLayout;
   modifiers: Modifiers;
@@ -61,6 +63,9 @@ export function KeyBar({
   onTap: (name: ModifierName) => void;
   onKey: (key: KeyBarKey) => void;
   onDirectInput: () => void;
+  // onShowKeyboard は、打つ先にフォーカスしてキーボードを開く。ターミナルのタップでキーボードを開かない設定のときだけ
+  // 渡し、そのときは行の右の端にキーボードを開閉するボタンを置く。
+  onShowKeyboard?: (() => void) | undefined;
 }) {
   const t = useTranslate();
   const visible = useMediaQuery(mobileViewportQuery);
@@ -126,6 +131,7 @@ export function KeyBar({
             <ModifierLockLine locked={!moreOpen && latchBehindMore === "locked"} />
           </button>
         )}
+        {onShowKeyboard === undefined ? null : <KeyboardButton onShow={onShowKeyboard} />}
       </div>
       {moreOpen ? (
         <div className="absolute inset-x-1 bottom-full z-30 mb-1 grid grid-cols-6 gap-y-1 rounded-lg border border-line bg-toolbar p-1 shadow-float">
@@ -133,6 +139,37 @@ export function KeyBar({
         </div>
       ) : null}
     </div>
+  );
+}
+
+// KeyboardButton は、キーボードを開くか、開いていれば閉じる。押したときは、ほかのキーと同じくフォーカスを動かさない
+// （pressKeyDown）。閉じるときは、フォーカスを外せば Android がキーボードを下げる。
+function KeyboardButton({ onShow }: { onShow: () => void }) {
+  const t = useTranslate();
+  const open = useSoftKeyboardOpen();
+  const label = t(open ? "terminal.hideKeyboard" : "terminal.showKeyboard");
+  function toggle() {
+    if (!open) {
+      onShow();
+      return;
+    }
+    const active = document.activeElement;
+    if (isTextEntry(active)) active.blur();
+  }
+  return (
+    // icon-button-exempt: キーバーのほかのキーと同じ形（高さ・角・地の色）にそろえる。
+    <button
+      type="button"
+      data-touch-compact
+      aria-label={label}
+      title={label}
+      onPointerDown={pressKeyDown}
+      onMouseDown={keepKeyboardAsIs}
+      onClick={toggle}
+      className={`${keyShape} ${moreKeyWidth} ${idleKey}`}
+    >
+      <Icon name={open ? "keyboardHide" : "keyboardShow"} className="mx-auto size-4" />
+    </button>
   );
 }
 

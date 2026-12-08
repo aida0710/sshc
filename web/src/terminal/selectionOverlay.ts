@@ -2,6 +2,7 @@ import { alignedRuns, screenCharacters, type ScreenCharacter } from "./cellAlign
 import { createGlyphWidths, type GlyphAdvance } from "./glyphWidths";
 import { measureCells, type MeasurableTerminal } from "./metrics";
 import type { ScreenPoint } from "./tappedLink";
+import { isSoftKeyboardOpen } from "../ui/softKeyboard";
 
 
 export const overlayClass = "sshc-select-overlay";
@@ -39,13 +40,16 @@ export type Focusable = { focus(): void; blur(): void };
 // typingTarget is where a tap types, the terminal unless it says otherwise.
 // stoppedScrolling は、指が、払ったあとの惰性で動いていた行に触れて止めたかである。止めるために触れた指は、タップ
 // として扱わない。扱うと、スクロールを止めるたびにキーボードが上がり、打っている行ならカーソルも動く。
+// tapOpensKeyboard が false なら、閉じているキーボードをタップでは開かない（キーバーのボタンでだけ開く設定）。リンクを
+// 開くことと、カーソルを動かすことはタップでも行う。開いているキーボードは、今までどおり打つ先へフォーカスを移す。
 export function attachSelectionOverlay(
   container: HTMLElement,
   view: OverlayTerminal,
-  { tapAt, typingTarget, stoppedScrolling }: {
+  { tapAt, typingTarget, stoppedScrolling, tapOpensKeyboard = true }: {
     tapAt?: ((point: ScreenPoint) => () => boolean) | undefined;
     typingTarget?: (() => Focusable) | undefined;
     stoppedScrolling?: (() => boolean) | undefined;
+    tapOpensKeyboard?: boolean;
   } = {},
 ): () => void {
   const overlay = container.ownerDocument.createElement("pre");
@@ -202,6 +206,7 @@ export function attachSelectionOverlay(
       return;
     }
     if (tapAction?.() === true) return;
+    if (!tapOpensKeyboard && !isSoftKeyboardOpen()) return;
     // Android may keep the textarea focused after Back hides the IME. Refocus
     // only after a deliberate tap so that tapping can reopen that keyboard.
     const target = typingTarget?.() ?? view;

@@ -50,6 +50,7 @@ vi.mock("../keybar/keyBarPresets", async (original) => ({
 const { TerminalView } = await import("./TerminalView");
 const { LanguageProvider, useLanguage } = await import("../i18n/context");
 const { setDirectInput } = await import("./useDirectInput");
+const { fakeSettingsServer } = await import("../testing/settingsServer");
 
 const session: TerminalSession = {
   id: "a", kind: "shell", workspaceId: "default", title: "zsh", startedAt: "2026-08-14T09:00:00Z", state: "connected", problem: "",
@@ -275,6 +276,28 @@ describe("TerminalView", () => {
     } finally {
       delete document.documentElement.dataset.keyboardOpen;
       focus.mockRestore();
+    }
+  });
+
+  it("leaves a closed keyboard closed on a tap when the preset opens it only from the key bar, whose button opens it", async () => {
+    touchScreen({ phone: true });
+    fakeSettingsServer({ presets: [{ id: "default", interface: { openKeyboardManually: true } }] });
+    document.documentElement.dataset.keyboardOpen = "false";
+    try {
+      renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+      const field = screen.getByRole("textbox", { name: "Text to send to the terminal" });
+      await waitFor(() => expect(field).toBeEnabled());
+      const show = await screen.findByRole("button", { name: "Show keyboard" });
+
+      tap(document.querySelector(".sshc-select-overlay")!);
+      expect(field).not.toHaveFocus();
+
+      fireEvent.pointerDown(show);
+      fireEvent.click(show);
+      expect(field).toHaveFocus();
+    } finally {
+      delete document.documentElement.dataset.keyboardOpen;
     }
   });
 

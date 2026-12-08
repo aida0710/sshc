@@ -382,6 +382,19 @@ Text with line breaks is sent as one paste when the program in the terminal uses
 
 While the line holding the cursor ends in a question such as `Password:` or `パスワード:`, a password field takes the place of the box. What you type is hidden, is not stored, and is sent with Enter, and what you were writing comes back when the question is over.
 
+### The mobile keyboard
+
+Opening the on-screen keyboard does not change the rows of a shell's screen. The screen slides up so the cursor and the last line sit above the keyboard, programs such as Claude Code do not redraw, and closing the keyboard slides it back. A screen that fits above the keyboard, such as a prompt near the top, does not move.
+
+A full-screen program (one that uses the alternate screen, such as vim) gets fewer rows so that it fits above the keyboard. A phone held sideways does the same, as before.
+
+**Menu → Key bar → Keyboard** chooses when the keyboard opens. Each settings preset keeps its own.
+
+| Setting | When on | Default |
+| --- | --- | --- |
+| Reopen the keyboard when you come back to the app | A keyboard that was open when you left the app opens again when you come back | Off |
+| Don't open the keyboard when you tap the terminal | A tap only opens links and moves the cursor. The text box or the button at the right end of the key bar opens and closes the keyboard | Off |
+
 ## Links and remote paths
 
 ### Opening links

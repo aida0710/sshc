@@ -7856,6 +7856,10 @@ components:
         joystickVerticalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
         # 左右に倒し続けたとき、1秒に送る矢印の数。省略は画面の既定の値。
         joystickHorizontalRepeatsPerSecond: { type: integer, minimum: 2, maximum: 30 }
+        # スマホでアプリに戻ったとき、離れたときに開いていたキーボードを開き直す。省略は開き直さない。
+        reopenKeyboardOnReturn: { type: boolean }
+        # スマホでターミナルをタップしてもキーボードを開かず、キーバーのキーボードのボタンでだけ開く。省略はタップで開く。
+        openKeyboardManually: { type: boolean }
     NotificationSound:
       type: object
       additionalProperties: false

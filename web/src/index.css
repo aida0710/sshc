@@ -1359,6 +1359,15 @@ select:not([multiple]):not([size]) {
 .sshc-terminal-dimmable {
   transition: opacity 220ms ease-out, filter 220ms ease-out;
 }
+/* スマホでキーボードを開閉したとき、ターミナルの箱を上へ滑らせる・戻す（terminal/keyboardSlide.ts）。移動なので止まり
+   際をゆっくりにして0.32秒、キーボードが下がって戻るほうは0.2秒と短くする。出力に合わせて動くときは属性を外し、すぐ
+   動かす（スクロールと同じく、遅れて追いかけない）。薄くする動きの指定も並べ直す。 */
+.sshc-terminal-dimmable[data-keyboard-slide="rise"] {
+  transition: opacity 220ms ease-out, filter 220ms ease-out, translate 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sshc-terminal-dimmable[data-keyboard-slide="settle"] {
+  transition: opacity 220ms ease-out, filter 220ms ease-out, translate 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;
   filter: saturate(0.5);

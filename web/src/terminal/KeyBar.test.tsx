@@ -9,13 +9,18 @@ import { fakeSettingsServer } from "../testing/settingsServer";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); delete document.documentElement.dataset.keyboardOpen; });
 
-function showMobileKeyBar(modifiers: Modifiers = releasedModifiers, layout: KeyBarLayout = defaultKeyBarLayout, directInput = false) {
+// stubPhoneScreen は、キーバーを出すスマホの画面の幅にする。
+function stubPhoneScreen() {
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
     matches: query === mobileViewportQuery,
     media: query,
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
     addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(), onchange: null,
   })));
+}
+
+function showMobileKeyBar(modifiers: Modifiers = releasedModifiers, layout: KeyBarLayout = defaultKeyBarLayout, directInput = false) {
+  stubPhoneScreen();
   const onKey = vi.fn();
   const onTap = vi.fn();
   const onDirectInput = vi.fn();
@@ -24,6 +29,35 @@ function showMobileKeyBar(modifiers: Modifiers = releasedModifiers, layout: KeyB
 }
 
 describe("mobile key bar", () => {
+  it("has no keyboard button unless the terminal opens the keyboard only from it", () => {
+    showMobileKeyBar();
+    expect(screen.queryByRole("button", { name: "Show keyboard" })).not.toBeInTheDocument();
+  });
+
+  it("opens the keyboard from its keyboard button, and closes it from there once it is up", async () => {
+    stubPhoneScreen();
+    const field = document.createElement("textarea");
+    document.body.appendChild(field);
+    const onShowKeyboard = vi.fn(() => field.focus());
+    render(<KeyBar layout={defaultKeyBarLayout} modifiers={releasedModifiers} directInput={false} onKey={vi.fn()} onTap={vi.fn()}
+      onDirectInput={vi.fn()} onShowKeyboard={onShowKeyboard} />);
+
+    const show = screen.getByRole("button", { name: "Show keyboard" });
+    expect(fireEvent.pointerDown(show, { cancelable: true })).toBe(false);
+    fireEvent.click(show);
+    expect(onShowKeyboard).toHaveBeenCalledOnce();
+    expect(field).toHaveFocus();
+
+    // useAppViewport が、キーボードが上がったことを印にする。
+    await act(async () => { document.documentElement.dataset.keyboardOpen = "true"; });
+    const hide = screen.getByRole("button", { name: "Hide keyboard" });
+    fireEvent.pointerDown(hide, { cancelable: true });
+    fireEvent.click(hide);
+    expect(field).not.toHaveFocus();
+    expect(onShowKeyboard).toHaveBeenCalledOnce();
+    field.remove();
+  });
+
   it("is felt in the Android app as each key goes down, as the phone's keyboard is", () => {
     const bridge = fakeAndroidBridge();
     vi.stubGlobal("sshcAndroid", bridge);

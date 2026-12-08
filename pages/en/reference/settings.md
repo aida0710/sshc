@@ -167,6 +167,11 @@ The keys on offer are the input switch (the keyboard icon), Ctrl, Alt, Shift, Es
 | Up and down speed | 8 per second | 2 to 30 per second |
 | Left and right speed | 20 per second | 2 to 30 per second |
 
+**Keyboard** chooses when the phone's keyboard opens. Both are off by default, and each settings preset keeps its own. See [The mobile keyboard](/en/features/terminal#the-mobile-keyboard) for what they do.
+
+- Reopen the keyboard when you come back to the app
+- Don't open the keyboard when you tap the terminal
+
 **Make a key** makes a key that sends a fixed text or command in one tap. Give the text to show on the key (up to 8 characters) and what it sends; **Press Enter after sending** runs the command at once. The text is sent as if typed, with a line break sent as Enter. Control characters other than tabs and line breaks cannot be sent. Select a key you made and use **Edit** to change it.
 
 The **Key order** selector switches between named orders. The "…" beside it saves a copy, renames or deletes an order, or goes **Back to the default order**. Key orders are synced and shared by every machine; each settings preset chooses the one it uses. Changing the default order creates an order of your own. Update every synced machine before using your own orders: an older sshc that saves the settings again drops them.

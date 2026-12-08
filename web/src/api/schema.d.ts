@@ -5026,6 +5026,8 @@ export interface components {
             joystickRepeatDelayMilliseconds?: number;
             joystickVerticalRepeatsPerSecond?: number;
             joystickHorizontalRepeatsPerSecond?: number;
+            reopenKeyboardOnReturn?: boolean;
+            openKeyboardManually?: boolean;
         };
         NotificationSound: {
             /** @enum {string} */

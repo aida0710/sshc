@@ -47,7 +47,8 @@ var (
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
 // 11 は、キーバーに置けるキー（Shift と ArrowJoystick）と、設定のプリセットの画面の設定にジョイスティックの
 // 繰り返しの項目（joystickRepeatDelayMilliseconds、joystickVerticalRepeatsPerSecond、
-// joystickHorizontalRepeatsPerSecond）を足した番号である。10 までの相手は、このキーのある並びと、この項目のある設定を断る。
+// joystickHorizontalRepeatsPerSecond）と、キーボードの開き方の項目（reopenKeyboardOnReturn、openKeyboardManually）を
+// 足した番号である。10 までの相手は、このキーのある並びと、この項目のある設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
