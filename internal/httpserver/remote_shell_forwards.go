@@ -2,6 +2,8 @@ package httpserver
 
 import (
 	"cmp"
+	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"slices"
@@ -11,6 +13,7 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/netaccept"
+	"sshc/internal/remoteengine"
 	"sshc/internal/sshclient"
 )
 
@@ -60,14 +63,25 @@ func (h RemoteEngineHandlers) startRunTargetShellForward(c *echo.Context, forwar
 }
 
 // stopRunTargetShellForward は、ローカルシェルの転送の待ち受けを閉じ、今の一覧を返す。実行先のエンジンには頼まない。
+// 一覧を読めなかったときは、その断りをそのまま返す。読めない一覧を withLocalListens に渡すと、その実行先のほかの
+// 転送の待ち受けまで閉じてしまう。
 func (h RemoteEngineHandlers) stopRunTargetShellForward(c *echo.Context, key runTargetForwardKey) error {
 	h.forwards.remove(key)
-	listed, err := h.runTargetSessions(c.Request().Context(), key.alias)
+	reply, err := h.Engines.CallAPI(c.Request().Context(), key.alias, remoteengine.APICall{Method: http.MethodGet, Path: "/api/v1/terminal/sessions"})
 	if err != nil {
 		return remoteEngineProblem(c, err)
 	}
+	if reply.Status != http.StatusOK {
+		return c.Blob(reply.Status, "application/problem+json", reply.Body)
+	}
+	var listed api.TerminalSessionList
+	if err := json.Unmarshal(reply.Body, &listed); err != nil || listed.Sessions == nil {
+		return unexpectedProblem(c, "terminal_forward_failed", errRunTargetListUnreadable)
+	}
 	return c.JSON(http.StatusOK, h.withLocalListens(key.alias, listed))
 }
+
+var errRunTargetListUnreadable = errors.New("the run target answered with a session list this machine cannot read")
 
 // addShellForwards は、session のローカルシェルの転送を、一覧の転送に足し、listening に載せる。
 func (h RemoteEngineHandlers) addShellForwards(alias string, session *api.TerminalSession, listening map[runTargetForwardKey]bool) {

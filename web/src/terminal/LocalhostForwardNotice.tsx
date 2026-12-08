@@ -10,7 +10,8 @@ import { WorkingMark } from "../ui/WorkingMark";
 import type { LocalhostForwardNotice as Notice } from "./useLocalhostLinkForwarding";
 
 // 開いた・転送できなかった知らせを出しておく長さ。開いたアドレスを読み、［リンクをコピー］か［転送を止める］へ
-// 手を動かすのに足りる長さにした。転送は止めるまで動き続け、［…］の［ポート転送］からも止められる。
+// 手を動かすのに足りる長さにした。転送は止めるまで動き続ける。SSH のセッションの転送は、知らせが消えたあとも
+// ［…］の［ポート転送］から止められる。
 export const localhostForwardNoticeMs = 10_000;
 
 // 知らせの中の、字だけのボタン。閉じたセッションの［取り消す］と同じ形にする。

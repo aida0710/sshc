@@ -9,12 +9,14 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
+	"sshc/internal/remoteengine"
 	"sshc/internal/session"
 	"sshc/internal/terminal"
 )
@@ -25,8 +27,21 @@ type runTargetShell struct {
 	local       *echo.Echo
 	credentials session.Credentials
 	sessionID   string
-	directory   *relayWithLoopback
+	directory   *listRefusingRelay
 	devPort     int
+}
+
+// listRefusingRelay は、refuseLists のあいだ、実行先がセッションの一覧を断る（応答しない、ロックされた）ふりをする。
+type listRefusingRelay struct {
+	*relayWithLoopback
+	refuseLists atomic.Bool
+}
+
+func (r *listRefusingRelay) CallAPI(ctx context.Context, alias string, call remoteengine.APICall) (remoteengine.APIAnswer, error) {
+	if r.refuseLists.Load() && call.Method == http.MethodGet && call.Path == "/api/v1/terminal/sessions" {
+		return remoteengine.APIAnswer{Status: http.StatusServiceUnavailable, ContentType: "application/problem+json", Body: []byte(`{"code":"vault_locked"}`)}, nil
+	}
+	return r.relayWithLoopback.CallAPI(ctx, alias, call)
 }
 
 func runTargetShellFixture(t *testing.T) runTargetShell {
@@ -54,7 +69,7 @@ func runTargetShellFixture(t *testing.T) runTargetShell {
 	remote := echo.New()
 	remote.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	registerTerminalRoutes(remote, TerminalHandlers{Registry: registry, Tickets: &terminal.Tickets{}, ExpectedOrigin: "http://" + keyTestHost})
-	directory := &relayWithLoopback{relayToEngine: relayToEngine{t: t, remote: remote, credentials: remoteCredentials}}
+	directory := &listRefusingRelay{relayWithLoopback: &relayWithLoopback{relayToEngine: relayToEngine{t: t, remote: remote, credentials: remoteCredentials}}}
 	directory.engines = []string{"r100"}
 	local, credentials := localEngineForRunTarget(t, directory)
 	waitConnected(t, registry, opened.ID())
@@ -156,4 +171,32 @@ func TestAForwardOfARunTargetShellToAnotherHostIsRefused(t *testing.T) {
 			t.Fatalf("%s: start = %d: %s, want a refusal", destination, status, body)
 		}
 	}
+}
+
+func TestStoppingAShellForwardWhileTheRunTargetRefusesItsListKeepsTheOtherForwardsListening(t *testing.T) {
+	fixture := runTargetShellFixture(t)
+	destination := "127.0.0.1:" + strconv.Itoa(fixture.devPort)
+	if status, body := fixture.startForward(t, destination); status != http.StatusCreated {
+		t.Fatalf("first start = %d: %s", status, body)
+	}
+	status, body := fixture.startForward(t, destination)
+	if status != http.StatusCreated {
+		t.Fatalf("second start = %d: %s", status, body)
+	}
+	forwards := shellForwards(t, body)
+	if len(forwards) != 2 {
+		t.Fatalf("forwards = %+v, want both", forwards)
+	}
+
+	fixture.directory.refuseLists.Store(true)
+	stopped := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodDelete,
+		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+forwards[0].Id, nil, "")
+	if stopped.Code != http.StatusServiceUnavailable {
+		t.Fatalf("stop = %d: %s, want the run target's refusal passed on", stopped.Code, stopped.Body.String())
+	}
+	connection, err := net.DialTimeout("tcp", forwards[1].Listen, 5*time.Second)
+	if err != nil {
+		t.Fatalf("the other forward stopped listening: %v", err)
+	}
+	_ = connection.Close()
 }
