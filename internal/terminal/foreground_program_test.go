@@ -47,14 +47,20 @@ func TestTitleNamesTheCommandAnInteractiveShellRunsAndItsFolder(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		folder = " /"
 	}
-	// macOS の sh は起動の途中で名前が変わる（sh から bash）。名前とタイトルを同じ View から読み、そろうまで待つ。
-	shellName := ""
-	testwait.UntilWithin(t, realShellLimit, func() bool {
-		presentation := session.View().Presentation
-		shellName = presentation.Program
-		return shellName != "" && presentation.DisplayTitle == shellName+folder
-	})
-	waitForTitle(shellName + folder)
+	// macOS の sh は別のシェルを起動し直すので、読むたびに名前が sh にも bash にもなる。シェルに戻ったことは、
+	// 名前とタイトルを同じ View から読み、プログラムが sleep でなく、タイトルがその名前でそろうことで確かめる。
+	waitForShellTitle := func() {
+		t.Helper()
+		got := ""
+		if !testwait.ReachedWithin(realShellLimit, func() bool {
+			presentation := session.View().Presentation
+			got = presentation.DisplayTitle
+			return presentation.Program != "" && presentation.Program != "sleep" && got == presentation.Program+folder
+		}) {
+			t.Fatalf("title = %q, want the shell's name", got)
+		}
+	}
+	waitForShellTitle()
 	if _, err := session.Write([]byte("sleep 30\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -62,5 +68,5 @@ func TestTitleNamesTheCommandAnInteractiveShellRunsAndItsFolder(t *testing.T) {
 	if _, err := session.Write([]byte{0x03}); err != nil {
 		t.Fatal(err)
 	}
-	waitForTitle(shellName + folder)
+	waitForShellTitle()
 }
