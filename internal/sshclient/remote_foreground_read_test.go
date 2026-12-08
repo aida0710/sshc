@@ -75,10 +75,15 @@ func TestScriptRunningOnTheRemoteIsNamedAfterItself(t *testing.T) {
 	}
 }
 
-func TestForegroundOfARemoteGroupWhoseLeaderEndedIsUnknown(t *testing.T) {
-	files := procFiles{contents: map[string]string{"/proc/4100/stat": fakeProc{"4100", "bash", "4100", "4300", "900"}.stat()}}
-	if _, known := readRemoteFront(files, 4100, "/home/r100"); known {
-		t.Fatal("a group without its leader was read as known")
+func TestPipelineWhoseFirstCommandEndedOnTheRemoteIsNamedAfterTheShell(t *testing.T) {
+	files := procFiles{
+		contents: map[string]string{"/proc/4100/stat": fakeProc{"4100", "bash", "4100", "4300", "900"}.stat()},
+		links:    map[string]string{"/proc/4100/cwd": "/home/r100/src"},
+	}
+	reading, known := readRemoteFront(files, 4100, "/home/r100")
+	program := reading.program
+	if !known || program.AtPrompt || program.Name != "bash" || program.Directory != "~/src" {
+		t.Fatalf("reading = %+v, %v; want the shell's name and folder", program, known)
 	}
 }
 

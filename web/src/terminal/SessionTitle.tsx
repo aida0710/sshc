@@ -10,7 +10,9 @@ export function SessionTitle({ session, textClassName }: { session: TerminalSess
   const program = session.presentation?.program;
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      {program === undefined ? null : <ProgramMark program={program} />}
+      {/* ヘッダーは同じ部品のまま別のセッションを出すので、セッションごとに印を作り直す。切り替えただけで印が動かない
+          ようにするためである。 */}
+      {program === undefined ? null : <ProgramMark key={session.id} program={program} />}
       <span title={terminalDisplayTitle(session)} className={`min-w-0 truncate ${textClassName}`}>
         {name}
         {directory === "" ? null : <span className="font-normal text-ink-faint"> {directory}</span>}

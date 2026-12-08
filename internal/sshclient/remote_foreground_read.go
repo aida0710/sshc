@@ -40,10 +40,13 @@ func readRemoteFront(files remoteProcFiles, shell int, home string) (remoteFront
 		program.Directory = remoteDirectory(files, shell, home)
 		return remoteFrontReading{program: program, start: shellStat.Field(procstat.StartTime)}, shellName != ""
 	}
-	// プロセスグループの番号は、その先頭のプロセスの番号でもある。先頭が先に終わったグループは読めない。
+	// プロセスグループの番号は、その先頭のプロセスの番号でもある。先頭が先に終わったグループ（`ls | less` など）は
+	// 読めないので、まだ動き始めたばかりのものと同じく、シェルの名前で答える。
 	leader, err := readRemoteStat(files, group)
 	if err != nil {
-		return remoteFrontReading{}, false
+		program.Name = shellName
+		program.Directory = remoteDirectory(files, shell, home)
+		return remoteFrontReading{program: program}, shellName != ""
 	}
 	program.Name = terminal.ProgramName(leader.Name, readRemoteCommandLine(files, group))
 	program.Directory = remoteDirectory(files, group, home)

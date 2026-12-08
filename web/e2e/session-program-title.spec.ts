@@ -96,6 +96,9 @@ test("どのプログラムの行にも、名前の前に印が付き、コマ�
   for (const [index, session] of sessions.entries()) {
     await expect(rows.nth(index).locator(`[data-program="${session.presentation.program}"]`)).toBeVisible();
   }
+  // フォルダの付いた長い名前は、行の幅に収めて「…」で縮める。行が名前の幅まで広がると、一覧が横にずれる。
+  const list = page.getByRole("navigation", { name: "Primary" }).getByRole("list", { name: "Open sessions" });
+  expect(await list.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await shot(page, "sidebar");
 
   await page.getByRole("button", { name: "Search everything" }).click();

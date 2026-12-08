@@ -248,3 +248,20 @@ func TestPromptTitlesOfOtherShellsGiveWayToo(t *testing.T) {
 		}
 	}
 }
+
+// SSH の先で別のマシンへ ssh すると、その先のシェルがプロンプトのたびに名前を送る。送り主は ssh である。
+func TestPromptTitlesFromAProgramInFrontKeepComingFromIt(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.kind = KindSSH
+	shell.process.runs(5000, "ssh")
+	shell.wait(runningCommandTitleDelay)
+	shell.session.acceptTitle(1, "aida@dunlin: ~")
+	if got := shell.title(); got != "aida@dunlin: ~" {
+		t.Fatalf("title from the shell behind ssh = %q", got)
+	}
+	shell.process.observedAt = time.Now().Add(-time.Second)
+	shell.session.acceptTitle(1, "aida@dunlin: ~/logs")
+	if got := shell.title(); got != "aida@dunlin: ~/logs" {
+		t.Fatalf("next prompt title behind ssh before the foreground is read again = %q, want it kept", got)
+	}
+}

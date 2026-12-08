@@ -49,4 +49,12 @@ describe("SessionTitle", () => {
     rerender(<SessionTitle session={vim} textClassName="text-ink" />);
     expect(container.querySelector("[data-program='vim']")).toHaveAttribute("data-changed");
   });
+
+  it("別のセッションに切り替えただけでは、印を浮かべない", () => {
+    const shell = withPresentation({ displayTitle: "bash ~/src", titleSource: "program", titlePinned: false, program: "bash", directory: "~/src" });
+    const { container, rerender } = render(<SessionTitle session={shell} textClassName="text-ink" />);
+    const other = { ...withPresentation({ displayTitle: "vim ~/src", titleSource: "program", titlePinned: false, program: "vim", directory: "~/src" }), id: "b" };
+    rerender(<SessionTitle session={other} textClassName="text-ink" />);
+    expect(container.querySelector("[data-program='vim']")).not.toHaveAttribute("data-changed");
+  });
 });

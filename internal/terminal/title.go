@@ -69,8 +69,13 @@ func (s *Session) acceptTitle(generation uint64, title string) {
 	}
 	s.shell.title = title
 	s.shell.titleReceivedAt = received
-	s.shell.titleGroup = titleGroupUnresolved
-	s.resolveTitleGroupLocked(program, known)
+	// 前の名前を送ったプログラムが、読んである前面にまだいるなら、続けてそのプログラムが送ったと見る。SSH の中で
+	// 別のマシンへ ssh したときの、その先のシェルのプロンプトの名前が、届くたびに作った名前と入れ替わらないように
+	// するためである。
+	if previous := s.shell.titleGroup; previous <= 0 || !known || program.AtPrompt || program.Group != previous {
+		s.shell.titleGroup = titleGroupUnresolved
+		s.resolveTitleGroupLocked(program, known)
+	}
 	if directory, ok := workingDirectoryFromTitle(title); ok {
 		s.noteWorkingDirectoryLocked(directory)
 	}

@@ -1391,6 +1391,8 @@ select:not([multiple]):not([size]) {
    行の高さは grid の行で畳む。畳む・広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が欠ける）。 */
 .sshc-session-row {
   display: grid;
+  /* 列は行の幅に収める。収めないと、長い名前（フォルダの付いた名前）の行が名前の幅まで広がり、「…」で縮まない。 */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition: grid-template-rows 200ms ease-in, opacity 200ms ease-in;
 }

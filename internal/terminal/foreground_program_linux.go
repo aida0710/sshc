@@ -30,11 +30,12 @@ func (p *unixProcess) ForegroundProgram() (ForegroundProgram, bool) {
 		front.Name = front.Shell
 		return front, front.Name != ""
 	}
-	// プロセスグループの番号は、その先頭のプロセスの番号でもある。先頭が先に
-	// 終わったグループ（パイプラインの途中など）は読めず、分からないと答える。
+	// プロセスグループの番号は、その先頭のプロセスの番号でもある。先頭が先に終わったグループ（`ls | less` など）は
+	// 読めないので、まだ動き始めたばかりのものと同じく、シェルの名前で答える。
 	program, ok := readLocalProcess(group)
 	if !ok {
-		return ForegroundProgram{}, false
+		front.Name, front.Directory = front.Shell, localProcessDirectory(shellID)
+		return front, front.Name != ""
 	}
 	uptime, err := os.ReadFile("/proc/uptime")
 	if err != nil {
