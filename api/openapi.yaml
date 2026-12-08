@@ -5901,8 +5901,9 @@ components:
         programProgress: { $ref: "#/components/schemas/TerminalProgramProgress" }
         # プログラムが OSC 7501 で知らせた状態のうち、いちばんユーザーの手を要するもの。無ければ省略する。
         programStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
-        # 通知と音が従う状態。programStatus と同じ選び方を、親の記録（祖先の記録が無い記録）だけでする。サブエージェント
-        # のような子の記録が待っても、画面はこれが待つまで通知しない。programStatus があるときは必ずある。
+        # 通知と音が従う状態。programStatus と同じ選び方を、親の記録（祖先の記録が無い記録）と、待っている（blocked）
+        # 子の記録だけでする。サブエージェントのような子の記録が待てば、これも待つ。子の記録の作業中・完了・失敗は
+        # 入れないので、画面は親が同じことを言うまで通知しない。programStatus があるときは必ずある。
         mainProgramStatus: { $ref: "#/components/schemas/TerminalProgramStatus" }
         exited: { $ref: "#/components/schemas/TerminalExit" }
         # 現在開いている転送。

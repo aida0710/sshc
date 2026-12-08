@@ -157,7 +157,7 @@ type View struct {
 	ProgramProgress *ProgramProgress
 	// ProgramStatus は、出す OSC 7501 の記録である。無ければ nil。
 	ProgramStatus *ProgramStatus
-	// MainProgramStatus は、通知と音が従う OSC 7501 の記録である。親の記録だけから選ぶ。無ければ nil。
+	// MainProgramStatus は、通知と音が従う OSC 7501 の記録である。親の記録と、待っている子の記録から選ぶ。無ければ nil。
 	MainProgramStatus *ProgramStatus
 	// Forwards は、このセッションが開いている転送である。
 	Forwards     []Forward

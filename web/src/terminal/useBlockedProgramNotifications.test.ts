@@ -21,8 +21,12 @@ const working: TerminalSession = {
 };
 const waitingStatus = { state: "blocked", kind: "permission", message: "approve Bash", version: 2, changedAt: "2026-12-08T09:00:00Z" } as const;
 const waiting: TerminalSession = { ...working, programStatus: waitingStatus, mainProgramStatus: waitingStatus };
-// サブエージェント（子の記録）だけが待っている。行の印は待ちを出すが、親は作業を続けている。
-const subagentWaiting: TerminalSession = { ...working, programStatus: { ...waitingStatus, version: 3 } };
+// サブエージェント（子の記録）だけが待っている。親は作業を続けているが、sshc エンジンは待っている子の記録を、
+// 通知が従う状態（mainProgramStatus）にも入れる。
+const subagentWaitingStatus = { state: "blocked", kind: "question", message: "Which branch?", version: 3, changedAt: "2026-12-08T09:05:00Z" } as const;
+const subagentWaiting: TerminalSession = { ...working, programStatus: subagentWaitingStatus, mainProgramStatus: subagentWaitingStatus };
+// サブエージェントだけが失敗した。行の印は失敗を出すが、通知が従う状態は親の作業中のままである。
+const subagentFailed: TerminalSession = { ...working, programStatus: { state: "error", version: 4, changedAt: "2026-12-08T09:06:00Z" } };
 
 function renderWith(initial: TerminalSession, enabled = true, onOpenSession: (id: string) => void = vi.fn()) {
   return renderHook(
@@ -104,10 +108,18 @@ describe("useBlockedProgramNotifications", () => {
       expectNoNotification();
     });
 
-    it("says nothing while only a subagent waits", () => {
+    it("notifies a person who is away when a subagent waits while its parent works", () => {
       const { rerender } = renderWith(working);
 
       rerender({ session: subagentWaiting, on: true });
+
+      expect(bridge.showBlockedProgramNotification).toHaveBeenCalledExactlyOnceWith("sshc-terminal-one", "orchid（Claude Code）", "Has a question · Which branch?");
+    });
+
+    it("says nothing when only a subagent fails", () => {
+      const { rerender } = renderWith(working);
+
+      rerender({ session: subagentFailed, on: true });
 
       expectNoNotification();
     });

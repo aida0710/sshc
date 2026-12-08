@@ -6,8 +6,8 @@ package terminal
 
 // BlockedProgramChange は、セッションのプログラムがユーザーを待ち始めたか、待ち終えたことを表す。セッション
 // 全体について伝える。同じセッションの2つめの記録が blocked になっても知らせず、blocked のプログラムが
-// もう一度報告しても知らせない。見るのは親の記録だけで（mainSummary）、サブエージェントのような子の記録が
-// 待っても知らせない。
+// もう一度報告しても知らせない。見るのは通知が従う記録（mainSummary）で、サブエージェントのような子の記録は、
+// 待ったときだけ数える。
 type BlockedProgramChange struct {
 	SessionID string
 	// SessionAlias は、セッションが動いている接続である。ローカルのシェルでは ""。

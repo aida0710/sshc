@@ -68,8 +68,16 @@ describe("useUnseenBlockedProgramNotifications", () => {
     expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
   });
 
-  it("stays quiet about a subagent that waits", () => {
-    renderWith({ ...waiting, mainProgramStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } }, nothingSeen);
+  it("announces a subagent that waits while its parent works", () => {
+    // sshc エンジンは、待っている子の記録を、通知が従う状態（mainProgramStatus）に入れる。
+    const subagentWaits = { state: "blocked", kind: "question", message: "Which branch?", version: 5, changedAt: "2026-12-08T09:05:00Z" } as const;
+    renderWith({ ...waiting, programStatus: subagentWaits, mainProgramStatus: subagentWaits }, nothingSeen);
+    setPageHidden(true);
+    expect(bridge.showBlockedProgramNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet about a subagent that finished or failed while its parent works", () => {
+    renderWith({ ...waiting, programStatus: { state: "error", version: 4, changedAt: "2026-12-08T09:00:00Z" }, mainProgramStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } }, nothingSeen);
     setPageHidden(true);
     expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
   });
@@ -78,6 +86,17 @@ describe("useUnseenBlockedProgramNotifications", () => {
     renderWith(waiting, nothingSeen);
     setPageHidden(true);
     setPageHidden(false);
+    setPageHidden(true);
+    expect(bridge.showBlockedProgramNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces one wait once, even when the program reports it again in other words", () => {
+    const { rerender } = renderHook(({ session }) => useUnseenBlockedProgramNotifications([session], nothingSeen, { t: translate, onOpenSession: vi.fn() }), { initialProps: { session: waiting } });
+    setPageHidden(true);
+    setPageHidden(false);
+    // 同じ記録が待ちのまま報告し直すと、版は進むが、状態になった時刻（changedAt）は変わらない。
+    const reworded = { ...waiting.mainProgramStatus!, message: "approve Bash: npm test", version: 4 };
+    rerender({ session: { ...waiting, programStatus: reworded, mainProgramStatus: reworded } });
     setPageHidden(true);
     expect(bridge.showBlockedProgramNotification).toHaveBeenCalledTimes(1);
   });
