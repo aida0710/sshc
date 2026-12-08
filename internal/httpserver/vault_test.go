@@ -482,7 +482,7 @@ func credentialServerAt(t *testing.T, now func() time.Time) (*echo.Echo, *secret
 		t.Fatal(err)
 	}
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	registry := actionRegistry{}
 	addCredentialActions(registry, service)
 	actions := ActionHandlers{Sessions: manager, Kinds: registry}

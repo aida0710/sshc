@@ -59,7 +59,7 @@ func newBrowserEntranceServer(t *testing.T) *browserEntranceServer {
 	entrance.bootstrap = bootstrap
 	entrance.server = echo.New()
 	entrance.server.Use((Security{
-		ExpectedHost: theftTestHost, ExpectedOrigin: theftTestOrigin, Sessions: manager, Unlocked: alwaysUnlocked,
+		ExpectedHost: theftTestHost, ExpectedOrigin: theftTestOrigin, Sessions: manager, WatchLock: neverLocked,
 	}).Middleware)
 	handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 	entrance.server.POST("/api/v1/session/bootstrap", handlers.Bootstrap)

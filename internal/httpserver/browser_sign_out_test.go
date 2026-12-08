@@ -29,7 +29,7 @@ func TestSignedOutBrowserCannotRecoverUsingAnOlderGraceToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := echo.New()
-	server.Use((Security{ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123", Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+	server.Use((Security{ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123", Sessions: manager, WatchLock: neverLocked}).Middleware)
 	handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 	server.POST("/api/v1/session/bootstrap", handlers.Bootstrap)
 	server.POST("/api/v1/session/recover", handlers.Recover)
@@ -111,7 +111,7 @@ func TestSigningOutWhileTheVaultIsLockedRemovesTheRegistration(t *testing.T) {
 	}
 	server := echo.New()
 	server.Use((Security{ExpectedHost: "127.0.0.1:43123", ExpectedOrigin: "http://127.0.0.1:43123", Sessions: manager,
-		Unlocked: func() bool { return false }}).Middleware)
+		WatchLock: unlockedWhile(func() bool { return false })}).Middleware)
 	handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 	server.POST("/api/v1/session/recover", handlers.Recover)
 	server.POST("/api/v1/session/sign-out", handlers.SignOut)

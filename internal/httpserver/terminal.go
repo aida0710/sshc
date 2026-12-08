@@ -35,8 +35,11 @@ const StreamPath = "/terminal/stream"
 type TerminalHandlers struct {
 	Registry *terminal.Registry
 	Tickets  *terminal.Tickets
-	Snippets *snippets.Service
-	Actions  ActionHandlers
+	// WatchLock は Vault のロックの状態を返す。入出力（Stream）が、ロック中の接続を断り、接続したあとの
+	// ロックで切るために使う。nil は安全側としてロック中と扱う。
+	WatchLock vaultLockWatch
+	Snippets  *snippets.Service
+	Actions   ActionHandlers
 	// Connect は、alias ひとつ分の対話セッションを開く。
 	//
 	// 外部の ssh は起動しない。プロセス内で SSH 接続を行うため、確保する

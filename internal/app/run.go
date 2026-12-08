@@ -400,6 +400,7 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 
 	built.startAutoSync(asked)
 	built.startRestoreRecording(asked, dependencies)
+	built.startIdleVaultLock(asked)
 	if dependencies.Updates != nil {
 		watching, cancel := context.WithCancel(asked)
 		built.releaseCancel = cancel
@@ -621,6 +622,15 @@ func (r *runtime) startRestoreRecording(parent context.Context, dependencies Dep
 			}
 		}
 	}()
+}
+
+// startIdleVaultLock は、自動ロックの期限が来た時点で Vault をロックする仕事を、engine の寿命に結び付ける。
+// メモリの中の鍵を手放すだけでディスクには書かないので、止まるときに終わりを待たない。
+func (r *runtime) startIdleVaultLock(engineLifetime context.Context) {
+	if r.vault == nil {
+		return
+	}
+	go r.vault.LockWhenIdle(engineLifetime)
 }
 
 func (r *runtime) startAutoSync(parent context.Context) {

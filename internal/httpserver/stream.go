@@ -104,6 +104,10 @@ const (
 // 10 秒で失効する。無効・期限切れ・使用済みのいずれも、アップグレードせずに
 // 403 を返す。101 を返してから閉じると、拒否の理由がブラウザ側で
 // 「接続できたのに切れた」と区別できなくなる。
+//
+// Vault がロックされているあいだは、チケットがあっても 409 で断る。ロックの直前に発行した
+// チケットが、ロックのあとに使えてはならない。接続したあとにロックされたら、入出力を切る。
+// セッションは切らないので、ロックを解除すれば新しいチケットで同じセッションへ接続し直せる。
 func (h TerminalHandlers) Stream(c *echo.Context) error {
 	request := c.Request()
 	response := c.Response()
@@ -119,6 +123,12 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	if site := request.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" {
 		return c.NoContent(http.StatusForbidden)
 	}
+
+	whileUnlocked, release, unlocked := h.WatchLock.untilLocked(request.Context())
+	if !unlocked {
+		return problem(c, http.StatusConflict, "vault_locked")
+	}
+	defer release()
 
 	claim, ok := h.Tickets.Redeem(request.URL.Query().Get("ticket"))
 	if !ok {
@@ -140,7 +150,7 @@ func (h TerminalHandlers) Stream(c *echo.Context) error {
 	// クライアントから届くのは打鍵と小さい制御フレームだけである。
 	connection.SetReadLimit(maxKeystrokeFrame)
 
-	h.pump(request.Context(), connection, session, claim.Cursor)
+	h.pump(whileUnlocked, connection, session, claim.Cursor)
 	return nil
 }
 

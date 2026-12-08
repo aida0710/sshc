@@ -19,6 +19,7 @@ import (
 	"sshc/internal/remoteengine"
 	"sshc/internal/session"
 	"sshc/internal/terminal"
+	"sshc/internal/testwait"
 )
 
 // fakeEngineDirectory は、実行先の一覧と、取り次ぎに渡された alias と接続先のパスを覚える。
@@ -506,7 +507,7 @@ func TestTheForwardedStreamIsReachedOnlyWithThisMachinesSessionAndAnUnlockedVaul
 	engine := echo.New()
 	engine.Use((Security{
 		ExpectedHost: "127.0.0.1:54447", ExpectedOrigin: "http://127.0.0.1:54447",
-		Sessions: sessions, Unlocked: unlocked.Load,
+		Sessions: sessions, WatchLock: unlockedWhile(unlocked.Load),
 	}).Middleware)
 	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
 	stream := func(cookie string) int {
@@ -540,4 +541,64 @@ func TestTheForwardedStreamIsReachedOnlyWithThisMachinesSessionAndAnUnlockedVaul
 	if code := stream(credentials.SessionID); len(directory.streamed) != 1 {
 		t.Fatalf("this machine's session = %d, streamed %v", code, directory.streamed)
 	}
+}
+
+// holdingEngineDirectory は、取り次いだ入出力を、要求の context が終わるまで開いたままにする接続先の役である。
+type holdingEngineDirectory struct {
+	*fakeEngineDirectory
+	opened chan struct{}
+	closed chan struct{}
+}
+
+func (d *holdingEngineDirectory) ForwardTerminalStream(_ http.ResponseWriter, r *http.Request, _ string) error {
+	close(d.opened)
+	<-r.Context().Done()
+	close(d.closed)
+	return nil
+}
+
+func TestLockingTheVaultCutsAForwardedStreamThatIsAlreadyOpen(t *testing.T) {
+	sessions, _, err := session.NewManager(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, _, err := sessions.JoinOrIssue("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vault := newLockableVault()
+	directory := &holdingEngineDirectory{
+		fakeEngineDirectory: &fakeEngineDirectory{engines: []string{"r100"}},
+		opened:              make(chan struct{}), closed: make(chan struct{}),
+	}
+	engine := echo.New()
+	engine.Use((Security{
+		ExpectedHost: "127.0.0.1:54447", ExpectedOrigin: "http://127.0.0.1:54447",
+		Sessions: sessions, WatchLock: vault.watch,
+	}).Middleware)
+	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://127.0.0.1:54447"})
+	request := httptest.NewRequest(http.MethodGet, "/engines/r100/terminal/stream?ticket=x", nil)
+	request.Host = "127.0.0.1:54447"
+	request.Header.Set("Origin", "http://127.0.0.1:54447")
+	request.AddCookie(&http.Cookie{Name: SessionCookie, Value: credentials.SessionID})
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		engine.ServeHTTP(httptest.NewRecorder(), request)
+	}()
+	<-directory.opened
+
+	vault.lock()
+
+	if !testwait.Reached(func() bool {
+		select {
+		case <-directory.closed:
+			return true
+		default:
+			return false
+		}
+	}) {
+		t.Fatal("the forwarded stream stayed open after the vault was locked")
+	}
+	<-served
 }

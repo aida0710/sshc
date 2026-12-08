@@ -22,7 +22,7 @@ func TestSecurityRejectsCrossSiteAndWrongHost(t *testing.T) {
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
 		Sessions:       manager,
-		Unlocked:       alwaysUnlocked,
+		WatchLock:      neverLocked,
 	}
 	tests := []struct {
 		name      string
@@ -76,7 +76,7 @@ func TestSecurityRefusesEveryAPIRequestFromAnotherSite(t *testing.T) {
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
 		Sessions:       manager,
-		Unlocked:       alwaysUnlocked,
+		WatchLock:      neverLocked,
 	}).Middleware)
 	e.GET("/api/v1/test", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
 
@@ -140,7 +140,7 @@ func TestSecurityBoundsABodyAHandlerReadsWithoutItsOwnLimit(t *testing.T) {
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
 		Sessions:       manager,
-		Unlocked:       alwaysUnlocked,
+		WatchLock:      neverLocked,
 	}).Middleware)
 
 	var read int
@@ -226,7 +226,7 @@ func TestSecurityNavigationHeadersAndAPIAuthentication(t *testing.T) {
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
 		Sessions:       manager,
-		Unlocked:       alwaysUnlocked,
+		WatchLock:      neverLocked,
 	}).Middleware)
 	e.GET("/", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
 	e.GET("/api/v1/test", func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
@@ -298,7 +298,7 @@ func TestSecurityRejectionDoesNotEchoRequestValues(t *testing.T) {
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
 		Sessions:       manager,
-		Unlocked:       alwaysUnlocked,
+		WatchLock:      neverLocked,
 	}).Middleware)
 	e.POST("/api/v1/session/bootstrap", func(c *echo.Context) error {
 		return c.NoContent(http.StatusNoContent)
@@ -355,7 +355,7 @@ func gatedSecurity(t *testing.T, unlocked func() bool) (Security, string, sessio
 	const host = "127.0.0.1:43123"
 	security := Security{ExpectedHost: host, ExpectedOrigin: "http://" + host, Sessions: manager}
 	if unlocked != nil {
-		security.Unlocked = unlocked
+		security.WatchLock = unlockedWhile(unlocked)
 	}
 	return security, host, credentials
 }
@@ -411,7 +411,7 @@ func TestEveryRouteButTheGateRefusesWhileTheVaultIsShut(t *testing.T) {
 func TestAMiddlewareWithNoVaultToAskIsShut(t *testing.T) {
 	security, host, credentials := gatedSecurity(t, nil)
 	if recorder := runGuarded(t, host, security, credentials, http.MethodGet, "/api/v1/keys"); recorder.Code != http.StatusConflict {
-		t.Errorf("a middleware with no Unlocked = %d, want 409", recorder.Code)
+		t.Errorf("a middleware with no vault to ask = %d, want 409", recorder.Code)
 	}
 }
 
@@ -428,9 +428,9 @@ func TestAnOpenVaultStillRequiresTheSessionAndTheToken(t *testing.T) {
 	}
 }
 
-// alwaysUnlocked は、別の事柄を扱うテストのためにゲートを開く。
+// neverLocked は、別の事柄を扱うテストのためにゲートを開く。
 // ゲート自体のテストは上にある。
-func alwaysUnlocked() bool { return true }
+func neverLocked() (<-chan struct{}, bool) { return nil, true }
 
 // cookie はポートに紐づかず、site もまたそうである。
 //

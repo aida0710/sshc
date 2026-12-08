@@ -28,7 +28,7 @@ func TestIssueActionAtTheTokenLimitAnswersWithOnlyTheRefusal(t *testing.T) {
 	engine := echo.New()
 	engine.Use((Security{
 		ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost,
-		Sessions: manager, Unlocked: alwaysUnlocked,
+		Sessions: manager, WatchLock: neverLocked,
 	}).Middleware)
 	registerActionRoutes(engine, ActionHandlers{Sessions: manager, Kinds: actionRegistry{
 		session.ActionReachability: {evidence: func(context.Context, string) (string, error) { return "evidence", nil }},

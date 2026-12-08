@@ -32,7 +32,7 @@ func newCLISessionEngine(t *testing.T) (*echo.Echo, *session.Manager, string) {
 		ExpectedHost:   cliSessionTestHost,
 		ExpectedOrigin: cliSessionTestOrigin,
 		Sessions:       manager,
-		Unlocked:       func() bool { return true },
+		WatchLock:      unlockedWhile(func() bool { return true }),
 	}).Middleware)
 	registerCLIRoutes(engine, CLIHandlers{
 		Secret:    cliSessionTestSecret,

@@ -69,7 +69,7 @@ func newConfigHarness(t *testing.T) *testHarness {
 	engine.Use((Security{
 		ExpectedHost:   "127.0.0.1:43123",
 		ExpectedOrigin: "http://127.0.0.1:43123",
-		Sessions:       sessions, Unlocked: alwaysUnlocked,
+		Sessions:       sessions, WatchLock: neverLocked,
 	}).Middleware)
 	registerConfigRoutes(engine, ConfigHandlers{Service: service})
 

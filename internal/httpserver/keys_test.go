@@ -155,7 +155,7 @@ func newKeyServer(t *testing.T, service KeyService) (*echo.Echo, *session.Manage
 		t.Fatalf("Bootstrap error = %v", err)
 	}
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	// 確認のエンドポイントは他のすべてのサブシステムと共有されるので、この
 	// harness は New と全く同じ方法でそれを組み立てる: 鍵 vault の kind だけを
 	// 保持する registry である。だからこそ diagnostics の kind はここでは未知のままである。

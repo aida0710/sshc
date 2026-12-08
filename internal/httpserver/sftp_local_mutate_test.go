@@ -54,7 +54,7 @@ func newLocalMutationHTTPFixture(t *testing.T) localMutationHTTPFixture {
 		t.Fatal(err)
 	}
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, WatchLock: neverLocked}).Middleware)
 	registerSFTPRoutes(engine, SFTPHandlers{Service: service, Transfers: transfers, Actions: ActionHandlers{Sessions: sessions}, MediaTickets: &mediaTickets{}})
 	return localMutationHTTPFixture{engine: engine, credentials: credentials, directory: directory}
 }

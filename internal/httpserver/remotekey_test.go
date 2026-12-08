@@ -104,7 +104,7 @@ func newRemoteKeyServer(t *testing.T, outputs []sshclient.Output) (*echo.Echo, s
 	}
 
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, WatchLock: neverLocked}).Middleware)
 	registry := actionRegistry{}
 	addDiagnosticsActions(registry, diagnosticsService)
 	actions := ActionHandlers{Sessions: sessions, Kinds: registry}

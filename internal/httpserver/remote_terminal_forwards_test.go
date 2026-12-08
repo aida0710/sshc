@@ -73,7 +73,7 @@ func localEngineForRunTarget(t *testing.T, directory RemoteEngineDirectory) (*ec
 	}
 	engine := echo.New()
 	engine.Use((Security{
-		ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked,
+		ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked,
 	}).Middleware)
 	registerRemoteEngineRoutes(engine, RemoteEngineHandlers{Engines: directory, ExpectedOrigin: "http://" + keyTestHost})
 	return engine, credentials
@@ -208,7 +208,7 @@ func runTargetForwardFixture(t *testing.T) runTargetForward {
 		}
 	})
 	remote := echo.New()
-	remote.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, Unlocked: alwaysUnlocked}).Middleware)
+	remote.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: manager, WatchLock: neverLocked}).Middleware)
 	storageRoot, err := storage.NewWorkspace(storage.OSFileSystem{}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)

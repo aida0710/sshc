@@ -89,7 +89,7 @@ func newKnownHostsServerWith(t *testing.T, contents string, connectionNames func
 	}
 
 	engine := echo.New()
-	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, Unlocked: alwaysUnlocked}).Middleware)
+	engine.Use((Security{ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost, Sessions: sessions, WatchLock: neverLocked}).Middleware)
 	registry := actionRegistry{}
 	addKnownHostsActions(registry, service)
 	actions := ActionHandlers{Sessions: sessions, Kinds: registry}

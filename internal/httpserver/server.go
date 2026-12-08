@@ -354,8 +354,7 @@ func New(options Options) (*Server, error) {
 		ExpectedHost:   host,
 		ExpectedOrigin: "http://" + host,
 		Sessions:       options.Sessions,
-		// Vault が未設定の場合も安全側としてロック済みと扱う。
-		Unlocked: func() bool { return options.Vault != nil && options.Vault.Unlocked() },
+		WatchLock:      watchVaultLock(options),
 	}).Middleware)
 
 	baseCtx, baseCancel := context.WithCancel(context.Background())
@@ -588,10 +587,19 @@ func newCLIHandlers(options Options, host string) CLIHandlers {
 	}
 }
 
+// watchVaultLock は、Vault のロックの状態を読む口を返す。Vault が未設定の場合も、安全側としてロック中と扱う。
+func watchVaultLock(options Options) vaultLockWatch {
+	if options.Vault == nil {
+		return nil
+	}
+	return options.Vault.WatchLock
+}
+
 func newTerminalHandlers(options Options, actions ActionHandlers, host string) TerminalHandlers {
 	return TerminalHandlers{
 		Registry:            options.Terminals,
 		Tickets:             &terminal.Tickets{},
+		WatchLock:           watchVaultLock(options),
 		Snippets:            options.Snippets,
 		Actions:             actions,
 		Connect:             options.Connect,

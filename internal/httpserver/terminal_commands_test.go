@@ -69,7 +69,7 @@ func newTerminalCommandServer(t *testing.T) (*echo.Echo, session.Credentials, *t
 	engine := echo.New()
 	engine.Use((Security{
 		ExpectedHost: keyTestHost, ExpectedOrigin: "http://" + keyTestHost,
-		Sessions: manager, Unlocked: alwaysUnlocked,
+		Sessions: manager, WatchLock: neverLocked,
 	}).Middleware)
 	registerTerminalRoutes(engine, TerminalHandlers{
 		Registry: registry, Tickets: &terminal.Tickets{}, Snippets: service, Actions: actions,

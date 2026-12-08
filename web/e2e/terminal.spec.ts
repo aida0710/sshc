@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, type Installation, openApplication, openSection, openSettingsPage, shellSays, test, openLocalShell } from "./support/environment";
+import { expect, type Installation, masterPassword, openApplication, openSection, openSettingsPage, sessionStatus, shellSays, test, openLocalShell } from "./support/environment";
 import { saveBar, saveSettings } from "./support/saveBar";
 import { metadataSchemaVersion, standardPresetMetadata } from "./support/settings";
 import type { Locator, Page } from "@playwright/test";
@@ -1386,4 +1386,35 @@ test("draws the terminals with the preset this machine uses", async ({ page, ins
   };
   expect(metadata.presets[0]?.terminal?.fontSize).toBeUndefined();
   expect(metadata.presets.slice(1)).toEqual([expect.objectContaining({ name: "Large", terminal: expect.objectContaining({ fontSize: 22 }) })]);
+});
+
+test("a lock from another browser shows the lock screen here, and the same session is back after the unlock", async ({ page, installation, browser, context }) => {
+  await openApplication(page, installation);
+  await openSessionList(page);
+  await openLocalShell(page);
+  const screen = await typeIntoTerminal(page, "echo before-the-lock");
+  await expect(screen).toContainText("before-the-lock", { timeout: 20_000 });
+
+  const second = await browser.newContext({ storageState: await context.storageState() });
+  try {
+    const other = await second.newPage();
+    await other.goto(page.url());
+    await expect(sessionStatus(other)).toContainText("Local session active");
+    await openSection(other, "Account passwords");
+    await other.getByRole("button", { name: "Lock sshc" }).click();
+    await expect(other.getByLabel("Master password", { exact: true })).toBeVisible();
+  } finally {
+    await second.close();
+  }
+
+  const password = page.getByLabel("Master password", { exact: true });
+  await expect(password).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toHaveCount(0);
+
+  await password.fill(masterPassword);
+  await page.getByRole("button", { name: "Open" }).click();
+  const restored = page.getByRole("region", { name: /^Terminal for / });
+  await expect(restored).toContainText("before-the-lock", { timeout: 20_000 });
+  await typeIntoTerminal(page, "echo after-the-unlock");
+  await expect(restored).toContainText("after-the-unlock", { timeout: 20_000 });
 });
