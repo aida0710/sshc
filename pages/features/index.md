@@ -53,7 +53,7 @@ sshcは、SSHとローカルシェルを扱うターミナルアプリです。S
 
 ## VPN
 
-[接続ごとのVPN](./vpn)では、選んだSSH接続だけを、その接続専用のVPN経由で接続します。クライアントのルーティングとDNSは変更しません。WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsecに対応し、Dockerが動いているマシンで使用できます。VPNのシークレットはVaultに保存します。
+[接続ごとのVPN](./vpn)では、選んだSSH接続だけを、その接続専用のVPN経由で接続します。クライアントのルーティングとDNSは変更しません。WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsec、Tailscaleに対応し、Dockerが動いているマシンで使用できます。VPNのシークレットはVaultに保存します。Tailscaleの準備から接続までの手順は、[TailscaleのVPNを使う](/vpn/tailscale)にあります。
 
 ## SFTP
 

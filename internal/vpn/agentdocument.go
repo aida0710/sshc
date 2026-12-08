@@ -28,6 +28,7 @@ type agentDocument struct {
 	OpenConnect    *openConnectDocument `json:"openconnect,omitempty"`
 	OpenVPN        *openVPNDocument     `json:"openvpn,omitempty"`
 	IKEv2          *ikev2Document       `json:"ikev2,omitempty"`
+	Tailscale      *tailscaleDocument   `json:"tailscale,omitempty"`
 }
 
 // newAgentDocument は、プロファイルとシークレットから、コンテナへ渡す設定を作る。

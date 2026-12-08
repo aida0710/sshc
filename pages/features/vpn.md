@@ -55,6 +55,7 @@ sshcエンジンは、接続を1本開くたびに`docker exec`でコンテナ�
 | OpenConnect | `/dev/net/tun` | Dockerの既定の権限に`CAP_NET_ADMIN`を足す |
 | L2TP/IPsec | `/dev/ppp` | Dockerの既定の権限に`CAP_NET_ADMIN`を足す |
 | IKEv2/IPsec | なし（カーネルのXFRMインターフェースを使う） | Dockerの既定の権限に`CAP_NET_ADMIN`を足す |
+| Tailscale | `/dev/net/tun` | `CAP_NET_ADMIN`・`CAP_NET_RAW`・`CAP_DAC_OVERRIDE`以外をすべて外す |
 
 L2TP/IPsec、OpenConnect、IKEv2/IPsecは、必要な権限をまだ確認できていないため、既定の権限のまま渡します。
 
@@ -77,10 +78,10 @@ VPN画面、または`sshc vpn add <名前>`で作成します。
 
 | 項目 | 内容 |
 |---|---|
-| 方式 | WireGuard、L2TP/IPsec、OpenConnect（Cisco AnyConnect、ocserv、GlobalProtect、FortiGate、Ivanti Connect Secureなど）、OpenVPN、IKEv2/IPsec |
-| VPN内のDNSサーバー | `HostName`をホスト名で書いた接続に使う場合だけ入力します。IPv4アドレスを3件まで。WireGuardでは設定ファイルの`DNS`で指定します |
-| VPNサーバー | L2TP/IPsec、OpenConnect、IKEv2/IPsecはホスト名またはIPアドレス。WireGuardは設定ファイルの`Endpoint`、OpenVPNは設定ファイルの`remote`から読み取ります |
-| シークレット | WireGuardは設定ファイル全体、L2TP/IPsecはVPNのパスワードとIPsecの事前共有鍵、OpenConnectはVPNのパスワード、OpenVPNは設定ファイル（.ovpn）と、必要な場合はVPNのパスワード、IKEv2/IPsecはVPNのパスワードまたはIPsecの事前共有鍵 |
+| 方式 | WireGuard、L2TP/IPsec、OpenConnect（Cisco AnyConnect、ocserv、GlobalProtect、FortiGate、Ivanti Connect Secureなど）、OpenVPN、IKEv2/IPsec、Tailscale |
+| VPN内のDNSサーバー | `HostName`をホスト名で書いた接続に使う場合だけ入力します。IPv4アドレスを3件まで。WireGuardでは設定ファイルの`DNS`で指定します。Tailscaleでは、最初から`100.100.100.100`が入ります |
+| VPNサーバー | L2TP/IPsec、OpenConnect、IKEv2/IPsecはホスト名またはIPアドレス。WireGuardは設定ファイルの`Endpoint`、OpenVPNは設定ファイルの`remote`から読み取ります。Tailscaleにはありません |
+| シークレット | WireGuardは設定ファイル全体、L2TP/IPsecはVPNのパスワードとIPsecの事前共有鍵、OpenConnectはVPNのパスワード、OpenVPNは設定ファイル（.ovpn）と、必要な場合はVPNのパスワード、IKEv2/IPsecはVPNのパスワードまたはIPsecの事前共有鍵、Tailscaleは認証キーまたはOAuthクライアントのシークレット |
 
 ### シークレットの保存と表示
 
@@ -304,6 +305,49 @@ IKEとESPの暗号スイートは、VPNサーバーと合わない場合だけ�
 - ほかの方式と同じく、ルーティングは接続に使った接続先の分だけを作ります。
 - サーバーが許可していない宛先には、トンネルを経由しても届きません。
 
+### Tailscale
+
+コンテナの中で`tailscaled`を動かし、tailnetに1台のマシンとして参加します。クライアントにTailscaleを入れる必要はありません。クライアントにTailscaleが入っていても、それとは別のマシンとして参加します。
+
+マシンの状態はメモリにだけ置くので、tailnetにはephemeralのマシンとして登録されます。ルートを停止するとログアウトし、マシンはtailnetの一覧から消えます。ルートを起動するたびに新しいマシンとして参加するため、tailnetの中のアドレスは起動のたびに変わります。
+
+| 項目 | 内容 |
+|---|---|
+| Tailscaleのキー | tailnetへ参加するキー |
+| タグ | マシンに付けるタグ。`tag:sshc`のように書きます。カンマ区切りで8件まで |
+| サブネットのルート | サブネットルーターの先のマシンへ接続する場合に「使用する」を選びます |
+| コントロールサーバー | Headscaleなどを自分で動かしている場合だけ、URLを指定します |
+
+#### キーの種類
+
+| キー | 期限 | タグ |
+|---|---|---|
+| OAuthクライアントのシークレット（`tskey-client-`で始まる） | なし | 必須 |
+| 認証キー（`tskey-auth-`で始まる） | 最長90日 | 任意 |
+
+期限が無いOAuthクライアントのシークレットを推奨します。使うには、Tailscaleの管理画面で、タグと、スコープが`auth_keys`のOAuthクライアントを作成します。準備の手順と入力する値は、[TailscaleのVPNを使う](/vpn/tailscale)にあります。
+
+sshcは、ルートを起動するたびに、OAuthクライアントのシークレットを認証キーへ交換します。マシンの承認が有効なtailnetでも、承認を待たずに参加します。
+
+認証キーを使う場合は、何度でも使えるキー（Reusable）を作成します。1回しか使えないキーでは、2回目の起動で参加できません。期限が切れたら、新しいキーに入れ替えます。
+
+#### 接続先の指定
+
+- tailnetのマシンは、tailnetの中のIPv4アドレスか、マシンの名前で指定します。
+- 名前で指定する場合は、「VPN内のDNSサーバー」を`100.100.100.100`のままにします。`pelican`のような短い名前と、`pelican.<tailnetの名前>.ts.net`の両方を使えます。
+- サブネットルーターの先のマシンは、そのネットワークでのIPv4アドレスで指定し、「サブネットのルート」を使用します。
+- tailnetのマシンでも、使用するサブネットの中でもない接続先には接続しません。
+
+`100.100.100.100`が名前解決するのは、tailnetのマシンの名前だけです。tailnetに設定したグローバルのネームサーバーとSplit DNSは使いません。サブネットの中のDNSサーバーで名前解決する場合は、そのDNSサーバーのアドレスを「VPN内のDNSサーバー」に指定します。
+
+#### コンテナの中の動作
+
+- `tailscaled`は、tailnetのマシンと、使用するサブネットへのルートを、コンテナの中の専用のルーティングテーブルに作ります。
+- 接続先へのルートとパケットフィルタは、ほかの方式と同じく、接続に使った接続先の分だけを作ります。
+- tailnetが配布するDNSの設定と、`tailscaled`のパケットフィルタは使いません。
+- `tailscaled`のログはTailscaleへ送りません。
+- キーはコンテナの中のtmpfsに置き、tailnetへ参加したら消します。コマンドの引数と環境変数には渡しません。
+
 ### 接続先をVPN内のホスト名で指定する
 
 接続の`HostName`をホスト名で書いた場合は、そのホスト名の名前解決に使うDNSサーバーを、付けるVPNプロファイルに指定します。DNSサーバーを指定していないプロファイルでは、ホスト名の接続先はエラーになります。Connectionsでプロファイルを選んだときにも注記が表示されます。
@@ -408,6 +452,7 @@ flowchart TD
 | OpenConnect | ログアウト |
 | L2TP/IPsec | L2TPの切断とIPsecの終了 |
 | IKEv2/IPsec | IPsecの終了 |
+| Tailscale | ログアウト（マシンがtailnetの一覧から消えます） |
 | OpenVPN | 設定ファイルに`explicit-exit-notify`があれば切断 |
 
 ### VPN画面の「切断」
@@ -441,6 +486,12 @@ VPNの接続に失敗した場合は、分かる範囲で原因（ハンドシ�
 | VPNサーバーから応答がありません | VPNサーバーの指定、UDPの500番と4500番でVPNサーバーに到達できるか |
 | IPsecのXFRMインターフェースを作成できませんでした | DockerのLinuxカーネルがXFRMインターフェースに対応しているか |
 
+Tailscaleでは、tailnetへ参加できなかった場合に、次のように表示します。
+
+| 表示 | 確認すること |
+|---|---|
+| tailnetへの参加に失敗しました | キーの期限、タグがOAuthクライアントに割り当てたものか、コントロールサーバーのURL |
+
 ### VPNには接続できたが接続先へ届かないとき
 
 原因をTerminalと`sshc ssh <接続先>`に表示します。
@@ -451,6 +502,7 @@ VPNの接続に失敗した場合は、分かる範囲で原因（ハンドシ�
 | 接続先が応答しないか、接続を拒否しました | 接続の`HostName`と`Port`、接続先でSSHサーバーが動いているか |
 | 接続先がVPNサーバーと同じアドレスです | VPNサーバーそのものにはVPN経由で接続できません |
 | 接続先が、WireGuardのどの[Peer]のAllowedIPsにも含まれていません | 設定ファイルの`AllowedIPs`と、接続の`HostName` |
+| 接続先がtailnetにありません | 接続の`HostName`。サブネットルーターの先のマシンなら、プロファイルの「サブネットのルート」 |
 
 CLIの`sshc vpn up`と`sshc ssh <接続先>`は、上の2つの表の原因を英語で表示します。
 

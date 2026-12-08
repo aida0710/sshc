@@ -40,10 +40,12 @@ func (s *Service) PrepareMachine(random io.Reader, start MachineStart) error {
 	return nil
 }
 
-// metadataSchema10Operation は、schema 9 の metadata.json を schema 10 で書き直す変更の名前である。
+// metadataSchema10Operation は、schema 9 の metadata.json を、schema 10 からの形で書き直す変更の
+// 名前である。
 const metadataSchema10Operation = "metadata.schema10"
 
-// migrateMetadataFile は、schema 9 の metadata.json を schema 10 で書き直す。schema 10 なら何もしない。
+// migrateMetadataFile は、schema 9 の metadata.json を今の schema で書き直す。schema 10 からの形の
+// ファイルには何もしない。
 func (s *Service) migrateMetadataFile() error {
 	if err := s.rollBackUnstartedMetadataMigration(); err != nil {
 		return err
@@ -55,7 +57,7 @@ func (s *Service) migrateMetadataFile() error {
 	}
 	migrated, err := migrateMetadataFromSchema9IfOld(contents)
 	if err != nil {
-		// schema 10 のファイルは移さない。読めないファイルとほかの schema のファイルは、今までどおり
+		// schema 10 からの形のファイルは移さない。読めないファイルとほかの schema のファイルは、今までどおり
 		// 読むときに断る。
 		return nil
 	}

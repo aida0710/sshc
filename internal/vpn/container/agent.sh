@@ -10,7 +10,8 @@
 #
 # backend ごとの違いは backend-<名前>.sh に置き、ここは次の関数だけを呼ぶ。
 #   backend_read   設定から自分の節を読む（このあと設定は消える）
-#   backend_up     トンネルを確立し、interface を決める
+#   backend_up     トンネルを確立し、interface を決める（短い名前に補うドメインがあれば
+#                  search_domain も決める）
 #   backend_ready  トンネルの相手と話せたことを確かめる
 #   backend_allow  接続先を、トンネルが運ぶ相手に足す（connect が呼ぶ）
 #   backend_alive  トンネルが生きているかを返す
@@ -229,7 +230,7 @@ deadline=$(($(seconds_since_boot) + $(jq -r '.attemptSeconds' "$profile")))
 # 読み込むのは知っている方式の手順だけにする。方式の名前は設定から読むので、そのまま
 # パスに使うと、イメージの中の別のファイルを読み込みうる。
 case "$backend" in
-wireguard | l2tp_ipsec | openconnect | openvpn | ikev2)
+wireguard | l2tp_ipsec | openconnect | openvpn | ikev2 | tailscale)
 	. "$backend_directory/backend-$backend.sh"
 	;;
 *)
@@ -259,6 +260,10 @@ if [ -n "$resolvers" ]; then
 	# かかり、connect の名前解決が engine の待つ上限を超える（connect.sh の
 	# resolve_timeout_seconds）。
 	printf 'options timeout:2 attempts:1\n' >>"$runtime/resolv.conf"
+	# backend が決めた、短い名前に補うドメイン。決めない backend では何も足さない。
+	if [ -n "${search_domain:-}" ]; then
+		printf 'search %s\n' "$search_domain" >>"$runtime/resolv.conf"
+	fi
 	# /etc/resolv.conf は Docker の bind mount である。置き換えられないので、
 	# 中身だけを書き換える。
 	cat "$runtime/resolv.conf" >/etc/resolv.conf

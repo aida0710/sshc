@@ -199,6 +199,7 @@ It asks for the settings in an interactive terminal, including the DNS servers t
 | OpenConnect | How to answer a device that asks one more question after the password (`none`, `approve` or `totp`) |
 | OpenVPN | The path of the configuration file (.ovpn) and an optional username. The file is checked as it is read, and a directive that cannot be used is named with its line before anything is saved |
 | IKEv2/IPsec | How to authenticate (`eap-mschapv2` or `psk`) and where the CA certificate that verifies the server is kept (blank trusts the public certificate authorities) |
+| Tailscale | The tags (comma separated), whether to use subnet routes (`yes` or `no`), the URL of a control server you run yourself, and an auth key or an OAuth client secret. A blank DNS server becomes `100.100.100.100` |
 
 How secrets are handled:
 

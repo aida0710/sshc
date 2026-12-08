@@ -10,6 +10,7 @@ import { PasswordInput } from "../ui/PasswordField";
 import { Button, Notice } from "../ui/surface";
 import { usePendingResult } from "../ui/usePendingResult";
 import { IKEv2ProfileFields } from "./IKEv2ProfileFields";
+import { TailscaleProfileFields } from "./TailscaleProfileFields";
 import { settingsSection, vpnBackendLabel, vpnBackends, type VPNBackend } from "./vpnBackends";
 import { describeVPNFieldError, type VPNFieldError } from "./vpnFieldErrors";
 import { OpenVPNProfileFields } from "./OpenVPNProfileFields";
@@ -20,6 +21,7 @@ import {
   emptySecrets,
   hasRequiredValues,
   profileOf,
+  resolversAfterChoosing,
   secretsOf,
   storedSecretKeys,
   withOpenVPNConfig,
@@ -140,7 +142,9 @@ export function VPNProfileForm({
   function chooseBackend(backend: VPNBackend) {
     setRefusal(null);
     setDraft((current) => {
-      const cleared: VPNProfileDraft = { ...current, backend, secrets: emptySecrets, servers: [] };
+      const cleared: VPNProfileDraft = {
+        ...current, backend, secrets: emptySecrets, servers: [], resolvers: resolversAfterChoosing(current, backend),
+      };
       if (editing === undefined || editing.backend !== backend) return cleared;
       const saved = draftOf(editing);
       const restored = { ...cleared, servers: saved.servers, resolvers: saved.resolvers };
@@ -194,6 +198,7 @@ export function VPNProfileForm({
         secondFactor: draft.secondFactor,
         username: draft.username,
         ikev2Authentication: draft.ikev2Authentication,
+        tailscaleTags: profile.tailscale?.tags ?? [],
         secrets: draft.secrets,
         stored,
       });
@@ -242,14 +247,19 @@ export function VPNProfileForm({
           ))}
         </select>
       </FieldRow>
-      {draft.backend === "openvpn" || draft.backend === "wireguard" ? null : (
+      {/* OpenVPN と WireGuard のサーバーは設定ファイルから読む。Tailscale はサーバーを持たない。 */}
+      {draft.backend === "openvpn" || draft.backend === "wireguard" || draft.backend === "tailscale" ? null : (
         <FieldRow label={t("vpn.server")} error={errorFor(`${section}.server`)}>
           <input {...asciiTextEntry} className={control} value={draft.server} onChange={(event) => edit("server")(event.target.value)} />
         </FieldRow>
       )}
       {/* WireGuard の DNS は、設定ファイルの DNS の行で書く。 */}
       {draft.backend === "wireguard" ? null : (
-        <FieldRow label={t("vpn.dns")} hint={t("vpn.dnsHint")} error={errorFor("dns")}>
+        <FieldRow
+          label={t("vpn.dns")}
+          hint={t(draft.backend === "tailscale" ? "vpn.tailscaleDnsHint" : "vpn.dnsHint")}
+          error={errorFor("dns")}
+        >
           <input {...asciiTextEntry} className={control} value={draft.resolvers} onChange={(event) => edit("resolvers")(event.target.value)} />
         </FieldRow>
       )}
@@ -332,6 +342,8 @@ export function VPNProfileForm({
         />
       ) : draft.backend === "ikev2" ? (
         <IKEv2ProfileFields draft={draft} errorFor={errorFor} onEdit={edit} secretField={secretField} />
+      ) : draft.backend === "tailscale" ? (
+        <TailscaleProfileFields draft={draft} errorFor={errorFor} onEdit={edit} secretField={secretField} />
       ) : (
         <>
           <FieldRow label={t("vpn.username")} error={errorFor("l2tp.username")}>

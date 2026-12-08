@@ -11,6 +11,7 @@ const vpnBackendLabels: Record<VPNBackend, string> = {
   openconnect: "OpenConnect",
   openvpn: "OpenVPN",
   ikev2: "IKEv2/IPsec",
+  tailscale: "Tailscale",
 };
 
 export const vpnBackends = Object.keys(vpnBackendLabels) as VPNBackend[];
@@ -25,7 +26,7 @@ export function vpnBackendLabel(backend: VPNBackend): string {
 }
 
 // VPNSettingsSection は、VPNProfile のうち、方式ごとの設定を持つ項目の名前である。
-export type VPNSettingsSection = "wireguard" | "l2tp" | "openconnect" | "openvpn" | "ikev2";
+export type VPNSettingsSection = "wireguard" | "l2tp" | "openconnect" | "openvpn" | "ikev2" | "tailscale";
 
 // settingsSection は、方式ごとの設定の節の名前である。engine が返す項目の JSON パスの
 // 先頭になる。並びは Go の foreignSection と同じにする。違う節が2つあるとき、最初に断る
@@ -36,4 +37,5 @@ export const settingsSection: Record<VPNBackend, VPNSettingsSection> = {
   openconnect: "openconnect",
   openvpn: "openvpn",
   ikev2: "ikev2",
+  tailscale: "tailscale",
 };

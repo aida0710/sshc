@@ -46,13 +46,14 @@ func (failure *vpnInputError) Error() string { return failure.sentence }
 func (failure *vpnInputError) Unwrap() error { return failure.cause }
 
 // vpnBackendPrompt は、方式を聞く質問である。
-const vpnBackendPrompt = "Backend (wireguard/l2tp_ipsec/openconnect/openvpn/ikev2)"
+const vpnBackendPrompt = "Backend (wireguard/l2tp_ipsec/openconnect/openvpn/ikev2/tailscale)"
 
 // 入力の誤りの文である。
 var (
 	errVPNInputMissing = &vpnInputError{sentence: "A required value was not entered.", cause: errVPNSetupInput}
 	errVPNInputBackend = &vpnInputError{
-		sentence: "Choose wireguard, l2tp_ipsec, openconnect, openvpn or ikev2 as the backend.", cause: errVPNSetupInput,
+		sentence: "Choose wireguard, l2tp_ipsec, openconnect, openvpn, ikev2 or tailscale as the backend.",
+		cause:    errVPNSetupInput,
 	}
 	errVPNInputUnknown = &vpnInputError{
 		sentence: vpnrefusal.EnglishSentence(vpnrefusal.Refusal{Code: vpnrefusal.CodeProfileUnknown}),
@@ -87,8 +88,14 @@ func (p vpnProfilePrompter) optional(label, current string) (string, error) {
 	if !p.editing || current == "" {
 		return promptVisibleSetup(p.ctx, p.stdin, p.prompt, label+" (blank for none): ", "")
 	}
+	return p.optionalWithInitial(label, current)
+}
+
+// optionalWithInitial は、初期値のある任意の項目を読む。空欄は初期値のまま、clearWord は
+// 値を消す。
+func (p vpnProfilePrompter) optionalWithInitial(label, initial string) (string, error) {
 	value, err := promptVisibleSetup(p.ctx, p.stdin, p.prompt,
-		setupVisibleLabel(label+" ("+clearWord+" to clear)", current), current)
+		setupVisibleLabel(label+" ("+clearWord+" to clear)", initial), initial)
 	if err != nil || value != clearWord {
 		return value, err
 	}
@@ -139,11 +146,11 @@ func readVPNProfile(p vpnProfilePrompter, name string, current *application.VPNP
 	// DNSサーバーが要る。アドレスで書く接続にしか使わないなら空のままでよい。
 	// WireGuard では、設定ファイルの DNS を使うので聞かない。
 	if input.profile.Backend != vpn.WireGuard {
-		resolvers, err := p.optional("DNS servers inside the VPN (comma separated)", strings.Join(previous.DNS, ","))
+		resolvers, err := readVPNResolvers(p, input.profile.Backend, previous)
 		if err != nil {
 			return vpnProfileInput{}, err
 		}
-		input.profile.DNS = splitVPNResolvers(resolvers)
+		input.profile.DNS = resolvers
 	}
 	// 方式を変えたら、前の方式のシークレットは使えない。新しい方式のものを入力させる。
 	keeps := p.editing && previous.Backend == input.profile.Backend
@@ -161,6 +168,8 @@ func readVPNProfile(p vpnProfilePrompter, name string, current *application.VPNP
 		input.profile.OpenVPN, input.secrets, err = readOpenVPNProfile(p, previous.OpenVPN, keeps)
 	case vpn.IKEv2:
 		input.profile.IKEv2, input.secrets, err = readIKEv2Profile(p, previous.IKEv2, keeps)
+	case vpn.Tailscale:
+		input.profile.Tailscale, input.secrets, err = readTailscaleProfile(p, previous.Tailscale, keeps)
 	default:
 		err = errVPNInputBackend
 	}
@@ -169,6 +178,18 @@ func readVPNProfile(p vpnProfilePrompter, name string, current *application.VPNP
 		return vpnProfileInput{}, err
 	}
 	return input, nil
+}
+
+// readVPNResolvers は、VPN の中の DNS サーバーを読む。
+func readVPNResolvers(p vpnProfilePrompter, backend vpn.BackendName, previous application.VPNProfile) ([]string, error) {
+	const label = "DNS servers inside the VPN (comma separated)"
+	if backend == vpn.Tailscale && previous.Backend != vpn.Tailscale {
+		// tailnet の名前（MagicDNS）には tailscaled が答えるので、そのアドレスを初期値にする。
+		resolvers, err := p.optionalWithInitial(label, vpn.TailscaleResolver)
+		return splitCommaSeparated(resolvers), err
+	}
+	resolvers, err := p.optional(label, strings.Join(previous.DNS, ","))
+	return splitCommaSeparated(resolvers), err
 }
 
 // requireSecret は、シークレットが空でないかを確かめる。keeps が真なら、空欄は
@@ -351,18 +372,16 @@ func buildVPNProfilePayload(profile application.VPNProfile, secrets []vpnSecretF
 	return append(payload, []byte(`}}`)...), nil
 }
 
-// splitVPNResolvers は、読み取った DNS の並びを一件ずつに分ける。空なら無し。
-func splitVPNResolvers(value string) []string {
-	resolvers := make([]string, 0, 3)
+// splitCommaSeparated は、カンマで区切って読み取った並び（DNS サーバー、タグ）を一件ずつに
+// 分ける。空なら無し。
+func splitCommaSeparated(value string) []string {
+	var items []string
 	for _, part := range strings.Split(value, ",") {
 		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			resolvers = append(resolvers, trimmed)
+			items = append(items, trimmed)
 		}
 	}
-	if len(resolvers) == 0 {
-		return nil
-	}
-	return resolvers
+	return items
 }
 
 // createVPNProfile は、新しいプロファイルを作るよう engine へ頼む。同じ名前が

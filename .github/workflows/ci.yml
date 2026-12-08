@@ -878,12 +878,13 @@ jobs:
       # runner のカーネル（amd64 と arm64）で、テストの中で立てた strongSwan の
       # サーバーへ実際に接続できることを確かめる。L2TP/IPsec は、既定の暗号スイートで
       # 組み合わせを1つしか受け付けないサーバーと IPsec を確立できることを確かめる。
-      # IKEv1 で送られる候補は、イメージの strongSwan のプラグインで変わる。
-      - name: Connect through IKEv2/IPsec and L2TP/IPsec in the VPN container
+      # IKEv1 で送られる候補は、イメージの strongSwan のプラグインで変わる。Tailscale は、
+      # テストの中で立てた Headscale の tailnet に参加し、tailnet のマシンへ届くことを確かめる。
+      - name: Connect through IKEv2/IPsec, L2TP/IPsec and Tailscale in the VPN container
         if: ${{ steps.vpn.outputs.needed != 'false' }}
         env:
           SSHC_VPN_DOCKER_TEST: "1"
-        run: go test ./internal/vpn -run 'IKEv2|L2TP' -count=1 -timeout 15m
+        run: go test ./internal/vpn -run 'IKEv2|L2TP|Tailscale' -count=1 -timeout 15m
 
   integration:
     name: Integration

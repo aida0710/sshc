@@ -32,6 +32,12 @@ export type VPNProfileDraft = {
   approvalWord: string;
   // servers は、設定ファイルから読むサーバーである（OpenVPN の remote、WireGuard の Endpoint）。
   servers: string[];
+  // tags は、Tailscale でマシンに付けるタグをカンマで区切った入力である。
+  tags: string;
+  // acceptRoutes は、Tailscale でサブネットルーターが広告するルートを使うかである。
+  acceptRoutes: boolean;
+  // loginServer は、Tailscale のコントロールサーバーの URL である。空なら Tailscale のものを使う。
+  loginServer: string;
   secrets: Record<VPNSecretKey, string>;
 };
 
@@ -40,6 +46,7 @@ export const emptySecrets: Record<VPNSecretKey, string> = {
   openconnectPassword: "", openconnectTotpSecret: "",
   openvpnConfig: "", openvpnPassword: "",
   ikev2Password: "", ikev2Psk: "",
+  tailscaleAuthKey: "",
 };
 
 export const emptyDraft: VPNProfileDraft = {
@@ -47,15 +54,29 @@ export const emptyDraft: VPNProfileDraft = {
   protocol: openConnectProtocols[0], serverCertificate: "", secondFactor: "", approvalWord: "",
   servers: [],
   ikev2Authentication: "eap-mschapv2", serverIdentity: "", caCertificate: "",
+  tags: "", acceptRoutes: false, loginServer: "",
   secrets: emptySecrets,
 };
 
-// splitResolvers は、入力された DNS の並びを一件ずつに分ける。
-function splitResolvers(value: string): string[] {
+// tailnetResolver は、tailscaled が tailnet の名前（MagicDNS）に答えるアドレスである。Go の
+// vpn.TailscaleResolver と同じ値である。
+const tailnetResolver = "100.100.100.100";
+
+// resolversAfterChoosing は、方式を選び直したあとの DNS サーバーの欄を返す。Tailscale を
+// 選んだときに欄が空なら、tailnet の名前で接続できるよう tailnetResolver を入れる。
+// Tailscale から離れるときは、入れたままの tailnetResolver を消す。ほかの方式では届かない
+// アドレスだからである。
+export function resolversAfterChoosing(draft: VPNProfileDraft, backend: VPNBackend): string {
+  if (backend === "tailscale") return draft.resolvers === "" ? tailnetResolver : draft.resolvers;
+  return draft.backend === "tailscale" && draft.resolvers === tailnetResolver ? "" : draft.resolvers;
+}
+
+// splitCommaSeparated は、カンマで区切った入力（DNS サーバー、タグ）を一件ずつに分ける。
+function splitCommaSeparated(value: string): string[] {
   return value
     .split(",")
-    .map((resolver) => resolver.trim())
-    .filter((resolver) => resolver !== "");
+    .map((item) => item.trim())
+    .filter((item) => item !== "");
 }
 
 // draftOf は、保存済みのプロファイルを編集用の下書きにする。シークレットは一覧の応答に
@@ -108,11 +129,20 @@ export function draftOf(profile: VPNProfile): VPNProfileDraft {
         esp: settings.esp ?? "",
       };
     }
+    case "tailscale": {
+      const settings = profile.tailscale;
+      return settings === undefined ? common : {
+        ...common,
+        tags: (settings.tags ?? []).join(", "),
+        acceptRoutes: settings.acceptRoutes ?? false,
+        loginServer: settings.loginServer ?? "",
+      };
+    }
   }
 }
 
 export function profileOf(draft: VPNProfileDraft): VPNProfile {
-  const dns = splitResolvers(draft.resolvers);
+  const dns = splitCommaSeparated(draft.resolvers);
   const common = { name: draft.name, backend: draft.backend, ...(dns.length === 0 ? {} : { dns }) };
   switch (draft.backend) {
     case "wireguard":
@@ -159,6 +189,17 @@ export function profileOf(draft: VPNProfileDraft): VPNProfile {
           ...(draft.esp === "" ? {} : { esp: draft.esp }),
         },
       };
+    case "tailscale": {
+      const tags = splitCommaSeparated(draft.tags);
+      return {
+        ...common,
+        tailscale: {
+          ...(tags.length === 0 ? {} : { tags }),
+          ...(draft.acceptRoutes ? { acceptRoutes: true } : {}),
+          ...(draft.loginServer === "" ? {} : { loginServer: draft.loginServer }),
+        },
+      };
+    }
   }
 }
 
@@ -187,9 +228,10 @@ export function secretsOf(draft: VPNProfileDraft): VPNSecrets {
 // hasRequiredValues は、方式が要る値がすべて入っているかを返す。stored にある
 // シークレットは、空欄でも保存済みの値を使うので入っているものとして扱う。
 export function hasRequiredValues(draft: VPNProfileDraft, stored: ReadonlySet<VPNSecretKey>): boolean {
-  if (draft.backend === "openvpn" || draft.backend === "wireguard") {
-    // サーバーは設定ファイルから読むので、設定ファイル（と、OpenVPN でユーザー名を書いたなら
-    // パスワード）があればよい。
+  if (draft.backend === "openvpn" || draft.backend === "wireguard" || draft.backend === "tailscale") {
+    // OpenVPN と WireGuard はサーバーを設定ファイルから読むので、設定ファイル（と、OpenVPN で
+    // ユーザー名を書いたならパスワード）があればよい。Tailscale はサーバーもユーザー名も
+    // 持たないので、キーがあればよい。
     return draft.name !== "" &&
       vpnSecretKeys(draft).every((key) => draft.secrets[key] !== "" || stored.has(key));
   }

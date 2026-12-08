@@ -469,8 +469,8 @@ func TestTheResolversAreReadOneAtATime(t *testing.T) {
 		{"一件だけ", "10.9.9.53", []string{"10.9.9.53"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := splitVPNResolvers(test.given); strings.Join(got, ",") != strings.Join(test.want, ",") {
-				t.Fatalf("splitVPNResolvers(%q) = %v, want %v", test.given, got, test.want)
+			if got := splitCommaSeparated(test.given); strings.Join(got, ",") != strings.Join(test.want, ",") {
+				t.Fatalf("splitCommaSeparated(%q) = %v, want %v", test.given, got, test.want)
 			}
 		})
 	}

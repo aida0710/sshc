@@ -74,6 +74,9 @@ const vpnFieldLabels: Record<string, MessageKey> = {
   "ikev2.esp": "vpn.esp",
   "secrets.ikev2Password": "vpn.password",
   "secrets.ikev2Psk": "vpn.psk",
+  "tailscale.tags": "vpn.tailscaleTags",
+  "tailscale.loginServer": "vpn.tailscaleLoginServer",
+  "secrets.tailscaleAuthKey": "vpn.tailscaleAuthKey",
 };
 
 export type VPNFieldReason = keyof typeof vpnFieldReasonMessages;
