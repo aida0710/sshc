@@ -1,5 +1,5 @@
 import { useTranslate } from "../i18n/context";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "../ui/icons";
 import { isModifierHeld, modifierDoubleTapMilliseconds, type ModifierLatch, type ModifierName, type Modifiers } from "./modifierLatch";
 import { KeyBarJoystick } from "./KeyBarJoystick";
@@ -12,16 +12,23 @@ import { isModifierKey, type KeyBarKey, type ModifierKeyName } from "../keybar/k
 import { KeyFace, spokenKeyName } from "../keybar/KeyFace";
 import { keyBarKeyGap } from "../keybar/keyBarStyles";
 import { playHaptic } from "../android/haptics";
+import { useScrollGoesOn } from "../ui/useScrollGoesOn";
+import { useKeyBarFit } from "./useKeyBarFit";
 
+// キーは、行がスクロールしたときにキーの境目で止まるよう、スクロールの止まる所（snap-start）にする。
 const keyShape =
-  `h-11 min-w-0 rounded-inset font-mono text-xs active:bg-select-fill ${keyBarKeyGap}`;
-// The row always shown: the keys share the width, each at least 39px, and past that the row scrolls sideways. 39px is
-// the most that shows all ten keys of the default row on a phone 412px wide (1080 pixels at 420dpi); the 44px of a
-// place to press elsewhere would hide a key there, and these are what a person reaches for while a program waits.
-// The key cut off at the edge of a narrower phone shows there is more, so the row needs no scrollbar.
-const keyRowColumns = "grid min-w-0 flex-1 grid-flow-col auto-cols-[minmax(2.4375rem,1fr)] overflow-x-auto [scrollbar-width:none]";
-// 「…」 stays at the end of the row, where a row that scrolls cannot take it out of sight.
-const moreKeyWidth = "w-[2.4375rem] shrink-0";
+  `h-11 min-w-0 snap-start rounded-inset font-mono text-xs active:bg-select-fill ${keyBarKeyGap}`;
+// キーの幅の下限（px）。幅 360px のスマホ（行は左右の余白を除いて 340px）で、既定の段の9個と「…」が全部入る幅である。
+// ほかの所の押す所の 44px にすると、そのスマホではキーが隠れる。キーバーのキーは、プログラムが待っているあいだに
+// 手を伸ばすものなので、隠さない。幅 412px のスマホでは、行を等しく分けるので、これまでどおり 39px になる。
+const keyBarMinimumKeyWidth = 34;
+// いつも出す段の、スクロールする所。キーの幅は useKeyBarFit が測って --key-bar-key-width に置く。測るまでは下限の
+// 幅で並ぶ。収まらないときは横にスクロールし、続きがある側の端を薄くする（index.css の .sshc-key-bar-keys）。
+// 見えている幅はキーの幅で割り切れるので、行の端でキーが途中で切れない。スクロールバーは出さない。
+const keyRowColumns =
+  "sshc-key-bar-keys grid min-w-0 flex-1 snap-x snap-mandatory grid-flow-col auto-cols-[var(--key-bar-key-width,minmax(2.125rem,1fr))] overflow-x-auto [scrollbar-width:none]";
+// 入力の切り替え・「…」・キーボードのボタンは、スクロールする所の外の、行の端に置く。スクロールしても見えなくならない。
+const pinnedKeyWidth = "w-[var(--key-bar-key-width,2.125rem)] shrink-0";
 const idleKey = "bg-card text-ink";
 const pressedKey = "bg-select-fill text-ink";
 
@@ -103,41 +110,67 @@ export function KeyBar({
         onArrow={(direction) => onKey({ key: direction })} onRelease={() => { if (inMore) setMoreOpen(false); }} />;
     }
     if (key.key === "DirectInput") {
-      return <DirectInputButton key={key.key} on={directInput} onTap={() => { onDirectInput(); setMoreOpen(false); }} />;
+      // いつも出す段では、行の左の端に置く（KeysAlwaysShown の start）。
+      return <DirectInputButton key={key.key} on={directInput} pinned={!inMore} onTap={() => { onDirectInput(); setMoreOpen(false); }} />;
     }
     return <BarKeyButton key={key.key ?? `custom-${index}`} barKey={key} onPress={press} />;
   };
 
+  const rowKeys = layout.keys.map((key, index) => ({ pinned: key.key === "DirectInput", button: keyButton(key, index, { inMore: false, onModifier: onTap }) }));
+  const keyboardButton = onShowKeyboard === undefined ? null : <KeyboardButton onShow={onShowKeyboard} />;
+  const moreButton = layout.moreKeys.length === 0 ? null : (
+    <button
+      type="button"
+      data-touch-compact
+      aria-label={t("terminal.extraKeys")}
+      title={t("terminal.extraKeys")}
+      aria-expanded={moreOpen}
+      onPointerDown={pressKeyDown}
+      onMouseDown={keepKeyboardAsIs}
+      onClick={() => setMoreOpen((current) => !current)}
+      className={`relative ${keyShape} ${pinnedKeyWidth} ${moreOpen ? pressedKey : modifierKeyColors(latchBehindMore)}`}
+    >
+      {heldBehindMore === undefined ? <Icon name="moreHorizontal" className="mx-auto size-4" /> : <KeyFace barKey={{ key: heldBehindMore }} iconClassName="size-4" />}
+      <ModifierLockLine locked={!moreOpen && latchBehindMore === "locked"} />
+    </button>
+  );
+
   return (
     <div ref={root} aria-label={t("terminal.keyBar")} className="relative shrink-0 px-2.5 pb-2 pt-2.5">
-      <div className="flex">
-        {/* The row scrolls sideways inside its own box, so the keys behind 「…」 can open above it unclipped. */}
-        <div className={keyRowColumns}>
-          {layout.keys.map((key, index) => keyButton(key, index, { inMore: false, onModifier: onTap }))}
-        </div>
-        {layout.moreKeys.length === 0 ? null : (
-          <button
-            type="button"
-            data-touch-compact
-            aria-label={t("terminal.extraKeys")}
-            title={t("terminal.extraKeys")}
-            aria-expanded={moreOpen}
-            onPointerDown={pressKeyDown}
-            onMouseDown={keepKeyboardAsIs}
-            onClick={() => setMoreOpen((current) => !current)}
-            className={`relative ${keyShape} ${moreKeyWidth} ${moreOpen ? pressedKey : modifierKeyColors(latchBehindMore)}`}
-          >
-            {heldBehindMore === undefined ? <Icon name="moreHorizontal" className="mx-auto size-4" /> : <KeyFace barKey={{ key: heldBehindMore }} iconClassName="size-4" />}
-            <ModifierLockLine locked={!moreOpen && latchBehindMore === "locked"} />
-          </button>
-        )}
-        {onShowKeyboard === undefined ? null : <KeyboardButton onShow={onShowKeyboard} />}
-      </div>
+      {/* The row scrolls sideways inside its own box, so the keys behind 「…」 can open above it unclipped. */}
+      <KeysAlwaysShown
+        start={rowKeys.filter((rowKey) => rowKey.pinned).map((rowKey) => rowKey.button)}
+        end={<>{moreButton}{keyboardButton}</>}
+        keyCount={layout.keys.length + (moreButton === null ? 0 : 1) + (keyboardButton === null ? 0 : 1)}
+      >
+        {rowKeys.filter((rowKey) => !rowKey.pinned).map((rowKey) => rowKey.button)}
+      </KeysAlwaysShown>
       {moreOpen ? (
         <div className="absolute inset-x-1 bottom-full z-30 mb-1 grid grid-cols-6 gap-y-1 rounded-lg border border-line bg-toolbar p-1 shadow-float">
           {layout.moreKeys.map((key, index) => keyButton(key, index, { inMore: true, onModifier: tapModifierBehindMore }))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// KeysAlwaysShown は、いつも出す段である。start と end は行の端に置くキー（入力の切り替え、「…」、キーボードのボタン）で、
+// children はそのあいだでスクロールするキー。keyCount は、端のキーも含めた行のキーの数。キーの幅を、行の幅から
+// 決める（useKeyBarFit）。キーバーを出したときに組み立てるので、幅と続きの有無は、出ているあいだだけ測る。
+function KeysAlwaysShown({ start, end, keyCount, children }: { start: ReactNode; end: ReactNode; keyCount: number; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const keys = useRef<HTMLDivElement>(null);
+  const fit = useKeyBarFit({ row, keyCount, minimumKeyWidth: keyBarMinimumKeyWidth });
+  const scrollsBefore = useScrollGoesOn(keys, "left");
+  const scrollsAfter = useScrollGoesOn(keys, "right");
+  const keyWidth = fit === null ? undefined : { "--key-bar-key-width": `${fit.keyWidth}px` } as CSSProperties;
+  return (
+    <div ref={row} style={keyWidth} className="flex">
+      {start}
+      <div ref={keys} data-key-bar-keys="" data-scrolls-before={scrollsBefore ? "" : undefined} data-scrolls-after={scrollsAfter ? "" : undefined} className={keyRowColumns}>
+        {children}
+      </div>
+      {end}
     </div>
   );
 }
@@ -166,7 +199,7 @@ function KeyboardButton({ onShow }: { onShow: () => void }) {
       onPointerDown={pressKeyDown}
       onMouseDown={keepKeyboardAsIs}
       onClick={toggle}
-      className={`${keyShape} ${moreKeyWidth} ${idleKey}`}
+      className={`${keyShape} ${pinnedKeyWidth} ${idleKey}`}
     >
       <Icon name={open ? "keyboardHide" : "keyboardShow"} className="mx-auto size-4" />
     </button>
@@ -203,8 +236,9 @@ function ModifierLockLine({ locked }: { locked: boolean }) {
   );
 }
 
-// DirectInputButton は打つ先を切り替える。ターミナルへそのまま打っているあいだは、さし色の地にする。
-function DirectInputButton({ on, onTap }: { on: boolean; onTap: () => void }) {
+// DirectInputButton は打つ先を切り替える。ターミナルへそのまま打っているあいだは、さし色の地にする。pinned は、
+// いつも出す段の端に置くか（「…」の中では、並びの升目が幅を決める）。
+function DirectInputButton({ on, pinned, onTap }: { on: boolean; pinned: boolean; onTap: () => void }) {
   const t = useTranslate();
   return (
     <button
@@ -216,7 +250,7 @@ function DirectInputButton({ on, onTap }: { on: boolean; onTap: () => void }) {
       onPointerDown={pressKeyDown}
       onMouseDown={keepKeyboardAsIs}
       onClick={onTap}
-      className={`${keyShape} ${on ? directInputOn : idleKey}`}
+      className={`${keyShape} ${pinned ? pinnedKeyWidth : ""} ${on ? directInputOn : idleKey}`}
     >
       <KeyFace barKey={{ key: "DirectInput" }} iconClassName="size-[15px]" />
     </button>

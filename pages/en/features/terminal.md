@@ -402,6 +402,8 @@ Mobile adds a special-key row for Ctrl, Alt, Esc, Tab, and arrows. Ctrl, Alt, an
 | One tap | Applies to the next key only |
 | A quick double tap | Locks it until you tap it again. A locked key is underlined |
 
+When the keys don't fit the width of the screen, swipe the row sideways. The side with more keys fades out, and no key is shown cut in half. **Type into the terminal** and **…** stay at the ends of the row while it scrolls.
+
 Put the **Arrow joystick** on the key bar to send all four arrows from one key.
 
 | Gesture | Result |

@@ -1570,8 +1570,10 @@ test("a control that turns into its field on a tap still takes the focus", async
   await expect(page.getByLabel("Name of the new group")).toBeFocused();
 });
 
-// The widest a key can be with all ten keys of the default row on a phone 412px wide (KeyBar.tsx).
-const keyBarKeyMinimumWidth = 39;
+// 幅 412px のスマホで、既定の段の10個のキーが並んだときの幅。下限を下げても（KeyBar.tsx）、そこでは前より狭くしない。
+const keyBarKeyWidthAt412 = 39;
+// キーバーのキーの幅の下限（KeyBar.tsx の keyBarMinimumKeyWidth）。幅 360px のスマホで、既定の段の10個が全部入る。
+const keyBarKeyMinimumWidth = 34;
 
 test("all the keys of the key bar show on a phone 412px wide, each as tall as a finger", async ({ page, installation }) => {
   await mockTerminalSession(page, "$ ");
@@ -1584,7 +1586,7 @@ test("all the keys of the key bar show on a phone 412px wide, each as tall as a 
   for (const button of buttons) {
     await expectInside(page, button);
     const box = (await button.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(keyBarKeyMinimumWidth);
+    expect(box.width).toBeGreaterThanOrEqual(keyBarKeyWidthAt412);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
   // Nothing is hidden behind 「…」, which the row would run under if it were too wide for the screen.
@@ -1593,32 +1595,80 @@ test("all the keys of the key bar show on a phone 412px wide, each as tall as a 
   expect(right.x + right.width).toBeLessThanOrEqual(more.x + 1);
 });
 
-test("on a narrower phone the row of keys scrolls sideways and 「…」 stays in sight", async ({ page, installation }) => {
-  const messages = await mockTerminalSession(page, "Mobile terminal demo\r\n$ ");
-  await page.setViewportSize({ width: 360, height: 640 });
+test("on a phone 360px wide, every key of the default row shows whole", async ({ page, installation }) => {
+  await mockTerminalSession(page, "$ ");
+  await page.setViewportSize({ width: 360, height: 780 });
   await openMockedTerminal(page, installation);
   const keys = page.getByLabel("On-screen keys", { exact: true });
   await expect(keys).toBeVisible();
-  for (const button of await keys.getByRole("button").all()) {
+  const buttons = await keys.getByRole("button").all();
+  expect(buttons).toHaveLength(10);
+  for (const button of buttons) {
+    await expectInside(page, button);
     expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(keyBarKeyMinimumWidth);
   }
-  const more = keys.getByRole("button", { name: "Extra keys", exact: true });
-  await expectInside(page, more);
-
-  // The row keeps the swipe for itself: the navigation stays closed, 「…」 stays put, and the hidden key comes into sight.
-  const right = keys.getByRole("button", { name: "Right arrow", exact: true });
-  const moreBefore = (await more.boundingBox())!;
-  const rightBefore = (await right.boundingBox())!;
-  expect(rightBefore.x + rightBefore.width).toBeGreaterThan(moreBefore.x);
-  const y = (await keys.boundingBox())!.y + 30;
-  await swipe(page, { x: 250, y }, { x: 40, y });
-  await expect(page.locator("[data-app-navigation]")).toHaveAttribute("data-navigation-open", "false");
-  await expect.poll(async () => { const box = (await right.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(moreBefore.x + 1);
-  expect((await more.boundingBox())!.x).toBe(moreBefore.x);
-
-  await right.tap();
-  await expect.poll(() => messages.some((message) => message.includes("\u001b[C"))).toBe(true);
+  const more = (await keys.getByRole("button", { name: "Extra keys", exact: true }).boundingBox())!;
+  const right = (await keys.getByRole("button", { name: "Right arrow", exact: true }).boundingBox())!;
+  expect(right.x + right.width).toBeLessThanOrEqual(more.x + 1);
 });
+
+// cutKeysIn は、キーの並ぶ行のうち、行の見えている所の端で切れているキーの名前である。
+function cutKeysIn(row: Locator): Promise<string[]> {
+  return row.evaluate((scroller) => {
+    const shown = scroller.getBoundingClientRect();
+    return Array.from(scroller.querySelectorAll("button")).filter((key) => {
+      const box = key.getBoundingClientRect();
+      const inside = box.left >= shown.left - 1 && box.right <= shown.right + 1;
+      const outside = box.right <= shown.left + 1 || box.left >= shown.right - 1;
+      return !inside && !outside;
+    }).map((key) => key.getAttribute("aria-label") ?? "");
+  });
+}
+
+for (const width of [360, 390]) {
+  test(`with more keys than a phone ${width}px wide holds, the row scrolls whole keys, thins the side that goes on, and keeps the input switch and 「…」 put`, async ({ page, installation }) => {
+    const messages = await mockTerminalSession(page, "$ ");
+    await page.setViewportSize({ width, height: 780 });
+    await openApplication(page, installation);
+    await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).tap();
+    await page.getByRole("link", { name: "Open Key bar" }).tap();
+    await page.getByRole("group", { name: "Editing and moving" }).getByRole("button", { name: "Arrow joystick", exact: true }).tap();
+    await page.getByRole("group", { name: "Input and modifiers" }).getByRole("button", { name: "Shift", exact: true }).tap();
+    await saveEverything(page);
+    await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Terminal", exact: true }).tap();
+
+    const keys = page.getByLabel("On-screen keys", { exact: true });
+    await expect(keys.getByRole("button", { name: "Arrow joystick", exact: true })).toBeAttached();
+    const row = keys.locator("[data-key-bar-keys]");
+    await expect(row).toHaveAttribute("data-scrolls-after", "");
+    await expect(row).not.toHaveAttribute("data-scrolls-before", "");
+    expect(await cutKeysIn(row)).toEqual([]);
+    const input = keys.getByRole("button", { name: "Type into the terminal", exact: true });
+    const more = keys.getByRole("button", { name: "Extra keys", exact: true });
+    await expectInside(page, input);
+    await expectInside(page, more);
+    const inputBefore = (await input.boundingBox())!;
+    const moreBefore = (await more.boundingBox())!;
+
+    const rowBox = (await row.boundingBox())!;
+    const y = rowBox.y + rowBox.height / 2;
+    // 行は払う指を自分で受け取る。ナビゲーションは開かない。
+    await swipe(page, { x: rowBox.x + rowBox.width - 20, y }, { x: rowBox.x + 10, y });
+    await expect(page.locator("[data-app-navigation]")).toHaveAttribute("data-navigation-open", "false");
+    await expect(row).toHaveAttribute("data-scrolls-before", "");
+    await expect(row).not.toHaveAttribute("data-scrolls-after", "");
+    await expect.poll(() => cutKeysIn(row)).toEqual([]);
+    expect((await input.boundingBox())!.x).toBe(inputBefore.x);
+    expect((await more.boundingBox())!.x).toBe(moreBefore.x);
+
+    // 払って出てきた Shift も押せる。Shift を1回押してからの右の矢印は、Shift を付けて送る。
+    const shift = keys.getByRole("button", { name: "Shift", exact: true });
+    await expectInside(page, shift);
+    await shift.tap();
+    await keys.getByRole("button", { name: "Right arrow", exact: true }).tap();
+    await expect.poll(() => messages.some((message) => message.includes("\u001b[1;2C"))).toBe(true);
+  });
+}
 
 test("the Connection layout switch answers a tap just outside what is drawn", async ({ page, installation }) => {
   await openApplication(page, installation);

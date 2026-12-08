@@ -1799,6 +1799,31 @@ select:not([multiple]):not([size]) {
   scale: 1 1;
   transition: opacity var(--transition-duration-fade) var(--ease-enter), scale var(--transition-duration-move) var(--ease-move);
 }
+/* キーバーのいつも出す段のスクロールする所（terminal/KeyBar.tsx）。キーが収まらず続きがある側の端を薄くして、スクロール
+   すると出るキーがあることを示す。見えている幅はキーの幅で割り切れるので、薄くするのは端のキーの外寄りだけになる。
+   薄くする幅は型を決めた変数（@property）に置き、端に着いたときと離れたときに 0.15秒で移す。 */
+@property --key-bar-fade-before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --key-bar-fade-after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.sshc-key-bar-keys {
+  mask-image: linear-gradient(to right, transparent, black var(--key-bar-fade-before), black calc(100% - var(--key-bar-fade-after)), transparent);
+  transition-property: --key-bar-fade-before, --key-bar-fade-after;
+  transition-duration: var(--transition-duration-fade);
+  transition-timing-function: var(--ease-standard);
+}
+.sshc-key-bar-keys[data-scrolls-before] {
+  --key-bar-fade-before: 0.75rem;
+}
+.sshc-key-bar-keys[data-scrolls-after] {
+  --key-bar-fade-after: 0.75rem;
+}
 /* 開き直しの確認の、起動し直すプログラムのバッジ（terminal/TerminalRestoreDialog.tsx）。チェックボックスを切り替えると、
    色だけを短く（0.15秒）変えて、起動し直すセッションがどれかを伝える。形と位置は動かさない。 */
 .sshc-restore-program {
