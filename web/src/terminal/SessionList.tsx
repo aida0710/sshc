@@ -14,11 +14,13 @@ import { sessionStatusText } from "./sessionStatus";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
 import { SessionRowMenu, type WorkspaceMoveTarget } from "./SessionRowMenu";
+import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
 import { revealOnHoverAtPcSize } from "../ui/ActionMenu";
 import { useShiftKeyHeld } from "../ui/useShiftKeyHeld";
-import { SessionCloseConfirmation } from "./SessionCloseConfirmation";
+import { useSessionClosing } from "./sessionClosingContext";
+import { sessionMotionAttributes } from "./sessionMotion";
 import { isImeComposing } from "../ui/imeComposition";
 import { IconButton } from "../ui/IconButton";
 import { usePendingResult } from "../ui/usePendingResult";
@@ -40,7 +42,8 @@ type SessionListProps = {
   splitLacksRoom?: (id: string, edge: PaneEdge) => boolean;
   onSplitSession?: (id: string, edge: PaneEdge) => void;
   onRemoveSessionFromSplit?: (id: string) => void;
-  onClose: (id: string) => void;
+  // onClose は、行の × で閉じる。確かめるかは呼び手が決める。Shift を押しながらなら確かめない。
+  onClose: (session: TerminalSession, skipConfirmation: boolean) => void;
   onRename: (id: string, title: string) => Promise<boolean>;
   onUnpinTitle: (id: string) => Promise<boolean>;
   onDuplicate: (id: string) => void;
@@ -95,7 +98,7 @@ export function SessionList({
 }: SessionListProps) {
   const t = useTranslate();
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [closing, setClosing] = useState<TerminalSession | null>(null);
+  const sessionClosing = useSessionClosing();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [renameProblem, setRenameProblem] = useState("");
@@ -249,7 +252,8 @@ export function SessionList({
                   event.stopPropagation();
                   drop(session.id);
                 }}
-                className={`relative ${rowCursor} ${heldSessionId === session.id ? "opacity-40" : ""}`}
+                {...sessionMotionAttributes(session.id, sessionClosing?.motionOf(session.id))}
+                className={`sshc-session-row relative ${rowCursor} ${heldSessionId === session.id ? "opacity-40" : ""}`}
               >
                 {dropBefore === session.id && heldSessionId !== null && heldSessionId !== session.id ? (
                   <span aria-hidden="true" className="absolute inset-x-2 -top-px block h-0.5 rounded-full bg-accent" />
@@ -315,7 +319,7 @@ export function SessionList({
                       <span className="min-w-0 grow">
                         {/* The name gets the whole first line; the destination (or the state) is the second. */}
                         <span className="flex min-w-0 items-center gap-1.5 text-ui leading-[18px]">
-                          <span title={tooltips ? displayTitle : undefined} className={`min-w-0 truncate ${isSelected ? "font-medium text-ink" : "text-ink"}`}>{displayTitle}</span>
+                          <SessionTitle session={session} tooltip={tooltips} textClassName={isSelected ? "font-medium text-ink" : "text-ink"} />
                           {splitGroup === undefined ? null : (
                             // Where this session sits in its split, drawn small; the name is for screen readers.
                             <span data-split-group-badge={splitGroup.number} title={t("splitView.groupName", { number: splitGroup.number })}
@@ -351,13 +355,7 @@ export function SessionList({
                       <Icon name="moreHorizontal" className="size-3.5" />
                     </IconButton>
                     <IconButton label={t("terminal.closeSession", { title: session.title })} size="row" dense className="relative focus:bg-select-fill"
-                      onClick={(event) => {
-                        if (session.exited !== undefined || event.shiftKey || shiftPressed) {
-                          onClose(session.id);
-                          return;
-                        }
-                        setClosing(session);
-                      }}>
+                      onClick={(event) => onClose(session, event.shiftKey || shiftPressed)}>
                       <Icon name="close" className="size-3.5" />
                     </IconButton>
                   </div>}
@@ -387,16 +385,6 @@ export function SessionList({
             );
           })}
         </ul>
-      )}
-      {closing === null ? null : (
-        <SessionCloseConfirmation
-          session={closing}
-          onCancel={() => setClosing(null)}
-          onConfirm={() => {
-            onClose(closing.id);
-            setClosing(null);
-          }}
-        />
       )}
     </div>
   );

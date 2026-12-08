@@ -45,9 +45,13 @@ var (
 // 10 は、設定のプリセットのターミナルに、背景の項目（conversationBackgroundImage、conversationBackgroundColor、
 // 見た目の backgroundColor）と、チャットの操作の項目（conversationEnterSends、conversationAutoLoadEarlier）を
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
-// 11 は、セッションの一覧のプログラムの状態に、状態が変わった時刻（changedAt）を足し、キー設定のプリセットに
-// 操作（navigateBack・navigateForward）を足した番号である。10 までの相手は、この項目のある一覧を読めず、
-// この操作のあるプリセットを断る。
+// 11 は、取り次ぐ API とプリセットに次の項目を足した番号である。10 までの相手は、これらの項目のある答えと設定を断る。
+//   - セッションの一覧の答え: プログラムの状態の changedAt、closed
+//   - 閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）
+//   - セッションの名前（presentation）: program、directory、titleSource の program
+//   - 設定のプリセットのターミナル: undoCloseSeconds、preferGeneratedTitle、programBackground、programBackgroundHeader
+//   - 設定のプリセットの interface: localhostLinkForwarding
+//   - キー設定のプリセットの操作: navigateBack、navigateForward、undoCloseSession
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //

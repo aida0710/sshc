@@ -587,7 +587,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. Remote forwards are not available yet. */
+        /** @description Starts a local or dynamic forward for a session of the run target {alias}. This machine listens on 127.0.0.1 at listenPort, or on a free port when listenPort is 0; the run target opens the same forward on a free port of its own 127.0.0.1, and connections are carried to it over this machine's SSH connection to the run target. The listen address in the answer is this machine's. For a local shell of the run target, which has no SSH connection of its own, only a local forward to localhost or 127.0.0.1 is taken; this machine carries it to that port of the run target's 127.0.0.1 itself, and adds it to the run target's session list. */
         post: operations["remoteEngineStartTerminalForward"];
         delete?: never;
         options?: never;
@@ -691,6 +691,40 @@ export interface paths {
         put?: never;
         /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
         post: operations["remoteEngineStopTerminalReconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        post: operations["remoteEngineCloseTerminalSessionWithUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/undo-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        post: operations["remoteEngineUndoCloseTerminalSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1155,6 +1189,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["stopTerminalReconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes the session from the list and keeps its process running for the undo time of the preset (terminal.undoCloseSeconds), after which the engine stops it; with the undo time off, it stops it at once. The answer lists the session under closed while it can be brought back. */
+        post: operations["closeTerminalSessionWithUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/undo-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Brings a closed session back to its place in the list, with the same ID and scrollback. 404 terminal_close_not_undoable when its undo time has passed; 409 terminal_session_limit when bringing back a live session would go over the session limit. */
+        post: operations["undoCloseTerminalSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3860,8 +3928,10 @@ export interface components {
         TerminalPresentation: {
             displayTitle: string;
             /** @enum {string} */
-            titleSource: "user" | "terminal" | "connection" | "fallback";
+            titleSource: "user" | "terminal" | "connection" | "fallback" | "program";
             titlePinned: boolean;
+            program?: string;
+            directory?: string;
         };
         TerminalNotification: {
             title: string;
@@ -3910,7 +3980,13 @@ export interface components {
         TerminalSessionList: {
             sessions: components["schemas"]["TerminalSession"][];
             maxSessions: number;
+            closed?: components["schemas"]["TerminalClosedSession"][];
             restoreOffer?: string;
+        };
+        TerminalClosedSession: {
+            id: string;
+            title: string;
+            undoSeconds: number;
         };
         TerminalRestoreOffer: {
             sessions: components["schemas"]["TerminalRestoreSession"][];
@@ -4830,6 +4906,7 @@ export interface components {
                 quickCommands: string[];
                 newSession: string[];
                 closeSession: string[];
+                undoCloseSession: string[];
                 nextSession: string[];
                 previousSession: string[];
                 navigateBack: string[];
@@ -5015,7 +5092,12 @@ export interface components {
             commandMarks?: boolean;
             stickyCommand?: boolean;
             commandScrollbarMarks?: boolean;
+            /** @enum {string} */
+            programBackground?: "off" | "always";
+            programBackgroundHeader?: boolean;
             runningCommandTitle?: boolean;
+            preferGeneratedTitle?: boolean;
+            undoCloseSeconds?: number;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];
@@ -5065,6 +5147,8 @@ export interface components {
             notificationSound?: components["schemas"]["NotificationSound"];
             keepScreenAwake?: boolean;
             hideTouchLinkUnderlines?: boolean;
+            /** @enum {string} */
+            localhostLinkForwarding?: "ask" | "off";
             hideSFTPThumbnails?: boolean;
             shortcutPreset?: string;
             keyBarPreset?: string;
@@ -7341,6 +7425,68 @@ export interface operations {
             502: components["responses"]["Problem"];
         };
     };
+    remoteEngineCloseTerminalSessionWithUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list after the close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    remoteEngineUndoCloseTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list with the session back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     remoteEngineAnswerTerminalHostKey: {
         parameters: {
             query?: never;
@@ -8235,6 +8381,62 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
+        };
+    };
+    closeTerminalSessionWithUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list after the close */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    undoCloseTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list with the session back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     answerTerminalHostKey: {

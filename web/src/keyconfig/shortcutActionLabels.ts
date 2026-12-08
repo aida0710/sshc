@@ -15,6 +15,7 @@ export const shortcutActionLabels: Record<ShortcutAction, MessageKey> = {
   quickCommands: "shortcuts.quickCommands",
   newSession: "shortcuts.newSession",
   closeSession: "shortcuts.closeSession",
+  undoCloseSession: "shortcuts.undoCloseSession",
   nextSession: "shortcuts.nextSession",
   previousSession: "shortcuts.previousSession",
   navigateBack: "shortcuts.navigateBack",

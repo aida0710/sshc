@@ -1,7 +1,7 @@
 import type { IBufferCell, ITheme } from "@xterm/xterm";
 
 // ターミナルのマスが指定した色を、テーマの色と 256色のパレットから #rrggbb にする。スクロールの端の行
-// （edgeRow.ts）と、セッションの縮小画面（screenPreview.ts）が使う。
+// （edgeRow.ts）、セッションの縮小画面（screenPreview.ts）、プログラムの背景色の判定（programBackground.ts）が使う。
 
 // プログラムが番号で指す16色（SGR 30〜37 と 90〜97）の、テーマでの名前。
 const themeColourNames = [

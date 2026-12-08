@@ -1,6 +1,6 @@
 import { clickAndAwait, expect, masterPassword, test, openApplication, sessionStatus, openLocalShell } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
-import { drawnRowFont, drawnRows, outsideTerminal, screenRect, terminalKeyboard } from "./support/terminal";
+import { drawnRowFont, drawnRows, outsideTerminal, reportProgramWorking, screenRect, terminalKeyboard } from "./support/terminal";
 import { everySection } from "./support/sectionNavigation";
 import { answerNoVPNProfiles } from "./support/vpn";
 import { openKeyCreation } from "./support/keys";
@@ -1086,16 +1086,19 @@ test("lays a selectable layer over the terminal, outside the element that blocks
   expect(selected).toContain("zzq");
 });
 
-test("asks before closing a live session, in the middle of the screen and not inside the drawer", async ({
+test("asks before closing a session whose program is working, in the middle of the screen and not inside the drawer", async ({
   page,
   installation,
 }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
 
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Primary" });
   await openLocalShell(page);
   await expect(drawnRows(page)).toContainText(/[$#%>]/, { timeout: 20_000 });
+  // 確かめるのは、作業中のプログラムがあるセッションを閉じるときだけである。
+  await reportProgramWorking(page);
 
   await page.getByRole("button", { name: "Navigation", exact: true }).click();
   await nav.getByRole("button", { name: /^Close / }).first().click();

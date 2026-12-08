@@ -1,9 +1,10 @@
 import { mkdir } from "node:fs/promises";
 import { expect, openApplication, openSection, test, openLocalShell } from "./support/environment";
 import { metadataSchemaVersion } from "./support/settings";
-import { terminalKeyboard } from "./support/terminal";
+import { reportProgramWorking, terminalKeyboard } from "./support/terminal";
 
 test("shows OS icons and editable paste and close dialogs with synthetic connections", async ({ page, context, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   const hosts = [
     ["demo-amazon", "amazonlinux"], ["demo-fedora", "fedora"], ["demo-ubuntu", "ubuntu"], ["demo-redhat", "redhat"], ["demo-debian", "debian"],
     ["demo-macos", "macos"], ["demo-windows", "windows"], ["demo-unknown", ""],
@@ -41,6 +42,8 @@ test("shows OS icons and editable paste and close dialogs with synthetic connect
   await editor.fill("echo edited-example\necho second-example\n");
   if (dir !== undefined && process.env.SSHC_UI_HOME_ONLY !== "1") await page.screenshot({ path: `${dir}/editable-paste.png`, fullPage: true });
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  // 確かめるのは、作業中のプログラムがあるセッションを閉じるときだけである。
+  await reportProgramWorking(page);
   const row = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem").first();
   await row.getByRole("button", { name: /^Close / }).click();
   await expect(page.getByRole("button", { name: "Keep it open" })).toBeFocused();

@@ -74,12 +74,11 @@ type DirectoryReporter interface {
 	ForegroundDirectory() (string, error)
 }
 
-// ForegroundReporter は、シェルがターミナルの前面で動かしているプログラムを答える Process
-// である。答えられるのは Linux と macOS の PTY だけで、SSH の接続先で何が動いて
-// いるかは分からない。
+// ForegroundReporter は、ターミナルの前面にいるプログラムを答える Process である。答えられるのは、Linux と
+// macOS の PTY と、Linux の SSH の接続先（sshclient が /proc を読む）である。
 type ForegroundReporter interface {
-	// ForegroundProgram は、前面のプログラムを返す。シェル自身が前面にいるときと、
-	// 分からないときは false を返す。
+	// ForegroundProgram は、前面のプログラムを返す。シェル自身が前面にいるときは AtPrompt を立てて返す。
+	// 分からないときは false を返す。待たずに答える。SSH の接続先は、前に読んだ値を返し、読み直しは裏で行う。
 	ForegroundProgram() (ForegroundProgram, bool)
 }
 
@@ -100,13 +99,23 @@ type ForegroundProcess struct {
 	StartMark string
 }
 
-// ForegroundProgram は、シェルが前面で動かしているプログラムである。Group はその
-// プロセスグループの番号で、タイトルをそのプログラムが送ったかを見分けるのに使う。
-// Running は、そのプログラムが動き始めてからの長さである。
+// ForegroundProgram は、ターミナルの前面にいるプログラムである。
 type ForegroundProgram struct {
-	Group   int
-	Name    string
+	// Group は、前面のプロセスグループの番号である。タイトルをそのプログラムが送ったかを見分けるのに使う。
+	Group int
+	// Name は、前面のプログラムの名前である（ProgramName）。AtPrompt のときはシェルの名前である。
+	Name string
+	// Shell は、シェルの名前である。分からなければ ""。
+	Shell string
+	// AtPrompt は、シェル自身が前面にいる（コマンドを動かしていない）ことを表す。
+	AtPrompt bool
+	// Running は、そのプログラムが動き始めてからの長さである。
 	Running time.Duration
+	// Directory は、前面のプログラムの作業フォルダである。ホームフォルダの下は ~ で始める
+	// （HomeRelativeDirectory）。分からなければ ""。
+	Directory string
+	// ObservedAt は、この状態を読んだ時刻である。タイトルが届いたあとに読んだ状態かを見分ける。
+	ObservedAt time.Time
 }
 
 // Readier は、非同期に開いた Process が、使えるようになるための接続の作業を終えたことを知らせる。これを

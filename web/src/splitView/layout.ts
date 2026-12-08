@@ -86,7 +86,8 @@ function evenRunAbove(root: SplitViewNode, path: SplitPath, direction: SplitDire
   return replaceAt(root, path.slice(0, runTop), (run) => evenRun(run, direction));
 }
 
-function removePanes(root: SplitViewNode, sessionIds: ReadonlySet<string>): SplitViewNode | null {
+// removePanes は、sessionIds のペインを除いた配置である。2つに分けた部分の片方が無くなれば、残った側がその場所を取る。
+export function removePanes(root: SplitViewNode, sessionIds: ReadonlySet<string>): SplitViewNode | null {
   if ("sessionId" in root) return sessionIds.has(root.sessionId) ? null : root;
   const first = removePanes(root.first, sessionIds);
   const second = removePanes(root.second, sessionIds);

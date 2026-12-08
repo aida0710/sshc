@@ -45,6 +45,21 @@ describe("背景の色と、チャットの画像の設定", () => {
   });
 });
 
+describe("プログラムの背景色の設定", () => {
+  it("既定は、自動で余白を塗り、ヘッダーも合わせ、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ programBackground: "auto", programBackgroundHeader: true });
+    const saved = settingsOf(draftOf({}));
+    expect(saved).not.toHaveProperty("programBackground");
+    expect(saved).not.toHaveProperty("programBackgroundHeader");
+  });
+
+  it("選んだ形とヘッダーを合わせないことは保存した設定に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), programBackground: "always", programBackgroundHeader: false });
+    expect(saved).toMatchObject({ programBackground: "always", programBackgroundHeader: false });
+    expect(draftOf(saved)).toMatchObject({ programBackground: "always", programBackgroundHeader: false });
+  });
+});
+
 describe("ライブラリの画像の名前が変わったとき", () => {
   it("ターミナルとチャットのうち、その画像を選んでいる欄を新しい名前にする", () => {
     const draft = { ...draftOf({}), background: "harbour.png", conversationBackgroundImage: "harbour.png" };
@@ -89,5 +104,20 @@ describe("チャットの見た目の設定", () => {
     expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "9" }).map((number) => number.field)).toEqual(["conversationFontSize"]);
     expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "25" }).map((number) => number.field)).toEqual(["conversationFontSize"]);
     expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "24" })).toEqual([]);
+  });
+});
+
+describe("閉じたセッションを戻せる時間の設定", () => {
+  it("既定は決めず、保存した設定に書かない（sshc エンジンの既定になる）", () => {
+    expect(draftOf({}).undoCloseSeconds).toBeUndefined();
+    expect(settingsOf(draftOf({}))).not.toHaveProperty("undoCloseSeconds");
+  });
+
+  it("オフ（0秒）も選んだ秒数も保存した設定に入り、読み直すと同じになる", () => {
+    for (const seconds of [0, 120]) {
+      const saved = settingsOf({ ...draftOf({}), undoCloseSeconds: seconds });
+      expect(saved).toMatchObject({ undoCloseSeconds: seconds });
+      expect(draftOf(saved).undoCloseSeconds).toBe(seconds);
+    }
   });
 });

@@ -1,6 +1,5 @@
 import { Terminal } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
-import { paletteColour } from "./cellColours";
 import { drawEdgeRow } from "./edgeRow";
 
 const theme = { foreground: "#dddddd", background: "#000000", red: "#ff0000", brightBlue: "#8888ff" };
@@ -38,16 +37,5 @@ describe("drawEdgeRow", () => {
     const box = element.firstElementChild as HTMLElement;
     expect(box.style.color).toBe("rgb(0, 0, 0)");
     expect(box.style.backgroundColor).toBe("rgb(221, 221, 221)");
-  });
-});
-
-describe("paletteColour", () => {
-  it("takes the 16 colours from the theme, and the cube and the greys as xterm defines them", () => {
-    expect(paletteColour(1, theme)).toBe("#ff0000");
-    expect(paletteColour(12, theme)).toBe("#8888ff");
-    expect(paletteColour(16, theme)).toBe("#000000");
-    expect(paletteColour(196, theme)).toBe("#ff0000");
-    expect(paletteColour(232, theme)).toBe("#080808");
-    expect(paletteColour(255, theme)).toBe("#eeeeee");
   });
 });

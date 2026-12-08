@@ -42,9 +42,11 @@ import { cellAtPoint, type BufferCell, type ScreenPoint } from "./tappedLink";
 import { registerTerminalActions } from "./terminalActions";
 import { terminalCopyActions, type TerminalCopyActions } from "./terminalCopyActions";
 import { isInNoticeCard } from "./terminalFocus";
-import { openTerminalURL, type TerminalLinkSelection } from "./TerminalLinkPopover";
+import type { TerminalLinkSelection } from "./TerminalLinkPopover";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { terminalTheme } from "./theme";
+import type { ProgramBackgroundFill } from "./programBackground";
+import { watchProgramBackground, type ProgramBackgroundWatch } from "./programBackgroundWatch";
 import { attachTouchScroll } from "./touchScroll";
 import { terminalTouchScrollTarget } from "./touchScrollTarget";
 import { isTerminalShown, watchTerminalShown } from "./terminalVisibility";
@@ -71,6 +73,8 @@ export type TerminalLiveValues = {
   jisYenBackslash: boolean;
   commandMarks: boolean;
   commandScrollbarMarks: boolean;
+  // programBackgroundFill は、プログラムの背景色を余白に使うかの設定である。
+  programBackgroundFill: ProgramBackgroundFill;
   // reconnectByEnter は、エンジンの行が Enter でつなぎ直すと言っているあいだの、つなぎ直す操作である。
   // キーがセッションへ届くあいだは null。
   reconnectByEnter: (() => void) | null;
@@ -108,6 +112,8 @@ export type TerminalWiring = {
   leaveCommand: () => void;
   closeCommandCard: () => void;
   cursorAtSecretPrompt: (asking: boolean) => void;
+  // programBackground は、余白に使うプログラムの背景色（#rrggbb）を伝える。使わないなら null。
+  programBackground: (colour: string | null) => void;
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
@@ -115,6 +121,8 @@ export type TerminalWiring = {
   // 設定の大きさに戻す。
   zoom: (zoomed: { base: number; size: number } | null) => void;
   selectLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
+  // openLink は、修飾キーを押したままのクリックで URL をすぐ開く。localhost のリンクを転送してから開くかは、画面が決める。
+  openLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
   openQuickCommands: () => void;
   takeModifiers: () => KeyModifiers;
   search: {
@@ -153,6 +161,7 @@ export type AssembledTerminal = {
   linkUnderlines: LinkUnderlines;
   ligatureDrawing: LigatureDrawing | null;
   statusLine: StatusLineTerminal;
+  programBackground: ProgramBackgroundWatch;
   link: StreamLinkController;
   dispose: () => void;
 };
@@ -182,6 +191,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     webglSettled: () => fitLater(),
     ligatures: start.ligatures,
     selectLink: wiring.selectLink,
+    openLink: wiring.openLink,
   });
   const { view, fit, searchAddon, serializeAddon, renderer } = parts;
   const measured = () => container.clientWidth !== 0 && container.clientHeight !== 0;
@@ -241,6 +251,10 @@ export function assembleTerminal({ container, live, start, wiring }: {
     leave: wiring.leaveCommand,
     topChanged: wiring.topCommand,
   });
+  const programBackground = watchProgramBackground(view, {
+    fill: () => live().programBackgroundFill,
+    changed: wiring.programBackground,
+  });
   const detachPromptJumpKeys = attachPromptJumpKeys(container, prompts);
   const detachPromptClicks = attachPromptCursorClicks({
     container,
@@ -255,7 +269,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     allowWindowsPaths: () => live().allowWindowsPaths,
   });
   const terminalLinks = attachLinkProvider(view, {
-    open: openTerminalURL,
+    open: wiring.openLink,
     select: wiring.selectLink,
     point: linkUnderlines.point,
     allowWindowsPaths: () => live().allowWindowsPaths,
@@ -494,6 +508,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     linkUnderlines,
     ligatureDrawing: parts.ligatureDrawing,
     statusLine,
+    programBackground,
     link,
     dispose: () => {
       disposed = true;
@@ -521,6 +536,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
       wiring.topCommand(null);
       secretPromptWatch.dispose();
       wiring.cursorAtSecretPrompt(false);
+      programBackground.dispose();
+      wiring.programBackground(null);
       sequences.dispose();
       terminalLinks.dispose();
       linkUnderlines.dispose();

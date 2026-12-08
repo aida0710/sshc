@@ -13,7 +13,10 @@ import (
 // 見るだけで、プロセスが数千あっても1秒かからない。応答しない接続で、会話の要求を止め続けないために置く。
 const foregroundProbeLimit = 10 * time.Second
 
-var errProbeOutputTruncated = errors.New("sshclient: the output of the foreground probe was too large")
+var (
+	errProbeOutputTruncated = errors.New("sshclient: the output of the foreground probe was too large")
+	errMalformedRemoteStat  = errors.New("sshclient: the remote process stat is malformed")
+)
 
 // ForegroundClaudeCode は、対話のシェルが前面で動かしている Claude Code を、接続先で探す。terminal.ClaudeCodeFinder
 // を満たす。

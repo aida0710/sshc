@@ -102,6 +102,8 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/program-statuses", handlers.ForwardTerminal)
 	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/conversation", handlers.ForwardTerminal)
 	engine.DELETE("/api/v1/engines/:alias/terminal/sessions/:id", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/close", handlers.ForwardTerminal)
+	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/undo-close", handlers.ForwardTerminal)
 	engine.GET("/api/v1/engines/:alias/terminal/workspaces", handlers.ForwardTerminal)
 	engine.POST("/api/v1/engines/:alias/terminal/workspaces", handlers.ForwardTerminal)
 	engine.PATCH("/api/v1/engines/:alias/terminal/workspaces/:id", handlers.ForwardTerminal)
@@ -175,7 +177,7 @@ func (h RemoteEngineHandlers) Remove(c *echo.Context) error {
 	if err := h.Engines.RemoveEngine(alias); err != nil {
 		return remoteEngineProblem(c, err)
 	}
-	h.forwards.keepOnly(alias, nil)
+	h.forwards.keepOnly(alias, nil, nil)
 	list, err := h.engineList()
 	if err != nil {
 		return remoteEngineProblem(c, err)

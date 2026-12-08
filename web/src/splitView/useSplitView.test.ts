@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup(maxSessions = 0) {
   return renderHook(({ listed, runTarget }: { listed: TerminalSession[]; runTarget: string | null }) => useTerminalWorkspaceController({
-    terminalSessions: { sessions: listed, refresh, maxSessions } as unknown as TerminalSessionsState, workspaces,
+    terminalSessions: { sessions: listed, closed: [], refresh, maxSessions } as unknown as TerminalSessionsState, workspaces,
     section: "Terminal", navigate: vi.fn(), closeNavigation: vi.fn(), runTarget,
   }), { initialProps: { listed: sessions, runTarget: null as string | null } });
 }
@@ -202,7 +202,7 @@ describe("split view session lifecycle", () => {
 describe("the splits of a run target", () => {
   function setupWithLoading() {
     return renderHook(({ listed, loaded, runTarget }: { listed: TerminalSession[]; loaded: boolean; runTarget: string | null }) => useTerminalWorkspaceController({
-      terminalSessions: { sessions: listed, loaded, refresh, maxSessions: 0 } as unknown as TerminalSessionsState, workspaces,
+      terminalSessions: { closed: [], sessions: listed, loaded, refresh, maxSessions: 0 } as unknown as TerminalSessionsState, workspaces,
       section: "Terminal", navigate: vi.fn(), closeNavigation: vi.fn(), runTarget,
     }), { initialProps: { listed: sessions, loaded: true, runTarget: null as string | null } });
   }

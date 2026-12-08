@@ -162,10 +162,11 @@ func TestAPresetHoldingTheOldLayoutValuesKeepsItsOtherSettings(t *testing.T) {
 
 func TestInterfaceSettingsOutOfRangeAreRefused(t *testing.T) {
 	for name, settings := range map[string]InterfaceSettings{
-		"touch mode": {TouchMode: "auto"},
-		"sound":      {NotificationSound: &NotificationSound{Sound: "siren", Volume: 50}},
-		"volume":     {NotificationSound: &NotificationSound{Sound: "bell", Volume: 101}},
-		"shortcuts":  {ShortcutPreset: "../x"},
+		"touch mode":                {TouchMode: "auto"},
+		"sound":                     {NotificationSound: &NotificationSound{Sound: "siren", Volume: 50}},
+		"volume":                    {NotificationSound: &NotificationSound{Sound: "bell", Volume: 101}},
+		"shortcuts":                 {ShortcutPreset: "../x"},
+		"localhost link forwarding": {LocalhostLinkForwarding: "always"},
 	} {
 		if err := validateInterfaceSettings(&settings); !errors.Is(err, ErrPresets) {
 			t.Fatalf("%s: err = %v, want ErrPresets", name, err)

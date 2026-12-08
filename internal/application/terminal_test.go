@@ -150,6 +150,7 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		StickyCommand:          &off,
 		CommandScrollbarMarks:  &off,
 		RunningCommandTitle:    &off,
+		PreferGeneratedTitle:   &off,
 		LocalShellProfile:      "fish",
 		Appearance:             &TerminalAppearance{Palette: "dracula"},
 		ConversationFontSize:   18,
@@ -170,6 +171,9 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 	if service.TerminalRunningCommandTitle() {
 		t.Fatal("the running command stays in the title after the preset turned it off")
 	}
+	if service.TerminalPreferGeneratedTitle() {
+		t.Fatal("the generated title still goes before the shell's after the preset turned it off")
+	}
 }
 
 func TestRunningCommandIsInTheTitleUntilThePresetSaysOtherwise(t *testing.T) {
@@ -177,34 +181,41 @@ func TestRunningCommandIsInTheTitleUntilThePresetSaysOtherwise(t *testing.T) {
 	if !service.TerminalRunningCommandTitle() {
 		t.Fatal("a preset that says nothing keeps the running command out of the title")
 	}
+	if !service.TerminalPreferGeneratedTitle() {
+		t.Fatal("a preset that says nothing puts the shell's title before the generated one")
+	}
 }
 
 func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 	service, _ := newTerminalService(t)
 	tint := 500
+	tooShortToUndo, tooLongToUndo := 5, 301
 
 	for name, settings := range map[string]EmbeddedTerminal{
-		"too many sessions":         {MaxSessions: 9999},
-		"negative sessions":         {MaxSessions: -1},
-		"scrollback too small":      {ScrollbackBytes: 1},
-		"scrollback too large":      {ScrollbackBytes: 99 << 20},
-		"browser lines too small":   {BrowserScrollbackLines: 999},
-		"browser lines too large":   {BrowserScrollbackLines: 100001},
-		"no terminal kept":          {RetainedTerminals: -1},
-		"too many terminals kept":   {RetainedTerminals: 100},
-		"invalid shell profile":     {LocalShellProfile: "../../bin/sh"},
-		"unknown conversation view": {ConversationView: "floating"},
-		"conversationTint":          {ConversationTint: &tint},
-		"chat font size too small":  {ConversationFontSize: 9},
-		"chat font size too large":  {ConversationFontSize: 25},
-		"unknown chat width":        {ConversationWidth: "huge"},
-		"unknown chat font":         {ConversationFont: "serif"},
-		"unknown chat spacing":      {ConversationSpacing: "airy"},
-		"backgroundTint":            {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
-		"background colour by name": {Appearance: &TerminalAppearance{BackgroundColor: "navy"}},
-		"chat colour in capitals":   {ConversationBackgroundColor: "#1F2A44"},
-		"chat image name too long":  {ConversationBackgroundImage: strings.Repeat("i", 129)},
-		"palette":                   {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
+		"too many sessions":          {MaxSessions: 9999},
+		"negative sessions":          {MaxSessions: -1},
+		"scrollback too small":       {ScrollbackBytes: 1},
+		"scrollback too large":       {ScrollbackBytes: 99 << 20},
+		"browser lines too small":    {BrowserScrollbackLines: 999},
+		"browser lines too large":    {BrowserScrollbackLines: 100001},
+		"no terminal kept":           {RetainedTerminals: -1},
+		"too many terminals kept":    {RetainedTerminals: 100},
+		"invalid shell profile":      {LocalShellProfile: "../../bin/sh"},
+		"unknown conversation view":  {ConversationView: "floating"},
+		"conversationTint":           {ConversationTint: &tint},
+		"undo time too short":        {UndoCloseSeconds: &tooShortToUndo},
+		"undo time too long":         {UndoCloseSeconds: &tooLongToUndo},
+		"chat font size too small":   {ConversationFontSize: 9},
+		"chat font size too large":   {ConversationFontSize: 25},
+		"unknown chat width":         {ConversationWidth: "huge"},
+		"unknown chat font":          {ConversationFont: "serif"},
+		"unknown chat spacing":       {ConversationSpacing: "airy"},
+		"unknown program background": {ProgramBackground: "sometimes"},
+		"backgroundTint":             {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
+		"background colour by name":  {Appearance: &TerminalAppearance{BackgroundColor: "navy"}},
+		"chat colour in capitals":    {ConversationBackgroundColor: "#1F2A44"},
+		"chat image name too long":   {ConversationBackgroundImage: strings.Repeat("i", 129)},
+		"palette":                    {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := setStandardTerminal(t, service, settings); !errors.Is(err, ErrMetadataTerminal) {
@@ -271,6 +282,28 @@ func TestClearingTheStartDirectoryReturnsToTheHome(t *testing.T) {
 	}
 	if got := service.TerminalStartDirectory(); got != workspace.Home() {
 		t.Fatalf("start directory = %q, want the home", got)
+	}
+}
+
+func TestClosedSessionsCanBeBroughtBackForThirtySecondsUntilThePresetSaysOtherwise(t *testing.T) {
+	service, _ := newTerminalService(t)
+	if got := service.TerminalUndoCloseTime(); got != terminal.DefaultUndoCloseTime {
+		t.Fatalf("undo time with nothing set = %v, want %v", got, terminal.DefaultUndoCloseTime)
+	}
+	for _, example := range []struct {
+		seconds int
+		want    time.Duration
+	}{
+		{seconds: 0, want: 0},
+		{seconds: 10, want: 10 * time.Second},
+		{seconds: 300, want: 5 * time.Minute},
+	} {
+		if err := setStandardTerminal(t, service, EmbeddedTerminal{UndoCloseSeconds: &example.seconds}); err != nil {
+			t.Fatalf("%d seconds: %v", example.seconds, err)
+		}
+		if got := service.TerminalUndoCloseTime(); got != example.want {
+			t.Errorf("%d seconds: undo time = %v, want %v", example.seconds, got, example.want)
+		}
 	}
 }
 

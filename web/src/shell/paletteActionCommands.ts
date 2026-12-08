@@ -23,6 +23,7 @@ const actionKeywords: Record<ListedAction, string> = {
   quickCommands: "quick commands snippets クイックコマンド",
   newSession: "new session terminal open 新しい セッション ターミナル",
   closeSession: "close session exit 閉じる セッション",
+  undoCloseSession: "undo close reopen restore closed session tab 取り消す 戻す 閉じた セッション",
   nextSession: "next session connection switch 次 セッション 切り替え",
   previousSession: "previous session connection switch 前 セッション 切り替え",
   navigateBack: "back history previous viewed session go 戻る 履歴 前に見ていた セッション",

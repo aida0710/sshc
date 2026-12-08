@@ -98,21 +98,24 @@ test("keeps Ctrl+F inside Terminal and leaves browser Find available on other pa
   await page.getByRole("button", { name: "Match case", exact: true }).focus();
   await pressFind(true);
   await expect(search).toBeFocused();
-  await page.getByRole("list", { name: "Open sessions" }).getByRole("button", { name: /^Close / }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await nav.getByRole("button", { name: "New session", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "New session" });
+  await expect(picker).toBeVisible();
   await pressFind(true);
-  await expect(page.getByRole("button", { name: "Keep it open", exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Keep it open", exact: true }).click();
+  await expect(search).not.toBeFocused();
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
   await openSection(page, "Home");
   // The shell remains mounted in the background; it must not intercept this key.
   await pressFind(false);
 });
 
-test("opens a new session and closes the one shown from their shortcuts, asking before closing it", async ({ page, installation }) => {
+test("opens a new session, closes the one shown and reopens it from their shortcuts, closing an idle shell without asking", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSection(page, "Menu");
   await page.getByRole("link", { name: "Open Keyboard shortcuts" }).click();
-  for (const [action, chord, shown] of [["New session", "Alt+n", "Alt+N"], ["Close session", "Alt+w", "Alt+W"]] as const) {
+  for (const [action, chord, shown] of [["New session", "Alt+n", "Alt+N"], ["Close session", "Alt+w", "Alt+W"], ["Reopen closed session", "Alt+r", "Alt+R"]] as const) {
     await page.getByRole("button", { name: `Assign shortcut: ${action}`, exact: true }).click();
     await page.keyboard.press(chord);
     await expect(page.getByRole("button", { name: `Assign shortcut: ${action}`, exact: true })).toHaveText(shown);
@@ -132,7 +135,10 @@ test("opens a new session and closes the one shown from their shortcuts, asking 
 
   await terminalKeyboard(page).focus();
   await page.keyboard.press("Alt+w");
-  const confirmation = page.getByRole("dialog", { name: /^Close / });
-  await confirmation.getByRole("button", { name: "Close", exact: true }).click();
   await expect(rows).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Alt+r");
+  await expect(rows).toHaveCount(2);
 });

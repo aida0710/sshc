@@ -30,6 +30,8 @@ export type AppActionContext = {
   chooseRunTarget: (alias: string | null) => void;
   // sessionHistory は、前に見ていたセッションへ戻る・進む（useSessionHistory）。
   sessionHistory: Pick<SessionHistoryState, "canGoBack" | "canGoForward" | "go">;
+  // undoCloseSession は、いちばん新しく閉じたセッションを戻す。戻せるものが無いあいだは持たない。
+  undoCloseSession?: () => void;
 };
 
 // heldShortcutActions は、今は何もできないときも、キーをターミナルのプログラムへ渡さない操作である。履歴の端で
@@ -62,7 +64,7 @@ function runTargetActions({ runTargets, selectedRunTarget, chooseRunTarget }: Ap
 // appActions is what the shortcut actions of the whole app do, as things stand: the ones that cannot act now are
 // left out. A shortcut and the command palette both run these.
 export function appActions(context: AppActionContext): Partial<Record<ShortcutAction, () => void>> {
-  const { terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory } = context;
+  const { terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, undoCloseSession } = context;
   const showNeighbour = (items: readonly string[], delta: number) => () => {
     const neighbour = cycled(items, activeSessionId === null ? -1 : items.indexOf(activeSessionId), delta);
     if (neighbour !== undefined) showSession(neighbour);
@@ -75,6 +77,7 @@ export function appActions(context: AppActionContext): Partial<Record<ShortcutAc
     toggleNavigation,
     newSession: () => requestSession({ action: "newSession" }),
     ...(terminalFace && activeSessionId !== null ? { closeSession: () => requestSession({ action: "closeSession", sessionId: activeSessionId }) } : {}),
+    ...(undoCloseSession === undefined ? {} : { undoCloseSession }),
     ...(terminalFace && splitBesideActive.right !== undefined ? { splitRight: splitBesideActive.right } : {}),
     ...(terminalFace && splitBesideActive.bottom !== undefined ? { splitBelow: splitBesideActive.bottom } : {}),
     ...(terminalFace && panes.length > 1 ? { nextPane: showNeighbour(panes, 1), previousPane: showNeighbour(panes, -1) } : {}),

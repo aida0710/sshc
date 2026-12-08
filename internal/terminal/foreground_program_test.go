@@ -4,13 +4,14 @@ package terminal_test
 
 import (
 	"context"
+	"runtime"
 	"testing"
 
 	"sshc/internal/terminal"
 	"sshc/internal/testwait"
 )
 
-func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
+func TestTitleNamesTheCommandAnInteractiveShellRunsAndItsFolder(t *testing.T) {
 	shell := lookProgram(t, "sh")
 	registry := &terminal.Registry{
 		Start:  terminal.NewStarter(),
@@ -41,13 +42,23 @@ func TestTitleNamesTheCommandAnInteractiveShellRuns(t *testing.T) {
 		}
 	}
 
-	waitForTitle("sh")
+	// シェルの名前は、OS の sh の実体で決まる。作業フォルダは Linux だけが読める（macOS は、シェルが知らせたものだけ）。
+	shellName := ""
+	testwait.UntilWithin(t, realShellLimit, func() bool {
+		shellName = session.View().Presentation.Program
+		return shellName != ""
+	})
+	folder := ""
+	if runtime.GOOS == "linux" {
+		folder = " /"
+	}
+	waitForTitle(shellName + folder)
 	if _, err := session.Write([]byte("sleep 30\n")); err != nil {
 		t.Fatal(err)
 	}
-	waitForTitle("sleep")
+	waitForTitle("sleep" + folder)
 	if _, err := session.Write([]byte{0x03}); err != nil {
 		t.Fatal(err)
 	}
-	waitForTitle("sh")
+	waitForTitle(shellName + folder)
 }

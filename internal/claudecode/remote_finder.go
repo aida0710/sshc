@@ -112,6 +112,23 @@ func (f *RemoteFinder) Find(ctx context.Context) (Foreground, error) {
 	}, nil
 }
 
+// InteractiveShell は、接続の対話のシェルのプロセスの番号を返す。まだ特定していなければ、Find と同じく exec の
+// チャンネルで1度だけ特定する。シェルの番号は接続のあいだ変わらないので、ペインの名前を決めるために接続先の前面を
+// 読む側（sshclient）が、特定をここと分け合う。探せない接続では、Find と同じ理由のエラーを返す。
+func (f *RemoteFinder) InteractiveShell(ctx context.Context) (int, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.unavailable != nil {
+		return 0, f.unavailable
+	}
+	if f.identified == nil {
+		if err := f.identify(ctx); err != nil {
+			return 0, err
+		}
+	}
+	return f.identified.shell, nil
+}
+
 // giveUp は、この接続では探せないと決め、その理由を ErrNoTranscript として返す。要求が取り消されて止まったときと、
 // 接続先が待つ上限までに答えなかったとき（混んでいた）は、次の要求で変わりうるので、決めずに返す。
 func (f *RemoteFinder) giveUp(ctx context.Context, err error) error {

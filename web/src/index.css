@@ -1401,33 +1401,113 @@ select:not([multiple]):not([size]) {
   translate: 0 4px;
 }
 /* 切れているターミナル（terminal/TerminalOfflinePill.tsx、TerminalView.tsx）。最後の画面を薄く残し、知らせを浮かべる。
-   薄くなるのは速く（0.22秒）、知らせは止まり際をゆっくりにして下から浮かべる（0.32秒）。消えるほうは出るより短くする。
-   上の端に置く知らせ（チャットの上）は、上から降ろす。layer の外にあるので、Presence の :where の規則に勝つ。 */
+   薄くなるのは速く（0.22秒）。 */
 .sshc-terminal-dimmable {
-  transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter);
+  transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
+    background-color var(--transition-duration-color) var(--ease-standard);
 }
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;
   filter: saturate(0.5);
 }
-.sshc-offline-pill {
-  --offline-pill-from: 10px;
-  animation: sshc-offline-pill-enter var(--transition-duration-move) var(--ease-move);
+/* プログラムの背景色（terminal/programBackground.ts）。Vim などが塗った地の色を、ターミナルの余白（.xterm の
+   padding と、行に満たない下の端）にも使い、ペインを1色に見せる。背景の画像より優先する。プログラムのマスが画像を
+   覆っているので、余白にだけ画像が残ると枠に見えるためである。色の変わり目は color の長さ（0.15秒）で移る。 */
+[data-terminal-host][data-program-background] {
+  background-color: var(--program-background);
+  background-image: none;
+}
+/* xterm.js は、.xterm-viewport と、右端のスクロールバーの列を含む .xterm-scrollable-element の地に、配色の地の色を
+   直に書く（Viewport.ts）。どちらも上書きする。 */
+[data-terminal-host] > .xterm :is(.xterm-viewport, .xterm-scrollable-element) {
+  transition: background-color var(--transition-duration-color) var(--ease-standard);
+}
+[data-terminal-host][data-program-background] > .xterm :is(.xterm-viewport, .xterm-scrollable-element) {
+  background-color: var(--program-background) !important;
+}
+/* PC のターミナルのヘッダー（terminal/TerminalHeader.tsx）。プログラムの背景色を地にしているあいだは、字・線・載せた
+   ときの地を、その色の上で読める字の色（--program-ink、黒か白）から作る。地と字は一緒に 0.15秒で移るよう、型を
+   決めた変数（@property）に置いて変数ごと動かす。ふだんはテーマの色そのものである。中のメニューは body へ出す
+   （MenuPanel）ので、ここの色を受け継がない。 */
+@property --header-ground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-ink-faint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@property --header-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+.sshc-terminal-header {
+  --header-ground: var(--ui-term-bg);
+  --header-ink: var(--ui-ink);
+  --header-ink-muted: var(--ui-ink-muted);
+  --header-ink-faint: var(--ui-ink-faint);
+  --header-line: var(--ui-line);
+  --header-hover: var(--ui-hover);
+  background-color: var(--header-ground);
+  transition-property: --header-ground, --header-ink, --header-ink-muted, --header-ink-faint, --header-line, --header-hover;
+  transition-duration: var(--transition-duration-color);
+  transition-timing-function: var(--ease-standard);
+}
+.sshc-terminal-header[data-program-background] {
+  --header-ground: var(--program-background);
+  --header-ink: var(--program-ink);
+  /* 字の色を地に混ぜる割合。テーマの補助の字・線・載せたときの地と同じくらいの差にする。 */
+  --header-ink-muted: color-mix(in srgb, var(--program-ink) 80%, var(--program-background));
+  --header-ink-faint: color-mix(in srgb, var(--program-ink) 62%, var(--program-background));
+  --header-line: color-mix(in srgb, var(--program-ink) 22%, var(--program-background));
+  --header-hover: color-mix(in srgb, var(--program-ink) 10%, var(--program-background));
+}
+.sshc-terminal-header > * {
+  --ui-ink: var(--header-ink);
+  --ui-ink-muted: var(--header-ink-muted);
+  --ui-ink-faint: var(--header-ink-faint);
+  --ui-line: var(--header-line);
+  --ui-hover: var(--header-hover);
+}
+/* 状態の変わり目を伝える浮かべた知らせ（切れたターミナルの知らせ、閉じたセッションの［取り消す］）。止まり際をゆっくりに
+   して下から浮かべ（0.32秒）、消えるほうは出るより短くする（0.2秒）。上の端に置く知らせ（チャットの上）は、上から降ろす。
+   layer の外にあるので、Presence の :where の規則に勝つ。 */
+.sshc-float-notice {
+  --float-notice-from: 10px;
+  animation: sshc-float-notice-enter var(--transition-duration-move) var(--ease-move);
   transition: opacity var(--transition-duration-exit) var(--ease-exit), translate var(--transition-duration-exit) var(--ease-exit),
     scale var(--transition-duration-exit) var(--ease-exit), border-color var(--transition-duration-color) var(--ease-standard);
 }
-.sshc-offline-pill[data-placement="top"] {
-  --offline-pill-from: -10px;
+.sshc-float-notice[data-placement="top"] {
+  --float-notice-from: -10px;
 }
-[data-presence="exiting"] > .sshc-offline-pill {
+[data-presence="exiting"] > .sshc-float-notice {
   opacity: 0;
-  translate: 0 calc(var(--offline-pill-from) * 0.6);
+  translate: 0 calc(var(--float-notice-from) * 0.6);
   scale: 0.98;
 }
-@keyframes sshc-offline-pill-enter {
+@keyframes sshc-float-notice-enter {
   from {
     opacity: 0;
-    translate: 0 var(--offline-pill-from);
+    translate: 0 var(--float-notice-from);
     scale: 0.96;
   }
 }
@@ -1540,6 +1620,76 @@ select:not([multiple]):not([size]) {
 /* サイドバーのセッションの並べ方を切り替えたとき、新しい並びを短いフェードで出す（スマホの画面の切り替えと同じ）。 */
 .sshc-session-list-switched {
   animation: sshc-activity-item-fade var(--transition-duration-fade) var(--ease-enter);
+}
+/* 浮かべた知らせの中身が次の段へ替わったとき（転送を待つ → 開いた・転送できなかった）。枠はそのままにして、中身だけを
+   短いフェードで入れ替え（fade、0.15秒）、同じ知らせの続きだと分かるようにする。 */
+.sshc-notice-swap {
+  animation: sshc-notice-swap-enter var(--transition-duration-fade) var(--ease-enter);
+}
+@keyframes sshc-notice-swap-enter {
+  from {
+    opacity: 0;
+  }
+}
+/* 閉じる・戻るセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。閉じるときは、閉じる
+   操作を送る前に、行を畳みペインを薄くする（0.2秒。消えるほうは短く）。戻ったときは、行を広げペインを少し縮めた所から
+   浮かべる（0.32秒、止まり際をゆっくり）。どの行・どのペインが消えたか、どこへ戻ったかを目で追えるようにする。
+   行の高さは grid の行で畳む。畳む・広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が欠ける）。 */
+.sshc-session-row {
+  display: grid;
+  /* 列は行の幅に収める。収めないと、長い名前（フォルダの付いた名前）の行が名前の幅まで広がり、「…」で縮まない。 */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--transition-duration-exit) var(--ease-exit), opacity var(--transition-duration-exit) var(--ease-exit);
+}
+.sshc-session-row > * {
+  min-height: 0;
+}
+.sshc-session-row[data-session-motion] > * {
+  overflow: hidden;
+}
+.sshc-session-row[data-session-motion="closing"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.sshc-session-row[data-session-motion="restored"] {
+  animation: sshc-session-row-restore var(--transition-duration-move) var(--ease-move);
+}
+@keyframes sshc-session-row-restore {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+.sshc-session-pane {
+  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+}
+.sshc-session-pane[data-session-motion="closing"] {
+  opacity: 0;
+  scale: 0.97;
+}
+.sshc-session-pane[data-session-motion="restored"] {
+  animation: sshc-session-pane-restore var(--transition-duration-move) var(--ease-move);
+}
+@keyframes sshc-session-pane-restore {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+/* セッションの名前の前の、前面のプログラムの印（terminal/ProgramMark.tsx）。プログラムが替わったときだけ、新しい印を
+   小さい所から広げ（0.32秒、止まり際をゆっくり）、薄い所から出す（fade、0.15秒）。どの行で何が起動したかを目で拾える
+   ようにする。前の印は残さずに替える。名前の字は動かさない（読んでいる字の位置を変えない）。 */
+.sshc-program-mark[data-changed] {
+  animation:
+    sshc-program-mark-grow var(--transition-duration-move) var(--ease-move),
+    sshc-program-mark-fade var(--transition-duration-fade) var(--ease-enter);
+}
+@keyframes sshc-program-mark-grow {
+  from { scale: 0.55; }
+}
+@keyframes sshc-program-mark-fade {
+  from { opacity: 0; }
 }
 /* 短い待ちには文を出さない。待っていると気づくほどの長さになってから出す。 */
 .sshc-slow-status {

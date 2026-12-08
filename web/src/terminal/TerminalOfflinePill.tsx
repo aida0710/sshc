@@ -15,7 +15,7 @@ const pillButton = "h-[26px] shrink-0 rounded-full border border-line bg-well px
 
 // TerminalOfflinePill は、切れているターミナルに重ねる知らせである。理由と、次に試すまでの時間と、操作を1行で言う。
 // つながり直すと「接続しました」に変わり、少しして消える。placement は、ターミナルの上では下の端、チャットの上では
-// 上の端（チャットの入力欄と重ねない）。出入りの動きは index.css の .sshc-offline-pill が描く。
+// 上の端（チャットの入力欄と重ねない）。出入りの動きは index.css の .sshc-float-notice が描く。
 export function TerminalOfflinePill({ state, session, placement, recovery, onLinkNow, onLinkStop }: {
   state: OfflineCoverState;
   session: TerminalSession;
@@ -35,7 +35,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onLin
             role="status"
             data-offline-pill={state.cover?.kind ?? "restored"}
             data-placement={placement}
-            className={`sshc-offline-pill pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${state.cover === null ? "border-live/50 pr-3.5" : "border-notice-line pr-2"}`}
+            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${state.cover === null ? "border-live/50 pr-3.5" : "border-notice-line pr-2"}`}
           >
             {content}
           </div>

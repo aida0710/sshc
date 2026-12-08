@@ -9,6 +9,7 @@ import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalPreview } from "./TerminalPreview";
+import { LocalhostLinksField } from "./LocalhostLinksField";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
 import type { TypedNumber } from "./terminalSettingsDraft";
@@ -81,6 +82,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
     <>
       <TerminalSwitches {...groupProps} />
       <div className="border-t border-line pt-1.5"><TouchModeField presetId={presetId} /></div>
+      <div className="border-t border-line pt-1.5"><LocalhostLinksField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><TerminalLimitFields {...groupProps} limits="screen" /></div>
     </>
   );

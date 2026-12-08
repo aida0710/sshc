@@ -94,7 +94,7 @@ A dropped SSH session retries automatically with a growing delay. While it recon
 | Reconnect an exited SSH session | Reconnects in the same pane while retaining its scrollback |
 | Enter in a session that ended because of its connection | Reconnects. Other keys are dropped |
 | The send button on a phone | Reconnects and keeps what you typed in the text box |
-| Close an SSH or local shell explicitly | Stops it immediately and removes it from the list |
+| Close an SSH or local shell explicitly | Removes it from the list, and stops it once the time to undo the close has passed ([Closing a session](#closing-a-session)) |
 
 While there is no network, reconnecting waits without using up an attempt and tries as soon as the network is back.
 
@@ -118,6 +118,22 @@ To return to the same screen after a disconnect, select **Open in tmux** under *
 - The setting is not written to `~/.ssh/config`, so `ssh` and `scp` are not affected, and a `RemoteCommand` in the Host block takes precedence.
 - The status of programs inside tmux (OSC 7501) does not reach the sidebar, except that a Claude Code question visible on screen is shown ([Titles and notifications](/en/terminal/notifications#claude-codes-permission-prompts-and-questions)).
 - `sshc ssh` does not use tmux.
+
+## Closing a session
+
+Close a session from the × on its row in the sidebar, the **Close session** shortcut, or command search.
+
+| The session | On closing |
+| --- | --- |
+| Nothing runs in it | Closes without asking, and shows a notice with **Undo** (at the bottom of the screen on a PC, at the top on a phone) |
+| A program is working, waiting, or has just finished, or it has an unread notification | Asks first, naming the program and what it is doing |
+
+- Hold Shift while pressing × to close without asking.
+- **Undo** brings the same session back with the same scrollback. A session that was in a split goes back to its place.
+- The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo closing a session**. Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
+- The notice goes away after 8 seconds. Within the time, **Reopen closed session** in command search and its shortcut bring the session back too.
+- A session cannot come back while the session limit is reached.
+- **Close all** under **Open connections** and `sshc terminal close` stop sessions at once, without an undo.
 
 ## Reopen sessions after a stop
 
@@ -230,6 +246,7 @@ Besides the configurable font size, pinching two fingers on a terminal, or turni
 | Feature | Behaviour |
 | --- | --- |
 | WebGL rendering | Falls back to the DOM renderer automatically when unavailable or when a background image is active. An option disables WebGL permanently |
+| Program background | When a full-screen program such as Vim paints the screen, or a program sets the background colour (OSC 11), the padding and the header on a PC take that colour, with the header text changed so it stays readable. Off, Automatic or Always under Settings → Terminal → Display |
 | JetBrains Mono ligatures (`->`, `!=` and so on) | Only when turned on in the settings, with every character kept in its own cell position |
 | Background image library | Uncompressed, with search, selection, rename, delete, a 1–1024 MiB capacity (**Settings → General**), and atomic updates to preset and per-connection references |
 | Cursor | Static in Terminal and the SFTP text editor when the operating system requests reduced motion |
@@ -593,4 +610,4 @@ Manage Local forwarding, Remote forwarding and Dynamic SOCKS per SSH connection.
 
 See [Port forwarding](/en/terminal/port-forwarding) for setup details.
 
-Closing a connection initially focuses **Keep it open**. Press Tab to focus **Close**, then Enter to confirm.
+When closing a session asks first, **Keep it open** has the focus. Press Tab to focus **Close**, then Enter to confirm.

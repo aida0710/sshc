@@ -19,6 +19,7 @@ import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
+import type { ProgramBackgroundFill } from "../terminal/programBackground";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
@@ -82,7 +83,30 @@ export function TerminalLookFields({ draft, edit, problems }: TerminalGroupProps
           onChange={(next) => edit({ backgroundColor: next ?? "" })}
         />
       </FieldRow>
+      <ProgramBackgroundField draft={draft} edit={edit} problems={problems} />
     </>
+  );
+}
+
+const programBackgroundChoices: readonly { value: ProgramBackgroundFill; label: MessageKey }[] = [
+  { value: "off", label: "terminal.programBackground.off" },
+  { value: "auto", label: "terminal.programBackground.auto" },
+  { value: "always", label: "terminal.programBackground.always" },
+];
+
+// プログラムが塗った背景色を余白にも使うか（terminal/programBackground.ts）。ヘッダーを合わせるかは、使うときだけ選べる。
+function ProgramBackgroundField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <FieldRow label={t("terminal.programBackgroundLabel")} hint={t("terminal.programBackgroundHint")}
+      actions={draft.programBackground === "off" ? undefined : (
+        <CheckboxField label={t("terminal.programBackgroundHeaderLabel")} checked={draft.programBackgroundHeader}
+          onChange={(checked) => edit({ programBackgroundHeader: checked })} />
+      )}>
+      <ChoiceSelect value={draft.programBackground}
+        choices={programBackgroundChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))}
+        onChange={(next) => edit({ programBackground: next })} />
+    </FieldRow>
   );
 }
 
@@ -356,11 +380,56 @@ export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps)
   );
 }
 
-// 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
-export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
+// 閉じたセッションを戻せる時間の選択肢。値は秒で、"" は既定（sshc エンジンの既定の 30 秒）。
+const undoCloseChoices: readonly { value: string; label: MessageKey }[] = [
+  { value: "", label: "terminal.undoCloseDefault" },
+  { value: "0", label: "terminal.undoCloseOff" },
+  { value: "10", label: "terminal.undoClose10Seconds" },
+  { value: "60", label: "terminal.undoClose1Minute" },
+  { value: "120", label: "terminal.undoClose2Minutes" },
+  { value: "300", label: "terminal.undoClose5Minutes" },
+];
+
+// 閉じたセッションを戻せる時間は、sshc エンジンが読む（そのあいだ、閉じたセッションのプロセスを止めずに持つ）。
+export function UndoCloseTimeField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  // 選択肢に無い秒数（設定のファイルを手で書いたもの）も、その値のまま選んでいるように見せる。
+  const current = draft.undoCloseSeconds === undefined ? "" : String(draft.undoCloseSeconds);
+  const choices = undoCloseChoices.some((choice) => choice.value === current)
+    ? undoCloseChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))
+    : [...undoCloseChoices.map((choice) => ({ value: choice.value, label: t(choice.label) })), { value: current, label: t("terminal.undoCloseSeconds", { seconds: current }) }];
+  return (
+    <FieldRow label={t("terminal.undoCloseLabel")} hint={t("terminal.undoCloseHint")}>
+      <ChoiceSelect value={current} choices={choices}
+        onChange={(next) => edit({ undoCloseSeconds: next === "" ? undefined : Number(next) })} />
+    </FieldRow>
+  );
+}
+
+// sessionTitleChoices は、セッションの名前の付け方である。保存するのは2つのスイッチ（前面のプログラムを読むか、
+// シェルの名前より作った名前を先に出すか）で、読まないときは先に出すかを問わないので、3つから選ぶ形にする。
+const sessionTitleChoices = [
+  { value: "program", label: "terminal.sessionTitleProgram", settings: { runningCommandTitle: true, preferGeneratedTitle: true } },
+  { value: "shellWithCommand", label: "terminal.sessionTitleShellWithCommand", settings: { runningCommandTitle: true, preferGeneratedTitle: false } },
+  { value: "shell", label: "terminal.sessionTitleShell", settings: { runningCommandTitle: false, preferGeneratedTitle: true } },
+] as const satisfies readonly { value: string; label: MessageKey; settings: Pick<TerminalDraft, "runningCommandTitle" | "preferGeneratedTitle"> }[];
+
+function sessionTitleChoiceOf(draft: Pick<TerminalDraft, "runningCommandTitle" | "preferGeneratedTitle">): string {
+  if (!draft.runningCommandTitle) return "shell";
+  return draft.preferGeneratedTitle ? "program" : "shellWithCommand";
+}
+
+// セッションの名前の付け方は、sshc エンジンが読む。
+export function SessionTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
-    <CheckboxField label={t("terminal.runningCommandTitleLabel")} hint={t("terminal.runningCommandTitleHint")}
-      checked={draft.runningCommandTitle} onChange={(checked) => edit({ runningCommandTitle: checked })} />
+    <FieldRow label={t("terminal.sessionTitleLabel")} hint={t("terminal.sessionTitleHint")}>
+      <ChoiceSelect value={sessionTitleChoiceOf(draft)}
+        choices={sessionTitleChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))}
+        onChange={(next) => {
+          const chosen = sessionTitleChoices.find((choice) => choice.value === next);
+          if (chosen !== undefined) edit(chosen.settings);
+        }} />
+    </FieldRow>
   );
 }

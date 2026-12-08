@@ -64,6 +64,8 @@ type Session struct {
 	forwarded forwards
 	// claudeCode は、対話のシェルが前面で動かしている、接続先の Claude Code を探す。
 	claudeCode *claudecode.RemoteFinder
+	// foreground は、接続先の前面のプログラムを最後に読んだ値である。remote_foreground.go。
+	foreground remoteForeground
 	// sftp は、接続先のファイルを読む SFTP のチャンネルである。sftpMutex は、それを開くあいだも持つので、接続先との
 	// 往復のあいだ mutex を持たないように分ける。
 	sftpMutex sync.Mutex

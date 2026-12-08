@@ -120,6 +120,9 @@ var servedStringEnums = map[string]func(string) bool{
 	"InterfaceSettings.touchMode": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Interface = &application.InterfaceSettings{TouchMode: value}
 	}),
+	"InterfaceSettings.localhostLinkForwarding": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Interface = &application.InterfaceSettings{LocalhostLinkForwarding: value}
+	}),
 	"NotificationSound.sound": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Interface = &application.InterfaceSettings{NotificationSound: &application.NotificationSound{Sound: value}}
 	}),
@@ -137,6 +140,9 @@ var servedStringEnums = map[string]func(string) bool{
 	}),
 	"EmbeddedTerminal.conversationSpacing": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{ConversationSpacing: value}
+	}),
+	"EmbeddedTerminal.programBackground": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{ProgramBackground: value}
 	}),
 	"KeyBarKey.key": func(value string) bool {
 		metadata := application.NewMetadata()

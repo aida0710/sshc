@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
@@ -7,9 +7,11 @@ import { useSessionDestination } from "./sessionDestination";
 import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForConnection } from "./sessionStatus";
 import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
+import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
+import { readableInkOn } from "../theme/accentColor";
 
 // detailSize は、見出しの名前の後ろに並べる行き先とバッジの大きさである。残りの幅に全文が入らなければ「…」で縮むが、
 // 112px（basis-28）より狭くはしない。112px（それより短いものは全文の幅）も残らなければ、次の行へ折り返して隠れる。
@@ -24,7 +26,7 @@ const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
 // 上のバーになる（ナビゲーションを開くボタン、名前と行き先、右側の操作）。右側の操作は children で受け取る。
-export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, onOpenOverview, headerDrag, children }: {
+export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, onOpenOverview, headerDrag, programBackground, children }: {
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
@@ -37,19 +39,28 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // headerDrag は、見出しの名前の部分をつかんで、セッションをほかのペインやサイドバーのワークスペースへ動かす操作である。
   // 右のボタンからは動かせない。
   headerDrag: HeaderDragHandlers | undefined;
+  // programBackground は、PC のヘッダーの地にするプログラムの背景色（#rrggbb）である。字はその上で読める色にする
+  // （index.css の .sshc-terminal-header）。null なら配色の地の色。
+  programBackground: string | null;
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const displayTitle = terminalDisplayTitle(session);
   const destination = useSessionDestination(session);
   const connectionStatus = sessionStateText(t, session);
+  const displayTitle = terminalDisplayTitle(session);
   // 見出しが状態を言葉で出すのは、接続中のあいだだけである。接続済みは点が言い、再接続中・終了・ブラウザの
   // リンクが落ちているときは見出しの下の行が1度だけ言う。言葉は、どの場合もスクリーンリーダー向けに残す。
   const saysState = session.state === "connecting" && link.phase === "live";
   // スマホには言葉を置く幅が無いが、読み上げには残す。
   const stateText = <span role="status" className={!saysState || mobile ? "sr-only" : `shrink-0 text-xs ${sessionStatusTone(session)}`}>{connectionStatus}</span>;
   return (
-    <div className={`relative flex shrink-0 items-center ${mobile ? "h-[54px] gap-1.5 pl-0.5 pr-1.5" : "h-10 gap-[9px] bg-term-bg pl-3.5 pr-2.5"}`}>
+    <div
+      className={`relative flex shrink-0 items-center ${mobile ? "h-[54px] gap-1.5 pl-0.5 pr-1.5" : "sshc-terminal-header h-10 gap-[9px] pl-3.5 pr-2.5"}`}
+      {...(programBackground === null ? {} : {
+        "data-program-background": "",
+        style: { "--program-background": programBackground, "--program-ink": readableInkOn(programBackground) } as CSSProperties,
+      })}
+    >
       {mobile && onOpenNavigation !== undefined ? (
         <IconButton label={t("shell.navigationToggle")} size="bar" onClick={onOpenNavigation}>
           {/* ほかの画面の見出しのメニューのボタンと同じアイコンにする。‹ は「戻る」と読まれた。 */}
@@ -70,7 +81,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             />
           )}
           {/* 名前は最後に縮める。行き先とバッジは、名前が幅を取った残りにだけ並べる。 */}
-          <p title={displayTitle} className={`min-w-0 truncate font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`}>{displayTitle}</p>
+          <p className="min-w-0"><SessionTitle session={session} textClassName={`font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`} /></p>
           {mobile ? stateText : (
             // 行き先とバッジは1行に入る分だけ出し、入りきらないものは次の行へ折り返して、この行の高さの外で隠す。
             // 行の先頭のものは折り返せないので、幅の無い ::before を先頭に置き、行き先もバッジと同じく隠れるようにする。

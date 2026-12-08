@@ -10,7 +10,7 @@ const session: TerminalSession = {
 function renderHeader({ mobile, onOpenOverview }: { mobile: boolean; onOpenOverview: (() => void) | undefined }) {
   return render(
     <TerminalHeader session={session} link={{ phase: "live" }} mobile={mobile} vpnProfile="" onOpenNavigation={undefined}
-      onOpenOverview={onOpenOverview} headerDrag={undefined}>
+      onOpenOverview={onOpenOverview} headerDrag={undefined} programBackground={null}>
       {null}
     </TerminalHeader>,
   );
