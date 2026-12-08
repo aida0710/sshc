@@ -34,7 +34,7 @@ export function SFTPTextEditor({ editor, busy = false }: {
             {/* 保存を待っている間は、隣の［保存］が「保存中…」と言うので、ここには何も出さない。 */}
             <span role="status" className="shrink-0 text-xs text-ink-muted">{editor.saving ? "" : dirty ? t("sftp.unsaved") : editor.saved ? t("sftp.editorSaved") : ""}</span>
             <Button busy={editor.saving} busyLabel={t("busy.saving")} disabled={writeDisabled} className="shrink-0" onClick={() => void editor.save()}>{t("sftp.save")}</Button>
-            <button data-press-shrink="" type="button" className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted transition-colors duration-150 hover:bg-hover hover:text-ink" onClick={editor.dismiss}>{t("sftp.close")}</button>
+            <button data-press-shrink="" type="button" className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-hover hover:text-ink" onClick={editor.dismiss}>{t("sftp.close")}</button>
           </div>
           {problem === null ? null : (
             <div className="border-b border-line px-3 py-2">

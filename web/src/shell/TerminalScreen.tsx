@@ -24,6 +24,10 @@ import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useKeepScreenAwake } from "../terminal/keepScreenAwake";
 import { useScreenWakeLock } from "../terminal/useScreenWakeLock";
 import { useChangeCount } from "../ui/useChangeCount";
+import type { ActivitySession } from "../terminal/sessionActivity";
+import { ScreenPreviewStoreContext } from "../terminal/screenPreviewStoreContext";
+import { SessionOverview } from "../terminal/SessionOverview";
+import { useTerminalScreenOverview } from "../terminal/useTerminalScreenOverview";
 
 const TerminalView = lazy(() =>
   import("../terminal/TerminalView").then(({ TerminalView }) => ({ default: TerminalView })),
@@ -57,7 +61,13 @@ export function TerminalScreen({
   onOpenNavigation,
   onOpenVault,
   onOpenThisMachineUpdate,
+  overviewEntries,
+  onShowSession,
 }: {
+  // overviewEntries は、スマホのセッションの全体表示に並べるセッション（今のエンジンの、サイドバーに出ているもの）。
+  overviewEntries: readonly ActivitySession[];
+  // onShowSession は、全体表示で選んだセッションをターミナルに出す。
+  onShowSession: (sessionId: string) => void;
   // onOpenVault は、選んでいる sshc エンジンの Vault の画面を開く（Vault が無いときに作る）。
   onOpenVault: () => void;
   // onOpenThisMachineUpdate は、このマシンに戻して、このマシンの sshc の更新の画面を開く。
@@ -201,6 +211,7 @@ export function TerminalScreen({
           onOpenRemotePath={onOpenRemotePath}
           onOpenSnippet={onOpenSnippet}
           onOpenNavigation={onOpenNavigation}
+          {...(onScreen && activeSessionId === session.id ? { onOpenSessionOverview: overview.open, sessionOverviewOrigin: overview.origin } : {})}
         />
         </Suspense>
       </div>
@@ -222,7 +233,8 @@ export function TerminalScreen({
     if (keptRunTarget !== null && keptRunTarget !== runTarget && !runTargets.engines.includes(keptRunTarget)) kept.delete(keptRunTarget);
   }
   const retainedTerminals = settings.retainedTerminals ?? defaultRetainedTerminals;
-  return <div className="relative h-full">
+  const overview = useTerminalScreenOverview({ runTarget, visible, session, listed: [...kept.values()], entries: overviewEntries, onShowSession });
+  return <ScreenPreviewStoreContext.Provider value={overview.previews}><div ref={overview.frame} className="relative h-full">
     {/* One list, keyed by run target: a run target's terminals keep their place in the tree when it goes behind
         another and when it comes back, so React does not mount them again. */}
     {[...kept.values()].map((shown) => shown.runTarget === runTarget ? (
@@ -263,5 +275,6 @@ export function TerminalScreen({
       onOpenVault={onOpenVault}
       onOpenEngineInfo={() => runTargets.engineInfo.ask(runTarget)}
       onOpenThisMachineUpdate={onOpenThisMachineUpdate} />}
-  </div>;
+    <SessionOverview controls={overview.controls} entries={overviewEntries} previews={overview.previews} />
+  </div></ScreenPreviewStoreContext.Provider>;
 }

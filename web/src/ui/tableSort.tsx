@@ -44,7 +44,7 @@ export function SortButton<Key extends string>({ column, activeColumn, direction
     <button
       type="button"
       onClick={() => onSort(column)}
-      className={`inline-flex items-center gap-1 text-inherit transition-colors duration-150 hover:text-ink ${className}`}
+      className={`inline-flex items-center gap-1 text-inherit transition-colors hover:text-ink ${className}`}
     >
       <span>{children}</span>
       <Icon

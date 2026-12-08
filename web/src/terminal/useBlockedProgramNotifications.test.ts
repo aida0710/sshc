@@ -16,10 +16,10 @@ const working: TerminalSession = {
   id: "one", kind: "ssh", workspaceId: "default", alias: "orchid", title: "Claude Code",
   startedAt: "2026-11-04T01:00:00Z", state: "connected", problem: "",
   presentation: { displayTitle: "Claude Code", titleSource: "terminal", titlePinned: false },
-  programStatus: { state: "working", version: 1 },
+  programStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" },
 };
 const waiting: TerminalSession = {
-  ...working, programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2 },
+  ...working, programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2, changedAt: "2026-12-08T09:00:00Z" },
 };
 
 function renderWith(initial: TerminalSession, enabled = true, onOpenSession: (id: string) => void = vi.fn()) {
@@ -72,7 +72,7 @@ describe("useBlockedProgramNotifications", () => {
     it("says nothing new while the program goes on waiting", () => {
       const { rerender } = renderWith(working);
       rerender({ session: waiting, on: true });
-      rerender({ session: { ...waiting, programStatus: { state: "blocked", message: "other words", version: 3 } }, on: true });
+      rerender({ session: { ...waiting, programStatus: { state: "blocked", message: "other words", version: 3, changedAt: "2026-12-08T09:00:00Z" } }, on: true });
 
       expect(bridge.showBlockedProgramNotification).toHaveBeenCalledOnce();
     });

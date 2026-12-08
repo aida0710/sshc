@@ -1,6 +1,7 @@
 import { Terminal } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
-import { drawEdgeRow, paletteColour } from "./edgeRow";
+import { paletteColour } from "./cellColours";
+import { drawEdgeRow } from "./edgeRow";
 
 const theme = { foreground: "#dddddd", background: "#000000", red: "#ff0000", brightBlue: "#8888ff" };
 

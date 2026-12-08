@@ -627,7 +627,7 @@ func (s *Session) pump(now func() time.Time) {
 				s.acceptCommandFinished(generation, exitCode, at)
 				commandTimes = append(commandTimes, commandTime{kind: 'D', at: at})
 			},
-			ProgramStatus: func(report programStatusReport) { s.acceptProgramStatus(generation, report) },
+			ProgramStatus: func(report programStatusReport) { s.acceptProgramStatus(generation, report, now()) },
 			Reset:         func() { s.acceptTerminalReset(generation) },
 		})
 		visibilityRequests := newVisibilityRequestObserver(func(request visibilityRequest) { s.acceptVisibilityRequest(generation, request) })

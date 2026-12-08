@@ -48,6 +48,7 @@ function renderTree(options: {
   terminalSessions?: Partial<TerminalSessionsState>;
   aliases?: string[];
   unread?: ReadonlySet<string>;
+  extra?: Partial<Parameters<typeof WorkspaceTree>[0]>;
 } = {}) {
   const props = {
     workspaces: workspacesState(options.workspaces),
@@ -60,9 +61,12 @@ function renderTree(options: {
     onConnect: vi.fn(),
     aliases: options.aliases ?? [],
     ...(options.unread === undefined ? {} : { unreadBySession: options.unread }),
+    ...options.extra,
   };
-  render(<WorkspaceTree {...props} />);
-  return props;
+  const view = render(<WorkspaceTree {...props} />);
+  // rerenderWith は、同じ木を、props の一部を替えて描き直す。
+  const rerenderWith = (changed: Partial<Parameters<typeof WorkspaceTree>[0]>) => view.rerender(<WorkspaceTree {...props} {...changed} />);
+  return { ...props, rerenderWith };
 }
 
 // jsdom has no DataTransfer; this one carries what a drag sets between events.
@@ -157,9 +161,116 @@ describe("WorkspaceTree", () => {
     expect(screen.getByText("three")).toBeInTheDocument();
   });
 
+  describe("セッションの履歴で着いたセッションの行", () => {
+    // jsdom は並べないのでスクロールもしない。送った行だけを残す。
+    function watchScrolls() {
+      const scrolled: { row: string | null; options: ScrollIntoViewOptions | undefined }[] = [];
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value(this: Element, options?: ScrollIntoViewOptions) {
+          scrolled.push({ row: this.getAttribute("data-session-row"), options });
+        },
+      });
+      return scrolled;
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("着いたセッションの行を、一覧の見える位置へなめらかに送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(scrolled).toEqual([{ row: "three", options: { block: "nearest", inline: "nearest", behavior: "smooth" } }]);
+    });
+
+    it("たたんだワークスペースの中のセッションなら、ワークスペースを開いてから送る", () => {
+      const scrolled = watchScrolls();
+      fakeSettingsServer({ state: { facts: {}, interface: { collapsedTerminalWorkspaces: '["w1"]' } } });
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+      expect(screen.queryByText("three")).not.toBeInTheDocument();
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+
+      expect(screen.getByText("three")).toBeInTheDocument();
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three"]);
+    });
+
+    it("動きを減らす設定では、なめらかに送らずにすぐ移す", () => {
+      const scrolled = watchScrolls();
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      try {
+        const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+        tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      } finally {
+        window.matchMedia = original;
+      }
+
+      expect(scrolled[0]?.options?.behavior).toBe("auto");
+    });
+
+    it("同じ頼みは一度だけ送り、同じセッションでも新しい頼みならもう一度送る", () => {
+      const scrolled = watchScrolls();
+      const tree = renderTree({ sessions: [session("one", "default"), session("three", "w1")] });
+
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 } });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 1 }, selected: "three" });
+      tree.rerenderWith({ revealSession: { sessionId: "three", serial: 2 }, selected: "three" });
+
+      expect(scrolled.map((entry) => entry.row)).toEqual(["three", "three"]);
+    });
+  });
+
   it("says nothing about unread notifications when there are none", () => {
     renderTree({ unread: new Set() });
     expect(screen.queryByRole("button", { name: /^Unread/ })).not.toBeInTheDocument();
+  });
+
+  it("状態ごとの並びに切り替えると、待っているセッションを先に並べ、選んだ並べ方を覚える", async () => {
+    fakeSettingsServer();
+    const user = userEvent.setup();
+    renderTree({
+      sessions: [
+        session("main-shell", "default"),
+        session("dev-shell", "w1", { programStatus: { state: "blocked", kind: "permission", message: "Run npm test?", version: 2, changedAt: "2026-10-22T00:01:00Z" } }),
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Group by status" }));
+
+    expect(screen.getByRole("button", { name: "Group by status" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Waiting", "Other"]);
+    expect(within(screen.getByRole("list", { name: "Waiting" })).getByRole("button", { name: "dev-shell" })).toHaveAccessibleDescription(/sshc dev.*Run npm test\?/);
+    expect(currentSettings()?.state.interface?.sessionListGrouping).toBe("status");
+  });
+
+  it("状態ごとの並びで、ほかのリモートセッションのセッションを押すと、そのリモートセッションで開く", async () => {
+    fakeSettingsServer({ state: { facts: {}, interface: { sessionListGrouping: "status" } } });
+    const user = userEvent.setup();
+    const onShowSessionOnRunTarget = vi.fn();
+    const sessions = [session("main-shell", "default")];
+    const props = renderTree({
+      sessions,
+      extra: {
+        onShowSessionOnRunTarget,
+        activitySources: [
+          { runTarget: null, sessions, workspaces, unread: new Set(), seenProgramStatus: new Map() },
+          { runTarget: "pelican", sessions: [session("mirage", "default")], workspaces, unread: new Set(), seenProgramStatus: new Map() },
+        ],
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "mirage" }));
+    expect(onShowSessionOnRunTarget).toHaveBeenCalledWith({ runTarget: "pelican", sessionId: "mirage" });
+
+    await user.click(screen.getByRole("button", { name: "main-shell" }));
+    expect(props.onSelect).toHaveBeenCalledWith("main-shell");
+    expect(screen.getByRole("button", { name: "mirage" })).toHaveAccessibleDescription(/pelican/);
   });
 
   it("shows hidden workspaces from the heading menu and remembers it", async () => {

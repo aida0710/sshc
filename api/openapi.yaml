@@ -1563,6 +1563,46 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: remoteEngineTerminalSessionProgramStatuses
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalProgramStatusRecordList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/terminal/sessions/{id}/conversation:
     get:
       operationId: remoteEngineTerminalSessionConversation
@@ -2119,6 +2159,27 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalDirectory" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: terminalSessionProgramStatuses
+      description: >-
+        Every OSC 7501 record the session holds, in the order of their ids. The session list carries only the
+        record that most needs the user; this one also has the records of the program's children (ids with a slash).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalProgramStatusRecordList" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -5733,7 +5794,7 @@ components:
     TerminalProgramStatus:
       type: object
       additionalProperties: false
-      required: [state, version]
+      required: [state, version, changedAt]
       properties:
         state: { type: string, enum: [idle, working, blocked, done, error] }
         # blocked のときだけ。何を待っているか。
@@ -5745,6 +5806,26 @@ components:
         message: { type: string }
         # この記録を設定した報告の番号。セッションの中で増える一方なので、画面はまだ見せていない記録を見分けられる。
         version: { type: integer, minimum: 1 }
+        # 記録が今の state になった時刻。同じ state のまま文や進み具合だけが変わっても動かない。画面は、状態が変わってからの経過時間を出す。
+        changedAt: { type: string, format: date-time }
+    TerminalProgramStatusRecordList:
+      type: object
+      additionalProperties: false
+      required: [records]
+      properties:
+        records:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/TerminalProgramStatusRecord" }
+    # OSC 7501 の記録1つと、それを見分ける id。id にスラッシュのある記録は、プログラムの中の子（サブエージェントなど）
+    # である。status.app は、記録が名前を持たなければ、名前を持ついちばん近い親の名前である。
+    TerminalProgramStatusRecord:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { type: string, maxLength: 128 }
+        status: { $ref: "#/components/schemas/TerminalProgramStatus" }
     TerminalPresentation:
       type: object
       additionalProperties: false
@@ -7402,7 +7483,7 @@ components:
         bindings:
           type: object
           additionalProperties: false
-          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, nextSession, previousSession, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
+          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, nextSession, previousSession, navigateBack, navigateForward, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
           properties:
             palette: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             terminalSearch: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7418,6 +7499,8 @@ components:
             closeSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            navigateBack: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            navigateForward: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             splitRight: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7901,6 +7984,8 @@ components:
         sftpQueueView: { type: string, maxLength: 65536 }
         collapsedTerminalWorkspaces: { type: string, maxLength: 65536 }
         showHiddenTerminalWorkspaces: { type: string, maxLength: 65536 }
+        # サイドバーのセッションの並べ方。status は状態ごと、空はワークスペースごと。
+        sessionListGrouping: { type: string, maxLength: 65536 }
     # 1台のマシンの今の状態。同期するが、そのマシンのエンジンだけが書く。
     MachineState:
       type: object

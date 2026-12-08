@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -49,6 +50,9 @@ type ProgramStatus struct {
 	// Version は、記録を入れた報告の更新番号である。セッションの中では増えるだけなので、ブラウザは、まだ
 	// 出していない記録を見分けられる。
 	Version uint64
+	// ChangedAt は、記録が今の State になった時刻である。同じ State のまま文や進み具合だけが変わる報告では
+	// 動かさない。画面は、状態が変わってからの経過時間を出す。
+	ChangedAt time.Time
 }
 
 // 上限は仕様のものである。1つでも超えた報告は、丸ごと捨てる。

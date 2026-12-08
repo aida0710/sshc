@@ -30,6 +30,7 @@ export function TravellingEdgeLight({ radius }: { radius: number }) {
     const animations = sprites.flatMap((sprite, index) => {
       // 始まりの時刻に、光の後ろの端が縁の始まり（上の辺の左端）に来る。jsdom は animate を持たない。
       const lapsAhead = longestLight / 200 + sprite.distance / perimeter;
+      // motion-exempt: 回り続ける光の周期（lapMilliseconds）。繰り返す印の周期は、印の形と一緒に決めるので段階に入れない。
       const animation = target.children.item(index)?.animate?.(keyframes, { duration: lapMilliseconds, iterations: Infinity, iterationStart: lapsAhead - Math.floor(lapsAhead) });
       if (animation === undefined) return [];
       if (reducedMotion) animation.pause();

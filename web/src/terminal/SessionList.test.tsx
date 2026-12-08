@@ -91,8 +91,8 @@ describe("SessionList", () => {
     const progress = { state: "normal" as const, percent: 40 };
     renderList({
       sessions: [
-        { ...live, programProgress: progress, programStatus: { state: "blocked", kind: "permission", version: 2 } },
-        { ...shell, programProgress: progress, programStatus: { state: "working", version: 1 } },
+        { ...live, programProgress: progress, programStatus: { state: "blocked", kind: "permission", version: 2, changedAt: "2026-12-08T09:00:00Z" } },
+        { ...shell, programProgress: progress, programStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } },
       ],
     });
 
@@ -163,9 +163,9 @@ describe("SessionList", () => {
   it("puts what the program says it is doing in place of the dot and the destination, until a seen result", () => {
     const { rerender, ...props } = renderList({
       sessions: [
-        { ...live, programStatus: { state: "blocked", kind: "permission", message: "Run rm -rf build?", version: 2 } },
-        { ...shell, programStatus: { state: "done", message: "Docs built", version: 4 } },
-        { ...dead, programStatus: { state: "working", version: 1 } },
+        { ...live, programStatus: { state: "blocked", kind: "permission", message: "Run rm -rf build?", version: 2, changedAt: "2026-12-08T09:00:00Z" } },
+        { ...shell, programStatus: { state: "done", message: "Docs built", version: 4, changedAt: "2026-12-08T09:00:00Z" } },
+        { ...dead, programStatus: { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } },
       ],
     });
     expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("Needs permission · Run rm -rf build?");

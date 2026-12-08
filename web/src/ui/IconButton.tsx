@@ -73,7 +73,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       data-press-shrink=""
       {...(dense ? { "data-touch-dense": "" } : {})}
       {...(touchCompact ? { "data-touch-compact": "" } : {})}
-      className={`flex shrink-0 items-center justify-center rounded-md transition-colors duration-150 ${sizes[size]} ${tones[tone]} ${grounds[ground]} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-md transition-colors ${sizes[size]} ${tones[tone]} ${grounds[ground]} ${className}`}
       {...rest}
     >
       {children}

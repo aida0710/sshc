@@ -31,7 +31,7 @@ export function InspectorToggle({
       aria-expanded={open}
       aria-controls={inspectorId}
       onClick={onToggle}
-      className={`relative flex items-center gap-1.5 rounded-md border border-control-line px-2 py-1 text-ink transition-colors duration-150 hover:border-accent/50 ${
+      className={`relative flex items-center gap-1.5 rounded-md border border-control-line px-2 py-1 text-ink transition-colors hover:border-accent/50 ${
         open ? "bg-select-fill" : "bg-card hover:bg-hover"
       }`}
     >

@@ -23,6 +23,7 @@ import { isImeComposing } from "../ui/imeComposition";
 import { IconButton } from "../ui/IconButton";
 import { usePendingResult } from "../ui/usePendingResult";
 import { maxSessionTitleLength, withinSessionTitleLength } from "./sessionTitleLength";
+import { hoverCardQuietProps, useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
 
 type SessionListProps = {
   sessions: TerminalSession[];
@@ -105,6 +106,10 @@ export function SessionList({
   const [dropBefore, setDropBefore] = useState<string | null>(null);
   const shiftPressed = useShiftKeyHeld();
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const hoverCardRow = useSessionHoverCardRows();
+  // 行に載せたときのカードが全文を出す画面では、行の文に title を付けない。ブラウザのツールチップとカードが
+  // 同じことを2か所に出すためである。
+  const tooltips = !useSessionHoverCardEnabled();
 
 
   useEffect(() => {
@@ -207,7 +212,7 @@ export function SessionList({
             const details = (
               <>
                 {unread && session.lastNotification !== undefined ? (
-                  <span title={notificationText(t, session.lastNotification)} className="block truncate text-xs leading-4 text-notice-ink">
+                  <span title={tooltips ? notificationText(t, session.lastNotification) : undefined} className="block truncate text-xs leading-4 text-notice-ink">
                     {notificationText(t, session.lastNotification)}
                   </span>
                 ) : null}
@@ -225,6 +230,7 @@ export function SessionList({
             return (
               <li
                 key={session.id}
+                data-session-row={session.id}
                 draggable={rowsDraggable}
                 onDragStart={(event: DragEvent) => {
                   event.dataTransfer.setData(sessionDragMimeType, session.id);
@@ -249,6 +255,7 @@ export function SessionList({
                   <span aria-hidden="true" className="absolute inset-x-2 -top-px block h-0.5 rounded-full bg-accent" />
                 ) : null}
                 <div
+                  {...(renaming === session.id || heldSessionId !== null ? {} : hoverCardRow(session.id))}
                   className={`group/row relative flex items-start gap-2.5 rounded-md pl-3 pr-2 transition-colors md:min-h-[30px] md:py-[3px] ${
                     shiftPressed
                       ? "bg-danger/10 hover:bg-danger/10"
@@ -308,7 +315,7 @@ export function SessionList({
                       <span className="min-w-0 grow">
                         {/* The name gets the whole first line; the destination (or the state) is the second. */}
                         <span className="flex min-w-0 items-center gap-1.5 text-ui leading-[18px]">
-                          <span title={displayTitle} className={`min-w-0 truncate ${isSelected ? "font-medium text-ink" : "text-ink"}`}>{displayTitle}</span>
+                          <span title={tooltips ? displayTitle : undefined} className={`min-w-0 truncate ${isSelected ? "font-medium text-ink" : "text-ink"}`}>{displayTitle}</span>
                           {splitGroup === undefined ? null : (
                             // Where this session sits in its split, drawn small; the name is for screen readers.
                             <span data-split-group-badge={splitGroup.number} title={t("splitView.groupName", { number: splitGroup.number })}
@@ -317,7 +324,7 @@ export function SessionList({
                             </span>
                           )}
                         </span>
-                        <SessionDestinationLine session={session} programStatus={programStatus} />
+                        <SessionDestinationLine session={session} programStatus={programStatus} tooltip={tooltips} />
                         {details}
                         {statusDescription}
                       </span>
@@ -327,7 +334,7 @@ export function SessionList({
                       keyboard-reached) row, over the end of the name line. The phone layout keeps them in the row,
                       always shown. */}
                   {/* While the name is edited its field has the row: the actions would squeeze it on a phone and lie over it on a PC. */}
-                  {renaming === session.id ? null : <div className={`flex shrink-0 items-center gap-0.5 desktop-layout:absolute desktop-layout:right-1.5 desktop-layout:top-[2px] desktop-layout:rounded-md ${
+                  {renaming === session.id ? null : <div {...hoverCardQuietProps} className={`flex shrink-0 items-center gap-0.5 desktop-layout:absolute desktop-layout:right-1.5 desktop-layout:top-[2px] desktop-layout:rounded-md ${
                     isSelected ? "desktop-layout:bg-select-fill" : "desktop-layout:bg-hover"
                   } ${menuFor === session.id ? "" : revealOnHoverAtPcSize}`}>
                     <IconButton label={t("terminal.rowMenu", { title: session.title })} size="row" dense className="relative focus:bg-select-fill"

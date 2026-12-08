@@ -17,9 +17,9 @@ const waiting: TerminalSession = {
   id: "one", kind: "ssh", workspaceId: "default", alias: "orchid", title: "Claude Code",
   startedAt: "2026-11-04T01:00:00Z", state: "connected", problem: "",
   presentation: { displayTitle: "Claude Code", titleSource: "terminal", titlePinned: false },
-  programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2 },
+  programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2, changedAt: "2026-12-08T09:00:00Z" },
 };
-const working: TerminalSession = { ...waiting, programStatus: { state: "working", version: 3 } };
+const working: TerminalSession = { ...waiting, programStatus: { state: "working", version: 3, changedAt: "2026-12-08T09:00:00Z" } };
 const nothingSeen: SeenProgramStatus = new Map();
 
 function setPageHidden(hidden: boolean) {

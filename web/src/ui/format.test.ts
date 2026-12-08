@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translatorFor } from "../testing/translator";
-import { formatBytes, formatDateTime, formatDuration, formatOptionalDateTime, formatTimeOfDay } from "./format";
+import type { Translate } from "../i18n/context";
+import { formatBytes, formatDateTime, formatDuration, formatElapsed, formatOptionalDateTime, formatTimeOfDay } from "./format";
 
 describe("formatBytes", () => {
   it.each([
@@ -97,5 +98,19 @@ describe("formatOptionalDateTime", () => {
 
   it("formats a recorded moment like formatDateTime", () => {
     expect(formatOptionalDateTime("2026-09-18T04:05:00Z", "en-US")).toBe(formatDateTime("2026-09-18T04:05:00Z", "en-US"));
+  });
+});
+
+describe("formatElapsed", () => {
+  const t = ((key: string, values: Record<string, unknown> = {}) => `${key}:${Object.values(values).join(",")}`) as Translate;
+
+  it("says the time in its largest whole unit", () => {
+    expect(formatElapsed(12 * 24 * 60 * 60 + 3600, t)).toBe("duration.days:12");
+    expect(formatElapsed(5 * 60 * 60 + 59 * 60, t)).toBe("duration.hours:5");
+    expect(formatElapsed(30 * 60 + 10, t)).toBe("duration.minutes:30");
+  });
+
+  it("says a time under a minute as one minute", () => {
+    expect(formatElapsed(20, t)).toBe("duration.minutes:1");
   });
 });

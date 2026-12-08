@@ -113,6 +113,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.DELETE("/api/v1/terminal/sessions/:id/forwards/:forwardId", handlers.StopForward)
 	engine.GET("/api/v1/terminal/sessions/:id/control", handlers.Control)
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
+	engine.GET("/api/v1/terminal/sessions/:id/program-statuses", handlers.ProgramStatuses)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation", handlers.Conversation)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
@@ -686,9 +687,10 @@ func (h TerminalHandlers) Close(c *echo.Context) error {
 // describeProgramStatus leaves out what the program did not say.
 func describeProgramStatus(status terminal.ProgramStatus) *api.TerminalProgramStatus {
 	described := &api.TerminalProgramStatus{
-		State:    api.TerminalProgramStatusState(status.State),
-		Progress: status.Progress,
-		Version:  int(status.Version),
+		State:     api.TerminalProgramStatusState(status.State),
+		Progress:  status.Progress,
+		Version:   int(status.Version),
+		ChangedAt: status.ChangedAt.UTC(),
 	}
 	if status.Kind != "" {
 		kind := api.TerminalProgramStatusKind(status.Kind)

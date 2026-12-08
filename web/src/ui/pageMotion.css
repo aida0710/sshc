@@ -15,13 +15,13 @@
 /* ブラウザは、絵の全体を前の位置から後の位置へ動かす動きも付け、指定しなければ0.25秒かける。位置は同じなので
    見た目は変わらないが、その動きが終わるまで画面は押下を受けない。 */
 :root[data-page-changing]::view-transition-group(root) {
-  animation-duration: 150ms;
+  animation-duration: var(--transition-duration-fade);
 }
 :root[data-page-changing]::view-transition-old(root) {
-  animation: 150ms linear both sshc-page-fade-out;
+  animation: var(--transition-duration-fade) linear both sshc-page-fade-out;
 }
 :root[data-page-changing]::view-transition-new(root) {
-  animation: 150ms linear both sshc-page-fade-in;
+  animation: var(--transition-duration-fade) linear both sshc-page-fade-in;
 }
 
 @keyframes sshc-page-fade-out {

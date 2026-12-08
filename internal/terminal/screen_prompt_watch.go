@@ -165,7 +165,7 @@ func (s *Session) keepScreenPromptRecordLocked(kind ProgramStatusKind) {
 	s.programStatus.apply(programStatusReport{
 		id:     screenPromptRecordID,
 		status: ProgramStatus{State: ProgramStatusBlocked, Kind: kind},
-	})
+	}, time.Now())
 }
 
 // dropScreenPromptRecordOnceGoneLocked は、問いが画面から消えたままなら記録を捨てる。そうでなければ、その

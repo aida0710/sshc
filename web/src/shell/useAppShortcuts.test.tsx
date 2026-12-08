@@ -6,6 +6,7 @@ import { useAppShortcuts } from "./useAppShortcuts";
 
 function ignoreNavigation() {}
 function ignoreSession() {}
+const noSessionHistory = { canGoBack: false, canGoForward: false, go: ignoreNavigation };
 
 function ShortcutHarness({ ready, openPalette }: { ready: boolean; openPalette: () => void }) {
   useAppShortcuts({
@@ -24,6 +25,7 @@ function ShortcutHarness({ ready, openPalette }: { ready: boolean; openPalette: 
     runTargets: [null],
     selectedRunTarget: null,
     chooseRunTarget: ignoreNavigation,
+    sessionHistory: noSessionHistory,
   });
   return <p>{ready ? "ready" : "starting"}</p>;
 }
@@ -100,6 +102,7 @@ describe("useAppShortcuts on the terminal screen", () => {
       runTargets: [null],
       selectedRunTarget: null,
       chooseRunTarget: ignoreNavigation,
+      sessionHistory: noSessionHistory,
     }));
     return { showSession, requestSession, toggleNavigation, splitBesideActive };
   }
@@ -168,6 +171,7 @@ describe("useAppShortcuts for the remote session", () => {
       runTargets,
       selectedRunTarget,
       chooseRunTarget,
+      sessionHistory: noSessionHistory,
     }));
     return chooseRunTarget;
   }
@@ -206,5 +210,51 @@ describe("useAppShortcuts for the remote session", () => {
     press({ key: "PageDown", altKey: true, shiftKey: true });
     press({ key: "PageUp", altKey: true, shiftKey: true });
     expect(chooseRunTarget.mock.calls).toEqual([[null], ["bastion"]]);
+  });
+});
+
+describe("useAppShortcuts for the session history", () => {
+  function setUp(history: { canGoBack: boolean; canGoForward: boolean }) {
+    const go = vi.fn();
+    renderHook(() => useAppShortcuts({
+      enabled: true,
+      shortcuts: defaultBindings,
+      terminalFace: true,
+      orderedSessions: [],
+      activeSessionId: null,
+      panes: [],
+      splitBesideActive: {},
+      navigate: ignoreNavigation,
+      showSession: ignoreSession,
+      openPalette: ignoreNavigation,
+      requestSession: ignoreSession,
+      toggleNavigation: ignoreNavigation,
+      runTargets: [null],
+      selectedRunTarget: null,
+      chooseRunTarget: ignoreNavigation,
+      sessionHistory: { ...history, go },
+    }));
+    return go;
+  }
+  function press(init: KeyboardEventInit): KeyboardEvent {
+    const pressed = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    document.dispatchEvent(pressed);
+    return pressed;
+  }
+
+  it("Alt+[ と Alt+] で、前に見ていたセッションへ戻り、また進む", () => {
+    const go = setUp({ canGoBack: true, canGoForward: true });
+    press({ key: "[", altKey: true });
+    press({ key: "]", altKey: true });
+    press({ key: "ArrowLeft", ctrlKey: true, metaKey: true });
+    expect(go.mock.calls).toEqual([["back"], ["forward"], ["back"]]);
+  });
+
+  // ターミナルへ渡すと、Alt+[ は ESC [ になり、シェルは次に打った字を制御の列の一部として読む。
+  it("履歴の端で押した戻る・進むのキーは、何もせず、ターミナルへも渡さない", () => {
+    const go = setUp({ canGoBack: false, canGoForward: false });
+    const pressed = [press({ key: "[", altKey: true }), press({ key: "]", altKey: true })];
+    expect(pressed.map((event) => event.defaultPrevented)).toEqual([true, true]);
+    expect(go).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
@@ -87,6 +87,9 @@ import type { HeaderDragHandlers, SplitPaneControls } from "../splitView/paneCon
 import { PaneToolbar } from "../splitView/PaneToolbar";
 import { isTypingElsewhere, isTypingOutsideTerminals } from "./terminalFocus";
 import { IconButton } from "../ui/IconButton";
+import { activityRowKey } from "./sessionActivity";
+import { screenPreviewOf } from "./screenPreview";
+import { useScreenPreviewStore } from "./screenPreviewStoreContext";
 
 type TerminalViewProps = {
   session: TerminalSession;
@@ -156,6 +159,11 @@ type TerminalViewProps = {
   onOpenSnippet?: ((id: string) => void) | undefined;
   // onOpenNavigation は、スマホの上のバーからサイドバーを開く。スマホでは、このバーがアプリの見出しの代わりになる。
   onOpenNavigation?: (() => void) | undefined;
+  // onOpenSessionOverview は、上のバーの名前を押したときに、セッションの全体表示を開く。スマホの縦の組み方でだけ
+  // 渡す。sessionOverviewOrigin は、画面に出ているセッションのターミナルの枠を指す。全体表示は、その枠と
+  // タイルのあいだで縮めたり広げたりする。
+  onOpenSessionOverview?: (() => void) | undefined;
+  sessionOverviewOrigin?: RefObject<HTMLDivElement | null> | undefined;
   osc52Enabled?: boolean;
   // vpnProfile は、この接続が通るVPNルートの名前である。空なら通らない。
   vpnProfile?: string;
@@ -229,6 +237,8 @@ export function TerminalView({
   onOpenRemotePath,
   onOpenSnippet,
   onOpenNavigation,
+  onOpenSessionOverview,
+  sessionOverviewOrigin,
   osc52Enabled: initialOsc52Enabled = false,
   vpnProfile = "",
   runTarget,
@@ -282,6 +292,7 @@ export function TerminalView({
   // assembled は組み立てたターミナル（terminalAssembly.ts）、terminal はその xterm.js である。組み立てる前と
   // 片付けたあとは null。
   const assembled = useRef<AssembledTerminal | null>(null);
+  const screenPreviews = useScreenPreviewStore();
   // conversationWatch は、会話が変わったことの知らせを、今のストリームで受け取る。組み立て直しても作り直さない。
   const [conversationWatch] = useState(() => createConversationWatch(() => assembled.current?.link.currentStream() ?? null));
   const terminal = useRef<Terminal | null>(null);
@@ -438,6 +449,10 @@ export function TerminalView({
   });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
+  // chatCoversTerminal は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
+  // タイルのあいだを動かさない（見ているチャットから、隠れていたターミナルへ急に変わるため）。
+  const chatCoversTerminal = useRef(false);
+  chatCoversTerminal.current = phoneConversation && conversation.conversation !== null;
   // チャットだけを出しているあいだは、ターミナルの右下はチャットの裏に隠れるので、知らせはチャットの入力欄の上に出す。
   const noticeInConversation = conversation.conversation !== null && conversation.view === "conversation";
   const composerField = composer.fieldRef;
@@ -518,7 +533,10 @@ export function TerminalView({
     });
     assembled.current = built;
     terminal.current = built.view;
+    // 全体表示の縮小画面のために、画面を読む関数を置く。片付けるときは、ターミナルを壊す前に最後の画面を残す。
+    const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => ({ ...screenPreviewOf(built.view), underChat: chatCoversTerminal.current }));
     return () => {
+      releasePreview?.();
       built.dispose();
       assembled.current = null;
       terminal.current = null;
@@ -703,7 +721,7 @@ export function TerminalView({
 
   return (
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
-      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} headerDrag={headerDrag}>
+      <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview} headerDrag={headerDrag}>
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
@@ -774,7 +792,7 @@ export function TerminalView({
           ターミナルの行数が変わると、Claude Code が切り替えのたびに描き直すためである。 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={phoneConversation}>
       <div className="flex min-h-0 flex-1">
-      <div style={chosenBackgroundColor} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+      <div ref={sessionOverviewOrigin} style={chosenBackgroundColor} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
         {!mobile && conversation.conversation !== null && conversation.view === "conversation" ? (
           // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
           <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>

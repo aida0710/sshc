@@ -7,7 +7,7 @@ import { interfaceState, useThisMachineSettings } from "../settings/settingsStor
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
-import { useRunTargetUnread } from "./useRunTargetUnread";
+import { useOtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
 
 export type RunTargetsState = {
   // engines are the SSH hosts whose engine was added as a run target.
@@ -32,9 +32,12 @@ export type RunTargetsState = {
   api: RemoteEnginesApi;
   localVersion: string;
   vaultUnlock: RemoteVaultUnlockState;
-  // unread are the run targets other than the selected one whose terminals sent a notification since
-  // this browser last looked (useRunTargetUnread).
+  // unread は、選んでいないリモートセッションのうち、このブラウザが前に読んだあとにターミナルが通知を
+  // 受けたもの（useOtherRunTargetSessions）。
   unread: ReadonlySet<string>;
+  // others は、選んでいない sshc エンジン（接続しているリモートセッションと、リモートセッションを選んでいるあいだの
+  // このマシン）のセッションである。状態ごとの並びと、畳んだサイドバーの点が読む。
+  others: readonly RunTargetSessions[];
   // engineInfo is the engine information dialog, from which an engine whose
   // version differs from this machine's is updated.
   engineInfo: EngineInfoDialogState;
@@ -61,6 +64,7 @@ export function useRunTargets({
   localVersion,
   mayChange = () => true,
   api = remoteEnginesApi,
+  otherSessionsShown = false,
 }: {
   translate: Translate;
   enabled: boolean;
@@ -69,6 +73,9 @@ export function useRunTargets({
   // for another one, so a screen holding an unsaved draft says no, and asks the person about the draft.
   mayChange?: () => boolean;
   api?: RemoteEnginesApi;
+  // otherSessionsShown は、状態ごとの並びが、選んでいないエンジンのセッションを出しているか。出しているあいだは
+  // 短い間隔で読む。
+  otherSessionsShown?: boolean;
 }): RunTargetsState {
   const [engines, setEngines] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -105,7 +112,7 @@ export function useRunTargets({
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
   const selected = stored !== "" && (!loaded || engines.includes(stored)) ? stored : null;
-  const unread = useRunTargetUnread({ api, selected, enabled: enabled && engines.length > 0 });
+  const { unread, others } = useOtherRunTargetSessions({ api, selected, enabled: enabled && engines.length > 0, listShown: otherSessionsShown });
 
   const select = useCallback((alias: string | null) => {
     if (alias !== selected && !mayChange()) return false;
@@ -158,7 +165,7 @@ export function useRunTargets({
     if (action === "add") await add(alias);
     else await remove(alias);
   }, [add, problem, remove]);
-  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, busy, select, add, remove, api, localVersion, vaultUnlock, unread,
+  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, busy, select, add, remove, api, localVersion, vaultUnlock, unread, others,
     engineInfo: { openFor: engineInfoFor, ask: setEngineInfoFor, close: closeEngineInfo },
   };
 }

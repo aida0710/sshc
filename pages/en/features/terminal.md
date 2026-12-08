@@ -234,6 +234,21 @@ Besides the configurable font size, pinching two fingers on a terminal, or turni
 | Background image library | Uncompressed, with search, selection, rename, delete, a 1–1024 MiB capacity (**Settings → General**), and atomic updates to preset and per-connection references |
 | Cursor | Static in Terminal and the SFTP text editor when the operating system requests reduced motion |
 
+### All sessions at a glance on a phone
+
+On a phone held upright, tapping the session name in the terminal's top bar lays out the open sessions as tiles, in the same order as the sidebar. Tapping a tile opens that session.
+
+| Part of a tile | What it shows |
+| --- | --- |
+| Thumbnail | The session's last screen, as it was when the tiles opened. It does not change while they are open |
+| Status mark and title | The same as the sidebar row |
+| Message | The latest message from the program (Claude Code and others). A program that waits or failed has it framed |
+
+- A session not yet shown in this browser has **No preview** in place of the thumbnail.
+- When the tiles open, the terminal shrinks into its own tile. Tapping a tile grows its thumbnail to the size of the terminal. **Close** and Android's Back return to the session that was shown.
+- With the operating system's reduce motion setting on, nothing shrinks or grows.
+- A pinch on the terminal changes the text size, so a pinch does not open the tiles. They do not open on a phone held sideways or on a PC.
+
 ### Keep screen on
 
 **Keep screen on**, under the heading that names the preset in a terminal's "…" menu, keeps the screen from turning off while Terminal is shown (Screen Wake Lock API). It applies to every terminal and is saved in the preset the client (the machine that shows the screen) uses. It appears only when the browser opened sshc over HTTPS or `localhost`.
