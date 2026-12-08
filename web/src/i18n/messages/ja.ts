@@ -985,6 +985,7 @@ export const ja = {
   "terminal.longCommandFailed": "コマンドが{seconds}秒で失敗しました（終了コード{code}）。",
   "terminal.notificationSessionClosed": "このセッションは閉じています。",
   "terminal.unreadNotification": "未読の通知",
+  "terminal.programStatusIdle": "待機中",
   "terminal.programStatusBlocked": "入力待ち",
   "terminal.programStatusPermission": "許可待ち",
   "terminal.programStatusQuestion": "回答待ち",
@@ -1002,6 +1003,7 @@ export const ja = {
   "terminal.programProgressPercent": "プログラムの進み具合 {percent}%",
   "terminal.programProgressErrorPercent": "プログラムの進み具合（エラー）{percent}%",
   "terminal.programProgressPausedPercent": "プログラムの進み具合（一時停止）{percent}%",
+  "terminal.hoverCardPercent": "{percent}%",
   "terminal.browserNotificationsHeading": "Notifications",
   "terminal.browserNotificationsDefault":
     "このタブがバックグラウンドにあるとき、ターミナル内のプログラムからの通知（コーディングエージェントの入力待ちなど）やファイル転送の完了をsshcから通知できます。",

@@ -981,6 +981,7 @@ export const en = {
   "terminal.longCommandFailed": "A command failed with exit code {code} after {seconds} seconds.",
   "terminal.notificationSessionClosed": "That session is closed.",
   "terminal.unreadNotification": "Unread notification",
+  "terminal.programStatusIdle": "Idle",
   "terminal.programStatusBlocked": "Waiting for you",
   "terminal.programStatusPermission": "Needs permission",
   "terminal.programStatusQuestion": "Has a question",
@@ -998,6 +999,7 @@ export const en = {
   "terminal.programProgressPercent": "Program progress {percent}%",
   "terminal.programProgressErrorPercent": "Program progress (error) {percent}%",
   "terminal.programProgressPausedPercent": "Program progress (paused) {percent}%",
+  "terminal.hoverCardPercent": "{percent}%",
   "terminal.browserNotificationsHeading": "Notifications",
   "terminal.browserNotificationsDefault":
     "Allow sshc to notify you when a program in a terminal asks for attention (for example a coding agent waiting for input) or a file transfer completes while this tab is in the background.",

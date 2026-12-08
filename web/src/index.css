@@ -1473,6 +1473,34 @@ select:not([multiple]):not([size]) {
     opacity: 0;
   }
 }
+/* サイドバーのセッションの行に載せたときのカード（terminal/SessionHoverCard.tsx）。行の側を起点に、止まり際をゆっくりに
+   して広がり（0.32秒）、不透明度は短く上げる（0.15秒）。消えるのは短く（0.2秒）、行の側へ少し縮みながら薄くなる。
+   別の行へ替わると縦に滑って移り（top）、中身は短いフェードで替わる。起点（transform-origin）はカードを置く所で決める。
+   layer の外にあるので、Presence の :where の規則に勝つ。 */
+.sshc-session-hover-card {
+  animation: sshc-session-hover-card-grow var(--transition-duration-move) var(--ease-move),
+    sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
+  transition: top var(--transition-duration-move) var(--ease-move), opacity var(--transition-duration-exit) var(--ease-exit),
+    scale var(--transition-duration-exit) var(--ease-exit), border-color var(--transition-duration-color) var(--ease-standard);
+}
+[data-presence="exiting"] > .sshc-session-hover-card {
+  opacity: 0;
+  scale: 0.98;
+}
+.sshc-session-hover-card-body {
+  animation: sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
+}
+@keyframes sshc-session-hover-card-grow {
+  from {
+    translate: -6px 0;
+    scale: 0.96;
+  }
+}
+@keyframes sshc-session-hover-card-fade {
+  from {
+    opacity: 0;
+  }
+}
 /* 隠したサイドバーを開くボタンの点（App.tsx）。待っているセッションが出たことに気づけるよう、小さく膨らませて出す。 */
 .sshc-attention-dot {
   animation: sshc-attention-dot-enter var(--transition-duration-move) var(--ease-move);

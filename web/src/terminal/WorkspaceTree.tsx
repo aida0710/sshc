@@ -35,7 +35,8 @@ import { holdSession, useHeldSession } from "./useHeldSession";
 import { useWorkspaceReorderDrag } from "./useWorkspaceReorderDrag";
 import { IconButton } from "../ui/IconButton";
 import { hintText } from "../ui/form";
-import type { RunTargetActivitySource } from "./sessionActivity";
+import { activitySessions, type RunTargetActivitySource } from "./sessionActivity";
+import { SessionHoverCardLayer } from "./SessionHoverCardLayer";
 import { SessionActivityList, type ActivitySelection } from "./SessionActivityList";
 import { keepSessionListGrouping, useSessionListGrouping } from "./sessionListGrouping";
 
@@ -154,6 +155,14 @@ export function WorkspaceTree({
   const newSessionTrigger = useRef<HTMLButtonElement>(null);
 
   const groups = groupSessionsByWorkspace(workspaces.workspaces, sessions, showHidden);
+  // everySource は、状態ごとの並びと、行に載せたときのカードが読む、sshc エンジンごとのセッションである。
+  const everySource = activitySources ?? [{ runTarget, sessions, workspaces: workspaces.workspaces, unread: unreadBySession, seenProgramStatus }];
+
+  // showSession は、行やカードで押したセッションを開く。ほかのリモートセッションのセッションなら、そちらへ切り替える。
+  function showSession(selection: ActivitySelection) {
+    if (selection.runTarget === runTarget) onSelect(selection.sessionId);
+    else onShowSessionOnRunTarget?.(selection);
+  }
   // Sessions with an unread notification, in the order the sidebar shows them.
   const unreadInOrder = groups.flatMap((group) => group.sessions).filter((session) => unreadBySession.has(session.id));
 
@@ -313,16 +322,18 @@ export function WorkspaceTree({
       </div>
       {terminalSessions.problem === "" ? null : <Notice tone="danger" compact onDismiss={terminalSessions.dismissProblem}>{terminalSessions.problem}</Notice>}
       {workspaces.problem === "" ? null : <Notice tone="danger" compact onDismiss={workspaces.dismissProblem}>{workspaces.problem}</Notice>}
+      <SessionHoverCardLayer
+        runTarget={runTarget}
+        entries={activitySessions({ sources: everySource, showHidden: true, t })}
+        onSelect={(entry) => showSession({ runTarget: entry.runTarget, sessionId: entry.session.id })}
+      >
       <div key={grouping} className={groupingSwitched ? "sshc-session-list-switched" : ""}>
         {grouping === "status" ? (
           <SessionActivityList
-            sources={activitySources ?? [{ runTarget, sessions, workspaces: workspaces.workspaces, unread: unreadBySession, seenProgramStatus }]}
+            sources={everySource}
             showHidden={showHidden}
             selected={selected === null ? null : { runTarget, sessionId: selected }}
-            onSelect={(selection) => {
-              if (selection.runTarget === runTarget) onSelect(selection.sessionId);
-              else onShowSessionOnRunTarget?.(selection);
-            }}
+            onSelect={showSession}
           />
         ) : (
           <ul aria-label={t("workspace.heading")} className="flex flex-col gap-0.5">
@@ -394,6 +405,7 @@ export function WorkspaceTree({
           </ul>
         )}
       </div>
+      </SessionHoverCardLayer>
       {loading ? <SessionRowsSkeleton /> : null}
       <button
         ref={newSessionTrigger}

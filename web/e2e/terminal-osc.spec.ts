@@ -306,7 +306,7 @@ test("shows what a program says it is doing in its session's row until the resul
   await expect(agent).toHaveAccessibleDescription("Done · Docs built", { timeout: 20_000 });
   await expect(agent.locator("[data-program-status]")).toHaveAttribute("data-program-status", "done");
   const mark = agent.locator(":scope > span[aria-hidden]");
-  const name = agent.getByTitle("agent", { exact: true });
+  const name = agent.getByText("agent", { exact: true });
   const doneMark = await mark.boundingBox();
   const doneName = await name.boundingBox();
 

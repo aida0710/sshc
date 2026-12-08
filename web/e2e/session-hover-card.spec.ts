@@ -1,0 +1,138 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { terminalKeyboard } from "./support/terminal";
+
+// サイドバーのセッションの行にポインターを置くと出る、中の様子のカード。プログラムの状態は、Claude Code の代わりに
+// シェルの printf で OSC 7501 を送って作る。
+
+const reportProgramStatus = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
+const base64Of = (text: string) => Buffer.from(text).toString("base64");
+const setTitle = (title: string) => `printf '\\033]0;${title}\\a'`;
+// 行には1行に切って出す長さの文。カードでは切らずに全部出す。
+// マウスを置いたときにカードが出るまで（0.5秒）より長く待つ。タッチでは、待っても出ないことを確かめる。
+const longerThanHoverDelayMs = 800;
+const longMessage = "Reading every file under src/terminal and running the unit tests for the session list before the refactor";
+
+test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+
+function sidebar(page: Page) {
+  return page.getByRole("navigation", { name: "Primary" });
+}
+
+function hoverCard(page: Page) {
+  return page.locator("[data-session-hover-card]");
+}
+
+function sessionRow(page: Page, title: string): Locator {
+  return sidebar(page).getByRole("list", { name: "Open sessions" }).getByRole("listitem").filter({ has: page.getByRole("button", { name: title, exact: true }) });
+}
+
+async function typeInTerminal(page: Page, line: string) {
+  await terminalKeyboard(page).focus();
+  await page.keyboard.type(line);
+  await page.keyboard.press("Enter");
+}
+
+async function openShell(page: Page) {
+  const rows = sidebar(page).getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+  const before = await rows.count();
+  await openLocalShell(page);
+  await expect(rows).toHaveCount(before + 1);
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
+}
+
+// mirage は作業中と言い、進み具合と長い文を送る。pelican は何も言わない。最後に開いた pelican が選ばれている。
+async function openWorkingAndQuietShells(page: Page) {
+  await openShell(page);
+  await typeInTerminal(page, `${setTitle("mirage")}; ${reportProgramStatus(`state=working:app=claude:progress=40:msg=${base64Of(longMessage)}`)}`);
+  await expect(sessionRow(page, "mirage")).toBeVisible({ timeout: 15_000 });
+  await openShell(page);
+  await typeInTerminal(page, setTitle("pelican"));
+  await expect(sessionRow(page, "pelican")).toBeVisible({ timeout: 15_000 });
+}
+
+test("行に置くと少し待ってカードを出し、カードへ移っても残し、押すとそのセッションを開く", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openWorkingAndQuietShells(page);
+  const mirage = sessionRow(page, "mirage");
+
+  await mirage.getByRole("button", { name: "mirage", exact: true }).hover();
+  // すぐには出さない。
+  await expect(hoverCard(page)).toHaveCount(0);
+  const card = hoverCard(page);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("claude");
+  await expect(card).toContainText("Working");
+  await expect(card.locator("[data-hover-card-message]")).toHaveText(longMessage);
+  await expect(card.getByRole("progressbar", { name: "Program progress" })).toHaveAttribute("aria-valuenow", "40");
+
+  // 行の右に出し、画面からはみ出さない。
+  const row = (await mirage.boundingBox())!;
+  const shown = (await card.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(shown.x).toBeGreaterThanOrEqual(row.x + row.width);
+  expect(shown.x + shown.width).toBeLessThanOrEqual(viewport.width);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(viewport.height);
+
+  // カードへ移っても消えない。
+  await card.hover();
+  await expect(card).toBeVisible();
+  await expect(card).toContainText(longMessage);
+
+  await card.click();
+  await expect(mirage.getByRole("button", { name: "mirage", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(hoverCard(page)).toHaveCount(0);
+});
+
+test("出ているあいだは別の行へすぐ替え、閉じるボタンから別の行へ移ったときは待つ", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openWorkingAndQuietShells(page);
+  const mirage = sessionRow(page, "mirage");
+  const pelican = sessionRow(page, "pelican");
+  const card = hoverCard(page);
+
+  await mirage.getByRole("button", { name: "mirage", exact: true }).hover();
+  await expect(card).toContainText("claude");
+  await pelican.getByRole("button", { name: "pelican", exact: true }).hover();
+  await expect(card).toHaveCount(1);
+  await expect(card.locator("p").first()).toHaveText("pelican");
+
+  // 閉じるボタンに乗るとカードは消え、そこから別の行へ移っても、すぐには出さない。
+  await pelican.getByRole("button", { name: /^Close / }).hover();
+  await expect(card).toHaveCount(0);
+  await mirage.getByRole("button", { name: "mirage", exact: true }).hover();
+  await expect(card).toHaveCount(0);
+  await expect(card).toContainText("claude");
+});
+
+test("キーボードで行にフォーカスするとカードを出し、Esc で閉じる", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openWorkingAndQuietShells(page);
+  const mirage = sessionRow(page, "mirage");
+
+  // 行のボタンから［…］へ進み、また戻る。キーボードで付いたフォーカスにだけ出す。
+  await mirage.getByRole("button", { name: "mirage", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(mirage.getByRole("button", { name: "mirage", exact: true })).toBeFocused();
+  await expect(hoverCard(page)).toContainText(longMessage);
+
+  await page.keyboard.press("Escape");
+  await expect(hoverCard(page)).toHaveCount(0);
+  await expect(mirage.getByRole("button", { name: "mirage", exact: true })).toBeFocused();
+});
+
+test.describe("タッチの画面", () => {
+  test.use({ hasTouch: true });
+
+  test("指で触れた行にはカードを出さない", async ({ page, installation }) => {
+    await openApplication(page, installation);
+    await openWorkingAndQuietShells(page);
+    const mirage = sessionRow(page, "mirage").getByRole("button", { name: "mirage", exact: true });
+
+    await mirage.tap();
+    await expect(mirage).toHaveAttribute("aria-current", "true");
+    await page.waitForTimeout(longerThanHoverDelayMs);
+    await expect(hoverCard(page)).toHaveCount(0);
+  });
+});

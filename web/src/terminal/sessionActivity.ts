@@ -134,6 +134,6 @@ function activityMessageText(t: Translate, entry: ActivitySession): string | und
 }
 
 // activityRowKey は、行を見分ける名前である。セッションの id は sshc エンジンの中でだけ一意なので、エンジンも含める。
-export function activityRowKey(entry: Pick<ActivitySession, "runTarget" | "session">): string {
+export function activityRowKey(entry: { runTarget: string | null; session: Pick<TerminalSession, "id"> }): string {
   return `${entry.runTarget ?? ""}\n${entry.session.id}`;
 }

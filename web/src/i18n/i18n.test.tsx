@@ -97,6 +97,7 @@ describe("the catalogue", () => {
         "sync.historyRelation.head",
         "terminal.browserNotificationsHeading",
         "terminal.fontSizeTipSize",
+        "terminal.hoverCardPercent",
         "terminal.localhost",
         "terminal.notificationVolumeHint",
         "terminal.overview.cpu",
