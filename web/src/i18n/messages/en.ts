@@ -2127,6 +2127,8 @@ export const en = {
   "vpn.caCertificateHint": "Paste the certificate of the CA that issued the server's certificate. Blank verifies it against public certificate authorities. A server that cannot be verified is never connected to.",
   "vpn.ikev2ProposalsHint": "Only needed when the VPN server does not accept the defaults. Blank uses them. End with ! to stop offering the defaults.",
   "vpn.tailscaleAuthKey": "Tailscale key",
+  "vpn.tailscaleGuideNote": "The documentation walks through preparing the key and the tags, and what to enter in each field.",
+  "vpn.tailscaleGuideLink": "Use a Tailscale VPN (opens the documentation)",
   "vpn.tailscaleTags": "Tags",
   "vpn.tailscaleTagsHint": "The tags to give the machine, comma separated. Required when you use an OAuth client secret.",
   "vpn.tailscaleAcceptRoutes": "Subnet routes",

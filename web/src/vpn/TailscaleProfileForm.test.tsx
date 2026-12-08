@@ -30,6 +30,15 @@ describe("VPNProfileForm with Tailscale", () => {
     expect(screen.queryByLabelText("VPN server")).toBeNull();
   });
 
+  it("links to the guide that prepares the key, in the language of the screen", async () => {
+    await renderForm();
+
+    expect(screen.getByRole("link", { name: "Use a Tailscale VPN (opens the documentation)" })).toHaveAttribute(
+      "href",
+      "https://aida0710.github.io/sshc/en/vpn/tailscale",
+    );
+  });
+
   it("sends the OAuth client secret with the tags it needs", async () => {
     const { user, onSave } = await renderForm();
 

@@ -188,6 +188,8 @@ test("choosing Tailscale asks for a key and tags and starts from the tailnet res
   await expect(page.getByLabel("VPN server")).toHaveCount(0);
   // シークレットの欄は、表示を切り替えるボタンも同じ名前を含むので、入力欄を型で選ぶ。
   await expect(page.locator('input[type="password"]')).toHaveAccessibleName("Tailscale key");
+  await expect(page.getByRole("link", { name: "Use a Tailscale VPN (opens the documentation)" }))
+    .toHaveAttribute("href", "https://aida0710.github.io/sshc/en/vpn/tailscale");
   await page.getByLabel("Tags").fill("tag:sshc");
   await expect(page.getByLabel("Subnet routes")).toHaveValue("off");
   await expect(page.getByLabel("Control server")).toHaveValue("");

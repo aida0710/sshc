@@ -325,11 +325,7 @@ The machine keeps its state in memory only, so the tailnet registers it as an ep
 | OAuth client secret (starts with `tskey-client-`) | None | Required |
 | Auth key (starts with `tskey-auth-`) | 90 days at most | Optional |
 
-An OAuth client secret is recommended because it does not expire. Prepare it in the Tailscale admin console:
-
-1. Add the tag for the machine (for example `tag:sshc`) to `tagOwners` in the access controls.
-2. Create an OAuth client on the Trust credentials page. Give it the `auth_keys` scope with write access, and assign the tag from step 1.
-3. Allow the tagged machine to reach the SSH port of your targets in the access controls.
+An OAuth client secret is recommended because it does not expire. It needs a tag and an OAuth client with the `auth_keys` scope, created in the Tailscale admin console. [Use a Tailscale VPN](/en/vpn/tailscale) walks through the preparation and the values to enter.
 
 sshc exchanges the OAuth client secret for an auth key every time the route starts. The machine joins without waiting for approval, even on a tailnet with device approval turned on.
 
@@ -366,7 +362,7 @@ A name is resolved once, the first time a connection uses it after the route ope
 
 As with a password, a profile is attached from the connection's side, in either of two ways. Both write the same setting.
 
-- Pick **VPN profile** on the connection's *sshc settings* tab in Connections
+- Pick **VPN profile** on the connection's **Display & terminal** tab in Connections
 - Run `sshc vpn bind <alias> <profile>` (`sshc vpn unbind <alias>` detaches it)
 
 The VPN screen lists the connections that use each profile. The setting is not written to `~/.ssh/config`: it is an sshc setting, not a word OpenSSH reads.

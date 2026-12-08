@@ -32,6 +32,7 @@ const jaSidebar = [
     { text: "暗号化同期", link: "/features/sync" },
     { text: "Push・Pull・履歴", link: "/sync/workflow" },
     { text: "接続ごとのVPN", link: "/features/vpn" },
+    { text: "TailscaleのVPNを使う", link: "/vpn/tailscale" },
   ] },
   { text: "CLIとプラットフォーム", items: [
     { text: "CLI", link: "/reference/cli" },
@@ -74,6 +75,7 @@ const enSidebar = [
     { text: "Encrypted sync", link: "/en/features/sync" },
     { text: "Push, pull, and history", link: "/en/sync/workflow" },
     { text: "Per-connection VPN", link: "/en/features/vpn" },
+    { text: "Use a Tailscale VPN", link: "/en/vpn/tailscale" },
   ] },
   { text: "CLI and platforms", items: [
     { text: "CLI", link: "/en/reference/cli" },

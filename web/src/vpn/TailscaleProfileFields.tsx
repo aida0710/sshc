@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { useTranslate } from "../i18n/context";
-import { control } from "../ui/form";
-import { FieldRow } from "../ui/FieldRow";
+import { useLanguage } from "../i18n/context";
+import { documentationPageURL, tailscaleGuidePage } from "../shell/sshcDocumentation";
+import { control, touchLinkTarget } from "../ui/form";
+import { FieldRow, FieldRowNote } from "../ui/FieldRow";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import type { VPNProfileDraft } from "./vpnProfileDraft";
 import type { VPNSecretKey } from "./vpnSecretRules";
@@ -31,10 +32,21 @@ export function TailscaleProfileFields({
   // secretField は、シークレットの欄を作る。
   secretField: (key: VPNSecretKey, label: string) => ReactNode;
 }) {
-  const t = useTranslate();
+  const { t, locale } = useLanguage();
   return (
     <>
       {secretField("tailscaleAuthKey", t("vpn.tailscaleAuthKey"))}
+      <FieldRowNote>
+        <p className="text-xs leading-[18px] text-ink-faint">{t("vpn.tailscaleGuideNote")}</p>
+        <a
+          href={documentationPageURL(locale, tailscaleGuidePage)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${touchLinkTarget} self-start text-xs text-accent underline`}
+        >
+          {t("vpn.tailscaleGuideLink")}
+        </a>
+      </FieldRowNote>
       <FieldRow label={t("vpn.tailscaleTags")} hint={t("vpn.tailscaleTagsHint")} error={errorFor("tailscale.tags")}>
         <input {...asciiTextEntry}
           className={control}

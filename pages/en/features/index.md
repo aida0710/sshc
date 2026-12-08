@@ -53,7 +53,7 @@ Passwords and key passphrases are encrypted in the [vault](/en/connections/crede
 
 ## VPN
 
-[Per-connection VPN](./vpn) routes only the SSH connections you choose through a VPN of their own. The routes and DNS of the client stay unchanged. It supports WireGuard, L2TP/IPsec, OpenConnect, OpenVPN, IKEv2/IPsec, and Tailscale, and needs Docker running on the machine. VPN secrets are kept in the vault.
+[Per-connection VPN](./vpn) routes only the SSH connections you choose through a VPN of their own. The routes and DNS of the client stay unchanged. It supports WireGuard, L2TP/IPsec, OpenConnect, OpenVPN, IKEv2/IPsec, and Tailscale, and needs Docker running on the machine. VPN secrets are kept in the vault. [Use a Tailscale VPN](/en/vpn/tailscale) goes from preparing Tailscale to the first connection.
 
 ## SFTP
 

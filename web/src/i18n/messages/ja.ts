@@ -2124,6 +2124,8 @@ export const ja = {
   "vpn.caCertificateHint": "サーバーの証明書を発行したCAの証明書を貼り付けます。空欄なら、公的な認証局の証明書で検証します。検証できないサーバーには接続しません。",
   "vpn.ikev2ProposalsHint": "VPNサーバーと暗号スイートが合わない場合だけ指定します。空欄なら既定値を使います。末尾に「!」を付けると、既定値を提示しません。",
   "vpn.tailscaleAuthKey": "Tailscaleのキー",
+  "vpn.tailscaleGuideNote": "キーとタグを用意する手順と、各欄に入力する値は、ドキュメントで解説しています。",
+  "vpn.tailscaleGuideLink": "TailscaleのVPNを使う（ドキュメントを開く）",
   "vpn.tailscaleTags": "タグ",
   "vpn.tailscaleTagsHint": "マシンに付けるタグを、カンマ区切りで指定します。OAuthクライアントのシークレットを使う場合は必ず指定します。",
   "vpn.tailscaleAcceptRoutes": "サブネットのルート",
