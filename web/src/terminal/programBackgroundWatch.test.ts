@@ -46,6 +46,25 @@ describe("watchProgramBackground", () => {
     expect(colours).toEqual(["#fdf6e3", null]);
   });
 
+  it("leaves a full-screen program alone that puts one-colour bars at the top and bottom only", async () => {
+    const { view, colours } = watched();
+    // 1行目と4行目だけを同じ色で端まで塗る。間の行は塗らない（ncdu のような形）。
+    await write(view, "\x1b[?1049h\x1b[48;2;16;32;48m\x1b[H\x1b[K\x1b[4;1H\x1b[K\x1b[0m");
+    expect(colours).toEqual([]);
+  });
+
+  it("keeps the colour through a resize until the program paints the new rows", async () => {
+    const { view, colours } = watched();
+    await write(view, vimStarts);
+    // 大きくすると、増えた列と行は塗られていない。プログラムが塗り直すまで色を保つ。
+    view.resize(30, 6);
+    expect(colours).toEqual(["#102030"]);
+    await write(view, "\x1b[48;2;16;32;48m\x1b[2J");
+    expect(colours).toEqual(["#102030"]);
+    await write(view, vimQuits);
+    expect(colours).toEqual(["#102030", null]);
+  });
+
   it("leaves a screen full of one-colour output alone", async () => {
     const { view, colours } = watched();
     await write(view, "\x1b[44m" + "x".repeat(80));

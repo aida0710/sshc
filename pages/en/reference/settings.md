@@ -182,7 +182,7 @@ The theme, the accent colour, and the remote session frame colour are preset set
 
 Configure the terminal color scheme, font, background, and tint under **Settings → Terminal**.
 
-**Program background** (Off, Automatic or Always; Automatic by default) uses the colour a program such as Vim paints for the terminal's padding too. Automatic uses it only when a full-screen program paints the screen or a program sets the background colour. Always also uses it outside full-screen programs, when the top and bottom rows of the screen are one and the same colour. **Colour the header too (PC)** gives the terminal's header on a PC the same colour (on by default).
+**Program background** (Off, Automatic or Always; Automatic by default) uses the colour a program such as Vim paints for the terminal's padding too. Automatic uses it only when a full-screen program paints the screen or a program sets the background colour. Always also uses it outside full-screen programs, whenever the whole screen is painted one colour. **Colour the header too (PC)** gives the terminal's header on a PC the same colour (on by default).
 
 The font is the device's monospace font, JetBrains Mono, or “JetBrains Mono + BIZ UDGothic”. JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Latin letters and symbols with JetBrains Mono and Japanese with BIZ UDGothic, a font made for reading Japanese. BIZ UDGothic has no italic design, so the browser slants Japanese letters for italic text.
 

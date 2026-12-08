@@ -1,5 +1,5 @@
 import type { IDisposable, ITheme, Terminal } from "@xterm/xterm";
-import { programBackgroundOf, rowBackground, xparseColour, type ProgramBackgroundFill } from "./programBackground";
+import { programBackgroundOf, rowBackground, rowEndsPainted, xparseColour, type ProgramBackgroundFill } from "./programBackground";
 
 // OSC 11 は地の色の設定（と問い合わせ）、OSC 111 は設定した地の色を配色のものへ戻す。
 const setBackgroundOsc = 11;
@@ -26,19 +26,35 @@ export function watchProgramBackground(view: Terminal, { fill, changed }: {
 }): ProgramBackgroundWatch {
   let setByProgram: string | null = null;
   let current: string | null = null;
+  // redrawing は、塗っているあいだに大きさが変わり、プログラムがまだ端の行を塗り直していないあいだ真である。
+  let redrawing = false;
 
   const decide = () => {
     const buffer = view.buffer.active;
     const theme: ITheme = view.options.theme ?? {};
-    const edge = (row: number) => rowBackground(buffer.getLine(buffer.viewportY + row), { cols: view.cols, theme });
+    const shownLine = (row: number) => buffer.getLine(buffer.viewportY + row);
+    const edge = (row: number) => rowBackground(shownLine(row), { cols: view.cols, theme });
+    const bodyPainted = () => Array.from({ length: view.rows }, (_, row) => row).every((row) => rowEndsPainted(shownLine(row), { cols: view.cols, theme }));
     const mode = fill();
     // 使わない設定のあいだは、行を読まない。
-    const next = mode === "off" ? null : programBackgroundOf(mode, {
+    if (mode === "off") {
+      settle(null);
+      return;
+    }
+    const topRow = edge(0);
+    const bottomRow = edge(view.rows - 1);
+    if (topRow !== undefined && topRow === bottomRow) redrawing = false;
+    settle(programBackgroundOf(mode, {
       setByProgram,
       fullScreen: buffer.type === "alternate",
-      topRow: edge(0),
-      bottomRow: edge(view.rows - 1),
-    }, current);
+      topRow,
+      bottomRow,
+      bodyPainted: bodyPainted(),
+      redrawing,
+    }, current));
+  };
+
+  const settle = (next: string | null) => {
     if (next === current) return;
     current = next;
     changed(next);
@@ -60,8 +76,15 @@ export function watchProgramBackground(view: Terminal, { fill, changed }: {
     }),
     // 届いたものを描いたあと、多くても1フレームに1度呼ばれる。
     view.onWriteParsed(decide),
-    view.buffer.onBufferChange(decide),
-    view.onResize(decide),
+    // 代替画面を出入りしたら、塗り直しを待つのをやめる。
+    view.buffer.onBufferChange(() => {
+      redrawing = false;
+      decide();
+    }),
+    view.onResize(() => {
+      redrawing = current !== null;
+      decide();
+    }),
     // 通常の画面をさかのぼると、端に見える行が変わる（いつも、のとき）。
     view.onScroll(decide),
   ];

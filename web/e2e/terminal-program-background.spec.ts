@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
 import { standardPresetMetadata } from "./support/settings";
-import { terminalKeyboard, viewportBackground } from "./support/terminal";
+import { surfaceBackgroundImage, terminalKeyboard, viewportBackground } from "./support/terminal";
 
 // プログラムが塗った背景色を、ターミナルの余白と PC のヘッダーにも使う（terminal/programBackground.ts）。
 
@@ -102,5 +102,35 @@ test("colours only the padding when the header is set not to follow", async ({ p
   // 余白の地は、xterm.js の viewport が描く。
   await expect.poll(() => viewportBackground(page)).toBe(painted);
   await expect(header(page)).toHaveCSS("background-color", ownGround);
+  await page.keyboard.press("Enter");
+});
+
+test("paints over the background image while a full-screen program fills the screen, and shows the image again after", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "the program is a bash line here");
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ terminal: { appearance: { background: "terminal-wall.gif" } } }));
+  // 1px の GIF。画像の中身ではなく、余白に画像が出ているかを見る。
+  await page.route("**/api/v1/terminal/backgrounds/terminal-wall.gif", async (route) => {
+    await route.fulfill({ body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", "base64"), contentType: "image/gif" });
+  });
+  await openShell(page, installation);
+  await expect.poll(() => surfaceBackgroundImage(page)).toContain("url(");
+
+  await run(page, paintedFullScreen);
+  await expect(screen(page)).toContainText(programDrawn);
+  await expect.poll(() => surfaceBackgroundImage(page)).toBe("none");
+  await expect.poll(() => viewportBackground(page)).toBe(painted);
+
+  await page.keyboard.press("Enter");
+  await expect.poll(() => surfaceBackgroundImage(page)).toContain("url(");
+});
+
+test("leaves a full-screen program alone that only puts bars of one colour at the top and bottom", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "the program is a bash line here");
+  await openShell(page, installation);
+  // 上と下の行だけを同じ色で端まで塗り、間は塗らない（ncdu のような形）。
+  const bars = "printf '\\033[?1049h\\033[48;2;16;32;48m\\033[1;1H\\033[K%s\\033[%d;1H\\033[K\\033[0m' \"bars-$((40+2))\" \"$(tput lines)\"; read; printf '\\033[?1049l'";
+  await run(page, bars);
+  await expect(screen(page)).toContainText("bars-42");
+  await expect(page.locator("[data-terminal-host][data-program-background]")).toHaveCount(0);
   await page.keyboard.press("Enter");
 });

@@ -31,7 +31,7 @@ describe("rowBackground", () => {
   });
 });
 
-const painted: ProgramScreen = { setByProgram: null, fullScreen: true, topRow: "#102030", bottomRow: "#102030" };
+const painted: ProgramScreen = { setByProgram: null, fullScreen: true, topRow: "#102030", bottomRow: "#102030", bodyPainted: true, redrawing: false };
 
 describe("programBackgroundOf", () => {
   it("fills with the colour a full-screen program painted from the top row to the bottom row", () => {
@@ -44,6 +44,10 @@ describe("programBackgroundOf", () => {
     expect(programBackgroundOf("always", output, null)).toBe("#102030");
   });
 
+  it("does not start filling for bars at the top and bottom over an unpainted screen", () => {
+    expect(programBackgroundOf("auto", { ...painted, bodyPainted: false }, null)).toBeNull();
+  });
+
   it("does not start filling when only one edge row has the colour", () => {
     expect(programBackgroundOf("auto", { ...painted, topRow: "#303030" }, null)).toBeNull();
     expect(programBackgroundOf("auto", { ...painted, bottomRow: undefined }, null)).toBeNull();
@@ -54,8 +58,14 @@ describe("programBackgroundOf", () => {
     expect(programBackgroundOf("auto", { ...painted, topRow: "#303030", bottomRow: "#404040" }, "#102030")).toBeNull();
   });
 
+  it("keeps the colour while a full-screen program has yet to repaint after the terminal was resized", () => {
+    const resized = { ...painted, topRow: undefined, bottomRow: undefined, bodyPainted: false, redrawing: true };
+    expect(programBackgroundOf("auto", resized, "#102030")).toBe("#102030");
+    expect(programBackgroundOf("always", { ...resized, fullScreen: false }, "#102030")).toBeNull();
+  });
+
   it("uses a background colour the program set, on any screen", () => {
-    const setByProgram = { setByProgram: "#fdf6e3", fullScreen: false, topRow: undefined, bottomRow: undefined };
+    const setByProgram = { setByProgram: "#fdf6e3", fullScreen: false, topRow: undefined, bottomRow: undefined, bodyPainted: false, redrawing: false };
     expect(programBackgroundOf("auto", setByProgram, null)).toBe("#fdf6e3");
   });
 
