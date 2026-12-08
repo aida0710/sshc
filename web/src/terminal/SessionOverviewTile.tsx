@@ -20,7 +20,7 @@ export function SessionOverviewTile({ entry, preview, current, hidden, buttonRef
   // hidden は、縮小画面をタイルの外で動かしているあいだ、タイルの中の縮小画面を隠すか。
   hidden: boolean;
   buttonRef: Ref<HTMLButtonElement> | undefined;
-  previewRef: Ref<HTMLDivElement> | undefined;
+  previewRef: Ref<HTMLSpanElement> | undefined;
   onChoose: () => void;
 }) {
   const t = useTranslate();
@@ -39,13 +39,13 @@ export function SessionOverviewTile({ entry, preview, current, hidden, buttonRef
         onClick={onChoose}
         className={`sshc-focus-inset flex w-full min-w-0 flex-col gap-2 rounded-card border p-1.5 pb-2 text-left transition-colors ${current ? "border-accent bg-select-fill" : "border-line bg-card"}`}
       >
-        <div
+        <span
           ref={previewRef}
           data-flying={hidden ? "" : undefined}
-          className="sshc-session-overview-preview w-full overflow-hidden rounded-inset border border-line"
+          className="sshc-session-overview-preview block w-full overflow-hidden rounded-inset border border-line"
         >
           {preview === null ? <NoPreview /> : <ScreenPreviewImage preview={preview} />}
-        </div>
+        </span>
         <span className="flex min-w-0 items-start gap-2 px-1">
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />
           <span className="min-w-0 grow">
@@ -63,8 +63,8 @@ export function SessionOverviewTile({ entry, preview, current, hidden, buttonRef
 function NoPreview() {
   const t = useTranslate();
   return (
-    <div className="flex size-full items-center justify-center bg-term-bg px-2 text-center text-2xs text-ink-faint">
+    <span className="flex size-full items-center justify-center bg-term-bg px-2 text-center text-2xs text-ink-faint">
       {t("terminal.sessionOverviewNoPreview")}
-    </div>
+    </span>
   );
 }

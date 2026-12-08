@@ -8,17 +8,18 @@ import type { ScreenPreview, ScreenPreviewRun } from "./screenPreview";
 //
 // 行の高さは、縮めたあとの全部の行が枠の高さにちょうど収まるように決める。枠はターミナルの枠と同じ縦横の比なので、
 // 行はターミナルと同じ所に並び、タイルとターミナルのあいだを動かしても行がずれない。字の形は縦横に引き伸ばさない。
+// タイルのボタンの中に置くので、要素は span だけで組む。
 export function ScreenPreviewImage({ preview }: { preview: ScreenPreview }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const screen = useRef<HTMLPreElement>(null);
+  const frame = useRef<HTMLSpanElement>(null);
+  const screen = useRef<HTMLSpanElement>(null);
   const fit = useFit({ frame, screen, rows: preview.rows.length });
   const frameColours: CSSProperties = {
     ...(preview.background === undefined ? {} : { backgroundColor: preview.background }),
     ...(preview.foreground === undefined ? {} : { color: preview.foreground }),
   };
   return (
-    <div ref={frame} aria-hidden="true" data-screen-preview="" style={frameColours} className="relative size-full overflow-hidden bg-term-bg">
-      <pre
+    <span ref={frame} aria-hidden="true" data-screen-preview="" style={frameColours} className="relative block size-full overflow-hidden bg-term-bg">
+      <span
         ref={screen}
         style={{
           width: `${preview.cols}ch`,
@@ -26,14 +27,14 @@ export function ScreenPreviewImage({ preview }: { preview: ScreenPreview }) {
           ...(fit.lineHeightPx === null ? {} : { lineHeight: `${fit.lineHeightPx}px` }),
           ...(preview.fontFamily === undefined ? {} : { fontFamily: preview.fontFamily }),
         }}
-        className="absolute bottom-0 left-0 m-0 origin-bottom-left select-none whitespace-pre font-mono text-3xs leading-tight"
+        className="absolute bottom-0 left-0 block origin-bottom-left select-none whitespace-pre font-mono text-3xs leading-tight"
       >
         {preview.rows.map((runs, row) => (
           // 行は並びの位置で見分ける。写しは開くたびに作り直し、行が入れ替わることは無い。
-          <div key={row}>{runs.length === 0 ? " " : runs.map((run, index) => <PreviewRun key={index} run={run} />)}</div>
+          <span key={row} className="block">{runs.length === 0 ? " " : runs.map((run, index) => <PreviewRun key={index} run={run} />)}</span>
         ))}
-      </pre>
-    </div>
+      </span>
+    </span>
   );
 }
 

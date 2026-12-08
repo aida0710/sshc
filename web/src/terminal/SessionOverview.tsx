@@ -19,7 +19,8 @@ import type { SessionOverviewControls } from "./useSessionOverview";
 // 動き（sessionOverviewMotion が "zoom" のとき）: 開くと、出ていたターミナルの画面が自分のタイルへ縮み、ほかは
 // 短いフェードで現れる。選ぶと、そのタイルの縮小画面がターミナルの枠いっぱいに広がり、ほかはフェードで消える。
 // 選ばずに閉じたときは、出ていたセッションのタイルが広がって戻る。"fade" のときと、動きを減らす設定のときは、
-// 広がる・縮む動きを付けない。長さと曲線は index.css の .sshc-session-overview にある。
+// 広がる・縮む動きを付けない。チャットがターミナルを覆っていたセッションも、フェードだけにする。長さと曲線は
+// index.css の .sshc-session-overview にある。
 export function SessionOverview({ controls, entries, previews }: {
   controls: SessionOverviewControls;
   // entries は、並べるセッション（今のエンジンの、サイドバーに出ているもの）。
@@ -49,7 +50,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
   const panel = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const shownButton = useRef<HTMLButtonElement>(null);
-  const tilePreviews = useRef(new Map<string, HTMLDivElement>());
+  const tilePreviews = useRef(new Map<string, HTMLElement>());
   // 縮小画面は開いたときの画面にし、開いているあいだは替えない。
   const [shots] = useState(() => new Map(entries.map((entry) => [activityRowKey(entry), previews.read(activityRowKey(entry))] as const)));
   const [flight, setFlight] = useState<Flight | null>(null);
@@ -66,7 +67,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
   // 開くとき: 出ていたターミナルの画面を、そのタイルへ縮める。タイルが一覧の外にあれば、先に見える所へ送る。
   useLayoutEffect(() => {
     const tile = shownKey === null ? undefined : tilePreviews.current.get(shownKey);
-    if (!zooms || origin === null || shownKey === null || tile === undefined) return;
+    if (!zooms || origin === null || shownKey === null || tile === undefined || shots.get(shownKey)?.underChat === true) return;
     revealInList(tile.closest("li") ?? tile, list.current);
     const to = boxIn(tile, layer.current);
     if (to !== null) setFlight({ key: shownKey, direction: "in", origin, tile: to });
@@ -83,7 +84,8 @@ function OpenSessionOverview({ controls, entries, previews }: {
     const tile = key === null ? undefined : tilePreviews.current.get(key);
     const tileBox = tile === undefined ? null : boxIn(tile, layer.current);
     const terminalBox = controls.measureOrigin();
-    setFlight(zooms && key !== null && tileBox !== null && terminalBox !== null ? { key, direction: "out", origin: terminalBox, tile: tileBox } : null);
+    const coveredByChat = key !== null && shots.get(key)?.underChat === true;
+    setFlight(zooms && !coveredByChat && key !== null && tileBox !== null && terminalBox !== null ? { key, direction: "out", origin: terminalBox, tile: tileBox } : null);
     if (chosenKey === null) controls.close();
     else controls.choose(chosenKey);
   }

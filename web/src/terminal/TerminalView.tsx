@@ -449,6 +449,10 @@ export function TerminalView({
   });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
+  // chatCoversTerminal は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
+  // タイルのあいだを動かさない（見ているチャットから、隠れていたターミナルへ急に変わるため）。
+  const chatCoversTerminal = useRef(false);
+  chatCoversTerminal.current = phoneConversation && conversation.conversation !== null;
   // チャットだけを出しているあいだは、ターミナルの右下はチャットの裏に隠れるので、知らせはチャットの入力欄の上に出す。
   const noticeInConversation = conversation.conversation !== null && conversation.view === "conversation";
   const composerField = composer.fieldRef;
@@ -530,7 +534,7 @@ export function TerminalView({
     assembled.current = built;
     terminal.current = built.view;
     // 全体表示の縮小画面のために、画面を読む関数を置く。片付けるときは、ターミナルを壊す前に最後の画面を残す。
-    const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => screenPreviewOf(built.view));
+    const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => ({ ...screenPreviewOf(built.view), underChat: chatCoversTerminal.current }));
     return () => {
       releasePreview?.();
       built.dispose();

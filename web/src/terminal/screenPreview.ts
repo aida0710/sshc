@@ -21,6 +21,8 @@ export type ScreenPreview = {
   background?: string;
   foreground?: string;
   fontFamily?: string;
+  // underChat は、写したときに、スマホのチャットがターミナルを覆っていたか（TerminalView が付ける）。
+  underChat?: boolean;
 };
 
 type PreviewedTerminal = Pick<Terminal, "buffer" | "rows" | "cols" | "options">;
