@@ -123,4 +123,41 @@ describe("TerminalLinkPopover", () => {
     await waitFor(() => expect(terminalInput).toHaveFocus());
     terminalInput.remove();
   });
+  it("別のマシンの localhost のリンクで「毎回聞く」なら、転送して開くか、そのまま開くかを選ばせる", async () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <LanguageProvider>
+        <TerminalLinkPopover
+          selection={{ link: { kind: "url", text: "http://localhost:5173/", target: "http://localhost:5173/", start: 0, end: 22 }, x: 20, y: 30 }}
+          opening="ask"
+          onOpen={onOpen}
+          onClose={onClose}
+        />
+      </LanguageProvider>,
+    );
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Forward and open", "Open as is", "Copy link"]);
+    await userEvent.click(screen.getByRole("button", { name: "Open as is" }));
+    expect(onOpen).toHaveBeenCalledWith("direct");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("転送して開く設定なら、ブラウザで開く代わりに転送して開く", async () => {
+    const onOpen = vi.fn();
+    render(
+      <LanguageProvider>
+        <TerminalLinkPopover
+          selection={{ link: { kind: "url", text: "http://localhost:5173/", target: "http://localhost:5173/", start: 0, end: 22 }, x: 20, y: 30 }}
+          opening="forward"
+          onOpen={onOpen}
+          onClose={() => undefined}
+        />
+      </LanguageProvider>,
+    );
+
+    expect(screen.queryByRole("button", { name: "Open in browser" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Forward and open" }));
+    expect(onOpen).toHaveBeenCalledWith("forwarded");
+  });
 });

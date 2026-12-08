@@ -1,11 +1,9 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect } from "react";
 import { useTranslate } from "../i18n/context";
+import { FloatNoticeLayer, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
 import { IconButton } from "../ui/IconButton";
 import { Icon } from "../ui/icons";
-import { Presence } from "../ui/Presence";
-import { useToastStack } from "../ui/toastStack";
-import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
+import { useNoticeHold } from "../ui/useNoticeHold";
 import type { ClosedSession } from "./closedSessions";
 
 // 閉じた知らせを出しておく長さ。名前を読んで［取り消す］へ手を動かすのに足り、画面に居座らない長さにした。
@@ -13,8 +11,7 @@ import type { ClosedSession } from "./closedSessions";
 // 検索から戻せる。
 export const closedSessionToastMs = 8000;
 
-// ClosedSessionToast は、セッションを閉じたことと［取り消す］を知らせで出す。PC では画面の下に、ほかの短い知らせと
-// 積んで出す。スマホでは、下にターミナルのキーバーと入力欄があり、8秒も覆うと打てないので、上のバーのすぐ下に出す。
+// ClosedSessionToast は、セッションを閉じたことと［取り消す］を知らせで出す。置く場所は FloatNoticeLayer が決める。
 // 指やポインタを載せているあいだと、中のボタンにフォーカスがあるあいだは消さない。出入りの動きは index.css の
 // .sshc-float-notice。
 export function ClosedSessionToast({ closed, onUndo, onDismiss }: {
@@ -22,32 +19,21 @@ export function ClosedSessionToast({ closed, onUndo, onDismiss }: {
   onUndo: (id: string) => void;
   onDismiss: () => void;
 }) {
-  const stack = useToastStack();
-  const phone = useMediaQuery(mobileViewportQuery);
-  const toast = (
-    <Presence>
-      {closed === null ? null : <ClosedSessionToastCard key={closed.id} closed={closed} placement={phone ? "top" : "bottom"} onUndo={onUndo} onDismiss={onDismiss} />}
-    </Presence>
+  return (
+    <FloatNoticeLayer notice={(placement) => (closed === null ? null : (
+      <ClosedSessionToastCard key={closed.id} closed={closed} placement={placement} onUndo={onUndo} onDismiss={onDismiss} />
+    ))} />
   );
-  if (phone) {
-    return (
-      <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--app-viewport-top,0px)+3.5rem)] z-above-dialog flex justify-center px-4">
-        {toast}
-      </div>
-    );
-  }
-  return stack === null ? toast : createPortal(toast, stack);
 }
 
 function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
   closed: ClosedSession;
-  placement: "top" | "bottom";
+  placement: FloatNoticePlacement;
   onUndo: (id: string) => void;
   onDismiss: () => void;
 }) {
   const t = useTranslate();
-  const [held, setHeld] = useState({ pointer: false, focus: false });
-  const holding = held.pointer || held.focus;
+  const { holding, handlers } = useNoticeHold();
   useEffect(() => {
     if (holding) return;
     const timer = window.setTimeout(onDismiss, Math.min(closedSessionToastMs, Math.max(0, closed.undoUntil - Date.now())));
@@ -58,12 +44,7 @@ function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
       data-closed-session-toast={closed.id}
       data-placement={placement}
       className="sshc-float-notice pointer-events-auto flex max-w-md items-center gap-1 rounded-md border border-line bg-toolbar/95 py-1 pl-3 pr-1 text-xs text-ink shadow-float"
-      onPointerEnter={() => setHeld((current) => ({ ...current, pointer: true }))}
-      onPointerLeave={() => setHeld((current) => ({ ...current, pointer: false }))}
-      onFocus={() => setHeld((current) => ({ ...current, focus: true }))}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setHeld((current) => ({ ...current, focus: false }));
-      }}
+      {...handlers}
     >
       <span title={closed.title} className="min-w-0 truncate pr-2">{t("terminal.closedNotice", { title: closed.title })}</span>
       <button data-press-shrink="" type="button" onClick={() => onUndo(closed.id)}

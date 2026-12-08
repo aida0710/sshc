@@ -1057,6 +1057,13 @@ export const en = {
   "terminal.linkEditSFTP": "Edit with SFTP",
   "terminal.linkDownloadSFTP": "Download with SFTP",
   "terminal.linkCopy": "Copy link",
+  "terminal.linkOpenForwarded": "Forward and open",
+  "terminal.linkOpenDirect": "Open as is",
+  "terminal.localhostForwarding": "Forwarding {destination} on {machine}…",
+  "terminal.localhostForwarded": "Opened {destination} on {machine} through a forward",
+  "terminal.localhostForwardReused": "Opened {destination} on {machine} through its running forward",
+  "terminal.localhostForwardFailed": "Could not forward {destination} on {machine}",
+  "terminal.localhostForwardStop": "Stop forwarding",
   "sftp.linkTargetInvalid": "This terminal link is no longer available.",
   "sftp.linkTargetNotFound": "The remote path no longer exists.",
   "sftp.linkTargetNotFile": "The remote path is not a file.",
@@ -1333,6 +1340,9 @@ export const en = {
   "terminal.touchModeMouseShort": "Mouse",
   "terminal.touchLinkUnderlinesLabel": "Always underline links",
   "terminal.touchLinkUnderlinesHint": "With touch, the URLs and paths a tap opens get a line in the accent colour. With a mouse, only the link under the pointer gets one.",
+  "terminal.localhostLinksLabel": "localhost links",
+  "terminal.localhostLinksAsk": "Ask each time",
+  "terminal.localhostLinksHint": "How a localhost link in an SSH session opens. A forward listens only on 127.0.0.1.",
   "terminal.osc52Hint":
     "Allow remote programs to write to the system clipboard via OSC 52 in every terminal",
   "terminal.osc52Enabled":

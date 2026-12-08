@@ -42,7 +42,7 @@ import { cellAtPoint, type BufferCell, type ScreenPoint } from "./tappedLink";
 import { registerTerminalActions } from "./terminalActions";
 import { terminalCopyActions, type TerminalCopyActions } from "./terminalCopyActions";
 import { isInNoticeCard } from "./terminalFocus";
-import { openTerminalURL, type TerminalLinkSelection } from "./TerminalLinkPopover";
+import type { TerminalLinkSelection } from "./TerminalLinkPopover";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { terminalTheme } from "./theme";
 import type { ProgramBackgroundFill } from "./programBackground";
@@ -121,6 +121,8 @@ export type TerminalWiring = {
   // 設定の大きさに戻す。
   zoom: (zoomed: { base: number; size: number } | null) => void;
   selectLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
+  // openLink は、修飾キーを押したままのクリックで URL をすぐ開く。localhost のリンクを転送してから開くかは、画面が決める。
+  openLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
   openQuickCommands: () => void;
   takeModifiers: () => KeyModifiers;
   search: {
@@ -189,6 +191,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     webglSettled: () => fitLater(),
     ligatures: start.ligatures,
     selectLink: wiring.selectLink,
+    openLink: wiring.openLink,
   });
   const { view, fit, searchAddon, serializeAddon, renderer } = parts;
   const measured = () => container.clientWidth !== 0 && container.clientHeight !== 0;
@@ -266,7 +269,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     allowWindowsPaths: () => live().allowWindowsPaths,
   });
   const terminalLinks = attachLinkProvider(view, {
-    open: openTerminalURL,
+    open: wiring.openLink,
     select: wiring.selectLink,
     point: linkUnderlines.point,
     allowWindowsPaths: () => live().allowWindowsPaths,

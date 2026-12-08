@@ -1462,6 +1462,16 @@ select:not([multiple]):not([size]) {
     scale: 0.96;
   }
 }
+/* 浮かべた知らせの中身が次の段へ替わったとき（転送を待つ → 開いた・転送できなかった）。枠はそのままにして、中身だけを
+   短いフェードで入れ替え（0.18秒）、同じ知らせの続きだと分かるようにする。 */
+.sshc-notice-swap {
+  animation: sshc-notice-swap-enter 180ms ease-out;
+}
+@keyframes sshc-notice-swap-enter {
+  from {
+    opacity: 0;
+  }
+}
 /* 閉じる・戻るセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。閉じるときは、閉じる
    操作を送る前に、行を畳みペインを薄くする（0.2秒。消えるほうは短く）。戻ったときは、行を広げペインを少し縮めた所から
    浮かべる（0.32秒、止まり際をゆっくり）。どの行・どのペインが消えたか、どこへ戻ったかを目で追えるようにする。

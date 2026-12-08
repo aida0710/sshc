@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
 import { terminalSessionsApi, type TerminalForward, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { forwardDirective, forwardHintKeys, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
-import { describeForwardProblem, forwardProblemIsSpecific } from "./forwardProblem";
+import { describeForwardFailure, describeForwardProblem } from "./forwardProblem";
 import { savedConnectionOf, terminalSubtitle } from "./terminalPresentation";
 import { CopyButton } from "../ui/CopyButton";
 import { CheckboxField, control, Field, hintText, sectionHeading } from "../ui/form";
@@ -85,7 +84,7 @@ export function TerminalPortForwards({
       setDestination("");
       await onChanged?.();
     } catch (caught) {
-      setError(forwardError(t, caught));
+      setError(describeForwardFailure(t, caught));
     } finally {
       setBusy(false);
     }
@@ -102,7 +101,7 @@ export function TerminalPortForwards({
       showToast(t("terminal.forwardStopped"), { tone: "success" });
       await onChanged?.();
     } catch (caught) {
-      setError(forwardError(t, caught));
+      setError(describeForwardFailure(t, caught));
     } finally {
       setStopping("");
     }
@@ -246,17 +245,4 @@ function forwardAddress(forward: TerminalForward, t: ReturnType<typeof useTransl
 // forwardCopyValue は、ほかのプログラムに貼る宛先。SOCKS の転送は、そのまま設定に書ける形にする。
 function forwardCopyValue(forward: TerminalForward): string {
   return forward.kind === "dynamic" ? `socks5://${forward.listen}` : forward.listen;
-}
-
-function forwardError(t: ReturnType<typeof useTranslate>, caught: unknown): string {
-  if (caught instanceof ApiError) {
-    if (caught.code === "terminal_forward_bind_failed") {
-      const reason = caught.problem?.reason ?? "";
-      if (forwardProblemIsSpecific(reason)) return describeForwardProblem(t, reason);
-      if (caught.problem?.detail) return t("terminal.forwardBindFailed", { detail: caught.problem.detail });
-    }
-    if (caught.code === "terminal_forward_unavailable") return t("terminal.forwardUnavailable");
-    if (caught.code === "invalid_terminal_forward" || caught.code === "invalid_request") return t("terminal.forwardInvalid");
-  }
-  return t("terminal.forwardFailed");
 }

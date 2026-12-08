@@ -9,7 +9,7 @@ import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
 import { linkTextNamesTarget, modifierOpensLink, osc8Link } from "./links";
 import type { ScreenPoint } from "./tappedLink";
-import { openTerminalURL, type TerminalLinkSelection } from "./TerminalLinkPopover";
+import type { TerminalLinkSelection } from "./TerminalLinkPopover";
 import { redrawOnceSymbolFontLoads } from "./terminalSymbolFont";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 import { attachWebglWhileShown } from "./webgl";
@@ -31,6 +31,8 @@ export type TerminalViewOptions = {
   ligatures: boolean;
   // selectLink opens what an OSC 8 link offers, for a click without the modifier that opens it at once.
   selectLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
+  // openLink は、修飾キーを押したままのクリックで OSC 8 のリンクをすぐ開く。
+  openLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
 };
 
 // TerminalViewParts is a terminal opened in its container, with the addons the view still reaches for.
@@ -78,7 +80,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
         const link = osc8Link({ target, visibleText: bufferRangeText(view.buffer.active, range), start: range.start.x - 1, end: range.end.x });
         if (link === null) return;
         if (modifierOpensLink(event) && linkTextNamesTarget(link)) {
-          openTerminalURL(link.target);
+          options.openLink(link, event);
           return;
         }
         options.selectLink(link, event);

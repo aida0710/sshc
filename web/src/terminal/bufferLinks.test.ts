@@ -72,7 +72,7 @@ describe("wrapped terminal links", () => {
     terminal.registerLinkProvider = (registered) => { provider = registered; return { dispose() {} }; };
     const opened: string[] = [];
     const selected: string[] = [];
-    attachLinkProvider(terminal, { open: (target) => opened.push(target), select: (link) => selected.push(link.target), point: () => {} });
+    attachLinkProvider(terminal, { open: (link) => opened.push(link.target), select: (link) => selected.push(link.target), point: () => {} });
     try {
       const links = await new Promise<ILink[] | undefined>((resolve) => provider?.provideLinks(2, resolve));
       expect(links).toHaveLength(1);
@@ -157,7 +157,7 @@ describe("見えないセルを含むリンク", () => {
     let provider: ILinkProvider | undefined;
     terminal.registerLinkProvider = (registered) => { provider = registered; return { dispose() {} }; };
     const opened: string[] = [];
-    attachLinkProvider(terminal, { open: (target) => opened.push(target), select: () => {}, point: () => {} });
+    attachLinkProvider(terminal, { open: (link) => opened.push(link.target), select: () => {}, point: () => {} });
     try {
       const links = await new Promise<ILink[] | undefined>((resolve) => provider?.provideLinks(1, resolve));
       for (const link of links ?? []) link.activate(new MouseEvent("click", { ctrlKey: true }), link.text);

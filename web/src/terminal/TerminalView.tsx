@@ -36,6 +36,8 @@ import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 import type { ExitReport } from "./stream";
 import { useTouchLinkUnderlines } from "./touchLinkUnderlines";
 import { TerminalLinkPopover, type TerminalLinkSelection } from "./TerminalLinkPopover";
+import { LocalhostForwardNotice } from "./LocalhostForwardNotice";
+import { useLocalhostLinkForwarding } from "./useLocalhostLinkForwarding";
 import { TerminalQuickCommands } from "./TerminalQuickCommands";
 import { TerminalOverflowMenu } from "./TerminalOverflowMenu";
 import { TerminalPortForwards } from "./TerminalPortForwards";
@@ -393,6 +395,8 @@ export function TerminalView({
     notice: setTerminalNotice,
   });
   const previewLinkedPath = pathPreview.previewLinkedPath;
+  const forwardApi = useMemo(() => forwardApiFor(runTarget), [runTarget]);
+  const localhostLinks = useLocalhostLinkForwarding({ session, api: forwardApi, onForwardsChanged });
 
   const { modifiers, tap: tapModifier, takeModifiers } = useModifierKeys();
   const keyBarLayout = useKeyBarLayout();
@@ -485,6 +489,18 @@ export function TerminalView({
     setLinkSelection({ link, x: point.clientX + linkPopoverOffsetPx, y: point.clientY + linkPopoverOffsetPx });
   }, [previewLinkedPath]);
 
+  // 修飾キーを押したままのクリックは、URL をすぐ開く。別のマシンの localhost のリンクは、設定で「毎回聞く」なら
+  // メニューで開き方を選ばせ、そうでなければ転送してから開く（useLocalhostLinkForwarding）。
+  const { openingOf: localhostLinkOpening, open: openLocalhostLink } = localhostLinks;
+  const openLinkAt = useCallback((link: TerminalLinkSelection["link"], point: ScreenPoint) => {
+    const opening = localhostLinkOpening(link.target);
+    if (opening === "ask") {
+      selectLinkAt(link, point);
+      return;
+    }
+    openLocalhostLink(link.target, opening === "forward" ? "forwarded" : "direct");
+  }, [localhostLinkOpening, openLocalhostLink, selectLinkAt]);
+
   // ターミナルはセッションごとに1度だけ組み立てる（terminalAssembly.ts）。設定・関数・翻訳は live を通して
   // 読まれるか、下の effect が当て直すので、アドオンと WebSocket を作り直さない。
   useEffect(() => {
@@ -519,6 +535,7 @@ export function TerminalView({
         dropPasteReview: () => setPendingPaste(null),
         zoom,
         selectLink: selectLinkAt,
+        openLink: openLinkAt,
         openQuickCommands,
         takeModifiers,
         search,
@@ -900,7 +917,7 @@ export function TerminalView({
       {portForwardsOpen ? (
         <TerminalPortForwards
           session={session}
-          api={forwardApiFor(runTarget)}
+          api={forwardApi}
           isRunTargetSession={runTarget !== undefined}
           {...(onForwardsChanged === undefined ? {} : { onChanged: onForwardsChanged })}
           onClose={() => setPortForwardsOpen(false)}
@@ -920,9 +937,12 @@ export function TerminalView({
       {linkSelection === null ? null : (
         <TerminalLinkPopover
           selection={linkSelection}
+          opening={localhostLinks.openingOf(linkSelection.link.target)}
+          onOpen={(choice) => localhostLinks.open(linkSelection.link.target, choice)}
           onClose={() => setLinkSelection(null)}
         />
       )}
+      {inPane && onScreen ? <LocalhostForwardNotice notice={localhostLinks.notice} onStop={localhostLinks.stop} onDismiss={localhostLinks.dismiss} /> : null}
       {pathPreview.previewAlias === undefined || pathPreview.shown === null ? null : (
         <FilePreviewDialog
           alias={pathPreview.previewAlias}
