@@ -1353,6 +1353,36 @@ select:not([multiple]):not([size]) {
   opacity: 0;
   translate: 0 4px;
 }
+/* 切れているターミナル（terminal/TerminalOfflinePill.tsx、TerminalView.tsx）。最後の画面を薄く残し、知らせを浮かべる。
+   薄くなるのは速く（0.22秒）、知らせは止まり際をゆっくりにして下から浮かべる（0.32秒）。消えるほうは出るより短くする。
+   上の端に置く知らせ（チャットの上）は、上から降ろす。layer の外にあるので、Presence の :where の規則に勝つ。 */
+.sshc-terminal-dimmable {
+  transition: opacity 220ms ease-out, filter 220ms ease-out;
+}
+.sshc-terminal-dimmable[data-offline] {
+  opacity: 0.4;
+  filter: saturate(0.5);
+}
+.sshc-offline-pill {
+  --offline-pill-from: 10px;
+  animation: sshc-offline-pill-enter 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: opacity 200ms ease-in, translate 200ms ease-in, scale 200ms ease-in, border-color 200ms ease-out;
+}
+.sshc-offline-pill[data-placement="top"] {
+  --offline-pill-from: -10px;
+}
+[data-presence="exiting"] > .sshc-offline-pill {
+  opacity: 0;
+  translate: 0 calc(var(--offline-pill-from) * 0.6);
+  scale: 0.98;
+}
+@keyframes sshc-offline-pill-enter {
+  from {
+    opacity: 0;
+    translate: 0 var(--offline-pill-from);
+    scale: 0.96;
+  }
+}
 /* A short wait needs no word: this mark only comes up once the wait is long enough to be noticed. */
 .sshc-slow-status {
   animation: sshc-slow-status-enter 150ms ease-out 400ms both;

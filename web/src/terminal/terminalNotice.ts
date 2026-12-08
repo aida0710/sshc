@@ -1,4 +1,5 @@
 import type { TerminalSession } from "../api/terminalSessions";
+import { offlineCoverFor } from "./offlineCover";
 import { exitedAbnormally } from "./sessionStatus";
 import type { StreamLink } from "./streamLink";
 
@@ -8,15 +9,14 @@ import type { StreamLink } from "./streamLink";
 export type TerminalNotice =
   | { kind: "host-key"; key: string }
   | { kind: "ended"; key: string }
-  | { kind: "reconnecting"; key: string }
-  | { kind: "link-stopped"; key: string }
   | { kind: "password-save"; key: string }
   | { kind: "resume-program"; key: string }
   | { kind: "notification-permission"; key: string };
 
-// terminalNoticeFor picks the card for a session, if any. A clean exit (the person typed exit) and a link to the engine
-// that is still retrying by itself stay in the strip alone. asksNotificationPermission (the app has a reason to ask now,
-// see useNotificationPermissionNotice) comes last: what is wrong with the session goes first.
+// terminalNoticeFor は、セッションに出すカードを選ぶ。無ければ null。正常な終了（ユーザーが exit と打った）は、帯だけが
+// 言う。覆ったターミナル（offlineCoverFor）にはカードを出さない。カードの場所には知らせがあり、カードが尋ねることは、
+// ターミナルが戻るまで待てる。asksNotificationPermission（アプリに今尋ねる理由がある。
+// useNotificationPermissionNotice）は最後に見る。セッションの問題を先に言う。
 export function terminalNoticeFor(session: TerminalSession, link: StreamLink, asksNotificationPermission = false): TerminalNotice | null {
   if (session.state === "exited" && session.exited !== undefined) {
     if (session.problem === "" && !exitedAbnormally(session)) return null;
@@ -28,8 +28,7 @@ export function terminalNoticeFor(session: TerminalSession, link: StreamLink, as
   if (question !== undefined && (session.state === "connecting" || session.state === "reconnecting")) {
     return { kind: "host-key", key: `${noticeKeyPrefix(session.id)}host-key:${question.fingerprint}` };
   }
-  if (session.state === "reconnecting") return { kind: "reconnecting", key: `${noticeKeyPrefix(session.id)}reconnecting` };
-  if (link.phase === "stopped" && !link.gone) return { kind: "link-stopped", key: `${noticeKeyPrefix(session.id)}link-stopped` };
+  if (offlineCoverFor(session, link) !== null) return null;
   if (session.passwordSaveQuestion === true) return { kind: "password-save", key: `${noticeKeyPrefix(session.id)}password-save` };
   if (session.resume !== undefined) return { kind: "resume-program", key: `${noticeKeyPrefix(session.id)}resume:${session.resume.command}` };
   if (asksNotificationPermission) return { kind: "notification-permission", key: `${noticeKeyPrefix(session.id)}notification-permission` };

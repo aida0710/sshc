@@ -86,11 +86,11 @@ Passwords, passphrases, TOTP codes, setup keys and environment variable values a
 
 ### Disconnects and reconnects
 
-A dropped SSH session retries automatically with a growing delay.
+A dropped SSH session retries automatically with a growing delay. While it reconnects, the terminal shows its last screen dimmed with a "Reconnecting" notice at the bottom. You can still scroll through the output.
 
 | Action | Result |
 | --- | --- |
-| **Stop reconnecting** at the top of the pane, while it waits | Abandons the loop. The session stays listed as exited so you can reconnect by hand or close it |
+| **Stop** in the notice at the bottom of the terminal, while it waits | Abandons the loop. The session stays listed as exited so you can reconnect by hand or close it |
 | Reconnect an exited SSH session | Reconnects in the same pane while retaining its scrollback |
 | Enter in a session that ended because of its connection | Reconnects. Other keys are dropped |
 | The send button on a phone | Reconnects and keeps what you typed in the text box |

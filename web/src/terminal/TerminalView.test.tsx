@@ -748,11 +748,12 @@ describe("TerminalView", () => {
       reconnect: { attempt: 2, limit: 5, retryAt: "2026-09-18T00:00:10Z", problem: "reconnect_failed" },
     }} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} onStopReconnect={onStopReconnect} />);
 
-    expect(screen.getByText("reconnecting 2/5 · connecting")).toBeVisible();
-    // The card over the terminal offers it larger; the strip above keeps it for a person who hid the card.
-    expect(screen.getAllByRole("button", { name: "Stop reconnecting" })).toHaveLength(2);
-    const card = screen.getByRole("region", { name: "The connection to tv was lost" });
-    await userEvent.click(within(card).getByRole("button", { name: "Stop reconnecting" }));
+    // 知らせは1つだけで、帯とカードは同じことを言わない。
+    const pill = document.querySelector<HTMLElement>("[data-offline-pill]")!;
+    expect(pill).toHaveTextContent("Reconnecting");
+    expect(pill).toHaveTextContent("2/5, connecting…");
+    expect(screen.getAllByRole("button", { name: "Stop" })).toHaveLength(1);
+    await userEvent.click(within(pill).getByRole("button", { name: "Stop" }));
     expect(onStopReconnect).toHaveBeenCalledOnce();
   });
 
@@ -779,13 +780,20 @@ describe("TerminalView", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     streams[0]!.handlers.onClose();
 
-    expect(await screen.findByText(/Attempt 2 in 1s/)).toBeVisible();
+    expect(await screen.findByText(/attempt 2 in 1s/)).toBeVisible();
+    // 切れているあいだ、ターミナルは最後の画面を薄く見せる。
+    expect(document.querySelector("[data-terminal-host]")).toHaveAttribute("data-offline");
     await vi.advanceTimersByTimeAsync(1000);
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(streams).toHaveLength(2));
     expect(ticket).toHaveBeenLastCalledWith("a", 5);
     expect(reset).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByText(/Attempt/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/attempt/)).toBeNull());
+    expect(document.querySelector("[data-terminal-host]")).not.toHaveAttribute("data-offline");
+    // つながり直したことを少しのあいだ言い、そのあと消える。
+    expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Connected");
+    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => expect(screen.queryByText("Connected")).toBeNull());
   });
 
   it("warns and restarts byte decoding when detached output exceeded the replay buffer", async () => {
@@ -805,7 +813,7 @@ describe("TerminalView", () => {
     await waitFor(() => expect(streams).toHaveLength(1));
 
     streams[0]!.handlers.onClose();
-    await userEvent.click(await screen.findByRole("button", { name: "Connect now" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Now" }));
 
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(2));
   });
@@ -816,15 +824,13 @@ describe("TerminalView", () => {
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
     streams[0]!.handlers.onClose();
-    await userEvent.click(await screen.findByRole("button", { name: "Stop retrying" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
 
-    // Said in the strip above and in the card over the terminal.
-    expect(screen.getAllByText(/Retrying has stopped/)).toHaveLength(2);
+    expect(screen.getAllByText("Retrying stopped")).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(ticket).toHaveBeenCalledTimes(1);
 
-    const card = screen.getByRole("region", { name: "The connection to the sshc engine was lost" });
-    await userEvent.click(within(card).getByRole("button", { name: "Connect now" }));
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(2));
   });
 
@@ -835,7 +841,7 @@ describe("TerminalView", () => {
     render(<TerminalView session={session} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: ticket }} />);
 
     expect(await screen.findByText(/session no longer exists/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Connect now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 
   it("does not retry after the program exited", async () => {
