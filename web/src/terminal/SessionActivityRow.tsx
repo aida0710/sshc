@@ -6,7 +6,9 @@ import { ActivityMessageLine } from "./ActivityMessageLine";
 import { activityChangedAt, activityGroupOf, activityMessage, type ActivitySession } from "./sessionActivity";
 import type { ShownActivityRow } from "./sessionActivityPresence";
 import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
+import { MutedSessionMark } from "./MutedSessionMark";
 import { SessionMarker } from "./SessionMarker";
+import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 
 const millisecondsPerSecond = 1_000;
@@ -56,7 +58,11 @@ export function SessionActivityRow({ row, entry, selected, showRunTarget, now, o
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />
           <span className="min-w-0 grow">
             <span className="flex min-w-0 items-baseline gap-2 text-ui leading-[18px]">
-              <span title={tooltips ? title : undefined} className={`min-w-0 grow truncate text-ink ${selected ? "font-medium" : ""}`}>{title}</span>
+              {/* 名前は、ワークスペースごとの並びの行と同じく、プログラムの印とミュートの印を付ける。 */}
+              <span className="flex min-w-0 grow items-center gap-1.5">
+                <SessionTitle session={session} tooltip={tooltips} textClassName={selected ? "font-medium text-ink" : "text-ink"} />
+                <MutedSessionMark muted={session.muted === true} />
+              </span>
               {Number.isFinite(elapsedSeconds) ? (
                 <span className="shrink-0 text-2xs tabular-nums text-ink-faint">{formatElapsed(Math.max(0, elapsedSeconds), t)}</span>
               ) : null}

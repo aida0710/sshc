@@ -40,6 +40,18 @@ describe("SessionActivityList", () => {
     expect(row).toHaveAttribute("aria-current", "true");
   });
 
+  it("行の名前は、ワークスペースごとの並びと同じく、プログラムの印とミュートの印を付けて出す", () => {
+    const muted: TerminalSession = {
+      ...session("mirage", { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" }),
+      presentation: { displayTitle: "vim ~/src", titleSource: "program", titlePinned: false, program: "vim", directory: "~/src" }, muted: true,
+    };
+    renderList([source([muted])]);
+
+    const row = screen.getByRole("button", { name: "vim ~/src" });
+    expect(row.querySelector('[data-program="vim"]')).not.toBeNull();
+    expect(row.querySelector("[data-muted-mark]")).not.toBeNull();
+  });
+
   it("待っているものと失敗したものの文は、枠で囲む", () => {
     renderList([source([
       session("mirage", { state: "blocked", kind: "question", message: "Overwrite config.toml?", version: 1, changedAt: "2026-12-08T09:10:00Z" }),

@@ -72,6 +72,8 @@ function workingProgress(session: TerminalSession): boolean {
 
 // activityNeedsAttention は、ユーザーが手を出すまで先へ進まない行か。畳んだサイドバーの開くボタンの点に使う。
 export function activityNeedsAttention(entry: ActivitySession): boolean {
+  // ミュートは通知と音を止める操作なので、畳んだサイドバーの点（気づかせるための印）も止める。行の印は残す。
+  if (entry.session.muted === true) return false;
   const group = activityGroupOf(entry);
   return group === "blocked" || group === "failed";
 }

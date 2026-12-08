@@ -105,6 +105,15 @@ describe("状態ごとの並び", () => {
 
     expect([blocked, failed, done, working].map((entry) => entry !== undefined && activityNeedsAttention(entry))).toEqual([true, true, false, false]);
   });
+
+  it("ミュートしたセッションは、待っていても失敗しても、畳んだサイドバーで知らせない", () => {
+    const [blocked, failed] = rows(source([
+      session("r100", { ...status("blocked", "2026-12-08T09:00:00Z"), muted: true }),
+      session("mirage", { ...status("error", "2026-12-08T09:00:00Z"), muted: true }),
+    ]));
+
+    expect([blocked, failed].map((entry) => entry !== undefined && activityNeedsAttention(entry))).toEqual([false, false]);
+  });
 });
 
 describe("行の下に出す文", () => {

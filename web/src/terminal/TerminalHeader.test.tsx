@@ -30,7 +30,8 @@ describe("TerminalHeader", () => {
     for (const mobile of [false, true]) {
       const { unmount } = renderHeader({ mobile, onOpenOverview: mobile ? undefined : vi.fn() });
       expect(screen.queryByRole("button", { name: /show all sessions/ })).toBeNull();
-      expect(screen.getByText("r100", { selector: "p" })).toBeVisible();
+      // 名前は SessionTitle が段落の中に描く（印とフォルダを並べる span の中）。
+      expect(screen.getByText("r100", { selector: "p > span > span" })).toBeVisible();
       unmount();
     }
   });
