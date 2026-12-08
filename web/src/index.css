@@ -1443,6 +1443,9 @@ select:not([multiple]):not([size]) {
   animation: sshc-muted-mark-grow 320ms cubic-bezier(0.32, 0.72, 0, 1), sshc-muted-mark-fade 160ms ease-out;
   transition: opacity 200ms ease-in, scale 200ms ease-in;
 }
+.sshc-muted-mark[data-settled] {
+  animation: none;
+}
 [data-presence="exiting"] > .sshc-muted-mark {
   opacity: 0;
   scale: 0.6;

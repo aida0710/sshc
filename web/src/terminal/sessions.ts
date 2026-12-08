@@ -82,6 +82,9 @@ export type TerminalSessionsState = {
   // changeNotifications は、セッションをミュートするか、手で付ける未読の印を付けるか外す。エンジンが持つので、
   // ほかのブラウザと CLI にも同じに見える。
   changeNotifications?: (id: string, change: TerminalSessionNotificationsChange) => Promise<boolean>;
+  // clearMarkedUnread は、セッションを見たので、手で付けた未読の印を外す。ユーザーが押した操作ではないので、
+  // 断られても知らせず、一覧を読み直すだけにする。
+  clearMarkedUnread?: (id: string) => Promise<boolean>;
 };
 
 // noSessions is what is handed out before the engine in use answers. It is one
@@ -439,15 +442,24 @@ export function useTerminalSessions(
 
   // 行の印は押した手ですぐ変える。リモートセッションでは答えが SSH 越しに届くためである。断られたら一覧を
   // 読み直して、エンジンの持つ扱いに戻す。
-  const changeNotifications = useCallback(
-    (id: string, change: TerminalSessionNotificationsChange): Promise<boolean> => {
+  const sendNotificationsChange = useCallback(
+    (id: string, change: TerminalSessionNotificationsChange, reportFailure: () => void): Promise<boolean> => {
       setSessions((current) => current.map((session) => (session.id === id ? withNotificationsChange(session, change) : session)));
       return applyMutation(() => api.setTerminalSessionNotifications(id, change), async () => {
-        setProblem(translate("terminal.notificationsChangeFailed"));
+        reportFailure();
         await refresh();
       });
     },
-    [api, applyMutation, refresh, setProblem, translate],
+    [api, applyMutation, refresh],
+  );
+  const changeNotifications = useCallback(
+    (id: string, change: TerminalSessionNotificationsChange): Promise<boolean> =>
+      sendNotificationsChange(id, change, () => setProblem(translate("terminal.notificationsChangeFailed"))),
+    [sendNotificationsChange, setProblem, translate],
+  );
+  const clearMarkedUnread = useCallback(
+    (id: string): Promise<boolean> => sendNotificationsChange(id, { unread: false }, () => undefined),
+    [sendNotificationsChange],
   );
 
   const markExited = useCallback((id: string, exit: ExitReport) => {
@@ -488,7 +500,7 @@ export function useTerminalSessions(
     sessions: loaded ? sessions : noSessions,
     maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, opening: pendingOpens > 0, loaded, restoreOffer,
     rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, closeAll, refresh, markExited,
-    programStateChanged, moveSession, changeNotifications,
+    programStateChanged, moveSession, changeNotifications, clearMarkedUnread,
   };
 }
 

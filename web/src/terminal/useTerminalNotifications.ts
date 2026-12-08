@@ -6,7 +6,7 @@ import { subscribeAndroidNotificationOpened } from "../android/native";
 import { sessionIdFromNotificationTag } from "./notificationTags";
 import { primeNotificationSound } from "./notificationSound";
 import { announceSessionNotification, closeSessionNotification } from "./sessionNotificationAnnouncement";
-import { nextTerminalNotification, programMovedOn, type UnreadSessions } from "./terminalNotifications";
+import { mainProgramState, nextTerminalNotification, programMovedOn, type ProgramStateSeen, type UnreadSessions } from "./terminalNotifications";
 import { useOpenNotifiedSession } from "./useOpenNotifiedSession";
 
 // useTerminalNotifications turns notificationVersion changes into unread marks,
@@ -19,8 +19,8 @@ export function useTerminalNotifications(
   { activeSessionId, t, onOpenSession }: { activeSessionId: string | null; t: Translate; onOpenSession: (id: string) => void },
 ): UnreadSessions {
   const seen = useRef(new Map<string, number>());
-  // programVersions は、セッションごとに、通知が従うプログラムの状態の版を、前に見たときのまま持つ。
-  const programVersions = useRef(new Map<string, number | undefined>());
+  // programStates は、セッションごとに、通知が従うプログラムの状態を、前に見たときのまま持つ。
+  const programStates = useRef(new Map<string, ProgramStateSeen>());
   // muted は、前に見たときミュートしていたセッションである。ミュートした時点で、出ている通知を取り下げる。
   const muted = useRef(new Set<string>());
   const activeSession = useRef(activeSessionId);
@@ -83,13 +83,13 @@ export function useTerminalNotifications(
     for (const id of seen.current.keys()) {
       if (currentIds.has(id)) continue;
       seen.current.delete(id);
-      programVersions.current.delete(id);
+      programStates.current.delete(id);
       muted.current.delete(id);
       closeSessionNotification(id);
     }
     for (const session of sessions) {
-      const previousProgram = programVersions.current.get(session.id);
-      programVersions.current.set(session.id, session.mainProgramStatus?.version);
+      const previousProgram = programStates.current.get(session.id);
+      programStates.current.set(session.id, mainProgramState(session));
       const mutedNow = session.muted === true && !muted.current.has(session.id);
       if (session.muted === true) muted.current.add(session.id);
       else muted.current.delete(session.id);

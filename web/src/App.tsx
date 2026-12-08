@@ -409,7 +409,7 @@ export function App({
   });
   useClearMarkedUnreadOnVisit(terminalSessions.sessions, {
     activeSessionId: terminalFace ? activeSessionId : null,
-    onMarkRead: (id) => void terminalSessions.changeNotifications?.(id, { unread: false }),
+    onMarkRead: (id) => void terminalSessions.clearMarkedUnread?.(id),
   });
   const seenProgramStatus = useSeenProgramStatus(terminalSessions.sessions, terminalFace ? activeSessionId : null);
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });

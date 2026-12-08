@@ -176,6 +176,23 @@ describe("useTerminalNotifications", () => {
       expect(bridge.cancelNotification).toHaveBeenCalledExactlyOnceWith("sshc-terminal-one");
     });
 
+    it("keeps a notification that came while the program works when the program only reports its work again", async () => {
+      const bridge = fakeAndroidBridge();
+      window.sshcAndroid = bridge;
+      vi.spyOn(document, "hasFocus").mockReturnValue(false);
+      const working = (version: number) => ({ state: "working", message: `step ${version}`, version }) as const;
+      const { rerender } = renderHook(
+        ({ current }: { current: TerminalSession[] }) => useTerminalNotifications(current, { activeSessionId: null, t: translate, onOpenSession: vi.fn() }),
+        { initialProps: { current: [{ ...initial, mainProgramStatus: working(1) }] as TerminalSession[] } },
+      );
+      rerender({ current: [{ ...notified(1), mainProgramStatus: working(1) }] });
+      await waitFor(() => expect(bridge.showNotification).toHaveBeenCalled());
+
+      rerender({ current: [{ ...notified(1), mainProgramStatus: working(2) }] });
+
+      expect(bridge.cancelNotification).not.toHaveBeenCalled();
+    });
+
     it("takes back the notifications of a session that was closed", async () => {
       const bridge = fakeAndroidBridge();
       window.sshcAndroid = bridge;

@@ -373,6 +373,17 @@ describe("SessionList", () => {
     expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("connected · Muted");
   });
 
+  // 印が出る動きは、ミュートが効いたことを伝えるためのもので、ミュートしたまま描き直した行では繰り返さない。
+  it("moves the muted mark in only when the row is muted, not when a muted row is drawn again", () => {
+    const props = renderList({ sessions: [{ ...live, muted: true }] });
+    expect(document.querySelector("[data-muted-mark]")).toHaveAttribute("data-settled");
+
+    props.rerender(<SessionList {...props} sessions={[live]} />);
+    props.rerender(<SessionList {...props} sessions={[{ ...live, muted: true }]} />);
+
+    expect(document.querySelector("[data-muted-mark]")).not.toHaveAttribute("data-settled");
+  });
+
   it("does not show the last notification on a row marked unread by hand", () => {
     const marked = { ...live, markedUnread: true, lastNotification: { title: "", body: "Build finished", occurredAt: "2026-08-13T09:03:00Z" } };
     renderList({ sessions: [marked], unreadBySession: new Set(["a"]) });

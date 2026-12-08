@@ -8,7 +8,7 @@ const session = (id: string, markedUnread: boolean): TerminalSession => ({
   ...(markedUnread ? { markedUnread: true } : {}),
 });
 
-// jsdom never gives the document focus; a person looking at sshc does.
+// jsdom の文書はフォーカスを持たないが、sshc を見ているユーザーの画面は持つ。
 beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
 });

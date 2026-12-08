@@ -625,6 +625,20 @@ describe("useTerminalSessions", () => {
       expect(result.current.sessions).toEqual([shell]);
       expect(result.current.problem).toBe("terminal.notificationsChangeFailed");
     });
+
+    // 印を外すのは、セッションを見た画面が自分でしたことで、ユーザーが押した操作ではない。
+    it("says nothing when the engine refuses to clear a mark the person did not ask to clear", async () => {
+      const setTerminalSessionNotifications = vi.fn().mockRejectedValue(new ApiError("terminal_session_not_found", 404, { code: "terminal_session_not_found", message: "no" }));
+      const marked = { ...shell, markedUnread: true };
+      const client = api({ terminalSessions: vi.fn().mockResolvedValue({ sessions: [marked], maxSessions: 50 }), setTerminalSessionNotifications });
+      const { result } = renderHook(() => useTerminalSessions(client, translate));
+      await waitFor(() => expect(result.current.sessions).toEqual([marked]));
+
+      await act(async () => { await result.current.clearMarkedUnread?.("a"); });
+
+      expect(setTerminalSessionNotifications).toHaveBeenCalledExactlyOnceWith("a", { unread: false });
+      expect(result.current.problem).toBe("");
+    });
   });
 
   describe("moveSession", () => {
