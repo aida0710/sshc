@@ -85,7 +85,7 @@ sshc help                    # すべてのコマンド
 - SSHの接続先に常駐するsshcエンジンのターミナルを、クライアント（画面を出している側のマシン）のブラウザから使うリモートセッション
 - Claude Codeの作業中、許可待ち、回答待ち、完了を、設定なしでセッションの一覧に表示し、待ち始めたら通知する機能
 - パスワード、鍵のパスフレーズ、TOTPのセットアップキーをVaultに保存し、Terminal、SFTP、CLIで再利用する認証情報の管理
-- 選んだSSH接続だけを専用のVPN経由で接続する、接続ごとのVPN（WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsec。Dockerを使用）
+- 選んだSSH接続だけを専用のVPN経由で接続する、接続ごとのVPN（WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsec、Tailscale。Dockerを使用）
 - セッション、ホスト、ファイル、スニペット、設定を横断するコマンド検索（Search）
 - S3互換ストレージを使った、エンドツーエンド暗号化（E2EE）のスナップショット同期。復号できるのは同じ暗号化キーを設定したマシンだけ
 - SSH、SFTP、Serial、Telnet、同期、VPN、OTP、Terminal操作のCLI

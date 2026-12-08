@@ -301,7 +301,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
 - `docker`は、ProxyCommandと同じくログインシェルから取得したPATHで探し、固定のargvで起動します。engineはdockerのsocketを直接使いません。argvに入るユーザー由来の値はプロファイル名と接続先だけで、どちらも使う前に形を確かめます。
 - VPNサーバーの欄は、設定ファイルとコンテナの中のコマンドの引数へそのまま書くので、空白、引用符、`\`を含む値と、先頭が`-`の値を断ります。先頭が`-`の値は、コマンド（openconnectの`--script`など）がオプションとして読むためです。コンテナの中でopenconnectへ渡すときも、サーバーは`--`の後ろに置きます。
 - シークレットはargv、環境変数、イメージ、bind mountに置きません。コンテナを起動したあとに標準入力で渡し、コンテナの中のtmpfs（`/run/sshc-vpn`）にだけ置きます。コンテナを止めると消えます。
-- コンテナは`--network bridge`と`--security-opt no-new-privileges:true`で起動し、`--privileged`と`--network host`は使いません。権限は既定の権限に`NET_ADMIN`を足したものを基本にし、WireGuardとOpenVPNは既定の権限を外したうえで`NET_ADMIN`、`NET_RAW`、`DAC_OVERRIDE`だけを渡します。デバイスはトンネルに要るもの（`/dev/net/tun`、L2TP/IPsecは`/dev/ppp`）だけを渡し、IKEv2には渡しません。
+- コンテナは`--network bridge`と`--security-opt no-new-privileges:true`で起動し、`--privileged`と`--network host`は使いません。権限は既定の権限に`NET_ADMIN`を足したものを基本にし、WireGuard、OpenVPN、Tailscaleは既定の権限を外したうえで`NET_ADMIN`、`NET_RAW`、`DAC_OVERRIDE`だけを渡します。デバイスはトンネルに要るもの（`/dev/net/tun`、L2TP/IPsecは`/dev/ppp`）だけを渡し、IKEv2には渡しません。
 - ホストのルーティングとDNSは変えません。ルートとパケットフィルタは、接続に使った接続先の分だけコンテナの中に作ります。VPNの向こうのネットワーク全体は引き込みません。
 - fail closedです。接続先宛ての通信がトンネル以外から出ようとすると、コンテナの中で拒否します。ルートを用意できないときは、通常のネットワークへ切り替えずに接続を中止します。
 - WireGuardとOpenVPNの設定ファイルは、コンテナへ渡す前にsshcが読みます。どちらも、確かめた指示だけを受け付ける許可リストで検査します。OpenVPNの表（`internal/vpn/openvpn_config.go`の`allowedOpenVPNDirectives`）は、OpenVPN 2.6のmanでコマンドを実行せず、ファイルを読み書きせず、ルートとDNSを変えないと確かめたクライアントの指示です。OpenVPNのバージョンが上がって増えた指示（2.7の`dns-updown`など）は、表に足すまで断ります。`setenv`で置ける環境変数は、OpenVPNやAccess Serverが読む名前（`CLIENT_CERT`、`FORWARD_COMPATIBLE`、`PUSH_PEER_INFO`）と`UV_`・`IV_`で始まる名前に限ります。ほかの名前（`LD_PRELOAD`など）は、sshcがOpenVPNに動かさせる`openvpn-up`の環境に届くためです。表に無い指示で断るときは、その語がシークレットでありうるので、名前を示さず行だけを示します。次の指示は、理由を示せるよう名前を挙げて断ります。
@@ -311,6 +311,15 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
   - コンテナの中に無いファイルを指す指示（インラインのブロックは受け付けます）
   - VPNサーバー用の指示（OpenVPNの`server`、`mode`など）
 - コンテナイメージは、初めて使うときに、sshcエンジンが動いているマシンで作ります。Dockerfileはsshcに埋め込み、ベースイメージ（Docker Hubの`ubuntu:24.04`）はdigestで固定し、パッケージは`snapshot.ubuntu.com`の時刻を固定したsnapshotから取得します。
+- Tailscaleのルートは、コンテナの中で`tailscaled`を動かし、tailnetに1台のマシンとして参加します。ほかの方式と次の点が違います。
+  - マシンの状態はメモリにだけ置きます（`--state=mem:`）。tailnetにはephemeralのマシンとして登録され、起動のたびに新しいマシンになります。Vaultを同期した複数のマシンが同じプロファイルを同時に使っても、同じマシンを取り合いません。停止するときはログアウトし、tailnetの一覧から消します
+  - キー（認証キーか、OAuthクライアントのシークレット）は、tmpfsのファイルに置いて`tailscale up`に読ませ（`--auth-key=file:`）、参加したら消します。argvに入るのは、形を確かめたタグ、コントロールサーバーのURL、マシンの名前だけです
+  - OAuthクライアントのシークレットには、sshcが`?ephemeral=true&preauthorized=true`を付けます。`?`の後ろの指定（`baseURL`）でシークレットの送り先を変えられるので、キーに`?`を書かせません
+  - `tailscaled`は、tailnetのマシン（と、使うと決めたサブネット）へのルートを、コンテナの中の専用のルーティングテーブルに作ります。「接続に使った接続先の分だけ」の例外です。接続先へのルートとパケットフィルタは、ほかの方式と同じく`connect`が1つずつ作ります。`tailscaled`のルートに無い接続先は、ルートを作る前に断ります（`target_outside_tailnet`）
+  - tailnetが配るDNSの設定（`--accept-dns`）と`tailscaled`のパケットフィルタ（`--netfilter-mode`）は使いません。名前解決は、ほかの方式と同じくプロファイルのDNSサーバーだけで行い、画面とCLIは`100.100.100.100`を初期値にします。`tailscaled`は、DNSの設定を受け取らなくても、このアドレスでtailnetのマシンの名前に答えます
+  - コンテナのDNSを書き換えたあとも`tailscaled`がコントロールサーバーへ接続し直せるよう、自分で動かしているコントロールサーバーの名前は、書き換える前に名前解決して`/etc/hosts`に控えます。Tailscaleのコントロールサーバーは、`tailscaled`がDNSに頼らずに探します
+  - `tailscaled`のログはTailscaleへ送りません（`--no-logs-no-support`）
+  - `tailscaled`と`tailscale`は、公式のイメージ（Docker Hubの`tailscale/tailscale`）から写します。イメージはバージョンのタグとdigestで固定します
 - 接続が1本も通っていない状態が10分続いたルートは停止します。Terminal、SFTP、`sshc ssh`、`sshc vpn proxy`のどの接続も同じように数えます。engineを終了すると、起動したルートをすべて停止します。
 
 ## 画面の境界

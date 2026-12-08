@@ -26,6 +26,7 @@ const routeFailureMessages: Record<string, MessageKey> = {
   ike_proposal_mismatch: "vpn.failure.ike_proposal_mismatch",
   ike_no_response: "vpn.failure.ike_no_response",
   xfrm_interface_unavailable: "vpn.failure.xfrm_interface_unavailable",
+  tailscale_failed: "vpn.failure.tailscale_failed",
 };
 
 // ルートはあるが、VPN 経由で接続先へ接続できなかった理由（vpn_target_failed）である。
@@ -35,6 +36,7 @@ const targetFailureMessages: Record<string, MessageKey> = {
   target_is_server: "vpn.targetFailure.target_is_server",
   target_unreachable: "vpn.targetFailure.target_unreachable",
   target_not_allowed: "vpn.targetFailure.target_not_allowed",
+  target_outside_tailnet: "vpn.targetFailure.target_outside_tailnet",
   tunnel_lost: "vpn.targetFailure.tunnel_lost",
   timeout: "vpn.failure.timeout",
 };

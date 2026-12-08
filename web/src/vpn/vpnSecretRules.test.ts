@@ -33,6 +33,7 @@ describe("vpnSecretsFieldError on the shared table", () => {
         secondFactor: test.profile.openconnect?.secondFactor ?? "",
         username: test.profile.openvpn?.username ?? "",
         ikev2Authentication: test.profile.ikev2?.authentication ?? "",
+        tailscaleTags: test.profile.tailscale?.tags ?? [],
         secrets: { ...emptySecrets, ...test.secrets },
         stored: new Set(Object.keys(test.stored ?? {}) as VPNSecretKey[]),
       });

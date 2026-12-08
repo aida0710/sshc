@@ -22,6 +22,7 @@ type Secrets struct {
 	OpenConnect *OpenConnectSecrets
 	OpenVPN     *OpenVPNSecrets
 	IKEv2       *IKEv2Secrets
+	Tailscale   *TailscaleSecrets
 }
 
 // L2TPSecrets は、l2tp_ipsec backend のシークレットである。
@@ -53,6 +54,9 @@ const (
 	SecretKeyOpenVPNPassword       = "openvpnPassword"
 	SecretKeyIKEv2Password         = "ikev2Password"
 	SecretKeyIKEv2PSK              = "ikev2Psk"
+	// SecretKeyTailscaleAuthKey は、tailnet へ参加するキー（認証キーか、OAuthクライアントの
+	// シークレット）である。
+	SecretKeyTailscaleAuthKey = "tailscaleAuthKey"
 )
 
 // SecretsDocument は、シークレットの JSON の形である。Vault の記録と、保存要求の本文が
@@ -67,6 +71,7 @@ type SecretsDocument struct {
 	OpenVPNPassword       string `json:"openvpnPassword,omitempty"`
 	IKEv2Password         string `json:"ikev2Password,omitempty"`
 	IKEv2PSK              string `json:"ikev2Psk,omitempty"`
+	TailscaleAuthKey      string `json:"tailscaleAuthKey,omitempty"`
 }
 
 // Secrets は、JSON の形を backend ごとの型へ直す。値のある backend の節だけを作る。
@@ -88,6 +93,9 @@ func (document SecretsDocument) Secrets() Secrets {
 	}
 	if document.IKEv2Password != "" || document.IKEv2PSK != "" {
 		secrets.IKEv2 = &IKEv2Secrets{Password: document.IKEv2Password, PreSharedKey: document.IKEv2PSK}
+	}
+	if document.TailscaleAuthKey != "" {
+		secrets.Tailscale = &TailscaleSecrets{AuthKey: document.TailscaleAuthKey}
 	}
 	return secrets
 }
@@ -113,6 +121,9 @@ func (secrets Secrets) Document() SecretsDocument {
 	if secrets.IKEv2 != nil {
 		document.IKEv2Password = secrets.IKEv2.Password
 		document.IKEv2PSK = secrets.IKEv2.PreSharedKey
+	}
+	if secrets.Tailscale != nil {
+		document.TailscaleAuthKey = secrets.Tailscale.AuthKey
 	}
 	return document
 }

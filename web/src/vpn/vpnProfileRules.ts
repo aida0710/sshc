@@ -34,6 +34,17 @@ const maxConfigServers = 64;
 // maxCACertificateLength は、IKEv2 の CA の証明書（PEM）の上限である（Go と API と同じ値）。
 const maxCACertificateLength = 16384;
 
+// 次の2つは、Tailscale でマシンに付けるタグの数と、タグ1つの長さの上限である（Go と API と
+// 同じ値）。
+const maxTailscaleTags = 8;
+const maxTailscaleTagLength = 64;
+// tailscaleTagForm は、タグの書き方である（`tag:` と、英字で始まる英数字とハイフン）。Go の
+// tailscaleTagForm と同じ式である。
+const tailscaleTagForm = /^tag:[A-Za-z][A-Za-z0-9-]*$/;
+// tailscaleLoginServerForm は、コントロールサーバーの URL の書き方である。Go の
+// tailscaleLoginServerForm と同じ式である。
+const tailscaleLoginServerForm = /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?(\/[A-Za-z0-9._~/-]*)?$/;
+
 // openConnectProtocols は、openconnect の --protocol に渡してよいプロトコルである。
 export const openConnectProtocols = ["anyconnect", "nc", "pulse", "gp", "f5", "fortinet", "array"] as const;
 
@@ -228,6 +239,20 @@ function validateOpenVPN(settings: NonNullable<VPNProfile["openvpn"]>): Outcome 
   return username === "" ? null : validateUsername("openvpn.username", username);
 }
 
+function validateTailscale(settings: NonNullable<VPNProfile["tailscale"]>): Outcome {
+  const tags = settings.tags ?? [];
+  if (tags.length > maxTailscaleTags) return { field: "tailscale.tags", reason: "too_many", limit: maxTailscaleTags };
+  for (const tag of tags) {
+    const refused = validateLength("tailscale.tags", tag, maxTailscaleTagLength) ??
+      (tailscaleTagForm.test(tag) ? null : refuse("tailscale.tags", "format"));
+    if (refused !== null) return refused;
+  }
+  const loginServer = settings.loginServer ?? "";
+  if (loginServer === "") return null;
+  return validateLength("tailscale.loginServer", loginServer, maxServerLength) ??
+    (tailscaleLoginServerForm.test(loginServer) ? null : refuse("tailscale.loginServer", "format"));
+}
+
 function validateBackendSettings(profile: VPNProfile): Outcome {
   switch (profile.backend) {
     case "wireguard":
@@ -242,6 +267,8 @@ function validateBackendSettings(profile: VPNProfile): Outcome {
       return profile.openvpn === undefined ? refuse("openvpn", "required") : validateOpenVPN(profile.openvpn);
     case "ikev2":
       return profile.ikev2 === undefined ? refuse("ikev2", "required") : validateIKEv2(profile.ikev2);
+    case "tailscale":
+      return profile.tailscale === undefined ? refuse("tailscale", "required") : validateTailscale(profile.tailscale);
   }
 }
 

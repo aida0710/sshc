@@ -7572,6 +7572,8 @@ components:
         openvpnPassword: { type: string, minLength: 1, maxLength: 256 }
         ikev2Password: { type: string, minLength: 1, maxLength: 256 }
         ikev2Psk: { type: string, minLength: 1, maxLength: 256 }
+        # tailnet へ参加するキー（認証キーか、OAuthクライアントのシークレット）。
+        tailscaleAuthKey: { type: string, minLength: 1, maxLength: 256 }
     VPNBindingRequest:
       type: object
       additionalProperties: false
@@ -7592,7 +7594,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 48 }
         backend:
           type: string
-          enum: [wireguard, l2tp_ipsec, openconnect, openvpn, ikev2]
+          enum: [wireguard, l2tp_ipsec, openconnect, openvpn, ikev2, tailscale]
         # 接続先を VPN の中で名前解決する DNS サーバー（IPv4）。接続先を
         # アドレスで書く接続にしか使わないなら要らない。
         dns:
@@ -7604,6 +7606,7 @@ components:
         openconnect: { $ref: "#/components/schemas/OpenConnectProfile" }
         openvpn: { $ref: "#/components/schemas/OpenVPNProfile" }
         ikev2: { $ref: "#/components/schemas/IKEv2Profile" }
+        tailscale: { $ref: "#/components/schemas/TailscaleProfile" }
     OpenVPNProfile:
       type: object
       additionalProperties: false
@@ -7658,6 +7661,20 @@ components:
         # サーバーと暗号スイートが合わないときだけ書く。L2TPProfile と同じ書き方。
         ike: { type: string, maxLength: 256 }
         esp: { type: string, maxLength: 256 }
+    TailscaleProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        # マシンに付けるタグ（`tag:名前`）。OAuthクライアントのシークレットで参加するときは
+        # 1つ以上要る。書き方は engine が確かめる。
+        tags:
+          type: array
+          maxItems: 8
+          items: { type: string, minLength: 1, maxLength: 64 }
+        # サブネットルーターが広告するルートを使うか。
+        acceptRoutes: { type: boolean }
+        # コントロールサーバーの URL。空なら Tailscale のものを使う。
+        loginServer: { type: string, maxLength: 320 }
     L2TPProfile:
       type: object
       additionalProperties: false
