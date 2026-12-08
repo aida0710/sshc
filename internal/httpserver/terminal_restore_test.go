@@ -166,10 +166,10 @@ func TestRestoringWithProgramsStartsClaudeCodeAgainInItsConversation(t *testing.
 	if response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", `{"startPrograms":true}`); response.StatusCode != http.StatusOK {
 		t.Fatalf("restore = %d: %s", response.StatusCode, body)
 	}
+	// 作業フォルダへ移ってから、同じ会話で起動する。
+	want := "cd -- ~/'src'\rclaude --resume 0f0e0d0c-1111-2222-3333-444455556666 --model opus\r"
 	shell := fixture.sshProcess(0)
-	testwait.Until(t, func() bool {
-		return strings.Contains(shell.keystrokes(), "claude --resume 0f0e0d0c-1111-2222-3333-444455556666 --model opus\r")
-	})
+	testwait.Until(t, func() bool { return shell.keystrokes() == want })
 }
 
 func TestRestoringWithoutProgramsLeavesTheShellAtItsPrompt(t *testing.T) {

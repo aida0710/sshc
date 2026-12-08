@@ -26,7 +26,11 @@ type programLaunchLookup struct {
 	// program と launch は、最後に探して見つけたものである。見つからなければ空。
 	program string
 	launch  ProgramLaunch
-	// looking は、探す goroutine が動いているかである。again は、そのあいだに次の報告が届いたかである。
+	// forgotten は、forget を呼んだ回数である。探しているあいだにプログラムが終わったら、探し始める前の様子で
+	// 見つけたものを覚え直さない。
+	forgotten uint64
+	// looking は、探す goroutine が動いているかである（探したあと programLaunchLookupInterval のあいだも含む）。
+	// again は、そのあいだに次の報告が届いたかである。
 	looking, again bool
 }
 
@@ -41,6 +45,7 @@ func (l *programLaunchLookup) launchOf(program string) ProgramLaunch {
 // forget は、見つけたものを捨てる。プログラムが終わったか、シェルが替わった。
 func (l *programLaunchLookup) forget() {
 	l.program, l.launch = "", ProgramLaunch{}
+	l.forgotten++
 }
 
 // requestProgramLaunchLocked は、起動し直せるプログラムが状態を報告してきたら、その launch を探す。探している
@@ -57,11 +62,18 @@ func (s *Session) requestProgramLaunchLocked() {
 	go s.lookUpProgramLaunches()
 }
 
-// lookUpProgramLaunches は、前面のプログラムの launch を探し、探しているあいだに報告が届いていれば、間を空けて
-// もう一度探す。セッションが終わったら止まる。
+// lookUpProgramLaunches は、前面のプログラムの launch を探し、programLaunchLookupInterval だけ待つ。そのあいだに
+// 報告が届いていれば、もう一度探す。セッションが終わったら止まる。
 func (s *Session) lookUpProgramLaunches() {
 	for {
 		s.lookUpProgramLaunch()
+		wait := time.NewTimer(programLaunchLookupInterval)
+		select {
+		case <-s.done:
+			wait.Stop()
+			return
+		case <-wait.C:
+		}
 		s.mutex.Lock()
 		if !s.launchLookup.again {
 			s.launchLookup.looking = false
@@ -70,21 +82,14 @@ func (s *Session) lookUpProgramLaunches() {
 		}
 		s.launchLookup.again = false
 		s.mutex.Unlock()
-		wait := time.NewTimer(programLaunchLookupInterval)
-		select {
-		case <-s.done:
-			wait.Stop()
-			return
-		case <-wait.C:
-		}
 	}
 }
 
-// lookUpProgramLaunch は、前面のプログラムの launch を1度探して覚える。探しているあいだにシェルが替わったら、
-// 見つけたものは前のシェルのものなので捨てる。
+// lookUpProgramLaunch は、前面のプログラムの launch を1度探して覚える。探しているあいだにシェルが替わったか、
+// プログラムが終わったら、見つけたものは古いので捨てる。
 func (s *Session) lookUpProgramLaunch() {
 	s.mutex.Lock()
-	app, generation := s.programStatus.resumableApp(), s.generation
+	app, generation, forgotten := s.programStatus.resumableApp(), s.generation, s.launchLookup.forgotten
 	s.mutex.Unlock()
 	program, resumable := resumablePrograms[app]
 	if !resumable {
@@ -103,7 +108,7 @@ func (s *Session) lookUpProgramLaunch() {
 	launch, err := program.find(ctx, s)
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	if s.generation != generation {
+	if s.generation != generation || s.launchLookup.forgotten != forgotten {
 		return
 	}
 	if err != nil {

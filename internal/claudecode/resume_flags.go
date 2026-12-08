@@ -8,29 +8,23 @@ import (
 
 // Claude Code を同じ会話で起動し直すとき、起動に付いていたフラグのうち、付け直すものを決める。付け直すのは、決めた
 // フラグと、決めた形の値だけである。ほかのフラグ（--system-prompt、--mcp-config、--settings など）は、値にシークレット
-// を含みうるので、記録にも、打ち込むコマンドにも入れない。許可の確かめを外すフラグ（--dangerously-skip-permissions と、
-// --permission-mode bypassPermissions）も付け直さない。起動し直した Claude Code は、許可を確かめる状態で始まる。
-
-// resumeFlagValue は、値を取るフラグの、受け付ける値の形である。値は、どのログインシェルにも同じ意味で打ち込める
-// 文字だけにする（ResumeFlags の値を打ち込むコマンドに入れるため）。
-type resumeFlagValue struct {
-	pattern *regexp.Regexp
-	// refused は、形に合っても付け直さない値である。
-	refused []string
-}
+// を含みうるので、記録にも、打ち込むコマンドにも入れない。許可の確かめを緩めるもの（--dangerously-skip-permissions と、
+// --permission-mode の bypassPermissions・acceptEdits・auto）も付け直さない。起動し直した Claude Code は、許可を
+// ふつうに確かめる状態か、それより厳しい状態（plan、dontAsk）で始まる。緩めた状態に戻すのは、ユーザーが自分で選ぶ。
 
 var (
 	// modelName は、モデルの別名（opus、opus[1m]）と、正式の名前や Bedrock の ID（anthropic.claude-…-v1:0）である。
+	// 値は、どのログインシェルにも同じ意味で打ち込める文字だけにする（打ち込むコマンドに入れるため）。
 	modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,127}$`)
 	agentName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 )
 
-// keptValueFlags は、値を取るフラグのうち、付け直すものである。
-var keptValueFlags = map[string]resumeFlagValue{
-	"--model":           {pattern: modelName},
-	"--effort":          {pattern: regexp.MustCompile(`^(low|medium|high|xhigh|max)$`)},
-	"--permission-mode": {pattern: regexp.MustCompile(`^(acceptEdits|auto|manual|dontAsk|plan|bypassPermissions)$`), refused: []string{"bypassPermissions"}},
-	"--agent":           {pattern: agentName},
+// keptValueFlags は、値を取るフラグのうち付け直すものと、受け付ける値の形である。
+var keptValueFlags = map[string]*regexp.Regexp{
+	"--model":           modelName,
+	"--effort":          regexp.MustCompile(`^(low|medium|high|xhigh|max)$`),
+	"--permission-mode": regexp.MustCompile(`^(manual|plan|dontAsk)$`),
+	"--agent":           agentName,
 }
 
 // keptSwitches は、値を取らないフラグのうち、付け直すものである。
@@ -59,7 +53,7 @@ func ResumeFlags(arguments []string) []string {
 			note(arguments[index], "")
 			continue
 		}
-		rule, kept := keptValueFlags[flag]
+		pattern, kept := keptValueFlags[flag]
 		if !kept {
 			continue
 		}
@@ -71,7 +65,7 @@ func ResumeFlags(arguments []string) []string {
 			index++
 			value = arguments[index]
 		}
-		if rule.pattern.MatchString(value) && !slices.Contains(rule.refused, value) {
+		if pattern.MatchString(value) {
 			note(flag, value)
 		} else if _, seen := values[flag]; seen {
 			// 後のフラグが受け付けない値なら、前の値も付け直さない。Claude Code は後の値で動いていた。

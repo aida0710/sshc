@@ -18,10 +18,12 @@ func TestModelAndEffortAreKeptAndEverythingElseIsLeftOut(t *testing.T) {
 	}
 }
 
-func TestBypassingPermissionsIsNotStartedAgainInAnyForm(t *testing.T) {
+func TestAPermissionModeThatRelaxesTheChecksIsNotStartedAgain(t *testing.T) {
 	for _, arguments := range [][]string{
 		{"--permission-mode", "bypassPermissions"},
 		{"--permission-mode=bypassPermissions"},
+		{"--permission-mode", "acceptEdits"},
+		{"--permission-mode", "auto"},
 		{"--allow-dangerously-skip-permissions"},
 		// 後の値で動いていたので、前の plan も付け直さない。
 		{"--permission-mode", "plan", "--permission-mode", "bypassPermissions"},
@@ -30,8 +32,10 @@ func TestBypassingPermissionsIsNotStartedAgainInAnyForm(t *testing.T) {
 			t.Errorf("ResumeFlags(%q) = %q, want nothing", arguments, got)
 		}
 	}
-	if got := claudecode.ResumeFlags([]string{"--permission-mode", "plan"}); !slices.Equal(got, []string{"--permission-mode", "plan"}) {
-		t.Errorf("plan = %q", got)
+	for _, mode := range []string{"plan", "dontAsk", "manual"} {
+		if got := claudecode.ResumeFlags([]string{"--permission-mode", mode}); !slices.Equal(got, []string{"--permission-mode", mode}) {
+			t.Errorf("%s = %q", mode, got)
+		}
 	}
 }
 

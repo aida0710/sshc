@@ -1550,7 +1550,7 @@ export const ja = {
   "terminal.commandScrollbarMarksHint": "履歴のどこにコマンドがあるかを、結果の色で表示します。",
   "terminal.runningCommandTitleLabel": "ペイン名に実行中のコマンドを出す",
   "terminal.restartProgramsLabel": "セッションを開き直すとき、Claude Codeも前の会話から再開する",
-  "terminal.restartProgramsHint": "開き直すかを聞くときに、毎回選べます。--dangerously-skip-permissionsは付け直しません。",
+  "terminal.restartProgramsHint": "開き直すかを聞くときに、毎回選べます。--dangerously-skip-permissionsなど許可の確認を緩めるフラグは付け直しません。",
   "terminal.runningCommandTitleHint": "ローカルシェルでコマンドが1秒以上動いているあいだ、その名前をペイン名の前に付けます（sleep · aida@r100: ~）。LinuxとmacOSで動くsshcエンジンだけで使えます。",
   "terminal.commandRunning": "実行中",
   "terminal.commandFailed": "終了コード {code}",

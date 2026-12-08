@@ -148,7 +148,7 @@ flowchart TD
 
 ### Claude Codeを前の会話から再開する
 
-止まる前にセッションの前面でClaude Codeが動いていた場合は、確認の一覧の名前の横に「Claude Code」と出し、［Claude Codeも前の会話から再開する］を選べます（既定はオン）。オンのまま開き直すと、作業フォルダに移動したシェルで、次のコマンドを入力します。
+止まる前にセッションの前面でClaude Codeが動いていた場合は、確認の一覧の名前の横にClaude Codeのバッジを出し、［Claude Codeも前の会話から再開する］を選べます（既定はオン）。オンのまま開き直すと、作業フォルダに移動したシェルで、次のコマンドを入力します。
 
 ```sh
 claude --resume <会話の番号> --model opus
@@ -156,13 +156,13 @@ claude --resume <会話の番号> --model opus
 
 起動に付いていたフラグは、次のものだけを付け直します。ほかのフラグ（`--system-prompt`、`--mcp-config`、`--settings`など）は、シークレットを含むことがあるので記録しません。
 
-| 付け直すフラグ | 付け直さない値 |
+| 付け直すフラグ | 付け直す値 |
 | --- | --- |
-| `--model`、`--effort`、`--agent` | |
-| `--permission-mode` | `bypassPermissions` |
-| `--chrome`、`--no-chrome`、`--ide`、`--verbose` | |
+| `--model`、`--effort`、`--agent` | 英数字と`.`・`-`などの記号だけの値 |
+| `--permission-mode` | `plan`、`dontAsk`、`manual` |
+| `--chrome`、`--no-chrome`、`--ide`、`--verbose` | （値なし） |
 
-`--dangerously-skip-permissions`は付け直しません。再開したClaude Codeは、許可を確かめる状態で始まります。
+許可の確認を緩めるもの（`--dangerously-skip-permissions`、`--permission-mode`の`bypassPermissions`・`acceptEdits`・`auto`）は付け直しません。再開したClaude Codeは、許可を確かめる状態で始まります。
 
 次のときは入力せず、前と同じくコマンドを案内します。
 

@@ -148,7 +148,7 @@ A [remote session](./remote-session) works the same way: after the engine on the
 
 ### Resume Claude Code in its conversation
 
-When Claude Code was in front in a session before the engine stopped, the list in the question shows "Claude Code" beside its name, and you can choose **Also resume Claude Code in its conversation** (on by default). Reopening with it on types this command in the shell, which starts in the working folder:
+When Claude Code was in front in a session before the engine stopped, the list in the question shows a Claude Code badge beside its name, and you can choose **Also resume Claude Code in its conversation** (on by default). Reopening with it on types this command in the shell, which starts in the working folder:
 
 ```sh
 claude --resume <conversation ID> --model opus
@@ -156,13 +156,13 @@ claude --resume <conversation ID> --model opus
 
 Only these startup flags are passed again. Other flags (`--system-prompt`, `--mcp-config`, `--settings` and so on) can hold secrets, so they are not recorded.
 
-| Flags passed again | Values left out |
+| Flags passed again | Values passed again |
 | --- | --- |
-| `--model`, `--effort`, `--agent` | |
-| `--permission-mode` | `bypassPermissions` |
-| `--chrome`, `--no-chrome`, `--ide`, `--verbose` | |
+| `--model`, `--effort`, `--agent` | Values of letters, digits and symbols such as `.` and `-` only |
+| `--permission-mode` | `plan`, `dontAsk`, `manual` |
+| `--chrome`, `--no-chrome`, `--ide`, `--verbose` | (no value) |
 
-`--dangerously-skip-permissions` is never passed again, so the resumed Claude Code asks for permissions as usual.
+Flags that relax permission checks (`--dangerously-skip-permissions`, and `--permission-mode` with `bypassPermissions`, `acceptEdits` or `auto`) are never passed again, so the resumed Claude Code asks for permissions as usual.
 
 In these cases nothing is typed, and the command is suggested as before:
 

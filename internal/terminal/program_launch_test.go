@@ -26,6 +26,19 @@ func (p *claudeCodeProcess) ForegroundClaudeCode(context.Context) (claudecode.Fo
 	}}, nil
 }
 
+// slowClaudeCodeProcess は、探されると、asked に知らせてから answer が閉じるまで答えない claudeCodeProcess である。
+// SSH の接続先で探すのに時間がかかるのに当たる。
+type slowClaudeCodeProcess struct {
+	claudeCodeProcess
+	asked, answer chan struct{}
+}
+
+func (p *slowClaudeCodeProcess) ForegroundClaudeCode(ctx context.Context) (claudecode.Foreground, error) {
+	close(p.asked)
+	<-p.answer
+	return p.claudeCodeProcess.ForegroundClaudeCode(ctx)
+}
+
 // openReopened は、前のエンジンの記録から開き直したセッションを、新しいシェル shell で開く。
 func openReopened(t *testing.T, spec terminal.Spec, shell *fakeProcess) *terminal.Session {
 	t.Helper()
@@ -63,6 +76,22 @@ func TestClaudeCodeThatReturnedToThePromptLeavesNoConversationToStartAgain(t *te
 	testwait.Until(t, func() bool { return session.Reopening().ResumeLaunch.Conversation == "" })
 }
 
+func TestALookupThatEndsAfterClaudeCodeQuitDoesNotBringItsConversationBack(t *testing.T) {
+	first := &slowClaudeCodeProcess{claudeCodeProcess: claudeCodeProcess{fakeProcess: newFakeProcess()}, asked: make(chan struct{}), answer: make(chan struct{})}
+	session, _ := openLosing(t, first)
+	first.feed(claudeCodeReport)
+	<-first.asked
+
+	first.feed("\x1b]133;A\a$ ")
+	testwait.Until(t, func() bool { return strings.Contains(string(snapshotOf(session)), "$ ") })
+	close(first.answer)
+	first.feed("\x1b]7;file://host/home/me\x1b\\")
+	testwait.Until(t, func() bool { return session.View().WorkingDirectory == "/home/me" })
+	if launch := session.Reopening().ResumeLaunch; launch.Conversation != "" {
+		t.Errorf("ResumeLaunch = %+v, found before Claude Code quit", launch)
+	}
+}
+
 func TestAShellThatReplacedClaudeCodeOffersToContinueTheSameConversation(t *testing.T) {
 	first := &claudeCodeProcess{fakeProcess: newFakeProcess()}
 	session, spy := openLosing(t, first)
@@ -88,9 +117,7 @@ func TestAReopenedSessionStartsClaudeCodeAgainInItsConversationWhenAsked(t *test
 	want := "claude --resume " + conversationOfDunlin + " --model 'opus[1m]'\r"
 	testwait.Until(t, func() bool { return shell.keystrokes() == want })
 	// 打ち込んだコマンドはシェルが出すので、同じことを案内のカードと行で言わない。
-	if hint := session.View().Resume; hint != nil {
-		t.Errorf("Resume = %+v", hint)
-	}
+	testwait.Until(t, func() bool { return session.View().Resume == nil })
 	if strings.Contains(string(snapshotOf(session)), "再開するには") {
 		t.Errorf("the terminal also says how to continue: %q", snapshotOf(session))
 	}
@@ -122,6 +149,28 @@ func TestAReopenedSessionWithNoKnownConversationIsNotStartedByItself(t *testing.
 	}
 	if typed := shell.keystrokes(); typed != "" {
 		t.Errorf("typed %q for a program the engine did not see running", typed)
+	}
+}
+
+func TestARestartThatTheStartupStepsCouldNotReachLeavesTheCommandOffered(t *testing.T) {
+	shell := newFakeProcess()
+	session := openReopened(t, terminal.Spec{
+		ResumeProgram: "claude-code", ResumeStartsInDirectory: true, RestartProgram: true,
+		ResumeLaunch: terminal.ProgramLaunch{Conversation: conversationOfDunlin},
+		// このシェルは出力を待てないので、プロンプトを待つ手順は送られない。
+		Startup: func() terminal.Startup {
+			return terminal.Startup{Steps: []terminal.StartupStep{{Wait: "$ ", Send: "source ~/.venv/bin/activate", Enter: true}}}
+		},
+	}, shell)
+
+	testwait.Until(t, func() bool {
+		return strings.Contains(string(snapshotOf(session)), "接続時の自動実行の手順を送信しませんでした")
+	})
+	if hint := session.View().Resume; hint == nil || hint.Command != "claude --resume "+conversationOfDunlin {
+		t.Errorf("Resume = %+v, want the command still offered", hint)
+	}
+	if typed := shell.keystrokes(); typed != "" {
+		t.Errorf("typed %q", typed)
 	}
 }
 

@@ -226,7 +226,7 @@ func (s *Session) programToResumeLocked() (string, ProgramLaunch) {
 }
 
 // takeProgramRestartLocked は、開き直したセッションの最初のシェルに、プログラムを起動し直すコマンドを打ち込むなら、
-// そのコマンドを返し、待っている案内を捨てる。打ち込むのは、ユーザーが開き直すときに選んだときだけで、走っていた
+// そのコマンドを返す。案内は、打ち込めたときに forgetRestartedProgram が捨てる。打ち込むのは、ユーザーが開き直すときに選んだときだけで、走っていた
 // フォルダで始まり、続ける会話の番号が分かっているときに限る。番号は、エンジンがプログラムを前面に見つけたときに
 // 記録に入り、シェルのプロンプトに戻ると消えるので、ユーザーがやめたプログラムを起動しないで済む。番号の分からない
 // ものは、やめたかどうかも分からないので、打ち込まずに案内する。試すのは1度だけである。
@@ -239,6 +239,18 @@ func (s *Session) takeProgramRestartLocked() string {
 	if hint == nil || !s.resumeStartsInDirectory || s.resumeLaunch.Conversation == "" {
 		return ""
 	}
-	s.forgetProgramToResumeLocked()
 	return hint.Command
+}
+
+// forgetRestartedProgram は、起動し直すコマンド restart を generation のシェルに打ち込めたら、待っている案内を
+// 捨てる。打ち込んだコマンドはシェルが表示するので、同じことをカードで言わない。
+func (s *Session) forgetRestartedProgram(generation uint64, restart string) {
+	if restart == "" {
+		return
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.generation == generation {
+		s.forgetProgramToResumeLocked()
+	}
 }

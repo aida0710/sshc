@@ -1551,7 +1551,7 @@ export const en = {
   "terminal.commandScrollbarMarksHint": "Shows where commands are in the history, coloured by how they ended.",
   "terminal.runningCommandTitleLabel": "Show the running command in the pane title",
   "terminal.restartProgramsLabel": "Resume Claude Code in its conversation when reopening sessions",
-  "terminal.restartProgramsHint": "You can choose each time sshc asks to reopen. --dangerously-skip-permissions is not passed again.",
+  "terminal.restartProgramsHint": "You can choose each time sshc asks to reopen. Flags that relax permission checks, such as --dangerously-skip-permissions, are not passed again.",
   "terminal.runningCommandTitleHint": "While a command runs for a second or longer in a local shell, its name goes in front of the pane title (sleep · aida@r100: ~). Works with sshc engines on Linux and macOS only.",
   "terminal.commandRunning": "Running",
   "terminal.commandFailed": "Exit code {code}",

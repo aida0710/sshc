@@ -600,16 +600,22 @@ func (s *Session) sendStartup(process Process, restart string) {
 		announcer.Announce(startup.Notice)
 	}
 	s.hideInLog(startup.Secrets)
+	s.mutex.Lock()
+	generation := s.generation
+	s.mutex.Unlock()
 	if !startupStepsWait(startup.Steps) {
 		for _, step := range startup.Steps {
 			_, _ = process.Write(step.payload())
 		}
+		s.forgetRestartedProgram(generation, restart)
 		return
 	}
-	s.mutex.Lock()
-	generation := s.generation
-	s.mutex.Unlock()
-	go s.runStartupSteps(process, generation, startup)
+	go func() {
+		// 手順が途中で止まったら、起動し直すコマンドは入力していないので、案内を残す。
+		if s.runStartupSteps(process, generation, startup) {
+			s.forgetRestartedProgram(generation, restart)
+		}
+	}()
 }
 
 // startPump は、セッションを動かし始める。回線の知らせは、呼び出し側へ戻る前に受け取り始める。
