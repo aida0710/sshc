@@ -105,7 +105,12 @@ While there is no network, reconnecting waits without using up an attempt and tr
 
 On Android, when Wi-Fi and mobile data switch, sshc checks that each connection still answers and reconnects after ten seconds of silence. That reconnect tries at once and does not add to the reconnect attempts so far.
 
-A reconnect or reopening that starts a new shell has lost the programs of the previous one. If Claude Code was running there, the terminal and a notice suggest `claude --continue`, and a button in the notice runs it. When the working directory is known, the command moves there first.
+A reconnect or reopening that starts a new shell has lost the programs of the previous one. If Claude Code was running there, the terminal and a notice suggest the command that continues it, and a button in the notice runs it. When the working directory is known, the command moves there first.
+
+| What the sshc engine knows | Suggested command |
+| --- | --- |
+| The conversation ID | `claude --resume <conversation ID>`, with the startup flags that are passed again ([table below](#resume-claude-code-in-its-conversation)) |
+| Nothing | `claude --continue` (the last conversation in that folder) |
 
 ### Open in tmux
 
@@ -135,16 +140,42 @@ flowchart TD
 
 After the next start, once the Vault is unlocked, sshc asks whether to reopen them.
 
-- **Reopen** opens them again in the same order, each in its working folder when that is known.
+- **Reopen** opens them again in the same order, each in its working folder when that is known. Sessions that ran Claude Code resume its conversation if you choose to ([below](#resume-claude-code-in-its-conversation)).
 - **Don't reopen** deletes the record, and sshc does not ask again.
 - If the engine stops before you answer, it asks again on the next start.
 
 A [remote session](./remote-session) works the same way: after the engine on the host restarts, sshc asks the first time you choose that engine with its Vault unlocked.
 
+### Resume Claude Code in its conversation
+
+When Claude Code was in front in a session before the engine stopped, the list in the question shows "Claude Code" beside its name, and you can choose **Also resume Claude Code in its conversation** (on by default). Reopening with it on types this command in the shell, which starts in the working folder:
+
+```sh
+claude --resume <conversation ID> --model opus
+```
+
+Only these startup flags are passed again. Other flags (`--system-prompt`, `--mcp-config`, `--settings` and so on) can hold secrets, so they are not recorded.
+
+| Flags passed again | Values left out |
+| --- | --- |
+| `--model`, `--effort`, `--agent` | |
+| `--permission-mode` | `bypassPermissions` |
+| `--chrome`, `--no-chrome`, `--ide`, `--verbose` | |
+
+`--dangerously-skip-permissions` is never passed again, so the resumed Claude Code asks for permissions as usual.
+
+In these cases nothing is typed, and the command is suggested as before:
+
+- The conversation ID is unknown (Claude Code in a local shell of an sshc engine on Windows, a host that is not Linux, and so on)
+- The working folder is unknown or gone
+- Claude Code had already exited to the shell prompt before the stop
+
+The command is typed once, in the first shell of the reopened session, and not again if Claude Code fails to start. Turn off **Resume Claude Code in its conversation when reopening sessions** in **Settings → Sessions** to leave the choice out of the question.
+
 ### What is not reopened
 
 - Sessions in the agents workspace are not reopened.
-- A crash or power loss skips the record.
+- After a crash or power loss, sessions opened and folders changed in the last five seconds or so can be missing from the record. The engine rewrites the record every five seconds while it runs.
 
 ### Reading the working folder
 
@@ -157,7 +188,7 @@ An SSH session with neither, or with a folder whose name contains quotes, `\`, `
 
 ### What the record holds
 
-The record holds connection names and folder paths only, never passwords or output, and is never synchronized to other machines.
+The record holds connection names, folder paths, and the Claude Code conversation ID and flags passed again, never passwords or output, and is never synchronized to other machines.
 
 **Duplicate session** also starts in the working folder of the original session.
 

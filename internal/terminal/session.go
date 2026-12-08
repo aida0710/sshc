@@ -73,8 +73,16 @@ type Session struct {
 	// 新しいシェルで何かを実行するまで持つ。resume_program.go。
 	resumeProgram   string
 	resumeDirectory string
+	// resumeLaunch は、resumeProgram を同じ会話で起動し直すのに要るものである。分からなければ空。
+	resumeLaunch ProgramLaunch
 	// resumeStartsInDirectory は、新しいシェルが、そのプログラムの走っていたフォルダで始まることを表す。
 	resumeStartsInDirectory bool
+	// restartProgramOnConnect は、開き直したセッションの最初のシェルに、resumeProgram を起動し直すコマンドを
+	// 打ち込むことを表す。ユーザーが開き直すときに選ぶ。
+	restartProgramOnConnect bool
+	// launchLookup は、今のシェルの前面のプログラムを同じ会話で起動し直すのに要るものを探す。
+	// program_launch_lookup.go。
+	launchLookup programLaunchLookup
 
 	reopen         func(ctx context.Context, size Size) (Process, error)
 	reconnectError func(error) (retry bool, problem string)
@@ -487,6 +495,7 @@ func (s *Session) forceClose() error {
 func (s *Session) observeProcess(pending State, successMessage string) {
 	s.mutex.Lock()
 	s.noteProgramToResumeLocked()
+	s.launchLookup.forget()
 	// 前のシェルはもう無い。それが報告したこと（名前、進み具合、走っているコマンド、可視の報告の求め）は
 	// 新しいシェルのものではない。
 	s.forgetShellReportsLocked()
@@ -541,41 +550,52 @@ func (s *Session) observeProcess(pending State, successMessage string) {
 //
 // 動いていた tmux のセッションに戻ったなら、前のプログラムはそこで動いている。新しいシェルとは
 // 言わず、続きからの案内も、打ち込む起動時のコマンドも要らない。
+//
+// 開き直したセッションでユーザーがプログラムの起動し直しを選んでいれば、案内の代わりに、起動時のものの最後に
+// そのコマンドを打ち込む。打ち込んだコマンドはシェルが表示するので、同じことを案内の行とカードで言わない。
 func (s *Session) announceConnected(process Process, generation uint64, successMessage string) {
 	resumed := resumedTmuxSession(process)
+	s.mutex.Lock()
 	if resumed {
-		s.mutex.Lock()
-		s.resumeProgram, s.resumeDirectory = "", ""
-		s.mutex.Unlock()
+		s.forgetProgramToResumeLocked()
 	}
+	restart := s.takeProgramRestartLocked()
+	s.mutex.Unlock()
 	if successMessage != "" {
 		if resumed {
 			successMessage = reattachedTmuxMessage
 		}
 		s.publish([]byte(successMessage))
 	}
-	s.announceProgramToResume()
+	if restart == "" {
+		s.announceProgramToResume()
+	}
 	s.signalConnected()
 	s.startLog(process, generation)
 	if !resumed {
-		s.sendStartup(process)
+		s.sendStartup(process, restart)
 	}
 }
 
 // reattachedTmuxMessage は、再接続で動いていた tmux のセッションに戻ったときに書く行である。
 const reattachedTmuxMessage = "\r\n[sshc] 再接続しました。\r\n"
 
-// sendStartup は、Spec.Startup の知らせと手順を、使える状態になった Process へ送る。
+// sendStartup は、Spec.Startup の知らせと手順を、使える状態になった Process へ送る。restart が空でなければ、
+// 手順のあとにそれを打ち込む（プログラムの起動し直し）。起動時の手順がフォルダの移動や環境の用意をすることが
+// あるので、それが済んでから起動する。
 //
 // 世代ごとに呼ぶので、再接続した新しいシェルにも同じものが届く。SSH の Process では
 // Ready を待ってから送るので、手順は認証の問いへ答えとして流れず、知らせも
 // 認証の問いに紛れない。待つ文字列のある手順を含むときは、待つあいだ呼び手を止めない
 // よう、別の goroutine で送る（runStartupSteps）。
-func (s *Session) sendStartup(process Process) {
-	if s.startup == nil {
-		return
+func (s *Session) sendStartup(process Process, restart string) {
+	var startup Startup
+	if s.startup != nil {
+		startup = s.startup()
 	}
-	startup := s.startup()
+	if restart != "" {
+		startup.Steps = append(startup.Steps, StartupStep{Send: restart, Enter: true})
+	}
 	if announcer, ok := process.(Announcer); ok && startup.Notice != "" {
 		announcer.Announce(startup.Notice)
 	}

@@ -3,6 +3,7 @@ package terminal_test
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func TestReopeningsDescribeTheSessionsStillInUseInTheOrderOpened(t *testing.T) {
 		{Kind: terminal.KindShell, ShellProfile: "zsh", Workspace: "default", PinnedTitle: "build", WorkingDirectory: "the reported directory"},
 		{Kind: terminal.KindShell, ShellProfile: "fish", Workspace: "work"},
 	}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Reopenings() = %+v, want %+v", got, want)
 	}
 }

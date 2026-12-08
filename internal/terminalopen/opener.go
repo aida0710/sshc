@@ -104,14 +104,22 @@ func (o Opener) Open(ctx context.Context, request Request) (*terminal.Session, e
 	return o.open(ctx, spec)
 }
 
+// ReopenOptions は、開き直すときにユーザーが選んだことである。
+type ReopenOptions struct {
+	// RestartProgram は、前のシェルで走っていたプログラムを、最初のシェルで同じ会話で起動し直すことを表す。
+	// 起動し直せないセッション（terminalrestore.Session.RestartsProgram）には効かない。
+	RestartProgram bool
+}
+
 // Reopen は、保存してあったセッションを開き直す。保存してから変わったものは断らずに
 // 手放す。消えたワークスペースは default に、無くなったフォルダは始める場所の既定に、
 // このマシンにもう無いシェルのプロファイルは既定のシェルにする。
-func (o Opener) Reopen(ctx context.Context, saved terminalrestore.Session) (*terminal.Session, error) {
+func (o Opener) Reopen(ctx context.Context, saved terminalrestore.Session, options ReopenOptions) (*terminal.Session, error) {
 	spec, err := o.reopeningSpec(saved)
 	if err != nil {
 		return nil, err
 	}
+	spec.RestartProgram = options.RestartProgram && saved.RestartsProgram()
 	session, err := o.open(ctx, spec)
 	if err != nil {
 		return nil, err
@@ -145,7 +153,7 @@ func (o Opener) reopeningSpec(saved terminalrestore.Session) (terminal.Spec, err
 		}
 		spec, err = o.spec(request)
 	}
-	spec.TmuxSession, spec.ResumeProgram = saved.TmuxSession, saved.ResumeProgram
+	spec.TmuxSession, spec.ResumeProgram, spec.ResumeLaunch = saved.TmuxSession, saved.ResumeProgram, saved.ProgramLaunch()
 	spec.ResumeStartsInDirectory = request.WorkingDirectory != nil
 	spec.Workspace = saved.Workspace
 	if o.RequireWorkspace == nil || o.RequireWorkspace(saved.Workspace) != nil {

@@ -217,6 +217,9 @@ type EmbeddedTerminal struct {
 	CommandScrollbarMarks *bool `json:"commandScrollbarMarks,omitempty"`
 	// RunningCommandTitleは、ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。nilなら出す。
 	RunningCommandTitle *bool `json:"runningCommandTitle,omitempty"`
+	// RestartProgramsは、セッションを開き直すときに、前のシェルで走っていたClaude Codeを同じ会話で起動し直すかを
+	// 選ばせるか。nilなら選ばせる。
+	RestartPrograms *bool `json:"restartPrograms,omitempty"`
 	// LocalShellProfileは検出済みprofileの安定IDであり、command文字列ではない。
 	LocalShellProfile string `json:"localShellProfile,omitempty"`
 	// StartDirectory は、ローカルシェルが始まる場所である。

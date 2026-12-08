@@ -597,6 +597,20 @@ describe("SettingsPanel", () => {
     await waitFor(() => expect(presetSaved()?.terminal).toEqual({ scrollbackBytes: 65536, localShellProfile: "fish", runningCommandTitle: false }));
   });
 
+  it("saves that reopening does not offer to resume Claude Code, from Sessions", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
+
+    const region = await screen.findByRole("region", { name: "Sessions" });
+    const checkbox = within(region).getByRole("checkbox", { name: "Resume Claude Code in its conversation when reopening sessions" });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    expect(checkbox).toBeChecked();
+    await user.click(checkbox);
+    await saveSettings(user);
+
+    await waitFor(() => expect(presetSaved()?.terminal).toEqual({ restartPrograms: false }));
+  });
+
   it("saves the browser's scrollback, the terminals kept hidden, the JIS yen key and ligatures, from Terminal", async () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Terminal" />);

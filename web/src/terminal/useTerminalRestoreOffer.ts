@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import type { TerminalRestoreApi, TerminalRestoreResult, TerminalRestoreSession } from "../api/terminalRestore";
+import type { TerminalRestoreApi, TerminalRestoreRequest, TerminalRestoreResult, TerminalRestoreSession } from "../api/terminalRestore";
 
 export type TerminalRestoreOfferState = {
   // sessions is empty when there is nothing to ask about.
   sessions: readonly TerminalRestoreSession[];
-  restore: () => Promise<TerminalRestoreResult>;
+  restore: (request: TerminalRestoreRequest) => Promise<TerminalRestoreResult>;
   decline: () => Promise<void>;
   // dismiss hides the question until the screen loads again; the offer stays.
   dismiss: () => void;
@@ -25,8 +25,8 @@ export function useTerminalRestoreOffer(api: TerminalRestoreApi): TerminalRestor
     return () => { current = false; };
   }, [api]);
 
-  const restore = useCallback(async () => {
-    const result = await api.restore();
+  const restore = useCallback(async (request: TerminalRestoreRequest) => {
+    const result = await api.restore(request);
     setSessions([]);
     return result;
   }, [api]);

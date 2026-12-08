@@ -3879,6 +3879,10 @@ export interface components {
             workspaceId: string;
             pinnedTitle?: string;
             workingDirectory?: string;
+            program?: string;
+        };
+        TerminalRestoreRequest: {
+            startPrograms: boolean;
         };
         TerminalRestoreResult: {
             opened: number;
@@ -4971,6 +4975,7 @@ export interface components {
             stickyCommand?: boolean;
             commandScrollbarMarks?: boolean;
             runningCommandTitle?: boolean;
+            restartPrograms?: boolean;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];
@@ -6367,7 +6372,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {
@@ -6378,6 +6387,7 @@ export interface operations {
                     "application/json": components["schemas"]["TerminalRestoreResult"];
                 };
             };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
@@ -6930,7 +6940,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalRestoreRequest"];
+            };
+        };
         responses: {
             /** @description The offer was ended and its sessions opened, as far as they could be */
             200: {

@@ -58,6 +58,8 @@ export type TerminalDraft = {
   stickyCommand: boolean;
   commandScrollbarMarks: boolean;
   runningCommandTitle: boolean;
+  // restartPrograms は、開き直すときに、前のシェルの Claude Code を同じ会話で起動し直すかを選ばせるか。
+  restartPrograms: boolean;
 };
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
@@ -99,6 +101,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     stickyCommand: settings.stickyCommand ?? true,
     commandScrollbarMarks: settings.commandScrollbarMarks ?? true,
     runningCommandTitle: settings.runningCommandTitle ?? true,
+    restartPrograms: settings.restartPrograms ?? true,
   };
 }
 
@@ -183,6 +186,7 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.stickyCommand ? {} : { stickyCommand: false }),
     ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
     ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
+    ...(draft.restartPrograms ? {} : { restartPrograms: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
     ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
   };

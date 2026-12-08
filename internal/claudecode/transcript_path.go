@@ -11,6 +11,7 @@ import (
 	"path"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -23,6 +24,9 @@ var errUnexpectedFile = errors.New("claudecode: not a file of the expected size"
 // sessionIdentifier は、Claude Code の会話の番号（UUID）の形である。ファイル名の一部にするので、
 // ほかの文字を含むものは使わない。
 var sessionIdentifier = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+// transcriptExtension は、会話の記録のファイルの名前の、会話の番号のあとに付くものである。
+const transcriptExtension = ".jsonl"
 
 // maximumSessionRecordBytes は、プロセスごとの記録として読む大きさの上限である。実物は1 KiB ほどで、
 // それより桁違いに大きいファイルは別のものなので読まない。
@@ -71,6 +75,15 @@ func FindTranscript(files Files, configDirectory string, process RunningProcess)
 	return Transcript{files: files, path: found}, nil
 }
 
+// conversationID は、記録のファイルの名前から読んだ会話の番号である。記録は <会話の番号>.jsonl にある。
+func (t Transcript) conversationID() string {
+	id := strings.TrimSuffix(path.Base(t.path), transcriptExtension)
+	if !IsConversationID(id) {
+		return ""
+	}
+	return id
+}
+
 // sessionRecordPath は、番号 processID の Claude Code が会話の番号を書くファイルの場所である。
 func sessionRecordPath(configDirectory string, processID int) string {
 	return path.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json")
@@ -112,7 +125,7 @@ func findTranscriptFile(files Files, configDirectory string, sessionID string) (
 	)
 	slots := make(chan struct{}, transcriptSearchConcurrency)
 	for _, folder := range folders {
-		candidate := path.Join(projects, folder.Name(), sessionID+".jsonl")
+		candidate := path.Join(projects, folder.Name(), sessionID+transcriptExtension)
 		slots <- struct{}{}
 		waiting.Go(func() {
 			defer func() { <-slots }()

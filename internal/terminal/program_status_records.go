@@ -149,6 +149,7 @@ func (s *Session) acceptProgramStatus(generation uint64, report programStatusRep
 	if !report.query {
 		s.programStatus.apply(report)
 		s.reportBlockedProgramLocked()
+		s.requestProgramLaunchLocked()
 	}
 	s.mutex.Unlock()
 	if report.query {
@@ -171,6 +172,8 @@ func (s *Session) acceptPromptStarted(generation uint64) {
 	}
 	s.endActiveProgramStatusLocked()
 	s.reportBlockedProgramLocked()
+	// シェルがプロンプトに戻ったので、前面のプログラムは終わった。
+	s.launchLookup.forget()
 }
 
 // acceptTerminalReset は、RIS に従う。RIS はすべての記録を消す。

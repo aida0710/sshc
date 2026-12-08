@@ -42,7 +42,7 @@ func TestRestoreOpensTheOfferedSessionsAndLetsGoOfWhatChanged(t *testing.T) {
 		t.Fatalf("offer = %+v", offer)
 	}
 
-	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", "")
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", `{"startPrograms":false}`)
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("restore = %d: %s", response.StatusCode, body)
 	}
@@ -141,4 +141,56 @@ func TestTheSessionListTellsWhereEachSessionWorks(t *testing.T) {
 	if filepath.FromSlash(*session.WorkingDirectory) != filepath.Join(directory, "app") || session.ShellProfileId == nil || *session.ShellProfileId != "default" {
 		t.Fatalf("listed session = %+v", session)
 	}
+}
+
+// claudeCodeInDunlin は、前のエンジンで Claude Code が `--model opus` を付けて会話を続けていたセッションである。
+var claudeCodeInDunlin = terminalrestore.Session{
+	Kind: terminal.KindSSH, Alias: "dunlin", Workspace: "default", WorkingDirectory: "~/src",
+	ResumeProgram: "claude-code", ResumeConversation: "0f0e0d0c-1111-2222-3333-444455556666", ResumeFlags: "--model opus",
+}
+
+func TestTheOfferNamesClaudeCodeOnlyWhileTheSettingLetsItStartAgain(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12}, claudeCodeInDunlin)
+	if program := restoreOffer(t, fixture).Sessions[0].Program; program != nil {
+		t.Fatalf("program = %q with the setting off", *program)
+	}
+	fixture.restartPrograms.Store(true)
+	if program := restoreOffer(t, fixture).Sessions[0].Program; program == nil || *program != "Claude Code" {
+		t.Fatalf("program = %v, want Claude Code", program)
+	}
+}
+
+func TestRestoringWithProgramsStartsClaudeCodeAgainInItsConversation(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12}, claudeCodeInDunlin)
+	fixture.restartPrograms.Store(true)
+	if response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", `{"startPrograms":true}`); response.StatusCode != http.StatusOK {
+		t.Fatalf("restore = %d: %s", response.StatusCode, body)
+	}
+	shell := fixture.sshProcess(0)
+	testwait.Until(t, func() bool {
+		return strings.Contains(shell.keystrokes(), "claude --resume 0f0e0d0c-1111-2222-3333-444455556666 --model opus\r")
+	})
+}
+
+func TestRestoringWithoutProgramsLeavesTheShellAtItsPrompt(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12}, claudeCodeInDunlin)
+	fixture.restartPrograms.Store(true)
+	if response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/restore", `{"startPrograms":false}`); response.StatusCode != http.StatusOK {
+		t.Fatalf("restore = %d: %s", response.StatusCode, body)
+	}
+	// 起動し直さないセッションは、前と同じく、打ち込むコマンドを案内する。
+	testwait.Until(t, func() bool {
+		sessions := fixture.registry.Sessions()
+		return len(sessions) == 1 && sessions[0].Resume != nil
+	})
+	if typed := fixture.sshProcess(0).keystrokes(); strings.Contains(typed, "claude") {
+		t.Errorf("typed %q", typed)
+	}
+}
+
+// sshProcess は、index 番目に開いた SSH の接続のシェルである。
+func (f *terminalFixture) sshProcess(index int) *scriptedPTY {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.ssh[index]
 }

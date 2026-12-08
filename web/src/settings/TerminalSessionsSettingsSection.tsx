@@ -6,7 +6,7 @@ import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { SettingsSection } from "./SettingsSection";
-import { RunningCommandTitleField, TerminalLimitFields, TerminalStartFields } from "./TerminalSettingsFields";
+import { RestartProgramsField, RunningCommandTitleField, TerminalLimitFields, TerminalStartFields } from "./TerminalSettingsFields";
 import { useDescribeFailure, useDraftProblem } from "./settingsDraftContext";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
@@ -20,7 +20,7 @@ const saveFailures: Partial<Record<string, MessageKey>> = {
 };
 
 // sshc エンジンが読むターミナルの設定: ローカルシェルの開始フォルダと種類、最大セッション数、再生バッファ、動いて
-// いるコマンドの名前を出すか。選んでいるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、
+// いるコマンドの名前を出すか、開き直すときに Claude Code を起動し直すかを選ばせるか。選んでいるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、
 // そのエンジンが使うプリセットである。
 export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: {
   api: TerminalSessionsSettingsApi;
@@ -56,7 +56,10 @@ export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: 
           <PageSection heading={t("terminal.settingsGroupConnection")}>
             <div>
               <TerminalLimitFields {...groupProps} limits="engine" />
-              <div className="border-t border-line pt-3"><RunningCommandTitleField {...groupProps} /></div>
+              <div className="flex flex-col gap-3 border-t border-line pt-3">
+                <RunningCommandTitleField {...groupProps} />
+                <RestartProgramsField {...groupProps} />
+              </div>
             </div>
           </PageSection>
         </div>

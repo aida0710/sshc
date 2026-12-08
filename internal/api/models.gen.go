@@ -2513,6 +2513,11 @@ type TerminalRestoreOffer struct {
 	Sessions []TerminalRestoreSession `json:"sessions"`
 }
 
+// TerminalRestoreRequest defines model for TerminalRestoreRequest.
+type TerminalRestoreRequest struct {
+	StartPrograms bool `json:"startPrograms"`
+}
+
 // TerminalRestoreResult defines model for TerminalRestoreResult.
 type TerminalRestoreResult struct {
 	Failed int `json:"failed"`
@@ -2524,6 +2529,7 @@ type TerminalRestoreSession struct {
 	Alias            *string                    `json:"alias,omitempty"`
 	Kind             TerminalRestoreSessionKind `json:"kind"`
 	PinnedTitle      *string                    `json:"pinnedTitle,omitempty"`
+	Program          *string                    `json:"program,omitempty"`
 	WorkingDirectory *string                    `json:"workingDirectory,omitempty"`
 	WorkspaceId      string                     `json:"workspaceId"`
 }

@@ -404,12 +404,18 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
     post:
       operationId: restoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TerminalRestoreRequest" }
       responses:
         "200":
           description: The offer was ended and its sessions opened, as far as they could be
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalRestoreResult" }
+        "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
@@ -910,6 +916,12 @@ paths:
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
     post:
       operationId: remoteEngineRestoreTerminalSessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerminalRestoreRequest'
       responses:
         '200':
           description: The offer was ended and its sessions opened, as far as they could be
@@ -5864,6 +5876,17 @@ components:
         # The name the user gave the session, when it had one.
         pinnedTitle: { type: string }
         workingDirectory: { type: string }
+        # 前のシェルの前面で走っていて、開き直すときに同じ会話で起動し直せるプログラムの名前（Claude Code）。
+        # 会話の番号が分かり、作業フォルダで始まるセッションで、ターミナルの設定の restartPrograms がオフでない
+        # ときだけ付く。
+        program: { type: string, minLength: 1, maxLength: 64 }
+    TerminalRestoreRequest:
+      type: object
+      additionalProperties: false
+      required: [startPrograms]
+      properties:
+        # program の付いたセッションで、そのプログラムを同じ会話で起動し直すか。
+        startPrograms: { type: boolean }
     TerminalRestoreResult:
       type: object
       additionalProperties: false
@@ -7758,6 +7781,9 @@ components:
         commandScrollbarMarks: { type: boolean }
         # ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
+        # sshc エンジンの再起動のあとにセッションを開き直すとき、前のシェルで走っていた Claude Code を同じ会話で
+        # 起動し直すかを、開き直す確認の中で選べるようにするか。無いときは選べる。
+        restartPrograms: { type: boolean }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }

@@ -64,6 +64,9 @@ type remoteClaudeCode struct {
 	// record は、見つけたときの sessions/<pid>.json である。/clear や /resume で会話の番号が変わると、Claude Code
 	// はこのファイルを書き直す。
 	record fileStamp
+	// resumption は、見つけたときに起動の引数から読んだ、同じ会話で起動し直すのに要るものである。引数は
+	// プロセスが動いているあいだ変わらないので、見つけ直すまで読み直さない。
+	resumption Resumption
 }
 
 // fileStamp は、ファイルが書き換わったかを、中身を読まずに見分けるための、大きさと時刻である。
@@ -109,6 +112,7 @@ func (f *RemoteFinder) Find(ctx context.Context) (Foreground, error) {
 	return Foreground{
 		Transcript:     Transcript{files: tailFiles{Files: files, tail: &f.tail}, path: found.transcript},
 		AttachedImages: remoteAttachedImageFolder(files, found.process.cacheDirectory),
+		Resumption:     found.resumption,
 	}, nil
 }
 
@@ -191,7 +195,12 @@ func (f *RemoteFinder) claudeCode(files Files) (remoteClaudeCode, error) {
 	if err != nil {
 		return remoteClaudeCode{}, err
 	}
-	f.found = &remoteClaudeCode{process: owners[index], transcript: transcript.path, record: records[index]}
+	owner := owners[index]
+	arguments, argumentsErr := readProcCommandLine(files, owner.process.ID)
+	f.found = &remoteClaudeCode{
+		process: owner, transcript: transcript.path, record: records[index],
+		resumption: resumptionOf(transcript, arguments, argumentsErr),
+	}
 	return *f.found, nil
 }
 

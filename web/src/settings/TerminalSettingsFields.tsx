@@ -356,6 +356,15 @@ export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps)
   );
 }
 
+// 開き直すときに Claude Code を同じ会話で起動し直すかを選ばせるかは、sshc エンジンが読む。
+export function RestartProgramsField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  return (
+    <CheckboxField label={t("terminal.restartProgramsLabel")} hint={t("terminal.restartProgramsHint")}
+      checked={draft.restartPrograms} onChange={(checked) => edit({ restartPrograms: checked })} />
+  );
+}
+
 // 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
 export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
