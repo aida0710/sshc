@@ -123,8 +123,8 @@ Duplicate bindings are rejected. Use **Clear** to disable an action.
 
 | Action | Default keys |
 |---|---|
-| Connection switching | Alt+PageDown / Alt+PageUp |
-| Back and forward in session history (Control+Command+Left / Right on a Mac) | Alt+[ / Alt+] |
+| Connection switching (also Control+Command+Up / Down on a Mac) | Ctrl+Alt+Up / Down, Alt+PageUp / Alt+PageDown |
+| Back and forward in session history (also Control+Command+Left / Right on a Mac) | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
 | Previous/next remote session | Alt+Shift+PageDown / Alt+Shift+PageUp |
 | Remote session 1 to 9 (Command on a Mac) | Ctrl+1 to Ctrl+9 |
 | Text size (Command on a Mac) | Ctrl+= (also Ctrl+; on a JIS keyboard) for larger, Ctrl+- for smaller and Ctrl+0 to go back to the settings' size |
@@ -135,6 +135,7 @@ Some actions have no default keys because the ones other terminals use (Ctrl+Shi
 
 - Text size, like a pinch, changes only that terminal and is not saved.
 - Closing a session asks first only when work is going on in it, as its × does ([Closing a session](/en/features/terminal#closing-a-session)).
+- Ctrl+Alt with the arrows (and Control+Command with the arrows on a Mac) for connection switching and session history no longer reach the program in the terminal. If you use a program that needs them, such as Emacs, clear them under **Keyboard shortcuts**. When your Linux desktop switches workspaces with Ctrl+Alt and the arrows, and for Ctrl+Win with Left / Right on Windows (switching virtual desktops), the OS takes them first; use Alt+PageUp / PageDown and Alt+[ / ] there.
 - Back and forward in session history move to the sessions you were viewing, across workspaces and remote sessions. Closed sessions are skipped, and the sidebar scrolls to the row of the session you land on. The history belongs to the browser tab and is separate from the browser's and Android's Back. Command search lists both too.
 - A remote session's number is its place in the **Remote session** list; the first is localhost. While there is no remote session with a number, its key goes to the program in the terminal, where Ctrl+3 to Ctrl+8 are control characters such as Escape.
 - When the shell marks its prompts through OSC 133 (shell integration), the prompt keys pass over long output to the prompt's line. On mobile, choose it from the terminal's **…** menu.
