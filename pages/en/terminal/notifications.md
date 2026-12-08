@@ -39,15 +39,17 @@ When the shell sends no title, or sends one at the prompt, sshc names the pane a
 | A command has run for a second or longer | `sleep ~/src` |
 | A script that Python, Node and the like run | The script's name (`yt-dlp ~/media`) |
 | The running program sent a title itself (Claude Code, vim) | That program's title |
+| You named the pane from the shell with `printf` or the like | That name |
 | You pinned the pane name | The pinned name |
 
+- Only the titles a shell sends at the prompt (shaped like `aida@r100: ~/src` or `~/src`) are replaced.
 - A command that ends within a second (such as `ls`) is never named, so the pane title does not flicker.
 - The program in front can be read in local shells of an sshc engine on Linux or macOS and on Linux hosts. On a host, sshc reads `/proc` over SFTP on the same connection, so the name takes a few seconds to change. Where it cannot be read, the pane shows the shell's title or the connection alias as before.
 - On macOS the working folder cannot be read, so the folder the shell reports with OSC 7 is used.
 - Connections that open tmux keep their pane title.
 - Choose how sessions are named under **Settings → Sessions → Session name**.
 
-| **Session name** | When the shell sends a title |
+| **Session name** | When the shell sends a title at the prompt |
 |---|---|
 | **Program and folder (vim ~/src)** (default) | `sleep ~/src` |
 | **Shell title with the running command** | `sleep · aida@r100: ~` |

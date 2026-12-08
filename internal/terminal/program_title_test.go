@@ -225,3 +225,26 @@ func TestPromptTitleFromAnUnknownSenderCountsAsTheShells(t *testing.T) {
 		t.Fatalf("title after a prompt title = %q, want the shell's name without waiting", got)
 	}
 }
+
+func TestNameTheShellWasToldToSendStaysWhileItsPromptTitleGivesWay(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session.acceptTitle(1, "deploy checklist")
+	if got := shell.presentation(); got.DisplayTitle != "deploy checklist" || got.Program != "bash" {
+		t.Fatalf("presentation after printf set a name = %+v, want the name kept with the shell's icon", got)
+	}
+	shell.process.runs(4242, "sleep")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.title(); got != "deploy checklist" {
+		t.Fatalf("title while sleep runs = %q, want the name the user gave kept", got)
+	}
+}
+
+func TestPromptTitlesOfOtherShellsGiveWayToo(t *testing.T) {
+	for _, title := range []string{"aida@r100:~/src", "~/src", "/var/log"} {
+		shell := newShellForTitle()
+		shell.session.acceptTitle(1, title)
+		if got := shell.title(); got != "bash ~/src" {
+			t.Errorf("title after the prompt title %q = %q", title, got)
+		}
+	}
+}

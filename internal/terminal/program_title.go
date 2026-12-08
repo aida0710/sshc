@@ -1,6 +1,9 @@
 package terminal
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // 一覧とペインの名前を、前面のプログラムから決める。既定では「プログラム ~/フォルダ」と出す（作った名前。Rex の
 // 「Prefer generated titles」と同じ）。ユーザーが付けた名前と、走っているプログラムが自分で送った名前（Claude Code の
@@ -70,18 +73,17 @@ func (s *Session) resolveTitleGroupLocked(program ForegroundProgram, known bool)
 	}
 }
 
-// titleFromShellLocked は、今の名前をシェルがプロンプトで送ったかである。送り主がまだ分からないときは、Debian や
-// Ubuntu の bash の既定の `user@host: dir` の形ならシェルと見る。プロンプトのたびに届くので、分かるまで待つと、
-// コマンドを打つたびに名前が入れ替わって見える。
-func (s *Session) titleFromShellLocked() bool {
-	switch s.shell.titleGroup {
-	case 0:
+// promptTitleShape は、シェルがプロンプトで自動で送る名前の形である。`user@host: dir`（Debian と Ubuntu の bash の
+// 既定）、`user@host:dir`（oh-my-zsh）、フォルダだけ（fish）。
+var promptTitleShape = regexp.MustCompile(`^(?:[\w.-]+@[\w.-]+: ?)?[~/]\S*$`)
+
+// isPromptTitle は、名前がシェルがプロンプトで自動で送る形かを返す。この形の名前だけを、作った名前に替える。
+// シェルに送らせた名前（`printf '\e]0;deploy\a'`）は、ユーザーがわざわざ付けた名前なので残す。
+func isPromptTitle(title string) bool {
+	if _, ok := workingDirectoryFromTitle(title); ok {
 		return true
-	case titleGroupUnresolved:
-		_, prompt := workingDirectoryFromTitle(s.shell.title)
-		return prompt
 	}
-	return false
+	return promptTitleShape.MatchString(title)
 }
 
 // shownTitleLocked は、一覧とペインに出す名前を返す。known は、前面のプログラム program が分かったかである。
@@ -100,20 +102,29 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownT
 	if s.titlePinned || name == "" || s.tmuxSession != "" {
 		return plain
 	}
-	if s.shell.title != "" {
-		fromShell := s.titleFromShellLocked()
+	if title := s.shell.title; title != "" {
+		group := s.shell.titleGroup
+		// 送り主がまだ分からないときは、プロンプトの形ならシェルと見る。プロンプトのたびに届くので、分かるまで待つと、
+		// コマンドを打つたびに名前が入れ替わって見える。
+		fromShell := group == 0 || group == titleGroupUnresolved && isPromptTitle(title)
+		leftByEarlierProgram := group > 0 && !(commandShown && group == program.Group)
 		switch {
-		case !fromShell && (commandShown && s.shell.titleGroup == program.Group || s.shell.titleGroup == titleGroupUnresolved):
+		case leftByEarlierProgram:
+			// 終わったプログラムの名前は、作った名前に替える。
+		case !fromShell:
 			// 走っているプログラムが自分で付けた名前は、そのまま出す。送り主が分かるまでも、届いた名前を出す。
 			return plain
-		case fromShell && !s.prefersGeneratedTitle():
+		case !s.prefersGeneratedTitle():
 			if commandShown {
-				plain.text = name + runningCommandTitleSeparator + s.shell.title
+				plain.text = name + runningCommandTitleSeparator + title
 			}
+			return plain
+		case !isPromptTitle(title):
 			return plain
 		}
 	}
-	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、作った名前を先に出す、のどれか。
+	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、シェルがプロンプトで送った名前より
+	// 作った名前を先に出す、のどれか。
 	return s.generatedTitleLocked(name, program.Directory)
 }
 
