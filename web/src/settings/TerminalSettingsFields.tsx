@@ -356,6 +356,32 @@ export function ConversationBehaviourFields({ draft, edit }: TerminalGroupProps)
   );
 }
 
+// 閉じたセッションを戻せる時間の選択肢。値は秒で、"" は既定（sshc エンジンの既定の 30 秒）。
+const undoCloseChoices: readonly { value: string; label: MessageKey }[] = [
+  { value: "", label: "terminal.undoCloseDefault" },
+  { value: "0", label: "terminal.undoCloseOff" },
+  { value: "10", label: "terminal.undoClose10Seconds" },
+  { value: "60", label: "terminal.undoClose1Minute" },
+  { value: "120", label: "terminal.undoClose2Minutes" },
+  { value: "300", label: "terminal.undoClose5Minutes" },
+];
+
+// 閉じたセッションを戻せる時間は、sshc エンジンが読む（そのあいだ、閉じたセッションのプロセスを止めずに持つ）。
+export function UndoCloseTimeField({ draft, edit }: TerminalGroupProps) {
+  const t = useTranslate();
+  // 選択肢に無い秒数（設定のファイルを手で書いたもの）も、その値のまま選んでいるように見せる。
+  const current = draft.undoCloseSeconds === undefined ? "" : String(draft.undoCloseSeconds);
+  const choices = undoCloseChoices.some((choice) => choice.value === current)
+    ? undoCloseChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))
+    : [...undoCloseChoices.map((choice) => ({ value: choice.value, label: t(choice.label) })), { value: current, label: t("terminal.undoCloseSeconds", { seconds: current }) }];
+  return (
+    <FieldRow label={t("terminal.undoCloseLabel")} hint={t("terminal.undoCloseHint")}>
+      <ChoiceSelect value={current} choices={choices}
+        onChange={(next) => edit({ undoCloseSeconds: next === "" ? undefined : Number(next) })} />
+    </FieldRow>
+  );
+}
+
 // 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
 export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();

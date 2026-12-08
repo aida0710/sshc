@@ -48,7 +48,13 @@ export type TerminalSessionsApi = {
     id: string,
     title: string | null,
   ): Promise<TerminalSessionList>;
+  // closeTerminalSession は、セッションをすぐ止める。取り消せない。「すべて閉じる」が使う。
   closeTerminalSession(id: string): Promise<TerminalSessionList>;
+  // closeTerminalSessionWithUndo は、セッションを一覧から外し、取り消せる時間のあいだエンジンに持たせておく。
+  // 答えの closed に載れば取り消せる。設定がオフならすぐ止め、closed に載らない。
+  closeTerminalSessionWithUndo(id: string): Promise<TerminalSessionList>;
+  // undoCloseTerminalSession は、閉じたセッションを一覧の元の位置に戻す。
+  undoCloseTerminalSession(id: string): Promise<TerminalSessionList>;
   // moveTerminalSession は、セッションを place へ移し、新しい並びの一覧を返す。並びはエンジンが持つ。
   moveTerminalSession(id: string, place: TerminalSessionPlace): Promise<TerminalSessionList>;
   // terminalSessionDirectory is where the program in the foreground of a local
@@ -70,6 +76,8 @@ export type TerminalSessionsApi = {
   shellProfiles(): Promise<LocalShellProfileList>;
 };
 
+// 閉じたセッションを戻せない、予期した理由。画面がその場で理由を言うので、共通の失敗の知らせは出さない。
+const undoCloseRefusalCodes = ["terminal_close_not_undoable", "terminal_session_limit"];
 // The engine cannot say where a session's program works; the caller falls back
 // to what the shell reported, so these are not failures to show.
 const directoryUnknownCodes = ["terminal_directory_unavailable", "terminal_session_not_found"];
@@ -239,6 +247,16 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
           },
         ),
       );
+    },
+    async closeTerminalSessionWithUndo(id) {
+      return validateTerminalSessionList(await postEmpty<unknown>(`${base}/sessions/${encodeURIComponent(id)}/close`));
+    },
+    async undoCloseTerminalSession(id) {
+      return validateTerminalSessionList(await apiClient.mutate<unknown>(
+        `${base}/sessions/${encodeURIComponent(id)}/undo-close`,
+        { method: "POST" },
+        { locallyHandledCodes: undoCloseRefusalCodes },
+      ));
     },
     async shellProfiles() {
       return validateShellProfiles(await apiClient.read(`${base}/shell-profiles`, readOptions(reads)));

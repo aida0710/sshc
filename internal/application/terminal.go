@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"time"
 
 	"sshc/internal/platform"
 	"sshc/internal/terminal"
@@ -44,6 +45,15 @@ func (s *Service) TerminalReconnects() int {
 		return terminal.MaxReconnects
 	}
 	return terminal.NormaliseReconnects(*reconnect)
+}
+
+// TerminalUndoCloseTime は、閉じたセッションを取り消せる長さを返す。0 なら取り消せない。
+func (s *Service) TerminalUndoCloseTime() time.Duration {
+	seconds := s.terminalPresetSettings().UndoCloseSeconds
+	if seconds == nil {
+		return terminal.DefaultUndoCloseTime
+	}
+	return terminal.NormaliseUndoCloseTime(time.Duration(*seconds) * time.Second)
 }
 
 // TerminalLimits は、埋め込みターミナルが開くたびに読む上限を返す。

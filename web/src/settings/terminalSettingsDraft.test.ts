@@ -91,3 +91,18 @@ describe("チャットの見た目の設定", () => {
     expect(unusableNumbers({ ...draftOf({}), conversationFontSize: "24" })).toEqual([]);
   });
 });
+
+describe("閉じたセッションを戻せる時間の設定", () => {
+  it("既定は決めず、保存した設定に書かない（sshc エンジンの既定になる）", () => {
+    expect(draftOf({}).undoCloseSeconds).toBeUndefined();
+    expect(settingsOf(draftOf({}))).not.toHaveProperty("undoCloseSeconds");
+  });
+
+  it("オフ（0秒）も選んだ秒数も保存した設定に入り、読み直すと同じになる", () => {
+    for (const seconds of [0, 120]) {
+      const saved = settingsOf({ ...draftOf({}), undoCloseSeconds: seconds });
+      expect(saved).toMatchObject({ undoCloseSeconds: seconds });
+      expect(draftOf(saved).undoCloseSeconds).toBe(seconds);
+    }
+  });
+});

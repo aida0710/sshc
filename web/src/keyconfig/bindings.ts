@@ -25,6 +25,8 @@ export const defaultBindings = {
   quickCommands: [],
   newSession: [],
   closeSession: [],
+  // Ctrl+Shift+T（ほかのターミナルとブラウザの「閉じたタブを開く」）はブラウザが取るので、ユーザーが選ぶまで空ける。
+  undoCloseSession: [],
   nextSession: ["Alt+PageDown"],
   previousSession: ["Alt+PageUp"],
   nextPane: [],

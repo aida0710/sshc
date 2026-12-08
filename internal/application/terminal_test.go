@@ -182,6 +182,7 @@ func TestRunningCommandIsInTheTitleUntilThePresetSaysOtherwise(t *testing.T) {
 func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 	service, _ := newTerminalService(t)
 	tint := 500
+	tooShortToUndo, tooLongToUndo := 5, 301
 
 	for name, settings := range map[string]EmbeddedTerminal{
 		"too many sessions":         {MaxSessions: 9999},
@@ -195,6 +196,8 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"invalid shell profile":     {LocalShellProfile: "../../bin/sh"},
 		"unknown conversation view": {ConversationView: "floating"},
 		"conversationTint":          {ConversationTint: &tint},
+		"undo time too short":       {UndoCloseSeconds: &tooShortToUndo},
+		"undo time too long":        {UndoCloseSeconds: &tooLongToUndo},
 		"chat font size too small":  {ConversationFontSize: 9},
 		"chat font size too large":  {ConversationFontSize: 25},
 		"unknown chat width":        {ConversationWidth: "huge"},
@@ -271,6 +274,28 @@ func TestClearingTheStartDirectoryReturnsToTheHome(t *testing.T) {
 	}
 	if got := service.TerminalStartDirectory(); got != workspace.Home() {
 		t.Fatalf("start directory = %q, want the home", got)
+	}
+}
+
+func TestClosedSessionsCanBeBroughtBackForThirtySecondsUntilThePresetSaysOtherwise(t *testing.T) {
+	service, _ := newTerminalService(t)
+	if got := service.TerminalUndoCloseTime(); got != terminal.DefaultUndoCloseTime {
+		t.Fatalf("undo time with nothing set = %v, want %v", got, terminal.DefaultUndoCloseTime)
+	}
+	for _, example := range []struct {
+		seconds int
+		want    time.Duration
+	}{
+		{seconds: 0, want: 0},
+		{seconds: 10, want: 10 * time.Second},
+		{seconds: 300, want: 5 * time.Minute},
+	} {
+		if err := setStandardTerminal(t, service, EmbeddedTerminal{UndoCloseSeconds: &example.seconds}); err != nil {
+			t.Fatalf("%d seconds: %v", example.seconds, err)
+		}
+		if got := service.TerminalUndoCloseTime(); got != example.want {
+			t.Errorf("%d seconds: undo time = %v, want %v", example.seconds, got, example.want)
+		}
 	}
 }
 

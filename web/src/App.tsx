@@ -55,6 +55,8 @@ import { notificationsComeFromAndroid } from "./ui/browserNotifications";
 import { useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
 import { useAppSession } from "./session/useAppSession";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
+import { ClosedSessionToast } from "./terminal/ClosedSessionToast";
+import { SessionClosingContext } from "./terminal/sessionClosingContext";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
 import { useAppViewport } from "./ui/useAppViewport";
 import { useFieldLetGoOnLeaving } from "./ui/useFieldLetGoOnLeaving";
@@ -236,6 +238,7 @@ export function App({
   });
   const {
     splitView,
+    closedSessionUndo,
     activeSessionId,
     terminalScreenMounted,
     showSession,
@@ -383,6 +386,7 @@ export function App({
     runTargets: runTargetList,
     selectedRunTarget: runTargets.selected,
     chooseRunTarget: chooseRunTargetHere,
+    ...(closedSessionUndo.canUndo ? { undoCloseSession: () => void closedSessionUndo.undoClose() } : {}),
   };
   useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
 
@@ -750,6 +754,9 @@ export function App({
           />
         ) : null}
       </div>
+      {state === "ready" ? (
+        <ClosedSessionToast closed={closedSessionUndo.toast} onUndo={(id) => void closedSessionUndo.undoClose(id)} onDismiss={closedSessionUndo.dismissToast} />
+      ) : null}
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}
     </div>
@@ -757,7 +764,9 @@ export function App({
   );
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>
-      <SessionEngineContext.Provider value={runTargets.selected}>{app}</SessionEngineContext.Provider>
+      <SessionEngineContext.Provider value={runTargets.selected}>
+        <SessionClosingContext.Provider value={closedSessionUndo.closing}>{app}</SessionClosingContext.Provider>
+      </SessionEngineContext.Provider>
     </SessionAddressesContext.Provider>
   );
 }

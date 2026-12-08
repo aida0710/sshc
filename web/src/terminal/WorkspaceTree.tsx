@@ -17,7 +17,9 @@ import { localShellChoice } from "./localShellChoice";
 import { commandTargetsForWorkspace } from "./commands/workspaceCommandTargets";
 import { terminalCommandApiFor } from "./commands/commandApi";
 import { WorkspaceCommandCenter } from "./commands/WorkspaceCommandCenter";
+import { closeConcernOf, type CloseConcern } from "./closeConcern";
 import { SessionCloseConfirmation } from "./SessionCloseConfirmation";
+import { useSessionClosing } from "./sessionClosingContext";
 import { SessionList } from "./SessionList";
 import { sessionSlotsLeft, type TerminalSessionsState } from "./sessions";
 import type { UnreadSessions } from "./terminalNotifications";
@@ -64,7 +66,8 @@ type WorkspaceTreeProps = {
   runTarget?: string | null;
   // loading says the engine in use has not answered yet, so the tree does not show what it holds.
   loading?: boolean;
-  // sessionShortcut opens the picker for a new session, or asks before closing a session, once per press.
+  // sessionShortcut は、押すたびに1回、新しいセッションの選択を開くか、セッションを閉じる（作業中のものがあれば
+  // 先に確かめる）。
   sessionShortcut?: SessionShortcutRequest | null;
 };
 
@@ -134,9 +137,10 @@ export function WorkspaceTree({
   // heldSession は、ドラッグでつかんでいるセッションである。この木の行のほか、ターミナルの見出しと Split views の
   // 行からもつかむので、木の外と共有する状態から読む。
   const heldSession = useHeldSession()?.sessionId ?? null;
-  // The session the close session shortcut asks about. Its row may be in a folded workspace, so the
-  // question is asked here rather than by the row's list.
-  const [closingFromShortcut, setClosingFromShortcut] = useState<TerminalSession | null>(null);
+  // 閉じる前に確かめているセッション。閉じるショートカットの対象の行はたたんだワークスペースにあることもあるので、
+  // 行の一覧ではなくここで確かめる。
+  const [confirmingClose, setConfirmingClose] = useState<{ session: TerminalSession; concern: CloseConcern } | null>(null);
+  const sessionClosing = useSessionClosing();
   const answeredShortcut = useRef(sessionShortcut?.serial ?? 0);
   const newSessionTrigger = useRef<HTMLButtonElement>(null);
 
@@ -160,6 +164,19 @@ export function WorkspaceTree({
   const newSessionWorkspace = groups.some((group) => group.workspace.id === selectedWorkspace)
     ? selectedWorkspace ?? defaultWorkspaceId
     : defaultWorkspaceId;
+  // requestClose は、行の ×、閉じるショートカット、コマンド検索から閉じる。作業中・待っている・まだ見ていないものが
+  // あるときだけ確かめる。ほかはすぐ閉じ、閉じた知らせから取り消せる。
+  function requestClose(session: TerminalSession, skipConfirmation: boolean) {
+    const concern = closeConcernOf(session, { unreadBySession, seenProgramStatus });
+    if (concern === null || skipConfirmation) closeNow(session.id);
+    else setConfirmingClose({ session, concern });
+  }
+  function closeNow(id: string) {
+    if (sessionClosing === null) void terminalSessions.close(id);
+    else sessionClosing.closeSession(id);
+  }
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
   useEffect(() => {
     if (sessionShortcut === null || sessionShortcut.serial === answeredShortcut.current) return;
     answeredShortcut.current = sessionShortcut.serial;
@@ -168,11 +185,8 @@ export function WorkspaceTree({
       return;
     }
     const session = sessions.find((candidate) => candidate.id === sessionShortcut.sessionId);
-    if (session === undefined) return;
-    // As the row's ×: a session that has ended closes without asking.
-    if (session.exited !== undefined) void terminalSessions.close(session.id);
-    else setClosingFromShortcut(session);
-  }, [sessionShortcut, newSessionWorkspace, sessions, terminalSessions]);
+    if (session !== undefined) requestCloseRef.current(session, false);
+  }, [sessionShortcut, newSessionWorkspace, sessions]);
   // 木に出していないワークスペース（隠したもの）のセッションも、ターミナルの見出しからつかめる。
   const heldSessionWorkspace = heldSession === null
     ? null
@@ -339,7 +353,7 @@ export function WorkspaceTree({
                     {...(splitLacksRoom === undefined ? {} : { splitLacksRoom })}
                     {...(onSplitSession === undefined ? {} : { onSplitSession })}
                     {...(onRemoveSessionFromSplit === undefined ? {} : { onRemoveSessionFromSplit })}
-                    onClose={(id) => void terminalSessions.close(id)}
+                    onClose={requestClose}
                     onRename={terminalSessions.rename}
                     onUnpinTitle={(id) => terminalSessions.unpinTitle?.(id) ?? Promise.resolve(false)}
                     onDuplicate={onDuplicate}
@@ -414,13 +428,14 @@ export function WorkspaceTree({
       {broadcasting === null ? null : (
         <WorkspaceCommandCenter paneTargets={commandTargetsForWorkspace(broadcasting)} api={terminalCommandApiFor(runTarget)} onClose={() => setBroadcasting(null)} />
       )}
-      {closingFromShortcut === null ? null : (
+      {confirmingClose === null ? null : (
         <SessionCloseConfirmation
-          session={closingFromShortcut}
-          onCancel={() => setClosingFromShortcut(null)}
+          session={confirmingClose.session}
+          concern={confirmingClose.concern}
+          onCancel={() => setConfirmingClose(null)}
           onConfirm={() => {
-            void terminalSessions.close(closingFromShortcut.id);
-            setClosingFromShortcut(null);
+            closeNow(confirmingClose.session.id);
+            setConfirmingClose(null);
           }}
         />
       )}

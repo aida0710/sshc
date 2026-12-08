@@ -89,13 +89,21 @@ type Registry struct {
 	Network *NetworkWatch
 	// NetworkRetryInterval は、回線が戻ったかを確かめる間隔である。0 なら既定。
 	NetworkRetryInterval time.Duration
-	// Now と Random は、テストが時計と ID を固定するためにここにある。
-	Now    func() time.Time
-	Random io.Reader
+	// UndoCloseTime は、ユーザーが閉じたセッションを、取り消せるように止めずに持っておく長さを返す
+	// （undo_close.go）。0 なら持たずにすぐ止める。nil なら既定の長さ。
+	UndoCloseTime func() time.Duration
+	// Now と Random は、テストが時計と ID を固定するためにここにある。AfterFunc も、テストが期限を
+	// 好きなときに来させるためにある。nil なら time.AfterFunc。
+	Now       func() time.Time
+	Random    io.Reader
+	AfterFunc func(wait time.Duration, fire func()) (stop func() bool)
 
 	mutex    sync.Mutex
 	waiters  *sync.Cond
 	sessions []*Session
+	// held は、sessions のうち、ユーザーが閉じたが取り消せるあいだ持っているものである。一覧の同じ位置に
+	// 残すので、取り消すと同じワークスペースの同じ順に戻る。一覧に出す操作と、ID で引く操作からは隠す。
+	held map[*Session]*heldClose
 
 	closing bool
 	forced  bool
@@ -173,11 +181,12 @@ func (r *Registry) random() io.Reader {
 
 // liveCount は、確保中または生存中のセッション数を重複なく返す。
 // 手動再接続は既存セッションを生存状態へ戻してから pending にも載るため、
-// pendingReconnects の分だけ二重計上を除く。
+// pendingReconnects の分だけ二重計上を除く。閉じて持っているセッションは数えない。ユーザーには閉じた
+// ものなので、上限で閉じて空けた枠に新しいセッションを開けるようにする。戻すときに上限を確かめる。
 func (r *Registry) liveCount() int {
 	live := len(r.pending) - r.pendingReconnects
 	for _, session := range r.sessions {
-		if session.Live() {
+		if r.held[session] == nil && session.Live() {
 			live++
 		}
 	}
@@ -367,13 +376,13 @@ func (r *Registry) mintID() (string, error) {
 	return randomid.UnusedID(r.random(), func(id string) (bool, error) { return taken[id], nil })
 }
 
-// listedSessions は、一覧のセッションを一覧の順に写す。セッションに聞くこと（View、Exit など）は、写したあとで
-// 一覧のロックの外で聞く。重い出力を読むセッションは、そのあいだ自分のロックを持つ。一覧のロックの中で
-// 待つと、ほかのセッションを引く操作（Lookup）まで止まる。
+// listedSessions は、一覧に出すセッションを一覧の順に写す。閉じて持っているものは含めない。セッションに
+// 聞くこと（View、Exit など）は、写したあとで一覧のロックの外で聞く。重い出力を読むセッションは、そのあいだ
+// 自分のロックを持つ。一覧のロックの中で待つと、ほかのセッションを引く操作（Lookup）まで止まる。
 func (r *Registry) listedSessions() []*Session {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	return slices.Clone(r.sessions)
+	return slices.DeleteFunc(slices.Clone(r.sessions), func(session *Session) bool { return r.held[session] != nil })
 }
 
 // prune は、ユーザーが捨てた終了済みセッションを一覧から除き、残す終了済みセッションを終わった時刻の
@@ -604,12 +613,18 @@ func (r *Registry) UnpinTitle(id string) error {
 	return nil
 }
 
-// Close は、ユーザーが閉じると決めたセッションを強制停止し、一覧から消す。
+// Close は、ユーザーが閉じると決めたセッションを強制停止し、一覧から消す。取り消せない。
 func (r *Registry) Close(id string) error {
 	session, ok := r.Lookup(id)
 	if !ok {
 		return ErrNotFound
 	}
+	return r.stop(session)
+}
+
+// stop は、session を強制停止し、一覧から消す。閉じて持っていたものなら、その記録も消す。止められなければ
+// 一覧に残して、そのことを返す。
+func (r *Registry) stop(session *Session) error {
 	session.Discard()
 	session.closeStreams()
 	if session.Live() {
@@ -619,9 +634,8 @@ func (r *Registry) Close(id string) error {
 	}
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	if index := r.indexOf(id); index >= 0 {
-		r.sessions = slices.Delete(r.sessions, index, index+1)
-	}
+	r.sessions = slices.DeleteFunc(r.sessions, func(listed *Session) bool { return listed == session })
+	delete(r.held, session)
 	return nil
 }
 
@@ -633,6 +647,8 @@ func (r *Registry) BeginShutdown() {
 		return
 	}
 	r.closing = true
+	// 閉じて持っているセッションも、ほかと一緒にここで止める。期限を待たない。
+	r.stopHeldTimersLocked()
 	sessions := append([]*Session(nil), r.sessions...)
 	cancels := make([]context.CancelFunc, 0, len(r.pending))
 	for _, cancel := range r.pending {
@@ -660,6 +676,7 @@ func (r *Registry) ForceClose() {
 	}
 	r.forced = true
 	r.closing = true
+	r.stopHeldTimersLocked()
 	sessions := append([]*Session(nil), r.sessions...)
 	cancels := make([]context.CancelFunc, 0, len(r.pending))
 	for _, cancel := range r.pending {

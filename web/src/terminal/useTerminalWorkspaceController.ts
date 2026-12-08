@@ -6,6 +6,7 @@ import type { Section } from "../routing/sectionRoute";
 import { duplicateSessionRequest } from "./duplicateSessionRequest";
 import { useSplitView, type SplitRequest } from "../splitView/useSplitView";
 import type { TerminalSessionsState } from "./sessions";
+import { useClosedSessionUndo } from "./useClosedSessionUndo";
 import { useOpenAfterRemoteUnlock } from "./useOpenAfterRemoteUnlock";
 import { topSessionId } from "./workspaceGrouping";
 
@@ -205,8 +206,15 @@ export function useTerminalWorkspaceController({
     [closeNavigation, dispatchSplit, navigate, terminalSessions],
   );
 
+  const revealTerminal = useCallback(() => {
+    closeNavigation();
+    navigate("Terminal");
+  }, [closeNavigation, navigate]);
+  const closedSessionUndo = useClosedSessionUndo({ terminalSessions, splitView, runTarget, revealTerminal });
+
   return {
     splitView,
+    closedSessionUndo,
     activeSessionId,
     terminalScreenMounted,
     showSession,

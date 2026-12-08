@@ -10,6 +10,7 @@ import type { SplitViewController } from "../splitView/useSplitView";
 import type { PaneRendering } from "../splitView/paneControls";
 import type { RemotePathAction } from "../sftp/SFTPPanel";
 import { hostSettingsToDrawWith, type HostSettings } from "../terminal/hostSettings";
+import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import type { TerminalSessionsState } from "../terminal/sessions";
 import type { ExitReport } from "../terminal/stream";
@@ -105,6 +106,7 @@ export function TerminalScreen({
   // 分割の focusRevision だけでは、選んだときのフォーカスが入らない。
   const onScreenChanges = useChangeCount(listed ? runTarget : undefined);
   const t = useTranslate();
+  const sessionClosing = useSessionClosing();
   const session = terminalSessions.sessions.find((session) => session.id === activeSessionId) ?? null;
   const keepScreenAwake = useKeepScreenAwake();
   // Only while a terminal is on the screen: other sections let the screen turn off as usual.
@@ -195,7 +197,10 @@ export function TerminalScreen({
           {...(onScreen ? { onExit: (exit: ExitReport) => terminalSessions.markExited(session.id, exit), onProgramStateChanged: terminalSessions.programStateChanged } : {})}
           onReconnect={() => terminalSessions.reconnect(session.id)}
           onStopReconnect={() => terminalSessions.stopReconnect(session.id)}
-          onCloseSession={() => void terminalSessions.close(session.id)}
+          onCloseSession={() => {
+            if (sessionClosing === null) void terminalSessions.close(session.id);
+            else sessionClosing.closeSession(session.id);
+          }}
           onAnswerHostKey={(fingerprint, accept) => terminalSessions.answerHostKey(session.id, fingerprint, accept)}
           onAnswerPasswordSave={(save) => terminalSessions.answerPasswordSave(session.id, save)}
           onOpenRemotePath={onOpenRemotePath}

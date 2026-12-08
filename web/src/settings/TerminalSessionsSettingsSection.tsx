@@ -6,7 +6,7 @@ import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { SettingsSection } from "./SettingsSection";
-import { RunningCommandTitleField, TerminalLimitFields, TerminalStartFields } from "./TerminalSettingsFields";
+import { RunningCommandTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
 import { useDescribeFailure, useDraftProblem } from "./settingsDraftContext";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
@@ -19,8 +19,8 @@ const saveFailures: Partial<Record<string, MessageKey>> = {
   terminal_limits_out_of_range: "terminal.limitsOutOfRange",
 };
 
-// sshc エンジンが読むターミナルの設定: ローカルシェルの開始フォルダと種類、最大セッション数、再生バッファ、動いて
-// いるコマンドの名前を出すか。選んでいるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、
+// sshc エンジンが読むターミナルの設定: ローカルシェルの開始フォルダと種類、最大セッション数、再生バッファ、閉じた
+// セッションを戻せる時間、動いているコマンドの名前を出すか。選んでいるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、
 // そのエンジンが使うプリセットである。
 export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: {
   api: TerminalSessionsSettingsApi;
@@ -56,6 +56,7 @@ export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: 
           <PageSection heading={t("terminal.settingsGroupConnection")}>
             <div>
               <TerminalLimitFields {...groupProps} limits="engine" />
+              <UndoCloseTimeField {...groupProps} />
               <div className="border-t border-line pt-3"><RunningCommandTitleField {...groupProps} /></div>
             </div>
           </PageSection>

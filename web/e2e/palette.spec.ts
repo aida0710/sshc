@@ -142,8 +142,14 @@ test("splits, opens and closes sessions by name, and offers what needs a session
   await choose(page, "remove from split", /Remove from split view/);
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
 
+  // 何も動いていないシェルは確かめずに閉じ、コマンド検索から戻せる。
+  const sessionRows = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+  await expect(sessionRows).toHaveCount(2);
   await choose(page, "close session", /Close session/);
-  await expect(page.getByRole("dialog", { name: /^Close / })).toBeVisible();
+  await expect(sessionRows).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await choose(page, "reopen closed", /Reopen closed session/);
+  await expect(sessionRows).toHaveCount(2);
 });
 
 test("shows the terminal when a session chosen on another page goes beside the one shown", async ({ page, installation }) => {

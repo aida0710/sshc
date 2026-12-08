@@ -45,12 +45,15 @@ var (
 // 10 は、設定のプリセットのターミナルに、背景の項目（conversationBackgroundImage、conversationBackgroundColor、
 // 見た目の backgroundColor）と、チャットの操作の項目（conversationEnterSends、conversationAutoLoadEarlier）を
 // 足した番号である。9 までの相手は、この項目のある設定を断る。
+// 11 は、閉じたセッションを取り消す操作（/terminal/sessions/{id}/close と undo-close の POST）を足し、セッションの
+// 一覧の答えに closed を、設定のプリセットのターミナルに undoCloseSeconds を、ショートカットに undoCloseSession を
+// 足した番号である。10 までの相手は、これらの項目のある答えと設定を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 10
+const Compatibility = 11
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

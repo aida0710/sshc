@@ -3,6 +3,8 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { shortcutsBlocked } from "../keyconfig/bindings";
 import { SplitResizeHandle } from "../ui/SplitResizeHandle";
+import { useSessionClosing } from "../terminal/sessionClosingContext";
+import { sessionMotionAttributes } from "../terminal/sessionMotion";
 import { useTouchTerminal } from "../terminal/touchMode";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { splitViewGeometry } from "./geometry";
@@ -36,6 +38,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
   const { panes, dividers } = splitViewGeometry(state.root, splitView.area);
   const drag = usePaneDrag(splitView);
   const touchTerminal = useTouchTerminal();
+  const sessionClosing = useSessionClosing();
   const multiple = panes.length > 1;
   const singleVisible = compact || state.focusMode;
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
@@ -146,7 +149,8 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
                 onDragOver={(event) => drag.dragOver(event, sessionId)}
                 onDragLeave={drag.leave}
                 onDrop={(event) => drag.drop(event, sessionId)}>
-                <div data-split-view-board className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${compact ? "" : `rounded-lg border shadow-pane ${multiple && active ? "border-accent/45" : "border-line"}`}`}>
+                <div data-split-view-board {...(kept || behind ? {} : sessionMotionAttributes(sessionId, sessionClosing?.motionOf(sessionId)))}
+                  className={`sshc-session-pane relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${compact ? "" : `rounded-lg border shadow-pane ${multiple && active ? "border-accent/45" : "border-line"}`}`}>
                   {renderTerminal(session, { splitPane, headerDrag, inPane: !hidden })}
                   {target === null || compact ? null : (
                     <div data-pane-drop-preview={target.edge ?? "swap"} className={`pointer-events-none absolute z-20 grid place-items-center border-2 border-accent bg-accent/20 ${target.edge === null ? "inset-0" : previewClass[target.edge]}`}>

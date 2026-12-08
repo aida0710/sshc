@@ -118,6 +118,8 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)
 	engine.DELETE("/api/v1/terminal/sessions/:id", handlers.Close)
+	engine.POST("/api/v1/terminal/sessions/:id/close", handlers.CloseWithUndo)
+	engine.POST("/api/v1/terminal/sessions/:id/undo-close", handlers.UndoClose)
 	engine.GET(StreamPath, handlers.Stream)
 	if handlers.Workspaces != nil {
 		registerTerminalWorkspaceRoutes(engine, handlers)
@@ -323,6 +325,9 @@ func (h TerminalHandlers) list() api.TerminalSessionList {
 		sessions = append(sessions, describeSession(view))
 	}
 	list := api.TerminalSessionList{Sessions: sessions, MaxSessions: h.Registry.MaxSessions()}
+	if closed := describeClosedSessions(h.Registry.ClosedSessions()); len(closed) > 0 {
+		list.Closed = &closed
+	}
 	if h.RestoreOffers != nil {
 		if id := h.RestoreOffers.OfferID(); id != "" {
 			list.RestoreOffer = &id

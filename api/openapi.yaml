@@ -1339,6 +1339,90 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/engines/{alias}/terminal/sessions/{id}/close:
+    post:
+      operationId: remoteEngineCloseTerminalSessionWithUndo
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: The session list after the close
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalSessionList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/engines/{alias}/terminal/sessions/{id}/undo-close:
+    post:
+      operationId: remoteEngineUndoCloseTerminalSession
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: The session list with the session back
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalSessionList'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
   /api/v1/engines/{alias}/terminal/sessions/{id}/host-key:
     post:
       operationId: remoteEngineAnswerTerminalHostKey
@@ -2214,6 +2298,54 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/close:
+    post:
+      operationId: closeTerminalSessionWithUndo
+      description: >-
+        Removes the session from the list and keeps its process running for the undo time of the preset
+        (terminal.undoCloseSeconds), after which the engine stops it; with the undo time off, it stops it at once.
+        The answer lists the session under closed while it can be brought back.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session list after the close
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/undo-close:
+    post:
+      operationId: undoCloseTerminalSession
+      description: >-
+        Brings a closed session back to its place in the list, with the same ID and scrollback. 404
+        terminal_close_not_undoable when its undo time has passed; 409 terminal_session_limit when bringing back a live
+        session would go over the session limit.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session list with the session back
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/v1/terminal/sessions/{id}/host-key:
     post:
       operationId: answerTerminalHostKey
@@ -5838,11 +5970,22 @@ components:
       properties:
         sessions: { type: array, items: { $ref: "#/components/schemas/TerminalSession" } }
         maxSessions: { type: integer, minimum: 0, maximum: 200 }
+        # 閉じたが、まだ取り消せるセッション。新しく閉じた順。無いときは省く。
+        closed: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/TerminalClosedSession" } }
         # Names the offer to reopen the sessions from before the engine last
         # stopped, while it waits for an answer (GET /terminal/restore). Each
         # engine start names a new one, so a screen that kept listing across a
         # quick restart still sees that there is something to ask.
         restoreOffer: { type: string, minLength: 1, maxLength: 64 }
+    TerminalClosedSession:
+      type: object
+      additionalProperties: false
+      required: [id, title, undoSeconds]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string }
+        # 取り消せる残りの秒数（切り上げ）。答えたエンジンの時計で数えるので、時刻ではなく長さで渡す。
+        undoSeconds: { type: integer, minimum: 0, maximum: 300 }
     TerminalRestoreOffer:
       type: object
       additionalProperties: false
@@ -7402,7 +7545,7 @@ components:
         bindings:
           type: object
           additionalProperties: false
-          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, nextSession, previousSession, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
+          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, undoCloseSession, nextSession, previousSession, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
           properties:
             palette: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             terminalSearch: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7416,6 +7559,7 @@ components:
             quickCommands: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             newSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             closeSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            undoCloseSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -7758,6 +7902,8 @@ components:
         commandScrollbarMarks: { type: boolean }
         # ローカルシェルで動いているコマンドの名前をペイン名の前に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
+        # 閉じたセッションを取り消せる秒数。0 は取り消せず、閉じるとすぐ止める。ほかは 10〜300。無いときは 30 秒。
+        undoCloseSeconds: { type: integer, minimum: 0, maximum: 300 }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }

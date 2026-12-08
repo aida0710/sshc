@@ -37,7 +37,7 @@ var ShortcutCommandModifiers = []string{"Ctrl", "Alt", "Meta"}
 var ShortcutActions = []string{
 	"palette", "terminalSearch", "copy", "paste", "previousPrompt", "nextPrompt",
 	"increaseFontSize", "decreaseFontSize", "resetFontSize", "quickCommands",
-	"newSession", "closeSession", "nextSession", "previousSession", "nextPane", "previousPane",
+	"newSession", "closeSession", "undoCloseSession", "nextSession", "previousSession", "nextPane", "previousPane",
 	"splitRight", "splitBelow", "toggleNavigation", "home", "sftp",
 	"nextRunTarget", "previousRunTarget",
 	"runTarget1", "runTarget2", "runTarget3", "runTarget4", "runTarget5",

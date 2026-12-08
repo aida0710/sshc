@@ -2214,6 +2214,13 @@ type TerminalBackground struct {
 	Type  string `json:"type"`
 }
 
+// TerminalClosedSession defines model for TerminalClosedSession.
+type TerminalClosedSession struct {
+	Id          string `json:"id"`
+	Title       string `json:"title"`
+	UndoSeconds int    `json:"undoSeconds"`
+}
+
 // TerminalCommandDispatchRequest defines model for TerminalCommandDispatchRequest.
 type TerminalCommandDispatchRequest struct {
 	Command   *string           `json:"command,omitempty"`
@@ -2572,9 +2579,10 @@ type TerminalSessionState string
 
 // TerminalSessionList defines model for TerminalSessionList.
 type TerminalSessionList struct {
-	MaxSessions  int               `json:"maxSessions"`
-	RestoreOffer *string           `json:"restoreOffer,omitempty"`
-	Sessions     []TerminalSession `json:"sessions"`
+	Closed       *[]TerminalClosedSession `json:"closed,omitempty"`
+	MaxSessions  int                      `json:"maxSessions"`
+	RestoreOffer *string                  `json:"restoreOffer,omitempty"`
+	Sessions     []TerminalSession        `json:"sessions"`
 }
 
 // TerminalStreamTicket defines model for TerminalStreamTicket.

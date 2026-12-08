@@ -426,28 +426,16 @@ describe("SessionList", () => {
     expect(props.onSelect).toHaveBeenCalledWith("a");
 
     await user.click(screen.getByRole("button", { name: "Close bastion" }));
-    await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(props.onClose).toHaveBeenCalledWith("a");
+    expect(props.onClose).toHaveBeenCalledWith(live, false);
   });
 
-  it("does not end a live connection on the first tap", async () => {
-    const user = userEvent.setup();
-    const props = renderList();
-
-    await user.click(screen.getByRole("button", { name: "Close bastion" }));
-
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
-
-  it("closes immediately without a warning while Shift is held", () => {
+  it("asks to close without asking first while Shift is held", () => {
     const props = renderList();
 
     fireEvent.keyDown(window, { key: "Shift" });
     fireEvent.click(screen.getByRole("button", { name: "Close bastion" }), { shiftKey: true });
 
-    expect(props.onClose).toHaveBeenCalledWith("a");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(props.onClose).toHaveBeenCalledWith(live, true);
   });
 
   it("tints connection rows only while Shift is held and clears a missed keyup on blur", () => {
@@ -463,58 +451,6 @@ describe("SessionList", () => {
     fireEvent.keyDown(window, { key: "Shift" });
     fireEvent.blur(window);
     expect(row).not.toHaveClass("bg-danger/10");
-  });
-
-  it("says what ending the connection costs", async () => {
-    const user = userEvent.setup();
-    renderList();
-
-    await user.click(screen.getByRole("button", { name: "Close bastion" }));
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/Running processes and visible output will be lost/);
-    expect(dialog).toHaveTextContent(/bastion/);
-  });
-
-  it("survives a double tap on the same spot", async () => {
-    const user = userEvent.setup();
-    const props = renderList();
-
-    const close = screen.getByRole("button", { name: "Close bastion" });
-    await user.dblClick(close);
-
-    expect(props.onClose).not.toHaveBeenCalled();
-  });
-
-  it("puts the keyboard on the side that loses nothing", async () => {
-    const user = userEvent.setup();
-    const props = renderList();
-
-    await user.click(screen.getByRole("button", { name: "Close bastion" }));
-    await user.keyboard("{Enter}");
-
-    expect(props.onClose).not.toHaveBeenCalled();
-  });
-
-  it("keeps the session when the question is dismissed", async () => {
-    const user = userEvent.setup();
-    const props = renderList();
-
-    await user.click(screen.getByRole("button", { name: "Close bastion" }));
-    await user.click(screen.getByRole("button", { name: "Keep it open" }));
-
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("closes a session that already ended without asking", async () => {
-    const user = userEvent.setup();
-    const props = renderList();
-
-    await user.click(screen.getByRole("button", { name: "Close db-primary" }));
-
-    expect(props.onClose).toHaveBeenCalledWith("c");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows no list when there is no session", () => {

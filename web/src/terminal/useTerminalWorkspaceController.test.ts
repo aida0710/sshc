@@ -28,6 +28,7 @@ function useController(list: TerminalSession[], refresh: () => Promise<void>, se
   return useTerminalWorkspaceController({
     terminalSessions: {
       sessions: list,
+      closed: [],
       maxSessions: 50,
       busy: false,
       problem: "",
@@ -46,6 +47,7 @@ describe("useTerminalWorkspaceController", () => {
     const { result, rerender } = renderHook(({ listed }: { listed: TerminalSession[] }) => useTerminalWorkspaceController({
         terminalSessions: {
         sessions: listed,
+        closed: [],
         maxSessions: 50,
         refresh: vi.fn().mockResolvedValue(undefined),
         open: vi.fn(async () => session("opened")),
@@ -74,7 +76,7 @@ describe("useTerminalWorkspaceController", () => {
     const open = vi.fn(async () => opened.shift() ?? null);
     const navigate = vi.fn();
     const { result } = renderHook(() => useTerminalWorkspaceController({
-        terminalSessions: { sessions: [local], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
+        terminalSessions: { closed: [], sessions: [local], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
       workspaces,
       section: "Files",
       navigate,
@@ -138,6 +140,7 @@ describe("useTerminalWorkspaceController", () => {
       useTerminalWorkspaceController({
             terminalSessions: {
           sessions: [session("s0"), session("s1")],
+          closed: [],
           refresh: vi.fn().mockResolvedValue(undefined),
           open,
         } as unknown as TerminalSessionsState,
@@ -167,7 +170,7 @@ describe("useTerminalWorkspaceController", () => {
     const unknown: TerminalSession = session("plain");
     const open = vi.fn(async () => null);
     const { result } = renderHook(() => useTerminalWorkspaceController({
-        terminalSessions: { sessions: [remote, local, unknown], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
+        terminalSessions: { closed: [], sessions: [remote, local, unknown], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
       workspaces,
       section: "Terminal",
       navigate: () => undefined,
@@ -187,7 +190,7 @@ describe("useTerminalWorkspaceController", () => {
     const navigate = vi.fn();
     const { result } = renderHook(() => useTerminalWorkspaceController({
         runTarget: "r100",
-      terminalSessions: { sessions: [], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
+      terminalSessions: { closed: [], sessions: [], refresh: vi.fn().mockResolvedValue(undefined), open } as unknown as TerminalSessionsState,
       workspaces,
       section: "Home",
       navigate,
@@ -208,7 +211,7 @@ describe("useTerminalWorkspaceController", () => {
     });
     const navigate = vi.fn();
     const { result } = renderHook(() => useTerminalWorkspaceController({
-      terminalSessions: { sessions: [session("web"), session("db")], refresh: vi.fn().mockResolvedValue(undefined), openEach } as unknown as TerminalSessionsState,
+      terminalSessions: { closed: [], sessions: [session("web"), session("db")], refresh: vi.fn().mockResolvedValue(undefined), openEach } as unknown as TerminalSessionsState,
       workspaces,
       section: "Connections",
       navigate,
@@ -225,7 +228,7 @@ describe("useTerminalWorkspaceController", () => {
     const openEach = vi.fn()
       .mockImplementationOnce(async (requests: unknown[]) => requests)
       .mockImplementationOnce(async () => []);
-    const terminalSessions = { sessions: [], refresh: vi.fn().mockResolvedValue(undefined), openEach, remoteRefusal: null } as unknown as TerminalSessionsState;
+    const terminalSessions = { closed: [], sessions: [], refresh: vi.fn().mockResolvedValue(undefined), openEach, remoteRefusal: null } as unknown as TerminalSessionsState;
     const { result, rerender } = renderHook(({ vaultRevision }: { vaultRevision: number }) => useTerminalWorkspaceController({
       runTarget: "r100",
       vaultRevision,
@@ -248,7 +251,7 @@ describe("useTerminalWorkspaceController", () => {
     const bastion = [session("b1"), session("b2")];
     const { result, rerender } = renderHook(
       ({ list, runTarget }: { list: TerminalSession[]; runTarget: string | null }) => useTerminalWorkspaceController({ workspaces, section: "Terminal", navigate: () => undefined, closeNavigation: () => undefined, runTarget,
-        terminalSessions: { sessions: list, refresh } as unknown as TerminalSessionsState,
+        terminalSessions: { closed: [], sessions: list, refresh } as unknown as TerminalSessionsState,
       }),
       { initialProps: { list: here, runTarget: null as string | null } },
     );
@@ -288,7 +291,7 @@ describe("useTerminalWorkspaceController", () => {
     const listed = [session("s1")];
     const { result, rerender } = renderHook(
       ({ read }: { read: TerminalWorkspace[] }) => useTerminalWorkspaceController({ workspaces: read, section: "Terminal", navigate: () => undefined, closeNavigation: () => undefined,
-        terminalSessions: { sessions: listed, refresh } as unknown as TerminalSessionsState,
+        terminalSessions: { closed: [], sessions: listed, refresh } as unknown as TerminalSessionsState,
       }),
       { initialProps: { read: [] as TerminalWorkspace[] } },
     );

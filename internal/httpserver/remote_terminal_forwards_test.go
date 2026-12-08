@@ -531,3 +531,26 @@ func writeFakeClaudeCode(t *testing.T, transcript string) (home string) {
 	}
 	return home
 }
+
+// 閉じて取り消せるあいだ、実行先はセッションの転送を待ち受けたままにする。このマシンの待ち受けも残し、取り消したら
+// 同じポートでまた使えるようにする。
+func TestAForwardOfARunTargetSessionClosedWithUndoKeepsThisMachinesListenerUntilItComesBack(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	local, credentials, sessionID := fixture.local, fixture.credentials, fixture.sessionID
+	listen := startRunTargetLocalForward(t, local, credentials, sessionID)
+
+	closed := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/close", nil, "")
+	if closed.Code != http.StatusOK || !strings.Contains(closed.Body.String(), `"closed"`) {
+		t.Fatalf("close = %d: %s", closed.Code, closed.Body.String())
+	}
+	connection, err := net.DialTimeout("tcp", listen, time.Second)
+	if err != nil {
+		t.Fatalf("this machine's listener %s closed while the session could still come back: %v", listen, err)
+	}
+	_ = connection.Close()
+
+	back := sendKeyRequest(t, local, credentials, http.MethodPost, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/undo-close", nil, "")
+	if back.Code != http.StatusOK || !strings.Contains(back.Body.String(), listen) {
+		t.Fatalf("undo = %d %s, want the forward listed at this machine's listener %s", back.Code, back.Body.String(), listen)
+	}
+}

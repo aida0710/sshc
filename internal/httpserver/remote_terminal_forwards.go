@@ -112,12 +112,13 @@ func (r *runTargetForwardRelays) localListen(key runTargetForwardKey, remoteList
 }
 
 // keepOnly は、alias の中継のうち listening に無いもの（実行先がもう待ち受けていない転送のもの）の待ち受けを
-// 閉じる。listening が nil なら、その実行先の待ち受けをすべて閉じる。
-func (r *runTargetForwardRelays) keepOnly(alias string, listening map[runTargetForwardKey]bool) {
+// 閉じる。heldSessions（閉じて取り消せるあいだ持っているセッション）の中継は残す。どちらも nil なら、その
+// 実行先の待ち受けをすべて閉じる。
+func (r *runTargetForwardRelays) keepOnly(alias string, listening map[runTargetForwardKey]bool, heldSessions map[string]bool) {
 	r.mutex.Lock()
 	var gone []net.Listener
 	for key, relay := range r.relays {
-		if key.alias == alias && !listening[key] {
+		if key.alias == alias && !listening[key] && !heldSessions[key.sessionID] {
 			gone = append(gone, relay.listener)
 			delete(r.relays, key)
 		}
@@ -338,8 +339,21 @@ func (h RemoteEngineHandlers) withLocalListens(alias string, listed api.Terminal
 			}
 		}
 	}
-	h.forwards.keepOnly(alias, listening)
+	h.forwards.keepOnly(alias, listening, closedSessionIDs(listed))
 	return listed
+}
+
+// closedSessionIDs は、実行先が閉じたが、取り消せるあいだ持っているセッションの ID である。そのセッションの転送は
+// 実行先でまだ待ち受けているので、このマシンの中継も残し、取り消したときに同じポートで使えるようにする。
+func closedSessionIDs(listed api.TerminalSessionList) map[string]bool {
+	closed := map[string]bool{}
+	if listed.Closed == nil {
+		return closed
+	}
+	for _, session := range *listed.Closed {
+		closed[session.Id] = true
+	}
+	return closed
 }
 
 // runTargetSessionListens は、実行先のセッションの転送が待ち受けているかを返す。接続が終わったセッション

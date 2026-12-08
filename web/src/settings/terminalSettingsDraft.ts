@@ -58,6 +58,8 @@ export type TerminalDraft = {
   stickyCommand: boolean;
   commandScrollbarMarks: boolean;
   runningCommandTitle: boolean;
+  // undoCloseSeconds は、閉じたセッションを戻せる秒数。0 はオフ、undefined は既定（sshc エンジンが決める 30 秒）。
+  undoCloseSeconds: number | undefined;
 };
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
@@ -99,6 +101,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     stickyCommand: settings.stickyCommand ?? true,
     commandScrollbarMarks: settings.commandScrollbarMarks ?? true,
     runningCommandTitle: settings.runningCommandTitle ?? true,
+    undoCloseSeconds: settings.undoCloseSeconds,
   };
 }
 
@@ -183,6 +186,7 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.stickyCommand ? {} : { stickyCommand: false }),
     ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
     ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
+    ...(draft.undoCloseSeconds === undefined ? {} : { undoCloseSeconds: draft.undoCloseSeconds }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
     ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
   };
