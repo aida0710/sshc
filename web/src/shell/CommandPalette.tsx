@@ -13,6 +13,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import { sessionRowStatusText } from "../terminal/sessionStatus";
 import { terminalDisplayTitle, terminalSubtitle } from "../terminal/terminalPresentation";
+import { SessionTitle } from "../terminal/SessionTitle";
 import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { ModalShell } from "../ui/ModalShell";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -47,6 +48,8 @@ type PaletteItem = {
   action: () => void | Promise<void>;
   host?: HostIdentity;
   keys?: readonly string[] | undefined;
+  // session は、開いているセッションの結果に、名前をプログラムの印と一緒に描くために持つ。
+  session?: TerminalSession;
 };
 
 const kindLabelKeys: Record<PaletteItem["kind"], MessageKey> = {
@@ -180,6 +183,7 @@ export function CommandPalette({
         detail: t("terminal.rowDetail", { status, destination }),
         search: `session terminal console pane セッション ターミナル ${unread ? "@unread unread notification 未読 通知" : ""}`,
         action: () => onOpenSession(session.id),
+        session,
       };
     }),
     ...files.map((node) => ({
@@ -308,7 +312,9 @@ export function CommandPalette({
                 className={`grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2.5 py-2 text-left text-sm ${item.host === undefined ? "" : "pr-12"} ${selected === index ? "bg-select-fill" : "hover:bg-hover"}`}
               >
                 <span className="row-span-2 font-mono text-3xs text-ink-faint">{t(kindLabelKeys[item.kind])}</span>
-                <span title={item.label} className="col-start-2 truncate font-medium text-ink">{item.label}</span>
+                {item.session === undefined
+                  ? <span title={item.label} className="col-start-2 truncate font-medium text-ink">{item.label}</span>
+                  : <span className="col-start-2 min-w-0"><SessionTitle session={item.session} textClassName="font-medium text-ink" /></span>}
                 {item.detail === "" ? null : <span title={item.detail} className="col-start-2 truncate font-mono text-2xs text-ink-muted">{item.detail}</span>}
                 {/* A phone has no keys to press, and its width goes to the name. */}
                 {item.keys?.[0] === undefined ? null : (

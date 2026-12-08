@@ -646,3 +646,13 @@ Amazon Linuxはos-releaseのID=amznをamazonlinuxへ正規化し、ID_LIKEのFed
 復旧を有効にした単一ファイルのcopy／get／putは、device-localのcheckpointへ転送元metadata／内容ハッシュと転送先revisionを保存します。再接続時は一時ファイルの実サイズをoffsetとし、その全prefixが転送元と一致した場合だけ続きを書きます。remote copy／putは既存の予約upload part名、getはdescriptor-rootedなローカル一時ファイルを使います。公開の直前にも元と先を照合し、renameの結果が曖昧な場合は`RemoteReconciliationProblem`で停止します。engine再起動後の曖昧なcommit intentは既存のreconciliation規則で自動実行しません。
 
 Webのupload／download planeは、domainが許可した再接続だけを実行します。無条件に3回再実行する処理は廃止し、permission／auth／revision拒否と公開完了の不明確な状態を再実行しません。ブラウザuploadはページ内の`File`、downloadは既存のimmutable spool・OPFS checkpointを再利用します。ZIPは先頭から再実行します。CLIの`get`／`put`は速度設定を共有しますが、自身の通信断を自動再試行しません。`sshc sftp settings --speed-limit <KiB/s> --reconnect-attempts <0..10>`で共有設定を変更できます。
+
+## セッションの名前とプログラムのアイコン（2026-12-08）
+
+セッションの名前は、sshcエンジンが前面のプログラムとフォルダから作ります（「vim ~/src」。`internal/terminal/program_title.go`）。ユーザーが付けた名前と、走っているプログラムが自分で送った名前（OSC 0/2）は、そのまま出します。シェルがプロンプトで送った名前より作った名前を先に出すかは、プリセットの`preferGeneratedTitle`で選びます。PythonやNodeなどで動くものはスクリプトの名前にし、起動の引数そのものは画面にも記録にも出しません（パスワードが入ることがあるため）。
+
+- 前面のプログラムを読むのは、LinuxとmacOSのローカルシェル（`/proc`、sysctl）と、Linuxの接続先です。接続先は、Claude Codeを探す側と同じ1回の特定で対話のシェルを決め、そのあとは同じ接続のSFTPで`/proc`を読みます。名前を決める側を待たせないよう、前に読んだ値を返し、2秒より古ければ裏で読み直します（`internal/sshclient/remote_foreground.go`）。
+- 接続先の名前は、届いたあとに前面を読むまで送り主が分かりません。それまでは届いた名前をそのまま出し、`user@host: dir`の形だけはシェルの名前と見ます。プロンプトのたびに名前が入れ替わって見えないようにするためです。
+- 画面は、名前の前にプログラムの印を置き、作った名前のフォルダを淡く出します（`web/src/terminal/SessionTitle.tsx`）。印はOSアイコンと同じく単色のCSS maskで、字と同じ色にします。ロゴはDeviconのもの（`web/src/ui/program-icons/`）だけを使い、ロゴを配れないもの（Claude Code、Codex、Gemini CLI）は頭文字、製品のロゴが無い道具はlucideのアイコン、知らないものはターミナルのアイコンにします（`web/src/terminal/programLooks.ts`）。サイドバーの行の先頭の状態の印（11px）の位置と大きさは変えず、印は名前の行の中に置きます。
+- プログラムが替わったときだけ、新しい印を小さい所から広げます（0.32秒）。名前の字は動かしません。
+

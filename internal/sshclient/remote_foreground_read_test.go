@@ -41,8 +41,7 @@ type fakeProc struct {
 
 // stat は、/proc/<pid>/stat の1行を作る。
 func (p fakeProc) stat() string {
-	// pid (name) state ppid pgrp session tty_nr tpgid flags minflt cminflt majflt cmajflt utime stime cutime cstime
-	// priority nice num_threads itrealvalue starttime
+	// 欄の並びは proc(5) のとおり。プロセスグループは5番目、前面のグループは8番目、開始の値は22番目である。
 	return p.id + " (" + p.name + ") S 1 " + p.group + " " + p.group + " 34816 " + p.foreground +
 		" 0 0 0 0 0 0 0 0 0 20 0 1 0 " + p.start + " 0"
 }

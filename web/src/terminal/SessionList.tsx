@@ -14,6 +14,7 @@ import { sessionStatusText } from "./sessionStatus";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
 import { SessionRowMenu, type WorkspaceMoveTarget } from "./SessionRowMenu";
+import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
 import { revealOnHoverAtPcSize } from "../ui/ActionMenu";
@@ -311,7 +312,7 @@ export function SessionList({
                       <span className="min-w-0 grow">
                         {/* The name gets the whole first line; the destination (or the state) is the second. */}
                         <span className="flex min-w-0 items-center gap-1.5 text-ui leading-[18px]">
-                          <span title={displayTitle} className={`min-w-0 truncate ${isSelected ? "font-medium text-ink" : "text-ink"}`}>{displayTitle}</span>
+                          <SessionTitle session={session} textClassName={isSelected ? "font-medium text-ink" : "text-ink"} />
                           {splitGroup === undefined ? null : (
                             // Where this session sits in its split, drawn small; the name is for screen readers.
                             <span data-split-group-badge={splitGroup.number} title={t("splitView.groupName", { number: splitGroup.number })}

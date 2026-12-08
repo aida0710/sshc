@@ -246,12 +246,12 @@ When an image is renamed, its extension follows the detected format and preset a
 | Section | Contents |
 |---|---|
 | **Startup** | **Starting directory** and **Default local shell** |
-| **Connection** | **Limits**, **Time to undo closing a session** and **Show the running command in the pane title** |
+| **Connection** | **Limits**, **Time to undo closing a session** and **Session name** |
 
 - Maximum concurrent sessions from 1 to 200, with a default of 50
 - Engine replay buffer from 16 KiB to 4 MiB, with a default of 256 KiB
 - Time to undo closing a session: off, 10 seconds, 1, 2 or 5 minutes, with a default of 30 seconds ([Closing a session](/en/features/terminal#closing-a-session))
-- Whether to put the name of the command running in a local shell in front of the pane title (on by default; sshc engines on Linux and macOS only; see [Titles and notifications](/en/terminal/notifications#the-running-command))
+- How sessions are named, with **Program and folder (vim ~/src)** by default (see [Titles and notifications](/en/terminal/notifications#program-and-folder))
 
 The engine replay buffer retains bytes in memory so it can replay output when a browser reconnects. Browser scrollback is the separate number of display lines retained by xterm. Neither setting writes terminal output to disk. When output keeps coming faster than the browser can draw it and the browser falls further behind than the replay buffer holds, the part no longer in the buffer is skipped and the terminal says so.
 

@@ -1429,6 +1429,20 @@ select:not([multiple]):not([size]) {
     scale: 0.97;
   }
 }
+/* セッションの名前の前の、前面のプログラムの印（terminal/ProgramMark.tsx）。プログラムが替わったときだけ、新しい印を
+   小さい所から広げ（0.32秒、止まり際をゆっくり）、薄い所から出す（0.18秒）。どの行で何が起動したかを目で拾える
+   ようにする。前の印は残さずに替える。名前の字は動かさない（読んでいる字の位置を変えない）。 */
+.sshc-program-mark[data-changed] {
+  animation:
+    sshc-program-mark-grow 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    sshc-program-mark-fade 180ms ease-out;
+}
+@keyframes sshc-program-mark-grow {
+  from { scale: 0.55; }
+}
+@keyframes sshc-program-mark-fade {
+  from { opacity: 0; }
+}
 /* A short wait needs no word: this mark only comes up once the wait is long enough to be noticed. */
 .sshc-slow-status {
   animation: sshc-slow-status-enter 150ms ease-out 400ms both;

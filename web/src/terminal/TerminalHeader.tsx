@@ -7,7 +7,7 @@ import { useSessionDestination } from "./sessionDestination";
 import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForConnection } from "./sessionStatus";
 import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
-import { terminalDisplayTitle } from "./terminalPresentation";
+import { SessionTitle } from "./SessionTitle";
 import { IconButton } from "../ui/IconButton";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
 
@@ -37,7 +37,6 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   children: ReactNode;
 }) {
   const t = useTranslate();
-  const displayTitle = terminalDisplayTitle(session);
   const destination = useSessionDestination(session);
   const connectionStatus = sessionStateText(t, session);
   // 見出しが状態を言葉で出すのは、接続中のあいだだけである。接続済みは点が言い、再接続中・終了・ブラウザの
@@ -68,7 +67,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             />
           )}
           {/* 名前は最後に縮める。行き先とバッジは、名前が幅を取った残りにだけ並べる。 */}
-          <p title={displayTitle} className={`min-w-0 truncate font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`}>{displayTitle}</p>
+          <p className="min-w-0"><SessionTitle session={session} textClassName={`font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`} /></p>
           {mobile ? stateText : (
             // 行き先とバッジは1行に入る分だけ出し、入りきらないものは次の行へ折り返して、この行の高さの外で隠す。
             // 行の先頭のものは折り返せないので、幅の無い ::before を先頭に置き、行き先もバッジと同じく隠れるようにする。

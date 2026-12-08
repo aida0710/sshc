@@ -1,0 +1,52 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { TerminalSession } from "../api/terminalSessions";
+import { SessionTitle } from "./SessionTitle";
+import { terminalDisplayTitle } from "./terminalPresentation";
+
+const base: TerminalSession = {
+  id: "a", kind: "ssh", workspaceId: "default", alias: "pelican", title: "claude ~/code/storefront",
+  startedAt: "2026-12-08T09:00:00Z", state: "connected", problem: "",
+};
+
+function withPresentation(presentation: TerminalSession["presentation"]): TerminalSession {
+  return { ...base, ...(presentation === undefined ? {} : { presentation }) };
+}
+
+const generated = withPresentation({
+  displayTitle: "claude ~/code/storefront", titleSource: "program", titlePinned: false,
+  program: "claude", directory: "~/code/storefront",
+});
+
+describe("SessionTitle", () => {
+  it("名前を作ったときは、プログラムの書き方の名前のあとにフォルダを淡く出す", () => {
+    render(<SessionTitle session={generated} textClassName="text-ink" />);
+    const folder = screen.getByText("~/code/storefront");
+    expect(folder).toHaveClass("text-ink-faint");
+    expect(folder.parentElement).toHaveTextContent("Claude Code ~/code/storefront");
+    expect(terminalDisplayTitle(generated)).toBe("Claude Code ~/code/storefront");
+  });
+
+  it("プログラムが付けた名前は、そのまま出し、前にそのプログラムの印を置く", () => {
+    const session = withPresentation({ displayTitle: "✳ API認証の修正", titleSource: "terminal", titlePinned: false, program: "claude" });
+    const { container } = render(<SessionTitle session={session} textClassName="text-ink" />);
+    expect(screen.getByText("✳ API認証の修正")).toBeInTheDocument();
+    expect(container.querySelector("[data-program='claude']")).not.toBeNull();
+  });
+
+  it("前面のプログラムが分からないときは、印を置かない", () => {
+    const session = withPresentation({ displayTitle: "pelican", titleSource: "connection", titlePinned: false });
+    const { container } = render(<SessionTitle session={session} textClassName="text-ink" />);
+    expect(screen.getByText("pelican")).toBeInTheDocument();
+    expect(container.querySelector("[data-program]")).toBeNull();
+  });
+
+  it("プログラムが替わったときだけ、新しい印を浮かべる", () => {
+    const shell = withPresentation({ displayTitle: "bash ~/src", titleSource: "program", titlePinned: false, program: "bash", directory: "~/src" });
+    const { container, rerender } = render(<SessionTitle session={shell} textClassName="text-ink" />);
+    expect(container.querySelector("[data-program='bash']")).not.toHaveAttribute("data-changed");
+    const vim = withPresentation({ displayTitle: "vim ~/src", titleSource: "program", titlePinned: false, program: "vim", directory: "~/src" });
+    rerender(<SessionTitle session={vim} textClassName="text-ink" />);
+    expect(container.querySelector("[data-program='vim']")).toHaveAttribute("data-changed");
+  });
+});

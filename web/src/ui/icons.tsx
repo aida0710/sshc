@@ -33,6 +33,7 @@ import {
   FolderOpen,
   Globe,
   GlobeLock,
+  Hammer,
   House,
   Image,
   Info,
@@ -124,6 +125,8 @@ const shapes = {
   navigationShow: PanelLeftOpen,
   moreHorizontal: Ellipsis,
   terminal: SquareTerminal,
+  // セッションの名前の横の、ビルドの道具（make など）の印（terminal/programLooks.ts）。
+  build: Hammer,
   chat: MessageSquare,
   splitView: Columns2,
   focus: Maximize,

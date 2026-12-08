@@ -3,6 +3,7 @@ import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { conversationLookOf } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
+import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
 import { defaultRetainedTerminals } from "../splitView/retainedSessions";
@@ -112,7 +113,7 @@ export function TerminalScreen({
   // Only while a terminal is on the screen: other sections let the screen turn off as usual.
   useScreenWakeLock(keepScreenAwake && visible && session !== null);
   useEffect(() => {
-    document.title = session === null ? "sshc" : `${session.presentation?.displayTitle ?? session.title} · sshc`;
+    document.title = session === null ? "sshc" : `${terminalDisplayTitle(session)} · sshc`;
     return () => { document.title = "sshc"; };
   }, [session]);
   // splitRefusalText は、ターミナルの［…］で、セッションの edge の側に分割できない理由（押せない項目に出す）。

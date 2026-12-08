@@ -6,7 +6,7 @@ import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { SettingsSection } from "./SettingsSection";
-import { RunningCommandTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
+import { SessionTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
 import { useDescribeFailure, useDraftProblem } from "./settingsDraftContext";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
@@ -57,7 +57,7 @@ export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: 
             <div>
               <TerminalLimitFields {...groupProps} limits="engine" />
               <UndoCloseTimeField {...groupProps} />
-              <div className="border-t border-line pt-3"><RunningCommandTitleField {...groupProps} /></div>
+              <SessionTitleField {...groupProps} />
             </div>
           </PageSection>
         </div>

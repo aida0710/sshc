@@ -382,11 +382,30 @@ export function UndoCloseTimeField({ draft, edit }: TerminalGroupProps) {
   );
 }
 
-// 動いているコマンドの名前をセッションの名前に出すかは、sshc エンジンが読む。
-export function RunningCommandTitleField({ draft, edit }: TerminalGroupProps) {
+// sessionTitleChoices は、セッションの名前の付け方である。保存するのは2つのスイッチ（前面のプログラムを読むか、
+// シェルの名前より作った名前を先に出すか）で、読まないときは先に出すかを問わないので、3つから選ぶ形にする。
+const sessionTitleChoices = [
+  { value: "program", label: "terminal.sessionTitleProgram", settings: { runningCommandTitle: true, preferGeneratedTitle: true } },
+  { value: "shellWithCommand", label: "terminal.sessionTitleShellWithCommand", settings: { runningCommandTitle: true, preferGeneratedTitle: false } },
+  { value: "shell", label: "terminal.sessionTitleShell", settings: { runningCommandTitle: false, preferGeneratedTitle: true } },
+] as const satisfies readonly { value: string; label: MessageKey; settings: Pick<TerminalDraft, "runningCommandTitle" | "preferGeneratedTitle"> }[];
+
+function sessionTitleChoiceOf(draft: Pick<TerminalDraft, "runningCommandTitle" | "preferGeneratedTitle">): string {
+  if (!draft.runningCommandTitle) return "shell";
+  return draft.preferGeneratedTitle ? "program" : "shellWithCommand";
+}
+
+// セッションの名前の付け方は、sshc エンジンが読む。
+export function SessionTitleField({ draft, edit }: TerminalGroupProps) {
   const t = useTranslate();
   return (
-    <CheckboxField label={t("terminal.runningCommandTitleLabel")} hint={t("terminal.runningCommandTitleHint")}
-      checked={draft.runningCommandTitle} onChange={(checked) => edit({ runningCommandTitle: checked })} />
+    <FieldRow label={t("terminal.sessionTitleLabel")} hint={t("terminal.sessionTitleHint")}>
+      <ChoiceSelect value={sessionTitleChoiceOf(draft)}
+        choices={sessionTitleChoices.map((choice) => ({ value: choice.value, label: t(choice.label) }))}
+        onChange={(next) => {
+          const chosen = sessionTitleChoices.find((choice) => choice.value === next);
+          if (chosen !== undefined) edit(chosen.settings);
+        }} />
+    </FieldRow>
   );
 }
