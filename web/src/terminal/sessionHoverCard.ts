@@ -1,7 +1,7 @@
 import type { ProgramStatusRecord } from "../api/terminalProgramStatuses";
 import type { Translate } from "../i18n/context";
 import { programProgressName, rowProgramProgress, type ProgramProgress } from "./programProgress";
-import { programStateLabel, programStatusTone } from "./programStatus";
+import { programStateLabel, programStatusTone, type ProgramStatus } from "./programStatus";
 import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { notificationText } from "./terminalNotifications";
@@ -58,18 +58,19 @@ const progressTones: Record<ProgramProgress["state"], string> = {
 };
 
 // sessionHoverCardContent は、カードに書くことを決める。records は、セッションの OSC 7501 の記録のすべて（読めて
-// いなければ空）で、ここから子の記録を取る。
+// いなければ空）で、ここからプログラムそのものの記録と子の記録を取る。
 export function sessionHoverCardContent({ t, entry, records }: { t: Translate; entry: ActivitySession; records: readonly ProgramStatusRecord[] }): SessionHoverCardContent {
   const { session } = entry;
   const connected = sessionShowsDestination(session);
+  const program = programRecordOf(session.programStatus, records);
   return {
     title: terminalDisplayTitle(session),
     place: hoverCardPlace(t, entry),
     workingDirectory: session.workingDirectory ?? null,
     status: connected ? null : { text: sessionStatusText(t, session), tone: sessionStatusTone(session) },
-    program: connected ? hoverCardProgram(t, entry) : null,
+    program: connected && program !== undefined ? hoverCardProgram(t, program) : null,
     notification: entry.unread && session.lastNotification !== undefined ? notificationText(t, session.lastNotification) : null,
-    progress: connected ? hoverCardProgress(t, entry) : null,
+    progress: connected ? hoverCardProgress({ t, entry, program }) : null,
     children: connected ? records.filter((record) => record.id.includes("/")).map((record) => hoverCardChild(t, record)) : [],
   };
 }
@@ -91,9 +92,22 @@ function hoverCardPlace(t: Translate, entry: ActivitySession): string {
   return parts.filter((part, index) => part !== "" && parts.indexOf(part) === index).join(" · ");
 }
 
-function hoverCardProgram(t: Translate, entry: ActivitySession): HoverCardProgram | null {
-  const status = entry.session.programStatus;
-  if (status === undefined) return null;
+// 記録の急ぎの順。sshc エンジンがセッションの一覧に出す記録を選ぶ順（programStatusUrgency）と同じにする。
+const urgency: Record<ProgramStatus["state"], number> = { idle: 0, done: 1, working: 2, error: 3, blocked: 4 };
+
+// programRecordOf は、カードの上に出すプログラムそのものの記録である。セッションの一覧の記録（summary）は、子の
+// 記録のこともあるので、記録を読めたときは、子でない記録（id にスラッシュの無いもの）から、エンジンと同じ順で
+// いちばん急ぎのものを選ぶ。子の記録は、その下に並べる。
+function programRecordOf(summary: ProgramStatus | undefined, records: readonly ProgramStatusRecord[]): ProgramStatus | undefined {
+  const programs = records.filter((record) => !record.id.includes("/")).map((record) => record.status);
+  if (programs.length === 0) return summary;
+  return programs.reduce((chosen, status) => {
+    const difference = urgency[status.state] - urgency[chosen.state];
+    return difference > 0 || difference === 0 && status.version > chosen.version ? status : chosen;
+  });
+}
+
+function hoverCardProgram(t: Translate, status: ProgramStatus): HoverCardProgram {
   return {
     name: status.app ?? null,
     state: { text: programStateLabel(t, status), tone: programStatusTone(status) },
@@ -104,7 +118,7 @@ function hoverCardProgram(t: Translate, entry: ActivitySession): HoverCardProgra
 
 // hoverCardProgress は、プログラムが OSC 9;4 で言う進み具合を先に使い、無ければ OSC 7501 の作業中・入力待ちの
 // 進み具合の数を使う。どちらも言っていなければ棒は出さない。作業中であることは、状態の文が言う。
-function hoverCardProgress(t: Translate, entry: ActivitySession): HoverCardProgress | null {
+function hoverCardProgress({ t, entry, program }: { t: Translate; entry: ActivitySession; program: ProgramStatus | undefined }): HoverCardProgress | null {
   const reported = rowProgramProgress(entry.session);
   if (reported !== null) {
     return {
@@ -113,7 +127,7 @@ function hoverCardProgress(t: Translate, entry: ActivitySession): HoverCardProgr
       tone: progressTones[reported.state],
     };
   }
-  const percent = entry.session.programStatus?.progress;
+  const percent = program?.progress;
   if (percent === undefined) return null;
   return { label: t("terminal.programProgress"), percent, tone: progressTones.normal };
 }

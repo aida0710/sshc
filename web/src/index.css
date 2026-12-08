@@ -1475,8 +1475,8 @@ select:not([multiple]):not([size]) {
 }
 /* サイドバーのセッションの行に載せたときのカード（terminal/SessionHoverCard.tsx）。行の側を起点に、止まり際をゆっくりに
    して広がり（0.32秒）、不透明度は短く上げる（0.15秒）。消えるのは短く（0.2秒）、行の側へ少し縮みながら薄くなる。
-   別の行へ替わると縦に滑って移り（top）、中身は短いフェードで替わる。あとから読めた子の記録も短いフェードで出す。起点（transform-origin）はカードを置く所で決める。
-   layer の外にあるので、Presence の :where の規則に勝つ。 */
+   別の行へ替わると縦に滑って移り（top）、中身はすぐに入れ替える。あとから読めた子の記録は短いフェードで出す。
+   起点（transform-origin）はカードを置く所で決める。layer の外にあるので、Presence の :where の規則に勝つ。 */
 .sshc-session-hover-card {
   animation: sshc-session-hover-card-grow var(--transition-duration-move) var(--ease-move),
     sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
@@ -1487,7 +1487,7 @@ select:not([multiple]):not([size]) {
   opacity: 0;
   scale: 0.98;
 }
-.sshc-session-hover-card-appear {
+.sshc-session-hover-card-children {
   animation: sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
 }
 @keyframes sshc-session-hover-card-grow {

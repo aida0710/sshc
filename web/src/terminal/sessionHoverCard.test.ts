@@ -92,4 +92,16 @@ describe("sessionHoverCardContent", () => {
     ]);
     expect(contentOf(entry({ state: "reconnecting" }), records).children).toEqual([]);
   });
+
+  it("一覧の記録が子のものでも、上にはプログラムそのものの記録を出し、子は下に並べるだけにする", () => {
+    const records: ProgramStatusRecord[] = [
+      { id: "main", status: { state: "working", app: "claude", title: "Refactor", progress: 40, version: 1, changedAt } },
+      { id: "main/explore", status: { state: "working", app: "claude", title: "Explore", progress: 60, version: 2, changedAt } },
+    ];
+    const content = contentOf(entry({ programStatus: records[1]!.status }), records);
+
+    expect(content.program?.title).toBe("Refactor");
+    expect(content.progress?.percent).toBe(40);
+    expect(content.children.map((child) => child.name)).toEqual(["Explore"]);
+  });
 });

@@ -22,6 +22,8 @@ export function useHoverCard() {
   const [shown, setShown] = useState<HoverCardTarget | null>(null);
   const shownRef = useRef<HoverCardTarget | null>(null);
   const pending = useRef<{ key: string; timer: number } | null>(null);
+  // waiting は、待っている行（pending）の key である。中身を先に読み始められるよう、画面にも知らせる。
+  const [waiting, setWaiting] = useState<string | null>(null);
   const closing = useRef<number | null>(null);
   // held は、押したか Esc で閉じた行である。ポインターが離れるまで、その行には出さない。
   const held = useRef<string | null>(null);
@@ -34,6 +36,7 @@ export function useHoverCard() {
     if (pending.current === null) return;
     window.clearTimeout(pending.current.timer);
     pending.current = null;
+    setWaiting(null);
   }, []);
   const cancelClosing = useCallback(() => {
     if (closing.current === null) return;
@@ -59,10 +62,12 @@ export function useHoverCard() {
     }
     if (pending.current?.key === target.key) return;
     cancelOpening();
+    setWaiting(target.key);
     pending.current = {
       key: target.key,
       timer: window.setTimeout(() => {
         pending.current = null;
+        setWaiting(null);
         show(target);
       }, hoverCardOpenDelayMs),
     };
@@ -104,9 +109,11 @@ export function useHoverCard() {
   }, [cancelClosing, cancelOpening]);
 
   // 行は、開け閉めの関数を context から受け取る。出すカードが替わったときだけ、行を描き直させる。
+  // aimed は、出しているか、出そうと待っている行の key である。
+  const aimed = shown?.key ?? waiting;
   return useMemo(
-    () => ({ shown, point, quiet, leave, keep, hold, dismiss, close: closeNow }),
-    [closeNow, dismiss, hold, keep, leave, point, quiet, shown],
+    () => ({ shown, aimed, point, quiet, leave, keep, hold, dismiss, close: closeNow }),
+    [aimed, closeNow, dismiss, hold, keep, leave, point, quiet, shown],
   );
 }
 

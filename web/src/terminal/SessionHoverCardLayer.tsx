@@ -40,7 +40,9 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
   useDismissOnPageChange(shown, card);
 
   const visible = shown !== null && entry !== undefined && !lost ? { shown, entry } : null;
-  const records = useProgramStatusRecords(visible === null ? null : { runTarget: visible.entry.runTarget, sessionId: visible.entry.session.id });
+  // 待っているあいだから読み始め、カードが出たときに子の記録がそろっているようにする。
+  const aimed = enabled && card.aimed !== null ? byKey.get(card.aimed) : undefined;
+  const records = useProgramStatusRecords(aimed === undefined ? null : { runTarget: aimed.runTarget, sessionId: aimed.session.id });
   return (
     <SessionHoverCardContext.Provider value={rows}>
       {children}
@@ -48,7 +50,6 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
         <Presence>
           {visible === null ? null : (
             <SessionHoverCard
-              contentKey={visible.shown.key}
               content={sessionHoverCardContent({ t, entry: visible.entry, records })}
               anchor={visible.shown.anchor}
               onPointerEnter={card.keep}

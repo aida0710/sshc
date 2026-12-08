@@ -43,6 +43,15 @@ describe("useHoverCard", () => {
     expect(shownKey(result)).toBeNull();
   });
 
+  it("待っているあいだから、出そうとしている行を知らせる", () => {
+    const { result } = renderHook(() => useHoverCard());
+    act(() => result.current.point(r100));
+    expect(result.current.aimed).toBe("r100");
+    expect(shownKey(result)).toBeNull();
+    act(() => result.current.leave());
+    expect(result.current.aimed).toBeNull();
+  });
+
   it("出ているあいだに別の行へ移ると、待たずにその行のカードに替える", () => {
     const { result } = renderHook(() => useHoverCard());
     act(() => result.current.point(r100));
