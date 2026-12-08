@@ -53,6 +53,9 @@ type Session struct {
 	// いなければ nil。blockedReported は、最後に知らせた内容である。blocked_program.go。
 	programBlocked  func(BlockedProgramChange)
 	blockedReported bool
+	// muted と markedUnread は、ユーザーが決めた通知の扱いである。notification_marks.go。
+	muted        bool
+	markedUnread bool
 	// screenPrompt は、問いを報告できないプログラムの画面から、問いを読み取る。screen_prompt_watch.go。
 	screenPrompt screenPromptWatch
 	// visible は、つながっているブラウザのどれかがこのセッションを見せているかもしれないかである。replies は、
@@ -155,6 +158,12 @@ type View struct {
 	ProgramProgress *ProgramProgress
 	// ProgramStatus は、出す OSC 7501 の記録である。無ければ nil。
 	ProgramStatus *ProgramStatus
+	// MainProgramStatus は、通知と音が従う OSC 7501 の記録である。親の記録だけから選ぶ。無ければ nil。
+	MainProgramStatus *ProgramStatus
+	// Muted は、ユーザーがこのセッションの通知・音・未読の数を止めたかである。状態の印は止めない。
+	Muted bool
+	// MarkedUnread は、ユーザーがあとで戻るために手で付けた未読の印である。
+	MarkedUnread bool
 	// Forwards は、このセッションが開いている転送である。
 	Forwards     []Forward
 	Presentation Presentation
@@ -243,6 +252,7 @@ func (s *Session) View() View {
 		ShellProfile: s.shellProfile, WorkingDirectory: directory,
 		Presentation:        Presentation{DisplayTitle: title, TitleSource: s.titleSource, TitlePinned: s.titlePinned},
 		NotificationVersion: s.notificationVersion,
+		Muted:               s.muted, MarkedUnread: s.markedUnread,
 	}
 	if s.lastNotification != nil {
 		notification := *s.lastNotification
@@ -253,6 +263,7 @@ func (s *Session) View() View {
 		view.ProgramProgress = &progress
 	}
 	view.ProgramStatus = s.programStatus.summary()
+	view.MainProgramStatus = s.programStatus.mainSummary()
 	view.Resume = s.resumeHintLocked()
 	if s.reconnection.view != nil {
 		status := *s.reconnection.view

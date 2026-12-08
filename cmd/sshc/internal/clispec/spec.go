@@ -68,6 +68,8 @@ Print the resolved SSH target without connecting.
   sshc terminal create ssh <alias> [--workspace <id-or-name>] [--json]
   sshc terminal rename <session-id> <title> [--json]
   sshc terminal rename <session-id> --auto [--json]
+  sshc terminal mute <session-id> [--off] [--json]
+  sshc terminal unread <session-id> [--off] [--json]
   sshc terminal close <session-id> [--json]
 `, Actions: []Action{
 		{Name: "list", Help: "usage:\n  sshc terminal list [--json]\n\nList terminals owned by the running engine.\n"},
@@ -77,6 +79,8 @@ Print the resolved SSH target without connecting.
 		{Name: "wait", Help: "usage:\n  sshc terminal wait <session-id> --for <state> [--timeout D] [--json]\n\nStates: connecting, connected, reconnecting, exited.\n"},
 		{Name: "create", Help: "usage:\n  sshc terminal create shell [--workspace <id-or-name>] [--json]\n  sshc terminal create ssh <alias> [--workspace <id-or-name>] [--json]\n\nCreate a local shell or SSH terminal in the running engine. It goes into the\nhidden agents workspace unless --workspace names another one by ID or name,\nso terminals opened by scripts and agents stay out of the sidebar. The\nbuilt-in workspaces default and agents also go by the names the web UI shows\nfor them, such as Main and Agents.\n"},
 		{Name: "rename", Help: "usage:\n  sshc terminal rename <session-id> <title> [--json]\n  sshc terminal rename <session-id> [--json] -- <title>\n  sshc terminal rename <session-id> --auto [--json]\n\nPin the title of a terminal owned by the running engine, so titles that\nprograms set no longer replace it. --auto unpins it and returns to the\nautomatic name: the title the program set, or else the Host alias or shell\nname.\n\nA title that starts with - is read as an option, so put it after --.\n"},
+		{Name: "mute", Help: "usage:\n  sshc terminal mute <session-id> [--off] [--json]\n\nMute a terminal: it stops sending notifications, playing sounds and counting\nas unread, but keeps showing its program status. It stays muted after the\nengine restarts. --off unmutes it.\n"},
+		{Name: "unread", Help: "usage:\n  sshc terminal unread <session-id> [--off] [--json]\n\nMark a terminal as unread to come back to it later. The mark plays no sound\nand sends no notification, and the web UI clears it the next time the\nterminal is viewed. --off marks it as read.\n"},
 		{Name: "close", Help: "usage:\n  sshc terminal close <session-id> [--json]\n\nClose a terminal owned by the running engine.\n"},
 	}},
 	{Name: "sftp", Route: "sftp", Help: sftpHelp(), Actions: []Action{
@@ -197,6 +201,8 @@ const GlobalHelp = `usage:
                        created terminals go into the hidden agents workspace unless --workspace is given
   sshc terminal rename <session-id> <title> [--json]
   sshc terminal rename <session-id> --auto [--json]
+  sshc terminal mute <session-id> [--off] [--json]
+  sshc terminal unread <session-id> [--off] [--json]
   sshc terminal close <session-id> [--json]
                        inspect and control terminals owned by the running engine
   sshc sftp get <alias> <remote-path> <local-path> [options]

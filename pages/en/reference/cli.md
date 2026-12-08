@@ -299,6 +299,8 @@ sshc terminal send <session-id> --text 'partial input' --no-enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
+sshc terminal mute <session-id>
+sshc terminal unread <session-id> --off
 sshc terminal close <session-id>
 ```
 
@@ -313,3 +315,5 @@ A name set with `rename` is pinned, so titles that programs set no longer change
 - `--auto` unpins it and, like **Use automatic name** in the app, shows the title the program set, or else the connection alias or shell name. A name and `--auto` cannot be given together.
 - Put a name that starts with `-` after `--`, as in `sshc terminal rename <session-id> --json -- -dev`. Nothing after `--` is read as an option.
 - In the `--json` result, `presentation.titlePinned` tells whether the name is pinned.
+
+`mute` stops a session's notifications, sounds and unread count, like **Mute** in the app. `unread` puts an unread mark on it to come back to later, like **Mark as unread**. `--off` takes either back. In the `--json` result, `muted` and `markedUnread` show them.

@@ -9,6 +9,8 @@ type Reopening struct {
 	Workspace    string
 	// PinnedTitle は、ユーザーがセッションに付けた名前である。付けていなければ ""。
 	PinnedTitle string
+	// Muted は、ユーザーがセッションをミュートしていたかである。エンジンを起動し直しても、ミュートは残す。
+	Muted bool
 	// WorkingDirectory は、セッションが1度も報告しなかったとき "" である。
 	WorkingDirectory string
 	// TmuxSession は、接続が tmux を使うときに、その接続が開く tmux のセッションの名前である。
@@ -29,6 +31,7 @@ func (s *Session) Reopening() Reopening {
 		Kind: s.kind, Alias: s.alias, ShellProfile: s.shellProfile,
 		Workspace: s.workspace, WorkingDirectory: directory,
 		TmuxSession: s.tmuxSession, ResumeProgram: program, ResumeLaunch: launch,
+		Muted: s.muted,
 	}
 	if s.titlePinned {
 		reopening.PinnedTitle = s.title

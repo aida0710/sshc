@@ -52,12 +52,14 @@ var (
 // 12 は、開き直しの申し出（/terminal/restore の GET）のセッションに program を、開き直す要求（同じ POST）に本文
 // （startPrograms）を、設定のプリセットのターミナルに restartPrograms を足した番号である。11 までの相手は、この項目の
 // ある申し出と設定を断り、本文の無い開き直しの要求は 12 の相手が断る。
+// 13 は、セッションの一覧の答えに mainProgramStatus・muted・markedUnread を、セッションの通知の扱いを変える操作
+// （/terminal/sessions/{id}/notifications の PUT）を足した番号である。12 までの相手は、この項目のある一覧を断る。
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 12
+const Compatibility = 13
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

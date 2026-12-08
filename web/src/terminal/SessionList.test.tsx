@@ -349,6 +349,38 @@ describe("SessionList", () => {
     expect(props.onRename).not.toHaveBeenCalled();
   });
 
+  it("mutes a session and marks it unread from its menu, and the menu then offers the way back", async () => {
+    const user = userEvent.setup();
+    const onChangeNotifications = vi.fn();
+    const props = renderList({ sessions: [live], onChangeNotifications });
+
+    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await user.click(screen.getByRole("menuitem", { name: "Mute" }));
+    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await user.click(screen.getByRole("menuitem", { name: "Mark as unread" }));
+    expect(onChangeNotifications.mock.calls).toEqual([["a", { muted: true }], ["a", { unread: true }]]);
+
+    props.rerender(<SessionList {...props} sessions={[{ ...live, muted: true, markedUnread: true }]} onChangeNotifications={onChangeNotifications} />);
+    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    expect(screen.getByRole("menuitem", { name: "Unmute" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Mark as read" })).toBeVisible();
+  });
+
+  it("marks a muted row next to its name and says so to screen readers", () => {
+    renderList({ sessions: [{ ...live, muted: true }] });
+
+    expect(document.querySelector("[data-muted-mark]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("connected · Muted");
+  });
+
+  it("does not show the last notification on a row marked unread by hand", () => {
+    const marked = { ...live, markedUnread: true, lastNotification: { title: "", body: "Build finished", occurredAt: "2026-08-13T09:03:00Z" } };
+    renderList({ sessions: [marked], unreadBySession: new Set(["a"]) });
+
+    expect(screen.queryByText("Build finished")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "bastion" })).toHaveAccessibleDescription("connected · Unread notification");
+  });
+
   it("opens another session to the same place", async () => {
     const user = userEvent.setup();
     const props = renderList();

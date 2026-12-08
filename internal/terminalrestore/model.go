@@ -37,6 +37,8 @@ type Session struct {
 	ShellProfile string        `json:"shellProfile,omitempty"`
 	Workspace    string        `json:"workspace"`
 	PinnedTitle  string        `json:"pinnedTitle,omitempty"`
+	// Muted は、ユーザーがセッションをミュートしていたかである。開き直しても、通知・音・未読の数は止めたままにする。
+	Muted bool `json:"muted,omitempty"`
 	// WorkingDirectory is absolute, or under the remote home (`~/src`) for SSH.
 	WorkingDirectory string `json:"workingDirectory,omitempty"`
 	// TmuxSession is the tmux session it opens, if its connection uses tmux, so
@@ -86,7 +88,7 @@ func FromReopenings(reopenings []terminal.Reopening) []Session {
 		}
 		sessions = append(sessions, Session{
 			Kind: reopening.Kind, Alias: reopening.Alias, ShellProfile: reopening.ShellProfile,
-			Workspace: reopening.Workspace, PinnedTitle: reopening.PinnedTitle,
+			Workspace: reopening.Workspace, PinnedTitle: reopening.PinnedTitle, Muted: reopening.Muted,
 			WorkingDirectory: reopening.WorkingDirectory,
 			TmuxSession:      reopening.TmuxSession, ResumeProgram: reopening.ResumeProgram,
 			ResumeConversation: reopening.ResumeLaunch.Conversation,

@@ -6,6 +6,7 @@ import type {
   OpenTerminalSessionRequest,
   TerminalSession,
   TerminalSessionList,
+  TerminalSessionNotificationsChange,
   TerminalSessionPlace,
   TerminalSessionsApi as SessionsApi,
 } from "../api/terminalSessions";
@@ -14,6 +15,7 @@ import type { MessageKey } from "../i18n/messages";
 import { hostKeyProblemMessages } from "../shell/hostKeyProblems";
 import type { ExitReport } from "./stream";
 import { sessionsAfterMove } from "./workspaceGrouping";
+import { withNotificationsChange } from "./sessionNotificationsChange";
 
 // A hop or an authentication prompt should appear as soon as a person can
 // notice it; a settled list only needs to catch exits and notifications.
@@ -24,6 +26,7 @@ export type TerminalSessionsApi = Pick<
   SessionsApi,
   "terminalSessions" | "openTerminalSession" | "reconnectTerminalSession" | "closeTerminalSession" | "setTerminalSessionTitle"
   | "stopTerminalReconnect" | "answerTerminalHostKey" | "answerTerminalPasswordSave" | "moveTerminalSession"
+  | "setTerminalSessionNotifications"
 >;
 
 export type TerminalSessionsState = {
@@ -76,6 +79,9 @@ export type TerminalSessionsState = {
   programStateChanged: () => void;
   // moveSession は、セッションを place へ移す。並びはエンジンが持つので、ほかのブラウザやマシンからも同じ順に見える。
   moveSession: (id: string, place: TerminalSessionPlace) => Promise<boolean>;
+  // changeNotifications は、セッションをミュートするか、手で付ける未読の印を付けるか外す。エンジンが持つので、
+  // ほかのブラウザと CLI にも同じに見える。
+  changeNotifications?: (id: string, change: TerminalSessionNotificationsChange) => Promise<boolean>;
 };
 
 // noSessions is what is handed out before the engine in use answers. It is one
@@ -431,6 +437,19 @@ export function useTerminalSessions(
     [api, applyMutation, refresh, setProblem, translate],
   );
 
+  // 行の印は押した手ですぐ変える。リモートセッションでは答えが SSH 越しに届くためである。断られたら一覧を
+  // 読み直して、エンジンの持つ扱いに戻す。
+  const changeNotifications = useCallback(
+    (id: string, change: TerminalSessionNotificationsChange): Promise<boolean> => {
+      setSessions((current) => current.map((session) => (session.id === id ? withNotificationsChange(session, change) : session)));
+      return applyMutation(() => api.setTerminalSessionNotifications(id, change), async () => {
+        setProblem(translate("terminal.notificationsChangeFailed"));
+        await refresh();
+      });
+    },
+    [api, applyMutation, refresh, setProblem, translate],
+  );
+
   const markExited = useCallback((id: string, exit: ExitReport) => {
     beginMutation();
     setSessions((current) =>
@@ -469,7 +488,7 @@ export function useTerminalSessions(
     sessions: loaded ? sessions : noSessions,
     maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, opening: pendingOpens > 0, loaded, restoreOffer,
     rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, closeAll, refresh, markExited,
-    programStateChanged, moveSession,
+    programStateChanged, moveSession, changeNotifications,
   };
 }
 

@@ -89,11 +89,41 @@ var programStatusUrgency = map[ProgramStatusState]int{
 	ProgramStatusBlocked: 4,
 }
 
-// summary は、セッションの一覧に出す記録である。いちばん急ぎのもの、同じならその中でいちばん新しいものを
-// 選び、それが属するプログラムの名前を付ける。無ければ nil。
+// summary は、セッションの一覧に出す記録である。子の記録（サブエージェントなど）も含めて選ぶ。
 func (r *programStatusRecords) summary() *ProgramStatus {
+	return r.summaryOf(func(string) bool { return true })
+}
+
+// mainSummary は、通知と音が従う記録である。親の記録だけから選ぶ。サブエージェントのような子の記録が待ったり
+// 終わったりしても、親のプログラムが同じことを言うまでは、ユーザーを呼ばない。
+func (r *programStatusRecords) mainSummary() *ProgramStatus {
+	return r.summaryOf(r.isMainRecord)
+}
+
+// isMainRecord は、記録が親の記録かを返す。祖先の記録（根の記録 "" を含む）が1つも無い記録を親とする。仕様では
+// どの記録も根の子だが、根を報告しないプログラムが id だけで並べた記録（build、deploy）は、それぞれを親として扱う。
+// エンジンが画面やタイトルから読んだ記録は、根を報告できないプログラムの代わりなので、いつも親である。
+func (r *programStatusRecords) isMainRecord(id string) bool {
+	if id == "" || id == screenPromptRecordID || id == geminiCLITitleRecordID {
+		return true
+	}
+	for ancestor := id; ancestor != ""; {
+		ancestor = parentProgramStatusID(ancestor)
+		if _, recorded := r.byID[ancestor]; recorded {
+			return false
+		}
+	}
+	return true
+}
+
+// summaryOf は、included が受け入れる記録のうち、いちばん急ぎのもの、同じならその中でいちばん新しいものを
+// 選び、それが属するプログラムの名前を付ける。無ければ nil。
+func (r *programStatusRecords) summaryOf(included func(id string) bool) *ProgramStatus {
 	chosenID, found := "", false
 	for id, record := range r.byID {
+		if !included(id) {
+			continue
+		}
 		if !found {
 			chosenID, found = id, true
 			continue

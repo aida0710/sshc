@@ -18,6 +18,7 @@ function api(overrides: Partial<TerminalSessionsApi> = {}): TerminalSessionsApi 
     closeTerminalSession: vi.fn().mockResolvedValue(list),
     setTerminalSessionTitle: vi.fn().mockResolvedValue(list),
     moveTerminalSession: vi.fn().mockResolvedValue(list),
+    setTerminalSessionNotifications: vi.fn().mockResolvedValue(list),
     ...overrides,
   };
 }
@@ -592,6 +593,38 @@ describe("useTerminalSessions", () => {
 
     expect(outcome).toBe(false);
     expect(result.current.problem).toBe("");
+  });
+
+  describe("changeNotifications", () => {
+    const shell: TerminalSession = {
+      id: "a", kind: "shell", workspaceId: "default", title: "a", startedAt: "2026-12-08T00:00:00Z", state: "connected", problem: "",
+    };
+    const opened = { sessions: [shell], maxSessions: 50 };
+
+    // リモートセッションの答えは SSH 越しに届くので、待つと押した行の印がしばらく変わらない。
+    it("shows the session muted before the engine answers", async () => {
+      const setTerminalSessionNotifications = vi.fn().mockReturnValue(new Promise(() => undefined));
+      const client = api({ terminalSessions: vi.fn().mockResolvedValue(opened), setTerminalSessionNotifications });
+      const { result } = renderHook(() => useTerminalSessions(client, translate));
+      await waitFor(() => expect(result.current.sessions).toEqual([shell]));
+
+      act(() => { void result.current.changeNotifications?.("a", { muted: true }); });
+
+      expect(result.current.sessions[0]?.muted).toBe(true);
+      expect(setTerminalSessionNotifications).toHaveBeenCalledExactlyOnceWith("a", { muted: true });
+    });
+
+    it("goes back to the engine's list and says so when the engine refuses", async () => {
+      const setTerminalSessionNotifications = vi.fn().mockRejectedValue(new ApiError("terminal_session_not_found", 404, { code: "terminal_session_not_found", message: "no" }));
+      const client = api({ terminalSessions: vi.fn().mockResolvedValue(opened), setTerminalSessionNotifications });
+      const { result } = renderHook(() => useTerminalSessions(client, translate));
+      await waitFor(() => expect(result.current.sessions).toEqual([shell]));
+
+      await act(async () => { await result.current.changeNotifications?.("a", { unread: true }); });
+
+      expect(result.current.sessions).toEqual([shell]);
+      expect(result.current.problem).toBe("terminal.notificationsChangeFailed");
+    });
   });
 
   describe("moveSession", () => {

@@ -5,10 +5,10 @@ export type NotificationVersions = ReadonlyMap<string, number>;
 
 // noteNotificationVersions compares a run target's sessions with what was seen before. It reports a new
 // notification only for a session seen before whose version moved; the first look at a run target, and a
-// session that appeared since, are history rather than news.
+// session that appeared since, are history rather than news. ミュートしたセッションの通知は数えない。
 export function noteNotificationVersions(
   seen: NotificationVersions | undefined,
-  sessions: readonly Pick<TerminalSession, "id" | "notificationVersion">[],
+  sessions: readonly Pick<TerminalSession, "id" | "notificationVersion" | "muted">[],
 ): { seen: NotificationVersions; notified: boolean } {
   const next = new Map<string, number>();
   let notified = false;
@@ -16,7 +16,7 @@ export function noteNotificationVersions(
     const version = session.notificationVersion ?? 0;
     next.set(session.id, version);
     const previous = seen?.get(session.id);
-    if (previous !== undefined && version > previous) notified = true;
+    if (previous !== undefined && version > previous && session.muted !== true) notified = true;
   }
   return { seen: next, notified };
 }

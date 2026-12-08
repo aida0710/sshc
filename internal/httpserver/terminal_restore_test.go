@@ -31,7 +31,7 @@ func TestRestoreOpensTheOfferedSessionsAndLetsGoOfWhatChanged(t *testing.T) {
 	present := t.TempDir()
 	missing := filepath.Join(t.TempDir(), "removed")
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12},
-		terminalrestore.Session{Kind: terminal.KindSSH, Alias: "edge", Workspace: "default", PinnedTitle: "deploy", WorkingDirectory: "~/src"},
+		terminalrestore.Session{Kind: terminal.KindSSH, Alias: "edge", Workspace: "default", PinnedTitle: "deploy", Muted: true, WorkingDirectory: "~/src"},
 		terminalrestore.Session{Kind: terminal.KindShell, ShellProfile: "zsh", Workspace: "removed-workspace", WorkingDirectory: filepath.ToSlash(present)},
 		terminalrestore.Session{Kind: terminal.KindShell, Workspace: "default", WorkingDirectory: filepath.ToSlash(missing)},
 		terminalrestore.Session{Kind: terminal.KindSSH, Alias: "over-the-limit", Workspace: "default"},
@@ -58,10 +58,10 @@ func TestRestoreOpensTheOfferedSessionsAndLetsGoOfWhatChanged(t *testing.T) {
 	if len(sessions) != 3 {
 		t.Fatalf("sessions = %+v", sessions)
 	}
-	if ssh := sessions[0]; ssh.Alias != "edge" || ssh.Title != "deploy" || ssh.Workspace != "default" {
+	if ssh := sessions[0]; ssh.Alias != "edge" || ssh.Title != "deploy" || ssh.Workspace != "default" || !ssh.Muted {
 		t.Fatalf("ssh session = %+v", ssh)
 	}
-	if moved := sessions[1]; moved.Kind != terminal.KindShell || moved.Workspace != "default" || moved.ShellProfile != "default" {
+	if moved := sessions[1]; moved.Kind != terminal.KindShell || moved.Workspace != "default" || moved.ShellProfile != "default" || moved.Muted {
 		t.Fatalf("a session of a removed workspace or profile = %+v", moved)
 	}
 	commands := fixture.starter.opened()

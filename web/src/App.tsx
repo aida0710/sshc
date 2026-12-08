@@ -34,6 +34,7 @@ import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
 import { SessionAddressesContext, SessionEngineContext } from "./terminal/sessionDestination";
 import { useRunTargetApis } from "./terminal/useRunTargetApis";
 import { useSessionProblemToast } from "./terminal/useSessionProblemToast";
+import { useClearMarkedUnreadOnVisit } from "./terminal/useClearMarkedUnreadOnVisit";
 import { useRunTargetLink } from "./terminal/useRunTargetLink";
 import { useRunTargets } from "./terminal/useRunTargets";
 import { TransferNotifications } from "./sftp/TransferNotifications";
@@ -405,6 +406,10 @@ export function App({
     enabled: !notificationsComeFromAndroid() || runTargets.selected !== null,
     t,
     onOpenSession: showSession,
+  });
+  useClearMarkedUnreadOnVisit(terminalSessions.sessions, {
+    activeSessionId: terminalFace ? activeSessionId : null,
+    onMarkRead: (id) => void terminalSessions.changeNotifications?.(id, { unread: false }),
   });
   const seenProgramStatus = useSeenProgramStatus(terminalSessions.sessions, terminalFace ? activeSessionId : null);
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });

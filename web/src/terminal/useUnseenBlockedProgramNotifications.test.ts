@@ -18,8 +18,9 @@ const waiting: TerminalSession = {
   startedAt: "2026-11-04T01:00:00Z", state: "connected", problem: "",
   presentation: { displayTitle: "Claude Code", titleSource: "terminal", titlePinned: false },
   programStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2 },
+  mainProgramStatus: { state: "blocked", kind: "permission", message: "approve Bash", version: 2 },
 };
-const working: TerminalSession = { ...waiting, programStatus: { state: "working", version: 3 } };
+const working: TerminalSession = { ...waiting, programStatus: { state: "working", version: 3 }, mainProgramStatus: { state: "working", version: 3 } };
 const nothingSeen: SeenProgramStatus = new Map();
 
 function setPageHidden(hidden: boolean) {
@@ -63,6 +64,13 @@ describe("useUnseenBlockedProgramNotifications", () => {
 
   it("stays quiet about a program that is not waiting", () => {
     renderWith(working, nothingSeen);
+    setPageHidden(true);
+    expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet about a muted session and a subagent that waits", () => {
+    renderWith({ ...waiting, muted: true }, nothingSeen);
+    renderWith({ ...waiting, id: "two", mainProgramStatus: { state: "working", version: 1 } }, nothingSeen);
     setPageHidden(true);
     expect(bridge.showBlockedProgramNotification).not.toHaveBeenCalled();
   });

@@ -18,6 +18,8 @@ export type LocalShellProfileList = components["schemas"]["LocalShellProfileList
 export type TerminalHostKeyQuestion = components["schemas"]["TerminalHostKeyQuestion"];
 export type TerminalHostKeyAnswer = components["schemas"]["TerminalHostKeyAnswer"];
 export type TerminalPasswordSaveAnswer = components["schemas"]["TerminalPasswordSaveAnswer"];
+// TerminalSessionNotificationsChange は、セッションの通知の扱いのうち変えるもの。送らない項目は変わらない。
+export type TerminalSessionNotificationsChange = components["schemas"]["SetTerminalSessionNotificationsRequest"];
 // TerminalSessionPlace は、セッションを移す先である。workspaceId のワークスペースの、beforeId のセッションの前。
 // beforeId が null なら、そのワークスペースの最後。
 export type TerminalSessionPlace = { workspaceId: string; beforeId: string | null };
@@ -48,6 +50,8 @@ export type TerminalSessionsApi = {
     id: string,
     title: string | null,
   ): Promise<TerminalSessionList>;
+  // setTerminalSessionNotifications は、セッションをミュートするか、手で未読の印を付けるか外す。
+  setTerminalSessionNotifications(id: string, change: TerminalSessionNotificationsChange): Promise<TerminalSessionList>;
   closeTerminalSession(id: string): Promise<TerminalSessionList>;
   // moveTerminalSession は、セッションを place へ移し、新しい並びの一覧を返す。並びはエンジンが持つ。
   moveTerminalSession(id: string, place: TerminalSessionPlace): Promise<TerminalSessionList>;
@@ -177,6 +181,11 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
     async setTerminalSessionTitle(id, title) {
       return validateTerminalSessionList(
         await putJSON<unknown>(`${base}/sessions/${encodeURIComponent(id)}/title`, { title }),
+      );
+    },
+    async setTerminalSessionNotifications(id, change) {
+      return validateTerminalSessionList(
+        await putJSON<unknown>(`${base}/sessions/${encodeURIComponent(id)}/notifications`, change),
       );
     },
     async terminalSessionDirectory(id) {
