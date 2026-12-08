@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import { ProgressLine } from "../ui/ProgressLine";
-import type { HoverCardChild, HoverCardProgress, SessionHoverCardContent } from "./sessionHoverCard";
+import type { HoverCardChild, HoverCardProgress, SessionHoverCardContent } from "./sessionHoverCardContent";
 
 // カードの幅。長い文は折り返して全部出すので、サイドバーより少し広くし、1行に入る字を増やす。
 const cardWidthPx = 300;

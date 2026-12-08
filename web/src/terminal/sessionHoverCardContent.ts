@@ -1,7 +1,7 @@
 import type { ProgramStatusRecord } from "../api/terminalProgramStatuses";
 import type { Translate } from "../i18n/context";
 import { programProgressName, rowProgramProgress, type ProgramProgress } from "./programProgress";
-import { programStateLabel, programStatusTone, type ProgramStatus } from "./programStatus";
+import { programName, programStateLabel, programStatusTone, type ProgramStatus } from "./programStatus";
 import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { notificationText } from "./terminalNotifications";
@@ -14,7 +14,7 @@ export type HoverCardText = { text: string; tone: string };
 
 // HoverCardProgram は、セッションの中のプログラムが OSC 7501 で言っていることである。
 export type HoverCardProgram = {
-  // name は、プログラムの名前（claude、cargo など）。言っていなければ null。
+  // name は、プログラムの名前（Claude Code、cargo など。programName で製品の名前にする）。言っていなければ null。
   name: string | null;
   state: HoverCardText;
   // title と message は、プログラムが決めた文。message は切らずに全部出す。
@@ -109,7 +109,7 @@ function programRecordOf(summary: ProgramStatus | undefined, records: readonly P
 
 function hoverCardProgram(t: Translate, status: ProgramStatus): HoverCardProgram {
   return {
-    name: status.app ?? null,
+    name: status.app === undefined ? null : programName(status.app),
     state: { text: programStateLabel(t, status), tone: programStatusTone(status) },
     title: status.title ?? null,
     message: status.message ?? null,

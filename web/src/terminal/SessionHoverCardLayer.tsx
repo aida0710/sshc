@@ -5,7 +5,7 @@ import { Presence } from "../ui/Presence";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useHoverCard, type HoverCardControls, type HoverCardTarget } from "../ui/useHoverCard";
 import { activityRowKey, type ActivitySession } from "./sessionActivity";
-import { sessionHoverCardContent } from "./sessionHoverCard";
+import { sessionHoverCardContent } from "./sessionHoverCardContent";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { SessionHoverCardContext } from "./sessionHoverCardContext";
 import { sessionShowsDestination } from "./sessionStatus";

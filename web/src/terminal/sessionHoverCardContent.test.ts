@@ -3,7 +3,7 @@ import type { ProgramStatusRecord } from "../api/terminalProgramStatuses";
 import type { TerminalSession } from "../api/terminalSessions";
 import { translatorFor } from "../testing/translator";
 import type { ActivitySession } from "./sessionActivity";
-import { sessionHoverCardContent } from "./sessionHoverCard";
+import { sessionHoverCardContent } from "./sessionHoverCardContent";
 
 const t = translatorFor("en");
 const changedAt = "2026-12-08T09:00:00Z";
@@ -36,6 +36,12 @@ describe("sessionHoverCardContent", () => {
     expect(content.workingDirectory).toBe("~/src/sshc");
     expect(content.program).toEqual({ name: "claude", state: { text: "Working", tone: "text-accent" }, title: "Refactor", message });
     expect(content.status).toBeNull();
+  });
+
+  it("名乗った ID が製品のものなら、閉じる確認と同じ製品の名前で呼ぶ", () => {
+    const content = contentOf(entry({ programStatus: { state: "working", app: "claude-code", version: 1, changedAt } }));
+
+    expect(content.program?.name).toBe("Claude Code");
   });
 
   it("休んでいるプログラムも、名前と状態を書く", () => {
