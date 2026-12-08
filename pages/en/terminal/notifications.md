@@ -126,6 +126,22 @@ To try it, run this inside a pane, then open another session and wait:
 printf '\e]7501;state=working\e\\'; sleep 5; printf '\e]7501;state=done:msg=%s\e\\' "$(printf 'Docs built' | base64)"
 ```
 
+### Group by status
+
+The Group by status button beside the session list's heading switches the list from workspaces to status (Activity). Press it again to go back. The list stays the way you chose the next time you open sshc.
+
+| Group | Sessions in it |
+| --- | --- |
+| Waiting | Waiting for input (permission, an answer or a sign-in) |
+| Failed | A failed program, a failed connection, or a session that ended with a failure |
+| Done | A finished program or a notification you have not seen yet |
+| Working | Working, or reporting its progress |
+| Other | Everything else |
+
+- The list spans workspaces and the remote sessions you are connected to. Choosing a row of another remote session switches to that remote session and opens it.
+- Each row shows how long ago its state changed and the program's latest words. The words of a waiting or failed program sit in a box.
+- On a PC with the sidebar hidden, the button that shows the sidebar gets a dot while a session is waiting or has failed.
+
 ## Claude Code status
 
 Claude Code reports its own state over OSC 7501. Start it, and the session list shows when it is working, needs permission, has a question or is done, with no settings or hooks.

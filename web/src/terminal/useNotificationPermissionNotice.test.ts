@@ -8,7 +8,7 @@ import { useNotificationPermissionNotice } from "./useNotificationPermissionNoti
 
 type Status = Pick<TerminalSession, "programStatus">;
 
-const programSaidSomething: Status = { programStatus: { state: "idle", version: 1 } };
+const programSaidSomething: Status = { programStatus: { state: "idle", version: 1, changedAt: "2026-12-08T09:00:00Z" } };
 const noProgram: Status = {};
 
 function androidAnswering(permission: string) {

@@ -764,7 +764,7 @@ test("the Android app asks for the notification permission once, behind the noti
   const claude = {
     id: "permission-fixture", kind: "ssh", workspaceId: "default", alias: "gateway", title: "Claude Code",
     startedAt: "2026-11-04T00:00:00Z", state: "connected", problem: "", forwards: [],
-    programStatus: { state: "idle", app: "claude-code", version: 1 },
+    programStatus: { state: "idle", app: "claude-code", version: 1, changedAt: "2026-11-04T00:00:00Z" },
   };
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
     if (new URL(route.request().url()).pathname.endsWith("/stream")) {

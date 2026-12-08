@@ -1431,6 +1431,62 @@ select:not([multiple]):not([size]) {
     scale: 0.96;
   }
 }
+/* サイドバーの状態ごとの並び（terminal/SessionActivityList.tsx）。行とまとまりの見出しは、高さと不透明度で出入りし、
+   ほかのまとまりへ移ると前の位置から滑る（ui/FlipMoves.tsx が translate をずらしてから戻す）。出るのは止まり際を
+   ゆっくりにし（0.32秒）、消えるのは短くする（0.2秒）。高さは grid の行を 0fr と 1fr のあいだで動かし、中身は
+   はみ出さないよう切る。layer の外にあるので、Tailwind のクラスに負けない。 */
+.sshc-activity-item {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: translate var(--transition-duration-move) var(--ease-move),
+    grid-template-rows var(--transition-duration-exit) var(--ease-exit), opacity var(--transition-duration-exit) var(--ease-exit);
+}
+.sshc-activity-item > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.sshc-activity-item[data-entering] {
+  animation: sshc-activity-item-grow var(--transition-duration-move) var(--ease-move),
+    sshc-activity-item-fade var(--transition-duration-fade) var(--ease-enter);
+}
+.sshc-activity-item[data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+/* 滑っている行は、サイドバーの地で塗り、通り過ぎる行の字と重ねない。上へ移る行（待っている・失敗へ移った行）を手前に
+   出し、場所を空ける行はその下をくぐらせる。 */
+.sshc-activity-item[data-flip-moving] {
+  position: relative;
+  z-index: 1;
+  background-color: var(--color-sidebar);
+}
+.sshc-activity-item[data-flip-moving="up"] {
+  z-index: 2;
+}
+@keyframes sshc-activity-item-grow {
+  from {
+    grid-template-rows: 0fr;
+  }
+}
+@keyframes sshc-activity-item-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* 隠したサイドバーを開くボタンの点（App.tsx）。待っているセッションが出たことに気づけるよう、小さく膨らませて出す。 */
+.sshc-attention-dot {
+  animation: sshc-attention-dot-enter var(--transition-duration-move) var(--ease-move);
+}
+@keyframes sshc-attention-dot-enter {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+/* サイドバーのセッションの並べ方を切り替えたとき、新しい並びを短いフェードで出す（スマホの画面の切り替えと同じ）。 */
+.sshc-session-list-switched {
+  animation: sshc-activity-item-fade var(--transition-duration-fade) var(--ease-enter);
+}
 /* 短い待ちには文を出さない。待っていると気づくほどの長さになってから出す。 */
 .sshc-slow-status {
   /* motion-exempt: 出すまで待つ長さで、動きの長さではない。 */

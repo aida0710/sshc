@@ -3813,6 +3813,8 @@ export interface components {
             title?: string;
             message?: string;
             version: number;
+            /** Format: date-time */
+            changedAt: string;
         };
         TerminalPresentation: {
             displayTitle: string;
@@ -5054,6 +5056,7 @@ export interface components {
             sftpQueueView?: string;
             collapsedTerminalWorkspaces?: string;
             showHiddenTerminalWorkspaces?: string;
+            sessionListGrouping?: string;
         };
         MachineState: {
             facts: components["schemas"]["MachineFacts"];

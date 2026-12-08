@@ -52,7 +52,10 @@ import { useBlockedProgramNotifications } from "./terminal/useBlockedProgramNoti
 import { useUnseenBlockedProgramNotifications } from "./terminal/useUnseenBlockedProgramNotifications";
 import { useTerminalNotifications } from "./terminal/useTerminalNotifications";
 import { notificationsComeFromAndroid } from "./ui/browserNotifications";
-import { useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
+import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
+import { useSessionListGrouping } from "./terminal/sessionListGrouping";
+import { useActivityNeedsAttention, useActivitySources } from "./terminal/useSessionActivity";
+import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
 import { useAppSession } from "./session/useAppSession";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
@@ -132,7 +135,11 @@ export function App({
   // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
   // for the terminal.
   const mayChangeEngine = useCallback(() => mayLeaveFor("Terminal"), [mayLeaveFor]);
-  const runTargets = useRunTargets({ translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine });
+  // 状態ごとの並びは、ほかのリモートセッションのセッションも出すので、出しているあいだはそれを短い間隔で読む。
+  const sessionListGrouping = useSessionListGrouping();
+  const runTargets = useRunTargets({
+    translate: t, enabled: state === "ready", localVersion: version, mayChange: mayChangeEngine, otherSessionsShown: sessionListGrouping === "status",
+  });
   // 設定はエンジンが使えるようになってから読む。画面は、選んでいるリモートセッションのエンジンの設定（キー設定の
   // プリセットも）で描く。アプリの枠は設定を待つ（settingsLoaded）ので、既定の幅や表示で先に開かない。
   usePresetLibrarySync(state === "ready");
@@ -406,7 +413,26 @@ export function App({
     t,
     onOpenSession: showSession,
   });
-  const seenProgramStatus = useSeenProgramStatus(terminalSessions.sessions, terminalFace ? activeSessionId : null);
+  const seenByRunTarget = useSeenProgramStatus({
+    sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded, activeSessionId: terminalFace ? activeSessionId : null, runTarget: runTargets.selected,
+  });
+  const seenProgramStatus = seenOn(seenByRunTarget, runTargets.selected);
+  const activitySources = useActivitySources({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, workspaces: terminalWorkspaces.workspaces,
+    unread: unreadSessions, seenByRunTarget, others: runTargets.others,
+  });
+  const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
+  // 状態ごとの並びで、ほかのリモートセッションのセッションを押したときは、そのエンジンを選んでから開く。接続の
+  // 経過は、ターミナルの領域に出る。
+  const selectRunTargetForSession = useCallback((alias: string | null) => {
+    if (!runTargets.select(alias)) return false;
+    if (alias !== null) showTerminalArea();
+    return true;
+  }, [runTargets, showTerminalArea]);
+  const showSessionOnRunTarget = useShowSessionOnRunTarget({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
+    showSession, selectRunTarget: selectRunTargetForSession,
+  });
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });
 
 
@@ -540,9 +566,14 @@ export function App({
           {navigationHidden ? (
             // The column the hidden navigation leaves (hiddenNavigationWidth): only the button that shows it again.
             <div className="flex justify-center pt-3">
-              <IconButton label={t("shell.navigationShow")} size="panel"
-                onClick={toggleNavigation}>
+              <IconButton label={sessionsNeedAttention ? t("shell.navigationShowAttention") : t("shell.navigationShow")} size="panel"
+                className="relative" onClick={toggleNavigation}>
                 <Icon name="navigationShow" className="size-4" />
+                {/* 待っているか失敗したセッションがあれば、隠したサイドバーを開くボタンに点を出す（PC だけ）。 */}
+                {sessionsNeedAttention ? (
+                  <span aria-hidden="true" data-navigation-attention
+                    className="sshc-attention-dot absolute right-1 top-1 size-1.5 rounded-full bg-notice-ink shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-notice-ink)_22%,transparent)]" />
+                ) : null}
               </IconButton>
             </div>
           ) : null}
@@ -599,6 +630,8 @@ export function App({
             directDestination={directDestination}
             onOpenCommandPalette={openPaletteFromNavigation}
             sessionShortcut={sessionShortcut}
+            activitySources={activitySources}
+            onShowSessionOnRunTarget={showSessionOnRunTarget}
           />
 
           <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">

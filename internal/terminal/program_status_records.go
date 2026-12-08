@@ -1,6 +1,9 @@
 package terminal
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // programStatusRecords は、1つのセッションの OSC 7501 の記録を、id ごとに持つ。"" は根である。記録は画面では
 // なくセッションのものなので、代替画面は記録に触れない。done と error の記録は、報告が置き換えるか消すまで
@@ -12,8 +15,9 @@ type programStatusRecords struct {
 	updates uint64
 }
 
-// apply は、報告1つを受け取る。報告は記録を丸ごと置き換えるので、報告に無いキーは無くなる。
-func (r *programStatusRecords) apply(report programStatusReport) {
+// apply は、報告1つを at に受け取る。報告は記録を丸ごと置き換えるので、報告に無いキーは無くなる。前の記録と
+// 同じ状態の報告は、状態が変わった時刻（ChangedAt）を前の記録から引き継ぐ。
+func (r *programStatusRecords) apply(report programStatusReport, at time.Time) {
 	if report.clear {
 		r.clear(report.id)
 		return
@@ -24,6 +28,10 @@ func (r *programStatusRecords) apply(report programStatusReport) {
 	r.updates++
 	status := report.status
 	status.Version = r.updates
+	status.ChangedAt = at
+	if previous, found := r.byID[report.id]; found && previous.State == status.State {
+		status.ChangedAt = previous.ChangedAt
+	}
 	r.byID[report.id] = status
 	if len(r.byID) > maxProgramStatusRecords {
 		r.dropLeastRecentlyUpdated()
@@ -139,15 +147,15 @@ func parentProgramStatusID(id string) string {
 	return id[:index]
 }
 
-// acceptProgramStatus は、報告か問い合わせを、送った世代から受け取る。
-func (s *Session) acceptProgramStatus(generation uint64, report programStatusReport) {
+// acceptProgramStatus は、報告か問い合わせを、送った世代から at に受け取る。
+func (s *Session) acceptProgramStatus(generation uint64, report programStatusReport, at time.Time) {
 	s.mutex.Lock()
 	if generation != s.generation || s.exited != nil {
 		s.mutex.Unlock()
 		return
 	}
 	if !report.query {
-		s.programStatus.apply(report)
+		s.programStatus.apply(report, at)
 		s.reportBlockedProgramLocked()
 	}
 	s.mutex.Unlock()

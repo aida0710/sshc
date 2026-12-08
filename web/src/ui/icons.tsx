@@ -40,6 +40,7 @@ import {
   KeySquare,
   Keyboard,
   Languages,
+  ListChecks,
   LockKeyhole,
   LogOut,
   Maximize,
@@ -85,6 +86,8 @@ const shapes = {
   home: House,
   // Home: its chart of connections per day, and the choice to draw no background.
   activity: CalendarDays,
+  // サイドバーのセッションの一覧を、状態ごとに並べる切り替え。
+  sessionActivity: ListChecks,
   noBackground: Ban,
   connections: Server,
   config: FileCog,

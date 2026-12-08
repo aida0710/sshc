@@ -48,6 +48,7 @@ function renderTree(options: {
   terminalSessions?: Partial<TerminalSessionsState>;
   aliases?: string[];
   unread?: ReadonlySet<string>;
+  extra?: Partial<Parameters<typeof WorkspaceTree>[0]>;
 } = {}) {
   const props = {
     workspaces: workspacesState(options.workspaces),
@@ -60,6 +61,7 @@ function renderTree(options: {
     onConnect: vi.fn(),
     aliases: options.aliases ?? [],
     ...(options.unread === undefined ? {} : { unreadBySession: options.unread }),
+    ...options.extra,
   };
   render(<WorkspaceTree {...props} />);
   return props;
@@ -160,6 +162,48 @@ describe("WorkspaceTree", () => {
   it("says nothing about unread notifications when there are none", () => {
     renderTree({ unread: new Set() });
     expect(screen.queryByRole("button", { name: /^Unread/ })).not.toBeInTheDocument();
+  });
+
+  it("状態ごとの並びに切り替えると、待っているセッションを先に並べ、選んだ並べ方を覚える", async () => {
+    fakeSettingsServer();
+    const user = userEvent.setup();
+    renderTree({
+      sessions: [
+        session("main-shell", "default"),
+        session("dev-shell", "w1", { programStatus: { state: "blocked", kind: "permission", message: "Run npm test?", version: 2, changedAt: "2026-10-22T00:01:00Z" } }),
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: "Group by status" }));
+
+    expect(screen.getByRole("button", { name: "Group by status" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Waiting", "Other"]);
+    expect(within(screen.getByRole("list", { name: "Waiting" })).getByRole("button", { name: "dev-shell" })).toHaveAccessibleDescription(/sshc dev.*Run npm test\?/);
+    expect(currentSettings()?.state.interface?.sessionListGrouping).toBe("status");
+  });
+
+  it("状態ごとの並びで、ほかのリモートセッションのセッションを押すと、そのリモートセッションで開く", async () => {
+    fakeSettingsServer({ state: { facts: {}, interface: { sessionListGrouping: "status" } } });
+    const user = userEvent.setup();
+    const onShowSessionOnRunTarget = vi.fn();
+    const sessions = [session("main-shell", "default")];
+    const props = renderTree({
+      sessions,
+      extra: {
+        onShowSessionOnRunTarget,
+        activitySources: [
+          { runTarget: null, sessions, workspaces, unread: new Set(), seenProgramStatus: new Map() },
+          { runTarget: "pelican", sessions: [session("mirage", "default")], workspaces, unread: new Set(), seenProgramStatus: new Map() },
+        ],
+      },
+    });
+
+    await user.click(screen.getByRole("button", { name: "mirage" }));
+    expect(onShowSessionOnRunTarget).toHaveBeenCalledWith({ runTarget: "pelican", sessionId: "mirage" });
+
+    await user.click(screen.getByRole("button", { name: "main-shell" }));
+    expect(props.onSelect).toHaveBeenCalledWith("main-shell");
+    expect(screen.getByRole("button", { name: "mirage" })).toHaveAccessibleDescription(/pelican/);
   });
 
   it("shows hidden workspaces from the heading menu and remembers it", async () => {

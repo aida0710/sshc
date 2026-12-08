@@ -1,0 +1,95 @@
+import type { Page } from "@playwright/test";
+import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { terminalKeyboard } from "./support/terminal";
+
+// サイドバーのセッションの一覧を、状態ごとに並べる（Activity）。プログラムの状態は、Claude Code の代わりにシェルの
+// printf で OSC 7501 を送って作る。
+
+const reportProgramStatus = (fields: string) => `printf '\\033]7501;${fields}\\033\\\\'`;
+const base64Of = (text: string) => Buffer.from(text).toString("base64");
+
+async function typeInTerminal(page: Page, line: string) {
+  await terminalKeyboard(page).focus();
+  await page.keyboard.type(line);
+  await page.keyboard.press("Enter");
+}
+
+function sidebar(page: Page) {
+  return page.getByRole("navigation", { name: "Primary" });
+}
+
+async function openShell(page: Page) {
+  const rows = sidebar(page).getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+  const before = await rows.count();
+  await openLocalShell(page);
+  await expect(rows).toHaveCount(before + 1);
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
+}
+
+// 1つ目のシェルは作業中と言い、Enter を押すと許可を待つと言う。2つ目のシェルは何も言わない。
+async function openWorkingAndQuietShells(page: Page) {
+  await openShell(page);
+  await typeInTerminal(page, [
+    reportProgramStatus(`state=working:msg=${base64Of("Reading files")}`),
+    "read -r _",
+    reportProgramStatus(`state=blocked:kind=permission:msg=${base64Of("Run npm test?")}`),
+    "read -r _",
+  ].join("; "));
+  await openShell(page);
+}
+
+test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+
+test("状態ごとの並びは、待っているセッションを先に並べ、状態が変わった行をまとまりの間で移し、並べ方を覚える", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openWorkingAndQuietShells(page);
+
+  const groupByStatus = sidebar(page).getByRole("button", { name: "Group by status" });
+  await groupByStatus.click();
+  await expect(groupByStatus).toHaveAttribute("aria-pressed", "true");
+  const headings = sidebar(page).getByRole("heading", { level: 2 });
+  await expect(headings).toHaveText(["Working", "Other"], { timeout: 15_000 });
+  const working = sidebar(page).getByRole("list", { name: "Working" });
+  await expect(working).toContainText("Reading files");
+
+  // 作業中のシェルを開いて Enter を押すと、許可を待ち始め、行が先頭のまとまりへ移る。
+  await working.getByRole("button").first().click();
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(headings).toHaveText(["Waiting", "Other"], { timeout: 15_000 });
+  const waiting = sidebar(page).getByRole("list", { name: "Waiting" });
+  await expect(waiting.locator("[data-activity-message=framed]")).toHaveText("Needs permission · Run npm test?");
+  // 移った行は、前の位置から滑って着き、着いたら動きは残らない。
+  await expect(waiting.getByRole("listitem")).toHaveCSS("translate", "none");
+
+  await page.reload();
+  await expect(sidebar(page).getByRole("button", { name: "Group by status" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sidebar(page).getByRole("heading", { level: 2 })).toHaveText(["Waiting", "Other"], { timeout: 15_000 });
+});
+
+test("隠したサイドバーを開くボタンに、待っているセッションがあることを点で出す", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openShell(page);
+  // サイドバーを隠してから、少しして許可を待ち始める。
+  await typeInTerminal(page, `sleep 8; ${reportProgramStatus("state=blocked:kind=permission")}; read -r _`);
+  await page.evaluate(() => window.localStorage.setItem("sshc.navigation.hidden.v1", "hidden"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Show the navigation", exact: true })).toBeVisible();
+
+  const show = page.getByRole("button", { name: "Show the navigation (a session needs you)", exact: true });
+  await expect(show).toBeVisible({ timeout: 20_000 });
+  await expect(show.locator("[data-navigation-attention]")).toBeVisible();
+});
+
+test.describe("スマホ", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 800 } });
+
+  test("スマホのサイドバーでも、状態ごとの並びに切り替えられる", async ({ page, installation }) => {
+    await openApplication(page, installation);
+    await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
+    const groupByStatus = sidebar(page).getByRole("button", { name: "Group by status" });
+    await groupByStatus.tap();
+    await expect(groupByStatus).toHaveAttribute("aria-pressed", "true");
+    await expect(sidebar(page)).toContainText("Activity");
+  });
+});

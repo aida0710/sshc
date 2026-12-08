@@ -686,9 +686,10 @@ func (h TerminalHandlers) Close(c *echo.Context) error {
 // describeProgramStatus leaves out what the program did not say.
 func describeProgramStatus(status terminal.ProgramStatus) *api.TerminalProgramStatus {
 	described := &api.TerminalProgramStatus{
-		State:    api.TerminalProgramStatusState(status.State),
-		Progress: status.Progress,
-		Version:  int(status.Version),
+		State:     api.TerminalProgramStatusState(status.State),
+		Progress:  status.Progress,
+		Version:   int(status.Version),
+		ChangedAt: status.ChangedAt.UTC(),
 	}
 	if status.Kind != "" {
 		kind := api.TerminalProgramStatusKind(status.Kind)

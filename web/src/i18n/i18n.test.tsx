@@ -72,6 +72,7 @@ describe("the catalogue", () => {
         "section.sync",
         "section.terminal",
         "section.vpn",
+        "sessionActivity.heading",
         "settings.generalHeading",
         "settings.groupAllMachines",
         "settings.groupEngine",

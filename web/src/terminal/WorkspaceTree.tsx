@@ -35,6 +35,9 @@ import { holdSession, useHeldSession } from "./useHeldSession";
 import { useWorkspaceReorderDrag } from "./useWorkspaceReorderDrag";
 import { IconButton } from "../ui/IconButton";
 import { hintText } from "../ui/form";
+import type { RunTargetActivitySource } from "./sessionActivity";
+import { SessionActivityList, type ActivitySelection } from "./SessionActivityList";
+import { keepSessionListGrouping, useSessionListGrouping } from "./sessionListGrouping";
 
 type WorkspaceTreeProps = {
   workspaces: TerminalWorkspacesState;
@@ -66,6 +69,11 @@ type WorkspaceTreeProps = {
   loading?: boolean;
   // sessionShortcut opens the picker for a new session, or asks before closing a session, once per press.
   sessionShortcut?: SessionShortcutRequest | null;
+  // activitySources は、状態ごとの並びに出す、sshc エンジンごとのセッション（useActivitySources）。無ければ、この木の
+  // セッションだけを出す。
+  activitySources?: readonly RunTargetActivitySource[];
+  // onShowSessionOnRunTarget は、状態ごとの並びで押した、ほかのエンジンのセッションを開く。
+  onShowSessionOnRunTarget?: (selection: ActivitySelection) => void;
 };
 
 type NameRequest = { kind: "create" } | { kind: "rename"; workspace: TerminalWorkspace };
@@ -101,8 +109,13 @@ export function WorkspaceTree({
   onConnect,
   directDestination,
   sessionShortcut = null,
+  activitySources,
+  onShowSessionOnRunTarget,
 }: WorkspaceTreeProps) {
   const t = useTranslate();
+  const grouping = useSessionListGrouping();
+  // 並べ方を切り替えたあとだけ、新しい並びをフェードで出す。開いたときの一覧は、ほかの部分と一緒にそのまま出す。
+  const [groupingSwitched, setGroupingSwitched] = useState(false);
   // Both follow this machine's state, which a change here updates at once.
   // たたんだワークスペースと隠したものを出すかは、このマシンの画面の状態に残す。
   const settings = useThisMachineSettings();
@@ -258,7 +271,7 @@ export function WorkspaceTree({
           36px にして、画面に多くのセッションを収める。ボタンの幅は 44px のまま（index.css の data-touch-dense）。 */}
       <div className="sticky top-0 z-[2] mt-3.5 flex items-center bg-sidebar pr-1 md:pb-2.5 md:pt-1">
         <span aria-hidden="true" className="block grow px-2 text-xs text-ink-faint">
-          {t("workspace.heading")}
+          {grouping === "status" ? t("sessionActivity.heading") : t("workspace.heading")}
         </span>
         {unreadInOrder.length === 0 ? null : (
           <button data-press-shrink=""
@@ -273,11 +286,23 @@ export function WorkspaceTree({
             {t("terminal.unreadCount", { count: String(unreadInOrder.length) })}
           </button>
         )}
-        <IconButton label={t("workspace.create")} size="row" dense
-          disabled={workspaces.maxWorkspaces > 0 && workspaces.workspaces.length >= workspaces.maxWorkspaces}
-          onClick={() => setNameRequest({ kind: "create" })}>
-          <Icon name="plus" className="size-3.5" />
+        <IconButton label={t("sessionActivity.groupByStatus")} size="row" dense tone="plain"
+          aria-pressed={grouping === "status"}
+          className={grouping === "status" ? "bg-select-fill text-accent" : "text-ink-muted hover:text-ink"}
+          onClick={() => {
+            setGroupingSwitched(true);
+            keepSessionListGrouping(grouping === "status" ? "workspace" : "status");
+          }}>
+          <Icon name="sessionActivity" className="size-3.5" />
         </IconButton>
+        {/* 状態ごとの並びにワークスペースは出ないので、作るボタンも出さない。 */}
+        {grouping === "status" ? null : (
+          <IconButton label={t("workspace.create")} size="row" dense
+            disabled={workspaces.maxWorkspaces > 0 && workspaces.workspaces.length >= workspaces.maxWorkspaces}
+            onClick={() => setNameRequest({ kind: "create" })}>
+            <Icon name="plus" className="size-3.5" />
+          </IconButton>
+        )}
         <ActionMenu
           label={t("workspace.headingActions")}
           items={headingActions}
@@ -288,73 +313,87 @@ export function WorkspaceTree({
       </div>
       {terminalSessions.problem === "" ? null : <Notice tone="danger" compact onDismiss={terminalSessions.dismissProblem}>{terminalSessions.problem}</Notice>}
       {workspaces.problem === "" ? null : <Notice tone="danger" compact onDismiss={workspaces.dismissProblem}>{workspaces.problem}</Notice>}
-      <ul aria-label={t("workspace.heading")} className="flex flex-col gap-0.5">
-        {groups.map(({ workspace, sessions: members }, index) => {
-          const name = workspaceDisplayName(t, workspace);
-          const expanded = !collapsed.has(workspace.id);
-          const held = workspaceDrag.heldWorkspaceId === workspace.id;
-          const dropSide = workspaceDrag.dropPlace?.targetId === workspace.id && !held ? workspaceDrag.dropPlace.side : null;
-          return (
-            // A hidden workspace shown on request is dimmed, sessions and all.
-            <li
-              key={workspace.id}
-              {...workspaceDrag.dropTargetProps(workspace.id)}
-              className={`relative not-first:mt-0.5 md:not-first:mt-1.5 ${held ? "opacity-40" : workspace.hidden ? "opacity-60" : ""}`}
-            >
-              {/* The line sits in the gap between workspaces, where the dragged one would go. */}
-              {dropSide === null ? null : (
-                <span aria-hidden="true" className={`absolute inset-x-2 z-[2] block h-0.5 rounded-full bg-accent ${dropSide === "before" ? "-top-1" : "-bottom-1"}`} />
-              )}
-              {/* Like the group headings of the connection list, a workspace's name stays under the Workspaces
-                  heading while its sessions scroll by, and gives way to the next workspace's. The offset is the
-                  heading's height (36px on a phone). */}
-              <div className="sticky top-9 z-[1] bg-sidebar md:top-[34px]">
-              <WorkspaceRow
-                name={name}
-                sessionCount={members.length}
-                hidden={workspace.hidden}
-                expanded={expanded}
-                unread={members.some((session) => unreadBySession.has(session.id))}
-                canOpenSession={canOpenSession}
-                actions={workspaceActions(workspace, members, index)}
-                onToggle={() => toggleCollapsed(workspace.id)}
-                onNewSession={() => setPickerWorkspace(workspace.id)}
-                acceptsSession={heldSessionWorkspace !== null && heldSessionWorkspace !== workspace.id}
-                onDropSession={(id) => moveSession(id, { workspaceId: workspace.id, beforeId: null })}
-                dragSourceProps={workspaceDrag.dragSourceProps(workspace.id)}
-              />
-              </div>
-              {expanded ? (
-                <div className="pl-1">
-                  <SessionList
-                    sessions={members}
-                    selected={selected}
-                    {...(splitGroupBySession === undefined ? {} : { splitGroupBySession })}
-                    atSessionLimit={atSessionLimit}
-                    busy={terminalSessions.busy}
-                    unreadBySession={unreadBySession}
-                    seenProgramStatus={seenProgramStatus}
-                    onSelect={onSelect}
-                    {...(canSplitSession === undefined ? {} : { canSplitSession })}
-                    {...(splitLacksRoom === undefined ? {} : { splitLacksRoom })}
-                    {...(onSplitSession === undefined ? {} : { onSplitSession })}
-                    {...(onRemoveSessionFromSplit === undefined ? {} : { onRemoveSessionFromSplit })}
-                    onClose={(id) => void terminalSessions.close(id)}
-                    onRename={terminalSessions.rename}
-                    onUnpinTitle={(id) => terminalSessions.unpinTitle?.(id) ?? Promise.resolve(false)}
-                    onDuplicate={onDuplicate}
-                    moveTargets={moveTargets}
-                    onMoveToWorkspace={(id, target) => moveSession(id, { workspaceId: target, beforeId: null })}
-                    heldSessionId={heldSession}
-                    onHoldSession={holdRowSession}
-                    onMove={(id, beforeId) => moveSession(id, { workspaceId: workspace.id, beforeId })}
+      <div key={grouping} className={groupingSwitched ? "sshc-session-list-switched" : ""}>
+        {grouping === "status" ? (
+          <SessionActivityList
+            sources={activitySources ?? [{ runTarget, sessions, workspaces: workspaces.workspaces, unread: unreadBySession, seenProgramStatus }]}
+            showHidden={showHidden}
+            selected={selected === null ? null : { runTarget, sessionId: selected }}
+            onSelect={(selection) => {
+              if (selection.runTarget === runTarget) onSelect(selection.sessionId);
+              else onShowSessionOnRunTarget?.(selection);
+            }}
+          />
+        ) : (
+          <ul aria-label={t("workspace.heading")} className="flex flex-col gap-0.5">
+            {groups.map(({ workspace, sessions: members }, index) => {
+              const name = workspaceDisplayName(t, workspace);
+              const expanded = !collapsed.has(workspace.id);
+              const held = workspaceDrag.heldWorkspaceId === workspace.id;
+              const dropSide = workspaceDrag.dropPlace?.targetId === workspace.id && !held ? workspaceDrag.dropPlace.side : null;
+              return (
+                // A hidden workspace shown on request is dimmed, sessions and all.
+                <li
+                  key={workspace.id}
+                  {...workspaceDrag.dropTargetProps(workspace.id)}
+                  className={`relative not-first:mt-0.5 md:not-first:mt-1.5 ${held ? "opacity-40" : workspace.hidden ? "opacity-60" : ""}`}
+                >
+                  {/* The line sits in the gap between workspaces, where the dragged one would go. */}
+                  {dropSide === null ? null : (
+                    <span aria-hidden="true" className={`absolute inset-x-2 z-[2] block h-0.5 rounded-full bg-accent ${dropSide === "before" ? "-top-1" : "-bottom-1"}`} />
+                  )}
+                  {/* Like the group headings of the connection list, a workspace's name stays under the Workspaces
+                      heading while its sessions scroll by, and gives way to the next workspace's. The offset is the
+                      heading's height (36px on a phone). */}
+                  <div className="sticky top-9 z-[1] bg-sidebar md:top-[34px]">
+                  <WorkspaceRow
+                    name={name}
+                    sessionCount={members.length}
+                    hidden={workspace.hidden}
+                    expanded={expanded}
+                    unread={members.some((session) => unreadBySession.has(session.id))}
+                    canOpenSession={canOpenSession}
+                    actions={workspaceActions(workspace, members, index)}
+                    onToggle={() => toggleCollapsed(workspace.id)}
+                    onNewSession={() => setPickerWorkspace(workspace.id)}
+                    acceptsSession={heldSessionWorkspace !== null && heldSessionWorkspace !== workspace.id}
+                    onDropSession={(id) => moveSession(id, { workspaceId: workspace.id, beforeId: null })}
+                    dragSourceProps={workspaceDrag.dragSourceProps(workspace.id)}
                   />
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+                  </div>
+                  {expanded ? (
+                    <div className="pl-1">
+                      <SessionList
+                        sessions={members}
+                        selected={selected}
+                        {...(splitGroupBySession === undefined ? {} : { splitGroupBySession })}
+                        atSessionLimit={atSessionLimit}
+                        busy={terminalSessions.busy}
+                        unreadBySession={unreadBySession}
+                        seenProgramStatus={seenProgramStatus}
+                        onSelect={onSelect}
+                        {...(canSplitSession === undefined ? {} : { canSplitSession })}
+                        {...(splitLacksRoom === undefined ? {} : { splitLacksRoom })}
+                        {...(onSplitSession === undefined ? {} : { onSplitSession })}
+                        {...(onRemoveSessionFromSplit === undefined ? {} : { onRemoveSessionFromSplit })}
+                        onClose={(id) => void terminalSessions.close(id)}
+                        onRename={terminalSessions.rename}
+                        onUnpinTitle={(id) => terminalSessions.unpinTitle?.(id) ?? Promise.resolve(false)}
+                        onDuplicate={onDuplicate}
+                        moveTargets={moveTargets}
+                        onMoveToWorkspace={(id, target) => moveSession(id, { workspaceId: target, beforeId: null })}
+                        heldSessionId={heldSession}
+                        onHoldSession={holdRowSession}
+                        onMove={(id, beforeId) => moveSession(id, { workspaceId: workspace.id, beforeId })}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
       {loading ? <SessionRowsSkeleton /> : null}
       <button
         ref={newSessionTrigger}

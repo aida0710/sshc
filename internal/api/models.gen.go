@@ -2484,13 +2484,14 @@ type TerminalProgramProgress = json.RawMessage
 
 // TerminalProgramStatus defines model for TerminalProgramStatus.
 type TerminalProgramStatus struct {
-	App      *string                    `json:"app,omitempty"`
-	Kind     *TerminalProgramStatusKind `json:"kind,omitempty"`
-	Message  *string                    `json:"message,omitempty"`
-	Progress *int                       `json:"progress,omitempty"`
-	State    TerminalProgramStatusState `json:"state"`
-	Title    *string                    `json:"title,omitempty"`
-	Version  int                        `json:"version"`
+	App       *string                    `json:"app,omitempty"`
+	ChangedAt time.Time                  `json:"changedAt"`
+	Kind      *TerminalProgramStatusKind `json:"kind,omitempty"`
+	Message   *string                    `json:"message,omitempty"`
+	Progress  *int                       `json:"progress,omitempty"`
+	State     TerminalProgramStatusState `json:"state"`
+	Title     *string                    `json:"title,omitempty"`
+	Version   int                        `json:"version"`
 }
 
 // TerminalProgramStatusKind defines model for TerminalProgramStatus.Kind.

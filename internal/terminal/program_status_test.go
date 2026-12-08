@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func encodedText(text string) string { return base64.StdEncoding.EncodeToString([]byte(text)) }
@@ -106,12 +107,32 @@ func TestASequencePastTheSizeLimitIsDropped(t *testing.T) {
 }
 
 func apply(records *programStatusRecords, payloads ...string) {
+	applyAt(records, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC), payloads...)
+}
+
+func applyAt(records *programStatusRecords, at time.Time, payloads ...string) {
 	for _, payload := range payloads {
 		report, ok := parseProgramStatus(payload)
 		if !ok {
 			panic("bad payload in test: " + payload)
 		}
-		records.apply(report)
+		records.apply(report, at)
+	}
+}
+
+func TestARecordKeepsTheTimeItsStateChangedWhileOnlyItsMessageChanges(t *testing.T) {
+	var records programStatusRecords
+	started := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	applyAt(&records, started, "state=working:msg="+encodedText("Reading files"))
+	applyAt(&records, started.Add(time.Minute), "state=working:progress=40:msg="+encodedText("Editing App.tsx"))
+	if got := records.summary().ChangedAt; !got.Equal(started) {
+		t.Fatalf("changed at = %v, want the time it started working (%v)", got, started)
+	}
+
+	blocked := started.Add(2 * time.Minute)
+	applyAt(&records, blocked, "state=blocked:kind=permission")
+	if got := records.summary().ChangedAt; !got.Equal(blocked) {
+		t.Fatalf("changed at = %v, want the time it began to wait (%v)", got, blocked)
 	}
 }
 

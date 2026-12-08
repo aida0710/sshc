@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -37,7 +38,7 @@ func TestProgramStatusReachesSessionListWithOnlyWhatTheProgramSaid(t *testing.T)
 		if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil || len(listed.Sessions) != 1 {
 			t.Fatalf("list = %d: %s", response.Code, response.Body)
 		}
-		return listed.Sessions[0].ProgramStatus
+		return withoutChangedAt(t, listed.Sessions[0].ProgramStatus)
 	}
 
 	// "Overwrite config.toml?" in base64.
@@ -50,4 +51,27 @@ func TestProgramStatusReachesSessionListWithOnlyWhatTheProgramSaid(t *testing.T)
 
 	process.feed("\x1b]7501;state=clear\x1b\\")
 	testwait.Until(t, func() bool { return len(listedStatus()) == 0 })
+}
+
+// withoutChangedAt は、状態が変わった時刻が付いていることを確かめてから、それを除いた記録を返す。時刻はテストを
+// 動かした時刻なので、ほかの項目と並べて比べられない。
+func withoutChangedAt(t *testing.T, status json.RawMessage) json.RawMessage {
+	t.Helper()
+	if len(status) == 0 {
+		return status
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(status, &fields); err != nil {
+		t.Fatalf("program status %s: %v", status, err)
+	}
+	var changedAt time.Time
+	if err := json.Unmarshal(fields["changedAt"], &changedAt); err != nil || changedAt.IsZero() {
+		t.Fatalf("program status %s has no time its state changed", status)
+	}
+	delete(fields, "changedAt")
+	rest, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rest
 }

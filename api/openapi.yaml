@@ -5733,7 +5733,7 @@ components:
     TerminalProgramStatus:
       type: object
       additionalProperties: false
-      required: [state, version]
+      required: [state, version, changedAt]
       properties:
         state: { type: string, enum: [idle, working, blocked, done, error] }
         # blocked のときだけ。何を待っているか。
@@ -5745,6 +5745,8 @@ components:
         message: { type: string }
         # この記録を設定した報告の番号。セッションの中で増える一方なので、画面はまだ見せていない記録を見分けられる。
         version: { type: integer, minimum: 1 }
+        # 記録が今の state になった時刻。同じ state のまま文や進み具合だけが変わっても動かない。画面は、状態が変わってからの経過時間を出す。
+        changedAt: { type: string, format: date-time }
     TerminalPresentation:
       type: object
       additionalProperties: false
@@ -7901,6 +7903,8 @@ components:
         sftpQueueView: { type: string, maxLength: 65536 }
         collapsedTerminalWorkspaces: { type: string, maxLength: 65536 }
         showHiddenTerminalWorkspaces: { type: string, maxLength: 65536 }
+        # サイドバーのセッションの並べ方。status は状態ごと、空はワークスペースごと。
+        sessionListGrouping: { type: string, maxLength: 65536 }
     # 1台のマシンの今の状態。同期するが、そのマシンのエンジンだけが書く。
     MachineState:
       type: object

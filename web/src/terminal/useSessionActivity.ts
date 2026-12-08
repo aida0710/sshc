@@ -1,0 +1,41 @@
+import { useMemo } from "react";
+import type { TerminalSession } from "../api/terminalSessions";
+import type { TerminalWorkspace } from "../api/terminalWorkspaces";
+import { useTranslate } from "../i18n/context";
+import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
+import { activityNeedsAttention, activitySessions, type RunTargetActivitySource } from "./sessionActivity";
+import type { UnreadSessions } from "./terminalNotifications";
+import type { RunTargetSessions } from "./useOtherRunTargetSessions";
+import { seenOn, type SeenProgramStatusByRunTarget } from "./useSeenProgramStatus";
+
+const noUnread: UnreadSessions = new Set();
+
+// useActivitySources は、状態ごとの並びに出すセッションを、sshc エンジンごとにまとめる。先頭が画面の選んでいる
+// エンジンで、ほかのエンジンはリモートセッションの一覧の読み（useOtherRunTargetSessions）から取る。まだ見ていない
+// 通知は、選んでいるエンジンのものしかこのブラウザは知らない。
+export function useActivitySources({ runTarget, sessions, workspaces, unread, seenByRunTarget, others }: {
+  runTarget: string | null;
+  sessions: readonly TerminalSession[];
+  workspaces: readonly TerminalWorkspace[];
+  unread: UnreadSessions;
+  seenByRunTarget: SeenProgramStatusByRunTarget;
+  others: readonly RunTargetSessions[];
+}): readonly RunTargetActivitySource[] {
+  return useMemo(() => [
+    { runTarget, sessions, workspaces, unread, seenProgramStatus: seenOn(seenByRunTarget, runTarget) },
+    ...others.map((other) => ({ ...other, unread: noUnread, seenProgramStatus: seenOn(seenByRunTarget, other.runTarget) })),
+  ], [others, runTarget, seenByRunTarget, sessions, unread, workspaces]);
+}
+
+// useShowsHiddenWorkspaces は、隠したワークスペースもサイドバーに出すと選んでいるか。
+function useShowsHiddenWorkspaces(): boolean {
+  return interfaceState(useThisMachineSettings().document, "showHiddenTerminalWorkspaces") === "true";
+}
+
+// useActivityNeedsAttention は、待っているか失敗したセッションが、どこかのエンジンにあるか。畳んだサイドバーの
+// 開くボタンに点を出すのに使う。サイドバーに出さないもの（隠したワークスペース）は数えない。
+export function useActivityNeedsAttention(sources: readonly RunTargetActivitySource[]): boolean {
+  const t = useTranslate();
+  const showHidden = useShowsHiddenWorkspaces();
+  return useMemo(() => activitySessions({ sources, showHidden, t }).some(activityNeedsAttention), [showHidden, sources, t]);
+}

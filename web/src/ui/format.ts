@@ -93,3 +93,15 @@ export function formatDuration(seconds: number, t: Translate): string {
 export function formatOptionalDateTime(value: string | undefined, locale?: string): string {
   return value === undefined ? "—" : formatDateTime(value, locale);
 }
+
+const secondsPerHour = secondsPerMinute * minutesPerHour;
+const secondsPerDay = 24 * secondsPerHour;
+
+// formatElapsed は、過ぎた時間を、いちばん大きい単位の切り捨てで短く言う（12日、5時間、30分）。1分に満たない時間も
+// 1分と言う。秒まで言うと、出しているあいだ字が動き続けるため。マシンが起動してからの時間と、セッションの状態が
+// 変わってからの時間に使う。
+export function formatElapsed(seconds: number, t: Translate): string {
+  if (seconds >= secondsPerDay) return t("duration.days", { days: Math.floor(seconds / secondsPerDay) });
+  if (seconds >= secondsPerHour) return t("duration.hours", { hours: Math.floor(seconds / secondsPerHour) });
+  return t("duration.minutes", { minutes: Math.max(1, Math.floor(seconds / secondsPerMinute)) });
+}
