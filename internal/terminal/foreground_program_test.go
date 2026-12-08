@@ -43,15 +43,17 @@ func TestTitleNamesTheCommandAnInteractiveShellRunsAndItsFolder(t *testing.T) {
 	}
 
 	// シェルの名前は、OS の sh の実体で決まる。作業フォルダは Linux だけが読める（macOS は、シェルが知らせたものだけ）。
-	shellName := ""
-	testwait.UntilWithin(t, realShellLimit, func() bool {
-		shellName = session.View().Presentation.Program
-		return shellName != ""
-	})
 	folder := ""
 	if runtime.GOOS == "linux" {
 		folder = " /"
 	}
+	// macOS の sh は起動の途中で名前が変わる（sh から bash）。名前とタイトルを同じ View から読み、そろうまで待つ。
+	shellName := ""
+	testwait.UntilWithin(t, realShellLimit, func() bool {
+		presentation := session.View().Presentation
+		shellName = presentation.Program
+		return shellName != "" && presentation.DisplayTitle == shellName+folder
+	})
 	waitForTitle(shellName + folder)
 	if _, err := session.Write([]byte("sleep 30\n")); err != nil {
 		t.Fatal(err)

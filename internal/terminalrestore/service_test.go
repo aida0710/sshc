@@ -263,14 +263,12 @@ func TestAStartCommandThatTheEngineWouldNotBuildIsDroppedAndTheSessionIsStillOff
 	} {
 		t.Run(name, func(t *testing.T) {
 			workspace := newWorkspace(t)
-			if err := os.MkdirAll(filepath.Dir(recordPath(workspace)), 0o700); err != nil {
+			if err := workspace.EnsureDirectory(workspace.StateDir()); err != nil {
 				t.Fatal(err)
 			}
 			record := `{"schemaVersion":1,"sessions":[{"kind":"ssh","alias":"dunlin","workspace":"default","workingDirectory":"~/src",` +
 				`"resumeProgram":"claude-code","resumeConversation":"0f0e0d0c-1111-2222-3333-444455556666","resumeFlags":"` + flags + `"}]}`
-			if err := os.WriteFile(recordPath(workspace), []byte(record), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			acltest.WritePrivateFile(t, recordPath(workspace), []byte(record))
 			offer := newService(t, workspace).Offer()
 			if len(offer) != 1 || offer[0].ResumeProgram != "claude-code" || offer[0].ResumeConversation != "" || offer[0].ResumeFlags != "" {
 				t.Fatalf("offer = %+v", offer)
