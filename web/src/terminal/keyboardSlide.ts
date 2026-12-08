@@ -94,8 +94,9 @@ export function attachKeyboardSlide(
 
   const offsetFor = (from: Resting) => {
     const cells = measureCells(view);
-    if (cells === null) return shownOffset;
     const buffer = view.buffer.active;
+    // スクロールバックをさかのぼって読んでいるあいだは、カーソルも最後の行も画面に無い。読んでいる行を動かさない。
+    if (cells === null || buffer.viewportY !== buffer.baseY) return shownOffset;
     return keyboardSlideOffset({
       restingHeight: from.hostHeight,
       // 区画の下の端を、ステータス行など箱の外のものが取っている分は、見えない。

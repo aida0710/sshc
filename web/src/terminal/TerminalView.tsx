@@ -249,8 +249,9 @@ export function TerminalView({
   const reducedMotion = useReducedMotion();
   const mobile = useMediaQuery(mobileViewportQuery);
   const touchTerminal = useTouchTerminal();
-  // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。
-  const openKeyboardManually = useScreenInterface().openKeyboardManually === true;
+  // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。キーバーと入力欄はスマホの組み方に
+  // しか出ないので、タッチの PC の大きさの画面では、今までどおりタップで開く。
+  const keyboardFromButtonOnly = useScreenInterface().openKeyboardManually === true && mobile;
   const touchLinkUnderlines = useTouchLinkUnderlines();
   const everyLinkUnderlined = touchTerminal && touchLinkUnderlines;
   const resolvedFontSize = fontSize ?? defaultFontSize;
@@ -556,14 +557,14 @@ export function TerminalView({
       // ターミナルが受け取る（下の holdModifier）。
       typingTarget: () => composerField.current ?? view,
       stoppedScrolling: () => assembled.current?.touchStoppedScrolling() === true,
-      tapOpensKeyboard: !openKeyboardManually,
+      tapOpensKeyboard: !keyboardFromButtonOnly,
     });
     assembled.current?.fit();
     return () => {
       releaseImeKeys();
       detachOverlay();
     };
-  }, [touchTerminal, openKeyboardManually, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled]);
+  }, [touchTerminal, keyboardFromButtonOnly, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled]);
 
   // セッションを出す（開く、選ぶ、ほかを閉じて残った）と、そのセッションにフォーカスする。タッチのターミナルは
   // そのままにする。フォーカスするとソフトウェアキーボードが上がる。キーボードは、ターミナルを押したときだけ
@@ -939,7 +940,7 @@ export function TerminalView({
         directInput={directInput}
         onKey={(key) => assembled.current?.sendKey(key)}
         onDirectInput={switchDirectInput}
-        onShowKeyboard={openKeyboardManually ? showKeyboard : undefined}
+        onShowKeyboard={keyboardFromButtonOnly ? showKeyboard : undefined}
       />
       {directInput ? null : <TerminalComposer
         value={composer.text}

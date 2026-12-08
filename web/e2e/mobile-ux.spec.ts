@@ -946,10 +946,17 @@ test("text selected with the keyboard up stays selected as the keyboard goes dow
 // プロンプトの行をキーボードの上に出す。閉じると元の位置へ戻り、行数はそのままである。
 test("a shell keeps its rows while the keyboard is up, and slides up so the prompt stays above the keys", async ({ page, installation }) => {
   const { rows, textBox, send, keyBar } = await openShellOnPhone(page, installation);
-  await textBox.fill("seq 1 200; stty size");
+  // どの文も入力欄の1行に収める。入力欄が2行に伸びると、そのぶんターミナルが縮むためである。
+  await textBox.fill("seq 1 200");
   await send.tap();
+  await textBox.fill("echo https://example.test/x");
+  await send.tap();
+  await expect(rows).toContainText("https://example.test/x");
+  // 大きさが変わると、シェルは SIGWINCH を受け取る。受け取ったら W42 と出す（打った文には W42 の字は出ない）。
+  await textBox.fill("trap 'echo W$((6*7))' WINCH");
+  await send.tap();
+  await expect(rows).toContainText("WINCH");
   const rowsWithoutKeyboard = await drawnRowCount(page);
-  await expect(rows).toContainText(`${rowsWithoutKeyboard} `);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
   await raiseKeyboardForTextBox(page);
@@ -965,17 +972,28 @@ test("a shell keeps its rows while the keyboard is up, and slides up so the prom
     return keys.y - cursorRow;
   }).toBeGreaterThanOrEqual(0);
 
+  // 滑らせたままでも、押した所の字を押したことになる。
+  const link = await printedBounds(page, "example.test/x");
+  await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
+  const linkActions = page.getByRole("dialog", { name: "Terminal link actions" });
+  await expect(linkActions.getByText("https://example.test/x", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(linkActions).toBeHidden();
+
   // 開いているあいだに出力が増えても、行数は変わらず、新しい行が見える。
-  await textBox.fill("stty size; echo after-output");
+  await textBox.fill("echo after-output");
   await send.tap();
   await expect(rows).toContainText("after-output");
-  await expect(rows).toContainText(`${rowsWithoutKeyboard} `);
 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.setViewportSize(phoneViewport);
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-open", "false");
   await expect.poll(() => keyboardSlideOffset(page)).toBe(0);
   expect(await drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+  await textBox.fill("echo after-closing");
+  await send.tap();
+  await expect(rows).toContainText("after-closing");
+  await expect(rows).not.toContainText("W42");
 });
 
 // 上の端にプロンプトがあるような、キーボードの上に収まる画面は動かさない。
@@ -993,16 +1011,26 @@ test("a short screen near the top stays where it is when the keyboard opens", as
   expect(await drawnRowCount(page)).toBe(rowsWithoutKeyboard);
 });
 
-// 全画面のプログラム（代替画面）は、上の行も使うので、今までどおりキーボードの上に収まるよう行を減らす。
+// 全画面のプログラム（代替画面）は、上の行も使うので、今までどおりキーボードの上に収まるよう行を減らす。キーボードを
+// 開いたまま起動したプログラムも同じで、終わってシェルに戻ると、元の行数で滑らせる形に戻る。
 test("a full-screen program fits above the keyboard instead of sliding", async ({ page, installation }) => {
-  await openShellOnPhone(page, installation);
-  await enterAlternateScreen(page);
+  const { textBox, send } = await openShellOnPhone(page, installation);
+  await textBox.fill("seq 1 200");
+  await send.tap();
   const rowsWithoutKeyboard = await drawnRowCount(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-
   await raiseKeyboardForTextBox(page);
+  await expect.poll(() => keyboardSlideOffset(page)).toBeGreaterThan(0);
+
+  await enterAlternateScreen(page);
   await expect.poll(() => drawnRowCount(page)).toBeLessThan(rowsWithoutKeyboard);
-  expect(await keyboardSlideOffset(page)).toBe(0);
+  await expect.poll(() => keyboardSlideOffset(page)).toBe(0);
+
+  await textBox.fill("printf '\\033[?1049l'; echo back-in-the-shell");
+  await send.tap();
+  await expect(drawnRows(page).filter({ visible: true })).toContainText("back-in-the-shell");
+  await expect.poll(() => drawnRowCount(page)).toBe(rowsWithoutKeyboard);
+  await expect.poll(() => keyboardSlideOffset(page)).toBeGreaterThan(0);
 });
 
 // 横向きでキーボードを開いたときの表示には手を入れない（AGENTS.md）。今までどおり行を減らす。

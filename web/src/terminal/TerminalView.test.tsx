@@ -301,6 +301,22 @@ describe("TerminalView", () => {
     }
   });
 
+  it("still types on a tap on a touch screen the size of a computer, which has no key bar to open the keyboard from", async () => {
+    touchScreen({ phone: false });
+    fakeSettingsServer({ presets: [{ id: "default", interface: { openKeyboardManually: true } }] });
+    const focus = vi.spyOn(Terminal.prototype, "focus");
+    try {
+      renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+      await waitFor(() => expect(document.querySelector(".sshc-select-overlay")).not.toBeNull());
+      tap(document.querySelector(".sshc-select-overlay")!);
+      expect(focus).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("button", { name: "Show keyboard" })).not.toBeInTheDocument();
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
   it("types straight into the terminal after the key bar's direct input key, with the text box hidden, and back", async () => {
     touchScreen({ phone: true });
     const focus = vi.spyOn(Terminal.prototype, "focus");
