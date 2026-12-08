@@ -2,6 +2,7 @@ package terminal_test
 
 import (
 	"context"
+	"encoding/base64"
 	"testing"
 
 	"sshc/internal/terminal"
@@ -102,4 +103,37 @@ func TestANewShellDropsWhatTheOldProcessWasDoingButKeepsItsResult(t *testing.T) 
 	spy.at(1).feed("\x1b]7501;state=clear:id=deploy\x1b\\")
 	// 新しいシェルが failed の結果を消したので、古い process のものは何も残らない。
 	testwait.Until(t, func() bool { return programStatusOf(session) == "" })
+}
+
+func TestTheSessionListsEveryProgramStatusRecordWithTheNameOfItsProgram(t *testing.T) {
+	registry, starter := newRegistry(terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	session := openShell(t, registry)
+	process := starter.last()
+
+	// 子の記録（id にスラッシュのあるもの）は名前を言わず、親の claude の名前を受け継ぐ。
+	process.feed("\x1b]7501;state=working:app=claude:id=main\x1b\\" +
+		"\x1b]7501;state=working:id=main/explore:progress=30:title=" + base64.StdEncoding.EncodeToString([]byte("Explore")) + "\x1b\\" +
+		"\x1b]7501;state=done:id=main/build:msg=" + base64.StdEncoding.EncodeToString([]byte("Built in 4s")) + "\x1b\\")
+	testwait.Until(t, func() bool { return len(session.ProgramStatusRecords()) == 3 })
+
+	records := session.ProgramStatusRecords()
+	ids := []string{records[0].ID, records[1].ID, records[2].ID}
+	if want := []string{"main", "main/build", "main/explore"}; ids[0] != want[0] || ids[1] != want[1] || ids[2] != want[2] {
+		t.Fatalf("ids = %v, want %v", ids, want)
+	}
+	for _, record := range records {
+		if record.Status.App != "claude" {
+			t.Errorf("%s: app = %q, want claude", record.ID, record.Status.App)
+		}
+	}
+	if explore := records[2].Status; explore.Title != "Explore" || explore.Progress == nil || *explore.Progress != 30 {
+		t.Fatalf("main/explore = %+v, want the title Explore at 30%%", explore)
+	}
+	if build := records[1].Status; build.State != terminal.ProgramStatusDone || build.Message != "Built in 4s" {
+		t.Fatalf("main/build = %+v, want done with its message", build)
+	}
+
+	// 親を消すと、子も消える。
+	process.feed("\x1b]7501;state=clear:id=main\x1b\\")
+	testwait.Until(t, func() bool { return len(session.ProgramStatusRecords()) == 0 })
 }

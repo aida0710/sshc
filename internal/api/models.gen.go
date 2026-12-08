@@ -2500,6 +2500,17 @@ type TerminalProgramStatusKind string
 // TerminalProgramStatusState defines model for TerminalProgramStatus.State.
 type TerminalProgramStatusState string
 
+// TerminalProgramStatusRecord defines model for TerminalProgramStatusRecord.
+type TerminalProgramStatusRecord struct {
+	Id     string                `json:"id"`
+	Status TerminalProgramStatus `json:"status"`
+}
+
+// TerminalProgramStatusRecordList defines model for TerminalProgramStatusRecordList.
+type TerminalProgramStatusRecordList struct {
+	Records []TerminalProgramStatusRecord `json:"records"`
+}
+
 // TerminalReconnect defines model for TerminalReconnect.
 type TerminalReconnect struct {
 	Attempt           int       `json:"attempt"`

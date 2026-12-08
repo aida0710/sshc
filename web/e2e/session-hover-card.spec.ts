@@ -84,6 +84,26 @@ test("行に置くと少し待ってカードを出し、カードへ移って�
   await expect(hoverCard(page)).toHaveCount(0);
 });
 
+test("プログラムの子の記録（サブエージェントなど）を、親の下に並べる", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openShell(page);
+  await typeInTerminal(page, [
+    setTitle("mirage"),
+    reportProgramStatus("state=working:app=claude:id=main"),
+    reportProgramStatus(`state=working:id=main/explore:progress=30:title=${base64Of("Explore the repository")}`),
+    reportProgramStatus(`state=blocked:kind=permission:id=main/review:msg=${base64Of("Run npm test?")}`),
+  ].join("; "));
+  await openShell(page);
+
+  await sessionRow(page, "mirage").getByRole("button", { name: "mirage", exact: true }).hover();
+  const children = hoverCard(page).getByRole("list", { name: "Subtasks" }).getByRole("listitem");
+  await expect(children).toHaveCount(2);
+  await expect(children.first()).toContainText("Explore the repository");
+  await expect(children.first()).toContainText("30%");
+  await expect(children.last()).toContainText("Needs permission");
+  await expect(children.last()).toContainText("Run npm test?");
+});
+
 test("出ているあいだは別の行へすぐ替え、閉じるボタンから別の行へ移ったときは待つ", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openWorkingAndQuietShells(page);

@@ -8,6 +8,7 @@ import { activityRowKey, type ActivitySession } from "./sessionActivity";
 import { sessionHoverCardContent } from "./sessionHoverCard";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { SessionHoverCardContext } from "./sessionHoverCardContext";
+import { useProgramStatusRecords } from "./useProgramStatusRecords";
 
 // SessionHoverCardLayer は、サイドバーのセッションの行に置いたポインターで出すカードを1枚だけ持つ。行は
 // sessionHoverCardContext の手がかりで、どの行に置いたかを知らせる。ワークスペースごとの並びと状態ごとの並びの
@@ -39,6 +40,7 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
   useDismissOnPageChange(shown, card);
 
   const visible = shown !== null && entry !== undefined && !lost ? { shown, entry } : null;
+  const records = useProgramStatusRecords(visible === null ? null : { runTarget: visible.entry.runTarget, sessionId: visible.entry.session.id });
   return (
     <SessionHoverCardContext.Provider value={rows}>
       {children}
@@ -47,7 +49,7 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
           {visible === null ? null : (
             <SessionHoverCard
               contentKey={visible.shown.key}
-              content={sessionHoverCardContent(t, visible.entry)}
+              content={sessionHoverCardContent({ t, entry: visible.entry, records })}
               anchor={visible.shown.anchor}
               onPointerEnter={card.keep}
               onPointerLeave={card.leave}

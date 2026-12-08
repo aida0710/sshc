@@ -113,6 +113,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.DELETE("/api/v1/terminal/sessions/:id/forwards/:forwardId", handlers.StopForward)
 	engine.GET("/api/v1/terminal/sessions/:id/control", handlers.Control)
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
+	engine.GET("/api/v1/terminal/sessions/:id/program-statuses", handlers.ProgramStatuses)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation", handlers.Conversation)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)

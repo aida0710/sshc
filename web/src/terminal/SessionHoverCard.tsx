@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import { ProgressLine } from "../ui/ProgressLine";
-import type { SessionHoverCardContent } from "./sessionHoverCard";
+import type { HoverCardChild, SessionHoverCardContent } from "./sessionHoverCard";
 
 // カードの幅。長い文は折り返して全部出すので、サイドバーより少し広くし、1行に入る字を増やす。
 const cardWidthPx = 300;
@@ -64,7 +64,7 @@ function HoverCardBody({ content }: { content: SessionHoverCardContent }) {
   const t = useTranslate();
   const { program, progress } = content;
   return (
-    <div className="sshc-session-hover-card-body flex flex-col gap-0.5">
+    <div className="sshc-session-hover-card-appear flex flex-col gap-0.5">
       <p className="text-ui font-medium leading-[18px]">{content.title}</p>
       <p className="text-2xs text-ink-faint">{content.place}</p>
       {content.workingDirectory === null ? null : (
@@ -79,6 +79,7 @@ function HoverCardBody({ content }: { content: SessionHoverCardContent }) {
           </p>
           {program.title === null ? null : <p className="font-medium">{program.title}</p>}
           {program.message === null ? null : <p data-hover-card-message="" className="whitespace-pre-wrap text-ink-muted">{program.message}</p>}
+          {content.children.length === 0 ? null : <HoverCardChildren items={content.children} />}
         </div>
       )}
       {progress === null ? null : (
@@ -89,5 +90,25 @@ function HoverCardBody({ content }: { content: SessionHoverCardContent }) {
       )}
       {content.notification === null ? null : <p className="mt-1.5 text-notice-ink">{content.notification}</p>}
     </div>
+  );
+}
+
+// HoverCardChildren は、プログラムの中の子（サブエージェントなど）を、親の下に線を引いて並べる。子は親と同じ
+// プログラムなので、名前（app）は書かない。後から読めた子は、短いフェードで出す。
+function HoverCardChildren({ items }: { items: readonly HoverCardChild[] }) {
+  const t = useTranslate();
+  return (
+    <ul aria-label={t("terminal.hoverCardChildren")} data-hover-card-children="" className="sshc-session-hover-card-appear mt-1.5 flex flex-col gap-1 border-l border-line pl-2.5">
+      {items.map((child) => (
+        <li key={child.id} data-hover-card-child={child.id}>
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
+            <span>{child.name}</span>
+            <span className={child.state.tone}>{child.state.text}</span>
+            {child.progress === null ? null : <span className="text-2xs tabular-nums text-ink-faint">{t("terminal.hoverCardPercent", { percent: String(child.progress) })}</span>}
+          </p>
+          {child.message === null ? null : <p className="whitespace-pre-wrap text-ink-muted">{child.message}</p>}
+        </li>
+      ))}
+    </ul>
   );
 }

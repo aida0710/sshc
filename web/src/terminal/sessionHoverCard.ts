@@ -1,3 +1,4 @@
+import type { ProgramStatusRecord } from "../api/terminalProgramStatuses";
 import type { Translate } from "../i18n/context";
 import { programProgressName, rowProgramProgress, type ProgramProgress } from "./programProgress";
 import { programStateLabel, programStatusTone } from "./programStatus";
@@ -24,6 +25,17 @@ export type HoverCardProgram = {
 // HoverCardProgress は、進み具合の棒である。percent が null なら、どこまでか分からない作業として流れる光で出す。
 export type HoverCardProgress = { label: string; percent: number | null; tone: string };
 
+// HoverCardChild は、プログラムの中の子（サブエージェントなど。OSC 7501 の id にスラッシュのある記録）である。
+export type HoverCardChild = {
+  id: string;
+  // name は、子の記録の title か、無ければ id の最後の区切り。名前（app）は親から受け継ぐので、子を見分けない。
+  name: string;
+  state: HoverCardText;
+  message: string | null;
+  // progress は、作業中・入力待ちの子の進み具合の数。言っていなければ null。
+  progress: number | null;
+};
+
 export type SessionHoverCardContent = {
   title: string;
   // place は、接続名とワークスペース（ほかのリモートセッションのセッションなら、その接続名も）。
@@ -35,6 +47,7 @@ export type SessionHoverCardContent = {
   // notification は、まだ見ていない通知（OSC 9・99・777、長いコマンドの終わり）。
   notification: string | null;
   progress: HoverCardProgress | null;
+  children: HoverCardChild[];
 };
 
 const progressTones: Record<ProgramProgress["state"], string> = {
@@ -44,7 +57,9 @@ const progressTones: Record<ProgramProgress["state"], string> = {
   paused: "text-notice-ink",
 };
 
-export function sessionHoverCardContent(t: Translate, entry: ActivitySession): SessionHoverCardContent {
+// sessionHoverCardContent は、カードに書くことを決める。records は、セッションの OSC 7501 の記録のすべて（読めて
+// いなければ空）で、ここから子の記録を取る。
+export function sessionHoverCardContent({ t, entry, records }: { t: Translate; entry: ActivitySession; records: readonly ProgramStatusRecord[] }): SessionHoverCardContent {
   const { session } = entry;
   const connected = sessionShowsDestination(session);
   return {
@@ -55,6 +70,17 @@ export function sessionHoverCardContent(t: Translate, entry: ActivitySession): S
     program: connected ? hoverCardProgram(t, entry) : null,
     notification: entry.unread && session.lastNotification !== undefined ? notificationText(t, session.lastNotification) : null,
     progress: connected ? hoverCardProgress(t, entry) : null,
+    children: connected ? records.filter((record) => record.id.includes("/")).map((record) => hoverCardChild(t, record)) : [],
+  };
+}
+
+function hoverCardChild(t: Translate, { id, status }: ProgramStatusRecord): HoverCardChild {
+  return {
+    id,
+    name: status.title ?? id.slice(id.lastIndexOf("/") + 1),
+    state: { text: programStateLabel(t, status), tone: programStatusTone(status) },
+    message: status.message ?? null,
+    progress: status.progress ?? null,
   };
 }
 

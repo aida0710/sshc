@@ -1563,6 +1563,46 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: remoteEngineTerminalSessionProgramStatuses
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalProgramStatusRecordList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/terminal/sessions/{id}/conversation:
     get:
       operationId: remoteEngineTerminalSessionConversation
@@ -2119,6 +2159,27 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalDirectory" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/program-statuses:
+    get:
+      operationId: terminalSessionProgramStatuses
+      description: >-
+        Every OSC 7501 record the session holds, in the order of their ids. The session list carries only the
+        record that most needs the user; this one also has the records of the program's children (ids with a slash).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: Every OSC 7501 record the session holds
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalProgramStatusRecordList" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -5747,6 +5808,24 @@ components:
         version: { type: integer, minimum: 1 }
         # 記録が今の state になった時刻。同じ state のまま文や進み具合だけが変わっても動かない。画面は、状態が変わってからの経過時間を出す。
         changedAt: { type: string, format: date-time }
+    TerminalProgramStatusRecordList:
+      type: object
+      additionalProperties: false
+      required: [records]
+      properties:
+        records:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/TerminalProgramStatusRecord" }
+    # OSC 7501 の記録1つと、それを見分ける id。id にスラッシュのある記録は、プログラムの中の子（サブエージェントなど）
+    # である。status.app は、記録が名前を持たなければ、名前を持ついちばん近い親の名前である。
+    TerminalProgramStatusRecord:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: { type: string, maxLength: 128 }
+        status: { $ref: "#/components/schemas/TerminalProgramStatus" }
     TerminalPresentation:
       type: object
       additionalProperties: false

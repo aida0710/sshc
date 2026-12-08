@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -124,6 +125,28 @@ func (r *programStatusRecords) summary() *ProgramStatus {
 	return &status
 }
 
+// ProgramStatusRecord は、OSC 7501 の記録1つと、それを見分ける id である。id にスラッシュのある記録は、
+// プログラムの中の子（サブエージェントなど）である。
+type ProgramStatusRecord struct {
+	ID     string
+	Status ProgramStatus
+}
+
+// all は、記録のすべてを id の順に返す。どの記録にも、summary と同じく、それが属するプログラムの名前を付ける。
+func (r *programStatusRecords) all() []ProgramStatusRecord {
+	records := make([]ProgramStatusRecord, 0, len(r.byID))
+	for id, record := range r.byID {
+		if record.Progress != nil {
+			percent := *record.Progress
+			record.Progress = &percent
+		}
+		record.App = r.appOf(id)
+		records = append(records, ProgramStatusRecord{ID: id, Status: record})
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].ID < records[j].ID })
+	return records
+}
+
 // appOf は、記録 id の名前か、名前を持ついちばん近い親の名前である。あいだに記録が無くても、親として数える。
 func (r *programStatusRecords) appOf(id string) string {
 	for {
@@ -145,6 +168,14 @@ func parentProgramStatusID(id string) string {
 		return ""
 	}
 	return id[:index]
+}
+
+// ProgramStatusRecords は、セッションが持つ OSC 7501 の記録のすべてを id の順に返す。セッションの一覧は、いちばん
+// 急ぎの1つ（View の ProgramStatus）しか持たない。
+func (s *Session) ProgramStatusRecords() []ProgramStatusRecord {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.programStatus.all()
 }
 
 // acceptProgramStatus は、報告か問い合わせを、送った世代から at に受け取る。
