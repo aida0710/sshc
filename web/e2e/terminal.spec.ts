@@ -9,6 +9,7 @@ import {
   drawnRows,
   drawnSpan,
   markTerminal,
+  reportProgramWorking,
   selectionMarks,
   surfaceBackgroundImage,
   surfaceToken,
@@ -1031,18 +1032,20 @@ test("closes every open connection from the settings screen", async ({ page, ins
   await expect(rows).toHaveCount(0);
 });
 
-test("force closes a live local shell with one confirmation", async ({ page, installation }) => {
+test("closes a shell whose program is working after one confirmation", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
 
   const panel = await openSessionList(page);
   const rows = panel.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
   await openLocalShell(page);
   await expect(rows).toHaveCount(1);
+  await reportProgramWorking(page);
 
   await panel.getByRole("button", { name: /^Close / }).click();
   const closeResponse = page.waitForResponse((response) => {
     const request = response.request();
-    return request.method() === "DELETE" && /\/api\/v1\/terminal\/sessions\/[^/]+$/.test(new URL(response.url()).pathname);
+    return request.method() === "POST" && /\/api\/v1\/terminal\/sessions\/[^/]+\/close$/.test(new URL(response.url()).pathname);
   });
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Keep it open" })).toBeFocused();
@@ -1072,7 +1075,7 @@ test("previews and closes a live connection immediately while Shift is held", as
 
   const closeResponse = page.waitForResponse((response) => {
     const request = response.request();
-    return request.method() === "DELETE" && /\/api\/v1\/terminal\/sessions\/[^/]+$/.test(new URL(response.url()).pathname);
+    return request.method() === "POST" && /\/api\/v1\/terminal\/sessions\/[^/]+\/close$/.test(new URL(response.url()).pathname);
   });
   await row.getByRole("button", { name: /^Close / }).click();
   expect((await closeResponse).ok()).toBe(true);

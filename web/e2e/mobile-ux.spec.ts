@@ -378,8 +378,8 @@ test("opening and closing sessions leaves the keyboard down until a tap types in
 
   // Closing the session being shown shows the other one.
   await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
+  // 何も動いていないシェルは、確かめずに閉じる。
   await closeButtons.last().tap();
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).tap();
   await expect(closeButtons).toHaveCount(1);
   await expect(drawnRows(page).filter({ visible: true })).toContainText(/[$#%>]/);
   expect(await terminalInputFocused(page)).toBe(false);

@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
-import { drawnRows, terminalKeyboard } from "./support/terminal";
+import { drawnRows, programStatusCommand, terminalKeyboard } from "./support/terminal";
 
 // 確かめる見た目を残す場所。指定したときだけ撮る。
 const shotDirectory = process.env.SSHC_CLOSE_UNDO_VISUAL_DIR;
@@ -62,7 +62,7 @@ test("asks before closing a session whose program is working, naming the program
   await openShellShowing(page, "r100");
   const message = Buffer.from("Editing files").toString("base64");
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(`printf '\\033]7501;state=working:app=claude-code:msg=${message}\\033\\\\'`);
+  await page.keyboard.type(programStatusCommand(`state=working:app=claude-code:msg=${message}`));
   await page.keyboard.press("Enter");
   const row = page.getByRole("button", { name: "r100", exact: true });
   await expect(row).toHaveAccessibleDescription(/Working · Editing files/, { timeout: 15_000 });
@@ -96,4 +96,19 @@ test("brings a closed pane back into its split", async ({ page, installation }) 
   await expect(panes).toHaveCount(2);
   expect(await paneOrder()).toEqual(before);
   await shot(page, "split-restored");
+});
+
+test("brings back the last session closed, from Home, to the terminal", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "dunlin");
+
+  await page.getByRole("button", { name: "Close dunlin" }).click();
+  await expect(sessionRows(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/home$|\/$/);
+
+  await page.locator("[data-closed-session-toast]").getByRole("button", { name: "Undo" }).click();
+  await expect(sessionRows(page)).toHaveCount(1);
+  await expect(page).toHaveURL(/\/terminal$/);
+  await expect(drawnRows(page)).toContainText("dunlin-output");
 });

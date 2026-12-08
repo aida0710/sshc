@@ -125,7 +125,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 
 | The session | On closing |
 | --- | --- |
-| Nothing runs in it | Closes without asking, and shows a notice with **Undo** at the bottom of the screen |
+| Nothing runs in it | Closes without asking, and shows a notice with **Undo** (at the bottom of the screen on a PC, at the top on a phone) |
 | A program is working, waiting, or has just finished, or it has an unread notification | Asks first, naming the program and what it is doing |
 
 - Hold Shift while pressing × to close without asking.
