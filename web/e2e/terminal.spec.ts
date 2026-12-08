@@ -114,8 +114,8 @@ test("with no session open the terminal's address shows Home, and closing the la
   await expect(screen).toBeVisible();
   await expect(page).toHaveURL(/\/terminal$/u);
 
+  // 何も動いていないシェルは確かめずに閉じる（取り消しは閉じた知らせから）。
   await page.getByRole("list", { name: "Open sessions" }).getByRole("button", { name: /^Close / }).click();
-  await page.getByRole("dialog", { name: /^Close / }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/u);
   // Home took the terminal's place in the history: Back does not come to an empty terminal.
@@ -344,7 +344,8 @@ test("saves the whole scrollback to a text file from the terminal's menu", async
   await page.getByRole("menuitem", { name: "Save scrollback to a file" }).click();
   const download = await downloaded;
 
-  expect(download.suggestedFilename()).toMatch(/^bash-\d{8}-\d{6}\.txt$/);
+  // ファイルの名前はセッションの名前（前面のプログラムと作業フォルダから作った「bash ~」）から付ける。
+  expect(download.suggestedFilename()).toMatch(/^bash ~-\d{8}-\d{6}\.txt$/);
   const text = await readFile(await download.path(), "utf8");
   expect(text).toContain("row 001\nrow 002\n");
   expect(text).toContain("saved-42\n");
@@ -1333,10 +1334,10 @@ test("selects only the visible screen and opens a session from row padding", asy
     await expect(row.locator("[aria-current=true]")).toHaveCount(1);
     await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   }
-  // The actual close button must remain independently clickable.
+  // 行の × は、行の余白とは別に押せる。何も動いていないシェルは確かめずに閉じ、閉じた知らせの［取り消す］で戻せる。
   await row.getByRole("button", { name: /^Close / }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Keep it open" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(panel.getByRole("list", { name: "Open sessions" }).getByRole("listitem")).toHaveCount(1);
 });
 
 test("expands the transfer manager from its empty header space", async ({ page, installation }) => {

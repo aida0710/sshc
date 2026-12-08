@@ -729,6 +729,9 @@ test("a name with nowhere to break folds inside a dialog on a phone", async ({ p
   const session = {
     id: "long-name-fixture", kind: "shell", workspaceId: "default", title,
     startedAt: "2026-11-02T00:00:00Z", state: "connected", problem: "", forwards: [],
+    // 閉じる前に確かめるのは、プログラムが作業中のセッションだけである。
+    programStatus: { state: "working", version: 1, changedAt: "2026-11-02T00:00:00Z" },
+    mainProgramStatus: { state: "working", version: 1, changedAt: "2026-11-02T00:00:00Z" },
   };
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
     if (new URL(route.request().url()).pathname.endsWith("/stream")) {
