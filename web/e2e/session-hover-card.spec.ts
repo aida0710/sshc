@@ -85,6 +85,18 @@ test("行に置くと少し待ってカードを出し、カードへ移って�
   await expect(hoverCard(page)).toHaveCount(0);
 });
 
+test("作業フォルダは、セッションの名前と同じく、ホームの下を ~ で書く", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openShell(page);
+  // シェルが OSC 7 でフォルダを知らせる形にそろえる（Linux では sshc エンジンが /proc から読む）。
+  await typeInTerminal(page, `mkdir -p ~/src/api && cd ~/src/api && printf '\\033]7;file://pelican%s\\033\\\\' "$PWD"; ${setTitle("mirage")}`);
+  const mirage = sessionRow(page, "mirage");
+  await expect(mirage).toBeVisible({ timeout: 15_000 });
+
+  await mirage.getByRole("button", { name: "mirage", exact: true }).hover();
+  await expect(hoverCard(page).locator("[data-hover-card-directory]")).toHaveText("~/src/api");
+});
+
 test("プログラムの子の記録（サブエージェントなど）を、親の下に並べる", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openShell(page);

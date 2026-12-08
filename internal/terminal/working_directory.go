@@ -156,6 +156,34 @@ func HomeRelativeDirectory(directory, home string) string {
 	return directory
 }
 
+// presentedDirectory は、画面に出す作業フォルダである（Presentation.Directory）。作った名前（title の source が
+// TitleProgram）では、名前の後ろに淡く出すフォルダそのものにする。ほかの名前では、作業フォルダ directory を、
+// ホームフォルダ home の下なら ~ で始めて出す。名前と同じ縮め方（HomeRelativeDirectory）にそろえるためで、画面の
+// 行のカードが読む。制御文字や向きを変える文字を含むフォルダは出さない。
+func presentedDirectory(title shownTitle, directory, home string) string {
+	if title.source == TitleProgram {
+		return title.directory
+	}
+	directory = HomeRelativeDirectory(directory, home)
+	if !isDirectoryText(directory) {
+		return ""
+	}
+	return directory
+}
+
+// homeDirectory は、セッションのユーザーのホームフォルダである。ローカルのシェルは sshc エンジンを動かすユーザーで
+// 動く。SSH は、Process が知っていればその値（HomeDirectoryReporter）。分からなければ ""。
+func (s *Session) homeDirectory() string {
+	if s.kind == KindShell {
+		return localHomeDirectory()
+	}
+	process, _ := s.connectedProcess()
+	if reporter, ok := process.(HomeDirectoryReporter); ok {
+		return reporter.HomeDirectory()
+	}
+	return ""
+}
+
 // localHomeDirectory は、sshc エンジンを動かしているユーザーのホームフォルダである。ローカルシェルはこのユーザーで
 // 動く。分からなければ ""。
 var localHomeDirectory = sync.OnceValue(func() string {

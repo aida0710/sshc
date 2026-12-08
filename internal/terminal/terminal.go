@@ -74,6 +74,13 @@ type DirectoryReporter interface {
 	ForegroundDirectory() (string, error)
 }
 
+// HomeDirectoryReporter は、セッションのユーザーのホームフォルダを知っている Process である。SSH の接続先の
+// ホームフォルダは、接続先の前面を読むときに知る（sshclient）。画面に出すフォルダを ~ で始めるのに使う。
+type HomeDirectoryReporter interface {
+	// HomeDirectory は、ホームフォルダを返す。まだ知らなければ ""。待たずに答える。
+	HomeDirectory() string
+}
+
 // ForegroundReporter は、ターミナルの前面にいるプログラムを答える Process である。答えられるのは、Linux と
 // macOS の PTY と、Linux の SSH の接続先（sshclient が /proc を読む）である。
 type ForegroundReporter interface {

@@ -234,6 +234,7 @@ func (s *Session) Live() bool { return s.Exit() == nil }
 // View は一覧に出すための写しである。
 func (s *Session) View() View {
 	directory := s.WorkingDirectory()
+	home := s.homeDirectory()
 	program, known := ForegroundProgram{}, false
 	if s.showsRunningCommand() {
 		program, known = s.foregroundProgram()
@@ -248,7 +249,7 @@ func (s *Session) View() View {
 		ShellProfile: s.shellProfile, WorkingDirectory: directory,
 		Presentation: Presentation{
 			DisplayTitle: title.text, TitleSource: title.source, TitlePinned: s.titlePinned,
-			Program: title.program, Directory: title.directory,
+			Program: title.program, Directory: presentedDirectory(title, directory, home),
 		},
 		NotificationVersion: s.notificationVersion,
 	}

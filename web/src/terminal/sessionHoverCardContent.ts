@@ -40,6 +40,8 @@ export type SessionHoverCardContent = {
   title: string;
   // place は、接続名とワークスペース（ほかのリモートセッションのセッションなら、その接続名も）。
   place: string;
+  // workingDirectory は、sshc エンジンが画面に出すと決めた作業フォルダ（presentation.directory）。ホームの下は、
+  // セッションの名前と同じく ~ で始まる。
   workingDirectory: string | null;
   // status は、つながっていないときの状態の文（再接続中、接続が切れた理由、終了コード）。
   status: HoverCardText | null;
@@ -66,7 +68,7 @@ export function sessionHoverCardContent({ t, entry, records }: { t: Translate; e
   return {
     title: terminalDisplayTitle(session),
     place: hoverCardPlace(t, entry),
-    workingDirectory: session.workingDirectory ?? null,
+    workingDirectory: session.presentation?.directory ?? null,
     status: connected ? null : { text: sessionStatusText(t, session), tone: sessionStatusTone(session) },
     program: connected && program !== undefined ? hoverCardProgram(t, program) : null,
     notification: entry.unread && session.lastNotification !== undefined ? notificationText(t, session.lastNotification) : null,
