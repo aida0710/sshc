@@ -54,7 +54,7 @@ function LocalhostForwardNoticeCard({ notice, placement, onStop, onDismiss }: {
     <div
       data-localhost-forward-notice={notice.phase}
       data-placement={placement}
-      className="sshc-float-notice pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-md border border-line bg-toolbar/95 py-2 pl-3 pr-1 text-xs text-ink shadow-float"
+      className="sshc-float-notice pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-md border border-line bg-toolbar/95 py-2 pl-3 pr-1 text-xs text-ink shadow-float backdrop-blur"
       {...handlers}
     >
       <div key={notice.phase} className="sshc-notice-swap flex min-w-0 grow items-start gap-2">

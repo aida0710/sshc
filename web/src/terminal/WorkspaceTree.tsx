@@ -305,7 +305,8 @@ export function WorkspaceTree({
           スマホの組み方では、木の行とボタン（この見出し、ワークスペース、セッション）の高さを、ふつうの 44px ではなく
           36px にして、画面に多くのセッションを収める。ボタンの幅は 44px のまま（index.css の data-touch-dense）。 */}
       <div className="sticky top-0 z-[2] mt-3.5 flex items-center bg-sidebar pr-1 md:pb-2.5 md:pt-1">
-        <span aria-hidden="true" className="block grow px-2 text-xs text-ink-faint">
+        {/* 未読のバッジと3つのボタンが並ぶと幅が足りないことがあるので、見出しの語のほうを縮める。 */}
+        <span aria-hidden="true" className="block min-w-0 grow truncate px-2 text-xs text-ink-faint">
           {grouping === "status" ? t("sessionActivity.heading") : t("workspace.heading")}
         </span>
         {unreadInOrder.length === 0 ? null : (

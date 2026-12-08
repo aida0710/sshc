@@ -1010,7 +1010,7 @@ export const ja = {
   "terminal.programStatusWorkingPercent": "作業中 {percent}%",
   "terminal.programStatusDone": "完了",
   "terminal.programStatusFailed": "失敗",
-  "terminal.unreadCount": "未読の通知 {count}",
+  "terminal.unreadCount": "未読 {count}",
   "terminal.openNextUnread": "次の未読の通知を開く",
   "terminal.notificationFallback": "このターミナルのプログラムから通知がありました。",
   "terminal.programProgress": "プログラムの進み具合",
