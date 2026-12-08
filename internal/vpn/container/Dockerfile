@@ -2,7 +2,8 @@
 #
 # 焼くのは agent.sh と backend ごとの手順（strongSwan を使う backend が共通に使う
 # strongswan.sh を含む）と、接続1本ぶんの中継（connect）と、openconnect が呼ぶ
-# vpnc-script と、OpenVPN が呼ぶ openvpn-up だけである。どれもシークレットを持たない。設定とシークレットは、engineが起動後に標準入力で渡し、tmpfsの上にしか
+# vpnc-script と、OpenVPN が呼ぶ openvpn-up と、Tailscale の実行ファイル（tailscaled と
+# tailscale）だけである。どれもシークレットを持たない。設定とシークレットは、engineが起動後に標準入力で渡し、tmpfsの上にしか
 # 置かない。
 # 基のイメージは digest で固定する。イメージのタグは agent.sh と Dockerfile の
 # 内容から作るので、tag を追いかけると、同じタグのまま中身の違うイメージがマシン
@@ -77,11 +78,19 @@ RUN snapshot=20261120T000000Z \
        strongswan-swanctl libcharon-extauth-plugins libstrongswan-standard-plugins ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# Tailscale は Ubuntu のパッケージに無いので、公式のイメージから tailscaled と tailscale だけを
+# 写す。どちらも静的にリンクした実行ファイルで、ほかのファイルは要らない。イメージは
+# バージョンのタグに加えて digest で固定する。digest は amd64 と arm64 をまとめた一覧のもの
+# なので、どちらのアーキテクチャでも同じ行で取れる。上げるときは、タグと digest を一緒に
+# 書き換える（docker buildx imagetools inspect tailscale/tailscale:<タグ> の Digest）。
+COPY --from=tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c \
+     /usr/local/bin/tailscaled /usr/local/bin/tailscale /usr/local/bin/
+
 COPY agent.sh /usr/local/bin/sshc-vpn-agent
 # backend ごとの手順、接続1本ぶんの中継、openconnect と OpenVPN が呼ぶ script。どれも
 # シークレットを持たず、プロファイルごとにも変わらない。設定を置く tmpfs は noexec なので、
 # 実行するものはイメージ側に置く。
-COPY backend-wireguard.sh backend-l2tp_ipsec.sh backend-openconnect.sh backend-openvpn.sh backend-ikev2.sh \
+COPY backend-wireguard.sh backend-l2tp_ipsec.sh backend-openconnect.sh backend-openvpn.sh backend-ikev2.sh backend-tailscale.sh \
      strongswan.sh vpnc-script openvpn-up /usr/local/lib/sshc-vpn/
 COPY connect.sh /usr/local/lib/sshc-vpn/connect
 RUN chmod 0755 /usr/local/bin/sshc-vpn-agent /usr/local/lib/sshc-vpn/vpnc-script /usr/local/lib/sshc-vpn/openvpn-up \

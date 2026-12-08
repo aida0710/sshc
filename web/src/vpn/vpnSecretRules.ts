@@ -2,6 +2,7 @@ import type { VPNSecrets } from "../api/vpn";
 import type { VPNBackend } from "./vpnBackends";
 import type { VPNFieldError } from "./vpnFieldErrors";
 import { openVPNSecretsFieldError } from "./openVPNSecretRules";
+import { tailscaleSecretsFieldError } from "./tailscaleSecretRules";
 import { utf8Length } from "./utf8Length";
 import { wireGuardSecretsFieldError } from "./wireGuardSecretRules";
 
@@ -10,7 +11,8 @@ import { wireGuardSecretsFieldError } from "./wireGuardSecretRules";
 // 規則の正本は engine（Go の各方式の validateSecrets）にあり、ここはその写しである。検査の
 // 順番も同じにする。同じ入力に同じ項目と理由を返すことを、internal/vpn/testdata/secret-cases.json
 // に対するテストで保つ。OpenVPN と WireGuard の設定ファイルは、中身まで openVPNSecretRules.ts と
-// wireGuardSecretRules.ts が確かめる。
+// wireGuardSecretRules.ts が確かめる。Tailscale のキーは、書き方とタグとの組み合わせを
+// tailscaleSecretRules.ts が確かめる。
 //
 // 長さの上限は engine と API（api/openapi.yaml の VPNSecrets）と同じ値である。engine は UTF-8 の
 // バイト数で数えるので、ここもバイト数で数える。API の maxLength（文字数で数える）より厳しいか
@@ -61,6 +63,8 @@ export function vpnSecretKeys({ backend, secondFactor, username = "", ikev2Authe
       return username === "" ? ["openvpnConfig"] : ["openvpnConfig", "openvpnPassword"];
     case "ikev2":
       return ikev2Authentication === "psk" ? ["ikev2Psk"] : ["ikev2Password"];
+    case "tailscale":
+      return ["tailscaleAuthKey"];
   }
 }
 
@@ -69,13 +73,19 @@ export type VPNSecretsDraft = VPNSecretChoice & {
   // stored は、保存済みで、空欄なら engine がそのまま使うシークレットである。新しく
   // 作るときと、保存済みのシークレットを取り出してフォームに入れたときは空である。
   stored: ReadonlySet<VPNSecretKey>;
+  // tailscaleTags は、Tailscale でマシンに付けるタグである。OAuthクライアントのシークレットには
+  // タグが要る。無ければタグ無しとして扱う。
+  tailscaleTags?: string[];
 };
 
 // vpnSecretsFieldError は、送れないシークレットがあれば、最初の項目と理由を返す。
-export function vpnSecretsFieldError({ secrets, stored, ...choice }: VPNSecretsDraft): VPNFieldError | null {
+export function vpnSecretsFieldError({ secrets, stored, tailscaleTags = [], ...choice }: VPNSecretsDraft): VPNFieldError | null {
   // OpenVPN と WireGuard の設定ファイルは、中身の指示まで確かめる。
   if (choice.backend === "openvpn") return openVPNSecretsFieldError({ secrets, stored, username: choice.username ?? "" });
   if (choice.backend === "wireguard") return wireGuardSecretsFieldError({ secrets, stored });
+  if (choice.backend === "tailscale") {
+    return tailscaleSecretsFieldError({ authKey: secrets.tailscaleAuthKey, stored, tags: tailscaleTags });
+  }
   for (const key of vpnSecretKeys(choice)) {
     const field = `secrets.${key}`;
     const value = secrets[key];

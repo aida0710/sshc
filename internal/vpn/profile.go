@@ -40,6 +40,7 @@ type Profile struct {
 	OpenConnect *OpenConnectSettings
 	OpenVPN     *OpenVPNSettings
 	IKEv2       *IKEv2Settings
+	Tailscale   *TailscaleSettings
 }
 
 // sameRouteAs は、この設定がもう一方と同じルートを作るかを返す。
@@ -92,6 +93,7 @@ func (profile Profile) foreignSection() string {
 		{OpenConnect, "openconnect", profile.OpenConnect != nil},
 		{OpenVPN, "openvpn", profile.OpenVPN != nil},
 		{IKEv2, "ikev2", profile.IKEv2 != nil},
+		{Tailscale, "tailscale", profile.Tailscale != nil},
 	}
 	for _, section := range sections {
 		if section.present && section.backend != profile.Backend {

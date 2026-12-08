@@ -43,7 +43,7 @@ func TestCIWorkflowBuildsTheVPNImageOnBothArchitectures(t *testing.T) {
 	const whenNeeded = "${{ steps.vpn.outputs.needed != 'false' }}"
 	for _, want := range []struct{ name, run string }{
 		{"Choose the image tag the engine uses", `echo "tag=sshc-vpn-test:$(scripts/ci/vpn-image-tag.sh)" >> "$GITHUB_OUTPUT"`},
-		{"Connect through IKEv2/IPsec and L2TP/IPsec in the VPN container", "go test ./internal/vpn -run 'IKEv2|L2TP' -count=1 -timeout 15m"},
+		{"Connect through IKEv2/IPsec, L2TP/IPsec and Tailscale in the VPN container", "go test ./internal/vpn -run 'IKEv2|L2TP|Tailscale' -count=1 -timeout 15m"},
 	} {
 		step, found := namedStep(job, want.name)
 		if !found || strings.TrimSpace(step.Run) != want.run || step.If != whenNeeded {

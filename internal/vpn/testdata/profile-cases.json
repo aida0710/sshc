@@ -1589,6 +1589,238 @@
       "field": "ikev2.serverIdentity",
       "reason": "too_long",
       "limit": 256
+    },
+    {
+      "name": "tailscale の設定が揃っている",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:sshc"
+          ]
+        }
+      },
+      "field": "",
+      "reason": ""
+    },
+    {
+      "name": "tailscale はタグもコントロールサーバーも無くてよい",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {}
+      },
+      "field": "",
+      "reason": ""
+    },
+    {
+      "name": "tailscale のサブネットのルートとコントロールサーバーを指定している",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:sshc",
+            "tag:ops-2"
+          ],
+          "acceptRoutes": true,
+          "loginServer": "https://headscale.example.jp:8443/base"
+        }
+      },
+      "field": "",
+      "reason": ""
+    },
+    {
+      "name": "tailscale の節が無い",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale"
+      },
+      "field": "tailscale",
+      "reason": "required"
+    },
+    {
+      "name": "tailscale のタグに tag: が無い",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "sshc"
+          ]
+        }
+      },
+      "field": "tailscale.tags",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のタグの名前が数字で始まる",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:1st"
+          ]
+        }
+      },
+      "field": "tailscale.tags",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のタグにコンマがある",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:sshc,tag:ops"
+          ]
+        }
+      },
+      "field": "tailscale.tags",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のタグがちょうど上限の長さ",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      },
+      "field": "",
+      "reason": ""
+    },
+    {
+      "name": "tailscale のタグが長すぎる",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      },
+      "field": "tailscale.tags",
+      "reason": "too_long",
+      "limit": 64
+    },
+    {
+      "name": "tailscale のタグが多すぎる",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "tags": [
+            "tag:t0",
+            "tag:t1",
+            "tag:t2",
+            "tag:t3",
+            "tag:t4",
+            "tag:t5",
+            "tag:t6",
+            "tag:t7",
+            "tag:t8"
+          ]
+        }
+      },
+      "field": "tailscale.tags",
+      "reason": "too_many",
+      "limit": 8
+    },
+    {
+      "name": "tailscale のコントロールサーバーが URL ではない",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "loginServer": "headscale.example.jp"
+        }
+      },
+      "field": "tailscale.loginServer",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のコントロールサーバーに空白がある",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "loginServer": "https://headscale.example.jp --accept-routes"
+        }
+      },
+      "field": "tailscale.loginServer",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のコントロールサーバーにクエリがある",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "loginServer": "https://headscale.example.jp/?key=value"
+        }
+      },
+      "field": "tailscale.loginServer",
+      "reason": "format"
+    },
+    {
+      "name": "tailscale のコントロールサーバーが長すぎる",
+      "profile": {
+        "name": "tailnet",
+        "backend": "tailscale",
+        "dns": [
+          "100.100.100.100"
+        ],
+        "tailscale": {
+          "loginServer": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "field": "tailscale.loginServer",
+      "reason": "too_long",
+      "limit": 320
     }
   ]
 }

@@ -125,6 +125,7 @@ output-options:
     - OpenConnectProfile
     - OpenVPNProfile
     - IKEv2Profile
+    - TailscaleProfile
     - VPNOverview
     - VPNProfileStatus
     - VPNTunnel

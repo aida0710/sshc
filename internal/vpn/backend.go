@@ -22,6 +22,9 @@ const (
 	// IKEv2 は strongSwan（swanctl）で IKEv2/IPsec のトンネルを張る。Windows、macOS、
 	// スマートフォンの標準の VPN が話す方式である。
 	IKEv2 BackendName = "ikev2"
+	// Tailscale は tailscaled で tailnet に参加する。サーバーを持たず、tailnet のマシンと
+	// 直接、または中継サーバーを通してトンネルを確立する。
+	Tailscale BackendName = "tailscale"
 )
 
 // backend は、トンネルの張り方ひとつぶんの違いである。
@@ -48,7 +51,7 @@ const (
 //     方式の入力は vpn_<方式>_input.go、説明は cmd/sshc/internal/clispec/spec.go
 //   - api/openapi.yaml: VPNBackend の enum【検査】と方式の節
 //   - web/src/vpn: vpnBackends.ts（型で検査）、vpnFailureReasons.ts【検査】、vpnProfileDraft.ts、
-//     vpnProfileRules.ts、vpnSecretRules.ts、vpnFieldErrors.ts、VPNProfileCard.tsx、
+//     vpnProfileRules.ts、vpnSecretRules.ts、vpnFieldErrors.ts、VPNProfileRow.tsx、
 //     VPNProfileForm.tsx と方式の入力欄。文は web/src/i18n
 type backend interface {
 	// device は、コンテナへ渡すトンネルのデバイスである。空なら何も渡さない。
@@ -83,6 +86,7 @@ var backends = map[BackendName]backend{
 	OpenConnect: openConnectBackend{},
 	OpenVPN:     openVPNBackend{},
 	IKEv2:       ikev2Backend{},
+	Tailscale:   tailscaleBackend{},
 }
 
 // Backends は、backends の表にある方式の名前を、名前の順に返す。表の外に方式ごとの

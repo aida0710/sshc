@@ -5004,6 +5004,7 @@ export interface components {
             openvpnPassword?: string;
             ikev2Password?: string;
             ikev2Psk?: string;
+            tailscaleAuthKey?: string;
         };
         VPNBindingRequest: {
             alias: string;
@@ -5013,13 +5014,14 @@ export interface components {
             id?: string;
             name: string;
             /** @enum {string} */
-            backend: "wireguard" | "l2tp_ipsec" | "openconnect" | "openvpn" | "ikev2";
+            backend: "wireguard" | "l2tp_ipsec" | "openconnect" | "openvpn" | "ikev2" | "tailscale";
             dns?: string[];
             wireguard?: components["schemas"]["WireGuardProfile"];
             l2tp?: components["schemas"]["L2TPProfile"];
             openconnect?: components["schemas"]["OpenConnectProfile"];
             openvpn?: components["schemas"]["OpenVPNProfile"];
             ikev2?: components["schemas"]["IKEv2Profile"];
+            tailscale?: components["schemas"]["TailscaleProfile"];
         };
         OpenVPNProfile: {
             servers: string[];
@@ -5041,6 +5043,11 @@ export interface components {
             caCertificate?: string;
             ike?: string;
             esp?: string;
+        };
+        TailscaleProfile: {
+            tags?: string[];
+            acceptRoutes?: boolean;
+            loginServer?: string;
         };
         L2TPProfile: {
             server: string;

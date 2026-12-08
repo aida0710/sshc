@@ -172,3 +172,40 @@ test("lists each VPN profile with its protocol, route state, and connections in 
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/vpn-desktop-ja.png` });
   }
 });
+
+// Tailscale はサーバーもユーザー名も持たない。方式を選ぶと、キーとタグの欄に変わり、tailnet の
+// 名前で接続できるよう DNS サーバーの欄に tailscaled のアドレスが入る。
+test("choosing Tailscale asks for a key and tags and starts from the tailnet resolver", async ({ page, installation }) => {
+  await page.route(vpnOverviewPath, (route) => route.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ available: true, checking: false, profiles: [] }) }));
+  await openApplication(page, installation);
+  await openVPN(page);
+
+  await page.getByLabel("Name").fill("tailnet");
+  await page.getByLabel("Type").selectOption("tailscale");
+
+  await expect(page.getByLabel("DNS inside the VPN")).toHaveValue("100.100.100.100");
+  await expect(page.getByLabel("VPN server")).toHaveCount(0);
+  // シークレットの欄は、表示を切り替えるボタンも同じ名前を含むので、入力欄を型で選ぶ。
+  await expect(page.locator('input[type="password"]')).toHaveAccessibleName("Tailscale key");
+  await expect(page.getByRole("link", { name: "Use a Tailscale VPN (opens the documentation)" }))
+    .toHaveAttribute("href", "https://aida0710.github.io/sshc/en/vpn/tailscale");
+  await page.getByLabel("Tags").fill("tag:sshc");
+  await expect(page.getByLabel("Subnet routes")).toHaveValue("off");
+  await expect(page.getByLabel("Control server")).toHaveValue("");
+
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    // フォームの全体が1枚に入る高さにする。画面は中の枠でスクロールするので、fullPage では入らない。
+    await page.setViewportSize({ width: 1280, height: 1300 });
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/vpn-tailscale-form-desktop-en.png` });
+    await page.evaluate(() => window.localStorage.setItem("sshc.language", "ja"));
+    await page.reload();
+    await openVPN(page);
+    await page.getByLabel("名前").fill("tailnet");
+    await page.getByLabel("方式").selectOption("tailscale");
+    await page.getByLabel("タグ").fill("tag:sshc");
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/vpn-tailscale-form-desktop-ja.png` });
+    await page.setViewportSize({ width: 412, height: 1700 });
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/vpn-tailscale-form-phone-ja.png` });
+  }
+});

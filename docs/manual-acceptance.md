@@ -190,6 +190,9 @@ Dockerが動くLinuxとmacOS（Docker Desktop、OrbStack、colimaのどれか）
 19. OpenVPNの使用できない指示（`up /bin/sh`、`route 10.0.0.0 255.0.0.0`、ファイル名で書いた`ca ca.crt`、`setenv opt`を付けた`setenv opt up /bin/sh`）を1つずつ足した設定ファイルを、VPN画面と`sshc vpn add`の両方で読み込む。どちらでも保存されず、何行目のどの指示かが表示されることを確認する。
 20. OpenVPNの設定ファイルの`<ca>`を別のCAの証明書に差し替えると「TLSのハンドシェイクに失敗しました」、`remote`を応答しないアドレスにすると「VPNサーバーから応答がありません」と、VPN画面に区別して表示されることを確認する。
 21. UDPで待ち受けるOpenVPNサーバーに、`explicit-exit-notify`を含む設定ファイルで接続し、`sshc vpn down`する。サーバーの`status`ファイル（または管理インターフェースの`status`コマンド）で、そのクライアントがすぐに消えることを確認する。
+22. TailscaleのプロファイルをOAuthクライアントのシークレットとタグで作成し、tailnetのマシンへ、tailnetの中のアドレスと短い名前の両方で1と2を確認する。Tailscaleの管理画面のマシンの一覧に、ルートの起動中だけephemeralのマシンが現れ、`sshc vpn down`で消えることを確認する。シークレットが`docker logs`、VPN画面の「ログ」、`docker inspect <コンテナ>`の引数（`Args`）と環境変数（`Env`）、コンテナの中のプロセスの引数（`docker exec <コンテナ> ps aux`）に現れないことを確認する。
+23. Tailscaleのプロファイルで、サブネットのルートを使用する設定にして、サブネットルーターの先のマシンへそのネットワークでのアドレスで接続できること、使用しない設定では「接続先がtailnetにありません」で断ることを確認する。タグをOAuthクライアントに割り当てていない値にし、VPN画面と`sshc vpn up`が「tailnetへの参加に失敗しました」で止まり、Terminalが再接続を繰り返さないことを確認する。
+24. クライアントにTailscaleが入って接続している状態で、Tailscaleのプロファイルのルートを起動して停止する。クライアントの`tailscale status`、`ip route`、`/etc/resolv.conf`が変わらないことを確認する。
 
 ## 記録
 

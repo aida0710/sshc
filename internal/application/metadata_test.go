@@ -228,8 +228,26 @@ func TestMetadataCarriesOnlyPresentation(t *testing.T) {
 			t.Errorf("encoded metadata still carries %s:\n%s", absent, encoded)
 		}
 	}
-	if !strings.Contains(string(encoded), `"schemaVersion": 10`) {
+	if !strings.Contains(string(encoded), `"schemaVersion": 11`) {
 		t.Errorf("encoded metadata is not the current version:\n%s", encoded)
+	}
+}
+
+// schema 10 は今の schema と同じ形なので、そのまま読み、次の保存で今の schema で書く。
+// schema 11 は、前のビルドが知らない VPN の方式のプロファイルを読ませないための境界である。
+func TestASchema10MetadataFileIsReadAndWrittenBackAsTheCurrentSchema(t *testing.T) {
+	metadata, err := DecodeMetadata([]byte(`{"schemaVersion":10,"presets":[{"id":"default"}]}`))
+	if err != nil {
+		t.Fatalf("DecodeMetadata = %v", err)
+	}
+
+	encoded, err := EncodeMetadata(metadata)
+
+	if err != nil {
+		t.Fatalf("EncodeMetadata = %v", err)
+	}
+	if !strings.Contains(string(encoded), `"schemaVersion": 11`) {
+		t.Errorf("schema 10 から読んだ metadata を、今の schema で書いていない:\n%s", encoded)
 	}
 }
 

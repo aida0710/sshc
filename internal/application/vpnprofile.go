@@ -42,6 +42,8 @@ type VPNProfile struct {
 	OpenVPN *OpenVPNProfile `json:"openvpn,omitempty"`
 	// IKEv2 は、backend が ikev2 のときの設定である。
 	IKEv2 *IKEv2Profile `json:"ikev2,omitempty"`
+	// Tailscale は、backend が tailscale のときの設定である。
+	Tailscale *TailscaleProfile `json:"tailscale,omitempty"`
 }
 
 // OpenConnectProfile は、openconnect backend のシークレットでない設定である。
@@ -114,6 +116,9 @@ func (stored VPNProfile) Profile() (vpn.Profile, error) {
 	}
 	if settings := stored.IKEv2; settings != nil {
 		profile.IKEv2 = settings.ikev2Settings()
+	}
+	if settings := stored.Tailscale; settings != nil {
+		profile.Tailscale = settings.tailscaleSettings()
 	}
 	if err := profile.Validate(); err != nil {
 		return vpn.Profile{}, fmt.Errorf("%w: %w", ErrMetadataVPN, err)

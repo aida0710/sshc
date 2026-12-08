@@ -49,10 +49,11 @@ export function VPNProfileListHeader() {
 }
 
 // serverOf は、プロファイルの VPN サーバーを返す。どのプロファイルかを見分ける手がかりにする。
-// OpenVPN と WireGuard は設定ファイルのサーバーが複数ありうるので、並べて見せる。
+// OpenVPN と WireGuard は設定ファイルのサーバーが複数ありうるので、並べて見せる。Tailscale は
+// サーバーを持たないので、Tailscale 以外のコントロールサーバーを使うときだけ、それを見せる。
 function serverOf(profile: VPNProfile): string {
   return profile.wireguard?.servers.join(", ") ?? profile.l2tp?.server ?? profile.openconnect?.server ??
-    profile.openvpn?.servers.join(", ") ?? profile.ikev2?.server ?? "";
+    profile.openvpn?.servers.join(", ") ?? profile.ikev2?.server ?? profile.tailscale?.loginServer ?? "";
 }
 
 export function VPNProfileRow({

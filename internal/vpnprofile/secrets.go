@@ -22,6 +22,7 @@ func overlaySecrets(stored, sent vpn.SecretsDocument) vpn.SecretsDocument {
 		{&merged.OpenVPNPassword, sent.OpenVPNPassword},
 		{&merged.IKEv2Password, sent.IKEv2Password},
 		{&merged.IKEv2PSK, sent.IKEv2PSK},
+		{&merged.TailscaleAuthKey, sent.TailscaleAuthKey},
 	} {
 		if field.value != "" {
 			*field.target = field.value

@@ -55,6 +55,7 @@ The host default route, DNS, NetworkManager and an already-connected VPN are lef
 | OpenConnect | `/dev/net/tun` | Docker's defaults plus `CAP_NET_ADMIN` |
 | L2TP/IPsec | `/dev/ppp` | Docker's defaults plus `CAP_NET_ADMIN` |
 | IKEv2/IPsec | None (uses the kernel's XFRM interface) | Docker's defaults plus `CAP_NET_ADMIN` |
+| Tailscale | `/dev/net/tun` | Drops everything but `CAP_NET_ADMIN`, `CAP_NET_RAW` and `CAP_DAC_OVERRIDE` |
 
 L2TP/IPsec, OpenConnect and IKEv2/IPsec keep Docker's defaults because the capabilities they need have not been verified yet.
 
@@ -77,10 +78,10 @@ Names follow these rules:
 
 | Field | Meaning |
 |---|---|
-| Type | WireGuard, L2TP/IPsec, OpenConnect (Cisco AnyConnect, ocserv, GlobalProtect, FortiGate, Ivanti Connect Secure and more), OpenVPN, or IKEv2/IPsec |
-| DNS inside the VPN | Only for connections whose `HostName` is a name. Up to three IPv4 addresses. WireGuard takes them from `DNS` in its configuration file |
-| VPN server | A hostname or address for L2TP/IPsec, OpenConnect and IKEv2/IPsec. WireGuard reads it from `Endpoint`, and OpenVPN from `remote`, in the configuration file |
-| Secrets | The whole configuration file for WireGuard; the VPN password and IPsec pre-shared key for L2TP/IPsec; the VPN password for OpenConnect; the configuration file (.ovpn) and, when it asks for one, the VPN password for OpenVPN; the VPN password or the IPsec pre-shared key for IKEv2/IPsec |
+| Type | WireGuard, L2TP/IPsec, OpenConnect (Cisco AnyConnect, ocserv, GlobalProtect, FortiGate, Ivanti Connect Secure and more), OpenVPN, IKEv2/IPsec, or Tailscale |
+| DNS inside the VPN | Only for connections whose `HostName` is a name. Up to three IPv4 addresses. WireGuard takes them from `DNS` in its configuration file. Tailscale starts from `100.100.100.100` |
+| VPN server | A hostname or address for L2TP/IPsec, OpenConnect and IKEv2/IPsec. WireGuard reads it from `Endpoint`, and OpenVPN from `remote`, in the configuration file. Tailscale has none |
+| Secrets | The whole configuration file for WireGuard; the VPN password and IPsec pre-shared key for L2TP/IPsec; the VPN password for OpenConnect; the configuration file (.ovpn) and, when it asks for one, the VPN password for OpenVPN; the VPN password or the IPsec pre-shared key for IKEv2/IPsec; an auth key or an OAuth client secret for Tailscale |
 
 ### Storing and showing secrets
 
@@ -304,6 +305,49 @@ The virtual IP address the server hands out is taken, but the routes and DNS ser
 - As with the other types, only the routes to the targets your connections use are added.
 - A destination the server does not allow is not reached through the tunnel either.
 
+### Tailscale
+
+The container runs `tailscaled` and joins the tailnet as a machine of its own. The client needs no Tailscale installed. When the client has one, the container still joins as a separate machine.
+
+The machine keeps its state in memory only, so the tailnet registers it as an ephemeral machine. Stopping the route logs it out, and the machine disappears from the tailnet's list. Every start joins as a new machine, so its address inside the tailnet changes each time.
+
+| Field | Meaning |
+|---|---|
+| Tailscale key | The key that joins the tailnet |
+| Tags | The tags to give the machine, written like `tag:sshc`. Up to eight, comma separated |
+| Subnet routes | Choose **Use** to reach a machine behind a subnet router |
+| Control server | A URL, only when you run your own, such as Headscale |
+
+#### Kinds of key
+
+| Key | Expiry | Tags |
+|---|---|---|
+| OAuth client secret (starts with `tskey-client-`) | None | Required |
+| Auth key (starts with `tskey-auth-`) | 90 days at most | Optional |
+
+An OAuth client secret is recommended because it does not expire. It needs a tag and an OAuth client with the `auth_keys` scope, created in the Tailscale admin console. [Use a Tailscale VPN](/en/vpn/tailscale) walks through the preparation and the values to enter.
+
+sshc exchanges the OAuth client secret for an auth key every time the route starts. The machine joins without waiting for approval, even on a tailnet with device approval turned on.
+
+With an auth key, create a reusable one. A single-use key cannot join again on the second start. Replace the key when it expires.
+
+#### Naming the target
+
+- Name a machine of the tailnet by its IPv4 address inside the tailnet, or by its machine name.
+- To use names, leave **DNS inside the VPN** at `100.100.100.100`. Both a short name such as `pelican` and `pelican.<tailnet name>.ts.net` work.
+- Name a machine behind a subnet router by its IPv4 address in that network, and use **Subnet routes**.
+- A target that is neither a machine of the tailnet nor inside a subnet in use is refused.
+
+`100.100.100.100` resolves only the names of the tailnet's machines. The global nameservers and split DNS configured for the tailnet are not used. To resolve names with a DNS server inside a subnet, enter that server's address in **DNS inside the VPN**.
+
+#### What happens inside the container
+
+- `tailscaled` adds routes to the tailnet's machines, and to the subnets in use, in a routing table of its own inside the container.
+- As with the other types, routes and packet filters to targets are added only for the targets your connections use.
+- The DNS settings the tailnet hands out and `tailscaled`'s packet filter are not used.
+- `tailscaled` sends no logs to Tailscale.
+- The key sits on a tmpfs inside the container and is removed once the machine has joined. It is never passed as a command argument or an environment variable.
+
 ### Naming a target inside the VPN
 
 When a connection's `HostName` is a name, give the profile attached to it the DNS servers that can resolve it. With no DNS servers in the profile, a named target is refused; Connections points this out when you pick the profile.
@@ -318,7 +362,7 @@ A name is resolved once, the first time a connection uses it after the route ope
 
 As with a password, a profile is attached from the connection's side, in either of two ways. Both write the same setting.
 
-- Pick **VPN profile** on the connection's *sshc settings* tab in Connections
+- Pick **VPN profile** on the connection's **Display & terminal** tab in Connections
 - Run `sshc vpn bind <alias> <profile>` (`sshc vpn unbind <alias>` detaches it)
 
 The VPN screen lists the connections that use each profile. The setting is not written to `~/.ssh/config`: it is an sshc setting, not a word OpenSSH reads.
@@ -406,6 +450,7 @@ Closing a route tells the VPN device first. No session is left behind on the dev
 | OpenConnect | A logout |
 | L2TP/IPsec | An L2TP disconnect, and it ends the IPsec session |
 | IKEv2/IPsec | It ends the IPsec session |
+| Tailscale | A logout (the machine disappears from the tailnet's list) |
 | OpenVPN | Tells the server when the configuration file has `explicit-exit-notify` |
 
 ### **Disconnect** on the VPN screen
@@ -439,6 +484,12 @@ The screen and `sshc vpn up` say why as far as it is known, for example that the
 | The VPN server does not answer | The VPN server, and that UDP ports 500 and 4500 reach it |
 | The IPsec XFRM interface could not be created | Whether Docker's Linux kernel supports XFRM interfaces |
 
+Tailscale says this when the machine could not join the tailnet:
+
+| Message | What to check |
+|---|---|
+| Joining the tailnet failed | Whether the key has expired, whether the tags are the ones assigned to the OAuth client, and the control server's URL |
+
 ### When the VPN is up but the target cannot be reached
 
 The terminal and `sshc ssh <alias>` say why:
@@ -449,6 +500,7 @@ The terminal and `sshc ssh <alias>` say why:
 | The destination did not answer or refused the connection | The connection's `HostName` and `Port`, and whether its SSH server is running |
 | The destination is outside the AllowedIPs of every WireGuard [Peer] | `AllowedIPs` in the configuration file, and the connection's `HostName` |
 | The destination is the VPN server's own address | The VPN server cannot be reached through its own VPN |
+| The destination is not in the tailnet | The connection's `HostName`. For a machine behind a subnet router, **Subnet routes** in the profile |
 
 When the failure will repeat until a setting is fixed (no VPN secret saved, Docker not running and so on), the terminal does not keep reconnecting.
 

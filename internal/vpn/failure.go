@@ -69,6 +69,12 @@ const (
 	// FailureXFRMInterface は、IPsec の XFRM インターフェースを作れなかったことを
 	// 表す。Docker の Linux カーネルが対応していない。
 	FailureXFRMInterface FailureReason = "xfrm_interface_unavailable"
+	// FailureTailscale は、tailnet へ参加できなかったことを表す（キー、タグ、コントロール
+	// サーバーの指定、マシンの承認）。
+	FailureTailscale FailureReason = "tailscale_failed"
+	// FailureTargetOutsideTailnet は、接続先が tailnet のマシンでも、使っているサブネットの
+	// ルートの中でもないことを表す。tailscaled はその接続先へのパケットを運ばない。
+	FailureTargetOutsideTailnet FailureReason = "target_outside_tailnet"
 )
 
 // knownFailureReasons は、agent が書いてよい語である。知らない語は読まない。
@@ -82,6 +88,7 @@ var knownFailureReasons = map[FailureReason]bool{
 	FailureIKEAuthentication: true, FailureIKEServerUnverified: true, FailureIKEProposalMismatch: true,
 	FailureIKENoResponse: true, FailureXFRMInterface: true,
 	FailureTargetNotAllowed: true,
+	FailureTailscale:        true, FailureTargetOutsideTailnet: true,
 }
 
 // FailureReasons は、agent が書いてよい理由の語を、語の順に返す。理由の言い方を持つ層
