@@ -9,7 +9,7 @@ import { Button } from "../ui/surface";
 import { vpnBackendLabel } from "./vpnBackends";
 import { vpnPhases } from "./vpnPhases";
 
-// VPNプロファイルの一覧の1行と、その列の見出し。行は、方式とサーバー・いまの状態とコンテナの中の
+// VPNプロファイルの一覧の1行と、その列の見出し。行は、方式とサーバー・いまの状態（用意の途中ならその段階）とコンテナの中の
 // トンネル・このプロファイルを使う接続を見せる。接続と切断は行のボタンで、ログ・編集・名前の変更・
 // 削除は「…」で受け付ける。動いているルートの［接続］は、編集で変わった設定でルートを作り直させる。接続へプロファイルを付けたり外したりするのは Connections で行う。
 
@@ -91,16 +91,15 @@ export function VPNProfileRow({
   const up = status.relaySocket !== "";
   // 確かめる前の状態は、sshcエンジンが覚えているものだけで、コンテナが終わったことは
   // 分からない。用意の途中の段階を除いて、確かめるまでは状態を言わない。
+  // 段階の文は状態の列より長くなるので、縮まないバッジには入れず、バッジの下で折り返す。
   const state =
     checking && phase === undefined
       ? t("vpn.stateChecking")
       : up
         ? t("vpn.stateUp")
-        : phase !== undefined
-          ? t(phase)
-          : status.running || starting
-            ? t("vpn.stateStarting")
-            : t("vpn.stateStopped");
+        : preparing || status.running
+          ? t("vpn.stateStarting")
+          : t("vpn.stateStopped");
   const summary = [vpnBackendLabel(status.profile.backend), serverOf(status.profile)].filter((part) => part !== "");
   // 押せない理由のうち、行のほかの所に書いていないものを title で伝える。確かめている
   // 最中であることは状態の文が、このマシンで使えないことは画面の上の知らせが伝える。
@@ -131,6 +130,9 @@ export function VPNProfileRow({
           {preparing && !up ? <WorkingMark className="size-2.5" /> : null}
           {state}
         </span>
+        {phase === undefined || up ? null : (
+          <p className="text-xs text-ink-faint [overflow-wrap:anywhere]">{t(phase)}</p>
+        )}
         {status.tunnel === undefined || checking ? null : <TunnelDetail tunnel={status.tunnel} />}
       </div>
       <div className="col-span-2 row-start-3 min-w-0 @2xl:col-span-1 @2xl:row-start-auto @2xl:px-2.5">
