@@ -2,11 +2,9 @@ package terminal
 
 import (
 	"net/url"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -141,21 +139,6 @@ func onLocalDrive(path string) bool {
 	return len(volume) == 2 && volume[1] == ':'
 }
 
-// HomeRelativeDirectory は、フォルダ directory がホームフォルダ home の下なら、~ で始まる形にする。名前の後ろに
-// 出すフォルダを短くするためで、シェルのプロンプトと同じ書き方にそろえる。/home/aida2 は /home/aida の下ではない。
-func HomeRelativeDirectory(directory, home string) string {
-	home = strings.TrimRight(home, "/")
-	switch {
-	case home == "" || directory == "":
-		return directory
-	case directory == home:
-		return "~"
-	case strings.HasPrefix(directory, home+"/"):
-		return "~" + directory[len(home):]
-	}
-	return directory
-}
-
 // presentedDirectory は、画面に出す作業フォルダである（Presentation.Directory）。作った名前（title の source が
 // TitleProgram）では、名前の後ろに淡く出すフォルダそのものにする。ほかの名前では、作業フォルダ directory を、
 // ホームフォルダ home の下なら ~ で始めて出す。名前と同じ縮め方（HomeRelativeDirectory）にそろえるためで、画面の
@@ -170,26 +153,3 @@ func presentedDirectory(title shownTitle, directory, home string) string {
 	}
 	return directory
 }
-
-// homeDirectory は、セッションのユーザーのホームフォルダである。ローカルのシェルは sshc エンジンを動かすユーザーで
-// 動く。SSH は、Process が知っていればその値（HomeDirectoryReporter）。分からなければ ""。
-func (s *Session) homeDirectory() string {
-	if s.kind == KindShell {
-		return localHomeDirectory()
-	}
-	process, _ := s.connectedProcess()
-	if reporter, ok := process.(HomeDirectoryReporter); ok {
-		return reporter.HomeDirectory()
-	}
-	return ""
-}
-
-// localHomeDirectory は、sshc エンジンを動かしているユーザーのホームフォルダである。ローカルシェルはこのユーザーで
-// 動く。分からなければ ""。
-var localHomeDirectory = sync.OnceValue(func() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.ToSlash(home)
-})

@@ -6130,6 +6130,8 @@ components:
         workspaceId: { type: string }
         # The name the user gave the session, when it had one.
         pinnedTitle: { type: string }
+        # 画面に出す作業フォルダ。セッションの名前と同じく、ホームの下は ~ で始める（SSH は記録に残した接続先の
+        # ホーム、ローカルのシェルは sshc エンジンのユーザーのホーム）。開き直す場所は記録に残し、ここには出さない。
         workingDirectory: { type: string }
         # 前のシェルの前面で走っていて、開き直すときに同じ会話で起動し直せるプログラムの名前（Claude Code）。
         # 会話の番号が分かり、作業フォルダで始まるセッションで、ターミナルの設定の restartPrograms がオフでない

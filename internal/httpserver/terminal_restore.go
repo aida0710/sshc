@@ -33,7 +33,8 @@ func (h TerminalHandlers) RestoreOffer(c *echo.Context) error {
 			described.PinnedTitle = &session.PinnedTitle
 		}
 		if session.WorkingDirectory != "" {
-			described.WorkingDirectory = &session.WorkingDirectory
+			shown := session.ShownDirectory()
+			described.WorkingDirectory = &shown
 		}
 		if program := terminal.ResumableProgramName(session.ResumeProgram); restartPrograms && session.RestartsProgram() && program != "" {
 			described.Program = &program

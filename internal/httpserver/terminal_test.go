@@ -275,6 +275,8 @@ type terminalFixture struct {
 	typedAnswers   recordedTypedPasswordAnswers
 	// restartPrograms は、ターミナルの設定の restartPrograms である。
 	restartPrograms atomic.Bool
+	// restore は、前のエンジンが残した開き直しの申し出である。
+	restore *terminalrestore.Service
 }
 
 func (f *terminalFixture) connect(alias string) terminal.Process {
@@ -505,6 +507,7 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixture.restore = restore
 	engine := echo.New()
 	// Security の Middleware の代わりに、確かめ終えたサインインのセッションだけを要求に載せる。
 	engine.Use(func(next echo.HandlerFunc) echo.HandlerFunc {

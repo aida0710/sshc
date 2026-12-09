@@ -11,6 +11,10 @@ type Reopening struct {
 	PinnedTitle string
 	// WorkingDirectory は、セッションが1度も報告しなかったとき "" である。
 	WorkingDirectory string
+	// HomeDirectory は、SSH のセッションの接続先のホームフォルダである。開き直しの確認で WorkingDirectory を ~ で
+	// 始めて出すのに使う。確認はエンジンが止まったあとに出すので、そのとき接続先には聞けない。分からなければ ""、
+	// ローカルのシェルはこのマシンのユーザーのホームを使うので ""。
+	HomeDirectory string
 	// TmuxSession は、接続が tmux で開くときに使う、tmux のセッションの名前である。SSH のセッションにはどれも入る。
 	TmuxSession string
 	// ResumeProgram は、新しいシェルで起動し直せるプログラムの、OSC 7501 の名前である。無ければ ""。
@@ -22,12 +26,16 @@ type Reopening struct {
 // Reopening は、開き直すために、このセッションを書き表す。
 func (s *Session) Reopening() Reopening {
 	directory := s.WorkingDirectory()
+	home := ""
+	if s.kind == KindSSH {
+		home = s.homeDirectory()
+	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	program, launch := s.programToResumeLocked()
 	reopening := Reopening{
 		Kind: s.kind, Alias: s.alias, ShellProfile: s.shellProfile,
-		Workspace: s.workspace, WorkingDirectory: directory,
+		Workspace: s.workspace, WorkingDirectory: directory, HomeDirectory: home,
 		TmuxSession: s.tmuxSession, ResumeProgram: program, ResumeLaunch: launch,
 	}
 	if s.titlePinned {

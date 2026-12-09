@@ -68,6 +68,10 @@ type Session struct {
 	connectedCallback func()
 	connectedOnce     sync.Once
 
+	// remoteHome は、SSH のセッションの接続先のホームフォルダのうち、最後に Process から知ったものである。
+	// home_directory.go。
+	remoteHome string
+
 	// tmuxSession は、このセッションの接続が tmux で開くときに使う、tmux のセッションの名前である。SSH のセッション
 	// にはどれも入り、接続が tmux を使うかは表さない（openedTmuxSession）。変わることは無い。tmux_session.go。
 	tmuxSession string
@@ -242,7 +246,7 @@ func (s *Session) View() View {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.resolveTitleGroupLocked(program, known)
-	title := s.shownTitleLocked(program, known)
+	title := s.shownTitleLocked(program, known, home)
 	view := View{
 		ID: s.id, Kind: s.kind, Alias: s.alias, Title: title.text, Workspace: s.workspace,
 		Started: s.started, State: s.state, Problem: s.problem,

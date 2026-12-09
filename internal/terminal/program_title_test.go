@@ -177,6 +177,26 @@ func TestFolderTheShellReportedIsUsedWhenTheProgramsIsUnknown(t *testing.T) {
 	}
 }
 
+// remoteForegroundStub は、前面のプログラムと、接続先のホームを知っている SSH の Process である。
+type remoteForegroundStub struct {
+	*foregroundStub
+	home string
+}
+
+func (p remoteForegroundStub) HomeDirectory() string { return p.home }
+
+// 前面のプログラムのフォルダを読めなかったときは、シェルが OSC 7 で知らせたフォルダ（絶対パス）を使う。SSH でも、
+// ローカルのシェルと同じく、ホームの下を ~ で始める。
+func TestFolderTheShellReportedOverSSHIsShownUnderTheRemoteHome(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.atPrompt("")
+	shell.session = newConnectionForTitle(remoteForegroundStub{foregroundStub: shell.process, home: "/home/dev"})
+	shell.session.acceptWorkingDirectory(1, "/home/dev/logs")
+	if got := shell.title(); got != "bash ~/logs" {
+		t.Fatalf("title with the folder the shell reported over SSH = %q", got)
+	}
+}
+
 func TestUnknownForegroundKeepsTheTitleAsItWas(t *testing.T) {
 	shell := newShellForTitle()
 	shell.process.known = false
@@ -333,6 +353,30 @@ func TestFolderOfANamedLocalShellIsShownUnderItsHomeAsTilde(t *testing.T) {
 func TestFolderOfAnSSHSessionIsShownUnderTheRemoteHomeAsTilde(t *testing.T) {
 	if got := sshSessionIn("/home/dev/src", "/home/dev").View().Presentation.Directory; got != "~/src" {
 		t.Fatalf("folder = %q, want it under the remote home as ~", got)
+	}
+}
+
+// 開き直しの確認は、エンジンが止まったあとで出す。そのとき SSH の接続先には聞けないので、ホームフォルダも記録に
+// 残す。開き直す場所は、縮めずに残す。
+func TestReopeningOfAnSSHSessionKeepsItsFolderAndTheRemoteHome(t *testing.T) {
+	reopening := sshSessionIn("/home/dev/src/api", "/home/dev").Reopening()
+	if reopening.WorkingDirectory != "/home/dev/src/api" || reopening.HomeDirectory != "/home/dev" {
+		t.Fatalf("reopening = %+v, want the folder as it is and the remote home", reopening)
+	}
+}
+
+// 再接続を待つあいだ（Process が無い）と、つながり直したばかりで接続先の前面をまだ読んでいないあいだも、前に知った
+// ホームを残す。エンジンがそのとき止まっても、開き直しの確認が ~ で出せるようにする。
+func TestReopeningOfAnSSHSessionWaitingToReconnectKeepsTheHomeItKnew(t *testing.T) {
+	session := sshSessionIn("/home/dev/src/api", "/home/dev")
+	if home := session.Reopening().HomeDirectory; home != "/home/dev" {
+		t.Fatalf("home while connected = %q", home)
+	}
+	session.mutex.Lock()
+	session.showReconnectingLocked(ReconnectView{Attempt: 1, Limit: MaxReconnects})
+	session.mutex.Unlock()
+	if home := session.Reopening().HomeDirectory; home != "/home/dev" {
+		t.Fatalf("home while waiting to reconnect = %q, want the one known before", home)
 	}
 }
 
