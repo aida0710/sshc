@@ -651,7 +651,8 @@ func (s *Session) pump(now func() time.Time) {
 		s.mutex.Unlock()
 		// commandTimes は、読んでいるかたまりの中で見たコマンドの開始と終了である（command_times.go）。
 		var commandTimes []commandTime
-		observer := newOSCObserver(oscReports{
+		var observer *oscObserver
+		observer = newOSCObserver(oscReports{
 			Title:         func(title string) { s.acceptTitle(generation, title) },
 			Notify:        func(title, body string) { s.acceptNotification(generation, title, body, now()) },
 			Progress:      func(progress *ProgramProgress) { s.acceptProgramProgress(generation, progress) },
@@ -660,12 +661,12 @@ func (s *Session) pump(now func() time.Time) {
 			CommandStarted: func() {
 				at := now()
 				s.acceptCommandStarted(generation, at)
-				commandTimes = append(commandTimes, commandTime{kind: 'C', at: at})
+				commandTimes = append(commandTimes, commandTime{kind: 'C', at: at, end: observer.observed})
 			},
 			CommandFinished: func(exitCode *int) {
 				at := now()
 				s.acceptCommandFinished(generation, exitCode, at)
-				commandTimes = append(commandTimes, commandTime{kind: 'D', at: at})
+				commandTimes = append(commandTimes, commandTime{kind: 'D', at: at, end: observer.observed})
 			},
 			ProgramStatus: func(report programStatusReport) { s.acceptProgramStatus(generation, report, now()) },
 			Reset:         func() { s.acceptTerminalReset(generation) },
@@ -680,12 +681,9 @@ func (s *Session) pump(now func() time.Time) {
 				visibilityRequests.Observe(buffer[:read])
 				alternateScreen.Observe(buffer[:read])
 				s.followScreenOutput(generation, buffer[:read])
-				s.publish(buffer[:read])
+				s.publish(withCommandTimes(buffer[:read], commandTimes))
+				commandTimes = commandTimes[:0]
 				s.logPumpOutput(generation, buffer[:read])
-				if len(commandTimes) > 0 {
-					s.publish(commandTimesSequence(commandTimes))
-					commandTimes = commandTimes[:0]
-				}
 			}
 			if err != nil {
 				break
