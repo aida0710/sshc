@@ -51,6 +51,7 @@ func (s *Session) openingInTmux(ctx context.Context, client *ssh.Client, target 
 	} else {
 		s.trace.announce("tmuxのセッション%sを新しく開きます。", name)
 	}
+	s.openedTmux.Store(true)
 	target.RemoteCommand = loginShellCommand("exec tmux new -A -s " + name)
 	return target
 }

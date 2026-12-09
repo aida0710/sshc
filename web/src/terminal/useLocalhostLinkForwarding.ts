@@ -90,7 +90,9 @@ export function useLocalhostLinkForwarding({ session, runTarget, api, onForwards
     pending.current = true;
     setNotice({ ...about, phase: "forwarding" });
     try {
-      const listed = await forwardApi.startTerminalForward(shown.id, { kind: "local", listenPort: 0, destination: link.destination });
+      // 接続先が転送を許可していないか、そのポートを誰も待ち受けていなければ、開いたページは空になるだけなので、
+      // 開く前に engine に転送先へつないでみてもらう。
+      const listed = await forwardApi.startTerminalForward(shown.id, { kind: "local", listenPort: 0, destination: link.destination }, { checkDestination: true });
       const opened = openedForward({ listed, sessionId: shown.id, link, before: new Set(forwards.map((forward) => forward.id)) });
       if (opened === undefined) throw new Error("the started forward is not in the session list");
       const url = forwardedLinkURL(target, opened.listen);

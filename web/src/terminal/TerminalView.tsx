@@ -960,6 +960,7 @@ export function TerminalView({
       {commandMarks && pointedCommand !== null ? (
         <TerminalCommandCard
           block={pointedCommand.block}
+          home={session.presentation?.homeDirectory}
           mark={pointedCommand.mark}
           onCopy={() => assembled.current?.copy.copyCommandOutput(pointedCommand.block)}
           onSave={() => assembled.current?.copy.saveCommandOutput(pointedCommand.block)}

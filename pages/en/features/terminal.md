@@ -154,7 +154,7 @@ flowchart TD
   ask -- "Engine stops first" --> unlock
 ```
 
-After the next start, once the Vault is unlocked, sshc asks whether to reopen them.
+After the next start, once the Vault is unlocked, sshc asks whether to reopen them. As in session names, the working folders in the list start with `~` under the home folder (`~/src/api`).
 
 - **Reopen** opens them again in the same order, each in its working folder when that is known. Sessions that ran Claude Code resume its conversation if you choose to ([below](#resume-claude-code-in-its-conversation)).
 - **Don't reopen** deletes the record, and sshc does not ask again.
@@ -204,7 +204,7 @@ An SSH session with neither, or with a folder whose name contains quotes, `\`, `
 
 ### What the record holds
 
-The record holds connection names, folder paths, and the Claude Code conversation ID and flags passed again, never passwords or output, and is never synchronized to other machines.
+The record holds connection names, folder paths (with the host's home folder for SSH sessions), and the Claude Code conversation ID and flags passed again, never passwords or output, and is never synchronized to other machines.
 
 **Duplicate session** also starts in the working folder of the original session.
 
@@ -420,7 +420,7 @@ While you hold it, a dial above the key shows the arrow being sent. The repeat d
 
 When the shell reports where each command starts and ends through OSC 133 (shell integration), a line left of the command and its output shows how it ended (faint grey for success, red for failure, yellow while it runs).
 
-- Pointing at the line (tapping it on mobile) shows the exit code, the time taken, when and in which folder it started, and **Copy output** and **Save output to a file**.
+- Pointing at the line (tapping it on mobile) shows the exit code, the time taken, when and in which folder it started, and **Copy output** and **Save output to a file**. As in session names, the folder starts with `~` under the home folder.
 - While you scroll back through long output, its command and result stay at the top of the terminal. Pressing them goes to the command's line.
 - The scrollbar marks where the commands are, in the same colours.
 

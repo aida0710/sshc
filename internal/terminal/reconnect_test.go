@@ -1124,6 +1124,36 @@ func TestOnlyTheFirstReconnectWaitSaysTheConnectionDropped(t *testing.T) {
 	testwait.Until(t, func() bool { return !session.Live() })
 }
 
+// つながり直したシェルが10秒たたずにまた切れたときは、試した回数は持ち越すが、試みが失敗したわけではない。
+// 待つ行は、最初の切断と同じく「切れました」と言う。
+func TestADropSoonAfterAReconnectSaysTheConnectionDroppedAgain(t *testing.T) {
+	spy := &openSpy{}
+	registry, _ := newRegistry(terminal.DefaultLimits())
+	registry.ReconnectDelay = func(int) time.Duration { return time.Millisecond }
+	session, err := registry.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindSSH, Alias: "dunlin", Title: "dunlin", Open: spy.open,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spy.at(0).exit(transportLost)
+	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected && spy.count() == 2 })
+	spy.at(1).exit(transportLost)
+	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected && spy.count() == 3 })
+
+	output := string(snapshotOf(session))
+	if strings.Count(output, "SSH接続が切れました") != 2 || strings.Contains(output, "再接続できませんでした") {
+		t.Fatalf("reconnect notices = %q, want the connection to drop twice and no failed attempt", output)
+	}
+	if !strings.Contains(output, "（2/5）") {
+		t.Fatalf("reconnect notices = %q, want the second wait counted as the second attempt", output)
+	}
+	if err := registry.Close(session.ID()); err != nil {
+		t.Fatal(err)
+	}
+	testwait.Until(t, func() bool { return !session.Live() })
+}
+
 // あきらめたセッションの最後の行は、つなぎ直し方を言う。理由の行のあとに書く。
 func TestAReconnectThatGaveUpEndsWithTheWayToConnectAgain(t *testing.T) {
 	first := newFakeProcess()

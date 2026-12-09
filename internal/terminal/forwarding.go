@@ -1,13 +1,15 @@
 package terminal
 
+import "context"
+
 // 転送は、サーバーの返事を待つことがある。その待ちはセッションのロックの外に置く。process を閉じれば待ちを
 // 取り消せ、セッションの View も使い続けられる。
-func (s *Session) StartForward(kind, listenPort, destination string) (Forward, error) {
+func (s *Session) StartForward(ctx context.Context, request ForwardRequest) (Forward, error) {
 	controller, generation, err := s.forwardController()
 	if err != nil {
 		return Forward{}, err
 	}
-	forward, err := controller.StartForward(kind, listenPort, destination)
+	forward, err := controller.StartForward(ctx, request)
 	if !s.isForwardGenerationConnected(generation) {
 		if err == nil && forward.ID != "" {
 			_ = controller.StopForward(forward.ID)

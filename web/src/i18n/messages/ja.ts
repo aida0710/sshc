@@ -1424,6 +1424,8 @@ export const ja = {
   "terminal.forwardProblem.permissionDenied": "ローカルのポートを開く権限がありません。",
   "terminal.forwardProblem.remoteDenied": "SSHサーバーが待ち受けを拒否しました。接続先の転送許可とポートの使用状況を確認してください。",
   "terminal.forwardProblem.remoteTimeout": "SSHサーバーの応答待ちが時間切れになり、SSH接続を終了しました。再接続後にやり直してください。",
+  "terminal.forwardProblem.remoteProhibited": "接続先が転送を許可していません。",
+  "terminal.forwardProblem.destinationRefused": "接続先でこのポートを待ち受けているプログラムがありません。",
   "terminal.forwardProblem.agentUnreachable": "sshcエンジンからSSHエージェントに接続できません。",
   "terminal.forwardProblem.failed": "転送を開始できませんでした。",
   "terminal.settingsHeading": "Terminal",

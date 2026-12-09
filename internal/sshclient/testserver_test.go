@@ -105,6 +105,9 @@ type serverOptions struct {
 	BeforePasswordReply func()
 	// AllowDirectTCPIP は direct-tcpip チャンネルを通すか。ProxyJump の手前側で要る。
 	AllowDirectTCPIP bool
+	// ProhibitDirectTCPIP は、direct-tcpip を OpenSSH の AllowTcpForwarding no と同じ理由（administratively
+	// prohibited）で断る。
+	ProhibitDirectTCPIP bool
 	// Reached は、direct-tcpip の行き先ごとに返す接続である。
 	Reached map[string]func() net.Conn
 	// OnShell は、シェルが開いたあとにサーバー側が行うことである。
@@ -354,6 +357,10 @@ func (s *testServer) forward(newChannel ssh.NewChannel) {
 	s.dialed = append(s.dialed, address)
 	open := s.options.Reached[address]
 	s.mutex.Unlock()
+	if s.options.ProhibitDirectTCPIP {
+		_ = newChannel.Reject(ssh.Prohibited, "administratively prohibited")
+		return
+	}
 	if !s.options.AllowDirectTCPIP || open == nil {
 		_ = newChannel.Reject(ssh.ConnectionFailed, "no route")
 		return

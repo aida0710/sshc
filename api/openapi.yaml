@@ -1093,6 +1093,9 @@ paths:
         address in the answer is this machine's. For a local shell of the run target, which has no SSH
         connection of its own, only a local forward to localhost or 127.0.0.1 is taken; this machine carries it
         to that port of the run target's 127.0.0.1 itself, and adds it to the run target's session list.
+        With checkDestination, the run target checks the destination of a forward of an SSH session as
+        startTerminalForward does, and this machine checks that port of the run target's 127.0.0.1 for a
+        local shell.
       parameters:
       - name: alias
         in: path
@@ -1102,6 +1105,10 @@ paths:
         in: path
         required: true
         schema: { type: string, minLength: 1, maxLength: 64 }
+      - name: checkDestination
+        in: query
+        required: false
+        schema: { type: boolean, default: false }
       requestBody:
         required: true
         content:
@@ -2292,6 +2299,15 @@ paths:
           in: path
           required: true
           schema: { type: string, minLength: 1, maxLength: 64 }
+        # true なら、local の転送を開いたあと、接続先から転送先へ1度つないでみる。つなげなければ転送を閉じ、409 の
+        # terminal_forward_unreachable で断る。reason は remote_prohibited（接続先が転送を許可していない）、
+        # destination_refused（転送先を誰も待ち受けていない）、failed のどれか。localhost のリンクを転送して開くときに
+        # 使う。本文の項目にしないのは、この項目を知らない前のバージョンのエンジンが、本文の知らない項目を断るため
+        # である（問いの項目なら、確かめずに開く）。
+        - name: checkDestination
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
       requestBody:
         required: true
         content:
@@ -5994,6 +6010,9 @@ components:
         # フォルダでもある。ほかの名前では workingDirectory を名前と同じ縮め方にしたもので、行のカードが出す。
         # ホームは、ローカルのシェルなら sshc エンジンのユーザーのもの、SSH なら接続先の前面を読んで知ったもの。
         directory: { type: string }
+        # セッションのユーザーのホームフォルダ（directory を縮めたホーム）。画面が自分で読んだフォルダ（コマンドの
+        # カードの作業フォルダ）を、同じく ~ で始めて出すのに使う。分からなければ省く。
+        homeDirectory: { type: string }
     TerminalNotification:
       type: object
       additionalProperties: false
@@ -6114,6 +6133,8 @@ components:
         workspaceId: { type: string }
         # The name the user gave the session, when it had one.
         pinnedTitle: { type: string }
+        # 画面に出す作業フォルダ。セッションの名前と同じく、ホームの下は ~ で始める（SSH は記録に残した接続先の
+        # ホーム、ローカルのシェルは sshc エンジンのユーザーのホーム）。開き直す場所は記録に残し、ここには出さない。
         workingDirectory: { type: string }
         # 前のシェルの前面で走っていて、開き直すときに同じ会話で起動し直せるプログラムの名前（Claude Code）。
         # 会話の番号が分かり、作業フォルダで始まるセッションで、ターミナルの設定の restartPrograms がオフでない

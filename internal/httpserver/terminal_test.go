@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -182,17 +183,26 @@ type forwardingReadinessPTY struct {
 	next     int
 	// bindFailure は、StartForward が待ち受けを開けなかったことにする理由である。
 	bindFailure error
+	// unreachable は、確かめて開く転送で、転送先へつなげなかったことにする理由の語である。空ならつながる。
+	unreachable string
+	// checked は、StartForward が転送先を確かめるよう求められたかである。
+	checked []bool
 }
 
 func (p *forwardingReadinessPTY) Forwards() []terminal.Forward { return p.forwards }
-func (p *forwardingReadinessPTY) StartForward(kind, listenPort, destination string) (terminal.Forward, error) {
+func (p *forwardingReadinessPTY) StartForward(_ context.Context, request terminal.ForwardRequest) (terminal.Forward, error) {
+	p.checked = append(p.checked, request.CheckDestination)
 	if p.bindFailure != nil {
-		return terminal.Forward{Kind: kind, Problem: terminal.ForwardProblemAddressInUse, Temporary: true}, p.bindFailure
+		return terminal.Forward{Kind: request.Kind, Problem: terminal.ForwardProblemAddressInUse, Temporary: true}, p.bindFailure
+	}
+	if request.CheckDestination && p.unreachable != "" {
+		refusal := errors.New("ssh: rejected: administratively prohibited (open failed)")
+		return terminal.Forward{Kind: request.Kind, Problem: p.unreachable, Temporary: true}, fmt.Errorf("%w: %w", terminal.ErrForwardUnreachable, refusal)
 	}
 	p.next++
 	forward := terminal.Forward{
-		ID: fmt.Sprintf("pf-%d", p.next), Kind: kind, Listen: "127.0.0.1:" + listenPort,
-		To: destination, Temporary: true,
+		ID: fmt.Sprintf("pf-%d", p.next), Kind: request.Kind, Listen: "127.0.0.1:" + request.ListenPort,
+		To: request.Destination, Temporary: true,
 	}
 	p.forwards = append(p.forwards, forward)
 	return forward, nil
@@ -250,6 +260,8 @@ type terminalFixture struct {
 	asking        []*askingReadinessPTY
 	// forwardBindFailure は、次に作る転送できるセッションの StartForward が返す失敗である。
 	forwardBindFailure error
+	// forwardUnreachable は、次に作る転送できるセッションで、確かめて開く転送の転送先へつなげなかった理由の語である。
+	forwardUnreachable string
 	// vault は、入出力がロックの状態を読む Vault の役である。
 	vault *lockableVault
 	// sessions は、サインインのセッションを持つ。signedIn は、この土台の要求を送るブラウザのセッションである。
@@ -263,6 +275,8 @@ type terminalFixture struct {
 	typedAnswers   recordedTypedPasswordAnswers
 	// restartPrograms は、ターミナルの設定の restartPrograms である。
 	restartPrograms atomic.Bool
+	// restore は、前のエンジンが残した開き直しの申し出である。
+	restore *terminalrestore.Service
 }
 
 func (f *terminalFixture) connect(alias string) terminal.Process {
@@ -273,7 +287,7 @@ func (f *terminalFixture) connect(alias string) terminal.Process {
 	f.ssh = append(f.ssh, process)
 	if f.forwarding {
 		ready := newReadinessPTY(process)
-		forwarder := &forwardingReadinessPTY{readinessPTY: ready, bindFailure: f.forwardBindFailure}
+		forwarder := &forwardingReadinessPTY{readinessPTY: ready, bindFailure: f.forwardBindFailure, unreachable: f.forwardUnreachable}
 		f.forwarders = append(f.forwarders, forwarder)
 		ready.finishOpen(nil)
 		return forwarder
@@ -385,6 +399,47 @@ func TestTemporaryForwardBindFailureCarriesTheReasonWordAndTheDetail(t *testing.
 	}
 }
 
+// localhost のリンクを転送して開くときは、開く前に転送先へつないでみるよう求める。つなげなければ、画面が訳す理由の語を
+// 付けて断る。求めない転送（ポート転送の画面で足すもの）は、これまでどおり確かめずに開く。
+func TestACheckedForwardThatCannotReachItsDestinationIsRefusedWithTheReason(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	fixture.forwarding = true
+	fixture.forwardUnreachable = terminal.ForwardProblemRemoteProhibited
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"pelican"}`)
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("open = %d: %s", response.StatusCode, body)
+	}
+	var opened api.OpenTerminalSessionResponse
+	if err := json.Unmarshal([]byte(body), &opened); err != nil {
+		t.Fatal(err)
+	}
+	testwait.Until(t, func() bool {
+		session, ok := fixture.registry.Lookup(opened.Session.Id)
+		return ok && session.View().State == terminal.StateConnected
+	})
+	path := "/api/v1/terminal/sessions/" + opened.Session.Id + "/forwards"
+	link := `{"kind":"local","listenPort":0,"destination":"localhost:5173"}`
+
+	response, body = fixture.do(t, http.MethodPost, path+"?checkDestination=true", link)
+	var refused problemPayload
+	if err := json.Unmarshal([]byte(body), &refused); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusConflict || refused.Code != "terminal_forward_unreachable" ||
+		refused.Reason != terminal.ForwardProblemRemoteProhibited || !strings.Contains(refused.Detail, "administratively prohibited") {
+		t.Fatalf("checked start = %d: %s", response.StatusCode, body)
+	}
+	if response, body = fixture.do(t, http.MethodPost, path, link); response.StatusCode != http.StatusCreated {
+		t.Fatalf("unchecked start = %d: %s", response.StatusCode, body)
+	}
+	if response, body = fixture.do(t, http.MethodPost, path+"?checkDestination=maybe", link); response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("start with an unreadable checkDestination = %d: %s", response.StatusCode, body)
+	}
+	if checked := fixture.forwarders[0].checked; !slices.Equal(checked, []bool{true, false}) {
+		t.Fatalf("checks asked of the session = %v, want the first only", checked)
+	}
+}
+
 func TestTemporaryForwardRouteRejectsInvalidAndLocalShellRequests(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	id, _ := fixture.openShell(t)
@@ -452,6 +507,7 @@ func newTerminalFixture(t *testing.T, limits terminal.Limits, offered ...termina
 	if err != nil {
 		t.Fatal(err)
 	}
+	fixture.restore = restore
 	engine := echo.New()
 	// Security の Middleware の代わりに、確かめ終えたサインインのセッションだけを要求に載せる。
 	engine.Use(func(next echo.HandlerFunc) echo.HandlerFunc {

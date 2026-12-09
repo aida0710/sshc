@@ -276,3 +276,19 @@ func TestAStartCommandThatTheEngineWouldNotBuildIsDroppedAndTheSessionIsStillOff
 		})
 	}
 }
+
+// 開き直しの確認はエンジンが止まったあとに出すので、SSH のセッションの接続先のホームも記録に残す。確認には、
+// 作業フォルダをホームの下で ~ から出すが、開き直す場所は記録のフォルダのままである。
+func TestTheRemoteHomeIsRecordedSoTheNextEngineShowsTheFolderUnderIt(t *testing.T) {
+	workspace := newWorkspace(t)
+	sessions := terminalrestore.FromReopenings([]terminal.Reopening{{
+		Kind: terminal.KindSSH, Alias: "pelican", Workspace: "default", WorkingDirectory: "/config/src/api", HomeDirectory: "/config",
+	}})
+	if err := newService(t, workspace).Save(sessions); err != nil {
+		t.Fatal(err)
+	}
+	offer := newService(t, workspace).Offer()
+	if len(offer) != 1 || offer[0].WorkingDirectory != "/config/src/api" || offer[0].ShownDirectory() != "~/src/api" {
+		t.Fatalf("offer = %+v", offer)
+	}
+}

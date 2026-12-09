@@ -40,7 +40,9 @@ type Session struct {
 	// タイムアウトまで goroutine とソケットを保持する。
 	cancel context.CancelFunc
 
-	// resumedTmux は、動いていた tmux のセッションに戻ったことを表す。Ready の前に書く。
+	// openedTmux は、シェルの代わりに tmux のセッションを開いたことを表す。resumedTmux は、それが動いていた
+	// セッションだったことを表す。どちらも Ready の前に書く。
+	openedTmux  atomic.Bool
 	resumedTmux atomic.Bool
 
 	mutex    sync.Mutex
@@ -98,6 +100,9 @@ func newSession(size terminal.Size, cancel context.CancelFunc) *Session {
 	return session
 }
 
+// OpenedTmuxSession は、シェルの代わりに tmux のセッションを開いたかを報告する。
+func (s *Session) OpenedTmuxSession() bool { return s.openedTmux.Load() }
+
 // ResumedTmuxSession は、動いていた tmux のセッションに戻ったかを報告する。
 func (s *Session) ResumedTmuxSession() bool { return s.resumedTmux.Load() }
 
@@ -113,35 +118,10 @@ const (
 
 // StartForward opens one loopback-only local, remote or SOCKS5 forward on the existing
 // authenticated transport.
-func (s *Session) StartForward(kind, listenPort, destination string) (terminal.Forward, error) {
-	var (
-		spec ForwardSpec
-		err  error
-	)
-	// 0 は、このマシンが空いているポートを選ぶ一時転送である（実行先の転送を、このマシンの
-	// エンジンが取り次ぐときに使う）。設定の行には書けない値なので、検査には代わりのポートを渡す。
-	chosenByEngine := listenPort == anyFreePort && kind != terminal.ForwardRemote
-	if chosenByEngine {
-		listenPort = placeholderPort
-	}
-	switch kind {
-	case terminal.ForwardLocal:
-		spec, err = ParseLocalForward(listenPort + " " + destination)
-	case terminal.ForwardRemote:
-		spec, err = ParseRemoteForward(listenPort + " " + destination)
-	case terminal.ForwardDynamic:
-		if destination != "" {
-			return terminal.Forward{}, terminal.ErrInvalidForward
-		}
-		spec, err = ParseDynamicForward(listenPort)
-	default:
-		return terminal.Forward{}, terminal.ErrInvalidForward
-	}
+func (s *Session) StartForward(ctx context.Context, request terminal.ForwardRequest) (terminal.Forward, error) {
+	spec, err := temporaryForwardSpec(request)
 	if err != nil {
-		return terminal.Forward{}, terminal.ErrInvalidForward
-	}
-	if chosenByEngine {
-		spec.ListenPort = anyFreePort
+		return terminal.Forward{}, err
 	}
 	s.mutex.Lock()
 	client, closed := s.client, s.closed
@@ -151,7 +131,47 @@ func (s *Session) StartForward(kind, listenPort, destination string) (terminal.F
 	}
 	// 一時転送の成否は呼び出し元へ同期的に返す。ターミナルの出力 pipe へも書くと、
 	// WebSocket の読者がまだ付いていない場面で StartForward 自体が止まり得る。
-	return s.forwarded.startTemporary(client, spec)
+	forward, err := s.forwarded.startTemporary(client, spec)
+	if err != nil || !request.CheckDestination {
+		return forward, err
+	}
+	return s.forwarded.checkDestination(ctx, client, forward)
+}
+
+// temporaryForwardSpec は、一時転送の求めを、設定の行と同じ規則で読む。
+func temporaryForwardSpec(request terminal.ForwardRequest) (ForwardSpec, error) {
+	var (
+		spec ForwardSpec
+		err  error
+	)
+	// 0 は、このマシンが空いているポートを選ぶ一時転送である（実行先の転送を、このマシンの
+	// エンジンが取り次ぐときと、localhost のリンクを転送して開くときに使う）。設定の行には書けない値なので、
+	// 検査には代わりのポートを渡す。
+	listenPort := request.ListenPort
+	chosenByEngine := listenPort == anyFreePort && request.Kind != terminal.ForwardRemote
+	if chosenByEngine {
+		listenPort = placeholderPort
+	}
+	switch {
+	case request.CheckDestination && request.Kind != terminal.ForwardLocal:
+		// 確かめられるのは、接続先から転送先へつなぐ転送だけである。
+		return ForwardSpec{}, terminal.ErrInvalidForward
+	case request.Kind == terminal.ForwardLocal:
+		spec, err = ParseLocalForward(listenPort + " " + request.Destination)
+	case request.Kind == terminal.ForwardRemote:
+		spec, err = ParseRemoteForward(listenPort + " " + request.Destination)
+	case request.Kind == terminal.ForwardDynamic && request.Destination == "":
+		spec, err = ParseDynamicForward(listenPort)
+	default:
+		return ForwardSpec{}, terminal.ErrInvalidForward
+	}
+	if err != nil {
+		return ForwardSpec{}, terminal.ErrInvalidForward
+	}
+	if chosenByEngine {
+		spec.ListenPort = anyFreePort
+	}
+	return spec, nil
 }
 
 func (s *Session) StopForward(id string) error { return s.forwarded.stop(id) }

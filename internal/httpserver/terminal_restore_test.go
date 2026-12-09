@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,6 +26,33 @@ func restoreOffer(t *testing.T, fixture *terminalFixture) api.TerminalRestoreOff
 		t.Fatal(err)
 	}
 	return offer
+}
+
+// 開き直しの確認は、作業フォルダを、セッションの名前と行のカードと同じく、ホームの下を ~ で始めて出す。SSH の
+// セッションは記録に残した接続先のホームで、ローカルのシェルはこのマシンのユーザーのホームで縮める。記録の
+// フォルダ（開き直す場所）は、縮めずに残す。
+func TestTheRestoreOfferShowsFoldersUnderTheHomeWithATilde(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("このマシンのホームフォルダが分からない")
+	}
+	local := filepath.ToSlash(home) + "/src/api"
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 3, Scrollback: 1 << 12},
+		terminalrestore.Session{Kind: terminal.KindSSH, Alias: "pelican", Workspace: "default", WorkingDirectory: "/config/src/api", HomeDirectory: "/config"},
+		terminalrestore.Session{Kind: terminal.KindSSH, Alias: "mirage", Workspace: "default", WorkingDirectory: "/srv/www"},
+		terminalrestore.Session{Kind: terminal.KindShell, Workspace: "default", WorkingDirectory: local},
+	)
+	offer := restoreOffer(t, fixture)
+	var shown []string
+	for _, session := range offer.Sessions {
+		shown = append(shown, *session.WorkingDirectory)
+	}
+	if want := []string{"~/src/api", "/srv/www", "~/src/api"}; !slices.Equal(shown, want) {
+		t.Fatalf("folders in the offer = %q, want %q", shown, want)
+	}
+	if kept := fixture.restore.Offer(); kept[0].WorkingDirectory != "/config/src/api" || kept[2].WorkingDirectory != local {
+		t.Fatalf("the record = %+v, want the folders to open in as they were", kept)
+	}
 }
 
 func TestRestoreOpensTheOfferedSessionsAndLetsGoOfWhatChanged(t *testing.T) {

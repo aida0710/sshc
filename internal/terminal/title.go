@@ -28,6 +28,9 @@ type Presentation struct {
 	// Directory は、画面に出す作業フォルダである（presentedDirectory）。TitleSource が TitleProgram のときは、名前の
 	// 後ろに淡く出すフォルダでもある。ホームの下は ~ で始める。分からなければ ""。
 	Directory string
+	// HomeDirectory は、セッションのユーザーのホームフォルダ（homeDirectory）である。画面が自分で読んだフォルダ
+	// （コマンドのカードの作業フォルダ）を、Directory と同じく ~ で始めて出すのに使う。分からなければ ""。
+	HomeDirectory string
 }
 
 // Rename は一覧に出す名前を変える。

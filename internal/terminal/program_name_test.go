@@ -79,6 +79,15 @@ func TestFoldersUnderTheHomeFolderStartWithATilde(t *testing.T) {
 		{"/srv/logs", "/home/aida", "/srv/logs"},
 		{"/srv/logs", "", "/srv/logs"},
 		{"/srv/logs", "/", "/srv/logs"},
+		// Windows のパスは、OSC 7 から読んだ形（C:/Users、/C:/Users）でも、OS の書き方（C:\Users）でも、大文字と
+		// 小文字を区別せずに比べる。区切りは / にそろえて出す。
+		{"C:/Users/r100/src/api", "C:/Users/r100", "~/src/api"},
+		{"/C:/Users/r100/src/api", "C:/Users/r100", "~/src/api"},
+		{`C:\Users\r100\src\api`, "C:/Users/r100", "~/src/api"},
+		{"c:/users/R100/src", `C:\Users\r100`, "~/src"},
+		{"C:/Users/r100", "C:/Users/r100", "~"},
+		{"C:/Users/r1000/src", "C:/Users/r100", "C:/Users/r1000/src"},
+		{"D:/Users/r100/src", "C:/Users/r100", "D:/Users/r100/src"},
 	} {
 		if got := HomeRelativeDirectory(example.directory, example.home); got != example.want {
 			t.Errorf("HomeRelativeDirectory(%q, %q) = %q, want %q", example.directory, example.home, got, example.want)

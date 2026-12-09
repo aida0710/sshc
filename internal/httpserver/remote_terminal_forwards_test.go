@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
+	"golang.org/x/crypto/ssh"
 
 	"os"
 	"path/filepath"
@@ -107,11 +108,15 @@ func (p *echoForwardProcess) Forwards() []terminal.Forward {
 	return append([]terminal.Forward(nil), p.forwards...)
 }
 
-func (p *echoForwardProcess) StartForward(kind, listenPort, destination string) (terminal.Forward, error) {
+func (p *echoForwardProcess) StartForward(_ context.Context, request terminal.ForwardRequest) (terminal.Forward, error) {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
-	p.asked = append(p.asked, kind+" "+listenPort+" "+destination)
-	listener, err := net.Listen("tcp", "127.0.0.1:"+listenPort)
+	asked := request.Kind + " " + request.ListenPort + " " + request.Destination
+	if request.CheckDestination {
+		asked += " checked"
+	}
+	p.asked = append(p.asked, asked)
+	listener, err := net.Listen("tcp", "127.0.0.1:"+request.ListenPort)
 	if err != nil {
 		return terminal.Forward{}, err
 	}
@@ -128,7 +133,7 @@ func (p *echoForwardProcess) StartForward(kind, listenPort, destination string) 
 			}()
 		}
 	}()
-	forward := terminal.Forward{ID: "pf-1", Kind: kind, Listen: listener.Addr().String(), To: destination, Temporary: true}
+	forward := terminal.Forward{ID: "pf-1", Kind: request.Kind, Listen: listener.Addr().String(), To: request.Destination, Temporary: true}
 	p.listeners[forward.ID] = listener
 	p.forwards = append(p.forwards, forward)
 	return forward, nil
@@ -168,7 +173,12 @@ type relayWithLoopback struct {
 
 func (r *relayWithLoopback) DialRunTargetLoopback(ctx context.Context, _ string, port int) (net.Conn, error) {
 	var dialer net.Dialer
-	return dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	connection, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		// 実行先の 127.0.0.1 へは SSH の接続でつなぐ。つなげないポートは、sshd が connect failed で断る。
+		return nil, &ssh.OpenChannelError{Reason: ssh.ConnectionFailed, Message: err.Error()}
+	}
+	return connection, nil
 }
 
 // runTargetForward は、実行先のセッション1つと、それを取り次ぐこのマシンのエンジンである。
@@ -343,6 +353,20 @@ func TestARunTargetForwardAskedForPortZeroListensOnAFreePortHereAndReportsIt(t *
 	}
 }
 
+// localhost のリンクを転送して開くときの、転送先を確かめる求めは、転送を開く実行先のエンジンへ渡す。
+func TestARunTargetForwardAskedToCheckItsDestinationAsksTheRunTargetToCheck(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer("localhost:5173")}
+	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
+		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
+	if started.Code != http.StatusCreated {
+		t.Fatalf("start = %d: %s", started.Code, started.Body.String())
+	}
+	if got := fixture.process.asked; len(got) != 1 || got[0] != "local 0 localhost:5173 checked" {
+		t.Fatalf("the run target was asked %q, want a checked forward", got)
+	}
+}
+
 func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 	fixture := runTargetForwardFixture(t)
 	local, credentials, sessionID, process := fixture.local, fixture.credentials, fixture.sessionID, fixture.process
@@ -404,7 +428,7 @@ func TestARunTargetForwardThatNoLongerListensClosesThisMachinesListener(t *testi
 			if err := fixture.process.StopForward("pf-1"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := fixture.process.StartForward("local", "0", "10.0.0.5:5432"); err != nil {
+			if _, err := fixture.process.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardLocal, ListenPort: "0", Destination: "10.0.0.5:5432"}); err != nil {
 				t.Fatal(err)
 			}
 		}},

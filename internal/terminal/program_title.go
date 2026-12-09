@@ -86,8 +86,9 @@ func isPromptTitle(title string) bool {
 	return promptTitleShape.MatchString(title)
 }
 
-// shownTitleLocked は、一覧とペインに出す名前を返す。known は、前面のプログラム program が分かったかである。
-func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownTitle {
+// shownTitleLocked は、一覧とペインに出す名前を返す。known は、前面のプログラム program が分かったかである。home は、
+// セッションのユーザーのホームフォルダ（homeDirectory）で、分からなければ ""。
+func (s *Session) shownTitleLocked(program ForegroundProgram, known bool, home string) shownTitle {
 	plain := shownTitle{text: s.title, source: s.titleSource}
 	if !known {
 		return plain
@@ -98,8 +99,8 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownT
 		name = program.Name
 	}
 	plain.program = name
-	// tmux を開く接続では、シェルの代わりに tmux のクライアントが前面にいる。「tmux ~」より接続名のほうが分かる。
-	if s.titlePinned || name == "" || s.tmuxSession != "" {
+	// tmux を開いた接続では、シェルの代わりに tmux のクライアントが前面にいる。「tmux ~」より接続名のほうが分かる。
+	if s.titlePinned || name == "" || openedTmuxSession(s.process) {
 		return plain
 	}
 	if title := s.shell.title; title != "" {
@@ -125,17 +126,15 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownT
 	}
 	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、シェルがプロンプトで送った名前より
 	// 作った名前を先に出す、のどれか。
-	return s.generatedTitleLocked(name, program.Directory)
+	return s.generatedTitleLocked(name, program.Directory, home)
 }
 
 // generatedTitleLocked は、「プログラム ~/フォルダ」の名前を作る。前面のプログラムのフォルダが分からなければ、
-// シェルが最後に報告したフォルダを使う。どちらも無ければ、プログラムの名前だけにする。
-func (s *Session) generatedTitleLocked(name, directory string) shownTitle {
+// シェルが最後に報告したフォルダを、ホームフォルダ home の下なら ~ で始めて使う。どちらも無ければ、プログラムの
+// 名前だけにする。
+func (s *Session) generatedTitleLocked(name, directory, home string) shownTitle {
 	if directory == "" {
-		directory = s.workingDirectory
-		if s.kind == KindShell {
-			directory = HomeRelativeDirectory(directory, localHomeDirectory())
-		}
+		directory = HomeRelativeDirectory(s.workingDirectory, home)
 	}
 	// 接続先から読んだフォルダは、制御文字や向きを変える文字で、別の名前に見せかけられる。
 	if !isDirectoryText(directory) {

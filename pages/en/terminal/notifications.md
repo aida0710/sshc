@@ -46,7 +46,7 @@ When the shell sends no title, or sends one at the prompt, sshc names the pane a
 - A command that ends within a second (such as `ls`) is never named, so the pane title does not flicker.
 - The program in front can be read in local shells of an sshc engine on Linux or macOS and on Linux hosts. On a host, sshc reads `/proc` over SFTP on the same connection, so the name takes a few seconds to change. Where it cannot be read, the pane shows the shell's title or the connection alias as before.
 - On macOS the working folder cannot be read, so the folder the shell reports with OSC 7 is used.
-- Connections that open tmux keep their pane title.
+- A connection that opened tmux with **Open in tmux** keeps the connection alias as its pane title, because tmux is what is in front. If the server has no tmux and a shell opened instead, the pane is named like any other.
 - Choose how sessions are named under **Settings → Sessions → Session name**.
 
 | **Session name** | When the shell sends a title at the prompt |

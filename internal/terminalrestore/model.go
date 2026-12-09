@@ -39,8 +39,11 @@ type Session struct {
 	PinnedTitle  string        `json:"pinnedTitle,omitempty"`
 	// WorkingDirectory is absolute, or under the remote home (`~/src`) for SSH.
 	WorkingDirectory string `json:"workingDirectory,omitempty"`
-	// TmuxSession is the tmux session it opens, if its connection uses tmux, so
-	// the next engine returns to the same one.
+	// HomeDirectory は、SSH のセッションの接続先のホームフォルダである。開き直しの確認で作業フォルダを ~ で始めて
+	// 出すのに使う（ShownDirectory）。接続先の前面を読む前に記録したときは無い。ローカルのシェルには書かない。
+	HomeDirectory string `json:"homeDirectory,omitempty"`
+	// TmuxSession は、接続が tmux で開くときに使う、tmux のセッションの名前である。次のエンジンが同じ tmux の
+	// セッションへ戻るために残す。SSH のセッションにはどれも入る。
 	TmuxSession string `json:"tmuxSession,omitempty"`
 	// ResumeProgram is the OSC 7501 name of a program that ran in it and can be
 	// started again in the new shell.
@@ -69,6 +72,17 @@ func (s Session) withUsableLaunch() Session {
 	return s
 }
 
+// ShownDirectory は、開き直しの確認に出す作業フォルダである。セッションの名前と行のカードと同じく、ホームの下を ~ で
+// 始める（terminal.HomeRelativeDirectory）。SSH のセッションは記録に残した接続先のホームで、ローカルのシェルは
+// このマシンのユーザーのホームで縮める。開き直す場所は WorkingDirectory のままである。
+func (s Session) ShownDirectory() string {
+	home := s.HomeDirectory
+	if s.Kind == terminal.KindShell {
+		home = terminal.LocalHomeDirectory()
+	}
+	return terminal.HomeRelativeDirectory(s.WorkingDirectory, home)
+}
+
 // RestartsProgram は、開き直すときにユーザーが選べば、ResumeProgram を同じ会話で起動し直せるかを返す。会話の番号が
 // 分かり、走っていたフォルダで始まるものだけである。
 func (s Session) RestartsProgram() bool {
@@ -87,8 +101,8 @@ func FromReopenings(reopenings []terminal.Reopening) []Session {
 		sessions = append(sessions, Session{
 			Kind: reopening.Kind, Alias: reopening.Alias, ShellProfile: reopening.ShellProfile,
 			Workspace: reopening.Workspace, PinnedTitle: reopening.PinnedTitle,
-			WorkingDirectory: reopening.WorkingDirectory,
-			TmuxSession:      reopening.TmuxSession, ResumeProgram: reopening.ResumeProgram,
+			WorkingDirectory: reopening.WorkingDirectory, HomeDirectory: reopening.HomeDirectory,
+			TmuxSession: reopening.TmuxSession, ResumeProgram: reopening.ResumeProgram,
 			ResumeConversation: reopening.ResumeLaunch.Conversation,
 			ResumeFlags:        strings.Join(reopening.ResumeLaunch.Flags, " "),
 		})
@@ -97,7 +111,7 @@ func FromReopenings(reopenings []terminal.Reopening) []Session {
 }
 
 func (s Session) valid() bool {
-	for _, text := range []string{s.ShellProfile, s.Workspace, s.PinnedTitle, s.WorkingDirectory, s.TmuxSession, s.ResumeProgram, s.ResumeConversation, s.ResumeFlags} {
+	for _, text := range []string{s.ShellProfile, s.Workspace, s.PinnedTitle, s.WorkingDirectory, s.HomeDirectory, s.TmuxSession, s.ResumeProgram, s.ResumeConversation, s.ResumeFlags} {
 		if len(text) > maxTextBytes {
 			return false
 		}

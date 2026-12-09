@@ -173,6 +173,9 @@ func describeSession(view terminal.View) api.TerminalSession {
 	if directory := view.Presentation.Directory; directory != "" {
 		described.Presentation.Directory = &directory
 	}
+	if home := view.Presentation.HomeDirectory; home != "" {
+		described.Presentation.HomeDirectory = &home
+	}
 	if view.ShellProfile != "" {
 		described.ShellProfileId = &view.ShellProfile
 	}
@@ -282,17 +285,33 @@ func (h TerminalHandlers) StartForward(c *echo.Context) error {
 	if request.Destination != nil {
 		destination = *request.Destination
 	}
+	checkDestination, ok := checkDestinationParam(c)
 	// 0 は、エンジンが空いているポートを選ぶ（local・dynamic だけ）。
-	if request.ListenPort < 0 || request.ListenPort > 65535 || (request.ListenPort == 0 && request.Kind == "remote") || len(destination) > 512 ||
+	if !ok || request.ListenPort < 0 || request.ListenPort > 65535 || (request.ListenPort == 0 && request.Kind == "remote") || len(destination) > 512 ||
 		(request.Kind != "dynamic" && destination == "") ||
 		(request.Kind == "dynamic" && destination != "") {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	forward, err := h.Registry.StartForward(id, string(request.Kind), strconv.Itoa(request.ListenPort), destination)
+	forward, err := h.Registry.StartForward(c.Request().Context(), id, terminal.ForwardRequest{
+		Kind: string(request.Kind), ListenPort: strconv.Itoa(request.ListenPort), Destination: destination,
+		CheckDestination: checkDestination,
+	})
 	if err != nil {
 		return terminalForwardProblem(c, err, forward.Problem)
 	}
 	return c.JSON(http.StatusCreated, h.list())
+}
+
+// checkDestinationParam は、転送を開く要求の checkDestination（開く前に転送先へつないでみるか）を読む。無ければ
+// false。読めない値なら ok が false。本文の項目にしないのは、この項目を知らない実行先のエンジン（互換の番号が
+// 同じ前のバージョン）が、本文の知らない項目を断るためである。問いの項目なら、確かめずに開くだけで済む。
+func checkDestinationParam(c *echo.Context) (checkDestination bool, ok bool) {
+	raw := c.QueryParam("checkDestination")
+	if raw == "" {
+		return false, true
+	}
+	parsed, err := strconv.ParseBool(raw)
+	return parsed, err == nil
 }
 
 // StopForward closes one listener without ending the owning terminal session.
@@ -308,10 +327,10 @@ func (h TerminalHandlers) StopForward(c *echo.Context) error {
 	return c.JSON(http.StatusOK, h.list())
 }
 
-// terminalForwardProblem は、転送の操作の失敗を problem にする。bindReason は、待ち受けを
-// 開けなかった理由の語（terminal.ForwardProblem*）で、画面が訳す。Go のエラーの文は
-// 補足として detail に入れる。
-func terminalForwardProblem(c *echo.Context, err error, bindReason string) error {
+// terminalForwardProblem は、転送の操作の失敗を problem にする。reason は、待ち受けを開けなかった理由か、
+// 転送先へつなげなかった理由の語（terminal.ForwardProblem*）で、画面が訳す。Go のエラーの文は補足として
+// detail に入れる。
+func terminalForwardProblem(c *echo.Context, err error, reason string) error {
 	switch {
 	case errors.Is(err, terminal.ErrNotFound):
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
@@ -321,12 +340,16 @@ func terminalForwardProblem(c *echo.Context, err error, bindReason string) error
 		return problem(c, http.StatusUnprocessableEntity, "invalid_terminal_forward")
 	case errors.Is(err, terminal.ErrNotConnected), errors.Is(err, terminal.ErrForwardUnavailable):
 		return problem(c, http.StatusConflict, "terminal_forward_unavailable")
+	case errors.Is(err, terminal.ErrForwardUnreachable):
+		return problemWith(c, http.StatusConflict, problemPayload{
+			Code: "terminal_forward_unreachable", Reason: reason, Detail: boundedProblemDetail(err.Error()),
+		})
 	default:
-		if bindReason == "" && errors.Is(err, context.DeadlineExceeded) {
-			bindReason = terminal.ForwardProblemRemoteTimeout
+		if reason == "" && errors.Is(err, context.DeadlineExceeded) {
+			reason = terminal.ForwardProblemRemoteTimeout
 		}
 		return problemWith(c, http.StatusConflict, problemPayload{
-			Code: "terminal_forward_bind_failed", Reason: bindReason, Detail: boundedProblemDetail(err.Error()),
+			Code: "terminal_forward_bind_failed", Reason: reason, Detail: boundedProblemDetail(err.Error()),
 		})
 	}
 }

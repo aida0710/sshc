@@ -332,7 +332,6 @@ internal/terminal/pty_windows_test.go	readUntil	params	4
 internal/terminal/reconnect_network_change_test.go	connect	params	4
 internal/terminal/reconnect_network_change_test.go	loseToNetworkChange	params	4
 internal/terminal/reconnect_network_test.go	failAttempt	params	4
-internal/terminal/registry.go	Registry.StartForward	params	4
 internal/terminal/screen_snapshot_fixture_test.go	snapshotFixture	params	6
 internal/terminal/session.go	Session.pump	depth	4
 internal/terminal/startup_steps.go	Session.runStartupSteps	depth	4

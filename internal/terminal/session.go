@@ -68,8 +68,12 @@ type Session struct {
 	connectedCallback func()
 	connectedOnce     sync.Once
 
-	// tmuxSession は、このセッションの接続が開く tmux のセッションの名前である。接続が tmux を使うときだけ入る。
-	// 変わることは無い。tmux_session.go。
+	// remoteHome は、SSH のセッションの接続先のホームフォルダのうち、最後に Process から知ったものである。
+	// home_directory.go。
+	remoteHome string
+
+	// tmuxSession は、このセッションの接続が tmux で開くときに使う、tmux のセッションの名前である。SSH のセッション
+	// にはどれも入り、接続が tmux を使うかは表さない（openedTmuxSession）。変わることは無い。tmux_session.go。
 	tmuxSession string
 	// resumeProgram は、このセッションが失ったシェルで走っていたプログラム（OSC 7501 の名前）である。ユーザーが
 	// 新しいシェルで何かを実行するまで持つ。resume_program.go。
@@ -242,14 +246,14 @@ func (s *Session) View() View {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.resolveTitleGroupLocked(program, known)
-	title := s.shownTitleLocked(program, known)
+	title := s.shownTitleLocked(program, known, home)
 	view := View{
 		ID: s.id, Kind: s.kind, Alias: s.alias, Title: title.text, Workspace: s.workspace,
 		Started: s.started, State: s.state, Problem: s.problem,
 		ShellProfile: s.shellProfile, WorkingDirectory: directory,
 		Presentation: Presentation{
 			DisplayTitle: title.text, TitleSource: title.source, TitlePinned: s.titlePinned,
-			Program: title.program, Directory: presentedDirectory(title, directory, home),
+			Program: title.program, Directory: presentedDirectory(title, directory, home), HomeDirectory: home,
 		},
 		NotificationVersion: s.notificationVersion,
 	}

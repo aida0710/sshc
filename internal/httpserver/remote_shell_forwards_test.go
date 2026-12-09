@@ -108,6 +108,14 @@ func (fixture runTargetShell) startForward(t *testing.T, destination string) (in
 	return started.Code, started.Body.Bytes()
 }
 
+func (fixture runTargetShell) startCheckedForward(t *testing.T, destination string) (int, []byte) {
+	t.Helper()
+	request := api.StartTerminalForwardRequest{Kind: "local", ListenPort: 0, Destination: stringPointer(destination)}
+	started := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
+		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards?checkDestination=true", mustMarshal(t, request), "")
+	return started.Code, started.Body.Bytes()
+}
+
 func shellForwards(t *testing.T, body []byte) []api.TerminalForward {
 	t.Helper()
 	var listed api.TerminalSessionList
@@ -161,6 +169,33 @@ func TestALocalhostForwardOfARunTargetShellListensHereAndReachesTheRunTargetsLoo
 		if call.Method == http.MethodPost || call.Method == http.MethodDelete {
 			t.Fatalf("the run target was asked %s %s, but its shell has no forwards of its own", call.Method, call.Path)
 		}
+	}
+}
+
+// 実行先のローカルシェルの localhost のリンクも、確かめて開くよう求められたら、実行先の 127.0.0.1 のそのポートへ
+// 1度つないでみる。誰も待ち受けていなければ、待ち受けを開かずに理由を付けて断る。
+func TestACheckedForwardOfARunTargetShellToAPortNobodyListensOnIsRefused(t *testing.T) {
+	fixture := runTargetShellFixture(t)
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedPort := closed.Addr().(*net.TCPAddr).Port
+	_ = closed.Close()
+
+	status, body := fixture.startCheckedForward(t, "localhost:"+strconv.Itoa(closedPort))
+	var refused problemPayload
+	if err := json.Unmarshal(body, &refused); err != nil {
+		t.Fatalf("checked start = %d: %s: %v", status, body, err)
+	}
+	if status != http.StatusConflict || refused.Code != "terminal_forward_unreachable" || refused.Reason != terminal.ForwardProblemDestinationRefused {
+		t.Fatalf("checked start = %d: %s", status, body)
+	}
+
+	// 断った転送は一覧に残さないので、次に開いた転送だけが並ぶ。
+	status, body = fixture.startCheckedForward(t, "localhost:"+strconv.Itoa(fixture.devPort))
+	if forwards := shellForwards(t, body); status != http.StatusCreated || len(forwards) != 1 || forwards[0].To != "localhost:"+strconv.Itoa(fixture.devPort) {
+		t.Fatalf("checked start to the listening port = %d: %s", status, body)
 	}
 }
 

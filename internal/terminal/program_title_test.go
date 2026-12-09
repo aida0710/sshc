@@ -177,6 +177,26 @@ func TestFolderTheShellReportedIsUsedWhenTheProgramsIsUnknown(t *testing.T) {
 	}
 }
 
+// remoteForegroundStub は、前面のプログラムと、接続先のホームを知っている SSH の Process である。
+type remoteForegroundStub struct {
+	*foregroundStub
+	home string
+}
+
+func (p remoteForegroundStub) HomeDirectory() string { return p.home }
+
+// 前面のプログラムのフォルダを読めなかったときは、シェルが OSC 7 で知らせたフォルダ（絶対パス）を使う。SSH でも、
+// ローカルのシェルと同じく、ホームの下を ~ で始める。
+func TestFolderTheShellReportedOverSSHIsShownUnderTheRemoteHome(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.atPrompt("")
+	shell.session = newConnectionForTitle(remoteForegroundStub{foregroundStub: shell.process, home: "/home/dev"})
+	shell.session.acceptWorkingDirectory(1, "/home/dev/logs")
+	if got := shell.title(); got != "bash ~/logs" {
+		t.Fatalf("title with the folder the shell reported over SSH = %q", got)
+	}
+}
+
 func TestUnknownForegroundKeepsTheTitleAsItWas(t *testing.T) {
 	shell := newShellForTitle()
 	shell.process.known = false
@@ -186,12 +206,44 @@ func TestUnknownForegroundKeepsTheTitleAsItWas(t *testing.T) {
 	}
 }
 
+// tmuxStub は、シェルの代わりに tmux のセッションを開いた接続の Process である。
+type tmuxStub struct{ *foregroundStub }
+
+func (tmuxStub) OpenedTmuxSession() bool { return true }
+
+// newConnectionForTitle は、接続名 r100 の SSH のセッションである。どの SSH のセッションも、［tmuxで開く］に
+// 備えて tmux のセッションの名前を取ってある。
+func newConnectionForTitle(process Process) *Session {
+	session := &Session{
+		id: "s1", kind: KindSSH, alias: "r100", title: "r100", fallbackTitle: "r100", titleSource: TitleConnection,
+		generation: 1, state: StateConnected, buffer: NewRing(32), process: process, tmuxSession: "sshc-r100",
+	}
+	session.recomputeTitleLocked()
+	return session
+}
+
 func TestTmuxConnectionKeepsItsTitle(t *testing.T) {
 	shell := newShellForTitle()
-	shell.session.tmuxSession = "sshc-r100"
-	shell.session.acceptTitle(1, "r100")
+	shell.session = newConnectionForTitle(tmuxStub{shell.process})
+	shell.process.runs(4242, "tmux")
+	shell.wait(runningCommandTitleDelay)
 	if got := shell.title(); got != "r100" {
-		t.Fatalf("title of a tmux connection = %q", got)
+		t.Fatalf("title of a tmux connection = %q, want the connection name", got)
+	}
+}
+
+// ［tmuxで開く］を選んでいない接続や、接続先に tmux が無くてシェルで開いた接続は、tmux の名前を取ってあっても、
+// ほかのセッションと同じく前面のプログラムとフォルダから名前を作る。
+func TestConnectionThatOpenedAShellIsNamedAfterItsProgram(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session = newConnectionForTitle(shell.process)
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title of a connection with a shell = %q, want the program and its folder", got)
+	}
+	shell.process.runs(4242, "vim")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.title(); got != "vim ~/src" {
+		t.Fatalf("title with vim in front = %q", got)
 	}
 }
 
@@ -301,6 +353,37 @@ func TestFolderOfANamedLocalShellIsShownUnderItsHomeAsTilde(t *testing.T) {
 func TestFolderOfAnSSHSessionIsShownUnderTheRemoteHomeAsTilde(t *testing.T) {
 	if got := sshSessionIn("/home/dev/src", "/home/dev").View().Presentation.Directory; got != "~/src" {
 		t.Fatalf("folder = %q, want it under the remote home as ~", got)
+	}
+}
+
+// 開き直しの確認は、エンジンが止まったあとで出す。そのとき SSH の接続先には聞けないので、ホームフォルダも記録に
+// 残す。開き直す場所は、縮めずに残す。
+func TestReopeningOfAnSSHSessionKeepsItsFolderAndTheRemoteHome(t *testing.T) {
+	reopening := sshSessionIn("/home/dev/src/api", "/home/dev").Reopening()
+	if reopening.WorkingDirectory != "/home/dev/src/api" || reopening.HomeDirectory != "/home/dev" {
+		t.Fatalf("reopening = %+v, want the folder as it is and the remote home", reopening)
+	}
+}
+
+// 再接続を待つあいだ（Process が無い）と、つながり直したばかりで接続先の前面をまだ読んでいないあいだも、前に知った
+// ホームを残す。エンジンがそのとき止まっても、開き直しの確認が ~ で出せるようにする。
+func TestReopeningOfAnSSHSessionWaitingToReconnectKeepsTheHomeItKnew(t *testing.T) {
+	session := sshSessionIn("/home/dev/src/api", "/home/dev")
+	if home := session.Reopening().HomeDirectory; home != "/home/dev" {
+		t.Fatalf("home while connected = %q", home)
+	}
+	session.mutex.Lock()
+	session.showReconnectingLocked(ReconnectView{Attempt: 1, Limit: MaxReconnects})
+	session.mutex.Unlock()
+	if home := session.Reopening().HomeDirectory; home != "/home/dev" {
+		t.Fatalf("home while waiting to reconnect = %q, want the one known before", home)
+	}
+}
+
+// 画面は、シェルから自分で読んだフォルダ（コマンドのカードの作業フォルダ）も、同じホームで ~ から出す。
+func TestPresentationCarriesTheHomeItsFolderIsShortenedWith(t *testing.T) {
+	if got := sshSessionIn("/home/dev/src", "/home/dev").View().Presentation; got.HomeDirectory != "/home/dev" || got.Directory != "~/src" {
+		t.Fatalf("presentation = %+v, want the remote home with the folder under it", got)
 	}
 }
 

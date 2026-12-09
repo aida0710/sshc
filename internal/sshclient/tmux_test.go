@@ -66,6 +66,9 @@ func TestAConnectionThatOpensInTmuxStartsANewTmuxSession(t *testing.T) {
 	if process.(terminal.TmuxResuming).ResumedTmuxSession() {
 		t.Error("a new tmux session was reported as resumed")
 	}
+	if !process.(terminal.TmuxOpening).OpenedTmuxSession() {
+		t.Error("the connection did not report that it opened tmux")
+	}
 }
 
 func TestAConnectionReturnsToTheTmuxSessionStillRunning(t *testing.T) {
@@ -89,6 +92,9 @@ func TestAServerWithoutTmuxOpensAShellAndSaysSo(t *testing.T) {
 	if !strings.Contains(seen, "tmuxが見つからない") {
 		t.Errorf("the terminal does not say tmux is missing: %q", seen)
 	}
+	if process.(terminal.TmuxOpening).OpenedTmuxSession() {
+		t.Error("a connection that opened a shell reported that it opened tmux")
+	}
 }
 
 // Host ブロックの RemoteCommand はユーザーが決めた起動のしかたなので、それに従う。
@@ -104,6 +110,9 @@ func TestARemoteCommandInTheHostBlockIsNotReplacedByTmux(t *testing.T) {
 	if command := server.Command(); command != "htop" {
 		t.Errorf("started %q", command)
 	}
+	if process.(terminal.TmuxOpening).OpenedTmuxSession() {
+		t.Error("a connection that ran its RemoteCommand reported that it opened tmux")
+	}
 }
 
 func TestAConnectionWithoutTheSettingDoesNotLookForTmux(t *testing.T) {
@@ -114,5 +123,8 @@ func TestAConnectionWithoutTheSettingDoesNotLookForTmux(t *testing.T) {
 	readUntil(t, process, "in-a-shell")
 	if commands := server.Commands(); len(commands) != 0 {
 		t.Errorf("ran %q on the server", commands)
+	}
+	if process.(terminal.TmuxOpening).OpenedTmuxSession() {
+		t.Error("a connection without the setting reported that it opened tmux")
 	}
 }

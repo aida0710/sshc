@@ -4,7 +4,8 @@
 # 埋め込まない。sshd は接続ごとのプロセスの子としてチャンネルのコマンドを起動するので、自分の親が同じで、
 # PTY を持つ兄弟が、その接続の対話のシェルである。プロセスの名前（sshd-session、sshd:）では見分けない。
 #
-# 出力は NUL で区切った語の並びで、環境変数の値に改行があっても崩れない。
+# 出力は NUL で区切った語の並びで、環境変数の値に改行があっても崩れない。道具は POSIX で決まっている形だけを
+# 使い、GNU・BusyBox・BSD のどれでも動くようにする（接続先は Alpine のこともある）。
 #   sshc-foreground-probe
 #   no-proc                               /proc を読めない（Linux でない）
 #   shells <兄弟の数>                      1 でなければ、ここで終わる
@@ -44,7 +45,11 @@ for directory in /proc/[0-9]*; do
 	read_stat "$directory/stat" 2>/dev/null || continue
 	[ "$pgrp" = "$group" ] || continue
 	printf 'process\0%s\0%s\0' "${directory#/proc/}" "$start"
-	# -z は、NUL で区切った項目を1つの行として読み書きする（GNU と BusyBox の grep）。
-	grep -z -E '^(CLAUDE_CONFIG_DIR|HOME|XDG_CACHE_HOME)=' < "$directory/environ" 2>/dev/null
+	# environ は NUL で区切った項目の並びで、grep は行ごとに読む。値の中の改行を \001 に、区切りの NUL を改行に
+	# 替えてから選び、選んだものを元に戻す。値の中の改行の後ろが行の始まりに見えて、別の変数と取り違えないため
+	# である。grep の -z は使わない（Alpine の BusyBox の grep には無い）。値に \001 があると改行に変わるが、
+	# 項目の区切りは変わらない。
+	tr '\012\000' '\001\012' 2>/dev/null < "$directory/environ" |
+		grep -E '^(CLAUDE_CONFIG_DIR|HOME|XDG_CACHE_HOME)=' | tr '\012\001' '\000\012'
 done
 printf 'end\0'

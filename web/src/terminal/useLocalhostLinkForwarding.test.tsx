@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { TerminalForward, TerminalSession, TerminalSessionList } from "../api/terminalSessions";
 import { LanguageProvider } from "../i18n/context";
 import { useLocalhostLinkForwarding } from "./useLocalhostLinkForwarding";
@@ -42,7 +43,8 @@ describe("localhost のリンクを転送して開く", () => {
     const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), runTarget: undefined, api, onForwardsChanged }), { wrapper });
 
     act(() => result.current.open("http://localhost:5173/app?tab=1", "forwarded"));
-    expect(api.startTerminalForward).toHaveBeenCalledWith("s1", { kind: "local", listenPort: 0, destination: "localhost:5173" });
+    // 開いたページが空にならないよう、開く前に転送先へつないでみるよう求める。
+    expect(api.startTerminalForward).toHaveBeenCalledWith("s1", { kind: "local", listenPort: 0, destination: "localhost:5173" }, { checkDestination: true });
     expect(result.current.notice).toMatchObject({ phase: "forwarding", machine: "mirage", destination: "localhost:5173" });
     expect(tab.opener).toBeNull();
 
@@ -74,6 +76,21 @@ describe("localhost のリンクを転送して開く", () => {
     expect(tab.location.replace).not.toHaveBeenCalled();
     expect(window.open).toHaveBeenCalledTimes(1);
     expect(result.current.notice).toMatchObject({ phase: "failed", reason: "The forwarding operation could not be completed." });
+  });
+
+  it.each([
+    ["remote_prohibited", "The host does not allow forwarding."],
+    ["destination_refused", "Nothing on the host is listening on this port."],
+  ])("接続先が転送先へつながなかった理由（%s）を、開かずに知らせる", async (reason, said) => {
+    const tab = reservedTab();
+    const refusal = new ApiError("terminal_forward_unreachable", 409, { code: "terminal_forward_unreachable", message: "", reason });
+    const api = { startTerminalForward: vi.fn().mockRejectedValue(refusal), stopTerminalForward: vi.fn() };
+    const { result } = renderHook(() => useLocalhostLinkForwarding({ session: sshSession(), runTarget: undefined, api, onForwardsChanged: undefined }), { wrapper });
+
+    await act(async () => result.current.open("http://localhost:5173/", "forwarded"));
+    expect(tab.close).toHaveBeenCalled();
+    expect(tab.location.replace).not.toHaveBeenCalled();
+    expect(result.current.notice).toMatchObject({ phase: "failed", reason: said });
   });
 
   it("転送を待っているあいだに押し直しても、転送は1つだけ始める", async () => {
