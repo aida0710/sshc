@@ -183,6 +183,9 @@ _sshc_completion() {
     status)
       _sshc_complete_words "--json --help"
       ;;
+    restart)
+      _sshc_complete_words "-y --yes --help"
+      ;;
     update)
       _sshc_complete_words "-y --yes --help"
       ;;
@@ -332,6 +335,7 @@ _sshc() {
       if (( CURRENT == 3 )); then _sshc_aliases; _sshc_values '--no-browser --help'; else _sshc_values '--no-browser'; fi
       ;;
     status) _sshc_values '--json --help' ;;
+    restart) _sshc_values '-y --yes --help' ;;
     update) _sshc_values '-y --yes --help' ;;
     service)
       if (( CURRENT == 3 )); then
@@ -502,6 +506,7 @@ complete -c sshc -f -n '__sshc_command engine' -a '--port --replace --background
 complete -c sshc -f -n '__sshc_command info; and __sshc_min_words 3' -a '--json'
 complete -c sshc -f -n '__sshc_command open' -a '--no-browser --help'
 complete -c sshc -f -n '__sshc_command status' -a '--json --help'
+complete -c sshc -f -n '__sshc_command restart' -a '-y --yes --help'
 complete -c sshc -f -n '__sshc_command update' -a '-y --yes --help'
 complete -c sshc -f -n '__sshc_action sftp settings' -a '{{SFTP_SETTINGS_OPTIONS}}'
 complete -c sshc -f -n '__sshc_action sftp get; or __sshc_action sftp put' -a '{{SFTP_OPTIONS}}'

@@ -20,6 +20,7 @@ const (
 	invocationList
 	invocationOpen
 	invocationStop
+	invocationRestart
 	invocationStatus
 	invocationVault
 	invocationUpdate
@@ -114,6 +115,11 @@ func parseInvocation(argv []string) (invocation, error) {
 			return helpInvocation(canonicalCLICommand(cliCommandStop)), nil
 		}
 		return noArguments(invocationStop, word, args)
+	case cliCommandRestart:
+		if helpRequested(args) {
+			return helpInvocation(canonicalCLICommand(cliCommandRestart)), nil
+		}
+		return parseConfirmationOnlyInvocation(invocationRestart, word, args)
 	case cliCommandStatus:
 		if helpRequested(args) {
 			return helpInvocation(canonicalCLICommand(cliCommandStatus)), nil

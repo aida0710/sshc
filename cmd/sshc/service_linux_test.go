@@ -87,6 +87,7 @@ func TestLinuxServiceInstallWritesAManagedUnitAndRestartsIt(t *testing.T) {
 	wantCalls := []string{
 		"--user daemon-reload",
 		"--user enable sshc.service",
+		"--user reset-failed sshc.service",
 		"--user restart sshc.service",
 	}
 	if len(runner.calls) != len(wantCalls) {

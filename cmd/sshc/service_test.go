@@ -19,9 +19,14 @@ type fakeServiceManager struct {
 	restartErr        error
 	restartSkipped    bool
 	restartExecutable string
+	// onInstall は、Install の最初に呼ぶ。nil なら何もしない。
+	onInstall func()
 }
 
 func (manager *fakeServiceManager) Install(_ context.Context, executable string) error {
+	if manager.onInstall != nil {
+		manager.onInstall()
+	}
 	manager.installed = executable
 	return manager.err
 }

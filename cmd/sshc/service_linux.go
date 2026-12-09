@@ -112,6 +112,12 @@ func (manager *linuxServiceManager) definitionSteps() serviceDefinitionSteps {
 			if err := manager.run(ctx, "--user", "enable", serviceUnitName); err != nil {
 				return err
 			}
+			// 起動に失敗し続けている unit は、起動の回数の上限（既定は10秒に5回）の手前にいる。
+			// 数え直さずに restart すると上限を超え、unit が failed で止まる。enable した unit は
+			// 読み込まれているので、reset-failed は失敗しない。
+			if err := manager.run(ctx, "--user", "reset-failed", serviceUnitName); err != nil {
+				return err
+			}
 			// enable --nowは既に動いているunitのExecStartを更新しないため、再導入でも
 			// 新しいbinaryへ確実に切り替わるよう明示的にrestartする。
 			return manager.run(ctx, "--user", "restart", serviceUnitName)
