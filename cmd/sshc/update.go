@@ -267,7 +267,7 @@ func (run updateRun) restartAfterInstall(ctx context.Context, plan updatePlan) i
 				return 0
 			}
 			fmt.Fprintf(run.stderr, "sshc: update succeeded, but restart the managed service: %v\n", err)
-			fmt.Fprintln(run.stderr, "sshc: run `sshc service install` to retry the service restart")
+			fmt.Fprintln(run.stderr, "sshc: run `sshc restart` to retry the restart")
 			return exitFailure
 		}
 		if restarted {

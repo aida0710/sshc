@@ -68,6 +68,7 @@ sshc ssh <接続先> --non-interactive -- <コマンド>
 sshc info <接続先> --json    # sshcエンジンなしで実際に使われる設定を表示
 sshc open --no-browser       # 必要なら起動し、URLだけを表示
 sshc stop                    # sshcエンジンを停止
+sshc restart                 # sshcエンジンを起動し直す
 sshc status --json           # sshcエンジンの状態
 sshc sync                    # 同期状態
 sshc sftp get <接続先> /remote/file ./local-file

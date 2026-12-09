@@ -23,7 +23,7 @@ func (run serviceRun) restart(ctx context.Context, manager engineServiceManager)
 	case serviceAbsent:
 		return writeServiceRestartFailure(ctx, run.stderr, errServiceNotInstalled)
 	case serviceInactive:
-		return writeServiceRestartFailure(ctx, run.stderr, errors.New("managed service is installed but inactive; run `sshc service install` to start it"))
+		return writeServiceRestartFailure(ctx, run.stderr, errors.New("managed service is installed but inactive; run `sshc restart` to start it"))
 	case serviceUnmanaged:
 		return writeServiceRestartFailure(ctx, run.stderr, errUnmanagedServiceUnit)
 	case serviceActive:

@@ -38,6 +38,7 @@ sshc open
 sshc open --no-browser
 sshc open <alias>
 sshc stop
+sshc restart
 sshc status --json
 sshc version
 sshc vault status
@@ -65,6 +66,16 @@ sshc update
 - クライアントのsshcの画面と接続先の画面は、同じブラウザで同時に開けます。
 
 `sshc stop`は、起動中のsshcエンジンへ停止を要求し、終了するまで待ちます。開いているターミナルや転送も終了します。停止中なら終了コード0で終了します。Linux・macOS・Windowsでログイン時の自動起動を有効にしている場合は、次のログインで再び起動します。停止したままにするには`sshc service disable`を実行してください。
+
+`sshc restart`は、sshcエンジンを起動し直します。`sshc service install`で登録したサービスがあればサービスで、なければバックグラウンドで起動します。開いているターミナルや転送は終了するため、実行前に確認します。確認を省略するには`--yes`を付けます。
+
+| sshcエンジンの状態 | `sshc restart`の動作 |
+|---|---|
+| サービスで稼働中 | サービスを再起動します |
+| サービスを登録済みで、サービスの外で稼働中または停止中 | 稼働中のsshcエンジンを停止し、サービスを起動します |
+| サービスを未登録 | 稼働中のsshcエンジンを停止し、バックグラウンドで起動します |
+
+管理外・古い定義・別の実行ファイルを指すサービスは拒否し、終了コード1で終わります。
 
 バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。起動前に5MiBを超えていた場合は`engine.log.1`へ移し、以前の`.1`を置き換えます。フォルダとファイルは本人だけが読める権限で作り、暗号化同期から除外します。準備ができる前に終了した場合は、終了コードとログの末尾20行を表示します。
 

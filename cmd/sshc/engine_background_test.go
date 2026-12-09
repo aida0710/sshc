@@ -89,6 +89,24 @@ func TestAServiceThatIsStartingOrStoppingIsWaitedForInsteadOfStartingAnEngineOut
 	}
 }
 
+func TestAServiceThatDoesNotStartItsEngineInTimeIsReportedAsStillChangingState(t *testing.T) {
+	environment := commandEnvironment{stateDir: t.TempDir(), client: backgroundTestClient(func(http.ResponseWriter, *http.Request) {}), stderr: io.Discard}
+	environment.isServiceChangingState = func(context.Context) bool { return true }
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := ensureBackgroundEngine(ctx, environment, func() (*detachedProcess, error) {
+		t.Error("an engine was started outside the service")
+		return nil, errors.New("must not start")
+	})
+	if !errors.Is(err, errServiceStillChangingState) {
+		t.Fatalf("err = %v", err)
+	}
+	var stderr strings.Builder
+	if code := reportEngineUnreachable(context.Background(), err, &stderr); code != exitFailure || !strings.Contains(stderr.String(), "still starting or stopping") {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
 func TestAServiceThatIsNotChangingStateLeavesTheBackgroundStartAsItIs(t *testing.T) {
 	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
 		io.WriteString(response, validEngineStatus())

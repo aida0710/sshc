@@ -38,6 +38,7 @@ sshc open
 sshc open --no-browser
 sshc open <alias>
 sshc stop
+sshc restart
 sshc status --json
 sshc version
 sshc vault status
@@ -65,6 +66,16 @@ sshc update
 - The client's sshc UI and the host's UI can be open in the same browser at the same time.
 
 `sshc stop` asks the running engine to stop and waits for it to exit. Open terminals and transfers close. If no engine is running, it exits successfully. On Linux, macOS, and Windows, an enabled service starts the engine again at the next login; use `sshc service disable` to keep it stopped.
+
+`sshc restart` restarts the engine: under the service registered by `sshc service install` when there is one, otherwise in the background. Open terminals and transfers close, so it asks first. Add `--yes` to skip the prompt.
+
+| Engine state | What `sshc restart` does |
+|---|---|
+| Running under the service | Restarts the service |
+| A service is registered, and the engine runs outside it or is stopped | Stops the running engine and starts the service |
+| No service is registered | Stops the running engine and starts it in the background |
+
+It refuses a service that is unmanaged, outdated, or points at another executable, with exit code 1.
 
 Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.ssh\sshc\logs\engine.log` on Windows). If it exceeds 5 MiB before startup, it replaces `engine.log.1`. The directory and files are private to the user and excluded from encrypted sync. If the engine exits before it is ready, the CLI reports its exit code and the last 20 log lines.
 
