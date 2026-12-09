@@ -147,6 +147,15 @@ func (command dockerCommand) build(ctx context.Context, tag, directory string, e
 	return err
 }
 
+// pull は、reference のイメージを取得する。eachLine は、docker pull が書いた行を書かれる
+// たびに受け取る。失敗したときの出力は、呼び出し側が接続ログに写す。
+func (command dockerCommand) pull(ctx context.Context, reference string, eachLine func(line string)) error {
+	_, err := command.run(ctx, dockerCall{
+		arguments: []string{"pull", reference}, callerShowsFailure: true, eachLine: eachLine,
+	})
+	return err
+}
+
 // probe は、「無い」ことも答えのひとつである問い合わせ（そのコンテナやイメージが
 // あるか）を実行する。無ければ present を false にして、失敗としては返さない。
 // subject は、問い合わせた相手の種類（「コンテナ」など）で、無かったときに接続ログへ

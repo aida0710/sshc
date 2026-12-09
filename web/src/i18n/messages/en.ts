@@ -2117,7 +2117,7 @@ export const en = {
   "vpn.stateStarting": "connecting",
   "vpn.stateStopped": "stopped",
   "vpn.stateChecking": "checking",
-  "vpn.phaseImage": "building the image",
+  "vpn.phaseImage": "preparing the image",
   "vpn.phaseContainer": "starting the container",
   "vpn.phaseTunnel": "waiting for the tunnel",
   "vpn.phaseApproval": "waiting for approval on the phone",

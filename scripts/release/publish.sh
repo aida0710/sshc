@@ -237,6 +237,17 @@ warn_stale_vpn_snapshot() {
   fi
 }
 
+# require_published_vpn_image は、sshcが取得する公開済みのVPNイメージが、いまのコンテナの
+# 中身のものであることを確かめる。食い違ったままリリースすると、ユーザーのマシンは取得
+# できず、snapshot.ubuntu.com からの作成に戻る（docs/releasing.md）。
+require_published_vpn_image() {
+  local current pinned
+  current=$(scripts/ci/vpn-image-tag.sh)
+  pinned=$(sed -n 's/^[[:space:]]*tag:[[:space:]]*"\([0-9a-f]*\)",$/\1/p' internal/vpn/published_image.go)
+  [ "$pinned" = "$current" ] ||
+    die "the published VPN image is pinned to tag '$pinned' but the container files make '$current'; publish the image and update internal/vpn/published_image.go (docs/releasing.md)"
+}
+
 if [ "$mode" = verify ]; then
   verify_public_release
   exit 0
@@ -244,6 +255,7 @@ fi
 
 [ -z "$(git status --porcelain)" ] || die 'worktree must be clean before publishing'
 warn_stale_vpn_snapshot
+require_published_vpn_image
 [ -f "docs/releases/$tag.md" ] || die "release notes are missing: docs/releases/$tag.md"
 case "$tag" in
   *-*|*+*) ;;

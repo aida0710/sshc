@@ -219,6 +219,8 @@ exit 0
 	manager := New(shortSocketDirectory(t), 1000, func(context.Context) ([]string, error) {
 		return []string{"PATH=" + search}, nil
 	})
+	// 作成の失敗を見るので、公開済みのイメージは取得させない。
+	manager.publishedImage = publishedImage{}
 	var connectionLog attemptRecord
 	ctx := connectionlog.With(context.Background(), &connectionLog)
 

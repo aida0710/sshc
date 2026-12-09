@@ -191,7 +191,7 @@ func writeVPNOverview(out io.Writer, overview httpserver.VPNOverview) {
 func vpnPhaseWord(phase vpn.StartPhase) string {
 	switch phase {
 	case vpn.PhaseImage:
-		return "building the image"
+		return "preparing the image"
 	case vpn.PhaseContainer:
 		return "starting the container"
 	case vpn.PhaseTunnel:
