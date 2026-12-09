@@ -6,7 +6,7 @@ import { Icon } from "../ui/icons";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import type { ScreenPreviewStore } from "./screenPreviewStore";
 import { activityRowKey, type ActivitySession } from "./sessionActivity";
-import { boxWithin, previewAspect, previewInset, sessionOverviewMotion, type Box } from "./sessionOverviewMotion";
+import { boxWithin, previewAspect, previewTextArea, sessionOverviewMotion, type Box } from "./sessionOverviewMotion";
 import { SessionOverviewFlight, type Flight } from "./SessionOverviewFlight";
 import { SessionOverviewTile } from "./SessionOverviewTile";
 import type { SessionOverviewControls } from "./useSessionOverview";
@@ -91,7 +91,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
   }
 
   const aspect = { "--session-overview-aspect": String(previewAspect(origin)) } as CSSProperties;
-  const inset = previewInset(origin);
+  const area = previewTextArea(origin);
   return (
     <div ref={layer} className="absolute inset-0 z-40" inert={leaving}>
       <section
@@ -116,7 +116,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
                 key={key}
                 entry={entry}
                 preview={shots.get(key) ?? null}
-                inset={inset}
+                area={area}
                 current={key === shownKey}
                 hidden={flight?.key === key}
                 buttonRef={key === shownKey ? shownButton : undefined}

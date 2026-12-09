@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, test } from "./support/environment";
-import { drawnRows, shownFirstRowRects } from "./support/terminal";
+import { drawnRows, shownFirstRowRects, terminalDrawingRects } from "./support/terminal";
 
 // スマホのセッションの全体表示。ターミナルの上のバーの名前を押すと、開いているセッションの縮小画面が並ぶ。
 // ファイル名の .mobile-ux で、スマホの組み方の project（playwright.config.ts の mobile）で動かす。
@@ -112,36 +112,55 @@ test("タイルの縮小画面は、ターミナルと同じ比の余白を置�
   expect(shown.top).toBeCloseTo(terminal.top, 2);
 });
 
-test("選んだタイルの縮小画面は、広がりきると1行目がターミナルの1行目と同じ所に来る", async ({ page, installation }) => {
-  await openApplication(page, installation);
-  await openShellFromNavigation(page);
-  await say(page, "pelican");
-  await openShellFromNavigation(page);
-  await say(page, "dunlin");
-  await page.getByRole("button", { name: /show all sessions$/ }).tap();
-  await expect(page.locator("[data-session-overview-flight]")).toHaveCount(0);
-  // 広がる動きを長くして、動いているあいだに、広がりきった形（transform の無い形）を測る。
-  await page.evaluate(() => {
-    const slow = document.createElement("style");
-    slow.textContent = ":root { --transition-duration-move: 20s !important; }";
-    document.head.append(slow);
-  });
+// TextEdges は、字を並べた領域の左・上・右・下の端が、囲む枠（線を含む）の左上からどれだけ離れているか（px）。
+type TextEdges = { left: number; top: number; right: number; bottom: number };
 
-  await tile(page, "pelican-42").getByRole("button").tap();
-  const flying = page.locator('[data-session-overview-flight="out"]');
-  await expect(flying).toHaveCount(1);
-  const flight = await flying.evaluate((element) => {
-    element.style.transition = "none";
-    element.style.transform = "none";
-    const frame = element.getBoundingClientRect();
-    const row = element.querySelector("[data-screen-preview] > span > span")!.getBoundingClientRect();
-    return { left: row.left - frame.left, top: row.top - frame.top };
-  });
-  const terminal = await shownFirstRowRects(page);
+// shownTextEdges は、出ているターミナルの字の領域（xterm.js の .xterm-screen。桁×マスの幅と行×マスの高さ）の端を、
+// ターミナルの枠から測る。字の領域の右と下には、スクロールバーの列と、マスで割り切れない余りが残る。
+async function shownTextEdges(page: Page): Promise<TextEdges> {
+  const { frame } = await shownFirstRowRects(page);
+  const { screen } = await terminalDrawingRects(page);
+  return { left: screen.x - frame.x, top: screen.y - frame.y, right: screen.x + screen.width - frame.x, bottom: screen.y + screen.height - frame.y };
+}
 
-  expect(Math.abs(flight.left - (terminal.row.x - terminal.frame.x))).toBeLessThanOrEqual(1);
-  expect(Math.abs(flight.top - (terminal.row.y - terminal.frame.y))).toBeLessThanOrEqual(1);
-});
+// 実機の幅（QA の 360dp と 412dp）。広がりきった縮小画面の字の領域は、どちらでもターミナルの字の領域と 1px 以内で重なる。
+const phoneScreens = [{ width: 360, height: 780 }, { width: 412, height: 915 }];
+
+for (const screen of phoneScreens) {
+  test(`幅${screen.width}pxで、選んだタイルの縮小画面は、広がりきると字の領域がターミナルの字の領域と重なる`, async ({ page, installation }) => {
+    await page.setViewportSize(screen);
+    await openApplication(page, installation);
+    await openShellFromNavigation(page);
+    await say(page, "pelican");
+    await openShellFromNavigation(page);
+    await say(page, "dunlin");
+    await page.getByRole("button", { name: /show all sessions$/ }).tap();
+    await expect(page.locator("[data-session-overview-flight]")).toHaveCount(0);
+    // 広がる動きを長くして、動いているあいだに、広がりきった形（transform の無い形）を測る。
+    await page.evaluate(() => {
+      const slow = document.createElement("style");
+      slow.textContent = ":root { --transition-duration-move: 20s !important; }";
+      document.head.append(slow);
+    });
+
+    await tile(page, "pelican-42").getByRole("button").tap();
+    const flying = page.locator('[data-session-overview-flight="out"]');
+    await expect(flying).toHaveCount(1);
+    const flight = await flying.evaluate((element): TextEdges => {
+      element.style.transition = "none";
+      element.style.transform = "none";
+      const frame = element.getBoundingClientRect();
+      const text = element.querySelector("[data-screen-preview] > span")!.getBoundingClientRect();
+      return { left: text.left - frame.left, top: text.top - frame.top, right: text.right - frame.left, bottom: text.bottom - frame.top };
+    });
+    const terminal = await shownTextEdges(page);
+
+    expect(Math.abs(flight.left - terminal.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(flight.top - terminal.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(flight.right - terminal.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(flight.bottom - terminal.bottom)).toBeLessThanOrEqual(1);
+  });
+}
 
 test("Android の戻るで、移らずに閉じる", async ({ page, installation }) => {
   await openApplication(page, installation);

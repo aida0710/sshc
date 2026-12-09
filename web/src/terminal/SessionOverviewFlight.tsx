@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ScreenPreview } from "./screenPreview";
 import { ScreenPreviewImage } from "./ScreenPreviewImage";
-import { flightTransform, type Box, type TerminalFrame } from "./sessionOverviewMotion";
+import { flightTransform, previewTextArea, type Box, type TerminalFrame } from "./sessionOverviewMotion";
 
 // Flight は、縮小画面をタイルの外で動かす1回の動きである。in はターミナルの枠（origin）からタイル（tile）へ縮め、
 // out はタイルからターミナルの枠へ広げる。key は、動かすセッション（activityRowKey）。
@@ -49,7 +49,7 @@ export function SessionOverviewFlight({ flight, preview, onLanded }: {
       style={{ left, top, width, height, transform: start }}
       className="sshc-session-overview-flight pointer-events-none absolute overflow-hidden rounded-card border border-line bg-term-bg"
     >
-      {preview === null ? null : <ScreenPreviewImage preview={preview} inset={flight.origin.inset} />}
+      {preview === null ? null : <ScreenPreviewImage preview={preview} area={previewTextArea(flight.origin)} />}
     </div>
   );
 }

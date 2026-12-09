@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { screenInset } from "./metrics";
+import { screenTextArea } from "./metrics";
 import { boxWithin, type TerminalFrame } from "./sessionOverviewMotion";
 
 // SessionOverviewState は、セッションの全体表示の開き具合である。
 // - closed: 出していない
 // - open: 出している。shownKey は、開いたときにターミナルに出ていたセッション（activityRowKey）
 // - leaving: 閉じる動きの途中。chosenKey は選んだセッションで、選ばずに閉じたときは null
-// origin は、ターミナルの枠の位置と大きさと余白の比（measureOrigin）。分からなければ null。
+// origin は、ターミナルの枠の位置と大きさと字の領域の比（measureOrigin）。分からなければ null。
 export type SessionOverviewState =
   | { phase: "closed" }
   | { phase: "open"; shownKey: string | null; origin: TerminalFrame | null }
@@ -43,7 +43,7 @@ export function useSessionOverview({ shownKey, available, frame, origin, onShow 
     const terminal = origin.current;
     const overlaid = frame.current;
     if (terminal === null || overlaid === null || terminal.offsetWidth === 0) return null;
-    return { ...boxWithin(terminal.getBoundingClientRect(), overlaid.getBoundingClientRect()), inset: screenInset(terminal) };
+    return { ...boxWithin(terminal.getBoundingClientRect(), overlaid.getBoundingClientRect()), text: screenTextArea(terminal) };
   }, [frame, origin]);
   const open = useCallback(() => setState({ phase: "open", shownKey, origin: measureOrigin() }), [measureOrigin, shownKey]);
   const choose = useCallback((key: string) => {
