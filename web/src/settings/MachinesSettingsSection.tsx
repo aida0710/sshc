@@ -10,7 +10,7 @@ import { formatDateTime } from "../ui/format";
 import { InputDialog } from "../ui/InputDialog";
 import { Notice } from "../ui/surface";
 import { Tag } from "../ui/Tag";
-import { presetName } from "./PresetPicker";
+import { presetName } from "./presetName";
 import { SettingsSection } from "./SettingsSection";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { removeMachine, standardPresetId, updateMachine, type MachineSettings, type SettingsDocument, type SettingsLibrary, useShownRunTarget } from "./settingsStore";

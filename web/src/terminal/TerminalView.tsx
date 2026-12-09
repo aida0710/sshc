@@ -48,6 +48,7 @@ import { TerminalProgressBar } from "./TerminalProgressBar";
 import { TerminalHeader } from "./TerminalHeader";
 import { defaultFontSize } from "./fontSize";
 import { FontSizeTip } from "./FontSizeTip";
+import { FontSizeDefaultDialog } from "./FontSizeDefaultDialog";
 import { useFontSizeTip } from "./useFontSizeTip";
 import { assembleTerminal, type AssembledTerminal, type TerminalLiveValues } from "./terminalAssembly";
 import type { CommandBlock } from "./commandBlocks";
@@ -286,6 +287,9 @@ export function TerminalView({
     setZoomedFontSize(zoomed);
     showFontSizeTip();
   }, [showFontSizeTip]);
+  // fontSizeToMakeDefault は、ティップの［既定にする］で、設定の大きさにしてよいかを確かめている大きさである。
+  // 確かめていなければ null。
+  const [fontSizeToMakeDefault, setFontSizeToMakeDefault] = useState<number | null>(null);
   const resolvedFontFamily = useTerminalFont(font ?? "", shownFontSize);
   const host = useRef<HTMLDivElement>(null);
   const statusLineHost = useRef<HTMLDivElement>(null);
@@ -919,7 +923,8 @@ export function TerminalView({
         )}
         {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
         {phoneConversation ? null : offlinePill(noticeInConversation ? "top" : "bottom")}
-        <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)} />
+        <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)}
+          onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
         <Presence>
           {terminalNotice === "" || noticeInConversation ? null : (
             <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
@@ -979,6 +984,19 @@ export function TerminalView({
           paths={pathPreview.shown.paths}
           actions={pathPreview.fileActions}
           onClose={pathPreview.close}
+        />
+      )}
+      {fontSizeToMakeDefault === null ? null : (
+        <FontSizeDefaultDialog
+          size={fontSizeToMakeDefault}
+          onSaved={() => {
+            setFontSizeToMakeDefault(null);
+            // 保存できてから一時的な大きさを解き、ティップに設定の大きさを出し直す。保存するあいだは、設定の店が
+            // 新しい大きさを先に出すので、もう設定の大きさで描いている。失敗して店が元の設定に戻すと、一時的な
+            // 大きさがまた効く。
+            zoom(null);
+          }}
+          onCancel={() => setFontSizeToMakeDefault(null)}
         />
       )}
       {pendingPaste === null || pendingPaste.sessionId !== session.id ? null : (

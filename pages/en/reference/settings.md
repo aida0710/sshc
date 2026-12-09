@@ -133,7 +133,7 @@ Duplicate bindings are rejected. Use **Clear** to disable an action.
 
 Some actions have no default keys because the ones other terminals use (Ctrl+Shift+T, Ctrl+Shift+W, Alt with the arrows) are taken first by the browser or by the program in the terminal.
 
-- Text size, like a pinch, changes only that terminal and is not saved.
+- Text size, like a pinch, changes only that terminal and is not saved automatically. To save it, press **Make default** beside the size shown at the terminal's top right ([Text size](/en/features/terminal#text-size)).
 - Closing a session asks first only when work is going on in it, as its × does ([Closing a session](/en/features/terminal#closing-a-session)).
 - Ctrl+Alt with the arrows (and Control+Command with the arrows on a Mac) for connection switching and session history no longer reach the program in the terminal. If you use a program that needs them, such as Emacs, clear them under **Keyboard shortcuts**. When your Linux desktop switches workspaces with Ctrl+Alt and the arrows, and for Ctrl+Win with Left / Right on Windows (switching virtual desktops), the OS takes them first; use Alt+PageUp / PageDown and Alt+[ / ] there.
 - Back and forward in session history move to the sessions you were viewing, across workspaces and remote sessions. Closed sessions are skipped, and the sidebar scrolls to the row of the session you land on. The history belongs to the browser tab and is separate from the browser's and Android's Back. Command search lists both too.

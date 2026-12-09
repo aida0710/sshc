@@ -114,6 +114,10 @@ export function drawnRowFont(page: Page): Promise<{
     };
   });
 }
+// drawnFontSizeIn は、container（分割の1つのペインなど）の中のターミナルが描いている字の大きさ（px）である。
+export async function drawnFontSizeIn(container: Locator): Promise<number> {
+  return Number.parseFloat(await container.locator(DRAWN_ROWS).evaluate((node) => getComputedStyle(node as HTMLElement).fontSize));
+}
 export function screenRect(page: Page): Promise<{ x: number; y: number; width: number; height: number }> {
   return page.locator(SCREEN).evaluate((node) => {
     const box = node.getBoundingClientRect();
