@@ -106,11 +106,28 @@ func (a engineAction) run(ctx context.Context, action EngineAction) (bool, error
 	if action == ActionRestart {
 		return a.replaceEngine(ctx, before)
 	}
-	if succeeded, err := actionOutcome(a.sshc(ctx, updateArguments)); err != nil || !succeeded {
-		return succeeded, err
+	return a.update(ctx, before)
+}
+
+// update は、接続先の sshc を更新し、before のエンジンを、入った sshc のバージョンで起動し直す。
+//
+// sshc update は、新しいバージョンを入れたあとでサービスを起動できないと、0 以外で終わる。
+// そこで、終了コードではなく、入っている sshc とエンジンのバージョンが違うかで起動し直すかを決める。
+func (a engineAction) update(ctx context.Context, before engineIdentity) (bool, error) {
+	updated, err := actionOutcome(a.sshc(ctx, updateArguments))
+	if err != nil {
+		return false, err
 	}
-	if a.runsInstalledVersion(ctx, before) {
-		return true, nil
+	if a.isReplaced(ctx, before) {
+		return updated, nil
+	}
+	installed := a.installedVersion(ctx)
+	if installed == "" && !updated {
+		return false, nil
+	}
+	if before.version != "" && installed == before.version {
+		// もとから最新だったか、何も入らなかった。起動し直しても同じバージョンのままである。
+		return updated, nil
 	}
 	return a.replaceEngine(ctx, before)
 }
@@ -136,20 +153,18 @@ func (a engineAction) isReplaced(ctx context.Context, before engineIdentity) boo
 	return now.secret != "" && now.secret != before.secret
 }
 
-// runsInstalledVersion は、更新のあと、接続先のエンジンが、入っている sshc のバージョンで動いて
-// いるかを返す。更新がサービスを再起動したときと、もとから最新だったときは true になり、
-// 起動し直さない。バージョンを読めなければ false を返す。
-func (a engineAction) runsInstalledVersion(ctx context.Context, before engineIdentity) bool {
-	if a.isReplaced(ctx, before) {
-		return true
-	}
+// installedVersion は、接続先に入っている sshc のバージョンを返す。読めなければ空を返す。
+func (a engineAction) installedVersion(ctx context.Context) string {
 	result, err := a.link.Run(ctx, RunRequest{Command: remoteSSHC(versionArguments), Limit: versionLimit})
 	if err != nil || result.ExitCode != 0 {
-		return false
+		return ""
 	}
 	// sshc version は「sshc <バージョン> <OS>/<アーキテクチャ>」を書く。
 	fields := strings.Fields(string(result.Stdout))
-	return len(fields) >= 2 && before.version != "" && fields[1] == before.version
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[1]
 }
 
 // replaceEngine は、接続先のエンジンを起動し直し、before とは別のエンジンに替わったことを確かめる。

@@ -854,12 +854,6 @@ func (l *controlLink) Run(ctx context.Context, request RunRequest) (RunResult, e
 	return l.run(ctx, request)
 }
 
-func (l *controlLink) lastCommand() string {
-	l.mutex.Lock()
-	defer l.mutex.Unlock()
-	return l.commands[len(l.commands)-1]
-}
-
 // writeResult は、stdout と stderr を Observe へ書き、結果として返す run である。
 func writeResult(result RunResult) func(context.Context, RunRequest) (RunResult, error) {
 	return func(_ context.Context, request RunRequest) (RunResult, error) {
@@ -985,6 +979,49 @@ func TestAnUpdateThatLeavesTheOldEngineRunningRestartsItWithTheUpdatedSSHC(t *te
 	read := waitForAction(t, manager)
 	if !read.Succeeded || read.Failure != nil || read.Output != "sshc: updated to v9\nsshc: restarted the sshc engine\n" {
 		t.Fatalf("update = %+v", read)
+	}
+}
+
+func TestAnUpdateThatInstalledTheNewVersionButFailedToRestartStillRestartsTheEngine(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		// サービスが起動の失敗で止まっていると、sshc update は新しいバージョンを入れたあと、
+		// サービスを起動できずに 0 以外で終わる。
+		"update --yes": func() RunResult {
+			return RunResult{Stderr: []byte("sshc: update succeeded, but restart the managed service: failed\n"), ExitCode: 1}
+		},
+		"version": func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+		"restart --yes": func() RunResult {
+			link.handoff = remote.startedBy("v9")
+			return RunResult{Stdout: []byte("sshc: restarted the sshc engine\n")}
+		},
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	link.handoff = remote.runningBefore("v8")
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if read := waitForAction(t, manager); !read.Succeeded || !strings.HasSuffix(read.Output, "sshc: restarted the sshc engine\n") {
+		t.Fatalf("update = %+v", read)
+	}
+}
+
+func TestAnUpdateThatInstalledNothingFailsWithoutRestartingTheEngine(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		"update --yes": func() RunResult {
+			return RunResult{Stderr: []byte("sshc: check the latest release: timeout\n"), ExitCode: 1}
+		},
+		"version": func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if read := waitForAction(t, manager); read.Succeeded || link.ranRemoteSSHC("restart --yes") {
+		t.Fatalf("update = %+v, restarted = %v", read, link.ranRemoteSSHC("restart --yes"))
 	}
 }
 

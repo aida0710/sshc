@@ -101,7 +101,10 @@ func TestAnActionThatDidNotRunToTheEndSaysWhy(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			link := &controlLink{run: func(_ context.Context, request RunRequest) (RunResult, error) {
-				_, _ = request.Observe.Write(test.result.Stderr)
+				// 操作の記録へ出力を書かない問い合わせ（sshc version）には、Observe が無い。
+				if request.Observe != nil {
+					_, _ = request.Observe.Write(test.result.Stderr)
+				}
 				return test.result, test.err
 			}}
 			manager := newControlManager(t, newFakeRemoteEngine(t), link)
