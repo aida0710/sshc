@@ -27,6 +27,15 @@ Paused, reconnecting, confirmation-needed, and failed jobs are counted separatel
 
 Height and folded state are remembered for each machine and travel with Sync.
 
+## Finished and failed transfers
+
+| Result | Notice |
+| --- | --- |
+| Completed | A short notice at the bottom that goes away after a few seconds. Transfers started together are announced once, when all of them finish, as in "4 uploads completed" |
+| Failed | Stays until you dismiss it or retry. It shows how many failed, why, and **Retry** |
+
+Both results stay in the Transfer Manager's list.
+
 ## Transfer settings
 
 **Transfer settings** in the Transfer Manager opens the settings page, even when the queue is empty or folded. It groups speed and recovery, queue and finished transfers, split transfers, and exclusions.

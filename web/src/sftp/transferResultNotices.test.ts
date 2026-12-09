@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import type { Translate } from "../i18n/context";
+import { en } from "../i18n/messages";
+import type { TransferNotice } from "./transferLedger";
+import { completedText, failedText } from "./transferResultNotices";
+
+const t: Translate = (key, values) => en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? ""));
+
+function notice(name: string, overrides: Partial<TransferNotice> = {}): TransferNotice {
+  return { id: `${name}:completed:1`, jobId: name, batchId: "batch-mirage", status: "completed", name, direction: "upload", operation: "", problem: "", ...overrides };
+}
+
+describe("the wording of transfer notices", () => {
+  it("2つの接続先のあいだの移動は、1件なら移動と言い、コピーと混ざれば転送と言う", () => {
+    expect(completedText(t, [notice("reports", { direction: "remote", operation: "move" })])).toBe("Move completed: reports");
+    expect(completedText(t, [notice("reports", { direction: "remote", operation: "move" }), notice("logs", { direction: "remote", operation: "copy" })]))
+      .toBe("2 transfers completed");
+  });
+
+  it("理由の違う失敗は件数だけを言い、理由は転送の一覧で読む", () => {
+    const failures = [
+      notice("alpha.txt", { status: "failed", problem: "sftp_permission_denied" }),
+      notice("beta.txt", { status: "failed", problem: "sftp_no_space" }),
+    ];
+    expect(failedText(t, failures)).toBe("2 uploads failed.");
+  });
+});

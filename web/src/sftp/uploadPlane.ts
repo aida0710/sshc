@@ -110,8 +110,9 @@ export class UploadPlane {
       }
     }
     this.files.delete(id);
+    // 送り終えた直後の一覧は、ほかの答えに追い越されて捨てられることがあり、そのときは写しがまだ転送中と言う。
+    // 完了と分かったときに知らせる。
+    ledger.notifyWhenFinished(id);
     await this.context.reconcile();
-    const completed = ledger.find(id);
-    if (completed !== undefined) ledger.notify(completed);
   }
 }

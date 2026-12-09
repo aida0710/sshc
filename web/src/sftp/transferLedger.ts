@@ -3,17 +3,23 @@ import type { TransferJob } from "./api";
 
 export type ManagedTransferJob = TransferJob;
 
+// TransferNotice は、転送が完了したか失敗したことの知らせである。batchId は、一緒に始めた転送のまとまり。operation は、
+// 2つの接続先のあいだの転送（direction が remote）がコピーか移動か。
 export type TransferNotice = {
   id: string;
   jobId: string;
+  batchId: string;
   status: "completed" | "failed";
   name: string;
-  direction: "upload" | "download" | "remote";
+  direction: ManagedTransferJob["direction"];
+  operation: ManagedTransferJob["operation"];
   problem: string;
 };
 
-// Older notices fall off once this many precede a new one.
-const keptNotices = 7;
+// transferNoticeId は、転送のその回の結果の知らせの名前である。同じ転送を再実行すると attempt が増え、別の知らせになる。
+export function transferNoticeId(job: Pick<ManagedTransferJob, "id" | "status" | "attempt">): string {
+  return `${job.id}:${job.status}:${job.attempt}`;
+}
 
 // The browser's copy of the engine's transfer queue, and the completion
 // notices raised from it. Every change goes through commit, so a store
@@ -27,6 +33,9 @@ export class TransferLedger {
   // or removed. A listing that was requested before such an answer is older
   // than it, even if it arrives later.
   private mutationGeneration = 0;
+  // awaitingResult は、この画面が送り終えた転送のうち、まだ完了か失敗と分かっていないものの id である
+  // （notifyWhenFinished）。送り終えた直後に読んだ一覧が古いと（adoptListing が捨てる）、まだ転送中のことがある。
+  private readonly awaitingResult = new Set<string>();
 
   snapshot(): readonly ManagedTransferJob[] {
     return this.jobs;
@@ -95,25 +104,48 @@ export class TransferLedger {
 
   private commit(jobs: ManagedTransferJob[]): void {
     this.jobs = jobs;
+    this.notifyAwaitedResults();
     for (const listener of this.listeners) listener();
+  }
+
+  // notifyWhenFinished は、この画面が送り終えた転送の結果を知らせる。今の写しがまだ完了か失敗と言っていなければ、
+  // そう分かったとき（次に一覧や答えを受け取ったとき）に知らせる。
+  notifyWhenFinished(id: string): void {
+    this.awaitingResult.add(id);
+    this.notifyAwaitedResults();
+  }
+
+  // notifyAwaitedResults は、結果を待っている転送のうち、完了か失敗と分かったものを知らせる。取り消された・一覧から
+  // 消えた転送は、もう待たない。
+  private notifyAwaitedResults(): void {
+    for (const id of this.awaitingResult) {
+      const job = this.find(id);
+      if (job?.status === "completed" || job?.status === "failed") this.notify(job);
+      else if (job !== undefined && job.status !== "cancelled") continue;
+      this.awaitingResult.delete(id);
+    }
   }
 
   // Raises a notice for a job that just finished; repeats of the same
   // attempt are ignored so that a reconcile cannot announce it twice.
+  // 新しい知らせは、同じ転送の前の知らせ（前の回の失敗など）に替わる。知らせは転送ごとに1つなので、転送の数より
+  // 増えない。画面は、出した完了と閉じた失敗を dismissNotices で外す。
   notify(job: ManagedTransferJob): void {
     if (job.status !== "completed" && job.status !== "failed") return;
     const notice: TransferNotice = {
-      id: `${job.id}:${job.status}:${job.attempt}`, jobId: job.id, status: job.status,
-      name: job.name, direction: job.direction, problem: job.problem,
+      id: transferNoticeId(job), jobId: job.id, batchId: job.batchId, status: job.status,
+      name: job.name, direction: job.direction, operation: job.operation, problem: job.problem,
     };
     if (this.notices.some((current) => current.id === notice.id)) return;
-    this.notices = [...this.notices.slice(-keptNotices), notice];
+    this.notices = [...this.notices.filter((current) => current.jobId !== job.id), notice];
     notifyAndroidTransfer(job.status);
     for (const listener of this.noticeListeners) listener();
   }
 
-  dismissNotice(id: string): void {
-    this.notices = this.notices.filter((notice) => notice.id !== id);
+  dismissNotices(ids: readonly string[]): void {
+    const dismissed = new Set(ids);
+    if (!this.notices.some((notice) => dismissed.has(notice.id))) return;
+    this.notices = this.notices.filter((notice) => !dismissed.has(notice.id));
     for (const listener of this.noticeListeners) listener();
   }
 }

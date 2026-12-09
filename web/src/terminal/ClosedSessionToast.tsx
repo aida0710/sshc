@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useTranslate } from "../i18n/context";
-import { FloatNoticeLayer, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
+import { FloatNoticeLayer, floatNoticeAction, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
 import { IconButton } from "../ui/IconButton";
 import { Icon } from "../ui/icons";
 import { useNoticeHold } from "../ui/useNoticeHold";
@@ -57,8 +57,7 @@ function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
         <span className="min-w-0 truncate">{closed.title}</span>
         {afterTitle === "" ? null : <span className="shrink-0 whitespace-pre">{afterTitle}</span>}
       </span>
-      <button data-press-shrink="" type="button" onClick={() => onUndo(closed.id)}
-        className="shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors hover:bg-hover mobile-layout:min-h-9 mobile-layout:px-3">
+      <button data-press-shrink="" type="button" onClick={() => onUndo(closed.id)} className={floatNoticeAction}>
         {t("terminal.undoClose")}
       </button>
       <IconButton label={t("terminal.closedNoticeDismiss")} size="compact" onClick={onDismiss}>
