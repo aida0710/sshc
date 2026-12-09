@@ -126,13 +126,13 @@ func (s *Session) announceNetworkWait(attempt, limit int, now func() time.Time) 
 	announced := s.reconnection.networkWaitAnnounced
 	s.reconnection.networkWaitAnnounced = true
 	reasonWritten := s.reconnection.noNetwork
+	lead := ""
+	if !reasonWritten {
+		lead = reconnectLead(attempt, s.reconnection.lastAttemptFailed)
+	}
 	s.mutex.Unlock()
 	if announced {
 		return
-	}
-	lead := ""
-	if !reasonWritten {
-		lead = reconnectLead(attempt)
 	}
 	s.publish(fmt.Appendf(nil, "\r\n[sshc] %sネットワークが復旧したら再接続します。\r\n", lead))
 }

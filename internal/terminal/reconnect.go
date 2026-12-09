@@ -123,6 +123,7 @@ func (s *Session) reconnect(info ExitInfo, connectionErr error, now func() time.
 	} else {
 		s.mutex.Lock()
 		s.reconnection.noNetwork, s.reconnection.networkWaitAnnounced = false, false
+		s.reconnection.lastAttemptFailed = false
 		if lostToNetworkChange {
 			// 回線が変わって切れたのは新しい切断である。機内モードから戻ると、モバイル回線で接続し直した
 			// 数秒後に Wi-Fi へ替わって切れる。その回数を持ち越すと、上限が1回の設定ではここで止まる。
@@ -212,11 +213,12 @@ func (s *Session) waitToReconnect(attempt, limit int, now func() time.Time) bool
 	retryAt := now().Add(wait)
 	s.mutex.Lock()
 	s.showReconnectingLocked(ReconnectView{Attempt: attempt + 1, Limit: limit, RetryAt: retryAt})
+	lead := reconnectLead(attempt, s.reconnection.lastAttemptFailed)
 	s.mutex.Unlock()
 	seconds := int((wait + time.Second - 1) / time.Second)
 	s.publish([]byte(fmt.Sprintf(
 		"\r\n[sshc] %s%d秒後に再接続します（%d/%d）。\r\n",
-		reconnectLead(attempt), seconds, attempt+1, limit)))
+		lead, seconds, attempt+1, limit)))
 
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -241,10 +243,12 @@ func (s *Session) showReconnectingLocked(view ReconnectView) {
 	s.reconnection.view = &view
 }
 
-// reconnectLead は、再接続を待つ行の頭である。切れたことを書くのは最初の待ちだけである。
-// 2回目からは前の試みが失敗しただけで、新しく切れたわけではない。
-func reconnectLead(attempt int) string {
-	if attempt > 0 {
+// reconnectLead は、再接続を待つ行の頭である。lastAttemptFailed は、直前の試みがつながらずに終わったかである。
+// 直前の試みがつながらなかったときは、新しく切れたわけではないので、そのことを書く。つながっていた接続が切れた
+// とき（最初の待ちと、つながり直したシェルが ReconnectSettled より早くまた切れたとき）は、切れたことを書く。
+// 試した回数は、短い間に続けて切れる接続を止めるために持ち越すので、回数では見分けない。
+func reconnectLead(attempt int, lastAttemptFailed bool) string {
+	if attempt > 0 && lastAttemptFailed {
 		return "再接続できませんでした。"
 	}
 	return "SSH接続が切れました。"
@@ -341,6 +345,7 @@ func (s *Session) recordReconnectFailure(err error) (retry bool, problem string)
 	retry, problem = s.classifyReconnectFailure(err)
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+	s.reconnection.lastAttemptFailed = true
 	if s.reconnection.view != nil {
 		s.reconnection.view.Problem = problem
 	}

@@ -17,6 +17,9 @@ type reconnection struct {
 	transportCheckPending bool
 	// noNetwork は、直前の接続の試みが回線の無さで失敗したことを表す。
 	noNetwork bool
+	// lastAttemptFailed は、直前の接続の試みがつながらずに終わったことを表す。つながったあとに切れたときは偽。
+	// 待つ行の頭を選ぶ（reconnectLead）。
+	lastAttemptFailed bool
 	// networkWaitAnnounced は、回線を待っていることをターミナルに書いたことを表す。
 	networkWaitAnnounced bool
 }

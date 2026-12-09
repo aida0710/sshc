@@ -453,6 +453,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
   - 0は明示的な設定値であり、未設定（既定値を使用）と区別するためpointerとして保存します
   - 0の場合は、再接続の上限に達したことを知らせるメッセージ（`terminal.reconnectExhausted`）を表示しません
   - 10秒以上安定していた接続は過去の再試行回数を持ち越さず、短時間に切断を繰り返す接続だけを上限で止めます
+  - 再接続を待つ行の頭は、直前の試みで決めます。つながらなかったときは「再接続できませんでした。」、つながっていた接続が切れたとき（最初の切断と、つながり直したシェルが10秒たたずにまた切れたとき）は「SSH接続が切れました。」です（`internal/terminal/reconnect.go`の`reconnectLead`）。回数は持ち越すので、回数では見分けません
   - 自動再接続の対象は、一度確立した接続の切断だけです。最初の接続と手動の再接続がハンドシェイクまでに失敗した場合は、自動再接続しません。一度も接続できていないのに「SSH接続が切れました」と表示しないためです。sessionはexitedになり、固定problem codeがあればそれを、なければ`connect_failed`を返します
   - host key変更、失効、未知鍵、利用可能なidentityや認証方式の欠如、サーバーによる認証の拒否（`authentication_rejected`。差し出した鍵が多すぎてMaxAuthTriesで切断された場合を含む）、鍵パスフレーズの問題、VPNプロファイル・ProxyJump・ProxyCommandの矛盾した組み合わせ（`route_misconfigured`）は、ユーザーの確認が必要なのでreopenを1回で止め、固定problem codeを返します
   - UIの「既定（5回・最大40秒）」は最大jitterを含む再試行間隔から計算します。`internal/acceptance`は両言語の表示値を`terminal.ReconnectWindow`と照合します
