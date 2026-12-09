@@ -43,11 +43,15 @@ func ensureBackgroundEngine(ctx context.Context, environment commandEnvironment,
 	defer cancel()
 	deadline, _ := readyCtx.Deadline()
 	readiness := engineReadiness{client: environment.client}
-	if running {
+	switch {
+	case running:
 		if found, err := verifiedHandoff(readyCtx, environment.stateDir, environment.client); err == nil {
 			return found, nil
 		}
-	} else {
+	case environment.isServiceChangingState != nil && environment.isServiceChangingState(readyCtx):
+		// サービスの外で起動すると engine.lock を先に取り、サービスの engine は起動のたびに落ち続ける。
+		fmt.Fprintln(environment.stderr, "sshc: the sshc service is starting or stopping; waiting for it to start the engine")
+	default:
 		process, err := start()
 		if err != nil {
 			return handoff.Handoff{}, err

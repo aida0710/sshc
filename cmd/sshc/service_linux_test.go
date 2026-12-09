@@ -455,3 +455,22 @@ func TestLinuxLoginReminderRequiresPersistentEnablement(t *testing.T) {
 		}
 	}
 }
+
+func TestLinuxServiceIsChangingStateOnlyWhileSystemdStartsOrStopsTheUnit(t *testing.T) {
+	for state, want := range map[string]bool{
+		"activating\n": true, "deactivating\n": true, "reloading\n": true,
+		"active\n": false, "inactive\n": false, "failed\n": false,
+	} {
+		runner := &fakeServiceCommandRunner{results: []serviceCommandResult{{Output: []byte(state)}}}
+		changing, err := testLinuxServiceManager(t, runner).isChangingState(context.Background())
+		if err != nil || changing != want {
+			t.Errorf("state %q: changing = %v, err = %v", state, changing, err)
+		}
+	}
+}
+
+func TestAMachineWithoutAServiceDefinitionIsNotAskedWhetherItsServiceIsChangingState(t *testing.T) {
+	if isInstalledServiceChangingState(context.Background(), t.TempDir()) {
+		t.Fatal("a home without sshc.service reported a service that is changing state")
+	}
+}

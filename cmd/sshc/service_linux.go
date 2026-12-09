@@ -145,6 +145,24 @@ func (manager *linuxServiceManager) Status(ctx context.Context) (serviceState, e
 	}
 }
 
+// isChangingState は、unit が停止か起動の途中かを返す。起動に失敗して次の起動を待っている unit
+// （auto-restart）も activating である。
+func (manager *linuxServiceManager) isChangingState(ctx context.Context) (bool, error) {
+	arguments := []string{"--user", "show", "--property=ActiveState", "--value", serviceUnitName}
+	result, err := manager.runner.Run(ctx, arguments...)
+	if err != nil {
+		return false, err
+	}
+	if result.ExitCode != 0 {
+		return false, systemctlExitError(arguments, result)
+	}
+	switch strings.TrimSpace(string(result.Output)) {
+	case "activating", "deactivating", "reloading":
+		return true, nil
+	}
+	return false, nil
+}
+
 func (manager *linuxServiceManager) StartsAtLogin(ctx context.Context) (bool, error) {
 	snapshot, err := manager.definitionFile().readSnapshot()
 	if err != nil || snapshot.state != serviceInactive {

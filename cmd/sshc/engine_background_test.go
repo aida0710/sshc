@@ -64,6 +64,50 @@ func TestAnAvailableLockStartsAnEngineWithALockedVaultEvenWithAStaleHandoff(t *t
 	}
 }
 
+func TestAServiceThatIsStartingOrStoppingIsWaitedForInsteadOfStartingAnEngineOutsideIt(t *testing.T) {
+	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
+		io.WriteString(response, validEngineStatus())
+	})
+	stateDir := t.TempDir()
+	var stderr strings.Builder
+	environment := commandEnvironment{stateDir: stateDir, client: client, stderr: &stderr}
+	environment.isServiceChangingState = func(context.Context) bool {
+		// サービスが、尋ねた直後に engine を起動した。
+		holdTestEngineLock(t, stateDir)
+		writeTestHandoff(t, stateDir, backgroundTestURL)
+		return true
+	}
+	found, err := ensureBackgroundEngine(context.Background(), environment, func() (*detachedProcess, error) {
+		t.Error("an engine was started outside the service")
+		return nil, errors.New("must not start")
+	})
+	if err != nil || found.URL != backgroundTestURL {
+		t.Fatalf("found = %+v, err = %v", found, err)
+	}
+	if !strings.Contains(stderr.String(), "the sshc service is starting or stopping") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestAServiceThatIsNotChangingStateLeavesTheBackgroundStartAsItIs(t *testing.T) {
+	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
+		io.WriteString(response, validEngineStatus())
+	})
+	stateDir := t.TempDir()
+	environment := commandEnvironment{stateDir: stateDir, client: client, stderr: io.Discard}
+	environment.isServiceChangingState = func(context.Context) bool { return false }
+	started := false
+	_, err := ensureBackgroundEngine(context.Background(), environment, func() (*detachedProcess, error) {
+		started = true
+		holdTestEngineLock(t, stateDir)
+		writeTestHandoff(t, stateDir, backgroundTestURL)
+		return &detachedProcess{pid: testHandoff(backgroundTestURL).PID, release: func() {}}, nil
+	})
+	if err != nil || !started {
+		t.Fatalf("started = %v, err = %v", started, err)
+	}
+}
+
 func TestAHeldLockWaitsForTheEngineToPublishItsHandoff(t *testing.T) {
 	stateDir := t.TempDir()
 	holdTestEngineLock(t, stateDir)
