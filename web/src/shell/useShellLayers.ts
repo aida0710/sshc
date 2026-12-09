@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Section } from "../routing/sectionRoute";
 import type { InspectorContent } from "../ui/Inspector";
 import { isDismissibleLayerOpen, useDismissibleLayer } from "../ui/useDismissibleLayer";
@@ -97,9 +98,11 @@ export function useShellLayers({ mobileLayout, ready, section, onBackWithoutLaye
   const closeNavigation = useCallback(() => setNavigationOpen(false), []);
 
   // The palette gives focus back to what had it when it opened.
+  // パレットは、押した処理の中で描き終える（flushSync）。描いたときに入力欄へ入るフォーカス（CommandPalette の
+  // raisesKeyboard）が押した処理の中で済み、スマホのブラウザがキーボードを出す。
   const openPalette = useCallback(() => {
     commandPaletteReturnFocusRef.current = focusedElement();
-    setCommandPaletteOpen(true);
+    flushSync(() => setCommandPaletteOpen(true));
   }, []);
 
   // ナビゲーションを重ねて開いている（スマホの組み方）ときは、ナビゲーションが後ろで閉じて［検索］も消えるので、
@@ -107,8 +110,10 @@ export function useShellLayers({ mobileLayout, ready, section, onBackWithoutLaye
   // 開いたボタンは PC の組み方では隠れていて、そこへ返すとフォーカスが body に落ちる。
   const openPaletteFromNavigation = useCallback(() => {
     commandPaletteReturnFocusRef.current = navigationOpen ? navigationTriggerRef.current : focusedElement();
-    setNavigationOpen(false);
-    setCommandPaletteOpen(true);
+    flushSync(() => {
+      setNavigationOpen(false);
+      setCommandPaletteOpen(true);
+    });
   }, [navigationOpen]);
 
   return {

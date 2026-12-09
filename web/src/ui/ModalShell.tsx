@@ -21,6 +21,7 @@ export function ModalShell({
   dismissible = true,
   closeOnOutside = false,
   initialFocusRef,
+  raisesKeyboard = false,
   returnFocusRef,
   placement = "center",
   panelClassName = "w-full max-w-lg",
@@ -35,6 +36,8 @@ export function ModalShell({
   dismissible?: boolean;
   closeOnOutside?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  // raisesKeyboard は、スマホでも initialFocusRef の入力欄にフォーカスしてキーボードを上げる（useDismissibleLayer）。
+  raisesKeyboard?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   placement?: ModalPlacement;
   panelClassName?: string;
@@ -50,6 +53,7 @@ export function ModalShell({
     dismissible,
     closeOnOutside,
     ...(initialFocusRef === undefined ? {} : { initialFocusRef }),
+    raisesKeyboard,
     ...(returnFocusRef === undefined ? {} : { returnFocusRef }),
     trapFocus: true,
   });
