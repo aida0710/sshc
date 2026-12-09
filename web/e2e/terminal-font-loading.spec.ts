@@ -38,7 +38,7 @@ for (const webgl of [true, false]) {
       await terminalKeyboard(page).focus();
       await page.keyboard.type("exit");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("The program exited");
+      await expect(page.getByRole("region", { name: /^Terminal for / }).locator("[data-offline-pill]")).toContainText("Session ended");
       const priorFits = observed.sizes.length;
       await openLocalShell(page);
       await expect.poll(() => observed.sizes.length).toBeGreaterThan(priorFits);

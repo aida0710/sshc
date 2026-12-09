@@ -14,9 +14,17 @@ export type OfflineCoverState = {
   restored: boolean;
 };
 
-// useOfflineCover は、ターミナルを覆う理由と、つながり直した直後かを返す。
+function sameCover(left: OfflineCover | null, right: OfflineCover | null): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+// useOfflineCover は、ターミナルを覆う理由と、つながり直した直後かを返す。覆う理由は、前に描いたときの理由からも
+// 決まる（offlineCoverFor の previous）ので、描くたびに持ち越す。
 export function useOfflineCover(session: TerminalSession, link: StreamLink): OfflineCoverState {
-  const cover = offlineCoverFor(session, link);
+  const [shown, setShown] = useState<OfflineCover | null>(() => offlineCoverFor(session, link));
+  const cover = offlineCoverFor(session, link, shown);
+  // 描いている途中で前の理由を替える。effect で替えると、1回だけ覆わない形で描いてしまう。
+  if (!sameCover(cover, shown)) setShown(cover);
   const covered = cover !== null;
   // つながり直したと言うのは、覆っていたターミナルが動いているセッションへ戻ったときだけ。終わったセッションや、
   // 答えを待ち始めた再接続は、つながり直していない。

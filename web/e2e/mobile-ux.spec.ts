@@ -451,7 +451,7 @@ test("Android back goes Home from any section of the bottom bar, and leaves the 
   expect(await pressAndroidBack(page)).toBe("left");
 });
 
-test("a phone keeps the notices behind a button, shows them over the terminal on a tap, and hides them with Back", async ({ page, installation }) => {
+test("a phone says a lost connection in the pill over the dimmed terminal, with nothing to open first", async ({ page, installation }) => {
   const lost = {
     id: "notices-fixture", kind: "ssh", workspaceId: "default", alias: "gateway", title: "gateway",
     startedAt: "2026-11-02T00:00:00Z", state: "exited", problem: "", forwards: [],
@@ -471,23 +471,19 @@ test("a phone keeps the notices behind a button, shows them over the terminal on
   await page.getByRole("button", { name: /^gateway/ }).first().tap();
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
-  const notices = screen.getByRole("button", { name: "Notices", exact: true });
-  await expect(notices).toBeVisible();
-  await expect(screen.getByText("The SSH connection was lost.")).toHaveCount(0);
-  const rows = await drawnRowCount(page);
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Disconnected");
+  await expect(pill.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
+  await expect(screen.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
+  // 切れたことは知らせが言うので、上のバーの警告のボタンの奥には置かない。
+  await expect(screen.getByRole("button", { name: "Notices", exact: true })).toHaveCount(0);
 
-  await notices.tap();
-  const card = screen.getByRole("region", { name: "The SSH connection was lost." });
-  await expect(card).toBeFocused();
-  await expect(card.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
-  // Shown over the terminal, the notices leave its rows as they were.
-  expect(await drawnRowCount(page)).toBe(rows);
-
-  const handled = await page.evaluate(() => !window.dispatchEvent(new Event("sshc-android-back", { cancelable: true })));
-  expect(handled).toBe(true);
-  await expect(card).toHaveCount(0);
-  await expect(notices).toHaveAttribute("aria-expanded", "false");
-  await expect(page).toHaveURL(/\/terminal$/);
+  // 開いたナビゲーションは、知らせの手前に出る。
+  const pillBox = (await pill.boundingBox())!;
+  await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeInViewport();
+  const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-offline-pill]") !== null, { x: pillBox.x + 12, y: pillBox.y + pillBox.height / 2 });
+  expect(onTop).toBe(false);
 });
 
 test("a phone says a notice once, in its card, and the strip keeps only what the card does not say", async ({ page, installation }) => {
@@ -514,10 +510,20 @@ test("a phone says a notice once, in its card, and the strip keeps only what the
   const pill = screen.locator("[data-offline-pill]");
   await expect(pill).toContainText("Reconnecting");
   await expect(pill.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  // 接続の問題の理由は知らせには無いので、帯が言い続ける。
-  await screen.getByRole("button", { name: "Notices", exact: true }).tap();
+  // 接続の問題の理由は知らせには無いので、帯が言い続ける。帯はターミナルの上に重ね、行数を変えない。
+  const rows = await drawnRowCount(page);
+  const notices = screen.getByRole("button", { name: "Notices", exact: true });
+  await notices.tap();
   await expect(screen.getByRole("alert")).toBeVisible();
   await expect(screen.locator("[data-notice-card]")).toHaveCount(0);
+  expect(await drawnRowCount(page)).toBe(rows);
+
+  // Android の戻るは、開いた帯を閉じ、ターミナルを離れない。
+  const handled = await page.evaluate(() => !window.dispatchEvent(new Event("sshc-android-back", { cancelable: true })));
+  expect(handled).toBe(true);
+  await expect(screen.getByRole("alert")).toHaveCount(0);
+  await expect(notices).toHaveAttribute("aria-expanded", "false");
+  await expect(page).toHaveURL(/\/terminal$/);
 });
 
 test("Android's Back closes the terminal's search bar first, and leaves the terminal on the next press", async ({ page, installation }) => {
@@ -1544,15 +1550,6 @@ test("a form or a dialog opens with the keyboard down and closes without bringin
   await expect(credential).toBeVisible();
   expect(await textFieldFocused(page)).toBe(false);
 
-  // A dialog whose first control is a search field.
-  await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search everything" }).tap();
-  const palette = page.getByRole("dialog", { name: /^Search sessions/ });
-  await expect(palette).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(palette).toBeHidden();
-  expect(await textFieldFocused(page)).toBe(false);
-
   // A dialog that asks for a value on its own: the field takes a tap.
   await page.goto(new URL("/settings/keybar", page.url()).href);
   await page.getByRole("button", { name: "Make a key", exact: true }).tap();
@@ -1568,6 +1565,44 @@ test("a control that turns into its field on a tap still takes the focus", async
   await page.locator("[data-app-header]").getByRole("button", { name: "Add connection", exact: true }).tap();
   await page.getByRole("button", { name: "New group", exact: true }).tap();
   await expect(page.getByLabel("Name of the new group")).toBeFocused();
+});
+
+// recordFocusAfterNextTap は、次のタップ（クリック）の処理が済んだ時点で、フォーカスのある要素の名前を記録し始める。
+// スマホのブラウザには、タップの処理の中でフォーカスした入力欄にだけキーボードを出すものがある。document の
+// 受け手は、画面（React）の受け手のあとに呼ばれる。
+async function recordFocusAfterNextTap(page: Page) {
+  await page.evaluate(() => {
+    document.addEventListener("click", () => {
+      const focused = document.activeElement;
+      (window as unknown as { focusAfterTap: string }).focusAfterTap = focused?.getAttribute("aria-label") ?? focused?.tagName ?? "";
+    }, { once: true });
+  });
+}
+
+function focusAfterTap(page: Page): Promise<string> {
+  return page.evaluate(() => (window as unknown as { focusAfterTap: string }).focusAfterTap);
+}
+
+test("検索のボタンを押すと、押した処理の中で検索の入力欄にフォーカスが入る", async ({ page, installation }) => {
+  const searchField = "Search sessions, hosts, files, snippets and settings";
+  await openApplication(page, installation);
+
+  // ナビゲーションの［検索］。
+  await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
+  await recordFocusAfterNextTap(page);
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search everything" }).tap();
+  const palette = page.getByRole("dialog", { name: /^Search sessions/ });
+  await expect(palette.getByRole("searchbox", { name: searchField })).toBeFocused();
+  expect(await focusAfterTap(page)).toBe(searchField);
+  await palette.getByRole("button", { name: "Close search" }).tap();
+  await expect(palette).toHaveCount(0);
+
+  // Menu の先頭の検索（設定もここから探す）。
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).tap();
+  await recordFocusAfterNextTap(page);
+  await page.getByRole("button", { name: "Search pages, settings and connections" }).tap();
+  await expect(palette.getByRole("searchbox", { name: searchField })).toBeFocused();
+  expect(await focusAfterTap(page)).toBe(searchField);
 });
 
 // 幅 412px のスマホで、既定の段の10個のキーが並んだときの幅。下限を下げても（KeyBar.tsx）、そこでは前より狭くしない。

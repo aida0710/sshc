@@ -174,6 +174,7 @@ export function useDismissibleLayer({
   closeOnOutside = true,
   returnFocusRef,
   initialFocusRef,
+  raisesKeyboard = false,
   trapFocus = false,
 }: {
   open: boolean;
@@ -183,6 +184,10 @@ export function useDismissibleLayer({
   closeOnOutside?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  // raisesKeyboard は、検索のように、開くタップが打つためのものであるレイヤーに付ける。最初のフォーカスを、スマホでも
+  // initialFocusRef の入力欄に入れる。スマホのブラウザにはタップの処理の中でフォーカスした欄にしかキーボードを出さない
+  // ものがあるので、開く側はタップの処理の中で描き終える（flushSync）。
+  raisesKeyboard?: boolean;
   trapFocus?: boolean;
 }) {
   const id = useRef(Symbol("dismissible-layer"));
@@ -229,7 +234,7 @@ export function useDismissibleLayer({
       const target = layer.initialFocus() ?? layer.containers().flatMap((container) =>
         container === null ? [] : focusableElements(container),
       )[0] ?? layer.containers()[0] ?? null;
-      focusTargetKeepingKeyboardDown(layer, target)?.focus();
+      (raisesKeyboard ? target : focusTargetKeepingKeyboardDown(layer, target))?.focus();
     }
     return () => {
       const returnTarget = layer.restoreFocus();
@@ -246,5 +251,5 @@ export function useDismissibleLayer({
         if (current === document.body || stillOwned) giveFocusBack(returnTarget);
       });
     };
-  }, [closeOnOutside, open, trapFocus]);
+  }, [closeOnOutside, open, raisesKeyboard, trapFocus]);
 }

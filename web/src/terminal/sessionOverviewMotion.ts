@@ -1,3 +1,5 @@
+import type { ScreenTextArea } from "./screenPreviewFit";
+
 // セッションの全体表示（SessionOverview）の、開く・閉じる・選ぶときの動きの形を決める。
 //
 // "zoom": 開くと、出ていたターミナルの画面が自分のタイルへ縮み、ほかのタイルが現れる。タイルを選ぶと、その
@@ -11,16 +13,16 @@ export const sessionOverviewMotion: SessionOverviewMotion = "zoom";
 // スマホを縦に持ったときの、キーバーと入力欄を除いたターミナルの枠の比に近い値。
 const fallbackPreviewAspect = 3 / 4;
 
-// スマホを縦に持ったときの、ターミナルの字の周りの余白（index.css の [data-terminal-host] > .xterm の 0.5rem）の、
-// ターミナルの枠の中の幅に対する比に近い値。
-const fallbackPreviewInset = 8 / 372;
+// スマホを縦に持ったときの、ターミナルの字の領域に近い値。幅 372px・高さ 496px（fallbackPreviewAspect）の枠に、
+// 字の周りの余白（index.css の [data-terminal-host] > .xterm の 0.5rem）を置いた内側。
+const fallbackTextArea: ScreenTextArea = { left: 8 / 372, top: 8 / 496, width: 1 - 16 / 372, height: 1 - 16 / 496 };
 
 // Box は、全体表示の枠の左上から測った、要素の位置と大きさ（px）である。
 export type Box = { left: number; top: number; width: number; height: number };
 
-// TerminalFrame は、ターミナルの枠の位置と大きさに、ターミナルが字の周りに置く余白の、枠の中の幅に対する比（inset）を
-// 添えたものである。縮小画面は、この比の余白を置いて、ターミナルと同じ所に行を並べる。
-export type TerminalFrame = Box & { inset: number };
+// TerminalFrame は、ターミナルの枠の位置と大きさに、xterm.js が字を描く領域の比（text）を添えたものである。縮小画面は、
+// この比の所に字を並べ、ターミナルと同じ所に同じ大きさで行を並べる。ターミナルがまだ組み立てられていなければ null。
+export type TerminalFrame = Box & { text: ScreenTextArea | null };
 
 // boxWithin は、画面の上の矩形を、frame の左上から測った位置にする。
 export function boxWithin(rect: DOMRectReadOnly, frame: DOMRectReadOnly): Box {
@@ -42,7 +44,9 @@ export function previewAspect(origin: Box | null): number {
   return origin.width / origin.height;
 }
 
-// previewInset は、タイルの縮小画面に置く余白の比である。枠が分からなければ、スマホの縦の画面のターミナルに近い比にする。
-export function previewInset(origin: TerminalFrame | null): number {
-  return origin === null ? fallbackPreviewInset : origin.inset;
+// previewTextArea は、タイルの縮小画面で字を並べる所の比である。出ていたターミナルの字の領域と同じにする。ほかの
+// セッションのターミナルも同じ枠に収めて桁と行を決めるので、字の大きさが同じなら同じ領域になり、違っても差は1マスに
+// 満たない。ターミナルが分からなければ、スマホの縦の画面のターミナルに近い比にする。
+export function previewTextArea(origin: TerminalFrame | null): ScreenTextArea {
+  return origin?.text ?? fallbackTextArea;
 }

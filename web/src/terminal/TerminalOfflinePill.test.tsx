@@ -19,9 +19,17 @@ function spokenText(node: Node): string {
   return [...node.childNodes].map(spokenText).join("");
 }
 
-type Shown = { session?: TerminalSession; link?: StreamLink; restored?: boolean; recovery?: SessionRecovery; onLinkNow?: () => void; onLinkStop?: () => void };
+type Shown = {
+  session?: TerminalSession;
+  link?: StreamLink;
+  restored?: boolean;
+  recovery?: SessionRecovery;
+  onLinkNow?: () => void;
+  onLinkStop?: () => void;
+  onCloseSession?: () => void;
+};
 
-function Pill({ session = connected, link = live, restored = false, recovery, onLinkNow = () => undefined, onLinkStop = () => undefined }: Shown) {
+function Pill({ session = connected, link = live, restored = false, recovery, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession }: Shown) {
   return (
     <TerminalOfflinePill
       state={{ cover: offlineCoverFor(session, link), restored }}
@@ -30,8 +38,17 @@ function Pill({ session = connected, link = live, restored = false, recovery, on
       recovery={recovery}
       onLinkNow={onLinkNow}
       onLinkStop={onLinkStop}
+      onCloseSession={onCloseSession}
     />
   );
+}
+
+function recoveryOf(overrides: Partial<SessionRecovery> = {}): SessionRecovery {
+  return { reconnect: vi.fn(), reconnectBusy: false, reconnectFailed: false, stopReconnecting: vi.fn(), stopBusy: false, ...overrides };
+}
+
+function exited({ problem = "", code }: { problem?: string; code: number }): TerminalSession {
+  return { ...connected, state: "exited", problem, exited: { code, signal: "", at: "2026-08-14T09:30:00Z" } };
 }
 
 afterEach(() => {
@@ -124,6 +141,55 @@ describe("切れているターミナルの知らせ", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Waiting for the network");
     expect(screen.getByRole("status")).not.toHaveTextContent("2/5");
+  });
+
+  it("自動再接続をあきらめたあとは、切断されたことと理由を言い、［再接続］と［閉じる］を出し続ける", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const recovery = recoveryOf();
+    const onCloseSession = vi.fn();
+    render(<Pill session={exited({ problem: "reconnect_exhausted", code: 255 })} recovery={recovery} onCloseSession={onCloseSession} />);
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Disconnected");
+    expect(status).toHaveTextContent("Could not reconnect");
+    // 自動では消さない。
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByRole("status")).toHaveTextContent("Disconnected");
+
+    await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(recovery.reconnect).toHaveBeenCalledOnce();
+    expect(onCloseSession).toHaveBeenCalledOnce();
+  });
+
+  it("［再接続］が断られたら、そう言い、もう一度押せる", () => {
+    render(<Pill session={exited({ problem: "reconnect_stopped", code: -1 })} recovery={recoveryOf({ reconnectFailed: true })} onCloseSession={vi.fn()} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("DisconnectedCould not reconnect");
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeEnabled();
+  });
+
+  it("接続を断られて終わったセッションは、つながらないことと理由を言い、切断されたとは言わない", () => {
+    render(<Pill session={exited({ problem: "connect_refused", code: -1 })} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Could not connect");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Disconnected");
+  });
+
+  it("exit で終わったローカルのシェルは、終わったことだけを言い、［閉じる］だけを出す", () => {
+    const { alias: _alias, ...shell } = { ...exited({ code: 0 }), kind: "shell" as const };
+    render(<Pill session={shell} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^Session ended/);
+    expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+  });
+
+  it("sshcエンジンにもう無いセッションは、閉じるだけにする", () => {
+    render(<Pill link={{ phase: "stopped", gone: true }} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("The sshc engine no longer has this session");
+    expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
   });
 
   it("つながり直した直後は、つながったと言い、ボタンを出さない", () => {

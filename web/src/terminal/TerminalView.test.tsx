@@ -542,31 +542,16 @@ describe("TerminalView", () => {
       expect(openNavigation).toHaveBeenCalledOnce();
     });
 
-    it("keeps a phone's notices behind a button in the top bar, and shows them when it is tapped", async () => {
+    it("shows a phone's lost connection in the pill over the dimmed terminal, with nothing to open first", () => {
       render(<TerminalView session={{
         ...session, kind: "ssh", alias: "bastion", title: "bastion", state: "exited",
         exited: { code: -1, signal: "", at: "2026-08-26T01:00:00Z", connectionLost: true },
       }} onReconnect={vi.fn().mockResolvedValue(true)} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} />);
 
-      const button = screen.getByRole("button", { name: "Notices" });
-      expect(button).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByText("The SSH connection was lost.")).toBeNull();
-      expect(screen.queryByRole("region", { name: "The SSH connection was lost." })).toBeNull();
-
-      await userEvent.click(button);
-      const card = screen.getByRole("region", { name: "The SSH connection was lost." });
-      expect(card).toHaveFocus();
-      expect(button).toHaveAttribute("aria-expanded", "true");
-      // Shown over the terminal together, the strip leaves it to the card.
-      expect(screen.getAllByText("The SSH connection was lost.")).toHaveLength(1);
-
-      await userEvent.click(within(card).getByRole("button", { name: "Hide this notice" }));
-      expect(screen.queryByText("The SSH connection was lost.")).toBeNull();
-      expect(button).toHaveAttribute("aria-expanded", "false");
-
-      await userEvent.click(button);
-      await userEvent.keyboard("{Escape}");
-      expect(screen.queryByText("The SSH connection was lost.")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Notices" })).toBeNull();
+      expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Disconnected");
+      expect(document.querySelector("[data-terminal-host]")).toHaveAttribute("data-offline");
+      expect(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();
     });
 
     it("shows no notices button while a phone's session has nothing to say", async () => {
@@ -879,8 +864,9 @@ describe("TerminalView", () => {
     });
     render(<TerminalView session={session} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: ticket }} />);
 
-    expect(await screen.findByText(/session no longer exists/)).toBeVisible();
+    expect(await screen.findByText(/no longer has this session/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
   });
 
   it("does not retry after the program exited", async () => {
@@ -900,8 +886,8 @@ describe("TerminalView", () => {
     render(<TerminalView session={{ ...session, kind: "ssh", alias: "bastion", title: "bastion", state: "exited", exited: { code: 255, signal: "", at: "2026-08-26T01:00:00Z" } }} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: ticket }} onReconnect={onReconnect} />);
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(1));
 
-    const card = screen.getByRole("region", { name: "The program exited with status 255." });
-    await userEvent.click(within(card).getByRole("button", { name: "Reconnect" }));
+    expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Session endedexited 255");
+    await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
 
     expect(onReconnect).toHaveBeenCalledOnce();
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(2));
@@ -911,12 +897,11 @@ describe("TerminalView", () => {
     const onReconnect = vi.fn().mockResolvedValue(false);
     render(<TerminalView session={{ ...session, kind: "ssh", alias: "bastion", title: "bastion", state: "exited", exited: { code: 255, signal: "", at: "2026-08-26T01:00:00Z" } }} onReconnect={onReconnect} />);
 
-    const strip = await screen.findAllByRole("button", { name: "Reconnect" });
-    await userEvent.click(strip[0]!);
+    await userEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
 
-    // The strip and the card share the attempt: both say it failed and offer Reconnect again.
-    expect(await screen.findAllByText(/could not be reconnected/)).toHaveLength(2);
-    for (const button of screen.getAllByRole("button", { name: "Reconnect" })) expect(button).toBeEnabled();
+    // 1つの知らせが失敗を言い、もう一度［再接続］を出す。
+    expect(await screen.findByText(/Could not reconnect/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeEnabled();
   });
 
   it("does not offer SSH reconnect for an exited local shell", () => {

@@ -8,7 +8,8 @@ import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 // 一行の知らせを読み切れて、居座らない長さ。Terminal の知らせと同じにする。
 export const toastVisibleMs = 2500;
 
-type VisibleToast = { id: number; message: string; tone: ToastTone };
+// key は ShowToast の key。文を替えると別の値になるので、消えるまでの時間を数え直す（下の effect）。
+type VisibleToast = { id: number; message: string; tone: ToastTone; key: string | undefined };
 
 // ToastProvider は、アプリに一つだけ置き、useToast で出した知らせを画面の下に出す。スマホの
 // 浮かせた下タブがあれば、その上に出す。
@@ -25,7 +26,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const showToast = useCallback<ShowToast>((message, options) => {
     nextId.current += 1;
-    setToast({ id: nextId.current, message, tone: options?.tone ?? "neutral" });
+    const id = nextId.current;
+    const key = options?.key;
+    const tone = options?.tone ?? "neutral";
+    setToast((current) => current !== null && key !== undefined && current.key === key
+      ? { ...current, message, tone }
+      : { id, message, tone, key });
   }, []);
 
   useEffect(() => {

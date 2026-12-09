@@ -277,6 +277,9 @@ export function CommandPalette({
       onDismiss={onClose}
       closeOnOutside
       initialFocusRef={input}
+      // 検索は打つために開くので、スマホでも入力欄にフォーカスしてキーボードを上げる（ユーザーの判断、2026-12-09）。
+      // 開く側（useShellLayers）は、タップの処理の中で描き終える。
+      raisesKeyboard
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
       placement="palette"
       zIndexClassName="z-palette"

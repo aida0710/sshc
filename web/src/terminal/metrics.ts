@@ -1,3 +1,4 @@
+import type { ScreenTextArea } from "./screenPreviewFit";
 
 export type MeasurableTerminal = {
   readonly element: HTMLElement | undefined;
@@ -30,14 +31,23 @@ export function terminalScreen(view: MeasurableTerminal): HTMLElement | null {
   return surface(view);
 }
 
-// screenInset は、ターミナルの枠 frame（[data-terminal-host] を中に持つ要素）の中で、xterm.js の画面が字の周りに置く
-// 余白（index.css の [data-terminal-host] > .xterm）の、枠の中の幅に対する比である。セッションの全体表示の縮小画面が、
-// 同じ比の余白を置くのに使う。ターミナルがまだ組み立てられていなければ 0。
-export function screenInset(frame: HTMLElement): number {
-  const root = frame.querySelector<HTMLElement>("[data-terminal-host] > .xterm");
-  if (root === null || frame.clientWidth === 0) return 0;
-  const padding = Number.parseFloat(getComputedStyle(root).paddingLeft);
-  return Number.isFinite(padding) ? padding / frame.clientWidth : 0;
+// screenTextArea は、ターミナルの枠 frame（[data-terminal-host] を中に持つ要素）の線の内側で、xterm.js が字を描く領域
+// （.xterm-screen）の比である（ScreenTextArea）。セッションの全体表示の縮小画面が、同じ所に同じ大きさで字を並べるのに
+// 使う。位置は host から測る。スマホでキーボードを開くと host を上へ滑らせる（keyboardSlide.ts）が、字の領域は host と
+// 一緒に動くので、枠の中での置き場所は変わらない。ターミナルがまだ組み立てられていなければ null。
+export function screenTextArea(frame: HTMLElement): ScreenTextArea | null {
+  const host = frame.querySelector<HTMLElement>("[data-terminal-host]");
+  const screen = host?.querySelector<HTMLElement>(":scope > .xterm .xterm-screen") ?? null;
+  if (host === null || screen === null || frame.clientWidth === 0 || frame.clientHeight === 0) return null;
+  const hostBox = host.getBoundingClientRect();
+  const drawn = screen.getBoundingClientRect();
+  if (drawn.width === 0 || drawn.height === 0) return null;
+  return {
+    left: (host.offsetLeft + drawn.left - hostBox.left) / frame.clientWidth,
+    top: (host.offsetTop + drawn.top - hostBox.top) / frame.clientHeight,
+    width: drawn.width / frame.clientWidth,
+    height: drawn.height / frame.clientHeight,
+  };
 }
 
 // The part of xterm's render dimensions that a font or DPI change alters.

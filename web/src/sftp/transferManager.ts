@@ -376,8 +376,8 @@ export class SFTPTransferManager {
     if (firstFailure !== undefined) throw firstFailure;
   }
 
-  dismissNotice(id: string): void {
-    this.ledger.dismissNotice(id);
+  dismissNotices(ids: readonly string[]): void {
+    this.ledger.dismissNotices(ids);
   }
 
   private get jobs(): readonly ManagedTransferJob[] {

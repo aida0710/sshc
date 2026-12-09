@@ -141,7 +141,7 @@ type TerminalViewProps = {
   onProgramStateChanged?: () => void;
   onReconnect?: () => Promise<boolean>;
   onStopReconnect?: () => Promise<boolean>;
-  // onCloseSession は、このセッションを閉じる。終わったセッションのカードが出す。
+  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせ（TerminalOfflinePill）が出す。
   onCloseSession?: () => void;
   // onAnswerHostKey は、接続が尋ねている知らないホスト鍵を信頼するかに答える（hostKeyQuestion）。
   onAnswerHostKey?: (fingerprint: string, accept: boolean) => Promise<boolean>;
@@ -329,7 +329,6 @@ export function TerminalView({
     session,
     problem,
     link,
-    reconnectFailed: recovery.reconnectFailed,
     answersHostKey: hostKeyAnswer.answer !== undefined,
     mobile,
   });
@@ -738,6 +737,7 @@ export function TerminalView({
       recovery={recovery}
       onLinkNow={() => assembled.current?.link.connect()}
       onLinkStop={() => assembled.current?.link.stopRetrying()}
+      onCloseSession={onCloseSession}
     />
   );
 
@@ -774,7 +774,9 @@ export function TerminalView({
   );
 
   return (
-    <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative flex min-h-0 flex-1 flex-col">
+    // 中の重なり（覆う知らせ、チャット、帯）は、ターミナルの上でだけ順を決める（isolate）。スマホで開く引き出しの
+    // ナビゲーション（z-40）より手前に、覆う知らせ（z-40）が出ないためである。
+    <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative isolate flex min-h-0 flex-1 flex-col">
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
         headerDrag={headerDrag} programBackground={headerProgramBackground}>
         {mobile ? null : (
@@ -901,7 +903,6 @@ export function TerminalView({
               key={notices.card.key}
               notice={notices.card}
               session={session}
-              recovery={recovery}
               hostKeyAnswer={hostKeyAnswer}
               notificationPermission={notices.notificationPermission}
               focus={{
@@ -914,7 +915,6 @@ export function TerminalView({
                   if (!live.current.touch) terminal.current?.focus();
                 },
               }}
-              onCloseSession={onCloseSession}
               onAnswerPasswordSave={onAnswerPasswordSave}
               onDismiss={notices.dismissCard}
               onResumeProgram={resumeProgram}

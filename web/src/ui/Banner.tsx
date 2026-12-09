@@ -3,16 +3,13 @@ import type { ReactNode } from "react";
 // BannerTone は帯の地と線。地の色は帯ごとに決まっていて、そろえない（知らせの地を1つにしたら、前の色のほうが
 // 好まれた）。
 // - notice: 待っていること・確かめてほしいこと（琥珀）。ターミナルの再接続中、区画の知らせ。
-// - quiet: 終わったことの知らせ（カードの地）。終わったセッション。字の色は中身が決める（正常に終われば淡く、
-//   失敗なら赤）。
 // - danger: 失敗の知らせ（薄い赤の地）。字の色は中身が決める。
 // - plain: 地を付けず、下に線だけを引く。プレビューの上の失敗の1行。
 // - overlay: 写真や動画の上に重ねた暗い見出しの中。地も線も付けない（高さは線のある帯と同じ）。
-export type BannerTone = "notice" | "quiet" | "danger" | "plain" | "overlay";
+export type BannerTone = "notice" | "danger" | "plain" | "overlay";
 
 const bannerTones: Record<BannerTone, string> = {
   notice: "border-notice-line bg-notice text-notice-ink",
-  quiet: "border-line bg-card",
   danger: "border-danger/40 bg-danger/5",
   plain: "border-line",
   overlay: "border-transparent",

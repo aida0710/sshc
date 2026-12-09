@@ -13,23 +13,11 @@ describe("terminalNoticeFor", () => {
     expect(terminalNoticeFor(session, live)).toBeNull();
   });
 
-  it("leaves a clean exit to the strip, and puts a lost connection or a failed program in a card", () => {
+  it("has no card for an ended session, whose pill over the terminal says why and what to do", () => {
     expect(terminalNoticeFor(ended({ code: 0, signal: "", at: "2026-11-02T09:30:00Z" }), live)).toBeNull();
-    expect(terminalNoticeFor(ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z", connectionLost: true }), live)?.kind).toBe("ended");
-    expect(terminalNoticeFor(ended({ code: 3, signal: "", at: "2026-11-02T09:30:00Z" }), live)?.kind).toBe("ended");
-    expect(terminalNoticeFor(ended({ code: 0, signal: "", at: "2026-11-02T09:30:00Z" }, "reconnect_stopped"), live)?.kind).toBe("ended");
-  });
-
-  it("names each ending apart, so a card hidden for one ending shows for the next", () => {
-    const first = terminalNoticeFor(ended({ code: 3, signal: "", at: "2026-11-02T09:30:00Z" }), live);
-    const reconnectedByHand = { ...ended({ code: 3, signal: "", at: "2026-11-02T10:30:00Z" }), startedAt: "2026-11-02T10:00:00Z" };
-    expect(first?.key).not.toBe(terminalNoticeFor(reconnectedByHand, live)?.key);
-  });
-
-  it("keeps one card while the list catches up with the stream that reported the end", () => {
-    const reported = terminalNoticeFor(ended({ code: 3, signal: "", at: "" }), live);
-    const listed = terminalNoticeFor(ended({ code: 3, signal: "", at: "2026-11-02T09:30:00Z" }), live);
-    expect(reported?.key).toBe(listed?.key);
+    expect(terminalNoticeFor(ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z", connectionLost: true }), live)).toBeNull();
+    expect(terminalNoticeFor(ended({ code: 3, signal: "", at: "2026-11-02T09:30:00Z" }), live)).toBeNull();
+    expect(terminalNoticeFor(ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z" }, "reconnect_stopped"), live)).toBeNull();
   });
 
   it("has no card while an automatic reconnect covers the terminal", () => {
@@ -52,7 +40,7 @@ describe("terminalNoticeFor", () => {
   it("asks for the notification permission only when nothing about the session comes first", () => {
     expect(terminalNoticeFor(session, live, true)?.kind).toBe("notification-permission");
     const lost = ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z", connectionLost: true });
-    expect(terminalNoticeFor(lost, live, true)?.kind).toBe("ended");
+    expect(terminalNoticeFor(lost, live, true)).toBeNull();
   });
 
   it("asks about a typed password in a session that works, after what stops it working", () => {
