@@ -8,7 +8,7 @@ export type FontSizeTip = {
   shown: boolean;
   // show は、ティップを出し、消えるまでの時間を数え直す。
   show: () => void;
-  // hold は、ポインタがティップの上にあるあいだ、消さずにおく。release で時間を数え直す。
+  // hold は、ポインタがティップの上にあるあいだ、消さずにおく。release で時間を数え直す（hold していなければ何もしない）。
   hold: () => void;
   release: () => void;
 };
@@ -32,6 +32,7 @@ export function useFontSizeTip(): FontSizeTip {
     stopCounting();
   }, [stopCounting]);
   const release = useCallback(() => {
+    if (!held.current) return;
     held.current = false;
     count();
   }, [count]);

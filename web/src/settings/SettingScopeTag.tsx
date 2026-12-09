@@ -1,7 +1,7 @@
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Tag } from "../ui/Tag";
-import { presetName } from "./PresetPicker";
+import { presetName } from "./presetName";
 import { useScreenPreset } from "./screenPreset";
 import { useShownRunTarget, useThisMachineSettings } from "./settingsStore";
 

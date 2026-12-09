@@ -6,13 +6,15 @@ import { fontSizeTipVisibleMs, useFontSizeTip, type FontSizeTip as FontSizeTipSt
 
 let tip: FontSizeTipState;
 
-function Tip({ size, onReset = () => {} }: { size: number; onReset?: () => void }) {
+type TipActions = { onReset?: () => void; onMakeDefault?: () => void };
+
+function Tip({ size, onReset = () => {}, onMakeDefault = () => {} }: { size: number } & TipActions) {
   tip = useFontSizeTip();
-  return <FontSizeTip tip={tip} size={size} settingsSize={13} onReset={onReset} />;
+  return <FontSizeTip tip={tip} size={size} settingsSize={13} onReset={onReset} onMakeDefault={onMakeDefault} />;
 }
 
-function renderTip(size: number, onReset?: () => void) {
-  return render(<LanguageProvider initial="en"><Tip size={size} {...(onReset === undefined ? {} : { onReset })} /></LanguageProvider>);
+function renderTip(size: number, actions: TipActions = {}) {
+  return render(<LanguageProvider initial="en"><Tip size={size} {...actions} /></LanguageProvider>);
 }
 
 describe("FontSizeTip", () => {
@@ -21,7 +23,7 @@ describe("FontSizeTip", () => {
 
   it("shows nothing until the size is changed, then the size and a reset to the size in Settings", () => {
     const reset = vi.fn();
-    renderTip(16, reset);
+    renderTip(16, { onReset: reset });
     expect(screen.queryByRole("status")).toBeNull();
 
     act(() => tip.show());
@@ -31,7 +33,16 @@ describe("FontSizeTip", () => {
     expect(screen.getByRole("button", { name: "Reset" })).toHaveAttribute("title", "Back to the size in Settings (13px)");
   });
 
-  it("offers no reset at the size in Settings", () => {
+  it("offers to make a size other than the one in Settings the default, next to the reset", () => {
+    const makeDefault = vi.fn();
+    renderTip(16, { onMakeDefault: makeDefault });
+    act(() => tip.show());
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Reset", "Make default"]);
+    fireEvent.click(screen.getByRole("button", { name: "Make default" }));
+    expect(makeDefault).toHaveBeenCalledOnce();
+  });
+
+  it("offers no reset and nothing to make the default at the size in Settings", () => {
     renderTip(13);
     act(() => tip.show());
     expect(screen.getByRole("status")).toHaveTextContent("13px");
@@ -56,9 +67,24 @@ describe("FontSizeTip", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("keeps the focus where it was when the reset is pressed", () => {
+  it("goes away a while after its size is back at the one in Settings, though the pointer never left it", () => {
+    // ボタンが消えてティップが縮むと、ポインタはティップの外に残っても pointerleave を受け取らない。
+    const { rerender } = renderTip(16);
+    act(() => tip.show());
+    fireEvent.pointerEnter(screen.getByRole("status"));
+    rerender(<LanguageProvider initial="en"><Tip size={13} /></LanguageProvider>);
+    act(() => tip.show());
+    act(() => { vi.advanceTimersByTime(fontSizeTipVisibleMs); });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps the focus where it was when either button is pressed", () => {
     renderTip(16);
     act(() => tip.show());
-    expect(fireEvent.mouseDown(screen.getByRole("button", { name: "Reset" }))).toBe(false);
+    for (const name of ["Reset", "Make default"]) {
+      const button = screen.getByRole("button", { name });
+      expect(fireEvent.pointerDown(button)).toBe(false);
+      expect(fireEvent.mouseDown(button)).toBe(false);
+    }
   });
 });

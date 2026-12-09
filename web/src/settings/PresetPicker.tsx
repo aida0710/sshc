@@ -6,6 +6,7 @@ import { sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
 import { Notice } from "../ui/surface";
 import { newIdentifier } from "../ui/randomIdentifier";
+import { presetName } from "./presetName";
 import { chooseScreenPreset, useScreenPreset } from "./screenPreset";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { standardPresetId, updateThisMachinePresets, useShownRunTarget, useThisMachineSettings, type SettingsPreset } from "./settingsStore";
@@ -17,11 +18,6 @@ const maxPresets = 16;
 const maxPresetNameLength = 80;
 
 type Naming = { kind: "create" } | { kind: "rename"; name: string };
-
-// presetName is how a preset is named on screen: the standard one has no name of its own.
-export function presetName(preset: SettingsPreset, standardName: string): string {
-  return preset.id === standardPresetId ? standardName : preset.name ?? "";
-}
 
 // PresetPicker は、画面の設定のページが編集するプリセットを選ぶ。そのプリセットをこの画面が読んでいるかを示し、
 // 読んでいなければ、この画面で使うボタンを出す。プリセットの追加、名前の変更、削除もここにある。プリセットは
