@@ -69,6 +69,9 @@ type oscObserver struct {
 	chunks          map[string]*kittyNotification
 	reports         oscReports
 	programProgress *ProgramProgress
+	// observed は、Observe が調べているかたまりの中で、調べ終えたバイトの数である。報告を受け取る側は、報告された
+	// シーケンスがかたまりのどこで終わったかを、これで知る。
+	observed int
 }
 
 // oscReports は、oscObserver が見たものを受け取る。nil の欄の種類は無視する。
@@ -99,7 +102,8 @@ func newOSCObserver(reports oscReports) *oscObserver {
 
 // Observe は、かたまり1つを調べる。シーケンスは、かたまりの境をまたぐことがある。
 func (o *oscObserver) Observe(chunk []byte) {
-	for _, value := range chunk {
+	for index, value := range chunk {
+		o.observed = index + 1
 		switch o.state {
 		case oscText:
 			if value == '\x1b' {
