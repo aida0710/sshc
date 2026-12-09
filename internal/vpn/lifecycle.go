@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"sshc/internal/connectionlog"
 )
 
 // ルートひとつぶんの寿命を持つ。どこまで用意できたか、いま何本通っているか、
@@ -42,8 +44,11 @@ type routeState struct {
 	changedAt uint64
 
 	// phase は、ルートを用意しているあいだの段階である。起動中は transition が
-	// 握られたままなので、段階は鍵を使わずに読み書きする。
+	// 握られたままなので、段階は transition を待たずに読める。
 	phase atomic.Value
+	// phaseChanged は、段階が次に変わったときに閉じる。鍵を待っている起動が、進んでいる
+	// 起動の段階を追うのに使う。追っている起動が無ければ nil。
+	phaseChanged chan struct{}
 
 	// cancelStart は、transition を握って進んでいる起動を、理由を添えて打ち切る。起動して
 	// いなければ nil。停止を頼まれたら、起動が終わるのを待たずに打ち切る。
@@ -95,7 +100,44 @@ func (phase StartPhase) Notice() string {
 
 // enterPhase は、いまの段階を記録する。空文字列は用意していないことを表す。
 func (state *routeState) enterPhase(phase StartPhase) {
+	state.use.Lock()
+	defer state.use.Unlock()
 	state.phase.Store(phase)
+	if state.phaseChanged != nil {
+		close(state.phaseChanged)
+		state.phaseChanged = nil
+	}
+}
+
+// phaseAndNextChange は、いまの段階と、段階が次に変わったときに閉じるチャネルを返す。
+func (state *routeState) phaseAndNextChange() (StartPhase, <-chan struct{}) {
+	state.use.Lock()
+	defer state.use.Unlock()
+	if state.phaseChanged == nil {
+		state.phaseChanged = make(chan struct{})
+	}
+	return state.currentPhase(), state.phaseChanged
+}
+
+// lockForStart は、起動のために transition を取る。ほかの起動が transition を握って進んで
+// いるあいだは、その段階の知らせ（StartPhase.Notice）を ctx の接続ログにも書く。待つ側の
+// Terminal に何も出ないと、イメージの作成の数分のあいだ、固まったように見える。
+func (state *routeState) lockForStart(ctx context.Context) error {
+	acquired := make(chan error, 1)
+	go func() { acquired <- state.transition.lock(ctx) }()
+	announced := map[StartPhase]bool{}
+	for {
+		phase, changed := state.phaseAndNextChange()
+		if notice := phase.Notice(); notice != "" && !announced[phase] {
+			announced[phase] = true
+			connectionlog.Say(ctx, connectionlog.Notice, "%s", notice)
+		}
+		select {
+		case err := <-acquired:
+			return err
+		case <-changed:
+		}
+	}
 }
 
 // currentPhase は、いまの段階を返す。
