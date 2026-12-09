@@ -196,16 +196,43 @@ const publishedCommit = "0123456789abcdef0123456789abcdef01234567"
 // 導入例の照合（check-pinned-installers.sh）を、このテストの外に置くためにプレリリースにする。
 const publishedPrereleaseTag = "v9.8.7-rc.1"
 
-// writeFreshVPNSnapshot は、publish.sh が古さを警告する VPN イメージの Ubuntu snapshot を、
-// 今日の日付で置く。警告の行でテストの出力を埋めないためである。
-func writeFreshVPNSnapshot(t *testing.T, repository string) {
+// writeVPNImage は、publish.sh が確かめる VPN イメージの中身をテストのリポジトリに置き、その
+// タグを返す。Ubuntu snapshot は今日の日付にする（古さの警告でテストの出力を埋めない）。タグは、
+// 本物の vpn-image-tag.sh を写して計算する。publish.sh も、リポジトリのこのスクリプトを使う。
+func writeVPNImage(t *testing.T, repository string) string {
 	t.Helper()
-	directory := filepath.Join(repository, "internal", "vpn", "container")
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		t.Fatal(err)
+	container := filepath.Join(repository, "internal", "vpn", "container")
+	scripts := filepath.Join(repository, "scripts", "ci")
+	for _, directory := range []string{container, scripts} {
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	snapshot := "snapshot=" + time.Now().UTC().Format("20060102") + "T000000Z\n"
-	if err := os.WriteFile(filepath.Join(directory, "Dockerfile"), []byte(snapshot), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(container, "Dockerfile"), []byte(snapshot), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tagScript, err := os.ReadFile(filepath.Join("..", "..", "scripts", "ci", "vpn-image-tag.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(scripts, "vpn-image-tag.sh")
+	if err := os.WriteFile(copied, tagScript, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tag, err := exec.Command("bash", copied, container).Output()
+	if err != nil {
+		t.Fatalf("vpn-image-tag.sh: %v", err)
+	}
+	return strings.TrimSpace(string(tag))
+}
+
+// pinPublishedVPNImage は、sshc が取得する公開済みの VPN イメージを、tag のものとして置く。
+func pinPublishedVPNImage(t *testing.T, repository, tag string) {
+	t.Helper()
+	pinned := "var defaultPublishedImage = publishedImage{\n\ttag:       \"" + tag + "\",\n}\n"
+	path := filepath.Join(repository, "internal", "vpn", "published_image.go")
+	if err := os.WriteFile(path, []byte(pinned), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -254,7 +281,14 @@ func TestPublishTagsOnlyACommitWhoseMainCISucceeded(t *testing.T) {
 		conclusion string
 		wantTag    bool
 		wantOutput string
+		// publishedImageIsStale は、sshc が取得する公開済みの VPN イメージが、いまのコンテナの
+		// 中身のものでないことを表す。
+		publishedImageIsStale bool
 	}{
+		// 公開済みのイメージが別の中身のままリリースすると、ユーザーのマシンは取得できず、
+		// snapshot.ubuntu.com からの作成に戻る。
+		{name: "the published VPN image is of other contents", ciRuns: workflowRunList(t, ciOnTheCommit),
+			conclusion: "success", publishedImageIsStale: true, wantOutput: "the published VPN image is pinned"},
 		{name: "CI never ran", ciRuns: workflowRunList(t),
 			wantOutput: "no main CI run exists for " + publishedCommit},
 		{name: "CI ran on another commit", ciRuns: workflowRunList(t, ciOnAnotherCommit),
@@ -280,7 +314,11 @@ func TestPublishTagsOnlyACommitWhoseMainCISucceeded(t *testing.T) {
 			if err := os.WriteFile(notes, []byte("# "+publishedPrereleaseTag+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			writeFreshVPNSnapshot(t, repository)
+			publishedTag := writeVPNImage(t, repository)
+			if test.publishedImageIsStale {
+				publishedTag = "000000000000"
+			}
+			pinPublishedVPNImage(t, repository, publishedTag)
 			gitCalls := filepath.Join(root, "git-calls")
 
 			fakeCommands := map[string]string{
