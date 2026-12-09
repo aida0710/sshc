@@ -186,12 +186,44 @@ func TestUnknownForegroundKeepsTheTitleAsItWas(t *testing.T) {
 	}
 }
 
+// tmuxStub は、シェルの代わりに tmux のセッションを開いた接続の Process である。
+type tmuxStub struct{ *foregroundStub }
+
+func (tmuxStub) OpenedTmuxSession() bool { return true }
+
+// newConnectionForTitle は、接続名 r100 の SSH のセッションである。どの SSH のセッションも、［tmuxで開く］に
+// 備えて tmux のセッションの名前を取ってある。
+func newConnectionForTitle(process Process) *Session {
+	session := &Session{
+		id: "s1", kind: KindSSH, alias: "r100", title: "r100", fallbackTitle: "r100", titleSource: TitleConnection,
+		generation: 1, state: StateConnected, buffer: NewRing(32), process: process, tmuxSession: "sshc-r100",
+	}
+	session.recomputeTitleLocked()
+	return session
+}
+
 func TestTmuxConnectionKeepsItsTitle(t *testing.T) {
 	shell := newShellForTitle()
-	shell.session.tmuxSession = "sshc-r100"
-	shell.session.acceptTitle(1, "r100")
+	shell.session = newConnectionForTitle(tmuxStub{shell.process})
+	shell.process.runs(4242, "tmux")
+	shell.wait(runningCommandTitleDelay)
 	if got := shell.title(); got != "r100" {
-		t.Fatalf("title of a tmux connection = %q", got)
+		t.Fatalf("title of a tmux connection = %q, want the connection name", got)
+	}
+}
+
+// ［tmuxで開く］を選んでいない接続や、接続先に tmux が無くてシェルで開いた接続は、tmux の名前を取ってあっても、
+// ほかのセッションと同じく前面のプログラムとフォルダから名前を作る。
+func TestConnectionThatOpenedAShellIsNamedAfterItsProgram(t *testing.T) {
+	shell := newShellForTitle()
+	shell.session = newConnectionForTitle(shell.process)
+	if got := shell.title(); got != "bash ~/src" {
+		t.Fatalf("title of a connection with a shell = %q, want the program and its folder", got)
+	}
+	shell.process.runs(4242, "vim")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.title(); got != "vim ~/src" {
+		t.Fatalf("title with vim in front = %q", got)
 	}
 }
 

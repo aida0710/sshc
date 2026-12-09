@@ -40,7 +40,9 @@ type Session struct {
 	// タイムアウトまで goroutine とソケットを保持する。
 	cancel context.CancelFunc
 
-	// resumedTmux は、動いていた tmux のセッションに戻ったことを表す。Ready の前に書く。
+	// openedTmux は、シェルの代わりに tmux のセッションを開いたことを表す。resumedTmux は、それが動いていた
+	// セッションだったことを表す。どちらも Ready の前に書く。
+	openedTmux  atomic.Bool
 	resumedTmux atomic.Bool
 
 	mutex    sync.Mutex
@@ -97,6 +99,9 @@ func newSession(size terminal.Size, cancel context.CancelFunc) *Session {
 	session.claudeCode = claudecode.NewRemoteFinder(claudeCodeHost{session: session})
 	return session
 }
+
+// OpenedTmuxSession は、シェルの代わりに tmux のセッションを開いたかを報告する。
+func (s *Session) OpenedTmuxSession() bool { return s.openedTmux.Load() }
 
 // ResumedTmuxSession は、動いていた tmux のセッションに戻ったかを報告する。
 func (s *Session) ResumedTmuxSession() bool { return s.resumedTmux.Load() }

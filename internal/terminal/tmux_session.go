@@ -19,6 +19,15 @@ func resumedTmuxSession(process Process) bool {
 	return ok && resuming.ResumedTmuxSession()
 }
 
+// TmuxOpening は、シェルの代わりに tmux のセッションを開いたかを知っている Process が実装する。［tmuxで開く］の
+// 接続でも、接続先に tmux が無いときや、Host ブロックに RemoteCommand があるときは、シェルで開く（sshclient）。
+type TmuxOpening interface{ OpenedTmuxSession() bool }
+
+func openedTmuxSession(process Process) bool {
+	opening, ok := process.(TmuxOpening)
+	return ok && opening.OpenedTmuxSession()
+}
+
 // tmuxSessionName は、接続の tmux のセッションの名前である。tmux が自分で変える文字（`.` と `:`）と、シェルが
 // 解釈する文字は `_` にする。そのため、名前は引用符なしでコマンドに書ける。
 func tmuxSessionName(alias string) string {
@@ -48,6 +57,9 @@ func ValidTmuxSessionName(name string) bool {
 // 前に持っていた名前が空いていればそれを、そうでなければ、その接続の空いている最初の名前を選ぶ。同じ接続への
 // 2つのセッションが tmux のセッションを共有すると、同じ画面が出てしまう。呼び出し側が r.mutex を持つ。
 // 名前は、セッションが一覧に載るまで、r.pendingTmuxSessions で取られたままになる。
+//
+// 接続が tmux で開くかは、接続を開くコードが開くたびに決める（設定は開いたあとにも変わる）ので、SSH のセッション
+// にはどれも名前を取っておく。tmux を実際に開いたかは、Process に聞く（openedTmuxSession）。
 func (r *Registry) claimTmuxSessionLocked(spec Spec) string {
 	if spec.Kind != KindSSH || spec.Alias == "" {
 		return ""

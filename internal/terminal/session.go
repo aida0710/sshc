@@ -68,8 +68,8 @@ type Session struct {
 	connectedCallback func()
 	connectedOnce     sync.Once
 
-	// tmuxSession は、このセッションの接続が開く tmux のセッションの名前である。接続が tmux を使うときだけ入る。
-	// 変わることは無い。tmux_session.go。
+	// tmuxSession は、このセッションの接続が tmux で開くときに使う、tmux のセッションの名前である。SSH のセッション
+	// にはどれも入り、接続が tmux を使うかは表さない（openedTmuxSession）。変わることは無い。tmux_session.go。
 	tmuxSession string
 	// resumeProgram は、このセッションが失ったシェルで走っていたプログラム（OSC 7501 の名前）である。ユーザーが
 	// 新しいシェルで何かを実行するまで持つ。resume_program.go。

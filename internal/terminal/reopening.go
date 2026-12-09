@@ -11,7 +11,7 @@ type Reopening struct {
 	PinnedTitle string
 	// WorkingDirectory は、セッションが1度も報告しなかったとき "" である。
 	WorkingDirectory string
-	// TmuxSession は、接続が tmux を使うときに、その接続が開く tmux のセッションの名前である。
+	// TmuxSession は、接続が tmux で開くときに使う、tmux のセッションの名前である。SSH のセッションにはどれも入る。
 	TmuxSession string
 	// ResumeProgram は、新しいシェルで起動し直せるプログラムの、OSC 7501 の名前である。無ければ ""。
 	ResumeProgram string

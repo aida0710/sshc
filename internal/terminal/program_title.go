@@ -98,8 +98,8 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool) shownT
 		name = program.Name
 	}
 	plain.program = name
-	// tmux を開く接続では、シェルの代わりに tmux のクライアントが前面にいる。「tmux ~」より接続名のほうが分かる。
-	if s.titlePinned || name == "" || s.tmuxSession != "" {
+	// tmux を開いた接続では、シェルの代わりに tmux のクライアントが前面にいる。「tmux ~」より接続名のほうが分かる。
+	if s.titlePinned || name == "" || openedTmuxSession(s.process) {
 		return plain
 	}
 	if title := s.shell.title; title != "" {

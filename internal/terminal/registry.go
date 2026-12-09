@@ -42,7 +42,7 @@ type Spec struct {
 	// 送るものを返す。nil なら何も送らない。
 	Startup func() Startup
 	Cleanup func()
-	// TmuxSession は、前のエンジンでこのセッションが使っていた tmux のセッションの名前である。
+	// TmuxSession は、前のエンジンでこのセッションが取っていた tmux のセッションの名前である。
 	// 新しいセッションは空で、Registry が決める。
 	TmuxSession string
 	// ResumeProgram は、前のエンジンでこのセッションに動いていた、続きから始められるプログラムの

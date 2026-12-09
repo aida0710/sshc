@@ -39,8 +39,8 @@ type Session struct {
 	PinnedTitle  string        `json:"pinnedTitle,omitempty"`
 	// WorkingDirectory is absolute, or under the remote home (`~/src`) for SSH.
 	WorkingDirectory string `json:"workingDirectory,omitempty"`
-	// TmuxSession is the tmux session it opens, if its connection uses tmux, so
-	// the next engine returns to the same one.
+	// TmuxSession は、接続が tmux で開くときに使う、tmux のセッションの名前である。次のエンジンが同じ tmux の
+	// セッションへ戻るために残す。SSH のセッションにはどれも入る。
 	TmuxSession string `json:"tmuxSession,omitempty"`
 	// ResumeProgram is the OSC 7501 name of a program that ran in it and can be
 	// started again in the new shell.
