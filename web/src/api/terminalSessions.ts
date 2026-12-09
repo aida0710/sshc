@@ -2,7 +2,7 @@ import { apiClient, failureCode } from "./client";
 import { postEmpty, postJSON, putJSON } from "./guards";
 import { readOptions, type ReadScope } from "./readScope";
 import { engineStreamPath, engineTerminalBase } from "./remoteEngines";
-import type { components } from "./schema";
+import type { components, operations } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type TerminalForward = components["schemas"]["TerminalForward"];
@@ -11,6 +11,7 @@ export type TerminalSessionList = components["schemas"]["TerminalSessionList"];
 export type OpenTerminalSessionRequest = components["schemas"]["OpenTerminalSessionRequest"];
 export type OpenTerminalSessionResponse = components["schemas"]["OpenTerminalSessionResponse"];
 export type StartTerminalForwardRequest = components["schemas"]["StartTerminalForwardRequest"];
+type StartTerminalForwardOptions = NonNullable<operations["startTerminalForward"]["parameters"]["query"]>;
 export type TerminalStreamTicket = components["schemas"]["TerminalStreamTicket"];
 export type TerminalDirectory = components["schemas"]["TerminalDirectory"];
 export type TerminalConversation = components["schemas"]["TerminalConversation"];
@@ -36,9 +37,12 @@ export type TerminalSessionsApi = {
   answerTerminalHostKey(id: string, answer: TerminalHostKeyAnswer): Promise<TerminalSessionList>;
   // answerTerminalPasswordSave answers the session's passwordSaveQuestion.
   answerTerminalPasswordSave(id: string, answer: TerminalPasswordSaveAnswer): Promise<TerminalSessionList>;
+  // startTerminalForward は一時転送を開く。checkDestination なら、sshc エンジンは開く前に接続先から転送先へ1度
+  // つないでみて、つなげなければ転送を開かずに断る（terminal_forward_unreachable）。
   startTerminalForward(
     id: string,
     request: StartTerminalForwardRequest,
+    options?: StartTerminalForwardOptions,
   ): Promise<TerminalSessionList>;
   stopTerminalForward(
     id: string,
@@ -164,10 +168,11 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         ),
       );
     },
-    async startTerminalForward(id, request) {
+    async startTerminalForward(id, request, options = {}) {
+      const check = options.checkDestination === true ? "?checkDestination=true" : "";
       return validateTerminalSessionList(
         await postJSON<unknown>(
-          `${base}/sessions/${encodeURIComponent(id)}/forwards`,
+          `${base}/sessions/${encodeURIComponent(id)}/forwards${check}`,
           request,
         ),
       );

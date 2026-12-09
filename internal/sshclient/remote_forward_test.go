@@ -246,7 +246,7 @@ func TestStoppingRemoteForwardClosesItsActiveTunnelsAndKeepsTheSession(t *testin
 	}()
 	process, fixture := remoteForwardSession(t, remoteForwardSettings{})
 	controller := process.(terminal.ForwardController)
-	forward, err := controller.StartForward(terminal.ForwardRemote, fixture.reservePort(t), listener.Addr().String())
+	forward, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: fixture.reservePort(t), Destination: listener.Addr().String()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestRemoteForwardDenialIsVisibleWithoutEndingTheSession(t *testing.T) {
 	if len(forwards) != 1 || forwards[0].Problem != terminal.ForwardProblemRemoteDenied {
 		t.Fatalf("forwards = %#v", forwards)
 	}
-	forward, err := process.(terminal.ForwardController).StartForward(terminal.ForwardRemote, fixture.reservePort(t), "127.0.0.1:80")
+	forward, err := process.(terminal.ForwardController).StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: fixture.reservePort(t), Destination: "127.0.0.1:80"})
 	if err == nil || forward.Problem != terminal.ForwardProblemRemoteDenied {
 		t.Fatalf("temporary forward = %#v, %v", forward, err)
 	}
@@ -307,7 +307,7 @@ func TestRemoteForwardRejectsExternallyOriginatedConnections(t *testing.T) {
 		t.Fatal("remote listener reservation was released before its SSH request")
 	}
 	destination := echoServer(t)
-	forward, err := process.(terminal.ForwardController).StartForward(terminal.ForwardRemote, port, destination)
+	forward, err := process.(terminal.ForwardController).StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: port, Destination: destination})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestClosingTheSessionDoesNotWaitForRemoteListenerCancellation(t *testing.T)
 	process, fixture := remoteForwardSession(t, remoteForwardSettings{ignoreCancel: true})
 	port := fixture.reservePort(t)
 	destination := echoServer(t)
-	if _, err := process.(terminal.ForwardController).StartForward(terminal.ForwardRemote, port, destination); err != nil {
+	if _, err := process.(terminal.ForwardController).StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: port, Destination: destination}); err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan error, 1)
@@ -342,7 +342,7 @@ func TestClosingTheSessionCancelsAPendingRemoteListenRequest(t *testing.T) {
 	started := make(chan error, 1)
 	port := fixture.reservePort(t)
 	go func() {
-		_, err := process.(terminal.ForwardController).StartForward(terminal.ForwardRemote, port, "127.0.0.1:80")
+		_, err := process.(terminal.ForwardController).StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: port, Destination: "127.0.0.1:80"})
 		started <- err
 	}()
 	select {
@@ -394,7 +394,7 @@ func TestRemoteForwardDeliversTheResponseAfterTheCallerHalfCloses(t *testing.T) 
 		}
 	}()
 	process, fixture := remoteForwardSession(t, remoteForwardSettings{})
-	forward, err := process.(terminal.ForwardController).StartForward(terminal.ForwardRemote, fixture.reservePort(t), listener.Addr().String())
+	forward, err := process.(terminal.ForwardController).StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: fixture.reservePort(t), Destination: listener.Addr().String()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +432,7 @@ func TestRemoteForwardRejectsConnectionsAboveItsLimit(t *testing.T) {
 	}()
 	process, fixture := remoteForwardSession(t, remoteForwardSettings{})
 	controller := process.(terminal.ForwardController)
-	forward, err := controller.StartForward(terminal.ForwardRemote, fixture.reservePort(t), listener.Addr().String())
+	forward, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: fixture.reservePort(t), Destination: listener.Addr().String()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1425,6 +1425,8 @@ export const en = {
   "terminal.forwardProblem.permissionDenied": "Opening the local port is not permitted.",
   "terminal.forwardProblem.remoteDenied": "The SSH server refused the listener. Check its forwarding policy and whether the remote port is already in use.",
   "terminal.forwardProblem.remoteTimeout": "The SSH server did not answer in time, so the SSH connection was closed. Reconnect before trying again.",
+  "terminal.forwardProblem.remoteProhibited": "The host does not allow forwarding.",
+  "terminal.forwardProblem.destinationRefused": "Nothing on the host is listening on this port.",
   "terminal.forwardProblem.agentUnreachable": "No SSH agent is reachable from the sshc engine.",
   "terminal.forwardProblem.failed": "The forwarding could not be started.",
   "terminal.settingsHeading": "Terminal",

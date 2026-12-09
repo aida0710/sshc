@@ -65,16 +65,20 @@ func forwardingSession(t *testing.T, forwards []sshclient.ForwardSpec) (terminal
 // 出力を始めるまでにターミナルへ出た接続ログも返す。
 func forwardingSessionWithLog(t *testing.T, forwards []sshclient.ForwardSpec) (terminal.Process, *testServer, string) {
 	t.Helper()
+	return openForwardingSession(t, serverOptions{AllowDirectTCPIP: true}, forwards)
+}
+
+// openForwardingSession は、options の転送の扱いをするサーバーへ、その転送を持つセッションを一本開く。
+func openForwardingSession(t *testing.T, options serverOptions, forwards []sshclient.ForwardSpec) (terminal.Process, *testServer, string) {
+	t.Helper()
 	path, contents, public := keyPair(t)
-	server := newTestServer(t, serverOptions{
-		AcceptKeys:       []ssh.PublicKey{public},
-		AllowDirectTCPIP: true,
-		Reached:          map[string]func() net.Conn{},
-		OnShell: func(channel ssh.Channel) {
-			_, _ = io.WriteString(channel, "ready\r\n")
-			_, _ = io.Copy(io.Discard, channel)
-		},
-	})
+	options.AcceptKeys = []ssh.PublicKey{public}
+	options.Reached = map[string]func() net.Conn{}
+	options.OnShell = func(channel ssh.Channel) {
+		_, _ = io.WriteString(channel, "ready\r\n")
+		_, _ = io.Copy(io.Discard, channel)
+	}
+	server := newTestServer(t, options)
 	auth := sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }}
 	target := targetWith(server, path)
 	target.Forwards = forwards
@@ -235,7 +239,7 @@ func TestATemporaryForwardCanBeAddedAndStoppedWithoutClosingTheSession(t *testin
 	server.allow(destination)
 
 	controller := process.(terminal.ForwardController)
-	forward, err := controller.StartForward(terminal.ForwardLocal, port, destination)
+	forward, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardLocal, ListenPort: port, Destination: destination})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +280,7 @@ func TestATemporaryForwardBindFailureLeavesNoPhantomEntry(t *testing.T) {
 	}
 	process, _ := forwardingSession(t, nil)
 	controller := process.(terminal.ForwardController)
-	if _, err := controller.StartForward(terminal.ForwardDynamic, port, ""); err == nil {
+	if _, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardDynamic, ListenPort: port}); err == nil {
 		t.Fatal("occupied port was accepted")
 	}
 	if got := process.(terminal.Forwarder).Forwards(); len(got) != 0 {
@@ -779,7 +783,7 @@ func TestATemporaryForwardOnPortZeroListensOnAFreePortAndReportsIt(t *testing.T)
 	server.allow(destination)
 
 	controller := process.(terminal.ForwardController)
-	forward, err := controller.StartForward(terminal.ForwardLocal, "0", destination)
+	forward, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardLocal, ListenPort: "0", Destination: destination})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -792,7 +796,7 @@ func TestATemporaryForwardOnPortZeroListensOnAFreePortAndReportsIt(t *testing.T)
 	} else {
 		_ = conn.Close()
 	}
-	if _, err := controller.StartForward(terminal.ForwardRemote, "0", destination); err == nil {
+	if _, err := controller.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: "0", Destination: destination}); err == nil {
 		t.Fatal("a remote forward on port 0 was accepted; the server would choose a port this machine cannot report")
 	}
 }

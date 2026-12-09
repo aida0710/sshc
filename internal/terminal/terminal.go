@@ -39,7 +39,12 @@ const (
 	ForwardProblemAgentUnreachable = "agent_unreachable"
 	ForwardProblemRemoteDenied     = "remote_denied"
 	ForwardProblemRemoteTimeout    = "remote_timeout"
-	ForwardProblemFailed           = "failed"
+	// ForwardProblemRemoteProhibited は、接続先の SSH サーバーが転送を許可していない（sshd の AllowTcpForwarding
+	// no など）ことを表す。ForwardProblemDestinationRefused は、接続先から転送先へつなげなかった（そのポートを誰も
+	// 待ち受けていない）ことを表す。どちらも、開く前に転送先を確かめた転送（ForwardRequest.CheckDestination）だけに付く。
+	ForwardProblemRemoteProhibited   = "remote_prohibited"
+	ForwardProblemDestinationRefused = "destination_refused"
+	ForwardProblemFailed             = "failed"
 )
 
 // Forward は、そのセッションが開いている転送ひとつである。
@@ -60,10 +65,24 @@ type Forward struct {
 // Forwarder は、そのセッションが開いている転送を報告する。
 type Forwarder interface{ Forwards() []Forward }
 
+// ForwardRequest は、つながっている SSH のセッションに足す、一時的な転送1つの求めである。
+type ForwardRequest struct {
+	Kind string
+	// ListenPort は待ち受けるポートである。"0" なら、このマシンが空いているポートを選ぶ（local と dynamic だけ）。
+	ListenPort string
+	// Destination は転送先である。dynamic では空。
+	Destination string
+	// CheckDestination は、開いたあと、接続先から転送先へ1度つないでみることを表す。つなげなければ転送を閉じ、
+	// ErrForwardUnreachable で断る。localhost のリンクを転送して開くときに使う。転送先が待ち受けていないのに開くと、
+	// ブラウザは空のページを出すだけで、何が起きたかが分からないためである。local の転送だけが使える。
+	CheckDestination bool
+}
+
 // ForwardController は接続済みSSHセッション上の一時ポート転送を操作する。
 // 実装しないローカルshellや接続途中のprocessへは公開しない。
 type ForwardController interface {
-	StartForward(kind, listenPort, destination string) (Forward, error)
+	// StartForward は転送を開く。ctx は、転送先を確かめるあいだの待ちを取り消す。
+	StartForward(ctx context.Context, request ForwardRequest) (Forward, error)
 	StopForward(id string) error
 }
 
@@ -392,7 +411,10 @@ var (
 	ErrDirectoryUnavailable  = errors.New("the terminal process cannot report its working directory")
 	ErrForwardNotFound       = errors.New("no such terminal port forward")
 	ErrInvalidForward        = errors.New("the terminal port forward is invalid")
-	ErrShuttingDown          = errors.New("the terminal registry is shutting down")
+	// ErrForwardUnreachable は、確かめて開く転送（ForwardRequest.CheckDestination）の転送先へ、接続先からつなげなかった
+	// ことを表す。理由の語は Forward.Problem にある。
+	ErrForwardUnreachable = errors.New("the destination of the port forward cannot be reached from the remote host")
+	ErrShuttingDown       = errors.New("the terminal registry is shutting down")
 )
 
 // writeExact は、取り消されていなければ input を残らず PTY へ書く。PTY の *os.File は

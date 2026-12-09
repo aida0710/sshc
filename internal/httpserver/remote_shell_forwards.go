@@ -34,10 +34,12 @@ var shellForwardHosts = map[string]bool{"localhost": true, sshclient.LoopbackHos
 
 // runTargetShellForward は、実行先のローカルシェルに開く転送の要求と、そのために開いたこのマシンの待ち受けである。
 type runTargetShellForward struct {
-	alias    string
-	session  api.TerminalSession
-	request  api.StartTerminalForwardRequest
-	listener net.Listener
+	alias   string
+	session api.TerminalSession
+	request api.StartTerminalForwardRequest
+	// checkDestination は、開く前に、実行先の 127.0.0.1 のそのポートへ1度つないでみることを表す。
+	checkDestination bool
+	listener         net.Listener
 	// listed は、要求を受けた時点の実行先のセッションの一覧で、答えに使う。
 	listed api.TerminalSessionList
 }
@@ -54,12 +56,30 @@ func (h RemoteEngineHandlers) startRunTargetShellForward(c *echo.Context, forwar
 		_ = forward.listener.Close()
 		return problem(c, http.StatusConflict, "terminal_forward_unavailable")
 	}
+	if forward.checkDestination {
+		if err := h.checkRunTargetLoopback(c, forward.alias, port); err != nil {
+			_ = forward.listener.Close()
+			return problemWith(c, http.StatusConflict, problemPayload{
+				Code: "terminal_forward_unreachable", Reason: sshclient.ForwardDialProblem(err), Detail: boundedProblemDetail(err.Error()),
+			})
+		}
+	}
 	h.forwards.addShellForward(runTargetShellRelay{alias: forward.alias, sessionID: forward.session.Id, destination: destination, listener: forward.listener})
 	alias := forward.alias
 	go netaccept.Serve(forward.listener, runTargetForwardConnectionLimit, func(local net.Conn) {
 		h.relayRunTargetConnection(alias, port, local)
 	})
 	return c.JSON(http.StatusCreated, h.withLocalListens(alias, forward.listed))
+}
+
+// checkRunTargetLoopback は、取り次ぎに使っている SSH の接続で、実行先の 127.0.0.1 の port へ1度つないでみて、
+// すぐ閉じる。つなげなかった理由を返す。
+func (h RemoteEngineHandlers) checkRunTargetLoopback(c *echo.Context, alias string, port int) error {
+	connection, err := h.Engines.DialRunTargetLoopback(c.Request().Context(), alias, port)
+	if err != nil {
+		return err
+	}
+	return connection.Close()
 }
 
 // stopRunTargetShellForward は、ローカルシェルの転送の待ち受けを閉じ、今の一覧を返す。実行先のエンジンには頼まない。

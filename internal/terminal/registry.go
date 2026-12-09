@@ -494,12 +494,12 @@ func (r *Registry) HideInLog(id string, secrets []string) {
 }
 
 // StartForward は、今あるつながった SSH のセッションに、一時的な転送を1つ足す。
-func (r *Registry) StartForward(id, kind, listenPort, destination string) (Forward, error) {
+func (r *Registry) StartForward(ctx context.Context, id string, request ForwardRequest) (Forward, error) {
 	session, ok := r.Lookup(id)
 	if !ok {
 		return Forward{}, ErrNotFound
 	}
-	return session.StartForward(kind, listenPort, destination)
+	return session.StartForward(ctx, request)
 }
 
 // StopForward は、ターミナルのセッションを終わらせずに、転送を1つ閉じる。

@@ -22,7 +22,7 @@ type waitingForwardProcess struct {
 	stopped     chan string
 }
 
-func (process *waitingForwardProcess) StartForward(_, _, _ string) (terminal.Forward, error) {
+func (process *waitingForwardProcess) StartForward(context.Context, terminal.ForwardRequest) (terminal.Forward, error) {
 	if process.operation == "start" {
 		close(process.requested)
 		<-process.release
@@ -56,7 +56,7 @@ func TestPendingForwardRequestsLeaveSessionViewsAndClosingAvailable(t *testing.T
 			finished := make(chan error, 1)
 			go func() {
 				if operation == "start" {
-					_, err := session.StartForward("remote", "9080", "127.0.0.1:3000")
+					_, err := session.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: "9080", Destination: "127.0.0.1:3000"})
 					finished <- err
 				} else {
 					finished <- session.StopForward("existing-forward")

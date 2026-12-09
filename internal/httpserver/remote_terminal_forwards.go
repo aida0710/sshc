@@ -150,13 +150,16 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 	if err := decodeJSON(c, &request); err != nil {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
-	if request.Kind == "remote" {
+	checkDestination, checkOK := checkDestinationParam(c)
+	if request.Kind == "remote" && !checkDestination && checkOK {
 		return h.startRunTargetRemoteForward(c, alias, sessionID, request)
 	}
 	destination := stringValue(request.Destination)
 	// 0 は、このマシンの空いているポートで待ち受ける（ターミナルの localhost のリンクを転送して開くときに使う）。
-	if (request.Kind != "local" && request.Kind != "dynamic") || request.ListenPort < 0 || request.ListenPort > 65535 ||
-		len(destination) > 512 || (request.Kind == "local" && destination == "") || (request.Kind == "dynamic" && destination != "") {
+	// 転送先を確かめられるのは local の転送だけである。
+	if !checkOK || (request.Kind != "local" && request.Kind != "dynamic") || request.ListenPort < 0 || request.ListenPort > 65535 ||
+		len(destination) > 512 || (request.Kind == "local" && destination == "") || (request.Kind == "dynamic" && destination != "") ||
+		(checkDestination && request.Kind != "local") {
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	}
 	listener, err := net.Listen("tcp", net.JoinHostPort(sshclient.LoopbackHost, strconv.Itoa(request.ListenPort)))
@@ -173,7 +176,9 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		return remoteEngineProblem(c, err)
 	}
 	if session, found := listedSession(current, sessionID); found && session.Kind == api.TerminalSessionKindShell {
-		return h.startRunTargetShellForward(c, runTargetShellForward{alias: alias, session: session, request: request, listener: listener, listed: current})
+		return h.startRunTargetShellForward(c, runTargetShellForward{
+			alias: alias, session: session, request: request, checkDestination: checkDestination, listener: listener, listed: current,
+		})
 	}
 	before := forwardIDs(current, sessionID)
 	remoteRequest := api.StartTerminalForwardRequest{Kind: request.Kind, ListenPort: runTargetAnyFreePort, Destination: request.Destination}
@@ -182,9 +187,13 @@ func (h RemoteEngineHandlers) StartRunTargetForward(c *echo.Context) error {
 		_ = listener.Close()
 		return unexpectedProblem(c, "terminal_forward_failed", err)
 	}
+	path := "/api/v1/terminal/sessions/" + sessionID + "/forwards"
+	if checkDestination {
+		// 転送先へつなぐのは実行先のエンジンなので、確かめるのも実行先のエンジンである。
+		path += "?checkDestination=true"
+	}
 	reply, err := h.Engines.CallAPI(c.Request().Context(), alias, remoteengine.APICall{
-		Method: http.MethodPost, Path: "/api/v1/terminal/sessions/" + sessionID + "/forwards",
-		ContentType: echo.MIMEApplicationJSON, Body: body,
+		Method: http.MethodPost, Path: path, ContentType: echo.MIMEApplicationJSON, Body: body,
 	})
 	if err != nil {
 		_ = listener.Close()
