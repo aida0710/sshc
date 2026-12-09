@@ -1,0 +1,132 @@
+# VPNのコンテナイメージを GHCR（ghcr.io/aida0710/sshc-vpn）に公開する。
+#
+# sshcエンジンは、イメージを初めて使うマシンで Dockerfile から作る。作成は
+# snapshot.ubuntu.com から約100個のパッケージを取るので、その障害のあいだは終わらない。
+# 作成済みのイメージを公開しておけば、ユーザーのマシンは取得するだけで済む。
+#
+# 公開するタグは、エンジンがイメージに付けるタグ（中身から決まる。scripts/ci/vpn-image-tag.sh）
+# と同じにする。既に公開したタグは上書きしない。エンジンは digest で取得するので、同じタグの
+# 中身が変わると、公開済みの sshc が取得できなくなる。
+name: VPN image
+
+on:
+  push:
+    branches: [main]
+    paths: ["internal/vpn/container/**"]
+  workflow_dispatch:
+
+# 同じタグを2つの run が同時に公開しないよう、一列にする。
+concurrency:
+  group: vpn-image-publication
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/aida0710/sshc-vpn
+
+jobs:
+  architecture:
+    name: Publish (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: amd64
+          - os: ubuntu-24.04-arm
+            name: arm64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Choose the image tag the engine uses
+        id: image
+        run: echo "tag=$(scripts/ci/vpn-image-tag.sh)" >> "$GITHUB_OUTPUT"
+      - name: Sign in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+      - name: See whether this architecture is already published
+        id: published
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}-${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          if docker manifest inspect "$REFERENCE" > /dev/null 2>&1; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
+      # main の CI が同じ中身のイメージを組み立てて確かめ、キャッシュに保存している
+      # （ci.yml の vpn-image job）。あればそれを公開し、無ければここで組み立てる。
+      - name: Restore the image the main CI verified
+        if: ${{ steps.published.outputs.done != 'true' }}
+        id: image-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/vpn-image.tar
+          key: vpn-image-${{ matrix.name }}-sshc-vpn-test:${{ steps.image.outputs.tag }}
+      - name: Load the restored image
+        if: ${{ steps.published.outputs.done != 'true' && steps.image-cache.outputs.cache-hit == 'true' }}
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}-${{ matrix.name }}
+          RESTORED: sshc-vpn-test:${{ steps.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/vpn-image.tar"
+          docker tag "$RESTORED" "$REFERENCE"
+      - name: Build the image
+        if: ${{ steps.published.outputs.done != 'true' && steps.image-cache.outputs.cache-hit != 'true' }}
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}-${{ matrix.name }}
+        run: docker build --tag "$REFERENCE" internal/vpn/container
+      - name: Publish this architecture
+        if: ${{ steps.published.outputs.done != 'true' }}
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}-${{ matrix.name }}
+        run: docker push "$REFERENCE"
+
+  manifest:
+    name: Publish the image for both architectures
+    needs: [architecture]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Choose the image tag the engine uses
+        id: image
+        run: echo "tag=$(scripts/ci/vpn-image-tag.sh)" >> "$GITHUB_OUTPUT"
+      - name: Sign in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+      # amd64 と arm64 を1つの名前にまとめる。docker はマシンのアーキテクチャのものを取る。
+      - name: Join the architectures under the tag
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if docker manifest inspect "$REFERENCE" > /dev/null 2>&1; then
+            echo "$REFERENCE は公開済みなので、上書きしません。"
+          else
+            docker buildx imagetools create --tag "$REFERENCE" "$REFERENCE-amd64" "$REFERENCE-arm64"
+          fi
+      # エンジンが固定する digest は、レジストリから読み戻した値を使う。
+      - name: Report the digest the engine pins
+        env:
+          REFERENCE: ${{ env.IMAGE }}:${{ steps.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect "$REFERENCE" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          echo "$REFERENCE@$digest"
+          echo "\`$REFERENCE@$digest\`" >> "$GITHUB_STEP_SUMMARY"
