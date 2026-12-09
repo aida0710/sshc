@@ -1,8 +1,7 @@
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { exitText } from "./exitText";
 import { terminalProblemKey } from "./sessions";
-import { exitedAbnormally, reconnectAwaitsInput } from "./sessionStatus";
+import { reconnectAwaitsInput } from "./sessionStatus";
 import type { StreamLink } from "./streamLink";
 import { hostKeyQuestionOf, statusBannerRows, type StatusBannerRow } from "./statusBannerRows";
 import { useReconnectCountdown } from "./useReconnectCountdown";
@@ -31,15 +30,15 @@ function ReconnectMessage({ reconnect, awaitingInput }: { reconnect: TerminalSes
   );
 }
 
-// ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、sshcエンジンにもう無いセッション、
-// プログラムの終わり方を言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているだけのターミナルは、
-// 帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
+// ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、ホスト鍵の問い、接続の問題、
+// 前のシェルのプログラムを言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているターミナルと
+// 終わったセッションは、帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
 export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, hiddenRows = [] }: {
   session: TerminalSession;
   // A message from the view itself, such as a refused clipboard write.
   problem: string;
   link: StreamLink;
-  // recovery reconnects an ended SSH session and stops the automatic reconnect; without it neither is offered.
+  // recovery は、自動再接続を止める操作。無ければ［再接続を停止］を出さない。
   recovery?: SessionRecovery;
   // hostKeyAnswer answers the question about an unknown host key; without it the terminal is the way to answer.
   hostKeyAnswer?: HostKeyAnswer;
@@ -51,7 +50,7 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
   const t = useTranslate();
   const question = hostKeyQuestionOf(session);
   const rows = new Set(statusBannerRows({
-    session, problem, link, reconnectFailed: recovery?.reconnectFailed === true, answersHostKey: hostKeyAnswer?.answer !== undefined,
+    session, problem, link, answersHostKey: hostKeyAnswer?.answer !== undefined,
   }).filter((row) => !hiddenRows.includes(row)));
 
   return (
@@ -59,9 +58,6 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
       {!rows.has("view-problem") ? null : (
         <Banner tone="notice" role="status">{problem}</Banner>
       )}
-      {rows.has("reconnect-failed") ? (
-        <Banner tone="notice" role="status">{t("terminal.manualReconnectFailed")}</Banner>
-      ) : null}
 
       {!rows.has("host-key") || question === undefined || hostKeyAnswer === undefined ? null : (
         <Banner
@@ -101,7 +97,6 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
         <Banner tone="notice" role="alert">{t(terminalProblemKey(session.problem))}</Banner>
       )}
 
-      {!rows.has("link") ? null : <Banner tone="notice" role="status">{t("terminal.linkGone")}</Banner>}
       {!rows.has("resume-program") || session.resume === undefined ? null : (
         <Banner
           tone="notice"
@@ -113,21 +108,6 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
           )}
         >
           {t("terminal.resumeTitle", { program: session.resume.program })}
-        </Banner>
-      )}
-      {!rows.has("ended") || session.exited === undefined ? null : (
-        <Banner
-          tone="quiet"
-          role={session.problem === "" ? "status" : "alert"}
-          actions={session.kind !== "ssh" || session.alias === undefined || recovery?.reconnect === undefined ? undefined : (
-            <Button small busy={recovery.reconnectBusy} busyLabel={t("busy.connecting")} onClick={recovery.reconnect} className={bannerButton}>
-              {t("terminal.manualReconnect")}
-            </Button>
-          )}
-        >
-          <span className={session.problem !== "" || exitedAbnormally(session) ? "text-danger" : "text-ink-muted"}>
-            {session.problem === "" ? exitText(t, session.exited, session) : t(terminalProblemKey(session.problem))}
-          </span>
         </Banner>
       )}
     </>

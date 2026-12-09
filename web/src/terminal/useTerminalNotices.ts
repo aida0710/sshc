@@ -31,12 +31,11 @@ export type TerminalNotices = {
 };
 
 // useTerminalNotices は、セッションとブラウザのリンクの状態から、出す知らせと出し方を決める。
-export function useTerminalNotices({ session, problem, link, reconnectFailed, answersHostKey, mobile }: {
+export function useTerminalNotices({ session, problem, link, answersHostKey, mobile }: {
   session: TerminalSession;
   // problem は、この画面での操作が断られた理由である。無ければ空。
   problem: string;
   link: StreamLink;
-  reconnectFailed: boolean;
   // answersHostKey は、この画面からホスト鍵の問いに答えられるかである。
   answersHostKey: boolean;
   mobile: boolean;
@@ -44,9 +43,9 @@ export function useTerminalNotices({ session, problem, link, reconnectFailed, an
   const notificationPermission = useNotificationPermissionNotice(session);
   const card = terminalNoticeFor(session, link, notificationPermission.due);
   const dismissal = useTerminalNoticeDismissal(card?.key ?? null);
-  const rows = statusBannerRows({ session, problem, link, reconnectFailed, answersHostKey });
+  const rows = statusBannerRows({ session, problem, link, answersHostKey });
   // カードにしか出ない問い（通知の許可、打ち込んだパスワードの保存）は、帯の行に無い。
-  const severity = noticeSeverity(rows, { session, link }) ?? (card === null ? null : "notice");
+  const severity = noticeSeverity(rows) ?? (card === null ? null : "notice");
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const cardFrameRef = useRef<HTMLDivElement>(null);

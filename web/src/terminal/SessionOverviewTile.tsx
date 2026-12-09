@@ -5,6 +5,7 @@ import { rowProgramProgress } from "./programProgress";
 import type { ScreenPreview } from "./screenPreview";
 import type { ScreenTextArea } from "./screenPreviewFit";
 import { ScreenPreviewImage } from "./ScreenPreviewImage";
+import { isSessionOffline } from "./offlineCover";
 import { activityGroupOf, activityMessage, type ActivitySession } from "./sessionActivity";
 import { SessionMarker } from "./SessionMarker";
 import { terminalDisplayTitle } from "./terminalPresentation";
@@ -47,7 +48,7 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
           data-flying={hidden ? "" : undefined}
           className="sshc-session-overview-preview block w-full overflow-hidden rounded-inset border border-line"
         >
-          {preview === null ? <NoPreview /> : <ScreenPreviewImage preview={preview} area={area} />}
+          {preview === null ? <NoPreview /> : <ScreenPreviewImage preview={preview} area={area} offline={isSessionOffline(session)} />}
         </span>
         <span className="flex min-w-0 items-start gap-2 px-1">
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />

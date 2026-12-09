@@ -6,6 +6,7 @@ import { Icon } from "../ui/icons";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import type { ScreenPreviewStore } from "./screenPreviewStore";
 import { activityRowKey, type ActivitySession } from "./sessionActivity";
+import { isSessionOffline } from "./offlineCover";
 import { boxWithin, previewAspect, previewTextArea, sessionOverviewMotion, type Box } from "./sessionOverviewMotion";
 import { SessionOverviewFlight, type Flight } from "./SessionOverviewFlight";
 import { SessionOverviewTile } from "./SessionOverviewTile";
@@ -91,6 +92,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
   }
 
   const aspect = { "--session-overview-aspect": String(previewAspect(origin)) } as CSSProperties;
+  const flightSession = flight === null ? undefined : entries.find((entry) => activityRowKey(entry) === flight.key)?.session;
   const area = previewTextArea(origin);
   return (
     <div ref={layer} className="absolute inset-0 z-40" inert={leaving}>
@@ -135,6 +137,7 @@ function OpenSessionOverview({ controls, entries, previews }: {
           key={`${flight.direction}\n${flight.key}`}
           flight={flight}
           preview={shots.get(flight.key) ?? null}
+          offline={flightSession !== undefined && isSessionOffline(flightSession)}
           // 縮み終わったら、タイルの中の縮小画面に替える。広がる動きは、全体表示ごと片付くまで残す。
           onLanded={flight.direction === "in" ? () => setFlight(null) : undefined}
         />

@@ -12,10 +12,13 @@ import { screenPreviewFit, type ScreenPreviewFit, type ScreenTextArea } from "./
 // 広がりきった字は、ターミナルの字より横に広がらない。枠はターミナルの枠と同じ縦横の比なので、行はターミナルと同じ所に
 // 並び、タイルとターミナルのあいだを動かしても字がずれない。字の形は縦横に引き伸ばさない。
 // タイルのボタンの中に置くので、要素は span だけで組む。
-export function ScreenPreviewImage({ preview, area }: {
+export function ScreenPreviewImage({ preview, area, offline }: {
   preview: ScreenPreview;
   // area は、ターミナルが字を描く領域の比（previewTextArea）。
   area: ScreenTextArea;
+  // offline は、セッションが今は生きていないか（offlineCoverFor）。ターミナルと同じく薄くする。広がってターミナルに
+  // 替わるときに、明るい縮小画面から薄いターミナルへ急に変わらないためでもある。
+  offline: boolean;
 }) {
   const frame = useRef<HTMLSpanElement>(null);
   const screen = useRef<HTMLSpanElement>(null);
@@ -25,7 +28,7 @@ export function ScreenPreviewImage({ preview, area }: {
     ...(preview.foreground === undefined ? {} : { color: preview.foreground }),
   };
   return (
-    <span ref={frame} aria-hidden="true" data-screen-preview="" style={frameColours} className="relative block size-full overflow-hidden bg-term-bg">
+    <span ref={frame} aria-hidden="true" data-screen-preview="" {...(offline ? { "data-offline": "" } : {})} style={frameColours} className="sshc-terminal-dimmable relative block size-full overflow-hidden bg-term-bg">
       <span
         ref={screen}
         style={{

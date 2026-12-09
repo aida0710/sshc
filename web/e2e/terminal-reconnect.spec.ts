@@ -1,5 +1,6 @@
 import { expect, openApplication, openSection, test } from "./support/environment";
 import { waitForStillScreen } from "./support/screen";
+import { terminalKeyboard } from "./support/terminal";
 
 const exited = {
   id: "manual-reconnect-fixture",
@@ -62,7 +63,11 @@ test("reconnects an exited SSH terminal in the same view", async ({ page, instal
   await openSection(page, "Terminal");
   const terminal = page.getByRole("region", { name: "Terminal for production-api" });
   await expect(terminal).toContainText("before disconnect");
-  const reconnect = terminal.getByRole("region", { name: "The program exited with status 255." }).getByRole("button", { name: "Reconnect", exact: true });
+  // 終わったターミナルは薄くなり、下の1つの知らせが理由と［再接続］を出す。
+  const pill = terminal.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Session ended");
+  await expect(terminal.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
+  const reconnect = pill.getByRole("button", { name: "Reconnect", exact: true });
   await expect(reconnect).toBeVisible();
 
   const visualDirectory = process.env.SSHC_VISUAL_DIR;
@@ -77,6 +82,7 @@ test("reconnects an exited SSH terminal in the same view", async ({ page, instal
   await expect.poll(() => reconnects).toBe(1);
   await expect(terminal).toContainText("reconnected; this is a new shell");
   await expect(reconnect).toBeHidden();
+  await expect(terminal.locator("[data-terminal-host]")).not.toHaveAttribute("data-offline");
 });
 
 // The engine writes this line when a session ends for a reason of its connection (internal/terminal/reconnect.go).
@@ -118,11 +124,9 @@ test("after giving up, Enter reconnects and the other keys are dropped", async (
   await openSection(page, "Terminal");
   const terminal = page.getByRole("region", { name: "Terminal for production-api" });
   await expect(terminal).toContainText("Enterで再接続します");
-  const card = terminal.getByRole("region", { name: "The SSH connection was lost and did not come back within the reconnect attempts." });
-  await expect(card).toBeFocused();
-  await card.getByRole("button", { name: "Hide this notice" }).click();
-
-  // With the card hidden the terminal takes the keys, and only Enter does anything.
+  await expect(terminal.locator("[data-offline-pill]")).toContainText("Disconnected");
+  // 知らせはフォーカスを取らない。ターミナルがキーを受け取り、Enter だけがつなぎ直す。
+  await terminalKeyboard(page).first().focus();
   await page.keyboard.type("ls");
   expect(reconnects).toBe(0);
   await page.keyboard.press("Enter");
@@ -133,7 +137,7 @@ test("after giving up, Enter reconnects and the other keys are dropped", async (
   await expect.poll(() => sentAfterReconnecting.join("")).toBe("x");
 });
 
-test("Enter on the card that took the focus reconnects", async ({ page, installation }) => {
+test("after a refused connection the notice leaves the focus alone, and Enter in the terminal reconnects", async ({ page, installation }) => {
   const gaveUp = { ...exited, problem: "connect_refused" };
   let reconnects = 0;
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
@@ -151,8 +155,11 @@ test("Enter on the card that took the focus reconnects", async ({ page, installa
 
   await openApplication(page, installation);
   await openSection(page, "Terminal");
-  const card = page.getByRole("region", { name: /^The connection was refused\./ });
-  await expect(card).toBeFocused();
+  const terminal = page.getByRole("region", { name: "Terminal for production-api" });
+  const pill = terminal.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Could not connect");
+  await expect(pill.getByRole("button", { name: "Reconnect", exact: true })).not.toBeFocused();
+  await terminalKeyboard(page).first().focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => reconnects).toBe(1);
 });

@@ -4,7 +4,8 @@ import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { Presence } from "../ui/Presence";
 import { WorkingMark } from "../ui/WorkingMark";
-import type { OfflineCover } from "./offlineCover";
+import { isEndedCover, type EndedCover, type OfflineCover } from "./offlineCover";
+import { endedPillText, type EndedPillText } from "./offlinePillText";
 import type { OfflineCoverState } from "./useOfflineCover";
 import { useReconnectCountdown } from "./useReconnectCountdown";
 import type { SessionRecovery } from "./useSessionRecovery";
@@ -13,20 +14,32 @@ import type { SessionRecovery } from "./useSessionRecovery";
 // tag-exempt: 名前の横のバッジではなく、押すボタンである。
 const pillButton = "h-[26px] shrink-0 rounded-full border border-line bg-well px-2.5 text-xs text-ink transition-colors hover:bg-hover mobile-layout:h-8 mobile-layout:px-3";
 
-// TerminalOfflinePill は、切れているターミナルに重ねる知らせである。理由と、次に試すまでの時間と、操作を1行で言う。
-// つながり直すと「接続しました」に変わり、少しして消える。placement は、ターミナルの上では下の端、チャットの上では
+// TerminalOfflinePill は、生きていないターミナルに重ねる知らせである。理由と、次に試すまでの時間と、操作を1行で言う。
+// つながり直すと「接続しました」に変わり、少しして消える。終わったセッション（切断された、接続できなかった、終了した）
+// には、［再接続］か［閉じる］を押すまで出し続ける。placement は、ターミナルの上では下の端、チャットの上では
 // 上の端（チャットの入力欄と重ねない）。出入りの動きは index.css の .sshc-float-notice が描く。
-export function TerminalOfflinePill({ state, session, placement, recovery, onLinkNow, onLinkStop }: {
+export function TerminalOfflinePill({ state, session, placement, recovery, onLinkNow, onLinkStop, onCloseSession }: {
   state: OfflineCoverState;
   session: TerminalSession;
   placement: "top" | "bottom";
   recovery: SessionRecovery | undefined;
   onLinkNow: () => void;
   onLinkStop: () => void;
+  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせが出す。
+  onCloseSession: (() => void) | undefined;
 }) {
-  const content = state.cover !== null
-    ? <CoverContent cover={state.cover} session={session} recovery={recovery} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />
-    : state.restored ? <RestoredContent /> : null;
+  const t = useTranslate();
+  const { cover } = state;
+  let tone: PillTone = "live";
+  let content: ReactNode = state.restored ? <RestoredContent /> : null;
+  if (isEndedCover(cover)) {
+    const text = endedPillText(t, { cover, session, reconnectFailed: recovery?.reconnectFailed === true });
+    tone = text.failed ? "danger" : "quiet";
+    content = <EndedContent text={text} reconnect={reconnectOf(cover, session, recovery)} reconnectBusy={recovery?.reconnectBusy === true} onCloseSession={onCloseSession} />;
+  } else if (cover !== null) {
+    tone = "notice";
+    content = <CoverContent cover={cover} session={session} recovery={recovery} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />;
+  }
   return (
     <div className={`pointer-events-none absolute inset-x-2 z-40 flex justify-center ${placement === "top" ? "top-3" : "bottom-3"}`}>
       <Presence>
@@ -35,7 +48,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onLin
             role="status"
             data-offline-pill={state.cover?.kind ?? "restored"}
             data-placement={placement}
-            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${state.cover === null ? "border-live/50 pr-3.5" : "border-notice-line pr-2"}`}
+            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${pillBorders[tone]}`}
           >
             {content}
           </div>
@@ -55,8 +68,9 @@ function RestoredContent() {
   );
 }
 
+// CoverContent は、つながるのを待っているターミナルの知らせである。
 function CoverContent({ cover, session, recovery, onLinkNow, onLinkStop }: {
-  cover: OfflineCover;
+  cover: Exclude<OfflineCover, EndedCover>;
   session: TerminalSession;
   recovery: SessionRecovery | undefined;
   onLinkNow: () => void;
@@ -91,6 +105,8 @@ function CoverContent({ cover, session, recovery, onLinkNow, onLinkStop }: {
       );
     case "reconnecting":
       return <ReconnectingContent session={session} recovery={recovery} />;
+    case "connecting":
+      return <PillLine waiting heading={t("terminal.offlineReconnecting")} detail={t("terminal.offlineConnecting")} />;
   }
 }
 
@@ -117,21 +133,67 @@ function ReconnectingContent({ session, recovery }: { session: TerminalSession; 
   );
 }
 
+// reconnectOf は、終わったセッションを［再接続］でつなぎ直す操作である。SSH のセッションは、同じ画面のままつなぎ直せる。
+// sshcエンジンにもう無いセッションとローカルのシェルは、つなぎ直せないので閉じるだけにする。
+function reconnectOf(cover: EndedCover, session: TerminalSession, recovery: SessionRecovery | undefined): (() => void) | undefined {
+  if (cover.kind === "link-gone" || session.kind !== "ssh" || session.alias === undefined) return undefined;
+  return recovery?.reconnect;
+}
+
+// EndedContent は、終わったセッションの知らせである。何が起きたかと、分かれば短い理由を言い、全文はツールチップに
+// 出す。［再接続］か［閉じる］を押すまで出し続ける。
+function EndedContent({ text, reconnect, reconnectBusy, onCloseSession }: {
+  text: EndedPillText;
+  reconnect: (() => void) | undefined;
+  reconnectBusy: boolean;
+  onCloseSession: (() => void) | undefined;
+}) {
+  const t = useTranslate();
+  return (
+    <PillLine waiting={false} tone={text.failed ? "danger" : "quiet"} heading={text.heading} detail={text.detail} title={text.full}>
+      {reconnect === undefined ? null : (
+        // 押すとセッションは接続中になり、知らせは「再接続中」に替わる。それまでの短いあいだは押せなくするだけにする。
+        <button type="button" className={pillButton} disabled={reconnectBusy} onClick={reconnect}>{t("terminal.manualReconnect")}</button>
+      )}
+      {onCloseSession === undefined ? null : (
+        <button type="button" className={pillButton} onClick={onCloseSession}>{t("terminal.noticeCloseSession")}</button>
+      )}
+    </PillLine>
+  );
+}
+
+// PillTone は、知らせの枠の色の役である。つながり直した（緑）、待っている（注意の色）、失敗で終わった（赤）、
+// ふつうに終わった（線の色）。
+type PillTone = "live" | "notice" | "danger" | "quiet";
+
+const pillBorders: Record<PillTone, string> = {
+  live: "border-live/50 pr-3.5",
+  notice: "border-notice-line pr-2",
+  danger: "border-danger/50 pr-2",
+  quiet: "border-line pr-2",
+};
+
+// 止まっている知らせの印の色。待っているもの（再試行を止めた）は注意の色、終わったものはセッションの行の点と同じく、
+// 失敗は赤、ふつうに終わったものは薄い色にする（sessionMarkerClass）。
+const stillMarkTones = { notice: "bg-notice-ink", danger: "bg-danger", quiet: "bg-ink-faint" } as const;
+
 // PillLine は、知らせの1行である。印、理由、淡い字の補足、ボタンを左から並べる。announcement は、補足の代わりに
-// 読み上げる文（毎秒変わる秒読みを読み上げないため）。
-function PillLine({ waiting, heading, detail, announcement, children }: {
+// 読み上げる文（毎秒変わる秒読みを読み上げないため）。title は、切り詰めた文の全文（ツールチップ）。
+function PillLine({ waiting, tone = "notice", heading, detail, announcement, title, children }: {
   waiting: boolean;
+  tone?: keyof typeof stillMarkTones;
   heading: string;
-  detail?: string;
+  detail?: string | undefined;
   announcement?: string;
+  title?: string | undefined;
   children?: ReactNode;
 }) {
   return (
     <>
       {waiting
         ? <WorkingMark className="size-[11px] text-notice-ink" />
-        : <span aria-hidden="true" className="size-[11px] shrink-0 rounded-full bg-notice-ink" />}
-      <span className="min-w-0 truncate">
+        : <span aria-hidden="true" className={`size-[11px] shrink-0 rounded-full ${stillMarkTones[tone]}`} />}
+      <span title={title} className="min-w-0 truncate">
         <span className="font-semibold">{heading}</span>
         {detail === undefined ? null : (
           <span aria-hidden={announcement === undefined ? undefined : true} className="ml-1.5 tabular-nums text-ink-muted">{detail}</span>

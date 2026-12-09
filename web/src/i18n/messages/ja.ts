@@ -1241,8 +1241,6 @@ export const ja = {
   "terminal.stopReconnect": "再接続を停止",
   "terminal.reconnectStopped": "SSHの接続が切れ、自動再接続を停止しました。",
   "terminal.notReconnecting": "このセッションは再接続待ちではありません。",
-  "terminal.manualReconnectFailed":
-    "SSHセッションへ再接続できませんでした。接続設定とネットワークを確認して、再試行してください。",
   "terminal.openFailed": "ターミナルを開けませんでした。",
   "terminal.keyBar": "画面上のキー",
   "terminal.composer": "送る文の入力欄",
@@ -1319,7 +1317,13 @@ export const ja = {
   "terminal.offlineNow": "今すぐ",
   "terminal.offlineStop": "停止",
   "terminal.offlineConnect": "接続",
-  "terminal.linkGone": "セッションが存在しないため、再接続できません。",
+  "terminal.offlineConnecting": "接続しています…",
+  "terminal.offlineDisconnected": "切断されました",
+  "terminal.offlineNotConnected": "接続できません",
+  "terminal.offlineEnded": "終了しました",
+  "terminal.offlineGone": "sshcエンジンにセッションがありません",
+  "terminal.offlineReconnectGaveUp": "再接続できませんでした",
+  "terminal.offlineReconnectStopped": "再接続を停止しました",
   "terminal.replayTruncated":
     "接続が切れていた間の出力の一部は、再生バッファの上限を超えたため表示できません。",
   "terminal.replayTruncatedOldest":

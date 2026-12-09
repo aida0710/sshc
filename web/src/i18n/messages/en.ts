@@ -1238,8 +1238,6 @@ export const en = {
   "terminal.stopReconnect": "Stop reconnecting",
   "terminal.reconnectStopped": "The SSH connection was lost and automatic reconnecting was stopped.",
   "terminal.notReconnecting": "This session is not waiting to reconnect.",
-  "terminal.manualReconnectFailed":
-    "The SSH session could not be reconnected. Check the connection settings and network, then try again.",
   "terminal.openFailed": "The terminal could not be opened.",
   "terminal.keyBar": "On-screen keys",
   "terminal.composer": "Text to send",
@@ -1316,8 +1314,13 @@ export const en = {
   "terminal.offlineNow": "Now",
   "terminal.offlineStop": "Stop",
   "terminal.offlineConnect": "Connect",
-  "terminal.linkGone":
-    "The session no longer exists, so it cannot be reconnected.",
+  "terminal.offlineConnecting": "connecting…",
+  "terminal.offlineDisconnected": "Disconnected",
+  "terminal.offlineNotConnected": "Could not connect",
+  "terminal.offlineEnded": "Session ended",
+  "terminal.offlineGone": "The sshc engine no longer has this session",
+  "terminal.offlineReconnectGaveUp": "Could not reconnect",
+  "terminal.offlineReconnectStopped": "Reconnecting stopped",
   "terminal.replayTruncated":
     "Some output produced while the terminal link was offline is no longer in the engine replay buffer.",
   "terminal.replayTruncatedOldest":

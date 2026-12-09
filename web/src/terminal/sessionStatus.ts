@@ -6,7 +6,7 @@ import { terminalProblemKey } from "./sessions";
 
 // exitCodeUnknown is the engine's code for an exit whose status it could not learn (terminal.ExitCodeUnknown).
 // It is not a status the program returned, so it is never shown as one.
-const exitCodeUnknown = -1;
+export const exitCodeUnknown = -1;
 
 // sessionStatusText は、ターミナルの一覧の行に出す状態の文言である。失敗の理由が
 // あればそれを、無ければ再接続・接続中・接続済み・終了のどれかを出す。
@@ -72,7 +72,13 @@ const rowProblemKeys: Readonly<Record<string, MessageKey>> = {
 
 // rowProblemText は、セッションの行の2行目に出す、失敗の理由の短い言い方である。
 export function rowProblemText(t: Translate, problem: string): string {
-  return t(rowProblemKeys[problem] ?? "terminal.rowProblem");
+  return knownProblemText(t, problem) ?? t("terminal.rowProblem");
+}
+
+// knownProblemText は、失敗の理由の短い言い方である。短い言い方の無い理由は undefined。
+export function knownProblemText(t: Translate, problem: string): string | undefined {
+  const key = rowProblemKeys[problem];
+  return key === undefined ? undefined : t(key);
 }
 
 // sessionRowStatusText は、セッションを1行で並べる所（サイドバーの行の2行目、コマンド検索）に出す状態である。

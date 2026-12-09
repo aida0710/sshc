@@ -13,9 +13,11 @@ export type Flight = { key: string; direction: "in" | "out"; origin: TerminalFra
 //
 // 長さと曲線は、index.css の .sshc-session-overview-flight の transition にある。動き始めの形で一度描かせてから
 // transform を替えるので、その形から動き出す。onLanded は、動き終わったとき（動きが無ければすぐ）に呼ぶ。
-export function SessionOverviewFlight({ flight, preview, onLanded }: {
+export function SessionOverviewFlight({ flight, preview, offline, onLanded }: {
   flight: Flight;
   preview: ScreenPreview | null;
+  // offline は、動かすセッションが今は生きていないか（タイルと同じく薄くする）。
+  offline: boolean;
   onLanded: (() => void) | undefined;
 }) {
   const element = useRef<HTMLDivElement>(null);
@@ -49,7 +51,7 @@ export function SessionOverviewFlight({ flight, preview, onLanded }: {
       style={{ left, top, width, height, transform: start }}
       className="sshc-session-overview-flight pointer-events-none absolute overflow-hidden rounded-card border border-line bg-term-bg"
     >
-      {preview === null ? null : <ScreenPreviewImage preview={preview} area={previewTextArea(flight.origin)} />}
+      {preview === null ? null : <ScreenPreviewImage preview={preview} area={previewTextArea(flight.origin)} offline={offline} />}
     </div>
   );
 }
