@@ -253,7 +253,7 @@ func (s *Session) View() View {
 		ShellProfile: s.shellProfile, WorkingDirectory: directory,
 		Presentation: Presentation{
 			DisplayTitle: title.text, TitleSource: title.source, TitlePinned: s.titlePinned,
-			Program: title.program, Directory: presentedDirectory(title, directory, home),
+			Program: title.program, Directory: presentedDirectory(title, directory, home), HomeDirectory: home,
 		},
 		NotificationVersion: s.notificationVersion,
 	}

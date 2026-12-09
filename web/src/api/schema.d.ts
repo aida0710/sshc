@@ -3933,6 +3933,7 @@ export interface components {
             titlePinned: boolean;
             program?: string;
             directory?: string;
+            homeDirectory?: string;
         };
         TerminalNotification: {
             title: string;

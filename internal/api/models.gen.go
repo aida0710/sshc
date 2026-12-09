@@ -2481,11 +2481,12 @@ type TerminalPasswordSaveAnswer struct {
 
 // TerminalPresentation defines model for TerminalPresentation.
 type TerminalPresentation struct {
-	Directory    *string                         `json:"directory,omitempty"`
-	DisplayTitle string                          `json:"displayTitle"`
-	Program      *string                         `json:"program,omitempty"`
-	TitlePinned  bool                            `json:"titlePinned"`
-	TitleSource  TerminalPresentationTitleSource `json:"titleSource"`
+	Directory     *string                         `json:"directory,omitempty"`
+	DisplayTitle  string                          `json:"displayTitle"`
+	HomeDirectory *string                         `json:"homeDirectory,omitempty"`
+	Program       *string                         `json:"program,omitempty"`
+	TitlePinned   bool                            `json:"titlePinned"`
+	TitleSource   TerminalPresentationTitleSource `json:"titleSource"`
 }
 
 // TerminalPresentationTitleSource defines model for TerminalPresentation.TitleSource.

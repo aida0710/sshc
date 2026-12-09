@@ -7,6 +7,7 @@ import { useCurrentTime } from "../ui/useCurrentTime";
 import { useDismissibleLayer } from "../ui/useDismissibleLayer";
 import type { CommandBlock } from "./commandBlocks";
 import { commandClockMs, commandName, commandResult } from "./commandResult";
+import { homeRelativeDirectory } from "./homeRelativeDirectory";
 
 // The card's width, and the room kept between it and the edges of the window.
 const cardWidthPx = 330;
@@ -16,8 +17,11 @@ const edgePx = 8;
 // (commandGutter.ts): how it ended and how long it took, when and where it
 // started, and ways to take its output. It opens on pointing at the mark or
 // tapping it, and leaves the keyboard with the terminal.
-export function TerminalCommandCard({ block, mark, onCopy, onSave, onClose, onPointerEnter, onPointerLeave }: {
+export function TerminalCommandCard({ block, home, mark, onCopy, onSave, onClose, onPointerEnter, onPointerLeave }: {
   block: CommandBlock;
+  // home は、セッションのユーザーのホームフォルダ（presentation.homeDirectory）である。作業フォルダを、セッションの
+  // 名前と同じくホームの下を ~ で始めて出すのに使う。sshc エンジンが知らなければ undefined。
+  home: string | undefined;
   // mark is where the command's mark is on the page.
   mark: DOMRect;
   onCopy: () => void;
@@ -33,7 +37,7 @@ export function TerminalCommandCard({ block, mark, onCopy, onSave, onClose, onPo
   const name = commandName(block, t);
   const where = [
     block.startedAt === null ? "" : t("terminal.commandStartedAt", { time: formatTimeOfDay(new Date(block.startedAt), locale) }),
-    block.directory,
+    homeRelativeDirectory(block.directory, home),
   ].filter((part) => part !== "").join(" · ");
   return createPortal(
     <div

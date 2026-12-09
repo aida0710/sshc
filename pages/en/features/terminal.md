@@ -420,7 +420,7 @@ While you hold it, a dial above the key shows the arrow being sent. The repeat d
 
 When the shell reports where each command starts and ends through OSC 133 (shell integration), a line left of the command and its output shows how it ended (faint grey for success, red for failure, yellow while it runs).
 
-- Pointing at the line (tapping it on mobile) shows the exit code, the time taken, when and in which folder it started, and **Copy output** and **Save output to a file**.
+- Pointing at the line (tapping it on mobile) shows the exit code, the time taken, when and in which folder it started, and **Copy output** and **Save output to a file**. As in session names, the folder starts with `~` under the home folder.
 - While you scroll back through long output, its command and result stay at the top of the terminal. Pressing them goes to the command's line.
 - The scrollbar marks where the commands are, in the same colours.
 

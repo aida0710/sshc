@@ -380,6 +380,13 @@ func TestReopeningOfAnSSHSessionWaitingToReconnectKeepsTheHomeItKnew(t *testing.
 	}
 }
 
+// 画面は、シェルから自分で読んだフォルダ（コマンドのカードの作業フォルダ）も、同じホームで ~ から出す。
+func TestPresentationCarriesTheHomeItsFolderIsShortenedWith(t *testing.T) {
+	if got := sshSessionIn("/home/dev/src", "/home/dev").View().Presentation; got.HomeDirectory != "/home/dev" || got.Directory != "~/src" {
+		t.Fatalf("presentation = %+v, want the remote home with the folder under it", got)
+	}
+}
+
 func TestFolderOutsideTheHomeIsShownAsItIs(t *testing.T) {
 	if got := sshSessionIn("/srv/www", "/home/dev").View().Presentation.Directory; got != "/srv/www" {
 		t.Fatalf("folder = %q, want the path itself", got)

@@ -173,6 +173,9 @@ func describeSession(view terminal.View) api.TerminalSession {
 	if directory := view.Presentation.Directory; directory != "" {
 		described.Presentation.Directory = &directory
 	}
+	if home := view.Presentation.HomeDirectory; home != "" {
+		described.Presentation.HomeDirectory = &home
+	}
 	if view.ShellProfile != "" {
 		described.ShellProfileId = &view.ShellProfile
 	}

@@ -6010,6 +6010,9 @@ components:
         # フォルダでもある。ほかの名前では workingDirectory を名前と同じ縮め方にしたもので、行のカードが出す。
         # ホームは、ローカルのシェルなら sshc エンジンのユーザーのもの、SSH なら接続先の前面を読んで知ったもの。
         directory: { type: string }
+        # セッションのユーザーのホームフォルダ（directory を縮めたホーム）。画面が自分で読んだフォルダ（コマンドの
+        # カードの作業フォルダ）を、同じく ~ で始めて出すのに使う。分からなければ省く。
+        homeDirectory: { type: string }
     TerminalNotification:
       type: object
       additionalProperties: false
