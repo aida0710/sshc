@@ -154,19 +154,56 @@ func TestAReconnectLeavesTheWaitUntilTheNewProcessReports(t *testing.T) {
 	}
 }
 
-func TestASubagentWaitingIsNotHeardWhileItsParentWorks(t *testing.T) {
+// 子の記録（サブエージェントなど）は、根の記録の下の id か、スラッシュで区切った id で報告される。どちらの形でも、
+// どの待ち方でも、子が待てば知らせる。対応が要ることを見落とさないためである。
+func TestASubagentWaitingIsHeardWhileItsParentWorks(t *testing.T) {
+	children := map[string]struct{ parent, child string }{
+		"under the root, asking for permission":   {"state=working:app=claude-code", "state=blocked:kind=permission:id=agent-1"},
+		"under a named record, asking a question": {"state=working:app=claude-code:id=task", "state=blocked:kind=question:id=task/agent-2"},
+		"asking to sign in":                       {"state=working:app=claude-code", "state=blocked:kind=auth:id=agent-3"},
+		"without saying what it waits for":        {"state=working:app=claude-code", "state=blocked:id=agent-4"},
+	}
+	for name, reports := range children {
+		t.Run(name, func(t *testing.T) {
+			session, process, log := openWatchedShell(t)
+
+			process.feed("\x1b]7501;" + reports.parent + "\x1b\\\x1b]7501;" + reports.child + "\x1b\\")
+			changes := log.waitForCount(t, 1)
+			if changes[0].Status == nil || changes[0].Status.State != terminal.ProgramStatusBlocked {
+				t.Fatalf("changes = %+v, want the subagent's wait heard", changes)
+			}
+			if main := session.View().MainProgramStatus; main == nil || main.State != terminal.ProgramStatusBlocked || main.App != "claude-code" {
+				t.Fatalf("main status = %+v, want the subagent's wait under its parent's name", main)
+			}
+		})
+	}
+}
+
+func TestASubagentThatFinishesFailsOrWorksIsNotHeard(t *testing.T) {
 	session, process, log := openWatchedShell(t)
 
-	process.feed("\x1b]7501;state=working:app=claude-code\x1b\\\x1b]7501;state=blocked:kind=permission:id=agent-1\x1b\\")
-	// 行の印は子の待ちも出すが、通知が従う親の記録は作業中のままである。
-	testwait.Until(t, func() bool { return programStatusOf(session) == terminal.ProgramStatusBlocked })
+	process.feed("\x1b]7501;state=working:app=claude-code\x1b\\")
+	process.feed("\x1b]7501;state=working:id=agent-1\x1b\\\x1b]7501;state=done:id=agent-1\x1b\\\x1b]7501;state=error:id=agent-2\x1b\\")
+	testwait.Until(t, func() bool { return programStatusOf(session) == terminal.ProgramStatusError })
 	if main := session.View().MainProgramStatus; main == nil || main.State != terminal.ProgramStatusWorking {
 		t.Fatalf("main status = %+v, want the parent's working", main)
 	}
+	if heard := log.heard(); len(heard) != 0 {
+		t.Fatalf("heard %+v, want nothing for a subagent that did not wait", heard)
+	}
+}
+
+func TestOneSubagentWaitIsHeardOnceHoweverOftenItIsReported(t *testing.T) {
+	_, process, log := openWatchedShell(t)
+
+	process.feed("\x1b]7501;state=working:app=claude-code\x1b\\\x1b]7501;state=blocked:kind=permission:id=agent-1:msg=YXBwcm92ZQ\x1b\\")
+	log.waitForCount(t, 1)
+	// 同じ子がもう一度待ちを報告しても、親が作業中のまま報告し直しても、親も待ち始めても、新しいことは伝えない。
+	process.feed("\x1b]7501;state=blocked:kind=permission:id=agent-1:msg=YWdhaW4\x1b\\\x1b]7501;state=working:app=claude-code\x1b\\")
 	process.feed("\x1b]7501;state=blocked:kind=question:app=claude-code\x1b\\")
-	changes := log.waitForCount(t, 1)
-	if len(changes) != 1 || changes[0].Status == nil || changes[0].Status.Kind != terminal.ProgramStatusQuestion {
-		t.Fatalf("changes = %+v, want only the parent's question", changes)
+	process.feed("\x1b]7501;state=working:app=claude-code\x1b\\\x1b]7501;state=working:id=agent-1\x1b\\")
+	if changes := log.waitForCount(t, 2); len(changes) != 2 || changes[1].Status != nil {
+		t.Fatalf("changes = %+v, want the wait heard once and then its end", changes)
 	}
 }
 

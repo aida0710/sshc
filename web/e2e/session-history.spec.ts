@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
 import { serveEngineFromThisMachine } from "./support/remoteEngine";
 
-// セッションの履歴（前に見ていたセッションへ戻る・進む）。既定のキーは Alt+[ と Alt+]。
+// セッションの履歴（前に見ていたセッションへ戻る・進む）。既定のキーは Ctrl+Alt+← と Ctrl+Alt+→（Mac では Ctrl+⌘ と
+// 矢印も）で、前からの Alt+[ と Alt+] も効く。
 
 function sidebar(page: Page) {
   return page.getByRole("navigation", { name: "Primary" });
@@ -33,6 +34,16 @@ async function openShells(page: Page, count: number): Promise<string[]> {
 async function expectShown(page: Page, sessionId: string) {
   await expect(shownRow(page)).toHaveAttribute("data-session-row", sessionId, { timeout: 15_000 });
 }
+
+test("Ctrl+Alt+← で前に見ていたセッションへ戻り、Ctrl+Alt+→ で進む", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const [first, second] = await openShells(page, 2);
+
+  await page.keyboard.press("Control+Alt+ArrowLeft");
+  await expectShown(page, first!);
+  await page.keyboard.press("Control+Alt+ArrowRight");
+  await expectShown(page, second!);
+});
 
 test("Alt+[ で前に見ていたセッションへ戻り、Alt+] で進み、閉じたセッションは飛ばす", async ({ page, installation }) => {
   await openApplication(page, installation);

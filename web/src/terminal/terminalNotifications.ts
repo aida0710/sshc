@@ -34,8 +34,8 @@ export function nextTerminalNotification(
 
 // blockedProgramNotification is what a notification says about a program waiting
 // for the person (OSC 7501), or null when the session's program does not wait.
-// サブエージェントのような子の記録だけが待っているときは知らせない。親の記録（mainProgramStatus）が待つまで、
-// 一覧の行の印だけが伝える。
+// 従うのは、通知が従う状態（mainProgramStatus）である。sshc エンジンは、サブエージェントのような子の記録が待つと、
+// それもこの状態に入れる。子の記録の作業中・完了・失敗は入れないので、一覧の行の印だけが伝える。
 export function blockedProgramNotification(t: Translate, session: TerminalSession): TerminalNotification | null {
   const status = session.mainProgramStatus;
   if (status?.state !== "blocked") return null;
@@ -53,7 +53,8 @@ function notificationSubject(session: TerminalSession): string {
   return alias === undefined || alias === displayTitle ? displayTitle : `${alias}（${displayTitle}）`;
 }
 
-// ProgramStateSeen は、通知が従うプログラム（親の記録）の状態を、前に見たときのまま持つ。null は記録が無かったこと。
+// ProgramStateSeen は、通知が従う状態（親の記録と、待っている子の記録）を、前に見たときのまま持つ。null は記録が
+// 無かったこと。
 export type ProgramStateSeen = NonNullable<TerminalSession["mainProgramStatus"]>["state"] | null;
 
 // mainProgramState は、セッションの、通知が従うプログラムの今の状態である。

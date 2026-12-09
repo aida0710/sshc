@@ -40,8 +40,28 @@ type remoteForeground struct {
 	// 合っているとは限らないので、動き始めてからの長さは、このマシンで見た時刻から数える。
 	front     remoteFront
 	frontSeen time.Time
-	// home は、接続先のユーザーのホームフォルダである。読み直しの中でだけ読み書きする（reading が1つずつにする）。
+	// home は、接続先のユーザーのホームフォルダである。読み直しの中で一度だけ読み、一覧の求めにも答える（HomeDirectory）。
 	home string
+}
+
+// knownHome は、接続先のホームフォルダを返す。まだ読んでいなければ ""。
+func (f *remoteForeground) knownHome() string {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.home
+}
+
+// homeOr は、接続先のホームフォルダを返す。まだ読んでいなければ read で読み、覚える。読み直しの中で呼ぶので、
+// read は1つずつ走る。
+func (f *remoteForeground) homeOr(read func() string) string {
+	if home := f.knownHome(); home != "" {
+		return home
+	}
+	home := read()
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.home = home
+	return home
 }
 
 // current は、前に読んだ値を返す。古ければ、read で裏で読み直す。
@@ -92,9 +112,16 @@ func (s *Session) readForeground(ctx context.Context) (remoteFrontReading, bool)
 	if err != nil {
 		return remoteFrontReading{}, false
 	}
-	if s.foreground.home == "" {
+	home := s.foreground.homeOr(func() string {
 		// SFTP のサーバーは、ログインしたユーザーのホームフォルダで始まる。
-		s.foreground.home, _ = client.Getwd(ctx)
-	}
-	return readRemoteFront(client, shell, s.foreground.home)
+		directory, _ := client.Getwd(ctx)
+		return directory
+	})
+	return readRemoteFront(client, shell, home)
+}
+
+// HomeDirectory は、接続先のユーザーのホームフォルダを返す。前面を読むまでは ""。terminal.HomeDirectoryReporter を
+// 満たし、画面に出す作業フォルダを ~ で始めるのに使う。
+func (s *Session) HomeDirectory() string {
+	return s.foreground.knownHome()
 }

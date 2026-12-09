@@ -66,6 +66,11 @@ test("edits shortcuts, keeps them after reload and uses them in a live terminal"
   await expect(rows.nth(0).locator('[aria-current="true"]')).toBeVisible();
   await page.keyboard.press("Alt+PageDown");
   await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
+  // 前後のセッションは、Ctrl+Alt と上下の矢印でも移る。
+  await page.keyboard.press("Control+Alt+ArrowUp");
+  await expect(rows.nth(0).locator('[aria-current="true"]')).toBeVisible();
+  await page.keyboard.press("Control+Alt+ArrowDown");
+  await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
 });
 
 

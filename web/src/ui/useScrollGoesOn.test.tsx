@@ -29,6 +29,18 @@ describe("useScrollGoesOn", () => {
     expect(row.dataset.goesOn).toBe("false");
   });
 
+  it("says a row goes on to the left once it is scrolled from the start, and not back at the start", () => {
+    render(<Area edge="left" />);
+    const row = screen.getByTestId("area");
+    measure(row, { scrollWidth: 480, clientWidth: 350, scrollLeft: 0 });
+    act(() => { fireEvent.scroll(row); });
+    expect(row.dataset.goesOn).toBe("false");
+
+    measure(row, { scrollWidth: 480, clientWidth: 350, scrollLeft: 130 });
+    act(() => { fireEvent.scroll(row); });
+    expect(row.dataset.goesOn).toBe("true");
+  });
+
   it("says a form goes on while part of it is below the bottom edge, and not once it is scrolled to the end", () => {
     render(<Area edge="bottom" />);
     const form = screen.getByTestId("area");

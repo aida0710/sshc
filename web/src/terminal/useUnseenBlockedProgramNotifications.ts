@@ -12,6 +12,8 @@ import { useOpenNotifiedSession } from "./useOpenNotifiedSession";
 // of sight (useBlockedProgramNotifications, Android's BlockedProgramWatcher), so nothing else will: the program just
 // goes on waiting. A status is announced once, however many times the person comes and goes, and Android keeps to one
 // for a wait it has announced.
+// 1つの待ちは、状態になった時刻（changedAt）で見分ける。同じ記録が待ちのまま文や進み具合を報告し直すと版は進むが、
+// この時刻は変わらないので、同じ待ちをもう一度知らせない。
 export function useUnseenBlockedProgramNotifications(
   sessions: TerminalSession[],
   seen: SeenProgramStatus,
@@ -20,17 +22,18 @@ export function useUnseenBlockedProgramNotifications(
   const openNotifiedSession = useOpenNotifiedSession(sessions, t, onOpenSession);
   const latest = useRef({ sessions, seen, t, openNotifiedSession });
   latest.current = { sessions, seen, t, openNotifiedSession };
-  const announced = useRef(new Map<string, number>());
+  // announced は、セッションごとに、知らせた待ちの changedAt。
+  const announced = useRef(new Map<string, string>());
 
   useEffect(() => {
     function announceUnseen() {
       const { sessions: current, seen: seenNow, t: translate, openNotifiedSession: open } = latest.current;
       for (const session of current) {
         const notification = blockedProgramNotification(translate, session);
-        const version = session.mainProgramStatus?.version;
-        if (notification === null || version === undefined) continue;
-        if ((seenNow.get(session.id) ?? 0) >= version || announced.current.get(session.id) === version) continue;
-        announced.current.set(session.id, version);
+        const status = session.mainProgramStatus;
+        if (notification === null || status === undefined) continue;
+        if ((seenNow.get(session.id) ?? 0) >= status.version || announced.current.get(session.id) === status.changedAt) continue;
+        announced.current.set(session.id, status.changedAt);
         announceBlockedProgram({ sessionId: session.id, notification, openNotifiedSession: open });
       }
     }

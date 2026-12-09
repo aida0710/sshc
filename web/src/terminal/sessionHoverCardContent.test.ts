@@ -27,7 +27,7 @@ describe("sessionHoverCardContent", () => {
   it("書くのは、タイトル、接続名とワークスペース、作業フォルダ、プログラムの名前と状態と文の全部", () => {
     const message = "Reading src/terminal/SessionList.tsx and every file it imports, then running the unit tests";
     const content = contentOf(entry({
-      workingDirectory: "~/src/sshc",
+      presentation: { displayTitle: "mirage", titleSource: "connection", titlePinned: false, directory: "~/src/sshc" },
       programStatus: { state: "working", app: "claude", title: "Refactor", message, version: 4, changedAt },
     }));
 
@@ -36,6 +36,20 @@ describe("sessionHoverCardContent", () => {
     expect(content.workingDirectory).toBe("~/src/sshc");
     expect(content.program).toEqual({ name: "claude", state: { text: "Working", tone: "text-accent" }, title: "Refactor", message });
     expect(content.status).toBeNull();
+  });
+
+  it("作業フォルダは、セッションの名前と同じく、sshc エンジンがホームの下を ~ にした形で書く", () => {
+    const content = contentOf(entry({
+      kind: "shell",
+      workingDirectory: "/home/dev/src",
+      presentation: { displayTitle: "build", titleSource: "user", titlePinned: true, program: "bash", directory: "~/src" },
+    }));
+
+    expect(content.workingDirectory).toBe("~/src");
+  });
+
+  it("sshc エンジンが画面に出すフォルダを決めていなければ、作業フォルダを書かない", () => {
+    expect(contentOf(entry({ workingDirectory: "/home/dev/src" })).workingDirectory).toBeNull();
   });
 
   it("名乗った ID が製品のものなら、閉じる確認と同じ製品の名前で呼ぶ", () => {

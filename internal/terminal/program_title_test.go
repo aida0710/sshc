@@ -265,3 +265,50 @@ func TestPromptTitlesFromAProgramInFrontKeepComingFromIt(t *testing.T) {
 		t.Fatalf("next prompt title behind ssh before the foreground is read again = %q, want it kept", got)
 	}
 }
+
+// homeStub は、接続先のユーザーのホームフォルダを知っている SSH の Process である。前面のプログラムは答えない。
+type homeStub struct {
+	Process
+	home string
+}
+
+func (p *homeStub) HomeDirectory() string { return p.home }
+
+func sshSessionIn(directory, home string) *Session {
+	session := &Session{
+		id: "s1", kind: KindSSH, alias: "pelican", title: "pelican", fallbackTitle: "pelican",
+		generation: 1, state: StateConnected, buffer: NewRing(32), process: &homeStub{home: home}, workingDirectory: directory,
+	}
+	session.recomputeTitleLocked()
+	return session
+}
+
+func TestFolderOfANamedLocalShellIsShownUnderItsHomeAsTilde(t *testing.T) {
+	home := localHomeDirectory()
+	if home == "" {
+		t.Skip("このマシンのホームフォルダが分からない")
+	}
+	shell := newShellForTitle()
+	shell.session.workingDirectory = home + "/src"
+	if err := shell.session.Rename("build"); err != nil {
+		t.Fatal(err)
+	}
+	if got := shell.presentation(); got.TitleSource != TitleUser || got.Directory != "~/src" {
+		t.Fatalf("presentation of a named shell in %s/src = %+v, want its folder written as the name writes it", home, got)
+	}
+}
+
+func TestFolderOfAnSSHSessionIsShownUnderTheRemoteHomeAsTilde(t *testing.T) {
+	if got := sshSessionIn("/home/dev/src", "/home/dev").View().Presentation.Directory; got != "~/src" {
+		t.Fatalf("folder = %q, want it under the remote home as ~", got)
+	}
+}
+
+func TestFolderOutsideTheHomeIsShownAsItIs(t *testing.T) {
+	if got := sshSessionIn("/srv/www", "/home/dev").View().Presentation.Directory; got != "/srv/www" {
+		t.Fatalf("folder = %q, want the path itself", got)
+	}
+	if got := sshSessionIn("/home/dev/src", "").View().Presentation.Directory; got != "/home/dev/src" {
+		t.Fatalf("folder with the remote home unknown = %q, want the path itself", got)
+	}
+}

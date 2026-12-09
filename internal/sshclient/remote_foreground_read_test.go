@@ -110,3 +110,24 @@ func TestRemoteForegroundIsReadInTheBackgroundAndKeptWhileItIsFresh(t *testing.T
 		t.Fatalf("reads = %d, want one while the value is fresh", count)
 	}
 }
+
+func TestRemoteHomeIsReadOnceAndThenToldWithoutReadingAgain(t *testing.T) {
+	var foreground remoteForeground
+	reads := 0
+	read := func() string {
+		reads++
+		return "/home/dev"
+	}
+	if home := foreground.knownHome(); home != "" {
+		t.Fatalf("home before it was read = %q", home)
+	}
+	if home := foreground.homeOr(read); home != "/home/dev" {
+		t.Fatalf("home = %q", home)
+	}
+	if home := foreground.homeOr(read); home != "/home/dev" || reads != 1 {
+		t.Fatalf("home = %q after %d reads, want it read once", home, reads)
+	}
+	if home := foreground.knownHome(); home != "/home/dev" {
+		t.Fatalf("home told to the list = %q", home)
+	}
+}

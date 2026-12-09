@@ -103,10 +103,12 @@ func (r *programStatusRecords) summary() *ProgramStatus {
 	return r.summaryOf(func(string) bool { return true })
 }
 
-// mainSummary は、通知と音が従う記録である。親の記録だけから選ぶ。サブエージェントのような子の記録が待ったり
-// 終わったりしても、親のプログラムが同じことを言うまでは、ユーザーを呼ばない。
+// mainSummary は、通知と音が従う記録である。親の記録と、待っている（blocked）子の記録から選ぶ。サブエージェントの
+// ような子の記録が待てば、親が作業中でもユーザーを呼ぶ。対応が要ることを見落とさないためである。子の記録が作業し、
+// 終わり、失敗しても、親のプログラムが同じことを言うまでは呼ばない。Esc で止めたときやサブエージェントだけが
+// 終わったときに鳴らさないためである。
 func (r *programStatusRecords) mainSummary() *ProgramStatus {
-	return r.summaryOf(r.isMainRecord)
+	return r.summaryOf(func(id string) bool { return r.isMainRecord(id) || r.byID[id].State == ProgramStatusBlocked })
 }
 
 // isMainRecord は、記録が親の記録かを返す。祖先の記録（根の記録 "" を含む）が1つも無い記録を親とする。仕様では

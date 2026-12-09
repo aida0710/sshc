@@ -25,7 +25,8 @@ type Presentation struct {
 	TitlePinned  bool
 	// Program は、前面のプログラムの名前である。画面はこれでアイコンを選ぶ。分からなければ ""。
 	Program string
-	// Directory は、TitleSource が TitleProgram のとき、名前の後ろに淡く出すフォルダである。
+	// Directory は、画面に出す作業フォルダである（presentedDirectory）。TitleSource が TitleProgram のときは、名前の
+	// 後ろに淡く出すフォルダでもある。ホームの下は ~ で始める。分からなければ ""。
 	Directory string
 }
 
