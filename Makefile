@@ -1,4 +1,4 @@
-.PHONY: generate test verify-storage-crash deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
+.PHONY: generate test verify-storage-crash deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated qa-lifecycle integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
 
 # FUZZTIME は target ごとの実行時間。長時間試す場合は、たとえば
 # `make fuzz FUZZTIME=10m` のように上書きする。
@@ -95,6 +95,37 @@ e2e: build
 # 確かめる（.claude/skills/verify-storage-crash-recovery/SKILL.md）。make test は復旧の途中では止めない分だけを流す。
 verify-storage-crash:
 	SSHC_STORAGE_CRASH_EXHAUSTIVE=1 go test -count=1 -run '^TestATransactionStoppedAnywhereRecoversToTheOldOrTheNewContents$$' ./internal/storage
+
+# エンジンの起動・停止・再起動・更新を、実際の systemd のユーザーサービスで確かめる（qa/lifecycle/doc.go）。
+# systemd が PID 1 のコンテナを起動し、状態と操作のすべての組み合わせを、今のソースの sshc で実行する。
+# Docker と、特権付きのコンテナを起動できることが要る。一部だけ流すときは
+# `make qa-lifecycle QA_LIFECYCLE_RUN='-run TestEveryOperationInEveryState/outside'` のように渡す。
+QA_LIFECYCLE_CONTAINER ?= sshc-qa-lifecycle
+QA_LIFECYCLE_REPORT ?= $(CURDIR)/bin/qa-lifecycle/report.md
+qa-lifecycle:
+	@# sshc update が新しいリリースを見つけて入れ替えないよう、どのリリースよりも新しいバージョンを名乗らせる。
+	go build -ldflags "-X main.version=v999.0.0" -o bin/qa-lifecycle/sshc ./cmd/sshc
+	@# 更新の通しには、古いバージョンを名乗る sshc と、最新のリリースと同じ番号を名乗る sshc を使う。
+	@# 中身はどちらも今のソースである。最新のリリースを読めなければ、更新の通しは飛ばす。
+	go build -ldflags "-X main.version=v0.0.1" -o bin/qa-lifecycle/sshc-old ./cmd/sshc
+	@# API は認証なしだと回数の上限に当たるので、最新のリリースのページの転送先からタグを読む。
+	latest=$$(curl -fsSLI --max-time 20 -o /dev/null -w '%{url_effective}' https://github.com/aida0710/sshc/releases/latest | sed -n 's|.*/tag/\(v[0-9.]*\)$$|\1|p'); \
+		echo "$$latest" > bin/qa-lifecycle/latest-release; \
+		go build -ldflags "-X main.version=$${latest:-v0.0.2}" -o bin/qa-lifecycle/sshc-new ./cmd/sshc
+	docker build -q -t sshc-qa-lifecycle qa/lifecycle
+	docker rm -f $(QA_LIFECYCLE_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --name $(QA_LIFECYCLE_CONTAINER) --privileged --cgroupns=host \
+		-v /sys/fs/cgroup:/sys/fs/cgroup:rw sshc-qa-lifecycle >/dev/null
+	@# tester のユーザーの systemd が起動するまで待つ。
+	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'until [ -S /run/user/1001/bus ]; do sleep 0.2; done'
+	docker cp -q bin/qa-lifecycle/sshc $(QA_LIFECYCLE_CONTAINER):/qa-sshc
+	docker cp -q bin/qa-lifecycle/sshc-old $(QA_LIFECYCLE_CONTAINER):/qa-sshc-old
+	docker cp -q bin/qa-lifecycle/sshc-new $(QA_LIFECYCLE_CONTAINER):/qa-sshc-new
+	docker exec $(QA_LIFECYCLE_CONTAINER) chmod 755 /qa-sshc /qa-sshc-old /qa-sshc-new
+	SSHC_QA_CONTAINER=$(QA_LIFECYCLE_CONTAINER) SSHC_QA_REPORT=$(QA_LIFECYCLE_REPORT) \
+		SSHC_QA_LATEST_RELEASE=$$(cat bin/qa-lifecycle/latest-release) \
+		go test -count=1 -tags lifecycle_qa -timeout 120m ./qa/lifecycle $(QA_LIFECYCLE_RUN); \
+		status=$$?; docker rm -f $(QA_LIFECYCLE_CONTAINER) >/dev/null; exit $$status
 
 verify-generated: generate
 	git diff --exit-code -- cmd/sshc/cli_contract.gen.go internal/api/models.gen.go \

@@ -17,6 +17,7 @@ pushの前に次を実行します。
 - `make verify-generated`: 生成物がコミット済みの内容と一致するかを検査します
 - `make check-commits`: ブランチのコミットメッセージを検査します。PRのタイトルと本文は、PRのCIの「Pull request text」が同じスクリプトで検査します
 - 画面を変えたときは`make e2e`も実行します。CIはアクセシビリティのe2eだけを実行します
+- sshcエンジンの起動・停止・再起動、`sshc service`、`sshc update`を変えたときは`make qa-lifecycle`も実行します。systemdが動くコンテナで、マシンの状態と操作のすべての組み合わせを実際の`sshc`で実行し、先に書いた期待（`qa/lifecycle/expectations_test.go`）と比べます。Dockerと特権付きのコンテナが要るので、CIでは実行しません。状態や操作を足したときは、結果を見る前に期待を書きます
 - `internal/storage`の書き込み・記録・復旧を変えたときは`make verify-storage-crash`も実行します。どこでプロセスが止まっても、復旧で全部変更前か全部変更後に戻ることを確かめます（[手順と失敗の読み方](.claude/skills/verify-storage-crash-recovery/SKILL.md)）
 
 生成物（`api/openapi.yaml`から作るGoとTypeScriptの型、`web/src/rules/`の生成ファイルなど）は手で編集しません。生成元を変更して`make generate`で作り直し、生成物も同じコミットに入れます。

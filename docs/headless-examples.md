@@ -70,7 +70,7 @@ sshc vpn down tundra
 
 ## systemd（ユーザーサービス）
 
-起動中のsshcエンジンがあれば、先に`sshc stop`で停止します。engine lockを保持したままではsystemd側のengineを起動できません。
+起動中のsshcエンジンがあれば、`sshc service install`が停止してから登録します。開いているターミナルと転送は終了します。engine lockを保持したままではsystemd側のengineを起動できないためです。
 
 ```sh
 sshc service install
@@ -105,7 +105,7 @@ loginctl enable-linger "$USER"
 
 ## launchd（macOSユーザーエージェント）
 
-起動中のsshcエンジンがあれば、先に`sshc stop`で停止します。
+起動中のsshcエンジンがあれば、`sshc service install`が停止してから登録します。開いているターミナルと転送は終了します。
 
 ```sh
 sshc service install

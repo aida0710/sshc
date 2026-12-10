@@ -58,7 +58,7 @@ An engine that was running before installation restarts afterwards: through the 
 
 ### Start at logon
 
-An installation made by the PowerShell installer can register a Task Scheduler task without administrator privileges. Stop any running engine with `sshc stop` first.
+An installation made by the PowerShell installer can register a Task Scheduler task without administrator privileges. `sshc service install` stops a running engine before it registers the service, which ends open terminals and transfers.
 
 ```powershell
 sshc service install
@@ -101,7 +101,7 @@ On first launch you can set a vault master password, or continue without one.
 
 On Linux systems using systemd, install sshc as a user service without sudo.
 
-Stop any running engine with `sshc stop` first. The systemd engine cannot start while another engine holds the lock.
+`sshc service install` stops a running engine before it registers the service, which ends open terminals and transfers. The systemd engine cannot start while another engine holds the lock.
 
 ```sh
 sshc service install
@@ -132,7 +132,7 @@ Run `sshc service disable` to stop and remove the service. It asks for confirmat
 
 ## Keep the engine running on macOS
 
-On macOS, install sshc as a launchd user agent without sudo. Stop any running engine with `sshc stop` first.
+On macOS, install sshc as a launchd user agent without sudo. `sshc service install` stops a running engine before it registers the service, which ends open terminals and transfers.
 
 ```sh
 sshc service install
