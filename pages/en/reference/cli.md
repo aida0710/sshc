@@ -75,7 +75,7 @@ sshc update
 | A service is registered, and the engine runs outside it or is stopped | Stops the running engine and starts the service |
 | No service is registered | Stops the running engine and starts it in the background |
 
-It refuses a service that is unmanaged, outdated, or points at another executable, with exit code 1.
+A definition that an older sshc wrote for this installation is rewritten to the current form first. It refuses a service that is unmanaged or points at another executable, with exit code 1.
 
 Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.ssh\sshc\logs\engine.log` on Windows). If it exceeds 5 MiB before startup, it replaces `engine.log.1`. The directory and files are private to the user and excluded from encrypted sync. If the engine exits before it is ready, the CLI reports its exit code and the last 20 log lines.
 

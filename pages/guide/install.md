@@ -142,7 +142,7 @@ sshc vault unlock
 
 launchdがsshcエンジンを再起動するのは、sshcエンジンが異常終了した場合だけです。`sshc engine --replace`で置き換えた場合など、sshcエンジンが正常に終了した場合は再起動しません。サービスに戻すには`sshc service install`を再実行してください。
 
-以前のバージョンのsshcで登録したplistは、`sshc service install`を再実行するまで、sshcエンジンが正常に終了しても再起動する以前の定義のままです。`sshc service status`、`sshc service restart`、`sshc update`は、この場合に`sshc service install`の再実行を案内します。
+以前のバージョンのsshcで登録したサービスの定義は、`sshc update`と`sshc restart`が今の形に書き直します。対象は、この導入の実行ファイルを起動する、sshcが書いた定義だけです。動いているサービスは書き直した定義で起動し直し、停止中のサービスは定義を書き直すだけで起動しません。`sshc service status`と`sshc service restart`は、定義が古いままのときに`sshc service install`の再実行を案内します。
 
 ## 登録済みサービスを再起動する
 
@@ -212,7 +212,7 @@ Windowsでは、[Windowsの更新](#更新する)で説明したとおり、イ�
 |---|---|
 | 更新は成功したものの再起動だけに失敗した | 表示に従って`sshc service install`を再実行できる |
 | `install.sh`を直接実行して更新した（サービスは自動で再起動しない）。稼働中のサービス | `sshc service restart` |
-| 停止中や古い定義のサービス | `sshc service install` |
+| 停止中や古い定義のサービス | `sshc restart` |
 | サービス管理外のsshcエンジン | `sshc engine --replace` |
 
 ## アンインストール

@@ -80,7 +80,7 @@ sshc vault unlock
 
 `install`は作成するunitと実行ファイルを表示して確認を求めます。自動化で確認を省略するときは`sshc service install --yes`を使用します。
 
-`sshc service install`は`~/.config/systemd/user/sshc.service`を0600で原子的に作成し、`systemctl --user`で有効化して起動します。unitはforegroundの`sshc engine`を`Type=simple`で実行し、`Restart=on-failure`と`SuccessExitStatus=130`を設定します。commandはsystemdのMain PIDとsshc handoffのPIDを照合し、status APIが応答してから成功を返します。
+`sshc service install`は`~/.config/systemd/user/sshc.service`を0600で原子的に作成し、`systemctl --user`で有効化して起動します。unitはforegroundの`sshc engine`を`Type=simple`で実行し、`Restart=on-failure`、`SuccessExitStatus=130`、`KillMode=mixed`を設定します。`KillMode=mixed`は、sshcエンジンが終了したあとに残ったセッションの子プロセスを、待たずに終了させます。commandはsystemdのMain PIDとsshc handoffのPIDを照合し、status APIが応答してから成功を返します。
 
 登録できるのは、実行中ファイルの所有元を確認できたHomebrew版またはreceipt対応`install.sh`版だけです。Homebrew版はCellar内のversion付き実体ではなく、更新後も同じ場所を指すformulaの`opt/sshc/bin/sshc`を登録します。手動copy、`make install`、source buildは推測で登録しません。
 
