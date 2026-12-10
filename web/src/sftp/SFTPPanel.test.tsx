@@ -887,7 +887,7 @@ describe("SFTPPanel uploads", () => {
       expect(card).toHaveTextContent("First connection to this host");
       expect(card).toHaveTextContent(`ED25519 ${fingerprint}`);
       // The card, not Connect, takes the focus: an Enter typed for something else does not trust the key.
-      // It takes it in an effect after it appears, so the card can be found before it has the focus.
+      // カードは表示されたあとのeffectでフォーカスを取るので、見つけた時点ではまだ移っていないことがある。
       await waitFor(() => expect(card).toHaveFocus());
       await userEvent.click(within(card).getByRole("button", { name: "Connect" }));
       const attempt = (api.list.mock.calls[0]?.[2] as { attempt: string }).attempt;
