@@ -58,7 +58,7 @@ func runWebUpdateRestart(paths userPaths, id string) int {
 	dependencies := defaultUpdateDependencies()
 	err = verifyWebUpdateRestartInstallation(ctx, job, dependencies)
 	if err == nil {
-		err = restartWebUpdateEngine(ctx, webUpdateRestartRun{paths: paths, job: job, output: output, restartService: webUpdateServiceRestarter(dependencies.restartService),
+		err = restartWebUpdateEngine(ctx, webUpdateRestartRun{paths: paths, job: job, output: output, restartService: webUpdateServiceRestarter(restartManagedServiceAfterUpdate),
 			startService: webUpdateServiceStarter(),
 			client:       &http.Client{Timeout: connectTimeout},
 			startProcess: func(executable string, arguments, environment []string) error {

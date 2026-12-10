@@ -16,6 +16,8 @@ import (
 // 起動のたびに落ち続ける。sshc update も、サービスの外の engine を入れ替えない。そこで、engine を起動する
 // 入口は、登録されたサービスがあればサービスを起動する。
 //
+// 定義が以前のバージョンの形なら、今の形に書き直してから起動する。
+//
 // 登録が無い、手書きの定義、別の実行ファイルを指す定義、サービスに登録できない実行ファイル（開発用の
 // ビルドなど）のときは、何もせず false を返す。定義ファイルが無いマシンでは、実行ファイルの管理元も
 // systemctl も調べない。
@@ -37,9 +39,16 @@ func startInstalledService(ctx context.Context, home, executable string) (bool, 
 		return false, nil
 	}
 	manager := newServiceManagerWithoutTool(filepath.Clean(home))
-	matches, err := manager.definitionFile().matches(executable)
-	if err != nil || !matches {
+	definition := manager.definitionFile()
+	matches, err := definition.matches(executable)
+	if err != nil {
 		return false, nil
+	}
+	if !matches {
+		registered, err := definition.registers(executable)
+		if err != nil || !registered {
+			return false, nil
+		}
 	}
 	if err := manager.resolveTool(); err != nil {
 		return false, err
@@ -49,7 +58,14 @@ func startInstalledService(ctx context.Context, home, executable string) (bool, 
 	}
 	// これまでのバックグラウンド起動と同じ長さだけ、engine の準備を待つ。
 	manager.waitReady = waitForServiceReadyWithin(backgroundReadyTimeout)
-	return manager.StartStopped(ctx, executable)
+	if matches {
+		return manager.StartStopped(ctx, executable)
+	}
+	// 以前のバージョンの形の定義は、今の形に書き直してから起動する。
+	if err := manager.Install(ctx, executable); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // errUserSystemdUnreachable は、sshc.service が登録されているのに、このシェルからユーザーの systemd に

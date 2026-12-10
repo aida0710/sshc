@@ -140,6 +140,9 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 		if id := os.Getenv(webUpdateRestartEnvironment); id != "" && called.Yes {
 			return runWebUpdateRestart(paths, id)
 		}
+		if executable := os.Getenv(updateServiceRestartEnvironment); executable != "" && called.Yes {
+			return runUpdateServiceRestart(ctx, executable, os.Stderr)
+		}
 		updateCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 		defer cancel()
 		return runUpdate(updateCtx, updateRun{

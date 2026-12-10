@@ -30,6 +30,10 @@ type serviceDefinitionFile struct {
 	name string
 	// render は、実行ファイルを登録した定義の内容を返す。
 	render func(executable string) (string, error)
+	// executableEntry は、定義のうち、起動する実行ファイルを書く部分を返す。この部分の形は、sshc が
+	// 定義を書き始めたときから変えていない。ほかの部分が以前のバージョンの形の定義でも、どの実行
+	// ファイルを起動する定義かをここで見分ける。
+	executableEntry func(executable string) (string, error)
 }
 
 type serviceDefinitionSnapshot struct {
@@ -78,6 +82,21 @@ func (definition serviceDefinitionFile) matches(executable string) (bool, error)
 		return false, fmt.Errorf("read %s: %w", definition.path, err)
 	}
 	return bytes.Equal(contents, []byte(expected)), nil
+}
+
+// registers は、sshc の印がある定義が executable を起動するかを返す。定義が以前のバージョンの形でも
+// true を返す。その定義は、今の形に書き直してよい。
+func (definition serviceDefinitionFile) registers(executable string) (bool, error) {
+	snapshot, err := definition.readSnapshot()
+	// readSnapshot は、sshc の印がある定義を serviceInactive と返す。
+	if err != nil || snapshot.state != serviceInactive {
+		return false, err
+	}
+	entry, err := definition.executableEntry(executable)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Contains(snapshot.contents, []byte(entry)), nil
 }
 
 // restartPlan は、登録先がこの導入の現行定義と一致する場合だけ計画を返す。
