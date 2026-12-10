@@ -278,7 +278,7 @@ func (run updateRun) restartAfterInstall(ctx context.Context, plan updatePlan) i
 			return 0
 		}
 	}
-	fmt.Fprintln(run.stdout, "sshc: to use the new version, restart any engine outside the managed service with `sshc engine --replace`")
+	fmt.Fprintln(run.stdout, "sshc: to use the new version, restart the running engine with `sshc restart`, or with `sshc engine --replace` in the terminal that runs it")
 	return 0
 }
 

@@ -204,6 +204,11 @@ func (manager *linuxServiceManager) StartIfFailed(ctx context.Context, executabl
 	return startServiceIfFailed(ctx, manager, executable)
 }
 
+// StartStopped は、止まっている unit を起動する。定義が executable を指していなければ何もしない。
+func (manager *linuxServiceManager) StartStopped(ctx context.Context, executable string) (bool, error) {
+	return startStoppedService(ctx, manager, executable)
+}
+
 func (manager *linuxServiceManager) stoppedByFailure(ctx context.Context) (bool, error) {
 	// is-failed は failed のときだけ 0 で終わる。sshc stop で止めた unit は inactive で、0 以外になる。
 	result, err := manager.runner.Run(ctx, "--user", "is-failed", "--quiet", serviceUnitName)
@@ -214,7 +219,8 @@ func (manager *linuxServiceManager) stoppedByFailure(ctx context.Context) (bool,
 }
 
 func (manager *linuxServiceManager) startAfterFailure(ctx context.Context) error {
-	// 失敗の回数を消さないと、start も「短い間に起動しすぎた」で断られる。
+	// 失敗の回数を消さないと、start も「短い間に起動しすぎた」で断られる。停止の途中の unit では、
+	// start は停止が終わるまで待ってから起動する。
 	if err := manager.run(ctx, "--user", "reset-failed", serviceUnitName); err != nil {
 		return err
 	}

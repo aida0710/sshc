@@ -133,6 +133,20 @@ type failedService interface {
 // 起動のたびに落ちる版から直した版へ上げたとき、service が止まったまま残らないようにする。ユーザーが
 // 止めた service は起動しない（restartServiceIfActive と同じ境界）。
 func startServiceIfFailed(ctx context.Context, service failedService, executable string) (started bool, result error) {
+	return startMatchingService(ctx, service, executable, service.stoppedByFailure)
+}
+
+// startStoppedService は、止まっている service を起動する。止まった理由は問わない。engine を起動する
+// と決めた入口（sshc、sshc open、Web 更新のあとの起動）が、service の外に engine を作らないために使う。
+func startStoppedService(ctx context.Context, service failedService, executable string) (started bool, result error) {
+	return startMatchingService(ctx, service, executable, func(context.Context) (bool, error) { return true, nil })
+}
+
+// startMatchingService は、定義が executable を指す service を、shouldStart が true のときだけ起動し、
+// engine の準備ができるまで待つ。定義が違えば何もせず false を返す。
+func startMatchingService(
+	ctx context.Context, service failedService, executable string, shouldStart func(context.Context) (bool, error),
+) (started bool, result error) {
 	release, err := service.acquireOperationLock()
 	if err != nil {
 		return false, err
@@ -143,8 +157,8 @@ func startServiceIfFailed(ctx context.Context, service failedService, executable
 	if err != nil || !matches {
 		return false, err
 	}
-	failed, err := service.stoppedByFailure(ctx)
-	if err != nil || !failed {
+	start, err := shouldStart(ctx)
+	if err != nil || !start {
 		return false, err
 	}
 	if err := service.startAfterFailure(ctx); err != nil {

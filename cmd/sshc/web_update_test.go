@@ -212,7 +212,7 @@ func TestWebUpdateInspectionRequiresAMatchingReceiptAndWritableDirectory(t *test
 }
 
 func TestWebUpdateRestartUsesTheManagedServiceOrStopsOnlyTheConfirmedForegroundEngine(t *testing.T) {
-	for _, scenario := range []string{"managed", "foreground", "changed engine", "service failure", "Windows task", "Windows background", "Windows task failure", "Windows changed engine"} {
+	for _, scenario := range []string{"managed", "foreground", "outside the installed service", "changed engine", "service failure", "Windows task", "Windows background", "Windows task failure", "Windows changed engine"} {
 		t.Run(scenario, func(t *testing.T) {
 			var stopped atomic.Int32
 			client := backgroundTestClient(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -270,9 +270,15 @@ func TestWebUpdateRestartUsesTheManagedServiceOrStopsOnlyTheConfirmedForegroundE
 					}
 					return scenario == "Windows task", nil
 				}
-				run.restartService = func(context.Context, string) (bool, error) {
-					t.Fatal("Windows tried to verify the renamed old image against the new task executable")
-					return false, nil
+				run.restartService = nil
+			}
+			if scenario == "outside the installed service" {
+				// サービスは動いていないので再起動されない。engine を止めたあとで、サービスを起動する。
+				run.startService = func(_ context.Context, executable string) (bool, error) {
+					if stopped.Load() != 1 || executable != job.Plan.Installation.Executable {
+						t.Error("the service was started before the engine outside it stopped")
+					}
+					return true, nil
 				}
 			}
 			err = restartWebUpdateEngine(context.Background(), run)
@@ -290,6 +296,10 @@ func TestWebUpdateRestartUsesTheManagedServiceOrStopsOnlyTheConfirmedForegroundE
 					if !strings.Contains(output.String(), step) {
 						t.Errorf("restart log = %q, want %q", output.String(), step)
 					}
+				}
+			case "outside the installed service":
+				if err != nil || starts != 0 || stopped.Load() != 1 || serviceCalls != 1 {
+					t.Fatalf("restart err=%v starts=%d stops=%d service=%d", err, starts, stopped.Load(), serviceCalls)
 				}
 			case "Windows task":
 				if err != nil || starts != 0 || stopped.Load() != 1 || serviceCalls != 1 {

@@ -64,6 +64,60 @@ func TestAnAvailableLockStartsAnEngineWithALockedVaultEvenWithAStaleHandoff(t *t
 	}
 }
 
+func TestAnInstalledServiceStartsTheEngineInsteadOfABackgroundProcess(t *testing.T) {
+	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
+		io.WriteString(response, validEngineStatus())
+	})
+	stateDir := t.TempDir()
+	var stderr strings.Builder
+	environment := commandEnvironment{stateDir: stateDir, client: client, stderr: &stderr}
+	environment.startUnderService = func(context.Context) (bool, error) {
+		holdTestEngineLock(t, stateDir)
+		writeTestHandoff(t, stateDir, backgroundTestURL)
+		return true, nil
+	}
+	found, err := ensureBackgroundEngine(context.Background(), environment, func() (*detachedProcess, error) {
+		t.Error("an engine was started outside the service")
+		return nil, errors.New("must not start")
+	})
+	if err != nil || found.URL != backgroundTestURL || !strings.Contains(stderr.String(), "under its service") {
+		t.Fatalf("found = %+v, err = %v, stderr = %q", found, err, stderr.String())
+	}
+}
+
+func TestAServiceThatFailsToStartIsReportedInsteadOfStartingAnEngineOutsideIt(t *testing.T) {
+	environment := commandEnvironment{stateDir: t.TempDir(), stderr: io.Discard}
+	environment.startUnderService = func(context.Context) (bool, error) {
+		return false, errors.New("started service did not become ready")
+	}
+	_, err := ensureBackgroundEngine(context.Background(), environment, func() (*detachedProcess, error) {
+		t.Error("an engine was started outside the service")
+		return nil, errors.New("must not start")
+	})
+	if err == nil || !strings.Contains(err.Error(), "start the sshc engine under its service: started service did not become ready") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestARunningEngineIsUsedWithoutAskingTheService(t *testing.T) {
+	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
+		io.WriteString(response, validEngineStatus())
+	})
+	stateDir := t.TempDir()
+	holdTestEngineLock(t, stateDir)
+	writeTestHandoff(t, stateDir, backgroundTestURL)
+	environment := commandEnvironment{stateDir: stateDir, client: client, stderr: io.Discard}
+	environment.startUnderService = func(context.Context) (bool, error) {
+		t.Error("the service was started although an engine was running")
+		return false, nil
+	}
+	if _, err := ensureBackgroundEngine(context.Background(), environment, func() (*detachedProcess, error) {
+		return nil, errors.New("must not start")
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAServiceThatIsStartingOrStoppingIsWaitedForInsteadOfStartingAnEngineOutsideIt(t *testing.T) {
 	client := backgroundTestClient(func(response http.ResponseWriter, request *http.Request) {
 		io.WriteString(response, validEngineStatus())

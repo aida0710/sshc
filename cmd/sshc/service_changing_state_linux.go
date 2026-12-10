@@ -17,14 +17,10 @@ import (
 // 途中だと確かめられたときだけ、起動を控えるためである。定義ファイルが無いマシンでは systemctl を
 // 探さない。手書きの unit も同じ名前で engine を動かすので、sshc が書いた定義かは問わない。
 func isInstalledServiceChangingState(ctx context.Context, home string) bool {
-	if !filepath.IsAbs(home) {
+	if !isServiceDefinitionInstalled(home) {
 		return false
 	}
 	manager := newServiceManagerWithoutTool(filepath.Clean(home))
-	snapshot, err := manager.definitionFile().readSnapshot()
-	if err != nil || snapshot.state == serviceAbsent {
-		return false
-	}
 	if err := manager.resolveTool(); err != nil {
 		return false
 	}

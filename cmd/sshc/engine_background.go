@@ -43,6 +43,16 @@ func ensureBackgroundEngine(ctx context.Context, environment commandEnvironment,
 	if err != nil {
 		return handoff.Handoff{}, err
 	}
+	if !running && environment.startUnderService != nil {
+		started, err := environment.startUnderService(ctx)
+		if err != nil {
+			return handoff.Handoff{}, fmt.Errorf("start the sshc engine under its service: %w", err)
+		}
+		if started {
+			fmt.Fprintln(environment.stderr, "sshc: started the sshc engine under its service")
+			return waitForReadyEngine(ctx, environment.stateDir, engineReadiness{client: environment.client, timeout: backgroundReadyTimeout})
+		}
+	}
 	readyCtx, cancel := context.WithTimeout(ctx, backgroundReadyTimeout)
 	defer cancel()
 	deadline, _ := readyCtx.Deadline()

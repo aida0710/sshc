@@ -1,0 +1,56 @@
+//go:build linux
+
+package main
+
+import (
+	"context"
+	"path/filepath"
+)
+
+// startEngineUnderInstalledService は、この導入を指す sshc.service が登録されていれば、unit を起動して
+// engine の準備を待つ。
+//
+// サービスを登録したマシンで engine をサービスの外に起動すると、engine.lock を先に取り、unit の engine は
+// 起動のたびに落ち続ける。sshc update も、サービスの外の engine を入れ替えない。そこで、engine を起動する
+// 入口は、登録されたサービスがあればサービスを起動する。
+//
+// 登録が無い、手書きの定義、別の実行ファイルを指す定義、サービスに登録できない実行ファイル（開発用の
+// ビルドなど）のときは、何もせず false を返す。定義ファイルが無いマシンでは、実行ファイルの管理元も
+// systemctl も調べない。
+func startEngineUnderInstalledService(ctx context.Context, home string) (bool, error) {
+	if !isServiceDefinitionInstalled(home) {
+		return false, nil
+	}
+	executable, err := managedServiceExecutable(ctx)
+	if err != nil {
+		return false, nil
+	}
+	return startInstalledService(ctx, home, executable)
+}
+
+// startInstalledService は、定義が executable を指す sshc.service を起動して、engine の準備を待つ。
+// 定義が無いか executable を指していなければ、何もせず false を返す。
+func startInstalledService(ctx context.Context, home, executable string) (bool, error) {
+	if !isServiceDefinitionInstalled(home) {
+		return false, nil
+	}
+	manager := newServiceManagerWithoutTool(filepath.Clean(home))
+	matches, err := manager.definitionFile().matches(executable)
+	if err != nil || !matches {
+		return false, nil
+	}
+	if err := manager.resolveTool(); err != nil {
+		return false, err
+	}
+	return manager.StartStopped(ctx, executable)
+}
+
+// isServiceDefinitionInstalled は、home に sshc.service の定義ファイルがあるかを返す。読めない定義は
+// 無いものとして扱う。
+func isServiceDefinitionInstalled(home string) bool {
+	if !filepath.IsAbs(home) {
+		return false
+	}
+	snapshot, err := newServiceManagerWithoutTool(filepath.Clean(home)).definitionFile().readSnapshot()
+	return err == nil && snapshot.state != serviceAbsent
+}
