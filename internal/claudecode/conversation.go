@@ -209,7 +209,7 @@ func (t Transcript) readWindow(end int64) (Conversation, error) {
 		conversationStart = entries[0].Offset
 	}
 	return Conversation{
-		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queuedPrompts(),
+		Revision: revisionOf(info), Entries: entries, Earlier: earlier, Start: conversationStart, Queued: builder.queue.humanPrompts(),
 	}, nil
 }
 
