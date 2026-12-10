@@ -39,12 +39,25 @@ func (manager *launchdServiceManager) plistPath() string {
 
 func (manager *launchdServiceManager) definitionFile() serviceDefinitionFile {
 	return serviceDefinitionFile{
-		files:  manager.files,
-		path:   manager.plistPath(),
-		marker: launchdPlistMarker,
-		name:   "launchd service definition",
-		render: func(executable string) (string, error) { return launchdPlist(executable, manager.home) },
+		files:           manager.files,
+		path:            manager.plistPath(),
+		marker:          launchdPlistMarker,
+		name:            "launchd service definition",
+		render:          func(executable string) (string, error) { return launchdPlist(executable, manager.home) },
+		executableEntry: launchdProgramArguments,
 	}
+}
+
+// RegistersExecutable は、sshc が書いた plist が executable を起動するかを返す。plist が以前の
+// バージョンの形でも true を返す。
+func (manager *launchdServiceManager) RegistersExecutable(executable string) (bool, error) {
+	return manager.definitionFile().registers(executable)
+}
+
+// rewriteDefinition は、plist を今の形に書き直す。読み込まれている agent は止めも始めもしないので、
+// 書き直した定義は、次に launchd が plist を読み込むとき（次のログイン）から使われる。
+func (manager *launchdServiceManager) rewriteDefinition(ctx context.Context, executable string) error {
+	return manager.definitionSteps().rewrite(ctx, executable)
 }
 
 func (manager *launchdServiceManager) domain() string {
@@ -226,7 +239,10 @@ func launchdPlist(executable, home string) (string, error) {
 	if containsControl(executable) || containsControl(home) {
 		return "", errors.New("service path contains a control character")
 	}
-	executable = filepath.Clean(executable)
+	programArguments, err := launchdProgramArguments(executable)
+	if err != nil {
+		return "", err
+	}
 	home = filepath.Clean(home)
 	// KeepAliveはsystemdのRestart=on-failureとそろえ、0以外で終わったときだけ再起動する。
 	// engineは`sshc engine --replace`による置き換えとSIGTERMで0で終わる。無条件に再起動
@@ -236,12 +252,23 @@ func launchdPlist(executable, home string) (string, error) {
 		"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
 		"<plist version=\"1.0\">\n<dict>\n" +
 		"  <key>Label</key>\n  <string>" + xmlText(launchdServiceLabel) + "</string>\n" +
-		"  <key>ProgramArguments</key>\n  <array>\n    <string>" + xmlText(executable) + "</string>\n    <string>engine</string>\n  </array>\n" +
+		"  <key>ProgramArguments</key>\n  <array>\n" + programArguments + "  </array>\n" +
 		"  <key>WorkingDirectory</key>\n  <string>" + xmlText(home) + "</string>\n" +
 		"  <key>RunAtLoad</key>\n  <true/>\n" +
 		"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n" +
 		"  <key>ThrottleInterval</key>\n  <integer>5</integer>\n" +
 		"</dict>\n</plist>\n", nil
+}
+
+// launchdProgramArguments は、plist のうち、executable を engine として起動する引数の並びである。
+func launchdProgramArguments(executable string) (string, error) {
+	if !filepath.IsAbs(executable) {
+		return "", errors.New("service executable path is not absolute")
+	}
+	if containsControl(executable) {
+		return "", errors.New("service executable path contains a control character")
+	}
+	return "    <string>" + xmlText(filepath.Clean(executable)) + "</string>\n    <string>engine</string>\n", nil
 }
 
 func xmlText(value string) string {

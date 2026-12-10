@@ -33,12 +33,16 @@ func restartManagedServiceAfterUpdate(ctx context.Context, executable string) (b
 		return false, err
 	}
 	if !matches {
-		return false, outdatedDefinitionError(definition)
+		// 手書きの定義、別の導入を指す定義、定義が無いマシンには触らない。
+		registered, err := definition.registers(executable)
+		if err != nil || !registered {
+			return false, err
+		}
 	}
 	if err := manager.resolveTool(); err != nil {
 		return false, err
 	}
-	restarted, err := manager.RestartIfActive(ctx, executable)
+	restarted, err := restartActiveService(ctx, manager, serviceRestartAfterUpdate{executable: executable, isCurrentDefinition: matches})
 	if err != nil || restarted {
 		return restarted, err
 	}
@@ -47,6 +51,44 @@ func restartManagedServiceAfterUpdate(ctx context.Context, executable string) (b
 		return false, err
 	}
 	return startFailedServiceUnlessEngineRuns(ctx, manager, serviceStartAfterUpdate{stateDir: stateDir, executable: executable})
+}
+
+// updatedService は、更新のあとで再起動する service の manager である。
+type updatedService interface {
+	Status(context.Context) (serviceState, error)
+	Install(context.Context, string) error
+	RestartIfActive(context.Context, string) (bool, error)
+	rewriteDefinition(context.Context, string) error
+}
+
+// serviceRestartAfterUpdate は、更新のあとで再起動する service の実行ファイルと、定義の形である。
+type serviceRestartAfterUpdate struct {
+	executable string
+	// isCurrentDefinition は、定義が今のバージョンの形かである。false なら、以前のバージョンの sshc が
+	// 書いた形で、同じ実行ファイルを指している。
+	isCurrentDefinition bool
+}
+
+// restartActiveService は、動いている service を、入れたばかりの実行ファイルで再起動する。
+//
+// 定義が以前のバージョンの形なら、今の形に書き直す。service が動いていれば、書き直した定義で起動し
+// 直す。動いていなければ、定義を書き直すだけで起動しない。ユーザーが止めた service を、更新で勝手に
+// 起動しないためである。
+func restartActiveService(ctx context.Context, service updatedService, restart serviceRestartAfterUpdate) (bool, error) {
+	if restart.isCurrentDefinition {
+		return service.RestartIfActive(ctx, restart.executable)
+	}
+	state, err := service.Status(ctx)
+	if err != nil {
+		return false, err
+	}
+	if state != serviceActive {
+		return false, service.rewriteDefinition(ctx, restart.executable)
+	}
+	if err := service.Install(ctx, restart.executable); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // failedServiceStarter は、起動の失敗で止まった service を起動し直せる manager である。

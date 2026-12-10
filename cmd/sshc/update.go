@@ -76,7 +76,7 @@ func defaultUpdateDependencies() updateDependencies {
 			return managedInstallationExecutable(ctx, found, commands)
 		},
 		upgradeHomebrew: installers.upgradeHomebrew,
-		restartService:  restartManagedServiceAfterUpdate,
+		restartService:  restartServiceWithInstalledExecutable(commands),
 		engineStatus:    readEngineStatus,
 		confirm:         systemActionConfirmer,
 	}

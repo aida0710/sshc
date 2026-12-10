@@ -29,6 +29,37 @@ type serviceDefinitionSteps struct {
 	stopForRemoval func(context.Context) error
 	// afterRemoval は、定義を消したあとに呼ぶ。nil なら何もしない。
 	afterRemoval func(context.Context) error
+	// afterRewrite は、サービスを始めずに定義だけを書き直したあとに呼ぶ。nil なら何もしない。
+	afterRewrite func(context.Context) error
+}
+
+// rewrite は、sshc が書いた定義を、executable を登録した今の形に書き直す。サービスは止めも始めも
+// しない。以前のバージョンの形の定義を、ユーザーが止めたサービスを起動せずに直すために使う。
+func (steps serviceDefinitionSteps) rewrite(ctx context.Context, executable string) (result error) {
+	release, err := acquireServiceOperationLock(steps.lock)
+	if err != nil {
+		return err
+	}
+	defer func() { result = errors.Join(result, release()) }()
+	snapshot, err := steps.definition.readSnapshot()
+	if err != nil {
+		return err
+	}
+	if snapshot.state != serviceInactive {
+		return errUnmanagedServiceUnit
+	}
+	contents, err := steps.definition.render(executable)
+	if err != nil {
+		return err
+	}
+	path := steps.definition.path
+	if err := storage.WriteAtomicFile(steps.definition.files, path, steps.temporaryPrefix, 0o600, []byte(contents)); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if steps.afterRewrite == nil {
+		return nil
+	}
+	return steps.afterRewrite(ctx)
 }
 
 // install は、executable を登録した定義を書いてサービスを始め、準備ができるまで待つ。

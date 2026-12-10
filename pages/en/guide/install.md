@@ -144,7 +144,7 @@ sshc vault unlock
 
 launchd restarts the engine only after it fails. When the engine exits normally, for example after `sshc engine --replace`, launchd leaves it stopped. Run `sshc service install` again to return to the service.
 
-A plist registered by an older sshc keeps the previous definition, which restarts the engine even after a normal exit, until you run `sshc service install` again. `sshc service status`, `sshc service restart`, and `sshc update` tell you to run it when this applies.
+`sshc update` and `sshc restart` rewrite a service definition registered by an older sshc to the current form. They touch only a definition that sshc wrote and that starts this installation's executable. A running service restarts with the rewritten definition; a stopped service gets the rewritten definition and stays stopped. `sshc service status` and `sshc service restart` tell you to run `sshc service install` while the definition is still the older one.
 
 ## Restart a registered service
 
@@ -213,7 +213,7 @@ The restart locks a password-protected vault, so run `sshc vault unlock` again; 
 |---|---|
 | The update succeeds but only the restart fails | Follow the message and run `sshc service install` again |
 | `install.sh` was run directly (it does not restart the service), and the service is active | `sshc service restart` |
-| An inactive service or an outdated definition | `sshc service install` |
+| An inactive service or an outdated definition | `sshc restart` |
 | An engine outside service management | `sshc engine --replace` |
 
 ## Uninstall

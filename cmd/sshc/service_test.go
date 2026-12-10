@@ -21,6 +21,12 @@ type fakeServiceManager struct {
 	restartExecutable string
 	// onInstall は、Install の最初に呼ぶ。nil なら何もしない。
 	onInstall func()
+	// registers は、定義が以前のバージョンの形でも、尋ねられた実行ファイルを起動する定義かである。
+	registers bool
+}
+
+func (manager *fakeServiceManager) RegistersExecutable(string) (bool, error) {
+	return manager.registers, nil
 }
 
 func (manager *fakeServiceManager) Install(_ context.Context, executable string) error {

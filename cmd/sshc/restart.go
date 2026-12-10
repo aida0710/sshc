@@ -75,17 +75,24 @@ func (run restartRun) restartUnderService(ctx context.Context, manager engineSer
 	if err != nil {
 		return run.fail(ctx, fmt.Errorf("choose a stable service executable: %w", err))
 	}
-	// 計画の文は使わない。定義がこの導入の実行ファイルを指す今の形かを、止める前に確かめる。
-	if _, err := manager.RestartPlan(executable); err != nil {
+	rewritesDefinition, err := needsDefinitionRewrite(manager, executable)
+	if err != nil {
 		return writeServiceRestartFailure(ctx, run.environment.stderr, err)
 	}
-	fmt.Fprintf(run.environment.stdout, "sshc: restart the sshc engine under the managed service using %s; an engine running outside the service is stopped first; existing connections and transfers will be interrupted\n", executable)
+	plan := "sshc: restart the sshc engine under the managed service using %s; an engine running outside the service is stopped first; existing connections and transfers will be interrupted\n"
+	if rewritesDefinition {
+		plan = "sshc: rewrite the service definition from an older sshc and restart the sshc engine under the managed service using %s; existing connections and transfers will be interrupted\n"
+	}
+	fmt.Fprintf(run.environment.stdout, plan, executable)
 	if confirmed, code := run.confirm(ctx); !confirmed {
 		return code
 	}
-	restarted, err := manager.RestartIfActive(ctx, executable)
-	if err != nil {
-		return writeServiceRestartFailure(ctx, run.environment.stderr, err)
+	restarted := false
+	if !rewritesDefinition {
+		restarted, err = manager.RestartIfActive(ctx, executable)
+		if err != nil {
+			return writeServiceRestartFailure(ctx, run.environment.stderr, err)
+		}
 	}
 	if !restarted {
 		if err := run.startStoppedService(ctx, manager, executable); err != nil {
@@ -95,12 +102,34 @@ func (run restartRun) restartUnderService(ctx context.Context, manager engineSer
 	return run.reportRestarted(ctx)
 }
 
-// startStoppedService は、サービスの外の engine を止めてから、サービスを起動する。
+// needsDefinitionRewrite は、sshc restart が進めてよい定義かを確かめ、定義を今の形に書き直す必要が
+// あるかを返す。進めてよいのは、この導入の実行ファイルを起動する、sshc が書いた定義だけである。
+// 以前のバージョンの形の定義は、起動し直すときに今の形に書き直す。
+func needsDefinitionRewrite(manager engineServiceManager, executable string) (bool, error) {
+	// 計画の文は使わない。定義がこの導入の実行ファイルを指す今の形かを、止める前に確かめる。
+	_, err := manager.RestartPlan(executable)
+	if !errors.Is(err, errOutdatedServiceDefinition) {
+		return false, err
+	}
+	registry, ok := manager.(interface {
+		RegistersExecutable(string) (bool, error)
+	})
+	if !ok {
+		return false, err
+	}
+	registered, registryErr := registry.RegistersExecutable(executable)
+	if registryErr != nil || !registered {
+		return false, errors.Join(err, registryErr)
+	}
+	return true, nil
+}
+
+// startStoppedService は、動いている engine を止めてから、サービスを起動する。
 func (run restartRun) startStoppedService(ctx context.Context, manager engineServiceManager, executable string) error {
 	if _, err := stopEngineIfRunning(ctx, run.environment); err != nil {
 		return fmt.Errorf("stop the engine running outside the service: %w", err)
 	}
-	// 定義は RestartPlan で確かめたものと同じ中身に書き直される。起動の手順を install と分けない。
+	// 定義は、今の形で書き直される。今の形の定義なら同じ中身になる。起動の手順を install と分けない。
 	if err := manager.Install(ctx, executable); err != nil {
 		return fmt.Errorf("start the managed service: %w", err)
 	}

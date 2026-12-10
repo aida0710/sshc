@@ -77,11 +77,12 @@ func (manager *linuxServiceManager) unitPath() string {
 
 func (manager *linuxServiceManager) definitionFile() serviceDefinitionFile {
 	return serviceDefinitionFile{
-		files:  manager.files,
-		path:   manager.unitPath(),
-		marker: serviceUnitMarker,
-		name:   serviceUnitName,
-		render: systemdUnit,
+		files:           manager.files,
+		path:            manager.unitPath(),
+		marker:          serviceUnitMarker,
+		name:            serviceUnitName,
+		render:          systemdUnit,
+		executableEntry: systemdExecStart,
 	}
 }
 
@@ -128,6 +129,9 @@ func (manager *linuxServiceManager) definitionSteps() serviceDefinitionSteps {
 			return manager.run(ctx, "--user", "disable", "--now", serviceUnitName)
 		},
 		afterRemoval: func(ctx context.Context) error {
+			return manager.run(ctx, "--user", "daemon-reload")
+		},
+		afterRewrite: func(ctx context.Context) error {
 			return manager.run(ctx, "--user", "daemon-reload")
 		},
 	}
@@ -203,6 +207,17 @@ func (manager *linuxServiceManager) restartRunning(ctx context.Context) error {
 // たびに落ちると StartLimitBurst（既定は10秒に5回）を使い切って failed で止まる。
 func (manager *linuxServiceManager) StartIfFailed(ctx context.Context, executable string) (bool, error) {
 	return startServiceIfFailed(ctx, manager, executable)
+}
+
+// RegistersExecutable は、sshc が書いた unit が executable を起動するかを返す。unit が以前の
+// バージョンの形でも true を返す。
+func (manager *linuxServiceManager) RegistersExecutable(executable string) (bool, error) {
+	return manager.definitionFile().registers(executable)
+}
+
+// rewriteDefinition は、unit を今の形に書き直して systemd に読み直させる。unit は止めも始めもしない。
+func (manager *linuxServiceManager) rewriteDefinition(ctx context.Context, executable string) error {
+	return manager.definitionSteps().rewrite(ctx, executable)
 }
 
 // StartStopped は、止まっている unit を起動する。定義が executable を指していなければ何もしない。
@@ -302,7 +317,37 @@ func systemctlExitError(arguments []string, result serviceCommandResult) error {
 	return serviceToolExitError("systemctl", arguments, result)
 }
 
+// systemdStopTimeout は、unit の停止で systemd が engine の終了を待つ上限である。engine が自分の
+// 停止に使ってよい時間（VPN のルートの停止を含む）より短くすると、後始末の途中で SIGKILL される。
+const systemdStopTimeout = engineReleaseTimeout
+
 func systemdUnit(executable string) (string, error) {
+	execStart, err := systemdExecStart(executable)
+	if err != nil {
+		return "", err
+	}
+	return serviceUnitMarker +
+		"[Unit]\n" +
+		"Description=sshc engine\n" +
+		"After=default.target\n" +
+		"\n" +
+		"[Service]\n" +
+		"Type=simple\n" +
+		execStart +
+		"Restart=on-failure\n" +
+		"SuccessExitStatus=130\n" +
+		// engine は、停止を頼まれるとターミナルを閉じて終わる。それでも終わらないセッションの子プロセスを
+		// systemd が待つと（既定の control-group）、unit は TimeoutStopSec まで停止の途中にいて、その間は
+		// engine を起動できない。mixed は、engine が終わったら、残ったプロセスをすぐ SIGKILL する。
+		"KillMode=mixed\n" +
+		"TimeoutStopSec=" + strconv.Itoa(int(systemdStopTimeout/time.Second)) + "\n" +
+		"\n" +
+		"[Install]\n" +
+		"WantedBy=default.target\n", nil
+}
+
+// systemdExecStart は、unit のうち、executable を engine として起動する行である。
+func systemdExecStart(executable string) (string, error) {
 	if !filepath.IsAbs(executable) {
 		return "", errors.New("service executable path is not absolute")
 	}
@@ -315,19 +360,7 @@ func systemdUnit(executable string) (string, error) {
 		`%`, `%%`,
 		`$`, `$$`,
 	).Replace(filepath.Clean(executable))
-	return serviceUnitMarker +
-		"[Unit]\n" +
-		"Description=sshc engine\n" +
-		"After=default.target\n" +
-		"\n" +
-		"[Service]\n" +
-		"Type=simple\n" +
-		"ExecStart=\"" + escaped + "\" engine\n" +
-		"Restart=on-failure\n" +
-		"SuccessExitStatus=130\n" +
-		"\n" +
-		"[Install]\n" +
-		"WantedBy=default.target\n", nil
+	return "ExecStart=\"" + escaped + "\" engine\n", nil
 }
 
 func (manager *linuxServiceManager) restartDefinition(context.Context) serviceRestartDefinition {

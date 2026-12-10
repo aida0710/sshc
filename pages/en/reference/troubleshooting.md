@@ -16,7 +16,7 @@ sshc status
 sshc engine --replace
 ```
 
-When the CLI and engine versions differ, update the older one and restart the engine: `sshc service restart` restarts an active managed service, and `sshc engine --replace` restarts any other engine. Use `sshc restart` if a service is registered but the engine runs outside it or is stopped, and `sshc service install` if the service definition is outdated. On Android, the failure screen shows the version, error code, detail, Android SDK, device, and ABI, and **Copy diagnostic details** copies them together. The report excludes secrets.
+When the CLI and engine versions differ, update the older one and restart the engine: `sshc service restart` restarts an active managed service, and `sshc engine --replace` restarts any other engine. Use `sshc restart` if a service is registered but the engine runs outside it, is stopped, or has an outdated definition. On Android, the failure screen shows the version, error code, detail, Android SDK, device, and ABI, and **Copy diagnostic details** copies them together. The report excludes secrets.
 
 If saving shows that an interrupted transaction must be completed or rolled back first, or the CLI says `an interrupted change must be completed or rolled back first` (`a pending transaction must be recovered first` in older releases), an earlier change stopped partway and its record is still in `~/.ssh/sshc/journal/`. While the record is there, sshc refuses every write.
 

@@ -128,3 +128,20 @@ func TestRestartDoesNotStartTheServiceWhenTheEngineOutsideItDoesNotStop(t *testi
 		t.Fatalf("code=%d installed=%q stderr=%q", code, manager.installed, stderr)
 	}
 }
+
+func TestRestartRewritesADefinitionFromAnOlderVersionThatStartsThisInstallation(t *testing.T) {
+	manager := &fakeServiceManager{state: serviceActive, restartPlanErr: errOutdatedServiceDefinition, registers: true}
+	code, stdout, stderr := runTestRestart(t, restartTestRun{manager: manager, environment: commandEnvironment{stateDir: t.TempDir()}})
+	// 以前の形の定義は再起動では直らないので、書き直して起動する。
+	if code != 0 || manager.installed != "/opt/sshc/bin/sshc" || manager.restartExecutable != "" || !strings.Contains(stdout, "rewrite the service definition from an older sshc") {
+		t.Fatalf("code=%d installed=%q restart=%q stdout=%q stderr=%q", code, manager.installed, manager.restartExecutable, stdout, stderr)
+	}
+}
+
+func TestRestartLeavesAnOlderDefinitionThatStartsAnotherInstallation(t *testing.T) {
+	manager := &fakeServiceManager{state: serviceActive, restartPlanErr: errOutdatedServiceDefinition}
+	code, _, stderr := runTestRestart(t, restartTestRun{manager: manager, environment: commandEnvironment{stateDir: t.TempDir()}})
+	if code != exitFailure || manager.installed != "" || !strings.Contains(stderr, outdatedServiceDefinitionAdvice) {
+		t.Fatalf("code=%d installed=%q stderr=%q", code, manager.installed, stderr)
+	}
+}
