@@ -512,3 +512,35 @@ func TestAMachineWithoutAServiceDefinitionStartsNoService(t *testing.T) {
 		t.Fatalf("started = %v, err = %v", started, err)
 	}
 }
+
+func TestLinuxServiceDisableForgetsTheFailureOfAUnitThatHadStoppedByFailing(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		isFailed int
+		want     []string
+	}{
+		{name: "failed", isFailed: 0, want: []string{"--user disable --now sshc.service", "--user daemon-reload", "--user is-failed --quiet sshc.service", "--user reset-failed sshc.service"}},
+		// 失敗していない unit は、定義を消すと systemd から読み込みが外れる。reset-failed は断られるので実行しない。
+		{name: "stopped", isFailed: 1, want: []string{"--user disable --now sshc.service", "--user daemon-reload", "--user is-failed --quiet sshc.service"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			runner := &fakeServiceCommandRunner{}
+			manager := testLinuxServiceManager(t, runner)
+			if err := manager.Install(context.Background(), "/opt/sshc/bin/sshc"); err != nil {
+				t.Fatal(err)
+			}
+			runner.calls = nil
+			runner.results = []serviceCommandResult{{}, {}, {ExitCode: test.isFailed}}
+			if removed, err := manager.Disable(context.Background()); err != nil || !removed {
+				t.Fatalf("removed = %v, err = %v", removed, err)
+			}
+			var calls []string
+			for _, call := range runner.calls {
+				calls = append(calls, strings.Join(call, " "))
+			}
+			if strings.Join(calls, "\n") != strings.Join(test.want, "\n") {
+				t.Fatalf("systemctl calls = %q", calls)
+			}
+		})
+	}
+}

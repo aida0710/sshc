@@ -58,7 +58,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/a
 
 ### ログオン時に起動する
 
-PowerShellのインストーラーで導入したsshcは、タスクスケジューラへ登録できます。管理者権限は不要です。起動中のsshcエンジンを`sshc stop`で停止してから実行してください。
+PowerShellのインストーラーで導入したsshcは、タスクスケジューラへ登録できます。管理者権限は不要です。起動中のsshcエンジンがあれば、`sshc service install`が停止してから登録します。開いているターミナルと転送は終了します。
 
 ```powershell
 sshc service install
@@ -99,7 +99,7 @@ ChromeやEdgeでは、ブラウザの「アプリをインストール」からs
 
 systemdを使用しているLinuxでは、ユーザーサービスをインストールできます。sudoは不要です。
 
-起動中のsshcエンジンがある場合は、先に`sshc stop`で停止してください。同じユーザーのsshcエンジンは同時に1つしか起動できないため、既存のsshcエンジンが動いているとsystemd側の起動に失敗します。
+起動中のsshcエンジンがあれば、`sshc service install`が停止してから登録します。開いているターミナルと転送は終了します。同じユーザーのsshcエンジンは同時に1つしか起動できないためです。
 
 ```sh
 sshc service install
@@ -130,7 +130,7 @@ loginctl enable-linger "$USER"
 
 ## macOSで常駐させる
 
-macOSでは、ユーザーエージェントとしてlaunchdへ登録できます。sudoは不要です。起動中のsshcエンジンを`sshc stop`で停止してから実行してください。
+macOSでは、ユーザーエージェントとしてlaunchdへ登録できます。sudoは不要です。起動中のsshcエンジンがあれば、`sshc service install`が停止してから登録します。開いているターミナルと転送は終了します。
 
 ```sh
 sshc service install

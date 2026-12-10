@@ -53,6 +53,8 @@ type serviceDependencies struct {
 	confirm    actionConfirmer
 	// engineStatus は、起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
+	// stopEngine は、動いている engine を止めて、engine.lock が空くまで待つ。nil なら止めない。
+	stopEngine func(context.Context) error
 	// isEngineRunning は、home の engine が動いているかを返す。nil なら見ない。
 	isEngineRunning func(home string) bool
 }
@@ -126,9 +128,16 @@ func (run serviceRun) install(ctx context.Context, manager engineServiceManager)
 		fmt.Fprintf(run.stderr, "sshc: plan service installation: %v\n", err)
 		return exitFailure
 	}
-	fmt.Fprintf(run.stdout, "sshc: %s\n", plan)
+	fmt.Fprintf(run.stdout, "sshc: %s; a running engine is stopped first, and existing connections and transfers will be interrupted\n", plan)
 	if confirmed, code := run.confirm(ctx); !confirmed {
 		return code
+	}
+	if err := run.stopEngineBeforeInstall(ctx, manager); err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return exitInterrupted
+		}
+		fmt.Fprintf(run.stderr, "sshc: install service: stop the running engine: %v\n", err)
+		return exitFailure
 	}
 	if err := manager.Install(ctx, executable); err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -147,6 +156,21 @@ func (run serviceRun) install(ctx context.Context, manager engineServiceManager)
 		fmt.Fprintf(run.stdout, "sshc: %s\n", advice)
 	}
 	return 0
+}
+
+// stopEngineBeforeInstall は、動いている engine を止める。engine がサービスの外で動いたままだと、
+// 登録したサービスの engine は engine.lock を取れずに落ち続け、登録だけが残る。手書きの定義がある
+// マシンでは、登録を断るので、engine にも触らない。
+func (run serviceRun) stopEngineBeforeInstall(ctx context.Context, manager engineServiceManager) error {
+	if run.dependencies.stopEngine == nil {
+		return nil
+	}
+	state, err := manager.Status(ctx)
+	if err != nil || state == serviceUnmanaged {
+		// 状態を読めない理由と、手書きの定義を断る文は、このあとの Install が出す。
+		return nil
+	}
+	return run.dependencies.stopEngine(ctx)
 }
 
 // status は、service が登録されているか、動いているかを出す。

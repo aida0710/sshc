@@ -152,9 +152,14 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 	case invocationService:
 		serviceCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 		defer cancel()
+		dependencies := defaultServiceDependencies()
+		dependencies.stopEngine = func(ctx context.Context) error {
+			_, err := stopEngineIfRunning(ctx, systemCommandEnvironment(paths, client))
+			return err
+		}
 		return runService(serviceCtx, serviceRun{
 			action: called.Args[0], yes: called.Yes, home: paths.home, stdout: os.Stdout, stderr: os.Stderr,
-			dependencies: defaultServiceDependencies(),
+			dependencies: dependencies,
 		})
 	case invocationOTP:
 		otpCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)

@@ -177,7 +177,7 @@ func TestServiceInstallDoesNotAskToUnlockAPasswordlessVault(t *testing.T) {
 		executable:   func(context.Context) (string, error) { return "/opt/sshc/bin/sshc", nil },
 		engineStatus: status.read,
 	}})
-	if code != 0 || stdout.String() != "sshc: install service using /opt/sshc/bin/sshc\nsshc: service installed and started\n" {
+	if code != 0 || stdout.String() != "sshc: install service using /opt/sshc/bin/sshc; a running engine is stopped first, and existing connections and transfers will be interrupted\nsshc: service installed and started\n" {
 		t.Fatalf("code=%d stdout=%q", code, stdout.String())
 	}
 }
@@ -195,6 +195,38 @@ func TestServiceStatusSaysWhenAnEngineRunsOutsideTheInactiveService(t *testing.T
 		}})
 		if code != 0 || strings.Contains(stdout.String(), "outside the managed service") != running {
 			t.Fatalf("engine running = %v: code=%d stdout=%q", running, code, stdout.String())
+		}
+	}
+}
+
+func TestServiceInstallStopsARunningEngineBeforeRegisteringTheService(t *testing.T) {
+	for _, test := range []struct {
+		state   serviceState
+		stopped bool
+	}{
+		{state: serviceAbsent, stopped: true},
+		{state: serviceInactive, stopped: true},
+		// 手書きの定義があるマシンでは登録を断るので、engine も止めない。
+		{state: serviceUnmanaged, stopped: false},
+	} {
+		manager := &fakeServiceManager{state: test.state}
+		stopped := false
+		manager.onInstall = func() {
+			if !stopped {
+				t.Errorf("state %v: the service was installed while an engine was still running", test.state)
+			}
+		}
+		if test.state == serviceUnmanaged {
+			manager.onInstall = nil
+		}
+		runService(context.Background(), serviceRun{action: "install", yes: true, home: "/home/test", stdout: io.Discard, stderr: io.Discard, dependencies: serviceDependencies{
+			manager:      func(string) (engineServiceManager, error) { return manager, nil },
+			executable:   func(context.Context) (string, error) { return "/opt/sshc/bin/sshc", nil },
+			engineStatus: (&fixedEngineStatus{answer: passwordlessVault}).read,
+			stopEngine:   func(context.Context) error { stopped = true; return nil },
+		}})
+		if stopped != test.stopped {
+			t.Errorf("state %v: engine stopped = %v, want %v", test.state, stopped, test.stopped)
 		}
 	}
 }

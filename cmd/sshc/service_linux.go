@@ -129,7 +129,16 @@ func (manager *linuxServiceManager) definitionSteps() serviceDefinitionSteps {
 			return manager.run(ctx, "--user", "disable", "--now", serviceUnitName)
 		},
 		afterRemoval: func(ctx context.Context) error {
-			return manager.run(ctx, "--user", "daemon-reload")
+			if err := manager.run(ctx, "--user", "daemon-reload"); err != nil {
+				return err
+			}
+			// 起動に失敗して止まっていた unit は、定義を消しても、systemd が failed のまま覚えている。
+			// 登録を外したあとに、失敗した unit の一覧へ残さない。
+			failed, err := manager.stoppedByFailure(ctx)
+			if err != nil || !failed {
+				return err
+			}
+			return manager.run(ctx, "--user", "reset-failed", serviceUnitName)
 		},
 		afterRewrite: func(ctx context.Context) error {
 			return manager.run(ctx, "--user", "daemon-reload")
