@@ -3,9 +3,9 @@ package claudecode
 import (
 	"encoding/json"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -45,7 +45,13 @@ type transcriptLine struct {
 	// スラッシュコマンドの書き写し（type が system の行）が持つ。
 	Operation string `json:"operation"`
 	Content   string `json:"content"`
-	Message   struct {
+	// Timestamp は、行を書いた時刻（RFC 3339）である。順番待ちに入れた時刻として使う。
+	Timestamp string `json:"timestamp"`
+	// PromptSource は、発言の行が、どこから来た発言かである。入力欄からそのまま受け取った発言は typed。
+	PromptSource string `json:"promptSource"`
+	// SentAtMs は、発言の行が持つ、ユーザーが発言を送った時刻（UNIX 時間のミリ秒）である。古いバージョンは書かない。
+	SentAtMs int64 `json:"sentAtMs"`
+	Message  struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 	// Attachment は、type が attachment の行の中身である。Claude Code が作業している途中で受け取ったユーザーの
@@ -69,6 +75,15 @@ func (line transcriptLine) userContent() (json.RawMessage, bool) {
 		return line.Attachment.Prompt, true
 	}
 	return nil, false
+}
+
+// writtenAt は、行を書いた時刻を返す。行が時刻を書いていないか、読めない形ならゼロ値。
+func (line transcriptLine) writtenAt() time.Time {
+	written, err := time.Parse(time.RFC3339Nano, line.Timestamp)
+	if err != nil {
+		return time.Time{}
+	}
+	return written
 }
 
 // parent は、この行が続く親の行の番号を返す。会話の最初の行は rootParent。行が親を書いていないか、読めない
@@ -133,8 +148,8 @@ type conversationBuilder struct {
 	lines int
 	// offset は、いま読んでいる行の、記録の中の位置である。
 	offset int64
-	// queue は、順番を待っている発言である。Claude Code が差し込んだ知らせも、出し入れを数えるために持つ。
-	queue []string
+	// queue は、Claude Code が順番を待たせている発言である。
+	queue promptQueue
 	// branch は、行の親子のつながりである。ユーザーが捨てた枝の項目を、最後に落とすのに使う。
 	branch *conversationBranch
 }
@@ -194,6 +209,7 @@ func (b *conversationBuilder) skipOversizedLine() {
 
 // addConversationLine は、行の中の会話の項目を足す。ユーザーが打った発言を足したかを返す。
 func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
+	b.settleQueue(line)
 	// Claude Code が自分で足した発言と、要約で置き換えた発言は、ユーザーの会話ではない。
 	if line.IsMeta || line.IsCompactSummary {
 		return false
@@ -205,43 +221,23 @@ func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
 	case "assistant":
 		b.addAssistantLine(line)
 	case "queue-operation":
-		b.changeQueue(line.Operation, line.Content)
+		b.queue.change(line.Operation, queuedPrompt{content: line.Content, enqueuedAt: line.writtenAt()})
 	}
 	return false
 }
 
-// changeQueue は、順番待ちの発言の出し入れ1つを queue に当てる。enqueue は終わりに足し、dequeue は先頭を取り出し、
-// remove は同じ文のものを外す（作業の途中で Claude Code が読んだとき）。知らない操作は何もしない。
-func (b *conversationBuilder) changeQueue(operation string, content string) {
-	switch operation {
-	case "enqueue":
-		b.queue = append(b.queue, content)
-		// 出し入れの一部を読めなかった記録でも、溜まり続けないようにする。
-		if len(b.queue) > maximumQueuedPrompts {
-			b.queue = b.queue[1:]
-		}
-	case "dequeue":
-		if len(b.queue) > 0 {
-			b.queue = b.queue[1:]
-		}
-	case "remove":
-		if index := slices.Index(b.queue, content); index >= 0 {
-			b.queue = slices.Delete(b.queue, index, index+1)
-		}
+// settleQueue は、発言の行から分かる分だけ、順番待ちを Claude Code の実物に合わせ直す。
+func (b *conversationBuilder) settleQueue(line transcriptLine) {
+	if line.Type != "user" {
+		return
 	}
-}
-
-// queuedPrompts は、順番を待っている発言のうち、ユーザーが送ったものを返す。
-func (b *conversationBuilder) queuedPrompts() []string {
-	prompts := []string{}
-	for _, content := range b.queue {
-		text := strings.TrimSpace(content)
-		if text == "" || insertedByClaudeCode.MatchString(text) {
-			continue
-		}
-		prompts = append(prompts, bounded(text, maximumQueuedPromptBytes))
+	switch {
+	// Claude Code が差し込んだ知らせの行も送った時刻を持つが、ユーザーの発言と同じ順に取られるとは限らないので使わない。
+	case line.PromptSource == "queued" && line.SentAtMs != 0:
+		b.queue.takePromptSentAt(time.UnixMilli(line.SentAtMs))
+	case line.PromptSource == "typed":
+		b.queue.clear()
 	}
-	return prompts
 }
 
 // addUserContent は、ユーザーの発言の行の中身を足す。id は行の番号である。発言（文か画像）を足したかを返す。

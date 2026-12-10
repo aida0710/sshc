@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sshc/internal/claudecode"
 )
@@ -217,6 +218,99 @@ func TestQueuedPromptsAreTheOnesSentAndNotYetTaken(t *testing.T) {
 		queued("remove", "やっぱりこれは無し"),
 	)
 	if got := strings.Join(conversation.Queued, "|"); got != "ドキュメントも|最後にpushして" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+// secondOfTestDay は、テストの記録に書く時刻である。その日の seconds 秒目を指す。
+func secondOfTestDay(seconds int) time.Time {
+	return time.Date(2026, 1, 1, 0, 0, seconds, 0, time.UTC)
+}
+
+// queueLine は、順番待ちの発言の出し入れの行を作る。second は、行を書いた時刻（その日の何秒目か）である。
+func queueLine(second int, operation string, content string) string {
+	return `{"type":"queue-operation","operation":"` + operation + `","timestamp":"` + secondOfTestDay(second).Format(time.RFC3339Nano) +
+		`","content":` + strconv.Quote(content) + `}`
+}
+
+// takenPromptLine は、Claude Code が順番待ちから取り出した発言の行を作る。sentSecond は、ユーザーが送った時刻である。
+func takenPromptLine(sentSecond int, text string) string {
+	return `{"type":"user","uuid":"taken-` + strconv.Itoa(sentSecond) + `","promptSource":"queued","sentAtMs":` +
+		strconv.FormatInt(secondOfTestDay(sentSecond).UnixMilli(), 10) + `,"message":{"role":"user","content":` + strconv.Quote(text) + `}}`
+}
+
+func TestPromptLeftQueuedByAnEndedClaudeCodeDoesNotKeepLaterPromptsQueued(t *testing.T) {
+	// Claude Code は順番待ちを記録に残したまま終わることがある。再開したあとの取り出しは、残った発言ではなく、
+	// 新しく送った発言を取る。
+	lines := []string{
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "もっと調べて"),
+		// ここで Claude Code が終わり、再開したあとに同じ文を送り直した。
+		queueLine(100, "enqueue", "もっと調べて"),
+		queueLine(100, "dequeue", ""),
+		takenPromptLine(100, "もっと調べて"),
+	}
+	if got := readConversation(t, lines...).Queued; len(got) != 0 {
+		t.Fatalf("queued after the resent prompt was taken = %q, want none", got)
+	}
+	lines = append(lines,
+		queueLine(200, "enqueue", "進めて"),
+		queueLine(200, "dequeue", ""),
+		takenPromptLine(200, "進めて"),
+	)
+	if got := readConversation(t, lines...).Queued; len(got) != 0 {
+		t.Fatalf("queued after the next prompt was taken = %q, want none", got)
+	}
+}
+
+func TestPromptsSentAfterTheTakenOneStayQueued(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "テストも足して"),
+		queueLine(20, "enqueue", "ドキュメントも"),
+		queueLine(30, "dequeue", ""),
+		takenPromptLine(10, "テストも足して"),
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "ドキュメントも" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestPromptTypedWhileNothingRunsDropsWhatAnEndedClaudeCodeLeftQueued(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "もっと調べて"),
+		`{"type":"user","uuid":"u2","promptSource":"typed","message":{"role":"user","content":"つづけて"}}`,
+	)
+	if len(conversation.Queued) != 0 {
+		t.Fatalf("queued = %q, want none", conversation.Queued)
+	}
+}
+
+func TestNoticeInsertedByClaudeCodeDoesNotDropPromptsQueuedBeforeIt(t *testing.T) {
+	// 終わったタスクの知らせの行も送った時刻を持つが、ユーザーの発言より先に取られることがある。
+	notice := "<task-notification>done</task-notification>"
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "テストも足して"),
+		queueLine(20, "enqueue", notice),
+		`{"type":"user","uuid":"u2","promptSource":"system","sentAtMs":`+strconv.FormatInt(secondOfTestDay(20).UnixMilli(), 10)+
+			`,"message":{"role":"user","content":`+strconv.Quote(notice)+`}}`,
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "テストも足して" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestPromptsTakenBackIntoTheInputAreNoLongerQueued(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "テストも足して"),
+		queueLine(20, "enqueue", "ドキュメントも"),
+		queueLine(30, "popAll", "テストも足して\nドキュメントも"),
+		queueLine(40, "enqueue", "テストとドキュメントも"),
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "テストとドキュメントも" {
 		t.Fatalf("queued = %q", got)
 	}
 }
