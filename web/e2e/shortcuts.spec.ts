@@ -116,7 +116,7 @@ test("keeps Ctrl+F inside Terminal and leaves browser Find available on other pa
   await pressFind(false);
 });
 
-test("opens a new session, closes the one shown and reopens it from their shortcuts, closing an idle shell without asking", async ({ page, installation }) => {
+test("opens a new session, closes the one shown and reopens it from their shortcuts, asking before it closes an idle shell", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSection(page, "Menu");
   await page.getByRole("link", { name: "Open Keyboard shortcuts" }).click();
@@ -140,6 +140,7 @@ test("opens a new session, closes the one shown and reopens it from their shortc
 
   await terminalKeyboard(page).focus();
   await page.keyboard.press("Alt+w");
+  await page.getByRole("dialog", { name: /^Close .+\?$/ }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
