@@ -483,12 +483,15 @@ describe("WorkspaceTree", () => {
     }
     const claudeWorking = session("mirage", "default", { programStatus: { state: "working", app: "claude-code", message: "Editing files", version: 2, changedAt: "2026-12-08T09:00:00Z" } });
 
-    it("closes a session where nothing runs without asking", async () => {
+    it("asks before closing a session where nothing runs, and offers no undo once the person has confirmed", async () => {
       const sessionClosing = closing();
       renderTree({ sessions: [session("pelican", "default")], closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close pelican" }));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("pelican");
+      const dialog = screen.getByRole("dialog", { name: "Close pelican?" });
+      expect(sessionClosing.closeSession).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("pelican", { offersUndo: false });
     });
 
     it("asks first, naming the program and what it is doing, when a program is working in it", async () => {
@@ -501,7 +504,7 @@ describe("WorkspaceTree", () => {
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage", { offersUndo: false });
     });
 
     it("asks first about an unread notification", async () => {
@@ -527,21 +530,21 @@ describe("WorkspaceTree", () => {
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
     });
 
-    it("closes a session that has ended without asking", async () => {
+    it("closes a session that has ended without asking, and offers the undo", async () => {
       const sessionClosing = closing();
       const ended = session("dunlin", "default", { state: "exited", exited: { code: 255, signal: "", at: "2026-12-08T09:02:01Z" } });
       renderTree({ sessions: [ended], unread: new Set(["dunlin"]), closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close dunlin" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("dunlin");
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("dunlin", { offersUndo: true });
     });
 
-    it("closes without asking when Shift is held, even while a program works", async () => {
+    it("closes without asking when Shift is held, even while a program works, and offers the undo", async () => {
       const sessionClosing = closing();
       renderTree({ sessions: [claudeWorking], closing: sessionClosing });
       fireEvent.click(screen.getByRole("button", { name: "Close mirage" }), { shiftKey: true });
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage", { offersUndo: true });
     });
   });
 });

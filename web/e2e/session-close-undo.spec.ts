@@ -31,7 +31,32 @@ async function openShellShowing(page: Page, text: string) {
   await expect(drawnRows(page)).toContainText(`${text}-output`);
 }
 
-test("closes an idle shell without asking and brings back the same session, output and place with Undo", async ({ page, installation }) => {
+test("asks before closing an idle shell, shows no notice once confirmed, and still brings it back from the command search", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "mirage");
+  await openShellShowing(page, "pelican");
+  const rows = sessionRows(page);
+  await expect(rows).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Close pelican" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Close pelican?" });
+  await expect(rows).toHaveCount(2);
+  await shot(page, "idle-confirmation");
+  await confirmation.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator("[data-closed-session-toast]")).toHaveCount(0);
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" }).getByRole("searchbox").fill("Reopen closed session");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(2);
+  // 戻したセッションが見え、閉じる前の出力がそのまま残っている。
+  await expect(drawnRows(page)).toContainText("pelican-output");
+  await shot(page, "restored");
+});
+
+test("Shift closes without asking and keeps an undo for each session closed in a row", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
   await openShellShowing(page, "mirage");
@@ -40,20 +65,20 @@ test("closes an idle shell without asking and brings back the same session, outp
   const rows = sessionRows(page);
   await expect(rows).toHaveCount(3);
 
-  await page.getByRole("button", { name: "Close pelican" }).click();
+  await page.getByRole("button", { name: "Close pelican" }).click({ modifiers: ["Shift"] });
+  await page.getByRole("button", { name: "Close dunlin" }).click({ modifiers: ["Shift"] });
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(rows).toHaveCount(2);
-  const notice = page.locator("[data-closed-session-toast]");
-  await expect(notice).toContainText("Closed pelican");
-  await shot(page, "closed-notice");
+  await expect(rows).toHaveCount(1);
+  const notices = page.locator("[data-closed-session-toast]");
+  await expect(notices).toHaveCount(2);
+  await shot(page, "closed-notices");
 
-  await notice.getByRole("button", { name: "Undo" }).click();
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(1)).toContainText("pelican");
-  await expect(notice).toHaveCount(0);
-  // 戻したセッションが見え、閉じる前の出力がそのまま残っている。
+  // 先に閉じたほうも、あとから閉じたものに置き換えられずに戻せる。
+  await notices.filter({ hasText: "Closed pelican" }).getByRole("button", { name: "Undo" }).click();
+  await expect(rows).toHaveCount(2);
   await expect(drawnRows(page)).toContainText("pelican-output");
-  await shot(page, "restored");
+  await expect(notices).toHaveCount(1);
+  await expect(notices).toContainText("Closed dunlin");
 });
 
 test("asks before closing a session whose program is working, naming the program and what it is doing", async ({ page, installation }) => {
@@ -73,7 +98,9 @@ test("asks before closing a session whose program is working, naming the program
   await expect(confirmation).toContainText("Working · Editing files");
   await shot(page, "busy-confirmation");
   await confirmation.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.locator("[data-closed-session-toast]")).toContainText("Closed r100");
+  await expect(sessionRows(page)).toHaveCount(0);
+  // 確かめてから閉じたので、閉じた知らせは出さない。
+  await expect(page.locator("[data-closed-session-toast]")).toHaveCount(0);
 });
 
 test("brings a closed pane back into its split", async ({ page, installation }) => {
@@ -89,7 +116,7 @@ test("brings a closed pane back into its split", async ({ page, installation }) 
   const paneOrder = async () => panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-split-view-pane")));
   const before = await paneOrder();
 
-  await page.getByRole("button", { name: "Close mirage" }).click();
+  await page.getByRole("button", { name: "Close mirage" }).click({ modifiers: ["Shift"] });
   await expect(panes).toHaveCount(1);
   await page.locator("[data-closed-session-toast]").getByRole("button", { name: "Undo" }).click();
 
@@ -103,7 +130,7 @@ test("brings back the last session closed, from Home, to the terminal", async ({
   await openApplication(page, installation);
   await openShellShowing(page, "dunlin");
 
-  await page.getByRole("button", { name: "Close dunlin" }).click();
+  await page.getByRole("button", { name: "Close dunlin" }).click({ modifiers: ["Shift"] });
   await expect(sessionRows(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/home$|\/$/);
 

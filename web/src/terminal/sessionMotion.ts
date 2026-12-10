@@ -1,12 +1,12 @@
-// SessionMotion は、閉じる・戻るときにセッションの行とペインに付ける動きである。closing は閉じる操作を送る前に
-// 畳む・薄くする動き、restored は戻ったときに広げる・浮かべる動き。描き方は index.css の [data-session-motion]。
-export type SessionMotion = "closing" | "restored";
+// SessionMotion は、閉じたセッションが戻ったときに、行とペインに付ける動きである。行を広げ、ペインを浮かべる。
+// 描き方は index.css の [data-session-motion]。閉じるときは動かさず、すぐ消す。
+export type SessionMotion = "restored";
 
 // sessionMotionAttributes は、行とペインに付ける印である。動きを待つ処理（sessionMotionsSettled）が、この印から
-// 要素を探す。閉じている途中の行とペインは、押す・フォーカスの対象から外す（閉じる要求を送る前に畳んでいるため）。
+// 要素を探す。
 export function sessionMotionAttributes(sessionId: string, motion: SessionMotion | undefined) {
   if (motion === undefined) return {};
-  return { "data-session-motion": motion, "data-motion-session": sessionId, ...(motion === "closing" ? { inert: true } : {}) };
+  return { "data-session-motion": motion, "data-motion-session": sessionId };
 }
 
 // sessionMotionsSettled は、sessionId の行とペインの motion の動きが終わるのを待つ。印を付けた描画のあとに呼ぶ。

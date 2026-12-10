@@ -114,8 +114,9 @@ test("with no session open the terminal's address shows Home, and closing the la
   await expect(screen).toBeVisible();
   await expect(page).toHaveURL(/\/terminal$/u);
 
-  // 何も動いていないシェルは確かめずに閉じる（取り消しは閉じた知らせから）。
+  // 動いているシェルは、確かめてから閉じる。
   await page.getByRole("list", { name: "Open sessions" }).getByRole("button", { name: /^Close / }).click();
+  await page.getByRole("dialog", { name: /^Close .+\?$/ }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/u);
   // Home took the terminal's place in the history: Back does not come to an empty terminal.
@@ -1334,8 +1335,8 @@ test("selects only the visible screen and opens a session from row padding", asy
     await expect(row.locator("[aria-current=true]")).toHaveCount(1);
     await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   }
-  // 行の × は、行の余白とは別に押せる。何も動いていないシェルは確かめずに閉じ、閉じた知らせの［取り消す］で戻せる。
-  await row.getByRole("button", { name: /^Close / }).click();
+  // 行の × は、行の余白とは別に押せる。Shift を押しながらなら確かめずに閉じ、閉じた知らせの［取り消す］で戻せる。
+  await row.getByRole("button", { name: /^Close / }).click({ modifiers: ["Shift"] });
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(panel.getByRole("list", { name: "Open sessions" }).getByRole("listitem")).toHaveCount(1);
 });
