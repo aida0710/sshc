@@ -25,15 +25,6 @@ var container embed.FS
 // VPN の結合テストは別の名前を使う（Manager.imageName）。
 const defaultImageName = "sshc-vpn"
 
-// image は、この Manager が使うイメージ（名前:タグ）を返す。
-func (manager *Manager) image() (string, error) {
-	tag, err := imageTag()
-	if err != nil {
-		return "", err
-	}
-	return manager.imageName + ":" + tag, nil
-}
-
 // imageTag は、埋め込んだ内容から決まるタグを返す。
 //
 // 内容が変わればタグも変わるので、古いイメージが残っているマシンでも、新しい
@@ -72,57 +63,73 @@ func containerFileNames() ([]string, error) {
 	return names, nil
 }
 
-// ensureImage は、このsshcが知っている内容のイメージがあることを確かめ、
-// 無ければ作る。作るときだけ、report に PhaseImage を知らせる。
+// ensureImage は、このsshcが知っている内容のイメージがあることを確かめ、無ければ用意する。
+// 公開済みのものを取得し、取得できなければこのマシンで作る。用意するときだけ、report に
+// PhaseImage を知らせる。
 func (manager *Manager) ensureImage(ctx context.Context, report func(StartPhase)) (string, error) {
-	tag, err := manager.image()
+	tag, err := imageTag()
 	if err != nil {
 		return "", err
 	}
-	if _, present, err := manager.docker.probe(ctx, "コンテナイメージ", "image", "inspect", tag); err == nil && present {
-		connectionlog.Say(ctx, connectionlog.Detailed, "コンテナイメージ「%s」は作成済みです。", tag)
-		return tag, nil
+	local := manager.imageName + ":" + tag
+	if _, present, err := manager.docker.probe(ctx, "コンテナイメージ", "image", "inspect", local); err == nil && present {
+		connectionlog.Say(ctx, connectionlog.Detailed, "コンテナイメージ「%s」は用意済みです。", local)
+		return local, nil
 	}
 	report(PhaseImage)
 	connectionlog.Say(ctx, connectionlog.Notice, "%s", PhaseImage.Notice())
-	connectionlog.Say(ctx, connectionlog.Detailed, "作成するコンテナイメージ：%s", tag)
+	if !manager.pullPublishedImage(ctx, tag, local) {
+		// 停止で取得を打ち切ったあとに、作成を始めない。
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		if err := manager.buildImage(ctx, local); err != nil {
+			return "", err
+		}
+	}
+	manager.removeOtherImages(ctx, local)
+	return local, nil
+}
+
+// buildImage は、埋め込んだ Dockerfile から、このマシンでイメージ local を作る。
+func (manager *Manager) buildImage(ctx context.Context, local string) error {
+	connectionlog.Say(ctx, connectionlog.Detailed, "作成するコンテナイメージ：%s", local)
 	directory, err := os.MkdirTemp("", "sshc-vpn-image-")
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer func() { _ = os.RemoveAll(directory) }()
 	names, err := containerFileNames()
 	if err != nil {
-		return "", err
+		return err
 	}
 	for _, name := range names {
 		contents, err := container.ReadFile(name)
 		if err != nil {
-			return "", err
+			return err
 		}
 		path := filepath.Join(directory, filepath.Base(name))
 		if err := os.WriteFile(path, contents, 0o600); err != nil {
-			return "", err
+			return err
 		}
 	}
 	started := time.Now()
 	connectionlog.Progress(ctx, connectionlog.Full, "docker buildの出力：")
 	eachLine := func(line string) { connectionlog.Progress(ctx, connectionlog.Full, "  %s", line) }
-	if err := manager.docker.build(ctx, tag, directory, eachLine); err != nil {
+	if err := manager.docker.build(ctx, local, directory, eachLine); err != nil {
 		if stopCauseOf(ctx) != nil {
 			// 停止で打ち切った作成は失敗ではない。出力も失敗として写さない。
-			return "", err
+			return err
 		}
 		connectionlog.Say(ctx, connectionlog.Brief, "コンテナイメージの作成に失敗しました（%s）。",
 			time.Since(started).Round(time.Second))
 		connectionlog.Say(ctx, connectionlog.Detailed, "docker buildの出力（最後の%d行まで）：", maxShownOutputLines)
 		sayOutput(ctx, connectionlog.Detailed, err.Error())
 		// 出力は上で写した。エラーの文には、失敗の要点の1行だけを残す。
-		return "", fmt.Errorf("%w: %s", ErrImageBuild, buildFailureSummary(err.Error()))
+		return fmt.Errorf("%w: %s", ErrImageBuild, buildFailureSummary(err.Error()))
 	}
 	connectionlog.Say(ctx, connectionlog.Detailed, "コンテナイメージを作成しました（%s）。", time.Since(started).Round(time.Second))
-	manager.removeOtherImages(ctx, tag)
-	return tag, nil
+	return nil
 }
 
 // buildFailureSummary は、docker build の出力から失敗の要点の1行を選ぶ。BuildKit は

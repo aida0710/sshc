@@ -9,6 +9,7 @@
 - 安定バージョンのリリースでは、`scripts/release/check-pinned-installers.sh`が照合する導入例（README、`docs/release-install.md`のPowerShellの例など）で固定したバージョンがタグと同じであること
 - VPNコンテナのイメージが固定したUbuntuのsnapshotの時刻（`internal/vpn/container/Dockerfile`の`snapshot=`）が30日より古ければ、先に上げてmainへ入れてあること。固定した時刻より後のセキュリティ修正はイメージに入らず、Dockerfileを書き換えない限りユーザーのマシンのイメージも作り直されない。baseのdigestとsuiteごとのInReleaseのSHA-256を同じ変更で書き換え（手順はDockerfileのコメント）、CIの`vpn-image` jobでamd64とarm64の両方を確かめる。`publish.sh`は30日より古いと警告を出す（失敗にはしない）
 - VPNコンテナのイメージが固定したTailscaleのバージョン（`internal/vpn/container/Dockerfile`の`tailscale/tailscale:`のタグ）に、セキュリティの修正を含む新しい安定バージョンが出ていれば、先に上げてmainへ入れてあること。タグとdigestを同じ変更で書き換え（手順はDockerfileのコメント）、CIの`vpn-image` jobでamd64とarm64の両方を確かめる
+- `internal/vpn/container/`を変えた場合は、公開済みのVPNコンテナのイメージを新しい中身のものにしてあること。mainへ入れると`VPN image`ワークフローがイメージを`ghcr.io/aida0710/sshc-vpn`に公開し、runの要約に`ghcr.io/aida0710/sshc-vpn:<タグ>@sha256:…`を出す（snapshotの障害で落ちたら、手動で実行し直す）。その`<タグ>`とdigestを`internal/vpn/published_image.go`の`defaultPublishedImage`に書いてmainへ入れる。書き換えないままリリースすると、ユーザーのマシンは取得できず、`snapshot.ubuntu.com`からの作成に戻る。`publish.sh`は、タグが食い違っていると失敗する
 - 前のリリースからリモートセッションの互換の番号を上げた場合は、リリースノートの「更新後に必要な操作」に、接続先のsshcの更新が必要なことを書いてあること（次の「リモートセッションの互換の番号」）
 - `gh auth status`が成功し、リポジトリと`release` environmentを操作できること
 - `git`、`gh`、`jq`、`curl`、`unzip`、`sha256sum`または`shasum`が利用できること

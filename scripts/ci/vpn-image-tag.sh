@@ -6,11 +6,20 @@
 # CI はこのタグでイメージを先に組み立てて読み込み、テストが同じイメージを使えるように
 # する（テストはイメージがあれば組み立てない）。エンジンと食い違わないことは
 # internal/vpn の TestTheCIImageTagScriptMatchesTheEngine が確かめる。
+#
+# リリースの手順（scripts/release/publish.sh）も、公開済みのイメージがこのタグのものかを
+# 確かめるのに使う。macOS には sha256sum が無いことがあるので、shasum でも計算する。
 set -euo pipefail
+
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256() { sha256sum; }
+else
+  sha256() { shasum -a 256; }
+fi
 
 directory="${1:-internal/vpn/container}"
 cd "$directory"
 for name in $(LC_ALL=C ls -A | LC_ALL=C sort); do
   printf 'container/%s' "$name"
   cat -- "$name"
-done | sha256sum | cut -c1-12
+done | sha256 | cut -c1-12

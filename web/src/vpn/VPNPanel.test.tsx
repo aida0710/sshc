@@ -350,7 +350,7 @@ describe("VPNPanel", () => {
       const vpnOverview = vi.fn().mockResolvedValueOnce(starting).mockResolvedValue(overview());
       render(<VPNPanel api={buildApi({ vpnOverview })} />);
 
-      expect(await screen.findByText(/building the image/)).toBeVisible();
+      expect(await screen.findByText(/preparing the image/)).toBeVisible();
 
       // 読み直しの間隔を越えるまで時計を進める。遅いマシンでも、読み直しが
       // 始まる前に待ちを打ち切らない。
@@ -359,7 +359,7 @@ describe("VPNPanel", () => {
       });
 
       await waitFor(() => expect(screen.getByText(/route open/)).toBeVisible(), { timeout: 5000 });
-      expect(screen.queryByText(/building the image/)).toBeNull();
+      expect(screen.queryByText(/preparing the image/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -459,7 +459,7 @@ describe("VPNPanel", () => {
       const disconnectVPNRoute = vi.fn().mockResolvedValue(stoppedOverview());
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<VPNPanel api={buildApi({ vpnOverview, disconnectVPNRoute })} />);
-      expect(await screen.findByText(/building the image/)).toBeVisible();
+      expect(await screen.findByText(/preparing the image/)).toBeVisible();
 
       // 読み直しが始まり、その応答が返る前に、ユーザーがルートを止める。
       await act(async () => {
@@ -475,7 +475,7 @@ describe("VPNPanel", () => {
       });
 
       expect(screen.getByText(/stopped/)).toBeVisible();
-      expect(screen.queryByText(/building the image/)).toBeNull();
+      expect(screen.queryByText(/preparing the image/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -488,7 +488,7 @@ describe("VPNPanel", () => {
       const disconnectVPNRoute = vi.fn().mockReturnValue(new Promise<VPNOverview>(() => undefined));
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<VPNPanel api={buildApi({ vpnOverview, disconnectVPNRoute })} />);
-      expect(await screen.findByText(/building the image/)).toBeVisible();
+      expect(await screen.findByText(/preparing the image/)).toBeVisible();
 
       await user.click(screen.getByRole("button", { name: "Disconnect" }));
       const readingsBefore = vpnOverview.mock.calls.length;
@@ -517,7 +517,7 @@ describe("VPNPanel", () => {
         await vi.advanceTimersByTimeAsync(routeProgressIntervalMs * 2);
       });
 
-      expect(await screen.findByText(/building the image/, undefined, { timeout: 5000 })).toBeVisible();
+      expect(await screen.findByText(/preparing the image/, undefined, { timeout: 5000 })).toBeVisible();
     } finally {
       vi.useRealTimers();
     }

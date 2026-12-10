@@ -64,8 +64,9 @@ type routeState struct {
 type StartPhase string
 
 const (
-	// PhaseImage は、コンテナのイメージを作っているところである。初回は取得と
-	// 構築に分単位でかかる。イメージが作成済みなら、この段階は通らない。
+	// PhaseImage は、コンテナのイメージを用意しているところである。公開済みのものを取得し、
+	// 取得できなければこのマシンで作る。作るときは分単位でかかる。イメージが用意済みなら、
+	// この段階は通らない。
 	PhaseImage StartPhase = "image"
 	// PhaseContainer は、コンテナを起こして設定を渡しているところである。
 	PhaseContainer StartPhase = "container"
@@ -84,7 +85,7 @@ const (
 func (phase StartPhase) Notice() string {
 	switch phase {
 	case PhaseImage:
-		return "VPNのコンテナイメージを作成しています。初回は数分かかることがあります。"
+		return "VPNのコンテナイメージを準備しています。初回は数分かかることがあります。"
 	case PhaseApproval:
 		return "スマートフォンでの承認を待っています。"
 	default:

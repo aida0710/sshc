@@ -44,6 +44,9 @@ type Manager struct {
 	// イメージは、イメージを作るたびに消す（removeOtherImages）ので、テストが
 	// インストールした sshc のイメージを消さないように名前を分ける。
 	imageName string
+	// publishedImage は、作成の代わりに取得する公開済みのイメージである。テストはゼロ値に
+	// して、レジストリへ取りに行かない。
+	publishedImage publishedImage
 
 	// now は、無操作の長さを測る時計である。検査が差し替える。
 	now func() time.Time
@@ -97,7 +100,8 @@ func New(directory string, owner int, environment Environment) *Manager {
 	lifetime, cancel := context.WithCancel(context.Background())
 	manager := &Manager{
 		directory: directory, owner: owner, workspace: workspaceIdentity(directory),
-		environment: environment, imageName: defaultImageName, now: time.Now,
+		environment: environment, imageName: defaultImageName, publishedImage: defaultPublishedImage,
+		now:      time.Now,
 		lifetime: lifetime, close: cancel, orphans: newOrphanGate(),
 		routes: map[string]*routeState{},
 	}

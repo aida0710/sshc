@@ -22,6 +22,8 @@ func managerWithDocker(t *testing.T, script string) *Manager {
 	t.Helper()
 	manager := New(shortSocketDirectory(t), 1000, nil)
 	manager.docker, manager.found = fakeDocker(t, script), true
+	// 検査の docker は知らない引数に成功を返すので、取得が成功したことになり、作成まで進まない。
+	manager.publishedImage = publishedImage{}
 	return manager
 }
 

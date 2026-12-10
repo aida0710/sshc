@@ -407,11 +407,11 @@ Editing:
 
 ## While a route comes up
 
-`sshc vpn up` and **Connect** on the VPN screen wait until the route is usable. On a machine that has not built the image yet, the first run takes a few minutes.
+`sshc vpn up` and **Connect** on the VPN screen wait until the route is usable. On a machine that does not have the image yet, the first run pulls the published image (`ghcr.io/aida0710/sshc-vpn`). If it cannot be pulled, the machine builds the image, which takes a few minutes.
 
 ```mermaid
 flowchart TD
-  image["Build the image"] --> start["Start the container"]
+  image["Prepare the image"] --> start["Start the container"]
   start --> wait["Wait for the tunnel"]
   wait --> ready["The route is usable"]
 ```
@@ -421,8 +421,8 @@ How the progress shows depends on how the route was started.
 | Started by | Progress |
 |---|---|
 | **Connect** on the VPN screen | Shows the stages in order |
-| `sshc vpn up` | Not shown. It waits until the route is usable or has failed. `sshc vpn` in another terminal shows the stage in its list (for example `starting: building the image`) |
-| Connecting to a host (the terminal, or `sshc ssh <alias>` on the command line) | Prints an `[sshc]` line while the image is being built, whatever the connection log setting |
+| `sshc vpn up` | Not shown. It waits until the route is usable or has failed. `sshc vpn` in another terminal shows the stage in its list (for example `starting: preparing the image`) |
+| Connecting to a host (the terminal, or `sshc ssh <alias>` on the command line) | Prints an `[sshc]` line while the image is being prepared, whatever the connection log setting |
 
 ## How long a route lives
 
@@ -510,7 +510,7 @@ If no reason is shown, or the tunnel is up but the target is still unreachable, 
 
 They show these two in order:
 
-- The sshc engine's record: how the engine prepared the route (which docker it used, the image build, every docker command it ran and the output of the ones that failed). It also explains a failure that happened before the container started, such as an image that could not be built.
+- The sshc engine's record: how the engine prepared the route (which docker it used, pulling or building the image, every docker command it ran and the output of the ones that failed). It also explains a failure that happened before the container started, such as an image that could not be built.
 - The container's output: a container that failed to come up is cleaned away, but the engine keeps its output, so it can still be read the same way.
 
 The stored secrets are replaced by `[REDACTED]`, so the output can be pasted as it is.
