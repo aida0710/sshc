@@ -41,7 +41,7 @@ Android APKと各OS向けのバイナリは[GitHub Releases](https://github.com/
 sshc
 ```
 
-引数なしの`sshc`と`sshc open`は、sshcエンジンが停止中なら起動し（Linuxで`sshc service install`のサービスを登録している場合はサービスを、それ以外はバックグラウンドで）、準備ができてから一度限りのURLを表示してブラウザで開きます。ターミナルを閉じても動き続けます。画面のないマシンでは`sshc open --no-browser`でURLだけを表示できます。停止するには`sshc stop`を実行します。
+引数なしの`sshc`と`sshc open`は、sshcエンジンが停止中ならバックグラウンドで起動し、準備ができてから一度限りのURLを表示してブラウザで開きます。ターミナルを閉じても動き続けます。Linuxで`sshc service install`のサービスを登録している場合は、バックグラウンドのプロセスではなくサービスを起動します。画面のないマシンでは`sshc open --no-browser`でURLだけを表示できます。停止するには`sshc stop`を実行します。
 
 ログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
 
