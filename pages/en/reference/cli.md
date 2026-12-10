@@ -53,7 +53,7 @@ sshc service disable
 sshc update
 ```
 
-`sshc` without arguments and `sshc open` start the engine in the background if needed, wait until it is ready, print a one-time URL and open it in the browser. `sshc open --no-browser` performs the same startup but only prints the URL, for headless machines or use over SSH. The URL expires after 10 minutes; run `sshc open` again to get a new one.
+`sshc` without arguments and `sshc open` start the engine if needed (through the service on Linux when `sshc service install` registered one, otherwise in the background), wait until it is ready, print a one-time URL and open it in the browser. `sshc open --no-browser` performs the same startup but only prints the URL, for headless machines or use over SSH. The URL expires after 10 minutes; run `sshc open` again to get a new one.
 
 `sshc open <alias>` opens the sshc engine running on an SSH host in the browser of the client (the machine `sshc open` runs on, which shows the screen). The client's engine connects to the host over SSH and receives the one-time URL printed by `sshc open --no-browser` there. It replaces the port with a relay listening on the client's `127.0.0.1`, prints the URL and opens it in the browser. Terminals and workspaces belong to the engine on the host, so they keep running there after the browser closes.
 
