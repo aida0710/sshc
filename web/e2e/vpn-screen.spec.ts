@@ -173,6 +173,28 @@ test("lists each VPN profile with its protocol, route state, and connections in 
   }
 });
 
+// 用意の途中の段階の文は、状態の列より長い（日本語の「スマートフォンでの承認を待っています」など）。
+// 列からはみ出すと、隣の「接続」の列の文に重なって読めなくなる。
+test("a route being prepared says its stage without covering the connections beside it", async ({ page, installation }) => {
+  const preparing = { profile: labProfile, running: true, relaySocket: "", connections: [], openConnections: 0, phase: "approval" };
+  await page.route(vpnOverviewPath, (route) => route.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ available: true, checking: false, profiles: [preparing] }) }));
+  await openApplication(page, installation);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => window.localStorage.setItem("sshc.language", "ja"));
+  await page.reload();
+  await openVPN(page);
+
+  const route = page.getByRole("article", { name: "lab" });
+  const stage = await route.getByText("スマートフォンでの承認を待っています").boundingBox();
+  const connections = await route.getByText("まだありません。").boundingBox();
+  if (stage === null || connections === null) throw new Error("the stage or the connections are not on the screen");
+  if (process.env.SSHC_VISUAL_DIR !== undefined) {
+    await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/vpn-preparing-desktop-ja.png` });
+  }
+  expect(stage.x + stage.width).toBeLessThanOrEqual(connections.x);
+});
+
 // Tailscale はサーバーもユーザー名も持たない。方式を選ぶと、キーとタグの欄に変わり、tailnet の
 // 名前で接続できるよう DNS サーバーの欄に tailscaled のアドレスが入る。
 test("choosing Tailscale asks for a key and tags and starts from the tailnet resolver", async ({ page, installation }) => {

@@ -289,7 +289,7 @@ func (manager *Manager) Start(ctx context.Context, profileName string, source Ro
 	if err := manager.orphans.wait(ctx); err != nil {
 		return stopCauseOr(ctx, err)
 	}
-	if err := state.transition.lock(ctx); err != nil {
+	if err := state.lockForStart(ctx); err != nil {
 		return stopCauseOr(ctx, err)
 	}
 	defer state.transition.unlock()

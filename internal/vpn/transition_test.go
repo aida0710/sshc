@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -251,6 +252,57 @@ func TestAStopAlsoEndsTheStartWaitingBehindTheOneInProgress(t *testing.T) {
 	if builds := strings.Count(string(contents), "build --tag"); builds != 1 {
 		t.Fatalf("イメージの作成を %d 回始めた:\n%s", builds, contents)
 	}
+}
+
+// イメージの作成が終わるのを待つ2本目の接続（VPN の画面で接続したあとに開いた Terminal など）にも、
+// 何を待っているかを知らせる。黙って待つと、数分のあいだ固まったように見える。
+func TestAStartWaitingBehindTheOneInProgressIsToldWhatItWaitsFor(t *testing.T) {
+	directory := t.TempDir()
+	marker := filepath.Join(directory, "building")
+	manager := managerWithDocker(t, buildingDocker(filepath.Join(directory, "calls"), marker))
+	profile := validProfile()
+	first, second := make(chan error, 1), make(chan error, 1)
+	go func() {
+		first <- manager.Start(context.Background(), profile.Name, fixedRoute(profile, validSecrets()))
+	}()
+	waitFor(t, "1本目がイメージの作成まで進む", fileExists(marker))
+	terminal := &sharedTerminalLog{}
+	go func() {
+		second <- manager.Start(connectionlog.With(context.Background(), terminal), profile.Name, fixedRoute(profile, validSecrets()))
+	}()
+
+	waitFor(t, "2本目のターミナルにイメージの作成の知らせが出る", func() bool {
+		return strings.Contains(terminal.text(), PhaseImage.Notice())
+	})
+
+	if err := manager.Disconnect(context.Background(), profile.Name); err != nil {
+		t.Fatalf("Disconnect = %v", err)
+	}
+	for _, started := range []chan error{first, second} {
+		if err := receiveWithin(t, started, "Start"); !errors.Is(err, ErrRouteDisconnected) {
+			t.Fatalf("Start = %v, want ErrRouteDisconnected", err)
+		}
+	}
+}
+
+// sharedTerminalLog は、検査が別の goroutine から読める、Terminal の代わりの書き先である。
+type sharedTerminalLog struct {
+	guard sync.Mutex
+	lines []string
+}
+
+func (log *sharedTerminalLog) Enabled(connectionlog.Level) bool { return true }
+
+func (log *sharedTerminalLog) Write(_ connectionlog.Level, message string) {
+	log.guard.Lock()
+	defer log.guard.Unlock()
+	log.lines = append(log.lines, message)
+}
+
+func (log *sharedTerminalLog) text() string {
+	log.guard.Lock()
+	defer log.guard.Unlock()
+	return strings.Join(log.lines, "\n")
 }
 
 // 起動は、停止が鍵を返すまで設定を読まない。削除の書き込みと停止のあとで起動した
