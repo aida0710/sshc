@@ -21,7 +21,8 @@ CLIとsshcエンジンのバージョンが違う場合は、古い方を更新�
 | sshcエンジンの状態 | 実行するコマンド |
 |---|---|
 | `sshc service install`で登録した稼働中のサービス | `sshc service restart` |
-| 停止中、または定義が古いサービス | `sshc service install` |
+| サービスを登録済みで、サービスの外で稼働中または停止中 | `sshc restart` |
+| 定義が古いサービス | `sshc service install` |
 | それ以外のsshcエンジン | `sshc engine --replace` |
 
 Androidでは、エラー画面にバージョン、エラーコード、詳細、Android SDK、機種名、ABIが表示され、［診断情報をコピー］でまとめて共有できます。シークレットは診断レポートに含まれません。

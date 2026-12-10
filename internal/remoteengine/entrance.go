@@ -30,7 +30,8 @@ var EntranceCommand = remoteSSHC("open --no-browser")
 
 // EntranceLimit は、EntranceCommand が終わるまでの上限である。接続先のエンジンが
 // 止まっていれば、sshc open はエンジンを起こして準備を待つ（その上限が 20 秒）。
-// それに URL の発行を足しても収まる長さにする。
+// それに URL の発行を足しても収まる長さにする。接続先のサービスが停止の途中だと、sshc open は
+// 停止が終わるまで待つので、この上限を超える。そのときは失敗として返り、開き直せば通る。
 const EntranceLimit = 30 * time.Second
 
 // notInstalledExit は、EntranceCommand が sshc を見つけられなかったときの終了コードで

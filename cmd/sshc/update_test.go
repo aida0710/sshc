@@ -136,7 +136,7 @@ func TestRunUpdateReportsAPartialSuccessWhenManagedServiceRestartFails(t *testin
 	}})
 	if code != 1 || !strings.Contains(stdout.String(), "updated to v0.14.0") ||
 		!strings.Contains(stderr.String(), "update succeeded") ||
-		!strings.Contains(stderr.String(), "sshc service install") {
+		!strings.Contains(stderr.String(), "sshc restart") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 }

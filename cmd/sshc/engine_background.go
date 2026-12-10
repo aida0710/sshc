@@ -20,6 +20,10 @@ const backgroundReadyTimeout = 20 * time.Second
 
 type backgroundEngineStarter func() (*detachedProcess, error)
 
+// errServiceStillChangingState は、停止か起動の途中のサービスが、待つ上限までに engine を起動
+// しなかったことを表す。unit は、残った子プロセスを止め終えるまで起動へ進まない。
+var errServiceStillChangingState = errors.New("the sshc service is still starting or stopping, so its engine is not ready; try again in a moment, or inspect it with sshc service status")
+
 func isEngineRunning(stateDir string) (bool, error) {
 	release, err := lockEngineStart(stateDir)
 	if errors.Is(err, errEngineRunning) {
@@ -39,15 +43,31 @@ func ensureBackgroundEngine(ctx context.Context, environment commandEnvironment,
 	if err != nil {
 		return handoff.Handoff{}, err
 	}
+	if !running && environment.startUnderService != nil {
+		started, err := environment.startUnderService(ctx)
+		if err != nil {
+			return handoff.Handoff{}, fmt.Errorf("start the sshc engine under its service: %w", err)
+		}
+		if started {
+			fmt.Fprintln(environment.stderr, "sshc: started the sshc engine under its service")
+			return waitForReadyEngine(ctx, environment.stateDir, engineReadiness{client: environment.client, timeout: backgroundReadyTimeout})
+		}
+	}
 	readyCtx, cancel := context.WithTimeout(ctx, backgroundReadyTimeout)
 	defer cancel()
 	deadline, _ := readyCtx.Deadline()
 	readiness := engineReadiness{client: environment.client}
-	if running {
+	waitingForService := false
+	switch {
+	case running:
 		if found, err := verifiedHandoff(readyCtx, environment.stateDir, environment.client); err == nil {
 			return found, nil
 		}
-	} else {
+	case environment.isServiceChangingState != nil && environment.isServiceChangingState(readyCtx):
+		// サービスの外で起動すると engine.lock を先に取り、サービスの engine は起動のたびに落ち続ける。
+		fmt.Fprintln(environment.stderr, "sshc: the sshc service is starting or stopping; waiting for it to start the engine")
+		waitingForService = true
+	default:
 		process, err := start()
 		if err != nil {
 			return handoff.Handoff{}, err
@@ -60,6 +80,9 @@ func ensureBackgroundEngine(ctx context.Context, environment commandEnvironment,
 	// Include the first proof request and process creation in the same startup budget.
 	readiness.timeout = time.Until(deadline)
 	found, err := waitForReadyEngine(ctx, environment.stateDir, readiness)
+	if waitingForService && err != nil && !errors.Is(err, context.Canceled) {
+		return handoff.Handoff{}, errServiceStillChangingState
+	}
 	var exited *engineExitedError
 	if errors.As(err, &exited) {
 		return handoff.Handoff{}, withEngineLogTail(err, environment.stateDir)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"os"
@@ -28,6 +29,11 @@ type commandEnvironment struct {
 	terminal passwordTerminal
 	// confirm は、変更を進めてよいかをユーザーに尋ねる。sftp だけが使う。
 	confirm actionConfirmer
+	// isServiceChangingState は、登録されたサービスが停止か起動の途中かを返す。nil なら尋ねない。
+	isServiceChangingState func(context.Context) bool
+	// startUnderService は、登録されたサービスで engine を起動して準備を待つ。サービスで起動しない
+	// マシンでは false を返す。nil なら試さない。
+	startUnderService func(context.Context) (bool, error)
 }
 
 func systemCommandEnvironment(paths userPaths, client *http.Client) commandEnvironment {
@@ -35,5 +41,11 @@ func systemCommandEnvironment(paths userPaths, client *http.Client) commandEnvir
 		home: paths.home, stateDir: paths.stateDir, client: client,
 		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, terminal: systemPasswordTerminal{},
 		confirm: systemActionConfirmer,
+		isServiceChangingState: func(ctx context.Context) bool {
+			return isInstalledServiceChangingState(ctx, paths.home)
+		},
+		startUnderService: func(ctx context.Context) (bool, error) {
+			return startEngineUnderInstalledService(ctx, paths.home)
+		},
 	}
 }

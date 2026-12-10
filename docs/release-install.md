@@ -85,7 +85,7 @@ macOS・Linuxでは、`sshc service install`で作成したユーザーサービ
 
 更新後のバージョンを使うには、動いているエンジンを再起動します。
 
-- `sshc service install`で登録したサービス: `sshc update`で更新した場合は、上のとおり自動で再起動します。`install.sh`を直接実行した場合など、稼働中のサービスを手動で再起動するときは`sshc service restart`を実行します。停止中や古い定義の場合は`sshc service install`を使用します
+- `sshc service install`で登録したサービス: `sshc update`で更新した場合は、上のとおり自動で再起動します。`install.sh`を直接実行した場合など、稼働中のサービスを手動で再起動するときは`sshc service restart`を実行します。停止中の場合や、sshcエンジンがサービスの外で動いている場合は`sshc restart`を、古い定義の場合は`sshc service install`を使用します
 - それ以外のエンジン（フォアグラウンドやtmuxで起動したもの）: `sshc engine --replace`で、更新後のバイナリから起動し直します
 
 `sshc service restart`はLinux、macOS、Windowsで利用できます。この導入の安定パスと現在のサービス定義が一致する場合だけ、稼働中のサービスを再起動します。接続中のセッションと転送が終了するため、対象を表示して確認を求めます。確認を省略する場合は`-y`または`--yes`を指定します。未登録・停止中・管理外・古い定義・別の実行ファイルを指すサービスは拒否し、終了コード1で終わります。定義の書き換えや再登録は行いません。

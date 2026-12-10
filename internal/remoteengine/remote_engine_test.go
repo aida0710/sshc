@@ -854,12 +854,6 @@ func (l *controlLink) Run(ctx context.Context, request RunRequest) (RunResult, e
 	return l.run(ctx, request)
 }
 
-func (l *controlLink) lastCommand() string {
-	l.mutex.Lock()
-	defer l.mutex.Unlock()
-	return l.commands[len(l.commands)-1]
-}
-
 // writeResult は、stdout と stderr を Observe へ書き、結果として返す run である。
 func writeResult(result RunResult) func(context.Context, RunRequest) (RunResult, error) {
 	return func(_ context.Context, request RunRequest) (RunResult, error) {
@@ -893,29 +887,196 @@ func waitForAction(t *testing.T, manager *Manager) ActionLogRead {
 	return read
 }
 
+// remoteSSHCRun は、接続先の sshc の引数ごとの結果である。引数は、remoteSSHC に渡したものである。
+type remoteSSHCRun map[string]func() RunResult
+
+// answer は、接続先の sshc を真似る run を返す。script に無い引数で呼ばれたら、試験を失敗にする。
+func (script remoteSSHCRun) answer(t *testing.T) func(context.Context, RunRequest) (RunResult, error) {
+	return func(_ context.Context, request RunRequest) (RunResult, error) {
+		for arguments, respond := range script {
+			if request.Command != remoteSSHC(arguments) {
+				continue
+			}
+			result := respond()
+			if request.Observe != nil {
+				_, _ = request.Observe.Write(result.Stdout)
+				_, _ = request.Observe.Write(result.Stderr)
+			}
+			return result, nil
+		}
+		t.Errorf("the remote sshc was run with unexpected arguments: %s", request.Command)
+		return RunResult{ExitCode: 1}, nil
+	}
+}
+
+// ranRemoteSSHC は、接続先の sshc を arguments で走らせたかを返す。
+func (l *controlLink) ranRemoteSSHC(arguments string) bool {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	return slices.Contains(l.commands, remoteSSHC(arguments))
+}
+
+// startedBy は、version の sshc が起動し直したあとの handoff である。起動のたびにシークレットが変わる。
+func (f *fakeRemoteEngine) startedBy(version string) string {
+	return f.handoffDocument(version)
+}
+
+// runningBefore は、操作の前から動いているエンジンの handoff である。
+func (f *fakeRemoteEngine) runningBefore(version string) string {
+	return handoffDocument(f.server.URL, "the-secret-of-the-engine-before", version)
+}
+
 func TestAnEngineIsUpdatedRestartedOrStoppedWithTheHostsOwnSSHCAndItsCredentialsAreDropped(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
-	link := &controlLink{run: writeResult(RunResult{Stdout: []byte("sshc: updated\n"), Stderr: []byte("restarted"), ExitCode: 0})}
+	link := &controlLink{}
+	replace := func() RunResult {
+		link.handoff = remote.startedBy("v9")
+		return RunResult{Stdout: []byte("sshc: done\n")}
+	}
+	link.run = remoteSSHCRun{
+		"update --yes": replace, "restart --yes": replace,
+		"stop": func() RunResult { return RunResult{Stdout: []byte("sshc: done\n")} },
+	}.answer(t)
 	manager := newControlManager(t, remote, link)
-	for action, arguments := range map[EngineAction]string{ActionUpdate: "update --yes", ActionRestart: "service restart --yes", ActionStop: `"$candidate" stop;`} {
+	for _, action := range []EngineAction{ActionUpdate, ActionRestart, ActionStop} {
+		link.handoff = remote.runningBefore("v9")
 		if _, err := manager.StartAction(context.Background(), "r100", action); err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
 		read := waitForAction(t, manager)
-		if read.Action != action || !read.Succeeded || read.Failure != nil || read.Output != "sshc: updated\nrestarted" {
+		if read.Action != action || !read.Succeeded || read.Failure != nil || read.Output != "sshc: done\n" {
 			t.Fatalf("%s = %+v", action, read)
-		}
-		if last := link.lastCommand(); !strings.Contains(last, arguments) {
-			t.Fatalf("%s ran %q, want it to contain %q", action, last, arguments)
 		}
 	}
 	// 認証情報を捨てたので、次の取り次ぎは受け取り直す。
+	link.handoff = remote.startedBy("v9")
 	forward(t, manager, http.MethodGet, "")
 	if got := remote.sessions.Load(); got != 2 {
 		t.Fatalf("sessions issued = %d, want 2", got)
 	}
 	if _, err := manager.StartAction(context.Background(), "r100", "reboot"); !errors.Is(err, ErrUnknownAction) {
 		t.Fatalf("unknown action = %v", err)
+	}
+}
+
+func TestAnUpdateThatLeavesTheOldEngineRunningRestartsItWithTheUpdatedSSHC(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		// サービスの外で動いているエンジンは、sshc update が入れ替えない。
+		"update --yes": func() RunResult { return RunResult{Stdout: []byte("sshc: updated to v9\n")} },
+		"version":      func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+		"restart --yes": func() RunResult {
+			link.handoff = remote.startedBy("v9")
+			return RunResult{Stdout: []byte("sshc: restarted the sshc engine\n")}
+		},
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	link.handoff = remote.runningBefore("v8")
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	read := waitForAction(t, manager)
+	if !read.Succeeded || read.Failure != nil || read.Output != "sshc: updated to v9\nsshc: restarted the sshc engine\n" {
+		t.Fatalf("update = %+v", read)
+	}
+}
+
+func TestAnUpdateThatInstalledTheNewVersionButFailedToRestartStillRestartsTheEngine(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		// サービスが起動の失敗で止まっていると、sshc update は新しいバージョンを入れたあと、
+		// サービスを起動できずに 0 以外で終わる。
+		"update --yes": func() RunResult {
+			return RunResult{Stderr: []byte("sshc: update succeeded, but restart the managed service: failed\n"), ExitCode: 1}
+		},
+		"version": func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+		"restart --yes": func() RunResult {
+			link.handoff = remote.startedBy("v9")
+			return RunResult{Stdout: []byte("sshc: restarted the sshc engine\n")}
+		},
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	link.handoff = remote.runningBefore("v8")
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if read := waitForAction(t, manager); !read.Succeeded || !strings.HasSuffix(read.Output, "sshc: restarted the sshc engine\n") {
+		t.Fatalf("update = %+v", read)
+	}
+}
+
+func TestAnUpdateThatInstalledNothingFailsWithoutRestartingTheEngine(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		"update --yes": func() RunResult {
+			return RunResult{Stderr: []byte("sshc: check the latest release: timeout\n"), ExitCode: 1}
+		},
+		"version": func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if read := waitForAction(t, manager); read.Succeeded || link.ranRemoteSSHC("restart --yes") {
+		t.Fatalf("update = %+v, restarted = %v", read, link.ranRemoteSSHC("restart --yes"))
+	}
+}
+
+func TestAnUpdateOfAnEngineThatAlreadyRunsTheInstalledVersionDoesNotRestartIt(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		"update --yes": func() RunResult { return RunResult{Stdout: []byte("sshc: v9 is already the latest release\n")} },
+		"version":      func() RunResult { return RunResult{Stdout: []byte("sshc v9 linux/amd64\n")} },
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	if _, err := manager.StartAction(context.Background(), "r100", ActionUpdate); err != nil {
+		t.Fatal(err)
+	}
+	if read := waitForAction(t, manager); !read.Succeeded || link.ranRemoteSSHC("restart --yes") {
+		t.Fatalf("update = %+v, restarted = %v", read, link.ranRemoteSSHC("restart --yes"))
+	}
+}
+
+func TestARestartThatLeavesTheSameEngineRunningFails(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		"restart --yes": func() RunResult { return RunResult{Stdout: []byte("sshc: restarted\n")} },
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	if _, err := manager.StartAction(context.Background(), "r100", ActionRestart); err != nil {
+		t.Fatal(err)
+	}
+	read := waitForAction(t, manager)
+	if read.Succeeded || read.Failure != nil || !strings.Contains(read.Output, "it was not restarted") {
+		t.Fatalf("restart = %+v", read)
+	}
+}
+
+func TestAHostWhoseSSHCHasNoRestartCommandRestartsOnlyItsActiveService(t *testing.T) {
+	remote := newFakeRemoteEngine(t)
+	link := &controlLink{}
+	link.run = remoteSSHCRun{
+		"restart --yes": func() RunResult {
+			return RunResult{Stderr: []byte("sshc: usage: unknown command \"restart\"\n"), ExitCode: unknownCommandExit}
+		},
+		"service restart --yes": func() RunResult {
+			link.handoff = remote.startedBy("v9")
+			return RunResult{Stdout: []byte("sshc: managed service restarted\n")}
+		},
+	}.answer(t)
+	manager := newControlManager(t, remote, link)
+	link.handoff = remote.runningBefore("v9")
+	if _, err := manager.StartAction(context.Background(), "r100", ActionRestart); err != nil {
+		t.Fatal(err)
+	}
+	// 使い方の全文は記録に残さない。止めてから sshc open で起動する形にもしない（script に無い引数は失敗になる）。
+	if read := waitForAction(t, manager); !read.Succeeded || read.Output != "sshc: managed service restarted\n" {
+		t.Fatalf("restart = %+v", read)
 	}
 }
 

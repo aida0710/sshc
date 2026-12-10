@@ -87,6 +87,7 @@ func TestLinuxServiceInstallWritesAManagedUnitAndRestartsIt(t *testing.T) {
 	wantCalls := []string{
 		"--user daemon-reload",
 		"--user enable sshc.service",
+		"--user reset-failed sshc.service",
 		"--user restart sshc.service",
 	}
 	if len(runner.calls) != len(wantCalls) {
@@ -453,5 +454,61 @@ func TestLinuxLoginReminderRequiresPersistentEnablement(t *testing.T) {
 		if err != nil || starts != (enabled == "enabled") {
 			t.Fatalf("%s: starts = %v, err = %v", enabled, starts, err)
 		}
+	}
+}
+
+func TestLinuxServiceIsChangingStateOnlyWhileSystemdStartsOrStopsTheUnit(t *testing.T) {
+	for state, want := range map[string]bool{
+		"activating\n": true, "deactivating\n": true, "reloading\n": true,
+		"active\n": false, "inactive\n": false, "failed\n": false,
+	} {
+		runner := &fakeServiceCommandRunner{results: []serviceCommandResult{{Output: []byte(state)}}}
+		changing, err := testLinuxServiceManager(t, runner).isChangingState(context.Background())
+		if err != nil || changing != want {
+			t.Errorf("state %q: changing = %v, err = %v", state, changing, err)
+		}
+	}
+}
+
+func TestAMachineWithoutAServiceDefinitionIsNotAskedWhetherItsServiceIsChangingState(t *testing.T) {
+	if isInstalledServiceChangingState(context.Background(), t.TempDir()) {
+		t.Fatal("a home without sshc.service reported a service that is changing state")
+	}
+}
+
+func TestLinuxServiceStartsAStoppedUnitWhateverStoppedIt(t *testing.T) {
+	runner := &fakeServiceCommandRunner{}
+	manager := testLinuxServiceManager(t, runner)
+	if err := manager.Install(context.Background(), "/opt/sshc/bin/sshc"); err != nil {
+		t.Fatal(err)
+	}
+	runner.calls = nil
+	started, err := manager.StartStopped(context.Background(), "/opt/sshc/bin/sshc")
+	if err != nil || !started {
+		t.Fatalf("started = %v, err = %v", started, err)
+	}
+	// 起動に失敗し続けた unit でも起動できるよう、失敗の回数を消してから起動する。
+	if got := runner.calls; len(got) != 2 || strings.Join(got[0], " ") != "--user reset-failed sshc.service" || strings.Join(got[1], " ") != "--user start sshc.service" {
+		t.Fatalf("systemctl calls = %v", got)
+	}
+}
+
+func TestLinuxServiceDoesNotStartAUnitThatPointsAtAnotherExecutable(t *testing.T) {
+	runner := &fakeServiceCommandRunner{}
+	manager := testLinuxServiceManager(t, runner)
+	if err := manager.Install(context.Background(), "/opt/sshc/bin/sshc"); err != nil {
+		t.Fatal(err)
+	}
+	runner.calls = nil
+	started, err := manager.StartStopped(context.Background(), "/home/someone/build/sshc")
+	if err != nil || started || len(runner.calls) != 0 {
+		t.Fatalf("started = %v, err = %v, calls = %v", started, err, runner.calls)
+	}
+}
+
+func TestAMachineWithoutAServiceDefinitionStartsNoService(t *testing.T) {
+	started, err := startEngineUnderInstalledService(context.Background(), t.TempDir())
+	if err != nil || started {
+		t.Fatalf("started = %v, err = %v", started, err)
 	}
 }

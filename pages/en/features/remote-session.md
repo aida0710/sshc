@@ -136,8 +136,8 @@ In every case, **Switch back to localhost** returns to the client's terminals. *
 
 **Engine information…** shows the host engine's version, its vault state and how many sessions run on it. From there you can run the following. Each one ends every terminal on that host, so it asks first.
 
-- **Update**: runs `sshc update --yes` on the host. Use it to bring the host up to the client's version after updating the client.
-- **Restart**: runs `sshc service restart --yes` on the host. It works only for an engine running as the sshc-managed service.
+- **Update**: runs `sshc update --yes` on the host. Use it to bring the host up to the client's version after updating the client. If the old engine is still running after the update, it runs `sshc restart --yes` to restart it.
+- **Restart**: runs `sshc restart --yes` on the host. The engine restarts under its service when one is registered, otherwise in the background. An older sshc without `sshc restart` runs `sshc service restart --yes`, which restarts only an engine running under the service.
 - **Stop**: runs `sshc stop` on the host. To use it again, run `sshc open` or `systemctl --user start sshc` on the host.
 
 After **Update** or **Restart**, a password-protected vault is locked. Unlock it with **Unlock…** in its vault row.

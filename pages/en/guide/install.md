@@ -83,7 +83,7 @@ See [Android](/en/platform/android) for mobile startup and file picker behavior.
 sshc
 ```
 
-`sshc` and `sshc open` start the engine in the background if needed, wait until it is ready, print a one-time URL and open it in your browser. The engine keeps running after you close the terminal, including on Windows. To print the URL without opening a browser, use `sshc open --no-browser`.
+`sshc` and `sshc open` start the engine if needed (through the service on Linux when `sshc service install` registered one, otherwise in the background), wait until it is ready, print a one-time URL and open it in your browser. The engine keeps running after you close the terminal, including on Windows. To print the URL without opening a browser, use `sshc open --no-browser`.
 
 Stop the engine with `sshc stop`. To run it in the foreground, use `sshc engine`. Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.ssh\sshc\logs\engine.log` on Windows). This log is excluded from encrypted sync.
 

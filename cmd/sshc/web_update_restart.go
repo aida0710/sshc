@@ -58,7 +58,7 @@ func runWebUpdateRestart(paths userPaths, id string) int {
 	dependencies := defaultUpdateDependencies()
 	err = verifyWebUpdateRestartInstallation(ctx, job, dependencies)
 	if err == nil {
-		err = restartWebUpdateEngine(ctx, webUpdateRestartRun{paths: paths, job: job, output: output, restartService: dependencies.restartService,
+		err = restartWebUpdateEngine(ctx, webUpdateRestartRun{paths: paths, job: job, output: output, restartService: webUpdateServiceRestarter(dependencies.restartService),
 			startService: webUpdateServiceStarter(),
 			client:       &http.Client{Timeout: connectTimeout},
 			startProcess: func(executable string, arguments, environment []string) error {
@@ -109,10 +109,13 @@ type webUpdateRestartRun struct {
 	paths  userPaths
 	job    selfupdate.Job
 	// output は、ジョブのログである。画面がインストーラーの出力に続けて、再起動の経過を表示する。
-	output         io.Writer
+	output io.Writer
+	// restartService は、動いているサービスを再起動する。nil なら、engine を止めてから startService で起動する。
 	restartService func(context.Context, string) (bool, error)
-	startService   func(context.Context, string) (bool, error)
-	startProcess   func(string, []string, []string) error
+	// startService は、engine を止めたあとで、登録されたサービスを起動する。サービスの外で動いていた
+	// engine も、サービスに戻す。サービスで起動しないマシンでは false を返す。nil なら試さない。
+	startService func(context.Context, string) (bool, error)
+	startProcess func(string, []string, []string) error
 }
 
 func restartWebUpdateEngine(ctx context.Context, run webUpdateRestartRun) error {
@@ -125,7 +128,7 @@ func restartWebUpdateEngine(ctx context.Context, run webUpdateRestartRun) error 
 	if found.PID != job.OwnerPID {
 		return selfupdate.ErrChanged
 	}
-	if run.startService == nil {
+	if run.restartService != nil {
 		fmt.Fprintln(run.output, "sshc: restarting the sshc service")
 		restarted, err := run.restartService(ctx, job.Plan.Installation.Executable)
 		if err != nil || restarted {

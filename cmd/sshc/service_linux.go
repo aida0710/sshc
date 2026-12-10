@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"sshc/internal/storage"
 )
@@ -112,6 +113,12 @@ func (manager *linuxServiceManager) definitionSteps() serviceDefinitionSteps {
 			if err := manager.run(ctx, "--user", "enable", serviceUnitName); err != nil {
 				return err
 			}
+			// 起動に失敗し続けている unit は、起動の回数の上限（既定は10秒に5回）の手前にいる。
+			// 数え直さずに restart すると上限を超え、unit が failed で止まる。enable した unit は
+			// 読み込まれているので、reset-failed は失敗しない。
+			if err := manager.run(ctx, "--user", "reset-failed", serviceUnitName); err != nil {
+				return err
+			}
 			// enable --nowは既に動いているunitのExecStartを更新しないため、再導入でも
 			// 新しいbinaryへ確実に切り替わるよう明示的にrestartする。
 			return manager.run(ctx, "--user", "restart", serviceUnitName)
@@ -143,6 +150,24 @@ func (manager *linuxServiceManager) Status(ctx context.Context) (serviceState, e
 	default:
 		return serviceInactive, systemctlExitError([]string{"--user", "is-active", "--quiet", serviceUnitName}, result)
 	}
+}
+
+// isChangingState は、unit が停止か起動の途中かを返す。起動に失敗して次の起動を待っている unit
+// （auto-restart）も activating である。
+func (manager *linuxServiceManager) isChangingState(ctx context.Context) (bool, error) {
+	arguments := []string{"--user", "show", "--property=ActiveState", "--value", serviceUnitName}
+	result, err := manager.runner.Run(ctx, arguments...)
+	if err != nil {
+		return false, err
+	}
+	if result.ExitCode != 0 {
+		return false, systemctlExitError(arguments, result)
+	}
+	switch strings.TrimSpace(string(result.Output)) {
+	case "activating", "deactivating", "reloading":
+		return true, nil
+	}
+	return false, nil
 }
 
 func (manager *linuxServiceManager) StartsAtLogin(ctx context.Context) (bool, error) {
@@ -180,6 +205,11 @@ func (manager *linuxServiceManager) StartIfFailed(ctx context.Context, executabl
 	return startServiceIfFailed(ctx, manager, executable)
 }
 
+// StartStopped は、止まっている unit を起動する。定義が executable を指していなければ何もしない。
+func (manager *linuxServiceManager) StartStopped(ctx context.Context, executable string) (bool, error) {
+	return startStoppedService(ctx, manager, executable)
+}
+
 func (manager *linuxServiceManager) stoppedByFailure(ctx context.Context) (bool, error) {
 	// is-failed は failed のときだけ 0 で終わる。sshc stop で止めた unit は inactive で、0 以外になる。
 	result, err := manager.runner.Run(ctx, "--user", "is-failed", "--quiet", serviceUnitName)
@@ -190,7 +220,8 @@ func (manager *linuxServiceManager) stoppedByFailure(ctx context.Context) (bool,
 }
 
 func (manager *linuxServiceManager) startAfterFailure(ctx context.Context) error {
-	// 失敗の回数を消さないと、start も「短い間に起動しすぎた」で断られる。
+	// 失敗の回数を消さないと、start も「短い間に起動しすぎた」で断られる。停止の途中の unit では、
+	// start は停止が終わるまで待ってから起動する。
 	if err := manager.run(ctx, "--user", "reset-failed", serviceUnitName); err != nil {
 		return err
 	}
@@ -209,7 +240,20 @@ func (manager *linuxServiceManager) waitUntilReady(ctx context.Context) error {
 }
 
 func waitForServiceReady(ctx context.Context, home string, runner serviceCommandRunner) error {
-	return waitForEngineReady(ctx, home, engineReadiness{
+	return waitForServiceReadyWithin(serviceReadyTimeout)(ctx, home, runner)
+}
+
+// waitForServiceReadyWithin は、unit の engine の準備を timeout まで待つ関数を返す。
+func waitForServiceReadyWithin(timeout time.Duration) func(context.Context, string, serviceCommandRunner) error {
+	return func(ctx context.Context, home string, runner serviceCommandRunner) error {
+		return waitForEngineReady(ctx, home, unitReadiness(runner, timeout))
+	}
+}
+
+// unitReadiness は、engine が unit の main PID のプロセスであることまで確かめる準備の条件である。
+func unitReadiness(runner serviceCommandRunner, timeout time.Duration) engineReadiness {
+	return engineReadiness{
+		timeout: timeout,
 		mainPID: func(ctx context.Context) int {
 			result, err := runner.Run(ctx, "--user", "show", "--property=MainPID", "--value", serviceUnitName)
 			if err != nil || result.ExitCode != 0 {
@@ -222,7 +266,7 @@ func waitForServiceReady(ctx context.Context, home string, runner serviceCommand
 			return pid
 		},
 		failureDetail: func(ctx context.Context) string { return serviceFailureDetail(ctx, runner) },
-	})
+	}
 }
 
 func serviceFailureDetail(ctx context.Context, runner serviceCommandRunner) string {

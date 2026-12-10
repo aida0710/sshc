@@ -19,7 +19,7 @@ func TestTheOutputOfARunningActionCanBeReadBeforeItEnds(t *testing.T) {
 		return RunResult{ExitCode: 0}, nil
 	}}
 	manager := newControlManager(t, newFakeRemoteEngine(t), link)
-	generation, err := manager.StartAction(context.Background(), "r100", ActionUpdate)
+	generation, err := manager.StartAction(context.Background(), "r100", ActionStop)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestASecondActionIsRefusedWhileOneRunsAndTheNextStartsAFreshLog(t *testing.
 		return RunResult{}, nil
 	}}
 	manager := newControlManager(t, newFakeRemoteEngine(t), link)
-	first, err := manager.StartAction(context.Background(), "r100", ActionUpdate)
+	first, err := manager.StartAction(context.Background(), "r100", ActionStop)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,12 +74,12 @@ func TestASecondActionIsRefusedWhileOneRunsAndTheNextStartsAFreshLog(t *testing.
 	close(release)
 	waitForAction(t, manager)
 
-	second, err := manager.StartAction(context.Background(), "r100", ActionRestart)
+	second, err := manager.StartAction(context.Background(), "r100", ActionStop)
 	if err != nil {
 		t.Fatal(err)
 	}
 	read := waitForAction(t, manager)
-	if second != first+1 || read.Generation != second || read.Action != ActionRestart {
+	if second != first+1 || read.Generation != second || read.Action != ActionStop {
 		t.Fatalf("generations %d then %d, read %+v", first, second, read)
 	}
 	if read.Read.Start != 0 || read.Output != "second\n" {
@@ -101,7 +101,10 @@ func TestAnActionThatDidNotRunToTheEndSaysWhy(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			link := &controlLink{run: func(_ context.Context, request RunRequest) (RunResult, error) {
-				_, _ = request.Observe.Write(test.result.Stderr)
+				// 操作の記録へ出力を書かない問い合わせ（sshc version）には、Observe が無い。
+				if request.Observe != nil {
+					_, _ = request.Observe.Write(test.result.Stderr)
+				}
 				return test.result, test.err
 			}}
 			manager := newControlManager(t, newFakeRemoteEngine(t), link)

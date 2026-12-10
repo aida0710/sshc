@@ -7,27 +7,37 @@ import (
 )
 
 func runStop(ctx context.Context, environment commandEnvironment) int {
-	if ctx.Err() != nil {
-		return reportEngineUnreachable(ctx, ctx.Err(), environment.stderr)
-	}
-	running, err := isEngineRunning(environment.stateDir)
+	stopped, err := stopEngineIfRunning(ctx, environment)
 	if err != nil {
 		return reportEngineUnreachable(ctx, err, environment.stderr)
 	}
-	if !running {
+	if !stopped {
 		fmt.Fprintln(environment.stdout, "sshc: no sshc engine is running")
 		return 0
-	}
-	found, err := waitForReadyEngine(ctx, environment.stateDir, engineReadiness{timeout: backgroundReadyTimeout, client: environment.client})
-	if err != nil {
-		return reportEngineUnreachable(ctx, err, environment.stderr)
-	}
-	if err := stopRunningEngine(ctx, environment.stateDir, found, environment.client, lockEngineStart); err != nil {
-		return reportEngineUnreachable(ctx, err, environment.stderr)
 	}
 	fmt.Fprintln(environment.stdout, "sshc: stopped the sshc engine")
 	reportServiceLoginReminder(ctx, environment, newPlatformServiceManager)
 	return 0
+}
+
+// stopEngineIfRunning は、動いている engine に停止を頼み、engine.lock が空くまで待つ。
+// engine が動いていなければ、何もせず false を返す。
+func stopEngineIfRunning(ctx context.Context, environment commandEnvironment) (stopped bool, err error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	running, err := isEngineRunning(environment.stateDir)
+	if err != nil || !running {
+		return false, err
+	}
+	found, err := waitForReadyEngine(ctx, environment.stateDir, engineReadiness{timeout: backgroundReadyTimeout, client: environment.client})
+	if err != nil {
+		return false, err
+	}
+	if err := stopRunningEngine(ctx, environment.stateDir, found, environment.client, lockEngineStart); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func reportServiceLoginReminder(ctx context.Context, environment commandEnvironment, managerForHome func(string) (engineServiceManager, error)) {

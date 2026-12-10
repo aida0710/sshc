@@ -128,6 +128,12 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 		stopCtx, stopSignals := notifySignals(ctx)
 		defer stopSignals()
 		return runStop(stopCtx, systemCommandEnvironment(paths, client))
+	case invocationRestart:
+		restartCtx, restartSignals := notifySignals(ctx)
+		defer restartSignals()
+		return runRestart(restartCtx, restartRun{
+			yes: called.Yes, environment: systemCommandEnvironment(paths, client), dependencies: defaultRestartDependencies(),
+		})
 	case invocationStatus:
 		return runStatus(ctx, systemCommandEnvironment(paths, client), called.JSON)
 	case invocationUpdate:
