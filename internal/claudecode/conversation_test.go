@@ -287,6 +287,21 @@ func TestPromptTypedWhileNothingRunsDropsWhatAnEndedClaudeCodeLeftQueued(t *test
 	}
 }
 
+func TestNoticeInsertedByClaudeCodeDoesNotDropPromptsQueuedBeforeIt(t *testing.T) {
+	// 終わったタスクの知らせの行も送った時刻を持つが、ユーザーの発言より先に取られることがある。
+	notice := "<task-notification>done</task-notification>"
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "テストも足して"),
+		queueLine(20, "enqueue", notice),
+		`{"type":"user","uuid":"u2","promptSource":"system","sentAtMs":`+strconv.FormatInt(secondOfTestDay(20).UnixMilli(), 10)+
+			`,"message":{"role":"user","content":`+strconv.Quote(notice)+`}}`,
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "テストも足して" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
 func TestPromptsTakenBackIntoTheInputAreNoLongerQueued(t *testing.T) {
 	conversation := readConversation(t,
 		userLine(t, "u1", "直して"),

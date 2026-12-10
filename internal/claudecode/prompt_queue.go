@@ -72,8 +72,8 @@ func (q *promptQueue) takePromptSentAt(sentAt time.Time) {
 	}
 }
 
-// clear は、順番待ちを空にする。Claude Code は、作業していないときにだけ入力欄の発言をそのまま受け取り、そのときは
-// 順番待ちを持っていない。
+// clear は、順番待ちを空にする。入力欄の発言をそのまま受け取った行で呼ぶ。Claude Code が作業しているあいだに送った
+// 発言は順番待ちに入るので、そのまま受け取ったときは順番待ちを持っていない、という前提に立つ。
 func (q *promptQueue) clear() {
 	q.waiting = nil
 	q.dequeued = nil
