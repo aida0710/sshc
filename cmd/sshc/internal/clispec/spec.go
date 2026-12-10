@@ -107,7 +107,7 @@ Automation: --expect REGEX | --read-for D | --script FILE|-
             --timeout D --settle D --max-bytes N --line-ending MODE
             --require-output --json
 `},
-	{Name: "open", Route: "open", Help: "usage:\n  sshc open [--no-browser]\n  sshc open <alias> [--no-browser]\n\nStart the engine in the background if needed, print a one-time UI URL and open it in your browser.\n\nWith an alias, open the sshc engine running on that SSH host instead. This machine's engine connects to the host without prompting, asks the sshc there for a one-time UI URL, and relays it to a port on this machine's 127.0.0.1 that stays the same for the alias. Terminals opened there keep running on that host after the browser closes. The relay lasts until this machine's engine stops; run the command again to reopen it. sshc must already be installed on the host, its SSH server must allow TCP forwarding, and its host key and credentials must already be accepted or saved here.\n  --no-browser  print the URL without opening a browser\n"},
+	{Name: "open", Route: "open", Help: "usage:\n  sshc open [--no-browser]\n  sshc open <alias> [--no-browser]\n\nStart the engine if needed, print a one-time UI URL and open it in your browser. On Linux, when sshc service install registered a service for this installation, the engine starts under that service; otherwise it starts in the background.\n\nWith an alias, open the sshc engine running on that SSH host instead. This machine's engine connects to the host without prompting, asks the sshc there for a one-time UI URL, and relays it to a port on this machine's 127.0.0.1 that stays the same for the alias. Terminals opened there keep running on that host after the browser closes. The relay lasts until this machine's engine stops; run the command again to reopen it. sshc must already be installed on the host, its SSH server must allow TCP forwarding, and its host key and credentials must already be accepted or saved here.\n  --no-browser  print the URL without opening a browser\n"},
 	{Name: "stop", Route: "stop", Help: "usage:\n  sshc stop\n\nAsk the running engine to stop and wait for it to exit.\n"},
 	{Name: "restart", Route: "restart", Help: "usage:\n  sshc restart [-y|--yes]\n\nRestart the engine the way this machine runs it: under the sshc-managed user service when one is installed, otherwise in the background. An engine running outside an installed service is stopped first, then the service starts it. A service definition that is not managed by sshc, is from an older sshc, or belongs to another installation is refused. The command shows the plan and asks for confirmation unless -y or --yes is given. Existing connections and transfers will be interrupted.\n"},
 	{Name: "status", Route: "status", Help: "usage:\n  sshc status [--json]\n\nPrint what the running engine is doing.\n"},
@@ -166,7 +166,7 @@ var Values = map[string][]string{
 }
 
 const GlobalHelp = `usage:
-  sshc                 start the engine in the background if needed and open the UI
+  sshc                 start the engine if needed and open the UI
   sshc engine          start the engine in the foreground
                        --port <n>  listen there instead of the preferred port 54447
                        --replace   stop the running engine first, without asking
@@ -227,7 +227,7 @@ const GlobalHelp = `usage:
                                    --require-output --json
                        encodings: utf-8, shift_jis, euc-jp, iso-2022-jp
   sshc open [--no-browser]
-                       start the engine in the background if needed, print a one-time UI URL and open it
+                       start the engine if needed, print a one-time UI URL and open it
                        --no-browser  print the URL without opening a browser
   sshc open <alias> [--no-browser]
                        open the sshc engine running on that SSH host through a relay on this machine

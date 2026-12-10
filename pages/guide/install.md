@@ -83,7 +83,7 @@ sshc service status
 sshc
 ```
 
-`sshc`と`sshc open`は、sshcエンジンが停止中ならバックグラウンドで起動します。準備ができると一度限りのURLを表示し、ブラウザで開きます。Windowsを含め、ターミナルを閉じてもsshcエンジンは動き続けます。ブラウザを開かずURLだけを表示する場合は、`sshc open --no-browser`を使います。
+`sshc`と`sshc open`は、sshcエンジンが停止中なら起動します。Linuxで`sshc service install`のサービスを登録している場合はサービスを起動し、それ以外はバックグラウンドで起動します。準備ができると一度限りのURLを表示し、ブラウザで開きます。Windowsを含め、ターミナルを閉じてもsshcエンジンは動き続けます。ブラウザを開かずURLだけを表示する場合は、`sshc open --no-browser`を使います。
 
 停止するには`sshc stop`を実行します。このターミナルで動かす場合は`sshc engine`を使ってください。バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
 

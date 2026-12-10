@@ -190,7 +190,7 @@ func serviceOperationLock(home string) func() (func() error, error) {
 	return func() (func() error, error) {
 		release, err := filelock.TryAcquire(path)
 		if errors.Is(err, filelock.ErrHeld) {
-			return nil, errors.New("another sshc service operation is in progress")
+			return nil, errors.New("another sshc service operation is in progress; try again when it finishes")
 		}
 		return release, err
 	}

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"sshc/internal/storage"
 )
@@ -239,7 +240,20 @@ func (manager *linuxServiceManager) waitUntilReady(ctx context.Context) error {
 }
 
 func waitForServiceReady(ctx context.Context, home string, runner serviceCommandRunner) error {
-	return waitForEngineReady(ctx, home, engineReadiness{
+	return waitForServiceReadyWithin(serviceReadyTimeout)(ctx, home, runner)
+}
+
+// waitForServiceReadyWithin は、unit の engine の準備を timeout まで待つ関数を返す。
+func waitForServiceReadyWithin(timeout time.Duration) func(context.Context, string, serviceCommandRunner) error {
+	return func(ctx context.Context, home string, runner serviceCommandRunner) error {
+		return waitForEngineReady(ctx, home, unitReadiness(runner, timeout))
+	}
+}
+
+// unitReadiness は、engine が unit の main PID のプロセスであることまで確かめる準備の条件である。
+func unitReadiness(runner serviceCommandRunner, timeout time.Duration) engineReadiness {
+	return engineReadiness{
+		timeout: timeout,
 		mainPID: func(ctx context.Context) int {
 			result, err := runner.Run(ctx, "--user", "show", "--property=MainPID", "--value", serviceUnitName)
 			if err != nil || result.ExitCode != 0 {
@@ -252,7 +266,7 @@ func waitForServiceReady(ctx context.Context, home string, runner serviceCommand
 			return pid
 		},
 		failureDetail: func(ctx context.Context) string { return serviceFailureDetail(ctx, runner) },
-	})
+	}
 }
 
 func serviceFailureDetail(ctx context.Context, runner serviceCommandRunner) string {

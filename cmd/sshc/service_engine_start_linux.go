@@ -4,6 +4,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"path/filepath"
 )
 
@@ -42,8 +44,18 @@ func startInstalledService(ctx context.Context, home, executable string) (bool, 
 	if err := manager.resolveTool(); err != nil {
 		return false, err
 	}
+	if _, err := manager.isChangingState(ctx); err != nil {
+		return false, fmt.Errorf("%w: %v", errUserSystemdUnreachable, err)
+	}
+	// これまでのバックグラウンド起動と同じ長さだけ、engine の準備を待つ。
+	manager.waitReady = waitForServiceReadyWithin(backgroundReadyTimeout)
 	return manager.StartStopped(ctx, executable)
 }
+
+// errUserSystemdUnreachable は、sshc.service が登録されているのに、このシェルからユーザーの systemd に
+// 届かないことを表す。su や cron のように、ログインのセッションの外で走らせたときに起きる。サービスの外で
+// 起動すると、あとでサービスが起動したときに engine.lock を取り合うので、起動せずに断る。
+var errUserSystemdUnreachable = errors.New("the sshc service is installed, but this shell cannot reach the user's systemd; run sshc from a login session, or run sshc engine to use this terminal")
 
 // isServiceDefinitionInstalled は、home に sshc.service の定義ファイルがあるかを返す。読めない定義は
 // 無いものとして扱う。
