@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"sshc/internal/app"
 )
 
 var errUnmanagedServiceUnit = errors.New("the existing service definition is not managed by sshc")
@@ -51,14 +53,17 @@ type serviceDependencies struct {
 	confirm    actionConfirmer
 	// engineStatus は、起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
+	// isEngineRunning は、home の engine が動いているかを返す。nil なら見ない。
+	isEngineRunning func(home string) bool
 }
 
 func defaultServiceDependencies() serviceDependencies {
 	return serviceDependencies{
-		manager:      newPlatformServiceManager,
-		executable:   managedServiceExecutable,
-		confirm:      systemActionConfirmer,
-		engineStatus: readEngineStatus,
+		isEngineRunning: isHomeEngineRunning,
+		manager:         newPlatformServiceManager,
+		executable:      managedServiceExecutable,
+		confirm:         systemActionConfirmer,
+		engineStatus:    readEngineStatus,
 	}
 }
 
@@ -160,6 +165,9 @@ func (run serviceRun) status(ctx context.Context, manager engineServiceManager) 
 		return 0
 	case serviceInactive:
 		fmt.Fprintln(run.stdout, "sshc: managed service is installed but inactive")
+		if serviceSupervisesEngine && run.dependencies.isEngineRunning != nil && run.dependencies.isEngineRunning(run.home) {
+			fmt.Fprintf(run.stdout, "sshc: %s\n", engineOutsideServiceAdvice)
+		}
 	case serviceActive:
 		fmt.Fprintln(run.stdout, "sshc: managed service is active")
 	case serviceUnmanaged:
@@ -242,4 +250,14 @@ func (run serviceRun) confirm(ctx context.Context) (bool, int) {
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
 	})
+}
+
+// isHomeEngineRunning は、home の engine.lock を engine が持っているかを返す。確かめられなければ false。
+func isHomeEngineRunning(home string) bool {
+	stateDir, err := app.StateDir(home)
+	if err != nil {
+		return false
+	}
+	running, err := isEngineRunning(stateDir)
+	return err == nil && running
 }

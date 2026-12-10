@@ -37,6 +37,7 @@ func runStatus(ctx context.Context, environment commandEnvironment, asJSON bool)
 		return 0
 	}
 	writeStatus(environment.stdout, found, answer)
+	reportEngineConcerns(ctx, environment, answer)
 	return 0
 }
 
