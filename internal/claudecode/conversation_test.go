@@ -302,6 +302,68 @@ func TestNoticeInsertedByClaudeCodeDoesNotDropPromptsQueuedBeforeIt(t *testing.T
 	}
 }
 
+// takenNoticeLine は、Claude Code が順番待ちから取り出した、自分で差し込んだ発言（定期実行など）の行を作る。
+func takenNoticeLine(sentSecond int, text string) string {
+	return `{"type":"user","uuid":"notice-` + strconv.Itoa(sentSecond) + `","isMeta":true,"promptSource":"system","sentAtMs":` +
+		strconv.FormatInt(secondOfTestDay(sentSecond).UnixMilli(), 10) + `,"message":{"role":"user","content":` + strconv.Quote(text) + `}}`
+}
+
+func TestPromptQueuedBeforeAScheduledPromptStaysQueuedWhenTheScheduledOneIsTakenFirst(t *testing.T) {
+	// Claude Code は、順番待ちを入れた順に取るとは限らない。定期実行の発言を、先に待っていたユーザーの発言より先に取る。
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "テストも足して"),
+		queueLine(20, "enqueue", "定期の見回り"),
+		queueLine(20, "dequeue", ""),
+		takenNoticeLine(20, "定期の見回り"),
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "テストも足して" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestPromptTakenByAClaudeCodeThatWritesNoSentTimeLeavesTheQueueByItsText(t *testing.T) {
+	// 送った時刻を書かないバージョンの記録。先頭に、終わった Claude Code の残した発言がある。
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "残った発言"),
+		queueLine(100, "enqueue", "進めて"),
+		queueLine(100, "dequeue", ""),
+		userLine(t, "u2", "進めて"),
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "残った発言" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestPromptReadMidTurnLeavesTheQueueEvenWhenItsRemovalIsWrittenWithOtherText(t *testing.T) {
+	// 取り消しの行の文は、順番待ちに入れたときの文と同じとは限らない。作業の途中で読んだ発言の行は、順番待ちに
+	// 入れた時刻を持つ。
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", "包んだ形のテストも足して"),
+		queueLine(20, "enqueue", "ドキュメントも"),
+		`{"type":"attachment","uuid":"a1","timestamp":"`+secondOfTestDay(10).Format(time.RFC3339Nano)+
+			`","attachment":{"type":"queued_command","prompt":"テストも足して","origin":{"kind":"human"}}}`,
+		queueLine(30, "remove", "テストも足して"),
+	)
+	if got := strings.Join(conversation.Queued, "|"); got != "ドキュメントも" {
+		t.Fatalf("queued = %q", got)
+	}
+}
+
+func TestMessagesFromOtherSessionsAreNotShownAsQueuedPrompts(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "直して"),
+		queueLine(10, "enqueue", `<cross-session-message from="mirage">終わりました</cross-session-message>`),
+		queueLine(20, "enqueue", `<agent-message from="dunlin">終わりました</agent-message>`),
+		queueLine(30, "enqueue", "[Cross-session idle notice] mirage は待っています"),
+	)
+	if len(conversation.Queued) != 0 {
+		t.Fatalf("queued = %q, want none", conversation.Queued)
+	}
+}
+
 func TestPromptsTakenBackIntoTheInputAreNoLongerQueued(t *testing.T) {
 	conversation := readConversation(t,
 		userLine(t, "u1", "直して"),

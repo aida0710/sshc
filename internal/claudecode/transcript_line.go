@@ -228,15 +228,19 @@ func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
 
 // settleQueue は、発言の行から分かる分だけ、順番待ちを Claude Code の実物に合わせ直す。
 func (b *conversationBuilder) settleQueue(line transcriptLine) {
-	if line.Type != "user" {
-		return
-	}
 	switch {
-	// Claude Code が差し込んだ知らせの行も送った時刻を持つが、ユーザーの発言と同じ順に取られるとは限らないので使わない。
-	case line.PromptSource == "queued" && line.SentAtMs != 0:
-		b.queue.takePromptSentAt(time.UnixMilli(line.SentAtMs))
+	case line.Type == "attachment" && line.Attachment.Type == "queued_command":
+		b.queue.takePromptEnqueuedAt(line.writtenAt())
+	case line.Type != "user":
+	case line.SentAtMs != 0:
+		b.queue.takePromptSentAt(time.UnixMilli(line.SentAtMs), line.PromptSource == "queued")
 	case line.PromptSource == "typed":
 		b.queue.clear()
+	default:
+		var text string
+		if json.Unmarshal(line.Message.Content, &text) == nil {
+			b.queue.takePromptWithText(text)
+		}
 	}
 }
 
@@ -288,9 +292,9 @@ func (b *conversationBuilder) imageAt(block contentBlock, path string) (Image, b
 }
 
 // insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
-// その出力、! で打ったコマンド、差し込んだ注意、作業を止めたことの印）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
+// その出力、! で打ったコマンド、差し込んだ注意、ほかのセッションから届いたメッセージ、作業を止めたことの印）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
 // これに当たらない。
-var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|\[Request interrupted by user)`)
+var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|<(cross-session-message|agent-message)[ >]|\[Request interrupted by user|\[Cross-session idle notice)`)
 
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
 // 足したかを返す。
