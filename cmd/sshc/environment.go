@@ -29,6 +29,8 @@ type commandEnvironment struct {
 	terminal passwordTerminal
 	// confirm は、変更を進めてよいかをユーザーに尋ねる。sftp だけが使う。
 	confirm actionConfirmer
+	// serviceManager は、home に登録されたサービスの manager を返す。nil なら、サービスの状態を見ない。
+	serviceManager func(string) (engineServiceManager, error)
 	// isServiceChangingState は、登録されたサービスが停止か起動の途中かを返す。nil なら尋ねない。
 	isServiceChangingState func(context.Context) bool
 	// startUnderService は、登録されたサービスで engine を起動して準備を待つ。サービスで起動しない
@@ -40,7 +42,8 @@ func systemCommandEnvironment(paths userPaths, client *http.Client) commandEnvir
 	return commandEnvironment{
 		home: paths.home, stateDir: paths.stateDir, client: client,
 		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, terminal: systemPasswordTerminal{},
-		confirm: systemActionConfirmer,
+		confirm:        systemActionConfirmer,
+		serviceManager: newPlatformServiceManager,
 		isServiceChangingState: func(ctx context.Context) bool {
 			return isInstalledServiceChangingState(ctx, paths.home)
 		},

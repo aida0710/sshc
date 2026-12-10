@@ -84,6 +84,7 @@ sshc update
 - `sshc engine --port <n>`（1024〜65535）は待ち受けポートを固定します。
 - `sshc version`（`-v`、`--version`）はこのバイナリのバージョンを表示します。
 - `sshc vault status`は`sshc status`と同じ表にVaultの状態を含めて表示します。
+- `sshc status`は、表のあとに次の2つを標準エラー出力へ知らせます。sshcエンジンのバージョンがこの`sshc`と違うとき（更新のあとも古いsshcエンジンが動いている）と、Linux・macOSでサービスを登録しているのにsshcエンジンがサービスの外で動いているときです。どちらも`sshc restart`で直ります。`--json`には出しません。
 
 Vaultのマスターパスワードなどを対話入力すると、入力した値の代わりに`*`を表示します。入力値がTerminalのスクロールバックへ平文で残ることはありません。
 

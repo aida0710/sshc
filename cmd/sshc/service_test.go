@@ -181,3 +181,20 @@ func TestServiceInstallDoesNotAskToUnlockAPasswordlessVault(t *testing.T) {
 		t.Fatalf("code=%d stdout=%q", code, stdout.String())
 	}
 }
+
+func TestServiceStatusSaysWhenAnEngineRunsOutsideTheInactiveService(t *testing.T) {
+	if !serviceSupervisesEngine {
+		t.Skip("this OS has no service manager that restarts the engine")
+	}
+	for _, running := range []bool{true, false} {
+		manager := &fakeServiceManager{state: serviceInactive}
+		var stdout bytes.Buffer
+		code := runService(context.Background(), serviceRun{action: "status", home: "/home/test", stdout: &stdout, stderr: io.Discard, dependencies: serviceDependencies{
+			manager:         func(string) (engineServiceManager, error) { return manager, nil },
+			isEngineRunning: func(string) bool { return running },
+		}})
+		if code != 0 || strings.Contains(stdout.String(), "outside the managed service") != running {
+			t.Fatalf("engine running = %v: code=%d stdout=%q", running, code, stdout.String())
+		}
+	}
+}

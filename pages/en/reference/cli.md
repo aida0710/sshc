@@ -81,6 +81,8 @@ Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.
 
 `sshc engine` runs in the foreground. `--background` is used by services and background starts: it releases the console on Windows and appends stdout, stderr, and logs to the log file above. `sshc engine --port <n>` (1024–65535) pins the listening port. `sshc version` (`-v`, `--version`) prints this binary's version, and `sshc vault status` prints the same table as `sshc status` with the vault state.
 
+`sshc status` prints two notices to stderr after the table: when the engine's version differs from this `sshc` (an older engine is still running after an update), and, on Linux and macOS, when a service is registered but the engine runs outside it. `sshc restart` fixes both. `--json` does not include them.
+
 Interactive secrets such as the Vault master password display one `*` per typed character instead of the value. Backspace and `Ctrl+U` update the mask, and the plaintext is never written to Terminal scrollback.
 
 `sshc service` manages a systemd user service on Linux, a launchd user agent on macOS, or a logon task on Windows.
