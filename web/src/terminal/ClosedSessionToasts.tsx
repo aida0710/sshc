@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslate } from "../i18n/context";
 import { FloatNoticeLayer, floatNoticeAction, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
 import { IconButton } from "../ui/IconButton";
@@ -15,17 +15,22 @@ const titleMarker = "\u0000";
 // 検索から戻せる。
 export const closedSessionToastMs = 8000;
 
-// ClosedSessionToast は、セッションを閉じたことと［取り消す］を知らせで出す。置く場所は FloatNoticeLayer が決める。
-// 指やポインタを載せているあいだと、中のボタンにフォーカスがあるあいだは消さない。出入りの動きは index.css の
-// .sshc-float-notice。
-export function ClosedSessionToast({ closed, onUndo, onDismiss }: {
-  closed: ClosedSession | null;
+// ClosedSessionToasts は、確かめずに閉じたセッションごとに、閉じたことと［取り消す］を知らせで出す。続けて閉じた
+// ものは閉じた順に並べ、どれも自分の時間で消える（前の知らせを置き換えると、先に閉じたものを戻せなくなる）。
+// 置く場所と並べ方は FloatNoticeLayer が決める（ほかの短い知らせと同じ積み方）。指やポインタを載せているあいだと、中のボタンにフォーカスがあるあいだは
+// 消さない。出入りの動きは index.css の .sshc-float-notice。
+export function ClosedSessionToasts({ closed, onUndo, onDismiss }: {
+  closed: readonly ClosedSession[];
   onUndo: (id: string) => void;
-  onDismiss: () => void;
+  onDismiss: (id: string) => void;
 }) {
   return (
-    <FloatNoticeLayer notice={(placement) => (closed === null ? null : (
-      <ClosedSessionToastCard key={closed.id} closed={closed} placement={placement} onUndo={onUndo} onDismiss={onDismiss} />
+    <FloatNoticeLayer notice={(placement) => (closed.length === 0 ? null : (
+      <>
+        {closed.map((session) => (
+          <ClosedSessionToastCard key={session.id} closed={session} placement={placement} onUndo={onUndo} onDismiss={onDismiss} />
+        ))}
+      </>
     ))} />
   );
 }
@@ -34,17 +39,18 @@ function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
   closed: ClosedSession;
   placement: FloatNoticePlacement;
   onUndo: (id: string) => void;
-  onDismiss: () => void;
+  onDismiss: (id: string) => void;
 }) {
   const t = useTranslate();
   const { holding, handlers } = useNoticeHold();
+  const dismiss = useCallback(() => onDismiss(closed.id), [closed.id, onDismiss]);
   // 長い名前だけを「…」で縮め、閉じたと分かる語（「を閉じました」「Closed」）は残す。
   const [beforeTitle = "", afterTitle = ""] = t("terminal.closedNotice", { title: titleMarker }).split(titleMarker);
   useEffect(() => {
     if (holding) return;
-    const timer = window.setTimeout(onDismiss, Math.min(closedSessionToastMs, Math.max(0, closed.undoUntil - Date.now())));
+    const timer = window.setTimeout(dismiss, Math.min(closedSessionToastMs, Math.max(0, closed.undoUntil - Date.now())));
     return () => window.clearTimeout(timer);
-  }, [closed.undoUntil, holding, onDismiss]);
+  }, [closed.undoUntil, dismiss, holding]);
   return (
     <div
       data-closed-session-toast={closed.id}
@@ -60,7 +66,7 @@ function ClosedSessionToastCard({ closed, placement, onUndo, onDismiss }: {
       <button data-press-shrink="" type="button" onClick={() => onUndo(closed.id)} className={floatNoticeAction}>
         {t("terminal.undoClose")}
       </button>
-      <IconButton label={t("terminal.closedNoticeDismiss")} size="compact" onClick={onDismiss}>
+      <IconButton label={t("terminal.closedNoticeDismiss")} size="compact" onClick={dismiss}>
         <Icon name="close" className="size-3" />
       </IconButton>
     </div>

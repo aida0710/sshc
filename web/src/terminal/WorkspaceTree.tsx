@@ -157,7 +157,7 @@ export function WorkspaceTree({
   const heldSession = useHeldSession()?.sessionId ?? null;
   // 閉じる前に確かめているセッション。閉じるショートカットの対象の行はたたんだワークスペースにあることもあるので、
   // 行の一覧ではなくここで確かめる。
-  const [confirmingClose, setConfirmingClose] = useState<{ session: TerminalSession; concern: CloseConcern } | null>(null);
+  const [confirmingClose, setConfirmingClose] = useState<{ session: TerminalSession; concern: CloseConcern | null } | null>(null);
   const sessionClosing = useSessionClosing();
   const answeredShortcut = useRef(sessionShortcut?.serial ?? 0);
   const newSessionTrigger = useRef<HTMLButtonElement>(null);
@@ -178,16 +178,19 @@ export function WorkspaceTree({
   const newSessionWorkspace = groups.some((group) => group.workspace.id === selectedWorkspace)
     ? selectedWorkspace ?? defaultWorkspaceId
     : defaultWorkspaceId;
-  // requestClose は、行の ×、閉じるショートカット、コマンド検索から閉じる。作業中・待っている・まだ見ていないものが
-  // あるときだけ確かめる。ほかはすぐ閉じ、閉じた知らせから取り消せる。
+  // requestClose は、行の ×、閉じるショートカット、コマンド検索から閉じる。動いているセッションは、何も実行して
+  // いなくても、閉じる前に確かめる（押し間違いで接続を切らない）。Shift を押しながらの × と、終わったセッションは
+  // 確かめずに閉じ、閉じた知らせから取り消せるようにする。
   function requestClose(session: TerminalSession, skipConfirmation: boolean) {
-    const concern = closeConcernOf(session, { unreadBySession, seenProgramStatus });
-    if (concern === null || skipConfirmation) closeNow(session.id);
-    else setConfirmingClose({ session, concern });
+    if (skipConfirmation || session.exited !== undefined) {
+      closeNow(session.id, { offersUndo: true });
+      return;
+    }
+    setConfirmingClose({ session, concern: closeConcernOf(session, { unreadBySession, seenProgramStatus }) });
   }
-  function closeNow(id: string) {
+  function closeNow(id: string, options: { offersUndo: boolean }) {
     if (sessionClosing === null) void terminalSessions.close(id);
-    else sessionClosing.closeSession(id);
+    else sessionClosing.closeSession(id, options);
   }
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
@@ -472,7 +475,7 @@ export function WorkspaceTree({
           concern={confirmingClose.concern}
           onCancel={() => setConfirmingClose(null)}
           onConfirm={() => {
-            closeNow(confirmingClose.session.id);
+            closeNow(confirmingClose.session.id, { offersUndo: false });
             setConfirmingClose(null);
           }}
         />

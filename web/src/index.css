@@ -1642,26 +1642,20 @@ select:not([multiple]):not([size]) {
     opacity: 0;
   }
 }
-/* 閉じる・戻るセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。閉じるときは、閉じる
-   操作を送る前に、行を畳みペインを薄くする（0.2秒。消えるほうは短く）。戻ったときは、行を広げペインを少し縮めた所から
-   浮かべる（0.32秒、止まり際をゆっくり）。どの行・どのペインが消えたか、どこへ戻ったかを目で追えるようにする。
-   行の高さは grid の行で畳む。畳む・広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が欠ける）。 */
+/* 閉じたあとに戻ったセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。行を広げ、
+   ペインを少し縮めた所から浮かべる（0.32秒、止まり際をゆっくり）。どこへ戻ったかを目で追えるようにする。閉じるときは
+   動かさず、すぐ消す。行の高さは grid の行で広げる。広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が欠ける）。 */
 .sshc-session-row {
   display: grid;
   /* 列は行の幅に収める。収めないと、長い名前（フォルダの付いた名前）の行が名前の幅まで広がり、「…」で縮まない。 */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--transition-duration-exit) var(--ease-exit), opacity var(--transition-duration-exit) var(--ease-exit);
 }
 .sshc-session-row > * {
   min-height: 0;
 }
 .sshc-session-row[data-session-motion] > * {
   overflow: hidden;
-}
-.sshc-session-row[data-session-motion="closing"] {
-  grid-template-rows: 0fr;
-  opacity: 0;
 }
 .sshc-session-row[data-session-motion="restored"] {
   animation: sshc-session-row-restore var(--transition-duration-move) var(--ease-move);
@@ -1671,13 +1665,6 @@ select:not([multiple]):not([size]) {
     grid-template-rows: 0fr;
     opacity: 0;
   }
-}
-.sshc-session-pane {
-  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
-}
-.sshc-session-pane[data-session-motion="closing"] {
-  opacity: 0;
-  scale: 0.97;
 }
 .sshc-session-pane[data-session-motion="restored"] {
   animation: sshc-session-pane-restore var(--transition-duration-move) var(--ease-move);

@@ -5,8 +5,9 @@ import type { CloseConcern } from "./closeConcern";
 import { programName, programStatusText, programStatusTone } from "./programStatus";
 import { SessionMarker } from "./SessionMarker";
 
-// SessionCloseConfirmation は、作業中のものがあるセッションを閉じる前に確かめる（closeConcern.ts）。どのセッションか、
-// 何が動いているか（プログラムの名前と状態）を言う。行の × と、閉じるショートカット・コマンド検索から開く。
+// SessionCloseConfirmation は、セッションを閉じる前に確かめる。どのセッションかを言い、作業中のものがあれば
+// （closeConcern.ts）、何が動いているか（プログラムの名前と状態）も言う。行の × と、閉じるショートカット・コマンド
+// 検索から開く。
 export function SessionCloseConfirmation({
   session,
   concern,
@@ -14,13 +15,14 @@ export function SessionCloseConfirmation({
   onConfirm,
 }: {
   session: TerminalSession;
-  concern: CloseConcern;
+  // concern は、作業中・待っている・まだ見ていないものである。無ければ null。
+  concern: CloseConcern | null;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const t = useTranslate();
   const forwards = (session.forwards ?? []).length;
-  const { program } = concern;
+  const program = concern?.program ?? null;
   return (
     <ConfirmDialog
       id="close-session-heading"
@@ -38,7 +40,7 @@ export function SessionCloseConfirmation({
               </span>
             </div>
           )}
-          {concern.unread ? <p className="text-sm text-ink-muted">{t("terminal.closeUnread")}</p> : null}
+          {concern?.unread === true ? <p className="text-sm text-ink-muted">{t("terminal.closeUnread")}</p> : null}
           {forwards === 0 ? null : (
             <p className="text-sm text-ink-muted">
               {t("terminal.closeForwards", { count: String(forwards) })}
