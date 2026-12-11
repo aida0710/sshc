@@ -1328,7 +1328,8 @@ export const en = {
   "terminal.outputSkipped":
     "Output came faster than this window could draw it, so the part no longer in the engine replay buffer was skipped.",
   "terminal.clipboardRefused": "The clipboard could not be accessed.",
-  "terminal.pasteImageNeedsClaudeCode": "Images can be pasted only while Claude Code is running.",
+  "terminal.pasteImageNeedsClaudeCode": "The image cannot be pasted: Claude Code was not found in this terminal.",
+  "terminal.pasteImageTypeUnsupported": "Only PNG, JPEG, GIF and WebP images can be pasted.",
   "terminal.pasteImageWhileAsked": "Answer Claude Code before pasting an image.",
   "terminal.pasteImageSending": "Sending the image to Claude Code…",
   "terminal.pasteImageTooLarge": "An image over 20 MiB cannot be pasted.",

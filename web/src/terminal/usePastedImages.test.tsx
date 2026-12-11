@@ -95,12 +95,12 @@ describe("usePastedImages", () => {
     await subject.claudeCode.read();
   });
 
-  it("前面にClaude Codeがいなければ、何も貼り付けずに知らせる", async () => {
+  it("前面にClaude Codeが見つからなければ、何も貼り付けずに知らせる", async () => {
     const subject = pasting({ attach: vi.fn().mockResolvedValue(null) });
 
     act(() => subject.paste([screenshot(), screenshot()]));
 
-    await waitFor(() => expect(subject.notice()).toBe("Images can be pasted only while Claude Code is running."));
+    await waitFor(() => expect(subject.notice()).toBe("The image cannot be pasted: Claude Code was not found in this terminal."));
     expect(subject.claudeCode.pasted).toEqual([]);
   });
 
@@ -111,6 +111,16 @@ describe("usePastedImages", () => {
     act(() => subject.paste([screenshot()]));
 
     await waitFor(() => expect(subject.notice()).toBe("Answer Claude Code before pasting an image."));
+    expect(attach).not.toHaveBeenCalled();
+  });
+
+  it("Claude Codeに渡せない種類の画像は送らずに知らせる", async () => {
+    const attach = vi.fn();
+    const subject = pasting({ attach });
+
+    act(() => subject.paste([new Blob(["BM"], { type: "image/bmp" })]));
+
+    await waitFor(() => expect(subject.notice()).toBe("Only PNG, JPEG, GIF and WebP images can be pasted."));
     expect(attach).not.toHaveBeenCalled();
   });
 

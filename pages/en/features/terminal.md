@@ -400,8 +400,8 @@ Paste an image into a terminal that is running Claude Code, and `[Image #1]` app
 
 - PNG, JPEG, GIF and WebP, up to 20 MiB each
 - Paste with Ctrl+V (Command+V on a Mac), Ctrl+Shift+V or a right click
-- In an SSH session the image is written to the cache folder on the remote host (`~/.cache/sshc/attached-images`) and Claude Code is given its path. The file is removed an hour later
-- An image cannot be pasted into a terminal that is not running Claude Code
+- In an SSH session the image is written to the cache folder on the remote host (usually `~/.cache/sshc/attached-images`) and Claude Code is given its path. Files older than an hour are removed the next time an image is handed over
+- Pasting works only in a terminal where sshc can find Claude Code. The conditions are those of [When the chat is available](#when-the-chat-is-available): Claude Code in a local shell of an sshc engine on Windows, or inside tmux, cannot take a pasted image. Claude Code that has not been sent anything yet can
 
 ### OSC 52
 

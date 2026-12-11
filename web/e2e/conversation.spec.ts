@@ -850,7 +850,7 @@ test("an image pasted into a terminal that is not running Claude Code is not sen
 
   await page.keyboard.press("Control+v");
 
-  await expect(page.getByText("Images can be pasted only while Claude Code is running.")).toBeVisible();
+  await expect(page.getByText("The image cannot be pasted: Claude Code was not found in this terminal.")).toBeVisible();
   // 前面に Claude Code がいないのは、貼り付けただけで起きることなので、共通の失敗の知らせは出さない。
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

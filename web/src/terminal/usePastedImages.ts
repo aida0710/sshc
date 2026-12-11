@@ -1,12 +1,13 @@
 import { useCallback, useRef } from "react";
-import { handImageToClaudeCode, maximumAttachedImageBytes, type ClaudeCodeInput } from "../conversation/claudeCodeImageHandOver";
+import { attachableImageTypes, handImageToClaudeCode, maximumAttachedImageBytes, type ClaudeCodeInput } from "../conversation/claudeCodeImageHandOver";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 
 // PastedImageProgress は、貼り付けた画像1枚の進み具合である。handing-over は渡し始めた、read は Claude Code が読んだ。
-// ほかは渡せなかった理由で、no-claude-code は前面に Claude Code がいない、claude-code-asking は Claude Code が確認や
-// 問いの答えを待っている、too-large は上限より大きい、not-read は Claude Code が読まなかった。
-type PastedImageProgress = "handing-over" | "read" | "no-claude-code" | "claude-code-asking" | "too-large" | "not-read";
+// ほかは渡せなかった理由で、no-claude-code は前面に Claude Code が見つからない、claude-code-asking は Claude Code が
+// 確認や問いの答えを待っている、unsupported-type は Claude Code に渡せない種類の画像、too-large は上限より大きい、
+// not-read は Claude Code が読まなかった。
+type PastedImageProgress = "handing-over" | "read" | "no-claude-code" | "claude-code-asking" | "unsupported-type" | "too-large" | "not-read";
 
 // ClaudeCodeToPasteInto は、貼り付けた画像を渡す先の Claude Code である。
 type ClaudeCodeToPasteInto = ClaudeCodeInput & {
@@ -20,6 +21,7 @@ const progressMessages = {
   "handing-over": "terminal.pasteImageSending",
   "no-claude-code": "terminal.pasteImageNeedsClaudeCode",
   "claude-code-asking": "terminal.pasteImageWhileAsked",
+  "unsupported-type": "terminal.pasteImageTypeUnsupported",
   "too-large": "terminal.pasteImageTooLarge",
   "not-read": "terminal.pasteImageNotRead",
 } satisfies Record<Exclude<PastedImageProgress, "read">, MessageKey>;
@@ -49,10 +51,15 @@ export function usePastedImages({ claudeCode, notice }: {
   }, []);
 }
 
-// handOverInOrder は、画像を1枚ずつ渡す。渡せなかったら、残りは渡さない。大きすぎる画像だけは飛ばして続ける。
+// handOverInOrder は、画像を1枚ずつ渡す。渡せなかったら、残りは渡さない。渡せない種類の画像と大きすぎる画像だけは
+// 飛ばして続ける。
 async function handOverInOrder(images: readonly Blob[], current: () => { claudeCode: ClaudeCodeToPasteInto; showProgress: (progress: PastedImageProgress) => void }) {
   for (const image of images) {
     const { claudeCode, showProgress } = current();
+    if (!attachableImageTypes.includes(image.type)) {
+      showProgress("unsupported-type");
+      continue;
+    }
     if (image.size > maximumAttachedImageBytes) {
       showProgress("too-large");
       continue;

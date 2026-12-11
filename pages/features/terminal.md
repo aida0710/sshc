@@ -400,8 +400,8 @@ Claude Codeを実行しているターミナルに画像を貼り付けると、
 
 - 対象はPNG、JPEG、GIF、WebPで、1枚20 MiBまでです
 - 貼り付けは、Ctrl+V（MacではCommand+V）、Ctrl+Shift+V、右クリックのどれでもできます
-- SSHのセッションでは、画像を接続先のキャッシュのフォルダ（`~/.cache/sshc/attached-images`）に書き、その場所をClaude Codeに渡します。ファイルは1時間後に消します
-- Claude Codeを実行していないターミナルには、画像を貼り付けられません
+- SSHのセッションでは、画像を接続先のキャッシュのフォルダ（ふつうは`~/.cache/sshc/attached-images`）に書き、その場所をClaude Codeに渡します。1時間より古いファイルは、次に画像を渡すときに消します
+- 貼り付けられるのは、sshcがClaude Codeを見つけられるターミナルだけです。条件は[チャットを表示できる条件](#チャットを表示できる条件)と同じで、WindowsのsshcエンジンのローカルシェルやtmuxのなかのClaude Codeには貼り付けられません。まだ何も送っていないClaude Codeには貼り付けられます
 
 ### OSC 52
 
