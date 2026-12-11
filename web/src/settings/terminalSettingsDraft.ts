@@ -31,7 +31,11 @@ export type TerminalDraft = {
   retainedTerminals: string;
   fontSize: string;
   palette: string;
+  // lightPalette は、画面のテーマがライトのあいだの配色（themePalette.ts）。空なら palette と同じ。
+  lightPalette: string;
   font: string;
+  // fontFamily は、名前で書いたフォントの並び。打った文字のまま持ち、保存するときに整える（terminalFontChoice.ts）。
+  fontFamily: string;
   background: string;
   tint: number | undefined;
   // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。選んでいなければ空。
@@ -89,7 +93,9 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     retainedTerminals: text(settings.retainedTerminals),
     fontSize: text(settings.fontSize),
     palette: settings.appearance?.palette ?? "",
+    lightPalette: settings.appearance?.lightPalette ?? "",
     font: settings.appearance?.font ?? "",
+    fontFamily: settings.appearance?.fontFamily ?? "",
     background: settings.appearance?.background ?? "",
     tint: settings.appearance?.backgroundTint,
     backgroundColor: settings.appearance?.backgroundColor ?? "",
@@ -179,7 +185,10 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
   const conversationSize = numberOr(draft.conversationFontSize);
   const directory = draft.startDirectory.trim();
   const appearance = {
-    ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }).appearance,
+    ...appearanceOf({
+      palette: draft.palette, lightPalette: draft.lightPalette, font: draft.font, fontFamily: draft.fontFamily,
+      background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor,
+    }).appearance,
     ...storedLook(draft),
   };
   return {

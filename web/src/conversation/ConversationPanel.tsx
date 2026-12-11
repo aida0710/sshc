@@ -1,3 +1,4 @@
+import { defaultStack } from "../ui/monospaceFonts";
 import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
@@ -93,7 +94,7 @@ function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean })
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFont = "", notice = "", actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -106,10 +107,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   enterSends: boolean;
   // background は、後ろに出す画像と地の色である。どちらも無いときは undefined。
   background?: ConversationBackground | undefined;
-  // look は、プリセットで選んだチャットの見た目である。terminalFont は、ターミナルのフォントの設定（monospaceFonts の
-  // 名前）で、look がターミナルと同じフォントを選んだときに使う。
+  // look は、プリセットで選んだチャットの見た目である。terminalFontStack は、ターミナルが描くフォントの並びで、look が
+  // ターミナルと同じフォントを選んだときに使う。
   look?: ConversationLook;
-  terminalFont?: string;
+  terminalFontStack?: string;
   // notice は、入力欄の上に出す短い知らせ（チャットからの操作ができなかったことなど）である。無ければ ""。
   notice?: string;
   actions: ConversationActions;
@@ -163,7 +164,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
   const image = background?.imageURL ?? null;
   const canvasColor = background?.color ?? null;
-  const lookVariables = conversationLookVariables({ look, mobile, terminalFont });
+  const lookVariables = conversationLookVariables({ look, mobile, terminalFontStack });
   const style = {
     ...lookVariables,
     ...(image === null ? {} : { "--ui-term-image": `url("${image}")`, "--conversation-veil": String(background?.tint) }),

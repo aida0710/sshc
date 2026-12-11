@@ -238,6 +238,8 @@ The starting directory, the default local shell, the session limit and the repla
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
 - Font size, color scheme, font, background, tint, and background color (one color used in place of the color scheme's background, chosen with the color picker or a `#rrggbb` code)
+- Color scheme with a light theme: use the same color scheme, follow the theme, or one of the color schemes, with a default of the same color scheme. It is used while the app's theme is light, when a color scheme is chosen
+- Besides the bundled fonts, **By name** takes the name of a font installed on the computer. Separate names with commas to draw characters the first font lacks with the next. Names may hold letters, digits, spaces, `_`, `.` and `-`
 - Background image fit (cover, fit whole image, stretch, original size or tile, cover by default) and position (center, top left, top and the other six, center by default). It also applies to a background image chosen for a connection
 - Selection background and text colors (by default the background is the color scheme's and the text keeps its own color)
 - Padding around the text from 4 to 32px, with a default of 8px

@@ -7719,7 +7719,12 @@ components:
       additionalProperties: false
       properties:
         palette: { type: string, maxLength: 64 }
+        # 画面のテーマがライトのあいだに使う配色の名前。theme はテーマに合わせる。無いときは palette と同じ配色。
+        lightPalette: { type: string, maxLength: 64 }
         font: { type: string, maxLength: 64 }
+        # 名前で書いたフォントの並び（「Cascadia Code, Consolas」）。あるときは font より先に使う。名前に使える字は、
+        # 文字・数字・空白・「_」「.」「-」だけで、名前どうしをコンマで区切る（application.isFontFamilyList）。
+        fontFamily: { type: string, minLength: 1, maxLength: 256 }
         # 置いてある画像の名前。空は「選んでいない」。
         background: { type: string, maxLength: 128 }
         # 画像の上にかぶせる濃さ。0 は素のまま、100 は配色の背景色で覆い尽くす。

@@ -152,3 +152,15 @@ describe("行と字の間隔・余白・背景画像の置き方・画面全体�
     expect(draftOf(saved)).toMatchObject(chosen);
   });
 });
+
+describe("ライトのテーマの配色と、名前で書いたフォント", () => {
+  it("配色とライト用の配色、名前で整えたフォントの並びは見た目に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), palette: "dracula", lightPalette: "github-light", fontFamily: " Cascadia Code ,, Consolas " });
+    expect(saved).toEqual({ appearance: { palette: "dracula", lightPalette: "github-light", fontFamily: "Cascadia Code, Consolas" } });
+    expect(draftOf(saved)).toMatchObject({ palette: "dracula", lightPalette: "github-light", fontFamily: "Cascadia Code, Consolas" });
+  });
+
+  it("配色がテーマに合わせるなら、ライト用の配色は保存しない", () => {
+    expect(settingsOf({ ...draftOf({}), palette: "", lightPalette: "github-light" })).toEqual({});
+  });
+});

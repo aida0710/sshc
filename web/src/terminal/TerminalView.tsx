@@ -23,6 +23,8 @@ import { terminalTheme } from "./theme";
 import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
+import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
+import { paletteForScheme } from "./themePalette";
 import { defaultTint } from "./appearance";
 import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
 import { attachImeKeys } from "./imeKeys";
@@ -163,6 +165,10 @@ type TerminalViewProps = {
   rightClickPaste?: boolean;
   webgl?: boolean;
   palette?: string;
+  // lightPalette は、画面のテーマがライトのあいだの配色（themePalette.ts）。空なら palette と同じ。
+  lightPalette?: string;
+  // fontFamily は、名前で書いたフォントの並び。空でなければ font より先に使う（terminalFontChoice.ts）。
+  fontFamily?: string;
   background?: string;
   // backgroundLibrary は、background の画像を持つエンジン。
   backgroundLibrary?: BackgroundLibrary;
@@ -251,8 +257,10 @@ export function TerminalView({
   display: givenDisplay = standardTerminalDisplay,
   rightClickPaste = true,
   webgl: webglEnabled = true,
-  palette,
+  palette: chosenPalette,
+  lightPalette = "",
   font,
+  fontFamily = "",
   background,
   backgroundLibrary = "thisMachine",
   tint,
@@ -279,7 +287,10 @@ export function TerminalView({
   programBackgroundHeader = true,
 }: TerminalViewProps) {
   const t = useTranslate();
-  const { resolved } = useTheme();
+  const { resolved, scheme } = useTheme();
+  // 配色は、画面のテーマがライトのあいだ、ライト用に選んだものに替わる。
+  const shownPalette = paletteForScheme({ palette: chosenPalette ?? "", lightPalette, scheme });
+  const palette = shownPalette === "" ? undefined : shownPalette;
   const reducedMotion = useReducedMotion();
   // 設定のオブジェクトは描くたびに作り直されるので、中身が変わったときだけ、開いているターミナルへ当て直す。
   const look = useStableValue(givenLook);
@@ -308,7 +319,8 @@ export function TerminalView({
   // fontSizeToMakeDefault は、ティップの［既定にする］で、設定の大きさにしてよいかを確かめている大きさである。
   // 確かめていなければ null。
   const [fontSizeToMakeDefault, setFontSizeToMakeDefault] = useState<number | null>(null);
-  const resolvedFontFamily = useTerminalFont(font ?? "", shownFontSize);
+  const fontChoice = useStableValue<TerminalFontChoice>({ name: font ?? "", family: fontFamily });
+  const resolvedFontFamily = useTerminalFont(fontChoice, shownFontSize);
   const host = useRef<HTMLDivElement>(null);
   const statusLineHost = useRef<HTMLDivElement>(null);
   // shownStatusLineHeight は、プログラムが出す VT320 のステータス行（statusLine.ts）の高さである。出ていなければ
@@ -804,7 +816,7 @@ export function TerminalView({
       autoLoadEarlier={conversationAutoLoadEarlier}
       background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint ?? defaultConversationTint, color: conversationBackgroundColor })}
       look={conversationLook}
-      terminalFont={font ?? ""}
+      terminalFontStack={terminalFontStack(fontChoice)}
       notice={noticeInConversation ? terminalNotice : ""}
       actions={conversation.actions}
     />
@@ -898,7 +910,7 @@ export function TerminalView({
           {...(offline.cover === null ? {} : { "data-offline": "" })}
           {...keyboardOwnerProps}
           {...(palette === undefined || palette === "" ? {} : { "data-term-palette": palette })}
-          {...(font === undefined || font === "" ? {} : { "data-term-font": font })}
+          {...(chosenFont(fontChoice) ? { "data-term-font": fontChoice.family === "" ? fontChoice.name : "named" } : {})}
           {...(hasBackground ? { "data-term-background": background ?? "" } : {})}
           {...(programBackground === null ? {} : { "data-program-background": "" })}
           // 分割したとき、入力先ではないペインを、設定の不透明度で薄く出す。

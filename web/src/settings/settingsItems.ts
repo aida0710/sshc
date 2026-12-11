@@ -25,7 +25,8 @@ export const settingsItems: readonly SettingsItem[] = [
 
   // Terminal: 表示
   { id: "palette", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.paletteLabel", terms: "色 カラー テーマ 配色 colour color theme scheme ansi" },
-  { id: "font", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.fontLabel", terms: "字体 書体 文字 等幅 typeface monospace text" },
+  { id: "light-palette", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.lightPaletteLabel", terms: "ライト ダーク テーマ 配色 色 切り替え light dark theme colour color scheme" },
+  { id: "font", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.fontLabel", terms: "字体 書体 文字 等幅 名前 インストール typeface monospace text family name installed" },
   { id: "font-size", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.fontSizeLabel", terms: "文字 字 大きく 小さく 大きさ ズーム 拡大 縮小 サイズ text bigger smaller zoom scale size" },
   { id: "background-image", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.backgroundLabel", terms: "壁紙 画像 写真 背景 wallpaper picture photo image" },
   { id: "background-fit", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.backgroundFitLabel", terms: "背景 画像 壁紙 配置 位置 並べる 引き伸ばす 収める background image wallpaper fit position tile stretch contain" },

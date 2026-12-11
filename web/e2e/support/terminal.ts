@@ -65,6 +65,10 @@ export function terminalScrollbarWidth(page: Page): Promise<number> {
 export function drawnRowHeight(page: Page): Promise<number> {
   return page.locator(`${DRAWN_ROWS} > div`).first().evaluate((row) => row.getBoundingClientRect().height);
 }
+// drawnFontFamily は、DOM のレンダラーが行を描くフォントの並び（CSS の font-family）。
+export function drawnFontFamily(page: Page): Promise<string> {
+  return page.locator(DRAWN_ROWS).first().evaluate((rows) => getComputedStyle(rows).fontFamily);
+}
 // terminalPadding は、字の周りの余白（px。左の余白で測る）。
 export function terminalPadding(page: Page): Promise<number> {
   return page.locator(ROOT).first().evaluate((root) => Number.parseFloat(getComputedStyle(root).paddingLeft));
