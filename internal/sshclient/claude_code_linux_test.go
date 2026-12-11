@@ -129,7 +129,11 @@ func TestSessionReadsClaudeCodeOnTheRemoteWithOneProbeAndOneSFTPChannel(t *testi
 		t.Fatalf("probes = %d, SFTP channels = %d; want one of each", probes, server.SFTPOpened())
 	}
 
-	image, err := foreground.AttachedImages.Save(onePixelPNG(t))
+	attachedImages, err := process.(terminal.ClaudeCodeImageFolderFinder).ClaudeCodeAttachedImages(context.Background())
+	if err != nil {
+		t.Fatalf("ClaudeCodeAttachedImages() = %v", err)
+	}
+	image, err := attachedImages.Save(onePixelPNG(t))
 	if err != nil {
 		t.Fatal(err)
 	}

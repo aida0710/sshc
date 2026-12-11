@@ -5,11 +5,10 @@ import { EdgeGlow } from "../ui/EdgeGlow";
 import { Icon } from "../ui/icons";
 import { isImeComposing } from "../ui/imeComposition";
 import { matchingSlashCommands, type SlashCommand } from "./slashCommands";
+import { attachableImageTypes } from "./claudeCodeImageHandOver";
 import type { AttachedImage } from "./useAttachedImages";
 import { useComposerLayout } from "./useComposerLayout";
 
-// attachableImageTypes は、Claude Code に渡せる画像の種類である（エンジンが受け取る種類と同じ）。
-const attachableImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 // composerRadius は、カードの角丸（index.css の --radius-composer）である。縁をなぞる光（EdgeGlow）に渡す。
 const composerRadius = 22;

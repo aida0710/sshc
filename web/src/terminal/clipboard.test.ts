@@ -23,11 +23,13 @@ function harness(initial: TerminalClipboardSettings = { copyOnSelect: true, righ
   };
   const clipboard = {
     readText: vi.fn(async () => "pasted text"),
+    readImages: vi.fn(async (): Promise<Blob[]> => []),
     writeText: vi.fn(async () => undefined),
   };
   const refuse = vi.fn();
   const copied = vi.fn();
   const nothingToPaste = vi.fn();
+  const pasteImages = vi.fn();
   const { detach } = attachTerminalClipboard({
     container,
     terminal,
@@ -35,6 +37,7 @@ function harness(initial: TerminalClipboardSettings = { copyOnSelect: true, righ
     settings: () => settings,
     refuse,
     nothingToPaste,
+    pasteImages,
     copied,
   });
   return {
@@ -43,6 +46,7 @@ function harness(initial: TerminalClipboardSettings = { copyOnSelect: true, righ
     clipboard,
     refuse,
     nothingToPaste,
+    pasteImages,
     copied,
     detach,
     key: (event: KeyboardEvent) => keyHandler?.(event),
@@ -57,10 +61,10 @@ function harness(initial: TerminalClipboardSettings = { copyOnSelect: true, righ
 }
 
 // pasteEvent is a browser paste of what clipboardData holds: text, and files such as an image.
-function pasteEvent(text: string, files: { type: string }[] = []): Event {
+function pasteEvent(text: string, files: File[] = []): Event {
   const event = new Event("paste", { cancelable: true });
   Object.defineProperty(event, "clipboardData", {
-    value: { getData: (format: string) => format === "text/plain" ? text : "", items: files.map(({ type }) => ({ kind: "file", type, getAsFile: () => new File([""], "pasted", { type }) })) },
+    value: { getData: (format: string) => format === "text/plain" ? text : "", items: files.map((file) => ({ kind: "file", type: file.type, getAsFile: () => file })) },
   });
   return event;
 }
@@ -94,18 +98,50 @@ describe("terminal clipboard interactions", () => {
   });
 
 
-  it("says an image cannot be pasted instead of doing nothing", () => {
+  it("hands over the image of a paste that has no text, and types nothing", () => {
     const subject = harness();
+    const screenshot = new File(["png"], "screenshot.png", { type: "image/png" });
 
-    const event = pasteEvent("", [{ type: "image/png" }]);
+    const event = pasteEvent("", [screenshot]);
     subject.container.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(true);
-    expect(subject.nothingToPaste).toHaveBeenCalledExactlyOnceWith(true);
+    expect(subject.pasteImages).toHaveBeenCalledExactlyOnceWith([screenshot]);
+    expect(subject.nothingToPaste).not.toHaveBeenCalled();
     expect(subject.terminal.paste).not.toHaveBeenCalled();
-    subject.container.dispatchEvent(pasteEvent("ls"));
+    subject.detach();
+  });
+
+  it("pastes the text of a paste that holds both text and an image", () => {
+    const subject = harness();
+
+    subject.container.dispatchEvent(pasteEvent("ls", [new File(["png"], "cell.png", { type: "image/png" })]));
+
     expect(subject.terminal.paste).toHaveBeenCalledExactlyOnceWith("ls");
+    expect(subject.pasteImages).not.toHaveBeenCalled();
+    subject.detach();
+  });
+
+  it("says there was nothing to paste when the paste holds a file that is not an image", () => {
+    const subject = harness();
+
+    subject.container.dispatchEvent(pasteEvent("", [new File(["%PDF"], "manual.pdf", { type: "application/pdf" })]));
+
     expect(subject.nothingToPaste).toHaveBeenCalledOnce();
+    expect(subject.pasteImages).not.toHaveBeenCalled();
+    subject.detach();
+  });
+
+  it("hands over the image on the clipboard when a right click finds no text", async () => {
+    const subject = harness();
+    const screenshot = new Blob(["png"], { type: "image/png" });
+    subject.clipboard.readText.mockResolvedValueOnce("");
+    subject.clipboard.readImages.mockResolvedValueOnce([screenshot]);
+
+    subject.container.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => expect(subject.pasteImages).toHaveBeenCalledExactlyOnceWith([screenshot]));
+    expect(subject.nothingToPaste).not.toHaveBeenCalled();
     subject.detach();
   });
 
@@ -115,7 +151,7 @@ describe("terminal clipboard interactions", () => {
     await bindShortcutsForTest({ ...defaultBindings, paste: ["Alt+V"] });
 
     subject.key(new KeyboardEvent("keydown", { key: "v", altKey: true, cancelable: true }));
-    await vi.waitFor(() => expect(subject.nothingToPaste).toHaveBeenCalledExactlyOnceWith(false));
+    await vi.waitFor(() => expect(subject.nothingToPaste).toHaveBeenCalledOnce());
 
     expect(subject.terminal.paste).not.toHaveBeenCalled();
     subject.detach();

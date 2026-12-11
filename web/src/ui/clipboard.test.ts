@@ -8,6 +8,31 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe("reading images from the clipboard", () => {
+  it("returns the image of each item that holds one, and skips the items that hold only text", async () => {
+    const screenshot = new Blob(["png"], { type: "image/png" });
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: {
+        read: async () => [
+          { types: ["text/html", "image/png"], getType: async (type: string) => type === "image/png" ? screenshot : new Blob() },
+          { types: ["text/plain"], getType: async () => new Blob(["note"]) },
+        ],
+      },
+    });
+
+    await expect(clipboard.readImages()).resolves.toEqual([screenshot]);
+  });
+
+  it("returns nothing where the browser refuses the read or cannot read at all", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { read: async () => { throw new DOMException("denied", "NotAllowedError"); } } });
+    await expect(clipboard.readImages()).resolves.toEqual([]);
+
+    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+    await expect(clipboard.readImages()).resolves.toEqual([]);
+  });
+});
+
 describe("copying without the Clipboard API", () => {
   it("gives focus and the text selection back to where they were", async () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });

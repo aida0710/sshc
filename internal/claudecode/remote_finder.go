@@ -88,32 +88,65 @@ func NewRemoteFinder(host RemoteHost) *RemoteFinder {
 	return &RemoteFinder{host: host}
 }
 
-// Find は、対話のシェルが前面で動かしている Claude Code の、会話の記録と、チャットから送る画像を置くフォルダを
-// 返す。見つからなければ ErrNoTranscript を返す。
+// Find は、対話のシェルが前面で動かしている Claude Code の、会話の記録を返す。見つからなければ ErrNoTranscript を
+// 返す。
 func (f *RemoteFinder) Find(ctx context.Context) (Foreground, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	if f.unavailable != nil {
-		return Foreground{}, errors.Join(ErrNoTranscript, f.unavailable)
-	}
-	files, err := f.host.Files(ctx)
+	files, err := f.currentForeground(ctx)
 	if err != nil {
-		return Foreground{}, f.giveUp(ctx, err)
-	}
-	if f.identified == nil || !f.stillInFront(files) {
-		if err := f.identify(ctx); err != nil {
-			return Foreground{}, err
-		}
+		return Foreground{}, err
 	}
 	found, err := f.claudeCode(files)
 	if err != nil {
 		return Foreground{}, err
 	}
 	return Foreground{
-		Transcript:     Transcript{files: tailFiles{Files: files, tail: &f.tail}, path: found.transcript},
-		AttachedImages: remoteAttachedImageFolder(files, found.process.cacheDirectory),
-		Resumption:     found.resumption,
+		Transcript: Transcript{files: tailFiles{Files: files, tail: &f.tail}, path: found.transcript},
+		Resumption: found.resumption,
 	}, nil
+}
+
+// FindAttachedImages は、対話のシェルが前面で Claude Code を動かしていれば、渡す画像を置く接続先のフォルダを返す。
+// 見つからなければ ErrNoClaudeCode を返す。
+//
+// 起動してまだ1度も発言していない Claude Code は会話の記録を持たないので、動いているあいだの記録
+// （sessions/<プロセスの番号>.json）で見分ける。Claude Code は貼り付けた絶対パスで画像を読むので、前面に2つ
+// あっても、先に見つけたほうのユーザーのキャッシュのフォルダでよい。
+func (f *RemoteFinder) FindAttachedImages(ctx context.Context) (AttachedImageFolder, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	files, err := f.currentForeground(ctx)
+	if err != nil {
+		return AttachedImageFolder{}, errors.Join(ErrNoClaudeCode, err)
+	}
+	for _, process := range f.identified.processes {
+		if process.configDirectory == "" {
+			continue
+		}
+		if _, err := readSessionRecord(files, process.configDirectory, process.process); err == nil {
+			return remoteAttachedImageFolder(files, process.cacheDirectory), nil
+		}
+	}
+	return AttachedImageFolder{}, ErrNoClaudeCode
+}
+
+// currentForeground は、接続先のファイルを読み書きする口を返す。特定した前面のプロセスグループ（identified）が
+// 古ければ、返す前に特定し直す。
+func (f *RemoteFinder) currentForeground(ctx context.Context) (WritableFiles, error) {
+	if f.unavailable != nil {
+		return nil, errors.Join(ErrNoTranscript, f.unavailable)
+	}
+	files, err := f.host.Files(ctx)
+	if err != nil {
+		return nil, f.giveUp(ctx, err)
+	}
+	if f.identified == nil || !f.stillInFront(files) {
+		if err := f.identify(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
 }
 
 // InteractiveShell は、接続の対話のシェルのプロセスの番号を返す。まだ特定していなければ、Find と同じく exec の
@@ -240,7 +273,7 @@ func readProcessStat(files Files, id int) (procstat.Stat, error) {
 	return stat, nil
 }
 
-// remoteAttachedImageFolder は、接続先の Claude Code のユーザーの、チャットから送る画像を置くフォルダである。
+// remoteAttachedImageFolder は、接続先の Claude Code のユーザーの、Claude Code に渡す画像を置くフォルダである。
 // このマシンと同じく、キャッシュのフォルダの中に置く。
 func remoteAttachedImageFolder(files WritableFiles, cacheDirectory string) AttachedImageFolder {
 	if cacheDirectory == "" {

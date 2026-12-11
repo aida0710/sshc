@@ -14,7 +14,11 @@ type ClipboardTerminal = {
   paste(text: string): void;
 };
 
-type ClipboardAccess = Pick<Clipboard, "readText" | "writeText">;
+type ClipboardAccess = Pick<Clipboard, "readText" | "writeText"> & {
+  // readImages は、クリップボードにある画像を返す。readText は、画像だけのクリップボードと空のクリップボードを
+  // 見分けられない。
+  readImages?: () => Promise<Blob[]>;
+};
 
 type TerminalClipboardOptions = {
   container: HTMLElement;
@@ -24,10 +28,12 @@ type TerminalClipboardOptions = {
   coarsePointer?: () => boolean;
   settings: () => TerminalClipboardSettings;
   refuse: () => void;
-  // nothingToPaste は、貼り付けに文字が無かったときに呼ぶ。image は、クリップボードにあったのが
-  // 画像だけだったか（ターミナルへ送れるのは文字だけである）。黙っていると、貼り付けが
-  // 効かなかったのか、何も起きなかったのかが分からない。
-  nothingToPaste?: (image: boolean) => void;
+  // nothingToPaste は、貼り付けに文字も画像も無かったときに呼ぶ。黙っていると、貼り付けが効かなかったのか、
+  // 何も起きなかったのかが分からない。
+  nothingToPaste?: () => void;
+  // pasteImages は、貼り付けに文字が無く、画像があったときに、その画像を受け取る。ターミナルへ送れるのは文字だけ
+  // なので、画像をどう渡すかは受け取った側が決める。
+  pasteImages?: (images: readonly Blob[]) => void;
   // takePaste hands a paste, in every form the clipboard gave it, to a program
   // that asked for paste events (OSC 5522, kittyClipboard.ts), and says
   // whether it did; then nothing is typed. The forms are gathered only then.
@@ -52,6 +58,16 @@ function pastedItems(data: DataTransfer): PastedItem[] {
   });
 }
 
+// pastedImages は、貼り付けに入っていた画像である。paste イベントの中身は、イベントのあとでは読めないので、
+// イベントの中で取り出す。
+export function pastedImages(data: DataTransfer): Blob[] {
+  return [...data.items].flatMap((item) => {
+    if (item.kind !== "file" || !item.type.startsWith("image/")) return [];
+    const file = item.getAsFile();
+    return file === null ? [] : [file];
+  });
+}
+
 export function prepareTerminalPaste(text: string, bracketed: boolean): string {
   const normalized = text.replace(/\r?\n/g, "\r");
   if (!bracketed) return normalized;
@@ -73,6 +89,7 @@ export function attachTerminalClipboard({
   settings,
   refuse,
   nothingToPaste,
+  pasteImages,
   takePaste = () => false,
   copied,
   enhancedKey,
@@ -89,15 +106,21 @@ export function attachTerminalClipboard({
     }, refuse);
   };
 
+  // pasteWithoutText は、文字の無い貼り付けを、画像があれば画像として渡し、無ければ何も無かったと知らせる。
+  const pasteWithoutText = (images: Blob[]) => {
+    if (images.length > 0 && pasteImages !== undefined) pasteImages(images);
+    else nothingToPaste?.();
+  };
+
   const readAndPaste = () => {
     void clipboard
       .readText()
-      .then((text) => {
+      .then(async (text) => {
+        const images = text === "" ? await (clipboard.readImages?.() ?? []) : [];
         // Clipboard reads can outlive the terminal effect which started them.
         // Never deliver an old session's paste into a replacement session.
         if (!active) return;
-        // readText cannot tell an image from an empty clipboard; the paste event below can.
-        if (text === "") nothingToPaste?.(false);
+        if (text === "") pasteWithoutText(images);
         else if (!takePaste(() => [{ mime: "text/plain", data: text }])) pasteText(text);
       })
       .catch(() => {
@@ -150,7 +173,7 @@ export function attachTerminalClipboard({
       pasteText(text);
       return;
     }
-    nothingToPaste?.([...data.items].some((item) => item.kind === "file" && item.type.startsWith("image/")));
+    pasteWithoutText(pastedImages(data));
   };
   // A keyboard's clipboard suggestion can arrive as an input event instead of
   // a paste event, and xterm.js would send its text as typed. Text that would

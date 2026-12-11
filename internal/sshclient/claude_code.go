@@ -24,6 +24,12 @@ func (s *Session) ForegroundClaudeCode(ctx context.Context) (claudecode.Foregrou
 	return s.claudeCode.Find(ctx)
 }
 
+// ClaudeCodeAttachedImages は、対話のシェルが前面で動かしている Claude Code に渡す画像を置く、接続先のフォルダを返す。
+// terminal.ClaudeCodeImageFolderFinder を満たす。
+func (s *Session) ClaudeCodeAttachedImages(ctx context.Context) (claudecode.AttachedImageFolder, error) {
+	return s.claudeCode.FindAttachedImages(ctx)
+}
+
 // claudeCodeHost は、セッションの接続を、claudecode.RemoteFinder に貸す。
 type claudeCodeHost struct {
 	session *Session

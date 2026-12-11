@@ -5,6 +5,7 @@ import { isImeComposing } from "../ui/imeComposition";
 import { AlwaysMaskedPasswordInput } from "../ui/PasswordField";
 import { matchesMediaQuery, mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { isSoftKeyboardOpen, literalTextEntry } from "../ui/softKeyboard";
+import { pastedImages } from "./clipboard";
 import { pressesEnterOnly } from "./composerSend";
 import { touchFirstQuery } from "./touchMode";
 import { playHaptic } from "../android/haptics";
@@ -42,6 +43,7 @@ export function TerminalComposer({
   placeholder,
   fieldRef,
   onChange,
+  onPasteImages,
   onSecretChange,
   onSubmit,
 }: {
@@ -56,6 +58,8 @@ export function TerminalComposer({
   // fieldRef is given the field that takes the typing while it is shown, and null otherwise.
   fieldRef?: RefObject<ComposerField | null>;
   onChange: (value: string) => void;
+  // onPasteImages は、欄に貼り付けたものに文字が無く、画像があったときに、その画像を受け取る。
+  onPasteImages: (images: readonly Blob[]) => void;
   onSecretChange: (secret: string) => void;
   onSubmit: () => void;
 }) {
@@ -128,6 +132,12 @@ export function TerminalComposer({
         placeholder={placeholder ?? t("terminal.composerPlaceholder")}
         enterKeyHint={enterSends ? "send" : "enter"}
         onChange={(event) => onChange(event.target.value)}
+        onPaste={(event) => {
+          const images = pastedImages(event.clipboardData);
+          if (images.length === 0 || event.clipboardData.getData("text/plain") !== "") return;
+          event.preventDefault();
+          onPasteImages(images);
+        }}
         onKeyDown={keyDown}
         className={`${fieldLook} resize-none`}
       />

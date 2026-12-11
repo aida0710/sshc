@@ -71,17 +71,25 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 	}
 
 	writeTestFile(t, filepath.Join(configDirectory, "sessions", strconv.Itoa(processID)+".json"), `{"pid":`+strconv.Itoa(processID)+`,"sessionId":"`+sessionID+`"}`)
+	// 起動してまだ1度も発言していない Claude Code には、会話の記録が無い。会話は読めないが、画像は渡せる。
+	// シェルが前面のグループを替えてから sleep の exec を終えるまでは、sleep の環境変数が空に見え、エンジンは
+	// 記録のフォルダを決められない。起動し終えるのを待つ。
+	beforeSpeaking, attachedBeforeSpeaking := 0, api.TerminalConversationAttachedImage{}
+	testwait.ReachedWithin(foregroundProgramLimit, func() bool {
+		beforeSpeaking, attachedBeforeSpeaking = attach(pngHeader)
+		return beforeSpeaking == http.StatusCreated
+	})
+	if beforeSpeaking != http.StatusCreated || filepath.Dir(attachedBeforeSpeaking.Path) != attachedDirectory {
+		t.Fatalf("an image for Claude Code that has not said anything = %d at %q, want a file in %q", beforeSpeaking, attachedBeforeSpeaking.Path, attachedDirectory)
+	}
+	if status, _ := ask(""); status != http.StatusConflict {
+		t.Fatalf("conversation of Claude Code that has not said anything = %d, want 409", status)
+	}
 	writeTestFile(t, filepath.Join(configDirectory, "projects", "-work-pelican", sessionID+".jsonl"),
 		`{"type":"user","uuid":"u1","message":{"content":"並び順を直して"}}`+"\n"+
 			`{"type":"queue-operation","operation":"enqueue","content":"テストも足して"}`+"\n"+
 			`{"type":"assistant","uuid":"a1","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"make test"}}]}}`+"\n")
-	// シェルが前面のグループを替えてから sleep の exec を終えるまでは、sleep の環境変数が空に見え、エンジンは
-	// 記録のフォルダを決められない。起動し終えるのを待つ。
-	status, conversation := 0, api.TerminalConversation{}
-	testwait.ReachedWithin(foregroundProgramLimit, func() bool {
-		status, conversation = ask("")
-		return status == http.StatusOK
-	})
+	status, conversation := ask("")
 	if status != http.StatusOK || len(conversation.Entries) != 2 {
 		t.Fatalf("conversation = %d: %+v", status, conversation)
 	}
@@ -103,7 +111,7 @@ func TestTerminalConversationIsTheTranscriptOfTheProgramInTheForeground(t *testi
 		t.Fatalf("a cursor that is not a position = %d, want 400", status)
 	}
 
-	// チャットから送る画像は、このマシンのファイルになり、その場所が返る。画像でない中身は書かない。
+	// Claude Code に渡す画像は、このマシンのファイルになり、その場所が返る。画像でない中身は書かない。
 	status, attached := attach(pngHeader)
 	if status != http.StatusCreated || filepath.Dir(attached.Path) != attachedDirectory {
 		t.Fatalf("attached image = %d at %q, want a file in %q", status, attached.Path, attachedDirectory)
@@ -203,7 +211,7 @@ func openConversationShell(t *testing.T) conversationShell {
 		t.Fatalf("Open() = %v", err)
 	}
 	engine := echo.New()
-	// チャットから送る画像は、ユーザーのキャッシュのフォルダに置く。テストのあいだは一時的なフォルダにする（Linux は
+	// Claude Code に渡す画像は、ユーザーのキャッシュのフォルダに置く。テストのあいだは一時的なフォルダにする（Linux は
 	// XDG_CACHE_HOME、macOS は ~/Library/Caches を見る）。
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)

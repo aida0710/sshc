@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
-import { drawnRowCount, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
+import { drawnRowCount, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
 // 会話は、エンジンが Claude Code の記録から読むものである。ここでは答えを作りものにし、シェルに Claude Code と
 // 同じ報告をさせて、Claude Code を動かさずに画面を確かめる。
@@ -778,7 +778,7 @@ test("an image attached in the chat is handed to Claude Code before the text is 
   await page.keyboard.press("Enter");
   await showView(page, "Chat");
 
-  const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const picture = Buffer.from(onePixelPNG, "base64");
   await page.locator("input[type=file]").last().setInputFiles({ name: "pelican.png", mimeType: "image/png", buffer: picture });
   const attached = page.getByRole("list", { name: "Attached images" });
   await expect(attached.getByRole("listitem")).toHaveCount(1);
@@ -793,6 +793,66 @@ test("an image attached in the chat is handed to Claude Code before the text is 
   const terminal = page.getByRole("region", { name: /^Terminal for / });
   await expect(terminal).toContainText("/tmp/sshc-attached/pelican.png");
   await expect(terminal).toContainText("what is in this picture");
+});
+
+// onePixelPNG は、貼り付けや添付に使う、1ピクセルの PNG である。
+const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+// copyImage は、クリップボードを、文字の無い、画像（onePixelPNG）だけにする。
+async function copyImage(page: Page) {
+  await page.evaluate(async (encoded) => {
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
+  }, onePixelPNG);
+}
+
+// 貼り付けは、ブラウザの paste イベントで届くもの（Ctrl+V）と、クリップボードを読みに行くもの（右クリック）がある。
+for (const pasting of ["Control+v", "right click"] as const) {
+  test(`an image pasted into the terminal with ${pasting} is handed to Claude Code as a file`, async ({ page, context, installation }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await answerConversation(page, []);
+    let received: Buffer = Buffer.alloc(0);
+    await page.route("**/api/v1/terminal/sessions/*/conversation/images", async (route) => {
+      received = route.request().postDataBuffer() ?? received;
+      await route.fulfill({ status: 201, json: { path: "/tmp/sshc-attached/dunlin.png" } });
+    });
+    await openApplication(page, installation);
+    // Claude Code は、貼り付けた場所の画像を読むと、入力欄に [Image #n] の印を出す。それを真似る。
+    await runClaudeCodeStandIn(page, "state=idle");
+    await terminalKeyboard(page).focus();
+    await page.keyboard.press("Control+c");
+    await page.keyboard.type("stty -icanon; perl -e '$|=1; print qq([Image #1]) while sysread(STDIN, $b, 4096)'");
+    await page.keyboard.press("Enter");
+    const terminal = page.getByRole("region", { name: /^Terminal for / });
+    await expect(terminal).toContainText("sysread");
+    await copyImage(page);
+
+    if (pasting === "right click") await terminalScreen(page).click({ button: "right", position: { x: 20, y: 20 } });
+    else await page.keyboard.press(pasting);
+
+    await expect(terminal).toContainText("/tmp/sshc-attached/dunlin.png");
+    // ブラウザはクリップボードの画像を PNG に書き直すので、中身は比べず、PNG であることを確かめる。
+    expect(received.subarray(0, 8).toString("latin1")).toBe("\x89PNG\r\n\x1a\n");
+    // Claude Code が読んだ印が出たら、送信中の知らせは消える。
+    await expect(terminal).toContainText("[Image #1]");
+    await expect(page.getByText("Sending the image to Claude Code…")).toHaveCount(0);
+  });
+}
+
+test("an image pasted into a terminal that is not running Claude Code is not sent, and the reason is said", async ({ page, context, installation }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  const terminal = page.getByRole("region", { name: /^Terminal for / });
+  await expect(terminal).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  await copyImage(page);
+
+  await page.keyboard.press("Control+v");
+
+  await expect(page.getByText("The image cannot be pasted: Claude Code was not found in this terminal.")).toBeVisible();
+  // 前面に Claude Code がいないのは、貼り付けただけで起きることなので、共通の失敗の知らせは出さない。
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("on a phone several questions and an attached image fit the width, and the menu has no prompt jumps", async ({ page, installation }) => {
@@ -845,7 +905,7 @@ test("on a phone the remove button of an attached image is a small disc on the i
   await runClaudeCodeStandIn(page, "state=idle");
   await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
-  const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const picture = Buffer.from(onePixelPNG, "base64");
   await page.locator("input[type=file]").last().setInputFiles({ name: "pelican.png", mimeType: "image/png", buffer: picture });
   const attached = page.getByRole("list", { name: "Attached images" });
   const remove = attached.getByRole("button", { name: "Remove the image" });

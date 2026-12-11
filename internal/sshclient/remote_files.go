@@ -17,7 +17,7 @@ type remoteFiles struct {
 }
 
 const (
-	// remoteDirectoryMode と remoteFileMode は、チャットから送る画像を置くフォルダとファイルの権限である。
+	// remoteDirectoryMode と remoteFileMode は、Claude Code に渡す画像を置くフォルダとファイルの権限である。
 	// このマシンに置くときと同じく、ユーザーだけが使える。
 	remoteDirectoryMode fs.FileMode = 0o700
 	remoteFileMode      fs.FileMode = 0o600

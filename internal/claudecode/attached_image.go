@@ -12,10 +12,13 @@ import (
 	"time"
 )
 
+// ErrNoClaudeCode は、ターミナルの前面に、動いている Claude Code が見つからないことを表す。
+var ErrNoClaudeCode = errors.New("claudecode: no Claude Code in front of the terminal")
+
 // ErrNotAnImage は、受け取った中身が、Claude Code に渡せる画像でないことを表す。
 var ErrNotAnImage = errors.New("claudecode: the contents are not an image Claude Code takes")
 
-// attachedImageLifetime は、チャットから送る画像のファイルを残す長さである。Claude Code は、場所を貼り付けた
+// attachedImageLifetime は、Claude Code に渡す画像のファイルを残す長さである。Claude Code は、場所を貼り付けた
 // ときに中身を読むので、そのあとは要らない。貼り付けが済んだかは外から分からないので、送るのに掛かる時間より
 // ずっと長く残す。
 const attachedImageLifetime = time.Hour
@@ -24,11 +27,11 @@ const attachedImageLifetime = time.Hour
 // 拡張子で画像かどうかを見分ける。
 var attachedImageExtensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 
-// attachedImageFolderName は、ユーザーのキャッシュのフォルダの中の、チャットから送る画像を置くフォルダである。
+// attachedImageFolderName は、ユーザーのキャッシュのフォルダの中の、Claude Code に渡す画像を置くフォルダである。
 // パスは / で区切る。
 const attachedImageFolderName = "sshc/attached-images"
 
-// AttachedImageFolder は、チャットから送る画像を置く、Claude Code と同じマシンのフォルダである。
+// AttachedImageFolder は、Claude Code に渡す画像を置く、Claude Code と同じマシンのフォルダである。
 type AttachedImageFolder struct {
 	files     WritableFiles
 	directory string
@@ -36,7 +39,7 @@ type AttachedImageFolder struct {
 	err error
 }
 
-// Save は、チャットから送る画像の中身をフォルダのファイルに書き、その場所を返す。場所を Claude Code の入力欄に
+// Save は、Claude Code に渡す画像の中身をフォルダのファイルに書き、その場所を返す。場所を Claude Code の入力欄に
 // 貼り付けると、Claude Code が画像として読む。
 func (folder AttachedImageFolder) Save(contents []byte) (string, error) {
 	if folder.err != nil {
@@ -45,7 +48,7 @@ func (folder AttachedImageFolder) Save(contents []byte) (string, error) {
 	return SaveAttachedImage(folder.files, folder.directory, contents)
 }
 
-// SaveAttachedImage は、チャットから送る画像の中身を、files の directory のファイルに書き、その場所を返す。名前は
+// SaveAttachedImage は、Claude Code に渡す画像の中身を、files の directory のファイルに書き、その場所を返す。名前は
 // ここで決め、種類は中身から見分ける。古いファイルはここで消す。
 func SaveAttachedImage(files WritableFiles, directory string, contents []byte) (string, error) {
 	extension, ok := attachedImageExtensions[http.DetectContentType(contents)]
@@ -126,7 +129,7 @@ func removeAttachedImagesBefore(files WritableFiles, directory string, before ti
 	}
 }
 
-// localAttachedImageFolder は、sshc エンジンのマシンの、チャットから送る画像を置くフォルダである。同期するフォルダ
+// localAttachedImageFolder は、sshc エンジンのマシンの、Claude Code に渡す画像を置くフォルダである。同期するフォルダ
 // （~/.ssh/sshc）ではなく、ユーザーのキャッシュのフォルダに置く。パスは、ほかと同じく / で区切る（Windows の
 // ファイルの関数も / を受け付ける）。
 func localAttachedImageFolder() AttachedImageFolder {
