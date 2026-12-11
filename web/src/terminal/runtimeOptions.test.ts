@@ -1,30 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { applyTerminalRuntimeOptions } from "./runtimeOptions";
+import { applyTerminalRuntimeOptions, type TerminalRuntimeSettings } from "./runtimeOptions";
+import { lookOptions, standardTerminalLook } from "./terminalLook";
+import { operationOptions, standardTerminalOperation } from "./terminalOperation";
 
-describe("live terminal options", () => {
-  it("applies settings to an existing terminal and requests a refit for font changes", () => {
-    const options = { cursorBlink: false, fontSize: 13, scrollback: 5_000 };
+const standard: TerminalRuntimeSettings = {
+  ...lookOptions(standardTerminalLook, true),
+  ...operationOptions(standardTerminalOperation),
+  fontSize: 13,
+  scrollback: 5_000,
+};
 
-    const result = applyTerminalRuntimeOptions(options, {
-      cursorBlink: true,
-      fontSize: 16,
-      scrollback: 20_000,
-    });
+describe("開いているターミナルへの設定の反映", () => {
+  it("フォントサイズが変わると、設定を当てて、行と列の合わせ直しを求める", () => {
+    const options = { ...standard };
 
-    expect(options).toEqual({ cursorBlink: true, fontSize: 16, scrollback: 20_000 });
+    const result = applyTerminalRuntimeOptions(options, { ...standard, cursorBlink: false, fontSize: 16, scrollback: 20_000 });
+
+    expect(options).toMatchObject({ cursorBlink: false, fontSize: 16, scrollback: 20_000 });
     expect(result.refit).toBe(true);
   });
 
-  it("does not request a geometry change when only lifecycle or scrollback changes", () => {
-    const options = { cursorBlink: true, fontSize: 15, scrollback: 5_000 };
+  it("フォントの太さが変わると、合わせ直しを求める", () => {
+    const options = { ...standard };
 
-    const result = applyTerminalRuntimeOptions(options, {
-      cursorBlink: false,
-      fontSize: 15,
-      scrollback: 1_000,
-    });
+    expect(applyTerminalRuntimeOptions(options, { ...standard, fontWeight: 300 }).refit).toBe(true);
+    expect(options.fontWeight).toBe(300);
+  });
 
-    expect(options).toEqual({ cursorBlink: false, fontSize: 15, scrollback: 1_000 });
+  it("カーソルやスクロールバックだけが変わっても、合わせ直しを求めない", () => {
+    const options = { ...standard };
+
+    const result = applyTerminalRuntimeOptions(options, { ...standard, cursorStyle: "bar", cursorBlink: false, scrollback: 1_000, scrollSensitivity: 3 });
+
+    expect(options).toMatchObject({ cursorStyle: "bar", cursorBlink: false, scrollback: 1_000, scrollSensitivity: 3 });
     expect(result.refit).toBe(false);
   });
 });

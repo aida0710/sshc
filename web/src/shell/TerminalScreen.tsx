@@ -6,6 +6,8 @@ import { useTranslate } from "../i18n/context";
 import { programBackgroundFillOf } from "../terminal/programBackground";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
+import { terminalLookOf } from "../terminal/terminalLook";
+import { terminalOperationOf } from "../terminal/terminalOperation";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
 import { defaultRetainedTerminals } from "../splitView/retainedSessions";
 import type { SplitViewController } from "../splitView/useSplitView";
@@ -205,6 +207,8 @@ export function TerminalScreen({
             ? {}
             : { tint: appearance.tint })}
           backgroundColor={appearance.backgroundColor}
+          look={terminalLookOf(session.alias === undefined ? undefined : shown.hostAppearance.get(session.alias), settings.appearance)}
+          operation={terminalOperationOf(settings)}
           copyOnSelect={settings.copyOnSelect ?? true}
           rightClickPaste={settings.rightClickPaste ?? true}
           webgl={settings.webgl ?? true}

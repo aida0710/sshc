@@ -153,11 +153,20 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		PreferGeneratedTitle:   &off,
 		RestartPrograms:        &off,
 		LocalShellProfile:      "fish",
-		Appearance:             &TerminalAppearance{Palette: "dracula"},
-		ConversationFontSize:   18,
-		ConversationWidth:      "wide",
-		ConversationFont:       "terminal",
-		ConversationSpacing:    "relaxed",
+		Appearance: &TerminalAppearance{
+			Palette: "dracula", CursorStyle: "bar", CursorBlink: &off, CursorInactiveStyle: "none", CursorWidth: 2,
+			CursorColor: "#ffcc00", SelectionBackground: "#264f78", SelectionForeground: "#ffffff",
+			FontWeight: 300, FontWeightBold: 600, BoldInBrightColors: &off, MinimumContrastRatio: 4.5,
+		},
+		WordSeparators:       " ()[]",
+		ScrollSensitivity:    2.5,
+		ScrollOnInput:        &off,
+		MacOptionIsMeta:      true,
+		AltClickMovesCursor:  &off,
+		ConversationFontSize: 18,
+		ConversationWidth:    "wide",
+		ConversationFont:     "terminal",
+		ConversationSpacing:  "relaxed",
 	}
 	if err := setStandardTerminal(t, service, want); err != nil {
 		t.Fatal(err)
@@ -227,6 +236,18 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"chat colour in capitals":    {ConversationBackgroundColor: "#1F2A44"},
 		"chat image name too long":   {ConversationBackgroundImage: strings.Repeat("i", 129)},
 		"palette":                    {Appearance: &TerminalAppearance{Palette: strings.Repeat("p", 65)}},
+		"unknown cursor style":       {Appearance: &TerminalAppearance{CursorStyle: "beam"}},
+		"unknown inactive cursor":    {Appearance: &TerminalAppearance{CursorInactiveStyle: "hollow"}},
+		"cursor wider than a cell":   {Appearance: &TerminalAppearance{CursorWidth: 9}},
+		"cursor colour by name":      {Appearance: &TerminalAppearance{CursorColor: "red"}},
+		"selection colour by name":   {Appearance: &TerminalAppearance{SelectionForeground: "white"}},
+		"font weight between steps":  {Appearance: &TerminalAppearance{FontWeight: 450}},
+		"bold weight too heavy":      {Appearance: &TerminalAppearance{FontWeightBold: 1000}},
+		"contrast below one":         {Appearance: &TerminalAppearance{MinimumContrastRatio: 0.5}},
+		"contrast above 21":          {Appearance: &TerminalAppearance{MinimumContrastRatio: 22}},
+		"too many word separators":   {WordSeparators: strings.Repeat("-", 65)},
+		"wheel too slow":             {ScrollSensitivity: 0.05},
+		"wheel too fast":             {ScrollSensitivity: 11},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := setStandardTerminal(t, service, settings); !errors.Is(err, ErrMetadataTerminal) {

@@ -62,12 +62,18 @@ var (
 // 12 は、セッションの一覧の答えのセッションの名前（presentation）に homeDirectory を足した番号である。画面は、コマンド
 // のカードの作業フォルダをこのホームで ~ から出す。11 までの相手は、この項目のある答えを断る。
 //
+// 13 は、設定のプリセットのターミナルと接続先の見た目（appearance）に、カーソル（cursorStyle、cursorBlink、
+// cursorInactiveStyle、cursorWidth、cursorColor）、選択範囲の色（selectionBackground、selectionForeground）、文字
+// の太さ（fontWeight、fontWeightBold）、boldInBrightColors、minimumContrastRatio を、プリセットのターミナルに
+// wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor を足した番号である。
+// 12 までの相手は、この項目のある設定を断る。
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 12
+const Compatibility = 13
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

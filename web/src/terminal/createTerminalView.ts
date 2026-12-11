@@ -7,6 +7,8 @@ import { fitEmptyAlternateScreen } from "./alternateScreenLength";
 import { bufferRangeText } from "./bufferLinks";
 import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
+import type { lookOptions } from "./terminalLook";
+import type { operationOptions } from "./terminalOperation";
 import { linkTextNamesTarget, modifierOpensLink, osc8Link } from "./links";
 import type { ScreenPoint } from "./tappedLink";
 import type { TerminalLinkSelection } from "./TerminalLinkPopover";
@@ -20,7 +22,10 @@ const scrollbarWidthPx = 14;
 export type TerminalViewOptions = {
   // backgroundImage lets the picture behind the terminal show through its cells.
   backgroundImage: boolean;
-  cursorBlink: boolean;
+  // look と operation は、設定が決めたカーソルと文字の描き方と、マウスとキーボードの振る舞い（terminalLook.ts、
+  // terminalOperation.ts）。
+  look: ReturnType<typeof lookOptions>;
+  operation: ReturnType<typeof operationOptions>;
   fontFamily: string;
   fontSize: number;
   theme: ITheme;
@@ -56,7 +61,8 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
     cols: 80,
     rows: 24,
     convertEol: false,
-    cursorBlink: options.cursorBlink,
+    ...options.look,
+    ...options.operation,
     fontFamily: options.fontFamily,
     fontSize: options.fontSize,
     theme: options.theme,

@@ -73,6 +73,12 @@ export function drawnRowsIn(container: Locator): Locator {
 export function drawnSpan(page: Page, text: string): Locator {
   return page.locator(`${DRAWN_ROWS} span`, { hasText: text });
 }
+// drawnCursor は、DOM のレンダラーが描いたカーソルのセル。shape を渡すと、その形のカーソルだけを指す。
+export function drawnCursor(page: Page, shape?: "block" | "bar" | "underline"): Locator {
+  return page.locator(`${DRAWN_ROWS} .xterm-cursor${shape === undefined ? "" : `.xterm-cursor-${shape}`}`);
+}
+// CURSOR_BLINKING は、点滅しているカーソルのセルに付くクラス。
+export const CURSOR_BLINKING = /xterm-cursor-blink/;
 export function terminalScreen(page: Page): Locator {
   return page.locator(SCREEN);
 }

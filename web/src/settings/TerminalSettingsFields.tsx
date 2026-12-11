@@ -291,7 +291,8 @@ export function TerminalStartFields({ profiles, ...props }: TerminalGroupProps &
   );
 }
 
-type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks";
+type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks"
+  | "scrollOnInput" | "altClickMovesCursor" | "macOptionIsMeta";
 
 // In reading order: two to a row on a computer.
 // setting は索引（settingsItems.ts）の項目の id。チェックボックスは押せば既定に戻るので、戻すボタンは出さない。
@@ -306,6 +307,9 @@ const switches: { key: Switch; setting: string; label: MessageKey; hint: Message
   { key: "commandMarks", setting: "command-marks", label: "terminal.commandMarksLabel", hint: "terminal.commandMarksHint" },
   { key: "stickyCommand", setting: "sticky-command", label: "terminal.stickyCommandLabel", hint: "terminal.stickyCommandHint" },
   { key: "commandScrollbarMarks", setting: "command-scrollbar-marks", label: "terminal.commandScrollbarMarksLabel", hint: "terminal.commandScrollbarMarksHint" },
+  { key: "scrollOnInput", setting: "scroll-on-input", label: "terminal.scrollOnInputLabel", hint: "terminal.scrollOnInputHint" },
+  { key: "altClickMovesCursor", setting: "alt-click-moves-cursor", label: "terminal.altClickMovesCursorLabel", hint: "terminal.altClickMovesCursorHint" },
+  { key: "macOptionIsMeta", setting: "mac-option-is-meta", label: "terminal.macOptionIsMetaLabel", hint: "terminal.macOptionIsMetaHint" },
 ];
 
 // The clipboard, keyboard and drawing switches, in two columns with a line between rows. The first row of

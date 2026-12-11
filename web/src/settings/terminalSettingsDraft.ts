@@ -6,6 +6,8 @@ import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../termina
 import { fontSizeRange } from "../terminal/fontSize";
 import { programBackgroundFillOf, storedProgramBackground, type ProgramBackgroundFill } from "../terminal/programBackground";
 import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
+import { storedLook, terminalLookOf, type TerminalLook } from "../terminal/terminalLook";
+import { storedOperation, terminalOperationOf, type TerminalOperation } from "../terminal/terminalOperation";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
 const bytesPerKiB = 1024;
@@ -69,7 +71,8 @@ export type TerminalDraft = {
   undoCloseSeconds: number | undefined;
   // restartPrograms は、開き直すときに、前のシェルの Claude Code を同じ会話で起動し直すかを選ばせるか。
   restartPrograms: boolean;
-};
+  // カーソルと文字の描き方（terminalLook.ts）と、マウスとキーボードの振る舞い（terminalOperation.ts）も、同じ下書きに持つ。
+} & TerminalLook & TerminalOperation;
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
   const text = (value: number | undefined) => value === undefined ? "" : String(value);
@@ -115,6 +118,8 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     preferGeneratedTitle: settings.preferGeneratedTitle ?? true,
     undoCloseSeconds: settings.undoCloseSeconds,
     restartPrograms: settings.restartPrograms ?? true,
+    ...terminalLookOf(undefined, settings.appearance),
+    ...terminalOperationOf(settings),
   };
 }
 
@@ -170,6 +175,10 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
   const size = numberOr(draft.fontSize);
   const conversationSize = numberOr(draft.conversationFontSize);
   const directory = draft.startDirectory.trim();
+  const appearance = {
+    ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }).appearance,
+    ...storedLook(draft),
+  };
   return {
     ...(directory === "" ? {} : { startDirectory: directory }),
     ...(sessions === undefined ? {} : { maxSessions: sessions }),
@@ -205,7 +214,8 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.undoCloseSeconds === undefined ? {} : { undoCloseSeconds: draft.undoCloseSeconds }),
     ...(draft.restartPrograms ? {} : { restartPrograms: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
-    ...appearanceOf({ palette: draft.palette, font: draft.font, background: draft.background, tint: draft.tint, backgroundColor: draft.backgroundColor }),
+    ...storedOperation(draft),
+    ...(Object.keys(appearance).length === 0 ? {} : { appearance }),
   };
 }
 
