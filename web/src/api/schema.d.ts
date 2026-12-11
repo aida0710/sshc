@@ -4924,6 +4924,19 @@ export interface components {
             background?: string;
             backgroundTint?: number;
             backgroundColor?: string;
+            /** @enum {string} */
+            cursorStyle?: "bar" | "underline";
+            cursorBlink?: boolean;
+            /** @enum {string} */
+            cursorInactiveStyle?: "block" | "bar" | "underline" | "none";
+            cursorWidth?: number;
+            cursorColor?: string;
+            selectionBackground?: string;
+            selectionForeground?: string;
+            fontWeight?: number;
+            fontWeightBold?: number;
+            boldInBrightColors?: boolean;
+            minimumContrastRatio?: number;
         };
         GroupMetadata: {
             name: string;
@@ -5148,6 +5161,11 @@ export interface components {
             preferGeneratedTitle?: boolean;
             undoCloseSeconds?: number;
             restartPrograms?: boolean;
+            wordSeparators?: string;
+            scrollSensitivity?: number;
+            scrollOnInput?: boolean;
+            macOptionIsMeta?: boolean;
+            altClickMovesCursor?: boolean;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];

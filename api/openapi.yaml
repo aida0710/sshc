@@ -7728,6 +7728,26 @@ components:
         backgroundTint: { type: integer, minimum: 0, maximum: 100 }
         # 配色の地の色の代わりに使う色（#rrggbb、小文字）。省略は配色の地の色。画像にかぶせる色もこの色になる。
         backgroundColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        # カーソルの形。無いときはブロック。
+        cursorStyle: { type: string, enum: [bar, underline] }
+        # カーソルを点滅させるか。無いときは点滅させる。OS が動きを減らす設定なら、true でも点滅させない。
+        cursorBlink: { type: boolean }
+        # ターミナルにフォーカスが無いあいだのカーソルの形。none は出さない。無いときは枠だけ。
+        cursorInactiveStyle: { type: string, enum: [block, bar, underline, none] }
+        # カーソルの形がバーのときの太さ（px）。無いときは 1。
+        cursorWidth: { type: integer, minimum: 1, maximum: 8 }
+        # カーソルの色（#rrggbb、小文字）。無いときは配色のカーソルの色。
+        cursorColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        # 選択範囲の地の色と文字の色（#rrggbb、小文字）。無いときは、地は配色の色、文字はそのままの色。
+        selectionBackground: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        selectionForeground: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        # 文字の太さ（100〜900、100 刻み）。無いときは、通常の文字が 400、太字が 700。
+        fontWeight: { type: integer, minimum: 100, maximum: 900, multipleOf: 100 }
+        fontWeightBold: { type: integer, minimum: 100, maximum: 900, multipleOf: 100 }
+        # 太字を、ANSI の明るい色で描くか。無いときは明るい色で描く。
+        boldInBrightColors: { type: boolean }
+        # 文字と地の色の最小のコントラスト比（1〜21）。足りない文字は、色を変えて描く。無いときは変えない。
+        minimumContrastRatio: { type: number, minimum: 1, maximum: 21 }
     GroupMetadata:
       type: object
       additionalProperties: false
@@ -8141,6 +8161,16 @@ components:
         # sshc エンジンの再起動のあとにセッションを開き直すとき、前のシェルで走っていた Claude Code を同じ会話で
         # 起動し直すかを、開き直す確認の中で選べるようにするか。無いときは選べる。
         restartPrograms: { type: boolean }
+        # ダブルクリックで単語を選ぶときに、単語の区切りにする文字。無いときは空白と括弧と引用符。
+        wordSeparators: { type: string, minLength: 1, maxLength: 64 }
+        # マウスのホイールで進む量の倍率。無いときは 1。
+        scrollSensitivity: { type: number, minimum: 0.1, maximum: 10 }
+        # 入力したときに、スクロールバックの一番下へ戻すか。無いときは戻す。
+        scrollOnInput: { type: boolean }
+        # macOS の Option キーを Meta として送るか。無いときは送らない（Option は文字を変える）。
+        macOptionIsMeta: { type: boolean }
+        # Alt を押したままのクリックで、プロンプトのカーソルをその位置へ動かすか。無いときは動かす。
+        altClickMovesCursor: { type: boolean }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }

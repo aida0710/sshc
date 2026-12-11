@@ -4,25 +4,20 @@ import { defaultTint } from "../terminal/appearance";
 import { useBackgroundImage } from "../terminal/backgroundImage";
 import { fontStack } from "../ui/monospaceFonts";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
+import type { CursorStyle } from "../terminal/terminalLook";
+import type { TerminalDraft } from "./terminalSettingsDraft";
 
-// A still terminal that shows what the chosen palette, font, size and
-// background will look like before they are saved.
-export function TerminalPreview({
-  palette,
-  font,
-  background,
-  tint,
-  backgroundColor,
-  fontSize,
-}: {
-  palette: string;
-  font: string;
-  background: string;
-  tint: number | undefined;
-  // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。選んでいなければ空。
-  backgroundColor: string;
-  fontSize: string;
-}) {
+// 見本のカーソルの形。バーの幅は、設定の太さ（px）を style で当てる。
+const previewCursorShapes: Record<CursorStyle, string> = {
+  block: "h-[1em] w-[0.5em]",
+  bar: "h-[1em]",
+  underline: "h-[2px] w-[0.5em]",
+};
+
+// 選んだ配色・フォント・大きさ・太さ・カーソル・選択範囲の色・背景が、保存する前にどう見えるかを示す、動かない
+// ターミナルの見本。
+export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
+  const { palette, font, background, tint, backgroundColor, fontSize } = draft;
   const backgroundURL = useBackgroundImage(background, "shownEngine");
   const chosenSize = Number(fontSize);
   const previewSize = Number.isFinite(chosenSize) && chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
@@ -31,6 +26,7 @@ export function TerminalPreview({
     color: "var(--ui-term-fg)",
     fontFamily: fontStack(font),
     fontSize: previewSize,
+    fontWeight: draft.fontWeight,
     ...(backgroundColor === "" ? {} : { "--ui-term-bg": backgroundColor }),
     ...(hasBackground
       ? {
@@ -63,12 +59,17 @@ export function TerminalPreview({
         <span style={{ color: "var(--ui-term-blue)" }}>main</span>
       </p>
       <p>
-        <span style={{ color: "var(--ui-term-cyan)" }}>$</span> ssh example.com
+        <span style={{ color: "var(--ui-term-cyan)" }}>$</span> ssh{" "}
+        <span style={{ background: draft.selectionBackground === "" ? "var(--ui-term-selection)" : draft.selectionBackground, ...(draft.selectionForeground === "" ? {} : { color: draft.selectionForeground }) }}>example.com</span>
       </p>
       <p style={{ color: "var(--ui-term-bright-black)" }}>Connected to example.com</p>
       <p>
+        <span style={{ color: draft.boldInBrightColors ? "var(--ui-term-bright-red)" : "var(--ui-term-red)", fontWeight: draft.fontWeightBold }}>error</span> not found
+      </p>
+      <p>
         <span style={{ color: "var(--ui-term-cyan)" }}>$</span>{" "}
-        <span className="inline-block h-[1em] w-[0.5em] translate-y-[0.12em] bg-current" />
+        <span className={`inline-block translate-y-[0.12em] ${previewCursorShapes[draft.cursorStyle]}`}
+          style={{ background: draft.cursorColor === "" ? "var(--ui-term-cursor)" : draft.cursorColor, ...(draft.cursorStyle === "bar" ? { width: draft.cursorWidth } : {}) }} />
       </p>
     </div>
   );

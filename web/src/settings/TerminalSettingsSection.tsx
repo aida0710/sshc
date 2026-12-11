@@ -8,7 +8,11 @@ import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
+import { TerminalCursorFields } from "./TerminalCursorFields";
+import { TerminalPointerFields } from "./TerminalPointerFields";
 import { TerminalPreview } from "./TerminalPreview";
+import { TerminalSelectionColorFields } from "./TerminalSelectionColorFields";
+import { TerminalTextFields } from "./TerminalTextFields";
 import { LocalhostLinksField } from "./LocalhostLinksField";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
@@ -17,10 +21,11 @@ import { useSettingsItemRequested } from "./settingSpotlight";
 import type { TypedNumber } from "./terminalSettingsDraft";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
 
-type TerminalSettingsTab = "look" | "operation" | "chat";
+type TerminalSettingsTab = "look" | "text" | "operation" | "chat";
 
 const tabLabels: Record<TerminalSettingsTab, MessageKey> = {
   look: "terminal.settingsGroupLook",
+  text: "terminal.settingsGroupText",
   operation: "terminal.settingsGroupOperation",
   chat: "terminal.settingsGroupChat",
 };
@@ -39,7 +44,7 @@ function tabOfNumber(field: TypedNumber["field"]): TerminalSettingsTab {
   return field === "conversationFontSize" ? "chat" : "operation";
 }
 
-// 画面のターミナルの設定: 配色、フォント、背景、クリップボードとキーボードの扱い、画面が持つ上限と、Claude Code の
+// 画面のターミナルの設定: 配色、フォント、背景、文字の太さとカーソル、クリップボードとキーボードとマウスの扱い、画面が持つ上限と、Claude Code の
 // チャットの表示・背景・字。チャットの設定は、ターミナルの見た目と混ざらないよう、まとまりを分ける。PC では、
 // まとまりごとのタブにして1画面に収める。スマホでは、どのまとまりもカードにして並べる。
 //
@@ -64,20 +69,23 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
 
   // The preview takes a column of its own only where the board leaves the fields room beside it. It goes by
   // the board's width, not the screen's: on a PC the navigation and the list of settings pages take 470px.
-  const look = (
+  const withPreview = (fields: ReactNode) => (
     <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="min-w-0">
-        <TerminalLookFields {...groupProps} />
-      </div>
-      <TerminalPreview
-        palette={draft.palette}
-        font={draft.font}
-        background={draft.background}
-        tint={draft.tint}
-        backgroundColor={draft.backgroundColor}
-        fontSize={draft.fontSize}
-      />
+      <div className="min-w-0">{fields}</div>
+      <TerminalPreview draft={draft} />
     </div>
+  );
+  const look = withPreview(
+    <>
+      <TerminalLookFields {...groupProps} />
+      <TerminalSelectionColorFields {...groupProps} />
+    </>,
+  );
+  const text = withPreview(
+    <>
+      <TerminalTextFields {...groupProps} />
+      <TerminalCursorFields {...groupProps} />
+    </>,
   );
   const chat = (
     <>
@@ -90,12 +98,13 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   const operation = (
     <>
       <TerminalSwitches {...groupProps} />
+      <div className="border-t border-line pt-1.5"><TerminalPointerFields {...groupProps} /></div>
       <div className="border-t border-line pt-1.5"><TouchModeField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><LocalhostLinksField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><TerminalLimitFields {...groupProps} limits="screen" /></div>
     </>
   );
-  const panels: Record<TerminalSettingsTab, ReactNode> = { look, operation, chat };
+  const panels: Record<TerminalSettingsTab, ReactNode> = { look, text, operation, chat };
   return (
     <SettingsSection id="settings-terminal" label={t("terminal.settingsHeading")} icon="terminal" showHeading={showHeading}>
       {compact ? null : (
@@ -113,6 +122,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           <div className="flex flex-col gap-3.5">
             {/* Each card's rows sit in their own box so the first row, right under the heading, has no line above it. */}
             <PageSection heading={t("terminal.settingsGroupLook")}>{look}</PageSection>
+            <PageSection heading={t("terminal.settingsGroupText")}>{text}</PageSection>
             <PageSection heading={t("terminal.settingsGroupOperation")}><div>{operation}</div></PageSection>
             <PageSection heading={t("terminal.settingsGroupChat")}><div>{chat}</div></PageSection>
           </div>

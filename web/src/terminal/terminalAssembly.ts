@@ -46,6 +46,8 @@ import { terminalCopyActions, type TerminalCopyActions } from "./terminalCopyAct
 import { isInNoticeCard } from "./terminalFocus";
 import type { TerminalLinkSelection } from "./TerminalLinkPopover";
 import { terminalDisplayTitle } from "./terminalPresentation";
+import { lookOptions, themeWithLook, type TerminalLook } from "./terminalLook";
+import { operationOptions, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
 import type { ProgramBackgroundFill } from "./programBackground";
 import { watchProgramBackground, type ProgramBackgroundWatch } from "./programBackgroundWatch";
@@ -70,6 +72,9 @@ export type TerminalLiveValues = {
   shownFontSize: number;
   settingsFontSize: number;
   reducedMotion: boolean;
+  // look は、カーソルと文字の描き方、operation は、マウスとキーボードの振る舞いの設定である。
+  look: TerminalLook;
+  operation: TerminalOperation;
   clipboardSettings: TerminalClipboardSettings;
   osc52Enabled: boolean;
   jisYenBackslash: boolean;
@@ -186,10 +191,11 @@ export function assembleTerminal({ container, live, start, wiring }: {
 
   const parts = createTerminalView(container, {
     backgroundImage: start.backgroundImage,
-    cursorBlink: live().session.state !== "exited" && cursorAnimationEnabled(live().reducedMotion),
+    look: lookOptions(live().look, live().session.state !== "exited" && cursorAnimationEnabled(live().reducedMotion)),
+    operation: operationOptions(live().operation),
     fontFamily: start.fontFamily,
     fontSize: live().shownFontSize,
-    theme: terminalTheme(container, start.backgroundLoaded),
+    theme: themeWithLook(terminalTheme(container, start.backgroundLoaded), live().look),
     scrollback: start.scrollback,
     webgl: start.webgl,
     webglSettled: () => fitLater(),
@@ -405,10 +411,11 @@ export function assembleTerminal({ container, live, start, wiring }: {
   // showNewestRows は、上へスクロールしていれば、指を離したあとの惰性を止めて一番下へ戻す。xterm.js が戻すのは、
   // 自分が受け取った打鍵と貼り付けのときだけである（scrollOnUserInput）。入力欄・キーバーと、sshc が先に受け取る
   // 貼り付けとキーは、送る前にここで戻す。戻さないと、返事が見えている行の外に描かれる。惰性を止めないと、次の
-  // フレームでまた古い行へ動く。全画面のプログラムの画面にはスクロールバックが無いので、何もしない。
+  // フレームでまた古い行へ動く。全画面のプログラムの画面にはスクロールバックが無いので、何もしない。入力で一番下へ
+  // 戻さない設定のときも、何もしない。
   const showNewestRows = () => {
     const buffer = view.buffer.active;
-    if (disposed || buffer.viewportY === buffer.baseY) return;
+    if (disposed || !live().operation.scrollOnInput || buffer.viewportY === buffer.baseY) return;
     touchScroll.cancel();
     view.scrollToBottom();
   };

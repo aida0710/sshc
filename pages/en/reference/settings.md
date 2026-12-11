@@ -228,8 +228,9 @@ A change made with `sshc vault change-password`, or made to a remote engine from
 
 | Tab | Contents |
 |---|---|
-| **Display** | Color scheme, font, background |
-| **Behaviour** | Clipboard and keyboard, touch input and its link underlines, limits |
+| **Display** | Color scheme, font, background, selection colors |
+| **Text and cursor** | Font weight, the color of bold text, minimum contrast ratio, cursor shape and color |
+| **Behaviour** | Clipboard, keyboard and mouse, touch input and its link underlines, limits |
 | **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
 
 The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are under **General**.
@@ -237,11 +238,21 @@ The starting directory, the default local shell, the session limit and the repla
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
 - Font size, color scheme, font, background, tint, and background color (one color used in place of the color scheme's background, chosen with the color picker or a `#rrggbb` code)
+- Selection background and text colors (by default the background is the color scheme's and the text keeps its own color)
+- Font weight of normal and bold text, from 100 to 900, with defaults of 400 and 700
+- Whether bold text is drawn in bright colors (on by default)
+- Minimum contrast ratio: do not adjust, 3:1, 4.5:1 or 7:1, with a default of do not adjust. Text that does not stand out enough from its background has its color adjusted
+- Cursor shape (block, bar or underline, block by default) and blinking (on by default), bar width from 1 to 8px with a default of 1px, the cursor without focus (outline, block, bar, underline or hidden, outline by default), and cursor color (the color scheme's by default). The cursor does not blink while the OS asks for reduced motion
 - The Claude Code view, and the chat's background image (the terminal's image when none is chosen), background color, font size, width, font family, and spacing ([the Claude Code chat](/en/features/terminal#showing-claude-code-as-a-chat))
 - Copy on select and right-click paste
 - JIS yen-key to backslash behavior
 - Whether Enter sends from the phone's text box (it starts a new line by default)
 - Whether to use font ligatures (off by default)
+- Whether input scrolls to the bottom (on by default)
+- Whether Alt+click moves the prompt's cursor to where you click (on by default)
+- Whether the macOS Option key is sent as Meta (off by default). When on, Option no longer types symbols
+- The characters that separate words for a double click (spaces, brackets and quotes by default)
+- Mouse wheel scroll speed from 0.5× to 5×, with a default of 1×
 - Whether to show the VT320 status line a program shows (on by default; when off, what is written to it stays off the screen as well)
 - With shell integration (OSC 133): command marks, the command kept above its output, and command marks on the scrollbar (all on by default)
 

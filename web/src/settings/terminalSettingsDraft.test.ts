@@ -121,3 +121,20 @@ describe("閉じたセッションを戻せる時間の設定", () => {
     }
   });
 });
+
+describe("カーソル・文字・マウスの設定", () => {
+  it("既定のままなら、保存した設定に何も書かない", () => {
+    expect(settingsOf(draftOf({}))).toEqual({});
+  });
+
+  it("選んだカーソルと色は配色と同じ見た目に入り、マウスの設定はターミナルに入り、読み直すと同じになる", () => {
+    const chosen = { palette: "nord", cursorStyle: "bar" as const, cursorWidth: 2, selectionBackground: "#264f78", fontWeight: 300, wordSeparators: " /", scrollOnInput: false };
+    const saved = settingsOf({ ...draftOf({}), ...chosen });
+    expect(saved).toEqual({
+      appearance: { palette: "nord", cursorStyle: "bar", cursorWidth: 2, selectionBackground: "#264f78", fontWeight: 300 },
+      wordSeparators: " /",
+      scrollOnInput: false,
+    });
+    expect(draftOf(saved)).toMatchObject(chosen);
+  });
+});

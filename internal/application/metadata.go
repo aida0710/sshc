@@ -100,6 +100,27 @@ type TerminalAppearance struct {
 	BackgroundTint *int `json:"backgroundTint,omitempty"`
 	// BackgroundColor は、配色の地の色の代わりに使う色である（#rrggbb、小文字）。空なら配色の地の色。
 	BackgroundColor string `json:"backgroundColor,omitempty"`
+	// CursorStyle は、カーソルの形である。空ならブロック、bar・underline はバー・下線。
+	CursorStyle string `json:"cursorStyle,omitempty"`
+	// CursorBlink は、カーソルを点滅させるか。nil なら点滅させる。
+	CursorBlink *bool `json:"cursorBlink,omitempty"`
+	// CursorInactiveStyle は、ターミナルにフォーカスが無いあいだのカーソルの形である。空なら枠だけ、none は出さない。
+	CursorInactiveStyle string `json:"cursorInactiveStyle,omitempty"`
+	// CursorWidth は、カーソルの形がバーのときの太さ（px）である。0 なら 1。
+	CursorWidth int `json:"cursorWidth,omitempty"`
+	// CursorColor は、カーソルの色である（#rrggbb、小文字）。空なら配色のカーソルの色。
+	CursorColor string `json:"cursorColor,omitempty"`
+	// SelectionBackground と SelectionForeground は、選択範囲の地の色と文字の色である（#rrggbb、小文字）。
+	// 空なら、地は配色の色、文字はそのままの色。
+	SelectionBackground string `json:"selectionBackground,omitempty"`
+	SelectionForeground string `json:"selectionForeground,omitempty"`
+	// FontWeight と FontWeightBold は、通常の文字と太字の太さである（100〜900、100 刻み）。0 なら 400 と 700。
+	FontWeight     int `json:"fontWeight,omitempty"`
+	FontWeightBold int `json:"fontWeightBold,omitempty"`
+	// BoldInBrightColors は、太字を ANSI の明るい色で描くか。nil なら明るい色で描く。
+	BoldInBrightColors *bool `json:"boldInBrightColors,omitempty"`
+	// MinimumContrastRatio は、文字と地の色の最小のコントラスト比（1〜21）である。0 なら色を変えない。
+	MinimumContrastRatio float64 `json:"minimumContrastRatio,omitempty"`
 }
 
 // Empty は、何も選ばれていないことを返す。
@@ -115,6 +136,20 @@ const (
 	// チャットのフォントサイズは、画面の文字の段階の下端（text-3xs の 10px）から上端（text-2xl の 24px）までにする。
 	minConversationFontSize = 10
 	maxConversationFontSize = 24
+	// カーソルのバーの太さは、いちばん小さいフォントサイズ（8px）のセルの幅を超えない範囲にする。
+	maxCursorWidth = 8
+	// 文字の太さは、CSS の font-weight が名前を付けている 100〜900 の 100 刻みにする。
+	minFontWeight  = 100
+	maxFontWeight  = 900
+	fontWeightStep = 100
+	// コントラスト比は、同じ色どうしの 1 から、白と黒の 21 までである（WCAG の定義）。
+	minContrastRatio = 1
+	maxContrastRatio = 21
+	// 単語の区切りの文字は、記号を並べる欄なので、ASCII の記号がすべて入る長さにする。
+	maxWordSeparatorsLength = 64
+	// ホイールの倍率は、xterm.js の既定の 1 を挟んで、10 分の 1 から 10 倍までにする。
+	minScrollSensitivity = 0.1
+	maxScrollSensitivity = 10
 )
 
 // isBackgroundColor は、color が選んでいない（空）か、ユーザーが決めた色の形（#rrggbb、小文字）かを答える。
@@ -138,7 +173,46 @@ func validateAppearance(appearance *TerminalAppearance) error {
 	if !isBackgroundColor(appearance.BackgroundColor) {
 		return fmt.Errorf("%w: backgroundColor %q", ErrMetadataTerminal, appearance.BackgroundColor)
 	}
+	if err := validateCursor(appearance); err != nil {
+		return err
+	}
+	return validateText(appearance)
+}
+
+// validateCursor は、カーソルの形・太さ・色が、画面が描ける値かを確かめる。
+func validateCursor(appearance *TerminalAppearance) error {
+	if !slices.Contains([]string{"", "bar", "underline"}, appearance.CursorStyle) {
+		return fmt.Errorf("%w: cursorStyle", ErrMetadataTerminal)
+	}
+	if !slices.Contains([]string{"", "block", "bar", "underline", "none"}, appearance.CursorInactiveStyle) {
+		return fmt.Errorf("%w: cursorInactiveStyle", ErrMetadataTerminal)
+	}
+	if appearance.CursorWidth < 0 || appearance.CursorWidth > maxCursorWidth {
+		return fmt.Errorf("%w: cursorWidth %d", ErrMetadataTerminal, appearance.CursorWidth)
+	}
+	if !isBackgroundColor(appearance.CursorColor) {
+		return fmt.Errorf("%w: cursorColor %q", ErrMetadataTerminal, appearance.CursorColor)
+	}
 	return nil
+}
+
+// validateText は、選択範囲の色・文字の太さ・コントラスト比が、画面が描ける値かを確かめる。
+func validateText(appearance *TerminalAppearance) error {
+	if !isBackgroundColor(appearance.SelectionBackground) || !isBackgroundColor(appearance.SelectionForeground) {
+		return fmt.Errorf("%w: selection colour", ErrMetadataTerminal)
+	}
+	if !isFontWeight(appearance.FontWeight) || !isFontWeight(appearance.FontWeightBold) {
+		return fmt.Errorf("%w: fontWeight", ErrMetadataTerminal)
+	}
+	if ratio := appearance.MinimumContrastRatio; ratio != 0 && (ratio < minContrastRatio || ratio > maxContrastRatio) {
+		return fmt.Errorf("%w: minimumContrastRatio %v", ErrMetadataTerminal, ratio)
+	}
+	return nil
+}
+
+// isFontWeight は、weight が選んでいない（0）か、100〜900 の 100 刻みかを答える。
+func isFontWeight(weight int) bool {
+	return weight == 0 || (weight >= minFontWeight && weight <= maxFontWeight && weight%fontWeightStep == 0)
 }
 
 func (host HostMetadata) Alias() string { return host.Identity.Alias }
@@ -239,6 +313,16 @@ type EmbeddedTerminal struct {
 	// RestartProgramsは、セッションを開き直すときに、前のシェルで走っていたClaude Codeを同じ会話で起動し直すかを
 	// 選ばせるか。nilなら選ばせる。
 	RestartPrograms *bool `json:"restartPrograms,omitempty"`
+	// WordSeparatorsは、ダブルクリックで単語を選ぶときに、単語の区切りにする文字。空なら画面の既定（空白と括弧と引用符）。
+	WordSeparators string `json:"wordSeparators,omitempty"`
+	// ScrollSensitivityは、マウスのホイールで進む量の倍率。0なら1。
+	ScrollSensitivity float64 `json:"scrollSensitivity,omitempty"`
+	// ScrollOnInputは、入力したときに、スクロールバックの一番下へ戻すか。nilなら戻す。
+	ScrollOnInput *bool `json:"scrollOnInput,omitempty"`
+	// MacOptionIsMetaは、macOSのOptionキーをMetaとして送る。falseなら、Optionは文字を変える。
+	MacOptionIsMeta bool `json:"macOptionIsMeta,omitempty"`
+	// AltClickMovesCursorは、Altを押したままのクリックで、プロンプトのカーソルをその位置へ動かすか。nilなら動かす。
+	AltClickMovesCursor *bool `json:"altClickMovesCursor,omitempty"`
 	// LocalShellProfileは検出済みprofileの安定IDであり、command文字列ではない。
 	LocalShellProfile string `json:"localShellProfile,omitempty"`
 	// StartDirectory は、ローカルシェルが始まる場所である。
@@ -461,6 +545,13 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	}
 	if seconds := settings.UndoCloseSeconds; seconds != nil && !validUndoCloseSeconds(*seconds) {
 		return fmt.Errorf("%w: undoCloseSeconds %d", ErrMetadataTerminal, *seconds)
+	}
+	if len(settings.WordSeparators) > maxWordSeparatorsLength {
+		return fmt.Errorf("%w: wordSeparators", ErrMetadataTerminal)
+	}
+	if sensitivity := settings.ScrollSensitivity; sensitivity != 0 &&
+		(sensitivity < minScrollSensitivity || sensitivity > maxScrollSensitivity) {
+		return fmt.Errorf("%w: scrollSensitivity %v", ErrMetadataTerminal, sensitivity)
 	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)

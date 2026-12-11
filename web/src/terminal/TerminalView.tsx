@@ -3,6 +3,7 @@ import type { Terminal } from "@xterm/xterm";
 import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useElementWidth } from "../ui/useElementWidth";
+import { useStableValue } from "../ui/useStableValue";
 import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
 import { conversationBackgroundOf } from "../conversation/conversationBackground";
@@ -15,6 +16,8 @@ import type { TerminalScreen } from "../conversation/terminalScreen";
 import { shownScreenCells, shownScreenText, waitForOutput, watchRedraws } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
+import { lookOptions, standardTerminalLook, themeWithLook, type TerminalLook } from "./terminalLook";
+import { operationOptions, standardTerminalOperation, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
 import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
@@ -150,6 +153,10 @@ type TerminalViewProps = {
   onAnswerPasswordSave?: (save: boolean) => Promise<boolean>;
   copyOnSelect?: boolean;
   fontSize?: number;
+  // look は、カーソルと文字の描き方（terminalLook.ts）。operation は、マウスとキーボードの振る舞い
+  // （terminalOperation.ts）。
+  look?: TerminalLook;
+  operation?: TerminalOperation;
   rightClickPaste?: boolean;
   webgl?: boolean;
   palette?: string;
@@ -236,6 +243,8 @@ export function TerminalView({
   onAnswerPasswordSave,
   copyOnSelect = true,
   fontSize,
+  look: givenLook = standardTerminalLook,
+  operation: givenOperation = standardTerminalOperation,
   rightClickPaste = true,
   webgl: webglEnabled = true,
   palette,
@@ -268,6 +277,9 @@ export function TerminalView({
   const t = useTranslate();
   const { resolved } = useTheme();
   const reducedMotion = useReducedMotion();
+  // 設定のオブジェクトは描くたびに作り直されるので、中身が変わったときだけ、開いているターミナルへ当て直す。
+  const look = useStableValue(givenLook);
+  const operation = useStableValue(givenOperation);
   const mobile = useMediaQuery(mobileViewportQuery);
   const touchTerminal = useTouchTerminal();
   // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。キーバーと入力欄はスマホの組み方に
@@ -370,6 +382,8 @@ export function TerminalView({
     shownFontSize,
     settingsFontSize: resolvedFontSize,
     reducedMotion,
+    look,
+    operation,
     clipboardSettings: { copyOnSelect, rightClickPaste },
     osc52Enabled,
     jisYenBackslash,
@@ -640,9 +654,9 @@ export function TerminalView({
 
   useEffect(() => {
     if (terminal.current === null || host.current === null) return;
-    terminal.current.options.theme = terminalTheme(host.current, hasBackground);
+    terminal.current.options.theme = themeWithLook(terminalTheme(host.current, hasBackground), look);
     assembled.current?.programBackground.themeReplaced();
-  }, [resolved, palette, hasBackground, backgroundColor]);
+  }, [resolved, palette, hasBackground, backgroundColor, look]);
 
   useEffect(() => {
     assembled.current?.programBackground.refresh();
@@ -691,12 +705,13 @@ export function TerminalView({
   useEffect(() => {
     if (terminal.current === null) return;
     const changed = applyTerminalRuntimeOptions(terminal.current.options, {
-      cursorBlink: session.state !== "exited" && cursorAnimationEnabled(reducedMotion),
+      ...lookOptions(look, session.state !== "exited" && cursorAnimationEnabled(reducedMotion)),
+      ...operationOptions(operation),
       fontSize: shownFontSize,
       scrollback: scrollbackLines,
     });
     if (changed.refit) assembled.current?.fit();
-  }, [shownFontSize, reducedMotion, scrollbackLines, session.state]);
+  }, [shownFontSize, reducedMotion, scrollbackLines, session.state, look, operation]);
 
   const displayTitle = terminalDisplayTitle(session);
   const subtitle = terminalSubtitle(session, t, runTarget ?? null);

@@ -31,6 +31,18 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "background-color", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.backgroundColorLabel", terms: "地 色 背景 黒 colour color background" },
   { id: "program-background", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.programBackgroundLabel", terms: "vim helix 余白 ヘッダー 塗る 色 背景 osc 11 padding header fill colour color background" },
 
+  { id: "selection-background", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.selectionBackgroundLabel", terms: "選択 範囲 ハイライト 色 selection highlight colour color" },
+  { id: "selection-foreground", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.selectionForegroundLabel", terms: "選択 範囲 文字 色 selection text colour color" },
+
+  // Terminal: 文字とカーソル
+  { id: "font-weight", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.fontWeightLabel", terms: "太さ 太字 細字 ボールド ウェイト weight bold thin light" },
+  { id: "bold-in-bright-colors", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.boldInBrightColorsLabel", terms: "太字 ボールド 明るい 色 bold bright intense colour color" },
+  { id: "minimum-contrast", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.minimumContrastLabel", terms: "コントラスト 読みにくい 見えない 薄い contrast readable dim" },
+  { id: "cursor-style", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.cursorStyleLabel", terms: "カーソル 形 ブロック バー 縦線 下線 点滅 cursor shape block bar beam underline blink caret" },
+  { id: "cursor-width", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.cursorWidthLabel", terms: "カーソル バー 太さ 幅 cursor bar width thickness" },
+  { id: "cursor-inactive-style", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.cursorInactiveStyleLabel", terms: "カーソル フォーカス 非アクティブ 枠 cursor unfocused inactive outline hollow" },
+  { id: "cursor-color", page: "Terminal", group: "terminal.settingsGroupText", label: "terminal.cursorColorLabel", terms: "カーソル 色 cursor colour color caret" },
+
   // Terminal: 操作
   { id: "copy-on-select", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.copyOnSelectLabel", terms: "コピー 選択 クリップボード copy select clipboard" },
   { id: "right-click-paste", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.rightClickPasteLabel", terms: "貼り付け 右クリック ペースト paste right click mouse" },
@@ -42,6 +54,11 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "command-marks", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.commandMarksLabel", terms: "コマンド 印 マーク 終了コード command marker exit code" },
   { id: "sticky-command", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.stickyCommandLabel", terms: "コマンド 固定 上 見出し command sticky header pin" },
   { id: "command-scrollbar-marks", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.commandScrollbarMarksLabel", terms: "スクロールバー コマンド 印 scrollbar command marker" },
+  { id: "scroll-on-input", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.scrollOnInputLabel", terms: "スクロール 入力 一番下 最下部 戻る scroll input bottom snap keystroke" },
+  { id: "alt-click-moves-cursor", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.altClickMovesCursorLabel", terms: "クリック カーソル 移動 alt option click cursor move prompt" },
+  { id: "mac-option-is-meta", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.macOptionIsMetaLabel", terms: "option meta alt mac キーボード オプション メタ keyboard" },
+  { id: "word-separators", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.wordSeparatorsLabel", terms: "単語 区切り ダブルクリック 選択 word separator delimiter double click select" },
+  { id: "scroll-sensitivity", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.scrollSensitivityLabel", terms: "スクロール 速さ 速度 ホイール マウス scroll speed wheel mouse sensitivity" },
   { id: "touch-input", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.touchModeLabel", terms: "タッチ 指 マウス スマホ タブレット 下線 リンク touch finger mouse tablet underline link" },
   { id: "localhost-links", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.localhostLinksLabel", terms: "リンク 転送 ポート 開発サーバー ブラウザ link forward port dev server browser" },
   { id: "browser-scrollback", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.browserScrollbackLabel", terms: "スクロールバック 履歴 行数 上限 さかのぼる scrollback history lines limit" },
