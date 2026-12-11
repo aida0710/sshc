@@ -118,6 +118,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
 	engine.GET("/api/v1/terminal/sessions/:id/program-statuses", handlers.ProgramStatuses)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation", handlers.Conversation)
+	engine.GET("/api/v1/terminal/sessions/:id/conversation/id", handlers.ConversationID)
 	engine.GET("/api/v1/terminal/sessions/:id/conversation/images/:image", handlers.ConversationImage)
 	engine.POST(conversationImagesRoute, handlers.AttachConversationImage)
 	engine.PUT("/api/v1/terminal/sessions/:id/title", handlers.SetTitle)

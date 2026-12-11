@@ -2336,6 +2336,7 @@ export const en = {
   "copy.diagnosticReport": "diagnostic report",
   "copy.copied": "Copied",
   "copy.address": "address",
+  "copy.claudeCodeSessionId": "session ID",
 
   "diagnostic.requestFailed": "The operation could not be completed",
   "diagnostic.requestFailedHint":
