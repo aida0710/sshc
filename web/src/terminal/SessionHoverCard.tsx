@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslate } from "../i18n/context";
+import { CopyButton } from "../ui/CopyButton";
 import { ProgressLine } from "../ui/ProgressLine";
 import type { HoverCardChild, HoverCardProgress, SessionHoverCardContent } from "./sessionHoverCardContent";
 
@@ -11,7 +12,8 @@ const sidebarGapPx = 8;
 const edgePx = 8;
 
 // SessionHoverCard は、サイドバーのセッションの行の右に出すカードである。行には入らない中の様子（作業フォルダ、
-// プログラムの文の全部、進み具合）を出す。押すとそのセッションへ移る。キーボードのフォーカスは行に残す。
+// プログラムの文の全部、進み具合）を出す。Claude Code のセッションでは、その Claude Code のセッション ID をコピーする
+// ボタンも出す。ボタンのほかを押すとそのセッションへ移る。キーボードのフォーカスは行に残す。
 //
 // 出入りの動きは index.css の .sshc-session-hover-card にある。行の側を起点に広がり、別の行へ替わるときは
 // 縦に滑って移る。替わるときの中身は、すぐに入れ替える。薄くしてから出し直すと、滑っているあいだ空の枠が見えるため
@@ -82,9 +84,21 @@ function HoverCardBody({ content }: { content: SessionHoverCardContent }) {
           {program.message === null ? null : <p data-hover-card-message="" className="whitespace-pre-wrap text-ink-muted">{program.message}</p>}
           {progressBar}
           {content.children.length === 0 ? null : <HoverCardChildren items={content.children} />}
+          {program.conversationId === null ? null : <HoverCardConversationId id={program.conversationId} />}
         </div>
       )}
       {content.notification === null ? null : <p className="mt-1.5 text-notice-ink">{content.notification}</p>}
+    </div>
+  );
+}
+
+// HoverCardConversationId は、Claude Code の会話の番号（Claude Code の言うセッション ID）をコピーするボタンである。
+// ほかの Claude Code から、このセッションの Claude Code を名指しするときに使う。カードは押すとセッションへ移るので、
+// ボタンを押したことはカードへ伝えない。
+function HoverCardConversationId({ id }: { id: string }) {
+  return (
+    <div data-hover-card-conversation-id="" className="mt-1.5 cursor-default" onClick={(event) => event.stopPropagation()}>
+      <CopyButton value={id} labelKey="copy.claudeCodeSessionId" />
     </div>
   );
 }

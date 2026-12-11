@@ -1709,6 +1709,46 @@ paths:
           $ref: '#/components/responses/Problem'
         '502':
           $ref: '#/components/responses/Problem'
+  /api/v1/engines/{alias}/terminal/sessions/{id}/conversation/id:
+    get:
+      operationId: remoteEngineTerminalSessionConversationID
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      responses:
+        '200':
+          description: The session ID of the Claude Code in the foreground of the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalConversationID'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
   /api/v1/engines/{alias}/terminal/sessions/{id}/conversation:
     get:
       operationId: remoteEngineTerminalSessionConversation
@@ -2195,6 +2235,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalConversation" }
         "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  # 前面の Claude Code の会話の番号（Claude Code の言うセッション ID）。エンジンがまだ見つけていなければ 409。
+  /api/v1/terminal/sessions/{id}/conversation/id:
+    get:
+      operationId: terminalSessionConversationID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session ID of the Claude Code in the foreground of the session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalConversationID" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
@@ -6199,6 +6258,13 @@ components:
           type: array
           maxItems: 300
           items: { $ref: "#/components/schemas/TerminalConversationEntry" }
+    # Claude Code の会話の番号（UUID）。Claude Code は session ID と呼び、claude --resume に渡す。
+    TerminalConversationID:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, pattern: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" }
     TerminalConversationEntry:
       type: object
       additionalProperties: false

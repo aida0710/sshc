@@ -2334,6 +2334,7 @@ export const ja = {
   "copy.diagnosticReport": "診断レポート",
   "copy.copied": "コピーしました",
   "copy.address": "アドレス",
+  "copy.claudeCodeSessionId": "セッションID",
 
   "diagnostic.requestFailed": "操作を完了できませんでした",
   "diagnostic.requestFailedHint":

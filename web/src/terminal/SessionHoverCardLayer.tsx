@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { claudeCodeProgram } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
 import { Presence } from "../ui/Presence";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
@@ -9,6 +10,7 @@ import { sessionHoverCardContent } from "./sessionHoverCardContent";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { SessionHoverCardContext } from "./sessionHoverCardContext";
 import { sessionShowsDestination } from "./sessionStatus";
+import { useConversationId } from "./useConversationId";
 import { useProgramStatusRecords } from "./useProgramStatusRecords";
 
 // SessionHoverCardLayer は、サイドバーのセッションの行に置いたポインターで出すカードを1枚だけ持つ。行は
@@ -46,6 +48,9 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
   const aimed = enabled && card.aimed !== null ? byKey.get(card.aimed) : undefined;
   const readsRecords = aimed !== undefined && aimed.session.programStatus !== undefined && sessionShowsDestination(aimed.session);
   const records = useProgramStatusRecords(readsRecords ? { runTarget: aimed.runTarget, sessionId: aimed.session.id } : null);
+  // 会話の番号を持つのは Claude Code だけなので、ほかのプログラムのセッションでは読まない。
+  const readsConversationId = readsRecords && aimed.session.programStatus?.app === claudeCodeProgram;
+  const conversationId = useConversationId(readsConversationId ? { runTarget: aimed.runTarget, sessionId: aimed.session.id } : null);
   return (
     <SessionHoverCardContext.Provider value={rows}>
       {children}
@@ -53,7 +58,7 @@ export function SessionHoverCardLayer({ runTarget, entries, onSelect, children }
         <Presence>
           {visible === null ? null : (
             <SessionHoverCard
-              content={sessionHoverCardContent({ t, entry: visible.entry, records })}
+              content={sessionHoverCardContent({ t, entry: visible.entry, records, conversationId })}
               anchor={visible.shown.anchor}
               onPointerEnter={card.keep}
               onPointerLeave={card.leave}

@@ -101,6 +101,7 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/directory", handlers.ForwardTerminal)
 	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/program-statuses", handlers.ForwardTerminal)
 	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/conversation", handlers.ForwardTerminal)
+	engine.GET("/api/v1/engines/:alias/terminal/sessions/:id/conversation/id", handlers.ForwardTerminal)
 	engine.DELETE("/api/v1/engines/:alias/terminal/sessions/:id", handlers.ForwardTerminal)
 	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/close", handlers.ForwardTerminal)
 	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/undo-close", handlers.ForwardTerminal)

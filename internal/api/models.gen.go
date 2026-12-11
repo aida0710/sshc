@@ -2365,6 +2365,11 @@ type TerminalConversationEntry struct {
 // TerminalConversationEntryKind defines model for TerminalConversationEntry.Kind.
 type TerminalConversationEntryKind string
 
+// TerminalConversationID defines model for TerminalConversationID.
+type TerminalConversationID struct {
+	Id string `json:"id"`
+}
+
 // TerminalConversationImage defines model for TerminalConversationImage.
 type TerminalConversationImage struct {
 	Id        string                             `json:"id"`

@@ -20,6 +20,9 @@ export type HoverCardProgram = {
   // title と message は、プログラムが決めた文。message は切らずに全部出す。
   title: string | null;
   message: string | null;
+  // conversationId は、Claude Code の会話の番号（Claude Code の言うセッション ID）。カードからコピーできる。Claude
+  // Code でないプログラムと、sshc エンジンがまだ番号を見つけていないあいだは null。
+  conversationId: string | null;
 };
 
 // HoverCardProgress は、進み具合の棒である。percent が null なら、どこまでか分からない作業として流れる光で出す。
@@ -60,8 +63,14 @@ const progressTones: Record<ProgramProgress["state"], string> = {
 };
 
 // sessionHoverCardContent は、カードに書くことを決める。records は、セッションの OSC 7501 の記録のすべて（読めて
-// いなければ空）で、ここからプログラムそのものの記録と子の記録を取る。
-export function sessionHoverCardContent({ t, entry, records }: { t: Translate; entry: ActivitySession; records: readonly ProgramStatusRecord[] }): SessionHoverCardContent {
+// いなければ空）で、ここからプログラムそのものの記録と子の記録を取る。conversationId は、読めた Claude Code の
+// 会話の番号（読めていなければ null）。
+export function sessionHoverCardContent({ t, entry, records, conversationId }: {
+  t: Translate;
+  entry: ActivitySession;
+  records: readonly ProgramStatusRecord[];
+  conversationId: string | null;
+}): SessionHoverCardContent {
   const { session } = entry;
   const connected = sessionShowsDestination(session);
   const program = programRecordOf(session.programStatus, records);
@@ -70,7 +79,7 @@ export function sessionHoverCardContent({ t, entry, records }: { t: Translate; e
     place: hoverCardPlace(t, entry),
     workingDirectory: session.presentation?.directory ?? null,
     status: connected ? null : { text: sessionStatusText(t, session), tone: sessionStatusTone(session) },
-    program: connected && program !== undefined ? hoverCardProgram(t, program) : null,
+    program: connected && program !== undefined ? { ...hoverCardProgram(t, program), conversationId } : null,
     notification: entry.unread && session.lastNotification !== undefined ? notificationText(t, session.lastNotification) : null,
     progress: connected ? hoverCardProgress({ t, entry, program }) : null,
     children: connected ? records.filter((record) => record.id.includes("/")).map((record) => hoverCardChild(t, record)) : [],
@@ -109,7 +118,7 @@ function programRecordOf(summary: ProgramStatus | undefined, records: readonly P
   });
 }
 
-function hoverCardProgram(t: Translate, status: ProgramStatus): HoverCardProgram {
+function hoverCardProgram(t: Translate, status: ProgramStatus): Omit<HoverCardProgram, "conversationId"> {
   return {
     name: status.app === undefined ? null : programName(status.app),
     state: { text: programStateLabel(t, status), tone: programStatusTone(status) },

@@ -19,8 +19,8 @@ function entry(overrides: Partial<TerminalSession>, place: Partial<Omit<Activity
   };
 }
 
-function contentOf(shown: ActivitySession, records: ProgramStatusRecord[] = []) {
-  return sessionHoverCardContent({ t, entry: shown, records });
+function contentOf(shown: ActivitySession, records: ProgramStatusRecord[] = [], conversationId: string | null = null) {
+  return sessionHoverCardContent({ t, entry: shown, records, conversationId });
 }
 
 describe("sessionHoverCardContent", () => {
@@ -34,8 +34,15 @@ describe("sessionHoverCardContent", () => {
     expect(content.title).toBe("mirage");
     expect(content.place).toBe("mirage · Main");
     expect(content.workingDirectory).toBe("~/src/sshc");
-    expect(content.program).toEqual({ name: "claude", state: { text: "Working", tone: "text-accent" }, title: "Refactor", message });
+    expect(content.program).toEqual({ name: "claude", state: { text: "Working", tone: "text-accent" }, title: "Refactor", message, conversationId: null });
     expect(content.status).toBeNull();
+  });
+
+  it("Claude Code の会話の番号が読めていれば、プログラムの所からコピーできるよう持つ", () => {
+    const conversation = "0f0e0d0c-1111-2222-3333-444455556666";
+    const content = contentOf(entry({ programStatus: { state: "idle", app: "claude-code", version: 1, changedAt } }), [], conversation);
+
+    expect(content.program?.conversationId).toBe(conversation);
   });
 
   it("作業フォルダは、セッションの名前と同じく、sshc エンジンがホームの下を ~ にした形で書く", () => {

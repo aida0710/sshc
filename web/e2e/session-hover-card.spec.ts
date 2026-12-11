@@ -224,3 +224,33 @@ test.describe("タッチの画面", () => {
     await expect(hoverCard(page)).toHaveCount(0);
   });
 });
+
+test("Claude Code のセッションのカードから、その Claude Code のセッション ID をコピーでき、押してもセッションは替わらない", async ({ page, installation, context }) => {
+  const conversation = "0f0e0d0c-1111-2222-3333-444455556666";
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // シェルの printf は Claude Code を名乗るだけで、sshc エンジンが番号を読む相手がいないので、番号の答えだけ作る。
+  await page.route("**/api/v1/terminal/sessions/*/conversation/id", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: conversation }) }));
+  await openApplication(page, installation);
+  await openShell(page);
+  await typeInTerminal(page, `${setTitle("mirage")}; ${reportProgramStatus("state=idle:app=claude-code")}`);
+  await expect(sessionRow(page, "mirage")).toBeVisible({ timeout: 15_000 });
+  await openShell(page);
+  await typeInTerminal(page, setTitle("pelican"));
+  await expect(sessionRow(page, "pelican")).toBeVisible({ timeout: 15_000 });
+  const mirage = sessionRow(page, "mirage").getByRole("button", { name: "mirage", exact: true });
+
+  await mirage.hover();
+  const card = hoverCard(page);
+  await card.getByRole("button", { name: "Copy session ID" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(conversation);
+  if (process.env.SSHC_HOVER_CARD_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_HOVER_CARD_VISUAL_DIR}/conversation-id-copied.png` });
+  // コピーしても、カードは残り、選んでいるセッションは pelican のままである。
+  await expect(card).toBeVisible();
+  await expect(mirage).not.toHaveAttribute("aria-current", "true");
+
+  // Claude Code でないセッションのカードには、コピーのボタンを出さない。
+  await sessionRow(page, "pelican").getByRole("button", { name: "pelican", exact: true }).hover();
+  await expect(card).toContainText("pelican");
+  await expect(card.getByRole("button", { name: "Copy session ID" })).toHaveCount(0);
+});
