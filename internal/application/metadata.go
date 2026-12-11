@@ -193,8 +193,9 @@ type EmbeddedTerminal struct {
 	// ConversationViewは、Claude Codeが動いているターミナルを、初めにどの形で出すか。空ならターミナルだけ、
 	// splitならターミナルの右にチャット、conversationならチャットだけ。
 	ConversationView string `json:"conversationView,omitempty"`
-	// ConversationEnterSendsは、PCのチャットの入力欄でEnterを押すと送る。falseなら改行し、送るのはShift+Enterである。
-	ConversationEnterSends bool `json:"conversationEnterSends,omitempty"`
+	// ConversationEnterSendsは、PCのチャットの入力欄でEnterを押すと送るか。nilなら送り、改行はShift+Enterである。
+	// falseなら改行し、送るのはShift+Enterである。
+	ConversationEnterSends *bool `json:"conversationEnterSends,omitempty"`
 	// ConversationAutoLoadEarlierは、チャットを始めの側までさかのぼったとき、前の発言を自動で読み込むか。nilなら読み込む。
 	ConversationAutoLoadEarlier *bool `json:"conversationAutoLoadEarlier,omitempty"`
 	// ConversationBackgroundは、Claude Codeのチャットの後ろに、ターミナルの背景の画像を出すか。nilなら出す。

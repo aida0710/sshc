@@ -73,17 +73,17 @@ describe("ライブラリの画像の名前が変わったとき", () => {
 });
 
 describe("チャットの操作の設定", () => {
-  it("既定は、Enter で送らず、前の発言を自動で読み込み、保存した設定に書かない", () => {
-    expect(draftOf({})).toMatchObject({ conversationEnterSends: false, conversationAutoLoadEarlier: true });
+  it("既定は、Enter で送り、前の発言を自動で読み込み、保存した設定に書かない", () => {
+    expect(draftOf({})).toMatchObject({ conversationEnterSends: true, conversationAutoLoadEarlier: true });
     const saved = settingsOf(draftOf({}));
     expect(saved).not.toHaveProperty("conversationEnterSends");
     expect(saved).not.toHaveProperty("conversationAutoLoadEarlier");
   });
 
-  it("Enter で送ることと、自動で読み込まないことは、保存した設定に入り、読み直すと同じになる", () => {
-    const saved = settingsOf({ ...draftOf({}), conversationEnterSends: true, conversationAutoLoadEarlier: false });
-    expect(saved).toMatchObject({ conversationEnterSends: true, conversationAutoLoadEarlier: false });
-    expect(draftOf(saved)).toMatchObject({ conversationEnterSends: true, conversationAutoLoadEarlier: false });
+  it("Enter で送らないことと、自動で読み込まないことは、保存した設定に入り、読み直すと同じになる", () => {
+    const saved = settingsOf({ ...draftOf({}), conversationEnterSends: false, conversationAutoLoadEarlier: false });
+    expect(saved).toMatchObject({ conversationEnterSends: false, conversationAutoLoadEarlier: false });
+    expect(draftOf(saved)).toMatchObject({ conversationEnterSends: false, conversationAutoLoadEarlier: false });
   });
 });
 

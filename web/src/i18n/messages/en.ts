@@ -3901,7 +3901,7 @@ export const en = {
   "conversation.commandHelp": "See help",
   "terminal.conversationViewLabel": "Claude Code view",
   "terminal.conversationEnterSendsLabel": "Send with Enter in the chat on a PC",
-  "terminal.conversationEnterSendsHint": "When off, Enter starts a new line and Shift+Enter sends. When on, Shift+Enter starts a new line. A phone follows the text box setting under Behaviour.",
+  "terminal.conversationEnterSendsHint": "When on, Shift+Enter starts a new line. When off, Enter starts a new line and Shift+Enter sends. A phone follows the text box setting under Behaviour.",
   "terminal.conversationAutoLoadEarlierLabel": "Load earlier messages when you scroll back to them",
   "terminal.conversationAutoLoadEarlierHint": "When off, the button at the start of the conversation loads them.",
   "terminal.conversationBackgroundLabel": "Show the background image in the Claude Code chat",

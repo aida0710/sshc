@@ -357,7 +357,7 @@ In the chat you can:
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages. Scrolling back to the start of the conversation loads them. With that turned off in the settings, **Load earlier messages** at the start of the conversation loads them
 
-On a PC, Enter starts a new line and Shift+Enter sends. Ctrl+Enter (⌘+Enter on a Mac) sends too. With "Send with Enter in the chat on a PC" on in the settings, Enter sends and Shift+Enter starts a new line. A phone follows the text box setting ("Send with Enter in the phone's text box").
+On a PC, Enter sends and Shift+Enter starts a new line. Ctrl+Enter (⌘+Enter on a Mac) sends too. With "Send with Enter in the chat on a PC" off in the settings, Enter starts a new line and Shift+Enter sends. A phone follows the text box setting ("Send with Enter in the phone's text box").
 
 The font size shortcuts (Ctrl with `+`, `-`, and `0` by default), pressed in the chat, change the size of that chat's text. As in the terminal, the changed size is not saved.
 

@@ -3904,7 +3904,7 @@ export const ja = {
   "conversation.commandHelp": "ヘルプを見る",
   "terminal.conversationViewLabel": "Claude Codeの表示",
   "terminal.conversationEnterSendsLabel": "PCのチャットでEnterを押したら送信する",
-  "terminal.conversationEnterSendsHint": "オフのときは、Enterで改行し、Shift+Enterで送信します。オンのときは、Shift+Enterで改行します。スマホは「操作」の入力欄の設定に従います。",
+  "terminal.conversationEnterSendsHint": "オンのときは、Shift+Enterで改行します。オフのときは、Enterで改行し、Shift+Enterで送信します。スマホは「操作」の入力欄の設定に従います。",
   "terminal.conversationAutoLoadEarlierLabel": "さかのぼったら、前の発言を自動で読み込む",
   "terminal.conversationAutoLoadEarlierHint": "オフのときは、会話の始めのボタンで読み込みます。",
   "terminal.conversationBackgroundLabel": "Claude Codeのチャットに背景画像を表示する",

@@ -8094,7 +8094,8 @@ components:
         # Claude Code が動いているターミナルを、初めにどの形で出すか。split はターミナルの右にチャット、
         # conversation はチャットだけ。無いときはターミナルだけ。
         conversationView: { type: string, enum: [split, conversation] }
-        # PC のチャットの入力欄で Enter を押したときに送るか。無いときは改行し、送るのは Shift+Enter である。
+        # PC のチャットの入力欄で Enter を押したときに送るか。無いときは送り、改行は Shift+Enter である。false なら
+        # 改行し、送るのは Shift+Enter である。
         conversationEnterSends: { type: boolean }
         # チャットを始めの側までさかのぼったとき、前の発言を自動で読み込むか。無いときは読み込む。
         conversationAutoLoadEarlier: { type: boolean }

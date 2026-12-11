@@ -221,7 +221,7 @@ export function TerminalView({
   conversationView = "terminal",
   conversationBackground = true,
   conversationTint,
-  conversationEnterSends = false,
+  conversationEnterSends = true,
   conversationAutoLoadEarlier = true,
   conversationBackgroundImage = "",
   conversationBackgroundColor = "",
