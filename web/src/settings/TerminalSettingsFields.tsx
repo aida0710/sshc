@@ -11,7 +11,6 @@ import {
   minBrowserScrollbackLines,
 } from "../terminal/browserScrollback";
 import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
-import { fonts } from "../ui/monospaceFonts";
 import { palettes } from "../terminal/palettes";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
@@ -25,6 +24,8 @@ import type { ProgramBackgroundFill } from "../terminal/programBackground";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 import { BackgroundPlacementField } from "./TerminalLayoutFields";
+import { LightPaletteField } from "./LightPaletteField";
+import { TerminalFontField } from "./TerminalFontField";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
@@ -45,14 +46,8 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           unchosen={t("terminal.paletteFollowsTheme")}
         />
       </SettingRow>
-      <SettingRow setting="font" reset={fieldReset(props, ["font"])} label={t("terminal.fontLabel")} hint={t("terminal.fontHint")}>
-        <AppearancePicker
-          choices={fonts}
-          value={draft.font}
-          onChange={(next) => edit({ font: next })}
-          unchosen={t("terminal.fontFollowsSystem")}
-        />
-      </SettingRow>
+      <LightPaletteField {...props} />
+      <TerminalFontField {...props} />
       <SettingRow setting="font-size" reset={fieldReset(props, ["fontSize"])} label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
         <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })}
           label={t("terminal.fontSizeLabel")} range={fontSizeRange} placeholder={String(defaultFontSize)} />

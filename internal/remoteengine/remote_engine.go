@@ -63,7 +63,7 @@ var (
 // のカードの作業フォルダをこのホームで ~ から出す。11 までの相手は、この項目のある答えを断る。
 //
 // 13 は、設定のプリセットのターミナルに次の項目を足した番号である。12 までの相手は、これらの項目のある設定を断る。
-//   - ターミナルと接続先の見た目（appearance）: カーソル（cursorStyle、cursorBlink、cursorInactiveStyle、cursorWidth、
+//   - ターミナルと接続先の見た目（appearance）: lightPalette、fontFamily、カーソル（cursorStyle、cursorBlink、cursorInactiveStyle、cursorWidth、
 //     cursorColor）、選択範囲の色（selectionBackground、selectionForeground）、文字の太さ（fontWeight、fontWeightBold）、
 //     boldInBrightColors、minimumContrastRatio、lineHeight、letterSpacing、padding、backgroundFit、backgroundPosition
 //   - ターミナル: wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor、scrollbar、

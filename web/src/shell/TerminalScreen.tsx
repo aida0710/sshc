@@ -200,7 +200,9 @@ export function TerminalScreen({
           {...(appearance.palette === ""
             ? {}
             : { palette: appearance.palette })}
+          lightPalette={appearance.lightPalette}
           {...(appearance.font === "" ? {} : { font: appearance.font })}
+          fontFamily={appearance.fontFamily}
           {...(appearance.background === ""
             ? {}
             : { background: appearance.background, backgroundLibrary: appearance.backgroundFromConnection ? "shownEngine" as const : "thisMachine" as const })}

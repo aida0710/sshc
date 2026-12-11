@@ -1,5 +1,4 @@
 import type { components } from "../api/schema";
-import { fontStack } from "../ui/monospaceFonts";
 
 // チャットの見た目の設定（プリセットの terminal.conversationFontSize・conversationWidth・conversationFont・
 // conversationSpacing）と、それをチャットの板に置く CSS 変数に変える式。
@@ -104,9 +103,9 @@ function replyLineHeightRatio(spacing: ConversationSpacing, layout: Layout): num
 }
 
 // conversationLookVariables は、チャットの見た目を、チャットの板に置く CSS 変数にする。会話の文、吹き出し、
-// 入力欄はこの変数を読む。mobile は、画面がスマホの組み方（mobileViewportQuery）か。terminalFont は、ターミナルの
-// フォントの設定（monospaceFonts の名前。空ならシステムの等幅フォント）である。
-export function conversationLookVariables({ look, mobile, terminalFont }: { look: ConversationLook; mobile: boolean; terminalFont: string }) {
+// 入力欄はこの変数を読む。mobile は、画面がスマホの組み方（mobileViewportQuery）か。terminalFontStack は、ターミナルが
+// 描くフォントの並び（terminalFontChoice.ts）である。
+export function conversationLookVariables({ look, mobile, terminalFontStack }: { look: ConversationLook; mobile: boolean; terminalFontStack: string }) {
   const layout: Layout = mobile ? "mobile" : "desktop";
   const replySize = look.fontSize ?? standardConversationFontSize[layout];
   const gaps = look.spacing === "standard" ? standardGaps[layout] : chosenGaps[look.spacing];
@@ -118,7 +117,7 @@ export function conversationLookVariables({ look, mobile, terminalFont }: { look
     "--conversation-prompt-line-height": px((replySize * standardPromptLineHeight[layout]) / standardConversationFontSize[layout]),
     "--conversation-small-text-size": smallerThanReply({ replySize, standardSize: standardSmallTextSize[layout], layout }),
     "--conversation-code-block-text-size": smallerThanReply({ replySize, standardSize: standardCodeBlockTextSize[layout], layout }),
-    "--conversation-font": look.font === "terminal" ? fontStack(terminalFont) : "var(--app-font-family)",
+    "--conversation-font": look.font === "terminal" ? terminalFontStack : "var(--app-font-family)",
     "--conversation-message-gap": px(gaps.message),
     "--conversation-paragraph-gap": px(gaps.paragraph),
     "--conversation-list-item-gap": px(gaps.listItem),

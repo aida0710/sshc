@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { defaultStack, knownFont } from "../ui/monospaceFonts";
+import { defaultStack } from "../ui/monospaceFonts";
+import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
 
-export function useTerminalFont(name: string, fontSize: number): string {
-  const font = knownFont(name);
-  const description = font === null ? "" : `${fontSize}px ${font.stack}`;
+// useTerminalFont は、ターミナルに渡すフォントの並び。選んだフォントを読み込むまでは、既定の並びを返す。
+export function useTerminalFont(choice: TerminalFontChoice, fontSize: number): string {
+  const stack = terminalFontStack(choice);
+  const description = chosenFont(choice) ? `${fontSize}px ${stack}` : "";
   const [loadedDescription, setLoadedDescription] = useState("");
   const fontSet = document.fonts;
 
@@ -16,9 +18,9 @@ export function useTerminalFont(name: string, fontSize: number): string {
     return () => { active = false; };
   }, [description, fontSet]);
 
-  if (font === null) return defaultStack;
+  if (description === "") return defaultStack;
   // xterm caches cell measurements. Applying an unloaded font leaves those
   // measurements on the fallback even after the browser draws the new glyphs.
   const ready = fontSet === undefined || loadedDescription === description || fontSet.check(description);
-  return ready ? font.stack : defaultStack;
+  return ready ? stack : defaultStack;
 }

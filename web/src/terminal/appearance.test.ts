@@ -13,7 +13,7 @@ describe("resolveAppearance", () => {
 
   it("keeps the overall font when the connection only chose a palette", () => {
     const resolved = resolveAppearance({ palette: "nord" }, { palette: "dracula", font: "jetbrains-mono" });
-    expect(resolved).toEqual({ palette: "nord", font: "jetbrains-mono", background: "", backgroundFromConnection: false, tint: undefined, backgroundColor: "" });
+    expect(resolved).toEqual({ palette: "nord", lightPalette: "", font: "jetbrains-mono", fontFamily: "", background: "", backgroundFromConnection: false, tint: undefined, backgroundColor: "" });
   });
 
   it("reads an empty choice as no choice, not as a reset of everything", () => {
@@ -23,7 +23,9 @@ describe("resolveAppearance", () => {
   it("chooses nothing when nobody chose", () => {
     expect(resolveAppearance(undefined, undefined)).toEqual({
       palette: "",
+      lightPalette: "",
       font: "",
+      fontFamily: "",
       background: "",
       backgroundFromConnection: false,
       tint: undefined,
@@ -86,5 +88,22 @@ describe("chooseAppearance", () => {
   it("carries every other field of the metadata untouched", () => {
     const next = chooseAppearance({ identity, colour: "#123456", tags: ["a"] }, { palette: "nord" });
     expect(next).toEqual({ identity, colour: "#123456", tags: ["a"], appearance: { palette: "nord" } });
+  });
+});
+
+describe("配色とライト用の配色、フォントと名前で書いた並び", () => {
+  it("接続が配色を選んでいれば、プリセットのライト用の配色を足さない", () => {
+    const resolved = resolveAppearance({ palette: "nord" }, { palette: "dracula", lightPalette: "github-light" });
+    expect(resolved).toMatchObject({ palette: "nord", lightPalette: "" });
+  });
+
+  it("接続が名前でフォントを書いていれば、プリセットの用意したフォントを使わない", () => {
+    const resolved = resolveAppearance({ fontFamily: "Consolas" }, { font: "jetbrains-mono" });
+    expect(resolved).toMatchObject({ font: "", fontFamily: "Consolas" });
+  });
+
+  it("接続が選んでいなければ、プリセットの組をそのまま使う", () => {
+    const resolved = resolveAppearance({ background: "harbor.png" }, { palette: "dracula", lightPalette: "github-light", fontFamily: "Consolas" });
+    expect(resolved).toMatchObject({ palette: "dracula", lightPalette: "github-light", font: "", fontFamily: "Consolas" });
   });
 });

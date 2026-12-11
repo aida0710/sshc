@@ -154,7 +154,7 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		RestartPrograms:        &off,
 		LocalShellProfile:      "fish",
 		Appearance: &TerminalAppearance{
-			Palette: "dracula", CursorStyle: "bar", CursorBlink: &off, CursorInactiveStyle: "none", CursorWidth: 2,
+			Palette: "dracula", LightPalette: "github-light", FontFamily: "Cascadia Code, Noto Sans Mono CJK JP", CursorStyle: "bar", CursorBlink: &off, CursorInactiveStyle: "none", CursorWidth: 2,
 			CursorColor: "#ffcc00", SelectionBackground: "#264f78", SelectionForeground: "#ffffff",
 			FontWeight: 300, FontWeightBold: 600, BoldInBrightColors: &off, MinimumContrastRatio: 4.5,
 			LineHeight: 1.2, LetterSpacing: 1, Padding: 16, BackgroundFit: "tile", BackgroundPosition: "top-left",
@@ -262,6 +262,11 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"unknown background corner":  {Appearance: &TerminalAppearance{BackgroundPosition: "middle"}},
 		"inactive pane too faint":    {InactivePaneOpacity: 30},
 		"inactive pane over 100":     {InactivePaneOpacity: 101},
+		"font list with a quote":     {Appearance: &TerminalAppearance{FontFamily: `"Fira Code"`}},
+		"font list ending a rule":    {Appearance: &TerminalAppearance{FontFamily: "Fira Code; color: red"}},
+		"font list with empty name":  {Appearance: &TerminalAppearance{FontFamily: "Fira Code,,Consolas"}},
+		"font list too long":         {Appearance: &TerminalAppearance{FontFamily: strings.Repeat("a", 257)}},
+		"light palette too long":     {Appearance: &TerminalAppearance{LightPalette: strings.Repeat("p", 65)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := setStandardTerminal(t, service, settings); !errors.Is(err, ErrMetadataTerminal) {

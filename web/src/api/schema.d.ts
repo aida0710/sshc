@@ -4920,7 +4920,9 @@ export interface components {
         };
         TerminalAppearance: {
             palette?: string;
+            lightPalette?: string;
             font?: string;
+            fontFamily?: string;
             background?: string;
             backgroundTint?: number;
             backgroundColor?: string;

@@ -27,7 +27,7 @@ function deferredFont() {
 describe("useTerminalFont", () => {
   it("keeps the fallback until the selected font is available", async () => {
     const font = deferredFont();
-    const { result } = renderHook(() => useTerminalFont("jetbrains-mono", 13));
+    const { result } = renderHook(() => useTerminalFont({ name: "jetbrains-mono", family: "" }, 13));
     expect(result.current).toBe(defaultStack);
     expect(font.load).toHaveBeenCalledWith(`13px ${fontStack("jetbrains-mono")}`);
     await act(async () => { font.resolve(); });
@@ -37,13 +37,13 @@ describe("useTerminalFont", () => {
   it("uses an already loaded font on the first render", () => {
     deferredFont();
     vi.mocked(document.fonts.check).mockReturnValue(true);
-    const { result } = renderHook(() => useTerminalFont("jetbrains-mono", 13));
+    const { result } = renderHook(() => useTerminalFont({ name: "jetbrains-mono", family: "" }, 13));
     expect(result.current).toBe(fontStack("jetbrains-mono"));
   });
 
   it("does not restore an old selection when its font finishes loading", async () => {
     const font = deferredFont();
-    const { result, rerender } = renderHook(({ name }) => useTerminalFont(name, 13), { initialProps: { name: "jetbrains-mono" } });
+    const { result, rerender } = renderHook(({ name }) => useTerminalFont({ name, family: "" }, 13), { initialProps: { name: "jetbrains-mono" } });
     rerender({ name: "" });
     await act(async () => { font.resolve(); });
     expect(result.current).toBe(defaultStack);
@@ -51,15 +51,24 @@ describe("useTerminalFont", () => {
 
   it("keeps a usable fallback when loading fails", async () => {
     const font = deferredFont();
-    const { result } = renderHook(() => useTerminalFont("jetbrains-mono", 13));
+    const { result } = renderHook(() => useTerminalFont({ name: "jetbrains-mono", family: "" }, 13));
     await act(async () => { font.reject(); });
     await waitFor(() => expect(result.current).toBe(defaultStack));
   });
 
   it("uses the system font without requesting a web font", () => {
     const font = deferredFont();
-    const { result } = renderHook(() => useTerminalFont("", 13));
+    const { result } = renderHook(() => useTerminalFont({ name: "", family: "" }, 13));
     expect(result.current).toBe(defaultStack);
     expect(font.load).not.toHaveBeenCalled();
+  });
+
+  it("名前で書いたフォントの並びを、読み込んでから使う", async () => {
+    const font = deferredFont();
+    const { result } = renderHook(() => useTerminalFont({ name: "", family: "Cascadia Code" }, 13));
+    expect(result.current).toBe(defaultStack);
+    expect(font.load).toHaveBeenCalledWith(`13px "Cascadia Code", ${defaultStack}`);
+    await act(async () => { font.resolve(); });
+    expect(result.current).toBe(`"Cascadia Code", ${defaultStack}`);
   });
 });

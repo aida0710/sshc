@@ -2,7 +2,9 @@
 import type { CSSProperties } from "react";
 import { defaultTint } from "../terminal/appearance";
 import { useBackgroundImage } from "../terminal/backgroundImage";
-import { fontStack } from "../ui/monospaceFonts";
+import { useTheme } from "../theme/context";
+import { chosenFont, terminalFontStack } from "../terminal/terminalFontChoice";
+import { paletteForScheme } from "../terminal/themePalette";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
@@ -24,14 +26,18 @@ const previewCursorShapes: Record<CursorStyle, string> = {
 // 選んだ配色・フォント・大きさ・太さ・カーソル・選択範囲の色・背景が、保存する前にどう見えるかを示す、動かない
 // ターミナルの見本。
 export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
-  const { palette, font, background, tint, backgroundColor, fontSize } = draft;
+  const { background, tint, backgroundColor, fontSize } = draft;
+  const { scheme } = useTheme();
+  // 見本は、いまの画面のテーマで使う配色で描く。
+  const palette = paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
+  const fontChoice = { name: draft.font, family: draft.fontFamily };
   const backgroundURL = useBackgroundImage(background, "shownEngine");
   const chosenSize = Number(fontSize);
   const previewSize = Number.isFinite(chosenSize) && chosenSize >= fontSizeRange.min && chosenSize <= fontSizeRange.max ? chosenSize : defaultFontSize;
   const hasBackground = background !== "" && backgroundURL !== "";
   const style = {
     color: "var(--ui-term-fg)",
-    fontFamily: fontStack(font),
+    fontFamily: terminalFontStack(fontChoice),
     fontSize: previewSize,
     fontWeight: draft.fontWeight,
     letterSpacing: draft.letterSpacing,
@@ -56,7 +62,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
       aria-hidden="true"
       data-terminal-preview=""
       {...(palette === "" ? {} : { "data-term-palette": palette })}
-      {...(font === "" ? {} : { "data-term-font": font })}
+      {...(chosenFont(fontChoice) ? { "data-term-font": fontChoice.family === "" ? fontChoice.name : "named" } : {})}
       {...(hasBackground ? { "data-term-background": background } : {})}
       style={style}
       className="overflow-hidden whitespace-nowrap rounded-inset border border-line bg-term-bg font-mono"

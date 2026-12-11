@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -93,7 +94,11 @@ type HostMetadata struct {
 // TerminalAppearance は、ターミナルの見た目の選択である。
 type TerminalAppearance struct {
 	Palette string `json:"palette,omitempty"`
-	Font    string `json:"font,omitempty"`
+	// LightPalette は、画面のテーマがライトのあいだに使う配色の名前である。theme はテーマに合わせる。空なら Palette と同じ。
+	LightPalette string `json:"lightPalette,omitempty"`
+	Font         string `json:"font,omitempty"`
+	// FontFamily は、名前で書いたフォントの並びである。空でなければ Font より先に使う。
+	FontFamily string `json:"fontFamily,omitempty"`
 	// Background は、置いてある画像の名前である。中身は運ばない。
 	Background string `json:"background,omitempty"`
 	// BackgroundTint は、画像の上にかぶせる濃さ（0〜100）である。
@@ -174,6 +179,27 @@ const (
 	maxInactivePaneOpacity = 100
 )
 
+// fontFamilyName は、フォントの並びの1つの名前である。画面はこの並びを、名前ごとに引用符で囲んで CSS と xterm.js の
+// canvas のフォントに書く。引用符・セミコロン・括弧などを通さないので、書いた先の文の区切りを変えられない。
+var fontFamilyName = regexp.MustCompile(`^[\p{L}\p{N} _.\-]+$`)
+
+// maxFontFamilyListLength は、フォントの並びの長さの上限である。名前を数個並べても収まる長さにする。
+const maxFontFamilyListLength = 256
+
+// isFontFamilyList は、text が、コンマで区切ったフォントの名前の並びかを答える。名前の前後の空白は数えない。
+func isFontFamilyList(text string) bool {
+	if len(text) > maxFontFamilyListLength {
+		return false
+	}
+	for _, name := range strings.Split(text, ",") {
+		trimmed := strings.TrimSpace(name)
+		if trimmed == "" || !fontFamilyName.MatchString(trimmed) {
+			return false
+		}
+	}
+	return true
+}
+
 var (
 	backgroundFits      = []string{"", "contain", "stretch", "original", "tile"}
 	backgroundPositions = []string{"", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"}
@@ -188,8 +214,12 @@ func validateAppearance(appearance *TerminalAppearance) error {
 	if appearance == nil {
 		return nil
 	}
-	if len(appearance.Palette) > maxAppearanceNameLength || len(appearance.Font) > maxAppearanceNameLength {
+	if len(appearance.Palette) > maxAppearanceNameLength || len(appearance.LightPalette) > maxAppearanceNameLength ||
+		len(appearance.Font) > maxAppearanceNameLength {
 		return fmt.Errorf("%w: appearance name", ErrMetadataTerminal)
+	}
+	if appearance.FontFamily != "" && !isFontFamilyList(appearance.FontFamily) {
+		return fmt.Errorf("%w: fontFamily", ErrMetadataTerminal)
 	}
 	if len(appearance.Background) > MaxBackgroundNameLength {
 		return fmt.Errorf("%w: appearance background", ErrMetadataTerminal)
