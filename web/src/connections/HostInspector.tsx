@@ -142,6 +142,7 @@ export function HostInspector({
         <EditorSection title={t("inspector.terminalHeading")} meta={t("inspector.terminalFollowsApp")}>
           <FieldRow density="editor" label={t("connection.paletteLabel")}>
             <AppearancePicker
+              label={t("connection.paletteLabel")}
               choices={palettes}
               value={draft.appearance?.palette ?? ""}
               onChange={(chosen) => setDraft(chooseAppearance(draft, { palette: chosen }))}
@@ -151,6 +152,7 @@ export function HostInspector({
 
           <FieldRow density="editor" label={t("connection.fontLabel")}>
             <AppearancePicker
+              label={t("connection.fontLabel")}
               choices={fonts}
               value={draft.appearance?.font ?? ""}
               onChange={(chosen) => setDraft(chooseAppearance(draft, { font: chosen }))}
