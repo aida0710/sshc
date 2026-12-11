@@ -159,11 +159,11 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   // 入力欄には、フォーカスの枠を出さない。
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS("outline-style", "none");
-  // PC では、Enter は改行し、Shift+Enter が送る。
-  await field.press("Enter");
+  // PC では、Shift+Enter は改行し、Enter が送る。
+  await field.press("Shift+Enter");
   await expect(field).toHaveValue("push the branch too\n");
   await field.press("Backspace");
-  await field.press("Shift+Enter");
+  await field.press("Enter");
   await expect(field).toHaveValue("");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("push the branch too");
   await changeDisplayLanguage(page, "ja");
@@ -207,7 +207,7 @@ test("a permission question is answered from the chat, and nothing else is sent 
   // 許可の確認のあいだにターミナルへ送った Enter は「はい」になる。入力欄からは送らない。
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
-  await field.press("Shift+Enter");
+  await field.press("Enter");
   await expect(field).toHaveValue("push the branch too");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
 
@@ -234,15 +234,15 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   // チャットの文は貼り付けと Enter で送るので、送ると打ちかけの文の後ろにつながる。送らずに、入力欄の文を残す。
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
-  await field.press("Shift+Enter");
+  await field.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Claude Code's input in the terminal has unsent text." })).toBeVisible();
   await expect(field).toHaveValue("push the branch too");
   await changeDisplayLanguage(page, "ja");
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Shift+Enter");
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "pc-conversation-terminal-draft");
   await page.setViewportSize(phoneScreen);
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Shift+Enter");
+  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
   await capture(page, "phone-conversation-terminal-draft");
   // スマホのターミナルの入力欄はチャットと同じ文を持つので、ターミナルの画面だけを見る。
@@ -785,7 +785,7 @@ test("an image attached in the chat is handed to Claude Code before the text is 
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("what is in this picture");
   await capture(page, "conversation-image-attached");
-  await field.press("Shift+Enter");
+  await field.press("Enter");
   await expect(field).toHaveValue("");
   await expect(attached).toHaveCount(0);
   expect(received).toBe(picture.length);
@@ -984,22 +984,22 @@ async function chooseChatLook(page: Page, look: { fontSize: string; width: strin
   await page.goto(new URL("/terminal", page.url()).toString());
 }
 
-test("with sending by Enter chosen in the settings, Enter sends from the chat on a PC and Shift+Enter starts a new line", async ({ page, installation }) => {
+test("with sending by Enter turned off in the settings, Enter starts a new line in the chat on a PC and Shift+Enter sends", async ({ page, installation }) => {
   test.setTimeout(90_000);
   await answerConversation(page, []);
   await openApplication(page, installation);
   await openChatSettings(page);
-  await page.getByRole("checkbox", { name: "Send with Enter in the chat on a PC" }).check();
+  await page.getByRole("checkbox", { name: "Send with Enter in the chat on a PC" }).uncheck();
   await saveSettings(page);
   await page.goto(new URL("/terminal", page.url()).toString());
   await runClaudeCodeStandIn(page, "state=idle");
   await showView(page, "Chat");
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await field.fill("push the branch too");
-  await field.press("Shift+Enter");
+  await field.press("Enter");
   await expect(field).toHaveValue("push the branch too\n");
   await field.press("Backspace");
-  await field.press("Enter");
+  await field.press("Shift+Enter");
   await expect(field).toHaveValue("");
 });
 
