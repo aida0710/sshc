@@ -406,21 +406,53 @@ func TestRewrittenRemoteTranscriptIsReadFromItsStart(t *testing.T) {
 	}
 }
 
+// saveRemoteImage は、接続先の前面の Claude Code に渡す画像を書き、その場所を返す。
+func saveRemoteImage(t *testing.T, remote *fakeRemote) string {
+	t.Helper()
+	attachedImages, err := claudecode.NewRemoteFinder(remote).FindAttachedImages(context.Background())
+	if err != nil {
+		t.Fatalf("FindAttachedImages() = %v", err)
+	}
+	path, err := attachedImages.Save(onePixelPNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestImageForRemoteClaudeCodeIsWrittenInTheCacheFolderOfItsUser(t *testing.T) {
 	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
-	foreground, err := claudecode.NewRemoteFinder(remote).Find(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	path, err := foreground.AttachedImages.Save(onePixelPNG)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := saveRemoteImage(t, remote)
 	if !strings.HasPrefix(path, remoteCache+"/sshc/attached-images/") || !strings.HasSuffix(path, ".png") {
 		t.Fatalf("path = %q", path)
 	}
 	if _, err := os.Stat(remote.local(path)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestImageIsTakenForRemoteClaudeCodeThatHasNotSaidAnythingYet(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	// 起動してまだ1度も発言していない Claude Code には、会話の記録のファイルが無い。
+	if err := os.Remove(remote.local(remoteConfig + "/projects/-work-pelican/" + sessionID + ".jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claudecode.NewRemoteFinder(remote).Find(context.Background()); !errors.Is(err, claudecode.ErrNoTranscript) {
+		t.Fatalf("Find() = %v, want ErrNoTranscript", err)
+	}
+	if path := saveRemoteImage(t, remote); !strings.HasPrefix(path, remoteCache+"/sshc/attached-images/") {
+		t.Fatalf("path = %q", path)
+	}
+}
+
+func TestImageIsRefusedWhenNoRemoteClaudeCodeIsInFront(t *testing.T) {
+	remote := newPelican(t, userLine(t, "u1", "deploy dunlin"))
+	// 前面のプログラムが、動いているあいだの記録を持たない（Claude Code でない）。
+	if err := os.Remove(remote.local(remoteConfig + "/sessions/" + strconv.Itoa(remoteClaudeCode) + ".json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claudecode.NewRemoteFinder(remote).FindAttachedImages(context.Background()); !errors.Is(err, claudecode.ErrNoClaudeCode) {
+		t.Fatalf("FindAttachedImages() = %v, want ErrNoClaudeCode", err)
 	}
 }
 

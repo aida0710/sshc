@@ -14,8 +14,9 @@ export type ConversationSource = {
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<Conversation | null>;
   // terminalSessionConversationImage は、会話の項目に付いた画像1枚を返す。
   terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
-  // attachTerminalSessionConversationImage は、チャットから送る画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
-  attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string>;
+  // attachTerminalSessionConversationImage は、Claude Code に渡す画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
+  // 前面に Claude Code がいなければ null。
+  attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string | null>;
 };
 
 // ConversationNotices は、会話が変わったことの、エンジンからの知らせである（ターミナルのストリームで届く）。

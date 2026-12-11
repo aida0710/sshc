@@ -1331,7 +1331,11 @@ export const ja = {
   "terminal.outputSkipped":
     "出力が画面の描画より速かったため、sshcエンジンの再生バッファに残っていない部分をスキップしました。",
   "terminal.clipboardRefused": "クリップボードにアクセスできませんでした。",
-  "terminal.pasteImageUnsupported": "画像は貼り付けられません。ターミナルへ送れるのは文字だけです。",
+  "terminal.pasteImageNeedsClaudeCode": "画像を貼り付けられるのは、Claude Codeを実行しているときだけです。",
+  "terminal.pasteImageWhileAsked": "Claude Codeの確認に答えてから、画像を貼り付けてください。",
+  "terminal.pasteImageSending": "画像をClaude Codeに送信しています…",
+  "terminal.pasteImageTooLarge": "20 MiBを超える画像は貼り付けられません。",
+  "terminal.pasteImageNotRead": "画像をClaude Codeに渡せませんでした。もう一度貼り付けてください。",
   "terminal.pasteEmpty": "クリップボードに貼り付けられる文字がありません。",
   "terminal.saveScrollback": "スクロールバックをファイルに保存",
   "terminal.saveScrollbackEmpty": "保存する出力がありません。",

@@ -1328,7 +1328,11 @@ export const en = {
   "terminal.outputSkipped":
     "Output came faster than this window could draw it, so the part no longer in the engine replay buffer was skipped.",
   "terminal.clipboardRefused": "The clipboard could not be accessed.",
-  "terminal.pasteImageUnsupported": "Images cannot be pasted. Only text can be sent to the terminal.",
+  "terminal.pasteImageNeedsClaudeCode": "Images can be pasted only while Claude Code is running.",
+  "terminal.pasteImageWhileAsked": "Answer Claude Code before pasting an image.",
+  "terminal.pasteImageSending": "Sending the image to Claude Code…",
+  "terminal.pasteImageTooLarge": "An image over 20 MiB cannot be pasted.",
+  "terminal.pasteImageNotRead": "The image could not be handed to Claude Code. Paste it again.",
   "terminal.pasteEmpty": "The clipboard has no text to paste.",
   "terminal.saveScrollback": "Save scrollback to a file",
   "terminal.saveScrollbackEmpty": "There is no output to save.",

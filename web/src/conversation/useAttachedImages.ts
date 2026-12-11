@@ -1,35 +1,14 @@
 import { useRef, useState } from "react";
 import { blobDataURL } from "../ui/blobDataURL";
-import type { TerminalScreen } from "./terminalScreen";
-
-// maximumAttachedImageBytes は、チャットから送る画像1枚の大きさの上限である。エンジンの受け口の上限
-// （httpserver の MaxConversationImageBodyCeiling）と同じにする。
-const maximumAttachedImageBytes = 20 << 20;
-// imageReadLimitMs は、画像の場所を貼り付けてから、Claude Code が読んで入力欄に印を出すまで待つ上限である。
-// 大きい画像でも1秒ほどで出る。
-const imageReadLimitMs = 15_000;
-// imageMark は、Claude Code が、読んだ画像の代わりに入力欄に出す印の始まりである（[Image #1]）。
-const imageMark = "[Image #";
+import { handImageToClaudeCode, maximumAttachedImageBytes, type ClaudeCodeInput } from "./claudeCodeImageHandOver";
 
 // AttachedImage は、入力欄に付けた、まだ送っていない画像である。
 export type AttachedImage = { id: number; contents: Blob; previewURL: string };
 
 export type AttachedImageProblem = "too-large" | "not-sent";
 
-function imageMarkCount(text: string): number {
-  return text.split(imageMark).length - 1;
-}
-
-// useAttachedImages は、チャットの入力欄に付けた画像を持ち、Claude Code に渡す。
-//
-// 画像は、Claude Code と同じマシン（SSH のセッションなら接続先）のファイルに書き、その場所を Claude Code の入力欄に
-// 貼り付ける。Claude Code は貼り付けた場所の画像を読み、入力欄に [Image #n] の印を出す。読み終える前に文を送ると画像が付かないので（2.1.335 で
-// 確認）、印が出るのを待ってから次へ進む。
-export function useAttachedImages({ attach, screen, sendPaste, onProblem }: {
-  // attach は、画像を Claude Code と同じマシンのファイルに書き、その場所を返す。
-  attach: (image: Blob) => Promise<string>;
-  screen: Pick<TerminalScreen, "redrawn" | "shownText">;
-  sendPaste: (text: string) => void;
+// useAttachedImages は、チャットの入力欄に付けた画像を持ち、送るときに Claude Code に渡す。
+export function useAttachedImages({ attach, screen, sendPaste, onProblem }: ClaudeCodeInput & {
   onProblem: (problem: AttachedImageProblem) => void;
 }) {
   const [images, setImages] = useState<AttachedImage[]>([]);
@@ -59,11 +38,7 @@ export function useAttachedImages({ attach, screen, sendPaste, onProblem }: {
     setHandingOver(true);
     try {
       for (const image of images) {
-        const path = await attach(image.contents);
-        const marksBefore = imageMarkCount(screen.shownText());
-        const read = screen.redrawn(imageReadLimitMs, () => imageMarkCount(screen.shownText()) > marksBefore);
-        sendPaste(path);
-        if (!(await read)) throw new Error("image_not_read");
+        if ((await handImageToClaudeCode(image.contents, { attach, screen, sendPaste })) !== "read") throw new Error("image_not_read");
         remove(image.id);
       }
       return true;

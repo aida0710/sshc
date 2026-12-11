@@ -19,7 +19,7 @@ type Files interface {
 	OpenAt(path string, offset int64) (io.ReadCloser, error)
 }
 
-// WritableFiles は、チャットから送る画像を書くこともできる Files である。
+// WritableFiles は、Claude Code に渡す画像を書くこともできる Files である。
 type WritableFiles interface {
 	Files
 	// MakeDirectory は、フォルダ path を、ユーザーだけが使える権限（0700）で作る。親のフォルダは作らない。

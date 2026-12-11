@@ -1,6 +1,9 @@
 
 export type ClipboardAccess = {
   readText(): Promise<string>;
+  // readImages は、クリップボードにある画像を返す。読めないブラウザと、読むのを断られたときは、無いものとして
+  // 空を返す。
+  readImages(): Promise<Blob[]>;
   writeText(text: string): Promise<void>;
   // writeTextAndHTML puts the same text in both forms: a rich editor pastes the
   // HTML, anything else the plain text.
@@ -52,6 +55,18 @@ export const clipboard: ClipboardAccess = {
   async readText() {
     if (navigator.clipboard === undefined) throw new Error("clipboard_unavailable");
     return navigator.clipboard.readText();
+  },
+  async readImages() {
+    if (navigator.clipboard?.read === undefined) return [];
+    try {
+      const items = await navigator.clipboard.read();
+      return await Promise.all(items.flatMap((item) => {
+        const type = item.types.find((candidate) => candidate.startsWith("image/"));
+        return type === undefined ? [] : [item.getType(type)];
+      }));
+    } catch {
+      return [];
+    }
   },
   async writeText(text: string) {
     try {

@@ -394,6 +394,15 @@ You can choose:
 
 Neither the preview nor the original paste is stored. The review stays open while the terminal display changes, and is withdrawn when a reconnect replaces the shell.
 
+### Pasting an image
+
+Paste an image into a terminal that is running Claude Code, and `[Image #1]` appears in Claude Code's prompt, so the image goes with what you send. A copied screenshot can be pasted as it is.
+
+- PNG, JPEG, GIF and WebP, up to 20 MiB each
+- Paste with Ctrl+V (Command+V on a Mac), Ctrl+Shift+V or a right click
+- In an SSH session the image is written to the cache folder on the remote host (`~/.cache/sshc/attached-images`) and Claude Code is given its path. The file is removed an hour later
+- An image cannot be pasted into a terminal that is not running Claude Code
+
 ### OSC 52
 
 OSC 52 lets remote software write to the device clipboard. It is off by default. Turn it on only while you use connections you trust.

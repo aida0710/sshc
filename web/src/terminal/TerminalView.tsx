@@ -8,7 +8,7 @@ import { ConversationImageLoaderContext } from "../conversation/ConversationImag
 import { conversationBackgroundOf } from "../conversation/conversationBackground";
 import { ConversationPanel } from "../conversation/ConversationPanel";
 import { standardConversationLook, type ConversationLook } from "../conversation/conversationLook";
-import { defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
+import { claudeCodeProgram, defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import type { TerminalScreen } from "../conversation/terminalScreen";
@@ -76,6 +76,7 @@ import { defaultBrowserScrollbackLines } from "./browserScrollback";
 import { TerminalPasteDialog } from "./TerminalPasteDialog";
 import { TerminalComposer } from "./TerminalComposer";
 import { useTerminalComposer } from "./useTerminalComposer";
+import { usePastedImages } from "./usePastedImages";
 import { terminalCommandApiFor } from "./commands/commandApi";
 import { forwardApiFor } from "./forwardApi";
 import { useLocalWindowsPaths } from "./useLocalWindowsPaths";
@@ -468,6 +469,15 @@ export function TerminalView({
     sendKey: (key) => assembled.current?.sendKey(key),
     notice: setTerminalNotice,
   });
+  const pasteImages = usePastedImages({
+    claudeCode: {
+      attach: (image) => api.attachTerminalSessionConversationImage(session.id, image),
+      screen: conversationScreen,
+      sendPaste: (text) => assembled.current?.paste(text),
+      asking: session.programStatus?.app === claudeCodeProgram && session.programStatus.state === "blocked",
+    },
+    notice: setTerminalNotice,
+  });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
   // chatCoversTerminal は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
@@ -555,6 +565,7 @@ export function TerminalView({
         programBackground: setProgramBackground,
         reviewPaste: (text) => setPendingPaste({ sessionId: session.id, raw: text }),
         dropPasteReview: () => setPendingPaste(null),
+        pasteImages,
         zoom,
         selectLink: selectLinkAt,
         openLink: openLinkAt,
@@ -1032,6 +1043,7 @@ export function TerminalView({
         enterSends={composerEnterSends}
         fieldRef={composer.fieldRef}
         onChange={composer.setText}
+        onPasteImages={pasteImages}
         onSecretChange={composer.setSecret}
         onSubmit={composer.submit}
       />}

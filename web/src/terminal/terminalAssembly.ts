@@ -119,6 +119,8 @@ export type TerminalWiring = {
   // reviewPaste は、確かめてから送る貼り付けを画面に渡す。dropPasteReview は、確かめている貼り付けを取り下げる。
   reviewPaste: (text: string) => void;
   dropPasteReview: () => void;
+  // pasteImages は、文字の無い貼り付けに入っていた画像を画面に渡す。
+  pasteImages: (images: readonly Blob[]) => void;
   // zoom は、このターミナルだけのフォントサイズ（size）と、そのときの設定の大きさ（base）を伝える。null は
   // 設定の大きさに戻す。
   zoom: (zoomed: { base: number; size: number } | null) => void;
@@ -464,7 +466,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
     coarsePointer: () => live().touch,
     settings: () => live().clipboardSettings,
     refuse: () => wiring.problem(translate("terminal.clipboardRefused")),
-    nothingToPaste: (image) => wiring.notice(translate(image ? "terminal.pasteImageUnsupported" : "terminal.pasteEmpty")),
+    nothingToPaste: () => wiring.notice(translate("terminal.pasteEmpty")),
+    pasteImages: wiring.pasteImages,
     // 貼り付けの知らせを有効にしたプログラムへは、貼り付けをプログラムへの答えとして送る。答えの send は画面を
     // 動かさないので、ここで一番下へ戻す。
     takePaste: (items) => {

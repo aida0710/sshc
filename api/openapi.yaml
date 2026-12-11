@@ -2259,7 +2259,7 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   # 会話の項目に付いた画像1枚。会話の答えが渡した ID で取りに来る。
-  # チャットから送る画像を、セッションのシェルが動くマシンのファイルに書く。答えの path を Claude Code の入力欄に
+  # チャットから送る画像と、ターミナルに貼り付けた画像を、セッションのシェルが動くマシンのファイルに書く。答えの path を Claude Code の入力欄に
   # 貼り付けると、Claude Code が画像として読む。
   /api/v1/terminal/sessions/{id}/conversation/images:
     post:

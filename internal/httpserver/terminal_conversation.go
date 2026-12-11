@@ -86,7 +86,7 @@ func (h TerminalHandlers) ConversationImage(c *echo.Context) error {
 	return c.Blob(http.StatusOK, mediaType, contents)
 }
 
-// conversationImagesRoute は、チャットから送る画像を受け取る操作である。
+// conversationImagesRoute は、Claude Code に渡す画像を受け取る操作である。
 const conversationImagesRoute = "/api/v1/terminal/sessions/:id/conversation/images"
 
 // isConversationImagesPath は、path が conversationImagesRoute の形かを返す。
@@ -99,13 +99,14 @@ func isConversationImagesPath(path string) bool {
 	return found && id != "" && rest == "conversation/images"
 }
 
-// MaxConversationImageBodyCeiling は、チャットから送る画像1枚の大きさの上限である。スマホの写真やスクリーン
+// MaxConversationImageBodyCeiling は、Claude Code に渡す画像1枚の大きさの上限である。スマホの写真やスクリーン
 // ショットが収まる。Claude Code は、読んだ画像を自分で縮めてから送る。
 const MaxConversationImageBodyCeiling = int64(20 << 20)
 
-// AttachConversationImage は、チャットから送る画像を、セッションの前面の Claude Code が動くマシン（ローカルシェルは
-// このマシン、SSH のセッションは接続先）のファイルに書き、その場所を答える。画面はその場所を Claude Code の入力欄に
-// 貼り付け、Claude Code が画像として読む。書く場所と名前はエンジンが決め、ブラウザからは受け取らない。
+// AttachConversationImage は、チャットから送る画像と、ターミナルに貼り付けた画像を、セッションの前面の Claude Code が
+// 動くマシン（ローカルシェルはこのマシン、SSH のセッションは接続先）のファイルに書き、その場所を答える。画面は
+// その場所を Claude Code の入力欄に貼り付け、Claude Code が画像として読む。書く場所と名前はエンジンが決め、
+// ブラウザからは受け取らない。まだ1度も発言していない Claude Code にも渡せる。
 func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	id, ok := sessionIDParam(c)
 	if !ok {
@@ -115,8 +116,8 @@ func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	if !ok {
 		return problem(c, http.StatusNotFound, "terminal_session_not_found")
 	}
-	foreground, err := session.ForegroundClaudeCode(c.Request().Context())
-	if errors.Is(err, claudecode.ErrNoTranscript) {
+	attachedImages, err := session.ClaudeCodeAttachedImages(c.Request().Context())
+	if errors.Is(err, claudecode.ErrNoClaudeCode) {
 		return problem(c, http.StatusConflict, "terminal_conversation_unavailable")
 	}
 	if err != nil {
@@ -129,7 +130,7 @@ func (h TerminalHandlers) AttachConversationImage(c *echo.Context) error {
 	if int64(len(contents)) > MaxConversationImageBodyCeiling {
 		return problem(c, http.StatusRequestEntityTooLarge, "request_body_too_large")
 	}
-	path, err := foreground.AttachedImages.Save(contents)
+	path, err := attachedImages.Save(contents)
 	if errors.Is(err, claudecode.ErrNotAnImage) {
 		return problem(c, http.StatusBadRequest, "terminal_conversation_not_an_image")
 	}

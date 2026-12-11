@@ -26,8 +26,9 @@ beforeEach(() => {
 function renderComposer({ value = "", sendable = true, enterSends = false, placeholder = undefined as string | undefined } = {}) {
   const onSubmit = vi.fn();
   const onChange = vi.fn();
-  render(<TerminalComposer value={value} secret={null} sendable={sendable} enterSends={enterSends} placeholder={placeholder} onChange={onChange} onSecretChange={vi.fn()} onSubmit={onSubmit} />);
-  return { onSubmit, onChange, field: screen.queryByRole("textbox", { name: "Text to send to the terminal" }) };
+  const onPasteImages = vi.fn();
+  render(<TerminalComposer value={value} secret={null} sendable={sendable} enterSends={enterSends} placeholder={placeholder} onChange={onChange} onPasteImages={onPasteImages} onSecretChange={vi.fn()} onSubmit={onSubmit} />);
+  return { onSubmit, onChange, onPasteImages, field: screen.queryByRole("textbox", { name: "Text to send to the terminal" }) };
 }
 
 // composerAsking renders the composer with a prompt to turn on and off, as TerminalView does.
@@ -35,7 +36,7 @@ function composerAsking({ value = "", secret = "", enterSends = false }: { value
   const onSubmit = vi.fn();
   const onSecretChange = vi.fn();
   const element = (answer: string | null) => (
-    <TerminalComposer value={value} secret={answer} sendable enterSends={enterSends} onChange={vi.fn()} onSecretChange={onSecretChange} onSubmit={onSubmit} />
+    <TerminalComposer value={value} secret={answer} sendable enterSends={enterSends} onChange={vi.fn()} onPasteImages={vi.fn()} onSecretChange={onSecretChange} onSubmit={onSubmit} />
   );
   const { rerender } = render(element(secret));
   return {
@@ -105,6 +106,21 @@ describe("TerminalComposer", () => {
     fireEvent.keyDown(field!, { key: "Enter", shiftKey: true });
 
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("hands over an image pasted into the field, and leaves pasted text to the field", () => {
+    const { field, onPasteImages } = renderComposer();
+    const screenshot = new File(["png"], "screenshot.png", { type: "image/png" });
+    const clipboardOf = (text: string, files: File[]) => ({
+      getData: (format: string) => format === "text/plain" ? text : "",
+      items: files.map((file) => ({ kind: "file", type: file.type, getAsFile: () => file })),
+    });
+
+    expect(fireEvent.paste(field!, { clipboardData: clipboardOf("", [screenshot]) })).toBe(false);
+    expect(onPasteImages).toHaveBeenCalledExactlyOnceWith([screenshot]);
+
+    expect(fireEvent.paste(field!, { clipboardData: clipboardOf("make test", []) })).toBe(true);
+    expect(onPasteImages).toHaveBeenCalledOnce();
   });
 
   it("says that the button presses Enter while nothing is typed", async () => {
@@ -223,7 +239,7 @@ describe("TerminalComposer", () => {
     it("gives fieldRef the field that takes the typing, and nothing once it is gone", () => {
       const fieldRef: RefObject<ComposerField | null> = { current: null };
       const element = (secret: string | null) => (
-        <TerminalComposer value="" secret={secret} sendable enterSends={false} fieldRef={fieldRef} onChange={vi.fn()} onSecretChange={vi.fn()} onSubmit={vi.fn()} />
+        <TerminalComposer value="" secret={secret} sendable enterSends={false} fieldRef={fieldRef} onChange={vi.fn()} onPasteImages={vi.fn()} onSecretChange={vi.fn()} onSubmit={vi.fn()} />
       );
       const { rerender, unmount } = render(element(null));
       expect(fieldRef.current).toBe(screen.getByLabelText("Text to send to the terminal"));

@@ -47,7 +47,7 @@ type remoteProcess struct {
 	process RunningProcess
 	// configDirectory は、そのプロセスが Claude Code なら使う設定のフォルダである。
 	configDirectory string
-	// cacheDirectory は、そのユーザーのキャッシュのフォルダである。チャットから送る画像を置く。
+	// cacheDirectory は、そのユーザーのキャッシュのフォルダである。Claude Code に渡す画像を置く。
 	cacheDirectory string
 }
 
