@@ -1241,7 +1241,7 @@
   },
   {
     "name": "Go",
-    "version": "go1.26.11",
+    "version": "go1.26.12",
     "category": "Runtime",
     "url": "https://go.dev",
     "license": "BSD-3-Clause",
