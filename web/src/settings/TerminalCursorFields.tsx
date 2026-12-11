@@ -5,7 +5,7 @@ import { CheckboxField } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { OptionalColorField } from "./OptionalColorField";
 import { SettingRow } from "./SettingRow";
-import { fieldReset, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 const cursorStyleLabels: Record<CursorStyle, MessageKey> = {
   block: "terminal.cursorStyle.block",

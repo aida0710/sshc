@@ -7,6 +7,7 @@ import { fontSizeRange } from "../terminal/fontSize";
 import { programBackgroundFillOf, storedProgramBackground, type ProgramBackgroundFill } from "../terminal/programBackground";
 import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
 import { storedLook, terminalLookOf, type TerminalLook } from "../terminal/terminalLook";
+import { storedDisplay, terminalDisplayOf, type TerminalDisplay } from "../terminal/terminalDisplay";
 import { storedOperation, terminalOperationOf, type TerminalOperation } from "../terminal/terminalOperation";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
@@ -71,8 +72,9 @@ export type TerminalDraft = {
   undoCloseSeconds: number | undefined;
   // restartPrograms は、開き直すときに、前のシェルの Claude Code を同じ会話で起動し直すかを選ばせるか。
   restartPrograms: boolean;
-  // カーソルと文字の描き方（terminalLook.ts）と、マウスとキーボードの振る舞い（terminalOperation.ts）も、同じ下書きに持つ。
-} & TerminalLook & TerminalOperation;
+  // カーソルと文字の描き方（terminalLook.ts）、マウスとキーボードの振る舞い（terminalOperation.ts）、画面全体の表示
+  // （terminalDisplay.ts）も、同じ下書きに持つ。
+} & TerminalLook & TerminalOperation & TerminalDisplay;
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
   const text = (value: number | undefined) => value === undefined ? "" : String(value);
@@ -120,6 +122,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     restartPrograms: settings.restartPrograms ?? true,
     ...terminalLookOf(undefined, settings.appearance),
     ...terminalOperationOf(settings),
+    ...terminalDisplayOf(settings),
   };
 }
 
@@ -215,6 +218,7 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(draft.restartPrograms ? {} : { restartPrograms: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
     ...storedOperation(draft),
+    ...storedDisplay(draft),
     ...(Object.keys(appearance).length === 0 ? {} : { appearance }),
   };
 }

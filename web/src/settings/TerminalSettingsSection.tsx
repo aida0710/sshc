@@ -9,9 +9,11 @@ import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalCursorFields } from "./TerminalCursorFields";
+import { TerminalLayoutFields } from "./TerminalLayoutFields";
 import { TerminalPointerFields } from "./TerminalPointerFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TerminalSelectionColorFields } from "./TerminalSelectionColorFields";
+import { TerminalSpacingFields } from "./TerminalSpacingFields";
 import { TerminalTextFields } from "./TerminalTextFields";
 import { LocalhostLinksField } from "./LocalhostLinksField";
 import { TouchModeField } from "./TouchModeField";
@@ -79,11 +81,13 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
     <>
       <TerminalLookFields {...groupProps} />
       <TerminalSelectionColorFields {...groupProps} />
+      <TerminalLayoutFields {...groupProps} />
     </>,
   );
   const text = withPreview(
     <>
       <TerminalTextFields {...groupProps} />
+      <TerminalSpacingFields {...groupProps} />
       <TerminalCursorFields {...groupProps} />
     </>,
   );

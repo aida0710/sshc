@@ -121,6 +121,16 @@ type TerminalAppearance struct {
 	BoldInBrightColors *bool `json:"boldInBrightColors,omitempty"`
 	// MinimumContrastRatio は、文字と地の色の最小のコントラスト比（1〜21）である。0 なら色を変えない。
 	MinimumContrastRatio float64 `json:"minimumContrastRatio,omitempty"`
+	// LineHeight は、行の高さの倍率（1〜2）である。0 なら 1。
+	LineHeight float64 `json:"lineHeight,omitempty"`
+	// LetterSpacing は、字と字のあいだに足す幅（px）である。
+	LetterSpacing int `json:"letterSpacing,omitempty"`
+	// Padding は、字の周りの余白（px）である。0 なら 8。
+	Padding int `json:"padding,omitempty"`
+	// BackgroundFit は、背景画像の置き方である。空なら隙間なく覆う。
+	BackgroundFit string `json:"backgroundFit,omitempty"`
+	// BackgroundPosition は、背景画像を寄せる位置である。空なら中央。
+	BackgroundPosition string `json:"backgroundPosition,omitempty"`
 }
 
 // Empty は、何も選ばれていないことを返す。
@@ -150,6 +160,23 @@ const (
 	// ホイールの倍率は、xterm.js の既定の 1 を挟んで、10 分の 1 から 10 倍までにする。
 	minScrollSensitivity = 0.1
 	maxScrollSensitivity = 10
+	// 行の高さの倍率は、xterm.js が受け付ける 1 から、行が字の倍の高さになる 2 までにする。
+	minLineHeight = 1
+	maxLineHeight = 2
+	// 字のあいだに足す幅は、いちばん小さいフォントサイズ（8px）のセルの幅を超えない範囲にする。
+	maxLetterSpacing = 8
+	// 余白の下限は、字の左の余白に描くコマンドのマーカー（3px の線）が収まる幅にする。上限は、分割した狭いペインに
+	// 字の領域が残る幅にする。
+	minTerminalPadding = 4
+	maxTerminalPadding = 32
+	// 分割したときのフォーカスの無いペインは、字が読める 40% より薄くしない。
+	minInactivePaneOpacity = 40
+	maxInactivePaneOpacity = 100
+)
+
+var (
+	backgroundFits      = []string{"", "contain", "stretch", "original", "tile"}
+	backgroundPositions = []string{"", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"}
 )
 
 // isBackgroundColor は、color が選んでいない（空）か、ユーザーが決めた色の形（#rrggbb、小文字）かを答える。
@@ -206,6 +233,23 @@ func validateText(appearance *TerminalAppearance) error {
 	}
 	if ratio := appearance.MinimumContrastRatio; ratio != 0 && (ratio < minContrastRatio || ratio > maxContrastRatio) {
 		return fmt.Errorf("%w: minimumContrastRatio %v", ErrMetadataTerminal, ratio)
+	}
+	return validateSpacing(appearance)
+}
+
+// validateSpacing は、行の高さ・字のあいだ・余白・背景画像の置き方が、画面が描ける値かを確かめる。
+func validateSpacing(appearance *TerminalAppearance) error {
+	if height := appearance.LineHeight; height != 0 && (height < minLineHeight || height > maxLineHeight) {
+		return fmt.Errorf("%w: lineHeight %v", ErrMetadataTerminal, height)
+	}
+	if appearance.LetterSpacing < 0 || appearance.LetterSpacing > maxLetterSpacing {
+		return fmt.Errorf("%w: letterSpacing %d", ErrMetadataTerminal, appearance.LetterSpacing)
+	}
+	if padding := appearance.Padding; padding != 0 && (padding < minTerminalPadding || padding > maxTerminalPadding) {
+		return fmt.Errorf("%w: padding %d", ErrMetadataTerminal, padding)
+	}
+	if !slices.Contains(backgroundFits, appearance.BackgroundFit) || !slices.Contains(backgroundPositions, appearance.BackgroundPosition) {
+		return fmt.Errorf("%w: background placement", ErrMetadataTerminal)
 	}
 	return nil
 }
@@ -323,6 +367,12 @@ type EmbeddedTerminal struct {
 	MacOptionIsMeta bool `json:"macOptionIsMeta,omitempty"`
 	// AltClickMovesCursorは、Altを押したままのクリックで、プロンプトのカーソルをその位置へ動かすか。nilなら動かす。
 	AltClickMovesCursor *bool `json:"altClickMovesCursor,omitempty"`
+	// Scrollbarは、スクロールバーを表示するか。nilなら表示する。
+	Scrollbar *bool `json:"scrollbar,omitempty"`
+	// SmoothScrollは、マウスのホイールで、なめらかにスクロールする。
+	SmoothScroll bool `json:"smoothScroll,omitempty"`
+	// InactivePaneOpacityは、分割したとき、フォーカスの無いペインの不透明度（%）。0なら100（薄くしない）。
+	InactivePaneOpacity int `json:"inactivePaneOpacity,omitempty"`
 	// LocalShellProfileは検出済みprofileの安定IDであり、command文字列ではない。
 	LocalShellProfile string `json:"localShellProfile,omitempty"`
 	// StartDirectory は、ローカルシェルが始まる場所である。
@@ -552,6 +602,10 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	if sensitivity := settings.ScrollSensitivity; sensitivity != 0 &&
 		(sensitivity < minScrollSensitivity || sensitivity > maxScrollSensitivity) {
 		return fmt.Errorf("%w: scrollSensitivity %v", ErrMetadataTerminal, sensitivity)
+	}
+	if opacity := settings.InactivePaneOpacity; opacity != 0 &&
+		(opacity < minInactivePaneOpacity || opacity > maxInactivePaneOpacity) {
+		return fmt.Errorf("%w: inactivePaneOpacity %d", ErrMetadataTerminal, opacity)
 	}
 	if settings.LocalShellProfile != "" && !validShellProfileID(settings.LocalShellProfile) {
 		return fmt.Errorf("%w: localShellProfile", ErrMetadataTerminal)

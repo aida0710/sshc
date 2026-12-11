@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslate } from "../i18n/context";
-import type { TerminalGroupProps } from "./TerminalSettingsFields";
+import type { TerminalGroupProps } from "./terminalGroup";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { draftOf, settingsOf, unusableNumbers, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
 

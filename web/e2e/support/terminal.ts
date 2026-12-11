@@ -56,6 +56,19 @@ export async function hideTerminalScrollbars(page: Page): Promise<void> {
     SCROLLBARS,
   );
 }
+// terminalScrollbarWidth は、画面に出ている最初のターミナルの縦のスクロールバーの幅（px）。隠す設定のときは、xterm.js
+// が幅を 0 にする。
+export function terminalScrollbarWidth(page: Page): Promise<number> {
+  return page.locator(`${SCROLLBARS}.xterm-vertical`).first().evaluate((scrollbar) => scrollbar.getBoundingClientRect().width);
+}
+// drawnRowHeight は、DOM のレンダラーが描いた1行目の高さ（px）。
+export function drawnRowHeight(page: Page): Promise<number> {
+  return page.locator(`${DRAWN_ROWS} > div`).first().evaluate((row) => row.getBoundingClientRect().height);
+}
+// terminalPadding は、字の周りの余白（px。左の余白で測る）。
+export function terminalPadding(page: Page): Promise<number> {
+  return page.locator(ROOT).first().evaluate((root) => Number.parseFloat(getComputedStyle(root).paddingLeft));
+}
 export function terminalRoot(page: Page): Locator {
   return page.locator(ROOT);
 }

@@ -17,30 +17,19 @@ import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
 import { CheckboxField, control, sizedControl } from "../ui/form";
-import type { FieldReset } from "../ui/ResetToDefaultButton";
 import { SettingAnchor, SettingRow } from "./SettingRow";
 import { useSettingAnchor } from "./settingSpotlight";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import type { ProgramBackgroundFill } from "../terminal/programBackground";
-import { changedFromDefault, defaultMaxSessions, defaultReplayBufferKiB, defaultsOf, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft, type TypedNumber } from "./terminalSettingsDraft";
+import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
+import { BackgroundPlacementField } from "./TerminalLayoutFields";
 
 // The rows of Settings > Terminal, in the groups the page shows together: on a computer each group (or two)
 // is a tab, on a phone each is a card. All of them edit the one draft.
 
-export type TerminalGroupProps = {
-  draft: TerminalDraft;
-  edit: (patch: Partial<TerminalDraft>) => void;
-  // problems is what is wrong with a typed number, by its field.
-  problems: Partial<Record<TypedNumber["field"], string>>;
-};
-
 const unitText = "text-xs text-ink-muted";
-
-// fieldReset は、行の fields を既定に戻す操作（行の名前の右の戻すボタン）。戻した値も下書きに置き、［保存］まで適用しない。
-export function fieldReset({ draft, edit }: TerminalGroupProps, fields: readonly (keyof TerminalDraft)[]): FieldReset {
-  return { changed: changedFromDefault(draft, fields), onReset: () => edit(defaultsOf(fields)) };
-}
 
 // The colour scheme, font, size and background image.
 export function TerminalLookFields(props: TerminalGroupProps) {
@@ -79,6 +68,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
           onNameChange={(previous, next) => edit(backgroundNameChanged(draft, previous, next))}
         />
       </SettingRow>
+      <BackgroundPlacementField {...props} />
       <SettingRow setting="background-color" reset={fieldReset(props, ["backgroundColor"])} label={t("terminal.backgroundColorLabel")} hint={t("terminal.backgroundColorHint")} interactiveChildren>
         <OptionalColorField
           label={t("terminal.backgroundColorLabel")}
@@ -292,7 +282,7 @@ export function TerminalStartFields({ profiles, ...props }: TerminalGroupProps &
 }
 
 type Switch = "copyOnSelect" | "rightClickPaste" | "jisYenBackslash" | "composerEnterSends" | "webgl" | "ligatures" | "statusLine" | "commandMarks" | "stickyCommand" | "commandScrollbarMarks"
-  | "scrollOnInput" | "altClickMovesCursor" | "macOptionIsMeta";
+  | "scrollOnInput" | "altClickMovesCursor" | "macOptionIsMeta" | "scrollbar" | "smoothScroll";
 
 // In reading order: two to a row on a computer.
 // setting は索引（settingsItems.ts）の項目の id。チェックボックスは押せば既定に戻るので、戻すボタンは出さない。
@@ -307,6 +297,8 @@ const switches: { key: Switch; setting: string; label: MessageKey; hint: Message
   { key: "commandMarks", setting: "command-marks", label: "terminal.commandMarksLabel", hint: "terminal.commandMarksHint" },
   { key: "stickyCommand", setting: "sticky-command", label: "terminal.stickyCommandLabel", hint: "terminal.stickyCommandHint" },
   { key: "commandScrollbarMarks", setting: "command-scrollbar-marks", label: "terminal.commandScrollbarMarksLabel", hint: "terminal.commandScrollbarMarksHint" },
+  { key: "scrollbar", setting: "scrollbar", label: "terminal.scrollbarLabel", hint: "terminal.scrollbarHint" },
+  { key: "smoothScroll", setting: "smooth-scroll", label: "terminal.smoothScrollLabel", hint: "terminal.smoothScrollHint" },
   { key: "scrollOnInput", setting: "scroll-on-input", label: "terminal.scrollOnInputLabel", hint: "terminal.scrollOnInputHint" },
   { key: "altClickMovesCursor", setting: "alt-click-moves-cursor", label: "terminal.altClickMovesCursorLabel", hint: "terminal.altClickMovesCursorHint" },
   { key: "macOptionIsMeta", setting: "mac-option-is-meta", label: "terminal.macOptionIsMetaLabel", hint: "terminal.macOptionIsMetaHint" },

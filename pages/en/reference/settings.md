@@ -228,8 +228,8 @@ A change made with `sshc vault change-password`, or made to a remote engine from
 
 | Tab | Contents |
 |---|---|
-| **Display** | Color scheme, font, background, selection colors |
-| **Text and cursor** | Font weight, the color of bold text, minimum contrast ratio, cursor shape and color |
+| **Display** | Color scheme, font, background and background image fit, selection colors, padding, opacity of panes without focus |
+| **Text and cursor** | Font weight, the color of bold text, minimum contrast ratio, line height, letter spacing, cursor shape and color |
 | **Behaviour** | Clipboard, keyboard and mouse, touch input and its link underlines, limits |
 | **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
 
@@ -238,7 +238,11 @@ The starting directory, the default local shell, the session limit and the repla
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
 - Font size, color scheme, font, background, tint, and background color (one color used in place of the color scheme's background, chosen with the color picker or a `#rrggbb` code)
+- Background image fit (cover, fit whole image, stretch, original size or tile, cover by default) and position (center, top left, top and the other six, center by default). It also applies to a background image chosen for a connection
 - Selection background and text colors (by default the background is the color scheme's and the text keeps its own color)
+- Padding around the text from 4 to 32px, with a default of 8px
+- Opacity of panes without focus: do not fade, 85%, 70%, 55% or 40%, with a default of do not fade. In a split, panes you are not typing in are drawn fainter
+- Line height from 1× to 2× (1× by default) and letter spacing from 0 to 4px (0px by default)
 - Font weight of normal and bold text, from 100 to 900, with defaults of 400 and 700
 - Whether bold text is drawn in bright colors (on by default)
 - Minimum contrast ratio: do not adjust, 3:1, 4.5:1 or 7:1, with a default of do not adjust. Text that does not stand out enough from its background has its color adjusted
@@ -253,6 +257,8 @@ The starting directory, the default local shell, the session limit and the repla
 - Whether the macOS Option key is sent as Meta (off by default). When on, Option no longer types symbols
 - The characters that separate words for a double click (spaces, brackets and quotes by default)
 - Mouse wheel scroll speed from 0.5× to 5×, with a default of 1×
+- Whether to show the scrollbar (on by default). When off, the command and search marks on the scrollbar are hidden too
+- Whether the wheel scrolls smoothly (off by default). It moves at once while the OS asks for reduced motion
 - Whether to show the VT320 status line a program shows (on by default; when off, what is written to it stays off the screen as well)
 - With shell integration (OSC 133): command marks, the command kept above its output, and command marks on the scrollbar (all on by default)
 

@@ -7748,6 +7748,17 @@ components:
         boldInBrightColors: { type: boolean }
         # 文字と地の色の最小のコントラスト比（1〜21）。足りない文字は、色を変えて描く。無いときは変えない。
         minimumContrastRatio: { type: number, minimum: 1, maximum: 21 }
+        # 行の高さの倍率（1〜2）。無いときは 1。
+        lineHeight: { type: number, minimum: 1, maximum: 2 }
+        # 字と字のあいだに足す幅（px）。無いときは 0。
+        letterSpacing: { type: integer, minimum: 0, maximum: 8 }
+        # 字の周りの余白（px）。無いときは 8。下限は、コマンドのマーカーが余白に収まる 4。
+        padding: { type: integer, minimum: 4, maximum: 32 }
+        # 背景画像の置き方。contain は全体を収める、stretch は縦横を合わせて伸ばす、original は元の大きさ、tile は並べる。
+        # 無いときは、隙間なく覆う（cover）。
+        backgroundFit: { type: string, enum: [contain, stretch, original, tile] }
+        # 背景画像を寄せる位置。無いときは中央。
+        backgroundPosition: { type: string, enum: [top-left, top, top-right, left, right, bottom-left, bottom, bottom-right] }
     GroupMetadata:
       type: object
       additionalProperties: false
@@ -8171,6 +8182,12 @@ components:
         macOptionIsMeta: { type: boolean }
         # Alt を押したままのクリックで、プロンプトのカーソルをその位置へ動かすか。無いときは動かす。
         altClickMovesCursor: { type: boolean }
+        # スクロールバーを表示するか。無いときは表示する。false のときは、スクロールバーのマーカーも出ない。
+        scrollbar: { type: boolean }
+        # マウスのホイールで、なめらかにスクロールするか。無いときはしない。
+        smoothScroll: { type: boolean }
+        # 分割したとき、フォーカスの無いペインの不透明度（%）。無いときは 100（薄くしない）。
+        inactivePaneOpacity: { type: integer, minimum: 40, maximum: 100 }
         localShellProfile: { type: string, pattern: '^[a-z0-9-]{1,64}$' }
         # ローカルシェルの開始ディレクトリ。`~` を維持し、空なら home を使う。
         startDirectory: { type: string, maxLength: 4096 }

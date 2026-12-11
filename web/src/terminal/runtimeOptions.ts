@@ -5,10 +5,13 @@ export type TerminalRuntimeSettings = Required<Pick<ITerminalOptions,
   | "fontSize" | "scrollback"
   | "cursorStyle" | "cursorBlink" | "cursorInactiveStyle" | "cursorWidth"
   | "fontWeight" | "fontWeightBold" | "drawBoldTextInBrightColors" | "minimumContrastRatio"
-  | "wordSeparator" | "scrollSensitivity" | "scrollOnUserInput" | "macOptionIsMeta" | "altClickMovesCursor">>;
+  | "lineHeight" | "letterSpacing"
+  | "wordSeparator" | "scrollSensitivity" | "scrollOnUserInput" | "macOptionIsMeta" | "altClickMovesCursor"
+  | "scrollbar" | "smoothScrollDuration">>;
 
-// セルの大きさを変えうるオプション。変わったら、行と列の数を合わせ直す。
-const cellSizeOptions = ["fontSize", "fontWeight", "fontWeightBold"] as const satisfies readonly (keyof TerminalRuntimeSettings)[];
+// セルの大きさか、字を並べる幅を変えうるオプション。変わったら、行と列の数を合わせ直す。スクロールバーを隠すと、その
+// 列のぶん字の幅が広がる。
+const cellSizeOptions = ["fontSize", "fontWeight", "fontWeightBold", "lineHeight", "letterSpacing", "scrollbar"] as const satisfies readonly (keyof TerminalRuntimeSettings)[];
 
 // xterm keeps these options live. Updating the React settings without copying
 // them into the existing terminal leaves an open pane on its old values until

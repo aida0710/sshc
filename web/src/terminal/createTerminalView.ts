@@ -7,6 +7,7 @@ import { fitEmptyAlternateScreen } from "./alternateScreenLength";
 import { bufferRangeText } from "./bufferLinks";
 import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
+import type { displayOptions } from "./terminalDisplay";
 import type { lookOptions } from "./terminalLook";
 import type { operationOptions } from "./terminalOperation";
 import { linkTextNamesTarget, modifierOpensLink, osc8Link } from "./links";
@@ -16,16 +17,15 @@ import { redrawOnceSymbolFontLoads } from "./terminalSymbolFont";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 import { attachWebglWhileShown } from "./webgl";
 
-// The width xterm.js gives its scrollbar when none is named.
-const scrollbarWidthPx = 14;
-
 export type TerminalViewOptions = {
   // backgroundImage lets the picture behind the terminal show through its cells.
   backgroundImage: boolean;
   // look と operation は、設定が決めたカーソルと文字の描き方と、マウスとキーボードの振る舞い（terminalLook.ts、
   // terminalOperation.ts）。
+  // display は、スクロールバーとなめらかなスクロール（terminalDisplay.ts）。
   look: ReturnType<typeof lookOptions>;
   operation: ReturnType<typeof operationOptions>;
+  display: ReturnType<typeof displayOptions>;
   fontFamily: string;
   fontSize: number;
   theme: ITheme;
@@ -63,6 +63,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
     convertEol: false,
     ...options.look,
     ...options.operation,
+    ...options.display,
     fontFamily: options.fontFamily,
     fontSize: options.fontSize,
     theme: options.theme,
@@ -75,9 +76,6 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
     // xterm.js lets Shift take the drag back for selecting, except on macOS,
     // where only Option does and only with this on.
     macOptionClickForcesSelection: true,
-    // Naming the scrollbar's width, xterm.js's own default, turns on the overview ruler in it: the marks of
-    // search matches (useTerminalSearch.ts) and of commands (commandScrollbarMarks.ts) are drawn there.
-    scrollbar: { width: scrollbarWidthPx },
     // Programs ask whether the kitty keyboard protocol is there (CSI ? u)
     // before they turn it on; xterm.js answers and encodes the keys itself.
     vtExtensions: { kittyKeyboard: true },
