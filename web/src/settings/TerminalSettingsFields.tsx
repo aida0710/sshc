@@ -40,6 +40,7 @@ export function TerminalLookFields(props: TerminalGroupProps) {
     <>
       <SettingRow setting="palette" reset={fieldReset(props, ["palette"])} label={t("terminal.paletteLabel")} hint={t("terminal.paletteHint")}>
         <AppearancePicker
+          label={t("terminal.paletteLabel")}
           choices={palettes}
           value={draft.palette}
           onChange={(next) => edit({ palette: next })}

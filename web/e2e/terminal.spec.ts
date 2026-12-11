@@ -1199,7 +1199,7 @@ test("paints the terminal in the colour scheme that was chosen", async ({ page, 
   const beforeRed = await drawnRed();
 
   const settings = await openLoadedTerminalSettings(page, "Display");
-  await settings.getByLabel("Colour scheme").selectOption("dracula");
+  await settings.getByRole("combobox", { name: "Colour scheme", exact: true }).selectOption("dracula");
   await saveSettings(page);
 
   await reopenFirstSession(panel);
@@ -1234,7 +1234,7 @@ test("a terminal background colour that is hard to tell from the chosen colour s
   await seedTerminalSettings(installation);
   await openApplication(page, installation);
   const settings = await openLoadedTerminalSettings(page, "Display");
-  await settings.getByLabel("Colour scheme").selectOption("dracula");
+  await settings.getByRole("combobox", { name: "Colour scheme", exact: true }).selectOption("dracula");
   await settings.getByRole("group", { name: "Background colour", exact: true }).getByRole("button", { name: "Custom" }).click();
   const notice = settings.getByText("This colour is hard to tell from the colour scheme's text, so the terminal's text will be hard to read.");
   const code = settings.getByRole("textbox", { name: "Terminal background colour code" });
