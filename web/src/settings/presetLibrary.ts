@@ -74,30 +74,27 @@ function register(registration: Registration) {
   if (syncing) void (refreshing ?? Promise.resolve()).then(() => syncing ? refreshPresetLibraries() : undefined);
 }
 
-export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, read, choice, builtIn = [] }: {
+// PresetList は、metadata に同期する名前の付いたプリセットの一覧そのもの（どれを使うかの選び方を持たない）。ユーザーが
+// 作ったターミナルの配色のように、選ぶ欄がほかにある一覧が使う。
+export type PresetList<Preset extends LibraryPreset> = {
+  useList(): PresetLibraryState<Preset>;
+  // currentList は、保存してある一覧。React の外で読む。
+  currentList(): Preset[];
+  // replace は、一覧を next に置き換えて保存する。読んだあとにほかの画面やマシンが保存していれば断られる。
+  replace(next: Preset[]): Promise<void>;
+};
+
+export function createPresetList<Preset extends LibraryPreset>({ endpoint, read }: {
   // endpoint は、一覧を書く先。エンジンの API の下の道筋（/metadata/shortcuts）。
   endpoint: string;
   read: (metadata: Metadata) => Preset[] | undefined;
-  choice: PresetChoice;
-  // builtIn are presets that ship with sshc: a settings preset chooses one by id like a saved one, but they are not
-  // in the list that is saved.
-  builtIn?: readonly Preset[];
-}): PresetLibrary<Preset> {
+}): PresetList<Preset> {
   let state: PresetLibraryState<Preset> = { presets: [], loading: true, busy: false, error: false };
   let revision = 0;
   const listeners = new Set<() => void>();
   const publish = (patch: Partial<PresetLibraryState<Preset>>) => { state = { ...state, ...patch }; listeners.forEach((listener) => listener()); };
   const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
   const snapshot = () => state;
-
-  // idIn は、保存してある選択。そのあと消されたプリセットを指していることもある。
-  const idIn = (settings: InterfaceSettings) => settings[choice] ?? defaultPresetId;
-  // currentChosenId は、Settings のページが編集しているプリセット（settingsPresetId）か、無ければこの画面が選んだ
-  // ものである。
-  const currentChosenId = (settingsPresetId?: string) =>
-    idIn(settingsPresetId === undefined ? currentScreenInterface() : presetInterfaceOf(currentSettings(), settingsPresetId));
-  const savedIn = (presets: Preset[], id: string) => presets.find((preset) => preset.id === id);
-  const chosenIn = (presets: Preset[], id: string) => savedIn(presets, id) ?? builtIn.find((preset) => preset.id === id);
 
   register({
     begin(atGeneration) {
@@ -113,6 +110,44 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
     setLoading() { publish({ loading: true }); },
   });
 
+  return {
+    useList: () => useSyncExternalStore(subscribe, snapshot),
+    currentList: () => state.presets,
+    async replace(next) {
+      if (state.busy || state.loading || state.error) throw new Error("Presets are not ready; reload before saving");
+      ++revision;
+      publish({ busy: true });
+      try {
+        await putJSON(`${libraryBase}${endpoint}`, { base: state.presets, presets: next });
+        publish({ presets: next });
+      } catch (error) {
+        publish({ error: true });
+        throw error;
+      } finally { publish({ busy: false }); }
+    },
+  };
+}
+
+export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, read, choice, builtIn = [] }: {
+  // endpoint は、一覧を書く先。エンジンの API の下の道筋（/metadata/shortcuts）。
+  endpoint: string;
+  read: (metadata: Metadata) => Preset[] | undefined;
+  choice: PresetChoice;
+  // builtIn are presets that ship with sshc: a settings preset chooses one by id like a saved one, but they are not
+  // in the list that is saved.
+  builtIn?: readonly Preset[];
+}): PresetLibrary<Preset> {
+  const list = createPresetList<Preset>({ endpoint, read });
+
+  // idIn は、保存してある選択。そのあと消されたプリセットを指していることもある。
+  const idIn = (settings: InterfaceSettings) => settings[choice] ?? defaultPresetId;
+  // currentChosenId は、Settings のページが編集しているプリセット（settingsPresetId）か、無ければこの画面が選んだ
+  // ものである。
+  const currentChosenId = (settingsPresetId?: string) =>
+    idIn(settingsPresetId === undefined ? currentScreenInterface() : presetInterfaceOf(currentSettings(), settingsPresetId));
+  const savedIn = (presets: Preset[], id: string) => presets.find((preset) => preset.id === id);
+  const chosenIn = (presets: Preset[], id: string) => savedIn(presets, id) ?? builtIn.find((preset) => preset.id === id);
+
   // useChosenId は、currentChosenId を画面から読む。document は、Settings のページの下書き（無ければ保存したもの）。
   function useChosenId(settingsPresetId?: string, document?: SettingsDocument | null): string {
     const saved = useSettings().document;
@@ -126,36 +161,28 @@ export function createPresetLibrary<Preset extends LibraryPreset>({ endpoint, re
   };
 
   async function update(next: Preset[], selected: string, settingsPresetId?: string) {
-    if (state.busy || state.loading || state.error) throw new Error("Presets are not ready; reload before saving");
-    ++revision;
-    publish({ busy: true });
-    try {
-      await putJSON(`${libraryBase}${endpoint}`, { base: state.presets, presets: next });
-      publish({ presets: next });
-    } catch (error) {
-      publish({ error: true });
-      throw error;
-    } finally { publish({ busy: false }); }
+    await list.replace(next);
     if (selected !== currentChosenId(settingsPresetId)) await select(selected, settingsPresetId);
   }
 
   return {
     choice,
     usePresets(settingsPresetId, document) {
-      const library = useSyncExternalStore(subscribe, snapshot);
+      const library = list.useList();
       const chosen = useChosenId(settingsPresetId, document);
       return { ...library, selected: chosenIn(library.presets, chosen) === undefined ? defaultPresetId : chosen };
     },
     useChosen(settingsPresetId, document) {
-      const library = useSyncExternalStore(subscribe, snapshot);
+      const library = list.useList();
       return chosenIn(library.presets, useChosenId(settingsPresetId, document));
     },
-    currentChosen: () => chosenIn(state.presets, currentChosenId()),
+    currentChosen: () => chosenIn(list.currentList(), currentChosenId()),
     update,
     async saveChosen(build, settingsPresetId) {
-      const saved = savedIn(state.presets, currentChosenId(settingsPresetId));
+      const presets = list.currentList();
+      const saved = savedIn(presets, currentChosenId(settingsPresetId));
       const preset = build(saved);
-      const next = saved === undefined ? [...state.presets, preset] : state.presets.map((p) => p.id === preset.id ? preset : p);
+      const next = saved === undefined ? [...presets, preset] : presets.map((p) => p.id === preset.id ? preset : p);
       await update(next, preset.id, settingsPresetId);
     },
   };

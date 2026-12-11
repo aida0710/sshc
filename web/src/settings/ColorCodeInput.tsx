@@ -8,6 +8,8 @@ import { narrowControl } from "../ui/form";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { Notice } from "../ui/surface";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
+import { paletteAttributes } from "../terminal/customPalettes";
+import { useEditedPalettes } from "./customPaletteDraft";
 
 // ColorCodeInput は、自分で決める色を選ぶ行: システムのカラーピッカーと、同じ色をコードで打つ欄。さし色と、
 // リモートセッションの枠の色が使う。
@@ -17,7 +19,7 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
   labels: { picker: string; code: string; lowContrast: string };
   // contrastAgainst は、この色が見分けられないと困る背景の色の CSS 変数（--ui-sidebar など）。
   contrastAgainst: string;
-  // contrastPalette は、contrastAgainst をターミナルの配色（data-term-palette）の色で読むときの、配色の名前。
+  // contrastPalette は、contrastAgainst をターミナルの配色の色で読むときの、配色の名前（自作の配色の id も）。
   // 空ならテーマの色で読む。
   contrastPalette?: string;
   onChange: (color: string) => void;
@@ -34,6 +36,8 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
   const described = useFieldError(typed.problem, {});
   const { resolved } = useTheme();
   const pageProbe = useRef<HTMLSpanElement>(null);
+  const customPalettes = useEditedPalettes();
+  const probePalette = paletteAttributes(contrastPalette, customPalettes);
   const [lowContrast, setLowContrast] = useState(false);
 
   // The colour must stand out from the page it sits on in the theme on screen. The probe carries that theme
@@ -43,11 +47,12 @@ export function ColorCodeInput({ color, labels, contrastAgainst, contrastPalette
     if (pageProbe.current === null) return;
     const page = parseAccentColor(getComputedStyle(pageProbe.current).getPropertyValue(contrastAgainst));
     setLowContrast(page !== null && contrastRatio(color, page) < minimumAccentContrast);
-  }, [color, resolved, contrastAgainst, contrastPalette]);
+  }, [color, resolved, contrastAgainst, contrastPalette, customPalettes]);
 
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <span ref={pageProbe} {...themeAttributes(resolved)} {...(contrastPalette === "" ? {} : { "data-term-palette": contrastPalette })} hidden />
+      <span ref={pageProbe} {...themeAttributes(resolved)}
+        {...(probePalette["data-term-palette"] === undefined ? {} : { "data-term-palette": probePalette["data-term-palette"] })} style={probePalette.style} hidden />
       <div className="flex items-center gap-2.5">
         <input
           type="color"

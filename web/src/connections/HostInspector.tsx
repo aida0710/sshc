@@ -23,7 +23,7 @@ import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { chooseAppearance } from "../terminal/appearance";
 import { fonts } from "../ui/monospaceFonts";
 import { operatingSystems, OperatingSystemIcon } from "../ui/OperatingSystemIcon";
-import { palettes } from "../terminal/palettes";
+import { customPaletteList, paletteChoices } from "../terminal/customPalettes";
 import { ColorSourceChoice } from "../settings/ColorSourceChoice";
 
 type HostInspectorProps = {
@@ -48,6 +48,8 @@ export function HostInspector({
   disabled = false,
 }: HostInspectorProps) {
   const t = useTranslate();
+  // 自作の配色は、このマシンの一覧から選ぶ。リモートセッションの接続先でも、画面はこのマシンの一覧で描く。
+  const customPalettes = customPaletteList.useList().presets;
   const saved = detail.metadata;
   const [draft, setDraft] = useState<HostMetadata>(saved);
   // tagsText は、タグの入力欄の文字列である。入力途中のカンマや空白を消さないよう、
@@ -143,7 +145,7 @@ export function HostInspector({
           <FieldRow density="editor" label={t("connection.paletteLabel")}>
             <AppearancePicker
               label={t("connection.paletteLabel")}
-              choices={palettes}
+              choices={paletteChoices(customPalettes)}
               value={draft.appearance?.palette ?? ""}
               onChange={(chosen) => setDraft(chooseAppearance(draft, { palette: chosen }))}
               unchosen={t("terminal.paletteFollowsOverall")}

@@ -5,6 +5,8 @@ import { useBackgroundImage } from "../terminal/backgroundImage";
 import { useTheme } from "../theme/context";
 import { chosenFont, terminalFontStack } from "../terminal/terminalFontChoice";
 import { paletteForScheme } from "../terminal/themePalette";
+import { paletteAttributes } from "../terminal/customPalettes";
+import { useEditedPalettes } from "./customPaletteDraft";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
@@ -30,6 +32,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
   const { scheme } = useTheme();
   // 見本は、いまの画面のテーマで使う配色で描く。
   const palette = paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
+  const shownPalette = paletteAttributes(palette, useEditedPalettes());
   const fontChoice = { name: draft.font, family: draft.fontFamily };
   const backgroundURL = useBackgroundImage(background, "shownEngine");
   const chosenSize = Number(fontSize);
@@ -46,6 +49,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
     paddingInline: draft.padding + previewFrameInline,
     paddingBlock: draft.padding + previewFrameBlock,
     ...backgroundPlacementStyle(draft),
+    ...shownPalette.style,
     ...(backgroundColor === "" ? {} : { "--ui-term-bg": backgroundColor }),
     ...(hasBackground
       ? {
@@ -61,7 +65,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
     <div
       aria-hidden="true"
       data-terminal-preview=""
-      {...(palette === "" ? {} : { "data-term-palette": palette })}
+      {...(shownPalette["data-term-palette"] === undefined ? {} : { "data-term-palette": shownPalette["data-term-palette"] })}
       {...(chosenFont(fontChoice) ? { "data-term-font": fontChoice.family === "" ? fontChoice.name : "named" } : {})}
       {...(hasBackground ? { "data-term-background": background } : {})}
       style={style}

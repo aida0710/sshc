@@ -7,6 +7,7 @@ import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
+import { CustomPaletteDraftProvider } from "./CustomPaletteDraftProvider";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalCursorFields } from "./TerminalCursorFields";
 import { TerminalLayoutFields } from "./TerminalLayoutFields";
@@ -121,6 +122,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           panelId={panelId}
         />
       )}
+      <CustomPaletteDraftProvider>
       <fieldset disabled={!ready} className="min-w-0 border-0 p-0">
         {compact ? (
           <div className="flex flex-col gap-3.5">
@@ -136,6 +138,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           </div>
         )}
       </fieldset>
+      </CustomPaletteDraftProvider>
       <SettingsLoadState layout="line" />
     </SettingsSection>
   );

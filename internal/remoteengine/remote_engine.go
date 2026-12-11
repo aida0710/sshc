@@ -62,10 +62,12 @@ var (
 // 12 は、セッションの一覧の答えのセッションの名前（presentation）に homeDirectory を足した番号である。画面は、コマンド
 // のカードの作業フォルダをこのホームで ~ から出す。11 までの相手は、この項目のある答えを断る。
 //
-// 13 は、設定のプリセットのターミナルに次の項目を足した番号である。12 までの相手は、これらの項目のある設定を断る。
+// 13 は、設定と metadata に次の項目を足した番号である。12 までの相手は、これらの項目のある設定と metadata を断る。
 //   - ターミナルと接続先の見た目（appearance）: lightPalette、fontFamily、カーソル（cursorStyle、cursorBlink、cursorInactiveStyle、cursorWidth、
 //     cursorColor）、選択範囲の色（selectionBackground、selectionForeground）、文字の太さ（fontWeight、fontWeightBold）、
 //     boldInBrightColors、minimumContrastRatio、lineHeight、letterSpacing、padding、backgroundFit、backgroundPosition
+//   - metadata: ユーザーが作ったターミナルの配色（terminalPalettes）と、それを保存する操作
+//     （/metadata/terminal-palettes の PUT）
 //   - ターミナル: wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor、scrollbar、
 //     smoothScroll、inactivePaneOpacity
 //

@@ -1,5 +1,6 @@
 import { useTranslate } from "../i18n/context";
-import { palettes } from "../terminal/palettes";
+import { paletteChoices } from "../terminal/customPalettes";
+import { useEditedPalettes } from "./customPaletteDraft";
 import { followTheme } from "../terminal/themePalette";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { SettingRow } from "./SettingRow";
@@ -9,10 +10,11 @@ import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 export function LightPaletteField(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
+  const customPalettes = useEditedPalettes();
   const choices = [
     { value: "", label: t("terminal.lightPaletteSame") },
     { value: followTheme, label: t("terminal.paletteFollowsTheme") },
-    ...palettes.map((palette) => ({ value: palette.name, label: palette.label })),
+    ...paletteChoices(customPalettes).map((palette) => ({ value: palette.name, label: palette.label })),
   ];
   return (
     <SettingRow setting="light-palette" reset={fieldReset(props, ["lightPalette"])} label={t("terminal.lightPaletteLabel")} hint={t("terminal.lightPaletteHint")}>
