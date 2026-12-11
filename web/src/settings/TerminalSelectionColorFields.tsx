@@ -1,7 +1,7 @@
 import { useTranslate } from "../i18n/context";
 import { OptionalColorField } from "./OptionalColorField";
 import { SettingRow } from "./SettingRow";
-import { fieldReset, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 // ターミナルで選んだ範囲の、地の色と文字の色。
 export function TerminalSelectionColorFields(props: TerminalGroupProps) {

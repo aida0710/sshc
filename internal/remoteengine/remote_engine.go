@@ -62,11 +62,12 @@ var (
 // 12 は、セッションの一覧の答えのセッションの名前（presentation）に homeDirectory を足した番号である。画面は、コマンド
 // のカードの作業フォルダをこのホームで ~ から出す。11 までの相手は、この項目のある答えを断る。
 //
-// 13 は、設定のプリセットのターミナルと接続先の見た目（appearance）に、カーソル（cursorStyle、cursorBlink、
-// cursorInactiveStyle、cursorWidth、cursorColor）、選択範囲の色（selectionBackground、selectionForeground）、文字
-// の太さ（fontWeight、fontWeightBold）、boldInBrightColors、minimumContrastRatio を、プリセットのターミナルに
-// wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor を足した番号である。
-// 12 までの相手は、この項目のある設定を断る。
+// 13 は、設定のプリセットのターミナルに次の項目を足した番号である。12 までの相手は、これらの項目のある設定を断る。
+//   - ターミナルと接続先の見た目（appearance）: カーソル（cursorStyle、cursorBlink、cursorInactiveStyle、cursorWidth、
+//     cursorColor）、選択範囲の色（selectionBackground、selectionForeground）、文字の太さ（fontWeight、fontWeightBold）、
+//     boldInBrightColors、minimumContrastRatio、lineHeight、letterSpacing、padding、backgroundFit、backgroundPosition
+//   - ターミナル: wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor、scrollbar、
+//     smoothScroll、inactivePaneOpacity
 //
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。

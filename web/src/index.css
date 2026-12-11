@@ -345,7 +345,7 @@
 /* FitAddon only subtracts padding applied to xterm itself. Keeping this
    spacing on the parent makes short, vertically split panes overflow. */
 [data-terminal-host] > .xterm {
-  padding: 0.5rem;
+  padding: var(--terminal-padding, 0.5rem);
 }
 
 /* The VT320 status line a program shows under the screen (terminal/statusLine.ts), its text in
@@ -354,7 +354,7 @@
   background: var(--ui-surface);
 }
 [data-terminal-status-line] > .xterm {
-  padding: 0.25rem 0.5rem;
+  padding: 0.25rem var(--terminal-padding, 0.5rem);
 }
 
 /* xterm's legacy viewport spans the padding and defaults to black, making
@@ -948,12 +948,13 @@
   font-variant-ligatures: normal;
   font-feature-settings: "liga" 1, "calt" 1;
 }
+/* 画像の置き方と寄せる位置は、設定が変数で選ぶ（terminal/backgroundPlacement.ts）。重ねる地は、いつも枠全体を覆う。 */
 [data-term-background] {
   --ui-term-veil: color-mix(in srgb, var(--ui-term-bg) calc(var(--ui-term-tint) * 1%), transparent);
   background-image: linear-gradient(var(--ui-term-veil), var(--ui-term-veil)), var(--ui-term-image);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  background-size: 100% 100%, var(--ui-term-image-size, cover);
+  background-position: center, var(--ui-term-image-position, center);
+  background-repeat: no-repeat, var(--ui-term-image-repeat, no-repeat);
 }
 /* Claude Code のチャットの地に、設定で選んだ色を使う。 */
 [data-conversation-canvas] {
@@ -981,9 +982,10 @@
   z-index: 7;
   pointer-events: none;
 }
+/* マーカーは字の左の余白に描く。余白を狭くしても、字にかからない位置に寄せる（余白の 7/8 の位置、広くても字から 7px）。 */
 .sshc-command-gutter-mark {
   position: absolute;
-  left: -0.4375rem;
+  left: max(-0.4375rem, calc(var(--terminal-padding, 0.5rem) * -0.875));
   width: 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--ui-ink-faint) 55%, transparent);
@@ -1416,6 +1418,10 @@ select:not([multiple]):not([size]) {
 .sshc-terminal-dimmable[data-keyboard-slide="settle"] {
   transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
     background-color var(--transition-duration-color) var(--ease-standard), translate var(--transition-duration-exit) var(--ease-move);
+}
+/* 分割したとき、入力先ではないペイン（terminal/terminalDisplay.ts）。切れたセッションの薄さは、下の規則が優先する。 */
+.sshc-terminal-dimmable[data-inactive-pane] {
+  opacity: var(--inactive-pane-opacity);
 }
 .sshc-terminal-dimmable[data-offline] {
   opacity: 0.4;

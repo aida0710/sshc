@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lookOptions, standardTerminalLook, storedLook, terminalLookOf, themeWithLook } from "./terminalLook";
+import { lookOptions, lookStyle, standardTerminalLook, storedLook, terminalLookOf, themeWithLook } from "./terminalLook";
 
 describe("ターミナルのカーソルと文字の描き方", () => {
   it("何も選んでいなければ、ブロックのカーソルが点滅し、太さは400と700になる", () => {
@@ -32,9 +32,17 @@ describe("ターミナルのカーソルと文字の描き方", () => {
   });
 
   it("保存した形を読むと、保存する前の描き方に戻る", () => {
-    const look = { ...standardTerminalLook, cursorInactiveStyle: "none" as const, cursorColor: "#ffcc00", selectionForeground: "#ffffff", fontWeightBold: 600, boldInBrightColors: false };
+    const look = {
+      ...standardTerminalLook, cursorInactiveStyle: "none" as const, cursorColor: "#ffcc00", selectionForeground: "#ffffff", fontWeightBold: 600,
+      boldInBrightColors: false, lineHeight: 1.2, letterSpacing: 1, padding: 16, backgroundFit: "tile" as const, backgroundPosition: "top-left" as const,
+    };
 
     expect(terminalLookOf(undefined, storedLook(look))).toEqual(look);
+  });
+
+  it("余白は、枠に置く変数で渡す。何も選んでいなければ、今までの 8px", () => {
+    expect(lookStyle(standardTerminalLook)).toMatchObject({ "--terminal-padding": "8px" });
+    expect(lookStyle({ ...standardTerminalLook, padding: 16 })).toMatchObject({ "--terminal-padding": "16px" });
   });
 
   it("自分で決めたカーソルと選択範囲の色だけを、配色の色と入れ替える", () => {

@@ -10,7 +10,8 @@ import { useTranslate } from "../i18n/context";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { ChoiceSelect, type Choice } from "./ChoiceSelect";
 import { SettingRow } from "./SettingRow";
-import { fieldReset, FontSizeInput, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { FontSizeInput } from "./TerminalSettingsFields";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 // Claude Code のチャットのフォントサイズ・幅・フォント・行間と余白。どれもチャットにだけ効き、ターミナルは変えない。
 export function ConversationLookFields(props: TerminalGroupProps) {

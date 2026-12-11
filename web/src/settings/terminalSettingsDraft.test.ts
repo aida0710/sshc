@@ -138,3 +138,17 @@ describe("カーソル・文字・マウスの設定", () => {
     expect(draftOf(saved)).toMatchObject(chosen);
   });
 });
+
+describe("行と字の間隔・余白・背景画像の置き方・画面全体の表示の設定", () => {
+  it("間隔と余白と置き方は見た目に、画面全体の表示はターミナルに入り、読み直すと同じになる", () => {
+    const chosen = { lineHeight: 1.2, letterSpacing: 1, padding: 16, backgroundFit: "tile" as const, backgroundPosition: "top-left" as const, scrollbar: false, smoothScroll: true, inactivePaneOpacity: 70 };
+    const saved = settingsOf({ ...draftOf({}), ...chosen });
+    expect(saved).toEqual({
+      appearance: { lineHeight: 1.2, letterSpacing: 1, padding: 16, backgroundFit: "tile", backgroundPosition: "top-left" },
+      scrollbar: false,
+      smoothScroll: true,
+      inactivePaneOpacity: 70,
+    });
+    expect(draftOf(saved)).toMatchObject(chosen);
+  });
+});

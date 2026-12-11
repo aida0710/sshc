@@ -7,6 +7,7 @@ import { programBackgroundFillOf } from "../terminal/programBackground";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { terminalLookOf } from "../terminal/terminalLook";
+import { terminalDisplayOf } from "../terminal/terminalDisplay";
 import { terminalOperationOf } from "../terminal/terminalOperation";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
 import { defaultRetainedTerminals } from "../splitView/retainedSessions";
@@ -209,6 +210,7 @@ export function TerminalScreen({
           backgroundColor={appearance.backgroundColor}
           look={terminalLookOf(session.alias === undefined ? undefined : shown.hostAppearance.get(session.alias), settings.appearance)}
           operation={terminalOperationOf(settings)}
+          display={terminalDisplayOf(settings)}
           copyOnSelect={settings.copyOnSelect ?? true}
           rightClickPaste={settings.rightClickPaste ?? true}
           webgl={settings.webgl ?? true}

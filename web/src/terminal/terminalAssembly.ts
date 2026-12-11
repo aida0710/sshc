@@ -46,6 +46,7 @@ import { terminalCopyActions, type TerminalCopyActions } from "./terminalCopyAct
 import { isInNoticeCard } from "./terminalFocus";
 import type { TerminalLinkSelection } from "./TerminalLinkPopover";
 import { terminalDisplayTitle } from "./terminalPresentation";
+import { displayOptions, type TerminalDisplay } from "./terminalDisplay";
 import { lookOptions, themeWithLook, type TerminalLook } from "./terminalLook";
 import { operationOptions, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
@@ -75,6 +76,8 @@ export type TerminalLiveValues = {
   // look は、カーソルと文字の描き方、operation は、マウスとキーボードの振る舞いの設定である。
   look: TerminalLook;
   operation: TerminalOperation;
+  // display は、スクロールバー・なめらかなスクロール・フォーカスの無いペインの薄さの設定である。
+  display: TerminalDisplay;
   clipboardSettings: TerminalClipboardSettings;
   osc52Enabled: boolean;
   jisYenBackslash: boolean;
@@ -193,6 +196,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     backgroundImage: start.backgroundImage,
     look: lookOptions(live().look, live().session.state !== "exited" && cursorAnimationEnabled(live().reducedMotion)),
     operation: operationOptions(live().operation),
+    display: displayOptions(live().display, live().reducedMotion),
     fontFamily: start.fontFamily,
     fontSize: live().shownFontSize,
     theme: themeWithLook(terminalTheme(container, start.backgroundLoaded), live().look),

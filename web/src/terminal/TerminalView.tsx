@@ -16,7 +16,8 @@ import type { TerminalScreen } from "../conversation/terminalScreen";
 import { shownScreenCells, shownScreenText, waitForOutput, watchRedraws } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
-import { lookOptions, standardTerminalLook, themeWithLook, type TerminalLook } from "./terminalLook";
+import { displayOptions, standardTerminalDisplay, type TerminalDisplay } from "./terminalDisplay";
+import { lookOptions, lookStyle, standardTerminalLook, themeWithLook, type TerminalLook } from "./terminalLook";
 import { operationOptions, standardTerminalOperation, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
 import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
@@ -157,6 +158,8 @@ type TerminalViewProps = {
   // （terminalOperation.ts）。
   look?: TerminalLook;
   operation?: TerminalOperation;
+  // display は、スクロールバー・なめらかなスクロール・フォーカスの無いペインの薄さ（terminalDisplay.ts）。
+  display?: TerminalDisplay;
   rightClickPaste?: boolean;
   webgl?: boolean;
   palette?: string;
@@ -245,6 +248,7 @@ export function TerminalView({
   fontSize,
   look: givenLook = standardTerminalLook,
   operation: givenOperation = standardTerminalOperation,
+  display: givenDisplay = standardTerminalDisplay,
   rightClickPaste = true,
   webgl: webglEnabled = true,
   palette,
@@ -280,6 +284,7 @@ export function TerminalView({
   // 設定のオブジェクトは描くたびに作り直されるので、中身が変わったときだけ、開いているターミナルへ当て直す。
   const look = useStableValue(givenLook);
   const operation = useStableValue(givenOperation);
+  const display = useStableValue(givenDisplay);
   const mobile = useMediaQuery(mobileViewportQuery);
   const touchTerminal = useTouchTerminal();
   // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。キーバーと入力欄はスマホの組み方に
@@ -384,6 +389,7 @@ export function TerminalView({
     reducedMotion,
     look,
     operation,
+    display,
     clipboardSettings: { copyOnSelect, rightClickPaste },
     osc52Enabled,
     jisYenBackslash,
@@ -707,11 +713,17 @@ export function TerminalView({
     const changed = applyTerminalRuntimeOptions(terminal.current.options, {
       ...lookOptions(look, session.state !== "exited" && cursorAnimationEnabled(reducedMotion)),
       ...operationOptions(operation),
+      ...displayOptions(display, reducedMotion),
       fontSize: shownFontSize,
       scrollback: scrollbackLines,
     });
     if (changed.refit) assembled.current?.fit();
-  }, [shownFontSize, reducedMotion, scrollbackLines, session.state, look, operation]);
+  }, [shownFontSize, reducedMotion, scrollbackLines, session.state, look, operation, display]);
+
+  // 余白は CSS で .xterm に付けるので、xterm.js は変わったことを知らない。変わったら、行と列の数を合わせ直す。
+  useEffect(() => {
+    assembled.current?.fit();
+  }, [look.padding]);
 
   const displayTitle = terminalDisplayTitle(session);
   const subtitle = terminalSubtitle(session, t, runTarget ?? null);
@@ -875,7 +887,7 @@ export function TerminalView({
           ターミナルの行数が変わると、Claude Code が切り替えのたびに描き直すためである。 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={phoneConversation}>
       <div className="flex min-h-0 flex-1">
-      <div ref={sessionOverviewOrigin} style={chosenBackgroundColor} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+      <div ref={sessionOverviewOrigin} style={{ ...chosenBackgroundColor, ...lookStyle(look) }} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
         {!mobile && conversation.conversation !== null && conversation.view === "conversation" ? (
           // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
           <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>
@@ -889,7 +901,10 @@ export function TerminalView({
           {...(font === undefined || font === "" ? {} : { "data-term-font": font })}
           {...(hasBackground ? { "data-term-background": background ?? "" } : {})}
           {...(programBackground === null ? {} : { "data-program-background": "" })}
+          // 分割したとき、入力先ではないペインを、設定の不透明度で薄く出す。
+          {...(splitPane !== undefined && onScreen && !active && display.inactivePaneOpacity < 100 ? { "data-inactive-pane": "" } : {})}
           style={{
+            ...(display.inactivePaneOpacity < 100 ? { "--inactive-pane-opacity": String(display.inactivePaneOpacity / 100) } as CSSProperties : {}),
             ...chosenBackgroundColor,
             ...(programBackground === null ? {} : { "--program-background": programBackground } as CSSProperties),
             ...(hasBackground

@@ -3,7 +3,7 @@ import { defaultWordSeparators, scrollSensitivities } from "../terminal/terminal
 import { control } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { SettingRow } from "./SettingRow";
-import { fieldReset, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 // マウスの操作: ダブルクリックで選ぶ単語の区切りと、ホイールの速さ。
 export function TerminalPointerFields(props: TerminalGroupProps) {
@@ -25,7 +25,7 @@ export function TerminalPointerFields(props: TerminalGroupProps) {
       </SettingRow>
       <SettingRow setting="scroll-sensitivity" reset={fieldReset(props, ["scrollSensitivity"])} label={t("terminal.scrollSensitivityLabel")}>
         <ChoiceSelect value={String(draft.scrollSensitivity)}
-          choices={sensitivities.map((rate) => ({ value: String(rate), label: t("terminal.scrollSensitivityRate", { rate }) }))}
+          choices={sensitivities.map((rate) => ({ value: String(rate), label: t("terminal.multiplier", { rate }) }))}
           onChange={(next) => edit({ scrollSensitivity: Number(next) })} />
       </SettingRow>
     </>

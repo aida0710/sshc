@@ -157,7 +157,11 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 			Palette: "dracula", CursorStyle: "bar", CursorBlink: &off, CursorInactiveStyle: "none", CursorWidth: 2,
 			CursorColor: "#ffcc00", SelectionBackground: "#264f78", SelectionForeground: "#ffffff",
 			FontWeight: 300, FontWeightBold: 600, BoldInBrightColors: &off, MinimumContrastRatio: 4.5,
+			LineHeight: 1.2, LetterSpacing: 1, Padding: 16, BackgroundFit: "tile", BackgroundPosition: "top-left",
 		},
+		Scrollbar:            &off,
+		SmoothScroll:         true,
+		InactivePaneOpacity:  70,
 		WordSeparators:       " ()[]",
 		ScrollSensitivity:    2.5,
 		ScrollOnInput:        &off,
@@ -248,6 +252,16 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"too many word separators":   {WordSeparators: strings.Repeat("-", 65)},
 		"wheel too slow":             {ScrollSensitivity: 0.05},
 		"wheel too fast":             {ScrollSensitivity: 11},
+		"lines closer than text":     {Appearance: &TerminalAppearance{LineHeight: 0.8}},
+		"lines too far apart":        {Appearance: &TerminalAppearance{LineHeight: 2.5}},
+		"letters overlap":            {Appearance: &TerminalAppearance{LetterSpacing: -1}},
+		"letters too far apart":      {Appearance: &TerminalAppearance{LetterSpacing: 9}},
+		"padding without the marks":  {Appearance: &TerminalAppearance{Padding: 2}},
+		"padding too wide":           {Appearance: &TerminalAppearance{Padding: 33}},
+		"unknown background fit":     {Appearance: &TerminalAppearance{BackgroundFit: "zoom"}},
+		"unknown background corner":  {Appearance: &TerminalAppearance{BackgroundPosition: "middle"}},
+		"inactive pane too faint":    {InactivePaneOpacity: 30},
+		"inactive pane over 100":     {InactivePaneOpacity: 101},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := setStandardTerminal(t, service, settings); !errors.Is(err, ErrMetadataTerminal) {

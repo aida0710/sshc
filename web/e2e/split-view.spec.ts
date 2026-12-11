@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { minimumPanePx } from "../src/splitView/geometry";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
+import { standardPresetMetadata } from "./support/settings";
 import { drawnRowsIn, hideTerminalScrollbars, terminalHostBottomOverflow, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 import { fixTouchMode } from "./support/touchMode";
 
@@ -898,4 +899,23 @@ test("limits split view to four panes and shows the Japanese desktop layout", as
     await hideTerminalScrollbars(page);
     await page.screenshot({ path: `${visualDirectory}/split-view-two-panes-ja.png` });
   }
+});
+
+test("フォーカスの無いペインを薄くする設定では、入力先ではないペインだけを薄く出し、入力先を移すと入れ替わる", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ terminal: { inactivePaneOpacity: 55 } }));
+  await openApplication(page, installation);
+  const one = await openNamedShell(page, "Build");
+  const two = await openNamedShell(page, "Logs");
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await dragSession(page, { title: "Logs", target: pane(page, one), edge: "right" });
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
+  const opacity = (sessionId: string) => pane(page, sessionId).locator("[data-terminal-host]").evaluate((host) => getComputedStyle(host).opacity);
+
+  await terminalKeyboard(pane(page, one)).focus();
+  await expect.poll(() => opacity(one)).toBe("1");
+  await expect.poll(() => opacity(two)).toBe("0.55");
+
+  await terminalKeyboard(pane(page, two)).focus();
+  await expect.poll(() => opacity(two)).toBe("1");
+  await expect.poll(() => opacity(one)).toBe("0.55");
 });

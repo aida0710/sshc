@@ -4937,6 +4937,13 @@ export interface components {
             fontWeightBold?: number;
             boldInBrightColors?: boolean;
             minimumContrastRatio?: number;
+            lineHeight?: number;
+            letterSpacing?: number;
+            padding?: number;
+            /** @enum {string} */
+            backgroundFit?: "contain" | "stretch" | "original" | "tile";
+            /** @enum {string} */
+            backgroundPosition?: "top-left" | "top" | "top-right" | "left" | "right" | "bottom-left" | "bottom" | "bottom-right";
         };
         GroupMetadata: {
             name: string;
@@ -5166,6 +5173,9 @@ export interface components {
             scrollOnInput?: boolean;
             macOptionIsMeta?: boolean;
             altClickMovesCursor?: boolean;
+            scrollbar?: boolean;
+            smoothScroll?: boolean;
+            inactivePaneOpacity?: number;
             localShellProfile?: string;
             startDirectory?: string;
             appearance?: components["schemas"]["TerminalAppearance"];

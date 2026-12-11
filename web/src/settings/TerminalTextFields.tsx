@@ -3,7 +3,7 @@ import { contrastRatios, fontWeights } from "../terminal/terminalLook";
 import { CheckboxField } from "../ui/form";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { SettingAnchor, SettingRow } from "./SettingRow";
-import { fieldReset, type TerminalGroupProps } from "./TerminalSettingsFields";
+import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 const weightChoices = fontWeights.map((weight) => ({ value: String(weight), label: String(weight) }));
 

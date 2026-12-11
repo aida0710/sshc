@@ -150,6 +150,12 @@ var servedStringEnums = map[string]func(string) bool{
 	"TerminalAppearance.cursorInactiveStyle": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{Appearance: &application.TerminalAppearance{CursorInactiveStyle: value}}
 	}),
+	"TerminalAppearance.backgroundFit": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{Appearance: &application.TerminalAppearance{BackgroundFit: value}}
+	}),
+	"TerminalAppearance.backgroundPosition": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{Appearance: &application.TerminalAppearance{BackgroundPosition: value}}
+	}),
 	"KeyBarKey.key": func(value string) bool {
 		metadata := application.NewMetadata()
 		metadata.KeyBarPresets = []application.KeyBarPreset{{ID: "phone", Name: "Phone", Keys: []application.KeyBarKey{{Key: value}}, MoreKeys: []application.KeyBarKey{}}}

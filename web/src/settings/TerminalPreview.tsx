@@ -4,7 +4,14 @@ import { defaultTint } from "../terminal/appearance";
 import { useBackgroundImage } from "../terminal/backgroundImage";
 import { fontStack } from "../ui/monospaceFonts";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
+import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
+
+// 見本の行の高さ（字の大きさの倍率）。行の高さの設定は、これに掛ける。
+const previewLineHeight = 1.7;
+// 既定の余白（8px）のとき、今までの見本の余白（左右 14px、上下 10px）になる幅。
+const previewFrameInline = 6;
+const previewFrameBlock = 2;
 import type { TerminalDraft } from "./terminalSettingsDraft";
 
 // 見本のカーソルの形。バーの幅は、設定の太さ（px）を style で当てる。
@@ -27,6 +34,12 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
     fontFamily: fontStack(font),
     fontSize: previewSize,
     fontWeight: draft.fontWeight,
+    letterSpacing: draft.letterSpacing,
+    lineHeight: previewLineHeight * draft.lineHeight,
+    // 見本は窓の縁の分だけ、ターミナルの余白より広く取る。
+    paddingInline: draft.padding + previewFrameInline,
+    paddingBlock: draft.padding + previewFrameBlock,
+    ...backgroundPlacementStyle(draft),
     ...(backgroundColor === "" ? {} : { "--ui-term-bg": backgroundColor }),
     ...(hasBackground
       ? {
@@ -46,7 +59,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
       {...(font === "" ? {} : { "data-term-font": font })}
       {...(hasBackground ? { "data-term-background": background } : {})}
       style={style}
-      className="overflow-hidden rounded-inset border border-line bg-term-bg px-3.5 py-2.5 font-mono leading-[1.7]"
+      className="overflow-hidden whitespace-nowrap rounded-inset border border-line bg-term-bg font-mono"
     >
       <div className="mb-1.5 flex items-center gap-1.5 text-2xs" style={{ color: "var(--ui-term-bright-black)" }}>
         <span className="size-2 rounded-full bg-danger" />
