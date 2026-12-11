@@ -1042,6 +1042,26 @@ test("types straight into the terminal after the direct input key, with the text
   await expect(field).toBeVisible();
 });
 
+test("an arrow key at the end of the phone's text box stays in the box", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await page.getByRole("button", { name: "Navigation", exact: true }).click();
+  await openLocalShell(page);
+  const field = page.getByRole("textbox", { name: "Text to send to the terminal" });
+  await field.fill("make test");
+  // Android は、欄が使わなかった矢印キーで、隣の送信ボタンへフォーカスを移す。PC の Chromium はそうしないので、
+  // キーの既定の動きが止められたことで確かめる。
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => document.body.setAttribute("data-last-key-kept", String(event.defaultPrevented)));
+  });
+
+  await field.press("ArrowRight");
+  await expect(page.locator("body")).toHaveAttribute("data-last-key-kept", "true");
+  await expect(field).toBeFocused();
+
+  await field.press("ArrowLeft");
+  await expect(page.locator("body")).toHaveAttribute("data-last-key-kept", "false");
+});
+
 test("sends what was typed in the phone's text box to the shell and empties the box", async ({ page, installation }) => {
   await openApplication(page, installation);
 

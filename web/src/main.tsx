@@ -9,6 +9,7 @@ import { LanguageProvider } from "./i18n/context";
 import { AccentProvider } from "./theme/accentContext";
 import { ThemeProvider } from "./theme/context";
 import { MotionProvider } from "./theme/motionContext";
+import { keepArrowKeysInTextFields } from "./ui/textFieldArrowKeys";
 import { ToastProvider } from "./ui/ToastProvider";
 
 const root = document.getElementById("root");
@@ -25,6 +26,8 @@ for (const type of ["dragover", "drop"] as const) {
     if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
   });
 }
+
+keepArrowKeysInTextFields(document);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
