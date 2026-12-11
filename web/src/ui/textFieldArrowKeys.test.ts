@@ -50,6 +50,14 @@ describe("keepArrowKeysInTextFields", () => {
     expect(pressIn(input, { value: "pelican", caret: 3, key: "ArrowRight" })).toBe(false);
   });
 
+  it("候補の一覧を持つ欄では、文末の下で一覧を開けるように、キーをブラウザに任せる", () => {
+    const options = Object.assign(document.createElement("datalist"), { id: "connection-names" });
+    document.body.append(options);
+    const input = document.createElement("input");
+    input.setAttribute("list", "connection-names");
+    expect(pressIn(input, { value: "pel", caret: 3, key: "ArrowDown" })).toBe(false);
+  });
+
   it("修飾キーを押した矢印と、矢印でないキーには触らない", () => {
     expect(pressIn(textarea(), { value: "make test", caret: 0, key: "ArrowLeft", altKey: true })).toBe(false);
     expect(pressIn(textarea(), { value: "make test", caret: 9, key: "ArrowRight", ctrlKey: true })).toBe(false);

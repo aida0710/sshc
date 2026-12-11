@@ -21,6 +21,8 @@ function arrowCannotMoveCaret(event: KeyboardEvent): boolean {
   if (forwards === undefined || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
   const field = event.target;
   if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement)) return false;
+  // 候補の一覧（datalist）を持つ欄は、文末でも、下で一覧を開く。
+  if (field instanceof HTMLInputElement && field.list !== null) return false;
   // チェックボックスのように文字を打たない入力欄には、カーソルの位置が無い。
   const { selectionStart, selectionEnd } = field;
   if (selectionStart === null || selectionStart !== selectionEnd) return false;
