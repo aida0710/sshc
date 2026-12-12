@@ -379,7 +379,8 @@ func serviceProblem(c *echo.Context, err error) error {
 		errors.Is(err, application.ErrNotEditable):
 		return problemWith(c, http.StatusForbidden, problemPayload{Code: "path_not_editable"})
 	case errors.Is(err, application.ErrMetadataVPN), errors.Is(err, application.ErrMetadataOS),
-		errors.Is(err, application.ErrShortcutPresets), errors.Is(err, application.ErrKeyBarPresets):
+		errors.Is(err, application.ErrShortcutPresets), errors.Is(err, application.ErrKeyBarPresets),
+		errors.Is(err, application.ErrTerminalPalettes):
 		// 保存は metadata 全体を検査するので、変えていない所（VPN のプロファイル、接続先の OS、
 		// ショートカット、キーバー）が通らなくても断られる。どこが通らないかを detail に入れ、画面の診断に出す。
 		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request", Detail: err.Error()})

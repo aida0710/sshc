@@ -17,6 +17,7 @@ output-options:
   exclude-operation-ids:
     - setShortcutPresets
     - setKeyBarPresets
+    - setTerminalPalettes
     - getSettings
     - setGlobalSettings
     - setPresets
@@ -68,6 +69,8 @@ output-options:
     - ShortcutPreset
     - KeyBarPreset
     - KeyBarKey
+    - TerminalPalette
+    - TerminalPaletteColors
     # 設定（全体の設定・プリセット・マシン）は metadata とマシンごとのファイルの形のまま運ぶ。
     - AppearanceSettings
     - GlobalSettings

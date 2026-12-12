@@ -167,10 +167,11 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodPut, path: "/settings/machines/:id"},
 	{method: http.MethodDelete, path: "/settings/machines/:id"},
 	{method: http.MethodPut, path: "/settings/state"},
-	// キー設定（ショートカットとキーバーのプリセット）。
+	// キー設定（ショートカットとキーバーのプリセット）と、ユーザーが作ったターミナルの配色。
 	{method: http.MethodGet, path: "/metadata"},
 	{method: http.MethodPut, path: "/metadata/shortcuts"},
 	{method: http.MethodPut, path: "/metadata/keybar"},
+	{method: http.MethodPut, path: "/metadata/terminal-palettes"},
 	// ターミナルの背景の画像。画像そのものを運ぶ操作は file にする。
 	// Claude Code の会話の画像。会話そのものはターミナルの操作として取り次ぐ（ForwardTerminal）。画像は大きいので、
 	// 溜めずに流す。

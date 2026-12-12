@@ -4072,6 +4072,30 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/metadata/terminal-palettes:
+    put:
+      operationId: setTerminalPalettes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base, presets]
+              properties:
+                base: { type: array, maxItems: 32, items: { $ref: "#/components/schemas/TerminalPalette" } }
+                presets: { type: array, maxItems: 32, items: { $ref: "#/components/schemas/TerminalPalette" } }
+      responses:
+        "200":
+          description: Saved terminal palettes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsSaveResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/settings:
     # 設定の画面が読むもの全部。全体の設定・プリセット・同期でつながっているマシンの一覧・
     # このマシンの今の状態。
@@ -7764,6 +7788,42 @@ components:
         backgroundFit: { type: string, enum: [contain, stretch, original, tile] }
         # 背景画像を寄せる位置。無いときは中央。
         backgroundPosition: { type: string, enum: [top-left, top, top-right, left, right, bottom-left, bottom, bottom-right] }
+    # ユーザーが作ったターミナルの配色。設定のプリセットと接続先の見た目は、palette（または lightPalette）にこの id を
+    # 書いて選ぶ。
+    TerminalPalette:
+      type: object
+      additionalProperties: false
+      required: [id, name, colors]
+      properties:
+        id: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        colors: { $ref: "#/components/schemas/TerminalPaletteColors" }
+    # 配色の地・字・カーソル・選択範囲の色と、ANSI の 16 色。どれも #rrggbb（小文字）。
+    TerminalPaletteColors:
+      type: object
+      additionalProperties: false
+      required: [background, foreground, cursor, selection, black, red, green, yellow, blue, magenta, cyan, white, brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite]
+      properties:
+        background: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        foreground: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        cursor: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        selection: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        black: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        red: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        green: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        yellow: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        blue: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        magenta: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        cyan: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        white: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightBlack: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightRed: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightGreen: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightYellow: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightBlue: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightMagenta: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightCyan: { type: string, pattern: "^#[0-9a-f]{6}$" }
+        brightWhite: { type: string, pattern: "^#[0-9a-f]{6}$" }
     GroupMetadata:
       type: object
       additionalProperties: false
@@ -7859,6 +7919,7 @@ components:
         schemaVersion: { type: integer }
         shortcutPresets: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/ShortcutPreset" } }
         keyBarPresets: { type: array, maxItems: 64, items: { $ref: "#/components/schemas/KeyBarPreset" } }
+        terminalPalettes: { type: array, maxItems: 32, items: { $ref: "#/components/schemas/TerminalPalette" } }
         groupsFile: { type: string }
         # 全体の設定とプリセット。どのマシンがどのプリセットを使うかは /api/v1/settings にある。
         settings: { $ref: "#/components/schemas/GlobalSettings" }

@@ -7,6 +7,7 @@ import { SegmentedTabs } from "../ui/SegmentedTabs";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingsSection } from "./SettingsSection";
 import { ConversationLookFields } from "./ConversationLookFields";
+import { CustomPaletteDraftProvider } from "./CustomPaletteDraftProvider";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalCursorFields } from "./TerminalCursorFields";
 import { TerminalLayoutFields } from "./TerminalLayoutFields";
@@ -16,6 +17,7 @@ import { TerminalSelectionColorFields } from "./TerminalSelectionColorFields";
 import { TerminalSpacingFields } from "./TerminalSpacingFields";
 import { TerminalTextFields } from "./TerminalTextFields";
 import { LocalhostLinksField } from "./LocalhostLinksField";
+import { PaletteField } from "./PaletteField";
 import { TouchModeField } from "./TouchModeField";
 import { useDraftProblem } from "./settingsDraftContext";
 import { settingsItemOf } from "./settingsItems";
@@ -69,27 +71,28 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   const firstProblem = hidden ?? unusable[0];
   useDraftProblem(firstProblem === undefined ? "" : problemOf(firstProblem), { outOfSight: hidden !== undefined });
 
+  // 表示のタブは、配色の区画が自分の大きな見本を持つので、右の列の見本を置かない。区画の下の行は線で分ける。
+  const look = (
+    <>
+      <PaletteField {...groupProps} />
+      <div className="border-t border-line pt-3.5">
+        <TerminalLookFields {...groupProps} />
+        <TerminalSelectionColorFields {...groupProps} />
+        <TerminalLayoutFields {...groupProps} />
+      </div>
+    </>
+  );
   // The preview takes a column of its own only where the board leaves the fields room beside it. It goes by
   // the board's width, not the screen's: on a PC the navigation and the list of settings pages take 470px.
-  const withPreview = (fields: ReactNode) => (
+  const text = (
     <div className="grid items-start gap-6 @2xl:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="min-w-0">{fields}</div>
+      <div className="min-w-0">
+        <TerminalTextFields {...groupProps} />
+        <TerminalSpacingFields {...groupProps} />
+        <TerminalCursorFields {...groupProps} />
+      </div>
       <TerminalPreview draft={draft} />
     </div>
-  );
-  const look = withPreview(
-    <>
-      <TerminalLookFields {...groupProps} />
-      <TerminalSelectionColorFields {...groupProps} />
-      <TerminalLayoutFields {...groupProps} />
-    </>,
-  );
-  const text = withPreview(
-    <>
-      <TerminalTextFields {...groupProps} />
-      <TerminalSpacingFields {...groupProps} />
-      <TerminalCursorFields {...groupProps} />
-    </>,
   );
   const chat = (
     <>
@@ -121,6 +124,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           panelId={panelId}
         />
       )}
+      <CustomPaletteDraftProvider>
       <fieldset disabled={!ready} className="min-w-0 border-0 p-0">
         {compact ? (
           <div className="flex flex-col gap-3.5">
@@ -136,6 +140,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
           </div>
         )}
       </fieldset>
+      </CustomPaletteDraftProvider>
       <SettingsLoadState layout="line" />
     </SettingsSection>
   );

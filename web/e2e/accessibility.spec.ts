@@ -4,8 +4,9 @@ import { expect, openApplication, test } from "./support/environment";
 async function expectNoSeriousAccessibilityViolations(page: Parameters<typeof openApplication>[0]) {
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    // The settings' preview of a terminal draws the colours of the palette chosen, whatever they are.
+    // 設定の画面のターミナルの見本と、配色のカードの小さな見本は、配色の色をそのまま描く。どんな色でも描く。
     .exclude("[data-terminal-preview]")
+    .exclude("[data-palette-sample]")
     .analyze();
   const violations = result.violations
     .filter((violation) => violation.impact === "serious" || violation.impact === "critical")

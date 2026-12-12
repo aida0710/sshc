@@ -25,6 +25,7 @@ import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
 import { paletteForScheme } from "./themePalette";
+import { customPaletteList, customPaletteOf, paletteAttributes } from "./customPalettes";
 import { defaultTint } from "./appearance";
 import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
 import { attachImeKeys } from "./imeKeys";
@@ -289,8 +290,12 @@ export function TerminalView({
   const t = useTranslate();
   const { resolved, scheme } = useTheme();
   // 配色は、画面のテーマがライトのあいだ、ライト用に選んだものに替わる。
-  const shownPalette = paletteForScheme({ palette: chosenPalette ?? "", lightPalette, scheme });
-  const palette = shownPalette === "" ? undefined : shownPalette;
+  const shownPaletteName = paletteForScheme({ palette: chosenPalette ?? "", lightPalette, scheme });
+  const palette = shownPaletteName === "" ? undefined : shownPaletteName;
+  // 自作の配色は、この画面のマシンの一覧から読む。一覧が変わると、配色の色の変数も変わる。
+  const customPalettes = customPaletteList.useList().presets;
+  const customPalette = customPaletteOf(customPalettes, shownPaletteName);
+  const shownPalette = paletteAttributes(shownPaletteName, customPalettes);
   const reducedMotion = useReducedMotion();
   // 設定のオブジェクトは描くたびに作り直されるので、中身が変わったときだけ、開いているターミナルへ当て直す。
   const look = useStableValue(givenLook);
@@ -674,7 +679,7 @@ export function TerminalView({
     if (terminal.current === null || host.current === null) return;
     terminal.current.options.theme = themeWithLook(terminalTheme(host.current, hasBackground), look);
     assembled.current?.programBackground.themeReplaced();
-  }, [resolved, palette, hasBackground, backgroundColor, look]);
+  }, [resolved, palette, customPalette, hasBackground, backgroundColor, look]);
 
   useEffect(() => {
     assembled.current?.programBackground.refresh();
@@ -691,7 +696,7 @@ export function TerminalView({
   useEffect(() => {
     assembled.current?.commandDisplay.refresh();
     if (!commandMarks) closeCommandCard();
-  }, [commandMarks, commandScrollbarMarks, resolved, palette, closeCommandCard]);
+  }, [commandMarks, commandScrollbarMarks, resolved, palette, customPalette, closeCommandCard]);
 
   useEffect(() => {
     if (terminal.current === null) return;
@@ -909,7 +914,7 @@ export function TerminalView({
           data-terminal-host=""
           {...(offline.cover === null ? {} : { "data-offline": "" })}
           {...keyboardOwnerProps}
-          {...(palette === undefined || palette === "" ? {} : { "data-term-palette": palette })}
+          {...(shownPalette["data-term-palette"] === undefined ? {} : { "data-term-palette": shownPalette["data-term-palette"] })}
           {...(chosenFont(fontChoice) ? { "data-term-font": fontChoice.family === "" ? fontChoice.name : "named" } : {})}
           {...(hasBackground ? { "data-term-background": background ?? "" } : {})}
           {...(programBackground === null ? {} : { "data-program-background": "" })}
@@ -917,6 +922,8 @@ export function TerminalView({
           {...(splitPane !== undefined && onScreen && !active && display.inactivePaneOpacity < 100 ? { "data-inactive-pane": "" } : {})}
           style={{
             ...(display.inactivePaneOpacity < 100 ? { "--inactive-pane-opacity": String(display.inactivePaneOpacity / 100) } as CSSProperties : {}),
+            // 自作の配色の色。背景色を自分で決めていれば、そちらを先に使う。
+            ...shownPalette.style,
             ...chosenBackgroundColor,
             ...(programBackground === null ? {} : { "--program-background": programBackground } as CSSProperties),
             ...(hasBackground

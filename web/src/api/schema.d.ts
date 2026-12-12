@@ -2406,6 +2406,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata/terminal-palettes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setTerminalPalettes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -4947,6 +4963,33 @@ export interface components {
             /** @enum {string} */
             backgroundPosition?: "top-left" | "top" | "top-right" | "left" | "right" | "bottom-left" | "bottom" | "bottom-right";
         };
+        TerminalPalette: {
+            id: string;
+            name: string;
+            colors: components["schemas"]["TerminalPaletteColors"];
+        };
+        TerminalPaletteColors: {
+            background: string;
+            foreground: string;
+            cursor: string;
+            selection: string;
+            black: string;
+            red: string;
+            green: string;
+            yellow: string;
+            blue: string;
+            magenta: string;
+            cyan: string;
+            white: string;
+            brightBlack: string;
+            brightRed: string;
+            brightGreen: string;
+            brightYellow: string;
+            brightBlue: string;
+            brightMagenta: string;
+            brightCyan: string;
+            brightWhite: string;
+        };
         GroupMetadata: {
             name: string;
             colour?: string;
@@ -5012,6 +5055,7 @@ export interface components {
             schemaVersion: number;
             shortcutPresets?: components["schemas"]["ShortcutPreset"][];
             keyBarPresets?: components["schemas"]["KeyBarPreset"][];
+            terminalPalettes?: components["schemas"]["TerminalPalette"][];
             groupsFile?: string;
             settings?: components["schemas"]["GlobalSettings"];
             presets: components["schemas"]["SettingsPreset"][];
@@ -10845,6 +10889,37 @@ export interface operations {
         };
         responses: {
             /** @description Saved key bar presets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSaveResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    setTerminalPalettes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    base: components["schemas"]["TerminalPalette"][];
+                    presets: components["schemas"]["TerminalPalette"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved terminal palettes */
             200: {
                 headers: {
                     [name: string]: unknown;

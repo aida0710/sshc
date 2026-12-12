@@ -1134,8 +1134,8 @@ describe("SettingsPanel", () => {
 
     const region = await screen.findByRole("region", { name: "Terminal" });
     // The fields open once the loaded settings are in the draft.
-    await waitFor(() => expect(within(region).getByLabelText("Colour scheme")).toBeEnabled());
-    await user.selectOptions(within(region).getByLabelText("Colour scheme"), "nord");
+    await waitFor(() => expect(within(region).getByRole("radio", { name: "Nord" })).toBeEnabled());
+    await user.click(within(region).getByRole("radio", { name: "Nord" }));
     await user.type(within(region).getByLabelText("Font size"), "16");
 
     const preview = container.querySelector("[data-terminal-preview]");

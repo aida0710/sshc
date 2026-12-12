@@ -40,6 +40,7 @@ func registerConfigRoutes(engine *echo.Echo, handlers ConfigHandlers) {
 	engine.GET("/api/v1/metadata", handlers.Metadata)
 	engine.PUT("/api/v1/metadata/shortcuts", handlers.SetShortcuts)
 	engine.PUT("/api/v1/metadata/keybar", handlers.SetKeyBar)
+	engine.PUT("/api/v1/metadata/terminal-palettes", handlers.SetTerminalPalettes)
 	registerSettingsRoutes(engine, handlers)
 	registerBackgroundRoutes(engine, handlers)
 	engine.GET("/api/v1/history", handlers.History)
@@ -262,6 +263,13 @@ func (h ConfigHandlers) SetKeyBar(c *echo.Context) error {
 	return setPresetLibrary(c, h.Service.SetKeyBarPresets, presetLibraryProblems{
 		conflict: application.ErrKeyBarConflict, conflictCode: "key_bar_presets_changed",
 		invalid: application.ErrKeyBarPresets, invalidCode: "invalid_key_bar_presets",
+	})
+}
+
+func (h ConfigHandlers) SetTerminalPalettes(c *echo.Context) error {
+	return setPresetLibrary(c, h.Service.SetTerminalPalettes, presetLibraryProblems{
+		conflict: application.ErrTerminalPalettesConflict, conflictCode: "terminal_palettes_changed",
+		invalid: application.ErrTerminalPalettes, invalidCode: "invalid_terminal_palettes",
 	})
 }
 

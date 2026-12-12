@@ -420,8 +420,10 @@ type Metadata struct {
 	ShortcutPresets []ShortcutPreset `json:"shortcutPresets,omitempty"`
 	// KeyBarPresets は、スマホのキーバーの並びの一覧である。
 	KeyBarPresets []KeyBarPreset `json:"keyBarPresets,omitempty"`
-	SchemaVersion int            `json:"schemaVersion"`
-	GroupsFile    string         `json:"groupsFile,omitempty"`
+	// TerminalPalettes は、ユーザーが作ったターミナルの配色の一覧である。
+	TerminalPalettes []TerminalPalette `json:"terminalPalettes,omitempty"`
+	SchemaVersion    int               `json:"schemaVersion"`
+	GroupsFile       string            `json:"groupsFile,omitempty"`
 	// Settings は全体の設定である。
 	Settings *GlobalSettings `json:"settings,omitempty"`
 	// Presets はプリセットの一覧である。先頭は必ず標準のプリセット（DefaultPresetID）で、
@@ -471,6 +473,7 @@ func DecodeMetadata(contents []byte) (Metadata, error) {
 	withoutUnreadableGlobalSettings(&metadata)
 	withoutUnreadableShortcutPresets(&metadata)
 	withoutUnreadableKeyBarPresets(&metadata)
+	withoutUnreadableTerminalPalettes(&metadata)
 	withoutUnreadablePresets(&metadata)
 	return metadata, nil
 }
@@ -513,6 +516,9 @@ func ValidateMetadata(metadata Metadata) error {
 		return err
 	}
 	if err := validateKeyBarPresets(metadata.KeyBarPresets); err != nil {
+		return err
+	}
+	if err := validateTerminalPalettes(metadata.TerminalPalettes); err != nil {
 		return err
 	}
 	if err := validateGlobalSettings(metadata.Settings); err != nil {
