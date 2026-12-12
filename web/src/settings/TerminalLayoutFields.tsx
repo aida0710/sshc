@@ -28,14 +28,15 @@ const positionLabels: Record<BackgroundPosition, MessageKey> = {
 };
 
 // 背景画像の配置と位置。接続先が選んだ画像にも効くので、このプリセットで画像を選んでいなくても出す。位置は、配置が
-// 位置に従うときだけ選べる。
+// 位置に従うときだけ選べる。2つの欄は、どちらも一番長い選択肢（英語の Fit whole image）が、スマホの大きい字でも収まる
+// 11rem を取れるときだけ横に並べ、取れなければ縦に積む。
 export function BackgroundPlacementField(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;
   return (
     <SettingRow setting="background-fit" reset={fieldReset(props, ["backgroundFit", "backgroundPosition"])} label={t("terminal.backgroundFitLabel")}
       hint={t("terminal.backgroundFitHint")} interactiveChildren>
-      <span className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+      <span className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2 sm:gap-3">
         <ChoiceSelect aria-label={t("terminal.backgroundFitLabel")} value={draft.backgroundFit}
           choices={backgroundFits.map((fit) => ({ value: fit, label: t(fitLabels[fit]) }))}
           onChange={(next) => edit({ backgroundFit: next })} />
