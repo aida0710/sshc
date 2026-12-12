@@ -1,6 +1,6 @@
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
-import { metadataSchemaVersion } from "./support/settings";
+import { chooseColourScheme, metadataSchemaVersion } from "./support/settings";
 
 const harbor = {
   id: "5f3a9c",
@@ -67,4 +67,50 @@ test("配色として読めないファイルは、取り込まずに理由を�
 
   await expect(page.getByText(/could not be read as a colour scheme/)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Colour scheme name" })).toHaveCount(0);
+});
+
+test("用意した配色を選んで複製すると、その色で名前の付いた自作の配色ができて選ばれる", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  const region = page.getByRole("region", { name: "Terminal" });
+  await chooseColourScheme(region, "Dracula");
+  // 用意した配色は変えられないので、名前の欄は無い。
+  await expect(region.getByRole("textbox", { name: "Colour scheme name" })).toHaveCount(0);
+  await region.getByRole("button", { name: "Duplicate", exact: true }).click();
+  await expect(region.getByRole("textbox", { name: "Colour scheme name" })).toHaveValue("Copy of Dracula");
+  await saveEverything(page);
+
+  const metadata = await storedMetadata(installation);
+  expect(metadata.terminalPalettes?.[0]).toMatchObject({ name: "Copy of Dracula", colors: { background: "#282a36", red: "#ff5555" } });
+  expect(metadata.presets[0]?.terminal?.appearance?.palette).toBe(metadata.terminalPalettes?.[0]?.id);
+});
+
+test("自作の配色の色を変えると、保存する前に配色の区画の見本がその色になる", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", JSON.stringify({
+    schemaVersion: metadataSchemaVersion,
+    terminalPalettes: [harbor],
+    presets: [{ id: "default", terminal: { appearance: { palette: harbor.id } } }],
+  }));
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  const preview = page.locator("[data-terminal-preview]").first();
+  const sampleRed = () => preview.evaluate((element) => getComputedStyle(element).getPropertyValue("--ui-term-red").trim());
+  await expect.poll(sampleRed).toBe(harbor.colors.red);
+
+  await page.getByLabel("Red", { exact: true }).fill("#ff0000");
+
+  await expect.poll(sampleRed).toBe("#ff0000");
+});
+
+test("配色を既定に戻すと、画面のテーマに従うカードが選ばれ、そこにフォーカスが移る", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  const region = page.getByRole("region", { name: "Terminal" });
+  await chooseColourScheme(region, "Nord");
+  await region.getByRole("radiogroup", { name: "Colour scheme", exact: true }).hover();
+  await region.getByRole("button", { name: "Reset Colour scheme to default" }).click();
+
+  const followTheme = region.getByRole("radio", { name: "Follow the application theme" });
+  await expect(followTheme).toBeChecked();
+  await expect(followTheme).toBeFocused();
 });

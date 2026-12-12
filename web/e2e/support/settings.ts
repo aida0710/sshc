@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { InterfaceStateKey, SettingsDocument, SettingsPreset } from "../../src/settings/settingsStore";
 
 // The metadata.json schema this build reads and writes (application.MetadataSchemaVersion).
@@ -8,6 +8,14 @@ export const metadataSchemaVersion = 10;
 // another, holds preset.
 export function standardPresetMetadata(preset: Omit<SettingsPreset, "id">): string {
   return JSON.stringify({ schemaVersion: metadataSchemaVersion, presets: [{ id: "default", ...preset }] });
+}
+
+// chooseColourScheme は、Settings > Terminal の配色のカードから name を選ぶ。radio は見本の陰に隠してあるので、
+// カードの名前を押して選ぶ。
+export async function chooseColourScheme(region: Locator, name: string): Promise<void> {
+  const cards = region.getByRole("radiogroup", { name: "Colour scheme", exact: true });
+  await cards.getByText(name, { exact: true }).click();
+  await expect(cards.getByRole("radio", { name, exact: true })).toBeChecked();
 }
 
 // The engine keeps the settings and this machine's screen state (GET /api/v1/settings). It writes the state

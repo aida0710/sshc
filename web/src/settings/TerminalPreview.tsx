@@ -10,6 +10,7 @@ import { useEditedPalettes } from "./customPaletteDraft";
 import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import { backgroundPlacementStyle } from "../terminal/backgroundPlacement";
 import type { CursorStyle } from "../terminal/terminalLook";
+import { brightColorKeys, normalColorKeys, paletteColorProperty } from "../terminal/paletteColors";
 
 // 見本の行の高さ（字の大きさの倍率）。行の高さの設定は、これに掛ける。
 const previewLineHeight = 1.7;
@@ -25,13 +26,16 @@ const previewCursorShapes: Record<CursorStyle, string> = {
   underline: "h-[2px] w-[0.5em]",
 };
 
+// 見本の大きさ。compact は狭い列に置く5行、large は配色の区画に置く広い見本で、色の多い行と16色の帯を足す。
+type PreviewSize = "compact" | "large";
+
 // 選んだ配色・フォント・大きさ・太さ・カーソル・選択範囲の色・背景が、保存する前にどう見えるかを示す、動かない
-// ターミナルの見本。
-export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
+// ターミナルの見本。palette を渡せば、その配色で描く（配色の区画は、選んでいるカードの配色を見せる）。渡さなければ、
+// いまの画面のテーマで使う配色で描く。
+export function TerminalPreview({ draft, palette: chosenPalette, size = "compact" }: { draft: TerminalDraft; palette?: string; size?: PreviewSize }) {
   const { background, tint, backgroundColor, fontSize } = draft;
   const { scheme } = useTheme();
-  // 見本は、いまの画面のテーマで使う配色で描く。
-  const palette = paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
+  const palette = chosenPalette ?? paletteForScheme({ palette: draft.palette, lightPalette: draft.lightPalette, scheme });
   const shownPalette = paletteAttributes(palette, useEditedPalettes());
   const fontChoice = { name: draft.font, family: draft.fontFamily };
   const backgroundURL = useBackgroundImage(background, "shownEngine");
@@ -81,6 +85,7 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
         <span style={{ color: "var(--ui-term-green)" }}>workspace</span>{" "}
         <span style={{ color: "var(--ui-term-blue)" }}>main</span>
       </p>
+      {size === "large" ? <ColorfulLines /> : null}
       <p>
         <span style={{ color: "var(--ui-term-cyan)" }}>$</span> ssh{" "}
         <span style={{ background: draft.selectionBackground === "" ? "var(--ui-term-selection)" : draft.selectionBackground, ...(draft.selectionForeground === "" ? {} : { color: draft.selectionForeground }) }}>example.com</span>
@@ -89,11 +94,48 @@ export function TerminalPreview({ draft }: { draft: TerminalDraft }) {
       <p>
         <span style={{ color: draft.boldInBrightColors ? "var(--ui-term-bright-red)" : "var(--ui-term-red)", fontWeight: draft.fontWeightBold }}>error</span> not found
       </p>
+      {size === "large" ? <p><span style={{ color: "var(--ui-term-yellow)" }}>warning</span> deprecated</p> : null}
       <p>
         <span style={{ color: "var(--ui-term-cyan)" }}>$</span>{" "}
         <span className={`inline-block translate-y-[0.12em] ${previewCursorShapes[draft.cursorStyle]}`}
           style={{ background: draft.cursorColor === "" ? "var(--ui-term-cursor)" : draft.cursorColor, ...(draft.cursorStyle === "bar" ? { width: draft.cursorWidth } : {}) }} />
       </p>
+      {size === "large" ? <ColorStrip /> : null}
+    </div>
+  );
+}
+
+// ColorfulLines は、広い見本に足す、標準の8色を使う行（ファイルの一覧と差分）。狭い幅でも切れにくいよう、26字までにする。
+// 黄色は、error の行の下に足す warning の行で使う。
+function ColorfulLines() {
+  return (
+    <>
+      <p><span style={{ color: "var(--ui-term-cyan)" }}>$</span> ls</p>
+      <p>
+        <span className="font-bold" style={{ color: "var(--ui-term-blue)" }}>docs/</span>{" "}
+        <span className="font-bold" style={{ color: "var(--ui-term-blue)" }}>src/</span>{" "}
+        <span className="font-bold" style={{ color: "var(--ui-term-green)" }}>run.sh</span>{" "}
+        <span style={{ color: "var(--ui-term-magenta)" }}>logo.png</span>
+      </p>
+      <p><span style={{ color: "var(--ui-term-cyan)" }}>$</span> git diff --stat</p>
+      <p>
+        app.ts | 9 <span style={{ color: "var(--ui-term-green)" }}>+++++</span>
+        <span style={{ color: "var(--ui-term-red)" }}>----</span>
+      </p>
+    </>
+  );
+}
+
+// ColorStrip は、広い見本の下に置く16色の帯。上の段が標準の8色、下の段が明るい8色。行に出ない色（黒、白、明るい色）も、
+// 配色の中で見比べられる。
+function ColorStrip() {
+  return (
+    <div className="mt-2.5 flex flex-col gap-0.5">
+      {[normalColorKeys, brightColorKeys].map((row) => (
+        <div key={row[0]} className="flex gap-0.5">
+          {row.map((key) => <span key={key} className="h-2.5 flex-1 rounded-[3px]" style={{ background: `var(${paletteColorProperty(key)})` }} />)}
+        </div>
+      ))}
     </div>
   );
 }

@@ -2,7 +2,6 @@ import type { LocalShellProfile } from "../api/settings";
 import { defaultConversationTint, type ConversationView } from "../conversation/conversationView";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
-import { AppearancePicker } from "../terminal/AppearancePicker";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { OptionalColorField } from "./OptionalColorField";
 import {
@@ -11,9 +10,6 @@ import {
   minBrowserScrollbackLines,
 } from "../terminal/browserScrollback";
 import { defaultRetainedTerminals, maxRetainedTerminals, minRetainedTerminals } from "../splitView/retainedSessions";
-import { paletteChoices } from "../terminal/customPalettes";
-import { CustomPaletteFields } from "./CustomPaletteFields";
-import { useEditedPalettes } from "./customPaletteDraft";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { useFieldError } from "../ui/fieldError";
 import { FieldRow } from "../ui/FieldRow";
@@ -34,24 +30,13 @@ import { TerminalFontField } from "./TerminalFontField";
 
 const unitText = "text-xs text-ink-muted";
 
-// The colour scheme, font, size and background image.
+// ライトのテーマの配色、フォント、大きさ、背景。配色そのものは、カードで選ぶ区画（PaletteField）が上に持つ。
 export function TerminalLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit, problems } = props;
-  const customPalettes = useEditedPalettes();
   return (
     <>
-      <SettingRow setting="palette" reset={fieldReset(props, ["palette"])} label={t("terminal.paletteLabel")} hint={t("terminal.paletteHint")}>
-        <AppearancePicker
-          label={t("terminal.paletteLabel")}
-          choices={paletteChoices(customPalettes)}
-          value={draft.palette}
-          onChange={(next) => edit({ palette: next })}
-          unchosen={t("terminal.paletteFollowsTheme")}
-        />
-      </SettingRow>
       <LightPaletteField {...props} />
-      <CustomPaletteFields {...props} />
       <TerminalFontField {...props} />
       <SettingRow setting="font-size" reset={fieldReset(props, ["fontSize"])} label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
         <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })}

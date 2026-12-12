@@ -15,6 +15,10 @@ export const paletteColorKeys = [
   "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
 ] as const satisfies readonly PaletteColorKey[];
 
+// normalColorKeys と brightColorKeys は、ANSI の標準の8色と明るい8色。見本の色の帯やタイルを、この順に並べる。
+export const normalColorKeys = paletteColorKeys.slice(4, 12);
+export const brightColorKeys = paletteColorKeys.slice(12);
+
 const tokens: Record<PaletteColorKey, string> = {
   background: "bg",
   foreground: "fg",
@@ -38,16 +42,21 @@ const tokens: Record<PaletteColorKey, string> = {
   brightWhite: "bright-white",
 };
 
+// paletteColorProperty は、色 key を置く CSS の変数の名前。
+export function paletteColorProperty(key: PaletteColorKey): string {
+  return `--ui-term-${tokens[key]}`;
+}
+
 // paletteStyle は、配色の色を、ターミナルの色の CSS の変数にしたもの。
 export function paletteStyle(colors: PaletteColors): CSSProperties {
-  return Object.fromEntries(paletteColorKeys.map((key) => [`--ui-term-${tokens[key]}`, colors[key]]));
+  return Object.fromEntries(paletteColorKeys.map((key) => [paletteColorProperty(key), colors[key]]));
 }
 
 // shownPaletteColors は、element に当たっているターミナルの色（用意した配色か、画面のテーマの色）。新しい配色を、
 // 今見えている色から始めるために読む。色を読めない変数は、地か字の色で埋める。
 export function shownPaletteColors(element: Element): PaletteColors {
   const styles = getComputedStyle(element);
-  const read = (key: PaletteColorKey) => styles.getPropertyValue(`--ui-term-${tokens[key]}`).trim();
+  const read = (key: PaletteColorKey) => styles.getPropertyValue(paletteColorProperty(key)).trim();
   const background = hexColor(read("background")) ?? fallbackBackground;
   const foreground = hexColor(read("foreground"), background) ?? fallbackForeground;
   return Object.fromEntries(paletteColorKeys.map((key) => {
