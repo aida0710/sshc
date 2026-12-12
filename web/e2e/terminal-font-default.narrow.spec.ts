@@ -30,6 +30,8 @@ test("スマホでピンチで変えた大きさも、［既定にする］で�
   const tip = page.getByRole("status").filter({ hasText: `${pinched}px` });
   const makeDefault = tip.getByRole("button", { name: "Make default" });
   await expect(makeDefault).toBeVisible();
+  // ティップは少し動いて出てくる。止まってから測る（動いているあいだは位置が端数で、測る行の数が変わる）。
+  await tip.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   for (const button of await tip.getByRole("button").all()) expect(await pressHeight(button)).toBeGreaterThanOrEqual(touchTargetPx);
   // ［リセット］と並んでも、ティップは画面の中に収まる。
   const tipBox = await tip.boundingBox();
