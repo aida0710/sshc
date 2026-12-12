@@ -1561,7 +1561,7 @@ export const en = {
   "connection.backgroundLabel": "Terminal background image",
   "connection.backgroundColorLabel": "Terminal background colour",
   "terminal.fontHint": "JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Japanese with BIZ UDGothic.",
-  "terminal.fontFollowsSystem": "Use the device's monospace font",
+  "terminal.fontFollowsSystem": "Device's monospace font",
   "terminal.fontFollowsOverall": "Use the preset's",
   "connection.fontLabel": "Terminal font family",
   "terminal.paletteHint": "Used by terminals without their own colour scheme.",
