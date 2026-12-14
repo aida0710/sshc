@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { ApiError } from "../api/client";
 import type { VPNApi, VPNOverview, VPNProfile } from "../api/vpn";
+import { showRunTargetForTests } from "../settings/settingsStore";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { VPNPanel } from "./VPNPanel";
 import { overviewRefreshIntervalMs, routeProgressIntervalMs } from "./vpnOverviewPolling";
@@ -122,6 +123,7 @@ function buildApi(overrides: Partial<VPNApi> = {}): VPNApi {
 describe("VPNPanel", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    act(() => showRunTargetForTests(null));
   });
 
   it("shows each profile with its type, server, state and the connections that use it", async () => {
@@ -193,6 +195,26 @@ describe("VPNPanel", () => {
     expect(await screen.findByText("tundra")).toBeVisible();
     expect(screen.queryByText(/Docker was not found/)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Add a VPN profile" })).not.toBeInTheDocument();
+  });
+
+  it("offers to add a profile in the Android app while a remote session is chosen", async () => {
+    vi.stubGlobal("sshcAndroid", fakeAndroidBridge());
+    act(() => showRunTargetForTests("pelican"));
+    render(<VPNPanel api={buildApi({ vpnOverview: vi.fn().mockResolvedValue(overview({ profiles: [] })) })} />);
+
+    expect(await screen.findByRole("heading", { name: "Add a VPN profile" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "VPN profiles" })).toBeVisible();
+  });
+
+  it("says why VPN routes are unavailable on the remote session's machine in the Android app", async () => {
+    vi.stubGlobal("sshcAndroid", fakeAndroidBridge());
+    act(() => showRunTargetForTests("pelican"));
+    const api = buildApi({
+      vpnOverview: vi.fn().mockResolvedValue(overview({ available: false, unavailable: "vpn_docker_not_running", profiles: [] })),
+    });
+    render(<VPNPanel api={api} />);
+
+    expect(await screen.findByText(/Docker is not running/)).toBeVisible();
   });
 
   it("tells a stopped Docker apart from a missing one", async () => {
