@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { behaveAsAndroidApp } from "./support/androidApp";
 import { expect, openApplication, sessionStatus, test, type Installation } from "./support/environment";
+import { serveEngineFromThisMachine } from "./support/remoteEngine";
+import { answerNoVPNProfiles } from "./support/vpn";
 
 // The engine answers the settings with the machine it runs on; this makes that machine the phone, named as the engine
 // names a machine whose system gives no host name.
@@ -18,6 +20,12 @@ async function openFromMenu(page: Page, name: string) {
   await expect(sessionStatus(page)).toContainText("Local session active");
   await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();
+}
+
+async function openVPN(page: Page) {
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).click();
+  await page.getByRole("link", { name: "Open VPN", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "VPN", exact: true })).toBeVisible();
 }
 
 async function openAndroidApp(page: Page, installation: Installation) {
@@ -97,4 +105,22 @@ test("the Android app's history leaves out sshc's own files and where its backup
   await expect(page.getByText("Machine settings change")).toBeVisible();
   await expect(page.getByText(/sshc\/machines/u)).toHaveCount(0);
   await expect(page.getByText("Previous versions of changed files are kept inside the app.")).toBeVisible();
+});
+
+test("the Android app offers to add a VPN profile only while a remote session is chosen", async ({ page, installation }) => {
+  // pelican のエンジンの要求は、このマシンのエンジンへ送る。
+  await serveEngineFromThisMachine(page, { alias: "pelican" });
+  await answerNoVPNProfiles(page);
+  await openAndroidApp(page, installation);
+  await expect(sessionStatus(page)).toContainText("Local session active");
+  await openVPN(page);
+  await expect(page.getByText(/It does not run on this device\./u)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add a VPN profile" })).toHaveCount(0);
+
+  // 2番目のリモートセッション（pelican）を選ぶと Home に移り、VPN の画面は pelican のエンジンのものになる。
+  await page.keyboard.press("Control+2");
+  await expect(page.locator("[data-remote-session-frame]")).toHaveText("Remote session: pelican");
+  await openVPN(page);
+  await expect(page.getByRole("heading", { name: "Add a VPN profile" })).toBeVisible();
+  await expect(page.getByText(/It does not run on this device\./u)).toHaveCount(0);
 });

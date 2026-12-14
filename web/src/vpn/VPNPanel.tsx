@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { failureCode } from "../api/client";
 import { type VPNApi, type VPNOverview, type VPNProfile, type VPNSecrets } from "../api/vpn";
 import { useTranslate } from "../i18n/context";
+import { useShownRunTarget } from "../settings/settingsStore";
 import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -255,10 +256,12 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     },
   );
 
-  // The Android app has no Docker and never will, and the page's first line says so. Telling it to install Docker, or
-  // offering to add a profile it cannot run, would contradict that. Profiles that came from another machine by Sync
-  // are still listed, since they can be read and edited here.
-  const runsOnThisDevice = !runsInAndroidApp();
+  // Android のアプリの sshcエンジンには Docker が無く、ページの最初の行がそう言っている。Docker を入れるよう
+  // 勧めたり、動かせないプロファイルを追加させたりすると、それと食い違う。同期で別のマシンから届いた
+  // プロファイルは、読めて編集もできるので一覧に出す。リモートセッションを選んでいるあいだは、画面が
+  // 相手にするのはそのマシンのエンジンなので、アプリの中でもブラウザと同じに出す。
+  const shownRunTarget = useShownRunTarget();
+  const showsAndroidAppEngine = runsInAndroidApp() && shownRunTarget === null;
 
   if (overview === null) {
     return (
@@ -278,7 +281,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
     <section className="flex flex-col gap-[22px]">
       <PageHeader title={t("vpn.heading")} description={t("vpn.description")} />
 
-      {overview.available || overview.checking || !runsOnThisDevice ? null : <VPNUnavailableNotice overview={overview} />}
+      {overview.available || overview.checking || showsAndroidAppEngine ? null : <VPNUnavailableNotice overview={overview} />}
       {operation.error === "" ? null : (
         <Notice
           tone="danger"
@@ -292,7 +295,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
         </Notice>
       )}
 
-      {!runsOnThisDevice && overview.profiles.length === 0 ? null : <PageSection
+      {showsAndroidAppEngine && overview.profiles.length === 0 ? null : <PageSection
         heading={t("vpn.profilesHeading")}
         meta={t("vpn.profileCount", { count: overview.profiles.length })}
         {...(overview.profiles.length === 0 ? {} : { hint: t("vpn.connectionsHint") })}
@@ -346,7 +349,7 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
         )}
       </PageSection>}
 
-      {runsOnThisDevice ? <VPNProfileForm busy={operation.busy} onSave={createProfile} onDirtyChange={setCreateFormDirty} /> : null}
+      {showsAndroidAppEngine ? null : <VPNProfileForm busy={operation.busy} onSave={createProfile} onDirtyChange={setCreateFormDirty} />}
 
       {draftDiscard.confirming ? (
         <DiscardDraftDialog id="vpn-draft-discard-heading" onConfirm={draftDiscard.confirmDiscard} onCancel={draftDiscard.keepEditing} />
