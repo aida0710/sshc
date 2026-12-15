@@ -3730,15 +3730,15 @@ export const ja = {
   "conn.forwardLocal": "ローカル転送",
   "conn.forwardRemote": "リモート転送",
   "conn.forwardRemoteListenPort": "SSH接続先のポート",
-  "conn.forwardRemoteHint": "SSH接続先のポートから、sshcエンジンが到達できる転送先へ接続します。接続先の転送許可が必要です。",
+  "conn.forwardRemotePermission": "接続先の転送許可が必要です。",
   "conn.forwardDynamic": "SOCKSプロキシ",
   "conn.forwardType": "種類",
   "conn.forwardListenPort": "ローカルポート",
   "conn.forwardDestination": "転送先",
-  "conn.forwardDestinationHint":
-    "SSH接続先から見たホスト名またはIPアドレスとポートです。",
-  "conn.forwardDynamicHint":
-    "接続先は、このSOCKSプロキシを使うアプリが通信ごとに指定します。",
+  "forwardRoute.engineMachine": "{shownMachine}",
+  "forwardRoute.listensOn": "{machine}で待ち受け",
+  "forwardRoute.connectsFrom": "{machine}から接続",
+  "forwardRoute.chosenByApp": "アプリが指定する宛先",
   "conn.forwardInvalidPort": "1〜65535のポートを入力してください。",
   "conn.forwardInvalidDestination":
     "転送先をhost:portの形式で入力してください。",

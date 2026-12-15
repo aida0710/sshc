@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { FieldEdit, FormField, HostDetail } from "../api/config";
 import { useTranslate } from "../i18n/context";
-import { forwardDirective, forwardHintKeys, forwardLabelKeys, forwardKindForKeyword, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
+import { forwardDirective, forwardLabelKeys, forwardKindForKeyword, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import type { AdvancedArea } from "../routing/connectionRoute";
 import { control, hintText } from "../ui/form";
 import { Icon } from "../ui/icons";
 import { Button, Notice } from "../ui/surface";
 import { formatDirectiveValues, parseDirectiveValues } from "../rules/rules";
+import { ForwardRoute } from "../forwarding/ForwardRoute";
 import { fieldsIn, forwardEnds, isForwardAddition } from "./advancedFields";
 import { draftResetKey } from "./draftResetKey";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
@@ -36,6 +37,11 @@ function fieldKey(field: FormField): string {
 
 // 1行の追加欄と表の行の、小さな文字の入力欄。
 const compactControl = `${control} h-[30px] py-0`;
+
+// ポート転送の追加欄の列（種類、待ち受け、転送先、［追加］）。SOCKSプロキシは転送先の欄が無いので、その分で
+// 種類の列を広げ、長い名前「SOCKSプロキシ」を切らずに出す。
+const forwardColumns = "@sm/editor:grid-cols-[7.5rem_4.25rem_minmax(0,1fr)_auto]";
+const dynamicForwardColumns = "@sm/editor:grid-cols-[9.5rem_4.25rem_minmax(0,1fr)_auto]";
 
 // AdvancedSettings は、接続エディタの「転送・その他」のタブである。ポート転送とその他の設定の
 // 2つの節に、Host ブロックのディレクティブを並べる。area が Raw のときは、ブロックの文を直接編集する。
@@ -218,7 +224,7 @@ export function AdvancedSettings({
             </tbody>
           </table>
         )}
-        <div className="mt-2 grid gap-2 @sm/editor:grid-cols-[7.5rem_4.25rem_minmax(0,1fr)_auto]">
+        <div className={`mb-2.5 mt-2 grid gap-2 ${newForwardKind === "dynamic" ? dynamicForwardColumns : forwardColumns}`}>
           <select aria-label={t("conn.forwardType")} value={newForwardKind} disabled={fieldsDisabled} onChange={(event) => setNewForwardKind(event.currentTarget.value as PortForwardKind)} className={compactControl}>
             <option value="local">{t("conn.forwardLocal")}</option>
             <option value="remote">{t("conn.forwardRemote")}</option>
@@ -230,7 +236,10 @@ export function AdvancedSettings({
           )}
           <Button className="h-[30px] py-0" disabled={fieldsDisabled} onClick={addForward}>{t("advanced.add")}</Button>
         </div>
-        <p className={`mt-1.5 ${hintText} text-ink-faint`}>{t(forwardHintKeys[newForwardKind])} {t("conn.forwardLoopbackOnly")}</p>
+        <ForwardRoute placement="page" draft={{ kind: newForwardKind, sshServer: detail.form.entry.identity.alias, listenPort: newListenPort, destination: newDestination }} />
+        <p className={`mt-1.5 ${hintText} text-ink-faint`}>
+          {newForwardKind === "remote" ? `${t("conn.forwardRemotePermission")} ` : ""}{t("conn.forwardLoopbackOnly")}
+        </p>
       </EditorSection>
 
       <EditorSection title={t("advanced.otherHeading")} meta={otherFields.length + pendingOthers.length === 0 ? undefined : t("advanced.count", { count: otherFields.length + pendingOthers.length })}>

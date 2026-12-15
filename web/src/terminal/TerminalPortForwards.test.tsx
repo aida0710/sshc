@@ -34,6 +34,8 @@ describe("TerminalPortForwards", () => {
     await userEvent.selectOptions(screen.getByLabelText("Type"), "remote");
     await userEvent.type(screen.getByLabelText("SSH server port"), "9080");
     await userEvent.type(screen.getByLabelText("Destination"), "127.0.0.1:3000");
+    expect(screen.getByText("Listens on bastion").nextElementSibling).toHaveTextContent("127.0.0.1:9080");
+    expect(screen.getByText("The server must permit remote forwarding.")).toBeVisible();
     await userEvent.click(screen.getByRole("checkbox", { name: /Save to this connection/ }));
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(api.startTerminalForward).toHaveBeenCalledWith("session-1", { kind: "remote", listenPort: 9080, destination: "127.0.0.1:3000" });
@@ -149,7 +151,7 @@ describe("TerminalPortForwards", () => {
     render(<LanguageProvider><ToastProvider><TerminalPortForwards session={session} api={api} saveApi={saveApi as never} onClose={vi.fn()} /></ToastProvider></LanguageProvider>);
     await userEvent.selectOptions(screen.getByLabelText("Type"), "dynamic");
     expect(screen.queryByLabelText("Destination")).not.toBeInTheDocument();
-    expect(screen.getByText("The application using this SOCKS proxy chooses the destination for each connection.")).toBeVisible();
+    expect(screen.getByText("Address chosen by the application")).toBeVisible();
     await userEvent.type(screen.getByLabelText("Local port"), "1080");
     await userEvent.click(screen.getByRole("checkbox", { name: /Save to this connection/ }));
     await userEvent.click(screen.getByRole("button", { name: "Start" }));

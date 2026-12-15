@@ -3730,15 +3730,15 @@ export const en = {
   "conn.forwardLocal": "Local tunnel",
   "conn.forwardRemote": "Remote tunnel",
   "conn.forwardRemoteListenPort": "SSH server port",
-  "conn.forwardRemoteHint": "Forward an SSH server port to a destination reachable from the sshc engine. The server must permit remote forwarding.",
+  "conn.forwardRemotePermission": "The server must permit remote forwarding.",
   "conn.forwardDynamic": "SOCKS proxy",
   "conn.forwardType": "Type",
   "conn.forwardListenPort": "Local port",
   "conn.forwardDestination": "Destination",
-  "conn.forwardDestinationHint":
-    "Enter the host name or IP address and port as seen from the SSH server.",
-  "conn.forwardDynamicHint":
-    "The application using this SOCKS proxy chooses the destination for each connection.",
+  "forwardRoute.engineMachine": "{shownMachine}",
+  "forwardRoute.listensOn": "Listens on {machine}",
+  "forwardRoute.connectsFrom": "Connects from {machine}",
+  "forwardRoute.chosenByApp": "Address chosen by the application",
   "conn.forwardInvalidPort": "Enter a port from 1 to 65535.",
   "conn.forwardInvalidDestination": "Enter the destination as host:port.",
   "conn.advancedRawBlocksFields":

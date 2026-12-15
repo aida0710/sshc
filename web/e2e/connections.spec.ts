@@ -109,7 +109,7 @@ test("adds Local, reverse and SOCKS forwarding from the advanced tab", async ({ 
   const forwardType = page.getByRole("combobox", { name: "Type", exact: true });
   await forwardType.selectOption("dynamic");
   await expect(page.getByLabel("Destination")).toHaveCount(0);
-  await expect(page.getByText("The application using this SOCKS proxy chooses the destination for each connection.")).toBeVisible();
+  await expect(page.getByText("Address chosen by the application")).toBeVisible();
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/port-forwarding-dynamic-desktop.png`, fullPage: true });
   }

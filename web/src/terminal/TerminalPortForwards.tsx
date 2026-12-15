@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { configApi } from "../api/config";
 import { terminalSessionsApi, type TerminalForward, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { forwardDirective, forwardHintKeys, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
+import { forwardDirective, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import { describeForwardFailure, describeForwardProblem } from "./forwardProblem";
 import { savedConnectionOf, terminalSubtitle } from "./terminalPresentation";
+import { ForwardRoute } from "../forwarding/ForwardRoute";
 import { CopyButton } from "../ui/CopyButton";
 import { CheckboxField, control, Field, hintText, sectionHeading } from "../ui/form";
 import { Button, Card, Notice } from "../ui/surface";
@@ -180,7 +181,8 @@ export function TerminalPortForwards({
                 </div>
               ) : null}
             </div>
-            <p className={hintText}>{t(forwardHintKeys[kind])}</p>
+            <ForwardRoute placement="dialog" draft={{ kind, sshServer: title, listenPort, destination }} />
+            {kind === "remote" ? <p className={hintText}>{t("conn.forwardRemotePermission")}</p> : null}
             {isRunTargetSession ? null : (
               <CheckboxField
                 label={t("terminal.forwardSaveConnection")}

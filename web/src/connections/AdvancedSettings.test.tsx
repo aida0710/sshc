@@ -228,10 +228,10 @@ describe("AdvancedSettings", () => {
 
     const destination = screen.getByLabelText("Destination");
     expect(destination).toHaveAttribute("placeholder", "127.0.0.1:5432");
-    expect(screen.getByText(/Enter the host name or IP address and port as seen from the SSH server\./)).toBeVisible();
+    expect(screen.getByText("Connects from bastion").nextElementSibling).toHaveTextContent("Destination");
     await user.selectOptions(screen.getByLabelText("Type"), "dynamic");
     expect(screen.queryByLabelText("Destination")).not.toBeInTheDocument();
-    expect(screen.getByText(/The application using this SOCKS proxy chooses the destination for each connection\./)).toBeVisible();
+    expect(screen.getByText("Address chosen by the application")).toBeVisible();
   });
 
   it("puts forwarding and the other directives in their own parts, and leaves the 基本 fields out", () => {
