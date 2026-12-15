@@ -71,10 +71,25 @@ type TOTPMutation struct {
 // ConnectionSecretsMutation groups every vault change made by one connection
 // save so callers can commit one sealed replacement beside the SSH config.
 type ConnectionSecretsMutation struct {
-	Rename        *AliasRename
-	Password      *PasswordMutation
-	KeyPassphrase *KeyPassphraseMutation
-	TOTP          *TOTPMutation
+	Rename *AliasRename
+	// KeyRelocations は、動かす鍵ファイルの、ワークスペースからの相対パスの旧から新への対応である。
+	// 鍵ファイルの移動と別に保存すると、Vault の書き込みだけが失敗したときに割り当てが旧パスに残り、
+	// あとから旧パスに置いた別の鍵にその割り当てが効く。
+	KeyRelocations map[string]string
+	Password       *PasswordMutation
+	KeyPassphrase  *KeyPassphraseMutation
+	TOTP           *TOTPMutation
+	// Rebinds は、この保存で行き先が変わる割り当てのうち、使い続けると確認したものである。
+	// Rename のあとの alias で書く。
+	Rebinds []AuthenticationRebind
+}
+
+// commitsWithoutVault は、Vault がまだ作られていなくても、Vault を書かずに保存へ進んでよいかを返す。
+// 消すだけ・動かすだけの変更は、相手が無いので進めてよい。
+func (mutation ConnectionSecretsMutation) commitsWithoutVault() bool {
+	setsPassword := mutation.Password != nil && mutation.Password.Kind != PasswordMutationRemove
+	setsTOTP := mutation.TOTP != nil && mutation.TOTP.Kind != TOTPMutationRemove
+	return !setsPassword && !setsTOTP && mutation.KeyPassphrase == nil && mutation.Rename == nil && len(mutation.Rebinds) == 0
 }
 
 // BoundFor は、alias の解決済み接続先が割り当てを確認したときと同じ場合だけ
@@ -139,27 +154,6 @@ func (s *Service) KeyPassphraseFor(relativePath string) (string, bool) {
 	return vault.SecretFor(KindKeyPassphrase, relativePath)
 }
 
-// WithKeyPassphraseRelocation は、鍵のパス変更に名前付きパスフレーズの割り当てと
-// 専用パスフレーズを追従させる vault の変更を作り、呼び手の storage トランザクションに
-// 載せる。シークレットの値には触れず、vault 内の subject 参照だけを移す。
-//
-// 鍵ファイルの移動と別の commit にすると、vault の書き込みだけが失敗したときに割り当てが
-// 旧パスに残り、あとから旧パスに置いた別の鍵にその割り当てが効く。そのためロック中は
-// 何も書かずに ErrLocked で断る。vault がまだ無ければ移すものも無いので、vault を
-// 書かずに commit へ進む。
-func (s *Service) WithKeyPassphraseRelocation(
-	relocations map[string]string,
-	commit func(vaultChange *storage.Change) (storage.Result, error),
-) (storage.Result, error) {
-	return s.commitVaultTransaction(vaultTransaction{
-		apply: func(_, clone *Vault) (bool, error) {
-			return clone.RelocateSubjects(KindKeyPassphrase, relocations)
-		},
-		commitsWithoutVault: true,
-		commit:              commit,
-	})
-}
-
 // WithPasswordMutation prepares a password-vault replacement and lets the
 // application commit it beside the SSH configuration change. The live vault
 // remains unchanged until that callback succeeds. mutationMutex stays held so a
@@ -198,15 +192,11 @@ func (s *Service) WithConnectionSecretsTransaction(
 	mutation ConnectionSecretsMutation,
 	commit func(*storage.Change) (storage.Result, error),
 ) (storage.Result, error) {
-	passwordOnlyRemoval := mutation.Password != nil && mutation.Password.Kind == PasswordMutationRemove &&
-		mutation.KeyPassphrase == nil && mutation.TOTP == nil && mutation.Rename == nil
-	totpOnlyRemoval := mutation.TOTP != nil && mutation.TOTP.Kind == TOTPMutationRemove &&
-		mutation.Password == nil && mutation.KeyPassphrase == nil && mutation.Rename == nil
 	return s.commitVaultTransaction(vaultTransaction{
 		apply: func(vault, clone *Vault) (bool, error) {
 			return applyConnectionSecretsMutation(vault, clone, mutation)
 		},
-		commitsWithoutVault: passwordOnlyRemoval || totpOnlyRemoval,
+		commitsWithoutVault: mutation.commitsWithoutVault(),
 		commit:              commit,
 	})
 }
@@ -221,6 +211,13 @@ func applyConnectionSecretsMutation(vault, clone *Vault, mutation ConnectionSecr
 		if err != nil {
 			return false, err
 		}
+	}
+	if len(mutation.KeyRelocations) > 0 {
+		relocated, err := clone.RelocateSubjects(KindKeyPassphrase, mutation.KeyRelocations)
+		if err != nil {
+			return false, err
+		}
+		changed = changed || relocated
 	}
 	if mutation.Password != nil {
 		passwordChanged, err := applyPasswordMutation(vault, clone, *mutation.Password)
@@ -252,7 +249,11 @@ func applyConnectionSecretsMutation(vault, clone *Vault, mutation ConnectionSecr
 		}
 		changed = changed || totpChanged
 	}
-	return changed, nil
+	rebound, err := applyAuthenticationRebinds(clone, mutation.Rebinds)
+	if err != nil {
+		return false, err
+	}
+	return changed || rebound, nil
 }
 
 // WithStableSnapshot prevents vault/settings writers and master-key rotation

@@ -125,7 +125,7 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
         <div className="grid gap-3 sm:grid-cols-2">
           {defaultFields.map((field) => field.keyword === proxyJumpKeyword && !repeated.has(field.keyword) ? (
             <Field key={field.keyword} label={t(field.label)} interactiveChildren>
-              <JumpHostField label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates} allowNone disabled={false}
+              <JumpHostField label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates}
                 onChange={(next) => setDraft({ ...draft, defaults: { ...draft.defaults, [field.keyword]: next } })} />
             </Field>
           ) : (

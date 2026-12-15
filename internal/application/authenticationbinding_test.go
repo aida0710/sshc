@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"testing"
 
 	"sshc/internal/secret"
@@ -21,6 +22,16 @@ func passwordBindingOf(t *testing.T, service *Service, alias string) string {
 		t.Fatal(err)
 	}
 	return binding
+}
+
+// stopShownRoutes は、行き先が変わる割り当ての一覧で断られたことを確かめ、使わずに保存する答えを返す。
+func stopShownRoutes(t *testing.T, err error) *AuthenticationRouteConfirmation {
+	t.Helper()
+	var changed *AuthenticationRoutesChangedError
+	if !errors.As(err, &changed) {
+		t.Fatalf("saving without an answer = %v, want AuthenticationRoutesChangedError", err)
+	}
+	return &AuthenticationRouteConfirmation{Answer: RouteAnswerStop, Digest: changed.Changes.Digest}
 }
 
 func setConnectionVPN(t *testing.T, service *Service, alias, profile string) {

@@ -3481,6 +3481,7 @@ export interface components {
             limit?: number;
             directive?: string;
             runTargetCompatibility?: components["schemas"]["RunTargetCompatibilityPair"];
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteChanges"];
         };
         RunTargetCompatibilityPair: {
             thisMachine: number;
@@ -4566,10 +4567,27 @@ export interface components {
         GroupRenameRequest: {
             from: string;
             to: string;
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
         };
         GroupDeleteRequest: {
             name: string;
             destination?: string;
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
+        };
+        AuthenticationRouteChanges: {
+            digest: string;
+            connections: components["schemas"]["AuthenticationRouteChange"][];
+        };
+        AuthenticationRouteChange: {
+            alias: string;
+            uses: ("password" | "totp" | "startup_snippet")[];
+            before: string[];
+            after: string[];
+        };
+        AuthenticationRouteConfirmation: {
+            /** @enum {string} */
+            answer: "keep" | "stop";
+            digest: string;
         };
         CreateConnectionRequest: {
             alias: string;
@@ -4578,6 +4596,7 @@ export interface components {
             user?: string;
             port?: number;
             proxyJump?: string;
+            vpn?: string;
             authentication: components["schemas"]["CreateConnectionAuthentication"];
         };
         CreateConnectionAuthentication: components["schemas"]["CreateDedicatedPasswordAuthentication"] | components["schemas"]["CreateSavedPasswordAuthentication"] | components["schemas"]["CreateNewSharedPasswordAuthentication"] | components["schemas"]["CreateIdentityFileAuthentication"] | components["schemas"]["CreateAskOnConnectAuthentication"];
@@ -4633,10 +4652,12 @@ export interface components {
             user?: components["schemas"]["ConnectionStringChange"];
             port?: components["schemas"]["ConnectionPortChange"];
             identityFile?: components["schemas"]["ConnectionIdentityFileChange"];
+            proxyJump?: components["schemas"]["ConnectionStringChange"];
             vpn?: string;
             password: components["schemas"]["UpdateConnectionPassword"];
             keyPassphrase: components["schemas"]["UpdateConnectionKeyPassphrase"];
             totp: components["schemas"]["UpdateConnectionTOTP"];
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
         };
         ConnectionStringChange: components["schemas"]["ConnectionStringSet"] | components["schemas"]["ConnectionInherit"];
         ConnectionStringSet: {
@@ -5453,6 +5474,7 @@ export interface components {
             destinationGroup?: string;
             destinationPath?: string;
             destinationBase?: string;
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
         };
         DiffLine: {
             op: string;

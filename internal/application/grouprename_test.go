@@ -27,7 +27,7 @@ func groupRenameFixture(t *testing.T) (*Service, *storage.Workspace) {
 func TestGroupRenameMovesEveryFileAndRewritesEveryLineThatNamedIt(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 
-	_, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a")
+	_, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
@@ -66,7 +66,7 @@ func TestGroupRenameCarriesTheMetadataIdentityAndPresentation(t *testing.T) {
 	}}
 	seedMetadata(t, service, metadata)
 
-	if _, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a"); err != nil {
+	if _, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"}); err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
 
@@ -98,7 +98,7 @@ func TestGroupRenameCarriesTheMetadataIdentityAndPresentation(t *testing.T) {
 func TestGroupRenameTakesTheDirectoriesItEmpties(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 
-	result, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a")
+	result, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
@@ -116,7 +116,7 @@ func TestGroupRenameKeepsTheFolderOfAGroupWithNoConnections(t *testing.T) {
 	service, workspace := newTestService(t)
 	declareGroup(t, service, "work", "lab", "lab/gpu")
 
-	if _, err := service.RenameGroup(keyInventory(t, workspace), "lab", "work/lab"); err != nil {
+	if _, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "lab", To: "work/lab"}); err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
 
@@ -146,7 +146,7 @@ func TestGroupRenameLeavesADirectoryThatStillHoldsSomething(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a")
+	result, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
@@ -165,7 +165,7 @@ func TestGroupRenameOntoAnExistingGroupIsRefused(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 	declareGroup(t, service, "work", "work/eu", "client-a")
 
-	_, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a")
+	_, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if !errors.Is(err, ErrGroupExists) {
 		t.Fatalf("RenameGroup error = %v, want ErrGroupExists", err)
 	}
@@ -182,7 +182,7 @@ func TestGroupRenameRefusesWhenAKeyReferenceCannotBeRewritten(t *testing.T) {
 	}
 
 	var blocked *GroupBlockedError
-	_, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a")
+	_, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if !errors.As(err, &blocked) {
 		t.Fatalf("RenameGroup error = %v, want *GroupBlockedError", err)
 	}
@@ -202,7 +202,7 @@ func TestGroupRenameLeavesEveryByteOutsideTheRegionAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a"); err != nil {
+	if _, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"}); err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
 
@@ -215,7 +215,7 @@ func TestDeleteGroupRelocatesItsConnectionsAndNeverDeletesAFile(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 	declareGroup(t, service, "work", "work/eu", "archive")
 
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "work", "archive"); err != nil {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "archive"}); err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
 
@@ -239,10 +239,10 @@ func TestDeleteGroupRelocatesItsConnectionsAndNeverDeletesAFile(t *testing.T) {
 func TestDeleteGroupRefusesADestinationThatIsNotDeclared(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "work", "archive"); !errors.Is(err, ErrGroupNotDeclared) {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "archive"}); !errors.Is(err, ErrGroupNotDeclared) {
 		t.Fatalf("DeleteGroup error = %v, want ErrGroupNotDeclared", err)
 	}
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "marketing", ""); !errors.Is(err, ErrGroupNotDeclared) {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "marketing", Destination: ""}); !errors.Is(err, ErrGroupNotDeclared) {
 		t.Fatalf("DeleteGroup of an undeclared group = %v, want ErrGroupNotDeclared", err)
 	}
 }
@@ -252,11 +252,11 @@ func TestGroupOperationsRefuseANameThatIsNotASafeDirectory(t *testing.T) {
 	inventory := keyInventory(t, workspace)
 
 	for _, name := range []string{"../escape", "", "sshc"} {
-		if _, err := service.RenameGroup(inventory, "work", name); !errors.Is(err, ErrInvalidGroupName) {
+		if _, err := service.RenameGroup(inventory, GroupRenameRequest{From: "work", To: name}); !errors.Is(err, ErrInvalidGroupName) {
 			t.Errorf("RenameGroup to %q = %v, want ErrInvalidGroupName", name, err)
 		}
 	}
-	if _, err := service.RenameGroup(inventory, "work", "work/inside"); !errors.Is(err, ErrGroupSelfNesting) {
+	if _, err := service.RenameGroup(inventory, GroupRenameRequest{From: "work", To: "work/inside"}); !errors.Is(err, ErrGroupSelfNesting) {
 		t.Errorf("nesting a group inside itself was allowed")
 	}
 }
@@ -266,7 +266,7 @@ func TestDeleteGroupWarnsThatItsConnectionsWillBeUnreached(t *testing.T) {
 	declareGroup(t, service, "work")
 	writeGroupFile(t, workspace, "work", "hosts.conf", "Host inwork\n\tUser aida\n")
 
-	result, err := service.DeleteGroup(keyInventory(t, workspace), "work", "")
+	result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: ""})
 	if err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
@@ -286,7 +286,7 @@ func TestDeleteGroupIntoAnotherGroupDoesNotWarn(t *testing.T) {
 	declareGroup(t, service, "work", "keep")
 	writeGroupFile(t, workspace, "work", "hosts.conf", "Host inwork\n\tUser aida\n")
 
-	result, err := service.DeleteGroup(keyInventory(t, workspace), "work", "keep")
+	result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "keep"})
 	if err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
@@ -300,7 +300,7 @@ func TestDeleteGroupIntoAnotherGroupDoesNotWarn(t *testing.T) {
 func TestDeleteGroupHoldingAKeyNeedsNoDestination(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "work", ""); err != nil {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: ""}); err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
 	for _, name := range []string{"keys/id_work", "keys/id_work.pub", "connections/web.conf"} {
@@ -327,7 +327,7 @@ func groupKeyInsideGroupFixture(t *testing.T) (*Service, *storage.Workspace) {
 func TestGroupRenameRewritesAKeyReferenceInsideAConnectionThatMovesWithIt(t *testing.T) {
 	service, workspace := groupKeyInsideGroupFixture(t)
 
-	if _, err := service.RenameGroup(keyInventory(t, workspace), "work", "client-a"); err != nil {
+	if _, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"}); err != nil {
 		t.Fatalf("RenameGroup error = %v", err)
 	}
 
@@ -348,7 +348,7 @@ func TestGroupRenameRewritesAKeyReferenceInsideAConnectionThatMovesWithIt(t *tes
 func TestDeleteGroupRewritesAKeyReferenceInsideAConnectionThatMovesWithIt(t *testing.T) {
 	service, workspace := groupKeyInsideGroupFixture(t)
 
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "work", "archive"); err != nil {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "archive"}); err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
 

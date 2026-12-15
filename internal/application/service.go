@@ -25,11 +25,10 @@ type Service struct {
 	metadata  *MetadataStore
 	entryPath string
 
-	saveMutex      sync.Mutex
-	keyPassphrases KeyPassphraseVerifier
-	startupRenamer StartupRenamer
-	startupRemover StartupRemover
-	vault          *secret.Service
+	saveMutex       sync.Mutex
+	keyPassphrases  KeyPassphraseVerifier
+	startupSnippets StartupSnippets
+	vault           *secret.Service
 	// factsFor は、トークン展開と既定の GlobalKnownHostsFile に要るこのマシンの事実を読む。
 	// テストは本物の /etc/ssh の known_hosts へ届かないように差し替える。
 	factsFor func(home string) effective.LocalFacts
@@ -75,8 +74,8 @@ func NewService(workspace *storage.Workspace, manager *storage.Manager) *Service
 // 変わりうる操作のたびに移し直す（SettingsMayHaveChanged）。
 //
 // 生成時ではなく setter で受けるのは、engine の組み立てで Vault がこの service のあとに
-// 作られるからである。鍵の検証（SetKeyPassphraseVerifier）と起動スニペットの改名・削除
-// （SetStartupRenamer・SetStartupRemover）も同じ理由で setter で受ける。鍵の一覧
+// 作られるからである。鍵の検証（SetKeyPassphraseVerifier）と起動スニペット
+// （SetStartupSnippets）も同じ理由で setter で受ける。鍵の一覧
 // （keys.Inventory）は、要求のたびにディスクから読むスナップショットなので、呼び出しごとの
 // 引数で受ける。
 func (s *Service) SetVault(vault *secret.Service) {

@@ -1,3 +1,4 @@
+import { callEngine } from "./engineRequest";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
@@ -97,20 +98,6 @@ export async function writeWorstCaseHome(installation: Installation): Promise<vo
 export async function writeEmptyHome(installation: Installation): Promise<void> {
   await installation.write("config", "");
   await installation.write("known_hosts", "");
-}
-
-async function callEngine(page: Page, request: { method: string; path: string; body: unknown }): Promise<void> {
-  const failure = await page.evaluate(async ({ method, path, body }) => {
-    const csrf = window.sessionStorage.getItem("sshc.session.csrf") ?? "";
-    const response = await fetch(path, {
-      method,
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-SSHC-CSRF": csrf },
-      body: JSON.stringify(body),
-    });
-    return response.ok ? "" : `${method} ${path} answered ${response.status}: ${await response.text()}`;
-  }, request);
-  if (failure !== "") throw new Error(failure);
 }
 
 // addWorstCaseRecords fills what the engine keeps behind the signed-in API: the vault's three lists, snippets and

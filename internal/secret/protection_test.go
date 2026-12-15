@@ -294,7 +294,7 @@ const autoUnlockOvertakeWindow = 50 * time.Millisecond
 func TestAutoUnlockWaitsForTheVaultWriterInProgress(t *testing.T) {
 	s, _ := newService(t)
 	finished := make(chan error, 1)
-	_, err := s.WithKeyPassphraseRelocation(map[string]string{"keys/a": "keys/b"},
+	_, err := s.WithConnectionSecretsTransaction(secret.ConnectionSecretsMutation{KeyRelocations: map[string]string{"keys/a": "keys/b"}},
 		func(*storage.Change) (storage.Result, error) {
 			go func() { finished <- s.AutoUnlock() }()
 			select {

@@ -173,6 +173,9 @@ func backendNames() []string {
 
 var wireEnumValues = map[reflect.Type][]string{
 	reflect.TypeOf(vpn.BackendName("")): backendNames(),
+	reflect.TypeOf(application.AuthenticationRouteUse("")): {
+		string(application.RouteUsePassword), string(application.RouteUseTOTP), string(application.RouteUseStartupSnippet),
+	},
 	reflect.TypeOf(VPNUnavailable("")): {
 		string(VPNDockerMissing), string(VPNDockerNotRunning),
 	},

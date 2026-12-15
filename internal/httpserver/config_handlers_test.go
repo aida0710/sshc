@@ -583,7 +583,7 @@ func TestRenamingAHostCarriesItsSavedPasswordToTheNewAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	harness.service.SetVault(secrets)
-	harness.service.SetStartupRenamer(application.NoStartupRenamer{})
+	harness.service.SetStartupSnippets(application.NoStartupSnippets{})
 	handler := ConfigHandlers{Service: harness.service}
 
 	body, err := json.Marshal(map[string]any{

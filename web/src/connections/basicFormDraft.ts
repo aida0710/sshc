@@ -111,6 +111,8 @@ export type BasicDraft = {
   hostName: DraftField;
   user: DraftField;
   port: DraftField;
+  // jump は、経由する接続先（ProxyJump）である。
+  jump: DraftField;
   // vpn は、この接続を通すVPNプロファイルの名前である。空はVPNを使わない。
   vpn: string;
   selectedKey: string;
@@ -133,6 +135,7 @@ export function initialDraft(detail: HostDetail, selectedKey = ""): BasicDraft {
     hostName: initialField(detail, "HostName"),
     user: initialField(detail, "User"),
     port: initialField(detail, "Port"),
+    jump: initialField(detail, "ProxyJump"),
     vpn: detail.metadata.vpn ?? "",
     selectedKey,
     passwordAction: "unchanged",
@@ -201,6 +204,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     : port.value === port.state.value
       ? undefined
       : { action: "set" as const, value: Number(port.value) };
+  const jumpChange = stringChange(draft.jump, true);
   const vpnChange = draft.vpn === (detail.metadata.vpn ?? "") ? undefined : draft.vpn;
   const identityFileChange = keyState !== "editable" || selectedKey === initialKey
     ? undefined
@@ -211,12 +215,12 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const draftHasExplicitKey = keyState === "custom" || keyState === "complex" ||
     (keyState === "editable" && selectedKey !== "");
   const passwordCleanup = credentials.assigned && draftHasExplicitKey;
-  const authenticationRouteChanged = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
-    vpnChange !== undefined;
+  // 今回の変更で行き先が変わる割り当ては、保存のときに engine が一覧にして尋ねる（AuthenticationRouteGate）。ここでは、
+  // 前の変更で停止したままの割り当てだけを、この保存で使えるように戻すかを尋ねる。
   const confirmPasswordRoute = credentials.assigned && !draftHasExplicitKey && draft.passwordAction === "unchanged" &&
-    (authenticationRouteChanged || eligibility?.passwordBinding === "stale");
+    eligibility?.passwordBinding === "stale";
   const confirmTOTPRoute = credentials.assignedTOTP !== "" && draft.totpAction === "unchanged" &&
-    (authenticationRouteChanged || eligibility?.totpBinding === "stale");
+    eligibility?.totpBinding === "stale";
   const namedKeyPassphrase = selectedPrivateKey === undefined
     ? undefined
     : credentials.keyPassphrases.find((credential) => credential.uses.includes(selectedPrivateKey.relativePath));
@@ -285,8 +289,12 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const passwordWarnings = (eligibility?.warnings ?? []).filter((notice) => notice.code !== "identity_file_configured");
   const passwordAllowed = passwordChange.kind === "remove" || passwordChange.kind === "unchanged" ||
     (!draftHasExplicitKey && nonIdentityBlockers.length === 0);
-  const dirty = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
-    vpnChange !== undefined || identityFileChange !== undefined || changesPassword || hasKeyPassphraseDraft || changesTOTP;
+  // edited は、ユーザーが欄を変えたか。停止中の割り当てを使えるように戻すだけの保存（confirmPasswordRoute・
+  // confirmTOTPRoute）は、開いただけで保存できる状態になるが、変えてはいないので数えない。
+  const edited = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
+    jumpChange !== undefined || vpnChange !== undefined || identityFileChange !== undefined || hasKeyPassphraseDraft ||
+    (changesPassword && !confirmPasswordRoute) || (changesTOTP && !confirmTOTPRoute);
+  const dirty = edited || changesPassword || changesTOTP;
   const vaultOpen = vault?.unlocked === true && credentialOptionsStatus === "ready";
   const passwordResourcesReady = vaultOpen && eligibility !== null;
   const keyPassphraseResourcesReady = vaultOpen && keyOptionsStatus === "ready";
@@ -314,6 +322,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     if (userChange !== undefined) built.user = userChange;
     if (portChange !== undefined) built.port = portChange;
     if (identityFileChange !== undefined) built.identityFile = identityFileChange;
+    if (jumpChange !== undefined) built.proxyJump = jumpChange;
     if (vpnChange !== undefined) built.vpn = vpnChange;
     return built;
   }
@@ -344,6 +353,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     passwordWarnings,
     passwordAllowed,
     dirty,
+    edited,
     valid,
     needsVault,
     vaultAllowsConfig,

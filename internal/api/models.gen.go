@@ -32,6 +32,45 @@ func (e AboutManager) Valid() bool {
 	}
 }
 
+// Defines values for AuthenticationRouteChangeUses.
+const (
+	AuthenticationRouteUsePassword       AuthenticationRouteChangeUses = "password"
+	AuthenticationRouteUseStartupSnippet AuthenticationRouteChangeUses = "startup_snippet"
+	AuthenticationRouteUseTotp           AuthenticationRouteChangeUses = "totp"
+)
+
+// Valid indicates whether the value is a known member of the AuthenticationRouteChangeUses enum.
+func (e AuthenticationRouteChangeUses) Valid() bool {
+	switch e {
+	case AuthenticationRouteUsePassword:
+		return true
+	case AuthenticationRouteUseStartupSnippet:
+		return true
+	case AuthenticationRouteUseTotp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthenticationRouteConfirmationAnswer.
+const (
+	AuthenticationRouteAnswerKeep AuthenticationRouteConfirmationAnswer = "keep"
+	AuthenticationRouteAnswerStop AuthenticationRouteConfirmationAnswer = "stop"
+)
+
+// Valid indicates whether the value is a known member of the AuthenticationRouteConfirmationAnswer enum.
+func (e AuthenticationRouteConfirmationAnswer) Valid() bool {
+	switch e {
+	case AuthenticationRouteAnswerKeep:
+		return true
+	case AuthenticationRouteAnswerStop:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutoSyncPhase.
 const (
 	AutoSyncPhaseBlocked AutoSyncPhase = "blocked"
@@ -834,6 +873,32 @@ type AuthenticationResponse struct {
 	Truncated     bool   `json:"truncated"`
 }
 
+// AuthenticationRouteChange defines model for AuthenticationRouteChange.
+type AuthenticationRouteChange struct {
+	After  []string                        `json:"after"`
+	Alias  string                          `json:"alias"`
+	Before []string                        `json:"before"`
+	Uses   []AuthenticationRouteChangeUses `json:"uses"`
+}
+
+// AuthenticationRouteChangeUses defines model for AuthenticationRouteChange.Uses.
+type AuthenticationRouteChangeUses string
+
+// AuthenticationRouteChanges defines model for AuthenticationRouteChanges.
+type AuthenticationRouteChanges struct {
+	Connections []AuthenticationRouteChange `json:"connections"`
+	Digest      string                      `json:"digest"`
+}
+
+// AuthenticationRouteConfirmation defines model for AuthenticationRouteConfirmation.
+type AuthenticationRouteConfirmation struct {
+	Answer AuthenticationRouteConfirmationAnswer `json:"answer"`
+	Digest string                                `json:"digest"`
+}
+
+// AuthenticationRouteConfirmationAnswer defines model for AuthenticationRouteConfirmation.Answer.
+type AuthenticationRouteConfirmationAnswer string
+
 // AutoSync defines model for AutoSync.
 type AutoSync struct {
 	At      *string       `json:"at,omitempty"`
@@ -992,6 +1057,7 @@ type CreateConnectionRequest struct {
 	Port           *int                           `json:"port,omitempty"`
 	ProxyJump      *string                        `json:"proxyJump,omitempty"`
 	User           *string                        `json:"user,omitempty"`
+	Vpn            *string                        `json:"vpn,omitempty"`
 }
 
 // CreateDedicatedPasswordAuthentication defines model for CreateDedicatedPasswordAuthentication.
@@ -1113,14 +1179,16 @@ type GenerateKeyResponse struct {
 
 // GroupDeleteRequest defines model for GroupDeleteRequest.
 type GroupDeleteRequest struct {
-	Destination *string `json:"destination,omitempty"`
-	Name        string  `json:"name"`
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	Destination          *string                          `json:"destination,omitempty"`
+	Name                 string                           `json:"name"`
 }
 
 // GroupRenameRequest defines model for GroupRenameRequest.
 type GroupRenameRequest struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	From                 string                           `json:"from"`
+	To                   string                           `json:"to"`
 }
 
 // HardwareCommandRequest defines model for HardwareCommandRequest.
@@ -1434,6 +1502,7 @@ type PendingFileChange struct {
 
 // Problem defines model for Problem.
 type Problem struct {
+	AuthenticationRoutes   *AuthenticationRouteChanges `json:"authenticationRoutes,omitempty"`
 	Blockers               *[]string                   `json:"blockers,omitempty"`
 	Code                   string                      `json:"code"`
 	Column                 *int                        `json:"column,omitempty"`
@@ -2689,16 +2758,18 @@ type UpdateConnectionPassword = json.RawMessage
 
 // UpdateConnectionRequest defines model for UpdateConnectionRequest.
 type UpdateConnectionRequest struct {
-	Base          string                        `json:"base"`
-	HostName      *ConnectionStringChange       `json:"hostName,omitempty"`
-	Identity      HostIdentity                  `json:"identity"`
-	IdentityFile  *ConnectionIdentityFileChange `json:"identityFile,omitempty"`
-	KeyPassphrase UpdateConnectionKeyPassphrase `json:"keyPassphrase"`
-	Password      UpdateConnectionPassword      `json:"password"`
-	Port          *ConnectionPortChange         `json:"port,omitempty"`
-	Totp          UpdateConnectionTOTP          `json:"totp"`
-	User          *ConnectionStringChange       `json:"user,omitempty"`
-	Vpn           *string                       `json:"vpn,omitempty"`
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	Base                 string                           `json:"base"`
+	HostName             *ConnectionStringChange          `json:"hostName,omitempty"`
+	Identity             HostIdentity                     `json:"identity"`
+	IdentityFile         *ConnectionIdentityFileChange    `json:"identityFile,omitempty"`
+	KeyPassphrase        UpdateConnectionKeyPassphrase    `json:"keyPassphrase"`
+	Password             UpdateConnectionPassword         `json:"password"`
+	Port                 *ConnectionPortChange            `json:"port,omitempty"`
+	ProxyJump            *ConnectionStringChange          `json:"proxyJump,omitempty"`
+	Totp                 UpdateConnectionTOTP             `json:"totp"`
+	User                 *ConnectionStringChange          `json:"user,omitempty"`
+	Vpn                  *string                          `json:"vpn,omitempty"`
 }
 
 // UpdateConnectionTOTP defines model for UpdateConnectionTOTP.

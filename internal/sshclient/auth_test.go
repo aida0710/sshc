@@ -757,6 +757,31 @@ func TestAStaleStoredPasswordStillLetsTheUserAnswer(t *testing.T) {
 	}
 }
 
+// 行き先が変わって使わない保存済みパスワードは、尋ねる前にその理由を出す。理由が無いと、保存が消えたように見える。
+func TestAStoppedStoredPasswordSaysWhyTheUserIsAsked(t *testing.T) {
+	for name, options := range map[string]serverOptions{
+		"password":             {Password: "hunter2"},
+		"keyboard-interactive": {Keyboard: map[string]string{"Password: ": "hunter2"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := newTestServer(t, options)
+			prompt := &scriptedPrompter{answers: []string{"hunter2"}}
+			auth := sshclient.Auth{
+				Password:        func(sshclient.Target) (string, bool) { return "", false },
+				PasswordStopped: func(sshclient.Target) bool { return true },
+			}
+
+			if err := connect(t, server, targetWith(server), auth, prompt); err != nil {
+				t.Fatalf("connect = %v", err)
+			}
+			asked := strings.Join(append(append([]string{}, prompt.secretly...), prompt.asked...), "\n")
+			if !strings.Contains(asked, "Saved password was not used because the authentication route changed") {
+				t.Fatalf("the prompt hid why the saved password was not used: %q", asked)
+			}
+		})
+	}
+}
+
 // 同じ問いで送ったばかりのパスワードは、まだ拒否されていない。残りの質問を
 // 尋ねるときに「拒否された」と言えば、ユーザーは正しい保存値を書き換えかねない。
 func TestAPasswordSentInTheSameChallengeIsNotCalledRejected(t *testing.T) {

@@ -1,4 +1,4 @@
-// AdvancedArea is how the 踏み台・転送・その他 tab shows the Host block: as settings, or as its text (Raw).
+// AdvancedArea is how the 転送・その他 tab shows the Host block: as settings, or as its text (Raw).
 export type AdvancedArea = "Settings" | "Raw";
 
 export type ConnectionPanel = "Basic" | "Analysis" | "Advanced" | "Sshc";

@@ -31,8 +31,8 @@ Renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh`
 
 ## Four connection tabs
 
-- **Basic**: host, user, port, VPN, authentication
-- **Advanced**: the jump host (ProxyJump), port forwarding and the other directives
+- **Basic**: host, user, port, the jump host (ProxyJump), VPN, authentication
+- **Advanced**: port forwarding and the other directives
 - **Display & terminal**: colour, OS icon, tags, display order, the terminal's palette and encoding, and the other sshc-only behavior
 - **Resolved values**: effective values, sources, warnings
 

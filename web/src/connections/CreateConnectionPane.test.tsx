@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { vaultStatus } from "../testing/vaultStatus";
 import type { CreateConnectionRequest, CreateConnectionResponse, Overview } from "../api/config";
+import type { VPNProfile } from "../api/vpn";
 import type { KeyInventoryResponse, KeysApi } from "../keys/api";
 import { maxAliasLength } from "../rules/generated";
 import { CreateConnectionPane } from "./CreateConnectionPane";
@@ -73,6 +74,7 @@ type PaneOverrides = {
   unlockVault?: ConnectionSecretsApi["unlockVault"];
   groups?: Overview["groups"];
   aliases?: readonly string[];
+  vpnProfiles?: readonly VPNProfile[];
   initialDraft?: CreateConnectionDraft;
   onOpenPrerequisite?: (section: CreationPrerequisite, draft: CreateConnectionDraft) => void;
   onCancel?: () => void;
@@ -102,6 +104,7 @@ function renderPane(overrides: PaneOverrides = {}) {
     <CreateConnectionPane
       groups={overrides.groups ?? groups}
       aliases={overrides.aliases}
+      vpnProfiles={overrides.vpnProfiles}
       initialDraft={overrides.initialDraft}
       config={{ createConnection }}
       keys={{ inventory: keyInventory }}
@@ -439,7 +442,7 @@ describe("CreateConnectionPane", () => {
     await user.type(screen.getByLabelText("Host name or IP address"), "web.example.com");
 
     const jump = screen.getByLabelText("Connect through");
-    expect(jump).toHaveDisplayValue("Group default (bastion)");
+    expect(jump).toHaveDisplayValue("Default (bastion)");
     await user.click(screen.getByRole("button", { name: "Create connection" }));
     await waitFor(() => expect(harness.createConnection).toHaveBeenCalledOnce());
     expect(harness.createConnection).toHaveBeenCalledWith(expect.not.objectContaining({ proxyJump: expect.anything() }));
@@ -475,15 +478,27 @@ describe("CreateConnectionPane", () => {
     expect(options.map((option) => option.textContent)).toEqual(["bastion", "web"]);
   });
 
-  it("says when the connection to go through is gone", async () => {
+  it("says when a connection cannot go through what was typed", async () => {
     const user = userEvent.setup();
-    const refusal = new ApiError("proxy_jump_invalid", 422, { code: "proxy_jump_invalid", message: "gone" });
+    const refusal = new ApiError("proxy_jump_invalid", 422, { code: "proxy_jump_invalid", message: "refused" });
     renderPane({ aliases: ["bastion"], createConnection: vi.fn().mockRejectedValue(refusal) });
     await chooseAuthentication(user, "SSH private key");
     await user.type(screen.getByLabelText("Host name or IP address"), "web.example.com");
     await user.selectOptions(screen.getByLabelText("Connect through"), "bastion");
     await user.click(screen.getByRole("button", { name: "Create connection" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("The connection to go through was not found.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check how the jump host is written.");
+  });
+
+  it("takes a destination that is not a saved connection, and a VPN profile, in the same request", async () => {
+    const user = userEvent.setup();
+    const harness = renderPane({ aliases: ["bastion"], vpnProfiles: [{ name: "office", backend: "wireguard", wireguard: { servers: ["vpn.example.jp"] } }] });
+    await chooseAuthentication(user, "SSH private key");
+    await user.type(screen.getByLabelText("Host name or IP address"), "10.9.9.1");
+    await user.selectOptions(screen.getByLabelText("Connect through"), "Other (type it)");
+    await user.type(screen.getByLabelText("Connect through (typed)"), "ops@gateway.example:2222");
+    await user.selectOptions(screen.getByLabelText("VPN"), "office");
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    await waitFor(() => expect(harness.createConnection).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: "ops@gateway.example:2222", vpn: "office" })));
   });
 
   it("restores a safe draft and explains why creation is disabled", async () => {
@@ -496,6 +511,7 @@ describe("CreateConnectionPane", () => {
         user: "root",
         port: "2202",
         proxyJump: "bastion",
+        vpn: "",
         authentication: "dedicated_password",
         savedCredential: "office",
         newCredential: "",

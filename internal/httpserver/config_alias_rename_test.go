@@ -44,7 +44,7 @@ func TestFailedCredentialRenameDoesNotCommitTheConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	harness.service.SetVault(secrets)
-	harness.service.SetStartupRenamer(application.NoStartupRenamer{})
+	harness.service.SetStartupSnippets(application.NoStartupSnippets{})
 	handler := ConfigHandlers{Service: harness.service}
 	body, err := json.Marshal(application.EditRequest{Kind: application.EditRename, Path: "config", Base: handlerConfig, Alias: "bastion", NewAlias: "edge"})
 	if err != nil {
@@ -80,7 +80,7 @@ func TestRenamingAHostCarriesItsStartupSnippet(t *testing.T) {
 	store := snippets.NewStore(harness.workspace, snippets.Protection{
 		Seal: secrets.SealDocument, Open: secrets.OpenDocument, WithMutation: secrets.WithStableSnapshot,
 	})
-	harness.service.SetStartupRenamer(store)
+	harness.service.SetStartupSnippets(store)
 	harness.service.SetVault(secrets)
 	service := snippets.NewService(snippets.Options{Repository: store, Now: time.Now, Random: rand.Reader,
 		Resolve: func(alias string) (snippets.Resolution, error) {

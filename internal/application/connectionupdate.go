@@ -110,11 +110,16 @@ type UpdateConnectionRequest struct {
 	User         *ConnectionStringChange       `json:"user,omitempty"`
 	Port         *ConnectionPortChange         `json:"port,omitempty"`
 	IdentityFile *ConnectionIdentityFileChange `json:"identityFile,omitempty"`
+	// ProxyJump は、経由する接続先（ProxyJump の値）である。直接つなぐなら none。
+	ProxyJump *ConnectionStringChange `json:"proxyJump,omitempty"`
 	// VPN は、この接続を通す VPN プロファイルの名前である。空なら VPN を使わない。nil なら変えない。
 	VPN           *string                       `json:"vpn,omitempty"`
 	Password      UpdateConnectionPassword      `json:"password"`
 	KeyPassphrase UpdateConnectionKeyPassphrase `json:"keyPassphrase"`
 	TOTP          UpdateConnectionTOTP          `json:"totp"`
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。この接続先のパスワードと
+	// TOTP は、Password と TOTP で変えないときだけ一覧に入る。
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
 }
 
 // UpdateConnection changes the small, stable connection form. The browser
@@ -137,18 +142,19 @@ func (s *Service) UpdateConnection(
 
 	// Plan before inspecting policy so a stale base remains a conflict rather
 	// than being masked by the authentication state of newer disk contents.
+	assignments, err := s.routeAssignments()
+	if err != nil {
+		return SaveResult{}, err
+	}
 	s.saveMutex.Lock()
-	prepared, changed, err := s.planConnectionUpdate(inventory, request)
+	prepared, changed, confirmed, err := s.reviewConnectionUpdate(inventory, request, assignments)
 	s.saveMutex.Unlock()
 	if err != nil {
 		return SaveResult{}, err
 	}
-	if setsIneligiblePassword(prepared, request) {
-		return SaveResult{}, ErrPasswordIneligible
-	}
 
 	passwordCleanup := prepared.explicitIdentityFile && passwordUnchanged
-	if passwordUnchanged && keyPassphraseUnchanged && totpUnchanged && !passwordCleanup {
+	if passwordUnchanged && keyPassphraseUnchanged && totpUnchanged && !passwordCleanup && len(confirmed) == 0 {
 		if !changed {
 			return SaveResult{}, ErrNoConnectionUpdate
 		}
@@ -209,8 +215,10 @@ func (s *Service) UpdateConnection(
 		}
 	}
 
+	transition := sealedTransition{secrets: mutation}
+	transition.confirmRoutes(confirmed)
 	var updated SaveResult
-	_, err = vault.WithConnectionSecretsTransaction(mutation, func(vaultChange *storage.Change) (storage.Result, error) {
+	_, err = s.commitSealed(vault, transition, func(sealed []storage.Change) (storage.Result, error) {
 		s.saveMutex.Lock()
 		defer s.saveMutex.Unlock()
 		prepared, changed, planErr := s.planConnectionUpdate(inventory, request)
@@ -231,16 +239,19 @@ func (s *Service) UpdateConnection(
 		if validationErr := s.validateConnectionKeyPassphrase(prepared, request, verification); validationErr != nil {
 			return storage.Result{}, validationErr
 		}
-		if vaultChange == nil && !changed {
+		if routeErr := s.verifyConfirmedRoutes(prepared, confirmed); routeErr != nil {
+			return storage.Result{}, routeErr
+		}
+		if len(sealed) == 0 && !changed {
 			return storage.Result{}, ErrNoConnectionUpdate
 		}
 		storageRequest := s.requestFor(prepared)
 		var result storage.Result
 		var commitErr error
-		if vaultChange == nil {
+		if len(sealed) == 0 {
 			result, commitErr = s.commitPlannedRequest(prepared, storageRequest)
 		} else {
-			storageRequest.Changes = append(storageRequest.Changes, *vaultChange)
+			storageRequest.Changes = append(storageRequest.Changes, sealed...)
 			result, commitErr = s.commitAtomicPlannedRequest(prepared, storageRequest)
 		}
 		if commitErr != nil {
@@ -253,6 +264,32 @@ func (s *Service) UpdateConnection(
 		return SaveResult{}, err
 	}
 	return updated, nil
+}
+
+// reviewConnectionUpdate は、基本設定の保存を計画し、行き先が変わる割り当てを答えと照らす。
+//
+// この接続先のパスワードと TOTP は、要求が値か割り当てを変えるとき（消す、別のものにする、結び直す）と、
+// 秘密鍵を選んでパスワードの割り当てが消えるときは、その変更が決めるので一覧に入れない。
+func (s *Service) reviewConnectionUpdate(
+	inventory *keys.Inventory, request UpdateConnectionRequest, assignments []routeAssignment,
+) (planned, bool, []AuthenticationRouteChange, error) {
+	prepared, changed, err := s.planConnectionUpdate(inventory, request)
+	if err != nil {
+		return planned{}, false, nil, err
+	}
+	if setsIneligiblePassword(prepared, request) {
+		return planned{}, false, nil, ErrPasswordIneligible
+	}
+	decided := map[AuthenticationRouteUse]bool{
+		RouteUsePassword: prepared.explicitIdentityFile ||
+			(request.Password.Kind != "" && request.Password.Kind != UpdatePasswordUnchanged),
+		RouteUseTOTP: request.TOTP.Kind != "" && request.TOTP.Kind != UpdateTOTPUnchanged,
+	}
+	open := slices.DeleteFunc(slices.Clone(assignments), func(assignment routeAssignment) bool {
+		return assignment.alias == request.Identity.Alias && decided[assignment.use]
+	})
+	confirmed, err := routeReview{assignments: open, answer: request.AuthenticationRoutes}.confirmed(s, prepared)
+	return prepared, changed, confirmed, err
 }
 
 func (s *Service) validateConnectionKeyPassphrase(
@@ -416,7 +453,7 @@ func (s *Service) planConnectionFields(inventory *keys.Inventory, request Update
 		return planned{}, false, ErrHostNotFound
 	}
 
-	edits := make([]FieldEdit, 0, 4)
+	edits := make([]FieldEdit, 0, 5)
 	appendEdit := func(keyword string, action ConnectionChangeAction, values []string) error {
 		edit, changed, editErr := connectionFieldEdit(file, block, keyword, action, values)
 		if editErr != nil {
@@ -457,6 +494,16 @@ func (s *Service) planConnectionFields(inventory *keys.Inventory, request Update
 			}
 		}
 		if err := appendEdit("Port", request.Port.Action, []string{strconv.Itoa(request.Port.Value)}); err != nil {
+			return planned{}, false, err
+		}
+	}
+	if request.ProxyJump != nil {
+		if request.ProxyJump.Action == ConnectionChangeSet {
+			if err := validateProxyJump(request.Identity.Alias, request.ProxyJump.Value); err != nil {
+				return planned{}, false, err
+			}
+		}
+		if err := appendEdit("ProxyJump", request.ProxyJump.Action, []string{request.ProxyJump.Value}); err != nil {
 			return planned{}, false, err
 		}
 	}

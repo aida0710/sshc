@@ -14,7 +14,7 @@ func TestDeleteGroup空のファイルは運ばずに消すので同じ名前の
 	writeGroupFile(t, workspace, "office", "config.conf", "\n")
 
 	for _, name := range []string{"lab", "office"} {
-		result, err := service.DeleteGroup(keyInventory(t, workspace), name, "")
+		result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: name, Destination: ""})
 		if err != nil {
 			t.Fatalf("DeleteGroup(%s) = %v", name, err)
 		}
@@ -39,7 +39,7 @@ func TestDeleteGroup接続先を移したあとの空のファイルが残って
 	const moved = "Host r100\n\tHostName 203.0.113.20\n"
 	writeGroupFile(t, workspace, "office", "r100.conf", moved)
 
-	if _, err := service.DeleteGroup(keyInventory(t, workspace), "lab", "office"); err != nil {
+	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "lab", Destination: "office"}); err != nil {
 		t.Fatalf("DeleteGroup = %v", err)
 	}
 
@@ -85,7 +85,7 @@ func TestDeleteGroup中身のある同じ名前のファイルがあるとどの
 				writeGroupFile(t, workspace, filepath.ToSlash(filepath.Dir(relative)), filepath.Base(relative), contents)
 			}
 
-			_, err := service.DeleteGroup(keyInventory(t, workspace), collision.deleted, collision.destination)
+			_, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: collision.deleted, Destination: collision.destination})
 
 			var refused *GroupFileCollisionError
 			if !errors.As(err, &refused) || refused.Path != collision.collidesAt {

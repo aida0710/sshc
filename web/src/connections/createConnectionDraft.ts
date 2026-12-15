@@ -12,6 +12,8 @@ export type CreateConnectionDraft = {
   port: string;
   // proxyJump is the connection to go through, noProxyJump against the group's default, or "" to write nothing.
   proxyJump: string;
+  // vpn は、この接続を通すVPNプロファイルの名前である。空はVPNを使わない。
+  vpn: string;
   authentication: CreateConnectionAuthenticationKind;
   savedCredential: string;
   newCredential: string;
@@ -27,6 +29,7 @@ export const blankConnectionDraft: CreateConnectionDraft = {
   user: "",
   port: "",
   proxyJump: "",
+  vpn: "",
   authentication: "dedicated_password",
   savedCredential: "",
   newCredential: "",

@@ -57,6 +57,9 @@ type Auth struct {
 	// Password はリモートアカウントの認証に使う。
 	// 取り違えれば、鍵を開くためのシークレットがそのままリモートへ送られる。
 	Password func(target Target) (string, bool)
+	// PasswordStopped は、パスワードを保存してあるのに、確認したときから行き先が変わって渡せないかを返す。
+	// nil なら、保存が無いときと見分けない。
+	PasswordStopped func(target Target) bool
 	// TOTP は、明示的なワンタイムコード質問にだけ現在のコードを返す。
 	// provisioning secretの判定と時刻依存の生成はprovider側に閉じ込める。
 	TOTP func(target Target, question string) (string, bool)
@@ -183,6 +186,9 @@ func (a Auth) password(target Target, prompt Prompter, stored storedCredentials)
 		case typed:
 			prefix = typedPasswordRejected + " "
 			a.trace.say(connectionlog.Detailed, "入力したパスワードが拒否されました。もう一度入力を求めます。")
+		case stored.password.isStopped():
+			prefix = storedPasswordStopped + " "
+			a.trace.say(connectionlog.Detailed, "接続先の設定が変わったため、保存済みパスワードを使いません。パスワードの入力を求めます。")
 		default:
 			a.trace.say(connectionlog.Detailed, "パスワードの入力を求めます。")
 		}
@@ -199,6 +205,10 @@ func (a Auth) password(target Target, prompt Prompter, stored storedCredentials)
 // これが無いと、同じ問いがまた出るだけで、打ち間違えたのか届かなかったのかが分からない。文は
 // OpenSSH のものにそろえる。
 const typedPasswordRejected = "Permission denied, please try again."
+
+// storedPasswordStopped は、保存済みのパスワードがあるのに使わないときに、尋ねる前に置く行である。これが無いと、
+// 保存したはずのパスワードをなぜ尋ねられるのかが分からない。文は `sshc ssh` の警告にそろえる。
+const storedPasswordStopped = "Saved password was not used because the authentication route changed; confirm it in Connections."
 
 // keyboard は、keyboard-interactive の結果を作る。
 //
@@ -252,6 +262,9 @@ func (a Auth) keyboard(target Target, prompt Prompter, stored storedCredentials)
 		} else if typedPasswordRetried {
 			a.trace.say(connectionlog.Detailed, "入力したパスワードが拒否されました。もう一度入力を求めます。")
 			context = typedPasswordRejected + "\r\n" + context
+		} else if round.asksPassword() && stored.password.isStopped() {
+			a.trace.say(connectionlog.Detailed, "接続先の設定が変わったため、保存済みパスワードを使いません。パスワードの入力を求めます。")
+			context = storedPasswordStopped + "\r\n" + context
 		}
 		challenge := keyboardChallenge{
 			context: context, name: name, instruction: instruction, questions: questions, echos: echos,

@@ -23,8 +23,9 @@ var (
 	ErrConnectionDestinationExists = errors.New("the connection destination file already exists")
 	ErrUnknownCreateAuthentication = errors.New("unknown connection authentication kind")
 	ErrConnectionChanged           = errors.New("connection authentication destination changed while saving")
-	// ErrInvalidProxyJump は、新しい接続の踏み台に、接続名でも none でもない値を渡したことを表す。
-	ErrInvalidProxyJump = errors.New("the jump host of a new connection must be a declared connection or none")
+	// ErrInvalidProxyJump は、踏み台に使えない値を渡したことを表す。sshc が読めない書き方と、
+	// その接続自身を経由する値がこれに当たる。
+	ErrInvalidProxyJump = errors.New("the jump host is not a usable ProxyJump value")
 )
 
 // CreateAuthenticationKind identifies the one source of authentication a new
@@ -41,10 +42,6 @@ const (
 	CreateAuthenticationAskOnConnect      CreateAuthenticationKind = "ask_on_connect"
 )
 
-// proxyJumpNone は、グループの既定の踏み台を受け継がず、直接接続する値である（ssh_config の
-// ProxyJump none）。
-const proxyJumpNone = "none"
-
 type CreateAuthentication struct {
 	Kind       CreateAuthenticationKind `json:"kind"`
 	Password   string                   `json:"password,omitempty"`
@@ -58,8 +55,11 @@ type CreateConnectionRequest struct {
 	HostName string `json:"hostName"`
 	User     string `json:"user,omitempty"`
 	Port     *int   `json:"port,omitempty"`
-	// ProxyJump は、経由する接続先の接続名か proxyJumpNone である。空なら行を書かない。
-	ProxyJump      string               `json:"proxyJump,omitempty"`
+	// ProxyJump は、経由する接続先（ProxyJump の値）である。グループの既定の踏み台を受け継がずに直接つなぐときは none、
+	// 空なら行を書かない。
+	ProxyJump string `json:"proxyJump,omitempty"`
+	// VPN は、この接続を通す VPN プロファイルの名前である。空なら VPN を使わない。
+	VPN            string               `json:"vpn,omitempty"`
 	Authentication CreateAuthentication `json:"authentication"`
 }
 
@@ -190,9 +190,10 @@ func validateCreateConnectionRequest(request CreateConnectionRequest) error {
 	if err := validate.Port(port); err != nil {
 		return err
 	}
-	if request.ProxyJump != "" && request.ProxyJump != proxyJumpNone &&
-		(ValidateAlias(request.ProxyJump) != nil || request.ProxyJump == request.Alias) {
-		return ErrInvalidProxyJump
+	if request.ProxyJump != "" {
+		if err := validateProxyJump(request.Alias, request.ProxyJump); err != nil {
+			return err
+		}
 	}
 	switch request.Authentication.Kind {
 	case CreateAuthenticationDedicatedPassword,
@@ -245,9 +246,6 @@ func (s *Service) planCreateConnection(
 	}
 	if err := refuseTakenAlias(graph, "", request.Alias); err != nil {
 		return planned{}, HostIdentity{}, err
-	}
-	if request.ProxyJump != "" && request.ProxyJump != proxyJumpNone && s.connectionIdentity(graph, request.ProxyJump).IsZero() {
-		return planned{}, HostIdentity{}, ErrInvalidProxyJump
 	}
 
 	port := 22
@@ -318,7 +316,8 @@ func (s *Service) planCreateConnection(
 		},
 	}
 
-	metadata, err := s.plannedMetadata(prepared)
+	identity := HostIdentity{Path: relative, Alias: request.Alias}
+	metadata, err := s.stageCreatedConnectionVPN(&prepared, identity, request.VPN)
 	if err != nil {
 		return planned{}, HostIdentity{}, err
 	}
@@ -331,7 +330,7 @@ func (s *Service) planCreateConnection(
 	if err != nil {
 		return planned{}, HostIdentity{}, err
 	}
-	return prepared, HostIdentity{Path: relative, Alias: request.Alias}, nil
+	return prepared, identity, nil
 }
 
 // hostBlockValues は、新しい接続の Host ブロックに書く値である。

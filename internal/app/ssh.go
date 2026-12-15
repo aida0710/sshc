@@ -52,12 +52,14 @@ type sshParts struct {
 // 数が多いので名前で渡す。位置で渡すと、同じ形の関数がいくつも並ぶ呼び出しに
 // なり、取り違えてもコンパイルが通る。
 type sshDependencies struct {
-	config      *application.Service
-	knownHosts  *knownhosts.Service
-	home        string
-	passphrase  func(absolute string) (string, bool)
-	password    func(target sshclient.Target) (string, bool)
-	oneTimeCode func(target sshclient.Target, question string) (string, bool)
+	config     *application.Service
+	knownHosts *knownhosts.Service
+	home       string
+	passphrase func(absolute string) (string, bool)
+	password   func(target sshclient.Target) (string, bool)
+	// passwordStopped は、パスワードを保存してあるのに、行き先が変わって渡せないかを返す。
+	passwordStopped func(target sshclient.Target) bool
+	oneTimeCode     func(target sshclient.Target, question string) (string, bool)
 	// vpnRoute は、名前の付いたVPNルートを通して接続先へ接続する。nil なら、VPNを
 	// 指定した接続は断る。ルートを作れないマシンで素の回線へ落とさないためである。
 	vpnRoute func(ctx context.Context, profile, address string) (net.Conn, error)
@@ -86,10 +88,11 @@ func newSSHParts(dependencies sshDependencies) sshParts {
 				// CLI のプロセスで組み、CLI を起動したシェルの agent を使うからである。
 				Agent: keys.NewAgent(os.LookupEnv),
 				// 設定の IdentityAgent が名指した agent も、同じ確かめ方で開く。
-				AgentAt:  func(address string) sshclient.AgentConnector { return keys.NewAgentAt(address) },
-				Stored:   passphrase,
-				Password: password,
-				TOTP:     oneTimeCode,
+				AgentAt:         func(address string) sshclient.AgentConnector { return keys.NewAgentAt(address) },
+				Stored:          passphrase,
+				Password:        password,
+				PasswordStopped: dependencies.passwordStopped,
+				TOTP:            oneTimeCode,
 			},
 			HostKeys: sshclient.HostKeys{
 				Read: readKnownHosts(hosts),
@@ -360,6 +363,14 @@ func storedPassword(vault *secret.Service) func(sshclient.Target) (string, bool)
 	return func(target sshclient.Target) (string, bool) {
 		password := vault.BoundFor(secret.KindPassword, target.Alias, target.AuthenticationBinding())
 		return password, password != ""
+	}
+}
+
+// storedPasswordStopped は、alias のパスワードを保存してあるのに、確認したときから行き先が変わって渡せないかを返す。
+func storedPasswordStopped(vault *secret.Service) func(sshclient.Target) bool {
+	return func(target sshclient.Target) bool {
+		return vault.HasAssignmentFor(secret.KindPassword, target.Alias) &&
+			vault.BoundFor(secret.KindPassword, target.Alias, target.AuthenticationBinding()) == ""
 	}
 }
 

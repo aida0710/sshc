@@ -1,7 +1,7 @@
 import type { HostDetail } from "../api/config";
 import { formatValues } from "../rules/rules";
 
-export type BasicKeyword = "HostName" | "User" | "Port";
+export type BasicKeyword = "HostName" | "User" | "Port" | "ProxyJump";
 
 export type BasicFieldState = {
   keyword: BasicKeyword;
@@ -20,6 +20,7 @@ function defaultValue(detail: HostDetail, keyword: BasicKeyword): string {
     case "HostName": return detail.form.entry.identity.alias;
     case "User": return "";
     case "Port": return "22";
+    case "ProxyJump": return "";
   }
 }
 

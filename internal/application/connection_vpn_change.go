@@ -33,3 +33,28 @@ func hasVPNProfile(profiles []VPNProfile, name string) bool {
 	}
 	return false
 }
+
+// stageCreatedConnectionVPN は、作る接続 identity に VPN プロファイル name を付ける変更を prepared に足し、
+// 変更後の metadata を返す。作成と同じトランザクションに載せるので、一緒に保存するパスワードは、最初から
+// この VPN を通る行き先に結び付く。
+func (s *Service) stageCreatedConnectionVPN(prepared *planned, identity HostIdentity, name string) (Metadata, error) {
+	stored, precondition, err := s.metadata.Load()
+	if err != nil {
+		return Metadata{}, err
+	}
+	if name == "" {
+		return stored, nil
+	}
+	metadata, changed, err := withConnectionVPN(stored, identity, &name)
+	if err != nil || !changed {
+		return metadata, err
+	}
+	if err := s.metadata.EnsureDirectory(); err != nil {
+		return Metadata{}, err
+	}
+	change, err := s.metadata.Change(metadata, precondition)
+	if err != nil {
+		return Metadata{}, err
+	}
+	return metadata, s.addChange(prepared, change)
+}

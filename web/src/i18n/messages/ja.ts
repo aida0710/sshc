@@ -2569,6 +2569,7 @@ export const ja = {
     "同名の接続設定が既にあるため保存できません。別の名前を使用してください。",
   "refusal.metadata_changed":
     "この画面を開いた後に、ほかの画面、CLI、同期のいずれかでsshc固有の設定が変わりました。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
+  "refusal.authentication_routes_changed": "行き先の確認を取り消したので、保存していません。",
   "refusal.region_damaged":
     "~/.ssh/configにあるsshc生成ブロックのマーカーが片方しかありません。生成範囲を特定できないため、何も書き込んでいません。",
   "notice.group_not_declared":
@@ -3452,8 +3453,6 @@ export const ja = {
   "conn.createSavedPassword": "保存済みパスワード",
   "conn.createNewSharedPassword": "新しい保存済みパスワード",
   "conn.createAskOnConnect": "接続のときに入力する",
-  "conn.createJumpGroupDefault": "グループの既定値（{jump}）",
-  "conn.createJumpInvalid": "経由する接続先が見つかりません。選び直してください。",
   "conn.createIdentityFile": "SSH秘密鍵",
   "conn.createConnectionPassword": "接続パスワード",
   "conn.createDedicatedHint":
@@ -3534,7 +3533,7 @@ export const ja = {
   "conn.basicSSHDefault":
     "SSHの既定値です。他の項目を保存しても、この値は書き込みません。",
   "conn.basicComplex":
-    "この接続先には{keyword}が複数あります。詳細タブで整理してください。",
+    "この接続先には{keyword}が複数あります。［転送・その他］タブで1つにしてください。",
   "conn.basicUseInheritedHost": "ホスト名を継承値・既定値に戻す",
   "conn.basicUseInheritedUser": "ユーザーを継承値・既定値に戻す",
   "conn.basicUseInheritedPort": "ポートを継承値・既定値に戻す",
@@ -3566,14 +3565,28 @@ export const ja = {
   "conn.basicGeneratedKeyStaged":
     "{path}をこの接続先の下書きに追加しました。［保存］で反映します。",
   "conn.basicCustomKey":
-    "この接続先は独自のIdentityFileパス{path}を使っています。詳細タブで編集してください。",
+    "この接続先は独自のIdentityFileパス{path}を使っています。「…」の［テキストで編集］で編集してください。",
   "conn.basicComplexKey":
-    "この接続先にはIdentityFileが複数あります。詳細タブで整理してください。",
+    "この接続先にはIdentityFileが複数あります。［転送・その他］タブで1つにしてください。",
   "conn.basicRouteConfirmHeading": "保存済みの認証情報を変更後の設定で使いますか？",
   "conn.basicRouteConfirmBody":
     "HostName、User、Port、ProxyJump、VPNプロファイルなどの接続先の設定が、認証情報を割り当てたときと変わっています。保存すると、割り当て済みのパスワードまたはワンタイムパスワードを変更後の設定で使用できるようにします。起動スニペットの割り当ては結び直さないため、停止中になります。［Snippets］画面で接続先を確認して、もう一度割り当ててください。",
   "conn.basicRouteConfirmSave": "保存して再確認",
   "conn.basicRouteConfirmCancel": "キャンセル",
+  "conn.basicJumpInvalid": "経由する行き先の書き方を確かめてください。この接続先自身は経由できません。",
+  "routeConfirm.heading": "{count}件の接続先の行き先が変わります",
+  "routeConfirm.body": "保存済みのパスワードと起動スニペットは、割り当てたときの行き先でだけ使います。変更後の行き先でも使いますか？",
+  "routeConfirm.password": "パスワード",
+  "routeConfirm.totp": "ワンタイムパスワード",
+  "routeConfirm.startupSnippet": "起動スニペット",
+  "routeConfirm.useSeparator": "・",
+  "routeConfirm.before": "変更前",
+  "routeConfirm.after": "変更後",
+  "routeConfirm.sameAddress": "アドレスは同じで、認証の設定が変わります。",
+  "routeConfirm.stopHint": "［使わずに保存］を選ぶと、割り当ては残りますが使いません。パスワードは接続先の［基本］で、起動スニペットは［Snippets］で、あとから使えるようにできます。",
+  "routeConfirm.cancel": "キャンセル",
+  "routeConfirm.stop": "使わずに保存",
+  "routeConfirm.keep": "使い続けて保存",
   "conn.basicChooseSavedTOTP": "保存済みTOTP",
   "conn.basicNoSavedTOTPs": "Vaultに保存済みTOTPがありません",
   "conn.basicTOTPNote": "「Verification code」など、認証コードを求める入力欄にだけ自動で入力します。",
@@ -3616,7 +3629,7 @@ export const ja = {
   "conn.editorLabel": "接続エディタ",
   "conn.areaBasic": "基本",
   "conn.areaAnalysis": "最終的な値",
-  "conn.areaAdvanced": "踏み台・転送・その他",
+  "conn.areaAdvanced": "転送・その他",
   "conn.areaSshc": "表示とターミナル",
   "conn.checksLabel": "接続確認",
   "conn.checkReachability": "疎通を確認",
@@ -3640,12 +3653,12 @@ export const ja = {
   "conn.analysisTokenWarning":
     "OpenSSHは展開したトークンをシェル向けにエスケープしません。そのため、ホスト名、ポート、ユーザー名の値が、エスケープされないままコマンドを実行するシェルに渡る可能性があります。",
   "conn.analysisSources": "この接続先に関係する設定行",
-  "advanced.jumpHeading": "踏み台",
   "advanced.jumpVia": "経由する接続先",
   "advanced.jumpUnsaved": "{names}は保存した接続先にありません。sshはホスト名として接続します。",
   "advanced.jumpCustom": "その他（直接入力）",
   "advanced.jumpCustomValue": "経由する行き先（直接入力）",
   "advanced.jumpNone": "なし（直接接続）",
+  "advanced.jumpDefault": "既定値（{jump}）",
   "advanced.forwardListen": "待ち受け",
   "advanced.rowActions": "操作",
   "advanced.pending": "保存前",

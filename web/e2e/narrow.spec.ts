@@ -126,7 +126,7 @@ test("moves from the compact connection browser to detail at 360 pixels", async 
   }
 
   await page.getByRole("tab", { name: "Advanced" }).click();
-  await expect(page.getByRole("region", { name: "Jump host" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Port forwarding" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Other settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Discard changes" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Advanced connection editor");

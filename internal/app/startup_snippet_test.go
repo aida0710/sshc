@@ -96,7 +96,7 @@ func TestALockedVaultReportsTheStartupSnippetLibraryAsLocked(t *testing.T) {
 }
 
 // Vault を開いたまま接続先を改名すると、起動スニペットの割り当ても新しい alias へ
-// 移る。移すのは newEngineServices が配線する StartupRenamer なので、偽の部品を組む
+// 移る。移すのは newEngineServices が配線する StartupSnippets なので、偽の部品を組む
 // テストでは、配線が外れても気付けない。
 func TestRenamingAHostInTheEngineCarriesItsStartupSnippet(t *testing.T) {
 	services, err := newEngineServices(Dependencies{Home: t.TempDir(), Random: rand.Reader})

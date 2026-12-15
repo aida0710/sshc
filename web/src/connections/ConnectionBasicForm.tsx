@@ -16,7 +16,7 @@ import { BasicPrivateKeyField } from "./BasicPrivateKeyField";
 import { BasicTOTPSection } from "./BasicTOTPSection";
 import { ConnectionDestinationFields } from "./ConnectionDestinationFields";
 import { EditorSection } from "./EditorSection";
-import { HostVPNProfileField } from "./HostVPNProfileField";
+import { ConnectionRouteFields } from "./ConnectionRouteFields";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import {
   clearedKeyPassphrase,
@@ -24,8 +24,11 @@ import {
   clearedPasswordSecrets,
   clearedSecrets,
   deriveBasicForm,
+  inheritsValue,
   initialDraft,
   keySelectionOf,
+  resetValue,
+  typedValue,
   type BasicDraft,
   type DraftField,
   type PasswordAction,
@@ -45,6 +48,10 @@ type ConnectionBasicFormProps = {
   savedState?: ConnectionSavedState | undefined;
   // vpnProfiles は、この接続を通せるVPNプロファイルである。
   vpnProfiles?: VPNProfile[] | undefined;
+  // savedAliases は保存した接続先の名前で、経由する接続先に選べる。
+  savedAliases?: readonly string[] | undefined;
+  // groupJump は、この接続先のグループの既定の踏み台である。無ければ ""。
+  groupJump?: string | undefined;
   onDirtyChange?: ((dirty: boolean) => void) | undefined;
   onDiscardReady?: ((discard: (() => void) | null) => void) | undefined;
   disabled?: boolean | undefined;
@@ -65,6 +72,8 @@ export function ConnectionBasicForm({
   onPreferredKeyApplied,
   savedState,
   vpnProfiles = [],
+  savedAliases = [],
+  groupJump = "",
   onDirtyChange,
   onDiscardReady,
   disabled = false,
@@ -94,8 +103,8 @@ export function ConnectionBasicForm({
   // they are left out; wiping them would change the reference, and the written
   // draft would count as unsaved again while the page reads it back.
   const savedDraft = useMemo(
-    () => ({ hostName: draft.hostName, user: draft.user, port: draft.port, vpn: draft.vpn, selectedKey: draft.selectedKey }),
-    [draft.hostName, draft.user, draft.port, draft.vpn, draft.selectedKey],
+    () => ({ hostName: draft.hostName, user: draft.user, port: draft.port, jump: draft.jump, vpn: draft.vpn, selectedKey: draft.selectedKey }),
+    [draft.hostName, draft.user, draft.port, draft.jump, draft.vpn, draft.selectedKey],
   );
   const { saving, written, save: saveDraft } = useDraftSave({ draft: savedDraft, saved: detail });
   const dirty = !written && derived.dirty;
@@ -141,7 +150,7 @@ export function ConnectionBasicForm({
     setDraft((current) => ({ ...current, ...clearedPasswordSecrets, ...clearedPasswordChoice }));
   }, [derived.draftHasExplicitKey]);
 
-  useReportDirty(dirty, onDirtyChange);
+  useReportDirty(!written && derived.edited, onDirtyChange);
 
   // While the page shows why the save was refused (problem), the form's own "could not be saved" is not drawn over it.
   // It goes with the reason, so that hiding the reason does not bring it back in its place.
@@ -239,6 +248,8 @@ export function ConnectionBasicForm({
     onChange: (next: DraftField) => edit({ [name]: next }, true),
   });
   const file = detail.form.entry.file;
+  const ownAliases = detail.form.entry.patterns;
+  const jumpCandidates = savedAliases.filter((alias) => !ownAliases.includes(alias)).sort((left, right) => left.localeCompare(right));
 
   return (
     <form id={formId} className="flex flex-col" onSubmit={submit}>
@@ -251,13 +262,22 @@ export function ConnectionBasicForm({
           user={destination("user", derived.userError || serverUserError)}
           port={destination("port", derived.portError || serverPortError)}
         />
-        <HostVPNProfileField
-          // HostName が無ければ、OpenSSH は alias をそのまま接続先にする。
-          hostName={draft.hostName.state.origin === "complex" ? null : draft.hostName.value || identity.alias}
-          value={draft.vpn}
-          profiles={vpnProfiles}
-          onChange={(vpn) => edit({ vpn }, true)}
-        />
+        <div className="mt-2">
+          <ConnectionRouteFields
+            // HostName が無ければ、OpenSSH は alias をそのまま接続先にする。
+            hostName={draft.hostName.state.origin === "complex" ? null : draft.hostName.value || identity.alias}
+            jump={{
+              value: inheritsValue(draft.jump) ? "" : draft.jump.value,
+              candidates: jumpCandidates,
+              // 継承している値はそのまま分かる。自分で書いているときは、外したあとに効くグループの既定値を出す。
+              defaultJump: draft.jump.state.origin === "inherited" ? draft.jump.state.value : groupJump,
+              lockedNote: draft.jump.state.origin === "complex" ? t("conn.basicComplex", { keyword: "ProxyJump" }) : "",
+              error: problem?.code === "proxy_jump_invalid" ? t("conn.basicJumpInvalid") : "",
+              onChange: (value) => edit({ jump: value === "" ? resetValue(draft.jump) : typedValue(draft.jump, value) }, true),
+            }}
+            vpn={{ value: draft.vpn, profiles: vpnProfiles, onChange: (vpn) => edit({ vpn }, true) }}
+          />
+        </div>
       </EditorSection>
 
       <EditorSection title={t("conn.basicAuthentication")}>

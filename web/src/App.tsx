@@ -24,7 +24,8 @@ import { connectionLocation } from "./routing/connectionRoute";
 import { AppHeader } from "./shell/AppHeader";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
-import { EngineApisProvider, useEngineApisOf } from "./shell/engineApis";
+import { useEngineApisOf } from "./shell/engineApis";
+import { AuthenticationRouteGate } from "./connections/AuthenticationRouteGate";
 import { RemoteSessionFrame, remoteSessionTagRoom } from "./shell/RemoteSessionFrame";
 import { hiddenNavigationWidth, navigationShown, navigationWidth } from "./shell/navigationLayout";
 import { useColumnWidth } from "./ui/useColumnWidth";
@@ -528,7 +529,7 @@ export function App({
   if (state === "session-ended") return <SessionEndedScreen />;
 
   const app = (
-    <EngineApisProvider apis={engineApis}>
+    <AuthenticationRouteGate apis={engineApis}>
     <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${remoteIndicator === "none" ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
       {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} />}
       <div
@@ -814,7 +815,7 @@ export function App({
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}
     </div>
-    </EngineApisProvider>
+    </AuthenticationRouteGate>
   );
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>

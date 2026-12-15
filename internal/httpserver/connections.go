@@ -90,7 +90,7 @@ func (h ConnectionHandlers) Update(c *echo.Context) error {
 	defer clear(wire.Password)
 	defer clear(wire.KeyPassphrase)
 	defer func() {
-		for _, value := range []*json.RawMessage{wire.HostName, wire.User, wire.Port, wire.IdentityFile} {
+		for _, value := range []*json.RawMessage{wire.HostName, wire.User, wire.Port, wire.ProxyJump, wire.IdentityFile} {
 			if value != nil {
 				clear(*value)
 			}
@@ -156,7 +156,19 @@ func updateConnectionRequestFromAPI(wire api.UpdateConnectionRequest) (applicati
 		request.IdentityFile = &change
 		needsInventory = change.Action == application.ConnectionChangeSet
 	}
+	if wire.ProxyJump != nil {
+		change, err := decodeStringConnectionChange(*wire.ProxyJump)
+		if err != nil {
+			return application.UpdateConnectionRequest{}, false, err
+		}
+		request.ProxyJump = &change
+	}
 	request.VPN = wire.Vpn
+	routes, err := routeConfirmationFromAPI(wire.AuthenticationRoutes)
+	if err != nil {
+		return application.UpdateConnectionRequest{}, false, err
+	}
+	request.AuthenticationRoutes = routes
 	password, err := decodeUpdateConnectionPassword(wire.Password)
 	if err != nil {
 		return application.UpdateConnectionRequest{}, false, err
@@ -405,6 +417,9 @@ func connectionRequestFromAPI(wire api.CreateConnectionRequest) (application.Cre
 	}
 	if wire.ProxyJump != nil {
 		request.ProxyJump = *wire.ProxyJump
+	}
+	if wire.Vpn != nil {
+		request.VPN = *wire.Vpn
 	}
 
 	var tagged struct {
