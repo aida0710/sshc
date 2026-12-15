@@ -4365,6 +4365,77 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  # ユーザーが選んだときにだけ取得するフォント。取得元・大きさ・SHA-256 は sshc エンジンが固定し、要求は名前だけを送る。
+  /api/v1/fonts:
+    get:
+      operationId: listFonts
+      responses:
+        "200":
+          description: The fonts that can be downloaded, and whether this machine has each one
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FontList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/fonts/{name}:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema: { type: string, maxLength: 64 }
+    delete:
+      operationId: removeFont
+      responses:
+        "200":
+          description: The font's files are gone, and a download that was under way has stopped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FontList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/fonts/{name}/download:
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema: { type: string, maxLength: 64 }
+    post:
+      operationId: downloadFont
+      responses:
+        "202":
+          description: The download is under way, or the font is already here
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FontList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/fonts/files/{digest}:
+    parameters:
+      - in: path
+        name: digest
+        required: true
+        schema: { type: string, pattern: "^[0-9a-f]{64}$" }
+    get:
+      operationId: getFontFile
+      responses:
+        "200":
+          description: One file of a downloaded font
+          content:
+            font/ttf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
   /api/v1/history:
     get:
       operationId: getHistory
@@ -7777,6 +7848,9 @@ components:
           pattern: "^(lavender|blue|sky|teal|pink|fuchsia|slate|mono|#[0-9a-f]{6})$"
         # system（OS に合わせる）かテーマの名前。省略は既定の dark。知らない名前は既定として描く。
         theme: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
+        # 画面のフォント。ダウンロードするフォント（/api/v1/fonts の use が interface のもの）の名前。省略は
+        # システムのフォント。このマシンに無いフォントと知らない名前は、システムのフォントで描く。
+        font: { type: string, pattern: '^[a-z0-9-]{1,32}$' }
         # リモートセッションを選んでいる間の画面の枠とラベルの色（#rrggbb、小文字）。接続先の色が先。
         # 省略はさし色（accent）。
         remoteSessionColor: { type: string, pattern: "^#[0-9a-f]{6}$" }
@@ -8512,6 +8586,45 @@ components:
         capacityBytes: { type: integer }
         # 追加保存できる残りバイト数。
         remainingBytes: { type: integer }
+    FontList:
+      type: object
+      additionalProperties: false
+      required: [fonts]
+      properties:
+        fonts: { type: array, items: { $ref: "#/components/schemas/DownloadableFont" } }
+    DownloadableFont:
+      type: object
+      additionalProperties: false
+      required: [name, label, use, status, bytes, receivedBytes, faces]
+      properties:
+        name: { type: string }
+        label: { type: string }
+        # 選べる場所。terminal はターミナルのフォント、interface は画面のフォント。
+        use: { type: string, enum: [terminal, interface], x-enum-varnames: [FontUseTerminal, FontUseInterface] }
+        status:
+          type: string
+          enum: [absent, downloading, failed, downloaded]
+          x-enum-varnames: [FontStatusAbsent, FontStatusDownloading, FontStatusFailed, FontStatusDownloaded]
+        # ダウンロードの大きさの合計。
+        bytes: { type: integer, format: int64 }
+        # 取得している途中に受け取った大きさ。ほかの状態では 0。
+        receivedBytes: { type: integer, format: int64 }
+        # 最後の取得が失敗した理由。status が failed のときだけ持つ。
+        failure:
+          type: string
+          enum: [unreachable, mismatch, not_stored]
+          x-enum-varnames: [FontFailureUnreachable, FontFailureMismatch, FontFailureNotStored]
+        faces: { type: array, items: { $ref: "#/components/schemas/FontFace" } }
+    FontFace:
+      type: object
+      additionalProperties: false
+      required: [digest, weight, italic]
+      properties:
+        # ファイルの中身の SHA-256。/api/v1/fonts/files/{digest} で読む。
+        digest: { type: string }
+        # CSS の font-weight に書く太さ。可変フォントは「300 700」のような範囲。
+        weight: { type: string }
+        italic: { type: boolean }
     PendingTransaction:
       type: object
       additionalProperties: false

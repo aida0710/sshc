@@ -116,6 +116,69 @@ func (e CredentialKind) Valid() bool {
 	}
 }
 
+// Defines values for DownloadableFontFailure.
+const (
+	FontFailureMismatch    DownloadableFontFailure = "mismatch"
+	FontFailureNotStored   DownloadableFontFailure = "not_stored"
+	FontFailureUnreachable DownloadableFontFailure = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the DownloadableFontFailure enum.
+func (e DownloadableFontFailure) Valid() bool {
+	switch e {
+	case FontFailureMismatch:
+		return true
+	case FontFailureNotStored:
+		return true
+	case FontFailureUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DownloadableFontStatus.
+const (
+	FontStatusAbsent      DownloadableFontStatus = "absent"
+	FontStatusDownloaded  DownloadableFontStatus = "downloaded"
+	FontStatusDownloading DownloadableFontStatus = "downloading"
+	FontStatusFailed      DownloadableFontStatus = "failed"
+)
+
+// Valid indicates whether the value is a known member of the DownloadableFontStatus enum.
+func (e DownloadableFontStatus) Valid() bool {
+	switch e {
+	case FontStatusAbsent:
+		return true
+	case FontStatusDownloaded:
+		return true
+	case FontStatusDownloading:
+		return true
+	case FontStatusFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DownloadableFontUse.
+const (
+	FontUseInterface DownloadableFontUse = "interface"
+	FontUseTerminal  DownloadableFontUse = "terminal"
+)
+
+// Valid indicates whether the value is a known member of the DownloadableFontUse enum.
+func (e DownloadableFontUse) Valid() bool {
+	switch e {
+	case FontUseInterface:
+		return true
+	case FontUseTerminal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OpenTerminalSessionRequestKind.
 const (
 	OpenTerminalSessionRequestKindShell OpenTerminalSessionRequestKind = "shell"
@@ -1134,6 +1197,27 @@ type DiffLine struct {
 	Text    string `json:"text"`
 }
 
+// DownloadableFont defines model for DownloadableFont.
+type DownloadableFont struct {
+	Bytes         int64                    `json:"bytes"`
+	Faces         []FontFace               `json:"faces"`
+	Failure       *DownloadableFontFailure `json:"failure,omitempty"`
+	Label         string                   `json:"label"`
+	Name          string                   `json:"name"`
+	ReceivedBytes int64                    `json:"receivedBytes"`
+	Status        DownloadableFontStatus   `json:"status"`
+	Use           DownloadableFontUse      `json:"use"`
+}
+
+// DownloadableFontFailure defines model for DownloadableFont.Failure.
+type DownloadableFontFailure string
+
+// DownloadableFontStatus defines model for DownloadableFont.Status.
+type DownloadableFontStatus string
+
+// DownloadableFontUse defines model for DownloadableFont.Use.
+type DownloadableFontUse string
+
 // EffectiveResponse defines model for EffectiveResponse.
 type EffectiveResponse struct {
 	Alias                string                `json:"alias"`
@@ -1152,6 +1236,18 @@ type ExecutableDirective struct {
 	OnConnect   bool   `json:"onConnect"`
 	Overridable bool   `json:"overridable"`
 	Path        string `json:"path"`
+}
+
+// FontFace defines model for FontFace.
+type FontFace struct {
+	Digest string `json:"digest"`
+	Italic bool   `json:"italic"`
+	Weight string `json:"weight"`
+}
+
+// FontList defines model for FontList.
+type FontList struct {
+	Fonts []DownloadableFont `json:"fonts"`
 }
 
 // GenerateKeyRequest defines model for GenerateKeyRequest.

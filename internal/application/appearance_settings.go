@@ -25,10 +25,16 @@ var accentColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 // 知らない名前は既定のテーマとして描くので、ここでは形だけを確かめる。
 var themeNamePattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 
-// AppearanceSettings は、アプリの見た目（テーマ、さし色、リモートセッションの枠の色）である。プリセットに入る。
+// interfaceFontNamePattern は、画面のフォントの名前の形である。
+var interfaceFontNamePattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
+
+// AppearanceSettings は、アプリの見た目（テーマ、画面のフォント、さし色、リモートセッションの枠の色）である。プリセットに入る。
 type AppearanceSettings struct {
 	// Theme は、system（OS に合わせる）かテーマの名前である。空は既定のテーマ（画面の既定は dark）。
 	Theme string `json:"theme,omitempty"`
+	// Font は、画面のフォントの名前（fontlibrary の一覧）である。空はシステムのフォント。一覧は新しくなりうるので、
+	// ここでは形だけを確かめ、知らない名前は画面がシステムのフォントで描く。
+	Font string `json:"font,omitempty"`
 	// Accent は、選んでいる項目・ボタン・フォーカスの枠に使う色である。用意した色の名前か、
 	// ユーザーが決めた色（#rrggbb、小文字）。空は既定の色（画面の既定は lavender）。
 	Accent string `json:"accent,omitempty"`
@@ -47,6 +53,9 @@ func validateAppearanceSettings(settings *AppearanceSettings) error {
 	}
 	if settings.Theme != "" && !themeNamePattern.MatchString(settings.Theme) {
 		return fmt.Errorf("%w: theme %q", ErrMetadataAppearance, settings.Theme)
+	}
+	if settings.Font != "" && !interfaceFontNamePattern.MatchString(settings.Font) {
+		return fmt.Errorf("%w: font %q", ErrMetadataAppearance, settings.Font)
 	}
 	if settings.Accent != "" && !slices.Contains(appearanceAccents, settings.Accent) && !accentColorPattern.MatchString(settings.Accent) {
 		return fmt.Errorf("%w: accent %q", ErrMetadataAppearance, settings.Accent)

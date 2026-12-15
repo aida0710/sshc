@@ -21,6 +21,7 @@ import (
 	"sshc/internal/browserauth"
 	"sshc/internal/buildinfo"
 	"sshc/internal/configresolver"
+	"sshc/internal/fontlibrary"
 	"sshc/internal/handoff"
 	"sshc/internal/httpserver"
 	"sshc/internal/keys"
@@ -177,6 +178,8 @@ type runtime struct {
 	restoreDone   chan struct{}
 	// config は、止める前に、まだ書いていないこのマシンの今の状態を書く（FlushMachineState）。
 	config *application.Service
+	// fonts は、止めるときに、進んでいるフォントの取得を止める。
+	fonts *fontlibrary.Library
 }
 
 func build(dependencies Dependencies, version string) (runtime, error) {
@@ -276,6 +279,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		ProtocolVersion:       handoff.ProtocolVersion,
 		Logger:                dependencies.Logger,
 		Config:                services.config,
+		Fonts:                 services.fonts,
 		Keys:                  services.keys,
 		Diagnostics:           services.diagnostics,
 		KnownHosts:            services.knownHosts,
@@ -352,6 +356,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		terminals:     services.terminals,
 		restore:       services.terminalRestore,
 		config:        services.config,
+		fonts:         services.fonts,
 		vault:         services.vault,
 		autoSync:      services.autoSync,
 		browserAuth:   services.browserAuth,
@@ -543,6 +548,10 @@ func (r runtime) unwind(dependencies Dependencies) error {
 		if err := r.sftpPool.Close(); err != nil {
 			joined = append(joined, fmt.Errorf("close the idle SFTP connections: %w", err))
 		}
+	}
+	// フォントの取得は要求より長く続くので、HTTP の要求を受け付け終えたあとに止める。
+	if r.fonts != nil {
+		r.fonts.Close()
 	}
 	// 接続先のエンジンへの中継は、HTTP の要求を受け付け終えたあとに閉じる。
 	if r.remoteEngines != nil {

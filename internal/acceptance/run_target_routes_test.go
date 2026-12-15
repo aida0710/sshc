@@ -8,6 +8,9 @@ import (
 // signInReason は、画面のログインの操作をこのマシンに残す理由である。
 const signInReason = "画面のログインは、どのリモートセッションを選んでいても、このマシンのエンジンへのものである"
 
+// fontReason は、ダウンロードして使うフォントの操作をこのマシンに残す理由である。
+const fontReason = "字を描くのは手元のブラウザで、画面の見た目の設定もこのマシンのものを読むので、フォントもこのマシンに置く"
+
 // thisMachineOnlyOperations は、リモートセッションを選んでいても実行先へ取り次がず、このマシンのエンジンが
 // 答える /api/v1 の操作と、その理由である。ここに無い操作は、httpserver の forwardedRoutes（ターミナルは
 // registerRemoteEngineRoutes）で /api/v1/engines/:alias の下にも登録する。
@@ -20,6 +23,10 @@ var thisMachineOnlyOperations = map[string]string{
 	"GET /api/v1/health":                   "ログインの前に、画面がこのマシンのエンジンの動いていることとバージョンを確かめる",
 	"GET /api/v1/run-target-compatibility": "実行先は互換の番号が同じときだけ使えるので、" +
 		"つながっている実行先の番号もこのマシンと同じである（docs/design.md）",
+	"GET /api/v1/fonts":                         fontReason,
+	"POST /api/v1/fonts/:name/download":         fontReason,
+	"DELETE /api/v1/fonts/:name":                fontReason,
+	"GET /api/v1/fonts/files/:digest":           fontReason,
 	"GET /api/v1/terminal/sessions/:id/control": "CLI の自動操作（sshc terminal read）が読む制御用の読み取りで、画面は使わない",
 }
 
