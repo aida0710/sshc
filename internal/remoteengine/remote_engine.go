@@ -71,12 +71,15 @@ var (
 //   - ターミナル: wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor、scrollbar、
 //     smoothScroll、inactivePaneOpacity
 //
+// 14 は、接続先の基本設定の保存（PATCH）の要求に、VPN プロファイルの名前（vpn）を足した番号である。13 までの相手は、
+// この項目のある要求を断る。
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 13
+const Compatibility = 14
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

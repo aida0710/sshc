@@ -14,6 +14,8 @@ export type DecoratedHost = {
   tags: string[];
   colour: string;
   os: HostMetadata["os"];
+  // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
+  vpn: string;
   order: number;
   sourceOrder: number;
   duplicateAlias: boolean;
@@ -73,6 +75,7 @@ export function decorateHosts(overview: Overview): DecoratedHost[] {
       tags: display?.tags ?? [],
       colour: display?.colour ?? "",
       os: display?.os || display?.detectedOS || "",
+      vpn: display?.vpn ?? "",
       order: display?.order ?? 0,
       sourceOrder,
       duplicateAlias: duplicates.has(host.identity.alias),

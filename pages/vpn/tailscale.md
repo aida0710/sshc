@@ -95,7 +95,7 @@ CLIでは、`sshc vpn add tailnet`を実行し、方式に`tailscale`を選び�
 
 ## 5. 接続に付ける
 
-1. ［Connections］で接続を選び、［表示とターミナル］タブの「使用するVPNプロファイル」に、4のプロファイルを選びます。
+1. ［Connections］で接続を選び、［基本］タブの「VPN」に、4のプロファイルを選びます。
 2. 接続の`HostName`を、tailnetでのマシンの名前かIPv4アドレスにします。
 
 `HostName`には、次のどれも使えます。
@@ -110,7 +110,7 @@ CLIでは、`sshc vpn bind <alias> tailnet`で付けます。
 
 ## 6. 接続する
 
-いつもどおり、Terminal、SFTP、`sshc ssh <alias>`で接続します。最初の接続でルートが起動し、数秒でtailnetへ参加します。TerminalとSFTPのヘッダーに「VPN経由：tailnet」と表示されます。
+いつもどおり、Terminal、SFTP、`sshc ssh <alias>`で接続します。最初の接続でルートが起動し、数秒でtailnetへ参加します。TerminalとSFTPのヘッダーに、VPNの印と`tailnet`が表示されます。
 
 ルートが動いている間は、Tailscaleの管理画面の**Machines**に、`sshc-tailnet`のように`sshc-`とプロファイル名を並べた名前のマシンが出ます。ルートを停止すると、このマシンは一覧から消えます。
 

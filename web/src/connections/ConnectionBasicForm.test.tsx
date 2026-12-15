@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { vaultStatus } from "../testing/vaultStatus";
 import type { HostDetail, UpdateConnectionRequest } from "../api/config";
 import type { Problem } from "../api/client";
+import type { VPNProfile } from "../api/vpn";
 import type { KeyInventoryResponse, KeysApi } from "../keys/api";
 import { ConnectionBasicForm } from "./ConnectionBasicForm";
 import { LanguageProvider, useLanguage } from "../i18n/context";
@@ -99,6 +100,7 @@ type HarnessOverrides = {
   preferredKey?: { privateKeyId: string; privateRelativePath: string } | null;
   onPreferredKeyApplied?: () => void;
   savedState?: ConnectionSavedState;
+  vpnProfiles?: VPNProfile[];
   onDirtyChange?: (dirty: boolean) => void;
   onDiscardReady?: (discard: (() => void) | null) => void;
   disabled?: boolean;
@@ -133,6 +135,7 @@ function renderForm(overrides: HarnessOverrides = {}) {
       preferredKey={overrides.preferredKey}
       onPreferredKeyApplied={overrides.onPreferredKeyApplied}
       savedState={overrides.savedState}
+      vpnProfiles={overrides.vpnProfiles}
       onDirtyChange={overrides.onDirtyChange}
       onDiscardReady={overrides.onDiscardReady}
       disabled={overrides.disabled}
@@ -154,6 +157,80 @@ function renderForm(overrides: HarnessOverrides = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ConnectionBasicForm", () => {
+  describe("the VPN the connection goes through", () => {
+    // vpnProfile は、WireGuard のプロファイルである。dns は VPN 内の DNS サーバーである。
+    const vpnProfile = (name: string, dns: string[] = []): VPNProfile => ({
+      name, backend: "wireguard", ...(dns.length === 0 ? {} : { dns }), wireguard: { servers: ["vpn.example.jp"] },
+    });
+    const vpnProfiles = [vpnProfile("tundra", ["10.9.9.53"]), vpnProfile("office")];
+    const through = (vpn: string, fields: HostDetail["form"]["fields"] = []) => {
+      const detail = buildDetail(fields);
+      return { ...detail, metadata: { ...detail.metadata, vpn } };
+    };
+    const hostName = (value: string, line = 2) => ({ keyword: "HostName", values: [value], line, category: "basic", editable: true });
+
+    it("is chosen beside the destination and saved with it", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ vpnProfiles });
+      await user.selectOptions(await screen.findByLabelText("VPN"), "tundra");
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vpn: "tundra" })));
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("hostName");
+    });
+
+    it("can be taken off", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ vpnProfiles, detail: through("tundra") });
+      await user.selectOptions(await screen.findByLabelText("VPN"), "No VPN");
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vpn: "" })));
+    });
+
+    it("asks, when it changes, whether the saved password goes on being used, and saves both at once", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({
+        vpnProfiles,
+        detail: through("tundra"),
+        passwordVault: vi.fn().mockResolvedValue(vaultStatus({ aliases: ["edge"] })),
+        credentials: vi.fn().mockResolvedValue({ credentials: [{ kind: "password", name: "shared", uses: ["edge"] }] }),
+      });
+      expect(await screen.findByLabelText("Password")).toHaveDisplayValue("shared (saved password)");
+      await user.selectOptions(screen.getByLabelText("VPN"), "office");
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+      await user.click(await screen.findByRole("button", { name: "Save and confirm" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vpn: "office", password: { kind: "confirm_route" } })));
+    });
+
+    it("is not offered while there is no VPN profile to choose", async () => {
+      renderForm();
+      expect(await screen.findByLabelText("Host name or IP address")).toBeVisible();
+      expect(screen.queryByLabelText("VPN")).not.toBeInTheDocument();
+    });
+
+    it("still names a profile that no longer exists, instead of showing no route", async () => {
+      renderForm({ detail: through("retired"), vpnProfiles: [vpnProfile("tundra")] });
+      expect(await screen.findByLabelText("VPN")).toHaveValue("retired");
+      expect(screen.getByRole("option", { name: "retired (profile is gone)" })).toBeInTheDocument();
+    });
+
+    it("notes that a host name needs a DNS server inside the VPN, and stops once an address is typed", async () => {
+      const user = userEvent.setup();
+      renderForm({ detail: through("office", [hostName("lab.example.jp")]), vpnProfiles });
+      expect(await screen.findByLabelText("VPN")).toHaveAccessibleDescription(expect.stringContaining("office needs a DNS server inside the VPN"));
+      const destination = screen.getByLabelText("Host name or IP address");
+      await user.clear(destination);
+      await user.type(destination, "10.9.9.1");
+      expect(screen.getByLabelText("VPN")).not.toHaveAccessibleDescription();
+    });
+
+    it("says nothing about DNS when the profile has a server, or when HostName is set in more than one way", async () => {
+      const { unmount } = renderForm({ detail: through("tundra", [hostName("lab.example.jp")]), vpnProfiles });
+      expect(await screen.findByLabelText("VPN")).not.toHaveAccessibleDescription();
+      unmount();
+      renderForm({ detail: through("office", [hostName("lab.example.jp"), hostName("10.9.9.1", 3)]), vpnProfiles });
+      expect(await screen.findByLabelText("VPN")).not.toHaveAccessibleDescription();
+    });
+  });
 
   it("keeps its draft visible but disables editing while another editor owns the connection", async () => {
     renderForm({ disabled: true });

@@ -10,6 +10,8 @@ export type BrowserServer = {
   order: number;
   os: NonNullable<Overview["metadata"]["hosts"]>[number]["os"];
   duplicateAlias: boolean;
+  // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
+  vpn: string;
 };
 
 export type BrowserGroup = {
@@ -75,6 +77,7 @@ export function buildConnectionBrowserIndex(overview: Overview): ConnectionBrows
         tags: metadata?.tags ?? [],
         colour: metadata?.colour ?? "",
         os: metadata?.os || metadata?.detectedOS || "",
+        vpn: metadata?.vpn ?? "",
         order: metadata?.order ?? 0,
         duplicateAlias: duplicateAliases.has(host.identity.alias),
         sourceOrder,

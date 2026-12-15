@@ -7281,6 +7281,8 @@ components:
         user: { $ref: "#/components/schemas/ConnectionStringChange" }
         port: { $ref: "#/components/schemas/ConnectionPortChange" }
         identityFile: { $ref: "#/components/schemas/ConnectionIdentityFileChange" }
+        # vpn は、この接続を通す VPN プロファイルの名前。空なら VPN を使わず、無ければ変えない。
+        vpn: { type: string, maxLength: 64 }
         password: { $ref: "#/components/schemas/UpdateConnectionPassword" }
         keyPassphrase: { $ref: "#/components/schemas/UpdateConnectionKeyPassphrase" }
         totp: { $ref: "#/components/schemas/UpdateConnectionTOTP" }

@@ -104,12 +104,14 @@ type UpdateConnectionTOTP struct {
 }
 
 type UpdateConnectionRequest struct {
-	Identity      HostIdentity                  `json:"identity"`
-	Base          string                        `json:"base"`
-	HostName      *ConnectionStringChange       `json:"hostName,omitempty"`
-	User          *ConnectionStringChange       `json:"user,omitempty"`
-	Port          *ConnectionPortChange         `json:"port,omitempty"`
-	IdentityFile  *ConnectionIdentityFileChange `json:"identityFile,omitempty"`
+	Identity     HostIdentity                  `json:"identity"`
+	Base         string                        `json:"base"`
+	HostName     *ConnectionStringChange       `json:"hostName,omitempty"`
+	User         *ConnectionStringChange       `json:"user,omitempty"`
+	Port         *ConnectionPortChange         `json:"port,omitempty"`
+	IdentityFile *ConnectionIdentityFileChange `json:"identityFile,omitempty"`
+	// VPN は、この接続を通す VPN プロファイルの名前である。空なら VPN を使わない。nil なら変えない。
+	VPN           *string                       `json:"vpn,omitempty"`
 	Password      UpdateConnectionPassword      `json:"password"`
 	KeyPassphrase UpdateConnectionKeyPassphrase `json:"keyPassphrase"`
 	TOTP          UpdateConnectionTOTP          `json:"totp"`
@@ -345,17 +347,42 @@ func setsIneligiblePassword(prepared planned, request UpdateConnectionRequest) b
 	return prepared.explicitIdentityFile || prepared.passwordAuthenticationOff
 }
 
+// planConnectionUpdate は、設定ファイルの編集と VPN の付け替えを 1 つのトランザクションに組み立てる。
+// 認証情報の結び付けの値は、付け替えたあとの VPN で作る。先に VPN だけを保存すると、保存済みのパスワードは
+// ユーザーが確かめ直すまで停止中になるためである。
 func (s *Service) planConnectionUpdate(inventory *keys.Inventory, request UpdateConnectionRequest) (planned, bool, error) {
+	stored, precondition, err := s.metadata.Load()
+	if err != nil {
+		return planned{}, false, err
+	}
+	metadata, vpnChanged, err := withConnectionVPN(stored, request.Identity, request.VPN)
+	if err != nil {
+		return planned{}, false, err
+	}
+	prepared, fieldsChanged, err := s.planConnectionFields(inventory, request, metadata)
+	if err != nil || !vpnChanged {
+		return prepared, fieldsChanged, err
+	}
+	if err := s.metadata.EnsureDirectory(); err != nil {
+		return planned{}, false, err
+	}
+	change, err := s.metadata.Change(metadata, precondition)
+	if err != nil {
+		return planned{}, false, err
+	}
+	if err := s.addChange(&prepared, change); err != nil {
+		return planned{}, false, err
+	}
+	return prepared, true, nil
+}
+
+// planConnectionFields は、設定ファイルの編集を組み立てる。metadata は、この保存のあとの metadata で、
+// 結び付けの値に入れる VPN プロファイルを読むためだけに使う。
+func (s *Service) planConnectionFields(inventory *keys.Inventory, request UpdateConnectionRequest, metadata Metadata) (planned, bool, error) {
 	if err := ValidateAlias(request.Identity.Alias); err != nil {
 		return planned{}, false, err
 	}
 	graph, err := s.resolve()
-	if err != nil {
-		return planned{}, false, err
-	}
-	// 基本設定の保存は metadata を変えない。結び付けの値に入れる VPN プロファイルは、
-	// いま保存されている metadata から読む。
-	stored, _, err := s.metadata.Load()
 	if err != nil {
 		return planned{}, false, err
 	}
@@ -454,7 +481,7 @@ func (s *Service) planConnectionUpdate(inventory *keys.Inventory, request Update
 		_, prepared.explicitIdentityFile = directIdentityFile(file, block)
 		_, prepared.passwordAuthenticationOff = passwordAuthenticationDisabled(
 			effective.Resolve(graph, request.Identity.Alias, s.localFacts()))
-		prepared.authenticationBinding, err = s.passwordBindingForGraph(graph, stored, request.Identity.Alias)
+		prepared.authenticationBinding, err = s.passwordBindingForGraph(graph, metadata, request.Identity.Alias)
 		if err != nil {
 			return planned{}, false, err
 		}
@@ -493,7 +520,7 @@ func (s *Service) planConnectionUpdate(inventory *keys.Inventory, request Update
 	_, prepared.explicitIdentityFile = directIdentityFile(file, updatedBlock)
 	_, prepared.passwordAuthenticationOff = passwordAuthenticationDisabled(
 		effective.Resolve(after, request.Identity.Alias, s.localFacts()))
-	prepared.authenticationBinding, err = s.passwordBindingForGraph(after, stored, request.Identity.Alias)
+	prepared.authenticationBinding, err = s.passwordBindingForGraph(after, metadata, request.Identity.Alias)
 	if err != nil {
 		return planned{}, false, err
 	}

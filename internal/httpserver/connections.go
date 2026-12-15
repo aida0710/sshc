@@ -156,6 +156,7 @@ func updateConnectionRequestFromAPI(wire api.UpdateConnectionRequest) (applicati
 		request.IdentityFile = &change
 		needsInventory = change.Action == application.ConnectionChangeSet
 	}
+	request.VPN = wire.Vpn
 	password, err := decodeUpdateConnectionPassword(wire.Password)
 	if err != nil {
 		return application.UpdateConnectionRequest{}, false, err

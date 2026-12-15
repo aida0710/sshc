@@ -95,7 +95,7 @@ On the CLI, run `sshc vpn add tailnet` and choose `tailscale` as the type. It as
 
 ## 5. Attach it to a connection
 
-1. Choose the connection in **Connections**, and select the profile from step 4 as **VPN profile** on the **Display & terminal** tab.
+1. Choose the connection in **Connections**, and select the profile from step 4 as **VPN** on the **Basic** tab.
 2. Set the connection's `HostName` to the machine's name or IPv4 address in the tailnet.
 
 `HostName` accepts any of the following.
@@ -110,7 +110,7 @@ On the CLI, attach it with `sshc vpn bind <alias> tailnet`.
 
 ## 6. Connect
 
-Connect as usual from Terminal, SFTP, or `sshc ssh <alias>`. The first connection starts the route, which joins the tailnet within a few seconds. The headers of Terminal and SFTP show **VPN: tailnet**.
+Connect as usual from Terminal, SFTP, or `sshc ssh <alias>`. The first connection starts the route, which joins the tailnet within a few seconds. The headers of Terminal and SFTP show the VPN mark and `tailnet`.
 
 While the route runs, **Machines** in the Tailscale admin console lists a machine named `sshc-` followed by the profile name, such as `sshc-tailnet`. Stopping the route removes the machine from the list.
 

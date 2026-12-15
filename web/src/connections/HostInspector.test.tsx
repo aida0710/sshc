@@ -3,19 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { HostInspector } from "./HostInspector";
 import type { HostDetail } from "../api/config";
-import type { VPNProfile } from "../api/vpn";
-
-// vpnProfile は、WireGuard のプロファイルである。dns は VPN 内の DNS サーバーである。
-function vpnProfile(name: string, dns: string[] = []): VPNProfile {
-  return {
-    name,
-    backend: "wireguard",
-    ...(dns.length === 0 ? {} : { dns }),
-    wireguard: { servers: ["vpn.example.jp"] },
-  };
-}
-
-const profiles = [vpnProfile("tundra", ["10.9.9.53"]), vpnProfile("office")];
 
 function build(): HostDetail {
   return {
@@ -306,107 +293,6 @@ describe("HostInspector", () => {
     await user.click(screen.getByRole("checkbox", { name: "Open in tmux" }));
     await user.click(saveButton()!);
     expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ tmux: true }));
-  });
-
-  it("routes this connection through a VPN profile and can stop routing it", async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    const user = userEvent.setup();
-    const detail = build();
-    const { rerender } = render(
-      <HostInspector detail={detail} onSave={onSave} vpnProfiles={profiles} />,
-    );
-
-    await user.selectOptions(screen.getByLabelText("VPN profile"), "tundra");
-    await user.click(saveButton()!);
-    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ vpn: "tundra" }));
-
-    rerender(
-      <HostInspector detail={{ ...detail, metadata: { ...detail.metadata, vpn: "tundra" } }} onSave={onSave} vpnProfiles={profiles} />,
-    );
-    await user.selectOptions(screen.getByLabelText("VPN profile"), "");
-    await user.click(saveButton()!);
-    expect(onSave).toHaveBeenLastCalledWith(expect.not.objectContaining({ vpn: expect.anything() }));
-  });
-
-  it("warns that saved credentials and a startup snippet stop only while the VPN profile differs from the saved one", async () => {
-    const user = userEvent.setup();
-    const detail = build();
-    detail.metadata = { ...detail.metadata, vpn: "tundra" };
-    const warning =
-      "If a saved password, one-time password, or startup snippet is assigned to this connection, it stops being used once you save. " +
-      "Save the Basic settings again to use the password and one-time password, and assign the startup snippet again under Snippets.";
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
-    expect(screen.queryByText(warning)).toBeNull();
-
-    await user.selectOptions(screen.getByLabelText("VPN profile"), "office");
-    expect(screen.getByText(warning)).toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText("VPN profile"), "");
-    expect(screen.getByText(warning)).toBeInTheDocument();
-
-    await user.selectOptions(screen.getByLabelText("VPN profile"), "tundra");
-    expect(screen.queryByText(warning)).toBeNull();
-  });
-
-  it("still names a VPN profile that no longer exists, instead of showing no route", () => {
-    const detail = build();
-    detail.metadata = { ...detail.metadata, vpn: "retired" };
-
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={[vpnProfile("tundra")]} />);
-
-    expect(screen.getByLabelText("VPN profile")).toHaveValue("retired");
-    expect(screen.getByRole("option", { name: "retired (profile is gone)" })).toBeInTheDocument();
-  });
-
-  it("offers every VPN profile, whatever host the connection goes to", () => {
-    render(<HostInspector detail={build()} onSave={vi.fn()} vpnProfiles={profiles} />);
-
-    expect(screen.getByRole("option", { name: "tundra" })).toBeEnabled();
-    expect(screen.getByRole("option", { name: "office" })).toBeEnabled();
-  });
-
-  // build() の接続は HostName を持たないので、接続先は alias の bastion（ホスト名）になる。
-  it("notes that a host name needs a DNS server inside the VPN when the chosen profile has none", () => {
-    const detail = build();
-    detail.metadata = { ...detail.metadata, vpn: "office" };
-
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
-
-    expect(screen.getByLabelText("VPN profile")).toHaveAccessibleDescription(
-      expect.stringContaining("This HostName is a host name, so office needs a DNS server inside the VPN. Edit office on the VPN screen to add one, or set HostName to an IPv4 address."),
-    );
-  });
-
-  it("says nothing more when the chosen profile has a DNS server inside the VPN", () => {
-    const detail = build();
-    detail.metadata = { ...detail.metadata, vpn: "tundra" };
-
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
-
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("says nothing more when HostName is an IPv4 address", () => {
-    const detail = build();
-    detail.form.fields = [{ keyword: "HostName", values: ["10.9.9.1"], line: 2, category: "basic", editable: true }];
-    detail.metadata = { ...detail.metadata, vpn: "office" };
-
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
-
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("does not guess when HostName is set in more than one way", () => {
-    const detail = build();
-    detail.form.fields = [
-      { keyword: "HostName", values: ["lab.example.jp"], line: 2, category: "basic", editable: true },
-      { keyword: "HostName", values: ["10.9.9.1"], line: 3, category: "basic", editable: true },
-    ];
-    detail.metadata = { ...detail.metadata, vpn: "office" };
-
-    render(<HostInspector detail={detail} onSave={vi.fn()} vpnProfiles={profiles} />);
-
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("clears a colour rather than leaving the picker's fallback as a real value", async () => {

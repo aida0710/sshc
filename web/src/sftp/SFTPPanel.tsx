@@ -687,7 +687,7 @@ export function SFTPPanel({
           <div data-testid="sftp-file-list" className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain" inert={connected && busy} onKeyDown={list.handleListKeys}>
             {noHostChosen ? (
               <div className="flex h-full p-4">
-                <SFTPNoHostChosen aliases={aliases} hosts={hosts} hostLook={hostLook} onChooseHost={onChooseHost} onChoose={browser.selectHost} />
+                <SFTPNoHostChosen aliases={aliases} hosts={hosts} hostLook={hostLook} hostVPN={hostVPN} onChooseHost={onChooseHost} onChoose={browser.selectHost} />
               </div>
             ) : !connected && busy ? (
               <SFTPConnectionStatus

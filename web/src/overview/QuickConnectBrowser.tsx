@@ -186,6 +186,7 @@ export function QuickConnectBrowser({
             name={alias}
             lastConnected={lastConnectedAt === null || opening ? null : { at: lastConnectedAt, label: t("connection.lastConnected", { at: lastConnectedAt }) }}
             duplicateAlias={server.duplicateAlias}
+            vpn={server.vpn}
             address={target}
             status={(
               // loading-line-exempt: 接続先のカードの状態の行（下の「接続中…」）を読み上げる枠。

@@ -153,7 +153,7 @@ describe("VPNPanel", () => {
     const route = await screen.findByRole("article", { name: "tundra" });
     expect(within(route).queryByRole("button", { name: /lab/ })).toBeNull();
     const profiles = screen.getByRole("region", { name: "VPN profiles" });
-    expect(within(profiles).getByText(/change "VPN profile" on its Display & terminal tab/)).toBeVisible();
+    expect(within(profiles).getByText(/change VPN on its Basic tab/)).toBeVisible();
   });
 
   it("says in its own words why this machine cannot open routes, and adds Docker's words as details", async () => {

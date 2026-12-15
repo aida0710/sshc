@@ -16,10 +16,12 @@ const quickRecentCount = 4;
 
 // SFTPQuickHosts は、空のペインから、SFTP が使う sshc エンジンのマシン（localhost）か、そのエンジンで最近使った
 // 接続先を、接続先の選択を通さずに1回押して開く。今もある接続先だけを、Home と同じカードで並べる。
-export function SFTPQuickHosts({ aliases, hosts, hostLook, onChoose, loadRecent: loadRecentOverride }: {
+export function SFTPQuickHosts({ aliases, hosts, hostLook, hostVPN, onChoose, loadRecent: loadRecentOverride }: {
   aliases: readonly string[];
   hosts: readonly HostEntry[];
   hostLook: ReadonlyMap<string, HostLook>;
+  // hostVPN は、alias ごとに通るVPNルートの名前である。
+  hostVPN?: ReadonlyMap<string, string> | undefined;
   onChoose: (alias: string) => void;
   loadRecent?: () => Promise<{ connections: RecentConnection[] }>;
 }) {
@@ -59,6 +61,7 @@ export function SFTPQuickHosts({ aliases, hosts, hostLook, onChoose, loadRecent:
             icon={<OperatingSystemIcon os={look?.os} colour={look?.colour ?? ""} look="accentTile" />}
             lastConnected={{ at, label: t("connection.lastConnected", { at }) }}
             duplicateAlias={duplicateAliases.has(alias)}
+            vpn={hostVPN?.get(alias) ?? ""}
             address={addresses.get(alias) ?? ""}
             group={groups.get(alias) ?? ""}
             onOpen={() => onChoose(alias)}
@@ -70,11 +73,12 @@ export function SFTPQuickHosts({ aliases, hosts, hostLook, onChoose, loadRecent:
 }
 
 // QuickHostCard は、1回押すとその接続先を開くカード。Home のカードと違い、選ぶだけの段は無い。
-function QuickHostCard({ name, icon, lastConnected, duplicateAlias = false, address, group = "", onOpen }: {
+function QuickHostCard({ name, icon, lastConnected, duplicateAlias = false, vpn = "", address, group = "", onOpen }: {
   name: string;
   icon: ReactNode;
   lastConnected: LastConnected | null;
   duplicateAlias?: boolean;
+  vpn?: string;
   address: string;
   group?: string;
   onOpen: () => void;
@@ -87,6 +91,7 @@ function QuickHostCard({ name, icon, lastConnected, duplicateAlias = false, addr
           name={name}
           lastConnected={lastConnected}
           duplicateAlias={duplicateAlias}
+          vpn={vpn}
           address={address}
           end={group === "" ? null : <span className={connectionCardGroup} title={group}>{group}</span>}
         />

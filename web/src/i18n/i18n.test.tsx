@@ -38,13 +38,16 @@ describe("the catalogue", () => {
     });
     expect(untranslated.sort()).toEqual(
       [
+        "advanced.keywordPlaceholder",
         "appearance.heading",
         "conn.heading",
+        "connection.vpnLabel",
         "desktop.closeAllHeading",
         "engineInfo.vault",
         "history.pageTitle",
         "home.heading",
-        "inspector.vpnHeading",
+        "keyBar.backspace",
+        "keyBar.heading",
         "keys.agentHeading",
         "keys.blockerOther",
         "keys.reference",
@@ -89,9 +92,6 @@ describe("the catalogue", () => {
         "shell.languageJapanese",
         "shell.navVault",
         "shell.title",
-        "advanced.keywordPlaceholder",
-        "keyBar.backspace",
-        "keyBar.heading",
         "shortcuts.heading",
         "snippets.heading",
         "splitView.heading",
@@ -106,6 +106,7 @@ describe("the catalogue", () => {
         "terminal.settingsHeading",
         "tree.navLabel",
         "vpn.heading",
+        "vpn.routeLabel",
         "workspace.heading",
       ].sort(),
     );

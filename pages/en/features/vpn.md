@@ -362,14 +362,14 @@ A name is resolved once, the first time a connection uses it after the route ope
 
 As with a password, a profile is attached from the connection's side, in either of two ways. Both write the same setting.
 
-- Pick **VPN profile** on the connection's **Display & terminal** tab in Connections
+- Pick **VPN** on the connection's **Basic** tab in Connections
 - Run `sshc vpn bind <alias> <profile>` (`sshc vpn unbind <alias>` detaches it)
 
 The VPN screen lists the connections that use each profile. The setting is not written to `~/.ssh/config`: it is an sshc setting, not a word OpenSSH reads.
 
 A connection with a profile takes the same route from the terminal, from SFTP and from `sshc ssh <alias>`, and reaches its own `HostName` and `Port`. When the route is not available the connection is refused rather than quietly sent over the ordinary uplink.
 
-Which connection takes which route is visible before and after connecting. The terminal and SFTP headers show **VPN: \<name\>**, and `sshc info <alias>` prints the same name on its `vpn` line.
+Which connection takes which route is visible before and after connecting. The Connections list and heading, the cards on Home and the terminal header put the VPN mark and the profile name in front of the address (`<name> › ops@10.0.0.5`), the SFTP header shows the same mark and name, and `sshc info <alias>` prints the same name on its `vpn` line.
 
 ### When you change the profile of a connection
 

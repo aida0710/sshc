@@ -7,6 +7,7 @@ import { Button } from "../ui/surface";
 import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { summarizeConnection, type ConnectionSavedState } from "./connectionSavedState";
 import type { RefreshState } from "./pageState";
+import { VPNRoute } from "../vpn/VPNRoute";
 
 type ConnectionSummaryProps = {
   state: ConnectionSavedState;
@@ -63,7 +64,10 @@ export function ConnectionSummary({
         <OperatingSystemIcon os={state.detail.metadata.os || state.detail.metadata.detectedOS} look="accentTile" />
         <div className="min-w-0 flex-1">
           <h3 id="connection-summary-heading" className="truncate text-base font-semibold text-ink" title={summary.alias}>{summary.alias}</h3>
-          <p className="truncate font-mono text-xs text-ink-faint" title={summary.endpoint}>{summary.endpoint}</p>
+          <div className="flex min-w-0 items-center gap-1">
+            <VPNRoute name={state.detail.metadata.vpn ?? ""} leadsToAddress />
+            <p className="truncate font-mono text-xs text-ink-faint" title={summary.endpoint}>{summary.endpoint}</p>
+          </div>
         </div>
         {phoneActionsSlot === null ? headerActions : <PageChromePortal slot={phoneActionsSlot}>{headerActions}</PageChromePortal>}
       </header>
