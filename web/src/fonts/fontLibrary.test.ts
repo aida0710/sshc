@@ -79,6 +79,16 @@ describe("フォントの一覧と登録", () => {
     expect(library.snapshot().drawable.has("fira-code")).toBe(true);
   });
 
+  it("進み具合を1回読めなくても、読み直しを続けてダウンロードの終わりを知る", async () => {
+    vi.useFakeTimers();
+    const api = fakeApi(["downloading", "downloaded"]);
+    const library = createFontLibrary(api, () => fakeFontSet().set);
+    await library.download("fira-code");
+    api.fonts.mockRejectedValueOnce(new Error("the engine did not answer"));
+    await vi.runAllTimersAsync();
+    expect(library.snapshot().fonts?.[0]?.status).toBe("downloaded");
+  });
+
   it("フォントを削除すると、ブラウザの登録も外す", async () => {
     const { set, registered } = fakeFontSet();
     const library = createFontLibrary(fakeApi(["downloaded"]), () => set);

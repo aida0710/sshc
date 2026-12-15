@@ -105,7 +105,8 @@ function FontDownload({ font, chosen }: { font: DownloadableFont; chosen: boolea
   }
   if (font.status === "downloaded") {
     return (
-      <div className="flex items-center justify-between gap-2 px-3 pb-3">
+      // 高さの下限は、低いボタン（Button small）のある行の高さ。削除のボタンが無いカードでも、隣のカードと行がそろう。
+      <div className="flex min-h-9.5 items-center justify-between gap-2 px-3 pb-3">
         <span className="text-xs text-ink-faint">{t("font.downloaded", { size })}</span>
         {/* 使っているフォントを消すと、字が急に変わる。ほかのフォントを選ぶまで消せない。 */}
         {chosen ? null : <Button small aria-label={t("font.removeOf", { name: font.label })} onClick={() => ask(fontLibrary.remove(font.name))}>{t("font.remove")}</Button>}

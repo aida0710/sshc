@@ -44,9 +44,13 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       else if (wanted.has(font.name)) void register(font);
     }
     if (progressTimer !== null) clearTimeout(progressTimer);
-    progressTimer = fonts.some((font) => font.status === "downloading")
-      ? setTimeout(() => { void refresh().catch(() => undefined); }, progressIntervalMilliseconds)
-      : null;
+    progressTimer = null;
+    if (fonts.some((font) => font.status === "downloading")) readProgressLater();
+  }
+
+  // 1回読めなくても、ダウンロードは続いている。次の間隔でまた読む。
+  function readProgressLater() {
+    progressTimer = setTimeout(() => { void refresh().catch(readProgressLater); }, progressIntervalMilliseconds);
   }
 
   async function refresh() {
