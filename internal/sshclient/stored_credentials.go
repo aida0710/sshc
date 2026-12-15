@@ -8,8 +8,10 @@ import "errors"
 type passwordOffer struct {
 	target   Target
 	provider func(target Target) (string, bool)
-	checked  bool
-	offered  bool
+	// stopped は、保存してあるのに行き先が変わって渡せないかを返す。nil なら見分けない。
+	stopped func(target Target) bool
+	checked bool
+	offered bool
 	// rejected は、送ったあとでサーバーがもう一度パスワードを尋ねたことである。
 	rejected bool
 }
@@ -21,6 +23,11 @@ func (offer *passwordOffer) noteAsked() bool {
 		offer.rejected = true
 	}
 	return offer.wasRejected()
+}
+
+// isStopped は、パスワードを保存してあるのに、確認したときから行き先が変わって渡せないかを返す。
+func (offer *passwordOffer) isStopped() bool {
+	return offer != nil && offer.stopped != nil && offer.target.Alias != "" && offer.stopped(offer.target)
 }
 
 func (offer *passwordOffer) wasRejected() bool { return offer != nil && offer.rejected }
@@ -82,7 +89,7 @@ type storedCredentials struct {
 // それぞれを1度だけ出すのは、passwordOffer と totpOffer の側である。
 func (a Auth) newStoredCredentials(target Target) storedCredentials {
 	return storedCredentials{
-		password: &passwordOffer{target: target, provider: a.Password},
+		password: &passwordOffer{target: target, provider: a.Password, stopped: a.PasswordStopped},
 		totp:     &totpOffer{target: target, provider: a.TOTP},
 	}
 }

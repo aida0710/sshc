@@ -21,8 +21,7 @@ func newStartupRemovalHarness(t *testing.T, contents string, startupAliases ...s
 		Seal: harness.secrets.SealDocument, Open: harness.secrets.OpenDocument,
 		WithMutation: harness.secrets.WithStableSnapshot,
 	})
-	harness.service.SetStartupRenamer(store)
-	harness.service.SetStartupRemover(store)
+	harness.service.SetStartupSnippets(store)
 	library := snippets.NewService(snippets.Options{
 		Repository: store, Now: time.Now, Random: rand.Reader,
 		Resolve: func(alias string) (snippets.Resolution, error) {

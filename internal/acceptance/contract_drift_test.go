@@ -93,6 +93,9 @@ var servedTypes = []struct {
 // wireEnumValues も同じ表を使う。
 var servedEnums = map[reflect.Type][]string{
 	reflect.TypeFor[vpn.BackendName](): vpnBackendNames(),
+	reflect.TypeFor[application.AuthenticationRouteAnswer](): {
+		string(application.RouteAnswerKeep), string(application.RouteAnswerStop),
+	},
 }
 
 // vpnBackendNames は、engine の backends の表にある方式の名前である。

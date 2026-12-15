@@ -42,15 +42,14 @@ func TestANewConnectionCanNameTheConnectionItGoesThrough(t *testing.T) {
 	}
 }
 
-func TestANewConnectionRefusesAJumpThatIsNotADeclaredConnection(t *testing.T) {
+func TestANewConnectionRefusesAJumpThatCannotBeADestination(t *testing.T) {
 	cases := map[string]string{
-		"not declared":    "nobody",
-		"itself":          "lab-node",
-		"a whole chain":   "existing,other",
-		"a destination":   "root@existing",
-		"an option":       "-oProxyCommand=x",
-		"a line break":    "existing\nProxyCommand evil",
-		"none in capital": "NONE",
+		"itself":                "lab-node",
+		"itself in a chain":     "existing,root@Lab-Node:22",
+		"an option":             "-oProxyCommand=x",
+		"an option after a hop": "existing,-oProxyCommand=x",
+		"a line break":          "existing\nProxyCommand evil",
+		"a port out of range":   "existing:70000",
 	}
 	for name, jump := range cases {
 		t.Run(name, func(t *testing.T) {

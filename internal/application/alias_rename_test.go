@@ -38,7 +38,7 @@ func TestFailedAliasRenameRestoresConfigSecretsAndStartup(t *testing.T) {
 				Seal: secrets.SealDocument, Open: secrets.OpenDocument,
 				WithMutation: secrets.WithStableSnapshot,
 			})
-			service.SetStartupRenamer(store)
+			service.SetStartupSnippets(store)
 			library := snippets.NewService(snippets.Options{
 				Repository: store, Now: time.Now, Random: rand.Reader,
 				Resolve: func(alias string) (snippets.Resolution, error) {
@@ -102,8 +102,8 @@ func TestUnlockedAliasRenameWithoutAStartupRenamerIsRefusedWithoutWriting(t *tes
 	_, err := harness.service.SaveWithSecrets(EditRequest{
 		Kind: EditRename, Path: "config", Base: before, Alias: "edge", NewAlias: "renamed",
 	})
-	if !errors.Is(err, ErrStartupRenamerMissing) {
-		t.Fatalf("rename without a startup renamer = %v, want ErrStartupRenamerMissing", err)
+	if !errors.Is(err, ErrStartupSnippetsMissing) {
+		t.Fatalf("rename without a startup renamer = %v, want ErrStartupSnippetsMissing", err)
 	}
 	contents, err := os.ReadFile(filepath.Join(harness.workspace.Root(), "config"))
 	if err != nil || string(contents) != before {

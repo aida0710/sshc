@@ -24,20 +24,29 @@ func (s *Service) PasswordBinding(alias string) (string, error) {
 // passwordBindingForGraph は、読み終えた設定グラフと metadata から、接続が照合するのと
 // 同じ結び付けの値を返す。
 func (s *Service) passwordBindingForGraph(graph *config.Graph, stored Metadata, alias string) (string, error) {
-	target, err := s.targetForGraph(graph, alias)
+	target, err := s.boundTarget(graph, stored, alias)
 	if err != nil {
 		return "", err
+	}
+	return target.AuthenticationBinding(), nil
+}
+
+// boundTarget は、読み終えた設定グラフと metadata から、接続が結び付けの照合に使うのと同じ Target を組み立てる。
+func (s *Service) boundTarget(graph *config.Graph, stored Metadata, alias string) (sshclient.Target, error) {
+	target, err := s.targetForGraph(graph, alias)
+	if err != nil {
+		return sshclient.Target{}, err
 	}
 	// 接続（internal/app の sshParts.target）と同じく、VPN は行き先の alias にだけ付ける。
 	// ProxyJump のホップは VPN を通らない。片方だけが VPN を含むと、VPN を付けた接続では
 	// 保存済みの値が一度も照合に通らない。
 	attached := attachedVPNProfile(stored, s.connectionIdentity(graph, alias))
 	target.VPN, target.VPNProfileID = attached.Name, attached.ID
-	return target.AuthenticationBinding(), nil
+	return target, nil
 }
 
 // targetForGraph は、読み終えた設定グラフから、接続が使うのと同じ Target を組み立てる。
-// VPN は metadata にあるので入れない。結び付けの値は passwordBindingForGraph で作る。
+// VPN は metadata にあるので入れない。結び付けの値を作るときは boundTarget を使う。
 func (s *Service) targetForGraph(graph *config.Graph, alias string) (sshclient.Target, error) {
 	facts := s.localFacts()
 	resolve := func(candidate string) (effective.Values, error) {

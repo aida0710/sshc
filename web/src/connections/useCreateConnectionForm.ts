@@ -10,6 +10,7 @@ import {
 } from "../api/config";
 import type { Credential } from "../api/credentials";
 import type { PasswordVaultStatus } from "../api/vault";
+import type { VPNProfile } from "../api/vpn";
 import { useTranslate } from "../i18n/context";
 import { selectablePrivateKeys, type KeyItem, type KeysApi } from "../keys/api";
 import { meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
@@ -32,12 +33,15 @@ export type CreateConnectionFormOptions = {
   groups: Overview["groups"];
   // aliases are the connections that exist: the names already taken, and the ones to go through.
   aliases?: readonly string[] | undefined;
+  // vpnProfiles は、新しい接続先を通せるVPNプロファイルである。
+  vpnProfiles?: readonly VPNProfile[] | undefined;
   onCreated: (result: CreateConnectionResponse) => void;
 };
 
 type TouchedField = "alias" | "hostName" | "user" | "port";
 
 const noAliases: readonly string[] = [];
+const noVPNProfiles: readonly VPNProfile[] = [];
 
 function optional(value: string): string | undefined {
   return value === "" ? undefined : value;
@@ -53,6 +57,7 @@ export function useCreateConnectionForm({
   startingGroup = "",
   groups,
   aliases = noAliases,
+  vpnProfiles = noVPNProfiles,
   onCreated,
 }: CreateConnectionFormOptions) {
   const t = useTranslate();
@@ -66,6 +71,7 @@ export function useCreateConnectionForm({
   const [user, setUser] = useState(initialDraft?.user ?? "");
   const [port, setPort] = useState(initialDraft?.port ?? "");
   const [chosenJump, setProxyJump] = useState(initialDraft?.proxyJump ?? "");
+  const [chosenVPN, setVPN] = useState(initialDraft?.vpn ?? "");
   const [authentication, setAuthentication] = useState<CreateConnectionAuthenticationKind>(
     initialDraft?.authentication ?? "dedicated_password",
   );
@@ -134,9 +140,9 @@ export function useCreateConnectionForm({
   const jumpCandidates = [...new Set(aliases)].filter((candidate) => candidate !== newAlias).sort((left, right) => left.localeCompare(right));
   // A choice the selection no longer offers (the connection took that name, the group has no jump to opt out of) is no
   // choice: what is sent is what the selection shows.
-  const proxyJump = chosenJump === noProxyJump
-    ? (defaultJump === "" ? "" : noProxyJump)
-    : (jumpCandidates.includes(chosenJump) ? chosenJump : "");
+  const proxyJump = chosenJump === newAlias || (chosenJump === noProxyJump && defaultJump === "") ? "" : chosenJump;
+  // 選んだあとで消えたプロファイルも同じく、選んでいないものとして扱う。
+  const vpn = vpnProfiles.some((profile) => profile.name === chosenVPN) ? chosenVPN : "";
   const authenticationReady = (() => {
     switch (authentication) {
       case "dedicated_password": return dedicatedPassword !== "";
@@ -185,7 +191,7 @@ export function useCreateConnectionForm({
   }
 
   function safeDraft(): CreateConnectionDraft {
-    return { alias, group, hostName, user, port, proxyJump: chosenJump, authentication, savedCredential, newCredential, keyId };
+    return { alias, group, hostName, user, port, proxyJump: chosenJump, vpn: chosenVPN, authentication, savedCredential, newCredential, keyId };
   }
 
   async function openVault() {
@@ -234,6 +240,7 @@ export function useCreateConnectionForm({
     if (port !== "") request.port = Number(port);
     const selectedJump = optional(proxyJump);
     if (selectedJump !== undefined) request.proxyJump = selectedJump;
+    if (vpn !== "") request.vpn = vpn;
 
     try {
       const result = await config.createConnection(request);
@@ -246,7 +253,7 @@ export function useCreateConnectionForm({
         case "identity_file_invalid": setError(t("conn.createKeyInvalid")); break;
         case "unknown_credential": setError(t("conn.createCredentialMissing")); break;
         case "connection_destination_exists": setError(t("conn.createDestinationExists")); break;
-        case "proxy_jump_invalid": setError(t("conn.createJumpInvalid")); break;
+        case "proxy_jump_invalid": setError(t("conn.basicJumpInvalid")); break;
         default: setError(t("conn.createFailed"));
       }
     } finally {
@@ -255,8 +262,8 @@ export function useCreateConnectionForm({
   }
 
   return {
-    values: { alias, group, hostName, user, port, proxyJump, authentication, dedicatedPassword, savedCredential, newCredential, newSharedPassword, keyId, masterPassword, masterConfirmation },
-    setAlias, setGroup, setHostName, setUser, setPort, setProxyJump,
+    values: { alias, group, hostName, user, port, proxyJump, vpn, authentication, dedicatedPassword, savedCredential, newCredential, newSharedPassword, keyId, masterPassword, masterConfirmation },
+    setAlias, setGroup, setHostName, setUser, setPort, setProxyJump, setVPN,
     setDedicatedPassword, setSavedCredential, setNewCredential, setNewSharedPassword, setKeyId,
     setMasterPassword, setMasterConfirmation,
     privateKeys, credentials, vault,

@@ -577,12 +577,14 @@ func TestChangingAuthenticationDestinationStopsAutomaticPasswordRelease(t *testi
 		t.Fatal(err)
 	}
 
-	_, err = harness.service.UpdateConnection(harness.inventory, UpdateConnectionRequest{
+	request := UpdateConnectionRequest{
 		Identity: HostIdentity{Path: "config", Alias: "edge"}, Base: before,
 		HostName: &ConnectionStringChange{Action: ConnectionChangeSet, Value: "retargeted.example"},
 		Password: UpdateConnectionPassword{Kind: UpdatePasswordUnchanged},
-	})
-	if err != nil {
+	}
+	_, err = harness.service.UpdateConnection(harness.inventory, request)
+	request.AuthenticationRoutes = stopShownRoutes(t, err)
+	if _, err := harness.service.UpdateConnection(harness.inventory, request); err != nil {
 		t.Fatal(err)
 	}
 	retargeted, err := harness.service.PasswordBinding("edge")

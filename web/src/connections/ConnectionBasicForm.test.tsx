@@ -101,6 +101,8 @@ type HarnessOverrides = {
   onPreferredKeyApplied?: () => void;
   savedState?: ConnectionSavedState;
   vpnProfiles?: VPNProfile[];
+  savedAliases?: string[];
+  groupJump?: string;
   onDirtyChange?: (dirty: boolean) => void;
   onDiscardReady?: (discard: (() => void) | null) => void;
   disabled?: boolean;
@@ -136,6 +138,8 @@ function renderForm(overrides: HarnessOverrides = {}) {
       onPreferredKeyApplied={overrides.onPreferredKeyApplied}
       savedState={overrides.savedState}
       vpnProfiles={overrides.vpnProfiles}
+      savedAliases={overrides.savedAliases}
+      groupJump={overrides.groupJump}
       onDirtyChange={overrides.onDirtyChange}
       onDiscardReady={overrides.onDiscardReady}
       disabled={overrides.disabled}
@@ -157,6 +161,65 @@ function renderForm(overrides: HarnessOverrides = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ConnectionBasicForm", () => {
+  describe("the connection it goes through", () => {
+    const savedAliases = ["edge", "bastion", "gateway"];
+    const jump = (value: string): HostDetail["form"]["fields"][number] => ({ keyword: "ProxyJump", values: [value], line: 2, category: "jump", editable: true });
+    const inherited = (value: string) => {
+      const detail = buildDetail();
+      return { ...detail, effective: { ...detail.effective, entries: [{ keyword: "ProxyJump", values: [value], source: { path: "groups.sshc.conf", line: 3 } }] } } as HostDetail;
+    };
+    const saveJump = async (user: ReturnType<typeof userEvent.setup>, choice: string) => {
+      await user.selectOptions(await screen.findByLabelText("Connect through"), choice);
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+    };
+
+    it("is chosen among the other saved connections, beside the destination", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ savedAliases });
+      const field = await screen.findByLabelText("Connect through");
+      expect(within(field).getAllByRole("option").map((option) => option.textContent)).toEqual(["None (connect directly)", "bastion", "gateway", "Other (type it)"]);
+      await saveJump(user, "bastion");
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: { action: "set", value: "bastion" } })));
+    });
+
+    it("goes back to what the group says, naming it", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ savedAliases, detail: buildDetail([jump("bastion")]), groupJump: "gateway" });
+      expect(await screen.findByLabelText("Connect through")).toHaveValue("bastion");
+      await saveJump(user, "Default (gateway)");
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: { action: "inherit" } })));
+    });
+
+    it("connects directly against an inherited jump host only when that is chosen", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ savedAliases, detail: inherited("bastion") });
+      expect(await screen.findByLabelText("Connect through")).toHaveDisplayValue("Default (bastion)");
+      await saveJump(user, "None (connect directly)");
+      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: { action: "set", value: "none" } })));
+    });
+
+    it("notes a jump host that names no saved connection, as a rename or deletion elsewhere can leave it", async () => {
+      renderForm({ savedAliases, detail: buildDetail([jump("retired")]) });
+      expect(await screen.findByLabelText("Connect through (typed)")).toHaveValue("retired");
+      expect(screen.getByText(/retired is not a saved connection/)).toBeVisible();
+    });
+
+    it("keeps several jump hosts as they are written when something else is saved", async () => {
+      const user = userEvent.setup();
+      const { onSave } = renderForm({ savedAliases, detail: buildDetail([jump("bastion,ops@gateway.example:2222")]) });
+      expect(await screen.findByLabelText("Connect through (typed)")).toHaveValue("bastion,ops@gateway.example:2222");
+      await user.type(screen.getByLabelText("User"), "x");
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+      await waitFor(() => expect(onSave).toHaveBeenCalled());
+      expect(vi.mocked(onSave).mock.calls[0]![0]).not.toHaveProperty("proxyJump");
+    });
+
+    it("leaves a jump host written twice to the other settings", async () => {
+      renderForm({ savedAliases, detail: buildDetail([jump("bastion"), { ...jump("gateway"), line: 3, duplicate: true }]) });
+      expect(await screen.findByLabelText("Connect through")).toBeDisabled();
+    });
+  });
+
   describe("the VPN the connection goes through", () => {
     // vpnProfile は、WireGuard のプロファイルである。dns は VPN 内の DNS サーバーである。
     const vpnProfile = (name: string, dns: string[] = []): VPNProfile => ({
@@ -184,21 +247,6 @@ describe("ConnectionBasicForm", () => {
       await user.selectOptions(await screen.findByLabelText("VPN"), "No VPN");
       await user.click(await screen.findByRole("button", { name: "Save" }));
       await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vpn: "" })));
-    });
-
-    it("asks, when it changes, whether the saved password goes on being used, and saves both at once", async () => {
-      const user = userEvent.setup();
-      const { onSave } = renderForm({
-        vpnProfiles,
-        detail: through("tundra"),
-        passwordVault: vi.fn().mockResolvedValue(vaultStatus({ aliases: ["edge"] })),
-        credentials: vi.fn().mockResolvedValue({ credentials: [{ kind: "password", name: "shared", uses: ["edge"] }] }),
-      });
-      expect(await screen.findByLabelText("Password")).toHaveDisplayValue("shared (saved password)");
-      await user.selectOptions(screen.getByLabelText("VPN"), "office");
-      await user.click(await screen.findByRole("button", { name: "Save" }));
-      await user.click(await screen.findByRole("button", { name: "Save and confirm" }));
-      await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ vpn: "office", password: { kind: "confirm_route" } })));
     });
 
     it("is not offered while there is no VPN profile to choose", async () => {
@@ -682,40 +730,17 @@ describe("ConnectionBasicForm", () => {
     });
   });
 
-  it("confirms an assigned password for a destination changed in Basic", async () => {
-    const user = userEvent.setup();
-    const detail = buildDetail();
-    const harness = renderForm({
-      detail,
+  it("does not count a stopped password as an unsaved change, so leaving the connection asks nothing", async () => {
+    const onDirtyChange = vi.fn();
+    renderForm({
+      onDirtyChange,
       passwordVault: vi.fn().mockResolvedValue(vaultStatus({ aliases: ["edge"] })),
-      credentials: vi.fn().mockResolvedValue({
-        credentials: [
-          { kind: "password", name: "office", uses: ["edge"] },
-          { kind: "totp", name: "edge-code", uses: ["edge"] },
-        ],
-      }),
-      passwordEligibility: vi.fn().mockResolvedValue({
-        alias: "edge", storable: true, blockers: [], warnings: [],
-        passwordBinding: "current", totpBinding: "current",
-      }),
+      credentials: vi.fn().mockResolvedValue({ credentials: [{ kind: "password", name: "office", uses: ["edge"] }] }),
+      passwordEligibility: vi.fn().mockResolvedValue({ alias: "edge", storable: true, blockers: [], warnings: [], passwordBinding: "stale" }),
     });
-    expect(await screen.findByLabelText("Password")).toHaveDisplayValue("office (saved password)");
-
-    await user.clear(screen.getByLabelText("Host name or IP address"));
-    await user.type(screen.getByLabelText("Host name or IP address"), "new.example");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("heading", { name: "Use saved credentials with the changed settings?" })).toBeInTheDocument();
-    expect(harness.onSave).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Save and confirm" }));
-
-    expect(harness.onSave).toHaveBeenCalledWith({
-      identity: detail.form.entry.identity,
-      base: detail.file.contents,
-      hostName: { action: "set", value: "new.example" },
-      password: { kind: "confirm_route" },
-      keyPassphrase: { kind: "unchanged" },
-      totp: { kind: "confirm_route" },
-    });
+    expect(await screen.findByText(/The saved password is not used because the destination settings changed/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
   it("shows a stale saved password and lets Save confirm the current route", async () => {

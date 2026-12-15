@@ -8,7 +8,8 @@ import { PasswordInput } from "../ui/PasswordField";
 import { FieldProblems } from "../ui/FieldProblems";
 import { scrollFade, useScrollGoesOn } from "../ui/useScrollGoesOn";
 import { Button, Notice } from "../ui/surface";
-import { authenticationNeedsVault, noProxyJump, type CreateConnectionAuthenticationKind, type CreateConnectionDraft, type CreationPrerequisite } from "./createConnectionDraft";
+import { authenticationNeedsVault, type CreateConnectionAuthenticationKind, type CreateConnectionDraft, type CreationPrerequisite } from "./createConnectionDraft";
+import { ConnectionRouteFields } from "./ConnectionRouteFields";
 import { ConnectionVaultUnlock } from "./ConnectionVaultUnlock";
 import { EditorSection } from "./EditorSection";
 import { groupDefaultValue } from "./groupDefaults";
@@ -188,13 +189,11 @@ export function CreateConnectionPane({
               </Field>
             </div>
             <div className="col-span-full">
-              <Field label={t("advanced.jumpVia")}>
-                <select id="create-connection-jump" value={values.proxyJump} onChange={(event) => form.setProxyJump(event.target.value)} className={control}>
-                  <option value="">{defaultJump === "" ? t("advanced.jumpNone") : t("conn.createJumpGroupDefault", { jump: defaultJump })}</option>
-                  {defaultJump === "" ? null : <option value={noProxyJump}>{t("advanced.jumpNone")}</option>}
-                  {form.jumpCandidates.map((alias) => <option key={alias} value={alias}>{alias}</option>)}
-                </select>
-              </Field>
+              <ConnectionRouteFields
+                hostName={values.hostName === "" ? null : values.hostName}
+                jump={{ value: values.proxyJump, candidates: form.jumpCandidates, defaultJump, onChange: form.setProxyJump }}
+                vpn={{ value: values.vpn, profiles: formOptions.vpnProfiles ?? [], onChange: form.setVPN }}
+              />
             </div>
           </div>
           <FieldProblems

@@ -413,14 +413,14 @@ func relocateKeyPassphrases(t *testing.T, service *secret.Service, home string, 
 		t.Fatal(err)
 	}
 	manager := storage.NewManager(workspace, time.Now, rand.Reader)
-	_, err = service.WithKeyPassphraseRelocation(relocations, func(change *storage.Change) (storage.Result, error) {
+	_, err = service.WithConnectionSecretsTransaction(secret.ConnectionSecretsMutation{KeyRelocations: relocations}, func(change *storage.Change) (storage.Result, error) {
 		if change == nil {
 			t.Fatal("relocating an assigned key passphrase produced no vault change")
 		}
 		return manager.Commit(storage.Request{Operation: "test.key-passphrase-relocate", Changes: []storage.Change{*change}})
 	})
 	if err != nil {
-		t.Fatalf("WithKeyPassphraseRelocation = %v", err)
+		t.Fatalf("WithConnectionSecretsTransaction = %v", err)
 	}
 }
 
@@ -1175,14 +1175,14 @@ func TestKeyPassphraseRelocationOnALockedVaultWritesNothing(t *testing.T) {
 	}
 	service.Lock()
 	committed := false
-	_, err := service.WithKeyPassphraseRelocation(map[string]string{
+	_, err := service.WithConnectionSecretsTransaction(secret.ConnectionSecretsMutation{KeyRelocations: map[string]string{
 		"keys/work/id_work": "keys/client-a/id_work",
-	}, func(*storage.Change) (storage.Result, error) {
+	}}, func(*storage.Change) (storage.Result, error) {
 		committed = true
 		return storage.Result{}, nil
 	})
 	if !errors.Is(err, secret.ErrLocked) {
-		t.Fatalf("WithKeyPassphraseRelocation on a locked vault = %v, want ErrLocked", err)
+		t.Fatalf("WithConnectionSecretsTransaction on a locked vault = %v, want ErrLocked", err)
 	}
 	if committed {
 		t.Error("the key files were allowed to move while the passphrase assignments could not follow")
@@ -1193,9 +1193,9 @@ func TestKeyPassphraseRelocationWithoutAVaultCommitsTheFilesAlone(t *testing.T) 
 	service, _ := newService(t)
 	var received *storage.Change
 	called := false
-	_, err := service.WithKeyPassphraseRelocation(map[string]string{
+	_, err := service.WithConnectionSecretsTransaction(secret.ConnectionSecretsMutation{KeyRelocations: map[string]string{
 		"keys/work/id_work": "keys/client-a/id_work",
-	}, func(change *storage.Change) (storage.Result, error) {
+	}}, func(change *storage.Change) (storage.Result, error) {
 		called, received = true, change
 		return storage.Result{}, nil
 	})

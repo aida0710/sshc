@@ -71,8 +71,11 @@ var (
 //   - ターミナル: wordSeparators、scrollSensitivity、scrollOnInput、macOptionIsMeta、altClickMovesCursor、scrollbar、
 //     smoothScroll、inactivePaneOpacity
 //
-// 14 は、接続先の基本設定の保存（PATCH）の要求に、VPN プロファイルの名前（vpn）を足した番号である。13 までの相手は、
-// この項目のある要求を断る。
+// 14 は、接続先と設定の保存に次の項目を足した番号である。13 までの相手は、これらの項目のある要求を断る。
+//   - 接続先の基本設定の保存（PATCH）: VPN プロファイルの名前（vpn）、経由する接続先（proxyJump）
+//   - 接続先の作成: VPN プロファイルの名前（vpn）
+//   - 設定・グループの名前の変更と削除・基本設定の保存: 行き先が変わる割り当ての確認への答え（authenticationRoutes）。
+//     答えが無ければ、authentication_routes_changed と行き先の一覧で断る
 //
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。

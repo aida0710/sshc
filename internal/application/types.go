@@ -52,6 +52,8 @@ type EditRequest struct {
 	// DestinationPath と DestinationBase は、move の 2 番目のファイルを記述する。
 	DestinationPath string `json:"destinationPath,omitempty"`
 	DestinationBase string `json:"destinationBase,omitempty"`
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
 }
 
 // FileBase は、一括操作で書き換えるファイルと、画面が読み込んだときのその中身である。

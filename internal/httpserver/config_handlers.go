@@ -120,7 +120,13 @@ func (h ConfigHandlers) RenameGroup(c *echo.Context) error {
 	if err != nil {
 		return unexpectedProblem(c, "inventory_failed", err)
 	}
-	result, err := h.Service.RenameGroup(inventory, request.From, request.To)
+	routes, err := routeConfirmationFromAPI(request.AuthenticationRoutes)
+	if err != nil {
+		return serviceProblem(c, err)
+	}
+	result, err := h.Service.RenameGroup(inventory, application.GroupRenameRequest{
+		From: request.From, To: request.To, AuthenticationRoutes: routes,
+	})
 	if err != nil {
 		return serviceProblem(c, err)
 	}
@@ -144,7 +150,13 @@ func (h ConfigHandlers) DeleteGroup(c *echo.Context) error {
 	if request.Destination != nil {
 		destination = *request.Destination
 	}
-	result, err := h.Service.DeleteGroup(inventory, request.Name, destination)
+	routes, err := routeConfirmationFromAPI(request.AuthenticationRoutes)
+	if err != nil {
+		return serviceProblem(c, err)
+	}
+	result, err := h.Service.DeleteGroup(inventory, application.GroupDeleteRequest{
+		Name: request.Name, Destination: destination, AuthenticationRoutes: routes,
+	})
 	if err != nil {
 		return serviceProblem(c, err)
 	}

@@ -135,10 +135,11 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	// プロセス内 SSH クライアントの依存関係をここで一度だけ組み立てる。
 	inProcessSSH := newSSHParts(sshDependencies{
 		config: configService, knownHosts: knownHostsService, home: workspace.Home(),
-		passphrase:  storedPassphrase(vault, workspace.Root()),
-		password:    storedPassword(vault),
-		oneTimeCode: storedTOTP(vault),
-		vpnRoute:    vpnRoute(vpnProfiles, vpnRoutes),
+		passphrase:      storedPassphrase(vault, workspace.Root()),
+		password:        storedPassword(vault),
+		passwordStopped: storedPasswordStopped(vault),
+		oneTimeCode:     storedTOTP(vault),
+		vpnRoute:        vpnRoute(vpnProfiles, vpnRoutes),
 	})
 	inProcessSSH.dialer.ProxyEnvironment = loginShellEnvironment
 	recentService := recent.NewService(recentStore, func(alias string) (recent.Target, error) {
@@ -178,8 +179,7 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	}); err != nil {
 		return nil, err
 	}
-	configService.SetStartupRenamer(snippetStore)
-	configService.SetStartupRemover(snippetStore)
+	configService.SetStartupSnippets(snippetStore)
 	snippetService := snippets.NewService(snippets.Options{
 		Repository: snippetStore,
 		Resolve: func(alias string) (snippets.Resolution, error) {

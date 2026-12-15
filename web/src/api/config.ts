@@ -33,6 +33,10 @@ export type CreateConnectionRequest = components["schemas"]["CreateConnectionReq
 export type CreateConnectionAuthentication = components["schemas"]["CreateConnectionAuthentication"];
 export type CreateConnectionResponse = components["schemas"]["CreateConnectionResponse"];
 export type UpdateConnectionRequest = components["schemas"]["UpdateConnectionRequest"];
+// AuthenticationRouteChanges は、保存すると行き先が変わる接続先と、その行き先に結び付けてある割り当ての一覧である。
+export type AuthenticationRouteChanges = components["schemas"]["AuthenticationRouteChanges"];
+export type AuthenticationRouteChange = components["schemas"]["AuthenticationRouteChange"];
+export type AuthenticationRouteConfirmation = components["schemas"]["AuthenticationRouteConfirmation"];
 export type UpdateConnectionPassword = components["schemas"]["UpdateConnectionPassword"];
 export type UpdateConnectionKeyPassphrase = components["schemas"]["UpdateConnectionKeyPassphrase"];
 export type UpdateConnectionTOTP = components["schemas"]["UpdateConnectionTOTP"];
@@ -113,11 +117,13 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     async updateConnection(request: UpdateConnectionRequest): Promise<SaveResult> {
       return validateSaveResult(await patchJSON<unknown>(`${base}/connections`, request));
     },
-    async renameGroup(from: string, to: string): Promise<SaveResult> {
-      return validateSaveResult(await postJSON<unknown>(`${base}/config/groups/rename`, { from, to }));
+    async renameGroup(from: string, to: string, authenticationRoutes?: AuthenticationRouteConfirmation): Promise<SaveResult> {
+      return validateSaveResult(await postJSON<unknown>(`${base}/config/groups/rename`,
+        { from, to, ...(authenticationRoutes === undefined ? {} : { authenticationRoutes }) }));
     },
-    async deleteGroup(name: string, destination: string): Promise<SaveResult> {
-      return validateSaveResult(await postJSON<unknown>(`${base}/config/groups/delete`, { name, destination }));
+    async deleteGroup(name: string, destination: string, authenticationRoutes?: AuthenticationRouteConfirmation): Promise<SaveResult> {
+      return validateSaveResult(await postJSON<unknown>(`${base}/config/groups/delete`,
+        { name, destination, ...(authenticationRoutes === undefined ? {} : { authenticationRoutes }) }));
     },
     async history(): Promise<HistoryEntry[]> {
       return validateHistory(await apiClient.read(`${base}/history`));

@@ -72,7 +72,7 @@ A move or delete of several connections is saved as one change. If any of the af
 
 ## Create, duplicate, and rename
 
-Leave **Connection name** empty on a new connection to take it from the host name (`10.0.0.5` becomes `10-0-0-5`, `web.example.com` becomes `web`), with a number added if that name is taken. **Connect through** chooses the jump host. A group whose defaults name one passes it on by default; **None (connect directly)** opts out.
+Leave **Connection name** empty on a new connection to take it from the host name (`10.0.0.5` becomes `10-0-0-5`, `web.example.com` becomes `web`), with a number added if that name is taken. **Connect through** chooses the jump host and **VPN** the VPN profile. A group whose defaults name one passes it on by default; **None (connect directly)** opts out.
 
 Aliases are unique. Create, duplicate, and rename operations are rejected before writing if the target alias already exists.
 
@@ -82,7 +82,7 @@ When other connections go through a connection with `ProxyJump`, renaming and de
 
 - Rename: the same save rewrites the name in every `ProxyJump` of the configuration files. The preview before saving lists those files too.
 - Delete: the confirmation lists the connections that go through it. Once it is deleted, they cannot connect through it.
-- **Connect through** under **Advanced** lists the saved connections. To go through several jump hosts, or a host that is not saved, choose **Other (type it)** and write it. A name that is not a saved connection gets the note "〈name〉 is not a saved connection. ssh connects to it as a host name." Names with a dot (DNS names and IP addresses) do not.
+- **Connect through**, under **Basic** and on a new connection, lists the saved connections. To go through several jump hosts, or a host that is not saved, choose **Other (type it)** and write it. A name that is not a saved connection gets the note "〈name〉 is not a saved connection. ssh connects to it as a host name." Names with a dot (DNS names and IP addresses) do not.
 
 ## Settings without a connection
 

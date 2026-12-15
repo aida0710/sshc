@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { HostDetail } from "../api/config";
@@ -41,30 +41,12 @@ function renderAdvanced(area: "Settings" | "Raw" = "Raw", selected = detail) {
     onBlockRaw: vi.fn(),
     disabled: false,
     onDirtyChange: vi.fn(),
-    savedAliases: ["bastion", "edge", "gateway"],
   };
   const rendered = render(<AdvancedSettings {...props} />);
   return { props, ...rendered };
 }
 
 describe("AdvancedSettings", () => {
-  it("notes a jump host that names no saved connection, as a rename or deletion elsewhere can leave it", async () => {
-    const user = userEvent.setup();
-    renderAdvanced("Settings");
-    const jump = screen.getByLabelText("ProxyJump");
-    expect(screen.queryByText(/is not a saved connection/)).not.toBeInTheDocument();
-    // 一覧には、保存した接続先のうち、編集している接続先のほかが並ぶ。
-    expect(within(jump).getAllByRole("option").map((option) => option.textContent)).toEqual(["edge", "gateway", "Other (type it)"]);
-    await user.selectOptions(jump, "Other (type it)");
-    const typed = screen.getByLabelText("Connect through (typed)");
-    await user.clear(typed);
-    await user.type(typed, "jump");
-    expect(screen.getByText("jump is not a saved connection. ssh connects to it as a host name.")).toBeVisible();
-    await user.selectOptions(jump, "gateway");
-    expect(screen.queryByText(/is not a saved connection/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Connect through (typed)")).not.toBeInTheDocument();
-  });
-
   it("keeps a Raw draft across internal views and blocks another editor until discard", async () => {
     const user = userEvent.setup();
     const harness = renderAdvanced();
@@ -74,7 +56,7 @@ describe("AdvancedSettings", () => {
     expect(harness.props.onDirtyChange).toHaveBeenCalledWith(true);
 
     harness.rerender(<AdvancedSettings {...harness.props} area="Settings" />);
-    expect(screen.getByLabelText("ProxyJump")).toBeDisabled();
+    expect(screen.getByLabelText("Compression")).toBeDisabled();
     expect(screen.getByText(/Raw has unsaved changes/)).toBeInTheDocument();
 
     harness.rerender(<AdvancedSettings {...harness.props} area="Raw" />);
@@ -86,7 +68,8 @@ describe("AdvancedSettings", () => {
   it("keeps Raw read-only while a directive draft owns the editor", async () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
-    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.clear(screen.getByLabelText("Compression"));
+    await user.type(screen.getByLabelText("Compression"), "no");
 
     harness.rerender(<AdvancedSettings {...harness.props} area="Raw" />);
     expect(screen.getByLabelText(/Block text/)).toBeDisabled();
@@ -96,11 +79,12 @@ describe("AdvancedSettings", () => {
   it("sends semantic field edits only from the active directive draft", async () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
-    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.clear(screen.getByLabelText("Compression"));
+    await user.type(screen.getByLabelText("Compression"), "no");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(harness.props.onFieldEdits).toHaveBeenCalledWith([
-      { action: "set", line: 2, values: ["gateway"] },
+      { action: "set", line: 3, values: ["no"] },
     ]);
     expect(harness.props.onBlockRaw).not.toHaveBeenCalled();
   });
@@ -122,10 +106,11 @@ describe("AdvancedSettings", () => {
     const user = userEvent.setup();
     const harness = renderAdvanced("Settings");
     harness.props.onFieldEdits.mockRejectedValue(new Error("stale_base"));
-    await user.selectOptions(screen.getByLabelText("ProxyJump"), "gateway");
+    await user.clear(screen.getByLabelText("Compression"));
+    await user.type(screen.getByLabelText("Compression"), "no");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByLabelText("ProxyJump")).toHaveValue("gateway");
+    expect(screen.getByLabelText("Compression")).toHaveValue("no");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     expect(harness.props.onDirtyChange).toHaveBeenLastCalledWith(true);
   });
@@ -150,7 +135,6 @@ describe("AdvancedSettings", () => {
         onBlockRaw={vi.fn()}
         disabled={false}
         onDirtyChange={vi.fn()}
-        savedAliases={[]}
       />,
     );
 
@@ -250,7 +234,7 @@ describe("AdvancedSettings", () => {
     expect(screen.getByText(/The application using this SOCKS proxy chooses the destination for each connection\./)).toBeVisible();
   });
 
-  it("puts the jump host, forwarding and the other directives in their own parts, and leaves the 基本 fields out", () => {
+  it("puts forwarding and the other directives in their own parts, and leaves the 基本 fields out", () => {
     const mixed: HostDetail = { ...detail, form: { ...detail.form, fields: [
       { line: 2, keyword: "HostName", values: ["203.0.113.10"], category: "basic", editable: true },
       { line: 3, keyword: "ProxyJump", values: ["edge"], category: "jump", editable: true },
@@ -259,23 +243,10 @@ describe("AdvancedSettings", () => {
     ] } };
     renderAdvanced("Settings", mixed);
 
-    expect(screen.getByRole("region", { name: "Jump host" })).toContainElement(screen.getByLabelText("ProxyJump"));
     expect(screen.getByRole("region", { name: "Port forwarding" })).toHaveTextContent("127.0.0.1:8888");
     expect(screen.getByRole("region", { name: "Other settings" })).toContainElement(screen.getByLabelText("Compression"));
     expect(screen.queryByLabelText("HostName")).not.toBeInTheDocument();
-  });
-
-  it("adds a jump host when the block has none", async () => {
-    const user = userEvent.setup();
-    const direct: HostDetail = { ...detail, form: { ...detail.form, fields: detail.form.fields.filter((field) => field.keyword !== "ProxyJump") } };
-    const harness = renderAdvanced("Settings", direct);
-    const jump = screen.getByLabelText("Connect through");
-    expect(jump).toHaveValue("");
-    expect(within(jump).getByRole("option", { name: "None (connect directly)" })).toBeInTheDocument();
-    await user.selectOptions(jump, "edge");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(harness.props.onFieldEdits).toHaveBeenCalledWith([{ action: "add", keyword: "ProxyJump", values: ["edge"] }]);
+    expect(screen.queryByLabelText("ProxyJump")).not.toBeInTheDocument();
   });
 
   it("goes back from the block's text to the settings", async () => {

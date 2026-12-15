@@ -5290,6 +5290,8 @@ components:
         # remote_engine_incompatible のときの、このマシンと接続先のリモートセッションの互換の番号。画面は、
         # 古いほうを更新するよう案内する。
         runTargetCompatibility: { $ref: "#/components/schemas/RunTargetCompatibilityPair" }
+        # authentication_routes_changed のときの、行き先が変わる接続先の一覧。
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteChanges" }
     RunTargetCompatibilityPair:
       type: object
       additionalProperties: false
@@ -7186,6 +7188,7 @@ components:
       properties:
         from: { type: string, minLength: 1, maxLength: 400 }
         to: { type: string, minLength: 1, maxLength: 400 }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
     GroupDeleteRequest:
       type: object
       additionalProperties: false
@@ -7193,6 +7196,43 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 400 }
         destination: { type: string, maxLength: 400 }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
+    # 設定の保存で行き先が変わる接続先と、その行き先に結び付けてある割り当て（パスワード、TOTP、起動スニペット）。
+    # 一覧への答えの無い保存は、409 authentication_routes_changed とこの一覧で断り、何も書かない。
+    AuthenticationRouteChanges:
+      type: object
+      additionalProperties: false
+      required: [digest, connections]
+      properties:
+        digest: { type: string, minLength: 64, maxLength: 64 }
+        connections: { type: array, items: { $ref: "#/components/schemas/AuthenticationRouteChange" } }
+    AuthenticationRouteChange:
+      type: object
+      additionalProperties: false
+      required: [alias, uses, before, after]
+      properties:
+        alias: { type: string }
+        uses:
+          type: array
+          items:
+            type: string
+            enum: [password, totp, startup_snippet]
+            x-enum-varnames: [AuthenticationRouteUsePassword, AuthenticationRouteUseTotp, AuthenticationRouteUseStartupSnippet]
+        # before と after は、保存の前と後の、行き先までに通る順の並び（VPN、踏み台、行き先）。認証の方式だけが
+        # 変わるときは同じになる。
+        before: { type: array, items: { type: string } }
+        after: { type: array, items: { type: string } }
+    # 見せた一覧（digest）への答え。keep は新しい行き先でも使い続け、stop は使わずに保存する。
+    AuthenticationRouteConfirmation:
+      type: object
+      additionalProperties: false
+      required: [answer, digest]
+      properties:
+        answer:
+          type: string
+          enum: [keep, stop]
+          x-enum-varnames: [AuthenticationRouteAnswerKeep, AuthenticationRouteAnswerStop]
+        digest: { type: string, minLength: 64, maxLength: 64 }
     CreateConnectionRequest:
       type: object
       additionalProperties: false
@@ -7203,8 +7243,10 @@ components:
         hostName: { type: string, minLength: 1, maxLength: 255 }
         user: { type: string, maxLength: 255 }
         port: { type: integer, minimum: 1, maximum: 65535 }
-        # 経由する接続先の接続名か none（グループの既定の踏み台を受け継がない）。省略すると行を書かない。
-        proxyJump: { type: string, minLength: 1, maxLength: 64 }
+        # 経由する接続先（ProxyJump の値）か none（グループの既定の踏み台を受け継がない）。省略すると行を書かない。
+        proxyJump: { type: string, minLength: 1, maxLength: 255 }
+        # この接続を通す VPN プロファイルの名前。省略すると VPN を使わない。
+        vpn: { type: string, minLength: 1, maxLength: 64 }
         authentication: { $ref: "#/components/schemas/CreateConnectionAuthentication" }
     CreateConnectionAuthentication:
       # TypeScript keeps the discriminated union below. Go receives the raw
@@ -7281,11 +7323,14 @@ components:
         user: { $ref: "#/components/schemas/ConnectionStringChange" }
         port: { $ref: "#/components/schemas/ConnectionPortChange" }
         identityFile: { $ref: "#/components/schemas/ConnectionIdentityFileChange" }
+        # proxyJump は、経由する接続先（ProxyJump の値）か none。inherit は行を消し、グループなどの既定に従う。
+        proxyJump: { $ref: "#/components/schemas/ConnectionStringChange" }
         # vpn は、この接続を通す VPN プロファイルの名前。空なら VPN を使わず、無ければ変えない。
         vpn: { type: string, maxLength: 64 }
         password: { $ref: "#/components/schemas/UpdateConnectionPassword" }
         keyPassphrase: { $ref: "#/components/schemas/UpdateConnectionKeyPassphrase" }
         totp: { $ref: "#/components/schemas/UpdateConnectionTOTP" }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
     ConnectionStringChange:
       x-go-type: json.RawMessage
       oneOf:
@@ -8647,6 +8692,7 @@ components:
         destinationGroup: { type: string, maxLength: 400 }
         destinationPath: { type: string }
         destinationBase: { type: string }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
     DiffLine:
       type: object
       additionalProperties: false

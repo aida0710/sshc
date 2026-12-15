@@ -26,6 +26,7 @@ import type { CreateConnectionDraft, CreationPrerequisite } from "./createConnec
 import { NoticeList } from "./NoticeList";
 import { configurationNoticesOf } from "./noticeKinds";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
+import { groupDefaultValue } from "./groupDefaults";
 import { OrphanPanel } from "./OrphanPanel";
 import { useTranslate } from "../i18n/context";
 import type { InspectorContent } from "../ui/Inspector";
@@ -592,6 +593,7 @@ export function ConnectionsPage({
           <CreateConnectionPane
             groups={overview.groups}
             aliases={savedAliases}
+            vpnProfiles={overview.metadata.vpnProfiles ?? []}
             initialDraft={creationDraft ?? undefined}
             startingGroup={creationGroup}
             onOpenPrerequisite={leaveForCreationPrerequisite}
@@ -686,6 +688,7 @@ export function ConnectionsPage({
               savedRevision={savedRevision}
               vpnProfiles={overview.metadata.vpnProfiles ?? []}
               savedAliases={savedAliases}
+              groupJump={groupDefaultValue(overview.groups, detail.form.entry.group ?? "", "ProxyJump")}
               disabled={refreshState !== "idle"}
             />
           </>

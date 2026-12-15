@@ -11,6 +11,7 @@ const refusalKeys: Record<string, MessageKey> = {
   destination_exists: "refusal.destination_exists",
   region_damaged: "refusal.region_damaged",
   metadata_changed: "refusal.metadata_changed",
+  authentication_routes_changed: "refusal.authentication_routes_changed",
 };
 
 // saveProblemMessage は、設定の保存が断られた理由をユーザー向けの文にする。

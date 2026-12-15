@@ -58,7 +58,10 @@ func TestUpdateConnectionでVPNを変えると同じ保存でパスワードも�
 func TestUpdateConnectionでVPNだけを外せる(t *testing.T) {
 	harness := edgeThroughLab(t)
 
-	if _, err := harness.service.UpdateConnection(harness.inventory, updateEdge("", UpdatePasswordUnchanged)); err != nil {
+	request := updateEdge("", UpdatePasswordUnchanged)
+	_, err := harness.service.UpdateConnection(harness.inventory, request)
+	request.AuthenticationRoutes = stopShownRoutes(t, err)
+	if _, err := harness.service.UpdateConnection(harness.inventory, request); err != nil {
 		t.Fatal(err)
 	}
 
@@ -81,5 +84,41 @@ func TestUpdateConnectionは無いVPNプロファイルと変わらない指定�
 	}
 	if got := vpnOf(t, harness.service, "edge"); got != "lab" {
 		t.Errorf("VPN after the refusals = %q, want lab", got)
+	}
+}
+
+func TestCreateConnectionでVPNを選ぶと一緒に保存したパスワードが最初から使える(t *testing.T) {
+	harness := edgeThroughLab(t)
+
+	created, err := harness.service.CreateConnection(harness.inventory, CreateConnectionRequest{
+		Alias: "mirage", HostName: "10.9.9.2", VPN: "office",
+		Authentication: CreateAuthentication{Kind: CreateAuthenticationDedicatedPassword, Password: "mirage-password"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := vpnOf(t, harness.service, created.Identity.Alias); got != "office" {
+		t.Errorf("VPN = %q, want office", got)
+	}
+	binding := passwordBindingOf(t, harness.service, "mirage")
+	if got := harness.secrets.BoundFor(secret.KindPassword, "mirage", binding); got != "mirage-password" {
+		t.Errorf("the password of the new connection = %q, want it released through office", got)
+	}
+}
+
+func TestCreateConnectionは無いVPNプロファイルを断って何も作らない(t *testing.T) {
+	harness := edgeThroughLab(t)
+
+	_, err := harness.service.CreateConnection(harness.inventory, CreateConnectionRequest{
+		Alias: "mirage", HostName: "10.9.9.2", VPN: "absent",
+		Authentication: CreateAuthentication{Kind: CreateAuthenticationAskOnConnect},
+	})
+
+	if !errors.Is(err, ErrUnknownVPNProfile) {
+		t.Errorf("an unknown profile = %v, want ErrUnknownVPNProfile", err)
+	}
+	if got := readFile(t, harness.workspace, "config"); got != edgeConfig {
+		t.Errorf("the refused creation wrote %q", got)
 	}
 }

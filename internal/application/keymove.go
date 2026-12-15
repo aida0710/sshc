@@ -92,7 +92,7 @@ type keyRelocation struct {
 // 鍵に割り当てたパスフレーズも、同じトランザクションで新しいパスへ移す。
 func (s *Service) RelocateKey(inventory *keys.Inventory, request KeyRelocateRequest) (KeyRelocateResult, error) {
 	var result KeyRelocateResult
-	_, committed, err := s.commitRelocatingKeyPassphrases(func() (planned, error) {
+	_, committed, err := s.commitRelocatingKeyPassphrases(nil, func() (planned, error) {
 		prepared, planResult, err := s.planKeyRelocation(inventory, request)
 		result = planResult
 		return prepared, err

@@ -75,7 +75,7 @@ var keyPathChanges = []struct {
 	{
 		name: "group rename",
 		change: func(t *testing.T, fixture keyRelocationFixture) error {
-			_, err := fixture.service.RenameGroup(keyInventory(t, fixture.workspace), "work", "client-a")
+			_, err := fixture.service.RenameGroup(keyInventory(t, fixture.workspace), GroupRenameRequest{From: "work", To: "client-a"})
 			return err
 		},
 		moved: "keys/client-a/id_work",
@@ -83,7 +83,7 @@ var keyPathChanges = []struct {
 	{
 		name: "group delete",
 		change: func(t *testing.T, fixture keyRelocationFixture) error {
-			_, err := fixture.service.DeleteGroup(keyInventory(t, fixture.workspace), "work", "")
+			_, err := fixture.service.DeleteGroup(keyInventory(t, fixture.workspace), GroupDeleteRequest{Name: "work", Destination: ""})
 			return err
 		},
 		moved: "keys/id_work",
@@ -153,7 +153,7 @@ func TestChangingAKeyPathOnALockedVaultIsRefusedBeforeAnythingMoves(t *testing.T
 	fixture := newKeyRelocationFixture(t)
 	fixture.secrets.Lock()
 
-	_, err := fixture.service.RenameGroup(keyInventory(t, fixture.workspace), "work", "client-a")
+	_, err := fixture.service.RenameGroup(keyInventory(t, fixture.workspace), GroupRenameRequest{From: "work", To: "client-a"})
 	if !errors.Is(err, secret.ErrLocked) {
 		t.Fatalf("RenameGroup on a locked vault = %v, want ErrLocked", err)
 	}

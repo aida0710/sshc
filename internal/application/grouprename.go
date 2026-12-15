@@ -24,28 +24,45 @@ var (
 // NoticeGroupDirectoryLeftover は、名前変更後に削除できなかったディレクトリを報告する。
 const NoticeGroupDirectoryLeftover = "group_directory_leftover"
 
+// GroupRenameRequest は、グループの名前を From から To へ変える要求である。
+type GroupRenameRequest struct {
+	From string
+	To   string
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。
+	AuthenticationRoutes *AuthenticationRouteConfirmation
+}
+
+// GroupDeleteRequest は、グループ Name を消し、中の接続を Destination へ移す要求である。Destination が空なら
+// connections フォルダの直下へ移す。
+type GroupDeleteRequest struct {
+	Name        string
+	Destination string
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。
+	AuthenticationRoutes *AuthenticationRouteConfirmation
+}
+
 // RenameGroup は、グループのディレクトリと、それを指すすべてのものを改名する。
 // グループの鍵に割り当てたパスフレーズも、同じトランザクションで新しいパスへ移す。
-func (s *Service) RenameGroup(inventory *keys.Inventory, from, to string) (SaveResult, error) {
-	return s.commitGroupPlan(func(graph *config.Graph) (planned, error) {
-		return s.planGroupRename(graph, inventory, from, to)
+func (s *Service) RenameGroup(inventory *keys.Inventory, request GroupRenameRequest) (SaveResult, error) {
+	return s.commitGroupPlan(request.AuthenticationRoutes, func(graph *config.Graph) (planned, error) {
+		return s.planGroupRename(graph, inventory, request.From, request.To)
 	})
 }
 
-// DeleteGroup は、グループを消し、その接続と鍵を destination へ移す。
+// DeleteGroup は、グループを消し、その接続と鍵を Destination へ移す。
 // 鍵に割り当てたパスフレーズも、同じトランザクションで移す。
-func (s *Service) DeleteGroup(inventory *keys.Inventory, name, destination string) (SaveResult, error) {
-	return s.commitGroupPlan(func(graph *config.Graph) (planned, error) {
-		return s.planGroupDelete(graph, inventory, name, destination)
+func (s *Service) DeleteGroup(inventory *keys.Inventory, request GroupDeleteRequest) (SaveResult, error) {
+	return s.commitGroupPlan(request.AuthenticationRoutes, func(graph *config.Graph) (planned, error) {
+		return s.planGroupDelete(graph, inventory, request.Name, request.Destination)
 	})
 }
 
 // commitGroupPlan は、1 つのグループプランを保存と同じコミットの処理に通す。
-func (s *Service) commitGroupPlan(plan func(*config.Graph) (planned, error)) (SaveResult, error) {
+func (s *Service) commitGroupPlan(answer *AuthenticationRouteConfirmation, plan func(*config.Graph) (planned, error)) (SaveResult, error) {
 	if err := s.metadata.EnsureDirectory(); err != nil {
 		return SaveResult{}, err
 	}
-	prepared, result, err := s.commitRelocatingKeyPassphrases(func() (planned, error) {
+	prepared, result, err := s.commitRelocatingKeyPassphrases(answer, func() (planned, error) {
 		graph, err := s.resolve()
 		if err != nil {
 			return planned{}, err

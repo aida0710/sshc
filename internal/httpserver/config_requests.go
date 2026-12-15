@@ -68,6 +68,8 @@ type problemPayload struct {
 	// Directive は、設定ファイル（OpenVPN の .ovpn）の中で断った指示の名前である。行番号は
 	// Line に入る。どちらも Go が決めた語と数だけで、設定ファイルの中身は載せない。
 	Directive string `json:"directive,omitempty"`
+	// AuthenticationRoutes は、保存すると行き先が変わる接続先の一覧である。
+	AuthenticationRoutes *application.AuthenticationRouteChanges `json:"authenticationRoutes,omitempty"`
 	// RunTargetCompatibility は、remote_engine_incompatible のときの、このマシンと接続先の互換の番号である。
 	RunTargetCompatibility *api.RunTargetCompatibilityPair `json:"runTargetCompatibility,omitempty"`
 }
@@ -149,6 +151,9 @@ func validateIdentifier(value string) error {
 // validateEditRequest は、リクエストがアプリケーション層に届く前に
 // kind ごとの要件を強制する。
 func validateEditRequest(request application.EditRequest) error {
+	if err := validateRouteConfirmation(request.AuthenticationRoutes); err != nil {
+		return err
+	}
 	if len(request.Raw) > maxRawLength || len(request.Base) > maxRawLength ||
 		len(request.DestinationBase) > maxRawLength || len(request.Comment) > maxCommentLength {
 		return errInvalidEdit
@@ -313,7 +318,13 @@ func serviceProblem(c *echo.Context, err error) error {
 	var conflictError *application.ConflictError
 	var groupBlocked *application.GroupBlockedError
 	var groupFileCollision *application.GroupFileCollisionError
+	var routesChanged *application.AuthenticationRoutesChangedError
 	switch {
+	case errors.As(err, &routesChanged):
+		// 何も書き込まれていない。画面は一覧を見せ、答えを付けて同じ要求を送り直す。
+		return problemWith(c, http.StatusConflict, problemPayload{
+			Code: "authentication_routes_changed", AuthenticationRoutes: &routesChanged.Changes,
+		})
 	case errors.As(err, &groupFileCollision):
 		// 何も書き込まれていない。どのファイルが重なったかを返さないと、ユーザーは直す場所が分からない。
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "group_file_exists", Detail: groupFileCollision.Path})

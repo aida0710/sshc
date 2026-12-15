@@ -1,45 +1,6 @@
 package application
 
-import (
-	"sshc/internal/config"
-	"sshc/internal/secret"
-	"sshc/internal/storage"
-)
-
-// StartupRemover prepares, under the vault's stable generation, the encrypted
-// change that drops the startup snippet assignments of removed aliases. The
-// callback commits it together with the SSH configuration.
-type StartupRemover interface {
-	WithStartupRemoval(aliases []string, commit func(*storage.Change) (storage.Result, error)) (storage.Result, error)
-}
-
-func (s *Service) SetStartupRemover(remover StartupRemover) {
-	s.startupRemover = remover
-}
-
-// saveAliasRemoval keeps a deleted host's startup snippet from reaching a host
-// created later under the same alias, which never opted in (design.md: startup
-// snippets are an opt-in per alias). The Connections screen deletes a host with
-// a file_raw save, so the removal is read from the edit itself.
-func (s *Service) saveAliasRemoval(vault *secret.Service, request EditRequest) (SaveResult, error) {
-	removed, err := aliasesRemovedBy(request)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	if len(removed) == 0 || s.startupRemover == nil {
-		return s.Save(request)
-	}
-	var saved SaveResult
-	err = vault.WithStableSnapshot(func() error {
-		_, err := s.startupRemover.WithStartupRemoval(removed, func(startupChange *storage.Change) (storage.Result, error) {
-			updated, committed, err := s.commitWithSealedChanges(request, []*storage.Change{startupChange})
-			saved = updated
-			return committed, err
-		})
-		return err
-	})
-	return saved, err
-}
+import "sshc/internal/config"
 
 // aliasesRemovedBy returns the concrete aliases whose Host declaration a
 // file_raw, block_raw or delete_hosts save removes from the edited file. An
