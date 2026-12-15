@@ -96,3 +96,31 @@ func TestAnUnreadablePresetFromAnotherMachineIsDroppedWhenRead(t *testing.T) {
 		t.Fatalf("presets = %+v, want the standard preset reset and the phone preset kept", decoded.Presets)
 	}
 }
+
+func TestAnInterfaceFontIsStoredInThePresetAndReadBack(t *testing.T) {
+	service, _ := newTerminalService(t)
+
+	if err := editStandardPreset(t, service, func(preset *SettingsPreset) {
+		preset.Appearance = &AppearanceSettings{Font: "noto-sans-jp"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if appearance := service.EffectiveSettings().Preset.Appearance; appearance == nil || appearance.Font != "noto-sans-jp" {
+		t.Fatalf("appearance = %+v, want noto-sans-jp", appearance)
+	}
+}
+
+func TestAnInterfaceFontThatIsNotANameIsRefused(t *testing.T) {
+	for _, font := range []string{"Noto Sans JP", `x"; }`, "../fonts", "a-name-that-is-longer-than-any-font-has"} {
+		service, _ := newTerminalService(t)
+
+		err := editStandardPreset(t, service, func(preset *SettingsPreset) {
+			preset.Appearance = &AppearanceSettings{Font: font}
+		})
+
+		if !errors.Is(err, ErrMetadataAppearance) {
+			t.Fatalf("font %q: err = %v, want ErrMetadataAppearance", font, err)
+		}
+	}
+}
