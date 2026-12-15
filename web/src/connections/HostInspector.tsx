@@ -19,7 +19,7 @@ import { useReportDirty } from "./useReportDirty";
 import { AppearancePicker } from "../terminal/AppearancePicker";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { chooseAppearance } from "../terminal/appearance";
-import { fonts } from "../ui/monospaceFonts";
+import { useConnectionFontChoices } from "./useConnectionFontChoices";
 import { operatingSystems, OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { customPaletteList, paletteChoices } from "../terminal/customPalettes";
 import { ColorSourceChoice } from "../settings/ColorSourceChoice";
@@ -47,6 +47,7 @@ export function HostInspector({
   const customPalettes = customPaletteList.useList().presets;
   const saved = detail.metadata;
   const [draft, setDraft] = useState<HostMetadata>(saved);
+  const fontChoices = useConnectionFontChoices(draft.appearance?.font ?? "");
   // tagsText は、タグの入力欄の文字列である。入力途中のカンマや空白を消さないよう、
   // 下書きのタグとは別に持つ。
   const [tagsText, setTagsText] = useState(() => formatTags(saved.tags));
@@ -150,7 +151,7 @@ export function HostInspector({
           <FieldRow density="editor" label={t("connection.fontLabel")}>
             <AppearancePicker
               label={t("connection.fontLabel")}
-              choices={fonts}
+              choices={fontChoices}
               value={draft.appearance?.font ?? ""}
               onChange={(chosen) => setDraft(chooseAppearance(draft, { font: chosen }))}
               unchosen={t("terminal.fontFollowsOverall")}

@@ -90,10 +90,14 @@ describe("等幅の字体", () => {
     expect(rest).toEqual(["var(--app-font-family)"]);
   });
 
-  it("treats a name it does not know as no choice at all", () => {
+  it("同梱していないフォントの名前は、ダウンロードしたフォントとして先に試し、無ければ既定の並びで描く", () => {
     expect(knownFont("jetbrains-mono")?.label).toBe("JetBrains Mono");
-    expect(knownFont("nope")).toBeNull();
-    expect(fontStack("nope")).toBe(defaultStack);
+    expect(knownFont("fira-code")).toBeNull();
+    expect(fontStack("fira-code")).toBe(`"sshc fira-code", ${defaultStack}`);
+  });
+
+  it("名前の形をしていない値は、何も選んでいないのと同じに描く", () => {
+    expect(fontStack('x", serif; }')).toBe(defaultStack);
     expect(fontStack("")).toBe(defaultStack);
   });
 });

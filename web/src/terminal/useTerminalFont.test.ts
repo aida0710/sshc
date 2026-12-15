@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultStack, fontStack } from "../ui/monospaceFonts";
+import { fontLibrary } from "../fonts/fontLibrary";
 import { useTerminalFont } from "./useTerminalFont";
 
 const originalFonts = Object.getOwnPropertyDescriptor(document, "fonts");
@@ -70,5 +71,15 @@ describe("useTerminalFont", () => {
     expect(font.load).toHaveBeenCalledWith(`13px "Cascadia Code", ${defaultStack}`);
     await act(async () => { font.resolve(); });
     expect(result.current).toBe(`"Cascadia Code", ${defaultStack}`);
+  });
+});
+
+describe("ダウンロードして使うフォント", () => {
+  it("このマシンに無いあいだは、選んであってもシステムのフォントで描く", () => {
+    const font = deferredFont();
+    vi.spyOn(fontLibrary, "prepare").mockResolvedValue();
+    const { result } = renderHook(() => useTerminalFont({ name: "fira-code", family: "" }, 13));
+    expect(result.current).toBe(defaultStack);
+    expect(font.load).not.toHaveBeenCalled();
   });
 });

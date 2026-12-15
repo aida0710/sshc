@@ -7,6 +7,7 @@ import { accentChoiceOf, withAccent } from "../theme/accentContext";
 import { useTheme } from "../theme/context";
 import { defaultTheme, isFirstDarkTheme, isTheme, themeAttributes, themeLabel, themes, type Theme } from "../theme/theme";
 import { ColorCodeInput } from "./ColorCodeInput";
+import { InterfaceFontField } from "./InterfaceFontField";
 import { RemoteSessionColorField } from "./RemoteSessionColorField";
 import { SettingsSection } from "./SettingsSection";
 import { SettingRow } from "./SettingRow";
@@ -89,6 +90,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
           ))}
         </div>
       </SettingRow>
+      <InterfaceFontField presetId={presetId} />
       <SettingRow setting="accent" label={t("appearance.accent")} hint={t("appearance.accentHint")} interactiveChildren>
         <div>
           <div className="flex flex-wrap gap-[18px]" role="radiogroup" aria-label={t("appearance.accent")}>

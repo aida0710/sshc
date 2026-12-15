@@ -12,6 +12,7 @@ import (
 
 	"sshc/internal/browserauth"
 	"sshc/internal/enginelog"
+	"sshc/internal/fontlibrary"
 	"sshc/internal/handoff"
 	"sshc/internal/keys"
 	"sshc/internal/recent"
@@ -48,6 +49,8 @@ var neverTravels = slices.Concat([]string{
 	path.Join(storage.StateDirectoryName, selfupdate.StateFileName+selfupdate.RestartLockSuffix),
 	// インストーラーの出力は、このマシンのインストール先やプロセスの情報を含む。
 	path.Join(storage.StateDirectoryName, selfupdate.LogFileName),
+	// ダウンロードしたフォント。どのマシンでも取得し直せて、数 MB あるので運ばない。
+	fontlibrary.Directory,
 	// このマシンで消した鍵の退避先。
 	keys.TrashPathRelative,
 	// 接続履歴はこのマシンでの操作状態であり、別のマシンへ移さない。

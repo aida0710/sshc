@@ -183,9 +183,10 @@ The **Key order** selector switches between named orders. The "…" beside it sa
 
 ## Appearance
 
-**Settings → Appearance** sets the theme, the accent colour, the remote session frame colour, and the SFTP thumbnails for the whole app in the preset being edited:
+**Settings → Appearance** sets the theme, the interface font, the accent colour, the remote session frame colour, and the SFTP thumbnails for the whole app in the preset being edited:
 
 - Theme: match the system, light, white blue, white purple, dark, dark blue, or dark purple. Light and dark use greys without a tint; white blue and dark blue tint them blue, and white purple tints them purple. With the lavender accent, white purple uses a slightly deeper purple. Dark purple uses a lighter untinted grey and, with the lavender accent, a purple of its own, which also colours the terminal selection and cursor
+- Interface font: system font, BIZ UDPGothic, Noto Sans JP, or LINE Seed JP. Every font but the system one is downloaded before you use it ([Downloading fonts](#downloading-fonts)). The terminal font does not change with it
 - Accent colour: lavender, blue, sky, teal, pink, fuchsia, slate, mono, or custom. It marks the current item, buttons, and the focused terminal pane. Custom takes one colour of your own from the colour picker or as a code (#rrggbb), used in both the light and the dark theme. A colour that is hard to tell from the background of the theme on screen brings up a notice.
 - Remote session frame colour: accent colour or custom. The colour of the frame and its tag around the screen while a remote session is chosen. A remote session whose connection has a colour uses that colour instead ([Remote session](/en/features/remote-session))
 - Thumbnails: **Show thumbnails of images**. Whether image rows in SFTP lists carry a thumbnail ([Thumbnails and the grid](/en/features/sftp#thumbnails-and-the-grid))
@@ -202,7 +203,15 @@ Configure the terminal color scheme, font, background, and tint under **Settings
 
 **Program background** (Off, Automatic or Always; Automatic by default) uses the colour a program such as Vim paints for the terminal's padding too. Automatic uses it only when a full-screen program paints the screen or a program sets the background colour. Always also uses it outside full-screen programs, whenever the whole screen is painted one colour. **Colour the header too (PC)** gives the terminal's header on a PC the same colour (on by default).
 
-The font is the device's monospace font, JetBrains Mono, or “JetBrains Mono + BIZ UDGothic”. JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Latin letters and symbols with JetBrains Mono and Japanese with BIZ UDGothic, a font made for reading Japanese. BIZ UDGothic has no italic design, so the browser slants Japanese letters for italic text.
+The font is chosen from cards, each with a sample. The device's monospace font, JetBrains Mono and “JetBrains Mono + BIZ UDGothic” are ready to use. Fira Code, Source Code Pro, IBM Plex Mono, Cascadia Code and M PLUS 1 Code are [downloaded](#downloading-fonts) before you use them.
+
+JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + BIZ UDGothic” draws Latin letters and symbols with JetBrains Mono and Japanese with BIZ UDGothic, a font made for reading Japanese. BIZ UDGothic has no italic design, so the browser slants Japanese letters for italic text.
+
+### Downloading fonts
+
+**Download** on a card gets the font from GitHub (google/fonts). The card shows its size. Once it has arrived, press the card to choose it. Nothing is downloaded until you press the button.
+
+Downloaded fonts are kept in `~/.ssh/sshc/fonts` on the machine whose screen you are looking at, and are not synced. When a font chosen on another machine is not on this one, the system font is drawn; press **Download** here too to use it. **Remove** on a card deletes the font from this machine. If it is the font you have chosen, the choice stays and the system font is drawn until you press **Download** again.
 
 Theme and language controls are also available on vault create and unlock screens.
 
@@ -273,7 +282,7 @@ Encoding may be overridden per connection. OSC 8 and Kitty keyboard behavior are
 
 Rendering uses WebGL by default and automatically falls back to the DOM renderer when WebGL is unavailable or a background image is active. If a GPU or browser duplicates characters or leaves visual traces, turn off **Use WebGL rendering** to always use DOM rendering.
 
-Turn on **Use font ligatures** to draw `->`, `!=`, `===` and the like as single symbols (off by default). It works with the JetBrains Mono font. A ligature takes as many cells as the characters it replaces, so the cursor and selections stay where they were; where the cursor or a selection edge falls inside one, it is drawn a character at a time.
+Turn on **Use font ligatures** to draw `->`, `!=`, `===` and the like as single symbols (off by default). It works with fonts that have these ligatures, such as JetBrains Mono, Fira Code and Cascadia Code. A ligature takes as many cells as the characters it replaces, so the cursor and selections stay where they were; where the cursor or a selection edge falls inside one, it is drawn a character at a time.
 
 Select **Change** to open the searchable background image library. The normal settings page shows only the selected image; rename and delete actions live under each image's `…` menu. sshc stores the uploaded bytes unchanged and does not compress or convert the image.
 

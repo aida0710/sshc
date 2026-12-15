@@ -14,6 +14,7 @@ import (
 	"sshc/internal/application"
 	"sshc/internal/browserauth"
 	"sshc/internal/diagnostics"
+	"sshc/internal/fontlibrary"
 	"sshc/internal/keys"
 	"sshc/internal/knownhosts"
 	"sshc/internal/machinestatus"
@@ -40,6 +41,7 @@ type engineServices struct {
 	browserAuth  *browserauth.Store
 	transactions *storage.Manager
 	config       *application.Service
+	fonts        *fontlibrary.Library
 	keys         *keys.Service
 	diagnostics  *diagnostics.Service
 	knownHosts   *knownhosts.Service
@@ -87,6 +89,10 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	// 前なので、受け取っている途中のものは無い。消せなくても起動は止めない。
 	if err := configService.RemoveLeftoverBackgroundUploads(); err != nil && dependencies.Logger != nil {
 		dependencies.Logger.Error("remove leftover background uploads", "error", err)
+	}
+	fonts := fontlibrary.New(fontlibrary.Options{Workspace: workspace})
+	if err := fonts.RemoveLeftoverDownloads(); err != nil && dependencies.Logger != nil {
+		dependencies.Logger.Error("remove leftover font downloads", "error", err)
 	}
 	keyService, keyTransactions := buildKeyService(workspace, dependencies, configService)
 	configService.SetKeyPassphraseVerifier(keyService)
@@ -229,7 +235,7 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 	services := &engineServices{
 		workspace: workspace, transactions: transactions,
 		browserAuth: browserauth.NewStore(workspace, dependencies.Random),
-		config:      configService, keys: keyService, diagnostics: diagnosticsService,
+		config:      configService, fonts: fonts, keys: keyService, diagnostics: diagnosticsService,
 		knownHosts: knownHostsService, vault: vault,
 		remoteKeys: remoteKeyService, recentStore: recentStore, recent: recentService,
 		machineStatus: machinestatus.NewSampler(machinestatus.Read), sftp: sftpService, sftpPool: sftpPool, snippets: snippetService,

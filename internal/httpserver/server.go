@@ -22,6 +22,7 @@ import (
 	"sshc/internal/browserauth"
 	"sshc/internal/buildinfo"
 	"sshc/internal/diagnostics"
+	"sshc/internal/fontlibrary"
 	"sshc/internal/handoff"
 	"sshc/internal/knownhosts"
 	"sshc/internal/loopbackpeer"
@@ -80,6 +81,8 @@ type Options struct {
 	ProtocolVersion int
 	Logger          *slog.Logger
 	Config          *application.Service
+	// Fonts は、ユーザーが選んだときにだけ取得するフォントを持つ。
+	Fonts *fontlibrary.Library
 	// VPN は、接続ごとのVPNルートを持つ。nil なら、この engine はルートを扱わない。
 	VPN *vpn.Manager
 	// VPNProfiles は、VPN の設定・シークレット・ルートをひとつの操作として扱う。VPN と一緒に渡す。
@@ -448,6 +451,9 @@ func New(options Options) (*Server, error) {
 			Eligibility: eligibility,
 			Binding:     passwordBinding,
 		})
+	}
+	if options.Fonts != nil {
+		registerFontRoutes(e, FontHandlers{Library: options.Fonts})
 	}
 	registerAboutRoute(e, options.Version, options.About)
 	registerUpdateRoutes(e, &UpdateHandlers{Current: options.Version, Watcher: options.Updates, Service: options.SelfUpdate, Actions: actions})

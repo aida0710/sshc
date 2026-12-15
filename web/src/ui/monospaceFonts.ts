@@ -1,3 +1,5 @@
+import { downloadedFontFamily, isFontName } from "../fonts/downloadedFontFamily";
+
 // The monospace fonts the terminal and the editors draw with.
 export type Font = { readonly name: string; readonly label: string; readonly stack: string };
 // Chrome on Windows ignores ui-monospace, and a Japanese Windows resolves the generic monospace
@@ -28,6 +30,11 @@ export const fonts: readonly Font[] = [
 export function knownFont(name: string): Font | null {
   return fonts.find((font) => font.name === name) ?? null;
 }
+// isDownloadedFontName は、name が、同梱していないフォント（ダウンロードして使うもの）を指すか。
+export function isDownloadedFontName(name: string): boolean {
+  return isFontName(name) && knownFont(name) === null;
+}
 export function fontStack(name: string): string {
+  if (isDownloadedFontName(name)) return `"${downloadedFontFamily(name)}", ${defaultStack}`;
   return knownFont(name)?.stack ?? defaultStack;
 }

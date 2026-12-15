@@ -76,6 +76,7 @@ var (
 //   - 接続先の作成: VPN プロファイルの名前（vpn）
 //   - 設定・グループの名前の変更と削除・基本設定の保存: 行き先が変わる割り当ての確認への答え（authenticationRoutes）。
 //     答えが無ければ、authentication_routes_changed と行き先の一覧で断る
+//   - 設定のプリセットの見た目（appearance）: 画面のフォント（font）
 //
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
