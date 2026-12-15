@@ -164,7 +164,7 @@ func (manager *Manager) Logs(ctx context.Context, profileName string, secrets Se
 		if record == "" {
 			return "", err
 		}
-		containerLogs = "（読めませんでした：" + err.Error() + "）"
+		containerLogs = "（読み込めませんでした：" + err.Error() + "）"
 	}
 	return lastBytes(redactLogs(joinLogSections(record, containerLogs), secrets), maxLogBytes), nil
 }

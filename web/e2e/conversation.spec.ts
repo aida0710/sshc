@@ -238,12 +238,12 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   await expect(page.getByRole("status").filter({ hasText: "Claude Code's input in the terminal has unsent text." })).toBeVisible();
   await expect(field).toHaveValue("push the branch too");
   await changeDisplayLanguage(page, "ja");
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Claude Codeに送信するテキスト" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "未送信のテキストがあります" })).toBeVisible();
   await capture(page, "pc-conversation-terminal-draft");
   await page.setViewportSize(phoneScreen);
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "送っていない文があります" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Claude Codeに送信するテキスト" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "未送信のテキストがあります" })).toBeVisible();
   await capture(page, "phone-conversation-terminal-draft");
   // スマホのターミナルの入力欄はチャットと同じ文を持つので、ターミナルの画面だけを見る。
   await page.getByRole("button", { name: /^表示を切り替える/ }).click();
@@ -326,9 +326,9 @@ test("on a phone a command is picked from the ones offered after a slash, and th
   await page.setViewportSize(phoneScreen);
   await showView(page, "Chat");
   await changeDisplayLanguage(page, "ja");
-  await expect(page.getByRole("button", { name: "止める" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "停止" })).toBeVisible();
   await capture(page, "phone-conversation-working");
-  await page.getByRole("textbox", { name: "Claude Codeに送るテキスト" }).fill("/");
+  await page.getByRole("textbox", { name: "Claude Codeに送信するテキスト" }).fill("/");
   const commands = page.getByRole("listbox", { name: "コマンド" });
   await expect(commands.getByRole("option")).toHaveCount(7);
   await capture(page, "phone-conversation-commands");

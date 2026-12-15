@@ -739,7 +739,7 @@ func TestAChangedHostKeyStopsTheConnectionBeforeAuthentication(t *testing.T) {
 		t.Fatalf("Ready error = %v, want ErrHostKeyChanged", readyErr)
 	}
 
-	readUntil(t, process, "[sshc] ホスト鍵が変わりました。")
+	readUntil(t, process, "[sshc] ホスト鍵が変更されています。")
 }
 
 // 未知のホストの問いはターミナルに出て、結果がそこから戻る。

@@ -384,7 +384,7 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 		AuthCallback: traceAuthentication(trace, &serverMethods),
 		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 			trace.checkingHostKey(target, hop, hops, key)
-			trace.say(connectionlog.Full, "鍵交換が終わり、ホスト鍵を受け取りました（%s）。", connectionlog.Elapsed(trace.since(started)))
+			trace.say(connectionlog.Full, "鍵交換が完了し、ホスト鍵を受信しました（%s）。", connectionlog.Elapsed(trace.since(started)))
 			err := verifyHostKey(hostname, remote, key)
 			if err == nil {
 				trace.stage(terminal.ConnectionAuthenticating, target, hop, hops)

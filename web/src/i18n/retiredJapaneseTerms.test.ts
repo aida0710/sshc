@@ -61,18 +61,16 @@ function androidOnlyJapanese(): Wording[] {
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));
 }
 
-// ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンが書く文。
-function userFacingJapanese(): Wording[] {
+// 製品が出す日本語: 画面、Androidの文言、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
+function productJapanese(): Wording[] {
   const screen = Object.entries(ja).map(([key, text]) => ({ text, location: `ja.ts ${key}` }));
   const android = androidJapaneseLabels().map((text) => ({ text, location: "values-ja/strings.xml" }));
-  return [
-    ...screen,
-    ...androidOnlyJapanese(),
-    ...android,
-    ...linesOf([offlineJapanese()]),
-    ...linesOf(japanesePages()),
-    ...engineCodeOutsideComments(),
-  ];
+  return [...screen, ...androidOnlyJapanese(), ...android, ...linesOf([offlineJapanese()]), ...engineCodeOutsideComments()];
+}
+
+// ユーザーが読む日本語: 製品が出すものと、pages。
+function userFacingJapanese(): Wording[] {
+  return [...productJapanese(), ...linesOf(japanesePages())];
 }
 
 function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string[] {
@@ -161,6 +159,30 @@ describe("secretの意味の「秘密」", () => {
 
   it("コードのコメントでも「シークレット」と書く", () => {
     expect(misusesIn(checkedComments(), secretMeaningHimitsu)).toEqual([]);
+  });
+});
+
+// 話し言葉の表現。操作や状態をこの形で書くと幼稚に見えるので、製品が出す文では使わないと決めた。「切れました」は
+// 期限には使う。
+const colloquialWordings: Misuse[] = [
+  { pattern: /いつも/, correction: "「いつも」→「常に」" },
+  { pattern: /いちばん|一番[上下]/, correction: "「いちばん上」「一番下」→「最上位」「最上部」「最下部」" },
+  { pattern: /ひとつ/, correction: "「ひとつ」→「1つ」" },
+  { pattern: /進み具合/, correction: "「進み具合」→「進捗」" },
+  { pattern: /道具/, correction: "「道具」→「ツール」" },
+  { pattern: /直し方/, correction: "「直し方」→「対処方法」" },
+  { pattern: /[がも]?要り?ます|[がも]要る/, correction: "「要ります」→「必要です」" },
+  { pattern: /使えませ|使えない/, correction: "「使えません」→「使用できません」" },
+  { pattern: /読めませ|読めない/, correction: "「読めません」→「読み込めません」「解釈できません」" },
+  { pattern: /(?<!期限が)切れました/, correction: "「切れました」→「切断されました」" },
+  { pattern: /勝[ちつ]/, correction: "「勝つ」→「優先される」" },
+  { pattern: /やめる|止める/, correction: "「やめる」「止める」→「キャンセル」「停止」" },
+  { pattern: /組み合わせて使え/, correction: "「組み合わせて使えない」→「互換性がない」" },
+];
+
+describe("話し言葉の表現", () => {
+  it("製品が出す日本語では使わない", () => {
+    expect(colloquialWordings.flatMap((misuse) => misusesIn(productJapanese(), misuse))).toEqual([]);
   });
 });
 

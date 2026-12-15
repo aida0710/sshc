@@ -3,7 +3,7 @@
     <string name="app_name">sshc</string>
     <string name="engine_running">sshcを実行中</string>
     <string name="engine_stop">停止</string>
-    <string name="engine_data_sync_timeout">Androidのバックグラウンド動作時間の上限により、sshcエンジンが停止しました。必要な接続を開き直してください。</string>
+    <string name="engine_data_sync_timeout">Androidのバックグラウンド動作時間の上限により、sshcエンジンが停止しました。必要な接続をもう一度開いてください。</string>
     <string name="failure_listen">sshcはこのデバイスのローカルポートを確保できませんでした。</string>
     <string name="failure_stopped_early">sshcエンジンは起動完了前に停止しました。</string>
     <string name="failure_storage">sshcのアプリ専用ストレージを開けませんでした。デバイスを再起動してから、再試行してください。</string>
@@ -15,7 +15,7 @@
     <string name="failure_retry">再試行</string>
     <string name="failure_retrying">起動中…</string>
     <string name="file_picker_unavailable">このデバイスではファイル選択画面を開けません。</string>
-    <string name="file_picker_rejected">選んだファイルは使えません。別のアプリから選んでください。</string>
+    <string name="file_picker_rejected">選択したファイルは使用できません。別のアプリから選択してください。</string>
     <string name="terminal_channel">ターミナル</string>
     <string name="terminal_notification_source">ターミナルのプログラムから</string>
     <string name="blocked_program_channel">許可待ち・入力待ち</string>

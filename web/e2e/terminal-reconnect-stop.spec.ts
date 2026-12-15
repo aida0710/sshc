@@ -59,7 +59,7 @@ test("stops the automatic reconnect loop from the pane", async ({ page, installa
   });
   await page.routeWebSocket("**/terminal/stream?**", (socket) => {
     stream = socket;
-    socket.send(Buffer.from("\r\n[sshc] SSH接続が切れました。5秒後に再接続します（3/5）。\r\n"));
+    socket.send(Buffer.from("\r\n[sshc] SSH接続が切断されました。5秒後に再接続します（3/5）。\r\n"));
   });
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -36,7 +36,7 @@ const (
 	logConnectedNote    = "接続しました。"
 	logShellOpenedNote  = "ローカルシェルを開きました。"
 	logReconnectedNote  = "再接続しました。"
-	logDisconnectedNote = "接続が切れました。"
+	logDisconnectedNote = "接続が切断されました。"
 	logEndedNote        = "セッションが終了しました。"
 )
 

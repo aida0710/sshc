@@ -512,7 +512,7 @@ func (s *Session) exitInfo(err error, client *ssh.Client, keepAlive keepAliveSet
 // 輸送が落ちていれば、x/crypto/ssh は応答の道を閉じているので、すぐ失敗する。
 // 応答が遅い相手には、keepalive の設定で切断と判断するまでの時間だけ待つ。
 func (s *Session) transportAnswers(client *ssh.Client, keepAlive keepAliveSettings) bool {
-	s.closingTrace.say(connectionlog.Detailed, "終了コードが届かないままチャンネルが閉じました。SSH接続が応答するか確かめます。")
+	s.closingTrace.say(connectionlog.Detailed, "終了コードを受信する前にチャンネルが閉じました。SSH接続の応答を確認します。")
 	err := keepAliveReply(client, keepAlive.replyLimit(), keepAlive.done)
 	if err != nil {
 		s.closingTrace.say(connectionlog.Detailed, "SSH接続が応答しません：%v", err)

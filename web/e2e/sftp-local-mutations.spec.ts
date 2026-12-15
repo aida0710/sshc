@@ -60,7 +60,7 @@ test("creates, renames and deletes only the selected local fixtures, with cancel
   await page.getByRole("button", { name: "shortcut", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   await openDeleteConfirmation(page, "選択した3件の操作", "削除");
   const japanese = page.getByRole("dialog", { name: "選択したローカル項目3件を削除しますか？" });
-  await expect(japanese).toContainText("sshcエンジンが動いているマシン");
+  await expect(japanese).toContainText("sshcエンジンを実行しているマシン");
   await expect(japanese).toContainText("フォルダ内の項目もすべて削除されます。");
   if (process.env.SSHC_VISUAL_DIR) await page.screenshot({ path: join(process.env.SSHC_VISUAL_DIR, "local-delete-ja.png"), fullPage: true });
   await japanese.getByRole("button", { name: "削除", exact: true }).click();

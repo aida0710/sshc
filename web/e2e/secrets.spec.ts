@@ -160,7 +160,7 @@ test("stores and assigns a TOTP seed without exposing it in the page or vault fi
     });
     await page.getByRole("button", { name: "production-otpの操作" }).click();
     await page.getByRole("menuitem", { name: "前後のコードを表示" }).click();
-    await expect(page.getByText("ひとつ前")).toBeVisible();
+    await expect(page.getByText("1つ前のコード")).toBeVisible();
     await page.screenshot({
       path: `${process.env.SSHC_VISUAL_DIR}/totp-vault-expanded.png`,
       fullPage: true,

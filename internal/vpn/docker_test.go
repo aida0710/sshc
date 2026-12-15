@@ -345,7 +345,7 @@ func TestContainerLogsThatFailMidwayAreRedacted(t *testing.T) {
 			if strings.Contains(record.text(), secretPassword) {
 				t.Fatalf("記録にシークレットが出た:\n%s", record.text())
 			}
-			if !strings.Contains(record.text(), "コンテナのログを最後まで読めませんでした") {
+			if !strings.Contains(record.text(), "コンテナのログを最後まで読み込めませんでした") {
 				t.Fatalf("読めなかったことを書いていない:\n%s", record.text())
 			}
 			if logs != "line password="+redactedMark {

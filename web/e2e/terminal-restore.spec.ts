@@ -51,7 +51,7 @@ test("reopening offers to resume Claude Code in the sessions that ran it", async
   await changeDisplayLanguage(page, "ja");
   engine.restart();
 
-  const question = page.getByRole("dialog", { name: "前回のセッションを開き直しますか" });
+  const question = page.getByRole("dialog", { name: "前回のセッションを復元しますか" });
   await expect(question).toBeVisible();
   const choice = question.getByRole("checkbox", { name: "Claude Codeも前の会話から再開する" });
   await expect(choice).toBeChecked();
@@ -64,7 +64,7 @@ test("reopening offers to resume Claude Code in the sessions that ran it", async
   await page.setViewportSize({ width: 390, height: 844 });
   await capture(page, "restore-claude-code-on-mobile.png");
 
-  await question.getByRole("button", { name: "開き直す" }).click();
+  await question.getByRole("button", { name: "復元", exact: true }).click();
   await expect(question).toHaveCount(0);
   expect(engine.restoreRequests).toEqual([{ startPrograms: true }]);
 });

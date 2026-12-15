@@ -86,7 +86,7 @@ describe("HistoryPanel", () => {
     const { unmount } = render(<LanguageProvider initial="ja"><HistoryPanel /></LanguageProvider>);
     expect(await screen.findByText("マシンの設定の変更")).toBeVisible();
     expect(screen.queryByText(/sshc\/machines/u)).toBeNull();
-    expect(screen.getByText("変更前のファイルはアプリの中に残します。")).toBeVisible();
+    expect(screen.getByText("変更前のファイルはアプリ内に保存します。")).toBeVisible();
     unmount();
     vi.unstubAllGlobals();
 

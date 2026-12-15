@@ -79,7 +79,7 @@ describe("local entry actions through the shared pane", () => {
     await askLocalDelete(language === "ja" ? "notes.txtの操作" : "Actions for notes.txt", language === "ja" ? "削除" : "Delete");
     const dialog = screen.getByRole("dialog", { name: language === "ja" ? "このローカル項目を削除しますか？" : "Delete this local entry?" });
     expect(dialog).toHaveTextContent(notes.path);
-    expect(dialog).toHaveTextContent(language === "ja" ? "sshcエンジンが動いているマシン" : "machine running the sshc engine");
+    expect(dialog).toHaveTextContent(language === "ja" ? "sshcエンジンを実行しているマシン" : "machine running the sshc engine");
     await userEvent.click(within(dialog).getByRole("button", { name: language === "ja" ? "キャンセル" : "Cancel" }));
     expect(localMutations.remove).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

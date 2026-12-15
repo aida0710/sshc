@@ -251,7 +251,7 @@ func reconnectLead(attempt int, lastAttemptFailed bool) string {
 	if attempt > 0 && lastAttemptFailed {
 		return "再接続できませんでした。"
 	}
-	return "SSH接続が切れました。"
+	return "SSH接続が切断されました。"
 }
 
 // reopenForReconnect は reopen を1回呼ぶ。dial のあいだは StopReconnecting が

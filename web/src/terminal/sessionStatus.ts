@@ -15,7 +15,7 @@ export function sessionStatusText(t: Translate, session: TerminalSession): strin
   return sessionStateText(t, session);
 }
 
-// sessionStateText は、状態だけを短く言う（再接続中（2/5）、接続が切れました、終了コード1 など）。
+// sessionStateText は、状態だけを短く言う（再接続中（2/5）、接続が切断されました、終了コード1 など）。
 // 失敗の理由は言わない。ペインの見出しと、行の2行目（理由の無いとき）に出す。
 export function sessionStateText(t: Translate, session: TerminalSession): string {
   switch (session.state) {

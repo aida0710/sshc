@@ -1019,7 +1019,7 @@ func TestAFirstConnectionThatFailsItsHandshakeExitsWithoutReconnecting(t *testin
 	if view.State != terminal.StateExited || view.Problem != "connect_failed" {
 		t.Fatalf("state/problem = %q/%q, want exited/connect_failed", view.State, view.Problem)
 	}
-	if output := string(snapshotOf(session)); strings.Contains(output, "SSH接続が切れました") {
+	if output := string(snapshotOf(session)); strings.Contains(output, "SSH接続が切断されました") {
 		t.Fatalf("a connection that never connected was reported as lost: %q", output)
 	}
 }
@@ -1115,7 +1115,7 @@ func TestOnlyTheFirstReconnectWaitSaysTheConnectionDropped(t *testing.T) {
 	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected && spy.count() == 3 })
 
 	output := string(snapshotOf(session))
-	if strings.Count(output, "SSH接続が切れました") != 1 || strings.Count(output, "再接続できませんでした") != 1 {
+	if strings.Count(output, "SSH接続が切断されました") != 1 || strings.Count(output, "再接続できませんでした") != 1 {
 		t.Fatalf("reconnect notices = %q, want one drop and one failed attempt", output)
 	}
 	if err := registry.Close(session.ID()); err != nil {
@@ -1125,7 +1125,7 @@ func TestOnlyTheFirstReconnectWaitSaysTheConnectionDropped(t *testing.T) {
 }
 
 // つながり直したシェルが10秒たたずにまた切れたときは、試した回数は持ち越すが、試みが失敗したわけではない。
-// 待つ行は、最初の切断と同じく「切れました」と言う。
+// 待つ行は、最初の切断と同じく「切断されました」と言う。
 func TestADropSoonAfterAReconnectSaysTheConnectionDroppedAgain(t *testing.T) {
 	spy := &openSpy{}
 	registry, _ := newRegistry(terminal.DefaultLimits())
@@ -1142,7 +1142,7 @@ func TestADropSoonAfterAReconnectSaysTheConnectionDroppedAgain(t *testing.T) {
 	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected && spy.count() == 3 })
 
 	output := string(snapshotOf(session))
-	if strings.Count(output, "SSH接続が切れました") != 2 || strings.Contains(output, "再接続できませんでした") {
+	if strings.Count(output, "SSH接続が切断されました") != 2 || strings.Contains(output, "再接続できませんでした") {
 		t.Fatalf("reconnect notices = %q, want the connection to drop twice and no failed attempt", output)
 	}
 	if !strings.Contains(output, "（2/5）") {

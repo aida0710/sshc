@@ -103,7 +103,7 @@ func TestTheDetailedLogNamesEachKeyByFingerprintAndHowItWasUnlocked(t *testing.T
 	expectLines(t, seen,
 		"認証方式の候補（試す順）：publickey, keyboard-interactive, password",
 		"鍵/keys/id_ed25519："+public.Type()+" "+ssh.FingerprintSHA256(public)+"（保存済みパスフレーズで復号）",
-		"鍵/keys/missingは使えません：unexpected EOF",
+		"鍵/keys/missingは使用できません：unexpected EOF",
 		"公開鍵認証で試す鍵：1件",
 		"認証方式publickeyで認証されました。",
 	)

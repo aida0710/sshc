@@ -358,9 +358,9 @@ test("shows the update's output in Japanese while sshc on the host runs", async 
   await openSection(page, "Terminal");
   await page.setViewportSize({ width: 1280, height: 800 });
   await changeDisplayLanguage(page, "ja");
-  await page.getByRole("button", { name: /^リモートセッションのsshcエンジンを選ぶ/ }).click();
+  await page.getByRole("button", { name: /^リモートセッションのsshcエンジンを選択/ }).click();
   await page.getByRole("list", { name: "実行中のsshcエンジン", exact: true }).getByRole("button", { name: "bastion", exact: true }).click();
-  const panel = page.getByRole("region", { name: "bastion のsshcとは組み合わせて使えません", exact: true });
+  const panel = page.getByRole("region", { name: "bastion のsshcとは互換性がありません", exact: true });
   await panel.getByRole("button", { name: "bastion を更新", exact: true }).click();
   await expect(panel.getByRole("log", { name: "接続先の sshc の出力", exact: true })).toContainText("sshc: updating");
   await page.screenshot({ path: `${directory}/run-target-updating.png` });

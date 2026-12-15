@@ -248,7 +248,7 @@ func (a Auth) keyboard(target Target, prompt Prompter, stored storedCredentials)
 				round.answer(index, password)
 			}
 		}
-		a.trace.say(connectionlog.Detailed, "keyboard-interactive：保存済みの認証情報で%d件、入力で%d件に答えます。",
+		a.trace.say(connectionlog.Detailed, "keyboard-interactive：保存済みの認証情報で%d件、入力で%d件に応答します。",
 			countAnswered(round.answered), len(round.answered)-countAnswered(round.answered))
 		if allAnswered(round.answered) {
 			return round.answers, nil
@@ -482,7 +482,7 @@ func (a Auth) Signers(target Target, prompt Prompter) ([]ssh.Signer, error) {
 		if err != nil {
 			// 他の鍵で通れば、この失敗は誰にも報告されない。書けない鍵が
 			// 混ざっていることに気づけるのは接続ログだけである。
-			a.trace.say(connectionlog.Detailed, "鍵%sは使えません：%v", path, err)
+			a.trace.say(connectionlog.Detailed, "鍵%sは使用できません：%v", path, err)
 			failures = append(failures, path+": "+err.Error())
 			continue
 		}
@@ -496,7 +496,7 @@ func (a Auth) Signers(target Target, prompt Prompter) ([]ssh.Signer, error) {
 	case connector != nil && !target.IdentitiesOnly:
 		agentSigners, err := a.agentSigners(connector)
 		if err != nil {
-			a.trace.say(connectionlog.Detailed, "ssh-agentの鍵は使えません：%v", err)
+			a.trace.say(connectionlog.Detailed, "ssh-agentの鍵は使用できません：%v", err)
 			failures = append(failures, "agent: "+err.Error())
 		}
 		signers = append(signers, agentSigners...)
@@ -551,7 +551,7 @@ func (a Auth) signerFor(path string, prompt Prompter) (ssh.Signer, string, error
 			if !errors.Is(err, keys.ErrWrongPassphrase) {
 				return nil, "", err
 			}
-			a.trace.say(connectionlog.Detailed, "鍵%s：保存済みパスフレーズが合いません。", path)
+			a.trace.say(connectionlog.Detailed, "鍵%s：保存済みパスフレーズが一致しません。", path)
 		}
 	}
 	if prompt == nil {
