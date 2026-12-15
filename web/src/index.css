@@ -287,7 +287,9 @@
 
 :root {
   /* 画面の字体。チャットのフォントの「画面と同じ」も、これを読む（conversation/conversationLook.ts）。 */
-  --app-font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --app-system-font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* --app-chosen-font は、Settings で選んだ画面のフォント（theme/interfaceFont.ts）。選んでいなければ書かない。 */
+  --app-font-family: var(--app-chosen-font, ui-sans-serif), var(--app-system-font-family);
   font-family: var(--app-font-family);
   background: var(--ui-canvas);
   color: var(--ui-ink);

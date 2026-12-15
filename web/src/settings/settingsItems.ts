@@ -19,6 +19,7 @@ export type SettingsItem = {
 export const settingsItems: readonly SettingsItem[] = [
   // Appearance
   { id: "theme", page: "Appearance", label: "appearance.theme", terms: "ダーク ライト 明るい 暗い 外観 見た目 dark light mode appearance look" },
+  { id: "interface-font", page: "Appearance", label: "appearance.font", terms: "字体 書体 文字 ダウンロード typeface text family download" },
   { id: "accent", page: "Appearance", label: "appearance.accent", terms: "色 アクセント 強調 ハイライト colour color highlight tint" },
   { id: "remote-session-color", page: "Appearance", label: "appearance.remoteSessionColor", terms: "枠 色 リモート 接続先 border frame colour color remote" },
   { id: "remote-session-indicator", page: "Appearance", label: "runTarget.indicator", terms: "枠 ラベル リモート 表示 border label frame remote badge" },

@@ -88,6 +88,7 @@ import type { AppActionContext, SessionShortcut } from "./shell/appActions";
 import { useAppShortcuts, type SessionShortcutRequest } from "./shell/useAppShortcuts";
 import { chooseRunTarget, runTargetChoices } from "./shell/runTargetChoice";
 import { remoteSessionColorOf, remoteSessionFrameColor } from "./theme/remoteSessionColor";
+import { useInterfaceFont } from "./theme/interfaceFont";
 import { remoteSessionIndicatorOf } from "./theme/remoteSessionIndicator";
 import type { HostIdentity } from "./api/config";
 import { paneSessionIds, type PaneEdge } from "./splitView/layout";
@@ -160,6 +161,7 @@ export function App({
   // リモートセッションの枠とラベルの色。その接続先（このマシンの Connections）の色、設定（Appearance。画面が描く
   // リモートセッションのエンジンの設定）の色の順で、どちらも無ければさし色。
   const screenPreset = useScreenPreset();
+  useInterfaceFont();
   const remoteFrameColor = runTargets.selected === null
     ? null
     : remoteSessionFrameColor(thisMachineDeclared.hostColour.get(runTargets.selected), remoteSessionColorOf(screenPreset));

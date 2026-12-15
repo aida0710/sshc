@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { saveEverything } from "./support/saveBar";
+import { standardPresetMetadata } from "./support/settings";
+import { drawnFontFamily } from "./support/terminal";
+
+// 取得元へ通信しないよう、フォントの API に代わりに答える。ファイルの中身は、同梱のフォントで代える。
+const fontFile = readFileSync(join(import.meta.dirname, "../public/fonts/JetBrainsMono-Regular.woff2"));
+const bytes = 4_000_000;
+
+type Status = "absent" | "downloading" | "downloaded";
+
+async function stubFonts(page: Page, { downloaded }: { downloaded: boolean }) {
+  const status: Record<string, Status> = { "fira-code": downloaded ? "downloaded" : "absent", "noto-sans-jp": downloaded ? "downloaded" : "absent" };
+  const requested: string[] = [];
+  const listed = () => ({
+    fonts: [
+      { name: "fira-code", label: "Fira Code", use: "terminal" },
+      { name: "noto-sans-jp", label: "Noto Sans JP", use: "interface" },
+    ].map((font) => ({
+      ...font, bytes, status: status[font.name], receivedBytes: status[font.name] === "downloading" ? bytes / 2 : 0,
+      faces: [{ digest: "a".repeat(64), weight: "400 700", italic: false }],
+    })),
+  });
+  await page.route("**/api/v1/fonts", (route) => route.fulfill({ json: listed() }));
+  await page.route("**/api/v1/fonts/files/*", (route) => route.fulfill({ body: fontFile, contentType: "font/ttf" }));
+  await page.route("**/api/v1/fonts/*/download", async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-2)!;
+    requested.push(name);
+    status[name] = "downloading";
+    await route.fulfill({ status: 202, json: listed() });
+  });
+  return { requested, finish: (name: string) => { status[name] = "downloaded"; } };
+}
+
+const interfaceFontFamily = (page: Page) => page.evaluate(() => getComputedStyle(document.body).fontFamily);
+
+test("［Download］を押したフォントだけを取得し、選んで保存すると、画面の字がそのフォントになる", async ({ page, installation }) => {
+  const fonts = await stubFonts(page, { downloaded: false });
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/appearance", page.url()).href);
+  const cards = page.getByRole("radiogroup", { name: "Interface font", exact: true });
+  await expect(cards.getByRole("radio", { name: "Noto Sans JP" })).toBeDisabled();
+  expect(fonts.requested).toEqual([]);
+
+  await cards.getByRole("button", { name: /^Download Noto Sans JP/u }).click();
+  await expect(cards.getByRole("progressbar", { name: "Downloading Noto Sans JP" })).toHaveAttribute("aria-valuenow", "50");
+  fonts.finish("noto-sans-jp");
+  await expect(cards.getByRole("radio", { name: "Noto Sans JP" })).toBeEnabled();
+  expect(fonts.requested).toEqual(["noto-sans-jp"]);
+
+  await cards.getByText("Noto Sans JP", { exact: true }).click();
+  expect(await interfaceFontFamily(page)).not.toContain("sshc noto-sans-jp");
+  await saveEverything(page);
+  await expect.poll(() => interfaceFontFamily(page)).toMatch(/^"sshc noto-sans-jp", /u);
+});
+
+test("設定だけが届いていてフォントがこのマシンに無ければ、取得せずにシステムのフォントで描く", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ appearance: { font: "noto-sans-jp" }, terminal: { appearance: { font: "fira-code" } } }));
+  const fonts = await stubFonts(page, { downloaded: false });
+  await openApplication(page, installation);
+  await openLocalShell(page);
+
+  await expect.poll(() => drawnFontFamily(page)).not.toBe("");
+  expect(await drawnFontFamily(page)).not.toContain("sshc fira-code");
+  expect(await interfaceFontFamily(page)).not.toContain("sshc noto-sans-jp");
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  const cards = page.getByRole("radiogroup", { name: "Font family", exact: true });
+  await expect(cards.getByRole("radio", { name: "Fira Code" })).toBeChecked();
+  await expect(cards.getByText("Not on the client yet, so the system font is shown.")).toBeVisible();
+  expect(fonts.requested).toEqual([]);
+});
+
+test("このマシンにあるフォントを選んであれば、ターミナルをそのフォントで描く", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ terminal: { appearance: { font: "fira-code" } } }));
+  await stubFonts(page, { downloaded: true });
+  await openApplication(page, installation);
+  await openLocalShell(page);
+
+  await expect.poll(() => drawnFontFamily(page)).toMatch(/^"sshc fira-code", /u);
+});
+
+test("スマホで一番下のフォントを選んでも、設定の画面は消えずに残る", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await stubFonts(page, { downloaded: true });
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  const card = page.getByRole("radiogroup", { name: "Font family", exact: true }).getByText("Fira Code", { exact: true });
+  await card.click();
+  await expect(card).toBeInViewport();
+});
