@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"time"
 
@@ -133,9 +134,17 @@ func (s *Service) Restore(identifier, relative string) (SaveResult, error) {
 	if err := s.metadata.EnsureDirectory(); err != nil {
 		return SaveResult{}, err
 	}
+	changes := []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}}
+	metadataChange, restoresMetadata, err := s.hostMetadataRestoredWith(record, relative)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	if restoresMetadata {
+		changes = append(changes, metadataChange)
+	}
 	result, err := s.manager.Commit(storage.Request{
 		Operation: "config.restore",
-		Changes:   []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}},
+		Changes:   changes,
 		Validation: configurationEdit{
 			base:     map[string][]byte{filepath.Clean(absolute): current},
 			baseline: diagnosticBaseline(graph),
@@ -154,4 +163,44 @@ func (s *Service) Restore(identifier, relative string) (SaveResult, error) {
 			Diffs:     []FileDiff{BuildFileDiff(relative, diskOrNil(current, exists), contents)},
 		},
 	}, nil
+}
+
+// hostMetadataRestoredWith は、record のトランザクションが relative のファイルと一緒に消した接続先の
+// sshc 固有の設定を、いまの metadata へ戻す変更を返す。ファイルを消す操作はその設定も同じトランザクションで
+// 消すので、ファイルだけを戻すと設定が欠ける。metadata 全体は戻さない。あとから変えたほかの設定を
+// 巻き戻さないためである。そのトランザクションが metadata を変えていないか、戻す設定が無ければ、
+// 2 つ目の戻り値は false である。
+func (s *Service) hostMetadataRestoredWith(record storage.HistoryRecord, relative string) (storage.Change, bool, error) {
+	metadataRelative := s.displayPath(s.metadata.Path())
+	if relative == metadataRelative {
+		return storage.Change{}, false, nil
+	}
+	backup := filepath.Join(record.BackupDir, filepath.FromSlash(metadataRelative))
+	if _, statErr := s.workspace.FileSystem().Lstat(backup); errors.Is(statErr, fs.ErrNotExist) {
+		return storage.Change{}, false, nil
+	} else if statErr != nil {
+		return storage.Change{}, false, statErr
+	}
+	contents, err := s.manager.ReadBackup(backup)
+	if err != nil {
+		return storage.Change{}, false, err
+	}
+	before, err := DecodeMetadata(contents)
+	if errors.Is(err, ErrMetadataVersion) {
+		// 形の違う前の schema のバックアップからは設定を読めない。ファイルだけを戻す。
+		return storage.Change{}, false, nil
+	}
+	if err != nil {
+		return storage.Change{}, false, err
+	}
+	stored, precondition, err := s.metadata.Load()
+	if err != nil {
+		return storage.Change{}, false, err
+	}
+	completed := WithHostsInFileFrom(stored, before, relative)
+	if len(completed.Hosts) == len(stored.Hosts) {
+		return storage.Change{}, false, nil
+	}
+	change, err := s.metadata.Change(completed, precondition)
+	return change, err == nil, err
 }

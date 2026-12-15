@@ -136,6 +136,55 @@ func TestADeletedFileCanBeRestoredFromHistory(t *testing.T) {
 	}
 }
 
+func Testファイルを消すとその中の接続先のsshc固有の設定も消えHistoryから戻すと設定も戻る(t *testing.T) {
+	service, root := newFileOpsService(t)
+	metadata := loadMetadata(t, service)
+	kept := HostMetadata{Identity: HostIdentity{Path: "config", Alias: "bastion"}, Tags: []string{"jump"}}
+	metadata.Hosts = []HostMetadata{
+		{Identity: HostIdentity{Path: "work/lon.conf", Alias: "lon"}, Tags: []string{"eu"}},
+		kept,
+	}
+	seedMetadata(t, service, metadata)
+
+	result, err := service.Save(EditRequest{
+		Kind: EditFileDelete, Path: "work/lon.conf", Base: readWorkspace(t, root, "work/lon.conf"),
+	})
+	if err != nil {
+		t.Fatalf("Save = %v", err)
+	}
+
+	if hosts := loadMetadata(t, service).Hosts; len(hosts) != 1 || hosts[0].Identity != kept.Identity {
+		t.Errorf("metadata hosts = %#v, want only %#v", hosts, kept.Identity)
+	}
+	overview, err := service.Overview()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, notice := range overview.Notices {
+		if notice.Code == NoticeOrphanMetadata {
+			t.Errorf("the deleted file left a setting with no connection: %#v", notice)
+		}
+	}
+
+	// 消したあとに別の設定が変わっていても、ファイルを History から戻すと、そのファイルの接続先の設定だけが戻る。
+	later := loadMetadata(t, service)
+	later.Hosts[0].Tags = []string{"jump", "later"}
+	seedMetadata(t, service, later)
+	if _, err := service.Restore(result.TransactionID, "work/lon.conf"); err != nil {
+		t.Fatalf("Restore = %v", err)
+	}
+	restored := loadMetadata(t, service).Hosts
+	if len(restored) != 2 {
+		t.Fatalf("metadata hosts after the restore = %#v, want the kept one and the restored one", restored)
+	}
+	if got := restored[0].Tags; len(got) != 2 {
+		t.Errorf("the restore undid a later change: tags = %v", got)
+	}
+	if got := restored[1]; got.Identity != (HostIdentity{Path: "work/lon.conf", Alias: "lon"}) || len(got.Tags) != 1 || got.Tags[0] != "eu" {
+		t.Errorf("the restored setting = %#v, want lon with its tag", got)
+	}
+}
+
 func TestTheEntryFileIsNotRenamedOrDeletedHere(t *testing.T) {
 	service, root := newFileOpsService(t)
 	base := readWorkspace(t, root, "config")

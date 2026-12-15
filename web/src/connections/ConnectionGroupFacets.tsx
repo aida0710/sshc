@@ -12,6 +12,7 @@ import type { Scope } from "./ConnectionTree";
 import { buildGroupTree, decorateHosts, type GroupNode } from "./connectionTreeIndex";
 import type { ConnectionDrag } from "./useConnectionDrag";
 import { GroupFolderNotices } from "./GroupFolderNotices";
+import type { UnreachedFileDeletionControl } from "./useUnreachedFileDeletion";
 import { IconButton } from "../ui/IconButton";
 
 // 220px は Settings のページの一覧の幅。この列は同じ位置に置く。
@@ -50,6 +51,7 @@ export function ConnectionGroupFacets({
   onCreateGroup,
   folderNotices = [],
   onDeclareGroup,
+  unreachedFileDeletion,
 }: {
   overview: Overview;
   scope: Scope;
@@ -60,6 +62,7 @@ export function ConnectionGroupFacets({
   // フォルダとグループの食い違い（folderNoticesOf）。Include 行の無いフォルダは onDeclareGroup でグループにする。
   folderNotices?: readonly Notice[];
   onDeclareGroup?: (name: string) => void;
+  unreachedFileDeletion?: UnreachedFileDeletionControl;
 }) {
   const t = useTranslate();
   const [width, setWidth] = useColumnWidth(connectionGroupsWidth);
@@ -179,7 +182,7 @@ export function ConnectionGroupFacets({
       </div>
       {onDeclareGroup === undefined ? null : (
         <div className="px-0.5 pb-2 max-xl:hidden">
-          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclareGroup} />
+          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclareGroup} fileDeletion={unreachedFileDeletion} />
         </div>
       )}
       <div data-connection-facets className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">

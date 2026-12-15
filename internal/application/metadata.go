@@ -833,6 +833,33 @@ func RelocateHostIdentities(metadata Metadata, fromPath, toPath string) Metadata
 	return relocated
 }
 
+// WithoutHostsInFile は、path のファイルに書かれた接続先の entry を除く。
+func WithoutHostsInFile(metadata Metadata, path string) Metadata {
+	remaining := metadata
+	remaining.Hosts = make([]HostMetadata, 0, len(metadata.Hosts))
+	for _, host := range metadata.Hosts {
+		if host.Identity.Path != path {
+			remaining.Hosts = append(remaining.Hosts, host)
+		}
+	}
+	return remaining
+}
+
+// WithHostsInFileFrom は、source にあって metadata に無い、path のファイルの接続先の entry を足す。
+// metadata に同じ識別子の entry があれば、いまの entry を残す。
+func WithHostsInFileFrom(metadata, source Metadata, path string) Metadata {
+	completed := metadata
+	completed.Hosts = append([]HostMetadata(nil), metadata.Hosts...)
+	for _, host := range source.Hosts {
+		if host.Identity.Path != path || hostMetadataIndex(completed.Hosts, host.Identity) >= 0 {
+			continue
+		}
+		host.Orphan = false
+		completed.Hosts = append(completed.Hosts, host)
+	}
+	return completed
+}
+
 // RenameHostIdentity は、from の entry を to へ付け直す。to に entry が残っていれば
 // （多くは接続先が消えた orphan）捨てる。残すと同じ識別子の entry が 2 つになる。
 // from に entry が無ければ何も付け直さないので、to の entry もそのまま残す。

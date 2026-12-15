@@ -374,6 +374,54 @@ describe("ConnectionsPage", () => {
       await waitFor(() => expect(configApi.save).toHaveBeenCalledWith({ kind: "groups", groupsBase: [], groups: [{ name: "old" }] }));
     });
 
+    describe("a file that no group reads", () => {
+      const unreachedPath = "connections/mirage.conf";
+      const unreachedFile = { path: unreachedPath, absolute: `/home/tester/.ssh/${unreachedPath}` };
+      const deleted = { transactionId: "t2", written: [], preview: { operation: "config.file_delete", diffs: [] } };
+
+      async function pressDeleteOnTheNotice(contents: string) {
+        const unreached = { ...threeGroups, notices: [{ code: "group_file_unreached", path: unreachedPath }] };
+        vi.mocked(configApi.overview).mockResolvedValueOnce(unreached).mockResolvedValue(threeGroups);
+        vi.mocked(configApi.file).mockResolvedValue({ ...detail.file, file: unreachedFile, contents });
+        vi.mocked(configApi.save).mockResolvedValue(deleted);
+        const user = userEvent.setup();
+        const groups = await renderPage();
+        await user.click(await groups.findByText("Folder checks: 1"));
+        await user.click(groups.getByRole("button", { name: `Delete ${unreachedPath}` }));
+        return user;
+      }
+
+      it("is deleted without asking when it is empty", async () => {
+        await pressDeleteOnTheNotice("\n");
+        await waitFor(() => expect(configApi.save).toHaveBeenCalledWith({ kind: "file_delete", path: unreachedPath, base: "\n" }));
+        expect(await screen.findByText(`Deleted ${unreachedPath}. You can restore it from History.`)).toBeVisible();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByText("Folder checks: 1")).not.toBeInTheDocument());
+      });
+
+      it("shows what it holds and is deleted only after that is confirmed", async () => {
+        const contents = "Host mirage\n\tHostName 203.0.113.21\n";
+        const user = await pressDeleteOnTheNotice(contents);
+        const dialog = within(await screen.findByRole("dialog", { name: "Delete this file?" }));
+        expect(dialog.getByText(unreachedPath)).toBeVisible();
+        expect(dialog.getByLabelText("File contents")).toHaveTextContent("Host mirage HostName 203.0.113.21");
+        expect(configApi.save).not.toHaveBeenCalled();
+
+        await user.click(dialog.getByRole("button", { name: "Delete" }));
+        await waitFor(() => expect(configApi.save).toHaveBeenCalledWith({ kind: "file_delete", path: unreachedPath, base: contents }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      });
+
+      it("stays, with the reason in the dialog, when the engine refuses to delete it", async () => {
+        const user = await pressDeleteOnTheNotice("Host mirage\n");
+        vi.mocked(configApi.save).mockRejectedValue(new ApiError("conflict", 409, { code: "conflict", message: "changed on disk" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Delete this file?" }));
+        await user.click(dialog.getByRole("button", { name: "Delete" }));
+        expect(await dialog.findByRole("alert")).toBeVisible();
+        expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
+      });
+    });
+
     it("lists the files and keys in the folders of the group being edited", async () => {
       vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
       vi.mocked(keysApi.inventory).mockResolvedValue({

@@ -49,6 +49,8 @@ Selecting a group while no connection is open shows the group's editor on the ri
 
 When a folder under `~/.ssh/connections/` has no `Include` line, or a group's folder is missing, Folder checks appears above the group column. Make it a group turns a folder without an `Include` line into a group.
 
+A file that the `Include` line of no group reads is listed there too, and Delete removes it. An empty file is deleted at once; a file with settings is deleted after you confirm what it holds. A deleted file can be restored from History.
+
 In a window narrower than 1280px and on a phone, the group button above the list opens the group list with the same … menus and Folder checks.
 
 In a window narrower than 1280px, the group list appears while you drag a connection or a group's heading in the list. It appears over the navigation, or at the right edge of the window when the navigation is hidden; drop on a group there to move what you are dragging. A group with no connections has no heading in the list, so drag it onto another group inside the list that the group button opens. A phone has no dragging, so use Move to group… to move a connection there.
