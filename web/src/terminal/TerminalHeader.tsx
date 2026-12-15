@@ -86,7 +86,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             // 名前との間は ::before の後ろの間なので、名前が幅を使い切ったときは、この間も取らない。
             <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight}`}>
               <VPNRoute name={vpnProfile} leadsToAddress className={detailSize} />
-              <span title={destination} className={`truncate font-mono text-xs text-ink-faint ${detailSize}`}>{destination}</span>
+              <span title={destination.text} className={`truncate text-xs text-ink-faint ${destination.font} ${detailSize}`}>{destination.text}</span>
               {stateText}
             </div>
           )}
@@ -94,7 +94,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
         {mobile ? (
           <p className="mt-px flex min-w-0 items-center gap-1 pl-[17px] text-xs text-ink-faint">
             <VPNRoute name={vpnProfile} leadsToAddress className="max-w-[50%]" />
-            <span title={destination} className="truncate">{destination}</span>
+            <span title={destination.text} className={`truncate ${destination.font}`}>{destination.text}</span>
             {saysState ? <span className={`shrink-0 ${sessionStatusTone(session)}`}>· {connectionStatus}</span> : null}
           </p>
         ) : null}

@@ -16,7 +16,7 @@ export function RemoteKeyPlanCard({ plan, manual }: { plan: RemoteKeyPlan; manua
   const t = useTranslate();
   return (
     <article aria-label={t("rk.planFor", { alias: plan.alias })}>
-      <h4 className="border-b border-hairline py-3 font-mono font-semibold text-ink">{plan.alias}</h4>
+      <h4 className="border-b border-hairline py-3 font-name font-semibold text-ink">{plan.alias}</h4>
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <dl className="border-b border-line lg:border-b-0 lg:border-r">
           {[

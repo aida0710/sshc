@@ -123,7 +123,7 @@ export function SFTPEntryGrid({
                   iconClassName="size-10"
                   folderColour={mobileInteraction ? "text-ink-muted" : "text-accent"}
                 />
-                <span title={entry.name} className="line-clamp-2 break-all text-xs leading-4 text-ink"><EntryName entry={entry} /></span>
+                <span title={entry.name} className="line-clamp-2 break-all font-name text-xs leading-4 text-ink"><EntryName entry={entry} /></span>
                 <span title={entryContext === undefined ? entrySize(entry) : entryContext(entry)} className="truncate text-2xs leading-[14px] text-ink-muted">{entryContext === undefined ? entrySize(entry) : entryContext(entry)}</span>
               </button>
               {mobileInteraction ? (

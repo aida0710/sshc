@@ -127,6 +127,7 @@ export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup
           busyLabel={t("busy.renaming")}
           cancelLabel={t("groupDialog.cancel")}
           textEntry={asciiTextEntry}
+          entersName
           validate={(value) => (isValidAlias(value) ? "" : t("conn.createAliasInvalid"))}
           onSubmit={(value) => {
             if (value === renamingConnection.identity.alias) {

@@ -50,6 +50,7 @@ export function SFTPEntryActionDialogs({ actions, currentPath, returnFocusRef }:
           busyLabel={t(inputText.busy)}
           cancelLabel={t("sftp.cancel")}
           returnFocusRef={returnFocusRef}
+          entersName={inputIntent.kind !== "moveTo"}
           validate={(value) => {
             if (inputIntent.kind === "moveTo") return isRemoteDirectoryInput(value) ? "" : t("sftp.pathAbsolute");
             if (value === "") return t("sftp.nameRequired");

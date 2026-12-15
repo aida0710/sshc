@@ -57,7 +57,7 @@ function ChangedRoute({ change }: { change: AuthenticationRouteChange }) {
   return (
     <li className="flex flex-col gap-1 border-t border-line py-2 first:border-t-0">
       <span className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-ui font-medium text-ink">{change.alias}</span>
+        <span className="font-name text-ui font-medium text-ink">{change.alias}</span>
         <span className="text-xs text-ink-muted">{change.uses.map((use) => t(useLabels[use])).join(t("routeConfirm.useSeparator"))}</span>
       </span>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">

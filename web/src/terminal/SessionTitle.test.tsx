@@ -34,6 +34,20 @@ describe("SessionTitle", () => {
     expect(container.querySelector("[data-program='claude']")).not.toBeNull();
   });
 
+  it("接続名がそのまま名前のときだけ、見分けやすい名前の字体で出す", () => {
+    const { rerender } = render(<SessionTitle session={withPresentation({ displayTitle: "pelican", titleSource: "connection", titlePinned: false })} textClassName="text-ink" />);
+    expect(screen.getByText("pelican")).toHaveClass("font-name");
+    rerender(<SessionTitle session={withPresentation({ displayTitle: "本番の確認", titleSource: "user", titlePinned: true })} textClassName="text-ink" />);
+    expect(screen.getByText("本番の確認")).not.toHaveClass("font-name");
+  });
+
+  it("名前の由来がまだ分からないセッションは、名前が接続名と同じなら名前の字体で出す", () => {
+    const { rerender } = render(<SessionTitle session={{ ...base, title: "pelican" }} textClassName="text-ink" />);
+    expect(screen.getByText("pelican")).toHaveClass("font-name");
+    rerender(<SessionTitle session={{ ...base, title: "vim" }} textClassName="text-ink" />);
+    expect(screen.getByText("vim")).not.toHaveClass("font-name");
+  });
+
   it("前面のプログラムが分からないときは、印を置かない", () => {
     const session = withPresentation({ displayTitle: "pelican", titleSource: "connection", titlePinned: false });
     const { container } = render(<SessionTitle session={session} textClassName="text-ink" />);

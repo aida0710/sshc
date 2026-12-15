@@ -34,7 +34,7 @@ export function JumpHostField({ id, label, value, candidates, defaultJump = "", 
   const listed = direct ? (defaultJump === "" ? "" : noProxyJump) : value;
   return (
     <span className="flex min-w-0 grow flex-col gap-1.5">
-      <select id={id} aria-label={label} aria-describedby={describedBy} value={custom ? customChoice : listed} disabled={disabled} className={control}
+      <select id={id} aria-label={label} aria-describedby={describedBy} value={custom ? customChoice : listed} disabled={disabled} className={`${control} ${candidates.includes(value) ? "font-name" : ""}`}
         onChange={(event) => {
           const chosen = event.target.value;
           setTyping(chosen === customChoice);
@@ -42,7 +42,7 @@ export function JumpHostField({ id, label, value, candidates, defaultJump = "", 
         }}>
         <option value="">{defaultJump === "" ? t("advanced.jumpNone") : t("advanced.jumpDefault", { jump: defaultJump })}</option>
         {defaultJump === "" ? null : <option value={noProxyJump}>{t("advanced.jumpNone")}</option>}
-        {candidates.map((alias) => <option key={alias} value={alias}>{alias}</option>)}
+        {candidates.map((alias) => <option key={alias} value={alias} className="font-name">{alias}</option>)}
         <option value={customChoice}>{t("advanced.jumpCustom")}</option>
       </select>
       {custom ? (

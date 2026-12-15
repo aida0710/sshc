@@ -265,6 +265,14 @@
    メニューとダイアログは z-50 に置く。それより手前に出す層は、下の名前を使い、z-[70] のように直書きしない
    （src/ui/layers.test.ts が検査する）。 */
 /* コマンドパレット。ダイアログの上からも開ける。 */
+/* 名前（接続名、ファイル名）の字体。I・l・1 と 0・O を見分けられる字で、どのマシンでも同じに描く。この字体に無い
+   日本語は画面の字体で描く。等幅の既定の並びに任せると、日本語の Windows では MS ゴシックになりうる。合字は、
+   打つとおりの字を見せるために切る。 */
+@utility font-name {
+  font-family: "JetBrains Mono", var(--app-font-family);
+  font-variant-ligatures: none;
+}
+
 @utility z-palette {
   z-index: 70;
 }

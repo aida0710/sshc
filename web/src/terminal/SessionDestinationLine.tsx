@@ -21,7 +21,7 @@ export function SessionDestinationLine({ session, programStatus = null, id, tool
     return <span id={id} data-program-status-text title={tooltip ? programStatusText(t, programStatus) : undefined} className={`block truncate text-2xs leading-[14px] ${programStatusTone(programStatus)}`}>{programStatusText(t, programStatus)}</span>;
   }
   if (sessionShowsDestination(session)) {
-    return <span id={id} data-session-destination title={tooltip ? destination : undefined} className="block truncate font-mono text-2xs leading-[14px] text-ink-faint">{destination}</span>;
+    return <span id={id} data-session-destination title={tooltip ? destination.text : undefined} className={`block truncate text-2xs leading-[14px] text-ink-faint ${destination.font}`}>{destination.text}</span>;
   }
   // A problem is explained in sentences where the session is shown. The row has one short line under the name,
   // so it says the reason in a few words, and keeps the sentences for the tooltip.

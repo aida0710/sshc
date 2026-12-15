@@ -184,6 +184,7 @@ export function QuickConnectBrowser({
           <ConnectionCardBody
             icon={<OperatingSystemIcon os={server.os} colour={server.colour} look="accentTile" />}
             name={alias}
+            isConnectionName
             lastConnected={lastConnectedAt === null || opening ? null : { at: lastConnectedAt, label: t("connection.lastConnected", { at: lastConnectedAt }) }}
             duplicateAlias={server.duplicateAlias}
             vpn={server.vpn}

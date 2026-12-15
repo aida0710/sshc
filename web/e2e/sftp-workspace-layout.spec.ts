@@ -88,6 +88,18 @@ test("keeps file names readable in narrow side-by-side panes and scrolls the lis
   await expect(left.getByRole("columnheader")).toHaveCount(5);
 });
 
+test("1280pxの窓で左右に並べると、一覧は横にスクロールせずに収まる", async ({ page, installation }) => {
+  await installation.write("narrow/report-001.csv", "a,b");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApplication(page, installation);
+  await openSection(page, "SFTP");
+  await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory: join(installation.home, ".ssh/narrow") });
+  await page.getByRole("button", { name: "Side by side", exact: true }).click();
+  const list = page.getByRole("tabpanel").first().getByTestId("sftp-file-list");
+  await expect(list.getByRole("button", { name: "report-001.csv", exact: true })).toBeVisible();
+  await expect.poll(() => list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 const narrowPaneEntries: RemoteEntry[] = [
   { name: "current", path: "/work/current", type: "symlink", size: 0, mode: "0777", modifiedAt: "2026-10-07T06:00:00Z", revision: "a", linkTarget: "old", targetType: "directory" },
   { name: "mirage-backup.tar.gz", path: "/work/mirage-backup.tar.gz", type: "file", size: 4096, mode: "0644", modifiedAt: "2026-10-07T06:00:00Z", revision: "b" },

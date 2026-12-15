@@ -54,6 +54,12 @@ describe("SFTPQuickHosts", () => {
     expect(onChoose).toHaveBeenCalledWith(localHostAlias);
   });
 
+  it("接続名だけを名前の字体で出し、「ローカル」は画面の字体で出す", async () => {
+    const list = renderQuickHosts();
+    expect(await within(list).findByText("web-02")).toHaveClass("font-name");
+    expect(within(list).getByText("Local")).not.toHaveClass("font-name");
+  });
+
   it("shows each connection as on Home: its address, group, operating system and when it was last connected", async () => {
     const list = renderQuickHosts();
 
