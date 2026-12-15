@@ -282,7 +282,7 @@ Encoding may be overridden per connection. OSC 8 and Kitty keyboard behavior are
 
 Rendering uses WebGL by default and automatically falls back to the DOM renderer when WebGL is unavailable or a background image is active. If a GPU or browser duplicates characters or leaves visual traces, turn off **Use WebGL rendering** to always use DOM rendering.
 
-Turn on **Use font ligatures** to draw `->`, `!=`, `===` and the like as single symbols (off by default). It works only with the JetBrains Mono font; the ligatures of Fira Code and Cascadia Code are not drawn. A ligature takes as many cells as the characters it replaces, so the cursor and selections stay where they were; where the cursor or a selection edge falls inside one, it is drawn a character at a time.
+Turn on **Use font ligatures** to draw `->`, `!=`, `===` and the like as single symbols (off by default). It works with JetBrains Mono, Fira Code and Cascadia Code; the other fonts do not have these ligatures. A ligature takes as many cells as the characters it replaces, so the cursor and selections stay where they were; where the cursor or a selection edge falls inside one, it is drawn a character at a time.
 
 Select **Change** to open the searchable background image library. The normal settings page shows only the selected image; rename and delete actions live under each image's `…` menu. sshc stores the uploaded bytes unchanged and does not compress or convert the image.
 

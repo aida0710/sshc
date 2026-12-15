@@ -1612,7 +1612,7 @@ export const en = {
   "terminal.webglLabel": "Use WebGL rendering",
   "terminal.webglHint": "Turn this off if characters look doubled or leave traces.",
   "terminal.ligaturesLabel": "Use font ligatures",
-  "terminal.ligaturesHint": "Draws ->, != and === as single symbols. Works with the JetBrains Mono font.",
+  "terminal.ligaturesHint": "Draws ->, != and === as single symbols. Works with JetBrains Mono, Fira Code and Cascadia Code.",
   "terminal.settingsGroupText": "Text and cursor",
   "terminal.fontWeightLabel": "Font weight",
   "terminal.fontWeightHint": "400 is regular and 700 is bold. A weight the font does not have is drawn with the nearest one.",
