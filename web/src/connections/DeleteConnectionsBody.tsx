@@ -8,7 +8,7 @@ function AliasChips({ aliases }: { aliases: readonly string[] }) {
   return (
     <ul className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
       {aliases.map((alias) => (
-        <li key={alias} className="rounded-md bg-surface-subtle px-2 py-1 font-mono text-xs text-ink">{alias}</li>
+        <li key={alias} className="rounded-md bg-surface-subtle px-2 py-1 font-name text-xs text-ink">{alias}</li>
       ))}
     </ul>
   );

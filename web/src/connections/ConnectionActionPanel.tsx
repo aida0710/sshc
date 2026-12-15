@@ -64,7 +64,7 @@ export function ConnectionActionPanel({
       submitLabel: t("host.rename"),
       busyLabel: t("busy.renaming"),
       run: () => onRename(renameTo.trim()),
-      body: <input {...asciiTextEntry} id={fieldId} value={renameTo} onChange={(event) => setRenameTo(event.target.value)} className={`${control} font-mono`} />,
+      body: <input {...asciiTextEntry} id={fieldId} value={renameTo} onChange={(event) => setRenameTo(event.target.value)} className={`${control} font-name`} />,
       hint: "",
     },
     group: {

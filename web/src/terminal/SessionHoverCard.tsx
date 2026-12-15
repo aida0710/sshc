@@ -68,7 +68,7 @@ function HoverCardBody({ content }: { content: SessionHoverCardContent }) {
   const progressBar = progress === null ? null : <HoverCardProgressBar progress={progress} />;
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="text-ui font-medium leading-[18px]">{content.title}</p>
+      <p className={`text-ui font-medium leading-[18px] ${content.titleFont}`}>{content.title}</p>
       <p className="text-2xs text-ink-faint">{content.place}</p>
       {content.workingDirectory === null ? null : (
         <p data-hover-card-directory="" className="font-mono text-2xs text-ink-faint">{content.workingDirectory}</p>

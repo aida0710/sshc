@@ -5,7 +5,7 @@ import { programName, programStateLabel, programStatusTone, type ProgramStatus }
 import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { notificationText } from "./terminalNotifications";
-import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
+import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
 // サイドバーのセッションの行にポインターを置くと出るカード（SessionHoverCard）に、何を書くかを決める。行は1行に
 // 切り詰めて出すので、カードでは切らずに全部出す。
@@ -41,6 +41,7 @@ export type HoverCardChild = {
 
 export type SessionHoverCardContent = {
   title: string;
+  titleFont: string;
   // place は、接続名とワークスペース（ほかのリモートセッションのセッションなら、その接続名も）。
   place: string;
   // workingDirectory は、sshc エンジンが画面に出すと決めた作業フォルダ（presentation.directory）。ホームの下は、
@@ -76,6 +77,7 @@ export function sessionHoverCardContent({ t, entry, records, conversationId }: {
   const program = programRecordOf(session.programStatus, records);
   return {
     title: terminalDisplayTitle(session),
+    titleFont: sessionNameFont(session),
     place: hoverCardPlace(t, entry),
     workingDirectory: session.presentation?.directory ?? null,
     status: connected ? null : { text: sessionStatusText(t, session), tone: sessionStatusTone(session) },

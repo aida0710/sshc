@@ -163,7 +163,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
             {embedded ? (
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-ink-faint">{t("diag.hostAlias")}</p>
-                <p title={alias} className="mt-1 truncate font-mono text-base font-semibold text-ink">{alias}</p>
+                <p title={alias} className="mt-1 truncate font-name text-base font-semibold text-ink">{alias}</p>
               </div>
             ) : (
               <div className="min-w-56 flex-1 sm:max-w-sm">

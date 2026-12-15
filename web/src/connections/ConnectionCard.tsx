@@ -29,9 +29,11 @@ export type LastConnected = { at: string; label: string };
 // ConnectionCardBody は、カードの中身。印、名前の行（名前、最後に接続した日時のバッジ、名前の重なりの印）、
 // 住所の行、状態の行（status）、右端（end）。最後に接続した日時は名前の横のバッジにするので、バッジのあるカードも
 // 無いカードも同じ高さになる。
-export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias = false, vpn = "", address, status, end }: {
+export function ConnectionCardBody({ icon, name, isConnectionName, lastConnected, duplicateAlias = false, vpn = "", address, status, end }: {
   icon: ReactNode;
   name: string;
+  // isConnectionName は、name が接続名か（SFTP の「ローカル」のような画面の言葉ではないか）。
+  isConnectionName: boolean;
   lastConnected: LastConnected | null;
   duplicateAlias?: boolean;
   // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
@@ -46,7 +48,7 @@ export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias =
       {icon}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-semibold text-ink" title={name}>{name}</span>
+          <span className={`truncate text-sm font-semibold text-ink ${isConnectionName ? "font-name" : ""}`} title={name}>{name}</span>
           {lastConnected === null ? null : (
             <span title={lastConnected.label} aria-label={lastConnected.label} className={tagClass("accent")}>{lastConnected.at}</span>
           )}

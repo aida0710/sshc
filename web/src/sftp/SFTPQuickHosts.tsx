@@ -58,6 +58,7 @@ export function SFTPQuickHosts({ aliases, hosts, hostLook, hostVPN, onChoose, lo
           <QuickHostCard
             key={alias}
             name={alias}
+            isConnectionName
             icon={<OperatingSystemIcon os={look?.os} colour={look?.colour ?? ""} look="accentTile" />}
             lastConnected={{ at, label: t("connection.lastConnected", { at }) }}
             duplicateAlias={duplicateAliases.has(alias)}
@@ -73,8 +74,9 @@ export function SFTPQuickHosts({ aliases, hosts, hostLook, hostVPN, onChoose, lo
 }
 
 // QuickHostCard は、1回押すとその接続先を開くカード。Home のカードと違い、選ぶだけの段は無い。
-function QuickHostCard({ name, icon, lastConnected, duplicateAlias = false, vpn = "", address, group = "", onOpen }: {
+function QuickHostCard({ name, isConnectionName = false, icon, lastConnected, duplicateAlias = false, vpn = "", address, group = "", onOpen }: {
   name: string;
+  isConnectionName?: boolean;
   icon: ReactNode;
   lastConnected: LastConnected | null;
   duplicateAlias?: boolean;
@@ -89,6 +91,7 @@ function QuickHostCard({ name, icon, lastConnected, duplicateAlias = false, vpn 
         <ConnectionCardBody
           icon={icon}
           name={name}
+          isConnectionName={isConnectionName}
           lastConnected={lastConnected}
           duplicateAlias={duplicateAlias}
           vpn={vpn}

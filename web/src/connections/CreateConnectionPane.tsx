@@ -121,7 +121,7 @@ export function CreateConnectionPane({
                   onBlur={() => form.touch("alias")}
                   aria-invalid={visibleProblem("alias") !== ""}
                   aria-describedby={problemId("alias")}
-                  className={control}
+                  className={`${control} font-name`}
                 />
               </Field>
             </div>

@@ -44,6 +44,14 @@ describe("SFTPTabStrip", () => {
     expect(local).toHaveAttribute("tabindex", "-1");
   });
 
+  it("接続名とフォルダの名前は名前の字体で、「ローカル」は画面の字体で出す", () => {
+    render(<SFTPTabStrip {...tabStripProps()} />);
+    expect(screen.getByText("application-server")).toHaveClass("font-name");
+    expect(screen.getByText("config")).toHaveClass("font-name");
+    expect(screen.getByText("projects")).toHaveClass("font-name");
+    expect(screen.getByText("Local")).not.toHaveClass("font-name");
+  });
+
   it("changes only the selected tab's host and honours its change guard", async () => {
     const onChangeHost = vi.fn();
     const props = tabStripProps();

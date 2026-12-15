@@ -97,6 +97,14 @@ describe("HostPickerDialog", () => {
     expect(direct.saveAndConnect).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: "deploy@10.0.0.5" }));
   });
 
+  it("接続名は名前の字体で、ほかの行の文は画面の字体で出す", async () => {
+    phoneScreen(false);
+    openPickerWith(directActions());
+    expect(screen.getByText("web-01")).toHaveClass("font-name");
+    await userEvent.type(search(), "deploy@10.0.0.5");
+    expect(screen.getByText("Save as a connection and connect")).not.toHaveClass("font-name");
+  });
+
   it("connects with Enter when a destination was typed, and does nothing with Enter on a search", async () => {
     phoneScreen(false);
     const direct = directActions();

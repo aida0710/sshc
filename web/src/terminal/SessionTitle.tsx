@@ -1,6 +1,6 @@
 import type { TerminalSession } from "../api/terminalSessions";
 import { ProgramMark } from "./ProgramMark";
-import { terminalDisplayTitle, terminalTitleParts } from "./terminalPresentation";
+import { sessionNameFont, terminalDisplayTitle, terminalTitleParts } from "./terminalPresentation";
 
 // SessionTitle は、セッションの名前を、前面のプログラムの印と一緒に1行で出す。sshc エンジンが作った名前
 // （「vim ~/src」）は、フォルダを淡く出す。サイドバーの行、ターミナルのヘッダー、コマンド検索の結果で使う。
@@ -14,7 +14,7 @@ export function SessionTitle({ session, textClassName, tooltip = true }: { sessi
       {/* ヘッダーは同じ部品のまま別のセッションを出すので、セッションごとに印を作り直す。切り替えただけで印が動かない
           ようにするためである。 */}
       {program === undefined ? null : <ProgramMark key={session.id} program={program} />}
-      <span title={tooltip ? terminalDisplayTitle(session) : undefined} className={`min-w-0 truncate ${textClassName}`}>
+      <span title={tooltip ? terminalDisplayTitle(session) : undefined} className={`min-w-0 truncate ${sessionNameFont(session)} ${textClassName}`}>
         {name}
         {directory === "" ? null : <span className="font-normal text-ink-faint"> {directory}</span>}
       </span>

@@ -18,13 +18,17 @@ export function tabPanelElementId(tabId: string): string {
 }
 
 function tabLabels(tab: SFTPTab, unnamed: string, localName: string) {
-  if (tab.alias === "") return { name: unnamed, folder: unnamed, host: "", title: "" };
+  if (tab.alias === "") return { name: unnamed, folder: unnamed, folderFont: "", host: "", hostFont: "", title: "" };
   const host = tab.alias === localHostAlias ? localName : tab.alias;
   const folder = tab.path === "" ? host : tab.path.split("/").filter(Boolean).pop() ?? "/";
+  // 接続名とフォルダの名前は名前の字体で出す。「ローカル」は画面の言葉なので、画面の字体のままにする。
+  const hostFont = tab.alias === localHostAlias ? "" : "font-name";
   return {
     name: tab.path === "" || tab.path === "/" ? host : `${host}:${folder}`,
     folder,
+    folderFont: tab.path === "" ? hostFont : "font-name",
     host: tab.path === "" ? "" : host,
+    hostFont,
     title: tab.path === "" ? host : `${host}:${tab.path}`,
   };
 }
@@ -216,8 +220,8 @@ export function SFTPTabStrip({
                 className={`sshc-focus-inset flex min-w-0 flex-1 rounded-md py-0.5 text-left ${compact ? "px-2" : "pl-3 pr-1"} ${tabLayout[size]} ${selected ? "text-ink" : "text-ink-muted"}`}
               >
                 {compact || tab.alias === "" ? null : <Icon name={tab.alias === localHostAlias ? "files" : "connections"} className="size-[13px] shrink-0" />}
-                <span className={`block min-w-0 truncate leading-4 ${compact ? "w-full text-sm font-medium" : "text-xs"}`}>{hostOnly ? labels.host : labels.folder}</span>
-                {labels.host === "" || hostOnly ? null : <span className={`block min-w-0 truncate text-2xs leading-3.5 text-ink-muted ${compact ? "mt-0.5 w-full" : "max-w-[50%] shrink-0"}`}>{labels.host}</span>}
+                <span className={`block min-w-0 truncate leading-4 ${compact ? "w-full text-sm font-medium" : "text-xs"} ${hostOnly ? labels.hostFont : labels.folderFont}`}>{hostOnly ? labels.host : labels.folder}</span>
+                {labels.host === "" || hostOnly ? null : <span className={`block min-w-0 truncate text-2xs leading-3.5 text-ink-muted ${compact ? "mt-0.5 w-full" : "max-w-[50%] shrink-0"} ${labels.hostFont}`}>{labels.host}</span>}
               </button>
               {selected && onChangeHost !== undefined ? (
                 <IconButton label={t("sftp.host")} size={compact ? "bar" : "tab"} className="sshc-focus-inset"
