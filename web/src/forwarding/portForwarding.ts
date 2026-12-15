@@ -6,12 +6,6 @@ export const forwardLabelKeys = {
   dynamic: "conn.forwardDynamic",
 } as const;
 
-export const forwardHintKeys = {
-  local: "conn.forwardDestinationHint",
-  remote: "conn.forwardRemoteHint",
-  dynamic: "conn.forwardDynamicHint",
-} as const;
-
 const forwardKeywords = {
   local: "LocalForward",
   remote: "RemoteForward",
