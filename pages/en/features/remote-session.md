@@ -7,9 +7,9 @@ description: Make the whole screen, from terminals, connections and SFTP to sett
 
 ![The remote session menu with the engine on an SSH host chosen](/images/remote-session-desktop-en.png)
 
-A remote session runs your terminals on the sshc engine of another machine. **Remote session** at the bottom of the sidebar chooses which engine.
+Use a remote session to keep long jobs and agents running after the client is shut down. It runs your terminals on the sshc engine of another machine. **Remote session** at the bottom of the sidebar chooses which engine.
 
-Keep an sshc engine running on an SSH host (an always-on server, for example), and the browser of the client (the machine that shows the screen) can use that engine's terminals. They keep running there after the browser is closed or the client is shut down, which suits agents left running for a long time.
+Keep an sshc engine running on an SSH host (an always-on server, for example), and the browser of the client (the machine that shows the screen) can use that engine's terminals. They keep running there after the browser is closed or the client is shut down.
 
 A regular SSH session differs in which engine holds the connection. The client's engine holds it, so the session ends when the client's engine stops. A remote session runs on the host's engine, so it stays connected when the client's engine stops.
 

@@ -7,7 +7,13 @@ description: 接続設定に保存したポート転送と、セッションで�
 
 ![Local forwardingの設定](/images/port-forwarding.png)
 
-sshcはLocal forwarding、Remote forwarding、Dynamic SOCKS5に対応しています。
+SSH接続を通して、別のマシンのポートを使用できるようにします。使用する種類は、目的に合わせて選択します。
+
+| 目的 | 種類 | 画面の項目 |
+| --- | --- | --- |
+| 接続先のデータベースやWebアプリを、クライアントのアプリから使用する | [Local forwarding](#local-forwarding) | ［ローカル転送］ |
+| クライアントの開発サーバーを、接続先から使用する | [Remote forwarding](#remote-forwarding) | ［リモート転送］ |
+| 宛先を1つに固定せず、アプリの通信を接続先経由にする | [Dynamic SOCKS](#dynamic-socks) | ［SOCKSプロキシ］ |
 
 ## Local forwarding
 
