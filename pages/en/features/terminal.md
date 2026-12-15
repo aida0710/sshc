@@ -129,7 +129,7 @@ To return to the same screen after a disconnect, select **Open in tmux** under *
 - If the server has no tmux, the terminal says so and opens a normal shell.
 - Closing the sshc session leaves the tmux session on the server, and the next one returns to it. Run `exit` inside tmux to end it.
 - The setting is not written to `~/.ssh/config`, so `ssh` and `scp` are not affected, and a `RemoteCommand` in the Host block takes precedence.
-- The status of programs inside tmux (OSC 7501) does not reach the sidebar, except that a Claude Code question visible on screen is shown ([Titles and notifications](/en/terminal/notifications#claude-codes-permission-prompts-and-questions)).
+- The status of programs inside tmux (OSC 7501) does not reach the sidebar, except that a Claude Code question visible on screen is shown ([Titles and notifications](/en/terminal/notifications#claude-code-s-permission-prompts-and-questions)).
 - `sshc ssh` does not use tmux.
 
 ## Closing a session

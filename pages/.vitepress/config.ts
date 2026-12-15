@@ -1,4 +1,7 @@
 import { defineDocsConfig } from "@aida0710/app-docs-theme/config";
+import { defineConfig } from "vitepress";
+import { failOnMissingHeadings } from "./headingLinkCheck";
+import { headingSlug } from "./headingSlug";
 import { renderMermaidFences } from "./mermaidFence";
 
 const repository = "https://github.com/aida0710/sshc";
@@ -93,7 +96,7 @@ const enSidebar = [
 const jaDescription = "SSHとローカルシェルを扱うターミナルアプリ。OpenSSH設定をそのまま使い、SFTP、認証情報の再利用、AIエージェント向けCLI、暗号化同期に対応。";
 const enDescription = "A terminal app that uses existing OpenSSH configuration, with SFTP, reusable credentials, an AI-friendly CLI, and encrypted sync.";
 
-export default defineDocsConfig({
+const docsConfig = defineDocsConfig({
   name: "sshc",
   description: jaDescription,
   repository,
@@ -122,4 +125,10 @@ export default defineDocsConfig({
     sidebar: enSidebar,
   },
   markdown: renderMermaidFences,
+});
+
+export default defineConfig({
+  extends: docsConfig,
+  markdown: { anchor: { slugify: headingSlug } },
+  buildEnd: failOnMissingHeadings,
 });
