@@ -1257,7 +1257,7 @@ test("loads the font it ships and hands it to the terminal", async ({ page, inst
   expect(await family()).not.toContain("JetBrains Mono");
 
   const settings = await openLoadedTerminalSettings(page, "Display");
-  await settings.getByRole("combobox", { name: "Font family", exact: true }).selectOption("jetbrains-mono");
+  await settings.getByRole("radiogroup", { name: "Font family", exact: true }).getByText("JetBrains Mono", { exact: true }).click();
   await saveSettings(page);
 
   await reopenFirstSession(panel);
