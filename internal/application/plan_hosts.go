@@ -25,6 +25,7 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 		preview: SavePreview{Operation: operation, Diffs: []FileDiff{}},
 	}
 	var relocations []hostRelocation
+	deleted := map[HostIdentity]bool{}
 	for _, host := range request.Hosts {
 		// 選択元のファイルは loadHostEditSources が bases から読み込み済みである。
 		source, err := s.loadHostEditFile(files, host.Path, nil)
@@ -39,7 +40,12 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 				return planned{}, err
 			}
 			source.touched = true
-			prepared.previewAliases = appendUnrenamed(prepared.previewAliases, declaredAliases(removed)...)
+			removedAliases := declaredAliases(removed)
+			prepared.previewAliases = appendUnrenamed(prepared.previewAliases, removedAliases...)
+			// `Host r100 mirage` のブロックを消すと、どちらの名前の接続先も無くなる。
+			for _, alias := range append(removedAliases, host.Alias) {
+				deleted[HostIdentity{Path: source.relative, Alias: alias}] = true
+			}
 			continue
 		}
 		moveRequest := request
@@ -73,6 +79,11 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 	}
 	if err := files.appendChanges(&prepared); err != nil {
 		return planned{}, err
+	}
+	if len(deleted) > 0 {
+		if err := s.discardHostMetadata(&prepared, func(identity HostIdentity) bool { return deleted[identity] }); err != nil {
+			return planned{}, err
+		}
 	}
 	if len(relocations) == 0 {
 		return prepared, nil

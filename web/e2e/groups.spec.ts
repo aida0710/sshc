@@ -218,6 +218,36 @@ test("deletes a file that no group reads from its folder check", async ({ page, 
   await expect(installation.read("connections/mirage.conf")).rejects.toThrow();
 });
 
+test("deleting a group's last connection and then the group leaves nothing to tidy up", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await createGroups(page, ["work"]);
+  await moveNasInto(page, "work");
+  const moved = "connections/work/10-home.conf";
+  const metadata = JSON.parse(await installation.read("sshc/metadata.json")) as { hosts?: unknown[] };
+  metadata.hosts = [{ identity: { path: moved, alias: "nas" }, tags: ["storage"] }];
+  await installation.write("sshc/metadata.json", JSON.stringify(metadata));
+  await page.reload();
+
+  await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "nas", exact: true }).click();
+  await chooseConnectionAction(page, "Delete…");
+  expect(await clickAndAwait(page, "Delete it", { path: "/api/v1/config/save" })).toBe(200);
+
+  // 消した接続先の設定も、空になったファイルも残らない。
+  await expect(installation.read(moved)).rejects.toThrow();
+  expect((JSON.parse(await installation.read("sshc/metadata.json")) as { hosts?: unknown[] }).hosts ?? []).toEqual([]);
+  await expect(page.getByRole("heading", { name: "Settings without a connection" })).toHaveCount(0);
+
+  await openGroupMenu(page, "work");
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => candidate.url().includes("/groups/") && candidate.request().method() === "POST"),
+    page.getByRole("dialog", { name: "Delete work?" }).getByRole("button", { name: "Delete group" }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(groupList(page).getByRole("button", { name: "work", exact: true })).toHaveCount(0);
+  await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
+});
+
 test("quick connect drills into a nested group and promotes it when its container is hidden", async ({
   page,
   installation,

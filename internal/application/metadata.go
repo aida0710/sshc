@@ -833,12 +833,12 @@ func RelocateHostIdentities(metadata Metadata, fromPath, toPath string) Metadata
 	return relocated
 }
 
-// WithoutHostsInFile は、path のファイルに書かれた接続先の entry を除く。
-func WithoutHostsInFile(metadata Metadata, path string) Metadata {
+// WithoutHosts は、discarded が真を返す接続先の entry を除く。
+func WithoutHosts(metadata Metadata, discarded func(HostIdentity) bool) Metadata {
 	remaining := metadata
 	remaining.Hosts = make([]HostMetadata, 0, len(metadata.Hosts))
 	for _, host := range metadata.Hosts {
-		if host.Identity.Path != path {
+		if !discarded(host.Identity) {
 			remaining.Hosts = append(remaining.Hosts, host)
 		}
 	}

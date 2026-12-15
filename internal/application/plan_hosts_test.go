@@ -133,9 +133,7 @@ func TestMoveHosts別グループの接続先をまとめると未分類へも�
 		t.Fatal(err)
 	}
 	for _, path := range []string{first, second, third} {
-		if readFile(t, workspace, path) != "" {
-			t.Fatalf("source %s is not empty", path)
-		}
+		assertFileGone(t, workspace, path)
 	}
 	hosts = []HostIdentity{HostIdentity{Path: "connections/target/hosts.conf", Alias: "first"},
 		HostIdentity{Path: "connections/target/hosts.conf", Alias: "second"},
@@ -145,9 +143,10 @@ func TestMoveHosts別グループの接続先をまとめると未分類へも�
 		t.Fatal(err)
 	}
 	for _, host := range hosts {
-		if !strings.Contains(readFile(t, workspace, "config"), "Host "+host.Alias) || readFile(t, workspace, host.Path) != "" {
+		if !strings.Contains(readFile(t, workspace, "config"), "Host "+host.Alias) {
 			t.Fatalf("%s was not moved to the entry file", host.Alias)
 		}
+		assertFileGone(t, workspace, host.Path)
 	}
 }
 
@@ -182,15 +181,15 @@ func TestMoveHosts移動先の接続先を含めると飛ばされ全件なら�
 	}
 }
 
-func TestDeleteHosts同一ファイル2件と別ファイル1件を消すと単体削除と同じコメントとMetadataになる(t *testing.T) {
+func TestDeleteHosts同一ファイル2件と別ファイル1件を消すと単体削除と同じコメントが残り設定も消える(t *testing.T) {
 	service, workspace := newTestService(t)
 	const base = "# file banner\r\n\r\n# first comment\r\nHost first\r\n  HostName first.example\r\n\r\n# second comment\r\nHost second\r\n  HostName second.example\r\n# retained comment\r\nHost retained\r\n  HostName retained.example"
 	path := writeGroupFile(t, workspace, "work", "hosts.conf", base)
 	declareGroup(t, service, "work")
 	metadata := loadMetadata(t, service)
-	metadata.Hosts = []HostMetadata{{Identity: HostIdentity{Path: path, Alias: "first"}, Tags: []string{"keep orphan"}}}
+	retained := HostMetadata{Identity: HostIdentity{Path: path, Alias: "retained"}, Tags: []string{"stays"}}
+	metadata.Hosts = []HostMetadata{{Identity: HostIdentity{Path: path, Alias: "first"}, Tags: []string{"goes"}}, retained}
 	seedMetadata(t, service, metadata)
-	metadataBefore := readFile(t, workspace, service.displayPath(service.metadata.Path()))
 	// HostForm が画面へ返す line/raw/commentLines を使い、removeHostBlock と
 	// 同じ文字列の切り出しで期待値を作る。
 	want := base
@@ -212,16 +211,18 @@ func TestDeleteHosts同一ファイル2件と別ファイル1件を消すと単�
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertPreviewPaths(t, preview, path, "conf.d/10-home.conf")
+	assertPreviewPaths(t, preview, path, "conf.d/10-home.conf", service.displayPath(service.metadata.Path()))
 	if _, err := service.Save(request); err != nil {
 		t.Fatal(err)
 	}
 	if got := readFile(t, workspace, path); got != want {
 		t.Fatalf("deleted contents = %q, want %q", got, want)
 	}
-	if readFile(t, workspace, "conf.d/10-home.conf") != "" ||
-		readFile(t, workspace, service.displayPath(service.metadata.Path())) != metadataBefore {
-		t.Fatal("deletion retained a block or rewrote metadata")
+	if readFile(t, workspace, "conf.d/10-home.conf") != "" {
+		t.Fatal("deletion retained a block")
+	}
+	if remaining := loadMetadata(t, service).Hosts; len(remaining) != 1 || remaining[0].Identity != retained.Identity {
+		t.Fatalf("metadata hosts = %#v, want only the retained connection's", remaining)
 	}
 }
 
@@ -322,7 +323,9 @@ func TestHostEdits書き込み途中に失敗すると先に書いたファイ�
 			manager := storage.NewManager(workspace, time.Now, bytes.NewReader(bytes.Repeat([]byte{0x5a}, 4096)))
 			service := NewService(workspace, manager)
 			declareGroup(t, service, "old", "new")
-			path := writeGroupFile(t, workspace, "old", "hosts.conf", "Host second\n  HostName second.example\n")
+			// stays が残るので、2つ目のファイルは消されずに書き換えられ、そこで失敗を起こせる。
+			path := writeGroupFile(t, workspace, "old", "hosts.conf",
+				"Host second\n  HostName second.example\n\nHost stays\n  HostName stays.example\n")
 			hosts := []HostIdentity{HostIdentity{Path: "config", Alias: "first"}, HostIdentity{Path: path, Alias: "second"}}
 			fileSystem.path = filepath.Join(workspace.Root(), path)
 			fileSystem.err = errors.New("injected second source write failure")

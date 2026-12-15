@@ -88,7 +88,7 @@ When other connections go through a connection with `ProxyJump`, renaming and de
 
 ## Settings without a connection
 
-Deleting the Host block of a connection that had sshc's own settings, such as tags or a colour, leaves those settings behind. When **Settings without a connection** appears on the right of Connections, choose one of these:
+Deleting a Host block in SSH Config or with another tool leaves behind sshc's own settings for that connection, such as tags or a colour. Deleting a connection from Connections deletes its settings with it, so nothing is left. When **Settings without a connection** appears on the right of Connections, choose one of these:
 
 - **Re-associate 〈name〉**: attach the settings to another connection, such as the one you renamed it to. If that connection already has settings of its own, remove those first or discard these.
 - **Discard 〈name〉 settings**: remove the settings left behind.

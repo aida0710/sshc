@@ -188,29 +188,12 @@ func (s *Service) planFileDelete(graph *config.Graph, request EditRequest) (plan
 	if err := s.appendRewrites(&prepared, rewritten); err != nil {
 		return planned{}, err
 	}
-	if err := s.discardHostMetadataInFile(&prepared, target); err != nil {
+	deletedPath := s.displayPath(target)
+	inDeletedFile := func(identity HostIdentity) bool { return identity.Path == deletedPath }
+	if err := s.discardHostMetadata(&prepared, inDeletedFile); err != nil {
 		return planned{}, err
 	}
 	return prepared, nil
-}
-
-// discardHostMetadataInFile は、消すファイルに書かれた接続先の sshc 固有の設定を、同じ
-// トランザクションで消す。残すと、ユーザーが自分で消した接続先の設定が「接続先が存在しない設定」
-// として出続ける。History からは、ファイルと一緒に戻せる。
-func (s *Service) discardHostMetadataInFile(prepared *planned, absolute string) error {
-	stored, precondition, err := s.metadata.Load()
-	if err != nil {
-		return err
-	}
-	remaining := WithoutHostsInFile(stored, s.displayPath(absolute))
-	if len(remaining.Hosts) == len(stored.Hosts) {
-		return nil
-	}
-	change, err := s.metadata.Change(remaining, precondition)
-	if err != nil {
-		return err
-	}
-	return s.addChange(prepared, change)
 }
 
 // rewrite は Include 行が変わった 1 つのファイルである。
