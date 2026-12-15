@@ -1,6 +1,7 @@
 package application
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"path"
@@ -227,8 +228,10 @@ type groupLayout struct {
 	metadataPrecondition storage.Precondition
 	connectionMoves      []groupRelocation
 	keyMoves             []groupRelocation
-	entryFile            *config.File
-	entryUpdated         []byte
+	// droppedFiles は、運ばずにこの操作で消す、何も書かれていない接続先のファイルである。
+	droppedFiles []string
+	entryFile    *config.File
+	entryUpdated []byte
 }
 
 // stage は、全局面を順に通す。並びに意味がある。
@@ -269,35 +272,78 @@ func (g *groupLayout) stageMoves() error {
 	}
 	g.metadataPrecondition = metadataPrecondition
 	g.updated = stored
+	carried := make([]groupRelocation, 0, len(g.connectionMoves))
+	for _, relocation := range g.connectionMoves {
+		dropped, err := g.dropEmptyConnectionFile(relocation)
+		if err != nil {
+			return err
+		}
+		if dropped {
+			g.droppedFiles = append(g.droppedFiles, relocation.from)
+			continue
+		}
+		carried = append(carried, relocation)
+	}
+	g.connectionMoves = carried
+	destinations := map[string]bool{}
 	for _, relocation := range append(append([]groupRelocation{}, g.connectionMoves...), g.keyMoves...) {
-		absoluteFrom := filepath.Join(g.root, filepath.FromSlash(relocation.from))
-		absoluteTo := filepath.Join(g.root, filepath.FromSlash(relocation.to))
-		if _, statErr := g.service.workspace.FileSystem().Lstat(absoluteTo); statErr == nil {
-			return ErrGroupExists
-		} else if !errors.Is(statErr, fs.ErrNotExist) {
-			return statErr
+		// 子のグループ 2 つが同じ名前のファイルを持つと、1 回の操作の中で行き先が重なる。
+		if destinations[relocation.to] {
+			return &GroupFileCollisionError{Path: relocation.to}
 		}
-		contents, readErr := g.service.workspace.FileSystem().ReadFile(absoluteFrom)
-		if readErr != nil {
-			return readErr
+		destinations[relocation.to] = true
+		if err := g.stageFileMove(relocation); err != nil {
+			return err
 		}
-		digest := storage.Digest(contents)
-		clear(contents)
-		g.prepared.moves = append(g.prepared.moves, storage.Move{
-			From:         absoluteFrom,
-			To:           absoluteTo,
-			Precondition: storage.Precondition{Exists: true, Digest: digest},
-		})
-		directory, dirErr := AbsolutePath(g.root, path.Dir(relocation.to))
-		if dirErr != nil {
-			return dirErr
-		}
-		g.prepared.directories = append(g.prepared.directories, directory)
 	}
 	for _, relocation := range g.connectionMoves {
 		g.updated = RelocateHostIdentities(g.updated, relocation.from, relocation.to)
 	}
 	g.updated.Groups = renameGroupMetadata(g.updated.Groups, g.renamed, g.discardPresentation)
+	return nil
+}
+
+// dropEmptyConnectionFile は、何も書かれていない接続先のファイルを、運ばずにこの操作で消す。消したら true を返す。
+// 最後の接続先を消した・移したあとの空のファイルは一覧に出ず、運ぶと行き先の同じ名前のファイルと重なって
+// 操作が断られる。History から戻せるようにバックアップを取る。
+func (g *groupLayout) dropEmptyConnectionFile(relocation groupRelocation) (bool, error) {
+	absolute := filepath.Join(g.root, filepath.FromSlash(relocation.from))
+	contents, err := g.service.workspace.FileSystem().ReadFile(absolute)
+	if err != nil {
+		return false, err
+	}
+	if len(bytes.TrimSpace(contents)) != 0 {
+		return false, nil
+	}
+	g.prepared.appendEmptiedFileRemoval(emptiedFile{absolute: absolute, relative: relocation.from, previous: contents})
+	return true, nil
+}
+
+// stageFileMove は、ファイル 1 つの移動をトランザクションへ載せる。行き先に同じ名前のファイルがあれば断る。
+func (g *groupLayout) stageFileMove(relocation groupRelocation) error {
+	absoluteFrom := filepath.Join(g.root, filepath.FromSlash(relocation.from))
+	absoluteTo := filepath.Join(g.root, filepath.FromSlash(relocation.to))
+	if _, statErr := g.service.workspace.FileSystem().Lstat(absoluteTo); statErr == nil {
+		return &GroupFileCollisionError{Path: relocation.to}
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return statErr
+	}
+	contents, readErr := g.service.workspace.FileSystem().ReadFile(absoluteFrom)
+	if readErr != nil {
+		return readErr
+	}
+	digest := storage.Digest(contents)
+	clear(contents)
+	g.prepared.moves = append(g.prepared.moves, storage.Move{
+		From:         absoluteFrom,
+		To:           absoluteTo,
+		Precondition: storage.Precondition{Exists: true, Digest: digest},
+	})
+	directory, dirErr := AbsolutePath(g.root, path.Dir(relocation.to))
+	if dirErr != nil {
+		return dirErr
+	}
+	g.prepared.directories = append(g.prepared.directories, directory)
 	return nil
 }
 
@@ -423,6 +469,9 @@ func (g *groupLayout) noteLeftovers() error {
 	for _, relocation := range append(append([]groupRelocation{}, g.connectionMoves...), g.keyMoves...) {
 		moving[relocation.from] = true
 	}
+	for _, dropped := range g.droppedFiles {
+		moving[dropped] = true
+	}
 	emptied, left, err := g.service.emptiedDirectories(sources, moving)
 	if err != nil {
 		return err
@@ -443,6 +492,16 @@ func (g *groupLayout) noteLeftovers() error {
 		})
 	}
 	return nil
+}
+
+// GroupFileCollisionError は、グループの名前変更・削除が運ぶファイルの行き先（Path）に、同じ名前の
+// ファイルがすでにあるか、同じ操作のほかのファイルが向かうことを報告する。
+type GroupFileCollisionError struct {
+	Path string
+}
+
+func (e *GroupFileCollisionError) Error() string {
+	return "a file of the same name is already at " + e.Path
 }
 
 // GroupBlockedError は、グループ操作が拒否した理由を報告する。

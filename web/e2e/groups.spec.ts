@@ -1,5 +1,5 @@
 import { chooseConnectionAction } from "./support/connections";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { clickAndAwait, expect, openSection, test, openApplication } from "./support/environment";
@@ -245,6 +245,41 @@ test("deleting a group's last connection and then the group leaves nothing to ti
   ]);
   expect(response.status()).toBe(200);
   await expect(groupList(page).getByRole("button", { name: "work", exact: true })).toHaveCount(0);
+  await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
+});
+
+test("deleting a group names the file in the way, and goes through once it is out of the way", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await createGroups(page, ["lab", "office"]);
+  const inLab = "Host r100\n\tHostName 192.0.2.10\n";
+  await installation.write("connections/lab/r100.conf", inLab);
+  // 何も書かれていないファイルは運ばないので、移動先の同じ名前のファイルと重ならない。
+  await installation.write("connections/lab/kestrel.conf", "");
+  await installation.write("connections/office/kestrel.conf", "Host kestrel\n\tHostName 192.0.2.30\n");
+  await installation.write("connections/office/r100.conf", "Host r100-office\n\tHostName 192.0.2.40\n");
+  await page.reload();
+
+  async function deleteLabIntoOffice() {
+    await openGroupMenu(page, "lab");
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Delete lab?" });
+    await dialog.getByLabel("Move its 1 connections to").selectOption("office");
+    await dialog.getByRole("button", { name: "Delete group" }).click();
+    return dialog;
+  }
+
+  const refused = await deleteLabIntoOffice();
+  await expect(refused.getByRole("alert")).toContainText("connections/office/r100.conf");
+  expect(await installation.read("connections/lab/r100.conf")).toBe(inLab);
+  await refused.getByRole("button", { name: "Cancel" }).click();
+
+  await installation.write("connections/office/r100-office.conf", await installation.read("connections/office/r100.conf"));
+  await rm(join(installation.home, ".ssh", "connections", "office", "r100.conf"));
+  await page.reload();
+  await expect(await deleteLabIntoOffice()).toHaveCount(0);
+  await expect(groupList(page).getByRole("button", { name: "lab", exact: true })).toHaveCount(0);
+  expect(await installation.read("connections/office/r100.conf")).toBe(inLab);
+  expect(await installation.read("connections/office/kestrel.conf")).toContain("Host kestrel");
   await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
 });
 

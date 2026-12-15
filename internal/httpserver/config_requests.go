@@ -312,7 +312,11 @@ func serviceProblem(c *echo.Context, err error) error {
 	var graphError *application.GraphError
 	var conflictError *application.ConflictError
 	var groupBlocked *application.GroupBlockedError
+	var groupFileCollision *application.GroupFileCollisionError
 	switch {
+	case errors.As(err, &groupFileCollision):
+		// 何も書き込まれていない。どのファイルが重なったかを返さないと、ユーザーは直す場所が分からない。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "group_file_exists", Detail: groupFileCollision.Path})
 	case errors.As(err, &groupBlocked):
 		// 何も書き込まれていない。blockers は transaction を組み立てる前に
 		// 計算され、ユーザーが必要とするのは素の 409 ではなくそれである。

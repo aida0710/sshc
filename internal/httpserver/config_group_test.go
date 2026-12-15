@@ -122,3 +122,18 @@ func TestGroupDeleteSucceedsWhenAConnectionInTheGroupNamesTheGroupsKey(t *testin
 	}
 	assertMovedConnectionNamesKey(t, harness, "archive")
 }
+
+func TestGroupDelete移動先に同じ名前のファイルがあるとそのファイルを添えて断る(t *testing.T) {
+	harness := groupKeyInsideGroupHarness(t)
+	writeWorkspaceFile(t, harness.workspace, "connections/archive/web.conf", []byte("Host web-old\n\tHostName 203.0.113.11\n"))
+
+	response := harness.call(t, http.MethodPost, "/api/v1/config/groups/delete",
+		map[string]string{"name": "work", "destination": "archive"}, true, true)
+
+	if response.Code != http.StatusConflict {
+		t.Fatalf("delete status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if problem := decodeProblem(t, response.Body.Bytes()); problem.Code != "group_file_exists" || problem.Detail != "connections/archive/web.conf" {
+		t.Errorf("problem = %+v, want group_file_exists naming connections/archive/web.conf", problem)
+	}
+}
