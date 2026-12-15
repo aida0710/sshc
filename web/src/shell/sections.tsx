@@ -112,7 +112,9 @@ export type SectionViewProps = {
 
 // pageScroller is what scrolls a page. On a phone the bottom bar floats over its end, so the end is padded
 // to scroll clear of the bar, and scrolling something into view (a form opened in a row) stops above it.
-const pageScroller = `h-full overflow-y-auto pb-(--mobile-navigation-inset) scroll-pb-(--mobile-navigation-inset) ${saveBarScrollRoom}`;
+// relative は、ページの中の隠した入力欄（sr-only。カードの radio など）の位置の基準をこの箱にする。外の箱が基準だと、
+// 入力欄がスクロールに付いて動かず、フォーカスしたときに外の箱のほうが動いて、ページが画面の外へ出る。
+const pageScroller = `relative h-full overflow-y-auto pb-(--mobile-navigation-inset) scroll-pb-(--mobile-navigation-inset) ${saveBarScrollRoom}`;
 
 export function SectionView(props: SectionViewProps) {
   if (props.section === "Terminal") {
