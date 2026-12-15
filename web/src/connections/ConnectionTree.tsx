@@ -202,6 +202,7 @@ export function ConnectionTree({
         os={item.os}
         colour={item.colour}
         tags={item.tags}
+        vpn={item.vpn}
         duplicateAlias={item.duplicateAlias}
         descriptionId={`${descriptionIdPrefix}-connection-${item.projectionOrder}`}
         opened={selected?.path === host.identity.path && selected.alias === host.identity.alias}

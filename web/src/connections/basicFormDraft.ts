@@ -111,6 +111,8 @@ export type BasicDraft = {
   hostName: DraftField;
   user: DraftField;
   port: DraftField;
+  // vpn は、この接続を通すVPNプロファイルの名前である。空はVPNを使わない。
+  vpn: string;
   selectedKey: string;
   passwordAction: PasswordAction;
   password: string;
@@ -131,6 +133,7 @@ export function initialDraft(detail: HostDetail, selectedKey = ""): BasicDraft {
     hostName: initialField(detail, "HostName"),
     user: initialField(detail, "User"),
     port: initialField(detail, "Port"),
+    vpn: detail.metadata.vpn ?? "",
     selectedKey,
     passwordAction: "unchanged",
     password: "",
@@ -198,6 +201,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     : port.value === port.state.value
       ? undefined
       : { action: "set" as const, value: Number(port.value) };
+  const vpnChange = draft.vpn === (detail.metadata.vpn ?? "") ? undefined : draft.vpn;
   const identityFileChange = keyState !== "editable" || selectedKey === initialKey
     ? undefined
     : selectedKey === ""
@@ -207,7 +211,8 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const draftHasExplicitKey = keyState === "custom" || keyState === "complex" ||
     (keyState === "editable" && selectedKey !== "");
   const passwordCleanup = credentials.assigned && draftHasExplicitKey;
-  const authenticationRouteChanged = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined;
+  const authenticationRouteChanged = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
+    vpnChange !== undefined;
   const confirmPasswordRoute = credentials.assigned && !draftHasExplicitKey && draft.passwordAction === "unchanged" &&
     (authenticationRouteChanged || eligibility?.passwordBinding === "stale");
   const confirmTOTPRoute = credentials.assignedTOTP !== "" && draft.totpAction === "unchanged" &&
@@ -281,7 +286,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const passwordAllowed = passwordChange.kind === "remove" || passwordChange.kind === "unchanged" ||
     (!draftHasExplicitKey && nonIdentityBlockers.length === 0);
   const dirty = hostNameChange !== undefined || userChange !== undefined || portChange !== undefined ||
-    identityFileChange !== undefined || changesPassword || hasKeyPassphraseDraft || changesTOTP;
+    vpnChange !== undefined || identityFileChange !== undefined || changesPassword || hasKeyPassphraseDraft || changesTOTP;
   const vaultOpen = vault?.unlocked === true && credentialOptionsStatus === "ready";
   const passwordResourcesReady = vaultOpen && eligibility !== null;
   const keyPassphraseResourcesReady = vaultOpen && keyOptionsStatus === "ready";
@@ -309,6 +314,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
     if (userChange !== undefined) built.user = userChange;
     if (portChange !== undefined) built.port = portChange;
     if (identityFileChange !== undefined) built.identityFile = identityFileChange;
+    if (vpnChange !== undefined) built.vpn = vpnChange;
     return built;
   }
 

@@ -4633,6 +4633,7 @@ export interface components {
             user?: components["schemas"]["ConnectionStringChange"];
             port?: components["schemas"]["ConnectionPortChange"];
             identityFile?: components["schemas"]["ConnectionIdentityFileChange"];
+            vpn?: string;
             password: components["schemas"]["UpdateConnectionPassword"];
             keyPassphrase: components["schemas"]["UpdateConnectionKeyPassphrase"];
             totp: components["schemas"]["UpdateConnectionTOTP"];

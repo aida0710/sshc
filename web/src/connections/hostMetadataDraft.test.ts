@@ -34,9 +34,9 @@ describe("sameHostMetadata", () => {
 
 describe("withOptionalChoice", () => {
   it("sets a chosen value and removes the field for the empty choice", () => {
-    const chosen = withOptionalChoice({ identity }, "vpn", "tundra");
-    expect(chosen).toEqual({ identity, vpn: "tundra" });
-    expect(withOptionalChoice(chosen, "vpn", "")).toEqual({ identity });
+    const chosen = withOptionalChoice({ identity }, "encoding", "euc-jp");
+    expect(chosen).toEqual({ identity, encoding: "euc-jp" });
+    expect(withOptionalChoice(chosen, "encoding", "")).toEqual({ identity });
   });
 });
 

@@ -885,3 +885,30 @@ test("a connection keeps its own terminal background colour, and can return to t
   await choice.getByRole("button", { name: "Use the preset's" }).click();
   await expect(page.getByLabel("Terminal background colour", { exact: true }).and(page.locator("input"))).toHaveCount(0);
 });
+
+test("chooses the VPN beside the destination, and shows the route in front of the address afterwards", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", JSON.stringify({
+    schemaVersion: metadataSchemaVersion,
+    vpnProfiles: [{ id: "a".repeat(32), name: "office-vpn", backend: "wireguard", wireguard: { servers: ["vpn.example.jp"] } }],
+  }));
+  const before = await installation.read("conf.d/10-home.conf");
+  await openApplication(page, installation);
+  await openSection(page, "Connections");
+  const list = page.getByRole("navigation", { name: "Connections" });
+  await list.getByRole("button", { name: "nas", exact: true }).click();
+  const summary = page.locator("[data-connection-summary]");
+  await expect(summary).not.toContainText("office-vpn");
+
+  await page.getByRole("tabpanel", { name: "Basic" }).getByLabel("VPN", { exact: true }).selectOption("office-vpn");
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
+
+  await expect(summary).toContainText("office-vpn");
+  await expect(list.getByRole("button", { name: "nas", exact: true })).toContainText("office-vpn");
+  const metadata = JSON.parse(await installation.read("sshc/metadata.json")) as { hosts: { identity: { alias: string }; vpn?: string }[] };
+  expect(metadata.hosts.find((host) => host.identity.alias === "nas")?.vpn).toBe("office-vpn");
+  // VPN は sshc だけの設定なので、接続先のファイルには書かない。
+  expect(await installation.read("conf.d/10-home.conf")).toBe(before);
+
+  await openSection(page, "Home");
+  await expect(page.getByRole("button", { name: /nas/ }).first()).toContainText("office-vpn");
+});

@@ -2698,6 +2698,7 @@ type UpdateConnectionRequest struct {
 	Port          *ConnectionPortChange         `json:"port,omitempty"`
 	Totp          UpdateConnectionTOTP          `json:"totp"`
 	User          *ConnectionStringChange       `json:"user,omitempty"`
+	Vpn           *string                       `json:"vpn,omitempty"`
 }
 
 // UpdateConnectionTOTP defines model for UpdateConnectionTOTP.

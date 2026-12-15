@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { tagClass } from "../ui/Tag";
+import { VPNRoute } from "../vpn/VPNRoute";
 
 // 接続先のカードの形。Home の一覧（QuickConnectBrowser）と、SFTP の何も開いていないペイン（SFTPQuickHosts）が
 // 同じ形で描く。押したときの動きは使う側が決める。
@@ -28,11 +29,13 @@ export type LastConnected = { at: string; label: string };
 // ConnectionCardBody は、カードの中身。印、名前の行（名前、最後に接続した日時のバッジ、名前の重なりの印）、
 // 住所の行、状態の行（status）、右端（end）。最後に接続した日時は名前の横のバッジにするので、バッジのあるカードも
 // 無いカードも同じ高さになる。
-export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias = false, address, status, end }: {
+export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias = false, vpn = "", address, status, end }: {
   icon: ReactNode;
   name: string;
   lastConnected: LastConnected | null;
   duplicateAlias?: boolean;
+  // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
+  vpn?: string;
   address: string;
   status?: ReactNode;
   end?: ReactNode;
@@ -49,7 +52,10 @@ export function ConnectionCardBody({ icon, name, lastConnected, duplicateAlias =
           )}
           {duplicateAlias ? <span role="img" aria-label={t("browser.duplicateAlias")} className="text-notice-ink"><Icon name="warning" className="size-3.5" /></span> : null}
         </span>
-        <span className="mt-0.5 block truncate font-mono text-xs text-ink-faint" title={address}>{address}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-1">
+          <VPNRoute name={vpn} leadsToAddress />
+          <span className="truncate font-mono text-xs text-ink-faint" title={address}>{address}</span>
+        </span>
         {status}
       </span>
       {end}

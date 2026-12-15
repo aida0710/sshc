@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
-import { VPNProfileChip } from "../vpn/VPNProfileChip";
+import { VPNRoute } from "../vpn/VPNRoute";
 import { useSessionDestination } from "./sessionDestination";
 import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForConnection } from "./sessionStatus";
 import { WorkingMark } from "../ui/WorkingMark";
@@ -13,15 +13,13 @@ import { IconButton } from "../ui/IconButton";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
 import { readableInkOn } from "../theme/accentColor";
 
-// detailSize は、見出しの名前の後ろに並べる行き先とバッジの大きさである。残りの幅に全文が入らなければ「…」で縮むが、
+// detailSize は、見出しの名前の後ろに並べるVPNのルートと行き先の大きさである。残りの幅に全文が入らなければ「…」で縮むが、
 // 112px（basis-28）より狭くはしない。112px（それより短いものは全文の幅）も残らなければ、次の行へ折り返して隠れる。
-// 112px より狭いと、VPN のバッジは「VPN経由：」の後ろのルートの名前がほとんど見えず、出しても役に立たない（行き先なら
-// 約15字が見える幅）。並んだものは残りの幅を同じだけ分け合うので、VPN のバッジが並びに加わると、それまで広がっていた
-// 行き先は 112px まで縮む。折り返すかどうかは 112px で決まるので、行き先を全文にしてからバッジを出す形にはできない。
+// 112px より狭いと、VPN のルートも行き先も数文字しか見えず、出しても役に立たない（行き先なら約15字が見える幅）。
+// 並んだものは残りの幅を同じだけ分け合うので、VPN のルートが前に加わると、それまで広がっていた行き先は 112px まで縮む。
 const detailSize = "min-w-0 grow basis-28 max-w-max";
 
-// detailRowHeight は、行き先とバッジの行の高さである。いちばん高い VPN のバッジ（10px の字の行 15px、上下の余白 4px、枠 2px）に
-// 合わせる。低いとバッジの下の枠が切れ、高いと折り返して隠したはずの次の行の上の端が見える。
+// detailRowHeight は、VPNのルートと行き先の行の高さである。低いと字の下が切れ、高いと折り返して隠したはずの次の行の上の端が見える。
 const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
@@ -87,14 +85,15 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             // 行の先頭のものは折り返せないので、幅の無い ::before を先頭に置き、行き先もバッジと同じく隠れるようにする。
             // 名前との間は ::before の後ろの間なので、名前が幅を使い切ったときは、この間も取らない。
             <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight}`}>
+              <VPNRoute name={vpnProfile} leadsToAddress className={detailSize} />
               <span title={destination} className={`truncate font-mono text-xs text-ink-faint ${detailSize}`}>{destination}</span>
               {stateText}
-              <VPNProfileChip name={vpnProfile} className={detailSize} />
             </div>
           )}
         </div>
         {mobile ? (
           <p className="mt-px flex min-w-0 items-center gap-1 pl-[17px] text-xs text-ink-faint">
+            <VPNRoute name={vpnProfile} leadsToAddress className="max-w-[50%]" />
             <span title={destination} className="truncate">{destination}</span>
             {saysState ? <span className={`shrink-0 ${sessionStatusTone(session)}`}>· {connectionStatus}</span> : null}
           </p>

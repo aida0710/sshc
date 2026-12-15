@@ -166,10 +166,10 @@ describe("SFTPPanel uploads", () => {
   it("says which VPN route the chosen host is reached through", async () => {
     render(<SFTPPanel aliases={["edge"]} hostVPN={new Map([["edge", "tundra"]])} />);
 
-    expect(screen.queryByText(/^VPN: /)).toBeNull();
+    expect(screen.queryByTitle(/goes through the VPN route/)).toBeNull();
     await chooseHost("edge");
 
-    expect(await screen.findByText("VPN: tundra")).toBeVisible();
+    expect(await screen.findByTitle("This connection goes through the VPN route tundra.")).toBeVisible();
   });
 
   it("connects as soon as a host is chosen, without a further Connect", async () => {

@@ -31,9 +31,9 @@ Renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh`
 
 ## Four connection tabs
 
-- **Basic**: host, user, port, authentication
+- **Basic**: host, user, port, VPN, authentication
 - **Advanced**: the jump host (ProxyJump), port forwarding and the other directives
-- **Display & terminal**: colour, OS icon, tags, display order, the terminal's palette and encoding, the VPN, and the other sshc-only behavior
+- **Display & terminal**: colour, OS icon, tags, display order, the terminal's palette and encoding, and the other sshc-only behavior
 - **Resolved values**: effective values, sources, warnings
 
 Changing a value on a tab brings up a bar at the bottom of the screen with **Discard changes** and **Save**; nothing is written to the config file until it is saved (the same bar as [saving settings](/en/reference/settings#saving-settings)). Clearing a value removes its connection-specific directive and restores OpenSSH inheritance. Renaming, moving to a group, duplicating, the comment, the storage file, deleting, and **Edit as text** for the raw Host block are in the **…** at the top of the connection.

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import type { HostDetail, HostMetadata } from "../api/config";
-import type { VPNProfile } from "../api/vpn";
 import { CheckboxField, control } from "../ui/form";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
 import { Button, Notice } from "../ui/surface";
@@ -14,7 +13,6 @@ import {
   sameHostMetadata,
   withOptionalChoice,
 } from "./hostMetadataDraft";
-import { HostVPNProfileField } from "./HostVPNProfileField";
 import { EditorSection } from "./EditorSection";
 import { useDraftSave } from "./useDraftSave";
 import { useReportDirty } from "./useReportDirty";
@@ -30,19 +28,16 @@ type HostInspectorProps = {
   detail: HostDetail;
   // onSave は、下書きを保存する。保存できなかったときは reject する。
   onSave: (metadata: HostMetadata) => Promise<void>;
-  // vpnProfiles は、この接続を通せるVPNプロファイルである。
-  vpnProfiles?: VPNProfile[] | undefined;
   onDirtyChange?: ((dirty: boolean) => void) | undefined;
   onDiscardReady?: ((discard: (() => void) | null) => void) | undefined;
   disabled?: boolean | undefined;
 };
 
 // HostInspector は、接続エディタの「表示とターミナル」のタブである。sshc だけが使う接続ごとの設定
-// （一覧での見え方、ターミナル、VPN）を下書きとして編集し、保存を押したときにまとめて保存する。
+// （一覧での見え方、ターミナル）を下書きとして編集し、保存を押したときにまとめて保存する。
 export function HostInspector({
   detail,
   onSave,
-  vpnProfiles = [],
   onDirtyChange,
   onDiscardReady,
   disabled = false,
@@ -217,16 +212,6 @@ export function HostInspector({
               onChange={(checked) => setDraft({ ...draft, tmux: checked })}
             />
           </FieldRowNote>
-        </EditorSection>
-
-        <EditorSection title={t("inspector.vpnHeading")}>
-          <HostVPNProfileField
-            detail={detail}
-            value={draft.vpn ?? ""}
-            saved={saved.vpn ?? ""}
-            profiles={vpnProfiles}
-            onChange={(profile) => setDraft(withOptionalChoice(draft, "vpn", profile))}
-          />
         </EditorSection>
       </fieldset>
 

@@ -90,10 +90,10 @@ describe("TerminalView", () => {
       <TerminalView session={ssh} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} vpnProfile="tundra" />,
     );
 
-    expect(screen.getByText("VPN: tundra")).toBeVisible();
+    expect(screen.getByTitle("This connection goes through the VPN route tundra.")).toBeVisible();
 
     rerender(<TerminalView session={ssh} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} />);
-    expect(screen.queryByText(/^VPN: /)).toBeNull();
+    expect(screen.queryByTitle(/goes through the VPN route/)).toBeNull();
   });
 
   it("retains normal cursor blinking when reduced motion is disabled", () => {

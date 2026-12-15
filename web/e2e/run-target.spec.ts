@@ -480,8 +480,9 @@ test("keeps this machine's split view while a remote session engine is shown", a
   expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-split-view-pane")))).toEqual(splitSessions);
 });
 
-// バッジは、縮まないと狭いペインで見出しのボタンに重なる長さにする（VPN プロファイルの名前は48字まで）。
+// VPNのルートは、縮まないと狭いペインで見出しのボタンに重なる長さにする（VPN プロファイルの名前は48字まで）。
 const vpnRoute = "pelican-office-ikev2-primary-route-build-farm";
+const vpnRouteIn = (terminal: Locator) => terminal.locator("[data-vpn-route]");
 
 // splitRemoteSessionsInRow は、bastion のセッション titles を、左から順に右へ足して分割表示に並べ、そのペインを返す。
 async function splitRemoteSessionsInRow(page: Page, titles: readonly string[]): Promise<Locator[]> {
@@ -507,7 +508,7 @@ test("shows the VPN route whole and clear of the buttons in a pane wide enough f
   for (const terminal of await splitRemoteSessionsInRow(page, titles)) {
     const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
     // この幅では縮めれば入りきるので、バッジは隠れずに見え、バッジの箱そのものがボタンの手前で終わる。バッジの上下も切れない。
-    const chip = terminal.getByText(`VPN: ${vpnRoute}`, { exact: true });
+    const chip = vpnRouteIn(terminal);
     const visible = await visibleBox(chip);
     expect(visible.width).toBeGreaterThan(0);
     expect(visible.height).toBe(visible.wholeHeight);
@@ -528,7 +529,7 @@ test("keeps a long connection name whole in a pane with room for it, hiding the 
   const [name, address] = await terminal!.getByText(longTitle, { exact: true }).all();
   expect(await isShortened(name!)).toBe(false);
   const find = (await terminal!.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
-  for (const detail of [address!, terminal!.getByText(`VPN: ${vpnRoute}`, { exact: true })]) {
+  for (const detail of [address!, vpnRouteIn(terminal!)]) {
     const visible = await visibleBox(detail);
     if (visible.width > 0) expect(visible.right).toBeLessThanOrEqual(find.x);
   }
@@ -546,7 +547,7 @@ test("keeps the connection names in narrow panes' headers whole, and hides the a
     // bastion の SSH の設定にこの接続先は無いので、名前の右の行き先も接続名と同じ文字になる。
     await expect(terminal.getByText(title, { exact: true })).toHaveCount(2);
     const [name, address] = await terminal.getByText(title, { exact: true }).all();
-    const details = [address!, terminal.getByText(`VPN: ${vpnRoute}`, { exact: true })];
+    const details = [address!, vpnRouteIn(terminal)];
     const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
     for (const detail of details) {
       const visible = await visibleBox(detail);

@@ -6,6 +6,7 @@ import { connectionAddress } from "./connectionAddress";
 import { draggableCursor } from "../ui/dragAndDropLook";
 import { Icon } from "../ui/icons";
 import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
+import { VPNRoute } from "../vpn/VPNRoute";
 
 function targetFor(host: HostEntry): string {
   const address = connectionAddress({ hostName: host.hostName ?? "", user: host.user ?? "", port: host.port ?? "" });
@@ -22,6 +23,8 @@ type ConnectionRowProps = {
   os: HostMetadata["os"];
   colour: string;
   tags: readonly string[];
+  // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
+  vpn: string;
   duplicateAlias: boolean;
   descriptionId: string;
   // opened はエディタで開いている行、chosen は複数選択に入っている行。
@@ -44,7 +47,7 @@ type ConnectionRowProps = {
 
 // ConnectionRow は、接続先の一覧の1行（開く・選ぶボタンと、その接続先の「…」）である。
 export function ConnectionRow({
-  host, columns, os, colour, tags, duplicateAlias, descriptionId,
+  host, columns, os, colour, tags, vpn, duplicateAlias, descriptionId,
   opened, chosen, choosing, showCheckbox, draggable,
   menuItems, menuOpen, onMenuOpenChange,
   onClick, onPointerDown, onPointerEnd, onDragStart, onDragEnd,
@@ -104,7 +107,10 @@ export function ConnectionRow({
           {columns === undefined ? (
             <span className="min-w-0 flex-1">
               {aliasLine}
-              <span title={destination} className="block truncate font-mono text-2xs leading-4 text-ink-faint">{destination}</span>
+              <span className="flex min-w-0 items-center gap-1 leading-4">
+                <VPNRoute name={vpn} leadsToAddress className="text-2xs" />
+                <span title={destination} className="truncate font-mono text-2xs text-ink-faint">{destination}</span>
+              </span>
               {tags.length === 0 ? null : <span aria-hidden="true" className="mt-1 flex flex-wrap gap-1">{tagLabels}</span>}
             </span>
           ) : (
@@ -113,7 +119,10 @@ export function ConnectionRow({
                 {aliasLine}
                 {tags.length === 0 ? null : <span aria-hidden="true" className="flex gap-1">{tagLabels}</span>}
               </span>
-              <span title={destination} className="truncate text-xs text-ink-muted">{destination}</span>
+              <span className="flex min-w-0 items-center gap-1">
+                <VPNRoute name={vpn} leadsToAddress />
+                <span title={destination} className="truncate text-xs text-ink-muted">{destination}</span>
+              </span>
               <span className="truncate text-xs text-ink-muted">{columns.lastConnected}</span>
             </span>
           )}
@@ -133,7 +142,7 @@ export function ConnectionRow({
         </div>
       )}
       <span id={descriptionId} className="sr-only">
-        {[duplicateAlias ? t("tree.duplicateAlias") : "", targetFor(host), host.file.path ?? host.file.absolute].filter(Boolean).join(", ")}
+        {[duplicateAlias ? t("tree.duplicateAlias") : "", vpn === "" ? "" : t("vpn.routeHint", { name: vpn }), targetFor(host), host.file.path ?? host.file.absolute].filter(Boolean).join(", ")}
       </span>
     </li>
   );

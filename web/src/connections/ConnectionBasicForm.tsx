@@ -2,6 +2,7 @@ import { useEngineApis } from "../shell/engineApis";
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Problem } from "../api/client";
 import type { HostDetail, UpdateConnectionRequest } from "../api/config";
+import type { VPNProfile } from "../api/vpn";
 import { type ConnectionSecretsApi } from "./secretsApi";
 import { useTranslate } from "../i18n/context";
 import { type KeysApi } from "../keys/api";
@@ -15,6 +16,7 @@ import { BasicPrivateKeyField } from "./BasicPrivateKeyField";
 import { BasicTOTPSection } from "./BasicTOTPSection";
 import { ConnectionDestinationFields } from "./ConnectionDestinationFields";
 import { EditorSection } from "./EditorSection";
+import { HostVPNProfileField } from "./HostVPNProfileField";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import {
   clearedKeyPassphrase,
@@ -41,6 +43,8 @@ type ConnectionBasicFormProps = {
   preferredKey?: GeneratedPrivateKeyHandoff | null | undefined;
   onPreferredKeyApplied?: (() => void) | undefined;
   savedState?: ConnectionSavedState | undefined;
+  // vpnProfiles は、この接続を通せるVPNプロファイルである。
+  vpnProfiles?: VPNProfile[] | undefined;
   onDirtyChange?: ((dirty: boolean) => void) | undefined;
   onDiscardReady?: ((discard: (() => void) | null) => void) | undefined;
   disabled?: boolean | undefined;
@@ -60,6 +64,7 @@ export function ConnectionBasicForm({
   preferredKey = null,
   onPreferredKeyApplied,
   savedState,
+  vpnProfiles = [],
   onDirtyChange,
   onDiscardReady,
   disabled = false,
@@ -71,7 +76,8 @@ export function ConnectionBasicForm({
   const keys = keysOverride ?? engineApis.keys;
   const secretsApi = secretsOverride ?? engineApis.secrets;
   const identity = detail.form.entry.identity;
-  const resetKey = draftResetKey(identity, detail.file.contents);
+  // VPNプロファイルは設定ファイルではなくmetadataにあるので、ファイルの版とは別に見る。
+  const resetKey = `${draftResetKey(identity, detail.file.contents)}\u0000${detail.metadata.vpn ?? ""}`;
   const secrets = useConnectionSecrets({ detail, resetKey, keys, secrets: secretsApi, savedState });
   const keySelection = useMemo(
     () => keySelectionOf(detail, { identities: secrets.privateKeys, available: secrets.keyOptionsStatus === "ready", preferredKey }),
@@ -88,8 +94,8 @@ export function ConnectionBasicForm({
   // they are left out; wiping them would change the reference, and the written
   // draft would count as unsaved again while the page reads it back.
   const savedDraft = useMemo(
-    () => ({ hostName: draft.hostName, user: draft.user, port: draft.port, selectedKey: draft.selectedKey }),
-    [draft.hostName, draft.user, draft.port, draft.selectedKey],
+    () => ({ hostName: draft.hostName, user: draft.user, port: draft.port, vpn: draft.vpn, selectedKey: draft.selectedKey }),
+    [draft.hostName, draft.user, draft.port, draft.vpn, draft.selectedKey],
   );
   const { saving, written, save: saveDraft } = useDraftSave({ draft: savedDraft, saved: detail });
   const dirty = !written && derived.dirty;
@@ -244,6 +250,13 @@ export function ConnectionBasicForm({
           hostName={destination("hostName", derived.hostError || serverHostError)}
           user={destination("user", derived.userError || serverUserError)}
           port={destination("port", derived.portError || serverPortError)}
+        />
+        <HostVPNProfileField
+          // HostName が無ければ、OpenSSH は alias をそのまま接続先にする。
+          hostName={draft.hostName.state.origin === "complex" ? null : draft.hostName.value || identity.alias}
+          value={draft.vpn}
+          profiles={vpnProfiles}
+          onChange={(vpn) => edit({ vpn }, true)}
         />
       </EditorSection>
 

@@ -7,10 +7,12 @@ import { SFTPQuickHosts } from "./SFTPQuickHosts";
 
 // SFTPNoHostChosen は、接続先を選んでいないペイン。見出しの行の右に［接続先を選択］を置き、その下に、選ばずに
 // すぐ開ける接続先（SFTPQuickHosts）を Home と同じカードで並べる。見出しは、画面の見出し（h2）の下なので h3 にする。
-export function SFTPNoHostChosen({ aliases, hosts, hostLook, onChooseHost, onChoose }: {
+export function SFTPNoHostChosen({ aliases, hosts, hostLook, hostVPN, onChooseHost, onChoose }: {
   aliases: readonly string[];
   hosts: readonly HostEntry[];
   hostLook: ReadonlyMap<string, HostLook>;
+  // hostVPN は、alias ごとに通るVPNルートの名前である。
+  hostVPN?: ReadonlyMap<string, string> | undefined;
   // onChooseHost は、接続先の選択を開く。無ければ［接続先を選択］を出さない。
   onChooseHost: (() => void) | undefined;
   onChoose: (alias: string) => void;
@@ -23,7 +25,7 @@ export function SFTPNoHostChosen({ aliases, hosts, hostLook, onChooseHost, onCho
         <h3 id={headingId} className="text-lg font-semibold text-ink">{t("sftp.noHostChosen")}</h3>
         {onChooseHost === undefined ? null : <Button kind="primary" onClick={onChooseHost}>{t("sftp.chooseHostAction")}</Button>}
       </div>
-      <SFTPQuickHosts aliases={aliases} hosts={hosts} hostLook={hostLook} onChoose={onChoose} />
+      <SFTPQuickHosts aliases={aliases} hosts={hosts} hostLook={hostLook} hostVPN={hostVPN} onChoose={onChoose} />
     </section>
   );
 }

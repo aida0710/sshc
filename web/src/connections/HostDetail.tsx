@@ -201,6 +201,7 @@ export function HostDetailPanel({
               savedState={savedState}
               problem={problem}
               onSave={onBasicSave}
+              vpnProfiles={vpnProfiles}
               secrets={integrations}
               preferredKey={preferredKey}
               onPreferredKeyApplied={onPreferredKeyApplied}
@@ -250,7 +251,6 @@ export function HostDetailPanel({
             <HostInspector
               detail={detail}
               onSave={onMetadataSave}
-              vpnProfiles={vpnProfiles}
               onDirtyChange={setSshcDirty}
               onDiscardReady={discardReceivers.Sshc}
               disabled={disabled || basicDirty || advancedDirty}
