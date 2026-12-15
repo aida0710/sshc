@@ -72,7 +72,7 @@ func TestMouseReportingLeftByADisconnectedProgramIsOffBeforeTheReconnectedShellS
 
 	// 切断の知らせより前に戻すので、知らせも新しいシェルも通常の画面へ出る。新しいシェルが
 	// 有効にしたモードは、戻したあとに届くので効いたままになる。
-	requireInOrder(t, snapshotOf(session), mouseReportingProgram, reset, "SSH接続が切れました", nextShellPrompt)
+	requireInOrder(t, snapshotOf(session), mouseReportingProgram, reset, "SSH接続が切断されました", nextShellPrompt)
 }
 
 func TestModesLeftByAnExitedShellAreOffBeforeAManualReconnectStartsANewShell(t *testing.T) {
@@ -122,7 +122,7 @@ func TestTheReasonAConnectionWasLostIsWrittenAfterTheModesAreReset(t *testing.T)
 	testwait.Until(t, func() bool { return bytes.Contains(snapshotOf(session), []byte(nextShellPrompt)) })
 
 	// 戻す前に書くと、理由は代替画面に書かれ、戻したときに見えなくなる。
-	requireInOrder(t, snapshotOf(session), fullScreenProgram, reset, reason, "SSH接続が切れました", nextShellPrompt)
+	requireInOrder(t, snapshotOf(session), fullScreenProgram, reset, reason, "SSH接続が切断されました", nextShellPrompt)
 }
 
 func TestModesAreResetBeforeTheNoticeThatAutomaticReconnectStopped(t *testing.T) {
@@ -149,7 +149,7 @@ func TestModesAreResetBeforeTheNoticeThatAutomaticReconnectStopped(t *testing.T)
 	testwait.Until(t, func() bool { return !session.Live() })
 
 	requireInOrder(t, snapshotOf(session),
-		mouseReportingProgram, reset, "SSH接続が切れました", rejection, reset, "自動再接続を停止しました")
+		mouseReportingProgram, reset, "SSH接続が切断されました", rejection, reset, "自動再接続を停止しました")
 }
 
 // 開き直せない試みが続いて自動再接続の上限に達したときも、開き直せなかった理由と
@@ -170,7 +170,7 @@ func TestModesAreResetBeforeTheNoticesThatReopeningFailedAndTheLimitWasReached(t
 	testwait.Until(t, func() bool { return !session.Live() })
 
 	requireInOrder(t, snapshotOf(session),
-		fullScreenProgram, reset, "SSH接続が切れました", context.DeadlineExceeded.Error(), "再接続できる回数の上限に達しました")
+		fullScreenProgram, reset, "SSH接続が切断されました", context.DeadlineExceeded.Error(), "再接続できる回数の上限に達しました")
 }
 
 // 再接続を待っているあいだに止めたときも、止めた知らせは戻したあとの通常の画面へ出る。
@@ -195,7 +195,7 @@ func TestModesAreResetBeforeTheNoticeThatReconnectingWasStoppedWhileWaiting(t *t
 	}
 	testwait.Until(t, func() bool { return !session.Live() })
 
-	requireInOrder(t, snapshotOf(session), fullScreenProgram, reset, "SSH接続が切れました", "再接続を停止しました")
+	requireInOrder(t, snapshotOf(session), fullScreenProgram, reset, "SSH接続が切断されました", "再接続を停止しました")
 }
 
 // 最初の接続が失敗したときは自動再接続しないが、終わったプロセスのあとには戻す列を

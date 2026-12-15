@@ -126,7 +126,7 @@ func (manager *Manager) start(ctx context.Context, profile Profile, secrets Secr
 			manager.state(profile.Name).keepFailureLogs(kept)
 			// 行はルートの記録に重ねない。sshc vpn logs と画面の「ログ」は、記録と残したログを
 			// 並べて見せる。重ねると同じ行が2回並び、記録の上限の行数から前の段階の行を押し出す。
-			connectionlog.Say(ctx, connectionlog.Detailed, "コンテナのログ（最後の%d行まで）を残しました。", maxShownOutputLines)
+			connectionlog.Say(ctx, connectionlog.Detailed, "コンテナのログ（最後の%d行まで）を保存しました。", maxShownOutputLines)
 			showOutputOutsideTheRecord(ctx, connectionlog.Detailed, kept)
 		}
 		// 呼び出し側が諦めた場合も片付ける。stopContainer は ctx の取り消しに
@@ -350,7 +350,7 @@ func (manager *Manager) containerLogs(ctx context.Context, name string, secrets 
 	output, err := manager.docker.combined(ctx, "logs", "--tail", strconv.Itoa(maxShownOutputLines), name)
 	var failure *dockerFailure
 	if errors.As(err, &failure) {
-		connectionlog.Say(ctx, connectionlog.Full, "コンテナのログを最後まで読めませんでした（%v）。", failure.cause)
+		connectionlog.Say(ctx, connectionlog.Full, "コンテナのログを最後まで読み込めませんでした（%v）。", failure.cause)
 		output = failure.output
 	}
 	return lastBytes(redactLogs(strings.TrimSpace(output), secrets), maxLogBytes)

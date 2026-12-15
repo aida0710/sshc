@@ -719,7 +719,7 @@ func (s *Session) pump(now func() time.Time) {
 		}
 
 		if connectionErr != nil && ready.userInitiated {
-			// 一度も接続できていない接続を「切れました」として試し直さない。
+			// 一度も接続できていない接続を「切断されました」として試し直さない。
 			// 失敗の理由は接続ログとしてターミナルに出ている。
 			s.recordConnectionFailure(connectionErr)
 			s.announceEnterToReconnect(info)

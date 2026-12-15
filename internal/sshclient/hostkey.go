@@ -178,7 +178,7 @@ func (lookup *hostKeyLookup) callback(prompt Prompter, trace *tracer) ssh.HostKe
 		}
 		acceptedUnknownHost := verdict.outcome == hostKeyTrusted || verdict.outcome == hostKeyConfirmed
 		if acceptedUnknownHost && verdict.rememberedIn == "" {
-			trace.say(connectionlog.Detailed, "この鍵はknown_hostsに書きません。次の接続でも同じ確認になります。")
+			trace.say(connectionlog.Detailed, "この鍵はknown_hostsに保存しません。次回の接続でも確認が必要です。")
 		}
 		return nil
 	}

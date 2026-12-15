@@ -7,7 +7,7 @@ import "sshc/internal/vpn"
 
 // openVPNDirectiveReasons は、OpenVPN の指示ひとつを断った理由の言い方である。
 var openVPNDirectiveReasons = map[vpn.Reason]string{
-	vpn.ReasonFileReference: "「%[1]s」はファイルを指定しています。コンテナからはファイルを読めないため、" +
+	vpn.ReasonFileReference: "「%[1]s」はファイルを指定しています。コンテナからはファイルを読み込めないため、" +
 		"中身を<%[1]s>〜</%[1]s>の形で設定ファイルに埋め込んでください。",
 	vpn.ReasonServerMode:        "「%s」は、VPNサーバー用の設定のため使用できません。",
 	vpn.ReasonUnlistedDirective: "「%s」に、sshcで使用できない値があります。",

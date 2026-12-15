@@ -353,7 +353,7 @@ func (manager *Manager) startLocked(ctx context.Context, profileName string, sou
 	// 残すより分かりやすい。
 	manager.closeRelay(state)
 	if ours {
-		connectionlog.Say(ctx, connectionlog.Detailed, "設定やシークレットが変わったか、停止していたため、コンテナ「%s」を作り直します。", name)
+		connectionlog.Say(ctx, connectionlog.Detailed, "設定やシークレットが変更されたか、停止していたため、コンテナ「%s」を再作成します。", name)
 		manager.stopContainer(ctx, name)
 	}
 	defer state.enterPhase("")

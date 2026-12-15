@@ -90,7 +90,7 @@ func TestTheLogOfAnSSHSessionKeepsOnlyTheShellsOutputOnceItIsReady(t *testing.T)
 	}
 	shell.exit(terminal.ExitInfo{Code: 0})
 	testwait.Until(t, func() bool { return !session.Live() && log.isClosed() })
-	if got := log.noted(); strings.Join(got, "|") != "接続しました。|接続が切れました。|セッションが終了しました。" {
+	if got := log.noted(); strings.Join(got, "|") != "接続しました。|接続が切断されました。|セッションが終了しました。" {
 		t.Fatalf("notes = %q", got)
 	}
 }
@@ -108,7 +108,7 @@ func TestTheLogSaysWhenTheConnectionWasLostAndWhenItCameBack(t *testing.T) {
 	testwait.Until(t, second.watching)
 	second.shell("back$ ")
 	testwait.Until(t, func() bool { return strings.Contains(log.output(), "back$ ") })
-	if got := log.noted(); strings.Join(got, "|") != "接続しました。|接続が切れました。|再接続しました。" {
+	if got := log.noted(); strings.Join(got, "|") != "接続しました。|接続が切断されました。|再接続しました。" {
 		t.Fatalf("notes = %q", got)
 	}
 	if first.watching() {

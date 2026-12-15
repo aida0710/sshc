@@ -457,7 +457,7 @@ func TestANoteComesAfterTheLinesShownBeforeIt(t *testing.T) {
 			got := readLog(t, func(log *Log) {
 				log.Hide(secrets)
 				log.Write([]byte("one\r\ntwo\r\n$ "))
-				log.Note("接続が切れました。")
+				log.Note("接続が切断されました。")
 				log.Write([]byte("\r\nthree\r\nfour\r\n"))
 				log.Note("セッションが終了しました。")
 			})
@@ -468,7 +468,7 @@ func TestANoteComesAfterTheLinesShownBeforeIt(t *testing.T) {
 				}
 				order = append(order, line)
 			}
-			want := []string{"one", "two", "$", "接続が切れました。", "three", "four", "セッションが終了しました。"}
+			want := []string{"one", "two", "$", "接続が切断されました。", "three", "four", "セッションが終了しました。"}
 			if strings.Join(order, "|") != strings.Join(want, "|") {
 				t.Fatalf("log = %q, want the lines in %q's order", got, want)
 			}

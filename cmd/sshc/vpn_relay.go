@@ -64,13 +64,13 @@ func copyEngineRecord(ctx context.Context, request engineRecordRequest, level co
 	}
 	engine, err := openEngineAPI(ctx, request.stateDir, request.client)
 	if err != nil {
-		connectionlog.Say(ctx, level, "sshcエンジンの記録を読めませんでした：%v", err)
+		connectionlog.Say(ctx, level, "sshcエンジンの記録を読み込めませんでした：%v", err)
 		return
 	}
 	defer func() { _ = engine.Close() }()
 	var logs httpserver.VPNLogs
 	if err := engine.getJSON(ctx, vpnProfilePath(request.profile)+"/logs", &logs); err != nil {
-		connectionlog.Say(ctx, level, "sshcエンジンの記録を読めませんでした：%v", err)
+		connectionlog.Say(ctx, level, "sshcエンジンの記録を読み込めませんでした：%v", err)
 		return
 	}
 	record, container := engineLogSections(logs.Lines)

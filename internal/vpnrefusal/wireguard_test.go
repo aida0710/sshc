@@ -40,7 +40,7 @@ func TestAWireGuardConfigRefusalNamesTheLineAndTheDirective(t *testing.T) {
 		{"[Interface]\nPrivateKey = " + testKey + "\nAddress = 10.0.0.2/32\n[Peer]\nAllowedIPs = 10.0.0.0/8\n",
 			"secrets.wireguardConfig：4行目の[Peer]に「PublicKey」がありません。"},
 		{"[Interface]\nPrivateKey = " + testKey + "\nAddress = 10.0.0.2/32\nEndpoint = vpn.example.jp:51820\n",
-			"secrets.wireguardConfig：4行目の「Endpoint」は、この節には書けません。"},
+			"secrets.wireguardConfig：4行目の「Endpoint」は、このセクションでは使用できません。"},
 	} {
 		_, err := vpn.ParseWireGuardConfig([]byte(test.config))
 		refusal, known := Of(err)

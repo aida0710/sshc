@@ -17,7 +17,7 @@ const noMatch = { severity: "warning", code: "include_no_match", path: "config",
 describe("config diagnostics", () => {
   it("says what the problem is about and where, instead of the engine's code", () => {
     const sentence = describeConfigDiagnostic(translator("ja"), noMatch);
-    expect(sentence).toBe("Includeに当てはまるファイルがありません：~/.ssh/missing/*.conf（config:2）");
+    expect(sentence).toBe("Includeに一致するファイルがありません：~/.ssh/missing/*.conf（config:2）");
     expect(sentence).not.toContain("include_no_match");
   });
 
@@ -31,13 +31,13 @@ describe("config diagnostics", () => {
   it("names the keyword OpenSSH cannot read, says that ssh stops working, and says where", () => {
     const typo = { severity: "warning", code: "unknown_directive", path: "conf.d/work.conf", line: 5, detail: "HostNmae" };
     expect(describeConfigDiagnostic(translator("ja"), typo)).toBe(
-      "OpenSSHが読めない行です（HostNmae）。この行があると、OpenSSHは設定全体を読まず、sshコマンドが使えなくなります（conf.d/work.conf:5）",
+      "OpenSSHが解釈できない行です（HostNmae）。この行があると、OpenSSHは設定全体を読み込まず、sshコマンドを使用できなくなります（conf.d/work.conf:5）",
     );
     expect(describeConfigDiagnostic(translator("en"), typo)).toBe(
       "OpenSSH cannot read this line (HostNmae). While it is there, OpenSSH reads none of the configuration and the ssh command stops working (conf.d/work.conf:5)",
     );
     expect(describeConfigDiagnosticGroup(translator("ja"), "unknown_directive", 2)).toBe(
-      "OpenSSHが読めない行が2件あります。1行でもあると、OpenSSHは設定全体を読まず、sshコマンドが使えなくなります",
+      "OpenSSHが解釈できない行が2件あります。1行でもあると、OpenSSHは設定全体を読み込まず、sshコマンドを使用できなくなります",
     );
   });
 
@@ -56,6 +56,6 @@ describe("config diagnostics", () => {
     expect(groups.map((group) => [group.code, group.diagnostics.length])).toEqual([
       ["include_cycle", 1], ["include_no_match", 2], ["include_conditional", 1],
     ]);
-    expect(describeConfigDiagnosticGroup(translator("ja"), "include_no_match", 2)).toBe("Includeに当てはまるファイルが無い行が2件あります");
+    expect(describeConfigDiagnosticGroup(translator("ja"), "include_no_match", 2)).toBe("一致するファイルがないIncludeが2件あります");
   });
 });

@@ -101,7 +101,7 @@ func connectionCut(err error) bool {
 
 // failureSentence は、理由の種類ごとのユーザー向けの文である。
 var failureSentence = map[ConnectFailure]string{
-	ConnectFailureRefused:         "接続を拒否されました。SSHサーバーが動いているか、ポート番号が合っているかを確認してください。",
+	ConnectFailureRefused:         "接続を拒否されました。SSHサーバーの稼働状況とポート番号を確認してください。",
 	ConnectFailureTimedOut:        "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",
 	ConnectFailureHostNotFound:    "接続先のホスト名を名前解決できません。HostNameを確認してください。",
 	ConnectFailureNoNetwork:       "ネットワークに接続できません。ネットワーク接続を確認してください。",
@@ -116,9 +116,9 @@ var typedFailureSentence = []struct {
 }{
 	{ErrHostKeyDeclined, "ホスト鍵を受け入れなかったため、接続しませんでした。"},
 	{ErrHostKeyUnknown, "このホスト鍵はknown_hostsにありません。フィンガープリントを確認して登録してから、接続し直してください。"},
-	{ErrHostKeyChanged, "ホスト鍵が変わりました。Known Hostsを確認してから接続し直してください。"},
+	{ErrHostKeyChanged, "ホスト鍵が変更されています。Known Hostsを確認してから再接続してください。"},
 	{ErrHostKeyRevoked, "ホスト鍵は失効済みとして登録されているため接続できません。"},
-	{ErrRevokedHostKeysUnreadable, "RevokedHostKeysのファイルを読めないため接続できません。ファイルの場所と形式を確認してください。"},
+	{ErrRevokedHostKeysUnreadable, "RevokedHostKeysのファイルを読み込めないため接続できません。ファイルの場所と形式を確認してください。"},
 	{ErrHostKeyChangedDuringRekey, "接続の途中でホスト鍵が変わったため、接続を切断しました。"},
 	{ErrNoIdentity, "利用できる秘密鍵またはssh-agentの鍵がありません。"},
 	{ErrNoAuthMethod, "この接続で利用できる認証方式がありません。"},

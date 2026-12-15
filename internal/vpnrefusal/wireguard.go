@@ -10,22 +10,22 @@ var wireGuardDirectiveReasons = map[vpn.Reason]string{
 	vpn.ReasonNotIPv4:            "「%s」にIPv4アドレスがありません。",
 	vpn.ReasonUnroutable:         "「%s」に、ループバックアドレスなど使用できないアドレスがあります。",
 	vpn.ReasonOutOfRange:         "「%s」のポート番号は0〜65535で指定してください。",
-	vpn.ReasonDuplicate:          "「%s」が重なっています。ひとつだけにしてください。",
-	vpn.ReasonMisplacedDirective: "「%s」は、この節には書けません。",
+	vpn.ReasonDuplicate:          "「%s」が重複しています。1つだけ指定してください。",
+	vpn.ReasonMisplacedDirective: "「%s」は、このセクションでは使用できません。",
 	vpn.ReasonNotInAllowedIPs:    "「%s」のアドレスが、どの[Peer]のAllowedIPsにも含まれていません。",
 }
 
 // wireGuardFieldReasons は、WireGuard の設定ファイルに固有の理由の言い方である。%d を含む
 // ものには上限が入る。
 var wireGuardFieldReasons = map[vpn.Reason]string{
-	vpn.ReasonUnknownDirective:   "WireGuardの設定ファイルで使えない項目です。",
-	vpn.ReasonMisplacedDirective: "この節には書けない項目です。",
+	vpn.ReasonUnknownDirective:   "WireGuardの設定ファイルで使用できない項目です。",
+	vpn.ReasonMisplacedDirective: "このセクションでは使用できない項目です。",
 	vpn.ReasonMissingDirective:   "必要な項目がありません。",
-	vpn.ReasonDuplicate:          "同じ項目が重なっています。",
+	vpn.ReasonDuplicate:          "同じ項目が重複しています。",
 	vpn.ReasonNoEndpoint:         "接続するVPNサーバー（Endpoint）が設定ファイルにありません。",
 	vpn.ReasonNotInAllowedIPs:    "DNSサーバーが、どの[Peer]のAllowedIPsにも含まれていません。",
 	vpn.ReasonKeepaliveTooLong: "PersistentKeepaliveは%d秒以下にしてください。" +
-		"sshcはハンドシェイクが続いているかでVPNの切断を確かめます。",
+		"sshcはハンドシェイクが続いているかでVPNの切断を検出します。",
 	vpn.ReasonMTUOutOfRange: "MTUは576〜65535で指定してください。",
 }
 
