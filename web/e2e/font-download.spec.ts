@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
 import { standardPresetMetadata } from "./support/settings";
 import { drawnFontFamily } from "./support/terminal";
@@ -55,6 +55,34 @@ test("［Download］を押したフォントだけを取得し、選んで保存
   expect(await interfaceFontFamily(page)).not.toContain("sshc noto-sans-jp");
   await saveEverything(page);
   await expect.poll(() => interfaceFontFamily(page)).toMatch(/^"sshc noto-sans-jp", /u);
+});
+
+test("ダウンロードしたターミナルのフォントを保存すると、読み込み直したあともそのフォントで描く", async ({ page, installation }) => {
+  await stubFonts(page, { downloaded: true });
+  await openApplication(page, installation);
+  await page.goto(new URL("/settings/terminal", page.url()).href);
+  await page.getByRole("radiogroup", { name: "Font family", exact: true }).getByText("Fira Code", { exact: true }).click();
+  await saveEverything(page);
+  await page.reload();
+  await openLocalShell(page);
+
+  await expect.poll(() => drawnFontFamily(page)).toMatch(/^"sshc fira-code", /u);
+});
+
+test("接続ごとのフォントにも、ダウンロードしたフォントを選んで保存できる", async ({ page, installation }) => {
+  await installation.write("config", "Host dunlin\n\tHostName 203.0.113.10\n");
+  await stubFonts(page, { downloaded: true });
+  await openApplication(page, installation);
+  await openSection(page, "Connections");
+  await page.getByRole("button", { name: "dunlin", exact: true }).click();
+  await page.getByRole("tab", { name: "Display & terminal" }).click();
+  await page.getByLabel("Terminal font family", { exact: true }).selectOption({ label: "Fira Code" });
+  await saveEverything(page);
+
+  await expect.poll(async () => {
+    const saved = JSON.parse(await installation.read("sshc/metadata.json").catch(() => "{}")) as { hosts?: { appearance?: { font?: string } }[] };
+    return saved.hosts?.map((host) => host.appearance?.font);
+  }).toEqual(["fira-code"]);
 });
 
 test("設定だけが届いていてフォントがこのマシンに無ければ、取得せずにシステムのフォントで描く", async ({ page, installation }) => {

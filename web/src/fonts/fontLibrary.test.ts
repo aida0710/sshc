@@ -89,6 +89,39 @@ describe("フォントの一覧と登録", () => {
     expect(library.snapshot().fonts?.[0]?.status).toBe("downloaded");
   });
 
+  it("一覧を読めないうちに描くことになったフォントも、あとで読めたら描けるようになる", async () => {
+    vi.useFakeTimers();
+    const api = fakeApi(["downloaded"]);
+    api.fonts.mockRejectedValueOnce(new Error("the engine did not answer"));
+    const library = createFontLibrary(api, () => fakeFontSet().set);
+    await library.prepare("fira-code");
+    expect(library.snapshot().drawable.has("fira-code")).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(library.snapshot().drawable.has("fira-code")).toBe(true);
+  });
+
+  it("フォントのファイルを1回読めなくても、あとで読めたら描けるようになる", async () => {
+    vi.useFakeTimers();
+    const api = fakeApi(["downloaded"]);
+    api.file.mockRejectedValueOnce(new Error("the engine did not answer"));
+    const library = createFontLibrary(api, () => fakeFontSet().set);
+    await library.prepare("fira-code");
+    expect(library.snapshot().drawable.has("fira-code")).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(library.snapshot().drawable.has("fira-code")).toBe(true);
+  });
+
+  it("ブラウザが描けないファイルは、読み直しを繰り返さない", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("FontFace", class { load() { return Promise.reject(new Error("not a font")); } });
+    const api = fakeApi(["downloaded"]);
+    const library = createFontLibrary(api, () => fakeFontSet().set);
+    await library.prepare("fira-code");
+    await vi.runAllTimersAsync();
+    await library.refresh();
+    expect(api.file).toHaveBeenCalledTimes(1);
+  });
+
   it("フォントを削除すると、ブラウザの登録も外す", async () => {
     const { set, registered } = fakeFontSet();
     const library = createFontLibrary(fakeApi(["downloaded"]), () => set);

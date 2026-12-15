@@ -3,6 +3,8 @@ import { downloadedFontFamily } from "./downloadedFontFamily";
 
 // 取得しているあいだに、進み具合を読み直す間隔。0.5秒なら、数字が止まって見えない。
 const progressIntervalMilliseconds = 500;
+// 一覧かフォントのファイルを読めなかったとき（sshc エンジンの再起動中など）に、読み直すまでの間隔。
+const retryIntervalMilliseconds = 5_000;
 
 export type FontLibrarySnapshot = {
   // fonts は、選べるフォントの一覧。まだ読んでいなければ null。
@@ -18,7 +20,8 @@ export type FontLibrary = {
   refresh(): Promise<void>;
   download(name: string): Promise<void>;
   remove(name: string): Promise<void>;
-  // prepare は、フォント name がこのマシンにあれば、ブラウザで描けるようにする。無ければ何もしない。
+  // prepare は、フォント name がこのマシンにあれば、ブラウザで描けるようにする。無ければ何もしない。読めなければ、
+  // あとで読み直す。
   prepare(name: string): Promise<void>;
 };
 
@@ -30,7 +33,7 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
   // wanted は、描くことになったフォント。あとからダウンロードが終わったら、そこで登録する。
   const wanted = new Set<string>();
   const registrations = new Map<string, Promise<FontFace[]>>();
-  let progressTimer: ReturnType<typeof setTimeout> | null = null;
+  let nextRead: ReturnType<typeof setTimeout> | null = null;
 
   function publish(next: Partial<FontLibrarySnapshot>) {
     current = { ...current, ...next };
@@ -43,14 +46,18 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       if (font.status !== "downloaded") unregister(font.name);
       else if (wanted.has(font.name)) void register(font);
     }
-    if (progressTimer !== null) clearTimeout(progressTimer);
-    progressTimer = null;
-    if (fonts.some((font) => font.status === "downloading")) readProgressLater();
+    if (nextRead !== null) clearTimeout(nextRead);
+    nextRead = null;
+    if (fonts.some((font) => font.status === "downloading")) readAgainAfter(progressIntervalMilliseconds);
   }
 
-  // 1回読めなくても、ダウンロードは続いている。次の間隔でまた読む。
-  function readProgressLater() {
-    progressTimer = setTimeout(() => { void refresh().catch(readProgressLater); }, progressIntervalMilliseconds);
+  // readAgainAfter は、一覧を読めるまで、interval おきに読み直す。
+  function readAgainAfter(interval: number) {
+    if (nextRead !== null) return;
+    nextRead = setTimeout(() => {
+      nextRead = null;
+      void refresh().catch(() => readAgainAfter(interval));
+    }, interval);
   }
 
   async function refresh() {
@@ -66,7 +73,11 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       await underway.catch(() => undefined);
       return;
     }
-    const loading = loadFaces(api, font);
+    let filesRead = false;
+    const loading = readFiles(api, font).then((files) => {
+      filesRead = true;
+      return loadFaces(font, files);
+    });
     registrations.set(font.name, loading);
     try {
       const faces = await loading;
@@ -75,8 +86,10 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       for (const face of faces) set.add(face);
       publish({ drawable: new Set([...current.drawable, font.name]) });
     } catch {
-      // 読めなければ次のフォントで描いたままにし、次に一覧を読んだときにもう一度試す。
-      if (registrations.get(font.name) === loading) registrations.delete(font.name);
+      // ファイルは読めたのにブラウザが描けないフォントは、読み直しても同じなので、登録できなかった記録を残す。
+      if (filesRead || registrations.get(font.name) !== loading) return;
+      registrations.delete(font.name);
+      readAgainAfter(retryIntervalMilliseconds);
     }
   }
 
@@ -99,21 +112,31 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
     async remove(name) { received(await api.remove(name)); },
     async prepare(name) {
       wanted.add(name);
-      if (current.fonts === null) await refresh();
+      if (current.fonts === null) {
+        try {
+          await refresh();
+        } catch {
+          readAgainAfter(retryIntervalMilliseconds);
+          return;
+        }
+      }
       const font = current.fonts?.find((candidate) => candidate.name === name);
       if (font?.status === "downloaded") await register(font);
     },
   };
 }
 
-async function loadFaces(api: FontsApi, font: DownloadableFont): Promise<FontFace[]> {
-  return await Promise.all(font.faces.map(async (face) => {
-    const loaded = new FontFace(downloadedFontFamily(font.name), await api.file(face.digest), {
-      weight: face.weight,
-      style: face.italic ? "italic" : "normal",
-    });
-    return await loaded.load();
-  }));
+type FaceFile = { face: DownloadableFont["faces"][number]; contents: ArrayBuffer };
+
+async function readFiles(api: FontsApi, font: DownloadableFont): Promise<FaceFile[]> {
+  return await Promise.all(font.faces.map(async (face) => ({ face, contents: await api.file(face.digest) })));
+}
+
+async function loadFaces(font: DownloadableFont, files: readonly FaceFile[]): Promise<FontFace[]> {
+  return await Promise.all(files.map(({ face, contents }) => new FontFace(downloadedFontFamily(font.name), contents, {
+    weight: face.weight,
+    style: face.italic ? "italic" : "normal",
+  }).load()));
 }
 
 export const fontLibrary = createFontLibrary(fontsApi, () => document.fonts);
