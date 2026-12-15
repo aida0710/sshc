@@ -5,6 +5,8 @@ description: Use ProxyJump routes and understand per-hop authentication.
 
 # Jump hosts
 
+Use a jump host to reach a machine the client cannot connect to directly, such as a server inside a private network.
+
 sshc follows `ProxyJump` in process and applies the same host-key and credential policy to every hop.
 
 ```ssh-config

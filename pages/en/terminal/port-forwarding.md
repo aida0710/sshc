@@ -7,7 +7,13 @@ description: Manage saved or temporary Local forwarding, Remote forwarding and D
 
 ![Local forwarding settings](/images/port-forwarding.png)
 
-sshc provides Local forwarding, Remote forwarding and Dynamic SOCKS5.
+Use a port on another machine through the SSH connection. Choose the kind by what you want to do.
+
+| Goal | Kind | On screen |
+| --- | --- | --- |
+| Use a database or web app on the host from an app on the client | [Local forwarding](#local-forwarding) | **Local tunnel** |
+| Use a development server on the client from the host | [Remote forwarding](#remote-forwarding) | **Remote tunnel** |
+| Send an app's traffic through the host without fixing one destination | [Dynamic SOCKS](#dynamic-socks) | **SOCKS proxy** |
 
 ## Local forwarding
 

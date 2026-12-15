@@ -5,6 +5,8 @@ description: Route chosen SSH connections through a VPN of their own without tou
 
 # Per-connection VPN
 
+Reach a host inside a VPN, such as an office network, without switching the VPN of the whole machine.
+
 Route a chosen SSH connection through a VPN that belongs to that connection alone. The host default route, DNS and VPN client stay as they are. **The host can stay on one VPN while sshc reaches a host that only exists inside another.**
 
 A VPN profile holds only what it takes to reach the VPN: its settings and secrets. It has no target. Like a password, a profile is attached to connections in Connections, and each connection reaches its own `HostName` and `Port` through it. One profile can serve many connections.
