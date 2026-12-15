@@ -25,6 +25,8 @@ export type LocalChoice = { id: string; label: string; detail: string; current?:
 type RowProps = {
   key: string;
   name: string;
+  // isConnectionName は、name が接続名か（「直接接続」などの文ではないか）。接続名は名前の字体で出す。
+  isConnectionName?: boolean;
   detail: string;
   icon: "home" | "terminal" | "plus";
   current: boolean;
@@ -123,20 +125,20 @@ export function HostPickerDialog({
     setQuery("");
   }
 
-  const row = ({ key, name, detail, icon, current, label, choose }: RowProps) => (
+  const row = ({ key, name, isConnectionName = false, detail, icon, current, label, choose }: RowProps) => (
     <button key={key} type="button" onClick={() => { choose(); setQuery(""); }}
       aria-label={label}
       className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-hover focus:bg-select-fill ${current ? "bg-select-fill" : ""}`}>
       <Icon name={icon} className="size-4 shrink-0 text-accent" />
       <span className="min-w-0 grow">
-        <span title={name} className="block truncate font-medium text-ink">{name}</span>
+        <span title={name} className={`block truncate font-medium text-ink ${isConnectionName ? "font-name" : ""}`}>{name}</span>
         <span title={detail} className="block truncate text-xs text-ink-muted">{detail || t("sftp.hostNoDetails")}</span>
       </span>
       {current ? <span className="text-xs text-accent">{t("sftp.hostCurrent")}</span> : null}
     </button>
   );
   const hostRow = (host: HostChoice, detail: string) => row({
-    key: host.alias, name: host.alias, detail: detail || host.hostName, icon: "terminal",
+    key: host.alias, name: host.alias, isConnectionName: true, detail: detail || host.hostName, icon: "terminal",
     current: host.alias === value, choose: () => onChoose(host.alias),
   });
   const connectDirectly = () => {

@@ -61,7 +61,7 @@ export function SFTPEntryPhoneList({ model, entries, busy, entryContext, thumbna
               ? <EntryIcon entry={entry} className="size-5 shrink-0" folderColour="text-ink-muted" />
               : <EntryThumbnail alias={thumbnailAlias} entry={entry} boxClassName={phoneThumbnailBox} iconClassName="size-5" folderColour="text-ink-muted" />}
             <span className="min-w-0 flex-1">
-              <span title={entry.type === "symlink" ? `${entry.name} → ${entry.linkTarget ?? ""}` : entry.name} className="block truncate font-mono text-base font-medium leading-5 text-ink"><EntryName entry={entry} /></span>
+              <span title={entry.type === "symlink" ? `${entry.name} → ${entry.linkTarget ?? ""}` : entry.name} className="block truncate font-name text-base font-medium leading-5 text-ink"><EntryName entry={entry} /></span>
               <EntryFacts entry={entry} entryContext={entryContext} />
             </span>
           </button>

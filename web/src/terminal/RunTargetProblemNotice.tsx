@@ -42,7 +42,7 @@ export function RunTargetProblemNotice({ problem, showAlias = true, onRetry, onD
       actions={retry}
       onDismiss={onDismiss}
     >
-      {showAlias ? <span className="font-mono text-2xs">{problem.alias}</span> : undefined}
+      {showAlias ? <span className="font-name text-2xs">{problem.alias}</span> : undefined}
     </Notice>
   );
 }

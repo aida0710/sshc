@@ -60,7 +60,7 @@ export function TerminalRestoreDialog({
             {listed.map((session, index) => (
               <li key={index} className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span title={session.pinnedTitle ?? session.alias ?? t("terminal.restoreLocalShell")} className="truncate text-ink">{session.pinnedTitle ?? session.alias ?? t("terminal.restoreLocalShell")}</span>
+                  <span title={session.pinnedTitle ?? session.alias ?? t("terminal.restoreLocalShell")} className={`truncate text-ink ${session.pinnedTitle === undefined && session.alias !== undefined ? "font-name" : ""}`}>{session.pinnedTitle ?? session.alias ?? t("terminal.restoreLocalShell")}</span>
                   {session.program === undefined ? null : (
                     <span className={`${tagClass(startPrograms ? "accent" : "neutral")} sshc-restore-program`}>
                       {session.program}

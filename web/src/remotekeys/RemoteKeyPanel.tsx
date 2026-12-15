@@ -385,7 +385,7 @@ export function RemoteKeyPanel({
           <ul className="divide-y divide-line text-sm">
             {results.map((result) => (
               <li key={result.alias} className="grid gap-1 py-3 first:pt-0 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                <span className="font-mono font-medium">{result.alias}</span>
+                <span className="font-name font-medium">{result.alias}</span>
                 <div>
                   {result.response === undefined ? (
                     <p className="text-danger">{result.error}</p>

@@ -34,7 +34,7 @@ export function SFTPPermissionsDialog({ permissions, returnFocusRef }: {
       <p>{t(plan.options.recursive ? "sftp.chmodRecursiveEnabled" : "sftp.chmodRecursiveDisabled")}</p>
       <p>{t("sftp.chmodSkipLinks", { count: plan.skippedSymlinks })}</p>
       <p>{t("sftp.chmodPartialWarning")}</p>
-      <p className="break-all font-mono">{intent.alias}</p>
+      <p className="break-all font-name">{intent.alias}</p>
       <ul className="max-h-40 overflow-auto font-mono">
         {intent.entries.map((entry) => <li key={entry.path} className="break-all">{entry.path}</li>)}
       </ul>

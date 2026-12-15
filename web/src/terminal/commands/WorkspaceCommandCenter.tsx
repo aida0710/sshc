@@ -291,7 +291,7 @@ export function WorkspaceCommandCenter({
                   key={target.targetId}
                   className={`rounded-md border border-line px-2 py-1 text-xs ${target.connected ? "" : "opacity-60"}`}
                 >
-                  <span className="font-medium">{target.alias}</span>
+                  <span className="font-name font-medium">{target.alias}</span>
                   <span className="ml-2 text-ink-muted">
                     {target.title} ·{" "}
                     {t("workspace.paneNumber", { number: target.paneNumber })}

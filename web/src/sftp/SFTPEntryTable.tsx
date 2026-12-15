@@ -21,10 +21,10 @@ const thumbnailCell = "px-2 py-[5px]";
 const fittedColumn = "w-px whitespace-nowrap pr-7";
 // 狭いペインの表の列の幅（px）。名前の列は残りを取る。種別は「圧縮ファイル」が切れずに入る幅にし、
 // それより長い「シンボリックリンク」は切って title で全体を見せる。
-const compactColumnPx = { checkbox: 36, modified: 144, size: 80, type: 96 } as const;
-// 狭いペインで名前の列に残す幅。英数字で15字ほど（report-001.csv）が切れずに読める。
+const compactColumnPx = { checkbox: 36, modified: 136, size: 80, type: 96 } as const;
+// 狭いペインで名前の列に残す幅。名前の字体（font-name）は1字が約7.8pxで、英数字14字（report-001.csv）が切れずに読める。
 // 左のナビが既定の幅なら、1280px の窓で既定の比率に並べたペインに、横にスクロールせずに収まる。
-const compactNameMinimumPx = 144;
+const compactNameMinimumPx = 152;
 const compactTableMinimumPx = compactNameMinimumPx +
   compactColumnPx.checkbox + compactColumnPx.modified + compactColumnPx.size + compactColumnPx.type;
 
@@ -160,7 +160,7 @@ export function SFTPEntryTable({
                   ? <EntryThumbnail alias={thumbnailAlias} entry={entry} boxClassName="size-6 rounded-[3px]" iconClassName="size-[15px]" />
                   : <EntryIcon entry={entry} className="size-[15px] shrink-0" />}
                 <span className="min-w-0 grow">
-                  <span title={entry.type === "symlink" ? `${entry.name} → ${entry.linkTarget ?? ""}` : entry.name} className="block truncate text-ui leading-5 text-ink"><EntryName entry={entry} /></span>
+                  <span title={entry.type === "symlink" ? `${entry.name} → ${entry.linkTarget ?? ""}` : entry.name} className="block truncate font-name text-ui leading-5 text-ink"><EntryName entry={entry} /></span>
                   {entryContext === undefined ? null : <span title={entryContext(entry)} className="block truncate font-mono text-3xs leading-3 text-ink-muted">{entryContext(entry)}</span>}
                 </span>
               </button>

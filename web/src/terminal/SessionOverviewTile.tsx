@@ -8,7 +8,7 @@ import { ScreenPreviewImage } from "./ScreenPreviewImage";
 import { isSessionOffline } from "./offlineCover";
 import { activityGroupOf, activityMessage, type ActivitySession } from "./sessionActivity";
 import { SessionMarker } from "./SessionMarker";
-import { terminalDisplayTitle } from "./terminalPresentation";
+import { sessionNameFont, terminalDisplayTitle } from "./terminalPresentation";
 
 // SessionOverviewTile は、セッションの全体表示のタイル1つである。上に最後の画面の縮小、下に状態の印とタイトル、
 // その下にプログラムの最新の文を出す。印と文は、サイドバーの状態ごとの並びの行と同じものを使う。押すと、その
@@ -53,7 +53,7 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
         <span className="flex min-w-0 items-start gap-2 px-1">
           <SessionMarker session={session} unread={entry.unread} programStatus={entry.programStatus} programProgress={rowProgramProgress(session)} />
           <span className="min-w-0 grow">
-            <span className="block truncate text-ui font-medium leading-[18px] text-ink">{title}</span>
+            <span className={`block truncate text-ui font-medium leading-[18px] text-ink ${sessionNameFont(session)}`}>{title}</span>
             <span id={detailsId} className="block">
               {message === null ? null : <ActivityMessageLine message={message} group={activityGroupOf(entry)} tooltip={false} />}
             </span>

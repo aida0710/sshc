@@ -82,6 +82,14 @@ describe("等幅の字体", () => {
     }
   });
 
+  // 日本語の名前を等幅の既定の並びに任せると、日本語の Windows では MS ゴシックになりうる。
+  it("名前の字体は、同梱の字体で描き、無い字は画面の字体で描く", () => {
+    const nameFont = /@utility font-name\s*\{[^}]*font-family:\s*([^;]+);/.exec(css)?.[1] ?? "";
+    const [first, ...rest] = nameFont.split(/,\s*/);
+    expect(textFaces().map((face) => `"${face.family}"`)).toContain(first);
+    expect(rest).toEqual(["var(--app-font-family)"]);
+  });
+
   it("同梱していないフォントの名前は、ダウンロードしたフォントとして先に試し、無ければ既定の並びで描く", () => {
     expect(knownFont("jetbrains-mono")?.label).toBe("JetBrains Mono");
     expect(knownFont("fira-code")).toBeNull();

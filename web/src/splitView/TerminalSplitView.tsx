@@ -6,7 +6,7 @@ import { SplitResizeHandle } from "../ui/SplitResizeHandle";
 import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { sessionMotionAttributes } from "../terminal/sessionMotion";
 import { useTouchTerminal } from "../terminal/touchMode";
-import { terminalDisplayTitle } from "../terminal/terminalPresentation";
+import { sessionNameFont, terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { splitViewGeometry } from "./geometry";
 import { maximumSplitViewPanes, type PaneEdge } from "./layout";
 import { maximumSplitGroups } from "./splitGroups";
@@ -87,7 +87,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
           {panes.map(({ sessionId }) => {
             const session = sessionById.get(sessionId);
             return session === undefined ? null : (
-              <button key={sessionId} type="button" aria-current={selected === sessionId ? "true" : undefined} className={`min-h-11 shrink-0 rounded-md px-3 text-sm ${selected === sessionId ? "bg-select-fill text-accent" : "text-ink-muted"}`} onClick={() => selectSession(sessionId)}>{terminalDisplayTitle(session)}</button>
+              <button key={sessionId} type="button" aria-current={selected === sessionId ? "true" : undefined} className={`min-h-11 shrink-0 rounded-md px-3 text-sm ${sessionNameFont(session)} ${selected === sessionId ? "bg-select-fill text-accent" : "text-ink-muted"}`} onClick={() => selectSession(sessionId)}>{terminalDisplayTitle(session)}</button>
             );
           })}
         </nav>

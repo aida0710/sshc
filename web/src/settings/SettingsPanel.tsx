@@ -46,8 +46,7 @@ export type SettingsPanelApi = SettingsApi & Pick<VaultApi, "passwordVault" | "c
 
 // 描いた大きさのままにするボタン（data-touch-compact。行の名前の右の、既定に戻すボタンなど）は高くしない。
 const mobileTouchTargets =
-  "[&_button:not([data-touch-compact])]:min-h-10 [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center " +
-  "md:[&_button]:min-h-0 md:[&_a]:min-h-0";
+  "max-md:[&_button:not([data-touch-compact])]:min-h-10 [&_a]:inline-flex max-md:[&_a]:min-h-10 [&_a]:items-center";
 
 type SettingsPanelProps = {
   onVaultChanged?: ((status: PasswordVaultStatus) => void) | undefined;

@@ -31,6 +31,17 @@ describe("the line under a session's name", () => {
     expect(screen.getByText("web-01")).toBeVisible();
   });
 
+  it("接続名は名前の字体で、アドレスと localhost は等幅の字体で出す", () => {
+    renderLine(session({ title: "web-01 logs" }));
+    expect(screen.getByText("web-01")).toHaveClass("font-name");
+    renderLine(session({}));
+    expect(screen.getByText("deploy@198.51.100.11")).toHaveClass("font-mono");
+    renderLine(session({ kind: "shell", alias: undefined as never, title: "bash" }));
+    expect(screen.getByText("localhost")).toHaveClass("font-mono");
+    renderLine(session({ alias: "deploy@198.51.100.12", title: "logs" }));
+    expect(screen.getByText("deploy@198.51.100.12")).toHaveClass("font-mono");
+  });
+
   it("keeps the alias when the address is not known, as on a run target", () => {
     renderLine(session({ alias: "db-01", title: "db-01" }));
     expect(screen.getByText("db-01")).toBeVisible();

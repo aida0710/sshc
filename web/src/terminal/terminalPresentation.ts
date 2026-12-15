@@ -15,6 +15,18 @@ export function terminalTitleParts(session: TerminalSession): TerminalTitleParts
   return { name: presentation?.displayTitle ?? session.title, directory: "" };
 }
 
+// isNamedAfterConnection は、画面に出すセッションの名前が接続名か。名前の由来を持たないセッション（sshc エンジンが
+// まだ読んでいない）は、名前を接続名と比べる。
+function isNamedAfterConnection(session: TerminalSession): boolean {
+  if (session.presentation === undefined) return session.kind === "ssh" && session.title === session.alias;
+  return session.presentation.titleSource === "connection";
+}
+
+// sessionNameFont は、セッションの名前の字体。接続名は名前の字体で、プログラムやユーザーが付けた名前は画面の字体で出す。
+export function sessionNameFont(session: TerminalSession): string {
+  return isNamedAfterConnection(session) ? "font-name" : "";
+}
+
 // terminalDisplayTitle は、セッションの名前を1つの文にする。読み上げ、ブラウザのタブ、検索、知らせに使う。
 export function terminalDisplayTitle(session: TerminalSession): string {
   const { name, directory } = terminalTitleParts(session);

@@ -143,7 +143,7 @@ export function RunTargetSwitcher({
               状態の字を名前の横に並べると、長い接続名がその字に押されて切れ、どの接続先か見分けにくい。 */}
           <span className="min-w-0 grow">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span title={name} className={`min-w-0 truncate font-mono text-sm ${chosen ? "font-semibold text-accent" : "text-ink"}`}>{name}</span>
+              <span title={name} className={`min-w-0 truncate font-name text-sm ${chosen ? "font-semibold text-accent" : "text-ink"}`}>{name}</span>
               {alias !== null && targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
             </span>
             <span className={`block truncate text-2xs leading-[14px] ${chosen && link.phase === "refused" ? "text-danger" : "text-ink-faint"}`}>{note}</span>
@@ -214,7 +214,7 @@ export function RunTargetSwitcher({
         <LinkMark mark={chosenMark(link)} />
         <span className="flex min-w-0 grow flex-col text-left">
           <span className={`truncate text-2xs leading-[15px] ${link.phase === "refused" ? "text-danger" : "text-ink-muted"}`}>{chosenState ?? t("runTarget.label")}</span>
-          <span title={current} className="truncate font-mono text-xs font-semibold leading-4 text-ink">{current}</span>
+          <span title={current} className="truncate font-name text-xs font-semibold leading-4 text-ink">{current}</span>
         </span>
         {targets.unread.size > 0 ? <UnreadMark label={t("runTarget.unreadElsewhere")} /> : null}
         <Icon name="chevronRight" className={`size-3.5 shrink-0 text-ink-faint transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />

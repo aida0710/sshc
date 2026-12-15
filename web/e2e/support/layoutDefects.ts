@@ -286,6 +286,18 @@ function listLayoutDefects({ ignored }: ListingOptions): LayoutDefect[] {
     return range.getClientRects()[0] ?? null;
   };
 
+  // 印が、2行以上の文のまとまり（名前とアドレス）の真ん中に置かれているか。1行目の枠は字体によって高さが違い、まとまりの
+  // 真ん中がその中に入ることもあるので、枠の外にあるかだけでは見分けられない。
+  const standsBesideWholeText = (mark: Element, text: Text, line: DOMRect) => {
+    let block = text.parentElement;
+    while (block !== null && block.parentElement !== mark.parentElement) block = block.parentElement;
+    if (block === null) return false;
+    const blockBox = block.getBoundingClientRect();
+    if (blockBox.height < line.height * 1.5) return false;
+    const markBox = mark.getBoundingClientRect();
+    return Math.abs((markBox.top + markBox.bottom) / 2 - (blockBox.top + blockBox.bottom) / 2) <= markCentreTolerancePx;
+  };
+
   type MarkedRow = { mark: Element; box: DOMRect; textLeft: number; shape: string };
   const markedRowsByList = new Map<Element, MarkedRow[]>();
 
@@ -299,7 +311,7 @@ function listLayoutDefects({ ignored }: ListingOptions): LayoutDefect[] {
     const markMiddle = (box.top + box.bottom) / 2;
     const lineMiddle = (line.top + line.bottom) / 2;
     // A mark that stands beside the whole of a text of more lines than one is not lined up with its first line.
-    if (markMiddle < line.top || markMiddle > line.bottom) continue;
+    if (markMiddle < line.top || markMiddle > line.bottom || standsBesideWholeText(mark, text, line)) continue;
     const offset = markMiddle - lineMiddle;
     if (Math.abs(offset) > markCentreTolerancePx) {
       // Marks are mostly nameless pictures, so each is told apart by the text it stands beside.

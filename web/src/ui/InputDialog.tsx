@@ -28,6 +28,7 @@ export function InputDialog({
   onSubmit,
   onCancel,
   textEntry,
+  entersName = false,
   returnFocusRef,
   error = "",
 }: {
@@ -44,6 +45,8 @@ export function InputDialog({
   onCancel: () => void;
   // textEntry says how a phone's keyboard opens for the value (softKeyboard.ts).
   textEntry?: typeof asciiTextEntry;
+  // entersName は、尋ねるのが接続名かファイル名か。一覧と同じ名前の字体で打てるようにする。
+  entersName?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   error?: string;
 }) {
@@ -95,7 +98,7 @@ export function InputDialog({
             value={value}
             readOnly={submitting}
             onChange={(event) => setValue(event.target.value)}
-            className={control}
+            className={`${control} ${entersName ? "font-name" : ""}`}
           />
         </Field>
         {error === "" ? null : <Notice tone="danger" id={failureId}>{error}</Notice>}

@@ -56,7 +56,7 @@ export function ConnectionRow({
   const highlighted = choosing ? chosen : opened;
   const aliasLine = (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span title={host.identity.alias} className="truncate">{host.identity.alias}</span>
+      <span title={host.identity.alias} className="truncate font-name">{host.identity.alias}</span>
       {duplicateAlias ? <Icon name="warning" className="size-3.5 text-notice-ink" /> : null}
     </span>
   );
