@@ -6,7 +6,7 @@ import { tableHeadCell, tableHeadRow } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
 import { SortableTableHeader } from "../ui/tableSort";
 import { useTableSort, type SortValue } from "../ui/useTableSort";
-import { describeBlockers } from "./labels";
+import { describeBlockers } from "../ui/blockerMessage";
 
 type TrashSort = "files" | "age" | "status";
 type TrashEntry = TrashListResponse["entries"][number];

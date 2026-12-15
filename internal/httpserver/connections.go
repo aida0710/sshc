@@ -490,13 +490,11 @@ func decodeConnectionAuthentication(value api.CreateConnectionAuthentication, ta
 func connectionProblem(c *echo.Context, err error) error {
 	switch {
 	case errors.Is(err, errInvalidBody), errors.Is(err, errInvalidEdit),
-		errors.Is(err, application.ErrInvalidAlias),
 		errors.Is(err, application.ErrUnknownCreateAuthentication),
 		errors.Is(err, application.ErrUnknownConnectionChange),
 		errors.Is(err, application.ErrUnknownUpdatePassword),
 		errors.Is(err, application.ErrUnknownUpdateKeyPhrase),
-		errors.Is(err, application.ErrUnknownUpdateTOTP),
-		errors.Is(err, application.ErrUnquotableValue):
+		errors.Is(err, application.ErrUnknownUpdateTOTP):
 		return problem(c, http.StatusBadRequest, "invalid_request")
 	case errors.Is(err, validate.ErrUnsafeHostname):
 		return problem(c, http.StatusBadRequest, "connection_hostname_invalid")

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import type { KeyInventoryResponse, KeyItem, KeysApi } from "./api";
-import { describeBlockers } from "./labels";
+import { describeBlockers } from "../ui/blockerMessage";
 import { KeyOperationRefused, type RunKeyOperation } from "./useKeyOperation";
 
 type KeyTrashOptions = {

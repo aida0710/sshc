@@ -1,0 +1,28 @@
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { Problem } from "../api/client";
+import { useTranslate } from "../i18n/context";
+import { saveProblemMessage } from "./saveProblemMessage";
+
+const said = (problem: Partial<Problem> & { code: string }) => saveProblemMessage({ message: "", ...problem }, renderHook(useTranslate).result.current);
+
+describe("saveProblemMessage", () => {
+  it("names the key that keeps a group from moving", () => {
+    expect(said({ code: "group_blocked", blockers: ["key_destination_occupied:keys/lab/id_work", "key_reference_unresolved:config:12"] }))
+      .toMatch(/^The keys of the group cannot move, so nothing was written\. keys\/lab\/id_work already exists/);
+  });
+
+  it("says what to correct in an edit that was refused", () => {
+    expect(said({ code: "invalid_edit", reason: "value_unquotable" })).toContain("Check for a line break or an unbalanced quote.");
+    expect(said({ code: "invalid_request", reason: "group_name_invalid" })).toContain("Choose another name.");
+  });
+
+  it("asks to reload the screen when the engine gives no reason a person can correct", () => {
+    expect(said({ code: "invalid_edit" })).toContain("Reload the screen");
+    expect(said({ code: "invalid_request", reason: "added_later" })).toContain("Reload the screen");
+  });
+
+  it("points at the field of a value the Basic tab explains under it", () => {
+    expect(said({ code: "connection_hostname_invalid" })).toContain("See the reason shown with the field below.");
+  });
+});
