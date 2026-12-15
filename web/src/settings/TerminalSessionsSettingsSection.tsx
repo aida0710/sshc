@@ -6,6 +6,7 @@ import type { MessageKey } from "../i18n/messages";
 import { PageSection } from "../ui/page";
 import { SettingsLoadState } from "./SettingsLoadState";
 import { SettingsSection } from "./SettingsSection";
+import { SharedConnectionSettings } from "./SharedConnectionSettings";
 import { RestartProgramsField, SessionTitleField, TerminalLimitFields, TerminalStartFields, UndoCloseTimeField } from "./TerminalSettingsFields";
 import { useDescribeFailure, useDraftProblem } from "./settingsDraftContext";
 import { useTerminalSettingsDraft } from "./useTerminalSettingsDraft";
@@ -22,6 +23,7 @@ const saveFailures: Partial<Record<string, MessageKey>> = {
 // sshc エンジンが読むターミナルの設定: ローカルシェルの開始フォルダと種類、最大セッション数、再生バッファ、閉じた
 // セッションを戻せる時間、セッションの名前の付け方、開き直すときに Claude Code を起動し直すかを選ばせるか。選んで
 // いるエンジン（リモートセッションでは接続先）のものを編集する。presetId は、そのエンジンが使うプリセットである。
+// 下には、同じセッションの設定のうち、プリセットではなく全マシン共通のものを続ける。
 export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: {
   api: TerminalSessionsSettingsApi;
   presetId: string;
@@ -63,6 +65,7 @@ export function TerminalSessionsSettingsSection({ api, presetId, showHeading }: 
               </div>
             </div>
           </PageSection>
+          <SharedConnectionSettings />
         </div>
       </fieldset>
       <SettingsLoadState layout="line" />

@@ -3,13 +3,13 @@ import { useTranslate } from "../i18n/context";
 import { FieldRow } from "../ui/FieldRow";
 import { SettingRow } from "./SettingRow";
 import { CheckboxField } from "../ui/form";
-import { PageSection } from "../ui/page";
 import type { GlobalSettings } from "./settingsStore";
 import { sessionLogRulesValid } from "./sessionLogRules";
+import { SharedSettingsSection } from "./SharedSettingsSection";
+import type { ChangeGlobal } from "./useGlobalSettings";
 import { useTypedSetting, type ParsedSetting } from "./useTypedSetting";
 
 type GlobalTerminalSettings = NonNullable<GlobalSettings["terminal"]>;
-type ChangeGlobal = (field: string, next: (settings: GlobalSettings) => GlobalSettings) => void;
 
 // SessionLogSettings is whether sessions keep a log of what their terminal showed, and which connections keep none
 // (internal/sessionlog). Both are global settings; where a machine keeps the logs is that machine's (Machines).
@@ -17,7 +17,7 @@ export function SessionLogSettings({ terminal, change }: { terminal: GlobalTermi
   const t = useTranslate();
   const enabled = terminal.sessionLog ?? false;
   return (
-    <PageSection heading={t("settings.sessionLogHeading")}>
+    <SharedSettingsSection heading={t("settings.sessionLogHeading")}>
       <div>
         <SettingRow setting="session-log" label={t("settings.sessionLogLabel")} hint={t("settings.sessionLogHint")} interactiveChildren>
           <CheckboxField label={t("settings.sessionLogKeep")} checked={enabled} className="pt-1.5"
@@ -28,7 +28,7 @@ export function SessionLogSettings({ terminal, change }: { terminal: GlobalTermi
         </SettingRow>
         {enabled ? <SessionLogRulesField rules={terminal.sessionLogRules ?? ""} change={change} /> : null}
       </div>
-    </PageSection>
+    </SharedSettingsSection>
   );
 }
 

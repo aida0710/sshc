@@ -101,9 +101,11 @@ export function PageSectionFrame({ children }: { children: ReactNode }) {
 // PageSection is one part of a page, set off from the part above by a line, as in the design: a heading
 // with details beside it (meta, such as a file path) and controls on its right (actions), a hint under
 // it, then the contents. On a phone each part is a card of its own instead.
+// scope は、この節の設定がどこまで効くかのバッジ（SettingScopeTag）で、ページの見出しのバッジと違うときだけ付ける。
 export function PageSection({
   heading,
   headingId,
+  scope,
   meta,
   actions,
   hint,
@@ -111,6 +113,7 @@ export function PageSection({
 }: {
   heading: string;
   headingId?: string;
+  scope?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
   hint?: string;
@@ -123,6 +126,7 @@ export function PageSection({
     <section aria-labelledby={id} className={frameClass}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 id={id} className={sectionHeading}>{heading}</h3>
+        {scope}
         {meta === undefined ? null : <span title={typeof meta === "string" ? meta : undefined} className="min-w-0 truncate font-mono text-xs text-ink-faint">{meta}</span>}
         {/* It takes the room left on its line and keeps its controls at the end of it, so a field marked w-full fills a phone. */}
         {actions === undefined ? null : <div className="flex min-w-0 grow flex-wrap items-center justify-end gap-2">{actions}</div>}

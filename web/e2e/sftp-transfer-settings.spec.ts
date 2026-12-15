@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { expect, openApplication, openSection, openSettingsPage, test } from "./support/environment";
+import { expect, openApplication, openSection, test } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
 
 // The speed limit belongs to the preset, so each machine can choose its own; recovery after a lost connection
@@ -22,7 +22,7 @@ test("saves the aggregate speed limit in the preset and bounded recovery in the 
   expect((await speedSaved).status()).toBe(200);
   await expect(speed).toHaveValue("128");
 
-  await openSettingsPage(page, "General");
+  // どのマシンでも同じ値の項目も、同じページの下にある。
   const recovery = page.getByRole("checkbox", { name: "Resume automatically", exact: true });
   await recovery.click();
   await expect(recovery).toBeChecked();
@@ -41,6 +41,5 @@ test("saves the aggregate speed limit in the preset and bounded recovery in the 
   await expect(recovery).toBeChecked();
   await expect(attempts).toHaveValue("2");
   if (process.env.SSHC_VISUAL_DIR) await page.screenshot({ path: join(process.env.SSHC_VISUAL_DIR, "transfer-recovery-settings-en.png"), fullPage: true });
-  await openSettingsPage(page, "SFTP");
   await expect(speed).toHaveValue("128");
 });

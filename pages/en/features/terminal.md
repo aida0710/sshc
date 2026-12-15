@@ -66,7 +66,7 @@ When SSH needs an unsaved password, key passphrase, or hidden keyboard-interacti
 
 ### Connection log
 
-**Settings → General → Connection log** shows diagnostics for newly opened connections at the depth of OpenSSH's `-v`, `-vv` and `-vvv`. Each line carries the depth that produced it, such as `[sshc][debug1]`.
+**Settings → Sessions → Connection log** shows diagnostics for newly opened connections at the depth of OpenSSH's `-v`, `-vv` and `-vvv`. Each line carries the depth that produced it, such as `[sshc][debug1]`.
 
 - **Basic details (-v)**: the target, each hop as it connects, the server banner and the session start
 - **Keys, hops and timings (-vv)**: **Basic details (-v)**, plus:
@@ -231,7 +231,7 @@ The record holds connection names, folder paths (with the host's home folder for
 
 ### Session logs
 
-Turning on **Save a log of each session to a file** under **General** in Settings keeps writing the lines the terminal showed, as text, to one file per session. It is off by default.
+Turning on **Save a log of each session to a file** under **Sessions** in Settings keeps writing the lines the terminal showed, as text, to one file per session. It is off by default.
 
 - The lines written are those that scroll off the top of the screen and those on a screen that is erased. A line still on the screen is written once it scrolls off or the session ends; when the session ends, the lines still on the screen are written too.
 - A program that redraws the same rows (Claude Code, for instance) leaves only what it drew last. What a full-screen program such as vim draws is not written, nor what tmux draws for a connection opened in tmux.
@@ -407,7 +407,7 @@ Paste an image into a terminal that is running Claude Code, and `[Image #1]` app
 
 OSC 52 lets remote software write to the device clipboard. It is off by default. Turn it on only while you use connections you trust.
 
-Turned on, it applies to every terminal, whatever the connection. Switch it under **Settings → General** or under **All machines** in a terminal's "…" menu.
+Turned on, it applies to every terminal, whatever the connection. Switch it under **Settings → Sessions** or under **All machines** in a terminal's "…" menu.
 
 - It also lets a program write images and HTML through the Kitty clipboard protocol (OSC 5522).
 - A program that turns on paste events (mode 5522) can also be given what is pasted, images included.
