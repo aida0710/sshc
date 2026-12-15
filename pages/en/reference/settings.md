@@ -211,7 +211,7 @@ JetBrains Mono and BIZ UDGothic ship with the application. “JetBrains Mono + B
 
 **Download** on a card gets the font from GitHub (google/fonts). The card shows its size. Once it has arrived, press the card to choose it. Nothing is downloaded until you press the button.
 
-Downloaded fonts are kept in `~/.ssh/sshc/fonts` on the machine whose screen you are looking at, and are not synced. When a font chosen on another machine is not on this one, the system font is drawn; press **Download** here too to use it. To delete a font you no longer use, choose another one and press **Remove**.
+Downloaded fonts are kept in `~/.ssh/sshc/fonts` on the machine whose screen you are looking at, and are not synced. When a font chosen on another machine is not on this one, the system font is drawn; press **Download** here too to use it. **Remove** on a card deletes the font from this machine. If it is the font you have chosen, the choice stays and the system font is drawn until you press **Download** again.
 
 Theme and language controls are also available on vault create and unlock screens.
 

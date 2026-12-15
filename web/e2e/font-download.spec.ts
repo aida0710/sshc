@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
+import { expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { saveEverything } from "./support/saveBar";
 import { standardPresetMetadata } from "./support/settings";
 import { drawnFontFamily } from "./support/terminal";
@@ -31,6 +31,11 @@ async function stubFonts(page: Page, { downloaded }: { downloaded: boolean }) {
     requested.push(name);
     status[name] = "downloading";
     await route.fulfill({ status: 202, json: listed() });
+  });
+  await page.route(/\/api\/v1\/fonts\/[a-z0-9-]+$/u, async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    status[name] = "absent";
+    await route.fulfill({ json: listed() });
   });
   return { requested, finish: (name: string) => { status[name] = "downloaded"; } };
 }
@@ -69,6 +74,33 @@ test("ダウンロードしたターミナルのフォントを保存すると�
   await expect.poll(() => drawnFontFamily(page)).toMatch(/^"sshc fira-code", /u);
 });
 
+test("使っているフォントを削除すると、選択は残り、開いているターミナルも画面もシステムのフォントに戻る", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({ appearance: { font: "noto-sans-jp" }, terminal: { appearance: { font: "fira-code" } } }));
+  const fonts = await stubFonts(page, { downloaded: true });
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  await expect.poll(() => drawnFontFamily(page)).toMatch(/^"sshc fira-code", /u);
+  await expect.poll(() => interfaceFontFamily(page)).toMatch(/^"sshc noto-sans-jp", /u);
+
+  // 読み込み直さずに移る。開いたままのターミナルが、登録を外したフォントから切り替わることを確かめるため。
+  await openSettingsPage(page, "Terminal");
+  const terminalFonts = page.getByRole("radiogroup", { name: "Font family", exact: true });
+  await terminalFonts.getByRole("button", { name: "Remove Fira Code" }).click();
+  await expect(terminalFonts.getByRole("button", { name: /^Download Fira Code/u })).toBeVisible();
+  await expect(terminalFonts.getByRole("radio", { name: "Fira Code" })).toBeChecked();
+  await expect(terminalFonts.getByText("Not on the client, so the system font is shown.")).toBeVisible();
+
+  await openSettingsPage(page, "Appearance");
+  const interfaceFonts = page.getByRole("radiogroup", { name: "Interface font", exact: true });
+  await interfaceFonts.getByRole("button", { name: "Remove Noto Sans JP" }).click();
+  await expect(interfaceFonts.getByRole("radio", { name: "Noto Sans JP" })).toBeChecked();
+  await expect.poll(() => interfaceFontFamily(page)).not.toContain("sshc noto-sans-jp");
+
+  await openSection(page, "Terminal");
+  await expect.poll(() => drawnFontFamily(page)).not.toContain("sshc fira-code");
+  expect(fonts.requested).toEqual([]);
+});
+
 test("接続ごとのフォントにも、ダウンロードしたフォントを選んで保存できる", async ({ page, installation }) => {
   await installation.write("config", "Host dunlin\n\tHostName 203.0.113.10\n");
   await stubFonts(page, { downloaded: true });
@@ -97,7 +129,7 @@ test("設定だけが届いていてフォントがこのマシンに無けれ�
   await page.goto(new URL("/settings/terminal", page.url()).href);
   const cards = page.getByRole("radiogroup", { name: "Font family", exact: true });
   await expect(cards.getByRole("radio", { name: "Fira Code" })).toBeChecked();
-  await expect(cards.getByText("Not on the client yet, so the system font is shown.")).toBeVisible();
+  await expect(cards.getByText("Not on the client, so the system font is shown.")).toBeVisible();
   expect(fonts.requested).toEqual([]);
 });
 

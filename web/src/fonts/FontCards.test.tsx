@@ -53,15 +53,28 @@ describe("フォントのカード", () => {
     expect(onChange).toHaveBeenCalledWith("fira-code");
   });
 
-  it("選んでいるフォントには、削除のボタンを出さない", () => {
-    show({ status: "downloaded" }, "fira-code");
-    expect(screen.queryByRole("button", { name: "Remove Fira Code" })).toBeNull();
+  it("選んでいるフォントも削除でき、選択は変えない", async () => {
+    const remove = vi.spyOn(fontLibrary, "remove").mockResolvedValue();
+    const { onChange } = show({ status: "downloaded" }, "fira-code");
+    await userEvent.click(screen.getByRole("button", { name: "Remove Fira Code" }));
+    expect(remove).toHaveBeenCalledWith("fira-code");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: "downloaded", button: "Remove Fira Code" },
+    { status: "downloading", button: "Cancel downloading Fira Code" },
+  ] as const)("$button に失敗すると、操作できなかったと伝える", async ({ status, button }) => {
+    vi.spyOn(fontLibrary, "remove").mockRejectedValue(new Error("refused"));
+    show({ status });
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That did not work.");
   });
 
   it("選んだフォントがこのマシンに無いと、選んだまま、システムのフォントで表示していると伝える", () => {
     const { card } = show({}, "fira-code");
     expect(card).toBeChecked();
-    expect(screen.getByText("Not on the client yet, so the system font is shown.")).toBeVisible();
+    expect(screen.getByText("Not on the client, so the system font is shown.")).toBeVisible();
   });
 
   it("ダウンロードに失敗すると、理由と、もう一度ダウンロードするボタンを出す", () => {

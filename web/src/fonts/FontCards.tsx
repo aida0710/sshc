@@ -80,49 +80,48 @@ function FontSampleImage({ name }: { name: string }) {
   );
 }
 
-// FontDownload は、カードの下の、ダウンロード・進み具合・削除の帯。
+// FontDownload は、カードの下の、ダウンロード・進み具合・削除の帯。選んでいるフォントも削除できる。選択は同期され、
+// ほかのマシンやほかのプリセットも同じ名前を指すので、削除では変えず、このマシンにフォントが無いことを伝える。
 function FontDownload({ font, chosen }: { font: DownloadableFont; chosen: boolean }) {
   const t = useTranslate();
   const [requestFailed, setRequestFailed] = useState(false);
   const size = formatBytes(font.bytes);
+  const here = font.status === "downloaded";
+  const problem = requestFailed ? t("font.requestFailed") : font.failure === undefined ? "" : t(failureKeys[font.failure]);
 
   function ask(request: Promise<void>) {
     setRequestFailed(false);
     void request.catch(() => setRequestFailed(true));
   }
 
-  if (font.status === "downloading") {
-    const percent = Math.floor((font.receivedBytes / font.bytes) * 100);
-    return (
-      <div className="flex flex-col gap-2 px-3 pb-3">
-        <span className="text-accent"><ProgressLine label={t("font.downloadingOf", { name: font.label })} percent={percent} /></span>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs tabular-nums text-ink-muted">{t("font.progress", { percent, received: formatBytes(font.receivedBytes), size })}</span>
-          <Button small aria-label={t("font.cancelOf", { name: font.label })} onClick={() => ask(fontLibrary.remove(font.name))}>{t("font.cancel")}</Button>
-        </div>
-      </div>
-    );
-  }
-  if (font.status === "downloaded") {
-    return (
-      // 高さの下限は、低いボタン（Button small）のある行の高さ。削除のボタンが無いカードでも、隣のカードと行がそろう。
-      <div className="flex min-h-9.5 items-center justify-between gap-2 px-3 pb-3">
-        <span className="text-xs text-ink-faint">{t("font.downloaded", { size })}</span>
-        {/* 使っているフォントを消すと、字が急に変わる。ほかのフォントを選ぶまで消せない。 */}
-        {chosen ? null : <Button small aria-label={t("font.removeOf", { name: font.label })} onClick={() => ask(fontLibrary.remove(font.name))}>{t("font.remove")}</Button>}
-      </div>
-    );
-  }
-  const problem = requestFailed ? t("font.requestFailed") : font.failure === undefined ? "" : t(failureKeys[font.failure]);
   return (
     <div className="flex flex-col gap-1.5 px-3 pb-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-ink-faint">{size}</span>
-        <Button small aria-label={t("font.downloadOf", { name: font.label, size })} onClick={() => ask(fontLibrary.download(font.name))}>{t("font.download")}</Button>
-      </div>
-      {/* ほかのマシンで選んだフォントは、設定だけが同期で届く。 */}
-      {chosen ? <span className="text-xs text-ink-muted">{t("font.notOnThisMachine")}</span> : null}
+      {font.status === "downloading" ? (
+        <DownloadProgress font={font} size={size} onCancel={() => ask(fontLibrary.remove(font.name))} />
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-ink-faint">{size}</span>
+          {here
+            ? <Button small aria-label={t("font.removeOf", { name: font.label })} onClick={() => ask(fontLibrary.remove(font.name))}>{t("font.remove")}</Button>
+            : <Button small aria-label={t("font.downloadOf", { name: font.label, size })} onClick={() => ask(fontLibrary.download(font.name))}>{t("font.download")}</Button>}
+        </div>
+      )}
+      {chosen && !here ? <span className="text-xs text-ink-muted">{t("font.notOnThisMachine")}</span> : null}
       {problem === "" ? null : <span role="alert" className={fieldErrorText}>{problem}</span>}
+    </div>
+  );
+}
+
+function DownloadProgress({ font, size, onCancel }: { font: DownloadableFont; size: string; onCancel: () => void }) {
+  const t = useTranslate();
+  const percent = Math.floor((font.receivedBytes / font.bytes) * 100);
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-accent"><ProgressLine label={t("font.downloadingOf", { name: font.label })} percent={percent} /></span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs tabular-nums text-ink-muted">{t("font.progress", { percent, received: formatBytes(font.receivedBytes), size })}</span>
+        <Button small aria-label={t("font.cancelOf", { name: font.label })} onClick={onCancel}>{t("font.cancel")}</Button>
+      </div>
     </div>
   );
 }
