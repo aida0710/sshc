@@ -189,35 +189,6 @@ test("reports a folder that no Include line reads and makes it a group", async (
   await expect(page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "legacy", exact: true })).toBeVisible();
 });
 
-test("deletes a file that no group reads from its folder check", async ({ page, installation }) => {
-  await installation.write("connections/pelican.conf", "");
-  await installation.write("connections/mirage.conf", "Host mirage\n\tHostName 192.0.2.21\n");
-  await openApplication(page, installation);
-  await openSection(page, "Connections");
-
-  await groupList(page).getByText("Folder checks: 2", { exact: true }).click();
-  // 空のファイルは失うものが無いので、確かめずに消える。
-  expect(await clickAndAwait(page, "Delete connections/pelican.conf", { path: "/api/v1/config/save" })).toBe(200);
-  await expect(page.getByText("Deleted connections/pelican.conf. You can restore it from History.")).toBeVisible();
-  await expect(groupList(page).getByText("Folder checks: 1", { exact: true })).toBeVisible();
-  await expect(installation.read("connections/pelican.conf")).rejects.toThrow();
-
-  // 中身のあるファイルは、中身を見せて確かめてから消える。
-  await groupList(page).getByRole("button", { name: "Delete connections/mirage.conf" }).click();
-  const dialog = page.getByRole("dialog", { name: "Delete this file?" });
-  await expect(dialog.getByText("connections/mirage.conf", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("File contents")).toContainText("Host mirage");
-  expect(await installation.read("connections/mirage.conf")).toContain("Host mirage");
-  const [response] = await Promise.all([
-    page.waitForResponse((candidate) => candidate.url().includes("/api/v1/config/save") && candidate.request().method() === "POST"),
-    dialog.getByRole("button", { name: "Delete", exact: true }).click(),
-  ]);
-  expect(response.status()).toBe(200);
-  await expect(dialog).toHaveCount(0);
-  await expect(groupList(page).getByText(/^Folder checks/)).toHaveCount(0);
-  await expect(installation.read("connections/mirage.conf")).rejects.toThrow();
-});
-
 test("deleting a group's last connection and then the group leaves nothing to tidy up", async ({ page, installation }) => {
   await openApplication(page, installation);
   await createGroups(page, ["work"]);

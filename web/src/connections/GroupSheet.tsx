@@ -10,7 +10,6 @@ import { noGroup } from "./dragdrop";
 import type { GroupListing } from "./groupListing";
 import type { Notice } from "../api/config";
 import { GroupFolderNotices } from "./GroupFolderNotices";
-import type { UnreachedFileDeletionControl } from "./useUnreachedFileDeletion";
 import type { ConnectionDrag } from "./useConnectionDrag";
 
 export type ScopeChoice = { kind: "all" } | { kind: "group"; name: string } | { kind: "ungrouped" };
@@ -26,7 +25,6 @@ type GroupSheetProps = {
   groupActions: (name: string) => ActionMenuItem[];
   folderNotices?: readonly Notice[];
   onDeclare?: (name: string) => void;
-  fileDeletion?: UnreachedFileDeletionControl;
   onClose: () => void;
   // スマホには渡さない（ドラッグが無い）。PC では、行をこの一覧の中の別の行へ落としてグループを動かす。中に接続先の
   // 無いグループは接続の一覧に見出しが出ないので、ドラッグを始められるのはここだけである。
@@ -35,7 +33,7 @@ type GroupSheetProps = {
 
 // GroupSheet は、横幅の狭い画面で、グループの絞り込みとグループの操作を下から出す一覧にまとめる。
 // 広い画面では左のグループの列が同じ役目を持つ。
-export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreate, groupActions, folderNotices = [], onDeclare, fileDeletion, onClose, drag }: GroupSheetProps) {
+export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreate, groupActions, folderNotices = [], onDeclare, onClose, drag }: GroupSheetProps) {
   const t = useTranslate();
 
   function isActive(scope: ScopeChoice): boolean {
@@ -104,7 +102,7 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
       </div>
       {onDeclare === undefined || folderNotices.length === 0 ? null : (
         <div className="px-3 pt-3">
-          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclare} fileDeletion={fileDeletion} />
+          <GroupFolderNotices notices={folderNotices} onDeclare={onDeclare} />
         </div>
       )}
       <ul className="min-h-0 flex-1 overflow-y-auto p-2">

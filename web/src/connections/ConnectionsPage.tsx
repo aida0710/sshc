@@ -56,8 +56,6 @@ import { useConnectionSave } from "./useConnectionSave";
 import { createConnectionManagement } from "./connectionManagement";
 import { createGroupOperations } from "./groupOperations";
 import { folderNoticesOf } from "./groupFolderContents";
-import { UnreachedFileDeleteDialog } from "./UnreachedFileDeleteDialog";
-import { useUnreachedFileDeletion } from "./useUnreachedFileDeletion";
 import { GroupFolders } from "./GroupFolders";
 import { useConnectionListActions } from "./useConnectionListActions";
 import { ConnectionListDialogs } from "./ConnectionListDialogs";
@@ -231,12 +229,6 @@ export function ConnectionsPage({
   });
 
   const groups = createGroupOperations({ config: configApi, overview, feedback, reload });
-  const unreachedFileDeletion = useUnreachedFileDeletion({
-    config: configApi,
-    feedback,
-    reload,
-    onDeleted: (path) => showToast(t("groupNotices.deletedFile", { path }), { tone: "success" }),
-  });
   const listActions = useConnectionListActions({
     overview,
     compact,
@@ -509,7 +501,6 @@ export function ConnectionsPage({
           onCreateGroup={() => listActions.openCreateGroup("")}
           folderNotices={folderNotices}
           onDeclareGroup={(name) => void groups.createGroup(name)}
-          unreachedFileDeletion={unreachedFileDeletion.control}
         />
       )}
     >
@@ -566,7 +557,6 @@ export function ConnectionsPage({
             onCreateGroup: () => listActions.openCreateGroup(""),
             folderNotices,
             onDeclareGroup: (name: string) => void groups.createGroup(name),
-            unreachedFileDeletion: unreachedFileDeletion.control,
             topBar: !compact && checked.keys.size >= 2 ? selectionBar("top") : null,
             bottomBar: compact && selectionMode ? selectionBar("bottom") : null,
             rowColumns,
@@ -714,14 +704,6 @@ export function ConnectionsPage({
       renameConnection={management.renameConnection}
       failure={problem === null ? "" : saveProblemMessage(problem, t)}
     />
-    {unreachedFileDeletion.confirming === null ? null : (
-      <UnreachedFileDeleteDialog
-        target={unreachedFileDeletion.confirming}
-        onConfirm={unreachedFileDeletion.confirm}
-        onCancel={unreachedFileDeletion.cancel}
-        error={unreachedFileDeletion.confirmationFailed && problem !== null ? saveProblemMessage(problem, t) : ""}
-      />
-    )}
     {confirmingDelete && detail !== null ? (
       <ConfirmDialog
         id="delete-connection-heading"

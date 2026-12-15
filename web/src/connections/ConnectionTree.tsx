@@ -19,7 +19,6 @@ import { isImeComposing } from "../ui/imeComposition";
 import { belongsToGroup, buildGroupTree, decorateHosts, hasNothingToList, type DecoratedHost } from "./connectionTreeIndex";
 import { listedGroups, listSections, sortedForList, type ListSection, type SortOrder } from "./connectionListOrder";
 import type { ConnectionDrag } from "./useConnectionDrag";
-import type { UnreachedFileDeletionControl } from "./useUnreachedFileDeletion";
 import { literalTextEntry } from "../ui/softKeyboard";
 
 export type HostSelection = { path: string; alias: string };
@@ -54,7 +53,6 @@ export type ConnectionTreeProps = {
   // スマホのグループのシートに出す、フォルダとグループの食い違い（folderNoticesOf）。
   folderNotices?: readonly Notice[];
   onDeclareGroup?: (name: string) => void;
-  unreachedFileDeletion?: UnreachedFileDeletionControl;
   topBar?: ReactNode;
   bottomBar?: ReactNode;
   // rowColumns lays each row out in columns, for a list that has the whole width (ConnectionRow).
@@ -90,7 +88,6 @@ export function ConnectionTree({
   onCreateGroup,
   folderNotices = [],
   onDeclareGroup,
-  unreachedFileDeletion,
   topBar = null,
   bottomBar = null,
   rowColumns,
@@ -319,13 +316,6 @@ export function ConnectionTree({
           {...(onDeclareGroup === undefined ? {} : { onDeclare: (name: string) => {
             setGroupSheetOpen(false);
             onDeclareGroup(name);
-          } })}
-          {...(unreachedFileDeletion === undefined ? {} : { fileDeletion: {
-            deletingPath: unreachedFileDeletion.deletingPath,
-            request: (path: string) => {
-              setGroupSheetOpen(false);
-              unreachedFileDeletion.request(path);
-            },
           } })}
           onClose={() => setGroupSheetOpen(false)}
         />
