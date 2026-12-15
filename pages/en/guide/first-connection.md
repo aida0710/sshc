@@ -23,7 +23,7 @@ To add one, open **Connections → Add connection**, then enter an alias, host, 
 
 ## 3. Check before connecting
 
-- **Check reachability** verifies name resolution, TCP, and host key.
+- **Check reachability** verifies name resolution and the TCP connection. It connects directly, without jump hosts, and does not check the host key.
 - **Check authentication with saved settings** continues through authentication.
 - **Resolved values** shows effective values and their source, including `Include` and `Match`.
 
