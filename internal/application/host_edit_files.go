@@ -122,6 +122,10 @@ func (files *hostEditFiles) appendChanges(prepared *planned) error {
 		if !file.touched {
 			continue
 		}
+		if file.exists && leavesEmptyGroupFile(file.relative, updated) {
+			prepared.appendEmptiedFileRemoval(emptiedFile{absolute: file.absolute, relative: file.relative, previous: file.disk})
+			continue
+		}
 		prepared.changes = append(prepared.changes, storage.Change{
 			Path: file.absolute, Contents: updated, Precondition: preconditionFor(file.base, file.exists),
 		})

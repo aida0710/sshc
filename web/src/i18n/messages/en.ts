@@ -2565,6 +2565,8 @@ export const en = {
   "refusal.not_a_directory": "The specified path is a file, not a directory.",
   "refusal.group_is_declared":
     "{detail} is a declared group. Rename or remove it from the group’s … menu in Connections so its connections, connection defaults, and keys move with it.",
+  "refusal.group_file_exists":
+    "A file of the same name is already at the destination ({detail}). Rename one of the two, then try again.",
   "refusal.destination_exists":
     "A file or directory with that name already exists at the destination.",
   "refusal.alias_already_declared":

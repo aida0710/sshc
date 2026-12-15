@@ -194,26 +194,30 @@ func (s *Service) planMoveHost(graph *config.Graph, request EditRequest) (planne
 
 	prepared := planned{
 		operation: "config.move",
-		changes: []storage.Change{
-			{Path: sourceAbsolute, Contents: sourceUpdated, Precondition: sourcePrecondition},
-			{Path: destinationAbsolute, Contents: destinationUpdated, Precondition: destinationPrecondition},
-			metadataChange,
-		},
 		base: map[string][]byte{
-			filepath.Clean(sourceAbsolute):      sourceBase,
 			filepath.Clean(destinationAbsolute): destinationBase,
 			filepath.Clean(metadataChange.Path): previousMetadata,
 		},
 		baseline: diagnosticBaseline(graph),
-		preview: SavePreview{
-			Operation: "config.move",
-			Diffs: []FileDiff{
-				BuildFileDiff(request.Path, diskOrNil(sourceDisk, sourceExists), sourceUpdated),
-				BuildFileDiff(request.DestinationPath, diskOrNil(destinationDisk, destinationExists), destinationUpdated),
-				BuildFileDiff(s.displayPath(metadataChange.Path), previousMetadata, metadataChange.Contents),
-			},
-		},
+		preview:  SavePreview{Operation: "config.move"},
 	}
+	if sourceExists && leavesEmptyGroupFile(request.Path, sourceUpdated) {
+		prepared.appendEmptiedFileRemoval(emptiedFile{absolute: sourceAbsolute, relative: request.Path, previous: sourceDisk})
+	} else {
+		prepared.changes = append(prepared.changes,
+			storage.Change{Path: sourceAbsolute, Contents: sourceUpdated, Precondition: sourcePrecondition})
+		prepared.base[filepath.Clean(sourceAbsolute)] = sourceBase
+		prepared.preview.Diffs = append(prepared.preview.Diffs,
+			BuildFileDiff(request.Path, diskOrNil(sourceDisk, sourceExists), sourceUpdated))
+	}
+	prepared.changes = append(prepared.changes,
+		storage.Change{Path: destinationAbsolute, Contents: destinationUpdated, Precondition: destinationPrecondition},
+		metadataChange,
+	)
+	prepared.preview.Diffs = append(prepared.preview.Diffs,
+		BuildFileDiff(request.DestinationPath, diskOrNil(destinationDisk, destinationExists), destinationUpdated),
+		BuildFileDiff(s.displayPath(metadataChange.Path), previousMetadata, metadataChange.Contents),
+	)
 
 	if !s.destinationWillBeRead(graph, destinationAbsolute, request.DestinationPath) {
 		prepared.preview.Notices = appendNotice(prepared.preview.Notices, Notice{

@@ -41,7 +41,7 @@ The **Sync** line under it sums up synchronization in one line ("Remote sync is 
 
 ## Groups
 
-Groups are folders: a group's connections live in `~/.ssh/connections/<group>/` and its keys in `~/.ssh/keys/<group>/`. Create one with New group at the top of the group column, and use the … next to a group for Connect all, New group inside, Rename, Edit, Move up, Move down, Hide in Connections, and Delete…. On a computer, right-clicking a group opens the same menu. Deleting a group asks where its connections go. Drag groups to nest them. Changes update the managed `Include` structure.
+Groups are folders: a group's connections live in `~/.ssh/connections/<group>/` and its keys in `~/.ssh/keys/<group>/`. Create one with New group at the top of the group column, and use the … next to a group for Connect all, New group inside, Rename, Edit, Move up, Move down, Hide in Connections, and Delete…. On a computer, right-clicking a group opens the same menu. Deleting a group asks where its connections go; when a file of the same name is already there, it names that file and stops, and files with nothing in them are deleted instead of moved. Drag groups to nest them. Changes update the managed `Include` structure.
 
 Move up and Move down change the order of groups at the same level. Hide in Connections works on a group with no connections directly in it. **Show hidden groups (〈count〉)** below the list brings hidden groups into view, and **Close hidden groups** hides them again. While shown they carry a **Hidden** mark, and **Stop hiding** in their **…** menu restores them.
 
@@ -86,7 +86,7 @@ When other connections go through a connection with `ProxyJump`, renaming and de
 
 ## Settings without a connection
 
-Deleting the Host block of a connection that had sshc's own settings, such as tags or a colour, leaves those settings behind. When **Settings without a connection** appears on the right of Connections, choose one of these:
+Deleting a Host block in SSH Config or with another tool leaves behind sshc's own settings for that connection, such as tags or a colour. Deleting a connection from Connections deletes its settings with it, so nothing is left. When **Settings without a connection** appears on the right of Connections, choose one of these:
 
 - **Re-associate 〈name〉**: attach the settings to another connection, such as the one you renamed it to. If that connection already has settings of its own, remove those first or discard these.
 - **Discard 〈name〉 settings**: remove the settings left behind.

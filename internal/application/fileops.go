@@ -188,6 +188,11 @@ func (s *Service) planFileDelete(graph *config.Graph, request EditRequest) (plan
 	if err := s.appendRewrites(&prepared, rewritten); err != nil {
 		return planned{}, err
 	}
+	deletedPath := s.displayPath(target)
+	inDeletedFile := func(identity HostIdentity) bool { return identity.Path == deletedPath }
+	if err := s.discardHostMetadata(&prepared, inDeletedFile); err != nil {
+		return planned{}, err
+	}
 	return prepared, nil
 }
 

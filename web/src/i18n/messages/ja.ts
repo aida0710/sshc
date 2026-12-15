@@ -2564,6 +2564,8 @@ export const ja = {
   "refusal.not_a_directory": "指定したパスはフォルダではなくファイルです。",
   "refusal.group_is_declared":
     "{detail}は宣言済みのグループです。Connectionsのグループの「…」から名前の変更や削除をしてください。中の接続先、接続先の既定値、鍵も一緒に移ります。",
+  "refusal.group_file_exists":
+    "移動先に同じ名前のファイルがあります（{detail}）。どちらかの名前を変更してから、もう一度実行してください。",
   "refusal.destination_exists":
     "移動先には同名のファイルまたはフォルダがあります。",
   "refusal.alias_already_declared":

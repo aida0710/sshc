@@ -7,6 +7,7 @@ const refusalKeys: Record<string, MessageKey> = {
   directory_not_empty: "refusal.directory_not_empty",
   not_a_directory: "refusal.not_a_directory",
   group_is_declared: "refusal.group_is_declared",
+  group_file_exists: "refusal.group_file_exists",
   destination_exists: "refusal.destination_exists",
   region_damaged: "refusal.region_damaged",
   metadata_changed: "refusal.metadata_changed",
