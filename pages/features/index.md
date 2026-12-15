@@ -5,20 +5,20 @@ description: SSHとローカルシェル、SFTP、OpenSSH接続管理、認証�
 
 # 機能
 
-sshcは、SSHとローカルシェルを扱うターミナルアプリです。SFTP、ポート転送に加え、OpenSSH接続管理、認証情報とワンタイムパスワードの再利用、接続ごとのVPN、CLI、暗号化同期を備えています。インストールせずに試す場合は、[公開デモ](https://sshc-demo.aida0710.work/index.html)を使えます。
+sshcは、SSHとローカルシェルを扱うターミナルアプリです。SFTP、ポート転送に加え、OpenSSH接続管理、認証情報とワンタイムパスワードの再利用、接続ごとのVPN、CLI、暗号化同期を備えています。インストールせずに試す場合は、[公開デモ](https://sshc-demo.aida0710.work/index.html)を使用できます。
 
 ## Terminal
 
 - SSHとローカルシェルを同じ画面で操作し、[ワークスペース](./workspace)ごとにまとめる。LLMが開いた接続は非表示のワークスペースへ
 - 接続の進行状況を表示し、終了したSSHセッションへ、ペインとスクロールバックを残したまま再接続
 - [分割表示](./split-view)で、複数のセッションを1画面に並べる
-- sshcエンジンが止まる前に開いていたセッションを、次の起動で[開き直す](./terminal#止めたあとにセッションを開き直す)
-- 画面に出たファイルのパスを押して、画像・テキスト・音声・動画を[その場でプレビュー](./terminal#リンクとリモートパス)
-- [リモートセッション](./remote-session)で、SSHの接続先に常駐するsshcエンジンのターミナルを、クライアント（画面を出している側のマシン）のブラウザから使う
+- sshcエンジンが停止する前に開いていたセッションを、次の起動で[復元](./terminal#停止後にセッションを復元する)
+- 画面に表示されたファイルのパスを押して、画像・テキスト・音声・動画を[その場でプレビュー](./terminal#リンクとリモートパス)
+- [リモートセッション](./remote-session)で、SSHの接続先に常駐するsshcエンジンのターミナルを、クライアント（画面を表示している側のマシン）のブラウザから使う
 - 検索、文字コード、リンクやリモートパスを開く操作
 - [クイックコマンドとスニペット](/terminal/commands)を、実行前の確認、接続時の自動実行、複数の接続先への実行に利用
-- [タイトルと通知](/terminal/notifications)で、プログラムが送るセッション名や通知を表示。Claude CodeやCodexの通知にも対応
-- [Claude Codeの状態](/terminal/notifications#claude-codeの状態)を、設定なしでセッションの一覧に表示し、許可や回答を待ち始めたら通知
+- [タイトルと通知](/terminal/notifications)で、プログラムが送信するセッション名や通知を表示。Claude CodeやCodexの通知にも対応
+- [Claude Codeの状態](/terminal/notifications#claude-codeの状態)を、設定なしでセッションの一覧に表示し、許可待ち・回答待ちになると通知
 - [ポート転送](/terminal/port-forwarding)はLocal forwarding、Remote forwarding、Dynamic SOCKSに対応し、保存済みの設定と一時的な転送を使い分け
 - Terminalのカラーパレット、フォント、背景を[設定](/reference/settings)で変更
 
@@ -47,13 +47,13 @@ sshcは、SSHとローカルシェルを扱うターミナルアプリです。S
 ## ワンタイムパスワード（TOTP）
 
 - Base32のセットアップキー、または`otpauth://totp/...` URIを名前付きでVaultに保存
-- 現在の6桁コードを表示し、必要なときはひとつ前とひとつ後のコードも確認
+- 現在の6桁コードを表示し、必要なときは1つ前と1つ後のコードも確認
 - 接続先に割り当てると、サーバーが`Verification code`などを明示して求めたときだけコードを自動入力。Terminal、SFTP、`sshc ssh`、ProxyJumpの踏み台で共通
 - CLIでは`sshc otp list|show|add|edit|remove`で管理
 
 ## VPN
 
-[接続ごとのVPN](./vpn)では、選んだSSH接続だけを、その接続専用のVPN経由で接続します。クライアントのルーティングとDNSは変更しません。WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsec、Tailscaleに対応し、Dockerが動いているマシンで使用できます。VPNのシークレットはVaultに保存します。Tailscaleの準備から接続までの手順は、[TailscaleのVPNを使う](/vpn/tailscale)にあります。
+[接続ごとのVPN](./vpn)では、選択したSSH接続だけを、その接続専用のVPN経由で接続します。クライアントのルーティングとDNSは変更しません。WireGuard、L2TP/IPsec、OpenConnect、OpenVPN、IKEv2/IPsec、Tailscaleに対応し、Dockerが動作しているマシンで使用できます。VPNのシークレットはVaultに保存します。Tailscaleの準備から接続までの手順は、[TailscaleのVPNを使う](/vpn/tailscale)にあります。
 
 ## SFTP
 
@@ -63,7 +63,7 @@ sshcは、SSHとローカルシェルを扱うターミナルアプリです。S
 - 複数選択した項目の権限を、ファイルとフォルダで別々にまとめて変更
 - 名前の検索と、複数のテキストファイルの内容検索
 - デスクトップでは2つの接続先を並べてフォルダを比較し、Remote→Remoteでコピー／移動。比較はサイズと更新日時のほか、SHA-256で内容まで確認可能
-- [転送マネージャー](/sftp/transfers)で進行状況を確認し、一時停止・再開・キャンセル。すべての転送を合算した速度上限と、通信が切れたときの自動復旧を設定可能
+- [転送マネージャー](/sftp/transfers)で進行状況を確認し、一時停止・再開・キャンセル。すべての転送を合算した速度上限と、通信が切断されたときの自動復旧を設定可能
 - 転送キューはsshcエンジンが管理・保存するため、別画面への移動やsshcエンジン再起動後も状態を復元
 
 ## CLI

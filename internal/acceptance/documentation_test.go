@@ -76,7 +76,7 @@ func TestTheReadmeSaysHowToStartTheEngineAtLogin(t *testing.T) {
 	readme := repositoryFile(t, "README.md")
 
 	for phrase, why := range map[string]string{
-		"ターミナルを閉じても動き続けます":     "that the background engine outlives the terminal",
+		"ターミナルを閉じても動作し続けます":    "that the background engine outlives the terminal",
 		"sshc service install": "how to start the engine at login",
 		"sshc engine":          "how to keep the engine in the current terminal",
 	} {

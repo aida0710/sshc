@@ -22,11 +22,11 @@ SSHC_VERSION=v0.88.0 sh -c \
   'curl -fsSL https://raw.githubusercontent.com/aida0710/sshc/v0.88.0/install.sh | sh'
 ```
 
-導入後は`sshc update`で更新できます。Homebrewで入れた場合はHomebrewから、`install.sh`で入れた場合は同じ配布元から更新されます。スクリプトなどで確認を省略する場合は、`sshc update --yes`を指定してください。
+導入後は`sshc update`で更新できます。Homebrewでインストールした場合はHomebrewから、`install.sh`でインストールした場合は同じ配布元から更新されます。スクリプトなどで確認を省略する場合は、`sshc update --yes`を指定してください。
 
 ## FreeBSD / OpenBSD
 
-FreeBSDとOpenBSD（amd64・arm64）向けのバイナリは、v0.59.1から配布しています。Homebrewは使えないので、インストールスクリプトで導入します。curlもwgetも無ければ、スクリプトはFreeBSDのベースシステムの`fetch`、OpenBSDの`ftp`で取得し、`sha256`でSHA-256を確かめます。
+FreeBSDとOpenBSD（amd64・arm64）向けのバイナリは、v0.59.1から配布しています。Homebrewは使用できないので、インストールスクリプトで導入します。curlもwgetも無い場合、スクリプトはFreeBSDのベースシステムの`fetch`、OpenBSDの`ftp`で取得し、`sha256`でSHA-256を検証します。
 
 ```sh
 # FreeBSD
@@ -38,7 +38,7 @@ SSHC_VERSION=v0.88.0 sh -c \
   'ftp -Vo - https://raw.githubusercontent.com/aida0710/sshc/v0.88.0/install.sh | sh'
 ```
 
-`sshc update`での更新はmacOS・Linuxの`install.sh`版と同じです。`sshc service install`には対応していません。ログアウトしたあとも動かし続けるには、tmuxやscreenの中で`sshc engine`を実行してください。
+`sshc update`での更新はmacOS・Linuxの`install.sh`版と同じです。`sshc service install`には対応していません。ログアウトしたあとも実行し続けるには、tmuxやscreenの中で`sshc engine`を実行してください。
 
 ## Windows
 
@@ -54,7 +54,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/a
 
 `install.ps1`で導入したsshcは、`sshc update`とWeb画面の更新ボタンで更新できます。導入記録と実行ファイルのSHA-256が一致する場合だけ更新します。上記のインストール用コマンドを再実行しても更新できます。
 
-更新前に動いていたsshcエンジンは、更新後に起動し直します。有効なタスクがあればタスクから起動し、それ以外はバックグラウンドで起動します。停止中だった場合は起動しません。再起動で接続中のセッションと転送は終了し、パスワードを設定したVaultはロックされます。
+更新前に動作していたsshcエンジンは、更新後に再起動します。有効なタスクがあればタスクから起動し、それ以外はバックグラウンドで起動します。停止中だった場合は起動しません。再起動で接続中のセッションと転送は終了し、パスワードを設定したVaultはロックされます。
 
 ### ログオン時に起動する
 
@@ -65,11 +65,11 @@ sshc service install
 sshc service status
 ```
 
-`install`は実行ファイルのパスを表示して確認を求めます。確認後、タスクスケジューラのルートに`sshc Startup Task-<ユーザーのSID>`という名前のタスクを登録し、その場で起動します。以後は、このユーザーがWindowsへログオンすると起動します。コンソールのウィンドウは起動直後に閉じ、sshcエンジンは動き続けます。ログは`%USERPROFILE%\.ssh\sshc\logs\engine.log`へ追記します。
+`install`は実行ファイルのパスを表示して確認を求めます。確認後、タスクスケジューラのルートに`sshc Startup Task-<ユーザーのSID>`という名前のタスクを登録し、その場で起動します。以後は、このユーザーがWindowsへログオンすると起動します。コンソールのウィンドウは起動直後に閉じ、sshcエンジンは動作し続けます。ログは`%USERPROFILE%\.ssh\sshc\logs\engine.log`へ追記します。
 
 `sshc service status`はタスクの状態（Ready／Running／Disabled）とsshcエンジンの応答を表示します。稼働中のタスクは`sshc service restart`で再起動できます。`sshc service disable`はsshcエンジンの終了を待ち、タスクを削除します。変更操作の確認を省略する場合は`--yes`を付けてください。
 
-同名の手作りのタスクは上書きも削除もしません。ダウンロードしたexeの直接実行やソースビルドは登録できません。インストーラーがexeの隣に置く`.sshc-install-receipt.json`で導入元とSHA-256を確認します。この導入記録は更新時にも確認します。
+手動で作成した同名のタスクは上書きも削除もしません。ダウンロードしたexeの直接実行やソースビルドは登録できません。インストーラーがexeの隣に置く`.sshc-install-receipt.json`で導入元とSHA-256を確認します。この導入記録は更新時にも確認します。
 
 ## Android
 
@@ -83,15 +83,15 @@ sshc service status
 sshc
 ```
 
-`sshc`と`sshc open`は、sshcエンジンが停止中なら起動します。Linuxで`sshc service install`のサービスを登録している場合はサービスを起動し、それ以外はバックグラウンドで起動します。準備ができると一度限りのURLを表示し、ブラウザで開きます。Windowsを含め、ターミナルを閉じてもsshcエンジンは動き続けます。ブラウザを開かずURLだけを表示する場合は、`sshc open --no-browser`を使います。
+`sshc`と`sshc open`は、sshcエンジンが停止中なら起動します。Linuxで`sshc service install`のサービスを登録している場合はサービスを起動し、それ以外はバックグラウンドで起動します。準備ができると一度限りのURLを表示し、ブラウザで開きます。Windowsを含め、ターミナルを閉じてもsshcエンジンは動作し続けます。ブラウザを開かずURLだけを表示する場合は、`sshc open --no-browser`を使います。
 
-停止するには`sshc stop`を実行します。このターミナルで動かす場合は`sshc engine`を使ってください。バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
+停止するには`sshc stop`を実行します。このターミナルで実行する場合は`sshc engine`を使用してください。バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
 
-デスクトップ版は、最初に`http://127.0.0.1:54447/`で待ち受けます。既定のポートを別のプロセスが使用している場合は、空いているポートを1つ選び、マシンごとの固定のURLとして保存します。現在のURLは`sshc status`で確認できます。
+デスクトップ版は、最初に`http://127.0.0.1:54447/`で待ち受けます。既定のポートを別のプロセスが使用している場合は、空いているポートを1つ選択し、マシンごとの固定のURLとして保存します。現在のURLは`sshc status`で確認できます。
 
 Web UI自体は、この固定URLから開けます。初めて使うブラウザを登録するときだけ、`sshc`コマンドが一度限りの登録URLを開きます。一度登録したブラウザから同じポートへ接続した場合は、sshcエンジンを再起動した後も通常は再登録を求められません。保存したポートを使用できずURLが変わった場合は、以前のブラウザ登録が失効します。現在のsshcエンジンに対して、もう一度`sshc`を実行してください。別のブラウザやブラウザプロファイルを追加する場合も同じです。
 
-ChromeやEdgeでは、ブラウザの「アプリをインストール」からsshcをWebアプリとして追加できます。Webアプリはsshcエンジンを起動するものではありません。先に`sshc`を実行するか、OSのサービスでsshcエンジンを動かしてください。
+ChromeやEdgeでは、ブラウザの「アプリをインストール」からsshcをWebアプリとして追加できます。Webアプリはsshcエンジンを起動するものではありません。先に`sshc`を実行するか、OSのサービスでsshcエンジンを起動してください。
 
 初回起動時にVaultのマスターパスワードを設定できます。
 
@@ -142,7 +142,7 @@ sshc vault unlock
 
 launchdがsshcエンジンを再起動するのは、sshcエンジンが異常終了した場合だけです。`sshc engine --replace`で置き換えた場合など、sshcエンジンが正常に終了した場合は再起動しません。サービスに戻すには`sshc service install`を再実行してください。
 
-以前のバージョンのsshcで登録したサービスの定義は、`sshc update`と`sshc restart`が今の形に書き直します。対象は、この導入の実行ファイルを起動する、sshcが書いた定義だけです。動いているサービスは書き直した定義で起動し直し、停止中のサービスは定義を書き直すだけで起動しません。`sshc service status`と`sshc service restart`は、定義が古いままのときに`sshc service install`の再実行を案内します。
+以前のバージョンのsshcで登録したサービスの定義は、`sshc update`と`sshc restart`が現在の形式に更新します。対象は、この導入の実行ファイルを起動する、sshcが作成した定義だけです。動作しているサービスは更新した定義で再起動し、停止中のサービスは定義を更新するだけで起動しません。`sshc service status`と`sshc service restart`は、定義が古いままのときに`sshc service install`の再実行を案内します。
 
 ## 登録済みサービスを再起動する
 
@@ -154,7 +154,7 @@ sshc service restart
 
 サービス定義の場所と実行ファイルのパスを表示して、再起動するか確認します。再起動すると接続中のセッションと転送が終了します。自動化で確認を省略する場合は`sshc service restart --yes`を使用してください。
 
-このコマンドで使えるのは、Homebrew、導入記録のある`install.sh`、Windowsの`install.ps1`で導入され、この導入の安定パスと現在の定義が一致するサービスです。次の場合は再起動せず、終了コード1で終わります。
+このコマンドで使用できるのは、Homebrew、導入記録のある`install.sh`、Windowsの`install.ps1`で導入され、この導入の安定パスと現在の定義が一致するサービスです。次の場合は再起動せず、終了コード1で終了します。
 
 | 状態 | 対処 |
 | --- | --- |
@@ -168,23 +168,23 @@ sshc service restart
 ## 更新
 
 - Homebrew／`install.sh`／Windowsの`install.ps1`: `sshc update`
-- Android: 新しいバージョンが公開されると、バージョンの下と［About sshc］に［リリースページを開く］が出ます。開いたページから新しいAPKをインストールします
+- Android: 新しいバージョンが公開されると、バージョンの下と［About sshc］に［リリースページを開く］が表示されます。開いたページから新しいAPKをインストールします
 
 ### Web画面から更新する
 
 メニューのOthersにある［About sshc］、またはサイドバー左上のロゴの横にあるバージョンから、現在のバージョン・コミット・導入方法とリリースノートを確認できます。リリースノートは、取得した最新100件のうち、現在のバージョンから最新の安定版までを表示します。本文はMarkdownを整形せず、そのまま表示します。
 
-sshcエンジンは起動時と6時間ごとに更新を確認し、結果を保持します。サイドバーは1時間ごとにその結果を読み直します。About sshcを開くと、更新処理の実行中を除き、その場でもう一度確認します。新しいバージョンが無ければ、そのことを表示します。もう一度確認するには、［更新を確認］を押してください。更新できる場合は、同じページの［sshcを更新］から進めます。ボタンの下には、確認と更新の経過が時刻付きで表示されます。確認に失敗した場合も、前回取得したリリース情報は残ります。
+sshcエンジンは起動時と6時間ごとに更新を確認し、結果を保持します。サイドバーは1時間ごとにその結果を取得します。About sshcを開くと、更新処理の実行中を除き、その場でもう一度確認します。新しいバージョンが無ければ、そのことを表示します。もう一度確認するには、［更新を確認］を押してください。更新できる場合は、同じページの［sshcを更新］から進めます。ボタンの下には、確認と更新の経過が時刻付きで表示されます。確認に失敗した場合も、前回取得したリリース情報は残ります。
 
-macOS・LinuxのHomebrew版と`install.sh`版、Windowsの`install.ps1`版では、新しい安定版があると、画面のバージョン表示欄の下にお知らせと［About sshcで更新］が出ます。押すとAbout sshcが開き、［sshcを更新］から更新します。
+macOS・LinuxのHomebrew版と`install.sh`版、Windowsの`install.ps1`版では、新しい安定版があると、画面のバージョン表示欄の下にお知らせと［About sshcで更新］が表示されます。押すとAbout sshcが開き、［sshcを更新］から更新します。
 
-バージョンの横の印で折りたためます。折りたたんだお知らせは、さらに新しい安定版が出るまで閉じたままです。
+バージョンの横の印で折りたためます。折りたたんだお知らせは、さらに新しい安定版が公開されるまで閉じたままです。
 
 確認画面で現在のバージョン、更新先、導入方法を確認してから実行してください。更新にはインストール先への書き込み権限が必要です。
 
-| 導入方法 | 更新のしかた |
+| 導入方法 | 更新方法 |
 |---|---|
-| Homebrew版 | `brew upgrade`で更新し、実際に入ったバージョンを確認する。実行時のHomebrewの定義に従うため、確認画面より新しいバージョンが入る場合がある |
+| Homebrew版 | `brew upgrade`で更新し、実際にインストールされたバージョンを確認する。実行時のHomebrewの定義に従うため、確認画面より新しいバージョンがインストールされる場合がある |
 | `install.sh`版、`install.ps1`版 | 確認したバージョンへ更新する |
 | 手動配置・開発ビルド・Android | 画面に表示される案内に従って更新する |
 
@@ -217,7 +217,7 @@ Windowsでは、[Windowsの更新](#更新する)で説明したとおり、イ�
 
 ## アンインストール
 
-Windowsでは、下記の削除操作で停止とサービス登録の削除をまとめて行います。macOS・Linuxでは、常駐させているsshcエンジンを先に止め、サービスの登録を削除してから、実行ファイルを削除します。サービスに登録したまま実行ファイルだけを削除すると、macOSのlaunchdは5秒ごとにsshcエンジンの起動を試みて失敗し続けます。Linuxのsystemdでも、ログインのたびに起動に失敗します。
+Windowsでは、下記の削除操作で停止とサービス登録の削除をまとめて行います。macOS・Linuxでは、常駐させているsshcエンジンを先に停止し、サービスの登録を削除してから、実行ファイルを削除します。サービスに登録したまま実行ファイルだけを削除すると、macOSのlaunchdは5秒ごとにsshcエンジンの起動を試みて失敗し続けます。Linuxのsystemdでも、ログインのたびに起動に失敗します。
 
 1. `sshc service install`で登録している場合は、`sshc service disable`を実行します。sshcが作成したサービス定義だけを停止、無効化、削除します。サービス以外で起動したsshcエンジンは`sshc stop`で停止します。
 2. 導入方法に合わせて実行ファイルを削除します。
@@ -228,7 +228,7 @@ Windowsでは、下記の削除操作で停止とサービス登録の削除を�
    - Android: ほかのアプリと同じ手順でアンインストールします。
 3. 接続ごとのVPNを使った場合は、sshcが作成したコンテナイメージ`sshc-vpn`が残ります。VPNのコンテナはsshcエンジンの停止時に削除されます。イメージが不要なら、`docker image ls sshc-vpn`で確認してから`docker image rm`で削除してください。
 
-Windowsでは、設定の「アプリ」→「インストール済みアプリ」からsshcを選んでアンインストールできます。PowerShellから削除する場合は次を実行します。`SSHC_INSTALL_DIR`で配置先を変えた場合は、`$dir`にそのフォルダを指定してください。
+Windowsでは、設定の「アプリ」→「インストール済みアプリ」からsshcを選択してアンインストールできます。PowerShellから削除する場合は次を実行します。`SSHC_INSTALL_DIR`で配置先を変更した場合は、`$dir`にそのフォルダを指定してください。
 
 ```powershell
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\sshc'
@@ -252,7 +252,7 @@ rm ~/Library/LaunchAgents/io.github.aida0710.sshc.plist
 
 sshcのデータは、アンインストールしても`~/.ssh/sshc`（Windowsでは`%USERPROFILE%\.ssh\sshc`）に残ります。Vault、接続先ごとのsshcの設定、VPNプロファイルの設定、SSH設定を変更する前のバックアップ、削除した鍵を含みます。
 
-使い直す予定がなく、中身が不要なことを確認した場合だけ、このフォルダを削除してください。削除したVaultとバックアップは復元できません。
+使い直す予定がなく、内容が不要なことを確認した場合だけ、このフォルダを削除してください。削除したVaultとバックアップは復元できません。
 
 ほかに残るものは次のとおりです。
 

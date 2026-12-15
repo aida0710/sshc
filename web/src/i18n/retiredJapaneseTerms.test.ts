@@ -61,16 +61,11 @@ function androidOnlyJapanese(): Wording[] {
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));
 }
 
-// 製品が出す日本語: 画面、Androidの文言、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
-function productJapanese(): Wording[] {
+// ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
+function userFacingJapanese(): Wording[] {
   const screen = Object.entries(ja).map(([key, text]) => ({ text, location: `ja.ts ${key}` }));
   const android = androidJapaneseLabels().map((text) => ({ text, location: "values-ja/strings.xml" }));
-  return [...screen, ...androidOnlyJapanese(), ...android, ...linesOf([offlineJapanese()]), ...engineCodeOutsideComments()];
-}
-
-// ユーザーが読む日本語: 製品が出すものと、pages。
-function userFacingJapanese(): Wording[] {
-  return [...productJapanese(), ...linesOf(japanesePages())];
+  return [...screen, ...androidOnlyJapanese(), ...android, ...linesOf([...japanesePages(), offlineJapanese()]), ...engineCodeOutsideComments()];
 }
 
 function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string[] {
@@ -162,7 +157,7 @@ describe("secretの意味の「秘密」", () => {
   });
 });
 
-// 話し言葉の表現。操作や状態をこの形で書くと幼稚に見えるので、製品が出す文では使わないと決めた。「切れました」は
+// 話し言葉の表現。操作や状態をこの形で書くと幼稚に見えるので、ユーザーが読む文では使わないと決めた。「切れました」は
 // 期限には使う。
 const colloquialWordings: Misuse[] = [
   { pattern: /いつも/, correction: "「いつも」→「常に」" },
@@ -181,8 +176,8 @@ const colloquialWordings: Misuse[] = [
 ];
 
 describe("話し言葉の表現", () => {
-  it("製品が出す日本語では使わない", () => {
-    expect(colloquialWordings.flatMap((misuse) => misusesIn(productJapanese(), misuse))).toEqual([]);
+  it("ユーザーが読む日本語では使わない", () => {
+    expect(colloquialWordings.flatMap((misuse) => misusesIn(userFacingJapanese(), misuse))).toEqual([]);
   });
 });
 
