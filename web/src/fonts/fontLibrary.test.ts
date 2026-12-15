@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { DownloadableFont, FontsApi } from "../api/fonts";
 import { createFontLibrary } from "./fontLibrary";
 
@@ -109,6 +110,20 @@ describe("フォントの一覧と登録", () => {
     expect(library.snapshot().drawable.has("fira-code")).toBe(false);
     await vi.runAllTimersAsync();
     expect(library.snapshot().drawable.has("fira-code")).toBe(true);
+  });
+
+  it("エンジンが一覧かファイルを断ったときは、読み直しを繰り返さない", async () => {
+    vi.useFakeTimers();
+    const refusal = new ApiError("vault_locked", 423, null);
+    const refusedList = fakeApi(["downloaded"]);
+    refusedList.fonts.mockRejectedValue(refusal);
+    await createFontLibrary(refusedList, () => fakeFontSet().set).prepare("fira-code");
+    const refusedFile = fakeApi(["downloaded"]);
+    refusedFile.file.mockRejectedValue(refusal);
+    await createFontLibrary(refusedFile, () => fakeFontSet().set).prepare("fira-code");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refusedList.fonts).toHaveBeenCalledTimes(1);
+    expect(refusedFile.file).toHaveBeenCalledTimes(1);
   });
 
   it("ブラウザが描けないファイルは、読み直しを繰り返さない", async () => {

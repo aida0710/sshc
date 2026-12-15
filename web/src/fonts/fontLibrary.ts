@@ -1,3 +1,4 @@
+import { ApiError } from "../api/client";
 import { fontsApi, type DownloadableFont, type FontsApi } from "../api/fonts";
 import { downloadedFontFamily } from "./downloadedFontFamily";
 
@@ -51,12 +52,13 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
     if (fonts.some((font) => font.status === "downloading")) readAgainAfter(progressIntervalMilliseconds);
   }
 
-  // readAgainAfter は、一覧を読めるまで、interval おきに読み直す。
+  // readAgainAfter は、一覧を読めるまで、interval おきに読み直す。エンジンが答えて断ったとき（ロック中など）は、
+  // 読み直しても同じなのでやめる。次に描くことになったときか、設定の画面を開いたときに読む。
   function readAgainAfter(interval: number) {
     if (nextRead !== null) return;
     nextRead = setTimeout(() => {
       nextRead = null;
-      void refresh().catch(() => readAgainAfter(interval));
+      void refresh().catch((error: unknown) => { if (!engineRefused(error)) readAgainAfter(interval); });
     }, interval);
   }
 
@@ -85,11 +87,11 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       if (registrations.get(font.name) !== loading) return;
       for (const face of faces) set.add(face);
       publish({ drawable: new Set([...current.drawable, font.name]) });
-    } catch {
+    } catch (error) {
       // ファイルは読めたのにブラウザが描けないフォントは、読み直しても同じなので、登録できなかった記録を残す。
       if (filesRead || registrations.get(font.name) !== loading) return;
       registrations.delete(font.name);
-      readAgainAfter(retryIntervalMilliseconds);
+      if (!engineRefused(error)) readAgainAfter(retryIntervalMilliseconds);
     }
   }
 
@@ -115,8 +117,8 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       if (current.fonts === null) {
         try {
           await refresh();
-        } catch {
-          readAgainAfter(retryIntervalMilliseconds);
+        } catch (error) {
+          if (!engineRefused(error)) readAgainAfter(retryIntervalMilliseconds);
           return;
         }
       }
@@ -124,6 +126,10 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
       if (font?.status === "downloaded") await register(font);
     },
   };
+}
+
+function engineRefused(error: unknown): boolean {
+  return error instanceof ApiError;
 }
 
 type FaceFile = { face: DownloadableFont["faces"][number]; contents: ArrayBuffer };

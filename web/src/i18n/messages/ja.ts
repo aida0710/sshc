@@ -1612,7 +1612,7 @@ export const ja = {
   "terminal.webglLabel": "WebGL描画を使用する",
   "terminal.webglHint": "文字が二重に見える・残像が残るときはオフにします。",
   "terminal.ligaturesLabel": "合字（リガチャ）を使う",
-  "terminal.ligaturesHint": "->、!=、===などを1つの記号のように表示します。フォントがJetBrains Mono、Fira Code、Cascadia Codeのときに適用されます。",
+  "terminal.ligaturesHint": "->、!=、===などを1つの記号のように表示します。JetBrains Mono、Fira Code、Cascadia Codeなど、合字のあるフォントに適用されます。",
   "terminal.settingsGroupText": "文字とカーソル",
   "terminal.fontWeightLabel": "フォントの太さ",
   "terminal.fontWeightHint": "400が標準、700が太字です。フォントに無い太さは、近い太さで表示します。",
