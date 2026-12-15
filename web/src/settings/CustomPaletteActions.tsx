@@ -52,7 +52,7 @@ export function CustomPaletteActions({ disabled, newName, shownColors, onAdd, on
 function ActionCard({ icon, disabled, onClick, children }: { icon: IconName; disabled: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" disabled={disabled} onClick={onClick}
-      className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-inset border border-dashed border-control-line px-3 py-4 text-ui text-ink-muted transition-colors hover:border-ink-faint hover:text-ink">
+      className="flex flex-col items-center justify-center gap-1.5 rounded-inset border border-dashed border-control-line px-3 py-4 text-ui text-ink-muted transition-colors hover:border-ink-faint hover:text-ink">
       <Icon name={icon} className="size-4" />
       {children}
     </button>
