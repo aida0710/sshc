@@ -14,7 +14,8 @@ import type {
   useStoredPassphraseForm,
   useStoredPhrases,
 } from "./forms";
-import { describeBlocker, noteLabels } from "./labels";
+import { describeBlocker } from "../ui/blockerMessage";
+import { noteLabels } from "./labels";
 import { usePendingResult } from "../ui/usePendingResult";
 import { literalTextEntry } from "../ui/softKeyboard";
 

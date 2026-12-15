@@ -1,17 +1,63 @@
 import type { Problem } from "../api/client";
+import { workspaceRefusalMessages } from "../api/workspaceRefusals";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { describeBlockers } from "./blockerMessage";
 
+// refusalKeys は、設定と接続先の保存が断られたときの code の文である。engine が足した code に文が無いと、Go の
+// TestEverySaveRefusalHasWordingOnTheScreen が見つける。
 const refusalKeys: Record<string, MessageKey> = {
+  ...workspaceRefusalMessages,
   alias_already_declared: "refusal.alias_already_declared",
-  directory_not_empty: "refusal.directory_not_empty",
-  not_a_directory: "refusal.not_a_directory",
-  group_is_declared: "refusal.group_is_declared",
-  group_file_exists: "refusal.group_file_exists",
-  destination_exists: "refusal.destination_exists",
-  region_damaged: "refusal.region_damaged",
-  metadata_changed: "refusal.metadata_changed",
   authentication_routes_changed: "refusal.authentication_routes_changed",
+  config_conflict: "preview.conflictError",
+  config_graph_error: "preview.graphError",
+  connection_changed: "refusal.connection_changed",
+  connection_destination_exists: "conn.createDestinationExists",
+  connection_field_complex: "refusal.connection_field_complex",
+  connection_no_change: "refusal.connection_no_change",
+  destination_exists: "refusal.destination_exists",
+  directory_not_empty: "refusal.directory_not_empty",
+  entry_file_protected: "refusal.entry_file_protected",
+  external_change: "refusal.external_change",
+  file_too_large: "refusal.file_too_large",
+  group_exists: "refusal.group_exists",
+  group_file_exists: "refusal.group_file_exists",
+  group_is_declared: "refusal.group_is_declared",
+  group_not_declared: "refusal.group_not_declared",
+  internal_error: "refusal.internal_error",
+  metadata_changed: "refusal.metadata_changed",
+  not_a_directory: "refusal.not_a_directory",
+  not_found: "refusal.not_found",
+  path_not_editable: "refusal.path_not_editable",
+  region_damaged: "refusal.region_damaged",
+  vault_conflict: "refusal.external_change",
+  vault_locked: "refusal.vault_locked",
+  vpn_profile_unknown: "refusal.vpn_profile_unknown",
+  // 次は、基本のタブが欄の下にも理由を出す。ここでは、直す場所が欄にあることを言う。
+  connection_hostname_invalid: "refusal.see_fields",
+  connection_port_invalid: "refusal.see_fields",
+  connection_user_invalid: "refusal.see_fields",
+  credential_already_exists: "refusal.see_fields",
+  identity_file_invalid: "refusal.see_fields",
+  password_ineligible: "refusal.see_fields",
+  password_missing: "refusal.see_fields",
+  proxy_jump_invalid: "refusal.see_fields",
+  unknown_credential: "refusal.see_fields",
+  wrong_passphrase: "refusal.see_fields",
+};
+
+// reasonKeys は、invalid_edit と invalid_request のうち、入力を直せば通るものの文である（engine の
+// saveRefusalReasons）。
+const reasonKeys: Record<string, MessageKey> = {
+  alias_invalid: "refusal.alias_invalid",
+  block_header: "refusal.block_header",
+  block_structure: "refusal.block_structure",
+  group_name_invalid: "refusal.group_name_invalid",
+  group_self_nesting: "refusal.group_self_nesting",
+  keyword_invalid: "refusal.keyword_invalid",
+  keyword_structural: "refusal.keyword_structural",
+  value_unquotable: "refusal.value_unquotable",
 };
 
 // saveProblemMessage は、設定の保存が断られた理由をユーザー向けの文にする。
@@ -23,10 +69,11 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
         line: problem.line ?? 0,
         column: problem.column ?? 0,
       });
-    case "config_graph_error":
-      return t("preview.graphError");
-    case "config_conflict":
-      return t("preview.conflictError");
+    case "group_blocked":
+      return t("refusal.group_blocked", { reasons: describeBlockers(problem.blockers ?? [], t) });
+    case "invalid_edit":
+    case "invalid_request":
+      return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit");
     default:
       return problem.code in refusalKeys
         ? t(refusalKeys[problem.code]!, { detail: problem.detail ?? "" })

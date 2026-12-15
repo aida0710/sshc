@@ -2570,6 +2570,54 @@ export const ja = {
   "refusal.metadata_changed":
     "この画面を開いた後に、ほかの画面、CLI、同期のいずれかでsshc固有の設定が変わりました。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
   "refusal.authentication_routes_changed": "行き先の確認を取り消したので、保存していません。",
+  "refusal.entry_file_protected":
+    "~/.ssh/configの名前の変更、移動、削除はできません。sshcはこのファイルから設定を読み始めます。",
+  "refusal.external_change":
+    "この画面を開いた後に、ほかの画面、CLI、同期のいずれかで設定が変わりました。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
+  "refusal.connection_changed":
+    "保存の途中で接続先の設定が変わりました。何も書き込んでいません。もう一度保存してください。",
+  "refusal.connection_field_complex":
+    "同じ項目が設定ファイルに2回以上書かれているため、ここでは変更できません。「…」の［テキストで編集］で1つにしてください。",
+  "refusal.connection_no_change":
+    "保存する変更がありません。",
+  "refusal.file_too_large":
+    "ファイルが大きすぎるため保存できません。",
+  "refusal.group_blocked":
+    "グループの鍵を移せないため、何も書き込んでいません。{reasons}",
+  "refusal.group_exists":
+    "同じ名前のグループがすでにあります。別の名前を使用してください。",
+  "refusal.group_not_declared":
+    "グループが見つかりません。ほかの画面か同期で無くなった可能性があります。画面を再読み込みしてください。",
+  "refusal.internal_error":
+    "sshcエンジンで予期しないエラーが起きたため、保存できませんでした。原因はsshcエンジンのログに記録しています。",
+  "refusal.not_found":
+    "対象の接続先かファイルが見つかりません。ほかの画面か同期で変わった可能性があります。画面を再読み込みしてください。",
+  "refusal.path_not_editable":
+    "このファイルはsshcから変更できません。~/.sshの外のファイルとシンボリックリンクは、sshcでは書き換えません。",
+  "refusal.vault_locked":
+    "Vaultがロックされたため、何も書き込んでいません。ロックを解除してから、もう一度保存してください。",
+  "refusal.vpn_profile_unknown":
+    "選んだVPNプロファイルが見つかりません。VPN画面で確認してから、選び直してください。",
+  "refusal.see_fields":
+    "保存できない値があります。何も書き込んでいません。下の欄に出ている理由を確認してください。",
+  "refusal.invalid_edit":
+    "この変更は受け付けられませんでした。何も書き込んでいません。画面を再読み込みしてから、もう一度変更してください。",
+  "refusal.alias_invalid":
+    "接続名には、英数字、ドット、ハイフン、アンダースコアを64文字まで使えます。",
+  "refusal.block_header":
+    "ブロックはHost行かMatch行で始めてください。何も書き込んでいません。",
+  "refusal.block_structure":
+    "1つのブロックに書けるHost行かMatch行は1つだけです。何も書き込んでいません。",
+  "refusal.group_name_invalid":
+    "グループの名前に使えない文字があります。別の名前を使用してください。",
+  "refusal.group_self_nesting":
+    "グループを、自分自身の中へは移せません。",
+  "refusal.keyword_invalid":
+    "ディレクティブの名前を確認してください。ServerAliveIntervalのように、英数字で書きます。",
+  "refusal.keyword_structural":
+    "Host、Match、Includeはここでは追加できません。Hostブロックは「…」の［テキストで編集］、IncludeはConfig Explorerで編集してください。",
+  "refusal.value_unquotable":
+    "設定ファイルに書けない値があります。改行や、対になっていない引用符が無いかを確認してください。",
   "refusal.region_damaged":
     "~/.ssh/configにあるsshc生成ブロックのマーカーが片方しかありません。生成範囲を特定できないため、何も書き込んでいません。",
   "notice.group_not_declared":

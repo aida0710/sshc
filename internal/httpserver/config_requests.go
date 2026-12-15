@@ -9,6 +9,7 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/application"
+	"sshc/internal/vpnrefusal"
 )
 
 // HTTP 境界におけるランタイム上限。生成された型は形を記述するが、
@@ -373,6 +374,9 @@ func serviceProblem(c *echo.Context, err error) error {
 		return problemWith(c, http.StatusConflict, problemPayload{Code: "destination_exists"})
 	case errors.Is(err, application.ErrSamePath):
 		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request"})
+	case errors.Is(err, application.ErrUnknownVPNProfile):
+		// 画面が読んだあとに、ほかの画面か同期でプロファイルが消えた。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: vpnrefusal.CodeProfileUnknown})
 	case errors.Is(err, application.ErrGroupNotDeclared):
 		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "group_not_declared"})
 	case errors.Is(err, application.ErrRegionDamaged):
@@ -410,14 +414,14 @@ func serviceProblem(c *echo.Context, err error) error {
 		errors.Is(err, application.ErrKeyRelocateUnchanged),
 		errors.Is(err, errInvalidBody), errors.Is(err, errInvalidPath),
 		errors.Is(err, errInvalidAlias), errors.Is(err, errInvalidEdit):
-		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request"})
+		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request", Reason: saveRefusalReason(err)})
 	case errors.Is(err, application.ErrUnquotableValue), errors.Is(err, application.ErrStructuralKeyword),
 		errors.Is(err, application.ErrInvalidKeyword), errors.Is(err, application.ErrEmptyKeyword),
 		errors.Is(err, application.ErrInvalidAlias), errors.Is(err, application.ErrRawBlockHeader),
 		errors.Is(err, application.ErrRawBlockStructure), errors.Is(err, application.ErrEditLineOutsideBlock),
 		errors.Is(err, application.ErrEditLineNotDirective), errors.Is(err, application.ErrDuplicateEditLine),
 		errors.Is(err, application.ErrUnknownEditAction):
-		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "invalid_edit"})
+		return problemWith(c, http.StatusUnprocessableEntity, problemPayload{Code: "invalid_edit", Reason: saveRefusalReason(err)})
 	case errors.Is(err, application.ErrKeyFilesChanged), application.IsExternalChange(err):
 		// 設定ファイル以外（Vault、鍵ファイル、metadata.json）が、読んだあとに
 		// 変わっていた。何も書いていないので、読み直してやり直せばよい。
