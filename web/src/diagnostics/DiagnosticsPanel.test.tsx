@@ -224,6 +224,21 @@ describe("DiagnosticsPanel", () => {
     expect(screen.queryByText(/ProxyJump, ProxyCommand and any jump-host firewall/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    { outcome: "reached", dot: "bg-live" },
+    { outcome: "refused", dot: "bg-notice-ink" },
+    { outcome: "timeout", dot: "bg-notice-ink" },
+    { outcome: "not_checked", dot: "bg-ink-faint" },
+  ])("marks a reachability check that ended as $outcome with $dot", async ({ outcome, dot }) => {
+    const api = buildApi({ reachability: vi.fn().mockResolvedValue({ address: "203.0.113.10:22", outcome, detail: "", notice: "" }) });
+    render(<DiagnosticsPanel api={api} />);
+
+    await userEvent.type(screen.getByLabelText("Host alias"), "bastion");
+    await userEvent.click(screen.getByRole("button", { name: "Check reachability" }));
+
+    expect((await screen.findByRole("heading", { name: "Reachability" })).nextElementSibling).toHaveClass(dot);
+  });
+
   it("says the check results in the screen's language instead of the engine's values", async () => {
     const api = buildApi({
       authentication: vi.fn().mockResolvedValue({

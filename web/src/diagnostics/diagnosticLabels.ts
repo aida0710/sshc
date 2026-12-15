@@ -45,6 +45,13 @@ export function describeReachability(t: Translate, outcome: string): string {
   return codeText(t, outcome, { messages: reachabilityOutcomes, fallback: "diag.outcome.failed" });
 }
 
+// reachabilityDotColor は、疎通の結果に添える点の色である。VPN を経由するので確かめていない接続は、
+// 届いたとも届かなかったとも言えないので、どちらの色にもしない。
+export function reachabilityDotColor(outcome: string): string {
+  if (outcome === "reached") return "bg-live";
+  return outcome === "not_checked" ? "bg-ink-faint" : "bg-notice-ink";
+}
+
 // reachabilityNoticeKey は、疎通の結果に添える注意の文を選ぶ。VPN プロファイルを付けた
 // 接続は接続先へ直接つながないので（not_checked）、踏み台を使わない直接の接続の注意では
 // なく、VPN を経由しないので確かめていないことと、認証の確認が VPN を経由することを言う。

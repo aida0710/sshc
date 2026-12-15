@@ -14,6 +14,7 @@ import {
   describeAuthentication,
   describeComplexity,
   describeReachability,
+  reachabilityDotColor,
   reachabilityNoticeKey,
 } from "./diagnosticLabels";
 import { Button, Notice } from "../ui/surface";
@@ -293,7 +294,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
           <section className="flex flex-col gap-2 py-4 text-sm md:pr-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className={sectionHeading}>{t("diag.reachability")}</h3>
-              <span className="h-2 w-2 rounded-full bg-live" />
+              <span className={`h-2 w-2 rounded-full ${reachabilityDotColor(reach.outcome)}`} />
             </div>
             <p className="font-mono text-xs text-ink">{reach.address}</p>
             <p className="font-medium text-ink">{describeReachability(t, reach.outcome)}</p>
