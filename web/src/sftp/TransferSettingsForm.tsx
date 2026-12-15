@@ -20,7 +20,7 @@ export type PresetTransferSettings = Required<NonNullable<SettingsPreset["fileTr
 
 type NumberField = Exclude<keyof PresetTransferSettings, "excludePatterns">;
 
-// Finishing transfers and reconnecting are global settings (GeneralSettingsSection), not a preset's.
+// 完了した項目と再開は、プリセットではなく全体の設定なので、SharedTransferSettings にある。
 // defaults は、プリセットに何も書いていないときの値。行の戻すボタンは、この値に戻す。
 export function TransferSettingsForm({ settings, defaults, onChange }: {
   settings: PresetTransferSettings;

@@ -3,6 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { defaultLargeFileChunkBytes, defaultLargeFileParallelism, defaultLargeFileThreshold, defaultTransferConcurrency } from "../sftp/transferDefaults";
 import { TransferSettingsForm, type PresetTransferSettings } from "../sftp/TransferSettingsForm";
 import { SettingsSection } from "./SettingsSection";
+import { SharedTransferSettings } from "./SharedTransferSettings";
 import { useSettingsDraft } from "./settingsDraftContext";
 import type { SettingsPreset } from "./settingsStore";
 
@@ -23,7 +24,8 @@ function storedTransferSettings(settings: PresetTransferSettings): SettingsPrese
 }
 
 // sshc エンジンが読む SFTP の設定: 同時に動かす転送の数、大きなファイルの分け方、速度の上限、除外。選んでいる
-// エンジンのものを編集する。presetId は、そのエンジンが使うプリセットである。一覧にサムネイルを出すかは画面の
+// エンジンのものを編集する。presetId は、そのエンジンが使うプリセットである。
+// 下に、全マシン共通の転送の設定を続ける。一覧にサムネイルを出すかは画面の
 // 設定で、Appearance のページにある。
 export function SFTPSettingsSection({ presetId, showHeading }: { presetId: string; showHeading: boolean }) {
   const t = useTranslate();
@@ -45,6 +47,7 @@ export function SFTPSettingsSection({ presetId, showHeading }: { presetId: strin
         : (
           <div className="flex flex-col gap-3.5 md:gap-5">
             <TransferSettingsForm settings={settings} defaults={defaultTransferSettings} onChange={change} />
+            <SharedTransferSettings />
           </div>
         )}
     </SettingsSection>

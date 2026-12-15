@@ -40,14 +40,12 @@ Both results stay in the Transfer Manager's list.
 
 **Transfer settings** in the Transfer Manager opens the settings page, even when the queue is empty or folded. It groups speed and recovery, queue and finished transfers, split transfers, and exclusions.
 
-| Where | What |
+| Section of **Settings → SFTP** | What |
 | --- | --- |
-| **Settings → SFTP** | Settings chosen for each preset |
-| **Settings → General** | Settings that are the same on every machine |
+| **Transfers**, **Transfer exclusions** | Settings chosen for each preset |
+| **Finished transfers and resuming**, marked **All machines** | Settings that are the same on every machine |
 
-The page has two sections: Transfers and Transfer exclusions.
-
-- Number fields and exclusion rules apply when focus leaves them.
+- Changes apply once you press **Save** at the bottom of the screen.
 - Selections and checkboxes apply when changed.
 - Exclusion rules apply only when every line is a valid rule.
 
@@ -169,7 +167,7 @@ You can cancel from any state except completed and canceled. A cancel request th
 
 The overflow menu only appears when at least one bulk action is currently available.
 
-**Finished transfers** set to anything but Keep (clear after 30 seconds, 5 minutes, 1 hour) removes completed entries that long after they finish. It is set under **Settings → General** and is the same on every machine and every screen.
+**Finished transfers** set to anything but Keep (clear after 30 seconds, 5 minutes, 1 hour) removes completed entries that long after they finish. It is set under **Settings → SFTP** and is the same on every machine and every screen.
 
 ### When a temporary file stays behind
 
@@ -295,7 +293,7 @@ Sequential upload requests receive the bounded HTTP chunk before writing it to S
 
 ## Automatic recovery
 
-Under **Settings → General**, enable **Resume automatically** under **When the connection drops** and set **Reconnect limit** to 1–10. Recovery is disabled by default.
+Under **Settings → SFTP**, enable **Resume automatically** under **When the connection drops** and set **Reconnect limit** to 1–10. Recovery is disabled by default.
 
 ```mermaid
 flowchart TD

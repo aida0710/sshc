@@ -104,11 +104,18 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "undo-close", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.undoCloseLabel", terms: "閉じる 取り消す 戻す 元に戻す undo close reopen restore" },
   { id: "session-title", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.sessionTitleLabel", terms: "名前 タイトル コマンド ペイン プログラム フォルダ title name command pane program folder" },
   { id: "restart-programs", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.restartProgramsLabel", terms: "再開 開き直す 起動し直す claude resume restart reopen" },
+  { id: "reconnect", page: "Sessions", group: "settings.sharedConnectionHeading", label: "terminal.reconnectLabel", terms: "再接続 切れた 回数 自動 reconnect retry dropped" },
+  { id: "connection-log", page: "Sessions", group: "settings.sharedConnectionHeading", label: "terminal.verbosityLabel", terms: "ログ 詳しく 冗長 ssh -v log verbose debug" },
+  { id: "osc52", page: "Sessions", group: "settings.sharedConnectionHeading", label: "settings.osc52Allow", terms: "osc52 osc 52 クリップボード コピー clipboard copy" },
+  { id: "session-log", page: "Sessions", group: "settings.sessionLogHeading", label: "settings.sessionLogKeep", terms: "ログ 記録 出力 ファイル log record output file transcript" },
 
   // SFTP
   { id: "transfer-speed-limit", page: "SFTP", label: "sftp.manager.speedLimit", terms: "速度 帯域 制限 転送 遅く speed bandwidth limit throttle transfer" },
   { id: "transfer-concurrency", page: "SFTP", label: "sftp.manager.concurrency", terms: "同時 並列 転送 parallel concurrent transfer" },
   { id: "split-transfers", page: "SFTP", label: "sftp.manager.split", terms: "分割 チャンク 並列 大きなファイル split chunk parallel large file" },
+  { id: "finished-transfers", page: "SFTP", group: "settings.sharedTransfersHeading", label: "sftp.manager.autoClear", terms: "完了 消す 一覧 転送 finished clear transfer list" },
+  { id: "transfer-reconnect", page: "SFTP", group: "settings.sharedTransfersHeading", label: "sftp.manager.autoReconnect", terms: "再接続 切れた 再開 自動 転送 reconnect dropped resume transfer" },
+  { id: "transfer-reconnect-limit", page: "SFTP", group: "settings.sharedTransfersHeading", label: "sftp.manager.maxReconnectAttempts", terms: "再接続 回数 上限 転送 reconnect attempts limit transfer" },
   { id: "sftp-thumbnails", page: "Appearance", label: "sftp.settingsThumbnailsRow", terms: "サムネイル 画像 プレビュー 小さな絵 thumbnail preview image" },
 
   // Vault
@@ -116,13 +123,6 @@ export const settingsItems: readonly SettingsItem[] = [
 
   // General
   { id: "language", page: "General", group: "settings.generalDisplayHeading", label: "settings.languageLabel", terms: "言語 日本語 英語 language japanese english locale" },
-  { id: "reconnect", page: "General", group: "settings.generalTerminalHeading", label: "terminal.reconnectLabel", terms: "再接続 切れた 回数 自動 reconnect retry dropped" },
-  { id: "connection-log", page: "General", group: "settings.generalTerminalHeading", label: "terminal.verbosityLabel", terms: "ログ 詳しく 冗長 ssh -v log verbose debug" },
-  { id: "osc52", page: "General", group: "settings.generalTerminalHeading", label: "settings.osc52Allow", terms: "osc52 osc 52 クリップボード コピー clipboard copy" },
-  { id: "session-log", page: "General", group: "settings.sessionLogHeading", label: "settings.sessionLogKeep", terms: "ログ 記録 出力 ファイル log record output file transcript" },
-  { id: "finished-transfers", page: "General", group: "settings.generalTransfersHeading", label: "sftp.manager.autoClear", terms: "完了 消す 一覧 転送 finished clear transfer list" },
-  { id: "transfer-reconnect", page: "General", group: "settings.generalTransfersHeading", label: "sftp.manager.autoReconnect", terms: "再接続 切れた 再開 自動 転送 reconnect dropped resume transfer" },
-  { id: "transfer-reconnect-limit", page: "General", group: "settings.generalTransfersHeading", label: "sftp.manager.maxReconnectAttempts", terms: "再接続 回数 上限 転送 reconnect attempts limit transfer" },
   { id: "background-capacity", page: "General", group: "settings.generalBackgroundsHeading", label: "settings.backgroundCapacityLabel", terms: "容量 画像 背景 ライブラリ MiB capacity size library background" },
 ];
 

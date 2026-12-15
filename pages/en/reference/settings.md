@@ -23,7 +23,7 @@ The list shows the pages under these headings:
 | **Engine** | The settings the sshc engine uses: **Sessions**, **SFTP**, and **Vault** |
 | **All machines** | Settings that reach every machine that syncs: **General** and **Machines** |
 
-The values on the **Screen** and **Engine** pages are saved in the preset chosen under **Preset to edit**. Every setting is stored under `~/.ssh/sshc` and synced to your other machines. **Open connections**, at the end of the list, is not a setting: it closes the open connections.
+The values on the **Screen** and **Engine** pages are saved in the preset chosen under **Preset to edit**. The parts of **Sessions** and **SFTP** whose heading carries an **All machines** badge reach every machine, whatever the preset. Every setting is stored under `~/.ssh/sshc` and synced to your other machines. **Open connections**, at the end of the list, is not a setting: it closes the open connections.
 
 Menu is divided into bands by owner and lists each page with a line on what it is for. It links directly to the settings pages.
 
@@ -99,10 +99,12 @@ A phone does not show the list. The owner is named at the top of the page, and t
 Settings that are the same on every machine and every preset.
 
 - **Display language**: **Follow the browser**, English, or 日本語. Preferences in Menu switches it as well
-- Terminal connections: **Reconnect after a dropped connection**, **Connection log**, and OSC 52 (allow writing to the clipboard)
-- Session logs: **Save a log of each session to a file** and **Connections not logged** ([Session logs](/en/features/terminal#session-logs))
-- SFTP transfers: how long **Finished transfers** stay in the list, whether to **Resume automatically** **When the connection drops**, and the **Reconnect limit**
 - Background images: **Library capacity** (1 to 1024 MiB, 16 MiB by default)
+
+The session and transfer settings that are the same on every machine are at the bottom of their own pages.
+
+- **Sessions**: **Reconnect after a dropped connection**, **Connection log**, OSC 52 (allow writing to the clipboard), **Save a log of each session to a file** and **Connections not logged** ([Session logs](/en/features/terminal#session-logs))
+- **SFTP**: how long **Finished transfers** stay in the list, whether to **Resume automatically** **When the connection drops**, and the **Reconnect limit**
 
 ## Machines
 
@@ -233,7 +235,7 @@ A change made with `sshc vault change-password`, or made to a remote engine from
 | **Behaviour** | Clipboard, keyboard and mouse, touch input and its link underlines, limits |
 | **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
 
-The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are under **General**.
+The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are at the bottom of the same page and are the same on every machine.
 
 - Browser scrollback from 1,000 to 100,000 lines, with a default of 5,000
 - Terminals kept hidden from 1 to 99, with a default of 3. Terminals shown recently stay hidden when they leave the screen, so their whole scrollback is there when you go back. Each keeps its scrollback in the browser's memory (a few MB for 5,000 lines)
@@ -300,7 +302,7 @@ When a terminal needs output older than the replay buffer holds (one rebuilt aft
 
 ## SFTP
 
-**Settings → SFTP** holds the SFTP transfer settings of the preset being edited: the speed limit, concurrency, split transfers, and transfer exclusions. **Transfer settings** in the SFTP Transfer Manager opens the same page. On the machines that use the preset, browser and CLI transfers share them. Clearing finished transfers and resuming after a lost connection are under **General**. See [Transfer Manager](/en/sftp/transfers) for details.
+**Settings → SFTP** holds the SFTP transfer settings of the preset being edited: the speed limit, concurrency, split transfers, and transfer exclusions. **Transfer settings** in the SFTP Transfer Manager opens the same page. On the machines that use the preset, browser and CLI transfers share them. Clearing finished transfers and resuming after a lost connection are at the bottom of the same page and are the same on every machine. See [Transfer Manager](/en/sftp/transfers) for details.
 
 Whether image rows carry a thumbnail is under **Appearance**.
 

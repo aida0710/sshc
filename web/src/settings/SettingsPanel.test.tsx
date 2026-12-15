@@ -645,7 +645,7 @@ describe("SettingsPanel", () => {
     expect(presetSaved()?.terminal).toEqual({ maxSessions: 4, fontSize: 14 });
   });
 
-  it("keeps the browser's limits on Terminal and the engine's on Sessions, with the global settings elsewhere", async () => {
+  it("keeps the browser's limits on Terminal, and the engine's on Sessions with what every machine shares", async () => {
     const { rerender } = render(<SettingsPanel api={buildApi()} page="Terminal" />);
 
     const terminal = await screen.findByRole("region", { name: "Terminal" });
@@ -662,7 +662,7 @@ describe("SettingsPanel", () => {
     expect(within(sessions).getByLabelText("Sessions open at once")).toHaveAttribute("max", "200");
     expect(within(sessions).queryByLabelText("Browser scrollback (lines)")).toBeNull();
     expect(within(sessions).queryByLabelText("Terminals kept hidden")).toBeNull();
-    expect(within(sessions).queryByLabelText(/^Reconnect after a dropped connection/)).toBeNull();
+    expect(within(sessions).getByLabelText(/^Reconnect after a dropped connection/)).toBeVisible();
   });
 
   it("shows both clipboard conveniences on by default and saves each disabled choice", async () => {
@@ -831,9 +831,9 @@ describe("SettingsPanel", () => {
 
   it("saves not reconnecting as a global choice, not as an empty field", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} page="General" />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    const region = screen.getByRole("region", { name: "General" });
+    const region = screen.getByRole("region", { name: "Sessions" });
     await user.selectOptions(within(region).getByLabelText(/^Reconnect after a dropped connection/), "0");
     await saveSettings(user);
 
@@ -842,21 +842,43 @@ describe("SettingsPanel", () => {
 
   it("loads a stored choice of never reconnecting", () => {
     withSettings({ global: { terminal: { reconnect: 0 } } });
-    render(<SettingsPanel api={buildApi()} page="General" />);
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
 
-    expect(within(screen.getByRole("region", { name: "General" })).getByLabelText(/^Reconnect after a dropped connection/)).toHaveValue("0");
+    expect(within(screen.getByRole("region", { name: "Sessions" })).getByLabelText(/^Reconnect after a dropped connection/)).toHaveValue("0");
   });
 
-  it("turns OSC 52 on for every machine and leaves the language to the browser when asked", async () => {
+  it("turns OSC 52 on for every machine from the Sessions page, and says it reaches every machine", async () => {
+    const user = userEvent.setup();
+    withSettings({ global: { language: "en" } });
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
+    const shared = screen.getByRole("region", { name: "Reconnecting, connection log and OSC 52" });
+
+    expect(within(shared).getByText("All machines")).toBeVisible();
+    await user.click(within(shared).getByRole("checkbox", { name: "Allow writing to the clipboard" }));
+    await saveSettings(user);
+    expect(server.document().global).toEqual({ language: "en", terminal: { osc52: true } });
+  });
+
+  it("saves a preset's transfer setting and one every machine shares from the SFTP page at once", async () => {
+    const user = userEvent.setup();
+    render(<SettingsPanel api={buildApi()} page="SFTP" />);
+    const region = screen.getByRole("region", { name: "SFTP" });
+
+    await user.selectOptions(await within(region).findByLabelText("Concurrent transfers"), "5");
+    await user.selectOptions(within(region).getByLabelText("Finished transfers"), "300");
+    await saveSettings(user);
+
+    expect(presetSaved()?.fileTransfers).toEqual({ maxConcurrent: 5 });
+    expect(server.document().global).toEqual({ fileTransfers: { clearCompletedAfterSeconds: 300 } });
+  });
+
+  it("leaves the language to the browser when asked", async () => {
     const user = userEvent.setup();
     withSettings({ global: { language: "en" } });
     render(<SettingsPanel api={buildApi()} page="General" />);
-    const region = screen.getByRole("region", { name: "General" });
-
-    await user.click(within(region).getByRole("checkbox", { name: "Allow writing to the clipboard" }));
-    await user.selectOptions(within(region).getByLabelText("Display language"), "");
+    await user.selectOptions(screen.getByLabelText("Display language"), "");
     await saveSettings(user);
-    expect(server.document().global).toEqual({ terminal: { osc52: true } });
+    expect(server.document().global).toEqual({});
   });
 
   it("shows the chosen language only once it is saved, and the browser's once the choice is dropped", async () => {
@@ -876,8 +898,8 @@ describe("SettingsPanel", () => {
 
   it("keeps session logs for every connection but those the rules leave out, and saves only rules the engine takes", async () => {
     const user = userEvent.setup();
-    render(<SettingsPanel api={buildApi()} page="General" />);
-    const region = screen.getByRole("region", { name: "General" });
+    render(<SettingsPanel api={buildApi()} page="Sessions" />);
+    const region = screen.getByRole("region", { name: "Sessions" });
     expect(within(region).queryByRole("textbox", { name: "Connections not logged" })).not.toBeInTheDocument();
 
     await user.click(within(region).getByRole("checkbox", { name: "Save a log of each session to a file" }));

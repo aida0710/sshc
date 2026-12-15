@@ -123,7 +123,7 @@ export function FontSizeInput({ value, onChange, label, range, placeholder, ...d
   );
 }
 
-// The limits on one row. Reconnecting and the connection log are global settings (GeneralSettingsSection).
+// 上限の数を1行に並べる。再接続と接続のログは全体の設定なので、SharedConnectionSettings にある。
 // screen は画面が持つ上限（ブラウザのスクロールバックと保持するターミナル）、engine は sshc エンジンが持つ上限
 // （最大セッション数と再生バッファ）。
 export function TerminalLimitFields({ limits, ...props }: TerminalGroupProps & { limits: "screen" | "engine" }) {
