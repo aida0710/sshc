@@ -17,7 +17,7 @@ export type FontLibrarySnapshot = {
 export type FontLibrary = {
   subscribe(listener: () => void): () => void;
   snapshot(): FontLibrarySnapshot;
-  // refresh は一覧を読み直す。取得はしない。
+  // refresh は一覧を読み直す。取得はしない。読んでいる途中なら、それを待つ。
   refresh(): Promise<void>;
   download(name: string): Promise<void>;
   remove(name: string): Promise<void>;
@@ -35,6 +35,7 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
   const wanted = new Set<string>();
   const registrations = new Map<string, Promise<FontFace[]>>();
   let nextRead: ReturnType<typeof setTimeout> | null = null;
+  let reading: Promise<void> | null = null;
 
   function publish(next: Partial<FontLibrarySnapshot>) {
     current = { ...current, ...next };
@@ -62,8 +63,9 @@ export function createFontLibrary(api: FontsApi, fontSet: () => FontFaceSet | un
     }, interval);
   }
 
-  async function refresh() {
-    received(await api.fonts());
+  function refresh(): Promise<void> {
+    reading ??= api.fonts().then(received).finally(() => { reading = null; });
+    return reading;
   }
 
   // register は、フォントを登録し終えるまで待つ。同じフォントの登録が始まっていれば、それを待つ。

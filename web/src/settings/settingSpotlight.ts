@@ -8,22 +8,24 @@ import type { SettingsItemRequest } from "./useSettingsItemRequest";
 
 type SettingSpotlightValue = {
   request: SettingsItemRequest | null;
+  // rowsSettled は、行の位置が決まったか。決まる前に画面を動かすと、あとから行がずれて画面の外へ出る。
+  rowsSettled: boolean;
   // claim は、その回の求めを最初に受け取った行にだけ true を返す。Terminal のタブを切り替えると行は作り直されるので、
   // 済んだ回の印は行ではなくここに持つ。
   claim: (serial: number) => boolean;
 };
 
-export const SettingSpotlightContext = createContext<SettingSpotlightValue>({ request: null, claim: () => false });
+export const SettingSpotlightContext = createContext<SettingSpotlightValue>({ request: null, rowsSettled: true, claim: () => false });
 
 // useSettingSpotlightValue は、設定の画面が行へ渡す値を作る。
-export function useSettingSpotlightValue(request: SettingsItemRequest | null): SettingSpotlightValue {
+export function useSettingSpotlightValue(request: SettingsItemRequest | null, rowsSettled: boolean): SettingSpotlightValue {
   const claimed = useRef(0);
   const claim = useCallback((serial: number) => {
     if (serial <= claimed.current) return false;
     claimed.current = serial;
     return true;
   }, []);
-  return useMemo(() => ({ request, claim }), [request, claim]);
+  return useMemo(() => ({ request, rowsSettled, claim }), [request, rowsSettled, claim]);
 }
 
 // useSettingsItemRequested は、今の求め。Terminal のページが、求められた項目のタブを開くために読む。
@@ -44,19 +46,19 @@ type SettingAnchorProps<Anchor extends HTMLElement> = {
 // useSettingAnchor は、索引の項目（settingsItems.ts）の行に付ける印。求められたら、行を画面の真ん中へ動かして光らせる。
 // Anchor は、印を付ける要素の型。
 export function useSettingAnchor<Anchor extends HTMLElement = HTMLDivElement>(id: string): SettingAnchorProps<Anchor> {
-  const { request, claim } = useContext(SettingSpotlightContext);
+  const { request, rowsSettled, claim } = useContext(SettingSpotlightContext);
   const reducedMotion = useReducedMotion();
   const ref = useRef<Anchor>(null);
   const [lit, setLit] = useState(false);
   const requested = request?.id === id ? request.serial : null;
 
   useEffect(() => {
-    if (requested === null || !claim(requested)) return;
+    if (requested === null || !rowsSettled || !claim(requested)) return;
     ref.current?.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
     setLit(true);
     // 求めの回ごとに1度だけ動く。動きを減らす設定が途中で変わっても、動かし直さない。
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [requested, claim]);
+  }, [requested, rowsSettled, claim]);
 
   return {
     ref,

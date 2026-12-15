@@ -37,6 +37,7 @@ import { useSettingsDraft } from "./settingsDraftContext";
 import { SettingsSaveBar } from "./SettingsSaveBar";
 import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { isImeComposing } from "../ui/imeComposition";
+import { useFontListSettled } from "../fonts/useFontLibrary";
 import { SettingSpotlightContext, useSettingSpotlightValue } from "./settingSpotlight";
 import type { SettingsItemRequest } from "./useSettingsItemRequest";
 
@@ -79,7 +80,9 @@ export function SettingsPanel({ onNavigationBlockerChange, onNavigateLocation, i
   // chosenPreset は、編集するために選んだプリセット。下書きを作り直しても残るように、ここで持つ。
   const [chosenPreset, setChosenPreset] = useState<string | null>(null);
   const shownRunTarget = useShownRunTarget();
-  const spotlight = useSettingSpotlightValue(itemRequest);
+  // フォントのカードは一覧を読むと増え、その下の行が動く。
+  const rowsSettled = useFontListSettled();
+  const spotlight = useSettingSpotlightValue(itemRequest, rowsSettled);
   const pagePath = props.page === undefined || props.page === "All" ? undefined : settingsPagePath(props.page, props.ofThisMachine === true);
   return (
     <SettingSpotlightContext.Provider value={spotlight}>
