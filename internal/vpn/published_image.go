@@ -25,8 +25,8 @@ type publishedImage struct {
 // internal/vpn/container を変えるとタグが変わり、このマシンでの作成に戻る。変えたら、
 // 公開のワークフローが出す値に書き換える（手順は docs/releasing.md）。
 var defaultPublishedImage = publishedImage{
-	tag:       "fa5f0cfbc0ec",
-	reference: "ghcr.io/aida0710/sshc-vpn@sha256:3ddf25a0c88d8e083db602c06bbba3327c8cce780773d765c86a5494e55d34f5",
+	tag:       "eb63fb09f8d3",
+	reference: "ghcr.io/aida0710/sshc-vpn@sha256:6bfc25e7504720fe055892e830e03c6de9bc0ab6389d97361364f00b3e8704fc",
 }
 
 // pullPublishedImage は、公開済みのイメージを取得し、local の名前を付ける。名前を付け
