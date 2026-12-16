@@ -83,7 +83,7 @@ RUN snapshot=20261120T000000Z \
 # バージョンのタグに加えて digest で固定する。digest は amd64 と arm64 をまとめた一覧のもの
 # なので、どちらのアーキテクチャでも同じ行で取れる。上げるときは、タグと digest を一緒に
 # 書き換える（docker buildx imagetools inspect tailscale/tailscale:<タグ> の Digest）。
-COPY --from=tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c \
+COPY --from=tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 \
      /usr/local/bin/tailscaled /usr/local/bin/tailscale /usr/local/bin/
 
 COPY agent.sh /usr/local/bin/sshc-vpn-agent
