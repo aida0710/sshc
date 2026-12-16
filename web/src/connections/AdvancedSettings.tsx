@@ -38,10 +38,14 @@ function fieldKey(field: FormField): string {
 // 1行の追加欄と表の行の、小さな文字の入力欄。
 const compactControl = `${control} h-[30px] py-0`;
 
-// ポート転送の追加欄の列（種類、待ち受け、転送先、［追加］）。SOCKSプロキシは転送先の欄が無いので、その分で
-// 種類の列を広げ、長い名前「SOCKSプロキシ」を切らずに出す。
-const forwardColumns = "@sm/editor:grid-cols-[7.5rem_4.25rem_minmax(0,1fr)_auto]";
-const dynamicForwardColumns = "@sm/editor:grid-cols-[9.5rem_4.25rem_minmax(0,1fr)_auto]";
+// ポート転送の追加欄（種類、待ち受け、転送先、［追加］）の並べ方。1行に並べるのは、転送先に「127.0.0.1:5432」が
+// 収まる幅があるときだけにし、足りなければ2行、スマホの縦の幅では1つずつ縦に積む。1行のとき、種類の列は一番長い
+// 種類の名前に合わせ、表示言語やフォントが変わっても切れないようにする。スマホは字が大きいので、1行に要る幅も広い。
+const forwardColumns = [
+  "@sm/editor:grid-cols-[minmax(0,1fr)_4.25rem]",
+  "@min-[26.5rem]/editor:grid-cols-[max-content_4.25rem_minmax(0,1fr)_auto]",
+  "mobile-layout:@sm/editor:@max-[30rem]/editor:grid-cols-[minmax(0,1fr)_4.25rem]",
+].join(" ");
 
 // AdvancedSettings は、接続エディタの「転送・その他」のタブである。ポート転送とその他の設定の
 // 2つの節に、Host ブロックのディレクティブを並べる。area が Raw のときは、ブロックの文を直接編集する。
@@ -204,11 +208,11 @@ export function AdvancedSettings({
           <table className="w-full table-fixed text-xs">
             <thead>
               <tr className="text-left align-top text-xs text-ink-faint">
-                <th scope="col" className="w-[7.5rem] pb-1.5 pr-2 font-normal">
+                <th scope="col" className="w-[7.5rem] pb-1.5 pr-2 font-normal @sm/editor:w-[8.75rem]">
                   {t("conn.forwardType")}
                   <span className="block @sm/editor:hidden">{t("advanced.forwardListen")}</span>
                 </th>
-                <th scope="col" className="hidden w-[4.25rem] pb-1.5 pr-2 font-normal @sm/editor:table-cell">{t("advanced.forwardListen")}</th>
+                <th scope="col" className="hidden w-[4.75rem] pb-1.5 pr-2 font-normal @sm/editor:table-cell">{t("advanced.forwardListen")}</th>
                 <th scope="col" className="pb-1.5 pr-2 font-normal">{t("conn.forwardDestination")}</th>
                 <th scope="col" className="w-14 pb-1.5"><span className="sr-only">{t("advanced.rowActions")}</span></th>
               </tr>
@@ -224,7 +228,7 @@ export function AdvancedSettings({
             </tbody>
           </table>
         )}
-        <div className={`mb-2.5 mt-2 grid gap-2 ${newForwardKind === "dynamic" ? dynamicForwardColumns : forwardColumns}`}>
+        <div className={`mb-2.5 mt-2 grid gap-2 ${forwardColumns}`}>
           <select aria-label={t("conn.forwardType")} value={newForwardKind} disabled={fieldsDisabled} onChange={(event) => setNewForwardKind(event.currentTarget.value as PortForwardKind)} className={compactControl}>
             <option value="local">{t("conn.forwardLocal")}</option>
             <option value="remote">{t("conn.forwardRemote")}</option>
