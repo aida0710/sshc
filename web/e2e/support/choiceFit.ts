@@ -1,0 +1,23 @@
+import type { Page } from "@playwright/test";
+
+// choicesThatDoNotFit は、画面の選択欄の選択肢のうち、選んだときに欄の中に字が収まらないものを返す。
+export async function choicesThatDoNotFit(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const measuring = document.createElement("canvas").getContext("2d")!;
+    // 選択肢に合わせて幅を決める欄では、ブラウザの丸めで字の幅と1px未満の差が出る。この差では字は切れない。
+    const roundingSlack = 0.5;
+    const found: string[] = [];
+    for (const select of document.querySelectorAll<HTMLSelectElement>("select")) {
+      if (select.getClientRects().length === 0) continue;
+      const style = getComputedStyle(select);
+      measuring.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      // 右の余白には開く印が入るので、字はその手前までに収める。
+      const edges = [style.borderLeftWidth, style.borderRightWidth, style.paddingLeft, style.paddingRight];
+      const room = edges.reduce((width, edge) => width - parseFloat(edge), select.getBoundingClientRect().width);
+      for (const option of select.options) {
+        if (measuring.measureText(option.text).width > room + roundingSlack) found.push(`${window.innerWidth}px ${select.getAttribute("aria-label") ?? ""}: ${option.text}`);
+      }
+    }
+    return found;
+  });
+}
