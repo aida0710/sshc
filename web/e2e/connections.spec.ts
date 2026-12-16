@@ -132,9 +132,11 @@ test("adds Local, reverse and SOCKS forwarding from the advanced tab", async ({ 
   expect(await installation.read("config")).toContain("RemoteForward 19080 127.0.0.1:3000");
 
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
-    // 保存したときの短い知らせが消え、タブの行が上の端に見えてから撮る。
+    // 保存したときの短い知らせが消えてから、見出しから保存のプレビューまでが1枚に入る高さで撮る。
     await expect(page.getByText("Saved your changes.")).toBeHidden({ timeout: 10_000 });
-    await page.getByRole("tablist").first().evaluate((tabs) => tabs.scrollIntoView({ block: "start" }));
+    await page.setViewportSize({ width: 1600, height: 1060 });
+    await page.getByRole("heading", { name: "bastion", exact: true }).scrollIntoViewIfNeeded();
+    await waitForStillScreen(page);
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/port-forwarding-settings-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await waitForStillScreen(page);
