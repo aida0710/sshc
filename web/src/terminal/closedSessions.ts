@@ -13,3 +13,26 @@ export function closedSessionsOf(listed: TerminalSessionList, receivedAt: number
 export function latestUndoable(closed: readonly ClosedSession[], now: number): ClosedSession | null {
   return closed.find((session) => session.undoUntil > now) ?? null;
 }
+
+// ClosedSessionsNotice は、1回の閉じる操作の知らせである。1つ閉じたときはそのセッションだけ、「すべて閉じる」は
+// 閉じたセッションをまとめて持ち、［取り消す］で全部を戻す。
+export type ClosedSessionsNotice = { id: string; sessions: readonly ClosedSession[] };
+
+// noticeUndoUntil は、知らせの中のどれかが戻せなくなる時刻である。知らせはそこで消す。過ぎたあとに押すと、
+// 戻せないものが混ざるためである。
+export function noticeUndoUntil(notice: ClosedSessionsNotice): number {
+  return Math.min(...notice.sessions.map((session) => session.undoUntil));
+}
+
+// keepStillClosed は、知らせから、もう閉じていない（戻した、時間が過ぎた、ほかの画面が戻した）セッションを外す。
+// 1つも残らない知らせは消す。何も変わらなければ同じ配列を返す。
+export function keepStillClosed(notices: readonly ClosedSessionsNotice[], closed: readonly ClosedSession[]): readonly ClosedSessionsNotice[] {
+  let changed = false;
+  const kept: ClosedSessionsNotice[] = [];
+  for (const notice of notices) {
+    const sessions = notice.sessions.filter((session) => closed.some((still) => still.id === session.id));
+    if (sessions.length !== notice.sessions.length) changed = true;
+    if (sessions.length > 0) kept.push(sessions.length === notice.sessions.length ? notice : { ...notice, sessions });
+  }
+  return changed ? kept : notices;
+}

@@ -139,17 +139,19 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 | The session | On closing |
 | --- | --- |
 | It is running | Asks first. When a program is working, waiting, or has just finished, the question names the program and what it is doing. It also says when there is an unread notification |
-| It has ended | Closes without asking, and shows a notice with **Undo** (at the bottom of the screen on a PC, at the top on a phone) |
+| It has ended | Closes without asking |
 
-- Hold Shift while pressing × to close a running session without asking. The notice with **Undo** is shown.
-- A session closed after the question shows no notice. **Reopen closed session** in command search and its shortcut still bring it back.
+- Hold Shift while pressing × to close a running session without asking.
+- Once a session is closed, asked about or not, a notice with **Undo** is shown (at the bottom of the screen on a PC, at the top on a phone).
 - Sessions closed one after another each get their own notice, so an earlier one can still be brought back from its notice.
 - The closed row and terminal disappear at once.
 - **Undo** brings the same session back with the same scrollback. A session that was in a split goes back to its place.
 - The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo closing a session**. Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
-- The notice goes away after 8 seconds. After that, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
+- The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
+- With the time to undo off, closed sessions stop at once and no notice is shown.
 - A session cannot come back while the session limit is reached.
-- **Close all** under **Open connections** and `sshc terminal close` stop sessions at once, without an undo.
+- **Close all** under **Open connections** shows the sessions it closed in one notice, whose **Undo** brings them all back. Port forwards and SSH agent forwarding keep running until the time to undo has passed. To stop them at once, turn the time to undo off.
+- `sshc terminal close` stops a session at once, without an undo.
 
 ## Reopen sessions after a stop
 

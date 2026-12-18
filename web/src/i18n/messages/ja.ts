@@ -1160,7 +1160,7 @@ export const ja = {
   "terminal.closeCancel": "開いたままにする",
   "desktop.closeAllHeading2": "開いているセッション{count}件を閉じますか？",
   "desktop.closeAllBody":
-    "すべての接続を終了します。実行中のプロセスと表示中の出力は失われます。",
+    "すべての接続を閉じます。取り消せる時間が過ぎると、実行中のプロセスと表示中の出力は失われます。",
   "desktop.closeAllConfirm": "すべて閉じる",
   "desktop.closeAllCancel": "開いたままにする",
   "terminal.limitReached":
@@ -1300,6 +1300,7 @@ export const ja = {
   "sftp.manager.close": "転送マネージャーを閉じる",
   "terminal.closeFailed": "セッションを閉じられませんでした。",
   "terminal.closedNotice": "{title}を閉じました",
+  "terminal.closedAllNotice": "{count}件のセッションを閉じました",
   "terminal.undoClose": "取り消す",
   "terminal.closedNoticeDismiss": "通知を閉じる",
   "terminal.undoCloseExpired": "取り消せる時間を過ぎたため、セッションを復元できませんでした。",
@@ -2116,7 +2117,7 @@ export const ja = {
   "update.openReleasePage": "リリースページを開く",
   "desktop.closeAllHeading": "Open connections",
   "desktop.closeAllNote":
-    "すべてのセッション、ポート転送、ssh-agent転送を終了します。sshcエンジンは動作を続けます。",
+    "すべてのセッション、ポート転送、ssh-agent転送を閉じます。取り消せる時間が過ぎるまでは停止せずに保持し、転送もその間は使えます。sshcエンジンは動作を続けます。",
   "desktop.openCount": "{count}件",
   "desktop.openSessions": "開いているセッション",
   "desktop.closeAll": "接続をすべて閉じる",

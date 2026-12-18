@@ -52,8 +52,6 @@ export type TerminalSessionsApi = {
     id: string,
     title: string | null,
   ): Promise<TerminalSessionList>;
-  // closeTerminalSession は、セッションをすぐ止める。取り消せない。「すべて閉じる」が使う。
-  closeTerminalSession(id: string): Promise<TerminalSessionList>;
   // closeTerminalSessionWithUndo は、セッションを一覧から外し、取り消せる時間のあいだエンジンに持たせておく。
   // 答えの closed に載れば取り消せる。設定がオフならすぐ止め、closed に載らない。
   closeTerminalSessionWithUndo(id: string): Promise<TerminalSessionList>;
@@ -249,16 +247,6 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         await putJSON<unknown>(
           `${base}/sessions/${encodeURIComponent(id)}/workspace`,
           beforeId === null ? { workspaceId } : { workspaceId, beforeId },
-        ),
-      );
-    },
-    async closeTerminalSession(id) {
-      return validateTerminalSessionList(
-        await apiClient.mutate<unknown>(
-          `${base}/sessions/${encodeURIComponent(id)}`,
-          {
-            method: "DELETE",
-          },
         ),
       );
     },

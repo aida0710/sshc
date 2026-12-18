@@ -812,7 +812,7 @@ export function App({
         ) : null}
       </div>
       {state === "ready" ? (
-        <ClosedSessionToasts closed={closedSessionUndo.toasts} onUndo={(id) => void closedSessionUndo.undoClose(id)} onDismiss={closedSessionUndo.dismissToast} />
+        <ClosedSessionToasts notices={closedSessionUndo.notices} onUndo={(id) => void closedSessionUndo.undoNotice(id)} onDismiss={closedSessionUndo.dismissNotice} />
       ) : null}
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}

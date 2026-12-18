@@ -24,7 +24,6 @@ function sessionsApi(terminalSessions: TerminalSessionsApi["terminalSessions"]):
     openTerminalSession: vi.fn(),
     reconnectTerminalSession: vi.fn(),
     stopTerminalReconnect: vi.fn(),
-    closeTerminalSession: vi.fn(),
     setTerminalSessionTitle: vi.fn(),
     moveTerminalSession: vi.fn(),
     terminalStreamTicket: vi.fn(),

@@ -2,10 +2,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { SplitGroup } from "../splitView/splitGroups";
 import type { ClosedSession } from "./closedSessions";
+import type { TerminalSession } from "../api/terminalSessions";
 import type { SessionCloseResult } from "./sessions";
 import { useClosedSessionUndo } from "./useClosedSessionUndo";
 
 const pelican: ClosedSession = { id: "pelican", title: "pelican", undoUntil: Number.MAX_SAFE_INTEGER };
+const r100: ClosedSession = { id: "r100", title: "r100", undoUntil: Number.MAX_SAFE_INTEGER };
 // r100 の右に pelican を並べた分割。
 const split: SplitGroup = {
   number: 3,
@@ -15,7 +17,9 @@ const split: SplitGroup = {
 // closed は、エンジンが閉じたものとして一覧に載せているセッションである。閉じた答えにも載る。
 function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionCloseResult; closed?: ClosedSession[] } = {}) {
   const terminalSessions = {
+    sessions: [{ id: "r100" }, { id: "pelican" }] as TerminalSession[],
     close: vi.fn(async () => closeResult ?? { kind: "undoable" as const, closed: pelican }),
+    closeAll: vi.fn(async () => [r100, pelican]),
     undoClose: vi.fn(async () => true),
     closed,
   };
@@ -28,61 +32,52 @@ function setup({ closeResult, closed = [pelican] }: { closeResult?: SessionClose
 }
 
 describe("closing a session from the screen and undoing it", () => {
-  it("offers the undo for a session closed without asking, once the engine keeps it", async () => {
+  it("offers the undo for a closed session, asked about or not, once the engine keeps it", async () => {
     const { result, terminalSessions } = setup();
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: true }));
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican]));
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
     expect(terminalSessions.close).toHaveBeenCalledWith("pelican");
-  });
-
-  it("offers nothing for a session closed after the person confirmed", async () => {
-    const { result, terminalSessions } = setup();
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: false }));
-    await waitFor(() => expect(terminalSessions.close).toHaveBeenCalledWith("pelican"));
-    expect(result.current.toasts).toEqual([]);
-    // 知らせは出さないが、ショートカットとコマンド検索からは戻せる。
-    expect(result.current.canUndo).toBe(true);
   });
 
   it("keeps the offer for the first session when a second one is closed", async () => {
     const dunlin: ClosedSession = { id: "dunlin", title: "dunlin", undoUntil: Number.MAX_SAFE_INTEGER };
     const { result, terminalSessions } = setup({ closed: [dunlin, pelican] });
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: true }));
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican]));
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
     terminalSessions.close.mockResolvedValueOnce({ kind: "undoable", closed: dunlin });
-    act(() => result.current.closing.closeSession("dunlin", { offersUndo: true }));
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican, dunlin]));
+    act(() => result.current.closing.closeSession("dunlin"));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }, { id: "dunlin", sessions: [dunlin] }]));
   });
 
   it("sends one close for a session whose close is pressed twice", async () => {
     const { result, terminalSessions } = setup();
     act(() => {
-      result.current.closing.closeSession("pelican", { offersUndo: true });
-      result.current.closing.closeSession("pelican", { offersUndo: true });
+      result.current.closing.closeSession("pelican");
+      result.current.closing.closeSession("pelican");
     });
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican]));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
     expect(terminalSessions.close).toHaveBeenCalledTimes(1);
   });
 
   it("offers nothing when the engine stopped the session at once", async () => {
     const { result, terminalSessions } = setup({ closeResult: { kind: "closed" }, closed: [] });
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: true }));
+    act(() => result.current.closing.closeSession("pelican"));
     await waitFor(() => expect(terminalSessions.close).toHaveBeenCalled());
-    expect(result.current.toasts).toEqual([]);
+    expect(result.current.notices).toEqual([]);
   });
 
   it("brings the session back into the split it was closed from and shows the terminal", async () => {
     const { result, splitView, terminalSessions, revealTerminal } = setup();
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: true }));
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican]));
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
 
     // 戻す動きは描画を待つので、act の中で待ち切らない。
     act(() => { void result.current.undoClose("pelican"); });
 
     await waitFor(() => expect(revealTerminal).toHaveBeenCalled());
     expect(terminalSessions.undoClose).toHaveBeenCalledWith("pelican");
-    expect(splitView.dispatch).toHaveBeenCalledWith({ type: "restore", sessionId: "pelican", placement: { groupNumber: 3, view: split.view } });
-    expect(result.current.toasts).toEqual([]);
+    expect(splitView.dispatch).toHaveBeenCalledWith({ type: "restore", sessionIds: ["pelican"], placement: { groupNumber: 3, view: split.view } });
+    expect(result.current.notices).toEqual([]);
   });
 
   it("brings back the newest closed session when no session is named, as the shortcut does", async () => {
@@ -97,9 +92,37 @@ describe("closing a session from the screen and undoing it", () => {
 
   it("takes the offer away once the engine no longer lists the session as closed", async () => {
     const { result, rerender } = setup();
-    act(() => result.current.closing.closeSession("pelican", { offersUndo: true }));
-    await waitFor(() => expect(result.current.toasts).toEqual([pelican]));
+    act(() => result.current.closing.closeSession("pelican"));
+    await waitFor(() => expect(result.current.notices).toEqual([{ id: "pelican", sessions: [pelican] }]));
     rerender({ listed: [] });
-    expect(result.current.toasts).toEqual([]);
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("closes every session with one notice that brings them all back", async () => {
+    const { result, terminalSessions, splitView } = setup({ closed: [r100, pelican] });
+    await act(() => result.current.closing.closeAll());
+    expect(result.current.notices).toEqual([{ id: "all-1", sessions: [r100, pelican] }]);
+
+    act(() => { void result.current.undoNotice("all-1"); });
+
+    await waitFor(() => expect(splitView.dispatch).toHaveBeenCalled());
+    expect(terminalSessions.undoClose.mock.calls).toEqual([["r100"], ["pelican"]]);
+    // 同じ分割から閉じたものは、1回でまとめて戻す。1つずつ戻すと、先に戻すほうが、まだ戻っていないペインごと分割を作り直す。
+    expect(splitView.dispatch.mock.calls).toEqual([[{ type: "restore", sessionIds: ["r100", "pelican"], placement: { groupNumber: 3, view: split.view } }]]);
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("offers nothing after closing every session when the engine stopped them at once", async () => {
+    const { result, terminalSessions } = setup({ closed: [] });
+    terminalSessions.closeAll.mockResolvedValueOnce([]);
+    await act(() => result.current.closing.closeAll());
+    expect(result.current.notices).toEqual([]);
+  });
+
+  it("keeps in the notice of closing every session only the ones the engine still keeps", async () => {
+    const { result, rerender } = setup({ closed: [r100, pelican] });
+    await act(() => result.current.closing.closeAll());
+    rerender({ listed: [pelican] });
+    expect(result.current.notices).toEqual([{ id: "all-1", sessions: [pelican] }]);
   });
 });

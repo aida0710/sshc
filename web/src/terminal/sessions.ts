@@ -23,7 +23,7 @@ export const sessionListPollIntervalMs = 2_000;
 
 export type TerminalSessionsApi = Pick<
   SessionsApi,
-  "terminalSessions" | "openTerminalSession" | "reconnectTerminalSession" | "closeTerminalSession" | "setTerminalSessionTitle"
+  "terminalSessions" | "openTerminalSession" | "reconnectTerminalSession" | "setTerminalSessionTitle"
   | "closeTerminalSessionWithUndo" | "undoCloseTerminalSession"
   | "stopTerminalReconnect" | "answerTerminalHostKey" | "answerTerminalPasswordSave" | "moveTerminalSession"
 >;
@@ -76,7 +76,9 @@ export type TerminalSessionsState = {
   close: (id: string) => Promise<SessionCloseResult>;
   // undoClose は、閉じたセッションを一覧の元の位置に戻す。戻せなければ理由を problem に出して false を返す。
   undoClose: (id: string) => Promise<boolean>;
-  closeAll: () => Promise<void>;
+  // closeAll は、すべてのセッションを閉じ、そのうちエンジンが戻せるように持っているものを返す。取り消せる時間が
+  // オフなら、エンジンはすぐ止めるので空を返す。
+  closeAll: () => Promise<ClosedSession[]>;
   refresh: () => Promise<void>;
   // markExited records how a session ended as soon as its stream says so,
   // before the next list shows it.
@@ -405,27 +407,36 @@ export function useTerminalSessions(
     [api, applyMutation, refresh],
   );
 
-  const closeAll = useCallback(async () => {
-    // closeSession は、1つのセッションを閉じ、閉じられたかを返す。断られたものは、あとで一覧と比べる。
-    const closeSession = async (id: string): Promise<boolean> => {
+  const closeAll = useCallback(async (): Promise<ClosedSession[]> => {
+    // closeSession は、1つのセッションを閉じ、閉じたあとの一覧を返す。断られたら null を返し、あとで一覧と比べる。
+    const closeSession = async (id: string): Promise<TerminalSessionList | null> => {
       try {
         const isCurrent = beginMutation();
-        const listed = await api.closeTerminalSession(id);
+        const listed = await api.closeTerminalSessionWithUndo(id);
         if (!adoptMutationListing(listed, isCurrent)) await refresh();
-        return true;
+        return listed;
       } catch {
-        return false;
+        return null;
       }
     };
     beginOperation();
     try {
-      // The engine stops a session and removes it from the list before its
-      // close answers, so one close per session is enough.
+      // エンジンは、閉じる要求に答える前に一覧から外すので、1つのセッションに1回閉じれば足りる。
       const refusedIds = new Set<string>();
+      const closedIds = new Set<string>();
+      let latest: TerminalSessionList | null = null;
       for (const session of sessions) {
-        if (!(await closeSession(session.id))) refusedIds.add(session.id);
+        const listed = await closeSession(session.id);
+        if (listed === null) {
+          refusedIds.add(session.id);
+          continue;
+        }
+        closedIds.add(session.id);
+        latest = listed;
       }
-      if (refusedIds.size === 0) return;
+      // 一覧の closed には、前に1つずつ閉じたものも載る。ここで閉じたものだけを返す。
+      const closedHere = latest === null ? [] : closedSessionsOf(latest, Date.now()).filter((closed) => closedIds.has(closed.id));
+      if (refusedIds.size === 0) return closedHere;
       // A close is also refused for a session that already went away, so only
       // one still listed afterwards was left open.
       const isCurrent = beginMutation();
@@ -433,6 +444,7 @@ export function useTerminalSessions(
       if (listed !== null && !adoptMutationListing(listed, isCurrent)) await refresh();
       const leftOpen = listed === null || listed.sessions.some((session) => refusedIds.has(session.id));
       if (leftOpen) setProblem(translate("terminal.closeFailed"));
+      return closedHere;
     } finally {
       finishOperation();
     }
