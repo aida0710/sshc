@@ -1,7 +1,7 @@
 import type { PaneEdge } from "../splitView/layout";
 import { SplitLayoutMap } from "../splitView/SplitLayoutMap";
 import type { SplitGroup } from "../splitView/splitGroups";
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { TerminalForward, TerminalSession } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import { draggableCursor } from "../ui/dragAndDropLook";
@@ -59,6 +59,9 @@ type SessionListProps = {
   // 別のワークスペースからドラッグしてきたセッションを入れるのも、これで行う。
   onMove: (sessionId: string, beforeId: string | null) => void;
 };
+
+// rowBodyLayout は、行の中身（印と2行の文）の並べ方である。名前を押すボタンと、名前を変える間の欄の囲みで同じにする。
+const rowBodyLayout = "flex min-w-0 grow items-start gap-2.5 py-0.5 md:py-0";
 
 function describeForward(t: Translate, forward: TerminalForward): string {
   switch (forward.kind) {
@@ -230,6 +233,21 @@ export function SessionList({
                 ))}
               </>
             );
+            // 名前を変える間も、行の中身は同じ形にする。1行目だけを名前の欄に替え、2行目（接続先か状態）は残すので、
+            // 欄を開いても行の高さが変わらない。note は名前の欄の知らせ（長さの上限、断られた理由）である。
+            const rowBody = (firstLine: ReactNode, note: ReactNode = null) => (
+              <>
+                {marker}
+                <span className="min-w-0 grow">
+                  {/* The name gets the whole first line; the destination (or the state) is the second. */}
+                  <span className="flex min-w-0 items-center gap-1.5 text-ui leading-[18px]">{firstLine}</span>
+                  <SessionDestinationLine session={session} programStatus={programStatus} tooltip={tooltips} />
+                  {note}
+                  {details}
+                  {statusDescription}
+                </span>
+              </>
+            );
             return (
               <li
                 key={session.id}
@@ -275,34 +293,34 @@ export function SessionList({
                   }}
                 >
                   {renaming === session.id ? (
-                    <>
-                      {marker}
-                      <div className="min-w-0 grow">
-                      <input
-                        autoFocus
-                        aria-label={t("terminal.renameLabel", { title: session.title })}
-                        {...(renameNote === "" ? {} : { "aria-describedby": renameNoteId })}
-                        {...(renameProblem === "" ? {} : { "aria-invalid": true })}
-                        value={draft}
-                        onChange={(event) => {
-                          setRenameProblem("");
-                          setDraft(withinSessionTitleLength(event.target.value));
-                        }}
-                        onBlur={() => void commitRename(session.id)}
-                        onKeyDown={(event) => {
-                          if (isImeComposing(event)) return;
-                          if (event.key === "Enter") void commitRename(session.id);
-                          if (event.key === "Escape") stopRename();
-                        }}
-                        className="w-full rounded-sm border border-accent bg-card px-1 py-0.5 text-xs text-ink"
-                      />
-                        {renameNote === "" ? null : (
-                          <p id={renameNoteId} className={`mt-0.5 text-2xs leading-4 ${renameProblem === "" ? "text-ink-faint" : "text-danger"}`}>{renameNote}</p>
-                        )}
-                        {details}
-                        {statusDescription}
-                      </div>
-                    </>
+                    <div className={rowBodyLayout}>
+                      {rowBody(
+                        <input
+                          autoFocus
+                          aria-label={t("terminal.renameLabel", { title: session.title })}
+                          {...(renameNote === "" ? {} : { "aria-describedby": renameNoteId })}
+                          {...(renameProblem === "" ? {} : { "aria-invalid": true })}
+                          value={draft}
+                          onChange={(event) => {
+                            setRenameProblem("");
+                            setDraft(withinSessionTitleLength(event.target.value));
+                          }}
+                          onBlur={() => void commitRename(session.id)}
+                          onKeyDown={(event) => {
+                            if (isImeComposing(event)) return;
+                            if (event.key === "Enter") void commitRename(session.id);
+                            if (event.key === "Escape") stopRename();
+                          }}
+                          // 欄は名前の行の高さ（18px）に収め、スマホの入力欄の 44px の下限（index.css）は外す。スマホの欄の字は
+                          // 16px（iOS が入力のときに画面を拡大しない大きさ）なので、欄を 20px にして行の上の余白へ 2px はみ出させる。
+                          // フォーカスの枠は内側に描き、すぐ下の2行目の字に掛けない。
+                          className="sshc-focus-inset h-[18px] min-h-0! w-full rounded-sm border border-accent bg-card px-1 py-0 text-ui leading-4 text-ink mobile-layout:-mt-0.5 mobile-layout:h-5 mobile-layout:leading-[18px]"
+                        />,
+                        renameNote === "" ? null : (
+                          <p id={renameNoteId} className={`text-2xs leading-[14px] ${renameProblem === "" ? "text-ink-faint" : "text-danger"}`}>{renameNote}</p>
+                        ),
+                      )}
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -313,12 +331,10 @@ export function SessionList({
                       onClick={() => onSelect(session.id)}
                       // ダブルクリックは［…］→［名前を変更］と同じ欄を開く。1回目のクリックでセッションは選ばれている。
                       onDoubleClick={() => startRename(session)}
-                      className={`flex min-w-0 grow items-start gap-2.5 py-0.5 text-left after:absolute after:inset-0 after:rounded-md md:py-0 ${rowCursor}`}
+                      className={`${rowBodyLayout} text-left after:absolute after:inset-0 after:rounded-md ${rowCursor}`}
                     >
-                      {marker}
-                      <span className="min-w-0 grow">
-                        {/* The name gets the whole first line; the destination (or the state) is the second. */}
-                        <span className="flex min-w-0 items-center gap-1.5 text-ui leading-[18px]">
+                      {rowBody(
+                        <>
                           <SessionTitle session={session} tooltip={tooltips} textClassName={isSelected ? "font-medium text-ink" : "text-ink"} />
                           {splitGroup === undefined ? null : (
                             // Where this session sits in its split, drawn small; the name is for screen readers.
@@ -327,11 +343,8 @@ export function SessionList({
                               <SplitLayoutMap root={splitGroup.view.root} highlight={session.id} className="h-[11px] w-4" />
                             </span>
                           )}
-                        </span>
-                        <SessionDestinationLine session={session} programStatus={programStatus} tooltip={tooltips} />
-                        {details}
-                        {statusDescription}
-                      </span>
+                        </>,
+                      )}
                     </button>
                   )}
                   {/* On a PC-sized screen the name has the whole row, and the actions show only on the hovered (or
