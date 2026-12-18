@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import type { TerminalForward, TerminalSession } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import { draggableCursor } from "../ui/dragAndDropLook";
-import { Icon } from "../ui/icons";
 import { describeForwardProblem } from "./forwardProblem";
 import { sessionDragMimeType } from "./sessionDrag";
 import { SessionDestinationLine } from "./SessionDestinationLine";
@@ -13,19 +12,19 @@ import { SessionMarker } from "./SessionMarker";
 import { sessionStatusText } from "./sessionStatus";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
+import { SessionRowActions } from "./SessionRowActions";
 import { SessionRowMenu, type WorkspaceMoveTarget } from "./SessionRowMenu";
+import { useDesktopOptimized } from "../settings/desktopOptimization";
 import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
-import { revealOnHoverAtPcSize } from "../ui/ActionMenu";
 import { useShiftKeyHeld } from "../ui/useShiftKeyHeld";
 import { useSessionClosing } from "./sessionClosingContext";
 import { sessionMotionAttributes } from "./sessionMotion";
 import { isImeComposing } from "../ui/imeComposition";
-import { IconButton } from "../ui/IconButton";
 import { usePendingResult } from "../ui/usePendingResult";
 import { maxSessionTitleLength, withinSessionTitleLength } from "./sessionTitleLength";
-import { hoverCardQuietProps, useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
+import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
 
 type SessionListProps = {
   sessions: TerminalSession[];
@@ -59,6 +58,10 @@ type SessionListProps = {
   // 別のワークスペースからドラッグしてきたセッションを入れるのも、これで行う。
   onMove: (sessionId: string, beforeId: string | null) => void;
 };
+
+// RowMenu は、開いている行のメニューである。point はメニューの左上を置く点（［…］の無い行を右クリックか長押しした所）で、
+// null は［…］の横に開くこと。
+type RowMenu = { sessionId: string; point: { x: number; y: number } | null };
 
 // rowBodyLayout は、行の中身（印と2行の文）の並べ方である。名前を押すボタンと、名前を変える間の欄の囲みで同じにする。
 const rowBodyLayout = "flex min-w-0 grow items-start gap-2.5 py-0.5 md:py-0";
@@ -100,7 +103,7 @@ export function SessionList({
   onMove,
 }: SessionListProps) {
   const t = useTranslate();
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [menu, setMenu] = useState<RowMenu | null>(null);
   const sessionClosing = useSessionClosing();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -111,7 +114,10 @@ export function SessionList({
   const renameNoteId = useId();
   const [dropBefore, setDropBefore] = useState<string | null>(null);
   const shiftPressed = useShiftKeyHeld();
+  const canDuplicate = !busy && !atSessionLimit;
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  // PC 向けの表示では、名前の変更はダブルクリック、並べ替え・移動・分割はドラッグでできるので、［…］を［複製］にする。
+  const duplicateInRow = useDesktopOptimized();
   const hoverCardRow = useSessionHoverCardRows();
   // 行に載せたときのカードが全文を出す画面では、行の文に title を付けない。ブラウザのツールチップとカードが
   // 同じことを2か所に出すためである。
@@ -119,9 +125,9 @@ export function SessionList({
 
 
   useEffect(() => {
-    if (menuFor !== null && !sessions.some((session) => session.id === menuFor)) setMenuFor(null);
+    if (menu !== null && !sessions.some((session) => session.id === menu.sessionId)) setMenu(null);
     if (renaming !== null && !sessions.some((session) => session.id === renaming)) setRenaming(null);
-  }, [sessions, menuFor, renaming]);
+  }, [sessions, menu, renaming]);
 
   // A drag that ended over another list, or outside the tree, leaves no mark here.
   useEffect(() => {
@@ -283,13 +289,14 @@ export function SessionList({
                       ? "bg-danger/10 hover:bg-danger/10"
                       : isSelected ? "bg-select-fill" : "hover:bg-hover"
                   }`}
-                  // A right click or a long press opens the row's menu, which is the way to it where the 「…」 shows
-                  // only under a pointer that the screen does not have.
+                  // 右クリックか長押しで行のメニューを開く。［…］のある行は［…］の横に、［…］の代わりに［複製］を置いた行は
+                  // 押した点に開く。［…］が載せたときだけ出る PC の大きさの画面をタッチで使うときも、ここが入口になる。
                   onContextMenu={renaming === session.id ? undefined : (event) => {
-                    const trigger = event.currentTarget.querySelector<HTMLButtonElement>("[data-session-menu-trigger]");
-                    if (trigger === null || menuFor === session.id) return;
+                    if (menu?.sessionId === session.id) return;
                     event.preventDefault();
-                    trigger.click();
+                    const trigger = event.currentTarget.querySelector<HTMLButtonElement>("[data-session-menu-trigger]");
+                    if (trigger !== null) menuTriggerRef.current = trigger;
+                    setMenu({ sessionId: session.id, point: trigger === null ? { x: event.clientX, y: event.clientY } : null });
                   }}
                 >
                   {renaming === session.id ? (
@@ -351,33 +358,27 @@ export function SessionList({
                       keyboard-reached) row, over the end of the name line. The phone layout keeps them in the row,
                       always shown. */}
                   {/* While the name is edited its field has the row: the actions would squeeze it on a phone and lie over it on a PC. */}
-                  {renaming === session.id ? null : <div {...hoverCardQuietProps} className={`flex shrink-0 items-center gap-0.5 desktop-layout:absolute desktop-layout:right-1.5 desktop-layout:top-[2px] desktop-layout:rounded-md ${
-                    isSelected ? "desktop-layout:bg-select-fill" : "desktop-layout:bg-hover"
-                  } ${menuFor === session.id ? "" : revealOnHoverAtPcSize}`}>
-                    <IconButton label={t("terminal.rowMenu", { title: session.title })} size="row" dense className="relative focus:bg-select-fill"
-                      data-session-menu-trigger
-                      aria-expanded={menuFor === session.id}
-                      onClick={(event) => {
-                        menuTriggerRef.current = event.currentTarget;
-                        if (menuFor === session.id) {
-                          setMenuFor(null);
-                          return;
-                        }
-                        setMenuFor(session.id);
-                      }}>
-                      <Icon name="moreHorizontal" className="size-3.5" />
-                    </IconButton>
-                    <IconButton label={t("terminal.closeSession", { title: session.title })} size="row" dense className="relative focus:bg-select-fill"
-                      onClick={(event) => onClose(session, event.shiftKey || shiftPressed)}>
-                      <Icon name="close" className="size-3.5" />
-                    </IconButton>
-                  </div>}
+                  {renaming === session.id ? null : (
+                    <SessionRowActions
+                      session={session}
+                      selected={isSelected}
+                      menuOpen={menu?.sessionId === session.id}
+                      duplicateInRow={duplicateInRow}
+                      canDuplicate={canDuplicate}
+                      onToggleMenu={(trigger) => {
+                        menuTriggerRef.current = trigger;
+                        setMenu(menu?.sessionId === session.id ? null : { sessionId: session.id, point: null });
+                      }}
+                      onDuplicate={() => onDuplicate(session.id)}
+                      onClose={(skipConfirmation) => onClose(session, skipConfirmation || shiftPressed)}
+                    />
+                  )}
                 </div>
-                {menuFor === session.id ? (
+                {menu?.sessionId === session.id ? (
                   <SessionRowMenu
                     session={session}
-                    anchorRef={menuTriggerRef}
-                    canDuplicate={!busy && !atSessionLimit}
+                    placement={menu.point === null ? { anchorRef: menuTriggerRef } : { point: menu.point }}
+                    canDuplicate={canDuplicate}
                     canSplit={(edge) => canSplitSession?.(session.id, edge) ?? false}
                     splitLacksRoom={(edge) => splitLacksRoom?.(session.id, edge) ?? false}
                     {...(onSplitSession === undefined ? {} : { onSplit: (edge: PaneEdge) => onSplitSession(session.id, edge) })}
@@ -391,7 +392,7 @@ export function SessionList({
                     onMoveDown={() => move(session.id, 1)}
                     moveTargets={moveTargets.filter((target) => target.id !== session.workspaceId)}
                     onMoveToWorkspace={(workspaceId) => onMoveToWorkspace(session.id, workspaceId)}
-                    onClose={() => setMenuFor(null)}
+                    onClose={() => setMenu(null)}
                   />
                 ) : null}
               </li>

@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionList } from "./SessionList";
 import type { TerminalSession } from "../api/terminalSessions";
+import { resetSettingsForTests } from "../settings/settingsStore";
+import { settingsDocument } from "../testing/settingsServer";
+import { mobileViewportQuery } from "../ui/useMediaQuery";
 
 const live: TerminalSession = {
   id: "a", kind: "ssh", workspaceId: "default", alias: "bastion", title: "bastion", startedAt: "2026-08-13T09:00:00Z", state: "connected", problem: "",
@@ -37,11 +40,65 @@ function renderList(overrides: Partial<Parameters<typeof SessionList>[0]> = {}) 
   return { ...props, rerender };
 }
 
+// openRowMenu は、行を右クリックしてメニューを開く。PC 向けの表示（既定）の行には［…］が無く、右クリックが入口である。
+async function openRowMenu(user: UserEvent, title: string) {
+  await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: title }) });
+}
+
+// showPhoneLayout は、画面をスマホの組み方にする。jsdom には matchMedia が無く、無いときは PC の組み方になる。
+function showPhoneLayout() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === mobileViewportQuery,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+afterEach(() => {
+  resetSettingsForTests();
+  vi.unstubAllGlobals();
+});
+
 describe("SessionList", () => {
+  it("PCでは行に［…］の代わりに［複製］を出し、押すと同じ所へもう1つ開く", async () => {
+    const user = userEvent.setup();
+    const props = renderList();
+
+    expect(screen.queryByRole("button", { name: "Actions for bastion" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Duplicate bastion" }));
+
+    expect(props.onDuplicate).toHaveBeenCalledExactlyOnceWith("a");
+  });
+
+  it("セッションの数が上限のときは、［複製］を押せない", () => {
+    renderList({ atSessionLimit: true });
+
+    expect(screen.getByRole("button", { name: "Duplicate bastion" })).toBeDisabled();
+  });
+
+  it("PCでは、右クリックした点に行のメニューを開く", () => {
+    renderList();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "zsh" }), { clientX: 120, clientY: 80 });
+
+    const menu = screen.getByRole("menu", { name: "Actions for zsh" });
+    expect(menu.style.left).toBe("120px");
+    expect(menu.style.top).toBe("80px");
+  });
+
+  it("スマホの組み方では、PC向けの表示のままでも行に［…］を出す", () => {
+    showPhoneLayout();
+    renderList();
+
+    expect(screen.getByRole("button", { name: "Actions for bastion" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Duplicate bastion" })).not.toBeInTheDocument();
+  });
+
   it("offers every other workspace to move a session to", async () => {
     const user = userEvent.setup();
     const props = renderList({ sessions: [live] });
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     const menu = screen.getByRole("menu");
     expect(within(menu).queryByRole("menuitem", { name: "Main" })).not.toBeInTheDocument();
     await user.click(within(menu).getByRole("menuitem", { name: "sshc dev" }));
@@ -232,11 +289,11 @@ describe("SessionList", () => {
     const onRemoveSessionFromSplit = vi.fn();
     renderList({ splitGroupBySession: new Map([["a", group], ["b", group]]), onRemoveSessionFromSplit });
 
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Remove from split view" }));
     expect(onRemoveSessionFromSplit).toHaveBeenCalledExactlyOnceWith("a");
 
-    await user.click(screen.getByRole("button", { name: "Actions for db-primary" }));
+    await openRowMenu(user, "db-primary");
     expect(screen.queryByRole("menuitem", { name: "Remove from split view" })).not.toBeInTheDocument();
   });
 
@@ -244,7 +301,7 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     const props = renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Rename" }));
     const field = screen.getByRole("textbox", { name: "New name for bastion" });
     await user.clear(field);
@@ -274,7 +331,7 @@ describe("SessionList", () => {
     it("keeps the name editable on composition Enter and saves on the next Enter", async () => {
       const user = userEvent.setup();
       const props = renderList();
-      await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+      await openRowMenu(user, "bastion");
       await user.click(screen.getByRole("menuitem", { name: "Rename" }));
       const field = screen.getByRole("textbox", { name: "New name for bastion" });
       fireEvent.compositionStart(field);
@@ -294,7 +351,7 @@ describe("SessionList", () => {
     it("keeps renaming open on composition Escape and cancels on the next Escape", async () => {
       const user = userEvent.setup();
       const props = renderList();
-      await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+      await openRowMenu(user, "bastion");
       await user.click(screen.getByRole("menuitem", { name: "Rename" }));
       const field = screen.getByRole("textbox", { name: "New name for bastion" });
       fireEvent.change(field, { target: { value: "開発サーバ" } });
@@ -312,7 +369,7 @@ describe("SessionList", () => {
   it("stops a new name at the 64 characters the engine takes, and says so", async () => {
     const user = userEvent.setup();
     renderList();
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Rename" }));
     const field = screen.getByRole("textbox", { name: "New name for bastion" });
     await user.clear(field);
@@ -325,7 +382,7 @@ describe("SessionList", () => {
   it("keeps the field and the name typed, saying why, when the rename fails", async () => {
     const user = userEvent.setup();
     const props = renderList({ onRename: vi.fn(async () => false) });
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Rename" }));
     const field = screen.getByRole("textbox", { name: "New name for bastion" });
     await user.clear(field);
@@ -342,7 +399,7 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     const props = renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Rename" }));
     await user.type(screen.getByRole("textbox", { name: "New name for bastion" }), "x{Escape}");
 
@@ -353,7 +410,7 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     const props = renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Duplicate session" }));
 
     expect(props.onDuplicate).toHaveBeenCalledWith("a");
@@ -363,7 +420,7 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     const props = renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for zsh" }));
+    await openRowMenu(user, "zsh");
     await user.click(screen.getByRole("menuitem", { name: "Move up" }));
 
     expect(props.onMove).toHaveBeenCalledWith("b", "a");
@@ -373,7 +430,7 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     const props = renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for zsh" }));
+    await openRowMenu(user, "zsh");
     await user.click(screen.getByRole("menuitem", { name: "Move down" }));
 
     expect(props.onMove).toHaveBeenCalledWith("b", null);
@@ -383,39 +440,50 @@ describe("SessionList", () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(screen.getByRole("button", { name: "Actions for bastion" }));
+    await openRowMenu(user, "bastion");
 
     expect(screen.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
     expect(screen.getByRole("menuitem", { name: "Move down" })).toBeEnabled();
   });
 
-  it("closes the row menu with Escape and returns focus to its trigger", async () => {
-    const user = userEvent.setup();
-    renderList();
-    const trigger = screen.getByRole("button", { name: "Actions for bastion" });
+  describe("PC向けの表示を切ったプリセットでは", () => {
+    beforeEach(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", interface: { desktopOptimization: "off" } }] })));
 
-    await user.click(trigger);
-    await user.keyboard("{Escape}");
+    it("PCでも行に［…］を出し、［複製］は出さない", () => {
+      renderList();
 
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  });
-
-  it("opens the row menu above its button when the window has no room below", async () => {
-    const user = userEvent.setup();
-    renderList();
-    const trigger = screen.getByRole("button", { name: "Actions for db-primary" });
-    const menuHeight = 200;
-    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({ top: window.innerHeight - 40, bottom: window.innerHeight - 20, right: 200 } as DOMRect);
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      return (this.getAttribute("role") === "menu" ? { width: 240, height: menuHeight } : { top: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      expect(screen.getByRole("button", { name: "Actions for bastion" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Duplicate bastion" })).not.toBeInTheDocument();
     });
 
-    await user.click(trigger);
+    it("closes the row menu with Escape and returns focus to its trigger", async () => {
+      const user = userEvent.setup();
+      renderList();
+      const trigger = screen.getByRole("button", { name: "Actions for bastion" });
 
-    const menu = screen.getByRole("menu");
-    expect(menu.parentElement).toBe(document.body);
-    expect(menu.style.top).toBe(`${window.innerHeight - 40 - menuHeight - 4}px`);
+      await user.click(trigger);
+      await user.keyboard("{Escape}");
+
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    });
+
+    it("opens the row menu above its button when the window has no room below", async () => {
+      const user = userEvent.setup();
+      renderList();
+      const trigger = screen.getByRole("button", { name: "Actions for db-primary" });
+      const menuHeight = 200;
+      vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({ top: window.innerHeight - 40, bottom: window.innerHeight - 20, right: 200 } as DOMRect);
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        return (this.getAttribute("role") === "menu" ? { width: 240, height: menuHeight } : { top: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      });
+
+      await user.click(trigger);
+
+      const menu = screen.getByRole("menu");
+      expect(menu.parentElement).toBe(document.body);
+      expect(menu.style.top).toBe(`${window.innerHeight - 40 - menuHeight - 4}px`);
+    });
   });
 
   it("reports selection and closing separately", async () => {
