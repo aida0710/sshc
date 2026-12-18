@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import type { TerminalSessionsState } from "../terminal/sessions";
 import { EndingSessionsList } from "../terminal/EndingSessionsList";
+import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { SessionNamesList } from "../terminal/SessionNamesList";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Button } from "../ui/surface";
@@ -19,7 +20,9 @@ export function SessionSettingsSection({ terminalSessions, showHeading }: { term
   // 始めた「すべて閉じる」を待つ間だけ出す。
   const closing = usePendingResult();
   const live = terminalSessions.sessions.filter((session) => session.exited === undefined).length;
-  const closeEverySession = () => closing.watch(terminalSessions.closeAll());
+  // アプリの中では、閉じる共通の入口から閉じ、［取り消す］の知らせを出す。部品だけを描くテストには入口が無い。
+  const sessionClosing = useSessionClosing();
+  const closeEverySession = () => closing.watch(sessionClosing === null ? terminalSessions.closeAll() : sessionClosing.closeAll());
   return (
     <SettingsSection id="settings-connections" label={t("desktop.closeAllHeading")} icon="connections" showHeading={showHeading}>
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">{t("desktop.closeAllNote")}</p>

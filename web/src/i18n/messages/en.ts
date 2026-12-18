@@ -1157,7 +1157,7 @@ export const en = {
   "terminal.closeCancel": "Keep it open",
   "desktop.closeAllHeading2": "Close {count} open session(s)?",
   "desktop.closeAllBody":
-    "This ends every connection. Running processes and visible output will be lost.",
+    "This closes every connection. Once the time to undo has passed, running processes and visible output are lost.",
   "desktop.closeAllConfirm": "Close them all",
   "desktop.closeAllCancel": "Keep them open",
   "terminal.limitReached":
@@ -1297,6 +1297,7 @@ export const en = {
   "sftp.manager.close": "Close Transfer Manager",
   "terminal.closeFailed": "The session could not be closed.",
   "terminal.closedNotice": "Closed {title}",
+  "terminal.closedAllNotice": "Closed {count} sessions",
   "terminal.undoClose": "Undo",
   "terminal.closedNoticeDismiss": "Dismiss",
   "terminal.undoCloseExpired": "The session could not be brought back: the time to undo the close has passed.",

@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { expect, openApplication, openLocalShell, test } from "./support/environment";
+import { expect, openApplication, openLocalShell, openSettingsPage, test } from "./support/environment";
 import { drawnRows, programStatusCommand, terminalKeyboard } from "./support/terminal";
 
 // 確かめる見た目を残す場所。指定したときだけ撮る。
@@ -31,7 +31,7 @@ async function openShellShowing(page: Page, text: string) {
   await expect(drawnRows(page)).toContainText(`${text}-output`);
 }
 
-test("asks before closing an idle shell, shows no notice once confirmed, and still brings it back from the command search", async ({ page, installation }) => {
+test("asks before closing an idle shell, offers the undo once confirmed, and still brings it back from the command search", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
   await openShellShowing(page, "mirage");
@@ -45,8 +45,21 @@ test("asks before closing an idle shell, shows no notice once confirmed, and sti
   await shot(page, "idle-confirmation");
   await confirmation.getByRole("button", { name: "Close", exact: true }).click();
   await expect(rows).toHaveCount(1);
-  await expect(page.locator("[data-closed-session-toast]")).toHaveCount(0);
+  // 確かめてから閉じても、閉じた知らせから戻せる。
+  const notices = page.locator("[data-closed-session-toast]");
+  await expect(notices).toHaveCount(1);
+  await expect(notices).toContainText("Closed pelican");
+  await shot(page, "confirmed-notice");
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(drawnRows(page)).toContainText("pelican-output");
 
+  // 知らせを消したあとも、取り消せるあいだはコマンド検索から戻せる。
+  await page.getByRole("button", { name: "Close pelican" }).click();
+  await page.getByRole("dialog", { name: "Close pelican?" }).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await notices.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notices).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" }).getByRole("searchbox").fill("Reopen closed session");
   await page.keyboard.press("Enter");
@@ -99,8 +112,7 @@ test("asks before closing a session whose program is working, naming the program
   await shot(page, "busy-confirmation");
   await confirmation.getByRole("button", { name: "Close", exact: true }).click();
   await expect(sessionRows(page)).toHaveCount(0);
-  // 確かめてから閉じたので、閉じた知らせは出さない。
-  await expect(page.locator("[data-closed-session-toast]")).toHaveCount(0);
+  await expect(page.locator("[data-closed-session-toast]")).toContainText("Closed r100");
 });
 
 test("brings a closed pane back into its split", async ({ page, installation }) => {
@@ -138,4 +150,27 @@ test("brings back the last session closed, from Home, to the terminal", async ({
   await expect(sessionRows(page)).toHaveCount(1);
   await expect(page).toHaveURL(/\/terminal$/);
   await expect(drawnRows(page)).toContainText("dunlin-output");
+});
+
+test("closes every session from the settings with one notice that brings them all back", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "mirage");
+  await openShellShowing(page, "dunlin");
+
+  await openSettingsPage(page, "Open connections");
+  const region = page.getByRole("region", { name: "Open connections" });
+  await region.getByRole("button", { name: "Close every connection" }).click();
+  await page.getByRole("button", { name: "Close them all" }).click();
+  await expect(region.getByText("0 open")).toBeVisible();
+  const notices = page.locator("[data-closed-session-toast]");
+  await expect(notices).toHaveCount(1);
+  await expect(notices).toContainText("Closed 2 sessions");
+  await shot(page, "closed-all-notice");
+
+  await notices.getByRole("button", { name: "Undo" }).click();
+  await expect(page).toHaveURL(/\/terminal$/);
+  await expect(sessionRows(page)).toHaveCount(2);
+  await expect(notices).toHaveCount(0);
+  await expect(drawnRows(page)).toContainText(/(mirage|dunlin)-output/);
 });

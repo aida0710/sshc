@@ -180,17 +180,17 @@ export function WorkspaceTree({
     : defaultWorkspaceId;
   // requestClose は、行の ×、閉じるショートカット、コマンド検索から閉じる。動いているセッションは、何も実行して
   // いなくても、閉じる前に確かめる（押し間違いで接続を切らない）。Shift を押しながらの × と、終わったセッションは
-  // 確かめずに閉じ、閉じた知らせから取り消せるようにする。
+  // 確かめずに閉じる。どちらも、閉じた知らせから取り消せる。
   function requestClose(session: TerminalSession, skipConfirmation: boolean) {
     if (skipConfirmation || session.exited !== undefined) {
-      closeNow(session.id, { offersUndo: true });
+      closeNow(session.id);
       return;
     }
     setConfirmingClose({ session, concern: closeConcernOf(session, { unreadBySession, seenProgramStatus }) });
   }
-  function closeNow(id: string, options: { offersUndo: boolean }) {
+  function closeNow(id: string) {
     if (sessionClosing === null) void terminalSessions.close(id);
-    else sessionClosing.closeSession(id, options);
+    else sessionClosing.closeSession(id);
   }
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
@@ -475,7 +475,7 @@ export function WorkspaceTree({
           concern={confirmingClose.concern}
           onCancel={() => setConfirmingClose(null)}
           onConfirm={() => {
-            closeNow(confirmingClose.session.id, { offersUndo: false });
+            closeNow(confirmingClose.session.id);
             setConfirmingClose(null);
           }}
         />

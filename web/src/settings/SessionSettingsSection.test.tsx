@@ -9,7 +9,7 @@ const session = (id: string, title: string): TerminalSession => ({
 });
 
 function renderWith(sessions: TerminalSession[]) {
-  const state: SessionSettingsState = { sessions, busy: false, closeAll: vi.fn() };
+  const state: SessionSettingsState = { sessions, busy: false, closeAll: vi.fn(async () => []) };
   render(<LanguageProvider><SessionSettingsSection terminalSessions={state} showHeading /></LanguageProvider>);
 }
 

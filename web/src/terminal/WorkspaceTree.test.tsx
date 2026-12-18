@@ -38,7 +38,7 @@ function sessionsState(overrides: Partial<TerminalSessionsState> = {}): Terminal
     sessions: [], closed: [], maxSessions: 50, busy: false, problem: "", dismissProblem: vi.fn(), remoteRefusal: null, remoteRefusalAt: null, opening: false, loaded: true, restoreOffer: undefined,
     rename: vi.fn(async () => true), open: vi.fn(async () => null), openEach: vi.fn(async () => []), reconnect: vi.fn(async () => true),
     stopReconnect: vi.fn(async () => true), answerHostKey: vi.fn(async () => true), answerPasswordSave: vi.fn(async () => true),
-    close: vi.fn(async () => ({ kind: "closed" as const })), undoClose: vi.fn(async () => true), closeAll: vi.fn(async () => undefined),
+    close: vi.fn(async () => ({ kind: "closed" as const })), undoClose: vi.fn(async () => true), closeAll: vi.fn(async () => []),
     refresh: vi.fn(async () => undefined), markExited: vi.fn(), programStateChanged: vi.fn(), moveSession: vi.fn(async () => true),
     ...overrides,
   };
@@ -479,11 +479,11 @@ describe("WorkspaceTree", () => {
 
   describe("closing a session", () => {
     function closing(): SessionClosing {
-      return { closeSession: vi.fn(), motionOf: () => undefined };
+      return { closeSession: vi.fn(), closeAll: vi.fn(async () => undefined), motionOf: () => undefined };
     }
     const claudeWorking = session("mirage", "default", { programStatus: { state: "working", app: "claude-code", message: "Editing files", version: 2, changedAt: "2026-12-08T09:00:00Z" } });
 
-    it("asks before closing a session where nothing runs, and offers no undo once the person has confirmed", async () => {
+    it("asks before closing a session where nothing runs, and closes it once the person has confirmed", async () => {
       const sessionClosing = closing();
       renderTree({ sessions: [session("pelican", "default")], closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close pelican" }));
@@ -491,7 +491,7 @@ describe("WorkspaceTree", () => {
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("pelican", { offersUndo: false });
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("pelican");
     });
 
     it("asks first, naming the program and what it is doing, when a program is working in it", async () => {
@@ -504,7 +504,7 @@ describe("WorkspaceTree", () => {
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage", { offersUndo: false });
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
     });
 
     it("asks first about an unread notification", async () => {
@@ -530,21 +530,21 @@ describe("WorkspaceTree", () => {
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
     });
 
-    it("closes a session that has ended without asking, and offers the undo", async () => {
+    it("closes a session that has ended without asking", async () => {
       const sessionClosing = closing();
       const ended = session("dunlin", "default", { state: "exited", exited: { code: 255, signal: "", at: "2026-12-08T09:02:01Z" } });
       renderTree({ sessions: [ended], unread: new Set(["dunlin"]), closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close dunlin" }));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("dunlin", { offersUndo: true });
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("dunlin");
     });
 
-    it("closes without asking when Shift is held, even while a program works, and offers the undo", async () => {
+    it("closes without asking when Shift is held, even while a program works", async () => {
       const sessionClosing = closing();
       renderTree({ sessions: [claudeWorking], closing: sessionClosing });
       fireEvent.click(screen.getByRole("button", { name: "Close mirage" }), { shiftKey: true });
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage", { offersUndo: true });
+      expect(sessionClosing.closeSession).toHaveBeenCalledWith("mirage");
     });
   });
 });

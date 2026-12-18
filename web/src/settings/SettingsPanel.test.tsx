@@ -1198,7 +1198,7 @@ describe("SettingsPanel", () => {
 
   it("closes every open connection at once", async () => {
     const user = userEvent.setup();
-    const closeAll = vi.fn().mockResolvedValue(undefined);
+    const closeAll = vi.fn().mockResolvedValue([]);
     render(
       <SettingsPanel
         api={buildApi()}
@@ -1226,7 +1226,7 @@ describe("SettingsPanel", () => {
 
   it("does not end every connection on the first press", async () => {
     const user = userEvent.setup();
-    const closeAll = vi.fn().mockResolvedValue(undefined);
+    const closeAll = vi.fn().mockResolvedValue([]);
     render(
       <SettingsPanel
         api={buildApi()}
@@ -1247,7 +1247,7 @@ describe("SettingsPanel", () => {
 
   it("clears finished rows without asking", async () => {
     const user = userEvent.setup();
-    const closeAll = vi.fn().mockResolvedValue(undefined);
+    const closeAll = vi.fn().mockResolvedValue([]);
     render(
       <SettingsPanel
         api={buildApi()}
@@ -1283,8 +1283,8 @@ describe("SettingsPanel", () => {
   it("shows closing every connection as working until the sessions are closed", async () => {
     const user = userEvent.setup();
     let finishClosing: () => void = () => undefined;
-    const closeAll = vi.fn(() => new Promise<void>((resolve) => {
-      finishClosing = resolve;
+    const closeAll = vi.fn(() => new Promise<[]>((resolve) => {
+      finishClosing = () => resolve([]);
     }));
     render(
       <SettingsPanel

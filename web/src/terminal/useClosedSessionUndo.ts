@@ -2,33 +2,35 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { SplitPlacement } from "../splitView/splitPlacement";
 import { splitPlacementOf } from "../splitView/splitGroups";
 import type { SplitViewController } from "../splitView/useSplitView";
-import { latestUndoable, type ClosedSession } from "./closedSessions";
+import { keepStillClosed, latestUndoable, type ClosedSessionsNotice } from "./closedSessions";
 import type { SessionClosing } from "./sessionClosingContext";
 import { sessionMotionsSettled, type SessionMotion } from "./sessionMotion";
 import type { TerminalSessionsState } from "./sessions";
 
 const noMotions: ReadonlyMap<string, SessionMotion> = new Map();
-const noToasts: readonly ClosedSession[] = [];
+const noNotices: readonly ClosedSessionsNotice[] = [];
 
 // useClosedSessionUndo は、画面でセッションを閉じる操作と、それを取り消す操作をまとめる。
-// 閉じるときは動かさずにすぐ閉じ、確かめずに閉じたものが取り消せるなら知らせ（toast）を出す。続けて閉じた
-// ものの知らせは並べて出し、前の知らせを置き換えない。分割表示のどこにいたかを覚えておき、取り消すと同じ
-// 位置に戻して、戻ったことを動きで見せる。
+// 閉じるときは動かさずにすぐ閉じ、エンジンが戻せるように持っていれば、確かめてから閉じたときも知らせ（toast）を
+// 出す。続けて閉じたものの知らせは並べて出し、前の知らせを置き換えない。「すべて閉じる」は1つの知らせにまとめる。
+// 分割表示のどこにいたかを覚えておき、取り消すと同じ位置に戻して、戻ったことを動きで見せる。
 export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, revealTerminal }: {
-  terminalSessions: Pick<TerminalSessionsState, "close" | "undoClose" | "closed">;
+  terminalSessions: Pick<TerminalSessionsState, "sessions" | "close" | "closeAll" | "undoClose" | "closed">;
   splitView: Pick<SplitViewController, "groups" | "dispatch">;
   runTarget: string | null;
   // revealTerminal は、戻したセッションを見せるために、ターミナルの画面を出す。
   revealTerminal: () => void;
 }) {
-  const { close, undoClose: undoCloseOnEngine, closed } = terminalSessions;
+  const { sessions, close, closeAll: closeAllOnEngine, undoClose: undoCloseOnEngine, closed } = terminalSessions;
   const [motions, setMotions] = useState(noMotions);
   // 新しく閉じたものを後ろに足す。知らせは閉じた順に並ぶ。
-  const [toasts, setToasts] = useState(noToasts);
+  const [notices, setNotices] = useState(noNotices);
   // 閉じる要求を送って答えを待っているセッション。× を続けて押しても、要求を重ねない。
   const closingIds = useRef(new Set<string>());
   // 閉じる直前の分割の位置。戻すときに使う。ID はエンジンをまたいでも重ならない。
   const placements = useRef(new Map<string, SplitPlacement | null>());
+  // 「すべて閉じる」の知らせの ID の通し番号。続けて閉じても、知らせを取り違えない。
+  const closeAllSerial = useRef(0);
   const groups = useRef(splitView.groups);
   groups.current = splitView.groups;
 
@@ -36,7 +38,7 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
   const [shownRunTarget, setShownRunTarget] = useState(runTarget);
   if (shownRunTarget !== runTarget) {
     setShownRunTarget(runTarget);
-    setToasts(noToasts);
+    setNotices(noNotices);
     setMotions(noMotions);
   }
 
@@ -68,55 +70,93 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
     });
   }, []);
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((current) => (current.some((toast) => toast.id === id) ? current.filter((toast) => toast.id !== id) : current));
+  const showNotice = useCallback((notice: ClosedSessionsNotice) => {
+    setNotices((current) => [...current.filter((shown) => shown.id !== notice.id), notice]);
+  }, []);
+  const dismissNotice = useCallback((id: string) => {
+    setNotices((current) => (current.some((notice) => notice.id === id) ? current.filter((notice) => notice.id !== id) : current));
+  }, []);
+  const rememberPlacement = useCallback((id: string) => {
+    placements.current.set(id, splitPlacementOf(groups.current, id));
   }, []);
 
-  const closeSession = useCallback((id: string, { offersUndo }: { offersUndo: boolean }) => {
+  const closeSession = useCallback((id: string) => {
     if (closingIds.current.has(id)) return;
     closingIds.current.add(id);
-    placements.current.set(id, splitPlacementOf(groups.current, id));
+    rememberPlacement(id);
     void (async () => {
       const result = await close(id);
       closingIds.current.delete(id);
-      if (result.kind !== "undoable") placements.current.delete(id);
-      else if (offersUndo) setToasts((current) => [...current.filter((toast) => toast.id !== id), result.closed]);
+      if (result.kind === "undoable") showNotice({ id, sessions: [result.closed] });
+      else placements.current.delete(id);
     })();
-  }, [close]);
+  }, [close, rememberPlacement, showNotice]);
 
+  const closeAll = useCallback(async () => {
+    for (const session of sessions) rememberPlacement(session.id);
+    const held = await closeAllOnEngine();
+    for (const session of sessions) {
+      if (!held.some((closedSession) => closedSession.id === session.id)) placements.current.delete(session.id);
+    }
+    if (held.length === 0) return;
+    closeAllSerial.current += 1;
+    showNotice({ id: `all-${closeAllSerial.current}`, sessions: held });
+  }, [closeAllOnEngine, rememberPlacement, sessions, showNotice]);
+
+  // bringBack は、エンジンが戻したセッションを分割表示の元の位置に置き、ターミナルの画面を出して、戻った動きを見せる。
+  const bringBack = useCallback(async (ids: readonly string[]) => {
+    const drawn = markCommitted();
+    for (const id of ids) {
+      const placement = placements.current.get(id) ?? null;
+      placements.current.delete(id);
+      setMotion(id, "restored");
+      splitView.dispatch({ type: "restore", sessionId: id, placement });
+    }
+    revealTerminal();
+    await drawn;
+    await Promise.all(ids.map(async (id) => {
+      await sessionMotionsSettled(id, "restored");
+      endMotion(id, "restored");
+    }));
+  }, [endMotion, markCommitted, revealTerminal, setMotion, splitView]);
+
+  // undoClose は、閉じたセッションを1つ戻す。ID が無ければ、いちばん新しく閉じたものを戻す（ショートカットとコマンド検索）。
   const undoClose = useCallback(async (id?: string) => {
     const target = id ?? latestUndoable(closed, Date.now())?.id ?? closed[0]?.id;
     if (target === undefined) return;
-    dismissToast(target);
+    setNotices((current) => keepStillClosed(current, closed.filter((session) => session.id !== target)));
     if (!(await undoCloseOnEngine(target))) return;
-    const placement = placements.current.get(target) ?? null;
-    placements.current.delete(target);
-    const drawn = markCommitted();
-    setMotion(target, "restored");
-    splitView.dispatch({ type: "restore", sessionId: target, placement });
-    revealTerminal();
-    await drawn;
-    await sessionMotionsSettled(target, "restored");
-    endMotion(target, "restored");
-  }, [closed, dismissToast, endMotion, markCommitted, revealTerminal, setMotion, splitView, undoCloseOnEngine]);
+    await bringBack([target]);
+  }, [bringBack, closed, undoCloseOnEngine]);
 
-  // 時間が過ぎたか、ほかの画面が戻したものの知らせは消す。
+  // undoNotice は、知らせに載っているセッションを全部戻す。エンジンへは1つずつ頼み、戻ったものをまとめて見せる。
+  const undoNotice = useCallback(async (noticeId: string) => {
+    const notice = notices.find((shown) => shown.id === noticeId);
+    if (notice === undefined) return;
+    dismissNotice(noticeId);
+    const restored: string[] = [];
+    for (const session of notice.sessions) {
+      if (await undoCloseOnEngine(session.id)) restored.push(session.id);
+    }
+    if (restored.length > 0) await bringBack(restored);
+  }, [bringBack, dismissNotice, notices, undoCloseOnEngine]);
+
+  // 時間が過ぎたか、ほかの画面が戻したセッションは、知らせから外す。
   useEffect(() => {
-    setToasts((current) => {
-      const listed = current.filter((toast) => closed.some((session) => session.id === toast.id));
-      return listed.length === current.length ? current : listed;
-    });
+    setNotices((current) => keepStillClosed(current, closed));
   }, [closed]);
 
   const closing = useMemo<SessionClosing>(() => ({
     closeSession,
+    closeAll,
     motionOf: (id) => motions.get(id),
-  }), [closeSession, motions]);
+  }), [closeAll, closeSession, motions]);
 
   return {
     closing,
-    toasts,
-    dismissToast,
+    notices,
+    dismissNotice,
+    undoNotice,
     canUndo: closed.length > 0,
     undoClose,
   };

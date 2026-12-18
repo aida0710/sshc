@@ -27,7 +27,7 @@ vi.mock("../api/config", async () => {
 vi.mock("../api/terminalSessions", () => ({
   terminalSessionsApi: {
     terminalSessions: vi.fn(), openTerminalSession: vi.fn(), terminalStreamTicket: vi.fn(),
-    reconnectTerminalSession: vi.fn(), stopTerminalReconnect: vi.fn(), closeTerminalSession: vi.fn(), setTerminalSessionTitle: vi.fn(),
+    reconnectTerminalSession: vi.fn(), stopTerminalReconnect: vi.fn(), closeTerminalSessionWithUndo: vi.fn(), setTerminalSessionTitle: vi.fn(),
   },
 }));
 
@@ -88,7 +88,7 @@ beforeEach(() => {
   vi.mocked(configApi.host).mockResolvedValue(detail as never);
   vi.mocked(recentConnectionsApi.recentConnections).mockResolvedValue({ connections: [] });
   vi.mocked(terminalSessionsApi.terminalSessions).mockResolvedValue({ sessions: [], maxSessions: 50 });
-  vi.mocked(terminalSessionsApi.closeTerminalSession).mockResolvedValue({ sessions: [], maxSessions: 50 });
+  vi.mocked(terminalSessionsApi.closeTerminalSessionWithUndo).mockResolvedValue({ sessions: [], maxSessions: 50 });
   vi.mocked(terminalSessionsApi.openTerminalSession).mockResolvedValue({
     session: { id: "session-1", kind: "ssh", alias: "bastion", title: "bastion", startedAt: "2026-08-13T09:00:00Z", state: "connected", problem: "" },
     streamTicket: "one-time",

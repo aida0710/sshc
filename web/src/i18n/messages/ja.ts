@@ -1160,7 +1160,7 @@ export const ja = {
   "terminal.closeCancel": "開いたままにする",
   "desktop.closeAllHeading2": "開いているセッション{count}件を閉じますか？",
   "desktop.closeAllBody":
-    "すべての接続を終了します。実行中のプロセスと表示中の出力は失われます。",
+    "すべての接続を閉じます。取り消せる時間が過ぎると、実行中のプロセスと表示中の出力は失われます。",
   "desktop.closeAllConfirm": "すべて閉じる",
   "desktop.closeAllCancel": "開いたままにする",
   "terminal.limitReached":
@@ -1300,6 +1300,7 @@ export const ja = {
   "sftp.manager.close": "転送マネージャーを閉じる",
   "terminal.closeFailed": "セッションを閉じられませんでした。",
   "terminal.closedNotice": "{title}を閉じました",
+  "terminal.closedAllNotice": "{count}件のセッションを閉じました",
   "terminal.undoClose": "取り消す",
   "terminal.closedNoticeDismiss": "通知を閉じる",
   "terminal.undoCloseExpired": "取り消せる時間を過ぎたため、セッションを復元できませんでした。",
