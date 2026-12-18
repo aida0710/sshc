@@ -117,6 +117,20 @@ func TestChangingAKeyPathCarriesItsPassphraseAssignmentToTheNewPath(t *testing.T
 	}
 }
 
+func TestTheHistoryStaysReadableAfterAKeyPathChangeCarriesItsPassphrase(t *testing.T) {
+	for _, test := range keyPathChanges {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newKeyRelocationFixture(t)
+			if err := test.change(t, fixture); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := fixture.service.History(); err != nil {
+				t.Fatalf("History = %v", err)
+			}
+		})
+	}
+}
+
 func TestChangingAKeyPathMovesNothingWhenTheVaultCannotBeWritten(t *testing.T) {
 	for _, test := range keyPathChanges {
 		t.Run(test.name, func(t *testing.T) {

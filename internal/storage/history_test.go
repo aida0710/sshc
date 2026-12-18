@@ -108,6 +108,31 @@ func TestWriterGeneratedCompletedHistoryFormsRoundTrip(t *testing.T) {
 		assertGeneratedHistoryActions(t, manager, []string{actionWrite})
 	})
 
+	// グループの改名と削除は、鍵のパスフレーズを Vault の中で移すとき、空になったグループのディレクトリの
+	// 削除も含めて CommitAtomic で書く。
+	t.Run("atomic completed move and emptied directory", func(t *testing.T) {
+		manager, workspace := newTestManager(t)
+		vault := writeWorkspaceFile(t, workspace, "vault.bin", "vault before\n", 0o600)
+		moved := writeWorkspaceFile(t, workspace, "keys/work/id_work", "key\n", 0o600)
+		if _, err := manager.CommitAtomic(Request{
+			Operation: "journal.atomic",
+			Changes: []Change{{
+				Path:         vault,
+				Contents:     []byte("vault after\n"),
+				Precondition: Precondition{Exists: true, Digest: Digest([]byte("vault before\n"))},
+			}},
+			Moves: []Move{{
+				From:         moved,
+				To:           filepath.Join(workspace.Root(), "keys", "id_work"),
+				Precondition: Precondition{Exists: true, Digest: Digest([]byte("key\n"))},
+			}},
+			RemoveDirectories: []DirectoryRemoval{{Path: filepath.Dir(moved)}},
+		}); err != nil {
+			t.Fatalf("CommitAtomic = %v", err)
+		}
+		assertGeneratedHistoryActions(t, manager, []string{actionWrite, actionMove, actionRemoveDir})
+	})
+
 	t.Run("note", func(t *testing.T) {
 		manager, workspace := newTestManager(t)
 		target := writeWorkspaceFile(t, workspace, "config", "Host test\n", 0o600)
