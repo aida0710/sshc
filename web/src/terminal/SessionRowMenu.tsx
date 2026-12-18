@@ -1,19 +1,18 @@
 import type { PaneEdge } from "../splitView/layout";
-import type { RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { MenuGroup, MenuItem } from "../ui/MenuItems";
-import { MenuPanel } from "../ui/MenuPanel";
+import { MenuPanel, type MenuPlacement } from "../ui/MenuPanel";
 import { splitRoomRefusalKey } from "../splitView/splitRoomRefusal";
 
 // A workspace the session can be moved to, already named for this screen.
 export type WorkspaceMoveTarget = { id: string; label: string };
 
-// The menu of one row in the terminal list, beside its 「…」 button (anchorRef). Every item closes the menu after
-// it acts.
+// SessionRowMenu は、ターミナルの一覧の行1つのメニューである。placement は開く所で、［…］で開いたら［…］の横、
+// 右クリックか長押しで開いたら押した点にする。どの項目も、動いたあとにメニューを閉じる。
 export function SessionRowMenu({
   session,
-  anchorRef,
+  placement,
   canDuplicate,
   canSplit = () => false,
   splitLacksRoom = () => false,
@@ -31,7 +30,7 @@ export function SessionRowMenu({
   onClose,
 }: {
   session: TerminalSession;
-  anchorRef: RefObject<HTMLButtonElement | null>;
+  placement: MenuPlacement;
   canDuplicate: boolean;
   // canSplit は、edge の側（右か下）に分割して表示できるかである。
   canSplit?: (edge: PaneEdge) => boolean;
@@ -57,7 +56,7 @@ export function SessionRowMenu({
     onClose();
   };
   return (
-    <MenuPanel label={t("terminal.rowMenu", { title: session.title })} anchorRef={anchorRef} onClose={onClose}>
+    <MenuPanel label={t("terminal.rowMenu", { title: session.title })} {...placement} onClose={onClose}>
       <MenuItem onSelect={choose(onRename)}>{t("terminal.rename")}</MenuItem>
       {session.presentation?.titlePinned !== true ? null : (
         <MenuItem onSelect={choose(onUnpinTitle)}>{t("terminal.unpinTitle")}</MenuItem>

@@ -14,7 +14,7 @@ Each session row has a dot for its state, the session name on its first line and
 - **Dot**: green when connected, an amber ring while connecting or reconnecting, faint when it has exited. A filled amber dot means an unread notification
 - **Second line**: the destination while connected. While connecting, reconnecting, after it exits, or when there is a problem, the state takes that place ("reconnecting 2/5", "exited 255", and so on)
 - **Unread notifications**: a session whose program (Claude Code, Codex, ...) sent a notification shows its text under the destination until you open the session
-- **… and ×**: with a mouse, they appear only on the selected row and the row under the pointer
+- **… and ×**: with a mouse, they appear only on the selected row and the row under the pointer. On a computer, the row shows **Duplicate** (another session to the same destination) in place of the **…**, and right-clicking the row opens the **…** menu. On a computer, a session's **…** on this page means that menu. Turn off **Optimize the display for desktop** under **Settings → Appearance** to show the **…** on a computer too
 
 ## Built-in workspaces
 

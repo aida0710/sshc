@@ -5,6 +5,7 @@ import { saveEverything } from "./support/saveBar";
 import { standardPresetMetadata } from "./support/settings";
 import { drawnRowsIn, hideTerminalScrollbars, terminalHostBottomOverflow, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 import { fixTouchMode } from "./support/touchMode";
+import { openSessionRowMenu } from "./support/sessionRowMenu";
 
 function pane(page: Page, sessionId: string): Locator {
   return page.locator(`[data-split-view-pane="${sessionId}"]`);
@@ -21,7 +22,7 @@ async function openNamedShell(page: Page, title: string): Promise<string> {
   if (sessionId === null) throw new Error("missing shell session ID");
   const navigation = page.getByRole("navigation", { name: "Primary" });
   const row = navigation.getByRole("list", { name: "Open sessions" }).getByRole("listitem").filter({ has: page.locator('[aria-current="true"]') });
-  await row.getByRole("button", { name: /^Actions for / }).click();
+  await openSessionRowMenu(page, row);
   await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const input = navigation.getByRole("textbox", { name: /^New name for / });
   await input.fill(title);
@@ -31,7 +32,7 @@ async function openNamedShell(page: Page, title: string): Promise<string> {
 }
 
 async function splitWithMenu(page: Page, title: string, edge: "right" | "below" = "right") {
-  await page.getByRole("button", { name: `Actions for ${title}`, exact: true }).click();
+  await openSessionRowMenu(page, title);
   const action = page.getByRole("menuitem", { name: edge === "right" ? "Show in split view on the right" : "Show in split view below", exact: true });
   await action.focus();
   await action.press("Enter");
@@ -275,7 +276,7 @@ test("adds a session beside a full row only on the side that has room", async ({
 
   // 3つ並ぶとこの幅は埋まるので、4つ目は右には足せず、下には足せる。
   const fourth = longTitles[3]!;
-  await page.getByRole("button", { name: `Actions for ${fourth}`, exact: true }).click();
+  await openSessionRowMenu(page, fourth);
   const right = page.getByRole("menuitem", { name: "Show in split view on the right", exact: true });
   await expect(right).toBeDisabled();
   await expect(right).toHaveAttribute("title", "Not wide enough to split side by side");
@@ -671,7 +672,7 @@ test("offers a new session after the sessions to choose from, and splits on a sh
 test("asks what goes beside the session shown from its row in the sidebar", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openNamedShell(page, "Build");
-  await page.getByRole("button", { name: "Actions for Build", exact: true }).click();
+  await openSessionRowMenu(page, "Build");
   await page.getByRole("menuitem", { name: "Show in split view on the right", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "New session on the right" })).toBeVisible();
 });
@@ -857,7 +858,7 @@ test("limits split view to four panes and shows the Japanese desktop layout", as
   await dragSession(page, { title: titles[2]!, target: pane(page, ids[0]!), edge: "bottom" });
   await dragSession(page, { title: titles[3]!, target: pane(page, ids[1]!), edge: "bottom" });
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(4);
-  await page.getByRole("button", { name: `Actions for ${titles[4]}`, exact: true }).click();
+  await openSessionRowMenu(page, titles[4]);
   await expect(page.getByRole("menuitem", { name: "Show in split view on the right" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await dragSession(page, { title: titles[4]!, target: pane(page, ids[0]!), edge: "left" });

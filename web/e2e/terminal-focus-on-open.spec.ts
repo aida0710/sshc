@@ -1,4 +1,5 @@
 import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
+import { openSessionRowMenu } from "./support/sessionRowMenu";
 
 test("keeps the name being typed in the sidebar when the terminal appears a moment after its session opened", async ({ page, installation }) => {
   let showTerminal: () => void = () => {};
@@ -11,7 +12,7 @@ test("keeps the name being typed in the sidebar when the terminal appears a mome
   await openSection(page, "Terminal");
   await openLocalShell(page);
   const navigation = page.getByRole("navigation", { name: "Primary" });
-  await navigation.getByRole("button", { name: /^Actions for / }).click();
+  await openSessionRowMenu(page);
   await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   const name = navigation.getByRole("textbox", { name: /^New name for / });
   await expect(name).toBeFocused();

@@ -17,7 +17,7 @@ const menuWidths: Record<MenuWidth, string> = {
 // - anchorRef: 開いたボタンの横。align が end（既定）ならボタンの右端に、start なら左端にそろえる。閉じたら
 //   ボタンへフォーカスを戻す。
 // - point: 右クリックした点。閉じたら、開く前にフォーカスがあった所へ戻す。
-type MenuPlacement =
+export type MenuPlacement =
   | { anchorRef: RefObject<HTMLElement | null>; align?: "start" | "end"; point?: never }
   | { point: { x: number; y: number }; anchorRef?: never; align?: never };
 
