@@ -4,7 +4,7 @@ import { DeletionUndoContext } from "../undo/deletionUndoContext";
 import { useDeletionUndo } from "../undo/useDeletionUndo";
 import { ToastProvider } from "../ui/ToastProvider";
 
-// WithDeletionUndo は、App と同じく削除の知らせの口を置き、知らせを描く。画面を単体で描くテストで、削除のあとに
+// WithDeletionUndo は、App と同じく削除の知らせを出す関数を置き、知らせを描く。画面を単体で描くテストで、削除のあとに
 // ［取り消す］の付いた知らせが出ることを確かめるためのものである。runTarget を変えると、リモートセッションを
 // 替えたときと同じになる。
 export function WithDeletionUndo({ runTarget = null, children }: { runTarget?: string | null; children: ReactNode }) {

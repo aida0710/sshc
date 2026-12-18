@@ -18,7 +18,7 @@ const unreachedCode = "request_failed";
 // useDeletionUndo は、削除の知らせと、その［取り消す］を持つ。App に1つ置く。
 //
 // 知らせは最後の削除の1つだけにする。続けて消すと、新しい削除は前の削除が書いたファイル（同じ設定のファイルや
-// metadata.json）をたいてい書くので、前の削除はもう取り消せない（エンジンが changed_after_deletion で断る）。
+// metadata.json）を多くの場合に書くので、前の削除はもう取り消せない（エンジンが changed_after_deletion で断る）。
 // 押しても断られる知らせを並べない。リモートセッションを替えたら消す。知らせはそのエンジンの削除のもので、
 // 替えた先の画面には関係しない。
 export function useDeletionUndo(runTarget: string | null) {

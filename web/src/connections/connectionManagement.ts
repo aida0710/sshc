@@ -54,7 +54,7 @@ export function createConnectionManagement({
   const entryPath = overview?.entry.path ?? "config";
 
   // undoableBy は、削除の答えが取り消せると言っていれば、取り消して一覧を読み直す削除を返す。消した接続先は
-  // 選択から外したままにする（戻した接続先を開くかは、使う人が一覧で選ぶ）。
+  // 選択から外したままにする（戻した接続先を開くかは、ユーザーが一覧で選ぶ）。
   function undoableBy(result: Pick<SaveResult, "transactionId" | "undoSeconds">): UndoableDeletion | null {
     return undoableDeletionOf(result.undoSeconds, async () => {
       await configApi.undoChange(result.transactionId);

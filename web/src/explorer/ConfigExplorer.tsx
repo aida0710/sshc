@@ -230,7 +230,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
         path,
         base: file.contents,
       });
-      // 取り消したら一覧を読み直す。消したファイルを開き直すかは、使う人が一覧で選ぶ。
+      // 取り消したら一覧を読み直す。消したファイルを開き直すかは、ユーザーが一覧で選ぶ。
       const deletion = undoableDeletionOf(result.undoSeconds, async () => {
         await configApi.undoChange(result.transactionId);
         await reload();
