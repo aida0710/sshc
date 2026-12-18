@@ -8466,6 +8466,9 @@ components:
         localhostLinkForwarding: { type: string, enum: [ask, off] }
         # SFTP の一覧に画像のサムネイルを出さない。省略は出す。
         hideSFTPThumbnails: { type: boolean }
+        # PC の組み方の画面で、ダブルクリックやドラッグでできる操作のボタンを省くか（PC 向けの表示）。off は省かない。
+        # 省略は省く。
+        desktopOptimization: { type: string, enum: [off] }
         # 使うショートカットのプリセットの id。省略は既定の割り当て。
         shortcutPreset: { type: string, pattern: '^[a-zA-Z0-9-]{1,64}$' }
         # スマホで使うキーバーのプリセットの id。省略は既定の並び。

@@ -1,5 +1,6 @@
 import { expect, test, openApplication, openLocalShell, sessionStatus } from "./support/environment";
 import { drawnRows, terminalKeyboard } from "./support/terminal";
+import { openSessionRowMenu } from "./support/sessionRowMenu";
 
 test("reveals workspace counts together with actions on hover and keyboard focus", async ({ page, installation }) => {
   await openApplication(page, installation);
@@ -111,16 +112,16 @@ test("groups sessions into workspaces and keeps a hidden one out of the tree", a
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/terminal-desktop.png`, animations: "disabled" });
   }
 
-  const session = tree.getByRole("button", { name: /^Actions for / });
-  await session.click();
+  const sessionRows = tree.getByRole("list", { name: "Open sessions" }).locator(":scope > li");
+  await openSessionRowMenu(page);
   await page.getByRole("menuitem", { name: "Agents" }).click();
   await expect(workspace).toContainText("0");
-  await expect(tree.getByRole("button", { name: /^Actions for / })).toHaveCount(0);
+  await expect(sessionRows).toHaveCount(0);
 
   await navigation.getByRole("button", { name: "Workspace list actions" }).click();
   await page.getByRole("menuitem", { name: "Show hidden workspaces" }).click();
   await expect(tree.getByRole("button", { name: /^Agents/ })).toContainText("1");
-  await expect(tree.getByRole("button", { name: /^Actions for / })).toHaveCount(1);
+  await expect(sessionRows).toHaveCount(1);
 
   await workspace.hover();
   await navigation.getByRole("button", { name: "Workspace actions for sshc dev" }).click();
@@ -237,7 +238,7 @@ test("shows a session's actions only on hover and opens its menu with a right cl
     : route.fulfill({ json: { sessions, maxSessions: 50 } }));
   await openApplication(page, installation);
   const navigation = page.getByRole("navigation", { name: "Primary" });
-  const actions = navigation.getByRole("button", { name: "Actions for Build" }).locator("..");
+  const actions = navigation.getByRole("button", { name: "Duplicate Build" }).locator("..");
   await expect(actions).toHaveCSS("opacity", "0");
   await expect(actions).toHaveCSS("position", "absolute");
 
@@ -246,7 +247,7 @@ test("shows a session's actions only on hover and opens its menu with a right cl
 
   await page.mouse.move(0, 0);
   await navigation.getByText("Logs", { exact: true }).click({ button: "right" });
-  await expect(navigation.getByRole("button", { name: "Actions for Logs" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("menu", { name: "Actions for Logs" })).toBeVisible();
 });
 
 // A PC with a touch screen can say it has no pointer that hovers (any-hover: none) while a mouse is in use. The
@@ -264,7 +265,7 @@ test.describe("touch PC", () => {
     await openApplication(page, installation);
     expect(await page.evaluate(() => matchMedia("(any-hover: hover)").matches)).toBe(false);
     const navigation = page.getByRole("navigation", { name: "Primary" });
-    const actions = navigation.getByRole("button", { name: "Actions for Build" }).locator("..");
+    const actions = navigation.getByRole("button", { name: "Duplicate Build" }).locator("..");
     await expect(actions).toHaveCSS("opacity", "0");
 
     await navigation.getByText("Build", { exact: true }).hover();

@@ -1,4 +1,5 @@
 import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
+import { openSessionRowMenu } from "./support/sessionRowMenu";
 
 for (const composition of [{ isComposing: true }, { isComposing: false, keyCode: 229 }]) {
   test(`renames a session only after IME composition ends (${JSON.stringify(composition)})`, async ({ page, installation }) => {
@@ -6,7 +7,7 @@ for (const composition of [{ isComposing: true }, { isComposing: false, keyCode:
     await openSection(page, "Terminal");
     await openLocalShell(page);
     const navigation = page.getByRole("navigation", { name: "Primary" });
-    await navigation.getByRole("button", { name: /^Actions for / }).click();
+    await openSessionRowMenu(page);
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
     const input = navigation.getByRole("textbox", { name: /^New name for / });
     await input.dispatchEvent("compositionstart");
