@@ -321,6 +321,17 @@ describe("WorkspaceTree", () => {
     expect(props.workspaces.remove).toHaveBeenCalledWith("w1");
   });
 
+  it("ワークスペースの行を右クリックすると、［…］と同じメニューを［…］の横に開く", async () => {
+    const user = userEvent.setup();
+    renderTree();
+
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: /^sshc dev/ }) });
+
+    expect(screen.getByRole("button", { name: "Workspace actions for sshc dev" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menu", { name: "Workspace actions for sshc dev" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Delete workspace" })).toBeInTheDocument();
+  });
+
   it("creates a workspace from the heading button", async () => {
     const user = userEvent.setup();
     const props = renderTree();

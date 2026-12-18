@@ -34,6 +34,8 @@ test("reorders SFTP tabs by dragging and from their menu, and swaps the two pane
   await page.getByRole("dialog").getByText("bastion", { exact: true }).click();
   await expect(page.getByRole("tabpanel").getByRole("button", { name: "remote.txt", exact: true })).toBeVisible();
   await expect.poll(() => tabNames(page, 0)).toEqual(["Local:layout", "bastion:srv"]);
+  // PC 向けの表示（既定）では、タブに［…］を出さず、右クリックでメニューを開く。
+  await expect(strip.getByRole("button", { name: /^Actions for the / })).toHaveCount(0);
 
   // Dragged onto the left half of the first tab, the second tab goes before it.
   const first = strip.getByRole("tab", { name: "Local:layout", exact: true });

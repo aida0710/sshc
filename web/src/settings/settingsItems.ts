@@ -23,7 +23,7 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "accent", page: "Appearance", label: "appearance.accent", terms: "色 アクセント 強調 ハイライト colour color highlight tint" },
   { id: "remote-session-color", page: "Appearance", label: "appearance.remoteSessionColor", terms: "枠 色 リモート 接続先 border frame colour color remote" },
   { id: "remote-session-indicator", page: "Appearance", label: "runTarget.indicator", terms: "枠 ラベル リモート 表示 border label frame remote badge" },
-  { id: "desktop-optimization", page: "Appearance", label: "appearance.desktopOptimizationRow", terms: "パソコン デスクトップ マウス 複製 ボタン 右クリック メニュー 最適化 desktop mouse duplicate button right click menu optimize" },
+  { id: "desktop-optimization", page: "Appearance", label: "appearance.desktopOptimizationRow", terms: "パソコン デスクトップ マウス 複製 解除 分割 SFTP タブ ボタン 右クリック メニュー 最適化 desktop mouse duplicate dissolve split tab button right click menu optimize" },
 
   // Terminal: 表示
   { id: "palette", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.paletteLabel", terms: "色 カラー テーマ 配色 colour color theme scheme ansi" },
