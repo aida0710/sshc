@@ -36,7 +36,7 @@ Connections that LLMs and scripts open with `sshc terminal create` go into Agent
 - **Move**: drag a session onto another workspace's row, or onto a session inside it. Dropped on the row, it goes to the end of that workspace; dropped on a session, it goes just before it. Folded and empty workspaces take drops too. A session's **…** → **Move to workspace** does the same, putting it at the end. At desktop widths, dragging the terminal by the name in its heading onto the same places moves it too
 - **Reorder sessions**: drag a session onto another session of the same workspace to put it just before that one, or onto the workspace's row to put it at the end. A session's **…** → **Move up** / **Move down** does the same (the way on a phone)
 - **Reorder workspaces**: drag a workspace's row onto another workspace. Dropped on its upper half, it goes before that workspace; on its lower half, after it. A workspace's **…** → **Move up** / **Move down** does the same (the way on a phone). Main and Agents can be moved too
-- **A workspace's …**: rename, hide or show, move up or down, [send a command](/en/terminal/commands), delete
+- **A workspace's …** (also a right-click on its row): rename, hide or show, move up or down, [send a command](/en/terminal/commands), delete
 
 Deleting a workspace closes nothing: its sessions move to Main.
 

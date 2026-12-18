@@ -103,7 +103,7 @@ From the keyboard:
 | Select a tab, then `Shift`+`←` or `→` | The same moves as dragging onto the list |
 | `Ctrl`+`Shift`+`←` or `→` | Reorders tabs |
 
-The selected tab's **…** (also a right-click on any tab) offers:
+The selected tab's **…** (also a right-click on any tab) offers the following. On a computer, tabs show no **…**: right-click a tab instead (turn off **Optimize the display for desktop** under **Settings → Appearance** to show it):
 
 - Move left, Move right
 - Move to the other pane (Open in a new right pane while there is one pane)

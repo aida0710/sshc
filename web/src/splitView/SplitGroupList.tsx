@@ -1,7 +1,12 @@
-import type { DragEvent } from "react";
+import { useState, type DragEvent } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { ActionMenu } from "../ui/ActionMenu";
+import { useDesktopOptimized } from "../settings/desktopOptimization";
+import { ActionMenu, revealOnHoverAtPcSize } from "../ui/ActionMenu";
+import { ActionMenuPanel } from "../ui/ActionMenuPanel";
+import { Icon } from "../ui/icons";
+import { IconButton } from "../ui/IconButton";
+import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
 import { draggableCursor } from "../ui/dragAndDropLook";
 import { SessionDestinationLine } from "../terminal/SessionDestinationLine";
 import { sessionDragMimeType } from "../terminal/sessionDrag";
@@ -29,6 +34,8 @@ export function SplitGroupList({ groups, sessions, selected, unreadBySession = n
   onDissolve: (number: number) => void;
 }) {
   const t = useTranslate();
+  // PC 向けの表示では、行の［…］（中身は［解除］だけ）の代わりに［解除］のボタンを置き、メニューは右クリックで開く。
+  const dissolveInRow = useDesktopOptimized();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   if (groups.length === 0) return null;
   return (
@@ -39,7 +46,7 @@ export function SplitGroupList({ groups, sessions, selected, unreadBySession = n
       <span aria-hidden="true" className="sticky top-0 z-[2] block bg-sidebar px-2 pb-1 pt-[18px] text-xs text-ink-faint">{t("splitView.heading")}</span>
       <ul aria-label={t("splitView.heading")} className="flex flex-col gap-0.5">
         {groups.map((group) => (
-          <SplitGroupRow key={group.number} group={group} selected={selected === group.number}
+          <SplitGroupRow key={group.number} group={group} selected={selected === group.number} dissolveInRow={dissolveInRow}
             members={paneSessionIds(group.view.root).flatMap((id) => {
               const session = sessionById.get(id);
               return session === undefined ? [] : [session];
@@ -53,9 +60,10 @@ export function SplitGroupList({ groups, sessions, selected, unreadBySession = n
   );
 }
 
-function SplitGroupRow({ group, members, selected, unreadBySession, seenProgramStatus, onSelect, onSelectSession, onDissolve }: {
+function SplitGroupRow({ group, members, selected, dissolveInRow, unreadBySession, seenProgramStatus, onSelect, onSelectSession, onDissolve }: {
   group: SplitGroup;
   members: TerminalSession[];
+  dissolveInRow: boolean;
   selected: boolean;
   unreadBySession: UnreadSessions;
   seenProgramStatus: SeenProgramStatus;
@@ -64,12 +72,20 @@ function SplitGroupRow({ group, members, selected, unreadBySession, seenProgramS
   onDissolve: () => void;
 }) {
   const t = useTranslate();
+  const [menu, setMenu] = useState<RowMenu | null>(null);
   const name = t("splitView.groupName", { number: group.number });
+  const actions = [{ label: t("splitView.dissolve"), onSelect: onDissolve }];
   // The shown group's active pane is the one typing goes to. Its row is framed like that pane on the screen.
   const activeSessionId = selected ? group.view.activeSessionId : null;
   return (
     <li data-split-group={group.number}>
-      <div className={`flex items-center rounded-md pr-1 ${selected ? "bg-select-fill text-ink" : "text-ink-muted hover:bg-hover"}`}>
+      <div
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu(rowMenuOpenedAt(event, { id: name, besideButton: !dissolveInRow }));
+        }}
+        className={`group/row flex items-center rounded-md pr-1 ${selected ? "bg-select-fill text-ink" : "text-ink-muted hover:bg-hover"}`}
+      >
         <button type="button" aria-label={name} aria-current={selected ? "true" : undefined} onClick={onSelect}
           className="flex min-h-10 min-w-0 grow items-center gap-2.5 pl-2 text-left md:min-h-[30px]">
           <SplitLayoutMap root={group.view.root} className="h-[18px] w-[26px]" />
@@ -77,15 +93,27 @@ function SplitGroupRow({ group, members, selected, unreadBySession, seenProgramS
           {/* Only the number: the rows below say what they are. */}
           <span aria-hidden="true" className="shrink-0 text-2xs text-ink-faint">{members.length}</span>
         </button>
-        <ActionMenu
-          label={t("splitView.groupActions", { name })}
-          items={[{ label: t("splitView.dissolve"), onSelect: onDissolve }]}
-          triggerSize="compact"
-          triggerTone="faint"
-          triggerClassName="ml-1"
-          iconClassName="size-3.5"
-        />
+        {dissolveInRow ? (
+          <IconButton label={t("splitView.dissolveGroup", { name })} size="compact" tone="faint" className={`ml-1 ${revealOnHoverAtPcSize}`} onClick={onDissolve}>
+            <Icon name="close" className="size-3.5" />
+          </IconButton>
+        ) : (
+          <ActionMenu
+            label={t("splitView.groupActions", { name })}
+            items={actions}
+            open={menu !== null && menu.point === null}
+            onOpenChange={(open) => setMenu(open ? { id: name, point: null } : null)}
+            triggerSize="compact"
+            triggerTone="faint"
+            triggerClassName="ml-1"
+            iconClassName="size-3.5"
+          />
+        )}
       </div>
+      {/* 行の外に置く。メニューの上の右クリックが行へ伝わって、開き直さないようにする。 */}
+      {menu?.point == null ? null : (
+        <ActionMenuPanel label={t("splitView.groupActions", { name })} items={actions} placement={{ point: menu.point }} onClose={() => setMenu(null)} />
+      )}
       <ul aria-label={t("splitView.groupSessions", { name })}>
         {members.map((session) => {
           const title = terminalDisplayTitle(session);

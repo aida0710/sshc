@@ -10,6 +10,8 @@ import { IconButton } from "../ui/IconButton";
 // One workspace in the sidebar tree: opens and closes its sessions, starts a
 // session in it, holds its own actions, takes a session dragged onto it from
 // another workspace, and is the handle to drag the workspace itself by.
+// 操作のメニューは［…］のほか、行の右クリック（タッチでは長押し）でも開く。名前の変更は、行のクリックが開閉なので
+// ダブルクリックにできず、PC 向けの表示でも［…］を残す。
 export function WorkspaceRow({
   name,
   sessionCount,
@@ -41,6 +43,7 @@ export function WorkspaceRow({
 }) {
   const t = useTranslate();
   const [over, setOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!acceptsSession) setOver(false);
@@ -75,6 +78,10 @@ export function WorkspaceRow({
       onDragOver={dragOver}
       onDragLeave={dragLeave}
       onDrop={drop}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
       className={`group/row flex items-center gap-1 rounded-md px-1 ${draggableCursor} ${dropTargetLook({ accepts: acceptsSession, over })}`}
     >
       <button
@@ -106,8 +113,10 @@ export function WorkspaceRow({
       <ActionMenu
         label={t("workspace.actions", { name })}
         items={actions}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
         triggerSize="row"
-        triggerClassName={revealOnHoverAtPcSize}
+        triggerClassName={menuOpen ? "" : revealOnHoverAtPcSize}
         triggerTouchDense
         iconClassName="size-3.5"
       />
