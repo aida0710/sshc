@@ -64,6 +64,9 @@ import { useAppSession } from "./session/useAppSession";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
 import { ClosedSessionToasts } from "./terminal/ClosedSessionToasts";
 import { SessionClosingContext } from "./terminal/sessionClosingContext";
+import { DeletionUndoToast } from "./undo/DeletionUndoToast";
+import { DeletionUndoContext } from "./undo/deletionUndoContext";
+import { useDeletionUndo } from "./undo/useDeletionUndo";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
 import { useAppViewport } from "./ui/useAppViewport";
 import { useFieldLetGoOnLeaving } from "./ui/useFieldLetGoOnLeaving";
@@ -240,6 +243,7 @@ export function App({
     onSessionsMoved: terminalSessions.refresh,
     api: runTargetApis.workspaces,
   });
+  const deletionUndo = useDeletionUndo(runTargets.selected);
   const terminalWorkspace = useTerminalWorkspaceController({
     runTarget: runTargets.selected,
     terminalSessions,
@@ -812,7 +816,10 @@ export function App({
         ) : null}
       </div>
       {state === "ready" ? (
-        <ClosedSessionToasts notices={closedSessionUndo.notices} onUndo={(id) => void closedSessionUndo.undoNotice(id)} onDismiss={closedSessionUndo.dismissNotice} />
+        <>
+          <ClosedSessionToasts notices={closedSessionUndo.notices} onUndo={(id) => void closedSessionUndo.undoNotice(id)} onDismiss={closedSessionUndo.dismissNotice} />
+          <DeletionUndoToast notice={deletionUndo.notice} onUndo={(id) => void deletionUndo.undoNotice(id)} onDismiss={deletionUndo.dismissNotice} />
+        </>
       ) : null}
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}
@@ -822,7 +829,9 @@ export function App({
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>
       <SessionEngineContext.Provider value={runTargets.selected}>
-        <SessionClosingContext.Provider value={closedSessionUndo.closing}>{app}</SessionClosingContext.Provider>
+        <SessionClosingContext.Provider value={closedSessionUndo.closing}>
+          <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>{app}</DeletionUndoContext.Provider>
+        </SessionClosingContext.Provider>
       </SessionEngineContext.Provider>
     </SessionAddressesContext.Provider>
   );

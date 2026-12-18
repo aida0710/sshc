@@ -140,6 +140,7 @@ func buildKeyService(workspace *storage.Workspace, dependencies Dependencies, co
 		Now:           time.Now,
 		Random:        dependencies.Random,
 		ValidateGroup: configService.ValidateDeclaredGroup,
+		UndoTime:      configService.UndoTime,
 	}), transactions
 }
 

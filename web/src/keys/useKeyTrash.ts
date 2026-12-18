@@ -3,6 +3,8 @@ import { useTranslate } from "../i18n/context";
 import type { KeyInventoryResponse, KeyItem, KeysApi } from "./api";
 import { describeBlockers } from "../ui/blockerMessage";
 import { KeyOperationRefused, type RunKeyOperation } from "./useKeyOperation";
+import { DeletionUndoRefused, undoableDeletionOf } from "../undo/undoableDeletion";
+import { useTellDeleted } from "../undo/useTellDeleted";
 
 type KeyTrashOptions = {
   api: KeysApi;
@@ -15,6 +17,8 @@ type KeyTrashOptions = {
 // useKeyTrash は、鍵をごみ箱へ移す前の確認と、ごみ箱からの復元・完全な削除を扱う。
 export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFailure }: KeyTrashOptions) {
   const t = useTranslate();
+  // ごみ箱へ移したことは、今までは知らせていなかった（ごみ箱の一覧に増えるのが見える）。取り消せるときだけ知らせる。
+  const tellDeleted = useTellDeleted({ quietWhenNotUndoable: true });
   const [pendingTrash, setPendingTrash] = useState<KeyItem | null>(null);
 
   // 同じフィンガープリントの秘密鍵・公開鍵・証明書は、一緒にごみ箱へ移る。
@@ -24,22 +28,34 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
   }
 
   async function moveToTrash(keyId: string) {
+    const path = pendingTrash?.relativePath ?? keyId;
     await runKeyOperation(async () => {
-      await api.trash(keyId);
+      const result = await api.trash(keyId);
       setPendingTrash(null);
       await refresh();
+      tellDeleted(t("keys.movedToTrash", { path }), undoableDeletionOf(result.undoSeconds, () => restoreMovedKeys(result.entryId)));
     }, "keys.trashFailed");
+  }
+
+  // restoreEntry は、ごみ箱のエントリを元のパスへ戻し、一覧を読み直す。元のパスに別のファイルができているなどで
+  // 戻せなければ、何も戻さずにその理由の文を返す。
+  async function restoreEntry(entryId: string): Promise<string | null> {
+    const response = await api.restore(entryId);
+    if (response.blockers.length > 0) return describeBlockers(response.blockers, t);
+    await refresh();
+    return null;
+  }
+
+  // restoreMovedKeys は、ごみ箱へ移した鍵を、知らせの［取り消す］で戻す。ごみ箱の一覧の［復元］と同じ処理である。
+  async function restoreMovedKeys(entryId: string) {
+    const blockers = await restoreEntry(entryId);
+    if (blockers !== null) throw new DeletionUndoRefused(t("keys.restoreRefused", { blockers }));
   }
 
   async function restore(entryId: string) {
     await runKeyOperation(async () => {
-      const response = await api.restore(entryId);
-      if (response.blockers.length > 0) {
-        throw new KeyOperationRefused("keys.restoreRefused", {
-          blockers: describeBlockers(response.blockers, t),
-        });
-      }
-      await refresh();
+      const blockers = await restoreEntry(entryId);
+      if (blockers !== null) throw new KeyOperationRefused("keys.restoreRefused", { blockers });
     }, "keys.restoreFailed");
   }
 

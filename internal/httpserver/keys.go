@@ -335,12 +335,16 @@ func (h KeyHandlers) Trash(c *echo.Context) error {
 	if err != nil {
 		return keyProblem(c, err)
 	}
-	return c.JSON(http.StatusOK, api.TrashKeyResponse{
+	response := api.TrashKeyResponse{
 		EntryId:       result.EntryID,
 		Files:         trashFiles(result.Files),
 		Skipped:       nonNilStrings(result.Skipped),
 		TransactionId: result.TransactionID,
-	})
+	}
+	if result.UndoSeconds > 0 {
+		response.UndoSeconds = &result.UndoSeconds
+	}
+	return c.JSON(http.StatusOK, response)
 }
 
 func (h KeyHandlers) ListTrash(c *echo.Context) error {

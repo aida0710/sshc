@@ -12,6 +12,7 @@ import { keysApi } from "../keys/api";
 import { recentConnectionsApi } from "../api/recentConnections";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
+import { WithDeletionUndo } from "../testing/deletionUndo";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
@@ -19,7 +20,7 @@ vi.mock("../api/config", async () => {
     ...actual,
     configApi: {
       overview: vi.fn(), host: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), renameGroup: vi.fn(),
-      createConnection: vi.fn(), updateConnection: vi.fn(),
+      createConnection: vi.fn(), updateConnection: vi.fn(), deleteGroup: vi.fn(), undoChange: vi.fn(),
     },
   };
 });
@@ -352,6 +353,29 @@ describe("ConnectionsPage", () => {
       expect(groups.getByRole("button", { name: "work" })).toHaveTextContent("Hidden");
       await user.click(groups.getByRole("button", { name: "Actions for work" }));
       expect(screen.getByRole("menuitem", { name: "Stop hiding" })).toBeEnabled();
+    });
+
+    it("offers to undo deleting a group, and undoing asks the engine to undo that change", async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(threeGroups);
+      vi.mocked(configApi.deleteGroup).mockResolvedValue({
+        transactionId: "t-group", written: [], undoSeconds: 30, preview: { operation: "config.group_delete", diffs: [] },
+      });
+      vi.mocked(configApi.undoChange).mockResolvedValue({ transactionId: "t-undo", written: [] });
+      render(
+        <WithDeletionUndo>
+          <ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} onNavigateLocation={vi.fn()} />
+        </WithDeletionUndo>,
+      );
+      await screen.findByRole("navigation", { name: "Groups" });
+
+      const user = await openGroupMenu("work");
+      await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+      await user.click(screen.getByRole("button", { name: "Delete group" }));
+      const notice = (await screen.findByRole("button", { name: "Undo" })).closest("[data-deletion-undo-toast]");
+      expect(notice).toHaveTextContent("Deleted work.");
+      await user.click(screen.getByRole("button", { name: "Undo" }));
+
+      await waitFor(() => expect(configApi.undoChange).toHaveBeenCalledWith("t-group"));
     });
 
     it("folds the folder checks above the groups and declares a folder as a group from there", async () => {
@@ -1634,6 +1658,33 @@ describe("ConnectionsPage", () => {
       bases: [{ path: "config", base: "Host bastion\n\tPort 22\n" }],
     }));
     expect(onNavigateLocation).toHaveBeenLastCalledWith("/connections/servers", { replace: true });
+  });
+
+  it("offers to undo deleting a connection, and undoing asks the engine to undo that change and reads the list again", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockResolvedValue({
+      transactionId: "t1", written: ["config"], undoSeconds: 30, preview: { operation: "config.delete_hosts", diffs: [] },
+    });
+    vi.mocked(configApi.undoChange).mockResolvedValue({ transactionId: "t2", written: ["config"] });
+
+    render(
+      <WithDeletionUndo>
+        <ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} onNavigateLocation={vi.fn()} />
+      </WithDeletionUndo>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "bastion" }));
+    await chooseConnectionAction(user, "bastion", "Delete…");
+    await user.click(screen.getByRole("button", { name: "Delete it" }));
+    const notice = (await screen.findByRole("button", { name: "Undo" })).closest("[data-deletion-undo-toast]");
+    expect(notice).toHaveTextContent("Deleted bastion.");
+    const readsBeforeUndo = vi.mocked(configApi.overview).mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(configApi.undoChange).toHaveBeenCalledWith("t1"));
+    await waitFor(() => expect(vi.mocked(configApi.overview).mock.calls.length).toBeGreaterThan(readsBeforeUndo));
+    expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
   });
 
   it("keeps the selected host and URL when deletion fails", async () => {

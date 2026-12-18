@@ -117,6 +117,8 @@ type Service struct {
 	// import してはならない。nil なら、どの鍵にもパスフレーズが保存されていないものと
 	// して扱う。
 	storedPassphrase func(relativePath string) (string, bool)
+	// undoTime は、設定エンジンの取り消せる時間である。注入する理由は validateGroup と同じである。
+	undoTime func() time.Duration
 }
 
 type ServiceOptions struct {
@@ -129,6 +131,9 @@ type ServiceOptions struct {
 	Now              func() time.Time
 	Random           io.Reader
 	ValidateGroup    func(string) error
+	// UndoTime は、鍵をごみ箱へ移したあとに、画面の知らせから戻せる長さを返す。nil か 0 なら知らせに戻す操作を
+	// 出さない。ごみ箱からはいつでも戻せるので、この長さは知らせを出しておく長さでしかない。
+	UndoTime func() time.Duration
 }
 
 func NewService(options ServiceOptions) *Service {
@@ -142,6 +147,7 @@ func NewService(options ServiceOptions) *Service {
 		random:           options.Random,
 		validateGroup:    options.ValidateGroup,
 		storedPassphrase: options.StoredPassphrase,
+		undoTime:         options.UndoTime,
 	}
 }
 

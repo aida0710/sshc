@@ -17,7 +17,7 @@ import type { SelectedConnection } from "./useSelectedConnection";
 
 export type SaveAttempt =
   | { saved: false; overview: null }
-  | { saved: true; overview: Overview | null };
+  | { saved: true; overview: Overview | null; result: SaveResult };
 
 type ConnectionSaveOptions = {
   selection: HostSelection | null;
@@ -73,7 +73,7 @@ export function useConnectionSave({
     if (reselect && selectedBeforeSave !== null && renamedSelection === null) {
       await selected.reloadAfterSave(selectedBeforeSave);
     }
-    return { saved: true, overview: nextOverview };
+    return { saved: true, overview: nextOverview, result };
   }
 
   // saveEditorDraft は、接続エディタのタブ（Basic、Advanced、sshc）の下書きを書き込み、

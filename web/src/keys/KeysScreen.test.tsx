@@ -9,6 +9,7 @@ import { KeysScreen } from "./KeysScreen";
 import type { KeyInventoryResponse, KeysApi } from "./api";
 import type { KeySecretsApi } from "./secretsApi";
 import type { AboutApi } from "../api/about";
+import { WithDeletionUndo } from "../testing/deletionUndo";
 
 function buildSecrets(overrides: Partial<KeySecretsApi> = {}): KeySecretsApi {
   const listed = {
@@ -1117,6 +1118,54 @@ describe("KeysScreen", () => {
 
     await user.click(screen.getByRole("button", { name: "Move it to the trash" }));
     await waitFor(() => expect(api.trash).toHaveBeenCalled());
+  });
+
+  it("offers to undo moving a key to the trash, and undoing restores it from the trash", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({
+      trash: vi.fn().mockResolvedValue({ entryId: "entry-1", files: [], skipped: [], transactionId: "tx", undoSeconds: 30 }),
+    });
+    render(<WithDeletionUndo><KeysScreen api={api} /></WithDeletionUndo>);
+
+    const privateRow = (await screen.findByRole("button", { name: "id_work" })).closest("tr")!;
+    await user.click(within(await openKeyActions(privateRow)).getByRole("menuitem", { name: "Move to trash" }));
+    await user.click(screen.getByRole("button", { name: "Move it to the trash" }));
+
+    const notice = (await screen.findByRole("button", { name: "Undo" })).closest("[data-deletion-undo-toast]");
+    expect(notice).toHaveTextContent("Moved id_work to the trash.");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(api.restore).toHaveBeenCalledWith("entry-1"));
+    expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
+  });
+
+  it("says why moving a key to the trash could not be undone when its old place is taken", async () => {
+    const user = userEvent.setup();
+    const api = buildApi({
+      trash: vi.fn().mockResolvedValue({ entryId: "entry-1", files: [], skipped: [], transactionId: "tx", undoSeconds: 30 }),
+      restore: vi.fn().mockResolvedValue({ entryId: "entry-1", restored: [], blockers: ["restore_path_occupied:id_work"], transactionId: "" }),
+    });
+    render(<WithDeletionUndo><KeysScreen api={api} /></WithDeletionUndo>);
+
+    const privateRow = (await screen.findByRole("button", { name: "id_work" })).closest("tr")!;
+    await user.click(within(await openKeyActions(privateRow)).getByRole("menuitem", { name: "Move to trash" }));
+    await user.click(screen.getByRole("button", { name: "Move it to the trash" }));
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    expect(await screen.findByText("The entry cannot be restored: id_work already exists")).toBeInTheDocument();
+  });
+
+  it("says nothing more after moving a key to the trash when the time to undo is off", async () => {
+    const user = userEvent.setup();
+    const api = buildApi();
+    render(<WithDeletionUndo><KeysScreen api={api} /></WithDeletionUndo>);
+
+    const privateRow = (await screen.findByRole("button", { name: "id_work" })).closest("tr")!;
+    await user.click(within(await openKeyActions(privateRow)).getByRole("menuitem", { name: "Move to trash" }));
+    await user.click(screen.getByRole("button", { name: "Move it to the trash" }));
+
+    await waitFor(() => expect(api.trash).toHaveBeenCalled());
+    expect(screen.queryByText("Moved id_work to the trash.")).not.toBeInTheDocument();
   });
 
   it("stores a key passphrase from the private key row and assigns it without retaining the value", async () => {

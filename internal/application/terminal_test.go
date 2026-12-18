@@ -338,7 +338,7 @@ func TestClearingTheStartDirectoryReturnsToTheHome(t *testing.T) {
 
 func TestClosedSessionsCanBeBroughtBackForThirtySecondsUntilThePresetSaysOtherwise(t *testing.T) {
 	service, _ := newTerminalService(t)
-	if got := service.TerminalUndoCloseTime(); got != terminal.DefaultUndoCloseTime {
+	if got := service.UndoTime(); got != terminal.DefaultUndoCloseTime {
 		t.Fatalf("undo time with nothing set = %v, want %v", got, terminal.DefaultUndoCloseTime)
 	}
 	for _, example := range []struct {
@@ -352,7 +352,7 @@ func TestClosedSessionsCanBeBroughtBackForThirtySecondsUntilThePresetSaysOtherwi
 		if err := setStandardTerminal(t, service, EmbeddedTerminal{UndoCloseSeconds: &example.seconds}); err != nil {
 			t.Fatalf("%d seconds: %v", example.seconds, err)
 		}
-		if got := service.TerminalUndoCloseTime(); got != example.want {
+		if got := service.UndoTime(); got != example.want {
 			t.Errorf("%d seconds: undo time = %v, want %v", example.seconds, got, example.want)
 		}
 	}

@@ -356,6 +356,11 @@ func serviceProblem(c *echo.Context, err error) error {
 			Path:     report.Path,
 			Conflict: &report,
 		})
+	case errors.Is(err, application.ErrChangedAfterDeletion):
+		// 何も書いていない。画面は、履歴から1つずつ復元できることを伝える。
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "changed_after_deletion"})
+	case errors.Is(err, application.ErrChangeNotUndoable):
+		return problemWith(c, http.StatusConflict, problemPayload{Code: "undo_unavailable"})
 	case declaredGroup(err) != "":
 		// 名前が付いているのは、単に拒否するだけでなく、インターフェースが
 		// その操作のある画面へユーザーを送れるようにするためである。

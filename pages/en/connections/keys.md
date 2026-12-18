@@ -11,7 +11,7 @@ Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; wit
 
 ### Trash
 
-**Move to trash** in a key's "…" menu moves the key into `~/.ssh/sshc/trash/` instead of deleting it. Files that belong to the same key, such as its public key and certificate, move with it. Before the move, sshc shows how many Host blocks reference the key. Their `IdentityFile` lines stay, so those connections no longer find the key and ssh tries other authentication methods.
+**Move to trash** in a key's "…" menu moves the key into `~/.ssh/sshc/trash/` instead of deleting it. Files that belong to the same key, such as its public key and certificate, move with it. Before the move, sshc shows how many Host blocks reference the key. Their `IdentityFile` lines stay, so those connections no longer find the key and ssh tries other authentication methods. Right after the move, **Undo** in the notice puts the key back where it was ([Undo a deletion](/en/connections/manage#undo-a-deletion)).
 
 **Trash** in the group list restores a moved key to where it was, or deletes it permanently. A key cannot be restored while a file of the same name is in its old place. Keys in the trash are never removed automatically; those older than 30 days are marked as such.
 

@@ -24,6 +24,9 @@ var (
 // NoticeGroupDirectoryLeftover は、名前変更後に削除できなかったディレクトリを報告する。
 const NoticeGroupDirectoryLeftover = "group_directory_leftover"
 
+// groupDeleteOperation は、グループの削除の操作名である。履歴に残り、取り消せる変更かの判断にも使う。
+const groupDeleteOperation = "config.group_delete"
+
 // GroupRenameRequest は、グループの名前を From から To へ変える要求である。
 type GroupRenameRequest struct {
 	From string
@@ -72,15 +75,7 @@ func (s *Service) commitGroupPlan(answer *AuthenticationRouteConfirmation, plan 
 	if err != nil {
 		return SaveResult{}, err
 	}
-	written := make([]string, 0, len(result.Written))
-	for _, path := range result.Written {
-		written = append(written, s.displayPath(path))
-	}
-	return SaveResult{
-		TransactionID: result.ID,
-		Written:       written,
-		Preview:       prepared.preview,
-	}, nil
+	return s.savedResult(result, prepared), nil
 }
 
 // groupRelocation は、グループ操作が移動する 1 つのファイルである。
@@ -201,7 +196,7 @@ func (s *Service) planGroupDelete(graph *config.Graph, inventory *keys.Inventory
 	for candidate := range removed {
 		moved[candidate] = destination
 	}
-	return s.planGroupLayout(graph, inventory, "config.group_delete", moved, next, true)
+	return s.planGroupLayout(graph, inventory, groupDeleteOperation, moved, next, true)
 }
 
 // planGroupLayout は、グループの名前変更や削除に必要な 1 つのトランザクションを構築する。

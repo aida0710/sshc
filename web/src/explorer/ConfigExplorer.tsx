@@ -38,6 +38,8 @@ import { CodeField } from "../editor/CodeField";
 import { diagnosticMarkersOf } from "./diagnosticMarkers";
 import { ConfigFileHead } from "./ConfigFileHead";
 import { ConfigPathForm, type ConfigPathTask } from "./ConfigPathForm";
+import { undoableDeletionOf } from "../undo/undoableDeletion";
+import { useTellDeleted } from "../undo/useTellDeleted";
 
 // request numbers each handoff, so the handoff that was taken is the one cleared.
 export type FileTarget = { path: string; line: number; request: number };
@@ -82,6 +84,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const busy = pending.running !== null;
   const busyWith = (operation: ConfigOperation) => pending.running === operation;
   const showToast = useToast();
+  const tellDeleted = useTellDeleted();
   const diagnosticMarkers = useMemo(
     () => (overview === null || file === null ? [] : diagnosticMarkersOf(t, overview.diagnostics, file.file.path)),
     [file, overview, t],
@@ -227,7 +230,12 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
         path,
         base: file.contents,
       });
-      reportWritten(t("explorer.deletedFile", { path }));
+      // 取り消したら一覧を読み直す。消したファイルを開き直すかは、ユーザーが一覧で選ぶ。
+      const deletion = undoableDeletionOf(result.undoSeconds, async () => {
+        await configApi.undoChange(result.transactionId);
+        await reload();
+      });
+      tellDeleted(t(deletion === null ? "explorer.deletedFile" : "explorer.deletedFileUndoable", { path }), deletion);
       setPreview(result.preview);
       setConfirmingDelete(false);
       setFile(null);

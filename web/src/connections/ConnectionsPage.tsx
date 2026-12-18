@@ -14,6 +14,7 @@ import { sectionPath } from "../routing/sectionRoute";
 import { ConnectionStartTiles } from "./ConnectionStartTiles";
 import { hasNothingToList } from "./connectionTreeIndex";
 import { useToast } from "../ui/useToast";
+import { useTellDeleted } from "../undo/useTellDeleted";
 import { usePendingResult } from "../ui/usePendingResult";
 import { ColumnResizeHandle } from "../ui/ColumnResizeHandle";
 import { localStorageKeys } from "../ui/browserStorageKeys";
@@ -121,6 +122,7 @@ export function ConnectionsPage({
   const { config: configApi } = useEngineApis();
   const t = useTranslate();
   const showToast = useToast();
+  const tellDeleted = useTellDeleted();
   const retry = usePendingResult();
   const compact = useMediaQuery(mobileViewportQuery);
   const saveBar = useSaveBarSlot();
@@ -431,7 +433,7 @@ export function ConnectionsPage({
   // 欄を開き、複製はすぐ行い、削除だけ確かめる。
   function connectionHeaderActions(opened: HostDetail): ActionMenuItem[] {
     const blocked = editorDirty || refreshState !== "idle";
-    const handlers = manageConnectionHandlers({ saves: management, alias: opened.form.entry.identity.alias, t, showToast });
+    const handlers = manageConnectionHandlers({ saves: management, alias: opened.form.entry.identity.alias, t, showToast, tellDeleted });
     const open = (action: ConnectionAction) => ({ onSelect: () => setManaging(action), disabled: blocked });
     return [
       { label: t("tree.rename"), ...open("rename") },
@@ -659,7 +661,7 @@ export function ConnectionsPage({
                 groups={overview.groups}
                 files={overview.files}
                 disabled={editorDirty || refreshState !== "idle"}
-                {...manageConnectionHandlers({ saves: management, alias: detail.form.entry.identity.alias, t, showToast })}
+                {...manageConnectionHandlers({ saves: management, alias: detail.form.entry.identity.alias, t, showToast, tellDeleted })}
                 onClose={() => setManaging(null)}
               />
             )}
@@ -719,7 +721,7 @@ export function ConnectionsPage({
         onConfirm={() => {
           // 先に閉じてから消す。断られた理由は背面の画面に出るので、閉じておかないと隠れる。
           setConfirmingDelete(false);
-          void manageConnectionHandlers({ saves: management, alias: detail.form.entry.identity.alias, t, showToast }).onDelete();
+          void manageConnectionHandlers({ saves: management, alias: detail.form.entry.identity.alias, t, showToast, tellDeleted }).onDelete();
         }}
       />
     ) : null}

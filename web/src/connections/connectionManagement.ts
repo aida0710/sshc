@@ -1,4 +1,4 @@
-import type { ConfigApi, EditRequest, HostDetail, Overview } from "../api/config";
+import type { ConfigApi, EditRequest, HostDetail, Overview, SaveResult } from "../api/config";
 import { groupBaseName, isGroupOrDescendant } from "../rules/groupPath";
 import { toProblem } from "../api/guards";
 import type { NavigateLocationOptions } from "../routing/useSectionRoute";
@@ -8,6 +8,7 @@ import type { DraggedConnection, DragPayload } from "./dragdrop";
 import type { SaveFeedback } from "./pageState";
 import type { SaveAttempt } from "./useConnectionSave";
 import { duplicateAliasOf } from "./duplicateAlias";
+import { notDeleted, undoableDeletionOf, type DeletionOutcome, type UndoableDeletion } from "../undo/undoableDeletion";
 
 // A host source for a move: the file it lives in now and that file's
 // contents at the time the move was decided.
@@ -18,7 +19,7 @@ type HostTarget = Pick<DraggedConnection, "path" | "alias">;
 
 type ConnectionManagementOptions = {
   // config は、操作する相手の sshc エンジンの API である。
-  config: Pick<ConfigApi, "file" | "renameGroup" | "deleteGroup">;
+  config: Pick<ConfigApi, "file" | "renameGroup" | "deleteGroup" | "undoChange">;
   overview: Overview | null;
   selection: HostSelection | null;
   detail: HostDetail | null;
@@ -52,7 +53,18 @@ export function createConnectionManagement({
   const { setPreview, setProblem, setLocalError } = feedback;
   const entryPath = overview?.entry.path ?? "config";
 
-  // 開いている接続先への操作（rename から remove まで）は、保存できたかを返す。
+  // undoableBy は、削除の答えが取り消せると言っていれば、取り消して一覧を読み直す削除を返す。消した接続先は
+  // 選択から外したままにする（戻した接続先を開くかは、ユーザーが一覧で選ぶ）。
+  function undoableBy(result: Pick<SaveResult, "transactionId" | "undoSeconds">): UndoableDeletion | null {
+    return undoableDeletionOf(result.undoSeconds, async () => {
+      await configApi.undoChange(result.transactionId);
+      setPreview(null);
+      setProblem(null);
+      await reload();
+    });
+  }
+
+  // 開いている接続先への操作（rename から moveToFile まで）は、保存できたかを返す。remove は削除の結果を返す。
   async function rename(newName: string): Promise<boolean> {
     if (detail === null || selection === null) return false;
     setLocalError("");
@@ -139,8 +151,8 @@ export function createConnectionManagement({
     await renameGroupFollowingSelection(name, target === "" ? base : `${target}/${base}`);
   }
 
-  // renameGroup と deleteGroup は、グループの「…」から呼ぶ。保存できたかを返し、呼び手は
-  // 保存できたときだけ絞り込みなどを新しい名前へ追わせる。
+  // renameGroup と deleteGroup は、グループの「…」から呼ぶ。保存できたか（deleteGroup は削除の結果）を返し、
+  // 呼び手は保存できたときだけ絞り込みなどを新しい名前へ追わせる。
   async function renameGroup(from: string, to: string): Promise<boolean> {
     try {
       await renameGroupFollowingSelection(from, to);
@@ -152,7 +164,7 @@ export function createConnectionManagement({
     }
   }
 
-  async function deleteGroup(name: string, destination: string): Promise<boolean> {
+  async function deleteGroup(name: string, destination: string): Promise<DeletionOutcome> {
     const selectedGroup = selectedHostGroup();
     const selectionMoves = selectedGroup !== undefined && isGroupOrDescendant(selectedGroup, name);
     try {
@@ -161,11 +173,11 @@ export function createConnectionManagement({
       setProblem(null);
       const nextOverview = await reload();
       if (selectionMoves) followSelectionInto(nextOverview, destination);
-      return true;
+      return { deleted: true, undoable: undoableBy(result) };
     } catch (error) {
       setPreview(null);
       setProblem(toProblem(error));
-      return false;
+      return notDeleted;
     }
   }
 
@@ -213,24 +225,24 @@ export function createConnectionManagement({
   }
 
   // deleteConnections は、選んだ接続先の Host ブロックをまとめて消す。開いていた接続先が消えたら選択を外し、
-  // 残っていれば読み直す。保存できたかを返す。
-  async function deleteConnections(items: readonly HostTarget[]): Promise<boolean> {
-    if (movesDisabled || items.length === 0) return false;
+  // 残っていれば読み直す。
+  async function deleteConnections(items: readonly HostTarget[]): Promise<DeletionOutcome> {
+    if (movesDisabled || items.length === 0) return notDeleted;
     try {
       const bases = await readBases(items);
       const deletesOpened = items.some(isSelected);
       const hosts = items.map((item) => ({ path: item.path, alias: item.alias }));
       const attempt = await submit({ kind: "delete_hosts", hosts, bases }, !deletesOpened);
-      if (!attempt.saved) return false;
+      if (!attempt.saved) return notDeleted;
       if (deletesOpened) {
         clearSelection();
         clearTarget({ replace: true });
       }
-      return true;
+      return { deleted: true, undoable: undoableBy(attempt.result) };
     } catch (error) {
       setPreview(null);
       setProblem(toProblem(error));
-      return false;
+      return notDeleted;
     }
   }
 
@@ -314,17 +326,17 @@ export function createConnectionManagement({
   }
 
   // remove は、開いている接続先を、画面が読み込んだときのファイルを前提に消す。
-  async function remove(): Promise<boolean> {
-    if (detail === null || selection === null) return false;
+  async function remove(): Promise<DeletionOutcome> {
+    if (detail === null || selection === null) return notDeleted;
     const attempt = await submit({
       kind: "delete_hosts",
       hosts: [{ path: selection.path, alias: selection.alias }],
       bases: [{ path: selection.path, base: detail.file.contents }],
     }, false);
-    if (!attempt.saved) return false;
+    if (!attempt.saved) return notDeleted;
     clearSelection();
     clearTarget({ replace: true });
-    return true;
+    return { deleted: true, undoable: undoableBy(attempt.result) };
   }
 
   return {

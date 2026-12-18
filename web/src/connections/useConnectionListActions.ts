@@ -14,6 +14,7 @@ import type { HostSelection, Scope } from "./ConnectionTree";
 import type { GroupDialogState } from "./GroupDialogs";
 import { listGroups } from "./groupListing";
 import { emptyMultiSelection, type MultiSelection } from "./multiSelection";
+import type { DeletionOutcome } from "../undo/undoableDeletion";
 
 type ConnectionListActionsOptions = {
   overview: Overview | null;
@@ -30,9 +31,9 @@ type ConnectionListActionsOptions = {
   onOpenSSHSessions: (aliases: readonly string[]) => Promise<void>;
   // sessionsLeft は、あといくつセッションを開けるか。エンジンが上限を言うまでは null。
   sessionsLeft: number | null;
-  // 一括の移動と削除は、保存できたかを返す。保存できたときだけ選択を解く。
+  // 一括の移動は保存できたか、削除は削除の結果を返す。保存できたときだけ選択を解く。
   moveConnections: (hosts: readonly HostIdentity[], group: string) => Promise<boolean>;
-  deleteConnections: (hosts: readonly HostIdentity[]) => Promise<boolean>;
+  deleteConnections: (hosts: readonly HostIdentity[]) => Promise<DeletionOutcome>;
   // 保存できたかを返す。
   duplicateConnection: (host: HostIdentity) => Promise<boolean>;
   reorderGroups: (orders: ReadonlyMap<string, number>) => Promise<boolean>;
@@ -198,17 +199,18 @@ export function useConnectionListActions({
     showToast(t("conn.duplicated", { alias: host.alias, copy: duplicateAliasOf(host.alias) }), { tone: "success" });
   }
 
-  // moveChosenTo と deleteChosen は、ダイアログを開いたまま保存し、保存できたかを返す。閉じるのは呼び手。
+  // moveChosenTo と deleteChosen は、ダイアログを開いたまま保存し、保存できたか（deleteChosen は削除の結果）を
+  // 返す。閉じるのは呼び手。
   async function moveChosenTo(group: string): Promise<boolean> {
     const saved = await moveConnections((moving ?? []).map((host) => host.identity), group);
     if (saved) clearChecked();
     return saved;
   }
 
-  async function deleteChosen(): Promise<boolean> {
-    const saved = await deleteConnections((deleting ?? []).map((host) => host.identity));
-    if (saved) clearChecked();
-    return saved;
+  async function deleteChosen(): Promise<DeletionOutcome> {
+    const outcome = await deleteConnections((deleting ?? []).map((host) => host.identity));
+    if (outcome.deleted) clearChecked();
+    return outcome;
   }
 
   return {

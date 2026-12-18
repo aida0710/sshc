@@ -397,7 +397,7 @@ export function RestartProgramsField({ draft, edit }: TerminalGroupProps) {
   );
 }
 
-// 閉じたセッションを戻せる時間の選択肢。値は秒で、"" は既定（sshc エンジンの既定の 30 秒）。
+// 元に戻せる時間の選択肢。値は秒で、"" は既定（sshc エンジンの既定の 30 秒）。
 const undoCloseChoices: readonly { value: string; label: MessageKey }[] = [
   { value: "", label: "terminal.undoCloseDefault" },
   { value: "0", label: "terminal.undoCloseOff" },
@@ -407,7 +407,8 @@ const undoCloseChoices: readonly { value: string; label: MessageKey }[] = [
   { value: "300", label: "terminal.undoClose5Minutes" },
 ];
 
-// 閉じたセッションを戻せる時間は、sshc エンジンが読む（そのあいだ、閉じたセッションのプロセスを止めずに持つ）。
+// 元に戻せる時間は、sshc エンジンが読む（そのあいだ、閉じたセッションのプロセスを止めずに持ち、削除の答えに
+// 取り消せる秒数を添える）。
 export function UndoCloseTimeField(props: TerminalGroupProps) {
   const { draft, edit } = props;
   const t = useTranslate();

@@ -102,7 +102,7 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "local-shell", page: "Sessions", group: "terminal.settingsGroupStart", label: "terminal.localShellProfileLabel", terms: "シェル bash zsh fish powershell pwsh cmd shell" },
   { id: "max-sessions", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.maxSessionsLabel", terms: "セッション 上限 最大 同時 sessions limit maximum" },
   { id: "replay-buffer", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.scrollbackLabel", terms: "再生 バッファ スクロールバック 履歴 replay buffer scrollback history" },
-  { id: "undo-close", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.undoCloseLabel", terms: "閉じる 取り消す 戻す 元に戻す undo close reopen restore" },
+  { id: "undo-close", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.undoCloseLabel", terms: "閉じる 削除 消した 取り消す 戻す 元に戻す 復元 undo close reopen restore delete deleted" },
   { id: "session-title", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.sessionTitleLabel", terms: "名前 タイトル コマンド ペイン プログラム フォルダ title name command pane program folder" },
   { id: "restart-programs", page: "Sessions", group: "terminal.settingsGroupConnection", label: "terminal.restartProgramsLabel", terms: "再開 開き直す 起動し直す claude resume restart reopen" },
   { id: "reconnect", page: "Sessions", group: "settings.sharedConnectionHeading", label: "terminal.reconnectLabel", terms: "再接続 切れた 回数 自動 reconnect retry dropped" },

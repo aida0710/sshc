@@ -4467,6 +4467,28 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/history/undo:
+    post:
+      operationId: undoHistoryChange
+      # 削除（接続先・設定のファイル・グループ）をまるごと逆にする。削除のあとでその削除が書いたファイルが
+      # 変わっていれば 409 changed_after_deletion、削除でない変更や控えの無い変更は 409 undo_unavailable で断り、
+      # どちらも何も書かない。履歴からは1つずつ復元できる。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UndoChangeRequest" }
+      responses:
+        "200":
+          description: The deletion undone as a new transaction
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UndoChangeResult" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/history/recover:
     post:
       operationId: recoverTransaction
@@ -7648,6 +7670,9 @@ components:
         files: { type: array, items: { $ref: "#/components/schemas/TrashFileSummary" } }
         skipped: { type: array, items: { type: string } }
         transactionId: { type: string }
+        # 取り消せる時間（SaveResult の undoSeconds と同じ）がオフでないときだけ入る。画面はこの秒数のあいだ、
+        # 知らせに［取り消す］を出し、押すと /trash/{entryId}/restore で戻す。
+        undoSeconds: { type: integer, minimum: 1, maximum: 300 }
     RestoreTrashResponse:
       type: object
       additionalProperties: false
@@ -8861,6 +8886,9 @@ components:
         transactionId: { type: string }
         written: { type: array, items: { type: string } }
         preview: { $ref: "#/components/schemas/SavePreview" }
+        # 取り消せる削除で、取り消せる時間（プリセットの terminal.undoCloseSeconds）がオフでないときだけ入る。
+        # 画面はこの秒数のあいだ、知らせに［取り消す］を出す。答えたエンジンの設定で決める。
+        undoSeconds: { type: integer, minimum: 1, maximum: 300 }
     # 設定節の置換は編集previewを持たない。通常のSaveResultを流用すると、
     # 空のpreviewが成功レスポンス契約に違反するため、wire上も別の結果型にする。
     SettingsSaveResult:
@@ -8905,6 +8933,20 @@ components:
       properties:
         transactionId: { type: string, minLength: 1, maxLength: 128 }
         path: { type: string, minLength: 1, maxLength: 512 }
+    UndoChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId]
+      properties:
+        transactionId: { type: string, minLength: 1, maxLength: 128 }
+    # 取り消しは編集の preview を持たない。SaveResult の preview は必須なので、別の結果型にする。
+    UndoChangeResult:
+      type: object
+      additionalProperties: false
+      required: [transactionId, written]
+      properties:
+        transactionId: { type: string }
+        written: { type: array, items: { type: string } }
     RecoverRequest:
       type: object
       additionalProperties: false

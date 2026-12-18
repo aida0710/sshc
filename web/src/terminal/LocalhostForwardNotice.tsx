@@ -70,7 +70,7 @@ function LocalhostForwardNoticeCard({ notice, placement, onStop, onDismiss }: {
           {notice.phase === "opened" ? <OpenedForward notice={notice} onStop={onStop} /> : null}
         </div>
       </div>
-      <IconButton label={t("terminal.closedNoticeDismiss")} size="compact" onClick={onDismiss}>
+      <IconButton label={t("floatNotice.dismiss")} size="compact" onClick={onDismiss}>
         <Icon name="close" className="size-3" />
       </IconButton>
     </div>
