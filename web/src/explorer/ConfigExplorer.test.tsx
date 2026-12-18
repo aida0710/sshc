@@ -6,10 +6,11 @@ import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { ToastProvider } from "../ui/ToastProvider";
+import { WithDeletionUndo } from "../testing/deletionUndo";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
-  return { ...actual, configApi: { overview: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn() } };
+  return { ...actual, configApi: { overview: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), undoChange: vi.fn() } };
 });
 
 const overview = {
@@ -344,6 +345,47 @@ describe("ConfigExplorer", () => {
     const external = screen.getByText("/etc/ssh/ssh_config").closest("li");
     expect(openable?.className).toContain("hover:bg-hover");
     expect(external?.className).not.toContain("hover:");
+  });
+
+  it("offers to undo deleting a file, and undoing asks the engine to undo that change and reads the files again", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockResolvedValue({
+      transactionId: "t-delete", written: ["conf.d/10-home.conf"], undoSeconds: 30,
+      preview: { operation: "config.file_delete", diffs: [] },
+    });
+    vi.mocked(configApi.undoChange).mockResolvedValue({ transactionId: "t-undo", written: ["conf.d/10-home.conf"] });
+    render(<WithDeletionUndo><ConfigExplorer /></WithDeletionUndo>);
+
+    await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+    await screen.findByLabelText(/File text/);
+    await chooseFileAction(user, "conf.d/10-home.conf", "Delete file");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete it" }));
+    const readsBeforeUndo = vi.mocked(configApi.overview).mock.calls.length;
+
+    const notice = (await screen.findByRole("button", { name: "Undo" })).closest("[data-deletion-undo-toast]");
+    expect(notice).toHaveTextContent("Deleted conf.d/10-home.conf.");
+    expect(notice).not.toHaveTextContent("History");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(configApi.undoChange).toHaveBeenCalledWith("t-delete"));
+    await waitFor(() => expect(vi.mocked(configApi.overview).mock.calls.length).toBeGreaterThan(readsBeforeUndo));
+    expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
+  });
+
+  it("says a deleted file can be restored from History when the time to undo is off", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockResolvedValue({
+      transactionId: "t-delete", written: ["conf.d/10-home.conf"], preview: { operation: "config.file_delete", diffs: [] },
+    });
+    render(<WithDeletionUndo><ConfigExplorer /></WithDeletionUndo>);
+
+    await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+    await screen.findByLabelText(/File text/);
+    await chooseFileAction(user, "conf.d/10-home.conf", "Delete file");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete it" }));
+
+    expect(await screen.findByText("Deleted conf.d/10-home.conf. It can be restored from History.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
   });
 
   it("shows a refused delete once, inside the confirmation, and keeps the confirmation open", async () => {

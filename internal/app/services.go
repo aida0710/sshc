@@ -356,7 +356,7 @@ func buildTerminals(configService *application.Service, dependencies Dependencie
 		Start:                starter,
 		Limits:               configService.TerminalLimits,
 		ReconnectLimit:       configService.TerminalReconnects,
-		UndoCloseTime:        configService.TerminalUndoCloseTime,
+		UndoCloseTime:        configService.UndoTime,
 		RunningCommandTitle:  configService.TerminalRunningCommandTitle,
 		PreferGeneratedTitle: configService.TerminalPreferGeneratedTitle,
 		OpenLog:              openSessionLog(configService),

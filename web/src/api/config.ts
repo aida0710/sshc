@@ -14,6 +14,7 @@ export type FieldEdit = components["schemas"]["FieldEdit"];
 export type EditRequest = components["schemas"]["EditRequest"];
 export type SavePreview = components["schemas"]["SavePreview"];
 export type SaveResult = components["schemas"]["SaveResult"];
+export type UndoChangeResult = components["schemas"]["UndoChangeResult"];
 export type FileContents = components["schemas"]["FileContents"];
 export type FileNode = components["schemas"]["FileNode"];
 export type FileDiff = components["schemas"]["FileDiff"];
@@ -78,6 +79,10 @@ function validateSaveResult(value: unknown): SaveResult {
   return validateOpenAPISchema<SaveResult>("SaveResult", value);
 }
 
+function validateUndoChangeResult(value: unknown): UndoChangeResult {
+  return validateOpenAPISchema<UndoChangeResult>("UndoChangeResult", value);
+}
+
 function validateCreateConnectionResponse(value: unknown): CreateConnectionResponse {
   return validateOpenAPISchema<CreateConnectionResponse>("CreateConnectionResponse", value);
 }
@@ -130,6 +135,11 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     },
     async restore(transactionId: string, path: string): Promise<SaveResult> {
       return validateSaveResult(await postJSON<unknown>(`${base}/history/restore`, { transactionId, path }));
+    },
+    // undoChange は、削除（接続先・設定のファイル・グループ）をまるごと取り消す。削除のあとでそのファイルが
+    // 変わっていれば changed_after_deletion、取り消せない変更なら undo_unavailable で断られる。
+    async undoChange(transactionId: string): Promise<UndoChangeResult> {
+      return validateUndoChangeResult(await postJSON<unknown>(`${base}/history/undo`, { transactionId }));
     },
     async pendingChanges(transactionId: string): Promise<PendingChanges> {
       return validatePendingChanges(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}`));

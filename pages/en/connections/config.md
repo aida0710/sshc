@@ -24,7 +24,7 @@ The editor shows loaded files and their Include relationships. A changed file is
 
 - **Rename file**: also rewrites the `Include` lines that name this file directly. Wildcard patterns are left alone, with a warning when the new path no longer matches them.
 - **Create directory**: creates a directory inside `~/.ssh`. Manage group folders from the group list in Connections.
-- **Delete file**: also removes the `Include` lines that name this file directly and the sshc settings (tags, colour and so on) of the connections in the file. A backup is kept, so the file can be restored from History together with those settings.
+- **Delete file**: also removes the `Include` lines that name this file directly and the sshc settings (tags, colour and so on) of the connections in the file. A backup is kept, so the file can be restored from History together with those settings. Right after the deletion, **Undo** in the notice also brings it back ([Undo a deletion](/en/connections/manage#undo-a-deletion)).
 - **Delete directory**: only an empty directory can be deleted.
 
 Renaming and deleting wait until unsaved edits are saved. Paths outside `~/.ssh` are refused.

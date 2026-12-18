@@ -2690,6 +2690,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/history/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoHistoryChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/history/recover": {
         parameters: {
             query?: never;
@@ -4892,6 +4908,7 @@ export interface components {
             files: components["schemas"]["TrashFileSummary"][];
             skipped: string[];
             transactionId: string;
+            undoSeconds?: number;
         };
         RestoreTrashResponse: {
             entryId: string;
@@ -5606,6 +5623,7 @@ export interface components {
             transactionId: string;
             written: string[];
             preview: components["schemas"]["SavePreview"];
+            undoSeconds?: number;
         };
         SettingsSaveResult: {
             transactionId: string;
@@ -5633,6 +5651,13 @@ export interface components {
         RestoreRequest: {
             transactionId: string;
             path: string;
+        };
+        UndoChangeRequest: {
+            transactionId: string;
+        };
+        UndoChangeResult: {
+            transactionId: string;
+            written: string[];
         };
         RecoverRequest: {
             transactionId: string;
@@ -11604,6 +11629,35 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    undoHistoryChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The deletion undone as a new transaction */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoChangeResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     recoverTransaction: {

@@ -70,6 +70,16 @@ On narrow screens, press Select above the list or long-press a connection, then 
 
 A move or delete of several connections is saved as one change. If any of the affected files changed elsewhere, nothing is written.
 
+## Undo a deletion
+
+After you delete a connection, a group or an SSH Config file, a notice with **Undo** appears, whether or not you confirmed the deletion (at the bottom of the screen on a computer, at the top on a phone). **Move to trash** in SSH Keys does the same.
+
+- **Undo** puts back every file the deletion changed, as it was before. The sshc settings of the connections (tags, colour and so on), a group's folder and `Include` line, and key passphrases come back too.
+- The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for closed sessions. When it is off, no notice appears.
+- Only the latest deletion has a notice. Deleting again replaces the earlier notice.
+- If a file the deletion changed has changed since, nothing is written and the notice says it cannot be undone. You can still restore files one by one from **History**.
+- Switching to another remote session removes the notice.
+
 ## Create, duplicate, and rename
 
 Leave **Connection name** empty on a new connection to take it from the host name (`10.0.0.5` becomes `10-0-0-5`, `web.example.com` becomes `web`), with a number added if that name is taken. **Connect through** chooses the jump host and **VPN** the VPN profile. A group whose defaults name one passes it on by default; **None (connect directly)** opts out.

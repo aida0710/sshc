@@ -45,6 +45,7 @@ func registerConfigRoutes(engine *echo.Echo, handlers ConfigHandlers) {
 	registerBackgroundRoutes(engine, handlers)
 	engine.GET("/api/v1/history", handlers.History)
 	engine.POST("/api/v1/history/restore", handlers.Restore)
+	engine.POST("/api/v1/history/undo", handlers.Undo)
 	engine.POST("/api/v1/history/recover", handlers.Recover)
 	engine.GET("/api/v1/history/pending/:id", handlers.PendingChanges)
 }
@@ -209,6 +210,21 @@ func (h ConfigHandlers) Restore(c *echo.Context) error {
 		return serviceProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, result)
+}
+
+func (h ConfigHandlers) Undo(c *echo.Context) error {
+	var request api.UndoChangeRequest
+	if err := decodeJSON(c, &request); err != nil {
+		return serviceProblem(c, err)
+	}
+	if err := validateIdentifier(request.TransactionId); err != nil {
+		return serviceProblem(c, err)
+	}
+	result, err := h.Service.UndoChange(request.TransactionId)
+	if err != nil {
+		return serviceProblem(c, err)
+	}
+	return c.JSON(http.StatusOK, api.UndoChangeResult{TransactionId: result.TransactionID, Written: nonNilStrings(result.Written)})
 }
 
 func (h ConfigHandlers) Recover(c *echo.Context) error {

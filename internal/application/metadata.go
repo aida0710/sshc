@@ -381,8 +381,9 @@ type EmbeddedTerminal struct {
 	RunningCommandTitle *bool `json:"runningCommandTitle,omitempty"`
 	// PreferGeneratedTitleは、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。nilなら先に出す。
 	PreferGeneratedTitle *bool `json:"preferGeneratedTitle,omitempty"`
-	// UndoCloseSecondsは、閉じたセッションを取り消せる秒数。0なら取り消せず、閉じるとすぐ止める。nilなら既定
-	// （terminal.DefaultUndoCloseTime）。
+	// UndoCloseSecondsは、閉じたセッションと削除を取り消せる秒数。0なら取り消せず、閉じるとすぐ止め、削除の
+	// あとに取り消しを出さない。nilなら既定（terminal.DefaultUndoCloseTime）。削除にも使うようになったが、
+	// キーの名前は変えない。設定の文書は知らない項目を断るので、変えると同期先の古いsshcが読めなくなる。
 	UndoCloseSeconds *int `json:"undoCloseSeconds,omitempty"`
 	// RestartProgramsは、セッションを開き直すときに、前のシェルで走っていたClaude Codeを同じ会話で起動し直すかを
 	// 選ばせるか。nilなら選ばせる。
@@ -684,7 +685,7 @@ func validateConversationSettings(settings *EmbeddedTerminal) error {
 	return nil
 }
 
-// validUndoCloseSeconds は、閉じたセッションを取り消せる秒数が、オフか選べる範囲の中かを返す。
+// validUndoCloseSeconds は、閉じたセッションと削除を取り消せる秒数が、オフか選べる範囲の中かを返す。
 func validUndoCloseSeconds(seconds int) bool {
 	length := time.Duration(seconds) * time.Second
 	return seconds == 0 || length >= terminal.MinUndoCloseTime && length <= terminal.MaxUndoCloseTime

@@ -135,11 +135,16 @@ func (s *Service) Save(request EditRequest) (SaveResult, error) {
 	if err != nil {
 		return SaveResult{}, err
 	}
+	return s.savedResult(result, prepared), nil
+}
+
+// savedResult は、計画した保存の結果を、画面へ返す形にする。
+func (s *Service) savedResult(result storage.Result, prepared planned) SaveResult {
 	written := make([]string, 0, len(result.Written))
 	for _, path := range result.Written {
 		written = append(written, s.displayPath(path))
 	}
-	return SaveResult{TransactionID: result.ID, Written: written, Preview: prepared.preview}, nil
+	return SaveResult{TransactionID: result.ID, Written: written, Preview: prepared.preview, UndoSeconds: s.undoSecondsFor(prepared.operation)}
 }
 
 // hostBlockMutations は、Host ブロックひとつを書き換える種別である。

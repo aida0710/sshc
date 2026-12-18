@@ -297,11 +297,11 @@ When an image is renamed, its extension follows the detected format and preset a
 | Section | Contents |
 |---|---|
 | **Startup** | **Starting directory** and **Default local shell** |
-| **Connection** | **Limits**, **Time to undo closing a session**, **Session name** and **Resume Claude Code in its conversation when reopening sessions** |
+| **Connection** | **Limits**, **Time to undo**, **Session name** and **Resume Claude Code in its conversation when reopening sessions** |
 
 - Maximum concurrent sessions from 1 to 200, with a default of 50
 - Engine replay buffer from 16 KiB to 4 MiB, with a default of 256 KiB
-- Time to undo closing a session: off, 10 seconds, 1, 2 or 5 minutes, with a default of 30 seconds ([Closing a session](/en/features/terminal#closing-a-session))
+- Time to undo closing a session or a deletion: off, 10 seconds, 1, 2 or 5 minutes, with a default of 30 seconds ([Closing a session](/en/features/terminal#closing-a-session), [Undo a deletion](/en/connections/manage#undo-a-deletion))
 - How sessions are named, with **Program and folder (vim ~/src)** by default (see [Titles and notifications](/en/terminal/notifications#program-and-folder))
 - Whether the question to reopen sessions after the sshc engine restarts lets you resume Claude Code in its conversation (on by default; see [Resume Claude Code in its conversation](/en/features/terminal#resume-claude-code-in-its-conversation))
 

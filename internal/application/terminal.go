@@ -47,8 +47,8 @@ func (s *Service) TerminalReconnects() int {
 	return terminal.NormaliseReconnects(*reconnect)
 }
 
-// TerminalUndoCloseTime は、閉じたセッションを取り消せる長さを返す。0 なら取り消せない。
-func (s *Service) TerminalUndoCloseTime() time.Duration {
+// UndoTime は、閉じたセッションと削除を取り消せる長さを返す。0 なら取り消せない。
+func (s *Service) UndoTime() time.Duration {
 	seconds := s.terminalPresetSettings().UndoCloseSeconds
 	if seconds == nil {
 		return terminal.DefaultUndoCloseTime

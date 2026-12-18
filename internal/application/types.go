@@ -75,6 +75,9 @@ type SaveResult struct {
 	TransactionID string      `json:"transactionId"`
 	Written       []string    `json:"written"`
 	Preview       SavePreview `json:"preview"`
+	// UndoSeconds は、この変更を取り消せる秒数である。取り消せる削除で、取り消せる時間がオフでないときだけ
+	// 0 より大きい。画面はこのあいだ、知らせに［取り消す］を出す。
+	UndoSeconds int `json:"undoSeconds,omitempty"`
 }
 
 // SettingsSaveResult は、設定（全体の設定・プリセット・マシン・ショートカット）を書いた結果である。

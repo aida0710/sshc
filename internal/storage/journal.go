@@ -213,16 +213,10 @@ func (m *Manager) readRecords(directory string, otherVersions otherJournalVersio
 
 	records := make([]journalRecord, 0, len(names))
 	for _, name := range names {
-		contents, readErr := ReadFileLimited(m.workspace.FileSystem(), filepath.Join(directory, name), maxRecordBytes)
+		record, readErr := m.readRecordFile(filepath.Join(directory, name))
 		if readErr != nil {
 			return nil, readErr
 		}
-		var record journalRecord
-		if unmarshalErr := json.Unmarshal(contents, &record); unmarshalErr != nil {
-			clear(contents)
-			return nil, unmarshalErr
-		}
-		clear(contents)
 		if record.Version != journalVersion && otherVersions == skipOtherJournalVersions {
 			continue
 		}
@@ -238,6 +232,38 @@ func (m *Manager) readRecords(directory string, otherVersions otherJournalVersio
 		return records[i].ID < records[j].ID
 	})
 	return records, nil
+}
+
+// readRecord は、directory にある記録 identifier を読んで確かめる。無い記録と、識別子の形でない名前は
+// ErrUnknownTransaction にする。
+func (m *Manager) readRecord(directory, identifier string) (journalRecord, string, error) {
+	if !validJournalIdentifier(identifier) {
+		return journalRecord{}, "", ErrUnknownTransaction
+	}
+	path := filepath.Join(directory, identifier+".json")
+	record, err := m.readRecordFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return journalRecord{}, "", ErrUnknownTransaction
+	}
+	if err != nil {
+		return journalRecord{}, "", err
+	}
+	if err := m.validateLoadedJournalRecord(record, filepath.Base(path), directory); err != nil {
+		return journalRecord{}, "", err
+	}
+	return record, path, nil
+}
+
+// readRecordFile は、記録の文書を1つ読む。中身の検査は呼び出し側がする。
+func (m *Manager) readRecordFile(path string) (journalRecord, error) {
+	contents, err := ReadFileLimited(m.workspace.FileSystem(), path, maxRecordBytes)
+	if err != nil {
+		return journalRecord{}, err
+	}
+	var record journalRecord
+	unmarshalErr := json.Unmarshal(contents, &record)
+	clear(contents)
+	return record, unmarshalErr
 }
 
 func validJournalIdentifier(identifier string) bool {

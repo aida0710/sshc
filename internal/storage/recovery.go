@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -388,27 +387,7 @@ func (m *Manager) loadPending(identifier string) (*journalRecord, string, error)
 // readPendingRecord は、中断した変更の記録を読んで確かめる。対象の状態からの数え直しは
 // 呼び出し側がする。
 func (m *Manager) readPendingRecord(identifier string) (journalRecord, string, error) {
-	if !validJournalIdentifier(identifier) {
-		return journalRecord{}, "", ErrUnknownTransaction
-	}
-	journalPath := filepath.Join(m.journalDirectory(), identifier+".json")
-	contents, err := ReadFileLimited(m.workspace.FileSystem(), journalPath, maxRecordBytes)
-	if errors.Is(err, fs.ErrNotExist) {
-		return journalRecord{}, "", ErrUnknownTransaction
-	}
-	if err != nil {
-		return journalRecord{}, "", err
-	}
-	var record journalRecord
-	if err := json.Unmarshal(contents, &record); err != nil {
-		clear(contents)
-		return journalRecord{}, "", err
-	}
-	clear(contents)
-	if err := m.validateLoadedJournalRecord(record, filepath.Base(journalPath), m.journalDirectory()); err != nil {
-		return journalRecord{}, "", err
-	}
-	return record, journalPath, nil
+	return m.readRecord(m.journalDirectory(), identifier)
 }
 
 // reconcileRecord は各対象の現在状態から、中断されたトランザクションの適用済み範囲を求める。

@@ -370,7 +370,7 @@ func (s *Service) connectionUpdateResult(result storage.Result, prepared planned
 		}
 		written = append(written, s.displayPath(path))
 	}
-	return SaveResult{TransactionID: result.ID, Written: written, Preview: prepared.preview}
+	return SaveResult{TransactionID: result.ID, Written: written, Preview: prepared.preview, UndoSeconds: s.undoSecondsFor(prepared.operation)}
 }
 
 // setsIneligiblePassword は、パスワードを使えない接続にパスワードを設定しようとして

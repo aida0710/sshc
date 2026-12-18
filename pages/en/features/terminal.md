@@ -146,7 +146,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 - Sessions closed one after another each get their own notice, so an earlier one can still be brought back from its notice.
 - The closed row and terminal disappear at once.
 - **Undo** brings the same session back with the same scrollback. A session that was in a split goes back to its place.
-- The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo closing a session**. Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
+- The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for [undoing a deletion](/en/connections/manage#undo-a-deletion). Until then the sshc engine keeps the processes running, and stops them once the time has passed. When the sshc engine stops, it stops them without waiting.
 - The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
 - With the time to undo off, closed sessions stop at once and no notice is shown.
 - A session cannot come back while the session limit is reached.

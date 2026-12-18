@@ -54,6 +54,7 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodPatch, path: "/connections"},
 	{method: http.MethodGet, path: "/history"},
 	{method: http.MethodPost, path: "/history/restore"},
+	{method: http.MethodPost, path: "/history/undo"},
 	{method: http.MethodPost, path: "/history/recover"},
 	{method: http.MethodGet, path: "/history/pending/:id"},
 	// SSH Keys とごみ箱、Remote Keys。

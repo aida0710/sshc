@@ -6,6 +6,8 @@ import { asciiTextEntry } from "../ui/softKeyboard";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { InputDialog } from "../ui/InputDialog";
 import { useToast } from "../ui/useToast";
+import type { DeletionOutcome } from "../undo/undoableDeletion";
+import { useTellDeleted } from "../undo/useTellDeleted";
 import { DeleteConnectionsBody } from "./DeleteConnectionsBody";
 import { GroupDialogs } from "./GroupDialogs";
 import { movedConnectionsMessage } from "./movedMessage";
@@ -16,10 +18,10 @@ type ConnectionListDialogsProps = {
   actions: ConnectionListActions;
   // hosts are every saved connection, for the ones that go through a deleted connection as a jump host.
   hosts: readonly HostEntry[];
-  // どの操作も、保存できたかを返す。
+  // どの操作も、保存できたか（削除は削除の結果）を返す。
   createGroup: (name: string) => Promise<boolean>;
   renameGroup: (from: string, to: string) => Promise<boolean>;
-  deleteGroup: (name: string, destination: string) => Promise<boolean>;
+  deleteGroup: (name: string, destination: string) => Promise<DeletionOutcome>;
   renameConnection: (host: HostIdentity, newAlias: string) => Promise<boolean>;
   // 保存を断られた理由。背面の画面に出すとダイアログに隠れるので、開いているダイアログの中にも出す。
   failure: string;
@@ -31,6 +33,7 @@ type ConnectionListDialogsProps = {
 export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup, deleteGroup, renameConnection, failure }: ConnectionListDialogsProps) {
   const t = useTranslate();
   const showToast = useToast();
+  const tellDeleted = useTellDeleted();
   const { groupDialog, moving, deleting, renamingConnection } = actions;
   // 開く前からあった失敗は出さず、このダイアログで試して断られたときだけ出す。
   const [attemptFailed, setAttemptFailed] = useState(false);
@@ -44,6 +47,18 @@ export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup
     }
     close();
     showToast(done, { tone: "success" });
+  }
+
+  // attemptDeletion は attempt と同じく保存を待ち、消せたら閉じて、取り消せれば［取り消す］の付いた知らせで伝える。
+  async function attemptDeletion(remove: () => Promise<DeletionOutcome>, { close, done }: { close: () => void; done: string }) {
+    setAttemptFailed(false);
+    const outcome = await remove();
+    if (!outcome.deleted) {
+      setAttemptFailed(true);
+      return;
+    }
+    close();
+    tellDeleted(done, outcome.undoable);
   }
 
   function closeWith(close: () => void) {
@@ -68,10 +83,10 @@ export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup
             if (saved) actions.followGroupRename(from, to);
             return saved;
           }, { close: actions.closeGroupDialog, done: t("groupDialog.renamed", { name: to }) })}
-          onDelete={(name, destination) => attempt(async () => {
-            const saved = await deleteGroup(name, destination);
-            if (saved) actions.forgetDeletedGroup(name);
-            return saved;
+          onDelete={(name, destination) => attemptDeletion(async () => {
+            const outcome = await deleteGroup(name, destination);
+            if (outcome.deleted) actions.forgetDeletedGroup(name);
+            return outcome;
           }, { close: actions.closeGroupDialog, done: t("groupDialog.deleted", { name }) })}
           onClose={closeWith(actions.closeGroupDialog)}
           error={dialogError}
@@ -107,7 +122,7 @@ export function ConnectionListDialogs({ actions, hosts, createGroup, renameGroup
           confirmLabel={deleting.length === 1 ? t("conn.confirmDelete") : t("bulkDelete.confirm", { count: deleting.length })}
           busyLabel={t("busy.deleting")}
           cancelLabel={t("conn.deleteCancel")}
-          onConfirm={() => attempt(actions.deleteChosen, {
+          onConfirm={() => attemptDeletion(actions.deleteChosen, {
             close: actions.closeDelete,
             done: deleting.length === 1
               ? t("bulkDelete.deletedOne", { alias: deleting[0]?.identity.alias ?? "" })

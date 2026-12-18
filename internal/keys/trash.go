@@ -90,6 +90,8 @@ type TrashResult struct {
 	Files         []TrashFile
 	Skipped       []string
 	TransactionID string
+	// UndoSeconds は、画面の知らせから戻せる秒数である。0 なら知らせに戻す操作を出さない。
+	UndoSeconds int
 }
 
 type RestoreResult struct {
@@ -209,7 +211,16 @@ func (service *Service) Trash(keyID string) (TrashResult, error) {
 		Files:         files,
 		Skipped:       skippedSiblings(inventory, item, group),
 		TransactionID: result.ID,
+		UndoSeconds:   service.undoSeconds(),
 	}, nil
+}
+
+// undoSeconds は、ごみ箱へ移した鍵を、画面の知らせから戻せる秒数を返す。
+func (service *Service) undoSeconds() int {
+	if service.undoTime == nil {
+		return 0
+	}
+	return int(service.undoTime() / time.Second)
 }
 
 // skippedSiblings は、名前の上では関連して見えるが、フィンガープリントを比較できな

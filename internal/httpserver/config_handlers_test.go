@@ -169,6 +169,7 @@ func TestEveryConfigMutationRequiresCSRFAndEveryResponseIsUncacheable(t *testing
 		{"/api/v1/config/preview", application.EditRequest{Kind: application.EditFileRaw, Path: "config", Base: handlerConfig, Raw: handlerConfig}},
 		{"/api/v1/config/save", application.EditRequest{Kind: application.EditFileRaw, Path: "config", Base: handlerConfig, Raw: handlerConfig}},
 		{"/api/v1/history/restore", api.RestoreRequest{TransactionId: "x", Path: "config"}},
+		{"/api/v1/history/undo", api.UndoChangeRequest{TransactionId: "x"}},
 		{"/api/v1/history/recover", api.RecoverRequest{TransactionId: "x", Action: "rollback"}},
 	}
 	for _, mutation := range mutations {

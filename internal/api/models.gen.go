@@ -2823,12 +2823,24 @@ type TrashKeyResponse struct {
 	Files         []TrashFileSummary `json:"files"`
 	Skipped       []string           `json:"skipped"`
 	TransactionId string             `json:"transactionId"`
+	UndoSeconds   *int               `json:"undoSeconds,omitempty"`
 }
 
 // TrashListResponse defines model for TrashListResponse.
 type TrashListResponse struct {
 	Entries       []TrashEntrySummary `json:"entries"`
 	RetentionDays int                 `json:"retentionDays"`
+}
+
+// UndoChangeRequest defines model for UndoChangeRequest.
+type UndoChangeRequest struct {
+	TransactionId string `json:"transactionId"`
+}
+
+// UndoChangeResult defines model for UndoChangeResult.
+type UndoChangeResult struct {
+	TransactionId string   `json:"transactionId"`
+	Written       []string `json:"written"`
 }
 
 // UnreadableFile defines model for UnreadableFile.

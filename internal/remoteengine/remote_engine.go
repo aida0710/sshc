@@ -78,12 +78,17 @@ var (
 //     答えが無ければ、authentication_routes_changed と行き先の一覧で断る
 //   - 設定のプリセットの見た目（appearance）: 画面のフォント（font）
 //
+// 15 は、削除の取り消しを足した番号である。14 までの相手は、取り消しの操作を持たず、14 までの画面は、
+// 次の項目のある答えを断る。
+//   - 削除を取り消す操作（/history/undo の POST）
+//   - 保存の答え（SaveResult）と、鍵をごみ箱へ移した答え: 取り消せる秒数（undoSeconds）
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 14
+const Compatibility = 15
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。
