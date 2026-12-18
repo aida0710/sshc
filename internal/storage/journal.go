@@ -419,9 +419,6 @@ func (m *Manager) validateLoadedJournalEntry(record journalRecord, entry journal
 			entry.Digest != "" || entry.PreviousDigest != "" || entry.PreviousMode != 0 || entry.Mode&^uint32(0o777) != 0 {
 			return invalidJournal("invalid rmdir entry")
 		}
-		if record.Atomic {
-			return invalidJournal("atomic record contains rmdir")
-		}
 	case actionNote:
 		if entry.Target != "" || entry.Temp != "" || entry.Backup != "" || entry.NoBackup || entry.HadPrevious ||
 			entry.Digest != "" || entry.PreviousDigest != "" || entry.PreviousMode != 0 || entry.Mode != 0 {
