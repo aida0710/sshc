@@ -150,7 +150,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 - The notice stays for the time to undo. After it is dismissed with ×, within the time to undo, **Reopen closed session** in command search and its shortcut bring the session back.
 - With the time to undo off, closed sessions stop at once and no notice is shown.
 - A session cannot come back while the session limit is reached.
-- **Close all** under **Open connections** shows the sessions it closed in one notice, whose **Undo** brings them all back.
+- **Close all** under **Open connections** shows the sessions it closed in one notice, whose **Undo** brings them all back. Port forwards and SSH agent forwarding keep running until the time to undo has passed. To stop them at once, turn the time to undo off.
 - `sshc terminal close` stops a session at once, without an undo.
 
 ## Reopen sessions after a stop

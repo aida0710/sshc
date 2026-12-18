@@ -2118,7 +2118,7 @@ export const en = {
   "update.openReleasePage": "Open the release page",
   "desktop.closeAllHeading": "Open connections",
   "desktop.closeAllNote":
-    "This closes every session, port forward, and SSH agent forwarding. The engine keeps running.",
+    "This closes every session, port forward, and SSH agent forwarding. They are kept running until the time to undo has passed, forwards included. The engine keeps running.",
   "desktop.openCount": "{count} open",
   "desktop.openSessions": "Open sessions",
   "desktop.closeAll": "Close every connection",

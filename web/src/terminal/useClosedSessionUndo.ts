@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SplitPlacement } from "../splitView/splitPlacement";
 import { splitPlacementOf } from "../splitView/splitGroups";
+import { restoresBySplit } from "../splitView/splitPlacement";
 import type { SplitViewController } from "../splitView/useSplitView";
 import { keepStillClosed, latestUndoable, type ClosedSessionsNotice } from "./closedSessions";
 import type { SessionClosing } from "./sessionClosingContext";
@@ -106,11 +107,12 @@ export function useClosedSessionUndo({ terminalSessions, splitView, runTarget, r
   // bringBack は、エンジンが戻したセッションを分割表示の元の位置に置き、ターミナルの画面を出して、戻った動きを見せる。
   const bringBack = useCallback(async (ids: readonly string[]) => {
     const drawn = markCommitted();
+    for (const restore of restoresBySplit(ids, (id) => placements.current.get(id) ?? null)) {
+      splitView.dispatch({ type: "restore", ...restore });
+    }
     for (const id of ids) {
-      const placement = placements.current.get(id) ?? null;
       placements.current.delete(id);
       setMotion(id, "restored");
-      splitView.dispatch({ type: "restore", sessionId: id, placement });
     }
     revealTerminal();
     await drawn;

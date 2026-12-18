@@ -2117,7 +2117,7 @@ export const ja = {
   "update.openReleasePage": "リリースページを開く",
   "desktop.closeAllHeading": "Open connections",
   "desktop.closeAllNote":
-    "すべてのセッション、ポート転送、ssh-agent転送を終了します。sshcエンジンは動作を続けます。",
+    "すべてのセッション、ポート転送、ssh-agent転送を閉じます。取り消せる時間が過ぎるまでは停止せずに保持し、転送もその間は使えます。sshcエンジンは動作を続けます。",
   "desktop.openCount": "{count}件",
   "desktop.openSessions": "開いているセッション",
   "desktop.closeAll": "接続をすべて閉じる",

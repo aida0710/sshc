@@ -31,6 +31,30 @@ async function openShellShowing(page: Page, text: string) {
   await expect(drawnRows(page)).toContainText(`${text}-output`);
 }
 
+// openShellOnTheRight は、選んでいるペインの右に新しいローカルシェルを開いて、分割にする。もう分割しているときは、
+// 右に置くセッションを選ぶ問いが先に出るので、そこで新しいセッションを選ぶ。
+async function openShellOnTheRight(page: Page, { inSplit }: { inSplit: boolean }) {
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" }).getByRole("searchbox").fill("split right");
+  await page.keyboard.press("Enter");
+  if (inSplit) await page.getByRole("dialog", { name: "Choose a session to split" }).getByRole("button", { name: "New session" }).click();
+  await page.getByRole("dialog", { name: "New session on the right" }).getByRole("button", { name: /^Local shell, localhost/ }).click();
+}
+
+function splitPanes(page: Page) {
+  return page.locator("[data-split-view-pane]");
+}
+
+// splitPaneOrder は、分割のペインのセッションを、画面に並んだ順に返す。
+async function splitPaneOrder(page: Page) {
+  return splitPanes(page).evaluateAll((elements) => elements.map((element) => element.getAttribute("data-split-view-pane")));
+}
+
+// splitPaneWidths は、分割のペインの幅を、画面に並んだ順に返す。並びが同じでも、組み方が変わると幅が変わる。
+async function splitPaneWidths(page: Page) {
+  return splitPanes(page).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().width)));
+}
+
 test("asks before closing an idle shell, offers the undo once confirmed, and still brings it back from the command search", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
@@ -119,21 +143,17 @@ test("brings a closed pane back into its split", async ({ page, installation }) 
   test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
   await openApplication(page, installation);
   await openShellShowing(page, "mirage");
-  await page.keyboard.press("Control+k");
-  await page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" }).getByRole("searchbox").fill("split right");
-  await page.keyboard.press("Enter");
-  await page.getByRole("dialog", { name: "New session on the right" }).getByRole("button", { name: /^Local shell, localhost/ }).click();
-  const panes = page.locator("[data-split-view-pane]");
+  await openShellOnTheRight(page, { inSplit: false });
+  const panes = splitPanes(page);
   await expect(panes).toHaveCount(2);
-  const paneOrder = async () => panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-split-view-pane")));
-  const before = await paneOrder();
+  const before = await splitPaneOrder(page);
 
   await page.getByRole("button", { name: "Close mirage" }).click({ modifiers: ["Shift"] });
   await expect(panes).toHaveCount(1);
   await page.locator("[data-closed-session-toast]").getByRole("button", { name: "Undo" }).click();
 
   await expect(panes).toHaveCount(2);
-  expect(await paneOrder()).toEqual(before);
+  expect(await splitPaneOrder(page)).toEqual(before);
   await shot(page, "split-restored");
 });
 
@@ -173,4 +193,30 @@ test("closes every session from the settings with one notice that brings them al
   await expect(sessionRows(page)).toHaveCount(2);
   await expect(notices).toHaveCount(0);
   await expect(drawnRows(page)).toContainText(/(mirage|dunlin)-output/);
+});
+
+test("puts a split of three panes back as it was when every session is closed and brought back together", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openShellShowing(page, "mirage");
+  await openShellOnTheRight(page, { inSplit: false });
+  await expect(splitPanes(page)).toHaveCount(2);
+  await openShellOnTheRight(page, { inSplit: true });
+  await expect(splitPanes(page)).toHaveCount(3);
+  const before = await splitPaneOrder(page);
+  const widthsBefore = await splitPaneWidths(page);
+
+  await openSettingsPage(page, "Open connections");
+  await page.getByRole("region", { name: "Open connections" }).getByRole("button", { name: "Close every connection" }).click();
+  await page.getByRole("button", { name: "Close them all" }).click();
+  const notices = page.locator("[data-closed-session-toast]");
+  await expect(notices).toContainText("Closed 3 sessions");
+  await notices.getByRole("button", { name: "Undo" }).click();
+
+  await expect(sessionRows(page)).toHaveCount(3);
+  await expect(splitPanes(page)).toHaveCount(3);
+  expect(await splitPaneOrder(page)).toEqual(before);
+  expect(await splitPaneWidths(page)).toEqual(widthsBefore);
+  // 同じ番号の分割として戻り、新しい分割を作らない。
+  await expect(page.getByRole("list", { name: "Split views" }).getByRole("button", { name: "Split 1", exact: true })).toBeVisible();
 });

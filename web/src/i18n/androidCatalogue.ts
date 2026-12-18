@@ -41,7 +41,7 @@ const replacements: Record<Locale, Partial<Catalogue>> = {
     "copy.refused": "クリップボードへの書き込みを拒否されました。",
     "reveal.warning": "秘密鍵をこのページに表示します。画面を閲覧できる人や、クリップボードの履歴を読み取るアプリによって、鍵をコピーされるおそれがあります。",
     "conn.basicAgentOrInherited": "継承した鍵",
-    "desktop.closeAllNote": "すべてのセッションとポート転送を終了します。",
+    "desktop.closeAllNote": "すべてのセッションとポート転送を閉じます。取り消せる時間が過ぎるまでは停止せずに保持し、転送もその間は使えます。",
   },
   en: {
     "shell.bootstrapFailed": "Secure local session could not be started. Reopen the app.",
@@ -62,7 +62,7 @@ const replacements: Record<Locale, Partial<Catalogue>> = {
     "copy.refused": "Writing to the clipboard was refused.",
     "reveal.warning": "The private key is shown on this page. Anyone who can see the screen, and apps that read the clipboard history, can copy it.",
     "conn.basicAgentOrInherited": "Inherited keys",
-    "desktop.closeAllNote": "This closes every session and port forward.",
+    "desktop.closeAllNote": "This closes every session and port forward. They are kept running until the time to undo has passed, forwards included.",
   },
 };
 

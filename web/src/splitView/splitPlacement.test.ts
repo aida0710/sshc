@@ -13,7 +13,7 @@ function threePanes(): SplitGroupsState {
 function closeAndRestore(state: SplitGroupsState, sessionId: string, between = (closed: SplitGroupsState) => closed) {
   const placement = splitPlacementOf(state.groups, sessionId);
   const closed = between(reduceSplitGroups(state, { type: "prune", sessionIds: new Set([sessionId]) }));
-  return reduceSplitGroups(closed, { type: "restore", sessionId, placement });
+  return reduceSplitGroups(closed, { type: "restore", sessionIds: [sessionId], placement });
 }
 
 describe("bringing a closed session back into its split", () => {
@@ -55,8 +55,19 @@ describe("bringing a closed session back into its split", () => {
     expect(activeSplitView(restored).activeSessionId).toBe("pelican");
   });
 
+  it("puts the whole split back as it was when every pane in it was closed and comes back together", () => {
+    const state = reduceSplitGroups(threePanes(), { type: "resize", path: [], ratio: 30 });
+    const ids = ["r100", "mirage", "pelican"];
+    const placement = splitPlacementOf(state.groups, "r100");
+    const closed = reduceSplitGroups(state, { type: "prune", sessionIds: new Set(ids) });
+    const restored = reduceSplitGroups(closed, { type: "restore", sessionIds: ids, placement });
+    expect(restored.groups.map((group) => group.number)).toEqual(state.groups.map((group) => group.number));
+    expect(activeSplitView(restored).root).toEqual(activeSplitView(state).root);
+    expect(activeSplitView(restored).activeSessionId).toBe(activeSplitView(state).activeSessionId);
+  });
+
   it("is shown on its own when it was not in a split", () => {
-    const restored = reduceSplitGroups(threePanes(), { type: "restore", sessionId: "dunlin", placement: null });
+    const restored = reduceSplitGroups(threePanes(), { type: "restore", sessionIds: ["dunlin"], placement: null });
     expect(restored.activeGroupNumber).toBeNull();
     expect(activeSplitView(restored).root).toEqual({ sessionId: "dunlin" });
   });

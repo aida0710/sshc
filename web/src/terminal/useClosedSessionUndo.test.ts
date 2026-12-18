@@ -76,7 +76,7 @@ describe("closing a session from the screen and undoing it", () => {
 
     await waitFor(() => expect(revealTerminal).toHaveBeenCalled());
     expect(terminalSessions.undoClose).toHaveBeenCalledWith("pelican");
-    expect(splitView.dispatch).toHaveBeenCalledWith({ type: "restore", sessionId: "pelican", placement: { groupNumber: 3, view: split.view } });
+    expect(splitView.dispatch).toHaveBeenCalledWith({ type: "restore", sessionIds: ["pelican"], placement: { groupNumber: 3, view: split.view } });
     expect(result.current.notices).toEqual([]);
   });
 
@@ -105,9 +105,10 @@ describe("closing a session from the screen and undoing it", () => {
 
     act(() => { void result.current.undoNotice("all-1"); });
 
-    await waitFor(() => expect(splitView.dispatch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(splitView.dispatch).toHaveBeenCalled());
     expect(terminalSessions.undoClose.mock.calls).toEqual([["r100"], ["pelican"]]);
-    expect(splitView.dispatch).toHaveBeenCalledWith({ type: "restore", sessionId: "pelican", placement: { groupNumber: 3, view: split.view } });
+    // 同じ分割から閉じたものは、1回でまとめて戻す。1つずつ戻すと、先に戻すほうが、まだ戻っていないペインごと分割を作り直す。
+    expect(splitView.dispatch.mock.calls).toEqual([[{ type: "restore", sessionIds: ["r100", "pelican"], placement: { groupNumber: 3, view: split.view } }]]);
     expect(result.current.notices).toEqual([]);
   });
 

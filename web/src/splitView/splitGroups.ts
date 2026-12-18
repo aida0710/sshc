@@ -1,5 +1,5 @@
 import { emptySplitView, paneSessionIds, reduceSplitView, type SplitViewAction, type SplitViewState } from "./layout";
-import { arrangementWithout, paneNeighbour, sameArrangement, type SplitPlacement } from "./splitPlacement";
+import { arrangementWithout, paneNeighbour, placementWithout, sameArrangement, type SplitPlacement } from "./splitPlacement";
 
 // Eight arrangements keep the sidebar manageable without limiting live sessions.
 export const maximumSplitGroups = 8;
@@ -15,7 +15,8 @@ export type SplitGroupsAction = SplitViewAction
   | { type: "select-group"; number: number }
   | { type: "dissolve-group"; number: number }
   // restore は、閉じたセッションを戻したときに、閉じる前にいた分割（placement。分割にいなければ null）へ戻して選ぶ。
-  | { type: "restore"; sessionId: string; placement: SplitPlacement | null };
+  // 同じ分割から一緒に閉じたもの（「すべて閉じる」）は、sessionIds にまとめて渡す。
+  | { type: "restore"; sessionIds: readonly string[]; placement: SplitPlacement | null };
 
 export const emptySplitGroups: SplitGroupsState = {
   groups: [], activeGroupNumber: null, nextGroupNumber: 1, single: emptySplitView,
@@ -117,6 +118,20 @@ function restoreSession(state: SplitGroupsState, sessionId: string, placement: S
   return paneSessionIds(activeSplitView(besideNeighbour).root).includes(sessionId) ? besideNeighbour : selectAlone();
 }
 
+// restoreTogether は、同じ分割から一緒に閉じたセッションを順に戻す。まだ戻していないペインを配置から除いて
+// 1つずつ戻すので、途中で作り直す分割に、まだ戻っていないペインが入らない。最後の1つで閉じる前の配置（ペインの
+// 大きさも）になる。閉じる前に選んでいたペインも戻したなら、それを選ぶ。
+function restoreTogether(state: SplitGroupsState, sessionIds: readonly string[], placement: SplitPlacement | null): SplitGroupsState {
+  let next = state;
+  sessionIds.forEach((sessionId, index) => {
+    const notYetRestored = new Set(sessionIds.slice(index + 1));
+    next = restoreSession(next, sessionId, placement === null ? null : placementWithout(placement, notYetRestored));
+  });
+  const chosen = placement?.view.activeSessionId;
+  if (sessionIds.length < 2 || chosen === null || chosen === undefined || !sessionIds.includes(chosen)) return next;
+  return reduceSplitGroups(next, { type: "select", sessionId: chosen });
+}
+
 export function reduceSplitGroups(state: SplitGroupsState, action: SplitGroupsAction): SplitGroupsState {
   switch (action.type) {
     case "select": {
@@ -137,7 +152,7 @@ export function reduceSplitGroups(state: SplitGroupsState, action: SplitGroupsAc
     }
     case "split": return splitIntoGroup(state, action);
     case "prune": return pruneGroups(state, action);
-    case "restore": return restoreSession(state, action.sessionId, action.placement);
+    case "restore": return restoreTogether(state, action.sessionIds, action.placement);
     default: return updateActiveView(state, reduceSplitView(activeSplitView(state), action));
   }
 }
