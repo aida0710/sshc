@@ -42,7 +42,7 @@ A session can belong to only one split. Adding it to another split removes it fr
 | Drag out to the sidebar | Drag the pane by the name in its heading, or its session's row under **Split views**, onto the sidebar. Dropped on another workspace, the session also moves to that workspace; dropped on a session of its own workspace, it also goes just before that session. Dropped back on the **Split views** list, nothing changes |
 | Select another pane | Click the pane or select its session in the sidebar. Within the terminal, Ctrl+Alt+Left/Right also moves between panes |
 
-The selected pane has a colored border. Choose **…** → **Dissolve** on a split's row to remove that split, or remove sessions from it until only one remains. Neither action closes the sessions themselves. When a session exits or is deleted, its pane is removed, even from a split that is not displayed. Splits with fewer than two remaining panes dissolve.
+The selected pane has a colored border. Choose **…** → **Dissolve** on a split's row to remove that split (on a computer, the **×** that appears on the row under the pointer, or right-click the row → **Dissolve**), or remove sessions from it until only one remains. Neither action closes the sessions themselves. When a session exits or is deleted, its pane is removed, even from a split that is not displayed. Splits with fewer than two remaining panes dissolve.
 
 ## Mobile and persistence
 

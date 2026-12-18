@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import { sessionDragMimeType } from "../terminal/sessionDrag";
 import { holdSession, useHeldSession } from "../terminal/useHeldSession";
+import { resetDesktopOptimizationForTests, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
 import type { SplitGroup } from "./splitGroups";
 import { SplitGroupList } from "./SplitGroupList";
 
@@ -40,6 +41,7 @@ function renderList({ selected = 1 }: { selected?: number | null } = {}) {
 
 describe("SplitGroupList", () => {
   afterEach(() => act(() => holdSession(null)));
+  afterEach(resetDesktopOptimizationForTests);
 
   it("holds a member's session as taken from the split while its row is dragged, and lets go when the drag ends", () => {
     renderList();
@@ -114,9 +116,33 @@ describe("SplitGroupList", () => {
     expect(props.onSelect).toHaveBeenCalledWith(1);
   });
 
-  it("dissolves the split from its menu", async () => {
+  it("PCでは行の［…］の代わりに［解除］のボタンを出し、押すと分割を解除する", async () => {
     const props = renderList();
 
+    expect(screen.queryByRole("button", { name: "Actions for Split 1" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dissolve Split 1" }));
+
+    expect(props.onDissolve).toHaveBeenCalledWith(1);
+  });
+
+  it("PCでは、行を右クリックした点にメニューを開き、そこからも解除できる", async () => {
+    const props = renderList();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Split 1" }), { clientX: 90, clientY: 40 });
+    const menu = screen.getByRole("menu", { name: "Actions for Split 1" });
+    expect(menu.style.left).toBe("90px");
+    expect(menu.style.top).toBe("40px");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Dissolve" }));
+
+    expect(props.onDissolve).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("PC向けの表示を切ると、行の［…］から分割を解除する", async () => {
+    turnDesktopOptimizationOff();
+    const props = renderList();
+
+    expect(screen.queryByRole("button", { name: "Dissolve Split 1" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Actions for Split 1" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Dissolve" }));
 

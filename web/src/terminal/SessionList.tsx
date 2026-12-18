@@ -19,6 +19,7 @@ import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
 import { useShiftKeyHeld } from "../ui/useShiftKeyHeld";
+import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
 import { useSessionClosing } from "./sessionClosingContext";
 import { sessionMotionAttributes } from "./sessionMotion";
 import { isImeComposing } from "../ui/imeComposition";
@@ -58,10 +59,6 @@ type SessionListProps = {
   // 別のワークスペースからドラッグしてきたセッションを入れるのも、これで行う。
   onMove: (sessionId: string, beforeId: string | null) => void;
 };
-
-// RowMenu は、開いている行のメニューである。point はメニューの左上を置く点（［…］の無い行を右クリックか長押しした所）で、
-// null は［…］の横に開くこと。
-type RowMenu = { sessionId: string; point: { x: number; y: number } | null };
 
 // rowBodyLayout は、行の中身（印と2行の文）の並べ方である。名前を押すボタンと、名前を変える間の欄の囲みで同じにする。
 const rowBodyLayout = "flex min-w-0 grow items-start gap-2.5 py-0.5 md:py-0";
@@ -125,7 +122,7 @@ export function SessionList({
 
 
   useEffect(() => {
-    if (menu !== null && !sessions.some((session) => session.id === menu.sessionId)) setMenu(null);
+    if (menu !== null && !sessions.some((session) => session.id === menu.id)) setMenu(null);
     if (renaming !== null && !sessions.some((session) => session.id === renaming)) setRenaming(null);
   }, [sessions, menu, renaming]);
 
@@ -292,11 +289,11 @@ export function SessionList({
                   // 右クリックか長押しで行のメニューを開く。［…］のある行は［…］の横に、［…］の代わりに［複製］を置いた行は
                   // 押した点に開く。［…］が載せたときだけ出る PC の大きさの画面をタッチで使うときも、ここが入口になる。
                   onContextMenu={renaming === session.id ? undefined : (event) => {
-                    if (menu?.sessionId === session.id) return;
+                    if (menu?.id === session.id) return;
                     event.preventDefault();
                     const trigger = event.currentTarget.querySelector<HTMLButtonElement>("[data-session-menu-trigger]");
                     if (trigger !== null) menuTriggerRef.current = trigger;
-                    setMenu({ sessionId: session.id, point: trigger === null ? { x: event.clientX, y: event.clientY } : null });
+                    setMenu(rowMenuOpenedAt(event, { id: session.id, besideButton: trigger !== null }));
                   }}
                 >
                   {renaming === session.id ? (
@@ -362,19 +359,19 @@ export function SessionList({
                     <SessionRowActions
                       session={session}
                       selected={isSelected}
-                      menuOpen={menu?.sessionId === session.id}
+                      menuOpen={menu?.id === session.id}
                       duplicateInRow={duplicateInRow}
                       canDuplicate={canDuplicate}
                       onToggleMenu={(trigger) => {
                         menuTriggerRef.current = trigger;
-                        setMenu(menu?.sessionId === session.id ? null : { sessionId: session.id, point: null });
+                        setMenu(menu?.id === session.id ? null : { id: session.id, point: null });
                       }}
                       onDuplicate={() => onDuplicate(session.id)}
                       onClose={(skipConfirmation) => onClose(session, skipConfirmation || shiftPressed)}
                     />
                   )}
                 </div>
-                {menu?.sessionId === session.id ? (
+                {menu?.id === session.id ? (
                   <SessionRowMenu
                     session={session}
                     placement={menu.point === null ? { anchorRef: menuTriggerRef } : { point: menu.point }}

@@ -1,6 +1,7 @@
 import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetDesktopOptimizationForTests, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
 import { SFTPTabStrip } from "./SFTPTabStrip";
 import { localHostAlias } from "./localHost";
 import type { SFTPPane } from "./sftpPanes";
@@ -28,6 +29,8 @@ function tabStripProps() {
     onMove: vi.fn(),
   };
 }
+
+afterEach(resetDesktopOptimizationForTests);
 
 describe("SFTPTabStrip", () => {
   it("names each folder and host separately while keeping the full location accessible", () => {
@@ -159,7 +162,26 @@ describe("SFTPTabStrip", () => {
     expect(onDropAt).not.toHaveBeenCalled();
   });
 
-  it("opens the selected tab's actions from its button and any tab's from a right-click", async () => {
+  it("PCでは［…］を出さず、どのタブも右クリックすると選んで、押した点にメニューを開く", async () => {
+    const onSelect = vi.fn();
+    const moveLeft = vi.fn();
+    const props = { ...tabStripProps(), onSelect, tabActions: () => [{ label: "Move left", onSelect: moveLeft }] };
+    render(<SFTPTabStrip {...props} />);
+
+    expect(screen.queryByRole("button", { name: /^Actions for / })).not.toBeInTheDocument();
+    fireEvent.contextMenu(screen.getByRole("tab", { name: "Local:projects" }), { clientX: 140, clientY: 60 });
+
+    expect(onSelect).toHaveBeenCalledWith("local");
+    const menu = screen.getByRole("menu", { name: "Actions for the Local:projects tab" });
+    expect(menu.style.left).toBe("140px");
+    expect(menu.style.top).toBe("60px");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Move left" }));
+    expect(moveLeft).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("PC向けの表示を切ると、選んだタブの［…］と、どのタブの右クリックでもメニューを開く", async () => {
+    turnDesktopOptimizationOff();
     const onSelect = vi.fn();
     const moveLeft = vi.fn();
     const tabActions = vi.fn(() => [{ label: "Move left", onSelect: moveLeft }]);
