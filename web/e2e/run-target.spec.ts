@@ -1321,12 +1321,15 @@ test("asks the chosen engine, not this machine, for the Vault, the SSH keys and 
   const asked: string[] = [];
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
 
-  for (const section of ["Account passwords", "Keys", "VPN"] as const) {
+  // 画面の部品はあとから読み込むので、待たずに次へ行くと、前の画面は bastion へ尋ねないまま閉じることがある。
+  for (const [section, path] of [
+    ["Account passwords", "/api/v1/engines/bastion/credentials"],
+    ["Keys", "/api/v1/engines/bastion/keys"],
+    ["VPN", "/api/v1/engines/bastion/vpn"],
+  ] as const) {
     await openSection(page, section);
+    await expect.poll(() => asked).toContain(path);
   }
-  await expect.poll(() => asked).toEqual(expect.arrayContaining([
-    "/api/v1/engines/bastion/credentials", "/api/v1/engines/bastion/keys", "/api/v1/engines/bastion/vpn",
-  ]));
   expect(asked.filter((path) => ["/api/v1/credentials", "/api/v1/keys", "/api/v1/vpn"].includes(path))).toEqual([]);
 });
 
