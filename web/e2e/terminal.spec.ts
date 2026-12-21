@@ -352,6 +352,62 @@ test("saves the whole scrollback to a text file from the terminal's menu", async
   expect(text).toContain("saved-42\n");
 });
 
+test("［ターミナルを再読み込み］は、シェルを残したままターミナルを作り直す", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "$$ はPOSIXのシェルの変数である");
+  const reconnects: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/reconnect")) reconnects.push(request.url()); });
+  await openApplication(page, installation);
+  await openSessionList(page);
+  await openLocalShell(page);
+  const screen = await typeIntoTerminal(page, "started=$$; echo before-$((40+2))");
+  await expect(screen).toContainText("before-42", { timeout: 20_000 });
+  const old = await markTerminal(page, "before-reload");
+
+  await screen.getByRole("button", { name: "More terminal actions" }).click();
+  await page.getByRole("menuitem", { name: "Reload terminal" }).click();
+
+  await expect(old).toHaveCount(0);
+  await expect(screen).toContainText("before-42", { timeout: 20_000 });
+  // 同じシェルなので、作り直す前に覚えた変数が残っていて、番号も同じである。押したあとは、そのまま打てる。
+  await page.keyboard.type("test \"$started\" = \"$$\" && echo same-shell-$((50+5))");
+  await page.keyboard.press("Enter");
+  await expect(screen).toContainText("same-shell-55", { timeout: 20_000 });
+  expect(reconnects).toEqual([]);
+});
+
+test("出力が届かなくなったターミナルは、［ターミナルを再読み込み］で届かなかった分まで表示する", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "$(( )) はPOSIXのシェルの書き方である");
+  // 最初のストリームだけ、途中から出力を渡さない。画面からは、つながったまま止まったように見える。
+  let streamsOpened = 0;
+  let stalled = false;
+  let withheld = 0;
+  await page.routeWebSocket("**/terminal/stream?**", (socket) => {
+    streamsOpened += 1;
+    const isFirst = streamsOpened === 1;
+    const engine = socket.connectToServer();
+    socket.onMessage((message) => engine.send(message));
+    engine.onMessage((message) => {
+      if (isFirst && stalled) withheld += 1;
+      else socket.send(message);
+    });
+  });
+  await openApplication(page, installation);
+  await openSessionList(page);
+  await openLocalShell(page);
+  const screen = await typeIntoTerminal(page, "echo shown-$((40+2))");
+  await expect(screen).toContainText("shown-42", { timeout: 20_000 });
+  stalled = true;
+  await page.keyboard.type("echo withheld-$((40+3))");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => withheld).toBeGreaterThan(0);
+  await expect(screen).not.toContainText("withheld");
+
+  await screen.getByRole("button", { name: "More terminal actions" }).click();
+  await page.getByRole("menuitem", { name: "Reload terminal" }).click();
+
+  await expect(screen).toContainText("withheld-43", { timeout: 20_000 });
+});
+
 test("tells a program whether the terminal is shown when it asks (mode 2033)", async ({ page, installation }) => {
   test.skip(process.platform === "win32", "printf and read are POSIX shell syntax here");
   await openApplication(page, installation);

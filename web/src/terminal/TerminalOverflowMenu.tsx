@@ -17,6 +17,7 @@ export function TerminalOverflowMenu({
   onCopyContext,
   onCopyWithColors,
   onSaveScrollback,
+  onReload,
   onToggleOsc52,
   onClose,
   onSplit,
@@ -33,6 +34,8 @@ export function TerminalOverflowMenu({
   onCopyContext: () => void;
   onCopyWithColors: () => void;
   onSaveScrollback: () => void;
+  // onReload は、セッションを残したまま、この画面のターミナルだけを作り直す。
+  onReload: () => void;
   onToggleOsc52: () => void | Promise<void>;
   onClose: () => void;
   onSplit?: ((edge: PaneEdge) => void) | undefined;
@@ -106,6 +109,9 @@ export function TerminalOverflowMenu({
       </MenuItem>
       <MenuItem onSelect={action(onSaveScrollback)}>
         {t("terminal.saveScrollback")}
+      </MenuItem>
+      <MenuItem title={t("terminal.reloadHint")} onSelect={action(onReload)}>
+        {t("terminal.reload")}
       </MenuItem>
       {/* These apply to every terminal, not only this one, so they sit apart, each group under how far it
           reaches: OSC 52 is one value for every machine, the rest belong to the preset this machine uses. */}

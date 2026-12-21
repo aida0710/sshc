@@ -909,6 +909,52 @@ describe("TerminalView", () => {
     expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
   });
 
+  describe("［ターミナルを再読み込み］", () => {
+    async function reload() {
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reload terminal" }));
+    }
+
+    it("セッションに何も送らずに、ターミナルを作り直して出力を最初から受け取り直す", async () => {
+      const ticket = renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+      const first = streams[0]!;
+      act(() => {
+        first.handlers.onReplay({ start: 0, next: 0, end: 0, truncated: false });
+        first.handlers.onOutput(new TextEncoder().encode("before"));
+      });
+      const drawn = document.querySelector(".xterm");
+
+      await reload();
+      await waitFor(() => expect(streams).toHaveLength(2));
+
+      expect(first.stream.close).toHaveBeenCalled();
+      expect(first.stream.send).not.toHaveBeenCalled();
+      // 続きの位置を渡さないので、エンジンは画面と残っている出力を送り直す。
+      expect(ticket).toHaveBeenLastCalledWith("a", undefined);
+      expect(document.querySelectorAll(".xterm")).toHaveLength(1);
+      expect(document.querySelector(".xterm")).not.toBe(drawn);
+    });
+
+    it("スマホの入力欄に書きかけた文と、指でのタップを残す", async () => {
+      touchScreen({ phone: true });
+      renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+      const field = screen.getByRole("textbox", { name: "Text to send to the terminal" });
+      await waitFor(() => expect(field).toBeEnabled());
+      await userEvent.type(field, "git status");
+
+      await reload();
+      await waitFor(() => expect(streams).toHaveLength(2));
+
+      expect(field).toHaveValue("git status");
+      expect(document.querySelectorAll(".sshc-select-overlay")).toHaveLength(1);
+      field.blur();
+      tap(document.querySelector(".sshc-select-overlay")!);
+      expect(field).toHaveFocus();
+    });
+  });
+
   it("saves the scrollback under the name the session has when it is saved", async () => {
     const api = { streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) };
     const { rerender } = render(<TerminalView session={session} api={api} />);
