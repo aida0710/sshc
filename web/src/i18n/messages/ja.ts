@@ -1358,7 +1358,7 @@ export const ja = {
   "terminal.saveScrollbackEmpty": "保存する出力がありません。",
   "terminal.saveScrollbackFailed": "スクロールバックを保存できませんでした。",
   "terminal.reload": "ターミナルを再読み込み",
-  "terminal.reloadHint": "表示が乱れたときや更新されないときに、ターミナルの表示を作り直します。接続と実行中のプログラムはそのまま続きます。",
+  "terminal.reloadHint": "表示が乱れたときや更新されないときに、ターミナルの表示だけを再読み込みします。接続と実行中のプログラムには影響しません。",
   "terminal.pasteHeading": "{target}への貼り付けを確認",
   "terminal.pasteDescription":
     "送信前に内容を確認してください。貼り付ける内容は{lines}行です。",
