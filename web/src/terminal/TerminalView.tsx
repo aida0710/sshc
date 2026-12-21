@@ -352,6 +352,8 @@ export function TerminalView({
   // conversationWatch は、会話が変わったことの知らせを、今のストリームで受け取る。組み立て直しても作り直さない。
   const [conversationWatch] = useState(() => createConversationWatch(() => assembled.current?.link.currentStream() ?? null));
   const terminal = useRef<Terminal | null>(null);
+  // reloads は、［ターミナルを再読み込み］を押した回数である。変わると、ターミナルを組み立て直す。
+  const [reloads, setReloads] = useState(0);
   const [problem, setProblem] = useState("");
   const [link, setLink] = useState<StreamLink>({ phase: "connecting", attempt: 1 });
   const recovery = useSessionRecovery({
@@ -583,7 +585,9 @@ export function TerminalView({
   }, [localhostLinkOpening, openLocalhostLink, selectLinkAt]);
 
   // ターミナルはセッションごとに1度だけ組み立てる（terminalAssembly.ts）。設定・関数・翻訳は live を通して
-  // 読まれるか、下の effect が当て直すので、アドオンと WebSocket を作り直さない。
+  // 読まれるか、下の effect が当て直すので、アドオンと WebSocket を作り直さない。［ターミナルを再読み込み］では、
+  // 描画かストリームがおかしくなった組み立てを残さないよう、すべて作り直す。新しいストリームは続きの位置を
+  // 持たないので、エンジンが画面と残っている出力を送り直す。
   useEffect(() => {
     const container = host.current;
     if (container === null) return;
@@ -636,9 +640,9 @@ export function TerminalView({
       assembled.current = null;
       terminal.current = null;
     };
-    // セッション・api・背景の有無・WebGL 以外の値が変わっても、組み立て直さない。
+    // セッション・api・背景の有無・WebGL・再読み込みの回数以外の値が変わっても、組み立て直さない。
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.id, api, backgroundConfigured, webglEnabled]);
+  }, [session.id, api, backgroundConfigured, webglEnabled, reloads]);
 
   // ターミナルを組み立てる effect のあとに宣言し、同じ値をキーにするので、新しいターミナルごとに付け直す。
   // タッチとマウスの切り替えで変わるのはここだけで、接続は変わらない。
@@ -673,7 +677,7 @@ export function TerminalView({
       releaseImeKeys();
       detachOverlay();
     };
-  }, [touchTerminal, keyboardFromButtonOnly, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled]);
+  }, [touchTerminal, keyboardFromButtonOnly, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled, reloads]);
 
   // セッションを出す（開く、選ぶ、ほかを閉じて残った）と、そのセッションにフォーカスする。タッチのターミナルは
   // そのままにする。フォーカスするとソフトウェアキーボードが上がる。キーボードは、ターミナルを押したときだけ
@@ -901,6 +905,7 @@ export function TerminalView({
             onCopyContext={() => assembled.current?.copy.copyContext()}
             onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
             onSaveScrollback={() => assembled.current?.copy.saveScrollback()}
+            onReload={() => setReloads((count) => count + 1)}
             onToggleOsc52={async () => {
               const next = !osc52Enabled;
               try {

@@ -1354,6 +1354,8 @@ export const en = {
   "terminal.saveScrollback": "Save scrollback to a file",
   "terminal.saveScrollbackEmpty": "There is no output to save.",
   "terminal.saveScrollbackFailed": "The scrollback could not be saved.",
+  "terminal.reload": "Reload terminal",
+  "terminal.reloadHint": "Rebuilds what the terminal shows when it looks broken or stops updating. The connection and the running program carry on.",
   "terminal.pasteHeading": "Review paste to {target}",
   "terminal.pasteDescription":
     "Review this paste before anything is sent. Logical line count: {lines}.",

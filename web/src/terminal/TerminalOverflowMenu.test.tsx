@@ -12,7 +12,7 @@ const noTrigger = { current: null };
 function renderMenu(onClose = () => undefined) {
   render(
     <LanguageProvider>
-      <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onToggleOsc52={() => undefined} onClose={onClose} />
+      <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={onClose} />
     </LanguageProvider>,
   );
 }
@@ -26,7 +26,7 @@ const idlePane: PaneActions = { moving: null, focusMode: false, onMove: () => un
 function renderPaneMenu(splitPane: PaneActions, onClose = () => undefined) {
   return render(
     <LanguageProvider>
-      <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} splitPane={splitPane} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onToggleOsc52={() => undefined} onClose={onClose} />
+      <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} splitPane={splitPane} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={onClose} />
     </LanguageProvider>,
   );
 }
@@ -46,7 +46,7 @@ describe("TerminalOverflowMenu", () => {
     const close = vi.fn();
     render(
       <LanguageProvider>
-        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onQuickCommands={() => undefined} onCopyContext={copy} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onToggleOsc52={() => undefined} onClose={close} />
+        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onQuickCommands={() => undefined} onCopyContext={copy} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={close} />
       </LanguageProvider>,
     );
 
@@ -64,7 +64,7 @@ describe("TerminalOverflowMenu", () => {
     const close = vi.fn();
     const { unmount } = render(
       <LanguageProvider>
-        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onRemoveFromSplit={remove} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onToggleOsc52={() => undefined} onClose={close} />
+        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onRemoveFromSplit={remove} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={close} />
       </LanguageProvider>,
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Remove from split view" }));
@@ -112,7 +112,7 @@ describe("TerminalOverflowMenu", () => {
     const save = vi.fn();
     render(
       <LanguageProvider>
-        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={save} onToggleOsc52={() => undefined} onClose={() => undefined} />
+        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={save} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={() => undefined} />
       </LanguageProvider>,
     );
 
@@ -125,7 +125,7 @@ describe("TerminalOverflowMenu", () => {
     const copy = vi.fn();
     render(
       <LanguageProvider>
-        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={copy} onSaveScrollback={() => undefined} onToggleOsc52={() => undefined} onClose={() => undefined} />
+        <TerminalOverflowMenu triggerRef={noTrigger} osc52Enabled={false} onCopyContext={() => undefined} onCopyWithColors={copy} onSaveScrollback={() => undefined} onReload={() => undefined} onToggleOsc52={() => undefined} onClose={() => undefined} />
       </LanguageProvider>,
     );
 
@@ -145,7 +145,7 @@ describe("TerminalOverflowMenu", () => {
             triggerRef={trigger}
             osc52Enabled={false}
             onQuickCommands={() => undefined}
-            onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined}
+            onCopyContext={() => undefined} onCopyWithColors={() => undefined} onSaveScrollback={() => undefined} onReload={() => undefined}
             onToggleOsc52={() => undefined}
             onClose={close}
           />
