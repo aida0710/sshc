@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
 )
 
@@ -45,6 +46,23 @@ func TestAFailedAttemptKeepsItsLastLineAndTheReason(t *testing.T) {
 	want := []string{"[sshc] 未完了の行", "sshc: ssh: handshake failed"}
 	if fmt.Sprint(snapshot.Log) != fmt.Sprint(want) || !snapshot.Finished {
 		t.Errorf("snapshot = %+v, want log %q and finished", snapshot, want)
+	}
+}
+
+// タブは、鍵が変わったので接続しなかったことを、終わった試行から読んで2つの鍵を並べる。
+func TestAnAttemptRefusedForAChangedHostKeyKeepsTheKeysThatWereCompared(t *testing.T) {
+	registry := NewRegistry()
+	attempt, _ := registry.Begin("mirage", validID)
+	if snapshot, _ := registry.Snapshot("mirage", validID); snapshot.HostKeyChange != nil {
+		t.Fatalf("an attempt still connecting reports a change: %+v", snapshot.HostKeyChange)
+	}
+	attempt.Finish(fmt.Errorf("ssh: handshake failed: %w", &sshclient.HostKeyChangedError{Change: terminal.HostKeyChange{
+		Alias: "mirage", Offered: terminal.OfferedHostKey{Type: "ssh-ed25519", Fingerprint: "SHA256:offered"},
+	}}))
+
+	snapshot, _ := registry.Snapshot("mirage", validID)
+	if snapshot.HostKeyChange == nil || snapshot.HostKeyChange.Offered.Fingerprint != "SHA256:offered" {
+		t.Errorf("change = %+v, want the offered key", snapshot.HostKeyChange)
 	}
 }
 

@@ -14,14 +14,17 @@ import (
 
 	"sshc/internal/connectionlog"
 	"sshc/internal/knownhosts"
+	"sshc/internal/terminal"
 )
 
 // ホスト鍵を受け入れなかった理由。
 var (
 	// ErrHostKeyChanged は、known_hosts にある鍵と違う鍵を提示したホストを断る。
 	//
-	// ここだけはユーザーに判断させない。known_hosts にあって鍵が違うのは中間者攻撃の
-	// 形そのものであり、「続けますか」と尋ねること自体が攻撃の成立条件になる。
+	// 接続の途中では尋ねない。known_hosts にあって鍵が違うのは中間者攻撃の形そのもので
+	// あり、「続けますか」と尋ねること自体が攻撃の成立条件になる。サーバーを作り直した
+	// ときなどのために、断って終わったあとで、画面と `sshc ssh` が2つの鍵を並べて見せ、
+	// 古い鍵を known_hosts から削除できるようにする（HostKeyChangedError）。
 	ErrHostKeyChanged = errors.New("the host key does not match the one in known_hosts")
 	// ErrHostKeyUnknown は、未知のホストを受け入れなかったことを報告する。
 	ErrHostKeyUnknown = errors.New("this host is not in known_hosts")
@@ -105,6 +108,14 @@ type HostKeys struct {
 	// 指していたことを表し、accept-new と no の接続を失敗にする（KnownHostsOutsideWorkspaceError）。
 	// knownhosts.ErrSymlinkPath は接続を失敗にする（KnownHostsSymlinkError）。
 	Add func(path string, candidate knownhosts.Candidate) error
+	// DeletablePath は、path の known_hosts の行を sshc が削除できるなら、削除の操作が
+	// 名指すパスを返す。鍵が変わったホストの古い鍵を、画面から削除できるかを伝えるのに使う。
+	// nil なら、どの行も削除できない。
+	DeletablePath func(path string) (string, bool)
+	// DeleteSaved は、鍵が変わったホストを断ったあとに尋ね、ユーザーが認めたときに、比べた
+	// 古い鍵の行を known_hosts から削除する。nil なら尋ねない。画面のあるエンジンは、終わった
+	// 接続の隣で尋ねるので使わない。
+	DeleteSaved func(saved []terminal.SavedHostKey) error
 }
 
 // hostKeyLookup は、ひとつの接続（ホップ）の known_hosts の照合である。
@@ -160,7 +171,8 @@ func (lookup *hostKeyLookup) callback(prompt Prompter, trace *tracer) ssh.HostKe
 		trace.say(connectionlog.Detailed, "サーバーのホスト鍵：%s", describeKey(key))
 		verdict, err := lookup.verify(key, prompt)
 		for _, conflicting := range verdict.conflicting {
-			trace.say(connectionlog.Detailed, "%sの%d行目には別の鍵があります：%s", conflicting.at.path, conflicting.at.number, conflicting.key)
+			trace.say(connectionlog.Detailed, "%sの%d行目には別の鍵があります：%s %s",
+				conflicting.at.path, conflicting.at.number, conflicting.entry.KeyType, conflicting.entry.Fingerprint)
 		}
 		if err != nil {
 			trace.say(connectionlog.Detailed, "ホスト鍵を受け入れませんでした：%v", err)
@@ -194,7 +206,7 @@ type hostKeyVerdict struct {
 	// ときだけ意味を持つ。
 	matched knownHostsLocation
 	// conflicting は、同じホストについて別の鍵を書いている known_hosts の行である。
-	conflicting []conflictingHostKey
+	conflicting []hostEntry
 	// rememberedIn は、受け入れた鍵を書いたファイルである。書かなかったら空。
 	rememberedIn string
 }
@@ -203,12 +215,6 @@ type hostKeyVerdict struct {
 type knownHostsLocation struct {
 	path   string
 	number int
-}
-
-type conflictingHostKey struct {
-	at knownHostsLocation
-	// key は種類とフィンガープリントである。鍵そのものは書かない。長すぎて突き合わせに向かない。
-	key string
 }
 
 // hostKeyOutcome は、提示された鍵をなぜ受け入れたかである。
@@ -308,6 +314,8 @@ func (h HostKeys) Knows(target Target) (bool, error) {
 type hostEntry struct {
 	at    knownHostsLocation
 	entry *knownhosts.Entry
+	// digest は、読んだときの行の印である（knownhosts.ContentDigest）。
+	digest string
 }
 
 // entriesFor は、照合に使うすべての known_hosts から、このホストについての行を
@@ -328,7 +336,10 @@ func (h HostKeys) entriesFor(target Target) ([]hostEntry, error) {
 		}
 		for _, line := range knownhosts.ParseFile(contents).Lines {
 			if line.Entry != nil && line.Entry.MatchesHost(field) {
-				found = append(found, hostEntry{at: knownHostsLocation{path: path, number: line.Number}, entry: line.Entry})
+				found = append(found, hostEntry{
+					at: knownHostsLocation{path: path, number: line.Number}, entry: line.Entry,
+					digest: knownhosts.ContentDigest([]byte(line.Raw)),
+				})
 			}
 		}
 	}
@@ -409,12 +420,10 @@ func (lookup *hostKeyLookup) verifyAgainstKnownHosts(key ssh.PublicKey, prompt P
 		if found.entry.Key == offered {
 			return hostKeyVerdict{outcome: hostKeyKnown, matched: found.at}, nil
 		}
-		verdict.conflicting = append(verdict.conflicting, conflictingHostKey{
-			at: found.at, key: found.entry.KeyType + " " + found.entry.Fingerprint,
-		})
+		verdict.conflicting = append(verdict.conflicting, found)
 	}
 	if len(verdict.conflicting) > 0 {
-		return verdict, ErrHostKeyChanged
+		return verdict, &HostKeyChangedError{Change: lookup.describeChange(key, verdict.conflicting)}
 	}
 	verdict.outcome, verdict.rememberedIn, err = lookup.keys.accept(lookup.target, key, offered, prompt)
 	return verdict, err
@@ -495,15 +504,19 @@ func (h HostKeys) remember(target Target, key ssh.PublicKey, offered string) (st
 // である。見せずに「続けますか」とだけ尋ねるのは、確かめる手段を持たない問いである。
 func UnknownHostPrompt(target Target, key ssh.PublicKey) string {
 	fingerprint := ssh.FingerprintSHA256(key)
-	where := target.HostName
-	if target.Alias != "" && target.Alias != target.HostName {
-		where = target.Alias + " (" + target.HostName + ")"
-	}
 	return fmt.Sprintf(
 		"The authenticity of host '%s' cannot be established.\r\n"+
 			"%s key fingerprint is %s.\r\n"+
 			"Are you sure you want to continue connecting (yes/no)? ",
-		where, strings.ToUpper(key.Type()), fingerprint)
+		hostDisplayName(target.Alias, target.HostName), strings.ToUpper(key.Type()), fingerprint)
+}
+
+// hostDisplayName は、問いの文でホストを指す名前である。接続名がホスト名と違えば両方を書く。
+func hostDisplayName(alias, hostName string) string {
+	if alias != "" && alias != hostName {
+		return alias + " (" + hostName + ")"
+	}
+	return hostName
 }
 
 // KnownHostsField は、known_hosts でこのホストを探す名前である。

@@ -423,3 +423,56 @@ func TestRememberWritesAHashedHostOnce(t *testing.T) {
 		t.Fatalf("known_hosts = %q, want one hashed line for pelican", contents)
 	}
 }
+
+func TestOnlyTheKnownHostsFileThatDeleteWritesIsReportedAsDeletable(t *testing.T) {
+	service := newTestService(t, fixtureFile, &recordingCollector{})
+	root := filepath.Dir(service.Path())
+
+	if path, deletable := service.DeletablePath(filepath.Join(root, "known_hosts")); !deletable || path != service.Path() {
+		t.Errorf("~/.ssh/known_hosts = %q, %t, want it deletable", path, deletable)
+	}
+	for _, other := range []string{filepath.Join(root, "known_hosts2"), filepath.Join(t.TempDir(), "ssh_known_hosts")} {
+		if _, deletable := service.DeletablePath(other); deletable {
+			t.Errorf("%s is reported as deletable", other)
+		}
+	}
+}
+
+func TestAKnownHostsFileReachedThroughASymlinkIsNotDeletable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating a symbolic link needs a privilege on Windows")
+	}
+	service := newTestService(t, "", &recordingCollector{})
+	managed := filepath.Join(t.TempDir(), "known_hosts")
+	if err := os.WriteFile(managed, []byte(fixtureFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(managed, service.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if _, deletable := service.DeletablePath(service.Path()); deletable {
+		t.Error("a symlinked known_hosts, which Delete refuses, is reported as deletable")
+	}
+}
+
+// 照合はホームの表記（~/.ssh/known_hosts）で読む。削除の確認は Path と同じ表記のパスだけを
+// 受け付けるので、画面には Path を渡す。
+func TestADeletableFileIsNamedByThePathDeleteWritesWhenTheSSHFolderIsASymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating a symbolic link needs a privilege on Windows")
+	}
+	home, managed := t.TempDir(), t.TempDir()
+	if err := os.Symlink(managed, filepath.Join(home, ".ssh")); err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := knownhosts.NewService(workspace, nil, knownhosts.Scanner{})
+
+	path, deletable := service.DeletablePath(filepath.Join(home, ".ssh", "known_hosts"))
+	if !deletable || path != service.Path() {
+		t.Errorf("DeletablePath = %q, %t, want %q", path, deletable, service.Path())
+	}
+}

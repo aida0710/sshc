@@ -706,7 +706,7 @@ export const ja = {
   "runTarget.tryAgain": "再試行",
   "runTarget.showHowToFix": "対処方法",
   "runTarget.hostKeyUnknown": "{alias}のホスト鍵を確認していません。先にターミナルで{alias}へ一度接続してください。",
-  "runTarget.hostKeyChanged": "{alias}のホスト鍵が変更されています。Known Hostsを確認してから再接続してください。",
+  "runTarget.hostKeyChanged": "{alias}のホスト鍵が変更されています。変更された理由を確認し、Known Hostsで古い鍵を削除してから再接続してください。",
   "runTarget.hostKeyRevoked": "{alias}のホスト鍵は失効済みとして登録されているため、接続できません。",
   "runTarget.promptUnavailable": "{alias}への接続には、保存されていないパスフレーズまたはパスワードが必要です。Connectionsで保存してください。",
   "runTarget.connectFailed": "{alias}へ接続できませんでした。",
@@ -1177,7 +1177,7 @@ export const ja = {
   "terminal.hostKeyUnknown":
     "このホスト鍵はknown_hostsにありません。フィンガープリントを確認してknown_hostsに登録してから、再接続してください。",
   "terminal.hostKeyChanged":
-    "ホスト鍵が変更されています。Known Hostsを確認してから再接続してください。",
+    "ホスト鍵が変更されています。保存済みの鍵と今回の鍵を確認してから、再接続してください。",
   "terminal.hostKeyRevoked":
     "ホスト鍵は失効済みとして登録されているため接続できません。",
   "terminal.knownHostsSymlink":
@@ -1226,6 +1226,17 @@ export const ja = {
   "terminal.noticeCheckHostKey": "{target}のホスト鍵を確認してください",
   "terminal.hostKeyReject": "キャンセル",
   "terminal.hostKeyAccept": "接続する",
+  "hostKeyChange.review": "鍵を確認",
+  "hostKeyChange.title": "{target}のホスト鍵が変更されています",
+  "hostKeyChange.body":
+    "接続を中止しました。サーバーの再構築など、変更された理由が分かっている場合は、古い鍵を削除して再接続できます。分からない場合は、通信を傍受されている可能性があるため、削除しないでください。",
+  "hostKeyChange.bodyNotDeletable":
+    "接続を中止しました。保存済みの鍵が、sshcでは編集できないファイルにあります。変更された理由を確認し、ファイルから該当の行を削除してから、再接続してください。",
+  "hostKeyChange.offered": "今回の鍵",
+  "hostKeyChange.saved": "保存済みの鍵",
+  "hostKeyChange.savedAt": "{file}の{line}行目",
+  "hostKeyChange.remove": "古い鍵を削除して再接続",
+  "hostKeyChange.removeFailed": "古い鍵を削除できませんでした。再接続して、もう一度確認してください。",
   "terminal.notices": "お知らせ",
   "terminal.noticeSavePassword": "この接続先のパスワードとしてVaultに保存しますか",
   "terminal.savePasswordAccept": "保存する",

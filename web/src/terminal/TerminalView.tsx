@@ -75,9 +75,13 @@ import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
+import { useTerminalNoticeDismissal } from "./dismissedTerminalNotices";
+import { noticeKeyPrefix } from "./terminalNotice";
 import { savedConnectionOf } from "./terminalPresentation";
 import { useSessionRecovery } from "./useSessionRecovery";
+import { HostKeyChangeCard } from "../shell/HostKeyChangeCard";
 import { useHostKeyAnswer } from "../shell/useHostKeyAnswer";
+import { useHostKeyChangeReview } from "../shell/useHostKeyChangeReview";
 import { type StreamLink } from "./streamLink";
 import { defaultBrowserScrollbackLines } from "./browserScrollback";
 import { TerminalPasteDialog } from "./TerminalPasteDialog";
@@ -359,6 +363,14 @@ export function TerminalView({
   // セッションへ届くあいだは null。
   const reconnectByEnter = reconnectsOnEnter(session) ? recovery.reconnect ?? null : null;
   const hostKeyAnswer = useHostKeyAnswer(onAnswerHostKey);
+  // 閉じた枠は、ほかの区画へ移って戻っても閉じたままにする。スマホでは、ほかの知らせと同じく自分からは開かない。
+  const hostKeyReviewDismissal = useTerminalNoticeDismissal(
+    session.hostKeyChange === undefined ? null : `${noticeKeyPrefix(session.id)}host-key-change:${session.hostKeyChange.fingerprint}`,
+  );
+  const hostKeyReview = useHostKeyChangeReview({
+    change: session.hostKeyChange, opensByItself: !mobile && !hostKeyReviewDismissal.dismissed,
+    onClose: hostKeyReviewDismissal.dismiss, onRemoved: () => recovery.reconnect?.(),
+  });
   const savedConnection = savedConnectionOf(session);
   const notices = useTerminalNotices({
     session,
@@ -784,12 +796,24 @@ export function TerminalView({
   const headerProgramBackground = programBackgroundHeader && !mobile && (conversation.conversation === null || conversation.view === "terminal")
     ? programBackground
     : null;
-  const offlinePill = (placement: "top" | "bottom") => (
+  // giveFocusBackFromCard は、知らせの枠が消えたあとの行き先である。タッチの画面では、ターミナルへフォーカスを戻すと
+  // キーボードがまた上がる。
+  const giveFocusBackFromCard = () => {
+    if (!live.current.touch) terminal.current?.focus();
+  };
+  // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
+  const offlinePill = (placement: "top" | "bottom") => hostKeyReview.reviewed !== null ? (
+    <div className={`pointer-events-none absolute inset-x-3 z-40 flex justify-center mobile-layout:inset-x-2 ${placement === "top" ? "top-3" : "bottom-3"}`}>
+      <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
+        focus={{ take: () => mobile || (active && !isDismissibleLayerOpen()), giveBack: giveFocusBackFromCard }} />
+    </div>
+  ) : (
     <TerminalOfflinePill
       state={offline}
       session={session}
       placement={placement}
       recovery={recovery}
+      onReviewHostKey={hostKeyReview.open}
       onLinkNow={() => assembled.current?.link.connect()}
       onLinkStop={() => assembled.current?.link.stopRetrying()}
       onCloseSession={onCloseSession}
@@ -970,10 +994,7 @@ export function TerminalView({
                 // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
                 // 触れない。新しいシェルが、打ち込めるようにそこにある。
                 take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
-                // タッチの画面では、ターミナルへフォーカスを戻すとキーボードがまた上がる。
-                giveBack: () => {
-                  if (!live.current.touch) terminal.current?.focus();
-                },
+                giveBack: giveFocusBackFromCard,
               }}
               onAnswerPasswordSave={onAnswerPasswordSave}
               onDismiss={notices.dismissCard}

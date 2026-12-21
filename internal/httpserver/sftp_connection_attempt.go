@@ -94,5 +94,8 @@ func (h SFTPHandlers) describeAttempt(c *echo.Context) error {
 	if snapshot.HostKeyQuestion != nil {
 		described.HostKeyQuestion = describeHostKeyQuestion(*snapshot.HostKeyQuestion)
 	}
+	if snapshot.HostKeyChange != nil {
+		described.HostKeyChange = describeHostKeyChange(*snapshot.HostKeyChange)
+	}
 	return c.JSON(http.StatusOK, described)
 }

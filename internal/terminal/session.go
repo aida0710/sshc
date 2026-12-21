@@ -149,6 +149,8 @@ type View struct {
 	Progress *ConnectionProgress
 	// HostKeyQuestion は、known_hosts に無いホスト鍵を信頼するかの答えを、接続が待っているあいだ入る。
 	HostKeyQuestion *HostKeyQuestion
+	// HostKeyChange は、ホスト鍵が変わったので接続せずに終わったセッションに入る。
+	HostKeyChange *HostKeyChange
 	// AwaitingPrompt は、接続が認証の問いへの答えを待っているかである。つながる前に Write が受け取る入力は
 	// これだけである。
 	AwaitingPrompt bool
@@ -290,6 +292,11 @@ func (s *Session) View() View {
 		(s.state == StateConnecting || s.state == StateReconnecting) {
 		if question, asking := questioning.HostKeyQuestion(); asking {
 			view.HostKeyQuestion = &question
+		}
+	}
+	if refusing, ok := s.process.(HostKeyRefusing); ok && s.state == StateExited {
+		if change, refused := refusing.HostKeyChange(); refused {
+			view.HostKeyChange = &change
 		}
 	}
 	if prompting, ok := s.process.(Prompting); ok &&

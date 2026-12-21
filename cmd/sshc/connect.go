@@ -76,7 +76,8 @@ func runConnect(ctx context.Context, alias string, environment commandEnvironmen
 		OneTimeCode: savedTOTPFor(answer),
 		VPNRoute:    vpnRouteThroughEngine(stateDir, client),
 		// ハンドシェイクで止まった理由は、Open の戻り値ではなくセッションの出力に書かれる。
-		DescribeFailure: describeConnectionFailure,
+		DescribeFailure:             describeConnectionFailure,
+		OffersToDeleteSavedHostKeys: environment.terminal != nil && stdin != nil && environment.terminal.IsTerminal(int(stdin.Fd())),
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "sshc: %v\n", err)

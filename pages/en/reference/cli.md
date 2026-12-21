@@ -147,6 +147,8 @@ On Linux, the system Bash completion loader may not search Homebrew's completion
 
 `sshc info` resolves `Include`, `Match`, `ProxyJump`, encoding and the VPN route through the real connection path without an engine. It does not print saved credentials, `SetEnv` values or the `ProxyCommand` body.
 
+When a saved host key changed, `sshc ssh` does not connect. It shows the fingerprints of the saved keys and the key offered now, then asks whether to remove the saved keys from `~/.ssh/known_hosts` and connect again. They are removed only when you type `yes`; do so only when you know why the key changed, such as a rebuilt server. See [Security](/en/reference/security).
+
 ```sh
 sshc ssh bastion --non-interactive -- uname -a
 ```

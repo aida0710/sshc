@@ -4018,6 +4018,7 @@ export interface components {
             reconnect?: components["schemas"]["TerminalReconnect"];
             progress?: components["schemas"]["TerminalConnectionProgress"];
             hostKeyQuestion?: components["schemas"]["TerminalHostKeyQuestion"];
+            hostKeyChange?: components["schemas"]["HostKeyChange"];
             awaitingPrompt?: boolean;
             passwordSaveQuestion?: boolean;
             resume?: components["schemas"]["TerminalResumeHint"];
@@ -4307,6 +4308,23 @@ export interface components {
             hostName: string;
             keyType: string;
             fingerprint: string;
+        };
+        HostKeyChange: {
+            alias: string;
+            hostName: string;
+            keyType: string;
+            fingerprint: string;
+            savedKeys: components["schemas"]["SavedHostKey"][];
+        };
+        SavedHostKey: {
+            path: string;
+            line: number;
+            digest: string;
+            hosts: string[];
+            hashed: boolean;
+            keyType: string;
+            fingerprint: string;
+            deletable: boolean;
         };
         TerminalPasswordSaveAnswer: {
             save: boolean;
@@ -5709,6 +5727,7 @@ export interface components {
         SFTPConnectionAttempt: {
             progress?: components["schemas"]["TerminalConnectionProgress"];
             hostKeyQuestion?: components["schemas"]["TerminalHostKeyQuestion"];
+            hostKeyChange?: components["schemas"]["HostKeyChange"];
             /** @description Connection log lines at the configured verbosity, oldest first, without line endings. A failed attempt ends with the reason. */
             log: string[];
             finished: boolean;

@@ -37,6 +37,8 @@ import { useSFTPBrowser, type RestoredSFTPLocation } from "./useSFTPBrowser";
 import { SFTPConnectionStatus } from "./SFTPConnectionStatus";
 import { SFTPHostKeyQuestion } from "./SFTPHostKeyQuestion";
 import { connectionStageText } from "../shell/connectionStageText";
+import { HostKeyChangeCard } from "../shell/HostKeyChangeCard";
+import { useHostKeyChangeReview } from "../shell/useHostKeyChangeReview";
 import { SFTPEntryActionDialogs } from "./SFTPEntryActionDialogs";
 import { useSFTPEntryActions } from "./useSFTPEntryActions";
 import { useSFTPSearch } from "./useSFTPSearch";
@@ -184,6 +186,9 @@ export function SFTPPanel({
     },
   });
   const { alias, path, connected, entries, problem, setProblem, pendingPath, listingFailed, source } = browser;
+  const hostKeyReview = useHostKeyChangeReview({
+    change: browser.connection?.hostKeyChange, opensByItself: true, onRemoved: () => void browser.retry(),
+  });
   const can = source?.can;
   // noHostChosen は、まだ接続先を選んでいないペイン。すぐ開ける接続先のカードを並べる（SFTPNoHostChosen）。
   const noHostChosen = alias === "" || can === undefined;
@@ -705,7 +710,15 @@ export function SFTPPanel({
                 tone="failed"
                 title={problem}
                 log={browser.connection?.log ?? []}
-                action={<Button onClick={() => void browser.retry()}>{t("sftp.retry")}</Button>}
+                action={(
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {hostKeyReview.open === undefined ? null : <Button onClick={hostKeyReview.open}>{t("hostKeyChange.review")}</Button>}
+                    <Button onClick={() => void browser.retry()}>{t("sftp.retry")}</Button>
+                  </div>
+                )}
+                question={hostKeyReview.reviewed === null ? undefined : (
+                  <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview} focus={{ take: () => true, giveBack: () => undefined }} />
+                )}
               />
             ) : !connected && can.connect ? (
               <PanelState

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
 )
 
@@ -43,6 +44,8 @@ type Snapshot struct {
 	// HostKeyQuestion は、接続が答えを待っている、known_hosts に無いホスト鍵の問いである。
 	// 待っていなければ nil。
 	HostKeyQuestion *terminal.HostKeyQuestion
+	// HostKeyChange は、ホスト鍵が変わったので接続しなかった試行に入る。
+	HostKeyChange *terminal.HostKeyChange
 }
 
 // Registry は、進行中と終わって間もない試行を alias と識別子で預かる。
@@ -99,6 +102,9 @@ func (r *Registry) Snapshot(alias, id string) (Snapshot, bool) {
 	if question, asking := attempt.hostKeyQuestionLocked(); asking {
 		snapshot.HostKeyQuestion = &question
 	}
+	if change, refused := sshclient.HostKeyChangeOf(attempt.failure); refused {
+		snapshot.HostKeyChange = &change
+	}
 	return snapshot, true
 }
 
@@ -134,6 +140,8 @@ type Attempt struct {
 	partial string
 	// hostKeyQuestion は、答えを待っているホスト鍵の問いである。待っていなければ nil。
 	hostKeyQuestion *openHostKeyQuestion
+	// failure は、接続の失敗である（Finish）。つながった試行と、終わっていない試行では nil。
+	failure error
 }
 
 // Progress は、接続の段階を記録する。
@@ -169,6 +177,7 @@ func (a *Attempt) Finish(err error) {
 			a.appendLineLocked(line)
 		}
 	}
+	a.failure = err
 	a.finished = true
 	a.finishedAt = a.registry.now()
 }

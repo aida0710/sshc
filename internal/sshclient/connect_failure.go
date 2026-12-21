@@ -116,7 +116,7 @@ var typedFailureSentence = []struct {
 }{
 	{ErrHostKeyDeclined, "ホスト鍵を受け入れなかったため、接続しませんでした。"},
 	{ErrHostKeyUnknown, "このホスト鍵はknown_hostsにありません。フィンガープリントを確認して登録してから、接続し直してください。"},
-	{ErrHostKeyChanged, "ホスト鍵が変更されています。Known Hostsを確認してから再接続してください。"},
+	{ErrHostKeyChanged, "ホスト鍵が変更されています。保存済みの鍵と今回の鍵を確認してから、再接続してください。"},
 	{ErrHostKeyRevoked, "ホスト鍵は失効済みとして登録されているため接続できません。"},
 	{ErrRevokedHostKeysUnreadable, "RevokedHostKeysのファイルを読み込めないため接続できません。ファイルの場所と形式を確認してください。"},
 	{ErrHostKeyChangedDuringRekey, "接続の途中でホスト鍵が変わったため、接続を切断しました。"},

@@ -93,8 +93,8 @@ func TestAKnownHostWithTheSameKeyConnects(t *testing.T) {
 	}
 }
 
-// ここだけはユーザーに判断させない。known_hosts にあって鍵が違うのは中間者攻撃の
-// 形そのものであり、尋ねること自体が攻撃の成立条件になる。
+// 接続の途中では尋ねない。known_hosts にあって鍵が違うのは中間者攻撃の形そのもので
+// あり、尋ねること自体が攻撃の成立条件になる。
 func TestAChangedHostKeyIsRefusedWithoutAsking(t *testing.T) {
 	known, offered := newHostKey(t), newHostKey(t)
 	recorder := hostKeysFor(knownHostsLine("203.0.113.10", known.PublicKey()))

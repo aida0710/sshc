@@ -140,6 +140,22 @@ func (s *Service) Delete(targets []Target) (storage.Result, error) {
 	return s.commit(OperationDelete, replacement(s.Path(), contents, remaining.Render()))
 }
 
+// DeletablePath は、path の known_hosts の行を Delete で削除できるなら、Path を返す。
+//
+// Delete が書くのは ~/.ssh/known_hosts だけで、シンボリックリンクはたどらない。照合は
+// ほかのファイルとリンク先も読むので、照合で見つかった行がすべて削除できるとは限らない。
+// 照合が読む path はホームの表記なので、~/.ssh がシンボリックリンクのときは、削除の確認が
+// 名指す Path と表記が違う。
+func (s *Service) DeletablePath(path string) (string, bool) {
+	if s.Workspace.Normalise(path) != s.Path() {
+		return "", false
+	}
+	if _, err := s.read(); err != nil {
+		return "", false
+	}
+	return s.Path(), true
+}
+
 // Add は、ユーザーが意図した鍵であると証明したうえで、スキャンした鍵を 1 行追加する。
 //
 // expectedFingerprint が鍵の実際のフィンガープリントと一致するか、ユーザーがその鍵

@@ -133,7 +133,7 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     ["remote_engine_connect_failed", "host_key_unknown", "Could not connect to r100 over SSH",
       "The host key of r100 has not been confirmed. Connect to r100 once from a terminal first."],
     ["remote_engine_connect_failed", "host_key_changed", "Could not connect to r100 over SSH",
-      "The host key of r100 changed. Review Known Hosts before connecting again."],
+      "The host key of r100 changed. Find out why, then remove the old key in Known Hosts before connecting again."],
     ["remote_engine_connect_failed", "host_key_revoked", "Could not connect to r100 over SSH",
       "The host key of r100 is marked as revoked, so sshc does not connect to it."],
     ["remote_engine_connect_failed", undefined, "Could not connect to r100 over SSH", null],

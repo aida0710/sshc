@@ -27,7 +27,7 @@ To add one, open **Connections → Add connection**, then enter an alias, host, 
 - **Check authentication with saved settings** continues through authentication.
 - **Resolved values** shows effective values and their source, including `Include` and `Match`.
 
-Confirm unknown host key fingerprints before saving them. sshc rejects a changed saved key.
+Confirm unknown host key fingerprints before saving them. sshc rejects a changed saved key. If you know why it changed, you can compare the two keys, remove the old one and reconnect.
 
 ## 4. Open it
 

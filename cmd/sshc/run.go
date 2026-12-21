@@ -63,6 +63,9 @@ func runRemote(ctx context.Context, alias, command string, environment commandEn
 
 // runAdvice は非対話実行エラーに復旧手順を追加する。
 func runAdvice(err error, alias string) error {
+	if change, changed := sshclient.HostKeyChangeOf(err); changed && change.SavedKeysDeletable() {
+		return fmt.Errorf("%w; connect once with sshc ssh %s to compare the saved keys with the one offered now", err, alias)
+	}
 	switch {
 	case errors.Is(err, sshclient.ErrHostKeyUnknown):
 		return fmt.Errorf("%w; connect once with sshc ssh %s to decide about its host key", err, alias)

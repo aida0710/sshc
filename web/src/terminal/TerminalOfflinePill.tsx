@@ -18,11 +18,13 @@ const pillButton = "h-[26px] shrink-0 rounded-full border border-line bg-well px
 // つながり直すと「接続しました」に変わり、少しして消える。終わったセッション（切断された、接続できなかった、終了した）
 // には、［再接続］か［閉じる］を押すまで出し続ける。placement は、ターミナルの上では下の端、チャットの上では
 // 上の端（チャットの入力欄と重ねない）。出入りの動きは index.css の .sshc-float-notice が描く。
-export function TerminalOfflinePill({ state, session, placement, recovery, onLinkNow, onLinkStop, onCloseSession }: {
+export function TerminalOfflinePill({ state, session, placement, recovery, onReviewHostKey, onLinkNow, onLinkStop, onCloseSession }: {
   state: OfflineCoverState;
   session: TerminalSession;
   placement: "top" | "bottom";
   recovery: SessionRecovery | undefined;
+  // onReviewHostKey は、変わったホスト鍵を確かめる枠（HostKeyChangeCard）を開く。鍵が変わっていなければ undefined。
+  onReviewHostKey: (() => void) | undefined;
   onLinkNow: () => void;
   onLinkStop: () => void;
   // onCloseSession は、このセッションを閉じる。終わったセッションの知らせが出す。
@@ -35,7 +37,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onLin
   if (isEndedCover(cover)) {
     const text = endedPillText(t, { cover, session, reconnectFailed: recovery?.reconnectFailed === true });
     tone = text.failed ? "danger" : "quiet";
-    content = <EndedContent text={text} reconnect={reconnectOf(cover, session, recovery)} reconnectBusy={recovery?.reconnectBusy === true} onCloseSession={onCloseSession} />;
+    content = <EndedContent text={text} reconnect={reconnectOf(cover, session, recovery)} reconnectBusy={recovery?.reconnectBusy === true} onReviewHostKey={onReviewHostKey} onCloseSession={onCloseSession} />;
   } else if (cover !== null) {
     tone = "notice";
     content = <CoverContent cover={cover} session={session} recovery={recovery} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />;
@@ -142,18 +144,24 @@ function reconnectOf(cover: EndedCover, session: TerminalSession, recovery: Sess
 
 // EndedContent は、終わったセッションの知らせである。何が起きたかと、分かれば短い理由を言い、全文はツールチップに
 // 出す。［再接続］か［閉じる］を押すまで出し続ける。
-function EndedContent({ text, reconnect, reconnectBusy, onCloseSession }: {
+function EndedContent({ text, reconnect, reconnectBusy, onReviewHostKey, onCloseSession }: {
   text: EndedPillText;
   reconnect: (() => void) | undefined;
   reconnectBusy: boolean;
+  onReviewHostKey: (() => void) | undefined;
   onCloseSession: (() => void) | undefined;
 }) {
   const t = useTranslate();
   return (
     <PillLine waiting={false} tone={text.failed ? "danger" : "quiet"} heading={text.heading} detail={text.detail} title={text.full}>
+      {onReviewHostKey === undefined ? null : (
+        <button type="button" className={pillButton} disabled={reconnectBusy} onClick={onReviewHostKey}>{t("hostKeyChange.review")}</button>
+      )}
       {reconnect === undefined ? null : (
         // 押すとセッションは接続中になり、知らせは「再接続中」に替わる。それまでの短いあいだは押せなくするだけにする。
-        <button type="button" className={pillButton} disabled={reconnectBusy} onClick={reconnect}>{t("terminal.manualReconnect")}</button>
+        // 鍵を確かめるまでは、つなぎ直しても同じ理由で断られる。スマホではボタンが3つ並ぶと何が起きたかの文が切れるので、
+        // ［再接続］を外す。入力欄の送信でもつなぎ直せる。
+        <button type="button" className={`${pillButton} ${onReviewHostKey === undefined ? "" : "mobile-layout:hidden"}`} disabled={reconnectBusy} onClick={reconnect}>{t("terminal.manualReconnect")}</button>
       )}
       {onCloseSession === undefined ? null : (
         <button type="button" className={pillButton} onClick={onCloseSession}>{t("terminal.noticeCloseSession")}</button>
