@@ -95,8 +95,9 @@ func newSSHParts(dependencies sshDependencies) sshParts {
 				TOTP:            oneTimeCode,
 			},
 			HostKeys: sshclient.HostKeys{
-				Read: readKnownHosts(hosts),
-				Add:  addKnownHost(hosts),
+				Read:          readKnownHosts(hosts),
+				Add:           addKnownHost(hosts),
+				DeletablePath: deletableKnownHostsPath(hosts),
 			},
 			DialVPN: dependencies.vpnRoute,
 		},
@@ -437,6 +438,26 @@ func addKnownHost(hosts *knownhosts.Service) func(string, knownhosts.Candidate) 
 	return hosts.Remember
 }
 
+// deletableKnownHostsPath は、照合で見つかった known_hosts の行を sshc が削除できるかを答える。
+func deletableKnownHostsPath(hosts *knownhosts.Service) func(string) (string, bool) {
+	if hosts == nil {
+		return nil
+	}
+	return hosts.DeletablePath
+}
+
+// deleteSavedHostKeys は、照合で比べた行を Known Hosts 画面の削除と同じ書き込みで削除する。
+func deleteSavedHostKeys(hosts *knownhosts.Service) func([]terminal.SavedHostKey) error {
+	return func(saved []terminal.SavedHostKey) error {
+		targets := make([]knownhosts.Target, 0, len(saved))
+		for _, key := range saved {
+			targets = append(targets, knownhosts.Target{Line: key.Line, Digest: key.Digest})
+		}
+		_, err := hosts.Delete(targets)
+		return err
+	}
+}
+
 // CLIConnection は、`sshc ssh <alias>` が使うプロセス内 SSH である。
 type CLIConnection struct{ parts sshParts }
 
@@ -455,6 +476,10 @@ type CLIConnectionOptions struct {
 	// DescribeFailure は、Open がターミナルへ書く接続の失敗の文を、CLI の案内に置き換える。
 	// nil なら元の失敗の文をそのまま書く（sshclient.Dialer.DescribeFailure）。
 	DescribeFailure func(error) error
+	// OffersToDeleteSavedHostKeys は、鍵が変わったホストを断ったあとに、保存済みの古い鍵を
+	// 削除して接続し直すかをターミナルで尋ねる。標準入力がターミナルのときだけ true にする。
+	// パイプの中身を、削除を認めた答えとして読まないためである。
+	OffersToDeleteSavedHostKeys bool
 }
 
 // NewCLIConnection は、ホームディレクトリひとつからコマンドライン用の接続を組む。
@@ -489,6 +514,9 @@ func NewCLIConnection(options CLIConnectionOptions) (CLIConnection, error) {
 		vpnRoute: options.VPNRoute,
 	})
 	parts.dialer.DescribeFailure = options.DescribeFailure
+	if options.OffersToDeleteSavedHostKeys {
+		parts.dialer.HostKeys.DeleteSaved = deleteSavedHostKeys(hosts)
+	}
 	configuredVerbosity := parts.dialer.Verbosity
 	// `sshc ssh` はブラウザの接続中表示を持たないため、最低限の接続段階を
 	// 常にターミナルへ残す。詳細度を上げた設定はそのまま尊重する。

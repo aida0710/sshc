@@ -38,7 +38,7 @@ sshc is a local terminal application for SSH and local shells. It combines SFTP 
 
 - Generate, rename, move between groups, edit passphrases of, copy the public part of, and add to ssh-agent your [SSH keys](/en/connections/keys)
 - Add a public key from `~/.ssh` to `authorized_keys` on one or more connections with **Install Key on Server**
-- Sort and review known hosts, confirm unknown host keys when connecting, and never overwrite a changed saved key automatically
+- Sort and review known hosts, confirm unknown host keys when connecting, and when a saved key changed, compare the two keys before removing the old one and reconnecting
 
 ## Credentials
 

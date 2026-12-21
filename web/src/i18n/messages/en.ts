@@ -702,7 +702,7 @@ export const en = {
   "runTarget.tryAgain": "Try again",
   "runTarget.showHowToFix": "How to fix",
   "runTarget.hostKeyUnknown": "The host key of {alias} has not been confirmed. Connect to {alias} once from a terminal first.",
-  "runTarget.hostKeyChanged": "The host key of {alias} changed. Review Known Hosts before connecting again.",
+  "runTarget.hostKeyChanged": "The host key of {alias} changed. Find out why, then remove the old key in Known Hosts before connecting again.",
   "runTarget.hostKeyRevoked": "The host key of {alias} is marked as revoked, so sshc does not connect to it.",
   "runTarget.promptUnavailable": "Connecting to {alias} needs a passphrase or password that is not saved. Save it in Connections.",
   "runTarget.connectFailed": "Could not connect to {alias}.",
@@ -1174,7 +1174,7 @@ export const en = {
   "terminal.hostKeyUnknown":
     "This host key is not in known_hosts. Review its fingerprint and add it to known_hosts, then connect again.",
   "terminal.hostKeyChanged":
-    "The host key changed. Review Known Hosts before connecting again.",
+    "The host key changed. Compare the saved key with the one offered now before connecting again.",
   "terminal.hostKeyRevoked":
     "The host key is marked as revoked and cannot be used.",
   "terminal.knownHostsSymlink":
@@ -1223,6 +1223,17 @@ export const en = {
   "terminal.noticeCheckHostKey": "Check the host key of {target}",
   "terminal.hostKeyReject": "Cancel",
   "terminal.hostKeyAccept": "Connect",
+  "hostKeyChange.review": "Review key",
+  "hostKeyChange.title": "The host key of {target} changed",
+  "hostKeyChange.body":
+    "sshc did not connect. If you know why the key changed, such as a rebuilt server, remove the old key to connect again. If you do not know, keep it: someone may be intercepting the connection.",
+  "hostKeyChange.bodyNotDeletable":
+    "sshc did not connect. A saved key is in a file sshc cannot edit. Find out why the key changed, remove the line from that file, then connect again.",
+  "hostKeyChange.offered": "Key offered now",
+  "hostKeyChange.saved": "Saved key",
+  "hostKeyChange.savedAt": "{file} line {line}",
+  "hostKeyChange.remove": "Remove old key and reconnect",
+  "hostKeyChange.removeFailed": "The old key could not be removed. Reconnect and review the key again.",
   "terminal.notices": "Notices",
   "terminal.noticeSavePassword": "Save this password to the Vault for this connection?",
   "terminal.savePasswordAccept": "Save",

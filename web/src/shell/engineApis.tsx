@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, type ReactNode } from "r
 import { configApi, createConfigApi, type ConfigApi } from "../api/config";
 import { createCredentialsApi, credentialsApi, type CredentialsApi } from "../api/credentials";
 import { createDiagnosticsApi, diagnosticsApi, type DiagnosticsApi } from "../api/diagnostics";
+import { createKnownHostsApi, knownHostsApi, type KnownHostsApi } from "../api/knownHosts";
 import { createVaultApi, vaultApi, type VaultApi } from "../api/vault";
 import { createVPNApi, vpnApi, type VPNApi } from "../api/vpn";
 import { createKeysApi, keysApi, type KeysApi } from "../keys/api";
@@ -27,6 +28,7 @@ export type EngineApis = {
   config: ConfigApi;
   recentConnections: RecentConnectionsApi;
   keys: KeysApi;
+  knownHosts: KnownHostsApi;
   remoteKeys: RemoteKeysApi;
   vpn: VPNApi;
   diagnostics: DiagnosticsApi;
@@ -50,7 +52,7 @@ function engineApisAt(runTarget: string | null, parts: Omit<EngineApis, "runTarg
 }
 
 const thisMachine = engineApisAt(null, {
-  config: configApi, recentConnections: recentConnectionsApi, keys: keysApi, remoteKeys: remoteKeysApi, vpn: vpnApi,
+  config: configApi, recentConnections: recentConnectionsApi, keys: keysApi, knownHosts: knownHostsApi, remoteKeys: remoteKeysApi, vpn: vpnApi,
   diagnostics: diagnosticsApi, vault: vaultApi, credentials: credentialsApi, sftp: thisMachineSftpApis,
   snippets: snippetsApi, sync: syncApi, update: updateApi, about: aboutApi, settings: settingsApi,
 });
@@ -70,7 +72,7 @@ export function useEngineApisOf(runTarget: string | null, vaultRevision = 0): En
     const base = engineApiBase(runTarget);
     const apis = engineApisAt(runTarget, {
       config: createConfigApi(base, reads), recentConnections: createRecentConnectionsApi(base, reads),
-      keys: createKeysApi(base), remoteKeys: createRemoteKeysApi(base), vpn: createVPNApi(base),
+      keys: createKeysApi(base), knownHosts: createKnownHostsApi(base), remoteKeys: createRemoteKeysApi(base), vpn: createVPNApi(base),
       diagnostics: createDiagnosticsApi(base), vault: createVaultApi(base), credentials: createCredentialsApi(base),
       sftp: createSftpApis(base), snippets: createSnippetsApi(base), sync: createSyncApi(base), update: createUpdateApi(base),
       about: createAboutApi(base), settings: createSettingsApi(base, () => runTargetTerminalSessionsApi(runTarget).shellProfiles()),

@@ -124,7 +124,7 @@ In every case, **Switch back to localhost** returns to the client's terminals. *
 |---|---|
 | The sshc engine on 〈name〉 is not running | Run one of the commands listed under it on the host: `sshc service install` (start it as a service) or `sshc open` (start it without a service) |
 | The host key of 〈name〉 has not been confirmed. | Connect to it once from a terminal on the client and accept its host key |
-| The host key of 〈name〉 changed. | Find out why in Known Hosts before connecting again |
+| The host key of 〈name〉 changed. | Find out why it changed, remove the old key in Known Hosts on the client, then connect again |
 | The host key of 〈name〉 is marked as revoked, so sshc does not connect to it. | Check the entry in Known Hosts |
 | Connecting to 〈name〉 needs a passphrase or password that is not saved. | Save it in Connections |
 | The SSH server on 〈name〉 does not allow forwarding (AllowTcpForwarding). | Set `AllowTcpForwarding` to `yes` or `local` in the host's `sshd_config` |

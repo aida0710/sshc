@@ -86,9 +86,23 @@ When `UserKnownHostsFile` names another file outside `~/.ssh` and `StrictHostKey
 
 When the file to save to, such as `~/.ssh/known_hosts`, is a symbolic link, sshc does not write through the link, so a new host does not connect. Hosts already saved still connect. To add a new host's key, connect to the host once with `ssh`. When `~/.ssh` itself is a symbolic link, keys are saved in the folder it points to.
 
-A changed saved key is rejected regardless of that setting. Non-interactive SSH, SFTP and public-key installation require known keys for the final host and every ProxyJump hop.
+Non-interactive SSH, SFTP and public-key installation require known keys for the final host and every ProxyJump hop.
 
-The Known Hosts screen lists and deletes only the entries in `~/.ssh/known_hosts`. Keys in `~/.ssh/known_hosts2`, in other files named by `UserKnownHostsFile` and in `GlobalKnownHostsFile` are not shown there. If a changed key in one of those files blocks a connection, edit that file directly. When `~/.ssh/known_hosts` is a symbolic link, the Known Hosts screen does not list it.
+The Known Hosts screen lists and deletes only the entries in `~/.ssh/known_hosts`. Keys in `~/.ssh/known_hosts2`, in other files named by `UserKnownHostsFile` and in `GlobalKnownHostsFile` are not shown there. When `~/.ssh/known_hosts` is a symbolic link, the Known Hosts screen does not list it.
+
+### When a saved key changed
+
+A key that differs from the saved one is rejected regardless of `StrictHostKeyChecking`. After sshc stops the connection, it shows the fingerprints of the saved key and the key offered now. Remove the saved key and reconnect only when you know why the key changed, such as a rebuilt server.
+
+| Where | How the keys are shown | How to remove the saved key |
+|---|---|---|
+| Terminal and SFTP | A card opens by itself; after you close it, open it with **Review key** | **Remove old key and reconnect** |
+| Terminal on a phone | Open the card with **Review key** | **Remove old key and reconnect** |
+| `sshc ssh` | In the terminal | Type `yes` |
+
+Only the lines of `~/.ssh/known_hosts` shown to you are removed. When a saved key is in another file, sshc names the file and the line, so edit that file directly.
+
+The next connection treats the new key as an unknown host key. Hosts configured with `StrictHostKeyChecking no` or `accept-new` save it and connect without confirmation; hosts configured with `yes` do not connect until you add it.
 
 ## ProxyCommand
 

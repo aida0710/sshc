@@ -22,6 +22,7 @@ import (
 
 	"sshc/internal/api"
 	"sshc/internal/session"
+	"sshc/internal/sshclient"
 	"sshc/internal/storage"
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
@@ -177,6 +178,14 @@ func (p *askingReadinessPTY) AnswerHostKey(fingerprint string, accept bool) bool
 	return true
 }
 
+// refusedReadinessPTY は、ホスト鍵が変わったので接続しなかった SSH の接続である。
+type refusedReadinessPTY struct {
+	*readinessPTY
+	change terminal.HostKeyChange
+}
+
+func (p *refusedReadinessPTY) HostKeyChange() (terminal.HostKeyChange, bool) { return p.change, true }
+
 type forwardingReadinessPTY struct {
 	*readinessPTY
 	forwards []terminal.Forward
@@ -258,6 +267,8 @@ type terminalFixture struct {
 	// askingHostKey makes the next SSH connections wait on a host key question.
 	askingHostKey bool
 	asking        []*askingReadinessPTY
+	// changedHostKey は、次に作る SSH の接続を断る、変わったホスト鍵である。nil なら断らない。
+	changedHostKey *terminal.HostKeyChange
 	// forwardBindFailure は、次に作る転送できるセッションの StartForward が返す失敗である。
 	forwardBindFailure error
 	// forwardUnreachable は、次に作る転送できるセッションで、確かめて開く転送の転送先へつなげなかった理由の語である。
@@ -300,6 +311,12 @@ func (f *terminalFixture) connect(alias string) terminal.Process {
 		f.passwordSavers = append(f.passwordSavers, saver)
 		ready.finishOpen(nil)
 		return saver
+	}
+	if f.changedHostKey != nil {
+		refused := &refusedReadinessPTY{readinessPTY: newReadinessPTY(process), change: *f.changedHostKey}
+		refused.finishOpen(sshclient.ErrHostKeyChanged)
+		process.exit(terminal.ExitInfo{Code: 255})
+		return refused
 	}
 	if f.askingHostKey {
 		asking := &askingReadinessPTY{readinessPTY: newReadinessPTY(process), question: &terminal.HostKeyQuestion{
@@ -846,6 +863,106 @@ func TestAHostKeyQuestionIsListedAndAnsweredFromTheAPI(t *testing.T) {
 	response, _ = fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions/absent/host-key", `{"fingerprint":"SHA256:offered","accept":true}`)
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("answer for an unknown session = %d", response.StatusCode)
+	}
+}
+
+// changedMirageKey は、保存済みの鍵と違う鍵を提示した接続先の、2つの鍵である。
+var changedMirageKey = terminal.HostKeyChange{
+	Alias: "mirage", HostName: "192.0.2.10",
+	Offered: terminal.OfferedHostKey{Type: "ssh-ed25519", Fingerprint: "SHA256:offered"},
+	Saved: []terminal.SavedHostKey{{
+		Path: "/home/ops/.ssh/known_hosts", Line: 12, Digest: "sha256:line", Hosts: []string{"192.0.2.10"},
+		Key: terminal.OfferedHostKey{Type: "ssh-ed25519", Fingerprint: "SHA256:saved"}, Deletable: true,
+	}},
+}
+
+// refuseHostKey は、このあとの SSH の接続が変わったホスト鍵で断られるかを決める。nil なら断られない。
+func (f *terminalFixture) refuseHostKey(change *terminal.HostKeyChange) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.changedHostKey = change
+}
+
+func openMirage(t *testing.T, fixture *terminalFixture) string {
+	t.Helper()
+	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"mirage"}`)
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("open = %d: %s", response.StatusCode, body)
+	}
+	var opened api.OpenTerminalSessionResponse
+	if err := json.Unmarshal([]byte(body), &opened); err != nil {
+		t.Fatal(err)
+	}
+	return opened.Session.Id
+}
+
+// listedOnceExited は、セッションが終わるのを待って、一覧に出るそのセッションを返す。
+func listedOnceExited(t *testing.T, fixture *terminalFixture, id string) api.TerminalSession {
+	t.Helper()
+	testwait.Until(t, func() bool {
+		session, ok := fixture.registry.Lookup(id)
+		return ok && session.View().State == terminal.StateExited
+	})
+	return onlyListedSession(t, fixture)
+}
+
+func onlyListedSession(t *testing.T, fixture *terminalFixture) api.TerminalSession {
+	t.Helper()
+	_, body := fixture.do(t, http.MethodGet, "/api/v1/terminal/sessions", "")
+	var list api.TerminalSessionList
+	if err := json.Unmarshal([]byte(body), &list); err != nil || len(list.Sessions) != 1 {
+		t.Fatalf("sessions = %s (%v), want one", body, err)
+	}
+	return list.Sessions[0]
+}
+
+func reconnectSession(t *testing.T, fixture *terminalFixture, id string) {
+	t.Helper()
+	if response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions/"+id+"/reconnect", ""); response.StatusCode != http.StatusOK {
+		t.Fatalf("reconnect = %d: %s", response.StatusCode, body)
+	}
+}
+
+func TestASessionRefusedForAChangedHostKeyListsTheKeysUntilItConnects(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	fixture.refuseHostKey(&changedMirageKey)
+	id := openMirage(t, fixture)
+
+	change := listedOnceExited(t, fixture, id).HostKeyChange
+	if change == nil || change.Alias != "mirage" || change.Fingerprint != "SHA256:offered" || len(change.SavedKeys) != 1 {
+		t.Fatalf("change = %+v", change)
+	}
+	if saved := change.SavedKeys[0]; saved.Line != 12 || saved.Digest != "sha256:line" || saved.Fingerprint != "SHA256:saved" || !saved.Deletable {
+		t.Errorf("saved key = %+v", saved)
+	}
+
+	// 古い鍵を残したまま再接続すると、また断られる。確かめる鍵は、そのたびに出す。
+	reconnectSession(t, fixture, id)
+	if again := listedOnceExited(t, fixture, id); again.HostKeyChange == nil {
+		t.Error("a reconnect refused for the same key does not report the change")
+	}
+
+	fixture.refuseHostKey(nil)
+	reconnectSession(t, fixture, id)
+	if connected := onlyListedSession(t, fixture); connected.HostKeyChange != nil {
+		t.Errorf("a reconnected session still reports the change: %+v", connected.HostKeyChange)
+	}
+}
+
+// サーバーを作り直すと、つながっていたセッションが切れ、自動再接続が新しい鍵に出会う。
+func TestAnAutomaticReconnectStoppedByAChangedHostKeyListsTheKeys(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	fixture.registry.ReconnectDelay = func(int) time.Duration { return 0 }
+	id := openMirage(t, fixture)
+	fixture.refuseHostKey(&changedMirageKey)
+	fixture.mutex.Lock()
+	connected := fixture.ssh[0]
+	fixture.mutex.Unlock()
+	connected.exit(terminal.ExitInfo{Code: terminal.ExitCodeUnknown, TransportLost: true})
+
+	stopped := listedOnceExited(t, fixture, id)
+	if stopped.Problem != "host_key_changed" || stopped.HostKeyChange == nil {
+		t.Errorf("session = problem %q, change %+v, want the changed key", stopped.Problem, stopped.HostKeyChange)
 	}
 }
 

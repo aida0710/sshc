@@ -2,9 +2,12 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"sshc/internal/sshclient"
 	"sshc/internal/storage"
+	"sshc/internal/terminal"
 )
 
 // errProxyLoginRequired は、ProxyCommand の AWS SSO の認証が切れたことを CLI の英語で言う。
@@ -29,5 +32,20 @@ func describeConnectionFailure(err error) error {
 	case errors.Is(err, storage.ErrPendingTransaction):
 		return errors.New(pendingTransactionAdvice)
 	}
+	if change, changed := sshclient.HostKeyChangeOf(err); changed && !change.SavedKeysDeletable() {
+		return fmt.Errorf("%w; sshc cannot edit %s. If you know why the key changed, remove the line yourself, then connect again",
+			err, undeletableSavedKeyPlaces(change))
+	}
 	return err
+}
+
+// undeletableSavedKeyPlaces は、sshc が書き換えられない古い鍵のファイルと行を並べる。
+func undeletableSavedKeyPlaces(change terminal.HostKeyChange) string {
+	var places []string
+	for _, saved := range change.Saved {
+		if !saved.Deletable {
+			places = append(places, fmt.Sprintf("%s line %d", saved.Path, saved.Line))
+		}
+	}
+	return strings.Join(places, ", ")
 }

@@ -58,7 +58,7 @@ A session that failed to connect shows a short reason on the second line of its 
 | No network | Cannot reach the network. Check the client's network connection. | The network of the client (the machine that shows the screen) |
 | Not reachable | The connection cannot be reached. Check the network and its power. | The network route, VPN |
 | Closed by the other side | The other side closed the connection. Check its SSH server. | The host's SSH server log |
-| Host key changed | The host key changed. Review Known Hosts before connecting again. | Why it changed, in Known Hosts |
+| Host key changed | The host key changed. Compare the saved key with the one offered now before connecting again. | Why it changed. If you know why, remove the old key from the card that compares the two keys |
 | Host key not accepted | A key that is not in known_hosts, was declined, or is revoked | Known Hosts |
 | Authentication failed | The password, key or passphrase was not accepted | The authentication settings in Connections |
 | Disconnected, could not reconnect | Automatic reconnecting reached its limit | Fix the reason above, then **Reconnect** |

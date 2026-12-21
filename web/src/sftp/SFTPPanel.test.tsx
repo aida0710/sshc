@@ -7,6 +7,7 @@ import { remoteMetadataApi } from "./remoteMetadataApi";
 import { SFTPPanel } from "./SFTPPanel";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 import { ApiError } from "../api/client";
+import { knownHostsApi } from "../api/knownHosts";
 import { sftpTransferManager } from "./transferManager";
 import { ToastProvider } from "../ui/ToastProvider";
 import { resetSettingsForTests } from "../settings/settingsStore";
@@ -78,6 +79,8 @@ describe("SFTPPanel uploads", () => {
 	await Promise.all(sftpTransferManager.getSnapshot().map((job) => sftpTransferManager.cancel(job.id)));
 	await sftpTransferManager.clearFinished();
     vi.clearAllMocks();
+    // 前のテストが答えさせた接続の試行（尋ねているホスト鍵、変わったホスト鍵）を、次のテストに残さない。
+    api.connectionAttempt.mockReset();
     api.list.mockResolvedValue({ path: "/remote", entries: [] });
     api.readText.mockResolvedValue({
       entry: { name: "app.log", path: "/var/log/app.log", type: "file", size: 12, mode: "0644", modifiedAt: "", revision: "rev" },
@@ -938,8 +941,31 @@ describe("SFTPPanel uploads", () => {
       render(<SFTPPanel aliases={["edge"]} />);
       await chooseHost("edge");
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("The host key changed. Review Known Hosts before connecting again.");
+      expect(await screen.findByRole("alert")).toHaveTextContent("The host key changed. Compare the saved key with the one offered now before connecting again.");
       expect(screen.queryByRole("region", { name: "Check the host key of edge" })).not.toBeInTheDocument();
+    });
+
+    it("shows the changed key next to the saved one, and connects again once the old key is removed", async () => {
+      const deleteKnownHosts = vi.spyOn(knownHostsApi, "deleteKnownHosts").mockResolvedValue({ changed: true, transactionId: "removed" });
+      const hostKeyChange = {
+        alias: "edge", hostName: "edge.example", keyType: "ssh-ed25519", fingerprint,
+        savedKeys: [{ path: "/home/ops/.ssh/known_hosts", line: 4, digest: "sha256:line", hosts: ["edge.example"], hashed: false, keyType: "ssh-ed25519", fingerprint: "SHA256:saved", deletable: true }],
+      };
+      api.list.mockRejectedValueOnce(new ApiError("host_key_changed", 502, null));
+      api.connectionAttempt.mockResolvedValue({ log: [], finished: true, hostKeyChange });
+      render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+
+      const card = await screen.findByRole("region", { name: "The host key of edge changed" });
+      expect(card).toHaveTextContent(`ED25519 ${fingerprint}`);
+      expect(card).toHaveTextContent("ED25519 SHA256:saved");
+      expect(deleteKnownHosts).not.toHaveBeenCalled();
+
+      api.list.mockResolvedValueOnce({ path: "/remote", entries: [] });
+      await userEvent.click(within(card).getByRole("button", { name: "Remove old key and reconnect" }));
+      expect(deleteKnownHosts).toHaveBeenCalledExactlyOnceWith([{ line: 4, digest: "sha256:line" }], "/home/ops/.ssh/known_hosts");
+      expect(await screen.findByTestId("sftp-current-path")).toHaveAttribute("data-path", "/remote");
+      expect(card).not.toBeInTheDocument();
     });
   });
 

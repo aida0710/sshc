@@ -53,7 +53,7 @@ func remoteEngineRefusal(alias string, refusal engineProblem) string {
 		case "prompt_unavailable":
 			return fmt.Sprintf("connecting to %s needs a passphrase, password or one-time code that is not saved; save it in Connections, or unlock the vault with sshc vault unlock", alias)
 		case "host_key_changed":
-			return fmt.Sprintf("the host key of %s does not match the one in known_hosts; find out why it changed before you connect, and fix known_hosts in Known Hosts", alias)
+			return fmt.Sprintf("the host key of %s does not match the one in known_hosts; find out why it changed, then run sshc ssh %s to compare the keys and remove the saved one", alias, alias)
 		case "host_key_revoked":
 			return fmt.Sprintf("the host key of %s is revoked (marked @revoked in known_hosts or listed in RevokedHostKeys); sshc does not connect to it", alias)
 		}

@@ -24,18 +24,20 @@ type Shown = {
   link?: StreamLink;
   restored?: boolean;
   recovery?: SessionRecovery;
+  onReviewHostKey?: () => void;
   onLinkNow?: () => void;
   onLinkStop?: () => void;
   onCloseSession?: () => void;
 };
 
-function Pill({ session = connected, link = live, restored = false, recovery, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession }: Shown) {
+function Pill({ session = connected, link = live, restored = false, recovery, onReviewHostKey, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession }: Shown) {
   return (
     <TerminalOfflinePill
       state={{ cover: offlineCoverFor(session, link), restored }}
       session={session}
       placement="bottom"
       recovery={recovery}
+      onReviewHostKey={onReviewHostKey}
       onLinkNow={onLinkNow}
       onLinkStop={onLinkStop}
       onCloseSession={onCloseSession}
@@ -56,6 +58,17 @@ afterEach(() => {
 });
 
 describe("切れているターミナルの知らせ", () => {
+  it("ホスト鍵が変わって接続できなかったときは、鍵を確かめる枠を開くボタンを添える", async () => {
+    const onReviewHostKey = vi.fn();
+    const { rerender } = render(<Pill session={exited({ problem: "host_key_changed", code: 255 })} recovery={recoveryOf()} onReviewHostKey={onReviewHostKey} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Review key" }));
+    expect(onReviewHostKey).toHaveBeenCalledOnce();
+
+    rerender(<Pill session={exited({ problem: "connection_refused", code: 255 })} recovery={recoveryOf()} />);
+    expect(screen.queryByRole("button", { name: "Review key" })).toBeNull();
+  });
+
   it("つながっているあいだは何も出さない", () => {
     render(<Pill />);
 

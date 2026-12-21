@@ -6083,6 +6083,8 @@ components:
         # 接続が known_hosts に無いホスト鍵を受け入れるかの答えを待っているあいだだけある。
         # 答えは POST /sessions/{id}/host-key か、ターミナルで yes／no と打つ。
         hostKeyQuestion: { $ref: "#/components/schemas/TerminalHostKeyQuestion" }
+        # ホスト鍵が known_hosts の鍵と違うので接続せずに終わったセッション（problem が host_key_changed）にある。
+        hostKeyChange: { $ref: "#/components/schemas/HostKeyChange" }
         # 接続が認証の問い（パスワードなど）への入力を待っているあいだだけ true。接続の途中で届く入力のうち、
         # エンジンが捨てないのはこの答えだけなので、スマホの入力欄はこれを見て送れるかを決める。
         awaitingPrompt: { type: boolean }
@@ -6640,6 +6642,39 @@ components:
         # 鍵の種類（ssh-ed25519 など）と、OpenSSH と同じ SHA256 のフィンガープリント。
         keyType: { type: string }
         fingerprint: { type: string }
+    HostKeyChange:
+      type: object
+      additionalProperties: false
+      required: [alias, hostName, keyType, fingerprint, savedKeys]
+      properties:
+        # 鍵を提示したホスト。ProxyJump では踏み台のこともある。
+        alias: { type: string }
+        hostName: { type: string }
+        # 今回提示された鍵の種類と、OpenSSH と同じ SHA256 のフィンガープリント。
+        keyType: { type: string }
+        fingerprint: { type: string }
+        # このホストについて別の鍵を書いている known_hosts の行。
+        savedKeys:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/SavedHostKey" }
+    SavedHostKey:
+      type: object
+      additionalProperties: false
+      required: [path, line, digest, hosts, hashed, keyType, fingerprint, deletable]
+      properties:
+        path: { type: string }
+        # line と digest は、削除（POST /known-hosts/delete）の entries にそのまま渡す。
+        line: { type: integer }
+        digest: { type: string }
+        hosts:
+          type: array
+          items: { type: string }
+        hashed: { type: boolean }
+        keyType: { type: string }
+        fingerprint: { type: string }
+        # 削除できるのは ~/.ssh/known_hosts の行だけである。ほかのファイルとシンボリックリンクの行は false。
+        deletable: { type: boolean }
     TerminalPasswordSaveAnswer:
       type: object
       additionalProperties: false
@@ -9017,6 +9052,8 @@ components:
         # 接続が known_hosts に無いホスト鍵を受け入れるかを尋ねているあいだだけある。ターミナルの
         # セッションの hostKeyQuestion と同じ形。
         hostKeyQuestion: { $ref: "#/components/schemas/TerminalHostKeyQuestion" }
+        # ホスト鍵が known_hosts の鍵と違うので接続しなかった試行にある。ターミナルのセッションの hostKeyChange と同じ形。
+        hostKeyChange: { $ref: "#/components/schemas/HostKeyChange" }
         log:
           description: Connection log lines at the configured verbosity, oldest first, without line endings. A failed attempt ends with the reason.
           type: array

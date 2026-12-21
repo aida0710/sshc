@@ -9,6 +9,10 @@ export type KnownHostEntry = components["schemas"]["KnownHostEntry"];
 export type KnownHostsChangeResponse = components["schemas"]["KnownHostsChangeResponse"];
 export type KnownHostsScanResponse = components["schemas"]["KnownHostsScanResponse"];
 export type KnownHostCandidate = components["schemas"]["KnownHostCandidate"];
+// HostKeyChange は、ホスト鍵が変わったので接続しなかった接続先の、今回の鍵と比べた known_hosts の行である。
+// ターミナルのセッションと SFTP の接続の試行が返す。
+export type HostKeyChange = components["schemas"]["HostKeyChange"];
+export type SavedHostKey = components["schemas"]["SavedHostKey"];
 
 const KNOWN_HOSTS_DELETE_ACTION_KIND = "known_hosts.delete";
 const KNOWN_HOSTS_SCAN_ACTION_KIND = "known_hosts.scan";

@@ -93,7 +93,7 @@ After reconnecting gives up, and after a session ends, the terminal stays dimmed
 | State | Notice at the bottom |
 | --- | --- |
 | Reconnecting gave up or was stopped, or the host disconnected | "Disconnected" with the reason, **Reconnect** and **Close** |
-| The connection could not be made (also when reconnecting stopped for a changed host key and the like) | "Could not connect" with the reason, **Reconnect** and **Close** |
+| The connection could not be made (also when reconnecting stopped for a changed host key and the like) | "Could not connect" with the reason, **Reconnect** and **Close**, or, when the host key changed, a card that compares the two keys; after you close it, open it with **Review key** |
 | The shell ended, for example with `exit` | "Session ended", **Reconnect** (SSH only) and **Close** |
 
 | Action | Result |

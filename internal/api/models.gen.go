@@ -1314,6 +1314,15 @@ type HostIdentity struct {
 	Path  string `json:"path"`
 }
 
+// HostKeyChange defines model for HostKeyChange.
+type HostKeyChange struct {
+	Alias       string         `json:"alias"`
+	Fingerprint string         `json:"fingerprint"`
+	HostName    string         `json:"hostName"`
+	KeyType     string         `json:"keyType"`
+	SavedKeys   []SavedHostKey `json:"savedKeys"`
+}
+
 // IssueActionRequest defines model for IssueActionRequest.
 type IssueActionRequest struct {
 	Kind   string `json:"kind"`
@@ -1973,6 +1982,7 @@ type SFTPComparisonMode string
 // SFTPConnectionAttempt defines model for SFTPConnectionAttempt.
 type SFTPConnectionAttempt struct {
 	Finished        bool                     `json:"finished"`
+	HostKeyChange   *HostKeyChange           `json:"hostKeyChange,omitempty"`
 	HostKeyQuestion *TerminalHostKeyQuestion `json:"hostKeyQuestion,omitempty"`
 
 	// Log Connection log lines at the configured verbosity, oldest first, without line endings. A failed attempt ends with the reason.
@@ -2122,6 +2132,18 @@ type SFTPTextFile struct {
 	Contents string    `json:"contents"`
 	Entry    SFTPEntry `json:"entry"`
 	Revision string    `json:"revision"`
+}
+
+// SavedHostKey defines model for SavedHostKey.
+type SavedHostKey struct {
+	Deletable   bool     `json:"deletable"`
+	Digest      string   `json:"digest"`
+	Fingerprint string   `json:"fingerprint"`
+	Hashed      bool     `json:"hashed"`
+	Hosts       []string `json:"hosts"`
+	KeyType     string   `json:"keyType"`
+	Line        int      `json:"line"`
+	Path        string   `json:"path"`
 }
 
 // SetTerminalSessionTitleRequest defines model for SetTerminalSessionTitleRequest.
@@ -2744,6 +2766,7 @@ type TerminalSession struct {
 	AwaitingPrompt       *bool                       `json:"awaitingPrompt,omitempty"`
 	Exited               *TerminalExit               `json:"exited,omitempty"`
 	Forwards             *[]TerminalForward          `json:"forwards,omitempty"`
+	HostKeyChange        *HostKeyChange              `json:"hostKeyChange,omitempty"`
 	HostKeyQuestion      *TerminalHostKeyQuestion    `json:"hostKeyQuestion,omitempty"`
 	Id                   string                      `json:"id"`
 	Kind                 TerminalSessionKind         `json:"kind"`

@@ -2,11 +2,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { PanelState } from "../ui/PanelState";
 
-// SFTPConnectionStatus stands in for the file list while a tab waits for its
-// SSH connection, and after the connection failed. One line says the stage or
-// the reason; below it come the lines the connection log setting asks for, as
-// a terminal shows them while it connects. While the connection waits on the
-// person (a host key question), the question takes the place of that line.
+// SFTPConnectionStatus は、タブがSSHの接続を待つあいだと、接続に失敗したあとに、ファイルの一覧の代わりに出す。1行で
+// 段階か理由を言い、その下に、接続ログの設定が求める行を、接続中のターミナルと同じように出す。接続がユーザーの答えを
+// 待つあいだ（ホスト鍵の問い）と、失敗のあとに変わったホスト鍵を確かめるあいだは、その1行の代わりに question を出す。
 export function SFTPConnectionStatus({
   tone,
   title,

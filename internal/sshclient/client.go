@@ -320,9 +320,24 @@ type hopConnection struct {
 // ホスト鍵の問いに答えを待っている間に、サーバーが接続を切ることがある（sshd の LoginGraceTime、
 // 既定 120 秒）。受け入れた鍵は known_hosts へ書いてあるので、切られていたらつなぎ直す。同じ
 // lookup を渡すので、known_hosts に書けなかった接続でも同じ鍵をもう一度尋ねない。
+//
+// 鍵が変わったホストは、断って接続を閉じてから、古い鍵を削除するかを尋ねる（offerToDeleteSaved）。
 func (d Dialer) connectOne(ctx context.Context, request hopConnection) (*ssh.Client, error) {
 	hostKeys := d.HostKeys.lookup(request.target)
 	client, err := d.attemptHop(ctx, request, hostKeys)
+	if change, changed := HostKeyChangeOf(err); changed && ctx.Err() == nil {
+		deleted, deleteErr := d.HostKeys.offerToDeleteSaved(change, request.prompt)
+		if deleteErr != nil {
+			return nil, fmt.Errorf("%w; %w", err, deleteErr)
+		}
+		if !deleted {
+			return nil, err
+		}
+		request.trace.announce("known_hostsから古い鍵を削除しました。再接続します。")
+		// 今度の照合は、このホストを未知のホストとして StrictHostKeyChecking に従わせる。
+		hostKeys = d.HostKeys.lookup(request.target)
+		client, err = d.attemptHop(ctx, request, hostKeys)
+	}
 	if err == nil || ctx.Err() != nil || !hostKeys.tookConfirmation() || !lostWhileAnswering(err) {
 		return client, err
 	}

@@ -8,6 +8,7 @@ import (
 
 	"sshc/internal/sshclient"
 	"sshc/internal/storage"
+	"sshc/internal/terminal"
 )
 
 // sshclient は AWS SSO の認証切れに、sshcエンジンのターミナル向けの日本語の案内を
@@ -55,5 +56,34 @@ func TestConnectionFailuresWithoutAnEnglishSentenceAreReportedAsTheyAre(t *testi
 	refused := errors.New("dial tcp 192.0.2.10:22: connect: connection refused")
 	if got := describeConnectionFailure(refused); got != refused {
 		t.Fatalf("failure = %v, want %v unchanged", got, refused)
+	}
+}
+
+func hostKeyChangeSavedIn(saved ...terminal.SavedHostKey) error {
+	return fmt.Errorf("ssh: handshake failed: %w", &sshclient.HostKeyChangedError{Change: terminal.HostKeyChange{Alias: "mirage", Saved: saved}})
+}
+
+// ターミナルの無い実行は尋ねないので、2つの鍵を比べて古い鍵を削除できる接続の仕方を案内する。
+func TestAChangedHostKeyInANonInteractiveRunPointsToTheInteractiveConnection(t *testing.T) {
+	refused := hostKeyChangeSavedIn(terminal.SavedHostKey{Path: "/home/ops/.ssh/known_hosts", Line: 12, Deletable: true})
+
+	if sentence := runAdvice(refused, "mirage").Error(); !strings.Contains(sentence, "sshc ssh mirage") {
+		t.Errorf("failure = %q, want the command that compares the keys", sentence)
+	}
+}
+
+func TestAChangedHostKeyInAFileSSHCDoesNotEditNamesTheFileAndTheLine(t *testing.T) {
+	refused := hostKeyChangeSavedIn(
+		terminal.SavedHostKey{Path: "/home/ops/.ssh/known_hosts", Line: 12, Deletable: true},
+		terminal.SavedHostKey{Path: "/etc/ssh/ssh_known_hosts", Line: 3},
+	)
+	for mode, failure := range map[string]error{
+		"sshc ssh":                   describeConnectionFailure(refused),
+		"sshc ssh --non-interactive": runAdvice(refused, "mirage"),
+	} {
+		sentence := failure.Error()
+		if !strings.Contains(sentence, "/etc/ssh/ssh_known_hosts line 3") || strings.Contains(sentence, "line 12") {
+			t.Errorf("%s: failure = %q, want only the line sshc cannot remove", mode, sentence)
+		}
 	}
 }
