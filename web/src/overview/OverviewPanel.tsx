@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Overview } from "../api/config";
 import type { RecentConnectionList } from "../api/recentConnections";
 import type { SyncStatus } from "../api/sync";
@@ -15,6 +15,8 @@ import { ConnectionStartTiles } from "../connections/ConnectionStartTiles";
 import { attentionNoticesOf } from "../connections/noticeKinds";
 import { PanelState } from "../ui/PanelState";
 import { formatOptionalDateTime } from "../ui/format";
+import { useRequestGeneration } from "../ui/useRequestGeneration";
+import { useDeletionUndone } from "../undo/useDeletionUndone";
 
 export type OverviewDestination = "Connections" | "Config" | "Sync" | "History";
 
@@ -61,24 +63,28 @@ export function OverviewPanel({
   // 別に持つ。SSH設定を読めなかったときは overview を null にする。
   const [listsFailed, setListsFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const reading = useRequestGeneration();
+
+  const readLists = useCallback(async () => {
+    const isCurrent = reading.begin();
+    const [workspace, remote, history] = await Promise.allSettled([loadOverview(), loadSync(), loadRecent()]);
+    if (!isCurrent()) return;
+    setOverview(workspace.status === "fulfilled" ? workspace.value : null);
+    // 読めなかったときは、前に読んだもの（リモートセッションを替える前のエンジンのものかもしれない）を出さない。
+    setSync(remote.status === "fulfilled" ? remote.value : null);
+    if (history.status === "fulfilled") setRecent(history.value.connections);
+    setListsFailed(history.status === "rejected");
+    setLoading(false);
+  }, [reading, loadOverview, loadSync, loadRecent]);
 
   useEffect(() => {
-    let active = true;
     // Another engine's lists are not this one's: until these are read, Home shows that it is reading.
     setLoading(true);
-    void Promise.allSettled([loadOverview(), loadSync(), loadRecent()]).then(([workspace, remote, history]) => {
-      if (!active) return;
-      setOverview(workspace.status === "fulfilled" ? workspace.value : null);
-      // 読めなかったときは、前に読んだもの（リモートセッションを替える前のエンジンのものかもしれない）を出さない。
-      setSync(remote.status === "fulfilled" ? remote.value : null);
-      if (history.status === "fulfilled") setRecent(history.value.connections);
-      setListsFailed(history.status === "rejected");
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [loadOverview, loadSync, loadRecent, loadAttempt]);
+    void readLists();
+    return reading.retire;
+  }, [reading, readLists, loadAttempt]);
+  // 削除を取り消したあとは、一覧と打った検索の文字を残したまま読み直す。
+  useDeletionUndone(readLists);
 
   function reload() {
     setLoadAttempt((attempt) => attempt + 1);

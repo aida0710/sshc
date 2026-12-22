@@ -6,6 +6,7 @@ import { configApi } from "../api/config";
 import { ApiError } from "../api/client";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { LanguageProvider } from "../i18n/context";
+import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
@@ -162,6 +163,18 @@ describe("HistoryPanel", () => {
     render(<HistoryPanel />);
 
     expect(await screen.findByText(/1 of 2 files were written/)).not.toHaveTextContent("2026-08-05T11:59:00Z");
+  });
+
+  it("reads the history again when a deletion made on another screen is undone here", async () => {
+    const history = (undoneDeletions: number) => (
+      <UndoneDeletionsContext.Provider value={undoneDeletions}><HistoryPanel /></UndoneDeletionsContext.Provider>
+    );
+    const { rerender } = render(history(0));
+    await screen.findByText("Completed");
+    vi.mocked(configApi.history).mockClear();
+
+    rerender(history(1));
+    await waitFor(() => expect(configApi.history).toHaveBeenCalledTimes(1));
   });
 
   it("leaves the loading state and reports a history request failure", async () => {

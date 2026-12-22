@@ -130,7 +130,8 @@ func (s *Service) planFileRename(graph *config.Graph, request EditRequest) (plan
 	if !precondition.Exists {
 		return prepared, nil
 	}
-	relocated := RelocateHostIdentities(stored, request.Path, request.DestinationPath)
+	arriving := connectionsIn(request.DestinationPath, config.Parse(current))
+	relocated := RelocateHostIdentities(WithoutHosts(stored, arriving), request.Path, request.DestinationPath)
 	change, err := s.metadata.Change(relocated, precondition)
 	if err != nil {
 		return planned{}, err

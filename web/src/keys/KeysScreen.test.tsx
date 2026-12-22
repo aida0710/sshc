@@ -10,6 +10,7 @@ import type { KeyInventoryResponse, KeysApi } from "./api";
 import type { KeySecretsApi } from "./secretsApi";
 import type { AboutApi } from "../api/about";
 import { WithDeletionUndo } from "../testing/deletionUndo";
+import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
 
 function buildSecrets(overrides: Partial<KeySecretsApi> = {}): KeySecretsApi {
   const listed = {
@@ -1137,6 +1138,19 @@ describe("KeysScreen", () => {
 
     await waitFor(() => expect(api.restore).toHaveBeenCalledWith("entry-1"));
     expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
+  });
+
+  it("lists the keys again when a move to the trash is undone after the screen was left and opened again", async () => {
+    const api = buildApi();
+    const keys = (undoneDeletions: number) => (
+      <UndoneDeletionsContext.Provider value={undoneDeletions}><KeysScreen api={api} /></UndoneDeletionsContext.Provider>
+    );
+    const { rerender } = render(keys(0));
+    await screen.findByRole("button", { name: "id_work" });
+    expect(api.inventory).toHaveBeenCalledTimes(1);
+
+    rerender(keys(1));
+    await waitFor(() => expect(api.inventory).toHaveBeenCalledTimes(2));
   });
 
   it("says why moving a key to the trash could not be undone when its old place is taken", async () => {

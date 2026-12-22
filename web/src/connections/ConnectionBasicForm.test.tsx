@@ -161,6 +161,19 @@ function renderForm(overrides: HarnessOverrides = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ConnectionBasicForm", () => {
+  it("takes no typing while the changes are being saved, so that reading them back drops nothing", async () => {
+    const user = userEvent.setup();
+    let finish: () => void = () => undefined;
+    renderForm({ onSave: () => new Promise((resolve) => { finish = resolve; }) });
+    const port = await screen.findByLabelText("Port");
+    await user.type(port, "2222");
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+
+    expect(port).toBeDisabled();
+    await act(async () => finish());
+    expect(port).toBeEnabled();
+  });
+
   describe("the connection it goes through", () => {
     const savedAliases = ["edge", "bastion", "gateway"];
     const jump = (value: string): HostDetail["form"]["fields"][number] => ({ keyword: "ProxyJump", values: [value], line: 2, category: "jump", editable: true });
@@ -180,6 +193,20 @@ describe("ConnectionBasicForm", () => {
       expect(within(field).getAllByRole("option").map((option) => option.textContent)).toEqual(["None (connect directly)", "bastion", "gateway", "Other (type it)"]);
       await saveJump(user, "bastion");
       await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: { action: "set", value: "bastion" } })));
+    });
+
+    it("goes back to the list when a typed destination is discarded", async () => {
+      const user = userEvent.setup();
+      renderForm({ savedAliases, detail: buildDetail([jump("bastion")]) });
+      const field = await screen.findByLabelText("Connect through");
+      await user.selectOptions(field, "Other (type it)");
+      const typed = screen.getByLabelText("Connect through (typed)");
+      await user.clear(typed);
+      await user.type(typed, "ops@mirage:2222");
+      await user.click(await screen.findByRole("button", { name: "Discard changes" }));
+
+      expect(screen.getByLabelText("Connect through")).toHaveDisplayValue("bastion");
+      expect(screen.queryByLabelText("Connect through (typed)")).not.toBeInTheDocument();
     });
 
     it("goes back to what the group says, naming it", async () => {

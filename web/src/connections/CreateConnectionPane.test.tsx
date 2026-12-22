@@ -472,6 +472,21 @@ describe("CreateConnectionPane", () => {
     expect(harness.createConnection).toHaveBeenCalledWith(expect.not.objectContaining({ proxyJump: expect.anything() }));
   });
 
+  it("keeps a typed destination while it passes through the name of the new connection", async () => {
+    const user = userEvent.setup();
+    const harness = renderPane({ aliases: ["bastion"] });
+    await chooseAuthentication(user, "SSH private key");
+    await user.type(screen.getByLabelText("Host name or IP address"), "web.example.com");
+    await user.type(screen.getByLabelText("Connection name"), "pelican");
+    await user.selectOptions(screen.getByLabelText("Connect through"), "Other (type it)");
+    const typed = screen.getByLabelText("Connect through (typed)");
+    await user.type(typed, "pelican-gw");
+    expect(typed).toHaveValue("pelican-gw");
+
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    await waitFor(() => expect(harness.createConnection).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: "pelican-gw" })));
+  });
+
   it("lists each connection to go through once, by name", async () => {
     renderPane({ aliases: ["web", "bastion", "web"] });
     const options = await screen.findAllByRole("option", { name: /^(web|bastion)$/ });
