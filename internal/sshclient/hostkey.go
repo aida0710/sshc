@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -257,6 +258,11 @@ var defaultHostKeyAlgorithms = []string{
 // ある。OpenSSH が同じ場面で ed25519 を選ぶのは、すでに持っている種類を
 // 先に置いているからで、ここがしているのはそれと同じことである。
 //
+// 持っていない種類も、既定の順で後ろに続ける。作り直したサーバーは、known_hosts にある種類の鍵を持って
+// いないことがある。持っている種類だけを名乗ると、鍵を受け取る前に「共通のアルゴリズムが無い」で終わり、
+// 鍵が変わったことを伝えられない。違う種類の鍵が来ても、known_hosts にこのホストの行があれば変わった鍵として
+// 断る（verifyAgainstKnownHosts）ので、確かめずに受け入れることはない。
+//
 // 設定に HostKeyAlgorithms が書かれていれば、それが順序である。OpenSSH は
 // その指定があるとき known_hosts による並べ替えを行わない。ユーザーが決めた順を、
 // こちらの都合で作り変えない。
@@ -271,23 +277,23 @@ func (lookup *hostKeyLookup) algorithms() []string {
 	// 返り、そこが接続を止める。
 	entries, _ := lookup.hostEntries()
 	var algorithms []string
-	seen := map[string]bool{}
 	for _, found := range entries {
 		// 印の付いた行は、この接続で受け入れる鍵ではない。@revoked は拒む鍵で
 		// あり、@cert-authority は鍵ではなく署名者である。
 		if found.entry.Marker != "" {
 			continue
 		}
-		for _, algorithm := range signatureAlgorithms(found.entry.KeyType) {
-			if seen[algorithm] {
-				continue
-			}
-			seen[algorithm] = true
+		algorithms = appendMissing(algorithms, signatureAlgorithms(found.entry.KeyType))
+	}
+	return appendMissing(algorithms, defaultHostKeyAlgorithms)
+}
+
+// appendMissing は、algorithms に無いものだけを、additional の順で後ろに足す。
+func appendMissing(algorithms, additional []string) []string {
+	for _, algorithm := range additional {
+		if !slices.Contains(algorithms, algorithm) {
 			algorithms = append(algorithms, algorithm)
 		}
-	}
-	if len(algorithms) == 0 {
-		return defaultHostKeyAlgorithms
 	}
 	return algorithms
 }
