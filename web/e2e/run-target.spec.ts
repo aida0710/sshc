@@ -669,9 +669,12 @@ test("switches the remote session by name from the command search, by its number
 test("opens the settings of a remote session's connection on this machine from its menu, and frames the window in the colour given there", async ({ page, installation }) => {
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", "web")] });
   await openApplication(page, installation);
+  // bastion を選ぶと、画面は bastion の SSH 設定を1度読む。枠より遅れて読むことがあるので、読み始めてから数える。
+  const bastionConfigurationAsked = page.waitForRequest((request) => new URL(request.url()).pathname === `${bastionBase}/config/overview`);
   await chooseBastion(page);
   const frame = page.locator("[data-remote-session-frame]");
   await expect(frame).toBeVisible();
+  await bastionConfigurationAsked;
   const asked: string[] = [];
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
 
@@ -684,7 +687,7 @@ test("opens the settings of a remote session's connection on this machine from i
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect(save).toBeHidden();
-  expect(asked.filter((path) => path.startsWith("/api/v1/engines/bastion/config"))).toEqual([]);
+  expect(asked.filter((path) => path.startsWith(`${bastionBase}/config`))).toEqual([]);
 
   await chooseBastion(page);
   await expect(frame).toHaveCSS("border-top-color", "rgb(47, 127, 216)");
