@@ -1,3 +1,4 @@
+import { failureCode } from "../api/client";
 import type { ConfigApi } from "../api/config";
 import { connectionAliasFromHostName, uniqueConnectionAlias } from "../connections/connectionAliasFromHost";
 import type { DirectDestination } from "../connections/directDestination";
@@ -46,8 +47,9 @@ export function useDirectDestinationActions({ config: configApi, aliases, canSav
       });
       onSaved();
       await open(created.identity.alias, undefined, workspaceId);
-    } catch {
-      showToast(t("directDestination.saveFailed"));
+    } catch (error) {
+      const cancelled = failureCode(error) === "authentication_routes_changed";
+      showToast(t(cancelled ? "refusal.authentication_routes_changed" : "directDestination.saveFailed"));
     }
   }
 

@@ -128,7 +128,7 @@ func TestADeletedFileCanBeRestoredFromHistory(t *testing.T) {
 		t.Fatalf("History does not offer the deleted file back: %#v", restorable)
 	}
 
-	if _, err := service.Restore(result.TransactionID, "work/lon.conf"); err != nil {
+	if _, err := service.Restore(RestoreRequest{TransactionID: result.TransactionID, Path: "work/lon.conf"}); err != nil {
 		t.Fatalf("Restore = %v", err)
 	}
 	if got := readWorkspace(t, root, "work/lon.conf"); got != base {
@@ -170,7 +170,7 @@ func Testファイルを消すとその中の接続先のsshc固有の設定も�
 	later := loadMetadata(t, service)
 	later.Hosts[0].Tags = []string{"jump", "later"}
 	seedMetadata(t, service, later)
-	if _, err := service.Restore(result.TransactionID, "work/lon.conf"); err != nil {
+	if _, err := service.Restore(RestoreRequest{TransactionID: result.TransactionID, Path: "work/lon.conf"}); err != nil {
 		t.Fatalf("Restore = %v", err)
 	}
 	restored := loadMetadata(t, service).Hosts

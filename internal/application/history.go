@@ -12,6 +12,9 @@ import (
 
 var ErrUnknownRecoveryAction = errors.New("unknown recovery action")
 
+// restoreOperation は、履歴に残す、復元の操作の名前である。
+const restoreOperation = "config.restore"
+
 func (s *Service) Pending() ([]PendingView, error) {
 	pending, err := s.manager.Pending()
 	if err != nil {
@@ -98,76 +101,90 @@ func (s *Service) reloadVaultAfterRestore(written []string) {
 	}
 }
 
-func (s *Service) Restore(identifier, relative string) (SaveResult, error) {
-	s.saveMutex.Lock()
-	defer s.saveMutex.Unlock()
+// RestoreRequest は、履歴のトランザクションの前の中身へ戻すファイル 1 つである。
+type RestoreRequest struct {
+	TransactionID string
+	// Path は、戻すファイルのワークスペース相対パスである。
+	Path string
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。
+	AuthenticationRoutes *AuthenticationRouteConfirmation
+}
 
-	records, err := s.manager.History()
-	if err != nil {
-		return SaveResult{}, err
-	}
-	var record storage.HistoryRecord
-	found := false
-	for _, candidate := range records {
-		if candidate.ID == identifier {
-			record, found = candidate, true
-		}
-	}
-	if !found {
-		return SaveResult{}, storage.ErrUnknownTransaction
-	}
-	absolute, err := AbsolutePath(s.workspace.Root(), relative)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	contents, err := s.manager.ReadBackup(filepath.Join(record.BackupDir, filepath.FromSlash(relative)))
-	if err != nil {
-		return SaveResult{}, err
-	}
-	current, exists, err := s.readFile(absolute)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	graph, err := s.resolve()
-	if err != nil {
-		return SaveResult{}, err
-	}
-
-	if err := s.metadata.EnsureDirectory(); err != nil {
-		return SaveResult{}, err
-	}
-	changes := []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}}
-	inRestored := connectionsIn(relative, config.Parse(contents))
-	inCurrent := connectionsIn(relative, config.Parse(current))
-	returning := func(identity HostIdentity) bool { return inRestored(identity) && !inCurrent(identity) }
-	metadataChange, restoresMetadata, err := s.hostMetadataRestoredWith(record, relative, returning)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	if restoresMetadata {
-		changes = append(changes, metadataChange)
-	}
-	result, err := s.manager.Commit(storage.Request{
-		Operation: "config.restore",
-		Changes:   changes,
-		Validation: configurationEdit{
-			base:     map[string][]byte{filepath.Clean(absolute): current},
-			baseline: diagnosticBaseline(graph),
-		},
+// Restore は、ファイル 1 つを、トランザクションの前の中身へ戻す。
+func (s *Service) Restore(request RestoreRequest) (SaveResult, error) {
+	prepared, result, err := s.commitReviewed(reviewedCommit{
+		answer: request.AuthenticationRoutes,
+		plan:   func() (planned, error) { return s.planRestore(request) },
 	})
 	if err != nil {
 		return SaveResult{}, err
 	}
 	s.applyVaultAutoLock()
-	s.reloadVaultAfterRestore([]string{absolute})
-	return SaveResult{
-		TransactionID: result.ID,
-		Written:       []string{relative},
-		Preview: SavePreview{
-			Operation: "config.restore",
-			Diffs:     []FileDiff{BuildFileDiff(relative, diskOrNil(current, exists), contents)},
+	s.reloadVaultAfterRestore([]string{prepared.changes[0].Path})
+	return SaveResult{TransactionID: result.ID, Written: []string{request.Path}, Preview: prepared.preview}, nil
+}
+
+// planRestore の計画は、先頭の変更が、戻すファイルそのものである。
+func (s *Service) planRestore(request RestoreRequest) (planned, error) {
+	record, err := s.historyRecord(request.TransactionID)
+	if err != nil {
+		return planned{}, err
+	}
+	absolute, err := AbsolutePath(s.workspace.Root(), request.Path)
+	if err != nil {
+		return planned{}, err
+	}
+	contents, err := s.manager.ReadBackup(filepath.Join(record.BackupDir, filepath.FromSlash(request.Path)))
+	if err != nil {
+		return planned{}, err
+	}
+	current, exists, err := s.readFile(absolute)
+	if err != nil {
+		return planned{}, err
+	}
+	graph, err := s.resolve()
+	if err != nil {
+		return planned{}, err
+	}
+
+	if err := s.metadata.EnsureDirectory(); err != nil {
+		return planned{}, err
+	}
+	changes := []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}}
+	inRestored := connectionsIn(request.Path, config.Parse(contents))
+	inCurrent := connectionsIn(request.Path, config.Parse(current))
+	returning := func(identity HostIdentity) bool { return inRestored(identity) && !inCurrent(identity) }
+	metadataChange, restoresMetadata, err := s.hostMetadataRestoredWith(record, request.Path, returning)
+	if err != nil {
+		return planned{}, err
+	}
+	if restoresMetadata {
+		changes = append(changes, metadataChange)
+	}
+	return planned{
+		operation:              restoreOperation,
+		changes:                changes,
+		base:                   map[string][]byte{filepath.Clean(absolute): current},
+		baseline:               diagnosticBaseline(graph),
+		withholdsConflictBytes: true,
+		preview: SavePreview{
+			Operation: restoreOperation,
+			Diffs:     []FileDiff{BuildFileDiff(request.Path, diskOrNil(current, exists), contents)},
 		},
 	}, nil
+}
+
+func (s *Service) historyRecord(identifier string) (storage.HistoryRecord, error) {
+	records, err := s.manager.History()
+	if err != nil {
+		return storage.HistoryRecord{}, err
+	}
+	for _, record := range records {
+		if record.ID == identifier {
+			return record, nil
+		}
+	}
+	return storage.HistoryRecord{}, storage.ErrUnknownTransaction
 }
 
 // hostMetadataRestoredWith は、relative のファイルを戻すと一緒に戻る接続先（returning が真を返すもの）の

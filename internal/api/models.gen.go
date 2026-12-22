@@ -1113,14 +1113,15 @@ type CreateConnectionAuthentication = json.RawMessage
 
 // CreateConnectionRequest defines model for CreateConnectionRequest.
 type CreateConnectionRequest struct {
-	Alias          string                         `json:"alias"`
-	Authentication CreateConnectionAuthentication `json:"authentication"`
-	Group          *string                        `json:"group,omitempty"`
-	HostName       string                         `json:"hostName"`
-	Port           *int                           `json:"port,omitempty"`
-	ProxyJump      *string                        `json:"proxyJump,omitempty"`
-	User           *string                        `json:"user,omitempty"`
-	Vpn            *string                        `json:"vpn,omitempty"`
+	Alias                string                           `json:"alias"`
+	Authentication       CreateConnectionAuthentication   `json:"authentication"`
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	Group                *string                          `json:"group,omitempty"`
+	HostName             string                           `json:"hostName"`
+	Port                 *int                             `json:"port,omitempty"`
+	ProxyJump            *string                          `json:"proxyJump,omitempty"`
+	User                 *string                          `json:"user,omitempty"`
+	Vpn                  *string                          `json:"vpn,omitempty"`
 }
 
 // CreateDedicatedPasswordAuthentication defines model for CreateDedicatedPasswordAuthentication.
@@ -1875,8 +1876,9 @@ type ResetUnsupportedVaultRequest struct {
 
 // RestoreRequest defines model for RestoreRequest.
 type RestoreRequest struct {
-	Path          string `json:"path"`
-	TransactionId string `json:"transactionId"`
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	Path                 string                           `json:"path"`
+	TransactionId        string                           `json:"transactionId"`
 }
 
 // RestoreTrashResponse defines model for RestoreTrashResponse.

@@ -205,7 +205,13 @@ func (h ConfigHandlers) Restore(c *echo.Context) error {
 	if err := validatePathParameter(request.Path); err != nil {
 		return serviceProblem(c, err)
 	}
-	result, err := h.Service.Restore(request.TransactionId, request.Path)
+	confirmation, err := routeConfirmationFromAPI(request.AuthenticationRoutes)
+	if err != nil {
+		return serviceProblem(c, err)
+	}
+	result, err := h.Service.Restore(application.RestoreRequest{
+		TransactionID: request.TransactionId, Path: request.Path, AuthenticationRoutes: confirmation,
+	})
 	if err != nil {
 		return serviceProblem(c, err)
 	}

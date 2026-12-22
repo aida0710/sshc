@@ -22,73 +22,25 @@ var ErrKeyPassphraseVaultMissing = errors.New("key relocation has no vault to mo
 // トランザクションで確定する。鍵のパス変更（グループの改名・削除と鍵の移動）は、
 // どれもここを通る。
 //
-// Vault の書き手の錠は saveMutex より先に取る決まりである（SaveWithSecrets と
-// UpdateConnection も同じ順）。そのため、移す鍵を知るために錠の外で一度計画し、
-// 錠を取ってから計画し直す。2 回の計画で移す鍵がずれたら、そのあいだに鍵が
-// 動いたので、何も書かずに ErrKeyFilesChanged で断る。
-//
-// Vault を書くときは CommitAtomic を使う。途中で失敗したら鍵ファイルの移動ごと
-// 巻き戻し、メモリ上の Vault とディスクを食い違わせない。Vault を書かないとき
-// （移す鍵が無い、Vault のファイルが無い）は、これまでどおり Commit で確定する。
-//
-// 行き先が変わる割り当てがあれば、answer で使い続けると答えたものを、同じトランザクションで結び直す。
+// 2 回の計画で移す鍵がずれたら、そのあいだに鍵が動いたので、何も書かずに ErrKeyFilesChanged で断る。
 func (s *Service) commitRelocatingKeyPassphrases(answer *AuthenticationRouteConfirmation, plan func() (planned, error)) (planned, storage.Result, error) {
-	assignments, err := s.routeAssignments()
-	if err != nil {
-		return planned{}, storage.Result{}, err
-	}
-	s.saveMutex.Lock()
-	prepared, err := plan()
-	var confirmed []AuthenticationRouteChange
-	if err == nil {
-		confirmed, err = routeReview{assignments: assignments, answer: answer}.confirmed(s, prepared)
-	}
-	if err != nil {
-		s.saveMutex.Unlock()
-		return planned{}, storage.Result{}, err
-	}
-	if len(prepared.keyRelocations) == 0 && len(confirmed) == 0 {
-		defer s.saveMutex.Unlock()
-		result, err := s.commitPlannedRequest(prepared, s.requestFor(prepared))
-		return prepared, result, err
-	}
-	relocations := prepared.keyRelocations
-	s.saveMutex.Unlock()
-	if s.vault == nil {
-		return planned{}, storage.Result{}, ErrKeyPassphraseVaultMissing
-	}
-
-	var transition sealedTransition
-	if len(relocations) > 0 {
-		transition.secrets.KeyRelocations = keyRelocationMap(relocations)
-	}
-	transition.confirmRoutes(confirmed)
-	var committed planned
-	result, err := s.commitSealed(s.vault, transition, func(sealed []storage.Change) (storage.Result, error) {
-		s.saveMutex.Lock()
-		defer s.saveMutex.Unlock()
-		replanned, err := plan()
-		if err != nil {
-			return storage.Result{}, err
-		}
-		if !slices.Equal(replanned.keyRelocations, relocations) {
-			return storage.Result{}, ErrKeyFilesChanged
-		}
-		if err := s.verifyConfirmedRoutes(replanned, confirmed); err != nil {
-			return storage.Result{}, err
-		}
-		committed = replanned
-		request := s.requestFor(replanned)
-		if len(sealed) == 0 {
-			return s.commitPlannedRequest(replanned, request)
-		}
-		request.Changes = append(request.Changes, sealed...)
-		return s.commitAtomicPlannedRequest(replanned, request)
+	return s.commitReviewed(reviewedCommit{
+		answer: answer,
+		plan:   plan,
+		sealed: func(prepared planned) sealedTransition {
+			var transition sealedTransition
+			if len(prepared.keyRelocations) > 0 {
+				transition.secrets.KeyRelocations = keyRelocationMap(prepared.keyRelocations)
+			}
+			return transition
+		},
+		unchanged: func(first, replanned planned) error {
+			if !slices.Equal(replanned.keyRelocations, first.keyRelocations) {
+				return ErrKeyFilesChanged
+			}
+			return nil
+		},
 	})
-	if err != nil {
-		return planned{}, storage.Result{}, err
-	}
-	return committed, result, nil
 }
 
 func keyRelocationMap(files []RelocatedKeyFile) map[string]string {

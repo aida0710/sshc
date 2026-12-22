@@ -61,6 +61,9 @@ type CreateConnectionRequest struct {
 	// VPN は、この接続を通す VPN プロファイルの名前である。空なら VPN を使わない。
 	VPN            string               `json:"vpn,omitempty"`
 	Authentication CreateAuthentication `json:"authentication"`
+	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。作る名前を踏み台にしている
+	// 接続先は、作ると行き先が変わる。
+	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
 }
 
 type CreateConnectionResult struct {
@@ -78,99 +81,66 @@ func (s *Service) CreateConnection(
 	if err := validateCreateConnectionRequest(request); err != nil {
 		return CreateConnectionResult{}, err
 	}
-
-	switch request.Authentication.Kind {
-	case CreateAuthenticationIdentityFile, CreateAuthenticationAskOnConnect:
-		s.saveMutex.Lock()
-		defer s.saveMutex.Unlock()
-		prepared, identity, err := s.planCreateConnection(inventory, request)
-		if err != nil {
-			return CreateConnectionResult{}, err
-		}
-		result, err := s.commitCreatedConnection(prepared)
-		if err != nil {
-			return CreateConnectionResult{}, err
-		}
-		return CreateConnectionResult{
-			TransactionID: result.ID,
-			Identity:      identity,
-			Preview:       prepared.preview,
-		}, nil
-
-	case CreateAuthenticationDedicatedPassword,
-		CreateAuthenticationSavedPassword,
-		CreateAuthenticationNewSharedPassword:
-		vault := s.vault
-		if vault == nil {
-			return CreateConnectionResult{}, secret.ErrNoVault
-		}
-		exists, err := vault.Exists()
-		if err != nil {
-			return CreateConnectionResult{}, err
-		}
-		if !exists {
-			return CreateConnectionResult{}, secret.ErrNoVault
-		}
-		if !vault.Unlocked() {
-			return CreateConnectionResult{}, secret.ErrLocked
-		}
-
-		s.saveMutex.Lock()
-		initial, _, err := s.planCreateConnection(inventory, request)
-		s.saveMutex.Unlock()
-		if err != nil {
-			return CreateConnectionResult{}, err
-		}
-		mutation := passwordMutationForCreate(request, initial.authenticationBinding)
-		var created CreateConnectionResult
-		_, err = vault.WithPasswordMutation(mutation, func(vaultChange storage.Change) (storage.Result, error) {
-			s.saveMutex.Lock()
-			defer s.saveMutex.Unlock()
-
-			prepared, identity, planErr := s.planCreateConnection(inventory, request)
-			if planErr != nil {
-				return storage.Result{}, planErr
-			}
-			if prepared.authenticationBinding != mutation.Binding {
-				return storage.Result{}, ErrConnectionChanged
-			}
-			storageRequest := s.requestFor(prepared)
-			storageRequest.Changes = append(storageRequest.Changes, vaultChange)
-			result, commitErr := s.commitAtomicPlannedRequest(prepared, storageRequest)
-			if commitErr != nil {
-				return storage.Result{}, commitErr
-			}
-			created = CreateConnectionResult{
-				TransactionID: result.ID,
-				Identity:      identity,
-				Preview:       prepared.preview,
-			}
-			return result, nil
-		})
-		if errors.Is(err, secret.ErrNoPasswordMutation) {
-			s.saveMutex.Lock()
-			defer s.saveMutex.Unlock()
-			prepared, identity, planErr := s.planCreateConnection(inventory, request)
-			if planErr != nil {
-				return CreateConnectionResult{}, planErr
-			}
-			result, commitErr := s.commitCreatedConnection(prepared)
-			if commitErr != nil {
-				return CreateConnectionResult{}, commitErr
-			}
-			return CreateConnectionResult{
-				TransactionID: result.ID,
-				Identity:      identity,
-				Preview:       prepared.preview,
-			}, nil
-		}
-		if err != nil {
-			return CreateConnectionResult{}, err
-		}
-		return created, nil
-	default:
-		return CreateConnectionResult{}, ErrUnknownCreateAuthentication
+	var identity HostIdentity
+	commit := reviewedCommit{
+		answer: request.AuthenticationRoutes,
+		plan: func() (planned, error) {
+			prepared, created, err := s.planCreateConnection(inventory, request)
+			identity = created
+			return prepared, err
+		},
 	}
+	if request.Authentication.storesPassword() {
+		if err := s.requireUnlockedVault(); err != nil {
+			return CreateConnectionResult{}, err
+		}
+		commit.decided = func(assignment routeAssignment) bool {
+			return assignment.alias == request.Alias && assignment.use == RouteUsePassword
+		}
+		commit.sealed = func(prepared planned) sealedTransition {
+			mutation := passwordMutationForCreate(request, prepared.authenticationBinding)
+			return sealedTransition{secrets: secret.ConnectionSecretsMutation{Password: &mutation}}
+		}
+		commit.unchanged = func(first, replanned planned) error {
+			if replanned.authenticationBinding != first.authenticationBinding {
+				return ErrConnectionChanged
+			}
+			return nil
+		}
+	}
+	prepared, result, err := s.commitReviewed(commit)
+	if err != nil {
+		return CreateConnectionResult{}, err
+	}
+	return CreateConnectionResult{TransactionID: result.ID, Identity: identity, Preview: prepared.preview}, nil
+}
+
+// storesPassword は、作る接続先のパスワードを Vault に書く指定かを返す。
+func (authentication CreateAuthentication) storesPassword() bool {
+	switch authentication.Kind {
+	case CreateAuthenticationDedicatedPassword, CreateAuthenticationSavedPassword, CreateAuthenticationNewSharedPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// requireUnlockedVault は、Vault に書ける状態でなければ、その理由を返す。
+func (s *Service) requireUnlockedVault() error {
+	if s.vault == nil {
+		return secret.ErrNoVault
+	}
+	exists, err := s.vault.Exists()
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return secret.ErrNoVault
+	}
+	if !s.vault.Unlocked() {
+		return secret.ErrLocked
+	}
+	return nil
 }
 
 func validateCreateConnectionRequest(request CreateConnectionRequest) error {
@@ -409,8 +379,4 @@ func (s *Service) identityFileForCreate(inventory *keys.Inventory, keyID string)
 		return "", ErrInvalidIdentityFile
 	}
 	return "~/.ssh/" + relative, nil
-}
-
-func (s *Service) commitCreatedConnection(prepared planned) (storage.Result, error) {
-	return s.commitPlannedRequest(prepared, s.requestFor(prepared))
 }

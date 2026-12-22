@@ -653,13 +653,13 @@ func TestHistoryListsCommitsAndRestoreRevertsOneFile(t *testing.T) {
 	if len(history) != 1 || history[0].Operation != "config.host_fields" || len(history[0].Restorable) != 1 {
 		t.Fatalf("history = %#v", history)
 	}
-	if _, err := service.Restore(history[0].ID, "config"); err != nil {
+	if _, err := service.Restore(RestoreRequest{TransactionID: history[0].ID, Path: "config"}); err != nil {
 		t.Fatal(err)
 	}
 	if readFile(t, workspace, "config") != serviceMainConfig {
 		t.Fatalf("config after restore = %q", readFile(t, workspace, "config"))
 	}
-	if _, err := service.Restore("no-such-transaction", "config"); !errors.Is(err, storage.ErrUnknownTransaction) {
+	if _, err := service.Restore(RestoreRequest{TransactionID: "no-such-transaction", Path: "config"}); !errors.Is(err, storage.ErrUnknownTransaction) {
 		t.Fatalf("unknown restore error = %v", err)
 	}
 }
@@ -1360,7 +1360,7 @@ func TestRestoringTheVaultFromHistoryReloadsItAndLaterSavesWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 新しい順に並ぶ。先頭の変更の前の世代に "kept" が入っている。
-	if _, err := harness.service.Restore(history[0].ID, secret.WorkspacePath); err != nil {
+	if _, err := harness.service.Restore(RestoreRequest{TransactionID: history[0].ID, Path: secret.WorkspacePath}); err != nil {
 		t.Fatal(err)
 	}
 	if got := testBoundPasswordFor(harness.secrets, "web"); got != "kept" {

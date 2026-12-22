@@ -504,6 +504,17 @@ describe("CreateConnectionPane", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Check how the jump host is written.");
   });
 
+  it("行き先の確認をキャンセルすると、作っていないことを伝え、入力を残す", async () => {
+    const user = userEvent.setup();
+    const refusal = new ApiError("authentication_routes_changed", 409, { code: "authentication_routes_changed", message: "refused" });
+    renderPane({ createConnection: vi.fn().mockRejectedValue(refusal) });
+    await chooseAuthentication(user, "SSH private key");
+    await user.type(screen.getByLabelText("Host name or IP address"), "relay.example");
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You cancelled the destination check, so nothing was saved.");
+    expect(screen.getByLabelText("Host name or IP address")).toHaveValue("relay.example");
+  });
+
   it("takes a destination that is not a saved connection, and a VPN profile, in the same request", async () => {
     const user = userEvent.setup();
     const harness = renderPane({ aliases: ["bastion"], vpnProfiles: [{ name: "office", backend: "wireguard", wireguard: { servers: ["vpn.example.jp"] } }] });

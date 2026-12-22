@@ -81,6 +81,9 @@ type planned struct {
 	// グループ設定の書き直しまで入れた後のグラフで作る。
 	previewAliases []previewAlias
 	keyRelocations []RelocatedKeyFile
+	// withholdsConflictBytes は、書く直前にファイルが変わっていても、食い違いの中身を画面へ返さないことを表す。
+	// 履歴から戻すファイルは、設定のファイルとは限らない（Vault など）。
+	withholdsConflictBytes bool
 }
 
 // addChange は、change を計画に足す。書く前の中身を読み、保存の直前に照合する基（base）と

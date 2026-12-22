@@ -3,6 +3,7 @@ package httpserver
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -71,6 +72,79 @@ func TestSaveAnswers409WithTheListOfMovedDestinationsUntilItIsAnswered(t *testin
 		movedDestination(map[string]any{"answer": "keep", "digest": listed.Digest}), true, true)
 	if answered.Code != http.StatusOK {
 		t.Errorf("save with the answer = %d %s, want 200", answered.Code, answered.Body.String())
+	}
+}
+
+// newRelayedHarness は、bastion が、設定に無い名前の relay を踏み台にし、その行き先にパスワードを結び付けた harness を
+// 作る。
+func newRelayedHarness(t *testing.T) *testHarness {
+	t.Helper()
+	harness := newRoutedHarness(t)
+	registerConnectionRoutes(harness.echo, ConnectionHandlers{Service: harness.service})
+	request := application.EditRequest{
+		Kind: application.EditFileRaw, Path: "config", Base: handlerConfig, Raw: handlerConfig + "\tProxyJump relay\n",
+	}
+	_, err := harness.service.SaveWithSecrets(request)
+	var changed *application.AuthenticationRoutesChangedError
+	if !errors.As(err, &changed) {
+		t.Fatalf("adding the jump host = %v, want AuthenticationRoutesChangedError", err)
+	}
+	request.AuthenticationRoutes = &application.AuthenticationRouteConfirmation{
+		Answer: application.RouteAnswerKeep, Digest: changed.Changes.Digest,
+	}
+	if _, err := harness.service.SaveWithSecrets(request); err != nil {
+		t.Fatal(err)
+	}
+	return harness
+}
+
+// movingRequest は、bastion の行き先を変える要求 1 つである。
+type movingRequest struct {
+	path string
+	body map[string]any
+}
+
+// movingRequests は、設定の保存のほかに bastion の行き先を変える要求を並べる。
+func movingRequests(t *testing.T, harness *testHarness) map[string]movingRequest {
+	t.Helper()
+	history, err := harness.service.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]movingRequest{
+		"接続先の作成": {path: "/api/v1/connections", body: map[string]any{
+			"alias": "relay", "hostName": "relay.example", "authentication": map[string]any{"kind": "ask_on_connect"},
+		}},
+		"履歴の復元": {path: "/api/v1/history/restore", body: map[string]any{
+			"transactionId": history[0].ID, "path": "config",
+		}},
+	}
+}
+
+func TestCreatingAndRestoringAnswer409WithTheListUntilItIsAnswered(t *testing.T) {
+	for _, name := range []string{"接続先の作成", "履歴の復元"} {
+		t.Run(name, func(t *testing.T) {
+			harness := newRelayedHarness(t)
+			request := movingRequests(t, harness)[name]
+
+			refused := harness.call(t, http.MethodPost, request.path, request.body, true, true)
+
+			var problem problemPayload
+			if err := json.Unmarshal(refused.Body.Bytes(), &problem); err != nil {
+				t.Fatal(err)
+			}
+			if refused.Code != http.StatusConflict || problem.Code != "authentication_routes_changed" || problem.AuthenticationRoutes == nil {
+				t.Fatalf("%s = %d %s, want 409 with the list", request.path, refused.Code, refused.Body.String())
+			}
+			request.body["authenticationRoutes"] = map[string]any{"answer": "maybe", "digest": problem.AuthenticationRoutes.Digest}
+			if malformed := harness.call(t, http.MethodPost, request.path, request.body, true, true); malformed.Code != http.StatusBadRequest {
+				t.Errorf("a malformed answer = %d %s, want 400", malformed.Code, malformed.Body.String())
+			}
+			request.body["authenticationRoutes"] = map[string]any{"answer": "keep", "digest": problem.AuthenticationRoutes.Digest}
+			if answered := harness.call(t, http.MethodPost, request.path, request.body, true, true); answered.Code >= http.StatusBadRequest {
+				t.Errorf("the answered request = %d %s", answered.Code, answered.Body.String())
+			}
+		})
 	}
 }
 

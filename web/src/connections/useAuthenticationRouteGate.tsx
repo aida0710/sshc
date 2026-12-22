@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AuthenticationRouteChanges } from "../api/config";
-import { EngineApisProvider, type EngineApis } from "../shell/engineApis";
+import type { EngineApis } from "../shell/engineApis";
 import { AuthenticationRouteDialog } from "./AuthenticationRouteDialog";
 import { confirmingAuthenticationRoutes, type AuthenticationRouteAnswer } from "./confirmAuthenticationRoutes";
 
@@ -9,8 +9,9 @@ type Question = {
   settle: (answer: AuthenticationRouteAnswer | null) => void;
 };
 
-// AuthenticationRouteGate は、中の画面が設定を保存するときに、行き先が変わる割り当てを確かめるダイアログを挟む。
-export function AuthenticationRouteGate({ apis, children }: { apis: EngineApis; children: ReactNode }) {
+// useAuthenticationRouteGate は、設定を保存する前に、行き先が変わる割り当てを確かめる API（gatedApis）と、確かめる
+// ダイアログ（routeQuestion）を返す。尋ねていないときの routeQuestion は null。
+export function useAuthenticationRouteGate(apis: EngineApis): { gatedApis: EngineApis; routeQuestion: ReactNode } {
   const [question, setQuestion] = useState<Question | null>(null);
   const pending = useRef<Question | null>(null);
 
@@ -26,11 +27,9 @@ export function AuthenticationRouteGate({ apis, children }: { apis: EngineApis; 
   // 実行先を替えると、尋ねている保存の相手はもう画面に無い。取り消して、待っている保存を終わらせる。
   useEffect(() => () => settle(null), [apis, settle]);
 
-  const gated = useMemo(() => ({ ...apis, config: confirmingAuthenticationRoutes(apis.config, ask) }), [apis, ask]);
-  return (
-    <EngineApisProvider apis={gated}>
-      {children}
-      {question === null ? null : <AuthenticationRouteDialog changes={question.changes} onAnswer={settle} />}
-    </EngineApisProvider>
-  );
+  const gatedApis = useMemo(() => ({ ...apis, config: confirmingAuthenticationRoutes(apis.config, ask) }), [apis, ask]);
+  return {
+    gatedApis,
+    routeQuestion: question === null ? null : <AuthenticationRouteDialog changes={question.changes} onAnswer={settle} />,
+  };
 }

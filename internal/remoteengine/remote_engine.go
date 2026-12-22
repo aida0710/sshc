@@ -86,8 +86,10 @@ var (
 // 16 は、ターミナルのセッションと SFTP の接続の試行の答えに、変わったホスト鍵の中身（hostKeyChange）を足した
 // 番号である。15 までの相手は、この項目のある答えを断る。
 //
-// 17 は、設定のプリセットの画面の設定（interface）に、PC 向けの表示（desktopOptimization）を足した番号である。16 までの
-// 相手は、この項目のある設定を断る。
+// 17 は、次の項目を足した番号である。16 までの相手は、これらの項目のある設定と要求を断る。
+//   - 設定のプリセットの画面の設定（interface）: PC 向けの表示（desktopOptimization）
+//   - 接続先の作成と履歴からの復元: 行き先が変わる割り当ての確認への答え（authenticationRoutes）。答えが無ければ、
+//     authentication_routes_changed と行き先の一覧で断る
 //
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。

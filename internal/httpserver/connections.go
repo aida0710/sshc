@@ -421,6 +421,11 @@ func connectionRequestFromAPI(wire api.CreateConnectionRequest) (application.Cre
 	if wire.Vpn != nil {
 		request.VPN = *wire.Vpn
 	}
+	confirmation, err := routeConfirmationFromAPI(wire.AuthenticationRoutes)
+	if err != nil {
+		return application.CreateConnectionRequest{}, err
+	}
+	request.AuthenticationRoutes = confirmation
 
 	var tagged struct {
 		Kind string `json:"kind"`

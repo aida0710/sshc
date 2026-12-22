@@ -133,8 +133,9 @@ export function createConfigApi(base: string, reads?: ReadScope) {
     async history(): Promise<HistoryEntry[]> {
       return validateHistory(await apiClient.read(`${base}/history`));
     },
-    async restore(transactionId: string, path: string): Promise<SaveResult> {
-      return validateSaveResult(await postJSON<unknown>(`${base}/history/restore`, { transactionId, path }));
+    async restore(transactionId: string, path: string, authenticationRoutes?: AuthenticationRouteConfirmation): Promise<SaveResult> {
+      return validateSaveResult(await postJSON<unknown>(`${base}/history/restore`,
+        { transactionId, path, ...(authenticationRoutes === undefined ? {} : { authenticationRoutes }) }));
     },
     // undoChange は、削除（接続先・設定のファイル・グループ）をまるごと取り消す。削除のあとでそのファイルが
     // 変わっていれば changed_after_deletion、取り消せない変更なら undo_unavailable で断られる。
