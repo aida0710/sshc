@@ -309,9 +309,23 @@ func (g *groupLayout) stageMoves() error {
 		}
 	}
 	for _, relocation := range g.connectionMoves {
-		g.updated = RelocateHostIdentities(g.updated, relocation.from, relocation.to)
+		if err := g.relocateHostMetadata(relocation); err != nil {
+			return err
+		}
 	}
 	g.updated.Groups = renameGroupMetadata(g.updated.Groups, g.renamed, g.discardPresentation)
+	return nil
+}
+
+// relocateHostMetadata は、ファイル relocation.from の接続先の設定を relocation.to へ付け直す。行き先に残っていた
+// 設定は、運ぶ接続先のものではないので引き継がせない。
+func (g *groupLayout) relocateHostMetadata(relocation groupRelocation) error {
+	contents, err := g.service.workspace.FileSystem().ReadFile(filepath.Join(g.root, filepath.FromSlash(relocation.from)))
+	if err != nil {
+		return err
+	}
+	arriving := connectionsIn(relocation.to, config.Parse(contents))
+	g.updated = RelocateHostIdentities(WithoutHosts(g.updated, arriving), relocation.from, relocation.to)
 	return nil
 }
 
