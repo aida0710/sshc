@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultStack, fontStack } from "../ui/monospaceFonts";
 import { fontLibrary } from "../fonts/fontLibrary";
@@ -40,6 +41,24 @@ describe("useTerminalFont", () => {
     vi.mocked(document.fonts.check).mockReturnValue(true);
     const { result } = renderHook(() => useTerminalFont({ name: "jetbrains-mono", family: "" }, 13));
     expect(result.current).toBe(fontStack("jetbrains-mono"));
+  });
+
+  // 同じ値への setState は、React が描画し直したうえで結果を捨てる。フォントは、読み込みの Promise が知らせる前から
+  // check では使えると出るので、捨てられる描画がその間に入ることがある。
+  it("読み込みの知らせの前に捨てられた描画があっても、フォントの変更が effect に届く", async () => {
+    const font = deferredFont();
+    const applied: string[] = [];
+    const { result } = renderHook(() => {
+      const [, setUnrelated] = useState(0);
+      const stack = useTerminalFont({ name: "jetbrains-mono", family: "" }, 13);
+      useEffect(() => { applied.push(stack); }, [stack]);
+      return setUnrelated;
+    });
+    act(() => result.current(1));
+    vi.mocked(document.fonts.check).mockReturnValue(true);
+    act(() => result.current(1));
+    await act(async () => { font.resolve(); });
+    expect(applied).toEqual([defaultStack, fontStack("jetbrains-mono")]);
   });
 
   it("does not restore an old selection when its font finishes loading", async () => {
