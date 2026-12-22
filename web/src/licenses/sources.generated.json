@@ -1,7 +1,7 @@
 {
   "go.mod": "11b34a4f5f1602a7b6e2850eaf975388aad3298ff878005bb80c31156e49856c",
   "go.sum": "be65474dbeb9fff04ae4df6c98beaf0191b211985bdd0c5952e1fd7545db3973",
-  "web/package-lock.json": "4a2c83daa7c93bfc3b6bd89c42f2f93a6df36dd1ab144cd4f5853f1cc1c7b765",
+  "web/package-lock.json": "b6fa845454441fa728648f85fccc0f6c07e1edf9815cf705f43b16c23d100e51",
   "android/app/build.gradle.kts": "f747f5a1fda19249935f7de57aa819c24603ed5adb5d482f0527165690b45eb2",
   "LICENSE": "2175ad85766892504697fa1d2e92ab5c9515ae39a852798c0d9b377b600eb581",
   "web/public/fonts/OFL.txt": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad",
