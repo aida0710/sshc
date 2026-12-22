@@ -13,7 +13,8 @@ import { claudeCodeProgram, defaultConversationTint, minimumSplitWidthPx, type C
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import type { TerminalScreen } from "../conversation/terminalScreen";
-import { shownScreenCells, shownScreenText, waitForOutput, watchRedraws } from "./screenWaits";
+import { createRedrawWatch } from "./redrawWatch";
+import { shownScreenCells, shownScreenText, waitForOutput } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
 import { displayOptions, standardTerminalDisplay, type TerminalDisplay } from "./terminalDisplay";
@@ -329,7 +330,7 @@ export function TerminalView({
   // 確かめていなければ null。
   const [fontSizeToMakeDefault, setFontSizeToMakeDefault] = useState<number | null>(null);
   const fontChoice = useStableValue<TerminalFontChoice>({ name: font ?? "", family: fontFamily });
-  const resolvedFontFamily = useTerminalFont(fontChoice, shownFontSize);
+  const resolvedFontFamily = useTerminalFont(fontChoice, { size: shownFontSize, weight: look.fontWeight, boldWeight: look.fontWeightBold });
   const host = useRef<HTMLDivElement>(null);
   const statusLineHost = useRef<HTMLDivElement>(null);
   // shownStatusLineHeight は、プログラムが出す VT320 のステータス行（statusLine.ts）の高さである。出ていなければ
@@ -351,6 +352,8 @@ export function TerminalView({
   const screenPreviews = useScreenPreviewStore();
   // conversationWatch は、会話が変わったことの知らせを、今のストリームで受け取る。組み立て直しても作り直さない。
   const [conversationWatch] = useState(() => createConversationWatch(() => assembled.current?.link.currentStream() ?? null));
+  // redrawWatch は、画面を描き直した知らせを、今のターミナルから受け取る。これも組み立て直しても作り直さない。
+  const [redrawWatch] = useState(createRedrawWatch);
   const terminal = useRef<Terminal | null>(null);
   // reloads は、［ターミナルを再読み込み］を押した回数である。変わると、ターミナルを組み立て直す。
   const [reloads, setReloads] = useState(0);
@@ -492,10 +495,7 @@ export function TerminalView({
       const view = assembled.current?.view;
       return view === undefined ? Promise.resolve(false) : waitForOutput(view, limitMs, until);
     },
-    watchRedraws: (onRedrawn) => {
-      const view = assembled.current?.view;
-      return view === undefined ? () => undefined : watchRedraws(view, onRedrawn);
-    },
+    watchRedraws: redrawWatch.watch,
     shownText: () => {
       const view = assembled.current?.view;
       return view === undefined ? "" : shownScreenText(view);
@@ -505,7 +505,7 @@ export function TerminalView({
       return view === undefined ? [] : shownScreenCells(view);
     },
     columns: () => assembled.current?.view.cols ?? 0,
-  }), []);
+  }), [redrawWatch]);
   const conversation = useTerminalConversation({
     api,
     session,
@@ -632,10 +632,12 @@ export function TerminalView({
     });
     assembled.current = built;
     terminal.current = built.view;
+    const stopFollowingRedraws = redrawWatch.follow(built.view);
     // 全体表示の縮小画面のために、画面を読む関数を置く。片付けるときは、ターミナルを壊す前に最後の画面を残す。
     const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => ({ ...screenPreviewOf(built.view), underChat: chatCoversTerminal.current }));
     return () => {
       releasePreview?.();
+      stopFollowingRedraws();
       built.dispose();
       assembled.current = null;
       terminal.current = null;
