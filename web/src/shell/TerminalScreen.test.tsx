@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
-import type { TerminalSessionsApi } from "../api/terminalSessions";
+import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useTerminalSessions } from "../terminal/sessions";
 import { useSplitView } from "../splitView/useSplitView";
@@ -15,6 +15,10 @@ import { TerminalScreen } from "./TerminalScreen";
 
 // 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
 vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
+// ターミナルの描画（xterm.js）は jsdom では動かない。どのセッションが画面に出たかだけを見る。
+vi.mock("../terminal/TerminalView", () => ({
+  TerminalView: ({ session }: { session: TerminalSession }) => <section aria-label={`Terminal for ${session.title}`} />,
+}));
 
 const emptyList = { sessions: [], maxSessions: 50 };
 
@@ -55,22 +59,30 @@ function runTargets(selected: string | null, api = enginesApi()): RunTargetsStat
   };
 }
 
-function Screen({ api, targets, connectedEngines = new Set() }: { api: TerminalSessionsApi; targets: RunTargetsState; connectedEngines?: ReadonlySet<string> }) {
+function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead = true, selectedSessionId = null }: {
+  api: TerminalSessionsApi;
+  targets: RunTargetsState;
+  connectedEngines?: ReadonlySet<string>;
+  hostSettingsRead?: boolean;
+  selectedSessionId?: string | null;
+}) {
   const t = useTranslate();
   const terminalSessions = useTerminalSessions(api, t);
   const splitView = useSplitView({ sessions: terminalSessions.sessions, runTarget: targets.selected });
+  const { selectSession } = splitView;
+  useEffect(() => { selectSession(selectedSessionId); }, [selectSession, selectedSessionId]);
   return (
     <TerminalScreen
       visible
       terminalSessions={terminalSessions}
-      activeSessionId={null}
+      activeSessionId={selectedSessionId}
       overviewEntries={[]}
       onShowSession={vi.fn()}
       splitView={splitView}
       settings={{ appearance: { palette: "", font: "", background: "" } }}
       hostAppearance={new Map()}
       hostVPN={new Map()}
-      hostSettingsRead
+      hostSettingsRead={hostSettingsRead}
       api={api}
       runTargets={targets}
       runTargetLink={{ phase: "ready", refusal: null, connectedEngines }}
@@ -357,5 +369,24 @@ describe("TerminalScreen while a session opens on a run target", () => {
     const panel = await screen.findByRole("region");
     expect(panel).toHaveAccessibleName("Could not connect to r100");
     expect(screen.queryByText("Connecting to r100")).not.toBeInTheDocument();
+  });
+});
+
+describe("TerminalScreen before the connections' settings are read", () => {
+  const session = (id: string): TerminalSession => ({
+    id, kind: "ssh", alias: id, title: id, state: "connected", workspaceId: "default", startedAt: "2026-12-22T09:00:00Z", problem: "",
+  });
+
+  it("shows the session chosen after the list was drawn", async () => {
+    const api = sessionsApi(vi.fn().mockResolvedValue({ sessions: [session("pelican"), session("dunlin")], maxSessions: 50 }));
+    const targets = runTargets("r100");
+    const { rerender } = render(<Screen api={api} targets={targets} hostSettingsRead={false} />);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Connecting to r100" })).not.toBeInTheDocument());
+
+    rerender(<Screen api={api} targets={targets} hostSettingsRead={false} selectedSessionId="pelican" />);
+    expect(await screen.findByRole("region", { name: "Terminal for pelican" })).toBeVisible();
+
+    rerender(<Screen api={api} targets={targets} hostSettingsRead={false} selectedSessionId="dunlin" />);
+    expect(await screen.findByRole("region", { name: "Terminal for dunlin" })).toBeVisible();
   });
 });
