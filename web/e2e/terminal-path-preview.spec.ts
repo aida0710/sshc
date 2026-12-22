@@ -1,18 +1,22 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { samplePNG } from "./support/images";
-import { drawnSpan, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
+import { drawnRowsIn, drawnSpan, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
 // recordedFrameMs は、録画する動画の1フレームの長さ（30 フレーム毎秒）である。
 const recordedFrameMs = 33;
 
 const visualDirectory = process.env.SSHC_VISUAL_DIR;
 
-async function previewPrintedPath(page: Page, text: string) {
-  const path = drawnSpan(page, text).last();
+function previewPrintedPath(page: Page, text: string) {
+  return previewPathIn(page, drawnSpan(page, text).last(), text);
+}
+
+// previewPathIn は、ターミナルが描いた path の中の、text の最後の文字を押す。
+async function previewPathIn(page: Page, path: Locator, text: string) {
   await expect(path).toBeVisible();
   await waitForTerminalLayout(page);
   const bounds = await path.evaluate((element, text) => {
@@ -391,6 +395,9 @@ test("previews paths hard-wrapped by a real shell from every row and navigates w
   await expect(screen).toContainText("paths-ready");
   const columns = Number((await readFile(join(installation.home, "printed-size.txt"), "utf8")).trim().split(/\s+/)[1]);
 
+  // 折り返しの最後の行は、一時フォルダのパスの長さによっては1〜2文字になり、ほかの行の文字にも一致する。文字で探さず、
+  // 上から何行目かで選ぶ。
+  let row = 0;
   for (const [index, { directory, name, printed }] of examples.entries()) {
     const fragments = [printed.slice(0, columns)];
     for (let offset = columns; offset < printed.length; offset += columns - continuationIndent.length) {
@@ -399,7 +406,9 @@ test("previews paths hard-wrapped by a real shell from every row and navigates w
     expect(fragments.length).toBeGreaterThan(1);
     for (const fragment of fragments) {
       // The closing quote is intentionally outside the clickable path.
-      await previewPrintedPath(page, fragment.replace(/"$/u, ""));
+      const text = fragment.replace(/"$/u, "");
+      await previewPathIn(page, drawnRowsIn(screen).nth(row).locator("span", { hasText: text }), text);
+      row += 1;
       const preview = page.getByRole("dialog", { name: join(installation.home, directory, name), exact: true });
       const image = preview.getByRole("img", { name, exact: true });
       await expect(image).toBeVisible();
