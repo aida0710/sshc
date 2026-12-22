@@ -12,6 +12,7 @@ import { RemoteSessionColorField } from "./RemoteSessionColorField";
 import { SettingsSection } from "./SettingsSection";
 import { SettingRow } from "./SettingRow";
 import { SFTPThumbnailsField } from "./SFTPThumbnailsField";
+import { DesktopOptimizationField } from "./DesktopOptimizationField";
 import { RemoteSessionIndicatorField } from "./RemoteSessionIndicatorField";
 import { useSettingsDraft } from "./settingsDraftContext";
 import { useScreenPreset } from "./screenPreset";
@@ -130,6 +131,7 @@ export function AppearanceSettingsSection({ presetId, showHeading }: { presetId:
       </SettingRow>
       <RemoteSessionColorField presetId={presetId} />
       <RemoteSessionIndicatorField presetId={presetId} />
+      <DesktopOptimizationField presetId={presetId} />
       <SFTPThumbnailsField presetId={presetId} />
     </SettingsSection>
   );

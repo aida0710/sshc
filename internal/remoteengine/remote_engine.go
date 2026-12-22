@@ -86,12 +86,15 @@ var (
 // 16 は、ターミナルのセッションと SFTP の接続の試行の答えに、変わったホスト鍵の中身（hostKeyChange）を足した
 // 番号である。15 までの相手は、この項目のある答えを断る。
 //
+// 17 は、設定のプリセットの画面の設定（interface）に、PC 向けの表示（desktopOptimization）を足した番号である。16 までの
+// 相手は、この項目のある設定を断る。
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 16
+const Compatibility = 17
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

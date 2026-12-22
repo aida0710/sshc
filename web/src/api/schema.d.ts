@@ -5402,6 +5402,8 @@ export interface components {
             /** @enum {string} */
             localhostLinkForwarding?: "ask" | "off";
             hideSFTPThumbnails?: boolean;
+            /** @enum {string} */
+            desktopOptimization?: "off";
             shortcutPreset?: string;
             keyBarPreset?: string;
             joystickRepeatDelayMilliseconds?: number;
