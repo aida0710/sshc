@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -267,7 +269,7 @@ func TestSFTPDownloadUsesRemotePathAndPublishesAtomically(t *testing.T) {
 			if request.URL.Query().Get("path") != "/remote/file.txt" {
 				t.Errorf("download path = %q", request.URL.Query().Get("path"))
 			}
-			response.Header().Set("ETag", `"revision-one"`)
+			response.Header().Set("ETag", downloadETagOf("new"))
 			response.Header().Set("Content-Length", "3")
 			_, _ = io.WriteString(response, "new")
 		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/download-checkpoint"):
@@ -314,7 +316,7 @@ func TestSFTPDownloadRefusesAFileThatGrewAfterPlanning(t *testing.T) {
 		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/actions"):
 			writeTestJSON(response, http.StatusOK, map[string]any{})
 		case request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/download"):
-			response.Header().Set("ETag", `"revision-grew"`)
+			response.Header().Set("ETag", downloadETagOf("much larger than planned"))
 			_, _ = io.WriteString(response, "much larger than planned")
 		default:
 			t.Errorf("unexpected request: %s %s", request.Method, request.URL.String())
@@ -339,6 +341,48 @@ func TestSFTPDownloadRefusesAFileThatGrewAfterPlanning(t *testing.T) {
 	if len(matches) != 0 {
 		t.Fatalf("temporary files remain: %v", matches)
 	}
+}
+
+func TestSFTPDownloadRefusesContentsThatDifferFromTheRevisionTheEngineHashed(t *testing.T) {
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch {
+		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/sftp/transfers":
+			writeTestJSON(response, http.StatusCreated, map[string]any{})
+		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/actions"):
+			writeTestJSON(response, http.StatusOK, map[string]any{})
+		case request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/download"):
+			response.Header().Set("ETag", downloadETagOf("new"))
+			_, _ = io.WriteString(response, "old")
+		default:
+			t.Errorf("unexpected request: %s %s", request.Method, request.URL.String())
+			response.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	directory := t.TempDir()
+	destination := filepath.Join(directory, "file.txt")
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
+		Source: "/remote/file.txt", Destination: destination, Size: 3,
+	})
+	if !errors.Is(err, errSFTPRevisionMismatch) {
+		t.Fatalf("download error = %v, want %v", err, errSFTPRevisionMismatch)
+	}
+	if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("destination exists after refused download: %v", err)
+	}
+	matches, _ := filepath.Glob(filepath.Join(directory, ".sshc-sftp-*"))
+	if len(matches) != 0 {
+		t.Fatalf("temporary files remain: %v", matches)
+	}
+}
+
+// downloadETagOf は、sshc エンジンが contents のダウンロードに付ける ETag を返す。
+func downloadETagOf(contents string) string {
+	digest := sha256.New()
+	_, _ = io.WriteString(digest, contents)
+	return strconv.Quote(sftpcore.ContentRevisionOf(digest))
 }
 
 func TestSFTPRecursiveGetPlanHonorsTreeBudgets(t *testing.T) {

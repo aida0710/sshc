@@ -236,5 +236,5 @@ func targetContentRevision(ctx context.Context, remote Remote, target string, be
 	if written != before.Size() || metadataRevision(before) != metadataRevision(after) {
 		return "", ErrConflict
 	}
-	return contentRevisionOf(hash), nil
+	return ContentRevisionOf(hash), nil
 }

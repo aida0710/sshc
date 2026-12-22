@@ -89,7 +89,7 @@ func (s Service) prepareArchive(ctx context.Context, alias, remotePath, temporar
 		return nil, err
 	}
 	prepared.Size = info.Size()
-	prepared.Revision = contentRevisionOf(hash)
+	prepared.Revision = ContentRevisionOf(hash)
 	return prepared, nil
 }
 
@@ -208,9 +208,8 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 	if written != before.Size() || metadataRevision(before) != metadataRevision(after) {
 		return nil, ErrConflict
 	}
-	if err := temporary.Sync(); err != nil {
-		return nil, err
-	}
+	// 渡し終えたら消すファイルなので fsync しない。fsync はファイル全体が保存先の
+	// ディスクへ書かれるまで待つので、書き込みの遅いディスクでは受け取るより長くかかる。
 	if _, err := temporary.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
@@ -221,7 +220,7 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 		return nil, ErrConflict
 	}
 	prepared.Size = written
-	prepared.Revision = contentRevisionOf(hash)
+	prepared.Revision = ContentRevisionOf(hash)
 	return prepared, nil
 }
 
