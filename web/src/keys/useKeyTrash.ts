@@ -37,16 +37,15 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
     }, "keys.trashFailed");
   }
 
-  // restoreEntry は、ごみ箱のエントリを元のパスへ戻し、一覧を読み直す。元のパスに別のファイルができているなどで
-  // 戻せなければ、何も戻さずにその理由の文を返す。
+  // restoreEntry は、ごみ箱のエントリを元のパスへ戻す。元のパスに別のファイルができているなどで戻せなければ、
+  // 何も戻さずにその理由の文を返す。
   async function restoreEntry(entryId: string): Promise<string | null> {
     const response = await api.restore(entryId);
-    if (response.blockers.length > 0) return describeBlockers(response.blockers, t);
-    await refresh();
-    return null;
+    return response.blockers.length > 0 ? describeBlockers(response.blockers, t) : null;
   }
 
-  // restoreMovedKeys は、ごみ箱へ移した鍵を、知らせの［取り消す］で戻す。ごみ箱の一覧の［復元］と同じ処理である。
+  // restoreMovedKeys は、ごみ箱へ移した鍵を、知らせの［取り消す］で戻す。戻し方はごみ箱の一覧の［復元］と同じで、
+  // 一覧は、そのとき出ている画面が読み直す（useDeletionUndone）。
   async function restoreMovedKeys(entryId: string) {
     const blockers = await restoreEntry(entryId);
     if (blockers !== null) throw new DeletionUndoRefused(t("keys.restoreRefused", { blockers }));
@@ -56,6 +55,7 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
     await runKeyOperation(async () => {
       const blockers = await restoreEntry(entryId);
       if (blockers !== null) throw new KeyOperationRefused("keys.restoreRefused", { blockers });
+      await refresh();
     }, "keys.restoreFailed");
   }
 

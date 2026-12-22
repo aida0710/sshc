@@ -1687,6 +1687,130 @@ describe("ConnectionsPage", () => {
     expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
   });
 
+  describe("undoing a deletion while another connection is open", () => {
+    const configFile = { path: "config", absolute: "/home/tester/.ssh/config" };
+    const edge = { identity: { path: "config", alias: "edge" }, file: configFile, line: 4, patterns: ["edge"], editable: true };
+    const withEdge = { ...overview, hosts: [...overview.hosts, edge] };
+    const contentsWithEdge = "Host bastion\n\tPort 22\n\nHost edge\n";
+    const detailWithEdge = { ...detail, file: { ...detail.file, contents: contentsWithEdge } };
+
+    // deleteEdgeWhileBastionIsOpen は、bastion を開いたまま、一覧で edge だけを選んで消す。
+    async function deleteEdgeWhileBastionIsOpen(user: ReturnType<typeof userEvent.setup>) {
+      vi.mocked(configApi.overview).mockResolvedValue(withEdge);
+      vi.mocked(configApi.host).mockResolvedValue(detailWithEdge as never);
+      vi.mocked(configApi.file).mockResolvedValue({ ...detail.file, contents: contentsWithEdge });
+      vi.mocked(configApi.save).mockResolvedValue({
+        transactionId: "t1", written: ["config"], undoSeconds: 30, preview: { operation: "config.delete_hosts", diffs: [] },
+      });
+      vi.mocked(configApi.undoChange).mockResolvedValue({ transactionId: "t2", written: ["config"] });
+      vi.mocked(configApi.updateConnection).mockResolvedValue({
+        transactionId: "t3", written: ["config"], preview: { operation: "connection.update", diffs: [] },
+      });
+      render(
+        <WithDeletionUndo>
+          <ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} onNavigateLocation={vi.fn()} />
+        </WithDeletionUndo>,
+      );
+      await user.click(await screen.findByRole("button", { name: "bastion" }));
+      await screen.findByLabelText("Port");
+      await user.click(screen.getByRole("button", { name: "Actions for edge" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+      vi.mocked(configApi.overview).mockResolvedValue(overview);
+      vi.mocked(configApi.host).mockResolvedValue(detail as never);
+      await user.click(screen.getByRole("button", { name: "Delete it" }));
+      return screen.findByRole("button", { name: "Undo" });
+    }
+
+    async function changePort(user: ReturnType<typeof userEvent.setup>, value: string) {
+      const port = await screen.findByLabelText("Port");
+      await waitFor(() => expect(port).toBeEnabled());
+      await user.clear(port);
+      await user.type(port, value);
+    }
+
+    function restoreEdge() {
+      vi.mocked(configApi.overview).mockResolvedValue(withEdge);
+      vi.mocked(configApi.host).mockResolvedValue(detailWithEdge as never);
+    }
+
+    it("reads the open connection again, so that it can be saved on top of the file the undo wrote", async () => {
+      const user = userEvent.setup();
+      const undo = await deleteEdgeWhileBastionIsOpen(user);
+      restoreEdge();
+      const readsBeforeUndo = vi.mocked(configApi.host).mock.calls.length;
+      await user.click(undo);
+      expect(await screen.findByRole("button", { name: "edge" })).toBeInTheDocument();
+      await waitFor(() => expect(vi.mocked(configApi.host).mock.calls.length).toBeGreaterThan(readsBeforeUndo));
+
+      await changePort(user, "2222");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(configApi.updateConnection).toHaveBeenCalledWith(expect.objectContaining({ base: contentsWithEdge })));
+    });
+
+    it("keeps what was typed in the open connection, and reads it again once that is discarded", async () => {
+      const user = userEvent.setup();
+      const undo = await deleteEdgeWhileBastionIsOpen(user);
+      restoreEdge();
+      await changePort(user, "2222");
+      const readsBeforeUndo = vi.mocked(configApi.host).mock.calls.length;
+      await user.click(undo);
+      expect(await screen.findByRole("button", { name: "edge" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Port")).toHaveValue(2222);
+      expect(configApi.host).toHaveBeenCalledTimes(readsBeforeUndo);
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await waitFor(() => expect(vi.mocked(configApi.host).mock.calls.length).toBeGreaterThan(readsBeforeUndo));
+      await changePort(user, "2223");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(configApi.updateConnection).toHaveBeenCalledWith(expect.objectContaining({ base: contentsWithEdge })));
+    });
+  });
+
+  it("follows the open connection back into the group whose deletion was undone", async () => {
+    const user = userEvent.setup();
+    const onNavigateLocation = vi.fn();
+    const groupOf = (name: string) => ({ name, directory: `connections/${name}`, keyDirectory: `keys/${name}`, memberCount: 0, directoryPresent: true });
+    const fileIn = (group: string) => ({ path: `connections/${group}/hosts.conf`, absolute: `/home/tester/.ssh/connections/${group}/hosts.conf` });
+    const entryIn = (group: string) => ({
+      identity: { path: fileIn(group).path, alias: "gpu-01" }, file: fileIn(group), line: 1, patterns: ["gpu-01"], editable: true, group,
+    });
+    const beforeDeletion = { ...overview, hosts: [entryIn("lab")], groups: [groupOf("lab"), groupOf("home")] };
+    const afterDeletion = { ...overview, hosts: [entryIn("home")], groups: [groupOf("home")] };
+    vi.mocked(configApi.overview).mockResolvedValue(beforeDeletion);
+    vi.mocked(configApi.host).mockImplementation(async (path, alias) => ({
+      ...detail,
+      form: { ...detail.form, entry: { ...detail.form.entry, identity: { path, alias }, patterns: [alias] } },
+    }) as never);
+    vi.mocked(configApi.deleteGroup).mockImplementation(async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(afterDeletion);
+      return { transactionId: "t-group", written: [], undoSeconds: 30, preview: { operation: "config.group_delete", diffs: [] } };
+    });
+    vi.mocked(configApi.undoChange).mockImplementation(async () => {
+      vi.mocked(configApi.overview).mockResolvedValue(beforeDeletion);
+      return { transactionId: "t-undo", written: [] };
+    });
+    render(
+      <WithDeletionUndo>
+        <ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} onNavigateLocation={onNavigateLocation} />
+      </WithDeletionUndo>,
+    );
+    await user.click(await screen.findByRole("button", { name: "gpu-01" }));
+    await screen.findByRole("region", { name: "gpu-01" });
+    await user.click(screen.getByRole("button", { name: "Actions for lab" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete…" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: /connections/i }), "home");
+    await user.click(screen.getByRole("button", { name: "Delete group" }));
+    await waitFor(() => expect(configApi.host).toHaveBeenLastCalledWith(fileIn("home").path, "gpu-01"));
+
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() => expect(configApi.host).toHaveBeenLastCalledWith(fileIn("lab").path, "gpu-01"));
+    expect(onNavigateLocation).toHaveBeenLastCalledWith(expect.stringContaining(encodeURIComponent(fileIn("lab").path)), { replace: true });
+    expect(await screen.findByRole("region", { name: "gpu-01" })).toBeInTheDocument();
+  });
+
   it("keeps the selected host and URL when deletion fails", async () => {
     const user = userEvent.setup();
     const onNavigateLocation = vi.fn();

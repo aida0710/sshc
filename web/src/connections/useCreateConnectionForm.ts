@@ -138,9 +138,11 @@ export function useCreateConnectionForm({
   const newAlias = alias === "" ? suggestedAlias : alias;
   const defaultJump = group === "" ? "" : groupDefaultValue(groups, group, "ProxyJump");
   const jumpCandidates = [...new Set(aliases)].filter((candidate) => candidate !== newAlias).sort((left, right) => left.localeCompare(right));
-  // A choice the selection no longer offers (the connection took that name, the group has no jump to opt out of) is no
-  // choice: what is sent is what the selection shows.
-  const proxyJump = chosenJump === newAlias || (chosenJump === noProxyJump && defaultJump === "") ? "" : chosenJump;
+  // 選んだあとで一覧に出せなくなったもの（新しい接続先がその名前になった、外せる踏み台がグループに無い）は、選んで
+  // いないものとして扱い、一覧に出ているとおりに送る。直接打った行き先は、途中で新しい接続先の名前と同じになっても
+  // （pelican-gw を打つ途中の pelican）、打ったまま残す。そのまま送れば、sshc エンジンが断る。
+  const jumpNameTaken = chosenJump === newAlias && aliases.includes(chosenJump);
+  const proxyJump = jumpNameTaken || (chosenJump === noProxyJump && defaultJump === "") ? "" : chosenJump;
   // 選んだあとで消えたプロファイルも同じく、選んでいないものとして扱う。
   const vpn = vpnProfiles.some((profile) => profile.name === chosenVPN) ? chosenVPN : "";
   const authenticationReady = (() => {

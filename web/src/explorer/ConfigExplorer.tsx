@@ -39,6 +39,7 @@ import { diagnosticMarkersOf } from "./diagnosticMarkers";
 import { ConfigFileHead } from "./ConfigFileHead";
 import { ConfigPathForm, type ConfigPathTask } from "./ConfigPathForm";
 import { undoableDeletionOf } from "../undo/undoableDeletion";
+import { useDeletionUndone } from "../undo/useDeletionUndone";
 import { useTellDeleted } from "../undo/useTellDeleted";
 
 // request numbers each handoff, so the handoff that was taken is the one cleared.
@@ -230,10 +231,9 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
         path,
         base: file.contents,
       });
-      // 取り消したら一覧を読み直す。消したファイルを開き直すかは、ユーザーが一覧で選ぶ。
+      // 取り消しても、消したファイルは開き直さない。開くかは、ユーザーが一覧で選ぶ。
       const deletion = undoableDeletionOf(result.undoSeconds, async () => {
         await configApi.undoChange(result.transactionId);
-        await reload();
       });
       tellDeleted(t(deletion === null ? "explorer.deletedFile" : "explorer.deletedFileUndoable", { path }), deletion);
       setPreview(result.preview);
@@ -314,6 +314,11 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
 
   const saveBar = useSaveBarSlot();
   const modified = file !== null && draft !== file.contents;
+  // 取り消しは設定ファイルを書き戻すので、開いているファイルも読み直す。手で編集しているあいだは、打ったものを残す。
+  useDeletionUndone(() => {
+    void reload();
+    if (file?.file.path !== undefined && !modified) void open(file.file.path);
+  });
   function discardDraft() {
     setDraft(file?.contents ?? "");
   }

@@ -1,6 +1,6 @@
 // UndoableDeletion は、エンジンが取り消せると答えた削除である。undoSeconds は、答えたエンジンの設定の取り消せる
 // 時間である（画面のプリセットではなく、削除したエンジンの設定で決める。リモートセッションでは両者が違うことがある）。
-// undo は削除を取り消し、消したものを出していた画面を読み直す。断られたら投げる。
+// undo は削除を取り消す。断られたら投げる。取り消したあとの読み直しは、出ている画面がする（useDeletionUndone）。
 export type UndoableDeletion = { undoSeconds: number; undo: () => Promise<void> };
 
 // undoableDeletionOf は、削除の答えの undoSeconds が取り消せると言っていれば、undo で取り消せる削除を返す。
