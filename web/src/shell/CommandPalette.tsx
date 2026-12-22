@@ -24,6 +24,7 @@ import { parseDirectDestination } from "../connections/directDestination";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { searchPalette } from "./paletteSearch";
 import { IconButton } from "../ui/IconButton";
+import { usePointerMoved } from "../ui/usePointerMoved";
 
 // A command is something the palette performs, rather than somewhere it goes.
 export type PaletteCommand = {
@@ -135,6 +136,7 @@ export function CommandPalette({
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
+  const pointerMoved = usePointerMoved();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -256,6 +258,12 @@ export function CommandPalette({
     await item.action();
   }
 
+  // selectPointed は、ポインターを載せた行を選ぶ。打つたびに一覧が替わるので、置いたままのポインターの下に来た行は
+  // 選ばない。選ぶと、Enter が打って探したものとは別の行を実行する。
+  function selectPointed(index: number) {
+    if (pointerMoved()) setSelected(index);
+  }
+
   // Arrow keys move through the results; Enter runs the selected one.
   function navigateResultsByKey(event: KeyboardEvent<HTMLInputElement>) {
     if (isImeComposing(event)) return;
@@ -318,7 +326,7 @@ export function CommandPalette({
                 type="button"
                 role="option"
                 aria-selected={selected === index}
-                onMouseEnter={() => setSelected(index)}
+                onMouseMove={() => selectPointed(index)}
                 onClick={() => void choose(item)}
                 className={`grid w-full grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2.5 py-2 text-left text-sm ${item.host === undefined ? "" : "pr-12"} ${selected === index ? "bg-select-fill" : "hover:bg-hover"}`}
               >
@@ -334,7 +342,7 @@ export function CommandPalette({
               </button>
               {item.host === undefined ? null : (
                 <IconButton label={t("palette.openHostSettings", { alias: item.host.alias })} size="large" ground="surface" className="absolute right-1.5 top-1/2 -translate-y-1/2"
-                  onMouseEnter={() => setSelected(index)}
+                  onMouseMove={() => selectPointed(index)}
                   onClick={() => {
                     const host = item.host;
                     if (host === undefined) return;

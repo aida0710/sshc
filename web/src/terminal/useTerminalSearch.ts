@@ -45,6 +45,8 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
   const stepRef = useRef<(direction: 1 | -1) => void>(() => {});
   const refreshRef = useRef<() => void>(() => {});
   const clearRef = useRef<() => void>(() => {});
+  const openRef = useRef(open);
+  openRef.current = open;
 
   const show = useCallback(() => {
     setOpen(true);
@@ -129,6 +131,9 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
       reset();
       setInvalid(false);
     };
+    // 検索したままターミナルを組み立て直したら、新しいアドオンにも探す言葉を渡す。まだ何も書かれていなくても、
+    // アドオンは出力を描くたびに探し直す。
+    if (openRef.current) refreshRef.current();
     return () => {
       subscription.dispose();
       stepRef.current = () => {};

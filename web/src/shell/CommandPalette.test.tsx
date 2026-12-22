@@ -78,6 +78,33 @@ beforeEach(() => {
 });
 
 describe("CommandPalette", () => {
+  describe("the row under a pointer that rests over the list", () => {
+    const options = () => screen.getAllByRole("option");
+    const chosen = () => options().findIndex((option) => option.getAttribute("aria-selected") === "true");
+
+    it("is not chosen when the list changes under the pointer, so Enter runs the first result", async () => {
+      renderPalette();
+      await screen.findByRole("option", { name: /r100/ });
+      fireEvent.mouseMove(options()[2]!, { clientX: 300, clientY: 200 });
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "s" } });
+      expect(chosen()).toBe(0);
+
+      // 一覧が替わると、動いていないポインターの下に来た行へ、ブラウザが同じ位置のまま知らせる。
+      fireEvent.mouseEnter(options()[1]!, { clientX: 300, clientY: 200 });
+      fireEvent.mouseMove(options()[1]!, { clientX: 300, clientY: 200 });
+      expect(chosen()).toBe(0);
+    });
+
+    it("is chosen once the pointer moves", async () => {
+      renderPalette();
+      await screen.findByRole("option", { name: /r100/ });
+      fireEvent.mouseMove(options()[2]!, { clientX: 300, clientY: 200 });
+      expect(chosen()).toBe(2);
+      fireEvent.mouseMove(options()[1]!, { clientX: 300, clientY: 160 });
+      expect(chosen()).toBe(1);
+    });
+  });
+
   it("names the keys to press on a screen with a keyboard", () => {
     renderPalette();
     expect(screen.getByText("Esc")).toBeInTheDocument();

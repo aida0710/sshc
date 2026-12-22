@@ -35,15 +35,17 @@ export function useOfflineCover(session: TerminalSession, link: StreamLink): Off
   useEffect(() => {
     const justUncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
-    if (covered) {
-      setRestored(false);
-      return;
-    }
-    if (!justUncovered || !working) return;
-    setRestored(true);
+    if (covered) setRestored(false);
+    else if (justUncovered && working) setRestored(true);
+  }, [covered, working]);
+
+  // 消すまでの時間は、出したときから数える。出ているあいだに working が変わっても（［ターミナルを再読み込み］で
+  // つなぎ直すあいだなど）、数え続ける。
+  useEffect(() => {
+    if (!restored) return;
     const timer = window.setTimeout(() => setRestored(false), restoredShownMs);
     return () => window.clearTimeout(timer);
-  }, [covered, working]);
+  }, [restored]);
 
   return { cover, restored: restored && !covered };
 }
