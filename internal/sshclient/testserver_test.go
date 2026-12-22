@@ -1,9 +1,7 @@
 package sshclient_test
 
 import (
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
@@ -157,15 +155,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	config := &ssh.ServerConfig{MaxAuthTries: options.MaxAuthTries}
 	config.AddHostKey(signer)
 	if options.ECDSAHostKey {
-		private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatal(err)
-		}
-		other, err := ssh.NewSignerFromKey(private)
-		if err != nil {
-			t.Fatal(err)
-		}
-		config.AddHostKey(other)
+		config.AddHostKey(newECDSAHostKey(t))
 	}
 	if len(options.AcceptKeys) > 0 {
 		config.PublicKeyCallback = func(_ ssh.ConnMetadata, offered ssh.PublicKey) (*ssh.Permissions, error) {

@@ -2,7 +2,9 @@ package sshclient_test
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -12,6 +14,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -381,14 +384,57 @@ func TestAnRSAEntryOffersTheSHA2SignaturesToo(t *testing.T) {
 
 	algorithms := recorder.Algorithms(sshclient.Target{HostName: "203.0.113.10", Port: "22", KnownHosts: testKnownHosts})
 	want := []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
-	if len(algorithms) != len(want) {
-		t.Fatalf("algorithms = %#v, want %#v", algorithms, want)
+	if len(algorithms) < len(want) || !slices.Equal(algorithms[:len(want)], want) {
+		t.Fatalf("algorithms = %#v, want %#v first", algorithms, want)
 	}
-	for index, algorithm := range want {
-		if algorithms[index] != algorithm {
-			t.Fatalf("algorithms = %#v, want %#v", algorithms, want)
-		}
+	if slices.Contains(algorithms, ssh.KeyAlgoRSA) {
+		t.Errorf("algorithms = %#v, want no SHA-1 signature", algorithms)
 	}
+}
+
+// 作り直したサーバーが、known_hosts にある種類の鍵を持っていないことがある。known_hosts にある種類だけを名乗ると、
+// 鍵の交換の前に「共通のアルゴリズムが無い」で終わり、鍵が変わったことも、古い鍵を削除できることも伝えられない。
+func Test前と違う種類のホスト鍵しか持たないサーバーは鍵が変わったとして断る(t *testing.T) {
+	old := newECDSAHostKey(t)
+	for _, strict := range []string{"ask", "yes", "accept-new", "no"} {
+		t.Run(strict, func(t *testing.T) {
+			path, contents, public := keyPair(t)
+			server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
+			dialer, written := unknownHostDialer(contents, knownHostsLine("["+server.Host()+"]:"+server.Port(), old.PublicKey()))
+			person := &watchingPerson{accept: true}
+			target := targetWith(server, path)
+			target.Strict = strict
+
+			_, err := dialer.Connect(person.observe(context.Background()), target)
+
+			if !errors.Is(err, sshclient.ErrHostKeyChanged) {
+				t.Fatalf("Connect = %v, want ErrHostKeyChanged", err)
+			}
+			change, ok := sshclient.HostKeyChangeOf(err)
+			if !ok || len(change.Saved) != 1 {
+				t.Errorf("the change = %#v (%t), want the one saved key to compare with", change, ok)
+			}
+			if asked := person.asked(); len(asked) != 0 {
+				t.Errorf("a changed host key was put to the user: %#v", asked)
+			}
+			if len(*written) != 0 {
+				t.Errorf("a changed host key was written: %#v", *written)
+			}
+		})
+	}
+}
+
+func newECDSAHostKey(t *testing.T) ssh.Signer {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signer
 }
 
 // fakeKnownHostsFiles は、パスごとに中身を返す偽の known_hosts である。

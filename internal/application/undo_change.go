@@ -12,7 +12,7 @@ import (
 var (
 	// ErrChangeNotUndoable は、取り消せない変更を表す。削除でない変更、履歴に無い変更、控えが残っていない変更である。
 	ErrChangeNotUndoable = errors.New("the change cannot be undone")
-	// ErrChangedAfterDeletion は、削除のあとで、その削除が書いたファイルを別の保存が変えたことを表す。
+	// ErrChangedAfterDeletion は、削除のあとで、その削除が書いた・運んだ・消した場所を別の変更が変えたことを表す。
 	ErrChangedAfterDeletion = errors.New("a file the deletion wrote has changed since")
 )
 
@@ -37,8 +37,8 @@ func (s *Service) undoSecondsFor(operation string) int {
 
 // UndoChange は、完了した削除 identifier をまるごと逆にし、消したものを消す前の状態に戻す。
 //
-// 削除のあとで、その削除が書いたファイルのどれかを別の保存が変えていれば、storage.ConflictError で断り、
-// 何も書かない。あとの保存を黙って巻き戻さないためである。そのときは履歴から1つずつ復元できる。
+// 削除のあとで、その削除が書いた・運んだ・消した場所のどれかを別の変更が変えていれば、ErrChangedAfterDeletion で
+// 断り、何も書かない。あとの保存を黙って巻き戻さないためである。そのときは履歴から1つずつ復元できる。
 func (s *Service) UndoChange(identifier string) (SaveResult, error) {
 	s.saveMutex.Lock()
 	defer s.saveMutex.Unlock()
@@ -62,7 +62,7 @@ func (s *Service) UndoChange(identifier string) (SaveResult, error) {
 	request.Validation = configurationEdit{base: restoredContents(request), baseline: diagnosticBaseline(graph)}
 	// 途中で失敗したら、その場で全部を巻き戻す。半分だけ戻った状態を、復旧の画面に残さない。
 	result, err := s.manager.CommitAtomic(request)
-	if IsExternalChange(err) {
+	if changedSince(err) {
 		return SaveResult{}, fmt.Errorf("%w: %w", ErrChangedAfterDeletion, err)
 	}
 	if err != nil {
@@ -81,6 +81,12 @@ func (s *Service) UndoChange(identifier string) (SaveResult, error) {
 func notReversible(err error) bool {
 	var otherVersion *storage.JournalVersionError
 	return errors.Is(err, storage.ErrChangeNotReversible) || errors.Is(err, storage.ErrUnknownTransaction) || errors.As(err, &otherVersion)
+}
+
+// changedSince は、逆の変更を断った理由が、元の変更のあとの別の変更かを返す。中身が変わったほかに、運んだファイルが
+// もう無いとき、戻す場所に別のファイルができたときも当たる。
+func changedSince(err error) bool {
+	return IsExternalChange(err) || errors.Is(err, storage.ErrMissingSource) || errors.Is(err, storage.ErrMoveTargetExists)
 }
 
 // restoredContents は、取り消しで書き戻すファイルの中身を、パスごとに返す。書き戻すのは削除の前にあった

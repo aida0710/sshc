@@ -846,13 +846,13 @@ func WithoutHosts(metadata Metadata, discarded func(HostIdentity) bool) Metadata
 	return remaining
 }
 
-// WithHostsInFileFrom は、source にあって metadata に無い、path のファイルの接続先の entry を足す。
+// WithHostsFrom は、returning が真を返す接続先の entry のうち、source にあって metadata に無いものを足す。
 // metadata に同じ識別子の entry があれば、いまの entry を残す。
-func WithHostsInFileFrom(metadata, source Metadata, path string) Metadata {
+func WithHostsFrom(metadata, source Metadata, returning func(HostIdentity) bool) Metadata {
 	completed := metadata
 	completed.Hosts = append([]HostMetadata(nil), metadata.Hosts...)
 	for _, host := range source.Hosts {
-		if host.Identity.Path != path || hostMetadataIndex(completed.Hosts, host.Identity) >= 0 {
+		if !returning(host.Identity) || hostMetadataIndex(completed.Hosts, host.Identity) >= 0 {
 			continue
 		}
 		host.Orphan = false
@@ -862,10 +862,9 @@ func WithHostsInFileFrom(metadata, source Metadata, path string) Metadata {
 }
 
 // RenameHostIdentity は、from の entry を to へ付け直す。to に entry が残っていれば
-// （多くは接続先が消えた orphan）捨てる。残すと同じ識別子の entry が 2 つになる。
-// from に entry が無ければ何も付け直さないので、to の entry もそのまま残す。
+// （接続先が消えた orphan）捨てる。残すと、同じ識別子の entry が 2 つになるか、設定を持たない接続先に、
+// 前にその名前だった接続先の VPN などが付く。
 func RenameHostIdentity(metadata Metadata, from, to HostIdentity) Metadata {
-	moving := hostMetadataIndex(metadata.Hosts, from) >= 0
 	renamed := metadata
 	renamed.Hosts = make([]HostMetadata, 0, len(metadata.Hosts))
 	for _, host := range metadata.Hosts {
@@ -873,7 +872,7 @@ func RenameHostIdentity(metadata Metadata, from, to HostIdentity) Metadata {
 		case host.Identity == from:
 			host.Identity = to
 			host.Orphan = false
-		case moving && host.Identity == to:
+		case host.Identity == to:
 			continue
 		}
 		renamed.Hosts = append(renamed.Hosts, host)
