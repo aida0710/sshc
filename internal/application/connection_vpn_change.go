@@ -34,19 +34,18 @@ func hasVPNProfile(profiles []VPNProfile, name string) bool {
 	return false
 }
 
-// stageCreatedConnectionVPN は、作る接続 identity に VPN プロファイル name を付ける変更を prepared に足し、
-// 変更後の metadata を返す。作成と同じトランザクションに載せるので、一緒に保存するパスワードは、最初から
-// この VPN を通る行き先に結び付く。
-func (s *Service) stageCreatedConnectionVPN(prepared *planned, identity HostIdentity, name string) (Metadata, error) {
+// stageCreatedConnectionMetadata は、作る接続 identity が VPN プロファイル name だけを持つようにする変更を
+// prepared に足し、変更後の metadata を返す。前に同じ場所にあった同じ名前の接続の設定が残っていれば捨てる。
+// 残すと、選んでいない VPN を通る。作成と同じトランザクションに載せるので、一緒に保存するパスワードは、
+// 最初からこの VPN を通る行き先に結び付く。
+func (s *Service) stageCreatedConnectionMetadata(prepared *planned, identity HostIdentity, name string) (Metadata, error) {
 	stored, precondition, err := s.metadata.Load()
 	if err != nil {
 		return Metadata{}, err
 	}
-	if name == "" {
-		return stored, nil
-	}
-	metadata, changed, err := withConnectionVPN(stored, identity, &name)
-	if err != nil || !changed {
+	blank := WithoutHosts(stored, func(other HostIdentity) bool { return other == identity })
+	metadata, attached, err := withConnectionVPN(blank, identity, &name)
+	if err != nil || (!attached && len(blank.Hosts) == len(stored.Hosts)) {
 		return metadata, err
 	}
 	if err := s.metadata.EnsureDirectory(); err != nil {
