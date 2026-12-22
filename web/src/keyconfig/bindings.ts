@@ -27,16 +27,16 @@ export const defaultBindings = {
   closeSession: [],
   // Ctrl+Shift+T（ほかのターミナルとブラウザの「閉じたタブを開く」）はブラウザが取るので、ユーザーが選ぶまで空ける。
   undoCloseSession: [],
-  // セッションの移動は、Ctrl+Alt と矢印にそろえる（ユーザーの判断、2026-12-09）。上下は前後のセッション、左右は前後に
-  // 見ていたセッション。Mac には同じ形の Ctrl+⌘ と矢印も置く。設定の画面とコマンド検索は並びの先頭を見せるので、矢印を
-  // 先に置く。
+  // 前後のセッションは Alt+Shift と上下の矢印（ユーザーの判断、2026-12-22。↑ が次、↓ が前）。
+  nextSession: ["Alt+Shift+ArrowUp"],
+  previousSession: ["Alt+Shift+ArrowDown"],
+  // 前後に見ていたセッションは、Ctrl+Alt と左右の矢印。Mac には同じ形の Ctrl+⌘ と矢印も置く。設定の画面とコマンド検索は
+  // 並びの先頭を見せるので、矢印を先に置く。
   // - ブラウザの戻る・進む（Alt+←／→、Mac の ⌘[／⌘]）と、入力欄で単語を選ぶ Mac の ⌥⇧←／→ は取らない。
   // - このキーは、ターミナルの中のプログラムへ届かない（Emacs の C-M-矢印、xterm が送る CSI 1;7 の矢印など）。
-  // - Alt+PageUp／PageDown と Alt+[／] は、前からのキーとして残す。Alt+[ は Mac では Option が字を変えて届かない。
+  // - Alt+[／] は、前からのキーとして残す。Alt+[ は Mac では Option が字を変えて届かない。
   // - Windows の Ctrl+Win と左右の矢印（仮想デスクトップの切り替え）と、Linux のデスクトップが Ctrl+Alt と矢印に
   //   置くワークスペースの切り替えは、OS が先に取る。そのときは残りのキーで移る。
-  nextSession: ["Ctrl+Alt+ArrowDown", "Ctrl+Meta+ArrowDown", "Alt+PageDown"],
-  previousSession: ["Ctrl+Alt+ArrowUp", "Ctrl+Meta+ArrowUp", "Alt+PageUp"],
   navigateBack: ["Ctrl+Alt+ArrowLeft", "Ctrl+Meta+ArrowLeft", "Alt+["],
   navigateForward: ["Ctrl+Alt+ArrowRight", "Ctrl+Meta+ArrowRight", "Alt+]"],
   nextPane: [],
@@ -46,8 +46,7 @@ export const defaultBindings = {
   toggleNavigation: [],
   home: [],
   sftp: [],
-  // セッションの前後（Alt+PageDown／PageUp）に Shift を足した形。Slack のワークスペースの前後の Ctrl+Tab や
-  // ⌘+Shift+[ は、ブラウザがタブの切り替えに使うので取れない。
+  // Slack のワークスペースの前後の Ctrl+Tab や ⌘+Shift+[ は、ブラウザがタブの切り替えに使うので取れない。
   nextRunTarget: ["Alt+Shift+PageDown"],
   previousRunTarget: ["Alt+Shift+PageUp"],
   // Slack のワークスペースと同じ番号（Mac は ⌘、ほかは Ctrl）。Ctrl+3〜8 はターミナルでは制御文字になるが、

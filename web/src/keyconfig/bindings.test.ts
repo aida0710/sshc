@@ -19,26 +19,27 @@ describe("matchesShortcut", () => {
 });
 
 describe("defaultBindings", () => {
-  it("Ctrl+Alt と矢印で、前後のセッションと、前後に見ていたセッションへ移る。Mac では Ctrl+⌘ と矢印も効く", () => {
-    const moves: [ShortcutAction, string][] = [
-      ["previousSession", "ArrowUp"], ["nextSession", "ArrowDown"], ["navigateBack", "ArrowLeft"], ["navigateForward", "ArrowRight"],
-    ];
+  it("Alt+Shift+↑ で次のセッションへ、Alt+Shift+↓ で前のセッションへ移る", () => {
+    expect(matchesShortcut(keyDown("ArrowUp", { altKey: true, shiftKey: true }), "nextSession", defaultBindings)).toBe(true);
+    expect(matchesShortcut(keyDown("ArrowDown", { altKey: true, shiftKey: true }), "previousSession", defaultBindings)).toBe(true);
+  });
+
+  it("Ctrl+Alt と左右の矢印で、前後に見ていたセッションへ移る。Mac では Ctrl+⌘ と矢印も効く", () => {
+    const moves: [ShortcutAction, string][] = [["navigateBack", "ArrowLeft"], ["navigateForward", "ArrowRight"]];
     for (const [action, arrow] of moves) {
       expect(matchesShortcut(keyDown(arrow, { ctrlKey: true, altKey: true }), action, defaultBindings)).toBe(true);
       expect(matchesShortcut(keyDown(arrow, { ctrlKey: true, metaKey: true }), action, defaultBindings)).toBe(true);
     }
   });
 
-  it("前からのキー（Alt+PageUp／PageDown、Alt+[／]）も、そのまま効く", () => {
-    expect(matchesShortcut(keyDown("PageUp", { altKey: true }), "previousSession", defaultBindings)).toBe(true);
-    expect(matchesShortcut(keyDown("PageDown", { altKey: true }), "nextSession", defaultBindings)).toBe(true);
+  it("前後に見ていたセッションへは、Alt+[／] でも移れる", () => {
     expect(matchesShortcut(keyDown("[", { altKey: true }), "navigateBack", defaultBindings)).toBe(true);
     expect(matchesShortcut(keyDown("]", { altKey: true }), "navigateForward", defaultBindings)).toBe(true);
   });
 
   it("設定の画面とコマンド検索で最初に見せるキーは、矢印のほうにする", () => {
-    expect(shortcutLabel(defaultBindings.previousSession[0]!)).toBe("Ctrl+Alt+↑");
-    expect(shortcutLabel(defaultBindings.nextSession[0]!)).toBe("Ctrl+Alt+↓");
+    expect(shortcutLabel(defaultBindings.nextSession[0]!)).toBe("Alt+Shift+↑");
+    expect(shortcutLabel(defaultBindings.previousSession[0]!)).toBe("Alt+Shift+↓");
     expect(shortcutLabel(defaultBindings.navigateBack[0]!)).toBe("Ctrl+Alt+←");
     expect(shortcutLabel(defaultBindings.navigateForward[0]!)).toBe("Ctrl+Alt+→");
   });

@@ -3,17 +3,19 @@ import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { Button, Notice } from "../ui/surface";
 import { FieldRow } from "../ui/FieldRow";
-import { sizedControl } from "../ui/form";
 import { PageSection } from "../ui/page";
 import { PanelState } from "../ui/PanelState";
 import { shortcutLabel } from "./shortcutLabel";
-import { defaultBindings, shortcutActions, shortcutKey, type Bindings, type ShortcutAction } from "./bindings";
+import { defaultBindings, shortcutActions, type Bindings, type ShortcutAction } from "./bindings";
+import { ShortcutKeyControl } from "./ShortcutKeyControl";
 import { shortcutActionLabels } from "./shortcutActionLabels";
 import { maxShortcutPresetNameLength, maxShortcutPresets } from "../rules/shortcuts.generated";
 import { LibraryPresetChooser } from "../settings/LibraryPresetChooser";
 import { useDraftPart, useSettingsDraft } from "../settings/settingsDraftContext";
 import { sameContents } from "../ui/jsonContents";
-import { isImeComposing } from "../ui/imeComposition";
+
+// KeyConflict は、action に割り当てようとした key が、owner に割り当て済みで断られたことを表す。
+type KeyConflict = { action: ShortcutAction; key: string; owner: ShortcutAction };
 
 // presetId is the settings preset being edited: the shortcut preset chosen here is the one it uses.
 export function KeyConfig({ presetId }: { presetId: string }) {
@@ -23,6 +25,8 @@ export function KeyConfig({ presetId }: { presetId: string }) {
   const library = usePresets(presetId, document);
   const unavailable = library.loading || library.busy || library.error;
   const [recording, setRecording] = useState<ShortcutAction | null>(null);
+  // conflict は、断った行に出し続ける。割り当てている側の行へ解除しに行くあいだも、どのキーのことかを読めるようにする。
+  const [conflict, setConflict] = useState<KeyConflict | null>(null);
   const [error, setError] = useState("");
   // draft is the shortcuts as edited, or null while they are as saved.
   const [draft, setDraft] = useState<Bindings | null>(null);
@@ -36,13 +40,24 @@ export function KeyConfig({ presetId }: { presetId: string }) {
       // What was changed while it was being saved is still to be saved.
       setDraft((current) => current === draft ? null : current);
     },
-    discard: () => { setDraft(null); setError(""); },
+    discard: () => { setDraft(null); setConflict(null); setError(""); },
   });
 
   function change(next: Bindings) {
     setError("");
+    setConflict(null);
     setRecording(null);
     setDraft(next);
+  }
+
+  function assign(action: ShortcutAction, key: string) {
+    const owner = shortcutActions.find((other) => other !== action && bindings[other].includes(key));
+    if (owner !== undefined) { setConflict({ action, key, owner }); return; }
+    change({ ...bindings, [action]: [key] });
+  }
+
+  function conflictMessage({ key, owner }: KeyConflict): string {
+    return t("shortcuts.conflict", { key: shortcutLabel(key), action: t(shortcutActionLabels[owner]) });
   }
 
   return <div data-shortcut-editor className="flex flex-col gap-5">
@@ -69,31 +84,17 @@ export function KeyConfig({ presetId }: { presetId: string }) {
       />
       <p className="mb-1 mt-3 text-xs leading-[18px] text-ink-faint">{t("shortcuts.hint")}</p>
       <fieldset disabled={unavailable}>
-        {shortcutActions.map((action) => <FieldRow key={action} label={t(shortcutActionLabels[action])} interactiveChildren>
-          {/* The key and its clear button stay together on one line. */}
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label={t("shortcuts.assign", { action: t(shortcutActionLabels[action]) })}
-              className={`${sizedControl("w-full max-w-xs")} text-left`}
-              onClick={() => { setRecording(action); setError(""); }}
-              onBlur={() => setRecording(null)}
-              onKeyDown={(event) => {
-                if (recording !== action || isImeComposing(event)) return;
-                if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) { setRecording(null); return; }
-                event.preventDefault();
-                event.stopPropagation();
-                if (event.key === "Escape") { setRecording(null); return; }
-                if (event.repeat) return;
-                const key = shortcutKey(event.nativeEvent);
-                if (key === null) return;
-                const conflict = shortcutActions.find((other) => other !== action && bindings[other].includes(key));
-                if (conflict !== undefined) { setError(t("shortcuts.conflict", { action: t(shortcutActionLabels[conflict]) })); return; }
-                change({ ...bindings, [action]: [key] });
-              }}>
-              {recording === action ? t("shortcuts.recording") : bindings[action].map(shortcutLabel).join(" / ") || t("shortcuts.unassigned")}
-            </button>
-            <Button small onClick={() => change({ ...bindings, [action]: [] })} disabled={bindings[action].length === 0}
-              aria-label={t("shortcuts.clearAction", { action: t(shortcutActionLabels[action]) })}>{t("shortcuts.clear")}</Button>
-          </div>
+        {shortcutActions.map((action) => <FieldRow key={action} label={t(shortcutActionLabels[action])} error={conflict?.action === action ? conflictMessage(conflict) : undefined} interactiveChildren>
+          <ShortcutKeyControl
+            action={action}
+            keys={bindings[action]}
+            recording={recording === action}
+            conflicted={conflict?.action === action}
+            onRecord={() => { setRecording(action); setConflict(null); }}
+            onStop={() => setRecording(null)}
+            onKey={(key) => assign(action, key)}
+            onClear={() => change({ ...bindings, [action]: [] })}
+          />
         </FieldRow>)}
       </fieldset>
     </PageSection>

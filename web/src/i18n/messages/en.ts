@@ -88,7 +88,7 @@ export const en = {
   "shortcuts.unassigned": "Unassigned",
   "shortcuts.reset": "Back to the default bindings",
   "shortcuts.saveFailed": "Could not save. Reload the key bindings and check the connection and browser storage permissions.",
-  "shortcuts.conflict": "Already assigned to {action}. Clear that binding first.",
+  "shortcuts.conflict": "{key} is already assigned to “{action}”. Press another key, or clear that binding first.",
   "presetLibrary.actions": "Actions for {name}",
   "presetLibrary.duplicate": "Save a copy",
   "presetLibrary.duplicateHeading": "Save a copy of {name}",

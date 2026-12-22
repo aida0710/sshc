@@ -18,7 +18,11 @@ test("edits shortcuts, keeps them after reload and uses them in a live terminal"
     await page.keyboard.press(chord);
   }
   await assign("Command search", "Control+f");
-  await expect(page.getByRole("alert")).toContainText("Already assigned to Terminal search");
+  const commandSearch = page.getByRole("button", { name: "Assign shortcut: Command search", exact: true });
+  // 断った理由は、押した欄のすぐ下に出る。一覧の終わりに出すと、画面の外で見えない。
+  const conflict = page.getByText("Ctrl+F is already assigned to “Terminal search”.");
+  await expect(conflict).toBeInViewport();
+  await expect(commandSearch).toHaveAccessibleDescription(/already assigned to “Terminal search”/);
   await page.keyboard.press("Escape");
   await assign("Command search", "Alt+k");
   await assign("Terminal search", "Alt+f");
@@ -55,21 +59,16 @@ test("edits shortcuts, keeps them after reload and uses them in a live terminal"
   await terminalKeyboard(page).focus();
   await page.keyboard.press("Alt+h");
   await expect(page).toHaveURL(/\/$/);
-  await page.keyboard.press("Alt+PageDown");
+  await page.keyboard.press("Alt+Shift+ArrowUp");
   await expect(page).toHaveURL(/\/terminal$/);
   await openLocalShell(page);
   const rows = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
   await expect(rows).toHaveCount(2);
-  // Wait for the new session to be the one shown: before that, PageUp would go back from the first.
+  // 新しいセッションが表示されるまで待つ。その前に押すと、1つ目から前へ移る。
   await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
-  await page.keyboard.press("Alt+PageUp");
+  await page.keyboard.press("Alt+Shift+ArrowDown");
   await expect(rows.nth(0).locator('[aria-current="true"]')).toBeVisible();
-  await page.keyboard.press("Alt+PageDown");
-  await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
-  // 前後のセッションは、Ctrl+Alt と上下の矢印でも移る。
-  await page.keyboard.press("Control+Alt+ArrowUp");
-  await expect(rows.nth(0).locator('[aria-current="true"]')).toBeVisible();
-  await page.keyboard.press("Control+Alt+ArrowDown");
+  await page.keyboard.press("Alt+Shift+ArrowUp");
   await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
 });
 
