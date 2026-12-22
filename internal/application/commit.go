@@ -28,7 +28,7 @@ func (s *Service) commitPlannedRequestWith(
 	if errors.As(err, &conflict) {
 		cleaned := filepath.Clean(conflict.Path)
 		base, isConfiguration := prepared.base[cleaned]
-		if !isConfiguration {
+		if !isConfiguration || prepared.withholdsConflictBytes {
 			return storage.Result{}, err
 		}
 		var edited []byte

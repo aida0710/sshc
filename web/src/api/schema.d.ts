@@ -4702,6 +4702,7 @@ export interface components {
             proxyJump?: string;
             vpn?: string;
             authentication: components["schemas"]["CreateConnectionAuthentication"];
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
         };
         CreateConnectionAuthentication: components["schemas"]["CreateDedicatedPasswordAuthentication"] | components["schemas"]["CreateSavedPasswordAuthentication"] | components["schemas"]["CreateNewSharedPasswordAuthentication"] | components["schemas"]["CreateIdentityFileAuthentication"] | components["schemas"]["CreateAskOnConnectAuthentication"];
         CreateAskOnConnectAuthentication: {
@@ -5671,6 +5672,7 @@ export interface components {
         RestoreRequest: {
             transactionId: string;
             path: string;
+            authenticationRoutes?: components["schemas"]["AuthenticationRouteConfirmation"];
         };
         UndoChangeRequest: {
             transactionId: string;

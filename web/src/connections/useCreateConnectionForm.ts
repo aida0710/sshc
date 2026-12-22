@@ -256,6 +256,7 @@ export function useCreateConnectionForm({
         case "unknown_credential": setError(t("conn.createCredentialMissing")); break;
         case "connection_destination_exists": setError(t("conn.createDestinationExists")); break;
         case "proxy_jump_invalid": setError(t("conn.basicJumpInvalid")); break;
+        case "authentication_routes_changed": setError(t("refusal.authentication_routes_changed")); break;
         default: setError(t("conn.createFailed"));
       }
     } finally {

@@ -222,7 +222,7 @@ func TestRestoringAMetadataFileThatCouldNotBeSavedIsRefused(t *testing.T) {
 		t.Fatalf("restorable = %#v, want the hand-edited metadata.json", fixed.Restorable)
 	}
 
-	if _, err := service.Restore(fixed.ID, fixed.Restorable[0]); !errors.Is(err, ErrMetadataDuplicateHost) {
+	if _, err := service.Restore(RestoreRequest{TransactionID: fixed.ID, Path: fixed.Restorable[0]}); !errors.Is(err, ErrMetadataDuplicateHost) {
 		t.Fatalf("Restore = %v, want ErrMetadataDuplicateHost", err)
 	}
 	if hosts := loadMetadata(t, service).Hosts; len(hosts) != 0 {

@@ -24,8 +24,8 @@ import { connectionLocation } from "./routing/connectionRoute";
 import { AppHeader } from "./shell/AppHeader";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
-import { useEngineApisOf } from "./shell/engineApis";
-import { AuthenticationRouteGate } from "./connections/AuthenticationRouteGate";
+import { EngineApisProvider, useEngineApisOf } from "./shell/engineApis";
+import { useAuthenticationRouteGate } from "./connections/useAuthenticationRouteGate";
 import { RemoteSessionFrame, remoteSessionTagRoom } from "./shell/RemoteSessionFrame";
 import { hiddenNavigationWidth, navigationShown, navigationWidth } from "./shell/navigationLayout";
 import { useColumnWidth } from "./ui/useColumnWidth";
@@ -157,6 +157,8 @@ export function App({
   useFirstScreenReport(state !== "starting" && (state !== "ready" || (settingsLoaded && runTargets.listed)));
   // The screens work with the engine chosen for the remote session: what the SSH configuration declares, too.
   const engineApis = useEngineApisOf(runTargets.selected, runTargets.vaultUnlock.revision);
+  // 設定を書く画面と操作には gatedApis を渡す。
+  const { gatedApis, routeQuestion } = useAuthenticationRouteGate(engineApis);
   // リモートセッションに足す sshc エンジンを選ぶ一覧と、リモートセッションの枠の色は、このマシンの接続先を使う。
   const { shown: declared, thisMachine: thisMachineDeclared } = useDeclaredConfigs({
     enabled: state === "ready", section, thisMachine: configApi, shown: engineApis.config,
@@ -268,7 +270,7 @@ export function App({
   const showHomeInPlace = useCallback(() => navigateLocation(sectionPath("Home"), { replace: true }), [navigateLocation]);
   useHomeWithoutSessions({ terminalFace, activeSessionId, terminalSessions, showHome: showHomeInPlace });
   const directDestination = useDirectDestinationActions({
-    config: engineApis.config,
+    config: gatedApis.config,
     aliases: declared.knownAliases,
     canSave: true,
     open: openSSHSession,
@@ -535,7 +537,7 @@ export function App({
   if (state === "session-ended") return <SessionEndedScreen />;
 
   const app = (
-    <AuthenticationRouteGate apis={engineApis}>
+    <EngineApisProvider apis={gatedApis}>
     <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${remoteIndicator === "none" ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
       {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} />}
       <div
@@ -824,7 +826,8 @@ export function App({
       {heldForRecheck && vaultRecheck === "checking" ? <VaultRecheckMark /> : null}
       {heldForRecheck && vaultRecheck === "retrying" ? <VaultRecheckOverlay /> : null}
     </div>
-    </AuthenticationRouteGate>
+    {routeQuestion}
+    </EngineApisProvider>
   );
   return (
     <SessionAddressesContext.Provider value={sessionAddresses}>

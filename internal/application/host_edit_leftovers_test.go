@@ -52,7 +52,7 @@ func TestDeleteHosts接続先を消すとそのsshc固有の設定も消えHisto
 	}
 	assertNoNotice(t, service, NoticeOrphanMetadata)
 
-	if _, err := service.Restore(result.TransactionID, path); err != nil {
+	if _, err := service.Restore(RestoreRequest{TransactionID: result.TransactionID, Path: path}); err != nil {
 		t.Fatalf("Restore = %v", err)
 	}
 	restored := loadMetadata(t, service).Hosts
@@ -96,7 +96,7 @@ func TestHostEditsグループのファイルから最後の接続先が無く�
 			if _, err := os.Lstat(filepath.Join(workspace.Root(), "connections", "lab")); err != nil {
 				t.Errorf("the group's folder went with its last file: %v", err)
 			}
-			if _, err := service.Restore(result.TransactionID, path); err != nil {
+			if _, err := service.Restore(RestoreRequest{TransactionID: result.TransactionID, Path: path}); err != nil {
 				t.Fatalf("Restore = %v", err)
 			}
 			if got := readFile(t, workspace, path); got != contents {

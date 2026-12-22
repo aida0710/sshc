@@ -4,12 +4,12 @@ import { clickAndAwait, expect, openApplication, openSection, test, type Install
 import { createGroups, groupList } from "./support/groups";
 
 // seedLab は、グループ lab の2台（r100、mirage）と踏み台の bastion を作り、2台に同じパスワードを割り当てる。
-// mirage は bastion を経由する。
-async function seedLab(page: Page, installation: Installation) {
+// mirage は jump を経由する。
+async function seedLab(page: Page, installation: Installation, jump = "bastion") {
   await openApplication(page, installation);
   await createGroups(page, ["lab"]);
   await installation.write("connections/lab/r100.conf", "Host r100\n\tHostName 192.0.2.10\n");
-  await installation.write("connections/lab/mirage.conf", "Host mirage\n\tHostName 192.0.2.21\n\tUser ops\n\tProxyJump bastion\n");
+  await installation.write("connections/lab/mirage.conf", `Host mirage\n\tHostName 192.0.2.21\n\tUser ops\n\tProxyJump ${jump}\n`);
   await callEngine(page, { method: "PUT", path: "/api/v1/credentials/password/lab-shared", body: { secret: "fixture-password" } });
   for (const subject of ["r100", "mirage"]) {
     await callEngine(page, { method: "PUT", path: "/api/v1/credentials/password/assign", body: { subject, name: "lab-shared" } });
@@ -66,4 +66,45 @@ test("cancelling the question writes nothing and keeps the draft", async ({ page
   await expect(page.getByText("You cancelled the destination check, so nothing was saved.")).toBeVisible();
   await expect(page.getByLabel("Connect through")).toHaveValue("");
   expect(await installation.read("connections/lab/mirage.conf")).toContain("ProxyJump bastion");
+});
+
+test("踏み台に書いてある名前の接続先を作ると、そこを通る接続先のパスワードを使い続けるかを尋ねる", async ({ page, installation }) => {
+  await seedLab(page, installation, "pelican");
+  await page.getByRole("button", { name: "Add connection", exact: true }).first().click();
+  const form = page.getByRole("form", { name: "New connection" });
+  await form.getByLabel("Connection name").fill("pelican");
+  await form.getByLabel("Host name or IP address").fill("198.51.100.7");
+  await form.getByLabel("Authentication method").selectOption({ label: "Enter when connecting" });
+  await form.getByRole("button", { name: "Create connection" }).click();
+
+  const question = page.getByRole("dialog", { name: /Destinations changed by this save/ });
+  await expect(question.getByRole("listitem")).toHaveCount(1);
+  await expect(question.getByRole("listitem")).toContainText("mirage");
+  expect(await installation.read("config")).not.toContain("Host pelican");
+  expect(await clickAndAwait(page, "Save and keep using them", { path: "/api/v1/connections" })).toBe(201);
+
+  await list(page).getByRole("button", { name: "mirage", exact: true }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(stopped(page)).toHaveCount(0);
+});
+
+test("履歴の復元で行き先が変わる接続先のパスワードを使い続けるかを尋ねる", async ({ page, installation }) => {
+  await seedLab(page, installation);
+  await list(page).getByRole("button", { name: "bastion", exact: true }).click();
+  await page.getByLabel("Host name or IP address").fill("198.51.100.99");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const question = page.getByRole("dialog", { name: /Destinations changed by this save/ });
+  await expect(question).toBeVisible();
+  expect(await clickAndAwait(page, "Save and keep using them", { path: "/api/v1/connections", method: "PATCH" })).toBe(200);
+  await expect(question).toBeHidden();
+
+  await openSection(page, "History");
+  await page.getByRole("button", { name: "Restore config" }).first().click();
+  await expect(question.getByRole("listitem")).toContainText("mirage");
+  expect(await clickAndAwait(page, "Save and keep using them", { path: "/api/v1/history/restore" })).toBe(200);
+
+  await openSection(page, "Connections");
+  await list(page).getByRole("button", { name: "mirage", exact: true }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+  await expect(stopped(page)).toHaveCount(0);
 });

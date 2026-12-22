@@ -35,8 +35,10 @@ export function confirmingAuthenticationRoutes(config: ConfigApi, ask: AskAboutR
   return {
     ...config,
     save: (request) => answered(ask, (confirmation) => config.save({ ...request, ...withAnswer(confirmation) })),
+    createConnection: (request) => answered(ask, (confirmation) => config.createConnection({ ...request, ...withAnswer(confirmation) })),
     updateConnection: (request) => answered(ask, (confirmation) => config.updateConnection({ ...request, ...withAnswer(confirmation) })),
     renameGroup: (from, to) => answered(ask, (confirmation) => config.renameGroup(from, to, confirmation)),
     deleteGroup: (name, destination) => answered(ask, (confirmation) => config.deleteGroup(name, destination, confirmation)),
+    restore: (transactionId, path) => answered(ask, (confirmation) => config.restore(transactionId, path, confirmation)),
   };
 }

@@ -118,12 +118,70 @@ func (engine routedEngine) connectionUses(t *testing.T, alias string) (password,
 // routeEdit は、接続先の行き先を変える操作 1 つである。answer を付けて送る。
 type routeEdit struct {
 	settings []application.Setting
-	alias    string
-	after    []string
-	save     func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error
+	// prepare は、操作の前に済ませておく変更である。nil なら無い。
+	prepare func(t *testing.T, engine routedEngine)
+	alias   string
+	after   []string
+	save    func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error
+}
+
+func (edit routeEdit) engine(t *testing.T) routedEngine {
+	t.Helper()
+	engine := newRoutedEngine(t, edit.settings...)
+	if edit.prepare != nil {
+		edit.prepare(t, engine)
+	}
+	return engine
+}
+
+// createRelay は、設定に無い名前のまま踏み台にしている relay を、接続先として作る操作である。
+func createRelay(authentication application.CreateAuthentication) routeEdit {
+	return routeEdit{
+		settings: []application.Setting{{Keyword: "ProxyJump", Values: []string{"relay"}}},
+		alias:    "edge", after: []string{"ops@relay.example:22", "@edge.example:22"},
+		save: func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error {
+			_, err := engine.config.CreateConnection(nil, application.CreateConnectionRequest{
+				Alias: "relay", HostName: "relay.example", User: "ops",
+				Authentication: authentication, AuthenticationRoutes: answer,
+			})
+			return err
+		},
+	}
 }
 
 var routeEdits = map[string]routeEdit{
+	"踏み台に書いてある名前の接続先を作る": createRelay(application.CreateAuthentication{Kind: application.CreateAuthenticationAskOnConnect}),
+	"踏み台に書いてある名前の接続先をパスワードと一緒に作る": createRelay(application.CreateAuthentication{
+		Kind: application.CreateAuthenticationDedicatedPassword, Password: "relay-password",
+	}),
+	"ファイルを履歴の中身に戻す": {
+		alias: "edge", after: []string{"@edge.example:22"},
+		prepare: func(t *testing.T, engine routedEngine) {
+			withUser := func(answer *application.AuthenticationRouteConfirmation) error {
+				_, err := engine.config.SaveWithSecrets(application.EditRequest{
+					Kind: application.EditFileRaw, Path: labFile, Base: labHosts, Raw: labHosts + "\tUser root\n",
+					AuthenticationRoutes: answer,
+				})
+				return err
+			}
+			changes := refusedRoutes(t, withUser(nil))
+			if err := withUser(&application.AuthenticationRouteConfirmation{
+				Answer: application.RouteAnswerKeep, Digest: changes.Digest,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		},
+		save: func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error {
+			history, err := engine.config.History()
+			if err != nil {
+				return err
+			}
+			_, err = engine.config.Restore(application.RestoreRequest{
+				TransactionID: history[0].ID, Path: labFile, AuthenticationRoutes: answer,
+			})
+			return err
+		},
+	},
 	"踏み台を付ける": {
 		alias: "edge", after: []string{"ops@jump.example:22", "@edge.example:22"},
 		save: func(engine routedEngine, answer *application.AuthenticationRouteConfirmation) error {
@@ -234,7 +292,7 @@ func refusedRoutes(t *testing.T, err error) application.AuthenticationRouteChang
 func TestASaveThatMovesTheDestinationOfSavedAssignmentsAsksBeforeWriting(t *testing.T) {
 	for name, edit := range routeEdits {
 		t.Run(name, func(t *testing.T) {
-			engine := newRoutedEngine(t, edit.settings...)
+			engine := edit.engine(t)
 			config, hosts := engine.read(t, "config"), engine.read(t, labFile)
 
 			changes := refusedRoutes(t, edit.save(engine, nil))
@@ -268,7 +326,7 @@ func routeEndsWith(route, want []string) bool {
 func TestKeepingTheAssignmentsUsesThemAtTheNewDestination(t *testing.T) {
 	for name, edit := range routeEdits {
 		t.Run(name, func(t *testing.T) {
-			engine := newRoutedEngine(t, edit.settings...)
+			engine := edit.engine(t)
 			changes := refusedRoutes(t, edit.save(engine, nil))
 
 			if err := edit.save(engine, &application.AuthenticationRouteConfirmation{
@@ -287,7 +345,7 @@ func TestKeepingTheAssignmentsUsesThemAtTheNewDestination(t *testing.T) {
 func TestStoppingTheAssignmentsSavesWithoutUsingThem(t *testing.T) {
 	for name, edit := range routeEdits {
 		t.Run(name, func(t *testing.T) {
-			engine := newRoutedEngine(t, edit.settings...)
+			engine := edit.engine(t)
 			changes := refusedRoutes(t, edit.save(engine, nil))
 
 			if err := edit.save(engine, &application.AuthenticationRouteConfirmation{

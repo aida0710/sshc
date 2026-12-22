@@ -215,7 +215,7 @@ export function deriveBasicForm({ detail, draft, keySelection, secrets, t }: {
   const draftHasExplicitKey = keyState === "custom" || keyState === "complex" ||
     (keyState === "editable" && selectedKey !== "");
   const passwordCleanup = credentials.assigned && draftHasExplicitKey;
-  // 今回の変更で行き先が変わる割り当ては、保存のときに engine が一覧にして尋ねる（AuthenticationRouteGate）。ここでは、
+  // 今回の変更で行き先が変わる割り当ては、保存のときに engine が一覧にして尋ねる（useAuthenticationRouteGate）。ここでは、
   // 前の変更で停止したままの割り当てだけを、この保存で使えるように戻すかを尋ねる。
   const confirmPasswordRoute = credentials.assigned && !draftHasExplicitKey && draft.passwordAction === "unchanged" &&
     eligibility?.passwordBinding === "stale";

@@ -192,7 +192,7 @@ func TestHistoryから戻してもあとでほかの接続先から外したVPN�
 	}
 	requireVPNs(t, service, map[string]string{"r100": ""})
 
-	if _, err := service.Restore(deleted.TransactionID, "config"); err != nil {
+	if _, err := service.Restore(RestoreRequest{TransactionID: deleted.TransactionID, Path: "config"}); err != nil {
 		t.Fatalf("Restore = %v", err)
 	}
 

@@ -7376,6 +7376,7 @@ components:
         # この接続を通す VPN プロファイルの名前。省略すると VPN を使わない。
         vpn: { type: string, minLength: 1, maxLength: 64 }
         authentication: { $ref: "#/components/schemas/CreateConnectionAuthentication" }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
     CreateConnectionAuthentication:
       # TypeScript keeps the discriminated union below. Go receives the raw
       # branch and decodes it strictly at the HTTP boundary; this avoids the
@@ -8971,6 +8972,7 @@ components:
       properties:
         transactionId: { type: string, minLength: 1, maxLength: 128 }
         path: { type: string, minLength: 1, maxLength: 512 }
+        authenticationRoutes: { $ref: "#/components/schemas/AuthenticationRouteConfirmation" }
     UndoChangeRequest:
       type: object
       additionalProperties: false
