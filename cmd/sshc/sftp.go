@@ -49,8 +49,10 @@ var (
 	// guess at a directory the person may have mistyped.
 	errSFTPRemoteDirectoryMissing = errors.New("the remote directory does not exist")
 	errSFTPMissingRevision        = errors.New("download response has no revision")
-	errSFTPRemotePath             = errors.New("remote path must be absolute or start with ~/")
-	errSFTPRecursiveLimit         = errors.New("recursive download safety limit exceeded")
+	// 受け取った内容の SHA-256 が、sshc エンジンが ETag で伝えた値と違う。
+	errSFTPRevisionMismatch = errors.New("downloaded contents do not match the revision the engine sent")
+	errSFTPRemotePath       = errors.New("remote path must be absolute or start with ~/")
+	errSFTPRecursiveLimit   = errors.New("recursive download safety limit exceeded")
 	// A remote entry whose name cannot be one file name on this machine, such
 	// as "a/b", or on Windows "CON" or "a:b". The engine's own get refuses the
 	// same names.

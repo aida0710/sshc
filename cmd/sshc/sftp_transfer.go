@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
@@ -204,7 +206,10 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 		}
 		download = io.LimitReader(response.Body, limit)
 	}
-	written, copyErr := io.Copy(temporary, download)
+	// sshc エンジンは用意したファイルを fsync せずに渡すので、内容が ETag の SHA-256 と
+	// 同じかをここで確かめる。
+	digest := sha256.New()
+	written, copyErr := io.Copy(io.MultiWriter(temporary, digest), download)
 	closeResponseErr := response.Body.Close()
 	if copyErr != nil {
 		return copyErr
@@ -214,6 +219,9 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	}
 	if file.Size >= 0 && written != file.Size {
 		return io.ErrUnexpectedEOF
+	}
+	if strconv.Quote(sftpcore.ContentRevisionOf(digest)) != revision {
+		return errSFTPRevisionMismatch
 	}
 	if err := temporary.Sync(); err != nil {
 		return err

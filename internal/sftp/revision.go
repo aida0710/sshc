@@ -54,7 +54,8 @@ func contentRevision(contents []byte) string {
 	return contentRevisionPrefix + hex.EncodeToString(sum[:])
 }
 
-// contentRevisionOf は、stream しながら計算した SHA-256 から content revision を作る。
-func contentRevisionOf(digest hash.Hash) string {
+// ContentRevisionOf は、stream しながら計算した SHA-256 から content revision を作る。
+// ダウンロードの ETag はこの値なので、CLI は受け取った内容から同じ計算をして照合する。
+func ContentRevisionOf(digest hash.Hash) string {
 	return contentRevisionPrefix + hex.EncodeToString(digest.Sum(nil))
 }

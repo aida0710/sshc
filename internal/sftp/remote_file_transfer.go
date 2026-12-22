@@ -213,7 +213,7 @@ func serverFileDigest(ctx context.Context, source *serverFileEnd) (string, error
 	if _, err := copyContext(ctx, digest, reader, maxRegularFileTransferBytes); err != nil {
 		return "", err
 	}
-	return contentRevisionOf(digest), nil
+	return ContentRevisionOf(digest), nil
 }
 
 type serverFilePrefix struct {

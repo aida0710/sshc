@@ -48,7 +48,7 @@ func (tree *comparisonTree) hash(ctx context.Context, relative string, budget *c
 		return "", err
 	}
 	tree.checked = append(tree.checked, relative)
-	return contentRevisionOf(digest), nil
+	return ContentRevisionOf(digest), nil
 }
 
 // A side may change while the other side is being read. Recheck the paths
