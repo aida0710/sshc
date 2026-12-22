@@ -360,15 +360,15 @@ func TestRenameHostIdentityReplacesAnEntryLeftAtTheDestination(t *testing.T) {
 	}
 }
 
-func TestRenameHostIdentityKeepsTheDestinationEntryWhenNothingMoves(t *testing.T) {
+func TestRenameHostIdentityDropsTheDestinationEntryWhenTheRenamedHostHasNone(t *testing.T) {
 	jump := HostIdentity{Path: "config", Alias: "jump"}
 	metadata := NewMetadata()
 	metadata.Hosts = []HostMetadata{{Identity: jump, Tags: []string{"retired"}, Orphan: true}}
 
 	renamed := RenameHostIdentity(metadata, HostIdentity{Path: "config", Alias: "bastion"}, jump)
 
-	if len(renamed.Hosts) != 1 || strings.Join(renamed.Hosts[0].Tags, ",") != "retired" {
-		t.Fatalf("hosts = %#v, want the destination entry kept", renamed.Hosts)
+	if len(renamed.Hosts) != 0 {
+		t.Fatalf("hosts = %#v, want the leftover entry dropped", renamed.Hosts)
 	}
 }
 

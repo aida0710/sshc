@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"sshc/internal/config"
 	"sshc/internal/storage"
 )
 
@@ -136,7 +137,10 @@ func (s *Service) Restore(identifier, relative string) (SaveResult, error) {
 		return SaveResult{}, err
 	}
 	changes := []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}}
-	metadataChange, restoresMetadata, err := s.hostMetadataRestoredWith(record, relative)
+	inRestored := connectionsIn(relative, config.Parse(contents))
+	inCurrent := connectionsIn(relative, config.Parse(current))
+	returning := func(identity HostIdentity) bool { return inRestored(identity) && !inCurrent(identity) }
+	metadataChange, restoresMetadata, err := s.hostMetadataRestoredWith(record, relative, returning)
 	if err != nil {
 		return SaveResult{}, err
 	}
@@ -166,12 +170,14 @@ func (s *Service) Restore(identifier, relative string) (SaveResult, error) {
 	}, nil
 }
 
-// hostMetadataRestoredWith は、record のトランザクションが relative のファイルと一緒に消した接続先の
-// sshc 固有の設定を、いまの metadata へ戻す変更を返す。ファイルを消す操作はその設定も同じトランザクションで
-// 消すので、ファイルだけを戻すと設定が欠ける。metadata 全体は戻さない。あとから変えたほかの設定を
-// 巻き戻さないためである。そのトランザクションが metadata を変えていないか、戻す設定が無ければ、
+// hostMetadataRestoredWith は、relative のファイルを戻すと一緒に戻る接続先（returning が真を返すもの）の
+// sshc 固有の設定を、record のトランザクションの前の metadata から、いまの metadata へ戻す変更を返す。ファイルを消す操作はその設定も同じトランザクションで
+// 消すので、ファイルだけを戻すと設定が欠ける。metadata 全体も、いまもファイルにある接続先の設定も
+// 戻さない。あとから変えたほかの設定を巻き戻さないためである。そのトランザクションが metadata を変えていないか、戻す設定が無ければ、
 // 2 つ目の戻り値は false である。
-func (s *Service) hostMetadataRestoredWith(record storage.HistoryRecord, relative string) (storage.Change, bool, error) {
+func (s *Service) hostMetadataRestoredWith(
+	record storage.HistoryRecord, relative string, returning func(HostIdentity) bool,
+) (storage.Change, bool, error) {
 	metadataRelative := s.displayPath(s.metadata.Path())
 	if relative == metadataRelative {
 		return storage.Change{}, false, nil
@@ -198,7 +204,7 @@ func (s *Service) hostMetadataRestoredWith(record storage.HistoryRecord, relativ
 	if err != nil {
 		return storage.Change{}, false, err
 	}
-	completed := WithHostsInFileFrom(stored, before, relative)
+	completed := WithHostsFrom(stored, before, returning)
 	if len(completed.Hosts) == len(stored.Hosts) {
 		return storage.Change{}, false, nil
 	}

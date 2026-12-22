@@ -25,7 +25,8 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 		preview: SavePreview{Operation: operation, Diffs: []FileDiff{}},
 	}
 	var relocations []hostRelocation
-	deleted := map[HostIdentity]bool{}
+	// deletedFrom は、消した接続先と、その接続先があったファイルである。
+	deletedFrom := map[HostIdentity]*config.File{}
 	for _, host := range request.Hosts {
 		// 選択元のファイルは loadHostEditSources が bases から読み込み済みである。
 		source, err := s.loadHostEditFile(files, host.Path, nil)
@@ -44,7 +45,7 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 			prepared.previewAliases = appendUnrenamed(prepared.previewAliases, removedAliases...)
 			// `Host r100 mirage` のブロックを消すと、どちらの名前の接続先も無くなる。
 			for _, alias := range append(removedAliases, host.Alias) {
-				deleted[HostIdentity{Path: source.relative, Alias: alias}] = true
+				deletedFrom[HostIdentity{Path: source.relative, Alias: alias}] = source.file
 			}
 			continue
 		}
@@ -80,8 +81,14 @@ func (s *Service) planHostEdits(graph *config.Graph, request EditRequest) (plann
 	if err := files.appendChanges(&prepared); err != nil {
 		return planned{}, err
 	}
-	if len(deleted) > 0 {
-		if err := s.discardHostMetadata(&prepared, func(identity HostIdentity) bool { return deleted[identity] }); err != nil {
+	if len(deletedFrom) > 0 {
+		// 同じ名前のブロックがファイルに残っていれば、設定はその接続先のものなので消さない。消すと、残った接続先が
+		// VPN を通らずにつながる。
+		withoutBlock := func(identity HostIdentity) bool {
+			file, deleted := deletedFrom[identity]
+			return deleted && !declaresConnection(file, identity.Alias)
+		}
+		if err := s.discardHostMetadata(&prepared, withoutBlock); err != nil {
 			return planned{}, err
 		}
 	}

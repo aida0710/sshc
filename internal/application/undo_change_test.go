@@ -213,6 +213,44 @@ func TestUndoingIsRefusedAndWritesNothingOnceAFileItTouchedWasSavedAgain(t *test
 	requireSameFiles(t, savedFiles(t, workspace), before)
 }
 
+func Testグループの削除は運んだ接続先があとで変わると取り消しを断り何も書かない(t *testing.T) {
+	const (
+		original = "connections/work/hosts.conf"
+		carried  = "connections/archive/hosts.conf"
+		contents = "Host r100\n\tHostName 192.0.2.1\n"
+	)
+	laterChanges := map[string]func(t *testing.T, service *Service, workspace *storage.Workspace){
+		"運んだ先のファイルを消した": func(t *testing.T, service *Service, _ *storage.Workspace) {
+			if _, err := service.Save(EditRequest{Kind: EditFileDelete, Path: carried, Base: contents}); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"元の場所に同じ名前のファイルができた": func(t *testing.T, _ *Service, workspace *storage.Workspace) {
+			writeGroupFile(t, workspace, "work", "hosts.conf", "Host mirage\n\tHostName 192.0.2.2\n")
+		},
+	}
+	for name, change := range laterChanges {
+		t.Run(name, func(t *testing.T) {
+			service, workspace := newTestService(t)
+			declareGroup(t, service, "work", "archive")
+			if path := writeGroupFile(t, workspace, "work", "hosts.conf", contents); path != original {
+				t.Fatalf("the connection is in %s, want %s", path, original)
+			}
+			deleted, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "archive"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			change(t, service, workspace)
+			before := savedFiles(t, workspace)
+
+			if _, err := service.UndoChange(deleted.TransactionID); !errors.Is(err, ErrChangedAfterDeletion) {
+				t.Fatalf("UndoChange = %v, want ErrChangedAfterDeletion", err)
+			}
+			requireSameFiles(t, savedFiles(t, workspace), before)
+		})
+	}
+}
+
 func TestOnlyDeletionsCanBeUndone(t *testing.T) {
 	service, workspace := newTestService(t)
 	base := readFile(t, workspace, "config")

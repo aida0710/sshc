@@ -92,6 +92,14 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		}
 	}
 
+	if request.Kind == EditDuplicate {
+		// 写した接続は設定を持たない。前にその名前だった接続の設定が残っていれば捨てる。
+		duplicate := HostIdentity{Path: request.Path, Alias: request.NewAlias}
+		if err := s.discardHostMetadata(&prepared, func(identity HostIdentity) bool { return identity == duplicate }); err != nil {
+			return planned{}, err
+		}
+	}
+
 	switch {
 	case request.Kind == EditRename || request.Kind == EditDuplicate:
 		// 名前を変える・写すのは request.Alias だけで、ブロックのほかの接続名の値は変わらない。

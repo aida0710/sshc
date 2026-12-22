@@ -317,7 +317,7 @@ func (s *Service) planCreateConnection(
 	}
 
 	identity := HostIdentity{Path: relative, Alias: request.Alias}
-	metadata, err := s.stageCreatedConnectionVPN(&prepared, identity, request.VPN)
+	metadata, err := s.stageCreatedConnectionMetadata(&prepared, identity, request.VPN)
 	if err != nil {
 		return planned{}, HostIdentity{}, err
 	}
