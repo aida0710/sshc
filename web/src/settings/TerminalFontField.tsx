@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { FontCards, type FontChoice } from "../fonts/FontCards";
 import { useDownloadableFonts } from "../fonts/useFontLibrary";
 import { useTranslate } from "../i18n/context";
@@ -7,6 +7,7 @@ import { control } from "../ui/form";
 import { defaultStack, fonts, fontStack } from "../ui/monospaceFonts";
 import { ResetToDefaultButton } from "../ui/ResetToDefaultButton";
 import { SettingAnchor } from "./SettingRow";
+import { useSettingsDraft } from "./settingsDraftContext";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 // namedChoice は、選択肢のうち「名前で指定」。用意したフォントの名前と重ならないよう、名前に使えない字を入れる。
@@ -20,7 +21,10 @@ export function TerminalFontField(props: TerminalGroupProps) {
   const { draft, edit } = props;
   // 名前で指定を選んだあと、まだ名前を打っていないあいだも、名前の欄を出し続ける。
   const [naming, setNaming] = useState(false);
+  const { discarded } = useSettingsDraft();
+  useEffect(() => setNaming(false), [discarded]);
   const named = naming || draft.fontFamily !== "";
+  const reset = fieldReset(props, ["font", "fontFamily"]);
   const choices: FontChoice[] = [
     { name: "", label: t("terminal.fontFollowsSystem"), stack: defaultStack },
     ...fonts.map((font) => ({ name: font.name, label: font.label, stack: font.stack })),
@@ -32,7 +36,13 @@ export function TerminalFontField(props: TerminalGroupProps) {
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center gap-1">
           <span className="text-sm font-medium text-ink">{t("terminal.fontLabel")}</span>
-          <ResetToDefaultButton name={t("terminal.fontLabel")} reset={fieldReset(props, ["font", "fontFamily"])} />
+          <ResetToDefaultButton name={t("terminal.fontLabel")} reset={{
+            ...reset,
+            onReset: () => {
+              setNaming(false);
+              reset.onReset();
+            },
+          }} />
         </div>
         <span id={hintId} className="text-xs leading-[18px] text-ink-faint">{t(named ? "terminal.fontNamedHint" : "font.downloadHint")}</span>
       </div>
