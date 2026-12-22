@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
+import { ActionMenuPanel } from "../ui/ActionMenuPanel";
+import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
+import { useDesktopOptimized } from "../settings/desktopOptimization";
 import { Icon } from "../ui/icons";
 import { activateTabFromKeyboard, tabsScopeProps } from "../ui/tabKeyboard";
 import { draggableCursor } from "../ui/dragAndDropLook";
@@ -103,13 +106,15 @@ export function SFTPTabStrip({
   onDropAt?: (index: number) => void;
   // Ctrl+Shift+Arrow moves the tab one place along this strip.
   onReorder?: (tabId: string, offset: -1 | 1) => void;
-  // What the selected tab's "…" offers; a right-click on any tab selects it and opens the same menu.
+  // 選んでいるタブの［…］のメニュー。どのタブも、右クリックするとそのタブを選んで同じメニューを開く。PC 向けの表示では
+  // ［…］を出さず、右クリックした点に開く（並べ替えとペインの移動は、ドラッグとキーボードでもできる）。
   tabActions?: (tab: SFTPTab, index: number) => ActionMenuItem[];
 }) {
   const t = useTranslate();
   // Where a dragged tab would land: before the tab at this index, or after the last one at tabs.length.
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
+  const [menu, setMenu] = useState<RowMenu | null>(null);
+  const showsMenuButton = !useDesktopOptimized();
   const scroller = useRef<HTMLDivElement>(null);
   const size = compact ? "compact" : "regular";
 
@@ -168,6 +173,18 @@ export function SFTPTabStrip({
     onDropAt(dropIndexAt(event.clientX));
   }
 
+  // menuAtPointOf は、右クリックした点に開いたメニューの中身である。開いたタブが閉じられていたら null。
+  function menuAtPointOf(opened: RowMenu | null) {
+    if (opened?.point == null) return null;
+    const index = pane.tabs.findIndex((tab) => tab.id === opened.id);
+    const tab = pane.tabs[index];
+    const items = tab === undefined ? undefined : tabActions?.(tab, index);
+    if (tab === undefined || items === undefined) return null;
+    return { point: opened.point, items, name: tabLabels(tab, t("sftp.newTab"), t("sftp.local.connection")).name };
+  }
+  // タブの中に置くと、メニューの上の右クリックがタブへ伝わって開き直すので、タブの列の外に置く。
+  const menuAtPoint = menuAtPointOf(menu);
+
   return (
     <div data-sftp-pane-tabs={pane.id} className={`flex min-w-0 shrink-0 items-stretch ${stripLook[size]}`}>
       <div
@@ -198,7 +215,7 @@ export function SFTPTabStrip({
               onContextMenu={actions === undefined ? undefined : (event) => {
                 event.preventDefault();
                 onSelect(tab.id);
-                setMenuOpenFor(tab.id);
+                setMenu(rowMenuOpenedAt(event, { id: tab.id, besideButton: showsMenuButton }));
               }}
               className={`group relative flex w-52 shrink-0 items-stretch ${selected ? tabLook[size].selected : tabLook[size].other} ${draggable ? draggableCursor : ""}`}
             >
@@ -232,12 +249,12 @@ export function SFTPTabStrip({
                   <Icon name="chevronRight" className="size-3.5 rotate-90" />
                 </IconButton>
               ) : null}
-              {selected && actions !== undefined ? (
+              {selected && actions !== undefined && showsMenuButton ? (
                 <ActionMenu
                   label={t("sftp.tabActions", { name: labels.name })}
                   items={actions}
-                  open={menuOpenFor === tab.id}
-                  onOpenChange={(open) => setMenuOpenFor(open ? tab.id : null)}
+                  open={menu?.id === tab.id && menu.point === null}
+                  onOpenChange={(open) => setMenu(open ? { id: tab.id, point: null } : null)}
                   triggerSize={compact ? "bar" : "tab"}
                   iconClassName="size-3.5"
                 />
@@ -252,6 +269,10 @@ export function SFTPTabStrip({
           );
         })}
       </div>
+      {menuAtPoint === null ? null : (
+        <ActionMenuPanel label={t("sftp.tabActions", { name: menuAtPoint.name })} items={menuAtPoint.items} placement={{ point: menuAtPoint.point }}
+          onClose={() => setMenu(null)} />
+      )}
       <IconButton label={t("sftp.newTab")} size={compact ? "bar" : "tabWide"} ground={compact ? "card" : "hover"}
         disabled={addDisabled}
         onClick={onAdd}>

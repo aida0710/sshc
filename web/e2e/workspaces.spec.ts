@@ -248,6 +248,12 @@ test("shows a session's actions only on hover and opens its menu with a right cl
   await page.mouse.move(0, 0);
   await navigation.getByText("Logs", { exact: true }).click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Actions for Logs" })).toBeVisible();
+
+  // ワークスペースの行も右クリックでメニューを開く。名前の変更に要るので［…］は残し、メニューはその横に開く。
+  await page.keyboard.press("Escape");
+  await navigation.getByRole("button", { name: /^Main/ }).click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Workspace actions for Main" })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: "Workspace actions for Main" })).toHaveAttribute("aria-expanded", "true");
 });
 
 // A PC with a touch screen can say it has no pointer that hovers (any-hover: none) while a mouse is in use. The

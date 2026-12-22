@@ -3,9 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionList } from "./SessionList";
 import type { TerminalSession } from "../api/terminalSessions";
-import { resetSettingsForTests } from "../settings/settingsStore";
-import { settingsDocument } from "../testing/settingsServer";
-import { mobileViewportQuery } from "../ui/useMediaQuery";
+import { resetDesktopOptimizationForTests, showPhoneLayout, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
 
 const live: TerminalSession = {
   id: "a", kind: "ssh", workspaceId: "default", alias: "bastion", title: "bastion", startedAt: "2026-08-13T09:00:00Z", state: "connected", problem: "",
@@ -45,20 +43,7 @@ async function openRowMenu(user: UserEvent, title: string) {
   await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: title }) });
 }
 
-// showPhoneLayout は、画面をスマホの組み方にする。jsdom には matchMedia が無く、無いときは PC の組み方になる。
-function showPhoneLayout() {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === mobileViewportQuery,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
-
-afterEach(() => {
-  resetSettingsForTests();
-  vi.unstubAllGlobals();
-});
+afterEach(resetDesktopOptimizationForTests);
 
 describe("SessionList", () => {
   it("PCでは行に［…］の代わりに［複製］を出し、押すと同じ所へもう1つ開く", async () => {
@@ -447,7 +432,7 @@ describe("SessionList", () => {
   });
 
   describe("PC向けの表示を切ったプリセットでは", () => {
-    beforeEach(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", interface: { desktopOptimization: "off" } }] })));
+    beforeEach(turnDesktopOptimizationOff);
 
     it("PCでも行に［…］を出し、［複製］は出さない", () => {
       renderList();

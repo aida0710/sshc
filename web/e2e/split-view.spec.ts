@@ -669,6 +669,25 @@ test("offers a new session after the sessions to choose from, and splits on a sh
   expect((await panes.nth(1).boundingBox())!.y).toBeGreaterThan((await pane(page, first).boundingBox())!.y);
 });
 
+test("PCでは分割表示の行に載せると［解除］を出し、押すと分割を解除する", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openNamedShell(page, "Build");
+  await openNamedShell(page, "Logs");
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await splitWithMenu(page, "Logs");
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
+  const navigation = page.getByRole("navigation", { name: "Primary" });
+  const dissolve = navigation.getByRole("button", { name: "Dissolve Split 1", exact: true });
+  await expect(navigation.getByRole("button", { name: "Actions for Split 1", exact: true })).toHaveCount(0);
+
+  await page.mouse.move(0, 0);
+  await expect(dissolve).toHaveCSS("opacity", "0");
+  await navigation.getByRole("button", { name: "Split 1", exact: true }).hover();
+  await expect(dissolve).toHaveCSS("opacity", "1");
+  await dissolve.click();
+  await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
+});
+
 test("asks what goes beside the session shown from its row in the sidebar", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openNamedShell(page, "Build");
@@ -807,11 +826,11 @@ test("keeps two split groups through standalone selection and dissolves them wit
   await expect(pane(page, ids[4]!)).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 800 });
   await groupOne.getByRole("button", { name: "分割 1", exact: true }).click();
-  await japaneseNavigation.getByRole("button", { name: "分割 2の操作", exact: true }).click();
-  await page.getByRole("menuitem", { name: "解除", exact: true }).click();
+  // PC の幅では、行の［…］の代わりの［解除］と、行の右クリックのメニューから解除する。
+  await japaneseNavigation.getByRole("button", { name: "分割 2を解除", exact: true }).click();
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
   await expect(japaneseNavigation.locator('[data-split-group-badge="2"]')).toHaveCount(0);
-  await japaneseNavigation.getByRole("button", { name: "分割 1の操作", exact: true }).click();
+  await groupOne.getByRole("button", { name: "分割 1", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "解除", exact: true }).click();
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(1);
   await expect(japaneseNavigation.getByRole("list", { name: "Split views" })).toHaveCount(0);

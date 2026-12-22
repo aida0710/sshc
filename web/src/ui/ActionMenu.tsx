@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
+import { ActionMenuPanel } from "./ActionMenuPanel";
 import { Icon } from "./icons";
-import { MenuItem } from "./MenuItems";
-import { MenuPanel } from "./MenuPanel";
 import { IconButton, type IconButtonGround, type IconButtonSize, type IconButtonTone } from "./IconButton";
 
 // revealOnHover は、行やカードの「…」を、載せられる PC の画面（hover-reveal）では乗せたとき（とキーボードで
@@ -61,15 +60,6 @@ export function ActionMenu({ label, items, triggerSize, triggerTone = "muted", t
   };
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // Focus goes back to the button before the action runs. A dialog the action
-  // opens then returns focus to the button when it closes, and inside a modal
-  // it counts as opened from that modal, so the modal stays open behind it.
-  function select(item: ActionMenuItem) {
-    triggerRef.current?.focus();
-    setOpen(false);
-    item.onSelect();
-  }
-
   return (
     <div className="relative shrink-0">
       <IconButton
@@ -87,13 +77,7 @@ export function ActionMenu({ label, items, triggerSize, triggerTone = "muted", t
         <Icon name="moreHorizontal" className={iconClassName} />
       </IconButton>
       {open ? (
-        <MenuPanel label={label} anchorRef={triggerRef} onClose={() => setOpen(false)}>
-          {items.map((item) => (
-            <MenuItem key={item.label} tone={item.tone} disabled={item.disabled === true} title={item.title} onSelect={() => select(item)}>
-              {item.label}
-            </MenuItem>
-          ))}
-        </MenuPanel>
+        <ActionMenuPanel label={label} items={items} placement={{ anchorRef: triggerRef }} onClose={() => setOpen(false)} />
       ) : null}
     </div>
   );
