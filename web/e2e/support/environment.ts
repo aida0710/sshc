@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +7,8 @@ import type { Theme } from "../../src/theme/theme";
 
 // engineStartPollMs は、起動した sshcエンジンが URL を答えるようになったかを聞き直す間隔である。
 const engineStartPollMs = 100;
-// engineStopLimitMs は、入力を閉じた sshcエンジンが自分で止まるのを待つ上限である。過ぎたら止める。
+// engineStopLimitMs は、SIGTERM を受けた sshcエンジンが自分で止まるのを待つ上限である。ふだんは1秒もかからない。
+// 過ぎたら強制終了して、テストを失敗にする。黙って強制終了すると、止まらない不具合が待ち時間に隠れる。
 const engineStopLimitMs = 10_000;
 
 const binaryPath = resolve(
@@ -188,6 +189,7 @@ function startBinary(
     const ask = () => {
       if (exited) return;
       if (Date.now() > deadline) {
+        child.kill("SIGKILL");
         rejectPromise(new Error("sshc printed no URL within 15s"));
         return;
       }
@@ -203,6 +205,7 @@ function startBinary(
     const waitForHandoff = () => {
       if (exited) return;
       if (Date.now() > deadline) {
+        child.kill("SIGKILL");
         rejectPromise(new Error("sshc wrote no handoff within 15s"));
         return;
       }
@@ -210,6 +213,28 @@ function startBinary(
     };
     waitForHandoff();
   });
+}
+
+// closeScreens は、テストが開いた画面を閉じる。画面を開いたままエンジンを止めると、画面が裏で続ける問い合わせに答える
+// page.route の処理がエンジンに届かずに失敗し、確認の済んだテストまで失敗になる。途中の処理の失敗は、閉じたことが理由
+// なので無視する。ページではなくコンテキストを閉じるのは、Playwright が失敗したテストの画面をその直前に記録するため。
+async function closeScreens(context: BrowserContext): Promise<void> {
+  await Promise.all(context.pages().map((page) => page.unrouteAll({ behavior: "ignoreErrors" })));
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await context.close();
+}
+
+async function stopEngine(child: ChildProcess): Promise<void> {
+  const exited = new Promise((done) => child.on("exit", done));
+  let overdue = false;
+  child.kill("SIGTERM");
+  const limit = setTimeout(() => {
+    overdue = true;
+    child.kill("SIGKILL");
+  }, engineStopLimitMs);
+  await exited;
+  clearTimeout(limit);
+  if (overdue) throw new Error(`sshc engine did not stop within ${engineStopLimitMs}ms of SIGTERM`);
 }
 
 export const windowsShell = process.platform === "win32";
@@ -239,7 +264,7 @@ export const test = base.extend<{ installation: Installation }>({
     if (process.env.SSHC_VISUAL_DIR !== undefined) await prepareForScreenshots(page);
     await use(page);
   },
-  installation: async ({}, use) => {
+  installation: async ({ context }, use) => {
     const home = await buildHome();
     const { child, url } = await startBinary(home);
     const installation: Installation = {
@@ -264,11 +289,8 @@ export const test = base.extend<{ installation: Installation }>({
       },
     };
     await use(installation);
-    const exited = new Promise((done) => child.on("exit", done));
-    child.stdin?.end();
-    const overdue = setTimeout(() => child.kill("SIGKILL"), engineStopLimitMs);
-    await exited;
-    clearTimeout(overdue);
+    await closeScreens(context);
+    await stopEngine(child);
     await rm(home, {
       recursive: true,
       force: true,
