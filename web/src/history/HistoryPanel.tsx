@@ -14,6 +14,7 @@ import { formatDateTime } from "../ui/format";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
 import { historyOperationLabelKey, historyStatusLabelKey, restorableFileName, shownHistoryPaths } from "./historyLabels";
 import { PendingChangeDialog } from "./PendingChangeDialog";
+import { useDeletionUndone } from "../undo/useDeletionUndone";
 import { useToast } from "../ui/useToast";
 import { hintText, sectionHeading } from "../ui/form";
 
@@ -61,6 +62,7 @@ export function HistoryPanel() {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useDeletionUndone(reload);
 
   async function restore(transactionId: string, path: string) {
     try {

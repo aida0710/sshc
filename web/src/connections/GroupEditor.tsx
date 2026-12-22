@@ -41,6 +41,9 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
   // 欄にしないで「その他の設定」で編集する項目（2回以上指定されているもの）。
   const repeated = repeatedFieldKeywords(group);
   const [draft, setDraft] = useState(saved);
+  // discards は、下書きを破棄した回数である。踏み台を直接打つ欄を出しているかは下書きに入らないので、踏み台の欄の
+  // key にして、下書きと一緒にはじめに戻す。
+  const [discards, setDiscards] = useState(0);
   const [newKeyword, setNewKeyword] = useState("");
   const [newValue, setNewValue] = useState("");
   const pendingSave = usePendingResult();
@@ -119,13 +122,15 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
 
       {folders}
 
+      {/* 保存を待つあいだは止める。保存したあとに読み直した設定で編集欄を作り直すので、待つあいだに打ったものは消える。 */}
+      <fieldset disabled={saving} className="contents">
       <div className="flex flex-col gap-3 border-t border-line pt-5">
         <h4 className={sectionHeading}>{t("groupEditor.defaults")}</h4>
         <p className={hintText}>{t("groupEditor.defaultsHint")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {defaultFields.map((field) => field.keyword === proxyJumpKeyword && !repeated.has(field.keyword) ? (
             <Field key={field.keyword} label={t(field.label)} interactiveChildren>
-              <JumpHostField label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates}
+              <JumpHostField key={discards} label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates}
                 onChange={(next) => setDraft({ ...draft, defaults: { ...draft.defaults, [field.keyword]: next } })} />
             </Field>
           ) : (
@@ -186,12 +191,16 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
           />
         </label>
       </div>
+      </fieldset>
 
       {draftError === "" ? null : <Notice tone="danger">{draftError}</Notice>}
       {dirty ? (
         <DraftSaveBar
           saving={saving}
-          onDiscard={() => setDraft(saved)}
+          onDiscard={() => {
+            setDraft(saved);
+            setDiscards((count) => count + 1);
+          }}
           onSave={() => void save()}
         />
       ) : null}

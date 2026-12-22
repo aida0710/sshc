@@ -7,6 +7,7 @@ import { configApi } from "../api/config";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
+import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
@@ -370,6 +371,43 @@ describe("ConfigExplorer", () => {
     await waitFor(() => expect(configApi.undoChange).toHaveBeenCalledWith("t-delete"));
     await waitFor(() => expect(vi.mocked(configApi.overview).mock.calls.length).toBeGreaterThan(readsBeforeUndo));
     expect(await screen.findByText("Deletion undone.")).toBeInTheDocument();
+  });
+
+  describe("when a deletion made on another screen is undone here", () => {
+    const explorer = (undoneDeletions: number) => (
+      <UndoneDeletionsContext.Provider value={undoneDeletions}><ConfigExplorer /></UndoneDeletionsContext.Provider>
+    );
+    // undoRestores は、取り消しで、開いている config に消した Host が戻ったことにする。
+    function undoRestores(contents: string) {
+      vi.mocked(configApi.file).mockResolvedValue({
+        file: { path: "config", absolute: "/home/tester/.ssh/config" }, contents, digest: "restored", editable: true, exists: true,
+      });
+    }
+
+    it("reads the open file again", async () => {
+      const { rerender } = render(explorer(0));
+      expect(await screen.findByLabelText(/File text.*config/)).toHaveValue("Include conf.d/*.conf\n");
+
+      undoRestores("Include conf.d/*.conf\nHost pelican\n");
+      rerender(explorer(1));
+
+      await waitFor(() => expect(screen.getByLabelText(/File text.*config/)).toHaveValue("Include conf.d/*.conf\nHost pelican\n"));
+      expect(configApi.overview).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps what was typed in the open file", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(explorer(0));
+      const text = await screen.findByLabelText(/File text.*config/);
+      await user.type(text, "Host mirage");
+      const typed = (text as HTMLTextAreaElement).value;
+
+      undoRestores("Include conf.d/*.conf\nHost pelican\n");
+      rerender(explorer(1));
+
+      await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
+      expect(screen.getByLabelText(/File text.*config/)).toHaveValue(typed);
+    });
   });
 
   it("says a deleted file can be restored from History when the time to undo is off", async () => {

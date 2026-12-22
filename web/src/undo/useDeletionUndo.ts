@@ -21,10 +21,13 @@ const unreachedCode = "request_failed";
 // metadata.json）を多くの場合に書くので、前の削除はもう取り消せない（エンジンが changed_after_deletion で断る）。
 // 押しても断られる知らせを並べない。リモートセッションを替えたら消す。知らせはそのエンジンの削除のもので、
 // 替えた先の画面には関係しない。
-export function useDeletionUndo(runTarget: string | null) {
+//
+// onUndone は、取り消したあとに App が呼ぶ読み直しである。画面は undoneDeletions（取り消した数）が増えたら読み直す。
+export function useDeletionUndo(runTarget: string | null, onUndone?: () => void) {
   const t = useTranslate();
   const showToast = useToast();
   const [notice, setNotice] = useState<DeletionUndoNotice | null>(null);
+  const [undoneDeletions, setUndoneDeletions] = useState(0);
   const serial = useRef(0);
 
   const [shownRunTarget, setShownRunTarget] = useState(runTarget);
@@ -48,13 +51,15 @@ export function useDeletionUndo(runTarget: string | null) {
     setNotice(null);
     try {
       await notice.undo();
+      setUndoneDeletions((count) => count + 1);
+      onUndone?.();
       showToast(t("deletionUndo.undone"), { tone: "success" });
     } catch (error) {
       showToast(undoFailureMessage(t, error));
     }
-  }, [notice, showToast, t]);
+  }, [notice, onUndone, showToast, t]);
 
-  return { notice, offerUndo, dismissNotice, undoNotice };
+  return { notice, undoneDeletions, offerUndo, dismissNotice, undoNotice };
 }
 
 // undoFailureMessage は、取り消しを断られた理由の文である。sshc エンジンが断った理由は、保存を断ったときと同じ表で

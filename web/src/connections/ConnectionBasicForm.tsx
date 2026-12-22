@@ -96,6 +96,9 @@ export function ConnectionBasicForm({
   const [preferredSuperseded, setPreferredSuperseded] = useState(false);
   const [keyPassphraseOpen, setKeyPassphraseOpen] = useState(false);
   const [routeConfirmationOpen, setRouteConfirmationOpen] = useState(false);
+  // draftRound は、下書きをはじめからやり直した回数である。踏み台を直接打つ欄を出しているかは下書きに入らないので、
+  // 行き先の欄の key にして、下書きと一緒にはじめに戻す。
+  const [draftRound, setDraftRound] = useState(0);
   const derived = deriveBasicForm({ detail, draft, keySelection, secrets, t });
   const { setError } = secrets;
   // The part of the draft that stays after a save: where to connect and which
@@ -122,6 +125,7 @@ export function ConnectionBasicForm({
   // language is not a reason to throw the draft away.
   useEffect(() => {
     setDraft(initialDraft(detail));
+    setDraftRound((round) => round + 1);
     setRouteConfirmationOpen(false);
     setPreferredSuperseded(false);
     return () => { setDraft((current) => ({ ...current, ...clearedSecrets })); };
@@ -162,6 +166,7 @@ export function ConnectionBasicForm({
 
   const discardDraft = useCallback(() => {
     setDraft(initialDraft(detail, keySelection.initialKey));
+    setDraftRound((round) => round + 1);
     setError("");
     setRouteConfirmationOpen(false);
   }, [detail, keySelection.initialKey, setError]);
@@ -255,7 +260,8 @@ export function ConnectionBasicForm({
     <form id={formId} className="flex flex-col" onSubmit={submit}>
       {secrets.error === "" || problem !== null ? null : <Notice tone="danger" onDismiss={() => setError("")}>{secrets.error}</Notice>}
 
-      <fieldset disabled={disabled} className="contents">
+      {/* 書き込みを待つあいだも止める。書き込んだあとに読み直して下書きをやり直すので、待つあいだに打ったものは消える。 */}
+      <fieldset disabled={disabled || saving} className="contents">
       <EditorSection title={t("conn.basicConnection")} meta={<span title={file.absolute}>{file.path ?? file.absolute}</span>}>
         <ConnectionDestinationFields
           hostName={destination("hostName", derived.hostError || serverHostError)}
@@ -264,6 +270,7 @@ export function ConnectionBasicForm({
         />
         <div className="mt-2">
           <ConnectionRouteFields
+            key={draftRound}
             // HostName が無ければ、OpenSSH は alias をそのまま接続先にする。
             hostName={draft.hostName.state.origin === "complex" ? null : draft.hostName.value || identity.alias}
             jump={{

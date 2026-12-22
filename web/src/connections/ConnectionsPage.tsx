@@ -59,6 +59,7 @@ import { createConnectionManagement } from "./connectionManagement";
 import { createGroupOperations } from "./groupOperations";
 import { folderNoticesOf } from "./groupFolderContents";
 import { GroupFolders } from "./GroupFolders";
+import { useConnectionAfterUndo } from "./useConnectionAfterUndo";
 import { useConnectionListActions } from "./useConnectionListActions";
 import { ConnectionListDialogs } from "./ConnectionListDialogs";
 import { manageConnectionHandlers } from "./manageConnectionHandlers";
@@ -213,6 +214,15 @@ export function ConnectionsPage({
     selected,
     feedback,
     reload,
+    followCommittedIdentity,
+  });
+  useConnectionAfterUndo({
+    selection,
+    loaded: detail !== null,
+    editorDirty,
+    refreshState,
+    reload,
+    refreshCommittedConnection,
     followCommittedIdentity,
   });
   const movesDisabled = editorDirty || refreshState !== "idle";

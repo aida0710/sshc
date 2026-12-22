@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslate } from "../i18n/context";
+import { useDeletionUndone } from "../undo/useDeletionUndone";
 import type { KeyInventoryResponse, KeysApi, KeyVariant, TrashListResponse } from "./api";
 
 export type KeyInventoryState = "loading" | "ready" | "error";
@@ -47,6 +48,7 @@ export function useKeyInventory({ api, fail }: { api: KeysApi; fail: (message: s
   useEffect(() => {
     void load();
   }, [load]);
+  useDeletionUndone(refresh);
 
   return { state, inventory, trash, variants, load, refresh };
 }

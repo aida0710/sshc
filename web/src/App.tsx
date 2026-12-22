@@ -65,7 +65,7 @@ import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceC
 import { ClosedSessionToasts } from "./terminal/ClosedSessionToasts";
 import { SessionClosingContext } from "./terminal/sessionClosingContext";
 import { DeletionUndoToast } from "./undo/DeletionUndoToast";
-import { DeletionUndoContext } from "./undo/deletionUndoContext";
+import { DeletionUndoContext, UndoneDeletionsContext } from "./undo/deletionUndoContext";
 import { useDeletionUndo } from "./undo/useDeletionUndo";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
 import { useAppViewport } from "./ui/useAppViewport";
@@ -243,7 +243,7 @@ export function App({
     onSessionsMoved: terminalSessions.refresh,
     api: runTargetApis.workspaces,
   });
-  const deletionUndo = useDeletionUndo(runTargets.selected);
+  const deletionUndo = useDeletionUndo(runTargets.selected, declared.readAgain);
   const terminalWorkspace = useTerminalWorkspaceController({
     runTarget: runTargets.selected,
     terminalSessions,
@@ -830,7 +830,9 @@ export function App({
     <SessionAddressesContext.Provider value={sessionAddresses}>
       <SessionEngineContext.Provider value={runTargets.selected}>
         <SessionClosingContext.Provider value={closedSessionUndo.closing}>
-          <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>{app}</DeletionUndoContext.Provider>
+          <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>
+            <UndoneDeletionsContext.Provider value={deletionUndo.undoneDeletions}>{app}</UndoneDeletionsContext.Provider>
+          </DeletionUndoContext.Provider>
         </SessionClosingContext.Provider>
       </SessionEngineContext.Provider>
     </SessionAddressesContext.Provider>

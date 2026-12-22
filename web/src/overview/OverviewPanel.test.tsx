@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Overview } from "../api/config";
 import type { SyncStatus } from "../api/sync";
 import { formatDateTime } from "../ui/format";
+import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
 import { OverviewPanel } from "./OverviewPanel";
 
 const overview = {
@@ -96,6 +97,28 @@ describe("OverviewPanel", () => {
     expect(onNavigate).toHaveBeenLastCalledWith("Sync");
     await user.click(screen.getByRole("button", { name: "Open a local shell" }));
     expect(onOpenLocalShell).toHaveBeenCalledOnce();
+  });
+
+  it("lists a connection again when its deletion is undone here, and keeps what was typed to search", async () => {
+    const user = userEvent.setup();
+    const withoutBastion = { ...overview, hosts: overview.hosts.filter((host) => host.identity.alias !== "bastion") };
+    const loaders = {
+      loadOverview: vi.fn().mockResolvedValueOnce(withoutBastion).mockResolvedValue(overview),
+      loadSync: vi.fn().mockResolvedValue(sync),
+      loadRecent: vi.fn().mockResolvedValue({ connections: [] }),
+    };
+    const home = (undoneDeletions: number) => (
+      <UndoneDeletionsContext.Provider value={undoneDeletions}>
+        <OverviewPanel onConnect={vi.fn()} runTarget={null} onAddConnection={vi.fn()} onOpenLocalShell={vi.fn()} onNavigate={vi.fn()} onNavigateLocation={vi.fn()} {...loaders} />
+      </UndoneDeletionsContext.Provider>
+    );
+    const { rerender } = render(home(0));
+    await user.type(await screen.findByRole("searchbox", { name: "Search connections" }), "bastion");
+    expect(screen.queryByRole("button", { name: "Actions for bastion" })).not.toBeInTheDocument();
+
+    rerender(home(1));
+    expect(await screen.findByRole("button", { name: "Actions for bastion" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search connections" })).toHaveValue("bastion");
   });
 
   it("says nothing about sync until its status has been asked for", async () => {

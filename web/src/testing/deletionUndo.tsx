@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DeletionUndoToast } from "../undo/DeletionUndoToast";
-import { DeletionUndoContext } from "../undo/deletionUndoContext";
+import { DeletionUndoContext, UndoneDeletionsContext } from "../undo/deletionUndoContext";
 import { useDeletionUndo } from "../undo/useDeletionUndo";
 import { ToastProvider } from "../ui/ToastProvider";
 
@@ -19,7 +19,7 @@ function DeletionUndoLayer({ runTarget, children }: { runTarget: string | null; 
   const deletionUndo = useDeletionUndo(runTarget);
   return (
     <DeletionUndoContext.Provider value={deletionUndo.offerUndo}>
-      {children}
+      <UndoneDeletionsContext.Provider value={deletionUndo.undoneDeletions}>{children}</UndoneDeletionsContext.Provider>
       <DeletionUndoToast notice={deletionUndo.notice} onUndo={(id) => void deletionUndo.undoNotice(id)} onDismiss={deletionUndo.dismissNotice} />
     </DeletionUndoContext.Provider>
   );

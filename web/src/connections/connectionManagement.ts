@@ -53,14 +53,13 @@ export function createConnectionManagement({
   const { setPreview, setProblem, setLocalError } = feedback;
   const entryPath = overview?.entry.path ?? "config";
 
-  // undoableBy は、削除の答えが取り消せると言っていれば、取り消して一覧を読み直す削除を返す。消した接続先は
-  // 選択から外したままにする（戻した接続先を開くかは、ユーザーが一覧で選ぶ）。
+  // undoableBy は、削除の答えが取り消せると言っていれば、取り消せる削除を返す。消した接続先は選択から外したままに
+  // する（戻した接続先を開くかは、ユーザーが一覧で選ぶ）。
   function undoableBy(result: Pick<SaveResult, "transactionId" | "undoSeconds">): UndoableDeletion | null {
     return undoableDeletionOf(result.undoSeconds, async () => {
       await configApi.undoChange(result.transactionId);
       setPreview(null);
       setProblem(null);
-      await reload();
     });
   }
 
