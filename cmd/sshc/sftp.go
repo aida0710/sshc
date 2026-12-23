@@ -51,8 +51,11 @@ var (
 	errSFTPMissingRevision        = errors.New("download response has no revision")
 	// 受け取った内容の SHA-256 が、sshc エンジンが ETag で伝えた値と違う。
 	errSFTPRevisionMismatch = errors.New("downloaded contents do not match the revision the engine sent")
-	errSFTPRemotePath       = errors.New("remote path must be absolute or start with ~/")
-	errSFTPRecursiveLimit   = errors.New("recursive download safety limit exceeded")
+	// sshc エンジンが、中継していたダウンロードを送り終える前に打ち切った（リモートのファイルが
+	// 読んでいるあいだに変わった、接続が切れたなど）。
+	errSFTPRelayCutShort  = errors.New("the engine stopped the download before it sent the whole file")
+	errSFTPRemotePath     = errors.New("remote path must be absolute or start with ~/")
+	errSFTPRecursiveLimit = errors.New("recursive download safety limit exceeded")
 	// A remote entry whose name cannot be one file name on this machine, such
 	// as "a/b", or on Windows "CON" or "a:b". The engine's own get refuses the
 	// same names.

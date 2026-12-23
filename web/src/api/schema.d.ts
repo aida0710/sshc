@@ -12501,6 +12501,8 @@ export interface operations {
                 jobId: string;
                 /** @description Verify an already durable complete OPFS file without requesting an invalid EOF range */
                 verify?: boolean;
+                /** @description Send the file while it is read, without a spool file, when it is read over one connection. Only for a request with no verify, Range or If-Range. The relayed 200 is chunked, its ETag is not the content revision, and the Sshc-Content-Revision trailer carries the content revision once the whole file was sent; a response without the trailer value was cut short */
+                relay?: boolean;
             };
             header?: {
                 Range?: string;

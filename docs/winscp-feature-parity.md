@@ -168,7 +168,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 | hidden file除外 | 部分 | 隠しファイルも通常は転送する。除外ルールで名前・パスを指定できる | 隠し属性による専用の除外設定は未対応 |
 | empty directory除外 | 未対応 | 空directoryを維持 | optionとして追加 |
 | overwrite／resume／append mode | 部分 | overwrite確認とpart resumeは対応。appendなし | overwrite policyとappendを追加 |
-| resume threshold | 未対応 | uploadは常にpart、downloadは常にspool | 固定安全方式を維持するか判断 |
+| resume threshold | 未対応 | uploadは常にpart、downloadはブラウザと並列のrangeがspool、CLIの1接続の`get`は中継 | 固定安全方式を維持するか判断 |
 | transfer settingからautomation code生成 | 未対応 | なし | 既存のSFTP CLIを使った生成を検討 |
 
 ## 6. directory比較と同期

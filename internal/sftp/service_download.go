@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"sync"
 )
@@ -131,10 +132,18 @@ type downloadRanges struct {
 	progress    func(DownloadPartProgress)
 }
 
-func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (_ *PreparedDownload, resultErr error) {
-	alias, temporaryDirectory, reserve, progress := request.Alias, request.TemporaryDirectory, request.Reserve, request.Progress
-	splitThreshold, splitParallelism, splitChunkBytes := request.SplitThreshold, request.SplitParallelism, request.SplitChunkBytes
-	cleaned, err := cleanPublicPath(request.RemotePath, false)
+// downloadSource は、ダウンロードのために開いた接続と、読む前に確かめたリモートのファイル。
+type downloadSource struct {
+	remote Remote
+	// path はファイルそのものの場所。シンボリックリンクなら指す先。
+	path   string
+	before fs.FileInfo
+}
+
+// openDownloadSource は接続を開き、remotePath が大きさの上限に収まる通常のファイルであることを
+// 確かめる。返した接続は呼び出し側が閉じる。
+func (s Service) openDownloadSource(ctx context.Context, alias, remotePath string) (_ *downloadSource, resultErr error) {
+	cleaned, err := cleanPublicPath(remotePath, false)
 	if err != nil {
 		return nil, err
 	}
@@ -142,14 +151,17 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 	if err != nil {
 		return nil, err
 	}
-	defer func() { closeTransferRemote(remote, resultErr) }()
+	defer func() {
+		if resultErr != nil {
+			closeTransferRemote(remote, resultErr)
+		}
+	}()
 	// A symlink downloads the file it points to, under the link's own name.
 	file, err := locateFile(remote, cleaned)
 	if err != nil {
 		return nil, err
 	}
-	cleaned = file.stored
-	before, err := remote.Lstat(cleaned)
+	before, err := remote.Lstat(file.stored)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +171,40 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 	if before.Size() < 0 || before.Size() > maxRegularFileTransferBytes {
 		return nil, ErrTransferTooLarge
 	}
+	return &downloadSource{remote: remote, path: file.stored, before: before}, nil
+}
+
+// unchangedSince は、読み終えたファイルが読む前と同じものかを確かめる。written は読んだ大きさ。
+func (source *downloadSource) unchangedSince(written int64) error {
+	after, err := source.remote.Lstat(source.path)
+	if err != nil {
+		return err
+	}
+	if written != source.before.Size() || metadataRevision(source.before) != metadataRevision(after) {
+		return ErrConflict
+	}
+	return nil
+}
+
+// rangedParallelism は、size のファイルを並列の range で取るときの接続数を返す。順次に取るなら 1。
+func (s Service) rangedParallelism(remote Remote, request DownloadRequest, size int64) int {
+	if request.SplitThreshold <= 0 || size < request.SplitThreshold || request.SplitChunkBytes <= 0 {
+		return 1
+	}
+	if _, supported := remote.(RangeRemote); !supported {
+		return 1
+	}
+	return max(1, s.boundedParallelism(request.Alias, request.SplitParallelism))
+}
+
+func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (_ *PreparedDownload, resultErr error) {
+	alias, temporaryDirectory, reserve, progress := request.Alias, request.TemporaryDirectory, request.Reserve, request.Progress
+	source, err := s.openDownloadSource(ctx, alias, request.RemotePath)
+	if err != nil {
+		return nil, err
+	}
+	remote, cleaned, before := source.remote, source.path, source.before
+	defer func() { closeTransferRemote(remote, resultErr) }()
 	// Reserve the complete known size before opening or creating a spool. This
 	// makes the spool quota that every sshc process of the user shares a hard
 	// bound even with concurrent jobs.
@@ -178,20 +224,17 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 		}
 	}()
 	written := int64(0)
-	splitParallelism = s.boundedParallelism(alias, splitParallelism)
-	if before.Size() >= splitThreshold && splitThreshold > 0 && splitParallelism > 1 && splitChunkBytes > 0 {
-		if _, supported := remote.(RangeRemote); supported {
-			written, err = s.copyDownloadRanges(ctx, remote, downloadRanges{
-				alias: alias, remotePath: cleaned, destination: temporary, size: before.Size(),
-				parallelism: splitParallelism, chunkBytes: splitChunkBytes, progress: progress,
-			})
-			// A host that would not take the extra connections still serves
-			// the file over the one that is open.
-			if errors.Is(err, errRangeConnections) {
-				written, err = 0, nil
-				if _, seekErr := temporary.Seek(0, io.SeekStart); seekErr != nil {
-					return nil, seekErr
-				}
+	if parallelism := s.rangedParallelism(remote, request, before.Size()); parallelism > 1 {
+		written, err = s.copyDownloadRanges(ctx, remote, downloadRanges{
+			alias: alias, remotePath: cleaned, destination: temporary, size: before.Size(),
+			parallelism: parallelism, chunkBytes: request.SplitChunkBytes, progress: progress,
+		})
+		// A host that would not take the extra connections still serves
+		// the file over the one that is open.
+		if errors.Is(err, errRangeConnections) {
+			written, err = 0, nil
+			if _, seekErr := temporary.Seek(0, io.SeekStart); seekErr != nil {
+				return nil, seekErr
 			}
 		}
 	}
@@ -201,12 +244,8 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 	if err != nil {
 		return nil, err
 	}
-	after, err := remote.Lstat(cleaned)
-	if err != nil {
+	if err := source.unchangedSince(written); err != nil {
 		return nil, err
-	}
-	if written != before.Size() || metadataRevision(before) != metadataRevision(after) {
-		return nil, ErrConflict
 	}
 	// 渡し終えたら消すファイルなので fsync しない。fsync はファイル全体が保存先の
 	// ディスクへ書かれるまで待つので、書き込みの遅いディスクでは受け取るより長くかかる。
@@ -225,7 +264,7 @@ func (s Service) prepareDownload(ctx context.Context, request DownloadRequest) (
 }
 
 func (s Service) copyDownloadSequential(
-	ctx context.Context, remote Remote, remotePath string, destination *os.File, size int64,
+	ctx context.Context, remote Remote, remotePath string, destination io.Writer, size int64,
 	progress func(DownloadPartProgress),
 ) (int64, error) {
 	source, err := remote.Open(remotePath)

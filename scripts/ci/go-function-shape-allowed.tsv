@@ -270,7 +270,6 @@ internal/sftp/remote_jobs_test.go	waitForJob	params	4
 internal/sftp/service_download.go	Service.copyDownloadRange	params	6
 internal/sftp/service_download.go	Service.copyDownloadSequential	params	5
 internal/sftp/service_download.go	Service.prepareArchive	params	4
-internal/sftp/service_download.go	Service.prepareDownload	depth	4
 internal/sftp/service_mutate.go	Service.replace	params	6
 internal/sftp/service_text.go	Service.SaveText	params	4
 internal/sftp/spool.go	reserveDownloadSpool	params	5

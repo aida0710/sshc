@@ -170,7 +170,11 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	if err := sftpStartJob(ctx, engine, jobID); err != nil {
 		return err
 	}
-	requestPath := "/api/v1/sftp/" + url.PathEscape(alias) + "/download?" + url.Values{"path": {file.Source}, "jobId": {jobID}}.Encode()
+	// sshc エンジンに、ファイルを spool へ書かずに中継するよう頼む。CLI は途中からの取得を
+	// しないので、spool を必要としない。頼みを知らない古い sshc エンジンは spool から答える。
+	requestPath := "/api/v1/sftp/" + url.PathEscape(alias) + "/download?" + url.Values{
+		"path": {file.Source}, "jobId": {jobID}, httpserver.SFTPRelayQuery: {"true"},
+	}.Encode()
 	response, err := waitForSFTPDownloadResponse(ctx, engine, requestPath, progress)
 	if err != nil {
 		return err
@@ -206,10 +210,13 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 		}
 		download = io.LimitReader(response.Body, limit)
 	}
-	// sshc エンジンは用意したファイルを fsync せずに渡すので、内容が ETag の SHA-256 と
-	// 同じかをここで確かめる。
+	// 受け取った内容が、sshc エンジンが送った内容の SHA-256 と同じかをここで確かめる。
+	// spool から答える sshc エンジンは、用意したファイルを fsync せずに渡す。
 	digest := sha256.New()
+	// 中継の答えは本文が長く続くので、受け取るあいだも進捗を描き直す。
+	stopRefreshing := progress.keepRefreshing(ctx)
 	written, copyErr := io.Copy(io.MultiWriter(temporary, digest), download)
+	stopRefreshing()
 	closeResponseErr := response.Body.Close()
 	if copyErr != nil {
 		return copyErr
@@ -220,7 +227,11 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	if file.Size >= 0 && written != file.Size {
 		return io.ErrUnexpectedEOF
 	}
-	if strconv.Quote(sftpcore.ContentRevisionOf(digest)) != revision {
+	contentRevision, err := sentContentRevision(response)
+	if err != nil {
+		return err
+	}
+	if strconv.Quote(sftpcore.ContentRevisionOf(digest)) != contentRevision {
 		return errSFTPRevisionMismatch
 	}
 	if err := temporary.Sync(); err != nil {
@@ -253,6 +264,20 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 		return err
 	}
 	return sftpJobAction(ctx, engine, jobID, "complete")
+}
+
+// sentContentRevision は、本文を読み終えた答えから、sshc エンジンが送った内容の revision を返す。
+// spool からの答えでは ETag、中継の答えでは本文のあとのトレーラーにある。中継の答えに
+// トレーラーの値が無いのは、sshc エンジンが本文を途中で打ち切ったとき。
+func sentContentRevision(response *http.Response) (string, error) {
+	if _, relayed := response.Trailer[httpserver.SFTPContentRevisionTrailer]; !relayed {
+		return response.Header.Get("ETag"), nil
+	}
+	contentRevision := response.Trailer.Get(httpserver.SFTPContentRevisionTrailer)
+	if contentRevision == "" {
+		return "", errSFTPRelayCutShort
+	}
+	return contentRevision, nil
 }
 
 type sftpRawResponse struct {
