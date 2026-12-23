@@ -5,14 +5,21 @@ import {
   whenLocked,
   whenRequestFailed,
   whenSessionEnded,
+  whenSessionRefused,
   type HealthResponse,
   type RequestFailureDiagnostic,
 } from "../api/client";
+import { runsInAndroidApp } from "../android/native";
 import type { PasswordVaultStatus } from "../api/vault";
-import type { SessionState } from "./bootstrap";
+import { sessionExpired, type SessionState } from "./bootstrap";
+import { confirmRegistrationOnceSaved } from "./confirmRegistration";
+import { reenterSession } from "./sessionReentry";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import {
   announceVaultLocked,
+  announceVaultUnlocked,
   observeVaultLocked,
+  observeVaultUnlocked,
 } from "../secrets/vaultLockSignal";
 
 export type AppSessionPhase =
@@ -36,6 +43,8 @@ export function useAppSession({
   const [state, setState] = useState<AppSessionPhase>("starting");
   const [vaultRecheck, setVaultRecheck] = useState<VaultRecheckPhase>("idle");
   const [failure, setFailure] = useState("");
+  // サインアウトしたのに、このブラウザの登録をエンジンから消せなかった理由の code。
+  const [keptRegistration, setKeptRegistration] = useState("");
   const [vaultExists, setVaultExists] = useState(false);
   const [passwordless, setPasswordless] = useState(false);
   // The check below reads this when the page comes back; its effect lives as long as the app is ready.
@@ -45,12 +54,22 @@ export function useAppSession({
   // engine constant, so the status read at start is enough.
   const [minPassphraseLength, setMinPassphraseLength] = useState<number | undefined>(undefined);
   const [version, setVersion] = useState("");
+  // セッションが切れたときに入り直す処理が、読み込んだときのエンジンと比べるために読む。
+  const openedVersion = useRef(version);
+  openedVersion.current = version;
   const [requestFailure, setRequestFailure] =
     useState<RequestFailureDiagnostic | null>(null);
   const [vaultMigration, setVaultMigration] = useState<{
     from: number;
     to: number;
   } | null>(null);
+  // このブラウザを登録できないまま入ったことは、ロック画面の失敗に紛れないよう、アプリを開いてから一度だけ知らせる。
+  // Android のアプリは起動のたびに新しい URL で入り、登録が無くても困らないので知らせない。
+  const unregistered = useRef<RequestFailureDiagnostic | null>(null);
+  const showUnregistered = useCallback(() => {
+    if (unregistered.current !== null) setRequestFailure(unregistered.current);
+    unregistered.current = null;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +77,10 @@ export function useAppSession({
       .then((sessionState) => {
         if (!active) return null;
         apiClient.setCSRF(sessionState.csrfToken);
+        if (sessionState.replacedRegistration !== undefined) confirmRegistrationOnceSaved(sessionState.replacedRegistration);
+        if (sessionState.registrationFailure !== undefined && !runsInAndroidApp()) {
+          unregistered.current = { code: sessionState.registrationFailure, status: 200, method: "POST", path: "/api/v1/session/bootstrap" };
+        }
         return health();
       })
       .then((result) => {
@@ -71,13 +94,14 @@ export function useAppSession({
         setPasswordless(status.passwordless ?? false);
         setMinPassphraseLength(status.minPassphraseLength);
         setState(status.unlocked ? "ready" : "locked");
+        if (status.unlocked) showUnregistered();
       })
       .catch((reason: unknown) => {
         console.error("sshc could not start its session", reason);
         if (!active) return;
         const code = failureCode(reason);
         if (
-          (reason instanceof Error && reason.message === "session_expired") ||
+          (reason instanceof Error && reason.message === sessionExpired) ||
           code === "session_required" ||
           code === "invalid_session" ||
           code === "invalid_csrf"
@@ -93,7 +117,7 @@ export function useAppSession({
       active = false;
       apiClient.clear();
     };
-  }, [bootstrap, health, vault]);
+  }, [bootstrap, health, vault, showUnregistered]);
 
   useEffect(() => {
     if (state !== "locked" || !vaultExists) return;
@@ -107,26 +131,33 @@ export function useAppSession({
   const stateNow = useRef(state);
   stateNow.current = state;
 
+  // closeForLock は、開いている画面を閉じてロック画面にする。
+  const closeForLock = useCallback(() => {
+    if (stateNow.current === "ready") holdDraftsForLock();
+    stateNow.current = "locked";
+    setState("locked");
+  }, []);
+
   const lock = useCallback(() => {
     // The screen that creates a vault is locked too, and what it saves (the language) is refused: that says nothing
     // about a vault existing, and the screen stays as it is.
     if (stateNow.current === "locked") return;
     setVaultExists(true);
-    setState("locked");
+    closeForLock();
     announceVaultLocked();
-  }, []);
+  }, [closeForLock]);
 
   useEffect(() => {
     whenLocked(lock);
     const stopObserving = observeVaultLocked(() => {
       setVaultExists(true);
-      setState("locked");
+      closeForLock();
     });
     return () => {
       whenLocked(null);
       stopObserving();
     };
-  }, [lock]);
+  }, [lock, closeForLock]);
 
   useEffect(() => {
     if (state !== "ready") return;
@@ -147,7 +178,7 @@ export function useAppSession({
         setPasswordless(status.passwordless ?? false);
         if (!status.unlocked) {
           setVaultExists(status.exists);
-          setState("locked");
+          closeForLock();
           announceVaultLocked();
           return;
         }
@@ -180,10 +211,23 @@ export function useAppSession({
       document.removeEventListener("visibilitychange", checkWhenVisible);
       window.removeEventListener("focus", checkWhenFocused);
     };
-  }, [state, vault]);
+  }, [state, vault, closeForLock]);
 
   useEffect(() => {
-    whenSessionEnded(() => setState("session-ended"));
+    whenSessionRefused(() => reenterSession({ openedVersion: openedVersion.current, health }));
+    return () => whenSessionRefused(null);
+  }, [health]);
+
+  useEffect(() => {
+    whenSessionEnded(({ keptRegistration: kept = "", reentryFailure }) => {
+      if (reentryFailure !== undefined) {
+        setFailure(reentryFailure);
+        setState("error");
+        return;
+      }
+      setKeptRegistration(kept);
+      setState("session-ended");
+    });
     return () => whenSessionEnded(null);
   }, []);
 
@@ -193,7 +237,12 @@ export function useAppSession({
   }, []);
 
   const markVaultExists = useCallback(() => setVaultExists(true), []);
-  const openVault = useCallback((status?: PasswordVaultStatus) => {
+  const enterReady = useCallback((status?: PasswordVaultStatus) => {
+    // ロック画面で起きた失敗は、ロック画面が説明し終えている。開いた画面に古い知らせを残さない。
+    if (stateNow.current === "locked") {
+      setRequestFailure(null);
+      showUnregistered();
+    }
     setPasswordless(status?.passwordless ?? false);
     if (
       typeof status?.migratedFromVersion === "number" &&
@@ -207,12 +256,43 @@ export function useAppSession({
     setVaultExists(true);
     setVaultRecheck("idle");
     setState("ready");
-  }, []);
+  }, [showUnregistered]);
+  const openVault = useCallback((status?: PasswordVaultStatus) => {
+    // 開いている画面も、マスターパスワードを変えたときなどにここを通る。ほかのタブに知らせるのは、ロックを
+    // 解除したときだけである。
+    if (stateNow.current === "locked") announceVaultUnlocked();
+    enterReady(status);
+  }, [enterReady]);
+
+  // ほかのタブ、別のブラウザ、CLIでロックを解除しても、このタブはロック画面のままになる。ほかのタブの知らせと、
+  // 画面に戻ったことをきっかけに、エンジンに確かめて、解除されていれば開く。
+  useEffect(() => {
+    if (state !== "locked") return;
+    let active = true;
+    const openIfUnlocked = () => {
+      void vault().then((status) => {
+        if (active && status.unlocked) enterReady(status);
+      }).catch(() => undefined);
+    };
+    const checkWhenVisible = () => {
+      if (document.visibilityState === "visible") openIfUnlocked();
+    };
+    const stopObserving = observeVaultUnlocked(openIfUnlocked);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    window.addEventListener("focus", checkWhenVisible);
+    return () => {
+      active = false;
+      stopObserving();
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+      window.removeEventListener("focus", checkWhenVisible);
+    };
+  }, [state, vault, enterReady]);
 
   return {
     state,
     vaultRecheck,
     failure,
+    keptRegistration,
     vaultExists,
     passwordless,
     minPassphraseLength,

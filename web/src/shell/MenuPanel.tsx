@@ -2,7 +2,7 @@ import { useId, type MouseEvent, type ReactNode } from "react";
 import { runsInAndroidApp } from "../android/native";
 import type { UpdateApi } from "../api/update";
 import { useEngineApis } from "./engineApis";
-import { useLanguage } from "../i18n/context";
+import { ShownMachineWording, useLanguage } from "../i18n/context";
 import { localeLabelKeys, locales, type Locale } from "../i18n/locale";
 import { useSignOutConfirmation } from "../session/useSignOutConfirmation";
 import { useSignOutOthersConfirmation } from "../session/useSignOutOthersConfirmation";
@@ -64,7 +64,8 @@ export function MenuPanel({
       <MenuGroupSection label={t("menu.displaySettings")} compact={compact}>
         <LanguageRow compact={compact} />
         {/* Signing out sends a person back to the URL sshc open prints, which the Android app has no way to reach. */}
-        {runsInAndroidApp() ? null : <SignOutOthersRow compact={compact} />}
+        {/* サインアウトの相手は、リモートセッションを選んでいても、クライアントのエンジンである。 */}
+        {runsInAndroidApp() ? null : <ShownMachineWording runTarget={null}><SignOutOthersRow compact={compact} /></ShownMachineWording>}
         {runsInAndroidApp() ? null : <SignOutRow compact={compact} />}
       </MenuGroupSection>
     );

@@ -82,6 +82,9 @@ const thumbnailProblems = [
   "server_stopping",
 ];
 
+// 転送の一覧は、裏で2秒ごとに読む。エンジンに届かないだけなら次の取得で読み直せるので、共通の通知は出さない。
+const quietListingFailures = ["network_request_failed"];
+
 // Background transfer failures are rendered by TransferManagerList and its
 // completion notice. Reporting the same expected failure as an application-wide
 // diagnostic obscures the queue controls, especially on a narrow screen.
@@ -151,7 +154,7 @@ export function createSftpApi(base: string) {
       return validateOpenAPISchema<LocalListing>("SFTPLocalListing", await apiClient.read(`${base}/sftp/local/entries${query}`));
     },
     async listTransfers(signal?: AbortSignal): Promise<TransferJobList> {
-      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await apiClient.read(`${base}/sftp/transfers`, signal === undefined ? {} : { signal }));
+      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await apiClient.read(`${base}/sftp/transfers`, { locallyHandledCodes: quietListingFailures, ...(signal === undefined ? {} : { signal }) }));
     },
     async moveTransfer(id: string, move: TransferQueueMove): Promise<TransferJobList> {
       return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/queue-position`, { move }, { locallyHandledCodes: transferProblems }));

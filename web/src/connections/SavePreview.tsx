@@ -45,11 +45,14 @@ export function SavePreviewPanel({
   preview,
   conflict,
   problem,
+  problemMessage,
   onDismissProblem,
 }: {
   preview: SavePreview | null;
   conflict: ConflictReport | null;
   problem: Problem | null;
+  // problemMessage は、断られた理由を画面のほうがよく知っているときの文。無ければ problem の code から決める。
+  problemMessage?: string;
   // onDismissProblem は、断られた理由を消す。理由に付くディスク上の変更との比べと診断も、いっしょに消える。
   onDismissProblem?: (() => void) | undefined;
 }) {
@@ -69,7 +72,7 @@ export function SavePreviewPanel({
       </div>
 
       {problem === null ? null : (
-        <Band tone="danger" onDismiss={onDismissProblem}>{saveProblemMessage(problem, t)}</Band>
+        <Band tone="danger" onDismiss={onDismissProblem}>{problemMessage ?? saveProblemMessage(problem, t)}</Band>
       )}
 
       {problem?.diagnostics === undefined ? null : <ConfigDiagnosticList diagnostics={problem.diagnostics} />}

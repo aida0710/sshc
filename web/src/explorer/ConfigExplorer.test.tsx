@@ -408,6 +408,71 @@ describe("ConfigExplorer", () => {
       await waitFor(() => expect(configApi.overview).toHaveBeenCalledTimes(2));
       expect(screen.getByLabelText(/File text.*config/)).toHaveValue(typed);
     });
+
+    // changedOnDisk は、読んだあとにファイルが変わったときの、sshc エンジンの断り。
+    const changedOnDisk = new ApiError("config_conflict", 409, {
+      code: "config_conflict",
+      message: "changed on disk",
+      conflict: {
+        path: "config",
+        externalChange: [{ op: "insert", text: "Host pelican", newLine: 2 }],
+        localChange: [{ op: "insert", text: "Host mirage", newLine: 2 }],
+      },
+    });
+
+    it("編集を取り消し後の中身に当て直すので、保存しても戻った接続先が残る", async () => {
+      const user = userEvent.setup();
+      vi.mocked(configApi.file).mockResolvedValue({
+        file: { path: "config", absolute: "/home/tester/.ssh/config" }, contents: "Host r100\n\nHost dunlin\n", digest: "digest", editable: true, exists: true,
+      });
+      vi.mocked(configApi.save).mockResolvedValue({ transactionId: "t-save", written: ["config"], preview: { operation: "config.file_raw", diffs: [] } });
+      const { rerender } = render(explorer(0));
+      await user.type(await screen.findByLabelText(/File text.*config/), "\tPort 2222");
+
+      undoRestores("Host pelican\n\nHost r100\n\nHost dunlin\n");
+      rerender(explorer(1));
+      const merged = "Host pelican\n\nHost r100\n\nHost dunlin\n\tPort 2222";
+      await waitFor(() => expect(screen.getByLabelText(/File text.*config/)).toHaveValue(merged));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(configApi.save).toHaveBeenCalledWith({
+        kind: "file_raw", path: "config", base: "Host pelican\n\nHost r100\n\nHost dunlin\n", raw: merged,
+      }));
+    });
+
+    it("編集中の行と重なるときは、取り消しで変わったことと2つの違いを出し、破棄すると読み直す", async () => {
+      const user = userEvent.setup();
+      vi.mocked(configApi.preview).mockRejectedValue(changedOnDisk);
+      const { rerender } = render(explorer(0));
+      await user.type(await screen.findByLabelText(/File text.*config/), "Host mirage");
+
+      undoRestores("Include conf.d/*.conf\nHost pelican\n");
+      rerender(explorer(1));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Undoing the deletion restored lines that overlap your edit.");
+      expect(screen.getByText("+ Host pelican")).toBeInTheDocument();
+      expect(screen.getByLabelText(/File text.*config/)).toHaveValue("Include conf.d/*.conf\nHost mirage");
+
+      await user.click(screen.getByRole("button", { name: "Discard changes" }));
+      await waitFor(() => expect(screen.getByLabelText(/File text.*config/)).toHaveValue("Include conf.d/*.conf\nHost pelican\n"));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  it("保存がファイルの変更で断られたあとに破棄すると、変わったあとの中身を読み直す", async () => {
+    const user = userEvent.setup();
+    render(<ConfigExplorer />);
+    await user.type(await screen.findByLabelText(/File text.*config/), "Host mirage");
+    vi.mocked(configApi.save).mockRejectedValue(new ApiError("config_conflict", 409, { code: "config_conflict", message: "changed on disk" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    vi.mocked(configApi.file).mockResolvedValue({
+      file: { path: "config", absolute: "/home/tester/.ssh/config" }, contents: "Host dunlin\n", digest: "changed", editable: true, exists: true,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Discard changes" }));
+
+    await waitFor(() => expect(screen.getByLabelText(/File text.*config/)).toHaveValue("Host dunlin\n"));
   });
 
   it("says a deleted file can be restored from History when the time to undo is off", async () => {

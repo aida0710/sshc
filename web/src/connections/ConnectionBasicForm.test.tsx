@@ -7,6 +7,7 @@ import type { HostDetail, UpdateConnectionRequest } from "../api/config";
 import type { Problem } from "../api/client";
 import type { VPNProfile } from "../api/vpn";
 import type { KeyInventoryResponse, KeysApi } from "../keys/api";
+import { holdDraftsForLock, releaseHeldDrafts } from "../routing/draftsAcrossLock";
 import { ConnectionBasicForm } from "./ConnectionBasicForm";
 import { LanguageProvider, useLanguage } from "../i18n/context";
 import type { ConnectionSavedState } from "./connectionSavedState";
@@ -172,6 +173,60 @@ describe("ConnectionBasicForm", () => {
     expect(port).toBeDisabled();
     await act(async () => finish());
     expect(port).toBeEnabled();
+  });
+
+  describe("a draft kept while the vault was locked", () => {
+    afterEach(releaseHeldDrafts);
+    const identityFile: HostDetail["form"]["fields"][number] = { keyword: "IdentityFile", values: ["~/.ssh/id_work"], line: 2, category: "basic", editable: true };
+
+    async function typePortThenLock(overrides: HarnessOverrides) {
+      const { unmount } = renderForm(overrides);
+      await userEvent.type(await screen.findByLabelText("Port"), "2222");
+      holdDraftsForLock();
+      unmount();
+    }
+
+    it("keeps the chosen key when the key list arrives after unlocking", async () => {
+      const user = userEvent.setup();
+      const first = renderForm();
+      await screen.findByRole("option", { name: /id_home/ });
+      await user.selectOptions(screen.getByLabelText("SSH private key"), secondKey.id);
+      holdDraftsForLock();
+      first.unmount();
+
+      const { onSave } = renderForm();
+      await waitFor(() => expect(screen.getByLabelText("SSH private key")).toHaveValue(secondKey.id));
+      await user.click(await screen.findByRole("button", { name: "Save" }));
+
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ identityFile: { action: "set", keyId: secondKey.id } }));
+    });
+
+    it("leaves the key as it is when the key list could not be read before the lock", async () => {
+      const detail = buildDetail([identityFile]);
+      await typePortThenLock({ detail, inventory: vi.fn().mockRejectedValue(new Error("unreadable")) });
+
+      const { onSave } = renderForm({ detail });
+      await waitFor(() => expect(screen.getByLabelText("SSH private key")).toHaveValue(privateKey.id));
+      await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+      const request = vi.mocked(onSave).mock.calls[0]![0];
+      expect(request.port).toEqual({ action: "set", value: 2222 });
+      expect(request.identityFile).toBeUndefined();
+    });
+
+    it("goes back to the saved key when the chosen one is gone after unlocking", async () => {
+      const user = userEvent.setup();
+      const detail = buildDetail([identityFile]);
+      const first = renderForm({ detail });
+      await waitFor(() => expect(screen.getByLabelText("SSH private key")).toHaveValue(privateKey.id));
+      await user.selectOptions(screen.getByLabelText("SSH private key"), secondKey.id);
+      holdDraftsForLock();
+      first.unmount();
+
+      renderForm({ detail, inventory: vi.fn().mockResolvedValue({ ...inventory, items: [privateKey] }) });
+
+      await waitFor(() => expect(screen.getByLabelText("SSH private key")).toHaveValue(privateKey.id));
+    });
   });
 
   describe("the connection it goes through", () => {

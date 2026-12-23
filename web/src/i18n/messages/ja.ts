@@ -171,10 +171,13 @@ export const ja = {
   "shell.active": "ローカルセッション稼働中 · {version}",
   "shell.bootstrapFailed":
     "ローカルセッションを開始できませんでした。ターミナルでsshcを一度実行し、このブラウザを登録し直してください。",
+  "shell.signInRefused": "サインインできません。",
   "shell.bootstrapRetry": "再試行",
   "shell.sessionEndedHeading": "セッションが終了しました",
   "shell.sessionEnded":
-    "再読み込みするとローカルセッションを自動で復旧します。このブラウザの登録が無効な場合だけ、ターミナルでsshcを一度実行してください。",
+    "このブラウザの登録が無いか、無効になっています。ターミナルでsshcを一度実行すると、もう一度サインインできます。",
+  "shell.registrationKept": "サインアウトしましたが、このブラウザの登録を削除できませんでした。",
+  "shell.registrationKeptRemoval": "残った登録は、sshc openのURLで開き直し、［ほかのブラウザをサインアウト］を実行すると削除できます。",
   "shell.sessionReload": "セッションを再読み込み",
   "shell.pageNotFound": "ページが見つかりません",
   "shell.pageNotFoundDescription":
@@ -2159,11 +2162,18 @@ export const ja = {
   "secrets.wrongCurrent":
     "現在のマスターパスワードが違います。何も変更していません。",
   "secrets.changeFailed": "マスターパスワードを変更できませんでした。",
+  "secrets.changeRefused": "マスターパスワードを変更できませんでした。前のマスターパスワードのままです。",
   "secrets.changedMasterLocally":
     "Vaultの保護設定を変更しました。スニペット、同期設定、ローカルのバックアップにも適用されています。リモートスナップショットは書き換えていません。ほかのブラウザはサインアウトさせました。",
   "section.passwords": "Account passwords",
   "section.keyPassphrases": "Key passphrases",
   "section.otp": "OTP",
+  "storageFailure.withReason": "{failure}{reason}",
+  "storageFailure.permissionDenied": "{shownMachine}の~/.ssh/sshcへのアクセスが拒否されました。フォルダの所有者とアクセス権を確認してください。",
+  "storageFailure.full": "{shownMachine}の空き容量が不足しています。空き容量を増やしてください。",
+  "storageFailure.readOnly": "{shownMachine}の~/.ssh/sshcは読み取り専用です。書き込めるようにしてください。",
+  "storageFailure.io": "{shownMachine}の~/.ssh/sshcの読み書き中に入出力エラーが発生しました。ディスクの状態を確認してください。",
+
   "lock.explainNew":
     "{shownMachine}のVaultをパスワードで保護するか選んでください。パスワードを使う場合は4文字以上で設定できます。",
   "lock.explainOpen": "sshcを開くにはマスターパスワードを入力してください。",
@@ -2181,18 +2191,10 @@ export const ja = {
   "lock.tooShort": "マスターパスワードは{count}文字以上必要です。",
   "lock.alreadyExists":
     "既存のVaultが見つかりました。マスターパスワードを入力して、ロックを解除してください。",
-  "lock.storagePermission":
-    "Androidがアプリ専用ストレージへのアクセスを拒否しました。下の詳細をコピーして共有してください。",
-  "lock.storageFull":
-    "空き容量が不足しているためVaultを作成または更新できません。",
-  "lock.storageReadOnly":
-    "アプリ専用ストレージが読み取り専用です。デバイスを再起動してから再試行してください。",
   "lock.storageBusy":
     "別のVault更新が完了していません。しばらく待ってから再試行してください。",
   "lock.pendingTransaction":
     "中断した変更が残っているため、Vaultを書き込めませんでした。",
-  "lock.storageIO":
-    "Androidがアプリ専用ストレージへの入出力エラーを報告しました。",
   "lock.schemaOlder":
     "Vaultのバージョンが古いです（必要なバージョン：{required}、現在：{current}）。",
   "lock.schemaNewer":
@@ -2505,6 +2507,8 @@ export const ja = {
     "別のsshcが{shownMachine}の設定を30秒以上更新し続けています。完了してから、再試行してください。",
   "diagnostic.workspacePendingTransaction":
     "中断した変更が残っているため、保存できませんでした。「History」で中断した変更を完了するか取り消してから、再試行してください。",
+  "diagnostic.browserNotRegistered": "このブラウザを登録できませんでした。",
+  "diagnostic.browserNotRegisteredRemedy": "次にサインインするときは、sshc openのURLで開いてください。",
   "diagnostic.showDetails": "診断情報を表示",
   "diagnostic.dismiss": "エラーを閉じる",
 
@@ -3338,6 +3342,7 @@ export const ja = {
   "explorer.renameNote":
     "ファイル名を変更すると、このファイルを直接参照するInclude行も同時に書き換えます。ワイルドカードのパターンは変更せず、新しいパスが一致しない場合は警告します。",
   "explorer.renameTo": "新しいパス",
+  "explorer.undoneOverDraft": "削除の取り消しで戻った内容が、編集中の行と重なっています。",
   "explorer.saveOrDiscardFirst":
     "未保存の編集があります。名前の変更や削除の前に保存するか、ファイルをもう一度開いてください。",
   "explorer.renameFile": "ファイル名を変更",

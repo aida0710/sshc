@@ -7,6 +7,9 @@ import { withInterface, type InterfaceChange } from "./presetInterface";
 // DraftPart は、設定とは別の宛先に保存する下書き（ショートカットとキーバーの並び）。
 export type DraftPart = {
   dirty: boolean;
+  // saveBeforeSettings は、設定が id で指すもの（ユーザーが作った配色）を、設定より先に保存する。あとに保存すると、
+  // 設定だけが保存できたときに、設定が無いものを指したまま残る。
+  saveBeforeSettings?: () => Promise<void>;
   save: () => Promise<void>;
   discard: () => void;
 };
@@ -79,7 +82,12 @@ export function useDraftPart(part: DraftPart): void {
   latest.current = part;
   const { dirty } = part;
   useEffect(() => {
-    setPart(id, { dirty, save: () => latest.current.save(), discard: () => latest.current.discard() });
+    setPart(id, {
+      dirty,
+      saveBeforeSettings: async () => { await latest.current.saveBeforeSettings?.(); },
+      save: () => latest.current.save(),
+      discard: () => latest.current.discard(),
+    });
     return () => setPart(id, null);
   }, [dirty, id, setPart]);
 }

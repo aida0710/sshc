@@ -71,4 +71,8 @@ sshc vault lock
 sshc vault change-password
 ```
 
+Unlocking the Vault in one tab also closes the lock screen in the other tabs of the same browser. After an unlock in another browser or with `sshc vault unlock`, the lock screen closes when you return to its tab.
+
+If the Vault locks while you are editing a connection, an SSH configuration file, a snippet or settings, unlocking it in the same tab brings back what you had not saved. Passwords and other secrets are not kept, so enter them again. Unsaved Vault entries, VPN profiles and edits to remote files are discarded.
+
 Locking the Vault does not close existing SSH sessions, but blocks new secret operations. A password-protected Vault locks after 12 hours of inactivity by default; **Settings → Vault** can change the duration for each preset or disable automatic locking. A passwordless Vault is never auto-locked.

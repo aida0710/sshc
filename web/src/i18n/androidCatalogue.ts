@@ -24,7 +24,7 @@ const appRewordings: Rewordings = {
 const replacements: Record<Locale, Partial<Catalogue>> = {
   ja: {
     "shell.bootstrapFailed": "ローカルセッションを開始できませんでした。アプリを開き直してください。",
-    "shell.sessionEnded": "再読み込みするとローカルセッションを自動で復旧します。",
+    "shell.sessionEnded": "サインインが無効になりました。アプリを開き直してください。",
     "shortcuts.saveFailed": "保存できませんでした。プリセットを再読み込みし、接続状態を確認してください。",
     "sftp.manager.browserSource": "このデバイス",
     "settings.tabThisMachine": "このデバイス",
@@ -45,7 +45,7 @@ const replacements: Record<Locale, Partial<Catalogue>> = {
   },
   en: {
     "shell.bootstrapFailed": "Secure local session could not be started. Reopen the app.",
-    "shell.sessionEnded": "Reload to recover the local session automatically.",
+    "shell.sessionEnded": "The sign-in is no longer valid. Reopen the app.",
     "shortcuts.saveFailed": "Could not save. Reload the presets and check the connection.",
     "sftp.manager.browserSource": "This device",
     "settings.tabThisMachine": "This device",
@@ -72,11 +72,17 @@ const thisDeviceReplacements: Record<Locale, Partial<Catalogue>> = {
   ja: {
     "sftp.local.engine": "このデバイス",
     "history.backupRetention": "変更前のファイルはアプリ内に保存します。",
+    "storageFailure.permissionDenied": "Androidがアプリ専用ストレージへのアクセスを拒否しました。エラーの詳細をコピーして共有してください。",
+    "storageFailure.readOnly": "アプリ専用ストレージが読み取り専用です。デバイスを再起動してから再試行してください。",
+    "storageFailure.io": "Androidがアプリ専用ストレージへの入出力エラーを報告しました。",
     "vpn.description": "Dockerが動作しているマシンのsshcで使用できます。このデバイスでは動作しません。",
   },
   en: {
     "sftp.local.engine": "This device",
     "history.backupRetention": "Previous versions of changed files are kept inside the app.",
+    "storageFailure.permissionDenied": "Android denied access to the app's private storage. Copy the error details for support.",
+    "storageFailure.readOnly": "The app's private storage is read-only. Restart the device and try again.",
+    "storageFailure.io": "Android reported an input/output failure while accessing the app's private storage.",
     "vpn.description": "Available in sshc on a machine running Docker. It does not run on this device.",
   },
 };

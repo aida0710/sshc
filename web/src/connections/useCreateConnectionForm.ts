@@ -164,6 +164,8 @@ export function useCreateConnectionForm({
   const dirty = group !== startingGroup
     || [alias, hostName, user, port, chosenJump, dedicatedPassword, newCredential, newSharedPassword].some((value) => value !== "");
 
+  const secretsTyped = [dedicatedPassword, newSharedPassword, masterPassword, masterConfirmation].some((value) => value !== "");
+
   // まだ作成できない理由。欄の下の帯に出す。離れた欄の問題は、その欄の下に出すのでここでは出さない。
   const disabledReason = (() => {
     if (canSubmit || busy) return "";
@@ -272,7 +274,7 @@ export function useCreateConnectionForm({
     privateKeys, credentials, vault,
     loading, busy, vaultBusy, error,
     suggestedAlias, defaultJump, jumpCandidates, fieldErrors, touched, touch,
-    canSubmit, canOpenVault, dirty, disabledReason,
+    canSubmit, canOpenVault, dirty, secretsTyped, disabledReason,
     chooseAuthentication, clearSecrets, safeDraft, openVault, submit,
     clearError: () => setError(""),
   };

@@ -1,5 +1,5 @@
 import { useEngineApis } from "../shell/engineApis";
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Problem } from "../api/client";
 import type { HostDetail, UpdateConnectionRequest } from "../api/config";
 import type { VPNProfile } from "../api/vpn";
@@ -24,18 +24,24 @@ import {
   clearedPasswordSecrets,
   clearedSecrets,
   deriveBasicForm,
+  hasSecrets,
   inheritsValue,
   initialDraft,
   keySelectionOf,
+  keyToSelect,
   resetValue,
   typedValue,
+  withoutSecrets,
   type BasicDraft,
+  type BasicDraftWithoutSecrets,
   type DraftField,
   type PasswordAction,
 } from "./basicFormDraft";
 import { useConnectionSecrets } from "./useConnectionSecrets";
 import { useDraftSave } from "./useDraftSave";
 import { useReportDirty } from "./useReportDirty";
+import { useRestartOnChange } from "./useRestartOnChange";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 
 type ConnectionBasicFormProps = {
   detail: HostDetail;
@@ -92,7 +98,13 @@ export function ConnectionBasicForm({
     () => keySelectionOf(detail, { identities: secrets.privateKeys, available: secrets.keyOptionsStatus === "ready", preferredKey }),
     [detail, secrets.privateKeys, secrets.keyOptionsStatus, preferredKey],
   );
-  const [draft, setDraft] = useState<BasicDraft>(() => initialDraft(detail));
+  const draftName = `connection-basic:${resetKey}`;
+  // held は、Vault をロックしたときに残した下書きである。鍵の一覧などを読むたびに下書きをはじめからやり直すので、
+  // 保存するか破棄するまで、はじめの値にこれを重ねる。
+  const held = useRef(useHeldDraft<BasicDraftWithoutSecrets>(draftName));
+  const [draft, setDraft] = useState<BasicDraft>(() => ({ ...initialDraft(detail), ...held.current }));
+  // 別の版の行をもとにした値は重ねない。下の、はじめからやり直す effect より先に捨てる。
+  useRestartOnChange(resetKey, () => { held.current = null; });
   const [preferredSuperseded, setPreferredSuperseded] = useState(false);
   const [keyPassphraseOpen, setKeyPassphraseOpen] = useState(false);
   const [routeConfirmationOpen, setRouteConfirmationOpen] = useState(false);
@@ -124,7 +136,7 @@ export function ConnectionBasicForm({
   // resetKey: refetching the same revision keeps the draft. The display
   // language is not a reason to throw the draft away.
   useEffect(() => {
-    setDraft(initialDraft(detail));
+    setDraft({ ...initialDraft(detail), ...held.current });
     setDraftRound((round) => round + 1);
     setRouteConfirmationOpen(false);
     setPreferredSuperseded(false);
@@ -136,7 +148,10 @@ export function ConnectionBasicForm({
   // onPreferredKeyApplied only tells the parent; a new callback from a parent
   // render must not pick the key again over the user's choice.
   useEffect(() => {
-    setDraft((current) => ({ ...current, selectedKey: keySelection.initialSelected }));
+    const selectedKey = keyToSelect({
+      keySelection, heldKey: held.current?.selectedKey, identities: secrets.privateKeys, status: secrets.keyOptionsStatus,
+    });
+    setDraft((current) => ({ ...current, selectedKey }));
     if (keySelection.preferredAlreadyApplied) onPreferredKeyApplied?.();
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [keySelection]);
@@ -154,7 +169,9 @@ export function ConnectionBasicForm({
     setDraft((current) => ({ ...current, ...clearedPasswordSecrets, ...clearedPasswordChoice }));
   }, [derived.draftHasExplicitKey]);
 
-  useReportDirty(!written && derived.edited, onDirtyChange);
+  const edited = !written && derived.edited;
+  useReportDirty(edited, onDirtyChange);
+  useDraftHeldOnLock(draftName, edited ? withoutSecrets(draft) : null, hasSecrets(draft) ? "secrets" : "nothing");
 
   // While the page shows why the save was refused (problem), the form's own "could not be saved" is not drawn over it.
   // It goes with the reason, so that hiding the reason does not bring it back in its place.
@@ -165,6 +182,7 @@ export function ConnectionBasicForm({
   }, [refusalShown, setError]);
 
   const discardDraft = useCallback(() => {
+    held.current = null;
     setDraft(initialDraft(detail, keySelection.initialKey));
     setDraftRound((round) => round + 1);
     setError("");
@@ -202,6 +220,7 @@ export function ConnectionBasicForm({
       setError(t("conn.basicSaveFailed"));
       return;
     }
+    held.current = null;
     if (keyPassphraseChange.kind !== "unchanged") setKeyPassphraseOpen(false);
     if (preferredKey !== null && (
       preferredSuperseded ||

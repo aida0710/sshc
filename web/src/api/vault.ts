@@ -4,6 +4,7 @@ import { readOptions, type ReadScope } from "./readScope";
 import { loadBrowserToken } from "../session/bootstrap";
 import { asRecord, postEmpty, postJSON } from "./guards";
 import type { components } from "./schema";
+import { storageFailureCodes } from "./storageFailures";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type ChangeMasterPasswordResult = components["schemas"]["ChangeMasterPasswordResult"];
@@ -81,7 +82,7 @@ export function createVaultApi(base: string, reads?: ReadScope): VaultApi {
       // sshcエンジンは、登録トークンを添えたブラウザだけを残し、ほかのブラウザをサインアウトさせる。このブラウザの
       // 登録を持つのはクライアントの sshcエンジンだけなので、リモートの sshcエンジンにはトークンを送らない。
       const browserToken = base === localApiBase ? loadBrowserToken() : "";
-      const answer = await postJSON<unknown>(`${base}/passwords/change`, { current, next }, { browserToken });
+      const answer = await postJSON<unknown>(`${base}/passwords/change`, { current, next }, { browserToken, locallyHandledCodes: storageFailureCodes("vault") });
       const record = asRecord(answer);
       return { vault: validateVaultStatus(record.vault) };
     },

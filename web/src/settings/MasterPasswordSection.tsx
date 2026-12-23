@@ -2,17 +2,24 @@ import { PasswordlessSwitch } from "../secrets/PasswordlessSwitch";
 import { useCallback, useState } from "react";
 import { MoreDetails } from "../ui/MoreDetails";
 import { failureCode } from "../api/client";
+import { storageFailureCodes } from "../api/storageFailures";
 import type { PasswordVaultStatus, VaultApi } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import { FieldRow } from "../ui/FieldRow";
 import { PasswordInput } from "../ui/PasswordField";
 import { Button, Notice } from "../ui/surface";
 import { ActionArea } from "../ui/ActionArea";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { PageSection } from "../ui/page";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useLoad } from "../ui/useLoad";
 import { useSettingScopeLabel } from "./SettingScopeTag";
 import { isAcceptedButShort, meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
+
+// isVaultWriteFailure は、エンジンが Vault を保存できずに断ったことを表す code かを返す。
+function isVaultWriteFailure(code: string): boolean {
+  return code === "vault_write_failed" || storageFailureCodes("vault").includes(code);
+}
 
 export type MasterPasswordApi = Pick<VaultApi, "passwordVault" | "changeMasterPassword">;
 
@@ -49,7 +56,9 @@ export function MasterPasswordSection({ api, onVaultChanged }: {
       case "vault_backups_too_many":
         return t("lock.tooManyBackups");
       default:
-        return t("secrets.changeFailed");
+        // 変わっていないと言えるのは、保存できなかったとエンジンが答えたときだけである。エンジンは全部を元に戻してから
+        // 断る。答えが届かなかったときは、変更し終えていることもある。
+        return withStorageReason(t, t(isVaultWriteFailure(code) ? "secrets.changeRefused" : "secrets.changeFailed"), code);
     }
   }
 

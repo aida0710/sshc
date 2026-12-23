@@ -77,8 +77,9 @@ func TestRegisterStoresOnlyAHashAndRecoversAfterRestart(t *testing.T) {
 	}
 }
 
-// 復旧のたびに token は差し替わる。奪われた token は次の復旧までしか使えない。
-func TestRecoveryRotatesTheTokenAndRetiresTheOldOneAfterTheGrace(t *testing.T) {
+// 復旧のたびに token は差し替わる。奪われた token は、差し替え後の token を正規のブラウザが保存し終えるまでしか
+// 使えない。
+func TestRecoveryRotatesTheTokenAndRetiresTheOldOneOnceTheNewOneIsSaved(t *testing.T) {
 	store, clock := newStore(t, randomBytes(t, 32*8))
 	if err := store.SetPort(55447); err != nil {
 		t.Fatal(err)
@@ -94,6 +95,13 @@ func TestRecoveryRotatesTheTokenAndRetiresTheOldOneAfterTheGrace(t *testing.T) {
 	// 同じブラウザの別 tab は差し替え前の token で来る。猶予のあいだは同じ新 token を渡す。
 	if again, accepted := recover(t, store, first); !accepted || again != second {
 		t.Fatalf("a second tab with the retired token got (%q, %t), want the same replacement", again, accepted)
+	}
+	if err := store.Confirm(second); err != nil {
+		t.Fatal(err)
+	}
+	// ほかの tab が差し替え前の token を持ったまま来る猶予は、保存し終えたあとも変わらない。
+	if again, accepted := recover(t, store, first); !accepted || again != second {
+		t.Fatalf("a second tab after the new token was saved got (%q, %t), want the same replacement", again, accepted)
 	}
 	clock.advance(2 * time.Minute)
 	// 猶予を過ぎた退役 token の提示は複製とみなし、登録ごと失効する。

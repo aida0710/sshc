@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CredentialsApi, TOTPCodeSet } from "../api/credentials";
 
-// secondMs は、残りの秒数を1つずつ減らす間隔である。
+// secondMs は、残りの秒数を描き直す間隔である。
 const secondMs = 1_000;
 
 export type TOTPCodes =
@@ -9,21 +9,34 @@ export type TOTPCodes =
   | { state: "failed"; retry: () => void }
   | { state: "ready"; codes: TOTPCodeSet; remainingSeconds: number };
 
+type DatedCodes = Readonly<{ codes: TOTPCodeSet; expiresAt: number }>;
+
 // useTOTPCodes asks the engine for a saved one-time password's codes and counts down the seconds the current
 // one has left, asking again when it runs out. The seed never leaves the engine; only the codes come back.
+//
+// 残りは、コードが切れる時刻と今の時刻の差で数える。タイマーはマシンのスリープや隠れたタブで止まるので、
+// 動いた回数で数えると、切れたコードを有効なものとして出し続ける。
 export function useTOTPCodes(name: string, api: Pick<CredentialsApi, "totpCodes">): TOTPCodes {
-  const [codes, setCodes] = useState<TOTPCodeSet | null>(null);
-  const [remaining, setRemaining] = useState(0);
+  const [dated, setDated] = useState<DatedCodes | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [failed, setFailed] = useState(false);
+  const loading = useRef(false);
 
   const reload = useCallback(async () => {
+    if (loading.current) return;
+    loading.current = true;
+    // 切れる時刻は、応答が届いた時刻ではなく要求を送った時刻から数える。待つあいだにスリープしても、
+    // 切れたコードを有効なものとして扱わない。
+    const requestedAt = Date.now();
     try {
-      const next = await api.totpCodes(name);
-      setCodes(next);
-      setRemaining(next.remainingSeconds);
+      const codes = await api.totpCodes(name);
+      setDated({ codes, expiresAt: requestedAt + codes.remainingSeconds * secondMs });
+      setNow(Date.now());
       setFailed(false);
     } catch {
       setFailed(true);
+    } finally {
+      loading.current = false;
     }
   }, [api, name]);
 
@@ -32,18 +45,33 @@ export function useTOTPCodes(name: string, api: Pick<CredentialsApi, "totpCodes"
   }, [reload]);
 
   useEffect(() => {
-    if (codes === null) return;
+    if (dated === null || failed) return;
     const timer = window.setInterval(() => {
-      setRemaining((current) => {
-        if (current > 1) return current - 1;
-        void reload();
-        return 0;
-      });
+      const current = Date.now();
+      setNow(current);
+      if (current >= dated.expiresAt) void reload();
     }, secondMs);
     return () => window.clearInterval(timer);
-  }, [codes, reload]);
+  }, [dated, failed, reload]);
+
+  useEffect(() => {
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      const current = Date.now();
+      setNow(current);
+      if (failed || (dated !== null && current >= dated.expiresAt)) void reload();
+    };
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
+    };
+  }, [dated, failed, reload]);
 
   if (failed) return { state: "failed", retry: () => void reload() };
-  if (codes === null) return { state: "loading" };
-  return { state: "ready", codes, remainingSeconds: remaining };
+  // ふだんの切り替わりでは、次のコードが1目盛りのうちに届くので、前のコードを出したまま待つ。
+  // それより古いコードは、使っても断られるので出さない。
+  if (dated === null || now - dated.expiresAt > secondMs) return { state: "loading" };
+  return { state: "ready", codes: dated.codes, remainingSeconds: Math.max(0, Math.ceil((dated.expiresAt - now) / secondMs)) };
 }

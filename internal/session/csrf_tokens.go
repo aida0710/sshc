@@ -6,17 +6,20 @@ import (
 	"slices"
 )
 
-// MaxCSRFTokensPerSession bounds memory and the lifetime of an abandoned tab
-// token. Past the bound, the token retired first is the one least likely to
-// still be held by an open tab (see issuedCSRFTokens).
-const MaxCSRFTokensPerSession = 8
+// MaxCSRFTokensPerSession は、1 つのセッションが持つ token の数の上限である。
+// 閉じたタブの token は知らせが無いので残り続ける。その数を区切る。
+//
+// 表示していないタブは token を使わないので、上限を越えると、開いたままのタブの
+// token も退役しうる。ふだん開くタブの数より十分に大きくする。1 つが 33 バイト
+// なので、上限まで溜まっても 1 つのセッションで約 2 KB である。
+const MaxCSRFTokensPerSession = 64
 
 // issuedCSRFTokens は、1 つのセッションが配った CSRF token の hash を、上限を
 // 越えたときに退役させる順に並べる。先頭側に renew で置き換えられた token を
 // 置き換えた順に、後ろ側にまだ使われている token を最後に使った順に置く。
 //
 // 発行順で退役させると、開いたままのタブの token と、再読み込みや閉じたタブが
-// 残した使われない token を区別できない。ほかのタブを 8 回読み込んだだけで、
+// 残した使われない token を区別できない。ほかのタブを上限の回数だけ読み込むと、
 // 開いたままのタブが切れてしまう。
 type issuedCSRFTokens []issuedCSRFToken
 

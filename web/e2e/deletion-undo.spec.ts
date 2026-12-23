@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { appendCodeFieldText, codeField, codeFieldLines, pageAlert } from "./support/codeField";
 import { chooseConnectionAction } from "./support/connections";
 import { clickAndAwait, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 
@@ -67,4 +68,41 @@ test("brings a deleted group back with its Include line", async ({ page, install
 
   await expect(groups.getByRole("button", { name: "lab", exact: true })).toBeVisible();
   expect(await installation.read("config")).toBe(withGroup);
+});
+
+async function openHomeFile(page: Page) {
+  await openSection(page, "Config");
+  await page.getByRole("button", { name: homeFile, exact: true }).click();
+  const field = codeField(page, /^File text.*10-home\.conf/);
+  await expect(codeFieldLines(field)).toContainText("Host printer");
+  return field;
+}
+
+test("keeps what was typed in the config file, and what the undo brought back, when both are saved", async ({ page, installation }) => {
+  await deleteNas(page, installation);
+  const field = await openHomeFile(page);
+  await appendCodeFieldText(field, "\tPort 2222");
+
+  await deletionNotice(page).getByRole("button", { name: "Undo" }).click();
+  await expect(codeFieldLines(field)).toContainText("Host nas");
+  await expect(codeFieldLines(field)).toContainText("Port 2222");
+  expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
+
+  expect(await installation.read(homeFile)).toBe(`${homeContents}\tPort 2222`);
+});
+
+test("says the undo overlaps the edit instead of blaming another application, and reads the file again when the edit is discarded", async ({ page, installation }) => {
+  await deleteNas(page, installation);
+  const field = await openHomeFile(page);
+  await codeFieldLines(field).click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.insertText("# edited here\n");
+
+  await deletionNotice(page).getByRole("button", { name: "Undo" }).click();
+
+  await expect(pageAlert(page)).toContainText("Undoing the deletion restored lines that overlap your edit.");
+  await expect(page.getByText("+ Host nas")).toBeVisible();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(codeFieldLines(field)).toContainText("Host nas");
+  await expect(codeFieldLines(field)).not.toContainText("# edited here");
 });

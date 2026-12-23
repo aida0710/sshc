@@ -15,12 +15,13 @@ const fontReason = "字を描くのは手元のブラウザで、画面の見た
 // 答える /api/v1 の操作と、その理由である。ここに無い操作は、httpserver の forwardedRoutes（ターミナルは
 // registerRemoteEngineRoutes）で /api/v1/engines/:alias の下にも登録する。
 var thisMachineOnlyOperations = map[string]string{
-	"POST /api/v1/session/bootstrap":       signInReason,
-	"POST /api/v1/session/recover":         signInReason,
-	"POST /api/v1/session/renew":           signInReason,
-	"POST /api/v1/session/sign-out":        signInReason,
-	"POST /api/v1/session/sign-out-others": "画面のログインを消す相手は、このマシンのエンジンにログインしているほかのブラウザである",
-	"GET /api/v1/health":                   "ログインの前に、画面がこのマシンのエンジンの動いていることとバージョンを確かめる",
+	"POST /api/v1/session/bootstrap":            signInReason,
+	"POST /api/v1/session/recover":              signInReason,
+	"POST /api/v1/session/renew":                signInReason,
+	"POST /api/v1/session/confirm-registration": signInReason,
+	"POST /api/v1/session/sign-out":             signInReason,
+	"POST /api/v1/session/sign-out-others":      "画面のログインを消す相手は、このマシンのエンジンにログインしているほかのブラウザである",
+	"GET /api/v1/health":                        "ログインの前に、画面がこのマシンのエンジンの動いていることとバージョンを確かめる",
 	"GET /api/v1/run-target-compatibility": "実行先は互換の番号が同じときだけ使えるので、" +
 		"つながっている実行先の番号もこのマシンと同じである（docs/design.md）",
 	"GET /api/v1/fonts":                         fontReason,

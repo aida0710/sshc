@@ -980,8 +980,9 @@ type AutoSyncRequest struct {
 
 // BootstrapResponse defines model for BootstrapResponse.
 type BootstrapResponse struct {
-	BrowserToken *string `json:"browserToken,omitempty"`
-	CsrfToken    string  `json:"csrfToken"`
+	BrowserToken        *string `json:"browserToken,omitempty"`
+	CsrfToken           string  `json:"csrfToken"`
+	RegistrationFailure *string `json:"registrationFailure,omitempty"`
 }
 
 // ChangeMasterPasswordRequest defines model for ChangeMasterPasswordRequest.

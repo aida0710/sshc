@@ -15,6 +15,8 @@ import { EditorSection } from "./EditorSection";
 import { HostBlockText } from "./HostBlockText";
 import { useDraftSave } from "./useDraftSave";
 import { useReportDirty } from "./useReportDirty";
+import { useRestartOnChange } from "./useRestartOnChange";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { asciiTextEntry, literalTextEntry } from "../ui/softKeyboard";
 import { IconButton } from "../ui/IconButton";
 
@@ -28,6 +30,14 @@ type AdvancedSettingsProps = {
   disabled: boolean;
   onDirtyChange: (dirty: boolean) => void;
   onDiscardReady?: ((discard: (() => void) | null) => void) | undefined;
+};
+
+// AdvancedDraft は、保存していないディレクティブの変更と、Host ブロックの文である。
+type AdvancedDraft = {
+  drafts: Record<string, string>;
+  removed: number[];
+  additions: FieldEdit[];
+  blockRaw: string;
 };
 
 function fieldKey(field: FormField): string {
@@ -61,15 +71,20 @@ export function AdvancedSettings({
   onDiscardReady,
 }: AdvancedSettingsProps) {
   const t = useTranslate();
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [removed, setRemoved] = useState<number[]>([]);
-  const [additions, setAdditions] = useState<FieldEdit[]>([]);
+  // resetKey は、どの接続の、ファイルのどの版をもとにした下書きかである。変わったら下書きをやり直し、同じ版を読み直した
+  // だけなら残す。行の番号で変更を持つので、別の版には当てられない。
+  const resetKey = draftResetKey(detail.form.entry.identity, detail.file.contents);
+  const draftName = `connection-advanced:${resetKey}`;
+  const held = useHeldDraft<AdvancedDraft>(draftName);
+  const [drafts, setDrafts] = useState<Record<string, string>>(held?.drafts ?? {});
+  const [removed, setRemoved] = useState<number[]>(held?.removed ?? []);
+  const [additions, setAdditions] = useState<FieldEdit[]>(held?.additions ?? []);
   const [newKeyword, setNewKeyword] = useState("");
   const [newValue, setNewValue] = useState("");
   const [newForwardKind, setNewForwardKind] = useState<PortForwardKind>("local");
   const [newListenPort, setNewListenPort] = useState("");
   const [newDestination, setNewDestination] = useState("");
-  const [blockRaw, setBlockRaw] = useState(detail.form.raw);
+  const [blockRaw, setBlockRaw] = useState(held?.blockRaw ?? detail.form.raw);
   const [localError, setLocalError] = useState("");
 
   const discard = useCallback(() => {
@@ -85,20 +100,13 @@ export function AdvancedSettings({
     setLocalError("");
   }, [detail.form.raw]);
 
-  const resetKey = draftResetKey(detail.form.entry.identity, detail.file.contents);
-  useEffect(() => {
-    discard();
-    // resetKey already names the identity and file contents this draft is
-    // based on; watching `detail` itself would restart the form on every
-    // refetch of the same revision.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey]);
+  useRestartOnChange(resetKey, discard);
 
   const forwardFields = fieldsIn(detail.form.fields, "forwards");
   const otherFields = fieldsIn(detail.form.fields, "other");
   // draft は、保存する下書き（ディレクティブの変更と文）をまとめたものである。どれかを変えたときだけ
   // 別の参照になるので、useDraftSave が保存した下書きかを見分けられる。
-  const draft = useMemo(() => ({ drafts, removed, additions, blockRaw }), [drafts, removed, additions, blockRaw]);
+  const draft = useMemo<AdvancedDraft>(() => ({ drafts, removed, additions, blockRaw }), [drafts, removed, additions, blockRaw]);
   const { saving, written, save } = useDraftSave({ draft, saved: detail });
   const fieldDirty = !written && (removed.length > 0 || additions.length > 0 || Object.entries(drafts).some(([key, value]) => {
     const field = detail.form.fields.find((candidate) => fieldKey(candidate) === key);
@@ -109,6 +117,7 @@ export function AdvancedSettings({
   const fieldsDisabled = disabled || saving || rawDirty;
 
   useReportDirty(dirty, onDirtyChange);
+  useDraftHeldOnLock(draftName, dirty ? draft : null);
 
   useEffect(() => {
     onDiscardReady?.(discard);

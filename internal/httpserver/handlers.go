@@ -71,13 +71,14 @@ func (h Handlers) Bootstrap(c *echo.Context) error {
 	response := api.BootstrapResponse{CsrfToken: credentials.CSRFToken}
 	if h.BrowserAuth != nil {
 		browserToken, issued, registerErr := h.entrance().Register(c.Request().Header.Get(BrowserTokenHeader))
-		if registerErr != nil {
-			if setCookie {
-				h.Sessions.Revoke(credentials.SessionID)
-			}
-			return unexpectedProblem(c, "browser_registration_failed", registerErr)
-		}
-		if issued {
+		switch {
+		case registerErr != nil:
+			// 登録が無くて困るのは、次に入り直すときだけである。ここで断ると、空き容量が無いあいだは
+			// どの入り口からも入れず、一度きりの bootstrap も使い終わってしまう。
+			failure := registrationStorageAnswer.replyTo(registerErr).code
+			logUnexpectedFailure(c, failure, registerErr)
+			response.RegistrationFailure = &failure
+		case issued:
 			response.BrowserToken = &browserToken
 		}
 	}
@@ -138,7 +139,7 @@ func (h Handlers) Recover(c *echo.Context) error {
 	case errors.Is(err, browserauth.ErrSessionNotIssued):
 		return unexpectedProblem(c, "bootstrap_failed", err)
 	case err != nil:
-		return unexpectedProblem(c, "browser_registration_failed", err)
+		return registrationProblem(c, err)
 	}
 	if entry.SetCookie {
 		setSessionCookie(c, entry.Credentials.SessionID)
@@ -146,18 +147,34 @@ func (h Handlers) Recover(c *echo.Context) error {
 	return c.JSON(http.StatusOK, api.BootstrapResponse{CsrfToken: entry.Credentials.CSRFToken, BrowserToken: &entry.BrowserToken})
 }
 
+// ConfirmRegistration は、ブラウザが recover で受け取った登録 token を保存し終えたことを受け取る。差し替え前の
+// token は、ここで初めて退役する。
+func (h Handlers) ConfirmRegistration(c *echo.Context) error {
+	if h.BrowserAuth == nil {
+		return c.NoContent(http.StatusNoContent)
+	}
+	if err := h.BrowserAuth.Confirm(c.Request().Header.Get(BrowserTokenHeader)); err != nil {
+		return registrationProblem(c, err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
 // SignOut は、このブラウザのセッションを消し、登録 token が添えられていれば
 // 登録と、その登録から入ったほかのセッションも消す。cookie と CSRF の検査は他の
 // API と同じ処理で済んでいる。登録を消すと engine を再起動しても入り直せないので、
 // 次に入るには `sshc open` の URL が要る。
+//
+// 登録を消せなかったときも、セッションは失効しているので cookie を消す。失敗で答えるのは、登録が
+// ディスクに残ったことを画面が知らせられるようにするためである。
 func (h Handlers) SignOut(c *echo.Context) error {
 	if h.Sessions == nil {
 		return unexpectedProblem(c, "bootstrap_failed", nil)
 	}
-	if err := h.entrance().SignOut(sessionOf(c), c.Request().Header.Get(BrowserTokenHeader)); err != nil {
-		return unexpectedProblem(c, "browser_registration_failed", err)
-	}
+	err := h.entrance().SignOut(sessionOf(c), c.Request().Header.Get(BrowserTokenHeader))
 	clearSessionCookie(c)
+	if err != nil {
+		return registrationProblem(c, err)
+	}
 	return c.NoContent(http.StatusNoContent)
 }
 
@@ -169,7 +186,7 @@ func (h Handlers) SignOutOthers(c *echo.Context) error {
 	}
 	caller := browserauth.Caller{SessionID: sessionOf(c), BrowserToken: c.Request().Header.Get(BrowserTokenHeader)}
 	if err := h.entrance().SignOutOthers(caller); err != nil {
-		return unexpectedProblem(c, "browser_registration_failed", err)
+		return registrationProblem(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)
 }

@@ -170,10 +170,13 @@ export const en = {
   "shell.active": "Local session active · {version}",
   "shell.bootstrapFailed":
     "Secure local session could not be started. Run sshc in a terminal to enrol this browser again.",
+  "shell.signInRefused": "This browser cannot sign in.",
   "shell.bootstrapRetry": "Try again",
   "shell.sessionEndedHeading": "Session ended",
   "shell.sessionEnded":
-    "Reload to recover the local session automatically. If this browser is no longer enrolled, run sshc in a terminal once.",
+    "This browser is not enrolled, or its registration is no longer valid. Run sshc in a terminal once to sign in again.",
+  "shell.registrationKept": "This browser is signed out, but its registration could not be removed.",
+  "shell.registrationKeptRemoval": "To remove the registration that was left, open the URL sshc open prints and choose Sign out other browsers.",
   "shell.sessionReload": "Reload session",
   "shell.pageNotFound": "Page not found",
   "shell.pageNotFoundDescription": "No sshc section exists at this URL.",
@@ -2160,11 +2163,18 @@ export const en = {
   "secrets.wrongCurrent":
     "The current master password is incorrect. Nothing was changed.",
   "secrets.changeFailed": "The master password could not be changed.",
+  "secrets.changeRefused": "The master password could not be changed. The previous one still applies.",
   "secrets.changedMasterLocally":
     "Local vault protection was updated, including snippets, sync settings, and backups. Remote snapshots were not rewritten. The other browsers were signed out.",
   "section.passwords": "Account passwords",
   "section.keyPassphrases": "Key passphrases",
   "section.otp": "OTP",
+  "storageFailure.withReason": "{failure} {reason}",
+  "storageFailure.permissionDenied": "Access to ~/.ssh/sshc was denied on {shownMachine}. Check the owner and permissions of the folder.",
+  "storageFailure.full": "{ShownMachine} is out of storage space. Free up some space.",
+  "storageFailure.readOnly": "~/.ssh/sshc is read-only on {shownMachine}. Make it writable.",
+  "storageFailure.io": "Reading or writing ~/.ssh/sshc on {shownMachine} failed with an input/output error. Check the disk.",
+
   "lock.explainNew":
     "Choose whether to protect {shownMachine}’s vault with a password. A password must contain at least 4 characters.",
   "lock.explainOpen": "Enter your master password to unlock sshc.",
@@ -2181,19 +2191,11 @@ export const en = {
   "lock.wrong": "The master password is incorrect.",
   "lock.tooShort": "A master password must be at least {count} characters.",
   "lock.alreadyExists":
-    "A vault already exists in app storage. Enter its master password to unlock it.",
-  "lock.storagePermission":
-    "Android denied access to the app's private storage. Copy the details below for support.",
-  "lock.storageFull":
-    "There is not enough free storage to create or update the vault.",
-  "lock.storageReadOnly":
-    "The app's private storage is read-only. Restart the device and try again.",
+    "An existing vault was found. Enter its master password to unlock it.",
   "lock.storageBusy":
     "Another vault update is still finishing. Wait a moment and try again.",
   "lock.pendingTransaction":
     "An interrupted change is still pending, so the vault could not be written.",
-  "lock.storageIO":
-    "Android reported an input/output failure while accessing the app's private storage.",
   "lock.schemaOlder":
     "The vault format is old (required: {required}, current: {current}).",
   "lock.schemaNewer":
@@ -2507,6 +2509,8 @@ export const en = {
     "Another sshc process has kept updating settings on {shownMachine} for more than 30 seconds. Try again after it finishes.",
   "diagnostic.workspacePendingTransaction":
     "An interrupted change is still pending, so nothing was saved. Complete or roll it back in History, then try again.",
+  "diagnostic.browserNotRegistered": "This browser could not be registered.",
+  "diagnostic.browserNotRegisteredRemedy": "Use the URL sshc open prints the next time you sign in.",
   "diagnostic.showDetails": "Show diagnostic details",
   "diagnostic.dismiss": "Dismiss error",
 
@@ -3340,6 +3344,7 @@ export const en = {
   "explorer.renameNote":
     "Renaming this file also updates Include lines that directly reference it. Wildcard patterns are not changed; a warning appears if the new path no longer matches.",
   "explorer.renameTo": "New path",
+  "explorer.undoneOverDraft": "Undoing the deletion restored lines that overlap your edit.",
   "explorer.saveOrDiscardFirst":
     "There are unsaved edits. Save them or reopen the file before renaming or deleting it.",
   "explorer.renameFile": "Rename file",

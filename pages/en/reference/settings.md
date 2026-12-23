@@ -229,7 +229,7 @@ The timer starts over when you:
 - type, click, tap or scroll in the sshc screen, including typing in the terminal
 - read or write a secret in the Vault, for example with an `sshc` command
 
-Leaving the screen open, moving the pointer, terminal output, automatic refreshes and automatic sync do not extend the timer. Using a remote session restarts the timer of both the client's Vault and the host's Vault.
+Leaving the screen open, moving the pointer, terminal output, automatic refreshes and automatic sync do not extend the timer. On some operating systems, time the machine spends asleep is not counted. Using a remote session restarts the timer of both the client's Vault and the host's Vault.
 
 With **Do not auto-lock**, the Vault stays unlocked until you lock it manually or restart sshc. Use this option only on a device you control.
 
@@ -355,9 +355,9 @@ The browser registration token is not stored in `~/.ssh` or sync snapshots; the 
 |---|---|
 | Registration token | Replaced every time the browser re-enters after an engine restart, and expires 30 days after its last use |
 | Registered browsers | At most 16. When the limit is reached, the registration unused for the longest is dropped first |
-| Browser session | Ends after 12 hours without use or 7 days after it was issued, but a valid registration re-enters on the next load without asking |
+| Browser session | Ends after 12 hours without use or 7 days after it was issued, but a browser with a valid registration re-enters by itself |
 
-A changed engine port or a presentation of a superseded token revokes the registration, and `sshc` (or `sshc open`) issues a fresh URL to register again.
+A changed engine port or a presentation of a superseded token revokes the registration, and `sshc` (or `sshc open`) issues a fresh URL to register again. If the browser crashed before it saved a new token, the previous token still signs it in.
 
 "Sign out of this browser" under Menu → Preferences removes both the session and the registration (while the vault is locked, the same button on the lock screen signs out without the master password). Signing out also cuts the input and output of the terminals that browser had open.
 

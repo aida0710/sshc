@@ -63,6 +63,9 @@ paths:
         # recover_forbidden。登録 token は差し替えない。
         "403": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+        # 差し替えた token を保存する空き容量が無いとき。登録 token は差し替えないので、容量を空ければ
+        # 同じ token で入り直せる。
+        "507": { $ref: "#/components/responses/Problem" }
   /api/v1/session/renew:
     post:
       # リロード後も port-origin ごとの sessionStorage に残る現在の CSRF トークンを
@@ -83,6 +86,23 @@ paths:
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/session/confirm-registration:
+    post:
+      # recover で受け取った登録 token を、ブラウザが保存し終えたことを伝える。差し替え前の token は、これを
+      # 受けるまで退役しない。受け取った token をブラウザが保存する前に落ちても、前の token で入り直せる。
+      operationId: confirmBrowserRegistration
+      parameters:
+        - name: X-SSHC-Browser
+          in: header
+          required: true
+          schema: { type: string, minLength: 43, maxLength: 43 }
+      responses:
+        "204":
+          description: The previous token of this registration is retired
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "507": { $ref: "#/components/responses/Problem" }
   /api/v1/session/sign-out:
     post:
       # このブラウザのセッションを消す。登録 token を添えると、engine の再起動後に
@@ -98,7 +118,10 @@ paths:
           description: The session is gone and the cookie is cleared
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+        # code が browser_registration_ で始まるときは、セッションは消えていて、登録だけがディスクに
+        # 残っている。空き容量が足りないときは 507 の browser_registration_storage_full。
         "500": { $ref: "#/components/responses/Problem" }
+        "507": { $ref: "#/components/responses/Problem" }
   /api/v1/session/sign-out-others:
     post:
       # このブラウザのほかのブラウザをすべてサインアウトさせる。セッションを失効させ、登録も消す。
@@ -116,6 +139,7 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+        "507": { $ref: "#/components/responses/Problem" }
   /api/v1/health:
     get:
       operationId: getHealth
@@ -5351,6 +5375,9 @@ components:
       properties:
         csrfToken: { type: string, minLength: 43, maxLength: 43, pattern: "^[A-Za-z0-9_-]{43}$" }
         browserToken: { type: string, minLength: 43, maxLength: 43, pattern: "^[A-Za-z0-9_-]{43}$" }
+        # bootstrap で入れたが、このブラウザを登録できなかったときの理由の code（browser_registration_storage_full
+        # など）。セッションは使える。次に入り直すには sshc open の URL が要る。
+        registrationFailure: { type: string, minLength: 1 }
     HealthResponse:
       type: object
       additionalProperties: false

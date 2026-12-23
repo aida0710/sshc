@@ -1,10 +1,22 @@
 import { useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
-import { customPaletteList } from "../terminal/customPalettes";
+import { customPaletteList, maxCustomPalettes } from "../terminal/customPalettes";
+import type { TerminalPalette } from "../terminal/paletteColors";
 import { sameContents } from "../ui/jsonContents";
 import { CustomPaletteDraftContext } from "./customPaletteDraft";
 import { withPaletteEdit, type PaletteEdit } from "./paletteEdit";
 import { useDraftPart } from "./settingsDraftContext";
+
+// storePalettes は、保存してある一覧を next にする。すでに同じなら書かない。
+async function storePalettes(next: TerminalPalette[]) {
+  if (!sameContents(next, customPaletteList.currentList())) await customPaletteList.replace(next);
+}
+
+// keepingDeleted は、next に、保存してある一覧から消した配色を戻したもの。
+function keepingDeleted(next: TerminalPalette[]): TerminalPalette[] {
+  const deleted = customPaletteList.currentList().filter((saved) => !next.some((palette) => palette.id === saved.id));
+  return [...next, ...deleted];
+}
 
 // CustomPaletteDraftProvider は、ユーザーが作った配色の下書きを持ち、設定の下書きの1つとして保存する。
 export function CustomPaletteDraftProvider({ children }: { children: ReactNode }) {
@@ -13,11 +25,19 @@ export function CustomPaletteDraftProvider({ children }: { children: ReactNode }
   // edit は、保存していない変更。保存してある一覧のままなら null。
   const [edit, setEdit] = useState<PaletteEdit | null>(null);
   const palettes = withPaletteEdit(saved.presets, edit);
+  // 名前を消したまま保存した配色は、sshc エンジンが断るので、決まった名前にする。
+  const named = () => palettes.map((palette) => palette.name.trim() === "" ? { ...palette, name: t("terminal.customPaletteUntitled") } : palette);
   useDraftPart({
     dirty: !sameContents(palettes, saved.presets),
+    // プリセットは配色を id で選ぶ。足した配色はプリセットより先に保存し、消した配色はプリセットを保存してから除く。
+    // どこで失敗しても、プリセットが無い配色を選んだままにならない。
+    saveBeforeSettings: async () => {
+      const next = keepingDeleted(named());
+      // 上限まで作ってあるときは、消した配色を残す場所が無いので、ここで除く。
+      await storePalettes(next.length > maxCustomPalettes ? named() : next);
+    },
     save: async () => {
-      // 名前を消したまま保存した配色は、sshc エンジンが断るので、決まった名前にする。
-      await customPaletteList.replace(palettes.map((palette) => palette.name.trim() === "" ? { ...palette, name: t("terminal.customPaletteUntitled") } : palette));
+      await storePalettes(named());
       // 保存しているあいだに変えたものは、まだ保存していないので残す。
       setEdit((current) => current === edit ? null : current);
     },

@@ -11,7 +11,7 @@ import { formatValues, isValidHostName } from "../rules/rules";
 import { directIdentityFields, isConcreteIdentityValue } from "./authenticationPolicy";
 import { deriveBasicField, type BasicFieldState, type BasicKeyword } from "./basicFields";
 import type { Translate } from "../i18n/context";
-import type { ConnectionSecretsModel } from "./useConnectionSecrets";
+import type { ConnectionSecretsModel, KeyOptionsStatus } from "./useConnectionSecrets";
 import { meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
 
 export type PasswordAction = UpdateConnectionPassword["kind"];
@@ -105,6 +105,19 @@ export function keySelectionOf(
   };
 }
 
+// keyToSelect は、鍵の欄で選んでおく鍵を返す。Vault をロックしたときに残した下書きの鍵（heldKey）は、今の一覧にある
+// ときだけ使う。一覧を読めないまま残した下書きは、どの鍵を選んでいたかを知らないので、保存済みの鍵に戻す。
+export function keyToSelect({ keySelection, heldKey, identities, status }: {
+  keySelection: KeySelection;
+  heldKey: string | undefined;
+  identities: KeyItem[];
+  status: KeyOptionsStatus;
+}): string {
+  if (heldKey === undefined || status === "failed") return keySelection.initialSelected;
+  const usable = status === "loading" || heldKey === "" || identities.some((candidate) => candidate.id === heldKey);
+  return usable ? heldKey : keySelection.initialSelected;
+}
+
 // Every value the user can type or pick. Secrets live here too, and are
 // wiped whenever the form resets, saves or unmounts.
 export type BasicDraft = {
@@ -160,6 +173,20 @@ export const clearedKeyPassphrase: Pick<BasicDraft, "keyPassphrase" | "keyPassph
   keyPassphrase: "", keyPassphraseConfirmation: "",
 };
 export const clearedSecrets = { ...clearedPasswordSecrets, ...clearedKeyPassphrase };
+
+// BasicDraftWithoutSecrets は、Vault をロックしているあいだも残してよい下書きである。
+export type BasicDraftWithoutSecrets = Omit<BasicDraft, keyof typeof clearedSecrets>;
+
+// withoutSecrets は、下書きからパスワードとパスフレーズを除く。
+export function withoutSecrets(draft: BasicDraft): BasicDraftWithoutSecrets {
+  const { hostName, user, port, jump, vpn, selectedKey, passwordAction, savedCredential, newCredential, confirmRemove, totpAction, savedTOTP } = draft;
+  return { hostName, user, port, jump, vpn, selectedKey, passwordAction, savedCredential, newCredential, confirmRemove, totpAction, savedTOTP };
+}
+
+export function hasSecrets(draft: BasicDraft): boolean {
+  return Object.keys(clearedSecrets).some((field) => draft[field as keyof typeof clearedSecrets] !== "");
+}
+
 // What a save or a password-action change puts back to "nothing chosen".
 export const clearedPasswordChoice: Pick<BasicDraft, "passwordAction" | "confirmRemove" | "newCredential"> = {
   passwordAction: "unchanged", confirmRemove: false, newCredential: "",

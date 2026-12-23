@@ -1,12 +1,14 @@
 import type { MouseEvent, ReactNode } from "react";
 import { runsInAndroidApp } from "../android/native";
 import type { RequestFailureDiagnostic } from "../api/client";
+import { storageFailureReason } from "../api/storageFailures";
 import { useTranslate } from "../i18n/context";
 import { sectionPath } from "../routing/sectionRoute";
 import { secondaryAction } from "../ui/form";
 import { EntryScreen } from "../ui/EntryScreen";
 import { Icon } from "../ui/icons";
 import { PageBoard } from "../ui/PageBoard";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { WorkingMark } from "../ui/WorkingMark";
 import { Button, Notice } from "../ui/surface";
 import { ErrorDiagnosticNotice } from "./ErrorDiagnosticNotice";
@@ -24,8 +26,12 @@ export function BootstrapErrorScreen({ failure, requestFailure, version, onClose
   onCloseFailure: () => void;
 }) {
   const t = useTranslate();
+  // エンジンが保存できないときは、ターミナルから登録し直しても直らない。
+  const explanation = storageFailureReason(failure) === null
+    ? t("shell.bootstrapFailed")
+    : withStorageReason(t, t("shell.signInRefused"), failure);
   return (
-    <EntryScreen heading={t("shell.title")} description={<Notice tone="danger">{t("shell.bootstrapFailed")}</Notice>}>
+    <EntryScreen heading={t("shell.title")} description={<Notice tone="danger">{explanation}</Notice>}>
       <div className="flex flex-col gap-3.5">
         {requestFailure === null ? null : (
           <ErrorDiagnosticNotice diagnostic={requestFailure} version={version} onClose={onCloseFailure} />
@@ -39,13 +45,21 @@ export function BootstrapErrorScreen({ failure, requestFailure, version, onClose
   );
 }
 
-// The engine forgot this browser (it restarted, or the session was closed
-// elsewhere). Reloading registers again; if the registration itself is gone,
-// running sshc in a terminal opens a new one.
-export function SessionEndedScreen() {
+// SessionEndedScreen は、このブラウザの登録がエンジンに受け入れられず（サインアウトした、ほかからサインアウトされた、
+// 長く使わなかった）、自動で入り直せなかったときの画面である。ターミナルで sshc を実行すると登録し直せる。読み込み直しは、
+// ほかのタブがサインインしたあとに効く。
+//
+// keptRegistration は、サインアウトで登録を消せなかった理由の code である。消せていれば空である。
+export function SessionEndedScreen({ keptRegistration }: { keptRegistration: string }) {
   const t = useTranslate();
+  const description = keptRegistration === "" ? <p role="alert">{t("shell.sessionEnded")}</p> : (
+    <div role="alert" className="flex flex-col gap-2">
+      <p>{withStorageReason(t, t("shell.registrationKept"), keptRegistration)}</p>
+      <p>{t("shell.registrationKeptRemoval")}</p>
+    </div>
+  );
   return (
-    <EntryScreen heading={t("shell.sessionEndedHeading")} description={<p role="alert">{t("shell.sessionEnded")}</p>}>
+    <EntryScreen heading={t("shell.sessionEndedHeading")} description={description}>
       <div className="flex flex-col gap-3.5">
         {/* oxlint-disable-next-line sshc/no-literal-ui-text -- ターミナルで打つコマンドで、どの言語でも同じ */}
         {runsInAndroidApp() ? null : <CommandBlock>$ sshc</CommandBlock>}

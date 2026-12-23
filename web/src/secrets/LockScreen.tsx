@@ -1,6 +1,6 @@
 import { PasswordlessSwitch } from "./PasswordlessSwitch";
 import { useState } from "react";
-import { ApiError, type RequestFailureDiagnostic } from "../api/client";
+import { ApiError, failureCode, type RequestFailureDiagnostic } from "../api/client";
 import { vaultApi, type PasswordVaultStatus, type VaultApi } from "../api/vault";
 import { useLanguage } from "../i18n/context";
 import { CheckboxField, control } from "../ui/form";
@@ -12,6 +12,7 @@ import { Button, Notice } from "../ui/surface";
 import { ErrorDiagnosticNotice } from "../shell/ErrorDiagnosticNotice";
 import { SignOutButton } from "../session/SignOutButton";
 import { isAcceptedButShort, meetsMasterPasswordMinimum } from "./masterPasswordLength";
+import { vaultFailureMessage } from "./vaultFailureMessage";
 
 // The lock screen's fields and button are taller than a page's, as in the design.
 const largeField = `${control} h-[38px]`;
@@ -108,29 +109,8 @@ export function LockScreen({
         return;
       }
       switch (code) {
-        case "wrong_passphrase":
-          setError(t("lock.wrong"));
-          break;
         case "passphrase_too_short":
           setError(minPassphraseLength === undefined ? failureMessage : t("lock.tooShort", { count: minPassphraseLength }));
-          break;
-        case "vault_storage_permission_denied":
-          setError(t("lock.storagePermission"));
-          break;
-        case "vault_storage_full":
-          setError(t("lock.storageFull"));
-          break;
-        case "vault_storage_read_only":
-          setError(t("lock.storageReadOnly"));
-          break;
-        case "workspace_busy":
-          setError(t("lock.storageBusy"));
-          break;
-        case "workspace_pending_transaction":
-          setError(t("lock.pendingTransaction"));
-          break;
-        case "vault_storage_io_failed":
-          setError(t("lock.storageIO"));
           break;
         case "vault_schema_older":
         case "vault_schema_newer": {
@@ -159,7 +139,7 @@ export function LockScreen({
           setError(t("lock.envelopeUnsupported"));
           break;
         default:
-          setError(failureMessage);
+          setError(vaultFailureMessage(t, failureMessage, code));
       }
     } finally {
       setRunning(null);
@@ -175,17 +155,10 @@ export function LockScreen({
       setVersionMismatch(null);
       onOpen(status);
     } catch (caught) {
-      const code = caught instanceof ApiError ? caught.code : "network_request_failed";
-      switch (code) {
-        case "vault_compatible_backup_missing":
-          setError(t("lock.noCompatibleBackup"));
-          break;
-        case "vault_backups_too_many":
-          setError(t("lock.tooManyBackups"));
-          break;
-        default:
-          setError(t("lock.recoveryFailed"));
-      }
+      const code = failureCode(caught);
+      setError(code === "vault_compatible_backup_missing"
+        ? t("lock.noCompatibleBackup")
+        : vaultFailureMessage(t, t("lock.recoveryFailed"), code));
     } finally {
       setRunning(null);
     }
@@ -202,8 +175,7 @@ export function LockScreen({
       setResetAcknowledged(false);
       onOpen(status);
     } catch (caught) {
-      const code = caught instanceof ApiError ? caught.code : "network_request_failed";
-      setError(t(code === "vault_backups_too_many" ? "lock.tooManyBackups" : "lock.resetFailed"));
+      setError(vaultFailureMessage(t, t("lock.resetFailed"), failureCode(caught)));
     } finally {
       setRunning(null);
     }

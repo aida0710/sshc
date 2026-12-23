@@ -35,6 +35,15 @@ describe("sftpApi resumable download", () => {
     expect(diagnostic).not.toHaveBeenCalled();
   });
 
+  it("says nothing when the periodic listing of transfers cannot reach the engine, since the next one reads it again", async () => {
+    const diagnostic = vi.fn();
+    whenRequestFailed(diagnostic);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(sftpApi.listTransfers()).rejects.toThrow("Failed to fetch");
+    expect(diagnostic).not.toHaveBeenCalled();
+  });
+
   it("leaves directory-list connection failures to the SFTP panel", async () => {
     const diagnostic = vi.fn();
     whenRequestFailed(diagnostic);
