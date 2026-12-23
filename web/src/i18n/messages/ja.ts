@@ -858,6 +858,7 @@ export const ja = {
   "workspace.hiddenMark": "非表示",
   "workspace.broadcast": "コマンドを一括送信…",
   "workspace.delete": "ワークスペースを削除",
+  "workspace.deleteBuiltIn": "既定のワークスペースは削除できません。",
   "workspace.deleteHeading": "{name}を削除しますか？",
   "workspace.deleteBody": "中の{count}件のセッションは閉じずに「{destination}」へ移動します。",
   "workspace.deleteEmptyBody": "このワークスペースにセッションはありません。",

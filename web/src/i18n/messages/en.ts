@@ -854,6 +854,7 @@ export const en = {
   "workspace.hiddenMark": "hidden",
   "workspace.broadcast": "Send a command…",
   "workspace.delete": "Delete workspace",
+  "workspace.deleteBuiltIn": "Built-in workspaces cannot be deleted.",
   "workspace.deleteHeading": "Delete {name}?",
   "workspace.deleteBody": "Its {count} sessions stay open and move to {destination}.",
   "workspace.deleteEmptyBody": "The workspace has no sessions.",

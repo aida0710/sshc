@@ -308,13 +308,21 @@ describe("WorkspaceTree", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("No more sessions can be opened");
   });
 
-  it("deletes only a workspace that is not built in, saying where its sessions go", async () => {
+  it("既定のワークスペースのメニューでは、削除を選べない項目として出し、押しても削除の確認を開かない", async () => {
+    const user = userEvent.setup();
+    renderTree();
+    await user.click(screen.getByRole("button", { name: "Workspace actions for Main" }));
+
+    const deleteItem = screen.getByRole("menuitem", { name: "Delete workspace" });
+    expect(deleteItem).toHaveAttribute("aria-disabled", "true");
+    expect(deleteItem).toHaveAttribute("title", "Built-in workspaces cannot be deleted.");
+    await user.click(deleteItem);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("自分で作ったワークスペースを削除すると、セッションの移動先を伝えてから削除する", async () => {
     const user = userEvent.setup();
     const props = renderTree();
-    await user.click(screen.getByRole("button", { name: "Workspace actions for Main" }));
-    expect(screen.queryByRole("menuitem", { name: "Delete workspace" })).not.toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
     await user.click(screen.getByRole("button", { name: "Workspace actions for sshc dev" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete workspace" }));
     const dialog = screen.getByRole("dialog", { name: "Delete sshc dev?" });

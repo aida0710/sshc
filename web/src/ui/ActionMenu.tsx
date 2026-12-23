@@ -28,6 +28,9 @@ export type ActionMenuItem = {
   disabled?: boolean;
   // title says why a disabled item cannot be chosen yet.
   title?: string | undefined;
+  // unavailableReason は、この対象では決して選べない項目の理由である。項目は薄く出し、押すと理由をトーストで知らせる。
+  // title はカーソルを重ねないと出ず、タッチの画面では理由が伝わらないためである。
+  unavailableReason?: string | undefined;
 };
 
 type ActionMenuProps = {
