@@ -35,62 +35,80 @@ function screenStandIn() {
   };
 }
 
+function renderAnswers(terminal: ReturnType<typeof screenStandIn>) {
+  const onStuck = vi.fn();
+  const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck }));
+  return { answers: () => result.current, onStuck };
+}
+
 describe("useQuestionAnswers", () => {
   it("キーを1つ送るたびに、描き直しを待ってから次を送る", async () => {
     const terminal = screenStandIn();
-    const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck: vi.fn() }));
-    act(() => { void result.current.answer([scope, checks], [[1], [0, 2]]); });
+    const { answers, onStuck } = renderAnswers(terminal);
+    act(() => answers().choose("t1", [[1], [0, 2]]));
+    act(() => { void answers().send("t1", [scope, checks]); });
     expect(terminal.sent).toEqual(["2"]);
-    expect(result.current.sending).toBe(true);
+    expect(answers().draftOf("t1").state).toBe("sending");
     await terminal.redraw();
     expect(terminal.sent).toEqual(["2", "1"]);
     await terminal.redraw();
     await terminal.redraw();
     await terminal.redraw();
     expect(terminal.sent).toEqual(["2", "1", "3", "ArrowRight", "Enter"]);
-    expect(result.current.sending).toBe(false);
+    expect(answers().draftOf("t1").state).toBe("sent");
+    expect(onStuck).not.toHaveBeenCalled();
   });
 
-  it("描き直しが来なければ、続きを送らずに知らせる", async () => {
+  it("途中で描き直しが来なければ、続きを送らずに知らせ、選んだ答えは残すが、送り直させない", async () => {
     const terminal = screenStandIn();
-    const onStuck = vi.fn();
-    const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck }));
-    act(() => { void result.current.answer([scope, checks], [[1], [0]]); });
+    const { answers, onStuck } = renderAnswers(terminal);
+    act(() => answers().choose("t1", [[1], [0]]));
+    act(() => { void answers().send("t1", [scope, checks]); });
     await terminal.redraw(false);
     expect(terminal.sent).toEqual(["2"]);
     expect(onStuck).toHaveBeenCalledOnce();
-    expect(result.current.sending).toBe(false);
+    expect(answers().draftOf("t1")).toMatchObject({ chosen: [[1], [0]], state: "sent" });
+    // 始めから送り直すと、もう答えた問いの選択肢を選び直し、いくつも選べる問いでは外してしまう。
+    await act(async () => { await answers().send("t1", [scope, checks]); });
+    expect(terminal.sent).toEqual(["2"]);
   });
 
   it("問いが画面から消えたら、残りの答えのキーを送らずに知らせる", async () => {
     const terminal = screenStandIn();
-    const onStuck = vi.fn();
-    const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck }));
-    act(() => { void result.current.answer([scope, checks], [[1], [0]]); });
+    const { answers, onStuck } = renderAnswers(terminal);
+    act(() => answers().choose("t1", [[1], [0]]));
+    act(() => { void answers().send("t1", [scope, checks]); });
     expect(terminal.sent).toEqual(["2"]);
     // ほかのクライアントで問いを取り消した。残りのキーを送ると、入力欄への発言や、次に出た確認への答えになる。
     terminal.closeQuestion();
     await terminal.redraw();
     expect(terminal.sent).toEqual(["2"]);
     expect(onStuck).toHaveBeenCalledOnce();
-    expect(result.current.sending).toBe(false);
   });
 
-  it("問いが画面に無ければ、1つ目のキーも送らない", async () => {
+  it("問いが画面に無ければ、キーを1つも送らず、選んだ答えを残して、もう1度送れるようにする", async () => {
     const terminal = screenStandIn();
-    const onStuck = vi.fn();
-    const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck }));
+    const { answers, onStuck } = renderAnswers(terminal);
     terminal.closeQuestion();
-    await act(async () => { await result.current.answer([scope], [[1]]); });
+    act(() => answers().choose("t1", [[1]]));
+    await act(async () => { await answers().send("t1", [scope]); });
     expect(terminal.sent).toEqual([]);
     expect(onStuck).toHaveBeenCalledOnce();
+    expect(answers().draftOf("t1")).toMatchObject({ chosen: [[1]], state: "choosing" });
   });
 
-  it("送っているあいだは、重ねて送らない", async () => {
+  it("次の呼び出しの問いには、前の答えを持ち越さない", () => {
+    const { answers } = renderAnswers(screenStandIn());
+    act(() => answers().choose("t1", [[1]]));
+    expect(answers().draftOf("t2")).toEqual({ chosen: [], state: "choosing" });
+  });
+
+  it("送っているあいだは、重ねて送らない", () => {
     const terminal = screenStandIn();
-    const { result } = renderHook(() => useQuestionAnswers({ screen: terminal.screen, sendInput: terminal.sendInput, sendKey: terminal.sendKey, onStuck: vi.fn() }));
-    act(() => { void result.current.answer([checks], [[0]]); });
-    act(() => { void result.current.answer([checks], [[0]]); });
+    const { answers } = renderAnswers(terminal);
+    act(() => answers().choose("t1", [[0]]));
+    act(() => { void answers().send("t1", [checks]); });
+    act(() => { void answers().send("t1", [checks]); });
     expect(terminal.sent).toEqual(["1"]);
   });
 });

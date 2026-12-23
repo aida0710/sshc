@@ -7,15 +7,23 @@ import type { TerminalComposerState } from "../terminal/useTerminalComposer";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeInputHasDraft } from "./claudeCodeInputDraft";
+import { isClaudeCodeMenuShown } from "./claudeCodeMenuScreen";
 import { closeFileMention } from "./claudeCodeFileMention";
 import { claudeCodeProgram, shownConversationView, type ConversationView } from "./conversationView";
+import type { SentPrompt } from "./returnedPrompt";
 import { saveConversationView } from "./savedConversationView";
+import { opensMenuByName } from "./slashCommands";
 import { useTranslate } from "../i18n/context";
 import type { TerminalScreen } from "./terminalScreen";
 import { useAttachedImages } from "./useAttachedImages";
 import { usePermissionChoices } from "./usePermissionChoices";
 import { useConversation, type ConversationNotices, type ConversationSource } from "./useConversation";
 import { useQuestionAnswers } from "./useQuestionAnswers";
+import { useStoppedPrompt } from "./useStoppedPrompt";
+
+// menuOpenLimitMs は、コマンドを送ってから、Claude Code がメニューを開くのを待つ上限である。メニューは1秒もかからずに
+// 開く。開かないコマンドでは、この長さを過ぎたら見るのをやめる。
+const menuOpenLimitMs = 3000;
 
 // TerminalConversation は、ターミナル1つの、チャットの表示の状態である。
 export type TerminalConversation = {
@@ -120,13 +128,43 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     return false;
   }
 
+  const stoppedPrompt = useStoppedPrompt({
+    screen,
+    field: {
+      empty: composer.text === "" && attached.images.length === 0,
+      restore(prompt) {
+        composer.setText(prompt.text);
+        attached.add(prompt.images);
+      },
+    },
+    sendInput,
+    sendKey,
+  });
+
+  // showTerminalForMenu は、入力欄に打って送る command が Claude Code のメニューを開くなら、ターミナルに切り替える。
+  // メニューはチャットに描けず、開いたまま次の文を送ると、メニューがそれを受け取る。画面を見始めてから送れるよう、
+  // 送る前に呼ぶ。
+  function showTerminalForMenu(command: string) {
+    if (opensMenuByName(command)) {
+      setAnsweringInTerminal(true);
+      return;
+    }
+    void screen.redrawn(menuOpenLimitMs, () => isClaudeCodeMenuShown(screen.shownCells()))
+      .then((opened) => { if (opened) setAnsweringInTerminal(true); });
+  }
+
   // submitWithImages は、付けた画像を Claude Code に渡してから、入力欄の文を送る。送れないあいだは、画像を
   // 渡さずに、送れない理由を知らせてもらう。打ちかけの文は、画像を渡す前に確かめる。渡した画像の印も入力欄に入るため
   // である。最後の語が `@ファイル` の文は、ファイルの候補を閉じてから送る。
   async function submitWithImages() {
     if (composer.sendable && !terminalInputClear()) return;
+    const prompt = { text: composer.text, images: attached.images.map((image) => image.contents) };
     if (attached.images.length > 0 && composer.sendable && !(await attached.handOver())) return;
-    composer.submit(closeFileMention(composer.text));
+    if (composer.sendable) {
+      stoppedPrompt.remember(prompt);
+      if (prompt.text.startsWith("/") && programStatus?.state !== "blocked") showTerminalForMenu(prompt.text);
+    }
+    composer.submit(closeFileMention(prompt.text));
   }
 
   const actions: ConversationActions = {
@@ -139,15 +177,15 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     attachImages: attached.add,
     removeAttachedImage: attached.remove,
     handingOverImages: attached.handingOver,
-    answerQuestions: (questions, answers) => void questionAnswers.answer(questions, answers),
-    answeringQuestions: questionAnswers.sending,
+    questionAnswers,
     sendCommand(command, { opensMenu }) {
       if (!terminalInputClear()) return;
+      stoppedPrompt.remember({ text: command, images: [] });
       sendPaste(command);
       sendInput("\r");
       if (opensMenu) setAnsweringInTerminal(true);
     },
-    stop: () => sendKey({ key: "Escape" }),
+    stop: () => void stoppedPrompt.stop(lastPromptOnRecord(conversation)),
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
     allow: () => sendInput("1"),
     deny: () => sendKey({ key: "Escape" }),
@@ -162,4 +200,11 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     showTerminal: () => setAnsweringInTerminal(true),
   };
   return { conversation, loadingEarlier: read.loadingEarlier, loadEarlier: read.loadEarlier, loadImage, view, setView, actions };
+}
+
+// lastPromptOnRecord は、会話の記録の最後の発言である。画像は記録から戻せないので、画像の付いた発言は返さない。
+function lastPromptOnRecord(conversation: ConversationHistory | null): SentPrompt | null {
+  const prompt = conversation?.entries.filter((entry) => entry.kind === "prompt").at(-1);
+  if (prompt?.text === undefined || (prompt.images ?? []).length > 0) return null;
+  return { text: prompt.text, images: [] };
 }

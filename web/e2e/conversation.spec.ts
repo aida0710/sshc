@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
-import { drawnRowCount, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
+import { drawnRowCount, programStatusCommand, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
 // 会話は、エンジンが Claude Code の記録から読むものである。ここでは答えを作りものにし、シェルに Claude Code と
 // 同じ報告をさせて、Claude Code を動かさずに画面を確かめる。
@@ -64,17 +64,22 @@ async function answerConversation(page: Page, last: object[], more: { queued?: s
   });
 }
 
+// ShownScreen は、報告のあとに画面へ出すものである。文字列は、printf の書式として打つ。recorded は、本物の
+// Claude Code の画面の見本（internal/terminal/testdata/claude_code_prompts の中のファイル）である。
+type ShownScreen = string | { recorded: string };
+
+const recordedScreens = resolve(process.cwd(), "..", "internal", "terminal", "testdata", "claude_code_prompts");
+
+function showCommand(shows: ShownScreen): string {
+  if (typeof shows !== "string") return `cat '${join(recordedScreens, shows.recorded)}'; `;
+  return shows === "" ? "" : `printf '${shows}\\n'; `;
+}
+
 // reportAsClaudeCode は、シェルに Claude Code と同じ報告をさせ、そのあと打たれたものを画面に出させる。
-// shows は、報告のあとに画面へ出す行で、printf の書式として打つ（Claude Code の問いのフッターなど）。
-const reportAsClaudeCode = (fields: string, shows: string) =>
-  `PS1=''; clear; printf '\\033]7501;${fields}:app=claude-code\\033\\\\'; ${shows === "" ? "" : `printf '${shows}\\n'; `}cat -v`;
+const reportAsClaudeCode = (fields: string, shows: ShownScreen) =>
+  `PS1=''; clear; printf '\\033]7501;${fields}:app=claude-code\\033\\\\'; ${showCommand(shows)}cat -v`;
 
-// questionFooter は、Claude Code が問い（AskUserQuestion）の選択肢の下に出すフッターである。チャットは、これが
-// 画面にあるあいだだけ答えのキーを送る。区切りの「·」は、シェルへ打つ文字を ASCII に保つため、printf の
-// 8進数（UTF-8 の C2 B7）で書く。
-const questionFooter = "Enter to select \\302\\267 Tab/Arrow keys to navigate \\302\\267 Esc to cancel";
-
-async function runClaudeCodeStandIn(page: Page, fields: string, shows = "") {
+async function runClaudeCodeStandIn(page: Page, fields: string, shows: ShownScreen = "") {
   await openLocalShell(page);
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
   await terminalKeyboard(page).focus();
@@ -252,6 +257,27 @@ test("text typed but not sent in the terminal's Claude Code keeps the chat from 
   await expect(shown).not.toContainText("push the branch too");
 });
 
+// 名前が一覧にあるコマンド（/model）と、無いコマンド（/rewind）の両方を確かめる。
+for (const command of ["/model", "/rewind"]) {
+  test(`typing ${command} in the chat shows the terminal, where its menu opens`, async ({ page, installation }) => {
+    await answerConversation(page, []);
+    await openApplication(page, installation);
+    await openLocalShell(page);
+    await expect(terminalScreen(page)).toContainText(/[$#%>]/, { timeout: 20_000 });
+    await terminalKeyboard(page).focus();
+    const menu = showCommand({ recorded: "none/menu-rewind-2.1.357-80x24.txt" });
+    await page.keyboard.type(`PS1=''; clear; ${programStatusCommand("state=idle:app=claude-code")}; ${showCommand(claudeCodeInputBox(""))}read command; clear; ${menu}cat -v`);
+    await page.keyboard.press("Enter");
+    await showView(page, "Chat");
+    const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+    await field.fill(command);
+    await field.press("Control+Enter");
+    // メニューはチャットに描けない。チャットのままだと、次に送った文をメニューが受け取る。
+    await expect(page.getByRole("button", { name: /now: Terminal/ })).toBeVisible();
+    await expect(terminalKeyboard(page)).toBeFocused();
+  });
+}
+
 const fetchCall = { id: "t9", kind: "tool", tool: tool("WebFetch", "https://example.com/", { detail: "prompt: summarize", state: "pending" }) };
 
 // fetchPermissionPrompt は、Claude Code が URL を読む許可を求めるときの、選択肢までの画面である。選んでいる印の「❯」は、
@@ -290,6 +316,32 @@ test("a permission prompt is answered with the options Claude Code shows in the 
   await page.getByRole("button", { name: /^表示を切り替える/ }).click();
   // 打ったキーは、画面の最後の行（選択肢の下）に出る。
   await expect(page.getByRole("region", { name: /のターミナル$/ }).locator("[data-terminal-host]")).toContainText("(esc)2");
+});
+
+test("on a phone every option of a permission prompt stays above the chat's text box when the card grows", async ({ page, installation }) => {
+  await answerConversation(page, [pushCall]);
+  await openApplication(page, installation);
+  // チャットを開いてから許可の確認が出て、少しあとに選択肢が描かれる。入力欄から送った1行を、出るきっかけにする。
+  await openLocalShell(page);
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  const report = (state: string) => programStatusCommand(`${state}:app=claude-code`);
+  await page.keyboard.type(`PS1=''; clear; ${report("state=idle")}; read go; ${report("state=blocked:kind=permission")}; sleep 1; ${showCommand({ recorded: "permission/bash-2.1.357-40x24.txt" })}cat -v`);
+  await page.keyboard.press("Enter");
+  await page.setViewportSize(phoneScreen);
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log).toContainText("直しました。");
+  // 会話の中身が変わった直後に、前に終わりへ送ったときのスクロールの知らせが届く順番を作る。
+  await log.evaluate((element) => {
+    const scroller = element.parentElement!;
+    new MutationObserver(() => scroller.dispatchEvent(new Event("scroll"))).observe(element, { childList: true, subtree: true });
+  });
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.fill("go");
+  await field.press("Control+Enter");
+  await expect(log.getByRole("button", { name: "No", exact: true })).toBeVisible();
+  await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
 });
 
 test("on a phone the chat takes the place of the key bar, and a question is answered by its options", async ({ page, installation }) => {
@@ -741,10 +793,47 @@ test("the view chosen in one terminal is kept for every terminal, and side by si
   await expect(log).toHaveCount(0);
 });
 
+test("what is typed after moving to a chat, or after answering its card, goes into the chat's text box and not into the terminal behind it", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, [pushCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await showView(page, "Chat");
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  await expect(allow).toBeVisible();
+
+  // ほかのセッションへ移って戻る。
+  await openLocalShell(page);
+  await expect(allow).toBeHidden();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: /^cat/ }).click();
+  await expect(allow).toBeVisible();
+  await expect(field).toBeFocused();
+  // ターミナルに打つと、先頭の「1」が許可の答えになる。
+  await page.keyboard.type("1st plan");
+  await expect(field).toHaveValue("1st plan");
+
+  // カードのボタンで答えたあとも、続けて打つ文は入力欄に入る。
+  await allow.click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type(" please");
+  await expect(field).toHaveValue("1st plan please");
+
+  // ターミナルに答えたのは、カードの番号だけである。横並びでは、見えているターミナルにそのまま打てる。
+  await page.getByRole("button", { name: "Answer in the terminal" }).click();
+  await expect(terminalKeyboard(page)).toBeFocused();
+  await showView(page, "Side by side");
+  const terminal = page.locator("[data-terminal-host]:visible");
+  await terminal.click();
+  await page.keyboard.type("typed");
+  await expect(terminal).toContainText("1typed");
+  await expect(terminal).not.toContainText("plan");
+});
+
 test("several questions are answered together from the chat, one key at a time", async ({ page, installation }) => {
   await answerConversation(page, [severalQuestionsCall]);
   await openApplication(page, installation);
-  await runClaudeCodeStandIn(page, "state=blocked:kind=question", questionFooter);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question", { recorded: "question/several-questions-2.1.357-80x24.txt" });
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   const send = log.getByRole("button", { name: "Send answers" });
@@ -760,6 +849,24 @@ test("several questions are answered together from the chat, one key at a time",
   // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、3）で選んでから → で進み、Enter で送る。
   await showView(page, "Terminal");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("213^[[C");
+});
+
+test("answers that could not be sent stay chosen in the chat", async ({ page, installation }) => {
+  await answerConversation(page, [severalQuestionsCall]);
+  await openApplication(page, installation);
+  // 質問がターミナルの画面に見つからない。Claude Code が画面の言葉を変えたときも、こうなる。
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await log.getByRole("radio", { name: /ファイルを選ぶダイアログも/ }).click();
+  await log.getByRole("checkbox", { name: /lint/ }).click();
+  await log.getByRole("button", { name: "Send answers" }).click();
+  // 残りをターミナルで答えてもらうため、ターミナルに切り替わる。
+  await expect(page.getByRole("button", { name: /now: Terminal/ })).toBeVisible();
+  await showView(page, "Chat");
+  await expect(log.getByRole("radio", { name: /ファイルを選ぶダイアログも/ })).toBeChecked();
+  await expect(log.getByRole("checkbox", { name: /lint/ })).toBeChecked();
+  await expect(log.getByRole("button", { name: "Send answers" })).toBeEnabled();
 });
 
 test("an image attached in the chat is handed to Claude Code before the text is sent", async ({ page, installation }) => {

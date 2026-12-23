@@ -8,10 +8,10 @@ type shellReports struct {
 	// title は、最後に届いた OSC 0/1/2 の名前である。ブラウザも同じシーケンスを自分で当てるが、どの画面も
 	// 同じペインの名前を出すよう、エンジンも覚える。
 	title string
-	// titleGroup は、title が届いたときに前面で走っていたプロセスグループである。シェル自身が送ったときは 0、
-	// まだ分からないときは titleGroupUnresolved。titleReceivedAt は、title が届いた時刻である。program_title.go。
-	titleGroup      int
-	titleReceivedAt time.Time
+	// titleSender は、title の送り主である。program_title.go。
+	titleSender reportSender
+	// programStatusSender は、プログラムの状態の、最後の報告の送り主である。program_status_records.go。
+	programStatusSender reportSender
 	// startDirectory は、このシェルが最初に報告したフォルダである。working_directory.go。
 	startDirectory string
 	// programProgress は、プログラムの OSC 9;4 の報告である。program_progress.go。

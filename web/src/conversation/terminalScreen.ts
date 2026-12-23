@@ -3,6 +3,8 @@ export type ScreenCell = {
   text: string;
   // dim は、薄い字（SGR 2）かである。
   dim: boolean;
+  // inverse は、字と地の色を入れ替えたマス（SGR 7）かである。Claude Code は、自分のカーソルをこれで描く。
+  inverse: boolean;
 };
 
 // TerminalScreen は、チャットからの操作が、ターミナルの画面の進み具合を知るための口である。

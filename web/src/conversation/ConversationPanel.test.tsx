@@ -1,3 +1,4 @@
+import { createRef } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -5,6 +6,7 @@ import type { ConversationEntry, ConversationToolCall } from "./conversationBloc
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationImageLoaderContext } from "./ConversationImages";
 import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
+import type { QuestionAnswers, QuestionAnswersDraft } from "./useQuestionAnswers";
 
 const scope = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"], multiSelect: false };
 const checks = { text: "どの検査を流しますか？", options: ["単体", "e2e", "lint"], multiSelect: true };
@@ -15,10 +17,15 @@ function conversationOf(entries: ConversationEntry[], more: Partial<Conversation
   return { revision: "r1", earlier: false, cursor: undefined, entries, queued: [], ...more };
 }
 
+// questionAnswersOf は、どの問いにも draft の答えを選んであることにする。
+function questionAnswersOf(draft: QuestionAnswersDraft): QuestionAnswers {
+  return { draftOf: () => draft, choose: vi.fn(), send: vi.fn(() => Promise.resolve()) };
+}
+
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
     text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
-    attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, answerQuestions: vi.fn(), answeringQuestions: false,
+    attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, questionAnswers: questionAnswersOf({ chosen: [], state: "choosing" }),
     permissionOptions: null, choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
   };
 }
@@ -31,8 +38,9 @@ function renderPanel(conversation: ConversationHistory, { programStatus, mobile 
   autoLoadEarlier?: boolean;
 } = {}) {
   const onLoadEarlier = vi.fn();
-  render(<ConversationPanel conversation={conversation} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends={enterSends} actions={given} />);
-  return Object.assign(given, { onLoadEarlier });
+  const focusComposerField = vi.fn();
+  render(<ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={focusComposerField} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends={enterSends} actions={given} />);
+  return Object.assign(given, { onLoadEarlier, focusComposerField });
 }
 
 describe("ConversationPanel", () => {
@@ -64,6 +72,8 @@ describe("ConversationPanel", () => {
     expect(screen.getAllByText("git push origin main")).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Allow" }));
     expect(given.allow).toHaveBeenCalledOnce();
+    // 答えたカードは消えるので、フォーカスを移してもらう。
+    expect(given.focusComposerField).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "Deny" }));
     expect(given.deny).toHaveBeenCalledOnce();
   });
@@ -158,30 +168,41 @@ describe("ConversationPanel", () => {
     expect(given.chooseOption).toHaveBeenCalledWith(1);
   });
 
-  it("いくつもの問いは、全部に答えを選んでからまとめて送る", async () => {
-    const given = renderPanel(conversationOf([
-      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope, checks] }) },
-    ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
-    const send = screen.getByRole("button", { name: "Send answers" });
+  const severalQuestions = conversationOf([
+    { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope, checks] }) },
+  ]);
+  const askingQuestions = { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } as const;
+
+  it("いくつもの問いは、選択肢を押すたびに、その問いの答えだけを選び直す", async () => {
+    const questionAnswers = questionAnswersOf({ chosen: [[0], [2]], state: "choosing" });
+    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers }) });
     await userEvent.click(screen.getByRole("radio", { name: /両方/ }));
-    expect(send).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: /lint/ }));
+    expect(questionAnswers.choose).toHaveBeenLastCalledWith("t1", [[1], [2]]);
     await userEvent.click(screen.getByRole("checkbox", { name: /単体/ }));
-    await userEvent.click(send);
-    expect(given.answerQuestions).toHaveBeenCalledWith([scope, checks], [[1], [2, 0]]);
-    // 送ったあとは、Claude Code が問いを閉じるまで、もう1度は送れない。
-    expect(send).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
+    expect(questionAnswers.choose).toHaveBeenLastCalledWith("t1", [[0], [2, 0]]);
+    await userEvent.click(screen.getByRole("checkbox", { name: /lint/ }));
+    expect(questionAnswers.choose).toHaveBeenLastCalledWith("t1", [[0], []]);
+  });
+
+  it("いくつもの問いは、全部に答えを選ぶまで送れない", () => {
+    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers: questionAnswersOf({ chosen: [[1], []], state: "choosing" }) }) });
+    expect(screen.getByRole("button", { name: "Send answers" })).toBeDisabled();
     // 問いが1つでないあいだは、入力欄の文が何の答えになるか決まらないので、入力欄からは送らない。
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
-  it("答えを送っているあいだは、選び直しも送り直しもできない", () => {
-    renderPanel(conversationOf([
-      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [checks] }) },
-    ]), { programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ answeringQuestions: true }) });
+  it("いくつもの問いは、全部に答えを選ぶとまとめて送れる", async () => {
+    const questionAnswers = questionAnswersOf({ chosen: [[1], [2, 0]], state: "choosing" });
+    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers }) });
+    await userEvent.click(screen.getByRole("button", { name: "Send answers" }));
+    expect(questionAnswers.send).toHaveBeenCalledExactlyOnceWith("t1", [scope, checks]);
+  });
+
+  it.for([["sending", "Sending…"], ["sent", "Send answers"]] as const)("答えを送り始めたら（%s）、選び直しも送り直しもできない", ([state, button]) => {
+    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers: questionAnswersOf({ chosen: [[1], [2]], state }) }) });
+    expect(screen.getByRole("checkbox", { name: /lint/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: button })).toBeDisabled();
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {
@@ -284,7 +305,7 @@ describe("ConversationPanel", () => {
     const loadImage = vi.fn(async () => "data:image/png;base64,AAAA");
     render(
       <ConversationImageLoaderContext.Provider value={loadImage}>
-        <ConversationPanel conversation={conversationOf([{ id: "u1", kind: "prompt", text: "この画面を直して", images: [{ id: "120-1", mediaType: "image/png" }] }])}
+        <ConversationPanel composerField={createRef()} focusComposerField={vi.fn()} conversation={conversationOf([{ id: "u1", kind: "prompt", text: "この画面を直して", images: [{ id: "120-1", mediaType: "image/png" }] }])}
           loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
       </ConversationImageLoaderContext.Provider>,
     );
@@ -299,7 +320,7 @@ describe("ConversationPanel", () => {
     const loadImage = vi.fn(async () => "data:image/png;base64,AAAA");
     render(
       <ConversationImageLoaderContext.Provider value={loadImage}>
-        <ConversationPanel conversation={conversationOf([{ id: "t1", kind: "tool", tool: call("Read", { summary: "/work/pelican/shot.png" }), images: [{ id: "300-0-0", mediaType: "image/png" }] }])}
+        <ConversationPanel composerField={createRef()} focusComposerField={vi.fn()} conversation={conversationOf([{ id: "t1", kind: "tool", tool: call("Read", { summary: "/work/pelican/shot.png" }), images: [{ id: "300-0-0", mediaType: "image/png" }] }])}
           loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
       </ConversationImageLoaderContext.Provider>,
     );
@@ -335,6 +356,43 @@ describe("チャットの送信のキー", () => {
       expect(given.submit).toHaveBeenCalledOnce();
       cleanup();
     }
+  });
+});
+
+describe("会話の終わりの追いかけ", () => {
+  const reply = (revision: string) => conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { revision });
+  const panelOf = (conversation: ConversationHistory) => (
+    <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile enterSends={false} actions={actions()} />
+  );
+  // scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
+  function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {
+    const scroller = screen.getByRole("log").parentElement!;
+    Object.defineProperties(scroller, {
+      scrollTop: { value: top, configurable: true, writable: true },
+      scrollHeight: { value: contentHeight, configurable: true },
+      clientHeight: { value: 600, configurable: true },
+    });
+    fireEvent.scroll(scroller);
+    return scroller;
+  }
+
+  it("終わりへ送った知らせが届く前に中身が伸びても、終わりを追い続ける", () => {
+    const { rerender } = render(panelOf(reply("r1")));
+    scrolled({ contentHeight: 2000, top: 1400 });
+    const scroller = scrolled({ contentHeight: 2300, top: 1400 });
+    rerender(panelOf(reply("r2")));
+    expect(scroller.scrollTop).toBe(2300);
+  });
+
+  it("ユーザーが上へスクロールしたら追うのをやめ、終わりに戻ったら、また追う", () => {
+    const { rerender } = render(panelOf(reply("r1")));
+    scrolled({ contentHeight: 2000, top: 1400 });
+    const scroller = scrolled({ contentHeight: 2000, top: 900 });
+    rerender(panelOf(reply("r2")));
+    expect(scroller.scrollTop).toBe(900);
+    scrolled({ contentHeight: 2000, top: 1400 });
+    rerender(panelOf(reply("r3")));
+    expect(scroller.scrollTop).toBe(2000);
   });
 });
 

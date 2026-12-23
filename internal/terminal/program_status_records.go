@@ -212,6 +212,9 @@ func (s *Session) ProgramStatusRecords() []ProgramStatusRecord {
 
 // acceptProgramStatus は、報告か問い合わせを、送った世代から at に受け取る。
 func (s *Session) acceptProgramStatus(generation uint64, report programStatusReport, at time.Time) {
+	// 前面を聞く前に時刻を取る。届いたあとに読んだ前面の状態だけで、送り主を決める。
+	received := time.Now()
+	program, known := s.foregroundProgram()
 	s.mutex.Lock()
 	if generation != s.generation || s.exited != nil {
 		s.mutex.Unlock()
@@ -219,6 +222,7 @@ func (s *Session) acceptProgramStatus(generation uint64, report programStatusRep
 	}
 	if !report.query {
 		s.programStatus.apply(report, at)
+		s.shell.programStatusSender.receive(program, known, received)
 		s.reportBlockedProgramLocked()
 		s.requestProgramLaunchLocked()
 	}
@@ -241,10 +245,25 @@ func (s *Session) acceptPromptStarted(generation uint64) {
 	if generation != s.generation || s.exited != nil {
 		return
 	}
+	s.returnToPromptLocked()
+}
+
+// returnToPromptLocked は、前面のプログラムが終わり、シェルがプロンプトに戻ったことを記録に映す。
+func (s *Session) returnToPromptLocked() {
 	s.endActiveProgramStatusLocked()
 	s.reportBlockedProgramLocked()
-	// シェルがプロンプトに戻ったので、前面のプログラムは終わった。
 	s.launchLookup.forget()
+	s.shell.programStatusSender = reportSender{}
+}
+
+// endStatusOfReturnedProgramLocked は、状態を報告したプログラムが、報告を取り消さずに終わっていたら（強制終了など）、
+// その記録を捨てる。プロンプトの印（OSC 133;A）を送らないシェルでは、前面のプログラム program を見て気付く。
+// シェル自身や、裏で動くプログラムが送った報告は、プロンプトに戻っても終わったことにならないので残す。
+func (s *Session) endStatusOfReturnedProgramLocked(program ForegroundProgram, known bool) {
+	s.shell.programStatusSender.resolve(program, known)
+	if s.shell.programStatusSender.hasReturned(program, known) {
+		s.returnToPromptLocked()
+	}
 }
 
 // acceptTerminalReset は、RIS に従う。RIS はすべての記録を消す。

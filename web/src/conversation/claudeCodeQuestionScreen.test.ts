@@ -19,6 +19,10 @@ describe("isClaudeCodeQuestionShown", () => {
     expect(isClaudeCodeQuestionShown(text)).toBe(true);
   });
 
+  it.each(screensIn("question", /-80x24/u))("問いの画面（%s）を、UTF-8 でないロケールの tmux が描いても、問いが出ている", (_name, text) => {
+    expect(isClaudeCodeQuestionShown(text.replaceAll(/[❯·]/gu, "_"))).toBe(true);
+  });
+
   it.each(screensIn("permission"))("許可の確認の画面（%s）では、問いは出ていない", (_name, text) => {
     expect(isClaudeCodeQuestionShown(text)).toBe(false);
   });

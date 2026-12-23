@@ -106,6 +106,7 @@ import type { PaneEdge } from "../splitView/layout";
 import type { HeaderDragHandlers, SplitPaneControls } from "../splitView/paneControls";
 import { PaneToolbar } from "../splitView/PaneToolbar";
 import { isTypingElsewhere, isTypingOutsideTerminals } from "./terminalFocus";
+import { useTypingPlace } from "./useTypingPlace";
 import { IconButton } from "../ui/IconButton";
 import { activityRowKey } from "./sessionActivity";
 import { screenPreviewOf } from "./screenPreview";
@@ -446,10 +447,7 @@ export function TerminalView({
   const search = useTerminalSearch({
     shortcutActive: searchShortcutActive,
     region,
-    // タッチの画面では、ターミナルへフォーカスを戻すとキーボードがまた上がる。
-    returnFocus: () => {
-      if (!live.current.touch) terminal.current?.focus();
-    },
+    returnFocus: () => typingPlace.focus(),
   });
   useAndroidBackStop({ open: search.open && active, close: search.close });
 
@@ -537,12 +535,14 @@ export function TerminalView({
   });
   // スマホのチャットは、キーバーといつもの入力欄の上に重なり、自分の入力欄を出す。
   const phoneConversation = mobile && conversation.view === "conversation";
-  // chatCoversTerminal は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
+  // chatCoversTerminal は、チャットだけを出していて、ターミナルがその後ろに隠れているかである。ターミナルの右下も隠れるので、
+  // 知らせはチャットの入力欄の上に出す。
+  const chatCoversTerminal = conversation.conversation !== null && conversation.view === "conversation";
+  // previewUnderChat は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
   // タイルのあいだを動かさない（見ているチャットから、隠れていたターミナルへ急に変わるため）。
-  const chatCoversTerminal = useRef(false);
-  chatCoversTerminal.current = phoneConversation && conversation.conversation !== null;
-  // チャットだけを出しているあいだは、ターミナルの右下はチャットの裏に隠れるので、知らせはチャットの入力欄の上に出す。
-  const noticeInConversation = conversation.conversation !== null && conversation.view === "conversation";
+  const previewUnderChat = useRef(false);
+  previewUnderChat.current = mobile && chatCoversTerminal;
+  const typingPlace = useTypingPlace({ terminal, chatCoversTerminal, active, touch: touchTerminal });
   const composerField = composer.fieldRef;
   const { setCursorAtSecretPrompt } = composer;
 
@@ -631,7 +631,9 @@ export function TerminalView({
         openQuickCommands,
         takeModifiers,
         search,
-        typingElsewhere: () => isTypingElsewhere(region.current),
+        // チャットの入力欄は、同じ画面の中にあっても、ターミナルとは別の打つ場所である。
+        typingElsewhere: () => isTypingElsewhere(region.current) || document.activeElement === typingPlace.chatField.current,
+        takeFocus: typingPlace.focus,
         linkDrawnLive: () => drawnLive.current,
         conversation: conversationWatch,
       },
@@ -640,7 +642,7 @@ export function TerminalView({
     terminal.current = built.view;
     const stopFollowingRedraws = redrawWatch.follow(built.view);
     // 全体表示の縮小画面のために、画面を読む関数を置く。片付けるときは、ターミナルを壊す前に最後の画面を残す。
-    const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => ({ ...screenPreviewOf(built.view), underChat: chatCoversTerminal.current }));
+    const releasePreview = screenPreviews?.register(activityRowKey({ runTarget: runTarget ?? null, session }), () => ({ ...screenPreviewOf(built.view), underChat: previewUnderChat.current }));
     return () => {
       releasePreview?.();
       stopFollowingRedraws();
@@ -687,17 +689,18 @@ export function TerminalView({
     };
   }, [touchTerminal, keyboardFromButtonOnly, selectLinkAt, composerField, session.id, api, backgroundConfigured, webglEnabled, reloads]);
 
-  // セッションを出す（開く、選ぶ、ほかを閉じて残った）と、そのセッションにフォーカスする。タッチのターミナルは
-  // そのままにする。フォーカスするとソフトウェアキーボードが上がる。キーボードは、ターミナルを押したときだけ
-  // 上がる。
+  // セッションを出す（開く、選ぶ、ほかを閉じて残った）と、そのセッションの打つ場所（ターミナルか、チャットの入力欄）に
+  // フォーカスする。タッチのターミナルはそのままにする。フォーカスするとソフトウェアキーボードが上がる。キーボードは、
+  // ターミナルを押したときだけ上がる。
   const focusRequestAtMount = useRef(focusRequest);
+  const focusTypingPlace = typingPlace.focus;
   useEffect(() => {
     if (focusRequest === undefined || !live.current.active || live.current.touch || region.current?.contains(document.activeElement)) return;
     // 開く操作から画面が出るまでには間がある（この画面のコードの読み込みなど）。そのあいだに、ユーザーがほかの欄に
     // 打ち始めていたら（開いた直後にサイドバーで名前を変える）、打っている文字がシェルへ行かないよう、取らない。
     if (focusRequest === focusRequestAtMount.current && isTypingOutsideTerminals()) return;
-    terminal.current?.focus();
-  }, [focusRequest]);
+    focusTypingPlace();
+  }, [focusRequest, focusTypingPlace]);
 
   useEffect(() => {
     if (terminal.current === null || host.current === null) return;
@@ -798,7 +801,7 @@ export function TerminalView({
 
   function resumeProgram(command: string) {
     assembled.current?.send(`${command}\r`);
-    if (!touchTerminal) terminal.current?.focus();
+    typingPlace.focus();
   }
 
   const offline = useOfflineCover(session, link);
@@ -808,16 +811,11 @@ export function TerminalView({
   const headerProgramBackground = programBackgroundHeader && !mobile && (conversation.conversation === null || conversation.view === "terminal")
     ? programBackground
     : null;
-  // giveFocusBackFromCard は、知らせの枠が消えたあとの行き先である。タッチの画面では、ターミナルへフォーカスを戻すと
-  // キーボードがまた上がる。
-  const giveFocusBackFromCard = () => {
-    if (!live.current.touch) terminal.current?.focus();
-  };
   // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
   const offlinePill = (placement: "top" | "bottom") => hostKeyReview.reviewed !== null ? (
     <div className={`pointer-events-none absolute inset-x-3 z-40 flex justify-center mobile-layout:inset-x-2 ${placement === "top" ? "top-3" : "bottom-3"}`}>
       <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
-        focus={{ take: () => mobile || (active && !isDismissibleLayerOpen()), giveBack: giveFocusBackFromCard }} />
+        focus={{ take: () => mobile || (active && !isDismissibleLayerOpen()), giveBack: typingPlace.focus }} />
     </div>
   ) : (
     <TerminalOfflinePill
@@ -858,7 +856,9 @@ export function TerminalView({
       background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint ?? defaultConversationTint, color: conversationBackgroundColor })}
       look={conversationLook}
       terminalFontStack={terminalFontStack(fontChoice)}
-      notice={noticeInConversation ? terminalNotice : ""}
+      notice={chatCoversTerminal ? terminalNotice : ""}
+      composerField={typingPlace.chatField}
+      focusComposerField={typingPlace.focusChatField}
       actions={conversation.actions}
     />
     </ConversationImageLoaderContext.Provider>
@@ -946,8 +946,11 @@ export function TerminalView({
           // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
           <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>
         ) : null}
+        {/* チャットの後ろに隠れたターミナルと、その上に出すものには、キーを届かせない。ターミナルの箱は包まずに inert に
+            する。keyboardSlide.ts が、箱の親を区画として大きさを測るためである。 */}
         <div
           ref={host}
+          inert={chatCoversTerminal}
           data-terminal-host=""
           {...(offline.cover === null ? {} : { "data-offline": "" })}
           {...keyboardOwnerProps}
@@ -975,6 +978,7 @@ export function TerminalView({
           // 画面に置いた2本の指は、ページではなく、ターミナルの文字をつまむ（attachFontZoom）。
           className="sshc-terminal-dimmable absolute inset-0 bg-term-bg [touch-action:pan-x_pan-y]"
         />
+        <div className="contents" inert={chatCoversTerminal}>
         <div
           ref={statusLineHost}
           data-terminal-status-line=""
@@ -1007,7 +1011,7 @@ export function TerminalView({
                 // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
                 // 触れない。新しいシェルが、打ち込めるようにそこにある。
                 take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
-                giveBack: giveFocusBackFromCard,
+                giveBack: typingPlace.focus,
               }}
               onAnswerPasswordSave={onAnswerPasswordSave}
               onDismiss={notices.dismissCard}
@@ -1015,12 +1019,13 @@ export function TerminalView({
             />
           </div>
         )}
+        </div>
         {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
-        {phoneConversation ? null : offlinePill(noticeInConversation ? "top" : "bottom")}
+        {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
         <Presence>
-          {terminalNotice === "" || noticeInConversation ? null : (
+          {terminalNotice === "" || chatCoversTerminal ? null : (
             <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
               {terminalNotice}
             </ToastMessage>

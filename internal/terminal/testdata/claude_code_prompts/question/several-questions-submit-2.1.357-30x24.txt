@@ -1,0 +1,24 @@
+▎ before executing, runs the
+▎ ones it assesses as
+▎ lower-risk, and blocks the
+▎ rest.
+▎ https://code.claude.com/docs
+▎ /en/permission-modes
+
+❯ ask me
+
+──────────────────────────────
+  Ask  Color ✔   Sizes ✔
+   Submit
+
+  Color:  Red
+  Sizes:  Small
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  esc to cancel
+
+
+
+

@@ -72,20 +72,18 @@ func (s *Session) acceptTitle(generation uint64, title string) {
 		return
 	}
 	s.shell.title = title
-	s.shell.titleReceivedAt = received
-	// 前の名前を送ったプログラムが、読んである前面にまだいるなら、続けてそのプログラムが送ったと見る。SSH の中で
-	// 別のマシンへ ssh したときの、その先のシェルのプロンプトの名前が、届くたびに作った名前と入れ替わらないように
-	// するためである。
-	if previous := s.shell.titleGroup; previous <= 0 || !known || program.AtPrompt || program.Group != previous {
-		s.shell.titleGroup = titleGroupUnresolved
-		s.resolveTitleGroupLocked(program, known)
-	}
+	// SSH の中で別のマシンへ ssh したときの、その先のシェルのプロンプトの名前が、届くたびに作った名前と入れ替わらない
+	// よう、前の名前と同じ送り主かも見る。
+	s.shell.titleSender.receive(program, known, received)
 	if directory, ok := workingDirectoryFromTitle(title); ok {
 		s.noteWorkingDirectoryLocked(directory)
 	}
 	s.recomputeTitleLocked()
 	// 名前を決めたあとに呼ぶ。待ち始めた知らせは、セッションの名前を付けて出る。
 	s.noteGeminiCLITitleLocked(title)
+	if _, reported := s.programStatus.byID[geminiCLITitleRecordID]; reported {
+		s.shell.programStatusSender = s.shell.titleSender
+	}
 }
 
 // acceptNotification は、OSC 9/99/777 の通知を記録する。クライアントは、問い合わせのたびに

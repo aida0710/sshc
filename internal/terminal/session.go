@@ -241,14 +241,13 @@ func (s *Session) Live() bool { return s.Exit() == nil }
 func (s *Session) View() View {
 	directory := s.WorkingDirectory()
 	home := s.homeDirectory()
-	program, known := ForegroundProgram{}, false
-	if s.showsRunningCommand() {
-		program, known = s.foregroundProgram()
-	}
+	program, known := s.foregroundProgram()
+	showsRunningCommand := s.showsRunningCommand()
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
-	s.resolveTitleGroupLocked(program, known)
-	title := s.shownTitleLocked(program, known, home)
+	s.shell.titleSender.resolve(program, known)
+	s.endStatusOfReturnedProgramLocked(program, known)
+	title := s.shownTitleLocked(program, known && showsRunningCommand, home)
 	view := View{
 		ID: s.id, Kind: s.kind, Alias: s.alias, Title: title.text, Workspace: s.workspace,
 		Started: s.started, State: s.state, Problem: s.problem,

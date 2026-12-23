@@ -48,7 +48,7 @@ export function shownScreenCells(view: ReadTerminal): ScreenCell[][] {
     for (let column = 0; line !== undefined && column < view.cols; column += 1) {
       const cell = line.getCell(column);
       if (cell === undefined || cell.getWidth() === 0) continue;
-      cells.push({ text: cell.getChars() || " ", dim: cell.isDim() !== 0 });
+      cells.push({ text: cell.getChars() || " ", dim: cell.isDim() !== 0, inverse: cell.isInverse() !== 0 });
     }
     rows.push(cells);
   }
