@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+
+	"sshc/internal/config"
 )
 
 // ErrUnknownToken は、ここで展開できないトークンを報告する。
@@ -84,8 +86,8 @@ func (expansion tokenExpansion) expand(value string) (string, error) {
 	var builder strings.Builder
 	for index := 0; index < len(value); index++ {
 		switch {
-		case expansion.variables && strings.HasPrefix(value[index:], variablePrefix):
-			replacement, length, err := expandVariable(value[index:], expansion.facts.LookupEnv)
+		case expansion.variables && strings.HasPrefix(value[index:], config.VariablePrefix):
+			replacement, length, err := config.ExpandVariable(value[index:], expansion.facts.LookupEnv)
 			if err != nil {
 				return "", err
 			}

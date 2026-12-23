@@ -346,8 +346,7 @@ func reachedByInclude(graph *config.Graph, absolute string) bool {
 			if edge.Expanded == "" {
 				continue
 			}
-			matched, err := filepath.Match(edge.Expanded, cleaned)
-			if err == nil && matched {
+			if config.IncludeMatches(edge.Expanded, cleaned) {
 				return true
 			}
 		}

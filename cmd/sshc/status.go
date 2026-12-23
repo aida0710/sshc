@@ -22,8 +22,9 @@ func runStatus(ctx context.Context, environment commandEnvironment, asJSON bool)
 	found, answer, err := verifiedStatus(ctx, environment.stateDir, environment.client)
 	if err != nil {
 		if asJSON {
+			unreachable := asEngineUnreachable(ctx, err)
 			return finishCommandFailure(commandFailureReport{
-				cause: err, failure: classifyCommandFailure(err), asJSON: true, stdout: environment.stdout,
+				cause: unreachable, failure: classifyCommandFailure(unreachable), asJSON: true, stdout: environment.stdout,
 			})
 		}
 		// engine に届かなかった理由は、sshc open や sshc ssh と同じ分け方で出す。
@@ -98,7 +99,15 @@ func requestStatus(ctx context.Context, found handoff.Handoff, client *http.Clie
 // verifiedHandoff は handoff を読み、その URL にいる process が handoff のシークレットを持つ
 // engine であることを確かめてから返す。engine が終了処理を経ずに消えると handoff
 // だけが残り、同じ port を別の process が取れる。確かめる前はシークレットも認証情報も送らない。
+//
+// 止まる処理の途中の engine が残っていれば、それを伝える誤りを返す。engine の起動を待つループからは、engine.lock に
+// 触らない provenHandoff を呼ぶ（explainUnfinishedStop）。
 func verifiedHandoff(ctx context.Context, stateDir string, client *http.Client) (handoff.Handoff, error) {
+	found, err := provenHandoff(ctx, stateDir, client)
+	return found, explainUnfinishedStop(stateDir, err)
+}
+
+func provenHandoff(ctx context.Context, stateDir string, client *http.Client) (handoff.Handoff, error) {
 	found, err := readHandoff(stateDir)
 	if err != nil {
 		return handoff.Handoff{}, err

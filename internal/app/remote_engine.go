@@ -9,13 +9,6 @@ import (
 	"sshc/internal/sshclient"
 )
 
-// remoteEngineKeepAlive は、ServerAliveInterval が書かれていない接続先へ、中継の SSH
-// 接続が送る keepalive の間隔である。中継の接続は、ユーザーが離れているあいだ何時間も
-// 何も流さない。その間に NAT や VPN が黙って接続の状態を捨てると、keepalive が無ければ接続は
-// 切れたことに気付かず、戻ってきた最初の要求が TCP のタイムアウト（数分）まで止まる。
-// ServerAliveCountMax（既定 3）回続けて応答が無ければ接続を閉じ、次の要求で接続し直す。
-const remoteEngineKeepAlive = 30 * time.Second
-
 // remoteEngineLink は、接続先のエンジンへの中継が使う SSH の接続を開く。
 //
 // SFTP と同じく非対話である。未知のホスト鍵や、保存していないパスフレーズを尋ねる
@@ -24,9 +17,6 @@ func (p sshParts) remoteEngineLink(ctx context.Context, alias string) (remoteeng
 	target, err := p.target(alias)
 	if err != nil {
 		return nil, err
-	}
-	if target.KeepAlive <= 0 {
-		target.KeepAlive = remoteEngineKeepAlive
 	}
 	connection, err := p.dialer.Connect(ctx, target)
 	if err != nil {

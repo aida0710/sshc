@@ -5,8 +5,11 @@ import (
 	"sshc/internal/terminal"
 )
 
-// remoteSFTP は、セッションの接続の上の SFTP のチャンネルを返す。最初に要ったときに1本だけ開き、使い回し、
-// セッションと一緒に閉じる。開いているあいだ、接続先の MaxSessions（既定 10）の1つを使う。
+// remoteSFTP は、セッションの接続の上の SFTP のチャンネルを返す。最初に要ったときに1本だけ開き、使い回す。
+// 開いているあいだ、接続先の MaxSessions（既定 10）の1つを使う。
+//
+// セッションを閉じるときに、このチャンネルを別に閉じない。輸送を閉じれば終わる。チャンネルだけを閉じる処理は相手の
+// 返事を待つので、応答しない相手の輸送を閉じる前に呼ぶと、そこで止まる。
 //
 // チャンネルが閉じられていたら（接続先の sftp-server が終わった、ChannelTimeout で閉じられた）、開き直す。
 func (s *Session) remoteSFTP() (*sshcSFTP.Client, error) {
@@ -26,15 +29,6 @@ func (s *Session) remoteSFTP() (*sshcSFTP.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 閉じるのは、接続を閉じるときと同じ所（closers）に任せる。開いているあいだに閉じられていたら、ここで閉じる。
-	s.mutex.Lock()
-	if s.closed {
-		s.mutex.Unlock()
-		_ = opened.Close()
-		return nil, terminal.ErrNotConnected
-	}
-	s.closers = append(s.closers, opened)
-	s.mutex.Unlock()
 	s.sftp = opened
 	go s.forgetSFTPWhenClosed(opened)
 	return opened, nil

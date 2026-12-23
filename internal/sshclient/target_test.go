@@ -270,6 +270,77 @@ func TestNewTargetExpandsTheProxyJumpChainInOrder(t *testing.T) {
 	}
 }
 
+// ssh は、2 つ目からの踏み台へ `ssh -J <手前の踏み台>` で接続する。コマンドラインの -J が、その踏み台自身の
+// ProxyJump と ProxyCommand に勝つ。
+func TestAHopReachedThroughAnotherIgnoresItsOwnRoute(t *testing.T) {
+	for name, own := range map[string]map[string][]string{
+		"ProxyJump":    {"hostname": {"192.0.2.5"}, "proxyjump": {"gw"}},
+		"ProxyCommand": {"hostname": {"192.0.2.5"}, "proxycommand": {"nc relay 22"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resolve := resolverFor(map[string]map[string][]string{
+				"final": {"hostname": {"192.0.2.9"}, "proxyjump": {"gw,inner"}},
+				"gw":    {"hostname": {"198.51.100.1"}},
+				"inner": own,
+			})
+			target, err := sshclient.NewTarget("final", resolve, testFacts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var route []string
+			for _, hop := range target.JumpRoute() {
+				route = append(route, hop.Alias)
+			}
+			if !slices.Equal(route, []string{"gw", "inner"}) || target.Jump[1].ProxyCommand != "" {
+				t.Errorf("route = %v with ProxyCommand %q, want gw then inner without one", route, target.Jump[1].ProxyCommand)
+			}
+		})
+	}
+}
+
+// 1 つ目の踏み台へはこのマシンから直接つなぐので、自身のルートを使う。
+func TestTheFirstHopKeepsItsOwnRoute(t *testing.T) {
+	target, err := sshclient.NewTarget("final", resolverFor(map[string]map[string][]string{
+		"final": {"hostname": {"192.0.2.9"}, "proxyjump": {"gw,inner"}},
+		"gw":    {"hostname": {"198.51.100.1"}, "proxycommand": {"nc relay 22"}},
+		"inner": {"hostname": {"192.0.2.5"}},
+	}), testFacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.Jump[0].ProxyCommand != "nc relay 22" {
+		t.Errorf("ProxyCommand = %q, want the first hop's own", target.Jump[0].ProxyCommand)
+	}
+}
+
+// %j は、ssh がその踏み台へ接続するときの ProxyJump、つまり 1 つ手前の踏み台である。
+func TestTheJumpTokenOfAHopIsTheHopBeforeIt(t *testing.T) {
+	target, err := sshclient.NewTarget("final", resolverFor(map[string]map[string][]string{
+		"final": {"hostname": {"192.0.2.9"}, "proxyjump": {"gw,inner"}},
+		"gw":    {"hostname": {"198.51.100.1"}},
+		"inner": {"hostname": {"192.0.2.5"}, "identityfile": {"~/.ssh/through-%j"}},
+	}), testFacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := target.Jump[1].Identities; !slices.Equal(got, []string{filepath.Join(testHome, ".ssh", "through-gw")}) {
+		t.Errorf("identities = %v, want the hop before it in the token", got)
+	}
+}
+
+func TestAPercentEncodedUserInAnSSHURIIsReadAsTheUser(t *testing.T) {
+	target, err := sshclient.NewTarget("final", resolverFor(map[string]map[string][]string{
+		"final": {"hostname": {"192.0.2.9"}, "proxyjump": {"ssh://bob%40corp@gw:2222"}},
+		"gw":    {"hostname": {"198.51.100.1"}},
+	}), testFacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hop := target.Jump[0]; hop.User != "bob@corp" || hop.Address() != "198.51.100.1:2222" {
+		t.Errorf("hop = %s at %s, want bob@corp at the gateway", hop.User, hop.Address())
+	}
+}
+
 // リストに書かれた user と port は、そのホップ自身の設定に勝つ。
 func TestAJumpListOverridesTheHopOwnUserAndPort(t *testing.T) {
 	resolve := resolverFor(map[string]map[string][]string{

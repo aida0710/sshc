@@ -342,6 +342,8 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 	// 不定である。どの失敗のあとでも自分のシークレットで Remove を試みる。置き換わって
 	// いなければ、または別のシークレットの handoff があれば、Remove は何も消さない。
 	stateDir := services.workspace.StateDir()
+	// 止まる処理の途中で強制終了したエンジンの印が残っていれば消す。
+	warnAboutStoppingMark(dependencies.Logger, handoff.ClearStopping(stateDir))
 	if err := handoff.Write(stateDir, document); err != nil {
 		if removeErr := handoff.Remove(stateDir, document.Secret); removeErr != nil {
 			err = errors.Join(err, fmt.Errorf("remove the possibly published handoff: %w", removeErr))
@@ -483,6 +485,8 @@ func (r runtime) unwind(dependencies Dependencies) error {
 	r.server.BeginStopping()
 
 	var joined []error
+	// handoff を消す前に書く。消してから止まり終えるまでの間も、CLI が残っているエンジンを見つけられる。
+	warnAboutStoppingMark(dependencies.Logger, handoff.MarkStopping(r.stateDir, r.document.PID))
 	if err := handoff.Remove(r.stateDir, r.document.Secret); err != nil {
 		joined = append(joined, fmt.Errorf("remove the command-line handoff: %w", err))
 	}
@@ -579,7 +583,16 @@ func (r runtime) unwind(dependencies Dependencies) error {
 	if r.vault != nil {
 		r.vault.Lock()
 	}
+	warnAboutStoppingMark(dependencies.Logger, handoff.ClearStopping(r.stateDir))
 	return errors.Join(joined...)
+}
+
+// warnAboutStoppingMark は、止まる途中の印（handoff.MarkStopping）を書けない、または消せないことを、ログにだけ残す。
+// 印は CLI の案内にだけ使うので、起動や停止の失敗にしない。停止の失敗にすると、サービスがエンジンを起動し直す。
+func warnAboutStoppingMark(logger *slog.Logger, err error) {
+	if err != nil && logger != nil {
+		logger.Warn("could not update the mark of the stopping engine", "error", err)
+	}
 }
 
 // startVPNSupervisor は、ルートの寿命を見る仕事を engine の寿命に結び付ける。

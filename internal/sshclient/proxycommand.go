@@ -13,13 +13,6 @@ import (
 // ProxyCommand は、ssh_config に記載された外部コマンドの標準入出力を SSH 接続に使う。
 // 実行前にコマンドをユーザーへ表示する。
 
-// ErrProxyCommandThroughJump は、踏み台の向こうのホップが ProxyCommand を
-// 持っている設定を断る。
-//
-// コマンドはローカルで実行されるため、踏み台から到達する後続ホップには適用できない。
-var ErrProxyCommandThroughJump = errors.New(
-	"a jump host reached through another connection cannot use ProxyCommand; the command would run on this machine")
-
 // startProxyCommand は、その表記を起動し、その標準入出力を接続として返す。
 //
 // environment が nil なら、engine の環境をそのまま渡す。

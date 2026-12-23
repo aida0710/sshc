@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"sshc/internal/config"
 	"sshc/internal/effective"
 )
 
@@ -103,7 +104,7 @@ func TestExpandFilePathExpandsEnvironmentVariablesBeforeTokens(t *testing.T) {
 		t.Errorf("ExpandFilePath = %q, %v; want %q", got, err, want)
 	}
 	for _, refused := range []string{"${MISSING}/known_hosts", "${KNOWN/known_hosts", "/${}/known_hosts"} {
-		if _, err := effective.ExpandFilePath(refused, facts, testTarget()); !errors.Is(err, effective.ErrEnvironmentVariable) {
+		if _, err := effective.ExpandFilePath(refused, facts, testTarget()); !errors.Is(err, config.ErrEnvironmentVariable) {
 			t.Errorf("ExpandFilePath(%q) = %v, want ErrEnvironmentVariable", refused, err)
 		}
 	}

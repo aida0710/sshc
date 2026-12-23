@@ -7,6 +7,8 @@ description: Inspect and edit ~/.ssh/config, Include, and Match without hiding t
 
 sshc treats `~/.ssh/config` as the source of truth. It follows `Include` files and exposes concrete `Host` aliases as connections.
 
+`${VARIABLE}` in the path of an `Include` is replaced with the value from the environment the sshc engine started in. An engine started automatically may not have the variables that `.bashrc` or `.zshrc` set. When a variable is not set, sshc does not read that file and lists the variable as a problem with the configuration.
+
 ## Config Editor
 
 The file box, and the box of **Edit as text** for a connection, are the same editor as SFTP's (Monaco):
@@ -44,3 +46,7 @@ sshc info <alias> --json
 ```
 
 This uses the connection resolver without connecting. It never prints passwords, passphrases, `SetEnv` values, or the body of `ProxyCommand`.
+
+Settings sshc does not apply, such as `BindAddress` and `Compression`, appear as `notice` lines.
+
+`KexAlgorithms`, `Ciphers` and `MACs` are used as written, including algorithms added for old equipment such as `+aes128-cbc`. An algorithm sshc does not have, such as `aes256-cbc`, is left out and reported as a `notice` line. When no usable algorithm remains, sshc does not connect. The reason a setting is not applied, and the names of the algorithms sshc does not have, appear in the connection log when it shows keys, jump hosts and timings (`-vv`) or more.

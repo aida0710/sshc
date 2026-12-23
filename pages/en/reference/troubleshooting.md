@@ -58,6 +58,8 @@ A session that failed to connect shows a short reason on the second line of its 
 | No network | Cannot reach the network. Check the client's network connection. | The network of the client (the machine that shows the screen) |
 | Not reachable | The connection cannot be reached. Check the network and its power. | The network route, VPN |
 | Closed by the other side | The other side closed the connection. Check its SSH server. | The host's SSH server log |
+| No SSH answer | The connection closed before an SSH server answered. Check the port number and the host's SSH server. | Whether `Port` is the SSH server's port. If it is, the host's SSH server log (for example the `MaxStartups` limit) |
+| Jump host refused forwarding | The jump host does not allow TCP forwarding. Check AllowTcpForwarding and PermitOpen on the jump host. | `AllowTcpForwarding` and `PermitOpen` of sshd on the jump host |
 | Host key changed | The host key changed. Compare the saved key with the one offered now before connecting again. | Why it changed. If you know why, remove the old key from the card that compares the two keys |
 | Host key not accepted | A key that is not in known_hosts, was declined, or is revoked | Known Hosts |
 | Authentication failed | The password, key or passphrase was not accepted | The authentication settings in Connections |
@@ -66,6 +68,7 @@ A session that failed to connect shows a short reason on the second line of its 
 These cases add to the sentence above:
 
 - A failure at a jump host (partway along `ProxyJump`): the terminal says which jump host and hop first, in Japanese (for example 踏み台のjump（1/2）に接続できませんでした。, "could not connect to the jump host jump (1/2)"). Check that jump host.
+- A failure from a jump host to the next host: the terminal names the jump host and the address it tried (for example 踏み台のpelicanからosprey:22への接続を拒否されました。, "the connection from the jump host pelican to osprey:22 was refused"). The jump host, not the client, resolves the next host's name and opens the TCP connection.
 - A typed password that is wrong: `Permission denied, please try again.` comes before the next prompt, as in OpenSSH.
 - An automatic reconnect waiting for a password or code: the heading and the row say "reconnecting 4/5 · waiting for input". Type it in the terminal.
 

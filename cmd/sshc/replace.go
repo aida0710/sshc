@@ -154,7 +154,7 @@ func replaceRunningEngine(
 	// ほかのコマンドと同じ上限にする。止まり終えるのを待つのは engineReleaseTimeout。
 	client := &http.Client{Timeout: connectTimeout}
 	found, err := verifiedHandoff(ctx, stateDir, client)
-	if errors.Is(err, errEngineUnproven) {
+	if errors.Is(err, errEngineUnproven) || errors.As(err, new(engineStillStopping)) {
 		return nil, err
 	}
 	if err != nil {

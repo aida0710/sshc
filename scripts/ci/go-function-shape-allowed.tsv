@@ -146,7 +146,6 @@ internal/config/snapshot.go	Snapshot	depth	4
 internal/config/unknown_directive.go	Graph.checkKeyword	params	4
 internal/connectionattempt/host_key_question.go	Registry.AnswerHostKey	params	4
 internal/effective/danger.go	scanAll	depth	4
-internal/effective/jump.go	ParseChain	depth	4
 internal/effective/resolve_differential_test.go	runSSHG	params	5
 internal/effective/resolve_differential_test.go	sshG	params	4
 internal/effective/resolve_differential_test.go	writeSSHConfigFixture	params	4

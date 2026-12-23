@@ -14,23 +14,31 @@ type keepAliveSettings struct {
 	interval time.Duration
 	count    int
 	done     <-chan struct{}
-	trace    *tracer
+	// disconnect は、上限に達したときに、踏み台も含めて接続を閉じる。最後の接続先だけを閉じても、応答しないのが
+	// 踏み台なら、その上に載った接続の待ちは終わらない。
+	disconnect func()
+	trace      *tracer
 	// closingTrace は、上限に達して輸送を閉じるときの行の書き先である。対話の Session は
 	// 出力ではなく ExitInfo.Notice へ回す（session_trace.go の closingLog）。nil なら trace へ書く。
 	closingTrace *tracer
 }
 
-// unconfiguredReplyLimit は、keepalive を設定していない接続で、1 回の keepalive の
-// 応答を待つ上限である。輸送が落ちていれば待たずに失敗するので、ここまで待つのは
-// 応答の遅い相手だけである。OpenSSH の ServerAliveCountMax の既定（3 回）に
-// 5 秒ずつを掛けた長さにする。
-const unconfiguredReplyLimit = 15 * time.Second
+// defaultKeepAliveInterval は、ServerAliveInterval が書かれていない接続先へ keepalive を送る間隔である。OpenSSH は
+// 書かれていなければ送らないが、sshc は接続の状態を画面に出し、切れたら自動で接続し直すので、相手が黙って消えたことに
+// 気づく必要がある。30 秒は、使っていない接続を NAT やファイアウォールが捨てるまでの時間（短いもので 1 分ほど）より短い。
+const defaultKeepAliveInterval = 30 * time.Second
+
+// replyLimitWithoutKeepAlive は、keepalive を送らない接続（ServerAliveInterval 0）で、
+// 1 回の keepalive の応答を待つ上限である。輸送が落ちていれば待たずに失敗するので、
+// ここまで待つのは応答の遅い相手だけである。OpenSSH の ServerAliveCountMax の既定
+// （3 回）に 5 秒ずつを掛けた長さにする。
+const replyLimitWithoutKeepAlive = 15 * time.Second
 
 // replyLimit は、輸送が生きているかを 1 回の keepalive で確かめるときに待つ上限で
-// ある。keepalive を設定していれば、切断と判断するまでの時間（間隔×回数）と同じにする。
+// ある。keepalive を送る接続では、切断と判断するまでの時間（間隔×回数）と同じにする。
 func (settings keepAliveSettings) replyLimit() time.Duration {
 	if settings.interval <= 0 {
-		return unconfiguredReplyLimit
+		return replyLimitWithoutKeepAlive
 	}
 	return settings.interval * time.Duration(keepAliveCount(settings.count))
 }
@@ -70,7 +78,7 @@ func keepAliveLoop(client *ssh.Client, settings keepAliveSettings) func() {
 			settings.trace.say(connectionlog.Detailed, "keepaliveの応答がありません（連続%d/%d回、%s）：%v", missed, count, connectionlog.Elapsed(settings.trace.since(started)), err)
 			if missed >= count {
 				closing.say(connectionlog.Brief, "keepaliveの連続失敗が上限に達したため、SSH接続を切断します。")
-				_ = client.Close()
+				settings.disconnect()
 				return
 			}
 		}

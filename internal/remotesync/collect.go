@@ -43,6 +43,8 @@ var neverTravels = slices.Concat([]string{
 	// handoff文書を原子的に更新するためのマシン固有のロック。公開文書の兄弟fileなので、
 	// sshc/cliの子path除外だけでは拾えない。
 	path.Join(storage.StateDirectoryName, handoff.MutationLockName),
+	// 止まる処理の途中のエンジンの PID。このマシンのプロセスを指す。
+	path.Join(storage.StateDirectoryName, handoff.StoppingFileName),
 	// Update results and locks identify one installed executable and engine.
 	path.Join(storage.StateDirectoryName, selfupdate.StateFileName),
 	path.Join(storage.StateDirectoryName, selfupdate.StateFileName+selfupdate.StateLockSuffix),

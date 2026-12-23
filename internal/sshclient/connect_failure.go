@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -30,7 +31,15 @@ const (
 	ConnectFailureHostUnreachable
 	// ConnectFailureClosed は、やり取りの途中で相手が接続を切った。
 	ConnectFailureClosed
+	// ConnectFailureClosedBeforeGreeting は、SSH サーバーの最初の行（SSH-2.0-…）を受け取る前に、相手が接続を切った。
+	// SSH ではないポートへ接続したときと、sshd が接続を受け付けずに切ったとき（MaxStartups など）に起きる。
+	ConnectFailureClosedBeforeGreeting
+	// ConnectFailureForwardingProhibited は、踏み台が、次のホップへの TCP 転送を許可していない。
+	ConnectFailureForwardingProhibited
 )
+
+// ErrClosedBeforeGreeting は、SSH サーバーの最初の行を受け取る前に、ハンドシェイクが終わったことを報告する。
+var ErrClosedBeforeGreeting = errors.New("the connection closed before an SSH server answered; check the port number")
 
 // ClassifyConnectFailure は、接続の失敗を種類に分ける。認証の拒否や設定の誤りのように、
 // 回線の問題ではない失敗は ConnectFailureUnknown を返す。
@@ -51,7 +60,7 @@ func ClassifyConnectFailure(err error) ConnectFailure {
 	var unopened *ssh.OpenChannelError
 	switch {
 	case errors.As(err, &unopened):
-		return classifyJumpHostAnswer(unopened.Message)
+		return classifyUnopenedChannel(err, unopened)
 	case timedOut(err):
 		return ConnectFailureTimedOut
 	case connectionRefused(err):
@@ -60,6 +69,8 @@ func ClassifyConnectFailure(err error) ConnectFailure {
 		return ConnectFailureNoNetwork
 	case hostUnreachable(err):
 		return ConnectFailureHostUnreachable
+	case errors.Is(err, ErrClosedBeforeGreeting):
+		return ConnectFailureClosedBeforeGreeting
 	case connectionCut(err):
 		return ConnectFailureClosed
 	}
@@ -73,8 +84,28 @@ func timedOut(err error) bool {
 		(errors.As(err, &timeout) && timeout.Timeout())
 }
 
+// classifyUnopenedChannel は、サーバーがチャンネルを開かなかった失敗を種類に分ける。
+func classifyUnopenedChannel(err error, unopened *ssh.OpenChannelError) ConnectFailure {
+	// OpenSSH は、AllowTcpForwarding と PermitOpen で断るときに Prohibited を返す。セッションのチャンネルを断られた
+	// ときも Prohibited になりうるので、踏み台の転送だったときに限る。
+	var beyondJumpHost *BeyondJumpHostError
+	if unopened.Reason == ssh.Prohibited && errors.As(err, &beyondJumpHost) {
+		return ConnectFailureForwardingProhibited
+	}
+	return classifyJumpHostAnswer(unopened.Message)
+}
+
+// unresolvedNameAnswers は、踏み台が次のホップの名前を解決できなかったときの文の一部である。OpenSSH は
+// getaddrinfo の文（gai_strerror）をそのまま返すので、踏み台の C ライブラリで変わる。
+var unresolvedNameAnswers = []string{
+	"name or service", "in name resolution", "no address associated", // glibc
+	"name does not resolve", "name has no usable address", // musl、FreeBSD
+	"nodename nor servname", "hostname nor servname", // macOS、BSD
+	"could not resolve",
+}
+
 // classifyJumpHostAnswer は、ProxyJump のホップが次のホップへ接続できなかったときの文を種類に
-// 分ける。文は OpenSSH の strerror なので、この文でしか見分けられない。
+// 分ける。文は OpenSSH が返す strerror か gai_strerror なので、この文でしか見分けられない。
 func classifyJumpHostAnswer(answer string) ConnectFailure {
 	lower := strings.ToLower(answer)
 	switch {
@@ -84,7 +115,7 @@ func classifyJumpHostAnswer(answer string) ConnectFailure {
 		return ConnectFailureTimedOut
 	case strings.Contains(lower, "no route"), strings.Contains(lower, "unreachable"):
 		return ConnectFailureHostUnreachable
-	case strings.Contains(lower, "name or service"), strings.Contains(lower, "could not resolve"):
+	case slices.ContainsFunc(unresolvedNameAnswers, func(answer string) bool { return strings.Contains(lower, answer) }):
 		return ConnectFailureHostNotFound
 	}
 	return ConnectFailureUnknown
@@ -99,12 +130,13 @@ func connectionCut(err error) bool {
 
 // failureSentence は、理由の種類ごとのユーザー向けの文である。
 var failureSentence = map[ConnectFailure]string{
-	ConnectFailureRefused:         "接続を拒否されました。SSHサーバーの稼働状況とポート番号を確認してください。",
-	ConnectFailureTimedOut:        "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",
-	ConnectFailureHostNotFound:    "接続先のホスト名を名前解決できません。HostNameを確認してください。",
-	ConnectFailureNoNetwork:       "ネットワークに接続できません。ネットワーク接続を確認してください。",
-	ConnectFailureHostUnreachable: "接続先に到達できません。ネットワークと接続先の電源を確認してください。",
-	ConnectFailureClosed:          "接続先が接続を切断しました。接続先のSSHサーバーの状態を確認してください。",
+	ConnectFailureRefused:              "接続を拒否されました。SSHサーバーの稼働状況とポート番号を確認してください。",
+	ConnectFailureTimedOut:             "接続先から応答がありません。接続先の電源とネットワーク、ファイアウォールを確認してください。",
+	ConnectFailureHostNotFound:         "接続先のホスト名を名前解決できません。HostNameを確認してください。",
+	ConnectFailureNoNetwork:            "ネットワークに接続できません。ネットワーク接続を確認してください。",
+	ConnectFailureHostUnreachable:      "接続先に到達できません。ネットワークと接続先の電源を確認してください。",
+	ConnectFailureClosed:               "接続先が接続を切断しました。接続先のSSHサーバーの状態を確認してください。",
+	ConnectFailureClosedBeforeGreeting: "SSHサーバーの応答を受け取る前に切断されました。ポート番号と、接続先のSSHサーバーの状態を確認してください。",
 }
 
 // typedFailureSentence は、この package の型で分かる失敗の文である。上から順に見る。
@@ -121,12 +153,12 @@ var typedFailureSentence = []struct {
 	{ErrNoIdentity, "利用できる秘密鍵またはssh-agentの鍵がありません。"},
 	{ErrNoAuthMethod, "この接続で利用できる認証方式がありません。"},
 	{ErrPromptAborted, "認証を中止しました。"},
+	{ErrRemoteCommandToken, "RemoteCommandに使用できないトークンがあります。%そのものは%%と書いてください。"},
 }
 
-// unsavedHostKeyFailure は、受け入れたホスト鍵を known_hosts へ保存できないために失敗にした
-// 接続の理由である（KnownHostsSymlinkError、KnownHostsOutsideWorkspaceError）。どちらも、
-// 保存できない理由と登録の仕方を自分の文で言う。
-type unsavedHostKeyFailure interface {
+// selfExplainedFailure は、理由と直し方を自分の文で言う失敗である（KnownHostsSymlinkError、identityFailure、
+// NoUsableAlgorithmError など）。
+type selfExplainedFailure interface {
 	error
 	sentence() string
 }
@@ -142,17 +174,9 @@ func FailureSentence(err error) string {
 	if errors.As(err, &explained) {
 		return explained.Sentence
 	}
-	var unsaved unsavedHostKeyFailure
-	if errors.As(err, &unsaved) {
-		return unsaved.sentence()
-	}
-	var unusable identityFailure
-	if errors.As(err, &unusable) {
-		return unusable.sentence()
-	}
-	var rejected authenticationRejected
-	if errors.As(err, &rejected) {
-		return rejected.sentence()
+	var failure selfExplainedFailure
+	if errors.As(err, &failure) {
+		return failure.sentence()
 	}
 	if errors.Is(err, ErrAuthenticationRejected) {
 		return authenticationFailedSentence

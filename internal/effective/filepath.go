@@ -4,6 +4,8 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+
+	"sshc/internal/config"
 )
 
 // ファイル名の値を展開できない理由。
@@ -46,7 +48,7 @@ func ExpandTildeFilePath(value, home string) (string, error) {
 // 値が変わるので断る。Keys の画面が、設定に書かれた鍵のパスを接続と同じ規則で
 // 読むために使う。
 func ExpandLocalFilePath(value, home string) (string, error) {
-	if strings.Contains(value, variablePrefix) {
+	if strings.Contains(value, config.VariablePrefix) {
 		return "", ErrUnknownToken
 	}
 	return expandFilePath(value, home, func(tilded string) (string, error) {

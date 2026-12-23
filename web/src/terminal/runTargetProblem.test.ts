@@ -25,6 +25,18 @@ it("接続先に断られたときは、見出しに続けて、断られたこ�
   });
 });
 
+it("SSHサーバーが名乗る前に切れたときは、ポート番号を確認するよう言う", () => {
+  const cut = connectFailure("connect_closed_before_greeting");
+  expect(runTargetRefusalText(translatorFor("ja"), cut, "dunlin").reason)
+    .toBe("SSHサーバーの応答を受け取る前に切断されました。ポート番号と、接続先のSSHサーバーの状態を確認してください。");
+});
+
+it("踏み台が転送を断ったときは、踏み台の設定を確認するよう言う", () => {
+  const refusal = connectFailure("connect_forwarding_prohibited");
+  expect(runTargetRefusalText(translatorFor("ja"), refusal, "dunlin").reason)
+    .toBe("踏み台がTCP転送を許可していません。踏み台のAllowTcpForwardingとPermitOpenを確認してください。");
+});
+
 it("理由の分からない失敗には、理由を付けない", () => {
   const failure = connectFailure("connection_failed");
   expect(runTargetProblemText(translatorFor("ja"), failure, "dunlin")).toBe("dunlinへ接続できませんでした。");

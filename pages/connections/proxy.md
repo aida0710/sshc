@@ -47,6 +47,6 @@ sequenceDiagram
 次の場合は`ProxyCommand`を実行しません。
 
 - 同じ接続先に`ProxyJump`と`ProxyCommand`の両方を指定している場合: OpenSSHと同じく先に読み込んだ方だけを使用し、後の行は無視します。無視した行は、接続先の［最終的な値］タブに表示されます。
-- すでに別の踏み台へ接続した後のホップに`ProxyCommand`がある場合: コマンドは踏み台ではなく、sshcを実行しているローカルマシン上で動作するためです。
+- `ProxyJump`に踏み台を並べて書き、2つ目からの踏み台に`ProxyCommand`がある場合: OpenSSHと同じく、1つ手前の踏み台を通って接続し、その踏み台自身の`ProxyCommand`と`ProxyJump`は使いません。
 
 `ProxyCommand`はローカルコマンドを実行できる設定です。内容を確認し、信頼できるSSH設定だけを使用してください。

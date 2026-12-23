@@ -141,7 +141,7 @@ export function TerminalPortForwards({
                         <span className="rounded-sm bg-tree px-1.5 py-0.5 text-3xs text-ink-muted">{t(forward.temporary ? "terminal.forwardTemporary" : "terminal.forwardSaved")}</span>
                       </div>
                       <p className="mt-1 break-all font-mono text-xs text-ink-muted">{forwardAddress(forward, t)}</p>
-                      {forward.temporary || forward.kind === "agent" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardSavedStopHint")}</p>}
+                      {forward.temporary || forward.kind === "agent" || forward.problem !== "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardSavedStopHint")}</p>}
                       {forward.problem === "" ? null : <p role="alert" className="mt-1 text-xs text-danger">{describeForwardProblem(t, forward.problem)}</p>}
                       {forward.problem === "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardRetryHint")}</p>}
                     </div>

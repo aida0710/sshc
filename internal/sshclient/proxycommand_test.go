@@ -12,7 +12,6 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"sshc/internal/connectionlog"
-	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
 	"sshc/internal/terminal"
 )
@@ -185,46 +184,4 @@ func TestAFailingProxyCommandSaysWhatItComplainedAbout(t *testing.T) {
 	defer func() { _ = process.Close() }()
 
 	readUntil(t, process, "zzz-could-not-reach-it")
-}
-
-// 踏み台の向こうのホップは ProxyCommand を使えない。
-//
-// そのプログラムはこのマシンで走る。手前のホップの中ではない。走らせても、
-// 設定が言っている場所には届かない。
-func TestAHopReachedThroughAnotherRefusesItsProxyCommand(t *testing.T) {
-	path, contents, public := keyPair(t)
-	gateway := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
-	gateway.allow("203.0.113.9:22")
-
-	inner := sshclient.Target{
-		Alias: "inner", HostName: "203.0.113.9", Port: "22", User: "ops",
-		Identities: []string{path}, Methods: sshclient.DefaultMethods(),
-		ProxyCommand: "/bin/true", KnownHosts: testKnownHosts,
-	}
-	first := sshclient.Target{
-		Alias: "gateway", HostName: gateway.Host(), Port: gateway.Port(), User: "ops",
-		Identities: []string{path}, Methods: sshclient.DefaultMethods(), KnownHosts: testKnownHosts,
-	}
-	// gateway を先に通り、その上で inner へ行く形。
-	inner.Jump = []sshclient.Target{first}
-
-	known := knownHostsLine(net.JoinHostPort(gateway.Host(), gateway.Port()), gateway.HostKey.PublicKey())
-	if gateway.Port() != "22" {
-		known = knownHostsLine("["+gateway.Host()+"]:"+gateway.Port(), gateway.HostKey.PublicKey())
-	}
-	dialer := sshclient.Dialer{
-		Auth: sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }},
-		HostKeys: sshclient.HostKeys{
-			Read: func(string) ([]byte, error) { return []byte(known), nil },
-			Add:  func(string, knownhosts.Candidate) error { return nil },
-		},
-	}
-
-	process, err := dialer.Open(context.Background(), inner, terminal.Size{Cols: 80, Rows: 24})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = process.Close() }()
-
-	readUntil(t, process, "cannot use ProxyCommand")
 }

@@ -2,6 +2,7 @@ package effective
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 
 	"sshc/internal/config"
@@ -16,12 +17,13 @@ const (
 	// MaxRouteStages は、展開されたルートひとつが含みうるホップ数を制限する。
 	//
 	// MaxJumpDepth だけでは走査は制限されない。カンマ区切りリストの
-	// 各ホップが自身のリストを持ちうるので、段数は和ではなくリスト長の
-	// 積として増える。この上限で止められたルートは
+	// 長さには上限が無いからである。この上限で止められたルートは
 	// ComplexityJumpDepth を報告する。
 	MaxRouteStages = 256
 	// jumpDisabled は、ProxyJump を無効にするリテラル。
 	jumpDisabled = "none"
+	// sshURIScheme は、行き先を URI で書くときの先頭である。OpenSSH は小文字だけを読む。
+	sshURIScheme = "ssh://"
 )
 
 // ErrInvalidJump は、このエンジンが解釈を拒む ProxyJump の値を報告する。
@@ -91,49 +93,95 @@ func ParseChain(raw string) (Chain, error) {
 	}
 
 	for _, element := range strings.Split(trimmed, ",") {
-		element = strings.TrimSpace(element)
-		if element == "" {
-			return Chain{}, ErrInvalidJump
-		}
-		hop := Hop{Raw: element, Port: DefaultPort}
-		destination := element
-		if at := strings.LastIndex(destination, "@"); at >= 0 {
-			hop.User = destination[:at]
-			hop.UserExplicit = true
-			destination = destination[at+1:]
-			if hop.User == "" || destination == "" {
-				return Chain{}, ErrInvalidJump
-			}
-		}
-		switch {
-		case strings.HasPrefix(destination, "["):
-			closing := strings.Index(destination, "]")
-			if closing < 0 {
-				return Chain{}, ErrInvalidJump
-			}
-			hop.Host = destination[1:closing]
-			if remainder := destination[closing+1:]; remainder != "" {
-				if !strings.HasPrefix(remainder, ":") {
-					return Chain{}, ErrInvalidJump
-				}
-				hop.Port = remainder[1:]
-				hop.PortExplicit = true
-			}
-		default:
-			if colon := strings.LastIndex(destination, ":"); colon >= 0 && !strings.Contains(destination[:colon], ":") {
-				hop.Host = destination[:colon]
-				hop.Port = destination[colon+1:]
-				hop.PortExplicit = true
-			} else {
-				hop.Host = destination
-			}
-		}
-		if hop.Host == "" || hop.Port == "" {
-			return Chain{}, ErrInvalidJump
+		hop, err := parseHop(strings.TrimSpace(element))
+		if err != nil {
+			return Chain{}, err
 		}
 		chain.Hops = append(chain.Hops, hop)
 	}
 	return chain, nil
+}
+
+// parseHop は、行き先ひとつを読む。[user@]host[:port] と、ssh://[user@]host[:port] の 2 つの書き方がある。
+func parseHop(element string) (Hop, error) {
+	hop := Hop{Raw: element, Port: DefaultPort}
+	destination := element
+	if uri, written := strings.CutPrefix(element, sshURIScheme); written {
+		if user, rest, found := strings.Cut(uri, "@"); found {
+			decoded, err := sshURIUser(user)
+			if err != nil {
+				return Hop{}, err
+			}
+			hop.User, hop.UserExplicit = decoded, true
+			uri = rest
+		}
+		destination = strings.TrimSuffix(uri, "/")
+		// ユーザー名の中の @ は %40 と書く。
+		if strings.Contains(destination, "@") {
+			return Hop{}, ErrInvalidJump
+		}
+	} else if at := strings.LastIndex(element, "@"); at >= 0 {
+		hop.User, hop.UserExplicit = element[:at], true
+		destination = element[at+1:]
+	}
+	if hop.UserExplicit && hop.User == "" {
+		return Hop{}, ErrInvalidJump
+	}
+	// ホスト名もポートも / を含まない。残っていれば、パスの付いた URI か、ssh:// ではない URI である。
+	if strings.Contains(destination, "/") {
+		return Hop{}, ErrInvalidJump
+	}
+	return hop.at(destination)
+}
+
+// sshURIUser は、ssh:// の @ の手前からユーザー名を読む。; から後ろは接続のパラメーターで、OpenSSH は読み飛ばす。
+func sshURIUser(userInfo string) (string, error) {
+	encoded, _, _ := strings.Cut(userInfo, ";")
+	user, err := url.QueryUnescape(encoded)
+	if err != nil {
+		return "", ErrInvalidJump
+	}
+	return user, nil
+}
+
+// at は、hop の行き先を destination（host[:port]。IPv6 のアドレスにポートを付けるときは [ ] で囲む）にして返す。
+func (hop Hop) at(destination string) (Hop, error) {
+	if bracketed, found := strings.CutPrefix(destination, "["); found {
+		host, remainder, closed := strings.Cut(bracketed, "]")
+		if !closed {
+			return Hop{}, ErrInvalidJump
+		}
+		hop.Host = host
+		if remainder != "" {
+			port, found := strings.CutPrefix(remainder, ":")
+			if !found {
+				return Hop{}, ErrInvalidJump
+			}
+			hop.Port, hop.PortExplicit = port, true
+		}
+	} else if colon := strings.LastIndex(destination, ":"); colon >= 0 && !strings.Contains(destination[:colon], ":") {
+		hop.Host = destination[:colon]
+		hop.Port, hop.PortExplicit = destination[colon+1:], true
+	} else {
+		hop.Host = destination
+	}
+	if hop.Host == "" || hop.Port == "" {
+		return Hop{}, ErrInvalidJump
+	}
+	return hop, nil
+}
+
+// ExpandTokens は、行き先に書かれたトークンを展開した Hop を返す。値を読んだあとに展開するので、ssh:// の
+// %40 のような符号をトークンと読み違えない。
+func (hop Hop) ExpandTokens(target TokenTarget) (Hop, error) {
+	for _, field := range []*string{&hop.User, &hop.Host, &hop.Port} {
+		expanded, err := ExpandProxyTokens(*field, target)
+		if err != nil {
+			return Hop{}, err
+		}
+		*field = expanded
+	}
+	return hop, nil
 }
 
 // Stage はルートのホップひとつ。API と UI が再帰型を必要としないよう平坦化してある。
@@ -218,7 +266,7 @@ func (w *routeWalk) expand(alias string, depth int) ([]Stage, []Complexity) {
 
 	var stages []Stage
 	var complexities []Complexity
-	for _, hop := range chain.Hops {
+	for index, hop := range chain.Hops {
 		if w.order >= MaxRouteStages {
 			complexities = append(complexities, Complexity{
 				Code:   ComplexityJumpDepth,
@@ -255,6 +303,11 @@ func (w *routeWalk) expand(alias string, depth int) ([]Stage, []Complexity) {
 			}
 		}
 		stages = append(stages, stage)
+		// 手前の踏み台を通って着くホップでは、そのホップ自身の ProxyJump を使わない（sshclient の
+		// targetBuilder.build と同じ）。
+		if index > 0 {
+			continue
+		}
 
 		lowered := strings.ToLower(hop.Host)
 		if w.ancestors[lowered] {

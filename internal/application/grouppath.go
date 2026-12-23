@@ -29,8 +29,13 @@ func GroupIncludePattern(name string) string { return GroupDirectory(name) + "/*
 // groupFileSuffix は GroupIncludePattern が一致させる拡張子である。
 const groupFileSuffix = ".conf"
 
+// GroupFileName は、GroupIncludePattern が読むファイル名を、base から作る。Include のワイルドカードは、ドットで
+// 始まる名前を読まない。
 func GroupFileName(base string) string {
-	if strings.HasSuffix(base, groupFileSuffix) && base != groupFileSuffix {
+	if strings.HasPrefix(base, ".") {
+		base = "_" + base
+	}
+	if strings.HasSuffix(base, groupFileSuffix) {
 		return base
 	}
 	return base + groupFileSuffix

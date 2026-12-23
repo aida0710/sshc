@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"sshc/internal/keys"
 	"sshc/internal/knownhosts"
 	"sshc/internal/sshclient"
@@ -31,7 +33,6 @@ func TestConnectProblemNamesFailuresThatNeedUserAction(t *testing.T) {
 		{fmt.Errorf("ssh: handshake failed: %w", sshclient.ErrAuthenticationRejected), "authentication_rejected"},
 		{sshclient.ErrVPNWithProxyCommand, "route_misconfigured"},
 		{sshclient.ErrVPNThroughJump, "route_misconfigured"},
-		{sshclient.ErrProxyCommandThroughJump, "route_misconfigured"},
 		{sshclient.ErrProxyAuthenticationRequired, "proxy_authentication_required"},
 		{sshclient.ErrPromptAborted, "authentication_cancelled"},
 		{keys.ErrPassphraseRequired, "key_passphrase_required"},
@@ -85,6 +86,8 @@ func TestAConnectionFailureThatMayPassByItselfKeepsItsReasonAndIsTriedAgain(t *t
 		{refusedDial(t), "connect_refused"},
 		{&net.DNSError{Err: "server misbehaving", IsTemporary: true}, "connect_no_network"},
 		{fmt.Errorf("ssh: handshake failed: %w", io.EOF), "connect_closed"},
+		{fmt.Errorf("%w: %w", sshclient.ErrClosedBeforeGreeting, io.EOF), "connect_closed_before_greeting"},
+		{&sshclient.BeyondJumpHostError{Err: &ssh.OpenChannelError{Reason: ssh.Prohibited}}, "connect_forwarding_prohibited"},
 		{errors.New("something else"), terminal.ProblemReconnectFailed},
 	}
 	for _, testCase := range cases {

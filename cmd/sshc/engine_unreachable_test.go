@@ -25,6 +25,36 @@ var unreachableEngineCommands = map[string]unreachableEngineCommand{
 	},
 }
 
+// engineAPICommands は、engine の API のセッションを借りてから動くコマンド。engine に届かない理由を、sshc status と
+// 同じ文で案内する。
+var engineAPICommands = map[string]unreachableEngineCommand{
+	"otp list": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
+		return runOTP(ctx, otpInvocation{Action: otpList}, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr})
+	},
+	"sync": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
+		return runSync(ctx, syncInvocation{Action: syncStatus}, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr})
+	},
+	"terminal list": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
+		return runTerminal(ctx, terminalInvocation{Action: terminalList}, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr})
+	},
+	"sftp settings": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
+		return runSFTP(ctx, sftpInvocation{Action: sftpSettings}, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr})
+	},
+	"vpn": func(ctx context.Context, stateDir string, client *http.Client, stderr io.Writer) int {
+		return runVPN(ctx, vpnInvocation{Action: vpnList}, commandEnvironment{stateDir: stateDir, client: client, stdout: io.Discard, stderr: stderr})
+	},
+}
+
+// forEachUnreachableCommand は、engine に届かないときに同じ案内を出すコマンドのそれぞれで check を走らせる。
+func forEachUnreachableCommand(t *testing.T, check func(*testing.T, unreachableEngineCommand)) {
+	t.Helper()
+	for _, commands := range []map[string]unreachableEngineCommand{unreachableEngineCommands, engineAPICommands} {
+		for name, run := range commands {
+			t.Run(name, func(t *testing.T) { check(t, run) })
+		}
+	}
+}
+
 // handoffToListener は、handoff が address を指す状態を作る。
 func handoffToListener(t *testing.T, address net.Addr) string {
 	t.Helper()
@@ -45,38 +75,56 @@ func silentListener(t *testing.T) net.Listener {
 }
 
 func TestAStaleHandoffWithNothingListeningIsReportedAsNotRunning(t *testing.T) {
-	for name, run := range unreachableEngineCommands {
+	forEachUnreachableCommand(t, func(t *testing.T, run unreachableEngineCommand) {
+		closed, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		stateDir := handoffToListener(t, closed.Addr())
+		_ = closed.Close()
+		var stderr strings.Builder
+
+		code := run(context.Background(), stateDir, &http.Client{}, &stderr)
+
+		if code != 1 || !strings.Contains(stderr.String(), "sshc is not running; run sshc to start it in the background") {
+			t.Fatalf("exit = %d, stderr = %q; want 1 and the advice to run sshc", code, stderr.String())
+		}
+	})
+}
+
+// 終わる処理を経ずに消えた engine は handoff を残す。--json でも、無い engine と同じ種別にする。
+func TestAnEngineThatIsGoneHasTheSameJSONKindWithOrWithoutItsHandoff(t *testing.T) {
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = closed.Close()
+	for name, stateDir := range map[string]string{"no handoff": t.TempDir(), "stale handoff": handoffToListener(t, closed.Addr())} {
 		t.Run(name, func(t *testing.T) {
-			closed, err := net.Listen("tcp", "127.0.0.1:0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			stateDir := handoffToListener(t, closed.Addr())
-			_ = closed.Close()
-			var stderr strings.Builder
-
-			code := run(context.Background(), stateDir, &http.Client{}, &stderr)
-
-			if code != 1 || !strings.Contains(stderr.String(), "sshc is not running; run sshc to start it in the background") {
-				t.Fatalf("exit = %d, stderr = %q; want 1 and the advice to run sshc", code, stderr.String())
+			var statusOutput, terminalOutput strings.Builder
+			runStatus(context.Background(), commandEnvironment{stateDir: stateDir, client: &http.Client{}, stdout: &statusOutput, stderr: io.Discard}, true)
+			runTerminal(context.Background(), terminalInvocation{Action: terminalList, JSON: true},
+				commandEnvironment{stateDir: stateDir, client: &http.Client{}, stdout: &terminalOutput, stderr: io.Discard})
+			for command, output := range map[string]string{"status": statusOutput.String(), "terminal list": terminalOutput.String()} {
+				if failure := decodeCommandFailure(t, output); failure.Kind != "engine_not_running" || !failure.Retryable {
+					t.Errorf("%s: failure = %+v, want a retryable engine_not_running", command, failure)
+				}
 			}
 		})
 	}
 }
 
 func TestAnEngineAddressThatNeverAnswersIsReportedAsNotResponding(t *testing.T) {
-	for name, run := range unreachableEngineCommands {
-		t.Run(name, func(t *testing.T) {
-			stateDir := handoffToListener(t, silentListener(t).Addr())
-			var stderr strings.Builder
+	forEachUnreachableCommand(t, func(t *testing.T, run unreachableEngineCommand) {
+		stateDir := handoffToListener(t, silentListener(t).Addr())
+		var stderr strings.Builder
 
-			code := run(context.Background(), stateDir, &http.Client{Timeout: silentEngineClientTimeout}, &stderr)
+		code := run(context.Background(), stateDir, &http.Client{Timeout: silentEngineClientTimeout}, &stderr)
 
-			if code != 1 || !strings.Contains(stderr.String(), errEngineNotResponding.Error()) {
-				t.Fatalf("exit = %d, stderr = %q; want 1 and %q", code, stderr.String(), errEngineNotResponding)
-			}
-		})
-	}
+		if code != 1 || !strings.Contains(stderr.String(), errEngineNotResponding.Error()) {
+			t.Fatalf("exit = %d, stderr = %q; want 1 and %q", code, stderr.String(), errEngineNotResponding)
+		}
+	})
 }
 
 func TestCtrlCWhileCheckingTheEngineEndsWith130AndNoAdvice(t *testing.T) {

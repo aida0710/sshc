@@ -339,8 +339,12 @@ func (remote *sftpRemote) OpenRange(candidate string, offset int64) (io.ReadClos
 	return ranged.OpenRange(candidate, offset)
 }
 
+// Close は、輸送を先に閉じる。SFTP のチャンネルだけを閉じる処理は相手の返事を待つので、先に呼ぶと、応答しない
+// 相手をそこで待ち続ける。輸送を閉じたあとの SFTP の結果は、いつも接続が切れたエラーなので返さない。
 func (remote *sftpRemote) Close() error {
-	return errors.Join(remote.Remote.Close(), remote.transport.Close())
+	err := remote.transport.Close()
+	_ = remote.Remote.Close()
+	return err
 }
 
 // storedPassphrase は、鍵の絶対パスを vault の保存値へ対応づける。

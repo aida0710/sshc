@@ -31,3 +31,10 @@ func (a Auth) Authenticate(target Target, prompt Prompter, config *ssh.ClientCon
 		return authentication.explain(err)
 	}
 }
+
+// OpenSFTP は、接続先のファイルを読む SFTP のチャンネルを、前面のプログラムを読むときと同じ形で開く。前面を読む
+// 処理は接続先の /proc に頼るので、Linux のほかでも確かめられるよう、テストはここから開く。
+func (s *Session) OpenSFTP() error {
+	_, err := s.remoteSFTP()
+	return err
+}

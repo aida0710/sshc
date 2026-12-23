@@ -56,9 +56,9 @@ var ErrCommandTimedOut = fmt.Errorf("the remote command did not finish within it
 // 保存済みの認証情報は対話接続と同じ認証の処理で使用するが、追加質問は拒否する。
 // 保存済みの結果で通らない接続はそこで失敗し、ユーザー入力を待たない。
 //
-// keepalive は ServerAliveInterval を設定した接続にだけ送る。上限を置かずに長く
-// 走るコマンドこそ、途中の機器に接続を捨てられて困るからである。結果の解析が
-// ロケールに依存しないよう、ssh_config の SetEnv は送らない。
+// keepalive は対話セッションと同じく送る。上限を置かずに長く走るコマンドこそ、
+// 途中の機器に接続を捨てられて困るからである。結果の解析がロケールに依存しない
+// よう、ssh_config の SetEnv は送らない。
 func (d Dialer) Run(ctx context.Context, target Target, command Command) (Output, error) {
 	started := time.Now()
 
@@ -71,24 +71,20 @@ func (d Dialer) Run(ctx context.Context, target Target, command Command) (Output
 	if err != nil {
 		return Output{ExitCode: RemoteFailureExit, Elapsed: time.Since(started)}, err
 	}
-	defer func() {
-		_ = client.Close()
-		closeAll(closers)
-	}()
+	hops := append(closers, client)
+	disconnect := func() { closeAll(hops) }
+	defer disconnect()
 
 	finished := make(chan struct{})
 	defer close(finished)
-	if keepAlive := keepAliveLoop(client, keepAliveSettings{interval: strict.KeepAlive, count: strict.KeepAliveMax, done: finished}); keepAlive != nil {
+	if keepAlive := keepAliveLoop(client, keepAliveSettings{interval: strict.KeepAlive, count: strict.KeepAliveMax, done: finished, disconnect: disconnect}); keepAlive != nil {
 		go keepAlive()
 	}
 	return runCommand(ctx, commandRun{
 		client: client, encoding: strict.Encoding, command: command, started: started,
 		// Run は session.Run の最中にも ctx の所有下にある。チャンネルだけでなく
 		// 輸送も閉じるのは、応答しない相手の Close を待たずに解除するためである。
-		abandon: func() {
-			_ = client.Close()
-			closeAll(closers)
-		},
+		abandon: disconnect,
 	})
 }
 

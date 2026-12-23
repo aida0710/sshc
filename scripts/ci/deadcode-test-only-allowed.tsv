@@ -13,6 +13,7 @@ internal/platform/windowsacl/acltest/	*	テスト用の package。通常の書�
 internal/isolatedhome/	*	テスト用の package。本物のビルドを起動するテスト（acceptance、cmd/sshc の前のリリースからの更新の試験）が、子プロセスに本物のホームを読ませない環境を作る。
 internal/secret/secrettest/	*	テスト用の package。ほかの package のテストが、本番と同じ変更と書き方（CommitAtomic）でロックを解除した Vault へ前準備の値を書く。
 internal/telnet/telnettest/	*	テスト用の package。cmd/sshc と integration のテストの仮想 Telnet サーバが、交渉の返事と送信文を届いた順番を問わずに読む。
+internal/silentpeer/	*	テスト用の package。接続の途中で応答しなくなる相手を、こちら側の輸送を黙らせて作る。
 internal/testwait/	*	テスト用の package。テストがメモリ上の状態の変化を待つときの上限と待ち方をまとめる。
 internal/app/run.go	Build	internal/acceptance のテストが engine を組み立てる入口。本番の Run と同じ build で組み立てるだけで、HTTP の待ち受け、VPN の監視、自動同期は始めない（テストが要るものだけを自分で始める）。
 internal/httpserver/server.go	Server.Routes	hardening と acceptance のテストが登録済みの全ルートを列挙し、後から足したルートにも同じ検査を掛ける。

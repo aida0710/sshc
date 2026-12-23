@@ -41,6 +41,14 @@ describe("config diagnostics", () => {
     );
   });
 
+  it("names the environment variable an Include needs, and whose environment lacks it", () => {
+    const unset = { severity: "warning", code: "include_variable_unset", path: "config", line: 3, detail: "${SSH_CONFIG_DIR}" };
+    expect(describeConfigDiagnostic(translator("ja"), unset)).toBe("Includeのパスの環境変数${SSH_CONFIG_DIR}が、sshcエンジンの環境にありません（config:3）");
+    expect(describeConfigDiagnostic(translator("en"), unset)).toBe(
+      "This Include's path uses ${SSH_CONFIG_DIR}, which is not set in the environment of the sshc engine (config:3)",
+    );
+  });
+
   it("keeps the code of a kind this screen does not know, so it can be looked up", () => {
     expect(describeConfigDiagnostic(translator("en"), { severity: "warning", code: "include_new_kind", path: "config", line: 0, detail: "x" }))
       .toBe("Configuration problem (include_new_kind): x (config)");

@@ -2,21 +2,19 @@ package application
 
 import (
 	"errors"
-	"path"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"sshc/internal/config"
 )
 
 func TestGroupFileNameIsAlwaysReadByTheGroupInclude(t *testing.T) {
 	const group = "work"
 	pattern := GroupIncludePattern(group)
-	for _, source := range []string{"config", "10-home.conf", "hosts", "notes.txt", ".conf"} {
+	for _, source := range []string{"config", "10-home.conf", "hosts", "notes.txt", ".conf", ".hosts", ".hosts.conf"} {
 		derived := GroupFileName(source)
-		matched, err := path.Match(pattern, GroupDirectory(group)+"/"+derived)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !matched {
+		if !config.IncludeMatches(filepath.FromSlash(pattern), filepath.FromSlash(GroupDirectory(group)+"/"+derived)) {
 			t.Errorf("GroupFileName(%q) = %q, which %q does not read", source, derived, pattern)
 		}
 	}

@@ -599,6 +599,10 @@ export function terminalProblemKey(code: string): MessageKey {
       return "terminal.connectHostUnreachable";
     case "connect_closed":
       return "terminal.connectClosed";
+    case "connect_closed_before_greeting":
+      return "terminal.connectClosedBeforeGreeting";
+    case "connect_forwarding_prohibited":
+      return "terminal.connectForwardingProhibited";
     case "remote_engine_vault_locked":
       return "terminal.remoteVaultLocked";
     case "remote_engine_refused":

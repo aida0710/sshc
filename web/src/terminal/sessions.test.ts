@@ -970,6 +970,8 @@ describe("terminalProblemKey", () => {
     expect(terminalProblemKey("connect_no_network")).toBe("terminal.connectNoNetwork");
     expect(terminalProblemKey("connect_host_unreachable")).toBe("terminal.connectHostUnreachable");
     expect(terminalProblemKey("connect_closed")).toBe("terminal.connectClosed");
+    expect(terminalProblemKey("connect_closed_before_greeting")).toBe("terminal.connectClosedBeforeGreeting");
+    expect(terminalProblemKey("connect_forwarding_prohibited")).toBe("terminal.connectForwardingProhibited");
   });
 
   it("says the server rejected authentication, not that the terminal failed to open", () => {

@@ -35,6 +35,7 @@ var retiredKeywords = map[string]string{
 	"skeyauthentication":              "kbdinteractiveauthentication",
 	"tisauthentication":               "kbdinteractiveauthentication",
 	"dsaauthentication":               "pubkeyauthentication",
+	"pubkeyacceptedkeytypes":          "pubkeyacceptedalgorithms",
 }
 
 // settingName は、書かれたキーワードが決める設定の名前を小文字で返す。古い名前と今の名前は同じ

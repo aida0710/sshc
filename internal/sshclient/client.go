@@ -86,6 +86,10 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 		d.Auth.typedPasswords = newTypedPasswordRecorder(target)
 	}
 
+	if target.RemoteCommandProblem != nil {
+		d.failSession(ctx, session, target.RemoteCommandProblem)
+		return
+	}
 	client, closers, err := d.chain(ctx, target, prompt, trace)
 	if err != nil {
 		d.failSession(ctx, session, err)
@@ -159,7 +163,7 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 	trace.say(connectionlog.Full, "接続完了まで%sかかりました。", connectionlog.Elapsed(trace.since(started)))
 	session.run(remote, client, keepAliveSettings{
 		interval: target.KeepAlive, count: target.KeepAliveMax, done: session.done,
-		trace: trace, closingTrace: session.closingTrace,
+		disconnect: func() { closeAll(closers) }, trace: trace, closingTrace: session.closingTrace,
 	})
 }
 
@@ -263,7 +267,7 @@ func (d Dialer) start(remote *ssh.Session, target Target, session *Session) erro
 // ホップへの TCP を載せるだけである。ProxyCommand との違いはそこにある。
 func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace *tracer) (*ssh.Client, []io.Closer, error) {
 	var closers []io.Closer
-	var through *ssh.Client
+	var through *jumpHost
 	route := target.JumpRoute()
 
 	// 読みはするが従わない設定は、`sshc info` の他にここでしか言えない。
@@ -287,14 +291,10 @@ func (d Dialer) chain(ctx context.Context, target Target, prompt Prompter, trace
 		})
 		if err != nil {
 			closeAll(closers)
-			name := hop.Alias
-			if name == "" {
-				name = hop.Address()
-			}
-			return nil, nil, &JumpHostError{Name: name, Hop: index + 1, Hops: hops, Err: err}
+			return nil, nil, &JumpHostError{Name: connectionTarget(hop), Hop: index + 1, Hops: hops, Err: err}
 		}
 		closers = append(closers, client)
-		through = client
+		through = &jumpHost{client: client, name: connectionTarget(hop)}
 	}
 
 	client, err := d.connectOne(ctx, hopConnection{
@@ -356,6 +356,9 @@ func lostWhileAnswering(err error) bool {
 func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys *hostKeyLookup) (*ssh.Client, error) {
 	target, through, prompt, trace := request.target, request.through, request.prompt, request.trace
 	hop, hops := request.number, request.count
+	if target.Algorithms.Problem != nil {
+		return nil, target.Algorithms.Problem
+	}
 	started := trace.now()
 	timeout := target.connectTimeout()
 
@@ -393,7 +396,8 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 	defer authentication.close()
 	verifyHostKey := hostKeys.callback(prompt, trace)
 	config := &ssh.ClientConfig{
-		User: target.User,
+		Config: target.Algorithms.config(),
+		User:   target.User,
 		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 			trace.checkingHostKey(target, hop, hops, key)
 			trace.say(connectionlog.Full, "鍵交換が完了し、ホスト鍵を受信しました（%s）。", connectionlog.Elapsed(trace.since(started)))
@@ -484,13 +488,12 @@ func connectionTarget(target Target) string {
 //
 // 輸送を選ぶのはここだけである。手前のホップの上か、ProxyCommand の
 // 標準入出力か、素の TCP か。
-func (d Dialer) open(ctx context.Context, target Target, through *ssh.Client, trace *tracer) (net.Conn, error) {
+func (d Dialer) open(ctx context.Context, target Target, through *jumpHost, trace *tracer) (net.Conn, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if target.VPN != "" {
-		// VPN もこのマシンから出るルートである。ProxyCommand と同じく、踏み台の
-		// 向こうのホップには効かない。
+		// VPN はこのマシンから出るルートなので、踏み台の向こうのホップには効かない。
 		if target.ProxyCommand != "" {
 			return nil, ErrVPNWithProxyCommand
 		}
@@ -503,13 +506,11 @@ func (d Dialer) open(ctx context.Context, target Target, through *ssh.Client, tr
 		trace.announce("VPNプロファイル「%s」のルートで接続します。", target.VPN)
 		return d.DialVPN(ctx, target.VPN, target.Address())
 	}
+	if through != nil {
+		trace.say(connectionlog.Detailed, "%sへ、手前のホップの中からTCPで接続します。", target.Address())
+		return through.dial(ctx, target)
+	}
 	if target.ProxyCommand != "" {
-		// そのプログラムはこのマシンで走る。手前のホップの中ではない。
-		// 踏み台の向こうのホップに書かれていたら、走らせても設定が言っている
-		// 場所には届かない。
-		if through != nil {
-			return nil, ErrProxyCommandThroughJump
-		}
 		trace.announce("ProxyCommandを実行します：%s", target.ProxyCommand)
 		var environment []string
 		if d.ProxyEnvironment != nil {
@@ -527,10 +528,6 @@ func (d Dialer) open(ctx context.Context, target Target, through *ssh.Client, tr
 			}
 		}
 		return startProxyCommand(target.ProxyCommand, environment, trace)
-	}
-	if through != nil {
-		trace.say(connectionlog.Detailed, "%sへ、手前のホップの中からTCPで接続します。", target.Address())
-		return through.DialContext(ctx, "tcp", target.Address())
 	}
 	if d.Dial != nil {
 		return d.Dial(ctx, "tcp", target.Address())
@@ -560,7 +557,7 @@ func describeResolution(ctx context.Context, trace *tracer, host string) {
 // hopDial は、ホップひとつへ輸送を開くのに要るものである。
 type hopDial struct {
 	target  Target
-	through *ssh.Client
+	through *jumpHost
 	trace   *tracer
 }
 
@@ -696,7 +693,7 @@ func connectionFailureMessage(action string, err error) string {
 // 期限を持たない ctx を context.DeadlineExceeded を理由に取り消すので、ctx.Err()
 // ではタイムアウトが取り消しに見えてしまう。
 func newClientConn(
-	ctx context.Context, conn net.Conn, address string, config *ssh.ClientConfig,
+	ctx context.Context, conn *receivingConn, address string, config *ssh.ClientConfig,
 ) (ssh.Conn, <-chan ssh.NewChannel, <-chan *ssh.Request, error) {
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
@@ -712,7 +709,7 @@ func newClientConn(
 		<-cancelled
 	}
 	if err != nil {
-		err = withComplaints(err, conn)
+		err = explainTransportFailure(err, conn)
 		_ = conn.Close()
 		if ctx.Err() != nil {
 			return nil, nil, nil, context.Cause(ctx)
@@ -727,18 +724,21 @@ func newClientConn(
 	return connection, channels, requests, nil
 }
 
-// withComplaints は、プログラムが標準エラーへ書いたものを理由に足す。
+// explainTransportFailure は、ハンドシェイクの失敗に、下の輸送から分かる理由を足す。
+//
+// ProxyCommand では、プログラムが標準エラーへ書いたものを足す。SSH サーバーが名乗る前に終わったことは、そこに書かれた
+// 理由より大まかなので足さない。
 //
 // 接続できなかった理由は、たいていそこにしかない。`ssh -W` は
 // "Connection refused" を stderr へ書き、こちらから見えるのは「ハンドシェイクが
 // 通らなかった」だけになる。
-func withComplaints(err error, conn net.Conn) error {
-	if counted, ok := conn.(*receivingConn); ok {
-		conn = counted.Conn
-	}
-	command, ok := conn.(*commandconn.Conn)
+func explainTransportFailure(err error, conn *receivingConn) error {
+	command, ok := conn.Conn.(*commandconn.Conn)
 	if !ok {
-		return err
+		if conn.greeted.Load() {
+			return err
+		}
+		return fmt.Errorf("%w: %w", ErrClosedBeforeGreeting, err)
 	}
 	said := command.Complaints()
 	if said == "" {
@@ -747,10 +747,12 @@ func withComplaints(err error, conn net.Conn) error {
 	return proxyFailure(err, said)
 }
 
-// closeAll は、開いた順に並んだ closers を奥（最後に開いたもの）から閉じる。
-// 手前のホップを先に閉じると、その上に載っている奥の接続は閉じ方が「切断」になる。
+// closeAll は、開いた順に並んだ closers を手前（最初に開いたもの）から閉じる。
+//
+// ソケットを持つのは先頭のホップだけで、奥の接続はその上のチャンネルに載っている。先頭を閉じれば、奥の書き込みと
+// 待ちもすべて終わる。奥から閉じると、閉じる知らせを手前のホップへ書くところで、応答しない相手を待つことがある。
 func closeAll(closers []io.Closer) {
-	for index := len(closers) - 1; index >= 0; index-- {
-		_ = closers[index].Close()
+	for _, closer := range closers {
+		_ = closer.Close()
 	}
 }

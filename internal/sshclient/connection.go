@@ -36,10 +36,11 @@ func (d Dialer) Connect(ctx context.Context, target Target) (*Connection, error)
 	if err != nil {
 		return nil, err
 	}
-	connection := &Connection{
-		client: client, encoding: route.Encoding, closers: append(closers, client), done: make(chan struct{}),
-	}
-	if keepAlive := keepAliveLoop(client, keepAliveSettings{interval: route.KeepAlive, count: route.KeepAliveMax, done: connection.done}); keepAlive != nil {
+	hops := append(closers, client)
+	connection := &Connection{client: client, encoding: route.Encoding, closers: hops, done: make(chan struct{})}
+	if keepAlive := keepAliveLoop(client, keepAliveSettings{
+		interval: route.KeepAlive, count: route.KeepAliveMax, done: connection.done, disconnect: func() { closeAll(hops) },
+	}); keepAlive != nil {
 		go keepAlive()
 	}
 	return connection, nil
@@ -104,15 +105,13 @@ func (c *Connection) Ping(limit time.Duration) error {
 // Wait blocks until the final transport ends, whether the peer or Close ended it.
 func (c *Connection) Wait() error { return c.client.Wait() }
 
-// Close releases the final transport and every ProxyJump hop, deepest first.
+// Close は、踏み台も含めて接続を閉じる。返すのは、ソケットを持つ先頭のホップを閉じた結果である。奥のホップは、
+// 先頭が閉じたことで終わっているので、閉じた結果に意味が無い。
 func (c *Connection) Close() error {
 	c.once.Do(func() {
 		close(c.done)
-		for index := len(c.closers) - 1; index >= 0; index-- {
-			if err := c.closers[index].Close(); err != nil && c.err == nil {
-				c.err = err
-			}
-		}
+		c.err = c.closers[0].Close()
+		closeAll(c.closers[1:])
 	})
 	return c.err
 }

@@ -417,7 +417,7 @@ func TestRemoteKeyRegisterResolvesTheDestinationOnce(t *testing.T) {
 // 設定とは別のコードで断る。ユーザーが直すべきものが違う。
 func TestRemoteKeyPlanRefusesAConfigurationItCannotConfirm(t *testing.T) {
 	engine, credentials, runner, configPath := newRemoteKeyServer(t, nil)
-	contents := "Include ${HOME}/hosts.conf\nHost bastion\n\tHostName 203.0.113.10\n"
+	contents := "Include ${SSHC_TEST_UNSET}/hosts.conf\nHost bastion\n\tHostName 203.0.113.10\n"
 	if err := os.WriteFile(configPath, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}

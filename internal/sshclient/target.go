@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"sshc/internal/config"
 	"sshc/internal/effective"
-	"sshc/internal/sshmatch"
 	"sshc/internal/terminal"
 	"sshc/internal/textencoding"
 	"sshc/internal/validate"
@@ -27,6 +27,8 @@ var (
 	ErrJumpDepth = errors.New("the ProxyJump chain is too deep")
 	// ErrNoHostName は、接続先が決まらない設定を断る。
 	ErrNoHostName = errors.New("this alias resolves to no host name")
+	// ErrRemoteCommandToken は、RemoteCommand に展開できないトークンがある設定を断る。
+	ErrRemoteCommandToken = errors.New("RemoteCommand uses a token that OpenSSH does not accept there; write %% for a literal %")
 )
 
 // Notice は、接続を続行しつつ適用しなかった設定を報告する。
@@ -35,7 +37,8 @@ type Notice struct {
 	Detail  string
 }
 
-// unhonoured は、読みはするが従わないキーワードである。
+// unhonoured は、読みはするが従わないキーワードである。sshc が既に従っている値（unhonouredDefault と
+// no・none）では知らせない。
 //
 // ここに無いものは暗黙に無視される。OpenSSH の全キーワードを列挙するのでは
 // なく、「ユーザーが書いたのに効かない」と気づける必要があるものだけを挙げる。
@@ -51,6 +54,23 @@ var unhonoured = map[string]string{
 	"sendenv":         "the value would come from this application's environment, not from your shell, so sshc sends nothing rather than the wrong thing",
 	"knownhostscommand": "sshc does not run KnownHostsCommand; host keys are checked against the known_hosts files only, " +
 		"and an unknown host is asked about even with StrictHostKeyChecking no or accept-new",
+	"bindaddress":   "sshc lets the operating system choose the local address of the connection",
+	"bindinterface": "sshc lets the operating system choose the network interface of the connection",
+	"addressfamily": "sshc connects over IPv4 or IPv6, whichever answers",
+	"compression":   "sshc does not compress the connection",
+	"pubkeyacceptedalgorithms": "sshc offers every key it may use and signs with an algorithm the server accepts; " +
+		"this list does not limit them",
+	"batchmode":               "sshc still asks in the terminal for a passphrase, a password or an unknown host key",
+	"clearallforwardings":     "sshc opens the forwards the configuration lists",
+	"exitonforwardfailure":    "sshc keeps the connection when a forward cannot be opened, and lists the forward with the reason",
+	"pkcs11provider":          "sshc loads no PKCS#11 library; add the token's keys to ssh-agent instead (ssh-add -s)",
+	"gssapiauthentication":    "sshc has no GSSAPI (Kerberos) authentication",
+	"hostbasedauthentication": "sshc has no host-based authentication",
+}
+
+// unhonouredDefault は、unhonoured のキーワードのうち、sshc の動きと同じになる値である。
+var unhonouredDefault = map[string]string{
+	"addressfamily": "any",
 }
 
 // EnvVar は、チャンネルへ送る環境変数ひとつである。
@@ -156,6 +176,8 @@ type Target struct {
 	// HostKeyAlgorithms は、交渉で名乗るホスト鍵アルゴリズムの順である。
 	// 空なら、すでに known_hosts に持っている鍵の種類が順を決める。
 	HostKeyAlgorithms []string
+	// Algorithms は、交渉で提示する鍵交換・暗号・MAC である。
+	Algorithms TransportAlgorithms
 	// KnownHosts は、ホスト鍵を照合する known_hosts のファイルである。
 	KnownHosts KnownHostsFiles
 	// HostKeyAlias は、known_hosts でこのホストを探して書く名前である。空なら
@@ -167,11 +189,15 @@ type Target struct {
 	// HashKnownHosts は、受け入れた鍵を known_hosts へ書くときに、ホストの欄をハッシュにするかである。
 	HashKnownHosts bool
 
-	SetEnv        []EnvVar
+	SetEnv []EnvVar
+	// KeepAlive は keepalive を送る間隔（ServerAliveInterval）である。0 なら送らない。
 	KeepAlive     time.Duration
 	KeepAliveMax  int
 	RemoteCommand string
-	RequestTTY    string
+	// RemoteCommandProblem は、RemoteCommand のトークンを展開できない理由である。RemoteCommand を実行するのは
+	// 対話のセッションだけなので、組み立てでは断らず、そのセッションを開くときに断る。
+	RemoteCommandProblem error
+	RequestTTY           string
 	// TmuxSession は、シェルの代わりに開く tmux のセッションの名前である。空なら tmux を使わない。
 	// ssh_config の語ではなく、接続先ごとの sshc の設定（「tmuxで開く」）から来る。RemoteCommand が
 	// あれば、それに従って使わない。
@@ -294,7 +320,7 @@ type Resolver func(alias string) (effective.Values, error)
 // 値で展開する。
 func NewTarget(alias string, resolve Resolver, facts effective.LocalFacts) (Target, error) {
 	builder := targetBuilder{resolve: resolve, facts: facts}
-	return builder.build(alias, effective.MaxJumpDepth, nil)
+	return builder.build(targetRequest{alias: alias, depth: effective.MaxJumpDepth})
 }
 
 // NewDirectTarget は、設定ファイルに保存していない接続先から接続ひとつ分を組み立てる。
@@ -307,7 +333,7 @@ func NewDirectTarget(destination validate.DirectDestination, resolve Resolver, f
 	if destination.Port != 0 {
 		written.Port, written.PortExplicit = strconv.Itoa(destination.Port), true
 	}
-	target, err := builder.build(destination.Host, effective.MaxJumpDepth, &written)
+	target, err := builder.build(targetRequest{alias: destination.Host, depth: effective.MaxJumpDepth, written: &written})
 	if err != nil {
 		return Target{}, err
 	}
@@ -321,20 +347,40 @@ type targetBuilder struct {
 	facts   effective.LocalFacts
 }
 
-// build は alias ひとつ分の Target を組み立てる。override は、ProxyJump のリストに
-// 明記された user と port である。
-func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (Target, error) {
-	if depth <= 0 {
+// targetRequest は、組み立てる Target ひとつの指定である。
+type targetRequest struct {
+	alias string
+	// depth は、あと何段の ProxyJump をたどるかである。
+	depth int
+	// written は、ProxyJump のリストやコマンドラインに明記された user と port である。
+	written *effective.Hop
+	// previousHop は、ProxyJump のリストで 1 つ手前に書かれた踏み台のホスト名である。1 つ目の踏み台と、最後の
+	// 接続先では空。
+	previousHop string
+}
+
+// build は alias ひとつ分の Target を組み立てる。
+func (b targetBuilder) build(request targetRequest) (Target, error) {
+	if request.depth <= 0 {
 		return Target{}, ErrJumpDepth
 	}
+	alias, written := request.alias, request.written
 	values, err := b.resolve(alias)
 	if err != nil {
 		return Target{}, err
 	}
 	// ProxyCommand と ProxyJump の両方が書かれた設定は、解決器が OpenSSH と同じく
 	// 先に受理した方だけを残しているので、ここには片方しか届かない。
-	proxyCommand := noneToEmpty(values.First("proxycommand"))
+	proxyCommand, proxyJump := noneToEmpty(values.First("proxycommand")), values.First("proxyjump")
+	// ssh は、リストの 2 つ目からの踏み台へ `ssh -J <手前の踏み台>` で接続する。コマンドラインの -J が、その
+	// 踏み台自身の ProxyJump と ProxyCommand に勝つ。
+	if request.previousHop != "" {
+		proxyCommand, proxyJump = "", ""
+	}
 
+	keepAlive, keepAliveNotices := configTime(values, "serveraliveinterval", defaultKeepAliveInterval)
+	keepAliveMax, keepAliveMaxNotices := configCount(values, "serveralivecountmax", defaultKeepAliveCount)
+	connectTimeout, connectTimeoutNotices := configTime(values, "connecttimeout", 0)
 	target := Target{
 		Alias:          alias,
 		HostName:       values.First("hostname"),
@@ -342,11 +388,10 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 		User:           values.First("user"),
 		IdentitiesOnly: yes(values.First("identitiesonly")),
 		SetEnv:         parseEnv(values.All("setenv")),
-		KeepAlive:      seconds(values.First("serveraliveinterval")),
-		KeepAliveMax:   number(values.First("serveralivecountmax"), 3),
-		RemoteCommand:  noneToEmpty(values.First("remotecommand")),
+		KeepAlive:      keepAlive,
+		KeepAliveMax:   keepAliveMax,
 		RequestTTY:     values.First("requesttty"),
-		Timeout:        seconds(values.First("connecttimeout")),
+		Timeout:        connectTimeout,
 		Strict:         strictHostKeyChecking(values.First("stricthostkeychecking")),
 		Methods:        methodsFrom(values),
 
@@ -361,20 +406,24 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 	// 勝つ。IdentityFile、ProxyCommand、入れ子の ProxyJump はこの直後にトークンを
 	// 展開するため、値の上書きも展開より前に行う。展開後に Target のフィールドだけを
 	// 変えると、認証上の宛先と ProxyCommand が実際に開く宛先が食い違う。
-	if override != nil {
-		if override.UserExplicit {
-			target.User = override.User
+	if written != nil {
+		if written.UserExplicit {
+			target.User = written.User
 		}
-		if override.PortExplicit {
-			target.Port = override.Port
+		if written.PortExplicit {
+			target.Port = written.Port
 		}
 	}
 
 	forwards, forwardNotices := parseForwards(values)
 	target.Forwards = forwards
-	target.AgentForward = yes(values.First("forwardagent"))
+	agentForward, agentForwardNotices := agentForwardFrom(values)
+	target.AgentForward = agentForward
+	algorithms, algorithmNotices := transportAlgorithmsFrom(values)
+	target.Algorithms = algorithms
 
-	notices := append(noticesFor(values), forwardNotices...)
+	notices := slices.Concat(noticesFor(values), forwardNotices, agentForwardNotices, algorithmNotices,
+		keepAliveNotices, keepAliveMaxNotices, connectTimeoutNotices)
 	// トークンを展開するのはここである。解決器は IdentityFile と ProxyJump を
 	// 生のまま返す。`ssh -G` がそうするからだ。%r が指すのは、いま組み立てている
 	// この行き先のユーザーであり、手前のホップのそれではない。
@@ -382,15 +431,15 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 		Alias: alias, HostName: target.HostName, Port: target.Port, RemoteUser: target.User,
 		HostKeyAlias: target.HostKeyAlias,
 	}
-	jump, err := effective.ExpandProxyTokens(values.First("proxyjump"), tokens)
+	hops, err := jumpHops(proxyJump, tokens)
 	if err != nil {
 		return Target{}, err
 	}
-	chain, err := effective.ParseChain(jump)
-	if err != nil {
-		return Target{}, err
+	tokens.JumpHost = request.previousHop
+	if len(hops) > 0 {
+		tokens.JumpHost = hops[len(hops)-1].Host
 	}
-	tokens.JumpHost = jumpHostToken(chain)
+	target.RemoteCommand, target.RemoteCommandProblem = remoteCommandFrom(values, b.facts, tokens)
 	identities, identityNotices := identityPaths(values.All("identityfile"), b.facts, tokens)
 	target.Identities = identities
 	notices = append(notices, identityNotices...)
@@ -411,18 +460,45 @@ func (b targetBuilder) build(alias string, depth int, override *effective.Hop) (
 		}
 		target.ProxyCommand = expanded
 	}
-	if !chain.Disabled {
-		for _, hop := range chain.Hops {
-			stage, err := b.build(hop.Host, depth-1, &hop)
-			if err != nil {
-				return Target{}, err
-			}
-			target.Jump = append(target.Jump, stage)
-			notices = append(notices, stage.Notices...)
+	previousHop := ""
+	for _, hop := range hops {
+		stage, err := b.build(targetRequest{alias: hop.Host, depth: request.depth - 1, written: &hop, previousHop: previousHop})
+		if err != nil {
+			return Target{}, err
 		}
+		previousHop = hop.Host
+		target.Jump = append(target.Jump, stage)
+		notices = append(notices, stage.Notices...)
 	}
 	target.Notices = notices
 	return target, nil
+}
+
+// remoteCommandFrom は RemoteCommand を読み、トークンを展開する。OpenSSH と同じく、環境変数は展開しない
+// （リモートのシェルが読む）。
+func remoteCommandFrom(values effective.Values, facts effective.LocalFacts, tokens effective.TokenTarget) (string, error) {
+	command, err := effective.ExpandTokens(noneToEmpty(values.First("remotecommand")), facts, tokens)
+	if err != nil {
+		return "", ErrRemoteCommandToken
+	}
+	return command, nil
+}
+
+// jumpHops は、ProxyJump の値から、手前から順の踏み台を読む。none と空では空を返す。
+func jumpHops(value string, tokens effective.TokenTarget) ([]effective.Hop, error) {
+	chain, err := effective.ParseChain(value)
+	if err != nil {
+		return nil, err
+	}
+	hops := make([]effective.Hop, 0, len(chain.Hops))
+	for _, hop := range chain.Hops {
+		expanded, err := hop.ExpandTokens(tokens)
+		if err != nil {
+			return nil, err
+		}
+		hops = append(hops, expanded)
+	}
+	return hops, nil
 }
 
 // identityPaths は、IdentityFile の値を、この行き先について OpenSSH が開く鍵の
@@ -453,7 +529,7 @@ func identityPathProblem(err error) string {
 		return "a relative path is opened from the directory ssh starts in, which sshc does not have"
 	case errors.Is(err, effective.ErrOtherUsersHome):
 		return "sshc does not look up another user's home directory"
-	case errors.Is(err, effective.ErrEnvironmentVariable):
+	case errors.Is(err, config.ErrEnvironmentVariable):
 		return err.Error()
 	default:
 		return "it uses a token sshc does not expand"
@@ -513,6 +589,19 @@ func forwardBindNotice(spec ForwardSpec, entry string) string {
 		" listens on this machine and nowhere else"
 }
 
+// agentForwardFrom は ForwardAgent を読む。yes と no のほかは、貸す agent のソケットのパスか、それを持つ環境変数の
+// 名前である。名指されていない agent を代わりに貸すと、その接続先に見せないつもりの鍵を使わせる。
+func agentForwardFrom(values effective.Values) (bool, []Notice) {
+	written := values.First("forwardagent")
+	if written == "" || yes(written) || strings.EqualFold(written, "no") || strings.EqualFold(written, "false") {
+		return yes(written), nil
+	}
+	return false, []Notice{{
+		Keyword: "forwardagent",
+		Detail:  "sshc forwards only the ssh-agent it uses for authentication (ForwardAgent yes), so it forwards none: " + written,
+	}}
+}
+
 func noticesFor(values effective.Values) []Notice {
 	var notices []Notice
 	for _, keyword := range values.Keywords {
@@ -522,7 +611,7 @@ func noticesFor(values effective.Values) []Notice {
 		}
 		// no/none は機能を無効にする指定なので通知しない。
 		switch strings.ToLower(values.First(keyword)) {
-		case "no", "none":
+		case "no", "none", unhonouredDefault[keyword]:
 			continue
 		}
 		notices = append(notices, Notice{Keyword: keyword, Detail: detail})
@@ -532,56 +621,13 @@ func noticesFor(values effective.Values) []Notice {
 
 // hostKeyAlgorithmsFrom は HostKeyAlgorithms の指定を読む。
 //
-// 先頭の一文字は OpenSSH が決めている形である。+ は既定へ足し、- は既定から
-// 外し、^ は既定の先頭へ移す。それ以外は既定を置き換える。外す側だけがパターンを
-// 受け取る。`-ecdsa-sha2-*` のような書き方は、足す側には意味が無い。
-//
 // 何も書かれていなければ nil を返す。そのとき順を決めるのは known_hosts である。
 func hostKeyAlgorithmsFrom(values effective.Values) []string {
-	raw := strings.TrimSpace(values.First("hostkeyalgorithms"))
-	if raw == "" {
+	written := strings.TrimSpace(values.First("hostkeyalgorithms"))
+	if written == "" {
 		return nil
 	}
-	switch raw[0] {
-	case '+':
-		return dedupe(append(slices.Clone(defaultHostKeyAlgorithms), splitList(raw[1:])...))
-	case '^':
-		return dedupe(append(splitList(raw[1:]), defaultHostKeyAlgorithms...))
-	case '-':
-		removed := splitList(raw[1:])
-		kept := make([]string, 0, len(defaultHostKeyAlgorithms))
-		for _, algorithm := range defaultHostKeyAlgorithms {
-			if !sshmatch.PatternList(removed, algorithm, sshmatch.CaseSensitive) {
-				kept = append(kept, algorithm)
-			}
-		}
-		return kept
-	}
-	return dedupe(splitList(raw))
-}
-
-// splitList は、カンマ区切りの並びを読む。空の要素は落とす。
-func splitList(raw string) []string {
-	var listed []string
-	for _, element := range strings.Split(raw, ",") {
-		if element = strings.TrimSpace(element); element != "" {
-			listed = append(listed, element)
-		}
-	}
-	return listed
-}
-
-func dedupe(listed []string) []string {
-	kept := make([]string, 0, len(listed))
-	seen := map[string]bool{}
-	for _, element := range listed {
-		if seen[element] {
-			continue
-		}
-		seen[element] = true
-		kept = append(kept, element)
-	}
-	return kept
+	return algorithmListFrom(written, defaultHostKeyAlgorithms)
 }
 
 func methodsFrom(values effective.Values) Methods {
@@ -655,20 +701,4 @@ func noneToEmpty(value string) string {
 		return ""
 	}
 	return value
-}
-
-func seconds(value string) time.Duration {
-	parsed, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || parsed <= 0 {
-		return 0
-	}
-	return time.Duration(parsed) * time.Second
-}
-
-func number(value string, fallback int) int {
-	parsed, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || parsed < 0 {
-		return fallback
-	}
-	return parsed
 }

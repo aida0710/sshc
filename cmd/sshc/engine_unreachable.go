@@ -53,6 +53,28 @@ func explainEngineUnreachable(ctx context.Context, err error) error {
 	}
 }
 
+// engineUnreachable は、コマンドの要求を送る前に、engine に届かなかったことを表す。どのコマンドでも、sshc status と
+// 同じ文（explainEngineUnreachable）で伝える。要求を送ったあとの失敗には使わない。
+type engineUnreachable struct {
+	explained error
+	cause     error
+}
+
+func (e engineUnreachable) Error() string { return e.explained.Error() }
+
+// Unwrap は、案内と元の失敗の両方を返す。--json の種別は、動いていないなら案内から、ほかは元の失敗から決まる。
+func (e engineUnreachable) Unwrap() []error { return []error{e.explained, e.cause} }
+
+// asEngineUnreachable は、engine に届かなかった err に案内を付ける。取り消しは、呼び出し側の言い方に任せるので
+// そのまま返す。
+func asEngineUnreachable(ctx context.Context, err error) error {
+	explained := explainEngineUnreachable(ctx, err)
+	if errors.Is(explained, errInterrupted) {
+		return err
+	}
+	return engineUnreachable{explained: explained, cause: err}
+}
+
 func isEngineNotRunning(err error) bool {
 	var notRunning engineNotRunning
 	return errors.As(err, &notRunning)

@@ -1213,6 +1213,8 @@ export const en = {
   "terminal.rowProblem.noNetwork": "No network",
   "terminal.rowProblem.hostUnreachable": "Not reachable",
   "terminal.rowProblem.closed": "Closed by the other side",
+  "terminal.rowProblem.closedBeforeGreeting": "No SSH answer",
+  "terminal.rowProblem.forwardingProhibited": "Jump host refused forwarding",
   "terminal.rowProblem.hostKeyChanged": "Host key changed",
   "terminal.rowProblem.hostKey": "Host key not accepted",
   "terminal.rowProblem.authentication": "Authentication failed",
@@ -1222,6 +1224,8 @@ export const en = {
   "terminal.connectNoNetwork": "Cannot reach the network. Check {shownMachine}'s network connection.",
   "terminal.connectHostUnreachable": "The connection cannot be reached. Check the network and its power.",
   "terminal.connectClosed": "The other side closed the connection. Check its SSH server.",
+  "terminal.connectClosedBeforeGreeting": "The connection closed before an SSH server answered. Check the port number and the host's SSH server.",
+  "terminal.connectForwardingProhibited": "The jump host does not allow TCP forwarding. Check AllowTcpForwarding and PermitOpen on the jump host.",
   "terminal.connectFailed":
     "The connection could not be established. The reason is shown in the terminal. Check the settings and network, then reconnect.",
   "terminal.reconnectFailed":
@@ -1439,7 +1443,7 @@ export const en = {
   "terminal.forwardSavedStopHint":
     "Stopping it here does not remove it from the connection settings.",
   "terminal.forwardRetryHint":
-    "Fix the local port conflict, then reconnect this SSH session to retry the saved forwarding.",
+    "Fix the cause, then reconnect this SSH session to start it again.",
   "terminal.forwardAgentLabel": "SSH agent",
   "terminal.forwardStop": "Stop",
   "terminal.forwardStopped": "The forwarding was stopped.",
@@ -1458,7 +1462,7 @@ export const en = {
     "The forwarding is active and was saved to the connection.",
   "terminal.forwardPausedReconnect":
     "Forwarding listeners are unavailable while this SSH connection is reconnecting.",
-  "terminal.forwardBindFailed": "The local port could not be opened: {detail}",
+  "terminal.forwardStartFailed": "The forwarding could not be started: {detail}",
   "terminal.forwardUnavailable":
     "This SSH connection cannot change forwarding in its current state.",
   "terminal.forwardInvalid":
@@ -1468,7 +1472,7 @@ export const en = {
   "terminal.forwardFailed": "The forwarding operation could not be completed.",
   "terminal.forwardProblem.addressInUse": "The local port is already in use.",
   "terminal.forwardProblem.permissionDenied": "Opening the local port is not permitted.",
-  "terminal.forwardProblem.remoteDenied": "The SSH server refused the listener. Check its forwarding policy and whether the remote port is already in use.",
+  "terminal.forwardProblem.remoteDenied": "The SSH server refused the listener. Check whether the port is already in use there, and AllowTcpForwarding and PermitListen of its sshd.",
   "terminal.forwardProblem.remoteTimeout": "The SSH server did not answer in time, so the SSH connection was closed. Reconnect before trying again.",
   "terminal.forwardProblem.remoteProhibited": "The host does not allow forwarding.",
   "terminal.forwardProblem.destinationRefused": "Nothing on the host is listening on this port.",
@@ -3378,6 +3382,8 @@ export const en = {
   "configDiagnostic.includeDepthExceededMany": "{count} Include lines were not read because they are nested too deeply",
   "configDiagnostic.includeUnsupported": "This Include's path uses a form sshc cannot expand: {detail} ({where})",
   "configDiagnostic.includeUnsupportedMany": "{count} Include lines use paths sshc cannot expand",
+  "configDiagnostic.includeVariableUnset": "This Include's path uses {detail}, which is not set in the environment of the sshc engine ({where})",
+  "configDiagnostic.includeVariableUnsetMany": "{count} Include lines were not read because an environment variable is not set",
   "configDiagnostic.includeEmpty": "This Include has no path ({where})",
   "configDiagnostic.includeEmptyMany": "{count} Include lines have no path",
   "configDiagnostic.unstructuredLine": "sshc cannot read this line; it can only be edited as text ({where})",

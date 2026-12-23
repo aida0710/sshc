@@ -3,6 +3,7 @@ package effective_test
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 
 	"sshc/internal/effective"
@@ -43,10 +44,39 @@ func TestParseChainReadsEveryDestinationForm(t *testing.T) {
 	}
 }
 
+// 期待する値は、`ssh -G`（OpenSSH 10.2p1）で確かめたもの。ただし IPv6 のアドレスの ssh:// は、OpenSSH が断る。
+func TestParseChainReadsSSHURIs(t *testing.T) {
+	for value, want := range map[string]effective.Hop{
+		"ssh://gw":            {Host: "gw", Port: "22"},
+		"ssh://gw:2222":       {Host: "gw", Port: "2222", PortExplicit: true},
+		"ssh://gw:2222/":      {Host: "gw", Port: "2222", PortExplicit: true},
+		"ssh://bob@gw":        {Host: "gw", Port: "22", User: "bob", UserExplicit: true},
+		"ssh://bob@gw:2222":   {Host: "gw", Port: "2222", User: "bob", UserExplicit: true, PortExplicit: true},
+		"ssh://bob%40x@gw":    {Host: "gw", Port: "22", User: "bob@x", UserExplicit: true},
+		"ssh://bob;x=y@gw":    {Host: "gw", Port: "22", User: "bob", UserExplicit: true},
+		"ssh://[2001:db8::1]": {Host: "2001:db8::1", Port: "22"},
+	} {
+		chain, err := effective.ParseChain(value + ",inner")
+		if err != nil || len(chain.Hops) != 2 {
+			t.Errorf("ParseChain(%q) = %#v, %v", value, chain, err)
+			continue
+		}
+		want.Raw = value
+		if chain.Hops[0] != want {
+			t.Errorf("ParseChain(%q) = %#v, want %#v", value, chain.Hops[0], want)
+		}
+	}
+	for _, invalid := range []string{"ssh://", "ssh://@gw", "ssh://gw/path", "ssh://bob@corp@gw", "ssh://a%zz@gw", "sftp://gw", "gw/path"} {
+		if _, err := effective.ParseChain(invalid); !errors.Is(err, effective.ErrInvalidJump) {
+			t.Errorf("ParseChain(%q) = %v, want ErrInvalidJump", invalid, err)
+		}
+	}
+}
+
 func TestExpandRouteFollowsCommaSeparatedAndNestedJumps(t *testing.T) {
 	graph := graphFor(t, map[string]string{
 		testConfig: "Host target\n" +
-			"\tProxyJump ops@edge:2201,inner\n" +
+			"\tProxyJump inner,ops@edge:2201\n" +
 			"Host edge\n" +
 			"\tHostName 192.0.2.7\n" +
 			"\tPort 22\n" +
@@ -68,34 +98,41 @@ func TestExpandRouteFollowsCommaSeparatedAndNestedJumps(t *testing.T) {
 	if first.Order != 1 || first.Depth != 0 || first.Parent != "target" {
 		t.Errorf("stage 0 position = %#v", first)
 	}
-	if first.Hostname != "192.0.2.7" || first.User != "ops" || first.Port != "2201" {
+	if first.Hostname != "10.1.1.5" || first.User != "deploy" || first.Port != "22" {
 		t.Errorf("stage 0 destination = %#v", first)
 	}
 
-	second := stages[1]
-	if second.Depth != 0 || second.Hostname != "10.1.1.5" || second.User != "deploy" || second.Port != "22" {
-		t.Errorf("stage 1 = %#v", second)
-	}
-
-	nested := stages[2]
+	nested := stages[1]
 	if nested.Depth != 1 || nested.Parent != "inner" || nested.Hostname != "192.0.2.7" {
 		t.Errorf("nested stage = %#v", nested)
+	}
+
+	second := stages[2]
+	if second.Depth != 0 || second.Hostname != "192.0.2.7" || second.User != "ops" || second.Port != "2201" {
+		t.Errorf("stage 2 = %#v", second)
+	}
+}
+
+// ssh は、2 つ目からの踏み台へ `ssh -J <手前の踏み台>` で接続する。コマンドラインの -J が、その踏み台自身の
+// ProxyJump に勝つ。
+func TestExpandRouteIgnoresTheProxyJumpOfAHopReachedThroughAnother(t *testing.T) {
+	graph := graphFor(t, map[string]string{
+		testConfig: "Host target\n\tProxyJump gw,inner\nHost inner\n\tHostName 192.0.2.5\n\tProxyJump gw\n",
+	})
+	stages, complexities := effective.ExpandRoute(graph, "target", effective.LocalFacts{})
+	if len(complexities) != 0 || len(stages) != 2 || stages[0].Hop.Host != "gw" || stages[1].Hop.Host != "inner" {
+		t.Fatalf("stages = %#v, complexities = %#v, want gw then inner", stages, complexities)
 	}
 }
 
 // TestExpandRouteBoundsAWideRoute は、MaxJumpDepth が制限しない唯一の形を守る。
-// カンマ区切りリストの各ホップが自身のリストを持ちうるので、段数は和ではなく
-// リスト長の積として増える。3 ホップ 8 段なら 9840 段であり、30 ホップ 8 段なら、
-// どんなレスポンスにも収まりうる大きさを
-// はるかに超える。
+// カンマ区切りリストの長さには上限が無い。
 func TestExpandRouteBoundsAWideRoute(t *testing.T) {
-	contents := ""
-	for level := 1; level < 9; level++ {
-		next := strconv.Itoa(level + 1)
-		contents += "Host h" + strconv.Itoa(level) + "\n" +
-			"\tProxyJump h" + next + ",h" + next + ",h" + next + "\n"
+	hops := make([]string, effective.MaxRouteStages+1)
+	for index := range hops {
+		hops[index] = "h" + strconv.Itoa(index+2)
 	}
-	contents += "Host h9\n\tHostName 198.51.100.9\n"
+	contents := "Host h1\n\tProxyJump " + strings.Join(hops, ",") + "\n"
 
 	stages, complexities := effective.ExpandRoute(graphFor(t, map[string]string{testConfig: contents}), "h1", effective.LocalFacts{})
 	if len(stages) > effective.MaxRouteStages {

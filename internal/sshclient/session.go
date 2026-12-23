@@ -311,7 +311,7 @@ func (s *Session) sendWindowChange() error {
 // リモートのシェルの待ちが解けて、輸送が落ちたものとして終わる（再接続はそこから始まる）。
 func (s *Session) CheckTransport(limit time.Duration) (answered bool) {
 	s.mutex.Lock()
-	client := s.client
+	client, closers := s.client, s.closers
 	s.mutex.Unlock()
 	if client == nil {
 		return false
@@ -324,7 +324,7 @@ func (s *Session) CheckTransport(limit time.Duration) (answered bool) {
 		return false
 	}
 	s.closingTrace.say(connectionlog.Detailed, "ネットワークの切り替え後にSSH接続が応答しないため、切断します：%v", err)
-	_ = client.Close()
+	closeAll(closers)
 	return false
 }
 
@@ -360,8 +360,8 @@ func (s *Session) Close() error {
 		remote, closers := s.remote, s.closers
 		s.client = nil
 		s.mutex.Unlock()
-		// Remote listener cancellation needs a reply. Closing transport first
-		// releases that wait even when the server has stopped answering requests.
+		// 転送とチャンネルを閉じる処理は、相手の返事を待つ。輸送を先に閉じると、相手が応答しなくなっていても
+		// その待ちが終わる。SFTP のチャンネルも、輸送と一緒に終わる（session_sftp.go）。
 		closeAll(closers)
 		s.forwarded.close()
 		if remote != nil {

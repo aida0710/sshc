@@ -31,7 +31,7 @@ export function describeForwardFailure(t: Translate, caught: unknown): string {
     if (caught.code === "terminal_forward_bind_failed") {
       const reason = caught.problem?.reason ?? "";
       if (forwardProblemIsSpecific(reason)) return describeForwardProblem(t, reason);
-      if (caught.problem?.detail) return t("terminal.forwardBindFailed", { detail: caught.problem.detail });
+      if (caught.problem?.detail) return t("terminal.forwardStartFailed", { detail: caught.problem.detail });
     }
     // 開く前に確かめた転送先へ、接続先からつなげなかった（checkDestination）。
     if (caught.code === "terminal_forward_unreachable") return describeForwardProblem(t, caught.problem?.reason ?? "");

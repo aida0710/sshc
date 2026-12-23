@@ -199,6 +199,8 @@ describe("SessionList", () => {
     ["connect_host_not_found", "Name not found"],
     ["connect_no_network", "No network"],
     ["connect_closed", "Closed by the other side"],
+    ["connect_closed_before_greeting", "No SSH answer"],
+    ["connect_forwarding_prohibited", "Jump host refused forwarding"],
     ["host_key_changed", "Host key changed"],
     ["authentication_rejected", "Authentication failed"],
   ])("says why a session ended with %s in a few words", (problem, words) => {

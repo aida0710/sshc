@@ -188,12 +188,15 @@ func TestTheConnectionLogSaysWhichForwardsOpenedAndWhichDidNot(t *testing.T) {
 		{Kind: terminal.ForwardLocal, ListenPort: localPort, To: "10.0.0.5:80"},
 		{Kind: terminal.ForwardDynamic, ListenPort: dynamicPort},
 		{Kind: terminal.ForwardLocal, ListenPort: takenPort, To: "10.0.0.6:80"},
+		{Kind: terminal.ForwardRemote, ListenPort: "9080", To: "127.0.0.1:3000"},
 	})
 
 	for _, line := range []string{
 		"[sshc] ポート転送を開始しました：127.0.0.1:" + localPort + " → 10.0.0.5:80\r\n",
 		"[sshc] ポート転送を開始しました：127.0.0.1:" + dynamicPort + "（SOCKS5プロキシ）\r\n",
-		"[sshc] 127.0.0.1:" + takenPort + "のポート転送を開始できませんでした：",
+		"[sshc] 127.0.0.1:" + takenPort + "のポート転送を開始できませんでした：ローカルのポートはすでに使われています。\r\n",
+		"[sshc] SSH接続先の127.0.0.1:9080のポート転送を開始できませんでした：SSHサーバーが待ち受けを拒否しました。" +
+			"接続先のポートの使用状況と、sshdのAllowTcpForwardingとPermitListenを確認してください。\r\n",
 	} {
 		if !strings.Contains(connectionLog, line) {
 			t.Errorf("the connection log does not have %q: %q", line, connectionLog)

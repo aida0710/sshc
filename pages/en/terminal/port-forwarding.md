@@ -45,7 +45,7 @@ Select **Remote tunnel** in the connection's forwarding settings, or add a tempo
 RemoteForward 9080 127.0.0.1:3000
 ```
 
-The server must allow remote forwarding, for example with `AllowTcpForwarding remote` or `yes`. A server denial is reported without ending the Terminal session. SSH does not include a reason in its negative reply, so check the server policy and whether the port is already occupied.
+The server must allow remote forwarding, for example with `AllowTcpForwarding remote` or `yes`. A server denial is reported without ending the Terminal session. SSH does not include a reason in its negative reply, so check whether the port is already in use there, and `AllowTcpForwarding` and `PermitListen` of its sshd.
 
 - The bind request always uses `127.0.0.1`, even when the config asks for a different address.
 - Connections whose reported origin is not loopback are rejected.

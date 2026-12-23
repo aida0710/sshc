@@ -86,7 +86,7 @@ func waitForReadyEngine(ctx context.Context, stateDir string, readiness engineRe
 			if childFailure != nil {
 				return handoff.Handoff{}, errors.Join(childFailure, err)
 			}
-			return handoff.Handoff{}, readiness.timeoutError(ctx, err)
+			return handoff.Handoff{}, readiness.timeoutError(ctx, explainUnfinishedStop(stateDir, err))
 		case exit := <-exited:
 			childFailure = &engineExitedError{exit: exit}
 			running, err := isEngineRunning(stateDir)
@@ -105,7 +105,7 @@ func waitForReadyEngine(ctx context.Context, stateDir string, readiness engineRe
 }
 
 func (readiness engineReadiness) timeoutError(ctx context.Context, probeError error) error {
-	if readiness.failureDetail == nil {
+	if readiness.failureDetail == nil || errors.As(probeError, new(engineStillStopping)) {
 		return probeError
 	}
 	detail := readiness.failureDetail(ctx)
@@ -123,7 +123,7 @@ func (readiness engineReadiness) probe(ctx context.Context, stateDir string, cli
 	if pid == 0 {
 		return handoff.Handoff{}, errors.New("engine readiness was not published")
 	}
-	found, err := verifiedHandoff(ctx, stateDir, client)
+	found, err := provenHandoff(ctx, stateDir, client)
 	if err != nil {
 		return handoff.Handoff{}, err
 	}
