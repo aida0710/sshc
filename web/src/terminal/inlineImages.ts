@@ -1,6 +1,7 @@
 import { ImageAddon } from "@xterm/addon-image";
 import type { Terminal } from "@xterm/xterm";
-import { attachKittyImageGuard, maxKittyControlLength } from "./kittyImageGuard";
+import { maxKittyControlLength } from "./kittyImageGuard";
+import { attachKittyImages } from "./kittyImages";
 
 // Every open terminal keeps its own image store and several sessions can be
 // open at once, on a phone too, so each store is far below the addon's 128 MB.
@@ -8,6 +9,8 @@ import { attachKittyImageGuard, maxKittyControlLength } from "./kittyImageGuard"
 const imageStorageLimitMB = 32;
 // Images sent only to be stored (a=t) get the same room as the displayed ones.
 const storedOnlyByteLimit = imageStorageLimitMB * 1_000_000;
+// 置き場所文字の所に描く kitty の画像（U=1）は addon の枠の外で持つので、同じだけの枠を別に取る。
+const virtualPlacementByteLimit = imageStorageLimitMB * 1_000_000;
 // The addon's default: 4096 × 4096 pixels, 64 MiB once decoded to RGBA.
 const imagePixelLimit = 4096 * 4096;
 // xterm hands an APC handler registered through its public API at most this
@@ -30,17 +33,15 @@ export function attachInlineImages(view: Terminal): { dispose(): void } {
     kittySizeLimit: kittyImageByteLimit,
   });
   view.loadAddon(addon);
-  const kittyGuard = attachKittyImageGuard({
-    parser: view.parser,
-    images: addon,
-    limits: { pixelLimit: imagePixelLimit, imageByteLimit: kittyImageByteLimit, storedOnlyByteLimit },
-    // As typed input, so that an answer found again in replayed output is
-    // held back like xterm.js's own answers.
-    answer: (response) => view.input(response, false),
+  const kittyImages = attachKittyImages(view, addon, {
+    pixelLimit: imagePixelLimit,
+    imageByteLimit: kittyImageByteLimit,
+    storedOnlyByteLimit,
+    virtualPlacementByteLimit,
   });
   return {
     dispose() {
-      kittyGuard.dispose();
+      kittyImages.dispose();
       addon.dispose();
     },
   };

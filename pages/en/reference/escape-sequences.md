@@ -41,7 +41,7 @@ These OSC sequences are not taken:
 | Sequence | What it does | Notes |
 | --- | --- | --- |
 | DCS (SIXEL) | Images | [Images and character widths](/en/features/terminal#images-and-character-widths) |
-| APC `G` (kitty graphics protocol) | Images | Only images sent as data are shown |
+| APC `G` (kitty graphics protocol) | Images | Only images sent as data are shown. Unicode placeholders (`U=1` and U+10EEEE) are supported, and feature queries (`a=q` with `e=`) are answered |
 | Kitty keyboard protocol | Keyboard | Answers the query and switches as requested |
 | Mode 5522 (paste events) | Paste | While a program has it on, a paste is not typed: the program is told which forms were pasted (text/plain, image/png and so on) and given a one-time password to read them |
 | DECSSDT (`CSI Ps $ ~`), DECSASD (`CSI Ps $ }`) | Status line | The VT320 status line. The line a program writes (DECSSDT 2) is shown as one line under the terminal, and output after DECSASD 1 goes there. While it is shown, programs are told the terminal has one row fewer. The indicator line the terminal writes (DECSSDT 1) is not shown |

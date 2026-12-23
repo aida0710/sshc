@@ -1,5 +1,7 @@
 import type { IDisposable, IParser } from "@xterm/xterm";
 import { createInflatedSizeMeter } from "./inflatedSizeMeter";
+import { kittyFormats, parseKittyCommand, type KittyCommand } from "./kittyCommand";
+import { kittyFeatureReply } from "./kittyFeatureQuery";
 import { createKittyStoredImages } from "./kittyStoredImages";
 
 export type KittyImageLimits = {
@@ -15,8 +17,6 @@ export type KittyImageLimits = {
 
 // The image addon ignores a command whose control data is longer than this.
 export const maxKittyControlLength = 512;
-const pngFormat = 100;
-const rgbaFormat = 32;
 const rgbaBytesPerPixel = 4;
 const rgbBytesPerPixel = 3;
 // The PNG signature and the IHDR chunk's length and type take 16 bytes; the
@@ -27,51 +27,6 @@ const ihdrType = [0x49, 0x48, 0x44, 0x52];
 // Keys a later chunk of a transmission may carry. Any other key describes a
 // new image, which the image addon would decode on its own terms.
 const continuationKeys = new Set(["m", "q", "i"]);
-
-type KittyCommand = {
-  keys: string[];
-  quiet: number;
-  action: string;
-  format: number;
-  width: number;
-  height: number;
-  compressed: boolean;
-  more: boolean;
-  medium: string;
-  id: number | undefined;
-  imageNumber: number | undefined;
-  placement: number | undefined;
-  deleteSelector: string;
-};
-
-// Values and defaults follow @xterm/addon-image's parser, so both sides read
-// the same command the same way.
-function parseKittyCommand(control: string): KittyCommand {
-  const values = new Map<string, string>();
-  for (const part of control.split(",")) {
-    const separator = part.indexOf("=");
-    if (separator >= 0) values.set(part.slice(0, separator), part.slice(separator + 1));
-  }
-  const numberAt = (key: string) => {
-    const value = values.get(key);
-    return value === undefined ? undefined : Number.parseInt(value, 10);
-  };
-  return {
-    keys: [...values.keys()],
-    quiet: numberAt("q") ?? 0,
-    action: values.get("a") ?? "t",
-    format: numberAt("f") ?? rgbaFormat,
-    width: numberAt("s") ?? 0,
-    height: numberAt("v") ?? 0,
-    compressed: values.get("o") === "z",
-    more: numberAt("m") === 1,
-    medium: values.get("t") ?? "d",
-    id: numberAt("i"),
-    imageNumber: numberAt("I"),
-    placement: numberAt("p"),
-    deleteSelector: values.get("d") ?? "a",
-  };
-}
 
 // pngPixels reads the pixel count from a PNG's header, or null if it is not one.
 function pngPixels(header: Uint8Array): number | null {
@@ -176,6 +131,8 @@ const refusedAsNoRoom = "ENOSPC:stored images exceed the terminal's limit; delet
 const refusedPlacement = "EBUSY:too many placements to decode at once; place it again later";
 
 type Transmission = {
+  // command は、画像を送り始めた最初のかたまりの命令である。続きのかたまりは、画像の説明を持たない。
+  command: KittyCommand;
   refused: boolean;
   // Why the image was refused, sent back once its last chunk has arrived.
   refusal?: string;
@@ -196,6 +153,7 @@ type Transmission = {
 // newTransmission is the state of an image that has not been checked yet.
 function newTransmission(command: KittyCommand): Transmission {
   return {
+    command,
     refused: false,
     answered: false,
     handedOver: false,
@@ -212,7 +170,7 @@ function startTransmission(command: KittyCommand, limits: KittyImageLimits): Tra
   // Only transmitted images get stored and decoded. Queries and placements
   // never decode a payload, and other media are refused by the addon.
   if (!transmission.stores) return transmission;
-  if (command.format === pngFormat) {
+  if (command.format === kittyFormats.png) {
     const onPixels = (pixels: number) => { transmission.pixels = pixels; };
     transmission.check = command.compressed
       ? compressedCheck({ inflatedLimit: limits.imageByteLimit, png: { pixelLimit: limits.pixelLimit, onPixels } })
@@ -234,11 +192,16 @@ function startTransmission(command: KittyCommand, limits: KittyImageLimits): Tra
   }
   transmission.pixels = pixels;
   if (command.compressed) {
-    const bytesPerPixel = command.format === rgbaFormat ? rgbaBytesPerPixel : rgbBytesPerPixel;
+    const bytesPerPixel = command.format === kittyFormats.rgba ? rgbaBytesPerPixel : rgbBytesPerPixel;
     transmission.check = compressedCheck({ inflatedLimit: pixels * bytesPerPixel });
   }
   return transmission;
 }
+
+export type KittyImageGuard = IDisposable & {
+  // forget は、addon が捨てた画像を数えなくする。
+  forget(id: number): void;
+};
 
 // attachKittyImageGuard refuses kitty graphics images (APC G) that would
 // decode or inflate past the limits. @xterm/addon-image only checks the pixel
@@ -251,15 +214,17 @@ function startTransmission(command: KittyCommand, limits: KittyImageLimits): Tra
 // chunk without i under the last unfinished image. The guard therefore allows
 // one unfinished image at a time, as the protocol asks of programs, so that a
 // chunk it keeps from the addon can never land in another image.
-export function attachKittyImageGuard({ parser, images, limits, answer, now = () => performance.now() }: {
+export function attachKittyImageGuard({ parser, images, handing, limits, answer, now = () => performance.now() }: {
   parser: IParser;
   images: { reset(): unknown };
+  // handing は、検査を通って addon が扱う命令を、addon に渡る直前に知らせる。
+  handing: (command: KittyCommand) => void;
   limits: KittyImageLimits;
   // answer sends a kitty graphics response to the program, as typed input.
   answer: (response: string) => void;
   // now is the clock, in milliseconds, that refills the placement budget.
   now?: () => number;
-}): IDisposable {
+}): KittyImageGuard {
   const stored = createKittyStoredImages({ pixelLimit: limits.pixelLimit, storedOnlyByteLimit: limits.storedOnlyByteLimit, now });
   // The addon gives up on an image whose base64 is longer than this.
   const maxEncodedLength = Math.ceil(limits.imageByteLimit * 4 / 3);
@@ -267,7 +232,7 @@ export function attachKittyImageGuard({ parser, images, limits, answer, now = ()
   // it by: i, else 0.
   let unfinished: { key: number; transmission: Transmission } | undefined;
 
-  const forget = () => {
+  const abandonUnfinished = () => {
     unfinished?.transmission.check?.cancel();
     unfinished = undefined;
   };
@@ -323,16 +288,24 @@ export function attachKittyImageGuard({ parser, images, limits, answer, now = ()
     if (control.length > maxKittyControlLength) return false;
     const command = parseKittyCommand(control);
     if (command.id !== undefined && command.imageNumber !== undefined) return false;
+    if (command.action === "q" && command.values.has("e")) {
+      if (command.id !== undefined && command.quiet < 1) answer(kittyFeatureReply(command));
+      return true;
+    }
     if (command.action === "d") {
+      handing(command);
       const all = command.deleteSelector === "a" || command.deleteSelector === "A";
       const byId = command.deleteSelector === "i" || command.deleteSelector === "I";
       if (all) stored.cleared();
       if (byId && command.id !== undefined) stored.deleted(command.id);
-      if (all || (byId && command.id === unfinished?.key)) forget();
+      if (all || (byId && command.id === unfinished?.key)) abandonUnfinished();
       return false;
     }
     if (command.action === "p") {
-      if (command.id === undefined || stored.mayPlace(command.id)) return false;
+      if (command.id === undefined || stored.mayPlace(command.id)) {
+        handing(command);
+        return false;
+      }
       if (command.quiet < 2) {
         const placement = command.placement === undefined ? "" : `,p=${command.placement}`;
         answer(`\u001b_Gi=${command.id}${placement};${refusedPlacement}\u001b\\`);
@@ -357,10 +330,10 @@ export function attachKittyImageGuard({ parser, images, limits, answer, now = ()
       transmission = unfinished.transmission;
       // A chunk for another image, or one that describes an image again,
       // would be read by the addon differently from how it was checked.
-      if (key !== unfinished.key || command.keys.some((name) => !continuationKeys.has(name))) {
+      if (key !== unfinished.key || [...command.values.keys()].some((name) => !continuationKeys.has(name))) {
         refuse(transmission, refusedAsInterleaved);
         answerRefusal(transmission);
-        forget();
+        abandonUnfinished();
         // The chunk that broke in is dropped as well; nothing of it is checked.
         if (!command.more) answerRefusal({ ...newTransmission(command), refused: true, refusal: refusedAsInterleaved });
         return true;
@@ -371,6 +344,7 @@ export function attachKittyImageGuard({ parser, images, limits, answer, now = ()
     const last = !command.more;
     const answerIfLast = (kept: boolean) => {
       if (!last) return kept;
+      if (!kept) handing(transmission.command);
       answerRefusal(transmission);
       if (transmission.stores && !transmission.refused) {
         // Kitty has no image 0: an image without i is numbered by the addon.
@@ -391,20 +365,21 @@ export function attachKittyImageGuard({ parser, images, limits, answer, now = ()
     // RIS and DECSTR make the addon drop its images and unfinished ones. Returning
     // false lets xterm and the addon handle them as before.
     parser.registerEscHandler({ final: "c" }, () => {
-      forget();
+      abandonUnfinished();
       stored.cleared();
       return false;
     }),
     parser.registerCsiHandler({ intermediates: "!", final: "p" }, () => {
-      forget();
+      abandonUnfinished();
       stored.cleared();
       return false;
     }),
   ];
   return {
+    forget: stored.deleted,
     dispose() {
       for (const registration of registrations) registration.dispose();
-      forget();
+      abandonUnfinished();
     },
   };
 }
