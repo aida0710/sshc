@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { ProgramProgress } from "./programProgress";
 import type { ShownProgramStatus } from "./programStatus";
-import { useSharedTurn } from "../ui/useSharedTurn";
+import { WorkingMark } from "../ui/WorkingMark";
 import { sessionMarkerClass, sessionWaitsForConnection } from "./sessionStatus";
 
 // The connection dot takes the size of the program status marks, an 11px circle,
@@ -67,15 +67,12 @@ export function SessionMarker({ session, unread, programStatus, programProgress 
   return <span aria-hidden="true" className={`${markerCircle} transition-[background-color,box-shadow] ${sessionMarkerClass(session, unread)}`} />;
 }
 
-const workingRowMarkTones = { accent: "bg-accent text-accent", notice: "bg-notice-ink text-notice-ink" } as const;
+const workingRowMarkTones = { accent: "text-accent", notice: "text-notice-ink" } as const;
 
-// WorkingRowMark は、どこまでか分からないまま進んでいるあいだの印である。形と動きは WorkingMark と同じ
-// （index.css の .sshc-working-mark）で、大きさと位置は行のほかの印にそろえる。部品を分けてあるのは、いつ出た
-// 印も、出たときにほかの行の印と向きと形をそろえるため。
+// WorkingRowMark は、どこまでか分からないまま進んでいるあいだの印である。大きさと位置を、行のほかの印にそろえる。
 function WorkingRowMark({ tone, source }: {
   tone: keyof typeof workingRowMarkTones;
   source: { "data-program-progress": "indeterminate" } | { "data-program-status": "working" } | { "data-connection": "waiting" };
 }) {
-  const mark = useSharedTurn<HTMLSpanElement>();
-  return <span ref={mark} aria-hidden="true" {...source} className={`${markerCircle} sshc-working-mark ${workingRowMarkTones[tone]}`} />;
+  return <WorkingMark {...source} className={`${markerCircle} ${workingRowMarkTones[tone]}`} />;
 }
