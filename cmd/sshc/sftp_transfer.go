@@ -218,6 +218,9 @@ func sftpDownloadFile(ctx context.Context, batch sftpTransferBatch, file sftpCLI
 	written, copyErr := io.Copy(io.MultiWriter(temporary, digest), download)
 	stopRefreshing()
 	closeResponseErr := response.Body.Close()
+	if errors.Is(copyErr, io.ErrUnexpectedEOF) {
+		return errSFTPRelayCutShort
+	}
 	if copyErr != nil {
 		return copyErr
 	}

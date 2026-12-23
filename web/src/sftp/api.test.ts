@@ -237,6 +237,33 @@ describe("sftpApi resumable download", () => {
     expect(new Headers(request?.headers).get("If-Range")).toBeNull();
   });
 
+  it.each([
+    { reason: "no permission to read the file", status: 403, code: "sftp_permission_denied", directory: false },
+    { reason: "a file that is gone", status: 404, code: "sftp_not_found", directory: false },
+    { reason: "a folder that cannot go into a ZIP", status: 422, code: "sftp_unsupported_entry", directory: true },
+  ])("fails a download with the engine's own reason: $reason", async ({ status, code, directory }) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(
+      JSON.stringify({ code, message: "request rejected" }), { status, headers: { "Content-Type": "application/problem+json" } },
+    ));
+
+    const refused = sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory }, {
+      onChunk: () => undefined,
+    });
+    await expect(refused).rejects.toMatchObject({ code });
+  });
+
+  it("lets go of the connection when what arrived cannot be taken", async () => {
+    const abandoned = vi.fn();
+    const body = new ReadableStream<Uint8Array>({ pull: (controller) => controller.enqueue(new Uint8Array(4)), cancel: abandoned });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(body, { status: 200, headers: { ETag: '"revision-1"' } }));
+
+    const refused = sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false }, {
+      onChunk: () => { throw new Error("sftp_conflict"); },
+    });
+    await expect(refused).rejects.toThrow("sftp_conflict");
+    expect(abandoned).toHaveBeenCalledOnce();
+  });
+
   it("does not ask to relay a folder archive", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("zip", { status: 200, headers: { "Content-Length": "3", ETag: '"archive-1"' } }));

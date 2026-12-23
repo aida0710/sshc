@@ -33,7 +33,7 @@ The kind of transfer decides the path the data takes and what happens when the b
 | Transfer | Path of the data | When the browser closes |
 | --- | --- | --- |
 | Upload | Browser → engine → host | Bytes stop |
-| File download | Host → engine's spool → browser | Bytes stop |
+| File download | Host → engine → browser | Stops, and restarts from the beginning |
 | Folder ZIP download | Host → ZIP built by the engine → browser | Stops, and restarts from the beginning |
 | Transfer with the engine's files | Engine's machine ↔ host | Continues |
 | Remote-to-remote copy or move | Host → engine → another host | Continues |

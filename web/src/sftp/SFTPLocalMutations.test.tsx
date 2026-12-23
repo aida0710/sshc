@@ -8,7 +8,7 @@ import { SFTPPanel } from "./SFTPPanel";
 import { localHostAlias } from "./localHost";
 import { sftpTransferManager } from "./transferManager";
 
-const api = vi.hoisted(() => ({ listLocal: vi.fn(), listTransfers: vi.fn() }));
+const api = vi.hoisted(() => ({ listLocal: vi.fn(), listTransfers: vi.fn(), downloadConnections: { whenFreed: vi.fn() } }));
 const localMutations = vi.hoisted(() => ({ mkdir: vi.fn(), rename: vi.fn(), remove: vi.fn() }));
 vi.mock("./api", () => ({ sftpApi: api }));
 vi.mock("./localMutationApi", () => ({ localMutationApi: localMutations }));

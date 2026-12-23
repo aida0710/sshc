@@ -335,7 +335,18 @@ func copyResponse(w http.ResponseWriter, response *http.Response) {
 	defer func() { _ = response.Body.Close() }()
 	w.Header().Set("Content-Type", contentTypeOf(response.Header))
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.Copy(w, response.Body)
+	if _, err := io.Copy(w, response.Body); err != nil {
+		cutAnswer(w)
+	}
+}
+
+// cutAnswer は、書き始めた答えを、正常に閉じずに接続ごと切る。接続先からの答えが途中で切れたときに呼ぶ。
+// 取り次ぐ答えの長さは先に伝えていないことがあり、普通に終えると、画面は途中までの答えを最後まで届いたものとして
+// 読む（ダウンロードなら、途中までのファイルを保存する）。溜めた分は送り出してから切る。Go の server は、この
+// panic をログに書かずに接続を閉じる。
+func cutAnswer(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).Flush()
+	panic(http.ErrAbortHandler)
 }
 
 // contentTypeOf は、接続先の答えの種類を、ブラウザへ書く1つの値にして返す。種類がちょうど1つ、読める形で

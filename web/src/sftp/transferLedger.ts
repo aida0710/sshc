@@ -1,7 +1,11 @@
 import { notifyAndroidTransfer } from "../android/native";
 import type { TransferJob } from "./api";
 
-export type ManagedTransferJob = TransferJob;
+// TransferStage は、sshcエンジンの一覧には無い、この画面だけが知っている転送の段階である。
+//   waitingForEngine: 途中で止まったが、sshcエンジンにまだ伝えられていない（回線の切断、Vaultのロック）。
+export type TransferStage = "waitingForEngine";
+
+export type ManagedTransferJob = TransferJob & { stage?: TransferStage };
 
 // TransferNotice は、転送が完了したか失敗したことの知らせである。batchId は、一緒に始めた転送のまとまり。operation は、
 // 2つの接続先のあいだの転送（direction が remote）がコピーか移動か。
@@ -36,6 +40,8 @@ export class TransferLedger {
   // awaitingResult は、この画面が送り終えた転送のうち、まだ完了か失敗と分かっていないものの id である
   // （notifyWhenFinished）。送り終えた直後に読んだ一覧が古いと（adoptListing が捨てる）、まだ転送中のことがある。
   private readonly awaitingResult = new Set<string>();
+  // stages は、一覧を読み直しても消さないので、sshcエンジンの写しとは別に持ち、写しを替えるたびに付け直す。
+  private readonly stages = new Map<string, TransferStage>();
 
   snapshot(): readonly ManagedTransferJob[] {
     return this.jobs;
@@ -61,6 +67,15 @@ export class TransferLedger {
 
   replace(id: string, changes: Partial<ManagedTransferJob>): void {
     this.commit(this.jobs.map((job) => job.id === id ? { ...job, ...changes } : job));
+  }
+
+  setStage(id: string, stage: TransferStage): void {
+    this.stages.set(id, stage);
+    this.commit(this.jobs);
+  }
+
+  clearStage(id: string): void {
+    if (this.stages.delete(id)) this.commit(this.jobs);
   }
 
   // Takes the engine's view of one job, appending it when it is new here.
@@ -102,8 +117,15 @@ export class TransferLedger {
     return true;
   }
 
+  private withStage(job: ManagedTransferJob): ManagedTransferJob {
+    const stage = this.stages.get(job.id);
+    if (job.stage === stage) return job;
+    const { stage: _, ...listed } = job;
+    return stage === undefined ? listed : { ...listed, stage };
+  }
+
   private commit(jobs: ManagedTransferJob[]): void {
-    this.jobs = jobs;
+    this.jobs = jobs.map((job) => this.withStage(job));
     this.notifyAwaitedResults();
     for (const listener of this.listeners) listener();
   }

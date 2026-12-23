@@ -1,6 +1,7 @@
 import { localApiBase } from "../api/remoteEngines";
 import { localHostAlias } from "./localHost";
 import { apiClient, failureCode } from "../api/client";
+import { downloadConnections } from "../api/downloadConnections";
 import { issueAction, patchJSON, postJSON, putJSON, sendJSON } from "../api/guards";
 import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
@@ -307,14 +308,15 @@ export function createSftpApi(base: string) {
         method: "DELETE",
       }, { locallyHandledCodes: transferProblems });
     },
+    // streamDownload を呼ぶ前に、ここから接続を1本取る。
+    downloadConnections,
     // ダウンロードは、いつも先頭から受け取る。ファイルは、sshcエンジンがspoolへ書かずに中継する
     // （relay）。中継の答えは長さを先に伝えないので、totalはnullになる。
     async streamDownload({ alias, jobId, remotePath, directory }: DownloadStream, options: StreamDownloadOptions): Promise<{ bytes: number; total: number | null }> {
       const endpoint = `${pathFor(alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}${directory ? "" : "&relay=true"}`;
-      const response = await apiClient.send(endpoint, {
-        method: "GET", ...(options.signal === undefined ? {} : { signal: options.signal }),
-      }, { locallyHandledCodes: transferProblems });
-      if (!response.ok) throw new Error("download_failed");
+      const response = await apiClient.readResponse(endpoint, {
+        locallyHandledCodes: transferProblems, ...(options.signal === undefined ? {} : { signal: options.signal }),
+      });
       const length = response.headers.get("Content-Length");
       const total = length !== null && Number.isFinite(Number(length)) && Number(length) >= 0 ? Number(length) : null;
       const revision = response.headers.get("ETag");
@@ -328,13 +330,18 @@ export function createSftpApi(base: string) {
         return { bytes, total };
       }
       const reader = response.body.getReader();
-      while (true) {
-        const next = await reader.read();
-        if (next.done) break;
-        bytes += next.value.byteLength;
-        await options.onChunk(next.value, total);
+      try {
+        while (true) {
+          const next = await reader.read();
+          if (next.done) return { bytes, total };
+          bytes += next.value.byteLength;
+          await options.onChunk(next.value, total);
+        }
+      } catch (error) {
+        // 残りを読まずに答えを放すと、接続もsshcエンジンの送信も、読まれるのを待って残る。
+        await reader.cancel().catch(() => undefined);
+        throw error;
       }
-      return { bytes, total };
     },
     // Resolves to null when the bytes are in the saved file already (Android
     // copies them before returning), and otherwise to the browser's save.

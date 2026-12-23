@@ -99,7 +99,7 @@ OpenSSHコンテナに対するプロトコル往復は`make integration`で自�
 8. upload／file download／folder downloadを3件以上追加し、Transfer Managerが同時2件だけを実行すること、fileごとにbytes、速度、残り時間、attempt、statusを表示することを確認する。
 9. 2 MiBを超えるfileをuploadし、転送中にpauseしてからresumeする。別画面へ移動して戻っても同じjobとbytes進捗が残り、完了前はtarget名のfileが見えず、完了後だけ一覧へ現れ、別画面でも完了通知が出ることを確認する。
 10. folder uploadのうち1 fileだけを失敗させ、batchの「失敗した1件を再実行」で成功済みfileを再送せず失敗fileだけattemptが増えることを確認する。
-11. 転送中にnetworkを一時的に切り、uploadがremote part sizeから、file downloadがHTTP Rangeから再開することを確認する。folder ZIPはretry時に先頭からやり直すことも確認する。
+11. 転送中にnetworkを一時的に切り、uploadがremote part sizeから再開し、file downloadとfolder ZIPが先頭からやり直すことを確認する。途中で切れたdownloadがブラウザに保存されないことも確認する。
 12. pause／resume／retry／cancelをuploadとfile downloadで試し、cancelしたuploadのpart fileが削除されること、失敗通知を閉じられることを確認する。
 13. fileとdirectoryの権限をchmodで変更し、一覧で名前の下に権限が表示されること、名前・更新日時・サイズ・種別でsortできることを確認する。symlinkにはchmodが表示されないことを確認する。
 14. checkboxでfileとdirectoryを複数選択し、一括downloadと削除確認を実行できることを確認する。renameは1件だけ選んだ場合に表示されることも確認する。ファイルとフォルダの複数選択では三点menuから権限変更を開き、種類別modeと再帰適用を選んで確認modalへ進む。対象数・mode・再帰設定・部分適用の注意を確認してから適用する。入力と確認のどちらでもcancelで変更しないこと、linkを含む選択にはchmodが表示されないことを確認する。

@@ -1,3 +1,4 @@
+import { holdPartFile, whenPartFileUnused } from "./partFileLock";
 import type { ManagedTransferJob } from "./transferLedger";
 
 export type DownloadSink = {
@@ -24,6 +25,8 @@ function opfsRoot(): Promise<FileSystemDirectoryHandle> | null {
 // and the caller buffers in memory instead.
 export class DownloadSinkStore {
   private readonly sinks = new Map<string, DownloadSink>();
+  // この画面が使っている一時ファイルの印を外す関数。書き終えたあとも、ブラウザの保存が読み終えるまで残す。
+  private readonly holds = new Map<string, () => void>();
 
   get(id: string): DownloadSink | undefined {
     return this.sinks.get(id);
@@ -35,6 +38,7 @@ export class DownloadSinkStore {
     try {
       const root = await opfsRoot();
       if (root === null) return null;
+      if (!this.holds.has(job.id)) this.holds.set(job.id, await holdPartFile(job.id));
       const name = partName(job.id);
       const handle = await root.getFileHandle(name, { create: true });
       const writer = await handle.createWritable({ keepExistingData: true });
@@ -65,6 +69,16 @@ export class DownloadSinkStore {
 
   // Closes and deletes the part file, whether or not this store opened it.
   async discard(id: string): Promise<void> {
+    await this.deletePart(id);
+    this.letGo(id);
+  }
+
+  private letGo(id: string): void {
+    this.holds.get(id)?.();
+    this.holds.delete(id);
+  }
+
+  private async deletePart(id: string): Promise<void> {
     const sink = this.sinks.get(id);
     this.sinks.delete(id);
     if (sink !== undefined) {
@@ -78,8 +92,9 @@ export class DownloadSinkStore {
     } catch { /* OPFS is optional. */ }
   }
 
-  // Deletes every part file whose job is not in kept.
+  // removeOrphans は、kept に無い転送の一時ファイルを消す。ほかのタブやほかのsshcエンジンの一覧が使っているものは残す。
   async removeOrphans(kept: Set<string>): Promise<void> {
+    for (const id of [...this.holds.keys()]) if (!kept.has(id)) this.letGo(id);
     try {
       const root = await opfsRoot();
       if (root === null) return;
@@ -87,7 +102,7 @@ export class DownloadSinkStore {
       for await (const entry of entries) {
         const match = /^sshc-sftp-(.+)\.part$/.exec(entry.name);
         const id = match?.[1];
-        if (id !== undefined && !kept.has(id)) await root.removeEntry(entry.name).catch(() => undefined);
+        if (id !== undefined && !kept.has(id)) await whenPartFileUnused(id, () => root.removeEntry(entry.name).catch(() => undefined));
       }
     } catch { /* OPFS is optional. */ }
   }

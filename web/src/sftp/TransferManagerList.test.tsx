@@ -18,6 +18,7 @@ type Job = {
   sourcePath: string;
   alias: string;
   remotePath: string;
+  stage: string;
 };
 
 const manager = vi.hoisted(() => {
@@ -347,6 +348,14 @@ describe("the transfer queue", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show details for remote" }));
     expect(screen.queryByText(en["sftp.problem.reconciliationRequired"])).not.toBeInTheDocument();
     expect(screen.getByText("Transferring…")).toBeVisible();
+  });
+
+  it("says that a transfer waits to reconnect while the engine still lists it as running", () => {
+    manager.setJobs([job("cut", { status: "running", stage: "waitingForEngine" })]);
+    render(<TransferManagerList />);
+    expect(screen.getByText("Waiting to reconnect")).toBeVisible();
+    expect(screen.getByText("1 reconnecting")).toBeVisible();
+    expect(screen.queryByText("Transferring…")).not.toBeInTheDocument();
   });
 
   it("keeps paused, reconnecting and attention counts visible while folded", () => {

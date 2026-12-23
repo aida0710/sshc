@@ -99,8 +99,10 @@ func asksForRelayedDownload(c *echo.Context) bool {
 }
 
 // sendRelayedDownload は、中継の答えを書く。本文の長さは Content-Length で伝えない（トレーラーは
-// chunked の答えにしか付かない）。本文が途中で止まった答えにはトレーラーが付かないので、
-// 受け取る側は、トレーラーの無い答えを保存しない。
+// chunked の答えにしか付かない）ので、本文が途中で止まったら、答えを正常に閉じずに接続ごと切る
+// （cutRelayedAnswer）。本文を最後まで送ってから内容が変わったと分かった答えは、トレーラーの値を空にして閉じる。
+// 受け取る側は、トレーラーの値の無い答えを保存しない。トレーラーを読めないブラウザには、最後までの受け取りの
+// 報告を断って伝える（AcknowledgeDownload）。
 func sendRelayedDownload(c *echo.Context, relay *sshcSFTP.RelayedDownload, name string) error {
 	etag := strconv.Quote(relay.Revision)
 	if err := relay.Begin(etag); err != nil {
@@ -116,11 +118,22 @@ func sendRelayedDownload(c *echo.Context, relay *sshcSFTP.RelayedDownload, name 
 		header.Del("Trailer")
 		return sftpProblem(c, err)
 	}
+	if err != nil && written < relay.Size {
+		cutRelayedAnswer(c)
+	}
 	if err != nil {
 		return err
 	}
 	header.Set(SFTPContentRevisionTrailer, strconv.Quote(contentRevision))
 	return nil
+}
+
+// cutRelayedAnswer は、書き始めた中継の答えを、正常に閉じずに接続ごと切る。長さを伝えていない答えを普通に
+// 終えると、受け取る側は途中までの本文を最後まで届いたものとして読む。溜めた分は送り出してから切る。Go の
+// server は、この panic をログに書かずに接続を閉じる。
+func cutRelayedAnswer(c *echo.Context) {
+	_ = http.NewResponseController(c.Response()).Flush()
+	panic(http.ErrAbortHandler)
 }
 
 // sendDownloadBody writes the body after the headers. Once a byte has gone

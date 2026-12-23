@@ -379,9 +379,13 @@ func TestSFTPDownloadRefusesContentsThatDifferFromTheRevisionTheEngineHashed(t *
 	}
 }
 
+// relayCutHalfway は、中継が本文の途中で切れることを relayingEngine に頼む、trailer の値。
+const relayCutHalfway = "cut halfway"
+
 // relayingEngine は、ダウンロードを中継で答える sshc エンジンの代わり。本文に sent を送り、
 // 送り終えた内容の revision として trailer を伝える。trailer が空なら、本文を途中で打ち切った
 // ときと同じく、トレーラーを予告だけして値を送らない。
+// trailer が relayCutHalfway なら、sent を送ったところで接続ごと切る。
 func relayingEngine(t *testing.T, sent, trailer string) (*httptest.Server, *url.Values, *map[string]any) {
 	t.Helper()
 	var downloadQuery url.Values
@@ -403,6 +407,10 @@ func relayingEngine(t *testing.T, sent, trailer string) (*httptest.Server, *url.
 			response.Header().Set("ETag", `"metadata-revision"`)
 			response.Header().Set("Trailer", httpserver.SFTPContentRevisionTrailer)
 			_, _ = io.WriteString(response, sent)
+			if trailer == relayCutHalfway {
+				_ = http.NewResponseController(response).Flush()
+				panic(http.ErrAbortHandler)
+			}
 			if trailer != "" {
 				response.Header().Set(httpserver.SFTPContentRevisionTrailer, trailer)
 			}
@@ -466,6 +474,7 @@ func TestSFTPDownloadRefusesARelayThatDoesNotSaveWhatTheEngineSent(t *testing.T)
 	}{
 		{name: "the engine cut the relay short of its trailer", sent: "new", trailer: "", size: 3, want: errSFTPRelayCutShort},
 		{name: "the relay was cut short and the size is unknown", sent: "ne", trailer: "", size: -1, want: errSFTPRelayCutShort},
+		{name: "the engine cut the connection halfway", sent: "ne", trailer: relayCutHalfway, size: -1, want: errSFTPRelayCutShort},
 		{name: "the contents differ from the trailer", sent: "old", trailer: downloadETagOf("new"), size: 3, want: errSFTPRevisionMismatch},
 	}
 	for _, test := range tests {

@@ -201,9 +201,12 @@ func mediaRefusal(response *http.Response) error {
 // Go の client は 999 までの3桁を通す。
 const maxProblemStatus = 599
 
-// streamBody は、答えの本文を、書くたびにブラウザへ送り出しながら流す。
+// streamBody は、答えの本文を、書くたびにブラウザへ送り出しながら流す。本文が途中で切れたら、ブラウザへの答えも
+// 切る（cutAnswer）。
 func streamBody(w http.ResponseWriter, body io.Reader) {
-	_, _ = io.Copy(flushingWriter{writer: w, controller: http.NewResponseController(w)}, body)
+	if _, err := io.Copy(flushingWriter{writer: w, controller: http.NewResponseController(w)}, body); err != nil {
+		cutAnswer(w)
+	}
 }
 
 // flushingWriter は、書くたびにブラウザへ送り出す。メディアの再生や進み具合の表示が、溜まった分を待たない。

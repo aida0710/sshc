@@ -17,6 +17,8 @@ export type TransferQueueCounts = {
 // An uncertain publication needs a destination check, even if the engine also
 // needs the browser's upload source. Running operations keep their live state.
 export function getDisplayedTransferStatus(job: ManagedTransferJob, uploadSourceAvailable: boolean): DisplayedTransferStatus {
+  // 途中で止まったことがsshcエンジンに届いていないあいだ、一覧はまだ転送中と言う。
+  if (job.stage === "waitingForEngine" && job.status === "running") return "reconnecting";
   if (job.problem === "sftp_reconciliation_required" && job.status !== "running" && job.status !== "reconnecting") return "reconcile";
   if (job.direction === "upload" && !uploadSourceAvailable &&
     (job.status === "queued" || job.status === "paused" || job.status === "reattach" || job.status === "needs_overwrite")) return "reattach";
