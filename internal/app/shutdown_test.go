@@ -112,6 +112,69 @@ func TestUnwindForcesABlockedTerminalAtTheDeadline(t *testing.T) {
 	}
 }
 
+// 止まる処理が終わらない間は、handoff が無くなっても、CLI が残っているエンジンを見つけられる。
+func TestTheEngineIsMarkedAsStoppingUntilItsShutdownFinishes(t *testing.T) {
+	dependencies := testDependencies(t)
+	// 期限の強制終了ではなく、このテストが process を放すところで止まり終わるようにする。
+	dependencies.ShutdownTimeout = time.Hour
+	stateDir := stateDirOf(t, dependencies.Home)
+	built, err := build(dependencies, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = built.server.Serve() }()
+	process := newStuckProcess()
+	if _, err := built.terminals.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindSSH, Alias: "unreachable",
+		Open: func(context.Context, terminal.Size) (terminal.Process, error) { return process, nil },
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	unwound := make(chan error, 1)
+	go func() { unwound <- built.unwind(dependencies) }()
+	testwait.Until(t, func() bool {
+		_, err := handoff.Read(stateDir)
+		return errors.Is(err, os.ErrNotExist)
+	})
+	if pid, stopping := handoff.StoppingPID(stateDir); !stopping || pid != dependencies.PID {
+		t.Errorf("StoppingPID() = %d, %t while the engine is stopping; want %d, true", pid, stopping, dependencies.PID)
+	}
+
+	_ = process.ForceClose()
+	if err := <-unwound; err != nil {
+		t.Fatalf("unwind = %v", err)
+	}
+	if pid, stopping := handoff.StoppingPID(stateDir); stopping {
+		t.Errorf("the engine that finished stopping is still marked with pid %d", pid)
+	}
+}
+
+// 止まる処理の途中で強制終了したエンジンの印を、次のエンジンが引き継がない。
+func TestStartingAnEngineClearsTheMarkOfAnEngineKilledWhileStopping(t *testing.T) {
+	dependencies := testDependencies(t)
+	stateDir := stateDirOf(t, dependencies.Home)
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := handoff.MarkStopping(stateDir, 4321); err != nil {
+		t.Fatal(err)
+	}
+	built, err := build(dependencies, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan error, 1)
+	go func() { served <- built.server.Serve() }()
+	if pid, stopping := handoff.StoppingPID(stateDir); stopping {
+		t.Errorf("a running engine is marked as stopping with pid %d", pid)
+	}
+	if err := built.unwind(dependencies); err != nil {
+		t.Fatal(err)
+	}
+	<-served
+}
+
 func TestUnwindContinuesAfterAFailedHandoffRemoval(t *testing.T) {
 	dependencies := testDependencies(t)
 	built, err := build(dependencies, "test")

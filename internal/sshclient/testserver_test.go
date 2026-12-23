@@ -1,6 +1,7 @@
 package sshclient_test
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
@@ -120,6 +121,9 @@ type serverOptions struct {
 	// ProhibitDirectTCPIP は、direct-tcpip を OpenSSH の AllowTcpForwarding no と同じ理由（administratively
 	// prohibited）で断る。
 	ProhibitDirectTCPIP bool
+	// DirectTCPIPFailure は、direct-tcpip の行き先へつなげなかったと答えるときの文である。OpenSSH は、strerror か
+	// gai_strerror の文を返す。空なら no route にする。
+	DirectTCPIPFailure string
 	// Reached は、direct-tcpip の行き先ごとに返す接続である。
 	Reached map[string]func() net.Conn
 	// OnShell は、シェルが開いたあとにサーバー側が行うことである。
@@ -141,6 +145,8 @@ type serverOptions struct {
 	// Ubuntu が三種類持っているのと同じ状況であり、どれを名乗るかを決めるのは
 	// クライアントの優先順である。
 	ECDSAHostKey bool
+	// Algorithms は、サーバーが受け付ける鍵交換・暗号・MAC である。空の並びは x/crypto/ssh の既定にする。
+	Algorithms ssh.Algorithms
 }
 
 func newTestServer(t *testing.T, options serverOptions) *testServer {
@@ -166,7 +172,12 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 		keyboard: options.Keyboard, OnShell: options.OnShell,
 		listener: listener,
 	}
-	config := &ssh.ServerConfig{MaxAuthTries: options.MaxAuthTries, PublicKeyAuthAlgorithms: options.SignatureAlgorithms}
+	config := &ssh.ServerConfig{
+		Config: ssh.Config{
+			KeyExchanges: options.Algorithms.KeyExchanges, Ciphers: options.Algorithms.Ciphers, MACs: options.Algorithms.MACs,
+		},
+		MaxAuthTries: options.MaxAuthTries, PublicKeyAuthAlgorithms: options.SignatureAlgorithms,
+	}
 	config.AddHostKey(signer)
 	if options.ECDSAHostKey {
 		config.AddHostKey(newECDSAHostKey(t))
@@ -409,7 +420,7 @@ func (s *testServer) forward(newChannel ssh.NewChannel) {
 		return
 	}
 	if !s.options.AllowDirectTCPIP || open == nil {
-		_ = newChannel.Reject(ssh.ConnectionFailed, "no route")
+		_ = newChannel.Reject(ssh.ConnectionFailed, cmp.Or(s.options.DirectTCPIPFailure, "no route"))
 		return
 	}
 	channel, requests, err := newChannel.Accept()

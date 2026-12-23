@@ -100,13 +100,13 @@ func openEngineAPI(ctx context.Context, stateDir string, base *http.Client) (*en
 	}
 	found, err := verifiedHandoff(ctx, stateDir, base)
 	if err != nil {
-		return nil, err
+		return nil, asEngineUnreachable(ctx, err)
 	}
 	client := engineCommandClient(base)
 
 	status, err := fetchEngineStatus(ctx, client, found, httpserver.StatusPath)
 	if err != nil {
-		return nil, err
+		return nil, asEngineUnreachable(ctx, err)
 	}
 	if !status.Vault {
 		return nil, errEngineVaultMissing

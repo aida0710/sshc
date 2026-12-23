@@ -24,6 +24,8 @@ const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail
   include_outside_root: { one: "configDiagnostic.includeOutsideRoot", many: "configDiagnostic.includeOutsideRootMany", showsDetail: true },
   include_depth_exceeded: { one: "configDiagnostic.includeDepthExceeded", many: "configDiagnostic.includeDepthExceededMany", showsDetail: true },
   include_unsupported_expansion: { one: "configDiagnostic.includeUnsupported", many: "configDiagnostic.includeUnsupportedMany", showsDetail: true },
+  // 値の無い変数を、書いたとおり（${NAME}）に出す。
+  include_variable_unset: { one: "configDiagnostic.includeVariableUnset", many: "configDiagnostic.includeVariableUnsetMany", showsDetail: true },
   include_without_argument: { one: "configDiagnostic.includeEmpty", many: "configDiagnostic.includeEmptyMany", showsDetail: false },
   // The engine's detail here is a fixed English note the sentence already says.
   unstructured_line: { one: "configDiagnostic.unstructuredLine", many: "configDiagnostic.unstructuredLineMany", showsDetail: false },

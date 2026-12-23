@@ -3,7 +3,6 @@ package config
 import (
 	"bytes"
 	"errors"
-	"strings"
 )
 
 // ErrSnapshotIncomplete は、確認画面が示す接続先を、この設定について保証できない
@@ -38,21 +37,9 @@ func Snapshot(graph *Graph) ([]byte, error) {
 			DiagnosticIncludeCycle,
 			DiagnosticIncludeDepthExceeded,
 			DiagnosticIncludeUnsupported,
+			DiagnosticIncludeVariableUnset,
 			DiagnosticIncludeEmpty:
 			return nil, ErrSnapshotIncomplete
-		}
-	}
-	for _, node := range graph.Nodes {
-		if node == nil {
-			continue
-		}
-		for _, edge := range node.Includes {
-			// OpenSSH は Include 内の ${ENV} を ssh の環境から展開する。Resolver は
-			// 同じ値を持たないので、effective はそのファイルを読めず、確認画面の
-			// 接続先が OpenSSH の選ぶものと違いうる。
-			if strings.Contains(edge.Pattern, "$") {
-				return nil, ErrSnapshotIncomplete
-			}
 		}
 	}
 

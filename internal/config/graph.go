@@ -30,6 +30,9 @@ const (
 	DiagnosticIncludeOutsideRoot   = "include_outside_root"
 	DiagnosticIncludeDepthExceeded = "include_depth_exceeded"
 	DiagnosticIncludeUnsupported   = "include_unsupported_expansion"
+	// DiagnosticIncludeVariableUnset は、Include の ${NAME} の環境変数に値が無いことを表す。Detail は ${NAME}
+	// である。OpenSSH はこの1行で設定全体を読まずに止まる。
+	DiagnosticIncludeVariableUnset = "include_variable_unset"
 	DiagnosticIncludeEmpty         = "include_without_argument"
 	DiagnosticUnstructuredLine     = "unstructured_line"
 	// DiagnosticUnknownDirective は、OpenSSH が知らないキーワードの行である。Detail は
@@ -223,18 +226,20 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 			edge := Edge{FromPath: filePath, Line: lineNumber, Pattern: value, Condition: condition}
 			expanded, expandErr := r.expandPattern(value)
 			if expandErr != nil {
-				graph.diagnose(SeverityWarning, DiagnosticIncludeUnsupported, filePath, lineNumber, value)
+				code, detail := unexpandedInclude(value, expandErr)
+				graph.diagnose(SeverityWarning, code, filePath, lineNumber, detail)
 				node.Includes = append(node.Includes, edge)
 				continue
 			}
 			edge.Expanded = expanded
 
-			matches, globErr := r.Loader.Glob(expanded)
+			matches, globErr := r.Loader.Glob(filepathPattern(expanded))
 			if globErr != nil {
 				graph.diagnose(SeverityWarning, DiagnosticIncludeUnreadable, filePath, lineNumber, globErr.Error())
 				node.Includes = append(node.Includes, edge)
 				continue
 			}
+			matches = slices.DeleteFunc(matches, func(match string) bool { return hiddenFromWildcard(expanded, match) })
 			// 表記を揃えるのは、辺に載せる前である。節点の鍵だけを揃えて辺に
 			// 生の表記を残すと、同じファイルが二つの名前で現れる。その場合、辺をたどる
 			// ディレクティブ走査、実効設定、スナップショット、Include 行の書き換えが
@@ -275,4 +280,13 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 			}
 		}
 	}
+}
+
+// unexpandedInclude は、Include の引数を展開できなかった理由の診断コードと、その Detail を返す。
+func unexpandedInclude(argument string, err error) (code, detail string) {
+	var unset *UnsetVariableError
+	if errors.As(err, &unset) {
+		return DiagnosticIncludeVariableUnset, unset.Reference
+	}
+	return DiagnosticIncludeUnsupported, argument
 }

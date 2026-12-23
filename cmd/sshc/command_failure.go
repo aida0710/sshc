@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 
 	"sshc/internal/handoff"
@@ -22,8 +23,8 @@ type commandFailureReport struct {
 }
 
 // finishCommandFailure は、失敗の報告の共通の手順である。終了コードを決め、--json なら
-// 失敗の封筒を標準出力へ、そうでなければ共通の案内か、コマンド固有の文を標準エラー
-// 出力へ書く。
+// 失敗の封筒を標準出力へ、そうでなければ、engine に届かなかった理由、共通の案内、コマンド
+// 固有の文のどれかを標準エラー出力へ書く。
 func finishCommandFailure(report commandFailureReport) int {
 	exit := exitFailure
 	if errors.Is(report.cause, context.Canceled) {
@@ -31,6 +32,11 @@ func finishCommandFailure(report commandFailureReport) int {
 	}
 	if report.asJSON {
 		_ = writeCommandFailure(report.stdout, report.failure)
+		return exit
+	}
+	var unreachable engineUnreachable
+	if errors.As(report.cause, &unreachable) {
+		fmt.Fprintf(report.stderr, "sshc: %v\n", unreachable)
 		return exit
 	}
 	if !writeEngineFailureAdvice(report.stderr, report.failure) {

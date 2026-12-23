@@ -340,11 +340,7 @@ func patternWouldMatch(edge config.Edge, root, to string) bool {
 		expanded = edge.Pattern
 	}
 	candidate := filepath.Join(root, filepath.FromSlash(to))
-	matched, err := filepath.Match(filepath.Clean(expanded), filepath.Clean(candidate))
-	if err != nil {
-		return false
-	}
-	return matched
+	return config.IncludeMatches(filepath.Clean(expanded), filepath.Clean(candidate))
 }
 
 func anyPatternStillMatches(graph *config.Graph, root, absolute, to string) bool {

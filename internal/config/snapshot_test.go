@@ -97,9 +97,26 @@ func TestSnapshotFixesAConditionalIncludeAsEvidence(t *testing.T) {
 	}
 }
 
-func TestSnapshotRefusesAnEnvironmentExpandedIncludeInsteadOfDroppingIt(t *testing.T) {
+func TestSnapshotContainsTheFileOfAnIncludeWithAnEnvironmentVariable(t *testing.T) {
+	resolver := resolverFor(map[string]string{
+		testConfig:                            "Include ${HOSTS}\nHost bastion\n",
+		filepath.Join(testRoot, "hosts.conf"): "Host web\n",
+	})
+	resolver.LookupEnv = func(string) (string, bool) { return "hosts.conf", true }
+	graph, err := resolver.Resolve(testConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Snapshot(graph)
+	if err != nil || !strings.Contains(string(got), "Host web") {
+		t.Fatalf("Snapshot = %q, %v, want the included file's bytes", got, err)
+	}
+}
+
+func TestSnapshotRefusesAnIncludeWithAnUnsetVariableInsteadOfDroppingIt(t *testing.T) {
 	graph, err := resolverFor(map[string]string{
-		testConfig: "Include ${HOME}/.ssh/hosts.conf\nHost bastion\n",
+		testConfig: "Include ${HOSTS}\nHost bastion\n",
 	}).Resolve(testConfig)
 	if err != nil {
 		t.Fatal(err)

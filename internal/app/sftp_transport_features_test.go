@@ -20,7 +20,7 @@ func TestPooledSSHSubsystemPreservesContentsAndRefusesOwnershipWithoutNoFollowEx
 	server := startSFTPSubsystemServer(t)
 	pool := sshcSFTP.NewRemotePool(func(context.Context, string) (sshcSFTP.RemoteTarget, error) {
 		return sshcSFTP.RemoteTarget{Identity: "fixture", Open: func(context.Context) (sshcSFTP.Remote, error) {
-			return server.open(t), nil
+			return server.open(t, server.dial(t)), nil
 		}}, nil
 	})
 	t.Cleanup(func() { _ = pool.Close() })

@@ -31,7 +31,9 @@ func TestResolverExpandsTheLocalUserAndUid(t *testing.T) {
 		}
 	}
 	userName := platform.LocalAccountName(current.Username)
-	write("config", "Include conf.d/%u.conf\nInclude conf.d/%i.conf\n")
+	t.Setenv("SSHC_TEST_INCLUDE", "by-variable")
+	write("config", "Include conf.d/%u.conf\nInclude conf.d/%i.conf\nInclude conf.d/${SSHC_TEST_INCLUDE}.conf\n")
+	write("conf.d/by-variable.conf", "Host by-variable\n")
 	write("conf.d/"+userName+".conf", "Host by-name\n")
 	write("conf.d/"+current.Uid+".conf", "Host by-uid\n")
 
@@ -49,7 +51,7 @@ func TestResolverExpandsTheLocalUserAndUid(t *testing.T) {
 			t.Errorf("%%u か %%i が未対応の展開として報告された: %#v", diagnostic)
 		}
 	}
-	for _, name := range []string{userName, current.Uid} {
+	for _, name := range []string{userName, current.Uid, "by-variable"} {
 		absolute := filepath.Join(workspace.Root(), "conf.d", name+".conf")
 		if graph.Nodes[absolute] == nil {
 			t.Errorf("conf.d/%s.conf に到達しなかった", name)

@@ -41,7 +41,7 @@ func TestAnExpiredSSOProxyStopsTheActualHandshakeWithLoginInstructions(t *testin
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = connection.Close() })
-	_, _, _, err = newClientConn(t.Context(), connection, "fixture:22", &ssh.ClientConfig{
+	_, _, _, err = newClientConn(t.Context(), &receivingConn{Conn: connection}, "fixture:22", &ssh.ClientConfig{
 		User: "fixture", HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	})
 	if !errors.Is(err, ErrProxyAuthenticationRequired) {

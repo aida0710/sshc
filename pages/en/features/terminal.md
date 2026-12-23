@@ -86,6 +86,8 @@ Passwords, passphrases, TOTP codes, setup keys and environment variable values a
 
 ### Disconnects and reconnects
 
+sshc checks every 30 seconds that the host still answers, and treats three checks in a row without an answer as a disconnect. `ServerAliveInterval` and `ServerAliveCountMax` in `~/.ssh/config` change the interval and the count. `ServerAliveInterval 0` turns the check off for that host.
+
 A dropped SSH session retries automatically with a growing delay. While it reconnects, the terminal shows its last screen dimmed with a "Reconnecting" notice at the bottom.
 
 After reconnecting gives up, and after a session ends, the terminal stays dimmed. The notice at the bottom stays until you press **Reconnect** or **Close**. While it is dimmed you can still scroll through the output and select and copy text.

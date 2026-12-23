@@ -1216,6 +1216,8 @@ export const ja = {
   "terminal.rowProblem.noNetwork": "ネットワークに接続できません",
   "terminal.rowProblem.hostUnreachable": "接続先に到達できません",
   "terminal.rowProblem.closed": "接続先が切断しました",
+  "terminal.rowProblem.closedBeforeGreeting": "SSHの応答を受け取れませんでした",
+  "terminal.rowProblem.forwardingProhibited": "踏み台が転送を許可していません",
   "terminal.rowProblem.hostKeyChanged": "ホスト鍵が変更されています",
   "terminal.rowProblem.hostKey": "ホスト鍵を受け入れていません",
   "terminal.rowProblem.authentication": "認証できませんでした",
@@ -1225,6 +1227,8 @@ export const ja = {
   "terminal.connectNoNetwork": "ネットワークに接続できません。{shownMachine}のネットワーク接続を確認してください。",
   "terminal.connectHostUnreachable": "接続先に到達できません。ネットワークと接続先の電源を確認してください。",
   "terminal.connectClosed": "接続先が接続を切断しました。接続先のSSHサーバーの状態を確認してください。",
+  "terminal.connectClosedBeforeGreeting": "SSHサーバーの応答を受け取る前に切断されました。ポート番号と、接続先のSSHサーバーの状態を確認してください。",
+  "terminal.connectForwardingProhibited": "踏み台がTCP転送を許可していません。踏み台のAllowTcpForwardingとPermitOpenを確認してください。",
   "terminal.connectFailed":
     "接続できませんでした。理由はターミナルに表示されています。設定とネットワークを確認してから再接続してください。",
   "terminal.reconnectFailed":
@@ -1442,7 +1446,7 @@ export const ja = {
   "terminal.forwardSavedStopHint":
     "ここで停止しても接続設定からは削除されません。",
   "terminal.forwardRetryHint":
-    "ローカルポートの競合を解消し、このSSHセッションを再接続すると保存済み転送を再試行します。",
+    "原因を解消してからこのSSHセッションを再接続すると、もう一度開始します。",
   "terminal.forwardAgentLabel": "SSHエージェント",
   "terminal.forwardStop": "停止",
   "terminal.forwardStopped": "転送を停止しました。",
@@ -1459,7 +1463,7 @@ export const ja = {
   "terminal.forwardStarted": "このセッションで転送を開始しました。",
   "terminal.forwardStartedAndSaved": "転送を開始し、接続設定にも保存しました。",
   "terminal.forwardPausedReconnect": "SSHの再接続中は転送を利用できません。",
-  "terminal.forwardBindFailed": "ローカルポートを開けませんでした：{detail}",
+  "terminal.forwardStartFailed": "転送を開始できませんでした：{detail}",
   "terminal.forwardUnavailable":
     "現在のSSH接続ではポート転送を変更できません。",
   "terminal.forwardInvalid": "転送の種類、ポート、転送先を確認してください。",
@@ -1468,7 +1472,7 @@ export const ja = {
   "terminal.forwardFailed": "ポート転送の操作を完了できませんでした。",
   "terminal.forwardProblem.addressInUse": "ローカルのポートはすでに使われています。",
   "terminal.forwardProblem.permissionDenied": "ローカルのポートを開く権限がありません。",
-  "terminal.forwardProblem.remoteDenied": "SSHサーバーが待ち受けを拒否しました。接続先の転送許可とポートの使用状況を確認してください。",
+  "terminal.forwardProblem.remoteDenied": "SSHサーバーが待ち受けを拒否しました。接続先のポートの使用状況と、sshdのAllowTcpForwardingとPermitListenを確認してください。",
   "terminal.forwardProblem.remoteTimeout": "SSHサーバーの応答待ちが時間切れになり、SSH接続を終了しました。再接続後にやり直してください。",
   "terminal.forwardProblem.remoteProhibited": "接続先が転送を許可していません。",
   "terminal.forwardProblem.destinationRefused": "接続先でこのポートを待ち受けているプログラムがありません。",
@@ -3370,6 +3374,8 @@ export const ja = {
   "configDiagnostic.includeDepthExceededMany": "入れ子が深すぎて読み込まなかったIncludeが{count}件あります",
   "configDiagnostic.includeUnsupported": "Includeのパスに、sshcが展開できない記述があります：{detail}（{where}）",
   "configDiagnostic.includeUnsupportedMany": "sshcが展開できないパスのIncludeが{count}件あります",
+  "configDiagnostic.includeVariableUnset": "Includeのパスの環境変数{detail}が、sshcエンジンの環境にありません（{where}）",
+  "configDiagnostic.includeVariableUnsetMany": "環境変数が無いため読み込めないIncludeが{count}件あります",
   "configDiagnostic.includeEmpty": "Includeにパスがありません（{where}）",
   "configDiagnostic.includeEmptyMany": "パスの無いIncludeが{count}件あります",
   "configDiagnostic.unstructuredLine": "sshcが読み取れない行です。テキストとしてだけ編集できます（{where}）",

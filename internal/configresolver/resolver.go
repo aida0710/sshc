@@ -8,6 +8,7 @@
 package configresolver
 
 import (
+	"os"
 	"os/user"
 
 	"sshc/internal/config"
@@ -60,5 +61,7 @@ func ForWorkspace(workspace *storage.Workspace) config.Resolver {
 		// Normalise である。
 		Normalise: workspace.Normalise,
 		Tokens:    tokens,
+		// 環境変数もプロセスの性質なので、uid と同じくここで読む。
+		LookupEnv: os.LookupEnv,
 	}
 }

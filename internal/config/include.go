@@ -46,6 +46,8 @@ type Resolver struct {
 	// 省略可能。nil なら、Home から組み立てたパスを Root の表記と突き合わせない。
 	Normalise func(string) string
 	Tokens    map[byte]string
+	// LookupEnv は環境変数を引く。${NAME}。nil なら、どの変数にも値が無いものとして扱う。
+	LookupEnv func(name string) (string, bool)
 	MaxDepth  int
 	// GeneratedRegion は、そのファイルのうち、このアプリケーション自身が書いた
 	// Include が並ぶ範囲を、開始と終了のマーカー行の添字で返す。範囲はマーカー行を
@@ -146,12 +148,20 @@ func (r Resolver) expandPattern(argument string) (string, error) {
 	return cleaned, nil
 }
 
+// expandTokens は、argument の % トークンと ${NAME} を、左から 1 回だけ読んで置き換える。環境変数の値の中の
+// % や ${ は文字どおりに残る。
 func (r Resolver) expandTokens(argument string) (string, error) {
-	if !strings.ContainsRune(argument, '%') {
-		return argument, nil
-	}
 	var builder strings.Builder
 	for index := 0; index < len(argument); index++ {
+		if strings.HasPrefix(argument[index:], VariablePrefix) {
+			value, length, err := ExpandVariable(argument[index:], r.LookupEnv)
+			if err != nil {
+				return "", errors.Join(ErrUnsupportedExpansion, err)
+			}
+			builder.WriteString(value)
+			index += length - 1
+			continue
+		}
 		if argument[index] != '%' {
 			builder.WriteByte(argument[index])
 			continue

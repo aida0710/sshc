@@ -257,9 +257,8 @@ func (s *Service) destinationWillBeRead(graph *config.Graph, absolute, relative 
 	if _, included := graph.Nodes[absolute]; included {
 		return true
 	}
-	destination := filepath.ToSlash(relative)
 	for _, name := range s.declaredGroups(graph) {
-		if matched, err := path.Match(GroupIncludePattern(name), destination); err == nil && matched {
+		if config.IncludeMatches(filepath.FromSlash(GroupIncludePattern(name)), filepath.FromSlash(relative)) {
 			return true
 		}
 	}

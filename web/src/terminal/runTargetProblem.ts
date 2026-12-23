@@ -138,6 +138,8 @@ function unansweredText(t: Translate, error: unknown): string | null {
     case "connect_host_not_found":
     case "connect_host_unreachable":
     case "connect_closed":
+    case "connect_closed_before_greeting":
+    case "connect_forwarding_prohibited":
     case "authentication_rejected":
       return t(terminalProblemKey(problem.reason));
     default:

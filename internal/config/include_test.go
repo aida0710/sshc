@@ -67,6 +67,56 @@ func TestExpandPatternRefusesToGuess(t *testing.T) {
 	}
 }
 
+// 期待する値は、`ssh -G`（OpenSSH 10.2p1）で確かめたもの。
+func TestAnIncludeExpandsEnvironmentVariables(t *testing.T) {
+	resolver := newTestResolver()
+	variables := map[string]string{
+		"HOSTS": "hosts.d", "WORK": filepath.ToSlash(testOutside), "TILDE": "~", "TOKEN": "%d", "EMPTY": "",
+	}
+	resolver.LookupEnv = func(name string) (string, bool) {
+		value, found := variables[name]
+		return value, found
+	}
+	for argument, want := range map[string]string{
+		"${HOSTS}/*.conf":     filepath.Join(testRoot, "hosts.d", "*.conf"),
+		"~/${HOSTS}/work":     filepath.Join(testHome, "hosts.d", "work"),
+		"${WORK}/config":      filepath.Join(testOutside, "config"),
+		"${TILDE}/config":     filepath.Join(testHome, "config"),
+		"${TOKEN}.conf":       filepath.Join(testRoot, "%d.conf"),
+		"conf.d/a${EMPTY}b":   filepath.Join(testRoot, "conf.d", "ab"),
+		"$HOSTS/config":       filepath.Join(testRoot, "$HOSTS", "config"),
+		"%d/${HOSTS}/%u.conf": filepath.Join(testHome, "hosts.d", "tester.conf"),
+	} {
+		got, err := resolver.expandPattern(argument)
+		if err != nil || got != want {
+			t.Errorf("expandPattern(%q) = %q, %v, want %q", argument, got, err, want)
+		}
+	}
+}
+
+// OpenSSH は、値の無い変数があると設定の全体を読まずに止まる。空の文字列にして読むと、別のファイルを読む。
+func TestAnIncludeWithAnUnsetVariableNamesIt(t *testing.T) {
+	graph, err := resolverFor(map[string]string{
+		testConfig:                            "Include ${SSH_CONFIG_DIR}/hosts.conf\n",
+		filepath.Join(testRoot, "hosts.conf"): "Host bastion\n",
+	}).Resolve(testConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unset := requireDiagnostic(t, graph, DiagnosticIncludeVariableUnset)
+	if unset.Detail != "${SSH_CONFIG_DIR}" || unset.Line != 1 || unset.Severity != SeverityWarning {
+		t.Errorf("diagnostic = %#v, want a warning that names the variable on line 1", unset)
+	}
+}
+
+func TestAnIncludeWithABrokenVariableReferenceIsUnsupported(t *testing.T) {
+	for _, argument := range []string{"${SSH_CONFIG_DIR/hosts.conf", "${}/hosts.conf"} {
+		if got, err := newTestResolver().expandPattern(argument); !errors.Is(err, ErrUnsupportedExpansion) {
+			t.Errorf("expandPattern(%q) = %q, %v; want ErrUnsupportedExpansion", argument, got, err)
+		}
+	}
+}
+
 func TestIncludeArgumentsIgnoreOtherDirectives(t *testing.T) {
 	file := Parse([]byte("Include a.conf b.conf # note\ninclude\t\"c d.conf\"\nHostName example\n"))
 	var collected []string

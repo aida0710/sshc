@@ -94,14 +94,6 @@ func knownHostsPaths(written, defaults []string, expand func(string) (string, er
 	return paths, nil
 }
 
-// jumpHostToken は %j の値である。OpenSSH は ProxyJump の最後のホップのホスト名を使う。
-func jumpHostToken(chain effective.Chain) string {
-	if chain.Disabled || len(chain.Hops) == 0 {
-		return ""
-	}
-	return chain.Hops[len(chain.Hops)-1].Host
-}
-
 // hostKeyAliasFrom は HostKeyAlias を読む。OpenSSH は ssh.c でこれを小文字にする。
 func hostKeyAliasFrom(values effective.Values) string {
 	return sshmatch.LowerASCII(values.First("hostkeyalias"))

@@ -56,6 +56,8 @@ const rowProblemKeys: Readonly<Record<string, MessageKey>> = {
   connect_no_network: "terminal.rowProblem.noNetwork",
   connect_host_unreachable: "terminal.rowProblem.hostUnreachable",
   connect_closed: "terminal.rowProblem.closed",
+  connect_closed_before_greeting: "terminal.rowProblem.closedBeforeGreeting",
+  connect_forwarding_prohibited: "terminal.rowProblem.forwardingProhibited",
   host_key_changed: "terminal.rowProblem.hostKeyChanged",
   host_key_unknown: "terminal.rowProblem.hostKey",
   host_key_declined: "terminal.rowProblem.hostKey",

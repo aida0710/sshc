@@ -45,6 +45,6 @@ For a host configured with `ProxyCommand`, sshc runs the command on the local ma
 `ProxyCommand` does not run in these cases:
 
 - A host specifies both `ProxyJump` and `ProxyCommand`: sshc keeps whichever one OpenSSH reads first and ignores the later line, exactly as `ssh` does. The ignored line is shown in the host's **Resolved values** tab.
-- A hop is reached through an earlier jump: the command would run locally rather than on that jump host.
+- `ProxyJump` lists several jump hosts and the second or a later one has a `ProxyCommand`: like OpenSSH, sshc reaches it through the jump host before it and ignores that host's own `ProxyCommand` and `ProxyJump`.
 
 `ProxyCommand` makes SSH configuration executable. Use it only with configuration that you have inspected and trust.

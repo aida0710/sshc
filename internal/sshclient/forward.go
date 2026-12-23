@@ -13,6 +13,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
+	"sshc/internal/connectionlog"
 	"sshc/internal/netaccept"
 	"sshc/internal/terminal"
 )
@@ -207,7 +208,8 @@ func (f *forwards) openFromConfig(client *ssh.Client, spec ForwardSpec, trace *t
 		return
 	case err != nil:
 		f.note(entry)
-		trace.announce("%sのポート転送を開始できませんでした：%v", spec.Address(), err)
+		trace.announce("%sのポート転送を開始できませんでした：%s", listenPlace(spec), describeListenFailure(entry.Problem, err))
+		trace.say(connectionlog.Detailed, "失敗の詳細：%v", err)
 	default:
 		trace.announce("ポート転送を開始しました：%s", describe(spec))
 	}
@@ -302,12 +304,17 @@ func (f *forwards) stop(id string) error {
 // describe は、接続ログに書く転送の中身（待ち受けるアドレスと転送先）を返す。
 func describe(spec ForwardSpec) string {
 	if spec.Kind == terminal.ForwardDynamic {
-		return spec.Address() + "（SOCKS5プロキシ）"
+		return listenPlace(spec) + "（SOCKS5プロキシ）"
 	}
+	return listenPlace(spec) + " → " + spec.To
+}
+
+// listenPlace は、転送がどのマシンのどのアドレスで待ち受けるかを返す。
+func listenPlace(spec ForwardSpec) string {
 	if spec.Kind == terminal.ForwardRemote {
-		return "SSH接続先の" + spec.Address() + " → " + spec.To
+		return "SSH接続先の" + spec.Address()
 	}
-	return spec.Address() + " → " + spec.To
+	return spec.Address()
 }
 
 // maxConcurrentForwardConnections は、ひとつの listener が同時に扱う接続数である。

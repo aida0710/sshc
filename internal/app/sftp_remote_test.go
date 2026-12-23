@@ -15,6 +15,8 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	sshcSFTP "sshc/internal/sftp"
+	"sshc/internal/silentpeer"
+	"sshc/internal/testwait"
 )
 
 // sftpSubsystemServer は、loopbackでSFTP subsystemを提供するSSHサーバーである。
@@ -104,15 +106,26 @@ func (server *sftpSubsystemServer) endSubsystem(t *testing.T, index int) {
 	}
 }
 
-func (server *sftpSubsystemServer) open(t *testing.T) *sftpRemote {
+func (server *sftpSubsystemServer) dial(t *testing.T) net.Conn {
 	t.Helper()
-	transport, err := ssh.Dial("tcp4", server.address, &ssh.ClientConfig{
+	connection, err := net.Dial("tcp4", server.address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return connection
+}
+
+// open は、connection の上でSSHのハンドシェイクをし、SFTP subsystemを1つ開く。
+func (server *sftpSubsystemServer) open(t *testing.T, connection net.Conn) *sftpRemote {
+	t.Helper()
+	accepted, channels, requests, err := ssh.NewClientConn(connection, server.address, &ssh.ClientConfig{
 		User:            "test",
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	transport := ssh.NewClient(accepted, channels, requests)
 	session, err := sshcSFTP.NewSSHClient(transport)
 	if err != nil {
 		_ = transport.Close()
@@ -147,7 +160,7 @@ func TestSFTPPoolOpensANewConnectionWhenOnlyTheSubsystemEnded(t *testing.T) {
 	)
 	pool := sshcSFTP.NewRemotePool(func(context.Context, string) (sshcSFTP.RemoteTarget, error) {
 		return sshcSFTP.RemoteTarget{Identity: "fixed", Open: func(context.Context) (sshcSFTP.Remote, error) {
-			remote := server.open(t)
+			remote := server.open(t, server.dial(t))
 			mutex.Lock()
 			remotes = append(remotes, remote)
 			mutex.Unlock()
@@ -179,5 +192,24 @@ func TestSFTPPoolOpensANewConnectionWhenOnlyTheSubsystemEnded(t *testing.T) {
 	defer mutex.Unlock()
 	if len(remotes) != 2 {
 		t.Fatalf("connections opened = %d, want 2", len(remotes))
+	}
+}
+
+// SFTPの操作の途中で応答しなくなった接続も閉じられる。閉じられないと、sshcエンジンの停止が終わらない。
+func TestAnSFTPRemoteClosesWhenThePeerStopsAnswering(t *testing.T) {
+	server := startSFTPSubsystemServer(t)
+	connection := silentpeer.Wrap(server.dial(t))
+	remote := server.open(t, connection)
+	connection.Silence()
+
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		_ = remote.Close()
+	}()
+	select {
+	case <-closed:
+	case <-time.After(testwait.Limit):
+		t.Fatal("closing the SFTP remote kept waiting for a peer that does not answer")
 	}
 }

@@ -51,8 +51,7 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 	if err != nil {
 		return Probe{Tried: recorder.tried(), Banner: recorder.banner(), Elapsed: time.Since(started)}, err
 	}
-	_ = client.Close()
-	closeAll(closers)
+	closeAll(append(closers, client))
 
 	return Probe{
 		Method:  recorder.last(),
@@ -70,7 +69,7 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 func (d Dialer) probeChain(
 	ctx context.Context, target Target, authentication *handshakeAuthentication, recorder *methodRecorder,
 ) (*ssh.Client, []io.Closer, error) {
-	var through *ssh.Client
+	var through *jumpHost
 	var opened []io.Closer
 	for _, hop := range target.JumpRoute() {
 		client, err := d.connectOne(ctx, hopConnection{
@@ -81,9 +80,13 @@ func (d Dialer) probeChain(
 			return nil, nil, err
 		}
 		opened = append(opened, client)
-		through = client
+		through = &jumpHost{client: client, name: connectionTarget(hop)}
 	}
 
+	if target.Algorithms.Problem != nil {
+		closeAll(opened)
+		return nil, nil, target.Algorithms.Problem
+	}
 	timeout := target.connectTimeout()
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -95,6 +98,7 @@ func (d Dialer) probeChain(
 	}
 	hostKeys := d.HostKeys.lookup(target)
 	config := &ssh.ClientConfig{
+		Config:          target.Algorithms.config(),
 		User:            target.User,
 		HostKeyCallback: hostKeys.callback(nil, nil),
 		// 認証テストは、実接続と同じ鍵の種類を名乗る。既定の順序に任せると、
@@ -106,7 +110,7 @@ func (d Dialer) probeChain(
 		Timeout:           timeout,
 	}
 	authentication.configure(ctx, config)
-	connection, channels, requests, err := newClientConn(ctx, conn, target.Address(), config)
+	connection, channels, requests, err := newClientConn(ctx, &receivingConn{Conn: conn}, target.Address(), config)
 	if err != nil {
 		closeAll(opened)
 		return nil, nil, authentication.explain(err)

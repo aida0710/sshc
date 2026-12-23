@@ -313,6 +313,12 @@ func TestResolveMatchesInstalledOpenSSH(t *testing.T) {
 			keywords: []string{"kbdinteractiveauthentication"},
 		},
 		{
+			name:     "a retired name of a list of algorithms still sets it",
+			contents: "Host lab\n\tPubkeyAcceptedKeyTypes ssh-ed25519\n",
+			alias:    "lab",
+			keywords: []string{"pubkeyacceptedalgorithms"},
+		},
+		{
 			name:     "a retired name written first wins over the current one",
 			contents: "Host lab\n\tChallengeResponseAuthentication no\n\tKbdInteractiveAuthentication yes\n",
 			alias:    "lab",
@@ -323,6 +329,45 @@ func TestResolveMatchesInstalledOpenSSH(t *testing.T) {
 			contents: "Host lab\n\tKbdInteractiveAuthentication yes\n\tTISAuthentication no\n",
 			alias:    "lab",
 			keywords: []string{"kbdinteractiveauthentication"},
+		},
+		{
+			// 名前をドットで始めて無効にしたつもりの控えを読まない。
+			name:     "an include wildcard skips names that start with a dot",
+			contents: "Include conf.d/*\nInclude conf.d/?hidden\nInclude conf.d/[.]hidden\nInclude */nested\n",
+			files: map[string]string{
+				"conf.d/.hidden": "Host lab\n\tUser hidden\n",
+				"conf.d/shown":   "Host lab\n\tPort 2200\n",
+				".off/nested":    "Host lab\n\tUser nested\n",
+			},
+			alias:    "lab",
+			keywords: []string{"user", "port"},
+		},
+		{
+			name:     "an include that writes the leading dot reads the hidden file",
+			contents: "Include conf.d/.h*\n",
+			files:    map[string]string{"conf.d/.hidden": "Host lab\n\tUser hidden\n"},
+			alias:    "lab",
+			keywords: []string{"user"},
+		},
+		{
+			name:     "an exclamation mark negates a character class of an include",
+			contents: "Include conf.d/[!_]*\n",
+			files: map[string]string{
+				"conf.d/_off": "Host lab\n\tUser off\n",
+				"conf.d/on":   "Host lab\n\tPort 2200\n",
+			},
+			alias:    "lab",
+			keywords: []string{"user", "port"},
+		},
+		{
+			name:     "a caret is a plain character of an include character class",
+			contents: "Include conf.d/[^_]*\n",
+			files: map[string]string{
+				"conf.d/_on": "Host lab\n\tUser on\n",
+				"conf.d/off": "Host lab\n\tPort 2200\n",
+			},
+			alias:    "lab",
+			keywords: []string{"user", "port"},
 		},
 	}
 

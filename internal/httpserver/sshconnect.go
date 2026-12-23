@@ -58,6 +58,10 @@ const (
 	problemConnectHostNotFound    = "connect_host_not_found"
 	problemConnectHostUnreachable = "connect_host_unreachable"
 	problemConnectClosed          = "connect_closed"
+	// problemConnectClosedBeforeGreeting は、SSH サーバーが名乗る前に接続が切れたことを表す。
+	problemConnectClosedBeforeGreeting = "connect_closed_before_greeting"
+	// problemConnectForwardingProhibited は、踏み台が次のホップへの転送を許可していないことを表す。
+	problemConnectForwardingProhibited = "connect_forwarding_prohibited"
 )
 
 // connectFailureProblem は、接続の失敗の理由を通信形式に変える。分からない失敗は
@@ -76,6 +80,10 @@ func connectFailureProblem(err error) string {
 		return problemConnectHostUnreachable
 	case sshclient.ConnectFailureClosed:
 		return problemConnectClosed
+	case sshclient.ConnectFailureClosedBeforeGreeting:
+		return problemConnectClosedBeforeGreeting
+	case sshclient.ConnectFailureForwardingProhibited:
+		return problemConnectForwardingProhibited
 	}
 	return terminal.ProblemReconnectFailed
 }
@@ -107,8 +115,7 @@ func connectProblem(err error) (string, bool) {
 	case errors.Is(err, sshclient.ErrPromptAborted):
 		return "authentication_cancelled", true
 	case errors.Is(err, sshclient.ErrVPNWithProxyCommand),
-		errors.Is(err, sshclient.ErrVPNThroughJump),
-		errors.Is(err, sshclient.ErrProxyCommandThroughJump):
+		errors.Is(err, sshclient.ErrVPNThroughJump):
 		// ルートの組み合わせが矛盾している。設定を直さない限り毎回同じ理由で断る。
 		return "route_misconfigured", true
 	}

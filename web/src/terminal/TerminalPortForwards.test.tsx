@@ -124,6 +124,21 @@ describe("TerminalPortForwards", () => {
     expect(screen.queryByText(/bind: address already in use/)).not.toBeInTheDocument();
   });
 
+  it("does not blame a local port when a remote forward fails for an unnamed reason", async () => {
+    const api = {
+      startTerminalForward: vi.fn().mockRejectedValue(new ApiError("terminal_forward_bind_failed", 409, {
+        code: "terminal_forward_bind_failed", message: "request rejected", reason: "failed", detail: "EOF",
+      })),
+      stopTerminalForward: vi.fn(),
+    };
+    render(<LanguageProvider><TerminalPortForwards session={session} api={api} onClose={vi.fn()} /></LanguageProvider>);
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "remote");
+    await userEvent.type(screen.getByLabelText("SSH server port"), "9080");
+    await userEvent.type(screen.getByLabelText("Destination"), "127.0.0.1:3000");
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The forwarding could not be started: EOF");
+  });
+
   it("says why a saved forwarding could not be opened in words", () => {
     const failed = { ...session, forwards: [{
       id: "", kind: "local", listen: "127.0.0.1:8080", to: "db.internal:5432",
@@ -132,6 +147,19 @@ describe("TerminalPortForwards", () => {
     render(<LanguageProvider><TerminalPortForwards session={failed} api={{ startTerminalForward: vi.fn(), stopTerminalForward: vi.fn() }} onClose={vi.fn()} /></LanguageProvider>);
     expect(screen.getByRole("alert")).toHaveTextContent("The local port is already in use.");
     expect(screen.queryByText("address_in_use")).not.toBeInTheDocument();
+  });
+
+  it("tells how to fix a refused remote forward without blaming a local port, and says nothing about stopping it", () => {
+    const failed = { ...session, forwards: [{
+      id: "pf-1", kind: "remote", listen: "127.0.0.1:9080", to: "127.0.0.1:3000",
+      problem: "remote_denied", temporary: false,
+    }] };
+    render(<LanguageProvider><TerminalPortForwards session={failed} api={{ startTerminalForward: vi.fn(), stopTerminalForward: vi.fn() }} onClose={vi.fn()} /></LanguageProvider>);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The SSH server refused the listener. Check whether the port is already in use there, and AllowTcpForwarding and PermitListen of its sshd.",
+    );
+    expect(screen.queryByText(/local port/i, { selector: "p" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Stopping it here/)).not.toBeInTheDocument();
   });
 
   it("optionally writes the same forwarding to the selected connection", async () => {
