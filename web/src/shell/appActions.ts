@@ -1,8 +1,9 @@
-import type { TerminalSession } from "../api/terminalSessions";
 import type { ShortcutAction } from "../keyconfig/bindings";
 import type { Section } from "../routing/sectionRoute";
 import type { PaneEdge } from "../splitView/layout";
+import { listedNeighbour, type SidebarSession } from "../terminal/sidebarSessionOrder";
 import type { SessionHistoryState } from "../terminal/useSessionHistory";
+import type { SessionOnRunTarget } from "../terminal/useShowSessionOnRunTarget";
 import { runTargetNumberActions } from "./runTargetChoice";
 
 // SessionShortcut is what the new session and close session shortcuts ask of the session list
@@ -12,7 +13,11 @@ export type SessionShortcut = { action: "newSession" } | { action: "closeSession
 export type AppActionContext = {
   // terminalFace is whether the terminal screen is the one shown.
   terminalFace: boolean;
-  orderedSessions: readonly TerminalSession[];
+  // sidebarSessions は、セッションをサイドバーに出る順に並べたもの（useSidebarSessionOrder）。
+  sidebarSessions: readonly SidebarSession[];
+  // currentSession は、その並びの中で、いま見ているセッション。ほかのリモートセッションのセッションを開いている
+  // 途中なら、その行き先。続けて押したキーが、途中で一度出るセッションから数えないようにするため。
+  currentSession: SessionOnRunTarget | null;
   activeSessionId: string | null;
   // panes are the sessions of the split shown on the terminal screen, in order; one or none outside a split.
   panes: readonly string[];
@@ -20,6 +25,8 @@ export type AppActionContext = {
   splitBesideActive: Partial<Record<PaneEdge, () => void>>;
   navigate: (section: Section) => void;
   showSession: (id: string) => void;
+  // showSessionOnRunTarget は、ほかのリモートセッションのセッションなら、そちらへ切り替えてから開く。
+  showSessionOnRunTarget: (session: SessionOnRunTarget) => void;
   openPalette: () => void;
   requestSession: (request: SessionShortcut) => void;
   toggleNavigation: () => void;
@@ -35,8 +42,9 @@ export type AppActionContext = {
 };
 
 // heldShortcutActions は、今は何もできないときも、キーをターミナルのプログラムへ渡さない操作である。履歴の端で
-// 押した Alt+[ が ESC [ としてシェルに届くと、次に打った字が制御の列の一部として読まれる。
-export const heldShortcutActions: readonly ShortcutAction[] = ["navigateBack", "navigateForward"];
+// 押した Alt+[ が ESC [ としてシェルに届くと、次に打った字が制御の列の一部として読まれる。一覧の端で押した
+// 前後のセッションのキーも、プログラムに届くと、端に着いたとたんに別のことが起こる。
+export const heldShortcutActions: readonly ShortcutAction[] = ["navigateBack", "navigateForward", "nextSession", "previousSession"];
 
 // cycled is the item delta places away from the one at currentIndex in items, going round at either end. Without a
 // current one (currentIndex -1), forwards starts at the first and backwards at the last.
@@ -61,15 +69,24 @@ function runTargetActions({ runTargets, selectedRunTarget, chooseRunTarget }: Ap
   return { nextRunTarget: chooseBeside(1), previousRunTarget: chooseBeside(-1), ...Object.fromEntries(numbered) };
 }
 
+// neighbourSessionActions は、サイドバーの1つ下の行（nextSession）と1つ上の行（previousSession）のセッションへ移る操作。
+// 端では、その先へ移る操作を返さない。ターミナルの画面の外では、端でも、見ていたセッションへ戻れるようにする。
+function neighbourSessionActions({ terminalFace, sidebarSessions, currentSession, showSessionOnRunTarget }: AppActionContext): Partial<Record<ShortcutAction, () => void>> {
+  const show = (action: "nextSession" | "previousSession", side: "above" | "below") => {
+    const session = listedNeighbour(sidebarSessions, currentSession, side) ?? (terminalFace ? null : currentSession);
+    return session === null ? {} : { [action]: () => showSessionOnRunTarget({ runTarget: session.runTarget, sessionId: session.sessionId }) };
+  };
+  return { ...show("nextSession", "below"), ...show("previousSession", "above") };
+}
+
 // appActions is what the shortcut actions of the whole app do, as things stand: the ones that cannot act now are
 // left out. A shortcut and the command palette both run these.
 export function appActions(context: AppActionContext): Partial<Record<ShortcutAction, () => void>> {
-  const { terminalFace, orderedSessions, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, undoCloseSession } = context;
-  const showNeighbour = (items: readonly string[], delta: number) => () => {
-    const neighbour = cycled(items, activeSessionId === null ? -1 : items.indexOf(activeSessionId), delta);
+  const { terminalFace, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, undoCloseSession } = context;
+  const showPaneBeside = (delta: number) => () => {
+    const neighbour = cycled(panes, activeSessionId === null ? -1 : panes.indexOf(activeSessionId), delta);
     if (neighbour !== undefined) showSession(neighbour);
   };
-  const sessionIds = orderedSessions.map((session) => session.id);
   return {
     palette: openPalette,
     home: () => navigate("Home"),
@@ -80,8 +97,8 @@ export function appActions(context: AppActionContext): Partial<Record<ShortcutAc
     ...(undoCloseSession === undefined ? {} : { undoCloseSession }),
     ...(terminalFace && splitBesideActive.right !== undefined ? { splitRight: splitBesideActive.right } : {}),
     ...(terminalFace && splitBesideActive.bottom !== undefined ? { splitBelow: splitBesideActive.bottom } : {}),
-    ...(terminalFace && panes.length > 1 ? { nextPane: showNeighbour(panes, 1), previousPane: showNeighbour(panes, -1) } : {}),
-    ...(sessionIds.length > 0 ? { nextSession: showNeighbour(sessionIds, 1), previousSession: showNeighbour(sessionIds, -1) } : {}),
+    ...(terminalFace && panes.length > 1 ? { nextPane: showPaneBeside(1), previousPane: showPaneBeside(-1) } : {}),
+    ...neighbourSessionActions(context),
     ...(sessionHistory.canGoBack ? { navigateBack: () => sessionHistory.go("back") } : {}),
     ...(sessionHistory.canGoForward ? { navigateForward: () => sessionHistory.go("forward") } : {}),
     ...runTargetActions(context),

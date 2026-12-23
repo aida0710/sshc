@@ -9,8 +9,7 @@ import { HostPickerDialog } from "../shell/HostPickerDialog";
 import type { DirectDestinationActions } from "../shell/useDirectDestinationActions";
 import type { SessionShortcutRequest } from "../shell/useAppShortcuts";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
-import { keepMachineState, keepMachineStateJSON, parseMachineStateJSON } from "../settings/machineState";
-import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
+import { keepMachineState, keepMachineStateJSON } from "../settings/machineState";
 import { Icon } from "../ui/icons";
 import { Notice } from "../ui/surface";
 import { localShellChoice } from "./localShellChoice";
@@ -27,6 +26,7 @@ import type { SeenProgramStatus } from "./programStatus";
 import type { TerminalWorkspacesState } from "./useTerminalWorkspaces";
 import { DeleteWorkspaceDialog, WorkspaceNameDialog } from "./WorkspaceDialogs";
 import { WorkspaceRow } from "./WorkspaceRow";
+import { useCollapsedWorkspaces, useShowsHiddenWorkspaces } from "./workspaceTreeState";
 import {
   beforeIdForWorkspaceMove,
   groupSessionsByWorkspace,
@@ -85,11 +85,6 @@ type WorkspaceTreeProps = {
 
 type NameRequest = { kind: "create" } | { kind: "rename"; workspace: TerminalWorkspace };
 
-// collapsedOf is the workspaces folded in the tree, kept in this machine's state.
-function collapsedOf(stored: unknown): Set<string> {
-  return new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
-}
-
 // The sidebar's sessions, grouped by workspace in the engine's order, which a
 // workspace's menu or a drag of its row changes. Hidden workspaces, where
 // `sshc terminal create` puts what agents open, stay out of the tree unless the
@@ -125,11 +120,8 @@ export function WorkspaceTree({
   // 並べ方を切り替えたあとだけ、新しい並びをフェードで出す。開いたときの一覧は、ほかの部分と一緒にそのまま出す。
   const [groupingSwitched, setGroupingSwitched] = useState(false);
   // Both follow this machine's state, which a change here updates at once.
-  // たたんだワークスペースと隠したものを出すかは、このマシンの画面の状態に残す。
-  const settings = useThisMachineSettings();
-  const showHidden = interfaceState(settings.document, "showHiddenTerminalWorkspaces") === "true";
-  const collapsedState = interfaceState(settings.document, "collapsedTerminalWorkspaces");
-  const collapsed = useMemo(() => collapsedOf(parseMachineStateJSON(collapsedState, [])), [collapsedState]);
+  const showHidden = useShowsHiddenWorkspaces();
+  const collapsed = useCollapsedWorkspaces();
   const [pickerWorkspace, setPickerWorkspace] = useState<string | null>(null);
 
   // directInPicker closes the picker and opens the session in the workspace the picker was opened for.

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSettings, saveBar, saveButton, saveSettings } from "../testing/settingsDraft";
@@ -35,7 +35,7 @@ describe("application shortcuts", () => {
     const assign = () => screen.getByRole("button", { name: "Assign shortcut: Command search" });
     fireEvent.click(assign());
     fireEvent.keyDown(assign(), { key: "f", ctrlKey: true });
-    expect(screen.getByRole("alert")).toHaveTextContent("Terminal search");
+    expect(assign()).toHaveAccessibleDescription(/Terminal search/);
     expect(currentBindings().palette).toEqual(defaultBindings.palette);
     fireEvent.keyDown(assign(), { key: "p", ctrlKey: true, shiftKey: true });
     expect(assign()).toHaveTextContent("Ctrl+Shift+P");
@@ -53,6 +53,40 @@ describe("application shortcuts", () => {
     expect(currentBindings().palette).toEqual([]);
     await userEvent.click(saveButton());
     await waitFor(() => expect(currentBindings()).toEqual(defaultBindings));
+  });
+
+  it("says beside the pressed key which action already has it, until another key is recorded", () => {
+    renderSettings(<KeyConfig presetId="default" />);
+    const assign = screen.getByRole("button", { name: "Assign shortcut: Next remote session" });
+    fireEvent.click(assign);
+    fireEvent.keyDown(assign, { key: "ArrowUp", altKey: true, shiftKey: true });
+
+    const message = "Alt+Shift+↑ is already assigned to “Previous session”. Press another key, or clear that binding first.";
+    const row = assign.closest<HTMLElement>("[data-field-row]")!;
+    expect(within(row).getByText(message)).toBeVisible();
+    expect(assign).toHaveAccessibleDescription(message);
+    // 割り当ては変わらず、続けて別のキーを押せる。
+    expect(saveBar()).toBeNull();
+    expect(assign).toHaveTextContent("Press keys");
+
+    fireEvent.keyDown(assign, { key: "F2" });
+    expect(assign).toHaveTextContent("F2");
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
+  it("keeps the conflict on screen while the user goes to clear the other binding, and then takes the key", () => {
+    renderSettings(<KeyConfig presetId="default" />);
+    const assign = screen.getByRole("button", { name: "Assign shortcut: Command search" });
+    fireEvent.click(assign);
+    fireEvent.keyDown(assign, { key: "f", ctrlKey: true });
+    fireEvent.blur(assign);
+    expect(assign).toHaveAccessibleDescription(/already assigned to “Terminal search”/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear shortcut: Terminal search" }));
+    expect(assign).not.toHaveAccessibleDescription();
+    fireEvent.click(assign);
+    fireEvent.keyDown(assign, { key: "f", ctrlKey: true });
+    expect(assign).toHaveTextContent("Ctrl+F");
   });
 
   it("records a function key with Shift and one past F12, and saves what it recorded", async () => {

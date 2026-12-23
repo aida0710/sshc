@@ -89,7 +89,7 @@ export const ja = {
   "shortcuts.unassigned": "未設定",
   "shortcuts.reset": "標準の割り当てに戻す",
   "shortcuts.saveFailed": "保存できませんでした。キーの割り当てを再読み込みし、接続状態とブラウザの保存設定を確認してください。",
-  "shortcuts.conflict": "{action}に割り当て済みです。先にその割り当てを解除してください。",
+  "shortcuts.conflict": "{key}は「{action}」に割り当て済みです。別のキーを押すか、先に「{action}」の割り当てを解除してください。",
   "presetLibrary.actions": "{name}の操作",
   "presetLibrary.duplicate": "複製して保存",
   "presetLibrary.duplicateHeading": "{name}を複製して保存",
