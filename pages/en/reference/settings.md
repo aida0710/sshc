@@ -290,6 +290,7 @@ The starting directory, the default local shell, the session limit and the repla
 - Whether the macOS Option key is sent as Meta (off by default). When on, Option no longer types symbols
 - The characters that separate words for a double click (spaces, brackets and quotes by default)
 - Mouse wheel scroll speed from 0.5× to 5×, with a default of 1×
+- The terminal name told to programs (sshc by default): Ghostty, kitty or iTerm2 (see [Name told to programs](/en/features/terminal#name-told-to-programs))
 - Whether to show the scrollbar (on by default). When off, the command and search marks on the scrollbar are hidden too
 - Whether the wheel scrolls smoothly (off by default). It moves at once while the OS asks for reduced motion
 - Whether to show the VT320 status line a program shows (on by default; when off, what is written to it stays off the screen as well)

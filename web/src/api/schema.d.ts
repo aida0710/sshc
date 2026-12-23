@@ -5355,6 +5355,8 @@ export interface components {
             /** @enum {string} */
             programBackground?: "off" | "always";
             programBackgroundHeader?: boolean;
+            /** @enum {string} */
+            terminalIdentity?: "ghostty" | "kitty" | "iterm2";
             runningCommandTitle?: boolean;
             preferGeneratedTitle?: boolean;
             undoCloseSeconds?: number;

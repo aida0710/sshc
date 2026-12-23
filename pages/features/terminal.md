@@ -664,7 +664,27 @@ macOSやLinuxでsshcエンジンを常駐起動した場合も、zshやfishの�
 | ローカルシェル | `TERM=xterm-256color`、`COLORTERM=truecolor`、`TERM_PROGRAM=sshc`、`TERM_PROGRAM_VERSION` |
 | SSHの接続先 | `COLORTERM=truecolor`（接続先のsshdが`AcceptEnv`で受け入れる場合。`SetEnv`に`COLORTERM`があればその値） |
 
+`TERM_PROGRAM`は、次の設定で選んだ名前のものに変わります。
+
 sshcエンジンを起動したターミナルが設定した変数（`TERM_PROGRAM`、`GHOSTTY_`で始まるもの、Windows Terminalの`WT_SESSION`など）は渡しません。
+
+### プログラムに伝える名前
+
+Claude Codeなどのプログラムは、画像や通知の送信方法をターミナルの名前で決めます。sshcという名前を知らないプログラムは、sshcが受け取れる形式でも送信しません。［設定］→［ターミナル］→［操作］の［プログラムに伝える名前］で、ほかのターミナルの名前を選択できます。
+
+Claude Code 2.1.357では、名前によって次のように変わります。
+
+| 名前 | デスクトップ通知 | 読み込んだ画像のサムネイル |
+| --- | --- | --- |
+| sshc（既定） | 送信しない | 送信しない |
+| Ghostty | OSC 777で送信する | 環境変数`CLAUDE_CODE_IMAGE_THUMBNAILS=1`を設定すると送信する |
+| kitty | OSC 99で送信する | 環境変数`CLAUDE_CODE_IMAGE_THUMBNAILS=1`を設定すると送信する |
+| iTerm2 | OSC 9で送信する | 送信しない |
+
+- 名前とバージョンの問い合わせ（XTVERSION）に、選択した名前で答えます。SSHの接続先のプログラムにも伝わります。
+- ローカルシェルには、選択した名前のターミナルが設定する環境変数（`TERM_PROGRAM`など）も渡します。次に開くシェルから変わります。`TERM`は`xterm-256color`のままです。
+- プログラムは名前を起動時に調べるので、起動中のプログラムは起動し直してください。
+- プログラムが、選択したターミナルにしかない機能を使うことがあります。表示や操作がおかしくなったときは、sshcに戻してください。
 
 ### Windows
 

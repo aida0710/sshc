@@ -664,7 +664,27 @@ On macOS and Linux, sshc supplies the terminal information needed by line editor
 | Local shells | `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=sshc` and `TERM_PROGRAM_VERSION` |
 | SSH hosts | `COLORTERM=truecolor`, which the host receives when its sshd lists it in `AcceptEnv`. A `COLORTERM` in `SetEnv` is sent instead |
 
+`TERM_PROGRAM` changes with the name chosen in the setting below.
+
 Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on).
+
+### Name told to programs
+
+Programs such as Claude Code choose how to send images and notifications from the terminal's name. A program that does not know the name sshc sends nothing, even in a form sshc accepts. **Name told to programs** under Settings > Terminal > Behaviour lets you choose another terminal's name.
+
+With Claude Code 2.1.357 the name changes the following.
+
+| Name | Desktop notifications | Thumbnails of images it reads |
+| --- | --- | --- |
+| sshc (default) | Not sent | Not sent |
+| Ghostty | Sent with OSC 777 | Sent with the environment variable `CLAUDE_CODE_IMAGE_THUMBNAILS=1` |
+| kitty | Sent with OSC 99 | Sent with the environment variable `CLAUDE_CODE_IMAGE_THUMBNAILS=1` |
+| iTerm2 | Sent with OSC 9 | Not sent |
+
+- sshc answers the query for the name and version (XTVERSION) with the chosen name, which also reaches programs on SSH hosts.
+- Local shells also get the environment variables that terminal sets, such as `TERM_PROGRAM`, from the next shell you open. `TERM` stays `xterm-256color`.
+- Programs look up the name when they start, so restart the ones already running.
+- A program may use something only the chosen terminal has. If the display or the controls misbehave, go back to sshc.
 
 ### Windows
 

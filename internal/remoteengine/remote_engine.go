@@ -91,8 +91,10 @@ var (
 //   - 接続先の作成と履歴からの復元: 行き先が変わる割り当ての確認への答え（authenticationRoutes）。答えが無ければ、
 //     authentication_routes_changed と行き先の一覧で断る
 //
-// 18 は、設定のプリセットの画面の設定（interface）から、PC 向けの表示（desktopOptimization）を除いた番号である。
-// これを切った 17 の相手の設定を、18 の画面が断り、17 の画面が送るその設定を、18 の相手が断る。
+// 18 は、設定のプリセットの次の項目を変えた番号である。17 までの相手は、足した項目のある設定を断り、除いた項目のある
+// 設定を送る。
+//   - 画面の設定（interface）: PC 向けの表示（desktopOptimization）を除いた
+//   - ターミナル: 中のプログラムに伝える名前（terminalIdentity）を足した
 //
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
