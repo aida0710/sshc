@@ -6137,6 +6137,7 @@ components:
         # シェルであって ssh 接続ではないので、alias を持たない。
         alias: { type: string }
         title: { type: string }
+        # 今のシェルが動き始めた時刻。SSH がつながるまでは、セッションを開いた時刻。
         startedAt: { type: string }
         # SSH process の状態。browser と WebSocket の link 状態は含まない。
         state: { type: string, enum: [connecting, connected, reconnecting, exited] }

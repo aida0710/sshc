@@ -209,6 +209,8 @@ test("asks once whether to save a typed password, and the answer ends the questi
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => answers).toEqual([{ save: true }]);
   await expect(card).toBeHidden();
+  // 続けて打つ文字は、もうターミナルに届く。
+  await expect(terminalKeyboard(page)).toBeFocused();
   await page.waitForTimeout(questionComesBackMs);
   await expect(card).toBeHidden();
 });

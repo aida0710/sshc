@@ -18,8 +18,15 @@ const problemVPNRouteDisconnected = vpnrefusal.CodeRouteDisconnected
 // reconnectStopNotice は、再接続を止めた理由のうち、既定の文（設定を直すよう促す）が
 // 当てはまらないものについて、ターミナルへ書く文を返す。
 func reconnectStopNotice(problem string) string {
-	if problem == problemVPNRouteDisconnected {
+	switch problem {
+	case problemVPNRouteDisconnected:
 		return "VPNルートが切断されたため、自動再接続を停止しました。"
+	case "host_key_changed", "host_key_unknown", "host_key_declined":
+		return "ホスト鍵を確認するまで、自動再接続を停止しました。"
+	case "authentication_cancelled":
+		return "認証を中止したため、自動再接続を停止しました。"
+	case "authentication_rejected", "key_passphrase_required", "proxy_authentication_required":
+		return "認証できなかったため、自動再接続を停止しました。"
 	}
 	return ""
 }

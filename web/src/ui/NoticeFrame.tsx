@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "./icons";
 import { IconButton } from "./IconButton";
 import { sectionHeading } from "./form";
+import { useFocusGivenBack } from "./useFocusGivenBack";
 
 // カードの色は、何を待っているかを言う。ユーザーの判断（question）か、sshcエンジンの対処（notice）。
 export type NoticeTone = "question" | "notice";
@@ -44,24 +45,14 @@ export function NoticeFrame({ tone, kicker, title, body, detail, focus, onDismis
   const t = useTranslate();
   const titleId = useId();
   const colours = toneClasses[tone];
-  const section = useRef<HTMLElement>(null);
-  const giveBack = useRef(focus.giveBack);
-  giveBack.current = focus.giveBack;
+  const section = useFocusGivenBack<HTMLElement>(focus.giveBack);
   // The card itself takes the focus, not one of its buttons: an Enter typed for the terminal as the card appears
   // would otherwise trust a host key or stop a reconnect. Tab reaches the buttons; a screen reader reads the title.
   // Asked only when the card appears: a card already shown does not take the focus back.
   const takesFocusOnShow = useRef(focus.take);
   useEffect(() => {
     if (takesFocusOnShow.current()) section.current?.focus({ preventScroll: true });
-  }, []);
-  // Run while the card is still in the page (a layout effect's cleanup comes before its nodes are removed), so it
-  // can tell the focus was in it.
-  useLayoutEffect(() => {
-    const node = section.current;
-    return () => {
-      if (node?.contains(document.activeElement)) giveBack.current();
-    };
-  }, []);
+  }, [section]);
   return (
     <section
       ref={section}

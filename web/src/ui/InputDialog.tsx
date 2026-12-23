@@ -111,8 +111,8 @@ export function InputDialog({
   );
 }
 
-// 待っている間は確定のボタンが押せなくなり、フォーカスが外れることがある。失敗して
-// ダイアログが開いたままなら、入力欄へ戻して直せるようにする。
+// 確定のボタンを押すと、フォーカスは入力欄からそのボタンへ移る。失敗してダイアログが開いたままなら、
+// 入力欄へ戻して直せるようにする。
 function useFocusInputAfterFailure(submitting: boolean, error: string, inputRef: RefObject<HTMLInputElement | null>) {
   const wasSubmitting = useRef(false);
   useEffect(() => {

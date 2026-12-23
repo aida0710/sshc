@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { vaultApi, type PasswordVaultStatus } from "../api/vault";
 import { useTranslate } from "../i18n/context";
 import type { Bindings } from "../keyconfig/bindings";
@@ -8,6 +9,9 @@ import { paletteActionCommands } from "./paletteActionCommands";
 import { paletteRunTargetCommands } from "./paletteRunTargetCommands";
 import { paletteSettingsItems } from "./paletteSettingsItems";
 import type { SettingsItem } from "../settings/settingsItems";
+import type { Snippet } from "../snippets/api";
+import { hasSteps } from "../snippets/snippetKind";
+import { openSnippetInQuickCommandsOf, runTerminalAction } from "../terminal/terminalActions";
 import { usePaletteSettingCommands } from "./usePaletteSettingCommands";
 import { usePendingTerminalAction } from "./usePendingTerminalAction";
 
@@ -25,6 +29,8 @@ type PaletteCommandsOptions = {
   // openSettingsItem は、設定の1項目を開き、その行を光らせる。
   openSettingsItem: (item: SettingsItem) => void;
   openLocalShell: () => void;
+  // editSnippet は、Snippets の画面でスニペットを開く。
+  editSnippet: (id: string) => void;
   // The engine answers a lock with the Vault's state: still unlocked means
   // it refused, and the screen keeps working with that state.
   onLocked: () => void;
@@ -33,7 +39,8 @@ type PaletteCommandsOptions = {
 
 // usePaletteCommands は、Ctrl/Cmd+K で移動だけでなく実行もできる操作を並べる。commands は何も打たなくても先頭に
 // 並べる操作で、どこからでも何度かクリックしないと届かないものを選んでいる。laterCommands は、ショートカットの操作と
-// 設定の切り替え、設定の1項目ずつ（打ったときだけ）で、接続先などのあとに続く。
+// 設定の切り替え、設定の1項目ずつ（打ったときだけ）で、接続先などのあとに続く。openSnippet は、見つけたスニペットを
+// 選んだときに使う。
 export function usePaletteCommands({
   passwordless,
   bindings,
@@ -45,12 +52,13 @@ export function usePaletteCommands({
   addConnection,
   openSettingsItem,
   openLocalShell,
+  editSnippet,
   onLocked,
   onStillUnlocked,
-}: PaletteCommandsOptions): { commands: PaletteCommand[]; laterCommands: PaletteCommand[] } {
+}: PaletteCommandsOptions): { commands: PaletteCommand[]; laterCommands: PaletteCommand[]; openSnippet: (snippet: Snippet) => void } {
   const t = useTranslate();
   const { terminalFace, activeSessionId, runTargets, selectedRunTarget, chooseRunTarget } = actionContext;
-  const runOnTerminal = usePendingTerminalAction({ terminalFace, activeSessionId, navigate });
+  const onTerminal = usePendingTerminalAction({ terminalFace, activeSessionId, navigate });
   const settingCommands = usePaletteSettingCommands({ osc52Enabled, onOSC52Change });
   const commands: PaletteCommand[] = [
     {
@@ -90,7 +98,7 @@ export function usePaletteCommands({
   ];
   const laterCommands: PaletteCommand[] = [
     // From the palette an action of the terminal screen shows that screen first.
-    ...paletteActionCommands({ t, bindings, appActions: appActions({ ...actionContext, terminalFace: true }), hasSession: activeSessionId !== null, runOnTerminal }),
+    ...paletteActionCommands({ t, bindings, appActions: appActions({ ...actionContext, terminalFace: true }), hasSession: activeSessionId !== null, runOnTerminal: (action) => onTerminal((sessionId) => runTerminalAction(sessionId, action)) }),
     ...paletteRunTargetCommands({ t, bindings, runTargets, selectedRunTarget, chooseRunTarget }),
     ...(removeActiveFromSplit === null ? [] : [{
       id: "remove-from-split",
@@ -102,5 +110,11 @@ export function usePaletteCommands({
     ...settingCommands,
     ...paletteSettingsItems({ t, openSettingsItem }),
   ];
-  return { commands, laterCommands };
+  // ターミナルを見ているときに探すスニペットは、そこで使うためのものである。手順のスニペットは、接続のときに動く
+  // もので、ターミナルからは使えない。
+  const openSnippet = useCallback((snippet: Snippet) => {
+    if (terminalFace && activeSessionId !== null && !hasSteps(snippet)) onTerminal((sessionId) => openSnippetInQuickCommandsOf(sessionId, snippet.id));
+    else editSnippet(snippet.id);
+  }, [activeSessionId, editSnippet, onTerminal, terminalFace]);
+  return { commands, laterCommands, openSnippet };
 }

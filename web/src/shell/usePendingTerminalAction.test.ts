@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { registerTerminalActions, terminalActionNames, type TerminalActions } from "../terminal/terminalActions";
+import { registerTerminalActions, runTerminalAction, terminalActionNames, type TerminalActions } from "../terminal/terminalActions";
 import { usePendingTerminalAction } from "./usePendingTerminalAction";
 
 function registeredActions(sessionId: string): { actions: TerminalActions; unregister: () => void } {
@@ -18,7 +18,7 @@ describe("usePendingTerminalAction", () => {
     const navigate = vi.fn(() => true);
     const { result, rerender } = renderHook((props: { terminalFace: boolean }) => usePendingTerminalAction({ ...props, activeSessionId: "one", navigate }), { initialProps: { terminalFace: false } });
 
-    act(() => result.current("quickCommands"));
+    act(() => result.current((sessionId) => runTerminalAction(sessionId, "quickCommands")));
     expect(navigate).toHaveBeenCalledWith("Terminal");
     expect(registered.actions.quickCommands).not.toHaveBeenCalled();
 
@@ -33,7 +33,7 @@ describe("usePendingTerminalAction", () => {
     unregister = registered.unregister;
     const { result, rerender } = renderHook((props: { terminalFace: boolean }) => usePendingTerminalAction({ ...props, activeSessionId: "one", navigate: () => false }), { initialProps: { terminalFace: false } });
 
-    act(() => result.current("copy"));
+    act(() => result.current((sessionId) => runTerminalAction(sessionId, "copy")));
     rerender({ terminalFace: true });
     expect(registered.actions.copy).not.toHaveBeenCalled();
   });

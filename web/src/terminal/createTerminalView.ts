@@ -5,6 +5,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { fitEmptyAlternateScreen } from "./alternateScreenLength";
 import { bufferRangeText } from "./bufferLinks";
+import { removeDecorationsReliably } from "./decorationRemoval";
 import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
 import type { displayOptions } from "./terminalDisplay";
@@ -51,9 +52,9 @@ export type TerminalViewParts = {
   dispose: () => void;
 };
 
-// createTerminalView builds the xterm terminal for one session and opens it in container: its options, the
-// addons for fitting, searching and serializing, inline images, ligatures, the WebGL renderer, and the fix for
-// xterm.js's alternate screen after a resize (alternateScreenLength.ts).
+// createTerminalView は、1つのセッションの xterm のターミナルを組み立てて container に開く。設定、大きさ合わせ・検索・
+// 書き出しのアドオン、画像、合字、WebGL の描画と、xterm.js の不具合の直し（大きさを変えたあとの代替画面、消した装飾の色）
+// を持つ。
 export function createTerminalView(container: HTMLElement, options: TerminalViewOptions): TerminalViewParts {
   const view: Terminal = new Terminal({
     allowProposedApi: true,
@@ -93,6 +94,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
   });
   applyCurrentUnicodeWidths(view);
   const alternateScreen = fitEmptyAlternateScreen(view);
+  removeDecorationsReliably(view);
   const fit = new FitAddon();
   const searchAddon = new SearchAddon({ highlightLimit: 1000 });
   view.loadAddon(fit);

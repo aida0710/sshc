@@ -284,6 +284,27 @@ describe("TerminalQuickCommands", () => {
     expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("uptime");
   });
 
+  describe("スニペットを1つ選んで開くとき", () => {
+    beforeEach(() => mocks.library.mockResolvedValue({
+      startup: [],
+      snippets: [
+        { id: "one", name: "Status", command: "systemctl status", variables: [], createdAt: "", updatedAt: "" },
+        { id: "two", name: "Uptime", command: "uptime", variables: [], createdAt: "", updatedAt: "" },
+      ],
+    }));
+
+    it("そのスニペットが選ばれている", async () => {
+      render(<LanguageProvider><TerminalQuickCommands session={session} initialSnippetId="two" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+      expect(await screen.findByRole("combobox", { name: "Saved snippet" })).toHaveValue("two");
+      expect(screen.getByText("uptime", { selector: "pre" })).toBeInTheDocument();
+    });
+
+    it("もう無いスニペットなら、一覧の先頭が選ばれている", async () => {
+      render(<LanguageProvider><TerminalQuickCommands session={session} initialSnippetId="gone" onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+      expect(await screen.findByRole("combobox", { name: "Saved snippet" })).toHaveValue("one");
+    });
+  });
+
   it("opens the chosen snippet in Snippets, where its description and variables are edited, and closes the panel", async () => {
     const onOpenSnippet = vi.fn();
     const onClose = vi.fn();

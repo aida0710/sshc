@@ -150,7 +150,7 @@ describe("HostInspector", () => {
     await user.click(saveButton()!);
 
     const saving = screen.getByRole("button", { name: "Saving…" });
-    expect(saving).toBeDisabled();
+    expect(saving).toHaveAttribute("aria-disabled", "true");
     expect(saving).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("button", { name: "Discard changes" })).toBeDisabled();
     expect(screen.getByLabelText("Remote text encoding")).toBeDisabled();

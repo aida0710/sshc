@@ -1129,6 +1129,7 @@ export const ja = {
   "terminal.exitedBySignal": "シグナル{signal}で終了",
   "terminal.exitedConnectionLost": "接続が切断されました",
   "terminal.exitedRightAway": "起動直後に終了",
+  "terminal.exitedRightAwayWith": "起動直後に終了（終了コード{code}）",
   "terminal.exitedUnknown": "終了しました",
   "terminal.localhost": "localhost",
   "terminal.overview.machineLabel": "新しいシェルが開くマシンの状態",
@@ -1850,7 +1851,7 @@ export const ja = {
   "terminal.exitedWithCode": "プログラムが終了コード{code}で終了しました。",
   "terminal.exitedWithUnknownCode": "プログラムが終了しました。終了コードを取得できませんでした。",
   "terminal.exitedWithCodeRightAway":
-    "プログラムが起動直後に終了コード0で終了しました。シェルやプロファイルの設定を確認してください。",
+    "プログラムが起動直後に終了コード{code}で終了しました。シェルやプロファイルの設定を確認してください。",
   "terminal.exitedWithSignal": "プログラムがシグナル{signal}で終了しました。",
   "terminal.exitedWithConnectionLost": "SSHの接続が切断されました。",
   "inspector.lookHeading": "表示",

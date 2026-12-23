@@ -88,6 +88,8 @@ function paletteItemOf(command: PaletteCommand): PaletteItem {
   };
 }
 
+const resultId = (index: number) => `command-palette-option-${index}`;
+
 export function CommandPalette({
   open,
   commands = [],
@@ -122,7 +124,7 @@ export function CommandPalette({
   onOpenHostSettings: (identity: HostIdentity) => void;
   onOpenFile: (path: string) => void;
   onNavigate: (section: Section) => void;
-  onOpenSnippet: (id: string) => void;
+  onOpenSnippet: (snippet: Snippet) => void;
   onOpenSession: (id: string) => void;
   // direct lets the search take user@host[:port] as well as find something.
   direct?: DirectDestinationActions | undefined;
@@ -207,7 +209,7 @@ export function CommandPalette({
       label: snippet.name,
       detail: snippetSummary(t, snippet),
       search: `snippet snippets スニペット ${snippet.description ?? ""}`,
-      action: () => onOpenSnippet(snippet.id),
+      action: () => onOpenSnippet(snippet),
     })),
     ...searchableSections.map((section) => ({
       id: `setting:${section}`,
@@ -303,7 +305,7 @@ export function CommandPalette({
               type="search"
               aria-label={t("palette.heading")}
               aria-controls="command-palette-results"
-              aria-activedescendant={visible[selected] === undefined ? undefined : `command-palette-option-${selected}`}
+              aria-activedescendant={visible[selected] === undefined ? undefined : resultId(selected)}
               value={query}
               onChange={(event) => { setQuery(event.target.value); setSelected(0); }}
               onKeyDown={navigateResultsByKey}
@@ -318,11 +320,13 @@ export function CommandPalette({
             </IconButton>
           ) : <kbd className="border border-line px-1.5 py-0.5 font-mono text-3xs text-ink-muted">Esc</kbd>}
         </div>
-        <div id="command-palette-results" role="listbox" aria-label={t("palette.results")} className="min-h-0 overflow-y-auto p-1.5">
+        {/* listbox に入れてよいのは候補だけで、接続先の行には歯車のボタンが並ぶ。一覧は候補を id で持つ。 */}
+        <div id="command-palette-results" role="listbox" aria-label={t("palette.results")} aria-owns={visible.map((_, index) => resultId(index)).join(" ")} className="sr-only" />
+        <div className="min-h-0 overflow-y-auto p-1.5">
           {visible.map((item, index) => (
             <div key={item.id} className="relative">
               <button
-                id={`command-palette-option-${index}`}
+                id={resultId(index)}
                 type="button"
                 role="option"
                 aria-selected={selected === index}

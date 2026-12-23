@@ -964,7 +964,7 @@ func TestTheReconnectStopNoticeFollowsTheReason(t *testing.T) {
 		want    string
 	}{
 		{"vpn_route_disconnected", "VPNルートが切断されたため"},
-		{"host_key_changed", "設定を修正しない限り同じ理由で失敗するため"},
+		{"identity_unavailable", "設定を修正しない限り同じ理由で失敗するため"},
 	} {
 		t.Run(test.problem, func(t *testing.T) {
 			spy := &readyOpenSpy{}
@@ -994,6 +994,33 @@ func TestTheReconnectStopNoticeFollowsTheReason(t *testing.T) {
 				t.Fatalf("output = %q, want %q", output, test.want)
 			}
 		})
+	}
+}
+
+// 画面は、始まりと終わりの差で「起動直後に終了」を決める。ホスト鍵の確認やパスワードの入力に掛かった時間を含めると、
+// ログインの直後に終わったシェルを見分けられない。
+func TestAShellStartsWhenItsConnectionBecomesReady(t *testing.T) {
+	var clock atomic.Int64
+	opened := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	registry, _ := newFastRegistry()
+	registry.Now = func() time.Time { return opened.Add(time.Duration(clock.Load())) }
+	spy := &readyOpenSpy{}
+	session, err := registry.Open(context.Background(), terminal.Spec{
+		Kind: terminal.KindSSH, Alias: "pelican", Title: "pelican", Open: spy.open,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started := session.View().Started; !started.Equal(opened) {
+		t.Fatalf("接続中の始まりの時刻 = %v, want 開いた時刻 %v", started, opened)
+	}
+
+	typedPassword := 5 * time.Second
+	clock.Store(int64(typedPassword))
+	spy.at(0).finishOpen(nil)
+	testwait.Until(t, func() bool { return session.View().State == terminal.StateConnected })
+	if started, want := session.View().Started, opened.Add(typedPassword); !started.Equal(want) {
+		t.Fatalf("つながったあとの始まりの時刻 = %v, want %v", started, want)
 	}
 }
 

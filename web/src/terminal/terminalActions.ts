@@ -11,8 +11,12 @@ export type TerminalAction = (typeof terminalActionNames)[number];
 
 // TerminalActions は、ショートカットの操作に、ターミナルの外から送ったものを見せる showNewestRows を足したもの。
 // Quick Commands と一斉に送るパネルは sshcエンジンの API で送り、ターミナルの入力を通らないので、送ったあとで
-// これを呼んで、上へスクロールしていれば一番下へ戻す。
-export type TerminalActions = Record<TerminalAction, () => void> & { showNewestRows: () => void };
+// これを呼んで、上へスクロールしていれば一番下へ戻す。openSnippetInQuickCommands は、スニペットを1つ選んだ形で
+// クイックコマンドを開く。
+export type TerminalActions = Record<TerminalAction, () => void> & {
+  showNewestRows: () => void;
+  openSnippetInQuickCommands: (snippetId: string) => void;
+};
 
 const actionsBySession = new Map<string, TerminalActions>();
 
@@ -26,6 +30,11 @@ export function registerTerminalActions(sessionId: string, actions: TerminalActi
 
 export function runTerminalAction(sessionId: string, action: TerminalAction): void {
   actionsBySession.get(sessionId)?.[action]();
+}
+
+// openSnippetInQuickCommandsOf は、セッションのターミナルで、スニペット snippetId を選んだクイックコマンドを開く。
+export function openSnippetInQuickCommandsOf(sessionId: string, snippetId: string): void {
+  actionsBySession.get(sessionId)?.openSnippetInQuickCommands(snippetId);
 }
 
 // showNewestRowsOf は、セッションのターミナルが上へスクロールしていれば一番下へ戻す。開いていなければ何もしない。

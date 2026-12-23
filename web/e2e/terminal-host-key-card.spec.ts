@@ -22,6 +22,8 @@ const prompt = "The authenticity of host 'web-01 (10.0.2.15)' cannot be establis
 
 async function playEngine(page: import("@playwright/test").Page) {
   const answers: unknown[] = [];
+  // typed は、ターミナルが sshcエンジンへ送った入力である。
+  let typed = "";
   let session: Record<string, unknown> = asking;
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -35,12 +37,16 @@ async function playEngine(page: import("@playwright/test").Page) {
     }
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sessions: [session], maxSessions: 12 }) });
   });
-  await page.routeWebSocket("**/terminal/stream?**", (socket) => { socket.send(Buffer.from(prompt)); });
-  return answers;
+  await page.routeWebSocket("**/terminal/stream?**", (socket) => {
+    socket.send(Buffer.from(prompt));
+    // 文字のメッセージは大きさなどの知らせで、打った文字はバイト列で届く。
+    socket.onMessage((message) => { if (typeof message !== "string") typed += message.toString("utf8"); });
+  });
+  return { answers, typed: () => typed };
 }
 
 test("asks about an unknown host key in a card and answers it with a button", async ({ page, installation }) => {
-  const answers = await playEngine(page);
+  const { answers } = await playEngine(page);
   await openApplication(page, installation);
   await openSection(page, "Terminal");
 
@@ -59,7 +65,7 @@ test("asks about an unknown host key in a card and answers it with a button", as
 });
 
 test("answers the host key question from the strip above once the card is hidden", async ({ page, installation }) => {
-  const answers = await playEngine(page);
+  const { answers } = await playEngine(page);
   await openApplication(page, installation);
   await openSection(page, "Terminal");
 
@@ -71,6 +77,23 @@ test("answers the host key question from the strip above once the card is hidden
 
   await expect.poll(() => answers).toEqual([{ fingerprint: "SHA256:ZncdGvxXvUJOYNkbZuT4Ew+KkguCa24nYGfahfgoh+E", accept: false }]);
 });
+
+for (const place of ["card", "strip"] as const) {
+  test(`${place === "card" ? "カード" : "上の帯"}の［接続する］のあと、続けて打った文字がターミナルに届く`, async ({ page, installation }) => {
+    const engine = await playEngine(page);
+    await openApplication(page, installation);
+    await openSection(page, "Terminal");
+
+    const screen = page.getByRole("region", { name: /^Terminal for / });
+    const card = screen.getByRole("region", { name: "Check the host key of web-01" });
+    if (place === "strip") await card.getByRole("button", { name: "Hide this notice" }).click();
+    await screen.getByRole("button", { name: "Connect", exact: true }).last().click();
+    await expect(screen.getByRole("button", { name: /^Connect/ })).toHaveCount(0);
+
+    await page.keyboard.type("s3cret");
+    await expect.poll(engine.typed).toContain("s3cret");
+  });
+}
 
 test("a question the engine wrote at 80 columns is wrapped again on a phone, not cut off", async ({ page, installation }) => {
   // A session starts at 80 columns, so the engine's history of it is replayed at 80 and the phone's terminal is then

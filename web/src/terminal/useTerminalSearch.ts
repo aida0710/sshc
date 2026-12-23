@@ -4,6 +4,7 @@ import type { Terminal } from "@xterm/xterm";
 import { matchesShortcut, shortcutsBlocked } from "../keyconfig/bindings";
 import { currentBindings } from "../keyconfig/presets";
 import { validSearchPattern, type TerminalSearchSettings } from "./search";
+import { scrollMatchClearOfBar } from "./searchMatchScroll";
 
 export type TerminalSearchResult = { index: number; total: number };
 
@@ -117,6 +118,7 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
         reset();
         return;
       }
+      const topLineBefore = view.buffer.active.viewportY;
       selectingMatch.current = true;
       try {
         if (direction === 1) search.findNext(query, options(incremental));
@@ -124,6 +126,8 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
       } finally {
         selectingMatch.current = false;
       }
+      const bar = input.current?.parentElement;
+      if (bar) scrollMatchClearOfBar(view, bar, topLineBefore);
     };
     stepRef.current = (direction) => run(direction, false);
     refreshRef.current = () => run(1, true);

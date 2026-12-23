@@ -1,5 +1,5 @@
 import { dialogHeading } from "./form";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { ModalShell } from "./ModalShell";
 import { Button, Notice } from "./surface";
 import { usePendingResult } from "./usePendingResult";
@@ -56,12 +56,10 @@ export function ConfirmDialog({
   error?: string;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
   const confirmation = usePendingResult();
   const locked = busy || confirmation.pending;
   const bodyId = `${id}-body`;
   const errorId = `${id}-error`;
-  useFocusConfirmAfterUnlock(locked, confirmRef);
 
   function confirm() {
     if (locked || confirmDisabled) return;
@@ -90,7 +88,6 @@ export function ConfirmDialog({
           {cancelLabel}
         </Button>
         <Button
-          ref={confirmRef}
           kind={confirmKind}
           busy={locked}
           busyLabel={busyLabel}
@@ -103,23 +100,4 @@ export function ConfirmDialog({
       </ActionArea>
     </ModalShell>
   );
-}
-
-// 処理中は両方のボタンを無効にするので、押した確認ボタンからフォーカスが外れ、ブラウザ
-// によっては body へ落ちる。失敗してダイアログが開いたままなら、フォーカスを確認ボタンへ
-// 戻し、キーボードでそのままやり直せるようにする。成功したら呼び手が閉じるので何もしない。
-function useFocusConfirmAfterUnlock(locked: boolean, confirmRef: RefObject<HTMLButtonElement | null>) {
-  const wasLocked = useRef(false);
-  useEffect(() => {
-    if (locked) {
-      wasLocked.current = true;
-      return;
-    }
-    if (!wasLocked.current) return;
-    wasLocked.current = false;
-    const confirmButton = confirmRef.current;
-    if (confirmButton === null) return;
-    if (confirmButton.closest('[role="dialog"]')?.contains(document.activeElement) === true) return;
-    confirmButton.focus();
-  }, [locked, confirmRef]);
 }

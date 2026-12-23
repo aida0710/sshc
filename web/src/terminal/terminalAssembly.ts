@@ -139,6 +139,7 @@ export type TerminalWiring = {
   // openLink は、修飾キーを押したままのクリックで URL をすぐ開く。localhost のリンクを転送してから開くかは、画面が決める。
   openLink: (link: TerminalLinkSelection["link"], point: ScreenPoint) => void;
   openQuickCommands: () => void;
+  openSnippetInQuickCommands: (snippetId: string) => void;
   takeModifiers: () => KeyModifiers;
   search: {
     bind: (view: Terminal, search: SearchAddon, container: HTMLElement) => () => void;
@@ -503,6 +504,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
   const unregisterActions = registerTerminalActions(sessionId, {
     ...shortcutHandlers,
     showNewestRows,
+    openSnippetInQuickCommands: wiring.openSnippetInQuickCommands,
     terminalSearch: wiring.search.show,
     copy: terminalClipboard.copySelection,
     paste: terminalClipboard.paste,

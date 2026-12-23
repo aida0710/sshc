@@ -378,7 +378,7 @@ describe("KnownHostsPanel", () => {
     await userEvent.click(confirm);
 
     expect(deleteKnownHosts).toHaveBeenCalledTimes(1);
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
   });
 
   it("says the file is loading instead of counting zero entries before the first listing arrives", async () => {

@@ -644,11 +644,11 @@ test("moves focus out of the editor with Tab, within the dialog, while a save ho
   await expect(saving).toHaveAttribute("aria-busy", "true");
   await expect(saving).toBeDisabled();
 
-  // Monaco does not indent a read-only file, so Tab goes on to the dialog's
-  // next control: Close, as Save is disabled during the save.
+  // 読み取り専用のあいだ、Monaco は Tab を字下げに使わないので、フォーカスはダイアログの次の操作へ移る。保存を待つ
+  // ボタンは、押せないがフォーカスは受け取る（ui/surface.tsx）。
   await content.focus();
   await page.keyboard.press("Tab");
-  await expect(editor.getByRole("button", { name: englishLabels.close, exact: true })).toBeFocused();
+  await expect(saving).toBeFocused();
   releaseSave();
   await expect(editor.getByText(englishLabels.unsaved, { exact: true })).toHaveCount(0);
   expect(remote.contents).toBe("typed first\n");

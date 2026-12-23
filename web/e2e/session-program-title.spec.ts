@@ -102,7 +102,7 @@ test("どのプログラムの行にも、名前の前に印が付き、コマ�
   await shot(page, "sidebar");
 
   await page.getByRole("button", { name: "Search everything" }).click();
-  const results = page.getByRole("listbox", { name: "Search results" });
+  const results = page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" });
   await page.keyboard.type("storefront");
   await expect(results.locator('[data-program="nvim"]')).toBeVisible();
   await shot(page, "palette");

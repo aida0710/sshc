@@ -31,6 +31,19 @@ describe("a session that has ended", () => {
     expect(exitedAbnormally(ended({ code: 0, signal: "", at: "" }))).toBe(false);
   });
 
+  it("起動直後に終わったセッションは、終了コードが0以外でも起動直後と言い、コードも添える", () => {
+    const loginRefused = ended({ code: 1, signal: "", at: "2026-10-28T09:00:00.120Z" });
+
+    expect(sessionStatusText(translatorFor("ja"), loginRefused)).toBe("起動直後に終了（終了コード1）");
+    expect(sessionStatusText(translatorFor("en"), loginRefused)).toBe("exited 1 right after opening");
+  });
+
+  it("接続できずに終わったセッションは、シェルが起動直後に終わったとは言わない", () => {
+    const refused: TerminalSession = { ...ended({ code: 255, signal: "", at: "2026-10-28T09:00:00.120Z" }), problem: "connect_refused" };
+
+    expect(sessionStateText(translatorFor("ja"), refused)).toBe("終了コード255");
+  });
+
   it("marks a failure in red and a clean exit faintly", () => {
     const failed = ended({ code: 3, signal: "", at: "" });
     const clean = ended({ code: 0, signal: "", at: "" });

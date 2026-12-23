@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { terminalProblemKey } from "./sessions";
@@ -9,6 +10,7 @@ import type { HostKeyAnswer } from "../shell/useHostKeyAnswer";
 import type { SessionRecovery } from "./useSessionRecovery";
 import { Banner, bannerButton } from "../ui/Banner";
 import { Button } from "../ui/surface";
+import { useFocusGivenBack } from "../ui/useFocusGivenBack";
 
 // 帯は、ターミナルの上に1行ずつ重なる。共通の Notice のように操作を文の下に置くと、帯ごとに1行増えて
 // ターミナルの行が減るので、区画の上の帯（Banner）にして、操作は文の右に並べる。
@@ -30,10 +32,16 @@ function ReconnectMessage({ reconnect, awaitingInput }: { reconnect: TerminalSes
   );
 }
 
+// AnswerButtons は、押すと行ごと消えるボタンを包む。並べ方は変えない。
+function AnswerButtons({ giveBackFocus, children }: { giveBackFocus: () => void; children: ReactNode }) {
+  const buttons = useFocusGivenBack<HTMLDivElement>(giveBackFocus);
+  return <div ref={buttons} className="contents">{children}</div>;
+}
+
 // ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、ホスト鍵の問い、接続の問題、
 // 前のシェルのプログラムを言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているターミナルと
 // 終わったセッションは、帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
-export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, hiddenRows = [] }: {
+export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, giveBackFocus, hiddenRows = [] }: {
   session: TerminalSession;
   // A message from the view itself, such as a refused clipboard write.
   problem: string;
@@ -44,6 +52,8 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
   hostKeyAnswer?: HostKeyAnswer;
   // onResumeProgram types the command that starts the previous shell's program again.
   onResumeProgram?: (command: string) => void;
+  // giveBackFocus は、ボタンを押した行が消えるときに、フォーカスを打つ場所へ戻す。
+  giveBackFocus: () => void;
   // hiddenRows are the rows left out because something else on the screen says them now.
   hiddenRows?: readonly StatusBannerRow[];
 }) {
@@ -64,7 +74,7 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
           tone="notice"
           role="status"
           actions={(
-            <>
+            <AnswerButtons giveBackFocus={giveBackFocus}>
               {/* busy-label-exempt: ［やめる］は「〇〇中」の形にならないので、文言を替えず回る印だけを添える（2026-11-25 ユーザーが決めた）。 */}
               <Button small busy={hostKeyAnswer.answering === false} busyLabel={null} disabled={hostKeyAnswer.answering !== null} onClick={() => hostKeyAnswer.answer?.(question.fingerprint, false)} className={bannerButton}>
                 {t("terminal.hostKeyReject")}
@@ -72,7 +82,7 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
               <Button small busy={hostKeyAnswer.answering === true} busyLabel={t("busy.connecting")} disabled={hostKeyAnswer.answering !== null} onClick={() => hostKeyAnswer.answer?.(question.fingerprint, true)} className={bannerButton}>
                 {t("terminal.hostKeyAccept")}
               </Button>
-            </>
+            </AnswerButtons>
           )}
         >
           {t("terminal.noticeCheckHostKey", { target: question.alias || question.hostName })}
@@ -84,9 +94,11 @@ export function TerminalStatusBanners({ session, problem, link, recovery, hostKe
           tone="notice"
           role="status"
           actions={recovery?.stopReconnecting === undefined ? undefined : (
-            <Button small busy={recovery.stopBusy} busyLabel={t("busy.stopping")} onClick={recovery.stopReconnecting} className={bannerButton}>
-              {t("terminal.stopReconnect")}
-            </Button>
+            <AnswerButtons giveBackFocus={giveBackFocus}>
+              <Button small busy={recovery.stopBusy} busyLabel={t("busy.stopping")} onClick={recovery.stopReconnecting} className={bannerButton}>
+                {t("terminal.stopReconnect")}
+              </Button>
+            </AnswerButtons>
           )}
         >
           <ReconnectMessage reconnect={session.reconnect} awaitingInput={reconnectAwaitsInput(session)} />

@@ -1126,6 +1126,7 @@ export const en = {
   "terminal.exitedBySignal": "ended by {signal}",
   "terminal.exitedConnectionLost": "connection lost",
   "terminal.exitedRightAway": "exited right after opening",
+  "terminal.exitedRightAwayWith": "exited {code} right after opening",
   "terminal.exitedUnknown": "exited",
   "terminal.localhost": "localhost",
   "terminal.overview.machineLabel": "The machine new shells open on",
@@ -1851,7 +1852,7 @@ export const en = {
   "terminal.exitedWithCode": "The program exited with status {code}.",
   "terminal.exitedWithUnknownCode": "The program exited. Its exit status could not be read.",
   "terminal.exitedWithCodeRightAway":
-    "The program exited with status 0 as soon as it started, so its shell or profile may be misconfigured.",
+    "The program exited with status {code} as soon as it started, so its shell or profile may be misconfigured.",
   "terminal.exitedWithSignal": "The program was ended by {signal}.",
   "terminal.exitedWithConnectionLost": "The SSH connection was lost.",
   "inspector.lookHeading": "Display",

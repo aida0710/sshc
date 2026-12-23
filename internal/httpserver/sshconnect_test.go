@@ -56,8 +56,22 @@ func TestTheReconnectStopNoticeSaysTheVPNRouteWasDisconnected(t *testing.T) {
 	if notice := reconnectStopNotice("vpn_route_disconnected"); notice != "VPNルートが切断されたため、自動再接続を停止しました。" {
 		t.Fatalf("notice = %q", notice)
 	}
-	if notice := reconnectStopNotice("host_key_changed"); notice != "" {
+	if notice := reconnectStopNotice("identity_unavailable"); notice != "" {
 		t.Fatalf("既定の文を使う理由に、専用の文を返した: %q", notice)
+	}
+}
+
+// ホスト鍵と認証で止めたときに、ユーザーがすることは設定の修正ではない。
+func TestTheReconnectStopNoticeDoesNotBlameTheSettingsForAKeyOrAnAnswer(t *testing.T) {
+	for problem, want := range map[string]string{
+		"host_key_changed":         "ホスト鍵を確認するまで、自動再接続を停止しました。",
+		"host_key_declined":        "ホスト鍵を確認するまで、自動再接続を停止しました。",
+		"authentication_cancelled": "認証を中止したため、自動再接続を停止しました。",
+		"authentication_rejected":  "認証できなかったため、自動再接続を停止しました。",
+	} {
+		if notice := reconnectStopNotice(problem); notice != want {
+			t.Errorf("reconnectStopNotice(%q) = %q, want %q", problem, notice, want)
+		}
 	}
 }
 

@@ -13,8 +13,15 @@ const SELECTION = `.xterm-selection${SHOWN} div`;
 const VIEWPORT = `.xterm-viewport${SHOWN}`;
 const SCROLLBAR_SLIDER = `.xterm-scrollable-element${SHOWN} > .xterm-scrollbar.xterm-vertical > .xterm-slider`;
 const SCROLLBARS = `.xterm-scrollable-element${SHOWN} > .xterm-scrollbar`;
+// 検索の今の一致の枠。xterm.js は、今の一致の枠だけを、ほかの一致より上の層に描く。
+const CURRENT_SEARCH_MATCH = `.xterm-decoration-top-layer${SHOWN}`;
 // The canvas beside the scrollbar that xterm draws the marks of commands and search matches on.
 const OVERVIEW_RULER = ".xterm-decoration-overview-ruler";
+// currentSearchMatch は、表示しているターミナルの検索で、今の一致に付いた枠である。
+export function currentSearchMatch(page: Page): Locator {
+  return page.locator(CURRENT_SEARCH_MATCH);
+}
+
 // programStatusCommand は、シェルで打つと、プログラムの状態の報告（OSC 7501、fields は state=working など）を
 // 出すコマンドである。POSIX のシェルの printf の書き方。
 export function programStatusCommand(fields: string): string {

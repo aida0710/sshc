@@ -36,12 +36,19 @@ export function sessionStateText(t: Translate, session: TerminalSession): string
     case "exited":
       if (session.exited?.connectionLost === true) return t("terminal.exitedConnectionLost");
       if (session.exited !== undefined && session.exited.signal !== "") return t("terminal.exitedBySignal", { signal: session.exited.signal });
-      if (session.exited?.code === 0 && endedRightAway(session)) return t("terminal.exitedRightAway");
       if (session.exited?.code === exitCodeUnknown) return t("terminal.exitedUnknown");
-      return t("terminal.exitedWith", { code: String(session.exited?.code ?? 0) });
+      return exitCodeText(t, session);
     default:
       return t("terminal.connected");
   }
+}
+
+// exitCodeText は、終了コードで終わったセッションの短い言い方である。開いてすぐ終わったときは、画面に何も出ていない
+// ことが多いので、そのことを先に言う。
+function exitCodeText(t: Translate, session: TerminalSession): string {
+  const code = session.exited?.code ?? 0;
+  if (!endedRightAway(session)) return t("terminal.exitedWith", { code: String(code) });
+  return code === 0 ? t("terminal.exitedRightAway") : t("terminal.exitedRightAwayWith", { code: String(code) });
 }
 
 // rowProblemKeys は、失敗の理由を行の2行目に出す短い言い方である。全文はツールチップと、セッションを開いた
@@ -96,16 +103,17 @@ export function reconnectsOnEnter(session: TerminalSession): boolean {
   return session.problem !== "" || session.exited?.connectionLost === true;
 }
 
-// endedRightAwayMs より早く終わったセッションは、終了コードが0でも、シェルやその
+// endedRightAwayMs より早く終わったセッションは、終了コードが何でも、シェルやその
 // プロファイルの設定が誤っていて動かなかったとみなす。Ghostty の
 // abnormal-command-exit-runtime の既定と同じ長さである。
 const endedRightAwayMs = 250;
 
 // endedRightAway は、セッションが開いてすぐ（endedRightAwayMs 未満で）終わったかである。
-// 終わった時刻は一覧が届くまで分からないので、それまでは false になる。
+// 終わった時刻は一覧が届くまで分からないので、それまでは false になる。問題（problem）で終わったものは、シェルが
+// 動く前に接続に失敗したか、つながりを失ったものなので含めない。
 export function endedRightAway(session: TerminalSession): boolean {
   const exited = session.exited;
-  if (session.state !== "exited" || exited === undefined) return false;
+  if (session.state !== "exited" || exited === undefined || session.problem !== "") return false;
   const ranMs = Date.parse(exited.at) - Date.parse(session.startedAt);
   return Number.isFinite(ranMs) && ranMs < endedRightAwayMs;
 }
