@@ -19,6 +19,7 @@ These are the OSC (Operating System Command) sequences that sshc acts on when a 
 | 9;4 | Progress (ConEmu form) | sshc engine, browser | Drawn as a line along the pane heading and a ring on its session list row |
 | 9;9 | Working directory (ConEmu form) | browser | For PowerShell and cmd on Windows; used like OSC 7 |
 | 10, 11, 12, 110, 111, 112 | Set, query or reset the text, background and cursor colors | xterm.js | |
+| 22 | Shape of the mouse pointer | browser | The kitty form (set, push and pop, query) and the xterm names are supported. The normal and the alternate screen each keep their own shape, and it goes back when the program ends. Links keep their own pointer |
 | 52 | Write to the clipboard | browser | Off by default. A request to read (`?`) gets no answer |
 | 99 | Notification (kitty form) | sshc engine | Notifications sent in parts and base64 bodies are supported |
 | 133 | Shell integration (A, B, C, D) | sshc engine, browser | Draws the line left of each command and its output (coloured by the exit code from D), keeps the command above its output, marks the scrollbar, notifies the end of a command that ran 30 seconds or more, and lets a click at the prompt move the cursor |
@@ -45,6 +46,8 @@ These OSC sequences are not taken:
 | Kitty keyboard protocol | Keyboard | Answers the query and switches as requested |
 | Mode 5522 (paste events) | Paste | While a program has it on, a paste is not typed: the program is told which forms were pasted (text/plain, image/png and so on) and given a one-time password to read them |
 | DECSSDT (`CSI Ps $ ~`), DECSASD (`CSI Ps $ }`) | Status line | The VT320 status line. The line a program writes (DECSSDT 2) is shown as one line under the terminal, and output after DECSASD 1 goes there. While it is shown, programs are told the terminal has one row fewer. The indicator line the terminal writes (DECSSDT 1) is not shown |
+| DECRQSS (`DCS $ q m`) | Query for the current text attributes | Returns what is set, such as bold and colors. On an SSH host that does not receive `COLORTERM`, neovim decides from this answer whether to use 24-bit color. xterm.js answers the queries for other settings |
+| XTGETTCAP (`DCS + q`) | Query for terminal capabilities | Answers the terminal name (`TN`), the number of colors (`Co`) and 24-bit color (`Tc`, `RGB`, `setrgbf`, `setrgbb`). Any other name is answered as not available |
 | Mode 2027 (grapheme clusters) | Character widths | While a program has it on, emoji joined with ZWJ, flags and the like are drawn as one character in two cells. [Images and character widths](/en/features/terminal#images-and-character-widths) |
 | Mode 2033, `CSI ? 998 n` (visibility reports) | Whether the terminal is seen | Answered by the sshc engine: visible while any browser shows the terminal, not visible when none does |
 
