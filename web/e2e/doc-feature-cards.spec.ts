@@ -18,9 +18,13 @@ const base64Of = (text: string) => Buffer.from(text).toString("base64");
 // A title is typed as base64 because the keyboard cannot type Japanese into the shell.
 const decoded = (text: string) => `"$(printf %s ${base64Of(text)} | base64 -d)"`;
 const setTitle = (title: string) => `printf '\\033]0;%s\\a' ${decoded(title)}`;
-// showClaudeCodeQuestion draws Claude Code asking for permission, after the prompt it was given, and leaves the shell
-// waiting so that its prompt stays off the screen.
-const showClaudeCodeQuestion = (prompt: string) => `PS1=''; clear; printf '%s\\n\\n' ${decoded(`❯ ${prompt}`)}; cat '${claudeCodePermissionScreen}'; read -r _`;
+// askAsClaudeCode は、許可を待つ Claude Code の代わりに、名前と状態を伝え、prompt のあとの質問の画面を出して待つ。
+// 全体を1つのサブシェルで動かす。シェルのまま打つと、エンジンが、報告の直後に動いた clear を報告の送り主と
+// 読み違え、clear が終わったときに「許可待ち」を消すことがある。
+const askAsClaudeCode = ({ title, prompt }: { title: string; prompt: string }) => {
+  const waiting = programStatusCommand(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`);
+  return `(${setTitle(title)}; ${waiting}; clear; printf '%s\\n\\n' ${decoded(`❯ ${prompt}`)}; cat '${claudeCodePermissionScreen}'; read -r _)`;
+};
 
 async function typeInTerminal(page: Page, line: string) {
   await terminalKeyboard(page).focus();
@@ -94,7 +98,7 @@ for (const locale of ["ja", "en"] as const) {
     await openApplication(page, installation);
 
     await openShell(page);
-    await typeInTerminal(page, `${setTitle(copy.fixingTests)}; ${programStatusCommand(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
+    await typeInTerminal(page, askAsClaudeCode({ title: copy.fixingTests, prompt: copy.prompt }));
     await expect(sessionRows(page).first()).toContainText("Needs permission", { timeout: 15_000 });
 
     await openShell(page);
@@ -148,7 +152,7 @@ for (const locale of ["ja", "en"] as const) {
     await expect(terminal).toContainText(/[$#%>]/, { timeout: 20_000 });
     // ペインのヘッダーは、セッションの行き先（リモートセッションのエンジン）を出す。
     await expect(terminal).toContainText(remoteEngine);
-    await typeInTerminal(page, `${setTitle(copy.title)}; ${programStatusCommand(`state=blocked:kind=permission:app=claude-code:msg=${base64Of("approve Bash: npm test")}`)}; ${showClaudeCodeQuestion(copy.prompt)}`);
+    await typeInTerminal(page, askAsClaudeCode({ title: copy.title, prompt: copy.prompt }));
     await expect(sessionRows(page).first()).toContainText("Needs permission", { timeout: 15_000 });
     await expect(terminal).toContainText("Do you want to proceed?");
 
