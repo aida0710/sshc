@@ -33,7 +33,7 @@ export function UndoNoticeCard({ placement, undoUntil, onUndo, onDismiss, marker
       {...handlers}
     >
       {children}
-      <button data-press-shrink="" type="button" onClick={onUndo} className={floatNoticeAction}>
+      <button type="button" onClick={onUndo} className={floatNoticeAction}>
         {t("floatNotice.undo")}
       </button>
       <IconButton label={t("floatNotice.dismiss")} size="compact" onClick={onDismiss}>

@@ -15,7 +15,7 @@ const edgePx = 8;
 // プログラムの文の全部、進み具合）を出す。Claude Code のセッションでは、その Claude Code のセッション ID をコピーする
 // ボタンも出す。ボタンのほかを押すとそのセッションへ移る。キーボードのフォーカスは行に残す。
 //
-// 出入りの動きは index.css の .sshc-session-hover-card にある。行の側を起点に広がり、別の行へ替わるときは
+// 出入りの動きは index.css の .sshc-session-hover-card にある。行の側から短く動いて出て、別の行へ替わるときは
 // 縦に滑って移る。替わるときの中身は、すぐに入れ替える。薄くしてから出し直すと、滑っているあいだ空の枠が見えるため
 // である。
 export function SessionHoverCard({ content, anchor, onSelect, onPointerEnter, onPointerLeave }: {
@@ -46,8 +46,7 @@ export function SessionHoverCard({ content, anchor, onSelect, onPointerEnter, on
   );
 }
 
-// placeBesideRow は、カードを行の右（サイドバーの外）に置き、画面からはみ出さないよう上下と左右を寄せる。広がる
-// 起点は行の側の、行の高さの真ん中にする。
+// placeBesideRow は、カードを行の右（サイドバーの外）に置き、画面からはみ出さないよう上下と左右を寄せる。
 function placeBesideRow(card: HTMLElement, anchor: HTMLElement) {
   const row = anchor.getBoundingClientRect();
   const sidebarRight = (anchor.closest("nav") ?? anchor).getBoundingClientRect().right;
@@ -58,7 +57,6 @@ function placeBesideRow(card: HTMLElement, anchor: HTMLElement) {
   const top = Math.max(edgePx, Math.min(row.top, window.innerHeight - height - edgePx));
   card.style.left = `${left}px`;
   card.style.top = `${top}px`;
-  card.style.transformOrigin = `0 ${row.top + row.height / 2 - top}px`;
 }
 
 // HoverCardBody は、カードの中身である。進み具合の棒は、プログラムの文のすぐ下（子の記録の上）に置く。プログラムが

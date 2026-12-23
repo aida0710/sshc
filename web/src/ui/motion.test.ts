@@ -77,6 +77,31 @@ function remainingExemption(exempted: Exempted | null, line: { code: string; dep
   return endsAt >= 0 || line.code.includes("}") ? null : exempted;
 }
 
+// rulesThatResize は、大きさを変える（scale）宣言を持つ規則とキーフレームの名前を返す。
+function rulesThatResize(css: string): string[] {
+  const rules: string[] = [];
+  const open: string[] = [];
+  let text = "";
+  const noteResizing = () => {
+    if (!/(?<![\w-])scale(?:3d|X|Y)?(?![\w-])/.test(text)) return;
+    const rule = open.find((name) => name.startsWith("@keyframes")) ?? open.at(-1) ?? "";
+    if (!rules.includes(rule)) rules.push(rule);
+  };
+  for (const character of withoutComments(css).lines.join("\n")) {
+    if (character === "{") {
+      open.push(text.trim());
+      text = "";
+    } else if (character === "}" || character === ";") {
+      noteResizing();
+      if (character === "}") open.pop();
+      text = "";
+    } else {
+      text += character;
+    }
+  }
+  return rules;
+}
+
 // TypeScript の行で、段階を通さない動き: Tailwind の長さ・曲線・待ち・動きのクラス、文字列に書いた長さと曲線、
 // スクリプトで動かす Web Animations（長さを段階から読めないので、使う所に理由を書く）。
 const motionClass = /(?<![\w-])(?:duration|ease|delay|animate)-[\w.[\]()%,/-]+!?/g;
@@ -98,14 +123,13 @@ function scriptMotionOutsideSteps(line: string, steps: MotionSteps): string[] {
 describe("the motion steps", () => {
   it("keep the lengths and curves the user decided, and the colour change as the default", () => {
     expect(stepValues("transition-duration")).toEqual({
-      press: "90ms", color: "150ms", fade: "150ms", appear: "140ms", settle: "160ms", exit: "200ms", dim: "220ms", move: "320ms", spring: "420ms",
+      color: "150ms", fade: "150ms", appear: "140ms", settle: "160ms", exit: "200ms", dim: "220ms", move: "320ms",
     });
     expect(stepValues("ease")).toEqual({
       standard: "cubic-bezier(0.4, 0, 0.2, 1)",
       enter: "ease-out",
       exit: "ease-in",
       move: "cubic-bezier(0.32, 0.72, 0, 1)",
-      spring: "linear(0, 0.34 8%, 0.78 18%, 1.04 28%, 1.11 36%, 1.08 46%, 1.01 60%, 0.99 74%, 1)",
     });
     expect(readStylesheet()).toMatch(/--default-transition-duration: var\(--transition-duration-color\);/);
     expect(readStylesheet()).toMatch(/--default-transition-timing-function: var\(--ease-standard\);/);
@@ -152,6 +176,13 @@ describe("looking for motion outside the steps in a stylesheet", () => {
   });
 });
 
+describe("looking for growing and shrinking in a stylesheet", () => {
+  it("reports the rule or the keyframes that change the size, and not the comments", () => {
+    const css = ".a { transition: opacity 1s, scale 1s; }\n/* scale(0.9) */\n@keyframes grow {\n  from { transform: scale(0.9); }\n}\n@media (min-width: 1px) {\n  .b:active { scale: 0.93; }\n}\n.c { color: red; }";
+    expect(rulesThatResize(css)).toEqual([".a", "@keyframes grow", ".b:active"]);
+  });
+});
+
 describe("looking for motion outside the steps in a script", () => {
   const steps = { durations: ["color", "fade", "move"], curves: ["standard", "move"] };
 
@@ -184,6 +215,12 @@ describe("looking for motion outside the steps in a script", () => {
 });
 
 describe("the application", () => {
+  // 作業中の印だけは、大きさを変えて形を変える（ユーザーの判断、2026-12-04）。
+  it("makes nothing grow, shrink or bounce when it appears, goes or is pressed", () => {
+    const resized = applicationStylesheets().flatMap((file) => rulesThatResize(file.text).filter((rule) => !rule.includes("sshc-working-mark")));
+    expect(resized).toEqual([]);
+  });
+
   it("takes every motion length and curve in its stylesheets from the steps in index.css", () => {
     const offenders = applicationStylesheets().flatMap((file) =>
       cssMotionOutsideSteps(file.text).map((finding) => `${file.name}:${finding.line} ${finding.found}`),

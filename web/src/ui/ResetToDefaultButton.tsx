@@ -9,7 +9,7 @@ export type FieldReset = { changed: boolean; onReset: () => void };
 
 // ResetToDefaultButton は、既定から変えた欄の行の名前の右に出す、既定に戻すボタン。PC の組み方ではポインターを
 // 行に置いたとき（とキーボードで行に入ったとき）だけ、スマホの組み方では常に出す（revealOnHover）。値が既定に戻ると
-// 縮みながら消え、変えると名前の右から出てくる（index.css の .sshc-reset-default）。
+// 短いフェードで消え、変えると名前の右に出る（index.css の .sshc-reset-default）。
 // name は欄の名前で、読み上げと吹き出しで、どの欄を戻すかを言う。
 export function ResetToDefaultButton({ name, reset }: { name: string | null; reset: FieldReset }) {
   const t = useTranslate();
