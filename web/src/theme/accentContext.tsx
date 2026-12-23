@@ -1,34 +1,35 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
-import { useScreenPreset } from "../settings/screenPreset";
-import { useThisMachineSettings, type SettingsPreset } from "../settings/settingsStore";
-import { applyAccent, defaultAccentChoice, isAccent, type AccentChoice } from "./accent";
-import { isAccentColor } from "./accentColor";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { currentScreenPreset, isScreenPresetSettled, useScreenPreset, useScreenPresetSettled } from "../settings/screenPreset";
+import type { SettingsPreset } from "../settings/settingsStore";
+import { accentChoiceFrom, applyAccent, copiedAccent, copyAccent, defaultAccentChoice, storedAccent, type AccentChoice } from "./accent";
 
 const AccentContext = createContext<AccentChoice | null>(null);
 
 // accentChoiceOf reads the one accent a preset keeps: a preset colour's name or a colour of one's own.
 export function accentChoiceOf(preset: SettingsPreset): AccentChoice {
-  const accent = preset.appearance?.accent;
-  if (isAccentColor(accent)) return { accent: defaultAccentChoice.accent, customColor: accent };
-  return { accent: isAccent(accent) ? accent : defaultAccentChoice.accent, customColor: null };
+  return accentChoiceFrom(preset.appearance?.accent);
 }
 
 // AccentProvider は、<html data-accent> を画面が読むプリセット（screenPreset.ts）のさし色に保つ。テーマは
-// ThemeProvider が同じことをする。
-// Before the settings arrive (lock screen, first paint) the default accent shows.
+// ThemeProvider が同じことをする。設定を読めないあいだ（起動してすぐ、ロック画面）は、最後に読んださし色のままにする。
 export function AccentProvider({ children }: { children: ReactNode }) {
-  const settings = useThisMachineSettings();
-  const screen = useScreenPreset();
-  const choice = useMemo(
-    () => settings.document === null ? defaultAccentChoice : accentChoiceOf(screen),
-    [settings.document, screen],
-  );
+  const settled = useScreenPresetSettled();
+  const accent = useScreenPreset().appearance?.accent;
+  const [shown, setShown] = useState(copiedAccent);
 
   useEffect(() => {
-    applyAccent(document.documentElement, choice);
-  }, [choice]);
+    // 画面が読むプリセットは、この描画のあと、effect の前に替わることがある。描画のときの値ではなく、今の値で確かめる。
+    if (!settled || !isScreenPresetSettled() || currentScreenPreset().appearance?.accent !== accent) return;
+    const chosen = accentChoiceFrom(accent);
+    setShown(chosen);
+    copyAccent(chosen);
+  }, [settled, accent]);
 
-  return <AccentContext.Provider value={choice}>{children}</AccentContext.Provider>;
+  useEffect(() => {
+    applyAccent(document.documentElement, shown);
+  }, [shown]);
+
+  return <AccentContext.Provider value={shown}>{children}</AccentContext.Provider>;
 }
 
 export function useAccent(): AccentChoice {
@@ -37,5 +38,5 @@ export function useAccent(): AccentChoice {
 
 // withAccent is preset keeping the accent chosen: a colour of one's own when there is one, or the preset colour.
 export function withAccent(preset: SettingsPreset, choice: AccentChoice): SettingsPreset {
-  return { ...preset, appearance: { ...preset.appearance, accent: choice.customColor ?? choice.accent } };
+  return { ...preset, appearance: { ...preset.appearance, accent: storedAccent(choice) } };
 }
