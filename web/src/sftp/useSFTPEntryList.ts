@@ -181,9 +181,9 @@ export function useSFTPEntryList({
   // The row that owns the keystroke is read from the DOM rather than from
   // state, so that tabbing or clicking into a row is honoured even before the
   // focus event has been reduced into React state.
-  function currentRowKey(target: EventTarget | null): string | null {
+  function rowKeyOf(target: EventTarget | null): string | null {
     const element = target instanceof Element ? target.closest("[data-row-key]") : null;
-    return element?.getAttribute("data-row-key") ?? activeRowKey;
+    return element?.getAttribute("data-row-key") ?? null;
   }
 
   // moveFocusToRow takes the focus to a row, and the selection with it, as moving along the list does.
@@ -196,9 +196,9 @@ export function useSFTPEntryList({
     selectEntry(entry, { shift: event.shiftKey, additive: false });
   }
 
-  function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>, from: string | null) {
+  function moveRowFocus(event: ReactKeyboardEvent<HTMLDivElement>, from: string) {
     if (rowKeys.length === 0) return;
-    const current = from === null ? -1 : rowKeys.indexOf(from);
+    const current = rowKeys.indexOf(from);
     const last = rowKeys.length - 1;
     const next = event.key === "Home"
       ? 0
@@ -211,7 +211,7 @@ export function useSFTPEntryList({
     if (destination !== undefined) moveFocusToRow(destination, event);
   }
 
-  function entryForKey(key: string | null): RemoteEntry | null {
+  function entryForKey(key: string): RemoteEntry | null {
     return entries.find((candidate) => candidate.path === key) ?? null;
   }
 
@@ -224,17 +224,20 @@ export function useSFTPEntryList({
     }
     // A checkbox owns Space, and the browser owns typing inside inputs.
     const withinInput = event.target instanceof HTMLInputElement;
-    const rowKey = currentRowKey(event.target);
+    // 行の外（列の見出し、行の代わりに出す［接続］や［再試行］）で押したキーは、そのボタンのものである。行のキーとして
+    // 受け取ると、ボタンを押したことにならない。
+    const rowKey = rowKeyOf(event.target);
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp":
       case "Home":
       case "End":
+        if (rowKey === null) return;
         event.preventDefault();
         moveRowFocus(event, rowKey);
         return;
       case " ": {
-        if (withinInput) return;
+        if (withinInput || rowKey === null) return;
         const entry = entryForKey(rowKey);
         if (entry === null) return;
         event.preventDefault();
@@ -242,7 +245,7 @@ export function useSFTPEntryList({
         return;
       }
       case "Enter": {
-        if (withinInput || busy || locked) return;
+        if (withinInput || rowKey === null || locked) return;
         if (rowKey === parentRowKey) {
           event.preventDefault();
           openParent();

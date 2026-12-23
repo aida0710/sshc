@@ -15,6 +15,10 @@ import (
 const (
 	// A bounded budget prevents unattended jobs from retrying forever.
 	MaxReconnectAttempts = 10
+	// DefaultReconnectAttempts は、自動で再接続するのに上限が決まっていないときの上限である。短い切断を
+	// 越えられ、つながらない接続先を長く待たない回数にする（待ち時間は合わせて 7 秒）。画面でオンにしたとき
+	// に入る値（web の SharedTransferSettings.tsx）と同じにする。
+	DefaultReconnectAttempts = 3
 	// Short outages get an early retry; longer outages never poll faster than this ceiling.
 	initialReconnectDelay = time.Second
 	maxReconnectDelay     = 30 * time.Second

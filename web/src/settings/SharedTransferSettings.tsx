@@ -9,7 +9,8 @@ import { useGlobalSettings } from "./useGlobalSettings";
 const autoClearChoices = [0, 30, 300, 3600];
 // Keep these bounds in step with the engine's persisted settings contract.
 const maximumReconnectAttempts = 10;
-// Checking the box chooses a useful bounded budget when no attempt count exists.
+// 自動で再開するのに上限が決まっていないときの上限。sshcエンジンの DefaultReconnectAttempts（internal/sftp）と
+// 同じにする。
 const defaultReconnectAttempts = 3;
 
 // SharedTransferSettings は、転送の設定のうち、どのマシン・どのプリセットでも同じ値のもの: 完了した項目を消すまでの
@@ -18,6 +19,11 @@ export function SharedTransferSettings() {
   const t = useTranslate();
   const { global, change } = useGlobalSettings();
   const transfers = global.fileTransfers ?? {};
+  const autoReconnect = transfers.autoReconnect ?? false;
+  // 自動で再開するあいだ、上限は 1 以上だけを受け付ける。0 では、オンなのに一度も再接続しない。
+  const minimumReconnectAttempts = autoReconnect ? 1 : 0;
+  const unsetReconnectAttempts = autoReconnect ? defaultReconnectAttempts : 0;
+  const reconnectAttempts = transfers.maxReconnectAttempts || unsetReconnectAttempts;
   // 既定の値（0）を選んだら、全体の設定から消す。行の戻すボタンも同じ形で使う。
   const setClearAfter = (seconds: number) => change("fileTransfers.clearCompletedAfterSeconds", (settings) => {
     const { clearCompletedAfterSeconds: _previous, ...rest } = settings.fileTransfers ?? {};
@@ -42,7 +48,7 @@ export function SharedTransferSettings() {
         </select>
       </SettingRow>
       <SettingRow setting="transfer-reconnect" label={t("sftp.manager.connectionLoss")} interactiveChildren>
-        <CheckboxField label={t("sftp.manager.autoReconnect")} checked={transfers.autoReconnect ?? false} className="pt-1.5"
+        <CheckboxField label={t("sftp.manager.autoReconnect")} checked={autoReconnect} className="pt-1.5"
           onChange={(checked) => change("fileTransfers.autoReconnect", (settings) => {
             const { autoReconnect: _previous, maxReconnectAttempts, ...rest } = settings.fileTransfers ?? {};
             return {
@@ -53,9 +59,11 @@ export function SharedTransferSettings() {
           })} />
       </SettingRow>
       <SettingRow setting="transfer-reconnect-limit" label={t("sftp.manager.maxReconnectAttempts")}
-        reset={{ changed: (transfers.maxReconnectAttempts ?? 0) !== 0, onReset: () => setReconnectAttempts(0) }}>
-        <IntegerSetting label={t("sftp.manager.maxReconnectAttempts")} value={transfers.maxReconnectAttempts ?? 0}
-          min={0} max={maximumReconnectAttempts} unit={t("sftp.manager.reconnectUnit")} widthClass="w-[80px]"
+        reset={{ changed: reconnectAttempts !== unsetReconnectAttempts, onReset: () => setReconnectAttempts(unsetReconnectAttempts) }}>
+        {/* オンとオフで受け付ける範囲が変わるので、欄を作り直す。断った 0 を残すと、オフにしたときに、使わない 0 を
+            今の値として見せる。 */}
+        <IntegerSetting key={minimumReconnectAttempts} label={t("sftp.manager.maxReconnectAttempts")} value={reconnectAttempts}
+          min={minimumReconnectAttempts} max={maximumReconnectAttempts} unit={t("sftp.manager.reconnectUnit")} widthClass="w-[80px]"
           onChange={setReconnectAttempts} />
       </SettingRow>
     </SharedSettingsSection>
