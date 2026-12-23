@@ -26,6 +26,12 @@ type SyncStatusOptions = {
   clearError: () => void;
 };
 
+// receivingStoppedByRemote は、リモートの履歴が分岐して、受信のみのマシンの自動受信が止まっているか。止まった
+// ことと次に押すボタンは、同期の状態の行が言う。
+export function receivingStoppedByRemote(status: SyncStatus): boolean {
+  return status.direction === "pull" && status.auto.phase === "blocked" && status.auto.detail === "remote_moved";
+}
+
 // useSyncStatus は、同期の状態を読み、それに応じてバケットの状態・履歴・次の送信の
 // 内容を読み直す。設定済みでVaultが開いているあいだは、バケットの状態と次の送信の内容を
 // 定期的に読む。自動同期が裏で送ったあと、このマシンのファイルが変わったあとも、
@@ -52,17 +58,18 @@ export function useSyncStatus({
     else resetPush();
   }, [refreshBucket, refreshHistory, refreshPushDraft, resetBucket, resetHistory, resetPush]);
 
-  const reload = useCallback(async () => {
+  // reload は、読み直した状態を返す。読めなければ null。
+  const reload = useCallback(async (): Promise<SyncStatus | null> => {
     setStatusState({ phase: "loading" });
     try {
       const next = await api.syncStatus();
       setStatusState({ phase: "ready", value: next });
       refreshFromStatus(next);
-      if (next.direction === "pull" && next.auto.phase === "blocked" && next.auto.detail === "remote_moved") {
-        clearError();
-      }
+      if (receivingStoppedByRemote(next)) clearError();
+      return next;
     } catch {
       setStatusState({ phase: "error", message: t("sync.statusFailed") });
+      return null;
     }
   }, [api, refreshFromStatus, t, clearError]);
 

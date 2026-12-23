@@ -12,7 +12,7 @@ import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useS
 import { SyncResultCard } from "./SyncResultCard";
 import { SyncPageFrame } from "./SyncPageFrame";
 import { SyncDetailsSection } from "./SyncDetailsSection";
-import { useSyncStatus } from "./useSyncStatus";
+import { receivingStoppedByRemote, useSyncStatus } from "./useSyncStatus";
 import { SyncExclusionsPanel } from "./SyncExclusionsPanel";
 import { useSyncSetupForm } from "./useSyncSetupForm";
 import { useSyncSetupImport } from "./useSyncSetupImport";
@@ -29,6 +29,7 @@ import { SyncSetupExportSection } from "./SyncSetupExportSection";
 import { SyncSetupImportSection } from "./SyncSetupImportSection";
 import { SyncTransferCard } from "./SyncTransferCard";
 import { SyncUnlockCard } from "./SyncUnlockCard";
+import { syncRemoteDivergedKeys, syncRemoteMovedKeys } from "./syncMessageKeys";
 import { syncPathRefusals, syncRefusals } from "./syncRefusals";
 
 // Setting the shared key needs the vault open; everything else is sync.
@@ -137,9 +138,15 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     clearError,
   });
 
+  // remoteMovedMessage は、別のマシンが先に送信していて断られたときに、この方向で次に押すボタンを案内する。
+  function remoteMovedMessage(keys: typeof syncRemoteMovedKeys): string {
+    return t(keys[statusState.phase === "ready" ? statusState.value.direction : "both"]);
+  }
+
   async function run<T>(operation: () => Promise<T>, options: SyncRunOptions<T>) {
     await execute(operation, {
       ...options,
+      explain: (code) => options.explain?.(code) || (code === "sync_remote_moved" ? remoteMovedMessage(syncRemoteMovedKeys) : ""),
       recover: async (code) => {
         if (
           code !== "sync_remote_moved" ||
@@ -148,8 +155,9 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
         ) {
           return false;
         }
-        await reload();
-        return true;
+        const reloaded = await reload();
+        // 自動の受信が止まっていれば、状態の行が同じことを言う。止まっていなければ、断られた理由をここで言う。
+        return reloaded === null || receivingStoppedByRemote(reloaded);
       },
     });
   }
@@ -168,6 +176,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
         );
       },
       failure: t("sync.pullFailed"),
+      explain: (code) => (code === "sync_remote_moved" ? remoteMovedMessage(syncRemoteDivergedKeys) : ""),
     });
   }
 

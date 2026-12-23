@@ -279,7 +279,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
           <ul className="mt-2 flex flex-col gap-1">
             {effective.complexities.map((note, index) => (
               <li key={`${note.code}-${note.path}-${note.line}-${index}`}>
-                <span className="text-ink">{describeComplexity(t, note.code)}</span>
+                <span className="text-ink">{describeComplexity(t, note)}</span>
                 <span className="ml-2 text-ink-muted">{`${note.path}:${note.line}`}</span>
                 {note.condition === "" ? null : <span className="ml-2 text-ink-faint">{t("diag.inside", { condition: note.condition })}</span>}
                 {note.detail === "" || !complexityShowsDetail(note.code) ? null : <p className="font-mono text-xs text-ink-muted">{note.detail}</p>}

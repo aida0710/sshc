@@ -307,6 +307,23 @@ describe("DiagnosticsPanel", () => {
     expect(screen.queryByText(/does not project onto a single host/)).not.toBeInTheDocument();
   });
 
+  it("説明できない理由が綴りの誤りなら、Includeではなく、その行のキーワードを出す", async () => {
+    const api = buildApi({
+      effective: vi.fn().mockResolvedValue({
+        alias: "pelican", executableDirectives: [], sources: [], route: [],
+        complexities: [{ code: "unknown_directive", path: "~/.ssh/config", line: 2, condition: "", detail: "HostNmae" }],
+      }),
+    });
+    render(<LanguageProvider initial="ja"><DiagnosticsPanel api={api} /></LanguageProvider>);
+
+    await userEvent.type(screen.getByLabelText("接続名"), "pelican");
+    await userEvent.click(screen.getByRole("button", { name: "設定を解析" }));
+
+    expect(await screen.findByText("解釈できない行（HostNmae）")).toBeInTheDocument();
+    expect(screen.getByText("~/.ssh/config:2")).toBeInTheDocument();
+    expect(screen.queryByText(/Include/)).not.toBeInTheDocument();
+  });
+
   it("shows the multi-hop route and marks a hop it did not resolve", async () => {
     const api = buildApi({
       effective: vi.fn().mockResolvedValue({

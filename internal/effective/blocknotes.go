@@ -51,21 +51,28 @@ func (notes *hostBlockNotes) observe(header blockHeader, kind string) []Complexi
 	return observed
 }
 
-// unresolvedIncludeNotes は、Include の診断のうち読み手が知っておくべきものを印にする。
+// configDiagnosticNotes は、設定を読んだときの診断のうち、読み手が知っておくべきものを印にする。
 //
 // 読めない Include は拒否ではなく印である。読めた範囲で解決する。拒否にすると、
 // まだ作られていないディレクトリを Include が指している間、その alias を解決
 // できなくなる。グループを作る保存はまさにその状態を通る。
-func unresolvedIncludeNotes(diagnostics []config.Diagnostic) []Complexity {
+//
+// 知らないキーワードの行だけは Include の話ではないので、別の印にして、書かれたキーワードを
+// 添える。それ以外の診断は、どれも Include についてのものである。
+func configDiagnosticNotes(diagnostics []config.Diagnostic) []Complexity {
 	var notes []Complexity
 	for _, diagnostic := range diagnostics {
 		if diagnostic.Severity == config.SeverityInfo {
 			continue
 		}
-		notes = append(notes, Complexity{
+		note := Complexity{
 			Code: ComplexityUnresolvedInclude, Path: diagnostic.Path,
 			Line: diagnostic.Line, Detail: diagnostic.Code,
-		})
+		}
+		if diagnostic.Code == config.DiagnosticUnknownDirective {
+			note.Code, note.Detail = ComplexityUnknownDirective, diagnostic.Detail
+		}
+		notes = append(notes, note)
 	}
 	return notes
 }

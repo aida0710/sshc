@@ -14,6 +14,7 @@ const noticeKeys: Record<string, MessageKey> = {
   match_block: "notice.match_block",
   dangerous_directive: "notice.dangerous_directive",
   unstructured_line: "notice.unstructured_line",
+  unknown_directive: "notice.unknown_directive",
   external_file: "notice.external_file",
   orphan_metadata: "notice.orphan_metadata",
   group_member_missing: "notice.group_member_missing",
@@ -49,7 +50,7 @@ function NoticeText({ notice }: { notice: Notice }) {
   }
   return (
     <>
-      {notice.code in noticeKeys ? t(noticeKeys[notice.code]!) : notice.code}
+      {notice.code in noticeKeys ? t(noticeKeys[notice.code]!, { detail: notice.detail ?? "" }) : notice.code}
       {notice.path === undefined ? "" : ` (${locationText(notice)})`}
     </>
   );

@@ -74,6 +74,15 @@ func TestComputeEffectiveTakesTheFirstValueAndKeepsItsSource(t *testing.T) {
 	}
 }
 
+func TestAMisspelledKeywordIsNotReportedAsAnUnreadableConfiguration(t *testing.T) {
+	graph := newTestGraph(t, map[string]string{"config": "Host pelican\n\tHostNmae 192.0.2.7\n"})
+
+	notices := ComputeEffective(graph, testRoot, "pelican", testFacts()).Notices
+	if len(notices) != 1 || notices[0].Code != NoticeUnknownDirective || notices[0].Detail != "HostNmae" || notices[0].Line != 2 {
+		t.Fatalf("notices = %#v, want the misspelled keyword and its line", notices)
+	}
+}
+
 func TestComputeEffectiveIgnoresBlocksThatDoNotMatch(t *testing.T) {
 	graph := newTestGraph(t, map[string]string{
 		"config": "Host other\n\tUser other-user\nHost !bastion *\n\tUser negated\n",

@@ -132,7 +132,7 @@ Sync failures show a cause, and **More details** shows a stable code.
 | `snapshot_download_incomplete` | A truncated download |
 | `snapshot_too_large` | The 128 MiB limit |
 | `sync_local_path_unportable` | A file to be sent has a name other machines cannot use as the same name (a Windows reserved name, a name containing a character Windows does not allow in file names such as `:` or `?`, a name ending in a period or space, or a name that differs from another only in letter case). The screen shows its path, so rename it or exclude it in Files to sync |
-| `sync_remote_moved` | Another device pushed first |
+| `sync_remote_moved` | Another device pushed first. Use Check for changes to receive its changes, then try again. If the history has diverged, use Force receive or Force send. On a send-only device, use Force send or Change direction |
 | `sync_remote_deleted` | The synced remote is gone |
 | `preview_stale`, `sync_local_changed` | Something changed after the preview. Review again |
 | `sync_conflicts` | Both sides changed. Choose Keep the client's version or Take the other machine |

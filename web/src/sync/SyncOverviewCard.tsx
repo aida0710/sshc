@@ -8,7 +8,7 @@ import { Button, Notice } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
 import { describeLastSync } from "./describeLastSync";
 import { SyncErrorNotice } from "./SyncErrorNotice";
-import { syncAutoHintKeys, syncDirectionLabelKeys, syncNowBusyLabelKeys, syncNowLabelKeys } from "./syncMessageKeys";
+import { syncAutoHintKeys, syncAutoRemoteMovedKeys, syncDirectionLabelKeys, syncNowBusyLabelKeys, syncNowLabelKeys } from "./syncMessageKeys";
 import { syncRefusals } from "./syncRefusals";
 
 // OverviewAction は、このカードのボタンのうち、押すと engine の応答を待つものである。
@@ -72,11 +72,7 @@ export function SyncOverviewCard({
         {remoteHeadBlocked ? (
           <div className="flex flex-col gap-3">
             <Notice tone="danger">
-              {t(
-                status.direction === "pull"
-                  ? "sync.autoBlockedRemoteMovedPull"
-                  : "sync.autoBlockedRemoteMoved",
-              )}
+              {t(syncAutoRemoteMovedKeys[status.direction])}
             </Notice>
             <p className={hintText}>{t("sync.remoteHeadReviewHint")}</p>
           </div>

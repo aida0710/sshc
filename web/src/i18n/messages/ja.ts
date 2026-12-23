@@ -2598,6 +2598,8 @@ export const ja = {
     "このディレクティブはコマンドを実行する可能性があります。記述どおりに保存され、このアプリが実行することはありません。",
   "notice.unstructured_line":
     "この行は引用符が対応しておらず、記述されたまま保持されます。",
+  "notice.unknown_directive":
+    "OpenSSHが解釈できない行（{detail}）です。修正するまで、sshコマンドを使用できません。",
   "notice.external_file":
     "このファイルは~/.sshの外にあります。表示のみで、書き込みは行いません。",
   "notice.orphan_metadata":
@@ -2910,8 +2912,7 @@ export const ja = {
   "sync.keySaved": "保存しました。",
   "sync.keyFailed": "キーを保存できませんでした。",
   "sync.keyTooShort": "任意のキーは12文字以上で入力してください。",
-  "sync.wrongKey":
-    "保存済みのキーでは、このバケットのスナップショットを復号できません。すべてのマシンで同じキーを使用しているか確認するか、バケットの状態からリモートスナップショットを明示的に置き換えてください。",
+  "sync.wrongKey": "保存済みのキーでは、このバケットのスナップショットを復号できません。すべてのマシンで同じキーを使用しているか確認してください。スナップショットを作り直す場合は、送信できるマシンで［強制送信］を選択してください。",
   "sync.bucketAuthenticationFailed":
     "オブジェクトストレージでの認証に失敗しました。何も保存していません。アクセスキーとシークレットアクセスキーを確認してください。",
   "sync.bucketAccessDenied":
@@ -2968,8 +2969,7 @@ export const ja = {
     "{shownMachine}は同期の方向が「受信のみ」のため、送信できません。送信するには、同期の方向を変更してください。",
   "sync.applyRefused":
     "{shownMachine}は同期の方向が「送信のみ」のため、リモートの変更を適用できません。適用するには、同期の方向を変更してください。",
-  "sync.forcePushTargetInvalid":
-    "置き換えの確認が有効ではありません。何も変更していません。「バケットの状態を更新」を押してから、もう一度置き換えてください。",
+  "sync.forcePushTargetInvalid": "置き換えの確認が有効ではないため、何も変更していません。もう一度実行してください。",
   "sync.historyTargetInvalid": "選択したスナップショットは、このバケットの履歴として読み込めません。［スナップショットの履歴を更新］を押してから、選び直してください。",
   "sync.autoHint.both":
     "Vaultのロックが解除されている間、1分ごとにリモートの更新を確認します。{shownMachine}の設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。競合は自動では解消せず、ファイルを削除する変更も自動適用しません。どちらの場合も自動同期を停止して通知します。",
@@ -2984,8 +2984,9 @@ export const ja = {
     "自動同期を停止しました。同じファイルが{shownMachine}と他のマシンの両方で変更されています。「変更を確認」で内容を比較してください。",
   "sync.autoBlockedRemovals":
     "自動同期を停止しました。適用すると、{shownMachine}からファイルが削除されます。「変更を確認」で対象を確認してください。",
-  "sync.autoBlockedRemoteMoved":
-    "別のマシンがリモートスナップショットを変更したため、送信前に自動同期を停止しました。変更を取得するか、確認したリモートスナップショットを明示的に置き換えてください。",
+  "sync.autoBlockedRemoteMoved": "別のマシンがリモートスナップショットを変更したため、自動同期を停止しました。［現在のリモートを確認］で受信するか、［強制送信］で{shownMachine}の内容に置き換えてください。",
+  "sync.autoBlockedRemoteMovedPush":
+    "別のマシンがリモートスナップショットを変更したため、送信前に自動同期を停止しました。{shownMachine}の内容に置き換えるには［強制送信］、受信するには［方向を変更］を選択してください。",
   "sync.autoBlockedRemoteMovedPull":
     "現在のリモートは、{shownMachine}が最後に受信した履歴から分岐しています。意図しない巻き戻しを防ぐため、自動受信を停止しました。",
   "sync.remoteHeadReviewHint":
@@ -3085,19 +3086,17 @@ export const ja = {
   "sync.forcePull": "強制受信",
   "sync.dialogClose": "閉じる",
   "sync.forcePushed": "確認したリモートスナップショットを置き換えました。",
-  "sync.forceFailed":
-    "リモートスナップショットを置き換えられませんでした。バケットの状態を更新し、もう一度確認してください。",
+  "sync.forceFailed": "リモートスナップショットを置き換えられませんでした。",
   "sync.push": "{shownMachine}の設定を送信",
   "sync.pushed": "{shownMachine}の設定を送信しました。",
-  "sync.pushFailed":
-    "スナップショットを送信できませんでした。他のマシンが{shownMachine}の最終同期後に送信している場合は、先にその変更を取得してください。",
+  "sync.pushFailed": "スナップショットを送信できませんでした。",
   "sync.noLocalChanges": "送信するローカル変更はありません。",
-  "sync.remoteMoved":
-    "別のマシンが最新のスナップショットを変更したため、再送信せず停止しました。先に変更を取得するか、確認したリモートスナップショットを明示的に置き換えてください。",
-  "sync.previewStale":
-    "プレビュー後にリモートのスナップショットが変更されました。もう一度プレビューしてから適用してください。",
-  "sync.remoteDeleted":
-    "適用前に現在のリモートスナップショットが削除されました。バケットの状態を更新してください。",
+  "sync.remoteMoved": "別のマシンが先に送信していたため、停止しました。［変更を確認］で受信してからやり直すか、［強制送信］で{shownMachine}の内容に置き換えてください。",
+  "sync.remoteMoved.push": "別のマシンが先に送信していたため、停止しました。{shownMachine}の内容に置き換えるには［強制送信］、受信するには［方向を変更］を選択してください。",
+  "sync.remoteDiverged": "現在のリモートは、{shownMachine}が最後に同期した履歴から分岐しています。［強制受信］でリモートの内容を受信するか、［強制送信］で{shownMachine}の内容に置き換えてください。",
+  "sync.remoteDiverged.pull": "現在のリモートは、{shownMachine}が最後に受信した履歴から分岐しています。［強制受信］でリモートの内容を受信してください。",
+  "sync.previewStale": "確認したあとにリモートのスナップショットが変更されました。閉じて、もう一度確認してから適用してください。",
+  "sync.remoteDeleted": "適用前に現在のリモートスナップショットが削除されました。［バケットの状態を更新］で現在の状態を確認してください。",
   "sync.keyRecoveryRequired":
     "暗号化キーの置き換えが中断されました。同じ新しい暗号化キーをもう一度入力して復旧してください。",
   "sync.keyRecoveryTargetChange":
@@ -3198,6 +3197,7 @@ export const ja = {
   "diag.complexity.duplicateAlias": "この接続名を指定するHostブロックが複数あります。",
   "diag.complexity.proxyIgnored": "ProxyJumpとProxyCommandの両方が設定されているため、あとの設定は使われません。",
   "diag.complexity.unresolvedInclude": "このIncludeが読み込むファイルを特定できません。",
+  "diag.complexity.unknownDirective": "解釈できない行（{detail}）",
   "diag.complexity.jumpInvalid": "ProxyJumpの値を読み取れません。",
   "diag.complexity.jumpCycle": "踏み台のルートに同じホストが複数回現れます。",
   "diag.complexity.jumpDepthExceeded": "踏み台のルートの段数が、sshcが対応する上限を超えています。",

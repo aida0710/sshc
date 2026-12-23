@@ -862,10 +862,7 @@ describe("SyncPanel", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /current snapshot.*update was cancelled/i,
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /cancelled before retrying/i,
+      /another machine sent changes first/i,
     );
     expect(
       screen.getByRole("heading", { name: "Previous success" }),
@@ -1108,6 +1105,54 @@ describe("SyncPanel", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent(/snapshot/i);
   });
 
+  describe("別のマシンが先に送信していて止まったときの、次に押すボタンの案内", () => {
+    function remoteMovedApi(status: SyncStatus, operation: "pushSnapshot" | "pullSnapshot") {
+      return buildApi(status, nothingToDo, { [operation]: vi.fn().mockRejectedValue(new ApiError("sync_remote_moved", 409, null)) });
+    }
+
+    it("送受信のマシンの送信では、変更を確認して受信するか、強制送信する", async () => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={remoteMovedApi(configured, "pushSnapshot")} /></LanguageProvider>);
+      await userEvent.click(await screen.findByRole("button", { name: "クライアントの設定を送信" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("［変更を確認］で受信してからやり直すか、［強制送信］で");
+      expect(screen.getByRole("button", { name: "変更を確認" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "強制送信" })).toBeEnabled();
+    });
+
+    it("送信のみのマシンでは、受信を案内せず、強制送信か方向の変更を案内する", async () => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={remoteMovedApi({ ...configured, direction: "push" }, "pushSnapshot")} /></LanguageProvider>);
+      await userEvent.click(await screen.findByRole("button", { name: "クライアントの設定を送信" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/［強制送信］.*［方向を変更］/);
+      expect(screen.getByRole("alert")).not.toHaveTextContent("［変更を確認］");
+      expect(screen.getByRole("button", { name: "方向を変更" })).toBeEnabled();
+    });
+
+    // 履歴が分岐していると、［変更を確認］そのものが断られる。もう一度［変更を確認］を押すよう案内すると、先へ進めない。
+    it("［変更を確認］が断られたら、強制受信か強制送信を案内する", async () => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={remoteMovedApi(configured, "pullSnapshot")} /></LanguageProvider>);
+      await userEvent.click(await screen.findByRole("button", { name: "変更を確認" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(/［強制受信］.*［強制送信］/);
+      expect(screen.getByRole("alert")).not.toHaveTextContent("［変更を確認］");
+    });
+
+    // 自動同期がオフのときは、止まった状態を状態の行が言わない。断られた理由をここで言わないと、押しても何も起きない。
+    it("受信のみのマシンで変更の確認が断られたら、強制受信を案内する", async () => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={remoteMovedApi({ ...configured, direction: "pull" }, "pullSnapshot")} /></LanguageProvider>);
+      await userEvent.click(await screen.findByRole("button", { name: "リモートの変更を確認" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("［強制受信］");
+      expect(screen.getByRole("alert")).not.toHaveTextContent("［強制送信］");
+      expect(screen.getByRole("button", { name: "強制受信" })).toBeEnabled();
+    });
+
+    it("自動同期が止まったときも、方向に合うボタンを案内する", async () => {
+      const blocked = { enabled: true, phase: "blocked", detail: "remote_moved" } as const;
+      const both = render(<LanguageProvider initial="ja"><SyncPanel api={buildApi({ ...configured, auto: blocked }, nothingToDo)} /></LanguageProvider>);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/［現在のリモートを確認］.*［強制送信］/);
+      both.unmount();
+      render(<LanguageProvider initial="ja"><SyncPanel api={buildApi({ ...configured, direction: "push", auto: blocked }, nothingToDo)} /></LanguageProvider>);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/［強制送信］.*［方向を変更］/);
+    });
+  });
+
   it("reports a refused push instead of claiming success", async () => {
     const api = buildApi(configured, nothingToDo, {
       pushSnapshot: vi.fn().mockRejectedValue(new Error("sync_remote_moved")),
@@ -1119,7 +1164,7 @@ describe("SyncPanel", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /could not be uploaded|download those changes first/i,
+      /could not be uploaded/i,
     );
   });
   it("asks for the master password rather than showing an empty bucket form", async () => {
@@ -1532,6 +1577,7 @@ describe("SyncPanel", () => {
     const api = buildApi(
       {
         ...configured,
+        direction: "push",
         auto: {
           enabled: true,
           phase: "blocked",

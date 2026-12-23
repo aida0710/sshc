@@ -21,6 +21,13 @@ describe("NoticeList", () => {
     expect(screen.getByText(/Another block declares the same alias.*\(config:41\)/)).toBeInTheDocument();
   });
 
+  it("names the keyword OpenSSH does not know, where it is written", () => {
+    render(<NoticeList notices={[{ code: "unknown_directive", path: "config", line: 2, detail: "HostNmae" }]} />);
+    expect(screen.getByText(
+      "OpenSSH does not understand this line (HostNmae), so the ssh command cannot be used until it is fixed. (config:2)",
+    )).toBeInTheDocument();
+  });
+
   it("folds many warnings into one line that opens on request", async () => {
     const { container } = render(<NoticeList collapsible notices={[duplicate, { ...duplicate, line: 9 }]} />);
     const details = container.querySelector("details");

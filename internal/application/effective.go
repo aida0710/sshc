@@ -109,6 +109,7 @@ var noteNotices = map[string]string{
 	effective.ComplexityWildcardPattern:   NoticeWildcardShadow,
 	effective.ComplexityNegatedPattern:    NoticeNegatedPattern,
 	effective.ComplexityUnresolvedInclude: NoticeExplainedValuesOnly,
+	effective.ComplexityUnknownDirective:  NoticeUnknownDirective,
 }
 
 // refusalNotices は設定を解決できなかった理由を UI 用 notice へ変換する。

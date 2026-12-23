@@ -2599,6 +2599,8 @@ export const en = {
     "This directive can run a command. It is saved as written and never executed by this application.",
   "notice.unstructured_line":
     "This line has unbalanced quoting and is preserved exactly as written.",
+  "notice.unknown_directive":
+    "OpenSSH does not understand this line ({detail}), so the ssh command cannot be used until it is fixed.",
   "notice.external_file":
     "This file is outside ~/.ssh. It is shown but never written.",
   "notice.orphan_metadata":
@@ -2913,7 +2915,7 @@ export const en = {
   "sync.keyTooShort":
     "A key you choose yourself must be at least 12 characters.",
   "sync.wrongKey":
-    "The saved key cannot decrypt the snapshot in this bucket. Check that every machine uses the same key, or explicitly replace the remote snapshot from Bucket status.",
+    "The saved key cannot decrypt the snapshot in this bucket. Check that every machine uses the same key. To start the snapshot over, use Force send on a machine that can send.",
   "sync.bucketAuthenticationFailed":
     "The object store could not authenticate the request. Nothing was saved. Check the access key and secret.",
   "sync.bucketAccessDenied":
@@ -2970,8 +2972,7 @@ export const en = {
     "{ShownMachine} is set to Receive only, so it cannot send. To send from it, change the direction.",
   "sync.applyRefused":
     "{ShownMachine} is set to Send only, so it cannot apply remote changes. To apply them, change the direction.",
-  "sync.forcePushTargetInvalid":
-    "The replacement confirmation is not valid. Nothing was changed. Refresh bucket status, then replace the snapshot again.",
+  "sync.forcePushTargetInvalid": "The replacement confirmation is not valid, so nothing was changed. Try again.",
   "sync.historyTargetInvalid": "The selected revision cannot be read from this bucket's history. Refresh revision history, then select it again.",
   "sync.autoHint.both":
     "While the Vault is unlocked, sshc checks the remote once a minute. After a setting on {shownMachine} changes, it waits until five seconds pass without another change and pushes once. Conflicts and changes that remove files are not applied automatically; automatic sync stops and reports them.",
@@ -2987,7 +2988,9 @@ export const en = {
   "sync.autoBlockedRemovals":
     "Automatic sync stopped because applying the snapshot would remove files from {shownMachine}. Select Check for changes to review them.",
   "sync.autoBlockedRemoteMoved":
-    "Automatic sync stopped before uploading because another machine changed the remote snapshot. Download those changes or explicitly replace the confirmed remote snapshot.",
+    "Automatic sync stopped because another machine changed the remote snapshot. Use Review current remote to receive it, or Force send to replace it with {shownMachine}'s settings.",
+  "sync.autoBlockedRemoteMovedPush":
+    "Automatic sync stopped before uploading because another machine changed the remote snapshot. Use Force send to replace it with {shownMachine}'s settings, or Change direction to receive it.",
   "sync.autoBlockedRemoteMovedPull":
     "The current remote has diverged from the last revision received by {shownMachine}. Automatic receiving stopped to prevent an unintended rollback.",
   "sync.remoteHeadReviewHint":
@@ -3088,19 +3091,21 @@ export const en = {
   "sync.forcePull": "Force receive",
   "sync.dialogClose": "Close",
   "sync.forcePushed": "Replaced the confirmed remote snapshot.",
-  "sync.forceFailed":
-    "The remote snapshot could not be replaced. Refresh the bucket status and confirm again.",
+  "sync.forceFailed": "The remote snapshot could not be replaced.",
   "sync.push": "Push {shownMachine}'s settings",
   "sync.pushed": "Pushed.",
-  "sync.pushFailed":
-    "The snapshot could not be uploaded. If another machine uploaded changes after {shownMachine}'s last sync, download those changes first.",
+  "sync.pushFailed": "The snapshot could not be uploaded.",
   "sync.noLocalChanges": "There are no local changes to push.",
   "sync.remoteMoved":
-    "Another machine changed the current snapshot, so the update was cancelled before retrying. Download the other machine's changes or explicitly replace the confirmed remote snapshot.",
-  "sync.previewStale":
-    "The remote snapshot changed after this preview. Preview it again before applying.",
-  "sync.remoteDeleted":
-    "The live remote snapshot was deleted before apply. Refresh the bucket status.",
+    "Another machine sent changes first, so this stopped. Use Check for changes to receive them and try again, or Force send to replace them with {shownMachine}'s settings.",
+  "sync.remoteMoved.push":
+    "Another machine sent changes first, so this stopped. Use Force send to replace them with {shownMachine}'s settings, or Change direction to receive them.",
+  "sync.remoteDiverged":
+    "The current remote has diverged from the history {shownMachine} last synced. Use Force receive to take the remote, or Force send to replace it with {shownMachine}'s settings.",
+  "sync.remoteDiverged.pull":
+    "The current remote has diverged from the last revision {shownMachine} received. Use Force receive to take the remote.",
+  "sync.previewStale": "The remote snapshot changed after this preview. Close it and check again before applying.",
+  "sync.remoteDeleted": "The live remote snapshot was deleted before apply. Use Refresh bucket status to see what is there now.",
   "sync.keyRecoveryRequired":
     "Synchronization key replacement was interrupted. Enter the same new synchronization key again to recover.",
   "sync.keyRecoveryTargetChange":
@@ -3201,6 +3206,7 @@ export const en = {
   "diag.complexity.duplicateAlias": "More than one Host block names this alias.",
   "diag.complexity.proxyIgnored": "ProxyJump and ProxyCommand are both set, so the later one is not used.",
   "diag.complexity.unresolvedInclude": "The files this Include reads could not be determined.",
+  "diag.complexity.unknownDirective": "Line not understood ({detail})",
   "diag.complexity.jumpInvalid": "The ProxyJump value could not be read.",
   "diag.complexity.jumpCycle": "The same host appears more than once in the jump route.",
   "diag.complexity.jumpDepthExceeded": "The jump route has more hops than sshc follows.",

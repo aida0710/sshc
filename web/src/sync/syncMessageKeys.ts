@@ -36,6 +36,28 @@ export const syncNowBusyLabelKeys: Record<SyncDirection, MessageKey> = {
   pull: "busy.receiving",
 };
 
+// 別のマシンが先に送信していて操作を止めたとき（sync_remote_moved）の文。送信のみのマシンは受信できないので、
+// 次に押すボタンが方向で違う。
+export const syncRemoteMovedKeys: Record<SyncDirection, MessageKey> = {
+  both: "sync.remoteMoved",
+  push: "sync.remoteMoved.push",
+  pull: "sync.remoteDiverged.pull",
+};
+
+// 変更の確認そのものが断られたときの文。前回の同期からつながらない履歴なので、もう一度確認しても進めない。
+export const syncRemoteDivergedKeys: Record<SyncDirection, MessageKey> = {
+  both: "sync.remoteDiverged",
+  push: "sync.remoteMoved.push",
+  pull: "sync.remoteDiverged.pull",
+};
+
+// 自動同期が、リモートが先へ進んだので止まったときの文。
+export const syncAutoRemoteMovedKeys: Record<SyncDirection, MessageKey> = {
+  both: "sync.autoBlockedRemoteMoved",
+  push: "sync.autoBlockedRemoteMovedPush",
+  pull: "sync.autoBlockedRemoteMovedPull",
+};
+
 export const syncSetupStateKeys: Record<SyncSetupCheckResponse["state"], MessageKey> = {
   empty: "sync.setup.empty",
   existing: "sync.setup.existing",
