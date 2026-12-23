@@ -1695,7 +1695,7 @@ describe("SFTPPanel uploads", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Actions for project" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Download" }));
-    await waitFor(() => expect(api.streamDownload).toHaveBeenCalledWith({ alias: "edge", jobId: expect.any(String), remotePath: "/remote/project", directory: true, offset: 0 }, expect.objectContaining({ signal: expect.any(AbortSignal) })));
+    await waitFor(() => expect(api.streamDownload).toHaveBeenCalledWith({ alias: "edge", jobId: expect.any(String), remotePath: "/remote/project", directory: true }, expect.objectContaining({ signal: expect.any(AbortSignal) })));
     await userEvent.click(screen.getByRole("button", { name: "Actions for project" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Change permissions" }));
     const dialog = screen.getByRole("dialog", { name: "Change permissions" });

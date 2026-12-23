@@ -121,11 +121,14 @@ type UpdateTransferJob struct {
 }
 
 type transferJobRecord struct {
-	job              TransferJob
-	sampleAt         time.Time
-	sampleBytes      int64
-	sentBytes        int64
-	revision         string
+	job         TransferJob
+	sampleAt    time.Time
+	sampleBytes int64
+	sentBytes   int64
+	revision    string
+	// relayUnverified は、中継している download が、送った内容をまだ確かめ終えていないこと。
+	// 確かめ終えるまでは、受け取った側が最後まで受け取ったと報告しても受け付けない。
+	relayUnverified  bool
 	cleanupInFlight  bool
 	cleanupTombstone bool
 	// uploadParallelism is how many connections the last StartOwned in this

@@ -164,6 +164,11 @@ func (m *TransferManager) updateJob(request transferUpdateRequest) (TransferJob,
 	if err := validateTransferUpdate(*job, update, origin); err != nil {
 		return TransferJob{}, err
 	}
+	// 送った内容を確かめ終えていない中継は、受け取った側が完了にできない（大きさ 0 のファイルは、
+	// 受け取りの報告を経ずに完了を頼める）。
+	if origin == transferUpdateClient && update.Action == TransferCompleteAction && record.relayUnverified {
+		return TransferJob{}, ErrConflict
+	}
 	now := m.now().UTC()
 
 	settled, err := m.applyTransferActionLocked(record, update, now)

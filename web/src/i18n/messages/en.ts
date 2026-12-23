@@ -475,7 +475,7 @@ export const en = {
   "sftp.manager.largeFileThreshold": "Split at",
   "sftp.manager.largeFileParallelism": "Streams",
   "sftp.manager.largeFileChunk": "Chunk",
-  "sftp.manager.split": "Split transfers",
+  "sftp.manager.split": "Split uploads",
   "sftp.manager.splitAfterThreshold": "MiB and up, in",
   "sftp.manager.splitAfterParallelism": "streams of",
   "sftp.manager.splitAfterChunk": "MiB each",

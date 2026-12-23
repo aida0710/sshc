@@ -53,18 +53,36 @@ func (m *TransferManager) OpenOwnedRelay(ctx context.Context, id, alias, remoteP
 	}, nil
 }
 
-// Begin は、job をこの答えの revision（ETag）に結びつける（BeginDownload）。答えのヘッダーを
-// 書く前に断れるように、Send と分けてある。
+// Begin は、job をこの答えの revision（ETag）に結びつける（BeginDownload）。同じ書き換えで、
+// 送った内容をまだ確かめ終えていないと記す。答えのヘッダーを書く前に断れるように、Send と
+// 分けてある。
 func (relay *RelayedDownload) Begin(revision string) error {
-	if _, err := relay.manager.BeginDownload(relay.jobID, relay.Size, revision, 0); err != nil {
+	beginning := downloadBeginning{id: relay.jobID, total: relay.Size, revision: revision, relayed: true}
+	if _, err := relay.manager.beginDownload(beginning); err != nil {
 		return err
 	}
 	relay.pinned = revision
 	return nil
 }
 
+// confirmRelay は、revision に結びついた中継の download が、送った内容を確かめ終えたと記す。
+func (m *TransferManager) confirmRelay(id, revision string) error {
+	m.jobsMutex.Lock()
+	defer m.jobsMutex.Unlock()
+	record := m.jobs[id]
+	if record == nil {
+		return ErrTransferNotFound
+	}
+	if record.job.Status != TransferRunning || record.revision != revision {
+		return ErrTransferState
+	}
+	record.relayUnverified = false
+	return nil
+}
+
 // Send は、リモートのファイルを読みながら destination へ送り、送った内容の revision を返す。
-// 送り終えてから、ファイルが読む前と同じものかを確かめる。written は destination が受け取った
+// 送り終えてから、ファイルが読む前と同じものかを確かめる。確かめ終えるまで、job は最後までの
+// 受け取りの報告を受け付けない（トレーラーを読めない受け取り側が、止めた答えを保存しないように）。written は destination が受け取った
 // 大きさで、0 でなければ答えは始まっていて、エラーは答えを打ち切ることしかできない。
 func (relay *RelayedDownload) Send(ctx context.Context, destination io.Writer) (contentRevision string, written int64, err error) {
 	defer func() { relay.failure = err }()
@@ -86,6 +104,9 @@ func (relay *RelayedDownload) Send(ctx context.Context, destination io.Writer) (
 		return "", sent.written, err
 	}
 	if err := sent.recordSent(sent.written); err != nil {
+		return "", sent.written, err
+	}
+	if err := manager.confirmRelay(relay.jobID, relay.pinned); err != nil {
 		return "", sent.written, err
 	}
 	return ContentRevisionOf(digest), sent.written, nil

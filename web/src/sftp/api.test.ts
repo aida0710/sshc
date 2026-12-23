@@ -217,57 +217,35 @@ describe("sftpApi resumable download", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toMatch(/offset=2&total=8$/);
   });
 
-  it("streams a resumed file with Range and If-Range", async () => {
-    let reads = 0;
-    const first = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (reads++ === 0) controller.enqueue(new TextEncoder().encode("abc"));
-        else controller.error(new Error("connection_lost"));
-      },
-    });
+  it("asks the engine to relay a file download and reads it from the first byte", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response(first, { status: 200, headers: { "Content-Length": "6", ETag: '"revision-1"' } }))
-      .mockResolvedValueOnce(new Response("def", { status: 206, headers: { "Content-Length": "3", "Content-Range": "bytes 3-5/6", ETag: '"revision-1"' } }));
-
-    const firstChunks: Uint8Array[] = [];
-    await expect(sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false, offset: 0 }, {
-      onChunk: (chunk) => { firstChunks.push(chunk); },
-    })).rejects.toThrow("connection_lost");
-    expect(firstChunks.reduce((sum, chunk) => sum + chunk.byteLength, 0)).toBe(3);
-
-    const resumed: Uint8Array[] = [];
-    const result = await sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false, offset: 3 }, {
-      revision: '"revision-1"', onChunk: (chunk) => { resumed.push(chunk); },
-    });
-    expect(result).toEqual({ bytes: 6, total: 6 });
-    expect(new TextDecoder().decode(resumed[0])).toBe("def");
-    const second = fetchMock.mock.calls[1]?.[1];
-    expect(new Headers(second?.headers).get("Range")).toBe("bytes=3-");
-    expect(new Headers(second?.headers).get("If-Range")).toBe('"revision-1"');
-  });
-
-  it("discards the old prefix when If-Range reports a replaced remote file", async () => {
-    let reads = 0;
-    const oldPrefix = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (reads++ === 0) controller.enqueue(new TextEncoder().encode("ABC"));
-        else controller.error(new Error("connection_lost"));
-      },
-    });
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(oldPrefix, {
-      status: 200, headers: { "Content-Length": "6", ETag: '"old"' },
-    })).mockResolvedValueOnce(new Response("abcxyz", {
-      status: 200, headers: { "Content-Length": "6", ETag: '"new"' },
-    }));
-    await expect(sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false, offset: 0 }, { onChunk: () => undefined })).rejects.toThrow();
+      .mockResolvedValueOnce(new Response("abcdef", { status: 200, headers: { ETag: '"revision-1"' } }));
 
     const chunks: Uint8Array[] = [];
-    let reset = false;
-    await sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false, offset: 3 }, {
-      revision: '"old"', onReset: () => { reset = true; }, onChunk: (chunk) => { chunks.push(chunk); },
+    let revision = "";
+    const result = await sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/file.bin", directory: false }, {
+      onRevision: (received) => { revision = received; }, onChunk: (chunk) => { chunks.push(chunk); },
     });
-    expect(reset).toBe(true);
-    expect(new TextDecoder().decode(chunks[0])).toBe("abcxyz");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // 中継の答えは、長さを先に伝えない。
+    expect(result).toEqual({ bytes: 6, total: null });
+    expect(revision).toBe('"revision-1"');
+    expect(new TextDecoder().decode(chunks[0])).toBe("abcdef");
+    const [url, request] = fetchMock.mock.calls[0]!;
+    expect(url).toContain("&relay=true");
+    expect(new Headers(request?.headers).get("Range")).toBeNull();
+    expect(new Headers(request?.headers).get("If-Range")).toBeNull();
+  });
+
+  it("does not ask to relay a folder archive", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("zip", { status: 200, headers: { "Content-Length": "3", ETag: '"archive-1"' } }));
+
+    const result = await sftpApi.streamDownload({ alias: "edge", jobId: "transfer_test01", remotePath: "/remote/folder", directory: true }, {
+      onChunk: () => undefined,
+    });
+
+    expect(result).toEqual({ bytes: 3, total: 3 });
+    expect(fetchMock.mock.calls[0]?.[0]).not.toContain("relay");
   });
 });

@@ -67,6 +67,9 @@ func (m *TransferManager) recordDownloadPart(id string, part DownloadPartProgres
 	record.job.DownloadParts[part.Index] = part
 }
 
+// transferSplitSettings は、download を並列の range で取る条件を返す。並列の数は、その download が
+// 自分で頼んだ値だけを使い、sshc エンジン全体の設定は使わない。1接続なら spool へ書かずに
+// 中継できるので、頼まれない限り分割しない。
 func (m *TransferManager) transferSplitSettings(id string) (int64, int, int64, error) {
 	m.jobsMutex.Lock()
 	defer m.jobsMutex.Unlock()
@@ -76,7 +79,7 @@ func (m *TransferManager) transferSplitSettings(id string) (int64, int, int64, e
 		return 0, 0, 0, ErrTransferNotFound
 	}
 	split := m.largeFileSplitLocked(record.job)
-	return split.threshold, split.parallelism, split.chunkBytes, nil
+	return split.threshold, max(1, record.job.LargeFileParallelism), split.chunkBytes, nil
 }
 
 func (m *TransferManager) PrepareOwnedArchive(ctx context.Context, id, alias, remotePath string) (*PreparedDownload, error) {
@@ -241,6 +244,20 @@ func (m *TransferManager) StartDownloadDataPlane(id, alias, remotePath string, k
 // response may start only at the browser's last durable checkpoint; bytes that
 // were merely written to a socket are tracked separately in sentBytes.
 func (m *TransferManager) BeginDownload(id string, total int64, revision string, offset int64) (TransferJob, error) {
+	return m.beginDownload(downloadBeginning{id: id, total: total, revision: revision, offset: offset})
+}
+
+// downloadBeginning は、download の答え1つを始める条件。relayed は、spool へ書かずに中継する答えか。
+type downloadBeginning struct {
+	id       string
+	total    int64
+	revision string
+	offset   int64
+	relayed  bool
+}
+
+func (m *TransferManager) beginDownload(beginning downloadBeginning) (TransferJob, error) {
+	id, total, revision, offset := beginning.id, beginning.total, beginning.revision, beginning.offset
 	if !transferIDPattern.MatchString(id) || revision == "" || total < -1 || offset < 0 {
 		return TransferJob{}, ErrInvalidTransfer
 	}
@@ -272,6 +289,8 @@ func (m *TransferManager) BeginDownload(id string, total int64, revision string,
 			// next write and discard a checkpoint the browser still holds.
 			return ErrOffsetMismatch
 		}
+		// spool からの答えは、送る前に内容を確かめ終えている。中継の答えは、送り終えてから確かめる。
+		record.relayUnverified = beginning.relayed
 		return nil
 	})
 	if err != nil {
@@ -361,6 +380,11 @@ func (m *TransferManager) AcknowledgeDownload(id string, offset int64, revision 
 	}
 	if offset > record.sentBytes || (job.TotalBytes >= 0 && offset > job.TotalBytes) {
 		return TransferJob{}, ErrOffsetMismatch
+	}
+	// 中継の答えは、全部のバイトを送ったあとでファイルが変わったと分かることがある。そのとき
+	// 受け取った側には本文が最後まで届いているので、最後までの報告をここで断る。
+	if record.relayUnverified && offset >= job.TotalBytes {
+		return TransferJob{}, ErrConflict
 	}
 	err := m.rewriteJobLocked(record, false, func(now time.Time) error {
 		if offset < job.TransferredBytes {

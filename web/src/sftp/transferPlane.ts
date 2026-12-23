@@ -2,7 +2,6 @@ import type { BrowserSave } from "../ui/saveFile";
 import type {
   CreateTransferJob,
   DownloadStream,
-  DownloadTarget,
   ResumableUpload,
   StreamDownloadOptions,
   TransferJob,
@@ -24,7 +23,6 @@ export type TransferManagerAPI = {
   removeTransfer(id: string): Promise<void>;
   updateTransfer(id: string, action: TransferJobAction, options?: { transferredBytes?: number; totalBytes?: number; problem?: string; resetProgress?: boolean }): Promise<TransferJob>;
   checkpointDownload(id: string, offset: number, revision: string): Promise<TransferJob>;
-  verifyDownload(target: DownloadTarget, revision: string): Promise<void>;
   startUpload(upload: UploadStart): Promise<ResumableUpload>;
   appendUpload(chunk: UploadChunk): Promise<ResumableUpload>;
   completeUpload(completion: UploadCompletion): Promise<void>;

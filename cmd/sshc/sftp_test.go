@@ -389,6 +389,12 @@ func relayingEngine(t *testing.T, sent, trailer string) (*httptest.Server, *url.
 	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch {
 		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/sftp/transfers":
+			var created map[string]any
+			_ = json.NewDecoder(request.Body).Decode(&created)
+			// 分割を頼んでいない get は、job に並列の数を書かない（書くと中継されない）。
+			if parallelism, asked := created["largeFileParallelism"]; asked {
+				t.Errorf("a get without --split-jobs asked for %v parallel ranges", parallelism)
+			}
 			writeTestJSON(response, http.StatusCreated, map[string]any{})
 		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/actions"):
 			writeTestJSON(response, http.StatusOK, map[string]any{})
