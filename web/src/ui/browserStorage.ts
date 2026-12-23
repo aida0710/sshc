@@ -1,10 +1,8 @@
-// Browser storage holds copies and conveniences only: the theme and language
-// drawn before the engine answers, an update result already shown, the column
-// widths and views a drag or a click changes. Private windows, quota limits and enterprise policies can
-// all refuse it, and even reading `window.localStorage` can throw, so every
-// preference must keep working with nothing stored. These wrappers turn a
-// refusal into "nothing stored" so callers never repeat the try/catch. The
-// keys are listed, with their naming rule, in browserStorageKeys.ts.
+// ブラウザの保存には、写しと、目の前の画面だけの値を置く。設定を読めないあいだに描くテーマ・さし色・表示言語の
+// 写し、もう見せた更新の結果、ドラッグやクリックで変わる欄の幅や表示の形などである。プライベートウィンドウ、容量の
+// 上限、会社の方針のどれでも断られることがあり、window.localStorage を読むだけで例外になることもある。何も保存
+// できなくても、どの値も働かなければならない。ここの関数は、断られたことを「何も保存されていない」に変えて、
+// 呼び出し側が try/catch を繰り返さずに済むようにする。キーの一覧と名前の決まりは browserStorageKeys.ts にある。
 
 export function readStoredValue(key: string): string | null {
   try {

@@ -1,4 +1,6 @@
-import { readableInkOn } from "./accentColor";
+import { forgetStoredValue, readStoredValue, writeStoredValue } from "../ui/browserStorage";
+import { localStorageKeys } from "../ui/browserStorageKeys";
+import { isAccentColor, readableInkOn } from "./accentColor";
 
 // The order the settings page shows the presets in. Amber, green and red are
 // missing on purpose: they mean an unread notification, connected and an error.
@@ -12,7 +14,7 @@ export type Accent = (typeof presetAccents)[number];
 
 const defaultAccent: Accent = "lavender";
 
-export function isAccent(value: unknown): value is Accent {
+function isAccent(value: unknown): value is Accent {
   return typeof value === "string" && (presetAccents as readonly string[]).includes(value);
 }
 
@@ -27,6 +29,30 @@ export type AccentOption = Accent | typeof customAccent;
 export type AccentChoice = { accent: Accent; customColor: string | null };
 
 export const defaultAccentChoice: AccentChoice = { accent: defaultAccent, customColor: null };
+
+// accentChoiceFrom は、保存した値（プリセットの色の名前か、自分で決めた色）が表すさし色。どちらでもなければ既定の色。
+export function accentChoiceFrom(stored: unknown): AccentChoice {
+  if (isAccentColor(stored)) return { accent: defaultAccent, customColor: stored };
+  return { accent: isAccent(stored) ? stored : defaultAccent, customColor: null };
+}
+
+// storedAccent は、accentChoiceFrom が読む形にした choice。
+export function storedAccent(choice: AccentChoice): string {
+  return choice.customColor ?? choice.accent;
+}
+
+// copiedAccent は、同期した設定を読めないあいだ（起動してすぐ、ロック画面）に描くさし色で、前に読んだときの写し。
+export function copiedAccent(): AccentChoice {
+  return accentChoiceFrom(readStoredValue(localStorageKeys.accent));
+}
+
+// copyAccent は、次に設定を読めないときのためにさし色を写す。設定へ書き戻すことはない。既定の色は、写しが無いこと
+// で表す。
+export function copyAccent(choice: AccentChoice): void {
+  const accent = storedAccent(choice);
+  if (accent === defaultAccent) forgetStoredValue(localStorageKeys.accent);
+  else writeStoredValue(localStorageKeys.accent, accent);
+}
 
 export function chosenOption(choice: AccentChoice): AccentOption {
   return choice.customColor === null ? choice.accent : customAccent;

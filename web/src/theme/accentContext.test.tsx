@@ -1,10 +1,13 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeSettingsServer } from "../testing/settingsServer";
+import { resetSettingsForTests } from "../settings/settingsStore";
+import { fakeSettingsServer, settingsDocument } from "../testing/settingsServer";
+import { localStorageKeys } from "../ui/browserStorageKeys";
 import { AccentProvider, useAccent } from "./accentContext";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear();
   document.documentElement.removeAttribute("data-accent");
   document.documentElement.removeAttribute("style");
 });
@@ -46,5 +49,32 @@ describe("AccentProvider", () => {
     render(<AccentProvider><Probe /></AccentProvider>);
 
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-accent", "pink"));
+  });
+
+  it("設定を読めなくなっても、最後に読んださし色のままにする", () => {
+    render(<AccentProvider><Probe /></AccentProvider>);
+    act(() => resetSettingsForTests(settingsDocument({ presets: [{ id: "default", appearance: { accent: "sky" } }] })));
+    expect(document.documentElement).toHaveAttribute("data-accent", "sky");
+
+    act(() => resetSettingsForTests());
+
+    expect(document.documentElement).toHaveAttribute("data-accent", "sky");
+  });
+
+  it("設定が届く前は、前に読んだ自分の色で描く", () => {
+    window.localStorage.setItem(localStorageKeys.accent, "#3fa86b"); // palette-exempt: 自分で決めた色の見本
+    render(<AccentProvider><Probe /></AccentProvider>);
+
+    expect(document.documentElement).toHaveAttribute("data-accent", "custom");
+  });
+
+  it("既定のさし色に戻すと、写しを残さない", () => {
+    window.localStorage.setItem(localStorageKeys.accent, "sky");
+    render(<AccentProvider><Probe /></AccentProvider>);
+
+    act(() => resetSettingsForTests(settingsDocument()));
+
+    expect(document.documentElement).toHaveAttribute("data-accent", "lavender");
+    expect(window.localStorage.getItem(localStorageKeys.accent)).toBeNull();
   });
 });

@@ -18,6 +18,8 @@ export const localStorageKeys = {
   // screen is drawn in them. The synced settings are what counts; these only follow them.
   theme: "sshc.theme",
   locale: "sshc.language",
+  // 同期した設定のさし色の写し。テーマと表示言語の写しと同じく、設定を読めないあいだ（起動してすぐ、ロック画面）に使う。
+  accent: "sshc.appearance.accent.v1",
   browserRegistration: "sshc.browser.registration.v1",
   // このブラウザが結果のダイアログを見せた更新（JSON の並び。新しいものが後ろ）。どれも1度だけ開く。エンジン
   // （クライアントと、リモートセッションに選ぶ接続先）は、それぞれ自分の最後の更新を答える。
