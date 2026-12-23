@@ -38,7 +38,7 @@ test("marks each command by how it ended, with its details on pointing and its l
   await expect(card).toContainText("Exit code 2");
   await expect(card).toContainText(/Started at/);
   await card.getByRole("button", { name: "Copy output" }).click();
-  await expect(screen).toContainText("Copied");
+  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
 
   // Scrolled back into the numbers, their command stays above them; pressing it goes to its line.
   await page.mouse.move(box.x + 200, box.y);

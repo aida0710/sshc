@@ -21,7 +21,9 @@ test("does not repeat an old clipboard request when reopening a terminal session
   await page.keyboard.type(copyCommand);
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(copiedText);
-  await expect(screen).toContainText("The remote application copied text to the system clipboard.");
+  const copiedNotice = page.getByRole("status").filter({ hasText: "The remote application copied text to the system clipboard." });
+  await expect(copiedNotice).toBeVisible();
+  await expect(copiedNotice).toHaveCount(0);
 
   await openLocalShell(page);
   await expect(page.getByRole("list", { name: "Open sessions" }).getByRole("listitem")).toHaveCount(2);
@@ -30,7 +32,7 @@ test("does not repeat an old clipboard request when reopening a terminal session
   await expect(screen).toContainText(copyCommand);
   await waitForTerminalLayout(page);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("clipboard-after-switch");
-  await expect(screen).not.toContainText("The remote application copied text to the system clipboard.");
+  await expect(copiedNotice).toHaveCount(0);
 
   // Sending the same text again is a new copy request and must still work.
   await terminalKeyboard(page).focus();
@@ -51,7 +53,7 @@ test("says once that a program's copy was blocked while OSC 52 is off", async ({
     await page.keyboard.press("Enter");
     await expect(screen).toContainText(`sent ${text.length}`);
   };
-  const blocked = screen.getByRole("status").filter({ hasText: "Blocked a copy to the clipboard" });
+  const blocked = page.getByRole("status").filter({ hasText: "Blocked a copy to the clipboard" });
 
   await copy("first");
   await expect(blocked).toBeVisible();
@@ -115,7 +117,7 @@ test("turns OSC 52 on for every terminal from one terminal's menu", async ({ pag
   await expect(first).toContainText(/[$#%>]/);
   await first.getByRole("button", { name: "More terminal actions" }).click();
   await page.getByRole("menu", { name: "More terminal actions" }).getByRole("group", { name: "All machines" }).getByRole("menuitemcheckbox", { name: "OSC 52" }).click();
-  await expect(first).toContainText("OSC 52 clipboard writes are now allowed in every terminal.");
+  await expect(page.getByRole("status").filter({ hasText: "OSC 52 clipboard writes are now allowed in every terminal." })).toBeVisible();
 
   await openLocalShell(page);
   await expect(page.getByRole("list", { name: "Open sessions" }).getByRole("listitem")).toHaveCount(2);
