@@ -100,6 +100,7 @@ type TypedPasswordAnswers interface {
 
 func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.GET("/api/v1/terminal/sessions", handlers.List)
+	engine.GET("/api/v1/terminal/waiting-programs", handlers.WaitingPrograms)
 	engine.GET("/api/v1/terminal/shell-profiles", handlers.ListShellProfiles)
 	engine.GET("/api/v1/terminal/destinations/:connectionAlias", handlers.Destination)
 	engine.POST("/api/v1/terminal/sessions", handlers.Open)

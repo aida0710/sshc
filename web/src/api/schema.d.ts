@@ -1179,6 +1179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminal/waiting-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The programs that wait for the user (OSC 7501 state blocked, as notifications follow it). With the revision of an earlier answer in after, the answer is held until the list differs from that revision, for two minutes at most, so that an engine watching this one over a slow link need not ask again and again. */
+        get: operations["terminalWaitingPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminal/sessions/{id}/forwards": {
         parameters: {
             query?: never;
@@ -4095,6 +4112,16 @@ export interface components {
         };
         TerminalProgramStatusRecord: {
             id: string;
+            status: components["schemas"]["TerminalProgramStatus"];
+        };
+        TerminalWaitingPrograms: {
+            revision: string;
+            programs: components["schemas"]["TerminalWaitingProgram"][];
+        };
+        TerminalWaitingProgram: {
+            sessionId: string;
+            sessionAlias?: string;
+            sessionTitle: string;
             status: components["schemas"]["TerminalProgramStatus"];
         };
         TerminalPresentation: {
@@ -8687,6 +8714,32 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    terminalWaitingPrograms: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The programs that wait for the user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalWaitingPrograms"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     startTerminalForward: {

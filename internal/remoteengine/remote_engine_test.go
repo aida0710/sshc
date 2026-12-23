@@ -48,10 +48,12 @@ type fakeRemoteEngine struct {
 	// statusBroken が立つと、状態の問い合わせに 500 で答える。statusStalled が立つと、答えない。
 	statusBroken  atomic.Bool
 	statusStalled atomic.Bool
-	mutex         sync.Mutex
-	cookie        string
-	csrf          string
-	seen          []string
+	// waiting は、待っているプログラムの一覧への答えである。
+	waiting fakeWaitingPrograms
+	mutex   sync.Mutex
+	cookie  string
+	csrf    string
+	seen    []string
 }
 
 func newFakeRemoteEngine(t *testing.T) *fakeRemoteEngine {
@@ -143,6 +145,10 @@ func (f *fakeRemoteEngine) serve(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Set-Cookie", "leaked=1")
 		fmt.Fprintf(w, `{"method":%q,"body":%q,"cookies":%q}`, r.Method, string(body), r.Header.Get("Cookie"))
+	case waitingProgramsPath:
+		if f.authorized(w, r) {
+			f.waiting.serve(w, r)
+		}
 	case "/api/v1/terminal/commands":
 		if !f.authorized(w, r) {
 			return

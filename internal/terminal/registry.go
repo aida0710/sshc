@@ -110,6 +110,8 @@ type Registry struct {
 	// held は、sessions のうち、ユーザーが閉じたが取り消せるあいだ持っているものである。一覧の同じ位置に
 	// 残すので、取り消すと同じワークスペースの同じ順に戻る。一覧に出す操作と、ID で引く操作からは隠す。
 	held map[*Session]*heldClose
+	// waitingPrograms は、ユーザーを待っているプログラムである。自分の mutex を持つ。
+	waitingPrograms waitingPrograms
 
 	closing bool
 	forced  bool
@@ -277,7 +279,7 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		runningCommandTitle:  r.RunningCommandTitle,
 		preferGeneratedTitle: r.PreferGeneratedTitle,
 		now:                  r.now,
-		programBlocked:       r.ProgramBlocked,
+		programBlocked:       r.noteBlockedProgram,
 		network:              r.Network,
 		networkRetry:         r.NetworkRetryInterval,
 		tmuxSession:          tmuxSession,

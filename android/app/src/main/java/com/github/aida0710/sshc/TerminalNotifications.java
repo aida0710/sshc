@@ -34,8 +34,9 @@ final class TerminalNotifications {
         return issued.take(tag);
     }
 
-    static String sessionTag(String sessionId) {
-        return SESSION_TAG_PREFIX + sessionId;
+    /** runTarget は、リモートセッションの接続名。このアプリのエンジンのセッションなら空文字。 */
+    static String sessionTag(String runTarget, String sessionId) {
+        return SESSION_TAG_PREFIX + sessionId + (runTarget.isEmpty() ? "" : "@" + runTarget);
     }
 
     void show(String tag, String title, String body) {
@@ -47,9 +48,8 @@ final class TerminalNotifications {
 
     /**
      * プログラムがユーザーを待っていることの通知。待たせている間は作業が進まないので、音を鳴らして
-     * 画面の上にも出す。このマシンのエンジンのセッションの待ちは BlockedProgramWatcher が、リモートセッションの
-     * 待ちと、見ないまま sshc を離れた待ちは Web 画面が出す。音と重要度はチャンネルで決まり（Android の設定から
-     * ユーザーが変えられる）、Web 画面は音を鳴らさない。
+     * 画面の上にも出す。出すのは BlockedProgramWatcher だけで、Web 画面は出さず、音も鳴らさない。
+     * 音と重要度はチャンネルで決まる（Android の設定からユーザーが変えられる）。
      */
     void showBlockedProgram(String tag, String title, String body) {
         NotificationManager manager = AppNotifications.channel(

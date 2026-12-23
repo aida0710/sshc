@@ -42,6 +42,8 @@ type ManagerOptions struct {
 	PeerMayBelongToAnotherUser func(client, server netip.AddrPort) bool
 	// Logger は、接続先への SSH の接続の試みと結果を書く。nil なら書かない。
 	Logger *slog.Logger
+	// WaitingPrograms は、実行先のセッションでユーザーを待っているプログラムを受け取る。nil なら見ない。
+	WaitingPrograms *WaitingProgramWatch
 }
 
 // remoteHost は、接続先ひとつについてこのエンジンが持つものである。SSH の接続はひとつで、
@@ -62,6 +64,8 @@ type Manager struct {
 	// linkLimits は、接続先ごとの SSH の接続の待ち時間、sessionLimit は sessionAnswerLimit である。試験だけが短くする。
 	linkLimits   linkLimits
 	sessionLimit time.Duration
+	// waitingProgramsRetryInterval は、同じ名前の定数である。試験だけが短くする。
+	waitingProgramsRetryInterval time.Duration
 
 	mutex  sync.Mutex
 	hosts  map[string]*remoteHost
@@ -73,14 +77,17 @@ type Manager struct {
 	actionContext  context.Context
 	stopActions    context.CancelFunc
 	actionsRunning sync.WaitGroup
+	// watching は、待っているプログラムを見ている実行先を数える。
+	watching sync.WaitGroup
 }
 
 func NewManager(options ManagerOptions) *Manager {
 	actionContext, stopActions := context.WithCancel(context.Background())
 	return &Manager{
 		options: options, answerLimit: forwardedAnswerLimit, slowAnswerLimit: slowForwardedAnswerLimit, sessionLimit: sessionAnswerLimit,
-		linkLimits: linkLimits{attempt: linkAttemptLimit, lateAnswer: lateAnswerLimit, response: linkResponseLimit},
-		hosts:      map[string]*remoteHost{}, actions: map[string]*actionLog{},
+		linkLimits:                   linkLimits{attempt: linkAttemptLimit, lateAnswer: lateAnswerLimit, response: linkResponseLimit},
+		waitingProgramsRetryInterval: waitingProgramsRetryInterval,
+		hosts:                        map[string]*remoteHost{}, actions: map[string]*actionLog{},
 		actionContext: actionContext, stopActions: stopActions,
 	}
 }
@@ -221,7 +228,11 @@ func (m *Manager) hostEngine(alias string) (*remoteEngine, error) {
 	}
 	target := m.host(alias)
 	if target.engine == nil {
-		target.engine = newRemoteEngine(target.link, m.options.LocalVersion, m.sessionLimit)
+		engine := newRemoteEngine(target.link, m.options.LocalVersion, m.sessionLimit)
+		if m.options.WaitingPrograms != nil {
+			engine.whenFirstReached = func() { m.watchWaitingPrograms(alias, engine) }
+		}
+		target.engine = engine
 	}
 	return target.engine, nil
 }
@@ -356,6 +367,7 @@ func (m *Manager) Close() {
 	m.stopActions()
 	m.closeHosts()
 	m.actionsRunning.Wait()
+	m.watching.Wait()
 }
 
 func (m *Manager) closeHosts() {

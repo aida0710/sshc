@@ -3,6 +3,7 @@ package mobile
 import (
 	"encoding/json"
 	"sync"
+	"time"
 
 	"sshc/internal/terminal"
 )
@@ -12,12 +13,23 @@ import (
 // thread that waits here does not have to be told about the next engine.
 var blockedPrograms = newBlockedProgramQueue()
 
+// blockedProgram は、セッションの待ちの変化と、そのセッションを動かしているエンジンである。
+type blockedProgram struct {
+	// runTarget は、リモートセッションの接続名である。このアプリのエンジンなら空。
+	runTarget string
+	change    terminal.BlockedProgramChange
+}
+
+func (p blockedProgram) isAboutSameSession(other blockedProgram) bool {
+	return p.runTarget == other.runTarget && p.change.SessionID == other.change.SessionID
+}
+
 // blockedProgramQueue lets the engine go on without waiting for Java, so add only queues. A newer change of a session
 // replaces one not taken yet, which keeps the queue to one change per session.
 type blockedProgramQueue struct {
 	mutex   sync.Mutex
 	ready   *sync.Cond
-	pending []terminal.BlockedProgramChange
+	pending []blockedProgram
 }
 
 func newBlockedProgramQueue() *blockedProgramQueue {
@@ -26,37 +38,42 @@ func newBlockedProgramQueue() *blockedProgramQueue {
 	return queue
 }
 
-func (q *blockedProgramQueue) add(change terminal.BlockedProgramChange) {
+func (q *blockedProgramQueue) add(program blockedProgram) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	defer q.ready.Signal()
 	for index := range q.pending {
-		if q.pending[index].SessionID == change.SessionID {
-			q.pending[index] = change
+		if q.pending[index].isAboutSameSession(program) {
+			q.pending[index] = program
 			return
 		}
 	}
-	q.pending = append(q.pending, change)
+	q.pending = append(q.pending, program)
 }
 
 // take waits for the next change.
-func (q *blockedProgramQueue) take() terminal.BlockedProgramChange {
+func (q *blockedProgramQueue) take() blockedProgram {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 	for len(q.pending) == 0 {
 		q.ready.Wait()
 	}
-	change := q.pending[0]
+	program := q.pending[0]
 	q.pending = q.pending[1:]
-	return change
+	return program
 }
 
 // blockedProgramChangeJSON is what NextBlockedProgramChange returns to Java.
 type blockedProgramChangeJSON struct {
+	// RunTarget は、セッションを動かしているリモートセッションの接続名である。このアプリのエンジンなら空。
+	RunTarget    string `json:"runTarget"`
 	SessionID    string `json:"sessionId"`
 	SessionAlias string `json:"sessionAlias"`
 	SessionTitle string `json:"sessionTitle"`
 	Blocked      bool   `json:"blocked"`
+	// ChangedAt は、待ちが始まった時刻である。同じセッションの新しい待ちを、もう知っている待ちと見分ける。待ちが
+	// 終わったときは空。
+	ChangedAt string `json:"changedAt"`
 	// Kind is what the program waits for (permission, question, auth), or "".
 	Kind string `json:"kind"`
 	// Said is what the program said about it (its message, or its title when it
@@ -64,10 +81,14 @@ type blockedProgramChangeJSON struct {
 	Said string `json:"said"`
 }
 
-func encodeBlockedProgramChange(change terminal.BlockedProgramChange) string {
-	encoded := blockedProgramChangeJSON{SessionID: change.SessionID, SessionAlias: change.SessionAlias, SessionTitle: change.SessionTitle}
+func encodeBlockedProgram(program blockedProgram) string {
+	change := program.change
+	encoded := blockedProgramChangeJSON{
+		RunTarget: program.runTarget, SessionID: change.SessionID, SessionAlias: change.SessionAlias, SessionTitle: change.SessionTitle,
+	}
 	if status := change.Status; status != nil {
 		encoded.Blocked = true
+		encoded.ChangedAt = status.ChangedAt.UTC().Format(time.RFC3339Nano)
 		encoded.Kind = string(status.Kind)
 		encoded.Said = status.Message
 		if encoded.Said == "" {
@@ -85,5 +106,5 @@ func encodeBlockedProgramChange(change terminal.BlockedProgramChange) string {
 // Android calls this over and over on one thread of its own, for as long as the process lives. A blocking call keeps
 // the boundary to strings; a callback would need an interface across it.
 func NextBlockedProgramChange() string {
-	return encodeBlockedProgramChange(blockedPrograms.take())
+	return encodeBlockedProgram(blockedPrograms.take())
 }

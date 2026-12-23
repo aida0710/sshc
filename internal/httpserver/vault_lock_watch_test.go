@@ -7,6 +7,8 @@ type lockableVault struct {
 	mutex    sync.Mutex
 	locked   chan struct{}
 	isLocked bool
+	// watches は、ロックの状態を読んだ回数である。
+	watches int
 }
 
 func newLockableVault() *lockableVault {
@@ -16,10 +18,17 @@ func newLockableVault() *lockableVault {
 func (v *lockableVault) watch() (<-chan struct{}, bool) {
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
+	v.watches++
 	if v.isLocked {
 		return nil, false
 	}
 	return v.locked, true
+}
+
+func (v *lockableVault) watchedTimes() int {
+	v.mutex.Lock()
+	defer v.mutex.Unlock()
+	return v.watches
 }
 
 func (v *lockableVault) lock() {

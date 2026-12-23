@@ -15,32 +15,54 @@ func blockedChange(sessionID string, status *terminal.ProgramStatus) terminal.Bl
 	return terminal.BlockedProgramChange{SessionID: sessionID, SessionAlias: "alias of " + sessionID, SessionTitle: "title of " + sessionID, Status: status}
 }
 
+// blockedHere は、このアプリのエンジンのセッションの知らせである。
+func blockedHere(sessionID string, status *terminal.ProgramStatus) blockedProgram {
+	return blockedProgram{change: blockedChange(sessionID, status)}
+}
+
 func TestANewerChangeOfASessionReplacesTheOneNotTaken(t *testing.T) {
 	queue := newBlockedProgramQueue()
-	queue.add(blockedChange("one", &terminal.ProgramStatus{State: terminal.ProgramStatusBlocked}))
-	queue.add(blockedChange("two", &terminal.ProgramStatus{State: terminal.ProgramStatusBlocked}))
-	queue.add(blockedChange("one", nil))
+	queue.add(blockedHere("one", &terminal.ProgramStatus{State: terminal.ProgramStatusBlocked}))
+	queue.add(blockedHere("two", &terminal.ProgramStatus{State: terminal.ProgramStatusBlocked}))
+	queue.add(blockedHere("one", nil))
 
 	first := queue.take()
 	second := queue.take()
-	if first.SessionID != "one" || first.Status != nil {
+	if first.change.SessionID != "one" || first.change.Status != nil {
 		t.Errorf("first = %+v, want one that no longer waits", first)
 	}
-	if second.SessionID != "two" || second.Status == nil {
+	if second.change.SessionID != "two" || second.change.Status == nil {
 		t.Errorf("second = %+v, want two that waits", second)
+	}
+}
+
+func TestSessionsOfDifferentEnginesDoNotReplaceEachOther(t *testing.T) {
+	queue := newBlockedProgramQueue()
+	queue.add(blockedHere("one", nil))
+	queue.add(blockedProgram{runTarget: "mirage", change: blockedChange("one", nil)})
+
+	if first, second := queue.take(), queue.take(); first.runTarget != "" || second.runTarget != "mirage" {
+		t.Errorf("run targets = %q, %q, want the change of each engine", first.runTarget, second.runTarget)
+	}
+}
+
+func TestAChangeNamesTheRemoteSessionItComesFrom(t *testing.T) {
+	encoded := encodeBlockedProgram(blockedProgram{runTarget: "mirage", change: blockedChange("one", nil)})
+	if !strings.Contains(encoded, `"runTarget":"mirage"`) {
+		t.Fatalf("encoded = %s, want the remote session", encoded)
 	}
 }
 
 func TestTakeWaitsForAChange(t *testing.T) {
 	queue := newBlockedProgramQueue()
-	taken := make(chan terminal.BlockedProgramChange, 1)
+	taken := make(chan blockedProgram, 1)
 	go func() { taken <- queue.take() }()
 
-	queue.add(blockedChange("one", nil))
+	queue.add(blockedHere("one", nil))
 	select {
-	case change := <-taken:
-		if change.SessionID != "one" {
-			t.Fatalf("change = %+v, want one", change)
+	case program := <-taken:
+		if program.change.SessionID != "one" {
+			t.Fatalf("program = %+v, want one", program)
 		}
 	case <-time.After(blockedProgramTestTimeout):
 		t.Fatal("take did not return the change")
@@ -48,6 +70,7 @@ func TestTakeWaitsForAChange(t *testing.T) {
 }
 
 func TestAChangeEncodesWhatTheNotificationSays(t *testing.T) {
+	began := time.Date(2026, time.December, 8, 9, 0, 0, 500_000_000, time.UTC)
 	for _, test := range []struct {
 		name   string
 		status *terminal.ProgramStatus
@@ -55,19 +78,19 @@ func TestAChangeEncodesWhatTheNotificationSays(t *testing.T) {
 	}{
 		{
 			name:   "the message goes before the title",
-			status: &terminal.ProgramStatus{Kind: terminal.ProgramStatusPermission, Title: "title", Message: "approve"},
-			want:   blockedProgramChangeJSON{Blocked: true, Kind: "permission", Said: "approve"},
+			status: &terminal.ProgramStatus{Kind: terminal.ProgramStatusPermission, Title: "title", Message: "approve", ChangedAt: began},
+			want:   blockedProgramChangeJSON{Blocked: true, ChangedAt: "2026-12-08T09:00:00.5Z", Kind: "permission", Said: "approve"},
 		},
 		{
 			name:   "the title stands in for a missing message",
-			status: &terminal.ProgramStatus{Title: "title"},
-			want:   blockedProgramChangeJSON{Blocked: true, Said: "title"},
+			status: &terminal.ProgramStatus{Title: "title", ChangedAt: began},
+			want:   blockedProgramChangeJSON{Blocked: true, ChangedAt: "2026-12-08T09:00:00.5Z", Said: "title"},
 		},
 		{name: "a program no longer waiting says nothing", want: blockedProgramChangeJSON{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var got blockedProgramChangeJSON
-			if err := json.Unmarshal([]byte(encodeBlockedProgramChange(blockedChange("one", test.status))), &got); err != nil {
+			if err := json.Unmarshal([]byte(encodeBlockedProgram(blockedHere("one", test.status))), &got); err != nil {
 				t.Fatal(err)
 			}
 			test.want.SessionID, test.want.SessionAlias, test.want.SessionTitle = "one", "alias of one", "title of one"
@@ -87,23 +110,27 @@ func TestAChangeOfAnEngineThatHasStoppedStillArrives(t *testing.T) {
 		t.Fatalf("Stop = %v", err)
 	}
 
-	blockedPrograms.add(blockedChange("left over", nil))
+	blockedPrograms.add(blockedHere("left over", nil))
 	if got := NextBlockedProgramChange(); !strings.Contains(got, `"left over"`) {
 		t.Fatalf("NextBlockedProgramChange = %q, want the change left over", got)
 	}
 }
 
 func TestDependenciesPassTheBlockedProgramChangesOn(t *testing.T) {
-	heard := make(chan terminal.BlockedProgramChange, 1)
+	heard := make(chan blockedProgram, 2)
 	dependencies, err := newDependencies(dependencyOptions{
 		ctx: t.Context(), goos: "android", home: t.TempDir(), cache: t.TempDir(),
-		programBlocked: func(change terminal.BlockedProgramChange) { heard <- change },
+		programBlocked: func(change terminal.BlockedProgramChange) { heard <- blockedProgram{change: change} },
+		remoteProgramBlocked: func(runTarget string, change terminal.BlockedProgramChange) {
+			heard <- blockedProgram{runTarget: runTarget, change: change}
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dependencies.ProgramBlocked(blockedChange("one", nil))
-	if change := <-heard; change.SessionID != "one" {
-		t.Fatalf("heard %+v, want one", change)
+	dependencies.RemoteProgramBlocked("mirage", blockedChange("two", nil))
+	if here, remote := <-heard, <-heard; here.change.SessionID != "one" || remote.runTarget != "mirage" || remote.change.SessionID != "two" {
+		t.Fatalf("heard %+v and %+v, want one here and two on mirage", here, remote)
 	}
 }

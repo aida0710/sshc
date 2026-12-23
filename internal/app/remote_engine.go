@@ -25,6 +25,21 @@ func (p sshParts) remoteEngineLink(ctx context.Context, alias string) (remoteeng
 	return sshRemoteEngineLink{connection: connection}, nil
 }
 
+// waitingProgramWatch は、リモートセッションのセッションでユーザーを待っているプログラムを聞く相手がいれば、その聞き方を
+// 返す。いなければ nil で、リモートのエンジンには何も尋ねない。
+func waitingProgramWatch(dependencies Dependencies) *remoteengine.WaitingProgramWatch {
+	if dependencies.RemoteProgramBlocked == nil {
+		return nil
+	}
+	return &remoteengine.WaitingProgramWatch{
+		Changed: dependencies.RemoteProgramBlocked,
+		NetworkFailure: func(err error) bool {
+			return sshclient.ClassifyConnectFailure(err) != sshclient.ConnectFailureUnknown
+		},
+		Network: dependencies.Network,
+	}
+}
+
 // sshRemoteEngineLink は、sshclient.Connection を remoteengine.Link として使う。
 type sshRemoteEngineLink struct {
 	connection *sshclient.Connection

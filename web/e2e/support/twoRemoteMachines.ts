@@ -80,6 +80,19 @@ export async function openShellOnR100(page: Page) {
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
 }
 
+// connectMirage は、mirage を接続済みにする。返す関数を呼ぶと、mirage のセッションで動いているプログラムが許可を待ち始める。
+export async function connectMirage(page: Page): Promise<(message: string) => void> {
+  const working = { state: "working", version: 1, changedAt: "2026-10-29T00:00:01Z" };
+  let programStatus: object = working;
+  await page.route("**/api/v1/engines", (route) => route.fulfill({
+    json: { engines: [{ alias: "r100", connected: true }, { alias: "mirage", connected: true }] },
+  }));
+  await page.route(`**${mirageApi}terminal/sessions`, (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { sessions: [{ ...mirageSession, programStatus, mainProgramStatus: programStatus }], maxSessions: 50 } })
+    : route.fallback());
+  return (message) => { programStatus = { state: "blocked", kind: "permission", message, version: 2, changedAt: "2026-10-29T00:00:02Z" }; };
+}
+
 // silenceMirage は、mirage への要求を、答えが来ないままにする。SSH の接続は残っているので、一覧はつながっていると答える。
 export async function silenceMirage(page: Page): Promise<string[]> {
   const waiting: string[] = [];

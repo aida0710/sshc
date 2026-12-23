@@ -2373,6 +2373,28 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/waiting-programs:
+    get:
+      operationId: terminalWaitingPrograms
+      description: >-
+        The programs that wait for the user (OSC 7501 state blocked, as notifications follow it). With the revision of
+        an earlier answer in after, the answer is held until the list differs from that revision, for two minutes at
+        most, so that an engine watching this one over a slow link need not ask again and again.
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: The programs that wait for the user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalWaitingPrograms" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/v1/terminal/sessions/{id}/forwards:
     post:
       operationId: startTerminalForward
@@ -6214,6 +6236,29 @@ components:
       required: [id, status]
       properties:
         id: { type: string, maxLength: 128 }
+        status: { $ref: "#/components/schemas/TerminalProgramStatus" }
+    # ユーザーを待っているプログラムの一覧。revision は、待ちが始まるか終わるたびに変わる印で、次に尋ねるときの after に
+    # そのまま使う。
+    TerminalWaitingPrograms:
+      type: object
+      additionalProperties: false
+      required: [revision, programs]
+      properties:
+        revision: { type: string, maxLength: 64 }
+        programs:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/TerminalWaitingProgram" }
+    # 待っているプログラム1つ。status は、待ちが始まったときの、通知が従う記録（mainProgramStatus）である。待っている
+    # あいだにプログラムが文を言い直しても変わらない。sessionAlias は、SSH のセッションの接続名。
+    TerminalWaitingProgram:
+      type: object
+      additionalProperties: false
+      required: [sessionId, sessionTitle, status]
+      properties:
+        sessionId: { type: string, maxLength: 64 }
+        sessionAlias: { type: string }
+        sessionTitle: { type: string }
         status: { $ref: "#/components/schemas/TerminalProgramStatus" }
     TerminalPresentation:
       type: object

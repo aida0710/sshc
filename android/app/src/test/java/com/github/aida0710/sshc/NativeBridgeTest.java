@@ -54,11 +54,11 @@ public final class NativeBridgeTest {
             notified = tag + "|" + title + "|" + body;
         }
 
-        String blockedProgramNotified;
+        String waitSeen;
 
         @Override
-        public void showBlockedProgramNotification(String tag, String title, String body) {
-            blockedProgramNotified = tag + "|" + title + "|" + body;
+        public void programWaitSeen(String tag) {
+            waitSeen = tag;
         }
 
         String cancelled;
@@ -174,18 +174,10 @@ public final class NativeBridgeTest {
     }
 
     @Test
-    public void プログラムの待ちの通知を渡す() {
+    public void リモートセッションのセッションの_tag_も受け付ける() {
         Host host = new Host();
-        assertEquals("", new NativeBridge(host).showBlockedProgramNotification("sshc-terminal-1", "web-01", "許可待ち"));
-        assertEquals("sshc-terminal-1|web-01|許可待ち", host.blockedProgramNotified);
-    }
-
-    @Test
-    public void 許可されていなければプログラムの待ちの通知も渡さない() {
-        Host host = new Host();
-        host.permission = "default";
-        assertEquals("notifications_blocked", new NativeBridge(host).showBlockedProgramNotification("sshc-terminal-1", "web-01", "許可待ち"));
-        assertEquals(null, host.blockedProgramNotified);
+        new NativeBridge(host).cancelNotification("sshc-terminal-1@mirage.example");
+        assertEquals("sshc-terminal-1@mirage.example", host.cancelled);
     }
 
     @Test
@@ -203,6 +195,15 @@ public final class NativeBridgeTest {
         assertEquals(null, host.cancelled);
         new NativeBridge(host).cancelNotification("sshc-terminal-1");
         assertEquals("sshc-terminal-1", host.cancelled);
+    }
+
+    @Test
+    public void 見せている待ちを知らせる_不正な_tag_は渡さない() {
+        Host host = new Host();
+        new NativeBridge(host).programWaitSeen("../x");
+        assertEquals(null, host.waitSeen);
+        new NativeBridge(host).programWaitSeen("sshc-terminal-1");
+        assertEquals("sshc-terminal-1", host.waitSeen);
     }
 
     @Test

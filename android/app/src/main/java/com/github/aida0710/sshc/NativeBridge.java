@@ -18,8 +18,8 @@ final class NativeBridge {
         String notificationPermission();
         void requestNotificationPermission();
         void showNotification(String tag, String title, String body);
-        /** プログラムがユーザーを待っていることの通知。同じ待ちはエンジンの通知と合わせて1回だけ出す。 */
-        void showBlockedProgramNotification(String tag, String title, String body);
+        /** Web 画面が、待っているセッションをユーザーに見せている。 */
+        void programWaitSeen(String tag);
         /** tag の通知を取り下げる。Web 画面がそのセッションを見せたか、閉じたとき。 */
         void cancelNotification(String tag);
         /** 押されたまま Web 画面が受け取っていない通知の tag。無ければ空文字。 */
@@ -167,13 +167,14 @@ final class NativeBridge {
         return "";
     }
 
-    /** showNotification と同じ。許可待ちの音が鳴るチャンネルで出す。 */
+    /**
+     * tag のセッションでプログラムがユーザーを待っていて、Web 画面がそれを見せていることを知らせる。
+     * 見ていない待ちだけを、アプリを離れるときに通知する（BlockedProgramWaits）。
+     */
     @JavascriptInterface
-    public String showBlockedProgramNotification(String tag, String title, String body) {
-        if (!validNotificationTag(tag)) return "invalid_notification";
-        if (!"granted".equals(host.notificationPermission())) return "notifications_blocked";
-        host.showBlockedProgramNotification(tag, limitText(title, MAX_NOTIFICATION_TITLE), limitText(body, MAX_NOTIFICATION_BODY));
-        return "";
+    public void programWaitSeen(String tag) {
+        if (!validNotificationTag(tag)) return;
+        host.programWaitSeen(tag);
     }
 
     /** tag の通知を取り下げる。出していなければ何も起きない。 */
@@ -246,8 +247,9 @@ final class NativeBridge {
         return value != null && value.matches("[A-Za-z0-9_-]{8,96}");
     }
 
+    /** リモートセッションのセッションの tag は、接続名（英数字と . _ -。64 文字まで）を @ のあとに持つ。 */
     static boolean validNotificationTag(String value) {
-        return value != null && value.matches("[A-Za-z0-9_-]{1,128}");
+        return value != null && value.matches("[A-Za-z0-9_-]{1,128}(@[A-Za-z0-9._-]{1,64})?");
     }
 
     static String limitText(String value, int limit) {

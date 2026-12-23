@@ -29,6 +29,7 @@ var thisMachineOnlyOperations = map[string]string{
 	"DELETE /api/v1/fonts/:name":                fontReason,
 	"GET /api/v1/fonts/files/:digest":           fontReason,
 	"GET /api/v1/terminal/sessions/:id/control": "CLI の自動操作（sshc terminal read）が読む制御用の読み取りで、画面は使わない",
+	"GET /api/v1/terminal/waiting-programs":     "Android のアプリの sshc エンジンが、リモートセッションの待ちを通知するために実行先へ直接尋ねる。画面は使わない",
 }
 
 // リモートセッションを選んでいる間、画面はまるごと実行先のものになる。取り次ぎに足し忘れた操作は、実行先を

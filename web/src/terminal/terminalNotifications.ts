@@ -16,6 +16,9 @@ export type TerminalNotification = {
   body: string;
 };
 
+// NotifiedSession は、通知にするセッションと、それが動いているエンジンである。runTarget の null はこのマシン。
+export type NotifiedSession = { runTarget: string | null; session: TerminalSession };
+
 export type UnreadSessions = ReadonlySet<string>;
 
 // nextTerminalNotification returns the notification to surface for a session
@@ -23,34 +26,43 @@ export type UnreadSessions = ReadonlySet<string>;
 // The first observation of a session is history, never a new event.
 export function nextTerminalNotification(
   t: Translate,
-  session: TerminalSession,
+  notified: NotifiedSession,
   previousVersion: number | undefined,
 ): TerminalNotification | null {
+  const { session } = notified;
   if (previousVersion === undefined || (session.notificationVersion ?? 0) <= previousVersion) return null;
   const last = session.lastNotification;
   if (last === undefined) return null;
-  return { title: notificationSubject(session), body: notificationText(t, last) };
+  return { title: notificationSubject(notified), body: notificationText(t, last) };
 }
 
 // blockedProgramNotification is what a notification says about a program waiting
 // for the person (OSC 7501), or null when the session's program does not wait.
 // 従うのは、通知が従う状態（mainProgramStatus）である。sshc エンジンは、サブエージェントのような子の記録が待つと、
 // それもこの状態に入れる。子の記録の作業中・完了・失敗は入れないので、一覧の行の印だけが伝える。
-export function blockedProgramNotification(t: Translate, session: TerminalSession): TerminalNotification | null {
-  const status = session.mainProgramStatus;
+export function blockedProgramNotification(t: Translate, notified: NotifiedSession): TerminalNotification | null {
+  const status = notified.session.mainProgramStatus;
   if (status?.state !== "blocked") return null;
-  return { title: notificationSubject(session), body: programStatusText(t, { ...status, state: "blocked" }) };
+  return { title: notificationSubject(notified), body: programStatusText(t, { ...status, state: "blocked" }) };
 }
+
+// connectionSeparator は、リモートセッションの名前と、そこから接続した先の名前のあいだに置く。
+const connectionSeparator = " › ";
 
 // The connection alias leads the heading because it is the only part the
 // server cannot choose: the pane title follows the program's OSC title, so a
 // hostile server could otherwise word the whole notification like sshc's own.
 // The pane title still follows so several agents on one host stay apart, and
 // the program's own title becomes the first line of the body.
-function notificationSubject(session: TerminalSession): string {
+// リモートセッションのセッションでは、このマシンの接続名（リモートセッションの名前）を先に置く。リモートのエンジンが
+// 答える接続名も、このマシンから見れば相手が決めた文字だからである。Android のアプリの BlockedProgramWatcher.headingOf
+// と同じ形にする。
+function notificationSubject({ runTarget, session }: NotifiedSession): string {
   const displayTitle = terminalDisplayTitle(session);
-  const alias = session.kind === "ssh" ? session.alias : undefined;
-  return alias === undefined || alias === displayTitle ? displayTitle : `${alias}（${displayTitle}）`;
+  const connections = [runTarget, session.kind === "ssh" ? session.alias : undefined].filter((name) => typeof name === "string");
+  if (connections.length === 0) return displayTitle;
+  const connection = connections.join(connectionSeparator);
+  return connections.at(-1) === displayTitle ? connection : `${connection}（${displayTitle}）`;
 }
 
 // ProgramStateSeen は、通知が従う状態（親の記録と、待っている子の記録）を、前に見たときのまま持つ。null は記録が
