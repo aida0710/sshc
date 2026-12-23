@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"sshc/internal/storagefailure"
 )
 
 const (
@@ -192,7 +194,7 @@ func checkSpoolSpace(available uint64, size int64) error {
 // spoolWriteError tells a spool that ran out of space apart from a failure on
 // the remote side, which the user cannot fix by freeing space on this machine.
 func spoolWriteError(err error) error {
-	if err != nil && !errors.Is(err, ErrSpoolFull) && isNoSpaceLeft(err) {
+	if err != nil && !errors.Is(err, ErrSpoolFull) && storagefailure.IsFull(err) {
 		return fmt.Errorf("%w: %w", ErrSpoolFull, err)
 	}
 	return err

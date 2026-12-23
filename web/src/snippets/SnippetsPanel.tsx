@@ -18,6 +18,7 @@ import {
   workspaceListPane,
 } from "../ui/workspaceLayout";
 import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { usePolling } from "../ui/usePolling";
@@ -50,6 +51,10 @@ type SnippetAction = "save" | "remove" | "preview" | "run" | "cancel" | "setStar
 type Opened = { kind: "none" } | { kind: "new" } | { kind: "saved"; id: string };
 
 const nothingOpened: Opened = { kind: "none" };
+
+// OpenedDraft は、開いているスニペットと、保存していないその編集欄である。流すときに入れる値は含まない。
+type OpenedDraft = { opened: Opened; draft: SnippetDraft };
+const snippetDraftName = "snippet";
 
 const blank: SnippetDraft = {
   name: "",
@@ -92,8 +97,9 @@ export function SnippetsPanel({
   const saveBar = useSaveBarSlot();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [startupAssignments, setStartupAssignments] = useState<Startup[]>([]);
-  const [opened, setOpened] = useState<Opened>(nothingOpened);
-  const [draft, setDraft] = useState<SnippetDraft>(blank);
+  const held = useHeldDraft<OpenedDraft>(snippetDraftName);
+  const [opened, setOpened] = useState<Opened>(held?.opened ?? nothingOpened);
+  const [draft, setDraft] = useState<SnippetDraft>(held?.draft ?? blank);
   const [targets, setTargets] = useState<string[]>([]);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -131,10 +137,13 @@ export function SnippetsPanel({
 
   const draftDiscard = useDraftDiscardConfirmation({
     dirty: draftChanged,
+    heldOnLock: true,
     discard: discardDraft,
     onNavigationBlockerChange,
     onNavigateLocation,
   });
+
+  useDraftHeldOnLock(snippetDraftName, draftChanged ? { opened, draft } satisfies OpenedDraft : null);
 
   const reload = useCallback(async () => {
     const library = await snippetsApi.library();
@@ -203,7 +212,8 @@ export function SnippetsPanel({
 
   // The snippet the address names (the palette opens one this way) is opened once. Closing it, going back
   // to the list on a phone or deleting it must not bring it back while the address stays the same.
-  const openedFromLocation = useRef<string | null>(null);
+  // ロックの前から残した下書きは開いたままにする。アドレスのスニペットは、ロックの前に開き終えている。
+  const openedFromLocation = useRef<string | null>(held === null ? null : selectedSnippetId);
   useEffect(() => {
     if (selectedSnippetId === null || openedFromLocation.current === selectedSnippetId) return;
     const snippet = snippets.find(

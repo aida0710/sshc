@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -649,27 +647,7 @@ func vaultProblem(c *echo.Context, err error) error {
 		return problem(c, http.StatusBadRequest, "unsafe_alias")
 	case errors.Is(err, secret.ErrTooManyBackups):
 		return problemDetail(c, http.StatusConflict, VaultBackupsTooManyCode, "the local backups are too many to re-encrypt in one change")
-	case errors.Is(err, fs.ErrPermission), errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
-		return unexpectedReply(c, problemReply{
-			status: http.StatusInternalServerError, code: "vault_storage_permission_denied",
-			detail: "the operating system denied access to the app's private storage",
-		}, err)
-	case errors.Is(err, syscall.ENOSPC):
-		return problemDetail(c, http.StatusInsufficientStorage, "vault_storage_full", "the app's private storage does not have enough free space")
-	case errors.Is(err, syscall.EROFS):
-		return unexpectedReply(c, problemReply{
-			status: http.StatusInternalServerError, code: "vault_storage_read_only",
-			detail: "the app's private storage is read-only",
-		}, err)
-	case errors.Is(err, syscall.EIO):
-		return unexpectedReply(c, problemReply{
-			status: http.StatusInternalServerError, code: "vault_storage_io_failed",
-			detail: "the operating system reported an input/output failure while accessing private storage",
-		}, err)
 	default:
-		return unexpectedReply(c, problemReply{
-			status: http.StatusInternalServerError, code: "vault_write_failed",
-			detail: "the encrypted vault could not be committed to app storage",
-		}, err)
+		return unexpectedReply(c, vaultStorageAnswer.replyTo(err), err)
 	}
 }

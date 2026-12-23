@@ -10,7 +10,7 @@ import { ThemeProvider } from "./theme/context";
 import { showRunTargetForTests } from "./settings/settingsStore";
 import { ja } from "./i18n/messages";
 import { ApiError, apiClient } from "./api/client";
-import { announceVaultLocked } from "./secrets/vaultLockSignal";
+import { announceVaultLocked, announceVaultUnlocked, observeVaultUnlocked } from "./secrets/vaultLockSignal";
 import type { PasswordVaultStatus } from "./api/vault";
 import { fakeAndroidBridge } from "./android/fakeAndroidBridge";
 import { vaultStatus } from "./testing/vaultStatus";
@@ -544,6 +544,65 @@ describe("App", () => {
 
     view.unmount();
     expect(observer?.closed).toBe(true);
+  });
+
+  describe("ほかのタブでVaultのロックを解除したとき", () => {
+    async function renderLocked(vault: () => Promise<PasswordVaultStatus>) {
+      vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+      render(
+        <App
+          bootstrap={vi.fn().mockResolvedValue({ csrfToken })}
+          health={vi.fn().mockResolvedValue({ status: "ok", version: "0.1.0" })}
+          vault={vault}
+        />,
+      );
+      expect(await screen.findByText("existing vault fixture")).toBeInTheDocument();
+    }
+
+    it("エンジンに確かめてから、このタブも開く", async () => {
+      let unlocked = false;
+      await renderLocked(() => Promise.resolve(vaultStatus({ unlocked })));
+
+      unlocked = true;
+      act(() => announceVaultUnlocked());
+
+      expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    });
+
+    it("エンジンのVaultがロックされたままなら、知らせだけでは開かない", async () => {
+      const vault = vi.fn(() => Promise.resolve(vaultStatus({ unlocked: false })));
+      await renderLocked(vault);
+      const asked = vault.mock.calls.length;
+
+      await act(async () => announceVaultUnlocked());
+
+      expect(vault.mock.calls.length).toBeGreaterThan(asked);
+      expect(screen.getByText("existing vault fixture")).toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    });
+
+    it("知らせが届かないブラウザやCLIで解除しても、画面に戻ったときに開く", async () => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+      let unlocked = false;
+      await renderLocked(() => Promise.resolve(vaultStatus({ unlocked })));
+
+      unlocked = true;
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+
+      expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    });
+
+    it("このタブで解除したことを、ほかのタブに知らせる", async () => {
+      const user = userEvent.setup();
+      await renderLocked(() => Promise.resolve(vaultStatus({ unlocked: false })));
+      const onUnlocked = vi.fn();
+      const stop = observeVaultUnlocked(onUnlocked);
+
+      await user.click(screen.getByRole("button", { name: "unlock fixture" }));
+
+      expect(onUnlocked).toHaveBeenCalledTimes(1);
+      stop();
+    });
   });
 
   it("keeps the sidebar compact and moves grouped destinations into Menu", async () => {
@@ -1315,7 +1374,7 @@ describe("App", () => {
     render(<App bootstrap={vi.fn().mockRejectedValue(new Error("session_expired"))} health={vi.fn()} vault={() => Promise.resolve(vaultStatus())} />);
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Reload to recover the local session automatically");
+    expect(alert).toHaveTextContent("Run sshc in a terminal once to sign in again.");
     expect(alert.closest("main")).toHaveClass("min-h-screen", "items-center", "justify-center");
     expect(screen.getByRole("button", { name: "Reload session" })).toBeVisible();
   });
@@ -1329,7 +1388,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Reload to recover the local session automatically");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Run sshc in a terminal once to sign in again.");
     expect(screen.queryByText("Secure local session could not be started")).toBeNull();
   });
 
@@ -1343,7 +1402,7 @@ describe("App", () => {
       />,
     );
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Reload to recover the local session automatically");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The sign-in is no longer valid. Reopen the app.");
     expect(screen.queryByText("$ sshc")).toBeNull();
   });
 
@@ -1365,7 +1424,7 @@ describe("App", () => {
       await expect(apiClient.read("/api/v1/example")).rejects.toMatchObject({ code: "invalid_session" });
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Reload to recover the local session automatically");
+    expect(screen.getByRole("alert")).toHaveTextContent("Run sshc in a terminal once to sign in again.");
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   });
 

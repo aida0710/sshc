@@ -381,6 +381,7 @@ func New(options Options) (*Server, error) {
 	e.POST("/api/v1/session/bootstrap", handlers.Bootstrap)
 	e.POST("/api/v1/session/recover", handlers.Recover)
 	e.POST("/api/v1/session/renew", handlers.Renew)
+	e.POST("/api/v1/session/confirm-registration", handlers.ConfirmRegistration)
 	e.POST("/api/v1/session/sign-out", handlers.SignOut)
 	e.POST("/api/v1/session/sign-out-others", handlers.SignOutOthers)
 	e.GET("/api/v1/health", handlers.Health)

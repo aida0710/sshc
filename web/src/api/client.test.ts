@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiClient, whenRequestFailed, whenSessionEnded } from "./client";
+import { apiClient, whenRequestFailed, whenSessionEnded, whenSessionRefused, type SessionReentry } from "./client";
 
 afterEach(() => {
   apiClient.clear();
   whenSessionEnded(null);
+  whenSessionRefused(null);
   whenRequestFailed(null);
   vi.unstubAllGlobals();
 });
@@ -115,6 +116,81 @@ describe("apiClient", () => {
 
     expect(ended).toHaveBeenCalledTimes(1);
     await expect(apiClient.read("/api/v1/example")).rejects.toThrow("csrf_unavailable");
+  });
+
+  // エンジンが再起動すると、開いているタブの Cookie と CSRF のトークンは、次の要求で断られる。
+  function answerOnlyTo(token: string, code: string, status: number) {
+    return vi.fn((_path: string, init: RequestInit) => Promise.resolve(
+      new Headers(init.headers).get("X-SSHC-CSRF") === token
+        ? new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response(JSON.stringify({ code, message: "request rejected" }), { status, headers: { "Content-Type": "application/problem+json" } }),
+    ));
+  }
+
+  it.each([["session_required", 401], ["invalid_session", 401], ["invalid_csrf", 403]])(
+    "enters again and sends the refused request once more when the session is gone (%s)",
+    async (code, status) => {
+      const ended = vi.fn();
+      whenSessionEnded(ended);
+      const reenter = vi.fn((): Promise<SessionReentry> => Promise.resolve({ csrfToken: "n".repeat(43) }));
+      whenSessionRefused(reenter);
+      const fetcher = answerOnlyTo("n".repeat(43), code, status);
+      vi.stubGlobal("fetch", fetcher);
+      apiClient.setCSRF("c".repeat(43));
+
+      await expect(apiClient.mutate("/api/v1/example", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: "kept" }),
+      })).resolves.toEqual({ ok: true });
+
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher.mock.calls[1]?.[1].body).toBe(JSON.stringify({ value: "kept" }));
+      expect(reenter).toHaveBeenCalledTimes(1);
+      expect(ended).not.toHaveBeenCalled();
+    },
+  );
+
+  it("enters again once for the requests refused at the same time", async () => {
+    const reenter = vi.fn((): Promise<SessionReentry> => Promise.resolve({ csrfToken: "n".repeat(43) }));
+    whenSessionRefused(reenter);
+    vi.stubGlobal("fetch", answerOnlyTo("n".repeat(43), "invalid_session", 401));
+    apiClient.setCSRF("c".repeat(43));
+
+    await expect(Promise.all([apiClient.mutate("/api/v1/one", { method: "POST" }), apiClient.mutate("/api/v1/two", { method: "POST" })]))
+      .resolves.toEqual([{ ok: true }, { ok: true }]);
+
+    expect(reenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the session when the engine refuses again after entering", async () => {
+    const ended = vi.fn();
+    whenSessionEnded(ended);
+    const reenter = vi.fn((): Promise<SessionReentry> => Promise.resolve({ csrfToken: "n".repeat(43) }));
+    whenSessionRefused(reenter);
+    const fetcher = answerOnlyTo("never", "invalid_session", 401);
+    vi.stubGlobal("fetch", fetcher);
+    apiClient.setCSRF("c".repeat(43));
+
+    await expect(apiClient.read("/api/v1/example")).rejects.toMatchObject({ code: "invalid_session" });
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(reenter).toHaveBeenCalledTimes(1);
+    expect(ended).toHaveBeenCalledExactlyOnceWith({});
+  });
+
+  it("keeps the session for the next request when the engine cannot be reached to enter again", async () => {
+    const ended = vi.fn();
+    whenSessionEnded(ended);
+    const reenter = vi.fn((): Promise<SessionReentry> => Promise.resolve({ csrfToken: "n".repeat(43) }));
+    reenter.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    whenSessionRefused(reenter);
+    vi.stubGlobal("fetch", answerOnlyTo("n".repeat(43), "invalid_session", 401));
+    apiClient.setCSRF("c".repeat(43));
+
+    await expect(apiClient.mutate("/api/v1/example", { method: "POST" })).rejects.toThrow("Failed to fetch");
+    expect(ended).not.toHaveBeenCalled();
+    await expect(apiClient.mutate("/api/v1/example", { method: "POST" })).resolves.toEqual({ ok: true });
   });
 
   it("reports the final API failure without exposing query parameters", async () => {

@@ -78,6 +78,7 @@ After you delete a connection, a group or an SSH Config file, a notice with **Un
 - The time to undo is 30 seconds by default. Choose off or 10 seconds to 5 minutes under **Settings → Sessions → Time to undo**, the same setting as for closed sessions. When it is off, no notice appears.
 - Only the latest deletion has a notice. Deleting again replaces the earlier notice.
 - If a file the deletion changed has changed since, nothing is written and the notice says it cannot be undone. You can still restore files one by one from **History**.
+- If the undo puts back a file you are editing in **SSH Config**, your edit is kept and applied to the restored contents. When the restored lines overlap or touch the ones you edited, the edit is not applied and both changes are shown.
 - Switching to another remote session removes the notice.
 
 ## Create, duplicate, and rename

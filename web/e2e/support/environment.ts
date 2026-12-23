@@ -82,6 +82,8 @@ export type Installation = {
   url: string;
   // anotherEntryURL は、もう1つの一度きりの URL を返す。自分のセッションでサインインする2つ目のブラウザに使う。
   anotherEntryURL(): Promise<string>;
+  // restartEngine は、画面を開いたまま sshc エンジンを止め、同じ HOME とポートで起動し直す。
+  restartEngine(): Promise<void>;
   read(relative: string): Promise<string>;
   write(relative: string, contents: string): Promise<void>;
 };
@@ -256,9 +258,9 @@ export const shellSays = {
 export const test = base.extend<{ installation: Installation }>({
   page: async ({ page }, use) => {
     // Page navigation, including About's opening check, must not ask GitHub.
-    // Test-specific update stubs register later and override this default.
+    // テストが開くほかのタブも問い合わせないよう、context 全体に掛ける。テストごとの答えは page に登録し、こちらより優先される。
     const current = process.env.SSHC_VISUAL_VERSION ?? "dev";
-    await page.route(/\/api\/v1\/update(?:\/check)?$/, (route) => route.fulfill({
+    await page.context().route(/\/api\/v1\/update(?:\/check)?$/, (route) => route.fulfill({
       json: { current, available: false, canUpdate: false },
     }));
     if (process.env.SSHC_VISUAL_DIR !== undefined) await prepareForScreenshots(page);
@@ -266,7 +268,9 @@ export const test = base.extend<{ installation: Installation }>({
   },
   installation: async ({ context }, use) => {
     const home = await buildHome();
-    const { child, url } = await startBinary(home);
+    const started = await startBinary(home);
+    const { url } = started;
+    let { child } = started;
     const installation: Installation = {
       home,
       url,
@@ -274,6 +278,10 @@ export const test = base.extend<{ installation: Installation }>({
         const another = await askForEntryURL(home);
         if (another === null) throw new Error("the running engine gave no URL for another browser");
         return another;
+      },
+      async restartEngine() {
+        await stopEngine(child);
+        ({ child } = await startBinary(home));
       },
       async read(relative) {
         return readFile(join(home, ".ssh", relative), "utf8");

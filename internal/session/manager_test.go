@@ -159,6 +159,34 @@ func TestATabThatKeepsUsingItsTokenOutlivesReloadsAndNewTabs(t *testing.T) {
 	}
 }
 
+// 表示していないタブは状態を読みに行かないので、その token は開いたあと使われない。
+// タブをたくさん開いても、先に開いたタブが切れない。
+func TestTwentyTabsOpenedInARowAllStaySignedIn(t *testing.T) {
+	const openTabs = 20
+	manager, bootstrap, err := NewManager(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstTab, _, err := manager.BootstrapForSession(bootstrap, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tabs := []Credentials{firstTab}
+	for len(tabs) < openTabs {
+		tab, _, err := manager.JoinOrIssue(firstTab.SessionID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tabs = append(tabs, tab)
+	}
+
+	for index, tab := range tabs {
+		if !manager.VerifyCSRF(tab.SessionID, tab.CSRFToken) {
+			t.Errorf("tab %d of %d was signed out by the tabs opened after it", index+1, openTabs)
+		}
+	}
+}
+
 // 「タブを複製」は sessionStorage ごと複製するので、2 つのタブが同じ token を
 // 持つ。上限まで token が溜まっていても、片方の renew でもう片方は切れない。
 func TestADuplicatedTabKeepsWorkingWhenItsTwinRenewsAtTheBound(t *testing.T) {

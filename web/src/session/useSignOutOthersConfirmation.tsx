@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { failureCode } from "../api/client";
 import { useLanguage } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useToast } from "../ui/useToast";
 import { signOutOthers } from "./signOutOthers";
@@ -16,7 +18,9 @@ export function useSignOutOthersConfirmation() {
 
   async function signOthersOut() {
     setConfirming(false);
-    const done = await signingOut.run(signOutOthers, { describe: () => t("menu.signOutOthersFailed") });
+    const done = await signingOut.run(signOutOthers, {
+      describe: (error) => withStorageReason(t, t("menu.signOutOthersFailed"), failureCode(error)),
+    });
     if (done) showToast(t("menu.signOutOthersDone"));
   }
 

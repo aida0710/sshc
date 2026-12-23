@@ -868,7 +868,7 @@ func TestVaultProblemClassifiesStorageFailuresWithoutExposingPaths(t *testing.T)
 		code   string
 	}{
 		{name: "permission", err: &os.PathError{Op: "open", Path: "/data/user/0/private", Err: syscall.EACCES}, status: http.StatusInternalServerError, code: "vault_storage_permission_denied"},
-		{name: "full", err: &os.PathError{Op: "write", Path: "/data/user/0/private", Err: syscall.ENOSPC}, status: http.StatusInsufficientStorage, code: "vault_storage_full"},
+		{name: "full", err: &os.PathError{Op: "write", Path: "/data/user/0/private", Err: errDiskFull}, status: http.StatusInsufficientStorage, code: "vault_storage_full"},
 		{name: "read-only", err: &os.PathError{Op: "rename", Path: "/data/user/0/private", Err: syscall.EROFS}, status: http.StatusInternalServerError, code: "vault_storage_read_only"},
 		{name: "busy", err: secret.ErrStorageBusy, status: http.StatusConflict, code: "workspace_busy"},
 		{name: "too many backups", err: fmt.Errorf("commit rekey: %w", secret.ErrTooManyBackups), status: http.StatusConflict, code: "vault_backups_too_many"},

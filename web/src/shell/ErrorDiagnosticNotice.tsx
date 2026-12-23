@@ -1,10 +1,12 @@
 import { ShownMachineWording, useTranslate } from "../i18n/context";
 import { DisclosureSummary } from "../ui/DisclosureSummary";
+import { withStorageReason } from "../ui/storageFailureMessage";
 import { Banner, bannerButton } from "../ui/Banner";
 import { CopyButton } from "../ui/CopyButton";
 import { Button } from "../ui/surface";
 import type { RequestFailureDiagnostic } from "../api/client";
 import { runTargetOfPath } from "../api/remoteEngines";
+import { isRegistrationFailure } from "../api/storageFailures";
 import { workspaceRefusalMessages } from "../api/workspaceRefusals";
 
 export function diagnosticReport(version: string, diagnostic: RequestFailureDiagnostic): string {
@@ -32,6 +34,19 @@ export function ErrorDiagnosticNotice(props: ErrorDiagnosticNoticeProps) {
       <RequestFailureBanner {...props} />
     </ShownMachineWording>
   );
+}
+
+function FailureExplanation({ code }: { code: string }) {
+  const t = useTranslate();
+  if (isRegistrationFailure(code)) {
+    return (
+      <>
+        <p>{withStorageReason(t, t("diagnostic.browserNotRegistered"), code)}</p>
+        <p>{t("diagnostic.browserNotRegisteredRemedy")}</p>
+      </>
+    );
+  }
+  return <p>{t(workspaceRefusalMessages[code] ?? "diagnostic.requestFailedHint", { code })}</p>;
 }
 
 function RequestFailureBanner({ diagnostic, version, onClose }: ErrorDiagnosticNoticeProps) {
@@ -63,9 +78,7 @@ function RequestFailureBanner({ diagnostic, version, onClose }: ErrorDiagnosticN
       <h2 id="request-failure-heading" className="text-sm font-semibold text-danger">
         {t("diagnostic.requestFailed")}
       </h2>
-      <p className="mt-1 leading-5 text-ink-muted">
-        {t(workspaceRefusalMessages[diagnostic.code] ?? "diagnostic.requestFailedHint", { code: diagnostic.code })}
-      </p>
+      <div className="mt-1 leading-5 text-ink-muted"><FailureExplanation code={diagnostic.code} /></div>
     </Banner>
   );
 }

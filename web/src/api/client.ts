@@ -60,8 +60,20 @@ async function readProblem(response: Response): Promise<Problem | null> {
   }
 }
 
+// SessionEnding は、セッションがどう終わったかである。
+export type SessionEnding = Readonly<{
+  // keptRegistration は、サインアウトしたのに、このブラウザの登録をエンジンから消せなかった理由の code である。
+  keptRegistration?: string;
+  // reentryFailure は、登録は有効なはずなのに、エンジンが失敗して入り直せなかった理由の code である。
+  reentryFailure?: string;
+}>;
+
+// SessionReentry は、ブラウザの登録で入り直した結果である。入り直せなければ、セッションの終わりを返す。
+export type SessionReentry = Readonly<{ csrfToken: string }> | Readonly<{ ending: SessionEnding }>;
+
 let onLocked: (() => void) | null = null;
-let onSessionEnded: (() => void) | null = null;
+let reenterSession: (() => Promise<SessionReentry>) | null = null;
+let onSessionEnded: ((ending: SessionEnding) => void) | null = null;
 let onRequestFailed: ((diagnostic: RequestFailureDiagnostic) => void) | null = null;
 const reportedResponses = new WeakSet<Response>();
 
@@ -69,7 +81,12 @@ export function whenLocked(handler: (() => void) | null) {
   onLocked = handler;
 }
 
-export function whenSessionEnded(handler: (() => void) | null) {
+// whenSessionRefused は、セッションが切れたときに入り直す方法を受け取る。登録していなければ、切れた時点で終わる。
+export function whenSessionRefused(reenter: (() => Promise<SessionReentry>) | null) {
+  reenterSession = reenter;
+}
+
+export function whenSessionEnded(handler: ((ending: SessionEnding) => void) | null) {
   onSessionEnded = handler;
 }
 
@@ -165,34 +182,65 @@ function validateJSONRequest(method: string, path: string, init: RequestInit): v
   validateAPIRequest(method, apiPath(path), payload);
 }
 
-function endSession(rejectedToken: string) {
+function endSession(rejectedToken: string, ending: SessionEnding) {
   // A token installed after this request left belongs to a newer session.
   if (csrfToken !== rejectedToken) return;
   csrfToken = null;
   clearSessionCSRF();
-  onSessionEnded?.();
+  onSessionEnded?.(ending);
 }
 
-async function sessionFailureCode(response: Response): Promise<string> {
-  if (response.status !== 401 && response.status !== 403) return "";
-  return (await readProblem(response.clone()))?.code ?? "";
+let reentryInProgress: Promise<SessionReentry> | null = null;
+
+// tokenAfterRefusal は、rejectedToken を断られた要求を送り直すためのトークンを返す。同時に断られた要求は、1回の
+// 入り直しを共有する。null は、入り直せずにセッションが終わったことを表す。
+async function tokenAfterRefusal(rejectedToken: string): Promise<string | null> {
+  if (csrfToken !== rejectedToken) return csrfToken;
+  if (reenterSession === null) {
+    endSession(rejectedToken, {});
+    return null;
+  }
+  reentryInProgress ??= reenterSession().finally(() => { reentryInProgress = null; });
+  const reentry = await reentryInProgress;
+  // 待っているあいだに、サインアウトしたか、ほかの要求が終わらせていれば、それに従う。
+  if (csrfToken !== rejectedToken) return csrfToken;
+  if ("ending" in reentry) {
+    endSession(rejectedToken, reentry.ending);
+    return null;
+  }
+  csrfToken = reentry.csrfToken;
+  return csrfToken;
 }
 
-async function requestWithSession(path: string, init: RequestInit, token: string): Promise<Response> {
+// refusedForSession は、エンジンが、要求の中身を見る前にセッションを断ったかを返す。
+//
+// エンジンはトークンを確かめてから更新する（POST /api/v1/session/renew も、ほかの要求と同じく X-SSHC-CSRF を検証する）。
+// 断られたトークンは新しいものに替えられないので、このブラウザの登録で入り直す。invalid_csrf は、ほかのタブが先に
+// 新しいセッションへ入ったときにも返る。タブは同じ cookie を使うからである。
+async function refusedForSession(response: Response): Promise<boolean> {
+  if (response.status !== 401 && response.status !== 403) return false;
+  const code = (await readProblem(response.clone()))?.code;
+  return response.status === 401 ? code === "session_required" || code === "invalid_session" : code === "invalid_csrf";
+}
+
+async function sendWithToken(path: string, init: RequestInit, token: string): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("X-SSHC-CSRF", token);
   const send = () => fetch(path, { ...init, credentials: "same-origin", headers });
   const long = longRequest(init.method ?? "GET", path);
-  const response = await (long === null ? send() : withinConnectionLimit(long, init.signal, send));
-  const code = await sessionFailureCode(response);
-  const sessionMissing = response.status === 401 && (code === "session_required" || code === "invalid_session");
-  // The engine renews a token only after verifying it (POST /api/v1/session/renew
-  // checks X-SSHC-CSRF like any other request), so a rejected token cannot be
-  // exchanged for a new one. Reloading the page recovers through the registered
-  // browser token instead.
-  const tokenRejected = response.status === 403 && code === "invalid_csrf";
-  if (sessionMissing || tokenRejected) endSession(token);
-  return response;
+  return long === null ? send() : withinConnectionLimit(long, init.signal, send);
+}
+
+// requestWithSession は、セッションが切れていれば入り直し、同じ要求を1回だけ送り直す。エンジンはセッションを要求の
+// 処理より先に確かめるので、断られた要求は何もしていない。入り直してもまた断られたら、繰り返さずに終わる。
+async function requestWithSession(path: string, init: RequestInit, token: string): Promise<Response> {
+  const response = await sendWithToken(path, init, token);
+  if (!(await refusedForSession(response))) return response;
+  const renewedToken = await tokenAfterRefusal(token);
+  if (renewedToken === null) return response;
+  const retried = await sendWithToken(path, init, renewedToken);
+  if (await refusedForSession(retried)) endSession(renewedToken, {});
+  return retried;
 }
 
 export const apiClient = {
@@ -202,6 +250,12 @@ export const apiClient = {
   clear() {
     csrfToken = null;
     clearSessionCSRF();
+  },
+  // leaveWithRegistrationKept は、サインアウトしたがこのブラウザの登録を消せなかったときに、その理由を添えて
+  // セッションの終わりの画面へ移す。
+  leaveWithRegistrationKept(reason: string) {
+    this.clear();
+    onSessionEnded?.({ keptRegistration: reason });
   },
   async health(): Promise<HealthResponse> {
     let response: Response;

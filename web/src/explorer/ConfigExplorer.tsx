@@ -29,9 +29,11 @@ import { DiscardDraftDialog } from "../ui/DiscardDraftDialog";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
 import { sectionPath } from "../routing/sectionRoute";
 import { ConfigFileList } from "./ConfigFileList";
+import { reapplyEdit } from "./reapplyEdit";
 import { sshDirectoryPath } from "./sshDirectoryPath";
 import { ConfigDiagnostics } from "./ConfigDiagnostics";
 import { CodeField } from "../editor/CodeField";
@@ -57,6 +59,10 @@ type ConfigExplorerProps = {
 };
 
 
+// FileDraft は、開いているファイルと、保存していないその文である。
+type FileDraft = { file: FileContents; draft: string };
+const fileDraftName = "config-file";
+
 // Config の中の移動（コマンドパレットからファイルを開くなど）は下書きを捨てない。開く
 // ファイルが変わるときは requestOpen が確かめる。
 function staysInConfig(next: BrowserLocation): boolean {
@@ -69,8 +75,11 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const t = useTranslate();
   const compact = useMediaQuery(mobileViewportQuery);
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [file, setFile] = useState<FileContents | null>(null);
-  const [draft, setDraft] = useState("");
+  const held = useHeldDraft<FileDraft>(fileDraftName);
+  const [file, setFile] = useState<FileContents | null>(held?.file ?? null);
+  const [draft, setDraft] = useState(held?.draft ?? "");
+  // undoneOverDraft は、削除の取り消しで戻った内容が編集中の行と重なり、編集を当て直せなかったか。
+  const [undoneOverDraft, setUndoneOverDraft] = useState(false);
   const [preview, setPreview] = useState<SavePreview | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pathTask, setPathTask] = useState<ConfigPathTask | null>(null);
@@ -79,7 +88,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [jump, setJump] = useState("");
   // showingFile は、スマホで一覧の代わりに開いたファイルを見せているかである。PCでは両方を並べる。
-  const [showingFile, setShowingFile] = useState(false);
+  const [showingFile, setShowingFile] = useState(held !== null);
   const [opening, setOpening] = useState(false);
   const pending = usePendingAction<ConfigOperation>();
   const busy = pending.running !== null;
@@ -97,7 +106,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const [pendingJump, setPendingJump] = useState<FileTarget | null>(null);
   const handledTarget = useRef<number | null>(null);
   const openGeneration = useRequestGeneration();
-  const autoOpened = useRef(false);
+  const autoOpened = useRef(held !== null);
 
   const reload = useCallback(async () => {
     try {
@@ -160,6 +169,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
       if (!isCurrent()) return;
       setFile(loaded);
       setDraft(loaded.contents);
+      setUndoneOverDraft(false);
       setPreview(null);
       setProblem(null);
       closePathTask();
@@ -314,17 +324,48 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
 
   const saveBar = useSaveBarSlot();
   const modified = file !== null && draft !== file.contents;
-  // 取り消しは設定ファイルを書き戻すので、開いているファイルも読み直す。手で編集しているあいだは、打ったものを残す。
+  useDraftHeldOnLock(fileDraftName, modified ? { file, draft } satisfies FileDraft : null);
+  const editing = useRef({ file, draft });
+  editing.current = { file, draft };
+  // 取り消しは設定ファイルを書き戻すので、開いているファイルも読み直す。手で編集しているあいだは、打ったものを残し、
+  // 書き戻したあとの中身に当て直す。前の中身を前提にしたままだと、sshc エンジンが保存を断る。
   useDeletionUndone(() => {
     void reload();
-    if (file?.file.path !== undefined && !modified) void open(file.file.path);
+    if (file?.file.path === undefined) return;
+    if (modified) void reapplyDraftAfterUndo(file, file.file.path);
+    else void open(file.file.path);
   });
+
+  async function reapplyDraftAfterUndo(edited: FileContents, path: string) {
+    try {
+      const restored = await configApi.file(path);
+      const current = editing.current;
+      // 読むあいだに、保存したか、ほかのファイルを開いた。
+      if (current.file !== edited) return;
+      const reapplied = reapplyEdit({ before: edited.contents, edited: current.draft, after: restored.contents });
+      if (reapplied !== null) {
+        setFile(restored);
+        setDraft(reapplied);
+        return;
+      }
+      setUndoneOverDraft(true);
+      setPreview(null);
+      // 前の中身を前提にした確認は断られ、断りに2つの違いが載る。
+      await configApi.preview({ kind: "file_raw", path, base: edited.contents, raw: current.draft });
+    } catch (error) {
+      setProblem(toProblem(error));
+    }
+  }
+
   function discardDraft() {
-    setDraft(file?.contents ?? "");
+    // ファイルが変わったために保存を断られたのなら、読んである中身も古い。読み直さないと、次の編集も断られる。
+    if (problem?.code === "config_conflict" && file?.file.path !== undefined) void open(file.file.path);
+    else setDraft(file?.contents ?? "");
   }
 
   const draftDiscard = useDraftDiscardConfirmation({
     dirty: modified,
+    heldOnLock: true,
     discard: discardDraft,
     navigationKeepsDraft: staysInConfig,
     onNavigationBlockerChange,
@@ -446,7 +487,12 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
             {jump === "" ? null : <p aria-live="polite" className="mb-2 text-xs text-ink-faint">{jump}</p>}
             {hasResult ? (
               <div className="mb-4">
-                <SavePreviewPanel preview={preview} conflict={problem?.conflict ?? null} problem={shownProblem} />
+                <SavePreviewPanel
+                  preview={preview}
+                  conflict={problem?.conflict ?? null}
+                  problem={shownProblem}
+                  {...(undoneOverDraft && problem?.code === "config_conflict" ? { problemMessage: t("explorer.undoneOverDraft") } : {})}
+                />
               </div>
             ) : null}
             {opening ? <PanelState tone="loading" title={t("explorer.loading")} className="flex-1" /> : file === null ? (

@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/session/confirm-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmBrowserRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session/sign-out": {
         parameters: {
             query?: never;
@@ -3560,6 +3576,7 @@ export interface components {
         BootstrapResponse: {
             csrfToken: string;
             browserToken?: string;
+            registrationFailure?: string;
         };
         HealthResponse: {
             /** @enum {string} */
@@ -6303,6 +6320,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
+            507: components["responses"]["Problem"];
         };
     };
     renewSession: {
@@ -6330,6 +6348,30 @@ export interface operations {
             500: components["responses"]["Problem"];
         };
     };
+    confirmBrowserRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-SSHC-Browser": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The previous token of this registration is retired */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            507: components["responses"]["Problem"];
+        };
+    };
     signOutSession: {
         parameters: {
             query?: never;
@@ -6351,6 +6393,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
+            507: components["responses"]["Problem"];
         };
     };
     signOutOtherBrowsers: {
@@ -6375,6 +6418,7 @@ export interface operations {
             403: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
+            507: components["responses"]["Problem"];
         };
     };
     getHealth: {

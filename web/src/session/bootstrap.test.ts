@@ -109,7 +109,7 @@ describe("bootstrapSession", () => {
       { hash: `#bootstrap=${"b".repeat(43)}`, pathname: "/", search: "" },
       { replaceState: vi.fn() },
       fetcher,
-    )).resolves.toEqual({ csrfToken: "d".repeat(43) });
+    )).resolves.toMatchObject({ csrfToken: "d".repeat(43) });
     expect(fetcher).toHaveBeenLastCalledWith("/api/v1/session/recover", expect.anything());
   });
 
@@ -196,9 +196,32 @@ describe("a reload", () => {
       headers: { "X-SSHC-Browser": browserToken },
     }));
     expect(state.csrfToken).toBe(csrfToken);
-    // The engine retires the presented token shortly after; only the replacement
-    // recovers the next reload.
+    // エンジンは、差し替えたトークンが保存されたと聞いてから、前のトークンを退役させる。
+    expect(state.replacedRegistration).toBe(rotatedToken);
     expect(window.localStorage.getItem("sshc.browser.registration.v1")).toBe(rotatedToken);
+  });
+
+  it("lets the tabs of one browser recover one at a time, each with the registration the previous one stored", async () => {
+    window.localStorage.setItem("sshc.browser.registration.v1", "r".repeat(43));
+    let previous: Promise<unknown> = Promise.resolve();
+    const locks = {
+      request: (_name: string, recover: () => Promise<unknown>) => {
+        const turn = previous.then(recover);
+        previous = turn;
+        return turn;
+      },
+    };
+    vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator), { locks }));
+    const issued = ["s".repeat(43), "t".repeat(43)];
+    const fetcher = vi.fn((_path: RequestInfo | URL, _init?: RequestInit) =>
+      Promise.resolve(Response.json({ csrfToken: "d".repeat(43), browserToken: issued.shift() })));
+    const openTab = () => bootstrapSession({ hash: "", pathname: "/", search: "" }, { replaceState: vi.fn() }, fetcher);
+
+    await Promise.all([openTab(), openTab()]);
+    vi.unstubAllGlobals();
+
+    const presented = fetcher.mock.calls.map(([, init]) => new Headers(init?.headers).get("X-SSHC-Browser"));
+    expect(presented).toEqual(["r".repeat(43), "s".repeat(43)]);
   });
 
   it("drops a registration the engine refuses so the next reload asks for a fresh entrance", async () => {
@@ -214,6 +237,20 @@ describe("a reload", () => {
       headers: { "X-SSHC-Browser": browserToken },
     }));
     expect(window.localStorage.getItem("sshc.browser.registration.v1")).toBeNull();
+  });
+
+  it("空き容量が無くて入り直せないときは、理由を伝え、容量を空けたあとに使う登録を残す", async () => {
+    const browserToken = "r".repeat(43);
+    window.localStorage.setItem("sshc.browser.registration.v1", browserToken);
+    const fetcher = vi.fn().mockResolvedValue(Response.json(
+      { code: "browser_registration_storage_full", message: "request rejected" }, { status: 507 },
+    ));
+
+    await expect(
+      bootstrapSession({ hash: "", pathname: "/", search: "" }, { replaceState: vi.fn() }, fetcher),
+    ).rejects.toThrow("browser_registration_storage_full");
+
+    expect(window.localStorage.getItem("sshc.browser.registration.v1")).toBe(browserToken);
   });
 
   it("falls back to browser recovery after an engine restart invalidates the cookie", async () => {

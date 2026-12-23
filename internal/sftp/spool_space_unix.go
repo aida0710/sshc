@@ -2,11 +2,7 @@
 
 package sftp
 
-import (
-	"errors"
-
-	"golang.org/x/sys/unix"
-)
+import "golang.org/x/sys/unix"
 
 // spoolFreeBytes is the space this user may still write in directory's
 // filesystem. A tmpfs reports its own size limit here.
@@ -26,8 +22,4 @@ func availableBlocks[Count int64 | uint64](count Count) uint64 {
 		return 0
 	}
 	return uint64(count)
-}
-
-func isNoSpaceLeft(err error) bool {
-	return errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EDQUOT)
 }

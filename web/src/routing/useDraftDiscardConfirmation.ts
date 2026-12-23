@@ -11,15 +11,17 @@ import { useUnsavedDraftGuard } from "./useUnsavedDraftGuard";
 //
 // navigationKeepsDraft は、下書きを残したまま進めてよい移動先で true を返す。移動先が
 // 同じ画面で、画面が自分で確かめるときに使う。描画ごとに作り直さない関数を渡す
-// （useUnsavedDraftGuard の blocker と同じ理由）。
+// （useUnsavedDraftGuard の blocker と同じ理由）。heldOnLock は useUnsavedDraftGuard に渡す。
 export function useDraftDiscardConfirmation({
   dirty,
+  heldOnLock,
   discard,
   navigationKeepsDraft,
   onNavigationBlockerChange,
   onNavigateLocation,
 }: {
   dirty: boolean;
+  heldOnLock?: boolean | undefined;
   discard?: (() => void) | undefined;
   navigationKeepsDraft?: ((next: BrowserLocation) => boolean) | undefined;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
@@ -35,7 +37,7 @@ export function useDraftDiscardConfirmation({
     });
     return false;
   }, [navigationKeepsDraft, onNavigateLocation, onNavigationBlockerChange]);
-  useUnsavedDraftGuard({ dirty, blocker: leaveBlocker, onNavigationBlockerChange });
+  useUnsavedDraftGuard({ dirty, heldOnLock, blocker: leaveBlocker, onNavigationBlockerChange });
 
   // 下書きがあれば action の前に確かめ、無ければそのまま行う。
   const confirmBefore = useCallback((action: () => void) => {

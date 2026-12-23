@@ -16,6 +16,8 @@ import {
 import { EditorSection } from "./EditorSection";
 import { useDraftSave } from "./useDraftSave";
 import { useReportDirty } from "./useReportDirty";
+import { useRestartOnChange } from "./useRestartOnChange";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { AppearancePicker } from "../terminal/AppearancePicker";
 import { BackgroundPicker } from "../terminal/BackgroundPicker";
 import { chooseAppearance } from "../terminal/appearance";
@@ -46,11 +48,16 @@ export function HostInspector({
   // 自作の配色は、このマシンの一覧から選ぶ。リモートセッションの接続先でも、画面はこのマシンの一覧で描く。
   const customPalettes = customPaletteList.useList().presets;
   const saved = detail.metadata;
-  const [draft, setDraft] = useState<HostMetadata>(saved);
+  // resetKey が変わったとき（保存したあとと、別の所で変わったとき）は、下書きを保存済みの値からやり直す。同じ値を
+  // 読み直しただけでは下書きを消さない。
+  const resetKey = `${identityKey(detail.form.entry.identity)}\u0000${canonicalHostMetadata(saved)}`;
+  const draftName = `connection-look:${resetKey}`;
+  const held = useHeldDraft<HostMetadata>(draftName);
+  const [draft, setDraft] = useState<HostMetadata>(held ?? saved);
   const fontChoices = useConnectionFontChoices(draft.appearance?.font ?? "");
   // tagsText は、タグの入力欄の文字列である。入力途中のカンマや空白を消さないよう、
   // 下書きのタグとは別に持つ。
-  const [tagsText, setTagsText] = useState(() => formatTags(saved.tags));
+  const [tagsText, setTagsText] = useState(() => formatTags(draft.tags));
   const { saving, written, saveFailed, save: saveDraft, dismissFailure } = useDraftSave({ draft, saved });
   const dirty = !written && !sameHostMetadata(draft, saved);
 
@@ -59,15 +66,10 @@ export function HostInspector({
     setTagsText(formatTags(saved.tags));
   }, [saved]);
 
-  // 別の接続を開いたとき、または保存済みの値が変わったとき（保存したあとを含む）は、
-  // 下書きを保存済みの値からやり直す。同じ値を読み直しただけでは下書きを消さない。
-  const resetKey = `${identityKey(detail.form.entry.identity)}\u0000${canonicalHostMetadata(saved)}`;
-  useEffect(() => {
-    discard();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey]);
+  useRestartOnChange(resetKey, discard);
 
   useReportDirty(dirty, onDirtyChange);
+  useDraftHeldOnLock(draftName, dirty ? draft : null);
 
   useEffect(() => {
     onDiscardReady?.(discard);

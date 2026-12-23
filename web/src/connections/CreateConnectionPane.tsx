@@ -8,7 +8,7 @@ import { PasswordInput } from "../ui/PasswordField";
 import { FieldProblems } from "../ui/FieldProblems";
 import { scrollFade, useScrollGoesOn } from "../ui/useScrollGoesOn";
 import { Button, Notice } from "../ui/surface";
-import { authenticationNeedsVault, type CreateConnectionAuthenticationKind, type CreateConnectionDraft, type CreationPrerequisite } from "./createConnectionDraft";
+import { authenticationNeedsVault, creationDraftName, type CreateConnectionAuthenticationKind, type CreateConnectionDraft, type CreationPrerequisite } from "./createConnectionDraft";
 import { ConnectionRouteFields } from "./ConnectionRouteFields";
 import { ConnectionVaultUnlock } from "./ConnectionVaultUnlock";
 import { EditorSection } from "./EditorSection";
@@ -16,6 +16,7 @@ import { groupDefaultValue } from "./groupDefaults";
 import { NewGroupField } from "./NewGroupField";
 import { useCreateConnectionForm, type CreateConnectionFormOptions } from "./useCreateConnectionForm";
 import { useReportDirty } from "./useReportDirty";
+import { useDraftHeldOnLock } from "../routing/useDraftAcrossLock";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { PanelState } from "../ui/PanelState";
 
@@ -60,6 +61,7 @@ export function CreateConnectionPane({
   const form = useCreateConnectionForm(formOptions);
   const { values, fieldErrors, touched } = form;
   useReportDirty(form.dirty, onDirtyChange);
+  useDraftHeldOnLock(creationDraftName, form.dirty ? form.safeDraft() : null, form.secretsTyped ? "secrets" : "nothing");
 
   const defaultUser = values.group === "" ? "" : groupDefaultValue(groups, values.group, "User");
   const defaultPort = values.group === "" ? "" : groupDefaultValue(groups, values.group, "Port");

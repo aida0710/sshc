@@ -29,6 +29,7 @@ import { RemoteSessionFrame, remoteSessionTagRoom } from "./shell/RemoteSessionF
 import { hiddenNavigationWidth, navigationShown, navigationWidth } from "./shell/navigationLayout";
 import { useColumnWidth } from "./ui/useColumnWidth";
 import { useStoredValue } from "./ui/useStoredValue";
+import { releaseHeldDrafts } from "./routing/draftsAcrossLock";
 import { useSectionRoute } from "./routing/useSectionRoute";
 import { useTerminalSessions } from "./terminal/sessions";
 import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
@@ -139,6 +140,8 @@ export function App({
     vaultMigration,
   } = session;
   const keptSections = useKeptSections({ shown: section, setNavigationBlocker });
+  // 残した下書きは、ロックを解除して開いた画面にだけ戻す。
+  useEffect(() => releaseHeldDrafts, [section]);
   usePreloadedSectionPages(state === "ready");
   const handoffs = useSectionHandoffs(navigate);
   // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
@@ -534,16 +537,24 @@ export function App({
 
   if (state === "error") {
     return (
-      <BootstrapErrorScreen
-        failure={failure}
-        requestFailure={requestFailure}
-        version={version}
-        onCloseFailure={session.clearRequestFailure}
-      />
+      <ShownMachineWording runTarget={null}>
+        <BootstrapErrorScreen
+          failure={failure}
+          requestFailure={requestFailure}
+          version={version}
+          onCloseFailure={session.clearRequestFailure}
+        />
+      </ShownMachineWording>
     );
   }
 
-  if (state === "session-ended") return <SessionEndedScreen />;
+  if (state === "session-ended") {
+    return (
+      <ShownMachineWording runTarget={null}>
+        <SessionEndedScreen keptRegistration={session.keptRegistration} />
+      </ShownMachineWording>
+    );
+  }
 
   const app = (
     <EngineApisProvider apis={gatedApis}>

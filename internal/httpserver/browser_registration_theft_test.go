@@ -26,6 +26,7 @@ const (
 // 通す。登録の猶予とセッションの期限は同じ時計で進める。
 type browserEntranceServer struct {
 	server    *echo.Echo
+	disk      *fillableDisk
 	sessions  *session.Manager
 	bootstrap string
 	now       time.Time
@@ -40,11 +41,12 @@ type browserVisit struct {
 
 func newBrowserEntranceServer(t *testing.T) *browserEntranceServer {
 	t.Helper()
-	workspace, err := storage.NewWorkspace(storage.OSFileSystem{}, t.TempDir())
+	disk := newFillableDisk()
+	workspace, err := storage.NewWorkspace(disk, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	entrance := &browserEntranceServer{now: time.Unix(1_800_000_000, 0).UTC()}
+	entrance := &browserEntranceServer{disk: disk, now: time.Unix(1_800_000_000, 0).UTC()}
 	clock := func() time.Time { return entrance.now }
 	registrations := browserauth.NewStore(workspace, rand.Reader).WithClock(clock)
 	if err := registrations.SetPort(43123); err != nil {
@@ -64,6 +66,7 @@ func newBrowserEntranceServer(t *testing.T) *browserEntranceServer {
 	handlers := Handlers{Sessions: manager, BrowserAuth: registrations}
 	entrance.server.POST("/api/v1/session/bootstrap", handlers.Bootstrap)
 	entrance.server.POST("/api/v1/session/recover", handlers.Recover)
+	entrance.server.POST("/api/v1/session/confirm-registration", handlers.ConfirmRegistration)
 	entrance.server.POST("/api/v1/session/sign-out", handlers.SignOut)
 	entrance.server.GET(theftTestProbe, func(c *echo.Context) error { return c.NoContent(http.StatusNoContent) })
 	return entrance
@@ -123,6 +126,9 @@ func TestTheCopiersSessionEndsWhenTheCopiedRegistrationIsDetected(t *testing.T) 
 	copier := entrance.enter(t, "/api/v1/session/recover", browserVisit{browserToken: genuine.browserToken}, nil)
 	if code := entrance.probe(copier); code != http.StatusNoContent {
 		t.Fatalf("the copier's session before detection = %d", code)
+	}
+	if saved := entrance.send(http.MethodPost, "/api/v1/session/confirm-registration", copier, nil); saved.Code != http.StatusNoContent {
+		t.Fatalf("confirm-registration = %d: %s", saved.Code, saved.Body.String())
 	}
 
 	entrance.now = entrance.now.Add(2 * time.Minute)

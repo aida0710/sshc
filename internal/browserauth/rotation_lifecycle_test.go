@@ -7,14 +7,24 @@ import (
 	"sshc/internal/browserauth"
 )
 
+// confirmedRecover は、ブラウザが token を保存し終えたと伝えてから、その token で入り直す。
+func confirmedRecover(t *testing.T, store *browserauth.Store, token string) (string, bool) {
+	t.Helper()
+	if err := store.Confirm(token); err != nil {
+		t.Fatal(err)
+	}
+	return recover(t, store, token)
+}
+
 func TestSignOutRevokesEveryGraceToken(t *testing.T) {
-	store, _ := newStore(t, randomBytes(t, 32*8))
+	store, clock := newStore(t, randomBytes(t, 32*8))
 	first, _, err := store.Register("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	second, _ := recover(t, store, first)
-	third, _ := recover(t, store, second)
+	clock.advance(40 * time.Second)
+	third, _ := confirmedRecover(t, store, second)
 	if removed, err := store.Forget(third); err != nil || removed == "" {
 		t.Fatalf("Forget: %v, %v", removed, err)
 	}
@@ -27,13 +37,14 @@ func TestSignOutRevokesEveryGraceToken(t *testing.T) {
 }
 
 func TestSigningOutWithAnOlderGraceTokenRevokesTheCurrentRegistration(t *testing.T) {
-	store, _ := newStore(t, randomBytes(t, 32*8))
+	store, clock := newStore(t, randomBytes(t, 32*8))
 	first, _, err := store.Register("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	second, _ := recover(t, store, first)
-	third, _ := recover(t, store, second)
+	clock.advance(40 * time.Second)
+	third, _ := confirmedRecover(t, store, second)
 	if removed, err := store.Forget(first); err != nil || removed == "" {
 		t.Fatalf("sign-out using grace token: %v, %v", removed, err)
 	}
@@ -52,7 +63,7 @@ func TestNewRotationsDoNotExtendAnOlderTokensGrace(t *testing.T) {
 	}
 	second, _ := recover(t, store, first)
 	clock.advance(40 * time.Second)
-	third, _ := recover(t, store, second)
+	third, _ := confirmedRecover(t, store, second)
 	clock.advance(21 * time.Second)
 	late, err := store.Recover(first)
 	if err != nil {
@@ -77,7 +88,7 @@ func TestGraceReturnsTheLatestToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	second, _ := recover(t, store, first)
-	third, _ := recover(t, store, second)
+	third, _ := confirmedRecover(t, store, second)
 	latest, accepted := recover(t, store, first)
 	if !accepted || latest != third {
 		t.Fatal("a delayed tab receives a retired token and overwrites shared localStorage")
@@ -96,6 +107,9 @@ func TestARegistrationKeepsItsIdentifierAcrossRotationsAndTheft(t *testing.T) {
 	if err != nil || !rotated.Accepted() {
 		t.Fatalf("Recover(first) = %+v, %v", rotated, err)
 	}
+	if err := store.Confirm(rotated.Token); err != nil {
+		t.Fatal(err)
+	}
 	again, err := store.Recover(rotated.Token)
 	if err != nil || !again.Accepted() {
 		t.Fatalf("Recover(rotated) = %+v, %v", again, err)
@@ -105,7 +119,7 @@ func TestARegistrationKeepsItsIdentifierAcrossRotationsAndTheft(t *testing.T) {
 	}
 
 	clock.advance(2 * time.Minute)
-	copied, err := store.Recover(rotated.Token)
+	copied, err := store.Recover(first)
 	if err != nil || copied.Accepted() {
 		t.Fatalf("Recover(retired after the grace) = %+v, %v", copied, err)
 	}
@@ -126,6 +140,7 @@ func TestAnOriginalTokenIsDetectedAsACloneAfterSeveralRotations(t *testing.T) {
 	if !ok {
 		t.Fatal("first recover with the stolen token was refused")
 	}
+	clock.advance(2 * time.Minute)
 	stolen2, ok := recover(t, store, stolen1)
 	if !ok {
 		t.Fatal("second recover with the stolen token was refused")
@@ -144,7 +159,7 @@ func TestAnOriginalTokenIsDetectedAsACloneAfterSeveralRotations(t *testing.T) {
 }
 
 // 覚えておく退役 token は MaxRetiredTokens 世代まで。それより古い token は、
-// 複製として検知できず、ただ断られる。
+// 複製として検知できず、ただ断られる。まだ退役していない前の token は、この世代に数えない。
 func TestATokenOlderThanTheRetiredGenerationsIsOnlyRefused(t *testing.T) {
 	store, clock := newStore(t, randomBytes(t, 32*(browserauth.MaxRetiredTokens+4)))
 	original, _, err := store.Register("")
@@ -153,8 +168,8 @@ func TestATokenOlderThanTheRetiredGenerationsIsOnlyRefused(t *testing.T) {
 	}
 	oldest := original
 	current := original
-	for range browserauth.MaxRetiredTokens + 1 {
-		next, ok := recover(t, store, current)
+	for range browserauth.MaxRetiredTokens + 2 {
+		next, ok := confirmedRecover(t, store, current)
 		if !ok {
 			t.Fatal("rotation was refused")
 		}

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
+import { blankConnectionDraft } from "./createConnectionDraft";
 import { dragMimeType, type DragPayload } from "./dragdrop";
 import { credentialsApi } from "../api/credentials";
 import { terminalSessionsApi } from "../api/terminalSessions";
@@ -791,6 +792,32 @@ describe("ConnectionsPage", () => {
     const confirmedDialog = await screen.findByRole("dialog", { name: "Discard changes" });
     await user.click(within(confirmedDialog).getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(onNavigationBlockerChange).toHaveBeenLastCalledWith(null));
+  });
+
+  it("does not bring back a connection being created after it was discarded by leaving the page", async () => {
+    const user = userEvent.setup();
+    const onCreationDraftChange = vi.fn();
+    const onNavigateLocation = vi.fn();
+    let blocker: ((next: { pathname: string; search: string }) => boolean) | null = null;
+    render(
+      <ConnectionsPage onOpenLocalShell={vi.fn()}
+        {...terminalSessionProps}
+        onInspector={() => undefined}
+        creationDraft={{ ...blankConnectionDraft, alias: "pelican" }}
+        onCreationDraftChange={onCreationDraftChange}
+        onNavigateLocation={onNavigateLocation}
+        onNavigationBlockerChange={(next) => { blocker = next; }}
+      />,
+    );
+    expect(await screen.findByLabelText("Connection name")).toHaveValue("pelican");
+    await waitFor(() => expect(blocker).not.toBeNull());
+
+    act(() => { expect(blocker?.({ pathname: "/keys", search: "" })).toBe(false); });
+    const dialog = await screen.findByRole("dialog", { name: "Discard changes" });
+    await user.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+
+    expect(onNavigateLocation).toHaveBeenCalledWith("/keys");
+    expect(onCreationDraftChange).toHaveBeenLastCalledWith(null);
   });
 
   it("keeps the selected connection and draft when a guarded host switch is rejected", async () => {

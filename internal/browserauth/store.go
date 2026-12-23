@@ -5,8 +5,9 @@
 //
 // 登録は固定 loopback origin に置く再利用可能な bearer なので、奪われた場合の
 // 被害を時間と回数で区切る。recover のたびに token を差し替え（rotation）、
-// 差し替え前のどの世代の token でも、猶予の後に提示されたら盗まれたものとみなして
-// 登録ごと失効し、使われない登録は期限で消す。port が変わればすべて失効する。
+// ブラウザが差し替え後の token を保存し終えたら、前の token を退役させる。退役した token は、
+// どの世代のものでも、猶予の後に提示されたら盗まれたものとみなして登録ごと失効し、
+// 使われない登録は期限で消す。port が変わればすべて失効する。
 package browserauth
 
 import (
@@ -56,6 +57,11 @@ var ErrInvalidDocument = errors.New("browser registrations document is invalid")
 // registration は、登録済みブラウザ 1 つの状態である。token は保存せずハッシュだけを持つ。
 type registration struct {
 	Hash string `json:"hash"`
+	// Unconfirmed は、差し替えたが、ブラウザが差し替え後の token（Hash）を保存し終えたか分からないので、
+	// 退役させずに残している前の token のハッシュ。ブラウザは受け取った token を数秒遅れてディスクに
+	// 書くので、その間に落ちると、次も前の token を提示する。その提示を複製とみなすと、本人が
+	// 締め出される。保存し終えたと分かったら Retired に移し、空にする。
+	Unconfirmed string `json:"unconfirmed,omitempty"`
 	// Retired は、rotation で退役した token のハッシュを古い順に並べたもの。どれかが
 	// 猶予の後に提示されたら、この登録は盗まれている。盗んだ側が続けて recover して
 	// も、正規のブラウザが持つ何世代か前の token をここで見つけられる。
@@ -103,6 +109,10 @@ type Recovery struct {
 	// Stolen は、複製を検知して消した登録の識別子。その登録から入った
 	// セッションは、呼び出し側が失効させる。
 	Stolen string
+	// Reissued は、差し替え後の token を保存し終えたと分からないまま前の token が戻ってきたので、
+	// 差し替えをやり直したことを表す。届かなかった token で入ったセッションは複製のものかもしれないので、
+	// 呼び出し側は、Registration から入ったセッションを失効させてから新しいセッションを発行する。
+	Reissued bool
 }
 
 // Accepted は、提示された token で入り直せるかを返す。
@@ -166,8 +176,9 @@ func (s *Store) SetPort(port int) error {
 // Recover は、ブラウザが提示した登録 token を検証し、受け付けたなら差し替え後の
 // 新しい token を返す。呼び出し側は新しい token を保存させる。
 //
-// 差し替え前の token は猶予のあいだだけ同じ新 token を返す。猶予の後に提示された
-// 退役 token は、何世代前のものでも盗まれたものとみなし、その登録を消して拒否する。
+// 差し替え前の token は猶予のあいだだけ同じ新 token を返す。猶予の後に戻ってきたら、新 token を
+// 保存し終えたと分かっていなければ、受け取れなかったものとみなして差し替えをやり直す。退役 token は、
+// 何世代前のものでも盗まれたものとみなし、その登録を消して拒否する。
 func (s *Store) Recover(presented string) (Recovery, error) {
 	if !randomid.IsToken(presented) {
 		return Recovery{}, nil
@@ -183,30 +194,76 @@ func (s *Store) Recover(presented string) (Recovery, error) {
 	live := s.live(stored.Registrations)
 	s.pruneRotations(live)
 	if index := indexOf(live, presentedHash, currentHash); index >= 0 {
-		token, err := randomid.Token(s.random)
-		if err != nil {
-			return Recovery{}, err
+		if live[index].Unconfirmed != "" && now.Before(live[index].LastUsedAt.Add(rotationGrace)) {
+			// 差し替えたばかりの token を、同じブラウザの別 tab が使っている。続けて差し替えると、ブラウザが
+			// 落ちたときにディスクに残っているかもしれない世代が増え、残しておく1世代では足りなくなる。
+			return Recovery{Token: presented, Registration: s.identifiers.of(presentedHash)}, nil
 		}
-		live[index].Retired = retire(live[index].Retired, live[index].Hash)
-		live[index].Hash = hashToken(token)
-		live[index].LastUsedAt = now
+		live[index].confirm()
+		live[index].Unconfirmed = presentedHash
 		stored.Registrations = live
-		if err := s.write(stored); err != nil {
-			return Recovery{}, err
-		}
-		s.rotateCachedTokens(presentedHash, token, now.Add(rotationGrace))
-		registration := s.identifiers.rotate(presentedHash, live[index].Hash)
-		return Recovery{Token: token, Registration: registration}, nil
+		return s.reissue(stored, index)
 	}
 	if recent, ok := s.rotations[presentedHash]; ok && now.Before(recent.until) {
 		return Recovery{Token: recent.token, Registration: s.identifiers.of(hashToken(recent.token))}, nil
+	}
+	if index := indexOf(live, presentedHash, unconfirmedHash); index >= 0 {
+		// 届かなかった token を退役させる。あとから提示されたら、複製した側が持っていたと分かる。
+		live[index].Retired = retire(live[index].Retired, live[index].Hash)
+		stored.Registrations = live
+		recovery, err := s.reissue(stored, index)
+		recovery.Reissued = err == nil
+		return recovery, err
 	}
 	stolen, err := s.removeCloned(stored, live, presentedHash)
 	return Recovery{Stolen: stolen}, err
 }
 
-// RevokeCloned は、bootstrap で入り直すブラウザが添えた token が、猶予を過ぎた退役 token なら、Recover と
-// 同じく複製とみなして登録を消し、その識別子を返す。そうでなければ何もせず空を返す。
+// reissue は、stored の index の登録に新しい token を発行して保存する。前の token（Unconfirmed）は、
+// 猶予のあいだ同じ新 token を受け取れる。mutex を持って呼ぶ。
+func (s *Store) reissue(stored document, index int) (Recovery, error) {
+	token, err := randomid.Token(s.random)
+	if err != nil {
+		return Recovery{}, err
+	}
+	now := s.now()
+	entry := &stored.Registrations[index]
+	replaced := entry.Hash
+	entry.Hash = hashToken(token)
+	entry.LastUsedAt = now
+	if err := s.write(stored); err != nil {
+		return Recovery{}, err
+	}
+	s.repointCachedTokens(replaced, token)
+	s.rotations[entry.Unconfirmed] = rotation{token: token, until: now.Add(rotationGrace)}
+	return Recovery{Token: token, Registration: s.identifiers.rotate(replaced, entry.Hash)}, nil
+}
+
+// Confirm は、ブラウザが差し替え後の token を保存し終えたことを記録し、前の token を退役させる。
+// 今の token でなければ何もしない。
+func (s *Store) Confirm(presented string) error {
+	if !randomid.IsToken(presented) {
+		return nil
+	}
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	stored, err := s.load()
+	if err != nil {
+		return err
+	}
+	live := s.live(stored.Registrations)
+	index := indexOf(live, hashToken(presented), currentHash)
+	if index < 0 || live[index].Unconfirmed == "" {
+		return nil
+	}
+	live[index].confirm()
+	stored.Registrations = live
+	return s.write(stored)
+}
+
+// RevokeCloned は、bootstrap で入り直すブラウザが添えた token が、猶予を過ぎた前の token なら、その登録を消し、
+// 識別子を返す。退役していれば Recover と同じく複製とみなす。差し替え後の token を保存し終えたと分かっていないときも、
+// それを誰が持つか分からないので、登録し直させる。そうでなければ何もせず空を返す。
 func (s *Store) RevokeCloned(presented string) (string, error) {
 	if !randomid.IsToken(presented) {
 		return "", nil
@@ -223,12 +280,17 @@ func (s *Store) RevokeCloned(presented string) (string, error) {
 	if recent, ok := s.rotations[presentedHash]; ok && s.now().Before(recent.until) {
 		return "", nil
 	}
+	if index := indexOf(live, presentedHash, unconfirmedHash); index >= 0 {
+		live[index].confirm()
+	}
 	return s.removeCloned(stored, live, presentedHash)
 }
 
 // removeCloned は、presentedHash が退役 token なら、その登録を消して識別子を返す。猶予を過ぎた退役 token の
 // 提示は、正規のブラウザと複製の片方が既に新しい token で動いているので、複製された token である。
 // 登録ごと失効する。猶予のうちかは呼び出し側が先に確かめる。mutex を持って呼ぶ。
+//
+// 書き込みに失敗して登録を消せなくても、Forget と同じ理由で識別子を返す。
 func (s *Store) removeCloned(stored document, live []registration, presentedHash string) (string, error) {
 	index := indexOf(live, presentedHash, retiredHashes)
 	if index < 0 {
@@ -237,7 +299,7 @@ func (s *Store) removeCloned(stored document, live []registration, presentedHash
 	stolen := s.identifiers.of(live[index].Hash)
 	stored.Registrations = append(live[:index:index], live[index+1:]...)
 	if err := s.write(stored); err != nil {
-		return "", err
+		return stolen, err
 	}
 	s.pruneRotations(stored.Registrations)
 	return stolen, nil
@@ -246,6 +308,9 @@ func (s *Store) removeCloned(stored document, live []registration, presentedHash
 // Forget は、提示された token の登録を消し、その識別子を返す。サインアウトした
 // ブラウザは engine の再起動後にこの token で入り直せなくなる。差し替え猶予中の
 // 旧 token も同じ登録を指すので受け付ける。知らない token は何もせず空を返す。
+//
+// 書き込みに失敗して登録を消せなくても、識別子は返す。呼び出し側は、その登録から入ったセッションを
+// 失効させられる。
 func (s *Store) Forget(presented string) (string, error) {
 	if !randomid.IsToken(presented) {
 		return "", nil
@@ -269,7 +334,7 @@ func (s *Store) Forget(presented string) (string, error) {
 	forgotten := s.identifiers.of(live[index].Hash)
 	stored.Registrations = append(live[:index:index], live[index+1:]...)
 	if err := s.write(stored); err != nil {
-		return "", err
+		return forgotten, err
 	}
 	s.pruneRotations(stored.Registrations)
 	return forgotten, nil
@@ -293,6 +358,7 @@ func (s *Store) Register(presented string) (string, bool, error) {
 			// `sshc open` だけで入るブラウザも使われている。記録しないと、上限に
 			// 達したときや30日後に、使っていないブラウザとして消される。
 			live[index].LastUsedAt = now
+			live[index].confirm()
 			stored.Registrations = live
 			return "", false, s.write(stored)
 		}
@@ -341,8 +407,18 @@ func leastRecentlyUsed(registrations []registration) int {
 	return oldest
 }
 
-func currentHash(entry registration) []string   { return []string{entry.Hash} }
-func retiredHashes(entry registration) []string { return entry.Retired }
+func currentHash(entry registration) []string     { return []string{entry.Hash} }
+func unconfirmedHash(entry registration) []string { return []string{entry.Unconfirmed} }
+func retiredHashes(entry registration) []string   { return entry.Retired }
+
+// confirm は、ブラウザが今の token を保存し終えたので、残していた前の token を退役させる。
+func (entry *registration) confirm() {
+	if entry.Unconfirmed == "" {
+		return
+	}
+	entry.Retired = retire(entry.Retired, entry.Unconfirmed)
+	entry.Unconfirmed = ""
+}
 
 // retire は、退役した token のハッシュを古い順の列の末尾に足し、MaxRetiredTokens を
 // 超えた古い世代を落とす。
@@ -400,6 +476,7 @@ func (s *Store) load() (document, error) {
 	seen := make(map[string]bool, len(stored.Registrations))
 	for _, entry := range stored.Registrations {
 		if !validHash(entry.Hash) || seen[entry.Hash] || len(entry.Retired) > MaxRetiredTokens ||
+			(entry.Unconfirmed != "" && !validHash(entry.Unconfirmed)) ||
 			entry.IssuedAt.IsZero() || entry.LastUsedAt.IsZero() {
 			return document{}, ErrInvalidDocument
 		}

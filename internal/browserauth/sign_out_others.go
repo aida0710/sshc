@@ -25,8 +25,8 @@ func (s *Store) ForgetOthers(presented string) error {
 	return nil
 }
 
-// currentRegistration は、presented が今の token か、差し替え猶予中の旧 token である登録の位置を返す。
-// 無ければ -1 を返す。mutex を持って呼ぶ。
+// currentRegistration は、presented が今の token か、退役していない旧 token（差し替え猶予中か、差し替え後の
+// token を保存し終えたと分かっていないもの）である登録の位置を返す。無ければ -1 を返す。mutex を持って呼ぶ。
 func (s *Store) currentRegistration(live []registration, presented string) int {
 	if !randomid.IsToken(presented) {
 		return -1
@@ -38,7 +38,7 @@ func (s *Store) currentRegistration(live []registration, presented string) int {
 	if recent, ok := s.rotations[presentedHash]; ok {
 		return indexOf(live, hashToken(recent.token), currentHash)
 	}
-	return -1
+	return indexOf(live, presentedHash, unconfirmedHash)
 }
 
 // Caller は、操作を求めたブラウザである。どちらも空なら、ブラウザからの操作ではない（CLI）。

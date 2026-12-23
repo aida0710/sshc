@@ -41,7 +41,7 @@ With password protection, that key is derived from the master password.
 - At least four characters are required, with no character-class restrictions. Protection against copied local files depends on password strength.
 - Passwords are not accepted through command-line arguments or environment variables.
 - Automatic locking defaults to 12 hours and can be configured in Settings.
-- The vault is locked automatically even when no page is open.
+- The vault is locked automatically even when no page is open. On some operating systems, time the machine spends asleep is not counted.
 - Changing the master password signs out every browser except the one that changed it. A browser that was signed in before the change cannot use the vault after it.
 - Locking the vault cuts the input and output of every open terminal, including the ones open in another browser or tab. The terminal sessions and their SSH connections keep running, and after you unlock the vault the same sessions continue where they were.
 

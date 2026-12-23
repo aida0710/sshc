@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
@@ -19,6 +20,8 @@ function buildApi(overrides: Partial<VaultApi> = {}): VaultApi {
   } as unknown as VaultApi;
 }
 
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe("LockScreen", () => {
   it("signs this browser out without the master password when the whole app is locked", async () => {
     const user = userEvent.setup();
@@ -33,7 +36,6 @@ describe("LockScreen", () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(api.unlockVault).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
   });
 
   it("leaves sign-out to the menu when it is not the whole-app lock screen", () => {
@@ -278,7 +280,38 @@ describe("LockScreen", () => {
     );
   });
 
-  it("shows a copyable safe diagnostic when Android storage rejects vault creation", async () => {
+  async function createRefusedWith(code: string): Promise<HTMLElement> {
+    const api = buildApi({ initialiseVault: vi.fn().mockRejectedValue(new ApiError(code, 500, { code, message: "request rejected" })) });
+    render(
+      <LanguageProvider initial="ja">
+        <LockScreen exists={false} minPassphraseLength={4} onOpen={vi.fn()} api={api} />
+      </LanguageProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("マスターパスワード"), "a long enough password");
+    await userEvent.type(screen.getByLabelText("マスターパスワード（確認）"), "a long enough password");
+    await userEvent.click(screen.getByRole("button", { name: "Vaultを作成" }));
+    return screen.findByText(/^Vaultを作成できませんでした。/);
+  }
+
+  it.each([
+    ["vault_storage_permission_denied", "所有者とアクセス権を確認してください"],
+    ["vault_storage_read_only", "読み取り専用"],
+    ["vault_storage_io_failed", "入出力エラー"],
+    ["vault_storage_full", "空き容量が不足しています"],
+  ])("ブラウザでは、%sをAndroidのこととして案内しない", async (code, wording) => {
+    const failure = await createRefusedWith(code);
+
+    expect(failure).toHaveTextContent(wording);
+    expect(failure).not.toHaveTextContent(/Android|アプリ専用ストレージ|デバイスを再起動/);
+  });
+
+  it("Androidのアプリでは、アプリ専用ストレージのこととして案内する", async () => {
+    vi.stubGlobal("sshcAndroid", fakeAndroidBridge());
+
+    expect(await createRefusedWith("vault_storage_permission_denied")).toHaveTextContent("Androidがアプリ専用ストレージへのアクセスを拒否しました。");
+  });
+
+  it("shows a copyable safe diagnostic when the storage rejects vault creation", async () => {
     const api = buildApi({
       initialiseVault: vi.fn().mockRejectedValue(new ApiError("vault_storage_permission_denied", 500, {
         code: "vault_storage_permission_denied",
@@ -292,12 +325,35 @@ describe("LockScreen", () => {
     await userEvent.type(screen.getByLabelText("Confirm master password"), "a long enough password");
     await userEvent.click(screen.getByRole("button", { name: "Create the vault" }));
 
-    expect(await screen.findByText(/Android denied access/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Access to ~\/\.ssh\/sshc was denied/i)).toBeInTheDocument();
     await userEvent.click(screen.getByText("Show diagnostic details"));
     expect(screen.getByText(/Version: 0\.13\.6/)).toHaveTextContent(
       "Operation: POST /api/v1/passwords/initialise",
     );
     expect(screen.getByText(/Version: 0\.13\.6/)).not.toHaveTextContent("a long enough password");
+  });
+
+  it.each([
+    ["wrong_passphrase", 403, "マスターパスワードが違います。"],
+    ["vault_storage_full", 507, "互換性のあるVaultを復元できませんでした。クライアントの空き容量が不足しています。"],
+    ["workspace_busy", 409, "別のVault更新が完了していません。"],
+  ])("互換性のあるVaultを復元できなかったときに、理由（%s）を説明する", async (code, status, wording) => {
+    const api = buildApi({
+      unlockVault: vi.fn().mockRejectedValue(new ApiError("vault_schema_older", 409, {
+        code: "vault_schema_older", message: "request rejected", currentVersion: 3, requiredVersion: 5,
+      })),
+      recoverCompatibleVault: vi.fn().mockRejectedValue(new ApiError(code, status, null)),
+    });
+    render(
+      <LanguageProvider initial="ja">
+        <LockScreen exists onOpen={vi.fn()} api={api} />
+      </LanguageProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("マスターパスワード"), "a long enough password");
+    await userEvent.click(screen.getByRole("button", { name: "ロックを解除" }));
+    await userEvent.click(await screen.findByRole("button", { name: "互換性のあるVaultを復元" }));
+
+    expect(await screen.findByText(new RegExp(`^${wording}`))).toBeInTheDocument();
   });
 
   it("switches a stale creation screen to unlock when a vault already exists", async () => {

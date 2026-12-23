@@ -38,8 +38,13 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
   let finishUpdate = () => {};
   const updateFinished = new Promise<void>((resolve) => { finishUpdate = resolve; });
   // What this machine's engine answers the app with when it reads its own SSH configuration.
-  const localOverview = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/config/overview" && response.ok())
-    .then((response) => response.text());
+  // 応答の途中でページを移ると、その本文はもう読めない。読めた最初の応答を使う。
+  const localOverview = new Promise<string>((resolve) => {
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname !== "/api/v1/config/overview" || !response.ok()) return;
+      response.text().then(resolve, () => undefined);
+    });
+  });
   await page.route("**/api/v1/health", async (route) => {
     await route.fulfill({ json: { status: "ok", version: localVersion } });
   });

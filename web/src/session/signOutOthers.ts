@@ -1,4 +1,5 @@
 import { apiClient } from "../api/client";
+import { storageFailureCodes } from "../api/storageFailures";
 import { loadBrowserToken } from "./bootstrap";
 
 // signOutOthers は、このブラウザのほかのブラウザをすべてサインアウトさせる。登録トークンを添えるので、
@@ -8,5 +9,5 @@ export async function signOutOthers(): Promise<void> {
   await apiClient.mutate("/api/v1/session/sign-out-others", {
     method: "POST",
     headers: browserToken === "" ? {} : { "X-SSHC-Browser": browserToken },
-  });
+  }, { locallyHandledCodes: storageFailureCodes("browser_registration") });
 }

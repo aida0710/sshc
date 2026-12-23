@@ -1,17 +1,14 @@
 package browserauth
 
-import "time"
-
 // Every grace token points at the current capability of its registration.
 // Updating a family never extends the original grace deadlines of older tabs.
-func (s *Store) rotateCachedTokens(previousHash, token string, until time.Time) {
+func (s *Store) repointCachedTokens(previousHash, token string) {
 	for hash, recent := range s.rotations {
 		if hashToken(recent.token) == previousHash {
 			recent.token = token
 			s.rotations[hash] = recent
 		}
 	}
-	s.rotations[previousHash] = rotation{token: token, until: until}
 }
 
 // A cached capability or identifier cannot outlive the registration on disk,

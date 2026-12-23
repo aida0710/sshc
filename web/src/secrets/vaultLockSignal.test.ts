@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { announceVaultLocked, observeVaultLocked } from "./vaultLockSignal";
+import { announceVaultLocked, announceVaultUnlocked, observeVaultLocked, observeVaultUnlocked } from "./vaultLockSignal";
 
 type MessageListener = (event: MessageEvent<unknown>) => void;
 
@@ -52,6 +52,21 @@ describe("vault lock signal", () => {
     expect(FakeBroadcastChannel.channels[1]?.closed).toBe(true);
     stop();
     expect(FakeBroadcastChannel.channels[0]?.closed).toBe(true);
+  });
+
+  it("ロックの知らせとロック解除の知らせを取り違えない", () => {
+    vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
+    const onLocked = vi.fn();
+    const onUnlocked = vi.fn();
+    const stopLocked = observeVaultLocked(onLocked);
+    const stopUnlocked = observeVaultUnlocked(onUnlocked);
+
+    announceVaultUnlocked();
+
+    expect(onUnlocked).toHaveBeenCalledTimes(1);
+    expect(onLocked).not.toHaveBeenCalled();
+    stopLocked();
+    stopUnlocked();
   });
 
   it("remains a no-op when BroadcastChannel is unavailable", () => {

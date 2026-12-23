@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
+import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
 import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { DiscardDraftDialog } from "../ui/DiscardDraftDialog";
@@ -35,7 +36,8 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   const t = useTranslate();
   const showToast = useToast();
   const { document: stored, loadFailed } = useSettingsOf(library);
-  const [edits, setEdits] = useState<SettingsEdits>(noEdits);
+  const draftName = `settings:${library}`;
+  const [edits, setEdits] = useState<SettingsEdits>(useHeldDraft<SettingsEdits>(draftName) ?? noEdits);
   const [problems, setProblems] = useState<ReadonlyMap<string, DraftProblem>>(new Map());
   const [parts, setParts] = useState<ReadonlyMap<string, DraftPart>>(new Map());
   const [discarded, setDiscarded] = useState(0);
@@ -48,7 +50,10 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   const document = useMemo(() => stored === null ? null : withEdits(stored, edits), [stored, edits]);
   const inputInvalid = problems.size > 0;
   const problemOutOfSight = [...problems.values()].find((candidate) => candidate.outOfSight)?.text ?? "";
-  const dirty = changed.length > 0 || inputInvalid || [...parts.values()].some((part) => part.dirty);
+  // ショートカットなどの宛先の下書きと、まだ設定にならない入力は、それを出している欄が持つので、ロックすると残らない。
+  const changesInFields = inputInvalid || [...parts.values()].some((part) => part.dirty);
+  const dirty = changed.length > 0 || changesInFields;
+  useDraftHeldOnLock(draftName, dirty ? edits : null, changesInFields ? "changes" : "nothing");
 
   const discard = useCallback(() => {
     setEdits(noEdits);
@@ -58,7 +63,7 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
   }, [parts]);
 
   const staysOnPage = useCallback((next: BrowserLocation) => pagePath !== undefined && canonicalSettingsPath(next.pathname) === pagePath, [pagePath]);
-  const draftDiscard = useDraftDiscardConfirmation({ dirty, discard, navigationKeepsDraft: staysOnPage, onNavigationBlockerChange, onNavigateLocation });
+  const draftDiscard = useDraftDiscardConfirmation({ dirty, heldOnLock: true, discard, navigationKeepsDraft: staysOnPage, onNavigationBlockerChange, onNavigateLocation });
 
   async function save() {
     if (!dirty || inputInvalid || saving) return;
@@ -66,6 +71,9 @@ export function SettingsDraftProvider({ library, pagePath, onNavigationBlockerCh
     setFailure("");
     const savedEdits = edits;
     try {
+      for (const part of parts.values()) {
+        if (part.dirty) await part.saveBeforeSettings?.();
+      }
       // ショートカットなどの宛先は、設定で選んだプリセットに書くので、設定のあとに保存する。
       for (const part of changed) {
         await savePart(library, part);

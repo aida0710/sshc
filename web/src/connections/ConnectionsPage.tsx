@@ -23,7 +23,7 @@ import { MissingConnection, NoConnectionSelected } from "./DetailPlaceholders";
 import { useOverlays, useSaveFeedback } from "./pageState";
 import { HostDetailPanel } from "./HostDetail";
 import { CreateConnectionPane } from "./CreateConnectionPane";
-import type { CreateConnectionDraft, CreationPrerequisite } from "./createConnectionDraft";
+import { creationDraftName, type CreateConnectionDraft, type CreationPrerequisite } from "./createConnectionDraft";
 import { NoticeList } from "./NoticeList";
 import { configurationNoticesOf } from "./noticeKinds";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
@@ -37,6 +37,7 @@ import { PageBoard } from "../ui/PageBoard";
 import { PageHeader } from "../ui/page";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { workspaceColumnsLayout, workspaceDetailPane, workspaceHeaderLayout } from "../ui/workspaceLayout";
+import { useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useUnsavedDraftGuard } from "../routing/useUnsavedDraftGuard";
 import type {
   BrowserLocation,
@@ -156,11 +157,17 @@ export function ConnectionsPage({
   creationDirtyRef.current = creationDirty;
   // 追加を始めたときに一覧を絞り込んでいたグループ。絞り込んでいなければ空で、どのグループにも入れない。
   const [creationGroup, setCreationGroup] = useState("");
+  // heldCreation は、Vault をロックしたときに作りかけだった新しい接続である。ほかの画面から戻った下書きと同じ所に置き、
+  // 閉じるときも同じように捨てる。
+  const heldCreation = useHeldDraft<CreateConnectionDraft>(creationDraftName);
   const {
     creatingConnection: creating, setCreatingConnection: setCreating,
     launching, setLaunching,
     managing, setManaging,
-  } = useOverlays(creationDraft !== null);
+  } = useOverlays(creationDraft !== null || heldCreation !== null);
+  useEffect(() => {
+    if (heldCreation !== null) onCreationDraftChange?.(heldCreation);
+  }, [heldCreation, onCreationDraftChange]);
 
   const {
     selection,
@@ -368,6 +375,8 @@ export function ConnectionsPage({
     setGroupDraftDirty(false);
     creationDirtyRef.current = false;
     setCreationDirty(false);
+    // 捨てた下書きを、この画面を開き直したときに戻さない。
+    onCreationDraftChange?.(null);
     draftDiscardRef.current?.();
     if (intent.kind === "proceed") {
       intent.proceed();
@@ -412,7 +421,8 @@ export function ConnectionsPage({
     setDiscardIntent({ kind: "navigate", location: next });
     return false;
   }, [selection]);
-  useUnsavedDraftGuard({ dirty: editorDirty || groupDraftDirty || creationDirty, blocker: leaveEditorBlocker, onNavigationBlockerChange });
+  // 接続の編集と作成は、欄が自分で下書きを残す。グループの編集は残さない。
+  useUnsavedDraftGuard({ dirty: editorDirty || groupDraftDirty || creationDirty, heldOnLock: !groupDraftDirty, blocker: leaveEditorBlocker, onNavigationBlockerChange });
 
   useEffect(() => {
     onInspector(null);
