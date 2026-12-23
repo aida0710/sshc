@@ -92,6 +92,7 @@ func (r *Registry) CloseWithUndo(id string) error {
 	}
 	r.held[session] = held
 	r.mutex.Unlock()
+	r.waitingPrograms.listingChanged(id)
 	session.closeStreams()
 	return nil
 }
@@ -112,6 +113,7 @@ func (r *Registry) expireHeld(session *Session, held *heldClose) {
 		r.mutex.Lock()
 		delete(r.held, session)
 		r.mutex.Unlock()
+		r.waitingPrograms.listingChanged(session.id)
 	}
 }
 
@@ -139,6 +141,7 @@ func (r *Registry) UndoClose(id string) error {
 	// 期限の呼び出しが始まっていても、held を外したのでそれは何もしない。
 	held.stopTimer()
 	delete(r.held, session)
+	r.waitingPrograms.listingChanged(id)
 	return nil
 }
 

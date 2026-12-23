@@ -83,6 +83,9 @@ type Dependencies struct {
 	// ProgramBlocked は、セッションのプログラムがユーザーを待ち始めた・待つのをやめたことを聞く。
 	// Android のアプリが通知にする。nil なら誰も聞かない。呼び方の決まりは terminal.Registry にある。
 	ProgramBlocked func(terminal.BlockedProgramChange)
+	// RemoteProgramBlocked は、リモートセッションのセッションについて、同じことを聞く。runTarget はその接続名である。
+	// nil なら、リモートセッションのエンジンに尋ねない。
+	RemoteProgramBlocked func(runTarget string, change terminal.BlockedProgramChange)
 	// Network は、このマシンの回線について OS が言うことである（Android）。nil なら OS は何も言わない。
 	Network *terminal.NetworkWatch
 	Environ func() []string
@@ -200,6 +203,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		LocalVersion:               version,
 		PeerMayBelongToAnotherUser: loopbackpeer.MayBelongToAnotherUser,
 		Logger:                     dependencies.Logger,
+		WaitingPrograms:            waitingProgramWatch(dependencies),
 	})
 	wanted := dependencies.Port
 	if wanted == 0 {

@@ -2812,6 +2812,20 @@ type TerminalStreamTicket struct {
 	StreamTicket string `json:"streamTicket"`
 }
 
+// TerminalWaitingProgram defines model for TerminalWaitingProgram.
+type TerminalWaitingProgram struct {
+	SessionAlias *string               `json:"sessionAlias,omitempty"`
+	SessionId    string                `json:"sessionId"`
+	SessionTitle string                `json:"sessionTitle"`
+	Status       TerminalProgramStatus `json:"status"`
+}
+
+// TerminalWaitingPrograms defines model for TerminalWaitingPrograms.
+type TerminalWaitingPrograms struct {
+	Programs []TerminalWaitingProgram `json:"programs"`
+	Revision string                   `json:"revision"`
+}
+
 // TerminalWorkspace defines model for TerminalWorkspace.
 type TerminalWorkspace struct {
 	BuiltIn bool   `json:"builtIn"`

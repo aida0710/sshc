@@ -126,7 +126,12 @@ func startWith(home, cache string, run engineRunner, probe entranceProbe) (strin
 			entrance <- readiness.Entrance
 			return nil
 		},
-		programBlocked: blockedPrograms.add,
+		programBlocked: func(change terminal.BlockedProgramChange) {
+			blockedPrograms.add(blockedProgram{change: change})
+		},
+		remoteProgramBlocked: func(runTarget string, change terminal.BlockedProgramChange) {
+			blockedPrograms.add(blockedProgram{runTarget: runTarget, change: change})
+		},
 	})
 	if err != nil {
 		return "", fail(KindUnknown, err)

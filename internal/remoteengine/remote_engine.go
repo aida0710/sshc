@@ -96,6 +96,8 @@ var (
 //   - 画面の設定（interface）: PC 向けの表示（desktopOptimization）を除いた
 //   - ターミナル: 中のプログラムに伝える名前（terminalIdentity）を足した
 //
+// 18 は、ユーザーを待っているプログラムの一覧（/terminal/waiting-programs の GET）を足した番号でもある。
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
@@ -160,6 +162,14 @@ type remoteEngine struct {
 	sessionLimit time.Duration
 	// attaching は、同時に来た要求に、ひとつの認証情報の受け取りを待たせる。
 	attaching sharedAttempt[*remoteSession]
+	// lifetime は、close で終わる。
+	lifetime    context.Context
+	endLifetime context.CancelFunc
+	// reached は、接続先のエンジンに届いた（認証情報を受け取ったか、Vault のロックを解いた）ことを1つ溜める。
+	reached chan struct{}
+	// whenFirstReached は、最初に届いたときに一度だけ呼ぶ。nil なら何もしない。
+	whenFirstReached func()
+	firstReached     sync.Once
 
 	mutex   sync.Mutex
 	session *remoteSession
@@ -168,7 +178,11 @@ type remoteEngine struct {
 }
 
 func newRemoteEngine(link *hostLink, localVersion string, sessionLimit time.Duration) *remoteEngine {
-	engine := &remoteEngine{link: link, localVersion: localVersion, sessionLimit: sessionLimit}
+	lifetime, endLifetime := context.WithCancel(context.Background())
+	engine := &remoteEngine{
+		link: link, localVersion: localVersion, sessionLimit: sessionLimit,
+		lifetime: lifetime, endLifetime: endLifetime, reached: make(chan struct{}, 1),
+	}
 	link.whenEnded(engine.closeIdleConnections)
 	return engine
 }
@@ -195,13 +209,29 @@ func (e *remoteEngine) current(ctx context.Context) (*remoteSession, error) {
 		if err != nil {
 			return nil, err
 		}
-		e.mutex.Lock()
-		defer e.mutex.Unlock()
-		if e.generation == generation {
-			e.session = session
-		}
+		e.keep(session, generation)
+		e.noteReached()
 		return session, nil
 	})
+}
+
+// keep は、受け取った認証情報を持つ。受け取りのあいだに捨てられていれば（generation が進んでいれば）持たない。
+func (e *remoteEngine) keep(session *remoteSession, generation uint64) {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	if e.generation == generation {
+		e.session = session
+	}
+}
+
+func (e *remoteEngine) noteReached() {
+	select {
+	case e.reached <- struct{}{}:
+	default:
+	}
+	if e.whenFirstReached != nil {
+		e.firstReached.Do(e.whenFirstReached)
+	}
 }
 
 // attachLimit は、認証情報の受け取りひとつの上限である。SSH の接続を待ち、handoff を読み、
@@ -362,5 +392,6 @@ func (e *remoteEngine) readStatus(session *remoteSession, response *http.Respons
 }
 
 func (e *remoteEngine) close() {
+	e.endLifetime()
 	e.forgetAny()
 }

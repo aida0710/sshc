@@ -66,6 +66,7 @@ func (e *remoteEngine) unlockVault(ctx context.Context, passphrase string) error
 		code := refusalCode(response)
 		switch {
 		case response.StatusCode == http.StatusOK:
+			e.noteReached()
 			return nil
 		case response.StatusCode == http.StatusUnauthorized && attempt == 0:
 			e.forget(session)

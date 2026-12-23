@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, openApplication, openSection, test, type Installation } from "./support/environment";
 import { connectSFTPHost } from "./support/sftp";
 import { programStatusCommand, terminalKeyboard } from "./support/terminal";
-import { chooseEngine, engineSwitcher, expectShownEngine, mirageSession, openShellOnR100, serveTwoRemoteMachines } from "./support/twoRemoteMachines";
+import { chooseEngine, connectMirage, engineSwitcher, expectShownEngine, mirageSession, openShellOnR100, serveTwoRemoteMachines } from "./support/twoRemoteMachines";
 
 // リモートセッションの選択はタブごとに持つ。タブ1が r100、タブ2が mirage を選んだとき、どちらのタブからも、自分が
 // 出しているマシンにだけ要求が届くことを確かめる。
@@ -121,6 +121,41 @@ test("離れているあいだの通知は、そのマシンを出している�
   await expectShownEngine(page, "r100");
 });
 
+test("選んでいないマシンの許可待ちは、いくつのタブで開いていても1回だけ通知し、押すとそのマシンのセッションを開く", async ({ page, installation }) => {
+  await recordNotifications(page);
+  const { another } = await openTwoTabs(page, installation);
+  await recordNotifications(another);
+  // 状態ごとの並びを出しているあいだは、選んでいないマシンを短い間隔で読む。
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/v1/settings/state") && response.ok());
+  await page.getByRole("button", { name: "Group by status" }).click();
+  await saved;
+  const tabs = [page, another];
+  const startWaiting = [];
+  for (const tab of tabs) {
+    startWaiting.push(await connectMirage(tab));
+    const readMirage = tab.waitForResponse((response) => response.url().endsWith("/engines/mirage/terminal/sessions"));
+    await tab.reload();
+    await readMirage;
+    await expectShownEngine(tab, "r100");
+    await tab.evaluate(() => { document.hasFocus = () => false; });
+  }
+
+  for (const start of startWaiting) start("Run make?");
+
+  const shown = async () => (await Promise.all(tabs.map(shownNotifications))).flat();
+  await expect.poll(shown, { timeout: otherMachinesReadWithinMs }).toEqual([expect.stringContaining("Run make?")]);
+  // どちらのタブも、待ち始めたあとの mirage を読み終えている。
+  await Promise.all(tabs.map((tab) => tab.waitForResponse((response) => response.url().endsWith("/engines/mirage/terminal/sessions"), { timeout: otherMachinesReadWithinMs })));
+  expect(await shown()).toHaveLength(1);
+
+  const notified = (await shownNotifications(page)).length === 1 ? page : another;
+  await notified.evaluate(() => (window as unknown as NotificationRecorder).clickNotification());
+  await expectShownEngine(notified, "mirage");
+  await expect(notified.getByRole("region", { name: /^Terminal for / })).toContainText("mirage$");
+});
+
+// otherMachinesReadWithinMs は、選んでいないマシンを次に読むまでの時間（useOtherRunTargetSessions の 5 秒）に余裕を足したもの。
+const otherMachinesReadWithinMs = 10_000;
 // uploadedFileBytes は、アップロードするファイルの大きさ。画面は 1 MiB ずつ送るので、選び直したあとにも送る片が残る。
 const uploadedFileBytes = 3 << 20;
 // smallestChunkBytes は、エンジンが答える片の大きさの下限（api/openapi.yaml の SFTPUploadState）。

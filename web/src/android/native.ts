@@ -12,7 +12,7 @@ export type AndroidBridge = {
   notificationPermission(): string;
   requestNotificationPermission(): void;
   showNotification(tag: string, title: string, body: string): string;
-  showBlockedProgramNotification(tag: string, title: string, body: string): string;
+  programWaitSeen(tag: string): void;
   cancelNotification(tag: string): void;
   takeOpenedNotification(): string;
   chooseFolder(requestId: string): string;
@@ -104,18 +104,12 @@ export function showAndroidNotification(
   }
 }
 
-/** プログラムがユーザーを待っていることの通知。音が鳴るチャンネルで出し、同じ待ちは1回だけ出す。 */
-export function showAndroidBlockedProgramNotification(
-  { title, body, tag }: { title: string; body: string; tag: string },
-  target: Window = window,
-): boolean {
-  const bridge = (target as AndroidWindow).sshcAndroid;
-  if (bridge === undefined) return false;
+/** tag のセッションでプログラムがユーザーを待っていて、この画面がそれを見せていることを知らせる。Android版でなければ何もしない。 */
+export function reportProgramWaitSeenToAndroid(tag: string, target: Window = window): void {
   try {
-    return bridge.showBlockedProgramNotification(tag, title, body) === "";
+    (target as AndroidWindow).sshcAndroid?.programWaitSeen(tag);
   } catch {
-    // renderer の再起動と同時に bridge が消えても、通知が出なかったことにする。
-    return false;
+    // renderer の再起動と同時に bridge が消えた。見ていない待ちとして、アプリを離れるときに通知される。
   }
 }
 

@@ -51,8 +51,10 @@ import { useNavigationSwipe } from "./shell/useNavigationSwipe";
 import { SectionNotices } from "./shell/SectionNotices";
 import { usePaletteCommands } from "./shell/usePaletteCommands";
 import { setAndroidAppearance } from "./android/native";
+import { useOpenNotifiedSession } from "./terminal/useOpenNotifiedSession";
+import { useOpenTappedNotification } from "./terminal/useOpenTappedNotification";
+import { useProgramWaitSeenReport } from "./terminal/useProgramWaitSeenReport";
 import { useBlockedProgramNotifications } from "./terminal/useBlockedProgramNotifications";
-import { useUnseenBlockedProgramNotifications } from "./terminal/useUnseenBlockedProgramNotifications";
 import { useTerminalNotifications } from "./terminal/useTerminalNotifications";
 import { notificationsComeFromAndroid } from "./ui/browserNotifications";
 import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
@@ -430,16 +432,19 @@ export function App({
   useTransferQueuePolling(runTargets.selected, state === "ready");
   useTransferUnloadWarning(runTargets.selected);
 
+  const openNotifiedSession = useOpenNotifiedSession({
+    runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
+    engines: runTargets.engines, show: sessionJump.show,
+  });
+  useOpenTappedNotification({ ready: state === "ready" && runTargets.listed, openNotifiedSession });
   const unreadSessions = useTerminalNotifications(terminalSessions.sessions, {
+    sessionsLoaded: terminalSessions.loaded,
     activeSessionId: terminalFace ? activeSessionId : null,
+    runTarget: runTargets.selected,
     t,
-    onOpenSession: showSession,
+    openNotifiedSession,
   });
-  useBlockedProgramNotifications(terminalSessions.sessions, {
-    enabled: !notificationsComeFromAndroid() || runTargets.selected !== null,
-    t,
-    onOpenSession: showSession,
-  });
+  useProgramWaitSeenReport({ runTarget: runTargets.selected, sessions: terminalSessions.sessions, activeSessionId: terminalFace ? activeSessionId : null });
   const seenByRunTarget = useSeenProgramStatus({
     sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded, activeSessionId: terminalFace ? activeSessionId : null, runTarget: runTargets.selected,
   });
@@ -448,6 +453,13 @@ export function App({
     runTarget: runTargets.selected, sessions: terminalSessions.sessions, workspaces: terminalWorkspaces.workspaces,
     unread: unreadSessions, seenByRunTarget, others: runTargets.others,
   });
+  // 替えたばかりのエンジンの、読み終えるまでの空の一覧は、セッションが閉じたことを表さない。
+  const readActivitySources = useMemo(
+    () => activitySources.filter((source) => source.runTarget !== runTargets.selected || terminalSessions.loaded),
+    [activitySources, runTargets.selected, terminalSessions.loaded],
+  );
+  // Android のアプリは、プログラムの待ちを、画面を通さずに通知する。
+  useBlockedProgramNotifications(readActivitySources, { enabled: !notificationsComeFromAndroid(), t, openNotifiedSession });
   const sidebarSessions = useSidebarSessionOrder(activitySources);
   const currentSession = useMemo(
     () => sessionJump.jumping ?? (activeSessionId === null ? null : { runTarget: runTargets.selected, sessionId: activeSessionId }),
@@ -475,8 +487,6 @@ export function App({
   useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
   const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
   const overviewEntries = useSelectedRunTargetActivity(activitySources);
-  useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });
-
 
   function addConnection() {
     handoffs.setConnectionDraft(null);

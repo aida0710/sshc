@@ -1,48 +1,30 @@
-import { showAndroidBlockedProgramNotification } from "../android/native";
-import {
-  closeBrowserNotification,
-  notificationsComeFromAndroid,
-  showBrowserNotification,
-  type BrowserNotification,
-} from "../ui/browserNotifications";
+import { closeBrowserNotification, showBrowserNotification } from "../ui/browserNotifications";
 import { terminalNotificationTag } from "./notificationTags";
 import { playNotificationSound } from "./notificationSound";
 import type { TerminalNotification } from "./terminalNotifications";
+import type { SessionOnRunTarget } from "./useShowSessionOnRunTarget";
 
-// セッションについての通知。押すと openNotifiedSession（useOpenNotifiedSession）でそのセッションを開く。
+// OpenNotifiedSession は、通知を押したときに、そのセッションを開く（useOpenNotifiedSession）。
+export type OpenNotifiedSession = (notified: SessionOnRunTarget) => void;
+
+// セッションについての通知。押すと openNotifiedSession でそのセッションを開く。
 export type SessionAnnouncement = {
-  sessionId: string;
+  notified: SessionOnRunTarget;
   notification: TerminalNotification;
-  openNotifiedSession: (sessionId: string) => void;
+  openNotifiedSession: OpenNotifiedSession;
 };
 
-// 同じセッションの通知は tag で置き換わり、押された Android の通知も tag からセッションを見つける。
-function sessionBrowserNotification({ sessionId, notification, openNotifiedSession }: SessionAnnouncement): BrowserNotification {
-  return { ...notification, tag: terminalNotificationTag(sessionId), onClick: () => openNotifiedSession(sessionId) };
-}
-
-// ターミナルのプログラムが求めた通知と、長いコマンドの終わりを知らせる。Android では音の無いチャンネルに出るので、
-// どこでも音は設定の「通知音」でこの画面が鳴らす。
-export function announceSessionNotification(announcement: SessionAnnouncement): void {
+// ターミナルのプログラムが求めた通知、長いコマンドの終わり、プログラムがユーザーを待っていることを知らせる。Android では
+// 音の無いチャンネルに出るので、どこでも音は設定の「通知音」でこの画面が鳴らす。同じセッションの通知は tag で
+// 置き換わり、押された Android の通知も tag からセッションを見つける。
+//
+// Android のアプリは、プログラムがユーザーを待っていることを自分で知らせるので（BlockedProgramWatcher）、それには使わない。
+export function announceSessionNotification({ notified, notification, openNotifiedSession }: SessionAnnouncement): void {
   playNotificationSound();
-  showBrowserNotification(sessionBrowserNotification(announcement));
+  showBrowserNotification({ ...notification, tag: terminalNotificationTag(notified), onClick: () => openNotifiedSession(notified) });
 }
 
-// プログラムがユーザーを待っていることを知らせる。Android では、このマシンのエンジンが自分のセッションに出すのと同じ
-// 許可待ちのチャンネルに出す。音はそのチャンネルの設定で鳴るので、この画面が鳴らすのはブラウザだけ。Android は
-// 同じ待ちを1回しか出さない（BlockedProgramWatcher.markAnnounced）。
-export function announceBlockedProgram(announcement: SessionAnnouncement): void {
-  const shown = sessionBrowserNotification(announcement);
-  if (notificationsComeFromAndroid()) {
-    showAndroidBlockedProgramNotification(shown);
-    return;
-  }
-  playNotificationSound();
-  showBrowserNotification(shown);
-}
-
-// セッションの通知を取り下げる。Android では「知らせた」の記録からも外す。外さないと、そのセッションの次の待ちを
-// 知らせない（BlockedProgramWatcher.markAnnounced）。
-export function closeSessionNotification(sessionId: string): void {
-  closeBrowserNotification(terminalNotificationTag(sessionId));
+// セッションの通知を取り下げる。Android では、アプリが出した、プログラムの待ちの通知も取り下げる。
+export function closeSessionNotification(notified: SessionOnRunTarget): void {
+  closeBrowserNotification(terminalNotificationTag(notified));
 }

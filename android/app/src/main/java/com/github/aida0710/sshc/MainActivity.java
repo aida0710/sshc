@@ -110,13 +110,12 @@ public final class MainActivity extends ComponentActivity {
         }
 
         @Override
-        public void showBlockedProgramNotification(String tag, String title, String body) {
-            if (BlockedProgramWatcher.markAnnounced(tag)) terminalNotifications.showBlockedProgram(tag, title, body);
+        public void programWaitSeen(String tag) {
+            BlockedProgramWatcher.programWaitSeen(tag);
         }
 
         @Override
         public void cancelNotification(String tag) {
-            BlockedProgramWatcher.forgetAnnounced(tag);
             terminalNotifications.cancel(tag);
         }
 
@@ -292,12 +291,25 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        AppVisibility.set(true);
+        BlockedProgramWatcher.appShown();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 重なったダイアログ（通知の許可など）が閉じただけのときは、onStart を通らない。
+        BlockedProgramWatcher.appShown();
+    }
+
+    @Override
+    protected void onPause() {
+        BlockedProgramWatcher.appLeaving();
+        super.onPause();
     }
 
     @Override
     protected void onStop() {
-        AppVisibility.set(false);
+        BlockedProgramWatcher.appHidden(terminalNotifications);
         super.onStop();
     }
 
