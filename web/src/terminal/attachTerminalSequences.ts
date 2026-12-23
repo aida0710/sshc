@@ -3,6 +3,7 @@ import type { Terminal } from "@xterm/xterm";
 import type { Translate } from "../i18n/context";
 import { clipboard } from "../ui/clipboard";
 import { trackCommandBlocks, type CommandBlocks } from "./commandBlocks";
+import { attachCurrentStyleReport } from "./currentStyleReport";
 import { attachGraphemeClusterMode } from "./graphemeClusterMode";
 import { attachKittyClipboard, type KittyClipboard } from "./kittyClipboard";
 import { attachOSC7Directory } from "./osc7";
@@ -11,8 +12,10 @@ import { attachOSC9Directory } from "./osc9Directory";
 import { attachOSC133Commands } from "./osc133";
 import { attachOSC9Progress, noTerminalProgress, type TerminalProgress } from "./osc9Progress";
 import { attachProgramStatusReports } from "./osc7501Reports";
+import { attachPointerShape } from "./pointerShape";
 import { trackPromptCursor, type PromptCursor } from "./promptCursor";
 import { trackPromptJumps, type PromptJump } from "./promptJump";
+import { attachTerminalCapabilityReport } from "./terminalCapabilityReport";
 import { attachVisibilityReportQuestions } from "./visibilityReports";
 
 // TerminalSequences are the handlers attached to one terminal, with the ones the view calls into.
@@ -60,6 +63,9 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
     copied: () => notice(t("terminal.osc52Copied")),
   });
   const graphemeClusterMode = attachGraphemeClusterMode(view, { replaying, reply });
+  const pointerShape = attachPointerShape(view, { replaying, reply });
+  const currentStyle = attachCurrentStyleReport(view, { replaying, reply });
+  const capabilities = attachTerminalCapabilityReport(view, { replaying, reply });
   // directory is the working directory as of the output parsed so far, for the commands that start in it;
   // the view's state follows later.
   let directory = "";
@@ -91,6 +97,9 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
       detachOsc52();
       kittyClipboard.dispose();
       graphemeClusterMode.dispose();
+      pointerShape.dispose();
+      currentStyle.dispose();
+      capabilities.dispose();
       osc7Directory.dispose();
       osc9Directory.dispose();
       osc9Progress.dispose();
