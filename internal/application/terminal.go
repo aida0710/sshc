@@ -81,6 +81,12 @@ func (s *Service) TerminalLocalShellProfile() string {
 	return s.terminalPresetSettings().LocalShellProfile
 }
 
+// TerminalIdentity は、中のプログラムに伝えるターミナルの名前（terminal.Identities の ID）を返す。空なら sshc の名前を
+// 伝える。
+func (s *Service) TerminalIdentity() string {
+	return s.terminalPresetSettings().TerminalIdentity
+}
+
 // TerminalRunningCommandTitle は、前面のプログラムの名前をペイン名に出すかを返す。書かれていなければ出す。
 func (s *Service) TerminalRunningCommandTitle() bool {
 	show := s.terminalPresetSettings().RunningCommandTitle

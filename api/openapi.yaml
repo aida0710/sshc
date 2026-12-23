@@ -8423,6 +8423,9 @@ components:
         programBackground: { type: string, enum: [off, always] }
         # 余白をプログラムの背景色にしているあいだ、PC のターミナルのヘッダーも同じ色にするか。無いときは同じ色にする。
         programBackgroundHeader: { type: boolean }
+        # 中のプログラムに伝えるターミナルの名前（XTVERSION の返事と、ローカルシェルの TERM_PROGRAM など）。無いときは
+        # sshc の名前を伝える。
+        terminalIdentity: { type: string, enum: [ghostty, kitty, iterm2] }
         # 前面のプログラムの名前（ローカルシェルと Linux の接続先）をペイン名に出すか。無いときは出す。
         runningCommandTitle: { type: boolean }
         # シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。無いときは先に出す。false なら、シェルの名前の

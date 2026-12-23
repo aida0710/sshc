@@ -177,7 +177,7 @@ Inside tmux, neither is shown: tmux does not pass OSC 7501 on, and by default pu
 
 Notifications for needs permission and has a question arrive with no setup (see [Program status](#program-status)). To also receive the desktop notifications Claude Code sends itself, set the following.
 
-By default Claude Code sends desktop notifications only when it detects Ghostty, Kitty, or iTerm2. sshc is not part of that detection, so set the channel explicitly in `~/.claude/settings.json`. `iterm2` sends OSC 9 and `kitty` sends OSC 99; sshc accepts both.
+By default Claude Code sends desktop notifications only when it detects Ghostty, Kitty, or iTerm2. sshc is not part of that detection. Choose Ghostty, kitty or iTerm2 as the **Name told to programs** under Settings > Terminal > Behaviour (see [Name told to programs](/en/features/terminal#name-told-to-programs)), or set the channel in `~/.claude/settings.json`. `iterm2` sends OSC 9 and `kitty` sends OSC 99; sshc accepts both.
 
 ```json
 {

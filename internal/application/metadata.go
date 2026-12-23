@@ -374,6 +374,8 @@ type EmbeddedTerminal struct {
 	// ProgramBackgroundは、プログラムが塗った背景色を、ターミナルの余白にも使うか。空なら自動（全画面のプログラムが
 	// 画面を塗ったときと、プログラムが背景色を設定したとき）、offは使わない、alwaysは全画面でないときも使う。
 	ProgramBackground string `json:"programBackground,omitempty"`
+	// TerminalIdentityは、中のプログラムに伝えるターミナルの名前（terminal.IdentitiesのID）。空ならsshcの名前を伝える。
+	TerminalIdentity string `json:"terminalIdentity,omitempty"`
 	// ProgramBackgroundHeaderは、余白をプログラムの背景色にしているあいだ、PCのターミナルのヘッダーも同じ色にするか。
 	// nilなら同じ色にする。
 	ProgramBackgroundHeader *bool `json:"programBackgroundHeader,omitempty"`
@@ -629,6 +631,9 @@ func validateEmbeddedTerminal(settings *EmbeddedTerminal) error {
 	}
 	if !slices.Contains([]string{"", "off", "always"}, settings.ProgramBackground) {
 		return fmt.Errorf("%w: programBackground", ErrMetadataTerminal)
+	}
+	if !terminal.KnownIdentity(settings.TerminalIdentity) {
+		return fmt.Errorf("%w: terminalIdentity", ErrMetadataTerminal)
 	}
 	if seconds := settings.UndoCloseSeconds; seconds != nil && !validUndoCloseSeconds(*seconds) {
 		return fmt.Errorf("%w: undoCloseSeconds %d", ErrMetadataTerminal, *seconds)

@@ -152,6 +152,7 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 		RunningCommandTitle:    &off,
 		PreferGeneratedTitle:   &off,
 		RestartPrograms:        &off,
+		TerminalIdentity:       "ghostty",
 		LocalShellProfile:      "fish",
 		Appearance: &TerminalAppearance{
 			Palette: "dracula", LightPalette: "github-light", FontFamily: "Cascadia Code, Noto Sans Mono CJK JP", CursorStyle: "bar", CursorBlink: &off, CursorInactiveStyle: "none", CursorWidth: 2,
@@ -181,6 +182,9 @@ func TestTerminalChoicesRoundTripThroughThePreset(t *testing.T) {
 	}
 	if got := service.TerminalLocalShellProfile(); got != "fish" {
 		t.Fatalf("local shell profile = %q, want fish", got)
+	}
+	if got := service.TerminalIdentity(); got != "ghostty" {
+		t.Fatalf("terminal identity = %q, want ghostty", got)
 	}
 	if service.TerminalRunningCommandTitle() {
 		t.Fatal("the running command stays in the title after the preset turned it off")
@@ -235,6 +239,7 @@ func TestTheLimitsAreRefusedOutsideTheirRange(t *testing.T) {
 		"unknown chat font":          {ConversationFont: "serif"},
 		"unknown chat spacing":       {ConversationSpacing: "airy"},
 		"unknown program background": {ProgramBackground: "sometimes"},
+		"unknown terminal identity":  {TerminalIdentity: "screen"},
 		"backgroundTint":             {Appearance: &TerminalAppearance{BackgroundTint: &tint}},
 		"background colour by name":  {Appearance: &TerminalAppearance{BackgroundColor: "navy"}},
 		"chat colour in capitals":    {ConversationBackgroundColor: "#1F2A44"},

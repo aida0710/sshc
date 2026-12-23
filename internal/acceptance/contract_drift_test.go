@@ -144,6 +144,9 @@ var servedStringEnums = map[string]func(string) bool{
 	"EmbeddedTerminal.conversationSpacing": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{ConversationSpacing: value}
 	}),
+	"EmbeddedTerminal.terminalIdentity": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
+		preset.Terminal = &application.EmbeddedTerminal{TerminalIdentity: value}
+	}),
 	"EmbeddedTerminal.programBackground": acceptedAsPreset(func(preset *application.SettingsPreset, value string) {
 		preset.Terminal = &application.EmbeddedTerminal{ProgramBackground: value}
 	}),

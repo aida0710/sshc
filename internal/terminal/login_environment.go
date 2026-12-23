@@ -21,8 +21,9 @@ import "strings"
 // 起動元のターミナルが自分のために置いた変数（TERM_PROGRAM、GHOSTTY_ で始まるもの、
 // Windows Terminal の WT_SESSION など）も落とす。sshc のターミナルの中では偽りになり、
 // プログラムは起動元のターミナルにしかない機能を使おうとする。代わりに sshc の
-// ターミナルを表す値を入れる。version は sshc の版で、TERM_PROGRAM_VERSION になる。
-func LoginEnvironment(environ []string, version string) []string {
+// ターミナルを表す値を入れる。version は sshc の版で、TERM_PROGRAM_VERSION になる。identity は、ユーザーが選んだ
+// 名前（Identities の ID）で、空なら sshc の名前を伝える。
+func LoginEnvironment(environ []string, version, identity string) []string {
 	kept := make([]string, 0, len(environ)+4)
 	for _, entry := range environ {
 		name, _, found := strings.Cut(entry, "=")
@@ -39,12 +40,8 @@ func LoginEnvironment(environ []string, version string) []string {
 		}
 		kept = append(kept, entry)
 	}
-	return append(kept,
-		"TERM="+DefaultTerminalType,
-		"COLORTERM="+ColorTerm,
-		"TERM_PROGRAM="+TerminalProgram,
-		"TERM_PROGRAM_VERSION="+strings.TrimPrefix(version, "v"),
-	)
+	kept = append(kept, "TERM="+DefaultTerminalType, "COLORTERM="+ColorTerm)
+	return append(kept, identityEnvironment(identity, version)...)
 }
 
 // launchingTerminalVariables と launchingTerminalPrefixes は、ターミナルが中のシェルのために

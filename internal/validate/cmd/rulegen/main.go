@@ -97,7 +97,10 @@ func write(root string) error {
 	if err := writeShortcutRules(directory); err != nil {
 		return err
 	}
-	return writeKeyBarRules(directory)
+	if err := writeKeyBarRules(directory); err != nil {
+		return err
+	}
+	return writeTerminalIdentities(directory)
 }
 
 func constants() string {

@@ -1405,6 +1405,8 @@ export const en = {
   "terminal.touchModeMenuHint": "With a mouse on a desktop-sized screen, session rows, split view rows and SFTP tabs show no menu button; right-click opens the menu. The sidebar menus leave out what dragging does, such as reordering and splitting.",
   "terminal.touchLinkUnderlinesLabel": "Always underline links",
   "terminal.touchLinkUnderlinesHint": "With touch, the URLs and paths a tap opens get a line in the accent colour. With a mouse, only the link under the pointer gets one.",
+  "terminal.identityLabel": "Name told to programs",
+  "terminal.identityHint": "Claude Code and others choose how to send images and notifications from the terminal's name. A program that is already running uses the new name after you start it again.",
   "terminal.localhostLinksLabel": "localhost links",
   "terminal.localhostLinksAsk": "Ask each time",
   "terminal.localhostLinksHint": "How a localhost link in a terminal on another machine opens. A forward listens only on 127.0.0.1.",

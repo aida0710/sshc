@@ -11,6 +11,7 @@ import { CustomPaletteDraftProvider } from "./CustomPaletteDraftProvider";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalCursorFields } from "./TerminalCursorFields";
 import { TerminalLayoutFields } from "./TerminalLayoutFields";
+import { TerminalIdentityField } from "./TerminalIdentityField";
 import { TerminalPointerFields } from "./TerminalPointerFields";
 import { TerminalPreview } from "./TerminalPreview";
 import { TerminalSelectionColorFields } from "./TerminalSelectionColorFields";
@@ -106,6 +107,7 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
     <>
       <TerminalSwitches {...groupProps} />
       <div className="border-t border-line pt-1.5"><TerminalPointerFields {...groupProps} /></div>
+      <div className="border-t border-line pt-1.5"><TerminalIdentityField {...groupProps} /></div>
       <div className="border-t border-line pt-1.5"><TouchModeField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><LocalhostLinksField presetId={presetId} /></div>
       <div className="border-t border-line pt-1.5"><TerminalLimitFields {...groupProps} limits="screen" /></div>

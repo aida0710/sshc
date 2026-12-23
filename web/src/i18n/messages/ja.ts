@@ -1408,6 +1408,8 @@ export const ja = {
   "terminal.touchModeMenuHint": "マウスのとき、PCの大きさの画面では、セッションの行・分割表示の行・SFTPのタブにメニューのボタンを表示せず、右クリックで開きます。サイドバーのメニューには、並べ替えや分割など、ドラッグでできる操作を表示しません。",
   "terminal.touchLinkUnderlinesLabel": "リンクに常に下線を表示する",
   "terminal.touchLinkUnderlinesHint": "タッチ操作のとき、タップで開けるURLとパスにさし色の下線を表示します。マウス操作のときは、ポインタを重ねたリンクにだけ表示します。",
+  "terminal.identityLabel": "プログラムに伝える名前",
+  "terminal.identityHint": "Claude Codeなどは、画像や通知の送信方法をターミナルの名前で決めます。起動中のプログラムは、起動し直すと新しい名前を使います。",
   "terminal.localhostLinksLabel": "localhostのリンク",
   "terminal.localhostLinksAsk": "毎回確認する",
   "terminal.localhostLinksHint": "別のマシンのターミナルに表示されたlocalhostのリンクを開く方法です。転送は127.0.0.1でだけ待ち受けます。",

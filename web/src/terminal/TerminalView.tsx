@@ -22,6 +22,7 @@ import { lookOptions, lookStyle, standardTerminalLook, themeWithLook, type Termi
 import { operationOptions, standardTerminalOperation, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
 import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
+import { defaultTerminalIdentity, type TerminalIdentity } from "./terminalIdentity";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
@@ -220,6 +221,8 @@ type TerminalViewProps = {
   // programBackgroundHeader は、そのあいだ PC のヘッダーも同じ色にするか。
   programBackgroundFill?: ProgramBackgroundFill;
   programBackgroundHeader?: boolean;
+  // terminalIdentity は、中のプログラムに伝えるターミナルの名前（terminalIdentity.ts）。
+  terminalIdentity?: TerminalIdentity;
 };
 
 // ステータス行は、画面からちょうど1行を取る。その行の上下の余白（index.css）は、文字の無い、画面の最後の行の
@@ -292,6 +295,7 @@ export function TerminalView({
   commandScrollbarMarks = true,
   programBackgroundFill = defaultProgramBackgroundFill,
   programBackgroundHeader = true,
+  terminalIdentity = defaultTerminalIdentity,
 }: TerminalViewProps) {
   const t = useTranslate();
   const { resolved, scheme } = useTheme();
@@ -431,6 +435,7 @@ export function TerminalView({
     commandMarks,
     commandScrollbarMarks,
     programBackgroundFill,
+    terminalIdentity,
     reconnectByEnter,
     onExit,
     onProgramStateChanged,

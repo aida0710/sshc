@@ -4,6 +4,7 @@ import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessio
 import { conversationLookOf } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
 import { programBackgroundFillOf } from "../terminal/programBackground";
+import { terminalIdentityOf } from "../terminal/terminalIdentity";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { terminalLookOf } from "../terminal/terminalLook";
@@ -195,6 +196,7 @@ export function TerminalScreen({
           commandScrollbarMarks={settings.commandScrollbarMarks ?? true}
           programBackgroundFill={programBackgroundFillOf(settings)}
           programBackgroundHeader={settings.programBackgroundHeader ?? true}
+          terminalIdentity={terminalIdentityOf(settings)}
           onOsc52Change={onOSC52Change}
           {...(onScreen ? { onForwardsChanged: terminalSessions.refresh } : {})}
           {...(appearance.palette === ""

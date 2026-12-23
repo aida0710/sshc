@@ -15,6 +15,7 @@ import { attachProgramStatusReports } from "./osc7501Reports";
 import { attachPointerShape } from "./pointerShape";
 import { trackPromptCursor, type PromptCursor } from "./promptCursor";
 import { trackPromptJumps, type PromptJump } from "./promptJump";
+import { attachTerminalIdentity, type TerminalIdentity } from "./terminalIdentity";
 import { attachTerminalCapabilityReport } from "./terminalCapabilityReport";
 import { attachVisibilityReportQuestions } from "./visibilityReports";
 
@@ -31,13 +32,15 @@ export type TerminalSequences = {
 // drawing: clipboard writes, the working directory, progress, command marks, prompts and the modes the
 // engine or this view answer. Handlers registered later see a sequence first (xterm.js), so the order of
 // this list matters where two read the same sequence.
-export function attachTerminalSequences({ view, t, replaying, clipboardWritesAllowed, reply, notice, problem, setDirectory, setProgress, programStatusReported }: {
+export function attachTerminalSequences({ view, t, replaying, clipboardWritesAllowed, identity, reply, notice, problem, setDirectory, setProgress, programStatusReported }: {
   view: Terminal;
   t: Translate;
   // replaying is true while history is being redrawn; what it asked for was answered long ago.
   replaying: () => boolean;
   // clipboardWritesAllowed is the OSC 52 setting, which governs the Kitty clipboard protocol too.
   clipboardWritesAllowed: () => boolean;
+  // identity は、中のプログラムに伝える、ユーザーが選んだターミナルの名前である。
+  identity: () => TerminalIdentity;
   // reply sends an answer back to the program, as if typed.
   reply: (sequence: string) => void;
   notice: (message: string) => void;
@@ -65,6 +68,7 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
   const graphemeClusterMode = attachGraphemeClusterMode(view, { replaying, reply });
   const pointerShape = attachPointerShape(view, { replaying, reply });
   const currentStyle = attachCurrentStyleReport(view, { replaying, reply });
+  const terminalIdentity = attachTerminalIdentity(view, { identity, replaying, reply });
   const capabilities = attachTerminalCapabilityReport(view, { replaying, reply });
   // directory is the working directory as of the output parsed so far, for the commands that start in it;
   // the view's state follows later.
@@ -99,6 +103,7 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
       graphemeClusterMode.dispose();
       pointerShape.dispose();
       currentStyle.dispose();
+      terminalIdentity.dispose();
       capabilities.dispose();
       osc7Directory.dispose();
       osc9Directory.dispose();

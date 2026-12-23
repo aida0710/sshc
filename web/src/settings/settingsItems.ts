@@ -69,6 +69,7 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "mac-option-is-meta", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.macOptionIsMetaLabel", terms: "option meta alt mac キーボード オプション メタ keyboard" },
   { id: "word-separators", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.wordSeparatorsLabel", terms: "単語 区切り ダブルクリック 選択 word separator delimiter double click select" },
   { id: "scroll-sensitivity", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.scrollSensitivityLabel", terms: "スクロール 速さ 速度 ホイール マウス scroll speed wheel mouse sensitivity" },
+  { id: "terminal-identity", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.identityLabel", terms: "名乗り 名前 種類 画像 通知 claude yazi ghostty kitty iterm2 xtversion term_program identity image notification" },
   { id: "touch-input", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.touchModeLabel", terms: "タッチ 指 マウス スマホ タブレット 下線 リンク パソコン サイドバー 行 タブ 右クリック メニュー ボタン 複製 touch finger mouse tablet underline link desktop sidebar row tab right click menu button duplicate" },
   { id: "localhost-links", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.localhostLinksLabel", terms: "リンク 転送 ポート 開発サーバー ブラウザ link forward port dev server browser" },
   { id: "browser-scrollback", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.browserScrollbackLabel", terms: "スクロールバック 履歴 行数 上限 さかのぼる scrollback history lines limit" },

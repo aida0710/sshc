@@ -177,7 +177,7 @@ tmuxの中では、どちらの状態も表示しません。tmuxはOSC 7501を�
 
 許可待ちと回答待ちの通知は設定しなくても表示されます（[プログラムの状態](#プログラムの状態)）。Claude Codeが自分で送信するデスクトップ通知も受け取るには、次の設定をします。
 
-Claude Codeは、既定ではGhostty、Kitty、iTerm2を検出したときだけデスクトップ通知を送信します。sshcのTerminalはこの検出に含まれないため、`~/.claude/settings.json`で通知の送信方法を指定します。`iterm2`はOSC 9、`kitty`はOSC 99を送信し、どちらもsshcが受け取ります。
+Claude Codeは、既定ではGhostty、Kitty、iTerm2を検出したときだけデスクトップ通知を送信します。sshcのTerminalはこの検出に含まれません。［設定］→［ターミナル］→［操作］の［プログラムに伝える名前］でGhostty、kitty、iTerm2のどれかを選択するか（[プログラムに伝える名前](/features/terminal#プログラムに伝える名前)）、`~/.claude/settings.json`で通知の送信方法を指定します。`iterm2`はOSC 9、`kitty`はOSC 99を送信し、どちらもsshcが受け取ります。
 
 ```json
 {

@@ -51,6 +51,7 @@ import { lookOptions, themeWithLook, type TerminalLook } from "./terminalLook";
 import { operationOptions, type TerminalOperation } from "./terminalOperation";
 import { terminalTheme } from "./theme";
 import type { ProgramBackgroundFill } from "./programBackground";
+import type { TerminalIdentity } from "./terminalIdentity";
 import { watchProgramBackground, type ProgramBackgroundWatch } from "./programBackgroundWatch";
 import { attachTouchScroll } from "./touchScroll";
 import { terminalTouchScrollTarget } from "./touchScrollTarget";
@@ -85,6 +86,8 @@ export type TerminalLiveValues = {
   commandScrollbarMarks: boolean;
   // programBackgroundFill は、プログラムの背景色を余白に使うかの設定である。
   programBackgroundFill: ProgramBackgroundFill;
+  // terminalIdentity は、中のプログラムに伝えるターミナルの名前である。
+  terminalIdentity: TerminalIdentity;
   // reconnectByEnter は、エンジンの行が Enter でつなぎ直すと言っているあいだの、つなぎ直す操作である。
   // キーがセッションへ届くあいだは null。
   reconnectByEnter: (() => void) | null;
@@ -249,6 +252,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     t: translate,
     replaying: () => output.isReplaying(),
     clipboardWritesAllowed: () => live().osc52Enabled,
+    identity: () => live().terminalIdentity,
     reply: (sequence) => send(sequence),
     notice: wiring.notice,
     problem: wiring.problem,
