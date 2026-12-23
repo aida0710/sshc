@@ -67,6 +67,9 @@ func (m *TransferManager) recordDownloadPart(id string, part DownloadPartProgres
 	record.job.DownloadParts[part.Index] = part
 }
 
+// transferSplitSettings は、download を並列の range で取る条件を返す。並列の数は、その download が
+// 自分で頼んだ値だけを使い、sshc エンジン全体の設定は使わない。1接続なら spool へ書かずに
+// 中継できるので、頼まれない限り分割しない。
 func (m *TransferManager) transferSplitSettings(id string) (int64, int, int64, error) {
 	m.jobsMutex.Lock()
 	defer m.jobsMutex.Unlock()
@@ -76,7 +79,7 @@ func (m *TransferManager) transferSplitSettings(id string) (int64, int, int64, e
 		return 0, 0, 0, ErrTransferNotFound
 	}
 	split := m.largeFileSplitLocked(record.job)
-	return split.threshold, split.parallelism, split.chunkBytes, nil
+	return split.threshold, max(1, record.job.LargeFileParallelism), split.chunkBytes, nil
 }
 
 func (m *TransferManager) PrepareOwnedArchive(ctx context.Context, id, alias, remotePath string) (*PreparedDownload, error) {
@@ -255,6 +258,8 @@ func (m *TransferManager) BeginDownload(id string, total int64, revision string,
 	if job.Direction != TransferDownload || job.Status != TransferRunning {
 		return TransferJob{}, ErrTransferState
 	}
+	// spool からの答えは、送る前に内容を確かめ終えている。中継の答えは、このあと beginRelay が印を付ける。
+	record.relayUnverified = false
 	err := m.rewriteJobLocked(record, true, func(now time.Time) error {
 		changed := record.revision != revision || (total >= 0 && job.TotalBytes != total)
 		if changed {
@@ -361,6 +366,11 @@ func (m *TransferManager) AcknowledgeDownload(id string, offset int64, revision 
 	}
 	if offset > record.sentBytes || (job.TotalBytes >= 0 && offset > job.TotalBytes) {
 		return TransferJob{}, ErrOffsetMismatch
+	}
+	// 中継の答えは、全部のバイトを送ったあとでファイルが変わったと分かることがある。そのとき
+	// 受け取った側には本文が最後まで届いているので、最後までの報告をここで断る。
+	if record.relayUnverified && offset >= job.TotalBytes {
+		return TransferJob{}, ErrConflict
 	}
 	err := m.rewriteJobLocked(record, false, func(now time.Time) error {
 		if offset < job.TransferredBytes {

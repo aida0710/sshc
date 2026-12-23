@@ -90,7 +90,6 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
       jobs.set(id, updated);
       return updated;
     }),
-    verifyDownload: vi.fn(async () => undefined),
     startUpload: vi.fn(async ({ id, remotePath: path, size }: UploadStart) => ({
       id, path, offset: 0, size, expectedRevision: "absent", completedRanges: [] as ResumableUpload["completedRanges"], parallelism: 1, chunkBytes: 32 << 20,
     })),
@@ -435,30 +434,31 @@ describe("SFTPTransferManager engine ownership", () => {
     await expect(new Blob(parts).text()).resolves.toBe("abcdef");
   });
 
-  it("resumes a file download after a transient disconnect", async () => {
+  it("downloads a file again from the first byte after a transient disconnect", async () => {
+    privateFileSystem();
     let calls = 0;
     const api = engineAPI();
     api.recoverySettings.autoReconnect = true;
     api.recoverySettings.maxReconnectAttempts = 3;
-    api.streamDownload.mockImplementation(async ({ offset }, options) => {
-      options.onRevision?.('"revision-resume"');
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision-again"');
       calls += 1;
       if (calls === 1) {
-        expect(offset).toBe(0);
-        await options.onChunk(new TextEncoder().encode("abc"), 6);
+        await options.onChunk(new TextEncoder().encode("abc"), null);
         throw new Error("sftp_connection_lost");
       }
-      expect(offset).toBe(3);
-      await options.onChunk(new TextEncoder().encode("def"), 6);
+      await options.onChunk(new TextEncoder().encode("abcdef"), null);
       return { bytes: 6, total: 6 };
     });
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
-    await manager.addDownload({ alias: "edge", remotePath: "/resume.bin", kind: "file", totalBytes: 6 });
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/again.bin", kind: "file", totalBytes: 6 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
     expect(api.streamDownload).toHaveBeenCalledTimes(2);
+    // 切れた接続で受け取った分は捨て、2回目の答えにつなげない。
     const parts = api.saveDownload.mock.calls[0]![2];
     await expect(new Blob(parts).text()).resolves.toBe("abcdef");
+    expect(api.checkpointDownload).toHaveBeenLastCalledWith(id, 6, '"revision-again"');
   });
 
   it("stops browser upload recovery at the engine attempt budget", async () => {
@@ -682,75 +682,40 @@ describe("SFTPTransferManager engine ownership", () => {
     expect(api.createTransfer).toHaveBeenCalledOnce();
   });
 
-  it("resumes a durable OPFS download from engine revision and offset state", async () => {
-    const body = new Uint8Array([1, 2, 3, 4]);
-    const writer = {
-      truncate: vi.fn(async () => undefined), seek: vi.fn(async () => undefined),
-      write: vi.fn(async () => undefined), close: vi.fn(async () => undefined),
-    };
-    const handle = {
-      createWritable: vi.fn(async () => writer),
-      getFile: vi.fn(async () => new File([body], "part")),
-    };
-    const root = {
-      async *values() { /* no orphan entries */ },
-      getFileHandle: vi.fn(async () => handle), removeEntry: vi.fn(async () => undefined),
-    };
-    Object.defineProperty(globalThis.navigator, "storage", { configurable: true, value: { getDirectory: vi.fn(async () => root) } });
+  it("throws away the part file an earlier page left and downloads from the first byte", async () => {
+    const files = privateFileSystem();
+    files.set("sshc-sftp-transfer_leftopfs.part", new Uint8Array([9, 9, 9, 9]));
     const api = engineAPI();
     const created = await api.createTransfer({
-      id: "transfer_fullopfs", batchId: "batch_fullopfs", batchName: "full.bin", batchKind: "file",
-      alias: "edge", direction: "download", kind: "file", name: "full.bin", remotePath: "/full.bin",
+      id: "transfer_leftopfs", batchId: "batch_leftopfs", batchName: "left.bin", batchKind: "file",
+      alias: "edge", direction: "download", kind: "file", name: "left.bin", remotePath: "/left.bin",
       totalBytes: 4, lastModified: 0,
     });
+    // 前の画面は、ファイル全体を受け取って報告したが、保存していなかった。
     api.jobs.set(created.id, {
-      ...created, transferredBytes: 4, downloadRevision: '"content-sha256:full"',
+      ...created, transferredBytes: 4, downloadRevision: '"revision-earlier"',
       status: "failed", allowedActions: ["retry", "cancel"], problem: "connection_lost",
     });
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
     await manager.retry(created.id);
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
-    expect(api.verifyDownload).toHaveBeenCalledWith({ alias: "edge", jobId: created.id, remotePath: "/full.bin" }, '"content-sha256:full"');
-    expect(api.streamDownload).not.toHaveBeenCalled();
-    expect(api.saveDownload).toHaveBeenCalledOnce();
+    expect(api.updateTransfer).toHaveBeenCalledWith(created.id, "retry", { resetProgress: true });
+    expect(api.streamDownload).toHaveBeenCalledOnce();
+    const parts = api.saveDownload.mock.calls[0]![2];
+    await expect(new Blob(parts).text()).resolves.toBe("data");
   });
 
-  it("cuts an OPFS part file back to the engine offset when the engine refuses the longer checkpoint", async () => {
-    const body = new Uint8Array([1, 2, 3, 4, 5, 6]);
-    const writer = {
-      truncate: vi.fn(async () => undefined), seek: vi.fn(async () => undefined),
-      write: vi.fn(async () => undefined), close: vi.fn(async () => undefined),
-    };
-    const handle = {
-      createWritable: vi.fn(async () => writer),
-      getFile: vi.fn(async () => new File([body], "part")),
-    };
-    const root = {
-      async *values() { /* no orphan entries */ },
-      getFileHandle: vi.fn(async () => handle), removeEntry: vi.fn(async () => undefined),
-    };
-    Object.defineProperty(globalThis.navigator, "storage", { configurable: true, value: { getDirectory: vi.fn(async () => root) } });
+  it("fails a download whose final checkpoint the engine refuses, without saving it", async () => {
     const api = engineAPI({
-      checkpointDownload: vi.fn(async () => { throw new Error("sftp_range_invalid"); }),
-    });
-    const created = await api.createTransfer({
-      id: "transfer_longopfs", batchId: "batch_longopfs", batchName: "long.bin", batchKind: "file",
-      alias: "edge", direction: "download", kind: "file", name: "long.bin", remotePath: "/long.bin",
-      totalBytes: 8, lastModified: 0,
-    });
-    api.jobs.set(created.id, {
-      ...created, transferredBytes: 4, downloadRevision: '"content-sha256:long"',
-      status: "paused", allowedActions: ["resume", "cancel"],
+      // sshcエンジンは、全部のバイトを送ったあとに、リモートのファイルが変わったと知った。
+      checkpointDownload: vi.fn(async () => { throw new Error("sftp_conflict"); }),
     });
     const manager = new SFTPTransferManager(api);
     await manager.reconcile();
-    await manager.resume(created.id);
-    await vi.waitFor(() => expect(api.streamDownload).toHaveBeenCalled());
-    expect(writer.truncate).toHaveBeenCalledWith(4);
-    expect(writer.truncate).not.toHaveBeenCalledWith(0);
-    expect(api.streamDownload.mock.calls[0]?.[0].offset).toBe(4);
-    expect(api.updateTransfer).not.toHaveBeenCalledWith(created.id, "progress", expect.objectContaining({ resetProgress: true }));
+    await manager.addDownload({ alias: "edge", remotePath: "/changed.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
+    expect(api.saveDownload).not.toHaveBeenCalled();
   });
 
   it("does not admit more than 200 cached engine jobs", async () => {

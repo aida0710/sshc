@@ -256,7 +256,7 @@ export class SFTPTransferManager {
   async resume(id: string): Promise<void> {
     const job = this.ledger.find(id);
     if (job === undefined || !job.allowedActions.includes("resume") || !this.networkReady(job)) return;
-    const restart = job.direction === "download" && job.kind === "folder";
+    const restart = job.direction === "download";
     if (restart) {
       this.downloads.restart(id);
       this.ledger.replace(id, { transferredBytes: 0, bytesPerSecond: 0, remainingSeconds: -1 });
@@ -269,7 +269,7 @@ export class SFTPTransferManager {
   async retry(id: string): Promise<void> {
     const job = this.ledger.find(id);
     if (job === undefined || !job.allowedActions.includes("retry") || !this.networkReady(job)) return;
-    const restart = job.direction === "download" && job.kind === "folder";
+    const restart = job.direction === "download";
     if (restart) this.downloads.restart(id);
     const updated = await this.api.updateTransfer(id, "retry", { resetProgress: restart });
     this.ledger.replaceServer(updated);
@@ -523,7 +523,7 @@ export class SFTPTransferManager {
       return false;
     }
     if (this.processingStopped || !this.autoReconnect || waiting.reconnectAttempt > this.maxReconnectAttempts || this.ledger.find(id)?.status !== "reconnecting") return false;
-    if (waiting.kind === "folder") this.downloads.restart(id);
+    if (waiting.direction === "download") this.downloads.restart(id);
     const resumed = await this.api.updateTransfer(id, "start");
     this.ledger.replaceServer(resumed);
     return resumed.status === "running";

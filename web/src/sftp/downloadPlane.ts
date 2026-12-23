@@ -6,15 +6,10 @@ import { DownloadSinkStore, type DownloadSink } from "./downloadSinks";
 import type { ManagedTransferJob } from "./transferLedger";
 import type { TransferManagerAPI, TransferPlaneContext } from "./transferPlane";
 
-type DownloadAPI = Pick<TransferManagerAPI, "updateTransfer" | "checkpointDownload" | "verifyDownload" | "streamDownload" | "saveDownload">;
+type DownloadAPI = Pick<TransferManagerAPI, "updateTransfer" | "checkpointDownload" | "streamDownload" | "saveDownload">;
 
 // Downloads buffered in memory stop here; beyond that only a sink can hold them.
 const fallbackDownloadLimit = 64 << 20;
-
-// bufferedBytesOf は、メモリに受け取った分の大きさである。
-function bufferedBytesOf(chunks: Uint8Array[]): number {
-  return chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-}
 
 // How long a finished download's part file and object URL outlive the moment
 // they were handed to the browser's save. The browser reads them right after
@@ -50,7 +45,7 @@ export class DownloadPlane {
     this.chunks.set(id, []);
   }
 
-  // A folder cannot resume mid-archive: the next run starts from zero.
+  // ダウンロードは途中から取り直せない。次の実行は先頭から受け取る。
   restart(id: string): void {
     this.chunks.set(id, []);
     this.sinks.markReset(id);
@@ -86,61 +81,25 @@ export class DownloadPlane {
     const sink = await this.sinks.open(job);
     const chunks = this.chunks.get(id) ?? [];
     this.chunks.set(id, chunks);
-    let bufferedBytes = bufferedBytesOf(chunks);
 
-    if (sink !== null && sink.position !== job.transferredBytes && job.downloadRevision !== "") {
-      try {
-        await this.api.checkpointDownload(id, sink.position, job.downloadRevision);
-        ledger.replace(id, { transferredBytes: sink.position });
-        job = ledger.find(id)!;
-      } catch {
-        // The engine refuses an offset beyond what it recorded as sent, which is
-        // what the part file holds after the engine restarted mid-download. The
-        // engine's own offset for the same revision is still durable, so cutting
-        // the part file back to it resumes with a Range request. Only a part file
-        // shorter than that offset has to start over.
-        const engineOffsetHeld = job.transferredBytes > 0 && sink.position > job.transferredBytes;
-        const kept = engineOffsetHeld ? job.transferredBytes : 0;
-        await sink.writer.truncate(kept);
-        await sink.writer.seek(kept);
-        sink.position = kept;
-        sink.reset = !engineOffsetHeld;
-      }
-    }
-    const lostFallbackPrefix = sink === null && job.transferredBytes > 0 &&
-      (bufferedBytes !== job.transferredBytes || job.downloadRevision === "");
-    if (lostFallbackPrefix || sink?.reset === true) {
+    // ダウンロードは途中から取り直さない。sshcエンジンはファイルを読みながら送り、送った内容を
+    // 手元に残さないので、続きが同じ内容のものだと確かめられない。前の実行が残した分
+    // （再読み込みの前に受け取った分、切れた接続で受け取った分）は捨て、先頭から受け取る。
+    const leftover = job.transferredBytes > 0 || chunks.length > 0 || (sink !== null && (sink.position > 0 || sink.reset));
+    if (leftover) {
       chunks.length = 0;
-      bufferedBytes = 0;
-      if (sink !== null) sink.reset = false;
-      ledger.replace(id, { transferredBytes: 0, downloadRevision: "", bytesPerSecond: 0, remainingSeconds: -1 });
-      await this.api.updateTransfer(id, "progress", { transferredBytes: 0, resetProgress: true });
-      job = ledger.find(id);
-      if (job === undefined) return;
-    }
-
-    const alreadyComplete = sink !== null && job.kind === "file" && job.downloadRevision !== "" &&
-      job.totalBytes >= 0 && sink.position === job.totalBytes;
-    let shouldStream = !alreadyComplete;
-    if (alreadyComplete) {
-      try {
-        await this.api.verifyDownload({ alias: job.alias, jobId: id, remotePath: job.remotePath }, job.downloadRevision);
-        await this.api.checkpointDownload(id, sink.position, job.downloadRevision);
-        ledger.replace(id, { transferredBytes: sink.position });
-        job = ledger.find(id)!;
-      } catch (error) {
-        if ((ledger.find(id)?.reconnectAttempt ?? 0) > 0 || retryableTransferFailure(error)) throw error;
+      if (sink !== null) {
         await sink.writer.truncate(0);
         await sink.writer.seek(0);
         sink.position = 0;
+        sink.reset = false;
         await this.sinks.checkpoint(sink);
-        ledger.replace(id, { transferredBytes: 0, downloadRevision: "", bytesPerSecond: 0, remainingSeconds: -1 });
-        await this.api.updateTransfer(id, "progress", { transferredBytes: 0, resetProgress: true });
-        job = ledger.find(id)!;
-        shouldStream = true;
       }
+      ledger.replace(id, { transferredBytes: 0, downloadRevision: "", bytesPerSecond: 0, remainingSeconds: -1 });
+      await this.api.updateTransfer(id, "progress", { transferredBytes: 0, resetProgress: true });
+      if (ledger.find(id) === undefined) return;
     }
-    if (shouldStream) bufferedBytes = await this.stream(id, sink, chunks);
+    await this.stream(id, sink, chunks);
     job = ledger.find(id);
     if (job === undefined || job.status !== "running") return;
     if (sink !== null) {
@@ -174,22 +133,22 @@ export class DownloadPlane {
     this.browserSaves.delete(id);
   }
 
-  // Pulls the rest of the file from the engine's current offset and returns
-  // how much the in-memory buffer holds afterwards. The manager owns the
-  // bounded reconnect policy; a folder archive restarts from byte zero.
+  // ダウンロード全体を、sshcエンジンから先頭から受け取る。再接続の回数の上限はmanagerが持ち、
+  // やり直すときは先頭から受け取り直す。
   //
-  // Received bytes are checkpointed in batches that grow with the committed
-  // position (downloadCheckpointInterval). A checkpoint commits the part file
-  // and tells the engine the offset the browser now holds durably, and
-  // committing an OPFS writable copies the whole file so far, so any fixed
-  // batch would make the copies grow with the square of the file size. The
-  // final and the pre-retry checkpoint keep the engine's offset in step with
-  // the bytes actually kept.
-  private async stream(id: string, sink: DownloadSink | null, chunks: Uint8Array[]): Promise<number> {
+  // 受け取った分は、確定した位置が進むほど大きくなるまとまりで報告する
+  // （downloadCheckpointInterval）。報告のたびにpart fileを確定し、ブラウザが確かに持っている位置を
+  // sshcエンジンへ伝える。OPFSのwritableを確定すると、そこまでのファイル全体が写されるので、
+  // まとまりを固定の大きさにすると、写す量がファイルの大きさの2乗で増える。
+  // sshcエンジンは、送っているあいだに変わったファイルの最後の報告を断る。保存まで進んだ
+  // ダウンロードは、sshcエンジンが内容を確かめ終えたものである。
+  private async stream(id: string, sink: DownloadSink | null, chunks: Uint8Array[]): Promise<void> {
     const { ledger } = this.context;
-    let bufferedBytes = bufferedBytesOf(chunks);
-    let responseRevision = ledger.find(id)?.downloadRevision ?? "";
-    let position = sink === null ? bufferedBytes : sink.position;
+    const job = ledger.find(id);
+    if (job === undefined || job.status !== "running") return;
+    let bufferedBytes = 0;
+    let responseRevision = "";
+    let position = 0;
     let uncheckpointedBytes = 0;
     let knownTotal: number | null = null;
 
@@ -204,70 +163,41 @@ export class DownloadPlane {
       }
     };
 
-    while (true) {
-      const job = ledger.find(id);
-      if (job === undefined || job.status !== "running") return bufferedBytes;
-      const controller = this.context.arm(id);
-      try {
-        await this.api.streamDownload({
-          alias: job.alias, jobId: id, remotePath: job.remotePath, directory: job.kind === "folder", offset: job.transferredBytes,
-        }, {
-          ...(job.downloadRevision === "" ? {} : { revision: job.downloadRevision }),
-          signal: controller.signal,
-          onRevision: (revision) => {
-            responseRevision = revision;
-            ledger.replace(id, { downloadRevision: revision });
-          },
-          onReset: async (total) => {
-            if ((ledger.find(id)?.reconnectAttempt ?? 0) > 0) throw new Error("sftp_conflict");
-            chunks.length = 0;
-            bufferedBytes = 0;
-            position = 0;
-            uncheckpointedBytes = 0;
-            if (sink !== null) {
-              await sink.writer.truncate(0);
-              await sink.writer.seek(0);
-              sink.position = 0;
-              await this.sinks.checkpoint(sink);
-            }
-            const totalBytes = total ?? ledger.find(id)?.totalBytes ?? -1;
-            ledger.replace(id, { transferredBytes: 0, totalBytes, bytesPerSecond: 0, remainingSeconds: -1 });
-          },
-          onChunk: async (chunk, total) => {
-            if (responseRevision === "") throw new Error("download_revision_missing");
-            knownTotal = total;
-            if (sink !== null) {
-              await sink.writer.write(new Uint8Array(chunk));
-              sink.position += chunk.byteLength;
-              position = sink.position;
-            } else {
-              if (bufferedBytes + chunk.byteLength > fallbackDownloadLimit) {
-                throw new Error("sftp_download_storage_unsupported");
-              }
-              chunks.push(chunk);
-              bufferedBytes += chunk.byteLength;
-              position = bufferedBytes;
-            }
-            uncheckpointedBytes += chunk.byteLength;
-            const committedPosition = position - uncheckpointedBytes;
-            if (uncheckpointedBytes >= downloadCheckpointInterval(committedPosition)) {
-              await checkpoint(total);
-              return;
-            }
-            if (ledger.find(id) !== undefined) this.context.progress(id, position, totalFor(total));
-          },
-        });
-        if (uncheckpointedBytes > 0) await checkpoint(knownTotal);
-        return bufferedBytes;
-      } catch (error) {
-        const current = ledger.find(id);
-        if (current === undefined || current.status !== "running" || controller.signal.aborted) throw error;
-        if (!retryableTransferFailure(error)) throw error;
-        // The retry asks the engine to continue from the bytes held here, so
-        // the engine must have been told about them first.
-        if (uncheckpointedBytes > 0) await checkpoint(knownTotal);
-        throw error;
-      }
-    }
+    const controller = this.context.arm(id);
+    await this.api.streamDownload({
+      alias: job.alias, jobId: id, remotePath: job.remotePath, directory: job.kind === "folder",
+    }, {
+      signal: controller.signal,
+      onRevision: (revision) => {
+        responseRevision = revision;
+        ledger.replace(id, { downloadRevision: revision });
+      },
+      onChunk: async (chunk, total) => {
+        if (responseRevision === "") throw new Error("download_revision_missing");
+        knownTotal = total;
+        if (sink !== null) {
+          await sink.writer.write(new Uint8Array(chunk));
+          sink.position += chunk.byteLength;
+          position = sink.position;
+        } else {
+          if (bufferedBytes + chunk.byteLength > fallbackDownloadLimit) {
+            throw new Error("sftp_download_storage_unsupported");
+          }
+          chunks.push(chunk);
+          bufferedBytes += chunk.byteLength;
+          position = bufferedBytes;
+        }
+        uncheckpointedBytes += chunk.byteLength;
+        const committedPosition = position - uncheckpointedBytes;
+        if (uncheckpointedBytes >= downloadCheckpointInterval(committedPosition)) {
+          await checkpoint(total);
+          return;
+        }
+        if (ledger.find(id) !== undefined) this.context.progress(id, position, totalFor(total));
+      },
+    });
+    // 最後の報告は、空のファイルでも送る。sshcエンジンが、送った内容を確かめ終えたかを
+    // ここで答えるためである。
+    await checkpoint(knownTotal);
   }
 }

@@ -104,10 +104,8 @@ const transferProblems = [
 
 export type StreamDownloadOptions = {
   signal?: AbortSignal;
-  revision?: string;
   onChunk: (chunk: Uint8Array, total: number | null) => void | Promise<void>;
   onRevision?: (revision: string) => void;
-  onReset?: (total: number | null) => void | Promise<void>;
 };
 
 // The running upload job and the remote file it writes.
@@ -121,7 +119,7 @@ export type UploadCompletion = UploadTarget & { size: number; expectedRevision: 
 // The running download job and the remote entry it reads.
 export type DownloadTarget = { alias: string; jobId: string; remotePath: string };
 // Where a download response starts: a folder is always sent whole as a zip.
-export type DownloadStream = DownloadTarget & { directory: boolean; offset: number };
+export type DownloadStream = DownloadTarget & { directory: boolean };
 export type ModeChange = { alias: string; remotePath: string; mode: string; expectedRevision: string; recursive: boolean };
 // TextSave は、テキストのファイルを書き戻す要求である。expectedRevision は、読んだときのリビジョンである。
 export type TextSave = { alias: string; remotePath: string; contents: string; expectedRevision: string };
@@ -187,11 +185,6 @@ export function createSftpApi(base: string) {
     },
     async checkpointDownload(id: string, offset: number, revision: string): Promise<TransferJob> {
       return transferJob(await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/download-checkpoint`, { offset, revision }, { locallyHandledCodes: transferProblems }));
-    },
-    async verifyDownload({ alias, jobId, remotePath }: DownloadTarget, revision: string): Promise<void> {
-      const endpoint = `${pathFor(alias, "download", remotePath)}&jobId=${encodeURIComponent(jobId)}&verify=true`;
-      const response = await apiClient.send(endpoint, { method: "GET", headers: { "If-Range": revision } });
-      if (response.status !== 204) throw new Error("download_changed");
     },
     async list(alias: string, remotePath = "", { attempt, signal }: SFTPListOptions = {}): Promise<{ path: string; entries: RemoteEntry[] }> {
       const listing = remotePath === ""
@@ -314,24 +307,20 @@ export function createSftpApi(base: string) {
         method: "DELETE",
       }, { locallyHandledCodes: transferProblems });
     },
-    async streamDownload({ alias, jobId, remotePath, directory, offset }: DownloadStream, options: StreamDownloadOptions): Promise<{ bytes: number; total: number | null }> {
-      const headers = !directory && offset > 0
-        ? { Range: `bytes=${offset}-`, ...(options.revision === undefined ? {} : { "If-Range": options.revision }) }
-        : undefined;
-      const endpoint = `${pathFor(alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}`;
+    // ダウンロードは、いつも先頭から受け取る。ファイルは、sshcエンジンがspoolへ書かずに中継する
+    // （relay）。中継の答えは長さを先に伝えないので、totalはnullになる。
+    async streamDownload({ alias, jobId, remotePath, directory }: DownloadStream, options: StreamDownloadOptions): Promise<{ bytes: number; total: number | null }> {
+      const endpoint = `${pathFor(alias, directory ? "archive" : "download", remotePath)}&jobId=${encodeURIComponent(jobId)}${directory ? "" : "&relay=true"}`;
       const response = await apiClient.send(endpoint, {
-        method: "GET", ...(headers === undefined ? {} : { headers }), ...(options.signal === undefined ? {} : { signal: options.signal }),
+        method: "GET", ...(options.signal === undefined ? {} : { signal: options.signal }),
       }, { locallyHandledCodes: transferProblems });
-      if (!response.ok || (!directory && offset > 0 && response.status !== 200 && response.status !== 206)) throw new Error("download_failed");
-      const length = Number(response.headers.get("Content-Length"));
-      const reset = !directory && offset > 0 && response.status === 200;
-      const responseOffset = reset ? 0 : offset;
-      const total = Number.isFinite(length) && length >= 0 ? responseOffset + length : null;
+      if (!response.ok) throw new Error("download_failed");
+      const length = response.headers.get("Content-Length");
+      const total = length !== null && Number.isFinite(Number(length)) && Number(length) >= 0 ? Number(length) : null;
       const revision = response.headers.get("ETag");
       if (!directory && revision === null) throw new Error("download_revision_missing");
       if (revision !== null) options.onRevision?.(revision);
-      if (reset) await options.onReset?.(total);
-      let bytes = responseOffset;
+      let bytes = 0;
       if (response.body === null) {
         const chunk = new Uint8Array(await (await response.blob()).arrayBuffer());
         bytes += chunk.byteLength;

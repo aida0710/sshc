@@ -554,11 +554,11 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
 - uploadはfile/folder pickerとDrag & Dropを同じルートへ集約し、relative pathを検査して親directoryを浅い順に作成します。各fileは1 MiB以下のchunkとして送ります。remote側では対象と同じdirectoryの予約part fileへ期待offsetが一致する場合だけ追記し、完了時にtarget revisionを再検証してatomic renameします。pauseはpartを維持し、cancelはpartを削除します。既存ファイルは409を受けた時点で個別に上書き確認し、暗黙には置換しません。file downloadは受信済みbytesを保持してHTTP Rangeで自動再試行します。directory downloadは共通queueへ入るもののresume対象外のsymlink非追跡ZIP streamで、retry時は先頭からやり直します。symlinkはextract先を脱出できないようlink targetを内容とする通常ファイルへ変換します。ZIPに書くファイルのmodeは権限のビットだけで、setuid・setgid・stickyは書きません。getがremoteのmodeを持ち込まないのと同じく、modeを戻す展開ツールでサーバーの決めたsetuidのファイルが手元にできないようにするためです。chmodは現在のmetadata revisionと単回action tokenを必要とし、symlinkには適用しません。
 - リモートの単一・再帰・複数選択chmodは`Service.PrepareChmod`と`ChmodPlan.Apply`を共有します。`POST /api/v1/sftp/{alias}/mode-plan`は選択したpathとmetadata revision、ファイル・フォルダ別mode、recursive設定からプランを作り、対象数と単回action tokenを返します。選択200件、全選択の走査2万項目・深さ32までで、重なる選択は各項目を1回だけ変更します。plan revisionにはalias・選択・options・祖先・配下全体のmetadataを含めます。`PATCH /api/v1/sftp/{alias}/modes`はプランを再構築してrevisionとtokenを照合し、全対象を再検証してから子→親の順に適用します。事前競合は全件未変更です。実行開始後の失敗は、最初の要求の応答を失った場合もHTTP 207で返し、変更を確認できた件数と未完了状態を表示します。自動rollbackや同じ確認の再試行は行いません。既存の`PATCH /mode`も同じプランで単一・再帰操作を検証します。
 - 公開chmodは`lsetstat@openssh.com`バージョン1が必要です。既存の所有者変更のpacket変換をpermission属性にも共有し、非対応サーバーや非追跡transportの無いclientを事前に拒否します。走査と適用直前に祖先と対象をLstatで検証し、既存のリンクは選択不可・配下では対象外にします。外部processによる検証と変更の間の差し替えをatomicには検出できませんが、最後のpath componentを追わずに変更します。engineが作成した転送一時ファイルのchmodには従来のルートも使えます。ローカルchmodは対象外です。
-- ローカルのフォルダとリモートの間の再帰的な転送には、実装が2つあります。CLIの`sshc sftp get`／`put --recursive`は、CLIが木を辿って計画を作り、ファイルごとにupload／download jobを登録して、Webのアップロード／ダウンロードと同じ再開できるデータプレーンで送ります。SFTP画面のローカルのペイン（engine側のファイルを開くペイン）とのput／getは、engineのremote jobがフォルダを1本のストリームとして送ります。CLIのルート（2026-09-02）が先にあり、engineのput／get（2026-09-17）はローカルのペインのために別に足したので、再帰の計画と規則が2か所に分かれています。今の違いは次のとおりです。
+- ローカルのフォルダとリモートの間の再帰的な転送には、実装が2つあります。CLIの`sshc sftp get`／`put --recursive`は、CLIが木を辿って計画を作り、ファイルごとにupload／download jobを登録して、Webのアップロード／ダウンロードと同じデータプレーンで送ります。SFTP画面のローカルのペイン（engine側のファイルを開くペイン）とのput／getは、engineのremote jobがフォルダを1本のストリームとして送ります。CLIのルート（2026-09-02）が先にあり、engineのput／get（2026-09-17）はローカルのペインのために別に足したので、再帰の計画と規則が2か所に分かれています。今の違いは次のとおりです。
   - シンボリックリンク: CLIはリンク先を送り（WinSCP、scpと同じ）、リンク先の無いリンクなどは`skip`としてスキップします。engineはリンクを含むフォルダを`sftp_unsupported_entry`で失敗させます
   - 上限: CLIのgetは深さ、項目数、合計サイズに既定の上限を持ち、オプションで変えられます。CLIのputは深さだけに固定の上限（256階層）を持ち、変えられません。engineのgetは項目数に固定の上限を持ち、engineのputには上限がありません
   - 既存ファイル: CLIは既定で上書きせず、`--overwrite`（確認つき）か`--skip-existing`を選べます。engineは上書きの確認だけで、既存ファイルを残して続ける選択肢はありません
-  - 分割と再開: CLIは大きいファイルを分割して並べて送り、途中から再開できます。engineのput／getは分割も途中からの再開もしません
+  - 分割と再開: CLIの`put`は大きいファイルを分割して並べて送り、途中から再開できます。CLIの`get`は1接続で中継し、`--split-jobs`で頼んだときだけ分割します。engineのput／getは分割も途中からの再開もしません
 
   揃えるときはCLIの規則を正とします。再帰の計画（木の走査、上限、既存ファイルとリンクの扱い）をinternal/sftpの1か所へ移し、engineのput／getに分割と再開を足してから、CLIをそこへ寄せます。ローカルのペインでもリンクを含むフォルダを送れるようになり、pagesに書いたCLIの機能（`--skip-existing`、分割、リンクを辿る動作）も減りません。SFTPをWinSCPに寄せる方針と、CLIのリンクの扱いをWinSCPに揃えた329c1219の向きにも合います。engineの規則を正とすると、CLIからこれらの機能がなくなります。揃える作業は別のPRで行い、それまでは2つのルートの違いをここで管理します。どちらかの規則を変えたら、この一覧も同じ変更で直します。
 - 一覧のサムネイルはエンジンが作ります（`internal/sftp/thumbnail*.go`、`GET /api/v1/sftp/{alias}/thumbnail`と`/api/v1/sftp/local/thumbnail`）。Androidではエンジンがスマホの中で動くので、エンジンと接続先のあいだの通信がそのままモバイル回線の通信になります。これを増やさないために次のようにします。
@@ -744,9 +744,15 @@ Amazon Linuxはos-releaseのID=amznをamazonlinuxへ正規化し、ID_LIKEのFed
 
 復旧を有効にした単一ファイルのcopy／get／putは、device-localのcheckpointへ転送元metadata／内容ハッシュと転送先revisionを保存します。再接続時は一時ファイルの実サイズをoffsetとし、その全prefixが転送元と一致した場合だけ続きを書きます。remote copy／putは既存の予約upload part名、getはdescriptor-rootedなローカル一時ファイルを使います。公開の直前にも元と先を照合し、renameの結果が曖昧な場合は`RemoteReconciliationProblem`で停止します。engine再起動後の曖昧なcommit intentは既存のreconciliation規則で自動実行しません。
 
-Webのupload／download planeは、domainが許可した再接続だけを実行します。無条件に3回再実行する処理は廃止し、permission／auth／revision拒否と公開完了の不明確な状態を再実行しません。ブラウザuploadはページ内の`File`、downloadは既存のimmutable spool・OPFS checkpointを再利用します。ZIPは先頭から再実行します。CLIの`get`／`put`は速度設定を共有しますが、自身の通信断を自動再試行しません。
+Webのupload／download planeは、domainが許可した再接続だけを実行します。無条件に3回再実行する処理は廃止し、permission／auth／revision拒否と公開完了の不明確な状態を再実行しません。ブラウザuploadはページ内の`File`を再利用します。downloadは、ファイルもZIPも先頭から再実行します（受け取った分は捨てます）。CLIの`get`／`put`は速度設定を共有しますが、自身の通信断を自動再試行しません。
 
-CLIの`get`は途中から取り直さないので、ダウンロードの要求に`relay=true`を付け、sshcエンジンはspoolへ書かずに、リモートから読みながら答えの本文へ送ります（`internal/sftp/download_relay.go`）。spoolを使うと、大きいファイルをsshcエンジンのマシンのディスクへ一度書いてから送ることになり、書き込みの遅いディスクでは受け取るより長くかかるためです。送り始める時点では内容のハッシュが分からないので、答えの`ETag`は読む前のメタデータのrevisionにし、内容のrevision（SHA-256）は本文のあとのトレーラー`Sshc-Content-Revision`で伝えます。CLIは受け取った内容から同じ値を計算し、違えば保存しません。読み終えたあとにリモートのメタデータを読み直し、読む前と違えば答えを打ち切ります。打ち切った答えにはトレーラーの値が付かないので、CLIは保存しません。並列のrangeで取るダウンロード（分割の設定が2接続以上で、大きさが閾値以上）は、届く順が前後するので中継せず、今までどおりspoolから答えます。`relay`を知らない古いsshcエンジンもspoolから答え、CLIは`ETag`と照合します。速度上限は中継にも効きます。ブラウザのダウンロードは、途中から取り直すためにspoolの内容のrevisionが要るので、中継しません。リモートセッションの取り次ぎ（`/api/v1/engines/:alias`）はトレーラーを渡さないので、`relay`を付けません。`sshc sftp settings --speed-limit <KiB/s> --reconnect-attempts <0..10>`で共有設定を変更できます。
+ファイルのダウンロードは、spoolへ書かずに中継します（ユーザーの判断、2026-12-23）。ブラウザもCLIの`get`も、ダウンロードの要求に`relay=true`を付け、sshcエンジンはリモートから読みながら答えの本文へ送ります（`internal/sftp/download_relay.go`）。spoolを使うと、大きいファイルをsshcエンジンのマシンのディスクへ一度書いてから送ることになり、書き込みの遅いディスクでは受け取るより長くかかるためです。
+
+- 中継した内容を手元に残さないので、途中から取り直せません（続きが同じ内容のものだと確かめられない）。切れたダウンロードは先頭から取り直します。ブラウザは、前の実行が残した分（OPFSのpart file、メモリの分）を捨て、jobの進捗を0へ戻してから頼み直します（`web/src/sftp/downloadPlane.ts`）。
+- 送り始める時点では内容のハッシュが分からないので、答えの`ETag`は読む前のメタデータのrevisionにし、内容のrevision（SHA-256）は本文のあとのトレーラー`Sshc-Content-Revision`で伝えます。CLIは受け取った内容から同じ値を計算し、違えば保存しません。
+- sshcエンジンは、読み終えたあとにリモートのメタデータを読み直し、読む前と違えば中継を止めます。このとき本文は最後まで届いていることがあり、ブラウザはトレーラーを読めません（リモートセッションの取り次ぎもトレーラーを渡しません）。そこで、送った内容を確かめ終えるまで、jobは最後までの受け取りの報告（download-checkpoint）と完了を`sftp_conflict`で断ります。ブラウザは、最後の報告が通ってから保存します。
+- 並列のrangeで取るダウンロードは、届く順が前後するので中継せず、spoolから答えます。分割するのは、そのダウンロードが自分で並列の数を頼んだとき（CLIの`get --split-jobs 2`以上）だけで、sshcエンジン全体の分割の設定はアップロードにだけ効きます。1接続で中継するほうが、spoolへ書くより速いことが多いためです。
+- `relay`を付けない要求（`Range`・`If-Range`・`verify`の付いた要求も）は、今までどおりspoolから答えます。リモートセッションでは、古い画面が新しいsshcエンジンへ途中からの取得を頼むことがあるためです。`relay`を知らない古いsshcエンジンもspoolから答え、CLIは`ETag`と照合します。速度上限は中継にも効きます。
 
 ## セッションの名前とプログラムのアイコン（2026-12-08）
 

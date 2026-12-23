@@ -82,7 +82,7 @@ Print the resolved SSH target without connecting.
 	{Name: "sftp", Route: "sftp", Help: sftpHelp(), Actions: []Action{
 		{Name: "get", Help: "usage:\n  sshc sftp get <alias> <remote-path> <local-path> [options]\n\nDownload a file or, with --recursive, a directory. Existing files require\n--overwrite and confirmation, or --skip-existing.\n"},
 		{Name: "put", Help: "usage:\n  sshc sftp put <alias> <local-path> <remote-path> [options]\n\nUpload a file or, with --recursive, a directory. Existing files require\n--overwrite and confirmation, or --skip-existing.\n"},
-		{Name: "settings", Help: "usage:\n  sshc sftp settings [--split-size <MiB>] [--split-jobs <n>] [--chunk-size <MiB>] [--speed-limit <KiB/s>] [--reconnect-attempts <n>] [--json]\n\nShow the engine-wide transfer defaults. Speed limit 0 is unlimited;\nreconnect attempts 0 disables automatic recovery (maximum 10). Supplied values are persisted and\nused by Web and CLI transfers; get/put flags still override one invocation.\nThe CLI get/put client does not automatically retry connection failures.\n"},
+		{Name: "settings", Help: "usage:\n  sshc sftp settings [--split-size <MiB>] [--split-jobs <n>] [--chunk-size <MiB>] [--speed-limit <KiB/s>] [--reconnect-attempts <n>] [--json]\n\nShow the engine-wide transfer defaults. Speed limit 0 is unlimited;\nreconnect attempts 0 disables automatic recovery (maximum 10). Supplied values are persisted and\nused by Web and CLI transfers; get/put flags still override one invocation.\nThe split settings apply to uploads. A download is relayed over one connection\nunless its get names --split-jobs.\nThe CLI get/put client does not automatically retry connection failures.\n"},
 	}},
 	{Name: "serial", Route: "serial", Help: `usage:
   sshc serial [--json]
@@ -281,7 +281,7 @@ Options:
   --dry-run         inspect the transfer plan without changing files
   -j, --jobs <n>    transfer up to 1..%d files in parallel (default 1)
   --split-size <MiB> split files at %d..%d MiB (engine default %d)
-  --split-jobs <n>  use 1..%d streams per large file (engine default %d; 1 disables)
+  --split-jobs <n>  use 1..%d streams per large file (put: engine default %d; get: 1 unless given)
   --chunk-size <MiB> split range size from %d..%d MiB (engine default %d)
   --max-depth <n>    recursive get depth limit (default 64; maximum 256)
   --max-entries <n>  recursive get item limit (default 10000; maximum 1000000)

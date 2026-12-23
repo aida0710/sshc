@@ -4916,7 +4916,7 @@ paths:
         - { name: path, in: query, required: true, schema: { type: string } }
         - { name: jobId, in: query, required: true, schema: { type: string, pattern: "^[A-Za-z0-9_-]{8,128}$" } }
         - { name: verify, in: query, required: false, schema: { type: boolean }, description: Verify an already durable complete OPFS file without requesting an invalid EOF range }
-        - { name: relay, in: query, required: false, schema: { type: boolean }, description: "Send the file while it is read, without a spool file, when it is read over one connection. Only for a request with no verify, Range or If-Range. The relayed 200 is chunked, its ETag is not the content revision, and the Sshc-Content-Revision trailer carries the content revision once the whole file was sent; a response without the trailer value was cut short" }
+        - { name: relay, in: query, required: false, schema: { type: boolean }, description: "Send the file while it is read, without a spool file. The browser and the CLI ask for it. Only for a request with no verify, Range or If-Range, and not for a download whose job asked for parallel ranges. The relayed 200 is chunked, its ETag is not the content revision, and the Sshc-Content-Revision trailer carries the content revision once the whole file was sent. Until the engine has confirmed what it sent, the job refuses a checkpoint to the end and its completion with sftp_conflict" }
         - { name: Range, in: header, required: false, schema: { type: string, pattern: "^bytes=[0-9]+-$" } }
         - { name: If-Range, in: header, required: false, schema: { type: string }, description: Opaque ETag returned by the first response }
       responses:

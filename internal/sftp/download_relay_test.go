@@ -143,3 +143,107 @@ func TestARelayedDownloadIsRefusedForAJobThatIsNotRunning(t *testing.T) {
 		t.Fatalf("Begin() for a queued job = %v, want %v", err, sftp.ErrTransferState)
 	}
 }
+
+func TestARelayStoppedAfterAllItsBytesCannotBeCheckpointedToTheEndOrCompleted(t *testing.T) {
+	remote := remoteWith(map[string]node{"/small.bin": file("small.bin", "data", 0o600)})
+	remote.openHook = func(candidate string) {
+		replaced := remote.nodes[candidate]
+		replaced.modTime = replaced.modTime.Add(time.Hour)
+		remote.nodes[candidate] = replaced
+	}
+	manager, _, relay := relayedDownloadJob(t, remote)
+	revision := strconv.Quote(relay.Revision)
+	if err := relay.Begin(revision); err != nil {
+		t.Fatal(err)
+	}
+	// 受け取る側には全部のバイトが届くが、sshc エンジンは送り終えたあとにファイルが変わったと知る。
+	var body bytes.Buffer
+	if _, written, err := relay.Send(t.Context(), &body); !errors.Is(err, sftp.ErrConflict) || written != 4 {
+		t.Fatalf("Send() of a replaced file = %d, %v, want all 4 bytes and %v", written, err, sftp.ErrConflict)
+	}
+
+	// トレーラーを読めない受け取り側（ブラウザ）も、受け取った分を最後まで報告できない。
+	if _, err := manager.AcknowledgeDownload("transfer_relay0001", 4, revision); !errors.Is(err, sftp.ErrConflict) {
+		t.Fatalf("checkpoint to the end of a stopped relay = %v, want %v", err, sftp.ErrConflict)
+	}
+	if _, err := manager.UpdateJobFromClient("transfer_relay0001", sftp.UpdateTransferJob{Action: sftp.TransferCompleteAction}); err == nil {
+		t.Fatal("a stopped relay was completed")
+	}
+}
+
+func TestARelayInProgressAcceptsCheckpointsShortOfTheEnd(t *testing.T) {
+	contents, fake := largeDownloadFixture()
+	remote := chunkedReadRemote{fake}
+	manager := newTestTransferManager(t, &sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }})
+	job := splitDownloadJob(t, manager, contents, 1)
+	relay, err := manager.OpenOwnedRelay(t.Context(), job.ID, job.Alias, job.RemotePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer relay.Close()
+	revision := strconv.Quote(relay.Revision)
+	if err := relay.Begin(revision); err != nil {
+		t.Fatal(err)
+	}
+	// 受け取る側は、本文を受け取っている途中にも、受け取った分を報告する。
+	var received int64
+	var checkpointErr error
+	checkpoints := 0
+	destination := writerFunc(func(written []byte) (int, error) {
+		if received > 0 && checkpoints == 0 {
+			checkpoints++
+			_, checkpointErr = manager.AcknowledgeDownload(job.ID, received, revision)
+		}
+		received += int64(len(written))
+		return len(written), nil
+	})
+	if _, _, err := relay.Send(t.Context(), destination); err != nil {
+		t.Fatal(err)
+	}
+	if checkpoints != 1 || checkpointErr != nil {
+		t.Fatalf("checkpoints short of the end = %d, %v, want one accepted", checkpoints, checkpointErr)
+	}
+}
+
+// chunkedReadRemote は、ファイルを何回かの読み取りに分けて渡すリモート。
+type chunkedReadRemote struct{ *fakeRemote }
+
+func (remote chunkedReadRemote) Open(candidate string) (io.ReadCloser, error) {
+	file, err := remote.fakeRemote.Open(candidate)
+	if err != nil {
+		return nil, err
+	}
+	// io.Reader だけを見せると、読む側は一度に全部を受け取れず、自分のバッファの大きさずつ読む。
+	return io.NopCloser(struct{ io.Reader }{file}), nil
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (write writerFunc) Write(contents []byte) (int, error) { return write(contents) }
+
+func TestTheEngineWideSplitSettingDoesNotSplitADownload(t *testing.T) {
+	contents, fake := largeDownloadFixture()
+	remote := &rangedFake{fakeRemote: fake}
+	manager := newTestTransferManager(t, &sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }})
+	settings := sftp.DefaultTransferSettings()
+	settings.LargeFileThresholdBytes, settings.LargeFileParallelism = sftp.MinLargeFileThreshold, 4
+	if err := manager.SetTransferSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	// 分割を自分で頼んでいない download は、全体の設定が並列でも、1接続で中継される。
+	job, err := manager.CreateJob(sftp.CreateTransferJob{
+		ID: "transfer_nosplit01", BatchID: "batch_nosplit01", Alias: "edge", Direction: sftp.TransferDownload,
+		Kind: sftp.TransferFile, Name: "large.bin", RemotePath: "/large.bin", TotalBytes: int64(len(contents)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.UpdateJob(job.ID, sftp.UpdateTransferJob{Action: sftp.TransferStartAction}); err != nil {
+		t.Fatal(err)
+	}
+	relay, err := manager.OpenOwnedRelay(t.Context(), job.ID, job.Alias, job.RemotePath)
+	if err != nil {
+		t.Fatalf("OpenOwnedRelay() under an engine-wide split setting = %v", err)
+	}
+	relay.Close()
+}

@@ -12539,7 +12539,7 @@ export interface operations {
                 jobId: string;
                 /** @description Verify an already durable complete OPFS file without requesting an invalid EOF range */
                 verify?: boolean;
-                /** @description Send the file while it is read, without a spool file, when it is read over one connection. Only for a request with no verify, Range or If-Range. The relayed 200 is chunked, its ETag is not the content revision, and the Sshc-Content-Revision trailer carries the content revision once the whole file was sent; a response without the trailer value was cut short */
+                /** @description Send the file while it is read, without a spool file. The browser and the CLI ask for it. Only for a request with no verify, Range or If-Range, and not for a download whose job asked for parallel ranges. The relayed 200 is chunked, its ETag is not the content revision, and the Sshc-Content-Revision trailer carries the content revision once the whole file was sent. Until the engine has confirmed what it sent, the job refuses a checkpoint to the end and its completion with sftp_conflict */
                 relay?: boolean;
             };
             header?: {

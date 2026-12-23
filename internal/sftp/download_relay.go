@@ -60,11 +60,28 @@ func (relay *RelayedDownload) Begin(revision string) error {
 		return err
 	}
 	relay.pinned = revision
+	return relay.manager.markRelay(relay.jobID, revision, true)
+}
+
+// markRelay は、revision に結びついた中継の download に、送った内容をまだ確かめ終えていない
+// （unverified）かどうかを記す。
+func (m *TransferManager) markRelay(id, revision string, unverified bool) error {
+	m.jobsMutex.Lock()
+	defer m.jobsMutex.Unlock()
+	record := m.jobs[id]
+	if record == nil {
+		return ErrTransferNotFound
+	}
+	if record.job.Status != TransferRunning || record.revision != revision {
+		return ErrTransferState
+	}
+	record.relayUnverified = unverified
 	return nil
 }
 
 // Send は、リモートのファイルを読みながら destination へ送り、送った内容の revision を返す。
-// 送り終えてから、ファイルが読む前と同じものかを確かめる。written は destination が受け取った
+// 送り終えてから、ファイルが読む前と同じものかを確かめる。確かめ終えるまで、job は最後までの
+// 受け取りの報告を受け付けない（トレーラーを読めない受け取り側が、止めた答えを保存しないように）。written は destination が受け取った
 // 大きさで、0 でなければ答えは始まっていて、エラーは答えを打ち切ることしかできない。
 func (relay *RelayedDownload) Send(ctx context.Context, destination io.Writer) (contentRevision string, written int64, err error) {
 	defer func() { relay.failure = err }()
@@ -86,6 +103,9 @@ func (relay *RelayedDownload) Send(ctx context.Context, destination io.Writer) (
 		return "", sent.written, err
 	}
 	if err := sent.recordSent(sent.written); err != nil {
+		return "", sent.written, err
+	}
+	if err := manager.markRelay(relay.jobID, relay.pinned, false); err != nil {
 		return "", sent.written, err
 	}
 	return ContentRevisionOf(digest), sent.written, nil

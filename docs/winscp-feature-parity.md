@@ -91,7 +91,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 | file preview | 部分 | 詳細modalで画像とtextを表示。型はengineが先頭bytesから決める | PDFは<iframe>とCSPのblob:許可が要るため対象外 |
 | file upload | 対応 | picker／drop、競合確認、atomic publish、resume | 維持 |
 | folder upload | 対応 | relative pathと空folderを維持 | 維持 |
-| file download | 対応 | revision固定、Range resume | 維持 |
+| file download | 対応 | spoolへ書かずに中継する。切れたら先頭から取り直す | 維持 |
 | folder download | 対応 | symlinkを追わないZIP | ZIP resumeは未対応 |
 | upload/download後にsourceを削除（move transfer） | 未対応 | copy transferのみ | 完了確認後だけsource削除するjobとして追加 |
 | symlinkの転送 | 部分 | CLIのput／getはリンク先として転送し、フォルダへのリンクは中身ごと送る。壊れたリンクはスキップする。Webのhost間copy／engine diskとの転送はリンクを対象外にする | Webの転送でも最上位のリンクだけ辿るかを判断 |
@@ -148,7 +148,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 |---|---|---|---|
 | transfer options dialog | 未対応 | 即時queue登録 | 普段は省略可能な確認sheetを追加 |
 | destination directory／operation mask | 部分 | current path＋元file名のみ | 転送前にdestinationとrename maskを指定可能にする |
-| default transfer settings | 部分 | SettingsのSFTPで同時転送数、分割転送、速度上限、除外ルールを、Generalで完了項目の保持と自動復旧を変更し、sshcエンジンに保存する。CLIの`sshc sftp settings`でも共有設定を変更できる | 名前付きプリセットと転送ごとの設定画面は未対応 |
+| default transfer settings | 部分 | SettingsのSFTPで同時転送数、分割アップロード、速度上限、除外ルールを、Generalで完了項目の保持と自動復旧を変更し、sshcエンジンに保存する。CLIの`sshc sftp settings`でも共有設定を変更できる | 名前付きプリセットと転送ごとの設定画面は未対応 |
 | per-transfer settings | 部分 | CLIのget／putでは同時数や分割転送の設定をその実行だけ変更できる | Webの転送ごとの設定画面は未対応 |
 | named preset | 未対応 | なし | host／path rule付きpresetは後段 |
 | background／foreground選択 | 判断 | sshcは常にbackground | UIをblockするforegroundは導入しない |
@@ -168,7 +168,7 @@ sshcのSFTPは、ローカル／リモートの2ペイン、ファイル操作�
 | hidden file除外 | 部分 | 隠しファイルも通常は転送する。除外ルールで名前・パスを指定できる | 隠し属性による専用の除外設定は未対応 |
 | empty directory除外 | 未対応 | 空directoryを維持 | optionとして追加 |
 | overwrite／resume／append mode | 部分 | overwrite確認とpart resumeは対応。appendなし | overwrite policyとappendを追加 |
-| resume threshold | 未対応 | uploadは常にpart、downloadはブラウザと並列のrangeがspool、CLIの1接続の`get`は中継 | 固定安全方式を維持するか判断 |
+| resume threshold | 未対応 | uploadは常にpart、downloadは中継（`get --split-jobs`で分割を頼んだときだけspool） | 固定安全方式を維持するか判断 |
 | transfer settingからautomation code生成 | 未対応 | なし | 既存のSFTP CLIを使った生成を検討 |
 
 ## 6. directory比較と同期

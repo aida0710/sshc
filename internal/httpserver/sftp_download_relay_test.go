@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -176,5 +177,34 @@ func TestARelayedDownloadOfAFileReplacedWhileItIsSentCarriesNoTrailerValue(t *te
 	}
 	if got := response.Trailer.Get(SFTPContentRevisionTrailer); got != "" {
 		t.Fatalf("trailer of a download cut short = %q, want none", got)
+	}
+}
+
+func TestAReceiverThatCannotReadTheTrailerCannotCheckpointAStoppedRelayToItsEnd(t *testing.T) {
+	const sent = "first\nneedle\n"
+	remote := replacedOnOpenRemote{&httpContentRemote{contents: map[string]string{"/work/notes.txt": sent}}}
+	downloadURL, _ := relayDownloadServer(t, remote)
+
+	// ブラウザは本文を最後まで受け取るが、トレーラーを読めない。
+	response, err := http.Get(downloadURL + "&relay=true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if string(body) != sent {
+		t.Fatalf("relayed body = %q, want every byte of %q", body, sent)
+	}
+
+	checkpointURL := strings.Split(downloadURL, "/api/v1/")[0] + "/api/v1/sftp/transfers/transfer_relayhttp/download-checkpoint"
+	checkpoint := fmt.Sprintf(`{"offset":%d,"revision":%q}`, len(sent), response.Header.Get("ETag"))
+	answer, err := http.Post(checkpointURL, "application/json", strings.NewReader(checkpoint))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	problem, _ := io.ReadAll(answer.Body)
+	if answer.StatusCode != http.StatusConflict || !strings.Contains(string(problem), `"code":"sftp_conflict"`) {
+		t.Fatalf("checkpoint to the end of a stopped relay = %d: %s, want 409 sftp_conflict", answer.StatusCode, problem)
 	}
 }

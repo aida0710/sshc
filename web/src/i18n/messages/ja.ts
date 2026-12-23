@@ -478,7 +478,7 @@ export const ja = {
   "sftp.manager.largeFileThreshold": "分割転送を始めるサイズ",
   "sftp.manager.largeFileParallelism": "分割並列数",
   "sftp.manager.largeFileChunk": "チャンクサイズ",
-  "sftp.manager.split": "分割転送",
+  "sftp.manager.split": "分割アップロード",
   "sftp.manager.splitAfterThreshold": "MiB以上を",
   "sftp.manager.splitAfterParallelism": "並列で、",
   "sftp.manager.splitAfterChunk": "MiBずつ転送",
