@@ -2,6 +2,7 @@ import { apiClient } from "./client";
 import { patchJSON, postJSON, putJSON } from "./guards";
 import { readOptions, type ReadScope } from "./readScope";
 import type { components } from "./schema";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type TerminalWorkspace = components["schemas"]["TerminalWorkspace"];
@@ -39,7 +40,7 @@ export function createTerminalWorkspacesApi(base: string, reads?: ReadScope): Te
   const workspacePath = (id: string) => `${base}/workspaces/${encodeURIComponent(id)}`;
   return {
     async list() {
-      return validateList(await apiClient.read(`${base}/workspaces`, readOptions(reads)));
+      return validateList(await apiClient.read(`${base}/workspaces`, { ...readOptions(reads), ...unattendedRequest }));
     },
     async create(name) {
       return validateWorkspace(await postJSON<unknown>(`${base}/workspaces`, { name }));

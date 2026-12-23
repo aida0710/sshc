@@ -1166,3 +1166,50 @@ test("on a phone the chat's text box stays at 16px when a smaller chat font size
   await expect.poll(async () => (await chatLook(page)).field).toEqual([16, 24, 10]);
   expect((await chatLook(page)).reply).toEqual([14, 20.3]);
 });
+
+test("a half-written message stays with its session until it is sent, the session is closed or the vault is locked", async ({ page, installation }) => {
+  test.setTimeout(90_000);
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await showView(page, "Chat");
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await field.fill("テストも足して");
+  const sessions = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+
+  // ほかのセッションの入力欄には出ず、戻ると残っている。
+  await runClaudeCodeStandIn(page, "state=idle");
+  await expect(sessions).toHaveCount(2);
+  await expect(field).toHaveValue("");
+  await sessions.first().getByRole("button").first().click();
+  await expect(field).toHaveValue("テストも足して");
+
+  // 読み込み直しても残る。
+  await page.reload();
+  await expect(field).toHaveValue("テストも足して");
+  const draftKeys = () => page.evaluate(() => Object.keys(window.sessionStorage).filter((key) => key.includes("draft")));
+  expect(await draftKeys()).toHaveLength(1);
+
+  // 送ると消え、ブラウザにも残らない。
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  expect(await draftKeys()).toEqual([]);
+
+  // セッションを閉じると消える。
+  await field.fill("閉じるセッションの文");
+  await sessions.first().hover();
+  await sessions.first().getByRole("button", { name: /^Close / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sessions).toHaveCount(1);
+  await expect.poll(draftKeys).toEqual([]);
+
+  // Vault をロックすると消える。ロックを解除しても戻らない。
+  await expect(field).toHaveValue("");
+  await field.fill("ロックで消える文");
+  expect(await draftKeys()).toHaveLength(1);
+  await page.getByRole("button", { name: /^Search/ }).first().click();
+  await page.getByRole("searchbox", { name: "Search sessions, hosts, files, snippets and settings" }).fill("Lock the vault");
+  await page.getByRole("option", { name: /Lock the vault/ }).click();
+  await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
+  expect(await draftKeys()).toEqual([]);
+});

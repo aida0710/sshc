@@ -1,6 +1,7 @@
 import { apiClient } from "./client";
 import { postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type RemoteEngineList = components["schemas"]["RemoteEngineList"];
@@ -23,15 +24,11 @@ export type RemoteEnginesApi = {
 
 const enginePath = (alias: string) => `/api/v1/engines/${encodeURIComponent(alias)}`;
 
-// 一覧は起動時と未読の印の定期取得が裏で読む。このマシンのエンジンに届かないだけなら次の取得で読み直せ、
-// エンジンが止まったときは画面がそれを示すので、共通の通知は出さない。
-const quietListFailures = ["network_request_failed"] as const;
-
 // The engines on SSH hosts added as run targets. This machine's engine
 // forwards their terminal API (see engineTerminalBase).
 export const remoteEnginesApi: RemoteEnginesApi = {
   async list() {
-    return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await apiClient.read("/api/v1/engines", { locallyHandledCodes: quietListFailures }));
+    return validateOpenAPISchema<RemoteEngineList>("RemoteEngineList", await apiClient.read("/api/v1/engines", unattendedRequest));
   },
   async add(alias) {
     validateOpenAPISchema("RemoteEngine", await postJSON<unknown>("/api/v1/engines", { alias }));
@@ -46,7 +43,7 @@ export const remoteEnginesApi: RemoteEnginesApi = {
     return validateOpenAPISchema<RemoteEngineActionStarted>("RemoteEngineActionStarted", await postJSON<unknown>(`${enginePath(alias)}/control`, { action }));
   },
   async actionLog(alias, cursor) {
-    return validateOpenAPISchema<RemoteEngineActionLog>("RemoteEngineActionLog", await apiClient.read(`${enginePath(alias)}/control/log?cursor=${cursor}`));
+    return validateOpenAPISchema<RemoteEngineActionLog>("RemoteEngineActionLog", await apiClient.read(`${enginePath(alias)}/control/log?cursor=${cursor}`, unattendedRequest));
   },
   async unlockVault(alias, passphrase) {
     await postJSON<void>(`${enginePath(alias)}/vault/unlock`, { passphrase });

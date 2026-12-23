@@ -23,7 +23,8 @@ function harness() {
   const answerListener = terminal.onData((data) => answers.push({ data, replaying: output.isReplaying() }));
   const detachClipboard = attachOsc52Clipboard({
     parser: terminal.parser,
-    enabled: () => !output.isReplaying(),
+    writesAllowed: () => true,
+    replaying: output.isReplaying,
     writeText,
     copied,
   });

@@ -365,6 +365,7 @@ In the chat you can:
 - Send images. Choose them with the button left of the text box, or paste them into it (PNG, JPEG, GIF, WebP, up to 20 MiB each)
 - Type `/` and pick a command
 - See the images you pasted and the ones Claude Code read (press one to show it larger)
+- Leave a message half-written. It is still there after you look at another session or reload the page. It is cleared when you send it, close the session, sign out or lock the vault. Attached images are not kept
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
 - Load earlier messages. Scrolling back to the start of the conversation loads them. With that turned off in the settings, **Load earlier messages** at the start of the conversation loads them
 
@@ -420,6 +421,7 @@ OSC 52 lets remote software write to the device clipboard. It is off by default.
 
 Turned on, it applies to every terminal, whatever the connection. Switch it under **Settings → Sessions** or under **All machines** in a terminal's "…" menu.
 
+- While it is off, sshc says once per terminal that it blocked a program's copy. Dragging over Claude Code's screen to copy shows this notice too.
 - It also lets a program write images and HTML through the Kitty clipboard protocol (OSC 5522).
 - A program that turns on paste events (mode 5522) can also be given what is pasted, images included.
 - Replaying past output does not repeat OSC 52 copies or copy notifications. New copy requests are processed even when they contain the same text.
@@ -479,6 +481,8 @@ On mobile, a text box below the special keys is always shown. Japanese conversio
 Text with line breaks is sent as one paste when the program in the terminal uses bracketed paste. Otherwise, and whenever the text has control characters or bidirectional control characters, it opens the same review as a paste and is sent only when you accept it.
 
 While the line holding the cursor ends in a question such as `Password:` or `パスワード:`, a password field takes the place of the box. What you type is hidden, is not stored, and is sent with Enter, and what you were writing comes back when the question is over.
+
+Text you have not sent stays with its session, as in the chat's text box: it is still there after you look at another session or reload the page.
 
 ### The mobile keyboard
 

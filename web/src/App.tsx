@@ -33,6 +33,7 @@ import { useStoredValue } from "./ui/useStoredValue";
 import { releaseHeldDrafts } from "./routing/draftsAcrossLock";
 import { useSectionRoute } from "./routing/useSectionRoute";
 import { useTerminalSessions } from "./terminal/sessions";
+import { useForgetClosedComposerDrafts } from "./terminal/useForgetClosedComposerDrafts";
 import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
 import { SessionAddressesContext, SessionEngineContext } from "./terminal/sessionDestination";
 import { useRunTargetApis } from "./terminal/useRunTargetApis";
@@ -232,6 +233,7 @@ export function App({
     [declared.hosts],
   );
   const terminalSessions = useTerminalSessions(runTargetApis.sessions, t, state === "ready");
+  useForgetClosedComposerDrafts(runTargets.selected, terminalSessions);
   // サイドバーは、PC では隠していなければ、スマホではドロワーを開くか立てたタブレットで固定していれば見えている。
   useSessionProblemToast(terminalSessions.problem, {
     sidebarShown: mobileLayout ? navigationPinned || navigationOpen : desktopNavigation !== "hidden",

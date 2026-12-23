@@ -46,4 +46,6 @@ export const sessionStorageKeys = {
   sessionCSRF: "sshc.session.csrf",
   // このタブで選んでいる sshc エンジンの接続名（空ならこのマシン）。再読み込みで同じものを出す（tabRunTarget.ts）。
   runTarget: "sshc.remote-session.run-target.v1",
+  // 入力欄に打って、まだ送っていない文（セッションごと）。1つも無ければ置かない（composerDrafts.ts）。
+  composerDrafts: "sshc.terminal.composer-drafts.v1",
 } as const;

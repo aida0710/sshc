@@ -25,6 +25,8 @@ export type KittyClipboardOptions = {
   reply: (sequence: string) => void;
   // copied is told once a program's write reached the clipboard.
   copied?: () => void;
+  // blocked は、書き込みを許していないためにプログラムの書き込みを断ったときに呼ぶ。
+  blocked?: () => void;
   // randomBytes makes the paste event's password.
   randomBytes?: (size: number) => Uint8Array;
 };
@@ -146,6 +148,7 @@ export function attachKittyClipboard(options: KittyClipboardOptions): KittyClipb
       } else if (!options.writesAllowed()) {
         write.failed = true;
         answer(packet(withId("type=write:status=EPERM", id)));
+        if (!options.replaying()) options.blocked?.();
       }
       return;
     }

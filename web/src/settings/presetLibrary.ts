@@ -3,6 +3,7 @@ import { apiClient } from "../api/client";
 import { engineApiBase } from "../api/remoteEngines";
 import { putJSON } from "../api/guards";
 import type { Metadata } from "../api/config";
+import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
 import { usePolling } from "../ui/usePolling";
 import { currentScreenInterface, presetInterfaceOf, updatePresetInterface, updateScreenInterface, useScreenInterface, type InterfaceChange } from "./presetInterface";
@@ -203,7 +204,7 @@ export async function refreshPresetLibraries() {
 async function readPresetLibraries() {
   const finishers = [...registrations].map((registration) => registration.begin(generation)).filter((finish) => finish !== null);
   try {
-    const metadata = validateOpenAPISchema<Metadata>("Metadata", await apiClient.read(`${libraryBase}/metadata`));
+    const metadata = validateOpenAPISchema<Metadata>("Metadata", await apiClient.read(`${libraryBase}/metadata`, unattendedRequest));
     finishers.forEach((finish) => finish(metadata));
   } catch { finishers.forEach((finish) => finish(null)); }
 }

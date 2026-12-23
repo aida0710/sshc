@@ -5,6 +5,7 @@ import type { MessageKey } from "../i18n/messages";
 import { composerSendBlock, planComposerSend, type ComposerSendBlock } from "./composerSend";
 import type { StreamLink } from "./streamLink";
 import type { ComposerField } from "./TerminalComposer";
+import { useComposerDraft } from "./useComposerDraft";
 
 const composerSendBlockMessages: Record<ComposerSendBlock, MessageKey> = {
   "wait-for-connection": "terminal.composerWaitForConnection",
@@ -34,8 +35,10 @@ export type TerminalComposerState = {
 };
 
 // useTerminalComposer は、スマホの入力欄の中身を持ち、送るときに何をするかを決める。
-export function useTerminalComposer({ session, link, reconnect, bracketedPaste, sendInput, sendPaste, confirmPaste, notice }: {
+export function useTerminalComposer({ session, runTarget, link, reconnect, bracketedPaste, sendInput, sendPaste, confirmPaste, notice }: {
   session: TerminalSession;
+  // runTarget は、セッションが動いているリモートセッションの接続名である。このマシンなら null。
+  runTarget: string | null;
   link: StreamLink;
   // reconnect は、エンジンの行が Enter でつなぎ直すと言っているあいだの、つなぎ直す操作である。それ以外は null。
   reconnect: (() => void) | null;
@@ -49,7 +52,7 @@ export function useTerminalComposer({ session, link, reconnect, bracketedPaste, 
   notice: (message: string) => void;
 }): TerminalComposerState {
   const t = useTranslate();
-  const [text, setText] = useState("");
+  const [text, setText] = useComposerDraft({ runTarget, sessionId: session.id });
   const [typedSecret, setTypedSecret] = useState("");
   const [cursorAtSecretPrompt, setCursorAtSecretPrompt] = useState(false);
   const fieldRef = useRef<ComposerField>(null);

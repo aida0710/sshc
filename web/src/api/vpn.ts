@@ -3,6 +3,7 @@ import { apiClient } from "./client";
 import { readOptions, type ReadScope } from "./readScope";
 import { issueAction, postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 import { vpnProblemCodes } from "../vpn/vpnRefusals";
 
@@ -68,7 +69,7 @@ export function createVPNApi(base: string, reads?: ReadScope): VPNApi {
   return {
     async vpnOverview(options = {}) {
       const path = options.waitForRoutes === false ? `${base}/vpn?waitForRoutes=false` : `${base}/vpn`;
-      return validateOverview(await apiClient.read(path, readOptions(reads)));
+      return validateOverview(await apiClient.read(path, { ...readOptions(reads), ...unattendedRequest }));
     },
     async createVPNProfile(profile, secrets) {
       return validateOverview(

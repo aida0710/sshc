@@ -15,6 +15,7 @@ import { sessionExpired, type SessionState } from "./bootstrap";
 import { confirmRegistrationOnceSaved } from "./confirmRegistration";
 import { reenterSession } from "./sessionReentry";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
+import { forgetAllComposerDrafts } from "../terminal/composerDrafts";
 import {
   announceVaultLocked,
   announceVaultUnlocked,
@@ -130,6 +131,12 @@ export function useAppSession({
 
   const stateNow = useRef(state);
   stateNow.current = state;
+
+  // チャットなどに打ちかけた文には、シークレットが入ることがある。ロックしたとき、セッションが終わったとき、ロックされた
+  // まま読み込み直したときのどれでも、残っているものを消す。
+  useEffect(() => {
+    if (state === "locked" || state === "session-ended") forgetAllComposerDrafts();
+  }, [state]);
 
   // closeForLock は、開いている画面を閉じてロック画面にする。
   const closeForLock = useCallback(() => {

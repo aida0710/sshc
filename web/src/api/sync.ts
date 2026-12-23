@@ -3,6 +3,7 @@ import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
 import { issueAction, postEmpty, postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type SyncStatus = components["schemas"]["SyncStatus"];
@@ -174,7 +175,7 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
       );
     },
     async syncPushDraft() {
-      return validateSyncPushDraft(await apiClient.read(`${base}/sync/push`, readOptions(reads)));
+      return validateSyncPushDraft(await apiClient.read(`${base}/sync/push`, { ...readOptions(reads), ...unattendedRequest }));
     },
     async pushSnapshot(message) {
       return validatePushResponse(
@@ -193,7 +194,7 @@ export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
     },
     async syncBucketStatus() {
       return validateSyncBucketStatus(
-        await apiClient.read(`${base}/sync/bucket`, readOptions(reads)),
+        await apiClient.read(`${base}/sync/bucket`, { ...readOptions(reads), ...unattendedRequest }),
       );
     },
     async syncHistory() {

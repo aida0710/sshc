@@ -50,11 +50,20 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
   // programStatusReported is called when the program says what it is doing (OSC 7501).
   programStatusReported: () => void;
 }): TerminalSequences {
+  // 断ったことは、このターミナルで1度だけ伝える。OSC 52 をオフのまま使う人に、コピーのたびに言わないためである。
+  let toldBlockedCopy = false;
+  const tellBlockedCopyOnce = () => {
+    if (toldBlockedCopy) return;
+    toldBlockedCopy = true;
+    notice(t("terminal.osc52Blocked"));
+  };
   const detachOsc52 = attachOsc52Clipboard({
     parser: view.parser,
-    enabled: () => clipboardWritesAllowed() && !replaying(),
+    writesAllowed: clipboardWritesAllowed,
+    replaying,
     writeText: (text) => clipboard.writeText(text),
     copied: () => notice(t("terminal.osc52Copied")),
+    blocked: tellBlockedCopyOnce,
     refused: () => problem(t("terminal.clipboardRefused")),
   });
   const kittyClipboard = attachKittyClipboard({
@@ -64,6 +73,7 @@ export function attachTerminalSequences({ view, t, replaying, clipboardWritesAll
     writeClipboard: (items) => clipboard.writeItems(items),
     reply,
     copied: () => notice(t("terminal.osc52Copied")),
+    blocked: tellBlockedCopyOnce,
   });
   const graphemeClusterMode = attachGraphemeClusterMode(view, { replaying, reply });
   const pointerShape = attachPointerShape(view, { replaying, reply });

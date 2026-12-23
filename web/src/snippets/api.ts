@@ -3,6 +3,7 @@ import { readOptions, type ReadScope } from "../api/readScope";
 import { localApiBase } from "../api/remoteEngines";
 import { postJSON, putJSON } from "../api/guards";
 import type { components } from "../api/schema";
+import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
 
 export type SnippetVariable = components["schemas"]["SnippetVariable"];
@@ -41,7 +42,7 @@ export function createSnippetsApi(base: string, reads?: ReadScope) {
     async setStartup(alias: string, snippetId: string, inputs: Record<string, string>): Promise<void> { await putJSON(`${base}/snippets/startup/${encodeURIComponent(alias)}`, { snippetId, inputs }); },
     async preview(snippetId: string, aliases: string[], inputs: Record<string, string>): Promise<Preview> { return parsePreview(await postJSON<unknown>(`${base}/snippets/preview`, { snippetId, aliases, inputs })); },
     async start(preview: Preview, aliases: string[], inputs: Record<string, string>): Promise<Job> { return job(await postJSON<unknown>(`${base}/snippets/jobs`, { snippetId: preview.snippetId, aliases, inputs, evidence: preview.evidence, concurrency: snippetJobConcurrency }, { actionToken: preview.actionToken })); },
-    async job(id: string): Promise<Job> { return job(await apiClient.read(`${base}/snippets/jobs/${encodeURIComponent(id)}`)); },
+    async job(id: string): Promise<Job> { return job(await apiClient.read(`${base}/snippets/jobs/${encodeURIComponent(id)}`, unattendedRequest)); },
     async cancel(id: string): Promise<Job> { return job(await apiClient.mutate<unknown>(`${base}/snippets/jobs/${encodeURIComponent(id)}`, { method: "DELETE" })); },
   };
 }
