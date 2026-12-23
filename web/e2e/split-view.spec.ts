@@ -6,6 +6,7 @@ import { standardPresetMetadata } from "./support/settings";
 import { drawnRowsIn, hideTerminalScrollbars, terminalHostBottomOverflow, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 import { fixTouchMode } from "./support/touchMode";
 import { openSessionRowMenu } from "./support/sessionRowMenu";
+import { splitWithMenu } from "./support/splitView";
 
 function pane(page: Page, sessionId: string): Locator {
   return page.locator(`[data-split-view-pane="${sessionId}"]`);
@@ -29,13 +30,6 @@ async function openNamedShell(page: Page, title: string): Promise<string> {
   await input.press("Enter");
   await expect(navigation.getByRole("button", { name: title, exact: true })).toBeVisible();
   return sessionId;
-}
-
-async function splitWithMenu(page: Page, title: string, edge: "right" | "below" = "right") {
-  await openSessionRowMenu(page, title);
-  const action = page.getByRole("menuitem", { name: edge === "right" ? "Show in split view on the right" : "Show in split view below", exact: true });
-  await action.focus();
-  await action.press("Enter");
 }
 
 // headerButtonNames は、ペインの見出しに並ぶボタンの名前を、左から順に返す。
@@ -274,8 +268,9 @@ test("adds a session beside a full row only on the side that has room", async ({
   for (const title of longTitles.slice(1, 3)) await splitWithMenu(page, title);
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(3);
 
-  // 3つ並ぶとこの幅は埋まるので、4つ目は右には足せず、下には足せる。
+  // 3つ並ぶとこの幅は埋まるので、4つ目は右には足せず、下には足せる。行のメニューの分割は、タッチで操作するときに出る。
   const fourth = longTitles[3]!;
+  await fixTouchMode(pane(page, ids[2]!), "Use by touch");
   await openSessionRowMenu(page, fourth);
   const right = page.getByRole("menuitem", { name: "Show in split view on the right", exact: true });
   await expect(right).toBeDisabled();
@@ -690,7 +685,7 @@ test("PCでは分割表示の行に載せると［解除］を出し、押すと
 
 test("asks what goes beside the session shown from its row in the sidebar", async ({ page, installation }) => {
   await openApplication(page, installation);
-  await openNamedShell(page, "Build");
+  await fixTouchMode(pane(page, await openNamedShell(page, "Build")), "Use by touch");
   await openSessionRowMenu(page, "Build");
   await page.getByRole("menuitem", { name: "Show in split view on the right", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "New session on the right" })).toBeVisible();
@@ -877,9 +872,12 @@ test("limits split view to four panes and shows the Japanese desktop layout", as
   await dragSession(page, { title: titles[2]!, target: pane(page, ids[0]!), edge: "bottom" });
   await dragSession(page, { title: titles[3]!, target: pane(page, ids[1]!), edge: "bottom" });
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(4);
+  // 行のメニューの分割は、タッチで操作するときに出る。
+  await fixTouchMode(pane(page, ids[0]!), "Use by touch");
   await openSessionRowMenu(page, titles[4]);
   await expect(page.getByRole("menuitem", { name: "Show in split view on the right" })).toBeDisabled();
   await page.keyboard.press("Escape");
+  await fixTouchMode(pane(page, ids[0]!), "Use by mouse");
   await dragSession(page, { title: titles[4]!, target: pane(page, ids[0]!), edge: "left" });
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(4);
   for (const [index, output] of ["build complete", "GET /health 200 OK", "tests passed", "all services running"].entries()) {

@@ -1,6 +1,7 @@
 import { act, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { currentSettings } from "../settings/settingsStore";
+import { resetDesktopOptimizationForTests, showTouchScreen } from "../testing/desktopOptimization";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +116,7 @@ function sessionRow(name: string): HTMLElement {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resetDesktopOptimizationForTests();
   // つかんでいるセッションはページに1つなので、テストが終えなかったドラッグは次のテストに残る。
   act(() => holdSession(null));
 });
@@ -440,7 +442,16 @@ describe("WorkspaceTree", () => {
     expect(held.result.current).toEqual({ sessionId: "main-shell", fromSplit: false });
   });
 
+  it("PCでマウスを使うとき、ワークスペースのメニューに上下の移動を出さない（ドラッグで並べ替える）", async () => {
+    const user = userEvent.setup();
+    renderTree();
+    await user.click(screen.getByRole("button", { name: "Workspace actions for sshc dev" }));
+
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Rename workspace", "Hide", "Send a command…", "Delete workspace"]);
+  });
+
   it("moves a workspace up and down its menu over the shown workspaces, stepping over hidden ones", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
     const props = renderTree();
     await user.click(screen.getByRole("button", { name: "Workspace actions for Main" }));

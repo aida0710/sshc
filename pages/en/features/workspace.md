@@ -14,7 +14,7 @@ Each session row has a dot for its state, the session name on its first line and
 - **Dot**: green when connected, an amber ring while connecting or reconnecting, faint when it has exited. A filled amber dot means an unread notification
 - **Second line**: the destination while connected. While connecting, reconnecting, after it exits, or when there is a problem, the state takes that place ("reconnecting 2/5", "exited 255", and so on)
 - **Unread notifications**: a session whose program (Claude Code, Codex, ...) sent a notification shows its text under the destination until you open the session
-- **… and ×**: with a mouse, they appear only on the selected row and the row under the pointer. On a computer, the row shows **Duplicate** (another session to the same destination) in place of the **…**, and right-clicking the row opens the **…** menu. On a computer, a session's **…** on this page means that menu. Turn off **Optimize the display for desktop** under **Settings → Appearance** to show the **…** on a computer too
+- **… and ×**: with a mouse, they appear only on the selected row and the row under the pointer. On a computer, the row shows **Duplicate** (another session to the same destination) in place of the **…**, and right-clicking the row opens the **…** menu. On a computer, a session's **…** on this page means that menu. With a mouse, the menu leaves out what dragging does (moving, reordering and splitting). Turn off **Optimize the display for desktop** under **Settings → Appearance** to show the **…**, with every action, on a computer too
 
 ## Built-in workspaces
 
@@ -33,10 +33,10 @@ Connections that LLMs and scripts open with `sshc terminal create` go into Agent
 - **See hidden workspaces**: the heading's **…** → **Show hidden workspaces**. Hidden ones appear dimmed.
 - **Open a session**: **+** on a workspace row. **New session** below the tree opens in the selected session's workspace.
 - **Rename a session**: double-click the session's row, or use its **…** → **Rename**, and the row becomes a name field. Enter saves and Esc cancels (on a phone, use the **…**)
-- **Move**: drag a session onto another workspace's row, or onto a session inside it. Dropped on the row, it goes to the end of that workspace; dropped on a session, it goes just before it. Folded and empty workspaces take drops too. A session's **…** → **Move to workspace** does the same, putting it at the end. At desktop widths, dragging the terminal by the name in its heading onto the same places moves it too
-- **Reorder sessions**: drag a session onto another session of the same workspace to put it just before that one, or onto the workspace's row to put it at the end. A session's **…** → **Move up** / **Move down** does the same (the way on a phone)
-- **Reorder workspaces**: drag a workspace's row onto another workspace. Dropped on its upper half, it goes before that workspace; on its lower half, after it. A workspace's **…** → **Move up** / **Move down** does the same (the way on a phone). Main and Agents can be moved too
-- **A workspace's …** (also a right-click on its row): rename, hide or show, move up or down, [send a command](/en/terminal/commands), delete
+- **Move**: drag a session onto another workspace's row, or onto a session inside it. Dropped on the row, it goes to the end of that workspace; dropped on a session, it goes just before it. Folded and empty workspaces take drops too. On a phone or tablet, use the session's **…** → **Move to workspace**, which puts it at the end. To drag onto a hidden workspace, first choose **…** → **Show hidden workspaces** in the heading. At desktop widths, dragging the terminal by the name in its heading onto the same places moves it too
+- **Reorder sessions**: drag a session onto another session of the same workspace to put it just before that one, or onto the workspace's row to put it at the end. On a phone or tablet, use the session's **…** → **Move up** / **Move down**
+- **Reorder workspaces**: drag a workspace's row onto another workspace. Dropped on its upper half, it goes before that workspace; on its lower half, after it. On a phone or tablet, use the workspace's **…** → **Move up** / **Move down**. Main and Agents can be moved too
+- **A workspace's …** (also a right-click on its row): rename, hide or show, move up or down (on a phone or tablet), [send a command](/en/terminal/commands), delete
 
 Deleting a workspace closes nothing: its sessions move to Main.
 

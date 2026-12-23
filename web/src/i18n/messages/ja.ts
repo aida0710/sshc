@@ -1873,7 +1873,7 @@ export const ja = {
   "appearance.remoteSessionColor": "リモートセッションの枠の色",
   "appearance.desktopOptimizationRow": "PC向けの表示",
   "appearance.desktopOptimization": "PC向けに表示を最適化する",
-  "appearance.desktopOptimizationHint": "PCの大きさの画面では、セッションの行・分割表示の行・SFTPのタブにメニューのボタンを表示せず、右クリックで開きます。代わりに、セッションの行には複製のボタンを、分割表示の行には解除のボタンを表示します。",
+  "appearance.desktopOptimizationHint": "PCの大きさの画面では、セッションの行・分割表示の行・SFTPのタブにメニューのボタンを表示せず、右クリックで開きます。代わりに、セッションの行には複製のボタンを、分割表示の行には解除のボタンを表示します。マウスで操作しているときは、並べ替えや分割など、ドラッグでできる操作をサイドバーのメニューに表示しません。",
   "appearance.remoteSessionColorHint": "接続先に色を設定したリモートセッションでは、その色を使用します。",
   "appearance.remoteSessionColor.accent": "さし色",
   "appearance.remoteSessionColor.custom": "カスタム",

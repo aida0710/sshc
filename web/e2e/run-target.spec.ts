@@ -2,7 +2,7 @@ import { saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal";
-import { openSessionRowMenu } from "./support/sessionRowMenu";
+import { splitWithMenu } from "./support/splitView";
 
 const localVersion = "v0.53.0";
 const remoteVersion = "v0.51.0";
@@ -494,10 +494,7 @@ async function splitRemoteSessionsInRow(page: Page, titles: readonly string[]): 
   const navigation = page.getByRole("navigation", { name: "Primary" });
   await navigation.getByRole("button", { name: titles[0]!, exact: true }).click();
   // 足したセッションが表示中になるので、毎回その右に足す。
-  for (const title of titles.slice(1)) {
-    await openSessionRowMenu(page, title);
-    await page.getByRole("menuitem", { name: "Show in split view on the right", exact: true }).click();
-  }
+  for (const title of titles.slice(1)) await splitWithMenu(page, title);
   const panes = page.locator("[data-split-view-pane]");
   await expect(panes).toHaveCount(titles.length);
   return panes.all();

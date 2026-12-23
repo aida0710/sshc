@@ -3,7 +3,8 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionList } from "./SessionList";
 import type { TerminalSession } from "../api/terminalSessions";
-import { resetDesktopOptimizationForTests, showPhoneLayout, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
+import type { SplitGroup } from "../splitView/splitGroups";
+import { fixTouchModeTo, resetDesktopOptimizationForTests, showPhoneLayout, showTouchScreen, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
 
 const live: TerminalSession = {
   id: "a", kind: "ssh", workspaceId: "default", alias: "bastion", title: "bastion", startedAt: "2026-08-13T09:00:00Z", state: "connected", problem: "",
@@ -43,6 +44,22 @@ async function openRowMenu(user: UserEvent, title: string) {
   await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: title }) });
 }
 
+// splitOfTwo は、a と b のセッションを横に並べた分割表示である。
+const splitOfTwo: SplitGroup = {
+  number: 1,
+  view: { root: { direction: "horizontal", ratio: 50, first: { sessionId: "a" }, second: { sessionId: "b" } }, activeSessionId: "a", focusMode: false, focusRevision: 0 },
+};
+
+// rowMenuItems は、分割表示の中にある bastion の行のメニューを開き、項目の名前を上から順に返す。
+async function rowMenuItems(user: UserEvent): Promise<(string | null)[]> {
+  renderList({ splitGroupBySession: new Map([["a", splitOfTwo]]), onSplitSession: vi.fn(), onRemoveSessionFromSplit: vi.fn() });
+  await openRowMenu(user, "bastion");
+  return screen.getAllByRole("menuitem").map((item) => item.textContent);
+}
+
+// draggedActions は、マウスならドラッグでできる操作である。
+const draggedActions = ["Show in split view on the right", "Show in split view below", "Remove from split view", "Move up", "Move down", "sshc dev"];
+
 afterEach(resetDesktopOptimizationForTests);
 
 describe("SessionList", () => {
@@ -81,6 +98,7 @@ describe("SessionList", () => {
   });
 
   it("offers every other workspace to move a session to", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
     const props = renderList({ sessions: [live] });
     await openRowMenu(user, "bastion");
@@ -269,10 +287,10 @@ describe("SessionList", () => {
   });
 
   it("offers taking a session out of its split only for a session in one", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
-    const group = { number: 1, view: { root: { direction: "horizontal" as const, ratio: 50, first: { sessionId: "a" }, second: { sessionId: "b" } }, activeSessionId: "a", focusMode: false, focusRevision: 0 } };
     const onRemoveSessionFromSplit = vi.fn();
-    renderList({ splitGroupBySession: new Map([["a", group], ["b", group]]), onRemoveSessionFromSplit });
+    renderList({ splitGroupBySession: new Map([["a", splitOfTwo], ["b", splitOfTwo]]), onRemoveSessionFromSplit });
 
     await openRowMenu(user, "bastion");
     await user.click(screen.getByRole("menuitem", { name: "Remove from split view" }));
@@ -401,7 +419,8 @@ describe("SessionList", () => {
     expect(props.onDuplicate).toHaveBeenCalledWith("a");
   });
 
-  it("reorders from the menu so a keyboard can do it too", async () => {
+  it("ドラッグできない画面では、メニューから並べ替える", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
     const props = renderList();
 
@@ -412,6 +431,7 @@ describe("SessionList", () => {
   });
 
   it("moving down to the last place puts the session at the end of its workspace", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
     const props = renderList();
 
@@ -422,6 +442,7 @@ describe("SessionList", () => {
   });
 
   it("offers no move past either end", async () => {
+    showTouchScreen();
     const user = userEvent.setup();
     renderList();
 
@@ -468,6 +489,39 @@ describe("SessionList", () => {
       const menu = screen.getByRole("menu");
       expect(menu.parentElement).toBe(document.body);
       expect(menu.style.top).toBe(`${window.innerHeight - 40 - menuHeight - 4}px`);
+    });
+  });
+
+  describe("行のメニューは", () => {
+    it("PCでマウスを使うとき、ドラッグでできる操作を出さない", async () => {
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session"]);
+    });
+
+    it("自動判定がタッチの画面では、ドラッグの代わりになる操作も出す", async () => {
+      showTouchScreen();
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
+    });
+
+    it("タッチに固定すると、マウスの画面でもドラッグの代わりになる操作を出す", async () => {
+      fixTouchModeTo("touch");
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
+    });
+
+    it("マウスに固定すると、自動判定がタッチの画面でもドラッグでできる操作を出さない", async () => {
+      showTouchScreen();
+      fixTouchModeTo("mouse");
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session"]);
+    });
+
+    it("スマホの組み方では、マウスに固定していてもドラッグの代わりになる操作を出す", async () => {
+      showPhoneLayout();
+      fixTouchModeTo("mouse");
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
+    });
+
+    it("PC向けの表示を切ると、ドラッグの代わりになる操作も出す", async () => {
+      turnDesktopOptimizationOff();
+      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
     });
   });
 
