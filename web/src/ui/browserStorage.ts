@@ -22,6 +22,23 @@ export function writeStoredValue(key: string, value: string): void {
   }
 }
 
+// readTabValue と writeTabValue は、タブ1つのあいだだけ残る sessionStorage を読み書きする。断られたときの扱いは上と同じ。
+export function readTabValue(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeTabValue(key: string, value: string): void {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // 残せなくても、このページのあいだは使える。再読み込みで消えるだけである。
+  }
+}
+
 export function forgetStoredValue(key: string): void {
   try {
     window.localStorage.removeItem(key);

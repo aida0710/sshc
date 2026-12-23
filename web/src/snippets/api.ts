@@ -1,4 +1,5 @@
 import { apiClient } from "../api/client";
+import { readOptions, type ReadScope } from "../api/readScope";
 import { localApiBase } from "../api/remoteEngines";
 import { postJSON, putJSON } from "../api/guards";
 import type { components } from "../api/schema";
@@ -29,10 +30,10 @@ function parsePreview(value: unknown): Preview {
 
 // createSnippetsApi は、base（engineApiBase）のエンジンのスニペットの API である。スニペットを流すのも、そのエンジンが
 // その接続先へ行う。
-export function createSnippetsApi(base: string) {
+export function createSnippetsApi(base: string, reads?: ReadScope) {
   return {
     async library(): Promise<{ snippets: Snippet[]; startup: Startup[] }> {
-      return validateOpenAPISchema<components["schemas"]["SnippetLibrary"]>("SnippetLibrary", await apiClient.read(`${base}/snippets`));
+      return validateOpenAPISchema<components["schemas"]["SnippetLibrary"]>("SnippetLibrary", await apiClient.read(`${base}/snippets`, readOptions(reads)));
     },
     async create(draft: SnippetDraft): Promise<Snippet> { return snippet(await postJSON<unknown>(`${base}/snippets`, draft)); },
     async update(id: string, draft: SnippetDraft): Promise<Snippet> { return snippet(await putJSON<unknown>(`${base}/snippets/${encodeURIComponent(id)}`, draft)); },

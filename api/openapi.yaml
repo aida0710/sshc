@@ -5390,6 +5390,8 @@ components:
         field: { type: string }
         reason: { type: string }
         limit: { type: integer, minimum: 1 }
+        # remote_engine_connect_failed のときの、接続を試し始めてから失敗するまでの秒数。1秒に満たなければ無い。
+        waitedSeconds: { type: integer, minimum: 1 }
         # 設定ファイル（OpenVPN の .ovpn）の中の誤りでは、断った指示の名前が入る。行番号は
         # line に入る。どちらも engine が決めた語と数だけで、設定ファイルの中身は載せない。
         directive: { type: string }

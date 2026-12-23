@@ -1,5 +1,6 @@
 import { localApiBase } from "../api/remoteEngines";
 import { apiClient } from "../api/client";
+import { readOptions, type ReadScope } from "../api/readScope";
 import { issueAction, postJSON, sendJSON } from "../api/guards";
 import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
@@ -101,13 +102,13 @@ function validateRestore(value: unknown): RestoreTrashResponse {
 
 // createKeysApi is this API of the engine at base (engineApiBase): this machine's, or a run target's as this
 // machine's engine forwards it.
-export function createKeysApi(base: string): KeysApi {
+export function createKeysApi(base: string, reads?: ReadScope): KeysApi {
   return {
     async inventory() {
-      return validateInventory(await apiClient.read(`${base}/keys`));
+      return validateInventory(await apiClient.read(`${base}/keys`, readOptions(reads)));
     },
     async algorithms() {
-      return validateAlgorithms(await apiClient.read(`${base}/keys/algorithms`));
+      return validateAlgorithms(await apiClient.read(`${base}/keys/algorithms`, readOptions(reads)));
     },
     generate: (input) =>
       postJSON<GenerateKeyResponse>(`${base}/keys`, {
@@ -156,7 +157,7 @@ export function createKeysApi(base: string): KeysApi {
     trash: (keyId) =>
       apiClient.mutate<TrashKeyResponse>(`${base}/keys/${encodeURIComponent(keyId)}/trash`, { method: "POST" }),
     async listTrash() {
-      return validateTrashList(await apiClient.read(`${base}/trash`));
+      return validateTrashList(await apiClient.read(`${base}/trash`, readOptions(reads)));
     },
     async restore(entryId) {
       return validateRestore(await apiClient.mutate<unknown>(

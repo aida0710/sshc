@@ -117,7 +117,11 @@ test("keeps the browser registration separate from the origin-scoped CSRF token"
   expect(await page.evaluate(() => window.localStorage.getItem("sshc.browser.registration.v1"))).toMatch(
     /^[A-Za-z0-9_-]{43}$/,
   );
-  expect(await page.evaluate(() => Object.keys(window.sessionStorage))).toEqual(["sshc.session.csrf"]);
+  // どのsshcエンジンを選んでいるかは、このマシンの設定を読んでから、タブごとに置く。
+  await expect.poll(() => page.evaluate(() => Object.keys(window.sessionStorage).sort())).toEqual(
+    ["sshc.remote-session.run-target.v1", "sshc.session.csrf"],
+  );
+  expect(await page.evaluate(() => window.sessionStorage.getItem("sshc.remote-session.run-target.v1"))).toBe("");
   expect(await page.evaluate(() => window.sessionStorage.getItem("sshc.session.csrf"))).toMatch(
     /^[A-Za-z0-9_-]{43}$/,
   );
@@ -128,11 +132,11 @@ test("keeps the browser registration separate from the origin-scoped CSRF token"
   const stored = await page.evaluate(() => ({
     keys: Object.keys(window.localStorage).sort(),
     language: window.localStorage.getItem("sshc.language"),
-    session: window.sessionStorage.length,
+    session: Object.keys(window.sessionStorage).sort(),
   }));
   expect(stored.keys).toEqual(["sshc.browser.registration.v1", "sshc.language"]);
   expect(["en", "ja"]).toContain(stored.language);
-  expect(stored.session).toBe(1);
+  expect(stored.session).toEqual(["sshc.remote-session.run-target.v1", "sshc.session.csrf"]);
 });
 
 test("keeps the chosen appearance, and writes nothing else", async ({ page, installation }) => {

@@ -9,32 +9,43 @@ const maximumFileRequests = maximumLongRequests - 1;
 // 3本までにし、そのうちファイルを運ぶ要求は2本までにする。
 const maximumForwardedRequests = 3;
 const maximumForwardedFileRequests = maximumForwardedRequests - 1;
+// 画面に出していないエンジンにも、通知の印のためと、裏で続く転送のために要求を送る。そのエンジンが応答しなくても、画面に出して
+// いるエンジンの答えが来るように、取り次ぐ要求の最後の1本は、画面に出しているエンジンに残す。
+const maximumForwardedRequestsBehind = maximumForwardedRequests - 1;
 
 const forwardedRequestPrefix = "/api/v1/engines/";
 
-// LongRequest は、答えるまでに長くかかる要求である。transfer は、1つの転送を分けて送る要求に付ける、その転送の名前。
-export type LongRequest = { forwarded: boolean; file: boolean; transfer?: string };
+// LongRequest は、答えるまでに長くかかる要求である。engine は、取り次ぐ先のエンジンの、パスに書いた名前。このマシンのエンジンが
+// 自分で答える要求では null。transfer は、1つの転送を分けて送る要求に付ける、その転送の名前。
+export type LongRequest = { engine: string | null; file: boolean; transfer?: string };
 
 // ConnectionUse は、接続を使っているか待っている1つの要求である。start は、接続を渡して待ちを終える。
 type ConnectionUse = { request: LongRequest; start: () => void };
 
 const running = new Set<ConnectionUse>();
 const waiting: ConnectionUse[] = [];
+let shownEngine: string | null = null;
+
+// showForwardedEngine は、画面に出しているエンジン（null はこのマシン）を伝える。取り次ぐ要求の最後の1本は、このエンジンに残す。
+export function showForwardedEngine(alias: string | null): void {
+  shownEngine = alias === null ? null : encodeURIComponent(alias);
+  startWaiting();
+}
 
 // longRequest は、接続の数を限る要求かを判定する。すぐ終わる要求なら null を返す。ダウンロードの管理から始めた
 // ダウンロード（jobId が付く）は、始める前に自分の接続を取っている（DownloadConnections）ので、ここでは限らない。
 // `/api/v1/engines`（リモートセッションの一覧）はSSHを通らない。
 export function longRequest(method: string, path: string): LongRequest | null {
   const url = new URL(path, "http://engine.invalid");
-  const forwarded = path.startsWith(forwardedRequestPrefix);
+  const engine = path.startsWith(forwardedRequestPrefix) ? path.slice(forwardedRequestPrefix.length).split("/")[0]! : null;
   if (/\/sftp\/[^/]+\/uploads\/[^/]+$/.test(url.pathname) && method.toUpperCase() === "PATCH") {
-    return { forwarded, file: true, transfer: url.pathname };
+    return { engine, file: true, transfer: url.pathname };
   }
-  if (!forwarded) return null;
+  if (engine === null) return null;
   // ここで判定するのは、このマシンのsshcエンジンがファイルとして取り次ぐ要求である（internal/httpserver/remote_engine_forwards.go
   // の forwardedRoutes の `file`）。
-  if (!/\/sftp\/[^/]+\/(download|archive|preview|thumbnail|text)$/.test(url.pathname)) return { forwarded, file: false };
-  return url.searchParams.has("jobId") ? null : { forwarded, file: true };
+  if (!/\/sftp\/[^/]+\/(download|archive|preview|thumbnail|text)$/.test(url.pathname)) return { engine, file: false };
+  return url.searchParams.has("jobId") ? null : { engine, file: true };
 }
 
 // withinConnectionLimit は、使える接続が空いてから要求を送る。待っているあいだに中止された要求は送らない。答えのヘッダーが
@@ -95,12 +106,21 @@ function nextWaiting(): ConnectionUse | undefined {
   return next;
 }
 
-function connectionFree({ forwarded, file }: LongRequest): boolean {
+function connectionFree({ engine, file }: LongRequest): boolean {
   if (running.size >= maximumLongRequests) return false;
   if (file && runningCount((request) => request.file) >= maximumFileRequests) return false;
-  if (!forwarded) return true;
-  if (runningCount((request) => request.forwarded) >= maximumForwardedRequests) return false;
-  return !file || runningCount((request) => request.forwarded && request.file) < maximumForwardedFileRequests;
+  if (engine === null) return true;
+  if (runningCount(isForwarded) >= maximumForwardedRequests) return false;
+  if (engine !== shownEngine && runningCount(isForwardedBehind) >= maximumForwardedRequestsBehind) return false;
+  return !file || runningCount((request) => isForwarded(request) && request.file) < maximumForwardedFileRequests;
+}
+
+function isForwarded({ engine }: LongRequest): boolean {
+  return engine !== null;
+}
+
+function isForwardedBehind(request: LongRequest): boolean {
+  return isForwarded(request) && request.engine !== shownEngine;
 }
 
 function runningOfTransfer({ transfer }: LongRequest): number {

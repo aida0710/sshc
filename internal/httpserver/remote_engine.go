@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
 	"sshc/internal/remoteengine"
 	"sshc/internal/sshclient"
+	"sshc/internal/terminal"
 	"sshc/internal/validate"
 )
 
@@ -28,12 +30,19 @@ type remoteEngineRequest struct {
 
 // remoteEngineConnectFailure は、接続先への SSH の接続ができなかった理由の語である。
 // CLI と画面が理由ごとの直し方を添える。ホスト鍵の理由（知らない鍵、変わった鍵、失効させた鍵）は、
-// ターミナルと SFTP と同じ語にする（hostKeyProblem）。
+// ターミナルと SFTP と同じ語にする（hostKeyProblem）。応答が無い、断られたなどの理由も、ターミナルの自動再接続と
+// 同じ語にする（connectFailureProblem）。
 func remoteEngineConnectFailure(err error) string {
 	if errors.Is(err, sshclient.ErrPromptUnavailable) {
 		return "prompt_unavailable"
 	}
 	if reason, ok := hostKeyProblem(err); ok {
+		return reason
+	}
+	if errors.Is(err, sshclient.ErrAuthenticationRejected) {
+		return "authentication_rejected"
+	}
+	if reason := connectFailureProblem(err); reason != terminal.ProblemReconnectFailed {
 		return reason
 	}
 	return "connection_failed"
@@ -94,6 +103,7 @@ func remoteEngineFailure(err error) (status int, payload problemPayload, known b
 	case errors.As(err, &connectErr):
 		return http.StatusBadGateway, problemPayload{
 			Code: "remote_engine_connect_failed", Reason: remoteEngineConnectFailure(connectErr.Err),
+			WaitedSeconds: int(connectErr.Waited.Round(time.Second) / time.Second),
 		}, true
 	case errors.As(err, &incompatible):
 		// detail は接続先のバージョンだけである。このマシンのバージョンは画面と CLI が知っている。

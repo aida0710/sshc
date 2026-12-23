@@ -3581,6 +3581,7 @@ export interface components {
             field?: string;
             reason?: string;
             limit?: number;
+            waitedSeconds?: number;
             directive?: string;
             runTargetCompatibility?: components["schemas"]["RunTargetCompatibilityPair"];
             authenticationRoutes?: components["schemas"]["AuthenticationRouteChanges"];

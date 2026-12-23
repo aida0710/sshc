@@ -150,8 +150,8 @@ export function createSftpApi(base: string) {
       const query = path === "" ? "" : `?path=${encodeURIComponent(path)}`;
       return validateOpenAPISchema<LocalListing>("SFTPLocalListing", await apiClient.read(`${base}/sftp/local/entries${query}`));
     },
-    async listTransfers(): Promise<TransferJobList> {
-      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await apiClient.read(`${base}/sftp/transfers`));
+    async listTransfers(signal?: AbortSignal): Promise<TransferJobList> {
+      return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await apiClient.read(`${base}/sftp/transfers`, signal === undefined ? {} : { signal }));
     },
     async moveTransfer(id: string, move: TransferQueueMove): Promise<TransferJobList> {
       return validateOpenAPISchema<TransferJobList>("SFTPTransferJobList", await postJSON<unknown>(`${base}/sftp/transfers/${encodeURIComponent(id)}/queue-position`, { move }, { locallyHandledCodes: transferProblems }));

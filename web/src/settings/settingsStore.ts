@@ -28,9 +28,9 @@ export {
 //
 // 設定の画面は、選んでいるリモートセッションのエンジンの設定を出し、変えたものもそのエンジンへ書く（useSettings）。
 // 画面だけが読む設定（テーマ、言語、フォント、ターミナルの表示と操作。screenPreset.ts）は、どれを選んでいても、
-// このマシンのエンジンのものを読む（useThisMachineSettings）。目の前の機器に合わせた設定だからである。どれを選んで
-// いるか（runTarget）と、このブラウザの画面の並び（interface: SFTP のタブ、たたんだワークスペースなど）も、
-// このマシンのエンジンに残す。
+// このマシンのエンジンのものを読む（useThisMachineSettings）。目の前の機器に合わせた設定だからである。このブラウザの
+// 画面の並び（interface: SFTP のタブ、たたんだワークスペースなど）も、このマシンのエンジンに残す。どれを選んで
+// いるかはタブごとに持ち、エンジンには最後に選んだものだけを残す（tabRunTarget.ts）。
 
 // A setting changed on another synced machine arrives with the next sync; a few seconds keeps this browser in
 // step without a request per keystroke.
@@ -108,14 +108,15 @@ export function useSettings(): SettingsState {
 // ほかのページは選んでいるリモートセッションのエンジン（選んでいなければこのマシン）である。
 export type SettingsLibrary = "thisMachine" | "shownEngine";
 
-function subscribeThisMachine(listener: () => void) {
+// subscribeThisMachineSettings は、このマシンのエンジンの設定の変わり目を知らせる。React の外で読むコードも使う。
+export function subscribeThisMachineSettings(listener: () => void): () => void {
   return thisMachineSettings.subscribe(listener);
 }
 
 // useSettingsOf は、library のエンジンの設定。
 export function useSettingsOf(library: SettingsLibrary): SettingsState {
   return useSyncExternalStore(
-    library === "thisMachine" ? subscribeThisMachine : subscribeShown,
+    library === "thisMachine" ? subscribeThisMachineSettings : subscribeShown,
     () => (library === "thisMachine" ? thisMachineSettings : shownSettings()).snapshot(),
   );
 }
@@ -136,9 +137,14 @@ export function currentSettings(): SettingsDocument | null {
   return shownSettings().snapshot().document;
 }
 
-// currentThisMachineSettings は、React の外で読む useThisMachineSettings である。
+// thisMachineSettingsState は、React の外で読む useThisMachineSettings である。読めなかったかどうかも分かる。
+export function thisMachineSettingsState(): SettingsState {
+  return thisMachineSettings.snapshot();
+}
+
+// currentThisMachineSettings は、このマシンのエンジンの設定。まだ読んでいなければ null。
 export function currentThisMachineSettings(): SettingsDocument | null {
-  return thisMachineSettings.snapshot().document;
+  return thisMachineSettingsState().document;
 }
 
 // presetInUse is the preset this machine uses: the one the engine resolved, or the standard preset.
@@ -171,10 +177,13 @@ export function useSettingsSync(enabled: boolean, runTarget: string | null = nul
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [enabled]);
-  // 替えた先のリモートセッションの設定を読む。このマシンの設定は読み直さない。選んだことを書いている途中で読むと、
-  // 選ぶ前の設定が返るため。
+  // 替えた先のリモートセッションの設定を読む。このマシンの設定は、どれを選んでも変わらないので読み直さない。離れた
+  // エンジンの読み取りは終わらせる。答えないエンジンの答えを待つあいだ、次の読み直しも始まらないためである。
   useEffect(() => {
-    if (enabled && runTarget !== null) void settingsOf(runTarget).refresh();
+    if (!enabled || runTarget === null) return;
+    const settings = settingsOf(runTarget);
+    void settings.refresh();
+    return () => settings.endRefresh();
   }, [enabled, runTarget]);
   usePolling(refreshSettings, { intervalMs: settingsPollIntervalMs, enabled, whileHidden: true });
   const thisMachine = useThisMachineSettings();

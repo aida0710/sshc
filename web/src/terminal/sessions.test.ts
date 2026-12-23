@@ -1053,3 +1053,20 @@ describe("a session's stream showing its program progress change", () => {
     expect(terminalSessions).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("エンジンの切り替え", () => {
+  it("答えないリモートへ切り替えて戻ると、一覧を読み直すまで読み込み中のままになる", async () => {
+    const listed = { sessions: [{ id: "a", state: "connected" }], maxSessions: 50 } as never;
+    const neverAnswers = () => new Promise<never>(() => undefined);
+    const r100 = api({ terminalSessions: vi.fn().mockResolvedValueOnce(listed).mockImplementation(neverAnswers) });
+    const mirage = api({ terminalSessions: vi.fn(neverAnswers) });
+    const { result, rerender } = renderHook(({ engine }) => useTerminalSessions(engine, translate), { initialProps: { engine: r100 } });
+    await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+
+    rerender({ engine: mirage });
+    rerender({ engine: r100 });
+    // 読み終えていて0件だと、分割表示は閉じたセッションとして片付け、画面は Home へ移る（useHomeWithoutSessions）。
+    expect(result.current.sessions).toHaveLength(0);
+    expect(result.current.loaded).toBe(false);
+  });
+});

@@ -74,10 +74,32 @@ describe("settingsStore with a remote session chosen", () => {
       return new Promise((resolve) => { answer = resolve; });
     });
     const { result } = renderHook(() => useSettingsSync(true, "r100"));
-    await waitFor(() => expect(vi.mocked(apiClient.read)).toHaveBeenCalledWith("/api/v1/engines/r100/settings"));
+    await waitFor(() => expect(vi.mocked(apiClient.read)).toHaveBeenCalledWith("/api/v1/engines/r100/settings", expect.anything()));
     expect(result.current).toBe(false);
     await act(async () => { answer(settingsDocument({ machineId: remoteMachineId })); });
     await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it("設定を答えないエンジンを離れて選び直すと、前の答えを待たずに読み直す", async () => {
+    twoEngines();
+    const unanswered: AbortSignal[] = [];
+    vi.mocked(apiClient.read).mockImplementation(async (path: string, options) => {
+      if (path === "/api/v1/settings") return settingsDocument({ machineId: thisMachineId });
+      return new Promise((_resolve, reject) => {
+        const signal = options!.signal!;
+        unanswered.push(signal);
+        signal.addEventListener("abort", () => reject(signal.reason as Error));
+      });
+    });
+    const initialProps: { runTarget: string | null } = { runTarget: "r100" };
+    const { rerender } = renderHook(({ runTarget }: { runTarget: string | null }) => useSettingsSync(true, runTarget), { initialProps });
+    await waitFor(() => expect(unanswered).toHaveLength(1));
+
+    rerender({ runTarget: null });
+    expect(unanswered[0]!.aborted).toBe(true);
+    rerender({ runTarget: "r100" });
+    await waitFor(() => expect(unanswered).toHaveLength(2));
+    expect(unanswered[1]!.aborted).toBe(false);
   });
 
   it("draws with this machine's settings again once localhost is chosen, and the remote one's at once when it is chosen again", async () => {

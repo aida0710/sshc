@@ -220,6 +220,9 @@ export function useTerminalSessions(
   useEffect(() => {
     refreshGeneration.retire();
     mutationGeneration.retire();
+    // 空にした一覧を、読み終えた一覧として渡さない。相手が答える前に元のエンジンへ戻ると、前の答えの印だけが残って
+    // いて、開いているセッションが閉じたものとして片付けられるためである。
+    setAnsweredApi(null);
     setSessions([]);
     setClosed([]);
     setMaxSessions(0);

@@ -10,7 +10,6 @@ import {
   currentShownRunTarget,
   chooseThisMachinePreset,
   currentThisMachineSettings,
-  interfaceState,
   presetInUse,
   updateThisMachinePreset,
   useShownRunTarget,
@@ -18,6 +17,7 @@ import {
   type SettingsDocument,
   type SettingsPreset,
 } from "./settingsStore";
+import { currentTabRunTarget, useTabRunTarget } from "./tabRunTarget";
 
 // 画面だけが読む設定（テーマ、さし色、リモートセッションの枠の色、ターミナルの表示と操作、タッチ操作、通知音
 // など）を、どのプリセットから読むか。
@@ -62,7 +62,7 @@ export function currentScreenPreset(): SettingsPreset {
 export function isScreenPresetSettled(): boolean {
   const thisMachine = currentThisMachineSettings();
   if (thisMachine === null) return false;
-  const startsOnThisMachine = currentShownRunTarget() === null && interfaceState(thisMachine, "runTarget") === "";
+  const startsOnThisMachine = currentShownRunTarget() === null && currentTabRunTarget() === null;
   return startsOnThisMachine || currentChosenScreenPresetsRead();
 }
 
@@ -70,6 +70,7 @@ export function isScreenPresetSettled(): boolean {
 export function useScreenPresetSettled(): boolean {
   useThisMachineSettings();
   useShownRunTarget();
+  useTabRunTarget();
   useChosenScreenPresetsRead();
   return isScreenPresetSettled();
 }

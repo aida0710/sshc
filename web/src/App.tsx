@@ -17,7 +17,6 @@ import { ShownMachineWording, useLanguage } from "./i18n/context";
 import { InspectorPane, InspectorToggle } from "./ui/Inspector";
 import { PageChromeContext, type PageChrome } from "./ui/pageChrome";
 import { useTheme } from "./theme/context";
-import { usePolling } from "./ui/usePolling";
 import { RouteSkeleton } from "./ui/RouteSkeleton";
 import { sectionPath, type Section } from "./routing/sectionRoute";
 import { connectionLocation } from "./routing/connectionRoute";
@@ -39,7 +38,7 @@ import { useSessionProblemToast } from "./terminal/useSessionProblemToast";
 import { useRunTargetLink } from "./terminal/useRunTargetLink";
 import { useRunTargets } from "./terminal/useRunTargets";
 import { TransferNotifications } from "./sftp/TransferNotifications";
-import { transferManagersToFollow } from "./sftp/transferManager";
+import { useTransferQueuePolling } from "./sftp/useTransferQueuePolling";
 import { localHostAlias } from "./sftp/localHost";
 import { useTransferUnloadWarning } from "./sftp/useTransferUnloadWarning";
 import { ErrorDiagnosticNotice } from "./shell/ErrorDiagnosticNotice";
@@ -102,8 +101,6 @@ import { TerminalRestorePrompt } from "./terminal/TerminalRestorePrompt";
 import { useFocusBackAfterInert } from "./ui/useFocusBackAfterInert";
 import { Icon } from "./ui/icons";
 import { IconButton } from "./ui/IconButton";
-
-const transferReconcileIntervalMs = 2_000;
 
 type AppProps = {
   bootstrap: () => Promise<SessionState>;
@@ -363,10 +360,14 @@ export function App({
     return { ...(canSplitRight ? { right: ask("right") } : {}), ...(canSplitBelow ? { bottom: ask("bottom") } : {}) };
   }, [requestSplit, splitTargetId, canSplitRight, canSplitBelow]);
 
-  // ターミナルの領域を見せる。リモートセッションを切り替えたときの接続の経過は、そこに出る。
+  // ターミナルの領域を見せて、打てるようにする。リモートセッションを切り替えたときの接続の経過は、そこに出る。選んで
+  // いるリモートセッションをほかの画面からもう一度選んだときは、出ているセッションが替わらないので、見せた回数
+  // （terminalShowings）でフォーカスを求める。
+  const [terminalShowings, setTerminalShowings] = useState(0);
   const showTerminalArea = useCallback(() => {
     closeNavigation();
     navigate("Terminal");
+    setTerminalShowings((count) => count + 1);
   }, [closeNavigation, navigate]);
   // 選んでいる sshc エンジンの Vault の画面を開く。リモートセッションの Vault が無いときは、そこで作る。
   const openVault = useCallback(() => {
@@ -422,14 +423,7 @@ export function App({
     jumping: sessionJump.jumping !== null, isGone: isClosedSession, show: sessionJump.show,
   });
 
-  // Transfers run in the engine, so the queue keeps up even while this tab is
-  // hidden; a couple of seconds is fast enough for progress and cheap enough
-  // for the engine.
-  // The queue of the engine shown is read, and so is that of any other engine this browser is moving a file for:
-  // its jobs go on behind, and the next one starts from what the engine lists.
-  usePolling(() => Promise.all(transferManagersToFollow(runTargets.selected).map((manager) => manager.reconcile())).then(() => undefined), {
-    intervalMs: transferReconcileIntervalMs, enabled: state === "ready", whileHidden: true, immediately: true,
-  });
+  useTransferQueuePolling(runTargets.selected, state === "ready");
   useTransferUnloadWarning(runTargets.selected);
 
   const unreadSessions = useTerminalNotifications(terminalSessions.sessions, {
@@ -712,6 +706,8 @@ export function App({
                       onOpenThisMachineUpdate={openThisMachineUpdate}
                       overviewEntries={overviewEntries}
                       onShowSession={showSession}
+                      jumping={sessionJump.jumping !== null}
+                      showings={terminalShowings}
                     />
                   </div>
                 ) : null}

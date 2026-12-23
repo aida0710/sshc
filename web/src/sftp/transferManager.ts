@@ -4,6 +4,7 @@ import {
 import { defaultLargeFileChunkBytes, defaultLargeFileParallelism, defaultLargeFileThreshold } from "./transferDefaults";
 import { failureCode } from "../api/client";
 import type { DownloadConnection } from "../api/downloadConnections";
+import { createEndableRead } from "../api/endableRead";
 import { engineApiBase } from "../api/remoteEngines";
 import { createSftpApi, sftpApi, type TransferJob, type TransferJobList, type TransferKind, type TransferQueueMove } from "./api";
 import { DownloadPlane } from "./downloadPlane";
@@ -101,6 +102,7 @@ export class SFTPTransferManager {
   // engineRemoved は、このsshcエンジンがリモートセッションの一覧から外されているか。追加し直されて一覧を読めるまで、
   // 転送を始めない。
   private engineRemoved = false;
+  private readonly queuePoll = createEndableRead((signal) => this.reconcile(signal));
   private active = 0;
   private maxConcurrent: number;
   private processingStopped = false;
@@ -150,9 +152,14 @@ export class SFTPTransferManager {
   subscribe = (listener: () => void): (() => void) => this.ledger.subscribe(listener);
   subscribeNotices = (listener: () => void): (() => void) => this.ledger.subscribeNotices(listener);
 
-  async reconcile(): Promise<void> {
+  // pollQueue は、画面が一定の間隔で呼ぶ一覧の読み取りである。前の答えを待っているあいだは始めない。待つ相手がいなく
+  // なったものは endQueuePoll で終わらせる。
+  pollQueue(): Promise<void> { return this.queuePoll.start(); }
+  endQueuePoll(): void { this.queuePoll.end(); }
+
+  async reconcile(signal?: AbortSignal): Promise<void> {
     const requestedAt = this.ledger.generation();
-    const listed = await this.listQueue();
+    const listed = await this.listQueue(signal);
     const serverIds = new Set(listed.jobs.map((job) => job.id));
     if (listed.jobs.length > maxTransferJobs || serverIds.size !== listed.jobs.length) {
       throw new Error("sftp_transfer_limit");
@@ -166,9 +173,9 @@ export class SFTPTransferManager {
     this.kick();
   }
 
-  private async listQueue(): Promise<TransferJobList> {
+  private async listQueue(signal: AbortSignal | undefined): Promise<TransferJobList> {
     try {
-      const listed = await this.api.listTransfers();
+      const listed = await this.api.listTransfers(signal);
       this.engineRemoved = false;
       return listed;
     } catch (error) {

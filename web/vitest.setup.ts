@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetSettingsForTests } from "./src/settings/settingsStore";
+import { forgetTabRunTargetForTests } from "./src/settings/tabRunTarget";
 
 // Monaco does not run in jsdom. In the unit tests the Monaco field of CodeField (src/editor/MonacoCodeField.tsx) is a
 // text area with the same name, text and events; the e2e tests drive the real editor.
@@ -88,4 +89,5 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   resetSettingsForTests();
+  forgetTabRunTargetForTests();
 });

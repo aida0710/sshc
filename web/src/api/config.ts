@@ -131,7 +131,7 @@ export function createConfigApi(base: string, reads?: ReadScope) {
         { name, destination, ...(authenticationRoutes === undefined ? {} : { authenticationRoutes }) }));
     },
     async history(): Promise<HistoryEntry[]> {
-      return validateHistory(await apiClient.read(`${base}/history`));
+      return validateHistory(await apiClient.read(`${base}/history`, readOptions(reads)));
     },
     async restore(transactionId: string, path: string, authenticationRoutes?: AuthenticationRouteConfirmation): Promise<SaveResult> {
       return validateSaveResult(await postJSON<unknown>(`${base}/history/restore`,
@@ -143,7 +143,7 @@ export function createConfigApi(base: string, reads?: ReadScope) {
       return validateUndoChangeResult(await postJSON<unknown>(`${base}/history/undo`, { transactionId }));
     },
     async pendingChanges(transactionId: string): Promise<PendingChanges> {
-      return validatePendingChanges(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}`));
+      return validatePendingChanges(await apiClient.read(`${base}/history/pending/${encodeURIComponent(transactionId)}`, readOptions(reads)));
     },
     async recover(transactionId: string, action: "complete" | "rollback"): Promise<void> {
       await postJSON<unknown>(`${base}/history/recover`, { transactionId, action });

@@ -120,7 +120,7 @@ func (e *IncompatibleEngineError) Error() string {
 // /cli/session で受け取る。transport は、この認証情報を受け取ったエンジンへだけ接続する。
 type remoteSession struct {
 	engineIdentity
-	transport *http.Transport
+	transport linkTransport
 	cookie    string
 	csrf      string
 }
@@ -138,8 +138,8 @@ func (s *remoteSession) client() *http.Client {
 
 // newSessionTransport は、identity のエンジンへだけ接続する Transport を返す。新しく開く
 // TCP の接続ごとに、認証情報を送る前に相手の身元を確かめる。
-func newSessionTransport(link *hostLink, identity engineIdentity) *http.Transport {
-	return &http.Transport{
+func newSessionTransport(link *hostLink, identity engineIdentity) linkTransport {
+	return linkTransport{link: link, Transport: &http.Transport{
 		// 宛先は接続先から見た 127.0.0.1:<identity.port> だけである。要求の URL が別の
 		// ポートを指していても、そこへは開かない。
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
@@ -149,7 +149,7 @@ func newSessionTransport(link *hostLink, identity engineIdentity) *http.Transpor
 			return link.dialProven(ctx, identity)
 		},
 		DisableCompression: true,
-	}
+	}}
 }
 
 // remoteEngine は、実行先に足した接続先のエンジンひとつである。
@@ -207,7 +207,7 @@ func (e *remoteEngine) current(ctx context.Context) (*remoteSession, error) {
 // attachLimit は、認証情報の受け取りひとつの上限である。SSH の接続を待ち、handoff を読み、
 // /cli/session の答えを受け取るまでの、各段の上限の和にする。
 func (e *remoteEngine) attachLimit() time.Duration {
-	return e.link.attemptLimit + handoffLimit + e.sessionLimit
+	return e.link.limits.attempt + handoffLimit + e.sessionLimit
 }
 
 // forget は、断られた認証情報を捨てる。次の要求で受け取り直す。

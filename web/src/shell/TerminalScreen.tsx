@@ -70,7 +70,14 @@ export function TerminalScreen({
   onOpenThisMachineUpdate,
   overviewEntries,
   onShowSession,
+  jumping,
+  showings,
 }: {
+  // showings は、リモートセッションを選んで、ターミナルの領域を見せた回数。増えると、出ているセッションに
+  // フォーカスする。
+  showings: number;
+  // jumping は、ほかの実行先のセッションを選んで、その実行先の一覧を待っている途中かどうか（useShowSessionOnRunTarget）。
+  jumping: boolean;
   // overviewEntries は、スマホのセッションの全体表示に並べるセッション（今のエンジンの、サイドバーに出ているもの）。
   overviewEntries: readonly ActivitySession[];
   // onShowSession は、全体表示で選んだセッションをターミナルに出す。
@@ -117,10 +124,31 @@ export function TerminalScreen({
   const waitingForEngine = refusal === null && (!terminalSessions.loaded || (runTarget !== null && terminalSessions.opening));
   // listed は、今の実行先の一覧を読み終え、そのターミナルを画面に出せるかである。
   const listed = terminalSessions.loaded && refusal === null;
-  // onScreenChanges は、画面に出す実行先のターミナルが替わった（実行先を替えて、その一覧を読み終えた）回数である。
-  // 替わると、出したセッションにフォーカスする（focusRequest）。戻ってきた実行先のターミナルは描き直さないので、
-  // 分割の focusRevision だけでは、選んだときのフォーカスが入らない。
-  const onScreenChanges = useChangeCount(listed ? runTarget : undefined);
+  // The terminals of a run target stay mounted while another is shown, so that coming back finds their scrollback,
+  // the size the text was zoomed to and what was being typed. A run target's own list is read again when it is shown;
+  // until it answers, and while it is behind another, its terminals are drawn from what it listed last.
+  const kept = useRef(new Map<string | null, ShownTerminals>()).current;
+  if (listed) {
+    // A terminal draws with the appearance its connection asks for. Those settings are read after the engine is
+    // chosen, and are another engine's while it is behind: until this engine's are read, its terminals keep the ones
+    // they were drawn with. A terminal given another font changes its size, and the program in it is told.
+    const hostSettings = hostSettingsToDrawWith({ current: { hostAppearance, hostVPN }, read: hostSettingsRead, drawnWith: kept.get(runTarget) });
+    kept.set(runTarget, { runTarget, sessions: terminalSessions.sessions, splitView, api, ...hostSettings });
+  }
+  for (const keptRunTarget of kept.keys()) {
+    if (keptRunTarget !== null && keptRunTarget !== runTarget && !runTargets.engines.includes(keptRunTarget)) kept.delete(keptRunTarget);
+  }
+  // usable は、今の実行先のターミナルに打てるかである。戻ってきた実行先のターミナルは、バックグラウンドで保持して
+  // いて入出力がつながったままなので、一覧が届くのを待たずに打てる。待つと、そのあいだに打った文字がどこにも届かない。
+  // セッションを選んで開いている途中（jumping）は、前に開いていたターミナルが先に出るので、選んだものが出るまで
+  // 打たせない。
+  const usable = listed || (refusal === null && !jumping && kept.has(runTarget));
+  // onScreenChanges は、画面に出ていて打てる実行先が替わった回数である。替わると、出したセッションにフォーカスする
+  // （focusRequest）。戻ってきた実行先のターミナルは描き直さないので、分割の focusRevision だけでは、選んだときの
+  // フォーカスが入らない。ほかの画面を見ているあいだに替わったときは、ターミナルが見えたときに数える。
+  const usableOnScreen = useRef<string | null | undefined>(undefined);
+  if (visible) usableOnScreen.current = usable ? runTarget : undefined;
+  const onScreenChanges = useChangeCount(usableOnScreen.current);
   const t = useTranslate();
   const sessionClosing = useSessionClosing();
   const session = terminalSessions.sessions.find((session) => session.id === activeSessionId) ?? null;
@@ -146,6 +174,8 @@ export function TerminalScreen({
   // A kept terminal is not on the screen whatever the section, and what its stream says about its session is left for
   // the list to say when its run target is shown again: the list this screen holds is another engine's.
   const terminalRenderer = (shown: ShownTerminals, onScreen: boolean) => function renderTerminal(session: TerminalSession, { splitPane, headerDrag, inPane }: PaneRendering) {
+    // 一覧を読み直しているあいだ、アプリの activeSessionId は空なので、描いている分割表示の選択を使う。
+    const active = onScreen && visible && shown.splitView.state.activeSessionId === session.id;
     const appearance = resolveAppearance(
       session.alias === undefined
         ? undefined
@@ -159,9 +189,9 @@ export function TerminalScreen({
         <TerminalView
           key={session.id}
           session={session}
-          active={onScreen && visible && activeSessionId === session.id}
+          active={active}
           inPane={inPane}
-          focusRequest={shown.splitView.state.focusRevision + onScreenChanges}
+          focusRequest={shown.splitView.state.focusRevision + onScreenChanges + showings}
           splitPane={splitPane}
           headerDrag={headerDrag}
           {...(shown.splitView.compact ? {} : { onSplit: (edge: PaneEdge) => shown.splitView.requestSplit({ targetSessionId: session.id, edge }) })}
@@ -169,7 +199,7 @@ export function TerminalScreen({
           {...(shown.splitView.groupBySession.has(session.id) ? { onRemoveFromSplit: () => shown.splitView.removeFromSplit(session.id) } : {})}
           api={shown.api}
           {...(shown.runTarget === null ? {} : { runTarget: shown.runTarget })}
-          searchShortcutActive={onScreen && visible && activeSessionId === session.id}
+          searchShortcutActive={active}
           {...(settings.fontSize === undefined
             ? {}
             : { fontSize: settings.fontSize })}
@@ -237,20 +267,6 @@ export function TerminalScreen({
     );
   };
 
-  // The terminals of a run target stay mounted while another is shown, so that coming back finds their scrollback,
-  // the size the text was zoomed to and what was being typed. A run target's own list is read again when it is shown;
-  // until it answers, and while it is behind another, its terminals are drawn from what it listed last.
-  const kept = useRef(new Map<string | null, ShownTerminals>()).current;
-  if (listed) {
-    // A terminal draws with the appearance its connection asks for. Those settings are read after the engine is
-    // chosen, and are another engine's while it is behind: until this engine's are read, its terminals keep the ones
-    // they were drawn with. A terminal given another font changes its size, and the program in it is told.
-    const hostSettings = hostSettingsToDrawWith({ current: { hostAppearance, hostVPN }, read: hostSettingsRead, drawnWith: kept.get(runTarget) });
-    kept.set(runTarget, { runTarget, sessions: terminalSessions.sessions, splitView, api, ...hostSettings });
-  }
-  for (const keptRunTarget of kept.keys()) {
-    if (keptRunTarget !== null && keptRunTarget !== runTarget && !runTargets.engines.includes(keptRunTarget)) kept.delete(keptRunTarget);
-  }
   const retainedTerminals = settings.retainedTerminals ?? defaultRetainedTerminals;
   const overview = useTerminalScreenOverview({ runTarget, visible, session, listed: [...kept.values()], entries: overviewEntries, onShowSession });
   return <ScreenPreviewStoreContext.Provider value={overview.previews}><div ref={overview.frame} className="relative h-full">
@@ -263,7 +279,7 @@ export function TerminalScreen({
       // answers again.
       <div key={runTarget ?? ""} className={refusal === null ? "h-full" : "invisible h-full"} inert={refusal !== null}>
         <SessionEngineContext.Provider value={shown.runTarget}>
-          <TerminalSplitView splitView={shown.splitView} sessions={shown.sessions} retainedTerminals={retainedTerminals} renderTerminal={terminalRenderer(shown, listed)} />
+          <TerminalSplitView splitView={shown.splitView} sessions={shown.sessions} retainedTerminals={retainedTerminals} renderTerminal={terminalRenderer(shown, usable)} />
         </SessionEngineContext.Provider>
       </div>
     ) : (
@@ -273,7 +289,7 @@ export function TerminalScreen({
         </SessionEngineContext.Provider>
       </div>
     ))}
-    {waitingForEngine ? (
+    {visible && waitingForEngine ? (
       <RunTargetConnectingPanel
         key={runTarget ?? ""}
         alias={runTarget}
@@ -281,7 +297,7 @@ export function TerminalScreen({
         onUseThisMachine={() => runTargets.select(null)}
       />
     ) : null}
-    {runTarget === null || refusal === null ? null : <RunTargetRefusalPanel
+    {!visible || runTarget === null || refusal === null ? null : <RunTargetRefusalPanel
       alias={runTarget}
       refusal={refusal}
       refusedAt={terminalSessions.remoteRefusalAt}

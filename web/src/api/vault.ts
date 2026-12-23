@@ -1,5 +1,6 @@
 import { localApiBase } from "./remoteEngines";
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { loadBrowserToken } from "../session/bootstrap";
 import { asRecord, postEmpty, postJSON } from "./guards";
 import type { components } from "./schema";
@@ -37,10 +38,10 @@ function validatePasswordEligibility(value: unknown): PasswordEligibility {
 // a host may be given a password. Stored values go through the credentials API.
 // createVaultApi is this API of the engine at base (engineApiBase): this machine's, or a run target's as this
 // machine's engine forwards it.
-export function createVaultApi(base: string): VaultApi {
+export function createVaultApi(base: string, reads?: ReadScope): VaultApi {
   return {
     async passwordVault() {
-      return validateVaultStatus(await apiClient.read(`${base}/passwords`));
+      return validateVaultStatus(await apiClient.read(`${base}/passwords`, readOptions(reads)));
     },
     async initialiseVault(passphrase) {
       return validateVaultStatus(
@@ -87,7 +88,7 @@ export function createVaultApi(base: string): VaultApi {
     async passwordEligibility(alias) {
       return validatePasswordEligibility(
         await apiClient.read(
-          `${base}/passwords/${encodeURIComponent(alias)}/eligibility`,
+          `${base}/passwords/${encodeURIComponent(alias)}/eligibility`, readOptions(reads),
         ),
       );
     },
