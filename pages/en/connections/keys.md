@@ -7,7 +7,7 @@ description: Generate, organise, edit, and register SSH keys; inspect server ide
 
 The Keys screen shows private and public keys under `~/.ssh`, with fingerprints, algorithms, and paths. It supports generation, rename, moving between groups, passphrase editing, public-key copy, and ssh-agent loading. To bring in an existing key, place the file under `~/.ssh` (or `~/.ssh/keys/<group>/`); the screen lists it on the next scan.
 
-Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; without a group they go directly under `~/.ssh`. Moving a key into a group relocates it the same way. An `IdentityFile` that points to a missing path fails when the key is loaded before connecting.
+Keys generated with a group selected are saved under `~/.ssh/keys/<group>/`; without a group they go directly under `~/.ssh`. Moving a key into a group relocates it the same way. When `IdentityFile` points to a missing path, the connection skips that key and tries the other keys and methods. If authentication fails, the terminal names the key that was not found.
 
 ### Trash
 
@@ -31,6 +31,22 @@ sshc does not use a key whose `IdentityFile` has one of these forms. The connect
 - `${NAME}` naming a variable that is not set.
 
 With **Settings → Sessions → Connection log** at **Keys, hops and timings (-vv)** or above, the connection log lists each such key and the reason as a setting that is not applied. `sshc info <alias>` shows a `notice identityfile` row.
+
+### The order in which keys are tried
+
+Public key authentication tries keys in this order, and each key only once:
+
+1. Keys that `IdentityFile` names, in the order they are written
+2. The other keys in ssh-agent (skipped with `IdentitiesOnly yes`)
+
+OpenSSH's `ssh` tries a key that `IdentityFile` names last when ssh-agent does not hold it. sshc tries the keys you name first, even with many keys in ssh-agent.
+
+sshc asks for a passphrase only for a key the server accepts, and never for a key that ssh-agent holds.
+
+- When only ssh-agent holds the private key, point `IdentityFile` at the public key file, such as `~/.ssh/id_work.pub`.
+- A key on a security key (`ed25519-sk`, `ecdsa-sk`) works once you add it to ssh-agent with `ssh-add`. sshc does not use it straight from the key file.
+- A certificate beside a key, such as `id_work-cert.pub`, is used only after you add the private key to ssh-agent with `ssh-add`. A certificate that was not used is named when authentication fails, and in the connection log at **Keys, hops and timings (-vv)** or above.
+- With many keys in ssh-agent, a server may disconnect with `Too many authentication failures` before the right one is tried. Name that key in `IdentityFile` to have it tried first. Adding `IdentitiesOnly yes` limits the attempt to the keys you name.
 
 ::: warning
 Encrypted sync does not pick only the keys referenced by `IdentityFile`: every regular file under `~/.ssh` that is not excluded is included. The private keys in scope are encrypted on this device together with the rest of the snapshot before upload. Check the actual scope under **Sync → Synced files** or in `.sshcignore`.

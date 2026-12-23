@@ -1194,7 +1194,7 @@ export const ja = {
   "terminal.knownHostsOutsideWorkspace":
     "UserKnownHostsFileが~/.sshの外を指しているため、ホスト鍵を保存できませんでした。UserKnownHostsFileに~/.sshの中のファイルを指定するか、sshで一度接続して鍵を登録してから、再接続してください。",
   "terminal.identityUnavailable":
-    "利用できる秘密鍵またはssh-agentの鍵がありません。",
+    "利用できる秘密鍵またはssh-agentの鍵がありません。IdentityFileとssh-agentを確認してください。",
   "terminal.authenticationUnavailable":
     "この接続で利用できる認証方式がありません。",
   "terminal.authenticationCancelled": "認証を中止しました。",

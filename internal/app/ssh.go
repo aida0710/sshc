@@ -93,6 +93,7 @@ func newSSHParts(dependencies sshDependencies) sshParts {
 				Password:        password,
 				PasswordStopped: dependencies.passwordStopped,
 				TOTP:            oneTimeCode,
+				Home:            home,
 			},
 			HostKeys: sshclient.HostKeys{
 				Read:          readKnownHosts(hosts),

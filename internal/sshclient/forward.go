@@ -415,7 +415,7 @@ const agentForwardingFailedNotice = "ssh-agent転送を開始できませんで�
 // 署名を求めると、その要求はこのチャンネルを通ってこちらの agent へ届く。
 // agent への接続は SSH 接続が閉じるまで生かし、forwards.close で閉じる。
 // x/crypto の ForwardToAgent は自分では閉じないので、ここで持たないと漏れる。
-func (f *forwards) forwardAgent(client *ssh.Client, session *ssh.Session, connector AgentConnector, trace *tracer) {
+func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session *ssh.Session, connector AgentConnector, trace *tracer) {
 	entry := terminal.Forward{Kind: terminal.ForwardAgent}
 	if connector == nil || connector.Address() == "" {
 		entry.Problem = terminal.ForwardProblemAgentUnreachable
@@ -423,7 +423,7 @@ func (f *forwards) forwardAgent(client *ssh.Client, session *ssh.Session, connec
 		f.note(entry)
 		return
 	}
-	conn, err := connector.Connect(context.Background())
+	conn, err := connector.Connect(ctx)
 	if err != nil {
 		entry.Problem = terminal.ForwardProblemAgentUnreachable
 		// 理由は agent の実装が書いた文で、改行を含みうる。announce は行ごとに

@@ -79,13 +79,14 @@ func writeKey(t *testing.T, directory, name string, passphrase []byte) (string, 
 func connect(t *testing.T, server *testServer, target sshclient.Target, auth sshclient.Auth, prompt sshclient.Prompter) error {
 	t.Helper()
 	conn := server.Dial()
-	client, channels, requests, err := ssh.NewClientConn(conn, target.Address(), &ssh.ClientConfig{
+	config := &ssh.ClientConfig{
 		User:            target.User,
-		Auth:            auth.Methods(target, prompt),
 		HostKeyCallback: ssh.FixedHostKey(server.HostKey.PublicKey()),
 		Timeout:         5 * time.Second,
-	})
-	if err != nil {
+	}
+	finished := auth.Authenticate(target, prompt, config)
+	client, channels, requests, err := ssh.NewClientConn(conn, target.Address(), config)
+	if err = finished(err); err != nil {
 		return err
 	}
 	go ssh.DiscardRequests(requests)
@@ -531,9 +532,10 @@ func TestWithoutAnyKeyPublicKeyAuthenticationIsNotOffered(t *testing.T) {
 	target := targetWith(server)
 	target.Methods = sshclient.Methods{PublicKey: true}
 
-	methods := sshclient.Auth{}.Methods(target, &scriptedPrompter{})
-	if len(methods) != 0 {
-		t.Fatalf("methods = %d, want none", len(methods))
+	config := &ssh.ClientConfig{}
+	sshclient.Auth{}.Authenticate(target, &scriptedPrompter{}, config)
+	if len(config.Auth) != 0 {
+		t.Fatalf("methods = %d, want none", len(config.Auth))
 	}
 }
 
@@ -544,9 +546,10 @@ func TestWithoutAPrompterOnlyPublicKeyIsOffered(t *testing.T) {
 	path, _ := writeKey(t, home, "id_ed25519", nil)
 	target := sshclient.Target{Identities: []string{path}, Methods: sshclient.DefaultMethods()}
 
-	methods := sshclient.Auth{}.Methods(target, nil)
-	if len(methods) != 1 {
-		t.Fatalf("methods = %d, want only the public key method", len(methods))
+	config := &ssh.ClientConfig{}
+	sshclient.Auth{}.Authenticate(target, nil, config)
+	if len(config.Auth) != 1 {
+		t.Fatalf("methods = %d, want only the public key method", len(config.Auth))
 	}
 }
 
@@ -565,11 +568,12 @@ func TestAMissingKeyFileIsReportedRatherThanIgnored(t *testing.T) {
 }
 
 func TestNoIdentityIsItsOwnError(t *testing.T) {
-	home := t.TempDir()
-	target := sshclient.Target{Identities: []string{filepath.Join(home, "absent")}}
-	_, err := sshclient.Auth{}.Signers(target, nil)
+	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{newHostKey(t).PublicKey()}})
+	target := targetWith(server, filepath.Join(t.TempDir(), "absent"))
+
+	err := connect(t, server, target, sshclient.Auth{}, nil)
 	if !errors.Is(err, sshclient.ErrNoIdentity) {
-		t.Fatalf("Signers = %v, want ErrNoIdentity", err)
+		t.Fatalf("connect = %v, want ErrNoIdentity", err)
 	}
 }
 

@@ -305,6 +305,25 @@ func TestResolveMatchesInstalledOpenSSH(t *testing.T) {
 			alias:    "web",
 			keywords: []string{"port", "user", "proxyjump"},
 		},
+		{
+			// readconf.c は、古い名前を今の名前と同じ設定として読む。
+			name:     "a retired name of an authentication switch still sets it",
+			contents: "Host lab\n\tChallengeResponseAuthentication no\n",
+			alias:    "lab",
+			keywords: []string{"kbdinteractiveauthentication"},
+		},
+		{
+			name:     "a retired name written first wins over the current one",
+			contents: "Host lab\n\tChallengeResponseAuthentication no\n\tKbdInteractiveAuthentication yes\n",
+			alias:    "lab",
+			keywords: []string{"kbdinteractiveauthentication"},
+		},
+		{
+			name:     "a retired name written later does not override the current one",
+			contents: "Host lab\n\tKbdInteractiveAuthentication yes\n\tTISAuthentication no\n",
+			alias:    "lab",
+			keywords: []string{"kbdinteractiveauthentication"},
+		},
 	}
 
 	for _, test := range tests {

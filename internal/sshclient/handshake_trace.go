@@ -1,6 +1,7 @@
 package sshclient
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -34,30 +35,30 @@ func negotiatedMAC(algorithms ssh.DirectionAlgorithms) string {
 	return algorithms.MAC
 }
 
-// traceAuthentication は、認証の経過を接続ログに書く。
-//
-// serverMethods には、サーバーが受け付けると言った認証方式を、尋ねるたびに書き直す。x/crypto/ssh は
-// これを失敗の文に入れないので、認証に失敗した理由を言えるのはここで覚えた値だけである。
-func traceAuthentication(trace *tracer, serverMethods *[]string) ssh.ClientAuthCallback {
-	started := false
-	return func(auth *ssh.ClientAuthContext) (ssh.AuthMethod, error) {
-		*serverMethods = auth.AllowedMethods
-		if !trace.enabled(connectionlog.Detailed) {
-			return nil, nil
-		}
-		if !started {
-			trace.say(connectionlog.Full, "認証前のサーバーのSSHバージョン：%s", terminal.DisplayText(string(auth.Metadata.ServerVersion()), maxBannerLineRunes))
-			describeNegotiatedAlgorithms(trace, auth.Algorithms)
-			started = true
-		}
-		trace.say(connectionlog.Detailed, "サーバーが受け付ける認証方式：%s", strings.Join(auth.AllowedMethods, ", "))
-		if len(auth.TriedMethods) > 0 {
-			trace.say(connectionlog.Detailed, "成功しなかった認証方式：%s", strings.Join(auth.TriedMethods, ", "))
-		}
-		if len(auth.PartialSuccessMethods) > 0 {
-			trace.say(connectionlog.Detailed, "追加認証待ち（成功済み：%s）", strings.Join(auth.PartialSuccessMethods, ", "))
-		}
-		// nil preserves the library's selection from ClientConfig.Auth.
-		return nil, nil
+// authenticationProgress は、認証の経過を接続ログに書く。
+type authenticationProgress struct {
+	trace *tracer
+	// started は、最初の1回だけ書く行（サーバーのバージョンと、決まったアルゴリズム）を書いたことである。
+	started bool
+}
+
+// describe は、方式を1つ試すたびに、サーバーの答えを書く。
+func (p *authenticationProgress) describe(attempted *ssh.ClientAuthContext) {
+	trace := p.trace
+	if !trace.enabled(connectionlog.Detailed) {
+		return
+	}
+	if !p.started {
+		trace.say(connectionlog.Full, "認証前のサーバーのSSHバージョン：%s", terminal.DisplayText(string(attempted.Metadata.ServerVersion()), maxBannerLineRunes))
+		describeNegotiatedAlgorithms(trace, attempted.Algorithms)
+		p.started = true
+	}
+	trace.say(connectionlog.Detailed, "サーバーが受け付ける認証方式：%s", strings.Join(attempted.AllowedMethods, ", "))
+	if len(attempted.TriedMethods) > 0 {
+		// 残りの鍵を続けて試すと、publickey が続けて並ぶ。
+		trace.say(connectionlog.Detailed, "成功しなかった認証方式：%s", strings.Join(slices.Compact(attempted.TriedMethods), ", "))
+	}
+	if len(attempted.PartialSuccessMethods) > 0 {
+		trace.say(connectionlog.Detailed, "追加認証待ち（成功済み：%s）", strings.Join(attempted.PartialSuccessMethods, ", "))
 	}
 }

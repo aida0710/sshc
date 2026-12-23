@@ -9,8 +9,6 @@ import (
 	"strings"
 
 	"golang.org/x/crypto/ssh"
-
-	"sshc/internal/keys"
 )
 
 // ConnectFailure は、接続できなかった理由の種類である。ユーザー向けの文（FailureSentence）と、
@@ -123,8 +121,6 @@ var typedFailureSentence = []struct {
 	{ErrNoIdentity, "利用できる秘密鍵またはssh-agentの鍵がありません。"},
 	{ErrNoAuthMethod, "この接続で利用できる認証方式がありません。"},
 	{ErrPromptAborted, "認証を中止しました。"},
-	{keys.ErrPassphraseRequired, "秘密鍵のパスフレーズが必要です。"},
-	{keys.ErrWrongPassphrase, "秘密鍵のパスフレーズが違います。"},
 }
 
 // unsavedHostKeyFailure は、受け入れたホスト鍵を known_hosts へ保存できないために失敗にした
@@ -149,6 +145,10 @@ func FailureSentence(err error) string {
 	var unsaved unsavedHostKeyFailure
 	if errors.As(err, &unsaved) {
 		return unsaved.sentence()
+	}
+	var unusable identityFailure
+	if errors.As(err, &unusable) {
+		return unusable.sentence()
 	}
 	var rejected authenticationRejected
 	if errors.As(err, &rejected) {

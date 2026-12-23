@@ -41,13 +41,13 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 	recorder := &methodRecorder{}
 	auth := d.Auth
 	auth.Observe = recorder.note
-	methods, closeAuth := auth.methodsWithCleanup(strict, noPrompt)
-	defer closeAuth()
-	if len(methods) == 0 {
+	authentication := newHandshakeAuthentication(auth, strict, noPrompt)
+	defer authentication.close()
+	if len(authentication.methods) == 0 {
 		return Probe{Elapsed: time.Since(started)}, ErrNoAuthMethod
 	}
 
-	client, closers, err := d.probeChain(ctx, strict, methods, recorder)
+	client, closers, err := d.probeChain(ctx, strict, authentication, recorder)
 	if err != nil {
 		return Probe{Tried: recorder.tried(), Banner: recorder.banner(), Elapsed: time.Since(started)}, err
 	}
@@ -68,7 +68,7 @@ func (d Dialer) Probe(ctx context.Context, target Target) (Probe, error) {
 // 手前のホップも認証を要求するが、応答したい問いは「最後のホストに認証できるか」
 // である。手前で止まったなら、それはそのまま失敗として返る。
 func (d Dialer) probeChain(
-	ctx context.Context, target Target, auth []ssh.AuthMethod, recorder *methodRecorder,
+	ctx context.Context, target Target, authentication *handshakeAuthentication, recorder *methodRecorder,
 ) (*ssh.Client, []io.Closer, error) {
 	var through *ssh.Client
 	var opened []io.Closer
@@ -94,9 +94,8 @@ func (d Dialer) probeChain(
 		return nil, nil, err
 	}
 	hostKeys := d.HostKeys.lookup(target)
-	connection, channels, requests, err := newClientConn(ctx, conn, target.Address(), &ssh.ClientConfig{
+	config := &ssh.ClientConfig{
 		User:            target.User,
-		Auth:            auth,
 		HostKeyCallback: hostKeys.callback(nil, nil),
 		// 認証テストは、実接続と同じ鍵の種類を名乗る。既定の順序に任せると、
 		// 三種類の鍵を持つホストが known_hosts にある 1 行とは違う種類を出し、
@@ -105,10 +104,12 @@ func (d Dialer) probeChain(
 		HostKeyAlgorithms: hostKeys.algorithms(),
 		BannerCallback:    recorder.noteBanner,
 		Timeout:           timeout,
-	})
+	}
+	authentication.configure(ctx, config)
+	connection, channels, requests, err := newClientConn(ctx, conn, target.Address(), config)
 	if err != nil {
 		closeAll(opened)
-		return nil, nil, err
+		return nil, nil, authentication.explain(err)
 	}
 	return ssh.NewClient(connection, channels, requests), opened, nil
 }

@@ -27,3 +27,22 @@ func (v Values) First(keyword string) string {
 
 // All は keyword のすべての値を出力順で返す。
 func (v Values) All(keyword string) []string { return v.Entries[strings.ToLower(keyword)] }
+
+// retiredKeywords は、OpenSSH が今の名前と同じ設定として読む古い名前のうち、接続に使うものである
+// （openssh-portable の readconf.c の keywords[]。`ssh -G` で確かめた）。値は今の名前である。
+var retiredKeywords = map[string]string{
+	"challengeresponseauthentication": "kbdinteractiveauthentication",
+	"skeyauthentication":              "kbdinteractiveauthentication",
+	"tisauthentication":               "kbdinteractiveauthentication",
+	"dsaauthentication":               "pubkeyauthentication",
+}
+
+// settingName は、書かれたキーワードが決める設定の名前を小文字で返す。古い名前と今の名前は同じ
+// 設定なので、先勝ちもこの名前で決める。
+func settingName(keyword string) string {
+	lowered := strings.ToLower(keyword)
+	if current, retired := retiredKeywords[lowered]; retired {
+		return current
+	}
+	return lowered
+}

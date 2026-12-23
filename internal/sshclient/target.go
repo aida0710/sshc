@@ -47,7 +47,7 @@ var unhonoured = map[string]string{
 	"controlmaster":   "connection sharing has no meaning inside this process; sshc reuses the connection it already holds",
 	"controlpath":     "connection sharing has no meaning inside this process; sshc reuses the connection it already holds",
 	"localcommand":    "sshc runs nothing after connecting; the only command it starts for a connection is ProxyCommand, because that one is the connection",
-	"certificatefile": "sshc does not read host or user certificates; an organisation that hands out certificates hands out ssh with them",
+	"certificatefile": "sshc does not authenticate with a certificate file; ssh-add also loads the certificate beside a key (<key>-cert.pub), and sshc uses it from ssh-agent",
 	"sendenv":         "the value would come from this application's environment, not from your shell, so sshc sends nothing rather than the wrong thing",
 	"knownhostscommand": "sshc does not run KnownHostsCommand; host keys are checked against the known_hosts files only, " +
 		"and an unknown host is asked about even with StrictHostKeyChecking no or accept-new",
@@ -590,7 +590,7 @@ func methodsFrom(values effective.Values) Methods {
 		methods.Preferred = strings.Split(preferred, ",")
 	}
 	if value := values.First("pubkeyauthentication"); value != "" {
-		methods.PublicKey = yes(value)
+		methods.PublicKey = usesPublicKey(value)
 	}
 	if value := values.First("passwordauthentication"); value != "" {
 		methods.Password = yes(value)
@@ -599,6 +599,13 @@ func methodsFrom(values effective.Values) Methods {
 		methods.Keyboard = yes(value)
 	}
 	return methods
+}
+
+// usesPublicKey は、PubkeyAuthentication の値が公開鍵認証を使う指定かを返す。unbound と host-bound は、
+// 鍵をサーバーのホスト鍵に結び付ける拡張を使うかを決める語で、どちらも公開鍵認証は使う。sshc はこの
+// 拡張を持たないので、yes と同じに扱う。
+func usesPublicKey(value string) bool {
+	return yes(value) || strings.EqualFold(value, "unbound") || strings.EqualFold(value, "host-bound")
 }
 
 // parseEnv は SetEnv の値を読む。解決器は代入ひとつずつを別の値として返す。
