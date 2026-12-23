@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "../i18n/context";
 import { LocalhostForwardNotice, localhostForwardNoticeMs } from "./LocalhostForwardNotice";
@@ -34,6 +35,18 @@ describe("localhost のリンクを転送して開いた知らせ", () => {
     expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Stop forwarding" }));
     expect(onStop).toHaveBeenCalledOnce();
+  });
+
+  it.each(["Copy link", "Stop forwarding", "Dismiss"])("［%s］をマウスで押しても、ターミナルからフォーカスを取らない", async (name) => {
+    const terminal = document.createElement("textarea");
+    document.body.append(terminal);
+    terminal.focus();
+    showNotice(opened);
+
+    await userEvent.click(screen.getByRole("button", { name }));
+
+    expect(terminal).toHaveFocus();
+    terminal.remove();
   });
 
   it("転送を待つあいだは消えず、開いたあとはしばらくして消える", () => {

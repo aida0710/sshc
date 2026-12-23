@@ -507,6 +507,7 @@ export function App({
     addConnection,
     openSettingsItem: settingsItems.openSettingsItem,
     openLocalShell: () => void openLocalShell(),
+    editSnippet: openSnippet,
     onLocked: session.lock,
     onStillUnlocked: session.openVault,
   });
@@ -847,7 +848,7 @@ export function App({
             }
             onOpenFile={(path) => handoffs.openFile(path, 1)}
             onNavigate={navigate}
-            onOpenSnippet={openSnippet}
+            onOpenSnippet={paletteCommands.openSnippet}
             onOpenSession={showSession}
           />
         ) : null}

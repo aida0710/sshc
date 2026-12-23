@@ -642,7 +642,7 @@ describe("SFTPPanel uploads", () => {
     fireEvent.click(confirm);
 
     expect(addRemoteTransfers).toHaveBeenCalledTimes(1);
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
     finishQueueing(["delete-one"]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete this remote entry?" })).not.toBeInTheDocument());
     addRemoteTransfers.mockRestore();

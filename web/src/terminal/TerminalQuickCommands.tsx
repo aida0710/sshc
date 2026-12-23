@@ -32,6 +32,7 @@ export function TerminalQuickCommands({
   onCopied,
   onOpenSnippet,
   initialCommand = "",
+  initialSnippetId = "",
   returnFocusRef,
   api = terminalCommandApi,
 }: {
@@ -45,6 +46,8 @@ export function TerminalQuickCommands({
   onOpenSnippet?: ((id: string) => void) | undefined;
   // initialCommand は、パネルを開いたときにターミナルで選んでいた文字である。新しいスニペットのコマンドは、ここから始める。
   initialCommand?: string;
+  // initialSnippetId は、開いたときに選んでおくスニペットである。無ければ一覧の先頭を選ぶ。
+  initialSnippetId?: string;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslate();
@@ -52,7 +55,7 @@ export function TerminalQuickCommands({
   const { snippets: snippetsApi } = useEngineApis();
   const panel = useRef<HTMLDivElement>(null);
   const [snippets, setSnippets] = useState<Snippet[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(initialSnippetId);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +79,7 @@ export function TerminalQuickCommands({
         if (!active) return;
         const commands = commandSnippets(library.snippets);
         setSnippets(commands);
-        setSelectedId((current) => current || (commands[0]?.id ?? ""));
+        setSelectedId((current) => commands.some((snippet) => snippet.id === current) ? current : commands[0]?.id ?? "");
       })
       .catch(() => active && setProblem(t("snippets.loadFailed")))
       .finally(() => active && setLoading(false));

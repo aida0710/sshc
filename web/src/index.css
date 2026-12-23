@@ -10,17 +10,18 @@
 @import "./ui/pageMotion.css";
 
 /* 押せない要素は、載せても押しても見た目を変えない。hover と active の指定を、:disabled の
-   ときは効かせない形に置き換える（:where で詳細度は上げない）。
+   ときと、処理を待っているボタン（ui/surface.tsx の Button の busy。disabled にせず aria-disabled で伝える）では
+   効かせない形に置き換える（:where で詳細度は上げない）。
    載せたときの見た目は、マウスかタッチパッドが1つでもあれば（any-hover）効かせる。タッチの画面を
    主な入力と伝える PC（hover: none）でも、マウスで載せた行の「…」が出るようにするためである。 */
 @custom-variant hover {
   @media (any-hover: hover) {
-    &:hover:where(:not(:disabled)) {
+    &:hover:where(:not(:disabled, [aria-busy="true"][aria-disabled="true"])) {
       @slot;
     }
   }
 }
-@custom-variant active (&:active:where(:not(:disabled)));
+@custom-variant active (&:active:where(:not(:disabled, [aria-busy="true"][aria-disabled="true"])));
 /* motion-reduce は、OS の設定ではなく <html data-motion="reduce"> を見る（下の動きを省く規則と同じ）。 */
 @custom-variant motion-reduce (&:where(:root[data-motion="reduce"] *));
 /* タッチ向けの見た目（いつも出す操作、44px の押す場所）は、画面がスマホの組み方のときだけにする。
@@ -1296,13 +1297,13 @@ select:not([multiple]):not([size]) {
 }
 /* 押した瞬間の反応。PC の大きさの画面では opacity で示す。filter は中の absolute の基準を自分に変えるので、
    行いっぱいに広げた ::after（SessionList の行）が押した瞬間に縮み、離した位置がボタンから外れてクリックにならない。 */
-:where(button, [role="button"], [role="menuitem"], a, summary):not(:disabled):not(.monaco-editor *):not(.xterm *):active {
+:where(button, [role="button"], [role="menuitem"], a, summary):not(:disabled, [aria-busy="true"][aria-disabled="true"]):not(.monaco-editor *):not(.xterm *):active {
   opacity: 0.85;
 }
 /* スマホの組み方では、押している間、地に文字の色を薄く重ねて明るく（ライトでは暗く）する。薄くするだけでは、暗い
    テーマでほとんど見えなかった。地の色はそのままなので、背景を変えるボタンにも同じように出る。 */
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
-  :where(button, [role="button"], [role="menuitem"], a, summary):not(:disabled):not(.monaco-editor *):not(.xterm *):active {
+  :where(button, [role="button"], [role="menuitem"], a, summary):not(:disabled, [aria-busy="true"][aria-disabled="true"]):not(.monaco-editor *):not(.xterm *):active {
     opacity: 1;
     background-image: linear-gradient(var(--sshc-pressed-layer), var(--sshc-pressed-layer));
   }
@@ -1335,10 +1336,8 @@ select:not([multiple]):not([size]) {
 }
 /* 押したあと処理を待っているボタン（aria-busy）は、使えないのではなく働いている最中なので
    薄くしない。もう一度押せないことは、カーソルと回転の印で伝える。 */
-:where(button[aria-busy="true"]):disabled {
+:where(button[aria-busy="true"]):is(:disabled, [aria-disabled="true"]) {
   opacity: 1;
-}
-:where(button[aria-busy="true"]):disabled {
   cursor: progress;
 }
 /* 小さなものと、動かさずに出すものの、短いフェード。 */

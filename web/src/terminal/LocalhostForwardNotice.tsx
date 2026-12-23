@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { useTranslate } from "../i18n/context";
 import { FloatNoticeLayer, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
 import { IconButton } from "../ui/IconButton";
@@ -17,6 +17,12 @@ export const localhostForwardNoticeMs = 10_000;
 
 // 知らせの中の、字だけのボタン。閉じたセッションの［取り消す］と同じ形にする。
 const noticeAction = "shrink-0 rounded-md px-2 py-1 font-semibold text-accent transition-colors hover:bg-hover disabled:text-ink-faint mobile-layout:min-h-9 mobile-layout:px-3";
+
+// keepTerminalFocus は、知らせのボタンをマウスで押しても、フォーカスをターミナルに残す。知らせは押したあとに消えるので、
+// ボタンがフォーカスを取ると、続けて打った文字がどこにも届かない。
+function keepTerminalFocus(event: MouseEvent) {
+  event.preventDefault();
+}
 
 // LocalhostForwardNotice は、localhost のリンクを転送して開いたこと（useLocalhostLinkForwarding）の知らせである。
 // 転送を待つ・開いた・転送できなかった、の段ごとに、先頭の印と文を入れ替える。入れ替わりは短いフェードで見せ、
@@ -73,7 +79,7 @@ function LocalhostForwardNoticeCard({ notice, placement, onStop, onDismiss }: {
           {notice.phase === "opened" ? <OpenedForward notice={notice} onStop={onStop} /> : null}
         </div>
       </div>
-      <IconButton label={t("floatNotice.dismiss")} size="compact" onClick={onDismiss}>
+      <IconButton label={t("floatNotice.dismiss")} size="compact" onMouseDown={keepTerminalFocus} onClick={onDismiss}>
         <Icon name="close" className="size-3" />
       </IconButton>
       {/* 止めているあいだは、数え直す前の長さ（端から端まで）で止めておく。 */}
@@ -101,13 +107,13 @@ function OpenedForward({ notice, onStop }: { notice: Extract<Notice, { phase: "o
         {notice.url}
       </a>
       <div className="-ml-2 flex flex-wrap items-center gap-1">
-        <button type="button" className={noticeAction} onClick={copy}>
+        <button type="button" className={noticeAction} onMouseDown={keepTerminalFocus} onClick={copy}>
           {state === "copied" ? t("copy.copied") : t("terminal.linkCopy")}
         </button>
         {/* 知らせの中の字だけのボタン（閉じたセッションの［取り消す］と同じ形）で、枠のある Button を使わない。待つあいだは
             Button と同じく、回る印と「停止中…」を出す。 */}
         {/* busy-label-exempt: 上の理由 */}
-        <button type="button" className={`${noticeAction} inline-flex items-center gap-1.5`} aria-busy={notice.stopping || undefined} disabled={notice.stopping} onClick={onStop}>
+        <button type="button" className={`${noticeAction} inline-flex items-center gap-1.5`} aria-busy={notice.stopping || undefined} disabled={notice.stopping} onMouseDown={keepTerminalFocus} onClick={onStop}>
           {notice.stopping ? <><WorkingMark className="size-3" />{t("busy.stopping")}</> : t("terminal.localhostForwardStop")}
         </button>
         {/* ボタンの名前が替わっただけでは読み上げられないので、結果を別に知らせる。断られたことは見える字で残す。 */}

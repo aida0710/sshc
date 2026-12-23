@@ -89,7 +89,7 @@ describe("AboutPage", () => {
     render(<StrictMode><UpdateBadge api={update} /><AboutPage api={api} updates={update} /></StrictMode>);
     const check = await screen.findByRole("button", { name: "Check for updates" });
     await waitFor(() => expect(check).toHaveAttribute("aria-busy", "true"));
-    expect(check).toBeDisabled();
+    expect(check).toHaveAttribute("aria-disabled", "true");
     // The stored result is not shown as the answer until the check returns.
     expect(screen.queryByText(/is the latest/)).not.toBeInTheDocument();
     const log = screen.getByRole("log", { name: "Check and update progress" });
@@ -142,7 +142,7 @@ describe("AboutPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check for updates" }));
     // 確かめている間、ボタンは回る印と「確認中…」に替わる。
     expect(screen.getByRole("button", { name: "Checking…" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Checking…" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByText(/is the latest/)).not.toBeInTheDocument();
     await act(async () => failCheck(new Error("offline")));
     expect(screen.getByText("Could not check for the latest release. The sshc engine did not return a result.")).toBeVisible();

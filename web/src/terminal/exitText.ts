@@ -6,7 +6,6 @@ import { endedRightAway, exitCodeUnknown } from "./sessionStatus";
 export function exitText(t: Translate, exited: NonNullable<TerminalSession["exited"]>, session: TerminalSession): string {
   if (exited.connectionLost === true) return t("terminal.exitedWithConnectionLost");
   if (exited.signal !== "") return t("terminal.exitedWithSignal", { signal: exited.signal });
-  if (exited.code === 0 && endedRightAway(session)) return t("terminal.exitedWithCodeRightAway");
   if (exited.code === exitCodeUnknown) return t("terminal.exitedWithUnknownCode");
-  return t("terminal.exitedWithCode", { code: String(exited.code) });
+  return t(endedRightAway(session) ? "terminal.exitedWithCodeRightAway" : "terminal.exitedWithCode", { code: String(exited.code) });
 }

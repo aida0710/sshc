@@ -198,11 +198,13 @@ describe("ConversationPanel", () => {
     expect(questionAnswers.send).toHaveBeenCalledExactlyOnceWith("t1", [scope, checks]);
   });
 
-  it.for([["sending", "Sending…"], ["sent", "Send answers"]] as const)("答えを送り始めたら（%s）、選び直しも送り直しもできない", ([state, button]) => {
-    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers: questionAnswersOf({ chosen: [[1], [2]], state }) }) });
+  it.for([["sending", "Sending…"], ["sent", "Send answers"]] as const)("答えを送り始めたら（%s）、選び直しも送り直しもできない", async ([state, button]) => {
+    const questionAnswers = questionAnswersOf({ chosen: [[1], [2]], state });
+    renderPanel(severalQuestions, { programStatus: askingQuestions, given: actions({ questionAnswers }) });
     expect(screen.getByRole("checkbox", { name: /lint/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /lint/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: button })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: button }));
+    expect(questionAnswers.send).not.toHaveBeenCalled();
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {

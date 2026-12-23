@@ -19,7 +19,9 @@ type Session struct {
 	fallbackTitle string
 	titleSource   TitleSource
 	titlePinned   bool
-	started       time.Time
+	// started は、今のシェルが動き始めた時刻である。SSH がつながるまでは、セッションを開いた時刻が入る。mutex の中で
+	// 読み書きする。
+	started time.Time
 	// workspace は、このセッションが入っているワークスペースの ID である。移せるので
 	// mutex の中で読み書きする。
 	workspace string
@@ -140,6 +142,7 @@ type View struct {
 	Alias     string
 	Title     string
 	Workspace string
+	// Started は、今のシェルが動き始めた時刻である。SSH がつながるまでは、セッションを開いた時刻が入る。
 	Started   time.Time
 	Exited    *ExitInfo
 	State     State
@@ -554,6 +557,7 @@ func (s *Session) observeProcess(pending State, successMessage string) {
 		stopped := s.stoppedLocked() || s.exited != nil
 		current := s.generation == generation && s.ready == observed && !stopped
 		if current && err == nil {
+			s.started = observed.connectedAt
 			s.state = StateConnected
 			s.problem = ""
 			s.reconnection.view = nil
@@ -650,7 +654,9 @@ func (s *Session) startPump(now func() time.Time) {
 func (s *Session) pump(now func() time.Time) {
 	defer close(s.done)
 	go s.writeReplies(s.done)
+	s.mutex.Lock()
 	connectedAt := s.started
+	s.mutex.Unlock()
 	for {
 		s.mutex.Lock()
 		process, ready, generation := s.process, s.ready, s.generation

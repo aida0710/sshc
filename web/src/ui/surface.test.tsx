@@ -1,4 +1,4 @@
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -175,12 +175,49 @@ describe("Card", () => {
 describe("Button while it waits", () => {
   it("says what it waits for, and cannot be pressed again", async () => {
     const onClick = vi.fn();
-    render(<Button busy busyLabel="Saving…" onClick={onClick}>Save</Button>);
+    const onClickAround = vi.fn();
+    render(<div onClick={onClickAround}><Button busy busyLabel="Saving…" onClick={onClick}>Save</Button></div>);
     const button = screen.getByRole("button", { name: "Saving…" });
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(button);
+    button.focus();
+    await userEvent.keyboard("{Enter} ");
     expect(onClick).not.toHaveBeenCalled();
+    expect(onClickAround).not.toHaveBeenCalled();
+  });
+
+  // disabled のボタンはフォーカスを持てず、押したとたんにブラウザがフォーカスをページ全体へ移す。
+  it.each([
+    ["呼び手が disabled を渡さないとき", {}],
+    ["呼び手が処理中に disabled も渡すとき", { disabled: true }],
+  ])("処理を待つあいだも、押したボタンがフォーカスを保てる（%s）", (_when, held) => {
+    render(<Button busy busyLabel="Saving…" {...held}>Save</Button>);
+    const button = screen.getByRole("button", { name: "Saving…" });
+    expect(button).not.toHaveAttribute("disabled");
+    button.focus();
+    expect(button).toHaveFocus();
+  });
+
+  it("フォームの送信を待つあいだにもう一度押しても Enter を押しても、2回目は送信しない", async () => {
+    const onSubmit = vi.fn();
+    function SavingForm() {
+      const [saving, setSaving] = useState(false);
+      return (
+        <form onSubmit={(event) => { event.preventDefault(); onSubmit(); setSaving(true); }}>
+          <input aria-label="Name" />
+          <Button type="submit" busy={saving} busyLabel="Saving…">Save</Button>
+        </form>
+      );
+    }
+    const user = userEvent.setup();
+    render(<SavingForm />);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Saving…" }));
+    await user.type(screen.getByLabelText("Name"), "r100{Enter}");
+
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("keeps its label while it waits when it has no waiting wording", () => {

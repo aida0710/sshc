@@ -60,7 +60,7 @@ describe("ConfirmDialog", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.getByRole("button", { name: "Closing…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Closing…" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Keep it open" })).toBeDisabled();
     await user.keyboard("{Escape}");
     expect(onCancel).not.toHaveBeenCalled();
@@ -90,24 +90,18 @@ describe("ConfirmDialog", () => {
     opener.remove();
   });
 
-  it("puts focus back on the confirm button when the action fails and the dialog stays open", async () => {
+  it("keeps focus on the confirm button while it waits and when the action fails and the dialog stays open", async () => {
     let fail: () => void = () => undefined;
     const onConfirm = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = () => reject(new Error("refused")); }));
     open({ onConfirm });
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    // ブラウザは無効になったボタンからフォーカスを外す。jsdom は外さないので、処理中に
-    // ダイアログの外へフォーカスが移った状態を作る。両方のボタンが無効なので、ダイアログは
-    // フォーカスを引き戻せない。
-    const outside = document.createElement("input");
-    document.body.append(outside);
-    outside.focus();
-    expect(outside).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Closing…" })).toHaveFocus();
     fail();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toHaveFocus());
-    outside.remove();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
   });
 
   it("turns the pressed confirm button into a spinner and what it waits for, until the action settles", async () => {
@@ -127,7 +121,7 @@ describe("ConfirmDialog", () => {
 
   it("disables both buttons while the caller reports busy", () => {
     open({ busy: true });
-    expect(screen.getByRole("button", { name: "Closing…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Closing…" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Keep it open" })).toBeDisabled();
   });
 

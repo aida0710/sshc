@@ -1,6 +1,7 @@
 import { codeField, replaceCodeFieldText } from "./support/codeField";
 import type { Page } from "@playwright/test";
 import { chooseTheme, expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
+import { saveEverything } from "./support/saveBar";
 import { drawnRowFont, drawnRows, terminalKeyboard } from "./support/terminal";
 
 function palette(page: Page) {
@@ -16,17 +17,20 @@ async function choose(page: Page, words: string, name: RegExp) {
   await expect(palette(page)).toBeHidden();
 }
 
-test("searches hosts, config files and settings from the keyboard", async ({ page, installation }) => {
-  await installation.write("conf.d/20-lab.conf", "Host r100\n  HostName 192.0.2.54\n  User aida\n");
-  await openApplication(page, installation);
-  // snippets.json is sealed with the Vault key, so the snippet is saved the way a person saves one.
+// snippets.json is sealed with the Vault key, so the snippet is saved the way a person saves one.
+async function saveSnippet(page: Page, name: string, command: string) {
   await openSection(page, "Snippets");
   // With no snippet yet, the empty list offers the same button as the page header; use the header's.
   await page.getByRole("main").locator("header").getByRole("button", { name: "Add snippet", exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Update packages");
-  await replaceCodeFieldText(codeField(page, "Command"), "sudo apt update");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved your changes.", { exact: true })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await replaceCodeFieldText(codeField(page, "Command"), command);
+  await saveEverything(page);
+}
+
+test("searches hosts, config files and settings from the keyboard", async ({ page, installation }) => {
+  await installation.write("conf.d/20-lab.conf", "Host r100\n  HostName 192.0.2.54\n  User aida\n");
+  await openApplication(page, installation);
+  await saveSnippet(page, "Update packages", "sudo apt update");
 
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Search sessions, hosts, files, snippets and settings" });
@@ -120,6 +124,30 @@ test("shows the terminal first for an action of the terminal chosen on another p
   await choose(page, "terminal search", /Terminal search/);
   await expect(page).toHaveURL(/\/terminal$/);
   await expect(page.getByRole("textbox", { name: "Search terminal output" })).toBeFocused();
+});
+
+test("ターミナルを表示しているときにスニペットを選ぶと、画面を移らずに、そのスニペットを選んだクイックコマンドが開く", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await saveSnippet(page, "Update packages", "sudo apt update");
+  await saveSnippet(page, "Show the uptime", "uptime");
+
+  // ほかの画面では、今までどおり編集する画面を開く。
+  await openSection(page, "Home");
+  await choose(page, "update packages", /Update packages/);
+  await expect(page).toHaveURL(/\/snippets\?snippet=/);
+
+  await openLocalShell(page);
+  await expect(drawnRows(page)).toContainText(/[$#%>]/);
+  for (const name of ["Update packages", "Show the uptime"]) {
+    await choose(page, name, new RegExp(name));
+    const quickCommands = page.getByRole("dialog", { name: "Quick Commands" });
+    await expect(quickCommands.getByLabel("Saved snippet").locator("option:checked")).toHaveText(name);
+    await expect(page).toHaveURL(/\/terminal$/);
+    // キーボードの行き先は、消えたパレットでもターミナルでもなく、開いたクイックコマンドである。
+    await expect(quickCommands).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(quickCommands).toHaveCount(0);
+  }
 });
 
 test("splits, opens and closes sessions by name, and offers what needs a session only with one open", async ({ page, installation }) => {

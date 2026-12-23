@@ -452,8 +452,14 @@ export function TerminalView({
 
   const [quickCommandsOpen, setQuickCommandsOpen] = useState(false);
   const [quickCommandSelection, setQuickCommandSelection] = useState("");
+  // quickCommandSnippet は、クイックコマンドを開いたときに選んでおくスニペットの id である。決まっていなければ ""。
+  const [quickCommandSnippet, setQuickCommandSnippet] = useState("");
   // パネルは、「…」のメニューかショートカットで開いたときに選んでいた文字から始まる。
   function openQuickCommands() {
+    openSnippetInQuickCommands("");
+  }
+  function openSnippetInQuickCommands(snippetId: string) {
+    setQuickCommandSnippet(snippetId);
     setQuickCommandSelection(withoutKittyPlaceholders(terminal.current?.getSelection() ?? ""));
     setQuickCommandsOpen(true);
   }
@@ -629,6 +635,7 @@ export function TerminalView({
         selectLink: selectLinkAt,
         openLink: openLinkAt,
         openQuickCommands,
+        openSnippetInQuickCommands,
         takeModifiers,
         search,
         // チャットの入力欄は、同じ画面の中にあっても、ターミナルとは別の打つ場所である。
@@ -838,6 +845,7 @@ export function TerminalView({
       recovery={recovery}
       hostKeyAnswer={hostKeyAnswer}
       onResumeProgram={resumeProgram}
+      giveBackFocus={typingPlace.focus}
       hiddenRows={notices.stripHiddenRows}
     />
   );
@@ -1032,7 +1040,10 @@ export function TerminalView({
       </div>
       {quickCommandsOpen ? (
         <TerminalQuickCommands
+          // 開いたままパレットで別のスニペットを選んだら、そのスニペットで開き直す。
+          key={quickCommandSnippet}
           session={session}
+          initialSnippetId={quickCommandSnippet}
           initialCommand={quickCommandSelection}
           returnFocusRef={overflowTrigger}
           api={terminalCommandApiFor(runTarget)}

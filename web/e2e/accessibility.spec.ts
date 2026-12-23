@@ -37,3 +37,13 @@ test("primary pages have no serious automated accessibility violations", async (
     await expectNoSeriousAccessibilityViolations(page);
   }
 });
+
+test("接続先の並ぶコマンドパレットに、重大なアクセシビリティの違反が無い", async ({ page, installation }) => {
+  await installation.write("config", "Host pelican\n  HostName 192.0.2.10\n");
+  await openApplication(page, installation);
+  await page.getByRole("button", { name: "Search everything" }).click();
+  const palette = page.getByRole("dialog");
+  await expect(palette.getByRole("button", { name: "Open connection settings for pelican" })).toBeVisible();
+
+  await expectNoSeriousAccessibilityViolations(page);
+});

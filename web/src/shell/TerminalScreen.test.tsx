@@ -192,7 +192,7 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     const panel = await screen.findByRole("region");
     const reconnect = within(panel).getByRole("button", { name: "Reconnect now" });
     await user.click(reconnect);
-    expect(reconnect).toBeDisabled();
+    expect(reconnect).toHaveAttribute("aria-disabled", "true");
     expect(reconnect).toHaveAttribute("aria-busy", "true");
     answer(emptyList);
     await waitFor(() => expect(screen.queryByRole("region")).not.toBeInTheDocument());

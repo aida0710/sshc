@@ -14,7 +14,7 @@ const session: TerminalSession = {
 };
 
 function Banners({ link }: { link: StreamLink }) {
-  return <TerminalStatusBanners session={session} problem="" link={link} />;
+  return <TerminalStatusBanners giveBackFocus={() => undefined} session={session} problem="" link={link} />;
 }
 
 it("says nothing about an ended session, which the pill over the terminal says once with its actions", () => {
@@ -22,17 +22,17 @@ it("says nothing about an ended session, which the pill over the terminal says o
     ...session, kind: "ssh", alias: "bastion", state: "exited", problem: "reconnect_exhausted",
     exited: { code: -1, signal: "", at: "2026-10-28T09:00:00Z", connectionLost: true },
   };
-  const { container, rerender } = render(<TerminalStatusBanners session={lost} problem="" link={{ phase: "live" }} recovery={idleRecovery} />);
+  const { container, rerender } = render(<TerminalStatusBanners giveBackFocus={() => undefined} session={lost} problem="" link={{ phase: "live" }} recovery={idleRecovery} />);
   expect(container).toBeEmptyDOMElement();
 
-  rerender(<TerminalStatusBanners session={{ ...session, state: "exited", exited: { code: 0, signal: "", at: "2026-10-28T09:00:00Z" } }} problem="" link={{ phase: "live" }} />);
+  rerender(<TerminalStatusBanners giveBackFocus={() => undefined} session={{ ...session, state: "exited", exited: { code: 0, signal: "", at: "2026-10-28T09:00:00Z" } }} problem="" link={{ phase: "live" }} />);
   expect(container).toBeEmptyDOMElement();
 });
 
 it("types the command that continues the previous shell's program", () => {
   const onResumeProgram = vi.fn();
   const resuming: TerminalSession = { ...session, kind: "ssh", alias: "web-01", resume: { program: "Claude Code", command: "claude --continue" } };
-  render(<TerminalStatusBanners session={resuming} problem="" link={{ phase: "live" }} onResumeProgram={onResumeProgram} />);
+  render(<TerminalStatusBanners giveBackFocus={() => undefined} session={resuming} problem="" link={{ phase: "live" }} onResumeProgram={onResumeProgram} />);
   expect(screen.getByRole("status")).toHaveTextContent("Claude Code was running in the previous shell");
   screen.getByRole("button", { name: "Continue where it left off" }).click();
   expect(onResumeProgram).toHaveBeenCalledWith("claude --continue");
@@ -43,7 +43,7 @@ it("leaves out a row something else on the screen says, and keeps the others", (
     ...session, kind: "ssh", alias: "web-01", state: "reconnecting", problem: "reconnect_failed",
     reconnect: { attempt: 1, limit: 5, retryAt: "2099-01-01T00:00:00Z", problem: "reconnect_failed" },
   };
-  render(<TerminalStatusBanners session={reconnecting} problem="" link={{ phase: "live" }} recovery={idleRecovery} hiddenRows={["reconnecting"]} />);
+  render(<TerminalStatusBanners giveBackFocus={() => undefined} session={reconnecting} problem="" link={{ phase: "live" }} recovery={idleRecovery} hiddenRows={["reconnecting"]} />);
 
   expect(screen.queryByRole("button", { name: "Stop reconnecting" })).not.toBeInTheDocument();
   expect(screen.getByRole("alert")).toBeVisible();
@@ -54,7 +54,7 @@ it("says a reconnect waits for a password or code typed in the terminal", () => 
     ...session, kind: "ssh", alias: "db", state: "reconnecting", awaitingPrompt: true,
     reconnect: { attempt: 2, limit: 5, retryAt: "2026-10-27T05:00:03Z", problem: "reconnect_failed" },
   };
-  render(<TerminalStatusBanners session={awaiting} problem="" link={{ phase: "live" }} recovery={idleRecovery} />);
+  render(<TerminalStatusBanners giveBackFocus={() => undefined} session={awaiting} problem="" link={{ phase: "live" }} recovery={idleRecovery} />);
 
   expect(screen.getByRole("status")).toHaveTextContent("reconnecting 2/5 · waiting for your input in the terminal");
 });

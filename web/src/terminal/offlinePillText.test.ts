@@ -46,6 +46,14 @@ describe("the words of the pill over an ended session", () => {
     expect(textOf(exited({ code: 0, at: "2026-08-14T09:00:00.080Z" }))).toMatchObject({ detail: "exited right after opening", failed: true });
   });
 
+  it("開いてすぐ、0以外の終了コードで終わったセッションは、起動直後だったことと終了コードを言い、設定の確認を全文で促す", () => {
+    expect(textOf(exited({ code: 1, at: "2026-08-14T09:00:00.080Z" }))).toMatchObject({
+      detail: "exited 1 right after opening",
+      full: "The program exited with status 1 as soon as it started, so its shell or profile may be misconfigured.",
+      failed: true,
+    });
+  });
+
   it("終了コードが分からないだけのときは、-1と言わず、見出しだけにする", () => {
     const text = textOf(exited({ code: -1 }));
     expect(text.detail).toBeUndefined();

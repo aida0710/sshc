@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Section } from "../routing/sectionRoute";
-import { runTerminalAction, type TerminalAction } from "../terminal/terminalActions";
+
+// ActionOnTerminal は、表示しているセッション sessionId のターミナルにさせる操作である（terminalActions.ts）。
+type ActionOnTerminal = (sessionId: string) => void;
 
 // usePendingTerminalAction runs a terminal's action from outside the terminal: it shows the terminal screen, and
 // runs the action once that screen is drawn and what asked (the command palette) is gone. Run at once, an action
@@ -9,15 +11,15 @@ export function usePendingTerminalAction({ terminalFace, activeSessionId, naviga
   terminalFace: boolean;
   activeSessionId: string | null;
   navigate: (section: Section) => boolean;
-}): (action: TerminalAction) => void {
-  const [pending, setPending] = useState<TerminalAction | null>(null);
+}): (action: ActionOnTerminal) => void {
+  const [pending, setPending] = useState<ActionOnTerminal | null>(null);
   useEffect(() => {
     if (pending === null || !terminalFace || activeSessionId === null) return;
     setPending(null);
-    runTerminalAction(activeSessionId, pending);
+    pending(activeSessionId);
   }, [activeSessionId, pending, terminalFace]);
   return useCallback((action) => {
     // A page with unsaved changes can keep the screen as it is; the action is then not wanted any more.
-    if (navigate("Terminal")) setPending(action);
+    if (navigate("Terminal")) setPending(() => action);
   }, [navigate]);
 }
