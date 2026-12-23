@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -97,8 +98,33 @@ func TestAServerThatRefusesKeyboardInteractiveWithoutAskingIsAnAuthenticationFai
 	}
 }
 
-// 読むと EOF になる接続は、ホスト鍵の答えを待つ間にサーバーが切った接続である。
-func cutOnRead(conn net.Conn) { _ = conn.(*net.TCPConn).CloseRead() }
+// cuttableConn は、cut したあとの読み取りが、いつも EOF になる接続である。ホスト鍵の答えを待つ間にサーバーが切った接続の
+// 代わりに使う。CloseRead だけでは、Linux がそのあとに届いたデータも読ませるので、読むのが遅れると接続できてしまう。
+type cuttableConn struct {
+	*net.TCPConn
+	isCut atomic.Bool
+}
+
+func (c *cuttableConn) Read(buffer []byte) (int, error) {
+	read, err := c.TCPConn.Read(buffer)
+	if c.isCut.Load() {
+		return 0, io.EOF
+	}
+	return read, err
+}
+
+func (c *cuttableConn) cut() {
+	c.isCut.Store(true)
+	_ = c.CloseRead()
+}
+
+func dialCuttable(ctx context.Context, network, address string) (*cuttableConn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	return &cuttableConn{TCPConn: conn.(*net.TCPConn)}, nil
+}
 
 // sshd の LoginGraceTime で切られたあとに受け入れても、失敗にせず、もう一度鍵を聞かずにつなぐ。
 func TestAConnectionCutWhileTheHostKeyQuestionWaitsIsOpenedAgainWithoutAskingTwice(t *testing.T) {
@@ -106,16 +132,17 @@ func TestAConnectionCutWhileTheHostKeyQuestionWaitsIsOpenedAgainWithoutAskingTwi
 		Password: "hunter2",
 		OnShell:  func(channel ssh.Channel) { _, _ = io.WriteString(channel, "connected-again\r\n") },
 	})
-	dials := make(chan net.Conn, 2)
+	dials := make(chan *cuttableConn, 2)
 	var remembered []knownhosts.Candidate
 	dialer := sshclient.Dialer{
 		Auth: sshclient.Auth{Password: func(sshclient.Target) (string, bool) { return "hunter2", true }},
 		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
-			conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
-			if err == nil {
-				dials <- conn
+			conn, err := dialCuttable(ctx, network, address)
+			if err != nil {
+				return nil, err
 			}
-			return conn, err
+			dials <- conn
+			return conn, nil
 		},
 		HostKeys: sshclient.HostKeys{
 			Read: func(string) ([]byte, error) { return nil, nil },
@@ -133,7 +160,7 @@ func TestAConnectionCutWhileTheHostKeyQuestionWaitsIsOpenedAgainWithoutAskingTwi
 	}
 	defer func() { _ = process.Close() }()
 	readUntil(t, process, "Are you sure you want to continue connecting")
-	cutOnRead(<-dials)
+	(<-dials).cut()
 	if _, err := process.Write([]byte("yes\r")); err != nil {
 		t.Fatal(err)
 	}
@@ -158,19 +185,20 @@ func TestASubsystemConnectionCutWhileAnsweringIsOpenedAgainEvenWhenTheKeyCouldNo
 	path, contents, public := keyPair(t)
 	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
 	dialer, _ := unknownHostDialer(contents, "")
-	dials := make(chan net.Conn, 2)
+	dials := make(chan *cuttableConn, 2)
 	dialer.Dial = func(ctx context.Context, network, address string) (net.Conn, error) {
-		conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
-		if err == nil {
-			dials <- conn
+		conn, err := dialCuttable(ctx, network, address)
+		if err != nil {
+			return nil, err
 		}
-		return conn, err
+		dials <- conn
+		return conn, nil
 	}
 	asked := 0
 	ctx := sshclient.WithConnectionObserver(context.Background(), sshclient.ConnectionObserver{
 		ConfirmHostKey: func(context.Context, string) (bool, error) {
 			asked++
-			cutOnRead(<-dials)
+			(<-dials).cut()
 			return true, nil
 		},
 	})
@@ -192,11 +220,12 @@ func TestAConnectionCutWithoutAQuestionIsNotOpenedAgain(t *testing.T) {
 	dialer := sshclient.Dialer{
 		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
 			dials++
-			conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
-			if err == nil {
-				cutOnRead(conn)
+			conn, err := dialCuttable(ctx, network, address)
+			if err != nil {
+				return nil, err
 			}
-			return conn, err
+			conn.cut()
+			return conn, nil
 		},
 		HostKeys: sshclient.HostKeys{Read: func(string) ([]byte, error) { return nil, nil }},
 	}
