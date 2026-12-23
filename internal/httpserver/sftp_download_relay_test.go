@@ -103,6 +103,24 @@ func TestADownloadAskedToRelayStreamsTheFileAndNamesItsContentsInATrailer(t *tes
 	}
 }
 
+func TestARelayedDownloadOfAnEmptyFileStillCarriesItsTrailer(t *testing.T) {
+	remote := &httpContentRemote{contents: map[string]string{"/work/notes.txt": ""}}
+	downloadURL, _ := relayDownloadServer(t, remote)
+
+	response, err := http.Get(downloadURL + "&relay=true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != http.StatusOK || len(body) != 0 {
+		t.Fatalf("relayed download of an empty file = %d, %v with body %q", response.StatusCode, err, body)
+	}
+	if got, want := response.Trailer.Get(SFTPContentRevisionTrailer), quotedContentRevisionOf(""); got != want {
+		t.Fatalf("trailer = %q, want %q", got, want)
+	}
+}
+
 func TestADownloadThatDoesNotAskToRelayIsAnsweredFromTheSpool(t *testing.T) {
 	const contents = "first\nneedle\n"
 	tests := []struct {

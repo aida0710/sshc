@@ -3,6 +3,7 @@ package sftp_test
 import (
 	"context"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +48,30 @@ func TestBrowserDownloadPreparationDeliveryAndZIPUseTheEngineSpeedLimit(t *testi
 	timedSpeedPath(t, int64(len(content)), func() error { _, err := prepared.WriteFrom(t.Context(), 0, io.Discard); return err })
 	timedSpeedPath(t, int64(len(content)), func() error {
 		_, err := service.DownloadArchive(t.Context(), "edge", "/folder", io.Discard)
+		return err
+	})
+}
+
+func TestARelayedDownloadUsesTheEngineSpeedLimit(t *testing.T) {
+	content := strings.Repeat("x", 256)
+	remote := remoteWith(map[string]node{"/small.bin": file("small.bin", content, 0o600)})
+	manager := newTestTransferManager(t, &sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return fakeConnection{remote}, nil }})
+	settings := sftp.DefaultTransferSettings()
+	settings.SpeedLimitBytesPerSecond = speedPathTestRate
+	if err := manager.SetTransferSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	input := startDownloadJob(t, manager, "limited_relay001")
+	relay, err := manager.OpenOwnedRelay(t.Context(), input.ID, input.Alias, input.RemotePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer relay.Close()
+	if err := relay.Begin(strconv.Quote(relay.Revision)); err != nil {
+		t.Fatal(err)
+	}
+	timedSpeedPath(t, int64(len(content)), func() error {
+		_, _, err := relay.Send(t.Context(), io.Discard)
 		return err
 	})
 }

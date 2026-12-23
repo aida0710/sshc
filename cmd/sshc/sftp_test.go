@@ -435,6 +435,21 @@ func TestSFTPDownloadAsksForARelayAndSavesContentsThatMatchItsTrailer(t *testing
 	}
 }
 
+func TestSFTPDownloadSavesAnEmptyFileFromARelay(t *testing.T) {
+	server, _, _ := relayingEngine(t, "", downloadETagOf(""))
+	destination := filepath.Join(t.TempDir(), "empty.txt")
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
+		Source: "/remote/empty.txt", Destination: destination, Size: 0,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(destination); err != nil || info.Size() != 0 {
+		t.Fatalf("downloaded empty file = %v, %v", info, err)
+	}
+}
+
 func TestSFTPDownloadRefusesARelayThatDoesNotSaveWhatTheEngineSent(t *testing.T) {
 	tests := []struct {
 		name    string
