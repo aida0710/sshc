@@ -5,6 +5,7 @@ import { useTranslate } from "../i18n/context";
 import { Button } from "../ui/surface";
 import { Presence } from "../ui/Presence";
 import { ToastMessage } from "../ui/ToastMessage";
+import { toastVisibleMs } from "../ui/ToastProvider";
 import { useElementHeight } from "../ui/useElementHeight";
 import type { ConversationBackground } from "./conversationBackground";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
@@ -111,6 +112,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   look?: ConversationLook;
   terminalFontStack?: string;
   // notice は、入力欄の上に出す短い知らせ（チャットからの操作ができなかったことなど）である。無ければ ""。
+  // 呼び手が toastVisibleMs のあとに消す。
   notice?: string;
   // composerField は、チャットの入力欄を入れる ref である。
   composerField: RefObject<HTMLTextAreaElement | null>;
@@ -258,7 +260,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       <Presence>
         {notice === "" ? null : (
           <div className="absolute inset-x-0 bottom-full flex justify-center px-3 pb-2">
-            <ToastMessage role="status" className="max-w-[min(40rem,100%)]">{notice}</ToastMessage>
+            <ToastMessage role="status" className="max-w-[min(40rem,100%)]" countdown={{ remainingMs: toastVisibleMs, turn: notice }}>{notice}</ToastMessage>
           </div>
         )}
       </Presence>

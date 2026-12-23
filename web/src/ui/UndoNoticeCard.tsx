@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { floatNoticeAction, type FloatNoticePlacement } from "./FloatNoticeLayer";
 import { IconButton } from "./IconButton";
 import { Icon } from "./icons";
+import { NoticeCountdownBar, noticeCountdownFrame } from "./NoticeCountdownBar";
 import { useNoticeHold } from "./useNoticeHold";
 
 // UndoNoticeCard は、取り消せる操作をしたことの知らせ1つである（閉じたセッション、削除）。何をしたかの文と
@@ -20,6 +21,8 @@ export function UndoNoticeCard({ placement, undoUntil, onUndo, onDismiss, marker
 }) {
   const t = useTranslate();
   const { holding, handlers } = useNoticeHold();
+  // 残り時間の帯は、出たときから取り消せなくなる時刻までを表す。載せているあいだも取り消せる時間は減るので、帯は止めない。
+  const [remainingWhenShownMs] = useState(() => undoUntil - Date.now());
   useEffect(() => {
     if (holding) return;
     const timer = window.setTimeout(onDismiss, Math.max(0, undoUntil - Date.now()));
@@ -29,7 +32,7 @@ export function UndoNoticeCard({ placement, undoUntil, onUndo, onDismiss, marker
     <div
       {...marker}
       data-placement={placement}
-      className="sshc-float-notice pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-1 rounded-md border border-line bg-toolbar/95 py-1 pl-3 pr-1 text-xs text-ink shadow-float backdrop-blur"
+      className={`sshc-float-notice pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-1 rounded-md border border-line bg-toolbar/95 py-1 pl-3 pr-1 text-xs text-ink shadow-float backdrop-blur ${noticeCountdownFrame}`}
       {...handlers}
     >
       {children}
@@ -39,6 +42,7 @@ export function UndoNoticeCard({ placement, undoUntil, onUndo, onDismiss, marker
       <IconButton label={t("floatNotice.dismiss")} size="compact" onClick={onDismiss}>
         <Icon name="close" className="size-3" />
       </IconButton>
+      <NoticeCountdownBar remainingMs={remainingWhenShownMs} />
     </div>
   );
 }

@@ -74,6 +74,7 @@ import { useTerminalSearch } from "./useTerminalSearch";
 import { TerminalSearchBar } from "./TerminalSearchBar";
 import { TerminalStatusBanners } from "./TerminalStatusBanners";
 import { TerminalNoticeCard } from "./TerminalNoticeCard";
+import { TerminalNoticeToast } from "./TerminalNoticeToast";
 import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
@@ -99,8 +100,6 @@ import type { RemotePathAction } from "../sftp/SFTPPanel";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
-import { Presence } from "../ui/Presence";
-import { ToastMessage } from "../ui/ToastMessage";
 import { toastVisibleMs } from "../ui/ToastProvider";
 import type { PaneEdge } from "../splitView/layout";
 import type { HeaderDragHandlers, SplitPaneControls } from "../splitView/paneControls";
@@ -1025,13 +1024,7 @@ export function TerminalView({
         {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
-        <Presence>
-          {terminalNotice === "" || chatCoversTerminal ? null : (
-            <ToastMessage role="status" className="absolute bottom-3 right-3 z-20 max-w-[min(24rem,calc(100%-1.5rem))]">
-              {terminalNotice}
-            </ToastMessage>
-          )}
-        </Presence>
+        <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} />
       </div>
       {conversation.conversation !== null && conversation.view === "split" ? (
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>

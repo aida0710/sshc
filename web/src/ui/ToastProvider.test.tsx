@@ -49,6 +49,18 @@ describe("ToastProvider", () => {
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
+  it("消えるまでの残り時間の帯を出し、同じ key で出し直すと帯を最初から描き直す", () => {
+    render(<ToastProvider><Trigger message="1 upload completed" toastKey="uploads" /><Trigger message="2 uploads completed" toastKey="uploads" /></ToastProvider>);
+    act(() => screen.getByRole("button", { name: "1 upload completed" }).click());
+    const countdown = screen.getByRole("status").querySelector("[data-notice-countdown]");
+    expect(countdown).toHaveStyle({ animationDuration: `${toastVisibleMs}ms` });
+
+    act(() => screen.getByRole("button", { name: "2 uploads completed" }).click());
+    const recounted = screen.getByRole("status").querySelector("[data-notice-countdown]");
+    expect(recounted).not.toBeNull();
+    expect(recounted).not.toBe(countdown);
+  });
+
   it("does nothing outside the provider, so a part can be drawn on its own", () => {
     render(<Trigger message="Alone." />);
     act(() => screen.getByRole("button", { name: "Alone." }).click());

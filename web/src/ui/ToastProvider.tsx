@@ -9,9 +9,14 @@ import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 export const toastVisibleMs = 2500;
 
 // key は ShowToast の key。文を替えると別の値になるので、消えるまでの時間を数え直す（下の effect）。
-type VisibleToast = { id: number; message: string; tone: ToastTone; key: string | undefined };
+// turn は、出すたび・文を替えるたびに替わる値で、残り時間の帯を最初から描き直すのに使う。
+type VisibleToast = { id: number; turn: number; message: string; tone: ToastTone; key: string | undefined };
 
-// ToastProvider は、アプリに一つだけ置き、useToast で出した知らせを画面の下に出す。スマホの
+// 知らせを積む場所の並べ方。PC の組み方では画面の右下に積み、右の端をそろえる。幅の違う知らせが積まれても、×が縦に
+// そろう。スマホの組み方では、幅が狭いので中央に積む。
+const stackAlignment = "items-end mobile-layout:items-center";
+
+// ToastProvider は、アプリに一つだけ置き、useToast で出した知らせを画面の下（PC の組み方では右下）に出す。スマホの
 // 浮かせた下タブがあれば、その上に出す。
 // 読み上げの領域は常に置いておき、中身を入れ替えて読ませる（出すたびに領域を作ると
 // 読み上げられないことがある）。操作の付いた知らせ（useNoticeStacks）も同じ領域に出し、短い知らせの上に積む。
@@ -30,8 +35,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const key = options?.key;
     const tone = options?.tone ?? "neutral";
     setToast((current) => current !== null && key !== undefined && current.key === key
-      ? { ...current, message, tone }
-      : { id, message, tone, key });
+      ? { ...current, turn: id, message, tone }
+      : { id, turn: id, message, tone, key });
   }, []);
 
   useEffect(() => {
@@ -53,11 +58,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         ref={setStack}
         role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-[max(calc(1rem+var(--mobile-navigation-inset)),calc(1rem+env(safe-area-inset-bottom,0px)))] z-above-dialog flex flex-col-reverse items-center gap-2 px-4"
+        className={`pointer-events-none fixed inset-x-0 bottom-[calc(var(--notice-stack-lift,0px)+max(1rem+var(--mobile-navigation-inset),1rem+env(safe-area-inset-bottom,0px)))] z-above-dialog flex flex-col-reverse gap-2 px-4 ${stackAlignment}`}
       >
         <Presence>
           {toast === null ? null : (
-            <ToastMessage key={toast.id} tone={toast.tone} className="max-w-md">
+            <ToastMessage key={toast.id} tone={toast.tone} className="max-w-md" countdown={{ remainingMs: toastVisibleMs, turn: toast.turn }}>
               {toast.message}
             </ToastMessage>
           )}

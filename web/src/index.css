@@ -1488,6 +1488,25 @@ select:not([multiple]):not([size]) {
     translate: 0 var(--float-notice-from);
   }
 }
+/* 知らせが消えるまでの残り時間の帯（ui/NoticeCountdownBar.tsx）。左へ送って知らせの枠の外で切り、右の端から短くなる
+   ように見せる。無くなったときに知らせが消える。 */
+.sshc-notice-countdown {
+  /* motion-exempt: 長さは知らせが消えるまでの残り時間で、部品が animation-duration で渡す。時間を等しい速さで表すので緩急を付けない。 */
+  animation: sshc-notice-countdown 0s linear both;
+}
+.sshc-notice-countdown[data-notice-countdown="paused"] {
+  animation-play-state: paused;
+}
+@keyframes sshc-notice-countdown {
+  to {
+    translate: -100% 0;
+  }
+}
+/* 保存の帯（ui/DraftSaveBar.tsx）が出ているあいだは、画面の下の知らせ（ui/ToastProvider.tsx）を帯の上まで上げる。
+   知らせが［保存］と［破棄］を覆わないようにするため。4.5rem は、帯のボタンと下の余白の高さ。 */
+:root:has([data-save-bar]) {
+  --notice-stack-lift: 4.5rem;
+}
 /* サイドバーの状態ごとの並び（terminal/SessionActivityList.tsx）。行とまとまりの見出しは、高さと不透明度で出入りし、
    ほかのまとまりへ移ると前の位置から滑る（ui/FlipMoves.tsx が translate をずらしてから戻す）。出るのは止まり際を
    ゆっくりにし（0.32秒）、消えるのは短くする（0.2秒）。高さは grid の行を 0fr と 1fr のあいだで動かし、中身は
