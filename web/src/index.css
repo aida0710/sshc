@@ -438,11 +438,13 @@
   animation: sshc-working-mark-turn 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
 }
 /* 1コマぶんの窓。コマの縁が窓の縁で欠けないよう、印より少し外まで見せる。大きさは印と同じにする。大きさや位置が
-   半端なピクセルになると、コマが下の丸とずれて描かれる。 */
+   半端なピクセルになると、コマが下の丸とずれて描かれる。clip-path は見える所を切るだけで、窓の外へ続くコマは
+   まわりのスクロールの範囲を広げ、送るたびに伸び縮みさせる。contain: layout で、その範囲に数えさせない。 */
 .sshc-working-mark-window {
   position: absolute;
   inset: 0;
   clip-path: inset(-25%);
+  contain: layout;
 }
 .sshc-working-mark-strip {
   position: absolute;

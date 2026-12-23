@@ -178,6 +178,38 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   await capture(page, "pc-conversation-working");
 });
 
+test("while Claude Code works, its marks add nothing to scroll in the chat at any point of their turn", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=working");
+  await showView(page, "Chat");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log.locator("li").first()).toBeVisible();
+  await expect(log.locator("..").locator(".sshc-working-mark")).toBeVisible();
+
+  // 印の形のコマは横に長く並び、印と一緒に回る。会話の区画がそれをスクロールの長さに数えると、終わりまで送った
+  // ときに、会話が画面の外へ出て何も見えなくなる。1周を等分した時点で止めて、どの向きでも数えないことを確かめる。
+  const scrollableBeyondText = await log.evaluate((element) => {
+    const scroller = element.parentElement!;
+    const marks = [...document.querySelectorAll(".sshc-working-mark")];
+    const turning = marks.flatMap((mark) => mark.getAnimations({ subtree: true }));
+    // sshc-working-mark-turn の1周の時間。
+    const turnMs = 3000;
+    const stops = 24;
+    const measured = Array.from({ length: stops }, (_, stop) => {
+      for (const animation of turning) {
+        animation.pause();
+        animation.currentTime = (turnMs * stop) / stops;
+      }
+      return { width: scroller.scrollWidth - scroller.clientWidth, height: scroller.scrollHeight };
+    });
+    for (const mark of marks) (mark as HTMLElement).style.display = "none";
+    const heightWithoutMarks = scroller.scrollHeight;
+    return { width: Math.max(...measured.map(({ width }) => width)), height: Math.max(...measured.map(({ height }) => height)) - heightWithoutMarks };
+  });
+  expect(scrollableBeyondText).toEqual({ width: 0, height: 0 });
+});
+
 test("while Claude Code works, its marks and the light on the working row move by transform and opacity alone", async ({ page, installation }) => {
   await answerConversation(page, []);
   await openApplication(page, installation);
