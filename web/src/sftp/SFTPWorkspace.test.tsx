@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   readText: vi.fn(),
   previewFile: vi.fn(),
   listTransfers: vi.fn(),
+  downloadConnections: { reserve: () => ({ ready: async () => {}, release: () => {} }), whenFreed: () => {} },
   listLocal: vi.fn(),
   clearFinishedTransfers: vi.fn(),
 }));

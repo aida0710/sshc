@@ -1,6 +1,9 @@
 import { AndroidSaveCancelled } from "../android/native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeWebLocks } from "../testing/webLocks";
 import { localStorageKeys } from "../ui/browserStorageKeys";
+import { ApiError } from "../api/client";
+import { DownloadConnections } from "../api/downloadConnections";
 import type { BrowserSave } from "../ui/saveFile";
 import type {
   CreateTransferJob,
@@ -14,11 +17,16 @@ import type {
   UploadStart,
   UploadTarget,
 } from "./api";
+import { minimumDownloadCheckpointBytes } from "./downloadCheckpointInterval";
 import { browserSaveRetentionMs } from "./downloadPlane";
 import { SFTPTransferManager, queuesToFollow } from "./transferManager";
+import { maxTransferJobs } from "./transferSelectionLimit";
 
 // Exercise the same waiting transition without a production one-second backoff.
 const testReconnectDelayMs = 10;
+
+// 開始を繰り返し頼んでいないことを見る長さ。頼み直すなら、答えが返るたびにすぐ次を送るので、この間に何度も送る。
+const repeatedStartWatchMs = 50;
 
 function engineAPI(overrides: Record<string, unknown> = {}) {
   const jobs = new Map<string, TransferJob>();
@@ -31,7 +39,7 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
     if (status === "completed" || status === "cancelled") return ["remove"];
     return [];
   };
-  const recoverySettings = { autoReconnect: false, maxReconnectAttempts: 0 };
+  const recoverySettings = { autoReconnect: false, maxReconnectAttempts: 0, maxConcurrent: 2 };
   const createTransfer = vi.fn(async (input: CreateTransferJob): Promise<TransferJob> => {
     const existing = jobs.get(input.id);
     if (existing !== undefined) return existing;
@@ -51,6 +59,8 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
   ): Promise<TransferJob> => {
     const current = jobs.get(id);
     if (current === undefined) throw new Error("sftp_transfer_not_found");
+    // 先に届いた一時停止やキャンセルのあとの start は、sshcエンジンが断る。
+    if (action === "start" && current.status !== "queued" && current.status !== "reconnecting") throw new Error("sftp_transfer_state");
     const statuses: Partial<Record<TransferJobAction, TransferJob["status"]>> = {
       start: "running", reconnect: "reconnecting", pause: "paused", resume: "queued", retry: "queued", cancel: "cancelled",
       complete: "completed", fail: "failed", needs_overwrite: "needs_overwrite",
@@ -75,8 +85,9 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
   return {
     jobs,
     recoverySettings,
-    listTransfers: vi.fn(async () => ({ maxConcurrent: 2, clearCompletedAfterSeconds: 0, processingStopped: false, largeFileThresholdBytes: 100 << 20, largeFileParallelism: 4, largeFileChunkBytes: 32 << 20, speedLimitBytesPerSecond: 0, ...recoverySettings, jobs: [...jobs.values()] })),
-    moveTransfer: vi.fn(async () => ({ maxConcurrent: 2, clearCompletedAfterSeconds: 0, processingStopped: false, largeFileThresholdBytes: 100 << 20, largeFileParallelism: 4, largeFileChunkBytes: 32 << 20, speedLimitBytesPerSecond: 0, ...recoverySettings, jobs: [...jobs.values()] })),
+    downloadConnections: new DownloadConnections(),
+    listTransfers: vi.fn(async () => ({ clearCompletedAfterSeconds: 0, processingStopped: false, largeFileThresholdBytes: 100 << 20, largeFileParallelism: 4, largeFileChunkBytes: 32 << 20, speedLimitBytesPerSecond: 0, ...recoverySettings, jobs: [...jobs.values()] })),
+    moveTransfer: vi.fn(async () => ({ clearCompletedAfterSeconds: 0, processingStopped: false, largeFileThresholdBytes: 100 << 20, largeFileParallelism: 4, largeFileChunkBytes: 32 << 20, speedLimitBytesPerSecond: 0, ...recoverySettings, jobs: [...jobs.values()] })),
     createTransfer,
     updateTransfer,
     clearFinishedTransfers: vi.fn(async () => {
@@ -107,7 +118,7 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
       const current = jobs.get(id);
       if (current !== undefined) jobs.set(id, { ...current, status: "cancelled", allowedActions: [], problem: "" });
     }),
-    streamDownload: vi.fn(async (_download: DownloadStream, options: StreamDownloadOptions) => {
+    streamDownload: vi.fn(async (_download: DownloadStream, options: StreamDownloadOptions): Promise<{ bytes: number; total: number | null }> => {
       options.onRevision?.('"revision"');
       await options.onChunk(new TextEncoder().encode("data"), 4);
       return { bytes: 4, total: 4 };
@@ -378,6 +389,27 @@ describe("SFTPTransferManager engine ownership", () => {
     await vi.waitFor(() => expect(files.has(`sshc-sftp-${id}.part`)).toBe(false));
   });
 
+  it("keeps the part file a browser's save still reads from the queues of other tabs and engines", async () => {
+    const files = privateFileSystem();
+    Object.defineProperty(globalThis.navigator, "locks", { configurable: true, value: fakeWebLocks() });
+    try {
+      const api = engineAPI({ saveDownload: vi.fn(async (): Promise<BrowserSave | null> => ({ release: vi.fn() })) });
+      const saving = new SFTPTransferManager(api);
+      const id = await saving.addDownload({ alias: "edge", remotePath: "/remote.bin", kind: "file", totalBytes: 4 });
+      await vi.waitFor(() => expect(saving.getSnapshot()[0]?.status).toBe("completed"));
+
+      // 同じ一覧を読む別のタブと、この転送を知らない別のsshcエンジンの一覧。
+      await new SFTPTransferManager(api).reconcile();
+      await new SFTPTransferManager(engineAPI()).reconcile();
+      expect(files.has(`sshc-sftp-${id}.part`)).toBe(true);
+
+      await saving.clearFinished();
+      await vi.waitFor(() => expect(files.has(`sshc-sftp-${id}.part`)).toBe(false));
+    } finally {
+      Object.defineProperty(globalThis.navigator, "locks", { configurable: true, value: undefined });
+    }
+  });
+
   it("lets go of a finished download's save after the retention even while the job stays listed", async () => {
     const files = privateFileSystem();
     const release = vi.fn();
@@ -459,6 +491,458 @@ describe("SFTPTransferManager engine ownership", () => {
     const parts = api.saveDownload.mock.calls[0]![2];
     await expect(new Blob(parts).text()).resolves.toBe("abcdef");
     expect(api.checkpointDownload).toHaveBeenLastCalledWith(id, 6, '"revision-again"');
+  });
+
+  it("says the connection was lost when a download's answer breaks off and nothing reconnects it", async () => {
+    const api = engineAPI();
+    // ブラウザは、本文の途中で切れた答えを、code の無い TypeError で伝える。
+    api.streamDownload.mockRejectedValue(new TypeError("network error"));
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/broken-off.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
+    expect(manager.getSnapshot()[0]?.problem).toBe("sftp_connection_lost");
+  });
+
+  it("does not save a download whose answer ended before every byte arrived", async () => {
+    const files = privateFileSystem();
+    const api = engineAPI();
+    // 答えは正常に終わったが、4バイトのうち2バイトしか届いていない。
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision-short"');
+      await options.onChunk(new TextEncoder().encode("da"), null);
+      return { bytes: 2, total: null };
+    });
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/short.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
+    expect(api.saveDownload).not.toHaveBeenCalled();
+    expect(manager.getSnapshot()[0]?.problem).toBe("sftp_connection_lost");
+    expect(files.size).toBe(1);
+  });
+
+  it("does not save a short download whose size only the engine knows", async () => {
+    const api = engineAPI();
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision-short"');
+      await options.onChunk(new TextEncoder().encode("da"), null);
+      return { bytes: 2, total: null };
+    });
+    // 画面は、プレビューから始めたダウンロードの大きさを知らない。sshcエンジンは、送り始めるときに知る。
+    const checkpoint = api.checkpointDownload.getMockImplementation()!;
+    api.checkpointDownload.mockImplementation(async (...asked) => ({ ...await checkpoint(...asked), totalBytes: 4 }));
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/short.bin", kind: "file", totalBytes: -1 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
+    expect(api.saveDownload).not.toHaveBeenCalled();
+  });
+
+  it("reports the last byte of a download of unknown size only once its answer has ended", async () => {
+    const api = engineAPI();
+    let answerEnded = false;
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision-unknown-size"');
+      await options.onChunk(new Uint8Array(minimumDownloadCheckpointBytes), null);
+      answerEnded = true;
+      return { bytes: minimumDownloadCheckpointBytes, total: null };
+    });
+    const checkpoint = api.checkpointDownload.getMockImplementation()!;
+    api.checkpointDownload.mockImplementation(async (id, offset, revision) => {
+      // sshcエンジンは、送った内容を確かめ終えるまで、最後までの報告を断る。
+      if (offset >= minimumDownloadCheckpointBytes && !answerEnded) throw new Error("sftp_conflict");
+      return { ...await checkpoint(id, offset, revision), totalBytes: minimumDownloadCheckpointBytes };
+    });
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/preview.bin", kind: "file", totalBytes: -1 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+  });
+
+  it("receives a download that ended short again from the first byte, and saves the whole file", async () => {
+    privateFileSystem();
+    let answers = 0;
+    const api = engineAPI();
+    api.recoverySettings.autoReconnect = true;
+    api.recoverySettings.maxReconnectAttempts = 3;
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision-short"');
+      answers += 1;
+      await options.onChunk(new TextEncoder().encode(answers === 1 ? "da" : "data"), null);
+      return { bytes: answers === 1 ? 2 : 4, total: null };
+    });
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/short.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    expect(api.saveDownload).toHaveBeenCalledOnce();
+    await expect(new Blob(api.saveDownload.mock.calls[0]![2]).text()).resolves.toBe("data");
+  });
+
+  describe("when more downloads are allowed at once than the browser can receive", () => {
+    // 答えを持ったままにするダウンロード。finish で最後まで届ける。
+    function heldDownloads(api: ReturnType<typeof engineAPI>) {
+      const receiving = new Map<string, () => void>();
+      api.streamDownload.mockImplementation(async (download, options) => {
+        options.onRevision?.('"revision"');
+        await new Promise<void>((resolve) => { receiving.set(download.remotePath, resolve); });
+        receiving.delete(download.remotePath);
+        await options.onChunk(new TextEncoder().encode("data"), 4);
+        return { bytes: 4, total: 4 };
+      });
+      return receiving;
+    }
+    async function queueDownloads(manager: SFTPTransferManager, names: string[]) {
+      await manager.reconcile();
+      for (const name of names) await manager.addDownload({ alias: "edge", remotePath: name, kind: "file", totalBytes: 4 });
+    }
+    // 受け取っている接続は、ページ全体で数えるので、次のテストに残さない。
+    async function finishAll(manager: SFTPTransferManager, receiving: Map<string, () => void>) {
+      await vi.waitFor(() => {
+        for (const finish of receiving.values()) finish();
+        expect(manager.getSnapshot().every((job) => job.status === "completed")).toBe(true);
+      });
+    }
+    const statusOf = (manager: SFTPTransferManager, path: string) => manager.getSnapshot().find((job) => job.remotePath === path)?.status;
+
+    it("receives three at a time, leaves the others queued, and starts them as the first ones end", async () => {
+      const api = engineAPI();
+      api.recoverySettings.maxConcurrent = 8;
+      const receiving = heldDownloads(api);
+      const manager = new SFTPTransferManager(api);
+      await queueDownloads(manager, ["/1", "/2", "/3", "/4", "/5"]);
+
+      await vi.waitFor(() => expect([...receiving.keys()]).toEqual(["/1", "/2", "/3"]));
+      expect(statusOf(manager, "/4")).toBe("queued");
+      expect(statusOf(manager, "/5")).toBe("queued");
+
+      receiving.get("/2")!();
+      await vi.waitFor(() => expect([...receiving.keys()]).toEqual(["/1", "/3", "/4"]));
+      expect(statusOf(manager, "/5")).toBe("queued");
+      await finishAll(manager, receiving);
+    });
+
+    it("starts an upload queued behind the downloads that wait", async () => {
+      const api = engineAPI();
+      api.recoverySettings.maxConcurrent = 8;
+      const receiving = heldDownloads(api);
+      const manager = new SFTPTransferManager(api);
+      await queueDownloads(manager, ["/1", "/2", "/3", "/4"]);
+      await manager.addUploads([{ alias: "edge", remotePath: "/up.bin", localName: "up.bin", file: new File(["payload"], "up.bin") }]);
+
+      await vi.waitFor(() => expect(statusOf(manager, "/up.bin")).toBe("completed"));
+      expect(receiving.size).toBe(3);
+      expect(statusOf(manager, "/4")).toBe("queued");
+      await finishAll(manager, receiving);
+    });
+
+    it("counts the downloads of every engine together, and starts a waiting one of another engine", async () => {
+      const connections = new DownloadConnections();
+      const here = engineAPI({ downloadConnections: connections });
+      const there = engineAPI({ downloadConnections: connections });
+      const receivingHere = heldDownloads(here);
+      const receivingThere = heldDownloads(there);
+      const managerThere = new SFTPTransferManager(there);
+      const managerHere = new SFTPTransferManager(here);
+      await queueDownloads(managerHere, ["/1", "/2"]);
+      await vi.waitFor(() => expect(receivingHere.size).toBe(2));
+      await queueDownloads(managerThere, ["/a", "/b"]);
+      await vi.waitFor(() => expect([...receivingThere.keys()]).toEqual(["/a"]));
+      expect(statusOf(managerThere, "/b")).toBe("queued");
+
+      receivingHere.get("/1")!();
+      await vi.waitFor(() => expect([...receivingThere.keys()]).toEqual(["/a", "/b"]));
+      await finishAll(managerHere, receivingHere);
+      await finishAll(managerThere, receivingThere);
+    });
+  });
+
+  describe("while the engine cannot be told what happened to a transfer", () => {
+    // refusing の理由を入れているあいだ、sshcエンジンへの要求をすべて断る。
+    function interruptibleEngine() {
+      const api = engineAPI();
+      const connection: { refusing: (() => Error) | null } = { refusing: null };
+      const refusable = <Call extends (...args: never[]) => Promise<unknown>>(call: { getMockImplementation(): Call | undefined; mockImplementation(next: Call): unknown }) => {
+        const answer = call.getMockImplementation()!;
+        call.mockImplementation((async (...args: Parameters<Call>) => {
+          if (connection.refusing !== null) throw connection.refusing();
+          return answer(...args);
+        }) as Call);
+      };
+      refusable(api.listTransfers);
+      refusable(api.updateTransfer);
+      refusable(api.checkpointDownload);
+      refusable(api.startUpload);
+      refusable(api.appendUpload);
+      refusable(api.completeUpload);
+      return { api, connection };
+    }
+    const remoteUnreachable = () => new ApiError("remote_engine_unreachable", 502, null);
+    const vaultLocked = () => new ApiError("vault_locked", 409, null);
+    // 最初の1回だけ、途中まで届いたところで interrupt を呼び、そこで切れるダウンロード。
+    function interruptedDownload(api: ReturnType<typeof engineAPI>, interrupt: () => void) {
+      api.streamDownload.mockImplementation(async (_download, options) => {
+        options.onRevision?.('"revision"');
+        if (api.streamDownload.mock.calls.length === 1) {
+          await options.onChunk(new TextEncoder().encode("da"), 4);
+          interrupt();
+          throw new TypeError("network error");
+        }
+        await options.onChunk(new TextEncoder().encode("data"), 4);
+        return { bytes: 4, total: 4 };
+      });
+    }
+    const download = { alias: "edge", remotePath: "/large.bin", kind: "file" as const, totalBytes: 4 };
+    const upload = () => [{ alias: "edge", remotePath: "/up.bin", localName: "up.bin", file: new File(["payload"], "up.bin") }];
+
+    it("waits, and fails a download with the lost connection once the engine answers", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      expect(api.jobs.get(id)?.status).toBe("running");
+      expect(queuesToFollow(new SFTPTransferManager(engineAPI()), [manager])).toContain(manager);
+      await expect(manager.reconcile()).rejects.toThrow();
+      expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine");
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("failed"));
+      expect(manager.getSnapshot()[0]).toMatchObject({ problem: "sftp_connection_lost" });
+      expect(manager.getSnapshot()[0]?.stage).toBeUndefined();
+      expect(manager.getNoticeSnapshot()).toMatchObject([{ jobId: id, status: "failed" }]);
+    });
+
+    it("receives the download again once the engine answers, when lost connections are resumed", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.autoReconnect = true;
+      api.recoverySettings.maxReconnectAttempts = 1;
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      expect(api.saveDownload).not.toHaveBeenCalled();
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      expect(manager.getSnapshot()[0]?.reconnectAttempt).toBe(1);
+      await expect(new Blob(api.saveDownload.mock.calls[0]![2]).text()).resolves.toBe("data");
+    });
+
+    it("sends the upload on once the engine answers, when lost connections are resumed", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.autoReconnect = true;
+      api.recoverySettings.maxReconnectAttempts = 1;
+      const append = api.appendUpload.getMockImplementation()!;
+      api.appendUpload.mockImplementationOnce(async () => { connection.refusing = remoteUnreachable; throw remoteUnreachable(); });
+      api.appendUpload.mockImplementation(append);
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addUploads(upload());
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    });
+
+    it("starts a transfer stopped by the Vault lock again after the unlock, whatever the setting for lost connections", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = vaultLocked; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      expect(manager.getNoticeSnapshot()).toMatchObject([{ status: "completed" }]);
+      await expect(new Blob(api.saveDownload.mock.calls[0]![2]).text()).resolves.toBe("data");
+    });
+
+    it("starts a transfer again after an unlock so late that the engine has given it up", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = vaultLocked; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      api.jobs.set(id, { ...api.jobs.get(id)!, status: "failed", problem: "transfer_interrupted", allowedActions: ["retry", "cancel", "remove"] });
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      expect(manager.getNoticeSnapshot()).toMatchObject([{ status: "completed" }]);
+    });
+
+    it("asks a locked engine to start a queued transfer once, not over and over", async () => {
+      const { api, connection } = interruptibleEngine();
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      connection.refusing = vaultLocked;
+      await manager.addDownload(download);
+      await new Promise((resolve) => setTimeout(resolve, repeatedStartWatchMs));
+      expect(api.updateTransfer.mock.calls.map(([, action]) => action)).toEqual(["start"]);
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    });
+
+    it("pauses the transfer once the engine answers, when the pause itself did not arrive", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.streamDownload.mockImplementation((_download, options) => new Promise((_, reject) => {
+        options.onRevision?.('"revision"');
+        options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }));
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(api.streamDownload).toHaveBeenCalledOnce());
+      connection.refusing = remoteUnreachable;
+      await expect(manager.pause(id)).rejects.toThrow("remote_engine_unreachable");
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      expect(api.streamDownload).toHaveBeenCalledOnce();
+    });
+
+    it("keeps a transfer paused while waiting for the engine from running again once the engine answers", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.autoReconnect = true;
+      api.recoverySettings.maxReconnectAttempts = 1;
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      await expect(manager.pause(id)).rejects.toThrow("remote_engine_unreachable");
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      expect(api.streamDownload).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      { away: "the Vault is locked", refusal: vaultLocked },
+      { away: "the line is cut", refusal: remoteUnreachable },
+    ])("keeps a queued transfer paused while $away from starting once the engine answers", async ({ refusal }) => {
+      const { api, connection } = interruptibleEngine();
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      connection.refusing = refusal;
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]).toMatchObject({ status: "queued", stage: "waitingForEngine" }));
+      await expect(manager.pause(id)).rejects.toThrow();
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      expect(api.streamDownload).not.toHaveBeenCalled();
+    });
+
+    it("runs a transfer paused and resumed again before the engine's list is read", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.pause(id);
+      await manager.resume(id);
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    });
+
+    it("gives up its transfers when the remote session is removed, and goes on with the waiting ones once it is added again", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.maxConcurrent = 1;
+      const append = api.appendUpload.getMockImplementation()!;
+      api.appendUpload.mockImplementationOnce(async () => { connection.refusing = remoteUnreachable; throw remoteUnreachable(); });
+      api.appendUpload.mockImplementation(append);
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addUploads([...upload(), { ...upload()[0]!, remotePath: "/next.bin" }]);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = () => new ApiError("remote_engine_not_added", 404, null);
+      await expect(manager.reconcile()).rejects.toThrow("remote_engine_not_added");
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBeUndefined());
+      expect(queuesToFollow(new SFTPTransferManager(engineAPI()), [manager])).not.toContain(manager);
+      const asked = api.updateTransfer.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, repeatedStartWatchMs));
+      expect(api.updateTransfer).toHaveBeenCalledTimes(asked);
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[1]?.status).toBe("completed"));
+    });
+
+    it("tells the engine later that a saved download is complete, without saving it again", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.saveDownload.mockImplementation(async () => { connection.refusing = vaultLocked; return null; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      expect(api.saveDownload).toHaveBeenCalledOnce();
+      expect(api.streamDownload).toHaveBeenCalledOnce();
+    });
+
+    it("does not send an upload again when the answer to its publication is lost behind a remote session", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.autoReconnect = true;
+      api.recoverySettings.maxReconnectAttempts = 2;
+      const publish = api.completeUpload.getMockImplementation()!;
+      api.completeUpload.mockImplementation(async (completion) => {
+        await publish(completion);
+        connection.refusing = remoteUnreachable;
+        throw remoteUnreachable();
+      });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addUploads(upload());
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      await vi.waitFor(() => expect(manager.getNoticeSnapshot()).toMatchObject([{ status: "completed" }]));
+      expect(api.completeUpload).toHaveBeenCalledOnce();
+      expect(api.appendUpload).toHaveBeenCalledOnce();
+    });
+
+    it("leaves its connections to the downloads of the engines that answer", async () => {
+      const connections = new DownloadConnections();
+      const { api: silent, connection } = interruptibleEngine();
+      silent.downloadConnections = connections;
+      silent.recoverySettings.maxConcurrent = 3;
+      silent.streamDownload.mockImplementation(async () => { connection.refusing = remoteUnreachable; throw new TypeError("network error"); });
+      const waiting = new SFTPTransferManager(silent);
+      await waiting.reconcile();
+      for (const path of ["/1", "/2", "/3"]) await waiting.addDownload({ ...download, remotePath: path });
+      await vi.waitFor(() => expect(waiting.getSnapshot().map((job) => job.stage)).toEqual(["waitingForEngine", "waitingForEngine", "waitingForEngine"]));
+
+      const here = new SFTPTransferManager(engineAPI({ downloadConnections: connections }));
+      await here.reconcile();
+      await here.addDownload(download);
+      await vi.waitFor(() => expect(here.getSnapshot()[0]?.status).toBe("completed"));
+    });
   });
 
   it("stops browser upload recovery at the engine attempt budget", async () => {
@@ -726,5 +1210,45 @@ describe("SFTPTransferManager engine ownership", () => {
     }
     await expect(manager.addDownload({ alias: "edge", remotePath: "/overflow.bin", kind: "file", totalBytes: 1 })).rejects.toThrow("sftp_transfer_limit");
     expect(manager.getSnapshot()).toHaveLength(200);
+  });
+
+  it("refuses a choice of more transfers than the engine keeps, whatever is on the list", async () => {
+    const api = engineAPI();
+    const manager = new SFTPTransferManager(api, 0);
+    const rows = Array.from({ length: maxTransferJobs + 1 }, (_, index) => ({
+      sourceAlias: "edge", sourcePath: `/from-${index}`, targetAlias: "nas", targetPath: `/to-${index}`, kind: "file" as const, name: `from-${index}`, totalBytes: 1,
+    }));
+    await expect(manager.addRemoteTransfers(rows, "copy")).rejects.toMatchObject({ count: maxTransferJobs + 1 });
+    expect(api.createTransfer).not.toHaveBeenCalled();
+  });
+
+  // sshcエンジンは、一覧がいっぱいのとき、終わった転送を古い順に外して新しい転送を受け付ける。
+  it.each(["completed", "cancelled", "failed"] as const)("takes new transfers when the list is full of %s ones", async (status) => {
+    const api = engineAPI();
+    for (let index = 0; index < maxTransferJobs; index += 1) {
+      const job = await api.createTransfer({
+        id: `transfer_done${index}`, batchId: "batch_done0001", batchName: "done", batchKind: "file",
+        alias: "edge", direction: "upload", kind: "file", name: `done-${index}`, remotePath: `/done-${index}`,
+        totalBytes: 1, lastModified: 1,
+      });
+      api.jobs.set(job.id, { ...job, status });
+    }
+    const create = api.createTransfer.getMockImplementation()!;
+    api.createTransfer.mockImplementation(async (input) => {
+      const oldestFinished = [...api.jobs.values()].find((job) => job.status === status);
+      if (oldestFinished !== undefined) api.jobs.delete(oldestFinished.id);
+      return create(input);
+    });
+    const manager = new SFTPTransferManager(api, 0);
+    await manager.reconcile();
+    const upload = (name: string) => ({ alias: "edge", remotePath: `/${name}`, localName: name, file: new File(["x"], name) });
+
+    await manager.addDownload({ alias: "edge", remotePath: "/new.bin", kind: "file", totalBytes: 1 });
+    const admission = manager.reserveUploads([upload("a.txt"), upload("b.txt")]);
+    await manager.addUploads([upload("a.txt"), upload("b.txt")], undefined, admission);
+    await manager.addRemoteTransfers([{
+      sourceAlias: "edge", sourcePath: "/from.txt", targetAlias: "nas", targetPath: "/to.txt", kind: "file", name: "from.txt", totalBytes: 1,
+    }], "copy");
+    expect(api.createTransfer.mock.calls.slice(maxTransferJobs).map(([input]) => input.name)).toEqual(["new.bin", "a.txt", "b.txt", "from.txt"]);
   });
 });

@@ -225,6 +225,10 @@ func (f *fakeRemoteEngine) serve(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/answers/any-type":
 		w.Header().Set("Content-Type", "*/*")
 		fmt.Fprint(w, "<script>steal()</script>")
+	case "/api/v1/answers/cut-halfway":
+		answerCutHalfway(w, "application/json")
+	case "/api/v1/sftp/media/a-video-cut-halfway":
+		answerCutHalfway(w, "video/mp4")
 	case "/api/v1/sftp/media/gone":
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(http.StatusNotFound)

@@ -1,3 +1,4 @@
+import type { DownloadConnections } from "../api/downloadConnections";
 import type { BrowserSave } from "../ui/saveFile";
 import type {
   CreateTransferJob,
@@ -16,6 +17,7 @@ import type {
 import type { TransferLedger } from "./transferLedger";
 
 export type TransferManagerAPI = {
+  readonly downloadConnections: DownloadConnections;
   listTransfers(): Promise<TransferJobList>;
   moveTransfer(id: string, move: TransferQueueMove): Promise<TransferJobList>;
   createTransfer(input: CreateTransferJob): Promise<TransferJob>;
@@ -39,4 +41,6 @@ export type TransferPlaneContext = {
   // Records bytes moved so far; a negative total leaves the total as is.
   progress(id: string, transferredBytes: number, totalBytes: number): void;
   reconcile(): Promise<void>;
+  // 保存を終えたダウンロードの完了を伝える。届かなければ、届くようになるのを待って送り直す。
+  complete(id: string): Promise<TransferJob>;
 };

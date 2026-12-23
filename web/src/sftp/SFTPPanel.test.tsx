@@ -35,6 +35,7 @@ const api = vi.hoisted(() => ({
   streamDownload: vi.fn(),
   saveDownload: vi.fn(),
   listTransfers: vi.fn(),
+  downloadConnections: { reserve: () => ({ ready: async () => {}, release: () => {} }), whenFreed: () => {} },
   previewFile: vi.fn(),
   clearFinishedTransfers: vi.fn(),
   connectionAttempt: vi.fn(),
@@ -1074,6 +1075,65 @@ describe("SFTPPanel uploads", () => {
     rules.mockRestore();
   });
 
+  describe("files whose names the remote side cannot take", () => {
+    // ブラウザは、名前に改行や \\ を含むファイルも、普通のファイルと同じように渡す。
+    const lineBreakName = "line\nbreak.txt";
+    const backslashName = "back\\slash.txt";
+
+    it("are named after a file choice, while the others are uploaded", async () => {
+      const { container } = render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      const files = ["good.txt", lineBreakName, backslashName].map((name) => new File(["x"], name));
+      fireEvent.change(container.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!, { target: { files } });
+      const notice = await screen.findByText(/^Not uploaded \(2\)/);
+      expect(notice).toHaveTextContent("line\u240abreak.txt");
+      expect(notice).toHaveTextContent(backslashName);
+      await waitFor(() => expect(api.startUpload).toHaveBeenCalledOnce());
+      expect(api.startUpload.mock.calls[0]?.[0].remotePath).toBe("/remote/good.txt");
+    });
+
+    it("are named even when nothing else was dropped", async () => {
+      render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      fireEvent.drop(screen.getByLabelText("Upload files or folders to the current remote directory"), {
+        dataTransfer: { files: [new File(["x"], backslashName)] },
+      });
+      expect(await screen.findByText(/^Not uploaded \(1\)/)).toHaveTextContent(backslashName);
+      expect(api.startUpload).not.toHaveBeenCalled();
+    });
+
+    it("are named with their folder when a folder is dropped, next to the count of excluded entries", async () => {
+      const rules = vi.spyOn(sftpTransferManager, "getExcludePatterns").mockReturnValue(["*.log"]);
+      render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      const fileEntry = (name: string) => ({ isFile: true, isDirectory: false, name, file: (success: (file: File) => void) => success(new File(["x"], name)) });
+      const folderEntry = (name: string, children: unknown[]) => ({
+        isFile: false, isDirectory: true, name,
+        createReader: () => { let read = false; return { readEntries: (success: (entries: unknown[]) => void) => { success(read ? [] : children); read = true; } }; },
+      });
+      const project = folderEntry("project", [fileEntry("main.go"), fileEntry("debug.log"), fileEntry(backslashName), folderEntry(lineBreakName, [fileEntry("inside.txt")])]);
+      fireEvent.drop(screen.getByLabelText("Upload files or folders to the current remote directory"), {
+        dataTransfer: { items: [{ webkitGetAsEntry: () => project }], files: [] },
+      });
+      const notice = await screen.findByText(/^Not uploaded \(2\)/);
+      expect(notice).toHaveTextContent(`project/${backslashName}`);
+      expect(notice).toHaveTextContent("project/line\u240abreak.txt");
+      expect(screen.getByText("Omitting 1 matching entries, including their folder contents.")).toBeInTheDocument();
+      await waitFor(() => expect(api.startUpload).toHaveBeenCalledOnce());
+      rules.mockRestore();
+    });
+
+    it("are listed up to a few names, with the count of the rest", async () => {
+      const { container } = render(<SFTPPanel aliases={["edge"]} />);
+      await chooseHost("edge");
+      const files = Array.from({ length: 5 }, (_, index) => new File(["x"], `a\\${index}.txt`));
+      fireEvent.change(container.querySelectorAll<HTMLInputElement>('input[type="file"]')[0]!, { target: { files } });
+      const notice = await screen.findByText(/^Not uploaded \(5\)/);
+      expect(notice).toHaveTextContent("a\\2.txt, and 2 more");
+      expect(notice).not.toHaveTextContent("a\\3.txt");
+    });
+  });
+
   it("preserves folder paths and creates parent directories before upload", async () => {
     const { container } = render(<SFTPPanel aliases={["edge"]} />);
     await chooseHost("edge");
@@ -1111,6 +1171,23 @@ describe("SFTPPanel uploads", () => {
     fireEvent.change(filePicker as HTMLInputElement, { target: { files: [plain] } });
     await waitFor(() => expect(api.startUpload).toHaveBeenCalledOnce());
     reserve.mockRestore();
+  });
+
+  it("says how many files were chosen and how many the queue takes, when one choice alone is too many", async () => {
+    const { container } = render(<SFTPPanel aliases={["edge"]} />);
+    await chooseHost("edge");
+    await waitFor(() => expect(api.list).toHaveBeenCalled());
+    const files = Array.from({ length: 201 }, (_, index) => {
+      const file = new File(["x"], `f${index}.txt`);
+      Object.defineProperty(file, "webkitRelativePath", { value: `project/f${index}.txt` });
+      return file;
+    });
+    fireEvent.change(container.querySelector<HTMLInputElement>('input[webkitdirectory]')!, { target: { files } });
+
+    // 1回で上限を超えているので、転送が終わるのを待っても追加できない。
+    expect(await screen.findByText(/up to 200 .* 201 /)).toBeVisible();
+    expect(screen.queryByText(/Try again after some transfers finish/)).toBeNull();
+    expect(api.mkdir).not.toHaveBeenCalled();
   });
 
   it("asks before retrying an existing remote file with overwrite enabled", async () => {
@@ -1681,6 +1758,22 @@ describe("SFTPPanel uploads", () => {
     });
     await waitFor(() => expect(api.createTransfer).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(onQueueOpen).toHaveBeenCalledTimes(2));
+  });
+
+  it("starts none of a choice of more downloads than the queue takes", async () => {
+    api.list.mockResolvedValue({
+      path: "/remote",
+      entries: Array.from({ length: 201 }, (_, index) => ({
+        name: `f${index}.txt`, path: `/remote/f${index}.txt`, type: "file" as const, size: 1, mode: "0644", modifiedAt: "", revision: `r${index}`,
+      })),
+    });
+    render(<SFTPPanel aliases={["edge"]} />);
+    await chooseHost("edge");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all entries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for 201 selected items" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Download" }));
+    expect(await screen.findByText(/up to 200 .* 201 /)).toBeVisible();
+    expect(api.createTransfer).not.toHaveBeenCalled();
   });
 
   it("downloads folders as archives and changes permissions with the current revision", async () => {

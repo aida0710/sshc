@@ -3,6 +3,7 @@ package httpserver
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/labstack/echo/v5"
 	sshcSFTP "sshc/internal/sftp"
@@ -23,6 +25,23 @@ func (remote replacedOnOpenRemote) Open(candidate string) (io.ReadCloser, error)
 	file, err := remote.httpContentRemote.Open(candidate)
 	remote.contents[candidate] += " and more"
 	return file, err
+}
+
+// cutWhileReadRemote は、sent バイトを読ませたところで、読み込みが途切れるリモート。
+type cutWhileReadRemote struct {
+	*httpContentRemote
+	sent int64
+}
+
+func (remote cutWhileReadRemote) Open(candidate string) (io.ReadCloser, error) {
+	file, err := remote.httpContentRemote.Open(candidate)
+	if err != nil {
+		return nil, err
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(io.LimitReader(file, remote.sent), iotest.ErrReader(io.ErrUnexpectedEOF)), file}, nil
 }
 
 // relayDownloadServer は、remote の /work/notes.txt を取る download job を始めた sshc エンジンを
@@ -177,6 +196,28 @@ func TestARelayedDownloadOfAFileReplacedWhileItIsSentCarriesNoTrailerValue(t *te
 	}
 	if got := response.Trailer.Get(SFTPContentRevisionTrailer); got != "" {
 		t.Fatalf("trailer of a download cut short = %q, want none", got)
+	}
+}
+
+// 正常に閉じた答えは、受け取る側には最後まで届いたファイルに見える。長さは先に伝えていないので、切れたことを
+// 伝えられるのは、答えの終わり方だけである。
+func TestARelayedDownloadThatStopsHalfwayDoesNotEndAsAWholeAnswer(t *testing.T) {
+	contents := strings.Repeat("0123456789abcdef", 64<<10)
+	const sent = 300 << 10
+	remote := cutWhileReadRemote{&httpContentRemote{contents: map[string]string{"/work/notes.txt": contents}}, sent}
+	downloadURL, _ := relayDownloadServer(t, remote)
+
+	response, err := http.Get(downloadURL + "&relay=true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("reading a relay that stopped after %d of %d bytes = %v, want an unexpected end", len(body), len(contents), err)
+	}
+	if len(body) == 0 || len(body) > sent || string(body) != contents[:len(body)] {
+		t.Fatalf("received %d bytes, want the first ones of the %d sent", len(body), sent)
 	}
 }
 

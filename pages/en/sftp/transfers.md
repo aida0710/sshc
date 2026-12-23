@@ -5,7 +5,7 @@ description: Queue files and folders, then pause, resume, retry, or cancel them.
 
 # Transfer Manager
 
-File upload, folder upload, file download, folder download, and remote-to-remote copy or move share one queue. Two transfers run concurrently by default, with a configurable limit from one to eight.
+File upload, folder upload, file download, folder download, and remote-to-remote copy or move share one queue. Two transfers run concurrently by default, with a configurable limit from one to eight. A browser receives at most three downloads at once; the others stay queued.
 
 ![The Transfer Manager in English](/images/transfer-manager-en.png)
 
@@ -75,12 +75,13 @@ sequenceDiagram
 ```
 
 - Existing destinations require confirmation before the transfer.
+- Files and folders whose names contain a control character, such as a line break, or `\` cannot be uploaded. sshc names the ones it left out and transfers the rest.
 - After a lost connection, the upload resumes from the positions saved by the engine.
 - After a reload, select the same local file again. If its name, size, and modified time match and the remote temporary file is still usable, the upload skips ranges already recorded as complete and continues with the remainder.
 
 ### Download
 
-The engine first prepares the entire file in its private spool, so that retries use the same contents.
+The engine reads the remote file and sends it to the browser as it goes.
 
 ```mermaid
 sequenceDiagram
@@ -88,18 +89,17 @@ sequenceDiagram
   participant E as sshc engine
   participant S as Host
   B->>E: Request download
-  S->>E: File contents
-  Note over E: Keep it all in the spool
   loop Until everything arrives
-    E->>B: Contents of the spool
+    S->>E: File contents
+    E->>B: File contents
     B->>E: Record the position<br/>received
   end
+  Note over E: Check that the file did not<br/>change while it was sent
   Note over B: Hand it to the browser's save
 ```
 
-File downloads resume through HTTP Range when the browser retains the downloaded prefix and its revision still matches the remote file.
-
-The free space and location of the spool are in [Split transfers and the spool](#split-transfers-and-the-spool).
+- A download cut short is not saved. Resuming or retrying it receives the file again from the beginning.
+- If the remote file changes during the transfer, the download fails and is not saved.
 
 ### Folder ZIP download
 
@@ -142,8 +142,8 @@ sequenceDiagram
 
 | Action | What it does | What stays |
 | --- | --- | --- |
-| Pause | Stops new reads and writes | Recovery state, such as the upload's temporary file and the downloaded position |
-| Resume | Continues from the verified position when source and destination still match. Otherwise an overwrite confirmation or a new file selection is needed | |
+| Pause | Stops new reads and writes | Recovery state, such as the upload's temporary file |
+| Resume | Continues from the verified position when source and destination still match. Otherwise an overwrite confirmation or a new file selection is needed. A download to the browser starts from the beginning | |
 | Retry | Reruns failed files only, from the recovery state if usable, otherwise from the beginning | |
 | Cancel | Ends the job and removes the temporary files sshc created for resuming | Existing complete files |
 | Clear finished | Removes completed and canceled entries from the view | Transferred files |
@@ -207,7 +207,7 @@ A split upload preallocates a remote temporary file and writes non-overlapping r
 
 ### The download spool
 
-Keep roughly the file size available.
+A download with the CLI's `get` and `--split-jobs` set to 2 or more puts the whole file in the spool before sending it. Keep roughly the file size available.
 
 | Platform | Location |
 | --- | --- |
@@ -313,7 +313,7 @@ The queue shows **Waiting to reconnect** and the attempt count. Pause and cancel
 | --- | --- |
 | Single engine-local files ↔ remote; remote copy | Recreate SSH connections. Check source metadata and content hash, destination revision and the partial file's entire prefix before copying the suffix. These jobs continue with the browser closed |
 | Browser uploads | Recover while the page still holds the original file, using persisted positions/completed ranges and destination revision. Reloading requires selecting the same source again |
-| Browser file downloads | Resume from a checkpoint of the same immutable spool. If SSH failed during spool preparation, prepare it again from the beginning. Changed content stops automatic recovery |
+| Browser file downloads | Receive the file again from the beginning |
 | Browser ZIP downloads | Restart from the beginning |
 | CLI `get`/`put` | Share the speed limit. The CLI does not automatically retry its own connection failures |
 | Engine folder transfers, moves and deletes | No automatic retry. Inspect partial results before a manual resume or retry |
@@ -323,7 +323,9 @@ These are not retried:
 - Authentication and host-key refusals, permission failures and revision conflicts
 - A lost acknowledgement of the publication rename, because the destination may already be complete. Inspect the destination before cancelling
 - Files with missing type, size or modification-time attributes, which report an error
-- In the browser, a page that cannot reach the engine API or cannot confirm its job state
+- In the browser, a page that cannot confirm its job state
+
+Browser uploads and downloads also show **Waiting to reconnect** while the engine cannot be reached, for example when the line to a remote session drops. Once it answers, the transfer resumes if recovery is enabled; otherwise it fails and says why. A transfer stopped by the Vault lock resumes after you unlock the Vault, whatever this setting is.
 
 ### Recovery details
 

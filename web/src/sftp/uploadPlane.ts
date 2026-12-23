@@ -1,6 +1,6 @@
 import type { ResumableUpload } from "./api";
 import { type TransferManagerAPI, type TransferPlaneContext } from "./transferPlane";
-import { TransferPublicationUncertain } from "./transferRecovery";
+import { refusedByVaultLock, TransferPublicationUncertain, undeliveredToEngine } from "./transferRecovery";
 import { uploadChunkBytes } from "./uploadFingerprint";
 
 type UploadAPI = Pick<TransferManagerAPI, "startUpload" | "appendUpload" | "completeUpload">;
@@ -105,7 +105,8 @@ export class UploadPlane {
     } catch (error) {
       await this.context.reconcile().catch(() => undefined);
       if (ledger.find(id)?.status !== "completed") {
-        if (error instanceof TypeError) throw new TransferPublicationUncertain();
+        // ロックで断られた公開は、始まっていない。ほかは、公開が済んでから答えだけが失われたのかもしれない。
+        if (undeliveredToEngine(error) && !refusedByVaultLock(error)) throw new TransferPublicationUncertain();
         throw error;
       }
     }

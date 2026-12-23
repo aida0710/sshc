@@ -11,6 +11,9 @@ type DownloadAPI = Pick<TransferManagerAPI, "updateTransfer" | "checkpointDownlo
 // Downloads buffered in memory stop here; beyond that only a sink can hold them.
 const fallbackDownloadLimit = 64 << 20;
 
+// 答えが長さを伝えなかったときに、進み具合の全体の大きさとして渡す値。今の大きさのままにする。
+const sizeNotAnnounced = -1;
+
 // How long a finished download's part file and object URL outlive the moment
 // they were handed to the browser's save. The browser reads them right after
 // click(), at local disk speed, and never says when it has finished; ten
@@ -121,7 +124,7 @@ export class DownloadPlane {
     if (save === null) await this.sinks.discard(id);
     else this.browserSaves.set(id, { save, handedAt: this.now() });
     let completed;
-    try { completed = await this.api.updateTransfer(id, "complete"); }
+    try { completed = await this.context.complete(id); }
     catch { await this.context.reconcile().catch(() => undefined); throw new TransferPublicationUncertain(); }
     this.chunks.delete(id);
     ledger.replaceServer(completed);
@@ -140,27 +143,23 @@ export class DownloadPlane {
   // （downloadCheckpointInterval）。報告のたびにpart fileを確定し、ブラウザが確かに持っている位置を
   // sshcエンジンへ伝える。OPFSのwritableを確定すると、そこまでのファイル全体が写されるので、
   // まとまりを固定の大きさにすると、写す量がファイルの大きさの2乗で増える。
-  // sshcエンジンは、送っているあいだに変わったファイルの最後の報告を断る。保存まで進んだ
-  // ダウンロードは、sshcエンジンが内容を確かめ終えたものである。
+  // sshcエンジンは、送っているあいだに変わったファイルの最後の報告を断り、送ったファイルの大きさを
+  // 答える。保存まで進んだダウンロードは、sshcエンジンが内容を確かめ終え、最後まで届いたものである。
   private async stream(id: string, sink: DownloadSink | null, chunks: Uint8Array[]): Promise<void> {
     const { ledger } = this.context;
     const job = ledger.find(id);
     if (job === undefined || job.status !== "running") return;
-    let bufferedBytes = 0;
     let responseRevision = "";
     let position = 0;
     let uncheckpointedBytes = 0;
-    let knownTotal: number | null = null;
 
-    const totalFor = (total: number | null) => total ?? knownTotal ?? ledger.find(id)?.totalBytes ?? -1;
-    const checkpoint = async (total: number | null) => {
+    const checkpoint = async (): Promise<ManagedTransferJob> => {
       if (responseRevision === "") throw new Error("download_revision_missing");
       if (sink !== null) await this.sinks.checkpoint(sink);
       const acknowledged = await this.api.checkpointDownload(id, position, responseRevision);
       uncheckpointedBytes = 0;
-      if (ledger.find(id) !== undefined) {
-        this.context.progress(id, position, total ?? (acknowledged.totalBytes >= 0 ? acknowledged.totalBytes : totalFor(null)));
-      }
+      if (ledger.find(id) !== undefined) this.context.progress(id, position, acknowledged.totalBytes);
+      return acknowledged;
     };
 
     const controller = this.context.arm(id);
@@ -174,34 +173,26 @@ export class DownloadPlane {
       },
       onChunk: async (chunk, total) => {
         if (responseRevision === "") throw new Error("download_revision_missing");
-        knownTotal = total;
+        // 報告は、次の分が届いてからその手前までにする。sshcエンジンは、送った内容を確かめ終えるまで
+        // 最後までの報告を断るが、届いた分が最後かどうかは、ここでは分からないことがある。
+        if (uncheckpointedBytes >= downloadCheckpointInterval(position - uncheckpointedBytes)) await checkpoint();
         if (sink !== null) {
           await sink.writer.write(new Uint8Array(chunk));
           sink.position += chunk.byteLength;
-          position = sink.position;
         } else {
-          if (bufferedBytes + chunk.byteLength > fallbackDownloadLimit) {
+          if (position + chunk.byteLength > fallbackDownloadLimit) {
             throw new Error("sftp_download_storage_unsupported");
           }
           chunks.push(chunk);
-          bufferedBytes += chunk.byteLength;
-          position = bufferedBytes;
         }
+        position += chunk.byteLength;
         uncheckpointedBytes += chunk.byteLength;
-        const committedPosition = position - uncheckpointedBytes;
-        // 最後まで受け取った位置は、答えが終わってから報告する。sshcエンジンは、送った内容を
-        // 確かめ終えるまで、最後までの報告を断る。
-        const expected = totalFor(total);
-        const atEnd = expected >= 0 && position >= expected;
-        if (!atEnd && uncheckpointedBytes >= downloadCheckpointInterval(committedPosition)) {
-          await checkpoint(total);
-          return;
-        }
-        if (ledger.find(id) !== undefined) this.context.progress(id, position, totalFor(total));
+        if (ledger.find(id) !== undefined) this.context.progress(id, position, total ?? sizeNotAnnounced);
       },
     });
-    // 最後の報告は、空のファイルでも送る。sshcエンジンが、送った内容を確かめ終えたかを
-    // ここで答えるためである。
-    if (uncheckpointedBytes > 0 || position === 0) await checkpoint(knownTotal);
+    // 答えが正常に終わっていても、途中までしか届いていないことがある。中継の答えは長さを先に伝えないので、
+    // sshcエンジンが最後の報告への答えで言う大きさと比べる。
+    const { totalBytes } = await checkpoint();
+    if (totalBytes >= 0 && position < totalBytes) throw new Error("sftp_connection_lost");
   }
 }

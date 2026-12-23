@@ -5,6 +5,7 @@ import { codeText, type CodeMessages } from "../i18n/codeText";
 import { hostKeyProblemMessages } from "../shell/hostKeyProblems";
 import { describeVPNProblem } from "../vpn/vpnProblemMessage";
 import { vpnRefusalMessages } from "../vpn/vpnRefusals";
+import { maxTransferJobs, TransferSelectionTooLarge } from "./transferSelectionLimit";
 
 // SFTP の失敗の code（engine の internal/httpserver/sftp_problem.go の sftpProblem と転送の
 // problem、画面の転送が自分で投げる code）の言い方。ホスト鍵で接続しなかったときは、
@@ -52,8 +53,7 @@ const sftpProblemMessages: CodeMessages = {
   sftp_download_storage_unsupported: "sftp.problem.downloadStorageUnsupported",
   sftp_upload_source_changed: "sftp.problem.uploadSourceChanged",
   download_changed: "sftp.problem.downloadChanged",
-  download_failed: "sftp.problem.downloadFailed",
-  download_revision_missing: "sftp.problem.downloadFailed",
+  download_revision_missing: "sftp.problem.failed",
 };
 
 // 転送一覧は失敗を code で記録するので、VPN のルートの拒否も code で残る。
@@ -74,6 +74,9 @@ export function sftpProblemCode(error: unknown): string {
 // ときは VPN 画面と同じ言い方の1文にする。汎用の失敗の文では、VPN の設定を直せば済む
 // ことがユーザーに分からないからである。表に無い失敗は fallback の文にする。
 export function sftpProblemText(t: Translate, error: unknown, fallback: MessageKey = "sftp.problem.failed"): string {
+  if (error instanceof TransferSelectionTooLarge) {
+    return t("sftp.problem.selectionTooLarge", { limit: maxTransferJobs, count: error.count });
+  }
   return describeVPNProblem(t, error) ?? codeText(t, sftpProblemCode(error), { messages: sftpProblemMessages, fallback });
 }
 

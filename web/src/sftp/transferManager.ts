@@ -1,14 +1,17 @@
-import { retryableTransferFailure, waitForTransferReconnect } from "./transferRecovery";
+import {
+  refusedAsNotAdded, refusedByVaultLock, retryableTransferFailure, transferFailureCode, transferInterrupted, undeliveredToEngine, waitForTransferReconnect,
+} from "./transferRecovery";
 import { defaultLargeFileChunkBytes, defaultLargeFileParallelism, defaultLargeFileThreshold } from "./transferDefaults";
 import { failureCode } from "../api/client";
+import type { DownloadConnection } from "../api/downloadConnections";
 import { engineApiBase } from "../api/remoteEngines";
-import { createSftpApi, sftpApi, type TransferJobList, type TransferKind, type TransferQueueMove } from "./api";
+import { createSftpApi, sftpApi, type TransferJob, type TransferJobList, type TransferKind, type TransferQueueMove } from "./api";
 import { DownloadPlane } from "./downloadPlane";
 import { TransferLedger, type ManagedTransferJob, type TransferNotice } from "./transferLedger";
 import type { TransferManagerAPI, TransferPlaneContext } from "./transferPlane";
+import { maxTransferJobs, requireSelectionWithinLimit } from "./transferSelectionLimit";
 import { TransferSpeedometer } from "./transferProgress";
 import { fingerprintFile } from "./uploadFingerprint";
-import { sftpProblemCode } from "./sftpProblemText";
 import { UploadPlane } from "./uploadPlane";
 import { newIdentifier } from "../ui/randomIdentifier";
 import { detectLocale } from "../i18n/locale";
@@ -22,8 +25,6 @@ function severalItemsName(count: number): string {
   return messages[detectLocale()]["sftp.manager.batchItems"].replace("{count}", String(count));
 }
 
-// The engine keeps at most this many transfer jobs at once.
-export const maxTransferJobs = 200;
 // How long a job waits after the engine refused to start it.
 const retryDelayMs = 500;
 
@@ -63,6 +64,17 @@ function baseName(remotePath: string): string {
   return components[components.length - 1] ?? remotePath;
 }
 
+// Interruption は、ブラウザの転送が途中で止まったことである。stopped は、一時停止かキャンセルで止めたか。locked は、Vaultの
+// ロックで止まったか。pausedToRequeue は、待機中へ戻すための一時停止を、この画面が済ませたか。
+type Interruption = { readonly error: unknown; stopped: boolean; locked: boolean; pausedToRequeue: boolean };
+
+// ListingWaiter は、sshcエンジンの一覧を次に読めるのを待っている転送である。giveUp は、待っても読めないと分かったときに呼ぶ。
+type ListingWaiter = { proceed: () => void; giveUp: (reason: unknown) => void };
+
+function stoppedOnPurpose(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 function missingServerTransfer(error: unknown): boolean {
   const code = failureCode(error) || (error instanceof Error ? error.message : "");
   return code === "sftp_transfer_not_found";
@@ -82,6 +94,13 @@ export class SFTPTransferManager {
   private readonly uploadAdmissions = new Set<UploadAdmission>();
   private readonly controlOperations = new Map<string, Promise<void>>();
   private readonly retryAfter = new Map<string, number>();
+  private readonly connections = new Map<string, DownloadConnection>();
+  // undeliveredStops は、この画面が受け持っている転送のうち、最後に押した一時停止かキャンセルがsshcエンジンに届かなかったもの。
+  private readonly undeliveredStops = new Set<string>();
+  private listingWaiters: ListingWaiter[] = [];
+  // engineRemoved は、このsshcエンジンがリモートセッションの一覧から外されているか。追加し直されて一覧を読めるまで、
+  // 転送を始めない。
+  private engineRemoved = false;
   private active = 0;
   private maxConcurrent: number;
   private processingStopped = false;
@@ -108,9 +127,11 @@ export class SFTPTransferManager {
       },
       progress: (id, transferredBytes, totalBytes) => this.recordProgress(id, transferredBytes, totalBytes),
       reconcile: () => this.reconcile(),
+      complete: (id) => this.completeSavedDownload(id),
     };
     this.uploads = new UploadPlane(api, context);
     this.downloads = new DownloadPlane(api, context, now);
+    api.downloadConnections.whenFreed(() => this.kick());
   }
 
   getSnapshot = (): readonly ManagedTransferJob[] => this.ledger.snapshot();
@@ -121,15 +142,17 @@ export class SFTPTransferManager {
   hasUploadSource = (id: string): boolean => this.uploads.has(id);
   // Whether closing this page would cut a transfer short: the page is running
   // it, or holds the File of an upload waiting to run, which no other page has.
-  hasBrowserTransfers = (): boolean => this.jobs.some((job) =>
+  hasBrowserTransfers = (): boolean => !this.engineRemoved && this.jobs.some((job) =>
     ((job.status === "running" || job.status === "reconnecting") && this.inFlight.has(job.id)) ||
     (job.status === "queued" && job.direction === "upload" && this.uploads.has(job.id)));
+  // sshcエンジンの一覧を読めるようになるのを待っている転送があるか。ほかのエンジンを表示していても、読み続ける。
+  waitsForListing = (): boolean => this.listingWaiters.length > 0;
   subscribe = (listener: () => void): (() => void) => this.ledger.subscribe(listener);
   subscribeNotices = (listener: () => void): (() => void) => this.ledger.subscribeNotices(listener);
 
   async reconcile(): Promise<void> {
     const requestedAt = this.ledger.generation();
-    const listed = await this.api.listTransfers();
+    const listed = await this.listQueue();
     const serverIds = new Set(listed.jobs.map((job) => job.id));
     if (listed.jobs.length > maxTransferJobs || serverIds.size !== listed.jobs.length) {
       throw new Error("sftp_transfer_limit");
@@ -138,8 +161,29 @@ export class SFTPTransferManager {
       // Stale listing; the next poll lists again with the newer state.
       return;
     }
+    for (const waiter of this.takeListingWaiters()) waiter.proceed();
     await this.downloads.removeOrphans(listed.jobs);
     this.kick();
+  }
+
+  private async listQueue(): Promise<TransferJobList> {
+    try {
+      const listed = await this.api.listTransfers();
+      this.engineRemoved = false;
+      return listed;
+    } catch (error) {
+      if (refusedAsNotAdded(error)) {
+        this.engineRemoved = true;
+        for (const waiter of this.takeListingWaiters()) waiter.giveUp(error);
+      }
+      throw error;
+    }
+  }
+
+  private takeListingWaiters(): ListingWaiter[] {
+    const waiters = this.listingWaiters;
+    this.listingWaiters = [];
+    return waiters;
   }
 
   // Only waiting jobs move, and the engine decides what "waiting" means at the
@@ -152,7 +196,8 @@ export class SFTPTransferManager {
 
   reserveUploads(selections: UploadSelection[]): UploadAdmission {
     const count = this.pendingUploadCount(selections);
-    if (this.jobs.length + this.reservedUploads() + count > maxTransferJobs) throw new Error("sftp_transfer_limit");
+    requireSelectionWithinLimit(count);
+    if (this.unfinishedJobs() + this.reservedUploads() + count > maxTransferJobs) throw new Error("sftp_transfer_limit");
     let released = false;
     const admission: UploadAdmission = {
       count,
@@ -168,11 +213,12 @@ export class SFTPTransferManager {
 
   async addUploads(selections: UploadSelection[], batch?: { id?: string; name: string; kind: TransferKind }, admission?: UploadAdmission): Promise<string> {
     const newSelections = selections.filter((selection) => this.reattachable(selection) === undefined);
+    requireSelectionWithinLimit(newSelections.length);
     const otherReserved = this.reservedUploads(admission);
     if (admission !== undefined && (!this.uploadAdmissions.has(admission) || newSelections.length > admission.count)) {
       throw new Error("sftp_transfer_limit");
     }
-    if (this.jobs.length + otherReserved + newSelections.length > maxTransferJobs) throw new Error("sftp_transfer_limit");
+    if (this.unfinishedJobs() + otherReserved + newSelections.length > maxTransferJobs) throw new Error("sftp_transfer_limit");
     admission?.release();
     const batchId = batch?.id ?? newIdentifier();
     const batchName = batch?.name ?? selections[0]?.localName ?? "upload";
@@ -200,7 +246,7 @@ export class SFTPTransferManager {
   }
 
   async addDownload({ alias, remotePath, kind, totalBytes }: { alias: string; remotePath: string; kind: TransferKind; totalBytes: number }): Promise<string> {
-    if (this.jobs.length + this.reservedUploads() >= maxTransferJobs) throw new Error("sftp_transfer_limit");
+    if (this.unfinishedJobs() + this.reservedUploads() >= maxTransferJobs) throw new Error("sftp_transfer_limit");
     const id = newIdentifier();
     const name = baseName(remotePath);
     const job = await this.api.createTransfer({
@@ -216,7 +262,8 @@ export class SFTPTransferManager {
 
   async addRemoteTransfers(selections: RemoteTransferSelection[], operation: "copy" | "move" | "delete" | "get" | "put"): Promise<string[]> {
     if (selections.length === 0) return [];
-    if (this.jobs.length + this.reservedUploads() + selections.length > maxTransferJobs) throw new Error("sftp_transfer_limit");
+    requireSelectionWithinLimit(selections.length);
+    if (this.unfinishedJobs() + this.reservedUploads() + selections.length > maxTransferJobs) throw new Error("sftp_transfer_limit");
     const batchId = newIdentifier();
     const batchName = selections.length === 1 ? selections[0]!.name : severalItemsName(selections.length);
     const batchKind: TransferKind = selections.length === 1 ? selections[0]!.kind : "folder";
@@ -318,9 +365,15 @@ export class SFTPTransferManager {
     const job = this.ledger.find(id);
     if (job === undefined || !job.allowedActions.includes("cancel")) return;
     this.controllers.get(id)?.abort();
-    if (job.direction === "upload") {
+    const operation = this.cancelJob(job);
+    this.trackControl(id, operation);
+    await operation;
+  }
+
+  private async cancelJob({ id, alias, remotePath, direction }: ManagedTransferJob): Promise<void> {
+    if (direction === "upload") {
       try {
-        await this.api.cancelUpload({ alias: job.alias, id, remotePath: job.remotePath });
+        await this.api.cancelUpload({ alias, id, remotePath });
       } catch (error) {
         if (missingServerTransfer(error)) {
           this.uploads.detach(id);
@@ -382,6 +435,12 @@ export class SFTPTransferManager {
 
   private get jobs(): readonly ManagedTransferJob[] {
     return this.ledger.snapshot();
+  }
+
+  // unfinishedJobs は、sshcエンジンの一覧の場所を空けられない転送の数である。終わった転送（完了、キャンセル済み、失敗）は、
+  // 一覧がいっぱいのとき、sshcエンジンが古い順に外して新しい転送を受け付けるので数えない。
+  private unfinishedJobs(): number {
+    return this.jobs.filter((job) => !["completed", "cancelled", "failed"].includes(job.status)).length;
   }
 
   // Takes the engine's queue and settings as the new truth. The settings
@@ -446,13 +505,15 @@ export class SFTPTransferManager {
   private kick(): void {
     // The engine refuses a start while the queue is stopped. Asking anyway
     // would just spend a request per waiting job on every tick.
-    if (this.processingStopped) return;
-    while (this.active < this.maxConcurrent) {
-      const job = this.jobs.find((candidate) => candidate.status === "queued" &&
-        candidate.direction !== "remote" &&
-        !this.inFlight.has(candidate.id) && (this.retryAfter.get(candidate.id) ?? 0) <= this.now() &&
-        this.networkReady(candidate));
-      if (job === undefined) return;
+    if (this.processingStopped || this.engineRemoved) return;
+    for (const job of this.jobs) {
+      if (this.active >= this.maxConcurrent) return;
+      if (job.status !== "queued" || job.direction === "remote" || this.inFlight.has(job.id) ||
+        (this.retryAfter.get(job.id) ?? 0) > this.now() || !this.networkReady(job)) continue;
+      // 受け取る接続が空いていないダウンロードは待機中のままにし、後ろのアップロードを先に始める。
+      const connection = job.direction === "download" ? this.api.downloadConnections.reserve() : undefined;
+      if (connection === null) continue;
+      if (connection !== undefined) this.connections.set(job.id, connection);
       this.active += 1;
       this.inFlight.add(job.id);
       this.speed.start(job.id, job.transferredBytes);
@@ -460,6 +521,9 @@ export class SFTPTransferManager {
         this.active -= 1;
         this.inFlight.delete(job.id);
         this.controllers.delete(job.id);
+        this.undeliveredStops.delete(job.id);
+        this.connections.delete(job.id);
+        connection?.release();
         this.kick();
       });
     }
@@ -469,6 +533,7 @@ export class SFTPTransferManager {
     let job = this.ledger.find(id);
     if (job === undefined) return;
     try {
+      if (!await this.connectionReady(id)) return;
       let sourceFingerprint = "";
       if (job.direction === "upload") {
         const file = this.uploads.get(id);
@@ -486,12 +551,25 @@ export class SFTPTransferManager {
       if (!await this.prepareServer(job)) return;
       await this.runWithReconnect(id, sourceFingerprint);
     } catch (error) {
-      await this.settleFailure(id, error);
+      await this.recover(id, error);
     }
   }
 
-  // runWithReconnect は、実行中の転送を最後まで流す。途中で切れて reconnectBrowserTransfer が接続し直したら、
-  // 流し直す。接続し直さない失敗は、run へそのまま投げる。
+  // connectionReady は、ダウンロードの接続が使えるようになるまで待つ。待っているあいだに一時停止やキャンセルをしたら false を返す。
+  private async connectionReady(id: string): Promise<boolean> {
+    const connection = this.connections.get(id);
+    if (connection === undefined) return true;
+    const controller = new AbortController();
+    this.controllers.set(id, controller);
+    try {
+      await connection.ready(controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    }
+    return !controller.signal.aborted;
+  }
+
+  // runWithReconnect は、実行中の転送を最後まで流す。途中で止まって recover が流し直せるようにしたら、流し直す。
   private async runWithReconnect(id: string, sourceFingerprint: string): Promise<void> {
     while (true) {
       const job = this.ledger.find(id);
@@ -501,41 +579,150 @@ export class SFTPTransferManager {
         else await this.downloads.run(id);
         return;
       } catch (error) {
-        if (!await this.reconnectBrowserTransfer(id, error)) throw error;
+        if (!await this.recover(id, error)) return;
       }
     }
   }
 
-  private async reconnectBrowserTransfer(id: string, error: unknown): Promise<boolean> {
-    const current = this.ledger.find(id);
-    if (!retryableTransferFailure(error) || !this.autoReconnect || this.processingStopped || current?.status !== "running" || current.reconnectAttempt >= this.maxReconnectAttempts) return false;
-    const waiting = await this.api.updateTransfer(id, "reconnect");
-    this.ledger.replaceServer(waiting);
+  // recover は、途中で止まった転送がどうなったかをsshcエンジンに伝え、すぐに流し直せるなら true を返す。
+  //
+  // 回線が切れているあいだと、Vaultがロックされているあいだは、失敗も再接続も伝えられない。伝えないまま終えると、
+  // sshcエンジンの一覧には転送中のまま残り、流す人がいなくなる。一覧を読めるようになるのを待ち、そのときの状態から続ける。
+  // リモートセッションの一覧から外されたsshcエンジンは、待っても答えないので、そこで終える。
+  private async recover(id: string, error: unknown): Promise<boolean> {
+    const interruption: Interruption = { error, stopped: stoppedOnPurpose(error), locked: refusedByVaultLock(error), pausedToRequeue: false };
+    // 開始を断られた転送は、伝えることが無い。一覧を読めてから開始し直す。
+    let engineAnswers = !interruption.locked && !(undeliveredToEngine(error) && this.ledger.find(id)?.status === "queued");
+    while (true) {
+      try {
+        if (!engineAnswers && !await this.nextListing(id)) interruption.stopped = true;
+        return await this.settleInterruption(id, interruption);
+      } catch (reportError) {
+        if (!undeliveredToEngine(reportError)) {
+          await this.reconcile().catch(() => undefined);
+          return false;
+        }
+        if (retryableTransferFailure(error)) interruption.locked ||= refusedByVaultLock(reportError);
+        engineAnswers = false;
+      }
+    }
+  }
+
+  // nextListing は、sshcエンジンの一覧を次に読めるまで待つ。読むのは、画面が続けている定期的な読み取り（App の
+  // usePolling）で、ロックを解除したときはすぐに読む。待っているあいだに一時停止やキャンセルをしたら、読めたときに false を
+  // 返す。その要求も届いていないことがあり、覚えておかないと、止めた転送が動き出す。
+  private async nextListing(id: string): Promise<boolean> {
+    this.connections.get(id)?.suspend();
+    this.ledger.replace(id, { bytesPerSecond: 0, remainingSeconds: -1 });
+    this.ledger.setStage(id, "waitingForEngine");
     const controller = new AbortController();
     this.controllers.set(id, controller);
     try {
-      await waitForTransferReconnect(controller.signal, Date.parse(waiting.reconnectAt) - this.now());
-    } catch {
-      await this.controlOperations.get(id);
-      if (this.ledger.find(id)?.status === "reconnecting") {
-        this.ledger.replaceServer(await this.api.updateTransfer(id, "pause"));
-      }
+      await new Promise<void>((proceed, giveUp) => { this.listingWaiters.push({ proceed, giveUp }); });
+    } finally {
+      this.ledger.clearStage(id);
+    }
+    return !controller.signal.aborted;
+  }
+
+  // settleInterruption は、止まった転送の今の状態に合わせて、sshcエンジンに次の状態を伝える。すぐに流し直せるなら true を
+  // 返し、伝えられなければ投げる。
+  private async settleInterruption(id: string, interruption: Interruption): Promise<boolean> {
+    if (interruption.stopped) {
+      await this.pauseIfStillActive(id);
       return false;
     }
-    if (this.processingStopped || !this.autoReconnect || waiting.reconnectAttempt > this.maxReconnectAttempts || this.ledger.find(id)?.status !== "reconnecting") return false;
+    const job = this.ledger.find(id);
+    switch (job?.status) {
+      case "queued":
+        if (!undeliveredToEngine(interruption.error)) await this.reportFailure(job, interruption.error);
+        return false;
+      case "running":
+      case "reconnecting":
+        if (interruption.locked) return this.requeue(job, interruption);
+        return this.reconnectOrFail(job, interruption.error);
+      case "paused":
+        return interruption.pausedToRequeue ? this.requeue(job, interruption) : false;
+      case "completed":
+        this.ledger.notify(job);
+        return false;
+      case "failed":
+        if (job.problem === transferInterrupted && this.startsAgain(interruption)) await this.retry(id);
+        else this.ledger.notify(job);
+        return false;
+      default:
+        return false;
+    }
+  }
+
+  // startsAgain は、sshcエンジンが待ちきれずに失敗にした転送（transferInterrupted）を、始めからやり直すかを決める。ロックは
+  // 通信の失敗ではないので、自動で再開する設定によらずやり直す。
+  private startsAgain({ error, locked }: Interruption): boolean {
+    return locked || (this.autoReconnect && retryableTransferFailure(error));
+  }
+
+  // pauseIfStillActive は、一時停止かキャンセルで止めた転送が、sshcエンジンではまだ動いていることになっていれば、一時停止にする。
+  // その要求が届かなかったときに、止めたことを伝え直す。待機中の転送は、要求が届いたあとに再開したものかもしれないので、
+  // 届かなかったと分かっているときだけ止める。
+  private async pauseIfStillActive(id: string): Promise<void> {
+    await this.controlOperations.get(id)?.catch(() => undefined);
+    const status = this.ledger.find(id)?.status;
+    const stillActive = status === "running" || status === "reconnecting" || (status === "queued" && this.undeliveredStops.has(id));
+    if (!stillActive) return;
+    this.ledger.replaceServer(await this.api.updateTransfer(id, "pause"));
+  }
+
+  // requeue は、ロックで止まった転送を待機中へ戻す。順番と、アップロードで送った分は残る。
+  private async requeue({ id, status }: ManagedTransferJob, interruption: Interruption): Promise<boolean> {
+    if (status !== "paused") {
+      this.ledger.replaceServer(await this.api.updateTransfer(id, "pause"));
+      interruption.pausedToRequeue = true;
+    }
+    await this.resume(id);
+    return false;
+  }
+
+  private async reconnectOrFail(job: ManagedTransferJob, error: unknown): Promise<boolean> {
+    if (!retryableTransferFailure(error) || !this.autoReconnect || this.processingStopped) {
+      await this.reportFailure(job, error);
+      return false;
+    }
+    let waiting = job;
+    if (job.status === "running") {
+      if (job.reconnectAttempt >= this.maxReconnectAttempts) {
+        await this.reportFailure(job, error);
+        return false;
+      }
+      waiting = await this.api.updateTransfer(job.id, "reconnect");
+      this.ledger.replaceServer(waiting);
+    }
+    return this.startAfterReconnectDelay(waiting, error);
+  }
+
+  private async startAfterReconnectDelay(waiting: ManagedTransferJob, error: unknown): Promise<boolean> {
+    const { id } = waiting;
+    const controller = new AbortController();
+    this.controllers.set(id, controller);
+    const waited = await waitForTransferReconnect(controller.signal, Date.parse(waiting.reconnectAt) - this.now()).then(() => true, () => false);
+    if (!waited || !await this.connectionReady(id)) {
+      await this.pauseIfStillActive(id);
+      return false;
+    }
+    if (this.ledger.find(id)?.status !== "reconnecting") return false;
+    if (this.processingStopped || !this.autoReconnect || waiting.reconnectAttempt > this.maxReconnectAttempts) {
+      await this.reportFailure(waiting, error);
+      return false;
+    }
     if (waiting.direction === "download") this.downloads.restart(id);
     const resumed = await this.api.updateTransfer(id, "start");
     this.ledger.replaceServer(resumed);
     return resumed.status === "running";
   }
 
-  // Decides what a thrown error means for the job: nothing, a short wait
-  // for the engine, an overwrite question, or a failure the engine records.
-  private async settleFailure(id: string, error: unknown): Promise<void> {
-    const job = this.ledger.find(id);
-    if (job === undefined || job.status === "paused" || job.status === "cancelled" ||
-        (error instanceof DOMException && error.name === "AbortError")) return;
-    const code = sftpProblemCode(error) || "sftp_failed";
+  // reportFailure は、投げられたエラーに合わせて、少し待ってから開始を頼み直すか、上書きの確認を求めるか、失敗として
+  // sshcエンジンに記録する。
+  private async reportFailure({ id, direction, overwrite }: ManagedTransferJob, error: unknown): Promise<void> {
+    const code = transferFailureCode(error);
     if (code === "sftp_transfer_limit" || code === "sftp_transfer_state") {
       this.retryAfter.set(id, this.now() + retryDelayMs);
       await this.reconcile().catch(() => undefined);
@@ -545,17 +732,27 @@ export class SFTPTransferManager {
       }, retryDelayMs);
       return;
     }
-    if (code === "sftp_exists" && job.direction === "upload" && !job.overwrite) {
-      const updated = await this.api.updateTransfer(id, "needs_overwrite").catch(() => null);
-      if (updated !== null) this.ledger.replaceServer(updated);
+    if (code === "sftp_exists" && direction === "upload" && !overwrite) {
+      this.ledger.replaceServer(await this.api.updateTransfer(id, "needs_overwrite"));
       return;
     }
-    const failed = await this.api.updateTransfer(id, "fail", { problem: code }).catch(() => null);
-    if (failed !== null) {
-      this.ledger.replaceServer(failed);
-      this.ledger.notify(failed);
-    } else {
-      await this.reconcile().catch(() => undefined);
+    const failed = await this.api.updateTransfer(id, "fail", { problem: code });
+    this.ledger.replaceServer(failed);
+    this.ledger.notify(failed);
+  }
+
+  // completeSavedDownload は、保存を終えたダウンロードの完了を伝える。ファイルはもう保存してあり、受け取り直すと2つになるので、
+  // 届くまで完了を送り直す。
+  private async completeSavedDownload(id: string): Promise<TransferJob> {
+    while (true) {
+      try {
+        return await this.api.updateTransfer(id, "complete");
+      } catch (error) {
+        if (!undeliveredToEngine(error)) throw error;
+      }
+      await this.nextListing(id);
+      const job = this.ledger.find(id);
+      if (job?.status === "completed") return job;
     }
   }
 
@@ -578,10 +775,13 @@ export class SFTPTransferManager {
   // A pause or cancel in flight must land before the next start is asked for.
   private trackControl(id: string, operation: Promise<void>): void {
     this.controlOperations.set(id, operation);
-    const settled = () => {
-      if (this.controlOperations.get(id) === operation) this.controlOperations.delete(id);
+    const settle = (undelivered: boolean) => {
+      if (this.controlOperations.get(id) !== operation) return;
+      this.controlOperations.delete(id);
+      if (undelivered && this.inFlight.has(id)) this.undeliveredStops.add(id);
+      else this.undeliveredStops.delete(id);
     };
-    void operation.then(settled, settled);
+    void operation.then(() => settle(false), (error: unknown) => settle(undeliveredToEngine(error)));
   }
 }
 
@@ -615,5 +815,5 @@ export function transferManagersToFollow(shownRunTarget: string | null): SFTPTra
 
 // queuesToFollow picks, among `all`, the queue shown and the others this browser is moving a file for.
 export function queuesToFollow(shown: SFTPTransferManager, all: readonly SFTPTransferManager[]): SFTPTransferManager[] {
-  return [shown, ...all.filter((manager) => manager !== shown && manager.hasBrowserTransfers())];
+  return [shown, ...all.filter((manager) => manager !== shown && (manager.hasBrowserTransfers() || manager.waitsForListing()))];
 }

@@ -8,11 +8,12 @@ import { type RemoteEntry } from "./api";
 import { localHostAlias } from "./localHost";
 import { localJoin, localParentOf, remoteParentOf, sourceFor } from "./sftpSource";
 import { entryKind, movable } from "./entryKind";
-import { maxTransferJobs } from "./transferManager";
+import { maxTransferJobs, requireSelectionWithinLimit, TransferSelectionTooLarge } from "./transferSelectionLimit";
 import { canChooseAndroidFolder, chooseAndroidFolder, loadChosenFolderFiles, type ChosenFolder } from "../android/chosenFolder";
 import { directoryPaths, remoteEntriesMime, safeRelativePath, type LocalTransferFile, type RemoteDragPayload } from "./transfers";
 import { browserUploadExcluded, createTransferExclusions } from "./transferExclusions";
 import { payloadFor, registerDrag, releaseDrag } from "./dragRegistry";
+import { unusableUploadNamesText } from "./unusableUploadNames";
 import type { SFTPBrowserModel } from "./useSFTPBrowser";
 
 type DroppedEntry = {
@@ -23,13 +24,19 @@ type DroppedEntry = {
   createReader?: () => { readEntries: (success: (entries: DroppedEntry[]) => void, failure?: (error: DOMException) => void) => void };
 };
 
-async function droppedFiles(transfer: DataTransfer, excludes: (path: string) => boolean): Promise<{ files: LocalTransferFile[]; directories: string[]; excludedEntries: number }> {
+// DroppedSelection は、ドロップされたファイルとフォルダである。excludedEntries は除外指定で外した数、unusableNames は、名前に
+// 使えない文字があって外したもの（safeRelativePath）の名前。
+type DroppedSelection = { files: LocalTransferFile[]; directories: string[]; excludedEntries: number; unusableNames: string[] };
+
+async function droppedFiles(transfer: DataTransfer, excludes: (path: string) => boolean): Promise<DroppedSelection> {
   let excludedEntries = 0;
+  const unusableNames: string[] = [];
   const collected: LocalTransferFile[] = [];
   const directories = new Set<string>();
   const visit = async (entry: DroppedEntry, prefix: string): Promise<void> => {
-    const relativePath = safeRelativePath(prefix === "" ? entry.name : `${prefix}/${entry.name}`);
-    if (relativePath === null) return;
+    const droppedPath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    const relativePath = safeRelativePath(droppedPath);
+    if (relativePath === null) { unusableNames.push(droppedPath); return; }
     if (browserUploadExcluded(relativePath, excludes)) { excludedEntries += 1; return; }
     if (entry.isFile && entry.file !== undefined) {
       const file = await new Promise<File>((resolve, reject) => entry.file?.(resolve, reject));
@@ -49,12 +56,10 @@ async function droppedFiles(transfer: DataTransfer, excludes: (path: string) => 
   const entries = items.map((item) => (item as DataTransferItem & { webkitGetAsEntry?: () => DroppedEntry | null }).webkitGetAsEntry?.() ?? null);
   if (entries.some((entry) => entry !== null)) {
     for (const entry of entries) if (entry !== null) await visit(entry, "");
-    return { files: collected, directories: [...directories], excludedEntries };
+    return { files: collected, directories: [...directories], excludedEntries, unusableNames };
   }
-  return { files: [...transfer.files].flatMap((file) => {
-    const safe = safeRelativePath(file.name);
-    return safe === null ? [] : [{ file, relativePath: safe }];
-  }), directories: [], excludedEntries };
+  // フォルダとして読めないブラウザの分は、uploadFiles が名前を確かめる。
+  return { files: [...transfer.files].map((file) => ({ file, relativePath: file.name })), directories: [], excludedEntries, unusableNames };
 }
 
 // A dragged row's name becomes the last segment of the target path, so it
@@ -97,6 +102,7 @@ export function useSFTPTransfers({
   const [remoteDrop, setRemoteDrop] = useState<RemoteDragPayload | null>(null);
   const [queuing, setQueuing] = useState(false);
   const [exclusionNotice, setExclusionNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
+  const [unusableNamesNotice, setUnusableNamesNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
   const [openQueueRequest, setOpenQueueRequest] = useState(0);
   const uploadInput = useRef<HTMLInputElement>(null);
   const folderUploadInput = useRef<HTMLInputElement>(null);
@@ -134,24 +140,26 @@ export function useSFTPTransfers({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [transferJobs, alias, path, connected, local]);
 
-  async function uploadFiles(files: LocalTransferFile[], options: { directories?: string[]; patterns?: readonly string[]; excludedEntries?: number } = {}) {
+  async function uploadFiles(files: LocalTransferFile[], options: { directories?: string[]; patterns?: readonly string[]; excludedEntries?: number; unusableNames?: readonly string[] } = {}) {
     const droppedDirectories = options.directories ?? [];
     const excludes = createTransferExclusions(options.patterns ?? sftpTransferManager.getExcludePatterns());
     let excludedEntries = options.excludedEntries ?? 0;
-    if (alias === "" || local || (files.length === 0 && droppedDirectories.length === 0 && excludedEntries === 0) || busy) return;
+    const unusableNames = [...(options.unusableNames ?? [])];
+    if (alias === "" || local || (files.length === 0 && droppedDirectories.length === 0 && excludedEntries === 0 && unusableNames.length === 0) || busy) return;
     const safeFiles = files.flatMap((item) => {
       const relativePath = safeRelativePath(item.relativePath);
-      if (relativePath === null) return [];
+      if (relativePath === null) { unusableNames.push(item.relativePath); return []; }
       if (browserUploadExcluded(relativePath, excludes)) { excludedEntries += 1; return []; }
       return [{ file: item.file, relativePath }];
     });
     const safeDirectories = droppedDirectories.flatMap((directory) => {
       const safe = safeRelativePath(directory);
-      if (safe === null) return [];
+      if (safe === null) { unusableNames.push(directory); return []; }
       if (browserUploadExcluded(safe, excludes)) { excludedEntries += 1; return []; }
       return [safe];
     });
     setExclusionNotice(excludedEntries > 0 ? { alias, path, message: t("sftp.manager.exclusionsSkipped", { count: excludedEntries }) } : null);
+    setUnusableNamesNotice(unusableNames.length > 0 ? { alias, path, message: unusableUploadNamesText(t, unusableNames) } : null);
     if (safeFiles.length === 0 && safeDirectories.length === 0) return;
     const join = (name: string) => browser.source?.join(path, name) ?? `${path}/${name}`;
     // 上げる先のフォルダを作る。もうあるフォルダには、そのまま上げる。
@@ -199,7 +207,8 @@ export function useSFTPTransfers({
       chosen = await chooseAndroidFolder();
       if (chosen === null) return;
       // Reading the files first would be wasted when the queue cannot take them.
-      if (chosen.files.length > maxTransferJobs) throw new Error("sftp_transfer_limit");
+      const excludes = createTransferExclusions(sftpTransferManager.getExcludePatterns());
+      requireSelectionWithinLimit(chosen.files.filter(({ relativePath }) => !browserUploadExcluded(relativePath, excludes)).length);
       const files = await loadChosenFolderFiles(chosen.files);
       await uploadFiles(files, { directories: chosen.directories });
     } catch (error) {
@@ -211,10 +220,7 @@ export function useSFTPTransfers({
   }
 
   function uploadFromInput(event: ChangeEvent<HTMLInputElement>, relative: (file: File) => string) {
-    const files = Array.from(event.target.files ?? []).flatMap((file) => {
-      const relativePath = safeRelativePath(relative(file));
-      return relativePath === null ? [] : [{ file, relativePath }];
-    });
+    const files = Array.from(event.target.files ?? []).map((file) => ({ file, relativePath: relative(file) }));
     event.target.value = "";
     void uploadFiles(files);
   }
@@ -284,7 +290,9 @@ export function useSFTPTransfers({
     if (local) return;
     const patterns = [...sftpTransferManager.getExcludePatterns()];
     const selection = await droppedFiles(event.dataTransfer, createTransferExclusions(patterns));
-    await uploadFiles(selection.files, { directories: selection.directories, patterns, excludedEntries: selection.excludedEntries });
+    await uploadFiles(selection.files, {
+      directories: selection.directories, patterns, excludedEntries: selection.excludedEntries, unusableNames: selection.unusableNames,
+    });
   }
 
   function dragEnter(event: ReactDragEvent<HTMLElement>) {
@@ -374,6 +382,11 @@ export function useSFTPTransfers({
       })));
       return;
     }
+    // 1件ずつ追加するので、上限を超える選択は、途中まで追加する前に断る。
+    if (entries.length > maxTransferJobs) {
+      report(new TransferSelectionTooLarge(entries.length));
+      return;
+    }
     const results = await Promise.allSettled(entries.map((entry) => {
       const kind = entryKind(entry) === "directory" ? "folder" : "file";
       const size = entryKind(entry) === "file" ? entry.size : -1;
@@ -389,6 +402,8 @@ export function useSFTPTransfers({
 
   return {
     exclusionNotice: exclusionNotice?.alias === alias && exclusionNotice.path === path ? exclusionNotice.message : "",
+    unusableNamesNotice: unusableNamesNotice?.alias === alias && unusableNamesNotice.path === path ? unusableNamesNotice.message : "",
+    dismissUnusableNamesNotice: () => setUnusableNamesNotice(null),
     dragging,
     sendable,
     dragEnter,
