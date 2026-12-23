@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiClient, whenRequestFailed, whenSessionEnded } from "../api/client";
+import { composerDraftOf, keepComposerDraft } from "../terminal/composerDrafts";
 import { localStorageKeys, sessionStorageKeys } from "../ui/browserStorageKeys";
 import { signOut } from "./signOut";
 
@@ -45,4 +46,14 @@ it("エンジンに届かなければ、もう一度サインアウトできる�
 
   expect(keptTokens()).toEqual([token, token]);
   expect(ended).not.toHaveBeenCalled();
+});
+
+it("サインアウトすると、チャットの書きかけの文を消す", async () => {
+  const halfWritten = { runTarget: null, sessionId: "s1" };
+  keepComposerDraft(halfWritten, "テストを足して");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+  await signOut();
+
+  expect(composerDraftOf(halfWritten)).toBe("");
 });

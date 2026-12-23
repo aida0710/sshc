@@ -15,6 +15,7 @@ function harness({ allowed = true, replaying = false } = {}) {
   const written: Record<string, Blob>[] = [];
   const replies: string[] = [];
   const copied = vi.fn();
+  const blocked = vi.fn();
   const state = { allowed, replaying, failWith: null as Error | null };
   const clipboard = attachKittyClipboard({
     parser: view.parser,
@@ -26,6 +27,7 @@ function harness({ allowed = true, replaying = false } = {}) {
     },
     reply: (sequence) => replies.push(sequence),
     copied,
+    blocked,
     randomBytes: (size) => new Uint8Array(size).fill(7),
   });
   cleanups.push(() => {
@@ -33,7 +35,7 @@ function harness({ allowed = true, replaying = false } = {}) {
     view.dispose();
   });
   const write = (data: string) => new Promise<void>((resolve) => view.write(data, resolve));
-  return { view, clipboard, written, replies, copied, state, write };
+  return { view, clipboard, written, replies, copied, blocked, state, write };
 }
 
 describe("writes through the Kitty clipboard protocol", () => {
@@ -54,8 +56,9 @@ describe("writes through the Kitty clipboard protocol", () => {
   });
 
   it("refuses where OSC 52 is not allowed, for the primary selection, and for broken or unusable data", async () => {
-    const { written, replies, state, write } = harness({ allowed: false });
+    const { written, replies, blocked, state, write } = harness({ allowed: false });
     await write(osc("type=write") + osc(`type=wdata:mime=${b64("text/plain")}`, b64("x")) + osc("type=wdata"));
+    expect(blocked).toHaveBeenCalledOnce();
     state.allowed = true;
     await write(osc("type=write:loc=primary"));
     await write(osc("type=write") + osc(`type=wdata:mime=${b64("text/plain")}`, "not*base64") + osc("type=wdata"));
@@ -68,15 +71,18 @@ describe("writes through the Kitty clipboard protocol", () => {
       osc("type=write:status=EIO"),
     ]);
     expect(written).toEqual([]);
+    // 許可していないこと以外の理由は、断ったこととして伝えない。
+    expect(blocked).toHaveBeenCalledOnce();
   });
 
   it("writes and answers nothing for history being replayed", async () => {
-    const { written, replies, write } = harness({ replaying: true });
+    const { written, replies, blocked, write } = harness({ allowed: false, replaying: true });
     await write(osc("type=write") + osc(`type=wdata:mime=${b64("text/plain")}`, b64("old")) + osc("type=wdata"));
     await write("\u001b[?5522$p");
 
     expect(written).toEqual([]);
     expect(replies).toEqual([]);
+    expect(blocked).not.toHaveBeenCalled();
   });
 });
 

@@ -1430,6 +1430,7 @@ export const en = {
   "terminal.osc52Disabled": "OSC 52 clipboard writes are now blocked in every terminal.",
   "terminal.osc52Copied":
     "The remote application copied text to the system clipboard.",
+  "terminal.osc52Blocked": "Blocked a copy to the clipboard: OSC 52 is off. Allow it in the terminal's More menu.",
   "terminal.moreActions": "More terminal actions",
   "terminal.portForwarding": "Port forwarding",
   "terminal.openDirectoryInSFTP": "Open current directory in SFTP",

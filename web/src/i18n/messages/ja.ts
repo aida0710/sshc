@@ -1433,6 +1433,7 @@ export const ja = {
   "terminal.osc52Disabled": "すべてのターミナルで、OSC 52のクリップボード書き込みを拒否します。",
   "terminal.osc52Copied":
     "リモートアプリがシステムのクリップボードへコピーしました。",
+  "terminal.osc52Blocked": "OSC 52がオフのため、クリップボードへのコピーを拒否しました。「…」で許可できます。",
   "terminal.moreActions": "ターミナルのその他の操作",
   "terminal.portForwarding": "ポート転送",
   "terminal.openDirectoryInSFTP": "現在のフォルダをSFTPで開く",

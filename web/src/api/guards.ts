@@ -75,6 +75,6 @@ export function patchJSON<T>(path: string, body: unknown, actionToken?: string):
   return sendJSON<T>(path, { method: "PATCH", body, ...(actionToken === undefined ? {} : { actionToken }) });
 }
 
-export async function postEmpty<T>(path: string): Promise<T> {
-  return apiClient.mutate<T>(path, { method: "POST" });
+export async function postEmpty<T>(path: string, options: MutationOptions = {}): Promise<T> {
+  return apiClient.mutate<T>(path, { method: "POST" }, options);
 }

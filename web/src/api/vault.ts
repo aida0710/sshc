@@ -5,6 +5,7 @@ import { loadBrowserToken } from "../session/bootstrap";
 import { asRecord, postEmpty, postJSON } from "./guards";
 import type { components } from "./schema";
 import { storageFailureCodes } from "./storageFailures";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type ChangeMasterPasswordResult = components["schemas"]["ChangeMasterPasswordResult"];
@@ -42,7 +43,7 @@ function validatePasswordEligibility(value: unknown): PasswordEligibility {
 export function createVaultApi(base: string, reads?: ReadScope): VaultApi {
   return {
     async passwordVault() {
-      return validateVaultStatus(await apiClient.read(`${base}/passwords`, readOptions(reads)));
+      return validateVaultStatus(await apiClient.read(`${base}/passwords`, { ...readOptions(reads), ...unattendedRequest }));
     },
     async initialiseVault(passphrase) {
       return validateVaultStatus(
@@ -76,7 +77,7 @@ export function createVaultApi(base: string, reads?: ReadScope): VaultApi {
     },
     async reportUserOperation() {
       // 画面の裏で送るので、届かないことを共通の通知に出さない。エンジンが止まったときは、画面がほかの所で示す。
-      await apiClient.mutate<undefined>(`${base}/passwords/user-operation`, { method: "POST" }, { locallyHandledCodes: ["network_request_failed"] });
+      await apiClient.mutate<undefined>(`${base}/passwords/user-operation`, { method: "POST" }, unattendedRequest);
     },
     async changeMasterPassword(current, next) {
       // sshcエンジンは、登録トークンを添えたブラウザだけを残し、ほかのブラウザをサインアウトさせる。このブラウザの

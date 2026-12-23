@@ -2,6 +2,7 @@ import { apiClient, failureCode } from "../api/client";
 import { putJSON, sendJSON } from "../api/guards";
 import { createEndableRead } from "../api/endableRead";
 import type { components } from "../api/schema";
+import { unattendedRequest } from "../api/unattendedRequest";
 import { validateOpenAPISchema } from "../api/validators.generated";
 
 // 1つの sshc エンジンが持つ設定（GET <base>/settings）: 全体の設定、プリセット、同期するマシン、そのエンジンの
@@ -86,7 +87,7 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
   }
 
   async function readDocument(options: { signal?: AbortSignal } = {}): Promise<SettingsDocument> {
-    return validateOpenAPISchema<SettingsDocument>("SettingsDocument", await apiClient.read(`${base}/settings`, options));
+    return validateOpenAPISchema<SettingsDocument>("SettingsDocument", await apiClient.read(`${base}/settings`, { ...options, ...unattendedRequest }));
   }
 
   const refreshing = createEndableRead(async (signal) => {

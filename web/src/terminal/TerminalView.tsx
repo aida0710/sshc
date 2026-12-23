@@ -482,6 +482,7 @@ export function TerminalView({
   const directInput = useDirectInput() && offersDirectInput(keyBarLayout);
   const composer = useTerminalComposer({
     session,
+    runTarget: runTarget ?? null,
     link,
     reconnect: reconnectByEnter,
     bracketedPaste: () => terminal.current?.modes.bracketedPasteMode ?? false,

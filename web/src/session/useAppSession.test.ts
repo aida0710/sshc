@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
 import { vaultStatus } from "../testing/vaultStatus";
+import { composerDraftOf, keepComposerDraft } from "../terminal/composerDrafts";
 import { localStorageKeys } from "../ui/browserStorageKeys";
 import type { SessionState } from "./bootstrap";
 import { useAppSession } from "./useAppSession";
@@ -39,7 +40,50 @@ function clearTransfers() {
   return apiClient.mutate<void>("/api/v1/sftp/transfers/finished", { method: "DELETE" });
 }
 
+// halfWritten は、チャットの入力欄に書きかけた文の持ち主である。
+const halfWritten = { runTarget: null, sessionId: "s1" };
+
 describe("useAppSession", () => {
+  it("Vaultをロックすると、チャットの書きかけの文を消す", async () => {
+    const app = await openReadyApp();
+    keepComposerDraft(halfWritten, "テストを足して");
+
+    act(() => app.current.lock());
+
+    expect(composerDraftOf(halfWritten)).toBe("");
+  });
+
+  it("ロックされたまま読み込み直しても、チャットの書きかけの文を残さない", async () => {
+    keepComposerDraft(halfWritten, "テストを足して");
+    const sources = {
+      bootstrap: () => Promise.resolve({ csrfToken }),
+      health: () => Promise.resolve({ status: "ok" as const, version: "0.1.0" }),
+      vault: () => Promise.resolve(vaultStatus({ unlocked: false })),
+    };
+    const { result } = renderHook(() => useAppSession(sources));
+    await waitFor(() => expect(result.current.state).toBe("locked"));
+
+    expect(composerDraftOf(halfWritten)).toBe("");
+  });
+
+  it("ロックされていなければ、読み込み直してもチャットの書きかけの文が残っている", async () => {
+    keepComposerDraft(halfWritten, "テストを足して");
+    await openReadyApp();
+
+    expect(composerDraftOf(halfWritten)).toBe("テストを足して");
+  });
+
+  it("セッションが終わると、チャットの書きかけの文を消す", async () => {
+    vi.stubGlobal("fetch", restartedEngine(() => Response.json({ code: "invalid_browser_registration", message: "request rejected" }, { status: 401 })));
+    const app = await openReadyApp();
+    keepComposerDraft(halfWritten, "テストを足して");
+
+    await act(() => clearTransfers().catch(() => undefined));
+
+    expect(app.current.state).toBe("session-ended");
+    expect(composerDraftOf(halfWritten)).toBe("");
+  });
+
   it("このブラウザを登録できないまま入ったことを、ロックを解除してアプリを開いたときに一度だけ知らせる", async () => {
     const sources = {
       bootstrap: () => Promise.resolve({ csrfToken, registrationFailure: "browser_registration_storage_full" }),

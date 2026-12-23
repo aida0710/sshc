@@ -39,6 +39,28 @@ test("does not repeat an old clipboard request when reopening a terminal session
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(copiedText);
 });
 
+test("says once that a program's copy was blocked while OSC 52 is off", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "printf escape sequences are POSIX shell syntax");
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  const screen = page.getByRole("region", { name: /^Terminal for / });
+  await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  const copy = async (text: string) => {
+    await page.keyboard.type(`printf '\\033]52;c;${Buffer.from(text).toString("base64")}\\a'; echo "sent $((${text.length}+0))"`);
+    await page.keyboard.press("Enter");
+    await expect(screen).toContainText(`sent ${text.length}`);
+  };
+  const blocked = screen.getByRole("status").filter({ hasText: "Blocked a copy to the clipboard" });
+
+  await copy("first");
+  await expect(blocked).toBeVisible();
+  await expect(blocked).toHaveCount(0);
+  await copy("second");
+  await waitForTerminalLayout(page);
+  await expect(blocked).toHaveCount(0);
+});
+
 // Programs rename panes with OSC 0/1/2 and raise notifications with
 // OSC 9/99/777. The engine records both, so the pane header, the session
 // list and the unread marks follow without any agent-specific plugin.

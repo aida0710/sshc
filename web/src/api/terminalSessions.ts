@@ -3,6 +3,7 @@ import { postEmpty, postJSON, putJSON } from "./guards";
 import { readOptions, type ReadScope } from "./readScope";
 import { engineStreamPath, engineTerminalBase } from "./remoteEngines";
 import type { components, operations } from "./schema";
+import { unattendedRequest } from "./unattendedRequest";
 import { validateOpenAPISchema } from "./validators.generated";
 
 export type TerminalForward = components["schemas"]["TerminalForward"];
@@ -124,7 +125,7 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
     streamPath,
     async terminalSessions() {
       return validateTerminalSessionList(
-        await apiClient.read(`${base}/sessions`, readOptions(reads)),
+        await apiClient.read(`${base}/sessions`, { ...readOptions(reads), ...unattendedRequest }),
       );
     },
     async openTerminalSession(request) {
@@ -137,6 +138,7 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
       return validateStreamTicket(
         await postEmpty<unknown>(
           `${base}/sessions/${encodeURIComponent(id)}/stream${suffix}`,
+          unattendedRequest,
         ),
       );
     },

@@ -1,5 +1,6 @@
 import { apiClient, failureCode } from "../api/client";
 import { isRegistrationFailure } from "../api/storageFailures";
+import { forgetAllComposerDrafts } from "../terminal/composerDrafts";
 import { clearBrowserToken, clearSessionCSRF, loadBrowserToken } from "./bootstrap";
 
 // signOut ends this browser's session on the engine and forgets its
@@ -25,4 +26,5 @@ export async function signOut(): Promise<void> {
   }
   clearBrowserToken();
   clearSessionCSRF();
+  forgetAllComposerDrafts();
 }
