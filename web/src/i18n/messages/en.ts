@@ -1874,7 +1874,7 @@ export const en = {
   "appearance.remoteSessionColor": "Remote session frame colour",
   "appearance.desktopOptimizationRow": "Desktop",
   "appearance.desktopOptimization": "Optimize the display for desktop",
-  "appearance.desktopOptimizationHint": "On a desktop-sized screen, session rows, split view rows and SFTP tabs show no menu button; right-click opens the menu. Session rows show a duplicate button instead, and split view rows a dissolve button.",
+  "appearance.desktopOptimizationHint": "On a desktop-sized screen, session rows, split view rows and SFTP tabs show no menu button; right-click opens the menu. Session rows show a duplicate button instead, and split view rows a dissolve button. With a mouse, the sidebar menus leave out what dragging does, such as reordering and splitting.",
   "appearance.remoteSessionColorHint": "A remote session whose connection has a colour uses that colour.",
   "appearance.remoteSessionColor.accent": "Accent colour",
   "appearance.remoteSessionColor.custom": "Custom",

@@ -9,6 +9,7 @@ import { HostPickerDialog } from "../shell/HostPickerDialog";
 import type { DirectDestinationActions } from "../shell/useDirectDestinationActions";
 import type { SessionShortcutRequest } from "../shell/useAppShortcuts";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
+import { useDragReplacesMenuItems } from "../settings/desktopOptimization";
 import { keepMachineState, keepMachineStateJSON } from "../settings/machineState";
 import { Icon } from "../ui/icons";
 import { Notice } from "../ui/surface";
@@ -206,6 +207,7 @@ export function WorkspaceTree({
     void workspaces.move(workspaceId, beforeIdForWorkspaceMove(allWorkspaceIds, workspaceId, place));
   }
   const workspaceDrag = useWorkspaceReorderDrag(moveWorkspace);
+  const dragReplacesMenuItems = useDragReplacesMenuItems();
 
   function moveSession(sessionId: string, place: TerminalSessionPlace) {
     holdSession(null);
@@ -238,15 +240,10 @@ export function WorkspaceTree({
   useRevealSessionRow({ request: revealSession, listRef: treeRef, expandWorkspaceOf });
 
   // Moving up and down steps over the workspaces the tree shows; hidden ones left out of it keep their places.
-  function workspaceActions(workspace: TerminalWorkspace, members: TerminalSession[], index: number): ActionMenuItem[] {
+  function workspaceMoveActions(workspace: TerminalWorkspace, index: number): ActionMenuItem[] {
     const above = groups[index - 1]?.workspace.id;
     const below = groups[index + 1]?.workspace.id;
-    const items: ActionMenuItem[] = [
-      { label: t("workspace.rename"), onSelect: () => setNameRequest({ kind: "rename", workspace }) },
-      {
-        label: workspace.hidden ? t("workspace.show") : t("workspace.hide"),
-        onSelect: () => void workspaces.update(workspace.id, { hidden: !workspace.hidden }),
-      },
+    return [
       {
         label: t("terminal.moveUp"),
         disabled: above === undefined,
@@ -261,6 +258,17 @@ export function WorkspaceTree({
           if (below !== undefined) moveWorkspace(workspace.id, { targetId: below, side: "after" });
         },
       },
+    ];
+  }
+
+  function workspaceActions(workspace: TerminalWorkspace, members: TerminalSession[], index: number): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [
+      { label: t("workspace.rename"), onSelect: () => setNameRequest({ kind: "rename", workspace }) },
+      {
+        label: workspace.hidden ? t("workspace.show") : t("workspace.hide"),
+        onSelect: () => void workspaces.update(workspace.id, { hidden: !workspace.hidden }),
+      },
+      ...(dragReplacesMenuItems ? [] : workspaceMoveActions(workspace, index)),
     ];
     // The tree shows the sessions of one run target, so a broadcast stays within it.
     items.push({

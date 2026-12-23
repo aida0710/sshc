@@ -13,8 +13,8 @@ import { sessionStatusText } from "./sessionStatus";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
 import { SessionRowActions } from "./SessionRowActions";
-import { SessionRowMenu, type WorkspaceMoveTarget } from "./SessionRowMenu";
-import { useDesktopOptimized } from "../settings/desktopOptimization";
+import { SessionRowMenu, type SessionDragActions, type WorkspaceMoveTarget } from "./SessionRowMenu";
+import { useDesktopOptimized, useDragReplacesMenuItems } from "../settings/desktopOptimization";
 import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
@@ -115,6 +115,7 @@ export function SessionList({
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   // PC 向けの表示では、名前の変更はダブルクリック、並べ替え・移動・分割はドラッグでできるので、［…］を［複製］にする。
   const duplicateInRow = useDesktopOptimized();
+  const dragReplacesMenuItems = useDragReplacesMenuItems();
   const hoverCardRow = useSessionHoverCardRows();
   // 行に載せたときのカードが全文を出す画面では、行の文に title を付けない。ブラウザのツールチップとカードが
   // 同じことを2か所に出すためである。
@@ -139,6 +140,22 @@ export function SessionList({
     if (from < 0 || to < 0 || to >= order.length) return;
     order.splice(to, 0, ...order.splice(from, 1));
     onMove(id, order[to + 1] ?? null);
+  }
+
+  // dragActionsOf は、index 番目の行のメニューに、ドラッグの代わりに出す操作である。
+  function dragActionsOf(session: TerminalSession, index: number): SessionDragActions {
+    return {
+      canSplit: (edge) => canSplitSession?.(session.id, edge) ?? false,
+      splitLacksRoom: (edge) => splitLacksRoom?.(session.id, edge) ?? false,
+      ...(onSplitSession === undefined ? {} : { onSplit: (edge: PaneEdge) => onSplitSession(session.id, edge) }),
+      ...(onRemoveSessionFromSplit === undefined || !splitGroupBySession?.has(session.id) ? {} : { onRemoveFromSplit: () => onRemoveSessionFromSplit(session.id) }),
+      canMoveUp: index > 0,
+      canMoveDown: index < sessions.length - 1,
+      onMoveUp: () => move(session.id, -1),
+      onMoveDown: () => move(session.id, 1),
+      moveTargets: moveTargets.filter((target) => target.id !== session.workspaceId),
+      onMoveToWorkspace: (workspaceId) => onMoveToWorkspace(session.id, workspaceId),
+    };
   }
 
   function acceptSessionDrag(event: DragEvent) {
@@ -376,19 +393,10 @@ export function SessionList({
                     session={session}
                     placement={menu.point === null ? { anchorRef: menuTriggerRef } : { point: menu.point }}
                     canDuplicate={canDuplicate}
-                    canSplit={(edge) => canSplitSession?.(session.id, edge) ?? false}
-                    splitLacksRoom={(edge) => splitLacksRoom?.(session.id, edge) ?? false}
-                    {...(onSplitSession === undefined ? {} : { onSplit: (edge: PaneEdge) => onSplitSession(session.id, edge) })}
-                    {...(onRemoveSessionFromSplit === undefined || splitGroup === undefined ? {} : { onRemoveFromSplit: () => onRemoveSessionFromSplit(session.id) })}
-                    canMoveUp={index > 0}
-                    canMoveDown={index < sessions.length - 1}
                     onRename={() => startRename(session)}
                     onUnpinTitle={() => void onUnpinTitle(session.id)}
                     onDuplicate={() => onDuplicate(session.id)}
-                    onMoveUp={() => move(session.id, -1)}
-                    onMoveDown={() => move(session.id, 1)}
-                    moveTargets={moveTargets.filter((target) => target.id !== session.workspaceId)}
-                    onMoveToWorkspace={(workspaceId) => onMoveToWorkspace(session.id, workspaceId)}
+                    dragActions={dragReplacesMenuItems ? null : dragActionsOf(session, index)}
                     onClose={() => setMenu(null)}
                   />
                 ) : null}

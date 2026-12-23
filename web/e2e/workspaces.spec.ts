@@ -1,6 +1,7 @@
 import { expect, test, openApplication, openLocalShell, sessionStatus } from "./support/environment";
 import { drawnRows, terminalKeyboard } from "./support/terminal";
 import { openSessionRowMenu } from "./support/sessionRowMenu";
+import { fixTouchMode } from "./support/touchMode";
 
 test("reveals workspace counts together with actions on hover and keyboard focus", async ({ page, installation }) => {
   await openApplication(page, installation);
@@ -113,6 +114,8 @@ test("groups sessions into workspaces and keeps a hidden one out of the tree", a
   }
 
   const sessionRows = tree.getByRole("list", { name: "Open sessions" }).locator(":scope > li");
+  // 行のメニューの移動先は、タッチで操作するときに出る。
+  await fixTouchMode(page.getByRole("region", { name: /^Terminal for / }), "Use by touch");
   await openSessionRowMenu(page);
   await page.getByRole("menuitem", { name: "Agents" }).click();
   await expect(workspace).toContainText("0");
@@ -157,7 +160,7 @@ test("moves a session to another workspace by dragging it onto the workspace", a
   }
 });
 
-test("reorders workspaces by dragging a row and from a workspace's menu, and the engine keeps the order", async ({ page, installation }) => {
+test("reorders workspaces by dragging a row either way, and the engine keeps the order", async ({ page, installation }) => {
   await openApplication(page, installation);
   const navigation = page.getByRole("navigation", { name: "Primary" });
   const tree = navigation.getByRole("list", { name: "Workspaces" });
@@ -187,10 +190,10 @@ test("reorders workspaces by dragging a row and from a workspace's menu, and the
   await page.reload();
   await expect.poll(workspaceOrder).toEqual(["sshc dev", "Main"]);
 
-  await workspace.hover();
-  await navigation.getByRole("button", { name: "Workspace actions for sshc dev" }).click();
-  await expect(page.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
-  await page.getByRole("menuitem", { name: "Move down" }).click();
+  // 下半分に落とすと、そのワークスペースの後ろへ入る。
+  const mainItem = main.locator("xpath=ancestor::li[1]");
+  const { width, height } = (await mainItem.boundingBox())!;
+  await workspace.dragTo(mainItem, { targetPosition: { x: width / 2, y: height - 4 } });
   await expect.poll(workspaceOrder).toEqual(["Main", "sshc dev"]);
 });
 

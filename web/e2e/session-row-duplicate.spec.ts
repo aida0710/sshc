@@ -1,5 +1,7 @@
 import { expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
+import { openSessionRowMenu } from "./support/sessionRowMenu";
+import { fixTouchMode } from "./support/touchMode";
 
 test("PCでは行の［複製］でセッションをもう1つ開き、PC向けの表示を切ると行に［…］が戻る", async ({ page, installation }) => {
   await openApplication(page, installation);
@@ -22,6 +24,20 @@ test("PCでは行の［複製］でセッションをもう1つ開き、PC向け
 
   await expect(rows.first().getByRole("button", { name: /^Actions for / })).toHaveCount(1);
   await expect(rows.first().getByRole("button", { name: /^Duplicate / })).toHaveCount(0);
+});
+
+test("PCの行の右クリックのメニューは、マウスではドラッグでできる操作を出さず、タッチに固定すると出す", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Terminal");
+  await openLocalShell(page);
+  const items = page.getByRole("menuitem");
+  await openSessionRowMenu(page);
+  await expect(items).toHaveText(["Rename", "Duplicate session"]);
+  await page.keyboard.press("Escape");
+
+  await fixTouchMode(page.getByRole("region", { name: /^Terminal for / }), "Use by touch");
+  await openSessionRowMenu(page);
+  await expect(items).toHaveText(["Rename", "Duplicate session", "Show in split view on the right", "Show in split view below", "Move up", "Move down", "Agents"]);
 });
 
 test("PCで［…］が無い行も、キーボード（Shift+F10）でメニューを開け、閉じると行へフォーカスが戻る", async ({ page, installation }) => {

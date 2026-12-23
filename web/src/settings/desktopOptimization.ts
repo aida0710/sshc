@@ -1,3 +1,4 @@
+import { useTouchTerminal } from "../terminal/touchMode";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useScreenInterface } from "./presetInterface";
 
@@ -10,4 +11,14 @@ export function useDesktopOptimized(): boolean {
   const optimizationOff = useScreenInterface().desktopOptimization === "off";
   const phoneLayout = useMediaQuery(mobileViewportQuery);
   return !optimizationOff && !phoneLayout;
+}
+
+// useDragReplacesMenuItems は、ドラッグでできる操作を、サイドバーの行のメニューに出さないかである。PC 向けの表示が
+// 効いていて、マウスで操作しているとき（プリセットのタッチ操作の自動判定か、固定した設定）だけ出さない。指では行を
+// ドラッグできないので、PC の大きさのタブレットではメニューに出す。スマホの組み方を先に除くのは、マウスに固定した
+// プリセットが、リモートセッションではスマホにも効くためである。
+export function useDragReplacesMenuItems(): boolean {
+  const desktopOptimized = useDesktopOptimized();
+  const touch = useTouchTerminal();
+  return desktopOptimized && !touch;
 }
