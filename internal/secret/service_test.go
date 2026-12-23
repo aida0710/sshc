@@ -1442,6 +1442,68 @@ func TestReadingTheStatusDoesNotHoldTheVaultOpen(t *testing.T) {
 	}
 }
 
+// ターミナルで作業しているあいだは、接続のあとシークレットを読まない。操作を数えないと、作業の途中でロックされる。
+func TestAVaultStaysOpenWhileTheUserKeepsOperatingTheScreen(t *testing.T) {
+	clock := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	service, _ := newClockedService(t, func() time.Time { return clock })
+	if err := service.Initialise(passphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 4 {
+		clock = clock.Add(secret.IdleTimeout - secret.IdleTimeout/4)
+		if err := service.UserOperated(); err != nil {
+			t.Fatalf("UserOperated at %v = %v", clock, err)
+		}
+	}
+	clock = clock.Add(secret.IdleTimeout - time.Minute)
+	if !service.Unlocked() {
+		t.Error("the vault locked within the idle timeout of the last operation")
+	}
+	clock = clock.Add(2 * time.Minute)
+	if service.Unlocked() {
+		t.Error("the vault stayed open after the idle timeout of the last operation")
+	}
+}
+
+// 期限を過ぎた Vault を、あとから届いた操作の知らせで開いたままに戻すと、席を離れているあいだに期限が来ても、
+// 次に触った人がマスターパスワード無しで使える。
+func TestAnOperationAfterTheIdleTimeoutDoesNotKeepTheVaultOpen(t *testing.T) {
+	clock := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	service, _ := newClockedService(t, func() time.Time { return clock })
+	if err := service.Initialise(passphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	clock = clock.Add(secret.IdleTimeout)
+	if err := service.UserOperated(); !errors.Is(err, secret.ErrLocked) {
+		t.Errorf("UserOperated after the idle timeout = %v, want ErrLocked", err)
+	}
+	if service.Unlocked() {
+		t.Error("an operation after the idle timeout kept the vault open")
+	}
+}
+
+// 自動同期が Vault を読んでいる最中に打った字も、ユーザーの操作である。
+func TestAnOperationDuringUnattendedWorkCounts(t *testing.T) {
+	clock := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	service, _ := newClockedService(t, func() time.Time { return clock })
+	if err := service.Initialise(passphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	clock = clock.Add(secret.IdleTimeout / 2)
+	service.Unattended(func() {
+		if err := service.UserOperated(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	clock = clock.Add(secret.IdleTimeout - time.Minute)
+	if !service.Unlocked() {
+		t.Error("an operation during unattended work was not counted")
+	}
+}
+
 // Verify は「これはマスターパスワードか」に、何も変えずに返す。
 //
 // CLI の change-password は、現在のパスワードを打ち込んだ直後にこれで確かめ、

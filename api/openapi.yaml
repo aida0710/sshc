@@ -3347,6 +3347,18 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "500": { $ref: "#/components/responses/Problem" }
+  /api/v1/passwords/user-operation:
+    post:
+      # 自動ロックまでの時間は、シークレットの読み書きと、この知らせから数える。画面の定期の読み取りは数えないので、
+      # 画面は、ユーザーがキー・クリック・タップ・スクロールで操作したときにだけ送る。
+      operationId: reportUserOperation
+      responses:
+        "204":
+          description: The auto-lock time is counted from now
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
   /api/v1/passwords/{alias}/eligibility:
     get:
       operationId: getPasswordEligibility

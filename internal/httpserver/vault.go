@@ -25,6 +25,7 @@ import (
 //
 // /api/v1/passwords では次を扱う。
 //   - Vault の状態の取得、作成、ロックの解除、ロック
+//   - 画面を操作したという知らせ（自動ロックまでの時間を数え直す）
 //   - マスターパスワードの変更
 //   - 別のバージョンが書いた Vault を開けないときの、互換backupからの復旧と作り直し
 //   - 接続先ごとにパスワードを保存できるかの確認
@@ -73,6 +74,7 @@ func registerVaultRoutes(engine *echo.Echo, handlers VaultHandlers) {
 	engine.POST("/api/v1/passwords/reset-unsupported", handlers.ResetUnsupported)
 	engine.POST("/api/v1/passwords/change", handlers.Change)
 	engine.POST("/api/v1/passwords/lock", handlers.Lock)
+	engine.POST("/api/v1/passwords/user-operation", handlers.UserOperation)
 	engine.GET("/api/v1/passwords/:alias/eligibility", handlers.Eligible)
 	engine.GET("/api/v1/credentials", handlers.ListCredentials)
 	engine.PUT("/api/v1/credentials/:kind/assign", handlers.AssignCredential)
@@ -215,6 +217,15 @@ func (h VaultHandlers) Lock(c *echo.Context) error {
 		return vaultProblem(c, err)
 	}
 	return h.status(c)
+}
+
+// UserOperation は、ユーザーが画面を操作したことを Vault に伝える。画面は、定期の読み取りではなく、キー入力・
+// クリック・タップ・スクロールのときにだけ送る。
+func (h VaultHandlers) UserOperation(c *echo.Context) error {
+	if err := withVault(h.Service, (*secret.Service).UserOperated); err != nil {
+		return vaultProblem(c, err)
+	}
+	return c.NoContent(http.StatusNoContent)
 }
 
 // Eligible は alias と保存されたパスワードの間に何があるかを報告する。

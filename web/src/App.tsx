@@ -62,6 +62,7 @@ import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget"
 import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
 import { useSessionHistory } from "./terminal/useSessionHistory";
 import { useAppSession } from "./session/useAppSession";
+import { useUserOperationReport } from "./session/useUserOperationReport";
 import { useTerminalWorkspaceController } from "./terminal/useTerminalWorkspaceController";
 import { ClosedSessionToasts } from "./terminal/ClosedSessionToasts";
 import { SessionClosingContext } from "./terminal/sessionClosingContext";
@@ -239,6 +240,12 @@ export function App({
     loaded: terminalSessions.loaded,
     refusal: terminalSessions.remoteRefusal,
   });
+  // リモートセッションの操作は、このマシンの Vault と接続先の Vault の両方に知らせる。どちらがロックされても、
+  // その画面は使えなくなる。つながっていない接続先には送らない。取り次ぎは接続が無ければ SSH でつなごうとするので、
+  // 届かない接続先へ、操作のたびに接続を試みることになる。
+  const { runTarget, secrets: runTargetVault } = engineApis;
+  const runTargetConnected = runTarget !== null && runTargetLink.connectedEngines.has(runTarget);
+  useUserOperationReport({ enabled: state === "ready", vaults: runTargetConnected ? [vaultApi, runTargetVault] : [vaultApi] });
   const terminalWorkspaces = useTerminalWorkspaces({
     sessions: terminalSessions.sessions,
     translate: t,

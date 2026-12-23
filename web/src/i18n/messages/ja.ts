@@ -1507,7 +1507,7 @@ export const ja = {
   "settings.loading": "設定を読み込んでいます…",
   "settings.vaultAutoLockLabel": "Vaultの自動ロック",
   "settings.vaultAutoLockHint":
-    "保存済みパスワードや鍵パスフレーズを使わない時間が続くとVaultをロックします。ターミナルの出力やバックグラウンド同期では、ロックまでの時間は延びません。",
+    "画面を操作しない時間が続くとVaultをロックします。ターミナルへの入力も操作に含みます。ターミナルの出力、画面の自動更新、バックグラウンド同期では、ロックまでの時間は延びません。",
   "settings.vaultAutoLockIdle": "操作がない場合にロック",
   "settings.vaultAutoLockRestart": "自動ロックしない",
   "settings.vaultAutoLockValue": "時間",
