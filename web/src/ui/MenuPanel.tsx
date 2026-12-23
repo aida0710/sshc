@@ -46,9 +46,7 @@ export function MenuPanel({ label, width = "regular", onClose, children, ...plac
   useAnchoredMenu({ open: true, anchor, menuRef });
 
   return createPortal(
-    // data-menu-origin は、開く動きがどの角から広がるか（index.css）。開いたボタンの右端にそろえたメニューは右上から、
-    // 左端にそろえたメニューと、右クリックした点に開くメニューは左上から広がる。
-    <div ref={menuRef} role="menu" aria-label={label} data-menu-origin={"align" in anchor && anchor.align === "end" ? "end" : "start"}
+    <div ref={menuRef} role="menu" aria-label={label}
       className={`fixed z-50 overflow-y-auto ${menuWidths[width]} ${menuSurface}`}>
       {children}
     </div>,

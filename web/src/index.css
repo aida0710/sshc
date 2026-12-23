@@ -233,7 +233,7 @@
   --transition-duration-color: 150ms;
   /* 小さなもの（トースト、ティップ、載せると出るボタン、遅いときの文）と、スマホのページの、不透明度での出入り。 */
   --transition-duration-fade: 150ms;
-  /* 画面に重ねる板（ダイアログ、シート、スマホのメニュー）が、少し浮かせて出る動き。 */
+  /* 画面に重ねる板（ダイアログ、シート、メニュー）が、少しずらした所から出る動き。 */
   --transition-duration-appear: 140ms;
   /* 打った文や指に合わせて、形と位置を整える動き（チャットの入力欄、戻るジェスチャーをやめたページ）。
      打つ手や指を待たせないよう、移動（move）より短くする。 */
@@ -244,7 +244,7 @@
   --transition-duration-dim: 220ms;
   /* 移動・拡大で出る動き。止まり際をゆっくりにする（ease-move）。 */
   --transition-duration-move: 320ms;
-  /* ばねの動き（PC のメニューが開く、押したボタンが戻る）。 */
+  /* ばねの動き（PC で、押したボタンが戻る）。 */
   --transition-duration-spring: 420ms;
   /* 色の変化と、小さな印の切り替え。transition-colors などの既定の曲線（Tailwind の既定と同じ値）。 */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
@@ -1331,24 +1331,17 @@ select:not([multiple]):not([size]) {
 .sshc-modal-panel {
   animation: sshc-dialog-enter var(--transition-duration-appear) var(--ease-enter);
 }
-/* メニューは開いたときに初めて描かれるので、出てきた場所が分かるよう短く動かす。 */
+/* メニューは開いたときに初めて描かれるので、出てきた場所が分かるよう短く動かす。拡大・縮小はしない。跳ねたり
+   膨らんだりして見えるのを避けるため（ユーザーの判断、2026-12-23）と、描かれた瞬間の自分の幅から置く場所を
+   決めるので（useAnchoredMenu）、そのとき縮んでいると右へずれるためである。 */
 :where([role="menu"]) {
   animation: sshc-popover-enter var(--transition-duration-appear) var(--ease-enter);
 }
-/* PC の組み方では、メニューは、少し縮めた所から行きすぎて戻る、ばねの動きで開く。ボタンの部品
-   （data-press-shrink を付けたもの。Button、IconButton と、部品を使わずに書いた、形がボタンのもの）は押しているあいだ縮み、
-   離すとばねで戻る。ダイアログは、どの組み方でも上の短い動きで出す（ばねで出すと、大きな面が跳ねて見える。
-   ユーザーの判断、2026-12-04）。スマホの組み方は、短いフェードと、押しているあいだ地が明るくなる反応のまま
-   （ユーザーの判断、2026-11-09・2026-12-04）。条件は desktop-layout と同じ。 */
+/* PC の組み方では、ボタンの部品（data-press-shrink を付けたもの。Button、IconButton と、部品を使わずに書いた、形が
+   ボタンのもの）は押しているあいだ縮み、離すとばねで戻る。ダイアログとメニューは、どの組み方でも上の短い動きで出し、
+   ばねにしない（面が跳ねて見える。ユーザーの判断、2026-12-04・2026-12-23）。スマホの組み方は、短いフェードと、
+   押しているあいだ地が明るくなる反応のまま（ユーザーの判断、2026-11-09・2026-12-04）。条件は desktop-layout と同じ。 */
 @media (min-width: 1024px), (min-width: 768px) and (not (pointer: coarse)) {
-  /* メニューは、開いたボタンにそろえた角から広がる（MenuPanel の data-menu-origin）。 */
-  :where([role="menu"]) {
-    animation: sshc-spring-enter var(--transition-duration-spring) var(--ease-spring);
-    transform-origin: top right;
-  }
-  :where([role="menu"][data-menu-origin="start"]) {
-    transform-origin: top left;
-  }
   /* 縮めるのは、印を付けたボタンの部品だけにする。一覧の行、メニューの項目、タブのように幅のある部品を割合で
      縮めると、動きが大きすぎ、行をつかんで動かす操作の位置もずれる。押せる範囲を親の行いっぱいに広げたボタン
      （SessionList の行）は、縮めると中の absolute の基準が自分に変わり、離した位置が外れてクリックにならない。 */
@@ -1363,15 +1356,6 @@ select:not([multiple]):not([size]) {
   :root[data-motion="reduce"] :where([data-press-shrink]):active {
     scale: none;
   }
-}
-/* メニューは、描かれた瞬間の自分の幅から置く場所を決める（useAnchoredMenu）。そのとき縮んでいると右へずれるので、
-   最初の一瞬は等倍・透明のまま保ち、そのあと縮めた所からばねで広げる。 */
-@keyframes sshc-spring-enter {
-  /* motion-exempt: 最初の一瞬を等倍のまま保つための段で、動きの曲線ではない。 */
-  0% { opacity: 0; transform: scale(1); animation-timing-function: step-end; }
-  1% { opacity: 0; transform: scale(0.8); }
-  30% { opacity: 1; }
-  100% { opacity: 1; transform: scale(1); }
 }
 /* 押せないボタンは、どの画面でも同じ濃さにする。理由はボタンの title や近くの文で伝える。
    無効の fieldset の中のボタンも同じにする（fieldset 自身は薄くしない。中のボタンと掛け合わさるため）。
@@ -1398,8 +1382,8 @@ select:not([multiple]):not([size]) {
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes sshc-popover-enter {
-  from { opacity: 0; transform: translateY(-2px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 /* 浮かべた知らせ（トースト、ティップ。ui/Presence.tsx）の出入り。出るときは下から浮かせ、消えるときはその逆に沈めながら
    薄くする。消えるほうは出るより長くしない。消える途中で出し直したときに透明からやり直さないよう、消えるほうは keyframes
