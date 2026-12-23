@@ -86,7 +86,7 @@ func (d *connectDeadline) authenticationStarted() {
 
 // pausing は、尋ねているあいだ時計を止める Prompter を返す。
 //
-// 尋ねない Prompter はそのまま返す。Auth.Methods は非対話であることを型で見分け、
+// 尋ねない Prompter はそのまま返す。newHandshakeAuthentication は非対話であることを型で見分け、
 // nil を「対話の方式を組み立てない」の意味に使う。包むとその区別が消える。ホスト鍵だけを
 // 尋ねる Prompter は、同じ理由で型を保ったまま、尋ねる関数だけを包む。
 func (d *connectDeadline) pausing(prompt Prompter) Prompter {

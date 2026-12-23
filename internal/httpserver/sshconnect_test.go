@@ -25,6 +25,8 @@ func TestConnectProblemNamesFailuresThatNeedUserAction(t *testing.T) {
 		{sshclient.ErrHostKeyChanged, "host_key_changed"},
 		{sshclient.ErrHostKeyRevoked, "host_key_revoked"},
 		{sshclient.ErrNoIdentity, "identity_unavailable"},
+		// 使える鍵が残らなかった理由がパスフレーズなら、パスフレーズを直すように言う。
+		{errors.Join(sshclient.ErrNoIdentity, keys.ErrWrongPassphrase), "key_passphrase_required"},
 		{sshclient.ErrNoAuthMethod, "authentication_unavailable"},
 		{fmt.Errorf("ssh: handshake failed: %w", sshclient.ErrAuthenticationRejected), "authentication_rejected"},
 		{sshclient.ErrVPNWithProxyCommand, "route_misconfigured"},

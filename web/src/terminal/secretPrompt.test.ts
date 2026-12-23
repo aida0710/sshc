@@ -15,6 +15,8 @@ describe("asksForSecret", () => {
     "Saved password was rejected. Password for deploy@10.0.2.15:22 (web-01): ",
     "Enter passphrase for key '/home/deploy/.ssh/id_ed25519': ",
     "Enter passphrase for key '/home/deploy/my keys/id_ed25519': ",
+    "Bad passphrase, try again. Enter passphrase for key '/home/deploy/.ssh/id_ed25519': ",
+    "Saved passphrase did not unlock this key. Enter passphrase for key '/home/deploy/.ssh/id_ed25519': ",
     // sudo, su and ssh on the far side
     "Password: ",
     "password:",

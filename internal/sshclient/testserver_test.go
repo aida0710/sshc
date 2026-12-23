@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -69,9 +70,19 @@ type testServer struct {
 	sftpOpened int
 }
 
+// keyboardExchange は、keyboard-interactive の問いひとつと、その正解である。
+type keyboardExchange struct{ question, answer string }
+
 type serverOptions struct {
 	// AcceptKeys は公開鍵認証で通す鍵。空なら公開鍵認証を拒む。
 	AcceptKeys []ssh.PublicKey
+	// RequiredKeyCount は、AcceptKeys のうち、別々の鍵で署名させる本数である。2 なら、sshd の AuthenticationMethods
+	// publickey,publickey の形になる。0 と 1 は、1本で通す。
+	RequiredKeyCount int
+	// OnOfferedKey は、公開鍵の問い合わせか署名が届くたびに、判断の前に呼ばれる。
+	OnOfferedKey func(offered ssh.PublicKey)
+	// SignatureAlgorithms は、公開鍵認証で受け付ける署名のアルゴリズムである。空なら x/crypto/ssh の既定。
+	SignatureAlgorithms []string
 	// MaxAuthTries は、この回数の認証失敗で接続を切る sshd の MaxAuthTries である。
 	// 0 なら x/crypto/ssh の既定。
 	MaxAuthTries int
@@ -79,6 +90,9 @@ type serverOptions struct {
 	Password string
 	// Keyboard は keyboard-interactive の質問と正解。
 	Keyboard map[string]string
+	// KeyboardDialogue は、1回の keyboard-interactive の中で、1問ずつ順に尋ねる画面に出さない問いである。期限切れの
+	// パスワードを変えさせる PAM の形である。
+	KeyboardDialogue []keyboardExchange
 	// KeyboardRefusesWithoutAsking は、keyboard-interactive を問いを出さずに断る。PAM の無い
 	// OpenSSH の形である。
 	KeyboardRefusesWithoutAsking bool
@@ -152,7 +166,7 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 		keyboard: options.Keyboard, OnShell: options.OnShell,
 		listener: listener,
 	}
-	config := &ssh.ServerConfig{MaxAuthTries: options.MaxAuthTries}
+	config := &ssh.ServerConfig{MaxAuthTries: options.MaxAuthTries, PublicKeyAuthAlgorithms: options.SignatureAlgorithms}
 	config.AddHostKey(signer)
 	if options.ECDSAHostKey {
 		config.AddHostKey(newECDSAHostKey(t))
@@ -160,6 +174,9 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	if len(options.AcceptKeys) > 0 {
 		config.PublicKeyCallback = func(_ ssh.ConnMetadata, offered ssh.PublicKey) (*ssh.Permissions, error) {
 			server.noteAttempt()
+			if options.OnOfferedKey != nil {
+				options.OnOfferedKey(offered)
+			}
 			for _, accepted := range server.acceptKeys {
 				if string(accepted.Marshal()) == string(offered.Marshal()) {
 					server.mutex.Lock()
@@ -169,6 +186,9 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 				}
 			}
 			return nil, errors.New("unknown public key")
+		}
+		if options.RequiredKeyCount > 1 {
+			config.PublicKeyCallback = requireMoreKeys(options.RequiredKeyCount-1, nil, config.PublicKeyCallback)
 		}
 	}
 	if options.Password != "" {
@@ -209,6 +229,24 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 			return &ssh.Permissions{}, nil
 		}
 	}
+	if len(options.KeyboardDialogue) > 0 {
+		config.KeyboardInteractiveCallback = func(
+			_ ssh.ConnMetadata, challenge ssh.KeyboardInteractiveChallenge,
+		) (*ssh.Permissions, error) {
+			server.noteAttempt()
+			for _, exchange := range options.KeyboardDialogue {
+				answers, err := challenge("", "", []string{exchange.question}, []bool{false})
+				if err != nil {
+					return nil, err
+				}
+				server.noteKeyboardAnswers(answers)
+				if len(answers) != 1 || answers[0] != exchange.answer {
+					return nil, errors.New("wrong answer")
+				}
+			}
+			return &ssh.Permissions{}, nil
+		}
+	}
 	if options.KeyboardRefusesWithoutAsking {
 		config.KeyboardInteractiveCallback = func(ssh.ConnMetadata, ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
 			server.noteAttempt()
@@ -222,6 +260,25 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	server.options = options
 	go server.accept()
 	return server
+}
+
+type publicKeyCallback = func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error)
+
+// requireMoreKeys は、accept が通す鍵で署名しても、あと more 本の別の鍵を求める公開鍵認証である。used は、もう署名した
+// 鍵で、sshd と同じく2度は通さない。
+func requireMoreKeys(more int, used []ssh.PublicKey, accept publicKeyCallback) publicKeyCallback {
+	return func(connection ssh.ConnMetadata, offered ssh.PublicKey) (*ssh.Permissions, error) {
+		isOffered := func(key ssh.PublicKey) bool { return string(key.Marshal()) == string(offered.Marshal()) }
+		if slices.ContainsFunc(used, isOffered) {
+			return nil, errors.New("this key was already used")
+		}
+		permissions, err := accept(connection, offered)
+		if err != nil || more == 0 {
+			return permissions, err
+		}
+		next := requireMoreKeys(more-1, append(slices.Clone(used), offered), accept)
+		return nil, &ssh.PartialSuccessError{Next: ssh.ServerAuthCallbacks{PublicKeyCallback: next}}
+	}
 }
 
 // allow は、direct-tcpip でこの宛先へ通してよいと登録する。

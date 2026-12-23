@@ -93,18 +93,19 @@ func connectProblem(err error) (string, bool) {
 		return "jump_depth_exceeded", true
 	case errors.Is(err, sshclient.ErrNoHostName):
 		return "alias_unresolvable", true
-	case errors.Is(err, sshclient.ErrNoIdentity):
-		return "identity_unavailable", true
 	case errors.Is(err, sshclient.ErrNoAuthMethod):
 		return "authentication_unavailable", true
 	case errors.Is(err, sshclient.ErrAuthenticationRejected):
 		return "authentication_rejected", true
+	// 使える鍵が残らなかった失敗（ErrNoIdentity）のうち、パスフレーズが理由のものを先に見る。
+	case errors.Is(err, keys.ErrPassphraseRequired), errors.Is(err, keys.ErrWrongPassphrase):
+		return "key_passphrase_required", true
+	case errors.Is(err, sshclient.ErrNoIdentity):
+		return "identity_unavailable", true
 	case errors.Is(err, sshclient.ErrProxyAuthenticationRequired):
 		return "proxy_authentication_required", true
 	case errors.Is(err, sshclient.ErrPromptAborted):
 		return "authentication_cancelled", true
-	case errors.Is(err, keys.ErrPassphraseRequired), errors.Is(err, keys.ErrWrongPassphrase):
-		return "key_passphrase_required", true
 	case errors.Is(err, sshclient.ErrVPNWithProxyCommand),
 		errors.Is(err, sshclient.ErrVPNThroughJump),
 		errors.Is(err, sshclient.ErrProxyCommandThroughJump):

@@ -127,7 +127,7 @@ func (d Dialer) connect(ctx context.Context, target Target, session *Session, ob
 	// ターミナルの一行目に書くためであり、失敗しても接続は続ける。
 	session.forwarded.open(client, target.Forwards, trace)
 	if target.AgentForward {
-		session.forwarded.forwardAgent(client, remote, d.Auth.agentFor(target), trace)
+		session.forwarded.forwardAgent(ctx, client, remote, d.Auth.agentFor(target), trace)
 	}
 
 	if err := d.start(remote, target, session); err != nil {
@@ -389,14 +389,11 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 
 	auth, lastTriedMethod := d.authWithTrace(trace)
 	auth.Observe = deadline.stopAtAuthentication(auth.Observe)
-	authMethods, closeAuth := auth.methodsWithCleanup(target, prompt)
-	defer closeAuth()
+	authentication := newHandshakeAuthentication(auth, target, prompt)
+	defer authentication.close()
 	verifyHostKey := hostKeys.callback(prompt, trace)
-	var serverMethods []string
 	config := &ssh.ClientConfig{
-		User:         target.User,
-		Auth:         authMethods,
-		AuthCallback: traceAuthentication(trace, &serverMethods),
+		User: target.User,
 		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 			trace.checkingHostKey(target, hop, hops, key)
 			trace.say(connectionlog.Full, "鍵交換が完了し、ホスト鍵を受信しました（%s）。", connectionlog.Elapsed(trace.since(started)))
@@ -413,6 +410,7 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 		BannerCallback:    func(message string) error { trace.banner(message); return nil },
 		Timeout:           timeout,
 	}
+	authentication.configure(deadline.ctx, config)
 	trace.say(connectionlog.Full, "提示するホスト鍵アルゴリズム：%s", strings.Join(config.HostKeyAlgorithms, ", "))
 	describeAlgorithmOffers(trace, config)
 	handshakeStarted := trace.now()
@@ -420,7 +418,7 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 	transport := &receivingConn{Conn: conn}
 	connection, channels, requests, err := newClientConn(deadline.ctx, transport, target.Address(), config)
 	if err != nil {
-		err = withServerMethods(err, serverMethods)
+		err = authentication.explain(err)
 		trace.say(connectionlog.Detailed, "SSHハンドシェイクが停止しました（%s）。", connectionlog.Elapsed(trace.since(handshakeStarted)))
 		describeProxyExit(trace, conn)
 		trace.say(connectionlog.Brief, "%s", connectionFailureMessage("SSHハンドシェイク", err))

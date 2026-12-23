@@ -1191,7 +1191,7 @@ export const en = {
   "terminal.knownHostsOutsideWorkspace":
     "The host key could not be saved because UserKnownHostsFile points outside ~/.ssh. Set UserKnownHostsFile to a file inside ~/.ssh, or connect once with ssh to add the key, then connect again.",
   "terminal.identityUnavailable":
-    "No usable identity or SSH agent key is available.",
+    "No usable identity or SSH agent key is available. Check IdentityFile and ssh-agent.",
   "terminal.authenticationUnavailable":
     "No supported authentication method is available for this connection.",
   "terminal.authenticationCancelled": "Authentication was cancelled.",

@@ -228,18 +228,18 @@ func (w *resolveWalk) directive(found directiveLine) {
 // べき欠落であって、確定した空の値ではない。本物の ssh は設定全体を撥ねるが、
 // こちらは既定値を埋める。行そのものは config の診断が別に報告する。
 func (w *resolveWalk) set(keyword string, entries []string) bool {
-	lowered := strings.ToLower(keyword)
+	name := settingName(keyword)
 	if len(entries) == 0 {
 		return false
 	}
-	if w.claimed[lowered] && !cumulativeKeywords[lowered] {
+	if w.claimed[name] && !cumulativeKeywords[name] {
 		return false
 	}
-	if _, seen := w.values.Entries[lowered]; !seen {
-		w.values.Keywords = append(w.values.Keywords, lowered)
+	if _, seen := w.values.Entries[name]; !seen {
+		w.values.Keywords = append(w.values.Keywords, name)
 	}
-	w.values.Entries[lowered] = append(w.values.Entries[lowered], entries...)
-	w.claimed[lowered] = true
+	w.values.Entries[name] = append(w.values.Entries[name], entries...)
+	w.claimed[name] = true
 	return true
 }
 

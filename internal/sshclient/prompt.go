@@ -31,7 +31,7 @@ type Prompter interface {
 }
 
 // nonInteractivePrompter は、保存済みの認証情報を対話接続と同じ認証の処理へ
-// 通しつつ、追加質問だけを拒否する。nil を渡すと Auth.Methods が password と
+// 通しつつ、追加質問だけを拒否する。nil を渡すと newHandshakeAuthentication が password と
 // keyboard-interactive 自体を除外し、vault に保存済みの結果まで使えなくなる。
 type nonInteractivePrompter struct{}
 

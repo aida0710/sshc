@@ -68,6 +68,24 @@ func TestProjectAttributesTheFirstValueOfEachKeyword(t *testing.T) {
 	}
 }
 
+// 古い名前で書いた行も、今の名前の行と先勝ちを争う。両方を採用と示すと、効いていない行を直すことになる。
+func TestProjectCountsARetiredKeywordAndItsCurrentNameAsOneSetting(t *testing.T) {
+	graph := graphFor(t, map[string]string{
+		testConfig: "Host dunlin\n" +
+			"\tChallengeResponseAuthentication no\n" +
+			"\tKbdInteractiveAuthentication yes\n",
+	})
+
+	projection := effective.Project(graph, "dunlin")
+
+	if len(projection.Sources) != 2 {
+		t.Fatalf("sources = %#v, want both lines", projection.Sources)
+	}
+	if !projection.Sources[0].Winner || projection.Sources[1].Winner {
+		t.Errorf("sources = %#v, want only the first line to win", projection.Sources)
+	}
+}
+
 func TestProjectFlagsWildcardNegationAndMatchAsComplexExternalRules(t *testing.T) {
 	graph := graphFor(t, map[string]string{
 		testConfig: "Host !legacy *.internal\n" +

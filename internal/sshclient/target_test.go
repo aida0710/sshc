@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -428,6 +429,24 @@ func TestMethodOrderFollowsPreferredAuthentications(t *testing.T) {
 	order := target.Methods.Order()
 	if len(order) != 2 || order[0] != "password" || order[1] != "publickey" {
 		t.Errorf("order = %#v", order)
+	}
+}
+
+// PubkeyAuthentication は yes と no の他に、鍵をサーバーに結び付けるかの語も受け付ける。どちらも鍵を使う指定である。
+func TestPubkeyAuthenticationReadsTheHostBindingWordsLikeOpenSSH(t *testing.T) {
+	for value, offered := range map[string]bool{
+		"yes": true, "true": true, "unbound": true, "host-bound": true, "Unbound": true, "no": false, "false": false,
+	} {
+		resolve := resolverFor(map[string]map[string][]string{
+			"dunlin": {"hostname": {"192.0.2.9"}, "pubkeyauthentication": {value}},
+		})
+		target, err := sshclient.NewTarget("dunlin", resolve, testFacts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(target.Methods.Order(), "publickey"); got != offered {
+			t.Errorf("PubkeyAuthentication %s: publickey offered = %t, want %t", value, got, offered)
+		}
 	}
 }
 

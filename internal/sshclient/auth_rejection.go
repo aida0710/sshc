@@ -37,6 +37,11 @@ const unansweredKeyboardInteractiveText = "ssh: unexpected message type 51"
 // authenticationFailedSentence は、認証の失敗を画面のターミナルで言う文である。
 const authenticationFailedSentence = "認証に失敗しました。"
 
+// tooManyAuthenticationFailuresSentence は、サーバーが試行の回数で切ったときの文である。鍵やパスワードを直しても
+// 通らないことが多いので、試す鍵を絞る書き方を言う。
+const tooManyAuthenticationFailuresSentence = "認証に失敗しました。試した回数が、サーバーの上限に達しました。" +
+	"ssh-agentに鍵が多いときは、使用する鍵をIdentityFileに指定し、IdentitiesOnly yesを設定してください。"
+
 // authenticationRejected は、元の文を保ったまま ErrAuthenticationRejected としても
 // 見分けられる失敗である。接続ログに出る文は x/crypto/ssh のもののままにする。
 type authenticationRejected struct {
@@ -49,6 +54,9 @@ func (rejected authenticationRejected) Error() string { return rejected.err.Erro
 
 // sentence は、画面のターミナルに出す文である。何が足りないかを言えるよう、方式の一覧を添える。
 func (rejected authenticationRejected) sentence() string {
+	if isDisconnectedForTooManyAuthenticationFailures(rejected.err.Error()) {
+		return tooManyAuthenticationFailuresSentence
+	}
 	if len(rejected.serverMethods) == 0 {
 		return authenticationFailedSentence
 	}

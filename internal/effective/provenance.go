@@ -121,7 +121,7 @@ func Project(graph *config.Graph, alias string) Projection {
 	}
 
 	directive := func(found directiveLine) {
-		keyword := strings.ToLower(found.line.Keyword)
+		name := settingName(found.line.Keyword)
 		projection.Sources = append(projection.Sources, Source{
 			Keyword:   found.line.Keyword,
 			Value:     strings.Join(directiveValues(found.line), " "),
@@ -131,9 +131,9 @@ func Project(graph *config.Graph, alias string) Projection {
 			Kind:      found.state.kind,
 			// 積み上がるキーワードは、二行目以降も採用される。OpenSSH が
 			// そうするので、一律の先勝ちで印を付けると誤りになる。
-			Winner: !claimed[keyword] || cumulativeKeywords[keyword],
+			Winner: !claimed[name] || cumulativeKeywords[name],
 		})
-		claimed[keyword] = true
+		claimed[name] = true
 	}
 
 	walkLoadOrder(graph, loadOrderVisitor{enterBlock: enterBlock, directive: directive})
