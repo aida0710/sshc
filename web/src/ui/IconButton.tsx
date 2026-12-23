@@ -69,8 +69,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type}
       aria-label={label}
       title={label}
-      // data-press-shrink: PC の組み方では、押しているあいだ縮む（index.css）。
-      data-press-shrink=""
       {...(dense ? { "data-touch-dense": "" } : {})}
       {...(touchCompact ? { "data-touch-compact": "" } : {})}
       className={`flex shrink-0 items-center justify-center rounded-md transition-colors ${sizes[size]} ${tones[tone]} ${grounds[ground]} ${className}`}

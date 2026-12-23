@@ -24,7 +24,7 @@ export function InspectorToggle({
   const action = t(open ? "shell.inspectorHideNamed" : "shell.inspectorShowNamed", { label });
   const name = attention ? `${action} ${t("shell.inspectorAttention")}` : action;
   return (
-    <button data-press-shrink=""
+    <button
       ref={buttonRef}
       type="button"
       aria-label={name}

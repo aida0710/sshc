@@ -227,35 +227,29 @@
 @theme {
   --ease-*: initial;
   --animate-*: initial;
-  /* 押しているあいだ縮む動き（data-press-shrink）。離すとばね（spring）で戻る。 */
-  --transition-duration-press: 90ms;
   /* 色・地・枠・影の変化（載せた、選んだ）と、小さな印の向きや位置の切り替え。transition-colors などの既定の長さ。 */
   --transition-duration-color: 150ms;
-  /* 小さなもの（トースト、ティップ、載せると出るボタン、遅いときの文）と、スマホのページの、不透明度での出入り。 */
+  /* 小さなもの（トースト、ティップ、載せると出るボタン、印、遅いときの文）と、スマホのページの、不透明度での出入り。 */
   --transition-duration-fade: 150ms;
-  /* 画面に重ねる板（ダイアログ、シート、メニュー）が、少しずらした所から出る動き。 */
+  /* 画面に重ねる板（ダイアログ、シート、メニュー、行のカード、ジョイスティックのダイヤル）が、少しずらした所から出る動き。 */
   --transition-duration-appear: 140ms;
   /* 打った文や指に合わせて、形と位置を整える動き（チャットの入力欄、戻るジェスチャーをやめたページ）。
      打つ手や指を待たせないよう、移動（move）より短くする。 */
   --transition-duration-settle: 160ms;
-  /* 移動・拡大で出たものが消える動き。出る（move）より短くする。 */
+  /* 移動で出たものが消える動き。出る（move）より短くする。 */
   --transition-duration-exit: 200ms;
   /* 面を薄くする・戻す動き（切れたターミナル）。 */
   --transition-duration-dim: 220ms;
-  /* 移動・拡大で出る動き。止まり際をゆっくりにする（ease-move）。 */
+  /* 移動で出る動きと、行の高さを広げる動き。止まり際をゆっくりにする（ease-move）。 */
   --transition-duration-move: 320ms;
-  /* ばねの動き（PC で、押したボタンが戻る）。 */
-  --transition-duration-spring: 420ms;
   /* 色の変化と、小さな印の切り替え。transition-colors などの既定の曲線（Tailwind の既定と同じ値）。 */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   /* 出る動きと押し込む動き。速く動き出して止まる。 */
   --ease-enter: ease-out;
   /* 消える動き。ゆっくり動き出して速く去る。 */
   --ease-exit: ease-in;
-  /* 移動・拡大と、形を整える動き。止まり際がゆっくりで、着いた所がはっきりする。 */
+  /* 移動と、形を整える動き。止まり際がゆっくりで、着いた所がはっきりする。 */
   --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
-  /* 少し行きすぎて戻るばね。0.42秒（spring）で使う形に合わせてある。 */
-  --ease-spring: linear(0, 0.34 8%, 0.78 18%, 1.04 28%, 1.11 36%, 1.08 46%, 1.01 60%, 0.99 74%, 1);
   --default-transition-duration: var(--transition-duration-color);
   --default-transition-timing-function: var(--ease-standard);
 }
@@ -1328,34 +1322,16 @@ select:not([multiple]):not([size]) {
 :root {
   --sshc-pressed-layer: color-mix(in srgb, var(--ui-ink) 12%, transparent);
 }
+/* 出る・消える・押す動きでは、大きさを変えない。小さい所から膨らむ動きと、行きすぎて戻るばねの動きは、跳ねて見えて
+   うるさい（ユーザーの判断、2026-12-04・2026-12-23）。使うのは不透明度と短い移動だけで、src/ui/motion.test.ts が
+   検査する。大きさを変えてよいのは、作業中の印（.sshc-working-mark）だけである。 */
 .sshc-modal-panel {
   animation: sshc-dialog-enter var(--transition-duration-appear) var(--ease-enter);
 }
-/* メニューは開いたときに初めて描かれるので、出てきた場所が分かるよう短く動かす。拡大・縮小はしない。跳ねたり
-   膨らんだりして見えるのを避けるため（ユーザーの判断、2026-12-23）と、描かれた瞬間の自分の幅から置く場所を
-   決めるので（useAnchoredMenu）、そのとき縮んでいると右へずれるためである。 */
+/* メニューは開いたときに初めて描かれるので、出てきた場所が分かるよう短く動かす。描かれた瞬間の自分の幅から置く
+   場所を決めるので（useAnchoredMenu）、そのとき縮んでいると右へずれる。 */
 :where([role="menu"]) {
   animation: sshc-popover-enter var(--transition-duration-appear) var(--ease-enter);
-}
-/* PC の組み方では、ボタンの部品（data-press-shrink を付けたもの。Button、IconButton と、部品を使わずに書いた、形が
-   ボタンのもの）は押しているあいだ縮み、離すとばねで戻る。ダイアログとメニューは、どの組み方でも上の短い動きで出し、
-   ばねにしない（面が跳ねて見える。ユーザーの判断、2026-12-04・2026-12-23）。スマホの組み方は、短いフェードと、
-   押しているあいだ地が明るくなる反応のまま（ユーザーの判断、2026-11-09・2026-12-04）。条件は desktop-layout と同じ。 */
-@media (min-width: 1024px), (min-width: 768px) and (not (pointer: coarse)) {
-  /* 縮めるのは、印を付けたボタンの部品だけにする。一覧の行、メニューの項目、タブのように幅のある部品を割合で
-     縮めると、動きが大きすぎ、行をつかんで動かす操作の位置もずれる。押せる範囲を親の行いっぱいに広げたボタン
-     （SessionList の行）は、縮めると中の absolute の基準が自分に変わり、離した位置が外れてクリックにならない。 */
-  :where([data-press-shrink]):not(:disabled) {
-    transition: scale var(--transition-duration-spring) var(--ease-spring);
-  }
-  :where([data-press-shrink]):not(:disabled):active {
-    scale: 0.93;
-    transition: scale var(--transition-duration-press) var(--ease-enter);
-  }
-  /* 動きを減らす設定では、縮めない（長さを縮める上の規則だけだと、一瞬で縮んで見える）。 */
-  :root[data-motion="reduce"] :where([data-press-shrink]):active {
-    scale: none;
-  }
 }
 /* 押せないボタンは、どの画面でも同じ濃さにする。理由はボタンの title や近くの文で伝える。
    無効の fieldset の中のボタンも同じにする（fieldset 自身は薄くしない。中のボタンと掛け合わさるため）。
@@ -1376,6 +1352,10 @@ select:not([multiple]):not([size]) {
 }
 :where(button[aria-busy="true"]):disabled {
   cursor: progress;
+}
+/* 小さなものと、動かさずに出すものの、短いフェード。 */
+@keyframes sshc-fade-enter {
+  from { opacity: 0; }
 }
 @keyframes sshc-dialog-enter {
   from { opacity: 0; transform: translateY(4px); }
@@ -1505,7 +1485,7 @@ select:not([multiple]):not([size]) {
   --float-notice-from: 10px;
   animation: sshc-float-notice-enter var(--transition-duration-move) var(--ease-move);
   transition: opacity var(--transition-duration-exit) var(--ease-exit), translate var(--transition-duration-exit) var(--ease-exit),
-    scale var(--transition-duration-exit) var(--ease-exit), border-color var(--transition-duration-color) var(--ease-standard);
+    border-color var(--transition-duration-color) var(--ease-standard);
 }
 .sshc-float-notice[data-placement="top"] {
   --float-notice-from: -10px;
@@ -1513,13 +1493,11 @@ select:not([multiple]):not([size]) {
 [data-presence="exiting"] > .sshc-float-notice {
   opacity: 0;
   translate: 0 calc(var(--float-notice-from) * 0.6);
-  scale: 0.98;
 }
 @keyframes sshc-float-notice-enter {
   from {
     opacity: 0;
     translate: 0 var(--float-notice-from);
-    scale: 0.96;
   }
 }
 /* サイドバーの状態ごとの並び（terminal/SessionActivityList.tsx）。行とまとまりの見出しは、高さと不透明度で出入りし、
@@ -1538,7 +1516,7 @@ select:not([multiple]):not([size]) {
 }
 .sshc-activity-item[data-entering] {
   animation: sshc-activity-item-grow var(--transition-duration-move) var(--ease-move),
-    sshc-activity-item-fade var(--transition-duration-fade) var(--ease-enter);
+    sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
 .sshc-activity-item[data-leaving] {
   grid-template-rows: 0fr;
@@ -1559,37 +1537,24 @@ select:not([multiple]):not([size]) {
     grid-template-rows: 0fr;
   }
 }
-@keyframes sshc-activity-item-fade {
-  from {
-    opacity: 0;
-  }
-}
-/* サイドバーのセッションの行に載せたときのカード（terminal/SessionHoverCard.tsx）。行の側を起点に、止まり際をゆっくりに
-   して広がり（0.32秒）、不透明度は短く上げる（0.15秒）。消えるのは短く（0.2秒）、行の側へ少し縮みながら薄くなる。
-   別の行へ替わると縦に滑って移り（top）、中身はすぐに入れ替える。あとから読めた子の記録は短いフェードで出す。
-   起点（transform-origin）はカードを置く所で決める。layer の外にあるので、Presence の :where の規則に勝つ。 */
+/* サイドバーのセッションの行に載せたときのカード（terminal/SessionHoverCard.tsx）。メニューと同じ長さ（appear）で、
+   行の側から 4px 動いて出る。消えるほうは、同じ長さで薄くなるだけにする。別の行へ替わると縦に滑って移り（top）、中身は
+   すぐに入れ替える。あとから読めた子の記録は短いフェードで出す。layer の外にあるので、Presence の :where の規則に勝つ。 */
 .sshc-session-hover-card {
-  animation: sshc-session-hover-card-grow var(--transition-duration-move) var(--ease-move),
-    sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
-  transition: top var(--transition-duration-move) var(--ease-move), opacity var(--transition-duration-exit) var(--ease-exit),
-    scale var(--transition-duration-exit) var(--ease-exit), border-color var(--transition-duration-color) var(--ease-standard);
+  animation: sshc-session-hover-card-enter var(--transition-duration-appear) var(--ease-enter);
+  transition: top var(--transition-duration-move) var(--ease-move), opacity var(--transition-duration-appear) var(--ease-exit),
+    border-color var(--transition-duration-color) var(--ease-standard);
 }
 [data-presence="exiting"] > .sshc-session-hover-card {
   opacity: 0;
-  scale: 0.98;
 }
 .sshc-session-hover-card-children {
-  animation: sshc-session-hover-card-fade var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
-@keyframes sshc-session-hover-card-grow {
-  from {
-    translate: -6px 0;
-    scale: 0.96;
-  }
-}
-@keyframes sshc-session-hover-card-fade {
+@keyframes sshc-session-hover-card-enter {
   from {
     opacity: 0;
+    translate: -4px 0;
   }
 }
 /* スマホのセッションの全体表示（terminal/SessionOverview.tsx）。全体は短いフェードで出入りする（出るのと消えるのは
@@ -1597,7 +1562,7 @@ select:not([multiple]):not([size]) {
    する。動いている縮小画面の行き先のタイルは、中の縮小画面を隠して、2つ重ねて見せない。layer の外にあるので、
    Tailwind のクラスに負けない。 */
 .sshc-session-overview {
-  animation: sshc-session-overview-fade var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
   transition: opacity var(--transition-duration-fade) var(--ease-exit);
 }
 .sshc-session-overview[data-leaving] {
@@ -1613,38 +1578,23 @@ select:not([multiple]):not([size]) {
   transform-origin: 0 0;
   transition: transform var(--transition-duration-move) var(--ease-move);
 }
-@keyframes sshc-session-overview-fade {
-  from {
-    opacity: 0;
-  }
-}
-/* 隠したサイドバーを開くボタンの点（App.tsx）。待っているセッションが出たことに気づけるよう、小さく膨らませて出す。 */
+/* 隠したサイドバーを開くボタンの点（App.tsx）。短いフェードで出す。 */
 .sshc-attention-dot {
-  animation: sshc-attention-dot-enter var(--transition-duration-move) var(--ease-move);
-}
-@keyframes sshc-attention-dot-enter {
-  from {
-    opacity: 0;
-    scale: 0;
-  }
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
 /* サイドバーのセッションの並べ方を切り替えたとき、新しい並びを短いフェードで出す（スマホの画面の切り替えと同じ）。 */
 .sshc-session-list-switched {
-  animation: sshc-activity-item-fade var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
 /* 浮かべた知らせの中身が次の段へ替わったとき（転送を待つ → 開いた・転送できなかった）。枠はそのままにして、中身だけを
    短いフェードで入れ替え（fade、0.15秒）、同じ知らせの続きだと分かるようにする。 */
 .sshc-notice-swap {
-  animation: sshc-notice-swap-enter var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
-@keyframes sshc-notice-swap-enter {
-  from {
-    opacity: 0;
-  }
-}
-/* 閉じたあとに戻ったセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。行を広げ、
-   ペインを少し縮めた所から浮かべる（0.32秒、止まり際をゆっくり）。どこへ戻ったかを目で追えるようにする。閉じるときは
-   動かさず、すぐ消す。行の高さは grid の行で広げる。広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が欠ける）。 */
+/* 閉じたあとに戻ったセッションの行（terminal/SessionList.tsx）とペイン（splitView/TerminalSplitView.tsx）。行は
+   高さを広げ（0.32秒、止まり際をゆっくり）、ペインは短いフェードで出す。どこへ戻ったかを目で追えるようにする。閉じる
+   ときは動かさず、すぐ消す。行の高さは grid の行で広げる。広げるあいだだけ中身を切る（いつも切ると、フォーカスの枠が
+   欠ける）。 */
 .sshc-session-row {
   display: grid;
   /* 列は行の幅に収める。収めないと、長い名前（フォルダの付いた名前）の行が名前の幅まで広がり、「…」で縮まない。 */
@@ -1667,47 +1617,24 @@ select:not([multiple]):not([size]) {
   }
 }
 .sshc-session-pane[data-session-motion="restored"] {
-  animation: sshc-session-pane-restore var(--transition-duration-move) var(--ease-move);
-}
-@keyframes sshc-session-pane-restore {
-  from {
-    opacity: 0;
-    scale: 0.97;
-  }
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
 /* セッションの名前の前の、前面のプログラムの印（terminal/ProgramMark.tsx）。プログラムが替わったときだけ、新しい印を
-   小さい所から広げ（0.32秒、止まり際をゆっくり）、薄い所から出す（fade、0.15秒）。どの行で何が起動したかを目で拾える
-   ようにする。前の印は残さずに替える。名前の字は動かさない（読んでいる字の位置を変えない）。 */
+   短いフェード（0.15秒）で出す。どの行で何が起動したかを目で拾えるようにする。前の印は残さずに替える。名前の字は
+   動かさない（読んでいる字の位置を変えない）。 */
 .sshc-program-mark[data-changed] {
-  animation:
-    sshc-program-mark-grow var(--transition-duration-move) var(--ease-move),
-    sshc-program-mark-fade var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
 }
-@keyframes sshc-program-mark-grow {
-  from { scale: 0.55; }
-}
-@keyframes sshc-program-mark-fade {
-  from { opacity: 0; }
-}
-/* キーバーのジョイスティック（terminal/KeyBarJoystick.tsx）。押すとキーの上にダイヤルを出す。大きさは止まり際を
-   ゆっくりにして0.32秒（move）、不透明度は0.15秒（fade）で、キーから生えるように下の端から広げる。消えるほうは0.2秒と短くする。
+/* キーバーのジョイスティック（terminal/KeyBarJoystick.tsx）。押すとキーの上にダイヤルを出す。メニューと同じ長さ
+   （appear）で、キーの側から 4px 動いて出る。消えるほうは、同じ長さで薄くなるだけにする。
    つまみは、押しているあいだは指と同じだけ動き（data-dragging で動きを切る）、離すと同じ曲線で真ん中へ戻る。
    戻りは transition なので、戻る途中でつかめる。送っている矢印の色の変化は color の長さ（0.15秒）。 */
 .sshc-joystick-dial {
-  transform-origin: 50% 100%;
-  animation: sshc-joystick-dial-grow var(--transition-duration-move) var(--ease-move),
-    sshc-joystick-dial-fade var(--transition-duration-fade) var(--ease-enter);
-  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+  animation: sshc-dialog-enter var(--transition-duration-appear) var(--ease-enter);
+  transition: opacity var(--transition-duration-appear) var(--ease-exit);
 }
 [data-presence="exiting"] > .sshc-joystick-dial {
   opacity: 0;
-  scale: 0.96;
-}
-@keyframes sshc-joystick-dial-grow {
-  from { scale: 0.9; }
-}
-@keyframes sshc-joystick-dial-fade {
-  from { opacity: 0; }
 }
 .sshc-joystick-knob {
   transition: translate var(--transition-duration-move) var(--ease-move), background-color var(--transition-duration-color) var(--ease-standard),
@@ -1755,36 +1682,26 @@ select:not([multiple]):not([size]) {
   animation-duration: 1800ms !important;
   animation-timing-function: step-end !important;
 }
-/* 設定の行の、既定に戻すボタン（ui/ResetToDefaultButton.tsx）。既定から変えると、名前の右から大きくなりながら出て
-   （大きさは止まり際をゆっくりにして0.32秒、不透明度は0.15秒）、既定に戻ると縮みながら0.2秒で消える。 */
+/* 設定の行の、既定に戻すボタン（ui/ResetToDefaultButton.tsx）。既定から変えると名前の右に短いフェード
+   （0.15秒）で出て、既定に戻ると同じ長さで消える。 */
 .sshc-reset-default {
-  animation: sshc-reset-default-grow var(--transition-duration-move) var(--ease-move),
-    sshc-reset-default-fade var(--transition-duration-fade) var(--ease-enter);
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
   /* 載せたときの字と地の色の変化（IconButton の transition-colors）も並べ直す。 */
-  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit),
-    color var(--transition-duration-color) var(--ease-standard), background-color var(--transition-duration-color) var(--ease-standard);
+  transition: opacity var(--transition-duration-fade) var(--ease-exit), color var(--transition-duration-color) var(--ease-standard),
+    background-color var(--transition-duration-color) var(--ease-standard);
 }
 [data-presence="exiting"] > .sshc-reset-default {
   opacity: 0;
-  scale: 0.6;
-}
-@keyframes sshc-reset-default-grow {
-  from { scale: 0.6; }
-}
-@keyframes sshc-reset-default-fade {
-  from { opacity: 0; }
 }
 /* ロックした修飾キー（terminal/KeyBar.tsx）の下線。1回だけ効く押さえ方の地の色に、下線を足して見分ける。ロックすると
-   真ん中から左右へ0.32秒で伸び、外すと0.2秒で消える。 */
+   短いフェード（0.15秒）で出て、外すと同じ長さで消える。 */
 .sshc-modifier-lock {
   opacity: 0;
-  scale: 0 1;
-  transition: opacity var(--transition-duration-exit) var(--ease-exit), scale var(--transition-duration-exit) var(--ease-exit);
+  transition: opacity var(--transition-duration-fade) var(--ease-exit);
 }
 .sshc-modifier-lock[data-locked] {
   opacity: 1;
-  scale: 1 1;
-  transition: opacity var(--transition-duration-fade) var(--ease-enter), scale var(--transition-duration-move) var(--ease-move);
+  transition: opacity var(--transition-duration-fade) var(--ease-enter);
 }
 /* キーバーのいつも出す段のスクロールする所（terminal/KeyBar.tsx）。キーが収まらず続きがある側の端を薄くして、スクロール
    すると出るキーがあることを示す。見えている幅はキーの幅で割り切れるので、薄くするのは端のキーの外寄りだけになる。
@@ -1820,7 +1737,7 @@ select:not([multiple]):not([size]) {
 .sshc-slow-status {
   /* motion-exempt: 出すまで待つ長さで、動きの長さではない。 */
   --slow-status-wait: 400ms;
-  animation: sshc-slow-status-enter var(--transition-duration-fade) var(--ease-enter) var(--slow-status-wait) both;
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter) var(--slow-status-wait) both;
 }
 /* チャットの入力欄（conversation/ConversationComposer.tsx）。1枚のカードに、文を打つ欄と、左下の画像のボタンと、右下の
    送信を置く。1行のあいだは、欄をボタンのあいだに置いて1段にする。2行目に入ったら（data-stacked）、欄を幅いっぱいに広げ、
@@ -1861,10 +1778,6 @@ select:not([multiple]):not([size]) {
    形が2回に分けて飛ぶ。 */
 :root[data-motion="reduce"] :is(.sshc-composer-card, .sshc-composer-field) {
   transition-delay: 0s !important;
-}
-@keyframes sshc-slow-status-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 @keyframes sshc-sheet-enter {
   from { opacity: 0; transform: translateY(24px); }

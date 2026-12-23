@@ -52,7 +52,7 @@ export function FontSizeTip({ tip, size, settingsSize, onReset, onMakeDefault }:
 
 function TipButton({ title, onClick, children }: { title?: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button data-press-shrink=""
+    <button
       type="button"
       className="whitespace-nowrap rounded-sm px-2 py-1 text-ink-muted hover:bg-hover hover:text-ink mobile-layout:min-h-11 mobile-layout:px-3"
       title={title}

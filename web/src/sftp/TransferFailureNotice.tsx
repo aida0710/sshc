@@ -47,7 +47,7 @@ function TransferFailureCard({ failures, placement, retrying, problem, onRetry, 
         <p className="break-words font-medium">{failedText(t, failures)}</p>
         {problem === "" ? null : <p className="break-words text-danger">{problem}</p>}
         <div className="-ml-2 flex flex-wrap items-center gap-1">
-          <button data-press-shrink="" type="button" className={floatNoticeAction} disabled={retrying} aria-busy={retrying || undefined} onClick={onRetry}>
+          <button type="button" className={floatNoticeAction} disabled={retrying} aria-busy={retrying || undefined} onClick={onRetry}>
             {failures.length === 1 ? t("sftp.manager.retry") : t("sftp.manager.retryFailed", { count: failures.length })}
           </button>
         </div>

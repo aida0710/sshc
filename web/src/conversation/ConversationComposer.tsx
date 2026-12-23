@@ -31,7 +31,6 @@ const composerPlaceholders: Record<"ready" | "working" | "question" | "other", M
 // index.css の決まりは layer の外にあるので、大きさは important で上書きする（変数はスマホでは 16px より小さくならない）。
 const fieldText = "px-2 py-(--conversation-composer-padding) text-(length:--conversation-composer-text-size)! leading-(--conversation-composer-line-height)";
 
-// カードの丸いボタンは、PC の組み方では押しているあいだ縮む（data-press-shrink、index.css）。
 // cornerButton は、カードの左下と右下に置くボタンである。押せる範囲はタッチの決まりの 44px にし、見える丸（buttonDisc）は
 // カードの中に収まる 36px にする。丸と欄のあいだの幅は、index.css の .sshc-composer-card の --composer-button-slot が決める。
 const cornerButton = "absolute bottom-0 flex size-11 items-center justify-center rounded-full";
@@ -143,7 +142,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
                 {/* 外すボタンは、中心を画像の右上の角に置く。押せる範囲はボタンの大きさ（スマホではタッチの決まりの 44px）で、
                     見える丸（removeDisc）は画像を隠さないよう小さくする。 */}
                 {/* icon-button-exempt: 画像の角に重ねる、見える丸が押せる範囲より小さいボタン。 */}
-                <button data-press-shrink="" type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
+                <button type="button" aria-label={t("conversation.removeImage")} disabled={handingOverImages} onClick={() => onRemoveImage(image.id)}
                   className="absolute right-0 top-0 flex size-6 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full text-ink">
                   <span className={removeDisc}><Icon name="close" className="size-3" /></span>
                 </button>
@@ -186,7 +185,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
           <textarea ref={mirror} aria-hidden="true" tabIndex={-1} disabled rows={1}
             className={`${fieldText} pointer-events-none invisible absolute left-0 top-0 h-0 resize-none overflow-hidden border-0`} />
           {/* icon-button-exempt: 入力欄のカードの左下の丸いボタン（送信と同じ大きさ）。 */}
-          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} data-press-shrink="" className={`${cornerButton} left-0 text-ink-muted disabled:opacity-50`}
+          <button type="button" aria-label={t("conversation.attachImage")} disabled={!canAttach} className={`${cornerButton} left-0 text-ink-muted disabled:opacity-50`}
             onClick={() => imageChooser.current?.click()}>
             <span className={buttonDisc}><Icon name="image" className="size-5" /></span>
           </button>
@@ -198,7 +197,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
             }} />
           {showsStop ? (
             // icon-button-exempt: 入力欄のカードの右下の丸いボタン。止める印は四角で、アイコンではない。
-            <button type="button" aria-label={t("conversation.stop")} data-press-shrink="" className={`${cornerButton} right-0`} onClick={onStop}>
+            <button type="button" aria-label={t("conversation.stop")} className={`${cornerButton} right-0`} onClick={onStop}>
               <span className={`${buttonDisc} border border-line bg-card`}>
                 <span aria-hidden="true" className="size-3 rounded-[2px] border-2 border-ink" />
               </span>
@@ -206,7 +205,7 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
           ) : (
             // icon-button-exempt: 入力欄の送信は、アクセントの色で塗った丸いボタンにする（スマホの入力欄の送信と同じ形）。
             <button type="button" aria-label={t("terminal.composerSend")} aria-disabled={!sendable} disabled={!canSend} onClick={submit}
-              data-press-shrink="" className={`${cornerButton} right-0 disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
+              className={`${cornerButton} right-0 disabled:opacity-50 ${sendable ? "" : "opacity-50"}`}>
               <span className={`${buttonDisc} bg-accent text-accent-ink`}><Icon name="arrowUp" className="size-5" /></span>
             </button>
           )}

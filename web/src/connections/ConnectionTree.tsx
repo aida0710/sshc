@@ -267,7 +267,7 @@ export function ConnectionTree({
             <span role="status">{resultCountText(t, visible.length, decorated.length)}</span>
             <span className="flex items-center gap-2">
               {compact && onSelectionModeChange !== undefined ? (
-                <button data-press-shrink=""
+                <button
                   type="button"
                   aria-pressed={selectionMode}
                   onClick={() => {

@@ -96,13 +96,13 @@ function OpenedForward({ notice, onStop }: { notice: Extract<Notice, { phase: "o
         {notice.url}
       </a>
       <div className="-ml-2 flex flex-wrap items-center gap-1">
-        <button data-press-shrink="" type="button" className={noticeAction} onClick={copy}>
+        <button type="button" className={noticeAction} onClick={copy}>
           {state === "copied" ? t("copy.copied") : t("terminal.linkCopy")}
         </button>
         {/* 知らせの中の字だけのボタン（閉じたセッションの［取り消す］と同じ形）で、枠のある Button を使わない。待つあいだは
             Button と同じく、回る印と「停止中…」を出す。 */}
         {/* busy-label-exempt: 上の理由 */}
-        <button data-press-shrink="" type="button" className={`${noticeAction} inline-flex items-center gap-1.5`} aria-busy={notice.stopping || undefined} disabled={notice.stopping} onClick={onStop}>
+        <button type="button" className={`${noticeAction} inline-flex items-center gap-1.5`} aria-busy={notice.stopping || undefined} disabled={notice.stopping} onClick={onStop}>
           {notice.stopping ? <><WorkingMark className="size-3" />{t("busy.stopping")}</> : t("terminal.localhostForwardStop")}
         </button>
         {/* ボタンの名前が替わっただけでは読み上げられないので、結果を別に知らせる。断られたことは見える字で残す。 */}
