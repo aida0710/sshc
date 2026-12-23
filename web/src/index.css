@@ -436,20 +436,22 @@
   /* motion-exempt: 形の変わる印の3秒の周期と緩急（ユーザーの判断、2026-12-04・2026-12-23）。繰り返す印の周期で、印の形と一緒に決めたもの。段階に入れない。 */
   animation: sshc-working-mark-turn 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
 }
-/* 1コマぶんの窓。コマの縁が窓の縁で欠けないよう、印より少し外まで見せる。大きさは印と同じにする。大きさや位置が
-   半端なピクセルになると、コマが下の丸とずれて描かれる。 */
+/* 1コマぶんの窓。コマの縁が窓の縁で欠けないよう、印より少し外まで見せる。外へ出す長さは整数にする。大きさや位置が
+   半端なピクセルになると、コマが下の丸とずれて描かれる。横に長く並ぶコマは overflow で切る。clip-path で隠すだけでは、
+   印と一緒に回るコマの列が、印を置いた区画（チャットなど）のスクロールの長さに数えられる。 */
 .sshc-working-mark-window {
+  --working-mark-margin: 1px;
   position: absolute;
-  inset: 0;
-  clip-path: inset(-25%);
+  inset: calc(-1 * var(--working-mark-margin));
+  overflow: hidden;
 }
 .sshc-working-mark-strip {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(var(--working-mark-frames) * var(--working-mark-pitch) * 100%);
+  top: var(--working-mark-margin);
+  left: var(--working-mark-margin);
+  width: calc(var(--working-mark-frames) * var(--working-mark-pitch) * (100% - 2 * var(--working-mark-margin)));
   max-width: none;
-  height: 100%;
+  height: calc(100% - 2 * var(--working-mark-margin));
   /* motion-exempt: 本体（sshc-working-mark-turn）と同じ周期で、形のコマを送る。 */
   animation: sshc-working-mark-shape 3s steps(var(--working-mark-frames)) infinite;
 }
