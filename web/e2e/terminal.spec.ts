@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, type Installation, masterPassword, openApplication, openSection, openSettingsPage, sessionStatus, shellSays, test, openLocalShell } from "./support/environment";
+import { expect, type Installation, leaveSettings, masterPassword, openApplication, openSection, openSettingsPage, sessionStatus, shellSays, test, openLocalShell } from "./support/environment";
 import { saveBar, saveSettings } from "./support/saveBar";
 import { chooseColourScheme, metadataSchemaVersion, standardPresetMetadata } from "./support/settings";
 import type { Locator, Page } from "@playwright/test";
@@ -32,12 +32,14 @@ async function typeIntoTerminal(page: import("@playwright/test").Page, line: str
 }
 
 async function openSessionList(page: import("@playwright/test").Page) {
+  await leaveSettings(page);
   const nav = page.getByRole("navigation", { name: "Primary" });
   await expect(nav.getByRole("button", { name: "New session" })).toBeVisible();
   return nav;
 }
 
 async function reopenFirstSession(panel: Locator) {
+  await leaveSettings(panel.page());
   await panel
     .getByRole("list", { name: "Open sessions" })
     .getByRole("listitem")

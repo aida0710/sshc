@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyConfig } from "../keyconfig/KeyConfig";
 import { KeyBarConfig } from "../keybar/KeyBarConfig";
 import { JoystickRepeatSettings } from "../keybar/JoystickRepeatSettings";
@@ -30,6 +30,8 @@ import { useScreenPreset } from "./screenPreset";
 import { presetInUse, useSettingsOf, useShownRunTarget, useThisMachineSettings, type SettingsLibrary } from "./settingsStore";
 import { PageHeader } from "../ui/page";
 import { PageBoard } from "../ui/PageBoard";
+import { PageChromeContext } from "../ui/pageChrome";
+import { PageChromePortal } from "../ui/PageChromePortal";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { SettingScopeTag } from "./SettingScopeTag";
 import { SettingsDraftProvider } from "./SettingsDraftProvider";
@@ -155,6 +157,7 @@ function SettingsPages({
   const passwordless = useVaultPasswordless(api, remoteShown && !ofRemote ? undefined : givenPasswordless);
   const draft = useSettingsDraft();
   const compact = useMediaQuery(mobileViewportQuery);
+  const { settingsPagesSlot } = useContext(PageChromeContext);
   const editingPreset = useEditingPreset(chosenPreset, draft.dirty);
   const tab = all ? null : settingsTabOf({ page, ofThisMachine }, remoteShown);
   // sshc エンジンの設定もプリセットに置く。クライアントのページは編集するために選んだプリセットを、リモート
@@ -186,14 +189,17 @@ function SettingsPages({
   // Another preset's settings are another draft.
   const editPreset = (id: string) => draft.confirmBeforeDiscarding(() => onChoosePreset(id));
 
-  // The list of pages on the left and the open page as one card, as in the design.
+  const pageList = onNavigatePage === undefined || tab === null ? null : (
+    <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} inSidebar={settingsPagesSlot !== null} />
+  );
+
+  // ページの一覧（サイドバーを出しているあいだは、サイドバーの中）と、開いているページを1枚の板で並べる。
   return (
     <div className="contents" onKeyDown={saveOnEnter}>
+    {settingsPagesSlot === null ? null : <PageChromePortal slot={settingsPagesSlot}>{pageList}</PageChromePortal>}
     <PageBoard
       saveBar
-      aside={onNavigatePage === undefined || tab === null ? null : (
-        <SettingsNavigation tab={tab} current={page === "All" ? null : page} onNavigate={onNavigatePage} editingPreset={editingPreset} onEditPreset={editPreset} />
-      )}
+      aside={settingsPagesSlot === null ? pageList : null}
       className={mobileTouchTargets}
     >
       {/* スマホではページの一覧が出ないので、誰の設定かをページの上で言う。 */}

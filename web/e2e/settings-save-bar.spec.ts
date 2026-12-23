@@ -41,7 +41,7 @@ test("a theme chosen in Settings applies once it is saved, and the bar stays in 
   await expect(root).toHaveAttribute("data-theme", "light");
 });
 
-test("leaving a settings page with unsaved changes asks first, by the list, by another page and by going back", async ({ page, installation }) => {
+test("leaving a settings page with unsaved changes asks first, by the list and by the sidebar's Back", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSettings(page, "general");
   await openSettings(page, "sftp");
@@ -51,7 +51,7 @@ test("leaving a settings page with unsaved changes asks first, by the list, by a
 
   await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "General" }).click();
   await dialog.getByRole("button", { name: "Keep editing" }).click();
-  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Connections", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Back" }).click();
   await dialog.getByRole("button", { name: "Keep editing" }).click();
   await expect(speed).toHaveValue("128");
 

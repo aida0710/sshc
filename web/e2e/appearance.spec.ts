@@ -65,16 +65,18 @@ for (const appearance of everyTheme) {
     await chooseTheme(page, appearance);
 
     const contrast = await page.evaluate(() => {
-      // Colours are read as painted: one made with color-mix, like the selection fill, is no number as a variable.
+      // 色は描いた結果で読む。選択の地のように color-mix で作った色は、変数のままでは数値にならず、計算した値も sRGB
+      // とは限らない（oklab など）ので、canvas に塗って画素で読む。
       const probe = document.createElement("span");
       document.body.append(probe);
+      const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
       const rgb = (name: string) => {
         probe.style.color = `var(${name})`;
-        const painted = getComputedStyle(probe).color;
-        const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(painted)?.slice(1).map((part) => Number(part) / 255)
-          ?? /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(painted)?.slice(1).map(Number);
-        if (channels === undefined) throw new Error(`unexpected colour ${name}: ${painted}`);
-        return channels;
+        pixel.fillStyle = getComputedStyle(probe).color;
+        pixel.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = pixel.getImageData(0, 0, 1, 1).data;
+        if (alpha !== 255) throw new Error(`${name} is not opaque`);
+        return [red!, green!, blue!].map((channel) => channel / 255);
       };
       const luminance = (colour: number[]) => {
         const linear = colour.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);

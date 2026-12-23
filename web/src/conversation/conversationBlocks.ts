@@ -6,6 +6,8 @@ export type ConversationEntry = components["schemas"]["TerminalConversationEntry
 export type ConversationToolCall = components["schemas"]["TerminalConversationToolCall"];
 export type ConversationQuestion = components["schemas"]["TerminalConversationQuestion"];
 
+export type ConversationChangedLines = components["schemas"]["TerminalConversationChangedLines"];
+
 export type ConversationImage = components["schemas"]["TerminalConversationImage"];
 
 // IdentifiedToolCall は、道具の呼び出しと、その項目の番号、結果に入っていた画像である。

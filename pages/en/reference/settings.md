@@ -14,6 +14,8 @@ Settings has a separate screen for each owner of settings. The top of the list o
 
 A machine goes by the name given to it under **Machines**, and a host by its connection name. [While a remote session is chosen](#while-a-remote-session-is-chosen) describes the screens during a remote session.
 
+On a PC, the sidebar shows this list while Settings is open. **Back**, at the top, returns to the screen you were on before you opened Settings. A dot on **Back** means that a session needs you, for example to answer a permission question. With the sidebar hidden, the list stands beside the page.
+
 The list shows the pages under these headings:
 
 | Heading | What it lists |

@@ -68,6 +68,8 @@ type ToolCall struct {
 	// Questions は、道具がユーザーに選択肢から選んでもらう問い（AskUserQuestion）のとき、その問いである。
 	// 画面に出る順に並ぶ。それ以外は nil。
 	Questions []Question
+	// FileChange は、道具がファイルを書き換えるもののとき、そのファイルである。それ以外は nil。
+	FileChange *FileChange
 }
 
 // Image は、会話の項目に付いた画像1枚である。中身は記録の行の中にあり、大きいので項目には入れない。

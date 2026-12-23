@@ -129,7 +129,10 @@ for (const width of windowWidths) {
     expect(await editor.boundingBox()).toEqual(editorBefore);
     expect(await tree.boundingBox()).toEqual(treeBefore);
     if (groupsFloat) {
-      expect(await groupList(page).boundingBox()).toEqual(await page.getByRole("navigation", { name: "Primary" }).boundingBox());
+      const list = (await groupList(page).boundingBox())!;
+      const navigation = (await page.getByRole("navigation", { name: "Primary" }).boundingBox())!;
+      expect(list.x).toBeGreaterThanOrEqual(navigation.x);
+      expect(list.x + list.width).toBeLessThanOrEqual(navigation.x + navigation.width);
     }
 
     await releaseAndAwaitMove(page);

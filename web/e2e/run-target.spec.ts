@@ -1,6 +1,6 @@
 import { saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
-import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
+import { changeDisplayLanguage, expect, leaveSettings, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { drawnRowFont, markTerminal, terminalKeyboard, terminalRoot } from "./support/terminal";
 import { splitWithMenu } from "./support/splitView";
 import { enlargeText } from "./support/systemFontSize";
@@ -280,11 +280,13 @@ async function stubLocalSessions(page: Page, sessions: ReturnType<typeof termina
 }
 
 async function chooseLocalhost(page: Page) {
+  await leaveSettings(page);
   await page.getByRole("button", { name: /^Choose the remote session engine/ }).click();
   await page.getByRole("list", { name: "Engines", exact: true }).getByRole("button", { name: /^localhost/ }).click();
 }
 
 async function chooseBastion(page: Page) {
+  await leaveSettings(page);
   await page.getByRole("button", { name: /^Choose the remote session engine/ }).click();
   await page.getByRole("list", { name: "Engines", exact: true }).getByRole("button", { name: /^bastion/ }).click();
 }
@@ -814,6 +816,7 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   await chooseIndicator("None");
   await expect(frame).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await leaveSettings(page);
   await expect(switcher).toContainText("bastion");
   if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-none-pc.png` });
   await page.setViewportSize({ width: 390, height: 844 });

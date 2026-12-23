@@ -4297,6 +4297,15 @@ export interface components {
             state: "pending" | "finished" | "errored";
             questions?: components["schemas"]["TerminalConversationQuestion"][];
             plan?: string;
+            fileChange?: components["schemas"]["TerminalConversationFileChange"];
+        };
+        TerminalConversationFileChange: {
+            path: string;
+            lines?: components["schemas"]["TerminalConversationChangedLines"];
+        };
+        TerminalConversationChangedLines: {
+            added: number;
+            removed: number;
         };
         TerminalConversationQuestion: {
             text: string;

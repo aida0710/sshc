@@ -2544,6 +2544,12 @@ type TerminalConversationAttachedImage struct {
 	Path string `json:"path"`
 }
 
+// TerminalConversationChangedLines defines model for TerminalConversationChangedLines.
+type TerminalConversationChangedLines struct {
+	Added   int `json:"added"`
+	Removed int `json:"removed"`
+}
+
 // TerminalConversationEntry defines model for TerminalConversationEntry.
 type TerminalConversationEntry struct {
 	ApiError *bool                         `json:"apiError,omitempty"`
@@ -2556,6 +2562,12 @@ type TerminalConversationEntry struct {
 
 // TerminalConversationEntryKind defines model for TerminalConversationEntry.Kind.
 type TerminalConversationEntryKind string
+
+// TerminalConversationFileChange defines model for TerminalConversationFileChange.
+type TerminalConversationFileChange struct {
+	Lines *TerminalConversationChangedLines `json:"lines,omitempty"`
+	Path  string                            `json:"path"`
+}
 
 // TerminalConversationID defines model for TerminalConversationID.
 type TerminalConversationID struct {
@@ -2584,6 +2596,7 @@ type TerminalConversationQuestion struct {
 type TerminalConversationToolCall struct {
 	Detail     string                                 `json:"detail"`
 	DetailKind TerminalConversationToolCallDetailKind `json:"detailKind"`
+	FileChange *TerminalConversationFileChange        `json:"fileChange,omitempty"`
 	Name       string                                 `json:"name"`
 	Output     string                                 `json:"output"`
 	Plan       *string                                `json:"plan,omitempty"`

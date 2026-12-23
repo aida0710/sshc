@@ -1,3 +1,4 @@
+import { columnMotionAround } from "../ui/columnMotion";
 import type { ScreenTextArea } from "./screenPreviewFit";
 
 export type MeasurableTerminal = {
@@ -75,10 +76,23 @@ export function observeTerminalSize(
   let cellSize = "";
   let cellsChanged = false;
   let frame: number | null = null;
+  let waitsForColumn = false;
+  let stopped = false;
   const queueFit = () => {
     // Fitting changes the screen itself. Wait for the next frame so observing
     // its size cannot cause a ResizeObserver delivery loop.
-    if (frame !== null) return;
+    if (frame !== null || waitsForColumn) return;
+    // サイドバーなどの列が滑っている間は、幅が毎コマ変わる。そのたびに合わせると、中のプログラムが毎コマ描き直すので、
+    // 着くまで待って1回だけ合わせる。
+    const columnMotion = columnMotionAround(host);
+    if (columnMotion !== null) {
+      waitsForColumn = true;
+      void columnMotion.then(() => {
+        waitsForColumn = false;
+        if (!stopped) queueFit();
+      });
+      return;
+    }
     frame = window.requestAnimationFrame(() => {
       frame = null;
       if (!cellsChanged && sizeKey() === fittedSize) return;
@@ -107,6 +121,7 @@ export function observeTerminalSize(
     queueFit();
   });
   return () => {
+    stopped = true;
     observer.disconnect();
     cellListener.dispose();
     if (frame !== null) window.cancelAnimationFrame(frame);

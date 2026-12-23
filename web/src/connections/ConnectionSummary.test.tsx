@@ -76,7 +76,7 @@ describe("ConnectionSummary", () => {
     const topBar = document.createElement("div");
     document.body.append(topBar);
     render(
-      <PageChromeContext.Provider value={{ inspectorToggle: null, phoneActionsSlot: topBar, phoneBackSlot: null }}>
+      <PageChromeContext.Provider value={{ inspectorToggle: null, phoneActionsSlot: topBar, phoneBackSlot: null, settingsPagesSlot: null }}>
         <ConnectionSummary state={state} dirty={false} refreshState="idle" onConnect={vi.fn()} connecting={false} actions={[]} />
       </PageChromeContext.Provider>,
     );

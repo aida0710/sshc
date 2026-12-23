@@ -11,6 +11,10 @@ import { sessionMarkerClass, sessionWaitsForConnection } from "./sessionStatus";
 // 画素の細かいLinuxだけが字を1px上に描く。
 const markerCircle = "mt-[3px] size-3 shrink-0 rounded-full";
 
+// つながっていて、知らせることの無いセッションの点。何もしなくてよい行なので、許可待ち・失敗・作業中の印より先に目に
+// 入らないよう、印の丸の真ん中に小さく薄く描く。印の大きさは変えないので、状態が替わっても行の名前は動かない。
+const idleDot = "bg-ink-faint/60 bg-clip-content p-[3px]";
+
 // The mark that stands for each program status that needs the person: a filled
 // circle with a sign once it waits on them, failed or is done.
 const programStatusMarks: Record<Exclude<ShownProgramStatus["state"], "working">, { fill: string; sign: string }> = {
@@ -61,8 +65,9 @@ export function SessionMarker({ session, unread, programStatus, programProgress 
     return <WorkingRowMark tone="accent" source={programStatus === null ? { "data-program-progress": "indeterminate" } : { "data-program-status": "working" }} />;
   }
   if (!unread && sessionWaitsForConnection(session)) return <WorkingRowMark tone="notice" source={{ "data-connection": "waiting" }} />;
-  // 未読になる・既読になるときは、点の色だけを color の長さ（0.15秒）で変える。形と位置は動かさない。
-  return <span aria-hidden="true" className={`${markerCircle} transition-[background-color,box-shadow] ${sessionMarkerClass(session, unread)}`} />;
+  // 未読になる・既読になるときは、点の色を color の長さ（0.15秒）で変える。位置は動かさない。
+  const dot = !unread && session.state === "connected" ? idleDot : sessionMarkerClass(session, unread);
+  return <span aria-hidden="true" className={`${markerCircle} transition-[background-color,box-shadow] ${dot}`} />;
 }
 
 const workingRowMarkTones = { accent: "text-accent", notice: "text-notice-ink" } as const;

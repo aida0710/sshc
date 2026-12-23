@@ -56,8 +56,8 @@ type transcriptLine struct {
 	Message  struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
-	// ToolUseResult は、道具の結果の行に、Claude Code が発言とは別に書く結果である。形は道具ごとに違い、断られたときは
-	// 文になる。
+	// ToolUseResult は、道具の結果の行に、Claude Code が発言とは別に書く結果である。形は道具ごとに違い（ファイルを書き換えた
+	// 道具は差分を書く）、断られたときは文になる。
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	// Attachment は、type が attachment の行の中身である。Claude Code が作業している途中で受け取ったユーザーの
 	// 発言は、発言の行ではなく、この形（Type が queued_command）で書かれる。
@@ -220,7 +220,9 @@ func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
 		return false
 	}
 	if content, ok := line.userContent(); ok {
-		return b.addUserContent(line, content)
+		prompted := b.addUserContent(line, content)
+		b.countWrittenLines(content, line.ToolUseResult)
+		return prompted
 	}
 	switch line.Type {
 	case "assistant":
@@ -360,6 +362,22 @@ func (b *conversationBuilder) finishTool(result contentBlock, blockIndex int) {
 func (b *conversationBuilder) answerQuestions(toolUseID string, toolUseResult json.RawMessage) {
 	if index, ok := b.toolEntries[toolUseID]; ok {
 		fillAnswers(b.entries[index].Tool.Questions, toolUseResult)
+	}
+}
+
+// countWrittenLines は、道具の結果の行が差分を持っていれば、その行の呼び出しの、増えた行と減った行を数え直す。
+func (b *conversationBuilder) countWrittenLines(content json.RawMessage, toolUseResult json.RawMessage) {
+	if len(toolUseResult) == 0 {
+		return
+	}
+	for _, block := range blocksOf(content) {
+		index, ok := b.toolEntries[block.ToolUseID]
+		if !ok || block.Type != "tool_result" || block.IsError {
+			continue
+		}
+		if change := b.entries[index].Tool.FileChange; change != nil {
+			change.countWrittenLines(toolUseResult)
+		}
 	}
 }
 

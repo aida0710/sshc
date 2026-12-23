@@ -184,6 +184,17 @@ func boundedConversationAnswer(conversation claudecode.Conversation) ([]byte, er
 	}
 }
 
+func fileChangeView(change *claudecode.FileChange) *api.TerminalConversationFileChange {
+	if change == nil {
+		return nil
+	}
+	view := &api.TerminalConversationFileChange{Path: change.Path}
+	if change.Lines != nil {
+		view.Lines = &api.TerminalConversationChangedLines{Added: change.Lines.Added, Removed: change.Lines.Removed}
+	}
+	return view
+}
+
 func conversationView(conversation claudecode.Conversation) api.TerminalConversation {
 	entries := make([]api.TerminalConversationEntry, 0, len(conversation.Entries))
 	for _, entry := range conversation.Entries {
@@ -219,6 +230,7 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 			if entry.Tool.Plan != "" {
 				view.Tool.Plan = &entry.Tool.Plan
 			}
+			view.Tool.FileChange = fileChangeView(entry.Tool.FileChange)
 		}
 		entries = append(entries, view)
 	}

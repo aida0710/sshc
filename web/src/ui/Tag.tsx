@@ -10,7 +10,7 @@ const tagTones: Record<TagTone, string> = {
   neutral: "bg-well text-ink-muted",
   ok: "bg-live/15 text-live",
   warn: "bg-notice text-notice-ink",
-  accent: "bg-select-fill text-accent",
+  accent: "bg-accent/12 text-accent",
 };
 
 // tagClass is a tag's look, for an element that is already a span or a cell of its own.

@@ -354,7 +354,7 @@ export function ConversationBackgroundField(props: TerminalGroupProps) {
           label={t("terminal.conversationColorLabel")}
           color={draft.conversationBackgroundColor === "" ? null : draft.conversationBackgroundColor}
           choiceLabels={{ standard: t("terminal.conversationColor.theme"), custom: t("terminal.backgroundColor.custom") }}
-          startFrom={{ variable: "--ui-canvas", withoutStyles: "#14141a" }} // palette-exempt
+          startFrom={{ variable: "--ui-conversation-ground", withoutStyles: "#14141a" }} // palette-exempt
           // 地の色は、その上に載る文字と見分けられないと困る。
           contrastAgainst="--ui-ink"
           labels={{ picker: t("terminal.conversationColor.picker"), code: t("terminal.conversationColor.code"), lowContrast: t("terminal.conversationColorLowContrast") }}

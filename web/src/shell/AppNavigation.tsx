@@ -9,6 +9,7 @@ import { shortcutLabel } from "../keyconfig/shortcutLabel";
 import {
   useSyncExternalStore,
   type MouseEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { WorkspaceTree } from "../terminal/WorkspaceTree";
@@ -46,6 +47,8 @@ export function AppNavigation({
   state,
   navigationOpen,
   mobileLayout = false,
+  hidden = false,
+  settingsSidebar = null,
   desktopWidth,
   onDesktopWidthChange,
   startSections,
@@ -87,6 +90,10 @@ export function AppNavigation({
   state: string;
   navigationOpen: boolean;
   mobileLayout?: boolean;
+  // hidden は、PC でサイドバーを閉じているか。閉じても、ダイアログを開けるように中身は残す。
+  hidden?: boolean;
+  // settingsSidebar は、設定を開いているあいだ、セッションの一覧の代わりに出すもの（SettingsSidebar）。
+  settingsSidebar?: ReactNode;
   desktopWidth: number;
   onDesktopWidthChange: (width: number) => void;
   startSections: Section[];
@@ -155,14 +162,17 @@ export function AppNavigation({
       id={navigationId}
       aria-label={t("shell.primaryNavigation")}
       aria-hidden={mobileLayout && !navigationOpen ? true : undefined}
-      inert={mobileLayout && !navigationOpen}
+      inert={mobileLayout ? !navigationOpen : hidden}
       data-navigation-open={navigationOpen}
       data-app-navigation
       {...splitRelease.dropProps}
-      className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-sidebar px-2.5 pb-3 pt-3.5 transition-transform motion-reduce:transition-none md:relative md:inset-auto md:z-auto md:flex md:w-auto md:max-w-none md:m-2 md:mr-0 md:translate-x-0 md:rounded-lg md:border md:border-line md:shadow-pane ${
+      className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-sidebar px-2.5 pb-3 pt-3.5 transition-transform motion-reduce:transition-none desktop-layout:on-page-ground md:relative md:inset-auto md:z-auto md:flex md:w-auto md:max-w-none md:translate-x-0 ${
         navigationOpen ? "translate-x-0 shadow-overlay" : "-translate-x-full shadow-none"
       }`}
     >
+      {/* 設定の一覧に替わっているあいだも外さず、見えなくするだけにする。セッションを作る・閉じるダイアログはここから開き、
+          一覧のスクロールの位置も戻ったときに残る。 */}
+      <div className={`contents ${settingsSidebar === null ? "" : "invisible"}`} inert={settingsSidebar !== null}>
       <div data-navigation-heading className="mb-1.5 shrink-0">
         {/* loading-line-exempt: 画面に出さず、読み上げだけに伝える状態の文。 */}
         <p role="status" data-session-status className="sr-only">
@@ -261,6 +271,8 @@ export function AppNavigation({
       <div className="shrink-0">
         <RunTargetSwitcher targets={runTargets} link={runTargetLink} aliases={engineChoices.aliases} hosts={engineChoices.hosts} onShowTerminal={onShowTerminal} onOpenConnectionSettings={onOpenConnectionSettings} />
       </div>
+      </div>
+      {settingsSidebar}
 
       <NavigationResizeHandle width={desktopWidth} onWidthChange={onDesktopWidthChange} />
       {/* 分割表示からつかんだセッションを、ここへ落とせば外れると示す。行の上に重ねて出し、行の位置を変えない。
@@ -328,7 +340,7 @@ function NavigationLink({
       <span
         aria-hidden="true"
         className={`grid size-4 shrink-0 place-items-center transition-colors ${
-          active ? "text-accent" : "text-ink-muted group-hover:text-ink"
+          active ? "text-ink" : "text-ink-muted group-hover:text-ink"
         }`}
       >
         <Icon name={sectionIcons[name]} className="size-4" />

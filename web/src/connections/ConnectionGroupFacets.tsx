@@ -130,7 +130,7 @@ export function ConnectionGroupFacets({
             className={`${facetLook(active)} ${drag.movesDisabled ? "" : draggableCursor} ${tucked ? "opacity-60" : ""}`}
           >
             {gutter}
-            <span className={`flex shrink-0 ${active && node.colour === "" ? "text-accent" : ""}`} style={node.colour === "" ? undefined : { color: node.colour }}>
+            <span className="flex shrink-0" style={node.colour === "" ? undefined : { color: node.colour }}>
               <Icon name="groups" className="size-4" />
             </span>
             <span className="min-w-0 flex-1 truncate">{node.label}</span>
@@ -165,7 +165,7 @@ export function ConnectionGroupFacets({
       aria-label={t("tree.byGroups")}
       style={{ "--connection-groups-width": `${width}px` } as CSSProperties}
       data-floating-group-list={floatingSide}
-      className={`relative w-(--connection-groups-width) shrink-0 flex-col py-4 pl-2.5 pr-3 xl:flex ${floatingSide === undefined ? "hidden" : "flex"}`}
+      className={`on-page-ground relative w-(--connection-groups-width) shrink-0 flex-col py-4 pl-2.5 pr-3 xl:flex ${floatingSide === undefined ? "hidden" : "flex"}`}
     >
       {/* 列が無い幅で浮かせた一覧は落とし先だけを見せるので、落とせない行と操作は出さない。 */}
       <div className="flex items-center justify-between gap-1 px-2 pb-2">
@@ -185,7 +185,7 @@ export function ConnectionGroupFacets({
       <div data-connection-facets className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
         <button type="button" aria-label={t("tree.allConnections")} aria-pressed={allActive} onClick={() => onScopeChange({ kind: "all" })} className={`${facetLook(allActive)} max-xl:hidden`}>
           {gutter}
-          <Icon name="groups" className={`size-4 shrink-0 ${allActive ? "text-accent" : ""}`} />
+          <Icon name="groups" className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("tree.allConnections")}</span>
           <span className="shrink-0 font-mono text-xs font-normal text-ink-faint">{decorated.length}</span>
         </button>
@@ -193,7 +193,7 @@ export function ConnectionGroupFacets({
         <div {...drag.dropHandlers("")} className={`rounded-md ${dropTargetLook({ accepts: drag.accepts(""), over: drag.isOver("") })}`}>
           <button type="button" aria-label={t("tree.ungrouped")} aria-pressed={ungroupedActive} onClick={() => onScopeChange({ kind: "ungrouped" })} className={facetLook(ungroupedActive)}>
             {gutter}
-            <Icon name="groups" className={`size-4 shrink-0 ${ungroupedActive ? "text-accent" : ""}`} />
+            <Icon name="groups" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 truncate">{t("tree.ungrouped")}</span>
             <span className="shrink-0 font-mono text-xs font-normal text-ink-faint">{ungrouped}</span>
           </button>

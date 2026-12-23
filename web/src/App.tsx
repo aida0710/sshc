@@ -22,6 +22,8 @@ import { sectionPath, type Section } from "./routing/sectionRoute";
 import { connectionFormLocation, connectionLocation } from "./routing/connectionRoute";
 import { snippetLocation } from "./routing/snippetRoute";
 import { AppHeader } from "./shell/AppHeader";
+import { SettingsSidebar } from "./shell/SettingsSidebar";
+import { useLocationBeforeSettings } from "./shell/useLocationBeforeSettings";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
 import { EngineApisProvider, useEngineApisOf } from "./shell/engineApis";
@@ -237,8 +239,12 @@ export function App({
   const terminalSessions = useTerminalSessions(runTargetApis.sessions, t, state === "ready");
   useForgetClosedComposerDrafts(runTargets.selected, terminalSessions);
   // サイドバーは、PC では隠していなければ、スマホではドロワーを開くか立てたタブレットで固定していれば見えている。
+  // 設定を開いているあいだの PC のサイドバーは、セッションの一覧ではなく設定の一覧を出している。
+  const navigationHidden = !mobileLayout && desktopNavigation === "hidden";
+  const settingsInSidebar = section === "Settings" && !mobileLayout && !navigationHidden;
+  const locationBeforeSettings = useLocationBeforeSettings(location, section);
   useSessionProblemToast(terminalSessions.problem, {
-    sidebarShown: mobileLayout ? navigationPinned || navigationOpen : desktopNavigation !== "hidden",
+    sidebarShown: mobileLayout ? navigationPinned || navigationOpen : !navigationHidden && !settingsInSidebar,
   });
   const runTargetLink = useRunTargetLink({
     selected: runTargets.selected,
@@ -321,6 +327,7 @@ export function App({
   // in the top bar on a phone, where its name is hidden (see pageChrome).
   const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLDivElement | null>(null);
   const [phoneBackSlot, setPhoneBackSlot] = useState<HTMLDivElement | null>(null);
+  const [settingsPagesSlot, setSettingsPagesSlot] = useState<HTMLDivElement | null>(null);
   const pageChrome = useMemo<PageChrome>(() => ({
     inspectorToggle: inspector === null || mobileLayout ? null : (
       <span className="shrink-0 [&>button]:h-8">
@@ -335,7 +342,8 @@ export function App({
     ),
     phoneActionsSlot: mobileLayout ? phoneActionsSlot : null,
     phoneBackSlot: mobileLayout ? phoneBackSlot : null,
-  }), [inspector, inspectorOpen, inspectorTriggerRef, mobileLayout, phoneActionsSlot, phoneBackSlot, setInspectorOpen]);
+    settingsPagesSlot: settingsInSidebar ? settingsPagesSlot : null,
+  }), [inspector, inspectorOpen, inspectorTriggerRef, mobileLayout, phoneActionsSlot, phoneBackSlot, setInspectorOpen, settingsInSidebar, settingsPagesSlot]);
 
   const [sessionShortcut, setSessionShortcut] = useState<SessionShortcutRequest | null>(null);
   const requestSession = useCallback((request: SessionShortcut) => {
@@ -344,7 +352,6 @@ export function App({
   const panes = useMemo(() => paneSessionIds(splitView.state.root), [splitView.state.root]);
   // A PC hides its navigation on the shortcut, keeping a narrow column with the button that shows it again; a
   // phone opens or closes its drawer, and a tablet held upright keeps its navigation open.
-  const navigationHidden = !mobileLayout && desktopNavigation === "hidden";
   const toggleNavigation = useCallback(() => {
     if (!mobileLayout) setDesktopNavigation(desktopNavigation === "hidden" ? "shown" : "hidden");
     else if (!navigationPinned) setNavigationOpen((open) => !open);
@@ -612,12 +619,13 @@ export function App({
           style={
             {
               "--navigation-width": navigationHidden ? hiddenNavigationWidth : `${desktopNavigationWidth}px`,
+              "--shown-navigation-width": `${desktopNavigationWidth}px`,
+              "--hidden-navigation-width": hiddenNavigationWidth,
             } as CSSProperties
           }
-          className={`sshc-app-layout grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-[var(--navigation-width)_minmax(0,1fr)] ${
-            inspector !== null && inspectorOpen
-              ? "lg:grid-cols-[var(--navigation-width)_minmax(0,1fr)_17rem]"
-              : ""
+          // 列の幅は shell/navigation.css が決める。
+          className={`sshc-app-layout grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] ${
+            inspector !== null && inspectorOpen ? "lg:[--inspector-column:17rem]" : ""
           }`}
         >
           {/* The backdrop stays in the page while the navigation is closed, unseen and not in the way, so that a finger
@@ -634,7 +642,7 @@ export function App({
           )}
           {navigationHidden ? (
             // The column the hidden navigation leaves (hiddenNavigationWidth): only the button that shows it again.
-            <div className="flex justify-center pt-3">
+            <div data-show-navigation className="flex justify-center pt-3">
               <IconButton label={sessionsNeedAttention ? t("shell.navigationShowAttention") : t("shell.navigationShow")} size="panel"
                 className="relative" onClick={toggleNavigation}>
                 <Icon name="navigationShow" className="size-4" />
@@ -653,6 +661,10 @@ export function App({
             state={state}
             navigationOpen={navigationOpen || navigationPinned}
             mobileLayout={mobileLayout}
+            hidden={navigationHidden}
+            settingsSidebar={settingsInSidebar ? (
+              <SettingsSidebar sessionsNeedAttention={sessionsNeedAttention} onBack={() => navigateLocation(locationBeforeSettings())} pagesSlotRef={setSettingsPagesSlot} />
+            ) : null}
             desktopWidth={desktopNavigationWidth}
             onDesktopWidthChange={resizeDesktopNavigation}
             startSections={startSections}
