@@ -1,9 +1,8 @@
-import { expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
-import { saveSettings } from "./support/saveBar";
+import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { openSessionRowMenu } from "./support/sessionRowMenu";
 import { fixTouchMode } from "./support/touchMode";
 
-test("PCでは行の［複製］でセッションをもう1つ開き、PC向けの表示を切ると行に［…］が戻る", async ({ page, installation }) => {
+test("PCでは行の［複製］でセッションをもう1つ開き、タッチに固定すると行に［…］が戻る", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSection(page, "Terminal");
   await openLocalShell(page);
@@ -16,12 +15,7 @@ test("PCでは行の［複製］でセッションをもう1つ開き、PC向け
   await rows.first().getByRole("button", { name: /^Duplicate / }).click();
   await expect(rows).toHaveCount(2);
 
-  await openSettingsPage(page, "Appearance");
-  const optimization = page.getByRole("checkbox", { name: "Optimize the display for desktop" });
-  await expect(optimization).toBeChecked();
-  await optimization.click();
-  await saveSettings(page);
-
+  await fixTouchMode(page.getByRole("region", { name: /^Terminal for / }), "Use by touch");
   await expect(rows.first().getByRole("button", { name: /^Actions for / })).toHaveCount(1);
   await expect(rows.first().getByRole("button", { name: /^Duplicate / })).toHaveCount(0);
 });

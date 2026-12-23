@@ -3,7 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { ActionMenuPanel } from "../ui/ActionMenuPanel";
 import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
-import { useDesktopOptimized } from "../settings/desktopOptimization";
+import { useMouseDesktop } from "../terminal/mouseDesktop";
 import { Icon } from "../ui/icons";
 import { activateTabFromKeyboard, tabsScopeProps } from "../ui/tabKeyboard";
 import { draggableCursor } from "../ui/dragAndDropLook";
@@ -106,15 +106,15 @@ export function SFTPTabStrip({
   onDropAt?: (index: number) => void;
   // Ctrl+Shift+Arrow moves the tab one place along this strip.
   onReorder?: (tabId: string, offset: -1 | 1) => void;
-  // 選んでいるタブの［…］のメニュー。どのタブも、右クリックするとそのタブを選んで同じメニューを開く。PC 向けの表示では
-  // ［…］を出さず、右クリックした点に開く（並べ替えとペインの移動は、ドラッグとキーボードでもできる）。
+  // 選んでいるタブの［…］のメニュー。どのタブも、右クリックするとそのタブを選んで同じメニューを開く。マウスで操作する
+  // PC の画面では［…］を出さず、右クリックした点に開く（並べ替えとペインの移動は、ドラッグとキーボードでもできる）。
   tabActions?: (tab: SFTPTab, index: number) => ActionMenuItem[];
 }) {
   const t = useTranslate();
   // Where a dragged tab would land: before the tab at this index, or after the last one at tabs.length.
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [menu, setMenu] = useState<RowMenu | null>(null);
-  const showsMenuButton = !useDesktopOptimized();
+  const showsMenuButton = !useMouseDesktop();
   const scroller = useRef<HTMLDivElement>(null);
   const size = compact ? "compact" : "regular";
 

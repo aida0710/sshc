@@ -184,14 +184,13 @@ The **Key order** selector switches between named orders. The "…" beside it sa
 
 ## Appearance
 
-**Settings → Appearance** sets the theme, the interface font, the accent colour, the remote session frame colour, the SFTP thumbnails, and the desktop display for the whole app in the preset being edited:
+**Settings → Appearance** sets the theme, the interface font, the accent colour, the remote session frame colour, and the SFTP thumbnails for the whole app in the preset being edited:
 
 - Theme: match the system, light, white blue, white purple, dark, dark blue, or dark purple. Light and dark use greys without a tint; white blue and dark blue tint them blue, and white purple tints them purple. With the lavender accent, white purple uses a slightly deeper purple. Dark purple uses a lighter untinted grey and, with the lavender accent, a purple of its own, which also colours the terminal selection and cursor
 - Interface font: system font, BIZ UDPGothic, Noto Sans JP, or LINE Seed JP. Every font but the system one is downloaded before you use it ([Downloading fonts](#downloading-fonts)). The terminal font does not change with it
 - Accent colour: lavender, blue, sky, teal, pink, fuchsia, slate, mono, or custom. It marks the current item, buttons, and the focused terminal pane. Custom takes one colour of your own from the colour picker or as a code (#rrggbb), used in both the light and the dark theme. A colour that is hard to tell from the background of the theme on screen brings up a notice.
 - Remote session frame colour: accent colour or custom. The colour of the frame and its tag around the screen while a remote session is chosen. A remote session whose connection has a colour uses that colour instead ([Remote session](/en/features/remote-session))
 - Thumbnails: **Show thumbnails of images**. Whether image rows in SFTP lists carry a thumbnail ([Thumbnails and the grid](/en/features/sftp#thumbnails-and-the-grid))
-- Desktop: **Optimize the display for desktop** (on by default). On a desktop-sized screen, session rows and split view rows in the sidebar and SFTP tabs show no **…**, and right-clicking opens the menu. Session rows show **Duplicate** instead, and split view rows **Dissolve**. Renaming (double-click), moving to a workspace, splitting and reordering tabs (drag) need no **…** there. While **Touch input** is the mouse, the sidebar menus also leave out what dragging does. It has no effect on a phone screen ([Workspaces](/en/features/workspace))
 
 Each settings page lists the other settings pages on its left, so you can move between them.
 
@@ -252,6 +251,15 @@ A change made with `sshc vault change-password`, or made to a remote engine from
 | **Text and cursor** | Font weight, the color of bold text, minimum contrast ratio, line height, letter spacing, cursor shape and color |
 | **Behaviour** | Clipboard, keyboard and mouse, touch input and its link underlines, limits |
 | **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
+
+**Touch input** under **Behaviour** says whether you work with a mouse or by touch. It is detected by default; fix it when the detection is wrong. Besides how a terminal selects text and opens links, it decides how the sidebar and the SFTP tabs offer their menus:
+
+| Input | Session rows, split view rows and SFTP tabs |
+|---|---|
+| Mouse, on a desktop-sized screen | No **…**; right-clicking opens the menu. Session rows show **Duplicate**, and split view rows **Dissolve**. The sidebar menus leave out what dragging does (moving, reordering and splitting) |
+| Touch | Tapping a row or selecting a tab shows its **…**, and the menu has every action |
+
+A phone screen always shows the **…** and every action, whatever this is set to ([Workspaces](/en/features/workspace)).
 
 The starting directory, the default local shell, the session limit and the replay buffer are under **Sessions**. Reconnecting, the connection log, OSC 52 and session logs are at the bottom of the same page and are the same on every machine.
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionList } from "./SessionList";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { SplitGroup } from "../splitView/splitGroups";
-import { fixTouchModeTo, resetDesktopOptimizationForTests, showPhoneLayout, showTouchScreen, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
+import { fixTouchModeTo, resetMouseDesktopForTests, showPhoneLayout, showTouchScreen } from "../testing/mouseDesktop";
 
 const live: TerminalSession = {
   id: "a", kind: "ssh", workspaceId: "default", alias: "bastion", title: "bastion", startedAt: "2026-08-13T09:00:00Z", state: "connected", problem: "",
@@ -39,7 +39,7 @@ function renderList(overrides: Partial<Parameters<typeof SessionList>[0]> = {}) 
   return { ...props, rerender };
 }
 
-// openRowMenu は、行を右クリックしてメニューを開く。PC 向けの表示（既定）の行には［…］が無く、右クリックが入口である。
+// openRowMenu は、行を右クリックしてメニューを開く。マウスで操作する PC の画面（既定）の行には［…］が無く、右クリックが入口である。
 async function openRowMenu(user: UserEvent, title: string) {
   await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: title }) });
 }
@@ -60,7 +60,7 @@ async function rowMenuItems(user: UserEvent): Promise<(string | null)[]> {
 // draggedActions は、マウスならドラッグでできる操作である。
 const draggedActions = ["Show in split view on the right", "Show in split view below", "Remove from split view", "Move up", "Move down", "sshc dev"];
 
-afterEach(resetDesktopOptimizationForTests);
+afterEach(resetMouseDesktopForTests);
 
 describe("SessionList", () => {
   it("PCでは行に［…］の代わりに［複製］を出し、押すと同じ所へもう1つ開く", async () => {
@@ -89,12 +89,22 @@ describe("SessionList", () => {
     expect(menu.style.top).toBe("80px");
   });
 
-  it("スマホの組み方では、PC向けの表示のままでも行に［…］を出す", () => {
+  it("スマホの組み方では、マウスに固定していても行に［…］を出す", () => {
     showPhoneLayout();
+    fixTouchModeTo("mouse");
     renderList();
 
     expect(screen.getByRole("button", { name: "Actions for bastion" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Duplicate bastion" })).not.toBeInTheDocument();
+  });
+
+  it("マウスに固定すると、自動判定がタッチのPCでも［…］の代わりに［複製］を出す", () => {
+    showTouchScreen();
+    fixTouchModeTo("mouse");
+    renderList();
+
+    expect(screen.getByRole("button", { name: "Duplicate bastion" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for bastion" })).not.toBeInTheDocument();
   });
 
   it("offers every other workspace to move a session to", async () => {
@@ -452,10 +462,10 @@ describe("SessionList", () => {
     expect(screen.getByRole("menuitem", { name: "Move down" })).toBeEnabled();
   });
 
-  describe("PC向けの表示を切ったプリセットでは", () => {
-    beforeEach(turnDesktopOptimizationOff);
+  describe("PCの大きさでも、タッチで操作する画面では", () => {
+    beforeEach(showTouchScreen);
 
-    it("PCでも行に［…］を出し、［複製］は出さない", () => {
+    it("行に［…］を出し、［複製］は出さない", () => {
       renderList();
 
       expect(screen.getByRole("button", { name: "Actions for bastion" })).toBeInTheDocument();
@@ -516,11 +526,6 @@ describe("SessionList", () => {
     it("スマホの組み方では、マウスに固定していてもドラッグの代わりになる操作を出す", async () => {
       showPhoneLayout();
       fixTouchModeTo("mouse");
-      expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
-    });
-
-    it("PC向けの表示を切ると、ドラッグの代わりになる操作も出す", async () => {
-      turnDesktopOptimizationOff();
       expect(await rowMenuItems(userEvent.setup())).toEqual(["Rename", "Duplicate session", ...draggedActions]);
     });
   });

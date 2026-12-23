@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import { sessionDragMimeType } from "../terminal/sessionDrag";
 import { holdSession, useHeldSession } from "../terminal/useHeldSession";
-import { resetDesktopOptimizationForTests, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
+import { resetMouseDesktopForTests, showTouchScreen } from "../testing/mouseDesktop";
 import type { SplitGroup } from "./splitGroups";
 import { SplitGroupList } from "./SplitGroupList";
 
@@ -41,7 +41,7 @@ function renderList({ selected = 1 }: { selected?: number | null } = {}) {
 
 describe("SplitGroupList", () => {
   afterEach(() => act(() => holdSession(null)));
-  afterEach(resetDesktopOptimizationForTests);
+  afterEach(resetMouseDesktopForTests);
 
   it("holds a member's session as taken from the split while its row is dragged, and lets go when the drag ends", () => {
     renderList();
@@ -138,8 +138,8 @@ describe("SplitGroupList", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("PC向けの表示を切ると、行の［…］から分割を解除する", async () => {
-    turnDesktopOptimizationOff();
+  it("タッチで操作する画面では、行の［…］から分割を解除する", async () => {
+    showTouchScreen();
     const props = renderList();
 
     expect(screen.queryByRole("button", { name: "Dissolve Split 1" })).not.toBeInTheDocument();

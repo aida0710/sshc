@@ -41,9 +41,6 @@ type InterfaceSettings struct {
 	// HideSFTPThumbnails は、SFTP の一覧に画像のサムネイルを出さない。既定（false）は出す。作るときは画像を接続先から
 	// 読むので、モバイル回線で使うプリセットでは切れるようにしている。
 	HideSFTPThumbnails bool `json:"hideSFTPThumbnails,omitempty"`
-	// DesktopOptimization は、PC の組み方の画面で、ダブルクリックやドラッグでできる操作のボタンを省くか（PC 向けの表示）
-	// である。off は省かない。空は省く。
-	DesktopOptimization string `json:"desktopOptimization,omitempty"`
 	// ShortcutPreset は、使うショートカットのプリセットの ID である。空は既定の割り当て。
 	ShortcutPreset string `json:"shortcutPreset,omitempty"`
 	// KeyBarPreset は、スマホで使うキーバーのプリセットの ID である。空は既定の並び。
@@ -93,7 +90,6 @@ var (
 	touchModes               = map[string]bool{"touch": true, "mouse": true}
 	notificationSounds       = map[string]bool{"none": true, "gentle": true, "bell": true, "pulse": true}
 	localhostLinkForwardings = map[string]bool{"ask": true, "off": true}
-	desktopOptimizations     = map[string]bool{"off": true}
 )
 
 // maxNotificationVolume は、通知の音の大きさ（％）の上限である。
@@ -167,9 +163,6 @@ func validateInterfaceSettings(settings *InterfaceSettings) error {
 	}
 	if settings.LocalhostLinkForwarding != "" && !localhostLinkForwardings[settings.LocalhostLinkForwarding] {
 		return fmt.Errorf("%w: localhostLinkForwarding", ErrPresets)
-	}
-	if settings.DesktopOptimization != "" && !desktopOptimizations[settings.DesktopOptimization] {
-		return fmt.Errorf("%w: desktopOptimization", ErrPresets)
 	}
 	if sound := settings.NotificationSound; sound != nil &&
 		(!notificationSounds[sound.Sound] || sound.Volume < 0 || sound.Volume > maxNotificationVolume) {
