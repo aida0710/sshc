@@ -308,14 +308,16 @@ describe("WorkspaceTree", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("No more sessions can be opened");
   });
 
-  it("既定のワークスペースのメニューでは、削除を押せない項目として出し、削除できない理由を添える", async () => {
+  it("既定のワークスペースのメニューでは、削除を選べない項目として出し、押しても削除の確認を開かない", async () => {
     const user = userEvent.setup();
     renderTree();
     await user.click(screen.getByRole("button", { name: "Workspace actions for Main" }));
 
     const deleteItem = screen.getByRole("menuitem", { name: "Delete workspace" });
-    expect(deleteItem).toBeDisabled();
+    expect(deleteItem).toHaveAttribute("aria-disabled", "true");
     expect(deleteItem).toHaveAttribute("title", "Built-in workspaces cannot be deleted.");
+    await user.click(deleteItem);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("自分で作ったワークスペースを削除すると、セッションの移動先を伝えてから削除する", async () => {

@@ -4,16 +4,18 @@ import { menuChoiceItemClass, menuGroupClass, menuGroupHeadingClass, menuItemCla
 import { SwitchMark } from "./SwitchMark";
 
 // MenuItem は、選ぶと何かをするメニューの項目。閉じるのは呼び手が onSelect の中で決める。
-export function MenuItem({ tone, disabled = false, title, onSelect, children }: {
+export function MenuItem({ tone, disabled = false, unavailable = false, title, onSelect, children }: {
   tone?: "danger" | undefined;
   disabled?: boolean;
+  // unavailable は、押すと選べない理由を知らせる項目。押せるままにして、選べないことは aria-disabled で伝える。
+  unavailable?: boolean;
   // title は、押せない項目がなぜ押せないか、または項目の補足。
   title?: string | undefined;
   onSelect: () => void;
   children: ReactNode;
 }) {
   return (
-    <button type="button" role="menuitem" disabled={disabled} title={title} onClick={onSelect} className={menuItemClass(tone)}>
+    <button type="button" role="menuitem" disabled={disabled} aria-disabled={unavailable || undefined} title={title} onClick={onSelect} className={menuItemClass(tone)}>
       {children}
     </button>
   );

@@ -277,12 +277,11 @@ export function WorkspaceTree({
       onSelect: () => setBroadcasting(members),
     });
     // 既定のワークスペースは、名前を変えると自分で作ったものと見分けがつかない。削除の項目を隠さずに
-    // 押せない項目として出し、削除できない理由を添える。
+    // 選べない項目として出し、削除できない理由を知らせる。
     items.push({
       label: t("workspace.delete"),
       tone: "danger",
-      disabled: workspace.builtIn,
-      title: workspace.builtIn ? t("workspace.deleteBuiltIn") : undefined,
+      unavailableReason: workspace.builtIn ? t("workspace.deleteBuiltIn") : undefined,
       onSelect: () => setDeleting({ workspace, sessionCount: members.length }),
     });
     return items;
