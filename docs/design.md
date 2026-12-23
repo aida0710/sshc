@@ -743,7 +743,9 @@ Amazon Linuxはos-releaseのID=amznをamazonlinuxへ正規化し、ID_LIKEのFed
 
 復旧を有効にした単一ファイルのcopy／get／putは、device-localのcheckpointへ転送元metadata／内容ハッシュと転送先revisionを保存します。再接続時は一時ファイルの実サイズをoffsetとし、その全prefixが転送元と一致した場合だけ続きを書きます。remote copy／putは既存の予約upload part名、getはdescriptor-rootedなローカル一時ファイルを使います。公開の直前にも元と先を照合し、renameの結果が曖昧な場合は`RemoteReconciliationProblem`で停止します。engine再起動後の曖昧なcommit intentは既存のreconciliation規則で自動実行しません。
 
-Webのupload／download planeは、domainが許可した再接続だけを実行します。無条件に3回再実行する処理は廃止し、permission／auth／revision拒否と公開完了の不明確な状態を再実行しません。ブラウザuploadはページ内の`File`、downloadは既存のimmutable spool・OPFS checkpointを再利用します。ZIPは先頭から再実行します。CLIの`get`／`put`は速度設定を共有しますが、自身の通信断を自動再試行しません。`sshc sftp settings --speed-limit <KiB/s> --reconnect-attempts <0..10>`で共有設定を変更できます。
+Webのupload／download planeは、domainが許可した再接続だけを実行します。無条件に3回再実行する処理は廃止し、permission／auth／revision拒否と公開完了の不明確な状態を再実行しません。ブラウザuploadはページ内の`File`、downloadは既存のimmutable spool・OPFS checkpointを再利用します。ZIPは先頭から再実行します。CLIの`get`／`put`は速度設定を共有しますが、自身の通信断を自動再試行しません。
+
+CLIの`get`は途中から取り直さないので、ダウンロードの要求に`relay=true`を付け、sshcエンジンはspoolへ書かずに、リモートから読みながら答えの本文へ送ります（`internal/sftp/download_relay.go`）。spoolを使うと、大きいファイルをsshcエンジンのマシンのディスクへ一度書いてから送ることになり、書き込みの遅いディスクでは受け取るより長くかかるためです。送り始める時点では内容のハッシュが分からないので、答えの`ETag`は読む前のメタデータのrevisionにし、内容のrevision（SHA-256）は本文のあとのトレーラー`Sshc-Content-Revision`で伝えます。CLIは受け取った内容から同じ値を計算し、違えば保存しません。読み終えたあとにリモートのメタデータを読み直し、読む前と違えば答えを打ち切ります。打ち切った答えにはトレーラーの値が付かないので、CLIは保存しません。並列のrangeで取るダウンロード（分割の設定が2接続以上で、大きさが閾値以上）は、届く順が前後するので中継せず、今までどおりspoolから答えます。`relay`を知らない古いsshcエンジンもspoolから答え、CLIは`ETag`と照合します。速度上限は中継にも効きます。ブラウザのダウンロードは、途中から取り直すためにspoolの内容のrevisionが要るので、中継しません。リモートセッションの取り次ぎ（`/api/v1/engines/:alias`）はトレーラーを渡さないので、`relay`を付けません。`sshc sftp settings --speed-limit <KiB/s> --reconnect-attempts <0..10>`で共有設定を変更できます。
 
 ## セッションの名前とプログラムのアイコン（2026-12-08）
 

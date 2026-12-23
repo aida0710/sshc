@@ -105,6 +105,34 @@ func (display *sftpCLIProgressDisplay) refresh(ctx context.Context) {
 	display.renderLocked(display.state.lines())
 }
 
+// keepRefreshing は、返した stop を呼ぶまで、決まった間隔で進捗を描き直す。stop は、描き直しが
+// 止まってから戻る。
+func (display *sftpCLIProgressDisplay) keepRefreshing(ctx context.Context) (stop func()) {
+	if display == nil {
+		return func() {}
+	}
+	stopped, finished := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(finished)
+		ticker := time.NewTicker(sftpProgressRefreshInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				display.refresh(ctx)
+			case <-stopped:
+				return
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return func() {
+		close(stopped)
+		<-finished
+	}
+}
+
 // renderLocked redraws over the previous drawing. Lines left over from a
 // longer previous drawing are cleared.
 func (display *sftpCLIProgressDisplay) renderLocked(lines []string) {

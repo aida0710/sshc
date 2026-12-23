@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -375,6 +376,96 @@ func TestSFTPDownloadRefusesContentsThatDifferFromTheRevisionTheEngineHashed(t *
 	matches, _ := filepath.Glob(filepath.Join(directory, ".sshc-sftp-*"))
 	if len(matches) != 0 {
 		t.Fatalf("temporary files remain: %v", matches)
+	}
+}
+
+// relayingEngine は、ダウンロードを中継で答える sshc エンジンの代わり。本文に sent を送り、
+// 送り終えた内容の revision として trailer を伝える。trailer が空なら、本文を途中で打ち切った
+// ときと同じく、トレーラーを予告だけして値を送らない。
+func relayingEngine(t *testing.T, sent, trailer string) (*httptest.Server, *url.Values, *map[string]any) {
+	t.Helper()
+	var downloadQuery url.Values
+	var checkpoint map[string]any
+	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch {
+		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/sftp/transfers":
+			writeTestJSON(response, http.StatusCreated, map[string]any{})
+		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/actions"):
+			writeTestJSON(response, http.StatusOK, map[string]any{})
+		case request.Method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/download"):
+			downloadQuery = request.URL.Query()
+			response.Header().Set("ETag", `"metadata-revision"`)
+			response.Header().Set("Trailer", httpserver.SFTPContentRevisionTrailer)
+			_, _ = io.WriteString(response, sent)
+			if trailer != "" {
+				response.Header().Set(httpserver.SFTPContentRevisionTrailer, trailer)
+			}
+		case request.Method == http.MethodPost && strings.HasSuffix(request.URL.Path, "/download-checkpoint"):
+			_ = json.NewDecoder(request.Body).Decode(&checkpoint)
+			writeTestJSON(response, http.StatusOK, map[string]any{})
+		default:
+			t.Errorf("unexpected request: %s %s", request.Method, request.URL.String())
+			response.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server, &downloadQuery, &checkpoint
+}
+
+func TestSFTPDownloadAsksForARelayAndSavesContentsThatMatchItsTrailer(t *testing.T) {
+	server, downloadQuery, checkpoint := relayingEngine(t, "new", downloadETagOf("new"))
+	destination := filepath.Join(t.TempDir(), "file.txt")
+	batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+	err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
+		Source: "/remote/file.txt", Destination: destination, Size: 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if downloadQuery.Get(httpserver.SFTPRelayQuery) != "true" {
+		t.Fatalf("download query = %v, want it to ask for a relay", *downloadQuery)
+	}
+	contents, err := os.ReadFile(destination)
+	if err != nil || string(contents) != "new" {
+		t.Fatalf("downloaded = %q, %v", contents, err)
+	}
+	// 受け取った分の報告は、答えの ETag の revision で行う。
+	if (*checkpoint)["revision"] != `"metadata-revision"` || (*checkpoint)["offset"] != float64(3) {
+		t.Fatalf("checkpoint = %v", *checkpoint)
+	}
+}
+
+func TestSFTPDownloadRefusesARelayThatDoesNotSaveWhatTheEngineSent(t *testing.T) {
+	tests := []struct {
+		name    string
+		sent    string
+		trailer string
+		size    int64
+		want    error
+	}{
+		{name: "the engine cut the relay short of its trailer", sent: "new", trailer: "", size: 3, want: errSFTPRelayCutShort},
+		{name: "the relay was cut short and the size is unknown", sent: "ne", trailer: "", size: -1, want: errSFTPRelayCutShort},
+		{name: "the contents differ from the trailer", sent: "old", trailer: downloadETagOf("new"), size: 3, want: errSFTPRevisionMismatch},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server, _, _ := relayingEngine(t, test.sent, test.trailer)
+			directory := t.TempDir()
+			destination := filepath.Join(directory, "file.txt")
+			batch := sftpTransferBatch{engine: testSFTPEngine(server), alias: "server-a", batchID: "batch_12345678"}
+			err := sftpDownloadFile(context.Background(), batch, sftpCLIFile{
+				Source: "/remote/file.txt", Destination: destination, Size: test.size,
+			})
+			if !errors.Is(err, test.want) {
+				t.Fatalf("download error = %v, want %v", err, test.want)
+			}
+			if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("destination exists after refused download: %v", err)
+			}
+			if matches, _ := filepath.Glob(filepath.Join(directory, ".sshc-sftp-*")); len(matches) != 0 {
+				t.Fatalf("temporary files remain: %v", matches)
+			}
+		})
 	}
 }
 
