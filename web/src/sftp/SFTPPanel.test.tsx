@@ -1264,6 +1264,49 @@ describe("SFTPPanel uploads", () => {
     await waitFor(() => expect(api.list).toHaveBeenCalledWith("edge", "/remote/project"));
   });
 
+  it("connects to the folder the tab had open when Connect is pressed with Enter", async () => {
+    render(<SFTPPanel aliases={["edge"]} initialLocation={{ alias: "edge", path: "/remote/logs" }} />);
+    const connect = await screen.findByRole("button", { name: "Connect" });
+    connect.focus();
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(api.list).toHaveBeenCalled());
+    expect(api.list).toHaveBeenCalledWith("edge", "/remote/logs", connecting);
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries the folder that failed when Try again is pressed with Enter", async () => {
+    api.list.mockRejectedValueOnce(new ApiError("sftp_failed", 502, null));
+    render(<SFTPPanel aliases={["edge"]} initialLocation={{ alias: "edge", path: "/remote/logs" }} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    const retry = within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" });
+    api.list.mockClear();
+    retry.focus();
+
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(api.list).toHaveBeenCalled());
+    expect(api.list.mock.calls[0]?.[1]).toBe("/remote/logs");
+  });
+
+  it("sorts by the column whose heading is pressed with Enter, without leaving the folder", async () => {
+    api.list.mockResolvedValue({
+      path: "/remote",
+      entries: [
+        { name: "alpha.txt", path: "/remote/alpha.txt", type: "file", size: 9, mode: "-rw-r--r--", modifiedAt: "", revision: "alpha" },
+        { name: "beta.txt", path: "/remote/beta.txt", type: "file", size: 2, mode: "-rw-r--r--", modifiedAt: "", revision: "beta" },
+      ],
+    });
+    render(<SFTPPanel aliases={["edge"]} />);
+    await chooseHost("edge");
+    const size = await screen.findByRole("columnheader", { name: /^Size/ });
+    api.list.mockClear();
+    within(size).getByRole("button").focus();
+
+    await userEvent.keyboard("{Enter}");
+    expect(size).toHaveAttribute("aria-sort", "ascending");
+    expect(api.list).not.toHaveBeenCalled();
+  });
+
   it("renames with F2 and deletes with Delete, returning focus to the row when the dialog is cancelled", async () => {
     const addRemoteTransfers = vi.spyOn(sftpTransferManager, "addRemoteTransfers").mockResolvedValue([]);
     api.list.mockResolvedValue({

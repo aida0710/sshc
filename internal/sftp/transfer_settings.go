@@ -11,8 +11,9 @@ type TransferSettings struct {
 	// 0 permits unrestricted payload traffic.
 	SpeedLimitBytesPerSecond int64
 	AutoReconnect            bool
-	MaxReconnectAttempts     int
-	ExcludePatterns          []string
+	// MaxReconnectAttempts は、AutoReconnect のあいだは 1 以上である。0 では、オンなのに一度も再接続しない。
+	MaxReconnectAttempts int
+	ExcludePatterns      []string
 	// ClearCompletedAfter が 0 なら、完了項目は手動でだけ消える。
 	ClearCompletedAfter time.Duration
 	// ProcessingStopped の間は待機中の job を新しく開始しない。
@@ -39,6 +40,7 @@ func (settings TransferSettings) Validate() error {
 		!validLargeFileParallelism(settings.LargeFileParallelism) ||
 		!validLargeFileChunkBytes(settings.LargeFileChunkBytes) ||
 		!validTransferSpeed(settings.SpeedLimitBytesPerSecond) || !validReconnectAttempts(settings.MaxReconnectAttempts) ||
+		(settings.AutoReconnect && settings.MaxReconnectAttempts == 0) ||
 		!validTransferExclusionPatterns(settings.ExcludePatterns) {
 		return ErrInvalidTransfer
 	}
@@ -122,7 +124,11 @@ func restorableTransferSettings(stored TransferSettings) (restored TransferSetti
 	if !usableSpeed {
 		rejected = append(rejected, "speedLimitBytesPerSecond")
 	}
-	restored.MaxReconnectAttempts, usableAttempts = storedOrDefault(stored.MaxReconnectAttempts, 0, validReconnectAttempts)
+	unsetAttempts := 0
+	if stored.AutoReconnect {
+		unsetAttempts = DefaultReconnectAttempts
+	}
+	restored.MaxReconnectAttempts, usableAttempts = storedOrDefault(stored.MaxReconnectAttempts, unsetAttempts, validReconnectAttempts)
 	if !usableAttempts {
 		rejected = append(rejected, "maxReconnectAttempts")
 	}

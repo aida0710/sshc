@@ -381,6 +381,9 @@ func TestTransferSettingsBoundConcurrencyAndExpireFinishedJobs(t *testing.T) {
 		},
 		"too small a chunk": func(settings *sftp.TransferSettings) { settings.LargeFileChunkBytes = sftp.MinLargeFileChunkBytes - 1 },
 		"too large a chunk": func(settings *sftp.TransferSettings) { settings.LargeFileChunkBytes = sftp.MaxLargeFileChunkBytes + 1 },
+		"auto reconnect without an attempt": func(settings *sftp.TransferSettings) {
+			settings.AutoReconnect, settings.MaxReconnectAttempts = true, 0
+		},
 	} {
 		invalid := sftp.DefaultTransferSettings()
 		change(&invalid)

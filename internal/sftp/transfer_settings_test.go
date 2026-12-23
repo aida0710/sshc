@@ -61,8 +61,23 @@ func TestSavedRecoverySettingsRestoreAndRejectOnlyInvalidBounds(t *testing.T) {
 		t.Fatalf("restored recovery settings rejected %v", rejected)
 	}
 	saved.SpeedLimitBytesPerSecond, saved.MaxReconnectAttempts = -1, sftp.MaxReconnectAttempts+1
-	if rejected := restored.RestoreTransferSettings(saved); !slices.Equal(rejected, []string{"speedLimitBytesPerSecond", "maxReconnectAttempts"}) || restored.SpeedLimitBytesPerSecond() != 0 || restored.MaxReconnectAttempts() != 0 || !restored.AutoReconnect() {
+	if rejected := restored.RestoreTransferSettings(saved); !slices.Equal(rejected, []string{"speedLimitBytesPerSecond", "maxReconnectAttempts"}) || restored.SpeedLimitBytesPerSecond() != 0 || restored.MaxReconnectAttempts() != sftp.DefaultReconnectAttempts || !restored.AutoReconnect() {
 		t.Fatalf("invalid recovery bounds rejected %v", rejected)
+	}
+}
+
+func TestStoredAutoReconnectWithoutALimitUsesTheDefaultLimit(t *testing.T) {
+	// 上限を既定に戻した設定には、自動で再開することだけが残っていることがある。0 のまま使うと、オンなのに
+	// 一度も再接続しない。
+	manager := newTestTransferManager(t, nil)
+	if rejected := manager.RestoreTransferSettings(sftp.TransferSettings{AutoReconnect: true}); len(rejected) != 0 {
+		t.Fatalf("rejected = %v", rejected)
+	}
+	if !manager.AutoReconnect() || manager.MaxReconnectAttempts() != sftp.DefaultReconnectAttempts {
+		t.Fatalf("restored = auto reconnect %v, %d attempts", manager.AutoReconnect(), manager.MaxReconnectAttempts())
+	}
+	if rejected := manager.RestoreTransferSettings(sftp.TransferSettings{}); len(rejected) != 0 || manager.MaxReconnectAttempts() != 0 {
+		t.Fatalf("without auto reconnect: rejected %v, %d attempts", rejected, manager.MaxReconnectAttempts())
 	}
 }
 

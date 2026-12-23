@@ -73,4 +73,47 @@ describe("Settings > SFTP", () => {
     expect(await screen.findByText("The settings could not be saved.")).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Concurrent transfers" })).toHaveValue("5");
   });
+
+  describe("the reconnect limit", () => {
+    const limitField = () => screen.getByRole("spinbutton", { name: "Reconnect limit" });
+    const sharedTransfersOf = (server: ReturnType<typeof fakeSettingsServer>) => server.document().global.fileTransfers;
+
+    it("takes no zero while transfers resume by themselves, since zero would never resume them", () => {
+      fakeSettingsServer({ global: { fileTransfers: { autoReconnect: true, maxReconnectAttempts: 5 } } });
+      renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
+
+      fireEvent.change(limitField(), { target: { value: "0" } });
+      expect(limitField()).toHaveAccessibleDescription("Reconnect limit: enter a whole number from 1 to 10.");
+      expect(saveButton()).toBeDisabled();
+    });
+
+    it("goes back to three when it is reset while transfers resume by themselves", async () => {
+      const server = fakeSettingsServer({ global: { fileTransfers: { autoReconnect: true, maxReconnectAttempts: 5 } } });
+      renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
+
+      await userEvent.click(screen.getByRole("button", { name: "Reset Reconnect limit to default" }));
+      expect(limitField()).toHaveValue(3);
+      expect(screen.queryByRole("button", { name: "Reset Reconnect limit to default" })).toBeNull();
+      await saveSettings();
+      expect(sharedTransfersOf(server)).toEqual({ autoReconnect: true, maxReconnectAttempts: 3 });
+    });
+
+    it("shows three when only resuming was saved, as the engine then uses", () => {
+      fakeSettingsServer({ global: { fileTransfers: { autoReconnect: true } } });
+      renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
+
+      expect(limitField()).toHaveValue(3);
+      expect(saveBar()).toBeNull();
+    });
+
+    it("shows the limit in use again when resuming is turned off after a refused zero", async () => {
+      fakeSettingsServer({ global: { fileTransfers: { autoReconnect: true, maxReconnectAttempts: 5 } } });
+      renderSettings(<SFTPSettingsSection presetId="default" showHeading={false} />);
+
+      fireEvent.change(limitField(), { target: { value: "0" } });
+      await userEvent.click(screen.getByRole("checkbox", { name: "Resume automatically" }));
+      expect(limitField()).toHaveValue(5);
+      expect(saveButton()).toBeEnabled();
+    });
+  });
 });
