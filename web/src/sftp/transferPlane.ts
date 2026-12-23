@@ -18,7 +18,7 @@ import type { TransferLedger } from "./transferLedger";
 
 export type TransferManagerAPI = {
   readonly downloadConnections: DownloadConnections;
-  listTransfers(): Promise<TransferJobList>;
+  listTransfers(signal?: AbortSignal): Promise<TransferJobList>;
   moveTransfer(id: string, move: TransferQueueMove): Promise<TransferJobList>;
   createTransfer(input: CreateTransferJob): Promise<TransferJob>;
   clearFinishedTransfers(): Promise<void>;

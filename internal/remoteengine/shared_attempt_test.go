@@ -108,7 +108,7 @@ func TestALinkFinishedAfterCloseIsClosedRatherThanKept(t *testing.T) {
 		close(connecting)
 		<-release
 		return link, nil
-	}, time.Minute)
+	}, linkLimits{attempt: time.Minute})
 	result := make(chan error, 1)
 	go func() {
 		_, err := host.live(context.Background())
@@ -194,7 +194,7 @@ func TestAConnectionThatNeverAuthenticatesEndsAtTheLinkLimit(t *testing.T) {
 		},
 	})
 	t.Cleanup(manager.Close)
-	manager.linkLimit = 100 * time.Millisecond
+	manager.linkLimits.attempt = 100 * time.Millisecond
 	if err := manager.options.Store.AddEngine("r100"); err != nil {
 		t.Fatal(err)
 	}
@@ -205,6 +205,10 @@ func TestAConnectionThatNeverAuthenticatesEndsAtTheLinkLimit(t *testing.T) {
 		cancel()
 		if err == nil || callerExpired {
 			t.Fatalf("status #%d = %v, want the connection attempt to end on its own", attempt, err)
+		}
+		var failure *ConnectError
+		if !errors.As(err, &failure) || failure.Waited < manager.linkLimits.attempt {
+			t.Fatalf("status #%d = %v, want it to say how long the host was waited for", attempt, err)
 		}
 	}
 }

@@ -66,6 +66,8 @@ type problemPayload struct {
 	Field  string `json:"field,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
+	// WaitedSeconds は、remote_engine_connect_failed のときの、接続を試し始めてから失敗するまでの秒数である。
+	WaitedSeconds int `json:"waitedSeconds,omitempty"`
 	// Directive は、設定ファイル（OpenVPN の .ovpn）の中で断った指示の名前である。行番号は
 	// Line に入る。どちらも Go が決めた語と数だけで、設定ファイルの中身は載せない。
 	Directive string `json:"directive,omitempty"`

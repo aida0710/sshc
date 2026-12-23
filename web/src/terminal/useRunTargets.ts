@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { remoteEnginesApi, type RemoteEngineList, type RemoteEnginesApi } from "../api/remoteEngines";
 import type { Translate } from "../i18n/context";
-import { keepMachineState } from "../settings/machineState";
 import { finishReadingChosenScreenPresets, keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
-import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
+import { chooseTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../settings/tabRunTarget";
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
@@ -57,7 +56,7 @@ export type EngineInfoDialogState = {
 };
 
 // useRunTargets は、リモートセッションに選べる sshc エンジンを持つ。このマシンと、このマシンのエンジンが
-// 画面の操作を取り次ぐ SSH の接続先のエンジンである。選んだものはこのマシンの状態として残る。
+// 画面の操作を取り次ぐ SSH の接続先のエンジンである。選んだものはタブごとに持つ（settings/tabRunTarget.ts）。
 export function useRunTargets({
   translate,
   enabled,
@@ -79,8 +78,7 @@ export function useRunTargets({
 }): RunTargetsState {
   const [engines, setEngines] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
-  // The run target follows this machine's state, which choosing one here updates at once.
-  const stored = interfaceState(useThisMachineSettings().document, "runTarget");
+  const chosen = useTabRunTarget();
   // 前の失敗の知らせは、操作を始めたときには消さず、済んだか失敗したときに替える。［再試行］の間に知らせが
   // 消えて出直すと、押したボタンの待ちの印が見えず、フォーカスも外れ、開いた［直し方］も閉じるため。
   const [problem, setProblem] = useState<RunTargetProblem | null>(null);
@@ -111,13 +109,13 @@ export function useRunTargets({
 
   // A remembered engine that is no longer a run target falls back to this
   // machine once the list is known.
-  const selected = stored !== "" && (!loaded || engines.includes(stored)) ? stored : null;
+  const selected = chosen !== null && (!loaded || engines.includes(chosen)) ? chosen : null;
   const { unread, others } = useOtherRunTargetSessions({ api, selected, enabled: enabled && engines.length > 0, listShown: otherSessionsShown });
 
   const select = useCallback((alias: string | null) => {
     if (alias !== selected && !mayChange()) return false;
     setProblem(null);
-    keepMachineState("runTarget", alias ?? "");
+    chooseTabRunTarget(alias);
     return true;
   }, [mayChange, selected]);
 
@@ -151,12 +149,18 @@ export function useRunTargets({
   const remove = useCallback(async (alias: string) => {
     try {
       adopt(await api.remove(alias));
+      // このタブが出しているものをほかのタブが外していても、一覧に残す。消すと、打っている途中のターミナルが
+      // localhost のものに替わる。
+      if (chosen !== null && chosen !== alias && engines.includes(chosen)) {
+        setEngines((current) => current.includes(chosen) ? current : [...current, chosen]);
+      }
       setProblem(null);
-      if (stored === alias) select(null);
+      if (chosen === alias) select(null);
+      forgetRemovedRunTarget(alias);
     } catch (error) {
       report(error, alias, "remove");
     }
-  }, [adopt, api, report, select, stored]);
+  }, [adopt, api, chosen, engines, report, select]);
 
   const dismissProblem = useCallback(() => setProblem(null), []);
   const retryProblem = useCallback(async () => {

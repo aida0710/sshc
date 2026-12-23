@@ -63,7 +63,7 @@ Switching engines keeps the terminals you were shown behind the new engine's. Wh
 
 Switching engines opens the session you last had open on that engine. If it has been closed, the session at the top of the sidebar opens instead (sessions in hidden workspaces are not picked).
 
-Which engine is chosen is saved as the client's state, so it stays after a reload. Only the session you last had open is remembered by this browser tab alone: after a reload, the top of the sidebar opens first.
+Each browser tab chooses its own engine. Switching in another tab leaves this one alone, so each tab can work with a different machine. A tab keeps its choice after a reload, and a new tab starts with the engine chosen last. The session you last had open is also remembered by this browser tab alone: after a reload, the top of the sidebar opens first.
 
 Each host's **…** offers **Engine information…**, **Open connection settings** and **Remove from the list**. Removing it stops neither the host's engine nor its terminals.
 
@@ -130,7 +130,9 @@ In every case, **Switch back to localhost** returns to the client's terminals. *
 | The SSH server on 〈name〉 does not allow forwarding (AllowTcpForwarding). | Set `AllowTcpForwarding` to `yes` or `local` in the host's `sshd_config` |
 | sshc is not installed on 〈name〉. | Install sshc on the host |
 | The engine on 〈name〉 could not be verified. | Run `sshc status` on the host to check its engine |
-| Could not connect to 〈name〉. | See the reason in **Details**, or connect from a terminal on the client to find out |
+| No answer after 〈seconds〉 s. | Check the host's power, its network and any firewall |
+| The connection was refused. | Check that the host's SSH server is running, and its port |
+| Could not connect to 〈name〉. (no reason) | See the error code in **Details**, or connect from a terminal on the client to find out |
 
 ## Engine information
 

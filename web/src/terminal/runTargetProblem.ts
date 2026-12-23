@@ -22,7 +22,10 @@ export function runTargetFailureOfCode(t: Translate, code: string, alias: string
 // opened or reached, with what to do about it on that host.
 export function runTargetProblemText(t: Translate, error: unknown, alias: string): string {
   if (failureCode(error) === "remote_engine_connect_failed") {
-    return t(connectFailureKey(error) ?? "runTarget.connectFailed", { alias });
+    const key = connectFailureKey(error);
+    if (key !== null) return t(key, { alias });
+    const reason = unansweredText(t, error);
+    if (reason !== null) return t("runTarget.connectFailedBecause", { alias, reason });
   }
   return runTargetFailureText(t, failureCode(error), alias);
 }
@@ -39,6 +42,9 @@ function runTargetFailureText(t: Translate, code: string, alias: string): string
       return t("runTarget.unproven", { alias });
     case "remote_engine_forwarding_refused":
       return t("runTarget.forwardingRefused", { alias });
+    // ほかのタブやブラウザが外した。このタブは、選び直すまで外されたものを出し続ける（settings/tabRunTarget.ts）。
+    case "remote_engine_not_added":
+      return t("runTarget.notAdded", { alias });
     case "remote_engine_not_installed":
       return t("runTarget.notInstalled", { alias });
     case "remote_engine_wrong_passphrase":
@@ -75,7 +81,7 @@ export function runTargetRefusalText(t: Translate, error: ApiError, alias: strin
       return { heading: unavailable, reason: t(terminalProblemKey(error.code)) };
     case "remote_engine_connect_failed": {
       const key = connectFailureKey(error);
-      return { heading: t("runTarget.connectFailedHeading", { alias }), reason: key === null ? "" : t(key, { alias }) };
+      return { heading: t("runTarget.connectFailedHeading", { alias }), reason: key === null ? unansweredText(t, error) ?? "" : t(key, { alias }) };
     }
     // 打つコマンドはパネルが RemoteEngineStartCommands で並べるので、理由の文は無い。
     case "remote_engine_not_running":
@@ -116,8 +122,31 @@ export function runTargetRefusalState(t: Translate, error: ApiError | null): str
   }
 }
 
-// connectFailureKey names the known cause of a failed SSH connection to the
-// host; null when the engine gave none.
+// unansweredText は、接続先につながらなかった、または断られたときの理由の文である。接続名は含まない。文はターミナルの
+// 自動再接続と同じだが、応答が無かったときは待った秒数も言う。エンジンが理由を付けていなければ null。
+function unansweredText(t: Translate, error: unknown): string | null {
+  const problem = error instanceof ApiError ? error.problem : null;
+  switch (problem?.reason) {
+    case "connect_timed_out":
+      return problem.waitedSeconds === undefined
+        ? t("terminal.connectTimedOut")
+        : t("runTarget.connectTimedOut", { seconds: String(problem.waitedSeconds) });
+    // 接続するのはクライアントのsshcなので、画面が使っているマシンではなく、クライアントの名前で言う。
+    case "connect_no_network":
+      return t("runTarget.connectNoNetwork");
+    case "connect_refused":
+    case "connect_host_not_found":
+    case "connect_host_unreachable":
+    case "connect_closed":
+    case "authentication_rejected":
+      return t(terminalProblemKey(problem.reason));
+    default:
+      return null;
+  }
+}
+
+// connectFailureKey は、接続名を含む1文で言い切れる理由（ホスト鍵と、保存していない認証情報）の文である。ほかの
+// 理由（unansweredText）と、理由が無いときは null。
 function connectFailureKey(error: unknown): MessageKey | null {
   const reason = error instanceof ApiError ? error.problem?.reason : undefined;
   if (reason === "host_key_unknown") return "runTarget.hostKeyUnknown";

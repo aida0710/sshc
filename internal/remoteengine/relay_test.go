@@ -11,7 +11,7 @@ func TestAClosedRelayHasLetGoOfItsPortEvenIfItsServerHadNotStarted(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		relay := newRelay(newHostLink(nil, 0))
+		relay := newRelay(newHostLink(nil, linkLimits{}))
 		relay.serve(listener, port)
 		relay.close()
 

@@ -1,5 +1,6 @@
 import { sendJSON } from "./guards";
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
@@ -32,10 +33,11 @@ export type UpdateApi = {
 
 // createUpdateApi は、base（engineApiBase）のエンジンの sshc の更新の API である。リモートセッションを選んでいる間は、
 // その実行先の sshc を更新する。
-export function createUpdateApi(base: string): UpdateApi {
+export function createUpdateApi(base: string, reads?: ReadScope): UpdateApi {
   return {
     async updateStatus() {
       const status = await apiClient.read(`${base}/update`, {
+        ...readOptions(reads),
         locallyHandledCodes: [...engineRestartCodes, "update_state_failed"],
       });
       return validateOpenAPISchema<UpdateStatus>("UpdateStatus", status);
@@ -64,6 +66,7 @@ export function createUpdateApi(base: string): UpdateApi {
       // The engine restarts at the end of an update, so a read that gets no
       // answer is expected and retried; the About page explains a failed update.
       const log = await apiClient.read(`${base}/update/log?cursor=${cursor}`, {
+        ...readOptions(reads),
         locallyHandledCodes: [...engineRestartCodes, "update_state_failed"],
       });
       return validateOpenAPISchema<UpdateLog>("UpdateLog", log);

@@ -83,9 +83,12 @@ export function useTerminalWorkspaceController({
     [closeNavigation, terminalSessions, navigate, setActiveSessionId],
   );
 
-  // The terminal screen stays drawn behind other sections while it holds a
-  // session.
-  const terminalScreenMounted = section === "Terminal" || activeSessionId !== null;
+  // ターミナルの画面は、一度セッションを出したら、ほかの画面を開いているあいだもバックグラウンドで保持する。選んで
+  // いるエンジンにセッションが無くても、ほかのエンジンのターミナルを持っている（TerminalScreen の kept）ので、外すと、
+  // 戻ったときに全部作り直しになる。
+  const heldTerminals = useRef(false);
+  if (activeSessionId !== null) heldTerminals.current = true;
+  const terminalScreenMounted = section === "Terminal" || heldTerminals.current;
 
   // openSession opens a session and shows it. On a run target, opening waits on
   // the SSH connection to that host, which takes until its timeout when the

@@ -1,5 +1,6 @@
 import { apiClient, failureCode } from "../api/client";
 import { putJSON, sendJSON } from "../api/guards";
+import { createEndableRead } from "../api/endableRead";
 import type { components } from "../api/schema";
 import { validateOpenAPISchema } from "../api/validators.generated";
 
@@ -46,6 +47,8 @@ export type SettingsDocumentStore = {
   subscribe(listener: () => void): () => void;
   // refresh は設定を読み直す。ここで変更する前に始めた読み取りの答えは捨てる。
   refresh(): Promise<void>;
+  // endRefresh は、答えを待っている refresh を終わらせる。読めなかったことにはせず、次の refresh はすぐ読み始める。
+  endRefresh(): void;
   // changePart は、部分の写しから次の値を作り、前の変更のあとに書く。変わらなければ何も送らない。
   changePart<T>(part: SettingsPart<T>, change: (current: T) => T): Promise<void>;
   // removeMachine は、使わなくなったマシンを一覧から外す。
@@ -76,32 +79,28 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
   // unsettledWrites は、画面に先に出したが、エンジンがまだ書き終えていない変更の数。その間に読んだ設定は、その変更の
   // 前のものかもしれないので出さない。書き終えたら revision を進め、書いている間に始めた読み取りも捨てる。
   let unsettledWrites = 0;
-  let refreshing = false;
 
   function publish(next: SettingsState) {
     state = next;
     listeners.forEach((listener) => listener());
   }
 
-  async function readDocument(): Promise<SettingsDocument> {
-    return validateOpenAPISchema<SettingsDocument>("SettingsDocument", await apiClient.read(`${base}/settings`));
+  async function readDocument(options: { signal?: AbortSignal } = {}): Promise<SettingsDocument> {
+    return validateOpenAPISchema<SettingsDocument>("SettingsDocument", await apiClient.read(`${base}/settings`, options));
   }
 
-  async function refresh(): Promise<void> {
-    if (refreshing) return;
-    refreshing = true;
+  const refreshing = createEndableRead(async (signal) => {
     const startedRevision = revision;
     try {
-      const document = await readDocument();
+      const document = await readDocument({ signal });
+      if (signal.aborted) return;
       // An unchanged document is not published again, so the screens keep the objects they hold and draw nothing
       // anew every few seconds.
       if (startedRevision === revision && unsettledWrites === 0 && !sameJSON(document, state.document)) publish({ ...state, document, loadFailed: false });
     } catch {
-      if (state.document === null) publish({ ...state, document: null, loadFailed: true });
-    } finally {
-      refreshing = false;
+      if (!signal.aborted && state.document === null) publish({ ...state, document: null, loadFailed: true });
     }
-  }
+  });
 
   function enqueue<T>(write: () => Promise<T>): Promise<T> {
     const next = writes.then(write, write);
@@ -124,7 +123,7 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
   // or tab changed the same settings), reads the settings again and redoes the change once on top of them.
   async function writeWithRetry(change: (document: SettingsDocument) => { next: SettingsDocument; send: () => Promise<unknown> } | null) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (state.document === null) await refresh();
+      if (state.document === null) await refreshing.start();
       const document = state.document;
       if (document === null) throw new Error("settings_unavailable");
       const planned = change(document);
@@ -149,7 +148,8 @@ export function createSettingsDocumentStore(base: string): SettingsDocumentStore
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    refresh,
+    refresh: refreshing.start,
+    endRefresh: refreshing.end,
     changePart(part, change) {
       return enqueue(() => writeWithRetry((document) => {
         const current = part.read(document);

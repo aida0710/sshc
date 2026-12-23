@@ -20,7 +20,11 @@ var (
 )
 
 // ConnectError は、接続先への SSH の接続ができなかったことを表す。Err が理由である。
-type ConnectError struct{ Err error }
+type ConnectError struct {
+	Err error
+	// Waited は、接続を試し始めてから失敗するまでの時間である。応答しない接続先では、待った上限になる。
+	Waited time.Duration
+}
 
 func (e *ConnectError) Error() string { return "connect to the remote host: " + e.Err.Error() }
 func (e *ConnectError) Unwrap() error { return e.Err }
@@ -55,8 +59,8 @@ type Manager struct {
 	answerLimit time.Duration
 	// slowAnswerLimit は slowForwardedAnswerLimit である。試験だけが短くする。
 	slowAnswerLimit time.Duration
-	// linkLimit は linkAttemptLimit、sessionLimit は sessionAnswerLimit である。試験だけが短くする。
-	linkLimit    time.Duration
+	// linkLimits は、接続先ごとの SSH の接続の待ち時間、sessionLimit は sessionAnswerLimit である。試験だけが短くする。
+	linkLimits   linkLimits
 	sessionLimit time.Duration
 
 	mutex  sync.Mutex
@@ -74,8 +78,9 @@ type Manager struct {
 func NewManager(options ManagerOptions) *Manager {
 	actionContext, stopActions := context.WithCancel(context.Background())
 	return &Manager{
-		options: options, answerLimit: forwardedAnswerLimit, slowAnswerLimit: slowForwardedAnswerLimit, linkLimit: linkAttemptLimit, sessionLimit: sessionAnswerLimit,
-		hosts: map[string]*remoteHost{}, actions: map[string]*actionLog{},
+		options: options, answerLimit: forwardedAnswerLimit, slowAnswerLimit: slowForwardedAnswerLimit, sessionLimit: sessionAnswerLimit,
+		linkLimits: linkLimits{attempt: linkAttemptLimit, lateAnswer: lateAnswerLimit, response: linkResponseLimit},
+		hosts:      map[string]*remoteHost{}, actions: map[string]*actionLog{},
 		actionContext: actionContext, stopActions: stopActions,
 	}
 }
@@ -86,7 +91,7 @@ func (m *Manager) host(alias string) *remoteHost {
 	if target == nil {
 		target = &remoteHost{link: newHostLink(func(ctx context.Context) (Link, error) {
 			return m.connect(ctx, alias)
-		}, m.linkLimit)}
+		}, m.linkLimits)}
 		m.hosts[alias] = target
 	}
 	return target

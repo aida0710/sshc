@@ -1625,6 +1625,7 @@ type Problem struct {
 	Reason                 *string                     `json:"reason,omitempty"`
 	RequiredVersion        *int                        `json:"requiredVersion,omitempty"`
 	RunTargetCompatibility *RunTargetCompatibilityPair `json:"runTargetCompatibility,omitempty"`
+	WaitedSeconds          *int                        `json:"waitedSeconds,omitempty"`
 }
 
 // PublicKeyResponse defines model for PublicKeyResponse.

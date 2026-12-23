@@ -3,6 +3,7 @@ package sshclient_test
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -154,6 +155,46 @@ func TestSubsystemConnectionClosesWhenKeepAlivesGoUnanswered(t *testing.T) {
 	// keeps the later ones from reaching the wire. Only the timeouts count.
 	if got := server.KeepAlives(); got < 1 {
 		t.Fatalf("the server saw %d keepalives before the close", got)
+	}
+}
+
+// 大きいファイルを送っているあいだは、送るものが keepalive の前に詰まり、答えが何秒も遅れる。
+func TestAConnectionThatKeepsReceivingIsAliveEvenWhileItsKeepAliveGoesUnanswered(t *testing.T) {
+	path, contents, public := keyPair(t)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	server := newTestServer(t, serverOptions{
+		AcceptKeys: []ssh.PublicKey{public}, IgnoreKeepAlives: true,
+		OnShell: func(channel ssh.Channel) {
+			for {
+				select {
+				case <-release:
+					return
+				case <-time.After(5 * time.Millisecond):
+					_, _ = io.WriteString(channel, "still here\r\n")
+				}
+			}
+		},
+	})
+	auth := sshclient.Auth{ReadFile: func(string) ([]byte, error) { return contents, nil }}
+	connection, err := dialerFor(t, server, auth).Connect(context.Background(), targetWith(server, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close() })
+	if err := connection.Ping(100 * time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Ping on a quiet connection that ignores keepalives = %v, want the deadline", err)
+	}
+
+	shell, err := connection.Client().NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shell.Shell(); err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.Ping(200 * time.Millisecond); err != nil {
+		t.Fatalf("Ping on a connection that keeps receiving = %v, want it alive", err)
 	}
 }
 

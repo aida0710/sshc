@@ -416,7 +416,7 @@ test("shows an unreachable host in the terminal area and goes away on Reconnect 
   await chooseBastion(page);
   const panel = page.getByRole("region", { name: "Could not connect to bastion", exact: true });
   await expect(panel.getByText("The remote sshc engine cannot be reached. Reconnect, or switch back to localhost.", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Tries again 2 s after each attempt ends", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Tries again in 2 s", { exact: true })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("alert")).toHaveCount(0);
   await panel.getByRole("button", { name: "Details", exact: true }).click();
   await expect(panel.getByText("remote_engine_unreachable", { exact: true })).toBeVisible();

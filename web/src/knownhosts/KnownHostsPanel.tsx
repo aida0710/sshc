@@ -1,9 +1,9 @@
 import { Tag } from "../ui/Tag";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
 import { failureCode } from "../api/client";
-import { createKnownHostsApi, type KnownHostCandidate, type KnownHostEntry, type KnownHostsApi, type KnownHostsResponse } from "../api/knownHosts";
-import { engineApiBase } from "../api/remoteEngines";
+import type { KnownHostCandidate, KnownHostEntry, KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";
+import { useEngineApis } from "../shell/engineApis";
 import {
   CheckboxField,
   Field,
@@ -27,10 +27,9 @@ import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { asciiTextEntry } from "../ui/softKeyboard";
 
+// 出すのは、画面が相手にしているエンジンの known_hosts である（useEngineApis）。エンジンを替えるとパネルごと作り直す
+// （sections.tsx の key）ので、前のエンジンの一覧をほかのエンジンのものとして出すことはない。
 type KnownHostsPanelProps = {
-  // runTarget is the engine whose known_hosts this is; null is this machine. The panel is mounted anew for another
-  // engine (its key in sections.tsx), so nothing one engine listed is shown as another's.
-  runTarget?: string | null;
   api?: KnownHostsApi;
 };
 // A key type is one word, so it keeps its line. A fingerprint keeps its line once the window is wide enough for it
@@ -56,9 +55,9 @@ function failureMessage(t: Translate, failure: unknown, otherwise: string): stri
   return failureCode(failure) === "known_hosts_symlink" ? t("kh.symlink") : otherwise;
 }
 
-export function KnownHostsPanel({ runTarget = null, api: apiOverride }: KnownHostsPanelProps) {
+export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
   const t = useTranslate();
-  const engineApi = useMemo(() => createKnownHostsApi(engineApiBase(runTarget)), [runTarget]);
+  const engineApi = useEngineApis().knownHosts;
   const api = apiOverride ?? engineApi;
   const [query, setQuery] = useState("");
   const [listing, setListing] = useState<KnownHostsResponse | null>(null);

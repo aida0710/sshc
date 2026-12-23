@@ -76,6 +76,8 @@ function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead =
       visible
       terminalSessions={terminalSessions}
       activeSessionId={selectedSessionId}
+      jumping={false}
+      showings={0}
       overviewEntries={[]}
       onShowSession={vi.fn()}
       splitView={splitView}
@@ -155,7 +157,7 @@ describe("TerminalScreen while the run target refuses its session list", () => {
     expect(within(panel).getByRole("heading", { name: heading })).toBeInTheDocument();
     if (text !== null) expect(within(panel).getByText(text)).toBeInTheDocument();
     expect(buttonNames(panel)).toEqual(["Reconnect now", "Switch back to localhost", "Details", "Engine information…"]);
-    expect(within(panel).getByText("Tries again 2 s after each attempt ends")).toBeInTheDocument();
+    expect(within(panel).getByText("Tries again in 2 s")).toBeInTheDocument();
     expect(panel.querySelector("time")).not.toBeNull();
   });
 
@@ -312,6 +314,8 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       visible
       terminalSessions={terminalSessions}
       activeSessionId={null}
+      jumping={false}
+      showings={0}
       overviewEntries={[]}
       onShowSession={vi.fn()}
       splitView={splitView}

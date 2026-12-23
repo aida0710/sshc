@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { issueAction, postJSON } from "./guards";
 import { localApiBase } from "./remoteEngines";
 import type { components } from "./schema";
@@ -51,12 +52,12 @@ function validateScan(value: unknown): KnownHostsScanResponse {
 
 // createKnownHostsApi is the API of the OpenSSH known_hosts files of the engine at base (engineApiBase): reading,
 // scanning a host for its keys, and the token-guarded add and delete.
-export function createKnownHostsApi(base: string): KnownHostsApi {
+export function createKnownHostsApi(base: string, reads?: ReadScope): KnownHostsApi {
   return {
     async knownHosts(query) {
       return validateKnownHosts(
         await apiClient.read(
-          `${base}/known-hosts?query=${encodeURIComponent(query)}`,
+          `${base}/known-hosts?query=${encodeURIComponent(query)}`, readOptions(reads),
         ),
       );
     },

@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
 import { terminalSessionsApi } from "./terminalSessions";
 import { patchJSON, putJSON } from "./guards";
@@ -33,13 +34,13 @@ function validateBackground(value: unknown): TerminalBackground {
 
 // createSettingsApi は、base（engineApiBase）のエンジンの、設定の画面が使う API である。shellProfiles は、
 // そのエンジンのシェルの一覧（ターミナルの API）。
-export function createSettingsApi(base: string, shellProfiles: () => Promise<LocalShellProfileList>): SettingsApi {
+export function createSettingsApi(base: string, shellProfiles: () => Promise<LocalShellProfileList>, reads?: ReadScope): SettingsApi {
   return {
     localShellProfiles: shellProfiles,
     async terminalBackgrounds() {
       return validateOpenAPISchema<TerminalBackgroundList>(
         "TerminalBackgroundList",
-        await apiClient.read(`${base}/terminal/backgrounds`),
+        await apiClient.read(`${base}/terminal/backgrounds`, readOptions(reads)),
       );
     },
     async addTerminalBackground(suggested, image) {

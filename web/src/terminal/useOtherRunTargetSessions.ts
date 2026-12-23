@@ -1,5 +1,6 @@
 import { keepChosenScreenPresets } from "../settings/remoteSessionScreenPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createReadScope, type ReadScope } from "../api/readScope";
 import { engineTerminalBase, type RemoteEnginesApi } from "../api/remoteEngines";
 import { runTargetTerminalSessionsApi, terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { createTerminalWorkspacesApi, terminalWorkspacesApi, type TerminalWorkspace, type TerminalWorkspacesApi } from "../api/terminalWorkspaces";
@@ -30,13 +31,13 @@ export type OtherRunTargetSessions = {
 
 type RunTargetApis = { sessions: TerminalSessionsApi; workspaces: TerminalWorkspacesApi };
 
-function apisOf(runTarget: string | null): RunTargetApis {
+function apisOf(runTarget: string | null, reads: ReadScope): RunTargetApis {
   if (runTarget === null) return { sessions: terminalSessionsApi, workspaces: terminalWorkspacesApi };
-  return { sessions: runTargetTerminalSessionsApi(runTarget), workspaces: createTerminalWorkspacesApi(engineTerminalBase(runTarget)) };
+  return { sessions: runTargetTerminalSessionsApi(runTarget, reads), workspaces: createTerminalWorkspacesApi(engineTerminalBase(runTarget), reads) };
 }
 
-async function readRunTarget(runTarget: string | null): Promise<RunTargetSessions | null> {
-  const apis = apisOf(runTarget);
+async function readRunTarget(runTarget: string | null, reads: ReadScope): Promise<RunTargetSessions | null> {
+  const apis = apisOf(runTarget, reads);
   const [sessions, workspaces] = await Promise.all([
     apis.sessions.terminalSessions().catch(() => null),
     apis.workspaces.list().catch(() => null),
@@ -78,6 +79,11 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     });
   }, [selected]);
 
+  // 選び直すと、前の選択で始めた読み取りは使わないので終わらせる。答えないエンジンの答えを待つあいだ、次の読み取りが
+  // 始まらないためである。
+  const [reads] = useState(createReadScope);
+  useEffect(() => () => reads.end(), [reads, selected]);
+
   const read = useCallback(async (isCurrent: IsCurrentRequest) => {
     const listed = await api.list();
     // ほかのタブで選び直した画面のプリセットと表示も、ここで追い付く。
@@ -87,7 +93,7 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
       if (!watched.includes(alias)) seen.current.delete(alias);
     }
     const targets: (string | null)[] = selected === null ? watched : [null, ...watched];
-    const lists = (await Promise.all(targets.map(readRunTarget))).filter((list): list is RunTargetSessions => list !== null);
+    const lists = (await Promise.all(targets.map((runTarget) => readRunTarget(runTarget, reads)))).filter((list): list is RunTargetSessions => list !== null);
     // 読んでいるあいだにエンジンを選び直したら、この読みは選ぶ前のもので、今選んでいるエンジンを含みうる。
     if (!isCurrent() || shown.current !== selected) return;
     const notified: string[] = [];
@@ -99,7 +105,7 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     }
     setOthers(lists);
     if (notified.length > 0) setUnread((current) => new Set([...current, ...notified]));
-  }, [api, selected]);
+  }, [api, reads, selected]);
 
   usePolling((isCurrent) => read(isCurrent), { intervalMs: listShown ? otherRunTargetsShownPollMs : otherRunTargetsPollMs, enabled });
   // 読み始めと、選び直したときは、間隔を待たずに読む。前に選んでいたエンジンのセッションが、状態ごとの並びから

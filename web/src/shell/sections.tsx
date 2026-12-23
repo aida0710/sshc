@@ -319,7 +319,7 @@ function SectionPage({
     );
   }
   if (section === "Known Hosts") {
-    return <KnownHostsPanel key={shell.runTarget ?? ""} runTarget={shell.runTarget} />;
+    return <KnownHostsPanel key={shell.runTarget ?? ""} />;
   }
   if (section === "Remote Keys") {
     return (

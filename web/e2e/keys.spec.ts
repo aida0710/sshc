@@ -114,7 +114,10 @@ test("lists generated keys and reveals one only after an explicit confirmation",
   await expect(page.locator("body")).not.toContainText("BEGIN OPENSSH PRIVATE KEY");
 
   expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual(["sshc.browser.registration.v1"]);
-  expect(await page.evaluate(() => Object.keys(window.sessionStorage))).toEqual(["sshc.session.csrf"]);
+  expect(await page.evaluate(() => Object.keys(window.sessionStorage).sort())).toEqual(
+    ["sshc.remote-session.run-target.v1", "sshc.session.csrf"],
+  );
+  expect(await page.evaluate(() => window.sessionStorage.getItem("sshc.remote-session.run-target.v1"))).toBe("");
   expect(await page.evaluate(() => document.cookie)).toBe("");
 });
 

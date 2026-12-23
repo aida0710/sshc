@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { localApiBase } from "./remoteEngines";
 import { issueAction, postEmpty, postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
@@ -137,10 +138,10 @@ function validatePullResponse(value: unknown): PullResponse {
 // status, push and pull, the history, and the shared key.
 // createSyncApi は、base（engineApiBase）のエンジンの同期の API である。リモートセッションを選んでいる間は、
 // その実行先の同期を、このマシンのエンジンの取り次ぎで操作する。
-export function createSyncApi(base: string): SyncApi {
+export function createSyncApi(base: string, reads?: ReadScope): SyncApi {
   return {
     async syncStatus() {
-      return validateSyncStatus(await apiClient.read(`${base}/sync`));
+      return validateSyncStatus(await apiClient.read(`${base}/sync`, readOptions(reads)));
     },
     async checkSyncSetup(settings) {
       return validateSyncSetupCheck(
@@ -164,7 +165,7 @@ export function createSyncApi(base: string): SyncApi {
     },
     async syncExclusions() {
       return validateSyncExclusions(
-        await apiClient.read(`${base}/sync/exclusions`),
+        await apiClient.read(`${base}/sync/exclusions`, readOptions(reads)),
       );
     },
     async saveSyncExclusions(document) {
@@ -173,7 +174,7 @@ export function createSyncApi(base: string): SyncApi {
       );
     },
     async syncPushDraft() {
-      return validateSyncPushDraft(await apiClient.read(`${base}/sync/push`));
+      return validateSyncPushDraft(await apiClient.read(`${base}/sync/push`, readOptions(reads)));
     },
     async pushSnapshot(message) {
       return validatePushResponse(
@@ -192,11 +193,11 @@ export function createSyncApi(base: string): SyncApi {
     },
     async syncBucketStatus() {
       return validateSyncBucketStatus(
-        await apiClient.read(`${base}/sync/bucket`),
+        await apiClient.read(`${base}/sync/bucket`, readOptions(reads)),
       );
     },
     async syncHistory() {
-      return validateSyncHistory(await apiClient.read(`${base}/sync/history`));
+      return validateSyncHistory(await apiClient.read(`${base}/sync/history`, readOptions(reads)));
     },
     async diffSyncHistory(key) {
       return validateSyncHistoryDiff(

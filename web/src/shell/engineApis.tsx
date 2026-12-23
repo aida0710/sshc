@@ -1,14 +1,15 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type ReactNode } from "react";
 import { configApi, createConfigApi, type ConfigApi } from "../api/config";
 import { createCredentialsApi, credentialsApi, type CredentialsApi } from "../api/credentials";
 import { createDiagnosticsApi, diagnosticsApi, type DiagnosticsApi } from "../api/diagnostics";
+import { showForwardedEngine } from "../api/connectionLimit";
 import { createKnownHostsApi, knownHostsApi, type KnownHostsApi } from "../api/knownHosts";
 import { createVaultApi, vaultApi, type VaultApi } from "../api/vault";
 import { createVPNApi, vpnApi, type VPNApi } from "../api/vpn";
 import { createKeysApi, keysApi, type KeysApi } from "../keys/api";
 import { createRemoteKeysApi, remoteKeysApi, type RemoteKeysApi } from "../remotekeys/api";
 import { createSftpApis, thisMachineSftpApis, type SftpApis } from "../sftp/sftpApis";
-import { createReadScope, type ReadScope } from "../api/readScope";
+import { createReadScope } from "../api/readScope";
 import { createRecentConnectionsApi, recentConnectionsApi, type RecentConnectionsApi } from "../api/recentConnections";
 import { engineApiBase } from "../api/remoteEngines";
 import { aboutApi, createAboutApi, type AboutApi } from "../api/about";
@@ -61,28 +62,31 @@ const EngineApisContext = createContext<EngineApis>(thisMachine);
 
 // useEngineApisOf は、runTarget の API を作る。全体で1つの宛先を切り替えるのではなく、部品の木に渡す。
 // 実行先を替える前に始めた操作は、替えたあとも、始めたときのエンジンへ続きを送る。
-// 実行先を離れるときは、まだ答えを待っている読み取りを終わらせる（useRunTargetApis と同じ理由）。
+// 実行先を離れるときは、画面を描くための読み取りのうち、まだ答えを待っているものを終わらせる（useRunTargetApis と
+// 同じ理由）。操作の途中で読むもの（保存の前の設定のファイル、Vault に入れた値の一覧、SFTP のフォルダ）は、
+// 終わらせると操作が半端に止まるので、reads を渡さない。
 //
 // 実行先の Vault のロックを解除したら、API を作り直す（vaultRevision）。ロック中に読めなかった画面が、
 // 新しい API を見て読み直す。
 export function useEngineApisOf(runTarget: string | null, vaultRevision = 0): EngineApis {
-  const built = useMemo((): { apis: EngineApis; reads: ReadScope | null } => {
-    if (runTarget === null) return { apis: thisMachine, reads: null };
-    const reads = createReadScope();
+  const reads = useMemo(() => runTarget === null ? undefined : createReadScope(), [runTarget]);
+  const apis = useMemo((): EngineApis => {
+    if (runTarget === null) return thisMachine;
     const base = engineApiBase(runTarget);
-    const apis = engineApisAt(runTarget, {
+    return engineApisAt(runTarget, {
       config: createConfigApi(base, reads), recentConnections: createRecentConnectionsApi(base, reads),
-      keys: createKeysApi(base), knownHosts: createKnownHostsApi(base), remoteKeys: createRemoteKeysApi(base), vpn: createVPNApi(base),
-      diagnostics: createDiagnosticsApi(base), vault: createVaultApi(base), credentials: createCredentialsApi(base),
-      sftp: createSftpApis(base), snippets: createSnippetsApi(base), sync: createSyncApi(base), update: createUpdateApi(base),
-      about: createAboutApi(base), settings: createSettingsApi(base, () => runTargetTerminalSessionsApi(runTarget).shellProfiles()),
+      keys: createKeysApi(base, reads), knownHosts: createKnownHostsApi(base, reads), remoteKeys: createRemoteKeysApi(base), vpn: createVPNApi(base, reads),
+      diagnostics: createDiagnosticsApi(base), vault: createVaultApi(base, reads), credentials: createCredentialsApi(base),
+      sftp: createSftpApis(base), snippets: createSnippetsApi(base, reads), sync: createSyncApi(base, reads), update: createUpdateApi(base, reads),
+      about: createAboutApi(base, reads), settings: createSettingsApi(base, () => runTargetTerminalSessionsApi(runTarget, reads).shellProfiles(), reads),
     });
-    return { apis, reads };
     // vaultRevision は、作り直すきっかけとしてだけ使う。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runTarget, vaultRevision]);
-  useEffect(() => () => built.reads?.end(), [built]);
-  return built.apis;
+  }, [reads, runTarget, vaultRevision]);
+  // 画面が読み始める（部品の useEffect）より先に伝える。
+  useLayoutEffect(() => showForwardedEngine(runTarget), [runTarget]);
+  useEffect(() => () => reads?.end(), [reads]);
+  return apis;
 }
 
 export function EngineApisProvider({ apis, children }: { apis: EngineApis; children: ReactNode }) {

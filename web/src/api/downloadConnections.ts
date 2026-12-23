@@ -45,7 +45,7 @@ export class DownloadConnections {
         if (isReady) return;
         if (held.length === 0) held.push(await this.regain(signal));
         if (this.locks !== undefined) held.push(await takeAnyLock(this.locks, signal));
-        held.push(await takeConnection({ forwarded: false, file: true }, signal));
+        held.push(await takeConnection({ engine: null, file: true }, signal));
         isReady = true;
       },
       suspend: release,

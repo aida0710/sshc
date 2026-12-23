@@ -1,5 +1,6 @@
 import { localApiBase } from "./remoteEngines";
 import { apiClient } from "./client";
+import { readOptions, type ReadScope } from "./readScope";
 import { issueAction, postJSON, putJSON } from "./guards";
 import type { components } from "./schema";
 import { validateOpenAPISchema } from "./validators.generated";
@@ -63,11 +64,11 @@ const locallyExplainedVPNFailures = vpnProblemCodes;
 
 // createVPNApi is this API of the engine at base (engineApiBase): this machine's, or a run target's as this
 // machine's engine forwards it.
-export function createVPNApi(base: string): VPNApi {
+export function createVPNApi(base: string, reads?: ReadScope): VPNApi {
   return {
     async vpnOverview(options = {}) {
       const path = options.waitForRoutes === false ? `${base}/vpn?waitForRoutes=false` : `${base}/vpn`;
-      return validateOverview(await apiClient.read(path));
+      return validateOverview(await apiClient.read(path, readOptions(reads)));
     },
     async createVPNProfile(profile, secrets) {
       return validateOverview(
@@ -103,6 +104,7 @@ export function createVPNApi(base: string): VPNApi {
     async vpnLogs(name) {
       return validateLogs(
         await apiClient.read(`${profilePath(base, name)}/logs`, {
+          ...readOptions(reads),
           locallyHandledCodes: locallyExplainedVPNFailures,
         }),
       );

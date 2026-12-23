@@ -417,7 +417,8 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 	describeAlgorithmOffers(trace, config)
 	handshakeStarted := trace.now()
 	trace.say(connectionlog.Full, "SSHハンドシェイクを開始します。")
-	connection, channels, requests, err := newClientConn(deadline.ctx, conn, target.Address(), config)
+	transport := &receivingConn{Conn: conn}
+	connection, channels, requests, err := newClientConn(deadline.ctx, transport, target.Address(), config)
 	if err != nil {
 		err = withServerMethods(err, serverMethods)
 		trace.say(connectionlog.Detailed, "SSHハンドシェイクが停止しました（%s）。", connectionlog.Elapsed(trace.since(handshakeStarted)))
@@ -438,7 +439,7 @@ func (d Dialer) attemptHop(ctx context.Context, request hopConnection, hostKeys 
 	trace.say(connectionlog.Full, "サーバーのSSHバージョン：%s", connection.ServerVersion())
 	trace.say(connectionlog.Brief, "%sに接続しました（%d/%d）。", connectionTarget(target), hop, hops)
 	trace.stage(terminal.ConnectionAuthenticated, target, hop, hops)
-	return ssh.NewClient(connection, channels, requests), nil
+	return ssh.NewClient(receivingClientConn{Conn: connection, transport: transport}, channels, requests), nil
 }
 
 // authWithTrace は共有DialerのAuthを接続単位で複製し、安全な診断だけを
@@ -734,6 +735,9 @@ func newClientConn(
 // "Connection refused" を stderr へ書き、こちらから見えるのは「ハンドシェイクが
 // 通らなかった」だけになる。
 func withComplaints(err error, conn net.Conn) error {
+	if counted, ok := conn.(*receivingConn); ok {
+		conn = counted.Conn
+	}
 	command, ok := conn.(*commandconn.Conn)
 	if !ok {
 		return err

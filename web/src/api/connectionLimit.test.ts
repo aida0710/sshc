@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { longRequest, takeConnection, withinConnectionLimit } from "./connectionLimit";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { longRequest, showForwardedEngine, takeConnection, withinConnectionLimit, type LongRequest } from "./connectionLimit";
 
-const forwarded = { forwarded: true, file: false };
-const forwardedFile = { forwarded: true, file: true };
+const listOf = (engine: string): LongRequest => ({ engine, file: false });
+const forwarded = listOf("r100");
+const forwardedFile = { engine: "r100", file: true };
 
 // A request held open by a host that does not answer, until the test lets it end.
 function heldRequest() {
@@ -13,6 +14,9 @@ function heldRequest() {
 
 // Lets promises that are already due run.
 const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+beforeEach(() => showForwardedEngine("r100"));
+afterEach(() => showForwardedEngine(null));
 
 describe("withinConnectionLimit", () => {
   it("leaves the browser's other connections to this machine's requests while a host does not answer", async () => {
@@ -61,6 +65,37 @@ describe("withinConnectionLimit", () => {
   });
 });
 
+describe("画面に出していないエンジンへの要求", () => {
+  it("答えを待ち続けていても、画面に出しているエンジンの要求は待たずに送る", async () => {
+    const held = [heldRequest(), heldRequest(), heldRequest()];
+    const behind = held.map((request, index) => withinConnectionLimit(listOf(index === 0 ? "pelican" : "mirage"), undefined, request.send));
+
+    let listed = false;
+    const shown = withinConnectionLimit(listOf("r100"), undefined, async () => { listed = true; });
+    await settle();
+    expect(listed).toBe(true);
+
+    held.forEach((request) => request.finish());
+    await Promise.all([...behind, shown]);
+  });
+
+  it("画面に出すエンジンに選ぶと、待たせていた要求を送る", async () => {
+    const held = [heldRequest(), heldRequest()];
+    const behind = held.map((request) => withinConnectionLimit(listOf("pelican"), undefined, request.send));
+    let listed = false;
+    const chosen = withinConnectionLimit(listOf("mirage"), undefined, async () => { listed = true; });
+    await settle();
+    expect(listed).toBe(false);
+
+    showForwardedEngine("mirage");
+    await settle();
+    expect(listed).toBe(true);
+
+    held.forEach((request) => request.finish());
+    await Promise.all([...behind, chosen]);
+  });
+});
+
 describe("requests that carry a file", () => {
   it("leave one forwarded connection to the short requests, however many parts of a file are waiting", async () => {
     const parts = [heldRequest(), heldRequest(), heldRequest(), heldRequest()];
@@ -97,7 +132,7 @@ describe("requests that carry a file", () => {
     const sent: string[] = [];
     const part = (transfer: string, name: string) => {
       const held = heldRequest();
-      return { finish: held.finish, answer: withinConnectionLimit({ forwarded: false, file: true, transfer }, undefined, () => { sent.push(name); return held.send(); }) };
+      return { finish: held.finish, answer: withinConnectionLimit({ engine: null, file: true, transfer }, undefined, () => { sent.push(name); return held.send(); }) };
     };
     const first = ["a1", "a2", "a3", "a4", "a5", "a6"].map((name) => part("a", name));
     const second = ["b1", "b2"].map((name) => part("b", name));
@@ -116,12 +151,12 @@ describe("requests that carry a file", () => {
 describe("the last connection", () => {
   it("stays free for a short request while downloads, upload parts and a silent host hold the others", async () => {
     const ended: (() => void)[] = [];
-    for (let index = 0; index < 3; index += 1) ended.push(await takeConnection({ forwarded: false, file: true }, undefined));
+    for (let index = 0; index < 3; index += 1) ended.push(await takeConnection({ engine: null, file: true }, undefined));
     const parts = [heldRequest(), heldRequest()];
     const silent = [heldRequest(), heldRequest()];
     const sent: string[] = [];
     const answers = [
-      ...parts.map((held, index) => withinConnectionLimit({ forwarded: false, file: true, transfer: "a" }, undefined, () => { sent.push(`part${index}`); return held.send(); })),
+      ...parts.map((held, index) => withinConnectionLimit({ engine: null, file: true, transfer: "a" }, undefined, () => { sent.push(`part${index}`); return held.send(); })),
       ...silent.map((held, index) => withinConnectionLimit(forwarded, undefined, () => { sent.push(`silent${index}`); return held.send(); })),
     ];
     await settle();
@@ -139,9 +174,9 @@ describe("the last connection", () => {
 describe("longRequest", () => {
   it("limits an upload's parts, to this machine and across SSH, by the transfer they belong to", () => {
     expect(longRequest("PATCH", "/api/v1/sftp/web/uploads/u1?path=%2Fsrv%2Fa.bin&offset=0"))
-      .toEqual({ forwarded: false, file: true, transfer: "/api/v1/sftp/web/uploads/u1" });
+      .toEqual({ engine: null, file: true, transfer: "/api/v1/sftp/web/uploads/u1" });
     expect(longRequest("PATCH", "/api/v1/engines/r100/sftp/web/uploads/u1?path=%2Fsrv%2Fa.bin&offset=0"))
-      .toEqual({ forwarded: true, file: true, transfer: "/api/v1/engines/r100/sftp/web/uploads/u1" });
+      .toEqual({ engine: "r100", file: true, transfer: "/api/v1/engines/r100/sftp/web/uploads/u1" });
     expect(longRequest("POST", "/api/v1/sftp/web/uploads/u1")).toBeNull();
   });
 

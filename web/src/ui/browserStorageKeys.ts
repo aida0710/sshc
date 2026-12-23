@@ -42,4 +42,6 @@ export const localStorageKeys = {
 // sessionStorage belongs to one tab and ends with it.
 export const sessionStorageKeys = {
   sessionCSRF: "sshc.session.csrf",
+  // このタブで選んでいる sshc エンジンの接続名（空ならこのマシン）。再読み込みで同じものを出す（tabRunTarget.ts）。
+  runTarget: "sshc.remote-session.run-target.v1",
 } as const;

@@ -22,7 +22,7 @@ type relay struct {
 	localPort int
 	listener  net.Listener
 	server    *http.Server
-	transport *http.Transport
+	transport linkTransport
 
 	mutex  sync.Mutex
 	remote engineIdentity
@@ -30,13 +30,13 @@ type relay struct {
 
 func newRelay(link *hostLink) *relay {
 	r := &relay{link: link}
-	r.transport = &http.Transport{
+	r.transport = linkTransport{link: link, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return link.dialProven(ctx, r.currentRemote())
 		},
 		// 圧縮はブラウザと接続先のエンジンのあいだのことで、中継はそのまま運ぶ。
 		DisableCompression: true,
-	}
+	}}
 	// 終わった接続の上の待機中の HTTP の接続を捨てる。残すと次の要求がそれを使って失敗する。
 	link.whenEnded(r.transport.CloseIdleConnections)
 	return r
