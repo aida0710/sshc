@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
 import { samplePNG } from "./support/images";
-import { loseTerminalWebGLContext, placeholderImageBox, terminalCanvasCount, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
+import { drawnCharacterColumns, loseTerminalWebGLContext, placeholderImageBox, terminalCanvasCount, terminalKeyboard, waitForTerminalLayout } from "./support/terminal";
 
 // 置き場所文字を隠すことと、その上に画像を重ねることは、文字を描く側によって別々に壊れうる。WebGL から始める。
 test.use({ launchOptions: { args: [] }, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
@@ -24,7 +24,8 @@ function placeholderImage(): string {
   return [
     `\x1b_Ga=T,U=1,q=2,f=100,i=${imageId},c=${columns},r=${rows},p=1,m=1;${data.slice(0, half)}\x1b\\`,
     `\x1b_Gm=0,q=2;${data.slice(half)}\x1b\\`,
-    ...cells.map((line) => `\x1b[38;2;${color}m${line}\x1b[39m\n`),
+    ...cells.map((line) => `\x1b[38;2;${color}m${line}\x1b[39m|\n`),
+    `${"x".repeat(columns)}|\n`,
   ].join("");
 }
 
@@ -77,6 +78,10 @@ test("置き場所文字の所にkittyの画像を描き、描き方・大きさ
     await expect.poll(async () => (await placeholderImageBox(page))?.right ?? 0).toBeGreaterThan(0);
     expect((await drawnBox(page)).top).toBeLessThanOrEqual(first.top + 1);
     await expect(page.getByRole("region", { name: /^Terminal for / })).not.toContainText("\u{10eeee}");
+    // 置き場所文字は書体に無く、幅が1マスと違う。後ろの文字は、ふつうの文字の行と同じ列に並ぶ。
+    await expect.poll(() => drawnCharacterColumns(page, "|", rows + 1)).toHaveLength(rows + 1);
+    const edges = await drawnCharacterColumns(page, "|", rows + 1);
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(1);
   });
 
   await test.step("開き直しても出て、消す命令で文字も残さず消える", async () => {

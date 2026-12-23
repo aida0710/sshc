@@ -4,6 +4,7 @@ import { hideKittyPlaceholders } from "./hideKittyPlaceholders";
 import { placeVirtualKittyImages } from "./kittyAddonImages";
 import { attachKittyImageGuard, type KittyImageLimits } from "./kittyImageGuard";
 import { attachKittyPlaceholderLayer } from "./kittyPlaceholderLayer";
+import { alignKittyPlaceholders } from "./kittyPlaceholderWidth";
 import { createKittyVirtualPlacements, type KittyVirtualPlacements } from "./kittyVirtualPlacements";
 
 export type KittyImages = IDisposable & { readonly virtualPlacements: KittyVirtualPlacements };
@@ -24,6 +25,7 @@ export function attachKittyImages(view: Terminal, addon: ImageAddon, { virtualPl
   });
   const addonImages = placeVirtualKittyImages(addon, virtualPlacements);
   const hiddenPlaceholders = hideKittyPlaceholders(view);
+  const alignedPlaceholders = alignKittyPlaceholders(view);
   const placeholderLayer = attachKittyPlaceholderLayer(view, virtualPlacements);
   const guard = attachKittyImageGuard({
     parser: view.parser,
@@ -40,6 +42,7 @@ export function attachKittyImages(view: Terminal, addon: ImageAddon, { virtualPl
       guard.dispose();
       placeholderLayer.dispose();
       hiddenPlaceholders.dispose();
+      alignedPlaceholders.dispose();
       virtualPlacements.clear();
     },
   };
