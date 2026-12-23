@@ -18,7 +18,7 @@ func TestSFTPHelpStatesTheEngineDefaults(t *testing.T) {
 	}
 	for _, want := range []string{
 		fmt.Sprintf("(engine default %d)", sftpcore.DefaultLargeFileThreshold>>20),
-		fmt.Sprintf("(engine default %d; 1 disables)", sftpcore.DefaultLargeFileParallelism),
+		fmt.Sprintf("(put: engine default %d; get: 1 unless given)", sftpcore.DefaultLargeFileParallelism),
 		fmt.Sprintf("(engine default %d)", sftpcore.DefaultLargeFileChunkBytes>>20),
 	} {
 		if !strings.Contains(help, want) {
