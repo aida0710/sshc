@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useTranslate } from "../i18n/context";
 import { FloatNoticeLayer, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
 import { IconButton } from "../ui/IconButton";
+import { NoticeCountdownBar, noticeCountdownFrame } from "../ui/NoticeCountdownBar";
 import { Icon } from "../ui/icons";
 import { useClipboardCopy } from "../ui/useClipboardCopy";
 import { useNoticeHold } from "../ui/useNoticeHold";
@@ -44,17 +45,19 @@ function LocalhostForwardNoticeCard({ notice, placement, onStop, onDismiss }: {
   const { holding, handlers } = useNoticeHold();
   const pageVisible = usePageVisible();
   const settled = notice.phase !== "forwarding";
+  // 載せているあいだと裏にいるあいだは時計を止め、動かし直すときに最初から数える。
+  const counting = settled && !holding && pageVisible;
   useEffect(() => {
-    if (!settled || holding || !pageVisible) return;
+    if (!counting) return;
     const timer = window.setTimeout(onDismiss, localhostForwardNoticeMs);
     return () => window.clearTimeout(timer);
-  }, [settled, holding, pageVisible, onDismiss]);
+  }, [counting, onDismiss]);
   const about = { machine: notice.machine, destination: notice.destination };
   return (
     <div
       data-localhost-forward-notice={notice.phase}
       data-placement={placement}
-      className="sshc-float-notice pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-md border border-line bg-toolbar/95 py-2 pl-3 pr-1 text-xs text-ink shadow-float backdrop-blur"
+      className={`sshc-float-notice pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-md border border-line bg-toolbar/95 py-2 pl-3 pr-1 text-xs text-ink shadow-float backdrop-blur ${noticeCountdownFrame}`}
       {...handlers}
     >
       <div key={notice.phase} className="sshc-notice-swap flex min-w-0 grow items-start gap-2">
@@ -73,6 +76,8 @@ function LocalhostForwardNoticeCard({ notice, placement, onStop, onDismiss }: {
       <IconButton label={t("floatNotice.dismiss")} size="compact" onClick={onDismiss}>
         <Icon name="close" className="size-3" />
       </IconButton>
+      {/* 止めているあいだは、数え直す前の長さ（端から端まで）で止めておく。 */}
+      {settled ? <NoticeCountdownBar key={String(counting)} remainingMs={localhostForwardNoticeMs} paused={!counting} /> : null}
     </div>
   );
 }
