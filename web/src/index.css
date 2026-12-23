@@ -1006,6 +1006,15 @@
 .sshc-command-gutter-mark[data-status="running"] {
   background: var(--ui-notice-ink);
 }
+/* 置き場所文字の所に描く kitty の画像（kittyPlaceholderLayer.ts）。WebGL の描画は、あとから画面に足される canvas なので、
+   その上に出すために重なりの順を持つ。 */
+.sshc-kitty-placeholder-images {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
 /* The line under a link a terminal opens (linkUnderlines.ts). Each element covers the link's cells on one row,
    and the line sits 1px above the row's bottom. */
 .sshc-link-underlines {

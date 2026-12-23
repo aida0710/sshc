@@ -1,3 +1,5 @@
+import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
+
 // 選択用の層（selectionOverlay.ts）は、画面の行を透明な文字で画面の上に重ね、選ぶのをブラウザに任せる。層の文字の
 // 幅は字体が決めるが、画面の文字はマスに置かれる。WebGL のマスは画面の画素にそろえて丸めた幅で、ASCII の字体の
 // 幅より細い。日本語の字（2マス）や罫線は、層では字体の幅（多くは1em）になる。ずれは行の右へ行くほど大きく
@@ -25,7 +27,7 @@ export function screenCharacters(line: ScreenLine | undefined, cols: number, reu
     if (cell === undefined) break;
     const cells = cell.getWidth();
     if (cells === 0) continue;
-    const chars = cell.getChars();
+    const chars = withoutKittyPlaceholders(cell.getChars());
     characters.push({ chars: chars === "" ? " " : chars, cells });
     if (chars.trim() !== "") lastFilled = characters.length - 1;
   }

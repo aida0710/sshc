@@ -598,9 +598,11 @@ Images are drawn inside the terminal. Try them with `chafa`, `img2sixel`, `timg`
 | --- | --- |
 | SIXEL | Everything |
 | iTerm2 inline images (OSC 1337 File=) | PNG, JPEG, and GIF, also when the file size in bytes (`size=`) is omitted. It does not animate |
-| The kitty graphics protocol (experimental) | Only images sent as data |
+| The kitty graphics protocol (experimental) | Only images sent as data, including those shown at the position of text (Unicode placeholders) |
 
-Sending a kitty image by file path or shared memory is not supported, and sshc says so when a program asks.
+An image sent with Unicode placeholders moves with the text when the screen scrolls or is redrawn. Selecting and copying it leaves out the characters that mark its position.
+
+Sending a kitty image by file path or shared memory, animations, and placements relative to another image are not supported, and sshc says so when a program asks.
 
 ### Image limits
 
@@ -610,6 +612,7 @@ Sending a kitty image by file path or shared memory is not supported, and sshc s
 | Size of a single image | 4096 × 4096 pixels | Not shown |
 | Kitty image as sent | About 7.5 MB | Not accepted |
 | Kitty images sent only to be stored (`a=t`) | Another 32 MB | The next one is refused |
+| Kitty images shown at the position of text (`U=1`) | Another 32 MB | The oldest are dropped |
 | Placing a stored kitty image (`a=p`) | Four 4096 × 4096 images a second | The rest are refused |
 | zlib-compressed image (`o=z`) | Inflates to its declared size | Not shown when it inflates past it |
 

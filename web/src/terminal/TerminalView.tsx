@@ -30,6 +30,7 @@ import { customPaletteList, customPaletteOf, paletteAttributes } from "./customP
 import { defaultTint } from "./appearance";
 import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
 import { attachImeKeys } from "./imeKeys";
+import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
 import { attachSelectionOverlay } from "./selectionOverlay";
 import { cellAtPoint, linkAtPoint, type ScreenPoint } from "./tappedLink";
 import { useTouchTerminal } from "./touchMode";
@@ -451,7 +452,7 @@ export function TerminalView({
   const [quickCommandSelection, setQuickCommandSelection] = useState("");
   // パネルは、「…」のメニューかショートカットで開いたときに選んでいた文字から始まる。
   function openQuickCommands() {
-    setQuickCommandSelection(terminal.current?.getSelection() ?? "");
+    setQuickCommandSelection(withoutKittyPlaceholders(terminal.current?.getSelection() ?? ""));
     setQuickCommandsOpen(true);
   }
   const [overflowOpen, setOverflowOpen] = useState(false);

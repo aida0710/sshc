@@ -17,6 +17,7 @@ function guarded({ storedOnlyByteLimit = 1000 } = {}) {
   const guard = attachKittyImageGuard({
     parser: terminal.parser,
     images: { reset: () => undefined },
+    handing: () => undefined,
     // Four pixels at most, so the placement budget is 16 pixels a second.
     limits: { pixelLimit: 4, imageByteLimit: 1000, storedOnlyByteLimit },
     answer: (response) => answers.push(response),

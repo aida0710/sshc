@@ -1,3 +1,5 @@
+import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
+
 type SelectableTerminal = { hasSelection(): boolean; getSelection(): string };
 type HTMLSerializer = { serializeAsHTML(options: { onlySelection: boolean; includeGlobalBackground: boolean }): string };
 
@@ -9,7 +11,7 @@ type HTMLSerializer = { serializeAsHTML(options: { onlySelection: boolean; inclu
 // selected.
 export function selectionWithColors(view: SelectableTerminal, serializer: HTMLSerializer): { text: string; html: string } | null {
   if (!view.hasSelection()) return null;
-  const text = view.getSelection();
+  const text = withoutKittyPlaceholders(view.getSelection());
   if (text === "") return null;
-  return { text, html: serializer.serializeAsHTML({ onlySelection: true, includeGlobalBackground: true }) };
+  return { text, html: withoutKittyPlaceholders(serializer.serializeAsHTML({ onlySelection: true, includeGlobalBackground: true })) };
 }

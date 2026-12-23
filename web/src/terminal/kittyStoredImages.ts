@@ -5,7 +5,7 @@
 // The addon keeps at most this many kitty images and drops undisplayed ones
 // beyond it. The ledger drops its oldest entry at the same count; it does not
 // copy the addon's choice of which image goes.
-const maxStoredImages = 256;
+export const maxStoredKittyImages = 256;
 
 // The addon decodes a stored image again for every placement, as much work as
 // the first time: about 75 ms for 4096 × 4096 pixels in Chromium on the
@@ -57,7 +57,7 @@ export function createKittyStoredImages({ pixelLimit, storedOnlyByteLimit, now }
       const key = id ?? `unnamed-${unnamed++}`;
       images.delete(key);
       images.set(key, image);
-      if (images.size > maxStoredImages) images.delete(images.keys().next().value!);
+      if (images.size > maxStoredKittyImages) images.delete(images.keys().next().value!);
     },
     deleted(id) {
       images.delete(id);

@@ -1,4 +1,5 @@
 import type { PastedItem } from "./kittyClipboard";
+import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
 import { matchesShortcut } from "../keyconfig/bindings";
 import { currentBindings } from "../keyconfig/presets";
 export type TerminalClipboardSettings = {
@@ -99,7 +100,7 @@ export function attachTerminalClipboard({
   let active = true;
   const copySelection = ({ announce }: { announce: boolean }) => {
     if (!terminal.hasSelection()) return;
-    const text = terminal.getSelection();
+    const text = withoutKittyPlaceholders(terminal.getSelection());
     if (text === "") return;
     void clipboard.writeText(text).then(() => {
       if (announce && active) copied?.();

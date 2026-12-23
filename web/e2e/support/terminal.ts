@@ -246,6 +246,28 @@ export function drawnImagePixels(page: Page): Promise<number> {
   }, SHOWN);
 }
 
+// placeholderImageBox は、置き場所文字の所に描かれた kitty の画像の範囲を、ターミナルの左上からの画素で返す。何も
+// 描かれていなければ null。
+export function placeholderImageBox(page: Page): Promise<{ left: number; top: number; right: number; bottom: number } | null> {
+  return page.locator(SCREEN).evaluate((screen) => {
+    const canvas = screen.querySelector<HTMLCanvasElement>("canvas.sshc-kitty-placeholder-images");
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return null;
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const columns: number[] = [];
+    const rows: number[] = [];
+    for (let index = 0; index < canvas.width * canvas.height; index += 1) {
+      if (data[index * 4 + 3] === 0) continue;
+      columns.push(index % canvas.width);
+      rows.push(Math.floor(index / canvas.width));
+    }
+    if (columns.length === 0) return null;
+    const minimum = (values: number[]) => values.reduce((least, value) => Math.min(least, value));
+    const maximum = (values: number[]) => values.reduce((most, value) => Math.max(most, value));
+    return { left: minimum(columns), top: minimum(rows), right: maximum(columns) + 1, bottom: maximum(rows) + 1 };
+  });
+}
+
 // The left edge in pixels of the first `character` on each drawn row, for the
 // first `rows` rows that contain it. Only the DOM renderer draws rows as text.
 export function drawnCharacterColumns(page: Page, character: string, rows: number): Promise<number[]> {
