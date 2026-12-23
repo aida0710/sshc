@@ -61,7 +61,7 @@ describe("application shortcuts", () => {
     fireEvent.click(assign);
     fireEvent.keyDown(assign, { key: "ArrowUp", altKey: true, shiftKey: true });
 
-    const message = "Alt+Shift+↑ is already assigned to “Next session”. Press another key, or clear that binding first.";
+    const message = "Alt+Shift+↑ is already assigned to “Previous session”. Press another key, or clear that binding first.";
     const row = assign.closest<HTMLElement>("[data-field-row]")!;
     expect(within(row).getByText(message)).toBeVisible();
     expect(assign).toHaveAccessibleDescription(message);

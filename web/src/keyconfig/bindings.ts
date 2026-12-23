@@ -27,9 +27,10 @@ export const defaultBindings = {
   closeSession: [],
   // Ctrl+Shift+T（ほかのターミナルとブラウザの「閉じたタブを開く」）はブラウザが取るので、ユーザーが選ぶまで空ける。
   undoCloseSession: [],
-  // 前後のセッションは Alt+Shift と上下の矢印（ユーザーの判断、2026-12-22。↑ が次、↓ が前）。
-  nextSession: ["Alt+Shift+ArrowUp"],
-  previousSession: ["Alt+Shift+ArrowDown"],
+  // 前後のセッションは Alt+Shift と上下の矢印。サイドバーで下に出ている行が次、上に出ている行が前なので、矢印の
+  // 向きに動く（ユーザーの判断、2026-12-23）。
+  nextSession: ["Alt+Shift+ArrowDown"],
+  previousSession: ["Alt+Shift+ArrowUp"],
   // 前後に見ていたセッションは、Ctrl+Alt と左右の矢印。Mac には同じ形の Ctrl+⌘ と矢印も置く。設定の画面とコマンド検索は
   // 並びの先頭を見せるので、矢印を先に置く。
   // - ブラウザの戻る・進む（Alt+←／→、Mac の ⌘[／⌘]）と、入力欄で単語を選ぶ Mac の ⌥⇧←／→ は取らない。

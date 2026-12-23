@@ -13,12 +13,14 @@ function ShortcutHarness({ ready, openPalette }: { ready: boolean; openPalette: 
     enabled: ready,
     shortcuts: defaultBindings,
     terminalFace: false,
-    orderedSessions: [],
+    sidebarSessions: [],
+    currentSession: null,
     activeSessionId: null,
     panes: [],
     splitBesideActive: {},
     navigate: ignoreNavigation,
     showSession: ignoreSession,
+    showSessionOnRunTarget: ignoreSession,
     openPalette,
     requestSession: ignoreSession,
     toggleNavigation: ignoreNavigation,
@@ -77,7 +79,6 @@ describe("useAppShortcuts", () => {
 
 describe("useAppShortcuts on the terminal screen", () => {
   const bindings = { ...defaultBindings, newSession: ["Alt+N"], closeSession: ["Alt+W"], nextPane: ["Alt+]"], previousPane: ["Alt+["], splitRight: ["Alt+R"], splitBelow: ["Alt+D"], toggleNavigation: ["Alt+B"] };
-  const session = (id: string) => ({ id, kind: "shell" as const, workspaceId: "default", title: id, startedAt: "2026-10-31T00:00:00Z", state: "connected" as const, problem: "" });
   function press(key: string) {
     document.dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true }));
   }
@@ -90,12 +91,14 @@ describe("useAppShortcuts on the terminal screen", () => {
       enabled: true,
       shortcuts: bindings,
       terminalFace: true,
-      orderedSessions: [session("one"), session("two"), session("three")],
+      sidebarSessions: [],
+      currentSession: null,
       activeSessionId: "two",
       panes,
       splitBesideActive,
       navigate: ignoreNavigation,
       showSession,
+      showSessionOnRunTarget: ignoreSession,
       openPalette: ignoreNavigation,
       requestSession,
       toggleNavigation,
@@ -159,12 +162,14 @@ describe("useAppShortcuts for the remote session", () => {
       enabled: true,
       shortcuts: defaultBindings,
       terminalFace: true,
-      orderedSessions: [],
+      sidebarSessions: [],
+      currentSession: null,
       activeSessionId: null,
       panes: [],
       splitBesideActive: {},
       navigate: ignoreNavigation,
       showSession: ignoreSession,
+      showSessionOnRunTarget: ignoreSession,
       openPalette: ignoreNavigation,
       requestSession: ignoreSession,
       toggleNavigation: ignoreNavigation,
@@ -213,6 +218,58 @@ describe("useAppShortcuts for the remote session", () => {
   });
 });
 
+describe("前後のセッションのキー", () => {
+  function setUp({ currentSessionId, terminalFace = true }: { currentSessionId: string; terminalFace?: boolean }) {
+    const showSessionOnRunTarget = vi.fn();
+    const row = (sessionId: string) => ({ runTarget: null, sessionId, listed: true });
+    renderHook(() => useAppShortcuts({
+      enabled: true,
+      shortcuts: defaultBindings,
+      terminalFace,
+      sidebarSessions: [row("top"), row("middle"), row("bottom")],
+      currentSession: { runTarget: null, sessionId: currentSessionId },
+      activeSessionId: currentSessionId,
+      panes: [],
+      splitBesideActive: {},
+      navigate: ignoreNavigation,
+      showSession: ignoreSession,
+      showSessionOnRunTarget,
+      openPalette: ignoreNavigation,
+      requestSession: ignoreSession,
+      toggleNavigation: ignoreNavigation,
+      runTargets: [null],
+      selectedRunTarget: null,
+      chooseRunTarget: ignoreNavigation,
+      sessionHistory: noSessionHistory,
+    }));
+    return showSessionOnRunTarget;
+  }
+  function press(key: "ArrowUp" | "ArrowDown"): KeyboardEvent {
+    const pressed = new KeyboardEvent("keydown", { key, altKey: true, shiftKey: true, bubbles: true, cancelable: true });
+    document.dispatchEvent(pressed);
+    return pressed;
+  }
+
+  it("Alt+Shift+↓ で1つ下の行へ、Alt+Shift+↑ で1つ上の行へ移る", () => {
+    const show = setUp({ currentSessionId: "middle" });
+    press("ArrowDown");
+    press("ArrowUp");
+    expect(show.mock.calls).toEqual([[{ runTarget: null, sessionId: "bottom" }], [{ runTarget: null, sessionId: "top" }]]);
+  });
+
+  it.each([["bottom", "ArrowDown"], ["top", "ArrowUp"]] as const)("端の行（%s）で %s を押しても何も起こらず、ターミナルへも渡さない", (currentSessionId, key) => {
+    const show = setUp({ currentSessionId });
+    expect(press(key).defaultPrevented).toBe(true);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("ターミナルの外では、端の行でも、見ていたセッションへ戻る", () => {
+    const show = setUp({ currentSessionId: "bottom", terminalFace: false });
+    press("ArrowDown");
+    expect(show.mock.calls).toEqual([[{ runTarget: null, sessionId: "bottom" }]]);
+  });
+});
+
 describe("useAppShortcuts for the session history", () => {
   function setUp(history: { canGoBack: boolean; canGoForward: boolean }) {
     const go = vi.fn();
@@ -220,12 +277,14 @@ describe("useAppShortcuts for the session history", () => {
       enabled: true,
       shortcuts: defaultBindings,
       terminalFace: true,
-      orderedSessions: [],
+      sidebarSessions: [],
+      currentSession: null,
       activeSessionId: null,
       panes: [],
       splitBesideActive: {},
       navigate: ignoreNavigation,
       showSession: ignoreSession,
+      showSessionOnRunTarget: ignoreSession,
       openPalette: ignoreNavigation,
       requestSession: ignoreSession,
       toggleNavigation: ignoreNavigation,

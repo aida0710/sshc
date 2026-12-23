@@ -19,9 +19,9 @@ describe("matchesShortcut", () => {
 });
 
 describe("defaultBindings", () => {
-  it("Alt+Shift+↑ で次のセッションへ、Alt+Shift+↓ で前のセッションへ移る", () => {
-    expect(matchesShortcut(keyDown("ArrowUp", { altKey: true, shiftKey: true }), "nextSession", defaultBindings)).toBe(true);
-    expect(matchesShortcut(keyDown("ArrowDown", { altKey: true, shiftKey: true }), "previousSession", defaultBindings)).toBe(true);
+  it("Alt+Shift+↓ で次のセッションへ、Alt+Shift+↑ で前のセッションへ移る", () => {
+    expect(matchesShortcut(keyDown("ArrowDown", { altKey: true, shiftKey: true }), "nextSession", defaultBindings)).toBe(true);
+    expect(matchesShortcut(keyDown("ArrowUp", { altKey: true, shiftKey: true }), "previousSession", defaultBindings)).toBe(true);
   });
 
   it("Ctrl+Alt と左右の矢印で、前後に見ていたセッションへ移る。Mac では Ctrl+⌘ と矢印も効く", () => {
@@ -38,8 +38,8 @@ describe("defaultBindings", () => {
   });
 
   it("設定の画面とコマンド検索で最初に見せるキーは、矢印のほうにする", () => {
-    expect(shortcutLabel(defaultBindings.nextSession[0]!)).toBe("Alt+Shift+↑");
-    expect(shortcutLabel(defaultBindings.previousSession[0]!)).toBe("Alt+Shift+↓");
+    expect(shortcutLabel(defaultBindings.nextSession[0]!)).toBe("Alt+Shift+↓");
+    expect(shortcutLabel(defaultBindings.previousSession[0]!)).toBe("Alt+Shift+↑");
     expect(shortcutLabel(defaultBindings.navigateBack[0]!)).toBe("Ctrl+Alt+←");
     expect(shortcutLabel(defaultBindings.navigateForward[0]!)).toBe("Ctrl+Alt+→");
   });

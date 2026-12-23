@@ -59,19 +59,49 @@ test("edits shortcuts, keeps them after reload and uses them in a live terminal"
   await terminalKeyboard(page).focus();
   await page.keyboard.press("Alt+h");
   await expect(page).toHaveURL(/\/$/);
-  await page.keyboard.press("Alt+Shift+ArrowUp");
-  await expect(page).toHaveURL(/\/terminal$/);
-  await openLocalShell(page);
-  const rows = page.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  // 新しいセッションが表示されるまで待つ。その前に押すと、1つ目から前へ移る。
-  await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
   await page.keyboard.press("Alt+Shift+ArrowDown");
-  await expect(rows.nth(0).locator('[aria-current="true"]')).toBeVisible();
-  await page.keyboard.press("Alt+Shift+ArrowUp");
-  await expect(rows.nth(1).locator('[aria-current="true"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/terminal$/);
 });
 
+test("Alt+Shift+↓ と Alt+Shift+↑ で、サイドバーの1つ下と1つ上のセッションへ移り、端では何も起こらない", async ({ page, installation }) => {
+  const frames: string[] = [];
+  page.on("websocket", (socket) => socket.on("framesent", ({ payload }) => {
+    frames.push(typeof payload === "string" ? payload : payload.toString("utf8"));
+  }));
+  await openApplication(page, installation);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await nav.getByRole("button", { name: "New workspace" }).click();
+  const naming = page.getByRole("dialog");
+  await naming.getByRole("textbox").fill("api");
+  await naming.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(naming).toBeHidden();
+  const rows = nav.getByRole("list", { name: "Open sessions" }).getByRole("listitem");
+  const picker = page.getByRole("dialog", { name: "New session" });
+  // Main・api・Main の順に開くと、サイドバーでは Main の2つが上、api の1つが下になり、開いた順とは変わる。
+  for (const [index, workspace] of ["Main", "api", "Main"].entries()) {
+    await nav.getByRole("button", { name: `Open a session in ${workspace}` }).click();
+    await picker.getByRole("button", { name: /^Local shell, localhost/ }).click();
+    await expect(rows).toHaveCount(index + 1);
+  }
+  const shown = (index: number) => rows.nth(index).locator('[aria-current="true"]');
+  await expect(shown(1)).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/);
+  await terminalKeyboard(page).focus();
+
+  await page.keyboard.press("Alt+Shift+ArrowUp");
+  await expect(shown(0)).toBeVisible();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await expect(shown(1)).toBeVisible();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await expect(shown(2)).toBeVisible();
+
+  // いちばん下で押しても、上へ回らず、ターミナルのプログラムにも届かない（xterm.js は ESC [ 1 ; 4 B を送る）。
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await page.keyboard.press("Alt+Shift+ArrowUp");
+  await expect(shown(1)).toBeVisible();
+  expect(frames.filter((frame) => frame.includes("\u001b[1;4"))).toEqual([]);
+});
 
 test("keeps Ctrl+F inside Terminal and leaves browser Find available on other pages", async ({ page, installation }) => {
   await page.addInitScript(() => {

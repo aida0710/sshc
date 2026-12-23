@@ -57,6 +57,7 @@ import { notificationsComeFromAndroid } from "./ui/browserNotifications";
 import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
 import { useSessionListGrouping } from "./terminal/sessionListGrouping";
 import { useActivityNeedsAttention, useActivitySources, useSelectedRunTargetActivity } from "./terminal/useSessionActivity";
+import { useSidebarSessionOrder } from "./terminal/useSidebarSessionOrder";
 import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
 import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
 import { useSessionHistory } from "./terminal/useSessionHistory";
@@ -413,24 +414,6 @@ export function App({
     recording: terminalFace && terminalSessions.loaded,
     jumping: sessionJump.jumping !== null, isGone: isClosedSession, show: sessionJump.show,
   });
-  const appActionContext: AppActionContext = {
-    terminalFace,
-    orderedSessions: terminalSessions.sessions,
-    activeSessionId,
-    panes,
-    splitBesideActive,
-    navigate,
-    showSession,
-    openPalette,
-    requestSession,
-    toggleNavigation,
-    runTargets: runTargetList,
-    selectedRunTarget: runTargets.selected,
-    chooseRunTarget: chooseRunTargetHere,
-    sessionHistory,
-    ...(closedSessionUndo.canUndo ? { undoCloseSession: () => void closedSessionUndo.undoClose() } : {}),
-  };
-  useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
 
   // Transfers run in the engine, so the queue keeps up even while this tab is
   // hidden; a couple of seconds is fast enough for progress and cheap enough
@@ -460,6 +443,31 @@ export function App({
     runTarget: runTargets.selected, sessions: terminalSessions.sessions, workspaces: terminalWorkspaces.workspaces,
     unread: unreadSessions, seenByRunTarget, others: runTargets.others,
   });
+  const sidebarSessions = useSidebarSessionOrder(activitySources);
+  const currentSession = useMemo(
+    () => sessionJump.jumping ?? (activeSessionId === null ? null : { runTarget: runTargets.selected, sessionId: activeSessionId }),
+    [activeSessionId, runTargets.selected, sessionJump.jumping],
+  );
+  const appActionContext: AppActionContext = {
+    terminalFace,
+    sidebarSessions,
+    currentSession,
+    activeSessionId,
+    panes,
+    splitBesideActive,
+    navigate,
+    showSession,
+    showSessionOnRunTarget: sessionJump.show,
+    openPalette,
+    requestSession,
+    toggleNavigation,
+    runTargets: runTargetList,
+    selectedRunTarget: runTargets.selected,
+    chooseRunTarget: chooseRunTargetHere,
+    sessionHistory,
+    ...(closedSessionUndo.canUndo ? { undoCloseSession: () => void closedSessionUndo.undoClose() } : {}),
+  };
+  useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });
   const sessionsNeedAttention = useActivityNeedsAttention(activitySources);
   const overviewEntries = useSelectedRunTargetActivity(activitySources);
   useUnseenBlockedProgramNotifications(terminalSessions.sessions, seenProgramStatus, { t, onOpenSession: showSession });

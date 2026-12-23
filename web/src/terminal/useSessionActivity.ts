@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import { useTranslate } from "../i18n/context";
-import { interfaceState, useThisMachineSettings } from "../settings/settingsStore";
 import { activityNeedsAttention, activitySessions, type ActivitySession, type RunTargetActivitySource } from "./sessionActivity";
 import type { UnreadSessions } from "./terminalNotifications";
 import type { RunTargetSessions } from "./useOtherRunTargetSessions";
 import { seenOn, type SeenProgramStatusByRunTarget } from "./useSeenProgramStatus";
+import { useShowsHiddenWorkspaces } from "./workspaceTreeState";
 
 const noUnread: UnreadSessions = new Set();
 
@@ -29,11 +29,6 @@ export function useActivitySources({ runTarget, sessions, workspaces, unread, se
       .filter((other) => other.runTarget !== runTarget)
       .map((other) => ({ ...other, unread: noUnread, seenProgramStatus: seenOn(seenByRunTarget, other.runTarget) })),
   ], [others, runTarget, seenByRunTarget, sessions, unread, workspaces]);
-}
-
-// useShowsHiddenWorkspaces は、隠したワークスペースもサイドバーに出すと選んでいるか。
-function useShowsHiddenWorkspaces(): boolean {
-  return interfaceState(useThisMachineSettings().document, "showHiddenTerminalWorkspaces") === "true";
 }
 
 // useActivityNeedsAttention は、待っているか失敗したセッションが、どこかのエンジンにあるか。畳んだサイドバーの

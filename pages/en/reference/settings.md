@@ -125,7 +125,7 @@ A key that another action already has is not accepted: the name of that action a
 
 | Action | Default keys |
 |---|---|
-| Next session, previous session | Alt+Shift+Up, Alt+Shift+Down |
+| Next session (one down in the sidebar), previous session (one up) | Alt+Shift+Down, Alt+Shift+Up |
 | Back and forward in session history (also Control+Command+Left / Right on a Mac) | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
 | Previous/next remote session | Alt+Shift+PageDown / Alt+Shift+PageUp |
 | Remote session 1 to 9 (Command on a Mac) | Ctrl+1 to Ctrl+9 |
@@ -137,6 +137,7 @@ Some actions have no default keys because the ones other terminals use (Ctrl+Shi
 
 - Text size, like a pinch, changes only that terminal and is not saved automatically. To save it, press **Make default** beside the size shown at the terminal's top right ([Text size](/en/features/terminal#text-size)).
 - Closing a session asks first only when work is going on in it, as its × does ([Closing a session](/en/features/terminal#closing-a-session)).
+- The next and previous session are the ones just below and just above in the sidebar as it is shown. On the last and the first session, the keys do nothing. Sessions in folded workspaces are passed over.
 - Alt+Shift+Up / Down for the next and previous session, and Ctrl+Alt+Left / Right (and Control+Command+Left / Right on a Mac) for session history, do not reach the program in the terminal. If you use a program that needs them, such as Emacs, clear them under **Keyboard shortcuts**. When your Linux desktop switches workspaces with Ctrl+Alt and the arrows, and for Ctrl+Win with Left / Right on Windows (switching virtual desktops), the OS takes them first; use Alt+[ / ] there.
 - Back and forward in session history move to the sessions you were viewing, across workspaces and remote sessions. Closed sessions are skipped, and the sidebar scrolls to the row of the session you land on. The history belongs to the browser tab and is separate from the browser's and Android's Back. Command search lists both too.
 - A remote session's number is its place in the **Remote session** list; the first is localhost. While there is no remote session with a number, its key goes to the program in the terminal, where Ctrl+3 to Ctrl+8 are control characters such as Escape.
