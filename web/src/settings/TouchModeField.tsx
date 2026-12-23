@@ -1,12 +1,13 @@
 import { useTranslate } from "../i18n/context";
 import { useDetectedTouchMode, withTouchMode, type FixedTouchMode, type TouchMode } from "../terminal/touchMode";
-import { CheckboxField, sizedControl } from "../ui/form";
+import { CheckboxField, hintText, sizedControl } from "../ui/form";
 import { presetInterfaceOf } from "./presetInterface";
 import { SettingRow } from "./SettingRow";
 import { usePresetInterfaceEdit, useSettingsDraft } from "./settingsDraftContext";
 
-// How terminals take touch in the preset being edited, the same choice as in a terminal's "…" (which changes the
-// preset this machine uses, at once), and whether a touch terminal underlines its links.
+// 編集しているプリセットのターミナルが、タッチをどう扱うか。ターミナルの［…］の同じ設定は、このマシンが使う
+// プリセットをすぐ変える。タッチのターミナルでリンクに下線を引くかも、ここで選ぶ。タッチの扱いは、行とタブの
+// メニューの開き方（terminal/mouseDesktop.ts）も決めるので、そのことを添える。
 export function TouchModeField({ presetId }: { presetId: string }) {
   const t = useTranslate();
   const settings = presetInterfaceOf(useSettingsDraft().document, presetId);
@@ -28,6 +29,7 @@ export function TouchModeField({ presetId }: { presetId: string }) {
             <option value="mouse">{t("terminal.touchModeMouseShort")}</option>
           </select>
         </div>
+        <p className={hintText}>{t("terminal.touchModeMenuHint")}</p>
         <CheckboxField label={t("terminal.touchLinkUnderlinesLabel")} hint={t("terminal.touchLinkUnderlinesHint")}
           checked={settings.hideTouchLinkUnderlines !== true}
           onChange={(checked) => editInterface("hideTouchLinkUnderlines", (current) => ({ ...current, hideTouchLinkUnderlines: !checked }))} />

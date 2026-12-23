@@ -91,12 +91,15 @@ var (
 //   - 接続先の作成と履歴からの復元: 行き先が変わる割り当ての確認への答え（authenticationRoutes）。答えが無ければ、
 //     authentication_routes_changed と行き先の一覧で断る
 //
+// 18 は、設定のプリセットの画面の設定（interface）から、PC 向けの表示（desktopOptimization）を除いた番号である。
+// これを切った 17 の相手の設定を、18 の画面が断り、17 の画面が送るその設定を、18 の相手が断る。
+//
 // 上げたリリースでは、実行先の sshc も更新が要る（docs/releasing.md）。
 // 0 は、番号を書かない古い sshc の handoff を読んだときの値なので使わない。
 //
 // 更新の確認は、更新先のタグのこのファイルから、下の宣言の行をそのままの形で読む
 // （releasecheck.RunTargetCompatibilitySource）。ファイルの場所と行の形を変えない。
-const Compatibility = 17
+const Compatibility = 18
 
 // IncompatibleEngineError は、接続先の sshc の互換の番号がこのマシンと違うことを表す。
 // 番号を書かない古い sshc も含む。Local と Remote は、それぞれの sshc のバージョンである。

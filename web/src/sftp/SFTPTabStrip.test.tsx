@@ -1,7 +1,7 @@
 import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resetDesktopOptimizationForTests, turnDesktopOptimizationOff } from "../testing/desktopOptimization";
+import { resetMouseDesktopForTests, showTouchScreen } from "../testing/mouseDesktop";
 import { SFTPTabStrip } from "./SFTPTabStrip";
 import { localHostAlias } from "./localHost";
 import type { SFTPPane } from "./sftpPanes";
@@ -30,7 +30,7 @@ function tabStripProps() {
   };
 }
 
-afterEach(resetDesktopOptimizationForTests);
+afterEach(resetMouseDesktopForTests);
 
 describe("SFTPTabStrip", () => {
   it("names each folder and host separately while keeping the full location accessible", () => {
@@ -180,8 +180,8 @@ describe("SFTPTabStrip", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("PC向けの表示を切ると、選んだタブの［…］と、どのタブの右クリックでもメニューを開く", async () => {
-    turnDesktopOptimizationOff();
+  it("タッチで操作する画面では、選んだタブの［…］と、どのタブの右クリックでもメニューを開く", async () => {
+    showTouchScreen();
     const onSelect = vi.fn();
     const moveLeft = vi.fn();
     const tabActions = vi.fn(() => [{ label: "Move left", onSelect: moveLeft }]);

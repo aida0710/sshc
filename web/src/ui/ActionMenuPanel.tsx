@@ -4,7 +4,7 @@ import { MenuItem } from "./MenuItems";
 import { MenuPanel, type MenuPlacement } from "./MenuPanel";
 
 // ActionMenuPanel は、ActionMenuItem の一覧を並べたメニューである。［…］（ActionMenu）が開くほか、［…］を出さない所
-// （PC 向けの表示の SFTP のタブなど）では、右クリックした点（placement の point）に開く。
+// （マウスで操作する PC の画面の SFTP のタブなど）では、右クリックした点（placement の point）に開く。
 export function ActionMenuPanel({ label, items, placement, onClose }: {
   label: string;
   items: readonly ActionMenuItem[];

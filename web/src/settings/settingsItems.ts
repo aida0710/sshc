@@ -23,7 +23,6 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "accent", page: "Appearance", label: "appearance.accent", terms: "色 アクセント 強調 ハイライト colour color highlight tint" },
   { id: "remote-session-color", page: "Appearance", label: "appearance.remoteSessionColor", terms: "枠 色 リモート 接続先 border frame colour color remote" },
   { id: "remote-session-indicator", page: "Appearance", label: "runTarget.indicator", terms: "枠 ラベル リモート 表示 border label frame remote badge" },
-  { id: "desktop-optimization", page: "Appearance", label: "appearance.desktopOptimizationRow", terms: "パソコン デスクトップ マウス 複製 解除 分割 SFTP タブ ボタン 右クリック メニュー 最適化 desktop mouse duplicate dissolve split tab button right click menu optimize" },
 
   // Terminal: 表示
   { id: "palette", page: "Terminal", group: "terminal.settingsGroupLook", label: "terminal.paletteLabel", terms: "色 カラー テーマ 配色 colour color theme scheme ansi" },
@@ -70,7 +69,7 @@ export const settingsItems: readonly SettingsItem[] = [
   { id: "mac-option-is-meta", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.macOptionIsMetaLabel", terms: "option meta alt mac キーボード オプション メタ keyboard" },
   { id: "word-separators", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.wordSeparatorsLabel", terms: "単語 区切り ダブルクリック 選択 word separator delimiter double click select" },
   { id: "scroll-sensitivity", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.scrollSensitivityLabel", terms: "スクロール 速さ 速度 ホイール マウス scroll speed wheel mouse sensitivity" },
-  { id: "touch-input", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.touchModeLabel", terms: "タッチ 指 マウス スマホ タブレット 下線 リンク touch finger mouse tablet underline link" },
+  { id: "touch-input", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.touchModeLabel", terms: "タッチ 指 マウス スマホ タブレット 下線 リンク パソコン サイドバー 行 タブ 右クリック メニュー ボタン 複製 touch finger mouse tablet underline link desktop sidebar row tab right click menu button duplicate" },
   { id: "localhost-links", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.localhostLinksLabel", terms: "リンク 転送 ポート 開発サーバー ブラウザ link forward port dev server browser" },
   { id: "browser-scrollback", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.browserScrollbackLabel", terms: "スクロールバック 履歴 行数 上限 さかのぼる scrollback history lines limit" },
   { id: "hidden-terminals", page: "Terminal", group: "terminal.settingsGroupOperation", label: "terminal.retainedTerminalsLabel", terms: "保持 裏 バックグラウンド 上限 メモリ hidden background keep limit memory" },

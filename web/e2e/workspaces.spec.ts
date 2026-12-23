@@ -274,7 +274,8 @@ test.describe("touch PC", () => {
     await openApplication(page, installation);
     expect(await page.evaluate(() => matchMedia("(any-hover: hover)").matches)).toBe(false);
     const navigation = page.getByRole("navigation", { name: "Primary" });
-    const actions = navigation.getByRole("button", { name: "Duplicate Build" }).locator("..");
+    // 自動判定はタッチになるので、行には［複製］ではなく［…］がある。
+    const actions = navigation.getByRole("button", { name: "Actions for Build" }).locator("..");
     await expect(actions).toHaveCSS("opacity", "0");
 
     await navigation.getByText("Build", { exact: true }).hover();

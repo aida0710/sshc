@@ -14,7 +14,7 @@ import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus } from "./programStatus";
 import { SessionRowActions } from "./SessionRowActions";
 import { SessionRowMenu, type SessionDragActions, type WorkspaceMoveTarget } from "./SessionRowMenu";
-import { useDesktopOptimized, useDragReplacesMenuItems } from "../settings/desktopOptimization";
+import { useMouseDesktop } from "./mouseDesktop";
 import { SessionTitle } from "./SessionTitle";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
@@ -113,9 +113,9 @@ export function SessionList({
   const shiftPressed = useShiftKeyHeld();
   const canDuplicate = !busy && !atSessionLimit;
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  // PC 向けの表示では、名前の変更はダブルクリック、並べ替え・移動・分割はドラッグでできるので、［…］を［複製］にする。
-  const duplicateInRow = useDesktopOptimized();
-  const dragReplacesMenuItems = useDragReplacesMenuItems();
+  // 名前の変更はダブルクリック、並べ替え・移動・分割はドラッグでできるので、［…］を［複製］にし、右クリックのメニューに
+  // ドラッグでできる操作を出さない。
+  const mouseDesktop = useMouseDesktop();
   const hoverCardRow = useSessionHoverCardRows();
   // 行に載せたときのカードが全文を出す画面では、行の文に title を付けない。ブラウザのツールチップとカードが
   // 同じことを2か所に出すためである。
@@ -377,7 +377,7 @@ export function SessionList({
                       session={session}
                       selected={isSelected}
                       menuOpen={menu?.id === session.id}
-                      duplicateInRow={duplicateInRow}
+                      duplicateInRow={mouseDesktop}
                       canDuplicate={canDuplicate}
                       onToggleMenu={(trigger) => {
                         menuTriggerRef.current = trigger;
@@ -396,7 +396,7 @@ export function SessionList({
                     onRename={() => startRename(session)}
                     onUnpinTitle={() => void onUnpinTitle(session.id)}
                     onDuplicate={() => onDuplicate(session.id)}
-                    dragActions={dragReplacesMenuItems ? null : dragActionsOf(session, index)}
+                    dragActions={mouseDesktop ? null : dragActionsOf(session, index)}
                     onClose={() => setMenu(null)}
                   />
                 ) : null}

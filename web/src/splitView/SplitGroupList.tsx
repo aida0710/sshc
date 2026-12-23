@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { useDesktopOptimized } from "../settings/desktopOptimization";
+import { useMouseDesktop } from "../terminal/mouseDesktop";
 import { ActionMenu, revealOnHoverAtPcSize } from "../ui/ActionMenu";
 import { ActionMenuPanel } from "../ui/ActionMenuPanel";
 import { Icon } from "../ui/icons";
@@ -34,8 +34,8 @@ export function SplitGroupList({ groups, sessions, selected, unreadBySession = n
   onDissolve: (number: number) => void;
 }) {
   const t = useTranslate();
-  // PC 向けの表示では、行の［…］（中身は［解除］だけ）の代わりに［解除］のボタンを置き、メニューは右クリックで開く。
-  const dissolveInRow = useDesktopOptimized();
+  // マウスで操作する PC の画面では、行の［…］（中身は［解除］だけ）の代わりに［解除］のボタンを置き、メニューは右クリックで開く。
+  const dissolveInRow = useMouseDesktop();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   if (groups.length === 0) return null;
   return (

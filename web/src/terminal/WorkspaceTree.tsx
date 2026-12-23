@@ -9,7 +9,7 @@ import { HostPickerDialog } from "../shell/HostPickerDialog";
 import type { DirectDestinationActions } from "../shell/useDirectDestinationActions";
 import type { SessionShortcutRequest } from "../shell/useAppShortcuts";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
-import { useDragReplacesMenuItems } from "../settings/desktopOptimization";
+import { useMouseDesktop } from "./mouseDesktop";
 import { keepMachineState, keepMachineStateJSON } from "../settings/machineState";
 import { Icon } from "../ui/icons";
 import { Notice } from "../ui/surface";
@@ -207,7 +207,7 @@ export function WorkspaceTree({
     void workspaces.move(workspaceId, beforeIdForWorkspaceMove(allWorkspaceIds, workspaceId, place));
   }
   const workspaceDrag = useWorkspaceReorderDrag(moveWorkspace);
-  const dragReplacesMenuItems = useDragReplacesMenuItems();
+  const mouseDesktop = useMouseDesktop();
 
   function moveSession(sessionId: string, place: TerminalSessionPlace) {
     holdSession(null);
@@ -268,7 +268,7 @@ export function WorkspaceTree({
         label: workspace.hidden ? t("workspace.show") : t("workspace.hide"),
         onSelect: () => void workspaces.update(workspace.id, { hidden: !workspace.hidden }),
       },
-      ...(dragReplacesMenuItems ? [] : workspaceMoveActions(workspace, index)),
+      ...(mouseDesktop ? [] : workspaceMoveActions(workspace, index)),
     ];
     // The tree shows the sessions of one run target, so a broadcast stays within it.
     items.push({

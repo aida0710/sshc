@@ -11,7 +11,7 @@ import { IconButton } from "../ui/IconButton";
 // session in it, holds its own actions, takes a session dragged onto it from
 // another workspace, and is the handle to drag the workspace itself by.
 // 操作のメニューは［…］のほか、行の右クリック（タッチでは長押し）でも開く。名前の変更は、行のクリックが開閉なので
-// ダブルクリックにできず、PC 向けの表示でも［…］を残す。
+// ダブルクリックにできず、マウスで操作する PC の画面でも［…］を残す。
 export function WorkspaceRow({
   name,
   sessionCount,

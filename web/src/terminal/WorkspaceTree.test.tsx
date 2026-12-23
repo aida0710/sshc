@@ -1,7 +1,7 @@
 import { act, createEvent, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { currentSettings } from "../settings/settingsStore";
-import { resetDesktopOptimizationForTests, showTouchScreen } from "../testing/desktopOptimization";
+import { resetMouseDesktopForTests, showTouchScreen } from "../testing/mouseDesktop";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,7 +116,7 @@ function sessionRow(name: string): HTMLElement {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  resetDesktopOptimizationForTests();
+  resetMouseDesktopForTests();
   // つかんでいるセッションはページに1つなので、テストが終えなかったドラッグは次のテストに残る。
   act(() => holdSession(null));
 });

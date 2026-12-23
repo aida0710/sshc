@@ -4,13 +4,8 @@ import { touchFirstQuery, type FixedTouchMode } from "../terminal/touchMode";
 import { mobileViewportQuery } from "../ui/useMediaQuery";
 import { settingsDocument } from "./settingsServer";
 
-// PC 向けの表示（settings/desktopOptimization.ts）の条件を変えるテストの準備。どれも、テストの後で
-// resetDesktopOptimizationForTests で戻す。
-
-// turnDesktopOptimizationOff は、PC 向けの表示を切ったプリセットにする。
-export function turnDesktopOptimizationOff() {
-  resetSettingsForTests(settingsDocument({ presets: [{ id: "default", interface: { desktopOptimization: "off" } }] }));
-}
+// PC の組み方の画面をマウスで操作しているか（terminal/mouseDesktop.ts）の条件を変えるテストの準備。どれも、テストの
+// 後で resetMouseDesktopForTests で戻す。
 
 // fixTouchModeTo は、タッチ操作を自動判定にせず、mode に固定したプリセットにする。
 export function fixTouchModeTo(mode: FixedTouchMode) {
@@ -38,7 +33,7 @@ function answerOnlyMediaQuery(matching: string) {
   }));
 }
 
-export function resetDesktopOptimizationForTests() {
+export function resetMouseDesktopForTests() {
   resetSettingsForTests();
   vi.unstubAllGlobals();
 }
