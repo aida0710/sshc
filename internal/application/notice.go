@@ -28,6 +28,7 @@ const (
 	NoticeMatchBlock          = "match_block"
 	NoticeDangerousDirective  = "dangerous_directive"
 	NoticeUnstructuredLine    = "unstructured_line"
+	NoticeUnknownDirective    = "unknown_directive"
 	NoticeExternalFile        = "external_file"
 	NoticeOrphanMetadata      = "orphan_metadata"
 	NoticeGroupMemberMissing  = "group_member_missing"

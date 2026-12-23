@@ -92,7 +92,7 @@ func Resolve(graph *config.Graph, alias string, facts LocalFacts) Resolution {
 	}
 	walk := newResolveWalk(alias, facts)
 	walkLoadOrder(graph, loadOrderVisitor{enterBlock: walk.enterBlock, directive: walk.directive})
-	walk.notes = append(walk.notes, unresolvedIncludeNotes(graph.Diagnostics)...)
+	walk.notes = append(walk.notes, configDiagnosticNotes(graph.Diagnostics)...)
 
 	if len(walk.refusals) > 0 {
 		// 部分的な結果を返さない。ひとつでも確定しないなら解決できていない。

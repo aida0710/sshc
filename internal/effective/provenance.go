@@ -42,6 +42,8 @@ const (
 	// 空のルートと区別する。暗黙に空を返せば、画面は「踏み台を通らない」と
 	// 言う。Match exec を含む設定では、通るかどうかがまさに分からない。
 	ComplexityJumpUnresolved = "jump_unresolved"
+	// ComplexityUnknownDirective は、OpenSSH が知らないキーワードの行である。Detail は書かれたキーワード。
+	ComplexityUnknownDirective = "unknown_directive"
 )
 
 // Source は、値の出どころひとつ。Winner は OpenSSH が採用する値を示す。最初に
@@ -137,6 +139,6 @@ func Project(graph *config.Graph, alias string) Projection {
 	}
 
 	walkLoadOrder(graph, loadOrderVisitor{enterBlock: enterBlock, directive: directive})
-	projection.Complexities = append(projection.Complexities, unresolvedIncludeNotes(graph.Diagnostics)...)
+	projection.Complexities = append(projection.Complexities, configDiagnosticNotes(graph.Diagnostics)...)
 	return projection
 }

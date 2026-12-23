@@ -137,6 +137,28 @@ func TestProjectReportsUnresolvedIncludesInsteadOfInventingValues(t *testing.T) 
 	}
 }
 
+// 綴りの誤りを Include の問題と説明すると、書いたユーザーは無関係の Include を調べることになる。
+func TestAMisspelledKeywordIsReportedAsThatLineAndNotAsAnInclude(t *testing.T) {
+	graph := graphFor(t, map[string]string{
+		testConfig: "Host pelican\n\tHostNmae 192.0.2.7\n",
+	})
+
+	reported := map[string][]effective.Complexity{
+		"Project": effective.Project(graph, "pelican").Complexities,
+		"Resolve": effective.Resolve(graph, "pelican", effective.LocalFacts{}).Notes,
+	}
+	for reader, notes := range reported {
+		codes := codesOf(notes)
+		if include, ok := codes[effective.ComplexityUnresolvedInclude]; ok {
+			t.Errorf("%s blamed an Include for a misspelled keyword: %#v", reader, include)
+		}
+		misspelled, ok := codes[effective.ComplexityUnknownDirective]
+		if !ok || misspelled.Detail != "HostNmae" || misspelled.Path != testConfig || misspelled.Line != 2 {
+			t.Errorf("%s notes = %#v, want the misspelled line itself", reader, notes)
+		}
+	}
+}
+
 // OpenSSH は IdentityFile を積み上げる。最初の 1 つだけを勝たせると、2 行目を
 // 書いたユーザーには「この行は効いていない」と表示されることになる。
 //

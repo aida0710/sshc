@@ -528,10 +528,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
   await page.getByText("Manage sync settings").click();
   refusePush = true;
   await page.getByRole("button", { name: "Push the client's settings" }).click();
-  await expect(pageAlert(page)).toContainText("update was cancelled");
-  await expect(pageAlert(page)).toContainText(
-    "cancelled before retrying",
-  );
+  await expect(pageAlert(page)).toContainText("Another machine sent changes first");
   await expect(
     page.getByRole("heading", { name: "Previous success" }),
   ).toBeVisible();

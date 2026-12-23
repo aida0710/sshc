@@ -35,6 +35,7 @@ const complexityNotes: CodeMessages = {
   duplicate_alias: "diag.complexity.duplicateAlias",
   proxy_ignored: "diag.complexity.proxyIgnored",
   unresolved_include: "diag.complexity.unresolvedInclude",
+  unknown_directive: "diag.complexity.unknownDirective",
   jump_invalid: "diag.complexity.jumpInvalid",
   jump_cycle: "diag.complexity.jumpCycle",
   jump_depth_exceeded: "diag.complexity.jumpDepthExceeded",
@@ -63,8 +64,10 @@ export function describeAuthentication(t: Translate, outcome: string): string {
   return codeText(t, outcome, { messages: authenticationOutcomes, fallback: "diag.outcome.authenticationFailed" });
 }
 
-export function describeComplexity(t: Translate, code: string): string {
-  return codeText(t, code, { messages: complexityNotes, fallback: "diag.complexity.other" });
+// describeComplexity は、理由の1つを文にする。detail は、知らないキーワードの行（unknown_directive）でだけ、
+// 直す綴りとして文の中に入る。
+export function describeComplexity(t: Translate, { code, detail }: { code: string; detail: string }): string {
+  return codeText((key) => t(key, { detail }), code, { messages: complexityNotes, fallback: "diag.complexity.other" });
 }
 
 // complexityShowsDetail は、engine の detail を補足として出すかを返す。detail はたいてい
