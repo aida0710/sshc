@@ -531,10 +531,10 @@ describe("ConnectionBasicForm", () => {
       }),
     });
     expect(await screen.findByLabelText("Password")).toHaveDisplayValue("Not assigned");
-    expect(screen.queryByText(/This host key is not in known_hosts/)).not.toBeInTheDocument();
+    expect(screen.queryByText("The first connection asks you to confirm the host key.")).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Password"), "dedicated_password");
-    expect(screen.getByText(/This host key is not in known_hosts/)).toBeInTheDocument();
+    expect(screen.getByText("The first connection asks you to confirm the host key.")).toBeInTheDocument();
   });
 
   it("says under the key whether a passphrase is saved, even while the vault is locked", async () => {

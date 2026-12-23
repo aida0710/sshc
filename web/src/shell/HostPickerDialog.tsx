@@ -4,6 +4,7 @@ import type { RecentConnection } from "../api/recentConnections";
 import { useLanguage } from "../i18n/context";
 import { hostMatchesQuery, normalizeHostQuery } from "../connections/hostSearch";
 import { parseDirectDestination } from "../connections/directDestination";
+import { compareText } from "../ui/compareText";
 import { Icon } from "../ui/icons";
 import { formatDateTime } from "../ui/format";
 import { ModalShell } from "../ui/ModalShell";
@@ -240,7 +241,7 @@ export function HostPickerDialog({
             {recentChoices.map((host) => hostRow(host, t("connection.lastConnected", { at: formatDateTime(host.lastConnectedAt, locale) })))}
           </section>
         ) : (
-          [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([group, groupHosts]) => (
+          [...grouped.entries()].sort(([left], [right]) => compareText(left, right)).map(([group, groupHosts]) => (
             <section key={group || "ungrouped"} aria-label={group || t("sftp.ungroupedHosts")} className="mb-2">
               <h3 className="px-3 py-2 text-xs font-medium text-ink-muted">{group || t("sftp.ungroupedHosts")}</h3>
               {groupHosts.map((host) => hostRow(host, host.hostName))}

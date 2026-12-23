@@ -2751,8 +2751,9 @@ export const ja = {
     "これは具体的な接続先ではなくパターンです。パスワードを保存するには、1つの接続先のアカウントを指定してください。",
   "password.blocker.identityFile":
     "この接続先には秘密鍵が直接設定されています。sshcはパスワードの保存も自動入力も行いません。パスワードはOpenSSHのプロンプトで入力してください。",
-  "password.warn.hostKeyUnknown":
-    "このホストの鍵はknown_hostsに無いため、保存済みパスワードの自動入力は初回の接続で失敗します。先にKnown Hostsで登録してください。",
+  "password.warn.hostKeyUnknown": "初回の接続で、ホスト鍵の確認を求めます。",
+  "password.warn.hostKeyRefused":
+    "ホスト鍵がknown_hostsに無く、StrictHostKeyCheckingがyesのため、接続できません。先にKnown Hostsで登録してください。",
   "password.warn.hostNameUnresolved":
     "この接続名のHostNameを特定できませんでした。パスワードは接続名に紐づけて保存されます。",
   "password.show": "表示",

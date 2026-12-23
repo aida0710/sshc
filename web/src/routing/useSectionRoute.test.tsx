@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSectionRoute } from "./useSectionRoute";
 
@@ -226,5 +226,57 @@ describe("useSectionRoute", () => {
     });
 
     expect(result.current.location).toEqual({ pathname: "/connections/servers", search: "?host=bastion" });
+  });
+
+  it("steps back to the list an entry was opened from, and replaces an entry opened from elsewhere", async () => {
+    const { result } = renderHook(() => useSectionRoute());
+    act(() => { result.current.navigateLocation("/snippets"); });
+    act(() => { result.current.navigateLocation("/snippets?snippet=one"); });
+
+    act(() => { result.current.navigateLocation("/snippets", { stepBack: true }); });
+    await waitFor(() => expect(result.current.location).toEqual({ pathname: "/snippets", search: "" }));
+    expect(window.history.state).toMatchObject({ __sshcNavigationPoint: 1 });
+
+    act(() => { result.current.navigateLocation("/config"); });
+    act(() => { result.current.navigateLocation("/snippets?snippet=one"); });
+    act(() => { result.current.navigateLocation("/snippets", { stepBack: true }); });
+    expect(result.current.location).toEqual({ pathname: "/snippets", search: "" });
+    expect(window.history.state).toMatchObject({ __sshcNavigationPoint: 3 });
+  });
+
+  it("asks the browser to go back only once when the button is pressed again before the page has gone back", async () => {
+    const { result } = renderHook(() => useSectionRoute());
+    act(() => { result.current.navigateLocation("/snippets"); });
+    act(() => { result.current.navigateLocation("/snippets?snippet=one"); });
+    // jsdomは続けて頼まれた移動を1つにまとめるが、ブラウザは頼まれた数だけ戻るので、頼んだ数で確かめる。
+    const back = vi.spyOn(window.history, "back");
+    const go = vi.spyOn(window.history, "go");
+
+    act(() => { result.current.navigateLocation("/snippets", { stepBack: true }); });
+    act(() => { result.current.navigateLocation("/snippets", { stepBack: true }); });
+    await waitFor(() => expect(result.current.location).toEqual({ pathname: "/snippets", search: "" }));
+    expect(back.mock.calls.length + go.mock.calls.length).toBe(1);
+
+    // 戻り終えたあとは、次に開いたものからも戻れる。
+    act(() => { result.current.navigateLocation("/snippets?snippet=one"); });
+    act(() => { result.current.navigateLocation("/snippets", { stepBack: true }); });
+    await waitFor(() => expect(result.current.location).toEqual({ pathname: "/snippets", search: "" }));
+  });
+
+  it("goes back for real, without a new entry, once a refused move back is allowed", async () => {
+    const { result } = renderHook(() => useSectionRoute());
+    act(() => { result.current.navigateLocation("/snippets"); });
+    act(() => { result.current.navigateLocation("/snippets?snippet=one"); });
+    const blocker = vi.fn(() => false);
+    act(() => { result.current.setNavigationBlocker(blocker); });
+
+    act(() => { window.history.back(); });
+    await waitFor(() => expect(blocker).toHaveBeenCalledOnce());
+    await waitFor(() => expect(window.location.search).toBe("?snippet=one"));
+
+    act(() => { result.current.setNavigationBlocker(null); });
+    act(() => { result.current.navigateLocation("/snippets"); });
+    await waitFor(() => expect(result.current.location).toEqual({ pathname: "/snippets", search: "" }));
+    expect(window.history.state).toMatchObject({ __sshcNavigationPoint: 1 });
   });
 });

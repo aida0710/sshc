@@ -11,7 +11,7 @@ import { type HealthResponse } from "./api/client";
 import { vaultApi, type PasswordVaultStatus } from "./api/vault";
 import type { SessionState } from "./session/bootstrap";
 import { addressesByAlias } from "./connections/connectionAddress";
-import { blankConnectionDraft, type CreationPrerequisite } from "./connections/createConnectionDraft";
+import { type CreationPrerequisite } from "./connections/createConnectionDraft";
 import { LockScreen } from "./secrets/LockScreen";
 import { ShownMachineWording, useLanguage } from "./i18n/context";
 import { InspectorPane, InspectorToggle } from "./ui/Inspector";
@@ -19,7 +19,8 @@ import { PageChromeContext, type PageChrome } from "./ui/pageChrome";
 import { useTheme } from "./theme/context";
 import { RouteSkeleton } from "./ui/RouteSkeleton";
 import { sectionPath, type Section } from "./routing/sectionRoute";
-import { connectionLocation } from "./routing/connectionRoute";
+import { connectionFormLocation, connectionLocation } from "./routing/connectionRoute";
+import { snippetLocation } from "./routing/snippetRoute";
 import { AppHeader } from "./shell/AppHeader";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
@@ -143,7 +144,7 @@ export function App({
   // 残した下書きは、ロックを解除して開いた画面にだけ戻す。
   useEffect(() => releaseHeldDrafts, [section]);
   usePreloadedSectionPages(state === "ready");
-  const handoffs = useSectionHandoffs(navigate);
+  const handoffs = useSectionHandoffs({ navigate, navigateLocation });
   // Choosing another engine makes its screens anew. A screen with an unsaved draft is asked first, as when leaving it
   // for the terminal.
   const mayChangeEngine = useCallback(() => mayLeaveFor("Terminal"), [mayLeaveFor]);
@@ -395,7 +396,7 @@ export function App({
   }, [runTargets, closeNavigation, navigateLocation]);
   // openSnippet は、Snippets の画面でスニペットを開く。コマンドパレットと、ターミナルのクイックコマンドが使う。
   const openSnippet = useCallback(
-    (id: string) => navigateLocation(`${sectionPath("Snippets")}?snippet=${encodeURIComponent(id)}`),
+    (id: string) => navigateLocation(snippetLocation({ kind: "saved", id })),
     [navigateLocation],
   );
   // 設定の項目を開く求め。コマンドパレットの結果と、項目を指す URL（/settings/terminal?setting=font-size）から作る。
@@ -478,8 +479,8 @@ export function App({
 
 
   function addConnection() {
-    handoffs.setConnectionDraft(blankConnectionDraft);
-    navigate("Connections");
+    handoffs.setConnectionDraft(null);
+    navigateLocation(connectionFormLocation({ kind: "newConnection" }));
   }
 
   const changeOSC52 = useOSC52Setting();

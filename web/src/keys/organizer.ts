@@ -1,5 +1,6 @@
 import type { KeyItem, KeyLocationInput, RelocateKeyResponse } from "./api";
 import { groupDepth } from "../rules/groupPath";
+import { compareText } from "../ui/compareText";
 
 export function groupOfKeyPath(relativePath: string): string {
   const segments = relativePath.split("/");
@@ -50,7 +51,7 @@ export function itemsInFolder(items: KeyItem[], folder: Folder): KeyItem[] {
 export function folderRows(items: KeyItem[], groups: string[], trashCount: number): FolderRow[] {
   const rowsIn = (folder: Folder) => keyItemGroups(itemsInFolder(items, folder)).length;
   const rows: FolderRow[] = [{ folder: { kind: "all" }, count: rowsIn({ kind: "all" }), depth: 0 }];
-  for (const name of [...groups].sort()) {
+  for (const name of [...groups].sort(compareText)) {
     const folder: Folder = { kind: "group", name };
     rows.push({ folder, count: rowsIn(folder), depth: groupDepth(name) });
   }

@@ -487,10 +487,10 @@ describe("CreateConnectionPane", () => {
     await waitFor(() => expect(harness.createConnection).toHaveBeenCalledWith(expect.objectContaining({ proxyJump: "pelican-gw" })));
   });
 
-  it("lists each connection to go through once, by name", async () => {
-    renderPane({ aliases: ["web", "bastion", "web"] });
-    const options = await screen.findAllByRole("option", { name: /^(web|bastion)$/ });
-    expect(options.map((option) => option.textContent)).toEqual(["bastion", "web"]);
+  it("lists each connection to go through once, by name and number", async () => {
+    renderPane({ aliases: ["web-10", "web-2", "bastion", "web-2"] });
+    const options = await screen.findAllByRole("option", { name: /^(web-\d+|bastion)$/ });
+    expect(options.map((option) => option.textContent)).toEqual(["bastion", "web-2", "web-10"]);
   });
 
   it("says when a connection cannot go through what was typed", async () => {

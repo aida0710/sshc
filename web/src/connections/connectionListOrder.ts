@@ -1,5 +1,6 @@
 import type { HostEntry } from "../api/config";
 import { isGroupOrDescendant } from "../rules/groupPath";
+import { compareText } from "../ui/compareText";
 import { belongsToGroup, type DecoratedHost, type GroupNode } from "./connectionTreeIndex";
 import type { Scope } from "./ConnectionTree";
 
@@ -30,7 +31,7 @@ export function listedGroups(groupTree: readonly GroupNode[]): GroupNode[] {
 // sortedForList は、items を一覧の並び順（名前順か、保存した順）に並べた写しを返す。
 export function sortedForList(items: readonly DecoratedHost[], sortOrder: SortOrder): DecoratedHost[] {
   return [...items].sort((left, right) => {
-    if (sortOrder === "name") return labelFor(left.host).localeCompare(labelFor(right.host), "ja");
+    if (sortOrder === "name") return compareText(labelFor(left.host), labelFor(right.host));
     return left.order - right.order || left.sourceOrder - right.sourceOrder;
   });
 }
@@ -59,7 +60,7 @@ export function listSections({ items, groups, scope }: {
     .map((group) => ({ name: group.name, items: exact.get(group.name) ?? [] }));
   const undeclared = [...exact.keys()]
     .filter((name) => name !== "" && !declared.has(name))
-    .sort((left, right) => left.localeCompare(right, "ja"));
+    .sort(compareText);
   sections.push(...undeclared.map((name) => ({ name, items: exact.get(name) ?? [] })));
   if (scope.kind === "all" && exact.has("")) {
     sections.push({ name: "", items: exact.get("") ?? [] });

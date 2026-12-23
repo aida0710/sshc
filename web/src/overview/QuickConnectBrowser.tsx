@@ -10,6 +10,7 @@ import {
 import { useLanguage } from "../i18n/context";
 import { control } from "../ui/form";
 import { Segmented } from "../ui/surface";
+import { compareText } from "../ui/compareText";
 import { Icon } from "../ui/icons";
 import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { localStorageKeys } from "../ui/browserStorageKeys";
@@ -102,10 +103,6 @@ export function QuickConnectBrowser({
     () => new Map(recent.map((connection, position) => [connection.alias, { connection, position }])),
     [recent],
   );
-  const collator = useMemo(
-    () => new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }),
-    [],
-  );
   const group = groupTrail.at(-1) ?? "";
   const visibleGroups = index.visibleChildrenByParent.get(group) ?? [];
 
@@ -123,9 +120,9 @@ export function QuickConnectBrowser({
         if (leftRecent !== undefined && rightRecent !== undefined) return leftRecent - rightRecent;
         if (leftRecent !== undefined) return -1;
         if (rightRecent !== undefined) return 1;
-        return collator.compare(left.identity.alias, right.identity.alias);
+        return compareText(left.identity.alias, right.identity.alias);
       }),
-    [collator, group, index.servers, query, recentByAlias],
+    [group, index.servers, query, recentByAlias],
   );
 
   function renderServer(server: BrowserServer) {

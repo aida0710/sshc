@@ -11,6 +11,7 @@ import {
   type RemoteKeysApi,
 } from "./api";
 import { ActionArea } from "../ui/ActionArea";
+import { compareText } from "../ui/compareText";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
 import { Button, Notice } from "../ui/surface";
 import { CheckboxField, control, hintText } from "../ui/form";
@@ -82,8 +83,7 @@ export function RemoteKeyPanel({
   const keyEntered = useRef(false);
 
   const hostOptions = useMemo(
-    () => [...new Set(hosts.filter((host) => host !== ""))]
-      .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: "base", numeric: true })),
+    () => [...new Set(hosts.filter((host) => host !== ""))].sort(compareText),
     [hosts],
   );
   const matchingHosts = useMemo(() => {

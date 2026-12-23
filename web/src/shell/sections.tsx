@@ -220,6 +220,7 @@ function SectionPage({
     return (
       <ConfigExplorer
         key={shell.runTarget ?? ""}
+        location={navigation.location}
         target={fileTarget}
         onTargetHandled={navigation.onFileTargetHandled}
         onNavigationBlockerChange={navigation.onNavigationBlockerChange}
@@ -249,11 +250,9 @@ function SectionPage({
       <SnippetsPanel
         key={shell.runTarget ?? ""}
         aliases={declared.knownAliases}
+        location={navigation.location}
         onNavigationBlockerChange={navigation.onNavigationBlockerChange}
         onNavigateLocation={onNavigateLocation}
-        selectedSnippetId={new URLSearchParams(navigation.location.search).get(
-          "snippet",
-        )}
       />
     );
   }

@@ -2,8 +2,11 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "../ui/ToastProvider";
-import { SnippetsPanel } from "./SnippetsPanel";
+import { withRoute } from "../testing/withRoute";
+import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi, type Preview, type Snippet } from "./api";
+
+const SnippetsPanel = withRoute(SnippetsPanelPage);
 
 vi.mock("./api", () => ({ snippetsApi: { library: vi.fn(), create: vi.fn(), preview: vi.fn() } }));
 
@@ -12,6 +15,7 @@ const checkDisk: Snippet = { id: "one", name: "Check disk", description: "", com
 const restartWeb: Snippet = { id: "two", name: "Restart web", description: "", command: "systemctl restart web", variables: [], ...savedAt };
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockReset();
   vi.mocked(snippetsApi.create).mockReset();
   vi.mocked(snippetsApi.preview).mockReset();
@@ -86,4 +90,26 @@ it("does not call a finished preview a save", async () => {
 
   expect(await screen.findByText("Review exact commands")).toBeInTheDocument();
   expect(screen.queryByText("Saved your changes.")).not.toBeInTheDocument();
+});
+
+it("leaves the person where they went while a new snippet was being saved", async () => {
+  let answer: () => void = () => undefined;
+  vi.mocked(snippetsApi.library).mockResolvedValue({ snippets: [checkDisk], startup: [] });
+  vi.mocked(snippetsApi.create).mockImplementation(() => new Promise((resolve) => {
+    answer = () => resolve(restartWeb);
+  }));
+  const user = userEvent.setup();
+  render(<ToastProvider><SnippetsPanel aliases={["test-host"]} /></ToastProvider>);
+  await user.click(await screen.findByRole("button", { name: "Add snippet" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), restartWeb.name);
+  await user.type(screen.getByRole("textbox", { name: "Command" }), restartWeb.command);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  await user.click(screen.getByRole("button", { name: /Check disk/ }));
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+  await act(async () => answer());
+
+  expect(await screen.findByText("Saved your changes.")).toBeInTheDocument();
+  expect(window.location.search).toBe("?snippet=one");
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(checkDisk.name);
 });

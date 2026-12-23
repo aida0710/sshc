@@ -67,6 +67,12 @@ describe("folderRows", () => {
     ]);
   });
 
+  it("lists numbered groups by their number", () => {
+    const names = folderRows([], ["rack-10", "rack-2"], 0).flatMap((row) => row.folder.kind === "group" ? [row.folder.name] : []);
+
+    expect(names).toEqual(["rack-2", "rack-10"]);
+  });
+
   it("counts a key with its public key and certificate as the one row the table shows", () => {
     const privateKey = item("id_work");
     const publicKey = { ...item("id_work.pub"), kind: "public_key", fingerprint: privateKey.fingerprint };

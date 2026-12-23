@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  connectionFormLocation,
   connectionLocation,
   parseConnectionLocation,
 } from "./connectionRoute";
@@ -33,6 +34,7 @@ describe("connection routes", () => {
         panel: "Basic",
         advanced: "Settings",
       },
+      form: null,
     });
   });
 
@@ -54,6 +56,7 @@ describe("connection routes", () => {
     })).toEqual({
       kind: "valid",
       target: { path: "config", alias: "bastion", panel: "Sshc", advanced: "Settings" },
+      form: null,
     });
   });
 
@@ -62,7 +65,7 @@ describe("connection routes", () => {
     const location = connectionLocation(target);
     expect(location).toBe("/connections/servers?path=config&host=bastion&panel=advanced");
     expect(parseConnectionLocation({ pathname: "/connections/servers", search: location.slice(location.indexOf("?")) }))
-      .toEqual({ kind: "valid", target });
+      .toEqual({ kind: "valid", target, form: null });
   });
 
   it("round-trips the Host block's text in the advanced tab", () => {
@@ -70,7 +73,15 @@ describe("connection routes", () => {
     const location = connectionLocation(target);
     expect(location).toBe("/connections/servers?path=config&host=bastion&panel=advanced&advanced=raw");
     expect(parseConnectionLocation({ pathname: "/connections/servers", search: location.slice(location.indexOf("?")) }))
-      .toEqual({ kind: "valid", target });
+      .toEqual({ kind: "valid", target, form: null });
+  });
+
+  it.each([
+    [{ kind: "newConnection" }, "?new=1"],
+    [{ kind: "group", name: "work/api" }, "?group=work%2Fapi"],
+  ] as const)("round-trips a form opened beside the list: %j", (form, search) => {
+    expect(connectionFormLocation(form)).toBe(`/connections/servers${search}`);
+    expect(parseConnectionLocation({ pathname: "/connections/servers", search })).toEqual({ kind: "valid", target: null, form });
   });
 
   it.each([
@@ -81,6 +92,9 @@ describe("connection routes", () => {
     ["/connections/groups", "?scope=missing"],
     ["/connections/servers", "?scope=ungrouped"],
     ["/connections/servers", "?tab=raw"],
+    ["/connections/servers", "?group="],
+    ["/connections/servers", "?new=1&group=work"],
+    ["/connections/servers", "?path=config&host=api&panel=basic&new=1"],
     ["/connections/servers", "?path=config&host=api&panel=basic&host=other"],
     ["/connections/servers", "?path=config&host=api"],
     ["/connections/servers", "?path=config&host=api&panel=advanced&advanced=port-forwarding"],

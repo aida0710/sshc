@@ -2,8 +2,11 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { SnippetsPanel } from "./SnippetsPanel";
+import { withRoute } from "../testing/withRoute";
+import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi, type Job } from "./api";
+
+const SnippetsPanel = withRoute(SnippetsPanelPage);
 
 vi.mock("./api", () => ({
   snippetsApi: { library: vi.fn(), preview: vi.fn(), start: vi.fn(), job: vi.fn(), cancel: vi.fn() },
@@ -41,6 +44,7 @@ function runningJob(stdout: string): Job {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockReset().mockResolvedValue(library);
   vi.mocked(snippetsApi.preview).mockReset().mockResolvedValue(preview);
   vi.mocked(snippetsApi.start).mockReset().mockResolvedValue(runningJob("first output"));

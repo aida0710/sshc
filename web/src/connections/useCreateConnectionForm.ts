@@ -137,7 +137,7 @@ export function useCreateConnectionForm({
   const fieldErrors = createConnectionFieldErrors(t, { alias, hostName, user, port }, suggestedAlias);
   const newAlias = alias === "" ? suggestedAlias : alias;
   const defaultJump = group === "" ? "" : groupDefaultValue(groups, group, "ProxyJump");
-  const jumpCandidates = [...new Set(aliases)].filter((candidate) => candidate !== newAlias).sort((left, right) => left.localeCompare(right));
+  const jumpCandidates = [...new Set(aliases)].filter((candidate) => candidate !== newAlias);
   // 選んだあとで一覧に出せなくなったもの（新しい接続先がその名前になった、外せる踏み台がグループに無い）は、選んで
   // いないものとして扱い、一覧に出ているとおりに送る。直接打った行き先は、途中で新しい接続先の名前と同じになっても
   // （pelican-gw を打つ途中の pelican）、打ったまま残す。そのまま送れば、sshc エンジンが断る。

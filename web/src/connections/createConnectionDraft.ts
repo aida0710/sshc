@@ -23,22 +23,6 @@ export type CreateConnectionDraft = {
   keyId: string;
 };
 
-// blankConnectionDraft は、何も決まっていない新しい接続である。ほかの画面からこれを渡して Connections を開くと、
-// 新しい接続の入力が開く。
-export const blankConnectionDraft: CreateConnectionDraft = {
-  alias: "",
-  group: "",
-  hostName: "",
-  user: "",
-  port: "",
-  proxyJump: "",
-  vpn: "",
-  authentication: "dedicated_password",
-  savedCredential: "",
-  newCredential: "",
-  keyId: "",
-};
-
 // noProxyJump is `ProxyJump none`: connect directly although the group goes through a jump host.
 export const noProxyJump = "none";
 

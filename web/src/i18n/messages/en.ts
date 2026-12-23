@@ -2752,8 +2752,9 @@ export const en = {
     "This is a pattern rather than a specific host. To save a password, specify an account on one host.",
   "password.blocker.identityFile":
     "This host has a direct private key. sshc leaves any password prompt to OpenSSH instead of storing or supplying one.",
-  "password.warn.hostKeyUnknown":
-    "This host key is not in known_hosts, so the saved password cannot be typed on the first connection. Add the host key in Known Hosts first.",
+  "password.warn.hostKeyUnknown": "The first connection asks you to confirm the host key.",
+  "password.warn.hostKeyRefused":
+    "This host key is not in known_hosts and StrictHostKeyChecking is yes, so the connection will be refused. Add the host key in Known Hosts first.",
   "password.warn.hostNameUnresolved":
     "No HostName could be resolved for this alias. The password will still be assigned to the alias.",
   "password.show": "Show",

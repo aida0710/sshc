@@ -273,7 +273,7 @@ export function ConnectionBasicForm({
   });
   const file = detail.form.entry.file;
   const ownAliases = detail.form.entry.patterns;
-  const jumpCandidates = savedAliases.filter((alias) => !ownAliases.includes(alias)).sort((left, right) => left.localeCompare(right));
+  const jumpCandidates = savedAliases.filter((alias) => !ownAliases.includes(alias));
 
   return (
     <form id={formId} className="flex flex-col" onSubmit={submit}>

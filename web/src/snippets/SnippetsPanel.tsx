@@ -17,9 +17,11 @@ import {
   workspaceHeaderLayout,
   workspaceListPane,
 } from "../ui/workspaceLayout";
-import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
+import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
+import { parseSnippetLocation, snippetLocation, type SnippetTarget } from "../routing/snippetRoute";
 import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
+import { useStayingCheck } from "../routing/useStayingCheck";
 import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/saveBarSlot";
 import { usePolling } from "../ui/usePolling";
 import { useToast } from "../ui/useToast";
@@ -47,13 +49,10 @@ const snippetJobPollIntervalMs = 600;
 // だけに回転の印を出す。
 type SnippetAction = "save" | "remove" | "preview" | "run" | "cancel" | "setStartup" | "clearStartup";
 
-// Opened は、右の列に開いているものである。none のあいだ、PCでは選ぶよう促し、スマホでは一覧を見せる。
-type Opened = { kind: "none" } | { kind: "new" } | { kind: "saved"; id: string };
-
-const nothingOpened: Opened = { kind: "none" };
+const nothingOpened: SnippetTarget = { kind: "none" };
 
 // OpenedDraft は、開いているスニペットと、保存していないその編集欄である。流すときに入れる値は含まない。
-type OpenedDraft = { opened: Opened; draft: SnippetDraft };
+type OpenedDraft = { opened: SnippetTarget; draft: SnippetDraft };
 const snippetDraftName = "snippet";
 
 const blank: SnippetDraft = {
@@ -80,14 +79,14 @@ function draftOf(snippet: Snippet | null): SnippetDraft {
 
 export function SnippetsPanel({
   aliases,
-  selectedSnippetId = null,
+  location,
   onNavigationBlockerChange,
   onNavigateLocation,
 }: {
   aliases: string[];
-  selectedSnippetId?: string | null;
+  location: BrowserLocation;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
-  onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
+  onNavigateLocation: (url: string, options?: NavigateLocationOptions) => void;
 }) {
   const t = useTranslate();
   // スニペットは、選んでいる sshc エンジン（リモートセッション）のもの。流すのもそのエンジンが行う。
@@ -95,10 +94,12 @@ export function SnippetsPanel({
   const showToast = useToast();
   const compact = useMediaQuery(mobileViewportQuery);
   const saveBar = useSaveBarSlot();
+  const watchStaying = useStayingCheck(location);
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [startupAssignments, setStartupAssignments] = useState<Startup[]>([]);
   const held = useHeldDraft<OpenedDraft>(snippetDraftName);
-  const [opened, setOpened] = useState<Opened>(held?.opened ?? nothingOpened);
+  // opened は、右の列に開いているもの。URL が指すものに合わせる。none のあいだ、PCでは選ぶよう促し、スマホでは一覧を見せる。
+  const [opened, setOpened] = useState<SnippetTarget>(held?.opened ?? nothingOpened);
   const [draft, setDraft] = useState<SnippetDraft>(held?.draft ?? blank);
   const [targets, setTargets] = useState<string[]>([]);
   const [inputs, setInputs] = useState<Record<string, string>>({});
@@ -135,10 +136,16 @@ export function SnippetsPanel({
     touch();
   }
 
+  // 開いているものへの移動は、下書きを捨てない。
+  const keepsDraft = useCallback(
+    (next: BrowserLocation) => `${next.pathname}${next.search}` === snippetLocation(opened),
+    [opened],
+  );
   const draftDiscard = useDraftDiscardConfirmation({
     dirty: draftChanged,
     heldOnLock: true,
     discard: discardDraft,
+    navigationKeepsDraft: keepsDraft,
     onNavigationBlockerChange,
     onNavigateLocation,
   });
@@ -210,19 +217,36 @@ export function SnippetsPanel({
     });
   }
 
-  // The snippet the address names (the palette opens one this way) is opened once. Closing it, going back
-  // to the list on a phone or deleting it must not bring it back while the address stays the same.
-  // ロックの前から残した下書きは開いたままにする。アドレスのスニペットは、ロックの前に開き終えている。
-  const openedFromLocation = useRef<string | null>(held === null ? null : selectedSnippetId);
+  // heldTarget は、ロックの前から残した下書きで開いているもの。ロックのあいだに URL が替わっていても開いたままにし、URL を
+  // それに合わせる。
+  const heldTarget = useRef(held?.opened ?? null);
+  // 開く・閉じる操作（一覧・［戻る］・コマンドパレット）は URL を替え、編集欄はここで URL に合わせる。
   useEffect(() => {
-    if (selectedSnippetId === null || openedFromLocation.current === selectedSnippetId) return;
-    const snippet = snippets.find(
-      (candidate) => candidate.id === selectedSnippetId,
-    );
-    if (snippet === undefined) return;
-    openedFromLocation.current = selectedSnippetId;
-    if (selected !== snippet.id) openSnippet(snippet);
-  }, [openSnippet, selected, selectedSnippetId, snippets]);
+    if (heldTarget.current !== null) {
+      const heldURL = snippetLocation(heldTarget.current);
+      heldTarget.current = null;
+      if (heldURL !== `${location.pathname}${location.search}`) {
+        onNavigateLocation(heldURL, { replace: true });
+        return;
+      }
+    }
+    const target = parseSnippetLocation(location);
+    if (target.kind !== "saved") {
+      if (opened.kind === target.kind) return;
+      if (target.kind === "new") openNewSnippet();
+      else closeEditor();
+      return;
+    }
+    if (libraryState !== "ready" || (opened.kind === "saved" && opened.id === target.id)) return;
+    const snippet = snippets.find((candidate) => candidate.id === target.id);
+    if (snippet === undefined) onNavigateLocation(snippetLocation(nothingOpened), { replace: true });
+    else openSnippet(snippet);
+  }, [closeEditor, libraryState, location, onNavigateLocation, opened, openNewSnippet, openSnippet, snippets]);
+
+  // show は、開くものを替える。編集欄に保存していない変更があれば、先に確かめる。
+  function show(target: SnippetTarget, options?: NavigateLocationOptions) {
+    draftDiscard.confirmBefore(() => onNavigateLocation(snippetLocation(target), options));
+  }
 
   // Choosing another snippet, previewing again or cancelling stops the polling
   // while a question may still be on its way. Its answer is dropped, so it
@@ -235,14 +259,19 @@ export function SnippetsPanel({
 
   async function save() {
     await perform("save", async () => {
+      const staysHere = watchStaying();
       const value = { ...draft, variables: draftVariables };
       const saved =
         selected === null
           ? await snippetsApi.create(value)
           : await snippetsApi.update(selected, value);
       await reload();
-      openSnippet(saved);
       showToast(t("draft.saved"), { tone: "success" });
+      if (!staysHere()) return;
+      openSnippet(saved);
+      // 新しいスニペットは、いまの項目を保存したものに替える。下書きは保存したので、破棄を確かめない。
+      onNavigationBlockerChange?.(null);
+      onNavigateLocation(snippetLocation({ kind: "saved", id: saved.id }), { replace: true });
     });
   }
 
@@ -283,8 +312,12 @@ export function SnippetsPanel({
   async function removeCurrent() {
     if (current === null) return;
     await perform("remove", async () => {
+      const staysHere = watchStaying();
       await snippetsApi.remove(current.id);
-      closeEditor();
+      if (staysHere()) {
+        onNavigationBlockerChange?.(null);
+        onNavigateLocation(snippetLocation(nothingOpened), { stepBack: true });
+      }
       await reload();
     });
   }
@@ -302,7 +335,7 @@ export function SnippetsPanel({
   }
 
   const addButton = (
-    <Button kind="primary" className="inline-flex shrink-0 items-center gap-1.5" onClick={() => draftDiscard.confirmBefore(openNewSnippet)}>
+    <Button kind="primary" className="inline-flex shrink-0 items-center gap-1.5" onClick={() => show({ kind: "new" })}>
       <Icon name="plus" className="size-[15px]" />
       {t("snippets.new")}
     </Button>
@@ -333,7 +366,7 @@ export function SnippetsPanel({
               openedId={selected}
               empty={compact ? emptyLibrary : null}
               onRetry={() => void loadLibrary()}
-              onOpen={(snippet) => draftDiscard.confirmBefore(() => openSnippet(snippet))}
+              onOpen={(snippet) => show({ kind: "saved", id: snippet.id })}
               columns={listAlone}
               phoneCard={compact}
             />
@@ -341,7 +374,7 @@ export function SnippetsPanel({
           <div className={listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}>
             <SaveBarSlotContext.Provider value={saveBar.slot}>
             {compact ? (
-              <Button className="mb-3 w-fit" onClick={() => draftDiscard.confirmBefore(closeEditor)}>
+              <Button className="mb-3 w-fit" onClick={() => show(nothingOpened, { stepBack: true })}>
                 {t("snippets.allSnippets")}
               </Button>
             ) : null}

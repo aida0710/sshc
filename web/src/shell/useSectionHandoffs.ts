@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type { CreateConnectionDraft } from "../connections/createConnectionDraft";
 import type { FileTarget } from "../explorer/ConfigExplorer";
 import type { GeneratedPrivateKeyHandoff, GeneratedPublicKeyHandoff } from "../keys/workflow";
+import { configFileLocation } from "../routing/configFileRoute";
 import type { Section } from "../routing/sectionRoute";
 import type { RemotePathAction, SFTPTarget } from "../sftp/SFTPPanel";
 
@@ -25,7 +26,10 @@ function useNumberedHandoff<Target>() {
 // a connection form or a server, and a connection draft parked while its
 // prerequisite is created. Each is consumed by the section that receives it,
 // so coming back to that section later starts from its own default view.
-export function useSectionHandoffs(navigate: (section: Section) => void) {
+export function useSectionHandoffs({ navigate, navigateLocation }: {
+  navigate: (section: Section) => void;
+  navigateLocation: (url: string) => void;
+}) {
   const fileHandoff = useNumberedHandoff<Omit<FileTarget, "request">>();
   const sftpHandoff = useNumberedHandoff<Omit<SFTPTarget, "request">>();
   const [connectionDraft, setConnectionDraft] = useState<CreateConnectionDraft | null>(null);
@@ -36,7 +40,7 @@ export function useSectionHandoffs(navigate: (section: Section) => void) {
 
   function openFile(path: string, line: number) {
     fileHandoff.send({ path, line });
-    navigate("Config");
+    navigateLocation(configFileLocation({ kind: "file", path }));
   }
 
   function openRemotePath(alias: string, path: string, action: RemotePathAction) {

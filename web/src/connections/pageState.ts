@@ -22,13 +22,11 @@ export function useSaveFeedback() {
 
 export type SaveFeedback = ReturnType<typeof useSaveFeedback>;
 
-export function useOverlays(creating: boolean) {
-  const [creatingConnection, setCreatingConnection] = useState(creating);
+export function useOverlays() {
   const [launching, setLaunching] = useState(false);
   // managing は、見出しの「…」から開いている操作の欄（無ければ null）。
   const [managing, setManaging] = useState<ConnectionAction | null>(null);
   return {
-    creatingConnection, setCreatingConnection,
     launching, setLaunching,
     managing, setManaging,
   };
