@@ -189,7 +189,11 @@ export class DownloadPlane {
         }
         uncheckpointedBytes += chunk.byteLength;
         const committedPosition = position - uncheckpointedBytes;
-        if (uncheckpointedBytes >= downloadCheckpointInterval(committedPosition)) {
+        // 最後まで受け取った位置は、答えが終わってから報告する。sshcエンジンは、送った内容を
+        // 確かめ終えるまで、最後までの報告を断る。
+        const expected = totalFor(total);
+        const atEnd = expected >= 0 && position >= expected;
+        if (!atEnd && uncheckpointedBytes >= downloadCheckpointInterval(committedPosition)) {
           await checkpoint(total);
           return;
         }
@@ -198,6 +202,6 @@ export class DownloadPlane {
     });
     // 最後の報告は、空のファイルでも送る。sshcエンジンが、送った内容を確かめ終えたかを
     // ここで答えるためである。
-    await checkpoint(knownTotal);
+    if (uncheckpointedBytes > 0 || position === 0) await checkpoint(knownTotal);
   }
 }

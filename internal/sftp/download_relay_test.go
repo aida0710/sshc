@@ -169,6 +169,103 @@ func TestARelayStoppedAfterAllItsBytesCannotBeCheckpointedToTheEndOrCompleted(t 
 	if _, err := manager.UpdateJobFromClient("transfer_relay0001", sftp.UpdateTransferJob{Action: sftp.TransferCompleteAction}); err == nil {
 		t.Fatal("a stopped relay was completed")
 	}
+
+	// 断られた要求は、止めた中継の印を消さない。
+	if _, err := manager.BeginDownload("transfer_relay0001", 4, revision, 3); !errors.Is(err, sftp.ErrOffsetMismatch) {
+		t.Fatalf("BeginDownload() from an offset nobody checkpointed = %v, want %v", err, sftp.ErrOffsetMismatch)
+	}
+	if _, err := manager.AcknowledgeDownload("transfer_relay0001", 4, revision); !errors.Is(err, sftp.ErrConflict) {
+		t.Fatalf("checkpoint to the end after a refused request = %v, want %v", err, sftp.ErrConflict)
+	}
+}
+
+// 画面は、切れたダウンロードを先頭から取り直す前に、job の進捗を 0 へ戻す。どの戻し方のあとでも、
+// 中継を始め直せて、最後まで受け取って完了にできる。
+func TestAFileDownloadStartsOverFromTheFirstByteAfterEachWayItStops(t *testing.T) {
+	zero := int64(0)
+	// 再接続は、決まった待ち時間が過ぎてから始め直せる。テストは時計を進めて待つ。
+	clock := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	stops := map[string]func(manager *sftp.TransferManager, page func(sftp.UpdateTransferJob)){
+		"a failure and a retry": func(_ *sftp.TransferManager, page func(sftp.UpdateTransferJob)) {
+			page(sftp.UpdateTransferJob{Action: sftp.TransferFailAction, Problem: "sftp_connection_lost"})
+			page(sftp.UpdateTransferJob{Action: sftp.TransferRetryAction, ResetProgress: true})
+			page(sftp.UpdateTransferJob{Action: sftp.TransferStartAction})
+		},
+		"a pause and a resume": func(_ *sftp.TransferManager, page func(sftp.UpdateTransferJob)) {
+			page(sftp.UpdateTransferJob{Action: sftp.TransferPauseAction})
+			page(sftp.UpdateTransferJob{Action: sftp.TransferResumeAction, ResetProgress: true})
+			page(sftp.UpdateTransferJob{Action: sftp.TransferStartAction})
+		},
+		"a reconnect": func(manager *sftp.TransferManager, page func(sftp.UpdateTransferJob)) {
+			settings := sftp.DefaultTransferSettings()
+			settings.AutoReconnect, settings.MaxReconnectAttempts = true, 3
+			if err := manager.SetTransferSettings(settings); err != nil {
+				t.Fatal(err)
+			}
+			page(sftp.UpdateTransferJob{Action: sftp.TransferReconnectAction})
+			clock = clock.Add(time.Minute)
+			page(sftp.UpdateTransferJob{Action: sftp.TransferStartAction})
+			page(sftp.UpdateTransferJob{Action: sftp.TransferProgressAction, TransferredBytes: &zero, ResetProgress: true})
+		},
+		"a reload of the page": func(_ *sftp.TransferManager, page func(sftp.UpdateTransferJob)) {
+			page(sftp.UpdateTransferJob{Action: sftp.TransferProgressAction, TransferredBytes: &zero, ResetProgress: true})
+		},
+	}
+	for name, stop := range stops {
+		t.Run(name, func(t *testing.T) {
+			contents, fake := largeDownloadFixture()
+			remote := chunkedReadRemote{fake}
+			manager := newTestTransferManager(t, &sftp.Service{Open: func(context.Context, string) (sftp.Remote, error) { return remote, nil }})
+			manager.ConfigureJobs(sftp.DefaultTransferConcurrency, func() time.Time { return clock })
+			job := splitDownloadJob(t, manager, contents, 1)
+
+			// 最初の答えは、一部を受け取って報告したところで切れる。
+			first, err := manager.OpenOwnedRelay(t.Context(), job.ID, job.Alias, job.RemotePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			revision := strconv.Quote(first.Revision)
+			if err := first.Begin(revision); err != nil {
+				t.Fatal(err)
+			}
+			gone := &goneAfterFirstWrite{}
+			_, received, _ := first.Send(t.Context(), gone)
+			first.Close()
+			if received == 0 || received >= int64(len(contents)) {
+				t.Fatalf("the cut response delivered %d of %d bytes", received, len(contents))
+			}
+			if _, err := manager.AcknowledgeDownload(job.ID, received, revision); err != nil {
+				t.Fatal(err)
+			}
+
+			stop(manager, func(update sftp.UpdateTransferJob) {
+				t.Helper()
+				if _, err := manager.UpdateJobFromClient(job.ID, update); err != nil {
+					t.Fatalf("%s from the page = %v", update.Action, err)
+				}
+			})
+
+			again, err := manager.OpenOwnedRelay(t.Context(), job.ID, job.Alias, job.RemotePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer again.Close()
+			if err := again.Begin(revision); err != nil {
+				t.Fatalf("Begin() of the download started over = %v", err)
+			}
+			var body bytes.Buffer
+			if _, _, err := again.Send(t.Context(), &body); err != nil || !bytes.Equal(body.Bytes(), contents) {
+				t.Fatalf("Send() of the download started over = %v, %d bytes", err, body.Len())
+			}
+			if _, err := manager.AcknowledgeDownload(job.ID, int64(len(contents)), revision); err != nil {
+				t.Fatal(err)
+			}
+			completed, err := manager.UpdateJobFromClient(job.ID, sftp.UpdateTransferJob{Action: sftp.TransferCompleteAction})
+			if err != nil || completed.Status != sftp.TransferCompleted {
+				t.Fatalf("complete = %q, %v", completed.Status, err)
+			}
+		})
+	}
 }
 
 func TestARelayInProgressAcceptsCheckpointsShortOfTheEnd(t *testing.T) {

@@ -53,19 +53,20 @@ func (m *TransferManager) OpenOwnedRelay(ctx context.Context, id, alias, remoteP
 	}, nil
 }
 
-// Begin は、job をこの答えの revision（ETag）に結びつける（BeginDownload）。答えのヘッダーを
-// 書く前に断れるように、Send と分けてある。
+// Begin は、job をこの答えの revision（ETag）に結びつける（BeginDownload）。同じ書き換えで、
+// 送った内容をまだ確かめ終えていないと記す。答えのヘッダーを書く前に断れるように、Send と
+// 分けてある。
 func (relay *RelayedDownload) Begin(revision string) error {
-	if _, err := relay.manager.BeginDownload(relay.jobID, relay.Size, revision, 0); err != nil {
+	beginning := downloadBeginning{id: relay.jobID, total: relay.Size, revision: revision, relayed: true}
+	if _, err := relay.manager.beginDownload(beginning); err != nil {
 		return err
 	}
 	relay.pinned = revision
-	return relay.manager.markRelay(relay.jobID, revision, true)
+	return nil
 }
 
-// markRelay は、revision に結びついた中継の download に、送った内容をまだ確かめ終えていない
-// （unverified）かどうかを記す。
-func (m *TransferManager) markRelay(id, revision string, unverified bool) error {
+// confirmRelay は、revision に結びついた中継の download が、送った内容を確かめ終えたと記す。
+func (m *TransferManager) confirmRelay(id, revision string) error {
 	m.jobsMutex.Lock()
 	defer m.jobsMutex.Unlock()
 	record := m.jobs[id]
@@ -75,7 +76,7 @@ func (m *TransferManager) markRelay(id, revision string, unverified bool) error 
 	if record.job.Status != TransferRunning || record.revision != revision {
 		return ErrTransferState
 	}
-	record.relayUnverified = unverified
+	record.relayUnverified = false
 	return nil
 }
 
@@ -105,7 +106,7 @@ func (relay *RelayedDownload) Send(ctx context.Context, destination io.Writer) (
 	if err := sent.recordSent(sent.written); err != nil {
 		return "", sent.written, err
 	}
-	if err := manager.markRelay(relay.jobID, relay.pinned, false); err != nil {
+	if err := manager.confirmRelay(relay.jobID, relay.pinned); err != nil {
 		return "", sent.written, err
 	}
 	return ContentRevisionOf(digest), sent.written, nil

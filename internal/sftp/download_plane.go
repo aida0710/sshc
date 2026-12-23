@@ -244,6 +244,20 @@ func (m *TransferManager) StartDownloadDataPlane(id, alias, remotePath string, k
 // response may start only at the browser's last durable checkpoint; bytes that
 // were merely written to a socket are tracked separately in sentBytes.
 func (m *TransferManager) BeginDownload(id string, total int64, revision string, offset int64) (TransferJob, error) {
+	return m.beginDownload(downloadBeginning{id: id, total: total, revision: revision, offset: offset})
+}
+
+// downloadBeginning は、download の答え1つを始める条件。relayed は、spool へ書かずに中継する答えか。
+type downloadBeginning struct {
+	id       string
+	total    int64
+	revision string
+	offset   int64
+	relayed  bool
+}
+
+func (m *TransferManager) beginDownload(beginning downloadBeginning) (TransferJob, error) {
+	id, total, revision, offset := beginning.id, beginning.total, beginning.revision, beginning.offset
 	if !transferIDPattern.MatchString(id) || revision == "" || total < -1 || offset < 0 {
 		return TransferJob{}, ErrInvalidTransfer
 	}
@@ -258,8 +272,6 @@ func (m *TransferManager) BeginDownload(id string, total int64, revision string,
 	if job.Direction != TransferDownload || job.Status != TransferRunning {
 		return TransferJob{}, ErrTransferState
 	}
-	// spool からの答えは、送る前に内容を確かめ終えている。中継の答えは、このあと beginRelay が印を付ける。
-	record.relayUnverified = false
 	err := m.rewriteJobLocked(record, true, func(now time.Time) error {
 		changed := record.revision != revision || (total >= 0 && job.TotalBytes != total)
 		if changed {
@@ -277,6 +289,8 @@ func (m *TransferManager) BeginDownload(id string, total int64, revision string,
 			// next write and discard a checkpoint the browser still holds.
 			return ErrOffsetMismatch
 		}
+		// spool からの答えは、送る前に内容を確かめ終えている。中継の答えは、送り終えてから確かめる。
+		record.relayUnverified = beginning.relayed
 		return nil
 	})
 	if err != nil {
