@@ -35,6 +35,8 @@ export const localStorageKeys = {
   sftpSplitRatio: "sshc.sftp.splitRatio",
   // Whether the navigation is hidden on a PC ("hidden", or nothing when shown), chosen with its shortcut.
   navigationHidden: "sshc.navigation.hidden.v1",
+  // PC のターミナルの右に、セッションの詳細の列を出すか（"shown"、出さなければ何も置かない）。
+  sessionDetailsShown: "sshc.terminal.session-details.v1",
   // Whether this device has finished with the notice that asks for permission to notify ("finished", or nothing). Each
   // device answers for itself, as the permission is its own. Only Android asked when the key was named, and it stays
   // the same so that a person who has answered is not asked again.

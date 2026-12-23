@@ -36,7 +36,7 @@ import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
 import { attachSelectionOverlay } from "./selectionOverlay";
 import { cellAtPoint, linkAtPoint, type ScreenPoint } from "./tappedLink";
 import { useTouchTerminal } from "./touchMode";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { KeyBar } from "./KeyBar";
 import { useKeyBarLayout } from "../keybar/keyBarPresets";
 import { offersDirectInput } from "../keybar/keyBarLayout";
@@ -61,6 +61,12 @@ import { defaultFontSize } from "./fontSize";
 import { FontSizeTip } from "./FontSizeTip";
 import { FontSizeDefaultDialog } from "./FontSizeDefaultDialog";
 import { useFontSizeTip } from "./useFontSizeTip";
+import { changedFilesOf } from "./changedFiles";
+import { homeRelativeDirectory } from "./homeRelativeDirectory";
+import { SessionDetails } from "./SessionDetails";
+import { SessionDetailsButton } from "./SessionDetailsButton";
+import { useSessionDetailsColumn } from "./sessionDetailsColumn";
+import { useSessionDestination } from "./sessionDestination";
 import { assembleTerminal, type AssembledTerminal, type TerminalLiveValues } from "./terminalAssembly";
 import type { CommandBlock } from "./commandBlocks";
 import { TerminalCommandCard } from "./TerminalCommandCard";
@@ -418,6 +424,8 @@ export function TerminalView({
   } | null>(null);
   const allowWindowsPaths = useLocalWindowsPaths(session.kind, runTarget);
   const [currentDirectory, setCurrentDirectory] = useState("");
+  const detailsColumn = useSessionDetailsColumn();
+  const destination = useSessionDestination(session);
   // programBackground は、余白に使うプログラムの背景色（#rrggbb）である。使わないあいだは null。
   const [programBackground, setProgramBackground] = useState<string | null>(null);
   const {
@@ -872,6 +880,11 @@ export function TerminalView({
     />
   );
 
+  // browseDirectory は、作業フォルダを SFTP で開く。保存した接続で開いていて、シェルがフォルダを知らせたときだけ使える。
+  const browseDirectory = savedConnection !== undefined && currentDirectory !== "" && onOpenRemotePath !== undefined
+    ? () => onOpenRemotePath(savedConnection, currentDirectory, "browse")
+    : undefined;
+
   const conversationPanel = (shown: ConversationHistory) => (
     <ConversationImageLoaderContext.Provider value={conversation.loadImage}>
     <ConversationPanel
@@ -896,10 +909,29 @@ export function TerminalView({
     </ConversationImageLoaderContext.Provider>
   );
 
+  // 列に描くのは、選んでいるペインのターミナルだけである。ほかのペインと、後ろに隠したセッションは描かない。
+  const sessionDetails = detailsColumn === null || detailsColumn.slot === null || !active || !inPane ? null : createPortal(
+    <SessionDetails
+      content={{
+        changedFiles: conversation.conversation === null ? null : changedFilesOf(conversation.conversation.entries),
+        earlierUnread: conversation.conversation?.earlier ?? false,
+        onPreviewFile: pathPreview.previewAlias === undefined ? undefined : (path) => pathPreview.previewLinkedPath.current?.(path),
+        forwards: session.kind === "ssh" ? session.forwards ?? [] : null,
+        onManageForwards: () => setPortForwardsOpen(true),
+        directory: currentDirectory === "" ? session.presentation?.directory ?? "" : homeRelativeDirectory(currentDirectory, session.presentation?.homeDirectory),
+        onBrowseDirectory: browseDirectory,
+        destination,
+        vpnProfile,
+      }}
+    />,
+    detailsColumn.slot,
+  );
+
   return (
     // 中の重なり（覆う知らせ、チャット、帯）は、ターミナルの上でだけ順を決める（isolate）。スマホで開く引き出しの
     // ナビゲーション（z-40）より手前に、覆う知らせ（z-40）が出ないためである。
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative isolate flex min-h-0 flex-1 flex-col">
+      {sessionDetails}
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
         headerDrag={headerDrag} programBackground={headerProgramBackground}>
         {mobile || chatCoversTerminal ? null : (
@@ -912,6 +944,7 @@ export function TerminalView({
           <TerminalNoticesButton severity={notices.severity} expanded={notices.mobileOpen} onToggle={notices.toggleMobile} buttonRef={notices.buttonRef} />
         ) : null}
         {conversation.conversation === null ? null : <ConversationViewButton view={conversation.view} splitFits={splitFits} mobile={mobile} onChange={conversation.setView} />}
+        {detailsColumn === null || splitPane !== undefined ? null : <SessionDetailsButton column={detailsColumn} />}
         <IconButton
           ref={overflowTrigger}
           label={t("terminal.moreActions")}
@@ -939,9 +972,8 @@ export function TerminalView({
             osc52Enabled={osc52Enabled}
             onQuickCommands={openQuickCommands}
             onPortForwarding={session.kind === "ssh" ? () => setPortForwardsOpen(true) : undefined}
-            onOpenRemoteDirectory={savedConnection !== undefined && currentDirectory !== "" && onOpenRemotePath !== undefined
-              ? () => onOpenRemotePath(savedConnection, currentDirectory, "browse")
-              : undefined}
+            onOpenRemoteDirectory={browseDirectory}
+            sessionDetails={splitPane === undefined ? undefined : detailsColumn ?? undefined}
             onCopyContext={() => assembled.current?.copy.copyContext()}
             onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
             onSaveScrollback={() => assembled.current?.copy.saveScrollback()}

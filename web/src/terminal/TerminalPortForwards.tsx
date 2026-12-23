@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { configApi } from "../api/config";
 import { terminalSessionsApi, type TerminalForward, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import { forwardAddress } from "./forwardAddress";
 import { forwardDirective, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
 import { describeForwardFailure, describeForwardProblem, specificForwardProblem } from "./forwardProblem";
 import { savedConnectionOf, terminalSubtitle } from "./terminalPresentation";
@@ -250,13 +251,6 @@ function forwardLabel(t: ReturnType<typeof useTranslate>, forward: TerminalForwa
   if (forward.kind === "dynamic") return t("conn.forwardDynamic");
   if (forward.kind === "agent") return t("terminal.forwardAgentLabel");
   return t("conn.forwardLocal");
-}
-
-function forwardAddress(forward: TerminalForward, t: ReturnType<typeof useTranslate>): string {
-  if (forward.kind === "remote") return t("terminal.forwardRemoteAddress", { listen: forward.listen, to: forward.to });
-  if (forward.kind === "dynamic") return `socks5://${forward.listen}`;
-  if (forward.kind === "agent") return forward.listen;
-  return `${forward.listen} → ${forward.to}`;
 }
 
 // forwardCopyValue は、ほかのプログラムに貼る宛先。SOCKS の転送は、そのまま設定に書ける形にする。

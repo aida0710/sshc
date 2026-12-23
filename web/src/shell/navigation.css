@@ -14,11 +14,14 @@
 
 .sshc-app:not([data-mobile="true"]) .sshc-app-layout {
   /* 閉じたときに残る列（navigationLayout.ts の hiddenNavigationWidth）と、開いたときの幅の間。3列目は、詳細を開いた
-     ページだけが --inspector-column で足す。 */
+     ページと、ターミナルの詳細（sessionDetails.css）が --inspector-column で足す。 */
   grid-template-columns:
     calc(var(--hidden-navigation-width) + (var(--shown-navigation-width) - var(--hidden-navigation-width)) * var(--navigation-openness))
     minmax(0, 1fr) var(--inspector-column,);
-  transition: --navigation-openness var(--transition-duration-move) var(--ease-move);
+  transition:
+    --navigation-openness var(--transition-duration-move) var(--ease-move),
+    /* 右の列（sessionDetails.css）。同じ要素の動きなので、ここに並べる。 */
+    --session-details-openness var(--transition-duration-move) var(--ease-move);
 }
 .sshc-app[data-navigation-hidden="true"]:not([data-mobile="true"]) .sshc-app-layout {
   --navigation-openness: 0;

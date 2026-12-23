@@ -433,6 +433,25 @@ test("shows only Find, the menu and the remove button in a pane's header, the la
   }
 });
 
+test("in a split view the session details open from a pane's menu and follow the pane being used", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await openApplication(page, installation);
+  const first = await openNamedShell(page, "first");
+  const second = await openNamedShell(page, "second");
+  await splitWithMenu(page, "first");
+  await runCommand(pane(page, first), "mkdir -p pelican && cd pelican && printf '\\033]7;file://%s\\033\\\\' \"$PWD\"");
+  await runCommand(pane(page, second), "mkdir -p mirage && cd mirage && printf '\\033]7;file://%s\\033\\\\' \"$PWD\"");
+
+  const details = page.getByRole("complementary", { name: "Session details" });
+  await choosePaneMenuItem(pane(page, second), "Show session details");
+  await expect(details).toContainText(/mirage/);
+  await pane(page, first).getByRole("region").click();
+  await expect(details).toContainText(/pelican/);
+  await expect(details).not.toContainText(/mirage/);
+  await choosePaneMenuItem(pane(page, first), "Hide session details");
+  await expect(details).toHaveCount(0);
+});
+
 test("swaps two panes and focuses one from their menus, and keeps the way out of focus in the header", async ({ page, installation }) => {
   await openApplication(page, installation);
   const one = await openNamedShell(page, "Build");
