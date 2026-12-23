@@ -1,0 +1,9 @@
+
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Color   Sizes   Submit
+
+  Which color do you like?
+  ❯ 1. Red
+       About red
+  +2 more options
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

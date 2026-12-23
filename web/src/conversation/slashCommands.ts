@@ -26,3 +26,9 @@ export function matchingSlashCommands(typed: string): readonly SlashCommand[] {
   if (!typed.startsWith("/") || /\s/.test(typed)) return [];
   return slashCommands.filter((command) => command.name.startsWith(typed));
 }
+
+// opensMenuByName は、入力欄に打った typed が、メニューを開く組み込みのコマンドそのものかを返す。引数を付けたコマンド
+// （/model opus など）は、メニューを開かずに動く。
+export function opensMenuByName(typed: string): boolean {
+  return slashCommands.some((command) => command.opensMenu && command.name === typed.trim());
+}

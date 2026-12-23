@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { EdgeGlow } from "../ui/EdgeGlow";
@@ -44,7 +44,9 @@ const removeDisc = "flex size-5 items-center justify-center rounded-full border 
 // 欄と、画像のボタンと、送信を1枚のカードに入れ、文が2行目に入るとボタンを欄の下の段に分けて、カードごと上へ伸ばす。
 // Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に戻る（送った文は Claude Code
 // が順番を待たせる）。画像は、左下のボタンか、欄への貼り付けで付ける。
-export function ConversationComposer({ text, sendable, placeholder, enterSends, working, awaiting, images, handingOverImages, fieldTextSize, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
+export function ConversationComposer({ field, text, sendable, placeholder, enterSends, working, awaiting, images, handingOverImages, fieldTextSize, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
+  // field は、文を打つ欄を入れる ref である。
+  field: RefObject<HTMLTextAreaElement | null>;
   text: string;
   // sendable は、いま送れるかである。false のあいだも onSubmit は走り、送れない理由を知らせる。
   sendable: boolean;
@@ -73,7 +75,6 @@ export function ConversationComposer({ text, sendable, placeholder, enterSends, 
   onSendCommand: (command: string, options: { opensMenu: boolean }) => void;
 }) {
   const t = useTranslate();
-  const field = useRef<HTMLTextAreaElement>(null);
   const imageChooser = useRef<HTMLInputElement>(null);
 
   const card = useRef<HTMLDivElement>(null);

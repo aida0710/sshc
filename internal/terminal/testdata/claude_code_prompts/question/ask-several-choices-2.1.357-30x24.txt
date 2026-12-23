@@ -1,0 +1,24 @@
+▎ actions and prompt injection
+▎ before executing, runs the
+▎ ones it assesses as
+▎ lower-risk, and blocks the
+▎ rest.
+▎ https://code.claude.com/docs
+▎ /en/permission-modes
+
+❯ ask me
+
+──────────────────────────────
+  Ask · Sizes
+
+  Which sizes do you need?
+  ❯ 1. [✔] Small
+           About small
+    2. [ ] Large
+           About large
+    3. [ ] Type something
+           else
+       Submit
+
+  space to toggle · esc to
+  cancel

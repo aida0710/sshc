@@ -1,5 +1,5 @@
 import { defaultStack } from "../ui/monospaceFonts";
-import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Button } from "../ui/surface";
@@ -14,8 +14,9 @@ import { ConversationImages } from "./ConversationImages";
 import { conversationLookVariables, standardConversationLook, type ConversationLook } from "./conversationLook";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { useConversationFontZoom } from "./useConversationFontZoom";
-import { answersOneAtOnce, type ConversationQuestion } from "./questionAnswerSteps";
+import { answersOneAtOnce } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
+import type { QuestionAnswers } from "./useQuestionAnswers";
 import { ToolCallGroup } from "./ToolCalls";
 import { WorkingStatusPill } from "./WorkingStatusPill";
 
@@ -44,10 +45,8 @@ export type ConversationActions = {
   removeAttachedImage: (id: number) => void;
   // handingOverImages は、付けた画像を Claude Code に渡している最中かである。
   handingOverImages: boolean;
-  // answerQuestions は、いくつもの問い・いくつも選べる問いに、問いごとの選んだ選択肢の位置で答える。
-  answerQuestions: (questions: readonly ConversationQuestion[], answers: number[][]) => void;
-  // answeringQuestions は、その答えを送っている最中かである。
-  answeringQuestions: boolean;
+  // questionAnswers は、いくつもの問い・いくつも選べる問いの答えを選び、送る。
+  questionAnswers: QuestionAnswers;
   // sendCommand は、スラッシュコマンドを送る。
   sendCommand: (command: string, options: { opensMenu: boolean }) => void;
   stop: () => void;
@@ -94,7 +93,7 @@ function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean })
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -113,6 +112,11 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   terminalFontStack?: string;
   // notice は、入力欄の上に出す短い知らせ（チャットからの操作ができなかったことなど）である。無ければ ""。
   notice?: string;
+  // composerField は、チャットの入力欄を入れる ref である。
+  composerField: RefObject<HTMLTextAreaElement | null>;
+  // focusComposerField は、カードで答えるボタンや、止めるボタンを押したあとに呼ぶ。押したボタンは消えるので、フォーカスを
+  // 入力欄へ移してもらう。
+  focusComposerField: () => void;
   actions: ConversationActions;
 }) {
   const t = useTranslate();
@@ -130,7 +134,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 最後の発言がキーボードの側に隠れる。区画の高さが変わったときも、終わりへ送り直す。
   const scrollerHeight = useElementHeight(scroller);
   const atEnd = useRef(true);
-  // 前のスクロールのときの位置と高さ。自動の読み足しが、ユーザーがさかのぼったのかを見分けるのに使う。
+  // 前のスクロールのときの位置と高さ。ユーザーがさかのぼったのかを見分けるのに使う。
   const lastScrollPlace = useRef<{ top: number; contentHeight: number; height: number } | null>(null);
   // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
   const heightBeforeEarlier = useRef<number | null>(null);
@@ -148,6 +152,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     heightBeforeEarlier.current = scroller.current?.scrollHeight ?? null;
     onLoadEarlier();
   }
+  function actThenType(act: () => void) {
+    act();
+    focusComposerField();
+  }
   const working = programStatus?.state === "working";
   const blocked = programStatus?.state === "blocked";
 
@@ -156,6 +164,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     if (element !== null && atEnd.current) element.scrollTop = element.scrollHeight;
   }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight]);
 
+  // 返事を待っている呼び出しは、会話の最後の項目である。問いの答えは、この項目ごとに持つ。
+  const lastEntryId = conversation.entries.at(-1)?.id ?? "";
   const awaited = blocked ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
@@ -173,21 +183,23 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   return (
     <div ref={panel} className="relative h-full min-h-0 bg-canvas" style={style}
       {...(image === null ? {} : { "data-conversation-background": "" })} {...(canvasColor === null ? {} : { "data-conversation-canvas": "" })}>
-      {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しはスクロールの
-          知らせを出し、終わりを見ていた人を「さかのぼっている」と取り違える。終わりを追うのは上の effect だけにする。
+      {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しは
+          終わりを見ていた人の位置を途中で止める。終わりを追うのは上の effect だけにする。
           終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて
           移すので、余白が次の描画まで前の高さのままになり、effect が入力欄の高さぶん手前までしか送れない。 */}
       <div ref={scroller} className={`absolute inset-0 overflow-y-auto py-3 transition-none [overflow-anchor:none] ${mobile ? "px-4.5" : "px-3"}`} style={{ paddingBottom: composerHeight + conversationEndGapPx }}
         onScroll={(event) => {
           const element = event.currentTarget;
-          atEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx;
-          // 読み足すのは、ユーザーがさかのぼって始めの側に着いたときだけにする。終わりへ送り直したときや、区画や
-          // 会話の高さが変わって位置が動いたとき（キーボード、サイドバー、新しい発言）もスクロールは起きるので、
-          // 高さが前のスクロールから変わらず、位置だけが始めの側へ動いたものを、ユーザーがさかのぼったと読む。
+          // 終わりを追うのをやめるのも、前の部分を読み足すのも、ユーザーがさかのぼったときだけにする。終わりへ送り直した
+          // ときや、区画や会話の高さが変わって位置が動いたとき（キーボード、サイドバー、新しい発言）もスクロールは
+          // 起きるので、高さが前のスクロールから変わらず、位置だけが始めの側へ動いたものを、ユーザーがさかのぼったと読む。
+          // 知らせは送ったあとで遅れて届き、それまでに会話が伸びていることもあるので、終わりから離れたことでは決めない。
           const place = { top: element.scrollTop, contentHeight: element.scrollHeight, height: element.clientHeight };
           const before = lastScrollPlace.current;
           lastScrollPlace.current = place;
           const scrolledBack = before !== null && before.contentHeight === place.contentHeight && before.height === place.height && place.top < before.top;
+          if (element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx) atEnd.current = true;
+          else if (scrolledBack) atEnd.current = false;
           const canLoadEarlier = conversation.earlier && conversation.cursor !== undefined && !loadingEarlier;
           if (autoLoadEarlier && canLoadEarlier && scrolledBack && place.top <= autoLoadEarlierPx) loadEarlier();
         }}>
@@ -205,19 +217,21 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} />)}
           {blocked ? (
             <PendingPromptCard
-              // 問いが替わったら、選んだ答えと、送ったことの記憶を持ち越さない。
-              key={conversation.entries.at(-1)?.id}
+              // 問いが替わったら、ボタンを作り直す。前の問いで押したボタンのフォーカスが残ると、続けて押した Enter が
+              // 次の問いへの答えになる。
+              key={lastEntryId}
               kind={programStatus?.kind}
               call={awaited}
               message={programStatus?.message ?? ""}
-              onAllow={actions.allow}
-              onDeny={actions.deny}
+              onAllow={() => actThenType(actions.allow)}
+              onDeny={() => actThenType(actions.deny)}
               permissionOptions={actions.permissionOptions}
               choosingPermissionOption={actions.choosingPermissionOption}
-              onChoosePermissionOption={actions.choosePermissionOption}
-              answering={actions.answeringQuestions}
-              onChoose={actions.chooseOption}
-              onAnswer={(answers) => actions.answerQuestions(awaited?.questions ?? [], answers)}
+              onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
+              onChoose={(index) => actThenType(() => actions.chooseOption(index))}
+              answersDraft={actions.questionAnswers.draftOf(lastEntryId)}
+              onChooseAnswers={(chosen) => actions.questionAnswers.choose(lastEntryId, chosen)}
+              onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(lastEntryId, awaited?.questions ?? []))}
               onShowTerminal={actions.showTerminal}
             />
           ) : null}
@@ -233,7 +247,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {conversation.queued.length === 0 || !working ? null : (
             // 作業を止めると、Claude Code は順番待ちの発言をすぐ次の依頼として受け取る（2.1.334 で確認）。
             <div className="flex justify-end">
-              <Button small onClick={actions.stop}>{t("conversation.sendQueuedNow")}</Button>
+              <Button small onClick={() => actThenType(actions.stop)}>{t("conversation.sendQueuedNow")}</Button>
             </div>
           )}
         </div>
@@ -249,6 +263,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         )}
       </Presence>
       <ConversationComposer
+        field={composerField}
         text={actions.text}
         sendable={actions.sendable}
         placeholder={actions.placeholder}
@@ -261,7 +276,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         onRemoveImage={actions.removeAttachedImage}
         onChange={actions.setText}
         onSubmit={actions.submit}
-        onStop={actions.stop}
+        onStop={() => actThenType(actions.stop)}
         onSendCommand={actions.sendCommand}
         fieldTextSize={lookVariables["--conversation-composer-text-size"]}
       />

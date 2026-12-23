@@ -5,13 +5,14 @@ import { PermissionSubject } from "./PermissionSubject";
 import { PromptOptionButton } from "./PromptOptionButton";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
+import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
 const card = "rounded-inset border border-notice-line bg-notice p-3";
 const heading = "text-ui font-semibold text-notice-ink";
 
 // PendingPromptCard は、Claude Code がユーザーの返事を待っているときに、会話の最後に出すカードである。
 // 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。
-export function PendingPromptCard({ kind, call, message, answering, onAllow, onDeny, permissionOptions, choosingPermissionOption, onChoosePermissionOption, onChoose, onAnswer, onShowTerminal }: {
+export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permissionOptions, choosingPermissionOption, onChoosePermissionOption, onChoose, answersDraft, onChooseAnswers, onSendAnswers, onShowTerminal }: {
   // kind は、Claude Code が報告した、待っているものの種類である。
   kind: "permission" | "question" | "auth" | undefined;
   // call は、返事を待っている道具の呼び出しである。会話の記録から1つに決められなければ null。
@@ -25,12 +26,13 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
   permissionOptions: readonly string[] | null;
   choosingPermissionOption: boolean;
   onChoosePermissionOption: (index: number) => void;
-  // answering は、問いの答えを Claude Code に送っている最中かである。
-  answering: boolean;
   // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
   onChoose: (index: number) => void;
-  // onAnswer は、いくつもの問い・いくつも選べる問いに、問いごとの選んだ選択肢の位置で答える。
-  onAnswer: (answers: number[][]) => void;
+  // answersDraft は、いくつもの問い・いくつも選べる問いに、いま選んである答えである。onChooseAnswers は選び直し、
+  // onSendAnswers はまとめて送る。
+  answersDraft: QuestionAnswersDraft;
+  onChooseAnswers: (chosen: number[][]) => void;
+  onSendAnswers: () => void;
   onShowTerminal: () => void;
 }) {
   const t = useTranslate();
@@ -43,7 +45,7 @@ export function PendingPromptCard({ kind, call, message, answering, onAllow, onD
   if (kind === "question" && questions !== undefined && !answersOneAtOnce(questions)) {
     return (
       <div className={card}>
-        <QuestionsForm questions={questions} sending={answering} onSend={onAnswer} />
+        <QuestionsForm questions={questions} draft={answersDraft} onChoose={onChooseAnswers} onSend={onSendAnswers} />
         {answerInTerminal}
       </div>
     );

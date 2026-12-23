@@ -1,4 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
@@ -7,15 +8,16 @@ import { useTerminalConversation } from "./useTerminalConversation";
 
 // inputBoxRows は、Claude Code の入力欄（線2本に挟まれた行）の画面を、マスの並びにする。字はどれも薄くない。
 function inputBoxRows(input: string): ScreenCell[][] {
-  const cells = (text: string) => [...text].map((character) => ({ text: character, dim: false }));
+  const cells = (text: string) => [...text].map((character) => ({ text: character, dim: false, inverse: false }));
   return [cells("─".repeat(20)), cells(`❯ ${input}`), cells("─".repeat(20))];
 }
 
-function renderConversation(terminalInput: string, chatText = "テストを足して") {
+// returnedOnStop は、止めたときに Claude Code が入力欄へ戻す文である。
+function renderConversation(terminalInput: string, chatText = "テストを足して", { returnedOnStop = "" } = {}) {
+  let shownInput = terminalInput;
   const sent: string[] = [];
   const notices: string[] = [];
   const submit = vi.fn();
-  const composer = { text: chatText, sendable: true, submit } as unknown as TerminalComposerState;
   const session = { id: "s1", kind: "ssh", state: "connected" } as TerminalSession;
   const api = {
     terminalSessionConversation: () => Promise.resolve(null),
@@ -25,27 +27,53 @@ function renderConversation(terminalInput: string, chatText = "テストを足�
   // 会話の知らせは届かないことにする。画面と知らせは、描画のたびに作り直さない。
   const conversationNotices = { watch: () => () => undefined };
   const screen = {
-    redrawn: () => Promise.resolve(true),
+    // 描き直しは、キーを送ったあとに来る。
+    redrawn: async (_limitMs: number, until: () => boolean) => {
+      await Promise.resolve();
+      return until();
+    },
     watchRedraws: () => () => undefined,
     shownText: () => "",
-    shownCells: () => inputBoxRows(terminalInput),
+    shownCells: () => inputBoxRows(shownInput),
     columns: () => 80,
   };
-  const { result } = renderHook(() => useTerminalConversation({
-    api,
-    session,
-    shown: true,
-    splitFits: true,
-    chosenView: "conversation",
-    composer,
-    screen,
-    conversationNotices,
-    sendInput: (text) => { sent.push(text); },
-    sendPaste: (text) => { sent.push(`paste:${text}`); },
-    sendKey: () => {},
-    notice: (message) => { notices.push(message); },
-  }));
-  return { actions: () => result.current.actions, sent, notices, submit };
+  const { result } = renderHook(() => {
+    const [text, setText] = useState(chatText);
+    const composer = {
+      text,
+      setText,
+      sendable: true,
+      submit: (sentText: string) => { submit(sentText); setText(""); },
+    } as unknown as TerminalComposerState;
+    const conversation = useTerminalConversation({
+      api,
+      session,
+      shown: true,
+      splitFits: true,
+      chosenView: "conversation",
+      composer,
+      screen,
+      conversationNotices,
+      sendInput: (input) => {
+        sent.push(input);
+        // Ctrl+U は、入力欄の行を消す。
+        if (input === "\x15") shownInput = "";
+      },
+      sendPaste: (pasted) => { sent.push(`paste:${pasted}`); },
+      sendKey: ({ key }) => { if (key === "Escape") shownInput = returnedOnStop; },
+      notice: (message) => { notices.push(message); },
+    });
+    return { conversation, text, setText };
+  });
+  return {
+    actions: () => result.current.conversation.actions,
+    chatText: () => result.current.text,
+    typeInChat: (typed: string) => result.current.setText(typed),
+    terminalInput: () => shownInput,
+    sent,
+    notices,
+    submit,
+  };
 }
 
 describe("useTerminalConversation", () => {
@@ -74,5 +102,26 @@ describe("useTerminalConversation", () => {
     act(() => chat.actions().sendCommand("/compact", { opensMenu: false }));
     expect(chat.sent).toEqual([]);
     expect(chat.notices).toHaveLength(1);
+  });
+
+  it("返事の前に止めて、送った文が Claude Code の入力欄に戻ると、チャットの入力欄へ移し、直して送れる", async () => {
+    const chat = renderConversation("", "テストを足して", { returnedOnStop: "テストを足して" });
+    await act(async () => chat.actions().submit());
+    await act(async () => chat.actions().stop());
+    expect(chat.chatText()).toBe("テストを足して");
+    expect(chat.terminalInput()).toBe("");
+    act(() => chat.typeInChat("テストを2件足して"));
+    await act(async () => chat.actions().submit());
+    expect(chat.submit).toHaveBeenLastCalledWith("テストを2件足して");
+    expect(chat.notices).toEqual([]);
+  });
+
+  it("止めたときにチャットの入力欄に書きかけの文があれば、戻った文で上書きしない", async () => {
+    const chat = renderConversation("", "テストを足して", { returnedOnStop: "テストを足して" });
+    await act(async () => chat.actions().submit());
+    act(() => chat.typeInChat("次の依頼"));
+    await act(async () => chat.actions().stop());
+    expect(chat.chatText()).toBe("次の依頼");
+    expect(chat.terminalInput()).toBe("テストを足して");
   });
 });

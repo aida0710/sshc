@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Terminal } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
 import { shownScreenCells } from "../terminal/screenWaits";
@@ -11,12 +14,22 @@ function write(view: Terminal, data: string): Promise<void> {
   return new Promise((resolve) => view.write(data, resolve));
 }
 
-async function hasDraft(rows: readonly string[]): Promise<boolean> {
-  const view = new Terminal({ cols: 60, rows: 10, allowProposedApi: true });
+async function hasDraft(rows: readonly string[], size = { cols: 60, rows: 10 }): Promise<boolean> {
+  const view = new Terminal({ ...size, allowProposedApi: true });
   await write(view, rows.join("\r\n"));
   const draft = claudeCodeInputHasDraft(shownScreenCells(view));
   view.dispose();
   return draft;
+}
+
+// inputScreens は、本物の Claude Code の画面（make qa-claude-code が撮る）である。名前の終わりは、画面の桁数と行数である。
+const inputScreens = join(dirname(fileURLToPath(import.meta.url)), "testdata/claude_code_input");
+
+function recordedScreens(folder: string): [string, string[], { cols: number; rows: number }][] {
+  return readdirSync(join(inputScreens, folder)).map((name) => {
+    const [, cols, rows] = /-(\d+)x(\d+)\.ansi$/u.exec(name)!;
+    return [name, readFileSync(join(inputScreens, folder, name), "utf8").trimEnd().split("\n"), { cols: Number(cols), rows: Number(rows) }];
+  });
 }
 
 function screen(...input: string[]): string[] {
@@ -24,12 +37,28 @@ function screen(...input: string[]): string[] {
 }
 
 describe("claudeCodeInputHasDraft", () => {
+  it.each(recordedScreens("empty"))("何も打っていない入力欄の画面（%s）には、送っていない文が無い", async (_name, rows, size) => {
+    expect(await hasDraft(rows, size)).toBe(false);
+  });
+
+  it.each(recordedScreens("typed"))("打った文か、停止で戻った文がある画面（%s）には、送っていない文がある", async (_name, rows, size) => {
+    expect(await hasDraft(rows, size)).toBe(true);
+  });
+
   it("空の入力欄には、送っていない文が無い", async () => {
     expect(await hasDraft(screen("\x1b[39m❯ "))).toBe(false);
   });
 
   it("薄い字の候補は、ユーザーが打った文ではない", async () => {
     expect(await hasDraft(screen("\x1b[39m❯ \x1b[2myes\x1b[0m"))).toBe(false);
+  });
+
+  it("カーソルが重なって反転した、案内の1文字目は、ユーザーが打った文ではない", async () => {
+    expect(await hasDraft(screen("\x1b[39m❯ \x1b[7mO\x1b[27;2mnce fixed, send a message\x1b[0m"))).toBe(false);
+  });
+
+  it("カーソルを1文字だけの文に重ねていても、打ちかけの文である", async () => {
+    expect(await hasDraft(screen("\x1b[39m❯ \x1b[7my\x1b[0m"))).toBe(true);
   });
 
   it("ターミナルで打ちかけた文は、送っていない文である", async () => {

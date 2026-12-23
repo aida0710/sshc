@@ -14,22 +14,21 @@ type claudeCodePromptShape struct {
 	// above は、選んでいる選択肢より上の行にある言葉である。問いの上に引かれた線までを見る。問いはペインの狭い
 	// ところで折り返すので、行をつないで見る。
 	above string
-	// footer は、同じようにつないだフッターの行に合う。
-	footer *regexp.Regexp
+	// footer は、同じようにつないだフッターに、すべて入っている操作の案内である（小文字）。案内の順と大文字小文字は
+	// バージョンで変わるので、見ない。
+	footer []string
 }
 
-// claudeCodePromptShapes は、エンジンが読める問いである。Claude Code 2.1.318 の描き方による（いくつもの問いの
-// 最後のタブは 2.1.336 の描き方による）。もとにした画面は testdata/claude_code_prompts にある。あとの版が言い回しを
-// 変えた問いは読めなくなるので、誤って報告されるのではなく、気づかれないままになる。そのときは、画面をそこに足し、
-// 言葉をここに足す。チャットから問いに答える画面（web/src/conversation/claudeCodeQuestionScreen.ts）も、問いの印を
-// 同じ画面で確かめている。
+// claudeCodePromptShapes は、番号の付いた選択肢を選んでいるときに、エンジンが読める問いである。もとにした画面は
+// testdata/claude_code_prompts にある。あとのバージョンが言い回しを変えた問いは読めなくなり、誤って報告されるのでは
+// なく、気づかれないままになる。make qa-claude-code が、本物の Claude Code の画面を取り直して、読めるかを確かめる。
+// チャットから問いに答える画面（web/src/conversation/claudeCodeQuestionScreen.ts）も、同じ画面で確かめている。
 var claudeCodePromptShapes = []claudeCodePromptShape{
-	// AskUserQuestion。問いと選択肢は、モデルがどの言語でも書くので、これを最初に置く。Claude Code のものは
-	// フッターだけである。"to navigate" が無いと、ユーザーが開いた /theme のような Claude Code 自身のメニューも
-	// 読んでしまう。
-	{kind: ProgramStatusQuestion, footer: regexp.MustCompile(`^Enter to select .*to navigate .*Esc to cancel$`)},
-	// AskUserQuestion がいくつも尋ねるときの、答えを確かめる最後のタブ。タブの見出しで見る。2.1.336 は、選択肢の
-	// すぐ上に問いかけの行を描かない。
+	// AskUserQuestion。問いと選択肢は、モデルがどの言語でも書くので、これを最初に置く。2.1.352 より前の問いは、
+	// 見出し（claudeCodeQuestionHeading）が無く、Claude Code のものはフッターだけである。"to navigate" が無いと、
+	// ユーザーが開いた /theme のような Claude Code 自身のメニューも読んでしまう。
+	{kind: ProgramStatusQuestion, footer: []string{"enter to select", "to navigate", "esc to cancel"}},
+	// AskUserQuestion がいくつも尋ねるときの、答えを確かめる最後のタブ。2.1.352 より前は、フッターが無い。
 	{kind: ProgramStatusQuestion, above: "Review your answers"},
 	// Bash、Write、Edit、WebFetch。"Do you want to proceed?"、"Do you want to create hello.txt?"。
 	{kind: ProgramStatusPermission, above: "Do you want"},
@@ -37,6 +36,12 @@ var claudeCodePromptShapes = []claudeCodePromptShape{
 	{kind: ProgramStatusPermission, above: "Would you like to proceed?"},
 	{kind: ProgramStatusPermission, above: "Exit plan mode?"},
 }
+
+// claudeCodeQuestionHeading は、2.1.352 からの AskUserQuestion の、上の線のすぐ下の見出しである。問いが1つなら
+// "Ask · 色"、いくつもあれば "Ask  色   大きさ   Submit" と並ぶ。フッターの案内は、ペインの幅と、選んでいる行
+// （選択肢、自分で書く欄、［Submit］）で変わるので、見出しで見分ける。サーバーのロケールが UTF-8 でないとき、tmux は
+// "·" を "_" と描く。
+var claudeCodeQuestionHeading = regexp.MustCompile(`(?i)^ask(  | [·_] )`)
 
 // claudeCodeSelectionMarks は、問いが選んでいる選択肢の横の印である。サーバーのロケールが UTF-8 でないとき、
 // tmux は "❯" を "_" と描く。
@@ -66,10 +71,17 @@ func claudeCodePromptOnScreen(screen [][]string) (ProgramStatusKind, bool) {
 				continue
 			}
 			left := tmuxPaneEdge(row, column, -1)
-			if !isBlank(row[left+1:column]) || !claudeCodeOptionNumber.MatchString(strings.Join(row[column+1:], "")) {
+			if !isBlank(row[left+1 : column]) {
 				continue
 			}
-			if kind, asking := newPromptPane(screen, rowIndex, left, tmuxPaneEdge(row, column, 1)).question(); asking {
+			pane := newPromptPane(screen, rowIndex, left, tmuxPaneEdge(row, column, 1))
+			if pane.underQuestionHeading() && pane.endsAfter(0) {
+				return ProgramStatusQuestion, true
+			}
+			if !claudeCodeOptionNumber.MatchString(strings.Join(row[column+1:], "")) {
+				continue
+			}
+			if kind, asking := pane.question(); asking {
 				return kind, true
 			}
 		}
@@ -128,13 +140,19 @@ func newPromptPane(screen [][]string, selectedRow, left, right int) promptPane {
 func (p promptPane) question() (ProgramStatusKind, bool) {
 	for _, shape := range claudeCodePromptShapes {
 		switch {
-		case shape.footer != nil && p.endsWithFooter(shape.footer):
+		case len(shape.footer) > 0 && p.endsWithFooter(shape.footer):
 			return shape.kind, true
 		case shape.above != "" && strings.Contains(p.textAboveOptions(), shape.above) && p.endsAfter(0):
 			return shape.kind, true
 		}
 	}
 	return "", false
+}
+
+// underQuestionHeading は、選んでいる行の上の線のすぐ下が、AskUserQuestion の見出しかを返す。
+func (p promptPane) underQuestionHeading() bool {
+	rule := slices.IndexFunc(p.above, isRuleRow)
+	return rule > 0 && claudeCodeQuestionHeading.MatchString(strings.TrimSpace(p.above[rule-1]))
 }
 
 // textAboveOptions は、問いの上の線から、選んでいる選択肢までの行を、1行にしたものである。
@@ -150,19 +168,23 @@ func (p promptPane) textAboveOptions() string {
 	return strings.Join(rows, " ")
 }
 
-// endsWithFooter は、選択肢の下にフッターがあり、そのあとに何も無いかを返す。フッターは何行に折り返して
-// いてもよい。
-func (p promptPane) endsWithFooter(footer *regexp.Regexp) bool {
+// endsWithFooter は、選択肢の下に、hints の案内がすべて入ったフッターがあり、そのあとに何も無いかを返す。
+// フッターは何行に折り返していてもよい。
+func (p promptPane) endsWithFooter(hints []string) bool {
 	for start := range p.below {
 		text := ""
 		for index := start; index < len(p.below) && p.below[index] != ""; index++ {
 			text = strings.TrimSpace(text + " " + strings.TrimSpace(p.below[index]))
-			if footer.MatchString(text) {
+			if containsEvery(strings.ToLower(text), hints) {
 				return p.endsAfter(index + 1)
 			}
 		}
 	}
 	return false
+}
+
+func containsEvery(text string, words []string) bool {
+	return !slices.ContainsFunc(words, func(word string) bool { return !strings.Contains(text, word) })
 }
 
 // endsAfter は、below の index 以降の行が、まだ尋ねている問いのものでありうるかを返す。これで、問いを、`cat` が

@@ -18,10 +18,6 @@ const runningCommandTitleDelay = time.Second
 // runningCommandTitleSeparator は、コマンドの名前とシェルが送ったタイトルのあいだに置く。
 const runningCommandTitleSeparator = " · "
 
-// titleGroupUnresolved は、名前を送ったのがシェルかプログラムかが、まだ分からないことを表す。SSH の接続先の前面は
-// 裏で読み直すので、名前が届いたときに手元にあるのは、それより前の状態である。
-const titleGroupUnresolved = -1
-
 // shownTitle は、一覧とペインに出す名前と、その出どころである。
 type shownTitle struct {
 	text   string
@@ -62,17 +58,6 @@ func (s *Session) connectedProcess() (Process, bool) {
 	return s.process, s.state == StateConnected && s.exited == nil && !s.stoppedLocked()
 }
 
-// resolveTitleGroupLocked は、送り主の分からない名前を、名前が届いたあとに読んだ前面の状態から決める。
-func (s *Session) resolveTitleGroupLocked(program ForegroundProgram, known bool) {
-	if s.shell.titleGroup != titleGroupUnresolved || !known || program.ObservedAt.Before(s.shell.titleReceivedAt) {
-		return
-	}
-	s.shell.titleGroup = 0
-	if !program.AtPrompt {
-		s.shell.titleGroup = program.Group
-	}
-}
-
 // promptTitleShape は、シェルがプロンプトで自動で送る名前の形である。`user@host: dir`（Debian と Ubuntu の bash の
 // 既定）、`user@host:dir`（oh-my-zsh）、フォルダだけ（fish）。
 var promptTitleShape = regexp.MustCompile(`^(?:[\w.-]+@[\w.-]+: ?)?[~/]\S*$`)
@@ -104,10 +89,10 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool, home s
 		return plain
 	}
 	if title := s.shell.title; title != "" {
-		group := s.shell.titleGroup
+		group := s.shell.titleSender.group
 		// 送り主がまだ分からないときは、プロンプトの形ならシェルと見る。プロンプトのたびに届くので、分かるまで待つと、
 		// コマンドを打つたびに名前が入れ替わって見える。
-		fromShell := group == 0 || group == titleGroupUnresolved && isPromptTitle(title)
+		fromShell := group == 0 || group == reportSenderUnresolved && isPromptTitle(title)
 		leftByEarlierProgram := group > 0 && !(commandShown && group == program.Group)
 		switch {
 		case leftByEarlierProgram:

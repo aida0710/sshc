@@ -148,6 +148,8 @@ export type TerminalWiring = {
   };
   // typingElsewhere は、ユーザーがこのターミナルの画面のほかの欄に打っているかを返す。
   typingElsewhere: () => boolean;
+  // takeFocus は、見えている打つ場所（チャットに覆われていなければ、このターミナル）にフォーカスする。
+  takeFocus: () => void;
   // linkDrawnLive は、リンクがつながっているときの形で画面が描かれているか（上に「接続中」の帯が無いか）を返す。
   linkDrawnLive: () => boolean;
   // conversation は、会話が変わったことの知らせを受け取る口である。ストリームを付け直すたびに頼み直させる。
@@ -323,7 +325,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       wiring.conversation.attached();
       const current = live();
       if (current.active && !current.touch && current.session.state !== "exited" && !wiring.search.hasFocus() && !wiring.typingElsewhere() && !isInNoticeCard()) {
-        view.focus();
+        wiring.takeFocus();
       }
       fitAndSync();
     },

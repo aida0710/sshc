@@ -1,0 +1,9 @@
+────────────────────────────────────────────────────────────────────────────────
+  Ask · Sizes
+
+  Which sizes do you need?
+  ❯ 1. [✔] Small
+           About small
+       Submit
+  +2 more options
+  ↑/↓ to navigate · space to toggle · esc to cancel

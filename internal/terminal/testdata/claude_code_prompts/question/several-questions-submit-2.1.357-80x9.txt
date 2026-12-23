@@ -1,0 +1,9 @@
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Color ✔   Sizes ✔   Submit
+
+  Color:  Red
+  Sizes:  Small
+
+  ❯ 1. Submit answers
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

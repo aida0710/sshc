@@ -1,4 +1,4 @@
-.PHONY: generate test verify-storage-crash deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated qa-lifecycle integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
+.PHONY: generate test verify-storage-crash deadcode staticcheck check-commits build build-cli android-bind release-binaries release-cli-current fuzz e2e verify-generated qa-lifecycle qa-claude-code integration integration-up integration-down integration-sshd-relax install install-binary uninstall uninstall-binary update
 
 # FUZZTIME は target ごとの実行時間。長時間試す場合は、たとえば
 # `make fuzz FUZZTIME=10m` のように上書きする。
@@ -126,6 +126,15 @@ qa-lifecycle:
 		SSHC_QA_LATEST_RELEASE=$$(cat bin/qa-lifecycle/latest-release) \
 		go test -count=1 -tags lifecycle_qa -timeout 120m ./qa/lifecycle $(QA_LIFECYCLE_RUN); \
 		status=$$?; docker rm -f $(QA_LIFECYCLE_CONTAINER) >/dev/null; exit $$status
+
+# 画面から Claude Code の問いと入力欄を読む判定が、本物の Claude Code の今のバージョンの画面を読めるかを確かめる
+# （qa/claudecode/doc.go）。PATH に claude が要る。一時の HOME と手元の偽の Messages API で動かし、モデルにもユーザーの
+# 設定にも触らない。撮った画面は、判定のテストが読む見本のフォルダに足す。同時に起動する Claude Code は8つまでにする
+# （1つが約 300MB を使う）。
+qa-claude-code:
+	go test -count=1 -tags claude_code_qa -parallel 8 -timeout 10m ./qa/claudecode
+	go test -count=1 ./internal/terminal
+	npm test --prefix web -- src/conversation
 
 verify-generated: generate
 	git diff --exit-code -- cmd/sshc/cli_contract.gen.go internal/api/models.gen.go \

@@ -10,9 +10,11 @@ import (
 	"sshc/third_party/vt"
 )
 
-// claudeCodePromptScreens は、Claude Code 2.1.318 が tmux 3.6 の中で描いたものを持つ。エンジンのエミュレーターが
-// tmux の出力を読んだ形で、ユーザー名とホスト名は置き換えてある。フォルダの名前が、その画面をどう読むべきかを
+// claudeCodePromptScreens は、本物の Claude Code が描いた画面を持つ。フォルダの名前が、その画面をどう読むべきかを
 // 表す。
+//
+// 名前にバージョンがあるものは、make qa-claude-code が PTY から撮ったものである。無いものは、2.1.318 が tmux 3.6 の
+// 中で描いたものを、エンジンのエミュレーターが読んだ形で、ユーザー名とホスト名は置き換えてある。
 //
 // question/several-questions-review-2.1.336-80x24.txt だけは撮ったものではない。2.1.318 の同じ画面から、2.1.336 が
 // 描かない "Ready to submit your answers?" の行を除いて作った。2.1.336 がスマホのターミナルに描いた同じタブの
@@ -82,6 +84,24 @@ func TestAPaneBorderUnderTheOptionsEndsThePane(t *testing.T) {
 	screen := screenWithText("Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n────────────\n$ ls", 40, 8)
 	if kind, _ := claudeCodePromptOnScreen(screen); kind != ProgramStatusPermission {
 		t.Fatalf("read as %q, want permission", kind)
+	}
+}
+
+func TestAQuestionUnderItsHeadingIsReadWhateverItsFooterSays(t *testing.T) {
+	for _, heading := range []string{"Ask · Color", "Ask  Color ✔   Sizes   Submit", "ASK  Color"} {
+		t.Run(heading, func(t *testing.T) {
+			screen := screenWithText("────────────\n  "+heading+"\n\n  Which?\n  ❯ 1. Red\n    2. Blue\n\n  pick one with the keys", 60, 10)
+			if kind, _ := claudeCodePromptOnScreen(screen); kind != ProgramStatusQuestion {
+				t.Fatalf("read as %q, want question", kind)
+			}
+		})
+	}
+}
+
+func TestAListUnderAnotherHeadingIsNotAQuestion(t *testing.T) {
+	screen := screenWithText("────────────\n  Asking around\n\n  ❯ 1. Red\n    2. Blue\n\n  enter to save · esc to cancel", 60, 10)
+	if kind, asking := claudeCodePromptOnScreen(screen); asking {
+		t.Fatalf("read as %q, want no question", kind)
 	}
 }
 
