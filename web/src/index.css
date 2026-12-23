@@ -424,37 +424,36 @@
 }
 
 /* 作業中や読み込み中の印（ui/WorkingMark.tsx）。回りながら、丸、角の丸い四角、葉の形へと変わり、3秒で元に戻る。
-   形は、丸（本体）に、角の丸い四角（::before）と葉の形（::after）を重ね、この2枚を丸の内側に隠れる大きさから
-   広げて、角を出し入れして変える。動かすのは transform だけにする。プログラムが作業しているあいだ出し続ける印
-   なので、border-radius を動かすと、そのあいだずっとメインスレッドで描き直すことになる。にじみは印の色から作る。
-   動きを減らす設定では、丸のまま止まる。 */
+   形は、輪郭のコマを横に並べた図形（ui/workingMarkShape.ts）を、1コマぶんの窓の中で送って変える。プログラムが作業
+   しているあいだ出し続ける印なので、動かすのは transform だけにする。border-radius を動かすと、そのあいだずっと
+   メインスレッドで描き直すことになる。にじみは印の色から作る。動きを減らす設定では、最初のコマの丸のまま止まる。 */
 .sshc-working-mark {
   position: relative;
   border-radius: 50%;
+  /* 丸は、どのコマの輪郭の内側にも収まる。影は丸の内側に描かれないので、敷いておかないと輪郭との間にすきまが見える。 */
+  background: currentColor;
   box-shadow: 0 0 4px 0 color-mix(in srgb, currentColor 45%, transparent);
-  /* motion-exempt: 形の変わる印の3秒の周期と緩急（ユーザーの判断、2026-12-04）。繰り返す印の周期で、印の形と一緒に決めたもの。段階に入れない。 */
+  /* motion-exempt: 形の変わる印の3秒の周期と緩急（ユーザーの判断、2026-12-04・2026-12-23）。繰り返す印の周期で、印の形と一緒に決めたもの。段階に入れない。 */
   animation: sshc-working-mark-turn 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
 }
-.sshc-working-mark::before,
-.sshc-working-mark::after {
-  content: "";
+/* 1コマぶんの窓。コマの縁が窓の縁で欠けないよう、印より少し外まで見せる。大きさは印と同じにする。大きさや位置が
+   半端なピクセルになると、コマが下の丸とずれて描かれる。 */
+.sshc-working-mark-window {
   position: absolute;
   inset: 0;
-  background: currentColor;
+  clip-path: inset(-25%);
 }
-/* 丸の内側に隠れる大きさで止めておく。動きを減らす設定では、この大きさのまま丸だけが見える。 */
-.sshc-working-mark::before {
-  border-radius: 30%;
-  transform: scale(0.85);
-  /* motion-exempt: 本体（sshc-working-mark-turn）と同じ周期と緩急で動かす。 */
-  animation: sshc-working-mark-square 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+.sshc-working-mark-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--working-mark-frames) * var(--working-mark-pitch) * 100%);
+  max-width: none;
+  height: 100%;
+  /* motion-exempt: 本体（sshc-working-mark-turn）と同じ周期で、形のコマを送る。 */
+  animation: sshc-working-mark-shape 3s steps(var(--working-mark-frames)) infinite;
 }
-.sshc-working-mark::after {
-  border-radius: 50% 16% 50% 16%;
-  transform: scale(0.76);
-  /* motion-exempt: 本体（sshc-working-mark-turn）と同じ周期と緩急で動かす。 */
-  animation: sshc-working-mark-leaf 3s cubic-bezier(0.5, 0, 0.3, 1) infinite;
-}
+/* 22%・50%・78% は、形が落ち着く時点（workingMarkShape.ts の poses）で、回転もそこで緩む。 */
 @keyframes sshc-working-mark-turn {
   0% { transform: rotate(0deg) scale(0.86); }
   22% { transform: rotate(120deg) scale(1); }
@@ -462,28 +461,8 @@
   78% { transform: rotate(420deg) scale(1); }
   100% { transform: rotate(540deg) scale(0.86); }
 }
-/* 2枚の大きさは、角丸を 50%（丸）から 30%（22% の所）、16%（葉の形のとがった角）へ変えたときに、角が対角の
-   向きへ出る量に合わせてある。四角は 0.857 倍、葉の形は 0.78 倍で、角が丸の縁にちょうど届く。
-   50% から 78% は、葉の形がとがる角を入れ替える。真ん中（61.9% の所）で4つの角がそろい、葉の形は四角の内側に
-   隠れるので、そこで葉の形の向きを 90 度変える。この区切りの前後の進み方は、区切らないときの進み方
-   （cubic-bezier(0.5, 0, 0.3, 1)）を、真ん中で2つに分けたものである。 */
-/* motion-exempt: 本体の緩急を2つに分けた曲線。 */
-@keyframes sshc-working-mark-square {
-  0% { transform: scale(0.857); }
-  22% { transform: scale(1); }
-  50% { transform: scale(0.857); animation-timing-function: cubic-bezier(0.588, 0, 0.765, 0.5); }
-  61.9% { transform: scale(0.978); animation-timing-function: cubic-bezier(0.174, 0.5, 0.391, 1); }
-  78%, 100% { transform: scale(0.857); }
-}
-/* motion-exempt: 本体の緩急を2つに分けた曲線。 */
-@keyframes sshc-working-mark-leaf {
-  0% { transform: rotate(0deg) scale(0.78); }
-  22% { transform: rotate(0deg) scale(0.909); }
-  50% { transform: rotate(0deg) scale(1); animation-timing-function: cubic-bezier(0.588, 0, 0.765, 0.5); }
-  61.9% { transform: rotate(0deg) scale(0.89); animation-timing-function: linear; }
-  61.91% { transform: rotate(90deg) scale(0.89); animation-timing-function: cubic-bezier(0.174, 0.5, 0.391, 1); }
-  78% { transform: rotate(90deg) scale(1); }
-  100% { transform: rotate(90deg) scale(0.78); }
+@keyframes sshc-working-mark-shape {
+  to { transform: translateX(-100%); }
 }
 
 /* ペインのヘッダーの下の、進み具合の線（TerminalProgressBar）。色は文字の色から作る。進んだ分は光る線で、先の端を
