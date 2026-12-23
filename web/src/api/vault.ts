@@ -16,6 +16,8 @@ export type VaultApi = {
   recoverCompatibleVault(passphrase: string): Promise<PasswordVaultStatus>;
   resetUnsupportedVault(passphrase: string): Promise<PasswordVaultStatus>;
   lockVault(): Promise<PasswordVaultStatus>;
+  // reportUserOperation は、ユーザーが画面を操作したことを伝える。自動ロックまでの時間が、今から数え直しになる。
+  reportUserOperation(): Promise<void>;
   changeMasterPassword(
     current: string,
     next: string,
@@ -69,6 +71,10 @@ export function createVaultApi(base: string): VaultApi {
       return validateVaultStatus(
         await postEmpty<unknown>(`${base}/passwords/lock`),
       );
+    },
+    async reportUserOperation() {
+      // 画面の裏で送るので、届かないことを共通の通知に出さない。エンジンが止まったときは、画面がほかの所で示す。
+      await apiClient.mutate<undefined>(`${base}/passwords/user-operation`, { method: "POST" }, { locallyHandledCodes: ["network_request_failed"] });
     },
     async changeMasterPassword(current, next) {
       // sshcエンジンは、登録トークンを添えたブラウザだけを残し、ほかのブラウザをサインアウトさせる。このブラウザの

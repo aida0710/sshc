@@ -74,11 +74,13 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodDelete, path: "/trash/:entryId"},
 	{method: http.MethodPost, path: "/remote-keys/plan", slow: true},
 	{method: http.MethodPost, path: "/remote-keys/register", slow: true},
-	// Vault。作ること、開け閉め、マスターパスワードの変更、壊れた Vault の復旧・作り直し、入れた値の操作。
+	// Vault。作ること、開け閉め、画面を操作したという知らせ、マスターパスワードの変更、壊れた Vault の復旧・
+	// 作り直し、入れた値の操作。
 	{method: http.MethodGet, path: "/passwords"},
 	{method: http.MethodPost, path: "/passwords/initialise"},
 	{method: http.MethodPost, path: "/passwords/unlock"},
 	{method: http.MethodPost, path: "/passwords/lock"},
+	{method: http.MethodPost, path: "/passwords/user-operation"},
 	{method: http.MethodPost, path: "/passwords/change"},
 	{method: http.MethodPost, path: "/passwords/recover-compatible-backup"},
 	{method: http.MethodPost, path: "/passwords/reset-unsupported"},

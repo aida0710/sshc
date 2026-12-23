@@ -223,7 +223,14 @@ Theme and language controls are also available on vault create and unlock screen
 
 ### Auto-lock
 
-By default, the Vault locks after saved passwords and key passphrases have not been used for 12 hours. Select a value from 1 to 999 and either minutes or hours. Status checks, keeping the Sync page open, terminal output, and automatic sync do not extend the timer.
+By default, the Vault locks 12 hours after you last used sshc. Select a value from 1 to 999 and either minutes or hours.
+
+The timer starts over when you:
+
+- type, click, tap or scroll in the sshc screen, including typing in the terminal
+- read or write a secret in the Vault, for example with an `sshc` command
+
+Leaving the screen open, moving the pointer, terminal output, automatic refreshes and automatic sync do not extend the timer. Using a remote session restarts the timer of both the client's Vault and the host's Vault.
 
 With **Do not auto-lock**, the Vault stays unlocked until you lock it manually or restart sshc. Use this option only on a device you control.
 

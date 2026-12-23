@@ -162,6 +162,9 @@ async function stubRunTarget(page: Page, { added = true, refusal = "version", co
     } else if (path.endsWith("/passwords")) {
       // bastion's own Vault, open and empty.
       await route.fulfill({ json: { exists: true, unlocked: true, aliases: [], dedicatedKeyPassphrases: [] } });
+    } else if (path.endsWith("/passwords/user-operation")) {
+      // bastion の Vault の自動ロックも、画面の操作から数え直す（useUserOperationReport）。
+      await route.fulfill({ status: 204 });
     } else if (path.endsWith("/credentials")) {
       await route.fulfill({ json: { credentials: [], dedicatedKeyPassphrases: [], keyHostUsageComplete: true } });
     } else if (path.endsWith("/keys")) {

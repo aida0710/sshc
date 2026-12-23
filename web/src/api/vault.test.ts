@@ -25,6 +25,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("reportUserOperation", () => {
+  it("tells the engine at the API's base, this machine's or a run target's", async () => {
+    const fetcher = vi.fn().mockImplementation(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await vaultApi.reportUserOperation();
+    await createVaultApi(engineApiBase("r100")).reportUserOperation();
+
+    expect(fetcher.mock.calls.map(([path, init]) => [(init as RequestInit).method, path])).toEqual([
+      ["POST", "/api/v1/passwords/user-operation"],
+      ["POST", "/api/v1/engines/r100/passwords/user-operation"],
+    ]);
+  });
+});
+
 describe("vaultApi vault format recovery", () => {
   const status = vaultStatus();
 

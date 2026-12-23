@@ -33,7 +33,7 @@ func (s *Service) SetIdleTimeout(timeout time.Duration) {
 	s.idleDeadlineMayBeEarlier()
 }
 
-// open は vault を返す。IdleTimeout より長く触れられていなければ、先にそれを
+// open は vault を返す。自動ロックの時間より長く使われていなければ、先にそれを
 // 閉じる。
 //
 // シークレットに触れるすべてのメソッドは、s.vault 自体を調べるのではなくここを通る。
@@ -89,6 +89,21 @@ func (s *Service) use() *Vault {
 		s.used = s.now()
 	}
 	return vault
+}
+
+// UserOperated は、ユーザーが画面を操作したことを受けて、アイドルの時計をゼロに戻す。
+//
+// ターミナルで作業しているあいだや、画面を読み進めているあいだは、シークレットを読み書きしない。use だけで
+// 数えると、作業の途中でロックされる。期限を過ぎていれば、open が先にロックして ErrLocked になる。
+// Unattended の自動処理が走っている最中でも数える。操作したのはユーザーだからである。
+func (s *Service) UserOperated() error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.open() == nil {
+		return ErrLocked
+	}
+	s.used = s.now()
+	return nil
 }
 
 // Unattended は、自動処理による参照を vault の利用時刻に数えないようにする。

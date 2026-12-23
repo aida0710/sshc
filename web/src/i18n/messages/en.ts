@@ -1507,7 +1507,7 @@ export const en = {
   "settings.loading": "Loading the settings…",
   "settings.vaultAutoLockLabel": "Vault auto-lock",
   "settings.vaultAutoLockHint":
-    "Locks the Vault after no saved password or key passphrase has been used for this long. Terminal output and background sync do not extend the timer.",
+    "Locks the Vault after you have not used sshc for this long. Typing in the terminal counts as use. Terminal output, automatic refreshes and background sync do not extend the timer.",
   "settings.vaultAutoLockIdle": "Lock after inactivity",
   "settings.vaultAutoLockRestart": "Do not auto-lock",
   "settings.vaultAutoLockValue": "Time",

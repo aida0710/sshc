@@ -211,6 +211,12 @@ func TestForwardedOperationsAreAnsweredByTheRemoteEnginesOwnHandlers(t *testing.
 		}
 	})
 
+	t.Run("an operation of the screen is told to the remote engine's Vault", func(t *testing.T) {
+		if status, body := forwarded(t, manager, http.MethodPost, "/api/v1/passwords/user-operation", "", nil); status != http.StatusNoContent {
+			t.Fatalf("tell the remote engine of an operation = %d %s", status, body)
+		}
+	})
+
 	t.Run("a locked remote Vault is told apart from this machine's, and a wrong master password is said as such", func(t *testing.T) {
 		if status, body := forwarded(t, manager, http.MethodPost, "/api/v1/passwords/lock", "", nil); status != http.StatusOK {
 			t.Fatalf("lock the remote Vault = %d %s", status, body)

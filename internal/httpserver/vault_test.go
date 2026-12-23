@@ -47,6 +47,12 @@ type passwordFixture struct {
 
 func newPasswordFixture(t *testing.T) passwordFixture {
 	t.Helper()
+	return newClockedPasswordFixture(t, time.Now)
+}
+
+// newClockedPasswordFixture は、自動ロックの時計を now にした newPasswordFixture である。
+func newClockedPasswordFixture(t *testing.T, now func() time.Time) passwordFixture {
+	t.Helper()
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
 		t.Fatal(err)
@@ -56,7 +62,7 @@ func newPasswordFixture(t *testing.T) passwordFixture {
 		t.Fatal(err)
 	}
 	transactions := storage.NewManager(workspace, time.Now, rand.Reader)
-	service := secret.NewService(workspace, transactions, time.Now)
+	service := secret.NewService(workspace, transactions, now)
 
 	engine := echo.New()
 	registerVaultRoutes(engine, VaultHandlers{
@@ -956,6 +962,29 @@ func TestResetUnsupportedVaultRequiresAnExplicitAcknowledgement(t *testing.T) {
 		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "vault_reset_acknowledgement_required") {
 			t.Fatalf("reset without acknowledgement = %d: %s", response.Code, response.Body.String())
 		}
+	}
+}
+
+func TestOperatingTheScreenPutsOffTheAutoLockAndReadingTheStatusDoesNot(t *testing.T) {
+	clock := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	fixture := newClockedPasswordFixture(t, func() time.Time { return clock })
+	engine, service := fixture.engine, fixture.service
+	if err := service.Initialise(testPassphrase); err != nil {
+		t.Fatal(err)
+	}
+
+	clock = clock.Add(secret.IdleTimeout - time.Hour)
+	if response := send(t, engine, http.MethodPost, "/api/v1/passwords/user-operation", "", nil); response.Code != http.StatusNoContent {
+		t.Fatalf("user operation = %d %s", response.Code, response.Body.String())
+	}
+	clock = clock.Add(secret.IdleTimeout - time.Hour)
+	if response := send(t, engine, http.MethodGet, "/api/v1/passwords", "", nil); !strings.Contains(response.Body.String(), `"unlocked":true`) {
+		t.Fatalf("the vault locked within the idle timeout of the operation: %s", response.Body.String())
+	}
+
+	clock = clock.Add(time.Hour)
+	if response := send(t, engine, http.MethodPost, "/api/v1/passwords/user-operation", "", nil); response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "vault_locked") {
+		t.Fatalf("user operation after the idle timeout = %d %s", response.Code, response.Body.String())
 	}
 }
 
