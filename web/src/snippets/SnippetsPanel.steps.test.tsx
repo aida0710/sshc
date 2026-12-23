@@ -1,8 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SnippetsPanel } from "./SnippetsPanel";
+import { withRoute } from "../testing/withRoute";
+import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi, type Snippet } from "./api";
+
+const SnippetsPanel = withRoute(SnippetsPanelPage);
 
 vi.mock("./api", () => ({ snippetsApi: { library: vi.fn(), create: vi.fn(), update: vi.fn(), preview: vi.fn() } }));
 
@@ -19,6 +22,7 @@ const enable: Snippet = {
 };
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockReset();
   vi.mocked(snippetsApi.create).mockReset();
   vi.mocked(snippetsApi.update).mockReset();

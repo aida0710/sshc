@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionsPage } from "./ConnectionsPage";
 import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
-import { blankConnectionDraft } from "./createConnectionDraft";
 import { dragMimeType, type DragPayload } from "./dragdrop";
 import { credentialsApi } from "../api/credentials";
 import { terminalSessionsApi } from "../api/terminalSessions";
@@ -14,6 +13,7 @@ import { recentConnectionsApi } from "../api/recentConnections";
 import { vaultStatus } from "../testing/vaultStatus";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
+import { withRoute } from "../testing/withRoute";
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
@@ -78,6 +78,9 @@ const detail = {
   },
 };
 
+// 新しい接続の欄は URL で開くので、それを開くテストは、アプリと同じ URL と履歴につないで描く。
+const RoutedConnectionsPage = withRoute(ConnectionsPage);
+
 const terminalSessionProps = {
   onOpenSSHSession: vi.fn(async () => undefined),
   onOpenSSHSessions: vi.fn(async () => undefined),
@@ -85,6 +88,7 @@ const terminalSessionProps = {
 };
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/connections/servers");
   vi.clearAllMocks();
   vi.mocked(configApi.overview).mockResolvedValue(overview);
   vi.mocked(configApi.host).mockResolvedValue(detail as never);
@@ -233,7 +237,7 @@ describe("ConnectionsPage", () => {
     const saved = { transactionId: "t1", written: ["sshc/metadata.json"], preview: { operation: "config.groups", diffs: [] } };
 
     async function renderPage() {
-      render(<ToastProvider><ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} onNavigateLocation={vi.fn()} /></ToastProvider>);
+      render(<ToastProvider><RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} /></ToastProvider>);
       return within(await screen.findByRole("navigation", { name: "Groups" }));
     }
 
@@ -803,7 +807,11 @@ describe("ConnectionsPage", () => {
       <ConnectionsPage onOpenLocalShell={vi.fn()}
         {...terminalSessionProps}
         onInspector={() => undefined}
-        creationDraft={{ ...blankConnectionDraft, alias: "pelican" }}
+        creationDraft={{
+          alias: "pelican", group: "", hostName: "", user: "", port: "", proxyJump: "", vpn: "",
+          authentication: "ask_on_connect", savedCredential: "", newCredential: "", keyId: "",
+        }}
+        location={{ pathname: "/connections/servers", search: "?new=1" }}
         onCreationDraftChange={onCreationDraftChange}
         onNavigateLocation={onNavigateLocation}
         onNavigationBlockerChange={(next) => { blocker = next; }}
@@ -1429,7 +1437,6 @@ describe("ConnectionsPage", () => {
 
   it("creates a complete connection, refreshes the tree, and opens its Basic detail without launching a terminal", async () => {
     const user = userEvent.setup();
-    const onNavigateLocation = vi.fn();
     const createdDetail = {
       ...detail,
       form: {
@@ -1447,13 +1454,7 @@ describe("ConnectionsPage", () => {
     });
     vi.mocked(configApi.host).mockResolvedValue(createdDetail as never);
 
-    render(
-      <ConnectionsPage onOpenLocalShell={vi.fn()}
-        {...terminalSessionProps}
-        onInspector={() => undefined}
-        onNavigateLocation={onNavigateLocation}
-      />,
-    );
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
 
     await user.click(await screen.findByRole("button", { name: "Add connection" }));
     await user.type(await screen.findByLabelText("Connection name"), "build01");
@@ -1472,15 +1473,12 @@ describe("ConnectionsPage", () => {
     expect(screen.queryByRole("form", { name: "New connection" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Basic" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("heading", { name: "build01" })).toBeInTheDocument();
-    expect(onNavigateLocation).toHaveBeenLastCalledWith(
-      "/connections/servers?path=config&host=build01&panel=basic",
-      { replace: true },
-    );
+    expect(`${window.location.pathname}${window.location.search}`).toBe("/connections/servers?path=config&host=build01&panel=basic");
   });
 
   it("opens a new connection in the right area, not a dialog, and asks before a typed draft is dropped for another connection", async () => {
     const user = userEvent.setup();
-    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
 
     await user.click(await screen.findByRole("button", { name: "Add connection" }));
     expect(await screen.findByRole("form", { name: "New connection" })).toBeInTheDocument();
@@ -1497,7 +1495,7 @@ describe("ConnectionsPage", () => {
 
   it("closes an untouched new connection without asking when another connection is opened", async () => {
     const user = userEvent.setup();
-    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
 
     await user.click(await screen.findByRole("button", { name: "Add connection" }));
     await screen.findByRole("form", { name: "New connection" });
@@ -1508,9 +1506,51 @@ describe("ConnectionsPage", () => {
     expect(screen.queryByRole("form", { name: "New connection" })).not.toBeInTheDocument();
   });
 
+  it("goes back to the list without the connection that was opened from the new connection's place", async () => {
+    const user = userEvent.setup();
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: "Add connection" }));
+    await screen.findByRole("form", { name: "New connection" });
+    await user.click(screen.getByRole("button", { name: /^bastion/ }));
+    await screen.findByRole("heading", { name: "bastion" });
+    act(() => window.history.back());
+
+    // 開いて閉じた空の欄には戻らない。
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(await screen.findByRole("heading", { name: "Choose a connection" })).toBeInTheDocument();
+  });
+
+  it("goes on with the draft kept for a detour when the page is opened again, and lets it go once the form is closed", async () => {
+    const user = userEvent.setup();
+    const onCreationDraftChange = vi.fn();
+    const draft = {
+      alias: "build01", group: "", hostName: "build.example.com", user: "", port: "", proxyJump: "", vpn: "",
+      authentication: "identity_file" as const, savedCredential: "", newCredential: "", keyId: "",
+    };
+    render(
+      <RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined}
+        creationDraft={draft} onCreationDraftChange={onCreationDraftChange} />,
+    );
+
+    const form = await screen.findByRole("form", { name: "New connection" });
+    expect(within(form).getByLabelText("Connection name")).toHaveValue("build01");
+    expect(onCreationDraftChange).not.toHaveBeenCalled();
+    await user.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(onCreationDraftChange).toHaveBeenCalledWith(null);
+  });
+
+  it("shows the list for the URL of a group that is gone", async () => {
+    window.history.replaceState(null, "", "/connections/servers?group=gone");
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+
+    expect(await screen.findByRole("button", { name: "bastion" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "gone" })).not.toBeInTheDocument();
+  });
+
   it("goes back to the empty right area when a new connection is cancelled", async () => {
     const user = userEvent.setup();
-    render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
+    render(<RoutedConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
 
     await user.click(await screen.findByRole("button", { name: "Add connection" }));
     const form = await screen.findByRole("form", { name: "New connection" });

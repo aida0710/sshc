@@ -144,6 +144,19 @@ describe("the connection list and the list of groups", () => {
     expect(within(section).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["zeta", "alpha"]);
   });
 
+  it("sorts numbered connection and group names by their number, as Home does", () => {
+    const names = ["web-10", "web-2", "Web-1"];
+    const inGroups = names.map((name) => host(`connections/undeclared/${name}.conf`, `${name}-host`, name));
+    render(
+      <ConnectionLists overview={{ ...overview, hosts: [...names.map((name) => host("config", name)), ...inGroups], groups: [], metadata: { schemaVersion: 10, presets: [{ id: "default" }] } }} />,
+    );
+
+    const tree = screen.getByRole("navigation", { name: "Connections" });
+    const section = within(tree).getByRole("region", { name: "Ungrouped group, 3 connections" });
+    expect(within(section).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Web-1", "web-2", "web-10"]);
+    expect(within(tree).getAllByRole("region", { name: / group, / }).map((region) => region.getAttribute("aria-label")?.split(" ")[0])).toEqual(["Web-1", "web-2", "web-10", "Ungrouped"]);
+  });
+
   it("keeps filtering and visible metadata", async () => {
     render(
       <ConnectionLists />,

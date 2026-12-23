@@ -15,10 +15,6 @@ export function nextSort<Key extends string>(
   };
 }
 
-export function compareText(left: string, right: string): number {
-  return left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
-}
-
 export function ordered<T>(items: readonly T[], compare: (left: T, right: T) => number, direction: SortDirection): T[] {
   const sign = direction === "ascending" ? 1 : -1;
   return items

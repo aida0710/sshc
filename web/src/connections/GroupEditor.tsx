@@ -35,7 +35,6 @@ type GroupEditorProps = {
 // SSH の設定はキーワードを打ち込ませず、接続先の編集と同じ名前の欄で既定値として見せる。
 export function GroupEditor({ group, memberCount, actions, folders, savedAliases, onSave, onDirtyChange }: GroupEditorProps) {
   const t = useTranslate();
-  const jumpCandidates = [...savedAliases].sort((left, right) => left.localeCompare(right));
   const showToast = useToast();
   const [saved, setSaved] = useState(() => draftOf(group));
   // 欄にしないで「その他の設定」で編集する項目（2回以上指定されているもの）。
@@ -130,7 +129,7 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
         <div className="grid gap-3 sm:grid-cols-2">
           {defaultFields.map((field) => field.keyword === proxyJumpKeyword && !repeated.has(field.keyword) ? (
             <Field key={field.keyword} label={t(field.label)} interactiveChildren>
-              <JumpHostField key={discards} label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={jumpCandidates}
+              <JumpHostField key={discards} label={t(field.label)} value={draft.defaults[field.keyword] ?? ""} candidates={savedAliases}
                 onChange={(next) => setDraft({ ...draft, defaults: { ...draft.defaults, [field.keyword]: next } })} />
             </Field>
           ) : (

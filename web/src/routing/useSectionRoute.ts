@@ -13,6 +13,9 @@ export type BrowserLocation = {
 
 export type NavigateLocationOptions = {
   replace?: boolean;
+  // stepBack は、開いたものを閉じて url（一覧など）へ戻るときに付ける。すぐ前の項目が url なら履歴を1つ戻り、違えば
+  // 今の項目を url に置き換える。閉じたものを履歴に残すと、次の「戻る」でまた開いてしまうため。
+  stepBack?: boolean;
 };
 
 export type NavigationBlocker = (next: BrowserLocation) => boolean;
@@ -28,6 +31,8 @@ export type LocationPresenter = (
 const presentAtOnce: LocationPresenter = (change) => change();
 
 const navigationPointKey = "__sshcNavigationPoint";
+// previousLocationKey は、積んだ項目に、その1つ前の項目の場所を残す。ブラウザは前の項目の URL を教えないため。
+const previousLocationKey = "__sshcPreviousLocation";
 
 function navigationPoint(state: unknown): number | null {
   if (typeof state !== "object" || state === null) return null;
@@ -40,6 +45,15 @@ function stateAtNavigationPoint(state: unknown, point: number): Record<string, u
     ? state as Record<string, unknown>
     : {};
   return { ...previous, [navigationPointKey]: point };
+}
+
+function previousLocation(state: unknown): unknown {
+  return typeof state === "object" && state !== null ? (state as Record<string, unknown>)[previousLocationKey] : undefined;
+}
+
+function pushEntry(url: string, point: number) {
+  const previous = `${window.location.pathname}${window.location.search}`;
+  window.history.pushState({ [navigationPointKey]: point, [previousLocationKey]: previous }, "", url);
 }
 
 function readLocation(): BrowserLocation {
@@ -68,12 +82,21 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
   const blockerRef = useRef<NavigationBlocker | null>(null);
   const navigationPointRef = useRef<number | null>(null);
   const restoringPointRef = useRef<number | null>(null);
+  // refusedMoveRef は、blocker が止めた履歴の移動（「戻る」など）の行き先。破棄を確かめたあとに同じ場所へ移るときは、
+  // 新しい項目を積まずに、止めた移動をやり直す。
+  const refusedMoveRef = useRef<{ url: string; point: number } | null>(null);
+  // requestedMoveRef は、ブラウザに頼んだ履歴の移動の行き先。popstate が届くまで今の項目は変わらないので、その間に
+  // もう一度押されたボタンで、頼んだ数だけ余分に戻らないようにする。
+  const requestedMoveRef = useRef<string | null>(null);
   const route = useMemo(() => parseSectionPath(location.pathname), [location.pathname]);
 
   // present is a function that does not change between renders (a module's function), as publish is kept.
   const publish = useCallback((next: BrowserLocation, { replaced = false } = {}) => {
     const from = locationRef.current;
     locationRef.current = next;
+    refusedMoveRef.current = null;
+    // 頼んだ移動より先に別の場所へ移ると、ブラウザは頼んだ移動をやめることがあり、popstate は届かない。
+    requestedMoveRef.current = null;
     present(() => setLocation(next), { from, to: next, replaced });
   }, [present]);
 
@@ -90,6 +113,7 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
     navigationPointRef.current = initialPoint;
 
     const synchronize = () => {
+      requestedMoveRef.current = null;
       const current = readLocation();
       const currentPoint = navigationPoint(window.history.state);
       if (restoringPointRef.current !== null && currentPoint === restoringPointRef.current) {
@@ -106,6 +130,7 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
         const previousPoint = navigationPointRef.current;
         if (previousPoint !== null && currentPoint !== null && previousPoint !== currentPoint) {
           restoringPointRef.current = previousPoint;
+          refusedMoveRef.current = { url: `${candidate.pathname}${candidate.search}`, point: currentPoint };
           window.history.go(previousPoint - currentPoint);
           return;
         }
@@ -149,7 +174,7 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
       }
     } else {
       const point = (navigationPointRef.current ?? 0) + 1;
-      window.history.pushState(stateAtNavigationPoint(null, point), "", path);
+      pushEntry(path, point);
       navigationPointRef.current = point;
     }
     publish(nextLocation, { replaced });
@@ -168,7 +193,20 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
     const next = `${target.pathname}${target.search}`;
     const current = `${window.location.pathname}${window.location.search}`;
     if (next === current) return true;
-    if (options.replace === true) {
+    if (requestedMoveRef.current === next) return true;
+    const refusedMove = refusedMoveRef.current;
+    if (refusedMove?.url === next && navigationPointRef.current !== null) {
+      requestedMoveRef.current = next;
+      window.history.go(refusedMove.point - navigationPointRef.current);
+      return true;
+    }
+    if (options.stepBack === true && previousLocation(window.history.state) === next) {
+      requestedMoveRef.current = next;
+      window.history.back();
+      return true;
+    }
+    const replaced = options.replace === true || options.stepBack === true;
+    if (replaced) {
       window.history.replaceState(
         stateAtNavigationPoint(window.history.state, navigationPointRef.current ?? 0),
         "",
@@ -176,10 +214,10 @@ export function useSectionRoute({ present = presentAtOnce }: { present?: Locatio
       );
     } else {
       const point = (navigationPointRef.current ?? 0) + 1;
-      window.history.pushState(stateAtNavigationPoint(null, point), "", next);
+      pushEntry(next, point);
       navigationPointRef.current = point;
     }
-    publish(nextLocation, { replaced: options.replace === true });
+    publish(nextLocation, { replaced });
     return true;
   }, [publish]);
 

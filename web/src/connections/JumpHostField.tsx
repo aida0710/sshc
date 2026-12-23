@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
+import { compareText } from "../ui/compareText";
 import { control } from "../ui/form";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { noProxyJump } from "./createConnectionDraft";
@@ -16,7 +17,7 @@ export function JumpHostField({ id, label, value, candidates, defaultJump = "", 
   label?: string;
   // value は ProxyJump の値。"" は何も書かない（defaultJump があればそれに従い、無ければ直接つなぐ）。
   value: string;
-  // candidates は、選べる接続名（編集している接続先自身は除く）。
+  // candidates は、選べる接続名（編集している接続先自身は除く）。並びは問わない。一覧には名前の順で並べる。
   candidates: readonly string[];
   // defaultJump は、何も書かないときに効く踏み台（グループの既定値など）である。無ければ ""。
   defaultJump?: string;
@@ -42,7 +43,7 @@ export function JumpHostField({ id, label, value, candidates, defaultJump = "", 
         }}>
         <option value="">{defaultJump === "" ? t("advanced.jumpNone") : t("advanced.jumpDefault", { jump: defaultJump })}</option>
         {defaultJump === "" ? null : <option value={noProxyJump}>{t("advanced.jumpNone")}</option>}
-        {candidates.map((alias) => <option key={alias} value={alias} className="font-name">{alias}</option>)}
+        {[...candidates].sort(compareText).map((alias) => <option key={alias} value={alias} className="font-name">{alias}</option>)}
         <option value={customChoice}>{t("advanced.jumpCustom")}</option>
       </select>
       {custom ? (

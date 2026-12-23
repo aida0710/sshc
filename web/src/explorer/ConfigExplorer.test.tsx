@@ -1,13 +1,19 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ConfigExplorer } from "./ConfigExplorer";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
+import { lockableRoute } from "../testing/lockableRoute";
+import { withRoute } from "../testing/withRoute";
+import { ConfigExplorer as ConfigExplorerPage } from "./ConfigExplorer";
 import { ApiError } from "../api/client";
 import { configApi } from "../api/config";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { ToastProvider } from "../ui/ToastProvider";
 import { WithDeletionUndo } from "../testing/deletionUndo";
 import { UndoneDeletionsContext } from "../undo/deletionUndoContext";
+
+const ConfigExplorer = withRoute(ConfigExplorerPage);
+const LockableConfigExplorer = lockableRoute(ConfigExplorerPage);
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
@@ -51,6 +57,7 @@ async function chooseFileAction(user: ReturnType<typeof userEvent.setup>, path: 
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/config");
   vi.clearAllMocks();
   vi.mocked(configApi.overview).mockResolvedValue(overview as never);
   vi.mocked(configApi.file).mockImplementation(async (path) => ({
@@ -121,6 +128,37 @@ describe("ConfigExplorer", () => {
       expect(screen.getByLabelText(/File text.*conf\.d\/10-home\.conf/)).toBeInTheDocument(),
     );
     expect(screen.queryByLabelText(/File text — config\./)).not.toBeInTheDocument();
+  });
+
+  it("ロックのあいだに「戻る」を押しても、解除したあとに編集中のファイルと文を開いたままにする", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<LockableConfigExplorer locked={false} />);
+    await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+    await user.type(await screen.findByLabelText(/File text.*conf\.d/), "# half written");
+    holdDraftsForLock();
+    rerender(<LockableConfigExplorer locked />);
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.search).toBe(""));
+
+    rerender(<LockableConfigExplorer locked={false} />);
+    await waitFor(() => expect(window.location.search).toBe("?file=conf.d%2F10-home.conf"));
+
+    expect((await screen.findByLabelText<HTMLTextAreaElement>(/File text.*conf\.d/)).value).toContain("# half written");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ロックの前から残した下書きを破棄したあとは、ほかのファイルを開ける", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<LockableConfigExplorer locked={false} />);
+    await user.type(await screen.findByLabelText(/File text.*config/), "# half written");
+    holdDraftsForLock();
+    rerender(<LockableConfigExplorer locked />);
+
+    rerender(<LockableConfigExplorer locked={false} />);
+    await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+
+    expect(await screen.findByLabelText(/File text.*conf\.d/)).toHaveValue("Host nas\n\tUser aida\n");
   });
 
   it("shows the include hierarchy, the reference graph and the diagnostics", async () => {
@@ -568,7 +606,8 @@ describe("ConfigExplorer", () => {
     expect(configApi.save).not.toHaveBeenCalled();
   });
 
-  it("opens a target file and selects the targeted line", async () => {
+  it("opens the file the address names and selects the targeted line", async () => {
+    window.history.replaceState(null, "", "/config?file=conf.d%2F10-home.conf");
     render(<ConfigExplorer target={{ path: "conf.d/10-home.conf", line: 2, request: 1 }} />);
 
     const editor = await screen.findByLabelText<HTMLTextAreaElement>(/File text/);
@@ -581,6 +620,7 @@ describe("ConfigExplorer", () => {
   });
 
   it("clears the handed target at once and still selects its line instead of opening the entry file", async () => {
+    window.history.replaceState(null, "", "/config?file=conf.d%2F10-home.conf");
     const onTargetHandled = vi.fn();
     const { rerender } = render(
       <ConfigExplorer target={{ path: "conf.d/10-home.conf", line: 2, request: 4 }} onTargetHandled={onTargetHandled} />,
@@ -633,15 +673,37 @@ describe("ConfigExplorer", () => {
     expect(await screen.findByLabelText(/File text.*conf\.d/)).toHaveValue("Host nas\n\tUser aida\n");
   });
 
-  it("asks before a target in another file replaces an unsaved draft", async () => {
+  it("asks before going back to another file replaces an unsaved draft, and goes there once discarded", async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ConfigExplorer />);
-    await user.type(await screen.findByLabelText(/File text.*config/), "Host lab");
+    render(<ConfigExplorer />);
+    await screen.findByLabelText(/File text.*config/);
+    await user.click(screen.getByRole("button", { name: "conf.d/10-home.conf" }));
+    await user.type(await screen.findByLabelText(/File text.*conf\.d/), "Host lab");
+    const entries = window.history.length;
 
-    rerender(<ConfigExplorer target={{ path: "conf.d/10-home.conf", line: 1, request: 1 }} />);
-
+    window.history.back();
     expect(await screen.findByRole("dialog", { name: "Discard unsaved changes?" })).toBeVisible();
-    expect(configApi.file).not.toHaveBeenCalledWith("conf.d/10-home.conf");
+    expect(screen.getByLabelText(/File text.*conf\.d/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+
+    expect(await screen.findByLabelText(/File text — config\./)).toHaveValue("Include conf.d/*.conf\n");
+    expect(window.location.search).toBe("");
+    expect(window.history.length).toBe(entries);
+  });
+
+  it("shows the file list instead of an empty file when the address names a file that is gone", async () => {
+    vi.mocked(configApi.file).mockImplementation(async (path) => ({
+      file: { path, absolute: `/home/tester/.ssh/${path}` },
+      contents: path === "config" ? "Include conf.d/*.conf\n" : "",
+      digest: "digest",
+      editable: true,
+      exists: path === "config",
+    }));
+    window.history.replaceState(null, "", "/config?file=conf.d%2Fdeleted.conf");
+    render(<ConfigExplorer />);
+
+    expect(await screen.findByLabelText(/File text — config\./)).toBeInTheDocument();
+    expect(window.location.search).toBe("");
   });
 
   it("keeps the draft instead of reading the file again when the open file is chosen again", async () => {
@@ -670,12 +732,13 @@ describe("ConfigExplorer", () => {
     expect(configApi.save).not.toHaveBeenCalled();
   });
 
-  it("stops leaving Config with an unsaved draft, but lets a move inside Config through", async () => {
+  it("stops leaving Config with an unsaved draft, but keeps it while the same file stays open", async () => {
     const user = userEvent.setup();
     const navigation = captureNavigationBlocker();
     const onNavigateLocation = vi.fn();
     render(
-      <ConfigExplorer
+      <ConfigExplorerPage
+        location={{ pathname: "/config", search: "" }}
         onNavigationBlockerChange={navigation.onNavigationBlockerChange}
         onNavigateLocation={onNavigateLocation}
       />,
@@ -683,6 +746,8 @@ describe("ConfigExplorer", () => {
     await user.type(await screen.findByLabelText(/File text.*config/), "Host lab");
 
     expect(navigation.tryNavigate("/config")).toBe(true);
+    expect(navigation.tryNavigate("/config", "?file=config")).toBe(true);
+    expect(navigation.tryNavigate("/config", "?create=file")).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(navigation.tryNavigate("/keys")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Discard" }));
@@ -710,9 +775,40 @@ describe("ConfigExplorer", () => {
       await user.type(screen.getByLabelText(/File text.*config/), "Host lab");
 
       await user.click(screen.getByRole("button", { name: "All files" }));
-      expect(screen.getByRole("button", { name: "Create file" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Create file" })).toBeInTheDocument();
       expect(screen.getByLabelText(/File text.*config/)).toHaveValue("Include conf.d/*.conf\nHost lab");
       expect(configApi.file).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows the list again when the browser goes back from an opened file or from the new file's form", async () => {
+      const user = userEvent.setup();
+      render(<ConfigExplorer />);
+
+      await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+      expect(window.location.search).toBe("?file=conf.d%2F10-home.conf");
+      window.history.back();
+      await user.click(await screen.findByRole("button", { name: "Create file" }));
+      expect(screen.getByLabelText("New file path")).toBeInTheDocument();
+      window.history.back();
+
+      expect(await screen.findByRole("button", { name: "Create file" })).toBeInTheDocument();
+      expect(screen.queryByLabelText("New file path")).toBeNull();
+      expect(window.location.search).toBe("");
+    });
+
+    it("shows the list after the opened file is deleted", async () => {
+      const user = userEvent.setup();
+      vi.mocked(configApi.save).mockResolvedValue({
+        transactionId: "t9", written: [], preview: { operation: "config.file_delete", diffs: [] },
+      });
+      render(<ConfigExplorer />);
+
+      await user.click(await screen.findByRole("button", { name: "conf.d/10-home.conf" }));
+      await chooseFileAction(user, "conf.d/10-home.conf", "Delete file");
+      await user.click(screen.getByRole("button", { name: "Delete it" }));
+
+      expect(await screen.findByRole("button", { name: "Create file" })).toBeInTheDocument();
+      expect(window.location.search).toBe("");
     });
   });
 });

@@ -31,6 +31,8 @@ import { saveBarSlotClass, SaveBarSlotContext, useSaveBarSlot } from "../ui/save
 import type { BrowserLocation, NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
 import { useDraftHeldOnLock, useHeldDraft } from "../routing/useDraftAcrossLock";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
+import { useStayingCheck } from "../routing/useStayingCheck";
+import { configFileLocation, parseConfigFileLocation } from "../routing/configFileRoute";
 import { sectionPath } from "../routing/sectionRoute";
 import { ConfigFileList } from "./ConfigFileList";
 import { reapplyEdit } from "./reapplyEdit";
@@ -51,26 +53,22 @@ export type FileTarget = { path: string; line: number; request: number };
 // 走らせ、押したボタンだけに回転の印を出し、ほかの操作のボタンは終わるまで止める。
 type ConfigOperation = "preview" | "save" | "delete" | ConfigPathTask;
 
+// FileMenuTask は、開いたファイルの「…」メニューから始める、パスを入れる操作である。
+type FileMenuTask = Exclude<ConfigPathTask, "createFile">;
+
 type ConfigExplorerProps = {
+  location: BrowserLocation;
   target?: FileTarget | null;
   onTargetHandled?: (request: number) => void;
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
-  onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
+  onNavigateLocation: (url: string, options?: NavigateLocationOptions) => void;
 };
-
 
 // FileDraft は、開いているファイルと、保存していないその文である。
 type FileDraft = { file: FileContents; draft: string };
 const fileDraftName = "config-file";
 
-// Config の中の移動（コマンドパレットからファイルを開くなど）は下書きを捨てない。開く
-// ファイルが変わるときは requestOpen が確かめる。
-function staysInConfig(next: BrowserLocation): boolean {
-  return next.pathname === sectionPath("Config");
-}
-
-
-export function ConfigExplorer({ target = null, onTargetHandled = () => undefined, onNavigationBlockerChange, onNavigateLocation }: ConfigExplorerProps) {
+export function ConfigExplorer({ location, target = null, onTargetHandled = () => undefined, onNavigationBlockerChange, onNavigateLocation }: ConfigExplorerProps) {
   const { config: configApi } = useEngineApis();
   const t = useTranslate();
   const compact = useMediaQuery(mobileViewportQuery);
@@ -82,13 +80,18 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const [undoneOverDraft, setUndoneOverDraft] = useState(false);
   const [preview, setPreview] = useState<SavePreview | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [pathTask, setPathTask] = useState<ConfigPathTask | null>(null);
+  const [fileMenuTask, setFileMenuTask] = useState<FileMenuTask | null>(null);
   const [pathInput, setPathInput] = useState("");
   const [pathProblem, setPathProblem] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [jump, setJump] = useState("");
-  // showingFile は、スマホで一覧の代わりに開いたファイルを見せているかである。PCでは両方を並べる。
-  const [showingFile, setShowingFile] = useState(held !== null);
+  // 開くファイルと、ファイルを作る欄は、URL が決める。スマホでは一覧の代わりに出るので、「戻る」で一覧に戻れるように
+  // 履歴に積む。PCでは一覧と並べる。
+  const locationTarget = useMemo(() => parseConfigFileLocation(location), [location]);
+  const locationPath = locationTarget.kind === "file" ? locationTarget.path : null;
+  const creatingFile = locationTarget.kind === "createFile";
+  const showingDetail = locationTarget.kind !== "list";
+  const pathTask: ConfigPathTask | null = creatingFile ? "createFile" : fileMenuTask;
   const [opening, setOpening] = useState(false);
   const pending = usePendingAction<ConfigOperation>();
   const busy = pending.running !== null;
@@ -106,7 +109,13 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const [pendingJump, setPendingJump] = useState<FileTarget | null>(null);
   const handledTarget = useRef<number | null>(null);
   const openGeneration = useRequestGeneration();
-  const autoOpened = useRef(held !== null);
+  const watchStaying = useStayingCheck(location);
+  // requestedPath は、最後に開くよう求めたファイル。読み込みの途中に、同じファイルをもう一度開かないために持つ。
+  const requestedPath = useRef<string | null>(held?.file.file.path ?? null);
+  // heldPath は、ロックの前から残した下書きのファイル。ロックのあいだに URL が替わっていても開いたままにし、URL をそれに
+  // 合わせる。
+  const heldPath = useRef(requestedPath.current);
+  const entryPath = overview?.entry.path ?? null;
 
   const reload = useCallback(async () => {
     try {
@@ -120,24 +129,26 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
     void reload();
   }, [reload]);
 
-  // Clear the handoff as soon as it is taken: otherwise every later visit to
-  // Config would open this file at this line again instead of the entry file.
+  // 受け取った行き先はすぐに消す。残すと、あとでSSH Configを開くたびに、この行へ移ってしまう。
   useEffect(() => {
     if (target === null || target.request === handledTarget.current) return;
     handledTarget.current = target.request;
     onTargetHandled(target.request);
-    autoOpened.current = true;
     setPendingJump(target);
-    requestOpenRef.current(target.path, { show: true });
   }, [onTargetHandled, target]);
 
-  // 入口のファイルは、PCでは開いた状態で見せるために読んでおく。スマホでは一覧のまま、選んだときに見せる。
+  // URL がファイルを指していなければ、入口のファイルを開く。スマホの一覧と、ファイルを作る欄では、いま開いている
+  // ファイル（下書きが残っていることがある）を替えない。
   useEffect(() => {
-    if (autoOpened.current || overview === null || file !== null) return;
-    if (overview.entry.path === undefined) return;
-    autoOpened.current = true;
-    requestOpenRef.current(overview.entry.path, { show: false });
-  }, [file, overview]);
+    const keepsOpenFile = locationPath === null && (compact || creatingFile) && requestedPath.current !== null;
+    const path = keepsOpenFile ? requestedPath.current : locationPath ?? entryPath;
+    if (path === null) return;
+    const draftPath = heldPath.current;
+    heldPath.current = null;
+    if (path === requestedPath.current) return;
+    if (draftPath === null) void openRef.current(path);
+    else onNavigateLocation(configFileLocation({ kind: "file", path: draftPath }), { replace: true });
+  }, [compact, creatingFile, entryPath, locationPath, onNavigateLocation]);
 
   useEffect(() => {
     if (pendingJump === null || file === null || file.file.path !== pendingJump.path) return;
@@ -147,32 +158,63 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   }, [file, pendingJump, t]);
 
   function closePathTask() {
-    setPathTask(null);
+    setFileMenuTask(null);
     setPathInput("");
     setPathProblem("");
   }
 
-  function beginPathTask(task: ConfigPathTask) {
-    setPathTask(task);
-    setPathInput("");
-    setPathProblem("");
-    setShowingFile(true);
+  function beginFileMenuTask(task: FileMenuTask) {
+    if (creatingFile) leaveCreation();
+    closePathTask();
+    setFileMenuTask(task);
+  }
+
+  function beginCreation() {
+    closePathTask();
+    onNavigateLocation(configFileLocation({ kind: "createFile" }));
+  }
+
+  // leaveCreation は、ファイルを作る欄を閉じて、開く前の場所（スマホでは一覧、PCでは開いているファイル）へ戻る。
+  function leaveCreation() {
+    const path = file?.file.path;
+    const showsList = compact || path === undefined || path === entryPath;
+    onNavigateLocation(configFileLocation(showsList ? { kind: "list" } : { kind: "file", path }), { stepBack: true });
+  }
+
+  function cancelPathTask() {
+    closePathTask();
+    if (creatingFile) leaveCreation();
+  }
+
+  function openFromList(path: string) {
+    // 読めなかったファイルは、もう一度選ぶと読み直す。
+    if (path === requestedPath.current && file === null && !opening) void open(path);
+    const alreadyShown = !compact && !creatingFile && path === file?.file.path;
+    if (!alreadyShown) onNavigateLocation(configFileLocation({ kind: "file", path }));
   }
 
   async function open(path: string) {
+    requestedPath.current = path;
     const isCurrent = openGeneration.begin();
+    const staysHere = watchStaying();
     setOpening(true);
     setFile(null);
     setDraft("");
+    closePathTask();
     try {
       const loaded = await configApi.file(path);
       if (!isCurrent()) return;
+      if (!loaded.exists && path !== entryPath) {
+        // 履歴に残った URL のファイルが、もう無い。空のファイルとして出さず、一覧に戻す。
+        requestedPath.current = null;
+        if (staysHere()) onNavigateLocation(configFileLocation({ kind: "list" }), { replace: true });
+        return;
+      }
       setFile(loaded);
       setDraft(loaded.contents);
       setUndoneOverDraft(false);
       setPreview(null);
       setProblem(null);
-      closePathTask();
       setConfirmingDelete(false);
     } catch (error) {
       if (!isCurrent()) return;
@@ -181,6 +223,9 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
       if (isCurrent()) setOpening(false);
     }
   }
+
+  const openRef = useRef(open);
+  openRef.current = open;
 
   // perform は、操作を一つ走らせる。失敗は理由をプレビューの欄（削除なら確認ダイアログの中）に
   // 出し、古いプレビューは残さない。成功を伝えるのは work の役目である。結果が画面のどこにも
@@ -219,6 +264,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
     const destinationPath = typedPath();
     if (destinationPath === null) return;
     await perform("rename", async () => {
+      const staysHere = watchStaying();
       const result = await configApi.save({
         kind: "file_rename",
         path,
@@ -228,7 +274,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
       reportWritten(t("explorer.renamedFile", { path: destinationPath }));
       setPreview(result.preview);
       await reload();
-      await open(destinationPath);
+      if (staysHere()) onNavigateLocation(configFileLocation({ kind: "file", path: destinationPath }), { replace: true });
     });
   }
 
@@ -236,6 +282,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
     if (file === null || file.file.path === undefined) return;
     const path = file.file.path;
     await perform("delete", async () => {
+      const staysHere = watchStaying();
       const result = await configApi.save({
         kind: "file_delete",
         path,
@@ -248,8 +295,12 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
       tellDeleted(t(deletion === null ? "explorer.deletedFile" : "explorer.deletedFileUndoable", { path }), deletion);
       setPreview(result.preview);
       setConfirmingDelete(false);
-      setFile(null);
-      setDraft("");
+      if (requestedPath.current === path) {
+        requestedPath.current = null;
+        setFile(null);
+        setDraft("");
+      }
+      if (staysHere()) onNavigateLocation(configFileLocation({ kind: "list" }), { stepBack: true });
       await reload();
     });
   }
@@ -259,10 +310,11 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
     const path = typedPath();
     if (path === null) return;
     await perform("createFile", async () => {
+      const staysHere = watchStaying();
       await configApi.save({ kind: "file_raw", path, base: "", raw: "# created by sshc\n" });
       reportWritten(t("explorer.createdFile", { path }));
       await reload();
-      await open(path);
+      if (staysHere()) onNavigateLocation(configFileLocation({ kind: "file", path }), { replace: true });
     });
   }
 
@@ -318,7 +370,8 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
       reportWritten(t("explorer.savedFile", { path: request.path }));
       setPreview(result.preview);
       await reload();
-      await open(request.path);
+      // 保存を待つあいだに別のファイルへ移っていたら、保存したファイルを開き直さない。
+      if (requestedPath.current === request.path) await open(request.path);
     });
   }
 
@@ -363,28 +416,25 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
     else setDraft(file?.contents ?? "");
   }
 
+  // 同じファイルのままの移動は下書きを捨てない。スマホの一覧へ戻るときも、下書きを残したまま一覧を見せる。
+  const editedPath = file?.file.path ?? null;
+  const keepsDraft = useCallback((next: BrowserLocation) => {
+    if (next.pathname !== sectionPath("Config")) return false;
+    const nextTarget = parseConfigFileLocation(next);
+    if (nextTarget.kind === "file") return nextTarget.path === editedPath;
+    return nextTarget.kind === "createFile" || compact || editedPath === entryPath;
+  }, [compact, editedPath, entryPath]);
   const draftDiscard = useDraftDiscardConfirmation({
     dirty: modified,
     heldOnLock: true,
     discard: discardDraft,
-    navigationKeepsDraft: staysInConfig,
+    navigationKeepsDraft: keepsDraft,
     onNavigationBlockerChange,
     onNavigateLocation,
   });
 
-  // 開いているファイル自身をもう一度開いても読み直さない。読み直すと手編集の下書きが
-  // 消える。別のファイルを開くときは、下書きを捨ててよいかを先に確かめる。show は、
-  // スマホで一覧の代わりにそのファイルを見せるかである。
-  function requestOpen(path: string, { show }: { show: boolean }) {
-    if (show) setShowingFile(true);
-    if (file !== null && file.file.path === path) return;
-    draftDiscard.confirmBefore(() => void open(path));
-  }
-  const requestOpenRef = useRef(requestOpen);
-  requestOpenRef.current = requestOpen;
-
   const createButton = (enabled: boolean) => (
-    <Button className="inline-flex shrink-0 items-center gap-1.5" disabled={!enabled} onClick={() => beginPathTask("createFile")}>
+    <Button className="inline-flex shrink-0 items-center gap-1.5" disabled={!enabled} onClick={beginCreation}>
       <Icon name="plus" className="size-[15px]" />
       {t("explorer.createFile")}
     </Button>
@@ -414,8 +464,8 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   const fileLocked = file === null || file.file.path === undefined || !file.editable || modified;
   const fileLockedReason = modified ? t("explorer.saveOrDiscardFirst") : undefined;
   const fileActions: ActionMenuItem[] = [
-    { label: t("explorer.renameFile"), onSelect: () => beginPathTask("rename"), disabled: fileLocked || busy, title: fileLockedReason },
-    { label: t("explorer.createDirectory"), onSelect: () => beginPathTask("createDirectory"), disabled: busy },
+    { label: t("explorer.renameFile"), onSelect: () => beginFileMenuTask("rename"), disabled: fileLocked || busy, title: fileLockedReason },
+    { label: t("explorer.createDirectory"), onSelect: () => beginFileMenuTask("createDirectory"), disabled: busy },
     {
       label: t("explorer.deleteFile"),
       tone: "danger",
@@ -426,7 +476,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
         setConfirmingDelete(true);
       },
     },
-    { label: t("explorer.deleteDirectory"), tone: "danger", onSelect: () => beginPathTask("deleteDirectory"), disabled: busy },
+    { label: t("explorer.deleteDirectory"), tone: "danger", onSelect: () => beginFileMenuTask("deleteDirectory"), disabled: busy },
   ];
   // 削除の確認ダイアログは、同じ失敗を自分の中に出す。背面にも出すと、スクリーンリーダーが同じ文を 2 回読み上げる。
   const shownProblem = confirmingDelete ? null : problem;
@@ -435,7 +485,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
   return (
     <>
       <PageBoard fill labelledBy="config-heading">
-        {compact && showingFile ? <h2 id="config-heading" className="sr-only">{t("explorer.pageTitle")}</h2> : (
+        {compact && showingDetail ? <h2 id="config-heading" className="sr-only">{t("explorer.pageTitle")}</h2> : (
           <PageHeader
             title={t("explorer.pageTitle")}
             headingId="config-heading"
@@ -445,18 +495,18 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
           />
         )}
         <div style={fixedListWidthStyle} className={workspaceColumnsLayout(compact)}>
-          <section aria-labelledby="explorer-heading" className={workspaceListPane(compact, showingFile)}>
+          <section aria-labelledby="explorer-heading" className={workspaceListPane(compact, showingDetail)}>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2 pt-3.5">
               <h3 id="explorer-heading" className="px-2.5 pb-1 pt-2.5 text-xs text-ink-faint">{t("explorer.hierarchy")}</h3>
-              <ConfigFileList files={overview.files} openPath={openPath} onOpen={(path) => requestOpen(path, { show: true })} />
+              <ConfigFileList files={overview.files} openPath={openPath} onOpen={openFromList} />
             </div>
             <ConfigDiagnostics diagnostics={overview.diagnostics} />
           </section>
 
-          <section aria-busy={opening} className={workspaceDetailPane(compact, showingFile)}>
+          <section aria-busy={opening} className={workspaceDetailPane(compact, showingDetail)}>
             <SaveBarSlotContext.Provider value={saveBar.slot}>
             {compact ? (
-              <Button className="mb-3 w-fit" onClick={() => setShowingFile(false)}>{t("explorer.allFiles")}</Button>
+              <Button className="mb-3 w-fit" onClick={() => onNavigateLocation(configFileLocation({ kind: "list" }), { stepBack: true })}>{t("explorer.allFiles")}</Button>
             ) : null}
             {file === null || opening ? null : (
               <ConfigFileHead
@@ -481,7 +531,7 @@ export function ConfigExplorer({ target = null, onTargetHandled = () => undefine
                   setPathProblem("");
                 }}
                 onSubmit={() => submitPathTask(pathTask)}
-                onCancel={closePathTask}
+                onCancel={cancelPathTask}
               />
             )}
             {jump === "" ? null : <p aria-live="polite" className="mb-2 text-xs text-ink-faint">{jump}</p>}

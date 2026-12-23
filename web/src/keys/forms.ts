@@ -95,14 +95,15 @@ export function useRelocateForm() {
 }
 
 export function useGenerationForm() {
-  const [algorithm, setAlgorithm] = useState("ed25519");
+  // chosenVariant は、選んだ鍵の種類（アルゴリズムとビット数）の選択肢の値。空はまだ選んでいないこと。
+  const [chosenVariant, setChosenVariant] = useState("");
   const [fileName, setFileName] = useState("");
   const [comment, setComment] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [unencrypted, setUnencrypted] = useState(false);
   const [createGroup, setCreateGroup] = useState("");
   return {
-    algorithm, setAlgorithm,
+    chosenVariant, setChosenVariant,
     createGroup, setCreateGroup,
     fileName, setFileName,
     comment, setComment,

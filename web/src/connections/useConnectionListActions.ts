@@ -15,14 +15,20 @@ import type { GroupDialogState } from "./GroupDialogs";
 import { listGroups } from "./groupListing";
 import { emptyMultiSelection, type MultiSelection } from "./multiSelection";
 import type { DeletionOutcome } from "../undo/undoableDeletion";
+import type { NavigateLocationOptions } from "../routing/useSectionRoute";
 
 type ConnectionListActionsOptions = {
   overview: Overview | null;
   // 狭い画面では、右側（グループの編集）を開くと一覧が隠れるので、［編集］で開いたときだけ出す。
   compact: boolean;
   selection: HostSelection | null;
+  // editingGroup は、「…」の［編集］で開いたグループ（URL が決める）。
+  editingGroup: string | null;
   movesDisabled: boolean;
   clearTarget: () => void;
+  // onEditGroup は、グループの編集欄を開く。名前を変えたグループを追うときは、今の履歴の項目を置き換える。
+  onEditGroup: (name: string, options?: NavigateLocationOptions) => void;
+  onCloseGroupEditor: () => void;
   // グループの絞り込みや編集欄を切り替える前に、保存していない下書きを捨ててよいかを確かめる。
   // connectionDraft が true なら、開いている接続先の下書きも対象にする（接続先を閉じるため）。
   confirmBeforeLeaving: (proceed: () => void, options: { connectionDraft: boolean }) => void;
@@ -56,8 +62,11 @@ export function useConnectionListActions({
   overview,
   compact,
   selection,
+  editingGroup: groupInLocation,
   movesDisabled,
   clearTarget,
+  onEditGroup,
+  onCloseGroupEditor,
   confirmBeforeLeaving,
   onOpenSSHSession,
   onOpenSSHSessions,
@@ -73,8 +82,6 @@ export function useConnectionListActions({
   const [scope, setScope] = useState<Scope>({ kind: "all" });
   const [checked, setChecked] = useState<MultiSelection>(emptyMultiSelection);
   const [selectionMode, setSelectionMode] = useState(false);
-  // 「…」の［編集］で開いたグループ。広い画面では、グループを選んで接続先を開いていなければそのグループを出す。
-  const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const [groupDialog, setGroupDialog] = useState<GroupDialogState | null>(null);
   const [moving, setMoving] = useState<HostEntry[] | null>(null);
   const [deleting, setDeleting] = useState<HostEntry[] | null>(null);
@@ -98,12 +105,15 @@ export function useConnectionListActions({
     const host = hostsByKey.get(key);
     return host === undefined ? [] : [host];
   });
+  // 消えたグループを指す URL では、編集欄を開かずに一覧を出す。
+  const editingGroup = overview?.groups.some((group) => group.name === groupInLocation) === true ? groupInLocation : null;
+  // 広い画面では、グループを選んで接続先を開いていなければそのグループを出す。
   const groupEditorName = editingGroup ?? (!compact && selection === null && scope.kind === "group" ? scope.name : null);
 
   function changeScope(next: Scope) {
     confirmBeforeLeaving(() => {
       setScope(next);
-      setEditingGroup(null);
+      if (editingGroup !== null) onCloseGroupEditor();
     }, { connectionDraft: false });
   }
 
@@ -113,14 +123,15 @@ export function useConnectionListActions({
       const renamed = groupAfterRename(scope.name, from, to);
       if (renamed !== null) setScope({ kind: "group", name: renamed });
     }
-    setEditingGroup((current) => (current === null ? null : groupAfterRename(current, from, to) ?? current));
+    const renamedInLocation = groupInLocation === null ? null : groupAfterRename(groupInLocation, from, to);
+    if (renamedInLocation !== null) onEditGroup(renamedInLocation, { replace: true });
   }
 
   // 消したグループ（とその下のグループ）を絞り込んだり編集したりしていたら、すべての接続先へ戻す。
   function forgetDeletedGroup(name: string) {
     const removed = (group: string) => isGroupOrDescendant(group, name);
     if (scope.kind === "group" && removed(scope.name)) setScope({ kind: "all" });
-    setEditingGroup((current) => (current !== null && removed(current) ? null : current));
+    if (groupInLocation !== null && removed(groupInLocation)) onCloseGroupEditor();
   }
 
   function clearChecked() {
@@ -131,9 +142,10 @@ export function useConnectionListActions({
   function openGroupEditor(name: string) {
     confirmBeforeLeaving(() => {
       setScope({ kind: "group", name });
-      setEditingGroup(name);
       clearChecked();
-      if (selection !== null) clearTarget();
+      // 広い画面では、絞り込んだグループの編集欄が一覧の横に出るので、URL には入れない。
+      if (compact) onEditGroup(name);
+      else if (selection !== null) clearTarget();
     }, { connectionDraft: true });
   }
 
@@ -229,7 +241,6 @@ export function useConnectionListActions({
     selectionMode,
     setSelectionMode,
     editingGroup,
-    closeGroupEditor: () => setEditingGroup(null),
     groupEditorName,
     groupListings,
     groupActionItems,

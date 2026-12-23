@@ -15,6 +15,11 @@ import type { RunKeyOperation } from "./useKeyOperation";
 import { usePendingResult } from "../ui/usePendingResult";
 import { literalTextEntry } from "../ui/softKeyboard";
 
+// variantValue は、選択肢の値。同じアルゴリズムがビット数ごとに並ぶので、アルゴリズムだけでは1つに決まらない。
+function variantValue(variant: KeyVariant): string {
+  return `${variant.algorithm}-${variant.bits}`;
+}
+
 // Creating a key: in the engine for software algorithms, or as a terminal
 // command to run by hand for hardware-backed ones. A generated key is offered
 // to the connection form and to the server installer right away.
@@ -36,7 +41,7 @@ export function KeyGenerationSection({
   const api = apiOverride ?? engineApis.keys;
   const t = useTranslate();
   const {
-    algorithm, setAlgorithm, fileName, setFileName, comment, setComment,
+    chosenVariant, setChosenVariant, fileName, setFileName, comment, setComment,
     passphrase, setPassphrase, unencrypted, setUnencrypted, createGroup, setCreateGroup,
   } = useGenerationForm();
   const [terminalCommand, setTerminalCommand] = useState<string[] | null>(null);
@@ -44,16 +49,18 @@ export function KeyGenerationSection({
     private: GeneratedPrivateKeyHandoff;
     public: GeneratedPublicKeyHandoff;
   } | null>(null);
-  const selected = variants.find((variant) => variant.algorithm === algorithm);
+  // 選ぶまでは、sshcエンジンが先頭に並べる種類（Ed25519）にする。
+  const selected = variants.find((variant) => variantValue(variant) === chosenVariant) ?? variants[0];
   const inProcess = selected === undefined || selected.inProcess;
 
   async function submitGeneration() {
+    if (selected === undefined) return;
     setTerminalCommand(null);
     setGenerated(null);
     const created = await runOperation(async () => {
-      if (selected !== undefined && !selected.inProcess) {
+      if (!selected.inProcess) {
         const response = await api.hardwareCommand({
-          algorithm,
+          algorithm: selected.algorithm,
           fileName,
           group: createGroup,
           comment,
@@ -62,8 +69,8 @@ export function KeyGenerationSection({
         return;
       }
       const response = await api.generate({
-        algorithm,
-        bits: selected?.bits ?? 0,
+        algorithm: selected.algorithm,
+        bits: selected.bits,
         fileName,
         group: createGroup,
         comment,
@@ -100,16 +107,11 @@ export function KeyGenerationSection({
           <FieldRow label={t("keys.algorithm")}>
             <select
               className={`${control} min-h-10 sm:min-h-0`}
-              value={algorithm}
-              onChange={(event) => setAlgorithm(event.target.value)}
+              value={selected === undefined ? "" : variantValue(selected)}
+              onChange={(event) => setChosenVariant(event.target.value)}
             >
               {variants.map((variant) => (
-                <option
-                  key={`${variant.algorithm}-${variant.bits}`}
-                  value={variant.algorithm}
-                >
-                  {variant.label}
-                </option>
+                <option key={variantValue(variant)} value={variantValue(variant)}>{variant.label}</option>
               ))}
             </select>
           </FieldRow>

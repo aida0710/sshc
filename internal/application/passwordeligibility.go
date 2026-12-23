@@ -22,8 +22,11 @@ const (
 	BlockerPasswordAuthenticationOff = "password_authentication_off"
 	BlockerAliasNotSimple            = "alias_not_simple"
 	BlockerIdentityFileConfigured    = "identity_file_configured"
-	// WarnHostKeyUnknown は、known_hosts にホスト鍵が登録されていないことを示す。
-	WarnHostKeyUnknown     = "host_key_unknown"
+	// WarnHostKeyUnknown は、ホスト鍵が known_hosts に無く、最初の接続で確認を求めることを示す。
+	WarnHostKeyUnknown = "host_key_unknown"
+	// WarnHostKeyRefused は、ホスト鍵が known_hosts に無く、StrictHostKeyChecking yes が確認を求めずに
+	// 接続を断ることを示す。
+	WarnHostKeyRefused     = "host_key_refused"
 	WarnHostNameUnresolved = "hostname_unresolved"
 )
 
@@ -79,12 +82,12 @@ func (s *Service) PasswordEligibility(alias string) (PasswordEligibility, error)
 		}
 	}
 
-	known, err := s.hostKeyIsKnown(graph, alias)
+	hostKeyWarning, err := s.hostKeyWarning(graph, alias)
 	if err != nil {
 		return PasswordEligibility{}, err
 	}
-	if !known {
-		report.Warnings = append(report.Warnings, Notice{Code: WarnHostKeyUnknown, Detail: host})
+	if hostKeyWarning != "" {
+		report.Warnings = append(report.Warnings, Notice{Code: hostKeyWarning, Detail: host})
 	}
 
 	report.Storable = len(report.Blockers) == 0
@@ -170,24 +173,35 @@ func (s *Service) UnlockableWorkspaceKeys(
 	return usable, nil
 }
 
-// hostKeyIsKnown は、接続が照合する known_hosts のどれかが、すでにこのホストの鍵を
-// 保持しているかを報告する。
+// hostKeyWarning は、最初の接続がホスト鍵の確認で止まるなら、その止まり方の code を返す。接続が照合する
+// known_hosts のどれかがすでにこのホストの鍵を保持しているときと、StrictHostKeyChecking が尋ねずに受け入れるときは
+// 空を返す。
 //
 // 接続と同じ Target と照合で調べる。ホスト欄の形（[host]:port、HostKeyAlias）や
 // 読むファイル（UserKnownHostsFile、GlobalKnownHostsFile）がずれると、警告すべき
-// ホストで警告が出ず、パスワードを保存したあとの初回接続が失敗する。
-func (s *Service) hostKeyIsKnown(graph *config.Graph, alias string) (bool, error) {
+// ホストで警告が出ず、最初の接続が思いがけず止まる。
+func (s *Service) hostKeyWarning(graph *config.Graph, alias string) (string, error) {
 	target, err := s.targetForGraph(graph, alias)
 	if err != nil {
 		// 接続先を決められない alias について、鍵を知っているとは言えない。
-		return false, nil
+		return WarnHostKeyUnknown, nil
 	}
 	read := func(path string) ([]byte, error) { return knownhosts.ReadFile(s.workspace, path) }
 	known, err := sshclient.HostKeys{Read: read}.Knows(target)
 	if errors.Is(err, sshclient.ErrKnownHostsFile) {
 		// 照合するファイルを決められない alias も、鍵を知っているとは言えない。
 		// 接続はホスト鍵の照合でこの理由を示して断る。
-		return false, nil
+		return WarnHostKeyUnknown, nil
 	}
-	return known, err
+	if err != nil || known {
+		return "", err
+	}
+	switch target.Strict {
+	case "yes":
+		return WarnHostKeyRefused, nil
+	case "no", "accept-new":
+		return "", nil
+	default:
+		return WarnHostKeyUnknown, nil
+	}
 }

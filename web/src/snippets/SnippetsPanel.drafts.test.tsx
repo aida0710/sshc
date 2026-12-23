@@ -1,12 +1,19 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SnippetsPanel } from "./SnippetsPanel";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
+import { lockableRoute } from "../testing/lockableRoute";
+import { withRoute } from "../testing/withRoute";
+import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi } from "./api";
+
+const SnippetsPanel = withRoute(SnippetsPanelPage);
+const LockableSnippetsPanel = lockableRoute(SnippetsPanelPage);
 
 vi.mock("./api", () => ({ snippetsApi: { library: vi.fn() } }));
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockResolvedValue({
     snippets: [
       { id: "one", name: "Check disk", command: "df -h", variables: [] },
@@ -56,5 +63,39 @@ it("switches snippets without asking while nothing was changed", async () => {
   await user.click(screen.getByRole("button", { name: /Check memory/ }));
 
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("free -h");
+});
+
+it("ロックのあいだに「戻る」を押しても、解除したあとに書きかけのスニペットを開いたままにする", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+  await screen.findByRole("button", { name: /Check disk/ });
+  await user.click(screen.getAllByRole("button", { name: "Add snippet" })[0]!);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "Restart web");
+  holdDraftsForLock();
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked />);
+  act(() => window.history.back());
+  await waitFor(() => expect(window.location.search).toBe(""));
+
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+  await screen.findByRole("button", { name: /Check disk/ });
+
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Restart web");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.location.search).toBe("?new=1");
+});
+
+it("ロックの前から残した下書きを破棄したあとは、ほかのスニペットを開ける", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+  await user.click(await screen.findByRole("button", { name: /Check disk/ }));
+  await user.type(screen.getByRole("textbox", { name: "Command" }), " /var");
+  holdDraftsForLock();
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked />);
+
+  rerender(<LockableSnippetsPanel aliases={["test-host"]} locked={false} />);
+  await user.click(await screen.findByRole("button", { name: /Check memory/ }));
+  await user.click(screen.getByRole("button", { name: "Discard" }));
+
   expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("free -h");
 });

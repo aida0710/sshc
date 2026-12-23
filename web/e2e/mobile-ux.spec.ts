@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElementHandle, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openSection, test, type Installation } from "./support/environment";
+import { codeField, replaceCodeFieldText } from "./support/codeField";
 import { samplePNG } from "./support/images";
 import { saveEverything } from "./support/saveBar";
 import { chooseEntryOnPhone } from "./support/sftp";
@@ -450,6 +451,129 @@ test("Android back goes Home from any section of the bottom bar, and leaves the 
   expect(await pressAndroidBack(page)).toBe("handled");
   await expect(page).toHaveURL(/\/$/);
   expect(await pressAndroidBack(page)).toBe("left");
+});
+
+// openFromMenu は、下のバーにタブの無いページを、Menuから開く。
+async function openFromMenu(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Menu", exact: true }).tap();
+  await page.getByRole("link", { name: `Open ${name}`, exact: true }).tap();
+}
+
+test("going back from a file of SSH Config shows the files, and then Menu", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const back = page.getByRole("button", { name: "All files", exact: true });
+  const files = page.getByRole("heading", { name: "Include hierarchy", exact: true });
+  await openFromMenu(page, "Config");
+
+  await page.getByRole("button", { name: "conf.d/10-home.conf", exact: true }).tap();
+  await expect(back).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(files).toBeVisible();
+
+  // ファイルの上のボタンも履歴を戻るので、そのあとの［戻る］でファイルを開き直さない。
+  await page.getByRole("button", { name: "conf.d/10-home.conf", exact: true }).tap();
+  await back.tap();
+  await expect(files).toBeVisible();
+
+  await page.getByRole("button", { name: "Create file", exact: true }).tap();
+  await expect(page.getByLabel("New file path")).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(files).toBeVisible();
+
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
+});
+
+test("going back from an opened snippet shows the snippets, and asks first when it was edited", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const add = page.locator("[data-app-header]").getByRole("button", { name: "Add snippet", exact: true });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await openFromMenu(page, "Snippets");
+
+  // 新しいスニペットの欄も、一覧の代わりに出る。
+  await add.tap();
+  await expect(name).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(add).toBeVisible();
+  await add.tap();
+  await name.fill("Check disk");
+  await replaceCodeFieldText(codeField(page, "Command"), "df -h");
+  await page.getByRole("button", { name: "Save", exact: true }).tap();
+  await expect(page.getByText("Saved your changes.", { exact: true })).toBeVisible();
+
+  expect(await pressAndroidBack(page)).toBe("history");
+  const saved = page.getByRole("button", { name: /^Check disk/ });
+  await expect(saved).toBeVisible();
+  await saved.tap();
+  await name.fill("Check disks");
+  expect(await pressAndroidBack(page)).toBe("history");
+  await page.getByRole("dialog", { name: "Discard unsaved changes?" }).getByRole("button", { name: "Discard", exact: true }).tap();
+  await expect(saved).toBeVisible();
+  await expect(name).toBeHidden();
+
+  // 一覧へのボタンを続けて2回押しても、一覧で止まる。2回目が、画面の戻る前に必ず届くように、続けて押す。
+  await saved.tap();
+  await page.getByRole("button", { name: "All snippets", exact: true }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(saved).toBeVisible();
+
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
+});
+
+test("going back from a new connection or a group's settings shows the connections, and asks first when something was typed", async ({ page, installation }) => {
+  await installation.write("connections/lab/hosts.conf", "Host pelican\n  HostName 192.0.2.1\n");
+  await installation.write("groups.sshc.conf", "");
+  await installation.write("config",
+    "# >>> sshc groups (generated). Child groups first: OpenSSH keeps the first value it reads.\n" +
+    "# Edit through the UI; lines between these markers are replaced on the next save.\n" +
+    "Include connections/lab/*.conf\nInclude groups.sshc.conf\n# <<< sshc groups\n");
+  await openApplication(page, installation);
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Connections", exact: true }).tap();
+  const add = page.locator("[data-app-header]").getByRole("button", { name: "Add connection", exact: true });
+  const backToList = page.getByRole("button", { name: "Back to connections", exact: true });
+  const name = page.getByRole("form", { name: "New connection" }).getByLabel("Connection name");
+  const discard = page.getByRole("dialog", { name: "Discard changes" }).getByRole("button", { name: "Discard changes", exact: true });
+
+  await add.tap();
+  await expect(name).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(add).toBeVisible();
+  await add.tap();
+  await name.fill("mirage");
+  expect(await pressAndroidBack(page)).toBe("history");
+  await discard.tap();
+  await expect(add).toBeVisible();
+
+  await page.getByRole("button", { name: "Group: All" }).tap();
+  await page.getByRole("button", { name: "Actions for lab", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).tap();
+  await expect(page.getByRole("textbox", { name: "User name", exact: true })).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("history");
+  await expect(add).toBeVisible();
+
+  // 左上の戻るボタンも履歴を戻るので、そのあとの［戻る］で閉じたものを開き直さない。
+  await page.getByRole("button", { name: "pelican", exact: true }).tap();
+  await backToList.tap();
+  await add.tap();
+  await backToList.tap();
+  await expect(add).toBeVisible();
+  expect(await pressAndroidBack(page)).toBe("handled");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+});
+
+test("adding a connection from the command palette opens the new connection even after Connections was opened", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const bar = page.getByRole("navigation", { name: "Quick navigation" });
+  await bar.getByRole("link", { name: "Connections", exact: true }).tap();
+  await expect(page.locator("[data-app-header]").getByRole("button", { name: "Add connection", exact: true })).toBeVisible();
+  await bar.getByRole("link", { name: "Menu", exact: true }).tap();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByRole("searchbox").fill("Add connection");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("form", { name: "New connection" })).toBeVisible();
 });
 
 test("a phone says a lost connection in the pill over the dimmed terminal, with nothing to open first", async ({ page, installation }) => {

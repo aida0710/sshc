@@ -1,4 +1,5 @@
-import { compareText, ordered, type SortDirection } from "../ui/tableSort";
+import { compareText } from "../ui/compareText";
+import { ordered, type SortDirection } from "../ui/tableSort";
 import type { RemoteEntry } from "./api";
 
 export const sftpSortColumns = ["name", "type", "size", "modified", "uid", "gid"] as const;

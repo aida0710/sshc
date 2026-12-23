@@ -161,21 +161,22 @@ export function ConnectionsPage({
   // 閉じるときも同じように捨てる。
   const heldCreation = useHeldDraft<CreateConnectionDraft>(creationDraftName);
   const {
-    creatingConnection: creating, setCreatingConnection: setCreating,
     launching, setLaunching,
     managing, setManaging,
-  } = useOverlays(creationDraft !== null || heldCreation !== null);
+  } = useOverlays();
   useEffect(() => {
     if (heldCreation !== null) onCreationDraftChange?.(heldCreation);
   }, [heldCreation, onCreationDraftChange]);
 
   const {
     selection,
+    openForm,
     invalidLocation,
     activePanel,
     activeAdvanced,
     isCurrentSelection,
     navigateTarget,
+    navigateForm,
     clearTarget,
     dismissInvalidLocation,
     followCommittedIdentity,
@@ -196,6 +197,7 @@ export function ConnectionsPage({
     },
     onIdentityFollowed: () => selected.forget(),
   });
+  const creating = openForm?.kind === "newConnection";
   const selected = useSelectedConnection({
     selection,
     isCurrentSelection,
@@ -253,8 +255,11 @@ export function ConnectionsPage({
     overview,
     compact,
     selection,
+    editingGroup: openForm?.kind === "group" ? openForm.name : null,
     movesDisabled,
     clearTarget: () => void clearTarget(),
+    onEditGroup: (name, options) => openGroupForm(name, options),
+    onCloseGroupEditor: () => closeGroupForm(),
     confirmBeforeLeaving,
     onOpenSSHSession,
     onOpenSSHSessions,
@@ -320,7 +325,8 @@ export function ConnectionsPage({
   // connectionDraft が true の操作は、右の欄を別のものに替える。作りかけの新しい接続もそのとき閉じる。
   function confirmBeforeLeaving(proceed: () => void, { connectionDraft }: { connectionDraft: boolean }) {
     const continueTo = connectionDraft ? () => {
-      leaveCreation();
+      forgetCreationDraft();
+      if (creating) clearTarget({ replace: true });
       proceed();
     } : proceed;
     if (groupDraftDirtyRef.current || (connectionDraft && (editorDirtyRef.current || creationDirtyRef.current))) {
@@ -330,11 +336,15 @@ export function ConnectionsPage({
     continueTo();
   }
 
-  function leaveCreation() {
+  function forgetCreationDraft() {
     creationDirtyRef.current = false;
     setCreationDirty(false);
-    setCreating(false);
     onCreationDraftChange?.(null);
+  }
+
+  function leaveCreation() {
+    forgetCreationDraft();
+    clearTarget({ stepBack: true });
   }
 
   // 新しい接続は右の欄で開く。開いていた接続とグループの欄は閉じ、一覧の選択も外す。
@@ -343,9 +353,24 @@ export function ConnectionsPage({
     onCreationDraftChange?.(null);
     const scope = listActions.scope;
     setCreationGroup(scope.kind === "group" && (overview?.groups ?? []).some((group) => group.name === scope.name) ? scope.name : "");
-    listActions.closeGroupEditor();
-    if (selection !== null) clearTarget();
-    setCreating(true);
+    navigateForm({ kind: "newConnection" });
+  }
+
+  // openGroupForm と closeGroupForm は、下書きを捨ててよいと確かめたあとか、グループの名前を変えたり消したりして
+  // 下書きの元が無くなったあとに呼ぶ。もう一度尋ねないように、先に下書きの印を消す。
+  function openGroupForm(name: string, options?: NavigateLocationOptions) {
+    forgetGroupDraft();
+    navigateForm({ kind: "group", name }, options);
+  }
+
+  function closeGroupForm() {
+    forgetGroupDraft();
+    clearTarget({ stepBack: true });
+  }
+
+  function forgetGroupDraft() {
+    groupDraftDirtyRef.current = false;
+    setGroupDraftDirty(false);
   }
 
   function beginCreation() {
@@ -387,9 +412,7 @@ export function ConnectionsPage({
       return;
     }
     if (intent.kind === "select") {
-      leaveCreation();
-      listActions.closeGroupEditor();
-      selectHost(intent.host);
+      openHost(intent.host);
       return;
     }
     onNavigateLocation?.(`${intent.location.pathname}${intent.location.search}`);
@@ -399,10 +422,25 @@ export function ConnectionsPage({
   function leaveForCreationPrerequisite(section: CreationPrerequisite, draft: CreateConnectionDraft) {
     creationDirtyRef.current = false;
     setCreationDirty(false);
-    setCreating(false);
+    creationShown.current = false;
     onCreationDraftChange?.(draft);
     onNavigateForCreation?.(section);
   }
+
+  // 持ち越した下書きがあるままこの画面へ戻ってきたら、新しい接続の欄で続きを開く。欄を開いたあとに閉じたとき
+  // （「戻る」で閉じたときも）は、その下書きはもう要らない。
+  const creationShown = useRef(false);
+  useEffect(() => {
+    if (creating) {
+      creationShown.current = true;
+      return;
+    }
+    if (creationDraft === null) return;
+    if (creationShown.current) onCreationDraftChange?.(null);
+    else navigateForm({ kind: "newConnection" }, { replace: true });
+    // 開く・閉じる・下書きが渡されるときだけ決め直す。移るための関数は描画のたびに作り直される。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [creating, creationDraft]);
 
   useEffect(() => {
     void reload();
@@ -412,6 +450,7 @@ export function ConnectionsPage({
   const leaveEditorBlocker = useCallback<NavigationBlocker>((next) => {
     if (!editorDirtyRef.current && !groupDraftDirtyRef.current && !creationDirtyRef.current) return true;
     const parsed = parseConnectionLocation(next);
+    if (creating && parsed.kind === "valid" && parsed.form?.kind === "newConnection") return true;
     if (parsed.kind === "valid" && selection !== null) {
       const target = parsed.target;
       if (target !== null && target.path === selection.path && target.alias === selection.alias) {
@@ -420,7 +459,7 @@ export function ConnectionsPage({
     }
     setDiscardIntent({ kind: "navigate", location: next });
     return false;
-  }, [selection]);
+  }, [creating, selection]);
   // 接続の編集と作成は、欄が自分で下書きを残す。グループの編集は残さない。
   useUnsavedDraftGuard({ dirty: editorDirty || groupDraftDirty || creationDirty, heldOnLock: !groupDraftDirty, blocker: leaveEditorBlocker, onNavigationBlockerChange });
 
@@ -429,18 +468,22 @@ export function ConnectionsPage({
     return () => onInspector(null);
   }, [onInspector]);
 
+  // openHost は、開いている欄に代えて接続先を開く。欄は履歴に残さないので、「戻る」で空の欄は開かない。
+  function openHost(host: HostEntry) {
+    forgetCreationDraft();
+    selectHost(host, openForm === null ? undefined : { replace: true });
+  }
+
   function onSelect(host: HostEntry) {
     if ((editorDirty && !isCurrentSelection(host.identity)) || groupDraftDirty || creationDirty) {
       setDiscardIntent({ kind: "select", host });
       return;
     }
-    leaveCreation();
-    listActions.closeGroupEditor();
-    selectHost(host);
+    openHost(host);
   }
 
   async function onConnectionCreated(result: CreateConnectionResponse) {
-    leaveCreation();
+    forgetCreationDraft();
     setPreview(result.preview);
     setProblem(null);
     setLocalError("");
@@ -590,10 +633,7 @@ export function ConnectionsPage({
         {compact && detailOpen ? (
           <PhoneBackButton
             label={t("conn.backToList")}
-            onBack={creating ? cancelCreation : () => confirmBeforeLeaving(() => {
-              listActions.closeGroupEditor();
-              clearTarget();
-            }, { connectionDraft: false })}
+            onBack={creating ? cancelCreation : () => confirmBeforeLeaving(() => clearTarget({ stepBack: true }), { connectionDraft: false })}
           />
         ) : null}
 

@@ -1,8 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SnippetsPanel } from "./SnippetsPanel";
+import { withRoute } from "../testing/withRoute";
+import { SnippetsPanel as SnippetsPanelPage } from "./SnippetsPanel";
 import { snippetsApi } from "./api";
+
+const SnippetsPanel = withRoute(SnippetsPanelPage);
 
 vi.mock("./api", () => ({
   snippetsApi: { library: vi.fn(), setStartup: vi.fn() },
@@ -14,6 +17,7 @@ const library = {
 } as never;
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/snippets");
   vi.mocked(snippetsApi.library).mockReset().mockResolvedValue(library);
   vi.mocked(snippetsApi.setStartup).mockReset().mockResolvedValue(undefined);
 });

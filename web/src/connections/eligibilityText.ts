@@ -5,6 +5,7 @@ const eligibilityKeys: Record<string, MessageKey> = {
   alias_not_simple: "password.blocker.aliasNotSimple",
   identity_file_configured: "password.blocker.identityFile",
   host_key_unknown: "password.warn.hostKeyUnknown",
+  host_key_refused: "password.warn.hostKeyRefused",
   hostname_unresolved: "password.warn.hostNameUnresolved",
 };
 

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { HostEntry } from "../api/config";
 import {
+  connectionFormLocation,
   connectionLocation,
   parseConnectionLocation,
   type AdvancedArea,
+  type ConnectionForm,
   type ConnectionPanel,
   type ConnectionTarget,
 } from "../routing/connectionRoute";
@@ -63,6 +65,10 @@ export function useConnectionSelection({
     return true;
   }
 
+  function navigateForm(form: ConnectionForm, options?: NavigateLocationOptions): boolean {
+    return emitLocation(connectionFormLocation(form), options);
+  }
+
   function clearTarget(options?: NavigateLocationOptions): boolean {
     return emitLocation(connectionLocation(null), options);
   }
@@ -105,11 +111,11 @@ export function useConnectionSelection({
     setActiveAdvanced("Settings");
   }
 
-  function selectHost(host: HostEntry) {
+  function selectHost(host: HostEntry, options?: NavigateLocationOptions) {
     if (host.identity.alias === "") return;
     const nextSelection = { path: host.identity.path, alias: host.identity.alias };
     const selectingCurrent = isCurrentSelection(nextSelection);
-    if (!navigateTarget({ ...nextSelection, panel: "Basic", advanced: "Settings" })) return;
+    if (!navigateTarget({ ...nextSelection, panel: "Basic", advanced: "Settings" }, options)) return;
     if (selectingCurrent) return;
     moveSelectionTo(nextSelection);
   }
@@ -145,13 +151,17 @@ export function useConnectionSelection({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, location.search]);
 
+  const route = parseConnectionLocation(location);
   return {
     selection,
+    // openForm は、接続先の代わりに開いている欄。URL だけが決める。
+    openForm: route.kind === "valid" ? route.form : null,
     invalidLocation,
     activePanel,
     activeAdvanced,
     isCurrentSelection,
     navigateTarget,
+    navigateForm,
     clearTarget,
     dismissInvalidLocation,
     followCommittedIdentity,

@@ -31,12 +31,9 @@ export function useDraftDiscardConfirmation({
 
   const leaveBlocker = useCallback<NavigationBlocker>((next) => {
     if (navigationKeepsDraft?.(next) === true) return true;
-    setPendingAction(() => () => {
-      onNavigationBlockerChange?.(null);
-      onNavigateLocation?.(`${next.pathname}${next.search}`);
-    });
+    setPendingAction(() => () => onNavigateLocation?.(`${next.pathname}${next.search}`));
     return false;
-  }, [navigationKeepsDraft, onNavigateLocation, onNavigationBlockerChange]);
+  }, [navigationKeepsDraft, onNavigateLocation]);
   useUnsavedDraftGuard({ dirty, heldOnLock, blocker: leaveBlocker, onNavigationBlockerChange });
 
   // 下書きがあれば action の前に確かめ、無ければそのまま行う。
@@ -49,8 +46,10 @@ export function useDraftDiscardConfirmation({
     const action = pendingAction;
     setPendingAction(null);
     discard?.();
+    // 捨てた下書きが描き直しで消えるより先に action が移るので、確かめ終えた blocker をここで外す。
+    onNavigationBlockerChange?.(null);
     action?.();
-  }, [discard, pendingAction]);
+  }, [discard, onNavigationBlockerChange, pendingAction]);
 
   const keepEditing = useCallback(() => setPendingAction(null), []);
 

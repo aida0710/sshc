@@ -414,13 +414,42 @@ describe("KeysScreen", () => {
     expect(screen.queryByRole("row", { name: /legacy/ })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { algorithm: "rsa", bits: 4096 },
+    { algorithm: "rsa", bits: 3072 },
+    { algorithm: "ecdsa", bits: 521 },
+  ])("creates a key of the size that was chosen: $algorithm $bits", async ({ algorithm, bits }) => {
+    const variants = [
+      { algorithm: "ed25519", bits: 256, label: "Ed25519" },
+      { algorithm: "rsa", bits: 2048, label: "RSA" },
+      { algorithm: "rsa", bits: 3072, label: "RSA" },
+      { algorithm: "rsa", bits: 4096, label: "RSA" },
+      { algorithm: "ecdsa", bits: 256, label: "ECDSA" },
+      { algorithm: "ecdsa", bits: 521, label: "ECDSA" },
+    ].map((variant) => ({ ...variant, inProcess: true, reason: "" }));
+    const api = buildApi({ algorithms: vi.fn().mockResolvedValue({ variants, source: "test" }) });
+    render(<KeysScreen api={api} />);
+
+    await openKeyCreation();
+    const select = screen.getByLabelText("Algorithm");
+    const position = variants.findIndex((variant) => variant.algorithm === algorithm && variant.bits === bits);
+    const option = within(select).getAllByRole<HTMLOptionElement>("option")[position]!;
+    await userEvent.selectOptions(select, option);
+    await userEvent.type(screen.getByLabelText("File name"), "id_new");
+    await userEvent.type(screen.getByLabelText("Passphrase"), "one-time secret");
+    await userEvent.click(screen.getByRole("button", { name: "Create key" }));
+
+    expect(api.generate).toHaveBeenCalledWith(expect.objectContaining({ algorithm, bits }));
+    expect(option.selected).toBe(true);
+  });
+
   it("shows the exact ssh-keygen command for a hardware method instead of generating", async () => {
     const api = buildApi();
     render(<KeysScreen api={api} />);
 
     await screen.findByRole("row", { name: /id_work/ });
     await openKeyCreation();
-    await userEvent.selectOptions(screen.getByLabelText("Algorithm"), "ed25519-sk");
+    await userEvent.selectOptions(screen.getByLabelText("Algorithm"), "Ed25519 security key");
     await userEvent.type(screen.getByLabelText("File name"), "id_yubikey");
     await userEvent.click(screen.getByRole("button", { name: "Show Terminal command" }));
 

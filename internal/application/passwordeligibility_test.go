@@ -225,6 +225,40 @@ func TestAnUnknownHostKeyIsReportedBecauseTheHelperWillNotAnswerThatQuestion(t *
 	}
 }
 
+// known_hosts に無いホストへの最初の接続は、StrictHostKeyChecking によって、確認を求めるか、断るか、尋ねずに
+// 受け入れるかが変わる。画面は code ごとに文を持つので、実際に起きることと違う code を返さない。
+func TestAnUnknownHostKeyIsReportedAsWhatTheFirstConnectionWillDo(t *testing.T) {
+	for _, test := range []struct {
+		strictHostKeyChecking string
+		want                  string
+	}{
+		{strictHostKeyChecking: "ask", want: WarnHostKeyUnknown},
+		{strictHostKeyChecking: "yes", want: WarnHostKeyRefused},
+		{strictHostKeyChecking: "accept-new"},
+		{strictHostKeyChecking: "no"},
+	} {
+		t.Run(test.strictHostKeyChecking, func(t *testing.T) {
+			service, workspace := newTestService(t)
+			settings := "Host pelican\n\tHostName 192.0.2.40\n\tStrictHostKeyChecking " + test.strictHostKeyChecking + "\n"
+			if err := os.WriteFile(filepath.Join(workspace.Root(), "config"), []byte(settings), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			report, err := service.PasswordEligibility("pelican")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got string
+			for _, warning := range report.Warnings {
+				got = warning.Code
+			}
+			if len(report.Warnings) > 1 || got != test.want {
+				t.Errorf("warnings = %#v, want only %q", report.Warnings, test.want)
+			}
+		})
+	}
+}
+
 // OpenSSH 8.4 以降が示す `UserKnownHostsFile ~/.ssh/known_hosts.d/%k` は、%k を
 // alias に展開したファイルで照合する。展開できない値があっても、パスワードを
 // 保存できるかの判断と認証の束縛の計算は止めない。接続はホスト鍵の照合で断る。
@@ -268,8 +302,7 @@ func TestANonDefaultPortIsLookedUpInTheFormKnownHostsUses(t *testing.T) {
 }
 
 // 2222 番の接続は [host]:2222 の行だけと照合する。22 番の素の行は別の sshd の
-// 記録なので、それしか無ければ警告する。警告しないと、パスワードを保存したあとの
-// 初回接続が未知のホストとして失敗する。
+// 記録なので、それしか無ければ警告する。最初の接続はホスト鍵の確認を求める。
 func TestANonDefaultPortIsNotKnownThroughThePlainForm(t *testing.T) {
 	report, err := newEligibilityService(t).PasswordEligibility("plainonly")
 	if err != nil {

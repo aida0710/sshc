@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { compareText, nextSort, ordered, type SortDirection } from "./tableSort";
+import { compareText } from "./compareText";
+import { nextSort, ordered, type SortDirection } from "./tableSort";
 
 // A cell's value as its table sorts it: numbers by size, text as compareText
 // orders it.
