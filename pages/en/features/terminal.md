@@ -360,8 +360,9 @@ In the chat you can:
 
 - Send what you type to Claude Code. What you send while it works is queued by Claude Code
 - Stop the work (while the text box is empty, a stop button takes the place of send)
-- Answer a permission question with Allow or Deny
-- Answer a question from Claude Code by pressing one of its options. When it asks several questions, or one that takes several answers, choose an answer for each and send them with **Send answers**
+- Answer a permission question with the options Claude Code shows in the terminal (Allow or Deny when they cannot be read)
+- Read the plan Claude Code proposes in plan mode, and answer whether to proceed
+- Answer a question from Claude Code by pressing one of its options. When it asks several questions, or one that takes several answers, choose an answer for each and send them with **Send answers**. Answered questions stay in the conversation with the answers you chose
 - Send images. Choose them with the button left of the text box, or paste them into it (PNG, JPEG, GIF, WebP, up to 20 MiB each)
 - Type `/` and pick a command
 - See the images you pasted and the ones Claude Code read (press one to show it larger)
@@ -706,7 +707,7 @@ Install-Module PSReadLine -Scope CurrentUser -Force -SkipPublisherCheck
 
 | What shells and programs send | Where it appears |
 | --- | --- |
-| Titles through OSC 0/1/2 | The pane header and the session list name. While a command runs for a second or longer in a local shell, its name goes in front (engines on Linux and macOS only) |
+| Titles through OSC 0/1/2 | The pane header and the session list name. While a command runs for a second or longer in a local shell, its name goes in front (engines on Linux and macOS only). Claude Code is shown with its folder (`Claude Code ~/src`) until its conversation has a title |
 | Notifications through OSC 9/99/777 | Unread marks, and browser notifications with a sound while the sshc tab is in the background |
 | Progress through OSC 9;4 | A line along the bottom edge of the pane header, and a ring at the start of its session list row, even while you are viewing another session |
 

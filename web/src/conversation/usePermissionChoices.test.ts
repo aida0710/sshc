@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePermissionChoices } from "./usePermissionChoices";
 
 const fetchPrompt = [
@@ -63,6 +63,8 @@ function renderChoices(terminal: Pick<ReturnType<typeof screenStandIn>, "screen"
   return { ...hook, onStillOpen };
 }
 
+afterEach(() => { vi.useRealTimers(); });
+
 describe("usePermissionChoices", () => {
   it("確認が出ているあいだ、画面の選択肢を読む", async () => {
     const { result } = renderChoices(screenStandIn(fetchPrompt));
@@ -72,15 +74,37 @@ describe("usePermissionChoices", () => {
   it("確認の報告が画面より先に届いたら、選択肢が描かれるのを待って読む", async () => {
     const terminal = screenStandIn("● Fetch(https://example.com/)");
     const { result } = renderChoices(terminal);
-    expect(result.current.options).toBeNull();
+    expect(result.current.options).toBe("reading");
     await terminal.show(fetchPrompt);
     await waitFor(() => expect(result.current.options).toHaveLength(3));
+  });
+
+  it("画面が描かれても選択肢を読めないままなら、読めないと決める", async () => {
+    vi.useFakeTimers();
+    const terminal = screenStandIn("   3. No, and tell Claude what to do differently (esc)");
+    const { result } = renderChoices(terminal);
+    expect(result.current.options).toBe("reading");
+    act(() => { vi.runAllTimers(); });
+    expect(result.current.options).toBe("unreadable");
+    // あとから読めるようになったら（ペインを広げた）、選択肢で答えられる。
+    await terminal.show(fetchPrompt);
+    expect(result.current.options).toHaveLength(3);
+  });
+
+  it("画面がまだ何も描かれていないあいだは、読めないと決めない", async () => {
+    vi.useFakeTimers();
+    const terminal = screenStandIn("\n\n");
+    const { result } = renderChoices(terminal);
+    act(() => { vi.runAllTimers(); });
+    expect(result.current.options).toBe("reading");
+    await terminal.show(fetchPrompt);
+    expect(result.current.options).toHaveLength(3);
   });
 
   it("選んだ選択肢の番号のキーを送り、確認が閉じるまで選び直させない", async () => {
     const terminal = screenStandIn(fetchPrompt);
     const { result, onStillOpen } = renderChoices(terminal);
-    await waitFor(() => expect(result.current.options).not.toBeNull());
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
     act(() => result.current.choose(1));
     act(() => result.current.choose(0));
     expect(terminal.sent).toEqual(["2"]);
@@ -90,10 +114,33 @@ describe("usePermissionChoices", () => {
     expect(onStillOpen).not.toHaveBeenCalled();
   });
 
+  it("文で答える選択肢を選び、確認がその選択肢で文を待つと、すぐターミナルで続けてもらう", async () => {
+    const terminal = screenStandIn(planFeedback);
+    const { result, onStillOpen } = renderChoices(terminal);
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
+    act(() => result.current.choose(2));
+    // Claude Code 2.1.357 は、番号を受け取ると、その選択肢に印を移し、確認を閉じずに文を待つ。
+    await terminal.show(planFeedback.replace(" ❯ 1.", "   1.").replace("   3.", " ❯ 3."));
+    expect(onStillOpen).toHaveBeenCalledOnce();
+    expect(result.current.choosing).toBe(false);
+  });
+
+  it("印が初めから付いている選択肢を選んだときは、描き直されただけでは終えず、確認が閉じるのを待つ", async () => {
+    const terminal = screenStandIn(planFeedback);
+    const { result, onStillOpen } = renderChoices(terminal);
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
+    act(() => result.current.choose(0));
+    await terminal.show(`${planFeedback}\n`);
+    expect(result.current.choosing).toBe(true);
+    await terminal.show("● Plan approved");
+    expect(result.current.choosing).toBe(false);
+    expect(onStillOpen).not.toHaveBeenCalled();
+  });
+
   it("番号を送っても確認が閉じなければ、ターミナルで続けてもらう", async () => {
     const terminal = screenStandIn(planFeedback);
     const { result, onStillOpen } = renderChoices(terminal);
-    await waitFor(() => expect(result.current.options).not.toBeNull());
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
     act(() => result.current.choose(2));
     await terminal.show(planFeedback, { redrawn: false });
     expect(onStillOpen).toHaveBeenCalledOnce();
@@ -121,7 +168,7 @@ describe("usePermissionChoices", () => {
   it("番号を送ったあとに次の確認の報告が来たら、答えは届いたものとし、ターミナルに切り替えない", async () => {
     const terminal = screenStandIn(fetchPrompt);
     const { result, rerender, onStillOpen } = renderChoices(terminal);
-    await waitFor(() => expect(result.current.options).not.toBeNull());
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
     act(() => result.current.choose(0));
     // 次の確認が、同じ描き直しで前の確認を置き換える。画面からは、前の確認が閉じたことが見えない。
     terminal.paint(planFeedback);
@@ -149,8 +196,8 @@ describe("usePermissionChoices", () => {
 
   it("確認が閉じたら選択肢を持ち越さない", async () => {
     const { result, rerender } = renderChoices(screenStandIn(fetchPrompt));
-    await waitFor(() => expect(result.current.options).not.toBeNull());
+    await waitFor(() => expect(result.current.options).toHaveLength(3));
     rerender({ version: null });
-    expect(result.current.options).toBeNull();
+    expect(result.current.options).toBe("reading");
   });
 });

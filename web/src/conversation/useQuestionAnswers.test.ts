@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ConversationQuestion } from "./questionAnswerSteps";
+import type { ConversationQuestion } from "./conversationBlocks";
 import { useQuestionAnswers } from "./useQuestionAnswers";
 
 const scope: ConversationQuestion = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"], multiSelect: false };

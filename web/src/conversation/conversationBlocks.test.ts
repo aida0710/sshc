@@ -14,9 +14,33 @@ describe("conversationBlocks", () => {
       said("a1", "reply", "直します"),
       ran("t3", call("Edit")),
     ]);
-    expect(blocks.map((block) => block.kind === "tools" ? block.calls.map(({ call }) => call.name) : block.text)).toEqual([
+    expect(blocks.map((block) => block.kind === "tools" ? block.calls.map(({ call }) => call.name) : "text" in block && block.text)).toEqual([
       "直して", ["Grep", "Read"], "直します", ["Edit"],
     ]);
+  });
+});
+
+describe("API のエラー", () => {
+  it("Claude の返事と分けて、エラーのまとまりにする", () => {
+    const blocks = conversationBlocks([
+      said("a1", "reply", "直します"),
+      { ...said("a2", "reply", "Credit balance is too low"), apiError: true },
+    ]);
+    expect(blocks.map((block) => block.kind)).toEqual(["reply", "error"]);
+  });
+});
+
+describe("質問のまとまり", () => {
+  const question = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"], multiSelect: false };
+  const kindsOf = (entries: ConversationEntry[]) => conversationBlocks(entries).map((block) => block.kind);
+
+  it("答え終わった質問は、前後の道具と分けて、質問のまとまりにする", () => {
+    const asked = { ...call("AskUserQuestion"), questions: [{ ...question, answer: "両方" }] };
+    expect(kindsOf([ran("t1", call("Read")), ran("t2", asked), ran("t3", call("Edit"))])).toEqual(["tools", "answers", "tools"]);
+  });
+
+  it("答えずに断った質問と、答えを読めない質問は、道具の呼び出しのまま出す", () => {
+    expect(kindsOf([ran("t1", { ...call("AskUserQuestion", "errored"), questions: [question] })])).toEqual(["tools"]);
   });
 });
 

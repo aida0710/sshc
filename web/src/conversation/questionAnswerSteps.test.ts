@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { answersOneAtOnce, isAnswerable, questionAnswerSteps, type ConversationQuestion } from "./questionAnswerSteps";
+import type { ConversationQuestion } from "./conversationBlocks";
+import { answersOneAtOnce, isAnswerable, questionAnswerSteps } from "./questionAnswerSteps";
 
 const scope: ConversationQuestion = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方", "全部"], multiSelect: false };
 const checks: ConversationQuestion = { text: "どの検査を流しますか？", options: ["単体", "e2e", "lint"], multiSelect: true };

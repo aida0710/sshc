@@ -45,7 +45,9 @@ type Entry struct {
 	Offset int64
 	// Text は発言である。Claude の発言は Markdown で書かれている。
 	Text string
-	Tool *ToolCall
+	// APIError は、Claude の発言が、Claude のものではなく、Claude Code が API のエラーを知らせる文かである。
+	APIError bool
+	Tool     *ToolCall
 	// Images は、発言に付けた画像と、道具の結果に入っていた画像である。中身は ReadImage で読む。
 	Images []Image
 }
@@ -60,6 +62,9 @@ type ToolCall struct {
 	DetailKind DetailKind
 	Output     string
 	State      ToolState
+	// Plan は、計画を出して、進めてよいかをユーザーに聞く呼び出し（ExitPlanMode）のとき、その計画である。Markdown で
+	// 書かれている。それ以外は ""。
+	Plan string
 	// Questions は、道具がユーザーに選択肢から選んでもらう問い（AskUserQuestion）のとき、その問いである。
 	// 画面に出る順に並ぶ。それ以外は nil。
 	Questions []Question
@@ -76,8 +81,14 @@ type Image struct {
 type Question struct {
 	Text    string
 	Options []string
+	// OptionDescriptions は、選択肢の下に出す説明である。Options と同じ順に並び、説明の無い選択肢は ""。どの選択肢にも
+	// 説明が無ければ nil。
+	OptionDescriptions []string
 	// MultiSelect は、選択肢をいくつも選べる問いかである。
 	MultiSelect bool
+	// Answer は、ユーザーが答えたあとの、その答えである（選んだ選択肢か、打った文。いくつも選んだときは、Claude Code が
+	// カンマでつなぐ）。答える前と、答えずに断ったときは ""。
+	Answer string
 }
 
 // Conversation は、会話の記録のひと続きの部分である。
@@ -246,7 +257,7 @@ func entrySize(entry Entry) int {
 	if entry.Tool == nil {
 		return len(entry.Text)
 	}
-	return len(entry.Tool.Summary) + len(entry.Tool.Detail) + len(entry.Tool.Output)
+	return len(entry.Tool.Summary) + len(entry.Tool.Detail) + len(entry.Tool.Output) + len(entry.Tool.Plan)
 }
 
 // skipLine は、次の改行までを読み捨て、読み捨てたバイト数を返す。

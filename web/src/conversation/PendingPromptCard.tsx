@@ -1,17 +1,56 @@
-import { useTranslate } from "../i18n/context";
+import { useTranslate, type Translate } from "../i18n/context";
+import { PanelState } from "../ui/PanelState";
 import { Button } from "../ui/surface";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { PermissionSubject } from "./PermissionSubject";
 import { PromptOptionButton } from "./PromptOptionButton";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
+import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
 const card = "rounded-inset border border-notice-line bg-notice p-3";
 const heading = "text-ui font-semibold text-notice-ink";
 
+// permissionHeading は、許可の確認の見出しである。call は、許可を求めている呼び出しで、分からなければ null。
+function permissionHeading(t: Translate, call: ConversationToolCall | null): string {
+  if (call === null) return t("conversation.permissionWaiting");
+  return call.plan === undefined ? t("conversation.permissionQuestion", { tool: call.name }) : t("conversation.planQuestion");
+}
+
+// PermissionAnswers は、許可の確認に答えるボタンである。ターミナルの画面の選択肢を読めないと分かったときだけ、［許可］
+// ［拒否］を出す。読み終えるまでは、答えるボタンを出さない。先に［許可］を出すと、押そうとした所が、あとから出た
+// 選択肢の別の答え（No）に替わる。
+function PermissionAnswers({ options, choosing, onChoose, onAllow, onDeny }: {
+  options: PermissionOptions;
+  choosing: boolean;
+  onChoose: (index: number) => void;
+  onAllow: () => void;
+  onDeny: () => void;
+}) {
+  const t = useTranslate();
+  if (options === "reading") return <PanelState layout="line" tone="loading" title={t("conversation.permissionOptionsLoading")} />;
+  if (options === "unreadable") {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button kind="primary" onClick={onAllow}>{t("conversation.allow")}</Button>
+        <Button onClick={onDeny}>{t("conversation.deny")}</Button>
+      </div>
+    );
+  }
+  // 選択肢の文は Claude Code の画面のまま（英語）出す。訳すと、ターミナルの画面と見比べられなくなる。
+  return (
+    <div className="flex flex-col gap-2">
+      {options.map((option, index) => (
+        <PromptOptionButton key={index} number={index + 1} label={option} disabled={choosing} onClick={() => onChoose(index)} />
+      ))}
+    </div>
+  );
+}
+
 // PendingPromptCard は、Claude Code がユーザーの返事を待っているときに、会話の最後に出すカードである。
-// 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。
+// 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。認証が必要なときは、
+// そのことだけを言う。入力欄はそのまま使える。
 export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permissionOptions, choosingPermissionOption, onChoosePermissionOption, onChoose, answersDraft, onChooseAnswers, onSendAnswers, onShowTerminal }: {
   // kind は、Claude Code が報告した、待っているものの種類である。
   kind: "permission" | "question" | "auth" | undefined;
@@ -22,8 +61,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   onAllow: () => void;
   onDeny: () => void;
   // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である（「Yes, and don't ask again for …」など）。
-  // 読めなければ null で、［許可］［拒否］を出す。
-  permissionOptions: readonly string[] | null;
+  permissionOptions: PermissionOptions;
   choosingPermissionOption: boolean;
   onChoosePermissionOption: (index: number) => void;
   // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
@@ -41,6 +79,14 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
       {t("conversation.answerInTerminal")}
     </button>
   );
+  if (kind === "auth") {
+    return (
+      <div className={card}>
+        <p className={heading}>{t("conversation.authRequired")}</p>
+        {message === "" ? null : <p className="mt-1 text-ui break-words text-ink">{message}</p>}
+      </div>
+    );
+  }
   const questions = call?.questions;
   if (kind === "question" && questions !== undefined && !answersOneAtOnce(questions)) {
     return (
@@ -57,7 +103,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
         <p className={heading}>{question.text}</p>
         <div className="mt-2.5 flex flex-col gap-2">
           {question.options.map((option, index) => (
-            <PromptOptionButton key={index} number={index + 1} label={option} onClick={() => onChoose(index)} />
+            <PromptOptionButton key={index} number={index + 1} label={option} description={question.optionDescriptions?.[index]} onClick={() => onChoose(index)} />
           ))}
         </div>
         {answerInTerminal}
@@ -66,25 +112,15 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   }
   // 何の許可かは、会話の記録の呼び出しの入力か、Claude Code 自身の報告の文で言う。どちらも無ければ、何を許可するのかを
   // 見せられないので、ここでは答えさせない。
-  const shownCall = call !== null && (call.summary !== "" || call.detail !== "") ? call : null;
+  const shownCall = call !== null && (call.summary !== "" || call.detail !== "" || call.plan !== undefined) ? call : null;
   if (kind === "permission" && (shownCall !== null || message !== "")) {
     return (
       <div className={card}>
-        <p className={heading}>{shownCall === null ? t("conversation.permissionWaiting") : t("conversation.permissionQuestion", { tool: shownCall.name })}</p>
+        <p className={heading}>{permissionHeading(t, shownCall)}</p>
         <PermissionSubject call={shownCall} message={message} />
-        {permissionOptions === null ? (
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <Button kind="primary" onClick={onAllow}>{t("conversation.allow")}</Button>
-            <Button onClick={onDeny}>{t("conversation.deny")}</Button>
-          </div>
-        ) : (
-          // 選択肢の文は Claude Code の画面のまま（英語）出す。訳すと、ターミナルの画面と見比べられなくなる。
-          <div className="mt-2.5 flex flex-col gap-2">
-            {permissionOptions.map((option, index) => (
-              <PromptOptionButton key={index} number={index + 1} label={option} disabled={choosingPermissionOption} onClick={() => onChoosePermissionOption(index)} />
-            ))}
-          </div>
-        )}
+        <div className="mt-2.5">
+          <PermissionAnswers options={permissionOptions} choosing={choosingPermissionOption} onChoose={onChoosePermissionOption} onAllow={onAllow} onDeny={onDeny} />
+        </div>
         {answerInTerminal}
       </div>
     );

@@ -13,12 +13,12 @@ function inputBoxRows(input: string): ScreenCell[][] {
 }
 
 // returnedOnStop は、止めたときに Claude Code が入力欄へ戻す文である。
-function renderConversation(terminalInput: string, chatText = "テストを足して", { returnedOnStop = "" } = {}) {
+function renderConversation(terminalInput: string, chatText = "テストを足して", { returnedOnStop = "", programStatus }: { returnedOnStop?: string; programStatus?: TerminalSession["programStatus"] } = {}) {
   let shownInput = terminalInput;
   const sent: string[] = [];
   const notices: string[] = [];
   const submit = vi.fn();
-  const session = { id: "s1", kind: "ssh", state: "connected" } as TerminalSession;
+  const session = { id: "s1", kind: "ssh", state: "connected", programStatus } as TerminalSession;
   const api = {
     terminalSessionConversation: () => Promise.resolve(null),
     terminalSessionConversationImage: () => Promise.reject(new Error("unused")),
@@ -92,6 +92,13 @@ describe("useTerminalConversation", () => {
 
   it("ターミナルの入力欄に打ちかけの文があると、チャットの文を送らずに知らせる", async () => {
     const chat = renderConversation("half typed");
+    await act(async () => chat.actions().submit());
+    expect(chat.submit).not.toHaveBeenCalled();
+    expect(chat.notices).toHaveLength(1);
+  });
+
+  it("認証が必要なあいだも、ターミナルの入力欄に打ちかけの文があると、送らずに知らせる", async () => {
+    const chat = renderConversation("half typed", "続けて", { programStatus: { state: "blocked", kind: "auth", app: "claude-code", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
     await act(async () => chat.actions().submit());
     expect(chat.submit).not.toHaveBeenCalled();
     expect(chat.notices).toHaveLength(1);

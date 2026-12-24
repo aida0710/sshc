@@ -80,6 +80,23 @@ func TestConversationHasWhatThePersonAndClaudeSaidInOrder(t *testing.T) {
 	}
 }
 
+func TestAPIErrorIsToldApartFromWhatClaudeSaid(t *testing.T) {
+	// Claude Code は、API のエラーを Claude の発言の行に書き、印を付ける（2.1.357 で確認）。
+	conversation := readConversation(t,
+		assistantLine(t, "a1", map[string]any{"type": "text", "text": "API Error の扱いを直します。"}),
+		`{"type":"assistant","uuid":"a2","isApiErrorMessage":true,"error":"billing_error","message":{"role":"assistant","model":"<synthetic>","content":[{"type":"text","text":"Credit balance is too low"}]}}`,
+	)
+	if len(conversation.Entries) != 2 {
+		t.Fatalf("entries = %+v", conversation.Entries)
+	}
+	if said := conversation.Entries[0]; said.APIError {
+		t.Errorf("what Claude said is marked as an API error: %+v", said)
+	}
+	if failed := conversation.Entries[1]; !failed.APIError || failed.Kind != claudecode.EntryReply || failed.Text != "Credit balance is too low" {
+		t.Errorf("the API error = %+v", failed)
+	}
+}
+
 func TestToolCallCarriesItsResultOnceTheResultIsWritten(t *testing.T) {
 	call := assistantLine(t, "a1", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test", "description": "テストを実行"}})
 

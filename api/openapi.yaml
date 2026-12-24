@@ -6483,6 +6483,8 @@ components:
         kind: { type: string, enum: [prompt, reply, tool] }
         # text は発言。prompt はユーザーの、reply は Claude のもの。reply は Markdown で書かれている。
         text: { type: string, maxLength: 70000 }
+        # apiError は、reply が、Claude の発言ではなく、Claude Code が API のエラーを知らせる文であるときに true で付く。
+        apiError: { type: boolean }
         tool: { $ref: "#/components/schemas/TerminalConversationToolCall" }
         # images は、発言に付けた画像と、道具の結果に入っていた画像。中身は conversation/images/{image} で取る。
         images:
@@ -6524,6 +6526,8 @@ components:
           minItems: 1
           maxItems: 4
           items: { $ref: "#/components/schemas/TerminalConversationQuestion" }
+        # plan は、計画を出して、進めてよいかをユーザーに聞く呼び出し（ExitPlanMode）の計画。Markdown で書かれている。
+        plan: { type: string, minLength: 1, maxLength: 70000 }
     TerminalConversationQuestion:
       type: object
       additionalProperties: false
@@ -6538,6 +6542,15 @@ components:
           minItems: 1
           maxItems: 8
           items: { type: string, minLength: 1, maxLength: 401 }
+        # optionDescriptions は、選択肢の説明。options と同じ順に並び、説明の無い選択肢は空。どの選択肢にも説明が
+        # 無ければ付かない。
+        optionDescriptions:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { type: string, maxLength: 401 }
+        # answer は、ユーザーが選んだ選択肢か、打った文。答える前と、答えずに断ったときは付かない。
+        answer: { type: string, minLength: 1, maxLength: 401 }
     TerminalControlResponse:
       type: object
       additionalProperties: false

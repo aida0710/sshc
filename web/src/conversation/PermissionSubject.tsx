@@ -1,18 +1,20 @@
 import { useTranslate } from "../i18n/context";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { revealInvisibleCharacters } from "../ui/unicodeFormatCharacters";
+import { ProposedPlan } from "./ProposedPlan";
 import { summaryStartsDetail } from "./toolCallTarget";
 import { ToolCallDetail } from "./ToolCallDetail";
 
 const inputBlock = "mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
 
 // PermissionSubject は、許可を求められているものである。会話の記録の呼び出しがあれば、何に対する呼び出しか（書く
-// 場所など）と、何をするか（書く中身、差分）の両方を出す。片方だけでは、何を許可するのかが分からない。呼び出しが
-// 無ければ、Claude Code が報告した文（message）を出す。
+// 場所など）と、何をするか（書く中身、差分）の両方を出す。片方だけでは、何を許可するのかが分からない。計画を進めて
+// よいかの確認では、計画を出す。呼び出しが無ければ、Claude Code が報告した文（message）を出す。
 //
 // どれも、不可視文字を <U+…> の形にして出す。許可を押す前に、実行されるとおりの並びで読めるようにするためである。
 export function PermissionSubject({ call, message }: { call: ConversationToolCall | null; message: string }) {
   const t = useTranslate();
+  if (call?.plan !== undefined) return <ProposedPlan plan={call.plan} />;
   const asked = call ?? { summary: message, detail: "", detailKind: "plain" as const };
   const summary = revealInvisibleCharacters(asked.summary);
   const detail = revealInvisibleCharacters(asked.detail);

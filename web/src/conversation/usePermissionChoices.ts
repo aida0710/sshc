@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { claudeCodePermissionOptions } from "./claudeCodePermissionScreen";
+import { claudeCodePermissionPrompt, type ClaudeCodePermissionPrompt } from "./claudeCodePermissionScreen";
 import type { TerminalScreen } from "./terminalScreen";
 
 // permissionAnswerLimitMs は、番号を送ってから、Claude Code が確認を閉じて描き直すのを待つ上限である。描き直しは
 // 数十ミリ秒で来る。
 const permissionAnswerLimitMs = 3000;
 
+// optionsDrawLimitMs は、許可の確認の報告が届き、画面が描かれてから、選択肢を読めないと決めるまで待つ上限である。
+// Claude Code は確認を描く前に報告を送り、選択肢を描き終えるまでに 0.5 秒ほどかかる（2.1.357 で確認）。
+const optionsDrawLimitMs = 2000;
+
+// PermissionOptions は、画面から読んだ選択肢の文である。reading は、まだ読めていないこと（描かれている途中）を、
+// unreadable は、画面が描かれても読めないこと（選択肢が画面に収まっていないなど）を表す。
+export type PermissionOptions = readonly string[] | "reading" | "unreadable";
+
 type PermissionScreen = Pick<TerminalScreen, "redrawn" | "watchRedraws" | "shownText" | "columns">;
 
 // PermissionChoices は、ターミナルの Claude Code の許可の確認の、選択肢とその選び方である。
 export type PermissionChoices = {
-  // options は、画面に出ている選択肢の文である。確認が出ていないとき、画面から読めないときは null。
-  options: readonly string[] | null;
+  options: PermissionOptions;
   // choosing は、選んだ番号を送り、確認が閉じるのを待っている最中かである。そのあいだは選び直させない。
   // 番号のキーは、確認が閉じたあとに届くと、次の確認か入力欄への入力になる。
   choosing: boolean;
@@ -29,7 +36,7 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
   // onStillOpen は、番号を送っても確認が閉じなかったときに呼ぶ。続き（文で答える選択肢など）はターミナルで答えてもらう。
   onStillOpen: () => void;
 }): PermissionChoices {
-  const [options, setOptions] = useState<readonly string[] | null>(null);
+  const [options, setOptions] = useState<PermissionOptions>("reading");
   const [choosing, setChoosing] = useState(false);
   // askedRound は、askedVersion が変わるたびに進む。番号を送ったあとに次の確認の報告が来たら、送った確認には答えが
   // 届いている。次の確認が同じ描き直しで前の確認を置き換えると、画面からは閉じたことが見えないので、これで見分ける。
@@ -40,36 +47,44 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
     // 状態の報告と、確認の画面の描画のどちらが先に届くかは決まっていない。続けて出た確認が、状態の番号を変えずに
     // 描き直されることもある。確認を出しているあいだは描くたびに読み、別の選択肢が描かれたら出し直す。選択肢が
     // 読めなくなった描き直し（答えて閉じる途中）では、カードを替えない。
-    let shown: readonly string[] | null = null;
+    let limit: ReturnType<typeof setTimeout> | undefined;
     const readAgain = () => {
-      const read = readOptions(screen);
-      if (read === null || sameOptions(read, shown)) return;
-      shown = read;
-      setOptions(read);
+      const read = readPrompt(screen);
+      if (read !== null) {
+        setOptions((current) => sameOptions(read.options, current) ? current : read.options);
+        return;
+      }
+      // 開き直した直後は、まだ何も描かれていない。描かれるまでは、読めないと決めるまでの時間を数えない。
+      if (limit !== undefined || screen.shownText().trim() === "") return;
+      limit = setTimeout(() => setOptions((current) => current === "reading" ? "unreadable" : current), optionsDrawLimitMs);
     };
     readAgain();
     const stopWatching = screen.watchRedraws(readAgain);
     return () => {
       stopWatching();
+      clearTimeout(limit);
       askedRound.current += 1;
-      setOptions(null);
+      setOptions("reading");
       setChoosing(false);
     };
   }, [askedVersion, screen]);
 
   async function choose(index: number) {
-    if (choosing || options === null) return;
+    if (choosing || typeof options === "string") return;
     // 番号のキーは、押したときに画面に出ている確認に答える。カードの選択肢を読んだあとで確認が替わっていれば、
     // 同じ番号が別の答えになるので送らず、いまの選択肢を出し直す。読めなければ［許可］［拒否］に戻す。
-    const onScreen = readOptions(screen);
-    if (!sameOptions(onScreen, options)) {
-      setOptions(onScreen);
+    const onScreen = readPrompt(screen);
+    if (onScreen === null || !sameOptions(onScreen.options, options)) {
+      setOptions(onScreen?.options ?? "unreadable");
       return;
     }
     setChoosing(true);
     const round = askedRound.current;
-    const answered = () => askedRound.current !== round || readOptions(screen) === null;
-    const closed = screen.redrawn(permissionAnswerLimitMs, answered);
+    const answered = () => askedRound.current !== round || readPrompt(screen) === null;
+    // 文で答える選択肢（計画の「Tell Claude what to change」）は、番号を受け取ると、確認を閉じずに印をその選択肢へ移し、
+    // 文を待つ（2.1.357 で確認）。ほかの選択肢では、印が移った画面は出ずに確認が閉じる。
+    const waitsForText = () => onScreen.selected !== index && readPrompt(screen)?.selected === index;
+    const closed = screen.redrawn(permissionAnswerLimitMs, () => answered() || waitsForText());
     sendInput(String(index + 1));
     await closed;
     if (askedRound.current !== round) return;
@@ -77,14 +92,13 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
     if (!answered()) onStillOpen();
   }
 
-  return { options: askedVersion === null ? null : options, choosing, choose: (index) => void choose(index) };
+  return { options: askedVersion === null ? "reading" : options, choosing, choose: (index) => void choose(index) };
 }
 
-function readOptions(screen: PermissionScreen): string[] | null {
-  return claudeCodePermissionOptions(screen.shownText(), screen.columns());
+function readPrompt(screen: PermissionScreen): ClaudeCodePermissionPrompt | null {
+  return claudeCodePermissionPrompt(screen.shownText(), screen.columns());
 }
 
-function sameOptions(left: readonly string[] | null, right: readonly string[] | null): boolean {
-  if (left === null || right === null) return left === right;
-  return left.length === right.length && left.every((label, index) => label === right[index]);
+function sameOptions(left: readonly string[], right: PermissionOptions): boolean {
+  return typeof right !== "string" && left.length === right.length && left.every((label, index) => label === right[index]);
 }

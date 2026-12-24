@@ -3,6 +3,7 @@ import { useTranslate, type Translate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import type { ConversationImage, ConversationToolCall, IdentifiedToolCall } from "./conversationBlocks";
 import { ConversationImages } from "./ConversationImages";
+import { ProposedPlan } from "./ProposedPlan";
 import { ToolCallDetail } from "./ToolCallDetail";
 
 const outputBlock = "max-h-56 overflow-auto rounded-md bg-code-bg p-2 font-mono text-xs leading-[18px] text-code-fg";
@@ -11,7 +12,7 @@ const outputBlock = "max-h-56 overflow-auto rounded-md bg-code-bg p-2 font-mono 
 function ToolCallCard({ call, images }: { call: ConversationToolCall; images: readonly ConversationImage[] }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
-  const openable = call.detail !== "" || call.output !== "" || images.length > 0;
+  const openable = call.detail !== "" || call.output !== "" || call.plan !== undefined || images.length > 0;
   const outcome = call.state === "errored" ? t("conversation.toolErrored") : call.state === "pending" ? t("conversation.toolPending") : "";
   return (
     <div className="rounded-inset border border-line bg-card">
@@ -24,6 +25,7 @@ function ToolCallCard({ call, images }: { call: ConversationToolCall; images: re
       </button>
       {open ? (
         <div className="space-y-2 border-t border-line p-2">
+          {call.plan === undefined ? null : <ProposedPlan plan={call.plan} />}
           {call.detail === "" ? null : <ToolCallDetail detail={call.detail} kind={call.detailKind} className={outputBlock} />}
           {call.output === "" ? null : <pre className={outputBlock}>{call.output}</pre>}
           {/* 結果の画像は、呼び出しを開いたときにだけ取りに行く。 */}

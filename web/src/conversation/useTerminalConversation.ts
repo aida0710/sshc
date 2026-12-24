@@ -6,6 +6,7 @@ import type { KeyBarKey } from "../keybar/keySequences";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
+import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import { claudeCodeInputHasDraft } from "./claudeCodeInputDraft";
 import { isClaudeCodeMenuShown } from "./claudeCodeMenuScreen";
 import { closeFileMention } from "./claudeCodeFileMention";
@@ -121,9 +122,9 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
 
   // terminalInputClear は、ターミナルの Claude Code の入力欄に、送っていない文が無いかを確かめる。チャットの文は貼り付けと
   // Enter で送るので、ターミナルで打ちかけた文があると、その後ろにつながって一緒に送られる。あれば送らずに知らせる。
-  // 返事を待っているあいだは、送った文を確認や問いが受け取り、入力欄には入らないので確かめない。
+  // 確認や問いへの返事を待っているあいだは、送った文を確認や問いが受け取り、入力欄には入らないので確かめない。
   function terminalInputClear(): boolean {
-    if (programStatus?.state === "blocked" || !claudeCodeInputHasDraft(screen.shownCells())) return true;
+    if (claudeCodeAwaitsAnswer(programStatus) || !claudeCodeInputHasDraft(screen.shownCells())) return true;
     notice(t("conversation.terminalDraft"));
     return false;
   }
@@ -162,7 +163,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     if (attached.images.length > 0 && composer.sendable && !(await attached.handOver())) return;
     if (composer.sendable) {
       stoppedPrompt.remember(prompt);
-      if (prompt.text.startsWith("/") && programStatus?.state !== "blocked") showTerminalForMenu(prompt.text);
+      if (prompt.text.startsWith("/") && !claudeCodeAwaitsAnswer(programStatus)) showTerminalForMenu(prompt.text);
     }
     composer.submit(closeFileMention(prompt.text));
   }
