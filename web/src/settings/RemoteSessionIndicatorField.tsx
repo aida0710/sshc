@@ -19,12 +19,15 @@ export function RemoteSessionIndicatorField({ presetId }: { presetId: string }) 
   const preset = document?.presets.find((candidate) => candidate.id === presetId) ?? { id: presetId };
   return (
     <SettingRow setting="remote-session-indicator" label={t("runTarget.indicator")} interactiveChildren>
-      <Segmented
-        label={t("runTarget.indicator")}
-        value={remoteSessionIndicatorOf(preset)}
-        options={remoteSessionIndicators.map((option) => ({ value: option, label: t(indicatorLabelKeys[option]) }))}
-        onChange={(next) => editPreset(presetId, "appearance.remoteSessionIndicator", (current) => withRemoteSessionIndicator(current, next))}
-      />
+      {/* 横に並べる箱に入れて、選択肢の帯を行の幅まで伸ばさない。上の枠の色の行と同じく、選択肢の幅で終わる。 */}
+      <div className="flex">
+        <Segmented
+          label={t("runTarget.indicator")}
+          value={remoteSessionIndicatorOf(preset)}
+          options={remoteSessionIndicators.map((option) => ({ value: option, label: t(indicatorLabelKeys[option]) }))}
+          onChange={(next) => editPreset(presetId, "appearance.remoteSessionIndicator", (current) => withRemoteSessionIndicator(current, next))}
+        />
+      </div>
     </SettingRow>
   );
 }

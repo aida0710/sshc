@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
@@ -6,6 +6,8 @@ import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
 import { showRunTargetForTests } from "../settings/settingsStore";
 import { vaultStatus } from "../testing/vaultStatus";
+import type { NavigationBlocker } from "../routing/useSectionRoute";
+import { clipboard } from "../ui/clipboard";
 import { formatDateTime } from "../ui/format";
 import { ToastProvider } from "../ui/ToastProvider";
 import { SyncPanel } from "./SyncPanel";
@@ -941,7 +943,7 @@ describe("SyncPanel", () => {
 
     const sync = await screen.findByRole("button", { name: "Receive now" });
     expect(
-      screen.getByRole("button", { name: "Review remote changes" }),
+      screen.getByRole("button", { name: "Check for changes" }),
     ).toBeEnabled();
     expect(
       screen.queryByRole("button", { name: "Push the client's settings" }),
@@ -954,6 +956,353 @@ describe("SyncPanel", () => {
 
     await userEvent.click(sync);
     await waitFor(() => expect(syncNow).toHaveBeenCalledOnce());
+  });
+
+  describe("概要のボタン", () => {
+    const stoppedByRemote = { enabled: true, phase: "blocked", detail: "remote_moved" } as const;
+    const idle = { enabled: true, phase: "idle" } as const;
+
+    it.each([
+      { direction: "both", auto: idle, buttons: ["今すぐ同期", "変更を確認", "強制受信", "強制送信"] },
+      { direction: "pull", auto: idle, buttons: ["今すぐ受信", "変更を確認", "強制受信"] },
+      { direction: "push", auto: idle, buttons: ["今すぐ送信", "変更を確認", "強制送信"] },
+      { direction: "both", auto: stoppedByRemote, buttons: ["現在のリモートを確認", "強制送信"] },
+      { direction: "pull", auto: stoppedByRemote, buttons: ["現在のリモートを確認"] },
+      { direction: "push", auto: stoppedByRemote, buttons: ["今すぐ送信", "変更を確認", "強制送信"] },
+    ] as const)("方向が$directionで状態が$auto.phaseなら、同じ動きのボタンを重ねずに出す", async ({ direction, auto, buttons }) => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={buildApi({ ...configured, direction, auto }, nothingToDo)} /></LanguageProvider>);
+
+      const overview = (await screen.findByRole("heading", { name: "同期" })).closest("section")!;
+      const shown = within(overview).getAllByRole("button").map((button) => button.textContent);
+      expect(shown.filter((name) => name !== "方向を変更")).toEqual(buttons);
+      // 画面全体でも、変更を確認するボタンは1つにする。
+      expect(screen.queryAllByRole("button", { name: /変更を確認/ })).toHaveLength(buttons.includes("変更を確認" as never) ? 1 : 0);
+    });
+
+    it("目立つ色のボタンは、たたんだ設定の外では1つだけにする", async () => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={buildApi(configured, nothingToDo)} /></LanguageProvider>);
+
+      const now = await screen.findByRole("button", { name: "今すぐ同期" });
+      const primary = screen.getAllByRole("button").filter((button) => button.className.includes("bg-accent") && button.closest("details") === null);
+      expect(primary.map((button) => button.textContent)).toEqual([now.textContent]);
+    });
+  });
+
+  describe("失敗の知らせ", () => {
+    const refused = (code = "bucket_refused") => vi.fn().mockRejectedValue(new ApiError(code, 502, null));
+    const japanese = (api: SyncPanelApi) => render(<LanguageProvider initial="ja"><SyncPanel api={api} /></LanguageProvider>);
+
+    // 押したボタンの後ろで、次のボタンより前にあれば、そのボタンの知らせとして読める。
+    async function expectAlertRightAfter(button: HTMLElement) {
+      const alert = await screen.findByRole("alert");
+      expect(button.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(alert.closest("section")).toBe(button.closest("section"));
+      const between = screen.getAllByRole("heading").filter((heading) =>
+        (button.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+        (heading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      expect(between).toEqual([]);
+      return alert;
+    }
+
+    async function fillBucket() {
+      await userEvent.type(await screen.findByLabelText("エンドポイント"), "https://acc.r2.cloudflarestorage.com");
+      await userEvent.type(screen.getByLabelText("バケット名"), "sshc");
+      await userEvent.type(screen.getByLabelText("アクセスキーID"), "AKID");
+      await userEvent.type(screen.getByLabelText("シークレットアクセスキー"), "the-secret");
+      await userEvent.click(screen.getByRole("button", { name: "接続を確認" }));
+    }
+
+    it.each([
+      { name: "今すぐ同期", api: { syncNow: refused() } },
+      { name: "変更を確認", api: { pullSnapshot: refused() } },
+      { name: "強制受信", api: { pullSnapshot: refused() } },
+      { name: "クライアントの設定を送信", api: { pushSnapshot: refused() } },
+      { name: "書き出す", api: { exportSyncSetup: refused() } },
+    ])("［$name］の失敗は、そのボタンのすぐ下に出す", async ({ name, api }) => {
+      japanese(buildApi(configured, nothingToDo, api));
+      const button = await screen.findByRole("button", { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      await userEvent.click(button);
+      await expectAlertRightAfter(button);
+    });
+
+    it("自動同期を切り替えられなかったことは、そのチェックのすぐ下に出す", async () => {
+      japanese(buildApi(configured, nothingToDo, { setAutoSync: refused() }));
+      const toggle = await screen.findByRole("checkbox", { name: "クライアントを自動で同期する" });
+      await userEvent.click(toggle);
+      const alert = await expectAlertRightAfter(toggle);
+      expect(alert.compareDocumentPosition(screen.getByRole("button", { name: "今すぐ同期" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("接続を確認できなかったことは、［接続を確認］のすぐ下に出す", async () => {
+      japanese(buildApi(unconfigured, nothingToDo, { checkSyncSetup: refused() }));
+      await fillBucket();
+      await expectAlertRightAfter(screen.getByRole("button", { name: "接続を確認" }));
+    });
+
+    it("設定を保存できなかったことは、［確認して保存］のすぐ下に出す", async () => {
+      japanese(buildApi(unconfigured, nothingToDo, { completeSyncSetup: refused() }));
+      await fillBucket();
+      const save = await screen.findByRole("button", { name: "確認して保存" });
+      await userEvent.click(save);
+      const alert = await expectAlertRightAfter(save);
+      expect(alert.compareDocumentPosition(screen.getByRole("button", { name: "接続を確認" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("過去の履歴を確認できなかったことは、その履歴の［確認］のすぐ下に出す", async () => {
+      japanese(buildApi({ ...configured, direction: "pull" }, nothingToDo, { pullSnapshot: refused("sync_remote_moved") }));
+      const details = (await screen.findByText("詳細・履歴")).closest("details")!;
+      details.open = true;
+      await userEvent.click(await screen.findByRole("button", { name: /Update config/ }));
+      const review = await screen.findByRole("button", { name: "このスナップショットの復元を確認" });
+      await waitFor(() => expect(review).toBeEnabled());
+      await userEvent.click(review);
+      // 断られたあとに状態を読み直しても、開いていた履歴はそのままで、知らせが見える。
+      await expectAlertRightAfter(review);
+      expect(details).toBeInTheDocument();
+      expect(details.open).toBe(true);
+    });
+
+    it("［×］で消せる", async () => {
+      japanese(buildApi(configured, nothingToDo, { syncNow: refused() }));
+      await userEvent.click(await screen.findByRole("button", { name: "今すぐ同期" }));
+      const alert = await screen.findByRole("alert");
+      await userEvent.click(within(alert).getByRole("button", { name: "この通知を閉じる" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("1回だけ表示する暗号化キー", () => {
+    const generatedKey = "ABCD-EFGH-JKMP-QRST-VWXY-Z012";
+    const elsewhere = { pathname: "/keys", search: "" };
+
+    // createKey は、キーがまだ無い画面で［暗号化キーを作成］を押し、表示されたキーを返す。
+    async function createKey(overrides: Partial<SyncPanelApi> = {}) {
+      let blocker: NavigationBlocker | null = null;
+      const onNavigateLocation = vi.fn();
+      const api = buildApi({ ...configured, keyConfigured: false }, nothingToDo, { setSyncKey: vi.fn().mockResolvedValue({ key: generatedKey }), ...overrides });
+      render(
+        <LanguageProvider initial="ja">
+          <SyncPanel api={api} onNavigationBlockerChange={(next) => { blocker = next; }} onNavigateLocation={onNavigateLocation} />
+        </LanguageProvider>,
+      );
+      const details = (await screen.findByText("同期設定を管理")).closest("details")!;
+      details.open = true;
+      await userEvent.click(await screen.findByRole("button", { name: "暗号化キーを作成" }));
+      const shown = await screen.findByText(generatedKey);
+      // leave は、ほかの画面へ移ろうとする。確かめずに移れるなら true。
+      const leave = () => {
+        let allowed = true;
+        act(() => { allowed = blocker === null || blocker(elsewhere); });
+        return allowed;
+      };
+      return { shown, leave, onNavigateLocation };
+    }
+
+    it("［暗号化キーをコピー］でコピーすると、離れるときに確かめない", async () => {
+      const writeText = vi.spyOn(clipboard, "writeText").mockResolvedValue();
+      const { leave } = await createKey();
+
+      await userEvent.click(screen.getByRole("button", { name: "暗号化キーをコピー" }));
+      expect(writeText).toHaveBeenCalledWith(generatedKey);
+      await waitFor(() => expect(leave()).toBe(true));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("コピーしないまま離れようとすると確かめ、選んだとおりに残るか移る", async () => {
+      const { leave, onNavigateLocation } = await createKey();
+
+      expect(leave()).toBe(false);
+      const dialog = await screen.findByRole("dialog", { name: "暗号化キーをコピーせずに移動しますか？" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+      expect(onNavigateLocation).not.toHaveBeenCalled();
+      expect(screen.getByText(generatedKey)).toBeInTheDocument();
+
+      expect(leave()).toBe(false);
+      await userEvent.click(await screen.findByRole("button", { name: "コピーせずに移動" }));
+      expect(onNavigateLocation).toHaveBeenCalledWith("/keys");
+      expect(leave()).toBe(true);
+    });
+
+    it("クリップボードへの書き込みを断られたら、まだコピーしていないものとして扱う", async () => {
+      vi.spyOn(clipboard, "writeText").mockRejectedValue(new Error("clipboard_refused"));
+      const { leave } = await createKey();
+
+      await userEvent.click(screen.getByRole("button", { name: "暗号化キーをコピー" }));
+      expect(await screen.findByText("ブラウザがクリップボードへの書き込みを拒否しました。")).toBeInTheDocument();
+      expect(leave()).toBe(false);
+    });
+
+    it("字を選んでコピーしても、コピーしたものとして扱う", async () => {
+      const { shown, leave } = await createKey();
+      fireEvent.copy(shown);
+      await waitFor(() => expect(leave()).toBe(true));
+    });
+
+    it("除外ルールの変更も保存していないときは、それも失われることを伝える", async () => {
+      const { leave } = await createKey({ syncExclusions: vi.fn().mockResolvedValue({ document: "", usingDefaults: false, candidates: [{ path: "config", ignored: false }] }) });
+      const exclusions = screen.getByText("同期するファイル").closest("details")!;
+      exclusions.open = true;
+      fireEvent(exclusions, new Event("toggle"));
+      await userEvent.click(await screen.findByRole("checkbox", { name: "config" }));
+
+      expect(leave()).toBe(false);
+      expect(await screen.findByRole("dialog")).toHaveTextContent("保存していない除外ルールの変更も破棄されます。");
+    });
+
+    it("作り直したキーは、前のキーをコピーしていても、もう一度確かめる", async () => {
+      vi.spyOn(clipboard, "writeText").mockResolvedValue();
+      const setSyncKey = vi.fn().mockResolvedValueOnce({ key: generatedKey }).mockResolvedValue({ key: "NEWK-EYEY-JKMP-QRST-VWXY-Z012" });
+      const syncStatus = vi.fn().mockResolvedValueOnce({ ...configured, keyConfigured: false }).mockResolvedValue(configured);
+      const { leave } = await createKey({ setSyncKey, syncStatus });
+      await userEvent.click(screen.getByRole("button", { name: "暗号化キーをコピー" }));
+      await waitFor(() => expect(leave()).toBe(true));
+
+      await userEvent.click(await screen.findByRole("checkbox", { name: /履歴/ }));
+      await userEvent.click(screen.getByRole("button", { name: "キーを置き換える" }));
+      await screen.findByText("NEWK-EYEY-JKMP-QRST-VWXY-Z012");
+      expect(leave()).toBe(false);
+    });
+
+    it("キーを作ったあとに同期の状態を読み直せなくても、キーを残し、離れるときに確かめる", async () => {
+      const syncStatus = vi.fn().mockResolvedValueOnce({ ...configured, keyConfigured: false }).mockRejectedValue(new Error("offline"));
+      const { leave } = await createKey({ syncStatus });
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      expect(screen.getByText(generatedKey)).toBeInTheDocument();
+      expect(leave()).toBe(false);
+      expect(await screen.findByRole("dialog", { name: "暗号化キーをコピーせずに移動しますか？" })).toBeInTheDocument();
+    });
+
+    it("キーを置き換えられなくても、まだコピーしていないキーを隠さない", async () => {
+      const setSyncKey = vi.fn().mockResolvedValueOnce({ key: generatedKey }).mockRejectedValue(new ApiError("bucket_refused", 502, null));
+      const syncStatus = vi.fn().mockResolvedValueOnce({ ...configured, keyConfigured: false }).mockResolvedValue(configured);
+      await createKey({ setSyncKey, syncStatus });
+
+      await userEvent.click(await screen.findByRole("checkbox", { name: /履歴/ }));
+      await userEvent.click(screen.getByRole("button", { name: "キーを置き換える" }));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText(generatedKey)).toBeInTheDocument();
+    });
+
+    it("まだコピーしていないキーは、キーを作らずに設定を保存し直しても残り、離れるときに確かめる", async () => {
+      const syncStatus = vi.fn().mockResolvedValueOnce({ ...configured, keyConfigured: false }).mockResolvedValue(configured);
+      const { leave } = await createKey({
+        syncStatus,
+        checkSyncSetup: vi.fn().mockResolvedValue({ state: "existing", historyPresent: true, checkedAt: "2026-12-23T00:00:00Z" }),
+        completeSyncSetup: vi.fn().mockResolvedValue({ status: configured }),
+      });
+      await userEvent.click(await screen.findByRole("button", { name: "バケット設定を編集" }));
+      await userEvent.type(screen.getByLabelText("アクセスキーID"), "EXAMPLE");
+      await userEvent.type(screen.getByLabelText("シークレットアクセスキー"), "example");
+      await userEvent.click(screen.getByRole("button", { name: "接続を確認" }));
+      await userEvent.type(await screen.findByLabelText("キー"), generatedKey);
+      await userEvent.click(screen.getByRole("button", { name: "確認して保存" }));
+
+      await waitFor(() => expect(screen.queryByRole("button", { name: "確認して保存" })).not.toBeInTheDocument());
+      expect(screen.getByText(generatedKey)).toBeVisible();
+      expect(leave()).toBe(false);
+    });
+
+    it("キーを作っている途中で離れようとしても確かめる", async () => {
+      let blocker: NavigationBlocker | null = null;
+      const setSyncKey = vi.fn(() => new Promise<{ key: string }>(() => {}));
+      render(
+        <LanguageProvider initial="ja">
+          <SyncPanel api={buildApi({ ...configured, keyConfigured: false }, nothingToDo, { setSyncKey })} onNavigationBlockerChange={(next) => { blocker = next; }} />
+        </LanguageProvider>,
+      );
+      (await screen.findByText("同期設定を管理")).closest("details")!.open = true;
+      expect(blocker).toBeNull();
+      await userEvent.click(await screen.findByRole("button", { name: "暗号化キーを作成" }));
+      // 返事を待つあいだも欄は変えられる。始めたときにキーを作る操作だったことは変わらない。
+      await userEvent.click(screen.getByRole("checkbox", { name: "任意のキーを設定" }));
+
+      let allowed = true;
+      act(() => { allowed = blocker === null || blocker(elsewhere); });
+      expect(allowed).toBe(false);
+      expect(await screen.findByRole("dialog", { name: "暗号化キーをコピーせずに移動しますか？" })).toBeInTheDocument();
+    });
+
+    it("最初の設定を保存してキーを作っている途中で離れようとしても確かめる", async () => {
+      let blocker: NavigationBlocker | null = null;
+      const completeSyncSetup = vi.fn(() => new Promise<never>(() => {}));
+      render(
+        <LanguageProvider initial="ja">
+          <SyncPanel api={buildApi(unconfigured, nothingToDo, { completeSyncSetup })} onNavigationBlockerChange={(next) => { blocker = next; }} />
+        </LanguageProvider>,
+      );
+      await userEvent.type(await screen.findByLabelText("エンドポイント"), "https://s3.example.test");
+      await userEvent.type(screen.getByLabelText("バケット名"), "sshc");
+      await userEvent.type(screen.getByLabelText("アクセスキーID"), "EXAMPLE");
+      await userEvent.type(screen.getByLabelText("シークレットアクセスキー"), "example");
+      await userEvent.click(screen.getByRole("button", { name: "接続を確認" }));
+      await userEvent.click(await screen.findByRole("button", { name: "確認して保存" }));
+      expect(completeSyncSetup).toHaveBeenCalled();
+
+      let allowed = true;
+      act(() => { allowed = blocker === null || blocker(elsewhere); });
+      expect(allowed).toBe(false);
+    });
+
+    it("キーをブラウザの保存領域に残さない", async () => {
+      vi.spyOn(clipboard, "writeText").mockResolvedValue();
+      await createKey();
+      await userEvent.click(screen.getByRole("button", { name: "暗号化キーをコピー" }));
+      for (const storage of [window.localStorage, window.sessionStorage]) {
+        expect(JSON.stringify({ ...storage })).not.toContain(generatedKey);
+      }
+    });
+  });
+
+  describe("自動同期の状態の行", () => {
+    it.each([
+      { auto: { enabled: false, phase: "idle" }, words: "停止中" },
+      { auto: { enabled: true, phase: "idle" }, words: "まだ確認していません" },
+      { auto: { enabled: true, phase: "running" }, words: "確認中…" },
+    ] as const)("オンが$auto.enabled、状態が$auto.phaseなら「$words」と出す", async ({ auto, words }) => {
+      render(<LanguageProvider initial="ja"><SyncPanel api={buildApi({ ...configured, auto }, nothingToDo)} /></LanguageProvider>);
+      expect(await screen.findByText(words)).toBeInTheDocument();
+    });
+
+    it("画面を開いたままでも、裏で確認した時刻に変わる", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const syncStatus = vi.fn()
+          .mockResolvedValueOnce({ ...configured, auto: { enabled: true, phase: "idle" } })
+          .mockResolvedValue({ ...configured, auto: { enabled: true, phase: "idle", at: "2026-08-25T09:00:00Z" } });
+        render(<LanguageProvider initial="ja"><SyncPanel api={buildApi(configured, nothingToDo, { syncStatus })} /></LanguageProvider>);
+        expect(await screen.findByText("まだ確認していません")).toBeInTheDocument();
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+
+        expect(await screen.findByText(/^最終確認：/)).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("裏の読み直しより後に切り替えた自動同期を、古い応答で戻さない", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        let answerOld: (status: SyncStatus) => void = () => undefined;
+        const syncStatus = vi.fn()
+          .mockResolvedValueOnce(configured)
+          .mockImplementation(() => new Promise<SyncStatus>((resolve) => { answerOld = resolve; }));
+        const setAutoSync = vi.fn().mockResolvedValue({ ...configured, auto: { enabled: true, phase: "idle" } });
+        render(<LanguageProvider initial="ja"><SyncPanel api={buildApi(configured, nothingToDo, { syncStatus, setAutoSync })} /></LanguageProvider>);
+        const toggle = await screen.findByRole("checkbox", { name: "クライアントを自動で同期する" });
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+        act(() => toggle.click());
+        await waitFor(() => expect(toggle).toBeChecked());
+        await act(async () => { answerOld(configured); });
+
+        expect(toggle).toBeChecked();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("lets a receive-only machine explicitly review and accept a diverged remote head", async () => {
@@ -1138,7 +1487,7 @@ describe("SyncPanel", () => {
     // 自動同期がオフのときは、止まった状態を状態の行が言わない。断られた理由をここで言わないと、押しても何も起きない。
     it("受信のみのマシンで変更の確認が断られたら、強制受信を案内する", async () => {
       render(<LanguageProvider initial="ja"><SyncPanel api={remoteMovedApi({ ...configured, direction: "pull" }, "pullSnapshot")} /></LanguageProvider>);
-      await userEvent.click(await screen.findByRole("button", { name: "リモートの変更を確認" }));
+      await userEvent.click(await screen.findByRole("button", { name: "変更を確認" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("［強制受信］");
       expect(screen.getByRole("alert")).not.toHaveTextContent("［強制送信］");
       expect(screen.getByRole("button", { name: "強制受信" })).toBeEnabled();
@@ -1748,7 +2097,7 @@ describe("SyncPanel", () => {
     await userEvent.click(button);
 
     expect(button).toHaveAttribute("aria-busy", "true");
-    const review = screen.getByRole("button", { name: "Review remote changes" });
+    const review = screen.getByRole("button", { name: "Check for changes" });
     expect(review).toBeDisabled();
     expect(review).not.toHaveAttribute("aria-busy");
     answer();

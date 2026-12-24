@@ -8,8 +8,28 @@ import { useToast } from "../ui/useToast";
 type Refusals = Readonly<Partial<Record<string, MessageKey>>>;
 type Recover = (code: string) => Promise<boolean>;
 
+// SyncFailurePlace は、操作を始めたボタンのある所。失敗は、そのボタンのすぐ下に出す。ダイアログの中の操作は、
+// ダイアログを開いたボタンの所にする。開いているあいだはダイアログの中に出し、閉じたあとはそこに残る。
+export type SyncFailurePlace =
+  | "unlock"
+  | "overview"
+  | "autoSync"
+  | "import"
+  | "checkSetup"
+  | "completeSetup"
+  | "key"
+  | "export"
+  | "transfer"
+  | "history";
+
+// SyncFailure は、最後の操作が失敗した理由。
+type SyncFailure = { place: SyncFailurePlace; message: string; code: string };
+
 // SyncRunOptions is what a Sync operation does with its result and how it explains a refusal.
 export type SyncRunOptions<T> = {
+  place: SyncFailurePlace;
+  // createsKey は、成功すると、1回だけ表示する暗号化キーができる操作か。
+  createsKey?: boolean;
   apply: (value: T) => void;
   // failure is the message when no more specific one names the refusal.
   failure: string;
@@ -30,14 +50,12 @@ export function useSyncOperation(
   const [resultView, setResultView] = useState<SyncResultView | null>(null);
   // 済んだ操作の結果（送信した、適用した）はトーストで知らせ、画面に出し続けない。
   const showToast = useToast();
-  const [error, setError] = useState("");
-  const [errorCode, setErrorCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [currentFailure, setCurrentFailure] = useState<SyncFailure | null>(null);
+  // running は、返事を待っている操作。待っていなければ null。待つあいだも設定の欄は変えられるので、キーを作るかは
+  // 始めたときに決める。
+  const [running, setRunning] = useState<{ createsKey: boolean } | null>(null);
 
-  const clearError = useCallback(() => {
-    setError("");
-    setErrorCode("");
-  }, []);
+  const clearError = useCallback(() => setCurrentFailure(null), []);
 
   // engine がファイルを示した失敗は、そのパスを入れた文で説明する。
   function describeRefusal(
@@ -52,28 +70,29 @@ export function useSyncOperation(
   }
 
   async function execute<T>(operation: () => Promise<T>, options: SyncExecuteOptions<T>) {
-    const { apply, failure, explain, recover } = options;
+    const { place, createsKey = false, apply, failure, explain, recover } = options;
     clearError();
-    setBusy(true);
+    setRunning({ createsKey });
     try {
       apply(await operation());
     } catch (caught) {
       const code = failureCode(caught);
       if (recover !== undefined && (await recover(code))) return;
-      setErrorCode(code);
-      setError(
-        explain?.(code) || describeRefusal(code, failurePath(caught), failure),
-      );
+      setCurrentFailure({
+        place,
+        code,
+        message: explain?.(code) || describeRefusal(code, failurePath(caught), failure),
+      });
     } finally {
-      setBusy(false);
+      setRunning(null);
     }
   }
 
   return {
     resultView,
-    error,
-    errorCode,
-    busy,
+    currentFailure,
+    busy: running !== null,
+    creatingKey: running?.createsKey === true,
     execute,
     clearError,
     showNotice: (message: string) => {

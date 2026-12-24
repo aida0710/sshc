@@ -12,8 +12,8 @@ export const copiedVisibleMs = 2000;
 //
 // 表示している値が変わったら idle へ戻す。手元のクリップボードにあるのは前の値
 // なので、新しい値の隣で「コピーしました」と言い続けると嘘になる。書けたことは copiedVisibleMs のあと
-// idle へ戻す。断られたことは、次に押すか値が変わるまで残す。
-export function useClipboardCopy(value: string): { state: CopyState; copy: () => void } {
+// idle へ戻す。断られたことは、次に押すか値が変わるまで残す。onCopied は、書けたときに呼ぶ。
+export function useClipboardCopy(value: string, onCopied?: () => void): { state: CopyState; copy: () => void } {
   const [state, setState] = useState<CopyState>("idle");
   // 戻す時計は、書けたときに始める。描画のあとの effect で始めると、描画が遅れた分だけ ✓ が長く残る。
   const resetTimer = useRef<number | undefined>(undefined);
@@ -29,11 +29,13 @@ export function useClipboardCopy(value: string): { state: CopyState; copy: () =>
     window.clearTimeout(resetTimer.current);
     try {
       await clipboard.writeText(value);
-      setState("copied");
-      resetTimer.current = window.setTimeout(() => setState("idle"), copiedVisibleMs);
     } catch {
       setState("failed");
+      return;
     }
+    setState("copied");
+    resetTimer.current = window.setTimeout(() => setState("idle"), copiedVisibleMs);
+    onCopied?.();
   }
 
   return { state, copy: () => void write() };

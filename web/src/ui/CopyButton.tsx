@@ -9,13 +9,15 @@ type CopyButtonProps = {
   labelKey: MessageKey;
   // small は、知らせの中や行の端に置く低いボタン。ほかのボタンと並べるときは false にして高さをそろえる。
   small?: boolean;
+  // onCopied は、クリップボードに書けたときに呼ぶ。
+  onCopied?: () => void;
 };
 
 // CopyButton は、値をコピーする字のボタン。書けたら、押したボタンが少しのあいだ ✓ と「コピーしました」に
 // 替わる（ボタンが残る所のコピーの知らせ方。閉じるメニューの項目はトーストで知らせる）。
-export function CopyButton({ value, labelKey, small = true }: CopyButtonProps) {
+export function CopyButton({ value, labelKey, small = true, onCopied }: CopyButtonProps) {
   const t = useTranslate();
-  const { state, copy } = useClipboardCopy(value);
+  const { state, copy } = useClipboardCopy(value, onCopied);
 
   return (
     <span className="inline-flex items-center gap-2">

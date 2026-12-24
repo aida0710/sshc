@@ -2010,6 +2010,7 @@ export const en = {
   "settings.machinesDescription": "The machines that sync. Each one chooses the preset it uses and its port.",
   "settings.scopeAllMachines": "All machines",
   "settings.scopePreset": "Preset: {name}",
+  "settings.scopeEachPreset": "Each preset",
   "settings.scopeEachMachine": "Each machine",
   "settings.scopeThisMachine": "{ShownMachine} only",
   "settings.presetToEdit": "Preset to edit",
@@ -2359,7 +2360,8 @@ export const en = {
   "vpn.protocol": "Protocol the device speaks",
   "vpn.protocolHint": "Choose the product your VPN server runs. Leave Cisco AnyConnect if unsure; ocserv speaks it too.",
   "vpn.serverCertificate": "Server certificate fingerprint",
-  "vpn.serverCertificateHint": "Only for a self-signed device (a value starting with `sha256:` or `pin-sha256:`). Blank verifies normally.",
+  "vpn.serverCertificateHint":
+    "Only for a self-signed device (a value starting with sha256: or pin-sha256:). Blank verifies normally.",
   "vpn.secondFactor": "Second factor",
   "vpn.secondFactorHint": "What the device does after the password.",
   "vpn.secondFactorNone": "None",
@@ -2367,7 +2369,8 @@ export const en = {
   "vpn.secondFactorTOTP": "Generate a code from a stored seed",
   "vpn.secondFactorSecret": "Second factor TOTP seed",
   "vpn.approvalWord": "Word to send as the second answer",
-  "vpn.approvalWordHint": "Only when the device asks a second question. Blank sends nothing. Duo takes `push`, and often `phone` or `sms`.",
+  "vpn.approvalWordHint":
+    "Only when the device asks a second question. Blank sends nothing. Duo takes push, and often phone or sms.",
   "vpn.ike": "IKE proposals",
   "vpn.esp": "ESP proposals",
   "vpn.proposalsHint": "Only needed when an older device rejects the defaults. Blank uses them.",
@@ -2521,6 +2524,7 @@ export const en = {
   "copy.terminalCommand": "Terminal command",
   "copy.privateKey": "private key",
   "copy.publicKey": "public key",
+  "copy.syncKey": "encryption key",
   "copy.keyLine": "key line",
   "copy.remoteCommand": "remote command",
   "copy.diagnosticReport": "diagnostic report",
@@ -2934,6 +2938,11 @@ export const en = {
   "sync.keyNeeded": "Key required",
   "sync.keyShownOnce":
     "Copy this now and enter it on your other machines. Leave this screen and it will not be shown again.",
+  "sync.keyLeaveHeading": "Leave without copying the encryption key?",
+  "sync.keyLeaveBody": "This key will not be shown again after you leave.",
+  "sync.keyLeaveExclusions": "Your unsaved exclusion rule changes will also be discarded.",
+  "sync.keyLeaveConfirm": "Leave without copying",
+  "sync.keyLeaveCancel": "Cancel",
   "sync.keyChooseOwn": "Choose the key myself",
   "sync.keyOwnValue": "Key",
   "sync.keyCreate": "Create a key",
@@ -3010,6 +3019,7 @@ export const en = {
     "While the Vault is unlocked, sshc checks whether the remote has changed. After a setting on {shownMachine} changes, it waits until five seconds pass without another change and pushes once. Remote content is never applied to {shownMachine}.",
   "sync.autoEnable": "Keep {shownMachine} in sync automatically",
   "sync.autoIdle": "Stopped",
+  "sync.autoNotChecked": "Not checked yet",
   "sync.autoLastRan": "Last checked {at}.",
   "sync.autoBlockedConflicts":
     "Automatic sync stopped because the same files changed on {shownMachine} and another machine. Select Check for changes to compare them.",
@@ -3022,9 +3032,8 @@ export const en = {
   "sync.autoBlockedRemoteMovedPull":
     "The current remote has diverged from the last revision received by {shownMachine}. Automatic receiving stopped to prevent an unintended rollback.",
   "sync.remoteHeadReviewHint":
-    "A receive-only machine can explicitly accept the current remote as authoritative. Review when it was created, its source, and the affected files before applying it.",
+    "Review when the current remote was created, its source, and the affected files before applying it.",
   "sync.remoteHeadReview": "Review current remote",
-  "sync.checkRemoteChanges": "Review remote changes",
   "sync.remoteHeadPreviewHeading": "Receive current remote",
   "sync.remoteHeadPreview":
     "Reviewing the remote created at {at} by {origin}. Apply verifies the same exact generation again and writes nothing if it changed in the meantime.",
@@ -3042,9 +3051,8 @@ export const en = {
   "sync.autoNow.pull": "Receive now",
   "sync.autoNow.push": "Send now",
   "sync.autoNowFailed": "The sync check could not be run.",
-  "sync.transferHeading": "Send or review changes",
-  "sync.transferHint.both":
-    "Push {shownMachine}'s settings, or review the remote snapshot before applying it.",
+  "sync.transferHeading": "Send",
+  "sync.transferHint.both": "Push {shownMachine}'s settings with a commit message.",
   "sync.transferHint.push":
     "Push {shownMachine}'s settings. Remote content is not applied to {shownMachine}.",
   "sync.commitMessage": "Commit message",
@@ -3190,6 +3198,8 @@ export const en = {
   "diag.authenticationFailed": "The authentication test could not be run.",
   "diag.configuration": "Configuration",
   "diag.missingSuffix": " (missing)",
+  "diag.errorLinesSuffix": " (error on line {lines})",
+  "diag.sshUnusable": "The ssh command cannot be used",
   "diag.canRunCommand":
     "This connection includes settings that may cause OpenSSH to run commands",
   "diag.directiveAt": "{keyword} at {path}:{line}",
@@ -3203,9 +3213,9 @@ export const en = {
   "diag.inEffect": "in effect",
   "diag.superseded": "superseded",
   "diag.route": "Connection route",
-  "diag.hopComplex":
-    "this hop is not a simple alias, so its destination is not resolved here",
-  "diag.reachedThrough": "reached through {parent}",
+  "diag.hopComplex": "The destination of {hop} cannot be determined before connecting.",
+  "diag.routeStep": "Through {hop} to {parent}",
+  "diag.routeStepWithAddress": "Through {hop} ({address}) to {parent}",
   "diag.notSimple": "These rules cannot be resolved in the simplified view",
   "diag.notSimpleDetail":
     "sshc shows the source of each value but cannot resolve the final result. Use `ssh -G` for the authoritative values.",
@@ -3340,7 +3350,7 @@ export const en = {
     "I have read this command and accept that connecting runs it",
   "rk.manualHeading":
     "sshc cannot register a key on this host. Complete these steps manually:",
-  "rk.result": "Result",
+  "rk.finished": "Registration finished",
   "rk.someRegistrationsFailed":
     "Some hosts could not be updated. Review the result for each host.",
 

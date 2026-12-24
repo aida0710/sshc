@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { tagClass } from "../ui/Tag";
 import type { SyncDirection, SyncHistoryDiff } from "../api/sync";
 import { PageSection } from "../ui/page";
@@ -21,6 +22,8 @@ type SyncHistorySectionProps = {
   keyConfigured: boolean;
   locale: Locale;
   selectedKey: string | null;
+  // 選んだ履歴の差分を読めなかった理由か、復元を確認できなかった理由の知らせ。
+  failure: ReactNode;
   t: Translate;
   onPreview: (key: string) => Promise<void>;
   onRefresh: () => void;
@@ -35,6 +38,7 @@ export function SyncHistorySection({
   keyConfigured,
   locale,
   selectedKey,
+  failure,
   t,
   onPreview,
   onRefresh,
@@ -174,6 +178,7 @@ export function SyncHistorySection({
                   >
                     {t("sync.historyRestorePreview")}
                   </Button>
+                  {failure}
                 </div>
               )}
             </div>

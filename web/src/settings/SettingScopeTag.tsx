@@ -9,13 +9,15 @@ import { useShownRunTarget, useThisMachineSettings } from "./settingsStore";
 // knows what a change touches before making it.
 // - allMachines: one value for every machine and preset (metadata.json settings).
 // - preset: the machines that use that preset.
+// - eachPreset: preset と同じ範囲で、プリセットの名前はすぐ下の選ぶ欄が言う（スマホ）。
 // - eachMachine: a value kept apart for each machine, shown for all of them at once (the list of machines).
 // - thisMachine: this machine only, and not synchronized.
 // - engine: 選んでいる sshc エンジンだけ。リモートセッションでは接続先、選んでいなければこのマシン。
-export type SettingScope = "allMachines" | "preset" | "eachMachine" | "thisMachine" | "engine";
+export type SettingScope = "allMachines" | "preset" | "eachPreset" | "eachMachine" | "thisMachine" | "engine";
 
 const scopeLabels: Record<Exclude<SettingScope, "preset" | "engine">, MessageKey> = {
   allMachines: "settings.scopeAllMachines",
+  eachPreset: "settings.scopeEachPreset",
   eachMachine: "settings.scopeEachMachine",
   thisMachine: "settings.scopeThisMachine",
 };

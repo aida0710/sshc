@@ -324,6 +324,48 @@ describe("DiagnosticsPanel", () => {
     expect(screen.queryByText(/Include/)).not.toBeInTheDocument();
   });
 
+  it("接続ルートは、エンジンの番号と、踏み台を経由して次へ進む向きで出し、アドレスは踏み台のものと分かるように踏み台の名前に添える", async () => {
+    const api = buildApi({
+      effective: vi.fn().mockResolvedValue({
+        alias: "pelican", executableDirectives: [], sources: [], complexities: [],
+        route: [{ order: 1, depth: 0, parent: "pelican", hop: "bastion", hostname: "203.0.113.10", user: "ops", port: "2222", complex: false }],
+      }),
+    });
+    render(<LanguageProvider initial="ja"><DiagnosticsPanel api={api} /></LanguageProvider>);
+
+    await userEvent.type(screen.getByLabelText("接続名"), "pelican");
+    await userEvent.click(screen.getByRole("button", { name: "設定を解析" }));
+
+    const step = (await screen.findByText("bastion（ops@203.0.113.10:2222）を経由してpelicanへ")).closest("li");
+    expect(step).toHaveTextContent(/^1bastion/);
+  });
+
+  it("検査の結果が出たあとは、実行中の検査が無いことを伝える", async () => {
+    render(<LanguageProvider initial="ja"><DiagnosticsPanel api={buildApi()} /></LanguageProvider>);
+
+    await userEvent.type(screen.getByLabelText("接続名"), "bastion");
+    await userEvent.click(screen.getByRole("button", { name: "設定を解析" }));
+
+    expect(await screen.findByText("203.0.113.10")).toBeInTheDocument();
+    expect(screen.getByText("実行中の検査はありません。")).toBeInTheDocument();
+  });
+
+  it("確かめるコマンドは、記号を付けずコードの字で出す", async () => {
+    const api = buildApi({
+      effective: vi.fn().mockResolvedValue({
+        alias: "bastion", executableDirectives: [], sources: [], route: [],
+        complexities: [{ code: "wildcard_pattern", path: "~/.ssh/config", line: 1, condition: "Host *", detail: "" }],
+      }),
+    });
+    render(<LanguageProvider initial="ja"><DiagnosticsPanel api={api} /></LanguageProvider>);
+
+    await userEvent.type(screen.getByLabelText("接続名"), "bastion");
+    await userEvent.click(screen.getByRole("button", { name: "設定を解析" }));
+
+    expect((await screen.findByText("ssh -G")).tagName).toBe("CODE");
+    expect(screen.queryByText(/`/)).not.toBeInTheDocument();
+  });
+
   it("shows the multi-hop route and marks a hop it did not resolve", async () => {
     const api = buildApi({
       effective: vi.fn().mockResolvedValue({
@@ -332,8 +374,8 @@ describe("DiagnosticsPanel", () => {
         sources: [],
         complexities: [],
         route: [
-          { order: 0, depth: 0, parent: "", hop: "edge", hostname: "198.51.100.1", user: "ops", port: "22", complex: false },
-          { order: 1, depth: 1, parent: "edge", hop: "inner-*", hostname: "", user: "", port: "", complex: true },
+          { order: 1, depth: 0, parent: "deep", hop: "edge", hostname: "198.51.100.1", user: "ops", port: "22", complex: false },
+          { order: 2, depth: 1, parent: "edge", hop: "inner-*", hostname: "", user: "", port: "", complex: true },
         ],
       }),
     });
@@ -342,11 +384,9 @@ describe("DiagnosticsPanel", () => {
     await userEvent.type(screen.getByLabelText("Host alias"), "deep");
     await userEvent.click(screen.getByRole("button", { name: "Explain" }));
 
-    expect(await screen.findByText("edge")).toBeInTheDocument();
-    expect(screen.getByText("ops@198.51.100.1:22")).toBeInTheDocument();
-    expect(screen.getByText("inner-*")).toBeInTheDocument();
-    expect(screen.getByText(/not a simple alias/)).toBeInTheDocument();
-    expect(screen.getByText(/reached through edge/)).toBeInTheDocument();
+    expect(await screen.findByText("Through edge (ops@198.51.100.1:22) to deep")).toBeInTheDocument();
+    expect(screen.getByText("Through inner-* to edge")).toBeInTheDocument();
+    expect(screen.getByText("The destination of inner-* cannot be determined before connecting.")).toBeInTheDocument();
   });
 
   it("keeps the lines that lost, because they are the answer to why not", async () => {
@@ -392,9 +432,66 @@ describe("DiagnosticsPanel", () => {
     render(<DiagnosticsPanel api={api} />);
 
     expect(await screen.findByText(
-      "This Include reads a file that is already being read (a loop): This file includes itself. (~/.ssh/conf.d/10-home.conf:3)",
+      "This Include reads a file that is already being read (a loop): This file includes itself. (conf.d/10-home.conf:3)",
     )).toBeInTheDocument();
     expect(screen.queryByText(/include_cycle/)).not.toBeInTheDocument();
+  });
+
+  describe("sshコマンドを使用できなくなる誤りがあるとき", () => {
+    const configWithTypo = {
+      root: "/home/me/.ssh/config",
+      files: [
+        { path: "/home/me/.ssh/config", editable: true, missing: false, loads: 1, includes: 1 },
+        { path: "/home/me/.ssh/conf.d/dunlin.conf", editable: true, missing: false, loads: 1, includes: 0 },
+      ],
+      diagnostics: [
+        { severity: "warning", code: "include_no_match", path: "/home/me/.ssh/config", line: 1, detail: "old/*.conf" },
+        { severity: "warning", code: "unknown_directive", path: "/home/me/.ssh/conf.d/dunlin.conf", line: 2, detail: "HostNmae" },
+      ],
+    };
+
+    it("ページの上に、直す行をエラーとして出す", async () => {
+      render(<LanguageProvider initial="ja"><DiagnosticsPanel api={buildApi({ configCheck: vi.fn().mockResolvedValue(configWithTypo) })} /></LanguageProvider>);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("sshコマンドを使用できません");
+      expect(alert).toHaveTextContent("解釈できない行（HostNmae）conf.d/dunlin.conf:2");
+      expect(alert).not.toHaveTextContent("old/*.conf");
+      expect(screen.getAllByText(/HostNmae/)).toHaveLength(1);
+      expect(screen.getByText(/old\/\*\.conf/)).toBeInTheDocument();
+    });
+
+    it("そのファイルだけを、設定ファイルの一覧で誤りにする", async () => {
+      render(<LanguageProvider initial="ja"><DiagnosticsPanel api={buildApi({ configCheck: vi.fn().mockResolvedValue(configWithTypo) })} /></LanguageProvider>);
+
+      const files = (await screen.findByRole("heading", { name: "設定ファイル" })).closest("section")!;
+      const [root, typo] = within(files).getAllByTitle(/^\/home\/me/).map((name) => name.closest("li")!);
+      expect(typo).toHaveTextContent("2行目に誤り");
+      expect(typo!.querySelector("span")).toHaveClass("bg-danger");
+      expect(root).not.toHaveTextContent("誤り");
+      expect(root!.querySelector("span")).toHaveClass("bg-live");
+    });
+
+    it("解析の注意には、上に出した行を繰り返さない", async () => {
+      const api = buildApi({
+        configCheck: vi.fn().mockResolvedValue(configWithTypo),
+        effective: vi.fn().mockResolvedValue({
+          alias: "dunlin", executableDirectives: [], sources: [], route: [],
+          complexities: [
+            { code: "wildcard_pattern", path: "/home/me/.ssh/config", line: 3, condition: "Host *", detail: "" },
+            { code: "unknown_directive", path: "/home/me/.ssh/conf.d/dunlin.conf", line: 2, condition: "", detail: "HostNmae" },
+          ],
+        }),
+      });
+      render(<LanguageProvider initial="ja"><DiagnosticsPanel api={api} /></LanguageProvider>);
+      await screen.findByRole("alert");
+
+      await userEvent.type(screen.getByLabelText("接続名"), "dunlin");
+      await userEvent.click(screen.getByRole("button", { name: "設定を解析" }));
+
+      expect(await screen.findByText(/ワイルドカード/)).toBeInTheDocument();
+      expect(screen.getAllByText(/HostNmae/)).toHaveLength(1);
+    });
   });
 
   it("lists the configuration files by their path in the SSH folder and keeps the full path in the tooltip", async () => {

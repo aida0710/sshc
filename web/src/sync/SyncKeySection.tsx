@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SyncStatus } from "../api/sync";
 import { useTranslate } from "../i18n/context";
 import { CheckboxField } from "../ui/form";
@@ -12,10 +13,12 @@ import type { SyncSetupForm } from "./useSyncSetupForm";
 // in. Replacing it reseals only the live snapshot. The history stays in the
 // bucket sealed with the old key, so sshc can no longer read it while anyone
 // who knows the old key still can; the confirmation says both.
-export function SyncKeySection({ status, busy, form, onSave }: {
+export function SyncKeySection({ status, busy, form, outcome, onSave }: {
   status: SyncStatus;
   busy: boolean;
   form: Pick<SyncSetupForm, "chooseOwn" | "setChooseOwn" | "ownKey" | "setOwnKey" | "confirmHistoryLoss" | "setConfirmHistoryLoss">;
+  // 作ったキーか、キーを保存できなかった理由の知らせ。
+  outcome: ReactNode;
   onSave: () => Promise<void>;
 }) {
   // 鍵を保存している間は、このボタンだけを busy にする。ほかの同期の操作で待っているときは押せなくするだけ。
@@ -69,6 +72,7 @@ export function SyncKeySection({ status, busy, form, onSave }: {
               ? t("sync.keyReplace")
               : t("sync.keyCreate")}
           </Button>
+          {outcome}
         </div>
       </div>
     </PageSection>

@@ -23,8 +23,8 @@ export function LicensePage() {
         {entries.map((entry) => (
           <li key={`${entry.category}:${entry.name}:${entry.version}`}>
             <details className="group">
-              <DisclosureSummary className="flex-wrap py-3">
-                <span className="ml-0.5 min-w-0 text-sm font-medium text-ink [overflow-wrap:anywhere]">{entry.name}</span>
+              <DisclosureSummary wraps className="py-3 text-sm">
+                <span className="ml-0.5 min-w-0 font-medium text-ink [overflow-wrap:anywhere]">{entry.name}</span>
                 <span className="ml-0.5 text-xs text-ink-muted">{entry.version}</span>
                 <span className="ml-1.5 text-xs text-ink-muted">{entry.license}</span>
               </DisclosureSummary>

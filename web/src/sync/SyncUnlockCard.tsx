@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { PasswordField } from "../ui/PasswordField";
 import { PageSection } from "../ui/page";
@@ -5,9 +6,11 @@ import { Button } from "../ui/surface";
 
 // The bucket credentials sit in the vault, so a locked vault means the
 // screen can only ask for the master password.
-export function SyncUnlockCard({ master, busy, onMasterChange, onUnlock }: {
+export function SyncUnlockCard({ master, busy, failure, onMasterChange, onUnlock }: {
   master: string;
   busy: boolean;
+  // 解除できなかった理由の知らせ。
+  failure: ReactNode;
   onMasterChange: (value: string) => void;
   onUnlock: () => void;
 }) {
@@ -30,6 +33,7 @@ export function SyncUnlockCard({ master, busy, onMasterChange, onUnlock }: {
         >
           {t("secrets.unlock")}
         </Button>
+        {failure}
       </div>
     </PageSection>
   );

@@ -127,7 +127,7 @@ export const ja = {
   "keyBar.toMore": "「…」へ",
   "keyBar.toKeys": "常に表示する段へ",
   "keyBar.edit": "編集",
-  "keyBar.remove": "外す",
+  "keyBar.remove": "解除",
   "keyBar.paletteHeading": "追加できるキー",
   "keyBar.groupInput": "入力・修飾",
   "keyBar.groupEditing": "編集・移動",
@@ -708,7 +708,7 @@ export const ja = {
   "runTarget.openVault": "Vaultを開く",
   "runTarget.openConnectionSettings": "接続設定を開く",
   "runTarget.openConnectionSettingsLeaving": "接続設定を開く（localhostに戻る）",
-  "runTarget.remove": "一覧から外す",
+  "runTarget.remove": "一覧から削除",
   "runTarget.add": "sshcエンジンを追加…",
   "runTarget.addHeading": "SSHの接続先のsshcエンジンを追加",
   "runTarget.notRunning": "{alias}でsshcエンジンが起動していません。{alias}でsshc service installかsshc openを実行してください。",
@@ -729,7 +729,7 @@ export const ja = {
   "runTarget.connectNoNetwork": "ネットワークに接続できません。{clientMachine}のネットワーク接続を確認してください。",
   "runTarget.unproven": "{alias}のsshcエンジンを確認できませんでした。",
   "runTarget.forwardingRefused": "{alias}のSSHサーバーが転送を許可していません（AllowTcpForwarding）。",
-  "runTarget.notAdded": "{alias}はリモートセッションの一覧から外されています。",
+  "runTarget.notAdded": "{alias}はリモートセッションの一覧から削除されています。",
   "runTarget.notInstalled": "{alias}にsshcがインストールされていません。",
   "runTarget.failed": "{alias}のsshcエンジンを使用できませんでした。",
   "runTarget.actionRunning": "{alias}では、ほかの操作がまだ実行中です。完了してからやり直してください。",
@@ -844,9 +844,9 @@ export const ja = {
   "splitView.swap": "ペインを入れ替え",
   "splitView.focus": "集中表示",
   "splitView.exitFocus": "集中表示を解除",
-  "splitView.removePane": "{title}を分割表示から外す",
-  "splitView.remove": "分割表示から外す",
-  "splitView.releaseHint": "ここへドロップすると、分割表示から外します。",
+  "splitView.removePane": "{title}を分割表示から解除",
+  "splitView.remove": "分割表示から解除",
+  "splitView.releaseHint": "ここへドロップすると、分割表示から解除します。",
   "splitView.resize": "分割表示の比率を変更",
   "splitView.drop": "ここに分割して表示",
   "splitView.maxPanes": "最大{count}ペイン",
@@ -2009,6 +2009,7 @@ export const ja = {
   "settings.machinesDescription": "Syncで同期しているマシンです。どのプリセットを使うかとポートは、マシンごとに選びます。",
   "settings.scopeAllMachines": "全マシン共通",
   "settings.scopePreset": "プリセット: {name}",
+  "settings.scopeEachPreset": "プリセットごと",
   "settings.scopeEachMachine": "マシンごと",
   "settings.scopeThisMachine": "{shownMachine}だけ",
   "settings.presetToEdit": "編集するプリセット",
@@ -2046,9 +2047,9 @@ export const ja = {
   "settings.machineSessionLogUnsupported": "{name}ではログを保存できません（Androidか、ログに対応する前のsshc）。",
   "settings.machineRenameHeading": "マシンの名前を変更",
   "settings.machineNameLabel": "マシンの名前",
-  "settings.machineRemove": "一覧から外す",
-  "settings.machineRemoveHeading": "マシンを一覧から外しますか？",
-  "settings.machineRemoveBody": "{name}は同期しているすべてのマシンの一覧から外れます。そのマシンのsshcエンジンが次に起動すると、再び一覧に追加されます。",
+  "settings.machineRemove": "一覧から削除",
+  "settings.machineRemoveHeading": "マシンを一覧から削除しますか？",
+  "settings.machineRemoveBody": "{name}は同期しているすべてのマシンの一覧から削除されます。そのマシンのsshcエンジンが次に起動すると、再び一覧に追加されます。",
   "settings.machineSaveFailed": "マシンの設定を保存できませんでした。",
   "settings.machineNeverStarted": "記録なし",
   "menu.generalDescription": "表示言語・背景画像の容量",
@@ -2357,7 +2358,7 @@ export const ja = {
   "vpn.protocol": "プロトコル",
   "vpn.protocolHint": "VPNサーバーの製品を選んでください。不明な場合は、Cisco AnyConnectのままにしてください。サーバーがocservの場合もCisco AnyConnectを選択します。",
   "vpn.serverCertificate": "サーバー証明書のフィンガープリント",
-  "vpn.serverCertificateHint": "自己署名証明書を使うサーバーの場合だけ指定します（`sha256:`または`pin-sha256:`で始まる値）。空欄なら通常どおり検証します。",
+  "vpn.serverCertificateHint": "自己署名証明書を使うサーバーの場合だけ指定します（sha256:またはpin-sha256:で始まる値）。空欄なら通常どおり検証します。",
   "vpn.secondFactor": "二要素認証",
   "vpn.secondFactorHint": "パスワード認証のあとに行う認証方法を指定します。",
   "vpn.secondFactorNone": "なし",
@@ -2365,7 +2366,7 @@ export const ja = {
   "vpn.secondFactorTOTP": "保存したシークレットからワンタイムパスワードを生成する",
   "vpn.secondFactorSecret": "TOTPのシークレット",
   "vpn.approvalWord": "二要素認証で送信する文字列",
-  "vpn.approvalWordHint": "サーバーが二要素認証の方法を要求する場合だけ入力します。空欄なら何も送信しません。Duoでは`push`のほか`phone`や`sms`も使えます。",
+  "vpn.approvalWordHint": "サーバーが二要素認証の方法を要求する場合だけ入力します。空欄なら何も送信しません。Duoではpushのほかphoneやsmsも使えます。",
   "vpn.ike": "IKEの暗号スイート",
   "vpn.esp": "ESPの暗号スイート",
   "vpn.proposalsHint": "古いVPN機器に接続できない場合だけ指定します。空欄なら既定値を使います。",
@@ -2519,6 +2520,7 @@ export const ja = {
   "copy.terminalCommand": "ターミナルコマンド",
   "copy.privateKey": "秘密鍵",
   "copy.publicKey": "公開鍵",
+  "copy.syncKey": "暗号化キー",
   "copy.keyLine": "鍵の行",
   "copy.remoteCommand": "リモートコマンド",
   "copy.diagnosticReport": "診断レポート",
@@ -2933,6 +2935,11 @@ export const ja = {
   "sync.keyNeeded": "キーが必要",
   "sync.keyShownOnce":
     "今すぐコピーして、他のマシンに入力してください。この画面を離れると再表示できません。",
+  "sync.keyLeaveHeading": "暗号化キーをコピーせずに移動しますか？",
+  "sync.keyLeaveBody": "移動すると、このキーは再表示できません。",
+  "sync.keyLeaveExclusions": "保存していない除外ルールの変更も破棄されます。",
+  "sync.keyLeaveConfirm": "コピーせずに移動",
+  "sync.keyLeaveCancel": "キャンセル",
   "sync.keyChooseOwn": "任意のキーを設定",
   "sync.keyOwnValue": "キー",
   "sync.keyCreate": "暗号化キーを作成",
@@ -2973,8 +2980,7 @@ export const ja = {
     "指定したバケットとパスに現在のスナップショットがありません。",
   "sync.internalFailed":
     "同期処理で分類できない内部エラーが発生しました。下の診断コードを添えて報告してください。",
-  "sync.localChanged":
-    "確認後に{shownMachine}の設定が変更されました。上書きせずに停止しました。もう一度「変更を確認」からやり直してください。",
+  "sync.localChanged": "確認後に{shownMachine}の設定が変更されました。上書きせずに停止しました。もう一度［変更を確認］からやり直してください。",
   "sync.workspaceBusy":
     "別の処理が{shownMachine}の設定を更新しています。完了してから、再試行してください。",
   "sync.pendingTransaction":
@@ -2991,8 +2997,7 @@ export const ja = {
     "バケット名に使用できない文字があります。英数字、ハイフン（-）、ピリオド（.）、アンダースコア（_）だけで入力してください。",
   "sync.objectPathInvalid":
     "バケット内のパスに使用できない値があります。スラッシュ（/）で区切った各部分を、英数字、ハイフン（-）、ピリオド（.）、アンダースコア（_）だけで入力してください。",
-  "sync.pullConflicts":
-    "{shownMachine}と他のマシンの両方で変更されたファイルがあるため、何も適用していません。「変更を確認」で、ファイルごとに残す内容を選んでください。",
+  "sync.pullConflicts": "{shownMachine}と他のマシンの両方で変更されたファイルがあるため、何も適用していません。［変更を確認］で、ファイルごとに残す内容を選んでください。",
   "sync.pushRefused":
     "{shownMachine}は同期の方向が「受信のみ」のため、送信できません。送信するには、同期の方向を変更してください。",
   "sync.applyRefused":
@@ -3007,20 +3012,17 @@ export const ja = {
     "Vaultのロックが解除されている間、リモートが更新されていないか確認します。{shownMachine}の設定を変更した場合は、最後の変更から5秒後に一度だけ送信します。リモートの内容は受信しません。",
   "sync.autoEnable": "{shownMachine}を自動で同期する",
   "sync.autoIdle": "停止中",
+  "sync.autoNotChecked": "まだ確認していません",
   "sync.autoLastRan": "最終確認：{at}",
-  "sync.autoBlockedConflicts":
-    "自動同期を停止しました。同じファイルが{shownMachine}と他のマシンの両方で変更されています。「変更を確認」で内容を比較してください。",
-  "sync.autoBlockedRemovals":
-    "自動同期を停止しました。適用すると、{shownMachine}からファイルが削除されます。「変更を確認」で対象を確認してください。",
+  "sync.autoBlockedConflicts": "自動同期を停止しました。同じファイルが{shownMachine}と他のマシンの両方で変更されています。［変更を確認］で内容を比較してください。",
+  "sync.autoBlockedRemovals": "自動同期を停止しました。適用すると、{shownMachine}からファイルが削除されます。［変更を確認］で対象を確認してください。",
   "sync.autoBlockedRemoteMoved": "別のマシンがリモートスナップショットを変更したため、自動同期を停止しました。［現在のリモートを確認］で受信するか、［強制送信］で{shownMachine}の内容に置き換えてください。",
   "sync.autoBlockedRemoteMovedPush":
     "別のマシンがリモートスナップショットを変更したため、送信前に自動同期を停止しました。{shownMachine}の内容に置き換えるには［強制送信］、受信するには［方向を変更］を選択してください。",
   "sync.autoBlockedRemoteMovedPull":
     "現在のリモートは、{shownMachine}が最後に受信した履歴から分岐しています。意図しない巻き戻しを防ぐため、自動受信を停止しました。",
-  "sync.remoteHeadReviewHint":
-    "受信専用では、現在のリモートを正として明示的に受信できます。作成日時・作成元・変更されるファイルを確認してから適用します。",
+  "sync.remoteHeadReviewHint": "現在のリモートの作成日時・作成元・変更されるファイルを確認してから適用します。",
   "sync.remoteHeadReview": "現在のリモートを確認",
-  "sync.checkRemoteChanges": "リモートの変更を確認",
   "sync.remoteHeadPreviewHeading": "現在のリモートを受信",
   "sync.remoteHeadPreview":
     "{origin}で{at}に作成されたスナップショットを確認しています。適用時にも同じスナップショットであることを再確認し、途中で変更されていた場合は何も書き込みません。",
@@ -3038,9 +3040,8 @@ export const ja = {
   "sync.autoNow.pull": "今すぐ受信",
   "sync.autoNow.push": "今すぐ送信",
   "sync.autoNowFailed": "同期の確認を実行できませんでした。",
-  "sync.transferHeading": "送信・変更確認",
-  "sync.transferHint.both":
-    "{shownMachine}の内容を送信するか、他のマシンの変更を確認してから適用します。",
+  "sync.transferHeading": "送信",
+  "sync.transferHint.both": "コミットメッセージを付けて、{shownMachine}の内容を送信します。",
   "sync.transferHint.push":
     "{shownMachine}の内容を送信します。リモートの内容は{shownMachine}へ適用しません。",
   "sync.commitMessage": "コミットメッセージ",
@@ -3169,7 +3170,7 @@ export const ja = {
   "diag.pageDescription":
     "検査を始めるまで、どの接続先にも接続しません。",
   "diag.configUnreadable": "設定を読み取れませんでした。",
-  "diag.idle": "開始するまで、どの検査も実行されません。",
+  "diag.idle": "実行中の検査はありません。",
   "diag.hostAlias": "接続名",
   "diag.hostAliasPlaceholder": "接続名を入力するか、候補から選択",
   "diag.needsAlias": "検査するには接続名を入力してください。",
@@ -3181,6 +3182,8 @@ export const ja = {
   "diag.authenticationFailed": "認証テストを実行できませんでした。",
   "diag.configuration": "設定ファイル",
   "diag.missingSuffix": "（存在しません）",
+  "diag.errorLinesSuffix": "（{lines}行目に誤り）",
+  "diag.sshUnusable": "sshコマンドを使用できません",
   "diag.canRunCommand":
     "この接続先には、OpenSSHがコマンドを実行する可能性のある設定があります",
   "diag.directiveAt": "{keyword}（{path}:{line}）",
@@ -3194,9 +3197,9 @@ export const ja = {
   "diag.inEffect": "有効",
   "diag.superseded": "不採用",
   "diag.route": "接続ルート",
-  "diag.hopComplex":
-    "このホップは接続名だけで指定されていないため、行き先を特定できません",
-  "diag.reachedThrough": "{parent}を経由",
+  "diag.hopComplex": "{hop}の行き先は、接続するまで特定できません。",
+  "diag.routeStep": "{hop}を経由して{parent}へ",
+  "diag.routeStepWithAddress": "{hop}（{address}）を経由して{parent}へ",
   "diag.notSimple": "この設定は簡易表示では値を確定できません",
   "diag.notSimpleDetail":
     "sshcでは各値の参照元だけを表示します。最終的な値は`ssh -G`で確認してください。",
@@ -3332,7 +3335,7 @@ export const ja = {
   "rk.acknowledgeRuns": "実行されるリモートコマンドを確認しました",
   "rk.manualHeading":
     "sshcからこの接続先へ鍵を登録できません。次の手順を手動で実行してください：",
-  "rk.result": "結果",
+  "rk.finished": "登録が完了しました",
   "rk.someRegistrationsFailed":
     "更新できなかった接続先があります。接続先ごとの結果を確認してください。",
 
@@ -3652,7 +3655,7 @@ export const ja = {
   "conn.basicPasswordDedicated": "この接続先専用のパスワード",
   "conn.basicPasswordNamed": "{name}（保存済みパスワード）",
   "conn.basicChooseSaved": "保存済みから選択",
-  "conn.basicUnassign": "割り当てを外す",
+  "conn.basicUnassign": "割り当てを解除",
   "conn.basicTOTPNeedsVault": "Vaultのロックを解除すると選べます。",
   "conn.basicInheritedFrom": "{path}:{line}から継承しています。",
   "conn.basicSSHDefault":
@@ -3718,7 +3721,7 @@ export const ja = {
   "conn.basicPasswordCleanup":
     "保存済みパスワードが割り当てられていますが、現在のSSH設定では使用されません。基本設定を保存すると、この接続先への割り当てだけを解除します。保存済みパスワードと、ほかの接続先への割り当ては変更しません。",
   "conn.basicReplaceDedicated": "この接続先専用のパスワードで置き換える",
-  "conn.basicConfirmRemove": "保存済みパスワードを外すことを確認",
+  "conn.basicConfirmRemove": "保存済みパスワードの割り当てを解除することを確認",
   "conn.basicEmptyPasswordUnchanged":
     "空欄のままならパスワードを変更しません。",
   "conn.basicPasswordStale": "接続先の設定が変更されたため、保存済みパスワードを使用していません。基本設定を保存すると、現在の設定で使用します。",

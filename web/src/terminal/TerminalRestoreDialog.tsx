@@ -14,6 +14,8 @@ const listedSessionLimit = 5;
 // outside only closes the question; it comes back the next time the screen
 // loads.
 //
+// 確認はひとりでに出るので、どのボタンにもフォーカスを置かない。ほかのつもりで打った Enter で答えないためである。
+//
 // 前のシェルで Claude Code が走っていたセッションには、その名前のバッジを付け、同じ会話で起動し直すかを1つの
 // チェックボックスで選ばせる（既定はオン）。オフにすると、バッジは目立たない色に変わり、起動し直さないセッションが
 // どれかを、その場で見せる。
@@ -90,6 +92,7 @@ export function TerminalRestoreDialog({
       onConfirm={restore}
       onCancel={onDecline}
       onDismiss={onDismiss}
+      initialFocus="panel"
       error={error}
     />
   );

@@ -368,7 +368,7 @@ test("shows push, preview, apply, persisted success, and a later failure as dist
   await openSection(page, "Sync");
   await expect(page.getByRole("button", { name: "Sync now" })).toBeEnabled();
   await expect(
-    page.getByRole("button", { name: "Review remote changes" }),
+    page.getByRole("button", { name: "Check for changes" }),
   ).toBeVisible();
   const visualDirectory = process.env.SSHC_VISUAL_DIR;
   if (visualDirectory !== undefined) {

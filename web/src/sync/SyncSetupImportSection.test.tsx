@@ -19,7 +19,7 @@ const exportedDocument = '{"sshcSyncSettings":1,"sealed":"c3NoYw=="}';
 
 function Section({ onImport = () => {} }: { onImport?: () => void }) {
   const form = useSyncSetupImport();
-  return <SyncSetupImportSection busy={false} form={form} onImport={onImport} />;
+  return <SyncSetupImportSection busy={false} form={form} failure={null} onImport={onImport} />;
 }
 
 function offerCamera() {

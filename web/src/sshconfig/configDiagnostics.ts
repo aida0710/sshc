@@ -15,23 +15,31 @@ export type ConfigDiagnostic = {
 
 // The sentence for one problem, and the heading for several of the same kind. The codes are the engine's
 // (internal/config/graph.go). Each sentence says what the problem is about first and where it is last.
-const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail: boolean }> = {
+//
+// stopsSSH は、その誤りが1つでもあると OpenSSH が設定全体を読まずに終わるもの（ssh -G が255で終わることを確かめた）。
+// エンジンの severity は保存を断るかどうかを決める値で、保存は断らない誤りも含むので、画面の側で持つ。
+const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail: boolean; stopsSSH?: true }> = {
   include_no_match: { one: "configDiagnostic.includeNoMatch", many: "configDiagnostic.includeNoMatchMany", showsDetail: true },
   include_unreadable: { one: "configDiagnostic.includeUnreadable", many: "configDiagnostic.includeUnreadableMany", showsDetail: true },
-  include_cycle: { one: "configDiagnostic.includeCycle", many: "configDiagnostic.includeCycleMany", showsDetail: true },
+  include_cycle: { one: "configDiagnostic.includeCycle", many: "configDiagnostic.includeCycleMany", showsDetail: true, stopsSSH: true },
   include_duplicate: { one: "configDiagnostic.includeDuplicate", many: "configDiagnostic.includeDuplicateMany", showsDetail: true },
   include_conditional: { one: "configDiagnostic.includeConditional", many: "configDiagnostic.includeConditionalMany", showsDetail: true },
   include_outside_root: { one: "configDiagnostic.includeOutsideRoot", many: "configDiagnostic.includeOutsideRootMany", showsDetail: true },
-  include_depth_exceeded: { one: "configDiagnostic.includeDepthExceeded", many: "configDiagnostic.includeDepthExceededMany", showsDetail: true },
+  include_depth_exceeded: { one: "configDiagnostic.includeDepthExceeded", many: "configDiagnostic.includeDepthExceededMany", showsDetail: true, stopsSSH: true },
   include_unsupported_expansion: { one: "configDiagnostic.includeUnsupported", many: "configDiagnostic.includeUnsupportedMany", showsDetail: true },
   // 値の無い変数を、書いたとおり（${NAME}）に出す。
   include_variable_unset: { one: "configDiagnostic.includeVariableUnset", many: "configDiagnostic.includeVariableUnsetMany", showsDetail: true },
-  include_without_argument: { one: "configDiagnostic.includeEmpty", many: "configDiagnostic.includeEmptyMany", showsDetail: false },
+  include_without_argument: { one: "configDiagnostic.includeEmpty", many: "configDiagnostic.includeEmptyMany", showsDetail: false, stopsSSH: true },
   // The engine's detail here is a fixed English note the sentence already says.
   unstructured_line: { one: "configDiagnostic.unstructuredLine", many: "configDiagnostic.unstructuredLineMany", showsDetail: false },
   // The detail is the keyword as written, which is what the person looks for to fix the typo.
-  unknown_directive: { one: "configDiagnostic.unknownDirective", many: "configDiagnostic.unknownDirectiveMany", showsDetail: true },
+  unknown_directive: { one: "configDiagnostic.unknownDirective", many: "configDiagnostic.unknownDirectiveMany", showsDetail: true, stopsSSH: true },
 };
+
+// stopsSSHCommand は、直すまで ssh コマンドをどの接続先にも使えない誤りか。
+export function stopsSSHCommand(diagnostic: Pick<ConfigDiagnostic, "code">): boolean {
+  return sentences[diagnostic.code]?.stopsSSH === true;
+}
 
 // configDiagnosticPlace is where a problem is: the file and, when known, its line.
 export function configDiagnosticPlace(diagnostic: ConfigDiagnostic): string {

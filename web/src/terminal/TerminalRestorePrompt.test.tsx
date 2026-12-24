@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { TerminalRestoreApi } from "../api/terminalRestore";
 import { LanguageProvider } from "../i18n/context";
@@ -82,6 +83,18 @@ describe("TerminalRestorePrompt", () => {
     expect(api.restore).not.toHaveBeenCalled();
     expect(onRestored).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // 質問は画面の読み込みのあとにひとりでに出るので、打ちかけの Enter が届くことがある。
+  it("質問が出たときに打ったEnterでは、記録を消さず、開き直しもしない", async () => {
+    const api = restoreApi();
+    renderPrompt(api);
+    const question = await screen.findByRole("dialog");
+    expect(question).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(api.decline).not.toHaveBeenCalled();
+    expect(api.restore).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("names the run target whose engine stopped", async () => {

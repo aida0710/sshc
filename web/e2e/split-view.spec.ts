@@ -195,7 +195,7 @@ const longTitles = [
 ];
 
 // expectPaneKeepsItsHeader は、ペインが最小幅を保ち、見出しの名前が［Find］に重ならず、
-// ［… を分割表示から外す］がペインの中にあることを確かめる。
+// ［… を分割表示から解除］がペインの中にあることを確かめる。
 async function expectPaneKeepsItsHeader(terminal: Locator, title: string) {
   const bounds = (await terminal.boundingBox())!;
   expect(bounds.width).toBeGreaterThanOrEqual(minimumPanePx.width);
@@ -905,7 +905,7 @@ test("limits split view to four panes and shows the Japanese desktop layout", as
     await page.screenshot({ path: `${visualDirectory}/split-view-four-panes-ja.png` });
   }
   for (const index of [2, 3]) {
-    await pane(page, ids[index]!).getByRole("button", { name: `${titles[index]}を分割表示から外す`, exact: true }).click();
+    await pane(page, ids[index]!).getByRole("button", { name: `${titles[index]}を分割表示から解除`, exact: true }).click();
   }
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
   const leftBounds = (await pane(page, ids[0]!).boundingBox())!;

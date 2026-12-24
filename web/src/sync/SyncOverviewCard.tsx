@@ -1,27 +1,26 @@
+import type { ReactNode } from "react";
 import { tagClass } from "../ui/Tag";
 import type { SyncStatus } from "../api/sync";
 import { useLanguage } from "../i18n/context";
+import type { MessageKey } from "../i18n/messages";
 import { CheckboxField, hintText } from "../ui/form";
-import { formatDateTime } from "../ui/format";
 import { PageSection } from "../ui/page";
 import { Button, Notice } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
+import { describeAutoSync } from "./describeAutoSync";
 import { describeLastSync } from "./describeLastSync";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { syncAutoHintKeys, syncAutoRemoteMovedKeys, syncDirectionLabelKeys, syncNowBusyLabelKeys, syncNowLabelKeys } from "./syncMessageKeys";
+import { remoteHeadStoppedSync, syncOverviewActions, type SyncOverviewAction } from "./syncOverviewActions";
 import { syncRefusals } from "./syncRefusals";
-
-// OverviewAction は、このカードのボタンのうち、押すと engine の応答を待つものである。
-// 先頭のボタンは、相手が先へ進んで自動の同期が止まっている間は相手の最新を確かめるボタンに
-// 変わるが、押したボタンとしては同じ syncNow に数える。
-type OverviewAction = "syncNow" | "checkRemoteChanges" | "forcePull";
 
 // Where the configured sync stands: last run, the automatic sync switch and
 // what stopped it, and the manual actions for this direction.
 export function SyncOverviewCard({
   status,
   busy,
-  remoteHeadBlocked,
+  failure,
+  autoSyncFailure,
   onToggleAuto,
   onSyncNow,
   onPreviewRemoteHead,
@@ -31,9 +30,9 @@ export function SyncOverviewCard({
 }: {
   status: SyncStatus;
   busy: boolean;
-  // The bucket moved on under an automatic pull; the head must be reviewed
-  // before anything else runs.
-  remoteHeadBlocked: boolean;
+  // 失敗の知らせ。failure は下のボタン（と、そこから開くダイアログ）、autoSyncFailure は自動同期の切り替えのもの。
+  failure: ReactNode;
+  autoSyncFailure: ReactNode;
   onToggleAuto: (enabled: boolean) => void;
   onSyncNow: () => Promise<unknown>;
   onPreviewRemoteHead: () => Promise<unknown>;
@@ -44,8 +43,17 @@ export function SyncOverviewCard({
 }) {
   const { locale, t } = useLanguage();
   // busy は、この画面のどこで始めた同期の操作でも立つ。回転の印は、このカードで押したボタン
-  // だけに出す。失敗は SyncPanel が文にして出すので、pending.start は断られても reject しない。
-  const pending = usePendingAction<OverviewAction>();
+  // だけに出す。失敗は SyncPanel が文にして渡すので、pending.start は断られても reject しない。
+  const pending = usePendingAction<SyncOverviewAction>();
+  const stoppedByRemote = remoteHeadStoppedSync(status);
+  const actions: Record<SyncOverviewAction, { label: MessageKey; start: () => void }> = {
+    syncNow: { label: syncNowLabelKeys[status.direction], start: () => void pending.start("syncNow", onSyncNow) },
+    preview: { label: "sync.preview", start: () => void pending.start("preview", onPreview) },
+    reviewRemoteHead: { label: "sync.remoteHeadReview", start: () => void pending.start("reviewRemoteHead", onPreviewRemoteHead) },
+    forcePull: { label: "sync.forcePull", start: () => void pending.start("forcePull", onPreviewRemoteHead) },
+    // 強制送信は、確認のダイアログを開くだけで、ここでは待たない。
+    forcePush: { label: "sync.forcePushShort", start: onForcePush },
+  };
   return (
     <PageSection
       heading={t("sync.overviewHeading")}
@@ -69,12 +77,13 @@ export function SyncOverviewCard({
             disabled={busy || !status.keyConfigured}
             onChange={onToggleAuto}
         />
-        {remoteHeadBlocked ? (
+        {autoSyncFailure}
+        {stoppedByRemote ? (
           <div className="flex flex-col gap-3">
             <Notice tone="danger">
               {t(syncAutoRemoteMovedKeys[status.direction])}
             </Notice>
-            <p className={hintText}>{t("sync.remoteHeadReviewHint")}</p>
+            {status.direction === "push" ? null : <p className={hintText}>{t("sync.remoteHeadReviewHint")}</p>}
           </div>
         ) : status.auto.phase === "failed" ? (
           <SyncErrorNotice
@@ -98,55 +107,24 @@ export function SyncOverviewCard({
                       ? "sync.autoBlockedRemoteDeleted"
                       : "sync.autoBlockedRemovals",
                 )
-              : status.auto.at === undefined
-                ? t("sync.autoIdle")
-                : t("sync.autoLastRan", { at: formatDateTime(status.auto.at, locale) })}
+              : describeAutoSync(t, status.auto, locale)}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button
-            kind="primary"
-            busy={pending.running === "syncNow"}
-            busyLabel={t(remoteHeadBlocked ? "busy.checking" : syncNowBusyLabelKeys[status.direction])}
-            disabled={busy || !status.keyConfigured}
-            onClick={() => void pending.start("syncNow", remoteHeadBlocked ? onPreviewRemoteHead : onSyncNow)}
-          >
-            {t(
-              remoteHeadBlocked
-                ? "sync.remoteHeadReview"
-                : syncNowLabelKeys[status.direction],
-            )}
-          </Button>
-          {status.direction === "push" || remoteHeadBlocked ? null : (
+          {syncOverviewActions(status.direction, stoppedByRemote).map((action, index) => (
             <Button
-              busy={pending.running === "checkRemoteChanges"}
-              busyLabel={t("busy.checking")}
+              key={action}
+              kind={index === 0 ? "primary" : action === "forcePush" ? "danger" : "secondary"}
+              busy={pending.running === action}
+              busyLabel={t(action === "syncNow" ? syncNowBusyLabelKeys[status.direction] : "busy.checking")}
               disabled={busy || !status.keyConfigured}
-              onClick={() => void pending.start("checkRemoteChanges", onPreview)}
+              onClick={actions[action].start}
             >
-              {t("sync.checkRemoteChanges")}
+              {t(actions[action].label)}
             </Button>
-          )}
-          {status.direction === "push" ? null : (
-            <Button
-              busy={pending.running === "forcePull"}
-              busyLabel={t("busy.checking")}
-              disabled={busy || !status.keyConfigured}
-              onClick={() => void pending.start("forcePull", onPreviewRemoteHead)}
-            >
-              {t("sync.forcePull")}
-            </Button>
-          )}
-          {status.direction === "pull" ? null : (
-            <Button
-              kind="danger"
-              disabled={busy || !status.keyConfigured}
-              onClick={onForcePush}
-            >
-              {t("sync.forcePushShort")}
-            </Button>
-          )}
+          ))}
         </div>
+        {failure}
       </div>
     </PageSection>
   );

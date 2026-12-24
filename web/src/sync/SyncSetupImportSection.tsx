@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslate } from "../i18n/context";
 import { FieldRow } from "../ui/FieldRow";
 import { Icon } from "../ui/icons";
@@ -13,9 +13,11 @@ import { ActionArea } from "../ui/ActionArea";
 
 // Setting this machine up from the settings another machine exported: a file or a QR code, then the
 // encryption key. The engine opens the document with the key, checks the bucket, and saves both.
-export function SyncSetupImportSection({ busy, form, onImport }: {
+export function SyncSetupImportSection({ busy, form, failure, onImport }: {
   busy: boolean;
   form: SyncSetupImport;
+  // 読み込めなかった理由の知らせ。
+  failure: ReactNode;
   onImport: () => void;
 }) {
   const t = useTranslate();
@@ -78,6 +80,7 @@ export function SyncSetupImportSection({ busy, form, onImport }: {
               {t("sync.import.submit")}
             </Button>
           </ActionArea>
+          {failure}
         </form>
       )}
     </PageSection>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SyncPushDraft, SyncStatus } from "../api/sync";
 import { useTranslate } from "../i18n/context";
 import { control, hintText } from "../ui/form";
@@ -5,19 +6,19 @@ import { PageSection } from "../ui/page";
 import { Button } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
 
-// The push side: a commit message for the local changes the engine counted,
-// and the buttons that send or preview them.
-export function SyncTransferCard({ status, busy, pushDraft, pushMessage, onMessageChange, onPush, onPreview }: {
+// SyncTransferCard は送信の側。エンジンが数えたローカルの変更に付けるコミットメッセージと、送信するボタンを出す。
+export function SyncTransferCard({ status, busy, pushDraft, pushMessage, failure, onMessageChange, onPush }: {
   status: SyncStatus;
   busy: boolean;
   pushDraft: SyncPushDraft | null;
   pushMessage: string;
+  // 送信できなかった理由の知らせ。
+  failure: ReactNode;
   onMessageChange: (value: string) => void;
   onPush: () => Promise<void>;
-  onPreview: () => Promise<void>;
 }) {
-  // 押したボタンだけを busy にする（SyncOverviewCard と同じ形）。失敗は SyncPanel が文にして出す。
-  const pending = usePendingAction<"push" | "preview">();
+  // 押したボタンだけを busy にする（SyncOverviewCard と同じ形）。失敗は SyncPanel が文にして渡す。
+  const pending = usePendingAction<"push">();
   const t = useTranslate();
   const pushChangeCount =
     pushDraft === null
@@ -55,8 +56,8 @@ export function SyncTransferCard({ status, busy, pushDraft, pushMessage, onMessa
         </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+        {/* 目立つ色は、概要の先頭のボタンだけに使う。 */}
         <Button
-          kind="primary"
           busy={pending.running === "push"}
           busyLabel={t("busy.sending")}
           disabled={
@@ -70,15 +71,8 @@ export function SyncTransferCard({ status, busy, pushDraft, pushMessage, onMessa
         >
           {t("sync.push")}
         </Button>
-        <Button
-          busy={pending.running === "preview"}
-          busyLabel={t("busy.checking")}
-          disabled={busy || !status.keyConfigured}
-          onClick={() => void pending.start("preview", onPreview)}
-        >
-          {t("sync.preview")}
-        </Button>
       </div>
+      {failure === null ? null : <div className="mt-3">{failure}</div>}
     </PageSection>
   );
 }

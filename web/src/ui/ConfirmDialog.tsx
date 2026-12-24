@@ -20,7 +20,9 @@ import { ActionArea } from "./ActionArea";
 // （「削除中…」）に替わり、押したことが受け付けられて進んでいると分かるようにする。先に閉じる
 // ダイアログはこの間が無いので、busyLabel に null を渡す。
 // onDismiss は、Esc や背景で閉じたときの処理である。省くとキャンセルと同じに扱う。
-// キャンセルのボタンが取り消せない決定（記録を消すなど）のときは、閉じるだけの処理を渡す。
+// キャンセルのボタンが取り消せない決定（記録を消すなど）のときは、閉じるだけの処理を渡す。そのときは
+// initialFocus も "panel" にする。どちらのボタンも決定なので、打ちかけの Enter で片方に決まらないよう、
+// 開いた直後のフォーカスを枠に置く。
 // confirmDisabled は、確かめる内容がまだ揃っていない間（確認の前提をサーバーから
 // 読み込んでいる間など）、確認ボタンだけを止める。キャンセルとダイアログを閉じる
 // 操作は止めない。開いた直後のフォーカスもキャンセルに置いたままにする。
@@ -39,6 +41,7 @@ export function ConfirmDialog({
   busy = false,
   confirmDisabled = false,
   error = "",
+  initialFocus = "cancel",
 }: {
   id: string;
   heading: string;
@@ -54,6 +57,7 @@ export function ConfirmDialog({
   busy?: boolean;
   confirmDisabled?: boolean;
   error?: string;
+  initialFocus?: "cancel" | "panel";
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmation = usePendingResult();
@@ -73,6 +77,7 @@ export function ConfirmDialog({
       onDismiss={onDismiss}
       dismissible={!locked}
       initialFocusRef={cancelRef}
+      focusesPanel={initialFocus === "panel"}
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
       panelClassName="flex w-full max-w-sm flex-col gap-3 p-4"
     >

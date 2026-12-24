@@ -21,6 +21,7 @@ export function ModalShell({
   dismissible = true,
   closeOnOutside = false,
   initialFocusRef,
+  focusesPanel = false,
   raisesKeyboard = false,
   returnFocusRef,
   placement = "center",
@@ -36,6 +37,9 @@ export function ModalShell({
   dismissible?: boolean;
   closeOnOutside?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  // focusesPanel は、開いたときのフォーカスをボタンや欄でなく枠に置く。initialFocusRef を省いただけでは、最初に
+  // フォーカスできる要素（多くは左のボタン）に入る。
+  focusesPanel?: boolean;
   // raisesKeyboard は、スマホでも initialFocusRef の入力欄にフォーカスしてキーボードを上げる（useDismissibleLayer）。
   raisesKeyboard?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -45,6 +49,7 @@ export function ModalShell({
   zIndexClassName?: string;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const firstFocusRef = focusesPanel ? panelRef : initialFocusRef;
 
   useDismissibleLayer({
     open,
@@ -52,7 +57,7 @@ export function ModalShell({
     onDismiss,
     dismissible,
     closeOnOutside,
-    ...(initialFocusRef === undefined ? {} : { initialFocusRef }),
+    ...(firstFocusRef === undefined ? {} : { initialFocusRef: firstFocusRef }),
     raisesKeyboard,
     ...(returnFocusRef === undefined ? {} : { returnFocusRef }),
     trapFocus: true,
@@ -72,7 +77,8 @@ export function ModalShell({
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
-        className={`sshc-card sshc-modal-panel border border-control-line bg-card shadow-overlay ${panelClassName}`}
+        // 枠に置いたフォーカスは、操作する部品を指していない。ブラウザの既定の枠線は出さない。
+        className={`sshc-card sshc-modal-panel border border-control-line bg-card shadow-overlay outline-none ${panelClassName}`}
       >
         {children}
       </section>

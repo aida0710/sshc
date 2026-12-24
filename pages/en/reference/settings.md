@@ -39,7 +39,7 @@ The tag beside a page's name says how far its settings reach.
 | Tag | Reach |
 |---|---|
 | **All machines** | Every machine, the same value whatever the preset |
-| The preset's name, such as **Preset: Standard** | The machines that use that preset |
+| The preset's name, such as **Preset: Standard**. On a phone, **Each preset** | The machines that use that preset. On a phone, the one chosen in **Preset to edit** below |
 | The host's name and its preset's name, such as **bastion's preset: Standard** | The preset the host of the remote session uses |
 | **Each machine** | A separate value for each machine (the list in Machines) |
 | The name of a machine or a host, such as **bastion only** | The named machine or host only (**Open connections**) |
@@ -247,7 +247,7 @@ A change made with `sshc vault change-password`, or made to a remote engine from
 
 | Tab | Contents |
 |---|---|
-| **Display** | Color scheme, font, background and background image fit, selection colors, padding, opacity of panes without focus |
+| **Display** | Font size, color scheme, font, background and background image fit, selection colors, padding, opacity of panes without focus |
 | **Text and cursor** | Font weight, the color of bold text, minimum contrast ratio, line height, letter spacing, cursor shape and color |
 | **Behaviour** | Clipboard, keyboard and mouse, touch input and its link underlines, limits |
 | **Claude Code chat** | The Claude Code view, whether Enter sends on a PC, whether scrolling back loads earlier messages, and the chat's background image, background color, font size, width, font family, and spacing |
