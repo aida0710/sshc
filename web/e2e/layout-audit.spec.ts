@@ -264,6 +264,15 @@ async function lookAtPageForms(page: Page, walk: Walk): Promise<void> {
   await page.getByRole("button", { name: ja("kh.scan"), exact: true }).click();
   await expect(page.getByRole("button", { name: ja("kh.add"), exact: true }).first()).toBeVisible();
   await walk.look("known-hosts-scanned");
+  await page.getByRole("button", { name: ja("kh.add"), exact: true }).first().click();
+  await walk.look("known-hosts-add");
+
+  await goTo(page, "/install-key");
+  await settle(page);
+  await page.getByRole("searchbox", { name: ja("rk.hostAlias"), exact: true }).fill(longConnectionName);
+  await page.getByRole("button", { name: ja("rk.showWhatWouldHappen"), exact: true }).click();
+  await expect(page.getByLabel(ja("rk.keyLineLabel"))).toBeVisible();
+  await walk.look("install-key-plan");
 
   for (const [path, screen] of [["/vault/passwords", "vault-passwords-add"], ["/vault/otp", "vault-otp-add"]] as const) {
     await goTo(page, path);

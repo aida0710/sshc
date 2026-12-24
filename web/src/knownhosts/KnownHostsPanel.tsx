@@ -20,6 +20,7 @@ import { Button, Notice } from "../ui/surface";
 import { PageHeader, PageSection, PageStateFrame, SummaryStat, SummaryStats } from "../ui/page";
 import { SortableTableHeader } from "../ui/tableSort";
 import { useTableSort, type SortValue } from "../ui/useTableSort";
+import { ActionArea } from "../ui/ActionArea";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PanelState } from "../ui/PanelState";
 import { usePendingAction } from "../ui/usePendingAction";
@@ -337,7 +338,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             <div>
               <h4 className="font-semibold text-ink">{t("kh.addHeading")}</h4>
               <p className="text-ink-muted">{t("kh.addExplain", { host: adding.host })}</p>
-              <p className="font-mono text-xs text-ink-muted">
+              <p className="break-all font-mono text-xs text-ink-muted">
                 {adding.keyType} · {adding.fingerprint}
               </p>
             </div>
@@ -353,7 +354,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
               checked={acknowledged}
               onChange={setAcknowledged}
             />
-            <div className="flex gap-2">
+            <ActionArea placement="inline">
+              <Button disabled={action.running === "addToKnownHosts"} onClick={closeAdd}>
+                {t("kh.cancel")}
+              </Button>
               <Button
                 kind="primary"
                 busy={action.running === "addToKnownHosts"}
@@ -363,10 +367,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
               >
                 {t("kh.addToKnownHosts")}
               </Button>
-              <Button disabled={action.running === "addToKnownHosts"} onClick={closeAdd}>
-                {t("kh.cancel")}
-              </Button>
-            </div>
+            </ActionArea>
           </div>
         ) : null}
       </PageSection>

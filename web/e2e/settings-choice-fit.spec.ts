@@ -1,4 +1,4 @@
-import { choicesThatDoNotFit } from "./support/choiceFit";
+import { choicesThatDoNotFit, collectAcrossWidths } from "./support/choiceFit";
 import { expect, openApplication, test } from "./support/environment";
 import { metadataSchemaVersion } from "./support/settings";
 
@@ -12,6 +12,7 @@ const widthRanges = [
 // ready は、選択欄が出そろったかを確かめる欄と、その中の選択欄の数。
 const settingsPages = [
   { name: "ターミナルの表示", path: "/settings/terminal", ready: { setting: "background-fit", selects: 2 } },
+  { name: "セッション", path: "/settings/sessions", ready: { setting: "session-title", selects: 1 } },
   { name: "SFTP", path: "/settings/sftp", ready: { setting: "finished-transfers", selects: 1 } },
 ];
 
@@ -20,14 +21,11 @@ for (const { name, path, ready } of settingsPages) for (const language of ["en",
     await openApplication(page, installation);
     await installation.write("sshc/metadata.json", JSON.stringify({ schemaVersion: metadataSchemaVersion, settings: { language }, presets: [{ id: "default" }] }));
     const found: string[] = [];
-    for (const { from, to, step } of widthRanges) {
-      await page.setViewportSize({ width: from, height: 900 });
+    for (const range of widthRanges) {
+      await page.setViewportSize({ width: range.from, height: 900 });
       await page.goto(new URL(path, page.url()).href);
       await expect(page.locator(`[data-setting="${ready.setting}"] select`)).toHaveCount(ready.selects);
-      for (let width = from; width <= to; width += step) {
-        await page.setViewportSize({ width, height: 900 });
-        found.push(...await choicesThatDoNotFit(page));
-      }
+      found.push(...await collectAcrossWidths(page, range, () => choicesThatDoNotFit(page)));
     }
     expect(found).toEqual([]);
   });

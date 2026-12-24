@@ -602,7 +602,7 @@ describe("SettingsPanel", () => {
     await user.type(within(region).getByLabelText("Engine replay buffer (KiB)"), "64");
     await waitFor(() => expect(within(region).getByLabelText(/^Default local shell/)).toBeEnabled());
     await user.selectOptions(within(region).getByLabelText(/^Default local shell/), "fish");
-    await user.selectOptions(within(region).getByLabelText(/^Session name/), "Shell title with the running command");
+    await user.selectOptions(within(region).getByLabelText(/^Session name/), "Shell title and command");
     await saveSettings(user);
 
     await waitFor(() => expect(presetSaved()?.terminal).toEqual({ scrollbackBytes: 65536, localShellProfile: "fish", preferGeneratedTitle: false }));

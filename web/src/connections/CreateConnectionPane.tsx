@@ -22,7 +22,7 @@ import { PanelState } from "../ui/PanelState";
 
 const authenticationChoices: readonly [CreateConnectionAuthenticationKind, MessageKey][] = [
   ["identity_file", "conn.createIdentityFile"],
-  ["dedicated_password", "conn.createDedicatedPassword"],
+  ["dedicated_password", "conn.basicPasswordDedicated"],
   ["saved_password", "conn.createSavedPassword"],
   ["new_shared_password", "conn.createNewSharedPassword"],
   ["ask_on_connect", "conn.createAskOnConnect"],

@@ -81,7 +81,7 @@ export function BasicPasswordSection({
         >
           <option value="unchanged">{current}</option>
           <option value="saved_password">{t("conn.basicChooseSaved")}</option>
-          <option value="dedicated_password">{t(credentials.assigned ? "conn.basicReplaceDedicated" : "conn.createDedicatedPassword")}</option>
+          <option value="dedicated_password">{t(credentials.assigned ? "conn.basicReplaceDedicated" : "conn.basicPasswordDedicated")}</option>
           <option value="new_shared_password">{t("conn.createNewSharedPassword")}</option>
           {credentials.assigned ? <option value="remove">{t("conn.basicUnassign")}</option> : null}
         </select>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
+import { ActionArea } from "../ui/ActionArea";
 import { control, hintText } from "../ui/form";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
@@ -44,14 +45,14 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
         />
       </label>
       <p className={hintText}>{t("snippets.variableHint")}</p>
-      <div className="flex gap-2">
-        <Button kind="primary" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !filled} onClick={() => onSave({ name: name.trim(), command })}>
-          {t("terminal.quickCommandSave")}
-        </Button>
+      <ActionArea placement="inline">
         <Button onClick={onCancel}>
           {t("terminal.quickCommandCancel")}
         </Button>
-      </div>
+        <Button kind="primary" busy={saving} busyLabel={t("busy.saving")} disabled={disabled || !filled} onClick={() => onSave({ name: name.trim(), command })}>
+          {t("terminal.quickCommandSave")}
+        </Button>
+      </ActionArea>
     </div>
   );
 }

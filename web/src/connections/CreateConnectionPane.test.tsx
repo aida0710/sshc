@@ -177,7 +177,7 @@ describe("CreateConnectionPane", () => {
     const user = userEvent.setup();
     const harness = renderPane();
     await fillConnection(user);
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(screen.getByLabelText("Connection password"), "connection-only");
 
     await user.click(screen.getByRole("button", { name: "Create connection" }));
@@ -220,7 +220,7 @@ describe("CreateConnectionPane", () => {
     const missing = renderPane({
       passwordVault: vi.fn().mockResolvedValue(vaultStatus({ exists: false, unlocked: false })),
     });
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(await screen.findByLabelText("Master password"), "a long master password");
     await user.type(screen.getByLabelText("Confirm master password"), "a long master");
     expect(screen.getByLabelText("Confirm master password")).toHaveAccessibleDescription("The passwords do not match.");
@@ -232,7 +232,7 @@ describe("CreateConnectionPane", () => {
     const locked = renderPane({
       passwordVault: vi.fn().mockResolvedValue(vaultStatus({ unlocked: false })),
     });
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(await screen.findByLabelText("Master password"), "the master password");
     await user.click(screen.getByRole("button", { name: "Unlock vault" }));
     await waitFor(() => expect(locked.unlockVault).toHaveBeenCalledWith("the master password"));
@@ -279,7 +279,7 @@ describe("CreateConnectionPane", () => {
     const user = userEvent.setup();
     const createConnection = vi.fn().mockRejectedValue(new Error("rejected"));
     renderPane({ createConnection });
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(screen.getByLabelText("Connection name"), "bad name");
     await user.tab();
     const problem = screen.getByText("Connection name: Use letters, numbers, dot, dash, or underscore; start with a letter or number.");
@@ -319,7 +319,7 @@ describe("CreateConnectionPane", () => {
       passwordVault: vi.fn().mockResolvedValue(vaultStatus({ unlocked: false })),
       unlockVault: vi.fn().mockRejectedValue(new Error("wrong passphrase")),
     });
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(await screen.findByLabelText("Master password"), "a mistyped master");
     await user.click(screen.getByRole("button", { name: "Unlock vault" }));
 
@@ -331,7 +331,7 @@ describe("CreateConnectionPane", () => {
   it("clears secrets on Cancel", async () => {
     const user = userEvent.setup();
     const cancel = renderPane();
-    await chooseAuthentication(user, "Encrypted password for this connection");
+    await chooseAuthentication(user, "Password for this connection");
     await user.type(await screen.findByLabelText("Connection password"), "cancel-secret");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancel.onCancel).toHaveBeenCalledTimes(1);
@@ -395,6 +395,15 @@ describe("CreateConnectionPane", () => {
     await waitFor(() => expect(screen.getByLabelText("Group")).toHaveValue("lab"));
     expect(screen.queryByLabelText("Name of the new group")).toBeNull();
     expect(screen.getByLabelText("Connection name")).toHaveValue("lab-node");
+  });
+
+  it("接続先を作りながらグループを作る欄では、作成のボタンを、キャンセルより右に置く", async () => {
+    const user = userEvent.setup();
+    renderPane();
+    await user.click(screen.getByRole("button", { name: "New group" }));
+
+    const buttons = screen.getByLabelText("Name of the new group").parentElement!;
+    expect(within(buttons).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Create"]);
   });
 
   it("names a connection after its host when the name stays empty", async () => {

@@ -70,7 +70,7 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
   return (
     <div className="mt-2 flex flex-col gap-1.5">
       {/* 狭い欄では、名前の欄を1行に取り、ボタンを次の行へ送る。 */}
-      <div {...keyboardOwnerProps} onKeyDown={keyDown} className="flex flex-wrap items-center gap-2">
+      <div {...keyboardOwnerProps} onKeyDown={keyDown} className="flex flex-wrap items-center justify-end gap-2">
         <input
           autoFocus
           aria-label={t("conn.createNewGroupName")}
@@ -86,8 +86,8 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
           aria-describedby={problem === "" ? undefined : problemId}
           className={`${control} min-w-0 flex-[999_1_9rem]`}
         />
-        <Button busy={busy} busyLabel={t("busy.creating")} disabled={name === ""} onClick={() => void create()}>{t("groupDialog.create")}</Button>
         <Button disabled={busy} onClick={close}>{t("groupDialog.cancel")}</Button>
+        <Button busy={busy} busyLabel={t("busy.creating")} disabled={name === ""} onClick={() => void create()}>{t("groupDialog.create")}</Button>
       </div>
       {problem === "" ? null : <p id={problemId} role="alert" className={fieldErrorText}>{problem}</p>}
     </div>
