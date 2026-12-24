@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
+import type { TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useTerminalSessions } from "../terminal/sessions";
@@ -12,16 +13,25 @@ import { useSplitView } from "../splitView/useSplitView";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { engineActionLog } from "../testing/engineActionLog";
 import type { KeptTerminals } from "../terminal/keptTerminals";
+import type { Resolved } from "../terminal/appearance";
+import type { ResolvedTerminalSettings } from "../terminal/resolvedTerminalSettings";
 import { TerminalScreen } from "./TerminalScreen";
 
 // 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
 vi.mock("../api/runTargetCompatibility", () => ({ readRunTargetCompatibility: vi.fn() }));
 // ターミナルの描画（xterm.js）は jsdom では動かない。どのセッションが画面に出たかだけを見る。
 vi.mock("../terminal/TerminalView", () => ({
-  TerminalView: ({ session }: { session: TerminalSession }) => <section aria-label={`Terminal for ${session.title}`} />,
+  TerminalView: (given: DrawnTerminal) => {
+    drawnTerminals.set(given.session.title, given);
+    return <section aria-label={`Terminal for ${given.session.title}`} />;
+  },
 }));
+type DrawnTerminal = { session: TerminalSession; settings: ResolvedTerminalSettings; appearance: Resolved };
+// drawnTerminals は、セッションの名前ごとに、ターミナルが最後に受け取った設定と見た目を持つ。
+const drawnTerminals = new Map<string, DrawnTerminal>();
 
 const emptyList = { sessions: [], maxSessions: 50 };
+const nothingChosen: TerminalSettings = { appearance: { palette: "", font: "", background: "" } };
 
 function sessionsApi(terminalSessions: TerminalSessionsApi["terminalSessions"]): TerminalSessionsApi {
   return {
@@ -60,12 +70,13 @@ function runTargets(selected: string | null, api = enginesApi()): RunTargetsStat
   };
 }
 
-function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead = true, selectedSessionId = null }: {
+function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead = true, selectedSessionId = null, settings = nothingChosen }: {
   api: TerminalSessionsApi;
   targets: RunTargetsState;
   connectedEngines?: ReadonlySet<string>;
   hostSettingsRead?: boolean;
   selectedSessionId?: string | null;
+  settings?: TerminalSettings;
 }) {
   const t = useTranslate();
   const terminalSessions = useTerminalSessions(api, t);
@@ -84,7 +95,7 @@ function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead =
       overviewEntries={[]}
       onShowSession={vi.fn()}
       splitView={splitView}
-      settings={{ appearance: { palette: "", font: "", background: "" } }}
+      settings={settings}
       hostAppearance={new Map()}
       hostVPN={new Map()}
       hostSettingsRead={hostSettingsRead}
@@ -324,7 +335,7 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       overviewEntries={[]}
       onShowSession={vi.fn()}
       splitView={splitView}
-      settings={{ appearance: { palette: "", font: "", background: "" } }}
+      settings={nothingChosen}
       hostAppearance={new Map()}
       hostVPN={new Map()}
       hostSettingsRead
@@ -397,5 +408,31 @@ describe("TerminalScreen before the connections' settings are read", () => {
 
     rerender(<Screen api={api} targets={targets} hostSettingsRead={false} selectedSessionId="dunlin" />);
     expect(await screen.findByRole("region", { name: "Terminal for dunlin" })).toBeVisible();
+  });
+});
+
+describe("TerminalScreen がターミナルに渡す設定", () => {
+  const pelican: TerminalSession = {
+    id: "pelican", kind: "ssh", alias: "pelican", title: "pelican", state: "connected", workspaceId: "default", startedAt: "2026-12-22T09:00:00Z", problem: "",
+  };
+
+  async function drawnWith(settings: TerminalSettings): Promise<DrawnTerminal> {
+    const api = sessionsApi(vi.fn().mockResolvedValue({ sessions: [pelican], maxSessions: 50 }));
+    render(<Screen api={api} targets={runTargets(null)} selectedSessionId="pelican" settings={settings} />);
+    await screen.findByRole("region", { name: "Terminal for pelican" });
+    return drawnTerminals.get("pelican")!;
+  }
+
+  it("プリセットで選んだ値を渡し、選んでいないものは既定で埋める", async () => {
+    const { settings, appearance } = await drawnWith({
+      copyOnSelect: false, ligatures: true, fontSize: 18, conversationView: "split", scrollSensitivity: 3,
+      appearance: { palette: "Dracula", font: "", background: "" },
+    });
+
+    expect(settings).toMatchObject({ copyOnSelect: false, ligatures: true, fontSize: 18, conversationView: "split" });
+    expect(settings.operation.scrollSensitivity).toBe(3);
+    expect(settings).toMatchObject({ rightClickPaste: true, webgl: true, statusLine: true, composerEnterSends: false });
+    expect(settings.display.scrollbar).toBe(true);
+    expect(appearance.palette).toBe("Dracula");
   });
 });

@@ -9,8 +9,7 @@ import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
 import { conversationBackgroundOf } from "../conversation/conversationBackground";
 import { ConversationPanel } from "../conversation/ConversationPanel";
-import { standardConversationLook, type ConversationLook } from "../conversation/conversationLook";
-import { claudeCodeProgram, defaultConversationTint, minimumSplitWidthPx, type ConversationView } from "../conversation/conversationView";
+import { claudeCodeProgram, minimumSplitWidthPx } from "../conversation/conversationView";
 import { ConversationViewButton } from "../conversation/ConversationViewButton";
 import { useTerminalConversation } from "../conversation/useTerminalConversation";
 import type { TerminalScreen } from "../conversation/terminalScreen";
@@ -18,19 +17,18 @@ import { createRedrawWatch } from "./redrawWatch";
 import { shownScreenCells, shownScreenText, waitForOutput } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
-import { displayOptions, standardTerminalDisplay, type TerminalDisplay } from "./terminalDisplay";
+import { displayOptions } from "./terminalDisplay";
 import { lookOptions, lookStyle, standardTerminalLook, themeWithLook, type TerminalLook } from "./terminalLook";
-import { operationOptions, standardTerminalOperation, type TerminalOperation } from "./terminalOperation";
+import { operationOptions } from "./terminalOperation";
 import { terminalTheme } from "./theme";
-import { defaultProgramBackgroundFill, type ProgramBackgroundFill } from "./programBackground";
-import { defaultTerminalIdentity, type TerminalIdentity } from "./terminalIdentity";
+import { resolveTerminalSettings, type ResolvedTerminalSettings } from "./resolvedTerminalSettings";
 import { reconnectsOnEnter, sessionShowsDestination } from "./sessionStatus";
 import { useTerminalFont } from "./useTerminalFont";
 import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
 import { paletteForScheme } from "./themePalette";
 import { customPaletteList, customPaletteOf, paletteAttributes } from "./customPalettes";
-import { defaultTint } from "./appearance";
-import { useBackgroundImage, type BackgroundLibrary } from "./backgroundImage";
+import { defaultTint, resolveAppearance, type Resolved } from "./appearance";
+import { useBackgroundImage } from "./backgroundImage";
 import { attachImeKeys } from "./imeKeys";
 import { withoutKittyPlaceholders } from "./kittyPlaceholderText";
 import { attachSelectionOverlay } from "./selectionOverlay";
@@ -57,7 +55,6 @@ import { useProgramProgress } from "./useProgramProgress";
 import { headerProgress } from "./headerProgress";
 import { TerminalProgressBar } from "./TerminalProgressBar";
 import { TerminalHeader } from "./TerminalHeader";
-import { defaultFontSize } from "./fontSize";
 import { FontSizeTip } from "./FontSizeTip";
 import { FontSizeDefaultDialog } from "./FontSizeDefaultDialog";
 import { useFontSizeTip } from "./useFontSizeTip";
@@ -98,7 +95,6 @@ import { HostKeyChangeCard } from "../shell/HostKeyChangeCard";
 import { useHostKeyAnswer } from "../shell/useHostKeyAnswer";
 import { useHostKeyChangeReview } from "../shell/useHostKeyChangeReview";
 import { type StreamLink } from "./streamLink";
-import { defaultBrowserScrollbackLines } from "./browserScrollback";
 import { TerminalPasteDialog } from "./TerminalPasteDialog";
 import { TerminalComposer } from "./TerminalComposer";
 import { useTerminalComposer } from "./useTerminalComposer";
@@ -141,22 +137,12 @@ type TerminalViewProps = {
   // splitRefusal は、このセッションの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
   api?: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
-  // conversationView は、Claude Code が動いているターミナルを、どの形で出すか（設定で選んだもの）である。
-  conversationView?: ConversationView;
-  // conversationBackground は、チャットの後ろに背景の画像を出すか。conversationTint は、その上にかぶせる濃さ
-  // （無ければ既定）。conversationBackgroundImage は、チャットの後ろに出す画像の名前（このマシンのライブラリ）で、
-  // 空ならターミナルの背景の画像を出す。conversationBackgroundColor は、チャットの地の色（#rrggbb）で、空なら
-  // 画面のテーマの地の色。
-  conversationBackground?: boolean;
-  conversationTint?: number | undefined;
-  // conversationEnterSends は、PC のチャットの入力欄で Enter が送るか（そうでなければ Enter は改行し、Shift+Enter が
-  // 送る）。conversationAutoLoadEarlier は、チャットを始めの側までさかのぼったとき、前の発言を自動で読み込むか。
-  conversationEnterSends?: boolean;
-  conversationAutoLoadEarlier?: boolean;
-  conversationBackgroundImage?: string;
-  conversationBackgroundColor?: string;
-  // conversationLook は、チャットのフォントサイズ・幅・フォント・行間と余白（設定で選んだもの）である。
-  conversationLook?: ConversationLook;
+  // settings は、画面が読むプリセットの設定である（resolvedTerminalSettings.ts）。
+  settings?: ResolvedTerminalSettings;
+  // appearance は、このセッションの接続先とプリセットから決めた、配色・フォント・背景である（appearance.ts）。
+  appearance?: Resolved;
+  // look は、同じく接続先とプリセットから決めた、カーソルと文字の描き方である（terminalLook.ts）。
+  look?: TerminalLook;
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
@@ -179,28 +165,6 @@ type TerminalViewProps = {
   onAnswerHostKey?: (fingerprint: string, accept: boolean) => Promise<boolean>;
   // onAnswerPasswordSave は、この接続に打ち込んだパスワードを保存するかに答える（passwordSaveQuestion）。
   onAnswerPasswordSave?: (save: boolean) => Promise<boolean>;
-  copyOnSelect?: boolean;
-  fontSize?: number;
-  // look は、カーソルと文字の描き方（terminalLook.ts）。operation は、マウスとキーボードの振る舞い
-  // （terminalOperation.ts）。
-  look?: TerminalLook;
-  operation?: TerminalOperation;
-  // display は、スクロールバー・なめらかなスクロール・フォーカスの無いペインの薄さ（terminalDisplay.ts）。
-  display?: TerminalDisplay;
-  rightClickPaste?: boolean;
-  webgl?: boolean;
-  palette?: string;
-  // lightPalette は、画面のテーマがライトのあいだの配色（themePalette.ts）。空なら palette と同じ。
-  lightPalette?: string;
-  // fontFamily は、名前で書いたフォントの並び。空でなければ font より先に使う（terminalFontChoice.ts）。
-  fontFamily?: string;
-  background?: string;
-  // backgroundLibrary は、background の画像を持つエンジン。
-  backgroundLibrary?: BackgroundLibrary;
-  tint?: number;
-  // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。空なら配色の地の色。
-  backgroundColor?: string;
-  font?: string;
   onOpenRemotePath?: (alias: string, path: string, action: RemotePathAction) => void;
   // onOpenSnippet は、クイックコマンドで選んだスニペットを Snippets の画面で開く。
   onOpenSnippet?: ((id: string) => void) | undefined;
@@ -218,29 +182,13 @@ type TerminalViewProps = {
   // クイックコマンドとポート転送は、そのエンジンへ送る。パスを SFTP で開く操作は、このマシンから同じ行き先に
   // 届くときだけ出す。
   runTarget?: string;
-  scrollbackLines?: number;
   onOsc52Change?: (enabled: boolean) => void | Promise<void>;
   onForwardsChanged?: () => void | Promise<void>;
-  jisYenBackslash?: boolean;
-  // composerEnterSends: スマホの入力欄で Enter が送る。そうでなければ Enter は改行する。
-  composerEnterSends?: boolean;
-  // ligatures は、-> や != のような並びを、フォントの合字で描く。
-  ligatures?: boolean;
-  // statusLine は、プログラムが出す VT320 のステータス行（statusLine.ts）を出す。オフのときは、そこに書かれた
-  // ものも画面に出さない。
-  statusLine?: boolean;
-  // シェル統合（OSC 133）があるときの、各コマンドの左の印（commandGutter.ts）、出力をスクロールしているあいだ
-  // 上に出しておくコマンド、スクロールバーの印。
-  commandMarks?: boolean;
-  stickyCommand?: boolean;
-  commandScrollbarMarks?: boolean;
-  // programBackgroundFill は、プログラムが塗った背景色を余白にも使うか（programBackground.ts）。
-  // programBackgroundHeader は、そのあいだ PC のヘッダーも同じ色にするか。
-  programBackgroundFill?: ProgramBackgroundFill;
-  programBackgroundHeader?: boolean;
-  // terminalIdentity は、中のプログラムに伝えるターミナルの名前（terminalIdentity.ts）。
-  terminalIdentity?: TerminalIdentity;
 };
+
+// 設定と見た目を渡さないときは、何も選んでいないプリセットで描く。
+const standardSettings = resolveTerminalSettings({});
+const standardAppearance = resolveAppearance(undefined, undefined);
 
 // ステータス行は、画面からちょうど1行を取る。その行の上下の余白（index.css）は、文字の無い、画面の最後の行の
 // 下の余白に重なる。
@@ -261,14 +209,9 @@ export function TerminalView({
   onRemoveFromSplit,
   splitRefusal,
   api = terminalSessionsApi,
-  conversationView = "terminal",
-  conversationBackground = true,
-  conversationTint,
-  conversationEnterSends = true,
-  conversationAutoLoadEarlier = true,
-  conversationBackgroundImage = "",
-  conversationBackgroundColor = "",
-  conversationLook = standardConversationLook,
+  settings = standardSettings,
+  appearance = standardAppearance,
+  look: givenLook = standardTerminalLook,
   onScreen = true,
   offlineNoticeShown = true,
   engineReachable = true,
@@ -279,21 +222,6 @@ export function TerminalView({
   onCloseSession,
   onAnswerHostKey,
   onAnswerPasswordSave,
-  copyOnSelect = true,
-  fontSize,
-  look: givenLook = standardTerminalLook,
-  operation: givenOperation = standardTerminalOperation,
-  display: givenDisplay = standardTerminalDisplay,
-  rightClickPaste = true,
-  webgl: webglEnabled = true,
-  palette: chosenPalette,
-  lightPalette = "",
-  font,
-  fontFamily = "",
-  background,
-  backgroundLibrary = "thisMachine",
-  tint,
-  backgroundColor = "",
   onOpenRemotePath,
   onOpenSnippet,
   onOpenNavigation,
@@ -302,24 +230,23 @@ export function TerminalView({
   osc52Enabled: initialOsc52Enabled = false,
   vpnProfile = "",
   runTarget,
-  scrollbackLines = defaultBrowserScrollbackLines,
   onOsc52Change,
   onForwardsChanged,
-  jisYenBackslash = false,
-  composerEnterSends = false,
-  ligatures = false,
-  statusLine: statusLineEnabled = true,
-  commandMarks = true,
-  stickyCommand = true,
-  commandScrollbarMarks = true,
-  programBackgroundFill = defaultProgramBackgroundFill,
-  programBackgroundHeader = true,
-  terminalIdentity = defaultTerminalIdentity,
 }: TerminalViewProps) {
+  // 設定は1つずつの値に分けて使う。settings は描くたびに作り直されるので、そのまま effect の依存に置かない。
+  const {
+    fontSize: settingsFontSize, browserScrollbackLines, copyOnSelect, rightClickPaste, webgl: webglEnabled, ligatures,
+    jisYenBackslash, composerEnterSends, statusLine: statusLineEnabled,
+    commandMarks, stickyCommand, commandScrollbarMarks,
+    programBackgroundFill, programBackgroundHeader, terminalIdentity,
+    conversationView, conversationEnterSends, conversationAutoLoadEarlier, conversationLook,
+    conversationBackground, conversationTint, conversationBackgroundImage, conversationBackgroundColor,
+  } = settings;
+  const { background, backgroundColor } = appearance;
   const t = useTranslate();
   const { resolved, scheme } = useTheme();
   // 配色は、画面のテーマがライトのあいだ、ライト用に選んだものに替わる。
-  const shownPaletteName = paletteForScheme({ palette: chosenPalette ?? "", lightPalette, scheme });
+  const shownPaletteName = paletteForScheme({ palette: appearance.palette, lightPalette: appearance.lightPalette, scheme });
   const palette = shownPaletteName === "" ? undefined : shownPaletteName;
   // 自作の配色は、この画面のマシンの一覧から読む。一覧が変わると、配色の色の変数も変わる。
   const customPalettes = customPaletteList.useList().presets;
@@ -328,8 +255,8 @@ export function TerminalView({
   const reducedMotion = useReducedMotion();
   // 設定のオブジェクトは描くたびに作り直されるので、中身が変わったときだけ、開いているターミナルへ当て直す。
   const look = useStableValue(givenLook);
-  const operation = useStableValue(givenOperation);
-  const display = useStableValue(givenDisplay);
+  const operation = useStableValue(settings.operation);
+  const display = useStableValue(settings.display);
   const mobile = useMediaQuery(mobileViewportQuery);
   const touchTerminal = useTouchTerminal();
   // ターミナルをタップしてもキーボードを開かず、キーバーのボタンでだけ開く設定。キーバーと入力欄はスマホの組み方に
@@ -337,11 +264,10 @@ export function TerminalView({
   const keyboardFromButtonOnly = useScreenInterface().openKeyboardManually === true && mobile;
   const touchLinkUnderlines = useTouchLinkUnderlines();
   const everyLinkUnderlined = touchTerminal && touchLinkUnderlines;
-  const resolvedFontSize = fontSize ?? defaultFontSize;
   // zoomedFontSize は、つまむ操作か Ctrl とホイールが、設定の大きさ（base）の上にこのターミナルへ与えた大きさで
   // ある。この画面だけのもので、保存しない。設定の大きさが変わったら、また設定に従う。
   const [zoomedFontSize, setZoomedFontSize] = useState<{ base: number; size: number } | null>(null);
-  const shownFontSize = zoomedFontSize !== null && zoomedFontSize.base === resolvedFontSize ? zoomedFontSize.size : resolvedFontSize;
+  const shownFontSize = zoomedFontSize !== null && zoomedFontSize.base === settingsFontSize ? zoomedFontSize.size : settingsFontSize;
   // 大きさを変える操作（つまむ、Ctrl とホイール、ショートカット、コマンド検索）はどれも zoom を通るので、ティップは
   // ここで出す。設定の大きさが変わっただけのときは通らず、出ない。
   const fontSizeTip = useFontSizeTip();
@@ -353,7 +279,7 @@ export function TerminalView({
   // fontSizeToMakeDefault は、ティップの［既定にする］で、設定の大きさにしてよいかを確かめている大きさである。
   // 確かめていなければ null。
   const [fontSizeToMakeDefault, setFontSizeToMakeDefault] = useState<number | null>(null);
-  const fontChoice = useStableValue<TerminalFontChoice>({ name: font ?? "", family: fontFamily });
+  const fontChoice = useStableValue<TerminalFontChoice>({ name: appearance.font, family: appearance.fontFamily });
   const resolvedFontFamily = useTerminalFont(fontChoice, { size: shownFontSize, weight: look.fontWeight, boldWeight: look.fontWeightBold });
   const host = useRef<HTMLDivElement>(null);
   const statusLineHost = useRef<HTMLDivElement>(null);
@@ -362,8 +288,8 @@ export function TerminalView({
   const [shownStatusLineHeight, setStatusLineHeight] = useState<number | null>(null);
   const statusLineHeight = statusLineEnabled ? shownStatusLineHeight : null;
   const region = useRef<HTMLElement>(null);
-  const backgroundURL = useBackgroundImage(background ?? "", backgroundLibrary);
-  const backgroundConfigured = (background ?? "") !== "";
+  const backgroundURL = useBackgroundImage(background, appearance.backgroundFromConnection ? "shownEngine" : "thisMachine");
+  const backgroundConfigured = background !== "";
   const hasBackground = backgroundURL !== "";
   // チャットの画像は、画面が読むプリセット（このマシンのもの）が選ぶ。選んでいなければ、ターミナルの画像を出す。
   const ownConversationImageURL = useBackgroundImage(conversationBackground ? conversationBackgroundImage : "", "thisMachine");
@@ -438,7 +364,7 @@ export function TerminalView({
   } = useProgramProgress(() => onProgramStateChanged?.());
 
   // 組み立てたターミナルが、呼ばれた時点で読む値である（TerminalLiveValues）。描くたびに最新の値を入れる。
-  // ターミナルが読む設定を足すときは、ここと型に足す。
+  // プリセットの設定を足し、ターミナルがそれを読むときは、ResolvedTerminalSettings から取り出して、ここと型に足す。
   const liveValues: TerminalLiveValues = {
     session,
     t,
@@ -448,7 +374,7 @@ export function TerminalView({
     everyLinkUnderlined,
     allowWindowsPaths,
     shownFontSize,
-    settingsFontSize: resolvedFontSize,
+    settingsFontSize,
     reducedMotion,
     look,
     operation,
@@ -638,7 +564,7 @@ export function TerminalView({
         backgroundImage: backgroundConfigured,
         backgroundLoaded: hasBackground,
         fontFamily: resolvedFontFamily,
-        scrollback: scrollbackLines,
+        scrollback: browserScrollbackLines,
         webgl: webglEnabled,
         ligatures,
       },
@@ -793,10 +719,10 @@ export function TerminalView({
       ...operationOptions(operation),
       ...displayOptions(display, reducedMotion),
       fontSize: shownFontSize,
-      scrollback: scrollbackLines,
+      scrollback: browserScrollbackLines,
     });
     if (changed.refit) assembled.current?.fit();
-  }, [shownFontSize, reducedMotion, scrollbackLines, session.state, look, operation, display]);
+  }, [shownFontSize, reducedMotion, browserScrollbackLines, session.state, look, operation, display]);
 
   // 余白は CSS で .xterm に付けるので、xterm.js は変わったことを知らない。変わったら、行と列の数を合わせ直す。
   useEffect(() => {
@@ -940,7 +866,7 @@ export function TerminalView({
       // スマホは、ターミナルの入力欄と同じ設定に従う。PC は、チャットの設定に従う。
       enterSends={mobile ? composerEnterSends : conversationEnterSends}
       autoLoadEarlier={conversationAutoLoadEarlier}
-      background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint ?? defaultConversationTint, color: conversationBackgroundColor })}
+      background={conversationBackgroundOf({ imageURL: conversationImage, tint: conversationTint, color: conversationBackgroundColor })}
       look={conversationLook}
       terminalFontStack={terminalFontStack(fontChoice)}
       notice={chatCoversTerminal ? terminalNotice : ""}
@@ -1078,7 +1004,7 @@ export function TerminalView({
             ...(hasBackground
               ? {
                   "--ui-term-image": `url("${backgroundURL}")`,
-                  "--ui-term-tint": String(tint ?? defaultTint),
+                  "--ui-term-tint": String(appearance.tint ?? defaultTint),
                 } as CSSProperties
               : {}),
             // 画面は、ステータス行に1行を譲る。大きさの監視が合わせ直す。
@@ -1103,7 +1029,7 @@ export function TerminalView({
         {phoneConversation ? null : noticesOverScreen}
         {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
         {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
-        <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)}
+        <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={settingsFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
         <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} />
       </div>

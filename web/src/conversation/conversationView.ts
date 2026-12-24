@@ -4,6 +4,18 @@
 // - conversation: チャットだけ
 export type ConversationView = "terminal" | "split" | "conversation";
 
+// 既定のターミナルだけは、プリセットに書かない。
+const defaultConversationView = "terminal" satisfies ConversationView;
+type StoredConversationView = { conversationView?: Exclude<ConversationView, typeof defaultConversationView> };
+
+export function conversationViewOf(settings: { conversationView?: StoredConversationView["conversationView"] | undefined }): ConversationView {
+  return settings.conversationView ?? defaultConversationView;
+}
+
+export function storedConversationView(view: ConversationView): StoredConversationView {
+  return view === defaultConversationView ? {} : { conversationView: view };
+}
+
 // minimumSplitWidthPx は、ターミナルとチャットを横に並べるのに要る、ターミナルの区画の幅である。チャットの幅は
 // 320px より狭くならないので、これより狭い区画では、ターミナルに80桁ぶんの幅が残らない。
 export const minimumSplitWidthPx = 900;

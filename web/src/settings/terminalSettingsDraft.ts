@@ -1,5 +1,5 @@
-import { conversationFontSizeRange, conversationLookOf, type ConversationFont, type ConversationSpacing, type ConversationWidth } from "../conversation/conversationLook";
-import type { ConversationView } from "../conversation/conversationView";
+import { conversationFontSizeRange, conversationLookOf, storedConversationLook, type ConversationFont, type ConversationSpacing, type ConversationWidth } from "../conversation/conversationLook";
+import { conversationViewOf, storedConversationView, type ConversationView } from "../conversation/conversationView";
 import type { MessageKey } from "../i18n/messages";
 import { appearanceOf } from "../terminal/appearance";
 import { maxBrowserScrollbackLines, minBrowserScrollbackLines } from "../terminal/browserScrollback";
@@ -10,6 +10,7 @@ import { maxRetainedTerminals, minRetainedTerminals } from "../splitView/retaine
 import { storedLook, terminalLookOf, type TerminalLook } from "../terminal/terminalLook";
 import { storedDisplay, terminalDisplayOf, type TerminalDisplay } from "../terminal/terminalDisplay";
 import { storedOperation, terminalOperationOf, type TerminalOperation } from "../terminal/terminalOperation";
+import { storedSwitches, terminalSwitchesOf, type TerminalSwitches } from "../terminal/terminalSwitches";
 import type { PresetTerminalSettings } from "./terminalSettings";
 
 const bytesPerKiB = 1024;
@@ -41,17 +42,7 @@ export type TerminalDraft = {
   tint: number | undefined;
   // backgroundColor は、配色の地の色の代わりに使う色（#rrggbb）。選んでいなければ空。
   backgroundColor: string;
-  copyOnSelect: boolean;
-  rightClickPaste: boolean;
-  webgl: boolean;
-  jisYenBackslash: boolean;
-  composerEnterSends: boolean;
-  // conversationEnterSends は、PC のチャットの入力欄で Enter が送るか。conversationAutoLoadEarlier は、チャットを
-  // 始めの側までさかのぼったとき、前の発言を自動で読み込むか。
-  conversationEnterSends: boolean;
-  conversationAutoLoadEarlier: boolean;
   conversationView: ConversationView;
-  conversationBackground: boolean;
   conversationTint: number | undefined;
   // conversationBackgroundImage は、チャットの後ろに出す画像の名前。空ならターミナルの背景の画像。
   conversationBackgroundImage: string;
@@ -61,27 +52,15 @@ export type TerminalDraft = {
   conversationWidth: ConversationWidth;
   conversationFont: ConversationFont;
   conversationSpacing: ConversationSpacing;
-  ligatures: boolean;
-  statusLine: boolean;
-  commandMarks: boolean;
-  stickyCommand: boolean;
-  commandScrollbarMarks: boolean;
-  // programBackground は、プログラムが塗った背景色を余白にも使うか。programBackgroundHeader は、そのあいだ PC の
-  // ヘッダーも同じ色にするか。
+  // programBackground は、プログラムが塗った背景色を余白にも使うか。
   programBackground: ProgramBackgroundFill;
-  programBackgroundHeader: boolean;
   // terminalIdentity は、中のプログラムに伝えるターミナルの名前。
   terminalIdentity: TerminalIdentity;
-  runningCommandTitle: boolean;
-  // preferGeneratedTitle は、シェルが送った名前より「プログラム ~/フォルダ」を先に出すか。
-  preferGeneratedTitle: boolean;
   // undoCloseSeconds は、閉じたセッションを戻せる秒数。0 はオフ、undefined は既定（sshc エンジンが決める 30 秒）。
   undoCloseSeconds: number | undefined;
-  // restartPrograms は、開き直すときに、前のシェルの Claude Code を同じ会話で起動し直すかを選ばせるか。
-  restartPrograms: boolean;
-  // カーソルと文字の描き方（terminalLook.ts）、マウスとキーボードの振る舞い（terminalOperation.ts）、画面全体の表示
-  // （terminalDisplay.ts）も、同じ下書きに持つ。
-} & TerminalLook & TerminalOperation & TerminalDisplay;
+  // オンとオフの設定（terminalSwitches.ts）、カーソルと文字の描き方（terminalLook.ts）、マウスとキーボードの振る舞い
+  // （terminalOperation.ts）、画面全体の表示（terminalDisplay.ts）も、同じ下書きに持つ。
+} & TerminalSwitches & TerminalLook & TerminalOperation & TerminalDisplay;
 
 export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
   const text = (value: number | undefined) => value === undefined ? "" : String(value);
@@ -102,15 +81,7 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     background: settings.appearance?.background ?? "",
     tint: settings.appearance?.backgroundTint,
     backgroundColor: settings.appearance?.backgroundColor ?? "",
-    copyOnSelect: settings.copyOnSelect ?? true,
-    rightClickPaste: settings.rightClickPaste ?? true,
-    webgl: settings.webgl ?? true,
-    jisYenBackslash: settings.jisYenBackslash ?? false,
-    composerEnterSends: settings.composerEnterSends ?? false,
-    conversationEnterSends: settings.conversationEnterSends ?? true,
-    conversationAutoLoadEarlier: settings.conversationAutoLoadEarlier ?? true,
-    conversationView: settings.conversationView ?? "terminal",
-    conversationBackground: settings.conversationBackground ?? true,
+    conversationView: conversationViewOf(settings),
     conversationTint: settings.conversationTint,
     conversationBackgroundImage: settings.conversationBackgroundImage ?? "",
     conversationBackgroundColor: settings.conversationBackgroundColor ?? "",
@@ -118,18 +89,10 @@ export function draftOf(settings: PresetTerminalSettings): TerminalDraft {
     conversationWidth: conversationLook.width,
     conversationFont: conversationLook.font,
     conversationSpacing: conversationLook.spacing,
-    ligatures: settings.ligatures ?? false,
-    statusLine: settings.statusLine ?? true,
-    commandMarks: settings.commandMarks ?? true,
-    stickyCommand: settings.stickyCommand ?? true,
-    commandScrollbarMarks: settings.commandScrollbarMarks ?? true,
     programBackground: programBackgroundFillOf(settings),
-    programBackgroundHeader: settings.programBackgroundHeader ?? true,
     terminalIdentity: terminalIdentityOf(settings),
-    runningCommandTitle: settings.runningCommandTitle ?? true,
-    preferGeneratedTitle: settings.preferGeneratedTitle ?? true,
     undoCloseSeconds: settings.undoCloseSeconds,
-    restartPrograms: settings.restartPrograms ?? true,
+    ...terminalSwitchesOf(settings),
     ...terminalLookOf(undefined, settings.appearance),
     ...terminalOperationOf(settings),
     ...terminalDisplayOf(settings),
@@ -202,34 +165,17 @@ export function settingsOf(draft: TerminalDraft): PresetTerminalSettings {
     ...(lines === undefined ? {} : { browserScrollbackLines: lines }),
     ...(retained === undefined ? {} : { retainedTerminals: retained }),
     ...(size === undefined ? {} : { fontSize: size }),
-    ...(draft.copyOnSelect ? {} : { copyOnSelect: false }),
-    ...(draft.rightClickPaste ? {} : { rightClickPaste: false }),
-    ...(draft.webgl ? {} : { webgl: false }),
-    ...(draft.jisYenBackslash ? { jisYenBackslash: true } : {}),
-    ...(draft.composerEnterSends ? { composerEnterSends: true } : {}),
-    ...(draft.conversationEnterSends ? {} : { conversationEnterSends: false }),
-    ...(draft.conversationAutoLoadEarlier ? {} : { conversationAutoLoadEarlier: false }),
-    ...(draft.conversationView === "terminal" ? {} : { conversationView: draft.conversationView }),
-    ...(draft.conversationBackground ? {} : { conversationBackground: false }),
+    ...storedSwitches(draft),
+    ...storedConversationView(draft.conversationView),
     ...(draft.conversationTint === undefined ? {} : { conversationTint: draft.conversationTint }),
     ...(draft.conversationBackgroundImage === "" ? {} : { conversationBackgroundImage: draft.conversationBackgroundImage }),
     ...(draft.conversationBackgroundColor === "" ? {} : { conversationBackgroundColor: draft.conversationBackgroundColor }),
-    ...(conversationSize === undefined ? {} : { conversationFontSize: conversationSize }),
-    ...(draft.conversationWidth === "standard" ? {} : { conversationWidth: draft.conversationWidth }),
-    ...(draft.conversationFont === "screen" ? {} : { conversationFont: draft.conversationFont }),
-    ...(draft.conversationSpacing === "standard" ? {} : { conversationSpacing: draft.conversationSpacing }),
-    ...(draft.ligatures ? { ligatures: true } : {}),
-    ...(draft.statusLine ? {} : { statusLine: false }),
-    ...(draft.commandMarks ? {} : { commandMarks: false }),
-    ...(draft.stickyCommand ? {} : { stickyCommand: false }),
-    ...(draft.commandScrollbarMarks ? {} : { commandScrollbarMarks: false }),
+    ...storedConversationLook({
+      fontSize: conversationSize, width: draft.conversationWidth, font: draft.conversationFont, spacing: draft.conversationSpacing,
+    }),
     ...storedProgramBackground(draft.programBackground),
-    ...(draft.programBackgroundHeader ? {} : { programBackgroundHeader: false }),
     ...storedTerminalIdentity(draft.terminalIdentity),
-    ...(draft.runningCommandTitle ? {} : { runningCommandTitle: false }),
-    ...(draft.preferGeneratedTitle ? {} : { preferGeneratedTitle: false }),
     ...(draft.undoCloseSeconds === undefined ? {} : { undoCloseSeconds: draft.undoCloseSeconds }),
-    ...(draft.restartPrograms ? {} : { restartPrograms: false }),
     ...(draft.localShellProfile === "" ? {} : { localShellProfile: draft.localShellProfile }),
     ...storedOperation(draft),
     ...storedDisplay(draft),

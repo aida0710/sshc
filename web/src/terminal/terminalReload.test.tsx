@@ -5,6 +5,7 @@ import { Terminal } from "@xterm/xterm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { StreamHandlers, TerminalStream } from "./stream";
+import { resolveTerminalSettings } from "./resolvedTerminalSettings";
 import { useTerminalSearch } from "./useTerminalSearch";
 
 // outputWrittenMs は、届いた出力をターミナルが書き終えるのを待つ時間である。
@@ -48,6 +49,9 @@ const api = {
   terminalStreamTicket: async () => ({ streamTicket: "one-time" }),
 };
 
+// conversationSettings は、チャットだけを出すプリセットの設定である。
+const conversationSettings = resolveTerminalSettings({ conversationView: "conversation" });
+
 // permissionScreen は、Claude Code の許可の確認の画面である。second は2番目の選択肢の文。
 function permissionScreen(second: string): string {
   return `\x1b[2J\x1b[H${"─".repeat(80)}\r\n Bash command\r\n date\r\n Do you want to proceed?\r\n ❯ 1. Yes\r\n   2. ${second}\r\n   3. No\r\n\r\n Esc to cancel`;
@@ -77,7 +81,7 @@ beforeEach(() => {
 
 describe("Claude Code の許可の確認の選択肢", () => {
   it("確認が出ているセッションを開くと、画面に描かれた選択肢がチャットに出る", async () => {
-    render(<TerminalView session={claudeCodeAsking} api={api} conversationView="conversation" />);
+    render(<TerminalView session={claudeCodeAsking} api={api} settings={conversationSettings} />);
     await waitFor(() => expect(streams).toHaveLength(1));
     await receive(0, permissionScreen("Yes, and don't ask again for date"));
 
@@ -85,9 +89,9 @@ describe("Claude Code の許可の確認の選択肢", () => {
   });
 
   it("ターミナルを再読み込みすると、新しいターミナルに描かれた選択肢に替わる", async () => {
-    const { rerender } = render(<TerminalView session={claudeCodeWorking} api={api} conversationView="conversation" />);
+    const { rerender } = render(<TerminalView session={claudeCodeWorking} api={api} settings={conversationSettings} />);
     await waitFor(() => expect(streams).toHaveLength(1));
-    rerender(<TerminalView session={claudeCodeAsking} api={api} conversationView="conversation" />);
+    rerender(<TerminalView session={claudeCodeAsking} api={api} settings={conversationSettings} />);
     await receive(0, permissionScreen("Yes, and don't ask again for date"));
     await reloadTerminal(2);
     await receive(1, permissionScreen("Yes, and always allow access to /tmp"));

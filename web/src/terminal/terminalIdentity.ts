@@ -6,7 +6,7 @@ import { terminalVersionReplies } from "../rules/terminalIdentity.generated";
 type ChosenIdentity = keyof typeof terminalVersionReplies;
 export type TerminalIdentity = "sshc" | ChosenIdentity;
 
-export const defaultTerminalIdentity = "sshc" satisfies TerminalIdentity;
+const defaultTerminalIdentity = "sshc" satisfies TerminalIdentity;
 
 export const terminalIdentities: readonly TerminalIdentity[] = [defaultTerminalIdentity, ...(Object.keys(terminalVersionReplies) as ChosenIdentity[])];
 

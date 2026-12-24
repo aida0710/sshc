@@ -1,5 +1,6 @@
 import type { ITerminalOptions } from "@xterm/xterm";
 import type { components } from "../api/schema";
+import { differencesFrom, withDefaults } from "./settingsDefaults";
 
 // 画面全体のターミナルの表示（スクロールバー、ホイールのなめらかなスクロール、分割したときのフォーカスの無いペインの
 // 薄さ）を、プリセットから決め、xterm.js のオプションに直す。接続先ごとには変えない。
@@ -29,20 +30,12 @@ export type TerminalDisplay = {
 export const standardTerminalDisplay: TerminalDisplay = { scrollbar: true, smoothScroll: false, inactivePaneOpacity: 100 };
 
 export function terminalDisplayOf(settings: StoredDisplay): TerminalDisplay {
-  return {
-    scrollbar: settings.scrollbar ?? true,
-    smoothScroll: settings.smoothScroll ?? false,
-    inactivePaneOpacity: settings.inactivePaneOpacity ?? standardTerminalDisplay.inactivePaneOpacity,
-  };
+  return withDefaults(standardTerminalDisplay, settings);
 }
 
 // storedDisplay は、display のうち既定と違う項目だけを、保存する形で返す。
 export function storedDisplay(display: TerminalDisplay): StoredDisplay {
-  return {
-    ...(display.scrollbar ? {} : { scrollbar: false }),
-    ...(display.smoothScroll ? { smoothScroll: true } : {}),
-    ...(display.inactivePaneOpacity === standardTerminalDisplay.inactivePaneOpacity ? {} : { inactivePaneOpacity: display.inactivePaneOpacity }),
-  };
+  return differencesFrom(standardTerminalDisplay, display);
 }
 
 type DisplayOptions = Required<Pick<ITerminalOptions, "scrollbar" | "smoothScrollDuration">>;

@@ -1,15 +1,11 @@
 import { Suspense, lazy, useEffect, useRef } from "react";
 import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
-import { conversationLookOf } from "../conversation/conversationLook";
 import { useTranslate } from "../i18n/context";
-import { programBackgroundFillOf } from "../terminal/programBackground";
-import { terminalIdentityOf } from "../terminal/terminalIdentity";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { resolveAppearance } from "../terminal/appearance";
 import { terminalLookOf } from "../terminal/terminalLook";
-import { terminalDisplayOf } from "../terminal/terminalDisplay";
-import { terminalOperationOf } from "../terminal/terminalOperation";
+import { resolveTerminalSettings } from "../terminal/resolvedTerminalSettings";
 import { TerminalSplitView } from "../splitView/TerminalSplitView";
 import { defaultRetainedTerminals } from "../splitView/retainedSessions";
 import type { SplitViewController } from "../splitView/useSplitView";
@@ -174,6 +170,7 @@ export function TerminalScreen({
       case null: return undefined;
     }
   }
+  const terminalSettings = resolveTerminalSettings(settings);
   // terminalRenderer draws the terminals of one run target: the one shown, or one kept behind it (shownTerminals).
   // A kept terminal is not on the screen whatever the section, and what its stream says about its session is left for
   // the list to say when its run target is shown again: the list this screen holds is another engine's.
@@ -204,56 +201,16 @@ export function TerminalScreen({
           api={shown.api}
           {...(shown.runTarget === null ? {} : { runTarget: shown.runTarget })}
           searchShortcutActive={active}
-          {...(settings.fontSize === undefined
-            ? {}
-            : { fontSize: settings.fontSize })}
-          {...(settings.browserScrollbackLines === undefined
-            ? {}
-            : { scrollbackLines: settings.browserScrollbackLines })}
+          settings={terminalSettings}
+          appearance={appearance}
+          look={terminalLookOf(session.alias === undefined ? undefined : shown.hostAppearance.get(session.alias), settings.appearance)}
           osc52Enabled={settings.osc52 ?? false}
           vpnProfile={vpnProfile}
-          jisYenBackslash={settings.jisYenBackslash ?? false}
-          composerEnterSends={settings.composerEnterSends ?? false}
-          conversationView={settings.conversationView ?? "terminal"}
-          conversationEnterSends={settings.conversationEnterSends ?? true}
-          conversationAutoLoadEarlier={settings.conversationAutoLoadEarlier ?? true}
-          conversationBackground={settings.conversationBackground ?? true}
-          conversationTint={settings.conversationTint}
-          conversationBackgroundImage={settings.conversationBackgroundImage ?? ""}
-          conversationBackgroundColor={settings.conversationBackgroundColor ?? ""}
-          conversationLook={conversationLookOf(settings)}
           onScreen={onScreen && visible}
           offlineNoticeShown={disconnection.shown === null}
           engineReachable={refusalOver === null}
-          ligatures={settings.ligatures ?? false}
-          statusLine={settings.statusLine ?? true}
-          commandMarks={settings.commandMarks ?? true}
-          stickyCommand={settings.stickyCommand ?? true}
-          commandScrollbarMarks={settings.commandScrollbarMarks ?? true}
-          programBackgroundFill={programBackgroundFillOf(settings)}
-          programBackgroundHeader={settings.programBackgroundHeader ?? true}
-          terminalIdentity={terminalIdentityOf(settings)}
           onOsc52Change={onOSC52Change}
           {...(onScreen ? { onForwardsChanged: terminalSessions.refresh } : {})}
-          {...(appearance.palette === ""
-            ? {}
-            : { palette: appearance.palette })}
-          lightPalette={appearance.lightPalette}
-          {...(appearance.font === "" ? {} : { font: appearance.font })}
-          fontFamily={appearance.fontFamily}
-          {...(appearance.background === ""
-            ? {}
-            : { background: appearance.background, backgroundLibrary: appearance.backgroundFromConnection ? "shownEngine" as const : "thisMachine" as const })}
-          {...(appearance.tint === undefined
-            ? {}
-            : { tint: appearance.tint })}
-          backgroundColor={appearance.backgroundColor}
-          look={terminalLookOf(session.alias === undefined ? undefined : shown.hostAppearance.get(session.alias), settings.appearance)}
-          operation={terminalOperationOf(settings)}
-          display={terminalDisplayOf(settings)}
-          copyOnSelect={settings.copyOnSelect ?? true}
-          rightClickPaste={settings.rightClickPaste ?? true}
-          webgl={settings.webgl ?? true}
           {...(onScreen ? { onExit: (exit: ExitReport) => terminalSessions.markExited(session.id, exit), onProgramStateChanged: terminalSessions.programStateChanged } : {})}
           onReconnect={() => terminalSessions.reconnect(session.id)}
           onStopReconnect={() => terminalSessions.stopReconnect(session.id)}
