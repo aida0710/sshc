@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { playTerminal } from "./support/engineTerminal";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
 import { serveEngineFromThisMachine } from "./support/remoteEngine";
 import { waitForStillScreen } from "./support/screen";
@@ -120,4 +121,19 @@ test("スマホでリモートセッションを選んでいるあいだ、鍵�
   const details = page.getByRole("complementary", { name: "Key details" });
   await expect(details).toBeVisible();
   expect(await topOf(details)).toBeGreaterThanOrEqual(await bottomOf(pageTopBar(page)));
+});
+
+test("スマホのターミナルの枠は、上のバーの下の端に出る進み具合の線に接しない", async ({ page, installation }) => {
+  // Claude Code が作業中だと報告しているセッション。上のバーの下の端に、進み具合の線が出る。
+  await playTerminal(page, "$ claude\r\n", { programStatus: { app: "claude-code", state: "working", version: 1, changedAt: "2026-12-25T00:00:00Z" } });
+  await page.setViewportSize(phone);
+  await openApplication(page, installation);
+  await pageTopBar(page).getByRole("button", { name: "Navigation", exact: true }).click();
+  await primaryNavigation(page).getByRole("button", { name: /^pelican/ }).first().click();
+
+  const line = terminalTopBar(page).getByRole("progressbar");
+  await expect(line).toBeVisible();
+  // 枠は、ターミナルの箱（[data-terminal-host]）を入れている、線と角丸のある要素。
+  const card = page.locator("[data-terminal-host]").filter({ visible: true }).locator("xpath=..");
+  expect(await topOf(card)).toBeGreaterThan(await bottomOf(line));
 });
