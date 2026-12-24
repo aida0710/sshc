@@ -1129,6 +1129,9 @@
   padding-top: calc(0.875rem + var(--remote-session-tag-room, 0px));
   transform: translateX(-100%);
   box-shadow: none;
+  /* 指に合わせて位置を書き換える（useNavigationSwipe）。自分のレイヤーを持たせないと、指が動くたびに中身を描き直し、
+     画素の多いスマホでは指に遅れる。 */
+  will-change: transform;
 }
 .sshc-app[data-mobile="true"] [data-navigation-open="true"] {
   transform: translateX(0);
@@ -1144,6 +1147,9 @@
 .sshc-app[data-mobile="true"] .sshc-navigation-backdrop {
   display: block;
   z-index: 35;
+  /* ナビゲーションを引き出した分だけ、指に合わせて濃さを書き換える。自分のレイヤーを持たせないと、そのたびに下の
+     ページを描き直す。 */
+  will-change: opacity;
 }
 .sshc-mobile-navigation {
   /* The bar floats 10px above the bottom edge, or above the system's gesture area when it has one. */
@@ -1235,6 +1241,7 @@
 .sshc-app[data-navigation-pinned="true"] [data-app-navigation] {
   width: var(--pinned-navigation-width);
   transform: none;
+  will-change: auto;
   border-right: 1px solid var(--ui-line);
   box-shadow: none;
 }
