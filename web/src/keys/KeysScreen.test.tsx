@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { useCallback, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { vaultStatus } from "../testing/vaultStatus";
 import type { InspectorContent } from "../ui/Inspector";
 import { KeysScreen } from "./KeysScreen";
@@ -1579,4 +1580,14 @@ describe("dragging a key onto a folder", () => {
     expect(await screen.findByLabelText("Current passphrase")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Saved passphrase/ })).toBeNull();
   });
+});
+
+it("鍵の作成で入力中にロックすると、消えることを伝える", async () => {
+  render(<KeysScreen api={buildApi()} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Create a key" }));
+  expect(holdDraftsForLock()).toBe("nothing");
+
+  await userEvent.type(screen.getByLabelText("File name"), "id_new");
+
+  expect(holdDraftsForLock()).toBe("changes");
 });

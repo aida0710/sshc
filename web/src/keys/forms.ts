@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { Credential } from "../api/credentials";
 import type { KeyItem } from "./api";
 import type { Folder, ListFilter, MoveOutcome } from "./organizer";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 
 export function useStoredPhrases() {
@@ -26,6 +27,7 @@ export function usePassphraseForm() {
   const [currentPassphrase, setCurrentPassphrase] = useState("");
   const [newPassphrase, setNewPassphrase] = useState("");
   const [removePassphrase, setRemovePassphrase] = useState(false);
+  useInputLostOnLock(currentPassphrase !== "" || newPassphrase !== "");
   const close = useCallback(() => {
     setCurrentPassphrase("");
     setNewPassphrase("");
@@ -45,6 +47,7 @@ export function useAgentForm(storedPhrases: { reset: () => void }) {
   const [registering, setRegistering] = useState<KeyItem | null>(null);
   const [agentPassphrase, setAgentPassphrase] = useState("");
   const [agentLifetime, setAgentLifetime] = useState(0);
+  useInputLostOnLock(agentPassphrase !== "");
   const close = useCallback(() => {
     setAgentPassphrase("");
     setAgentLifetime(0);
@@ -63,6 +66,7 @@ export function useStoredPassphraseForm(storedPhrases: { reset: () => void }) {
   const [managingPassphrase, setManagingPassphrase] = useState<KeyItem | null>(null);
   const [storedPhraseName, setStoredPhraseName] = useState("");
   const [storedPhraseSecret, setStoredPhraseSecret] = useState("");
+  useInputLostOnLock(storedPhraseSecret !== "");
   const close = useCallback(() => {
     setStoredPhraseName("");
     setStoredPhraseSecret("");
@@ -102,6 +106,7 @@ export function useGenerationForm() {
   const [passphrase, setPassphrase] = useState("");
   const [unencrypted, setUnencrypted] = useState(false);
   const [createGroup, setCreateGroup] = useState("");
+  useInputLostOnLock(fileName !== "" || passphrase !== "");
   return {
     chosenVariant, setChosenVariant,
     createGroup, setCreateGroup,

@@ -33,7 +33,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onRev
   const t = useTranslate();
   const { cover } = state;
   let tone: PillTone = "live";
-  let content: ReactNode = state.restored ? <RestoredContent /> : null;
+  let content: ReactNode = state.restored ? <RestoredContent inputMayBeLost={state.inputMayBeLost} /> : null;
   if (isEndedCover(cover)) {
     const text = endedPillText(t, { cover, session, reconnectFailed: recovery?.reconnectFailed === true });
     tone = text.failed ? "danger" : "quiet";
@@ -60,12 +60,16 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onRev
   );
 }
 
-function RestoredContent() {
+function RestoredContent({ inputMayBeLost }: { inputMayBeLost: boolean }) {
   const t = useTranslate();
   return (
     <>
       <Icon name="check" className="size-3.5 shrink-0 text-live" />
-      <span className="font-semibold">{t("terminal.offlineRestored")}</span>
+      {/* 狭い画面で1行に入りきらないときは、補足を切らずに次の行へ送る。 */}
+      <span className="flex min-w-0 flex-wrap gap-x-1.5">
+        <span className="font-semibold">{t("terminal.offlineRestored")}</span>
+        {inputMayBeLost ? <span className="text-ink-muted">{t("terminal.offlineInputMayBeLost")}</span> : null}
+      </span>
     </>
   );
 }

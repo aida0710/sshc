@@ -187,16 +187,25 @@ export function RunTargetSwitcher({
           <button
             type="button"
             {...{ [choiceAttribute]: "" }}
-            disabled={targets.busy}
-            aria-busy={targets.busy || undefined}
+            disabled={targets.adding !== null}
+            aria-busy={targets.adding !== null || undefined}
             onClick={() => setPicking(true)}
             className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-ink-muted hover:bg-hover md:min-h-7"
           >
-            {targets.busy ? <WorkingMark /> : <Icon name="plus" className="size-3.5" aria-hidden="true" />}
-            {t(targets.busy ? "busy.connecting" : "runTarget.add")}
+            {targets.adding !== null ? <WorkingMark /> : <Icon name="plus" className="size-3.5" aria-hidden="true" />}
+            {t(targets.adding !== null ? "busy.connecting" : "runTarget.add")}
           </button>
         </div>
       ) : null}
+      {/* 接続先を選ぶと一覧は閉じるので、接続先が答えるまでの待ちは一覧の外に出す。［再試行］では、失敗の知らせを出した
+          まま、押したボタンが待ちを示す。 */}
+      {targets.adding === null || targets.problem !== null ? null : (
+        <div role="status" className="mb-2 flex h-7 items-center gap-2 px-2.5 text-xs">
+          <WorkingMark className="size-2.5 text-ink-muted" />
+          <span title={targets.adding} className="min-w-0 truncate font-name font-semibold text-ink">{targets.adding}</span>
+          <span className="shrink-0 text-2xs text-ink-muted">{t("runTarget.stateConnecting")}</span>
+        </div>
+      )}
       {targets.problem === null ? null : (
         <div className="mb-2">
           <RunTargetProblemNotice problem={targets.problem} onRetry={targets.retryProblem} onDismiss={targets.dismissProblem} />
@@ -228,6 +237,8 @@ export function RunTargetSwitcher({
         returnFocusRef={triggerRef}
         onChoose={(alias) => {
           setPicking(false);
+          // 新しい追加を始めたら、前の失敗の知らせは用が済んでいる。
+          targets.dismissProblem();
           // The added engine becomes the chosen one, so the terminal area is shown as for a chosen one.
           void targets.add(alias).then((added) => {
             if (!added) return;

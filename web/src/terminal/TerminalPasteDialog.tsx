@@ -6,6 +6,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { Button, Notice } from "../ui/surface";
 import { inspectTerminalPaste, removeFinalTerminalLineBreak, type TerminalPasteRisk } from "./pasteGuard";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 const riskMessageKeys = {
   "line-break": "terminal.pasteRiskLineBreak",
@@ -26,6 +27,7 @@ export function TerminalPasteDialog({
 }) {
   const t = useTranslate();
   const [draft, setDraft] = useState(text);
+  useInputLostOnLock(draft !== text);
   const inspection = inspectTerminalPaste(draft);
   const cancel = useRef<HTMLButtonElement>(null);
   const headingId = useId();

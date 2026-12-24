@@ -131,7 +131,7 @@ function engineAPI(overrides: Record<string, unknown> = {}) {
 
 // The origin private file system, held in memory, as the download part files
 // see it.
-function privateFileSystem() {
+function privateFileSystem(openedForWriting: string[] = []) {
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   const root = {
     async *values() {
@@ -142,6 +142,7 @@ function privateFileSystem() {
       return {
         getFile: async () => new File([files.get(name) ?? new Uint8Array()], name),
         createWritable: async () => {
+          openedForWriting.push(name);
           let contents = files.get(name) ?? new Uint8Array();
           let position = 0;
           return {
@@ -558,6 +559,61 @@ describe("SFTPTransferManager engine ownership", () => {
     await manager.reconcile();
     await manager.addDownload({ alias: "edge", remotePath: "/preview.bin", kind: "file", totalBytes: -1 });
     await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+  });
+
+  it("does not take the progress back to what the engine last heard while this page receives", async () => {
+    const api = engineAPI();
+    let finish = () => {};
+    api.streamDownload.mockImplementation(async (_download, options) => {
+      options.onRevision?.('"revision"');
+      await options.onChunk(new TextEncoder().encode("dat"), null);
+      await new Promise<void>((resolve) => { finish = resolve; });
+      await options.onChunk(new TextEncoder().encode("a"), null);
+      return { bytes: 4, total: null };
+    });
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/steady.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.transferredBytes).toBe(3));
+
+    // sshcエンジンへの報告はまとめて送るので、一覧の数は、受け取った数より遅れている。
+    expect(api.jobs.get(id)?.transferredBytes).toBe(0);
+    await manager.reconcile();
+    expect(manager.getSnapshot()[0]?.transferredBytes).toBe(3);
+    finish();
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+  });
+
+  it("says that a download is being saved from the last byte until the engine knows it is complete", async () => {
+    const api = engineAPI();
+    const report = api.checkpointDownload.getMockImplementation()!;
+    let accept = () => {};
+    api.checkpointDownload.mockImplementation(async (...position) => {
+      await new Promise<void>((resolve) => { accept = resolve; });
+      return report(...position);
+    });
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    await manager.addDownload({ alias: "edge", remotePath: "/saving.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("saving"));
+    await manager.reconcile();
+    expect(manager.getSnapshot()[0]).toMatchObject({ stage: "saving", status: "running", transferredBytes: 4 });
+
+    accept();
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    expect(manager.getSnapshot()[0]?.stage).toBeUndefined();
+  });
+
+  it("does not open the part file for writing again after the last byte, which would copy all of it once more", async () => {
+    const openedForWriting: string[] = [];
+    privateFileSystem(openedForWriting);
+    const api = engineAPI();
+    const manager = new SFTPTransferManager(api);
+    await manager.reconcile();
+    const id = await manager.addDownload({ alias: "edge", remotePath: "/once.bin", kind: "file", totalBytes: 4 });
+    await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    expect(openedForWriting).toEqual([`sshc-sftp-${id}.part`]);
+    await expect(new Blob(api.saveDownload.mock.calls[0]![2]).text()).resolves.toBe("data");
   });
 
   it("receives a download that ended short again from the first byte, and saves the whole file", async () => {

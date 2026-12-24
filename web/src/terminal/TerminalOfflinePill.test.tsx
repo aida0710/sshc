@@ -33,7 +33,7 @@ type Shown = {
 function Pill({ session = connected, link = live, restored = false, recovery, onReviewHostKey, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession }: Shown) {
   return (
     <TerminalOfflinePill
-      state={{ cover: offlineCoverFor(session, link), restored }}
+      state={{ cover: offlineCoverFor(session, link), restored, inputMayBeLost: false }}
       session={session}
       placement="bottom"
       recovery={recovery}

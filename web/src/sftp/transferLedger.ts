@@ -3,7 +3,11 @@ import type { TransferJob } from "./api";
 
 // TransferStage は、sshcエンジンの一覧には無い、この画面だけが知っている転送の段階である。
 //   waitingForEngine: 途中で止まったが、sshcエンジンにまだ伝えられていない（回線の切断、Vaultのロック）。
-export type TransferStage = "waitingForEngine";
+//   saving: ダウンロードを最後まで受け取り、確かめてブラウザの保存先へ渡している。
+export type TransferStage = "waitingForEngine" | "saving";
+
+// ReceivedProgress は、この画面が受け取っているダウンロードの進み具合である。
+type ReceivedProgress = Pick<TransferJob, "transferredBytes" | "bytesPerSecond" | "remainingSeconds">;
 
 export type ManagedTransferJob = TransferJob & { stage?: TransferStage };
 
@@ -42,6 +46,8 @@ export class TransferLedger {
   private readonly awaitingResult = new Set<string>();
   // stages は、一覧を読み直しても消さないので、sshcエンジンの写しとは別に持ち、写しを替えるたびに付け直す。
   private readonly stages = new Map<string, TransferStage>();
+  // received も同じに付け直す。sshcエンジンへの報告はまとめて送るので、一覧の数は受け取った数より遅れている。
+  private readonly received = new Map<string, ReceivedProgress>();
 
   snapshot(): readonly ManagedTransferJob[] {
     return this.jobs;
@@ -76,6 +82,17 @@ export class TransferLedger {
 
   clearStage(id: string): void {
     if (this.stages.delete(id)) this.commit(this.jobs);
+  }
+
+  setReceivedProgress(id: string, progress: ReceivedProgress & Pick<TransferJob, "totalBytes">): void {
+    const { totalBytes: _, ...received } = progress;
+    this.received.set(id, received);
+    this.replace(id, progress);
+  }
+
+  // この画面が受け取るのをやめた転送は、次に読む一覧の数に従う。
+  forgetReceivedProgress(id: string): void {
+    this.received.delete(id);
   }
 
   // Takes the engine's view of one job, appending it when it is new here.
@@ -117,6 +134,11 @@ export class TransferLedger {
     return true;
   }
 
+  private withReceivedProgress(job: ManagedTransferJob): ManagedTransferJob {
+    const received = this.received.get(job.id);
+    return received === undefined || job.status !== "running" ? job : { ...job, ...received };
+  }
+
   private withStage(job: ManagedTransferJob): ManagedTransferJob {
     const stage = this.stages.get(job.id);
     if (job.stage === stage) return job;
@@ -125,7 +147,7 @@ export class TransferLedger {
   }
 
   private commit(jobs: ManagedTransferJob[]): void {
-    this.jobs = jobs.map((job) => this.withStage(job));
+    this.jobs = jobs.map((job) => this.withStage(this.withReceivedProgress(job)));
     this.notifyAwaitedResults();
     for (const listener of this.listeners) listener();
   }

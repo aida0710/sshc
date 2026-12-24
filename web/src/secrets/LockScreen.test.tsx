@@ -38,6 +38,44 @@ describe("LockScreen", () => {
     expect(api.unlockVault).not.toHaveBeenCalled();
   });
 
+  it("Vaultを作るとき、2つのパスワードが違えば、確認の欄でそう伝える", async () => {
+    render(<LanguageProvider initial="ja"><LockScreen exists={false} minPassphraseLength={4} onOpen={vi.fn()} api={buildApi()} /></LanguageProvider>);
+    const confirmation = screen.getByLabelText("マスターパスワード（確認）");
+    await userEvent.type(screen.getByLabelText("マスターパスワード"), "pelican");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await userEvent.type(confirmation, "pelicam");
+    expect(confirmation).toHaveAccessibleDescription("パスワードが一致しません。");
+
+    await userEvent.type(confirmation, "{Backspace}n");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Vaultを作成" })).toBeEnabled();
+  });
+
+  it("Vaultを作るとき、確認の欄へ進んでも短すぎれば、要る長さを伝える", async () => {
+    render(<LanguageProvider initial="ja"><LockScreen exists={false} minPassphraseLength={4} onOpen={vi.fn()} api={buildApi()} /></LanguageProvider>);
+    await userEvent.type(screen.getByLabelText("マスターパスワード"), "abc");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await userEvent.type(screen.getByLabelText("マスターパスワード（確認）"), "abc");
+
+    expect(screen.getByLabelText("マスターパスワード")).toHaveAccessibleDescription("マスターパスワードは4文字以上必要です。");
+  });
+
+  it("ロックで消えた入力があれば、ロック画面で伝える", () => {
+    const lockedWith = (discardedInput: "nothing" | "secrets" | "changes") => (
+      <LanguageProvider initial="ja"><LockScreen exists discardedInput={discardedInput} onOpen={vi.fn()} api={buildApi()} /></LanguageProvider>
+    );
+    const { rerender } = render(lockedWith("nothing"));
+    expect(screen.queryByText(/破棄しました/)).toBeNull();
+
+    rerender(lockedWith("secrets"));
+    expect(screen.getByText("ロックしたため、入力中のパスワードやパスフレーズを破棄しました。ほかの入力は、解除すると元に戻ります。")).toBeVisible();
+
+    rerender(lockedWith("changes"));
+    expect(screen.getByText("ロックしたため、保存していない変更を破棄しました。")).toBeVisible();
+  });
+
   it("leaves sign-out to the menu when it is not the whole-app lock screen", () => {
     render(<LockScreen exists onOpen={vi.fn()} api={buildApi()} />);
     expect(screen.queryByRole("button", { name: "Sign out of this browser" })).not.toBeInTheDocument();

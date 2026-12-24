@@ -20,6 +20,8 @@ The Transfer Manager is docked below the SFTP view and normally shows only the a
 
 Paused, reconnecting, confirmation-needed, and failed jobs are counted separately from running transfers. Open the row's details for full paths, the exclusions captured when it started, and failure information.
 
+Once a download has arrived in full, its row says "Saving…" until its contents are confirmed and handed to the browser's save.
+
 | Where | The list |
 | --- | --- |
 | Desktop | Drag the upper grip of the expanded list to resize it. With the grip focused, the arrow, Home, and End keys do the same |

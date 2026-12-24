@@ -11,7 +11,9 @@ import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { Button, Notice } from "../ui/surface";
 import { ErrorDiagnosticNotice } from "../shell/ErrorDiagnosticNotice";
 import { SignOutButton } from "../session/SignOutButton";
+import type { InputLeftOut } from "../routing/draftsAcrossLock";
 import { isAcceptedButShort, meetsMasterPasswordMinimum } from "./masterPasswordLength";
+import { newMasterPasswordProblems } from "./newMasterPasswordProblems";
 import { vaultFailureMessage } from "./vaultFailureMessage";
 
 // The lock screen's fields and button are taller than a page's, as in the design.
@@ -28,6 +30,8 @@ type LockScreenProps = {
   // offerSignOut shows sign-out for the whole-app lock screen, so a browser can
   // leave without the master password. The Passwords panel has the menu instead.
   offerSignOut?: boolean;
+  // discardedInput は、ロックしたときに残せずに消えた、保存していない入力である。
+  discardedInput?: InputLeftOut;
   api?: Pick<VaultApi, "passwordVault" | "initialiseVault" | "unlockVault" | "recoverCompatibleVault" | "resetUnsupportedVault">;
 };
 
@@ -39,6 +43,7 @@ export function LockScreen({
   onExists = () => undefined,
   version = "",
   offerSignOut = false,
+  discardedInput = "nothing",
   api = vaultApi,
 }: LockScreenProps) {
   const { t } = useLanguage();
@@ -59,6 +64,7 @@ export function LockScreen({
   const noPassword = exists ? passwordless : withoutPassword;
   const tooShort = !noPassword && (exists ? password === "" : !meetsMasterPasswordMinimum(password, minPassphraseLength));
   const mismatched = !exists && !noPassword && confirmation !== password;
+  const problems = exists ? {} : newMasterPasswordProblems(t, { password, confirmation, minimum: minPassphraseLength });
 
   // vaultCreatedElsewhere は、作ろうとした Vault を、その間にほかの画面が作ったかを確かめる。
   async function vaultCreatedElsewhere(): Promise<boolean> {
@@ -181,14 +187,15 @@ export function LockScreen({
     }
   }
 
-  const noRecovery = exists || noPassword ? undefined : (
-    <Notice compact live={false}>{t("lock.noRecovery")}</Notice>
+  const noRecovery = noPassword ? undefined : <Notice compact live={false}>{t("lock.noRecovery")}</Notice>;
+  const discarded = discardedInput === "nothing" ? undefined : (
+    <Notice compact>{t(discardedInput === "secrets" ? "lock.discardedSecrets" : "lock.discardedChanges")}</Notice>
   );
   return (
     <EntryScreen
       heading={t("shell.title")}
       description={exists ? t(noPassword ? "lock.explainPasswordless" : "lock.explainOpen") : t("lock.explainNew")}
-      asideNote={noRecovery}
+      asideNote={exists ? discarded : noRecovery}
       corner={<EntryPreferences />}
       footer={offerSignOut ? <SignOutButton /> : undefined}
     >
@@ -224,9 +231,9 @@ export function LockScreen({
         )}
         {exists ? null : <PasswordlessSwitch checked={withoutPassword} onChange={setWithoutPassword} />}
         {noPassword ? (exists ? <p className="text-sm text-ink-muted">{t("lock.withoutPasswordHint")}</p> : null) : <>
-          <PasswordField label={t("lock.password")} value={password} onChange={setPassword} autoFocus={!hasOnScreenKeyboard()} inputClassName={largeField} />
+          <PasswordField label={t("lock.password")} value={password} onChange={setPassword} error={problems.password} autoFocus={!hasOnScreenKeyboard()} inputClassName={largeField} />
           {exists ? null : (
-            <PasswordField label={t("lock.confirm")} value={confirmation} onChange={setConfirmation} inputClassName={largeField} />
+            <PasswordField label={t("lock.confirm")} value={confirmation} onChange={setConfirmation} error={problems.confirmation} inputClassName={largeField} />
           )}
         </>}
         {!exists && !noPassword && isAcceptedButShort(password, minPassphraseLength) ? <p className="text-sm text-ink-muted">{t("lock.shortPasswordHint")}</p> : null}

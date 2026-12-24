@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { InputDialog } from "./InputDialog";
 import { asciiTextEntry } from "./softKeyboard";
 
@@ -103,4 +104,16 @@ describe("InputDialog", () => {
     );
     expect(screen.getByRole("textbox", { name: "New name" })).toHaveAttribute("inputmode", "email");
   });
+});
+
+it("最初の値から変えたあとにロックすると、消えることを伝える", async () => {
+  render(
+    <InputDialog id="name-heading" heading="Rename" label="New name" initialValue="pelican" submitLabel="Save" busyLabel={null}
+      cancelLabel="Cancel" onSubmit={vi.fn()} onCancel={vi.fn()} />,
+  );
+  expect(holdDraftsForLock()).toBe("nothing");
+
+  await userEvent.type(screen.getByLabelText("New name"), "2");
+
+  expect(holdDraftsForLock()).toBe("changes");
 });

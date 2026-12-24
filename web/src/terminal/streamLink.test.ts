@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { StreamHandlers, TerminalStream } from "./stream";
-import { createStreamLink, stableStreamResetMs, type StreamLink } from "./streamLink";
+import { createStreamLink, silenceNoticedWithinMs, stableStreamResetMs, type StreamLink } from "./streamLink";
 
 const streams: { handlers: StreamHandlers; stream: TerminalStream }[] = [];
 vi.mock("./stream", () => ({
@@ -360,6 +360,66 @@ describe("createStreamLink", () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(streams[0]!.stream.send).not.toHaveBeenCalled();
+  });
+
+  // reattachedAfter は、つながっているリンクに before をしてから切り、つなぎ直した直後のリンクを返す。
+  async function reattachedAfter(before: (controller: ReturnType<typeof createStreamLink>, stream: StreamHandlers) => void) {
+    const { controller, links } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+    before(controller, streams[0]!.handlers);
+    streams[0]!.handlers.onClose();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(streams).toHaveLength(2);
+    return { controller, links, reattached: lastLink(links) };
+  }
+
+  it("打ったあと何も届かないまま切れたら、つなぎ直したときに、届いていない入力があるかもしれないと伝える", async () => {
+    const { reattached } = await reattachedAfter((controller) => controller.send("long instructions"));
+    expect(reattached).toEqual({ phase: "live", inputMayBeLost: true });
+  });
+
+  it("打ったあとに出力が届いてから切れたら、入力のことは伝えない", async () => {
+    const { reattached } = await reattachedAfter((controller, stream) => {
+      controller.send("ls");
+      stream.onOutput(new Uint8Array([108, 115]));
+    });
+    expect(reattached).toEqual({ phase: "live" });
+  });
+
+  it("プログラムへの報告（問い合わせへの答え、マウスの動き）だけを送って切れたら、入力のことは伝えない", async () => {
+    const { reattached } = await reattachedAfter((controller) => {
+      controller.report("\u001b[?62;22c");
+      controller.sendBinary("\u001b[M !!");
+    });
+    expect(reattached).toEqual({ phase: "live" });
+  });
+
+  it("切れているあいだに打ったものは送らず、つなぎ直したときに、届いていない入力があるかもしれないと伝える", async () => {
+    const { controller, links } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+    streams[0]!.handlers.onClose();
+    controller.send("lost");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(streams[1]!.stream.send).not.toHaveBeenCalled();
+    expect(lastLink(links)).toEqual({ phase: "live", inputMayBeLost: true });
+  });
+
+  it("打って何も返らないまま長く置いたあとに切れたら、入力のことは伝えない", async () => {
+    const { controller, links } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.send("\u001b");
+    await vi.advanceTimersByTimeAsync(silenceNoticedWithinMs);
+    streams[0]!.handlers.onClose();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(lastLink(links)).toEqual({ phase: "live" });
+  });
+
+  it("一度伝えたら、次に何も打たずに切れたときは伝えない", async () => {
+    const { links } = await reattachedAfter((controller) => controller.send("long instructions"));
+    streams[1]!.handlers.onClose();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(streams).toHaveLength(3);
+    expect(lastLink(links)).toEqual({ phase: "live" });
   });
 
   it("sends what is typed straight to the attached stream", async () => {

@@ -36,7 +36,7 @@ test("gives one named secret to two hosts and writes neither name into the file"
   await openSection(page, "Account passwords");
 
   const passwords = page.getByRole("region", { name: "Account passwords" });
-  await expect(passwords).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No account passwords yet" })).toBeVisible();
   await addCredential(page, { form: "Add an account password", name: "office-vm", valueLabel: "Password", value: "hunter2" });
 
   await expect(passwords.getByRole("button", { name: "Actions for office-vm" })).toBeVisible();

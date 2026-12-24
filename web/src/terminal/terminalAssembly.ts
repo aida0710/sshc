@@ -256,7 +256,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     replaying: () => output.isReplaying(),
     clipboardWritesAllowed: () => live().osc52Enabled,
     identity: () => live().terminalIdentity,
-    reply: (sequence) => send(sequence),
+    reply: (sequence) => reportToProgram(sequence),
     notice: wiring.notice,
     problem: wiring.problem,
     setDirectory: wiring.directory,
@@ -430,8 +430,8 @@ export function assembleTerminal({ container, live, start, wiring }: {
     touchScroll.cancel();
     view.scrollToBottom();
   };
-  // send は、画面を動かさずに送る。プログラムへの答えとプロンプトのカーソルを動かす矢印も送る。xterm.js が受け取った
-  // 打鍵は、xterm.js が一番下へ戻してからここへ来る。
+  // send は、画面を動かさずに送る。プロンプトのカーソルを動かす矢印も送る。xterm.js が受け取った打鍵は、xterm.js が
+  // 一番下へ戻してからここへ来る。
   const send = (text: string) => {
     if (disposed) return;
     // Enter でつなぎ直すあいだ、ほかのキーはどこへも行かない。つなぎ直したシェルに打たれると、コマンドとして
@@ -442,6 +442,12 @@ export function assembleTerminal({ container, live, start, wiring }: {
       return;
     }
     link.send(text);
+  };
+  // reportToProgram は、プログラムへの報告（問い合わせへの答え、マウスの動き）を送る。Enter でつなぎ直すあいだは、受け取る
+  // プログラムがもう無い。
+  const reportToProgram = (text: string) => {
+    if (disposed || live().reconnectByEnter !== null) return;
+    link.report(text);
   };
   // sendTyped は、ユーザーが打ったものを送る。
   const sendTyped = (text: string) => {
@@ -460,7 +466,11 @@ export function assembleTerminal({ container, live, start, wiring }: {
   const stopCoasting = () => touchScroll.cancel();
   const typedKeys = view.onKey(stopCoasting);
   view.textarea?.addEventListener("input", stopCoasting);
-  forwardTerminalData(view, { replaying: output.isReplaying, forward: (data) => send(withModifiers(data, wiring.takeModifiers())) });
+  forwardTerminalData(view, {
+    replaying: output.isReplaying,
+    forward: (data) => send(withModifiers(data, wiring.takeModifiers())),
+    report: reportToProgram,
+  });
   // 届いたものが画面に出たあと、多くても1フレームに1度呼ばれる。流し直した画面もここを通る。
   const secretPromptWatch = view.onWriteParsed(() => wiring.cursorAtSecretPrompt(asksForSecret(textBeforeCursor(view, secretPromptRowsRead))));
   // SGR（1006）なしでマウスの報告を有効にしたプログラムは、既定の形式で報告を受け取る。xterm.js はそれを
@@ -486,7 +496,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
     refuse: () => wiring.problem(translate("terminal.clipboardRefused")),
     nothingToPaste: () => wiring.notice(translate("terminal.pasteEmpty")),
     pasteImages: wiring.pasteImages,
-    // 貼り付けの知らせを有効にしたプログラムへは、貼り付けをプログラムへの答えとして送る。答えの send は画面を
+    // 貼り付けの知らせを有効にしたプログラムへは、貼り付けをプログラムへの答えとして送る。reportToProgram は画面を
     // 動かさないので、ここで一番下へ戻す。
     takePaste: (items) => {
       const taken = kittyClipboard.takePaste(items);

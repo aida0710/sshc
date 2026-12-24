@@ -3,6 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { control, hintText } from "../ui/form";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // QuickCommandSnippetForm は、クイックコマンドのパネルで新しいスニペットを作る欄である。ターミナルで見つけた
 // コマンドを、その場で直してから保存できるよう、コマンドは編集できる欄にする。入れるのは名前とコマンドだけで、
@@ -19,6 +20,7 @@ export function QuickCommandSnippetForm({ initialCommand, saving, disabled, onSa
   const t = useTranslate();
   const [name, setName] = useState("");
   const [command, setCommand] = useState(initialCommand);
+  useInputLostOnLock(name !== "" || command !== initialCommand);
   const filled = name.trim() !== "" && command.trim() !== "";
   return (
     <div className="grid gap-2 rounded-md border border-line p-2">

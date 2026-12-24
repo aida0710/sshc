@@ -21,7 +21,8 @@ export type RunTargetsState = {
   dismissProblem: () => void;
   // retryProblem は、失敗した操作を同じ接続先でやり直す。やり直している間も problem は残る。
   retryProblem: () => Promise<void>;
-  busy: boolean;
+  // adding は、追加している途中の接続先。null なら追加していない。接続先が応答しないと、SSH の接続の上限時間まで続く。
+  adding: string | null;
   // select は、画面が使う sshc エンジンを替える。保存していない下書きがあって、それを残すと決めたときは替えずに
   // false を返す（同じものを選んだときは true）。
   select: (alias: string | null) => boolean;
@@ -82,7 +83,7 @@ export function useRunTargets({
   // 前の失敗の知らせは、操作を始めたときには消さず、済んだか失敗したときに替える。［再試行］の間に知らせが
   // 消えて出直すと、押したボタンの待ちの印が見えず、フォーカスも外れ、開いた［直し方］も閉じるため。
   const [problem, setProblem] = useState<RunTargetProblem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
   const vaultUnlock = useRemoteVaultUnlock();
   const [engineInfoFor, setEngineInfoFor] = useState<string | null>(null);
   const closeEngineInfo = useCallback(() => setEngineInfoFor(null), []);
@@ -131,7 +132,7 @@ export function useRunTargets({
   }, [translate]);
 
   const add = useCallback(async (alias: string) => {
-    setBusy(true);
+    setAdding(alias);
     try {
       await api.add(alias);
       setEngines((current) => current.includes(alias) ? current : [...current, alias]);
@@ -142,7 +143,7 @@ export function useRunTargets({
       report(error, alias, "add");
       return false;
     } finally {
-      setBusy(false);
+      setAdding(null);
     }
   }, [api, report, select]);
 
@@ -169,7 +170,7 @@ export function useRunTargets({
     if (action === "add") await add(alias);
     else await remove(alias);
   }, [add, problem, remove]);
-  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, busy, select, add, remove, api, localVersion, vaultUnlock, unread, others,
+  return { engines, listed: loaded, selected, problem, dismissProblem, retryProblem, adding, select, add, remove, api, localVersion, vaultUnlock, unread, others,
     engineInfo: { openFor: engineInfoFor, ask: setEngineInfoFor, close: closeEngineInfo },
   };
 }

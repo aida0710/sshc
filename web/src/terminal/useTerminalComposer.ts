@@ -2,6 +2,7 @@ import { useRef, useState, type RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 import { composerSendBlock, planComposerSend, type ComposerSendBlock } from "./composerSend";
 import type { StreamLink } from "./streamLink";
 import type { ComposerField } from "./TerminalComposer";
@@ -53,6 +54,8 @@ export function useTerminalComposer({ session, runTarget, link, reconnect, brack
 }): TerminalComposerState {
   const t = useTranslate();
   const [text, setText] = useComposerDraft({ runTarget, sessionId: session.id });
+  // 打った文にはシークレットが入ることがあるので、Vault をロックしているあいだは残さない。
+  useInputLostOnLock(text !== "");
   const [typedSecret, setTypedSecret] = useState("");
   const [cursorAtSecretPrompt, setCursorAtSecretPrompt] = useState(false);
   const fieldRef = useRef<ComposerField>(null);

@@ -5,6 +5,8 @@ import type { StreamLink } from "./streamLink";
 
 // 「接続しました」を出しておく時間。済んだことは出し続けない。読める長さだけ出して消す。
 const restoredShownMs = 1_400;
+// 届いていないかもしれない入力のことも伝えるときの時間。文が長く、打ち直すかどうかも考えるので、長めに出す。
+const lostInputShownMs = 5_000;
 
 // OfflineCoverState は、ターミナルを今どう覆うかである。
 export type OfflineCoverState = {
@@ -12,6 +14,8 @@ export type OfflineCoverState = {
   cover: OfflineCover | null;
   // restored は、覆っていたターミナルがつながり直した直後かである。知らせが「接続しました」と言って消える。
   restored: boolean;
+  // inputMayBeLost は、切れる前か切れているあいだの入力が届いていないかもしれないことである。restored のときだけ真になる。
+  inputMayBeLost: boolean;
 };
 
 function sameCover(left: OfflineCover | null, right: OfflineCover | null): boolean {
@@ -30,22 +34,29 @@ export function useOfflineCover(session: TerminalSession, link: StreamLink): Off
   // 答えを待ち始めた再接続は、つながり直していない。
   const working = session.state === "connected" && link.phase === "live";
   const wasCovered = useRef(covered);
-  const [restored, setRestored] = useState(false);
+  const [restored, setRestored] = useState<{ inputMayBeLost: boolean } | null>(null);
+  // toldLink は、入力のことをもう伝えたリンク。リンクは次に切れるまで同じものが残るので、そのあいだに SSH の接続だけが
+  // 切れてつながり直しても、前の入力のことをまた言わないようにする。
+  const toldLink = useRef<StreamLink | null>(null);
 
   useEffect(() => {
     const justUncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
-    if (covered) setRestored(false);
-    else if (justUncovered && working) setRestored(true);
-  }, [covered, working]);
+    if (covered) setRestored(null);
+    else if (justUncovered && working) {
+      setRestored({ inputMayBeLost: link.phase === "live" && link.inputMayBeLost === true && toldLink.current !== link });
+      toldLink.current = link;
+    }
+  }, [covered, link, working]);
 
   // 消すまでの時間は、出したときから数える。出ているあいだに working が変わっても（［ターミナルを再読み込み］で
   // つなぎ直すあいだなど）、数え続ける。
   useEffect(() => {
-    if (!restored) return;
-    const timer = window.setTimeout(() => setRestored(false), restoredShownMs);
+    if (restored === null) return;
+    const timer = window.setTimeout(() => setRestored(null), restored.inputMayBeLost ? lostInputShownMs : restoredShownMs);
     return () => window.clearTimeout(timer);
   }, [restored]);
 
-  return { cover, restored: restored && !covered };
+  const showsRestored = restored !== null && !covered;
+  return { cover, restored: showsRestored, inputMayBeLost: showsRestored && restored.inputMayBeLost };
 }

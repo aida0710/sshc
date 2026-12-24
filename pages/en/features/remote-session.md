@@ -44,7 +44,7 @@ While a remote session is chosen, **Settings** has separate screens for the clie
 
 1. Install sshc on the host and keep its engine running, for example with `sshc service install`. Using the same version as on the client is the safest choice.
 2. Connect to that host once from a terminal on the client to confirm its host key. Save any passphrase or password it needs in Connections.
-3. Open **Remote session** at the bottom of the sidebar and choose the host from **Add an engine…**. If it cannot be added, the reason appears above **Remote session**. When the sshc engine is not running on the host, **How to fix** lists the commands to run there, each with a button that copies it. Once the engine runs, choose **Try again**. **×** hides the reason.
+3. Open **Remote session** at the bottom of the sidebar and choose the host from **Add an engine…**. Until the host answers, its name and **Connecting** appear above **Remote session**. If it cannot be added, the reason appears above **Remote session**. When the sshc engine is not running on the host, **How to fix** lists the commands to run there, each with a button that copies it. Once the engine runs, choose **Try again**. **×** hides the reason.
 4. Choose the host in the list: the workspaces and sessions become that engine's.
 
 The keyboard switches too. By default Alt+Shift+PageDown / Alt+Shift+PageUp go to the next and previous one, and Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) to the first to ninth in the list; the first is localhost. Typing "remote session" in the command search lists them by connection name as well. Change the keys in **Settings → Keyboard shortcuts**.
@@ -106,6 +106,8 @@ While it waits, the terminal area shows the step and the seconds elapsed.
 - Waiting for the sshc engine on the host: the SSH connection is up. If the engine does not answer, this gives up after 20 seconds.
 
 **Switch back to localhost** works during the wait too. It stops the reads to the host, so the client's screens do not wait for them.
+
+When the host stops answering while you use a terminal, sshc checks the connection and reconnects by itself. If the reconnect notice says **Some input may not have arrived**, check that what you typed last shows on the screen.
 
 ## When the host cannot be reached
 

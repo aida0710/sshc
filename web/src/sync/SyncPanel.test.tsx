@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
 import { showRunTargetForTests } from "../settings/settingsStore";
@@ -1843,4 +1844,18 @@ describe("SyncPanel", () => {
       }),
     );
   });
+});
+
+it("同期の設定を入力中にロックすると、消えることを伝え、保存したあとは伝えない", async () => {
+  render(<SyncPanel api={buildApi(unconfigured, nothingToDo)} />);
+  await userEvent.type(await screen.findByLabelText("Endpoint"), "https://acc.r2.cloudflarestorage.com");
+  expect(holdDraftsForLock()).toBe("changes");
+
+  await userEvent.type(screen.getByLabelText("Bucket name"), "sshc");
+  await userEvent.type(screen.getByLabelText("Access key ID"), "AKID");
+  await userEvent.type(screen.getByLabelText("Secret access key"), "the-secret");
+  await userEvent.click(await screen.findByRole("button", { name: "Check connection" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Verify and save" }));
+
+  await waitFor(() => expect(holdDraftsForLock()).toBe("nothing"));
 });

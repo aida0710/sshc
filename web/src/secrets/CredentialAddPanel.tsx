@@ -10,6 +10,7 @@ import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { Button } from "../ui/surface";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 const headingKeys: Record<CredentialKind, MessageKey> = {
   password: "secrets.addPassword",
@@ -35,6 +36,7 @@ export function CredentialAddPanel({ kind, onStore, onCancel }: {
   const nameInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
+  useInputLostOnLock(name !== "" || secret !== "");
   const [saving, setSaving] = useState(false);
   const compact = useMediaQuery(mobileViewportQuery);
 

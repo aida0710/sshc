@@ -620,6 +620,7 @@ export class SFTPTransferManager {
   // 返す。その要求も届いていないことがあり、覚えておかないと、止めた転送が動き出す。
   private async nextListing(id: string): Promise<boolean> {
     this.connections.get(id)?.suspend();
+    this.ledger.forgetReceivedProgress(id);
     this.ledger.replace(id, { bytesPerSecond: 0, remainingSeconds: -1 });
     this.ledger.setStage(id, "waitingForEngine");
     const controller = new AbortController();
@@ -760,6 +761,7 @@ export class SFTPTransferManager {
       await this.nextListing(id);
       const job = this.ledger.find(id);
       if (job?.status === "completed") return job;
+      this.ledger.setStage(id, "saving");
     }
   }
 
@@ -776,7 +778,9 @@ export class SFTPTransferManager {
   private recordProgress(id: string, transferredBytes: number, totalBytes: number): void {
     const job = this.ledger.find(id);
     if (job === undefined) return;
-    this.ledger.replace(id, this.speed.measure(job, transferredBytes, totalBytes));
+    const progress = this.speed.measure(job, transferredBytes, totalBytes);
+    if (job.direction === "download") this.ledger.setReceivedProgress(id, progress);
+    else this.ledger.replace(id, progress);
   }
 
   // A pause or cancel in flight must land before the next start is asked for.

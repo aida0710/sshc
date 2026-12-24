@@ -1,13 +1,14 @@
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { type CornerReach, type ScreenCorners, useScreenCorners } from "../android/screenCorners";
 import { useTranslate } from "../i18n/context";
 import { readableInkOn } from "../theme/accentColor";
 import type { RemoteSessionIndicator } from "../theme/remoteSessionIndicator";
 
-// スマホの組み方では、ラベルがヘッダーやターミナルの上のバーに重なるので、アプリの上にこの高さの余白を空ける。
-// 高さは index.css の --remote-session-tag-room で、ダイアログも同じだけ下げる。ラベルを出さない（表示なし）ときは空けない。
+// スマホの組み方では、ラベルがヘッダーやターミナルの上のバーに重なるので、アプリの上にラベルの下の端までの余白を空ける。
+// 高さは RemoteSessionFrame が測って入れ、index.css のダイアログも同じだけ下げる。ラベルを出さない（表示なし）ときは空けない。
 export const remoteSessionTagRoom = "mobile-layout:pt-(--remote-session-tag-room)";
+const tagRoomProperty = "--remote-session-tag-room";
 
 // RemoteSessionFrame は、リモートセッションを選んでいる間、画面全体を枠で囲み、上の端にどの sshc エンジンかのラベルを出す。
 // indicator が label のときは枠を描かず、ラベルだけを出す。何も出さない設定（none）では、呼ぶ側がこの部品を出さない。
@@ -24,10 +25,30 @@ export function RemoteSessionFrame({ alias, color, indicator }: {
 }) {
   const t = useTranslate();
   const corners = useScreenCorners();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLSpanElement>(null);
+  // ラベルの高さは決まった値にしない。Android のアプリの WebView は、OS のフォントサイズに合わせて文字と行の高さを拡大
+  // するので、決まった高さだけ空けると、大きくなったラベルがタイトルを隠す。
+  useLayoutEffect(() => {
+    const [frame, label] = [frameRef.current, labelRef.current];
+    if (frame === null || label === null) return;
+    const root = document.documentElement;
+    const keepRoom = () => root.style.setProperty(tagRoomProperty, `${frame.clientTop + label.offsetHeight}px`);
+    keepRoom();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(keepRoom);
+    observer?.observe(label);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(tagRoomProperty);
+    };
+  }, [indicator]);
+  // PC の組み方ではラベルのための余白を空けないので、ラベルの真下にセッションの名前が来る。枠の太さだけ上げて
+  // 枠と重ね、名前との間を空ける。スマホの組み方では、余白がある。
+  const overlapsFrame = indicator === "frame" ? "desktop-layout:-top-[3px]" : "";
   const colors = color === null ? {} : { "--ui-remote": color, "--ui-remote-ink": readableInkOn(color) } as CSSProperties;
   return createPortal(
-    <div aria-hidden="true" data-remote-session-frame={alias} data-remote-session-indicator={indicator} style={{ ...colors, ...roundedToScreen(corners) }} className={`pointer-events-none fixed inset-0 z-above-dialog ${indicator === "frame" ? "border-[3px] border-remote" : ""}`}>
-      <span className="absolute left-1/2 top-0 max-w-[70vw] -translate-x-1/2 truncate rounded-b-md bg-remote px-2.5 text-2xs font-semibold leading-[18px] text-remote-ink">
+    <div ref={frameRef} aria-hidden="true" data-remote-session-frame={alias} data-remote-session-indicator={indicator} style={{ ...colors, ...roundedToScreen(corners) }} className={`pointer-events-none fixed inset-0 z-above-dialog ${indicator === "frame" ? "border-[3px] border-remote" : ""}`}>
+      <span ref={labelRef} className={`absolute left-1/2 top-0 max-w-[70vw] -translate-x-1/2 truncate rounded-b-md bg-remote px-2.5 text-2xs font-semibold leading-[18px] text-remote-ink ${overlapsFrame}`}>
         {t("runTarget.frameLabel", { name: alias })}
       </span>
     </div>,

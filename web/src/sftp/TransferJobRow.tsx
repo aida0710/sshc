@@ -16,7 +16,7 @@ import type { RunTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
 
 const statusLabelKeys: Record<DisplayedTransferStatus, MessageKey> = {
-  queued: "sftp.manager.status.queued", running: "sftp.manager.status.running",
+  queued: "sftp.manager.status.queued", running: "sftp.manager.status.running", saving: "sftp.manager.status.saving",
   reconnecting: "sftp.manager.status.reconnecting", paused: "sftp.manager.status.paused",
   reattach: "sftp.manager.status.reattach", needs_overwrite: "sftp.manager.status.needs_overwrite",
   reconcile: "sftp.manager.status.reconcile", completed: "sftp.manager.status.completed",
@@ -93,7 +93,7 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-ink-muted">
           <span>{capacity}</span>
           {job.bytesPerSecond > 0 ? <span>{formatBytes(job.bytesPerSecond)}/s</span> : null}
-          {job.remainingSeconds >= 0 && job.status === "running" ? <span>{t("sftp.manager.remaining", { duration: formatDuration(job.remainingSeconds, t) })}</span> : null}
+          {job.remainingSeconds >= 0 && displayedStatus === "running" ? <span>{t("sftp.manager.remaining", { duration: formatDuration(job.remainingSeconds, t) })}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className={statusClass(displayedStatus)}>{status}</span>

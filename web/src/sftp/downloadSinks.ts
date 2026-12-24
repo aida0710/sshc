@@ -62,9 +62,11 @@ export class DownloadSinkStore {
     if (sink !== undefined) sink.reset = true;
   }
 
-  // Stops tracking a sink whose file the caller has finished with.
-  release(id: string): void {
+  // finish は、最後まで書いた一時ファイルを確定する。もう書かないので開き直さない（開き直すと、ファイル全体がもう一度
+  // 写される）。閉じた sink は忘れ、受け取り直すときは open が新しく作る。
+  async finish(id: string, sink: DownloadSink): Promise<void> {
     this.sinks.delete(id);
+    await this.commit(sink);
   }
 
   // Closes and deletes the part file, whether or not this store opened it.
@@ -110,10 +112,14 @@ export class DownloadSinkStore {
   // Makes the bytes written so far durable and confirms the file agrees
   // with the position before the engine is told about it.
   async checkpoint(sink: DownloadSink): Promise<void> {
+    await this.commit(sink);
+    sink.writer = await sink.handle.createWritable({ keepExistingData: true });
+    await sink.writer.seek(sink.position);
+  }
+
+  private async commit(sink: DownloadSink): Promise<void> {
     await sink.writer.close();
     const committed = await sink.handle.getFile();
     if (committed.size !== sink.position) throw new Error("sftp_download_checkpoint_failed");
-    sink.writer = await sink.handle.createWritable({ keepExistingData: true });
-    await sink.writer.seek(sink.position);
   }
 }

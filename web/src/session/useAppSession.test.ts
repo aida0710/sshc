@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../api/client";
+import { reportUnsavedInput } from "../routing/draftsAcrossLock";
 import { vaultStatus } from "../testing/vaultStatus";
 import { composerDraftOf, keepComposerDraft } from "../terminal/composerDrafts";
 import { localStorageKeys } from "../ui/browserStorageKeys";
@@ -115,6 +116,18 @@ describe("useAppSession", () => {
     const [path, init] = fetcher.mock.lastCall!;
     expect(path).toBe("/api/v1/session/confirm-registration");
     expect(new Headers(init?.headers).get("X-SSHC-Browser")).toBe(replacedRegistration);
+  });
+
+  it("ロックすると、残せずに消えた入力を伝え、次のロックでは数え直す", async () => {
+    const app = await openReadyApp();
+    reportUnsavedInput("vpn", { draft: null, leftOut: "changes" });
+    act(() => app.current.lock());
+    expect(app.current.discardedByLock).toBe("changes");
+
+    reportUnsavedInput("vpn", null);
+    act(() => app.current.openVault(vaultStatus()));
+    act(() => app.current.lock());
+    expect(app.current.discardedByLock).toBe("nothing");
   });
 
   it("エンジンが再起動しても、登録したブラウザのタブは、そのまま使い続けられる", async () => {

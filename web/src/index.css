@@ -1190,16 +1190,10 @@
   height: var(--app-viewport-height, 100dvh);
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
-/* リモートセッションのラベル（RemoteSessionFrame）の高さ。枠の太さ（3px）とラベルの行の高さ（18px）を足した値。
-   スマホの組み方では、アプリはこの高さを上に空けてラベルの下から始まる（remoteSessionTagRoom）。ダイアログも同じだけ
-   下げ、全画面のもの（SFTP のプレビューなど）の上の端にラベルが重ならないようにする。 */
-:root {
-  --remote-session-tag-room: 21px;
-}
-/* ラベルだけを出す設定では枠が無いので、ラベルの行の高さだけを空ける。 */
-:root:has([data-remote-session-indicator="label"]) {
-  --remote-session-tag-room: 18px;
-}
+/* --remote-session-tag-room は、画面の上の端からリモートセッションのラベルの下の端までの高さ。ラベルを出しているあいだ、
+   RemoteSessionFrame が測って入れる。スマホの組み方では、アプリはこの高さを上に空けてラベルの下から始まる
+   （remoteSessionTagRoom）。ダイアログも同じだけ下げ、全画面のもの（SFTP のプレビューなど）の上の端にラベルが
+   重ならないようにする。 */
 :root:has([data-remote-session-frame]) .sshc-modal-frame {
   @variant mobile-layout {
     top: calc(var(--app-viewport-top, 0px) + var(--remote-session-tag-room));
