@@ -91,7 +91,7 @@ export function WorkspaceRow({
         onClick={onToggle}
         className={`flex min-h-9 min-w-0 grow items-center gap-1 rounded-md px-0.5 text-left text-sm hover:bg-hover md:min-h-[26px] ${draggableCursor}`}
       >
-        <DisclosureChevron expanded={expanded} className="size-[13px] shrink-0 text-ink-faint" />
+        <DisclosureChevron expanded={expanded} className="size-3.5 shrink-0 text-ink-faint" />
         {/* The workspace name labels its sessions, so it stays quieter than they are. */}
         <span title={name} className="min-w-0 grow truncate text-xs font-normal text-ink-faint">{name}</span>
         {hidden ? <span className="sr-only">{t("workspace.hiddenMark")}</span> : null}

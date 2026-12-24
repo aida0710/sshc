@@ -25,7 +25,7 @@ export function KeyBarPreview({ layout, selected, onSelect, disabled }: {
         aria-label={spokenKeyName(t, key)}
         onClick={() => onSelect(isSelected ? null : { row: name, index })}
         className={`${keyShape} ${isSelected ? "bg-select-fill text-ink ring-2 ring-inset ring-accent" : "bg-card text-ink"}`}>
-        <KeyFace barKey={key} iconClassName="size-[15px]" />
+        <KeyFace barKey={key} iconClassName="size-4" />
       </button>
     );
   });

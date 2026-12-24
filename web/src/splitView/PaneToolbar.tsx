@@ -17,11 +17,11 @@ export function PaneToolbar({ title, focusMode, onFocusMode, onRemove }: {
     <div className="flex shrink-0 items-center gap-0.5" data-pane-toolbar>
       {focusMode ? (
         <IconButton label={t("splitView.exitFocus")} size="toolbar" tone="faint" onClick={onFocusMode}>
-          <Icon name="focus" className="size-[15px]" />
+          <Icon name="focus" className="size-4" />
         </IconButton>
       ) : null}
       <IconButton label={removeLabel} size="toolbar" tone="faint" onClick={onRemove}>
-        <Icon name="close" className="size-[15px]" />
+        <Icon name="close" className="size-4" />
       </IconButton>
     </div>
   );

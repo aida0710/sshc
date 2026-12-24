@@ -361,7 +361,7 @@ export function SessionList({
                             // Where this session sits in its split, drawn small; the name is for screen readers.
                             <span data-split-group-badge={splitGroup.number} title={t("splitView.groupName", { number: splitGroup.number })}
                               aria-label={t("splitView.groupName", { number: splitGroup.number })} className="inline-flex shrink-0 items-center">
-                              <SplitLayoutMap root={splitGroup.view.root} highlight={session.id} className="h-[11px] w-4" />
+                              <SplitLayoutMap root={splitGroup.view.root} highlight={session.id} className="h-3 w-4" />
                             </span>
                           )}
                         </>,

@@ -73,7 +73,7 @@ export function RemoteKeyHostPicker({
             <label key={host} className="flex min-w-0 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
-                className="size-[15px] shrink-0 accent-accent"
+                className="size-4 shrink-0 accent-accent"
                 checked={selectedAliases.includes(host)}
                 disabled={busy}
                 onChange={() => onToggle(host)}

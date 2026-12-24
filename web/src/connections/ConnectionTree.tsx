@@ -236,7 +236,7 @@ export function ConnectionTree({
           className={`sticky top-0 z-[1] flex items-center gap-1.5 bg-sidebar px-3.5 pb-1 pt-2.5 text-xs text-ink-faint ${headingDraggable ? draggableCursor : ""}`}
         >
           <span className="flex shrink-0" style={colour === "" ? undefined : { color: colour }}>
-            <Icon name="groups" className="size-[13px]" />
+            <Icon name="groups" className="size-3.5" />
           </span>
           <h3 className="min-w-0 flex-1 truncate font-normal" title={name}>{name}</h3>
         </header>

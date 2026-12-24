@@ -175,7 +175,7 @@ export function OverviewPanel({
               </>
             )}
           >
-            <Icon name="warning" className="size-[15px] shrink-0" />
+            <Icon name="warning" className="size-4 shrink-0" />
             <div className="min-w-0">
               {configProblems === 0 ? null : <p>{t("home.configProblems", { count: configProblems })}</p>}
               {connectionNotices === 0 ? null : <p>{t("home.connectionNotices", { count: connectionNotices })}</p>}

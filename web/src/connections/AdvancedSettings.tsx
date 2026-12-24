@@ -46,7 +46,7 @@ function fieldKey(field: FormField): string {
 
 
 // 1行の追加欄と表の行の、小さな文字の入力欄。
-const compactControl = `${control} h-[30px] py-0`;
+const compactControl = `${control} h-[30px] py-0!`;
 
 // ポート転送の追加欄（種類、待ち受け、転送先、［追加］）の並べ方。1行に並べるのは、転送先に「127.0.0.1:5432」が
 // 収まる幅があるときだけにし、足りなければ2行、スマホの縦の幅では1つずつ縦に積む。1行のとき、種類の列は一番長い
@@ -247,7 +247,7 @@ export function AdvancedSettings({
           {newForwardKind === "dynamic" ? <span /> : (
             <input {...asciiTextEntry} aria-label={t("conn.forwardDestination")} placeholder="127.0.0.1:5432" value={newDestination} disabled={fieldsDisabled} onChange={(event) => setNewDestination(event.currentTarget.value)} className={`${compactControl} font-mono`} />
           )}
-          <Button className="h-[30px] py-0" disabled={fieldsDisabled} onClick={addForward}>{t("advanced.add")}</Button>
+          <Button className="h-[30px] py-0!" disabled={fieldsDisabled} onClick={addForward}>{t("advanced.add")}</Button>
         </div>
         <ForwardRoute placement="page" draft={{ kind: newForwardKind, sshServer: detail.form.entry.identity.alias, listenPort: newListenPort, destination: newDestination }} />
         <p className={`mt-1.5 ${hintText} text-ink-faint`}>
@@ -290,7 +290,7 @@ export function AdvancedSettings({
         <div className="mt-2 grid gap-2 @sm/editor:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]">
           <input {...asciiTextEntry} id="new-directive" aria-label={t("host.newDirective")} placeholder={t("advanced.keywordPlaceholder")} value={newKeyword} disabled={fieldsDisabled} onChange={(event) => setNewKeyword(event.target.value)} className={`${compactControl} font-mono`} />
           <input {...literalTextEntry} id="new-value" aria-label={t("host.newValue")} placeholder={t("advanced.valuePlaceholder")} value={newValue} disabled={fieldsDisabled} onChange={(event) => setNewValue(event.target.value)} className={`${compactControl} font-mono`} />
-          <Button className="h-[30px] py-0" disabled={fieldsDisabled} onClick={addDirective}>{t("advanced.add")}</Button>
+          <Button className="h-[30px] py-0!" disabled={fieldsDisabled} onClick={addDirective}>{t("advanced.add")}</Button>
         </div>
       </EditorSection>
 

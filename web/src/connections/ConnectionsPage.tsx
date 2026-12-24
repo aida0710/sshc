@@ -519,7 +519,7 @@ export function ConnectionsPage({
 
   const newConnectionButton = (enabled: boolean) => (
     <Button kind="primary" className="inline-flex shrink-0 items-center gap-1.5" disabled={!enabled} onClick={beginCreation}>
-      <Icon name="plus" className="size-[15px]" />
+      <Icon name="plus" className="size-4" />
       {t("conn.new")}
     </Button>
   );

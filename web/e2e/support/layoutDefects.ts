@@ -237,7 +237,8 @@ function listLayoutDefects({ ignored }: ListingOptions): LayoutDefect[] {
   // the letters, because where the letters sit in their line is the platform font's: within 1px of the line's middle on
   // Android and Windows, and a pixel higher on Linux at twice the pixel density. What this finds is a mark put off its
   // line by the page itself, such as a margin on a circle as tall as the line.
-  const markCentreTolerancePx = 1;
+  // 行も印も偶数の大きさなので、真ん中は合う。0.5px ずれると、1倍の画面では 1px に丸めて描かれて目に見える。
+  const markCentreTolerancePx = 0.25;
   // How far the rows of one list may differ. Boxes have fractional sizes.
   const rowTolerancePx = 0.5;
 
@@ -286,6 +287,13 @@ function listLayoutDefects({ ignored }: ListingOptions): LayoutDefect[] {
     return range.getClientRects()[0] ?? null;
   };
 
+  // 1行目の枠は字体の高さで、行の高さではない。ブラウザは余りの半分を、端数を切り捨てて上に置くので、戻して行の真ん中を求める。
+  const middleOfLine = (text: Text, line: DOMRect) => {
+    const lineHeight = parseFloat(getComputedStyle(text.parentElement!).lineHeight);
+    if (Number.isNaN(lineHeight)) return (line.top + line.bottom) / 2;
+    return line.top - Math.floor((lineHeight - line.height) / 2) + lineHeight / 2;
+  };
+
   // 印が、2行以上の文のまとまり（名前とアドレス）の真ん中に置かれているか。1行目の枠は字体によって高さが違い、まとまりの
   // 真ん中がその中に入ることもあるので、枠の外にあるかだけでは見分けられない。
   const standsBesideWholeText = (mark: Element, text: Text, line: DOMRect) => {
@@ -309,7 +317,7 @@ function listLayoutDefects({ ignored }: ListingOptions): LayoutDefect[] {
     if (line === null) continue;
     const box = mark.getBoundingClientRect();
     const markMiddle = (box.top + box.bottom) / 2;
-    const lineMiddle = (line.top + line.bottom) / 2;
+    const lineMiddle = middleOfLine(text, line);
     // A mark that stands beside the whole of a text of more lines than one is not lined up with its first line.
     if (markMiddle < line.top || markMiddle > line.bottom || standsBesideWholeText(mark, text, line)) continue;
     const offset = markMiddle - lineMiddle;

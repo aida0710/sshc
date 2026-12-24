@@ -5,13 +5,11 @@ import type { ShownProgramStatus } from "./programStatus";
 import { WorkingMark } from "../ui/WorkingMark";
 import { sessionMarkerClass, sessionWaitsForConnection } from "./sessionStatus";
 
-// The connection dot takes the size of the program status marks, an 11px circle,
-// so a row's name stays in place when a status takes the dot's place and the two
-// look alike in the list. The circle is centred on the 18px name line. Where the
-// letters sit in that line depends on the platform's font: measured, the circle is
-// within 1px of their middle on Android and Windows, and only Linux at twice the
-// pixel density draws the letters a pixel higher.
-const markerCircle = "mt-[3.5px] size-[11px] shrink-0 rounded-full";
+// つながりを示す点は、プログラムの状態の印と同じ12pxの丸の中に描く。点の代わりに印が出ても、行の名前が動かず、一覧で
+// 大きさがそろうためである。丸は、名前の18pxの行の真ん中に、半端の無い位置で置く。半端だと、1倍の画面でブラウザが行より
+// 下に描く。字が行のどこに描かれるかはOSの字体で決まる。測ると、AndroidとWindowsでは丸の真ん中から1px以内で、
+// 画素の細かいLinuxだけが字を1px上に描く。
+const markerCircle = "mt-[3px] size-3 shrink-0 rounded-full";
 
 // The mark that stands for each program status that needs the person: a filled
 // circle with a sign once it waits on them, failed or is done.

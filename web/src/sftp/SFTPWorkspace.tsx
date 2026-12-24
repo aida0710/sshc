@@ -389,13 +389,13 @@ export function SFTPWorkspace({
     <div className="my-auto ml-auto flex shrink-0 items-center gap-1.5">
       {panes.length === 1 && canSplit(panes) ? (
         <Button small title={t("sftp.sideBySideHint")} onClick={openSideBySide} className="inline-flex items-center gap-1.5">
-          <Icon name="splitView" className="size-[13px]" />{t("sftp.sideBySide")}
+          <Icon name="splitView" className="size-3.5" />{t("sftp.sideBySide")}
         </Button>
       ) : null}
       {canCompare ? (
         <Button small aria-label={t("sftp.compare.heading")} title={t("sftp.compare.heading")}
           onClick={requestComparison} className="inline-flex items-center gap-1.5">
-          <Icon name="arrowLeftRight" className="size-[13px]" />{t("sftp.compare.action")}
+          <Icon name="arrowLeftRight" className="size-3.5" />{t("sftp.compare.action")}
         </Button>
       ) : null}
     </div>

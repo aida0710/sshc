@@ -162,7 +162,7 @@ function MenuLink({ item, description, compact, onNavigate }: {
           <span className="block truncate text-sm leading-[18px] text-ink">{label}</span>
           <span id={descriptionId} className={`block truncate text-xs leading-4 ${description.notice ? "text-accent" : "text-ink-faint"}`}>{description.text}</span>
         </span>
-        <Icon name="chevronRight" className="size-[15px] text-ink-faint" />
+        <Icon name="chevronRight" className="size-4 text-ink-faint" />
       </a>
     </li>
   );

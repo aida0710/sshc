@@ -336,7 +336,7 @@ export function SnippetsPanel({
 
   const addButton = (
     <Button kind="primary" className="inline-flex shrink-0 items-center gap-1.5" onClick={() => show({ kind: "new" })}>
-      <Icon name="plus" className="size-[15px]" />
+      <Icon name="plus" className="size-4" />
       {t("snippets.new")}
     </Button>
   );

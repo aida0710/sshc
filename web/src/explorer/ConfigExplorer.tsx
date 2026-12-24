@@ -435,7 +435,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
 
   const createButton = (enabled: boolean) => (
     <Button className="inline-flex shrink-0 items-center gap-1.5" disabled={!enabled} onClick={beginCreation}>
-      <Icon name="plus" className="size-[15px]" />
+      <Icon name="plus" className="size-4" />
       {t("explorer.createFile")}
     </Button>
   );

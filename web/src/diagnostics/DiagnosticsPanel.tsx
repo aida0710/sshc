@@ -325,7 +325,7 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
           <ul className="divide-y divide-line">
             {config.files.map((file) => (
               <li key={file.path} className="flex items-baseline gap-2 py-2.5 font-mono text-xs text-ink-muted">
-                <span className={`size-1.5 shrink-0 -translate-y-px rounded-full ${file.missing ? "bg-notice-ink" : "bg-live"}`} />
+                <span className={`mt-[5px] size-1.5 shrink-0 self-start rounded-full ${file.missing ? "bg-notice-ink" : "bg-live"}`} />
                 <span title={file.path} className="min-w-0 [overflow-wrap:anywhere]">{relativeConfigPath(config.root, file.path)}</span>
                 {file.missing ? <span className="shrink-0 text-notice-ink">{t("diag.missingSuffix")}</span> : null}
               </li>

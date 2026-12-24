@@ -28,8 +28,8 @@ export function SessionSettingsSection({ terminalSessions, showHeading }: { term
       <p className="max-w-2xl text-sm leading-6 text-ink-muted">{t("desktop.closeAllNote")}</p>
       {terminalSessions.sessions.length === 0 ? null : <div className="mt-3"><SessionNamesList sessions={terminalSessions.sessions} label={t("desktop.openSessions")} /></div>}
       <ActionArea start={(
-        <p role="status" className="text-sm text-ink-muted">
-          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-live" />
+        <p role="status" className="flex items-center gap-2 text-sm text-ink-muted">
+          <span className="size-2 shrink-0 rounded-full bg-live" />
           {t("desktop.openCount", { count: terminalSessions.sessions.length })}
         </p>
       )}>

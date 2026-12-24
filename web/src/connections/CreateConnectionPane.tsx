@@ -100,7 +100,7 @@ export function CreateConnectionPane({
       <div ref={scrollArea} className={`-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 ${formGoesOn ? scrollFade.bottom : ""}`}>
         <header className="mb-3.5 flex items-center gap-2.5">
           <span aria-hidden="true" className="flex size-[34px] shrink-0 items-center justify-center rounded-inset bg-select-fill text-accent">
-            <Icon name="plus" className="size-[17px]" />
+            <Icon name="plus" className="size-4" />
           </span>
           <div className="min-w-0">
             <h3 id="create-connection-heading" className="text-base font-semibold text-ink">{t("conn.createTitle")}</h3>

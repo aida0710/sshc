@@ -146,14 +146,14 @@ export function SFTPToolbar({
         {content ?? <>
           <IconButton label={t(mobile ? "sftp.parentDirectory" : "sftp.back")} size={mobile ? "barLarge" : "toolbar"}
             disabled={busy || locked || (mobile ? !canParent : !browser.canBack)} onClick={() => { if (mobile) onParent?.(); else void browser.back(); }}>
-            <Icon name={mobile ? "arrowUp" : "arrowLeft"} className={mobile ? "size-4" : "size-[15px]"} />
+            <Icon name={mobile ? "arrowUp" : "arrowLeft"} className="size-4" />
           </IconButton>
           {mobile ? null : <IconButton label={t("sftp.forward")} size="toolbar"
-            disabled={busy || locked || !browser.canForward} onClick={() => void browser.forward()}><Icon name="arrowRight" className="size-[15px]" /></IconButton>}
+            disabled={busy || locked || !browser.canForward} onClick={() => void browser.forward()}><Icon name="arrowRight" className="size-4" /></IconButton>}
           {pathField}
           <VPNRoute name={vpnProfile} className="max-w-24" />
           {mobile || pathEditing ? null : <IconButton label={t("sftp.refreshDirectory")} size="toolbar"
-            disabled={navigationDisabled} onClick={refresh}><Icon name="sync" className="size-[15px]" /></IconButton>}
+            disabled={navigationDisabled} onClick={refresh}><Icon name="sync" className="size-4" /></IconButton>}
           {pathEditing ? null : <>{leading}<div className="flex shrink-0 items-center gap-1">{actions}</div></>}
         </>}
       </div>

@@ -47,7 +47,7 @@ export function StartTiles({ heading, headingLevel: Heading = "h3", brand = fals
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-ui text-ink-muted @2xl:justify-start @2xl:border-t @2xl:border-line @2xl:pt-3.5">
           <span>{alternative.lead}</span>
           <Button className="inline-flex items-center gap-1.5" onClick={alternative.onSelect}>
-            <Icon name={alternative.icon} className="size-[15px] shrink-0" />
+            <Icon name={alternative.icon} className="size-4 shrink-0" />
             {alternative.label}
           </Button>
         </div>

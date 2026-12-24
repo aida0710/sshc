@@ -11,9 +11,9 @@ export function KeyFace({ barKey, iconClassName }: { barKey: KeyBarKey; iconClas
       return <Icon name={face.icon} className={`mx-auto ${iconClassName}`} />;
     case "iconOverText":
       return (
-        <span className="flex flex-col items-center leading-none">
+        <span className="flex flex-col items-center">
           <Icon name={face.icon} className="size-3" />
-          <span className="text-2xs">{face.text}</span>
+          <span className="text-2xs leading-3">{face.text}</span>
         </span>
       );
     default:

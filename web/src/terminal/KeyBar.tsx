@@ -221,7 +221,7 @@ function ModifierKeyButton({ barKey, name, latch, onTap }: { barKey: KeyBarKey; 
       onClick={onTap}
       className={`relative ${keyShape} ${modifierKeyColors(latch)}`}
     >
-      <KeyFace barKey={barKey} iconClassName="size-[15px]" />
+      <KeyFace barKey={barKey} iconClassName="size-4" />
       <ModifierLockLine locked={latch === "locked"} />
     </button>
   );
@@ -252,7 +252,7 @@ function DirectInputButton({ on, pinned, onTap }: { on: boolean; pinned: boolean
       onClick={onTap}
       className={`${keyShape} ${pinned ? pinnedKeyWidth : ""} ${on ? directInputOn : idleKey}`}
     >
-      <KeyFace barKey={{ key: "DirectInput" }} iconClassName="size-[15px]" />
+      <KeyFace barKey={{ key: "DirectInput" }} iconClassName="size-4" />
     </button>
   );
 }
@@ -270,7 +270,7 @@ function BarKeyButton({ barKey, onPress }: { barKey: KeyBarKey; onPress: (key: K
       onClick={() => onPress(barKey)}
       className={`${keyShape} ${idleKey} truncate px-0.5`}
     >
-      <KeyFace barKey={barKey} iconClassName="size-[15px]" />
+      <KeyFace barKey={barKey} iconClassName="size-4" />
     </button>
   );
 }

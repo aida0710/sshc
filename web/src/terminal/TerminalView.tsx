@@ -881,7 +881,7 @@ export function TerminalView({
         {mobile ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
-            <Icon name="search" className="size-[15px]" />
+            <Icon name="search" className="size-4" />
           </IconButton>
         )}
         {mobile && notices.severity !== null ? (

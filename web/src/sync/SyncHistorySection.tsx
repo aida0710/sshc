@@ -99,7 +99,7 @@ export function SyncHistorySection({
                   key={revision.key}
                   className="relative border-l-2 border-line pl-4"
                 >
-                  <span className="absolute -left-[5px] top-4 h-2 w-2 rounded-full bg-accent" />
+                  <span className="absolute -left-[5px] top-[15px] size-2 rounded-full bg-accent" />
                   <button
                     type="button"
                     disabled={busy}
@@ -111,7 +111,8 @@ export function SyncHistorySection({
                     }`}
                   >
                     <span className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-ink">
+                      {/* 行の高さはバッジと同じにする。列が狭くてバッジが折り返しても、左の点が名前の行の真ん中に来る。 */}
+                      <span className="font-mono text-xs font-semibold leading-5 text-ink">
                         {revision.revision.slice(0, 12)}
                       </span>
                       <span className={tagClass("neutral")}>

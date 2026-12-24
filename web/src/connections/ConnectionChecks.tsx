@@ -142,7 +142,7 @@ function CheckLine({ passed, text, detail = "" }: { passed: boolean; text: strin
   return (
     <p role="status" className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-[18px] ${passed ? "text-success" : "text-notice-ink"}`}>
       <span className="flex items-baseline gap-1.5">
-        <Icon name={passed ? "check" : "warning"} className="size-3.5 shrink-0 translate-y-0.5" />
+        <Icon name={passed ? "check" : "warning"} className="mt-0.5 size-3.5 shrink-0 self-start" />
         {text}
       </span>
       {detail === "" ? null : <span className="font-mono text-xs text-ink-faint">{detail}</span>}

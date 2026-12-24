@@ -137,7 +137,7 @@ export function KeyBarConfig({ presetId }: { presetId: string }) {
                   <button key={key.key ?? key.text} type="button" disabled={unavailable || isPlaced(layout, key)}
                     aria-label={spokenKeyName(t, key)} onClick={() => place(key)}
                     className="flex h-9 min-w-10 items-center justify-center rounded-md border border-line bg-card px-2 font-mono text-xs text-ink">
-                    <KeyFace barKey={key} iconClassName="size-[15px]" />
+                    <KeyFace barKey={key} iconClassName="size-4" />
                   </button>
                 ))}
               </div>

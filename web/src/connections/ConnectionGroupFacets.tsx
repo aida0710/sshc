@@ -131,7 +131,7 @@ export function ConnectionGroupFacets({
           >
             {gutter}
             <span className={`flex shrink-0 ${active && node.colour === "" ? "text-accent" : ""}`} style={node.colour === "" ? undefined : { color: node.colour }}>
-              <Icon name="groups" className="size-[15px]" />
+              <Icon name="groups" className="size-4" />
             </span>
             <span className="min-w-0 flex-1 truncate">{node.label}</span>
             {tucked ? <span className="shrink-0 text-2xs text-ink-faint">{t("tree.hiddenMark")}</span> : null}
@@ -185,7 +185,7 @@ export function ConnectionGroupFacets({
       <div data-connection-facets className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
         <button type="button" aria-label={t("tree.allConnections")} aria-pressed={allActive} onClick={() => onScopeChange({ kind: "all" })} className={`${facetLook(allActive)} max-xl:hidden`}>
           {gutter}
-          <Icon name="groups" className={`size-[15px] shrink-0 ${allActive ? "text-accent" : ""}`} />
+          <Icon name="groups" className={`size-4 shrink-0 ${allActive ? "text-accent" : ""}`} />
           <span className="min-w-0 flex-1 truncate">{t("tree.allConnections")}</span>
           <span className="shrink-0 font-mono text-xs font-normal text-ink-faint">{decorated.length}</span>
         </button>
@@ -193,7 +193,7 @@ export function ConnectionGroupFacets({
         <div {...drag.dropHandlers("")} className={`rounded-md ${dropTargetLook({ accepts: drag.accepts(""), over: drag.isOver("") })}`}>
           <button type="button" aria-label={t("tree.ungrouped")} aria-pressed={ungroupedActive} onClick={() => onScopeChange({ kind: "ungrouped" })} className={facetLook(ungroupedActive)}>
             {gutter}
-            <Icon name="groups" className={`size-[15px] shrink-0 ${ungroupedActive ? "text-accent" : ""}`} />
+            <Icon name="groups" className={`size-4 shrink-0 ${ungroupedActive ? "text-accent" : ""}`} />
             <span className="min-w-0 flex-1 truncate">{t("tree.ungrouped")}</span>
             <span className="shrink-0 font-mono text-xs font-normal text-ink-faint">{ungrouped}</span>
           </button>
