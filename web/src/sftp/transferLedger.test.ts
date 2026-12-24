@@ -46,3 +46,15 @@ describe("the notices of the transfers this page finished", () => {
     expect(ledger.noticeSnapshot()).toEqual([]);
   });
 });
+
+describe("a download this page has received and is saving", () => {
+  it("受け取った量はそのままにし、直前の速度と残り時間は出さない", () => {
+    const ledger = new TransferLedger();
+    ledger.replaceServer({ ...job("running"), direction: "download", transferredBytes: 0 });
+    ledger.setReceivedProgress("alpha", { transferredBytes: 100, totalBytes: 100, bytesPerSecond: 4096, remainingSeconds: 0 });
+    expect(ledger.snapshot()[0]).toMatchObject({ transferredBytes: 100, bytesPerSecond: 4096 });
+
+    ledger.setStage("alpha", "saving");
+    expect(ledger.snapshot()[0]).toMatchObject({ transferredBytes: 100, bytesPerSecond: 0, remainingSeconds: -1 });
+  });
+});

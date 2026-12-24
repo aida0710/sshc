@@ -208,10 +208,11 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
         )}
         {onNavigateLocation === undefined ? null : <IconButton label={t("sftp.manager.settings")} size="panel" onClick={openSettings}><Icon name="settings" className="size-4" /></IconButton>}
         <div className="ml-auto">
-          {hasMenuActions ? <IconButton label={t("sftp.manager.actions")} size="panel" className="focus:bg-select-fill" ref={menuTrigger} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>
+          {/* ダウンロードを保存に渡してから完了を伝え終えるまでの短いあいだは、選べる操作が無い。隣のボタンがずれないよう、残して無効にする。 */}
+          {jobs.length > 0 ? <IconButton label={t("sftp.manager.actions")} size="panel" disabled={!hasMenuActions} className="focus:bg-select-fill" ref={menuTrigger} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((value) => !value)}>
             <Icon name="moreHorizontal" className="size-4" />
           </IconButton> : null}
-          {menuOpen ? (
+          {menuOpen && hasMenuActions ? (
             <MenuPanel label={t("sftp.manager.actions")} anchorRef={menuTrigger} onClose={() => setMenuOpen(false)}>
               {canPause ? <MenuItem onSelect={() => { setMenuOpen(false); void runControl(() => sftpTransferManager.pauseAll()); }}>{t("sftp.manager.pauseAll")}</MenuItem> : null}
               {canResume ? <MenuItem onSelect={() => { setMenuOpen(false); void runControl(() => sftpTransferManager.resumeAll()); }}>{t("sftp.manager.resumeAll")}</MenuItem> : null}

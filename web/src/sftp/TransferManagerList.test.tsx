@@ -376,6 +376,20 @@ describe("the transfer queue", () => {
     expect(screen.queryByText("Transferring…")).not.toBeInTheDocument();
   });
 
+  it("keeps the queue's menu button in its place, but disabled, while no transfer takes an action", async () => {
+    manager.setJobs([job("whole.iso", { status: "running", stage: "saving", allowedActions: ["cancel"] })]);
+    render(<TransferManagerList />);
+    await userEvent.click(screen.getByRole("button", { name: "Transfer queue actions" }));
+    expect(screen.getByRole("menuitem", { name: "Cancel all" })).toBeVisible();
+
+    act(() => manager.setJobs([job("whole.iso", { status: "running", stage: "saving", allowedActions: [] })]));
+    expect(screen.getByRole("button", { name: "Transfer queue actions" })).toBeDisabled();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    act(() => manager.setJobs([]));
+    expect(screen.queryByRole("button", { name: "Transfer queue actions" })).not.toBeInTheDocument();
+  });
+
   it("says that a transfer waits to reconnect while the engine still lists it as running", () => {
     manager.setJobs([job("cut", { status: "running", stage: "waitingForEngine" })]);
     render(<TransferManagerList />);

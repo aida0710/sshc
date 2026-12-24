@@ -20,7 +20,7 @@ func (m *TransferManager) PrepareOwnedDownload(ctx context.Context, id, alias, r
 		prepared, err := m.Service.prepareDownload(ctx, DownloadRequest{
 			Alias: alias, RemotePath: remotePath, TemporaryDirectory: directory,
 			Reserve: func(size int64) error {
-				if err := ensureSpoolSpace(directory, size); err != nil {
+				if err := m.spool.ensureSpace(directory, size); err != nil {
 					return err
 				}
 				if err := m.spool.reserve(size); err != nil {
@@ -90,10 +90,14 @@ func (m *TransferManager) PrepareOwnedArchive(ctx context.Context, id, alias, re
 		}
 		service := *m.Service
 		service.selectedExclusions = patterns
+		limit, err := m.spool.archiveLimit(directory)
+		if err != nil {
+			return nil, 0, err
+		}
 		if err := m.spool.reserve(maxArchiveSpoolBytes); err != nil {
 			return nil, 0, err
 		}
-		prepared, err := service.prepareArchive(ctx, alias, remotePath, directory, maxArchiveSpoolBytes)
+		prepared, err := service.prepareArchive(ctx, alias, remotePath, directory, limit)
 		if err != nil {
 			m.spool.release(maxArchiveSpoolBytes)
 			return nil, 0, err

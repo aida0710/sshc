@@ -81,6 +81,7 @@ export class DownloadPlane {
     const { ledger } = this.context;
     try { await this.receiveAndSave(id); }
     finally {
+      ledger.setHandedOver(id, false);
       ledger.clearStage(id);
       ledger.forgetReceivedProgress(id);
     }
@@ -112,12 +113,16 @@ export class DownloadPlane {
       if (ledger.find(id) === undefined) return;
     }
     await this.stream(id, sink, chunks);
+    const parts = sink !== null ? [await sink.handle.getFile()] : chunks.map((chunk) => new Uint8Array(chunk));
+    // キャンセルが効くのは、ここまでである。頼んだキャンセルの答えを待たずに渡すと、キャンセルしたファイルが保存される。
+    await this.context.settleStop(id);
     job = ledger.find(id);
     if (job === undefined || job.status !== "running") return;
-    const parts = sink !== null ? [await sink.handle.getFile()] : chunks.map((chunk) => new Uint8Array(chunk));
+    ledger.setHandedOver(id, true);
     let save;
     try { save = await this.api.saveDownload(job.remotePath, job.kind === "folder", parts); }
     catch (error) {
+      ledger.setHandedOver(id, false);
       if (error instanceof AndroidSaveCancelled) {
         ledger.replaceServer(await this.api.updateTransfer(id, "cancel"));
         await this.discard(id);

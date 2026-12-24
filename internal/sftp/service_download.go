@@ -51,22 +51,20 @@ func (download *PreparedDownload) Close() error {
 
 type boundedArchiveWriter struct {
 	destination io.Writer
-	remaining   int64
+	limit       spoolLimit
+	written     int64
 }
 
 func (writer *boundedArchiveWriter) Write(contents []byte) (int, error) {
-	if int64(len(contents)) > writer.remaining {
-		return 0, ErrTransferTooLarge
+	if int64(len(contents)) > writer.limit.bytes-writer.written {
+		return 0, writer.limit.exceeded
 	}
 	written, err := writer.destination.Write(contents)
-	writer.remaining -= int64(written)
+	writer.written += int64(written)
 	return written, err
 }
 
-func (s Service) prepareArchive(ctx context.Context, alias, remotePath, temporaryDirectory string, maxBytes int64) (_ *PreparedDownload, resultErr error) {
-	if maxBytes <= 0 {
-		return nil, ErrInvalidTransfer
-	}
+func (s Service) prepareArchive(ctx context.Context, alias, remotePath, temporaryDirectory string, limit spoolLimit) (_ *PreparedDownload, resultErr error) {
 	temporary, err := os.CreateTemp(temporaryDirectory, "archive-*.part")
 	if err != nil {
 		return nil, err
@@ -78,7 +76,7 @@ func (s Service) prepareArchive(ctx context.Context, alias, remotePath, temporar
 		}
 	}()
 	hash := sha256.New()
-	destination := &boundedArchiveWriter{destination: io.MultiWriter(temporary, hash), remaining: maxBytes}
+	destination := &boundedArchiveWriter{destination: io.MultiWriter(temporary, hash), limit: limit}
 	if _, err := s.DownloadArchive(ctx, alias, remotePath, destination); err != nil {
 		return nil, err
 	}

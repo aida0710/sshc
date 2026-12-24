@@ -41,6 +41,8 @@ export type TransferPlaneContext = {
   // Records bytes moved so far; a negative total leaves the total as is.
   progress(id: string, transferredBytes: number, totalBytes: number): void;
   reconcile(): Promise<void>;
+  // 頼んでいる一時停止かキャンセルの答えを待つ。届かなかったと分かれば、止めた転送として AbortError を投げる。
+  settleStop(id: string): Promise<void>;
   // 保存を終えたダウンロードの完了を伝える。届かなければ、届くようになるのを待って送り直す。
   complete(id: string): Promise<TransferJob>;
 };

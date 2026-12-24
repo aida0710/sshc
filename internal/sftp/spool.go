@@ -44,6 +44,8 @@ type downloadSpool struct {
 	// ErrSpoolUnavailable and never fall back to a shared temporary
 	// directory, which would bypass the crash cleanup and the quota.
 	rootErr error
+	// freeBytes は、spool のあるディスクの空きを返す。テストが空きの少ないディスクを作れるように差し替えられる。
+	freeBytes func(directory string) (uint64, error)
 
 	mutex         sync.Mutex
 	directory     string
@@ -53,7 +55,7 @@ type downloadSpool struct {
 }
 
 func newDownloadSpool(spoolRoot string) *downloadSpool {
-	spool := &downloadSpool{root: spoolRoot}
+	spool := &downloadSpool{root: spoolRoot, freeBytes: spoolFreeBytes}
 	if spoolRoot == "" {
 		spool.rootErr = errNoDownloadSpoolRoot
 		return spool
@@ -171,17 +173,38 @@ func reserveDownloadSpool(spoolRoot, current string, currentReserved, size, limi
 // fits exactly does not leave the filesystem under the engine full.
 const spoolSpaceHeadroom = uint64(64 << 20)
 
-// ensureSpoolSpace refuses a download the spool's filesystem cannot hold
-// before any of it is written. Downloads reserved at the same moment can
-// still run out together; spoolWriteError reports that case the same way.
-func ensureSpoolSpace(directory string, size int64) error {
-	available, err := spoolFreeBytes(directory)
+// ensureSpace は、spool のファイルシステムに入り切らないダウンロードを、書き始める前に断る。同時に始めたダウンロードが
+// 合わせて空きを使い切ることは残り、そのときは spoolWriteError が同じエラーで知らせる。
+func (spool *downloadSpool) ensureSpace(directory string, size int64) error {
+	available, err := spool.freeBytes(directory)
 	if err != nil {
 		// Not knowing the free space is no reason to refuse; a full disk is
 		// still reported when the write fails.
 		return nil
 	}
 	return checkSpoolSpace(available, size)
+}
+
+// spoolLimit は、spool へ書いてよいバイト数と、それを超えたときに返すエラー。
+type spoolLimit struct {
+	bytes    int64
+	exceeded error
+}
+
+// archiveLimit は、ZIP を書いてよい大きさを返す。ZIP の大きさは作り終えるまで分からないので、足りるかを始める前に
+// 確かめる代わりに、空きが spoolSpaceHeadroom まで減る所で止める。
+func (spool *downloadSpool) archiveLimit(directory string) (spoolLimit, error) {
+	limit := spoolLimit{bytes: maxArchiveSpoolBytes, exceeded: ErrTransferTooLarge}
+	available, err := spool.freeBytes(directory)
+	if err != nil || checkSpoolSpace(available, limit.bytes) == nil {
+		// 空きが分からないことは、断る理由にしない（ensureSpace と同じ）。
+		return limit, nil
+	}
+	// 1 バイトも書けないディスクなら、接続する前に断る。
+	if err := checkSpoolSpace(available, 1); err != nil {
+		return spoolLimit{}, err
+	}
+	return spoolLimit{bytes: int64(available - spoolSpaceHeadroom), exceeded: ErrSpoolFull}, nil
 }
 
 func checkSpoolSpace(available uint64, size int64) error {

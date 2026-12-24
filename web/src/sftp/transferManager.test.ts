@@ -21,6 +21,7 @@ import { minimumDownloadCheckpointBytes } from "./downloadCheckpointInterval";
 import { browserSaveRetentionMs } from "./downloadPlane";
 import { SFTPTransferManager, queuesToFollow } from "./transferManager";
 import { maxTransferJobs } from "./transferSelectionLimit";
+import { uploadChunkBytes } from "./uploadFingerprint";
 
 // Exercise the same waiting transition without a production one-second backoff.
 const testReconnectDelayMs = 10;
@@ -714,6 +715,132 @@ describe("SFTPTransferManager engine ownership", () => {
     });
   });
 
+  describe("while a received download is being saved", () => {
+    // 答えを、answer を呼ぶまで返さない要求に替える。
+    function heldAnswer<Call extends (...args: never[]) => Promise<unknown>>(call: { getMockImplementation(): Call | undefined; mockImplementation(next: Call): unknown }, held: (...args: Parameters<Call>) => boolean = () => true) {
+      const original = call.getMockImplementation()!;
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => { answer = resolve; });
+      call.mockImplementation((async (...args: Parameters<Call>) => {
+        const result = await original(...args);
+        if (held(...args)) await answered;
+        return result;
+      }) as Call);
+      return () => answer();
+    }
+    const download = { alias: "pelican", remotePath: "/srv/backup.iso", kind: "file" as const, totalBytes: 4 };
+    const requested = (api: ReturnType<typeof engineAPI>) => api.updateTransfer.mock.calls.map(([, action]) => action);
+
+    it("offers to cancel but not to pause while the engine checks the file, and does not save a cancelled one", async () => {
+      const files = privateFileSystem();
+      const api = engineAPI();
+      const finishCheck = heldAnswer(api.checkpointDownload);
+      const manager = new SFTPTransferManager(api);
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("saving"));
+      expect(manager.getSnapshot()[0]?.allowedActions).toEqual(["cancel"]);
+      await manager.pauseAll();
+      await manager.pause(id);
+      expect(requested(api)).not.toContain("pause");
+
+      await manager.cancel(id);
+      finishCheck();
+      await vi.waitFor(() => expect(manager.hasBrowserTransfers()).toBe(false));
+      await manager.reconcile();
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.saveDownload).not.toHaveBeenCalled();
+      expect([...files.keys()]).toEqual([]);
+    });
+
+    it("does not save a file whose cancellation the engine answers only after the check", async () => {
+      const api = engineAPI();
+      const finishCheck = heldAnswer(api.checkpointDownload);
+      const finishCancel = heldAnswer(api.updateTransfer, (_, action) => action === "cancel");
+      const manager = new SFTPTransferManager(api);
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("saving"));
+      const cancelling = manager.cancel(id);
+      finishCheck();
+      await new Promise((resolve) => setTimeout(resolve, repeatedStartWatchMs));
+      finishCancel();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.saveDownload).not.toHaveBeenCalled();
+    });
+
+    it("does not save a file whose cancellation did not arrive during the check, and cancels it once the engine answers", async () => {
+      const api = engineAPI();
+      const finishCheck = heldAnswer(api.checkpointDownload);
+      const update = api.updateTransfer.getMockImplementation()!;
+      let refuse = true;
+      api.updateTransfer.mockImplementation(async (id, action, options) => {
+        if (action === "cancel" && refuse) throw new ApiError("vault_locked", 409, null);
+        return update(id, action, options);
+      });
+      const manager = new SFTPTransferManager(api);
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("saving"));
+      const cancelling = manager.cancel(id);
+      finishCheck();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      refuse = false;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.saveDownload).not.toHaveBeenCalled();
+    });
+
+    it("offers neither once the file is handed over to be saved", async () => {
+      const api = engineAPI();
+      const finishSaving = heldAnswer(api.saveDownload);
+      const manager = new SFTPTransferManager(api);
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(api.saveDownload).toHaveBeenCalledOnce());
+      await manager.reconcile();
+      expect(manager.getSnapshot()[0]).toMatchObject({ status: "running", stage: "saving", allowedActions: [] });
+      await manager.cancelAll();
+      await manager.cancel(id);
+      expect(requested(api)).not.toContain("cancel");
+
+      finishSaving();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+      expect(manager.getSnapshot()[0]?.allowedActions).toEqual(["remove"]);
+    });
+
+    it("offers neither while a saved file waits for the engine to hear that it is complete", async () => {
+      const api = engineAPI();
+      const update = api.updateTransfer.getMockImplementation()!;
+      let refuse = true;
+      api.updateTransfer.mockImplementation(async (id, action, options) => {
+        if (action === "complete" && refuse) throw new ApiError("vault_locked", 409, null);
+        return update(id, action, options);
+      });
+      const manager = new SFTPTransferManager(api);
+      await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      expect(manager.getSnapshot()[0]?.allowedActions).toEqual([]);
+      refuse = false;
+      await manager.reconcile();
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("completed"));
+    });
+
+    it("can be cancelled again when saving fails and the download waits to be told to the engine", async () => {
+      const api = engineAPI();
+      const update = api.updateTransfer.getMockImplementation()!;
+      api.saveDownload.mockRejectedValue(new Error("sftp_download_storage_unsupported"));
+      api.updateTransfer.mockImplementation(async (id, action, options) => {
+        if (action === "fail") throw new ApiError("vault_locked", 409, null);
+        return update(id, action, options);
+      });
+      const manager = new SFTPTransferManager(api);
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      expect(manager.getSnapshot()[0]?.allowedActions).toEqual(["pause", "cancel"]);
+      await manager.cancel(id);
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+    });
+  });
+
   describe("while the engine cannot be told what happened to a transfer", () => {
     // refusing の理由を入れているあいだ、sshcエンジンへの要求をすべて断る。
     function interruptibleEngine() {
@@ -732,6 +859,7 @@ describe("SFTPTransferManager engine ownership", () => {
       refusable(api.startUpload);
       refusable(api.appendUpload);
       refusable(api.completeUpload);
+      refusable(api.cancelUpload);
       return { api, connection };
     }
     const remoteUnreachable = () => new ApiError("remote_engine_unreachable", 502, null);
@@ -748,6 +876,12 @@ describe("SFTPTransferManager engine ownership", () => {
         await options.onChunk(new TextEncoder().encode("data"), 4);
         return { bytes: 4, total: 4 };
       });
+    }
+    // 押した一時停止かキャンセルを、sshcエンジンが断り終えるまで待つ。
+    async function stopRefused(api: ReturnType<typeof engineAPI>) {
+      const actions = api.updateTransfer.mock.calls.map(([, action]) => action);
+      const asked = Math.max(actions.lastIndexOf("pause"), actions.lastIndexOf("cancel"));
+      await expect(api.updateTransfer.mock.results[asked]!.value).rejects.toThrow();
     }
     const download = { alias: "edge", remotePath: "/large.bin", kind: "file" as const, totalBytes: 4 };
     const upload = () => [{ alias: "edge", remotePath: "/up.bin", localName: "up.bin", file: new File(["payload"], "up.bin") }];
@@ -862,12 +996,13 @@ describe("SFTPTransferManager engine ownership", () => {
       const id = await manager.addDownload(download);
       await vi.waitFor(() => expect(api.streamDownload).toHaveBeenCalledOnce());
       connection.refusing = remoteUnreachable;
-      await expect(manager.pause(id)).rejects.toThrow("remote_engine_unreachable");
+      const pausing = manager.pause(id);
       await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
 
       connection.refusing = null;
       await manager.reconcile();
-      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      await pausing;
+      expect(manager.getSnapshot()[0]?.status).toBe("paused");
       expect(api.streamDownload).toHaveBeenCalledOnce();
     });
 
@@ -880,11 +1015,13 @@ describe("SFTPTransferManager engine ownership", () => {
       await manager.reconcile();
       const id = await manager.addDownload(download);
       await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
-      await expect(manager.pause(id)).rejects.toThrow("remote_engine_unreachable");
+      const pausing = manager.pause(id);
+      await stopRefused(api);
 
       connection.refusing = null;
       await manager.reconcile();
-      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      await pausing;
+      expect(manager.getSnapshot()[0]?.status).toBe("paused");
       expect(api.streamDownload).toHaveBeenCalledOnce();
     });
 
@@ -898,12 +1035,248 @@ describe("SFTPTransferManager engine ownership", () => {
       connection.refusing = refusal;
       const id = await manager.addDownload(download);
       await vi.waitFor(() => expect(manager.getSnapshot()[0]).toMatchObject({ status: "queued", stage: "waitingForEngine" }));
-      await expect(manager.pause(id)).rejects.toThrow();
+      const pausing = manager.pause(id);
+      await stopRefused(api);
 
       connection.refusing = null;
       await manager.reconcile();
-      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.status).toBe("paused"));
+      await pausing;
+      expect(manager.getSnapshot()[0]?.status).toBe("paused");
       expect(api.streamDownload).not.toHaveBeenCalled();
+    });
+
+    it("cancels the download once the engine answers, when the cancellation itself did not arrive", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.recoverySettings.autoReconnect = true;
+      api.recoverySettings.maxReconnectAttempts = 1;
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      const cancelling = manager.cancel(id);
+      await stopRefused(api);
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.updateTransfer.mock.calls.map(([, action]) => action)).not.toContain("pause");
+      expect(api.streamDownload).toHaveBeenCalledOnce();
+    });
+
+    it("cancels the upload, and with it the part already sent, once the engine answers", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.appendUpload.mockImplementationOnce(async () => { connection.refusing = remoteUnreachable; throw remoteUnreachable(); });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      await manager.addUploads(upload());
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      const { id } = manager.getSnapshot()[0]!;
+      const cancelling = manager.cancel(id);
+      await vi.waitFor(() => expect(api.cancelUpload).toHaveBeenCalled());
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(manager.hasUploadSource(id)).toBe(false);
+      expect(api.updateTransfer.mock.calls.map(([, action]) => action)).not.toContain("pause");
+    });
+
+    it("cancels a queued transfer the engine could not be asked to start", async () => {
+      const { api, connection } = interruptibleEngine();
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      connection.refusing = vaultLocked;
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]).toMatchObject({ status: "queued", stage: "waitingForEngine" }));
+      const cancelling = manager.cancel(id);
+      await stopRefused(api);
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.streamDownload).not.toHaveBeenCalled();
+    });
+
+    it("cancels a transfer the engine has given up while the cancellation could not arrive", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = vaultLocked; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      const cancelling = manager.cancel(id);
+      await stopRefused(api);
+
+      api.jobs.set(id, { ...api.jobs.get(id)!, status: "failed", problem: "transfer_interrupted", allowedActions: ["retry", "cancel", "remove"] });
+      connection.refusing = null;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+    });
+
+    it("cancels every waiting transfer once the engine answers, even when a pause of all of them follows", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.streamDownload.mockImplementation(async () => { connection.refusing = remoteUnreachable; throw new TypeError("network error"); });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      for (const path of ["/1", "/2"]) await manager.addDownload({ ...download, remotePath: path });
+      await vi.waitFor(() => expect(manager.getSnapshot().map((job) => job.stage)).toEqual(["waitingForEngine", "waitingForEngine"]));
+      const cancelling = manager.cancelAll();
+      await vi.waitFor(() => expect(api.updateTransfer.mock.calls.filter(([, action]) => action === "cancel")).toHaveLength(2));
+      const pausing = manager.pauseAll();
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await Promise.all([cancelling, pausing]);
+      expect(manager.getSnapshot().map((job) => job.status)).toEqual(["cancelled", "cancelled"]);
+    });
+
+    it("cancels a transfer whose cancellation did not arrive while an earlier pause still waited for its answer", async () => {
+      const { api, connection } = interruptibleEngine();
+      api.streamDownload.mockImplementation((_download, options) => new Promise((_, reject) => {
+        options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }));
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(api.streamDownload).toHaveBeenCalledOnce());
+      const answer = api.updateTransfer.getMockImplementation()!;
+      let pauseAnswerArrives = () => {};
+      const pauseAnswer = new Promise<void>((resolve) => { pauseAnswerArrives = resolve; });
+      api.updateTransfer.mockImplementationOnce(async (...request) => {
+        const paused = await answer(...request);
+        await pauseAnswer;
+        return paused;
+      });
+      const pausing = manager.pause(id);
+      connection.refusing = remoteUnreachable;
+      const cancelling = manager.cancel(id);
+      await stopRefused(api);
+
+      connection.refusing = null;
+      pauseAnswerArrives();
+      await pausing;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+    });
+
+    it("does not send an upload whose cancellation did not arrive while the engine was starting it", async () => {
+      const { api, connection } = interruptibleEngine();
+      const startUpload = api.startUpload.getMockImplementation()!;
+      api.startUpload.mockImplementation(async (start) => { start.signal?.throwIfAborted(); return startUpload(start); });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const answer = api.updateTransfer.getMockImplementation()!;
+      let startAnswerArrives = () => {};
+      const startAnswer = new Promise<void>((resolve) => { startAnswerArrives = resolve; });
+      api.updateTransfer.mockImplementationOnce(async (...request) => {
+        const started = await answer(...request);
+        await startAnswer;
+        return started;
+      });
+      await manager.addUploads(upload());
+      await vi.waitFor(() => expect(api.updateTransfer).toHaveBeenCalledOnce());
+      const { id } = manager.getSnapshot()[0]!;
+      connection.refusing = remoteUnreachable;
+      const cancelling = manager.cancel(id);
+      await expect(api.cancelUpload.mock.results[0]!.value).rejects.toThrow("remote_engine_unreachable");
+
+      connection.refusing = null;
+      startAnswerArrives();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.appendUpload).not.toHaveBeenCalled();
+    });
+
+    it("does not send the rest of an upload whose cancellation did not arrive between two of its parts", async () => {
+      const { api, connection } = interruptibleEngine();
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const cancellation: { asked: Promise<void> | null } = { asked: null };
+      const parts = [new Uint8Array(uploadChunkBytes), new Uint8Array(1)];
+      api.appendUpload.mockImplementation(async ({ id, remotePath: path, offset, total, chunk, signal }) => {
+        signal?.throwIfAborted();
+        // 1つ目の部分の答えが届いたのと同時に、キャンセルを押した。
+        connection.refusing = remoteUnreachable;
+        cancellation.asked = manager.cancel(id);
+        await expect(api.cancelUpload.mock.results[0]!.value).rejects.toThrow("remote_engine_unreachable");
+        connection.refusing = null;
+        return { id, path, offset: offset + chunk.size, size: total, expectedRevision: "", completedRanges: [], parallelism: 1, chunkBytes: 32 << 20 };
+      });
+      await manager.addUploads([{ alias: "edge", remotePath: "/up.bin", localName: "up.bin", file: new File(parts, "up.bin") }]);
+      await vi.waitFor(() => expect(cancellation.asked).not.toBeNull());
+      await cancellation.asked;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.completeUpload).not.toHaveBeenCalled();
+    });
+
+    it("stops the part that an upload began sending before it was known that the cancellation did not arrive", async () => {
+      const { api } = interruptibleEngine();
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      let refuse = () => {};
+      const refusal = new Promise<never>((_, reject) => { refuse = () => reject(remoteUnreachable()); });
+      api.cancelUpload.mockImplementationOnce(() => refusal);
+      const cancellation: { asked: Promise<void> | null } = { asked: null };
+      api.appendUpload.mockImplementation(async ({ id, remotePath: path, offset, total, chunk, signal }) => {
+        if (offset > 0) {
+          const stopped = new Promise<never>((_, reject) => { signal?.addEventListener("abort", () => reject(signal.reason as Error)); });
+          refuse();
+          return stopped;
+        }
+        cancellation.asked = manager.cancel(id);
+        return { id, path, offset: chunk.size, size: total, expectedRevision: "", completedRanges: [], parallelism: 1, chunkBytes: 32 << 20 };
+      });
+      const parts = [new Uint8Array(uploadChunkBytes), new Uint8Array(1)];
+      await manager.addUploads([{ alias: "edge", remotePath: "/up.bin", localName: "up.bin", file: new File(parts, "up.bin") }]);
+      await vi.waitFor(() => expect(cancellation.asked).not.toBeNull());
+      await cancellation.asked;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
+      expect(api.completeUpload).not.toHaveBeenCalled();
+    });
+
+    it("says the cancellation did not go through when the remote session is removed before the engine answers", async () => {
+      const { api, connection } = interruptibleEngine();
+      interruptedDownload(api, () => { connection.refusing = remoteUnreachable; });
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+      const cancelling = expect(manager.cancel(id)).rejects.toThrow("remote_engine_not_added");
+      await stopRefused(api);
+
+      connection.refusing = () => new ApiError("remote_engine_not_added", 404, null);
+      await expect(manager.reconcile()).rejects.toThrow("remote_engine_not_added");
+      await cancelling;
+    });
+
+    it("cancels a download that was still waiting for a connection of the browser", async () => {
+      const connections = new DownloadConnections();
+      const { api, connection } = interruptibleEngine();
+      api.downloadConnections = connections;
+      const notReady = connections.reserve.bind(connections);
+      connections.reserve = () => {
+        const reserved = notReady();
+        return reserved && { ...reserved, ready: (signal) => new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason as Error));
+        }) };
+      };
+      const manager = new SFTPTransferManager(api);
+      await manager.reconcile();
+      const id = await manager.addDownload(download);
+      connection.refusing = remoteUnreachable;
+      const cancelling = manager.cancel(id);
+      await vi.waitFor(() => expect(manager.getSnapshot()[0]?.stage).toBe("waitingForEngine"));
+
+      connection.refusing = null;
+      await manager.reconcile();
+      await cancelling;
+      expect(manager.getSnapshot()[0]?.status).toBe("cancelled");
     });
 
     it("runs a transfer paused and resumed again before the engine's list is read", async () => {

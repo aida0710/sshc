@@ -34,6 +34,12 @@ func (m *TransferManager) ScheduleIdleRemoteDiscardsForTest(after func(time.Dura
 	m.after = after
 }
 
+// SetSpoolFreeSpaceForTest は、spool のあるディスクの空きを、spool を使ったあとに残す分より spare バイトだけ多くする。
+// 空きの少ないディスクは、テストを動かすマシンに用意できない。
+func (m *TransferManager) SetSpoolFreeSpaceForTest(spare uint64) {
+	m.spool.freeBytes = func(string) (uint64, error) { return spoolSpaceHeadroom + spare, nil }
+}
+
 // StartUploadPartForTest, AppendUploadPartForTest, CompleteUploadPartForTest
 // and CancelUploadPartForTest work on an upload part without a job. Production
 // uploads go through StartOwned, AppendOwned, CompleteOwned and CancelOwned,

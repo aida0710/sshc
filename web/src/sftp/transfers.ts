@@ -3,9 +3,11 @@ import type { RemoteEntry } from "./api";
 export type LocalTransferFile = { file: File; relativePath: string };
 
 export const remoteEntriesMime = "application/x-sshc-sftp-entries";
+// RemoteDragPayload は、ドラッグしている項目である。unsendableNames は、選択していたが、送れない種類なので外したものの名前。
 export type RemoteDragPayload = {
   alias: string;
   entries: Array<Pick<RemoteEntry, "name" | "path" | "type" | "size">>;
+  unsendableNames: string[];
 };
 
 export function safeRelativePath(candidate: string): string | null {

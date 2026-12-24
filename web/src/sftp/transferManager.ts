@@ -12,6 +12,7 @@ import { TransferLedger, type ManagedTransferJob, type TransferNotice } from "./
 import type { TransferManagerAPI, TransferPlaneContext } from "./transferPlane";
 import { maxTransferJobs, requireSelectionWithinLimit } from "./transferSelectionLimit";
 import { TransferSpeedometer } from "./transferProgress";
+import { UndeliveredStops, type StopAction } from "./undeliveredStops";
 import { fingerprintFile } from "./uploadFingerprint";
 import { UploadPlane } from "./uploadPlane";
 import { newIdentifier } from "../ui/randomIdentifier";
@@ -69,6 +70,9 @@ function baseName(remotePath: string): string {
 // ロックで止まったか。pausedToRequeue は、待機中へ戻すための一時停止を、この画面が済ませたか。
 type Interruption = { readonly error: unknown; stopped: boolean; locked: boolean; pausedToRequeue: boolean };
 
+// StopRequest は、頼み終えた一時停止かキャンセルである。delivered は、届いていなければ、つながって伝え終えたときに終わる。
+type StopRequest = { delivered: Promise<void> };
+
 // ListingWaiter は、sshcエンジンの一覧を次に読めるのを待っている転送である。giveUp は、待っても読めないと分かったときに呼ぶ。
 type ListingWaiter = { proceed: () => void; giveUp: (reason: unknown) => void };
 
@@ -96,8 +100,7 @@ export class SFTPTransferManager {
   private readonly controlOperations = new Map<string, Promise<void>>();
   private readonly retryAfter = new Map<string, number>();
   private readonly connections = new Map<string, DownloadConnection>();
-  // undeliveredStops は、この画面が受け持っている転送のうち、最後に押した一時停止かキャンセルがsshcエンジンに届かなかったもの。
-  private readonly undeliveredStops = new Set<string>();
+  private readonly undeliveredStops = new UndeliveredStops();
   private listingWaiters: ListingWaiter[] = [];
   // engineRemoved は、このsshcエンジンがリモートセッションの一覧から外されているか。追加し直されて一覧を読めるまで、
   // 転送を始めない。
@@ -125,10 +128,13 @@ export class SFTPTransferManager {
       arm: (id) => {
         const controller = new AbortController();
         this.controllers.set(id, controller);
+        // 通信の合間に押して、届かなかった一時停止かキャンセルがあれば、次の通信を始めずに止める。
+        if (this.undeliveredStops.actionOf(id) !== undefined) controller.abort();
         return controller;
       },
       progress: (id, transferredBytes, totalBytes) => this.recordProgress(id, transferredBytes, totalBytes),
       reconcile: () => this.reconcile(),
+      settleStop: (id) => this.settleStop(id),
       complete: (id) => this.completeSavedDownload(id),
     };
     this.uploads = new UploadPlane(api, context);
@@ -301,10 +307,12 @@ export class SFTPTransferManager {
   async pause(id: string): Promise<void> {
     const job = this.ledger.find(id);
     if (job === undefined || !job.allowedActions.includes("pause")) return;
-    this.controllers.get(id)?.abort();
-    const operation = this.api.updateTransfer(id, "pause").then((updated) => { this.ledger.replaceServer(updated); });
-    this.trackControl(id, operation);
-    await operation;
+    // 届くのを待っているキャンセルがあれば、一時停止に変えない（すべて一時停止など）。
+    if (this.undeliveredStops.actionOf(id) === "cancel") return;
+    const { delivered } = await this.requestStop(id, "pause", async () => {
+      this.ledger.replaceServer(await this.api.updateTransfer(id, "pause"));
+    });
+    await delivered;
   }
 
   async resume(id: string): Promise<void> {
@@ -348,15 +356,17 @@ export class SFTPTransferManager {
 
   async cancelAll(): Promise<void> {
     let firstFailure: unknown;
+    const deliveries: Promise<void>[] = [];
     for (const job of [...this.jobs]) {
-      if (!this.ledger.find(job.id)?.allowedActions.includes("cancel")) continue;
       try {
-        await this.cancel(job.id);
+        deliveries.push((await this.requestCancel(job.id)).delivered);
       } catch (error) {
         firstFailure ??= error;
       }
     }
     if (firstFailure !== undefined) throw firstFailure;
+    // 届かなかったものは、すべてを頼み終えてから待つ。1つずつ待つと、残りの転送が、つながったときに動き出す。
+    await Promise.all(deliveries);
   }
 
   // Overwriting is a resume: the engine marks a job resumed from
@@ -369,12 +379,14 @@ export class SFTPTransferManager {
   }
 
   async cancel(id: string): Promise<void> {
+    const { delivered } = await this.requestCancel(id);
+    await delivered;
+  }
+
+  private async requestCancel(id: string): Promise<StopRequest> {
     const job = this.ledger.find(id);
-    if (job === undefined || !job.allowedActions.includes("cancel")) return;
-    this.controllers.get(id)?.abort();
-    const operation = this.cancelJob(job);
-    this.trackControl(id, operation);
-    await operation;
+    if (job === undefined || !job.allowedActions.includes("cancel")) return { delivered: Promise.resolve() };
+    return this.requestStop(id, "cancel", () => this.cancelJob(job));
   }
 
   private async cancelJob({ id, alias, remotePath, direction }: ManagedTransferJob): Promise<void> {
@@ -528,7 +540,7 @@ export class SFTPTransferManager {
         this.active -= 1;
         this.inFlight.delete(job.id);
         this.controllers.delete(job.id);
-        this.undeliveredStops.delete(job.id);
+        this.undeliveredStops.delivered(job.id);
         this.connections.delete(job.id);
         connection?.release();
         this.kick();
@@ -540,7 +552,7 @@ export class SFTPTransferManager {
     let job = this.ledger.find(id);
     if (job === undefined) return;
     try {
-      if (!await this.connectionReady(id)) return;
+      if (!await this.connectionReady(id)) throw new DOMException("stopped while waiting for a connection", "AbortError");
       let sourceFingerprint = "";
       if (job.direction === "upload") {
         const file = this.uploads.get(id);
@@ -606,6 +618,7 @@ export class SFTPTransferManager {
         return await this.settleInterruption(id, interruption);
       } catch (reportError) {
         if (!undeliveredToEngine(reportError)) {
+          this.undeliveredStops.refused(id, reportError);
           await this.reconcile().catch(() => undefined);
           return false;
         }
@@ -636,8 +649,8 @@ export class SFTPTransferManager {
   // settleInterruption は、止まった転送の今の状態に合わせて、sshcエンジンに次の状態を伝える。すぐに流し直せるなら true を
   // 返し、伝えられなければ投げる。
   private async settleInterruption(id: string, interruption: Interruption): Promise<boolean> {
-    if (interruption.stopped) {
-      await this.pauseIfStillActive(id);
+    if (interruption.stopped || this.undeliveredStops.actionOf(id) !== undefined) {
+      await this.deliverStop(id);
       return false;
     }
     const job = this.ledger.find(id);
@@ -669,13 +682,19 @@ export class SFTPTransferManager {
     return locked || (this.autoReconnect && retryableTransferFailure(error));
   }
 
-  // pauseIfStillActive は、一時停止かキャンセルで止めた転送が、sshcエンジンではまだ動いていることになっていれば、一時停止にする。
-  // その要求が届かなかったときに、止めたことを伝え直す。待機中の転送は、要求が届いたあとに再開したものかもしれないので、
-  // 届かなかったと分かっているときだけ止める。
-  private async pauseIfStillActive(id: string): Promise<void> {
+  // deliverStop は、止めた転送がsshcエンジンではまだ動いていることになっていれば、一時停止にする。一時停止かキャンセルが
+  // 届かなかったときは、同じ要求を伝え直す。待機中の転送は、要求が届いたあとに再開したものかもしれないので、届かなかったと
+  // 分かっているときだけ止める。
+  private async deliverStop(id: string): Promise<void> {
     await this.controlOperations.get(id)?.catch(() => undefined);
-    const status = this.ledger.find(id)?.status;
-    const stillActive = status === "running" || status === "reconnecting" || (status === "queued" && this.undeliveredStops.has(id));
+    const job = this.ledger.find(id);
+    if (job === undefined) return;
+    const undelivered = this.undeliveredStops.actionOf(id);
+    if (undelivered === "cancel") {
+      if (job.allowedActions.includes("cancel")) await this.cancelJob(job);
+      return;
+    }
+    const stillActive = job.status === "running" || job.status === "reconnecting" || (job.status === "queued" && undelivered === "pause");
     if (!stillActive) return;
     this.ledger.replaceServer(await this.api.updateTransfer(id, "pause"));
   }
@@ -713,7 +732,7 @@ export class SFTPTransferManager {
     this.controllers.set(id, controller);
     const waited = await waitForTransferReconnect(controller.signal, Date.parse(waiting.reconnectAt) - this.now()).then(() => true, () => false);
     if (!waited || !await this.connectionReady(id)) {
-      await this.pauseIfStillActive(id);
+      await this.deliverStop(id);
       return false;
     }
     if (this.ledger.find(id)?.status !== "reconnecting") return false;
@@ -747,6 +766,11 @@ export class SFTPTransferManager {
     const failed = await this.api.updateTransfer(id, "fail", { problem: code });
     this.ledger.replaceServer(failed);
     this.ledger.notify(failed);
+  }
+
+  private async settleStop(id: string): Promise<void> {
+    await this.controlOperations.get(id)?.catch(() => undefined);
+    if (this.undeliveredStops.actionOf(id) !== undefined) throw new DOMException("stopped before the save", "AbortError");
   }
 
   // completeSavedDownload は、保存を終えたダウンロードの完了を伝える。ファイルはもう保存してあり、受け取り直すと2つになるので、
@@ -783,16 +807,27 @@ export class SFTPTransferManager {
     else this.ledger.replace(id, progress);
   }
 
-  // A pause or cancel in flight must land before the next start is asked for.
-  private trackControl(id: string, operation: Promise<void>): void {
+  // requestStop は、転送を止めて、一時停止かキャンセルをsshcエンジンに頼む。この画面が受け持っている転送の要求が届かなければ
+  // 覚えておき、つながったときに run の側が伝える（deliverStop）。
+  private async requestStop(id: string, action: StopAction, request: () => Promise<void>): Promise<StopRequest> {
+    this.controllers.get(id)?.abort();
+    const operation = request();
+    // A pause or cancel in flight must land before the next start is asked for.
     this.controlOperations.set(id, operation);
-    const settle = (undelivered: boolean) => {
-      if (this.controlOperations.get(id) !== operation) return;
-      this.controlOperations.delete(id);
-      if (undelivered && this.inFlight.has(id)) this.undeliveredStops.add(id);
-      else this.undeliveredStops.delete(id);
-    };
-    void operation.then(() => settle(false), (error: unknown) => settle(undeliveredToEngine(error)));
+    try {
+      await operation;
+      // 一時停止が届いても、そのあとに押して届かなかったキャンセルは、まだ伝わっていない。
+      if (action === "cancel" || this.undeliveredStops.actionOf(id) !== "cancel") this.undeliveredStops.delivered(id);
+      return { delivered: Promise.resolve() };
+    } catch (error) {
+      if (!undeliveredToEngine(error) || !this.inFlight.has(id)) throw error;
+      const delivered = this.undeliveredStops.remember(id, action);
+      // 断られるのを待つあいだに始まった通信を止める。
+      this.controllers.get(id)?.abort();
+      return { delivered };
+    } finally {
+      if (this.controlOperations.get(id) === operation) this.controlOperations.delete(id);
+    }
   }
 }
 

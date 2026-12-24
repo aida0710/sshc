@@ -77,10 +77,10 @@ export function completedText(t: Translate, notices: readonly TransferNotice[]):
 export function failedText(t: Translate, notices: readonly TransferNotice[]): string {
   const [only] = notices;
   if (notices.length === 1 && only !== undefined) {
-    return t("sftp.notice.failed", { direction: t(kindLabels[kindOf(only)]), name: only.name, problem: sftpTransferProblemText(t, only.problem) });
+    return t("sftp.notice.failed", { direction: t(kindLabels[kindOf(only)]), name: only.name, problem: sftpTransferProblemText(t, only) });
   }
-  const problems = new Set(notices.map((notice) => notice.problem));
-  const [problem] = problems;
-  const shared = problems.size === 1 && problem !== undefined ? sftpTransferProblemText(t, problem) : "";
+  const problems = new Set(notices.map((notice) => sftpTransferProblemText(t, notice)));
+  const [problem = ""] = problems;
+  const shared = problems.size === 1 ? problem : "";
   return t(failedManyKeys[sharedKind(notices)], { count: String(notices.length), problem: shared }).trim();
 }

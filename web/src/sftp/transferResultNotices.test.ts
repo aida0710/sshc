@@ -24,4 +24,12 @@ describe("the wording of transfer notices", () => {
     ];
     expect(failedText(t, failures)).toBe("2 uploads failed.");
   });
+
+  it("結果を記録できなかった転送は、種類に合った理由を言い、種類が混ざれば件数だけを言う", () => {
+    const unrecorded = { status: "failed", problem: "sftp_reconciliation_required" } as const;
+    const download = notice("alpha.iso", { ...unrecorded, direction: "download" });
+    expect(failedText(t, [download])).toContain("The download may have finished");
+    expect(failedText(t, [download, notice("beta.iso", { ...unrecorded, direction: "download" })])).toContain("The download may have finished");
+    expect(failedText(t, [download, notice("gamma.txt", unrecorded)])).toBe("2 transfers failed.");
+  });
 });
