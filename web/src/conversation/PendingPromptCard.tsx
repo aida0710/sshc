@@ -3,14 +3,16 @@ import { PanelState } from "../ui/PanelState";
 import { Button } from "../ui/surface";
 import type { ConversationToolCall } from "./conversationBlocks";
 import { PermissionSubject } from "./PermissionSubject";
+import { PromptHeading } from "./PromptHeading";
 import { PromptOptionButton } from "./PromptOptionButton";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
-const card = "rounded-inset border border-notice-line bg-notice p-3";
-const heading = "text-ui font-semibold text-notice-ink";
+// カードは、ほかのカードと同じ地にして、縁と見出しの点だけを注意の色にする。面を注意の色で塗ると、中のコマンドと
+// ボタンより先に、地の色が目に入る。
+const card = "rounded-inset border border-notice-ink/40 bg-card p-3";
 
 // permissionHeading は、許可の確認の見出しである。call は、許可を求めている呼び出しで、分からなければ null。
 function permissionHeading(t: Translate, call: ConversationToolCall | null): string {
@@ -82,7 +84,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   if (kind === "auth") {
     return (
       <div className={card}>
-        <p className={heading}>{t("conversation.authRequired")}</p>
+        <PromptHeading>{t("conversation.authRequired")}</PromptHeading>
         {message === "" ? null : <p className="mt-1 text-ui break-words text-ink">{message}</p>}
       </div>
     );
@@ -100,7 +102,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   if (kind === "question" && question !== undefined) {
     return (
       <div className={card}>
-        <p className={heading}>{question.text}</p>
+        <PromptHeading>{question.text}</PromptHeading>
         <div className="mt-2.5 flex flex-col gap-2">
           {question.options.map((option, index) => (
             <PromptOptionButton key={index} number={index + 1} label={option} description={question.optionDescriptions?.[index]} onClick={() => onChoose(index)} />
@@ -116,7 +118,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   if (kind === "permission" && (shownCall !== null || message !== "")) {
     return (
       <div className={card}>
-        <p className={heading}>{permissionHeading(t, shownCall)}</p>
+        <PromptHeading>{permissionHeading(t, shownCall)}</PromptHeading>
         <PermissionSubject call={shownCall} message={message} />
         <div className="mt-2.5">
           <PermissionAnswers options={permissionOptions} choosing={choosingPermissionOption} onChoose={onChoosePermissionOption} onAllow={onAllow} onDeny={onDeny} />
@@ -127,7 +129,7 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   }
   return (
     <div className={card}>
-      <p className={heading}>{t("conversation.waitingForAnswer")}</p>
+      <PromptHeading>{t("conversation.waitingForAnswer")}</PromptHeading>
       {answerInTerminal}
     </div>
   );

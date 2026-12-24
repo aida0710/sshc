@@ -3,6 +3,7 @@ import { hintText } from "../ui/form";
 import { Button } from "../ui/surface";
 import type { ConversationQuestion } from "./conversationBlocks";
 import { OptionText } from "./OptionText";
+import { PromptHeadingMark } from "./PromptHeading";
 import { isAnswerable } from "./questionAnswerSteps";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
@@ -36,7 +37,7 @@ export function QuestionsForm({ questions, draft, onChoose, onSend }: {
         <fieldset key={questionIndex} disabled={locked} className="flex flex-col gap-2">
           {/* legend には fieldset の gap が効かないので、選択肢との間は legend の余白で空ける。 */}
           <legend className="mb-2">
-            <span className="block text-ui font-semibold text-notice-ink">{question.text}</span>
+            <span className="block text-ui font-semibold text-ink"><PromptHeadingMark />{question.text}</span>
             {question.multiSelect ? <span className={`block ${hintText}`}>{t("conversation.questionMultiSelect")}</span> : null}
           </legend>
           {question.options.map((option, optionIndex) => {

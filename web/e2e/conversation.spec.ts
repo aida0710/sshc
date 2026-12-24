@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, test } from "./support/environment";
 import { saveSettings } from "./support/saveBar";
+import { standardPresetMetadata } from "./support/settings";
 import { drawnRowCount, programStatusCommand, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
 
 // 会話は、エンジンが Claude Code の記録から読むものである。ここでは答えを作りものにし、シェルに Claude Code と
@@ -16,8 +17,9 @@ const reply = [
   "原因は `compareEntries` が種類を比べる前に名前を比べていることでした。",
 ].join("\n");
 
-const tool = (name: string, summary: string, more: { detail?: string; detailKind?: "plain" | "diff"; output?: string; state?: "pending" | "finished" | "errored" } = {}) => ({
+const tool = (name: string, summary: string, more: { fileChange?: { path: string; lines: { added: number; removed: number } }; detail?: string; detailKind?: "plain" | "diff"; output?: string; state?: "pending" | "finished" | "errored" } = {}) => ({
   name, summary, detail: more.detail ?? "", detailKind: more.detailKind ?? "plain", output: more.output ?? "", state: more.state ?? "finished",
+  ...(more.fileChange === undefined ? {} : { fileChange: more.fileChange }),
 });
 
 const entries = [
@@ -27,7 +29,7 @@ const entries = [
   { id: "t2", kind: "tool", tool: tool("Read", "web/src/sftp/entryOrder.ts", { output: "export function compareEntries…" }) },
   { id: "a2", kind: "reply", text: "先に失敗するテストを書きます。" },
   { id: "t3", kind: "tool", tool: tool("Bash", "npm test --prefix web -- --run entryOrder", { state: "errored", output: " FAIL  src/sftp/entryOrder.test.ts > フォルダはファイルより先に並ぶ\n Test Files  1 failed (1)" }) },
-  { id: "t4", kind: "tool", tool: tool("Edit", "web/src/sftp/entryOrder.ts", { detailKind: "diff", detail: " export function compareEntries(left: Entry, right: Entry): number {\n-  return left.name.localeCompare(right.name);\n+  const byKind = kindRank(left) - kindRank(right);\n+  if (byKind !== 0) return byKind;\n+  return left.name.localeCompare(right.name);\n }" }) },
+  { id: "t4", kind: "tool", tool: tool("Edit", "web/src/sftp/entryOrder.ts", { fileChange: { path: "web/src/sftp/entryOrder.ts", lines: { added: 3, removed: 1 } }, detailKind: "diff", detail: " export function compareEntries(left: Entry, right: Entry): number {\n-  return left.name.localeCompare(right.name);\n+  const byKind = kindRank(left) - kindRank(right);\n+  if (byKind !== 0) return byKind;\n+  return left.name.localeCompare(right.name);\n }" }) },
   { id: "t5", kind: "tool", tool: tool("Bash", "npm test --prefix web -- --run entryOrder", { output: " Test Files  1 passed (1)" }) },
   { id: "a3", kind: "reply", text: reply },
 ];
@@ -158,8 +160,11 @@ test("a terminal running Claude Code shows its conversation beside the terminal 
   // Markdown を描く。箇条書きは箇条書きに、コードはコードになる。
   await expect(log.getByRole("listitem")).toHaveCount(2);
   await expect(log.locator("code", { hasText: "compareEntries" })).toBeVisible();
-  // PC では、道具の呼び出しは1件ずつの行で、開くと入力と結果が出る。
-  await log.getByRole("button", { name: /Edit/ }).click();
+  // PC では、書き換えたファイルと失敗だけを1件ずつ残し、調べただけの呼び出しは1行にまとめる。行を開くと入力と結果が出る。
+  await expect(log.getByRole("button", { name: /^Ran 2 tools Grep, Read/ })).toBeVisible();
+  await expect(log.getByRole("button", { name: /^Bash .*Failed/ })).toBeVisible();
+  const edit = log.getByRole("button", { name: /^Edit .*3 added, 1 removed/ });
+  await edit.click();
   await expect(log).toContainText("const byKind = kindRank(left) - kindRank(right);");
 
   // 入力欄の文は、ターミナルの Claude Code に届く。
@@ -562,6 +567,29 @@ test("a chat background colour that is hard to tell from the chat's text is poin
   const ink = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-ink").trim());
   await page.getByRole("textbox", { name: "Chat background colour code" }).fill(ink);
   await expect(notice).toBeVisible();
+});
+
+test("a background colour chosen for the terminal leaves the chat's own ground as the theme has it", async ({ page, installation }) => {
+  await installation.write("sshc/metadata.json", standardPresetMetadata({
+    appearance: { theme: "dark" },
+    terminal: { appearance: { backgroundColor: "#fdf6e3" } },
+  }));
+  await answerConversation(page, entries);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  await expect(page.locator("[data-terminal-host]").first()).toHaveCSS("background-color", "rgb(253, 246, 227)");
+  await showView(page, "Chat");
+  // チャットの字はテーマの色なので、ダークのテーマの地が明るくなると読めない。
+  const panel = page.getByRole("log").locator("xpath=ancestor::*[contains(@class,'h-full')][1]");
+  const themeGround = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.backgroundColor = "var(--ui-term-bg)";
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
+  expect(themeGround).not.toBe("rgb(253, 246, 227)");
+  await expect(panel).toHaveCSS("background-color", themeGround);
 });
 
 test("with no image at all, the chat takes the colour chosen in the settings", async ({ page, installation }) => {

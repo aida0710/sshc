@@ -26,7 +26,9 @@ import type { AttachedImage } from "./useAttachedImages";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswers } from "./useQuestionAnswers";
 import { ToLatestButton, type LatestNews } from "./ToLatestButton";
+import { ToolCallRows } from "./ToolCallRows";
 import { ToolCallGroup } from "./ToolCalls";
+import { useNewEntries } from "./useNewEntries";
 
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
@@ -76,22 +78,24 @@ const promptText = "text-(length:--conversation-text-size) leading-(--conversati
 // 吹き出しの形。スマホは字が大きいので、余白と角丸を一段大きくする。
 const promptBubble = (mobile: boolean) => `max-w-[85%] whitespace-pre-wrap break-words ${mobile ? "rounded-card px-3.5 py-2.5" : "rounded-lg px-3 py-2"} ${promptText}`;
 
-function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean }) {
-  // スマホでは、続けて呼んだ道具を1行にまとめる。
-  if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={mobile} />;
+// Block は、会話のまとまり1つである。isNew は、チャットを見ているあいだに足された項目かで、PC では短い動きで出す
+// （index.css の .sshc-arrive）。返事は、段落ごとに上から順に出す。
+function Block({ block, mobile, isNew }: { block: ConversationBlock; mobile: boolean; isNew: (id: string) => boolean }) {
+  if (block.kind === "tools") return mobile ? <ToolCallGroup calls={block.calls} /> : <ToolCallRows calls={block.calls} isNew={isNew} />;
+  const arrives = !mobile && isNew(block.id);
   if (block.kind === "answers") return <AnsweredQuestions questions={block.questions} />;
   // 会話の区画（role="log"）が読み上げるので、知らせの枠からは読み上げさせない。
   if (block.kind === "error") return <Notice tone="danger" live={false}><ConversationMarkdown text={block.text} /></Notice>;
   if (block.kind === "prompt") {
     return (
-      <div className="flex flex-col items-end gap-1.5">
+      <div className={`flex flex-col items-end gap-1.5 ${arrives ? "sshc-arrive" : ""}`}>
         <ConversationImages images={block.images} align="end" />
         {block.text === "" ? null : <div className={`${promptBubble(mobile)} bg-select-fill text-ink`}>{block.text}</div>}
       </div>
     );
   }
   return (
-    <ConversationMarkdown text={block.text} />
+    <ConversationMarkdown text={block.text} arrivesByParagraph={arrives} />
   );
 }
 
@@ -211,6 +215,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
+  const isNew = useNewEntries(conversation.entries.map(({ id }) => id));
   const image = background?.imageURL ?? null;
   const canvasColor = background?.color ?? null;
   const lookVariables = conversationLookVariables({ look, mobile, terminalFontStack });
@@ -220,7 +225,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     ...(canvasColor === null ? {} : { "--conversation-canvas": canvasColor }),
   } as CSSProperties;
   return (
-    <div ref={panel} className="relative h-full min-h-0 bg-canvas" style={style}
+    <div ref={panel} className="relative h-full min-h-0 bg-conversation-ground" style={style}
       {...(image === null ? {} : { "data-conversation-background": "" })} {...(canvasColor === null ? {} : { "data-conversation-canvas": "" })}>
       {/* 会話の高さが変わったとき、ブラウザに位置を合わせ直させない（overflow-anchor）。合わせ直しは
           終わりを見ていた人の位置を途中で止める。終わりを追うのは上の effect だけにする。
@@ -254,7 +259,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               </div>
             )}
           {blocks.length === 0 ? <p className="text-center text-xs text-ink-faint">{t("conversation.empty")}</p> : null}
-          {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} />)}
+          {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} isNew={isNew} />)}
           {blocked ? (
             // 切れているあいだに押した答えは、Claude Code に届かずに消える。カードは残し、押せなくする。
             <div inert={offline}>

@@ -6588,6 +6588,23 @@ components:
           items: { $ref: "#/components/schemas/TerminalConversationQuestion" }
         # plan は、計画を出して、進めてよいかをユーザーに聞く呼び出し（ExitPlanMode）の計画。Markdown で書かれている。
         plan: { type: string, minLength: 1, maxLength: 70000 }
+        # fileChange は、呼び出しがファイルを書き換えるもの（Edit、Write など）であるときに付く。
+        fileChange: { $ref: "#/components/schemas/TerminalConversationFileChange" }
+    TerminalConversationFileChange:
+      type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path: { type: string, minLength: 1, maxLength: 4096 }
+        # lines は、行の数を数えられない道具（NotebookEdit）では付かない。
+        lines: { $ref: "#/components/schemas/TerminalConversationChangedLines" }
+    TerminalConversationChangedLines:
+      type: object
+      additionalProperties: false
+      required: [added, removed]
+      properties:
+        added: { type: integer, minimum: 0 }
+        removed: { type: integer, minimum: 0 }
     TerminalConversationQuestion:
       type: object
       additionalProperties: false

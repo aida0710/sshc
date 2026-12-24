@@ -8,6 +8,8 @@
 @import "./theme/themes/dark-purple.css";
 /* 画面を移るときの動き（スマホ）。 */
 @import "./ui/pageMotion.css";
+/* PC のサイドバーの面と、開閉の動き。 */
+@import "./shell/navigation.css";
 
 /* 押せない要素は、載せても押しても見た目を変えない。hover と active の指定を、:disabled の
    ときと、処理を待っているボタン（ui/surface.tsx の Button の busy。disabled にせず aria-disabled で伝える）では
@@ -142,15 +144,42 @@
   --ui-accent-ink: var(--ui-custom-accent-ink);
 }
 
-/* 選択中の背景は、さし色をテーマのサイドバーの地に混ぜる（ライトは12%、ダークは14%）。地の色は
-   テーマごとに違うので、さし色ごとの固定の値にはしない。 */
-[data-accent] {
-  --ui-select-fill: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-sidebar));
+/* 選択中の背景は、文字の色を地に少し混ぜた灰色にする。さし色は、プログラムが作業していることと主なボタンに使い、
+   選んでいる場所には使わない。割合は、マウスを載せた行（--ui-hover）より濃く、上に載る薄い字
+   （--ui-ink-faint）が4.5:1で読める値にする。行の右のボタンが名前の上に重なるので、透かさない色にする。 */
+[data-scheme="light"] {
+  --ui-select-strength: 9%;
+}
+[data-scheme="dark"] {
+  --ui-select-strength: 10%;
+}
+[data-theme] {
+  --ui-select-fill: color-mix(in srgb, var(--ui-ink) var(--ui-select-strength), var(--ui-sidebar));
 }
 
-[data-scheme="dark"][data-accent],
-[data-scheme="dark"] [data-accent] {
-  --ui-select-fill: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-sidebar));
+/* Claude Code のチャットの地は、テーマのターミナルの地と同じ色にする。テーマを付けた要素で決めて子へ渡す。チャットは、設定で選んだ
+   ターミナルの背景色（--ui-term-bg の差し替え）の内側にあり、そこで --ui-term-bg を読むと、テーマの色の字が読めなくなる。 */
+[data-theme] {
+  --ui-conversation-ground: var(--ui-term-bg);
+}
+
+/* 板に載せず、ページの地に直接置く一覧（PC のサイドバー、Connections のグループ、Settings のページ）の色。地は板と違う
+   色なので、選択と載せた行の灰色も、その地に混ぜて作り直す。明るいテーマの地は板より暗く、板の上と同じ割合を混ぜると、
+   薄い字が4.5:1を下回る。 */
+[data-scheme="light"] {
+  --ui-ground-select-strength: 6%;
+  --ui-ground-hover-strength: 3.5%;
+}
+[data-scheme="dark"] {
+  --ui-ground-select-strength: 10%;
+  --ui-ground-hover-strength: 5%;
+}
+@utility on-page-ground {
+  --ui-sidebar: var(--ui-canvas);
+  --ui-hover: color-mix(in srgb, var(--ui-ink) var(--ui-ground-hover-strength), var(--ui-canvas));
+  --ui-well: color-mix(in srgb, var(--ui-ink) var(--ui-ground-hover-strength), var(--ui-canvas));
+  --ui-surface-subtle: color-mix(in srgb, var(--ui-ink) var(--ui-ground-hover-strength), var(--ui-canvas));
+  --ui-select-fill: color-mix(in srgb, var(--ui-ink) var(--ui-ground-select-strength), var(--ui-canvas));
 }
 
 /* 設定のカスタムの丸は、色をまだ選んでいない間、どの色でも選べることを色の輪で見せる。 */
@@ -190,6 +219,7 @@
   --color-code-bg: var(--ui-code-bg);
   --color-code-fg: var(--ui-code-fg);
   --color-term-bg: var(--ui-term-bg);
+  --color-conversation-ground: var(--ui-conversation-ground);
   /* 角丸は役割で選ぶ。大きさは外側の部品ほど大きく、中に入る部品ほど小さい。
      ここに無い値を直書きしない（src/ui/radius.test.ts が検査する）。 */
   /* 小さなバッジ、チェックボックス、サムネイル、24px以下のボタン。 */
@@ -284,12 +314,11 @@
   z-index: 100;
 }
 
-/* ページの左上に、さし色をうっすら入れる。サイドバーとターミナルの板は不透明なので、見えるのは
-   板の間と周りだけになる。 */
+/* ページの左上に、さし色をうっすら入れる。ターミナルとページの板は不透明なので、見えるのは板の間と周りと、PC の
+   サイドバー（shell/navigation.css）になる。 */
 .sshc-app {
-  background:
-    radial-gradient(900px 520px at 0% 0%, color-mix(in srgb, var(--ui-accent) 9%, transparent) 0%, transparent 70%),
-    var(--ui-canvas);
+  --app-corner-tint: radial-gradient(900px 520px at 0% 0%, color-mix(in srgb, var(--ui-accent) 9%, transparent) 0%, transparent 70%);
+  background: var(--app-corner-tint), var(--ui-canvas);
 }
 
 :root {
@@ -953,7 +982,7 @@
 /* Claude Code のチャットの後ろに出す背景の画像。重ねる地は、チャットの地の色（選んでいなければ画面の地の色）に
    する。チャットの字とカードは画面のテーマの色なので、ターミナルの配色の地を重ねると、明るいテーマで読めなくなる。 */
 [data-conversation-background] {
-  --conversation-veil-color: color-mix(in srgb, var(--conversation-canvas, var(--ui-canvas)) calc(var(--conversation-veil) * 1%), transparent);
+  --conversation-veil-color: color-mix(in srgb, var(--conversation-canvas, var(--ui-conversation-ground)) calc(var(--conversation-veil) * 1%), transparent);
   background-image: linear-gradient(var(--conversation-veil-color), var(--conversation-veil-color)), var(--ui-term-image);
   background-size: cover;
   background-position: center;
@@ -1059,10 +1088,6 @@
   width: min(20rem, calc(100vw - 2rem));
   max-width: none;
   transform: translateX(-100%);
-  /* 引き出すメニューは画面の端まで届かせる。広い画面の、浮かせた角丸の板の形は使わない。 */
-  margin: 0;
-  border-width: 0;
-  border-radius: 0;
   box-shadow: none;
 }
 .sshc-app[data-mobile="true"] [data-navigation-open="true"] {
@@ -1128,11 +1153,6 @@
 :root[data-keyboard-open="true"] {
   --mobile-navigation-inset: 0px;
   --navigation-rail-width: 0px;
-}
-/* A PC whose navigation was hidden with its shortcut: the navigation stays mounted, so its dialogs (a new
-   session, closing one) still open, but takes no room; the column it leaves holds the button to show it. */
-.sshc-app[data-navigation-hidden="true"] [data-app-navigation] {
-  display: none;
 }
 /* The list of groups beside the Connections card (ConnectionGroupFacets), below the width where it is a column: it
    floats while a connection or a group is dragged, and only then. It takes the navigation's box, so the connection
@@ -1596,6 +1616,43 @@ select:not([multiple]):not([size]) {
 /* サイドバーのセッションの並べ方を切り替えたとき、新しい並びを短いフェードで出す（スマホの画面の切り替えと同じ）。 */
 .sshc-session-list-switched {
   animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
+}
+/* 下に開く部分（ui/Fold.tsx）。高さを変えて出し入れし、続きの行を同じ速さで押し下げる。 */
+.sshc-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--transition-duration-exit) var(--ease-exit),
+    opacity var(--transition-duration-exit) var(--ease-exit),
+    visibility var(--transition-duration-exit);
+}
+.sshc-fold[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--transition-duration-move) var(--ease-move),
+    opacity var(--transition-duration-move) var(--ease-move),
+    visibility var(--transition-duration-move);
+}
+/* チャットを見ているあいだに足された発言と道具の行（conversation/useNewEntries.ts）。少し下から現れる。返事は、段落ごとに
+   間を置いて上から順に出し、読む順に目を運ぶ。長い返事を待たせないよう、5つ目からは一緒に出す。 */
+.sshc-arrive,
+.sshc-arrive-by-paragraph > * {
+  animation: sshc-arrive var(--transition-duration-move) var(--ease-move) backwards;
+}
+.sshc-arrive-by-paragraph > :nth-child(2) { animation-delay: calc(var(--transition-duration-fade) * 0.5); }
+.sshc-arrive-by-paragraph > :nth-child(3) { animation-delay: var(--transition-duration-fade); }
+.sshc-arrive-by-paragraph > :nth-child(4) { animation-delay: calc(var(--transition-duration-fade) * 1.5); }
+.sshc-arrive-by-paragraph > :nth-child(n + 5) { animation-delay: calc(var(--transition-duration-fade) * 2); }
+@keyframes sshc-arrive {
+  from { opacity: 0; transform: translateY(4px); }
+}
+/* 動きを減らす規則は長さだけを縮めるので、待ちも消す。残すと、段落が遅れて1つずつ飛び出す。 */
+:root[data-motion="reduce"] .sshc-arrive-by-paragraph > * {
+  animation-delay: 0s !important;
 }
 /* 浮かべた知らせの中身が次の段へ替わったとき（転送を待つ → 開いた・転送できなかった）。枠はそのままにして、中身だけを
    短いフェードで入れ替え（fade、0.15秒）、同じ知らせの続きだと分かるようにする。 */

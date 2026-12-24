@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import * as columnMotion from "../ui/columnMotion";
 import { cellHeight, measureCells, observeTerminalSize, syncTerminalInputPosition } from "./metrics";
 
 function terminal(options: { screen?: DOMRect; rows: number; letterSpacing?: string }) {
@@ -120,6 +121,34 @@ describe("observeTerminalSize", () => {
         harness.flush();
         expect(fit).toHaveBeenCalledTimes(1);
       } finally { stop(); }
+    });
+  });
+
+  it("waits until a column sliding beside it has arrived, then fits once", () => {
+    withResizeHarness((harness) => {
+      // 滑り終えたことを、テストが決めた時に伝える。
+      let arrive: () => void = () => { throw new Error("nothing waits for the column"); };
+      const sliding = { then: (arrived: () => void) => { arrive = arrived; } } as unknown as Promise<unknown>;
+      const motion = vi.spyOn(columnMotion, "columnMotionAround").mockReturnValue(sliding);
+      const host = document.createElement("div");
+      let hostRect = rect(800, 500);
+      host.getBoundingClientRect = () => hostRect;
+      const view = terminal({ rows: 30, screen: rect(780, 480) });
+      const fit = vi.fn();
+      const stop = observeTerminalSize(view, host, fit);
+      fit.mockClear();
+      try {
+        for (const width of [760, 700, 640]) {
+          hostRect = rect(width, 500);
+          harness.notify();
+          harness.flush();
+        }
+        expect(fit).not.toHaveBeenCalled();
+        motion.mockReturnValue(null);
+        arrive();
+        harness.flush();
+        expect(fit).toHaveBeenCalledOnce();
+      } finally { stop(); motion.mockRestore(); }
     });
   });
 

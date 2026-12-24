@@ -377,7 +377,9 @@ On a PC, Enter sends and Shift+Enter starts a new line. Ctrl+Enter (⌘+Enter on
 
 The font size shortcuts (Ctrl with `+`, `-`, and `0` by default), pressed in the chat, change the size of that chat's text. As in the terminal, the changed size is not saved.
 
-On a phone the key bar is hidden while the chat is shown, and tools run in a row become one line. Press the line to open it.
+On a PC, each changed file has a line of its own with the number of lines added and removed, and so does each tool that failed or is still running. Other finished tools, such as reads and searches, become one line when they run in a row. Press a line to open it.
+
+On a phone the key bar is hidden while the chat is shown, and all tools run in a row become one line. Press the line to open it.
 
 ### When the chat is available
 

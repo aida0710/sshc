@@ -302,7 +302,7 @@ export function WorkspaceTree({
         </span>
         <IconButton label={t("sessionActivity.groupByStatus")} size="row" dense tone="plain"
           aria-pressed={grouping === "status"}
-          className={grouping === "status" ? "bg-select-fill text-accent" : "text-ink-muted hover:text-ink"}
+          className={grouping === "status" ? "bg-select-fill text-ink" : "text-ink-muted hover:text-ink"}
           onClick={() => {
             setGroupingSwitched(true);
             keepSessionListGrouping(grouping === "status" ? "workspace" : "status");
@@ -417,7 +417,7 @@ export function WorkspaceTree({
         type="button"
         disabled={!canOpenSession}
         onClick={() => setPickerWorkspace(newSessionWorkspace)}
-        className="sshc-focus-inset mt-1.5 flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left text-ui text-accent hover:bg-hover md:min-h-[30px]"
+        className="sshc-focus-inset mt-1.5 flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-md px-2 text-left text-ui text-ink-muted hover:bg-hover hover:text-ink md:min-h-[30px]"
       >
         <Icon name="plus" className="size-3.5" aria-hidden="true" />
         {t("terminal.newSession")}

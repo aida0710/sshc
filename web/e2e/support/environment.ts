@@ -348,9 +348,21 @@ export function sessionStatus(page: Page) {
   return page.locator("[data-session-status]");
 }
 
+// leaveSettings は、PC で設定を開いているとき、サイドバーの［戻る］を押す。設定を開いているあいだ、サイドバーには
+// 設定の一覧が出ていて、セッションの一覧とほかの画面へのリンクが無い。サイドバーを閉じている PC とスマホでは、
+// もとの一覧のままなので何もしない。
+export async function leaveSettings(page: Page): Promise<void> {
+  if (!new URL(page.url()).pathname.startsWith("/settings")) return;
+  const application = page.locator(".sshc-app");
+  if (await application.getAttribute("data-mobile") === "true" || await application.getAttribute("data-navigation-hidden") === "true") return;
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: /^Back/ }).click();
+  await expect(page).not.toHaveURL(/\/settings(\/|$)/);
+}
+
 // openLocalShell starts a local shell through the "New session" picker
 // in the primary navigation, the same dialog SFTP uses to choose a host.
 export async function openLocalShell(page: Page): Promise<void> {
+  await leaveSettings(page);
   const navigation = page.getByRole("navigation", { name: "Primary" });
   await navigation.getByRole("button", { name: "New session", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New session" });
@@ -370,6 +382,7 @@ export async function openSection(page: Page, name: string): Promise<void> {
     });
     return;
   }
+  await leaveSettings(page);
   const navigation = page.getByRole("navigation", { name: "Primary" });
   if (["Home", "Connections", "SFTP"].includes(name)) {
     await navigation.getByRole("link", { name, exact: true }).click();
@@ -385,6 +398,7 @@ export async function openSettingsPage(
   name: "General" | "Appearance" | "Terminal" | "Sessions" | "SFTP" | "Notifications" | "Vault" | "Machines" | "Open connections",
 ): Promise<void> {
   await expect(sessionStatus(page)).toContainText("Local session active");
+  await leaveSettings(page);
   const navigation = page.getByRole("navigation", { name: "Primary" });
   await navigation.getByRole("link", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: `Open ${name}`, exact: true }).click();

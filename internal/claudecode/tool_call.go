@@ -39,6 +39,7 @@ func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 		// 計画は、確認が出ているあいだに、もう記録に書かれている（2.1.357 で確認）。
 		call.Plan = bounded(strings.TrimSpace(stringInput(input, "plan")), maximumTextBytes)
 	}
+	call.FileChange = describeFileChange(name, input)
 	switch {
 	case strings.HasPrefix(name, mcpToolPrefix):
 		// MCP の道具は、入力のどの項目が何をするのかを知らないので、入力をすべて見せる。

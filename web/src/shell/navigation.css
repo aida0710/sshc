@@ -1,0 +1,68 @@
+/* PC のサイドバー（AppNavigation）の面と、開閉の動き。スマホの引き出すメニューの形は index.css にある。
+
+   サイドバーは枠も影も持たず、ページの地になじませる（on-page-ground）。面になるのは本文の板だけなので、目が本文に
+   向く。 */
+
+/* サイドバーが開いている割合。1で開き、0で閉じる。列の幅をこの値から決め、開け閉めのときだけこの値を動かす。列の幅
+   そのもの（grid-template-columns）を動かすと、ハンドルをつかんで幅を変えるときも、指より遅れて付いてくる。
+   inherits を切るのは、動いている間、中のすべての要素のスタイルを毎コマ計算し直させないためである。 */
+@property --navigation-openness {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+.sshc-app:not([data-mobile="true"]) .sshc-app-layout {
+  /* 閉じたときに残る列（navigationLayout.ts の hiddenNavigationWidth）と、開いたときの幅の間。3列目は、詳細を開いた
+     ページだけが --inspector-column で足す。 */
+  grid-template-columns:
+    calc(var(--hidden-navigation-width) + (var(--shown-navigation-width) - var(--hidden-navigation-width)) * var(--navigation-openness))
+    minmax(0, 1fr) var(--inspector-column,);
+  transition: --navigation-openness var(--transition-duration-move) var(--ease-move);
+}
+.sshc-app[data-navigation-hidden="true"]:not([data-mobile="true"]) .sshc-app-layout {
+  --navigation-openness: 0;
+}
+.sshc-app:not([data-mobile="true"]) :is([data-app-navigation], [data-show-navigation]) {
+  grid-area: 1 / 1;
+}
+.sshc-app:not([data-mobile="true"]) .sshc-app-layout > main {
+  grid-area: 1 / 2;
+}
+
+.sshc-app:not([data-mobile="true"]) [data-app-navigation] {
+  /* 列が狭くなっている間も、中の行を折り返さずに滑らせる。列の右端にそろえると、列の幅と同じコマで動く。transform で
+     別に動かすと、画面が忙しいときに本文の板だけが遅れ、間が空く。 */
+  width: var(--shown-navigation-width);
+  justify-self: end;
+  padding-top: 1.125rem;
+  box-shadow: none;
+  transition:
+    opacity var(--transition-duration-exit) var(--ease-standard),
+    visibility var(--transition-duration-move);
+}
+/* 閉じたサイドバーも外さずに置いておく。セッションを作る・閉じるダイアログは、隠れていてもここから開く。
+   見えなくするのは滑り終えてからで（visibility は動きの終わりに切り替わる）、その後は押す・読み上げるの対象から外れる。 */
+.sshc-app[data-navigation-hidden="true"]:not([data-mobile="true"]) [data-app-navigation] {
+  opacity: 0;
+  visibility: hidden;
+}
+/* 左上のさし色は、塗った地と貼り付く見出しの上に、ページと同じものを重ねてつなげる。 */
+.sshc-app:not([data-mobile="true"]) [data-app-navigation]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* 貼り付く見出し（z-[2]）と設定の一覧（z-[3]）、幅を変えるハンドル（z-10）より手前、分割表示から外す落とし先
+     （z-30）より奥。 */
+  z-index: 20;
+  pointer-events: none;
+  background: var(--app-corner-tint);
+}
+[data-show-navigation] {
+  width: var(--hidden-navigation-width);
+  animation: sshc-fade-enter var(--transition-duration-move) var(--ease-enter);
+}
+/* 設定の一覧は、セッションの一覧の場所に、短いフェードで入る。 */
+[data-settings-sidebar] {
+  animation: sshc-fade-enter var(--transition-duration-fade) var(--ease-enter);
+}
