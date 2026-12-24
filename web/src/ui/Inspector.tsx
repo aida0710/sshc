@@ -48,9 +48,9 @@ export function InspectorToggle({
   );
 }
 
-// InspectorPane is the details pane. On a wide screen it is a column beside the page; narrower, it covers
-// the page, and below the top bar (h-12) where there is one. Covering the page, it also covers the page's
-// own toggle when there is no top bar (a PC window under 1024px), so it carries a close button of its own.
+// InspectorPane は、詳細を出す区画である。広い画面ではページの横の列になる。狭い画面ではページを覆い、上のバーが
+// あれば、その下の端（index.css の --phone-top-bar-bottom）から始まる。上のバーが無いとき（幅 1024px 未満の PC の窓）は、
+// ページの見出しにある切り替えのボタンも覆うので、閉じるボタンを自分で持つ。
 export function InspectorPane({
   label,
   underTopBar,
@@ -71,7 +71,7 @@ export function InspectorPane({
       tabIndex={-1}
       id={inspectorId}
       aria-label={label}
-      className={`fixed inset-x-0 bottom-0 z-10 overflow-y-auto bg-sidebar p-3 lg:relative lg:inset-auto lg:z-auto lg:border-l lg:border-line ${underTopBar ? "top-12" : "top-0"}`}
+      className={`fixed inset-x-0 bottom-0 z-10 overflow-y-auto bg-sidebar p-3 lg:relative lg:inset-auto lg:z-auto lg:border-l lg:border-line ${underTopBar ? "top-(--phone-top-bar-bottom)" : "top-0"}`}
     >
       <div className="sticky top-0 z-[1] -mx-3 -mt-3 mb-1 flex justify-end bg-sidebar px-2 pt-2 lg:hidden">
         <IconButton label={t("shell.inspectorHideNamed", { label })} size="large"

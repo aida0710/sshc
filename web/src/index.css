@@ -329,6 +329,10 @@
 @utility z-fallback {
   z-index: 100;
 }
+/* スマホの組み方で、画面に浮かべる知らせを置く、上のバーのすぐ下。 */
+@utility top-below-phone-top-bar {
+  top: calc(var(--phone-top-bar-bottom) + 0.5rem);
+}
 
 /* ページの左上に、さし色をうっすら入れる。ターミナルとページの板は不透明なので、見えるのは板の間と周りと、PC の
    サイドバー（shell/navigation.css）になる。 */
@@ -1090,6 +1094,16 @@
 .sshc-app {
   height: var(--app-viewport-height, 100dvh);
 }
+/* スマホの組み方で、画面の上の端から位置を決める部品（position: fixed）が数え始める所。アプリの中の部品は、アプリが
+   空けた余白の下に並ぶので、数えなくてよい。
+   --phone-app-top は、アプリが始まる高さ。リモートセッションのラベルを出しているあいだは、ラベルの下になる
+   （shell/RemoteSessionFrame.tsx が --remote-session-tag-room を入れる）。
+   --phone-top-bar-bottom は、上のバーの下の端。バーの高さは ui/phoneTopBarHeight.ts が測って入れる。3rem は、測る前に
+   使う、ページの上のバーの高さ。 */
+:root {
+  --phone-app-top: calc(var(--app-viewport-top, 0px) + var(--remote-session-tag-room, 0px));
+  --phone-top-bar-bottom: calc(var(--phone-app-top) + var(--phone-top-bar-height, 3rem));
+}
 .sshc-app[data-mobile="true"] {
   position: fixed;
   inset: 0 0 auto;
@@ -1111,6 +1125,8 @@
   z-index: 40;
   width: min(20rem, calc(100vw - 2rem));
   max-width: none;
+  /* 画面の上の端から始まるので、見出しはリモートセッションのラベルの下まで下げる。0.875rem は、ラベルが無いときの余白。 */
+  padding-top: calc(0.875rem + var(--remote-session-tag-room, 0px));
   transform: translateX(-100%);
   box-shadow: none;
 }
@@ -1155,7 +1171,8 @@
   margin-left: var(--navigation-rail-width);
 }
 :root[data-mobile-navigation-placement="rail"] .sshc-mobile-navigation {
-  top: 48px;
+  /* アプリの上の端から数えるので、アプリがリモートセッションのラベルのために空けた余白を足す。 */
+  top: calc(var(--remote-session-tag-room, 0px) + 48px);
   right: auto;
   width: var(--navigation-rail-width);
   padding: 6px 8px 6px calc(8px + env(safe-area-inset-left, 0px));
