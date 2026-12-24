@@ -253,10 +253,8 @@ test("スマホで新しいセッションが開くのを待つあいだは、�
   await expect(page.getByRole("region", { name: "Home", exact: true })).toBeVisible();
 });
 
-test("新しいセッションを待たせたあとに開けなかったときは、前から開いていたターミナルにそのまま打てる", async ({ page, installation }) => {
-  await serveTwoRemoteMachines(page);
-  await openApplication(page, installation);
-  await openShellOnR100(page);
+// holdThenRefuseNewSession は、r100 で新しいセッションを開き、答えを待たせる。返す関数を呼ぶと、開けなかったものとして断る。
+async function holdThenRefuseNewSession(page: Page): Promise<() => void> {
   let refuse = () => {};
   const refused = new Promise<void>((resolve) => { refuse = resolve; });
   await page.route("**/api/v1/terminal/sessions", async (route) => {
@@ -266,6 +264,14 @@ test("新しいセッションを待たせたあとに開けなかったとき�
   });
   await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "New session", exact: true }).click();
   await page.getByRole("dialog", { name: "New session" }).getByRole("button", { name: /^Local shell, r100/ }).click();
+  return refuse;
+}
+
+test("新しいセッションを待たせたあとに開けなかったときは、前から開いていたターミナルにそのまま打てる", async ({ page, installation }) => {
+  await serveTwoRemoteMachines(page);
+  await openApplication(page, installation);
+  await openShellOnR100(page);
+  const refuse = await holdThenRefuseNewSession(page);
   await expect(waitingPanel(page)).toBeVisible();
   refuse();
   await expect(waitingPanel(page)).toHaveCount(0);
@@ -273,6 +279,35 @@ test("新しいセッションを待たせたあとに開けなかったとき�
   await page.keyboard.type("echo shown-$((40 + 2))");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("shown-42");
+});
+
+// focusWhenWaitingPanelGoes は、待っていることのパネルが消えた時点でフォーカスのある要素の名前を返す。消えたのを見てから
+// 調べると、遅れて戻ったフォーカスと見分けられないので、ページの中で、消した変更が届いたときに読む。
+async function focusWhenWaitingPanelGoes(page: Page): Promise<() => Promise<string | null>> {
+  const panel = await waitingPanel(page).elementHandle();
+  const focused = await page.evaluateHandle((heading) => {
+    const record: { name: string | null } = { name: null };
+    const observer = new MutationObserver(() => {
+      if (heading?.isConnected) return;
+      observer.disconnect();
+      record.name = document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? null;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return record;
+  }, panel);
+  return () => focused.evaluate((record) => record.name);
+}
+
+test("新しいセッションを開けずに待っていることのパネルが消えたときには、もう前のターミナルにフォーカスがある", async ({ page, installation }) => {
+  await serveTwoRemoteMachines(page);
+  await openApplication(page, installation);
+  await openShellOnR100(page);
+  const refuse = await holdThenRefuseNewSession(page);
+  await expect(waitingPanel(page)).toBeVisible();
+  const focusedThen = await focusWhenWaitingPanelGoes(page);
+  refuse();
+  await expect(waitingPanel(page)).toHaveCount(0);
+  expect(await focusedThen()).toBe(await terminalKeyboard(page).getAttribute("aria-label"));
 });
 
 test("前に開いていたターミナルが無いリモートセッションでは、一覧が遅れると、待っていることをターミナルの領域に出す", async ({ page, installation }) => {
