@@ -166,9 +166,8 @@ export function AppNavigation({
       data-navigation-open={navigationOpen}
       data-app-navigation
       {...splitRelease.dropProps}
-      className={`fixed inset-y-0 left-0 z-30 flex min-h-0 w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-sidebar px-2.5 pb-3 pt-3.5 transition-transform motion-reduce:transition-none desktop-layout:on-page-ground md:relative md:inset-auto md:z-auto md:flex md:w-auto md:max-w-none md:translate-x-0 ${
-        navigationOpen ? "translate-x-0 shadow-overlay" : "-translate-x-full shadow-none"
-      }`}
+      // スマホの引き出す位置と開閉の動きは index.css、PC の面と開閉の動きは navigation.css が決める。
+      className="fixed inset-y-0 left-0 z-30 flex min-h-0 w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-sidebar px-2.5 pb-3 pt-3.5 desktop-layout:on-page-ground md:relative md:inset-auto md:z-auto md:flex md:w-auto md:max-w-none"
     >
       {/* 設定の一覧に替わっているあいだも外さず、見えなくするだけにする。セッションを作る・閉じるダイアログはここから開き、
           一覧のスクロールの位置も戻ったときに残る。 */}
