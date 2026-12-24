@@ -655,13 +655,18 @@ export function TerminalView({
   // ターミナルを押したときだけ上がる。
   const focusRequestAtMount = useRef(focusRequest);
   const focusTypingPlace = typingPlace.focus;
-  useEffect(() => {
+  const answerFocusRequest = useCallback(() => {
     if (focusRequest === undefined || !live.current.active || live.current.touch || region.current?.contains(document.activeElement)) return;
     // 開く操作から画面が出るまでには間がある（この画面のコードの読み込みなど）。そのあいだに、ユーザーがほかの欄に
     // 打ち始めていたら（開いた直後にサイドバーで名前を変える）、打っている文字がシェルへ行かないよう、取らない。
     if (focusRequest === focusRequestAtMount.current && isTypingOutsideTerminals()) return;
     focusTypingPlace();
   }, [focusRequest, focusTypingPlace]);
+  // もうあるターミナルを覆っていたパネルが外れたときは、外れた画面を描く前にフォーカスする。描いたあとでは、見えている
+  // ターミナルに打った最初の文字が、どこにも届かない。
+  useLayoutEffect(answerFocusRequest, [answerFocusRequest]);
+  // 開いたばかりのセッションのターミナルは、上の effect が組み立てるので、そのあとでフォーカスする。
+  useEffect(answerFocusRequest, [answerFocusRequest]);
 
   useEffect(() => {
     if (terminal.current === null || host.current === null) return;
