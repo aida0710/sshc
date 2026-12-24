@@ -100,7 +100,10 @@ func write(root string) error {
 	if err := writeKeyBarRules(directory); err != nil {
 		return err
 	}
-	return writeTerminalIdentities(directory)
+	if err := writeTerminalIdentities(directory); err != nil {
+		return err
+	}
+	return writeForwardedFileRoutes(directory)
 }
 
 func constants() string {
