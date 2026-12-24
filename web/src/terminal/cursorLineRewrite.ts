@@ -1,14 +1,14 @@
 import type { Terminal } from "@xterm/xterm";
 import { cursorLineRows, textBeforeCursor } from "./cursorLineText";
 
-// resizeRewritingCursorLine resizes the terminal and, when its width changed, writes the line holding the cursor again
-// at the new width, as far as the cursor.
+// resizeRewritingCursorLine は、ターミナルの大きさを変え、幅が変わったら、カーソルのある行を、カーソルまで新しい幅で
+// 書き直す。
 //
-// xterm.js leaves the line holding the cursor as it is when the width changes (its reflowCursorLine is off), because a
-// shell draws its prompt again on the new size. Nothing draws again the questions sshc's engine asks while it connects
-// (a host key, a password): a session starts at 80 columns, so on a phone of 40 columns the end of "… continue
-// connecting (yes/no)? " was cut off and the answer typed over its last letter. A question has nothing after the
-// cursor, so the line up to the cursor is all there is to write.
+// xterm.js は、幅が変わってもカーソルのある行を折り返し直さない（reflowCursorLine は既定で無効）。シェルが新しい幅で
+// プロンプトを描き直すためである。sshcエンジンが接続の途中で書く問い（ホスト鍵、パスワード）は、誰も描き直さない。
+// 裏で開いたセッションは80桁で始まり、スマホは向きを変えると幅が変わるので、書き直さないと「… continue connecting
+// (yes/no)? 」の終わりが切れ、答えが最後の字の上に重なる。問いのカーソルの後ろには何も無いので、カーソルまでを書けば
+// 足りる。
 export function resizeRewritingCursorLine(view: Terminal, resize: () => void): void {
   const columns = view.cols;
   const text = textBeforeCursor(view);

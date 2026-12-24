@@ -512,7 +512,7 @@ test("opens a connection inside the application", async ({
   await expect(connect).toBeEnabled();
   await connect.click();
 
-  await expect.poll(() => opened).toEqual([{ kind: "ssh", alias: "bastion" }]);
+  await expect.poll(() => opened).toEqual([expect.objectContaining({ kind: "ssh", alias: "bastion" })]);
 });
 
 test("edits the same host through Raw and keeps every other byte", async ({

@@ -1,6 +1,5 @@
 import { selectionHeldIn } from "./selectionOverlay";
-
-type TerminalSize = { cols: number; rows: number };
+import type { TerminalSize } from "./terminalSize";
 
 // スマホで、キーボードを出したまま文字を長押しすると、選んだところで入力欄からフォーカスが外れ、キーボードが
 // 下がって画面が下へ伸びる。ここでターミナルを合わせ直すと、行が増え、全画面のプログラム（Claude Code など）は

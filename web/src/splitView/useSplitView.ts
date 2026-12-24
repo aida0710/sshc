@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import type { SplitArea } from "./geometry";
+import { splitViewGeometry, type PanePlacement, type SplitArea } from "./geometry";
 import { paneSessionIds, type PaneEdge } from "./layout";
 import { activeSplitView, emptySplitGroups, reduceSplitGroups, type SplitGroupsAction, type SplitGroupsState } from "./splitGroups";
 import { useSplitArea } from "./useSplitArea";
@@ -78,6 +78,12 @@ export function useSplitView({ sessions, sessionsLoaded = true, runTarget, maxSe
     return !compact && !atSessionLimit && liveSessionIds.has(targetSessionId)
       && acceptsSplit({ sourceSessionId: sessionNotOpenYet, targetSessionId, edge }, area);
   }
+  // openingPane は、まだ開いていないセッションを target の edge の側に並べたときの、そのペインの置き場所である。
+  // 並べられなければ undefined。
+  const openingPane = useCallback((request: SplitRequest): PanePlacement["style"] | undefined => {
+    const split = reduceSplitGroups(groupState, { type: "split", sourceSessionId: sessionNotOpenYet, ...request });
+    return splitViewGeometry(activeSplitView(split).root, area).panes.find((pane) => pane.sessionId === sessionNotOpenYet)?.style;
+  }, [groupState, area]);
   // lacksRoomFor は、sourceSessionId のペイン（null なら新しいペイン）を target の edge の側に並べる分割を、
   // ペインの数や分割の数でなく、分割表示の広さだけが理由で断るかを返す。
   function lacksRoomFor(sourceSessionId: string | null, targetSessionId: string, edge: PaneEdge): boolean {
@@ -109,7 +115,7 @@ export function useSplitView({ sessions, sessionsLoaded = true, runTarget, maxSe
   const groupBySession = new Map(groupState.groups.flatMap((group) => paneSessionIds(group.view.root).map((id) => [id, group] as const)));
   return {
     state, groups: groupState.groups, activeGroupNumber: groupState.activeGroupNumber, groupBySession, compact, dispatch, selectSession,
-    canSplit, canOpenBeside, lacksRoomFor, splitRefusal, split, removeFromSplit, splitRequest, requestSplit: setSplitRequest, cancelSplitRequest,
+    canSplit, canOpenBeside, openingPane, lacksRoomFor, splitRefusal, split, removeFromSplit, splitRequest, requestSplit: setSplitRequest, cancelSplitRequest,
     area, observeArea,
   };
 }

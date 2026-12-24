@@ -17,6 +17,7 @@ import { createRedrawWatch } from "./redrawWatch";
 import { shownScreenCells, shownScreenText, waitForOutput } from "./screenWaits";
 import { createConversationWatch } from "./conversationWatch";
 import { useTheme } from "../theme/context";
+import { phoneTerminalInset } from "./terminalFrame";
 import { displayOptions } from "./terminalDisplay";
 import { lookOptions, lookStyle, standardTerminalLook, themeWithLook, type TerminalLook } from "./terminalLook";
 import { operationOptions } from "./terminalOperation";
@@ -976,7 +977,7 @@ export function TerminalView({
           ターミナルの行数が変わると、Claude Code が切り替えのたびに描き直すためである。 */}
       <div className="flex min-h-0 flex-1 flex-col" inert={phoneConversation}>
       <div className="flex min-h-0 flex-1">
-      <div ref={sessionOverviewOrigin} style={{ ...chosenBackgroundColor, ...lookStyle(look) }} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? "mx-2 rounded-card border border-line" : ""}`}>
+      <div ref={sessionOverviewOrigin} style={{ ...chosenBackgroundColor, ...lookStyle(look) }} className={`relative min-h-0 min-w-0 flex-1 overflow-clip bg-term-bg ${mobile ? `${phoneTerminalInset} rounded-card border-line` : ""}`}>
         {!mobile && conversation.conversation !== null && conversation.view === "conversation" ? (
           // ターミナルの上に重ねる。ターミナルは大きさを保ち、プログラムは描き直さない。
           <div className="absolute inset-0 z-30">{conversationPanel(conversation.conversation)}</div>

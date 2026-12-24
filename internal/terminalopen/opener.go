@@ -132,7 +132,7 @@ func (o Opener) Reopen(ctx context.Context, saved terminalrestore.Session, optio
 
 // reopeningSpec は、saved から、今も使えるものだけで起動一式を組み立てる（Reopen）。
 func (o Opener) reopeningSpec(saved terminalrestore.Session) (terminal.Spec, error) {
-	request := Request{Kind: saved.Kind, Alias: saved.Alias}
+	request := Request{Kind: saved.Kind, Alias: saved.Alias, Size: terminal.Size{Cols: saved.Cols, Rows: saved.Rows}}
 	if saved.ShellProfile != "" {
 		request.ShellProfile = &saved.ShellProfile
 	}

@@ -5,6 +5,7 @@ import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { fitEmptyAlternateScreen } from "./alternateScreenLength";
 import { bufferRangeText } from "./bufferLinks";
+import { unfittedSize } from "./fittedSize";
 import { removeDecorationsReliably } from "./decorationRemoval";
 import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
@@ -61,8 +62,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
   const view: Terminal = new Terminal({
     allowProposedApi: true,
     allowTransparency: options.backgroundImage,
-    cols: 80,
-    rows: 24,
+    ...unfittedSize,
     convertEol: false,
     ...options.look,
     ...options.operation,

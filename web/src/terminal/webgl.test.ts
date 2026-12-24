@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { attachWebglRenderer, attachWebglWhileShown } from "./webgl";
+import { attachWebglRenderer, attachWebglWhileShown, drawsWithWebgl } from "./webgl";
 
 function addonHarness() {
   let contextLost: () => void = () => undefined;
@@ -12,6 +12,20 @@ function addonHarness() {
   };
   return { addon, loseContext: () => contextLost() };
 }
+
+describe("WebGL で描くか", () => {
+  const supported = () => true;
+
+  it("背景の画像を出すと、WebGL の画面は透けないので DOM で描く", () => {
+    expect(drawsWithWebgl({ enabled: true, backgroundImage: false, supported })).toBe(true);
+    expect(drawsWithWebgl({ enabled: true, backgroundImage: true, supported })).toBe(false);
+  });
+
+  it("設定で切ったときと、ブラウザが WebGL を使えないときは、DOM で描く", () => {
+    expect(drawsWithWebgl({ enabled: false, backgroundImage: false, supported })).toBe(false);
+    expect(drawsWithWebgl({ enabled: true, backgroundImage: false, supported: () => false })).toBe(false);
+  });
+});
 
 describe("WebGL terminal renderer", () => {
   it("keeps the DOM renderer when the user disables WebGL", async () => {

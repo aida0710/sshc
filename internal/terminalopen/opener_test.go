@@ -235,6 +235,19 @@ func TestReopeningKeepsAWorkspaceThatStillExists(t *testing.T) {
 	}
 }
 
+// 開き直しは画面より先にシェルを始める。既定の大きさで始めると、画面が出たときに幅が変わり、mksh は最初のプロンプトの
+// 前半を消す。
+func TestASessionIsOpenedAgainAtTheSizeItLastHad(t *testing.T) {
+	saved := terminalrestore.FromReopenings([]terminal.Reopening{{
+		Kind: terminal.KindShell, Workspace: terminalworkspace.DefaultID, Size: terminal.Size{Cols: 47, Rows: 42},
+	}})
+	opener := Opener{Shell: func() (string, error) { return "/bin/sh", nil }}
+	spec, err := opener.reopeningSpec(saved[0])
+	if err != nil || spec.Size != (terminal.Size{Cols: 47, Rows: 42}) {
+		t.Fatalf("reopened at %+v, %v; want the last size", spec.Size, err)
+	}
+}
+
 // typedTexts is what the steps type, each followed by Enter.
 func typedTexts(steps []terminal.StartupStep) []string {
 	texts := make([]string, len(steps))

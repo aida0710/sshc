@@ -72,7 +72,7 @@ test("opens a session for each chosen connection, in the order of the list, and 
   await tree.getByRole("button", { name: "alpha", exact: true }).click({ modifiers: ["Control"] });
   await page.getByRole("toolbar", { name: "2 selected" }).getByRole("button", { name: "Connect all" }).click();
 
-  await expect.poll(() => opened).toEqual([{ kind: "ssh", alias: "alpha" }, { kind: "ssh", alias: "beta" }]);
+  await expect.poll(() => opened).toEqual([expect.objectContaining({ kind: "ssh", alias: "alpha" }), { kind: "ssh", alias: "beta" }]);
   await expect(page).toHaveURL(/\/terminal/);
 });
 

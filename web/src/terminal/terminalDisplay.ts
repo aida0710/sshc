@@ -14,6 +14,11 @@ export const inactivePaneOpacities = [100, 85, 70, 55, 40] as const;
 // コマンド（commandScrollbarMarks.ts）のマーカーを描く列が付く。
 const scrollbarWidthPx = 14;
 
+// scrollbarWidth は、display のスクロールバーに取る幅（px）である。
+export function scrollbarWidth(display: TerminalDisplay): number {
+  return display.scrollbar ? scrollbarWidthPx : 0;
+}
+
 // オプションの値は、開いているターミナルへ当て直すとき（runtimeOptions.ts）に前の値と === で比べるので、毎回作らない。
 const shownScrollbar = { width: scrollbarWidthPx };
 const hiddenScrollbar = { showScrollbar: false };

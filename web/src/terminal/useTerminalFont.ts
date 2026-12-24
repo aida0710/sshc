@@ -1,4 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
+import { fontLibrary } from "../fonts/fontLibrary";
 import { useDownloadedFont } from "../fonts/useFontLibrary";
 import { defaultStack, isDownloadedFontName } from "../ui/monospaceFonts";
 import { chosenFont, terminalFontStack, type TerminalFontChoice } from "./terminalFontChoice";
@@ -12,6 +13,19 @@ function faceDescriptions(stack: string, { size, weight, boldWeight }: TerminalF
   return ["normal", "italic"].flatMap((style) => [weight, boldWeight].map((drawnWeight) => `${style} ${drawnWeight} ${size}px ${stack}`));
 }
 
+// downloadedFontName は、選んだフォントが、ダウンロードして使うものならその名前。そうでなければ空。
+function downloadedFontName(choice: TerminalFontChoice): string {
+  return choice.family === "" && isDownloadedFontName(choice.name) ? choice.name : "";
+}
+
+// drawableFontStack は、いま組み立てるターミナルが描くフォントの並び（useTerminalFont が最初に返すもの）である。
+export function drawableFontStack(choice: TerminalFontChoice, face: TerminalFontFace): string {
+  const downloadedName = downloadedFontName(choice);
+  if (!chosenFont(choice) || (downloadedName !== "" && !fontLibrary.snapshot().drawable.has(downloadedName))) return defaultStack;
+  const stack = terminalFontStack(choice);
+  return faceDescriptions(stack, face).every((description) => document.fonts.check(description)) ? stack : defaultStack;
+}
+
 // useTerminalFont は、ターミナルに渡すフォントの並び。選んだフォントを読み込むまでと、選んだフォントがこのマシンに無い
 // あいだは、既定の並びを返す。
 //
@@ -19,7 +33,7 @@ function faceDescriptions(stack: string, { size, weight, boldWeight }: TerminalF
 // 描いた字の絵を使い続けるので、読み込む前に描いた太字と斜体は、代わりのフォントのまま残る。
 export function useTerminalFont(choice: TerminalFontChoice, face: TerminalFontFace): string {
   const stack = terminalFontStack(choice);
-  const downloadedName = choice.family === "" && isDownloadedFontName(choice.name) ? choice.name : "";
+  const downloadedName = downloadedFontName(choice);
   const drawable = useDownloadedFont(downloadedName);
   const missing = downloadedName !== "" && !drawable;
   // needed は、描く前に要る字形を1行に1つずつ並べた文字列である。effect と描画で見比べるので、配列にしない。

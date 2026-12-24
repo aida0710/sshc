@@ -96,9 +96,8 @@ for (const place of ["card", "strip"] as const) {
 }
 
 test("a question the engine wrote at 80 columns is wrapped again on a phone, not cut off", async ({ page, installation }) => {
-  // A session starts at 80 columns, so the engine's history of it is replayed at 80 and the phone's terminal is then
-  // narrowed to about 40. xterm.js does not wrap the line holding the cursor again, and nothing draws the question
-  // again the way a shell draws its prompt.
+  // 裏で開いたセッションは80桁で始まる。エンジンの履歴は80桁で再生され、そのあとスマホのターミナルは約40桁に狭まる。
+  // xterm.js はカーソルのある行を折り返し直さず、問いは、シェルのプロンプトと違って誰も描き直さない。
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/stream")) {

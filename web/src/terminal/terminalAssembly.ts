@@ -304,10 +304,6 @@ export function assembleTerminal({ container, live, start, wiring }: {
     // 隠れているセッションを出し直すときは、入れ物を測れるまで PTY の大きさを保つ。xterm の最初の 80x24 を
     // 送らない。
     if (!measured()) return;
-    // WebGL のレンダラーを読み込んでいるあいだのマスは DOM のレンダラーのもので、WebGL が描く整数の
-    // ピクセルより広い。プログラムは少ない桁数を受け取り、そのあと正しい桁数を受け取ることになる。
-    // レンダラーが落ち着いたら合わせ直す。
-    if (renderer.attaching()) return;
     if (!wiring.linkDrawnLive()) return;
     const stream = link.currentStream();
     const size = `${view.cols}x${view.rows}`;
@@ -375,6 +371,11 @@ export function assembleTerminal({ container, live, start, wiring }: {
   };
   const fitNow = () => {
     if (!measured() || replaySizeHeld) return;
+    // WebGL のレンダラーを読み込んでいるあいだのマスは DOM のレンダラーのもので、WebGL が描く整数の
+    // ピクセルより広い。このマスで合わせると、桁が1つ減ってから戻る。xterm.js はカーソルのある行を折り返し
+    // 直さないので、プロンプトの右の端の字が消え、プログラムも少ない桁数を受け取る。レンダラーが落ち着いたら
+    // 合わせる（webglSettled）。
+    if (renderer.attaching()) return;
     try {
       // エンジンがまだつないでいるあいだ、カーソルのある行はエンジン自身の問い（ホスト鍵、パスワード）で、
       // 新しい幅で描き直すものがいない（resizeRewritingCursorLine）。

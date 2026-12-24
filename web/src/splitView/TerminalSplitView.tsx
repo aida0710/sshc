@@ -5,6 +5,7 @@ import { shortcutsBlocked } from "../keyconfig/bindings";
 import { SplitResizeHandle } from "../ui/SplitResizeHandle";
 import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { sessionMotionAttributes } from "../terminal/sessionMotion";
+import { paneBorder, paneInset, splitViewInset } from "../terminal/terminalFrame";
 import { useTouchTerminal } from "../terminal/touchMode";
 import { sessionNameFont, terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { splitViewGeometry } from "./geometry";
@@ -93,7 +94,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
         </nav>
       ) : null}
       {/* The panes are placed absolutely, so the outer half of the 8px gap is this wrapper's padding. */}
-      <div className={`flex min-h-0 min-w-0 flex-1 ${compact ? "" : "p-1"}`}>
+      <div className={`flex min-h-0 min-w-0 flex-1 ${compact ? "" : splitViewInset}`}>
         {/* 後ろに残したリモートセッションの分割表示は、見えていないので広さを測らない。 */}
         <div className="relative min-h-0 min-w-0 flex-1" data-split-view ref={behind ? undefined : splitView.observeArea}>
           {/* ［ペインを移動］で選んだペインに印は付けないので、どのペインを選んだかはここで言う。ペインの上に重ねて出し、
@@ -129,7 +130,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
               <div key={sessionId} data-split-view-pane={kept || behind ? undefined : sessionId} data-split-view-kept={kept || behind ? sessionId : undefined}
                 data-pane-active={active} hidden={hidden}
                 style={singleVisible || kept ? { inset: 0 } : style}
-                className={`absolute min-h-0 min-w-0 flex-col ${compact ? "" : "p-1"} ${hidden ? "hidden" : "flex"}`}
+                className={`absolute min-h-0 min-w-0 flex-col ${compact ? "" : paneInset} ${hidden ? "hidden" : "flex"}`}
                 onPointerDown={() => selectSession(sessionId, false)}
                 onFocusCapture={() => selectSession(sessionId, false)}
                 onClick={(event) => {
@@ -150,7 +151,7 @@ export function TerminalSplitView({ splitView, sessions, retainedTerminals, rend
                 onDragLeave={drag.leave}
                 onDrop={(event) => drag.drop(event, sessionId)}>
                 <div data-split-view-board {...(kept || behind ? {} : sessionMotionAttributes(sessionId, sessionClosing?.motionOf(sessionId)))}
-                  className={`sshc-session-pane relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${compact ? "" : `rounded-lg border shadow-pane ${multiple && active ? "border-accent/45" : "border-line"}`}`}>
+                  className={`sshc-session-pane relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${compact ? "" : `rounded-lg ${paneBorder} shadow-pane ${multiple && active ? "border-accent/45" : "border-line"}`}`}>
                   {renderTerminal(session, { splitPane, headerDrag, inPane: !hidden })}
                   {target === null || compact ? null : (
                     <div data-pane-drop-preview={target.edge ?? "swap"} className={`pointer-events-none absolute z-20 grid place-items-center border-2 border-accent bg-accent/20 ${target.edge === null ? "inset-0" : previewClass[target.edge]}`}>

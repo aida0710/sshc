@@ -224,6 +224,42 @@ describe("useTerminalWorkspaceController", () => {
     expect(navigate).toHaveBeenCalledWith("Terminal");
   });
 
+  it("starts the session it shows at the size its terminal will have, and leaves the ones behind to the engine's default", async () => {
+    const open = vi.fn(async () => null);
+    const openEach = vi.fn(async () => []);
+    const openingSize = vi.fn(() => ({ cols: 47, rows: 24 }));
+    const { result } = renderHook(() => useTerminalWorkspaceController({
+      terminalSessions: { closed: [], sessions: [], refresh: vi.fn().mockResolvedValue(undefined), open, openEach } as unknown as TerminalSessionsState,
+      workspaces,
+      section: "Connections",
+      navigate: () => undefined,
+      closeNavigation: () => undefined,
+      openingSize,
+    }));
+
+    await act(() => result.current.openLocalShell());
+    expect(open).toHaveBeenLastCalledWith({ kind: "shell", cols: 47, rows: 24 });
+    await act(() => result.current.openSSHSessions(["web", "db"]));
+    expect(openingSize).toHaveBeenLastCalledWith({ alias: "web", pane: undefined });
+    expect(openEach).toHaveBeenLastCalledWith([{ kind: "ssh", alias: "web", cols: 47, rows: 24 }, { kind: "ssh", alias: "db" }], expect.any(Function));
+  });
+
+  it("starts a session opened beside another at the size of the pane it will take", async () => {
+    const openingSize = vi.fn(() => null);
+    const { result } = renderHook(() => useTerminalWorkspaceController({
+      terminalSessions: { closed: [], sessions: [session("first")], refresh: vi.fn().mockResolvedValue(undefined), open: vi.fn(async () => null) } as unknown as TerminalSessionsState,
+      workspaces,
+      section: "Terminal",
+      navigate: () => undefined,
+      closeNavigation: () => undefined,
+      openingSize,
+    }));
+    await waitFor(() => expect(result.current.activeSessionId).toBe("first"));
+
+    await act(() => result.current.openSessionInSplit({ kind: "shell" }, { targetSessionId: "first", edge: "right" }));
+    expect(openingSize).toHaveBeenLastCalledWith({ alias: undefined, pane: { left: "50%", top: "0%", width: "50%", height: "100%" } });
+  });
+
   it("opens every connection a locked remote Vault held back once it is unlocked", async () => {
     const openEach = vi.fn()
       .mockImplementationOnce(async (requests: unknown[]) => requests)

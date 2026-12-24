@@ -1,17 +1,10 @@
-import type { Page } from "@playwright/test";
 import { expect, openApplication, openLocalShell, test } from "./support/environment";
-import { drawnRows, terminalKeyboard } from "./support/terminal";
+import { drawnRows, shownText, terminalKeyboard } from "./support/terminal";
 
 // A shell edits a long line for the width it has: at the right edge it moves the cursor to go on. Opened in a
 // narrower browser, the session's history must be replayed at the width it was written for and then rewrapped;
 // replayed at the narrower width, those cursor moves overwrite the middle of the line (#536).
 const marked = Array.from({ length: 40 }, (_, index) => `_${String(index).padStart(2, "0")}_abcdefghij`).join("");
-
-// shownText is the terminal's rows joined without breaks, so a line that wraps reads as it was typed.
-async function shownText(page: Page): Promise<string> {
-  const rows = await drawnRows(page).locator(":scope > div").allTextContents();
-  return rows.join("").replace(/ /gu, " ");
-}
 
 test("opens a session typed in a wide browser in a narrower one without losing the middle of the typed line", async ({ page, browser, context, installation }) => {
   await page.setViewportSize({ width: 1600, height: 800 });

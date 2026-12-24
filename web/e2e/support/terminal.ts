@@ -83,6 +83,11 @@ export function mountedTerminals(page: Page): Locator {
 export function drawnRows(page: Page): Locator {
   return page.locator(DRAWN_ROWS);
 }
+// shownText is the terminal's rows joined without breaks, so a line that wraps reads as it was typed.
+export async function shownText(page: Page): Promise<string> {
+  const rows = await drawnRows(page).locator(":scope > div").allTextContents();
+  return rows.join("").replace(/ /gu, " ");
+}
 // drawnRowsIn is each row xterm draws inside container, such as one pane of a split.
 export function drawnRowsIn(container: Locator): Locator {
   return container.locator(`${DRAWN_ROWS} > div`);
