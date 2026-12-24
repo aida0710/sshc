@@ -94,5 +94,6 @@ it("shows the list when the address names a snippet that is gone", async () => {
   render(<SnippetsPanel aliases={["test-host"]} />);
 
   expect(await screen.findByRole("button", { name: /Check memory/ })).toBeInTheDocument();
-  expect(window.location.search).toBe("");
+  // アドレスは、一覧を描いたあとの effect で直る。
+  await waitFor(() => expect(window.location.search).toBe(""));
 });
