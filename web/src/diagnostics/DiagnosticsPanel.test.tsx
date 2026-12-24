@@ -472,6 +472,16 @@ describe("DiagnosticsPanel", () => {
       expect(root!.querySelector("span")).toHaveClass("bg-live");
     });
 
+    it("行の無い誤りは、行を言わずにそのファイルを誤りにする", async () => {
+      const denied = { severity: "error", code: "include_permission_denied", path: "/home/me/.ssh/conf.d/dunlin.conf", line: 0, detail: "open: permission denied" };
+      render(<LanguageProvider initial="ja"><DiagnosticsPanel api={buildApi({ configCheck: vi.fn().mockResolvedValue({ ...configWithTypo, diagnostics: [denied] }) })} /></LanguageProvider>);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Includeのファイルを開く権限がありません（conf.d/dunlin.conf）");
+      const file = screen.getByTitle("/home/me/.ssh/conf.d/dunlin.conf").closest("li")!;
+      expect(file.querySelector("span")).toHaveClass("bg-danger");
+      expect(file).not.toHaveTextContent("行目");
+    });
+
     it("解析の注意には、上に出した行を繰り返さない", async () => {
       const api = buildApi({
         configCheck: vi.fn().mockResolvedValue(configWithTypo),

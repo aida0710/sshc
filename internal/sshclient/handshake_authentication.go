@@ -35,6 +35,8 @@ type handshakeAuthentication struct {
 	// serverMethods は、サーバーが最後に受け付けると言った認証方式である。x/crypto/ssh はこれを失敗の文に
 	// 入れないので、認証に失敗した理由を言えるのは、ここで覚えた値だけである。
 	serverMethods []string
+	// failedMethods は、試して通らなかった方式の、試した順の並びである。
+	failedMethods []string
 	closers       []io.Closer
 }
 
@@ -109,6 +111,7 @@ func (h *handshakeAuthentication) configure(ctx context.Context, config *ssh.Cli
 // から次の方式を選ぶ。エラーを返すと、認証はそこで終わる。
 func (h *handshakeAuthentication) next(attempted *ssh.ClientAuthContext) (ssh.AuthMethod, error) {
 	h.serverMethods = attempted.AllowedMethods
+	h.failedMethods = attempted.TriedMethods
 	h.progress.describe(attempted)
 	if h.abortable != nil && h.abortable.aborted {
 		return nil, ErrPromptAborted
@@ -136,9 +139,11 @@ func (h *handshakeAuthentication) nextPublicKeyMethod(attempted *ssh.ClientAuthC
 	return h.publicKeys.remainingMethod()
 }
 
-// explain は、ハンドシェイクの失敗に、この認証で分かったこと（サーバーが受け付ける方式と、使えなかった鍵の理由）を添える。
+// explain は、ハンドシェイクの失敗に、この認証で分かったこと（サーバーが受け付ける方式、パスワードの期限切れ、使えなかった
+// 鍵の理由）を添える。
 func (h *handshakeAuthentication) explain(err error) error {
-	return h.publicKeys.explain(withServerMethods(err, h.serverMethods))
+	err = withPasswordChangeRequest(withServerMethods(err, h.serverMethods), h.failedMethods)
+	return h.publicKeys.explain(err)
 }
 
 // close は、認証のために開いた ssh-agent の接続を閉じる。

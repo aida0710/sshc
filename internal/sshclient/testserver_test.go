@@ -97,6 +97,9 @@ type serverOptions struct {
 	// KeyboardRefusesWithoutAsking は、keyboard-interactive を問いを出さずに断る。PAM の無い
 	// OpenSSH の形である。
 	KeyboardRefusesWithoutAsking bool
+	// AsksForNewPassword は、keyboard-interactive の1問のあとに password を求め、打たれたパスワードを期限切れとして
+	// 新しいパスワードを求めるサーバー（SSH_MSG_USERAUTH_PASSWD_CHANGEREQ）を再現する。
+	AsksForNewPassword bool
 	// KeyboardEcho はkeyboard-interactiveで入力を表示する指定を再現する。
 	// OTPを表示入力として返す実在サーバーがあるため、非表示だけでは不十分。
 	KeyboardEcho        bool
@@ -264,6 +267,9 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 			return nil, errors.New("no such user")
 		}
 	}
+	if options.AsksForNewPassword {
+		config.KeyboardInteractiveCallback = askForNewPassword
+	}
 	if options.Banner != "" {
 		config.BannerCallback = func(ssh.ConnMetadata) string { return options.Banner }
 	}
@@ -271,6 +277,22 @@ func newTestServer(t *testing.T, options serverOptions) *testServer {
 	server.options = options
 	go server.accept()
 	return server
+}
+
+// askForNewPassword は、1問に答えたあとの password 認証で、新しいパスワードを求める。
+//
+// x/crypto/ssh のサーバーは SSH_MSG_USERAUTH_PASSWD_CHANGEREQ を送れない。番号が同じ 60 の keyboard-interactive の問いを、
+// password の答えとして送って代わりにする。x/crypto/ssh のクライアントは、どちらも番号だけを見て断る。
+func askForNewPassword(_ ssh.ConnMetadata, challenge ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
+	if _, err := challenge("", "", []string{"Badge number: "}, []bool{true}); err != nil {
+		return nil, err
+	}
+	return nil, &ssh.PartialSuccessError{Next: ssh.ServerAuthCallbacks{
+		PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) {
+			_, err := challenge("", "Your password has expired.", nil, nil)
+			return nil, err
+		},
+	}}
 }
 
 type publicKeyCallback = func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error)

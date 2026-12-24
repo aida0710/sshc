@@ -37,6 +37,7 @@
 - 書き込みは解決済みの`~/.ssh`配下だけに限定します。`..`、シンボリックリンク、外部パスで書き込み範囲は広がりません。読み取りは`O_NOFOLLOW`を使います。`~/.ssh`自身や`$HOME`がシンボリックリンクの場合（GNU stowでまとめた`~/.ssh`など）は、解決した先をrootにします。engine lock、handoff、SFTPの転送キューも`app.StateDir`で同じ解決済みのstate directoryに置くので、設定を書く側とengineを起動する側でstate directoryの場所が分かれません。
 - `Include`が`~/.ssh`の外を指す場合は、グラフ表示と読み取りのみ許可します。
 - macOSとLinuxでは、OpenSSHと同じく、`~/.ssh/config`と`Include`で読むファイルのうち、持ち主が自分のユーザーでもrootでもないもの、グループかほかのユーザーが書けるものを読みません（`storage.ErrBadOwnerOrPermissions`）。書ける人が`ProxyCommand`を足すと、このユーザーとしてコマンドを実行できるためです。確かめるのは開いたファイルで、読めないファイルとして`include_unreadable`に報告し、その中身は接続に使いません。WindowsはACLで権限を表すため、まだ確かめていません。
+- OpenSSHは、1行でも書き方の誤りがあると設定全体を読まずに止まり、どの接続先にも`ssh`を使えなくなります。どのキーワードでも止まる誤り（知らないキーワード`unknown_directive`、閉じない引用`unclosed_quote`、値の無い行`directive_without_argument`、開く権限の無い`Include`先`include_permission_denied`など）は、［Diagnostics］の上に赤で出します（`web/src/sshconfig/configDiagnostics.ts`の`stopsSSH`）。数でない`Port`のようなキーワードごとの値の誤りは知らせません。`readconf.c`と同じ検査をもう1つ持つと、OpenSSHのバージョンの差で、読める行を誤りと言うことになるためです。
 - `%h`など接続先が決まるまで確定しないトークンは展開せず、`include_unsupported_expansion`として報告します。`${環境変数}`は、sshcエンジンのプロセスの環境から展開します。値の無い変数は、名前を付けて`include_variable_unset`として報告し、そのファイルは読みません。
 - `Include`のワイルドカードは、OpenSSHのglobと同じファイルを読みます（`internal/config/include_glob.go`）。`*`・`?`・`[…]`は、ドットで始まる名前に一致しません。名前をドットで始めて無効にした設定が、sshcでだけ効かないようにするためです。
 - 変更は`~/.ssh/sshc/journal/`に予定を記録し、全ファイルを一時ファイルへ書き出してfsyncした後にatomic renameします。中断した場合は`~/.ssh/sshc/backups/<id>/`の世代バックアップから復旧するか、staged内容で完了させるかを選べます。
@@ -504,7 +505,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
   - 10秒以上安定していた接続は過去の再試行回数を持ち越さず、短時間に切断を繰り返す接続だけを上限で止めます
   - 再接続を待つ行の頭は、直前の試みで決めます。つながらなかったときは「再接続できませんでした。」、つながっていた接続が切れたとき（最初の切断と、つながり直したシェルが10秒たたずにまた切れたとき）は「SSH接続が切れました。」です（`internal/terminal/reconnect.go`の`reconnectLead`）。回数は持ち越すので、回数では見分けません
   - 自動再接続の対象は、一度確立した接続の切断だけです。最初の接続と手動の再接続がハンドシェイクまでに失敗した場合は、自動再接続しません。一度も接続できていないのに「SSH接続が切れました」と表示しないためです。sessionはexitedになり、固定problem codeがあればそれを、なければ`connect_failed`を返します
-  - host key変更、失効、未知鍵、利用可能なidentityや認証方式の欠如、サーバーによる認証の拒否（`authentication_rejected`。差し出した鍵が多すぎてMaxAuthTriesで切断された場合を含む）、鍵パスフレーズの問題、VPNプロファイル・ProxyJump・ProxyCommandの矛盾した組み合わせ（`route_misconfigured`）は、ユーザーの確認が必要なのでreopenを1回で止め、固定problem codeを返します
+  - host key変更、失効、未知鍵、利用可能なidentityや認証方式の欠如、サーバーによる認証の拒否（`authentication_rejected`。差し出した鍵が多すぎてMaxAuthTriesで切断された場合と、password認証の途中で期限切れのパスワードの変更を求められた場合を含む。x/crypto/sshは変更の求めに答えられないので、変更は`ssh`で行うよう伝えます）、鍵パスフレーズの問題、VPNプロファイル・ProxyJump・ProxyCommandの矛盾した組み合わせ（`route_misconfigured`）は、ユーザーの確認が必要なのでreopenを1回で止め、固定problem codeを返します
   - UIの「既定（5回・最大40秒）」は最大jitterを含む再試行間隔から計算します。`internal/acceptance`は両言語の表示値を`terminal.ReconnectWindow`と照合します
 
   session APIはSSH processの状態を`connecting`、`connected`、`reconnecting`、`exited`で返します。接続の途中でエンジンが受け取る入力は認証の問いへの答えだけで、問いを待っているあいだは`awaitingPrompt`をtrueにします。スマホの入力欄はこれと状態を見て送れるかを決め（web/src/terminal/composerSend.ts）、送れないあいだに送信を押しても文を残して何をすればよいかを出します。つながったあとに自動では送りません（再接続のあとは別のシェルなので）。再接続中は試行回数、上限、次回時刻と固定problem codeを返し、raw transport errorは返しません。WebSocketの接続状態はbrowser attachmentの状態であり、SSH processとは別に表示します。Web UIは、画面を見ているあいだ2秒間隔で一覧を更新し、世代番号が古い応答を捨てます。sessionが0個でも更新します。ほかのブラウザ、このエンジンをリモートセッションに使うマシン、`sshc terminal create`がsessionを開くことがあり、更新で起動し直したエンジンはsessionを持たずに戻るためです。sessionがあるあいだは、画面が裏にあっても更新します。ワークスペースの一覧も同じ間隔で読み直します（`useTerminalWorkspaces`）。作成・名前の変更・並べ替え・削除の答えを受け取ったら、それより前に出した読み取りの答えは捨てます。

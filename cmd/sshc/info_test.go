@@ -237,6 +237,44 @@ func TestInfoHumanOutputIncludesResolvedDefaults(t *testing.T) {
 	}
 }
 
+// 0s と出すと、すぐに時間切れになるように読める。実際には、書かれていなければ既定の時間だけ待つ。
+func TestInfoShowsTheTimeoutUsedWhenNoneIsConfigured(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	configuration := "Host plain zero timed\n  HostName 192.0.2.5\n  User operator\nHost zero\n  ConnectTimeout 0\nHost timed\n  ConnectTimeout 1m30s\n"
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "config"), []byte(configuration), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		alias, shown string
+		// seconds は --json の値で、設定に書かれた秒数である。書かれていなければ 0 のままにする。
+		seconds int64
+	}{
+		{alias: "plain", shown: "30s (default)", seconds: 0},
+		{alias: "zero", shown: "30s (default)", seconds: 0},
+		{alias: "timed", shown: "90s", seconds: 90},
+	} {
+		var stdout, stderr strings.Builder
+		if code := runInfo(test.alias, home, false, &stdout, &stderr); code != 0 {
+			t.Fatalf("runInfo(%s) = %d, stderr = %s", test.alias, code, stderr.String())
+		}
+		if row := infoRow(stdout.String(), "connect timeout"); row != test.shown {
+			t.Errorf("%s: connect timeout = %q, want %q", test.alias, row, test.shown)
+		}
+		stdout.Reset()
+		if code := runInfo(test.alias, home, true, &stdout, &stderr); code != 0 {
+			t.Fatalf("runInfo(%s, json) = %d, stderr = %s", test.alias, code, stderr.String())
+		}
+		var document infoDocument
+		decodeCommandSuccess(t, stdout.String(), &document)
+		if document.ConnectTimeoutSeconds != test.seconds {
+			t.Errorf("%s: connectTimeoutSeconds = %d, want %d", test.alias, document.ConnectTimeoutSeconds, test.seconds)
+		}
+	}
+}
+
 func TestInfoRefusesInvalidAndUnresolvableAliasesWithoutPartialOutput(t *testing.T) {
 	home := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {

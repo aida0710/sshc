@@ -22,22 +22,31 @@ const (
 
 // 診断コードは、UI が自前の文言に対応付ける安定した識別子。
 const (
-	DiagnosticIncludeNoMatch       = "include_no_match"
-	DiagnosticIncludeUnreadable    = "include_unreadable"
-	DiagnosticIncludeCycle         = "include_cycle"
-	DiagnosticIncludeDuplicate     = "include_duplicate"
-	DiagnosticIncludeConditional   = "include_conditional"
-	DiagnosticIncludeOutsideRoot   = "include_outside_root"
-	DiagnosticIncludeDepthExceeded = "include_depth_exceeded"
-	DiagnosticIncludeUnsupported   = "include_unsupported_expansion"
+	DiagnosticIncludeNoMatch    = "include_no_match"
+	DiagnosticIncludeUnreadable = "include_unreadable"
+	// DiagnosticIncludePermissionDenied は、Include したファイルを開く権限が無いことを表す。ほかの理由で読めないときと
+	// 違い、OpenSSH はこの1つで設定全体を読まずに止まる。
+	DiagnosticIncludePermissionDenied = "include_permission_denied"
+	DiagnosticIncludeCycle            = "include_cycle"
+	DiagnosticIncludeDuplicate        = "include_duplicate"
+	DiagnosticIncludeConditional      = "include_conditional"
+	DiagnosticIncludeOutsideRoot      = "include_outside_root"
+	DiagnosticIncludeDepthExceeded    = "include_depth_exceeded"
+	DiagnosticIncludeUnsupported      = "include_unsupported_expansion"
 	// DiagnosticIncludeVariableUnset は、Include の ${NAME} の環境変数に値が無いことを表す。Detail は ${NAME}
-	// である。OpenSSH はこの1行で設定全体を読まずに止まる。
+	// である。OpenSSH は、この引数のファイルだけを読まずに続ける。
 	DiagnosticIncludeVariableUnset = "include_variable_unset"
 	DiagnosticIncludeEmpty         = "include_without_argument"
 	DiagnosticUnstructuredLine     = "unstructured_line"
 	// DiagnosticUnknownDirective は、OpenSSH が知らないキーワードの行である。Detail は
 	// そのキーワード。OpenSSH はこの1行で設定全体を読まずに止まる。
 	DiagnosticUnknownDirective = "unknown_directive"
+	// DiagnosticUnclosedQuote は、引用符が閉じていない行である。Detail はその行のキーワード。値はシークレットを含みうる
+	// ので入れない。OpenSSH はこの1行で設定全体を読まずに止まる。
+	DiagnosticUnclosedQuote = "unclosed_quote"
+	// DiagnosticDirectiveWithoutArgument は、キーワードだけで値の無い行である。Detail はそのキーワード。OpenSSH はこの
+	// 1行で設定全体を読まずに止まる。
+	DiagnosticDirectiveWithoutArgument = "directive_without_argument"
 )
 
 // ErrPathNotAbsolute は、絶対パスでないパスからグラフの走査を始めるよう求められた
@@ -184,7 +193,7 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 		if node.Missing && from.depth == 0 {
 			return
 		}
-		graph.diagnose(SeverityError, DiagnosticIncludeUnreadable, filePath, 0, err.Error())
+		graph.diagnose(SeverityError, unreadableFileCode(err, from), filePath, 0, err.Error())
 		return
 	}
 	node.File = Parse(contents)
@@ -198,6 +207,10 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 
 	for lineIndex, line := range node.File.Lines {
 		lineNumber := lineIndex + 1
+		if code, keyword := syntaxErrorOf(line); code != "" {
+			graph.diagnose(SeverityWarning, code, filePath, lineNumber, keyword)
+			continue
+		}
 		if line.Kind == LineUnstructured {
 			graph.diagnose(SeverityInfo, DiagnosticUnstructuredLine, filePath, lineNumber, "line is preserved verbatim and can only be edited as raw text")
 			continue
@@ -216,13 +229,17 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 		if condition != "" {
 			graph.diagnose(SeverityInfo, DiagnosticIncludeConditional, filePath, lineNumber, condition)
 		}
-		values := line.Values()
-		if len(values) == 0 {
+		// コメントだけの Include は、OpenSSH も何も読まずに続けるので、知らせない。
+		if len(line.Arguments) == 0 {
 			graph.diagnose(SeverityWarning, DiagnosticIncludeEmpty, filePath, lineNumber, "")
 			continue
 		}
 
-		for _, value := range values {
+		for _, value := range line.Values() {
+			if value == "" {
+				graph.diagnose(SeverityWarning, DiagnosticIncludeEmpty, filePath, lineNumber, "")
+				continue
+			}
 			edge := Edge{FromPath: filePath, Line: lineNumber, Pattern: value, Condition: condition}
 			expanded, expandErr := r.expandPattern(value)
 			if expandErr != nil {
@@ -280,6 +297,15 @@ func (r Resolver) walk(graph *Graph, filePath string, from inclusion) {
 			}
 		}
 	}
+}
+
+// unreadableFileCode は、from から読もうとしたファイルを読めなかった理由の診断コードを返す。入口のファイルは、開く権限が
+// 無くても OpenSSH は止まらない。
+func unreadableFileCode(err error, from inclusion) string {
+	if from.depth > 0 && errors.Is(err, fs.ErrPermission) {
+		return DiagnosticIncludePermissionDenied
+	}
+	return DiagnosticIncludeUnreadable
 }
 
 // unexpandedInclude は、Include の引数を展開できなかった理由の診断コードと、その Detail を返す。

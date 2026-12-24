@@ -57,8 +57,9 @@ func (notes *hostBlockNotes) observe(header blockHeader, kind string) []Complexi
 // まだ作られていないディレクトリを Include が指している間、その alias を解決
 // できなくなる。グループを作る保存はまさにその状態を通る。
 //
-// 知らないキーワードの行だけは Include の話ではないので、別の印にして、書かれたキーワードを
-// 添える。それ以外の診断は、どれも Include についてのものである。
+// 知らないキーワードの行は Include の話ではないので、別の印にして、書かれたキーワードを
+// 添える。引用符の閉じ忘れと値の無い行は、設定ファイルの誤りとして知らせるので、値の説明には
+// 印を付けない。それ以外の診断は、どれも Include についてのものである。
 func configDiagnosticNotes(diagnostics []config.Diagnostic) []Complexity {
 	var notes []Complexity
 	for _, diagnostic := range diagnostics {
@@ -69,7 +70,10 @@ func configDiagnosticNotes(diagnostics []config.Diagnostic) []Complexity {
 			Code: ComplexityUnresolvedInclude, Path: diagnostic.Path,
 			Line: diagnostic.Line, Detail: diagnostic.Code,
 		}
-		if diagnostic.Code == config.DiagnosticUnknownDirective {
+		switch diagnostic.Code {
+		case config.DiagnosticUnclosedQuote, config.DiagnosticDirectiveWithoutArgument:
+			continue
+		case config.DiagnosticUnknownDirective:
 			note.Code, note.Detail = ComplexityUnknownDirective, diagnostic.Detail
 		}
 		notes = append(notes, note)

@@ -223,7 +223,7 @@ func TestResolveReportsUnreadableAndMissingRoot(t *testing.T) {
 	resolver := newTestResolver()
 	resolver.Loader = fakeLoader{
 		files: map[string]string{testConfig: "Include broken.conf\n"},
-		fail:  map[string]error{broken: fs.ErrPermission},
+		fail:  map[string]error{broken: fs.ErrInvalid},
 	}
 	graph, err := resolver.Resolve(testConfig)
 	if err != nil {

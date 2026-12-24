@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Translate } from "../i18n/context";
 import { en, ja, type MessageKey } from "../i18n/messages";
-import { describeConfigDiagnostic, describeConfigDiagnosticGroup, groupConfigDiagnostics } from "./configDiagnostics";
+import { describeConfigDiagnostic, describeConfigDiagnosticGroup, groupConfigDiagnostics, stopsSSHCommand } from "./configDiagnostics";
 
 function translator(language: "en" | "ja"): Translate {
   const catalogue = language === "ja" ? ja : en;
@@ -39,6 +39,23 @@ describe("config diagnostics", () => {
     expect(describeConfigDiagnosticGroup(translator("ja"), "unknown_directive", 2)).toBe(
       "OpenSSHが解釈できない行が2件あります。1行でもあると、OpenSSHは設定全体を読み込まず、sshコマンドを使用できなくなります",
     );
+  });
+
+  it.each([
+    ["unclosed_quote", "ProxyCommandの引用符が閉じていません（config:4）", "The quote in ProxyCommand is never closed (config:4)"],
+    ["directive_without_argument", "ProxyCommandに値がありません（config:4）", "ProxyCommand has no value (config:4)"],
+  ])("names the keyword of a %s line, and counts it among the problems that stop ssh", (code, japanese, english) => {
+    const problem = { severity: "warning", code, path: "config", line: 4, detail: "ProxyCommand" };
+    expect(describeConfigDiagnostic(translator("ja"), problem)).toBe(japanese);
+    expect(describeConfigDiagnostic(translator("en"), problem)).toBe(english);
+    expect(stopsSSHCommand(problem)).toBe(true);
+  });
+
+  it("says that an included file cannot be opened without the engine's English reason", () => {
+    const denied = { severity: "error", code: "include_permission_denied", path: "conf.d/work.conf", line: 0, detail: "open /home/me/.ssh/conf.d/work.conf: permission denied" };
+    expect(describeConfigDiagnostic(translator("ja"), denied)).toBe("Includeのファイルを開く権限がありません（conf.d/work.conf）");
+    expect(describeConfigDiagnostic(translator("en"), denied)).toBe("There is no permission to open this included file (conf.d/work.conf)");
+    expect(stopsSSHCommand(denied)).toBe(true);
   });
 
   it("names the environment variable an Include needs, and whose environment lacks it", () => {

@@ -146,7 +146,7 @@ func writeInfo(out io.Writer, document infoDocument) {
 		{"authentication", strings.Join(document.AuthenticationMethods, ", ")},
 		{"request tty", defaultWord(document.RequestTTY)},
 		{"strict host key", defaultWord(document.StrictHostKeyChecking)},
-		{"connect timeout", fmt.Sprintf("%ds", document.ConnectTimeoutSeconds)},
+		{"connect timeout", connectTimeoutWord(document.ConnectTimeoutSeconds)},
 		{"server alive", fmt.Sprintf("%ds × %d", document.ServerAliveIntervalSeconds, document.ServerAliveCountMax)},
 		{"agent forwarding", fmt.Sprintf("%t", document.AgentForward)},
 		{"vpn", vpnWord(document.VPN)},
@@ -185,6 +185,15 @@ func vpnWord(profile string) string {
 		return "not configured"
 	}
 	return profile
+}
+
+// connectTimeoutWord は、接続を待つ時間である。書かれていない（0）ときは、接続に使う既定の時間を、既定と分かる形で
+// 出す。--json の値は、書かれた秒数のままにする。
+func connectTimeoutWord(seconds int64) string {
+	if seconds == 0 {
+		return fmt.Sprintf("%s (default)", sshclient.DefaultTimeout)
+	}
+	return fmt.Sprintf("%ds", seconds)
 }
 
 func defaultWord(value string) string {

@@ -21,6 +21,8 @@ export type ConfigDiagnostic = {
 const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail: boolean; stopsSSH?: true }> = {
   include_no_match: { one: "configDiagnostic.includeNoMatch", many: "configDiagnostic.includeNoMatchMany", showsDetail: true },
   include_unreadable: { one: "configDiagnostic.includeUnreadable", many: "configDiagnostic.includeUnreadableMany", showsDetail: true },
+  // 場所のファイルが、開けなかったファイルそのものである。エンジンの detail は同じパスを英語の理由に含むだけなので出さない。
+  include_permission_denied: { one: "configDiagnostic.includePermissionDenied", many: "configDiagnostic.includePermissionDeniedMany", showsDetail: false, stopsSSH: true },
   include_cycle: { one: "configDiagnostic.includeCycle", many: "configDiagnostic.includeCycleMany", showsDetail: true, stopsSSH: true },
   include_duplicate: { one: "configDiagnostic.includeDuplicate", many: "configDiagnostic.includeDuplicateMany", showsDetail: true },
   include_conditional: { one: "configDiagnostic.includeConditional", many: "configDiagnostic.includeConditionalMany", showsDetail: true },
@@ -34,6 +36,8 @@ const sentences: Record<string, { one: MessageKey; many: MessageKey; showsDetail
   unstructured_line: { one: "configDiagnostic.unstructuredLine", many: "configDiagnostic.unstructuredLineMany", showsDetail: false },
   // The detail is the keyword as written, which is what the person looks for to fix the typo.
   unknown_directive: { one: "configDiagnostic.unknownDirective", many: "configDiagnostic.unknownDirectiveMany", showsDetail: true, stopsSSH: true },
+  unclosed_quote: { one: "configDiagnostic.unclosedQuote", many: "configDiagnostic.unclosedQuoteMany", showsDetail: true, stopsSSH: true },
+  directive_without_argument: { one: "configDiagnostic.directiveWithoutArgument", many: "configDiagnostic.directiveWithoutArgumentMany", showsDetail: true, stopsSSH: true },
 };
 
 // stopsSSHCommand は、直すまで ssh コマンドをどの接続先にも使えない誤りか。
