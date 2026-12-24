@@ -14,7 +14,7 @@ const exported: SyncSetupExport = {
 };
 
 function renderSection(shown: SyncSetupExport | null) {
-  render(<SyncSetupExportSection busy={false} exported={shown} onExport={() => {}} onClose={() => {}} />);
+  render(<SyncSetupExportSection busy={false} exported={shown} failure={null} onExport={() => {}} onClose={() => {}} />);
 }
 
 describe("SyncSetupExportSection", () => {

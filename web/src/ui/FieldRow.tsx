@@ -19,18 +19,35 @@ type Density = "page" | "editor";
 // A page row's one column below lg is minmax(0, 1fr), not the implicit auto: a control that is itself an
 // auto-fill grid (Appearance's themes) needs a definite width to count its columns, or it lays all of them in
 // one row past the edge.
-const looks: Record<Density, { row: string; name: string; pair: string; second: string }> = {
+//
+// 2列のとき、説明などのある行は2段にする（detailed）。名前は2段にまたがらせ、2段目を伸びる段（1fr）にする。名前が2行に
+// なって欄より高くなっても、欄の段は伸びず、説明が欄のすぐ下に残る。組の gap-y は、行の gap-y と同じにする。違うと、
+// 段の間が違いの半分ずれる。
+// 説明の升を決めてあるので、組の升も始まりの列まで決める。決めないと、説明を避けて右の列へ置かれる。
+const looks: Record<Density, { row: string; name: string; pair: string; second: string; detailed: { row: string; pair: string; name: string; details: string } }> = {
   page: {
     row: `grid grid-cols-[minmax(0,1fr)] gap-y-1.5 border-t border-line py-3.5 first:border-t-0 first:pt-0.5 ${formColumns}`,
     name: "pt-1.5 text-sm font-medium text-ink",
     pair: "grid gap-2 lg:col-span-2 lg:grid-cols-subgrid lg:gap-x-6",
     second: "lg:col-start-2",
+    detailed: {
+      row: "lg:grid-rows-[auto_1fr]",
+      pair: "lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid-rows-subgrid lg:gap-y-1.5",
+      name: "lg:row-span-2",
+      details: "gap-1.5 lg:row-start-2",
+    },
   },
   editor: {
     row: "grid gap-y-1 py-1.5 @sm/editor:grid-cols-[132px_minmax(0,1fr)] @sm/editor:gap-x-3.5",
     name: "text-ui text-ink-muted @sm/editor:pt-1.5",
     pair: "grid gap-1.5 @sm/editor:col-span-2 @sm/editor:grid-cols-subgrid @sm/editor:gap-x-3.5",
     second: "@sm/editor:col-start-2",
+    detailed: {
+      row: "@sm/editor:grid-rows-[auto_1fr]",
+      pair: "@sm/editor:col-start-1 @sm/editor:row-span-2 @sm/editor:row-start-1 @sm/editor:grid-rows-subgrid @sm/editor:gap-y-1",
+      name: "@sm/editor:row-span-2",
+      details: "gap-1 @sm/editor:row-start-2",
+    },
   },
 };
 
@@ -81,7 +98,8 @@ export function FieldRow({
   const { controlKey, onReset, resetSlot } = useResetFocus(reset);
   // 1列のときは、名前の行の右の端に戻すボタンを重ねるので、名前をその手前で折り返す。2列（lg）のときは、ボタンを名前の
   // 列と欄の列の間の空き（gap-x-6、24px）に置き、名前の列の幅（12文字）を削らない。
-  const name = <span className={`${look.name} ${reset === undefined ? "" : "pr-7 lg:pr-0"}`}>{label}</span>;
+  const hasDetails = hint !== undefined || error !== undefined || warning !== undefined || actions !== undefined || reported.size > 0;
+  const name = <span className={`${look.name} ${hasDetails ? look.detailed.name : ""} ${reset === undefined ? "" : "pr-7 lg:pr-0"}`}>{label}</span>;
   const control = (
     // 戻したら、欄を作り直す。打った文字を自分で持つ欄（IntegerSetting など）が、戻した値を出すようにするため。
     <span key={controlKey} className="flex min-w-0 flex-col">
@@ -96,24 +114,28 @@ export function FieldRow({
   // 戻すボタンは名前と同じ升（1行目の1列目）の右の端に重ねる。名前と欄の組を <label> の外に置かないと、ボタンの名前が
   // 欄の名前に混ざる。組も升を明示しないと、先に置いたボタンを避けて2行目へずれる。組の幅を決める col-span（lg: など）は
   // 始まりの列を消してしまうので、ここは important で全部の列に広げる。
-  const pairPlace = reset === undefined ? "" : "row-start-1! col-span-full!";
+  const pairPlace = `${look.pair} ${hasDetails ? look.detailed.pair : ""} ${reset === undefined ? "" : "row-start-1! col-span-full!"}`;
   return (
-    <div data-field-row {...rowProps} className={`${look.row} ${reset === undefined ? "" : "group/row"} ${rowProps?.className ?? ""}`}>
+    <div data-field-row {...rowProps} className={`${look.row} ${hasDetails ? look.detailed.row : ""} ${reset === undefined ? "" : "group/row"} ${rowProps?.className ?? ""}`}>
       <FieldErrorContext.Provider value={reportError}>
-        {interactiveChildren ? <div className={`${look.pair} ${pairPlace}`}>{name}{control}</div> : <label className={`${look.pair} ${pairPlace}`}>{name}{control}</label>}
+        {interactiveChildren ? <div className={pairPlace}>{name}{control}</div> : <label className={pairPlace}>{name}{control}</label>}
       </FieldErrorContext.Provider>
       {reset === undefined ? null : (
         <div ref={resetSlot} className="row-start-1 col-start-1 mt-1 self-start justify-self-end lg:-mr-6">
           <ResetToDefaultButton name={typeof label === "string" ? label : null} reset={{ ...reset, onReset }} />
         </div>
       )}
-      {hint === undefined ? null : <span id={hintId} className={`text-xs leading-[18px] text-ink-faint ${look.second}`}>{hint}</span>}
-      {error === undefined ? null : <span id={errorId} aria-live="polite" className={`${fieldErrorText} ${look.second}`}>{error}</span>}
-      {[...reported].map(([id, text]) => (
-        <span key={id} id={id} aria-live="polite" className={`${fieldErrorText} ${look.second}`}>{text}</span>
-      ))}
-      {warning === undefined ? null : <span id={warningId} aria-live="polite" className={`${fieldNoticeText} ${look.second}`}>{warning}</span>}
-      {actions === undefined ? null : <div className={`flex flex-wrap gap-2 ${look.second}`}>{actions}</div>}
+      {hasDetails ? (
+        <div className={`flex min-w-0 flex-col ${look.second} ${look.detailed.details}`}>
+          {hint === undefined ? null : <span id={hintId} className="text-xs leading-[18px] text-ink-faint">{hint}</span>}
+          {error === undefined ? null : <span id={errorId} aria-live="polite" className={fieldErrorText}>{error}</span>}
+          {[...reported].map(([id, text]) => (
+            <span key={id} id={id} aria-live="polite" className={fieldErrorText}>{text}</span>
+          ))}
+          {warning === undefined ? null : <span id={warningId} aria-live="polite" className={fieldNoticeText}>{warning}</span>}
+          {actions === undefined ? null : <div className="flex flex-wrap gap-2">{actions}</div>}
+        </div>
+      ) : null}
     </div>
   );
 }

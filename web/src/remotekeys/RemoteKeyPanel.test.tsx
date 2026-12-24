@@ -411,6 +411,96 @@ describe("RemoteKeyPanel", () => {
     expect(added).toEqual([]);
   });
 
+  describe("結果と失敗の場所", () => {
+    // between は、first のあとで last の前にあるか。
+    const between = (first: HTMLElement, node: HTMLElement, last: HTMLElement) =>
+      (first.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (node.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    async function planTwoHosts(overrides: Partial<RemoteKeysApi> = {}) {
+      const user = userEvent.setup();
+      const api = buildApi({
+        plan: vi.fn().mockImplementation(async (input) => ({ ...plan, alias: input.alias, actionToken: input.alias.padEnd(43, "x") })),
+        ...overrides,
+      });
+      render(<RemoteKeyPanel api={api} keys={buildKeys()} hosts={["pelican", "dunlin"]} />);
+      await user.click(screen.getByRole("checkbox", { name: "pelican" }));
+      await user.click(screen.getByRole("checkbox", { name: "dunlin" }));
+      await typeKeyByHand(user, "~/.ssh/id_ed25519.pub", publicKey);
+      await user.click(screen.getByRole("button", { name: "Show what this would do" }));
+      const confirmation = await screen.findByRole("region", { name: "Confirm registration on 2 hosts" });
+      return { user, api, confirmation, register: screen.getByRole("button", { name: "Register on 2 hosts" }) };
+    }
+
+    it("登録が済むと、押したボタンと登録内容のあいだに、接続先ごとの結果を出す", async () => {
+      const { user, confirmation, register } = await planTwoHosts();
+      await user.click(register);
+
+      const done = await screen.findByRole("status");
+      expect(done).toHaveTextContent("Registration finished");
+      expect(within(done).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+        expect.stringMatching(/^pelican.*added/i),
+        expect.stringMatching(/^dunlin.*added/i),
+      ]);
+      expect(between(register, done, confirmation)).toBe(true);
+    });
+
+    it("一部だけ登録できなかったときも、同じ所に接続先ごとの結果を出す", async () => {
+      const { user, confirmation, register } = await planTwoHosts({
+        register: vi.fn().mockImplementation(async ({ alias }) => {
+          if (alias === "dunlin") throw new ApiError("remote_failed", 502, null);
+          return { outcome: "added", exitCode: 0, stderr: "", truncated: false };
+        }),
+      });
+      await user.click(register);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Some hosts could not be updated");
+      expect(within(alert).getAllByRole("listitem")).toHaveLength(2);
+      expect(between(register, alert, confirmation)).toBe(true);
+    });
+
+    it("一度使った確認では、もう登録できない", async () => {
+      const { user, api, register } = await planTwoHosts();
+      await user.click(register);
+      await screen.findByRole("status");
+
+      // 確認のトークンは1回きりなので、押しても必ず断られる。もう一度登録するには、登録内容を確認し直す。
+      expect(register).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Show what this would do" }));
+      await waitFor(() => expect(api.plan).toHaveBeenCalledTimes(4));
+      expect(await screen.findByRole("button", { name: "Register on 2 hosts" })).toBeEnabled();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("登録内容を確認できなかったことは、そのボタンのすぐ下に出し、［×］で消せる", async () => {
+      const user = userEvent.setup();
+      render(<RemoteKeyPanel api={buildApi()} keys={buildKeys()} hosts={["pelican"]} />);
+      const describeButton = screen.getByRole("button", { name: "Show what this would do" });
+      await user.click(describeButton);
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.closest("section")).toBe(describeButton.closest("section"));
+      expect(describeButton.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await user.click(within(alert).getByRole("button", { name: "Hide this notice" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("選んだ公開鍵を読めなかったことは、公開鍵の欄の下に出す", async () => {
+      const user = userEvent.setup();
+      const keys = buildKeys();
+      render(<RemoteKeyPanel api={buildApi()} keys={keys} />);
+      const picker = await screen.findByLabelText("Public key from ~/.ssh");
+      await waitFor(() => expect(picker).toHaveValue("key-pub"));
+      vi.mocked(keys.publicKey).mockRejectedValue(new ApiError("key_unreadable", 500, null));
+      await user.selectOptions(picker, "");
+      await user.selectOptions(picker, "key-pub");
+
+      const alert = await screen.findByRole("alert");
+      expect(alert.closest("section")).toBe(picker.closest("section"));
+    });
+  });
+
   it("adds no second status region to the shell", async () => {
     const api = buildApi();
     render(<RemoteKeyPanel api={api} keys={buildKeys()} />);

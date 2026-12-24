@@ -29,7 +29,7 @@ export function ConfigFileHead({
     <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-2">
       {/* 名前は切らずに折り返す。同じ行に入りきらないときは、バッジとボタンが次の行へ移る。 */}
       <div className="flex min-w-0 max-w-full items-baseline gap-2.5">
-        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${modified ? "bg-notice-ink" : file.editable ? "bg-live" : "bg-ink-faint"}`} />
+        <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 self-start rounded-full ${modified ? "bg-notice-ink" : file.editable ? "bg-live" : "bg-ink-faint"}`} />
         <h3 className={`${sectionHeading} min-w-0 font-mono [overflow-wrap:anywhere]`}>{name}</h3>
       </div>
       <span className={tagClass("neutral")}>

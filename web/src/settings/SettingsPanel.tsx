@@ -205,6 +205,7 @@ function SettingsPages({
           <span className="inline-flex min-w-0 max-w-full items-center">
             {!inPreset ? <SettingScopeTag scope={pageScope} presetId={editingPreset} engineName={ownerName} />
               : ofRemote ? <Tag truncate>{t("settings.scopePresetOf", { owner: ownerName ?? "", name: presetName(remotePreset, t("settings.presetStandard")) })}</Tag>
+              : presetPickerOnPage ? <SettingScopeTag scope="eachPreset" />
               : <SettingScopeTag scope="preset" presetId={editingPreset} />}
           </span>
         )}

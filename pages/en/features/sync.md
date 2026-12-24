@@ -27,7 +27,7 @@ sshc does not provide hosted sync storage or retain your sync data. You choose a
 1. Enter the bucket, endpoint and access key.
 2. Pass the connection check.
 3. Create an encryption key when the target is empty.
-4. Store the key shown once in a safe place.
+4. Copy the key, which is shown only once, and store it in a safe place.
 
 Saving places one snapshot without files in the target. Devices added later are asked for the same encryption key even before this device has synced. Files in `~/.ssh` are sent on the first sync.
 

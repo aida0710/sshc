@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SyncHistoryDiff, SyncStatus } from "../api/sync";
 import { useTranslate } from "../i18n/context";
 import type { Locale } from "../i18n/locale";
@@ -20,6 +21,7 @@ export function SyncDetailsSection({
   historyState,
   historyDiff,
   selectedHistoryKey,
+  historyFailure,
   onRefreshHistory,
   onSelectHistory,
   onPreviewHistory,
@@ -34,6 +36,7 @@ export function SyncDetailsSection({
   historyState: HistoryState;
   historyDiff: SyncHistoryDiff | null;
   selectedHistoryKey: string | null;
+  historyFailure: ReactNode;
   onRefreshHistory: () => void;
   onSelectHistory: (key: string) => void;
   onPreviewHistory: (key: string) => Promise<void>;
@@ -61,6 +64,7 @@ export function SyncDetailsSection({
           keyConfigured={status.keyConfigured}
           locale={locale}
           selectedKey={selectedHistoryKey}
+          failure={historyFailure}
           t={t}
           onPreview={onPreviewHistory}
           onRefresh={onRefreshHistory}

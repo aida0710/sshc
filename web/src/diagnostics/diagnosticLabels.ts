@@ -1,3 +1,4 @@
+import type { EffectiveResponse } from "../api/diagnostics";
 import type { Translate } from "../i18n/context";
 import { codeText, type CodeMessages } from "../i18n/codeText";
 import type { MessageKey } from "../i18n/messages";
@@ -41,6 +42,15 @@ const complexityNotes: CodeMessages = {
   jump_depth_exceeded: "diag.complexity.jumpDepthExceeded",
   jump_unresolved: "diag.complexity.jumpUnresolved",
 };
+
+// describeRouteStep は、接続ルートの1段を文にする。アドレスは踏み台のものなので、次に進む先（parent）のものと
+// 読み違えないように、踏み台の名前に添える。
+export function describeRouteStep(t: Translate, stage: EffectiveResponse["route"][number]): string {
+  const { hop, parent, user, hostname, port } = stage;
+  if (stage.complex) return t("diag.routeStep", { hop, parent });
+  const address = `${user === "" ? "" : `${user}@`}${hostname}${port === "" ? "" : `:${port}`}`;
+  return t("diag.routeStepWithAddress", { hop, address, parent });
+}
 
 export function describeReachability(t: Translate, outcome: string): string {
   return codeText(t, outcome, { messages: reachabilityOutcomes, fallback: "diag.outcome.failed" });

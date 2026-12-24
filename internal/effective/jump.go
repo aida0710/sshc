@@ -289,9 +289,9 @@ func (w *routeWalk) expand(alias string, depth int) ([]Stage, []Complexity) {
 			Hostname: hop.Host,
 			User:     hop.User,
 			Port:     hop.Port,
-			// 印は残す。値は確定していても、同じ alias を二つのブロックが
-			// 主張しているようなことは、書いたユーザー本人には見えていない。
-			Complex: len(hopResolution.Notes) > 0 || len(hopResolution.Refusals) > 0,
+			// 値を確定できないのは、Resolve が答えを断ったときだけである。Notes（Host * の一致、
+			// 同じ alias を名乗る二つのブロックなど）があっても、行き先は決まっている。
+			Complex: len(hopResolution.Refusals) > 0,
 		}
 		if len(hopResolution.Refusals) == 0 {
 			stage.Hostname = valueOr(hopResolution.Values, "hostname", hop.Host)

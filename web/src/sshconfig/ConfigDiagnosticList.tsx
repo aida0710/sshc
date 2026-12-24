@@ -6,11 +6,13 @@ import {
   describeConfigDiagnostic,
   describeConfigDiagnosticGroup,
   groupConfigDiagnostics,
+  stopsSSHCommand,
   type ConfigDiagnostic,
 } from "./configDiagnostics";
 
-function severityTone(severity: string): string {
-  if (severity === "error") return "text-danger";
+// ssh コマンドを使用できなくなる誤りは、エンジンが保存を断らない（severity が warning の）ものも赤で出す。
+function severityTone({ code, severity }: { code: string; severity: string }): string {
+  if (severity === "error" || stopsSSHCommand({ code })) return "text-danger";
   return severity === "warning" ? "text-notice-ink" : "text-ink-muted";
 }
 
@@ -22,11 +24,11 @@ export function ConfigDiagnosticList({ diagnostics, className = "" }: { diagnost
     <ul className={`flex flex-col gap-1 text-xs ${className}`}>
       {groupConfigDiagnostics(diagnostics).map((group) =>
         group.diagnostics.length === 1 ? (
-          <li key={group.code} className={`break-words ${severityTone(group.severity)}`}>
+          <li key={group.code} className={`break-words ${severityTone(group)}`}>
             {describeConfigDiagnostic(t, group.diagnostics[0]!)}
           </li>
         ) : (
-          <li key={group.code} className={severityTone(group.severity)}>
+          <li key={group.code} className={severityTone(group)}>
             <details>
               <DisclosureSummary>{describeConfigDiagnosticGroup(t, group.code, group.diagnostics.length)}</DisclosureSummary>
               <ul className="mt-1 flex flex-col gap-0.5 pl-4">

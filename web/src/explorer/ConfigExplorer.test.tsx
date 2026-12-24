@@ -177,7 +177,8 @@ describe("ConfigExplorer", () => {
     render(<ConfigExplorer />);
 
     expect(await screen.findByRole("heading", { name: "Diagnostics: 1" })).toBeInTheDocument();
-    expect(screen.getByText(/^OpenSSH cannot read this line \(HostNmae\)\..*\(conf\.d\/10-home\.conf:3\)$/u)).toBeInTheDocument();
+    // 直すまで ssh コマンドが使えないので、注意ではなくエラーとして読ませる。
+    expect(screen.getByText(/^OpenSSH cannot read this line \(HostNmae\)\..*\(conf\.d\/10-home\.conf:3\)$/u)).toHaveClass("text-danger");
     expect(screen.queryByText("No configuration problems")).not.toBeInTheDocument();
   });
 

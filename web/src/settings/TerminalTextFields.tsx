@@ -7,7 +7,7 @@ import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
 
 const weightChoices = fontWeights.map((weight) => ({ value: String(weight), label: String(weight) }));
 
-// ターミナルの文字の太さ、太字の色、コントラスト。フォントと大きさは、配色と並べて表示のタブに置く（TerminalLookFields）。
+// ターミナルの文字の太さ、太字の色、コントラスト。フォントとフォントサイズは、配色と並べて表示のタブに置く（TerminalLookFields、TerminalFontSizeField）。
 export function TerminalTextFields(props: TerminalGroupProps) {
   const t = useTranslate();
   const { draft, edit } = props;

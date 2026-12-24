@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { VaultApi } from "../api/vault";
 import type { SyncApi, PushResponse, SyncHistoryDiff, SyncSetupExport } from "../api/sync";
 import { useEngineApis } from "../shell/engineApis";
 import { useLanguage, useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Button, Notice } from "../ui/surface";
-import { DiscardDraftDialog } from "../ui/DiscardDraftDialog";
+import { InlinePanel } from "../ui/InlinePanel";
 import { PanelState } from "../ui/PanelState";
 import { useDraftDiscardConfirmation } from "../routing/useDraftDiscardConfirmation";
 import type { NavigateLocationOptions, NavigationBlocker } from "../routing/useSectionRoute";
@@ -17,19 +17,23 @@ import { SyncExclusionsPanel } from "./SyncExclusionsPanel";
 import { useSyncSetupForm } from "./useSyncSetupForm";
 import { useSyncSetupImport } from "./useSyncSetupImport";
 import { useSyncRemoteState } from "./useSyncRemoteState";
-import { useSyncOperation, type SyncRunOptions } from "./useSyncOperation";
+import { useSyncOperation, type SyncFailurePlace, type SyncRunOptions } from "./useSyncOperation";
 import { useSyncPullPreview } from "./useSyncPullPreview";
 import { SyncForcePushDialog } from "./SyncForcePushDialog";
 import { SyncDirectionDialog } from "./SyncDirectionDialog";
 import { SyncPullPreviewDialog } from "./SyncPullPreviewDialog";
 import { SyncErrorNotice } from "./SyncErrorNotice";
+import { SyncGeneratedKeyNotice } from "./SyncGeneratedKeyNotice";
+import { SyncLeaveDialog } from "./SyncLeaveDialog";
+import { useGeneratedSyncKey } from "./useGeneratedSyncKey";
 import { SyncOverviewCard } from "./SyncOverviewCard";
 import { SyncSettingsSection } from "./SyncSettingsSection";
 import { SyncSetupExportSection } from "./SyncSetupExportSection";
 import { SyncSetupImportSection } from "./SyncSetupImportSection";
 import { SyncTransferCard } from "./SyncTransferCard";
 import { SyncUnlockCard } from "./SyncUnlockCard";
-import { syncRemoteDivergedKeys, syncRemoteMovedKeys } from "./syncMessageKeys";
+import { syncAutoRemoteMovedKeys, syncRemoteDivergedKeys, syncRemoteMovedKeys } from "./syncMessageKeys";
+import { remoteHeadStoppedSync } from "./syncOverviewActions";
 import { syncPathRefusals, syncRefusals } from "./syncRefusals";
 
 // Setting the shared key needs the vault open; everything else is sync.
@@ -37,7 +41,7 @@ export type SyncPanelApi = SyncApi & Pick<VaultApi, "unlockVault">;
 
 type SyncPanelProps = {
   api?: SyncPanelApi;
-  // Used to ask before leaving while the exclusions have unsaved changes.
+  // 除外ルールの変更を保存していないとき、作った暗号化キーをコピーしていないときに、離れる前に確かめる。
   onNavigationBlockerChange?: ((blocker: NavigationBlocker | null) => void) | undefined;
   onNavigateLocation?: ((url: string, options?: NavigateLocationOptions) => void) | undefined;
 };
@@ -74,19 +78,12 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   const [exclusionsDirty, setExclusionsDirty] = useState(false);
   const discardExclusions = useRef<(() => void) | null>(null);
   const keepDiscardExclusions = useCallback((discard: (() => void) | null) => { discardExclusions.current = discard; }, []);
-  const draftDiscard = useDraftDiscardConfirmation({
-    dirty: exclusionsDirty,
-    discard: () => discardExclusions.current?.(),
-    onNavigationBlockerChange,
-    onNavigateLocation,
-  });
+  const generatedKey = useGeneratedSyncKey();
   const form = useSyncSetupForm();
   const importForm = useSyncSetupImport();
   // The settings sealed for another machine, while their QR code is on the screen.
   const [exported, setExported] = useState<SyncSetupExport | null>(null);
   const [master, setMaster] = useState("");
-  // A freshly generated key, shown once and never stored in the browser.
-  const [revealed, setRevealed] = useState("");
   const {
     bucketState,
     historyState,
@@ -111,14 +108,29 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   const operation = useSyncOperation(t, syncRefusals, syncPathRefusals);
   const {
     resultView,
-    error,
-    errorCode,
+    currentFailure,
     busy,
+    creatingKey,
     execute,
     clearError,
     showNotice: setNotice,
     showResult: setResultView,
   } = operation;
+  const error = currentFailure?.message ?? "";
+  const errorCode = currentFailure?.code ?? "";
+  // キーを作っている途中で離れると、できたキーを一度も表示できない。作っているあいだも、コピーしていないものとして扱う。
+  const keyNotCopied = generatedKey.awaitingCopy || creatingKey;
+  const leaving = useDraftDiscardConfirmation({
+    dirty: exclusionsDirty || keyNotCopied,
+    // コピーしていないキーは、ロックすると表示が消えるが、設定は保存済みなので、保存していない変更には数えない。
+    heldOnLock: !exclusionsDirty,
+    discard: () => {
+      discardExclusions.current?.();
+      if (generatedKey.generated !== null) generatedKey.settle(generatedKey.generated.value);
+    },
+    onNavigationBlockerChange,
+    onNavigateLocation,
+  });
   const pull = useSyncPullPreview();
   const {
     preview,
@@ -138,9 +150,12 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     clearError,
   });
 
-  // remoteMovedMessage は、別のマシンが先に送信していて断られたときに、この方向で次に押すボタンを案内する。
+  // remoteMovedMessage は、別のマシンが先に送信していて断られたときに、この方向と状態で画面にあるボタンのうち、次に押す
+  // ものを案内する。
   function remoteMovedMessage(keys: typeof syncRemoteMovedKeys): string {
-    return t(keys[statusState.phase === "ready" ? statusState.value.direction : "both"]);
+    if (statusState.phase !== "ready") return t(keys.both);
+    const { value } = statusState;
+    return t((remoteHeadStoppedSync(value) ? syncAutoRemoteMovedKeys : keys)[value.direction]);
   }
 
   async function run<T>(operation: () => Promise<T>, options: SyncRunOptions<T>) {
@@ -165,6 +180,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   async function previewWith(choice?: "local" | "remote", historyKey?: string) {
     pull.prepare(choice, historyKey);
     await run(() => api.pullSnapshot({ apply: false, resolve: choice, historyKey }), {
+      place: historyKey === undefined ? "overview" : "history",
       apply: (next) => {
         pull.show(next);
         setResultView({ kind: "preview", result: next });
@@ -183,6 +199,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
   async function previewCurrentRemoteHead() {
     pull.prepareRemoteHead();
     await run(() => api.pullSnapshot({ apply: false, resolve: "remote", acceptRemoteHead: true }), {
+      place: "overview",
       apply: (next) => {
         pull.show(next);
         setResultView({ kind: "preview", result: next });
@@ -200,56 +217,77 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     selectHistoryKey(key);
     setHistoryDiff(null);
     await run(() => api.diffSyncHistory(key), {
+      place: "history",
       apply: (next) => setHistoryDiff(next),
       failure: t("sync.historyDiffFailed"),
     });
   }
 
-  if (statusState.phase === "loading") {
+  // failureAt は、place のボタンで始めた操作の失敗を、そのボタンの下に置く知らせにする。ダイアログは同じ失敗を自分の
+  // 中に出す。背面にも出すと、スクリーンリーダーが同じ文を2回読み上げる。
+  function failureAt(place: SyncFailurePlace): ReactNode {
+    if (currentFailure?.place !== place || forcePushOpen || directionOpen || preview !== null) return null;
     return (
-      <SyncPageFrame>
-        <PanelState tone="loading" title={t("sync.loading")} />
-      </SyncPageFrame>
+      <InlinePanel>
+        <SyncErrorNotice message={error} code={errorCode} onDismiss={clearError} />
+      </InlinePanel>
     );
   }
 
+  const { generated } = generatedKey;
+  const generatedKeyNotice = generated === null ? null : (
+    <SyncGeneratedKeyNotice value={generated.value} onCopied={() => generatedKey.settle(generated.value)} />
+  );
+  const leaveDialog = leaving.confirming ? (
+    <SyncLeaveDialog
+      keyNotCopied={keyNotCopied}
+      exclusionsDirty={exclusionsDirty}
+      onLeave={leaving.confirmDiscard}
+      onStay={leaving.keepEditing}
+    />
+  ) : null;
+
+  // frameWithoutStatus は、同期の状態をまだ出せない画面。キーを作った直後に状態を読めなくても、1回だけ表示するキーと、
+  // 離れる前の確認は出す。
+  function frameWithoutStatus(content: ReactNode) {
+    return <SyncPageFrame>{generatedKeyNotice}{content}{leaveDialog}</SyncPageFrame>;
+  }
+
+  if (statusState.phase === "loading") {
+    return frameWithoutStatus(<PanelState tone="loading" title={t("sync.loading")} />);
+  }
+
   if (statusState.phase === "error") {
-    return (
-      <SyncPageFrame>
-        <Notice tone="danger" actions={<Button small onClick={() => void reload()}>{t("shell.bootstrapRetry")}</Button>}>
-          {statusState.message}
-        </Notice>
-      </SyncPageFrame>
+    return frameWithoutStatus(
+      <Notice tone="danger" actions={<Button small onClick={() => void reload()}>{t("shell.bootstrapRetry")}</Button>}>
+        {statusState.message}
+      </Notice>,
     );
   }
 
   const status = statusState.value;
 
   if (status.locked) {
-    return (
-      <SyncPageFrame>
-        <SyncErrorNotice message={error} code={errorCode} />
-        <SyncUnlockCard
-          master={master}
-          busy={busy}
-          onMasterChange={setMaster}
-          onUnlock={() =>
-            void run(() => api.unlockVault(master), {
-              apply: () => {
-                setMaster("");
-                void reload();
-              },
-              failure: t("sync.unlockFailed"),
-              explain: (code) => (code === "vault_missing" ? t("sync.noVault") : ""),
-            })
-          }
-        />
-      </SyncPageFrame>
+    return frameWithoutStatus(
+      <SyncUnlockCard
+        master={master}
+        busy={busy}
+        failure={failureAt("unlock")}
+        onMasterChange={setMaster}
+        onUnlock={() =>
+          void run(() => api.unlockVault(master), {
+            place: "unlock",
+            apply: () => {
+              setMaster("");
+              void reload();
+            },
+            failure: t("sync.unlockFailed"),
+            explain: (code) => (code === "vault_missing" ? t("sync.noVault") : ""),
+          })
+        }
+      />,
     );
   }
-
-  const remoteHeadBlocked =
-    status.auto.phase === "blocked" && status.auto.detail === "remote_moved";
 
   // Pushed or force-pushed: the engine's status and result replace what
   // the screen was showing, and everything derived from the bucket reloads.
@@ -266,25 +304,17 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
     <SyncPageFrame>
       {status.configured ? null : <SyncFlowSteps />}
 
-      {/* 強制送信と適用のダイアログは、同じ失敗を自分の中に出す。背面にも出すと、
-          スクリーンリーダーが同じ文を 2 回読み上げる。 */}
-      {forcePushOpen || directionOpen || preview !== null ? null : <SyncErrorNotice message={error} code={errorCode} />}
-      {revealed === "" ? null : (
-        <Notice tone="notice">
-          <span className="block">{t("sync.keyShownOnce")}</span>
-          <output className="mt-2 block select-all break-all font-mono text-sm">
-            {revealed}
-          </output>
-        </Notice>
-      )}
+      {generated?.place === "page" ? generatedKeyNotice : null}
 
       {status.configured ? (
         <SyncOverviewCard
           status={status}
           busy={busy}
-          remoteHeadBlocked={remoteHeadBlocked}
+          failure={failureAt("overview")}
+          autoSyncFailure={failureAt("autoSync")}
           onToggleAuto={(checked) =>
             void run(() => api.setAutoSync(checked), {
+              place: "autoSync",
               apply: adoptStatus,
               failure: t("sync.autoFailed"),
             })
@@ -292,6 +322,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           onSyncNow={() =>
             // The cycle sends its own message, so a message typed by hand stays for the next push.
             run(() => api.syncNow(), {
+              place: "overview",
               apply: adoptAndRefresh,
               failure: t("sync.autoNowFailed"),
             })
@@ -321,6 +352,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           onClose={() => setDirectionOpen(false)}
           onSubmit={(direction) =>
             void run(() => api.setSyncDirection(direction), {
+              place: "overview",
               apply: (next) => {
                 setDirectionOpen(false);
                 adoptAndRefresh(next);
@@ -347,8 +379,10 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
         <SyncSetupImportSection
           busy={busy}
           form={importForm}
+          failure={failureAt("import")}
           onImport={() =>
             void run(() => api.importSyncSetup(importForm.request), {
+              place: "import",
               apply: (next) => {
                 adoptAndRefresh(next.status);
                 importForm.reset();
@@ -369,12 +403,17 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
         status={status}
         busy={busy}
         form={form}
+        checkFailure={failureAt("checkSetup")}
+        completeFailure={failureAt("completeSetup")}
+        keyOutcome={<>{failureAt("key")}{generated?.place === "keySection" ? generatedKeyNotice : null}</>}
         exportSection={(
           <SyncSetupExportSection
             busy={busy}
             exported={exported}
+            failure={failureAt("export")}
             onExport={() =>
               void run(() => api.exportSyncSetup(), {
+                place: "export",
                 apply: setExported,
                 failure: t("sync.export.failed"),
               })
@@ -384,6 +423,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
         )}
         onCheckSetup={() =>
           run(() => api.checkSyncSetup(form.setupInput), {
+            place: "checkSetup",
             apply: form.acceptSetupCheck,
             failure: t("sync.configureFailed"),
           })
@@ -395,9 +435,12 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           // 変えた方向を、送る変更を確かめないまま戻さないためである。
           const request = status.configured ? { ...drafted, direction: status.direction } : drafted;
           await run(() => api.completeSyncSetup(request), {
+            place: "completeSetup",
+            createsKey: request.key === "",
             apply: (next) => {
               adoptAndRefresh(next.status);
-              setRevealed(next.generatedKey ?? "");
+              if (next.generatedKey === undefined) generatedKey.keepUncopied();
+              else generatedKey.reveal(next.generatedKey, "page");
               form.finishSetup();
               // An export on the screen was sealed from the settings just replaced.
               setExported(null);
@@ -417,8 +460,10 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
                   )
                 : api.setSyncKey(chooseOwn ? ownKey : undefined),
             {
+              place: "key",
+              createsKey: !chooseOwn,
               apply: (next) => {
-                setRevealed(chooseOwn ? "" : next.key);
+                generatedKey.reveal(chooseOwn ? "" : next.key, "keySection");
                 // An export on the screen was sealed with the key just replaced.
                 setExported(null);
                 form.setOwnKey("");
@@ -439,14 +484,15 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           busy={busy}
           pushDraft={pushDraft}
           pushMessage={pushMessage}
+          failure={failureAt("transfer")}
           onMessageChange={editPushMessage}
           onPush={() =>
             run(() => api.pushSnapshot(pushMessage.trim()), {
+              place: "transfer",
               apply: (next) => adoptPush(next, "sync.pushed"),
               failure: t("sync.pushFailed"),
             })
           }
-          onPreview={() => previewWith(undefined)}
         />
       ) : null}
 
@@ -462,6 +508,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           historyState={historyState}
           historyDiff={historyDiff}
           selectedHistoryKey={selectedHistoryKey}
+          historyFailure={failureAt("history")}
           onRefreshHistory={() => void refreshHistory()}
           onSelectHistory={(key) => void selectHistory(key)}
           onPreviewHistory={(key) => previewWith(undefined, key)}
@@ -480,6 +527,7 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
           onClose={() => setForcePushOpen(false)}
           onSubmit={() =>
             void run(() => api.forcePushSnapshot(pushMessage.trim()), {
+              place: "overview",
               apply: (next) => {
                 adoptPush(next, "sync.forcePushed");
                 setForcePushOpen(false);
@@ -522,21 +570,20 @@ export function SyncPanel({ api: givenApi, onNavigationBlockerChange, onNavigate
                   ...(previewAcceptRemoteHead ? { acceptRemoteHead: true } : {}),
                 }),
               {
+                place: previewHistoryKey === undefined ? "overview" : "history",
                 apply: (next) => {
-                pull.replace(next);
-                setResultView({ kind: "apply", result: next });
-                setNotice(t("sync.applied"));
-                void reload();
-              },
+                  pull.replace(next);
+                  setResultView({ kind: "apply", result: next });
+                  setNotice(t("sync.applied"));
+                  void reload();
+                },
                 failure: t("sync.applyFailed"),
               },
             )
           }
         />
       )}
-      {draftDiscard.confirming ? (
-        <DiscardDraftDialog id="sync-exclusions-discard-heading" onConfirm={draftDiscard.confirmDiscard} onCancel={draftDiscard.keepEditing} />
-      ) : null}
+      {leaveDialog}
     </SyncPageFrame>
   );
 }

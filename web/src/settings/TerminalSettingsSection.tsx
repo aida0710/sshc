@@ -11,6 +11,7 @@ import { CustomPaletteDraftProvider } from "./CustomPaletteDraftProvider";
 import { ConversationBackgroundField, ConversationBehaviourFields, ConversationViewField, TerminalLimitFields, TerminalLookFields, TerminalSwitches } from "./TerminalSettingsFields";
 import { TerminalCursorFields } from "./TerminalCursorFields";
 import { TerminalLayoutFields } from "./TerminalLayoutFields";
+import { TerminalFontSizeField } from "./TerminalFontSizeField";
 import { TerminalIdentityField } from "./TerminalIdentityField";
 import { TerminalPointerFields } from "./TerminalPointerFields";
 import { TerminalPreview } from "./TerminalPreview";
@@ -49,7 +50,7 @@ function tabOfNumber(field: TypedNumber["field"]): TerminalSettingsTab {
   return field === "conversationFontSize" ? "chat" : "operation";
 }
 
-// 画面のターミナルの設定: 配色、フォント、背景、文字の太さとカーソル、クリップボードとキーボードとマウスの扱い、画面が持つ上限と、Claude Code の
+// 画面のターミナルの設定: フォントサイズ、配色、フォント、背景、文字の太さとカーソル、クリップボードとキーボードとマウスの扱い、画面が持つ上限と、Claude Code の
 // チャットの表示・背景・字。チャットの設定は、ターミナルの見た目と混ざらないよう、まとまりを分ける。PC では、
 // まとまりごとのタブにして1画面に収める。スマホでは、どのまとまりもカードにして並べる。
 //
@@ -72,10 +73,11 @@ export function TerminalSettingsSection({ presetId, showHeading }: { presetId: s
   const firstProblem = hidden ?? unusable[0];
   useDraftProblem(firstProblem === undefined ? "" : problemOf(firstProblem), { outOfSight: hidden !== undefined });
 
-  // 表示のタブは、配色の区画が自分の大きな見本を持つので、右の列の見本を置かない。区画の下の行は線で分ける。
+  // 表示のタブは、配色の区画が自分の大きな見本を持つので、右の列の見本を置かない。区画の上と下の行は線で分ける。
   const look = (
     <>
-      <PaletteField {...groupProps} />
+      <div><TerminalFontSizeField {...groupProps} /></div>
+      <div className="border-t border-line pt-3.5"><PaletteField {...groupProps} /></div>
       <div className="border-t border-line pt-3.5">
         <TerminalLookFields {...groupProps} />
         <TerminalSelectionColorFields {...groupProps} />

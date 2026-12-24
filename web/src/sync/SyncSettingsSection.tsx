@@ -21,10 +21,14 @@ import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 // Bucket settings and the shared key. Until sync is configured this is the
 // whole screen; afterwards it folds away behind "manage settings". Only then is it a <details>: one
 // without a summary gets the browser's own "Details" toggle, which would hide the whole setup.
-export function SyncSettingsSection({ status, busy, form, exportSection, onCheckSetup, onCompleteSetup, onSaveKey }: {
+export function SyncSettingsSection({ status, busy, form, checkFailure, completeFailure, keyOutcome, exportSection, onCheckSetup, onCompleteSetup, onSaveKey }: {
   status: SyncStatus;
   busy: boolean;
   form: SyncSetupForm;
+  // それぞれのボタン（接続の確認、設定の保存、キーの保存）の下に置く、失敗の知らせ。キーを作れたときは、作ったキー。
+  checkFailure: ReactNode;
+  completeFailure: ReactNode;
+  keyOutcome: ReactNode;
   // Exporting these settings for another machine; shown with the settings it exports, once sync is set up.
   exportSection: ReactNode;
   // Asks the engine what the bucket path holds before anything is saved.
@@ -32,7 +36,7 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
   onCompleteSetup: () => Promise<void>;
   onSaveKey: () => Promise<void>;
 }) {
-  // 押したボタンだけを busy にする（SyncOverviewCard と同じ形）。失敗は SyncPanel が文にして出す。
+  // 押したボタンだけを busy にする（SyncOverviewCard と同じ形）。失敗は SyncPanel が文にして渡す。
   const pending = usePendingAction<"check" | "complete">();
   const t = useTranslate();
   const {
@@ -206,6 +210,7 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
                     >
                       {t("sync.setup.save")}
                     </Button>
+                    {completeFailure}
                   </div>
                 )}
                 {/* 線は、確かめた結果とこの行を包む枠の上の線が受け持つので、行には引かない。 */}
@@ -233,13 +238,14 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
                     </Button>
                   ) : null}
                 </ActionArea>
+                {checkFailure}
               </div>
             </>
           ) : null}
         </PageSection>
 
         {status.configured ? (
-          <SyncKeySection status={status} busy={busy} form={form} onSave={onSaveKey} />
+          <SyncKeySection status={status} busy={busy} form={form} outcome={keyOutcome} onSave={onSaveKey} />
         ) : null}
         {status.configured ? exportSection : null}
       </div>

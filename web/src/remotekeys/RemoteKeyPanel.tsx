@@ -8,15 +8,16 @@ import type { MessageKey } from "../i18n/messages";
 import {
   type RemoteKeyInput,
   type RemoteKeyPlan,
-  type RemoteKeyRegisterResponse,
   type RemoteKeysApi,
 } from "./api";
 import { ActionArea } from "../ui/ActionArea";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
+import { InlinePanel } from "../ui/InlinePanel";
 import { Button, Notice } from "../ui/surface";
 import { CheckboxField, control, hintText } from "../ui/form";
 import { PageHeader, PageSection } from "../ui/page";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
+import { RemoteKeyOutcomeNotice, type RegistrationOutcome } from "./RemoteKeyOutcomeNotice";
 import { RemoteKeyPlanCard } from "./RemoteKeyPlanCard";
 import { unavoidableDirectives } from "../diagnostics/executableDirectives";
 import { literalTextEntry } from "../ui/softKeyboard";
@@ -38,17 +39,6 @@ type PlannedTarget = {
   plan: RemoteKeyPlan;
 };
 
-type RegistrationOutcome = {
-  alias: string;
-  response?: RemoteKeyRegisterResponse;
-  error?: string;
-};
-
-const outcomeLabels: Record<string, MessageKey> = {
-  added: "rk.added",
-  already_present: "rk.alreadyPresent",
-};
-
 export function RemoteKeyPanel({
   api: apiOverride,
   keys: keysOverride,
@@ -68,9 +58,13 @@ export function RemoteKeyPanel({
   const [acknowledged, setAcknowledged] = useState(false);
   const [unsupportedAliases, setUnsupportedAliases] = useState<ReadonlySet<string>>(new Set());
   const [results, setResults] = useState<RegistrationOutcome[]>([]);
+  // 確認のトークンは1回きりなので、一度登録に使った確認では、もう登録できない。
+  const [confirmationUsed, setConfirmationUsed] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [registering, setRegistering] = useState(false);
-  const [error, setError] = useState("");
+  // keyError は選んだ公開鍵を読めなかったこと、planError は登録内容を確認できなかったこと。それぞれの操作の下に出す。
+  const [keyError, setKeyError] = useState("");
+  const [planError, setPlanError] = useState("");
   const [candidates, setCandidates] = useState<KeyItem[]>([]);
   // 読めなかったのか公開鍵が無いのかを見分けられるように、失敗は別に持つ。
   const [candidatesFailed, setCandidatesFailed] = useState(false);
@@ -91,9 +85,11 @@ export function RemoteKeyPanel({
     planGeneration.retire();
     setPlanning(false);
     setPlannedTargets([]);
+    setPlanError("");
     setAcknowledged(false);
     setUnsupportedAliases(new Set());
     setResults([]);
+    setConfirmationUsed(false);
   }, [planGeneration]);
 
   // 開いたときは ~/.ssh の最初の公開鍵（Keys から渡された鍵があればその鍵）を選んでおく。
@@ -122,7 +118,7 @@ export function RemoteKeyPanel({
         setChosen(initial.id);
         setKeyPath(key.relativePath);
         setPublicKey(key.publicKey.trimEnd());
-        setError("");
+        setKeyError("");
         if (preferred !== undefined) handlePreferredPublicKey();
       })
       .catch(() => {
@@ -145,6 +141,7 @@ export function RemoteKeyPanel({
       keyLoadGeneration.retire();
       keyEntered.current = true;
       handlePreferredPublicKey();
+      setKeyError("");
       setChosen("");
       edit(apply)(value);
     };
@@ -155,6 +152,7 @@ export function RemoteKeyPanel({
     keyEntered.current = true;
     handlePreferredPublicKey();
     withdraw();
+    setKeyError("");
     setChosen(keyId);
     if (keyId === "") return;
     try {
@@ -163,15 +161,13 @@ export function RemoteKeyPanel({
       withdraw();
       setKeyPath(key.relativePath);
       setPublicKey(key.publicKey.trimEnd());
-      setError("");
     } catch {
       if (!isCurrent()) return;
-      setError(t("rk.publicKeyUnreadable"));
+      setKeyError(t("rk.publicKeyUnreadable"));
     }
   }
 
   async function describe() {
-    setError("");
     withdraw();
     const isCurrent = planGeneration.observe();
     const typedAlias = hostQuery.trim();
@@ -179,7 +175,7 @@ export function RemoteKeyPanel({
       ? selectedAliases
       : typedAlias === "" ? [] : [typedAlias];
     if (aliases.length === 0) {
-      setError(t("rk.chooseHost"));
+      setPlanError(t("rk.chooseHost"));
       return;
     }
     setPlanning(true);
@@ -193,14 +189,14 @@ export function RemoteKeyPanel({
       ? [`${inputs[index]!.alias}: ${describeFailure(outcome.reason, t, "rk.planFailed")}`]
       : []);
     setPlannedTargets(planned);
-    if (failures.length > 0) setError(failures.join("\n"));
+    if (failures.length > 0) setPlanError(failures.join("\n"));
     setPlanning(false);
   }
 
   async function register() {
     const registerable = plannedTargets.filter(({ plan }) => plan.supported && !unsupportedAliases.has(plan.alias));
     if (registerable.length === 0) return;
-    setError("");
+    setPlanError("");
     setRegistering(true);
     const settled = await settleWithLimit(registerable, 4, ({ input, plan }) => api.register({
         ...input,
@@ -216,13 +212,7 @@ export function RemoteKeyPanel({
     });
     setUnsupportedAliases(newlyUnsupported);
     setResults(completed);
-    const failed = completed.filter((outcome) => outcome.error !== undefined);
-    if (failed.length > 0) {
-      const firstError = failed[0]?.error;
-      setError(completed.length === 1 && firstError !== undefined
-        ? firstError
-        : t("rk.someRegistrationsFailed"));
-    }
+    setConfirmationUsed(true);
     setRegistering(false);
   }
 
@@ -231,16 +221,12 @@ export function RemoteKeyPanel({
   );
   const registerable = plannedTargets.filter(({ plan }) => plan.supported && !unsupportedAliases.has(plan.alias));
   const busy = planning || registering;
-  const blocked = registerable.length === 0 || busy ||
+  const blocked = registerable.length === 0 || busy || confirmationUsed ||
     (unavoidable.length > 0 && !acknowledged);
 
   return (
     <section aria-label={t("rk.heading")} className="flex flex-col gap-[22px] [&_button]:min-h-10 sm:[&_button]:min-h-0">
       <PageHeader title={t("rk.heading")} description={t("rk.description")} />
-
-      {error ? (
-        <Notice tone="danger">{error}</Notice>
-      ) : null}
 
       <PageSection heading={t("rk.publicKeyStep")}>
         <div>
@@ -259,6 +245,7 @@ export function RemoteKeyPanel({
               <option value="">{t("rk.typeInstead")}</option>
             </select>
           </FieldRow>
+          {keyError === "" ? null : <FieldRowNote><Notice tone="danger" compact onDismiss={() => setKeyError("")}>{keyError}</Notice></FieldRowNote>}
           {candidatesFailed ? <FieldRowNote><Notice compact>{t("rk.candidatesLoadFailed")}</Notice></FieldRowNote> : null}
           {/* ~/.ssh から選んだ鍵はファイルが決まっているので、ファイルの欄は手で入力するときだけ出す。 */}
           {chosen === "" ? (
@@ -318,6 +305,12 @@ export function RemoteKeyPanel({
             )}
           </div>
         </ActionArea>
+        {planError === "" ? null : (
+          <InlinePanel className="mt-3"><Notice tone="danger" onDismiss={() => setPlanError("")}><span className="whitespace-pre-line">{planError}</span></Notice></InlinePanel>
+        )}
+        {results.length === 0 ? null : (
+          <InlinePanel className="mt-3"><RemoteKeyOutcomeNotice outcomes={results} onDismiss={() => setResults([])} /></InlinePanel>
+        )}
       </PageSection>
 
       {plannedTargets.length > 0 ? (
@@ -350,32 +343,6 @@ export function RemoteKeyPanel({
               <CheckboxField className="mt-2" label={t("rk.acknowledgeRuns")} checked={acknowledged} onChange={setAcknowledged} />
             </Notice></div>
           ) : null}
-        </PageSection>
-      ) : null}
-
-      {results.length > 0 ? (
-        <PageSection heading={t("rk.result")}>
-          <ul className="divide-y divide-line text-sm">
-            {results.map((result) => (
-              <li key={result.alias} className="grid gap-1 py-3 first:pt-0 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                <span className="font-name font-medium">{result.alias}</span>
-                <div>
-                  {result.response === undefined ? (
-                    <p className="text-danger">{result.error}</p>
-                  ) : (
-                    <>
-                      <p>{result.response.outcome in outcomeLabels
-                        ? t(outcomeLabels[result.response.outcome]!)
-                        : result.response.outcome}</p>
-                      {result.response.stderr ? (
-                        <pre className="whitespace-pre-wrap break-all text-ink-muted">{result.response.stderr}</pre>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
         </PageSection>
       ) : null}
     </section>

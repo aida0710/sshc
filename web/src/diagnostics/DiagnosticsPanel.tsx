@@ -1,6 +1,7 @@
 import { useEngineApis } from "../shell/engineApis";
 import { useEffect, useState } from "react";
 import { ConfigDiagnosticList } from "../sshconfig/ConfigDiagnosticList";
+import { stopsSSHCommand } from "../sshconfig/configDiagnostics";
 import { type AuthenticationResponse, type ConfigCheckResponse, type DiagnosticsApi, type EffectiveResponse, type ReachabilityResponse } from "../api/diagnostics";
 import {
   Field,
@@ -14,9 +15,11 @@ import {
   describeAuthentication,
   describeComplexity,
   describeReachability,
+  describeRouteStep,
   reachabilityDotColor,
   reachabilityNoticeKey,
 } from "./diagnosticLabels";
+import { InlineCodeText } from "../ui/InlineCodeText";
 import { Button, Notice } from "../ui/surface";
 import { PageHeader, PageSection } from "../ui/page";
 import { ValueSourceTable } from "../sshconfig/ValueSourceTable";
@@ -26,6 +29,7 @@ import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { ExecutableDirectiveConfirmation } from "./ExecutableDirectiveConfirmation";
 import { unavoidableDirectives, type ExecutableDirective } from "./executableDirectives";
 import { relativeConfigPath } from "./relativeConfigPath";
+import { SSHUnusableNotice } from "./SSHUnusableNotice";
 import { asciiTextEntry } from "../ui/softKeyboard";
 
 const mobileTouchTargets = "[&_button]:min-h-10 md:[&_button]:min-h-0";
@@ -98,6 +102,11 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
   }
 
   const directives = effective?.executableDirectives ?? [];
+  const stoppingDiagnostics = config?.diagnostics.filter(stopsSSHCommand) ?? [];
+  const otherDiagnostics = config?.diagnostics.filter((diagnostic) => !stopsSSHCommand(diagnostic)) ?? [];
+  // ページの上（SSHUnusableNotice）に出した行は、解析の注意に繰り返さない。
+  const complexities = (effective?.complexities ?? []).filter((note) =>
+    !stoppingDiagnostics.some((diagnostic) => diagnostic.code === note.code && diagnostic.path === note.path && diagnostic.line === note.line));
 
   const checks: { id: DiagnosticCheck; label: string; busyLabel: string; start: () => void }[] = [
     {
@@ -152,6 +161,8 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
       {embedded ? null : (
         <PageHeader title={t("diag.heading")} description={t("diag.pageDescription")} />
       )}
+
+      {config === null ? null : <SSHUnusableNotice diagnostics={stoppingDiagnostics} rootConfig={config.root} />}
 
       {check.error ? (
         <Notice tone="danger">{check.error}</Notice>
@@ -251,20 +262,10 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
           <ol className="flex flex-col gap-2">
             {effective.route.map((stage) => (
               <li key={`${stage.order}-${stage.hop}`} className="flex items-start gap-3" style={{ marginInlineStart: `${stage.depth}rem` }}>
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-select-fill font-mono text-3xs text-ink-muted">{stage.order + 1}</span>
-                <div className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium text-ink">{stage.hop}</span>
-                {stage.complex ? (
-                  <span className="ml-2 text-notice-ink">{t("diag.hopComplex")}</span>
-                ) : (
-                  <span className="ml-2 text-ink-muted">
-                    {`${stage.user === "" ? "" : `${stage.user}@`}${stage.hostname}${
-                      stage.port === "" ? "" : `:${stage.port}`
-                    }`}
-                  </span>
-                )}
-                {stage.parent === "" ? null : (
-                  <span className="ml-2 text-ink-faint">{t("diag.reachedThrough", { parent: stage.parent })}</span>
-                )}
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-select-fill font-mono text-3xs text-ink-muted">{stage.order}</span>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="font-medium text-ink">{describeRouteStep(t, stage)}</p>
+                  {stage.complex ? <p className="text-notice-ink">{t("diag.hopComplex", { hop: stage.hop })}</p> : null}
                 </div>
               </li>
             ))}
@@ -273,11 +274,11 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
       ) : null}
 
 
-      {effective && effective.complexities.length > 0 ? (
+      {complexities.length > 0 ? (
         <div className="my-3"><Notice live={false} titleLevel={3} title={t("diag.notSimple")}>
-          <p>{t("diag.notSimpleDetail")}</p>
+          <p><InlineCodeText text={t("diag.notSimpleDetail")} /></p>
           <ul className="mt-2 flex flex-col gap-1">
-            {effective.complexities.map((note, index) => (
+            {complexities.map((note, index) => (
               <li key={`${note.code}-${note.path}-${note.line}-${index}`}>
                 <span className="text-ink">{describeComplexity(t, note)}</span>
                 <span className="ml-2 text-ink-muted">{`${note.path}:${note.line}`}</span>
@@ -323,16 +324,20 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
       {config ? (
         <PageSection heading={t("diag.configuration")} meta={String(config.files.length)}>
           <ul className="divide-y divide-line">
-            {config.files.map((file) => (
-              <li key={file.path} className="flex items-baseline gap-2 py-2.5 font-mono text-xs text-ink-muted">
-                <span className={`mt-[5px] size-1.5 shrink-0 self-start rounded-full ${file.missing ? "bg-notice-ink" : "bg-live"}`} />
-                <span title={file.path} className="min-w-0 [overflow-wrap:anywhere]">{relativeConfigPath(config.root, file.path)}</span>
-                {file.missing ? <span className="shrink-0 text-notice-ink">{t("diag.missingSuffix")}</span> : null}
-              </li>
-            ))}
+            {config.files.map((file) => {
+              const errorLines = stoppingDiagnostics.filter((diagnostic) => diagnostic.path === file.path).map((diagnostic) => diagnostic.line);
+              return (
+                <li key={file.path} className="flex items-baseline gap-2 py-2.5 font-mono text-xs text-ink-muted">
+                  <span className={`mt-[5px] size-1.5 shrink-0 self-start rounded-full ${errorLines.length > 0 ? "bg-danger" : file.missing ? "bg-notice-ink" : "bg-live"}`} />
+                  <span title={file.path} className="min-w-0 [overflow-wrap:anywhere]">{relativeConfigPath(config.root, file.path)}</span>
+                  {file.missing ? <span className="shrink-0 text-notice-ink">{t("diag.missingSuffix")}</span> : null}
+                  {errorLines.length > 0 ? <span className="text-danger">{t("diag.errorLinesSuffix", { lines: errorLines.join(", ") })}</span> : null}
+                </li>
+              );
+            })}
           </ul>
-          {config.diagnostics.length > 0 ? (
-            <ConfigDiagnosticList diagnostics={config.diagnostics} className="mt-2 rounded-inset bg-well px-3 py-2" />
+          {otherDiagnostics.length > 0 ? (
+            <ConfigDiagnosticList diagnostics={otherDiagnostics} className="mt-2 rounded-inset bg-well px-3 py-2" />
           ) : null}
         </PageSection>
       ) : null}

@@ -61,11 +61,16 @@ function androidOnlyJapanese(): Wording[] {
     .map((key) => ({ text: android[key], location: `androidCatalogue.ts ${key}` }));
 }
 
-// ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
-function userFacingJapanese(): Wording[] {
+// 画面とAndroidの文言。
+function screenAndAndroidJapanese(): Wording[] {
   const screen = Object.entries(ja).map(([key, text]) => ({ text, location: `ja.ts ${key}` }));
   const android = androidJapaneseLabels().map((text) => ({ text, location: "values-ja/strings.xml" }));
-  return [...screen, ...androidOnlyJapanese(), ...android, ...linesOf([...japanesePages(), offlineJapanese()]), ...engineCodeOutsideComments()];
+  return [...screen, ...androidOnlyJapanese(), ...android];
+}
+
+// ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
+function userFacingJapanese(): Wording[] {
+  return [...screenAndAndroidJapanese(), ...linesOf([...japanesePages(), offlineJapanese()]), ...engineCodeOutsideComments()];
 }
 
 function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string[] {
@@ -178,6 +183,19 @@ const colloquialWordings: Misuse[] = [
 describe("話し言葉の表現", () => {
   it("ユーザーが読む日本語では使わない", () => {
     expect(colloquialWordings.flatMap((misuse) => misusesIn(userFacingJapanese(), misuse))).toEqual([]);
+  });
+});
+
+// 用語表の「解除」。ボタンと項目の名前では「外す」と書かない。チェックボックスの「チェックを外す」と「除外」は使う。
+// pagesの説明の文では「対象から外す」のように使えるので、画面とAndroidの文言だけを見る。
+const removingWithHazusu: Misuse = {
+  pattern: /(?<!除|チェックを)外(?:す|さ|し|せ|れ)/,
+  correction: "「外す」→「解除」（一覧から消す操作なら「削除」）",
+};
+
+describe("操作の名前の「外す」", () => {
+  it("画面とAndroidの文言では「解除」か「削除」と書く", () => {
+    expect(misusesIn(screenAndAndroidJapanese(), removingWithHazusu)).toEqual([]);
   });
 });
 

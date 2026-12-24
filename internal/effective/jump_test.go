@@ -177,9 +177,8 @@ func TestExpandRouteStopsAtACycleAndReportsInvalidValues(t *testing.T) {
 // 条件が接続中の状態に依るからで、出所を並べる用途ではそれで正しい。
 // だがここが応答しているのは出所ではなく、踏み台へ実際に接続する宛先である。
 //
-// 症状は静かではない。Project は Match の存在を complexity として記録し、
-// この段は Complex を立てる。それでも HostName と User と Port そのものは
-// 間違ったまま画面に出る。「単純ではない」と言いながら、誤りの番号を見せる。
+// 症状は静かである。間違った HostName と User と Port が、確定した値として
+// 画面に出る。
 func TestExpandRouteReadsHopValuesThroughMatchBlocks(t *testing.T) {
 	graph := graphFor(t, map[string]string{
 		testConfig: "Host target\n" +
@@ -224,5 +223,28 @@ func TestExpandRouteFindsAProxyJumpWrittenUnderMatch(t *testing.T) {
 	}
 	if stages[0].Hostname != "10.9.9.9" {
 		t.Errorf("hostname = %q, want 10.9.9.9", stages[0].Hostname)
+	}
+}
+
+// ほとんどの設定に Host * がある。それだけで行き先が分からないことにすると、分かっている踏み台まで
+// 「特定できない」と出る。
+func TestTheDestinationOfAHopIsKnownWhenAWildcardBlockAlsoApplies(t *testing.T) {
+	stages, _ := effective.ExpandRoute(graphFor(t, map[string]string{
+		testConfig: "Host pelican\n\tProxyJump bastion\nHost bastion\n\tHostName 203.0.113.10\n\tUser ops\nHost *\n\tServerAliveInterval 30\n",
+	}), "pelican", effective.LocalFacts{})
+	if len(stages) != 1 {
+		t.Fatalf("stages = %+v, want the one hop", stages)
+	}
+	if stages[0].Complex || stages[0].Hostname != "203.0.113.10" || stages[0].User != "ops" {
+		t.Errorf("stage = %+v, want ops@203.0.113.10 as a known destination", stages[0])
+	}
+}
+
+func TestTheDestinationOfAHopIsNotKnownWhenAMatchExecCouldChangeIt(t *testing.T) {
+	stages, _ := effective.ExpandRoute(graphFor(t, map[string]string{
+		testConfig: "Host pelican\n\tProxyJump bastion\nMatch host bastion exec \"test -f /tmp/office\"\n\tHostName 198.51.100.7\nHost bastion\n\tHostName 203.0.113.10\n",
+	}), "pelican", effective.LocalFacts{})
+	if len(stages) != 1 || !stages[0].Complex {
+		t.Errorf("stages = %+v, want the hop marked as not known", stages)
 	}
 }

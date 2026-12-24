@@ -5,7 +5,7 @@ import { runTargetProblemText, runTargetRefusalText } from "./runTargetProblem";
 
 it("ほかのタブで外されたリモートセッションは、外されたことを理由に言う", () => {
   const refusal = new ApiError("remote_engine_not_added", 404, null);
-  expect(runTargetRefusalText(translatorFor("ja"), refusal, "r100").reason).toBe("r100はリモートセッションの一覧から外されています。");
+  expect(runTargetRefusalText(translatorFor("ja"), refusal, "r100").reason).toBe("r100はリモートセッションの一覧から削除されています。");
 });
 
 function connectFailure(reason: string, extra: { waitedSeconds?: number } = {}): ApiError {

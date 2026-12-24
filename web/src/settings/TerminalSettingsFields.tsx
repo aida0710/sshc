@@ -17,7 +17,6 @@ import { CheckboxField, control, sizedControl } from "../ui/form";
 import { SettingAnchor, SettingRow } from "./SettingRow";
 import { useSettingAnchor } from "./settingSpotlight";
 import { ChoiceSelect } from "./ChoiceSelect";
-import { defaultFontSize, fontSizeRange } from "../terminal/fontSize";
 import type { ProgramBackgroundFill } from "../terminal/programBackground";
 import { defaultMaxSessions, defaultReplayBufferKiB, maxSessionsRange, replayBufferKiBRange, backgroundNameChanged, type TerminalDraft } from "./terminalSettingsDraft";
 import { fieldReset, type TerminalGroupProps } from "./terminalGroup";
@@ -30,18 +29,15 @@ import { TerminalFontField } from "./TerminalFontField";
 
 const unitText = "text-xs text-ink-muted";
 
-// ライトのテーマの配色、フォント、大きさ、背景。配色そのものは、カードで選ぶ区画（PaletteField）が上に持つ。
+// ライトのテーマの配色、フォント、背景。フォントサイズ（TerminalFontSizeField）と、カードで選ぶ配色の区画（PaletteField）は
+// 上に置く。
 export function TerminalLookFields(props: TerminalGroupProps) {
   const t = useTranslate();
-  const { draft, edit, problems } = props;
+  const { draft, edit } = props;
   return (
     <>
       <LightPaletteField {...props} />
       <TerminalFontField {...props} />
-      <SettingRow setting="font-size" reset={fieldReset(props, ["fontSize"])} label={t("terminal.fontSizeLabel")} hint={t("terminal.fontSizeHint", { size: defaultFontSize })} error={problems.fontSize}>
-        <FontSizeInput value={draft.fontSize} onChange={(next) => edit({ fontSize: next })}
-          label={t("terminal.fontSizeLabel")} range={fontSizeRange} placeholder={String(defaultFontSize)} />
-      </SettingRow>
       <SettingRow setting="background-image" reset={fieldReset(props, ["background", "tint"])} label={t("terminal.backgroundLabel")} hint={t("terminal.backgroundHint")} interactiveChildren>
         <BackgroundPicker
           label={t("terminal.backgroundLabel")}

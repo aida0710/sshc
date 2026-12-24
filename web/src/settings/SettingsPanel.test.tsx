@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient, ApiError } from "../api/client";
 import { fakeSettingsServer, settingsDocument, testMachineId } from "../testing/settingsServer";
+import { showPhoneLayout } from "../testing/mouseDesktop";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { discardSettings, saveBar, saveButton, saveSettings, savingButton } from "../testing/settingsDraft";
 import { vaultStatus } from "../testing/vaultStatus";
@@ -128,11 +129,21 @@ describe("SettingsPanel", () => {
     const { rerender } = render(<SettingsPanel api={buildApi()} page="General" />);
     expect(screen.getByText("All machines")).toBeVisible();
 
-    rerender(<SettingsPanel api={buildApi()} page="Terminal" />);
+    rerender(<SettingsPanel api={buildApi()} page="Terminal" onNavigatePage={vi.fn()} />);
     expect(screen.getByText("Preset: Standard")).toBeVisible();
 
     rerender(<SettingsPanel api={buildApi()} page="Machines" />);
     expect(screen.getByText("Each machine")).toBeVisible();
+  });
+
+  it.each(["Terminal", "Sessions"] as const)("スマホでは、%s の名前の横のバッジを「プリセットごと」にし、プリセットの名前は選ぶ欄だけに出す", (page) => {
+    showPhoneLayout();
+    withSettings({ presets: [{ id: "default" }, { id: "phone", name: "Phone" }] });
+    render(<SettingsPanel api={buildApi()} page={page} onNavigatePage={vi.fn()} />);
+
+    expect(screen.getByRole("combobox", { name: "Preset to edit" })).toHaveValue("default");
+    expect(screen.getByText("Each preset")).toBeVisible();
+    expect(screen.queryByText("Preset: Standard")).toBeNull();
   });
 
   it("lists the preset being edited first, then the pages of the screen, of the engine and of every machine", () => {
