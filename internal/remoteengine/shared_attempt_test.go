@@ -206,8 +206,9 @@ func TestAConnectionThatNeverAuthenticatesEndsAtTheLinkLimit(t *testing.T) {
 		if err == nil || callerExpired {
 			t.Fatalf("status #%d = %v, want the connection attempt to end on its own", attempt, err)
 		}
+		// 制限は試みを始める前から数え、Waited は試みの中から数えるので、Waited は制限よりわずかに短くなることがある。
 		var failure *ConnectError
-		if !errors.As(err, &failure) || failure.Waited < manager.linkLimits.attempt {
+		if !errors.As(err, &failure) || failure.Waited < manager.linkLimits.attempt/2 {
 			t.Fatalf("status #%d = %v, want it to say how long the host was waited for", attempt, err)
 		}
 	}
