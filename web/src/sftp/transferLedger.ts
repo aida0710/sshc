@@ -33,6 +33,9 @@ export function transferNoticeId(job: Pick<ManagedTransferJob, "id" | "status" |
 // notices raised from it. Every change goes through commit, so a store
 // subscribed to the snapshot sees one new array per change and nothing else.
 export class TransferLedger {
+  // listed は、sshcエンジンの一覧に、この画面が動かした量と速度を重ねた写しである。jobs は、そこに転送の段階を重ねて画面に
+  // 見せるもので、段階が変わると listed から作り直す（段階のために外した操作が元に戻る）。
+  private listed: ManagedTransferJob[] = [];
   private jobs: ManagedTransferJob[] = [];
   private notices: TransferNotice[] = [];
   private readonly listeners = new Set<() => void>();
@@ -46,6 +49,8 @@ export class TransferLedger {
   private readonly awaitingResult = new Set<string>();
   // stages は、一覧を読み直しても消さないので、sshcエンジンの写しとは別に持ち、写しを替えるたびに付け直す。
   private readonly stages = new Map<string, TransferStage>();
+  // handedOver は、ブラウザかAndroidの保存に渡したダウンロードの id である。
+  private readonly handedOver = new Set<string>();
   // received も同じに付け直す。sshcエンジンへの報告はまとめて送るので、一覧の数は受け取った数より遅れている。
   private readonly received = new Map<string, ReceivedProgress>();
 
@@ -72,16 +77,25 @@ export class TransferLedger {
   }
 
   replace(id: string, changes: Partial<ManagedTransferJob>): void {
-    this.commit(this.jobs.map((job) => job.id === id ? { ...job, ...changes } : job));
+    this.commit(this.listed.map((job) => job.id === id ? { ...job, ...changes } : job));
   }
 
   setStage(id: string, stage: TransferStage): void {
     this.stages.set(id, stage);
-    this.commit(this.jobs);
+    this.commit(this.listed);
   }
 
   clearStage(id: string): void {
-    if (this.stages.delete(id)) this.commit(this.jobs);
+    if (this.stages.delete(id)) this.commit(this.listed);
+  }
+
+  // setHandedOver は、ダウンロードを保存に渡したことを覚える。渡したファイルは取り戻せないので、保存に失敗するか、
+  // sshcエンジンに完了を伝え終えるまで、一時停止もキャンセルも受け付けない。
+  setHandedOver(id: string, handedOver: boolean): void {
+    if (this.handedOver.has(id) === handedOver) return;
+    if (handedOver) this.handedOver.add(id);
+    else this.handedOver.delete(id);
+    this.commit(this.listed);
   }
 
   setReceivedProgress(id: string, progress: ReceivedProgress & Pick<TransferJob, "totalBytes">): void {
@@ -98,9 +112,9 @@ export class TransferLedger {
   // Takes the engine's view of one job, appending it when it is new here.
   replaceServer(updated: TransferJob): void {
     this.mutationGeneration += 1;
-    this.commit(this.jobs.some((job) => job.id === updated.id)
-      ? this.jobs.map((job) => job.id === updated.id ? updated : job)
-      : [...this.jobs, updated]);
+    this.commit(this.listed.some((job) => job.id === updated.id)
+      ? this.listed.map((job) => job.id === updated.id ? updated : job)
+      : [...this.listed, updated]);
   }
 
   // Drops jobs the engine has just removed. A listing requested before the
@@ -108,7 +122,7 @@ export class TransferLedger {
   removeServer(ids: readonly string[]): void {
     this.mutationGeneration += 1;
     const removed = new Set(ids);
-    this.commit(this.jobs.filter((job) => !removed.has(job.id)));
+    this.commit(this.listed.filter((job) => !removed.has(job.id)));
   }
 
   // The generation to remember before requesting a listing from the engine.
@@ -136,18 +150,33 @@ export class TransferLedger {
 
   private withReceivedProgress(job: ManagedTransferJob): ManagedTransferJob {
     const received = this.received.get(job.id);
-    return received === undefined || job.status !== "running" ? job : { ...job, ...received };
+    if (received === undefined || job.status !== "running") return job;
+    // 最後まで受け取ったあとは、もう流れていない。直前の速度を残すと、まだ受け取っているように見える。
+    return this.stages.get(job.id) === "saving"
+      ? { ...job, ...received, bytesPerSecond: 0, remainingSeconds: -1 }
+      : { ...job, ...received };
   }
 
   private withStage(job: ManagedTransferJob): ManagedTransferJob {
     const stage = this.stages.get(job.id);
-    if (job.stage === stage) return job;
-    const { stage: _, ...listed } = job;
-    return stage === undefined ? listed : { ...listed, stage };
+    const withheld = this.withheldActions(job.id);
+    if (stage === undefined && withheld.length === 0) return job;
+    return {
+      ...job, ...(stage === undefined ? {} : { stage }),
+      allowedActions: job.allowedActions.filter((action) => !withheld.includes(action)),
+    };
+  }
+
+  // withheldActions は、sshcエンジンは受け付けるが、この画面では効かない操作である。受け取り終えたダウンロードを一時停止しても、
+  // 再開すると先頭から受け取り直すだけなので、保存に渡す前もキャンセルだけを残す。
+  private withheldActions(id: string): readonly TransferJob["allowedActions"][number][] {
+    if (this.handedOver.has(id)) return ["pause", "cancel"];
+    return this.stages.get(id) === "saving" ? ["pause"] : [];
   }
 
   private commit(jobs: ManagedTransferJob[]): void {
-    this.jobs = jobs.map((job) => this.withStage(this.withReceivedProgress(job)));
+    this.listed = jobs.map((job) => this.withReceivedProgress(job));
+    this.jobs = this.listed.map((job) => this.withStage(job));
     this.notifyAwaitedResults();
     for (const listener of this.listeners) listener();
   }

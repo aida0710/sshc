@@ -2,7 +2,7 @@ import { createEvent, fireEvent, render, screen, waitFor, within } from "@testin
 import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { SFTPWorkspace } from "./SFTPWorkspace";
 import { localHostAlias } from "./localHost";
 import { sftpTransferManager } from "./transferManager";
@@ -875,6 +875,109 @@ describe("SFTP tabs", () => {
         expect.objectContaining({ sourceAlias: "edge", sourcePath: "/srv/remote.log", targetAlias: "edge", targetPath: "/home/edge/remote.log" }),
       ], "get"));
     } finally { queue.mockRestore(); }
+  });
+
+  describe("selected rows of a kind that cannot be transferred", () => {
+    const entry = (name: string, type: string, extra: object = {}) => (
+      { name, path: `/srv/${name}`, type, size: 8, mode: "-rw-r--r--", modifiedAt: "2026-12-20T08:00:00Z", revision: name, ...extra }
+    );
+    // current はリンク先のあるリンク、old は無いリンク。
+    const entries = [entry("app.conf", "file"), entry("current", "symlink", { linkTarget: "release.conf", targetType: "file" }), entry("old", "symlink", { linkTarget: "gone" })];
+    const dropZone = "Upload files or folders to the current remote directory";
+    let queue: MockInstance<typeof sftpTransferManager.addRemoteTransfers>;
+
+    beforeEach(() => {
+      api.list.mockImplementation(async (alias: string, requested: string) => ({
+        path: alias === "mirage" ? "/backups" : requested || "/srv", entries: alias === "pelican" && (requested || "/srv") === "/srv" ? entries : [],
+      }));
+      api.listLocal.mockResolvedValue({ path: "/home/pelican", home: "/home/pelican", entries: [] });
+      queue = vi.spyOn(sftpTransferManager, "addRemoteTransfers").mockResolvedValue(["job"]);
+    });
+    afterEach(() => { queue.mockRestore(); });
+
+    async function openPanes(second: string) {
+      render(<SFTPWorkspace title="SFTP" aliases={["pelican", "mirage"]} />);
+      await chooseHost("pelican");
+      const target = await openSecondPane(second);
+      const source = screen.getByLabelText("First remote pane");
+      await userEvent.click(await within(source).findByRole("checkbox", { name: "Select all entries" }));
+      return { source, target };
+    }
+
+    function dragSelection(from: HTMLElement, onto: HTMLElement) {
+      const carried = new Map<string, string>();
+      const dataTransfer = {
+        effectAllowed: "", dropEffect: "", types: ["application/x-sshc-sftp-entries"], files: [],
+        setData: (type: string, value: string) => { carried.set(type, value); },
+        getData: (type: string) => carried.get(type) ?? "",
+      };
+      fireEvent.dragStart(within(from).getByRole("row", { name: /app.conf/ }), { dataTransfer });
+      fireEvent.drop(onto, { dataTransfer });
+    }
+
+    it("are named after a copy to another host, and the notice can be closed", async () => {
+      const { source, target } = await openPanes("mirage");
+      dragSelection(source, within(target).getByLabelText(dropZone));
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "Transfer 1 item to mirage?" })).getByRole("button", { name: "Copy here" }));
+      const notice = await within(target).findByText(/^Not transferred \(2\)/);
+      expect(notice).toHaveTextContent("current, old");
+      expect(queue).toHaveBeenLastCalledWith([expect.objectContaining({ sourcePath: "/srv/app.conf" })], "copy");
+      await userEvent.click(within(target).getByRole("button", { name: "Hide this notice" }));
+      expect(notice).not.toBeInTheDocument();
+    });
+
+    it("are not said to be left out when the transfer to another host is not confirmed", async () => {
+      const { source, target } = await openPanes("mirage");
+      dragSelection(source, within(target).getByLabelText(dropZone));
+      await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByText(/^Not transferred/)).not.toBeInTheDocument();
+    });
+
+    it("are named after a move within the host", async () => {
+      const { source, target } = await openPanes("pelican");
+      await userEvent.click(within(target).getByRole("button", { name: "Edit path" }));
+      const remotePath = within(target).getByRole("textbox", { name: "Remote path" });
+      await userEvent.clear(remotePath);
+      await userEvent.type(remotePath, "/var/log{Enter}");
+      await waitFor(() => expect(api.list).toHaveBeenCalledWith("pelican", "/var/log"));
+      dragSelection(source, within(target).getByLabelText(dropZone));
+      expect(await within(target).findByText(/^Not transferred \(2\)/)).toHaveTextContent("current, old");
+      expect(queue).toHaveBeenLastCalledWith([expect.objectContaining({ sourcePath: "/srv/app.conf" })], "move");
+    });
+
+    it("are not named when the rows are dropped back where they came from", async () => {
+      const { source } = await openPanes("mirage");
+      dragSelection(source, within(source).getByLabelText(dropZone));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(queue).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Not transferred/)).not.toBeInTheDocument();
+    });
+
+    it("are named after a drop onto Local", async () => {
+      const { source, target } = await openPanes("Local");
+      dragSelection(source, within(target).getByLabelText("Local file list and drop zone"));
+      expect(await within(target).findByText(/^Not transferred \(2\)/)).toHaveTextContent("current, old");
+      expect(queue).toHaveBeenLastCalledWith([expect.objectContaining({ sourcePath: "/srv/app.conf" })], "get");
+    });
+
+    it("are named after a download to the Local pane", async () => {
+      const { source } = await openPanes("Local");
+      await userEvent.click(within(source).getByRole("button", { name: "Download" }));
+      expect(await within(source).findByText(/^Not transferred \(2\)/)).toHaveTextContent("current, old");
+      expect(queue).toHaveBeenLastCalledWith([expect.objectContaining({ sourcePath: "/srv/app.conf" })], "get");
+    });
+
+    it("are named after a download to the browser, which leaves out only what it cannot read", async () => {
+      const download = vi.spyOn(sftpTransferManager, "addDownload").mockResolvedValue("job");
+      try {
+        render(<SFTPWorkspace title="SFTP" aliases={["pelican"]} />);
+        await chooseHost("pelican");
+        await userEvent.click(await screen.findByRole("checkbox", { name: "Select all entries" }));
+        await userEvent.click(screen.getByRole("button", { name: "Download" }));
+        expect(await screen.findByText(/^Not downloaded \(1\)/)).toHaveTextContent("old");
+        expect(download.mock.calls.map(([{ remotePath }]) => remotePath)).toEqual(["/srv/app.conf", "/srv/current"]);
+      } finally { download.mockRestore(); }
+    });
   });
 
   it("ignores dropped rows that this page did not start dragging", async () => {

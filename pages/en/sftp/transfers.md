@@ -20,7 +20,7 @@ The Transfer Manager is docked below the SFTP view and normally shows only the a
 
 Paused, reconnecting, confirmation-needed, and failed jobs are counted separately from running transfers. A row that failed or waits for an overwrite also says why. Open the row's details for full paths and the exclusions captured when it started.
 
-Once a download has arrived in full, its row says "Saving…" until its contents are confirmed and handed to the browser's save.
+Once a download has arrived in full, its row says "Saving…" until its contents are confirmed and handed to the browser's save. Meanwhile no speed is shown and it cannot be paused, and it can be cancelled only while its contents are being confirmed.
 
 | Where | The list |
 | --- | --- |
@@ -165,9 +165,9 @@ flowchart LR
   stopped -- "Resume, approve, retry" --> queued
 ```
 
-You can cancel from any state except completed and canceled. A cancel request that races with completion is idempotent and keeps the completed result.
+You can cancel from any state except completed and canceled, but not a download that was already handed to the browser's save. A cancel request that races with completion is idempotent and keeps the completed result.
 
-The overflow menu only appears when at least one bulk action is currently available.
+The overflow menu lists only the bulk actions that are currently available. Its button is disabled while there are none, and hidden while the list is empty.
 
 **Finished transfers** set to anything but Keep (clear after 30 seconds, 5 minutes, 1 hour) removes completed entries that long after they finish. It is set under **Settings → SFTP** and is the same on every machine and every screen.
 
@@ -209,7 +209,7 @@ A split upload preallocates a remote temporary file and writes non-overlapping r
 
 ### The download spool
 
-A download with the CLI's `get` and `--split-jobs` set to 2 or more puts the whole file in the spool before sending it. Keep roughly the file size available.
+A download with the CLI's `get` and `--split-jobs` set to 2 or more puts the whole file in the spool before sending it. A folder downloaded as a ZIP is also built in the spool before it is sent. Keep roughly the size of the download available.
 
 | Platform | Location |
 | --- | --- |
@@ -221,7 +221,7 @@ A download with the CLI's `get` and `--split-jobs` set to 2 or more puts the who
 | Error | When |
 | --- | --- |
 | `sftp_spool_unavailable` | The spool cannot be used, for example because no user cache directory is known. The download fails instead of waiting, and the engine logs the reason when it starts |
-| `sftp_spool_full` | The spool has less free space than the file size plus 64 MiB, or runs out while the file is written |
+| `sftp_spool_full` | The spool has less free space than the file size plus 64 MiB, a folder's ZIP leaves only 64 MiB free while it is built, or the spool runs out while the file is written |
 
 Folder downloads packaged as ZIP use a separate limit.
 
@@ -327,7 +327,7 @@ These are not retried:
 - Files with missing type, size or modification-time attributes, which report an error
 - In the browser, a page that cannot confirm its job state
 
-Browser uploads and downloads also show **Waiting to reconnect** while the engine cannot be reached, for example when the line to a remote session drops. Once it answers, the transfer resumes if recovery is enabled; otherwise it fails and says why. A transfer stopped by the Vault lock resumes after you unlock the Vault, whatever this setting is.
+Browser uploads and downloads also show **Waiting to reconnect** while the engine cannot be reached, for example when the line to a remote session drops. Once it answers, the transfer resumes if recovery is enabled; otherwise it fails and says why. **Pause** or **Cancel** pressed while the engine cannot be reached takes effect once it answers. A transfer stopped by the Vault lock resumes after you unlock the Vault, whatever this setting is.
 
 ### Recovery details
 

@@ -13,7 +13,8 @@ import { canChooseAndroidFolder, chooseAndroidFolder, loadChosenFolderFiles, typ
 import { directoryPaths, remoteEntriesMime, safeRelativePath, type LocalTransferFile, type RemoteDragPayload } from "./transfers";
 import { browserUploadExcluded, createTransferExclusions } from "./transferExclusions";
 import { payloadFor, registerDrag, releaseDrag } from "./dragRegistry";
-import { unusableUploadNamesText } from "./unusableUploadNames";
+import { skippedItemsText } from "./skippedItemsText";
+import { usePaneNotice } from "./usePaneNotice";
 import type { SFTPBrowserModel } from "./useSFTPBrowser";
 
 type DroppedEntry = {
@@ -68,10 +69,6 @@ function validEntryName(name: string): boolean {
   return safeRelativePath(name) === name && !name.includes("/");
 }
 
-function transferable<T extends { type: RemoteEntry["type"] }>(entries: T[]): T[] {
-  return entries.filter(movable);
-}
-
 export type SFTPCounterpart = { alias: string; path: string };
 
 // RemoteDrop は、ほかの一覧からドラッグした項目と、放した時点で開いていた転送先。確認のあいだに一覧が別の
@@ -105,8 +102,8 @@ export function useSFTPTransfers({
   const [dragging, setDragging] = useState(false);
   const [remoteDrop, setRemoteDrop] = useState<RemoteDrop | null>(null);
   const [queuing, setQueuing] = useState(false);
-  const [exclusionNotice, setExclusionNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
-  const [unusableNamesNotice, setUnusableNamesNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
+  const exclusionNotice = usePaneNotice({ alias, path });
+  const skippedNotice = usePaneNotice({ alias, path });
   const [openQueueRequest, setOpenQueueRequest] = useState(0);
   const uploadInput = useRef<HTMLInputElement>(null);
   const folderUploadInput = useRef<HTMLInputElement>(null);
@@ -162,8 +159,8 @@ export function useSFTPTransfers({
       if (browserUploadExcluded(safe, excludes)) { excludedEntries += 1; return []; }
       return [safe];
     });
-    setExclusionNotice(excludedEntries > 0 ? { alias, path, message: t("sftp.manager.exclusionsSkipped", { count: excludedEntries }) } : null);
-    setUnusableNamesNotice(unusableNames.length > 0 ? { alias, path, message: unusableUploadNamesText(t, unusableNames) } : null);
+    exclusionNotice.show(excludedEntries > 0 ? t("sftp.manager.exclusionsSkipped", { count: excludedEntries }) : "");
+    skippedNotice.show(skippedItemsText(t, "unusableName", unusableNames));
     if (safeFiles.length === 0 && safeDirectories.length === 0) return;
     const join = (name: string) => browser.source?.join(path, name) ?? `${path}/${name}`;
     setQueuing(true);
@@ -244,7 +241,8 @@ export function useSFTPTransfers({
     if (source === null || path === "") return;
     if (local) {
       if (payload.alias === localHostAlias) return;
-      await queueEngineTransfers("get", transferable(payload.entries).map((entry) => ({
+      skippedNotice.show(skippedItemsText(t, "unsendableKind", payload.unsendableNames));
+      await queueEngineTransfers("get", payload.entries.map((entry) => ({
         sourceAlias: payload.alias, sourcePath: entry.path,
         targetAlias: payload.alias, targetPath: localJoin(path, entry.name),
         name: entry.name, kind: entry.type === "directory" ? "folder" : "file", totalBytes: entry.size,
@@ -252,6 +250,7 @@ export function useSFTPTransfers({
       return;
     }
     if (payload.alias === localHostAlias) {
+      skippedNotice.show(skippedItemsText(t, "unsendableKind", payload.unsendableNames));
       await queueEngineTransfers("put", payload.entries.map((entry) => ({
         sourceAlias: alias, sourcePath: entry.path,
         targetAlias: alias, targetPath: source.join(path, entry.name),
@@ -261,7 +260,7 @@ export function useSFTPTransfers({
     }
     if (payload.alias === alias) {
       const fromElsewhere = payload.entries.filter((entry) => remoteParentOf(entry.path) !== path);
-      if (fromElsewhere.length > 0) await queueRemoteTransfers({ payload: { alias: payload.alias, entries: fromElsewhere }, target: { source, path } }, "move");
+      if (fromElsewhere.length > 0) await queueRemoteTransfers({ payload: { ...payload, entries: fromElsewhere }, target: { source, path } }, "move");
       return;
     }
     setRemoteDrop({ payload, target: { source, path } });
@@ -317,7 +316,8 @@ export function useSFTPTransfers({
     const selected = selectedPaths.has(entry.path) ? selectedEntries : [entry];
     const payload: RemoteDragPayload = {
       alias,
-      entries: transferable(selected).map((candidate) => ({ name: candidate.name, path: candidate.path, type: candidate.type, size: candidate.size })),
+      entries: selected.filter(movable).map((candidate) => ({ name: candidate.name, path: candidate.path, type: candidate.type, size: candidate.size })),
+      unsendableNames: selected.filter((candidate) => !movable(candidate)).map((candidate) => candidate.name),
     };
     event.dataTransfer.effectAllowed = "copyMove";
     const token = registerDrag(payload);
@@ -335,6 +335,7 @@ export function useSFTPTransfers({
   // 別の接続先の項目か、同じ接続先の別のフォルダの項目を、放した先のフォルダへコピーか移動する。
   async function queueRemoteTransfers({ payload, target }: RemoteDrop, operation: "copy" | "move") {
     setProblem("");
+    skippedNotice.show(skippedItemsText(t, "unsendableKind", payload.unsendableNames), { alias: target.source.alias, path: target.path });
     try {
       await sftpTransferManager.addRemoteTransfers(payload.entries.map((entry) => ({
         sourceAlias: payload.alias,
@@ -361,8 +362,12 @@ export function useSFTPTransfers({
   // From a host: to the browser, or straight to the engine's disk when the
   // other pane shows it. From the engine's disk: to the host in the other pane.
   async function transferOut(targets: RemoteEntry[], targetAlias = alias) {
+    if (busy) return;
     const entries = targets.filter(sendable);
-    if (busy || entries.length === 0) return;
+    const skippedNames = targets.filter((entry) => !sendable(entry)).map((entry) => entry.name);
+    // ターミナルのリンクから始めたときは、送れない種類の1件だけのことがある。
+    skippedNotice.show(skippedItemsText(t, local || counterpartLocal ? "unsendableKind" : "undownloadableKind", skippedNames));
+    if (entries.length === 0) return;
     setProblem("");
     // Decide from the alias the rows belong to, not from this render's pane:
     // a terminal link can name a host while the pane still shows the engine's
@@ -395,9 +400,9 @@ export function useSFTPTransfers({
   }
 
   return {
-    exclusionNotice: exclusionNotice?.alias === alias && exclusionNotice.path === path ? exclusionNotice.message : "",
-    unusableNamesNotice: unusableNamesNotice?.alias === alias && unusableNamesNotice.path === path ? unusableNamesNotice.message : "",
-    dismissUnusableNamesNotice: () => setUnusableNamesNotice(null),
+    exclusionNotice: exclusionNotice.message,
+    skippedNotice: skippedNotice.message,
+    dismissSkippedNotice: skippedNotice.dismiss,
     dragging,
     sendable,
     dragEnter,

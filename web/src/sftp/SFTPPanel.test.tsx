@@ -835,6 +835,19 @@ describe("SFTPPanel uploads", () => {
     } finally { queue.mockRestore(); }
   });
 
+  it("says why a terminal-linked entry of a kind that cannot be downloaded does not download", async () => {
+    api.list.mockResolvedValue({
+      path: "/var/log",
+      entries: [{ name: "latest.log", path: "/var/log/latest.log", type: "symlink", linkTarget: "gone.log", size: 8, mode: "0777", modifiedAt: "", revision: "rev" }],
+    });
+    const addDownload = vi.spyOn(sftpTransferManager, "addDownload").mockResolvedValue("download-one");
+    try {
+      render(<SFTPPanel aliases={["pelican"]} target={{ alias: "pelican", path: "/var/log/latest.log", action: "download", request: 5 }} />);
+      expect(await screen.findByText(/^Not downloaded \(1\)/)).toHaveTextContent("latest.log");
+      expect(addDownload).not.toHaveBeenCalled();
+    } finally { addDownload.mockRestore(); }
+  });
+
   it("rejects a terminal path action for an unknown host before connecting", async () => {
     render(<SFTPPanel aliases={["edge"]} target={{ alias: "missing", path: "/etc/hosts", action: "browse", request: 4 }} />);
 

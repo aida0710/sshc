@@ -359,7 +359,12 @@ func (c *remoteCopy) copyDirectory(ctx context.Context, sourcePath, targetPath s
 	// The source mode is applied only after the children are written: a folder
 	// without owner write (a Go module cache, the Nix store) would refuse them.
 	// A copy that stops earlier leaves the folder writable, so it can be rerun.
-	return c.target.Chmod(targetPath, mode.Perm())
+	made, err := c.target.Lstat(targetPath)
+	if err != nil {
+		return err
+	}
+	// setgid のフォルダの中に作ったフォルダは、setgid を親から受け継いでいる。
+	return c.target.Chmod(targetPath, permissionsForDirectory(made, mode))
 }
 
 func (c *remoteCopy) copyFile(ctx context.Context, sourcePath, targetPath string, before fs.FileInfo) (resultErr error) {

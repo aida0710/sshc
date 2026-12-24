@@ -250,7 +250,7 @@ func hasSelectedAncestor(candidate string, selected map[string]fs.FileInfo) bool
 func (p *ChmodPlan) addTarget(candidate string, info fs.FileInfo) {
 	mode := p.request.Options.FileMode
 	if info.IsDir() {
-		mode = p.request.Options.DirectoryMode
+		mode = permissionsForDirectory(info, p.request.Options.DirectoryMode)
 		p.Directories++
 	} else {
 		p.Files++

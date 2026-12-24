@@ -114,7 +114,7 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
           {job.status === "reconnecting" ? <span className="text-notice-ink">{t("sftp.manager.reconnectAttempt", { attempt: job.reconnectAttempt, maximum: maxReconnectAttempts })}</span> : null}
         </div>
       </div>
-      {hasProblem ? <p className="col-span-2 row-start-3 text-xs text-ink-muted md:col-start-2 md:row-start-2">{sftpTransferProblemText(t, job.problem)}</p> : null}
+      {hasProblem ? <p className="col-span-2 row-start-3 text-xs text-ink-muted md:col-start-2 md:row-start-2">{sftpTransferProblemText(t, job)}</p> : null}
       <div className={`col-start-2 row-span-2 row-start-1 flex flex-wrap items-center justify-end md:col-start-3 md:row-span-1 ${controlsWidth}`}>
         {job.status === "queued" && waiting.length > 1 ? <>
           <JobAction label={t("sftp.manager.moveUp", { name: job.name })} icon="arrowUp" disabled={waiting[0]?.id === job.id} onClick={() => runControl(() => sftpTransferManager.move(job.id, "up"))} />

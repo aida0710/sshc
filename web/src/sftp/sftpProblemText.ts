@@ -5,6 +5,7 @@ import { codeText, type CodeMessages } from "../i18n/codeText";
 import { hostKeyProblemMessages } from "../shell/hostKeyProblems";
 import { describeVPNProblem } from "../vpn/vpnProblemMessage";
 import { vpnRefusalMessages } from "../vpn/vpnRefusals";
+import type { TransferJob } from "./api";
 import { maxTransferJobs, TransferSelectionTooLarge } from "./transferSelectionLimit";
 
 // SFTP の失敗の code（engine の internal/httpserver/sftp_problem.go の sftpProblem と転送の
@@ -87,7 +88,16 @@ export function localMutationProblemText(t: Translate, error: unknown, fallback:
   return sftpProblemText(t, error, fallback);
 }
 
+// unrecordedResultMessage は、終わったかどうかを記録できなかった転送（sftp_reconciliation_required）の文である。確かめる場所が、
+// 転送の種類で違う。Localとのあいだの転送（get・put）は、行の見出しと同じくダウンロードとアップロードと呼ぶ。
+function unrecordedResultMessage({ direction, operation }: Pick<TransferJob, "direction" | "operation">): MessageKey {
+  if (direction === "download" || operation === "get") return "sftp.problem.unrecordedDownload";
+  if (direction === "upload" || operation === "put") return "sftp.problem.unrecordedUpload";
+  return operation === "delete" ? "sftp.problem.unrecordedDeletion" : "sftp.problem.reconciliationRequired";
+}
+
 // sftpTransferProblemText は、転送一覧が記録した problem code を1文にする。
-export function sftpTransferProblemText(t: Translate, code: string): string {
-  return codeText(t, code, { messages: transferProblemMessages, fallback: "sftp.problem.failed" });
+export function sftpTransferProblemText(t: Translate, transfer: Pick<TransferJob, "problem" | "direction" | "operation">): string {
+  if (transfer.problem === "sftp_reconciliation_required") return t(unrecordedResultMessage(transfer));
+  return codeText(t, transfer.problem, { messages: transferProblemMessages, fallback: "sftp.problem.failed" });
 }
