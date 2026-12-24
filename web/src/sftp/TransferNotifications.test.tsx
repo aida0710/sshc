@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Translate } from "../i18n/context";
 import { en } from "../i18n/messages";
-import { ToastProvider, toastVisibleMs } from "../ui/ToastProvider";
+import { toastVisibleMs } from "../ui/ExpiringToast";
+import { ToastProvider } from "../ui/ToastProvider";
 import type { ManagedTransferJob, TransferNotice } from "./transferManager";
 
 const showBrowserNotification = vi.hoisted(() => vi.fn());

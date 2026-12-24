@@ -5,8 +5,7 @@ import { useTranslate } from "../i18n/context";
 import { programStateLabel } from "../terminal/programStatus";
 import { Button, Notice } from "../ui/surface";
 import { Presence } from "../ui/Presence";
-import { ToastMessage } from "../ui/ToastMessage";
-import { toastVisibleMs } from "../ui/ToastProvider";
+import { ExpiringToast } from "../ui/ExpiringToast";
 import { useElementHeight } from "../ui/useElementHeight";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
@@ -101,6 +100,9 @@ function Block({ block, mobile, isNew }: { block: ConversationBlock; mobile: boo
 
 // showsEnd は、会話の終わりが見えているかである。ほかの画面やセッションを見せているあいだ、チャットは高さ 0 のまま残る。
 // それを終わりが見えていると数えると、戻ったときに読んでいた位置を失う。
+// 知らせを出さない呼び手（notice を渡さない）は、時間が来たことも受け取らない。
+function ignoreNoticeExpiry() {}
+
 function showsEnd(scroller: HTMLElement): boolean {
   return scroller.clientHeight > 0 && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= stickToEndPx;
 }
@@ -112,7 +114,7 @@ function replyArrivedAfter(entries: readonly ConversationEntry[], entryId: strin
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, topInset = 0, actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", onNoticeExpire = ignoreNoticeExpiry, composerField, focusComposerField, topInset = 0, actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -134,8 +136,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   look?: ConversationLook;
   terminalFontStack?: string;
   // notice は、入力欄の上に出す短い知らせ（チャットからの操作ができなかったことなど）である。無ければ ""。
-  // 呼び手が toastVisibleMs のあとに消す。
+  // 読める長さだけ出したら onNoticeExpire を呼ぶので、呼び手が notice を "" にする。
   notice?: string;
+  onNoticeExpire?: () => void;
   // composerField は、チャットの入力欄を入れる ref である。
   composerField: RefObject<HTMLTextAreaElement | null>;
   // focusComposerField は、カードで答えるボタンや、止めるボタンを押したあとに呼ぶ。押したボタンは消えるので、フォーカスを
@@ -318,7 +321,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       {/* 知らせと、終わりへ戻るボタンは、入力欄の枠の外の上に置く。枠の高さは会話の終わりの余白に使うので、これらで変えない。 */}
       <div className="absolute inset-x-0 bottom-full flex flex-col items-center gap-2 px-3 pb-2">
         <Presence>
-          {notice === "" ? null : <ToastMessage role="status" className="max-w-[min(40rem,100%)]" countdown={{ remainingMs: toastVisibleMs, turn: notice }}>{notice}</ToastMessage>}
+          {notice === "" ? null : <ExpiringToast turn={notice} onExpire={onNoticeExpire} role="status" className="max-w-[min(40rem,100%)]">{notice}</ExpiringToast>}
         </Presence>
         <Presence>
           {readBackFrom === null ? null : <ToLatestButton news={latestNews} onPress={() => actThenType(showLatest)} />}

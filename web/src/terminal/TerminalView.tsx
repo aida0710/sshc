@@ -108,7 +108,6 @@ import type { RemotePathAction } from "../sftp/SFTPPanel";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { cursorAnimationEnabled } from "../ui/reducedMotion";
 import { useReducedMotion } from "../theme/motionContext";
-import { toastVisibleMs } from "../ui/ToastProvider";
 import type { PaneEdge } from "../splitView/layout";
 import type { HeaderDragHandlers, SplitPaneControls } from "../splitView/paneControls";
 import { PaneToolbar } from "../splitView/PaneToolbar";
@@ -521,11 +520,7 @@ export function TerminalView({
     shownAsEnded.current = session.state === "exited";
   }, [session.state]);
 
-  useEffect(() => {
-    if (terminalNotice === "") return;
-    const timer = window.setTimeout(() => setTerminalNotice(""), toastVisibleMs);
-    return () => window.clearTimeout(timer);
-  }, [terminalNotice]);
+  const expireTerminalNotice = useCallback(() => setTerminalNotice(""), []);
 
   // ファイルのパスは、メニューを挟まずにプレビューを開く。そのファイルにできるほかの操作は、プレビューの「…」に
   // ある。URL と、ここでは読めないファイルのパスは、メニューを開く。
@@ -876,6 +871,7 @@ export function TerminalView({
       look={conversationLook}
       terminalFontStack={terminalFontStack(fontChoice)}
       notice={chatCoversTerminal ? terminalNotice : ""}
+      onNoticeExpire={expireTerminalNotice}
       composerField={typingPlace.chatField}
       focusComposerField={typingPlace.focusChatField}
       topInset={noticesOverChat.height}
@@ -1037,7 +1033,7 @@ export function TerminalView({
         {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={settingsFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
-        <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} />
+        <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
       </div>
       {conversation.conversation !== null && conversation.view === "split" ? (
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
