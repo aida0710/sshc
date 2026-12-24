@@ -98,6 +98,29 @@ func TestTitleTheRunningProgramSentIsShownAsItIs(t *testing.T) {
 	}
 }
 
+func TestClaudeCodeWithoutAConversationTitleIsToldApartByItsFolder(t *testing.T) {
+	for _, title := range []string{"✳ Claude Code", "⠐ Claude Code", "Claude Code"} {
+		shell := newShellForTitle()
+		shell.process.runs(5000, "claude")
+		shell.session.acceptTitle(1, title)
+		shell.wait(runningCommandTitleDelay)
+		got := shell.presentation()
+		if got.TitleSource != TitleProgram || got.Program != "claude" || got.Directory != "~/src" {
+			t.Errorf("presentation of Claude Code titled %q = %+v, want the program and its folder", title, got)
+		}
+	}
+}
+
+func TestTitleThatOnlyMentionsClaudeCodeIsShownAsItIs(t *testing.T) {
+	shell := newShellForTitle()
+	shell.process.runs(5000, "claude")
+	shell.session.acceptTitle(1, "✳ Claude Codeの設定を直す")
+	shell.wait(runningCommandTitleDelay)
+	if got := shell.presentation(); got.TitleSource != TitleTerminal {
+		t.Fatalf("presentation = %+v, want the title of the conversation", got)
+	}
+}
+
 func TestTitleAnEarlierProgramLeftGivesWayAtThePrompt(t *testing.T) {
 	shell := newShellForTitle()
 	shell.process.runs(5000, "claude")

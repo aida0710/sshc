@@ -16,21 +16,28 @@ var contentInputs = []string{"content", "new_source"}
 // askUserQuestionTool は、ユーザーに選択肢から選んでもらう問いを出す道具の名前である。
 const askUserQuestionTool = "AskUserQuestion"
 
+// exitPlanModeTool は、計画を出して、進めてよいかをユーザーに聞く道具の名前である。
+const exitPlanModeTool = "ExitPlanMode"
+
 // mcpToolPrefix は、MCP のサーバーの道具の名前の始まりである（mcp__<サーバー>__<道具>）。
 const mcpToolPrefix = "mcp__"
 
 // describeToolCall は、道具の呼び出しを、画面に出す形にする。結果はまだ無い。
 //
-// 画面の許可のカードは、Summary と Detail だけで何を許可するのかを見せる。呼び出しが何に対して何をするかを
-// 決める入力は、どちらかに全体を入れる。
+// 画面の許可のカードは、Summary と Detail（計画を進めてよいかの確認では Plan）だけで何を許可するのかを見せる。
+// 呼び出しが何に対して何をするかを決める入力は、どれかに全体を入れる。
 func describeToolCall(name string, rawInput json.RawMessage) ToolCall {
 	var input map[string]json.RawMessage
 	_ = json.Unmarshal(rawInput, &input)
 	call := ToolCall{Name: boundedRunes(firstLine(name), maximumToolNameRunes), State: ToolPending, DetailKind: DetailPlain}
 	summarized := firstStringInput(input, summaryInputs)
 	call.Summary = firstLine(summarized)
-	if name == askUserQuestionTool {
+	switch name {
+	case askUserQuestionTool:
 		call.Questions = askedQuestions(input)
+	case exitPlanModeTool:
+		// 計画は、確認が出ているあいだに、もう記録に書かれている（2.1.357 で確認）。
+		call.Plan = bounded(strings.TrimSpace(stringInput(input, "plan")), maximumTextBytes)
 	}
 	switch {
 	case strings.HasPrefix(name, mcpToolPrefix):
@@ -119,7 +126,7 @@ const (
 	maximumQuestions = 4
 	// maximumQuestionOptions は、問いの選択肢として読む数の上限である。Claude Code は4つまでしか受け取らない。
 	maximumQuestionOptions = 8
-	// maximumQuestionRunes は、問いと選択肢のそれぞれの長さの上限である。
+	// maximumQuestionRunes は、問い、選択肢、その説明、答えのそれぞれの長さの上限である。
 	maximumQuestionRunes = 400
 )
 
@@ -130,7 +137,8 @@ func askedQuestions(input map[string]json.RawMessage) []Question {
 		Question    string `json:"question"`
 		MultiSelect bool   `json:"multiSelect"`
 		Options     []struct {
-			Label string `json:"label"`
+			Label       string `json:"label"`
+			Description string `json:"description"`
 		} `json:"options"`
 	}
 	if json.Unmarshal(input["questions"], &asked) != nil || len(asked) == 0 || len(asked) > maximumQuestions {
@@ -142,15 +150,42 @@ func askedQuestions(input map[string]json.RawMessage) []Question {
 			return nil
 		}
 		question := Question{Text: boundedRunes(one.Question, maximumQuestionRunes), MultiSelect: one.MultiSelect}
+		var descriptions []string
+		described := false
 		for _, option := range one.Options {
 			if option.Label == "" {
 				return nil
 			}
 			question.Options = append(question.Options, boundedRunes(option.Label, maximumQuestionRunes))
+			descriptions = append(descriptions, boundedRunes(option.Description, maximumQuestionRunes))
+			described = described || option.Description != ""
+		}
+		if described {
+			question.OptionDescriptions = descriptions
 		}
 		questions = append(questions, question)
 	}
 	return questions
+}
+
+// fillAnswers は、問いに、道具の結果の行に書かれた答えを入れる。答えずに断ったとき、toolUseResult は文になる。
+func fillAnswers(questions []Question, toolUseResult json.RawMessage) {
+	var given struct {
+		// Answers は、問いの文から答えを引く。
+		Answers map[string]string `json:"answers"`
+	}
+	if len(questions) == 0 || json.Unmarshal(toolUseResult, &given) != nil {
+		return
+	}
+	for asked, answer := range given.Answers {
+		// 画面に出す問いの文は、長ければ終わりを落としてある。同じように落としてから比べる。
+		shown := boundedRunes(asked, maximumQuestionRunes)
+		for index := range questions {
+			if questions[index].Text == shown {
+				questions[index].Answer = boundedRunes(answer, maximumQuestionRunes)
+			}
+		}
+	}
 }
 
 func boundedRunes(text string, limit int) string {

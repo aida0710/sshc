@@ -41,6 +41,8 @@ type transcriptLine struct {
 	IsMeta            bool   `json:"isMeta"`
 	IsSidechain       bool   `json:"isSidechain"`
 	IsCompactSummary  bool   `json:"isCompactSummary"`
+	// IsAPIErrorMessage は、type が assistant の行が、Claude の発言ではなく、API のエラーを知らせる文かである。
+	IsAPIErrorMessage bool `json:"isApiErrorMessage"`
 	// Operation は、順番待ちの発言の出し入れ（type が queue-operation の行）が持つ。Content は、その発言と、
 	// スラッシュコマンドの書き写し（type が system の行）が持つ。
 	Operation string `json:"operation"`
@@ -54,6 +56,9 @@ type transcriptLine struct {
 	Message  struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// ToolUseResult は、道具の結果の行に、Claude Code が発言とは別に書く結果である。形は道具ごとに違い、断られたときは
+	// 文になる。
+	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	// Attachment は、type が attachment の行の中身である。Claude Code が作業している途中で受け取ったユーザーの
 	// 発言は、発言の行ではなく、この形（Type が queued_command）で書かれる。
 	Attachment struct {
@@ -215,7 +220,7 @@ func (b *conversationBuilder) addConversationLine(line transcriptLine) bool {
 		return false
 	}
 	if content, ok := line.userContent(); ok {
-		return b.addUserContent(line.UUID, content)
+		return b.addUserContent(line, content)
 	}
 	switch line.Type {
 	case "assistant":
@@ -244,8 +249,9 @@ func (b *conversationBuilder) settleQueue(line transcriptLine) {
 	}
 }
 
-// addUserContent は、ユーザーの発言の行の中身を足す。id は行の番号である。発言（文か画像）を足したかを返す。
-func (b *conversationBuilder) addUserContent(id string, content json.RawMessage) bool {
+// addUserContent は、ユーザーの発言の行 line の中身 content を足す。発言（文か画像）を足したかを返す。
+func (b *conversationBuilder) addUserContent(line transcriptLine, content json.RawMessage) bool {
+	id := line.UUID
 	var text string
 	if json.Unmarshal(content, &text) == nil {
 		return b.addUserText(id, text)
@@ -265,6 +271,7 @@ func (b *conversationBuilder) addUserContent(id string, content json.RawMessage)
 			}
 		case "tool_result":
 			b.finishTool(block, index)
+			b.answerQuestions(block.ToolUseID, line.ToolUseResult)
 		}
 	}
 	if len(images) == 0 {
@@ -312,7 +319,7 @@ func (b *conversationBuilder) addAssistantLine(line transcriptLine) {
 		switch block.Type {
 		case "text":
 			if text := strings.TrimSpace(block.Text); text != "" {
-				b.entries = append(b.entries, Entry{ID: line.UUID + "/" + strconv.Itoa(index), Kind: EntryReply, Offset: b.offset, Text: bounded(text, maximumTextBytes)})
+				b.entries = append(b.entries, Entry{ID: line.UUID + "/" + strconv.Itoa(index), Kind: EntryReply, Offset: b.offset, Text: bounded(text, maximumTextBytes), APIError: line.IsAPIErrorMessage})
 			}
 		case "tool_use":
 			// 結果は呼び出しの番号で届く。番号の無い呼び出しは、終わったかが分からないので出さない。
@@ -346,6 +353,13 @@ func (b *conversationBuilder) finishTool(result contentBlock, blockIndex int) {
 	call.State = ToolFinished
 	if result.IsError {
 		call.State = ToolErrored
+	}
+}
+
+// answerQuestions は、番号 toolUseID の呼び出しが問い（AskUserQuestion）のとき、その答えを入れる。
+func (b *conversationBuilder) answerQuestions(toolUseID string, toolUseResult json.RawMessage) {
+	if index, ok := b.toolEntries[toolUseID]; ok {
+		fillAnswers(b.entries[index].Tool.Questions, toolUseResult)
 	}
 }
 

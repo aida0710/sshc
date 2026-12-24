@@ -29,21 +29,26 @@ type OptionBlock = {
   firstRow: number;
   endRow: number;
   textColumn: number;
-  selectedCount: number;
+  // selected は、❯ が付いた選択肢の位置（0 から）である。確認の画面なら1つだけになる。
+  selected: number[];
   // lastRow は、いま読んでいる選択肢の最後の行である。説明の行に入ったら null にし、そのあとの行をつながない。
   lastRow: string | null;
 };
 
-// claudeCodePermissionOptions は、ターミナルの画面（1画面ぶんの文字。行の右の空白は除いたもの）から、Claude Code の
-// 許可の確認の選択肢の文を、番号の順に返す。columns は画面の桁数で、折り返した行をつなぐのに使う。読めないとき
-// （選択肢が画面に収まっていない、隣のペインの文字が混ざっている、確認ではない）は null。
-export function claudeCodePermissionOptions(screenText: string, columns: number): string[] | null {
+// ClaudeCodePermissionPrompt は、画面に出ている許可の確認である。options は選択肢の文を番号の順に、selected は
+// ❯ が付いた選択肢の位置（0 から）を持つ。
+export type ClaudeCodePermissionPrompt = { options: string[]; selected: number };
+
+// claudeCodePermissionPrompt は、ターミナルの画面（1画面ぶんの文字。行の右の空白は除いたもの）から、Claude Code の
+// 許可の確認を読む。columns は画面の桁数で、折り返した行をつなぐのに使う。読めないとき（選択肢が画面に収まって
+// いない、隣のペインの文字が混ざっている、確認ではない）は null。
+export function claudeCodePermissionPrompt(screenText: string, columns: number): ClaudeCodePermissionPrompt | null {
   const rows = screenText.split("\n");
   const block = lastOptionBlock(rows, columns);
-  if (block === null || block.labels.length < 2 || block.selectedCount !== 1) return null;
+  if (block === null || block.labels.length < 2 || block.selected.length !== 1) return null;
   if (block.labels.some((label) => paneBorders.test(label))) return null;
   if (!asksPermission(rows.slice(0, block.firstRow)) || !isStillAsking(rows.slice(block.endRow))) return null;
-  return block.labels;
+  return { options: block.labels, selected: block.selected[0]! };
 }
 
 // lastOptionBlock は、画面のいちばん下の、1から続く番号の選択肢の並びを返す。
@@ -65,7 +70,7 @@ function lastOptionBlock(rows: readonly string[], columns: number): OptionBlock 
     if (current !== null) finished = current;
     current = null;
     if (option?.number === 1) {
-      current = { labels: [], firstRow: index, endRow: index + 1, textColumn: 0, selectedCount: 0, lastRow: null };
+      current = { labels: [], firstRow: index, endRow: index + 1, textColumn: 0, selected: [], lastRow: null };
       addOption(current, option, row);
     }
   }
@@ -101,9 +106,9 @@ function readOptionRow(row: string): OptionRow | null {
 }
 
 function addOption(block: OptionBlock, option: OptionRow, row: string) {
+  if (option.selected) block.selected.push(block.labels.length);
   block.labels.push(option.label);
   block.textColumn = option.textColumn;
-  block.selectedCount += option.selected ? 1 : 0;
   block.lastRow = row;
 }
 

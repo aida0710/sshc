@@ -1,4 +1,4 @@
-import { claudeCodePermissionOptions } from "./claudeCodePermissionScreen";
+import { claudeCodePermissionPrompt } from "./claudeCodePermissionScreen";
 import { isClaudeCodeInputShown } from "./claudeCodeInputDraft";
 import type { ScreenCell } from "./terminalScreen";
 
@@ -11,5 +11,5 @@ const menuRule = /^▔{3}/u;
 export function isClaudeCodeMenuShown(rows: readonly (readonly ScreenCell[])[]): boolean {
   const text = rows.map((row) => row.map((cell) => cell.text).join("").trimEnd());
   if (!text.some((row) => menuRule.test(row)) || isClaudeCodeInputShown(rows)) return false;
-  return claudeCodePermissionOptions(text.join("\n"), Math.max(...rows.map((row) => row.length))) === null;
+  return claudeCodePermissionPrompt(text.join("\n"), Math.max(...rows.map((row) => row.length))) === null;
 }

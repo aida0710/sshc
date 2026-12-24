@@ -195,6 +195,9 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 			}
 			view.Images = &images
 		}
+		if entry.APIError {
+			view.ApiError = &entry.APIError
+		}
 		if entry.Tool == nil {
 			view.Text = &entry.Text
 		} else {
@@ -209,9 +212,12 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 			if len(entry.Tool.Questions) > 0 {
 				questions := make([]api.TerminalConversationQuestion, 0, len(entry.Tool.Questions))
 				for _, question := range entry.Tool.Questions {
-					questions = append(questions, api.TerminalConversationQuestion{Text: question.Text, Options: question.Options, MultiSelect: question.MultiSelect})
+					questions = append(questions, questionView(question))
 				}
 				view.Tool.Questions = &questions
+			}
+			if entry.Tool.Plan != "" {
+				view.Tool.Plan = &entry.Tool.Plan
 			}
 		}
 		entries = append(entries, view)
@@ -226,6 +232,17 @@ func conversationView(conversation claudecode.Conversation) api.TerminalConversa
 	if conversation.Earlier && conversation.Start > 0 {
 		cursor := strconv.FormatInt(conversation.Start, 10)
 		view.Cursor = &cursor
+	}
+	return view
+}
+
+func questionView(question claudecode.Question) api.TerminalConversationQuestion {
+	view := api.TerminalConversationQuestion{Text: question.Text, Options: question.Options, MultiSelect: question.MultiSelect}
+	if question.OptionDescriptions != nil {
+		view.OptionDescriptions = &question.OptionDescriptions
+	}
+	if question.Answer != "" {
+		view.Answer = &question.Answer
 	}
 	return view
 }

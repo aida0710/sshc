@@ -1,28 +1,29 @@
 import { defaultStack } from "../ui/monospaceFonts";
-import { Suspense, lazy, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { Button } from "../ui/surface";
+import { Button, Notice } from "../ui/surface";
 import { Presence } from "../ui/Presence";
 import { ToastMessage } from "../ui/ToastMessage";
 import { toastVisibleMs } from "../ui/ToastProvider";
 import { useElementHeight } from "../ui/useElementHeight";
+import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
+import { AnsweredQuestions } from "./AnsweredQuestions";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
+import { ConversationMarkdown } from "./ConversationMarkdown";
 import { conversationLookVariables, standardConversationLook, type ConversationLook } from "./conversationLook";
 import { PendingPromptCard } from "./PendingPromptCard";
 import { useConversationFontZoom } from "./useConversationFontZoom";
 import { answersOneAtOnce } from "./questionAnswerSteps";
 import type { AttachedImage } from "./useAttachedImages";
+import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswers } from "./useQuestionAnswers";
 import { ToolCallGroup } from "./ToolCalls";
 import { WorkingStatusPill } from "./WorkingStatusPill";
-
-// Markdown を描く部品は、チャットを開いたときにだけ読み込む。
-const MarkdownText = lazy(() => import("./MarkdownText"));
 
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
@@ -53,9 +54,9 @@ export type ConversationActions = {
   stop: () => void;
   allow: () => void;
   deny: () => void;
-  // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である。読めなければ null で、［許可］［拒否］で
+  // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である。読めないと分かったら、［許可］［拒否］で
   // 答えてもらう。choosePermissionOption は index 番目（0 から）の選択肢で答え、choosingPermissionOption はその最中かである。
-  permissionOptions: readonly string[] | null;
+  permissionOptions: PermissionOptions;
   choosingPermissionOption: boolean;
   choosePermissionOption: (index: number) => void;
   chooseOption: (index: number) => void;
@@ -66,16 +67,18 @@ export type ConversationActions = {
 // 枠の上の余白（6px）だけでは、終わりまで送ったとき、最後のものが入力欄にくっついて見える。
 const conversationEndGapPx = 14;
 
-// 発言の文の大きさ・行の高さ・字体は、プリセットで選んだチャットの見た目（conversationLook.ts）が板に置く CSS 変数で
-// 決める。promptText は自分の発言の吹き出し、replyText は Claude の返事である。
+// 自分の発言の吹き出しの文の大きさ・行の高さ・字体は、プリセットで選んだチャットの見た目（conversationLook.ts）が板に
+// 置く CSS 変数で決める。Claude の返事は ConversationMarkdown が同じように決める。
 const promptText = "text-(length:--conversation-text-size) leading-(--conversation-prompt-line-height) font-(family-name:--conversation-font)";
 // 吹き出しの形。スマホは字が大きいので、余白と角丸を一段大きくする。
 const promptBubble = (mobile: boolean) => `max-w-[85%] whitespace-pre-wrap break-words ${mobile ? "rounded-card px-3.5 py-2.5" : "rounded-lg px-3 py-2"} ${promptText}`;
-const replyText = "text-(length:--conversation-text-size) leading-(--conversation-line-height) font-(family-name:--conversation-font)";
 
 function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean }) {
   // スマホでは、続けて呼んだ道具を1行にまとめる。
   if (block.kind === "tools") return <ToolCallGroup calls={block.calls} grouped={mobile} />;
+  if (block.kind === "answers") return <AnsweredQuestions questions={block.questions} />;
+  // 会話の区画（role="log"）が読み上げるので、知らせの枠からは読み上げさせない。
+  if (block.kind === "error") return <Notice tone="danger" live={false}><ConversationMarkdown text={block.text} /></Notice>;
   if (block.kind === "prompt") {
     return (
       <div className="flex flex-col items-end gap-1.5">
@@ -85,11 +88,7 @@ function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean })
     );
   }
   return (
-    <div className={`space-y-(--conversation-paragraph-gap) break-words ${replyText} text-ink`}>
-      <Suspense fallback={<p className="whitespace-pre-wrap">{block.text}</p>}>
-        <MarkdownText text={block.text} />
-      </Suspense>
-    </div>
+    <ConversationMarkdown text={block.text} />
   );
 }
 
@@ -160,6 +159,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   }
   const working = programStatus?.state === "working";
   const blocked = programStatus?.state === "blocked";
+  const awaitsAnswer = claudeCodeAwaitsAnswer(programStatus);
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -167,8 +167,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight]);
 
   // 返事を待っている呼び出しは、会話の最後の項目である。問いの答えは、この項目ごとに持つ。
-  const lastEntryId = conversation.entries.at(-1)?.id ?? "";
-  const awaited = blocked ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
+  const lastEntry = conversation.entries.at(-1);
+  const lastEntryId = lastEntry?.id ?? "";
+  const awaited = awaitsAnswer ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
   const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
@@ -224,7 +225,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               key={lastEntryId}
               kind={programStatus?.kind}
               call={awaited}
-              message={programStatus?.message ?? ""}
+              // 認証のエラーが会話の終わりに出ていれば、同じことをカードで重ねて言わない。
+              message={programStatus?.kind === "auth" && lastEntry?.apiError === true ? "" : programStatus?.message ?? ""}
               onAllow={() => actThenType(actions.allow)}
               onDeny={() => actThenType(actions.deny)}
               permissionOptions={actions.permissionOptions}
@@ -271,7 +273,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         placeholder={actions.placeholder}
         enterSends={enterSends}
         working={working}
-        awaiting={blocked ? (typedAnswerTaken ? "question" : "other") : null}
+        awaiting={awaitsAnswer ? (typedAnswerTaken ? "question" : "other") : null}
         images={actions.attachedImages}
         handingOverImages={actions.handingOverImages}
         onAttachImages={actions.attachImages}

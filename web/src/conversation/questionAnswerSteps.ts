@@ -1,6 +1,4 @@
-import type { ConversationToolCall } from "./conversationBlocks";
-
-export type ConversationQuestion = NonNullable<ConversationToolCall["questions"]>[number];
+import type { ConversationQuestion } from "./conversationBlocks";
 
 // AnswerStep は、Claude Code の問いの画面に送るキー1つである。
 // - choose: 選択肢の番号のキー。1つ選ぶ問いでは、選んで次の問いへ進む。いくつも選べる問いでは、その選択肢を

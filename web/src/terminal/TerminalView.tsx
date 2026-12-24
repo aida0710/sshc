@@ -4,6 +4,7 @@ import { terminalSessionsApi, type TerminalSession, type TerminalSessionsApi } f
 import { useTranslate } from "../i18n/context";
 import { useElementWidth } from "../ui/useElementWidth";
 import { useStableValue } from "../ui/useStableValue";
+import { claudeCodeAwaitsAnswer } from "../conversation/claudeCodeAwaitsAnswer";
 import type { ConversationHistory } from "../conversation/conversationHistory";
 import { ConversationImageLoaderContext } from "../conversation/ConversationImages";
 import { conversationBackgroundOf } from "../conversation/conversationBackground";
@@ -535,7 +536,7 @@ export function TerminalView({
       attach: (image) => api.attachTerminalSessionConversationImage(session.id, image),
       screen: conversationScreen,
       sendPaste: (text) => assembled.current?.paste(text),
-      asking: session.programStatus?.app === claudeCodeProgram && session.programStatus.state === "blocked",
+      asking: session.programStatus?.app === claudeCodeProgram && claudeCodeAwaitsAnswer(session.programStatus),
     },
     notice: setTerminalNotice,
   });

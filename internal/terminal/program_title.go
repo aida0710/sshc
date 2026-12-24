@@ -2,14 +2,17 @@ package terminal
 
 import (
 	"regexp"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // 一覧とペインの名前を、前面のプログラムから決める。既定では「プログラム ~/フォルダ」と出す（作った名前。Rex の
 // 「Prefer generated titles」と同じ）。ユーザーが付けた名前と、走っているプログラムが自分で送った名前（Claude Code の
-// 「✳ …」、vim）は、そのまま出す。シェルがプロンプトで送った名前（`aida@r100: ~`）より作った名前を先に出すかは、
-// 設定で選ぶ。選ばないときは、シェルの名前の前に走っているコマンドの名前を足す（「sleep · aida@r100: ~」）。名前を
-// 前に置くのは、一覧の幅で後ろが切れても、何が動いているかが残るようにするためである。
+// 「✳ …」、vim）は、そのまま出す。ただし、会話の題名がまだ無い Claude Code は、どれも同じ名前を送るので、作った
+// 名前に替える。シェルがプロンプトで送った名前（`aida@r100: ~`）より作った名前を先に出すかは、設定で選ぶ。
+// 選ばないときは、シェルの名前の前に走っているコマンドの名前を足す（「sleep · aida@r100: ~」）。名前を前に置くのは、
+// 一覧の幅で後ろが切れても、何が動いているかが残るようにするためである。
 
 // runningCommandTitleDelay は、コマンドの名前を出すまでに、そのコマンドが動いている
 // べき長さである。`ls` のようにすぐ終わるコマンドで、名前がちらつかないようにする。
@@ -71,6 +74,19 @@ func isPromptTitle(title string) bool {
 	return promptTitleShape.MatchString(title)
 }
 
+const (
+	// claudeCodeProgram は、前面の Claude Code を読んだときのプログラムの名前である。画面は、これを「Claude Code」と出す。
+	claudeCodeProgram = "claude"
+	// untitledClaudeCode は、Claude Code が、会話の題名がまだ無いあいだに送る名前である（2.1.357 で確認）。前に印が
+	// 付き（✳、作業中は点字の模様）、題名が決まると、同じ形で題名を送る。
+	untitledClaudeCode = "Claude Code"
+)
+
+// isUntitledClaudeCode は、名前が、会話の題名がまだ無い Claude Code の送ったものかを返す。
+func isUntitledClaudeCode(title string) bool {
+	return strings.TrimLeftFunc(title, func(character rune) bool { return !unicode.IsLetter(character) }) == untitledClaudeCode
+}
+
 // shownTitleLocked は、一覧とペインに出す名前を返す。known は、前面のプログラム program が分かったかである。home は、
 // セッションのユーザーのホームフォルダ（homeDirectory）で、分からなければ ""。
 func (s *Session) shownTitleLocked(program ForegroundProgram, known bool, home string) shownTitle {
@@ -97,6 +113,10 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool, home s
 		switch {
 		case leftByEarlierProgram:
 			// 終わったプログラムの名前は、作った名前に替える。
+		case !fromShell && program.Name == claudeCodeProgram && isUntitledClaudeCode(title):
+			// どの Claude Code も同じ名前を送るので、作った名前に替え、フォルダで見分けられるようにする。起動した
+			// 直後は name がまだシェルなので、待たずに Claude Code の名前にする。
+			name = claudeCodeProgram
 		case !fromShell:
 			// 走っているプログラムが自分で付けた名前は、そのまま出す。送り主が分かるまでも、届いた名前を出す。
 			return plain
@@ -109,8 +129,8 @@ func (s *Session) shownTitleLocked(program ForegroundProgram, known bool, home s
 			return plain
 		}
 	}
-	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、シェルがプロンプトで送った名前より
-	// 作った名前を先に出す、のどれか。
+	// シェルが名前を送っていない、前に動いたプログラムの名前が残っているだけ、会話の題名がまだ無い Claude Code、
+	// シェルがプロンプトで送った名前より作った名前を先に出す、のどれか。
 	return s.generatedTitleLocked(name, program.Directory, home)
 }
 

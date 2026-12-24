@@ -2546,11 +2546,12 @@ type TerminalConversationAttachedImage struct {
 
 // TerminalConversationEntry defines model for TerminalConversationEntry.
 type TerminalConversationEntry struct {
-	Id     string                        `json:"id"`
-	Images *[]TerminalConversationImage  `json:"images,omitempty"`
-	Kind   TerminalConversationEntryKind `json:"kind"`
-	Text   *string                       `json:"text,omitempty"`
-	Tool   *TerminalConversationToolCall `json:"tool,omitempty"`
+	ApiError *bool                         `json:"apiError,omitempty"`
+	Id       string                        `json:"id"`
+	Images   *[]TerminalConversationImage  `json:"images,omitempty"`
+	Kind     TerminalConversationEntryKind `json:"kind"`
+	Text     *string                       `json:"text,omitempty"`
+	Tool     *TerminalConversationToolCall `json:"tool,omitempty"`
 }
 
 // TerminalConversationEntryKind defines model for TerminalConversationEntry.Kind.
@@ -2572,9 +2573,11 @@ type TerminalConversationImageMediaType string
 
 // TerminalConversationQuestion defines model for TerminalConversationQuestion.
 type TerminalConversationQuestion struct {
-	MultiSelect bool     `json:"multiSelect"`
-	Options     []string `json:"options"`
-	Text        string   `json:"text"`
+	Answer             *string   `json:"answer,omitempty"`
+	MultiSelect        bool      `json:"multiSelect"`
+	OptionDescriptions *[]string `json:"optionDescriptions,omitempty"`
+	Options            []string  `json:"options"`
+	Text               string    `json:"text"`
 }
 
 // TerminalConversationToolCall defines model for TerminalConversationToolCall.
@@ -2583,6 +2586,7 @@ type TerminalConversationToolCall struct {
 	DetailKind TerminalConversationToolCallDetailKind `json:"detailKind"`
 	Name       string                                 `json:"name"`
 	Output     string                                 `json:"output"`
+	Plan       *string                                `json:"plan,omitempty"`
 	Questions  *[]TerminalConversationQuestion        `json:"questions,omitempty"`
 	State      TerminalConversationToolCallState      `json:"state"`
 	Summary    string                                 `json:"summary"`

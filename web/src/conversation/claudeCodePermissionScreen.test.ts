@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { claudeCodePermissionOptions } from "./claudeCodePermissionScreen";
+import { claudeCodePermissionPrompt } from "./claudeCodePermissionScreen";
 
 // 画面は、sshc エンジンが Claude Code の問いを読む検査と同じもの（internal/terminal/claude_code_prompt_test.go の
 // claudeCodePromptScreens）を使う。名前の「80x24」が、画面の桁数と行数である。
@@ -12,7 +12,7 @@ function optionsOn(path: string): string[] | null {
   const columns = Number(/-(\d+)x\d+\.txt$/u.exec(path)?.[1]);
   // ファイルの1行が画面の1行である。最後の改行のあとは画面の行ではない。
   const rows = readFileSync(join(promptScreens, path), "utf8").replace(/\n$/u, "").split("\n").map((row) => row.trimEnd());
-  return claudeCodePermissionOptions(rows.join("\n"), columns);
+  return claudeCodePermissionPrompt(rows.join("\n"), columns)?.options ?? null;
 }
 
 function screensIn(folder: string, names: RegExp): string[] {
@@ -26,7 +26,7 @@ const bashOptions = [
   "No",
 ];
 
-describe("claudeCodePermissionOptions", () => {
+describe("claudeCodePermissionPrompt", () => {
   it.each(["permission/bash-80x24.txt", "permission/bash-30x24.txt", "permission/bash-split-top-80x40.txt"])("折り返した選択肢の文は、1つにつないで読む（%s）", (path) => {
     expect(optionsOn(path)).toEqual(bashOptions);
   });

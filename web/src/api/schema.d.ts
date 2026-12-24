@@ -4240,6 +4240,7 @@ export interface components {
             /** @enum {string} */
             kind: "prompt" | "reply" | "tool";
             text?: string;
+            apiError?: boolean;
             tool?: components["schemas"]["TerminalConversationToolCall"];
             images?: components["schemas"]["TerminalConversationImage"][];
         };
@@ -4261,11 +4262,14 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "finished" | "errored";
             questions?: components["schemas"]["TerminalConversationQuestion"][];
+            plan?: string;
         };
         TerminalConversationQuestion: {
             text: string;
             multiSelect: boolean;
             options: string[];
+            optionDescriptions?: string[];
+            answer?: string;
         };
         TerminalControlResponse: {
             session: components["schemas"]["TerminalSession"];

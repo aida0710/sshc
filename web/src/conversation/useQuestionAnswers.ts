@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { KeyBarKey } from "../keybar/keySequences";
 import { isClaudeCodeQuestionShown } from "./claudeCodeQuestionScreen";
-import { questionAnswerSteps, type AnswerStep, type ConversationQuestion } from "./questionAnswerSteps";
+import type { ConversationQuestion } from "./conversationBlocks";
+import { questionAnswerSteps, type AnswerStep } from "./questionAnswerSteps";
 import type { TerminalScreen } from "./terminalScreen";
 
 // answerRedrawLimitMs は、キーを1つ送ってから、Claude Code が問いの画面を描き直すまで待つ上限である。

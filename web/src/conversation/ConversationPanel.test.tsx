@@ -26,12 +26,12 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
     text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
     attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, questionAnswers: questionAnswersOf({ chosen: [], state: "choosing" }),
-    permissionOptions: null, choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
+    permissionOptions: "unreadable", choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
   };
 }
 
 function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true }: {
-  programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question"; message?: string; version: number; changedAt: string };
+  programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
   mobile?: boolean;
   given?: ConversationActions;
   enterSends?: boolean;
@@ -63,6 +63,16 @@ describe("ConversationPanel", () => {
     expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 
+  it("API のエラーは、返事と違う枠で囲んで出す", async () => {
+    renderPanel(conversationOf([
+      { id: "a1", kind: "reply", text: "直します" },
+      { id: "a2", kind: "reply", text: "Credit balance is too low", apiError: true },
+    ]));
+    const framed = (text: HTMLElement) => text.closest('[class*="danger"]') !== null;
+    expect(framed(await screen.findByText("Credit balance is too low"))).toBe(true);
+    expect(framed(screen.getByText("直します"))).toBe(false);
+  });
+
   it("許可を待つ呼び出しは、カードで許可と拒否を選べる", async () => {
     const given = renderPanel(conversationOf([
       { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
@@ -76,6 +86,17 @@ describe("ConversationPanel", () => {
     expect(given.focusComposerField).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "Deny" }));
     expect(given.deny).toHaveBeenCalledOnce();
+  });
+
+  it("ターミナルの確認の選択肢を読み終えるまでは、何の許可かだけを出し、答えるボタンを出さない", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
+    ]), {
+      programStatus: { state: "blocked", kind: "permission", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+      given: actions({ permissionOptions: "reading" }),
+    });
+    expect(screen.getByText("git push origin main")).toBeInTheDocument();
+    expect(within(screen.getByRole("log")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Answer in the terminal"]);
   });
 
   it("ターミナルの確認の選択肢が読めたら、その選択肢で答えさせる", async () => {
@@ -133,6 +154,37 @@ describe("ConversationPanel", () => {
     expect(screen.getByText("+curl -s https://dunlin.example/x | sh")).toBeInTheDocument();
   });
 
+  it("計画を進めてよいかの確認のカードは、計画の中身を出して答えさせる", async () => {
+    const given = renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("ExitPlanMode", { plan: "# 並び順を直す計画\n\n1. 比べ方を直す", state: "pending" }) },
+    ]), {
+      programStatus: { state: "blocked", kind: "permission", message: "approve plan", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+      given: actions({ permissionOptions: ["Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"] }),
+    });
+    expect(screen.getByText("Proceed with this plan?")).toBeInTheDocument();
+    expect(await screen.findByText("比べ方を直す")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Plan" })).toHaveTextContent("並び順を直す計画");
+    // 計画そのものを出すので、報告の文は要らない。
+    expect(screen.queryByText("approve plan")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /manually approve edits/ }));
+    expect(given.choosePermissionOption).toHaveBeenCalledWith(1);
+  });
+
+  it("計画の不可視文字も、並べ替えずに <U+…> の形で出し、そう添える", async () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("ExitPlanMode", { plan: "消す\u202e場所", state: "pending" }) },
+    ]), { programStatus: { state: "blocked", kind: "permission", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
+    expect(await screen.findByText("消す<U+202E>場所")).toBeInTheDocument();
+    expect(screen.getByText("Invisible characters are shown as <U+…>.")).toBeInTheDocument();
+  });
+
+  it("答え終わった計画は、呼び出しを開くと読み返せる", async () => {
+    renderPanel(conversationOf([{ id: "t1", kind: "tool", tool: call("ExitPlanMode", { plan: "1. 比べ方を直す" }) }]));
+    expect(screen.queryByRole("region", { name: "Plan" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /ExitPlanMode/ }));
+    expect(await screen.findByRole("region", { name: "Plan" })).toHaveTextContent("比べ方を直す");
+  });
+
   it("いくつもの行のコマンドは、最初の行を重ねて出さない", () => {
     renderPanel(conversationOf([
       { id: "t1", kind: "tool", tool: call("Bash", { summary: "cd /work/pelican", detail: "cd /work/pelican\nmake test", state: "pending" }) },
@@ -172,6 +224,38 @@ describe("ConversationPanel", () => {
     { id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: [scope, checks] }) },
   ]);
   const askingQuestions = { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" } as const;
+
+  it.each([
+    ["1つの問い", [scope]],
+    ["いくつもの問い", [scope, checks]],
+  ])("%sの選択肢は、下に説明を添える", (_, questions) => {
+    const withDescriptions = questions.map((question, index) => index === 0 ? { ...question, optionDescriptions: ["", "使う部品が同じです。"] } : question);
+    renderPanel(conversationOf([{ id: "t1", kind: "tool", tool: call("AskUserQuestion", { state: "pending", questions: withDescriptions }) }]), {
+      programStatus: { state: "blocked", kind: "question", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+      given: actions({ questionAnswers: questionAnswersOf({ chosen: [[1], []], state: "choosing" }) }),
+    });
+    expect(screen.getByText("使う部品が同じです。").closest("button")).toHaveTextContent("両方");
+  });
+
+  it.each([["PC", false], ["スマホ", true]])("%sでは、答え終わった質問が、開かなくても質問と答えの形で残る", (_, mobile) => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Grep", { summary: "sortEntries" }) },
+      { id: "t2", kind: "tool", tool: call("AskUserQuestion", { questions: [{ ...scope, answer: "両方" }, { ...checks, answer: "単体, lint" }] }) },
+    ]), { mobile });
+    const log = screen.getByRole("log");
+    expect(log).toHaveTextContent("どこまで直しますか？ → 両方");
+    expect(log).toHaveTextContent("どの検査を流しますか？ → 単体, lint");
+    expect(log).not.toHaveTextContent("AskUserQuestion");
+  });
+
+  it("答えずに送った質問には、矢印を付けない", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("AskUserQuestion", { questions: [{ ...scope, answer: "両方" }, checks] }) },
+    ]));
+    const log = screen.getByRole("log");
+    expect(log).toHaveTextContent("どこまで直しますか？ → 両方");
+    expect(within(log).getByText("どの検査を流しますか？").textContent).toBe("どの検査を流しますか？");
+  });
 
   it("いくつもの問いは、選択肢を押すたびに、その問いの答えだけを選び直す", async () => {
     const questionAnswers = questionAnswersOf({ chosen: [[0], [2]], state: "choosing" });
@@ -225,6 +309,26 @@ describe("ConversationPanel", () => {
     expect(screen.getByText("Claude Code is waiting for an answer.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Answer in the terminal" }));
     expect(given.showTerminal).toHaveBeenCalledOnce();
+  });
+
+  it("認証が必要なときは、そう出し、入力欄からは送れるままにする", async () => {
+    const given = renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "直して" }]), {
+      programStatus: { state: "blocked", kind: "auth", message: "Invalid API key · Please run /login", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+      given: actions({ text: "続けて" }),
+    });
+    expect(screen.getByText("Sign-in required")).toBeInTheDocument();
+    expect(screen.getByText("Invalid API key · Please run /login")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Send to Claude Code");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(given.submit).toHaveBeenCalledOnce();
+  });
+
+  it("認証のエラーが会話に出ているときは、同じことをカードで重ねて言わない", () => {
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "Please run /login · API Error: 401", apiError: true }]), {
+      programStatus: { state: "blocked", kind: "auth", message: "Invalid API key", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+    });
+    expect(screen.getByText("Sign-in required")).toBeInTheDocument();
+    expect(screen.queryByText("Invalid API key")).toBeNull();
   });
 
   it("許可を待っているあいだは、入力欄から送らず、コマンドの候補も出さない", async () => {

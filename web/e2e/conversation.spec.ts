@@ -87,6 +87,10 @@ async function runClaudeCodeStandIn(page: Page, fields: string, shows: ShownScre
   await page.keyboard.press("Enter");
 }
 
+// permissionPromptWithoutOptions は、選択肢が画面に収まっていない許可の確認である。チャットは、選択肢を読めないので、
+// ［許可］［拒否］で答えてもらう。
+const permissionPromptWithoutOptions = " Bash command";
+
 // openChatSettings は、Settings → Terminal の、Claude Code のチャットの設定のタブを開く。
 async function openChatSettings(page: Page) {
   await page.goto(new URL("/settings/terminal", page.url()).toString());
@@ -236,7 +240,7 @@ test("while Claude Code works, its marks and the light on the working row move b
 test("a permission question is answered from the chat, and nothing else is sent while it waits", async ({ page, installation }) => {
   await answerConversation(page, [pushCall]);
   await openApplication(page, installation);
-  await runClaudeCodeStandIn(page, "state=blocked:kind=permission");
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission", permissionPromptWithoutOptions);
   await showView(page, "Chat");
   const log = page.getByRole("log", { name: "Conversation with Claude Code" });
   await expect(log).toContainText("Allow Bash to run?");
@@ -350,6 +354,26 @@ test("a permission prompt is answered with the options Claude Code shows in the 
   await expect(page.getByRole("region", { name: /のターミナル$/ }).locator("[data-terminal-host]")).toContainText("(esc)2");
 });
 
+test("a permission card shows no answer to press until its options are read, so no answer takes the place of another", async ({ page, installation }) => {
+  await answerConversation(page, [pushCall]);
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
+  await terminalKeyboard(page).focus();
+  // Claude Code は、許可を待つ報告を、確認を描く前に送る。
+  const report = programStatusCommand("state=blocked:kind=permission:app=claude-code");
+  await page.keyboard.type(`PS1=''; clear; printf ' Bash command\\n'; ${report}; read go; ${showCommand({ recorded: "permission/bash-2.1.357-80x24.txt" })}cat -v`);
+  await page.keyboard.press("Enter");
+  await showView(page, "Side by side");
+  const log = page.getByRole("log", { name: "Conversation with Claude Code" });
+  await expect(log).toContainText("Allow Bash to run?");
+  const answers = log.getByRole("button", { name: /^(Allow|Deny|Yes|No)\b/ });
+  await expect(answers).toHaveCount(0);
+  await terminalKeyboard(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(answers).toHaveText([/^1Yes$/, /^2Yes/, /^3Yes/, /^4No$/]);
+});
+
 test("on a phone every option of a permission prompt stays above the chat's text box when the card grows", async ({ page, installation }) => {
   await answerConversation(page, [pushCall]);
   await openApplication(page, installation);
@@ -374,6 +398,28 @@ test("on a phone every option of a permission prompt stays above the chat's text
   await field.press("Control+Enter");
   await expect(log.getByRole("button", { name: "No", exact: true })).toBeVisible();
   await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+});
+
+// longPlan は、画面に収まらない長さの計画である。
+const longPlan = `# 並び順を直す計画\n\n${Array.from({ length: 80 }, (_, index) => `- 確かめること ${index + 1}`).join("\n")}`;
+
+test("a plan is read in its card, and every option stays on the screen however long the plan is", async ({ page, installation }) => {
+  await answerConversation(page, [{ id: "t10", kind: "tool", tool: { ...tool("ExitPlanMode", "", { state: "pending" }), plan: longPlan } }]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission:msg=YXBwcm92ZSBwbGFu", { recorded: "permission/plan-2.1.357-80x24.txt" });
+  await showView(page, "Chat");
+  const plan = page.getByRole("region", { name: "Plan" });
+  await expect(plan.getByText("並び順を直す計画")).toBeVisible();
+  for (const viewport of [{ width: 1280, height: 800 }, phoneScreen]) {
+    await page.setViewportSize(viewport);
+    for (const option of ["Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"]) {
+      await expect(page.getByRole("button", { name: option })).toBeInViewport({ ratio: 1 });
+    }
+    await expect.poll(async () => (await conversationPlaces(page)).lastBelowBoxTop).toBeLessThanOrEqual(0);
+  }
+  // 終わりまで読める。
+  await plan.getByText("確かめること 80").scrollIntoViewIfNeeded();
+  await expect(plan.getByText("確かめること 80")).toBeInViewport();
 });
 
 test("on a phone the chat takes the place of the key bar, and a question is answered by its options", async ({ page, installation }) => {
@@ -829,7 +875,7 @@ test("what is typed after moving to a chat, or after answering its card, goes in
   test.setTimeout(90_000);
   await answerConversation(page, [pushCall]);
   await openApplication(page, installation);
-  await runClaudeCodeStandIn(page, "state=blocked:kind=permission");
+  await runClaudeCodeStandIn(page, "state=blocked:kind=permission", permissionPromptWithoutOptions);
   const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
   await showView(page, "Chat");
   const allow = page.getByRole("button", { name: "Allow", exact: true });
@@ -881,6 +927,19 @@ test("several questions are answered together from the chat, one key at a time",
   // 1つ選ぶ問いは番号（2）で選び、いくつも選べる問いは番号（1、3）で選んでから → で進み、Enter で送る。
   await showView(page, "Terminal");
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText("213^[[C");
+});
+
+test("the options of each question stand apart from its text", async ({ page, installation }) => {
+  await answerConversation(page, [severalQuestionsCall]);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=blocked:kind=question");
+  await showView(page, "Chat");
+  const questions = page.getByRole("log", { name: "Conversation with Claude Code" }).getByRole("group");
+  await expect(questions).toHaveCount(2);
+  // 1つ選ぶ質問も、いくつも選べる質問も、文と最初の選択肢の間を同じだけ空ける。
+  const gaps = await questions.evaluateAll((groups) => groups.map((group) =>
+    Math.round(group.querySelector("button")!.getBoundingClientRect().top - group.querySelector("legend")!.getBoundingClientRect().bottom)));
+  expect(gaps).toEqual([8, 8]);
 });
 
 test("answers that could not be sent stay chosen in the chat", async ({ page, installation }) => {
