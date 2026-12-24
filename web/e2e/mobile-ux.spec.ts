@@ -7,6 +7,7 @@ import { samplePNG } from "./support/images";
 import { saveEverything } from "./support/saveBar";
 import { chooseEntryOnPhone } from "./support/sftp";
 import { drawnRowCount, drawnRows, drawnRowsIn, drawnSpan, terminalKeyboard, terminalScreen, waitForTerminalLayout } from "./support/terminal";
+import { swipe } from "./support/touchSwipe";
 
 // slowReleasePauseMs は、指を止めてから離すまでの間である。止まってから離した指は、払った勢いを残さない。
 const slowReleasePauseMs = 150;
@@ -2085,19 +2086,6 @@ test("the text a long press selects lies over the drawn text, after Japanese on 
   expect(drawn).not.toBeNull();
   expect(Math.abs(laid! - drawn!)).toBeLessThan(1);
 });
-
-// swipe drags one finger across the screen through real touch events, in small steps as a finger moves.
-async function swipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  const client = await page.context().newCDPSession(page);
-  const steps = 12;
-  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-  for (let step = 1; step <= steps; step += 1) {
-    const point = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps };
-    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
-  }
-  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await client.detach();
-}
 
 test("a swipe across a previewed image steps to the next and previous file, and a swipe down closes it", async ({ page, installation }) => {
   const first = join(installation.home, "first.png");
