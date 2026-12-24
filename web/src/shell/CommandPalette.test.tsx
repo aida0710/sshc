@@ -7,7 +7,7 @@ import { snippetsApi } from "../snippets/api";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
 import { en } from "../i18n/messages";
 import { interpolate } from "../i18n/interpolate";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { paletteSettingsItems } from "./paletteSettingsItems";
 
 vi.mock("../snippets/api", async (importOriginal) => {
@@ -38,8 +38,8 @@ const labels = {
   About: "section.about",
 } as const;
 
-function renderPalette(overrides: Partial<ComponentProps<typeof CommandPalette>> = {}) {
-  const props: ComponentProps<typeof CommandPalette> = {
+function paletteProps(overrides: Partial<ComponentProps<typeof CommandPalette>> = {}): ComponentProps<typeof CommandPalette> {
+  return {
     open: true,
     hosts: [
       { identity: { path: "conf.d/lab.conf", alias: "r100" }, file: { path: "conf.d/lab.conf", absolute: "/home/tester/.ssh/conf.d/lab.conf" }, line: 1, patterns: ["r100"], editable: true },
@@ -58,6 +58,10 @@ function renderPalette(overrides: Partial<ComponentProps<typeof CommandPalette>>
     onOpenSession: vi.fn(),
     ...overrides,
   };
+}
+
+function renderPalette(overrides: Partial<ComponentProps<typeof CommandPalette>> = {}) {
+  const props = paletteProps(overrides);
   render(<LanguageProvider><CommandPalette {...props} /></LanguageProvider>);
   return props;
 }
@@ -102,6 +106,95 @@ describe("CommandPalette", () => {
       expect(chosen()).toBe(2);
       fireEvent.mouseMove(options()[1]!, { clientX: 300, clientY: 160 });
       expect(chosen()).toBe(1);
+    });
+  });
+
+  describe("開いているあいだに一覧の項目が増えたり減ったりしたとき", () => {
+    const command = (id: string, label: string) => ({ id, label, detail: "", search: label, run: vi.fn() });
+    const notice = command("focus-notice", "Go to the notice");
+    const shell = command("open-shell", "Open a local shell");
+    const lock = command("lock-vault", "Lock the vault");
+    const chosenNames = () => screen.getAllByRole("option", { selected: true }).map((option) => option.textContent);
+
+    function openPalette(commands: PaletteCommand[]) {
+      const props = paletteProps({ commands, hosts: [], files: [] });
+      const palette = (shown: PaletteCommand[]) => <LanguageProvider><CommandPalette {...props} commands={shown} /></LanguageProvider>;
+      const { rerender } = render(palette(commands));
+      return { showCommands: (shown: PaletteCommand[]) => rerender(palette(shown)) };
+    }
+
+    beforeEach(() => {
+      for (const { run } of [notice, shell, lock]) run.mockClear();
+    });
+
+    it.each([
+      { change: "先頭に増えると", before: [shell, lock], after: [notice, shell, lock], presses: "{ArrowDown}", kept: lock },
+      { change: "先頭から減ると", before: [notice, shell, lock], after: [shell, lock], presses: "{ArrowDown}", kept: shell },
+      { change: "まだ選び直していないうちに先頭に増えると", before: [shell, lock], after: [notice, shell, lock], presses: "", kept: shell },
+    ])("$change、選んでいた項目を選んだままにし、Enterでその項目を実行する", async ({ before, after, presses, kept }) => {
+      const user = userEvent.setup();
+      const { showCommands } = openPalette(before);
+      const input = screen.getByRole("searchbox");
+      input.focus();
+      if (presses !== "") await user.keyboard(presses);
+
+      showCommands(after);
+
+      expect(chosenNames()).toEqual([expect.stringContaining(kept.label)]);
+      expect(document.getElementById(input.getAttribute("aria-activedescendant") ?? "")).toHaveTextContent(kept.label);
+      await user.keyboard("{Enter}");
+      expect(kept.run).toHaveBeenCalledOnce();
+    });
+
+    it("選んでいた項目が無くなると、何も選ばず、矢印で選び直すまでEnterで何も実行しない", async () => {
+      const user = userEvent.setup();
+      const { showCommands } = openPalette([notice, shell, lock]);
+      screen.getByRole("searchbox").focus();
+      expect(chosenNames()).toEqual([expect.stringContaining(notice.label)]);
+
+      showCommands([shell, lock]);
+
+      expect(screen.queryAllByRole("option", { selected: true })).toEqual([]);
+      expect(screen.getByRole("searchbox")).not.toHaveAttribute("aria-activedescendant");
+      await user.keyboard("{Enter}");
+      expect(shell.run).not.toHaveBeenCalled();
+      expect(lock.run).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { arrow: "{ArrowDown}", end: "先頭", chosen: shell },
+      { arrow: "{ArrowUp}", end: "末尾の画面の名前", chosen: undefined },
+    ])("選んでいた項目が無くなったあと、$arrow を押すと$endを選ぶ", async ({ arrow, chosen }) => {
+      const user = userEvent.setup();
+      const { showCommands } = openPalette([notice, shell, lock]);
+      screen.getByRole("searchbox").focus();
+      showCommands([shell, lock]);
+
+      await user.keyboard(arrow);
+
+      const expected = chosen === undefined ? screen.getAllByRole("option").at(-1)?.textContent : expect.stringContaining(chosen.label);
+      expect(chosenNames()).toEqual([expected]);
+    });
+
+    it("同じ接続先が2回並んでも、矢印で1つずつ進む", async () => {
+      const user = userEvent.setup();
+      const host = paletteProps().hosts[0]!;
+      renderPalette({ commands: [notice], hosts: [host, host], files: [] });
+      screen.getByRole("searchbox").focus();
+
+      await user.keyboard("{ArrowDown}{ArrowDown}");
+
+      expect(screen.getAllByRole("option").findIndex((option) => option.getAttribute("aria-selected") === "true")).toBe(2);
+    });
+
+    it("選んでいた項目が無くなっても、打ち直すと先頭を選ぶ", async () => {
+      const user = userEvent.setup();
+      const { showCommands } = openPalette([notice, shell, lock]);
+      showCommands([shell, lock]);
+
+      await user.type(screen.getByRole("searchbox"), "vault");
+
+      expect(chosenNames()).toEqual([expect.stringContaining(lock.label)]);
     });
   });
 

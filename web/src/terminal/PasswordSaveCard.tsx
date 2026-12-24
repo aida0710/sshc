@@ -35,7 +35,7 @@ export function PasswordSaveCard({ focus, onAnswer }: {
     <NoticeFrame
       tone="question"
       title={t("terminal.noticeSavePassword")}
-      body={failed ? t("terminal.savePasswordFailed") : undefined}
+      body={failed ? <span role="alert">{t("terminal.savePasswordFailed")}</span> : undefined}
       focus={focus}
       onDismiss={close}
     >

@@ -2,7 +2,7 @@ import type { KeyboardEvent } from "react";
 import { isImeComposing } from "./imeComposition";
 
 // navigateResultsFromKeyboard は、検索欄にフォーカスを置いたまま、矢印の上下で結果を選び、Enter で決める。
-// 入力欄には、選んでいる結果を aria-activedescendant で指す。
+// 入力欄には、選んでいる結果を aria-activedescendant で指す。selected が -1 なら何も選んでいない。
 export function navigateResultsFromKeyboard(
   event: KeyboardEvent<HTMLInputElement>,
   { count, selected, onSelect, onChoose }: {
@@ -20,7 +20,7 @@ export function navigateResultsFromKeyboard(
       break;
     case "ArrowUp":
       event.preventDefault();
-      onSelect((selected - 1 + count) % count);
+      onSelect(selected <= 0 ? count - 1 : selected - 1);
       break;
     case "Enter":
       event.preventDefault();

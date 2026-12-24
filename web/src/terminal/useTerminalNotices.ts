@@ -4,6 +4,7 @@ import { forgetDismissedTerminalNotices, useTerminalNoticeDismissal } from "./di
 import { noticeSeverity, rowsSaidByCard, statusBannerRows, type NoticeSeverity, type StatusBannerRow } from "./statusBannerRows";
 import type { StreamLink } from "./streamLink";
 import { terminalNoticeFor, type TerminalNotice } from "./terminalNotice";
+import { registerShownNoticeCard } from "./shownNoticeCards";
 import { useMobileNotices } from "./useMobileNotices";
 import { useNotificationPermissionNotice, type NotificationPermissionNotice } from "./useNotificationPermissionNotice";
 
@@ -60,6 +61,13 @@ export function useTerminalNotices({ session, problem, link, answersHostKey, mob
   // カードが言うことを帯から外し、その操作のボタンをカードの1つだけにする。
   const stripHiddenRows: readonly StatusBannerRow[] = mobile && cardShown ? rowsSaidByCard(card.kind) : [];
   const stripHasRows = rows.some((row) => !stripHiddenRows.includes(row));
+
+  useEffect(() => {
+    if (!cardShown) return;
+    return registerShownNoticeCard(session.id, () => {
+      cardFrameRef.current?.querySelector<HTMLElement>("[data-notice-card]")?.focus({ preventScroll: true });
+    });
+  }, [cardShown, session.id]);
 
   const working = session.state === "connected" && link.phase === "live";
   useEffect(() => {

@@ -137,6 +137,50 @@ for (const [name, typeIn] of pcPlaces) {
   });
 }
 
+// 検索の一覧の先頭は、カードが出ているかで1つ増減する。選んでいた項目が隣に替わると、Enter で別の操作をしてしまう。
+test("the result chosen in the command palette stays chosen while a question comes and goes", async ({ page, installation }) => {
+  const place = await typeInTerminal(page, installation);
+  const goToNotice = page.getByRole("option", { name: "Go to the notice" });
+  const openShell = page.getByRole("option", { name: /Open a local shell/ });
+  await page.keyboard.press("Control+K");
+  await openShell.hover();
+  await page.mouse.move(0, 0);
+  await expect(openShell).toHaveAttribute("aria-selected", "true");
+
+  place.change({ passwordSaveQuestion: true });
+  await expect(goToNotice).toBeVisible();
+  await expect(openShell).toHaveAttribute("aria-selected", "true");
+
+  place.change({ passwordSaveQuestion: false });
+  await expect(goToNotice).toHaveCount(0);
+  await expect(openShell).toHaveAttribute("aria-selected", "true");
+});
+
+test("while a question is shown, the command palette leads from the terminal to it, and the answer leads back", async ({ page, installation }) => {
+  const place = await typeInTerminal(page, installation);
+  const goToNotice = page.getByRole("option", { name: "Go to the notice" });
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(goToNotice).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(place.field).toBeFocused();
+
+  place.change({ passwordSaveQuestion: true });
+  await expect(card(page, savePassword)).toBeVisible();
+  await page.keyboard.press("Control+K");
+  await expect(goToNotice).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(card(page, savePassword)).toBeFocused();
+  await page.route("**/password-save", async (route) => {
+    place.change({ passwordSaveQuestion: false });
+    await route.fallback();
+  });
+  await page.keyboard.press("Escape");
+  await expect(card(page, savePassword)).toHaveCount(0);
+  await page.keyboard.type("ls");
+  await expect.poll(place.received).toBe("ls");
+});
+
 test("a screen reader is told about the two questions, which nothing else on the screen says", async ({ page, installation }) => {
   await playUndecidedNotifications(page);
   const place = await typeInTerminal(page, installation);
@@ -170,6 +214,17 @@ test("beside the terminal, the chat gets the keyboard back when it was typed in 
     await expect(used).toBeFocused();
     await expect(other).not.toBeFocused();
   }
+});
+
+test("on a phone, opening the notices while typing leaves the focus in the text field, also for the previous shell's program", async ({ page, installation }) => {
+  const place = await openOnPhone(page, installation, { resume });
+  await place.field.click();
+  await page.keyboard.type("git ");
+  // 押したボタンがフォーカスを受け取らない押し方（スマホのキーバーや Safari）でも、入力欄に残る。
+  await noticesButton(page).dispatchEvent("click");
+  await expect(page.locator("[data-notice-card]")).toBeVisible();
+  await page.keyboard.type("status");
+  await expect(place.field).toHaveValue("git status");
 });
 
 test("on a phone, a question that arrives does not take the focus from the text field, with the notices closed or open", async ({ page, installation }) => {

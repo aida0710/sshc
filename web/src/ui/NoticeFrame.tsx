@@ -34,7 +34,8 @@ export function NoticeFrame({ tone, kicker, title, body, detail, focus, onDismis
   // stopped says what happened in its title and the colour of its frame.
   kicker?: ReactNode;
   title: string;
-  body?: string | undefined;
+  // body は、カードが出たあとに現れる文なら、呼び出し側が role="alert" を付けて渡す。カードは読み上げの領域ではない。
+  body?: ReactNode;
   // detail is shown under the body as it is, for what is not a sentence (a fingerprint).
   detail?: ReactNode;
   focus: NoticeFocus;
