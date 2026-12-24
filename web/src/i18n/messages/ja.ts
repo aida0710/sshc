@@ -1394,8 +1394,6 @@ export const ja = {
   "terminal.offlineReconnectStopped": "再接続を停止しました",
   "terminal.replayTruncated":
     "接続が切断されていた間の出力の一部は、再生バッファの上限を超えたため表示できません。",
-  "terminal.replayTruncatedOldest":
-    "このセッションの古い出力は、sshcエンジンの再生バッファに残っていないため表示できません。",
   "terminal.outputSkipped":
     "出力が画面の描画より速かったため、sshcエンジンの再生バッファに残っていない部分をスキップしました。",
   "terminal.clipboardRefused": "クリップボードにアクセスできませんでした。",

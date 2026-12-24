@@ -1390,8 +1390,6 @@ export const en = {
   "terminal.offlineReconnectStopped": "Reconnecting stopped",
   "terminal.replayTruncated":
     "Some output produced while the terminal link was offline is no longer in the engine replay buffer.",
-  "terminal.replayTruncatedOldest":
-    "The session's oldest output is no longer in the engine replay buffer, so it is not shown here.",
   "terminal.outputSkipped":
     "Output came faster than this window could draw it, so the part no longer in the engine replay buffer was skipped.",
   "terminal.clipboardRefused": "The clipboard could not be accessed.",

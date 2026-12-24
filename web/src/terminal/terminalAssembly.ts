@@ -330,10 +330,9 @@ export function assembleTerminal({ container, live, start, wiring }: {
     },
     onReplay: (replay, resumed) => {
       output.beginReplay(replay, { sized: !resumed });
-      if (!replay.truncated) return;
-      // 出力を失ったのは、切れていたリンクだけである。出し直した画面に無いのは、セッションのいちばん古い
-      // 出力だけである。
-      wiring.notice(translate(resumed ? "terminal.replayTruncated" : "terminal.replayTruncatedOldest"));
+      // 知らせるのは、切れていたリンクが、そのあいだの出力を失ったときだけである。出し直した画面に無いのは、セッションの
+      // いちばん古い出力で、長く動かしたセッションではいつものことなので知らせない。
+      if (replay.truncated && resumed) wiring.notice(translate("terminal.replayTruncated"));
     },
     onSkipped: (screen) => {
       output.skip(screen);
