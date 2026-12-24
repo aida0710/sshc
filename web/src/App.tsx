@@ -666,7 +666,7 @@ export function App({
               aria-hidden="true"
               data-navigation-backdrop
               onClick={() => setNavigationOpen(false)}
-              className={`sshc-navigation-backdrop fixed inset-0 z-20 bg-canvas/70 transition-opacity motion-reduce:transition-none md:hidden ${navigationOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+              className={`sshc-navigation-backdrop fixed inset-0 z-20 bg-canvas/70 md:hidden ${navigationOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
             />
           )}
           {navigationHidden ? (

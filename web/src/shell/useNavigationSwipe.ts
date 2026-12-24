@@ -64,13 +64,11 @@ function dialogOpen(panel: HTMLElement): boolean {
   return Array.from(document.querySelectorAll("[aria-modal='true']")).some((dialog) => !panel.contains(dialog));
 }
 
-// While a finger drags the panel, and while the spring finishes the drag, its position is written inline:
-// transform for where it is, and translate cleared so the closed state's -translate-x-full does not add to it.
-// Once the panel rests where it settles, it is handed back to the stylesheet, which by then says the same.
+// 指がパネルを動かしているあいだと、ばねが残りを動かしているあいだは、位置を inline の transform に書く。止まったら
+// スタイルシートに返す。そのときにはスタイルシートも同じ位置を言っている。
 function placePanel(panel: HTMLElement, offset: number) {
   panel.dataset.navigationDragging = "";
   panel.style.transition = "none";
-  panel.style.translate = "none";
   panel.style.transform = `translateX(${offset}px)`;
 }
 
@@ -87,7 +85,6 @@ function handBack(panel: HTMLElement, backdrop: HTMLElement | null) {
   delete panel.dataset.navigationDragging;
   panel.style.transition = "";
   panel.style.transform = "";
-  panel.style.translate = "";
   if (backdrop === null) return;
   backdrop.style.transition = "";
   backdrop.style.opacity = "";

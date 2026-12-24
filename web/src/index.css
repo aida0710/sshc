@@ -1127,8 +1127,14 @@
   max-width: none;
   /* 画面の上の端から始まるので、見出しはリモートセッションのラベルの下まで下げる。0.875rem は、ラベルが無いときの余白。 */
   padding-top: calc(0.875rem + var(--remote-session-tag-room, 0px));
+  /* 閉じているあいだは、幅の分だけ左へ出して、画面の左の端のすぐ外に置く。位置を決めるのはこの transform だけにする。
+     ほかの指定と重ねてさらに左へ出すと、開く動きの前半が画面の外で進み、見える動きが短くなる。 */
   transform: translateX(-100%);
   box-shadow: none;
+  /* 閉じる動き。移動で出たものが消える長さにする。影は、板が画面の外へ出てから消す。 */
+  transition:
+    transform var(--transition-duration-exit) var(--ease-exit),
+    box-shadow 0s var(--transition-duration-exit);
   /* 指に合わせて位置を書き換える（useNavigationSwipe）。自分のレイヤーを持たせないと、指が動くたびに中身を描き直し、
      画素の多いスマホでは指に遅れる。 */
   will-change: transform;
@@ -1136,6 +1142,8 @@
 .sshc-app[data-mobile="true"] [data-navigation-open="true"] {
   transform: translateX(0);
   box-shadow: var(--ui-overlay-shadow);
+  /* 開く動き。移動で出る長さにする。 */
+  transition: transform var(--transition-duration-move) var(--ease-move);
 }
 /* 指でメニューを引き出している間も、開いたときと同じ影（shadow-overlay）で板の端を見せる。 */
 .sshc-app[data-mobile="true"] [data-navigation-dragging] {
@@ -1147,9 +1155,14 @@
 .sshc-app[data-mobile="true"] .sshc-navigation-backdrop {
   display: block;
   z-index: 35;
+  /* ナビゲーションと同じ長さと曲線で薄くする。違うと、動いている途中で板と地の進み具合がずれる。 */
+  transition: opacity var(--transition-duration-exit) var(--ease-exit);
   /* ナビゲーションを引き出した分だけ、指に合わせて濃さを書き換える。自分のレイヤーを持たせないと、そのたびに下の
      ページを描き直す。 */
   will-change: opacity;
+}
+.sshc-app[data-mobile="true"] .sshc-navigation-backdrop:has(~ [data-navigation-open="true"]) {
+  transition: opacity var(--transition-duration-move) var(--ease-move);
 }
 .sshc-mobile-navigation {
   /* The bar floats 10px above the bottom edge, or above the system's gesture area when it has one. */

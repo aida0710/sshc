@@ -2488,7 +2488,7 @@ test("a tap on the line being typed moves the cursor and leaves the scrollback w
 // placedByHand reads whether a swipe left the navigation's position written on it rather than in the
 // stylesheet, where a later open or close could not move it.
 function placedByHand(page: Page) {
-  return page.locator("[data-app-navigation]").evaluate((panel: HTMLElement) => panel.style.transform !== "" || panel.style.translate !== "");
+  return page.locator("[data-app-navigation]").evaluate((panel: HTMLElement) => panel.style.transform !== "");
 }
 
 test("a swipe that pulls the navigation all the way out still lets a tap outside close it", async ({ page, installation }) => {
