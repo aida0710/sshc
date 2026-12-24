@@ -1,4 +1,4 @@
-import { saveSettings } from "./support/saveBar";
+import { saveEverything, saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, leaveSettings, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { drawnRowFont, markTerminal, terminalKeyboard, terminalRoot } from "./support/terminal";
@@ -786,9 +786,7 @@ test("opens the settings of a remote session's connection on this machine from i
   await expect(frame).toHaveCount(0);
   await expect(page).toHaveURL(/\/connections\/servers\?.*host=bastion&panel=sshc/);
   await page.getByLabel("Colour", { exact: true }).fill("#2f7fd8");
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  await save.click();
-  await expect(save).toBeHidden();
+  await saveEverything(page);
   expect(asked.filter((path) => path.startsWith(`${bastionBase}/config`))).toEqual([]);
 
   await chooseBastion(page);
