@@ -266,7 +266,7 @@ test("unlocks the password vault from the new connection and then creates it", a
   });
   await page.getByRole("button", { name: "Add connection" }).click();
   const form = page.getByRole("form", { name: "New connection" });
-  await form.getByLabel("Authentication method").selectOption({ label: "Encrypted password for this connection" });
+  await form.getByLabel("Authentication method").selectOption({ label: "Password for this connection" });
   await form.getByLabel("Master password", { exact: true }).fill(masterPassword);
   await form.getByRole("button", { name: "Unlock vault" }).click();
 

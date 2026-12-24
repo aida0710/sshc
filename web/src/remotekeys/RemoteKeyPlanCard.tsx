@@ -17,7 +17,8 @@ export function RemoteKeyPlanCard({ plan, manual }: { plan: RemoteKeyPlan; manua
   return (
     <article aria-label={t("rk.planFor", { alias: plan.alias })}>
       <h4 className="border-b border-hairline py-3 font-name font-semibold text-ink">{plan.alias}</h4>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      {/* 1列のときも列の幅を決めておく。決めないと、折り返さない鍵の行の幅まで列が広がり、区切り線がカードの外へ出る。 */}
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <dl className="border-b border-line lg:border-b-0 lg:border-r">
           {[
             [t("rk.effectiveUser"), plan.user === "" ? t("rk.noUser") : plan.user],
@@ -31,7 +32,7 @@ export function RemoteKeyPlanCard({ plan, manual }: { plan: RemoteKeyPlan; manua
           ].map(([caption, value]) => (
             <div key={caption} className="grid gap-1 border-t border-hairline py-3 pr-5 first:border-t-0 sm:grid-cols-[9rem_minmax(0,1fr)]">
               <dt className="text-xs font-medium text-ink-muted">{caption}</dt>
-              <dd className="min-w-0 break-all font-mono text-xs">{value}</dd>
+              <dd className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">{value}</dd>
             </div>
           ))}
         </dl>

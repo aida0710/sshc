@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { choicesThatDoNotFit } from "./support/choiceFit";
+import { choicesThatDoNotFit, collectAcrossWidths } from "./support/choiceFit";
 import { expect, openApplication, test } from "./support/environment";
 import { metadataSchemaVersion } from "./support/settings";
 
@@ -40,12 +40,11 @@ for (const language of ["en", "ja"] as const) {
     await destination.fill("127.0.0.1:5432");
 
     const found: string[] = [];
-    for (const { from, to, step } of widthRanges) {
-      for (let width = from; width <= to; width += step) {
-        await page.setViewportSize({ width, height: 900 });
-        found.push(...await choicesThatDoNotFit(page), ...await wrappedHeadings(page));
-        if (await destination.evaluate((input) => input.scrollWidth > input.clientWidth)) found.push(`${width}px 転送先`);
-      }
+    for (const range of widthRanges) {
+      found.push(...await collectAcrossWidths(page, range, async (width) => {
+        const destinationCut = await destination.evaluate((input) => input.scrollWidth > input.clientWidth);
+        return [...await choicesThatDoNotFit(page), ...await wrappedHeadings(page), ...destinationCut ? [`${width}px 転送先`] : []];
+      }));
     }
     expect(found).toEqual([]);
   });

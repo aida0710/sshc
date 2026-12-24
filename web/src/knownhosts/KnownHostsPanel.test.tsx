@@ -241,6 +241,13 @@ describe("KnownHostsPanel", () => {
     expect(api.addKnownHost).not.toHaveBeenCalled();
   });
 
+  it("未検証のホスト鍵を追加する確認では、追加するボタンを、キャンセルより右に置く", async () => {
+    await openAddForm(buildApi());
+
+    const buttons = screen.getByRole("button", { name: "Add to known_hosts" }).parentElement!;
+    expect(within(buttons).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Add to known_hosts"]);
+  });
+
   it("refuses a typed fingerprint that does not match the candidate and shows the mismatch", async () => {
     const api = buildApi();
     await openAddForm(api);

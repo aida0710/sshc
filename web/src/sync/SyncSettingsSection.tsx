@@ -215,6 +215,14 @@ export function SyncSettingsSection({ status, busy, form, checkFailure, complete
                 )}
                 {/* 線は、確かめた結果とこの行を包む枠の上の線が受け持つので、行には引かない。 */}
                 <ActionArea placement="inline">
+                  {status.configured ? (
+                    <Button
+                      disabled={busy}
+                      onClick={() => setEditingSettings(false)}
+                    >
+                      {t("sync.cancelSettings")}
+                    </Button>
+                  ) : null}
                   <Button
                     busy={pending.running === "check"}
                     busyLabel={t("busy.checking")}
@@ -229,14 +237,6 @@ export function SyncSettingsSection({ status, busy, form, checkFailure, complete
                   >
                     {t("sync.setup.check")}
                   </Button>
-                  {status.configured ? (
-                    <Button
-                      disabled={busy}
-                      onClick={() => setEditingSettings(false)}
-                    >
-                      {t("sync.cancelSettings")}
-                    </Button>
-                  ) : null}
                 </ActionArea>
                 {checkFailure}
               </div>

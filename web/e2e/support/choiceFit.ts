@@ -21,3 +21,15 @@ export async function choicesThatDoNotFit(page: Page): Promise<string[]> {
     return found;
   });
 }
+
+export type WidthRange = { from: number; to: number; step: number };
+
+// collectAcrossWidths は、画面の幅を range の中で少しずつ変え、それぞれの幅で measure が見つけたものを集める。
+export async function collectAcrossWidths(page: Page, { from, to, step }: WidthRange, measure: (width: number) => Promise<string[]>): Promise<string[]> {
+  const found: string[] = [];
+  for (let width = from; width <= to; width += step) {
+    await page.setViewportSize({ width, height: 900 });
+    found.push(...await measure(width));
+  }
+  return found;
+}

@@ -605,6 +605,15 @@ describe("SyncPanel", () => {
     expect(screen.getByLabelText("Secret access key")).toHaveValue("");
   });
 
+  it("バケットの設定を編集する欄では、接続を確認するボタンを、編集のキャンセルより右に置く", async () => {
+    render(<SyncPanel api={buildApi(configured, nothingToDo)} />);
+    await userEvent.click(await screen.findByText("Manage sync settings"));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit bucket settings" }));
+
+    const buttons = screen.getByRole("button", { name: "Check connection" }).parentElement!;
+    expect(within(buttons).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel editing", "Check connection"]);
+  });
+
   it("names the end of the saved access key ID while the bucket settings are edited", async () => {
     render(<SyncPanel api={buildApi({ ...configured, accessKeySuffix: "QWXYZ" }, nothingToDo)} />);
     await userEvent.click(await screen.findByText("Manage sync settings"));

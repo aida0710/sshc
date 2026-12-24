@@ -51,11 +51,11 @@ When the shell sends no title, or sends one at the prompt, sshc names the pane a
 
 | **Session name** | When the shell sends a title at the prompt |
 |---|---|
-| **Program and folder (vim ~/src)** (default) | `sleep ~/src` |
-| **Shell title with the running command** | `sleep · aida@r100: ~` |
+| **Program and folder** (default) | `sleep ~/src` |
+| **Shell title and command** | `sleep · aida@r100: ~` |
 | **Shell title only** | `aida@r100: ~` (and no icon) |
 
-To get the **Shell title with the running command** form on a host whose program in front cannot be read, set up the remote shell to send a title before each command.
+To get the **Shell title and command** form on a host whose program in front cannot be read, set up the remote shell to send a title before each command.
 
 For zsh, add this to `~/.zshrc` on the remote machine:
 

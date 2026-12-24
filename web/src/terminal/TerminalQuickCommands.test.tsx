@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -228,6 +228,15 @@ describe("TerminalQuickCommands", () => {
     expect(mocks.create).toHaveBeenCalledWith({ name: "Deploy", command: "deploy --dry-run", description: "", variables: [] });
     expect(await screen.findByText("Snippet saved.")).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Saved snippet" })).toHaveValue("saved");
+  });
+
+  it("スニペットを追加する欄では、保存するボタンを、キャンセルより右に置く", async () => {
+    render(<LanguageProvider><TerminalQuickCommands session={session} onClose={() => undefined} onCopied={() => undefined} /></LanguageProvider>);
+    await screen.findByRole("option", { name: "Status" });
+    await userEvent.click(screen.getByRole("button", { name: "Add snippet" }));
+
+    const buttons = screen.getByRole("button", { name: "Save snippet" }).parentElement!;
+    expect(within(buttons).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Save snippet"]);
   });
 
   it("starts the command from the text selected in the terminal, and saves it as it was edited", async () => {
