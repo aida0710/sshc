@@ -260,6 +260,31 @@ describe("createStreamLink", () => {
     expect(ticket).toHaveBeenCalledTimes(1);
   });
 
+  it("次の再試行を待っているリンクは、頼まれると待たずに付け直す", async () => {
+    const { controller, links, ticket } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+    streams[0]!.handlers.onClose();
+
+    controller.attachIfWaiting();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ticket).toHaveBeenCalledTimes(2);
+    expect(lastLink(links)).toEqual({ phase: "live" });
+  });
+
+  it("付いているリンクと、ユーザーが止めたリンクは、待っているリンクの付け直しを頼まれても変わらない", async () => {
+    const { controller, links, ticket } = startLink();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.attachIfWaiting();
+    streams[0]!.handlers.onClose();
+    controller.stopRetrying();
+    controller.attachIfWaiting();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ticket).toHaveBeenCalledTimes(1);
+    expect(lastLink(links)).toEqual({ phase: "stopped", gone: false });
+  });
+
   it("attaches at once when the page comes back from the back-forward cache instead of waiting out the delay", async () => {
     const { links, ticket } = startLink();
     await vi.advanceTimersByTimeAsync(0);

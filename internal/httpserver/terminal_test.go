@@ -216,6 +216,19 @@ func (p *forwardingReadinessPTY) StartForward(_ context.Context, request termina
 	p.forwards = append(p.forwards, forward)
 	return forward, nil
 }
+func (p *forwardingReadinessPTY) RetryForward(id string) (terminal.Forward, error) {
+	for index := range p.forwards {
+		if p.forwards[index].ID != id {
+			continue
+		}
+		if p.bindFailure != nil {
+			return p.forwards[index], p.bindFailure
+		}
+		p.forwards[index].Problem = ""
+		return p.forwards[index], nil
+	}
+	return terminal.Forward{}, terminal.ErrForwardNotFound
+}
 func (p *forwardingReadinessPTY) StopForward(id string) error {
 	for index, forward := range p.forwards {
 		if forward.ID == id {
@@ -338,23 +351,8 @@ func TestTemporaryForwardRoutesStartListAndStopOneListener(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 			fixture.forwarding = true
-			response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"bastion"}`)
-			if response.StatusCode != http.StatusCreated {
-				t.Fatalf("open = %d: %s", response.StatusCode, body)
-			}
-			var opened api.OpenTerminalSessionResponse
-			if err := json.Unmarshal([]byte(body), &opened); err != nil {
-				t.Fatal(err)
-			}
-			// Ready is observed asynchronously; creating the session does not guarantee
-			// that its connected state is visible before the forwarding request.
-			testwait.Until(t, func() bool {
-				session, ok := fixture.registry.Lookup(opened.Session.Id)
-				return ok && session.View().State == terminal.StateConnected
-			})
-
-			path := "/api/v1/terminal/sessions/" + opened.Session.Id + "/forwards"
-			response, body = fixture.do(t, http.MethodPost, path, fmt.Sprintf(`{"kind":%q,"listenPort":18080,"destination":"db.internal:5432"}`, kind))
+			path := fixture.connectedSessionForwards(t)
+			response, body := fixture.do(t, http.MethodPost, path, fmt.Sprintf(`{"kind":%q,"listenPort":18080,"destination":"db.internal:5432"}`, kind))
 			if response.StatusCode != http.StatusCreated {
 				t.Fatalf("start = %d: %s", response.StatusCode, body)
 			}
@@ -391,21 +389,8 @@ func TestTemporaryForwardBindFailureCarriesTheReasonWordAndTheDetail(t *testing.
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	fixture.forwarding = true
 	fixture.forwardBindFailure = errors.New("listen tcp 127.0.0.1:18080: bind: address already in use")
-	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"bastion"}`)
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("open = %d: %s", response.StatusCode, body)
-	}
-	var opened api.OpenTerminalSessionResponse
-	if err := json.Unmarshal([]byte(body), &opened); err != nil {
-		t.Fatal(err)
-	}
-	testwait.Until(t, func() bool {
-		session, ok := fixture.registry.Lookup(opened.Session.Id)
-		return ok && session.View().State == terminal.StateConnected
-	})
-
-	path := "/api/v1/terminal/sessions/" + opened.Session.Id + "/forwards"
-	response, body = fixture.do(t, http.MethodPost, path, `{"kind":"local","listenPort":18080,"destination":"db.internal:5432"}`)
+	path := fixture.connectedSessionForwards(t)
+	response, body := fixture.do(t, http.MethodPost, path, `{"kind":"local","listenPort":18080,"destination":"db.internal:5432"}`)
 	var refused problemPayload
 	if err := json.Unmarshal([]byte(body), &refused); err != nil {
 		t.Fatal(err)
@@ -416,28 +401,54 @@ func TestTemporaryForwardBindFailureCarriesTheReasonWordAndTheDetail(t *testing.
 	}
 }
 
+func TestAForwardThatFailedIsStartedAgainOrRefusedWithTheReason(t *testing.T) {
+	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
+	fixture.forwarding = true
+	path := fixture.connectedSessionForwards(t)
+	process := fixture.forwarders[0]
+	process.forwards = []terminal.Forward{{
+		ID: "pf-1", Kind: terminal.ForwardLocal, Listen: "127.0.0.1:18080", To: "db.internal:5432", Problem: terminal.ForwardProblemAddressInUse,
+	}}
+
+	process.bindFailure = errors.New("listen tcp 127.0.0.1:18080: bind: address already in use")
+	response, body := fixture.do(t, http.MethodPost, path+"/pf-1/retry", "")
+	var refused problemPayload
+	if err := json.Unmarshal([]byte(body), &refused); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusConflict || refused.Code != "terminal_forward_bind_failed" || refused.Reason != terminal.ForwardProblemAddressInUse {
+		t.Fatalf("retry with the port still taken = %d: %s", response.StatusCode, body)
+	}
+
+	process.bindFailure = nil
+	response, body = fixture.do(t, http.MethodPost, path+"/pf-1/retry", "")
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("retry = %d: %s", response.StatusCode, body)
+	}
+	var listed api.TerminalSessionList
+	if err := json.Unmarshal([]byte(body), &listed); err != nil {
+		t.Fatal(err)
+	}
+	want := api.TerminalForward{Id: "pf-1", Kind: "local", Listen: "127.0.0.1:18080", To: "db.internal:5432"}
+	if forwards := listed.Sessions[0].Forwards; forwards == nil || !slices.Equal(*forwards, []api.TerminalForward{want}) {
+		t.Fatalf("forwards after the retry = %#v", forwards)
+	}
+
+	if response, body = fixture.do(t, http.MethodPost, path+"/pf-9/retry", ""); response.StatusCode != http.StatusNotFound {
+		t.Fatalf("retry of an unknown forward = %d: %s", response.StatusCode, body)
+	}
+}
+
 // localhost のリンクを転送して開くときは、開く前に転送先へつないでみるよう求める。つなげなければ、画面が訳す理由の語を
 // 付けて断る。求めない転送（ポート転送の画面で足すもの）は、これまでどおり確かめずに開く。
 func TestACheckedForwardThatCannotReachItsDestinationIsRefusedWithTheReason(t *testing.T) {
 	fixture := newTerminalFixture(t, terminal.Limits{MaxSessions: 4, Scrollback: 1 << 12})
 	fixture.forwarding = true
 	fixture.forwardUnreachable = terminal.ForwardProblemRemoteProhibited
-	response, body := fixture.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"pelican"}`)
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("open = %d: %s", response.StatusCode, body)
-	}
-	var opened api.OpenTerminalSessionResponse
-	if err := json.Unmarshal([]byte(body), &opened); err != nil {
-		t.Fatal(err)
-	}
-	testwait.Until(t, func() bool {
-		session, ok := fixture.registry.Lookup(opened.Session.Id)
-		return ok && session.View().State == terminal.StateConnected
-	})
-	path := "/api/v1/terminal/sessions/" + opened.Session.Id + "/forwards"
+	path := fixture.connectedSessionForwards(t)
 	link := `{"kind":"local","listenPort":0,"destination":"localhost:5173"}`
 
-	response, body = fixture.do(t, http.MethodPost, path+"?checkDestination=true", link)
+	response, body := fixture.do(t, http.MethodPost, path+"?checkDestination=true", link)
 	var refused problemPayload
 	if err := json.Unmarshal([]byte(body), &refused); err != nil {
 		t.Fatal(err)
@@ -586,6 +597,25 @@ func (f *terminalFixture) do(t *testing.T, method, path string, body string) (*h
 		t.Fatal(err)
 	}
 	return response, string(contents)
+}
+
+// connectedSessionForwards は、SSH のセッションを一本開いてつながるのを待ち、その転送の操作のパスを返す。
+func (f *terminalFixture) connectedSessionForwards(t *testing.T) string {
+	t.Helper()
+	response, body := f.do(t, http.MethodPost, "/api/v1/terminal/sessions", `{"kind":"ssh","alias":"bastion"}`)
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("open = %d: %s", response.StatusCode, body)
+	}
+	var opened api.OpenTerminalSessionResponse
+	if err := json.Unmarshal([]byte(body), &opened); err != nil {
+		t.Fatal(err)
+	}
+	// 開く要求の答えは、つながる前に返る。
+	testwait.Until(t, func() bool {
+		session, ok := f.registry.Lookup(opened.Session.Id)
+		return ok && session.View().State == terminal.StateConnected
+	})
+	return "/api/v1/terminal/sessions/" + opened.Session.Id + "/forwards"
 }
 
 // openShell はローカルシェルを一本開き、その ID とチケットを返す。

@@ -16,9 +16,9 @@ export const imageMarks = /\[Image #\d+\]/gu;
 // 出す（─── ↑ 16 more ───。2.1.357 で確認）。1つ目の組は、上に隠した行の数である。
 const inputRule = /^─+(?: (?:↑ (\d+)|↓ \d+) more ─+)?$/u;
 
-// InputBox は、入力欄の中身である。mark は1行目の印で、1行目が隠れていれば ""。rows は、画面に見えている行の、印と
-// 空白のあとの字である。
-type InputBox = { mark: string; rowsAbove: number; rows: (readonly ScreenCell[])[] };
+// InputBox は、入力欄の中身である。top は、上の線が画面の何行目かである。mark は1行目の印で、1行目が隠れていれば ""。
+// rows は、画面に見えている行の、印と空白のあとの字である。
+type InputBox = { top: number; mark: string; rowsAbove: number; rows: (readonly ScreenCell[])[] };
 
 // ClaudeCodeInputText は、入力欄にある、ユーザーが打った文と画像の印である。幅で折り返した所にも改行が入る。
 export type ClaudeCodeInputText = {
@@ -42,13 +42,18 @@ export function isClaudeCodeInputShown(rows: readonly (readonly ScreenCell[])[])
   return inputBox(rows) !== null;
 }
 
+// claudeCodeInputTop は、入力欄の上の線が、画面の何行目（0 から）かを返す。入力欄が無ければ null。
+export function claudeCodeInputTop(rows: readonly (readonly ScreenCell[])[]): number | null {
+  return inputBox(rows)?.top ?? null;
+}
+
 // claudeCodeInputText は、入力欄の文を返す。入力欄が画面に見つからないとき（描き直している途中など）は null。
 export function claudeCodeInputText(rows: readonly (readonly ScreenCell[])[]): ClaudeCodeInputText | null {
   const box = inputBox(rows);
   return box === null ? null : { text: typedText(box), rowsAbove: box.rowsAbove };
 }
 
-function rowText(row: readonly ScreenCell[]): string {
+export function rowText(row: readonly ScreenCell[]): string {
   return row.map((cell) => cell.text).join("").trimEnd();
 }
 
@@ -66,7 +71,7 @@ function inputBox(rows: readonly (readonly ScreenCell[])[]): InputBox | null {
     const mark = first[0]?.text.trim() ?? "";
     const isFirstRow = mark === inputMark || mark === shellModeMark;
     if ((!isFirstRow && rowsAbove === 0) || (first[1]?.text.trim() ?? "") !== "") continue;
-    return { mark, rowsAbove, rows: rows.slice(top + 1, bottom).map((row) => row.slice(2)) };
+    return { top, mark, rowsAbove, rows: rows.slice(top + 1, bottom).map((row) => row.slice(2)) };
   }
   return null;
 }

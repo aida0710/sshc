@@ -1,7 +1,8 @@
 import { defaultStack } from "../ui/monospaceFonts";
-import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import { programStateLabel } from "../terminal/programStatus";
 import { Button, Notice } from "../ui/surface";
 import { Presence } from "../ui/Presence";
 import { ToastMessage } from "../ui/ToastMessage";
@@ -10,7 +11,7 @@ import { useElementHeight } from "../ui/useElementHeight";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
 import { AnsweredQuestions } from "./AnsweredQuestions";
-import { awaitedToolCall, conversationBlocks, type ConversationBlock } from "./conversationBlocks";
+import { awaitedToolCall, conversationBlocks, type ConversationBlock, type ConversationEntry } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
@@ -19,11 +20,13 @@ import { conversationLookVariables, standardConversationLook, type ConversationL
 import { PendingPromptCard } from "./PendingPromptCard";
 import { useConversationFontZoom } from "./useConversationFontZoom";
 import { answersOneAtOnce } from "./questionAnswerSteps";
+import type { TerminalScreen } from "./terminalScreen";
+import { TurnProgress } from "./TurnProgress";
 import type { AttachedImage } from "./useAttachedImages";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswers } from "./useQuestionAnswers";
+import { ToLatestButton, type LatestNews } from "./ToLatestButton";
 import { ToolCallGroup } from "./ToolCalls";
-import { WorkingStatusPill } from "./WorkingStatusPill";
 
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
@@ -92,8 +95,20 @@ function Block({ block, mobile }: { block: ConversationBlock; mobile: boolean })
   );
 }
 
+// showsEnd は、会話の終わりが見えているかである。ほかの画面やセッションを見せているあいだ、チャットは高さ 0 のまま残る。
+// それを終わりが見えていると数えると、戻ったときに読んでいた位置を失う。
+function showsEnd(scroller: HTMLElement): boolean {
+  return scroller.clientHeight > 0 && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= stickToEndPx;
+}
+
+// replyArrivedAfter は、entryId の発言より後ろに、Claude の返事があるかである。道具の呼び出しは数えない。作業中は
+// 続けて増えるので、印が返事の届いたことを表さなくなる。
+function replyArrivedAfter(entries: readonly ConversationEntry[], entryId: string): boolean {
+  return entries.slice(entries.findIndex((entry) => entry.id === entryId) + 1).some((entry) => entry.kind === "reply");
+}
+
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -102,6 +117,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   autoLoadEarlier?: boolean;
   // programStatus は、Claude Code が報告した今の状態である。
   programStatus: TerminalSession["programStatus"];
+  // screen は、このセッションのターミナルの画面である。会話の記録にまだ無い、作業の進み具合を読む。
+  screen?: TerminalScreen | undefined;
+  // offline は、ターミナルの入出力が切れているかである。会話は読めるまま薄く残し、届かない操作は受けない。
+  offline?: boolean;
   mobile: boolean;
   enterSends: boolean;
   // background は、後ろに出す画像と地の色である。どちらも無いときは undefined。
@@ -135,6 +154,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 最後の発言がキーボードの側に隠れる。区画の高さが変わったときも、終わりへ送り直す。
   const scrollerHeight = useElementHeight(scroller);
   const atEnd = useRef(true);
+  // readBackFrom は、終わりを離れたときの最後の発言である。終わりを見ているあいだは null。
+  const [readBackFrom, setReadBackFrom] = useState<string | null>(null);
   // 前のスクロールのときの位置と高さ。ユーザーがさかのぼったのかを見分けるのに使う。
   const lastScrollPlace = useRef<{ top: number; contentHeight: number; height: number } | null>(null);
   // 前の部分を読み足すと、会話は始めの側へ伸びる。読んでいた発言が動かないよう、伸びた分だけ送る。
@@ -153,22 +174,37 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     heightBeforeEarlier.current = scroller.current?.scrollHeight ?? null;
     onLoadEarlier();
   }
+  function showLatest() {
+    atEnd.current = true;
+    setReadBackFrom(null);
+    if (scroller.current !== null) scroller.current.scrollTop = scroller.current.scrollHeight;
+  }
   function actThenType(act: () => void) {
     act();
     focusComposerField();
   }
-  const working = programStatus?.state === "working";
+  // 切れているあいだは、作業が続いているかが分からず、止めることもできない。
+  const working = !offline && programStatus?.state === "working";
   const blocked = programStatus?.state === "blocked";
   const awaitsAnswer = claudeCodeAwaitsAnswer(programStatus);
 
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (element !== null && atEnd.current) element.scrollTop = element.scrollHeight;
+    if (element === null) return;
+    // 会話が短いものに替わるか、キーボードが閉じて区画が広がると、スクロールせずに終わりが見えることがある。
+    if (showsEnd(element)) {
+      atEnd.current = true;
+      setReadBackFrom(null);
+    }
+    if (atEnd.current) element.scrollTop = element.scrollHeight;
   }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight]);
 
   // 返事を待っている呼び出しは、会話の最後の項目である。問いの答えは、この項目ごとに持つ。
   const lastEntry = conversation.entries.at(-1);
   const lastEntryId = lastEntry?.id ?? "";
+  const latestNews: LatestNews = blocked && programStatus !== undefined
+    ? { kind: "asking", waitingFor: programStateLabel(t, programStatus) }
+    : readBackFrom !== null && replyArrivedAfter(conversation.entries, readBackFrom) ? { kind: "reply" } : null;
   const awaited = awaitsAnswer ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
@@ -201,14 +237,15 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           const before = lastScrollPlace.current;
           lastScrollPlace.current = place;
           const scrolledBack = before !== null && before.contentHeight === place.contentHeight && before.height === place.height && place.top < before.top;
-          if (element.scrollHeight - element.scrollTop - element.clientHeight <= stickToEndPx) atEnd.current = true;
+          if (showsEnd(element)) atEnd.current = true;
           else if (scrolledBack) atEnd.current = false;
+          setReadBackFrom((from) => atEnd.current ? null : from ?? lastEntryId);
           const canLoadEarlier = conversation.earlier && conversation.cursor !== undefined && !loadingEarlier;
           if (autoLoadEarlier && canLoadEarlier && scrolledBack && place.top <= autoLoadEarlierPx) loadEarlier();
         }}>
         {/* アプリの言葉は選べないようにしてある（index.css の body）。会話の言葉は写したいものなので選べるようにし、
             中のボタンだけは、長押しで名前が選ばれないよう選べないままにする。 */}
-        <div ref={log} role="log" aria-label={t("conversation.log")} className="mx-auto max-w-(--conversation-width) space-y-(--conversation-message-gap) select-text [&_:is(button,summary,label,[role=button])]:select-none">
+        <div ref={log} role="log" aria-label={t("conversation.log")} {...(offline ? { "data-offline": "" } : {})} className="sshc-conversation-dimmable mx-auto max-w-(--conversation-width) space-y-(--conversation-message-gap) select-text [&_:is(button,summary,label,[role=button])]:select-none">
           {!conversation.earlier ? null : conversation.cursor === undefined
             ? <p className="text-center text-xs text-ink-faint">{t("conversation.earlierInTerminal")}</p>
             : (
@@ -219,28 +256,32 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {blocks.length === 0 ? <p className="text-center text-xs text-ink-faint">{t("conversation.empty")}</p> : null}
           {blocks.map((block) => <Block key={block.id} block={block} mobile={mobile} />)}
           {blocked ? (
-            <PendingPromptCard
-              // 問いが替わったら、ボタンを作り直す。前の問いで押したボタンのフォーカスが残ると、続けて押した Enter が
-              // 次の問いへの答えになる。
-              key={lastEntryId}
-              kind={programStatus?.kind}
-              call={awaited}
-              // 認証のエラーが会話の終わりに出ていれば、同じことをカードで重ねて言わない。
-              message={programStatus?.kind === "auth" && lastEntry?.apiError === true ? "" : programStatus?.message ?? ""}
-              onAllow={() => actThenType(actions.allow)}
-              onDeny={() => actThenType(actions.deny)}
-              permissionOptions={actions.permissionOptions}
-              choosingPermissionOption={actions.choosingPermissionOption}
-              onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
-              onChoose={(index) => actThenType(() => actions.chooseOption(index))}
-              answersDraft={actions.questionAnswers.draftOf(lastEntryId)}
-              onChooseAnswers={(chosen) => actions.questionAnswers.choose(lastEntryId, chosen)}
-              onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(lastEntryId, awaited?.questions ?? []))}
-              onShowTerminal={actions.showTerminal}
-            />
+            // 切れているあいだに押した答えは、Claude Code に届かずに消える。カードは残し、押せなくする。
+            <div inert={offline}>
+              <PendingPromptCard
+                // 問いが替わったら、ボタンを作り直す。前の問いで押したボタンのフォーカスが残ると、続けて押した Enter が
+                // 次の問いへの答えになる。
+                key={lastEntryId}
+                kind={programStatus?.kind}
+                call={awaited}
+                // 認証のエラーが会話の終わりに出ていれば、同じことをカードで重ねて言わない。
+                message={programStatus?.kind === "auth" && lastEntry?.apiError === true ? "" : programStatus?.message ?? ""}
+                onAllow={() => actThenType(actions.allow)}
+                onDeny={() => actThenType(actions.deny)}
+                permissionOptions={actions.permissionOptions}
+                choosingPermissionOption={actions.choosingPermissionOption}
+                onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
+                onChoose={(index) => actThenType(() => actions.chooseOption(index))}
+                answersDraft={actions.questionAnswers.draftOf(lastEntryId)}
+                onChooseAnswers={(chosen) => actions.questionAnswers.choose(lastEntryId, chosen)}
+                onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(lastEntryId, awaited?.questions ?? []))}
+                onShowTerminal={actions.showTerminal}
+              />
+            </div>
           ) : null}
-          {/* 作業中の表示は発言ではないので、上下に少し間を足して、前の発言と入力欄から離す。 */}
-          {working ? <div className="py-1"><WorkingStatusPill label={t("terminal.programStatusWorking")} /></div> : null}
+          {working && programStatus !== undefined ? (
+            <TurnProgress screen={screen} startedAt={programStatus.changedAt} replyOnRecord={conversation.entries.at(-1)?.kind === "reply"} />
+          ) : null}
           {conversation.queued.map((prompt, index) => (
             // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
             <div key={index} className="flex flex-col items-end gap-0.5">
@@ -258,14 +299,15 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       </div>
       {/* 入力欄の左右と上の余白は、裏の会話を押せるように、クリックを受けない。 */}
       <div ref={composerFrame} className="pointer-events-none absolute inset-x-0 bottom-0">
-      {/* 知らせは入力欄の枠の外の上に置く。枠の高さは会話の終わりの余白に使うので、知らせで変えない。 */}
-      <Presence>
-        {notice === "" ? null : (
-          <div className="absolute inset-x-0 bottom-full flex justify-center px-3 pb-2">
-            <ToastMessage role="status" className="max-w-[min(40rem,100%)]" countdown={{ remainingMs: toastVisibleMs, turn: notice }}>{notice}</ToastMessage>
-          </div>
-        )}
-      </Presence>
+      {/* 知らせと、終わりへ戻るボタンは、入力欄の枠の外の上に置く。枠の高さは会話の終わりの余白に使うので、これらで変えない。 */}
+      <div className="absolute inset-x-0 bottom-full flex flex-col items-center gap-2 px-3 pb-2">
+        <Presence>
+          {notice === "" ? null : <ToastMessage role="status" className="max-w-[min(40rem,100%)]" countdown={{ remainingMs: toastVisibleMs, turn: notice }}>{notice}</ToastMessage>}
+        </Presence>
+        <Presence>
+          {readBackFrom === null ? null : <ToLatestButton news={latestNews} onPress={() => actThenType(showLatest)} />}
+        </Presence>
+      </div>
       <ConversationComposer
         field={composerField}
         text={actions.text}

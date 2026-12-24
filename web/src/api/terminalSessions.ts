@@ -45,6 +45,11 @@ export type TerminalSessionsApi = {
     request: StartTerminalForwardRequest,
     options?: StartTerminalForwardOptions,
   ): Promise<TerminalSessionList>;
+  // retryTerminalForward は、開けなかった保存済みの転送（problem のある項目）を、今の接続で開き直す。
+  retryTerminalForward(
+    id: string,
+    forwardId: string,
+  ): Promise<TerminalSessionList>;
   stopTerminalForward(
     id: string,
     forwardId: string,
@@ -85,15 +90,15 @@ const undoCloseRefusalCodes = ["terminal_close_not_undoable", "terminal_session_
 // The engine cannot say where a session's program works; the caller falls back
 // to what the shell reported, so these are not failures to show.
 const directoryUnknownCodes = ["terminal_directory_unavailable", "terminal_session_not_found"];
-// エンジンがセッションの会話を読めないか、エンジンに聞けないときのコード。画面はターミナルだけを出す。
-// 会話は数秒ごとに聞くので、失敗を毎回は知らせない。答えなくなったエンジンは、セッションの一覧を通して
-// すでに画面を変えている。この操作より古いエンジンには、この操作のパスが無い。
 // 画像を読めないときは、その画像の場所に何も出さないだけにする。
 const conversationImageUnknownCodes = ["terminal_conversation_image_not_found", "terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed", "network_request_failed"];
 // 前面に Claude Code がいないセッションには、画像を渡せない。ターミナルに画像を貼り付けただけで起きるので、
 // 画面がその場で理由を言い、共通の失敗の知らせは出さない。
 const noClaudeCodeCode = "terminal_conversation_unavailable";
-const conversationUnknownCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed", "network_request_failed", "remote_engine_connect_failed", "remote_engine_not_running", "remote_engine_failed"];
+// セッションに読める会話が無いと、エンジンが答えたときのコード。画面はターミナルだけを出す。この操作より古い
+// エンジンには、この操作のパスが無い。エンジンに聞けなかったとき（回線や接続先への SSH が切れているあいだ）は、会話が
+// 無くなったとは言えないので、ここには含めず、読み手に失敗として渡す。
+const noConversationCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed"];
 
 function validateTerminalSessionList(value: unknown): TerminalSessionList {
   return validateOpenAPISchema<TerminalSessionList>("TerminalSessionList", value);
@@ -181,6 +186,13 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         ),
       );
     },
+    async retryTerminalForward(id, forwardId) {
+      return validateTerminalSessionList(
+        await postEmpty<unknown>(
+          `${base}/sessions/${encodeURIComponent(id)}/forwards/${encodeURIComponent(forwardId)}/retry`,
+        ),
+      );
+    },
     async stopTerminalForward(id, forwardId) {
       return validateTerminalSessionList(
         await apiClient.mutate<unknown>(
@@ -216,10 +228,10 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
       try {
         return validateOpenAPISchema<TerminalConversation>("TerminalConversation", await apiClient.read(
           `${base}/sessions/${encodeURIComponent(id)}/conversation${query}`,
-          { locallyHandledCodes: conversationUnknownCodes },
+          { locallyHandledCodes: [...noConversationCodes, ...unattendedRequest.locallyHandledCodes] },
         ));
       } catch (error) {
-        if (conversationUnknownCodes.includes(failureCode(error))) return null;
+        if (noConversationCodes.includes(failureCode(error))) return null;
         throw error;
       }
     },

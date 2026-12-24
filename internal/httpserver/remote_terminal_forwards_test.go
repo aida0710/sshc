@@ -150,6 +150,18 @@ func (p *echoForwardProcess) endConnection() {
 	p.exit(terminal.ExitInfo{Code: 0, At: time.Now()})
 }
 
+func (p *echoForwardProcess) RetryForward(id string) (terminal.Forward, error) {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+	for index := range p.forwards {
+		if p.forwards[index].ID == id {
+			p.forwards[index].Problem = ""
+			return p.forwards[index], nil
+		}
+	}
+	return terminal.Forward{}, terminal.ErrForwardNotFound
+}
+
 func (p *echoForwardProcess) StopForward(id string) error {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
@@ -397,6 +409,34 @@ func TestARunTargetRemoteForwardOpensOnTheRunTargetAsAsked(t *testing.T) {
 	stopped := sendKeyRequest(t, local, credentials, http.MethodDelete, "/api/v1/engines/r100/terminal/sessions/"+sessionID+"/forwards/pf-1", nil, "")
 	if stopped.Code != http.StatusOK || len(process.Forwards()) != 0 {
 		t.Fatalf("stop = %d: %s, run target forwards %+v", stopped.Code, stopped.Body.String(), process.Forwards())
+	}
+}
+
+// 保存した転送は実行先の設定のもので、実行先が待ち受ける。開き直すのも実行先である。このマシンが待ち受ける、
+// ほかの転送の中継はそのまま残る。
+func TestAFailedSavedForwardOfARunTargetSessionIsStartedAgainOnTheRunTarget(t *testing.T) {
+	fixture := runTargetForwardFixture(t)
+	relayedListen := startRunTargetLocalForward(t, fixture.local, fixture.credentials, fixture.sessionID)
+	saved := terminal.Forward{ID: "pf-saved", Kind: terminal.ForwardLocal, Listen: "127.0.0.1:18080", To: "db.internal:5432", Problem: terminal.ForwardProblemAddressInUse}
+	fixture.process.mutex.Lock()
+	fixture.process.forwards = append(fixture.process.forwards, saved)
+	fixture.process.mutex.Unlock()
+
+	retried := sendKeyRequest(t, fixture.local, fixture.credentials, http.MethodPost,
+		"/api/v1/engines/r100/terminal/sessions/"+fixture.sessionID+"/forwards/"+saved.ID+"/retry", nil, "")
+	if retried.Code != http.StatusOK {
+		t.Fatalf("retry = %d: %s", retried.Code, retried.Body.String())
+	}
+	var listed api.TerminalSessionList
+	if err := json.Unmarshal(retried.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	forwards := *listed.Sessions[0].Forwards
+	if len(forwards) != 2 || forwards[0].Listen != relayedListen {
+		t.Fatalf("forwards after the retry = %+v, want the relayed one still at %s", forwards, relayedListen)
+	}
+	if opened := forwards[1]; opened.Id != saved.ID || opened.Problem != "" || opened.Listen != saved.Listen {
+		t.Fatalf("saved forward after the retry = %+v", opened)
 	}
 }
 

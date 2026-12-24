@@ -271,6 +271,65 @@ func TestATemporaryForwardCanBeAddedAndStoppedWithoutClosingTheSession(t *testin
 	}
 }
 
+// 保存した転送は、ポートが空けば、接続し直さなくても同じ項目のまま開ける。
+func TestASavedForwardThatFailedCanBeStartedAgainOnTheSameSession(t *testing.T) {
+	destination := echoServer(t)
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = taken.Close() }()
+	_, port, err := net.SplitHostPort(taken.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherPort := freePort(t)
+	process, server := forwardingSession(t, []sshclient.ForwardSpec{
+		{Kind: terminal.ForwardLocal, ListenPort: port, To: destination},
+		{Kind: terminal.ForwardDynamic, ListenPort: otherPort},
+	})
+	server.allow(destination)
+	controller := process.(terminal.ForwardController)
+	failed := process.(terminal.Forwarder).Forwards()[0]
+
+	refused, err := controller.RetryForward(failed.ID)
+	if err == nil || refused.Problem != terminal.ForwardProblemAddressInUse {
+		t.Fatalf("retry with the port still taken = %#v, %v", refused, err)
+	}
+	if got := process.(terminal.Forwarder).Forwards(); len(got) != 2 || got[0] != failed {
+		t.Fatalf("forwards after a failed retry = %#v, want the failed one unchanged", got)
+	}
+
+	_ = taken.Close()
+	if _, err := controller.RetryForward(failed.ID); err != nil {
+		t.Fatal(err)
+	}
+	opened := failed
+	opened.Problem = ""
+	if got := process.(terminal.Forwarder).Forwards(); len(got) != 2 || got[0] != opened {
+		t.Fatalf("forwards after the retry = %#v, want %#v in the same place", got, opened)
+	}
+	connection := remoteForwardDial(t, "127.0.0.1:"+port)
+	if _, err := io.WriteString(connection, "again"); err != nil {
+		t.Fatal(err)
+	}
+	answer := make([]byte, len("echo:again"))
+	if _, err := io.ReadFull(connection, answer); err != nil || string(answer) != "echo:again" {
+		t.Fatalf("answer through the forward = %q, %v", answer, err)
+	}
+
+	// もう一度求めても、開いている転送はそのままにする（一覧が古い、ほかの画面からの操作）。
+	if again, err := controller.RetryForward(failed.ID); err != nil || again != opened {
+		t.Fatalf("retry of an open forward = %#v, %v", again, err)
+	}
+	if err := controller.StopForward(failed.ID); err != nil {
+		t.Fatalf("a forward started again cannot be stopped: %v", err)
+	}
+	if _, err := controller.RetryForward(failed.ID); !errors.Is(err, terminal.ErrForwardNotFound) {
+		t.Fatalf("retry of a stopped forward = %v", err)
+	}
+}
+
 func TestATemporaryForwardBindFailureLeavesNoPhantomEntry(t *testing.T) {
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -550,6 +609,10 @@ func TestAgentForwardingWithoutAnAgentStillConnects(t *testing.T) {
 	forwards := process.(terminal.Forwarder).Forwards()
 	if len(forwards) != 1 || forwards[0].Problem != terminal.ForwardProblemAgentUnreachable {
 		t.Fatalf("forwards = %#v, want the reason recorded as %q", forwards, terminal.ForwardProblemAgentUnreachable)
+	}
+	// agent の転送は、シェルを始める前に求めるものなので、このセッションでは開き直せない。
+	if _, err := process.(terminal.ForwardController).RetryForward(forwards[0].ID); !errors.Is(err, terminal.ErrForwardUnavailable) {
+		t.Fatalf("retry of the agent forward = %v", err)
 	}
 }
 

@@ -77,6 +77,16 @@ describe("terminalSessionsApi terminal sessions", () => {
     expect(new Headers(init.headers).get("X-SSHC-Action")).toBeNull();
   });
 
+  it.each(["terminal_conversation_unavailable", "terminal_session_not_found"])("answers that a session has no conversation when the engine says %s", async (code) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code, message: "request rejected" }, 404)));
+    await expect(terminalSessionsApi.terminalSessionConversation("3f9c")).resolves.toBeNull();
+  });
+
+  it.each(["remote_engine_connect_failed", "remote_engine_unreachable", "remote_engine_not_running"])("fails, instead of answering that there is no conversation, when the engine could not be asked (%s)", async (code) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ code, message: "request rejected" }, 502)));
+    await expect(terminalSessionsApi.terminalSessionConversation("3f9c")).rejects.toThrow();
+  });
+
   it("binds a reconnect stream ticket to the browser's rendered byte cursor", async () => {
     const fetcher = vi.fn().mockResolvedValue(jsonResponse({ streamTicket: "next" }, 201));
     vi.stubGlobal("fetch", fetcher);
@@ -154,6 +164,16 @@ describe("terminalSessionsApi terminal sessions", () => {
       "/api/v1/terminal/sessions/session%20id/forwards/pf%2F1",
     );
     expect((fetcher.mock.calls[1]?.[1] as RequestInit).method).toBe("DELETE");
+  });
+
+  it("asks the engine to start a forward that failed again", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(jsonResponse({ sessions: [session], maxSessions: 50 }));
+    vi.stubGlobal("fetch", fetcher);
+
+    await terminalSessionsApi.retryTerminalForward("session id", "pf/1");
+
+    expect(fetcher.mock.calls[0]?.[0]).toBe("/api/v1/terminal/sessions/session%20id/forwards/pf%2F1/retry");
+    expect((fetcher.mock.calls[0]?.[1] as RequestInit).method).toBe("POST");
   });
 
   it.each([

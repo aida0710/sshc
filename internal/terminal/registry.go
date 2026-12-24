@@ -504,6 +504,15 @@ func (r *Registry) StartForward(ctx context.Context, id string, request ForwardR
 	return session.StartForward(ctx, request)
 }
 
+// RetryForward は、開けなかった保存済みの転送を、今の接続で開き直す。
+func (r *Registry) RetryForward(id, forwardID string) (Forward, error) {
+	session, ok := r.Lookup(id)
+	if !ok {
+		return Forward{}, ErrNotFound
+	}
+	return session.RetryForward(forwardID)
+}
+
 // StopForward は、ターミナルのセッションを終わらせずに、転送を1つ閉じる。
 func (r *Registry) StopForward(id, forwardID string) error {
 	session, ok := r.Lookup(id)

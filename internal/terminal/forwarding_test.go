@@ -30,6 +30,14 @@ func (process *waitingForwardProcess) StartForward(context.Context, terminal.For
 	return terminal.Forward{ID: "old-forward"}, nil
 }
 
+func (process *waitingForwardProcess) RetryForward(id string) (terminal.Forward, error) {
+	if process.operation == "retry" {
+		close(process.requested)
+		<-process.release
+	}
+	return terminal.Forward{ID: id}, nil
+}
+
 func (process *waitingForwardProcess) StopForward(id string) error {
 	if process.operation == "stop" {
 		close(process.requested)
@@ -44,7 +52,7 @@ func (process *waitingForwardProcess) allowReply() {
 }
 
 func TestPendingForwardRequestsLeaveSessionViewsAndClosingAvailable(t *testing.T) {
-	for _, operation := range []string{"start", "stop"} {
+	for _, operation := range []string{"start", "retry", "stop"} {
 		t.Run(operation, func(t *testing.T) {
 			process := &waitingForwardProcess{fakeProcess: newFakeProcess(), operation: operation, requested: make(chan struct{}), release: make(chan struct{}), stopped: make(chan string, 1)}
 			registry := &terminal.Registry{Limits: func() terminal.Limits { return terminal.Limits{MaxSessions: 4, Scrollback: 1024} }}
@@ -55,10 +63,14 @@ func TestPendingForwardRequestsLeaveSessionViewsAndClosingAvailable(t *testing.T
 			t.Cleanup(func() { process.allowReply(); _ = registry.Close(session.ID()) })
 			finished := make(chan error, 1)
 			go func() {
-				if operation == "start" {
+				switch operation {
+				case "start":
 					_, err := session.StartForward(context.Background(), terminal.ForwardRequest{Kind: terminal.ForwardRemote, ListenPort: "9080", Destination: "127.0.0.1:3000"})
 					finished <- err
-				} else {
+				case "retry":
+					_, err := session.RetryForward("old-forward")
+					finished <- err
+				default:
 					finished <- session.StopForward("existing-forward")
 				}
 			}()
@@ -93,7 +105,7 @@ func TestPendingForwardRequestsLeaveSessionViewsAndClosingAvailable(t *testing.T
 			case <-time.After(forwardReplyTestDeadline):
 				t.Fatal("forward request survived the discarded generation")
 			}
-			if operation == "start" {
+			if operation != "stop" {
 				select {
 				case id := <-process.stopped:
 					if id != "old-forward" {

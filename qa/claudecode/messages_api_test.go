@@ -56,18 +56,13 @@ func messagesHandler(reply func(request messagesRequest) *toolUse) http.Handler 
 }
 
 func writeMessage(w http.ResponseWriter, request messagesRequest, call *toolUse) {
-	usage := map[string]int{"input_tokens": 1, "output_tokens": 1}
-	message := map[string]any{
-		"id": "msg_1", "type": "message", "role": "assistant", "model": request.Model,
-		"stop_sequence": nil, "usage": usage,
-	}
+	message := startedMessage(request)
 	if !request.Stream {
 		message["content"] = []any{map[string]string{"type": "text", "text": "ok"}}
 		message["stop_reason"] = "end_turn"
 		writeJSON(w, message)
 		return
 	}
-	message["content"], message["stop_reason"] = []any{}, nil
 	block, delta, stopReason := any(map[string]string{"type": "text", "text": ""}),
 		any(map[string]string{"type": "text_delta", "text": "Done."}), "end_turn"
 	if call != nil {
@@ -83,12 +78,41 @@ func writeMessage(w http.ResponseWriter, request messagesRequest, call *toolUse)
 		{"type": "content_block_start", "index": 0, "content_block": block},
 		{"type": "content_block_delta", "index": 0, "delta": delta},
 		{"type": "content_block_stop", "index": 0},
-		{"type": "message_delta", "delta": map[string]any{"stop_reason": stopReason, "stop_sequence": nil}, "usage": usage},
+		{"type": "message_delta", "delta": map[string]any{"stop_reason": stopReason, "stop_sequence": nil}, "usage": message["usage"]},
 		{"type": "message_stop"},
 	} {
-		body, _ := json.Marshal(event)
-		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], body)
+		writeEvent(w, event)
 	}
+}
+
+// stopsWritingAfter は、返事の reply までを流し、続きを流さない Messages API である。
+func stopsWritingAfter(reply string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request messagesRequest
+		if json.NewDecoder(r.Body).Decode(&request) != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeEvent(w, map[string]any{"type": "message_start", "message": startedMessage(request)})
+		writeEvent(w, map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]string{"type": "text", "text": ""}})
+		writeEvent(w, map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]string{"type": "text_delta", "text": reply}})
+		_ = http.NewResponseController(w).Flush()
+		<-r.Context().Done()
+	})
+}
+
+// startedMessage は、まだ中身の無い返事である。
+func startedMessage(request messagesRequest) map[string]any {
+	return map[string]any{
+		"id": "msg_1", "type": "message", "role": "assistant", "model": request.Model, "content": []any{},
+		"stop_reason": nil, "stop_sequence": nil, "usage": map[string]int{"input_tokens": 1, "output_tokens": 1},
+	}
+}
+
+func writeEvent(w http.ResponseWriter, event map[string]any) {
+	body, _ := json.Marshal(event)
+	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], body)
 }
 
 func writeJSON(w http.ResponseWriter, body any) {

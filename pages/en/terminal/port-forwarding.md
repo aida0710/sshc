@@ -70,4 +70,6 @@ flowchart TD
 
 Saved forwards live under **Port forwarding** in a connection's Advanced tab. A connected terminal can also start and stop temporary forwards on its existing SSH transport.
 
+When a saved forward cannot be opened, the terminal and the forwarding list show the reason, and the connection stays open. Fix the cause, such as a port that is already in use, then choose **Start again** in the terminal's **…** menu → **Port forwarding**. You do not need to reconnect.
+
 Listeners are loopback-only, but are not a strong isolation boundary from other local processes or users. Keep authentication enabled on destination services.

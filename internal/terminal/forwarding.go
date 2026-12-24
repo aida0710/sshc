@@ -5,11 +5,25 @@ import "context"
 // 転送は、サーバーの返事を待つことがある。その待ちはセッションのロックの外に置く。process を閉じれば待ちを
 // 取り消せ、セッションの View も使い続けられる。
 func (s *Session) StartForward(ctx context.Context, request ForwardRequest) (Forward, error) {
+	return s.openForward(func(controller ForwardController) (Forward, error) {
+		return controller.StartForward(ctx, request)
+	})
+}
+
+// RetryForward は、開けなかった転送を1つ開き直す。
+func (s *Session) RetryForward(id string) (Forward, error) {
+	return s.openForward(func(controller ForwardController) (Forward, error) {
+		return controller.RetryForward(id)
+	})
+}
+
+// openForward は、今の接続で転送を開く。待っているあいだに接続が替わったら、開いた転送を閉じて断る。
+func (s *Session) openForward(open func(ForwardController) (Forward, error)) (Forward, error) {
 	controller, generation, err := s.forwardController()
 	if err != nil {
 		return Forward{}, err
 	}
-	forward, err := controller.StartForward(ctx, request)
+	forward, err := open(controller)
 	if !s.isForwardGenerationConnected(generation) {
 		if err == nil && forward.ID != "" {
 			_ = controller.StopForward(forward.ID)

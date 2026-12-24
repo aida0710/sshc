@@ -10,7 +10,8 @@ const conversationPollMs = 1500;
 
 export type ConversationSource = {
   // terminalSessionConversation は、セッションの前面の Claude Code の会話を返す。revision の会話のままなら
-  // unchanged で答える。before を渡すと、その位置より前の部分を返す。会話を読めないセッションでは null。
+  // unchanged で答える。before を渡すと、その位置より前の部分を返す。会話を読めないセッションでは null。エンジンに
+  // 聞けなかったときは失敗する。
   terminalSessionConversation(id: string, asked?: { revision?: string | undefined; before?: string | undefined }): Promise<Conversation | null>;
   // terminalSessionConversationImage は、会話の項目に付いた画像1枚を返す。
   terminalSessionConversationImage(id: string, imageId: string): Promise<Blob>;
@@ -40,7 +41,8 @@ export type ReadConversation = {
 // 読み始めるのは、claudeCodeReported（Claude Code が状態を報告している）になってからである。1度読めたら、
 // エンジンが読めないと答えるまで読み続ける。Claude Code が報告をやめても（待機に戻る、報告を消す）、
 // 動いているあいだはチャットを出したままにするためである。shown が false（画面に出ていないターミナル）の
-// あいだは聞かず、前に読んだ会話を持っておく。
+// あいだは聞かず、前に読んだ会話を持っておく。エンジンに聞けないあいだ（回線が切れているなど）も持っておき、つながれば
+// 同じ所から続けて読める。
 //
 // 読んでいるあいだは、エンジンに会話の変化を知らせてもらい、知らせが来たときに読み直す。エンジンが記録を見て
 // いないあいだ（記録がまだ無い、知らせない古いエンジン、ストリームが切れている）は、決まった間隔で聞き直す。

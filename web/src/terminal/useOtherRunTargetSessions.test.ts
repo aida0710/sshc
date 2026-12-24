@@ -1,5 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RemoteEngineList, RemoteEnginesApi } from "../api/remoteEngines";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
@@ -62,5 +62,45 @@ describe("useOtherRunTargetSessions", () => {
 
     expect(result.current.others.some((other) => other.runTarget === "pelican")).toBe(false);
     await waitFor(() => expect(sessionIds(result.current.others)).toEqual([[null, ["r100"]]]));
+  });
+
+  describe("選んでいないエンジンのセッションが通知を受けたとき", () => {
+    const thisMachinesSessions = sessionsOf.get(null);
+    const pollMs = 5_000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+      sessionsOf.set(null, thisMachinesSessions ?? []);
+    });
+
+    async function chooseRemoteThenNotifyOnThisMachine() {
+      vi.useFakeTimers();
+      const api = enginesApi(pelicanAndDunlin);
+      const remoteChosen: { selected: string | null } = { selected: "pelican" };
+      const { result, rerender } = renderHook(({ selected }) => useOtherRunTargetSessions({ api, selected, enabled: true, listShown: true }), {
+        initialProps: remoteChosen,
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect([...result.current.unread]).toEqual([]);
+      sessionsOf.set(null, [{ ...session("r100"), notificationVersion: 1 }]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(pollMs); });
+      return { result, rerender };
+    }
+
+    it("リモートセッションを選んでいるあいだ、このマシンにも印を付ける", async () => {
+      const { result } = await chooseRemoteThenNotifyOnThisMachine();
+      expect([...result.current.unread]).toEqual([null]);
+    });
+
+    it("このマシンを選ぶと印が消え、また離れても、見た通知では付かない", async () => {
+      const { result, rerender } = await chooseRemoteThenNotifyOnThisMachine();
+
+      rerender({ selected: null });
+      expect([...result.current.unread]).toEqual([]);
+
+      rerender({ selected: "pelican" });
+      await act(async () => { await vi.advanceTimersByTimeAsync(pollMs); });
+      expect([...result.current.unread]).toEqual([]);
+    });
   });
 });

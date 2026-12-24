@@ -37,6 +37,8 @@ export type AppActionContext = {
   chooseRunTarget: (alias: string | null) => void;
   // sessionHistory は、前に見ていたセッションへ戻る・進む（useSessionHistory）。
   sessionHistory: Pick<SessionHistoryState, "canGoBack" | "canGoForward" | "go">;
+  // showNextWaitingSession は、次の対応待ちのセッションを開くか、無いことを知らせる（useShowNextWaitingSession）。
+  showNextWaitingSession: () => void;
   // undoCloseSession は、いちばん新しく閉じたセッションを戻す。戻せるものが無いあいだは持たない。
   undoCloseSession?: () => void;
 };
@@ -82,7 +84,7 @@ function neighbourSessionActions({ terminalFace, sidebarSessions, currentSession
 // appActions is what the shortcut actions of the whole app do, as things stand: the ones that cannot act now are
 // left out. A shortcut and the command palette both run these.
 export function appActions(context: AppActionContext): Partial<Record<ShortcutAction, () => void>> {
-  const { terminalFace, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, undoCloseSession } = context;
+  const { terminalFace, activeSessionId, panes, splitBesideActive, navigate, showSession, openPalette, requestSession, toggleNavigation, sessionHistory, showNextWaitingSession, undoCloseSession } = context;
   const showPaneBeside = (delta: number) => () => {
     const neighbour = cycled(panes, activeSessionId === null ? -1 : panes.indexOf(activeSessionId), delta);
     if (neighbour !== undefined) showSession(neighbour);
@@ -101,6 +103,7 @@ export function appActions(context: AppActionContext): Partial<Record<ShortcutAc
     ...neighbourSessionActions(context),
     ...(sessionHistory.canGoBack ? { navigateBack: () => sessionHistory.go("back") } : {}),
     ...(sessionHistory.canGoForward ? { navigateForward: () => sessionHistory.go("forward") } : {}),
+    nextWaitingSession: showNextWaitingSession,
     ...runTargetActions(context),
   };
 }

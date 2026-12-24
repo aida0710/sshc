@@ -32,6 +32,11 @@ describe("defaultBindings", () => {
     }
   });
 
+  it("Alt+Shift+Home で次の対応待ちのセッションへ移る。Shift の無い Alt+Home（ブラウザのホームページ）は取らない", () => {
+    expect(matchesShortcut(keyDown("Home", { altKey: true, shiftKey: true }), "nextWaitingSession", defaultBindings)).toBe(true);
+    expect(matchesShortcut(keyDown("Home", { altKey: true }), "nextWaitingSession", defaultBindings)).toBe(false);
+  });
+
   it("前後に見ていたセッションへは、Alt+[／] でも移れる", () => {
     expect(matchesShortcut(keyDown("[", { altKey: true }), "navigateBack", defaultBindings)).toBe(true);
     expect(matchesShortcut(keyDown("]", { altKey: true }), "navigateForward", defaultBindings)).toBe(true);

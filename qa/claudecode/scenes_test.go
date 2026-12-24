@@ -17,6 +17,7 @@ const (
 	enter      = "\r"
 	escape     = "\x1b"
 	downArrow  = "\x1b[B"
+	pageUp     = "\x1b[5~"
 	rightArrow = "\x1b[C"
 )
 
@@ -32,6 +33,8 @@ type scene struct {
 	sizes     []screenSize
 	messages  func() http.Handler
 	arguments []string
+	// streamsText は、返事を、書き終わる前から画面に出させるかである（claudeCodeStart）。
+	streamsText bool
 	// play は、起動した Claude Code を、見本にする画面まで進める。
 	play func(s *session)
 }
@@ -120,6 +123,41 @@ func refuses() http.Handler {
 	})
 }
 
+// limitsRate は、待てば通るエラーを返し続ける Messages API である。
+func limitsRate() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		writeError(w, "rate_limit_error", "Too many requests")
+	})
+}
+
+// dropsConnections は、答えずに接続を切り続ける Messages API である。
+func dropsConnections() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if connection, _, err := http.NewResponseController(w).Hijack(); err == nil {
+			_ = connection.Close()
+		}
+	})
+}
+
+// shortReply は、画面に収まる書きかけの返事で、longReply は、始まりが画面の上へ流れる長さのものである。どちらも
+// partialReplyEnd の行まで画面に出る。Claude Code は、書いている途中の行を、改行が来るまで出さない。
+const partialReplyEnd = "This is the last whole line so far"
+
+var (
+	shortReply = "## How it works\n\nThe order comes from `entryOrder.ts`. It has two steps, and each of them runs before the list is drawn.\n\n" +
+		"- Folders come first\n- Files follow by name\n\n```ts\nreturn left.name.localeCompare(right.name);\n```\n\n" + partialReplyEnd + "\nand this one is"
+	longReply = strings.Repeat("It reads the folder and sorts the entries.\n\n", 20) + partialReplyEnd + "\nand this one is"
+)
+
+// retryWithReason は、再試行の知らせに理由が出る回である。2回目までは「API error」とだけ出る（2.1.357 で確認）。
+const retryWithReason = "attempt 4/"
+
+func writesPartOf(reply string) func() http.Handler {
+	return func() http.Handler { return stopsWritingAfter(reply) }
+}
+
 // menuFooter は、メニューのフッター（"esc to cancel" か "esc to close"）の始まりである。コマンドの候補の一覧には出ない。
 const menuFooter = "esc to c"
 
@@ -206,6 +244,28 @@ var scenes = []scene{
 	{name: "queued-message", folder: folderInputEmpty, sizes: desktopAndPhone, messages: neverAnswers, play: func(s *session) {
 		s.ask("hello", "esc to interrupt")
 		s.ask("one more thing", "queued messages")
+	}},
+	{name: "writing-short-reply", folder: folderTurnReplying, sizes: desktopAndPhone, streamsText: true, messages: writesPartOf(shortReply), play: func(s *session) {
+		s.ask("explain it", partialReplyEnd)
+	}},
+	{name: "writing-long-reply", folder: folderTurnReplying, sizes: desktopAndPhone, streamsText: true, messages: writesPartOf(longReply), play: func(s *session) {
+		s.ask("explain it", partialReplyEnd)
+	}},
+	{name: "scrolled-back-while-writing", folder: folderTurnNeither, sizes: desktopAndPhone, streamsText: true, messages: writesPartOf(longReply), play: func(s *session) {
+		s.ask("explain it", partialReplyEnd)
+		s.press(pageUp, "Jump to bottom")
+	}},
+	{name: "writing-without-showing-it", folder: folderTurnNeither, sizes: desktopAndPhone, messages: writesPartOf(shortReply), play: func(s *session) {
+		s.ask("explain it", "tokens)")
+	}},
+	{name: "running-a-tool", folder: folderTurnNeither, sizes: desktopAndPhone, arguments: []string{"--allowedTools", "Bash"},
+		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": "sleep 20", "description": "Wait"}}),
+		play:     func(s *session) { s.ask("wait a little", "$ sleep 20") }},
+	{name: "retrying-after-rate-limit", folder: folderTurnRetrying, sizes: desktopAndPhone, messages: limitsRate, play: func(s *session) {
+		s.ask("hello", retryWithReason)
+	}},
+	{name: "retrying-after-lost-connection", folder: folderTurnRetrying, sizes: desktopAndPhone, messages: dropsConnections, play: func(s *session) {
+		s.ask("hello", retryWithReason)
 	}},
 	{name: "typed", folder: folderInputTyped, sizes: desktopAndPhone, messages: replies(), play: func(s *session) {
 		s.press("half typed", "half typed")

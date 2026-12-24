@@ -7,7 +7,7 @@ export type SessionShortcutRequest = SessionShortcut & { serial: number };
 
 // Application-wide keyboard shortcuts (appActions). Listened for in the capture phase so that xterm never turns
 // one of them into SSH input.
-export function useAppShortcuts({ enabled, shortcuts, terminalFace, sidebarSessions, currentSession, activeSessionId, panes, splitBesideActive, navigate, showSession, showSessionOnRunTarget, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, undoCloseSession }: AppActionContext & {
+export function useAppShortcuts({ enabled, shortcuts, terminalFace, sidebarSessions, currentSession, activeSessionId, panes, splitBesideActive, navigate, showSession, showSessionOnRunTarget, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, showNextWaitingSession, undoCloseSession }: AppActionContext & {
   enabled: boolean;
   shortcuts: Bindings;
 }) {
@@ -30,7 +30,7 @@ export function useAppShortcuts({ enabled, shortcuts, terminalFace, sidebarSessi
       }
       const actions = appActions({
         terminalFace, sidebarSessions, currentSession, activeSessionId, panes, splitBesideActive, navigate, showSession, showSessionOnRunTarget, openPalette, requestSession, toggleNavigation,
-        runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, ...(undoCloseSession === undefined ? {} : { undoCloseSession }),
+        runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, showNextWaitingSession, ...(undoCloseSession === undefined ? {} : { undoCloseSession }),
       });
       const pressed = (Object.keys(actions) as ShortcutAction[]).find((action) => matchesShortcut(event, action, shortcuts));
       const held = heldShortcutActions.some((action) => matchesShortcut(event, action, shortcuts));
@@ -42,5 +42,5 @@ export function useAppShortcuts({ enabled, shortcuts, terminalFace, sidebarSessi
     // Capture before xterm translates an application shortcut into SSH input.
     document.addEventListener("keydown", handleShortcut, true);
     return () => document.removeEventListener("keydown", handleShortcut, true);
-  }, [enabled, shortcuts, navigate, sidebarSessions, currentSession, activeSessionId, panes, splitBesideActive, showSession, showSessionOnRunTarget, terminalFace, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, undoCloseSession]);
+  }, [enabled, shortcuts, navigate, sidebarSessions, currentSession, activeSessionId, panes, splitBesideActive, showSession, showSessionOnRunTarget, terminalFace, openPalette, requestSession, toggleNavigation, runTargets, selectedRunTarget, chooseRunTarget, sessionHistory, showNextWaitingSession, undoCloseSession]);
 }

@@ -628,6 +628,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/terminal/sessions/{id}/forwards/{forwardId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts a forward saved on the run target {alias} again when it could not be opened, as retryTerminalForward does. The run target listens for it, not this machine. */
+        post: operations["remoteEngineRetryTerminalForward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/terminal/shell-profiles": {
         parameters: {
             query?: never;
@@ -1224,6 +1241,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["stopTerminalForward"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{id}/forwards/{forwardId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts a saved forward that could not be opened again, on the session's existing connection and under the same id. A forward that is already open is left as it is. SSH agent forwarding cannot be started again, because it is asked for before the shell starts. */
+        post: operations["retryTerminalForward"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5212,6 +5246,7 @@ export interface components {
                 previousSession: string[];
                 navigateBack: string[];
                 navigateForward: string[];
+                nextWaitingSession: string[];
                 nextPane: string[];
                 previousPane: string[];
                 splitRight: string[];
@@ -7670,6 +7705,39 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    remoteEngineRetryTerminalForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+                id: string;
+                forwardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run target's sessions after opening the forward */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     remoteEngineListLocalShellProfiles: {
         parameters: {
             query?: never;
@@ -8793,6 +8861,33 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The session list after closing the selected forward */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    retryTerminalForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                forwardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session list after opening the selected forward */
             200: {
                 headers: {
                     [name: string]: unknown;

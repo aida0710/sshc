@@ -6,7 +6,7 @@ import { chooseTabRunTarget, forgetRemovedRunTarget, useTabRunTarget } from "../
 import { failureCode } from "../api/client";
 import { runTargetFailure, type RunTargetFailure } from "./runTargetProblem";
 import { useRemoteVaultUnlock, type RemoteVaultUnlockState } from "./useRemoteVaultUnlock";
-import { useOtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
+import { useOtherRunTargetSessions, type OtherRunTargetSessions, type RunTargetSessions } from "./useOtherRunTargetSessions";
 
 export type RunTargetsState = {
   // engines are the SSH hosts whose engine was added as a run target.
@@ -32,9 +32,9 @@ export type RunTargetsState = {
   api: RemoteEnginesApi;
   localVersion: string;
   vaultUnlock: RemoteVaultUnlockState;
-  // unread は、選んでいないリモートセッションのうち、このブラウザが前に読んだあとにターミナルが通知を
-  // 受けたもの（useOtherRunTargetSessions）。
-  unread: ReadonlySet<string>;
+  // unread は、選んでいない sshc エンジン（null はこのマシン）のうち、このブラウザが前に読んだあとにターミナルが
+  // 通知を受けたもの（useOtherRunTargetSessions）。
+  unread: OtherRunTargetSessions["unread"];
   // others は、選んでいない sshc エンジン（接続しているリモートセッションと、リモートセッションを選んでいるあいだの
   // このマシン）のセッションである。状態ごとの並びと、畳んだサイドバーの点が読む。
   others: readonly RunTargetSessions[];

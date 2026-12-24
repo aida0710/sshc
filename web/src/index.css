@@ -1384,9 +1384,14 @@ select:not([multiple]):not([size]) {
 .sshc-terminal-dimmable[data-inactive-pane] {
   opacity: var(--inactive-pane-opacity);
 }
-.sshc-terminal-dimmable[data-offline] {
+.sshc-terminal-dimmable[data-offline],
+.sshc-conversation-dimmable[data-offline] {
   opacity: 0.4;
   filter: saturate(0.5);
+}
+/* 切れているあいだのチャットの会話（conversation/ConversationPanel.tsx）も、ターミナルと同じ薄さで残す。 */
+.sshc-conversation-dimmable {
+  transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter);
 }
 /* プログラムの背景色（terminal/programBackground.ts）。Vim などが塗った地の色を、ターミナルの余白（.xterm の
    padding と、行に満たない下の端）にも使い、ペインを1色に見せる。背景の画像より優先する。プログラムのマスが画像を

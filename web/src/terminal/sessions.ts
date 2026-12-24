@@ -45,6 +45,8 @@ export type TerminalSessionsState = {
   // null while it lists them. remoteRefusalAt is when it last refused.
   remoteRefusal: ApiError | null;
   remoteRefusalAt: Date | null;
+  // openingRefused は、ユーザーがセッションを開こうとして断られ、そのあと一覧をまだ読めていないかである。
+  openingRefused: boolean;
   // opening is true while a session is being opened. On a run target that may
   // last as long as the SSH connection to it takes to fail.
   opening: boolean;
@@ -115,12 +117,13 @@ export function useTerminalSessions(
     setOperationProblem((current) => current.api === api ? { api, text } : current);
   }, [api]);
   const dismissProblem = useCallback(() => setProblem(""), [setProblem]);
-  const [listFailure, setListFailure] = useState<{ api: TerminalSessionsApi; error: ApiError; at: Date } | null>(null);
+  const [listFailure, setListFailure] = useState<{ api: TerminalSessionsApi; error: ApiError; at: Date; whileOpening: boolean } | null>(null);
   // The terminal area must never attribute the previous engine's refusal
   // to the newly selected one, even before the reset effect has run.
   const currentFailure = listFailure?.api === api ? listFailure : null;
   const remoteRefusal = currentFailure?.error ?? null;
   const remoteRefusalAt = currentFailure?.at ?? null;
+  const openingRefused = currentFailure?.whileOpening ?? false;
   // answeredApi is the engine whose answer `sessions` holds. The previous
   // engine's list is not handed out under a new one, not even in the render
   // that switches, before the reset below has run.
@@ -178,7 +181,8 @@ export function useTerminalSessions(
       // one with no sessions. This machine's own list keeps failing quietly:
       // the next poll reads it again.
       if (isCurrent() && isRunTargetRefusal(error)) {
-        setListFailure({ api, error, at: new Date() });
+        // 開こうとして断られたことは、一覧を読めるまで言い続ける。
+        setListFailure((before) => ({ api, error, at: new Date(), whileOpening: before?.api === api && before.whileOpening }));
       }
     } finally {
       if (isCurrent()) setAnsweredApi(api);
@@ -286,7 +290,7 @@ export function useTerminalSessions(
         void refresh();
         return { session: opened.session };
       } catch (error) {
-        if (isRunTargetRefusal(error)) setListFailure({ api, error, at: new Date() });
+        if (isRunTargetRefusal(error)) setListFailure({ api, error, at: new Date(), whileOpening: true });
         return { error };
       } finally {
         setPendingOpens((current) => Math.max(0, current - 1));
@@ -517,7 +521,7 @@ export function useTerminalSessions(
   return {
     sessions: loaded ? sessions : noSessions,
     closed: loaded ? closed : noClosedSessions,
-    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, opening: pendingOpens > 0, loaded, restoreOffer,
+    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, openingRefused, opening: pendingOpens > 0, loaded, restoreOffer,
     rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, undoClose, closeAll, refresh, markExited,
     programStateChanged, moveSession,
   };

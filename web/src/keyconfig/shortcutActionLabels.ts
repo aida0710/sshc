@@ -20,6 +20,7 @@ export const shortcutActionLabels: Record<ShortcutAction, MessageKey> = {
   previousSession: "shortcuts.previousSession",
   navigateBack: "shortcuts.navigateBack",
   navigateForward: "shortcuts.navigateForward",
+  nextWaitingSession: "shortcuts.nextWaitingSession",
   nextPane: "shortcuts.nextPane",
   previousPane: "shortcuts.previousPane",
   splitRight: "shortcuts.splitRight",

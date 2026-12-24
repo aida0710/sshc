@@ -30,16 +30,17 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   };
 }
 
-function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true }: {
+function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true, offline = false }: {
   programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
   mobile?: boolean;
   given?: ConversationActions;
   enterSends?: boolean;
   autoLoadEarlier?: boolean;
+  offline?: boolean;
 } = {}) {
   const onLoadEarlier = vi.fn();
   const focusComposerField = vi.fn();
-  render(<ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={focusComposerField} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} mobile={mobile} enterSends={enterSends} actions={given} />);
+  render(<ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={focusComposerField} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} offline={offline} mobile={mobile} enterSends={enterSends} actions={given} />);
   return Object.assign(given, { onLoadEarlier, focusComposerField });
 }
 
@@ -97,6 +98,21 @@ describe("ConversationPanel", () => {
     });
     expect(screen.getByText("git push origin main")).toBeInTheDocument();
     expect(within(screen.getByRole("log")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Answer in the terminal"]);
+  });
+
+  it("切れているあいだは、許可のカードを残したまま、答えを受けない", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "git push origin main", state: "pending" }) },
+    ]), { offline: true, programStatus: { state: "blocked", kind: "permission", version: 1, changedAt: "2026-12-08T09:00:00Z" } });
+    expect(screen.getByText("Allow Bash to run?")).toBeInTheDocument();
+    expect(screen.getByText("Allow").closest("[inert]")).not.toBeNull();
+  });
+
+  it("切れているあいだは、作業中とも言わず、止めるボタンも出さない", () => {
+    const working = { state: "working", version: 1, changedAt: "2026-12-08T09:00:00Z" } as const;
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "直して" }]), { offline: true, programStatus: working });
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
   it("ターミナルの確認の選択肢が読めたら、その選択肢で答えさせる", async () => {

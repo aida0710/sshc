@@ -1,0 +1,24 @@
+
+[38;2;215;119;87m ▐[48;2;0;0;0m▛███▛█[m   [1mClaude Code[m [38;2;168;168;168mv2.1.357[m
+[38;2;215;119;87m▝▜[48;2;0;0;0m█████[49m█▀[m  [38;2;168;168;168mOpus 5.6 · API Usage Billing[m
+[38;2;215;119;87m ▝▝   ▝▝ [m  [38;2;168;168;168m~/project[m
+
+[38;2;215;119;87m▎[m [1mAuto mode is now Claude Code's default permission mode.[m
+[38;2;215;119;87m▎[m [38;2;168;168;168mAuto mode lets Claude handle permission prompts automatically. Claude checks [m
+[38;2;215;119;87m▎[m [38;2;168;168;168meach tool call for risky actions and prompt injection before executing, runs [m
+[38;2;215;119;87m▎[m [38;2;168;168;168mthe ones it assesses as lower-risk, and blocks the rest.[m
+[38;2;215;119;87m▎[m [38;2;168;168;168m]8;id=awvmy8;https://code.claude.com/docs/en/permission-modeshttps://code.claude.com/docs/en/permission-modes[m]8;;
+
+[38;2;168;168;168;48;2;50;50;50m❯ [38;2;255;255;255mhello[39m                                                                         [m
+
+
+
+
+
+
+[38;2;255;107;128m✻[m [38;2;255;107;128mConnection dropped (ECONNRESET)[38;2;168;168;168m · retrying in 4s · attempt 4/10[m
+                                                            [38;2;168;168;168m◐ medium · /effort[m
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────[m
+[38;2;168;168;168m❯ [39;7m [m
+[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────[m
+  [38;2;255;193;7m⏵⏵ auto mode on[38;2;168;168;168m (shift+tab to cycle) · esc to interrupt · ← for agents[m

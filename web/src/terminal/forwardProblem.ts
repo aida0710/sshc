@@ -25,12 +25,19 @@ function forwardProblemIsSpecific(problem: string): boolean {
   return problem !== "failed" && Object.hasOwn(forwardProblems, problem);
 }
 
+// specificForwardProblem は、待ち受けを開けなかった操作の失敗から、何が起きたかを言える理由の語を取り出す。無ければ空。
+export function specificForwardProblem(caught: unknown): string {
+  if (!(caught instanceof ApiError) || caught.code !== "terminal_forward_bind_failed") return "";
+  const reason = caught.problem?.reason ?? "";
+  return forwardProblemIsSpecific(reason) ? reason : "";
+}
+
 // describeForwardFailure は、転送を始める・止める操作が断られた理由の言い方である。
 export function describeForwardFailure(t: Translate, caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.code === "terminal_forward_bind_failed") {
-      const reason = caught.problem?.reason ?? "";
-      if (forwardProblemIsSpecific(reason)) return describeForwardProblem(t, reason);
+      const reason = specificForwardProblem(caught);
+      if (reason !== "") return describeForwardProblem(t, reason);
       if (caught.problem?.detail) return t("terminal.forwardStartFailed", { detail: caught.problem.detail });
     }
     // 開く前に確かめた転送先へ、接続先からつなげなかった（checkDestination）。

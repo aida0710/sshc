@@ -81,6 +81,22 @@ describe("useTerminalSessions", () => {
     },
   );
 
+  it("holds that opening a session was refused until a listing succeeds", async () => {
+    const unreachable = new ApiError("remote_engine_unreachable", 502, null);
+    const terminalSessions = vi.fn().mockResolvedValueOnce(list).mockRejectedValueOnce(unreachable).mockRejectedValueOnce(unreachable).mockResolvedValue(list);
+    const client = api({ terminalSessions, openTerminalSession: vi.fn().mockRejectedValue(unreachable) });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.openingRefused).toBe(false);
+    await act(async () => { await result.current.open({ kind: "shell" } as never); });
+    expect(result.current.openingRefused).toBe(true);
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.openingRefused).toBe(true);
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.openingRefused).toBe(false);
+  });
+
   it("does not hold a failure that is not a run target refusal", async () => {
     const terminalSessions = vi.fn().mockRejectedValue(new ApiError("internal_error", 500, null));
     const client = api({ terminalSessions });

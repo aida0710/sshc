@@ -28,6 +28,7 @@ const actionKeywords: Record<ListedAction, string> = {
   previousSession: "previous session connection switch 前 セッション 切り替え",
   navigateBack: "back history previous viewed session go 戻る 履歴 前に見ていた セッション",
   navigateForward: "forward history next viewed session go 進む 履歴 セッション",
+  nextWaitingSession: "next waiting session blocked permission question approve attention 次 対応待ち 許可待ち 入力待ち 回答待ち セッション",
   nextPane: "next pane split 次 ペイン 分割",
   previousPane: "previous pane split 前 ペイン 分割",
   splitRight: "split right pane 右 分割 ペイン 並べる",

@@ -28,6 +28,7 @@ function ShortcutHarness({ ready, openPalette }: { ready: boolean; openPalette: 
     selectedRunTarget: null,
     chooseRunTarget: ignoreNavigation,
     sessionHistory: noSessionHistory,
+    showNextWaitingSession: ignoreNavigation,
   });
   return <p>{ready ? "ready" : "starting"}</p>;
 }
@@ -106,6 +107,7 @@ describe("useAppShortcuts on the terminal screen", () => {
       selectedRunTarget: null,
       chooseRunTarget: ignoreNavigation,
       sessionHistory: noSessionHistory,
+      showNextWaitingSession: ignoreNavigation,
     }));
     return { showSession, requestSession, toggleNavigation, splitBesideActive };
   }
@@ -177,6 +179,7 @@ describe("useAppShortcuts for the remote session", () => {
       selectedRunTarget,
       chooseRunTarget,
       sessionHistory: noSessionHistory,
+      showNextWaitingSession: ignoreNavigation,
     }));
     return chooseRunTarget;
   }
@@ -241,6 +244,7 @@ describe("前後のセッションのキー", () => {
       selectedRunTarget: null,
       chooseRunTarget: ignoreNavigation,
       sessionHistory: noSessionHistory,
+      showNextWaitingSession: ignoreNavigation,
     }));
     return showSessionOnRunTarget;
   }
@@ -292,6 +296,7 @@ describe("useAppShortcuts for the session history", () => {
       selectedRunTarget: null,
       chooseRunTarget: ignoreNavigation,
       sessionHistory: { ...history, go },
+      showNextWaitingSession: ignoreNavigation,
     }));
     return go;
   }

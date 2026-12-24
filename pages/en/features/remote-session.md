@@ -111,7 +111,9 @@ When the host stops answering while you use a terminal, sshc checks the connecti
 
 ## When the host cannot be reached
 
-While the session list cannot be read from the chosen host's engine, the middle of the terminal area says what happened and what you can do. It is not a dialog: the sidebar, **Remote session** and the other screens stay usable.
+While the session list cannot be read from the chosen host's engine, the middle of the terminal area says what happened and what you can do. The sidebar, **Remote session** and the other screens stay usable.
+
+When the connection to the host drops while a session is on the screen, the last screen and the chat stay, dimmed, behind a large dialog that says what happened and has **Reconnect now**. Close it with **×** to read the screen behind, or, on a phone, to go to another screen; the terminal's own notice then says when it tries again. Once the connection is back, the dialog closes by itself and you go on from where you were reading.
 
 It also shows when the list was last tried. The list is read again every few seconds, so this goes away by itself once the host can be reached.
 
@@ -157,7 +159,7 @@ While an action runs, the dialog shows what the host's `sshc` writes as it is wr
 - SSH sessions opened in a remote session can use port forwarding. For Local and Dynamic forwards, the client listens on its `127.0.0.1` and carries each connection to the remote sshc engine. A Remote forward's destination is resolved from the remote sshc engine. These forwards are temporary and cannot be saved to the connection's settings.
 - Quick Commands and sending a command to several sessions also work in remote sessions. The snippets are the remote engine's, and the remote engine fills in their variables and secrets. A command is sent only to sessions on the engine being shown (never across engines).
 - Path preview and **Open current directory in SFTP** for a session opened in a remote session use the files and connections of the sshc engine that runs the session.
-- When a terminal on an engine that is not chosen sends a notification, the **Remote session** button and that engine's row get a mark. Only engines that the client's engine is connected to get marks (sshc does not connect or ask for a password to show one). sshc checks every 15 seconds, so a mark can appear a little late. Choosing that engine clears the mark, and the rows of the sessions that sent notifications get their own unread marks.
+- When a terminal on an engine that is not chosen sends a notification, the **Remote session** button and that engine's row get a mark. Only the client's own engine and the engines it is connected to get marks (sshc does not connect or ask for a password to show one). sshc checks every 15 seconds, so a mark can appear a little late. Choosing that engine clears the mark, and the rows of the sessions that sent notifications get their own unread marks.
 - The host must run macOS or Linux.
 
 ## How it works

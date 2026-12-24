@@ -18,10 +18,15 @@ const lastSearch = { query: "", caseSensitive: false, regex: false };
 // the session, so the addon is bound from inside the terminal effect; the
 // query and settings live in refs as well so the bound callbacks read the
 // latest values without that effect re-running.
-export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
+export function useTerminalSearch({ shortcutActive, covered = false, onOpenRefused, region, returnFocus }: {
   // When set, the shortcut is owned regardless of focus; otherwise only
   // while focus is inside the region.
   shortcutActive: boolean | undefined;
+  // covered は、チャットがターミナルを覆っているかである。検索の欄も見つけた行も覆いの後ろになるので、開かず、開いて
+  // いれば閉じる。
+  covered?: boolean;
+  // onOpenRefused は、覆われているあいだに、コマンドの検索から開こうとしたことを受け取る。
+  onOpenRefused?: () => void;
   region: RefObject<HTMLElement | null>;
   // Called when the bar closes while it holds focus, which would otherwise
   // fall to the page and take the next keystrokes nowhere.
@@ -49,13 +54,27 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
   const openRef = useRef(open);
   openRef.current = open;
 
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
+  const onOpenRefusedRef = useRef(onOpenRefused);
+  onOpenRefusedRef.current = onOpenRefused;
+  useEffect(() => {
+    if (covered) setOpen(false);
+  }, [covered]);
+
   const show = useCallback(() => {
+    if (coveredRef.current) {
+      onOpenRefusedRef.current?.();
+      return;
+    }
     setOpen(true);
     input.current?.focus();
     input.current?.select();
   }, []);
 
   useEffect(() => {
+    // 覆われているあいだはキーを取らない。ブラウザの検索が、チャットの字を探せる。
+    if (covered) return;
     const openSearch = (event: KeyboardEvent) => {
       if (!(shortcutActive ?? region.current?.contains(document.activeElement))) return;
       if (!matchesShortcut(event, "terminalSearch", currentBindings()) || shortcutsBlocked(event)) return;
@@ -65,7 +84,7 @@ export function useTerminalSearch({ shortcutActive, region, returnFocus }: {
     };
     window.addEventListener("keydown", openSearch, true);
     return () => window.removeEventListener("keydown", openSearch, true);
-  }, [shortcutActive, region, show]);
+  }, [shortcutActive, covered, region, show]);
 
   useEffect(() => {
     if (open) refreshRef.current();

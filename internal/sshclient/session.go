@@ -123,11 +123,9 @@ func (s *Session) StartForward(ctx context.Context, request terminal.ForwardRequ
 	if err != nil {
 		return terminal.Forward{}, err
 	}
-	s.mutex.Lock()
-	client, closed := s.client, s.closed
-	s.mutex.Unlock()
-	if client == nil || closed {
-		return terminal.Forward{}, terminal.ErrNotConnected
+	client, err := s.connectedClient()
+	if err != nil {
+		return terminal.Forward{}, err
 	}
 	// 一時転送の成否は呼び出し元へ同期的に返す。ターミナルの出力 pipe へも書くと、
 	// WebSocket の読者がまだ付いていない場面で StartForward 自体が止まり得る。
@@ -172,6 +170,25 @@ func temporaryForwardSpec(request terminal.ForwardRequest) (ForwardSpec, error) 
 		spec.ListenPort = anyFreePort
 	}
 	return spec, nil
+}
+
+// RetryForward は、開けなかった転送を、この接続で開き直す。
+func (s *Session) RetryForward(id string) (terminal.Forward, error) {
+	client, err := s.connectedClient()
+	if err != nil {
+		return terminal.Forward{}, err
+	}
+	return s.forwarded.retry(client, id)
+}
+
+// connectedClient は、転送を開く SSH の接続を返す。もう閉じていれば ErrNotConnected。
+func (s *Session) connectedClient() (*ssh.Client, error) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.client == nil || s.closed {
+		return nil, terminal.ErrNotConnected
+	}
+	return s.client, nil
 }
 
 func (s *Session) StopForward(id string) error { return s.forwarded.stop(id) }

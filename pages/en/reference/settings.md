@@ -119,7 +119,7 @@ Desktop uses a device-local stable port so bookmarks and the installed web app k
 
 ## Keyboard shortcuts
 
-Open **Menu → Keyboard shortcuts** to assign command search, terminal search, copy/paste, previous/next prompt, text size (larger, smaller, reset), quick commands, new session, close session, reopen closed session, previous/next connection, back and forward in session history, previous/next pane of a split, splitting right or below, showing or hiding the navigation, Home, SFTP, and switching the remote session (previous/next and by number). Click a binding and press a chord with Ctrl, Alt or Win (⌘ on a Mac), or a function key. Escape cancels; Tab moves to the next control.
+Open **Menu → Keyboard shortcuts** to assign command search, terminal search, copy/paste, previous/next prompt, text size (larger, smaller, reset), quick commands, new session, close session, reopen closed session, previous/next connection, back and forward in session history, next waiting session, previous/next pane of a split, splitting right or below, showing or hiding the navigation, Home, SFTP, and switching the remote session (previous/next and by number). Click a binding and press a chord with Ctrl, Alt or Win (⌘ on a Mac), or a function key. Escape cancels; Tab moves to the next control.
 
 A key that another action already has is not accepted: the name of that action appears under the field you pressed it in. Press another key, or press **Clear** on that action first. **Clear** also leaves an action without a key.
 
@@ -127,6 +127,7 @@ A key that another action already has is not accepted: the name of that action a
 |---|---|
 | Next session (one down in the sidebar), previous session (one up) | Alt+Shift+Down, Alt+Shift+Up |
 | Back and forward in session history (also Control+Command+Left / Right on a Mac) | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
+| Next waiting session | Alt+Shift+Home |
 | Previous/next remote session | Alt+Shift+PageDown / Alt+Shift+PageUp |
 | Remote session 1 to 9 (Command on a Mac) | Ctrl+1 to Ctrl+9 |
 | Text size (Command on a Mac) | Ctrl+= (also Ctrl+; on a JIS keyboard) for larger, Ctrl+- for smaller and Ctrl+0 to go back to the settings' size |
@@ -140,6 +141,7 @@ Some actions have no default keys because the ones other terminals use (Ctrl+Shi
 - The next and previous session are the ones just below and just above in the sidebar as it is shown. On the last and the first session, the keys do nothing. Sessions in folded workspaces are passed over.
 - Alt+Shift+Up / Down for the next and previous session, and Ctrl+Alt+Left / Right (and Control+Command+Left / Right on a Mac) for session history, do not reach the program in the terminal. If you use a program that needs them, such as Emacs, clear them under **Keyboard shortcuts**. When your Linux desktop switches workspaces with Ctrl+Alt and the arrows, and for Ctrl+Win with Left / Right on Windows (switching virtual desktops), the OS takes them first; use Alt+[ / ] there.
 - Back and forward in session history move to the sessions you were viewing, across workspaces and remote sessions. Closed sessions are skipped, and the sidebar scrolls to the row of the session you land on. The history belongs to the browser tab and is separate from the browser's and Android's Back. Command search lists both too.
+- The next waiting session is one whose program waits for a permission, an answer or a sign-in. Each press goes to the next one in the order of **Waiting** in the sidebar's [list by status](/en/terminal/notifications#group-by-status), and from the last back to the first. For a session on an sshc engine that is not chosen, sshc switches to that engine. When nothing is waiting, sshc says so at the bottom of the screen. On a Mac keyboard without a Home key, fn+Left is Home. Command search lists it too.
 - A remote session's number is its place in the **Remote session** list; the first is localhost. While there is no remote session with a number, its key goes to the program in the terminal, where Ctrl+3 to Ctrl+8 are control characters such as Escape.
 - When the shell marks its prompts through OSC 133 (shell integration), the prompt keys pass over long output to the prompt's line. On mobile, choose it from the terminal's **…** menu.
 - Copy, paste, terminal search, the prompt keys, text size and quick commands apply inside the terminal. Paste retains its normal confirmation and editing flow.

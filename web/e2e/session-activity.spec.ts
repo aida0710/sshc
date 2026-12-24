@@ -68,6 +68,34 @@ test("状態ごとの並びは、待っているセッションを先に並べ�
   await expect(sidebar(page).getByRole("heading", { level: 2 })).toHaveText(["Waiting", "Other"], { timeout: 15_000 });
 });
 
+test("Alt+Shift+Home を押すたびに、状態ごとの並びの順で次の対応待ちのセッションへ移り、無ければ無いことを知らせる", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  const terminal = page.getByRole("region", { name: /^Terminal for / });
+  await openShell(page);
+  await page.keyboard.press("Alt+Shift+Home");
+  await expect(page.getByText("No more sessions are waiting")).toBeVisible();
+
+  for (const marker of ["waits-first", "waits-second"]) {
+    await openShell(page);
+    await typeInTerminal(page, `${reportProgramStatus(`state=blocked:kind=permission:msg=${base64Of(marker)}`)}; read -r _`);
+    await expect(sidebar(page).getByRole("list", { name: "Open sessions" })).toContainText(marker, { timeout: 15_000 });
+  }
+  await openShell(page);
+
+  // 状態ごとの並びは、待ち始めたのが新しいものを上に置く。いちばん下の次は、いちばん上へ戻る。
+  for (const marker of ["waits-second", "waits-first", "waits-second"]) {
+    await terminalKeyboard(page).focus();
+    await page.keyboard.press("Alt+Shift+Home");
+    await expect(terminal).toContainText(base64Of(marker));
+  }
+
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByRole("searchbox").fill("next waiting");
+  await expect(page.getByRole("dialog").getByRole("option").first()).toHaveAccessibleName(/Next waiting session/);
+  await page.keyboard.press("Enter");
+  await expect(terminal).toContainText(base64Of("waits-first"));
+});
+
 test("状態ごとの並びは、ほかのリモートセッションのセッションも並べ、押すとそのリモートセッションに切り替えて開く", async ({ page, installation }) => {
   // pelican のエンジンの要求は、このマシンのエンジンへ送る。同じセッションが、このマシンと pelican の両方に見える。
   await serveEngineFromThisMachine(page, { alias: "pelican" });

@@ -40,6 +40,13 @@ export const defaultBindings = {
   //   置くワークスペースの切り替えは、OS が先に取る。そのときは残りのキーで移る。
   navigateBack: ["Ctrl+Alt+ArrowLeft", "Ctrl+Meta+ArrowLeft", "Alt+["],
   navigateForward: ["Ctrl+Alt+ArrowRight", "Ctrl+Meta+ArrowRight", "Alt+]"],
+  // 次の対応待ちは、前後のセッション（矢印）、前後のリモートセッション（PageUp／PageDown）と同じ Alt+Shift に Home。
+  // 状態ごとの並びで、対応待ちがいちばん上にあるため。
+  // - 字のキーは、Mac の Option が別の字に変えるので使えない。
+  // - Enter、Space、Tab、Esc は、修飾キーが先に離れると、待っている許可の確認にそのまま答えてしまう。Home なら、
+  //   入力の位置が動くだけで済む。
+  // - ブラウザのホームページの Alt+Home（Windows と Linux）とは、Shift で分かれる。
+  nextWaitingSession: ["Alt+Shift+Home"],
   nextPane: [],
   previousPane: [],
   splitRight: [],

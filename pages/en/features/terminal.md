@@ -227,7 +227,7 @@ The record holds connection names, folder paths (with the host's home folder for
 
 ### Scrollback and search
 
-- Scrollback search with `Ctrl/Cmd+F`, with case, regex, match highlighting, and result navigation
+- Scrollback search with `Ctrl/Cmd+F`, with case, regex, match highlighting, and result navigation. It is not available while only Claude Code's chat is shown
 - 1,000–100,000 lines of browser scrollback
 - A 16 KiB–4 MiB engine replay buffer
 - Clearing the screen with `Ctrl+L` in bash or zsh keeps the cleared output in the scrollback (`clear` empties the scrollback too)
@@ -359,15 +359,18 @@ The chat's look is chosen in the same place. Each setting changes only the chat,
 In the chat you can:
 
 - Send what you type to Claude Code. What you send while it works is queued by Claude Code
+- See how the work is going. While Claude Code works, the chat shows the time it has taken and the last lines of the reply being written. When Claude Code retries after an API error, it shows the attempt, the seconds until the next one, and the error
 - Stop the work (while the text box is empty, a stop button takes the place of send)
 - Answer a permission question with the options Claude Code shows in the terminal (Allow or Deny when they cannot be read)
 - Read the plan Claude Code proposes in plan mode, and answer whether to proceed
 - Answer a question from Claude Code by pressing one of its options. When it asks several questions, or one that takes several answers, choose an answer for each and send them with **Send answers**. Answered questions stay in the conversation with the answers you chose
 - Send images. Choose them with the button left of the text box, or paste them into it (PNG, JPEG, GIF, WebP, up to 20 MiB each)
 - Type `/` and pick a command
+- Copy the code in a reply with the button at the top right of its block. In a diff (a `diff` code block), added and removed lines are coloured
 - See the images you pasted and the ones Claude Code read (press one to show it larger)
 - Leave a message half-written. It is still there after you look at another session or reload the page. It is cleared when you send it, close the session, sign out or lock the vault. Attached images are not kept
 - See what waits in the queue. **Stop the work and send now** stops the current work and sends it at once
+- While you read back, go to the latest message with the down arrow above the text box. A dot on it says that a new reply arrived, or that Claude Code is waiting for a permission or an answer
 - Load earlier messages. Scrolling back to the start of the conversation loads them. With that turned off in the settings, **Load earlier messages** at the start of the conversation loads them
 
 On a PC, Enter sends and Shift+Enter starts a new line. Ctrl+Enter (⌘+Enter on a Mac) sends too. With "Send with Enter in the chat on a PC" off in the settings, Enter starts a new line and Shift+Enter sends. A phone follows the text box setting ("Send with Enter in the phone's text box").

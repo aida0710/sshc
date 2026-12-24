@@ -51,6 +51,8 @@ type claudeCodeStart struct {
 	size      screenSize
 	messages  http.Handler
 	arguments []string
+	// streamsText は、返事を、書き終わる前から画面に出させるかである。
+	streamsText bool
 }
 
 // startClaudeCode は、一時の HOME と設定で Claude Code を起動し、入力欄が出るまで待つ。ユーザーの設定と記録には
@@ -71,8 +73,9 @@ func startClaudeCode(t *testing.T, start claudeCodeStart) *session {
 		"customApiKeyResponses": map[string]any{"approved": []string{dummyAPIKey[len(dummyAPIKey)-approvedKeyLength:]}},
 		"projects":              map[string]any{project: map[string]any{"hasTrustDialogAccepted": true}},
 	})
-	// 動きを減らすと、作業中の印が描き続けられず、画面が描き終わったかを見分けられる。
-	writeConfig(t, filepath.Join(config, "settings.json"), map[string]any{"tui": "fullscreen", "prefersReducedMotion": true})
+	// 動きを減らすと、作業中の印が描き続けられず、画面が描き終わったかを見分けられる。ただし、返事は書き終わるまで
+	// 画面に出なくなる（2.1.357 で確認）。返事を書いているあいだは印が無いので、そのときは減らさなくてよい。
+	writeConfig(t, filepath.Join(config, "settings.json"), map[string]any{"tui": "fullscreen", "prefersReducedMotion": !start.streamsText})
 
 	command := exec.Command("claude", start.arguments...)
 	command.Dir = project

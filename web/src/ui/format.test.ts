@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translatorFor } from "../testing/translator";
 import type { Translate } from "../i18n/context";
-import { formatBytes, formatDateTime, formatDuration, formatElapsed, formatOptionalDateTime, formatTimeOfDay } from "./format";
+import { formatBytes, formatDateTime, formatDuration, formatElapsed, formatOptionalDateTime, formatRunningTime, formatTimeOfDay } from "./format";
 
 describe("formatBytes", () => {
   it.each([
@@ -98,6 +98,17 @@ describe("formatOptionalDateTime", () => {
 
   it("formats a recorded moment like formatDateTime", () => {
     expect(formatOptionalDateTime("2026-09-18T04:05:00Z", "en-US")).toBe(formatDateTime("2026-09-18T04:05:00Z", "en-US"));
+  });
+});
+
+describe("formatRunningTime", () => {
+  it.each([
+    [-3, "0:00"],
+    [42.9, "0:42"],
+    [12 * 60 + 5, "12:05"],
+    [60 * 60 + 2 * 60 + 3, "1:02:03"],
+  ])("続いている時間（%d秒）を、秒まで %s と言う", (seconds, expected) => {
+    expect(formatRunningTime(seconds)).toBe(expected);
   });
 });
 

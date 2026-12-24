@@ -13,14 +13,21 @@ import { RunTargetRefusalDetails } from "./RunTargetRefusalDetails";
 import { RunTargetVaultUnlock } from "./RunTargetVaultUnlock";
 import { runTargetRefusalText } from "./runTargetProblem";
 import { sessionListPollIntervalMs } from "./sessions";
+import { RunTargetDisconnectionModal } from "./RunTargetDisconnectionModal";
 import { sectionHeading } from "../ui/form";
 
-// RunTargetRefusalPanel covers the terminal area while the run target's engine
-// refuses to list its sessions. It is not a dialog: the sidebar, the run-target
-// switcher and the other sections stay usable, and what fixes the refusal (the
-// Vault password, the update) is done in the panel itself. The list is still
-// read every few seconds, so the panel goes away by itself once the engine
-// answers.
+// 後ろの画面より先に目に入るよう、モーダルの見出しと印は、パネルより大きくする。
+const sizes = {
+  panel: { row: "gap-3", heading: sectionHeading, reason: "text-sm", badge: "size-9 rounded-md", icon: "size-[18px]" },
+  // 右の余白は、右上の［×］のぶんである。
+  modal: { row: "gap-4 pr-8 mobile-layout:gap-3", heading: "text-xl font-semibold text-ink mobile-layout:text-lg", reason: "text-base mobile-layout:text-sm", badge: "size-12 rounded-inset mobile-layout:size-9", icon: "size-6 mobile-layout:size-[18px]" },
+} as const;
+
+// RunTargetRefusalPanel は、実行先のエンジンがセッションの一覧を断っているあいだ、理由と、それを直す操作（Vault の
+// パスワード、更新、つなぎ直し）を、ターミナルの領域に出す。サイドバー、実行先の切り替え、ほかの画面はそのまま使える。
+// 一覧は数秒ごとに読み続けるので、エンジンが答えると自動で消える。
+//
+// 画面を隠して出す。onDismiss を渡したときは、後ろのターミナルを残すモーダル（RunTargetDisconnectionModal）で出す。
 export function RunTargetRefusalPanel({
   alias,
   refusal,
@@ -34,6 +41,7 @@ export function RunTargetRefusalPanel({
   onOpenVault,
   onOpenEngineInfo,
   onOpenThisMachineUpdate,
+  onDismiss,
 }: {
   alias: string;
   refusal: ApiError;
@@ -52,6 +60,7 @@ export function RunTargetRefusalPanel({
   // onOpenThisMachineUpdate は、このマシンに戻して、このマシンの sshc の更新の画面を開く。古いのがこのマシンの
   // ときに出す。
   onOpenThisMachineUpdate: () => void;
+  onDismiss?: () => void;
 }) {
   const { t, locale } = useLanguage();
   const headingId = useId();
@@ -105,36 +114,43 @@ export function RunTargetRefusalPanel({
       );
   }
 
+  const size = sizes[onDismiss === undefined ? "panel" : "modal"];
+  const content = (
+    <>
+      <div className={`flex items-start ${size.row}`}>
+        <span className={`flex shrink-0 items-center justify-center bg-control text-ink-muted ${size.badge}`}>
+          <Icon name={refusalIcon(refusal.code)} className={size.icon} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id={headingId} className={`${size.heading} break-words`}>{heading}</h2>
+          {reason === "" ? null : <p className={`break-words leading-6 text-ink-muted ${size.reason}`}>{reason}</p>}
+        </div>
+      </div>
+      {refusal.code === "remote_engine_not_running" ? <RemoteEngineStartCommands /> : null}
+      {refusedAt === null ? null : (
+        <p className="flex flex-wrap gap-x-2 text-xs text-ink-muted">
+          <span>{t("runTarget.lastTried")} <time dateTime={refusedAt.toISOString()} className="tabular-nums text-ink">{formatTimeOfDay(refusedAt, locale)}</time></span>
+          <span aria-hidden="true">·</span>
+          <span>{t("runTarget.retrying", { seconds: String(sessionListPollIntervalMs / 1_000) })}</span>
+        </p>
+      )}
+      {actions}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        <button type="button" aria-expanded={detailsShown} aria-controls={detailsId} onClick={() => setDetailsShown(!detailsShown)} className="text-ink-muted underline underline-offset-2 hover:text-ink">
+          {t("runTarget.details")}
+        </button>
+        <button type="button" onClick={onOpenEngineInfo} className="text-ink-muted underline underline-offset-2 hover:text-ink">
+          {t("engineInfo.open")}
+        </button>
+      </div>
+      {detailsShown ? <RunTargetRefusalDetails id={detailsId} refusal={refusal} /> : null}
+    </>
+  );
+  if (onDismiss !== undefined) return <RunTargetDisconnectionModal headingId={headingId} onDismiss={onDismiss}>{content}</RunTargetDisconnectionModal>;
   return (
     <div className="absolute inset-x-0 top-0 bottom-(--mobile-navigation-inset) z-30 flex items-center justify-center overflow-y-auto bg-canvas p-4">
       <section aria-labelledby={headingId} className="flex w-full max-w-lg flex-col gap-4 rounded-lg border border-line bg-card p-5 shadow-card">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-control text-ink-muted">
-            <Icon name={refusalIcon(refusal.code)} className="size-[18px]" />
-          </span>
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id={headingId} className={`${sectionHeading} break-words`}>{heading}</h2>
-            {reason === "" ? null : <p className="break-words text-sm leading-6 text-ink-muted">{reason}</p>}
-          </div>
-        </div>
-        {refusal.code === "remote_engine_not_running" ? <RemoteEngineStartCommands /> : null}
-        {refusedAt === null ? null : (
-          <p className="flex flex-wrap gap-x-2 text-xs text-ink-muted">
-            <span>{t("runTarget.lastTried")} <time dateTime={refusedAt.toISOString()} className="tabular-nums text-ink">{formatTimeOfDay(refusedAt, locale)}</time></span>
-            <span aria-hidden="true">·</span>
-            <span>{t("runTarget.retrying", { seconds: String(sessionListPollIntervalMs / 1_000) })}</span>
-          </p>
-        )}
-        {actions}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <button type="button" aria-expanded={detailsShown} aria-controls={detailsId} onClick={() => setDetailsShown(!detailsShown)} className="text-ink-muted underline underline-offset-2 hover:text-ink">
-            {t("runTarget.details")}
-          </button>
-          <button type="button" onClick={onOpenEngineInfo} className="text-ink-muted underline underline-offset-2 hover:text-ink">
-            {t("engineInfo.open")}
-          </button>
-        </div>
-        {detailsShown ? <RunTargetRefusalDetails id={detailsId} refusal={refusal} /> : null}
+        {content}
       </section>
     </div>
   );
