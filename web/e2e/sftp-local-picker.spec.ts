@@ -57,6 +57,8 @@ test("selects the pinned Local destination beside an SSH host", async ({ page, i
   await second.getByRole("button", { name: "draft.txt" }).dragTo(first.getByLabel(/現在のリモートフォルダへ/));
   const queued = JSON.parse((await putRequest).postData() ?? "{}") as { sourcePath?: string; remotePath?: string; direction?: string };
   expect(queued).toMatchObject({ direction: "remote", sourcePath: "/home/engine/projects/draft.txt", remotePath: "/srv/projects/draft.txt" });
+  // 転送を足すと転送マネージャーが開く。開く前に画面を狭めると、スマホの画面を覆う形で開く。
+  await expect(page.getByRole("button", { name: "転送マネージャーを折りたたむ" })).toBeVisible();
   await second.getByRole("button", { name: "ローカルパスを編集" }).click();
   await expect(second.getByRole("textbox", { name: "sshcエンジン側のファイルパス" })).toHaveValue("/home/engine/projects");
   if (process.env.SSHC_VISUAL_DIR) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/local-shared-toolbar-path-ja.png`, fullPage: true });
