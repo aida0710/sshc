@@ -19,8 +19,14 @@ import type { NavigateLocationOptions } from "../routing/useSectionRoute";
 
 type ConnectionListActionsOptions = {
   overview: Overview | null;
-  // 狭い画面では、右側（グループの編集）を開くと一覧が隠れるので、［編集］で開いたときだけ出す。
-  compact: boolean;
+  // editorBesideList は、絞り込んだグループの編集を、一覧の横に出すかである。出さなければ、［編集］で開いたときだけ出す。
+  editorBesideList: boolean;
+  // groupDraftDirty は、グループの編集に保存していない変更があるかである。横に出せなくなっても、編集を閉じずに残す。
+  groupDraftDirty: boolean;
+  // connectionReplacesList は、接続先の編集か作成が、一覧の代わりに出ているかである。
+  connectionReplacesList: boolean;
+  // onReturnToList は、一覧の代わりに出ているものを閉じて、一覧へ戻る。
+  onReturnToList: () => void;
   selection: HostSelection | null;
   // editingGroup は、「…」の［編集］で開いたグループ（URL が決める）。
   editingGroup: string | null;
@@ -60,7 +66,10 @@ function siblingsOf(nodes: readonly GroupNode[], name: string): string[] | null 
 // 一覧の「…」や帯から開くダイアログの状態を持つ。ダイアログで確かめたあとの書き込みは呼び手の関数を使う。
 export function useConnectionListActions({
   overview,
-  compact,
+  editorBesideList,
+  groupDraftDirty,
+  connectionReplacesList,
+  onReturnToList,
   selection,
   editingGroup: groupInLocation,
   movesDisabled,
@@ -107,14 +116,16 @@ export function useConnectionListActions({
   });
   // 消えたグループを指す URL では、編集欄を開かずに一覧を出す。
   const editingGroup = overview?.groups.some((group) => group.name === groupInLocation) === true ? groupInLocation : null;
-  // 広い画面では、グループを選んで接続先を開いていなければそのグループを出す。
-  const groupEditorName = editingGroup ?? (!compact && selection === null && scope.kind === "group" ? scope.name : null);
+  // 編集を一覧の横に出せれば、グループを選んで接続先を開いていないあいだ、そのグループを出す。
+  const groupEditorName = editingGroup ?? ((editorBesideList || groupDraftDirty) && selection === null && scope.kind === "group" ? scope.name : null);
 
+  // 一覧の代わりに編集が出ているあいだは、閉じて一覧へ戻る。戻らないと、絞り込みを変えても画面が何も変わらない。
   function changeScope(next: Scope) {
     confirmBeforeLeaving(() => {
       setScope(next);
       if (editingGroup !== null) onCloseGroupEditor();
-    }, { connectionDraft: false });
+      else if (connectionReplacesList) onReturnToList();
+    }, { connectionDraft: connectionReplacesList });
   }
 
   // 名前を変えたグループ（とその下のグループ）を絞り込んだり編集したりしていたら、新しい名前へ追わせる。
@@ -143,8 +154,8 @@ export function useConnectionListActions({
     confirmBeforeLeaving(() => {
       setScope({ kind: "group", name });
       clearChecked();
-      // 広い画面では、絞り込んだグループの編集欄が一覧の横に出るので、URL には入れない。
-      if (compact) onEditGroup(name);
+      // 絞り込んだグループの編集が一覧の横に出るなら、URL には入れない。
+      if (!editorBesideList) onEditGroup(name);
       else if (selection !== null) clearTarget();
     }, { connectionDraft: true });
   }

@@ -11,10 +11,10 @@ const labels = {
 } as const;
 
 // 測る画面の幅の範囲。スマホの組み方は字が大きいので、タブレットの幅まで測る。項目名を欄の上に置いても、編集画面が
-// いちばん長い選択肢より狭い幅は測らない。PC のウィンドウの 768〜884px は一覧の右の編集画面が 146〜262px（要る幅は
-// 263px）、タブレットの 600〜616px とスマホの 320〜336px は編集画面が 288〜304px（要る幅は 306px）しか無い。
+// いちばん長い選択肢より狭い幅は測らない。タブレットの 600〜616px とスマホの 320〜336px は、編集画面が 288〜304px
+// （要る幅は 306px）しか無い。
 const screens: readonly { name: string; touch: boolean; widthRanges: readonly WidthRange[] }[] = [
-  { name: "スマホとPC", touch: false, widthRanges: [{ from: 360, to: 760, step: 8 }, { from: 888, to: 1440, step: 8 }] },
+  { name: "スマホとPC", touch: false, widthRanges: [{ from: 360, to: 1440, step: 8 }] },
   { name: "タブレット", touch: true, widthRanges: [{ from: 624, to: 1016, step: 8 }] },
 ];
 

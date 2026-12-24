@@ -9,6 +9,7 @@ import { workspaceListPane } from "../ui/workspaceLayout";
 
 export function ConnectionListPane({
   compact = false,
+  oneColumn = compact,
   overview,
   selection,
   invalidLocation,
@@ -21,7 +22,10 @@ export function ConnectionListPane({
   listAlone = false,
   startTiles = null,
 }: {
+  // compact は、スマホの組み方の一覧（指で押して選ぶ）にするかである。
   compact?: boolean;
+  // oneColumn は、一覧と右側を並べず、開いているほうだけを出すかである。
+  oneColumn?: boolean;
   overview: Overview;
   selection: HostSelection | null;
   invalidLocation: boolean;
@@ -32,7 +36,7 @@ export function ConnectionListPane({
   resizeHandle?: ReactNode;
   // 複数選択とグループの操作。ConnectionTree へそのまま渡す。
   treeOptions?: Omit<ConnectionTreeProps, "overview" | "selected" | "onSelect" | "drag">;
-  // 狭い画面では、右側（接続先やグループの編集）を開いているあいだ一覧を隠す。
+  // oneColumn では、右側（接続先やグループの編集）を開いているあいだ一覧を隠す。
   detailOpen?: boolean;
   // 広い画面で何も開いていないあいだ、一覧がページの幅を全部使う（workspaceColumnsLayout）。
   listAlone?: boolean;
@@ -41,7 +45,7 @@ export function ConnectionListPane({
 }) {
   const t = useTranslate();
   return (
-  <div className={workspaceListPane(compact, detailOpen, { listAlone })}>
+  <div className={workspaceListPane(oneColumn, detailOpen, { listAlone })}>
     {resizeHandle}
     <div className="min-h-0 flex-1">
       {startTiles !== null ? (

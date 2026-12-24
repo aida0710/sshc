@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import type { HostEntry, Notice, Overview } from "../api/config";
 import { useTranslate } from "../i18n/context";
@@ -55,6 +55,8 @@ export type ConnectionTreeProps = {
   onDeclareGroup?: (name: string) => void;
   topBar?: ReactNode;
   bottomBar?: ReactNode;
+  // focusRef は、フォーカスを一覧に置くための ref（useFocusBackInList）。
+  focusRef?: RefObject<HTMLElement | null>;
   // rowColumns lays each row out in columns, for a list that has the whole width (ConnectionRow).
   rowColumns?: ((host: HostEntry) => RowColumns) | undefined;
 };
@@ -90,6 +92,7 @@ export function ConnectionTree({
   onDeclareGroup,
   topBar = null,
   bottomBar = null,
+  focusRef,
   rowColumns,
 }: ConnectionTreeProps) {
   const t = useTranslate();
@@ -246,7 +249,7 @@ export function ConnectionTree({
   }
 
   return (
-    <nav aria-label={t("tree.navLabel")} className="flex h-full min-h-0 flex-col">
+    <nav ref={focusRef} tabIndex={-1} aria-label={t("tree.navLabel")} className="flex h-full min-h-0 flex-col outline-none">
       <section className="flex min-h-0 flex-1 flex-col" aria-label={t("tree.resultsLabel")}>
         {nothingToList ? null : <header className="flex shrink-0 flex-col gap-2 px-3.5 pb-2 pt-3.5">
           <button
