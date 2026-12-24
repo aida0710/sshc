@@ -34,9 +34,11 @@ test("refuses a replayed bootstrap fragment in a fresh browser context", async (
   const second = await browser.newContext();
   const secondPage = await second.newPage();
   await secondPage.goto(installation.url);
-  await expect(secondPage.getByRole("alert")).toContainText(
-    "Secure local session could not be started",
-  );
+  await expect(secondPage.getByRole("alert")).toContainText("This URL was already used or is no longer valid.");
+
+  // 同じタブに新しいURLを貼っても、変わるのは # から後ろだけである。
+  await secondPage.goto(await installation.anotherEntryURL());
+  await expect(secondPage.getByLabel("Master password", { exact: true })).toBeVisible();
   await second.close();
 });
 

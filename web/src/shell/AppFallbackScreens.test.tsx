@@ -39,3 +39,23 @@ it("空き容量が足りずにサインインできないときは、登録し�
   expect(refused).toHaveTextContent("サインインできません。クライアントの空き容量が不足しています。空き容量を増やしてください。");
   expect(refused).not.toHaveTextContent("登録し直してください");
 });
+
+it.each([
+  ["bootstrap_expired", "このURLは期限が切れています。"],
+  ["bootstrap_used", "このURLは使用済みか、無効になっています。"],
+  ["invalid_bootstrap", "このURLは使用済みか、無効になっています。"],
+  ["invalid_bootstrap_fragment", "このURLは一部が欠けています。"],
+])("サインイン用のURLで断られたとき（%s）は、理由と sshc open を示し、効かない［再試行］を出さない", (failure, reason) => {
+  expect(showBootstrapError(failure)).toHaveTextContent(reason);
+
+  expect(screen.getByText("ターミナルで次のコマンドを実行し、表示されたURLを開いてください。")).toBeVisible();
+  expect(screen.getByText("$ sshc open")).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("URLが原因でないときは、［再試行］を出す", () => {
+  showBootstrapError("bootstrap_failed");
+
+  expect(screen.getByRole("button", { name: "再試行" })).toBeVisible();
+  expect(screen.queryByText("$ sshc open")).toBeNull();
+});

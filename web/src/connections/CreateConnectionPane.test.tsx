@@ -222,7 +222,9 @@ describe("CreateConnectionPane", () => {
     });
     await chooseAuthentication(user, "Encrypted password for this connection");
     await user.type(await screen.findByLabelText("Master password"), "a long master password");
-    await user.type(screen.getByLabelText("Confirm master password"), "a long master password");
+    await user.type(screen.getByLabelText("Confirm master password"), "a long master");
+    expect(screen.getByLabelText("Confirm master password")).toHaveAccessibleDescription("The passwords do not match.");
+    await user.type(screen.getByLabelText("Confirm master password"), " password");
     await user.click(screen.getByRole("button", { name: "Create encrypted vault" }));
     await waitFor(() => expect(missing.initialiseVault).toHaveBeenCalledWith("a long master password"));
 

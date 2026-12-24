@@ -7,6 +7,7 @@ import { literalTextEntry } from "../ui/softKeyboard";
 import { keyBarLabelForbiddenPattern, keyBarTextForbiddenPattern, maxKeyBarLabelLength, maxKeyBarTextLength } from "../rules/keyBar.generated";
 import type { KeyBarKey } from "./keySequences";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // CustomKey is a key the person makes: what it shows and what it sends.
 export type CustomKey = { label: string; text: string; enter?: boolean };
@@ -34,6 +35,7 @@ export function CustomKeyDialog({ initial, onSubmit, onCancel }: {
   const [label, setLabel] = useState(initial?.label ?? "");
   const [text, setText] = useState(initial?.text ?? "");
   const [enter, setEnter] = useState(initial?.enter ?? false);
+  useInputLostOnLock(label !== (initial?.label ?? "") || text !== (initial?.text ?? ""));
   const [touched, setTouched] = useState(false);
   const labelRef = useRef<HTMLInputElement>(null);
   const problem = customKeyProblem(t, { label, text });

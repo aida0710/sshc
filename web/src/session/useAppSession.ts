@@ -14,7 +14,7 @@ import type { PasswordVaultStatus } from "../api/vault";
 import { sessionExpired, type SessionState } from "./bootstrap";
 import { confirmRegistrationOnceSaved } from "./confirmRegistration";
 import { reenterSession } from "./sessionReentry";
-import { holdDraftsForLock } from "../routing/draftsAcrossLock";
+import { holdDraftsForLock, type InputLeftOut } from "../routing/draftsAcrossLock";
 import { forgetAllComposerDrafts } from "../terminal/composerDrafts";
 import {
   announceVaultLocked,
@@ -46,6 +46,8 @@ export function useAppSession({
   const [failure, setFailure] = useState("");
   // サインアウトしたのに、このブラウザの登録をエンジンから消せなかった理由の code。
   const [keptRegistration, setKeptRegistration] = useState("");
+  // 直前のロックで、残せずに消えた、保存していない入力。
+  const [discardedByLock, setDiscardedByLock] = useState<InputLeftOut>("nothing");
   const [vaultExists, setVaultExists] = useState(false);
   const [passwordless, setPasswordless] = useState(false);
   // The check below reads this when the page comes back; its effect lives as long as the app is ready.
@@ -140,7 +142,7 @@ export function useAppSession({
 
   // closeForLock は、開いている画面を閉じてロック画面にする。
   const closeForLock = useCallback(() => {
-    if (stateNow.current === "ready") holdDraftsForLock();
+    if (stateNow.current === "ready") setDiscardedByLock(holdDraftsForLock());
     stateNow.current = "locked";
     setState("locked");
   }, []);
@@ -300,6 +302,7 @@ export function useAppSession({
     vaultRecheck,
     failure,
     keptRegistration,
+    discardedByLock,
     vaultExists,
     passwordless,
     minPassphraseLength,

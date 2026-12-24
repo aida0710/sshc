@@ -16,6 +16,7 @@ import { syncSetupStateKeys } from "./syncMessageKeys";
 import type { SyncSetupForm } from "./useSyncSetupForm";
 import { asciiTextEntry, literalTextEntry } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // Bucket settings and the shared key. Until sync is configured this is the
 // whole screen; afterwards it folds away behind "manage settings". Only then is it a <details>: one
@@ -60,6 +61,12 @@ export function SyncSettingsSection({ status, busy, form, exportSection, onCheck
     setEditingSettings,
     setSettingsOpen,
   } = form;
+  // 設定し終えたあとは、［編集］を選ぶまで欄を出さない。保存した値はフォームに残るので、保存した設定と比べる。
+  const bucketEdited = (!status.configured || editingSettings) && (
+    endpoint !== (status.endpoint ?? "") || bucket !== (status.bucket ?? "") ||
+    path !== (status.path ?? "") || region !== (status.region ?? "")
+  );
+  useInputLostOnLock(bucketEdited || [accessKeyId, secretAccessKey, ownKey].some((value) => value !== ""));
   const body = (
       <div className={status.configured ? "flex flex-col gap-5 pt-4" : "flex flex-col gap-[22px]"}>
         <SyncWarning />

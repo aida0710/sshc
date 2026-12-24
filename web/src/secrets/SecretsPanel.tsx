@@ -8,6 +8,7 @@ import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { Button, Notice } from "../ui/surface";
 import { PageHeader, PageStateFrame, phoneCardFrame } from "../ui/page";
+import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/icons";
 import { PanelState } from "../ui/PanelState";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -42,10 +43,20 @@ type SecretsPanelProps = {
 
 // Each kind has a page of its own. title is the same English name as in Menu and the top bar; heading names
 // the list for screen readers; assignmentColumn heads the column that says where each one is used.
-const pages: Record<CredentialKind, { title: MessageKey; heading: MessageKey; assignmentColumn: MessageKey }> = {
-  password: { title: "section.passwords", heading: "secrets.passwordsHeading", assignmentColumn: "secrets.assignedHosts" },
-  key_passphrase: { title: "section.keyPassphrases", heading: "secrets.passphrasesHeading", assignmentColumn: "secrets.colKeysAndHosts" },
-  totp: { title: "section.otp", heading: "secrets.totpHeading", assignmentColumn: "secrets.assignedHosts" },
+// empty と add は、何も保存していないときの見出しと、追加のボタンの名前である。
+const pages: Record<CredentialKind, { title: MessageKey; heading: MessageKey; assignmentColumn: MessageKey; empty: MessageKey; add: MessageKey }> = {
+  password: {
+    title: "section.passwords", heading: "secrets.passwordsHeading", assignmentColumn: "secrets.assignedHosts",
+    empty: "secrets.noPasswords", add: "secrets.addPassword",
+  },
+  key_passphrase: {
+    title: "section.keyPassphrases", heading: "secrets.passphrasesHeading", assignmentColumn: "secrets.colKeysAndHosts",
+    empty: "secrets.noPassphrases", add: "secrets.addPassphrase",
+  },
+  totp: {
+    title: "section.otp", heading: "secrets.totpHeading", assignmentColumn: "secrets.assignedHosts",
+    empty: "secrets.noTOTP", add: "secrets.addTOTP",
+  },
 };
 
 function emptyCredentialList(): CredentialList {
@@ -194,54 +205,61 @@ export function SecretsPanel({
             }}
           />
         ) : null}
-        <section aria-label={t(page.heading)} className={compact ? `${phoneCardFrame} pl-3.5 pr-1.5` : ""}>
-          {rows.length === 0 ? (
-            <p className="py-4 text-sm text-ink-muted">{t("secrets.none")}</p>
-          ) : (
-            <>
-              <div aria-hidden="true" className={`hidden gap-x-3 border-b border-line pb-2 text-xs text-ink-faint @2xl:grid ${columns}`}>
-                <span>{t("secrets.colName")}</span>
-                <span>{t(page.assignmentColumn)}</span>
-                {kind === "totp" ? <span>{t("secrets.colCode")}</span> : null}
-              </div>
-              <ul>
-                {rows.map((row) => {
-                  const panel = openPanel?.rowId === row.id ? openPanel.panel : null;
-                  return (
-                    <CredentialRow
-                      key={row.id}
-                      row={row}
-                      keyHostUsageComplete={credentialList.keyHostUsageComplete}
-                      panel={panel}
-                      api={api}
-                      editPanel={panel === "edit" ? (
-                        <CredentialEditPanel
-                          kind={kind}
-                          name={row.name}
-                          api={api}
-                          onSaved={(list) => {
-                            setCredentialList(list);
-                            setError("");
-                            setOpenPanel(null);
-                            showToast(t("draft.saved"), { tone: "success" });
-                          }}
-                          onClose={() => draftDiscard.confirmBefore(() => setOpenPanel(null))}
-                          onDirtyChange={setEditDirty}
-                        />
-                      ) : null}
-                      actions={{
-                        onOpenPanel: (next) => draftDiscard.confirmBefore(() => setOpenPanel(next === null ? null : { rowId: row.id, panel: next })),
-                        onDelete: () => setPendingDeletion(deletionOf(row)),
-                        onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), t("secrets.unassignTOTPFailed")),
-                      }}
-                    />
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </section>
-        {kind === "totp" ? (
+        {rows.length === 0 ? (adding || error !== "" ? null : (
+          <EmptyState
+            icon="secrets"
+            title={t(page.empty)}
+            action={(
+              <Button kind="primary" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5">
+                <Icon name="plus" className="size-4" />
+                {t(page.add)}
+              </Button>
+            )}
+          />
+        )) : (
+          <section aria-label={t(page.heading)} className={compact ? `${phoneCardFrame} pl-3.5 pr-1.5` : ""}>
+            <div aria-hidden="true" className={`hidden gap-x-3 border-b border-line pb-2 text-xs text-ink-faint @2xl:grid ${columns}`}>
+              <span>{t("secrets.colName")}</span>
+              <span>{t(page.assignmentColumn)}</span>
+              {kind === "totp" ? <span>{t("secrets.colCode")}</span> : null}
+            </div>
+            <ul>
+              {rows.map((row) => {
+                const panel = openPanel?.rowId === row.id ? openPanel.panel : null;
+                return (
+                  <CredentialRow
+                    key={row.id}
+                    row={row}
+                    keyHostUsageComplete={credentialList.keyHostUsageComplete}
+                    panel={panel}
+                    api={api}
+                    editPanel={panel === "edit" ? (
+                      <CredentialEditPanel
+                        kind={kind}
+                        name={row.name}
+                        api={api}
+                        onSaved={(list) => {
+                          setCredentialList(list);
+                          setError("");
+                          setOpenPanel(null);
+                          showToast(t("draft.saved"), { tone: "success" });
+                        }}
+                        onClose={() => draftDiscard.confirmBefore(() => setOpenPanel(null))}
+                        onDirtyChange={setEditDirty}
+                      />
+                    ) : null}
+                    actions={{
+                      onOpenPanel: (next) => draftDiscard.confirmBefore(() => setOpenPanel(next === null ? null : { rowId: row.id, panel: next })),
+                      onDelete: () => setPendingDeletion(deletionOf(row)),
+                      onUnassignTOTP: (host) => void run(() => api.unassignCredential("totp", host), t("secrets.unassignTOTPFailed")),
+                    }}
+                  />
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {kind === "totp" && rows.length > 0 ? (
           <p className="mt-3 text-xs leading-[18px] text-ink-faint">{t("secrets.totpCopyHint")}{t("secrets.totpAssignInConnection")}</p>
         ) : null}
       </div>

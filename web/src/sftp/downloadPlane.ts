@@ -79,6 +79,15 @@ export class DownloadPlane {
 
   async run(id: string): Promise<void> {
     const { ledger } = this.context;
+    try { await this.receiveAndSave(id); }
+    finally {
+      ledger.clearStage(id);
+      ledger.forgetReceivedProgress(id);
+    }
+  }
+
+  private async receiveAndSave(id: string): Promise<void> {
+    const { ledger } = this.context;
     let job = ledger.find(id);
     if (job === undefined) return;
     const sink = await this.sinks.open(job);
@@ -105,10 +114,6 @@ export class DownloadPlane {
     await this.stream(id, sink, chunks);
     job = ledger.find(id);
     if (job === undefined || job.status !== "running") return;
-    if (sink !== null) {
-      await sink.writer.close();
-      this.sinks.release(id);
-    }
     const parts = sink !== null ? [await sink.handle.getFile()] : chunks.map((chunk) => new Uint8Array(chunk));
     let save;
     try { save = await this.api.saveDownload(job.remotePath, job.kind === "folder", parts); }
@@ -153,9 +158,8 @@ export class DownloadPlane {
     let position = 0;
     let uncheckpointedBytes = 0;
 
-    const checkpoint = async (): Promise<ManagedTransferJob> => {
+    const report = async (): Promise<ManagedTransferJob> => {
       if (responseRevision === "") throw new Error("download_revision_missing");
-      if (sink !== null) await this.sinks.checkpoint(sink);
       const acknowledged = await this.api.checkpointDownload(id, position, responseRevision);
       uncheckpointedBytes = 0;
       if (ledger.find(id) !== undefined) this.context.progress(id, position, acknowledged.totalBytes);
@@ -175,7 +179,10 @@ export class DownloadPlane {
         if (responseRevision === "") throw new Error("download_revision_missing");
         // 報告は、次の分が届いてからその手前までにする。sshcエンジンは、送った内容を確かめ終えるまで
         // 最後までの報告を断るが、届いた分が最後かどうかは、ここでは分からないことがある。
-        if (uncheckpointedBytes >= downloadCheckpointInterval(position - uncheckpointedBytes)) await checkpoint();
+        if (uncheckpointedBytes >= downloadCheckpointInterval(position - uncheckpointedBytes)) {
+          if (sink !== null) await this.sinks.checkpoint(sink);
+          await report();
+        }
         if (sink !== null) {
           await sink.writer.write(new Uint8Array(chunk));
           sink.position += chunk.byteLength;
@@ -192,7 +199,9 @@ export class DownloadPlane {
     });
     // 答えが正常に終わっていても、途中までしか届いていないことがある。中継の答えは長さを先に伝えないので、
     // sshcエンジンが最後の報告への答えで言う大きさと比べる。
-    const { totalBytes } = await checkpoint();
+    ledger.setStage(id, "saving");
+    if (sink !== null) await this.sinks.finish(id, sink);
+    const { totalBytes } = await report();
     if (totalBytes >= 0 && position < totalBytes) throw new Error("sftp_connection_lost");
   }
 }

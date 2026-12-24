@@ -350,6 +350,14 @@ describe("the transfer queue", () => {
     expect(screen.getByText("Transferring…")).toBeVisible();
   });
 
+  it("says that a received download is being saved, in its row and in the summary", () => {
+    manager.setJobs([job("whole.iso", { status: "running", stage: "saving" })]);
+    render(<TransferManagerList />);
+    expect(screen.getByText("Saving…")).toBeVisible();
+    expect(screen.getByText("1 saving")).toBeVisible();
+    expect(screen.queryByText("Transferring…")).not.toBeInTheDocument();
+  });
+
   it("says that a transfer waits to reconnect while the engine still lists it as running", () => {
     manager.setJobs([job("cut", { status: "running", stage: "waitingForEngine" })]);
     render(<TransferManagerList />);

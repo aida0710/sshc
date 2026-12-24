@@ -6,8 +6,11 @@ import { openStream, type ReplayReport, type StreamHandlers, type TerminalStream
 // Where the browser stands with the WebSocket behind a terminal. This is
 // separate from the engine-side session state, which the session reports:
 // a connected session can still have a dropped link while the tab was asleep.
+//
+// inputMayBeLost は、つなぎ直したリンクが、切れる前か切れているあいだにユーザーが入力したものを届けられていない
+// かもしれないことである。切れずに付いたリンクと、入力していないリンクには無い。
 export type StreamLink =
-  | { phase: "live" }
+  | { phase: "live"; inputMayBeLost?: true }
   | { phase: "connecting"; attempt: number }
   | { phase: "waiting"; attempt: number; seconds: number }
   | { phase: "stopped"; gone: boolean };
@@ -23,6 +26,11 @@ export const stableStreamResetMs = 10_000;
 
 // The waiting banner counts down in whole seconds.
 const countdownTickMs = 1000;
+
+// silenceNoticedWithinMs は、黙って止まった接続に sshc エンジンが気付いて閉じるまでに掛かる時間を、余裕を見て超える
+// 値である（気付くまでの約8秒と、SSH の接続の上限の30秒）。切れるより前にこれより長く経った入力は、接続が生きている
+// あいだに送ったものなので、届いている。何も返さないキーを打ったきり長く置いたターミナルで、届いていないと言わない。
+export const silenceNoticedWithinMs = 60_000;
 
 export type StreamLinkOptions = Omit<StreamHandlers, "onReplay" | "onOutput" | "onSkipped"> & {
   // parsed is to be called once xterm.js has parsed the chunk; it acknowledges
@@ -51,9 +59,12 @@ export type StreamLinkController = {
   // すでに付け直しているリンクには何もしない。
   attachAfterExit: () => void;
   currentStream: () => TerminalStream | null;
-  // send と sendBinary は、打ったもの・貼り付けたものを今のストリームへ送る。最初のストリームが付く前に打ったものは、
-  // 付くまで持ち、付いたら打った順に送る。
+  // send は、打ったもの・貼り付けたものを今のストリームへ送る。最初のストリームが付く前に打ったものは、付くまで持ち、
+  // 付いたら打った順に送る。届いたか分からないまま切れたら、つなぎ直したときに inputMayBeLost で伝える。
   send: (data: string) => void;
+  // report と sendBinary は、プログラムへの報告（問い合わせへの答え、マウスの動き）を、send と同じ順に並べて送る。
+  // 打ち直すものではないので、届かなくても伝えない。
+  report: (data: string) => void;
   sendBinary: (data: string) => void;
   close: () => void;
 };
@@ -74,6 +85,12 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
   // 付けられなかったときも null にする。つなげずに待つあいだに打ったものを、何秒もあとに付いたシェルへ送ると、
   // 古い打鍵がコマンドとして走る。
   let typedBeforeAttach: ((target: TerminalStream) => void)[] | null = [];
+  // unconfirmedInputAt は、ユーザーが入力したものを最後に送った時刻。そのあとに出力が届くと null に戻す。エンジンは
+  // 入力を受け取ったと答えないので、届いたかどうかは、そのあとに出力が届いたかで見る。
+  let unconfirmedInputAt: number | null = null;
+  // inputMayBeLost は、届いていないかもしれない入力を抱えて切れたか、送る先が無いあいだに入力されたこと。つなぎ直した
+  // ときに1度だけ伝える。
+  let inputMayBeLost = false;
   let closed = false;
   let stopped = false;
   // ended は、プログラムの終了を受け取ってから、次に付け直すまでのあいだ真である。
@@ -97,6 +114,11 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
     const stale = replacing;
     replacing = null;
     stale?.close();
+  };
+
+  const noteLostInput = () => {
+    if (unconfirmedInputAt !== null && Date.now() - unconfirmedInputAt < silenceNoticedWithinMs) inputMayBeLost = true;
+    unconfirmedInputAt = null;
   };
 
   // releaseEnded は、新しいストリームを付ける前に、まだ持っているストリームを手放す。プログラムが終わった
@@ -134,6 +156,7 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
           },
           onOutput: (chunk) => {
             if (muted.has(attached)) return;
+            unconfirmedInputAt = null;
             options.onOutput(chunk, () => attached.acknowledge(chunk.byteLength));
             cursor = (cursor ?? 0) + chunk.byteLength;
           },
@@ -158,6 +181,7 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
           onClose: () => {
             if (muted.has(attached)) return;
             stream = null;
+            noteLostInput();
             options.onClose();
             waitAndReconnect();
           },
@@ -167,12 +191,14 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
         typedBeforeAttach = null;
         for (const deliver of typed) deliver(attached);
         releaseReplaced();
-        options.onLink({ phase: "live" });
+        options.onLink(inputMayBeLost ? { phase: "live", inputMayBeLost } : { phase: "live" });
+        inputMayBeLost = false;
         options.onAttached();
       })
       .catch((error: unknown) => {
         if (request !== attachRequests) return;
         typedBeforeAttach = null;
+        noteLostInput();
         // The stream being replaced could not be attached afresh, so it most likely leads nowhere.
         releaseReplaced();
         if (halted()) return;
@@ -222,13 +248,13 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
   };
   const stopWatchingResumes = whenPageResumes(attachAfresh);
 
-  const deliverTyped = (deliver: (target: TerminalStream) => void) => {
+  // deliverOrHold は、今のストリームか、まだ無ければ最初に付くストリームへ送る。どちらも無ければ捨てて false を返す。
+  const deliverOrHold = (deliver: (target: TerminalStream) => void): boolean => {
     const target = stream ?? replacing;
-    if (target !== null) {
-      deliver(target);
-      return;
-    }
-    typedBeforeAttach?.push(deliver);
+    if (target !== null) deliver(target);
+    else if (typedBeforeAttach !== null) typedBeforeAttach.push(deliver);
+    else return false;
+    return true;
   };
 
   return {
@@ -243,8 +269,12 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
       if (ended && !closed) connect();
     },
     currentStream: () => stream ?? replacing,
-    send: (data) => deliverTyped((target) => target.send(data)),
-    sendBinary: (data) => deliverTyped((target) => target.sendBinary(data)),
+    send: (data) => {
+      if (deliverOrHold((target) => target.send(data))) unconfirmedInputAt = Date.now();
+      else inputMayBeLost = true;
+    },
+    report: (data) => { deliverOrHold((target) => target.send(data)); },
+    sendBinary: (data) => { deliverOrHold((target) => target.sendBinary(data)); },
     close: () => {
       closed = true;
       typedBeforeAttach = null;

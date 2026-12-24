@@ -15,6 +15,8 @@ import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useLoad } from "../ui/useLoad";
 import { useSettingScopeLabel } from "./SettingScopeTag";
 import { isAcceptedButShort, meetsMasterPasswordMinimum } from "../secrets/masterPasswordLength";
+import { newMasterPasswordProblems } from "../secrets/newMasterPasswordProblems";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // isVaultWriteFailure は、エンジンが Vault を保存できずに断ったことを表す code かを返す。
 function isVaultWriteFailure(code: string): boolean {
@@ -43,6 +45,7 @@ export function MasterPasswordSection({ api, onVaultChanged }: {
   const passwordless = vault === null ? null : vault.passwordless ?? false;
   const minPassphraseLength = vault?.minPassphraseLength;
   const [draft, setDraft] = useState<MasterDraft>(emptyDraft);
+  useInputLostOnLock([draft.current, draft.next, draft.confirm].some((value) => value !== ""));
   const save = useAsyncOperation();
 
   function edit(patch: Partial<MasterDraft>) {
@@ -82,6 +85,7 @@ export function MasterPasswordSection({ api, onVaultChanged }: {
   }
 
   const strong = meetsMasterPasswordMinimum(draft.next, minPassphraseLength) && draft.next === draft.confirm;
+  const problems = newMasterPasswordProblems(t, { password: draft.next, confirmation: draft.confirm, minimum: minPassphraseLength });
   const canChange = passwordless !== null && (draft.withoutPassword || strong);
   return (
     <PageSection heading={t("secrets.changeHeading")} meta={scopeLabel("thisMachine")} hint={t("secrets.changeNote")}>
@@ -100,7 +104,7 @@ export function MasterPasswordSection({ api, onVaultChanged }: {
             </FieldRow>
           ) : null}
           {draft.withoutPassword ? null : <>
-            <FieldRow label={t("secrets.newMaster")} interactiveChildren>
+            <FieldRow label={t("secrets.newMaster")} error={problems.password} interactiveChildren>
               <PasswordInput
                 label={t("secrets.newMaster")}
                 value={draft.next}
@@ -108,7 +112,7 @@ export function MasterPasswordSection({ api, onVaultChanged }: {
                 disabled={save.busy}
               />
             </FieldRow>
-            <FieldRow label={t("secrets.confirmMaster")} interactiveChildren>
+            <FieldRow label={t("secrets.confirmMaster")} error={problems.confirmation} interactiveChildren>
               <PasswordInput
                 label={t("secrets.confirmMaster")}
                 value={draft.confirm}

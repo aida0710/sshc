@@ -203,7 +203,13 @@ describe("VPNPanel", () => {
     render(<VPNPanel api={buildApi({ vpnOverview: vi.fn().mockResolvedValue(overview({ profiles: [] })) })} />);
 
     expect(await screen.findByRole("heading", { name: "Add a VPN profile" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "VPN profiles" })).toBeVisible();
+  });
+
+  it("プロファイルが1つも無いときは、空の一覧を挟まずに追加のフォームを出す", async () => {
+    render(<VPNPanel api={buildApi({ vpnOverview: vi.fn().mockResolvedValue(overview({ profiles: [] })) })} />);
+
+    expect(await screen.findByRole("heading", { name: "Add a VPN profile" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "VPN profiles" })).toBeNull();
   });
 
   it("says why VPN routes are unavailable on the remote session's machine in the Android app", async () => {
@@ -730,8 +736,7 @@ describe("VPNPanel", () => {
     expect(removeVPNProfile).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     expect(removeVPNProfile).toHaveBeenCalledWith("tundra");
-    expect(await screen.findByText("None yet.")).toBeVisible();
-    expect(screen.queryByRole("article", { name: "tundra" })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("article", { name: "tundra" })).toBeNull());
   });
 
   it("shows the row as working after the removal is confirmed, and says why the rest wait", async () => {
@@ -755,7 +760,7 @@ describe("VPNPanel", () => {
     const save = within(screen.getByRole("region", { name: "Add a VPN profile" })).getByRole("button", { name: "Save" });
     expect(save).toHaveAttribute("title", "Available once the current operation finishes.");
     await act(async () => answer());
-    expect(await screen.findByText("None yet.")).toBeVisible();
+    expect(screen.queryByRole("article", { name: "tundra" })).toBeNull();
   });
 
   it("shows the route as connecting while it is being opened, holds Connect, and says why the profile cannot be changed meanwhile", async () => {

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
 import { vaultStatus } from "../testing/vaultStatus";
@@ -36,4 +37,32 @@ it.each([
   ["理由の分からない失敗の答えが返った", new ApiError("request_failed", 502, null)],
 ])("エンジンが変更し終えたか分からないとき（%s）は、前のマスターパスワードのままとは言わない", async (_situation, error) => {
   expect(await changeRefusedWith(error)).not.toHaveTextContent("前のマスターパスワードのまま");
+});
+
+it("新しいパスワードと確認が違えば、確認の欄でそう伝える", async () => {
+  render(
+    <LanguageProvider initial="ja">
+      <MasterPasswordSection api={{ passwordVault: vi.fn().mockResolvedValue(vaultStatus()), changeMasterPassword: vi.fn() }} />
+    </LanguageProvider>,
+  );
+  await screen.findByLabelText("現在のマスターパスワード");
+  const confirmation = screen.getByLabelText("新しいマスターパスワード（確認）");
+  await userEvent.type(screen.getByLabelText("新しいマスターパスワード"), "pelican");
+  await userEvent.type(confirmation, "pelicam");
+
+  expect(confirmation).toHaveAccessibleDescription("パスワードが一致しません。");
+});
+
+it("新しいマスターパスワードを入力中にロックすると、消えることを伝える", async () => {
+  render(
+    <LanguageProvider initial="ja">
+      <MasterPasswordSection api={{ passwordVault: vi.fn().mockResolvedValue(vaultStatus()), changeMasterPassword: vi.fn() }} />
+    </LanguageProvider>,
+  );
+  await screen.findByLabelText("現在のマスターパスワード");
+  expect(holdDraftsForLock()).toBe("nothing");
+
+  await userEvent.type(screen.getByLabelText("新しいマスターパスワード"), "x");
+
+  expect(holdDraftsForLock()).toBe("changes");
 });

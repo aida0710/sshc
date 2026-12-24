@@ -33,7 +33,7 @@ function enginesApi(overrides: Partial<RemoteEnginesApi> = {}): RemoteEnginesApi
 
 function targets(overrides: Partial<RunTargetsState> = {}): RunTargetsState {
   return {
-    engines: ["r100"], listed: true, selected: null, problem: null, dismissProblem: vi.fn(), retryProblem: vi.fn(async () => undefined), busy: false,
+    engines: ["r100"], listed: true, selected: null, problem: null, dismissProblem: vi.fn(), retryProblem: vi.fn(async () => undefined), adding: null,
     select: vi.fn(), add: vi.fn(async () => true), remove: vi.fn(async () => undefined),
     api: enginesApi(), localVersion: "v0.53.0", vaultUnlock: vaultUnlockState(),
     engineInfo: { openFor: null, ask: vi.fn(), close: vi.fn() },
@@ -130,6 +130,25 @@ describe("useRunTargets", () => {
     await act(async () => { answer(); await retried; });
     expect(result.current.problem).toBeNull();
     expect(result.current.selected).toBe("r200");
+  });
+
+  it("追加を始めてから接続先が答えるまで、一覧を閉じていても、その接続先に接続中だと出る", async () => {
+    fakeSettingsServer();
+    let answer = () => {};
+    const api = enginesApi({ add: vi.fn(() => new Promise<void>((resolve) => { answer = resolve; })) });
+    const { result } = renderHook(() => useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api }));
+    const switcher = () => <RunTargetSwitcher targets={result.current} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />;
+    const { rerender } = render(switcher());
+    expect(screen.queryByText("Connecting")).not.toBeInTheDocument();
+
+    let added: Promise<unknown> = Promise.resolve();
+    act(() => { added = result.current.add("dunlin"); });
+    rerender(switcher());
+    expect(screen.getByText("Connecting").closest("[role=status]")).toHaveTextContent("dunlin");
+
+    await act(async () => { answer(); await added; });
+    rerender(switcher());
+    expect(screen.queryByText("Connecting")).not.toBeInTheDocument();
   });
 
   it("tries a failed removal again on the same engine", async () => {
@@ -300,6 +319,28 @@ describe("RunTargetSwitcher", () => {
     expect(tryAgain).toHaveAttribute("aria-busy", "true");
     await act(async () => { finish(); });
     expect(tryAgain).not.toHaveAttribute("aria-busy");
+  });
+
+  it("失敗の知らせが出たまま、一覧から別の接続先を追加すると、知らせが消えて接続中と出る", async () => {
+    fakeSettingsServer();
+    const user = userEvent.setup();
+    const add = vi.fn().mockRejectedValueOnce(new ApiError("remote_engine_unreachable", 502, null)).mockImplementationOnce(() => new Promise<void>(() => {}));
+    function LiveSwitcher() {
+      const state = useRunTargets({ translate, enabled: true, localVersion: "v0.53.0", api });
+      return <RunTargetSwitcher targets={state} link={linkState()} aliases={["pelican", "dunlin"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />;
+    }
+    const api = enginesApi({ add });
+    render(<LiveSwitcher />);
+    const addFromList = async (alias: string) => {
+      if (screen.queryByRole("button", { name: /^Add an engine/ }) === null) await user.click(screen.getByRole("button", { name: /^Choose the remote session engine/ }));
+      await user.click(screen.getByRole("button", { name: /^Add an engine/ }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(alias) }));
+    };
+    await addFromList("pelican");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await addFromList("dunlin");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("dunlin").closest("[role=status]")).toHaveTextContent("Connecting");
   });
 
   it("lets the reason an engine could not be added be dismissed", async () => {

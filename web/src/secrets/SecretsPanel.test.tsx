@@ -1,6 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { holdDraftsForLock } from "../routing/draftsAcrossLock";
+import { LanguageProvider } from "../i18n/context";
+import { ja } from "../i18n/messages";
 import { vaultStatus } from "../testing/vaultStatus";
 import { captureNavigationBlocker } from "../testing/navigationBlocker";
 import { SecretsPanel } from "./SecretsPanel";
@@ -188,7 +191,7 @@ describe("SecretsPanel", () => {
     const token = await screen.findByRole("article", { name: "production-otp" });
     expect(await within(token).findByText("222 222")).toBeVisible();
     expect(within(token).queryByText("111 111")).not.toBeInTheDocument();
-    expect(screen.getByText(/choose it under One-time password \(TOTP\) in Basic settings/)).toBeInTheDocument();
+    expect(screen.getByText(/choose the code under One-time password in Basic/)).toBeInTheDocument();
   });
 
   it("opens the codes around the current one under the row from its menu", async () => {
@@ -350,4 +353,40 @@ it("does not show a lock screen when protection was removed before the lock requ
   await userEvent.click(await screen.findByRole("button", { name: "Lock sshc" }));
   await waitFor(() => expect(api.lockVault).toHaveBeenCalled());
   expect(onLock).not.toHaveBeenCalled();
+});
+
+it("OTPの割り当て方は、接続先の画面にある名前で案内する", async () => {
+  render(<LanguageProvider initial="ja"><SecretsPanel api={buildApi()} kind="totp" /></LanguageProvider>);
+
+  const guidance = await screen.findByText(/接続先への割り当ては/);
+
+  expect(guidance).toHaveTextContent(`［${ja["conn.areaBasic"]}］の［${ja["conn.basicTOTP"]}］`);
+});
+
+it.each([
+  ["password", "アカウントパスワードはまだありません", "アカウントパスワードを追加"],
+  ["key_passphrase", "鍵パスフレーズはまだありません", "鍵パスフレーズを追加"],
+  ["totp", "ワンタイムパスワードはまだありません", "ワンタイムパスワードを追加"],
+] as const)("何も無いとき（%s）は、何のページかと追加のボタンを示し、使い方は出さない", async (kind, heading, add) => {
+  const user = userEvent.setup();
+  const credentials = vi.fn().mockResolvedValue({ credentials: [], dedicatedKeyPassphrases: [], keyHostUsageComplete: true });
+  render(<LanguageProvider initial="ja"><SecretsPanel api={buildApi({ credentials })} kind={kind} /></LanguageProvider>);
+
+  expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+  expect(screen.queryByText(/コードを押すとコピーします/)).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: add }));
+  expect(screen.getByRole("region", { name: add })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: heading })).toBeNull();
+});
+
+it("追加する認証情報を入力中にロックすると、消えることを伝える", async () => {
+  const user = userEvent.setup();
+  render(<SecretsPanel api={buildApi()} kind="password" />);
+  await user.click(await screen.findByRole("button", { name: "Add" }));
+  expect(holdDraftsForLock()).toBe("nothing");
+
+  await user.type(screen.getByLabelText("Password"), "x");
+
+  expect(holdDraftsForLock()).toBe("changes");
 });

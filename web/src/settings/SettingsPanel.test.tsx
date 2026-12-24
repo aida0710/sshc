@@ -326,11 +326,11 @@ describe("SettingsPanel", () => {
     const mode = within(region).getByLabelText("Vault auto-lock");
     await waitFor(() => expect(mode).toBeEnabled());
     expect(mode).toHaveValue("idle");
-    expect(within(region).getByLabelText("Time")).toHaveValue(12);
+    expect(within(region).getByLabelText("Time until lock")).toHaveValue(12);
     expect(within(region).getByLabelText("Unit")).toHaveValue("hours");
 
-    await user.clear(within(region).getByLabelText("Time"));
-    await user.type(within(region).getByLabelText("Time"), "45");
+    await user.clear(within(region).getByLabelText("Time until lock"));
+    await user.type(within(region).getByLabelText("Time until lock"), "45");
     await user.selectOptions(within(region).getByLabelText("Unit"), "minutes");
     expect(presetSaved()?.vaultAutoLock).toBeUndefined();
 
@@ -347,7 +347,7 @@ describe("SettingsPanel", () => {
     await waitFor(() => expect(mode).toBeEnabled());
     await user.selectOptions(mode, "restart");
 
-    expect(within(region).queryByLabelText("Time")).toBeNull();
+    expect(within(region).queryByLabelText("Time until lock")).toBeNull();
     expect(within(region).getByText(/remains unlocked until sshc is restarted/i)).toBeVisible();
     await saveSettings(user);
     expect(presetSaved()?.vaultAutoLock).toEqual({ mode: "restart" });
@@ -362,11 +362,11 @@ describe("SettingsPanel", () => {
     const mode = within(region).getByLabelText("Vault auto-lock");
     await waitFor(() => expect(mode).toHaveValue("restart"));
     await user.selectOptions(mode, "idle");
-    await user.clear(within(region).getByLabelText("Time"));
-    await user.type(within(region).getByLabelText("Time"), "1000");
+    await user.clear(within(region).getByLabelText("Time until lock"));
+    await user.type(within(region).getByLabelText("Time until lock"), "1000");
 
     expect(within(region).getByText(/whole number from 1 to 999/i)).toBeVisible();
-    expect(within(region).getByLabelText("Time")).toBeInvalid();
+    expect(within(region).getByLabelText("Time until lock")).toBeInvalid();
     expect(saveButton()).toBeDisabled();
     // Enter saves no more than the button does.
     await user.keyboard("{Enter}");
@@ -379,8 +379,8 @@ describe("SettingsPanel", () => {
 
     const region = screen.getByRole("region", { name: "Vault auto-lock" });
     expect(within(region).getByLabelText("Vault auto-lock")).toBeDisabled();
-    expect(within(region).getByLabelText("Time")).toHaveValue(30);
-    expect(within(region).getByLabelText("Time")).toBeDisabled();
+    expect(within(region).getByLabelText("Time until lock")).toHaveValue(30);
+    expect(within(region).getByLabelText("Time until lock")).toBeDisabled();
     expect(within(region).getByLabelText("Unit")).toBeDisabled();
     expect(within(region).getByText(/without a master password never locks automatically/i)).toBeVisible();
   });
@@ -400,7 +400,7 @@ describe("SettingsPanel", () => {
     render(<SettingsPanel api={buildApi()} page="Vault" />);
 
     const region = screen.getByRole("region", { name: "Vault auto-lock" });
-    const time = within(region).getByLabelText("Time");
+    const time = within(region).getByLabelText("Time until lock");
     await waitFor(() => expect(time).toBeEnabled());
     await user.clear(time);
     await user.type(time, "30");
@@ -418,7 +418,7 @@ describe("SettingsPanel", () => {
     const user = userEvent.setup();
     render(<SettingsPanel api={buildApi()} page="Vault" />);
     const region = screen.getByRole("region", { name: "Vault auto-lock" });
-    const time = within(region).getByLabelText("Time");
+    const time = within(region).getByLabelText("Time until lock");
     await user.clear(time);
     await user.type(time, "1000");
     await user.selectOptions(within(region).getByLabelText("Unit"), "minutes");

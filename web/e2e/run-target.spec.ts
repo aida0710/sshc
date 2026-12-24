@@ -1,8 +1,9 @@
 import { saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
-import { drawnRowFont, markTerminal, terminalKeyboard } from "./support/terminal";
+import { drawnRowFont, markTerminal, terminalKeyboard, terminalRoot } from "./support/terminal";
 import { splitWithMenu } from "./support/splitView";
+import { enlargeText } from "./support/systemFontSize";
 
 const localVersion = "v0.53.0";
 const remoteVersion = "v0.51.0";
@@ -589,6 +590,10 @@ async function visibleBox(element: Locator): Promise<{ right: number; width: num
   });
 }
 
+function bottomOf(box: { y: number; height: number } | null): number {
+  return box!.y + box!.height;
+}
+
 // isShortened は、文字が入りきらず「…」で切られているか。
 async function isShortened(element: Locator): Promise<boolean> {
   return element.evaluate((node) => node.scrollWidth > node.clientWidth);
@@ -645,6 +650,49 @@ test("frames the whole window and names the engine while a remote session is cho
   await page.setViewportSize({ width: 1280, height: 800 });
   await chooseLocalhost(page);
   await expect(frame).toHaveCount(0);
+});
+
+// nameClearancePx は、ラベルの下の端と、名前の文字の上の端とのあいだに要る間。1px ほどでは、文字の上が欠けて見える。
+const nameClearancePx = 2;
+
+test("PCの組み方では、枠のラベルは、その真下に来るセッションの名前に触れない", async ({ page, installation }) => {
+  const longName = "a session whose name is long enough to reach the middle of the window and beyond";
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", longName)] });
+  await openApplication(page, installation);
+  await chooseBastion(page);
+  const label = (await page.locator("[data-remote-session-frame] span").boundingBox())!;
+  const name = page.getByRole("region", { name: /^Terminal for / }).getByText(longName, { exact: true }).first();
+  const letters = await name.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const fontSize = parseFloat(getComputedStyle(element).fontSize);
+    return { left: box.left, right: box.right, top: box.top + (box.height - fontSize) / 2 };
+  });
+  expect(letters.left).toBeLessThan(label.x);
+  expect(letters.right).toBeGreaterThan(label.x + label.width);
+  expect(letters.top - (label.y + label.height)).toBeGreaterThanOrEqual(nameClearancePx);
+});
+
+test("OSのフォントサイズを2倍にしても、スマホのセッションの名前と行き先、ダイアログはラベルに隠れない", async ({ page, installation }) => {
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [sshSession("web")] });
+  await openApplication(page, installation);
+  await chooseBastion(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const terminal = page.getByRole("region", { name: /^Terminal for / });
+  // 見出しがスマホの組み方に作り直されてから拡大する。
+  await expect(terminal.getByRole("button", { name: "Navigation", exact: true })).toBeVisible();
+  await enlargeText(page, 2);
+
+  const label = page.locator("[data-remote-session-frame] span");
+  const labelBottom = async () => bottomOf(await label.boundingBox());
+  const [name, destination] = [terminal.locator("p").nth(0), terminal.locator("p").nth(1)];
+  await expect.poll(async () => (await name.boundingBox())!.y - await labelBottom()).toBeGreaterThanOrEqual(0);
+  const screen = (await terminalRoot(page).boundingBox())!;
+  expect(bottomOf(await destination.boundingBox())).toBeLessThanOrEqual(screen.y);
+
+  await page.keyboard.press("Control+k");
+  const dialogFrame = page.locator(".sshc-modal-frame");
+  await expect(dialogFrame).toBeVisible();
+  expect((await dialogFrame.boundingBox())!.y).toBeGreaterThanOrEqual(await labelBottom());
 });
 
 // スマホのようにキーボードが無ければ、コマンド検索から名前で選ぶ。番号は Slack のワークスペースと同じく、

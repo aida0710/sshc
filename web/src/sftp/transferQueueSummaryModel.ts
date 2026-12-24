@@ -1,9 +1,10 @@
 import type { ManagedTransferJob } from "./transferManager";
 
-export type DisplayedTransferStatus = ManagedTransferJob["status"] | "reconcile";
+export type DisplayedTransferStatus = ManagedTransferJob["status"] | "reconcile" | "saving";
 
 export type TransferQueueCounts = {
   running: number;
+  saving: number;
   queued: number;
   held: number;
   paused: number;
@@ -19,6 +20,7 @@ export type TransferQueueCounts = {
 export function getDisplayedTransferStatus(job: ManagedTransferJob, uploadSourceAvailable: boolean): DisplayedTransferStatus {
   // 途中で止まったことがsshcエンジンに届いていないあいだ、一覧はまだ転送中と言う。
   if (job.stage === "waitingForEngine" && job.status === "running") return "reconnecting";
+  if (job.stage === "saving" && job.status === "running") return "saving";
   if (job.problem === "sftp_reconciliation_required" && job.status !== "running" && job.status !== "reconnecting") return "reconcile";
   if (job.direction === "upload" && !uploadSourceAvailable &&
     (job.status === "queued" || job.status === "paused" || job.status === "reattach" || job.status === "needs_overwrite")) return "reattach";
@@ -32,7 +34,7 @@ export function getTransferQueueSummary(jobs: readonly ManagedTransferJob[], {
   processingStopped: boolean;
   hasUploadSource: (id: string) => boolean;
 }) {
-  const counts: TransferQueueCounts = { running: 0, queued: 0, held: 0, paused: 0, reconnecting: 0, attention: 0, failed: 0, completed: 0, cancelled: 0 };
+  const counts: TransferQueueCounts = { running: 0, saving: 0, queued: 0, held: 0, paused: 0, reconnecting: 0, attention: 0, failed: 0, completed: 0, cancelled: 0 };
   let totalBytes = 0;
   let transferredBytes = 0;
   let bytesPerSecond = 0;

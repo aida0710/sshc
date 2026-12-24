@@ -295,58 +295,55 @@ export function VPNPanel({ api: apiOverride, onNavigationBlockerChange, onNaviga
         </Notice>
       )}
 
-      {showsAndroidAppEngine && overview.profiles.length === 0 ? null : <PageSection
+      {/* まだ1つも無いときは、空の一覧で場所を取らず、すぐ下の追加のフォームを初めに見せる。 */}
+      {overview.profiles.length === 0 ? null : <PageSection
         heading={t("vpn.profilesHeading")}
         meta={t("vpn.profileCount", { count: overview.profiles.length })}
-        {...(overview.profiles.length === 0 ? {} : { hint: t("vpn.connectionsHint") })}
+        hint={t("vpn.connectionsHint")}
       >
-        {overview.profiles.length === 0 ? (
-          <PanelState tone="empty" title={t("vpn.empty")} />
-        ) : (
-          <div>
-            <VPNProfileListHeader />
-            <ul className="divide-y divide-line">
-              {overview.profiles.map((status) => {
-                const name = status.profile.name;
-                return (
-                  <li key={name}>
-                    <VPNProfileRow
-                      status={status}
+        <div>
+          <VPNProfileListHeader />
+          <ul className="divide-y divide-line">
+            {overview.profiles.map((status) => {
+              const name = status.profile.name;
+              return (
+                <li key={name}>
+                  <VPNProfileRow
+                    status={status}
+                    busy={operation.busy}
+                    busyWith={(action) => profileAction.running === profileActionKey(action, name)}
+                    starting={startingProfiles.has(name)}
+                    available={overview.available}
+                    checking={overview.checking}
+                    editing={editingProfile === name}
+                    actions={{
+                      onStart: () => void startProfile(name),
+                      onStop: () => requestDisconnect(name, status.openConnections),
+                      onShowLogs: () => setShownLogs(name),
+                      onEdit: () => openEditor(name),
+                      onRename: () => setPendingRename(name),
+                      onRemove: () => setPendingRemoval(name),
+                    }}
+                  />
+                  {editingProfile === name ? (
+                    <VPNProfileForm
                       busy={operation.busy}
-                      busyWith={(action) => profileAction.running === profileActionKey(action, name)}
-                      starting={startingProfiles.has(name)}
-                      available={overview.available}
-                      checking={overview.checking}
-                      editing={editingProfile === name}
-                      actions={{
-                        onStart: () => void startProfile(name),
-                        onStop: () => requestDisconnect(name, status.openConnections),
-                        onShowLogs: () => setShownLogs(name),
-                        onEdit: () => openEditor(name),
-                        onRename: () => setPendingRename(name),
-                        onRemove: () => setPendingRemoval(name),
+                      editing={status.profile}
+                      revealSecrets={api.revealVPNSecrets}
+                      onSave={updateProfile}
+                      onClose={(forget) => {
+                        const close = () => { forget(); setEditingProfile(""); };
+                        if (editFormDirty) draftDiscard.confirmBefore(close);
+                        else close();
                       }}
+                      onDirtyChange={setEditFormDirty}
                     />
-                    {editingProfile === name ? (
-                      <VPNProfileForm
-                        busy={operation.busy}
-                        editing={status.profile}
-                        revealSecrets={api.revealVPNSecrets}
-                        onSave={updateProfile}
-                        onClose={(forget) => {
-                          const close = () => { forget(); setEditingProfile(""); };
-                          if (editFormDirty) draftDiscard.confirmBefore(close);
-                          else close();
-                        }}
-                        onDirtyChange={setEditFormDirty}
-                      />
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </PageSection>}
 
       {showsAndroidAppEngine ? null : <VPNProfileForm busy={operation.busy} onSave={createProfile} onDirtyChange={setCreateFormDirty} />}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SyncDirection, SyncSetupImportRequest } from "../api/sync";
 import type { MessageKey } from "../i18n/messages";
 import { looksLikeSyncSetupExport } from "./syncSetupExportDocument";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 type SetupImportState = {
   // The exported document, once a file or a QR code has given one. Empty until then.
@@ -18,6 +19,7 @@ const initialState: SetupImportState = { document: "", key: "", direction: "both
 // What the person has given so far to set this machine up from another machine's exported settings.
 export function useSyncSetupImport() {
   const [state, setState] = useState<SetupImportState>(initialState);
+  useInputLostOnLock(state.document !== "" || state.key !== "");
 
   async function readFile(file: File) {
     let text: string;

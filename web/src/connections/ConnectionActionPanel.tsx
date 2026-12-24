@@ -6,6 +6,7 @@ import { Button } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // ConnectionAction は、見出しの「…」から開いて、入力してから書き込む操作である。複製と削除は入力が要らないので
 // ここには無い（複製はすぐ行い、削除は ConfirmDialog で確かめる）。
@@ -46,6 +47,7 @@ export function ConnectionActionPanel({
   const [renameTo, setRenameTo] = useState(identity.alias);
   const [group, setGroup] = useState(currentGroup);
   const [comment, setComment] = useState(initialComment);
+  useInputLostOnLock(renameTo !== identity.alias || comment !== initialComment);
   const [file, setFile] = useState("");
   const pending = usePendingAction<ConnectionAction>();
   // 欄の見出しが、その1つの入力欄の名前になる。

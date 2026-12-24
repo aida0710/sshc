@@ -5,6 +5,7 @@ import { Button, Notice } from "./surface";
 import { ModalShell } from "./ModalShell";
 import { hasOnScreenKeyboard, type asciiTextEntry } from "./softKeyboard";
 import { ActionArea } from "./ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // InputDialog は、名前など1つの値を尋ねる。
 //
@@ -51,6 +52,7 @@ export function InputDialog({
   error?: string;
 }) {
   const [value, setValue] = useState(initialValue);
+  useInputLostOnLock(value !== initialValue);
   const [touched, setTouched] = useState(false);
   const submission = usePendingResult();
   const submitting = submission.pending;

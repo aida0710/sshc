@@ -3,6 +3,7 @@ import type { MessageKey } from "../i18n/messages";
 import { control, fieldErrorText } from "../ui/form";
 import { Button } from "../ui/surface";
 import { literalTextEntry } from "../ui/softKeyboard";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 // ConfigPathTask は、~/.ssh の中のパスを1つ入れて行う操作である。［ファイルを作成］と「…」のメニューから始める。
 export type ConfigPathTask = "createFile" | "createDirectory" | "deleteDirectory" | "rename";
@@ -42,6 +43,7 @@ export function ConfigPathForm({
 }) {
   const t = useTranslate();
   const texts = taskTexts[task];
+  useInputLostOnLock(path !== "");
   const unchanged = path.trim() === "" || (task === "rename" && path.trim() === currentPath);
   return (
     <form

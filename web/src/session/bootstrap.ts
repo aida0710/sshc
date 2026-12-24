@@ -183,13 +183,17 @@ async function renewSession(fetcher: typeof fetch, csrfToken: string): Promise<S
   }
 }
 
+// bootstrapTokenIn は、サインイン用のURLの # から後ろにあるトークンを返す。無ければ空である。
+export function bootstrapTokenIn(location: Pick<Location, "hash">): string {
+  return new URLSearchParams(location.hash.replace(/^#/, "")).get("bootstrap") ?? "";
+}
+
 export async function bootstrapSession(
   location: Pick<Location, "hash" | "pathname" | "search">,
   history: Pick<History, "replaceState">,
   fetcher: typeof fetch,
 ): Promise<SessionState> {
-  const params = new URLSearchParams(location.hash.replace(/^#/, ""));
-  const bootstrap = params.get("bootstrap") ?? "";
+  const bootstrap = bootstrapTokenIn(location);
 
   if (bootstrap === "") {
     const current = loadSessionCSRF();

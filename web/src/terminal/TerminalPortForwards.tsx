@@ -13,6 +13,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { useToast } from "../ui/useToast";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
+import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
 type ForwardApi = Pick<TerminalSessionsApi, "startTerminalForward" | "stopTerminalForward">;
 type SaveApi = Pick<typeof configApi, "overview" | "host" | "save">;
@@ -39,6 +40,7 @@ export function TerminalPortForwards({
   const [kind, setKind] = useState<PortForwardKind>("local");
   const [listenPort, setListenPort] = useState("");
   const [destination, setDestination] = useState("");
+  useInputLostOnLock(listenPort !== "" || destination !== "");
   const [save, setSave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState("");

@@ -3,6 +3,7 @@ import { runsInAndroidApp } from "../android/native";
 import type { RequestFailureDiagnostic } from "../api/client";
 import { storageFailureReason } from "../api/storageFailures";
 import { useTranslate } from "../i18n/context";
+import type { MessageKey } from "../i18n/messages";
 import { sectionPath } from "../routing/sectionRoute";
 import { secondaryAction } from "../ui/form";
 import { EntryScreen } from "../ui/EntryScreen";
@@ -12,9 +13,32 @@ import { withStorageReason } from "../ui/storageFailureMessage";
 import { WorkingMark } from "../ui/WorkingMark";
 import { Button, Notice } from "../ui/surface";
 import { ErrorDiagnosticNotice } from "./ErrorDiagnosticNotice";
+import { useSignInWithPastedURL } from "./useSignInWithPastedURL";
 
 function reloadHere() {
   window.location.replace(window.location.pathname + window.location.search);
+}
+
+// signInURLRefusals は、開いたサインイン用のURLが使えなかった理由の文である。URLは一度しか使えず、新しいものを発行すると
+// 前のものは無効になるので、同じURLを開き直しても入れない。
+const signInURLRefusals: ReadonlyMap<string, MessageKey> = new Map([
+  ["bootstrap_expired", "shell.signInURLExpired"],
+  ["bootstrap_used", "shell.signInURLInvalid"],
+  ["invalid_bootstrap", "shell.signInURLInvalid"],
+  ["invalid_bootstrap_fragment", "shell.signInURLIncomplete"],
+]);
+
+function SignInURLRefusedScreen({ reason }: { reason: MessageKey }) {
+  const t = useTranslate();
+  return (
+    <EntryScreen heading={t("shell.title")} description={<Notice tone="danger">{t(reason)}</Notice>}>
+      <div className="flex flex-col gap-3.5">
+        <p className="text-ui leading-5 text-ink">{t("shell.signInURLRenew")}</p>
+        {/* oxlint-disable-next-line sshc/no-literal-ui-text -- ターミナルで打つコマンドで、どの言語でも同じ */}
+        <CommandBlock>$ sshc open</CommandBlock>
+      </div>
+    </EntryScreen>
+  );
 }
 
 // The engine could not be reached or refused the browser: nothing else is
@@ -26,6 +50,10 @@ export function BootstrapErrorScreen({ failure, requestFailure, version, onClose
   onCloseFailure: () => void;
 }) {
   const t = useTranslate();
+  useSignInWithPastedURL();
+  // Android のアプリは自分で画面を開くので、使う人が開き直すURLは無い。
+  const refusedURL = runsInAndroidApp() ? undefined : signInURLRefusals.get(failure);
+  if (refusedURL !== undefined) return <SignInURLRefusedScreen reason={refusedURL} />;
   // エンジンが保存できないときは、ターミナルから登録し直しても直らない。
   const explanation = storageFailureReason(failure) === null
     ? t("shell.bootstrapFailed")
@@ -52,6 +80,7 @@ export function BootstrapErrorScreen({ failure, requestFailure, version, onClose
 // keptRegistration は、サインアウトで登録を消せなかった理由の code である。消せていれば空である。
 export function SessionEndedScreen({ keptRegistration }: { keptRegistration: string }) {
   const t = useTranslate();
+  useSignInWithPastedURL();
   const description = keptRegistration === "" ? <p role="alert">{t("shell.sessionEnded")}</p> : (
     <div role="alert" className="flex flex-col gap-2">
       <p>{withStorageReason(t, t("shell.registrationKept"), keptRegistration)}</p>

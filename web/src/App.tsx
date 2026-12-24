@@ -542,6 +542,7 @@ export function App({
           minPassphraseLength={session.minPassphraseLength}
           version={version}
           offerSignOut={!runsInAndroidApp()}
+          discardedInput={session.discardedByLock}
           onExists={session.markVaultExists}
           onOpen={session.openVault}
         />

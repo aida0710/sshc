@@ -7,6 +7,7 @@ const countLabelKeys = {
   attention: "sftp.manager.summary.attention",
   failed: "sftp.manager.summary.failed",
   running: "sftp.manager.summary.running",
+  saving: "sftp.manager.summary.saving",
   reconnecting: "sftp.manager.summary.reconnecting",
   paused: "sftp.manager.summary.paused",
   held: "sftp.manager.summary.held",
@@ -17,7 +18,7 @@ const countLabelKeys = {
 
 export function TransferQueueSummary({ summary, id, compact = false }: { summary: TransferQueueSummaryModel; id?: string; compact?: boolean }) {
   const t = useTranslate();
-  const activeTransferCount = summary.counts.running + summary.counts.reconnecting + summary.counts.paused +
+  const activeTransferCount = summary.counts.running + summary.counts.saving + summary.counts.reconnecting + summary.counts.paused +
     summary.counts.held + summary.counts.queued + summary.counts.attention;
   const displayedStatuses = (Object.keys(countLabelKeys) as (keyof TransferQueueCounts)[]).filter((status) =>
     summary.counts[status] > 0 && (activeTransferCount === 0 || (status !== "completed" && status !== "cancelled")));
