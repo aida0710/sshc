@@ -10,10 +10,10 @@ export type DefaultField = { keyword: string; label: MessageKey; placeholder: st
 
 // 既定値として欄を用意する項目。接続先の編集でよく使うものだけを並べ、残りは「その他の設定」に置く。
 export const defaultFields: readonly DefaultField[] = [
-  { keyword: "User", label: "groupEditor.user", placeholder: "deploy" },
-  { keyword: "Port", label: "groupEditor.port", placeholder: "22" },
-  { keyword: "IdentityFile", label: "groupEditor.identityFile", placeholder: "~/.ssh/id_ed25519" },
-  { keyword: "ProxyJump", label: "groupEditor.proxyJump", placeholder: "bastion" },
+  { keyword: "User", label: "conn.basicUser", placeholder: "deploy" },
+  { keyword: "Port", label: "conn.basicPort", placeholder: "22" },
+  { keyword: "IdentityFile", label: "conn.basicPrivateKey", placeholder: "~/.ssh/id_ed25519" },
+  { keyword: "ProxyJump", label: "advanced.jumpVia", placeholder: "bastion" },
 ];
 
 export type GroupDraft = {

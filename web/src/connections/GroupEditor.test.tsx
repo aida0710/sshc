@@ -17,16 +17,23 @@ function renderEditor({ group = { name: "work" }, onSave = vi.fn().mockResolvedV
 }
 
 describe("GroupEditor", () => {
+  it("names the settings as the editor of a connection does", () => {
+    renderEditor();
+    for (const label of ["User", "Port", "SSH private key", "Connect through"]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+  });
+
   it("takes no typing while the changes are being saved, so that reading them back drops nothing", async () => {
     const user = userEvent.setup();
     let finish: (saved: boolean) => void = () => undefined;
     renderEditor({ onSave: () => new Promise((resolve) => { finish = resolve; }) });
-    const userName = screen.getByLabelText("User name");
+    const userName = screen.getByLabelText("User");
     await user.type(userName, "deploy");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(userName).toBeDisabled();
-    expect(screen.getByLabelText("Jump host")).toBeDisabled();
+    expect(screen.getByLabelText("Connect through")).toBeDisabled();
     await act(async () => finish(false));
     expect(userName).toBeEnabled();
     expect(userName).toHaveValue("deploy");
@@ -35,11 +42,11 @@ describe("GroupEditor", () => {
   it("goes back to the list when a typed jump host is discarded", async () => {
     const user = userEvent.setup();
     renderEditor();
-    await user.selectOptions(screen.getByLabelText("Jump host"), "Other (type it)");
+    await user.selectOptions(screen.getByLabelText("Connect through"), "Other (type it)");
     await user.type(screen.getByLabelText("Connect through (typed)"), "ops@dunlin:2222");
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
 
-    expect(screen.getByLabelText("Jump host")).toHaveDisplayValue("None (connect directly)");
+    expect(screen.getByLabelText("Connect through")).toHaveDisplayValue("None (connect directly)");
     expect(screen.queryByLabelText("Connect through (typed)")).not.toBeInTheDocument();
   });
 });

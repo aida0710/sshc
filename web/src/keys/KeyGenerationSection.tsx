@@ -1,17 +1,28 @@
 import { useEngineApis } from "../shell/engineApis";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { GeneratedPrivateKeyHandoff, GeneratedPublicKeyHandoff } from "./workflow";
 import { type KeyVariant, type KeysApi } from "./api";
+import { failureCode } from "../api/client";
+import { codeText } from "../i18n/codeText";
 import { useTranslate } from "../i18n/context";
 import { CopyButton } from "../ui/CopyButton";
 import { CheckboxField, control } from "../ui/form";
 import { PasswordInput } from "../ui/PasswordField";
 import { ActionArea } from "../ui/ActionArea";
+import { FieldProblems } from "../ui/FieldProblems";
 import { FieldRow } from "../ui/FieldRow";
 import { PageSection } from "../ui/page";
-import { Button } from "../ui/surface";
+import { Button, Notice } from "../ui/surface";
+import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useGenerationForm } from "./forms";
-import type { RunKeyOperation } from "./useKeyOperation";
+import {
+  keyCreationFailureMessages,
+  refusedKeyCreationFields,
+  unsendableKeyCreationFields,
+  type KeyCreationField,
+  type KeyCreationProblems,
+} from "./keyCreationProblems";
+import { describeKeyVariant } from "./labels";
 import { usePendingResult } from "../ui/usePendingResult";
 import { literalTextEntry } from "../ui/softKeyboard";
 
@@ -24,14 +35,12 @@ function variantValue(variant: KeyVariant): string {
 // command to run by hand for hardware-backed ones. A generated key is offered
 // to the connection form and to the server installer right away.
 export function KeyGenerationSection({
-  api: apiOverride, variants, groups, onGenerated, runOperation, onAssignGeneratedKey, onInstallGeneratedKey, onClose,
+  api: apiOverride, variants, groups, onGenerated, onAssignGeneratedKey, onInstallGeneratedKey, onClose,
 }: {
   api?: Pick<KeysApi, "generate" | "hardwareCommand">;
   variants: KeyVariant[];
   groups: string[];
   onGenerated: () => Promise<void>;
-  // The Keys screen runs the generation so that its failure shows in the screen's one notice.
-  runOperation: RunKeyOperation;
   onAssignGeneratedKey?: ((key: GeneratedPrivateKeyHandoff) => void) | undefined;
   onInstallGeneratedKey?: ((key: GeneratedPublicKeyHandoff) => void) | undefined;
   // onClose puts the form away; it stays open after a key is made, to offer the next steps.
@@ -52,12 +61,46 @@ export function KeyGenerationSection({
   // 選ぶまでは、sshcエンジンが先頭に並べる種類（Ed25519）にする。
   const selected = variants.find((variant) => variantValue(variant) === chosenVariant) ?? variants[0];
   const inProcess = selected === undefined || selected.inProcess;
+  // 失敗は、押したボタンのすぐ上に出す。ページの上端に出すと、長いフォームでは画面の外になる。
+  const creation = useAsyncOperation();
+  const [problems, setProblems] = useState<KeyCreationProblems>({});
+  const problemsId = useId();
+  const problemOf = (field: KeyCreationField, label: string) => ({
+    id: `${problemsId}-${field}`,
+    field: label,
+    text: problems[field] === undefined ? "" : t(problems[field]),
+  });
+  const describedProblem = (field: KeyCreationField) => ({
+    "aria-invalid": problems[field] !== undefined,
+    "aria-describedby": problems[field] === undefined ? undefined : `${problemsId}-${field}`,
+  });
+
+  // clearProblem は、直し始めた欄の問題を下げる。
+  function clearProblem(field: KeyCreationField) {
+    setProblems((current) => ({ ...current, [field]: undefined }));
+  }
+
+  function describeFailure(error: unknown): string {
+    const refused = refusedKeyCreationFields(error, { hardware: !inProcess });
+    if (refused === null) return codeText(t, failureCode(error), { messages: keyCreationFailureMessages, fallback: "keys.createFailed" });
+    setProblems(refused);
+    return "";
+  }
 
   async function submitGeneration() {
     if (selected === undefined) return;
     setTerminalCommand(null);
     setGenerated(null);
-    const created = await runOperation(async () => {
+    creation.clearError();
+    const unsendable = unsendableKeyCreationFields({
+      fileName,
+      comment,
+      choosesPassphrase: !selected.inProcess || unencrypted || passphrase !== "",
+      hardware: !selected.inProcess,
+    });
+    setProblems(unsendable);
+    if (Object.keys(unsendable).length > 0) return;
+    const created = await creation.run(async () => {
       if (!selected.inProcess) {
         const response = await api.hardwareCommand({
           algorithm: selected.algorithm,
@@ -87,7 +130,7 @@ export function KeyGenerationSection({
       setPassphrase("");
       setFileName("");
       await onGenerated();
-    }, "keys.createFailed");
+    }, { describe: describeFailure });
     if (!created) setPassphrase("");
   }
   const submission = usePendingResult();
@@ -108,10 +151,13 @@ export function KeyGenerationSection({
             <select
               className={`${control} min-h-10 sm:min-h-0`}
               value={selected === undefined ? "" : variantValue(selected)}
-              onChange={(event) => setChosenVariant(event.target.value)}
+              onChange={(event) => {
+                setChosenVariant(event.target.value);
+                clearProblem("passphrase");
+              }}
             >
               {variants.map((variant) => (
-                <option key={variantValue(variant)} value={variantValue(variant)}>{variant.label}</option>
+                <option key={variantValue(variant)} value={variantValue(variant)}>{describeKeyVariant(variant)}</option>
               ))}
             </select>
           </FieldRow>
@@ -133,14 +179,22 @@ export function KeyGenerationSection({
             <input {...literalTextEntry}
               className={`${control} min-h-10 sm:min-h-0`}
               value={fileName}
-              onChange={(event) => setFileName(event.target.value)}
+              onChange={(event) => {
+                setFileName(event.target.value);
+                clearProblem("fileName");
+              }}
+              {...describedProblem("fileName")}
             />
           </FieldRow>
           <FieldRow label={t("keys.comment")}>
             <input {...literalTextEntry}
               className={`${control} min-h-10 sm:min-h-0`}
               value={comment}
-              onChange={(event) => setComment(event.target.value)}
+              onChange={(event) => {
+                setComment(event.target.value);
+                clearProblem("comment");
+              }}
+              {...describedProblem("comment")}
             />
           </FieldRow>
           {inProcess && (
@@ -149,8 +203,12 @@ export function KeyGenerationSection({
                 label={t("keys.passphrase")}
                 className={`${control} min-h-10 sm:min-h-0`}
                 value={passphrase}
-                onChange={setPassphrase}
+                onChange={(typed) => {
+                  setPassphrase(typed);
+                  clearProblem("passphrase");
+                }}
                 disabled={unencrypted}
+                {...describedProblem("passphrase")}
               />
             </FieldRow>
           )}
@@ -162,14 +220,25 @@ export function KeyGenerationSection({
             onChange={(checked) => {
               setUnencrypted(checked);
               setPassphrase("");
+              clearProblem("passphrase");
             }}
           />
         )}
+        <div aria-live="polite" className="contents">
+          <FieldProblems
+            problems={[
+              problemOf("fileName", t("keys.fileName")),
+              problemOf("comment", t("keys.comment")),
+              problemOf("passphrase", t("keys.passphrase")),
+            ]}
+          />
+        </div>
+        {creation.error === "" ? null : <Notice tone="danger">{creation.error}</Notice>}
         <ActionArea>
+          <Button disabled={submission.pending} onClick={onClose}>{t("keys.close")}</Button>
           <Button kind="primary" type="submit" busy={submission.pending} busyLabel={t(inProcess ? "busy.creating" : "busy.loading")}>
             {inProcess ? t("keys.createSubmit") : t("keys.showTerminalCommand")}
           </Button>
-          <Button disabled={submission.pending} onClick={onClose}>{t("keys.close")}</Button>
         </ActionArea>
       </form>
       </PageSection>

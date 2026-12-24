@@ -18,7 +18,7 @@ import type { UnreadSessions } from "../terminal/terminalNotifications";
 import { ModalShell } from "../ui/ModalShell";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { PanelState } from "../ui/PanelState";
-import { isImeComposing } from "../ui/imeComposition";
+import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
 import { parseDirectDestination } from "../connections/directDestination";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
@@ -266,19 +266,13 @@ export function CommandPalette({
     if (pointerMoved()) setSelected(index);
   }
 
-  // Arrow keys move through the results; Enter runs the selected one.
   function navigateResultsByKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (isImeComposing(event)) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setSelected((current) => visible.length === 0 ? 0 : (current + 1) % visible.length);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setSelected((current) => visible.length === 0 ? 0 : (current - 1 + visible.length) % visible.length);
-    } else if (event.key === "Enter" && visible[selected] !== undefined) {
-      event.preventDefault();
-      void choose(visible[selected]);
-    }
+    navigateResultsFromKeyboard(event, {
+      count: visible.length,
+      selected,
+      onSelect: (index) => { setSelected(index); revealResult(resultId(index)); },
+      onChoose: (index) => { if (visible[index] !== undefined) void choose(visible[index]); },
+    });
   }
 
   return (

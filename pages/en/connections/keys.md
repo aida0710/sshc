@@ -45,6 +45,7 @@ sshc asks for a passphrase only for a key the server accepts, and never for a ke
 
 - When only ssh-agent holds the private key, point `IdentityFile` at the public key file, such as `~/.ssh/id_work.pub`.
 - A key on a security key (`ed25519-sk`, `ecdsa-sk`) works once you add it to ssh-agent with `ssh-add`. sshc does not use it straight from the key file.
+- When other users have permissions on a private key file (`0644`, for example), sshc prints a one-line warning in the terminal as it connects. Give the file back to yourself only, as in `chmod 600 ~/.ssh/id_work`; OpenSSH's `ssh` refuses a key with such permissions. Windows shows no warning.
 - A certificate beside a key, such as `id_work-cert.pub`, is used only after you add the private key to ssh-agent with `ssh-add`. A certificate that was not used is named when authentication fails, and in the connection log at **Keys, hops and timings (-vv)** or above.
 - With many keys in ssh-agent, a server may disconnect with `Too many authentication failures` before the right one is tried. Name that key in `IdentityFile` to have it tried first. Adding `IdentitiesOnly yes` limits the attempt to the keys you name.
 

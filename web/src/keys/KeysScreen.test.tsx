@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { holdDraftsForLock } from "../routing/draftsAcrossLock";
 import { vaultStatus } from "../testing/vaultStatus";
+import { ApiError } from "../api/client";
 import type { InspectorContent } from "../ui/Inspector";
 import { KeysScreen } from "./KeysScreen";
 import type { KeyInventoryResponse, KeysApi } from "./api";
@@ -444,6 +445,23 @@ describe("KeysScreen", () => {
     expect(option.selected).toBe(true);
   });
 
+  it("names every size a key can have, so that no two choices read the same", async () => {
+    const variants = [
+      { algorithm: "ed25519", bits: 256, label: "Ed25519", inProcess: true, reason: "" },
+      { algorithm: "rsa", bits: 2048, label: "RSA", inProcess: true, reason: "" },
+      { algorithm: "rsa", bits: 4096, label: "RSA", inProcess: true, reason: "" },
+      { algorithm: "ecdsa", bits: 521, label: "ECDSA", inProcess: true, reason: "" },
+      { algorithm: "ed25519-sk", bits: 0, label: "Ed25519 security key", inProcess: false, reason: "hardware_token" },
+    ];
+    render(<KeysScreen api={buildApi({ algorithms: vi.fn().mockResolvedValue({ variants, source: "test" }) })} />);
+    await openKeyCreation();
+
+    const options = within(screen.getByLabelText("Algorithm")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Ed25519", "RSA 2048", "RSA 4096", "ECDSA 521", "Ed25519 security key",
+    ]);
+  });
+
   it("shows the exact ssh-keygen command for a hardware method instead of generating", async () => {
     const api = buildApi();
     render(<KeysScreen api={api} />);
@@ -460,6 +478,115 @@ describe("KeysScreen", () => {
     expect(api.generate).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Assign to a connection" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Install on a server" })).toBeNull();
+  });
+
+  it("puts the button that confirms at the right end, after the one that closes, as the other forms do", async () => {
+    render(<KeysScreen api={buildApi()} />);
+    await openKeyCreation();
+    const creation = screen.getByRole("form", { name: "Create a key" });
+    expect(within(creation).getAllByRole("button").slice(-2).map((button) => button.textContent)).toEqual(["Close", "Create key"]);
+
+    const management = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(management).getByRole("menuitem", { name: "Change passphrase" }));
+    const change = screen.getByRole("form", { name: "Change passphrase: id_work" });
+    expect(within(change).getAllByRole("button").slice(-2).map((button) => button.textContent)).toEqual(["Cancel", "Change passphrase"]);
+  });
+
+  it("names the fields that are missing above the buttons, and sends nothing", async () => {
+    const api = buildApi();
+    render(<KeysScreen api={api} />);
+    await openKeyCreation();
+    const form = screen.getByRole("form", { name: "Create a key" });
+
+    await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+
+    expect(api.generate).not.toHaveBeenCalled();
+    expect(within(form).getByLabelText("File name")).toBeInvalid();
+    expect(within(form).getByLabelText("File name")).toHaveAccessibleDescription("File name: Enter a file name.");
+    expect(within(form).getByLabelText("Passphrase")).toHaveAccessibleDescription(
+      "Passphrase: Enter a passphrase, or turn on “Create without a passphrase”.",
+    );
+
+    await userEvent.type(within(form).getByLabelText("File name"), "id_new");
+    await userEvent.click(within(form).getByRole("checkbox", { name: /Create without a passphrase/ }));
+    expect(within(form).getByLabelText("File name")).toBeValid();
+    expect(within(form).queryByText(/Enter a passphrase, or turn on/)).toBeNull();
+  });
+
+  it.each([
+    { tooLong: "a name", fileName: "n".repeat(65), comment: "", field: "File name", message: /This name cannot be used/ },
+    { tooLong: "a comment", fileName: "id_new", comment: "c".repeat(128), field: "Comment", message: /Enter up to 127 characters/ },
+  ])("says at its field that $tooLong is too long, and sends nothing", async ({ fileName, comment, field, message }) => {
+    const api = buildApi();
+    render(<KeysScreen api={api} />);
+    await openKeyCreation();
+    const form = screen.getByRole("form", { name: "Create a key" });
+    fireEvent.change(within(form).getByLabelText("File name"), { target: { value: fileName } });
+    fireEvent.change(within(form).getByLabelText("Comment"), { target: { value: comment } });
+    await userEvent.click(within(form).getByRole("checkbox", { name: /Create without a passphrase/ }));
+
+    await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+
+    expect(within(form).getByLabelText(field)).toBeInvalid();
+    expect(within(form).getByLabelText(field)).toHaveAccessibleDescription(message);
+    expect(api.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { refused: "a name that is taken", refusal: new ApiError("external_change", 409, null), field: "File name", message: /A file with this name already exists/ },
+    {
+      refused: "a name that cannot be used",
+      refusal: new ApiError("invalid_request", 400, { code: "invalid_request", message: "request rejected", field: "fileName" }),
+      field: "File name",
+      message: /This name cannot be used/,
+    },
+    {
+      refused: "a comment that is too long",
+      refusal: new ApiError("invalid_request", 400, { code: "invalid_request", message: "request rejected", field: "comment" }),
+      field: "Comment",
+      message: /Enter up to 127 characters/,
+    },
+  ])("says at its field why the engine refused $refused", async ({ refusal, field, message }) => {
+    render(<KeysScreen api={buildApi({ generate: vi.fn().mockRejectedValue(refusal) })} />);
+    await openKeyCreation();
+    const form = screen.getByRole("form", { name: "Create a key" });
+    await userEvent.type(within(form).getByLabelText("File name"), "id_new");
+    await userEvent.click(within(form).getByRole("checkbox", { name: /Create without a passphrase/ }));
+
+    await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+
+    expect(await within(form).findByText(message)).toBeInTheDocument();
+    expect(within(form).getByLabelText(field)).toBeInvalid();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says inside the form that a key could not be created when the reason is not one of its fields", async () => {
+    render(<KeysScreen api={buildApi({ generate: vi.fn().mockRejectedValue(new ApiError("operation_failed", 500, null)) })} />);
+    await openKeyCreation();
+    const form = screen.getByRole("form", { name: "Create a key" });
+    await userEvent.type(within(form).getByLabelText("File name"), "id_new");
+    await userEvent.type(within(form).getByLabelText("Passphrase"), "correct horse");
+
+    await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent("The key could not be created.");
+    expect(within(form).getByLabelText("Passphrase")).toHaveValue("");
+  });
+
+  it("says in the form opened under a row why it was refused, and takes that down when the form is cancelled", async () => {
+    render(<KeysScreen api={buildApi({ changePassphrase: vi.fn().mockRejectedValue(new ApiError("wrong_passphrase", 403, null)) })} />);
+    const management = await openKeyActions(await screen.findByRole("row", { name: /id_work/ }));
+    await userEvent.click(within(management).getByRole("menuitem", { name: "Change passphrase" }));
+    const form = screen.getByRole("form", { name: "Change passphrase: id_work" });
+    await userEvent.type(within(form).getByLabelText("Current passphrase"), "wrong");
+    await userEvent.type(within(form).getByLabelText("New passphrase"), "second passphrase");
+
+    await userEvent.click(within(form).getByRole("button", { name: "Change passphrase" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent("could not be changed");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("changes a passphrase and keeps nothing in the form afterwards", async () => {

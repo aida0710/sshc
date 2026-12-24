@@ -1,7 +1,8 @@
 import { useEngineApis } from "../shell/engineApis";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { failureCode } from "../api/client";
 import { type KeyItem, type KeysApi } from "../keys/api";
+import { ConnectionChecklist } from "../connections/ConnectionChecklist";
 import { useTranslate, type Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import {
@@ -11,13 +12,11 @@ import {
   type RemoteKeysApi,
 } from "./api";
 import { ActionArea } from "../ui/ActionArea";
-import { compareText } from "../ui/compareText";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
 import { Button, Notice } from "../ui/surface";
 import { CheckboxField, control, hintText } from "../ui/form";
 import { PageHeader, PageSection } from "../ui/page";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
-import { RemoteKeyHostPicker } from "./RemoteKeyHostPicker";
 import { RemoteKeyPlanCard } from "./RemoteKeyPlanCard";
 import { unavoidableDirectives } from "../diagnostics/executableDirectives";
 import { literalTextEntry } from "../ui/softKeyboard";
@@ -81,16 +80,6 @@ export function RemoteKeyPanel({
   const preferredHandled = useRef(false);
   // keyEntered は、公開鍵の欄が一度でも埋まった（選んだ・入力した・渡された）ことを表す。
   const keyEntered = useRef(false);
-
-  const hostOptions = useMemo(
-    () => [...new Set(hosts.filter((host) => host !== ""))].sort(compareText),
-    [hosts],
-  );
-  const matchingHosts = useMemo(() => {
-    const query = hostQuery.trim().toLocaleLowerCase();
-    if (query === "") return hostOptions;
-    return hostOptions.filter((host) => host.toLocaleLowerCase().includes(query));
-  }, [hostOptions, hostQuery]);
 
   const handlePreferredPublicKey = useCallback(() => {
     if (preferredPublicKeyPath === null || preferredHandled.current) return;
@@ -179,25 +168,6 @@ export function RemoteKeyPanel({
       if (!isCurrent()) return;
       setError(t("rk.publicKeyUnreadable"));
     }
-  }
-
-  function toggleAlias(alias: string) {
-    withdraw();
-    setSelectedAliases((current) => current.includes(alias)
-      ? current.filter((item) => item !== alias)
-      : [...current, alias]);
-  }
-
-  function selectMatchingHosts() {
-    if (matchingHosts.length === 0) return;
-    withdraw();
-    setSelectedAliases((current) => [...new Set([...current, ...matchingHosts])]);
-  }
-
-  function clearSelectedHosts() {
-    withdraw();
-    setSelectedAliases([]);
-    setHostQuery("");
   }
 
   async function describe() {
@@ -316,20 +286,23 @@ export function RemoteKeyPanel({
       </PageSection>
 
       <PageSection heading={t("rk.hostStep")}>
-        <RemoteKeyHostPicker
+        <ConnectionChecklist
+          aliases={hosts}
+          selected={selectedAliases}
           query={hostQuery}
-          hostOptions={hostOptions}
-          matchingHosts={matchingHosts}
-          selectedAliases={selectedAliases}
-          busy={busy}
+          searchLabel={t("rk.hostAlias")}
+          searchPlaceholder={t("rk.hostSearchPlaceholder")}
+          emptyHint={t("rk.hostTypeHint")}
+          disabled={busy}
+          onSelectedChange={(aliases) => {
+            withdraw();
+            setSelectedAliases(aliases);
+          }}
           onQueryChange={(query) => {
             // 何も選んでいなければ、入力した alias が接続先なので、確認した内容は取り下げる。
             if (selectedAliases.length === 0) withdraw();
             setHostQuery(query);
           }}
-          onToggle={toggleAlias}
-          onSelectMatches={selectMatchingHosts}
-          onClear={clearSelectedHosts}
         />
         <ActionArea
           start={plannedTargets.length === 0 ? undefined : (

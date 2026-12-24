@@ -134,7 +134,7 @@ func (h KeyHandlers) Generate(c *echo.Context) error {
 		Unencrypted: body.Unencrypted,
 	})
 	if err != nil {
-		return keyProblem(c, err)
+		return keyCreationProblem(c, err)
 	}
 	return c.JSON(http.StatusCreated, api.GenerateKeyResponse{
 		Id:                 result.ID,
@@ -155,7 +155,7 @@ func (h KeyHandlers) HardwareCommand(c *echo.Context) error {
 	}
 	command, err := h.Keys.HardwareCommand(keys.Algorithm(body.Algorithm), body.FileName, optionalString(body.Group), body.Comment)
 	if err != nil {
-		return keyProblem(c, err)
+		return keyCreationProblem(c, err)
 	}
 	return c.JSON(http.StatusOK, api.HardwareCommandResponse{
 		Algorithm: body.Algorithm,
@@ -400,6 +400,21 @@ func (h KeyHandlers) Purge(c *echo.Context) error {
 		Removed:       nonNilStrings(result.Removed),
 		TransactionId: result.TransactionID,
 	})
+}
+
+// keyCreationProblem は、鍵の作成を断った欄を field に入れて返す。どちらも invalid_request なので、画面はこれで
+// 直す欄を決める。
+func keyCreationProblem(c *echo.Context, err error) error {
+	var field string
+	switch {
+	case errors.Is(err, keys.ErrInvalidFileName):
+		field = "fileName"
+	case errors.Is(err, keys.ErrInvalidComment):
+		field = "comment"
+	default:
+		return keyProblem(c, err)
+	}
+	return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request", Field: field})
 }
 
 // keyProblem は、use case のエラーを、設計のエラー分類が求める

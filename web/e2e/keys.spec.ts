@@ -1,6 +1,22 @@
+import { execFileSync } from "node:child_process";
+import { createPublicKey } from "node:crypto";
+import { copyFile } from "node:fs/promises";
+import { join } from "node:path";
 import { clickAndAwait, expect, openSection, test, openApplication } from "./support/environment";
 import { createGroups } from "./support/groups";
 import { openKeyCreation } from "./support/keys";
+
+// rsaNumbers は、ssh-rsaの公開鍵（base64）から、法と指数を取り出す。どの欄も、4バイトの長さと、その長さの中身が並ぶ。
+function rsaNumbers(encoded: string): { n: string; e: string } {
+  const blob = Buffer.from(encoded, "base64");
+  const fields: Buffer[] = [];
+  for (let at = 0; at < blob.length;) {
+    const length = blob.readUInt32BE(at);
+    fields.push(blob.subarray(at + 4, at + 4 + length));
+    at += 4 + length;
+  }
+  return { n: fields[2]!.toString("base64url"), e: fields[1]!.toString("base64url") };
+}
 
 test("hands a generated private key to one connection exactly once", async ({
   page,
@@ -247,6 +263,65 @@ test("refuses a rename whose destination is taken, and writes nothing", async ({
   await expect(page.getByRole("alert")).toContainText("already exists");
   expect(await installation.read("id_first")).toBe(before);
   expect(await installation.read("id_second.pub")).toContain("ssh-ed25519 ");
+});
+
+test("creates an RSA key of the size chosen from the list", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Keys");
+  await openKeyCreation(page);
+  await page.getByLabel("Algorithm").selectOption({ label: "RSA 4096" });
+  await page.getByLabel("File name").fill("id_large");
+  await page.getByLabel(/Create without a passphrase/).check();
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
+
+  const [type, encoded] = (await installation.read("id_large.pub")).split(" ");
+  expect(type).toBe("ssh-rsa");
+  const publicKey = createPublicKey({ key: { kty: "RSA", ...rsaNumbers(encoded!) }, format: "jwk" });
+  expect(publicKey.asymmetricKeyDetails?.modulusLength).toBe(4096);
+});
+
+test("says why a key was not created next to the button that was pressed, on a phone too", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 412, height: 842 });
+  await openApplication(page, installation);
+  await page.goto(new URL("/keys", page.url()).href);
+  await openKeyCreation(page);
+  const form = page.getByRole("form", { name: "Create a key" });
+  const submit = form.getByRole("button", { name: "Create key" });
+
+  await submit.click();
+  await expect(form.getByText("Enter a file name.")).toBeInViewport();
+  await expect(form.getByText(/Enter a passphrase, or turn on/)).toBeInViewport();
+
+  await form.getByLabel("File name").fill("config");
+  await form.getByLabel(/Create without a passphrase/).check();
+  await submit.click();
+  await expect(form.getByText(/This name cannot be used/)).toBeInViewport();
+
+  await installation.write("id_taken", "not a key\n");
+  await form.getByLabel("File name").fill("id_taken");
+  await submit.click();
+  await expect(form.getByText(/A file with this name already exists/)).toBeInViewport();
+  expect(await installation.read("id_taken")).toBe("not a key\n");
+});
+
+test("says in view why an action chosen on a key far down the list failed", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 412, height: 842 });
+  // 一覧を長くするための鍵は、1つの秘密鍵を名前だけ変えて並べる。操作する鍵だけ、公開鍵と対で作る。
+  const ssh = join(installation.home, ".ssh");
+  const createKey = (name: string) => execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "pelican", "-f", join(ssh, name)]);
+  createKey("id_pelican_10");
+  createKey("id_pelican_39");
+  for (let number = 11; number < 39; number += 1) {
+    await copyFile(join(ssh, "id_pelican_10"), join(ssh, `id_pelican_${number}`));
+  }
+  await page.route("**/api/v1/keys/*/public", (route) => route.fulfill({
+    status: 500, contentType: "application/json", body: JSON.stringify({ code: "operation_failed", message: "not in this test" }),
+  }));
+  await openApplication(page, installation);
+  await page.goto(new URL("/keys", page.url()).href);
+  await page.getByRole("button", { name: "Actions for id_pelican_39", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Show public key" }).click();
+  await expect(page.getByText("The public key could not be read.")).toBeInViewport();
 });
 
 test("moves several chosen keys into a folder at once", async ({ page, installation }) => {

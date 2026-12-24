@@ -116,7 +116,9 @@ export function useCreateConnectionForm({
             : passwordCredentials[0]?.name ?? "",
         );
         setPrivateKeys(identities);
-        setKeyId((current) => identities.some((identity) => identity.id === current) ? current : identities[0]?.id ?? "");
+        // 鍵が複数あるときは選ばずに始める。どれかを選んでおくと、気付かずに関係の無い鍵を書いてしまう。
+        const onlyKeyId = identities.length === 1 ? identities[0]!.id : "";
+        setKeyId((current) => identities.some((identity) => identity.id === current) ? current : onlyKeyId);
         if (initialDraft === undefined && identities.length > 0) setAuthentication("identity_file");
         setLoading(false);
       })
@@ -150,7 +152,7 @@ export function useCreateConnectionForm({
       case "dedicated_password": return dedicatedPassword !== "";
       case "saved_password": return savedCredential !== "";
       case "new_shared_password": return newCredential !== "" && newSharedPassword !== "";
-      case "identity_file": return keyId !== "";
+      case "identity_file": return privateKeys.length > 0;
       case "ask_on_connect": return true;
     }
   })();
@@ -226,7 +228,8 @@ export function useCreateConnectionForm({
       case "new_shared_password":
         return { kind: authentication, credential: newCredential, password: newSharedPassword };
       case "identity_file":
-        return { kind: authentication, keyId };
+        // 鍵を選んでいなければ IdentityFile を書かない。ssh-agent か、グループから継承した鍵で認証する。
+        return keyId === "" ? { kind: "ask_on_connect" } : { kind: authentication, keyId };
       case "ask_on_connect":
         return { kind: authentication };
     }

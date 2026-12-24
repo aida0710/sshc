@@ -130,6 +130,15 @@ describe("useAppSession", () => {
     expect(app.current.discardedByLock).toBe("nothing");
   });
 
+  it("開いていないセッションの書きかけの文がロックで消えたときも、消えたことを伝える", async () => {
+    const app = await openReadyApp();
+    keepComposerDraft({ runTarget: "mirage", sessionId: "1" }, "つづきは後で書く");
+    act(() => app.current.lock());
+
+    expect(composerDraftOf({ runTarget: "mirage", sessionId: "1" })).toBe("");
+    expect(app.current.discardedByLock).toBe("changes");
+  });
+
   it("エンジンが再起動しても、登録したブラウザのタブは、そのまま使い続けられる", async () => {
     localStorage.setItem(localStorageKeys.browserRegistration, "r".repeat(43));
     vi.stubGlobal("fetch", restartedEngine(() => Response.json({ csrfToken: "n".repeat(43), browserToken: "s".repeat(43) })));

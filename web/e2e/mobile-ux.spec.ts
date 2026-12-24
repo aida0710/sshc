@@ -484,6 +484,72 @@ test("going back from a file of SSH Config shows the files, and then Menu", asyn
   await expect(page.getByRole("heading", { name: "Menu", exact: true })).toBeVisible();
 });
 
+test("a snippet's hosts, how many are selected and the button to go on fit on one screen, however many connections there are", async ({ page, installation }) => {
+  const longName = "pelican-fukuoka-production-database-primary-0001";
+  await installation.write("config", [longName, ...Array.from({ length: 135 }, (_, index) => `mirage-${index + 1}`)]
+    .map((alias, index) => `Host ${alias}\n  HostName 192.0.2.${(index % 250) + 1}\n`).join("\n"));
+  await openApplication(page, installation);
+  await openFromMenu(page, "Snippets");
+  await page.locator("[data-app-header]").getByRole("button", { name: "Add snippet", exact: true }).tap();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Check disk");
+  await replaceCodeFieldText(codeField(page, "Command"), "df -h");
+  await page.getByRole("button", { name: "Save", exact: true }).tap();
+  const search = page.getByRole("searchbox", { name: "Search connections" });
+  const go = page.getByRole("button", { name: "Preview execution" });
+  const [searchBox, goBox] = [await search.boundingBox(), await go.boundingBox()];
+  expect(goBox!.y + goBox!.height - searchBox!.y).toBeLessThan(page.viewportSize()!.height * 0.75);
+
+  const name = page.getByRole("group", { name: "Connection choices" }).getByText(longName, { exact: true });
+  expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+
+  await search.fill("mirage-13");
+  await page.getByRole("button", { name: "Select matches" }).click();
+  await expect(page.getByText("7 selected")).toBeVisible();
+  await expect(go).toBeEnabled();
+});
+
+test("Remote Keys shows the whole name of each connection on a phone, one to a line", async ({ page, installation }) => {
+  const names = ["pelican-fukuoka-web-1", "pelican-fukuoka-web-10", "pelican-fukuoka-production-database-primary-0001"];
+  await installation.write("config", names.map((alias, index) => `Host ${alias}\n  HostName 192.0.2.${index + 1}\n`).join("\n"));
+  await openApplication(page, installation);
+  await page.goto(new URL("/install-key", page.url()).href);
+  const choices = page.getByRole("group", { name: "Connection choices" });
+  const boxes = [];
+  for (const alias of names) {
+    const name = choices.getByText(alias, { exact: true });
+    await expect(name).toBeVisible();
+    expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth), alias).toBeLessThanOrEqual(0);
+    boxes.push((await name.boundingBox())!);
+  }
+  expect(new Set(boxes.map((box) => box.x)).size).toBe(1);
+});
+
+test("SSH Config and the values in effect show whole paths and values on a phone", async ({ page, installation }) => {
+  const group = "fleet-fukuoka-production";
+  const path = `connections/${group}/pelican-hosts.conf`;
+  const hostName = "ip-192-0-2-187.ap-northeast-1.compute.internal.fleet-fukuoka.example.com";
+  await installation.write(path, `Host pelican\n  HostName ${hostName}\n  ServerAliveCountMax 5\n`);
+  await installation.write("config", "Include connections/*/*.conf\n");
+  await openApplication(page, installation);
+  const isWhole = (element: Element) => element.scrollWidth <= element.clientWidth;
+
+  await page.goto(new URL(`/config?file=${encodeURIComponent(path)}`, page.url()).href);
+  const heading = page.getByRole("heading", { name: path, exact: true });
+  await expect(heading).toBeVisible();
+  expect(await heading.evaluate(isWhole)).toBe(true);
+
+  await page.getByRole("navigation", { name: "Quick navigation" }).getByRole("link", { name: "Connections", exact: true }).tap();
+  await page.getByRole("button", { name: "pelican", exact: true }).tap();
+  await page.getByRole("tab", { name: "Resolved values" }).tap();
+  const row = page.getByRole("row", { name: /HostName/ });
+  for (const text of [hostName, `${path}:2`]) {
+    const shown = row.getByText(text, { exact: true }).filter({ visible: true });
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate(isWhole), text).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("going back from an opened snippet shows the snippets, and asks first when it was edited", async ({ page, installation }) => {
   await openApplication(page, installation);
   const add = page.locator("[data-app-header]").getByRole("button", { name: "Add snippet", exact: true });
@@ -550,7 +616,7 @@ test("going back from a new connection or a group's settings shows the connectio
   await page.getByRole("button", { name: "Group: All" }).tap();
   await page.getByRole("button", { name: "Actions for lab", exact: true }).tap();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).tap();
-  await expect(page.getByRole("textbox", { name: "User name", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "User", exact: true })).toBeVisible();
   expect(await pressAndroidBack(page)).toBe("history");
   await expect(add).toBeVisible();
 

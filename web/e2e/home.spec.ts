@@ -61,6 +61,80 @@ test("starts with a searchable host launcher and contacts nothing unasked", asyn
   await expect(page.getByRole("navigation", { name: "Connections" })).toBeVisible();
 });
 
+test("the arrow keys in the search of Home bring a further connection into view, and Enter connects to the one found", async ({ page, installation }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await installation.write("config", Array.from({ length: 60 }, (_, index) => `Host pelican-${index + 1}\n  HostName 192.0.2.${index + 1}\n`).join("\n"));
+  const opened: string[] = [];
+  await page.route("**/api/v1/terminal/sessions", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    opened.push((route.request().postDataJSON() as { alias: string }).alias);
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "operation_failed", message: "not in this test" }) });
+  });
+  await openApplication(page, installation);
+  await openSection(page, "Home");
+  const search = page.getByRole("searchbox", { name: "Search connections" });
+
+  await search.fill("pelican");
+  await page.keyboard.press("ArrowUp");
+  const last = page.getByRole("button", { name: /^Connect to pelican-60\./ });
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("ArrowDown");
+  const first = page.getByRole("button", { name: /^Connect to pelican-1\./ });
+  await expect(first).toBeInViewport({ ratio: 1 });
+  // 上に張り付いた検索の下に隠れない。
+  const [searchBox, firstBox] = [await search.boundingBox(), await first.boundingBox()];
+  expect(firstBox!.y).toBeGreaterThan(searchBox!.y + searchBox!.height);
+
+  await search.fill("pelican-42");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => opened).toEqual(["pelican-42"]);
+});
+
+test("shows a connection's whole name on a narrow phone, with its group and when it was last connected", async ({ page, installation }) => {
+  const names = ["pelican-fukuoka-api-10", "pelican-fukuoka-production-database-primary-0001"];
+  for (const [index, name] of names.entries()) {
+    await installation.write(`connections/fleet-fukuoka-production/${name}.conf`, `Host ${name}\n  HostName 192.0.2.${index + 1}\n  User deploy\n`);
+  }
+  await installation.write("config", "Include connections/*/*.conf\n");
+  await installation.write("sshc/recent-connections.json", JSON.stringify({
+    schemaVersion: 1,
+    entries: names.map((alias) => ({ alias, lastConnectedAt: "2026-08-24T15:30:00Z" })),
+  }));
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openApplication(page, installation);
+  const list = page.getByRole("list", { name: "Available connections" });
+  for (const layout of ["Panel", "List"]) {
+    await page.getByRole("group", { name: "Connection layout" }).getByRole("button", { name: layout }).click();
+    for (const name of names) {
+      const card = list.getByRole("listitem").filter({ hasText: name });
+      const shown = card.getByText(name, { exact: true });
+      expect(await shown.evaluate((element) => element.scrollWidth - element.clientWidth), `${layout}: ${name}`).toBeLessThanOrEqual(0);
+      const [cardBox, nameBox] = [await card.boundingBox(), await shown.boundingBox()];
+      expect(nameBox!.x + nameBox!.width, `${layout}: ${name}`).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+      await expect(card.getByText("fleet-fukuoka-production", { exact: true })).toBeVisible();
+    }
+  }
+});
+
+test("the list of Home on a phone puts more connections on the screen than the panels", async ({ page, installation }) => {
+  await installation.write("config", Array.from({ length: 40 }, (_, index) => `Host pelican-${index + 1}\n  HostName 192.0.2.${index + 1}\n`).join("\n"));
+  await page.setViewportSize({ width: 412, height: 842 });
+  await openApplication(page, installation);
+  const layouts = page.getByRole("group", { name: "Connection layout" });
+  const card = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Connect to pelican-1\./ }) });
+  // 1行の高さは、次の行の始まりまでで比べる。間を空けて詰まって見せるだけにしないため。
+  const next = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^Connect to pelican-2\./ }) });
+  const rowHeight = async () => (await next.boundingBox())!.y - (await card.boundingBox())!.y;
+  await layouts.getByRole("button", { name: "Panel" }).click();
+  const panel = await rowHeight();
+  await layouts.getByRole("button", { name: "List" }).click();
+  const listed = await rowHeight();
+  expect(listed).toBeLessThanOrEqual(panel * 0.7);
+  // 指で押せる高さは残す。
+  expect(listed).toBeGreaterThanOrEqual(44);
+});
+
 test("offers the ways to begin while there is no connection, and each tile goes there", async ({
   page,
   installation,

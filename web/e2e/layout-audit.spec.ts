@@ -299,6 +299,12 @@ async function lookAtPageForms(page: Page, walk: Walk): Promise<void> {
   await page.getByRole("button", { name: ja("home.listView"), exact: true }).click();
   await walk.look("home-list");
 
+  await goTo(page, "/history");
+  await settle(page);
+  await page.getByRole("main").locator("summary").first().click();
+  await expect(page.getByRole("button", { name: ja("history.restorePath").replace("{path}", "") }).first()).toBeVisible();
+  await walk.look("history-files");
+
   await goTo(page, "/settings/terminal");
   await settle(page);
   await page.getByLabel(ja("settings.presetToEdit")).first().selectOption({ label: longGroupName });

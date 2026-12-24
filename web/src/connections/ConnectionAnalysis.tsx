@@ -39,17 +39,25 @@ export function ConnectionAnalysis({ detail, alias, api, disabled = false }: Con
     <section aria-label={t("conn.analysisLabel")} className="flex flex-col">
       <EditorSection title={t("conn.analysisExplained")}>
         <p className={`-mt-1 mb-2 ${hintText} text-ink-faint`}>{t("conn.analysisExplainedHint")}</p>
-        <table className="w-full table-fixed text-xs">
-          <tbody>
-            {detail.effective.entries.map((entry, index) => (
-              <tr key={`${entry.keyword}-${index}`} className="border-t border-line first:border-t-0">
-                <th scope="row" title={entry.keyword} className="w-[36%] truncate py-1.5 pr-2 text-left font-mono text-xs font-normal text-ink-muted">{entry.keyword}</th>
-                <td className="truncate py-1.5 pr-2 font-mono text-xs text-ink" title={entry.values.join(" ")}>{entry.values.join(" ")}</td>
-                <td className="w-[38%] truncate py-1.5 text-right font-mono text-xs text-ink-faint" title={sourceText(entry.source)}>{sourceText(entry.source)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {/* 値も読んだ場所も、切ると見分けられない末尾（ファイル名と行番号）が消えるので、切らずに折り返す。欄が狭い間は、
+            読んだ場所を値の下の行に置く。 */}
+        <div className="@container/values">
+          <table className="w-full text-xs">
+            <tbody>
+              {detail.effective.entries.map((entry, index) => (
+                <tr key={`${entry.keyword}-${index}`} className="border-t border-line align-top first:border-t-0">
+                  <th scope="row" className="py-1.5 pr-3 text-left font-mono font-normal text-ink-muted">{entry.keyword}</th>
+                  <td className="w-full py-1.5 font-mono">
+                    <span className="flex flex-col gap-x-4 gap-y-0.5 @2xl/values:flex-row">
+                      <span className="min-w-0 flex-1 text-ink [overflow-wrap:anywhere]">{entry.values.join(" ")}</span>
+                      <span className="min-w-0 text-ink-faint [overflow-wrap:anywhere] @2xl/values:max-w-1/2 @2xl/values:text-right">{sourceText(entry.source)}</span>
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <NoticeList notices={detail.effective.notices ?? []} />
       </EditorSection>
 

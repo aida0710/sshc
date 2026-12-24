@@ -1,4 +1,6 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { SnippetRunSection } from "./SnippetRunSection";
 import type { Preview } from "./api";
@@ -45,4 +47,50 @@ it("names a ProxyCommand only for the hops that have one", () => {
   expect(screen.getByText("1. ops@203.0.113.10:2222")).toBeInTheDocument();
   expect(screen.getByText("2. ops@198.51.100.9:22 · ProxyCommand: nc %h %p")).toBeInTheDocument();
   expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
+});
+
+function RunSectionWithTargets({ aliases }: { aliases: string[] }) {
+  const [targets, setTargets] = useState<string[]>([]);
+  return (
+    <SnippetRunSection
+      aliases={aliases}
+      targets={targets}
+      preview={null}
+      job={null}
+      previewing={false}
+      running={false}
+      cancelling={false}
+      busy={false}
+      onTargetsChange={setTargets}
+      onPreview={vi.fn()}
+      onRun={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+}
+
+it("narrows the hosts by name, selects all that match at once, and says how many are selected", async () => {
+  render(<RunSectionWithTargets aliases={["web-10", "web-2", "db-1"]} />);
+  expect(screen.getAllByRole("checkbox").map((checkbox) => checkbox.closest("label")?.textContent)).toEqual(["db-1", "web-2", "web-10"]);
+
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search connections" }), "web");
+  expect(screen.queryByRole("checkbox", { name: "db-1" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Select matches" }));
+
+  expect(screen.getByText("2 selected")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Preview execution" })).toBeEnabled();
+  await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(screen.getByText("0 selected")).toBeInTheDocument();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+});
+
+it("says that one run takes no more than 64 hosts, and does not send more", async () => {
+  render(<RunSectionWithTargets aliases={Array.from({ length: 65 }, (_, index) => `pelican-${index + 1}`)} />);
+  await userEvent.click(screen.getByRole("button", { name: "Select matches" }));
+  expect(screen.getByText("One run takes up to 64 connections.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Preview execution" })).toBeDisabled();
+
+  await userEvent.click(screen.getByRole("checkbox", { name: "pelican-1" }));
+  expect(screen.queryByText("One run takes up to 64 connections.")).toBeNull();
+  expect(screen.getByRole("button", { name: "Preview execution" })).toBeEnabled();
 });

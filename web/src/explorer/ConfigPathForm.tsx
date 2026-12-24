@@ -54,7 +54,7 @@ export function ConfigPathForm({
       }}
     >
       <label htmlFor="config-path" className="text-ui font-medium text-ink">{t(texts.label)}</label>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <input {...literalTextEntry}
           id="config-path"
           autoFocus
@@ -66,10 +66,10 @@ export function ConfigPathForm({
           aria-describedby={problem === "" ? "config-path-note" : "config-path-problem config-path-note"}
           className={`${control} min-h-10 basis-full font-mono sm:min-w-48 sm:flex-1 sm:basis-0 md:min-h-0`}
         />
+        <Button className="min-h-10 md:min-h-0" onClick={onCancel}>{t("explorer.cancelPathTask")}</Button>
         <Button type="submit" kind={task === "deleteDirectory" ? "danger" : "primary"} className="min-h-10 md:min-h-0" busy={submitting} busyLabel={t(texts.busy)} disabled={unchanged || busy}>
           {t(texts.submit)}
         </Button>
-        <Button className="min-h-10 md:min-h-0" onClick={onCancel}>{t("explorer.cancelPathTask")}</Button>
       </div>
       {problem === "" ? null : <p id="config-path-problem" role="alert" className={fieldErrorText}>{problem}</p>}
       <p id="config-path-note" className="text-xs leading-[18px] text-ink-faint">{t(texts.note)}</p>

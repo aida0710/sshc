@@ -10,6 +10,7 @@ import (
 
 	"sshc/internal/connectionlog"
 	"sshc/internal/keys"
+	"sshc/internal/terminal"
 )
 
 // ErrNoIdentity は、公開鍵認証に使える鍵がひとつも無いことを報告する。
@@ -231,6 +232,19 @@ func (p *publicKeyAuthentication) unlock(candidate *identity) error {
 	return nil
 }
 
+// warnAboutPermission は、ほかのユーザーの権限が付いている秘密鍵のことを、接続ログの設定に関係なく1行出す。
+//
+// OpenSSH はこの鍵を使わないが、sshc は使う。今つながっている接続を止めずに、直すように伝えるためである。
+func (p *publicKeyAuthentication) warnAboutPermission(file *identityFile) {
+	permission, exposed := permissionForOthers(file.path)
+	if !exposed {
+		return
+	}
+	p.auth.trace.announceOnce(fmt.Sprintf(
+		"秘密鍵 %s に、ほかのユーザーの権限が付いています（%#o）。chmod 600で、自分だけの権限に変更してください。",
+		terminal.HomeRelativeDirectory(file.path, p.auth.Home), permission))
+}
+
 // offeredIdentity は、x/crypto/ssh に渡す鍵である。
 type offeredIdentity struct {
 	identity       *identity
@@ -265,6 +279,9 @@ func (o offeredIdentity) sign(random io.Reader, data []byte, algorithm string) (
 		if err := o.authentication.unlock(o.identity); err != nil {
 			return nil, err
 		}
+	}
+	if !o.identity.fromAgent {
+		o.authentication.warnAboutPermission(o.identity.file)
 	}
 	sign := o.identity.signer.Sign
 	if selecting, ok := o.identity.signer.(ssh.AlgorithmSigner); ok {

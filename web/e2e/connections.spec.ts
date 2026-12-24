@@ -928,3 +928,42 @@ test("the icon of a button with a label sits on whole pixels, at the middle of t
   expect(place.above).toBe(place.below);
   expect(Number.isInteger(place.above)).toBe(true);
 });
+
+test("the values in effect show the whole value and the file and line it comes from, beside the list and with room to spare", async ({ page, installation }) => {
+  const path = "connections/fleet-fukuoka-production/pelican-hosts.conf";
+  const hostName = "ip-192-0-2-187.ap-northeast-1.compute.internal.fleet-fukuoka.example.com";
+  await installation.write(path, `Host pelican\n  HostName ${hostName}\n`);
+  await installation.write("config", "Include connections/*/*.conf\n");
+  await openApplication(page, installation);
+  await openSection(page, "Connections");
+  await page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: "pelican", exact: true }).click();
+  await page.getByRole("tab", { name: "Resolved values" }).click();
+  const row = page.getByRole("row", { name: /HostName/ });
+  for (const width of [1024, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const text of [hostName, `${path}:2`]) {
+      const shown = row.getByText(text, { exact: true });
+      await expect(shown).toBeVisible();
+      expect(await shown.evaluate((element) => element.scrollWidth <= element.clientWidth), `${width}: ${text}`).toBe(true);
+    }
+  }
+});
+
+test("the list with the whole width shows when each connection was last opened, at every width it has columns", async ({ page, installation }) => {
+  const alias = "pelican-fukuoka-production-database-primary-0001";
+  await installation.write("config", `Host ${alias}\n  HostName ip-192-0-2-187.ap-northeast-1.compute.example.com\n  User deploy\n`);
+  // 年の違う日時が、いちばん長い書き方になる。
+  await installation.write("sshc/recent-connections.json", JSON.stringify({
+    schemaVersion: 1, entries: [{ alias, lastConnectedAt: "2024-11-22T11:52:00Z" }],
+  }));
+  await openApplication(page, installation);
+  await openSection(page, "Connections");
+  const row = page.getByRole("navigation", { name: "Connections" }).getByRole("button", { name: alias, exact: true });
+  const at = row.getByText(/11\/22\/2024/);
+  for (const width of [1024, 1100, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(at).toBeVisible();
+    expect(await at.evaluate((element) => element.scrollWidth <= element.clientWidth), String(width)).toBe(true);
+  }
+  await expect(at).toHaveAttribute("title", /^Last connected /);
+});

@@ -65,6 +65,37 @@ describe("HistoryPanel", () => {
     await waitFor(() => expect(configApi.restore).toHaveBeenCalledWith("20260805T120000.000-abcd", "config"));
   });
 
+  it("keeps the files of a change of several closed under their count, one to a line with its own button", async () => {
+    const user = userEvent.setup();
+    const paths = Array.from({ length: 12 }, (_, index) => `connections/fleet/pelican-${index + 1}.conf`);
+    vi.mocked(configApi.history).mockResolvedValue([{
+      id: "20260805T120000.000-abcd",
+      operation: "group.rename",
+      status: "completed",
+      startedAt: "2026-08-05T12:00:00Z",
+      finishedAt: "2026-08-05T12:00:01Z",
+      paths: [...paths, "connections/fleet/new.conf"],
+      restorable: paths,
+    }] as never);
+    vi.mocked(configApi.restore).mockResolvedValue({
+      transactionId: "t2", written: [paths[2]!], preview: { operation: "config.restore", diffs: [] },
+    });
+    render(<HistoryPanel />);
+
+    const summary = await screen.findByText("13 files");
+    expect(screen.getByText("connections/fleet/pelican-3.conf")).not.toBeVisible();
+    await user.click(summary);
+    expect(screen.getAllByRole("listitem").filter((item) => item.closest("details") !== null)).toHaveLength(13);
+    const line = screen.getByText("connections/fleet/pelican-3.conf").closest("li")!;
+    expect(line).toBeVisible();
+    expect(within(line).getByRole("button", { name: "Restore connections/fleet/pelican-3.conf" })).toHaveTextContent(/^Restore$/);
+    // 変更で新しく作ったファイルには、戻す前の中身が無い。
+    expect(within(screen.getByText("connections/fleet/new.conf").closest("li")!).queryByRole("button")).toBeNull();
+
+    await user.click(within(line).getByRole("button"));
+    expect(configApi.restore).toHaveBeenCalledWith("20260805T120000.000-abcd", "connections/fleet/pelican-3.conf");
+  });
+
   it("leaves out the interrupted count while nothing is interrupted", async () => {
     vi.mocked(configApi.overview).mockResolvedValue({ pending: [] } as never);
     render(<HistoryPanel />);
@@ -107,7 +138,8 @@ describe("HistoryPanel", () => {
     }] as never);
     vi.stubGlobal("sshcAndroid", fakeAndroidBridge());
     const { unmount } = render(<LanguageProvider initial="ja"><HistoryPanel /></LanguageProvider>);
-    expect(await screen.findByRole("button", { name: "設定を復元" })).toBeVisible();
+    await userEvent.click(await screen.findByText("ファイル4件"));
+    expect(screen.getByRole("button", { name: "設定を復元" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Vaultを復元" })).toBeVisible();
     expect(screen.getByRole("button", { name: "マシンの設定を復元" })).toBeVisible();
     expect(screen.getByRole("button", { name: "configを復元" })).toBeVisible();
@@ -116,7 +148,8 @@ describe("HistoryPanel", () => {
     vi.unstubAllGlobals();
 
     render(<LanguageProvider initial="ja"><HistoryPanel /></LanguageProvider>);
-    expect(await screen.findByRole("button", { name: "sshc/metadata.jsonを復元" })).toBeVisible();
+    await userEvent.click(await screen.findByText("ファイル4件"));
+    expect(screen.getByRole("button", { name: "sshc/metadata.jsonを復元" })).toBeVisible();
   });
 
   it("shows an interrupted transaction as unfinished and offers both recoveries", async () => {

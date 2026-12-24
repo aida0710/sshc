@@ -17,19 +17,26 @@ export function connectionCardClass(chosen: boolean): string {
   }`;
 }
 
-// connectionCardButton は、カードの中の押す所。印、名前と住所、右端の順に横へ並べる。
+// connectionCardButton は、カードの中の押す所。印、名前と住所の順に横へ並べる。
 export const connectionCardButton = "flex w-full min-w-0 items-center gap-3 rounded-lg p-3.5 text-left";
 
-// connectionCardGroup は、右端に出すグループの名前。
-export const connectionCardGroup = "max-w-[30%] shrink-0 truncate text-2xs text-ink-faint";
+// connectionRowClass と connectionRowButton は、カードの代わりに、枠も間も無い詰まった行で並べるときの形。
+export function connectionRowClass(chosen: boolean): string {
+  return `group/row relative min-w-0 rounded-md transition-colors ${chosen ? "bg-select-fill" : "hover:bg-hover"}`;
+}
+export const connectionRowButton = "flex w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left";
+
+// connectionCardGroup は、住所の行の右端に出すグループの名前。
+export const connectionCardGroup = "ml-auto max-w-[45%] shrink-0 truncate pl-1 text-2xs text-ink-faint";
 
 // LastConnected は、名前の横のバッジに出す最後に接続した日時（at）と、その読み上げ（label）。
 export type LastConnected = { at: string; label: string };
 
 // ConnectionCardBody は、カードの中身。印、名前の行（名前、最後に接続した日時のバッジ、名前の重なりの印）、
-// 住所の行、状態の行（status）、右端（end）。最後に接続した日時は名前の横のバッジにするので、バッジのあるカードも
-// 無いカードも同じ高さになる。
-export function ConnectionCardBody({ icon, name, isConnectionName, lastConnected, duplicateAlias = false, vpn = "", address, status, end }: {
+// 住所の行（住所、右端にグループの名前）、状態の行（status）。最後に接続した日時は名前の横のバッジにするので、
+// ふつうの長さの名前なら、バッジのあるカードも無いカードも同じ高さになる。長い名前は、見分ける所が末尾にあることが
+// 多いので、切らずに折り返す。
+export function ConnectionCardBody({ icon, name, isConnectionName, lastConnected, duplicateAlias = false, vpn = "", address, group, status }: {
   icon: ReactNode;
   name: string;
   // isConnectionName は、name が接続名か（SFTP の「ローカル」のような画面の言葉ではないか）。
@@ -39,16 +46,16 @@ export function ConnectionCardBody({ icon, name, isConnectionName, lastConnected
   // vpn は、この接続が通るVPNプロファイルの名前である。空なら通らない。
   vpn?: string;
   address: string;
+  group?: ReactNode;
   status?: ReactNode;
-  end?: ReactNode;
 }) {
   const t = useTranslate();
   return (
     <>
       {icon}
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className={`truncate text-sm font-semibold text-ink ${isConnectionName ? "font-name" : ""}`} title={name}>{name}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className={`min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere] ${isConnectionName ? "font-name" : ""}`}>{name}</span>
           {lastConnected === null ? null : (
             <span title={lastConnected.label} aria-label={lastConnected.label} className={tagClass("accent")}>{lastConnected.at}</span>
           )}
@@ -57,10 +64,10 @@ export function ConnectionCardBody({ icon, name, isConnectionName, lastConnected
         <span className="mt-0.5 flex min-w-0 items-center gap-1">
           <VPNRoute name={vpn} leadsToAddress />
           <span className="truncate font-mono text-xs text-ink-faint" title={address}>{address}</span>
+          {group}
         </span>
         {status}
       </span>
-      {end}
     </>
   );
 }

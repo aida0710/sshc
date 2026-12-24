@@ -238,6 +238,28 @@ describe("CreateConnectionPane", () => {
     await waitFor(() => expect(locked.unlockVault).toHaveBeenCalledWith("the master password"));
   });
 
+  it("starts without any key when there are several, and writes none unless one is chosen", async () => {
+    const user = userEvent.setup();
+    const otherKey = { ...privateKey, id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", relativePath: "id_automation" };
+    const harness = renderPane({
+      inventory: vi.fn().mockResolvedValue({ ...inventory, items: [otherKey, privateKey] }),
+    });
+    await fillConnection(user);
+    const keyChoice = await screen.findByLabelText("SSH private key");
+    expect(within(keyChoice).getByRole<HTMLOptionElement>("option", { name: "SSH agent or inherited keys" }).selected).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    await waitFor(() => expect(harness.createConnection).toHaveBeenLastCalledWith(expect.objectContaining({
+      authentication: { kind: "ask_on_connect" },
+    })));
+
+    await user.selectOptions(keyChoice, privateKey.id);
+    await user.click(screen.getByRole("button", { name: "Create connection" }));
+    await waitFor(() => expect(harness.createConnection).toHaveBeenLastCalledWith(expect.objectContaining({
+      authentication: { kind: "identity_file", keyId: privateKey.id },
+    })));
+  });
+
   it("allows private-key creation while the password vault is locked", async () => {
     const user = userEvent.setup();
     const harness = renderPane({

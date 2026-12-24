@@ -1,5 +1,4 @@
 import { useEngineApis } from "../shell/engineApis";
-import { Tag } from "../ui/Tag";
 import { useCallback, useEffect, useState } from "react";
 import { MoreDetails } from "../ui/MoreDetails";
 import { toProblem } from "../api/guards";
@@ -12,21 +11,14 @@ import { Icon } from "../ui/icons";
 import { PanelState } from "../ui/PanelState";
 import { formatDateTime } from "../ui/format";
 import { saveProblemMessage } from "../ui/saveProblemMessage";
-import { historyOperationLabelKey, historyStatusLabelKey, restorableFileName, shownHistoryPaths } from "./historyLabels";
+import { HistoryEntryRow } from "./HistoryEntryRow";
+import { historyOperationLabelKey, restorableFileName, shownHistoryPaths } from "./historyLabels";
 import { PendingChangeDialog } from "./PendingChangeDialog";
 import { useDeletionUndone } from "../undo/useDeletionUndone";
 import { useToast } from "../ui/useToast";
 import { hintText, sectionHeading } from "../ui/form";
 
 const mobileTouchTargets = "[&_button]:min-h-10 md:[&_button]:min-h-0";
-
-// A change's columns: when, what, and the buttons that restore its files. The buttons' column takes what they need up
-// to 40% and no more. A file's path has no place to break, so left to itself it would take the whole row and squeeze
-// the name of the change to one letter a line.
-const entryColumns = "grid grid-cols-[minmax(0,1fr)] gap-4 py-3.5 md:grid-cols-[10rem_minmax(0,1fr)_fit-content(40%)] md:items-center";
-
-// The name of the file is what the button is for, so a long one wraps rather than being cut off.
-const restoreButtonWraps = "min-w-0 whitespace-normal! text-left [overflow-wrap:anywhere]";
 
 export function HistoryPanel() {
   const { config: configApi } = useEngineApis();
@@ -154,23 +146,7 @@ export function HistoryPanel() {
         ) : (
           <ol className="divide-y divide-line">
             {entries.map((entry) => (
-              <li key={entry.id} className={entryColumns}>
-                <time dateTime={entry.startedAt} title={new Date(entry.startedAt).toLocaleString(locale)} className="text-xs text-ink-muted">{formatDateTime(entry.startedAt, locale)}</time>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-ink">{t(historyOperationLabelKey(entry.operation, entry.paths))}</p>
-                    <Tag>{t(historyStatusLabelKey(entry.status))}</Tag>
-                  </div>
-                  <p title={shownHistoryPaths(entry.paths)} className="mt-1 truncate font-mono text-xs text-ink-faint empty:hidden">{shownHistoryPaths(entry.paths)}</p>
-                </div>
-                <div className="flex min-w-0 flex-wrap gap-2 md:justify-end">
-                  {(entry.restorable ?? []).map((path) => (
-                    <Button key={path} className={restoreButtonWraps} onClick={() => void restore(entry.id, path)}>
-                      {t("history.restorePath", { path: restorableFileName(path, t) })}
-                    </Button>
-                  ))}
-                </div>
-              </li>
+              <HistoryEntryRow key={entry.id} entry={entry} onRestore={(path) => void restore(entry.id, path)} />
             ))}
           </ol>
         )}

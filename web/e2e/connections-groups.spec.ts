@@ -130,15 +130,15 @@ test("saves a group's defaults from the editor shown beside its connections", as
 
   await groupList(page).getByRole("button", { name: "work", exact: true }).click();
   const editor = page.getByRole("region", { name: "work", exact: true });
-  await editor.getByLabel("User name").fill("deploy");
+  await editor.getByLabel("User").fill("deploy");
   // 踏み台は、保存した接続先から選ぶ。
-  await editor.getByLabel("Jump host").selectOption("bastion");
+  await editor.getByLabel("Connect through").selectOption("bastion");
   expect(await clickAndAwait(page, "Save", { path: "/api/v1/config/save" })).toBe(200);
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 
   const settings = await installation.read("groups.sshc.conf");
   expect(settings).toContain("# group work");
-  await expect(editor.getByLabel("User name")).toHaveValue("deploy");
+  await expect(editor.getByLabel("User")).toHaveValue("deploy");
 });
 
 test("asks before dropping a group's unsaved defaults when another group is chosen", async ({ page, installation }) => {
@@ -147,12 +147,12 @@ test("asks before dropping a group's unsaved defaults when another group is chos
 
   await groupList(page).getByRole("button", { name: "work", exact: true }).click();
   const editor = page.getByRole("region", { name: "work", exact: true });
-  await editor.getByLabel("User name").fill("deploy");
+  await editor.getByLabel("User").fill("deploy");
   await groupList(page).getByRole("button", { name: "All", exact: true }).click();
   const confirm = page.getByRole("dialog", { name: "Discard changes" });
   await expect(confirm).toContainText("Discard the unsaved group settings?");
   await confirm.getByRole("button", { name: "Keep editing" }).click();
-  await expect(editor.getByLabel("User name")).toHaveValue("deploy");
+  await expect(editor.getByLabel("User")).toHaveValue("deploy");
 
   await groupList(page).getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("dialog", { name: "Discard changes" }).getByRole("button", { name: "Discard changes" }).click();

@@ -594,6 +594,15 @@ describe("ConfigExplorer", () => {
     expect(screen.queryByLabelText("Directory path")).not.toBeInTheDocument();
   });
 
+  it("puts the button that creates the file at the right end, after Cancel", async () => {
+    const user = userEvent.setup();
+    render(<ConfigExplorer />);
+    await user.click(await screen.findByRole("button", { name: "Create file" }));
+
+    const form = screen.getByLabelText("New file path").closest("form")!;
+    expect(within(form).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Create"]);
+  });
+
   it("closes the path field on Cancel without sending anything", async () => {
     const user = userEvent.setup();
     render(<ConfigExplorer />);

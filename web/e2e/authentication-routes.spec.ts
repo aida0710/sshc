@@ -25,7 +25,7 @@ const stopped = (page: Page) => page.getByText(/The saved password is not used b
 test("changing a group's default user asks about the connections it moves, and goes on using their passwords", async ({ page, installation }) => {
   await seedLab(page, installation);
   await groupList(page).getByRole("button", { name: "lab", exact: true }).click();
-  await page.getByRole("region", { name: "lab", exact: true }).getByLabel("User name").fill("deploy");
+  await page.getByRole("region", { name: "lab", exact: true }).getByLabel("User").fill("deploy");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   const question = page.getByRole("dialog", { name: /Destinations changed by this save/ });
@@ -99,6 +99,7 @@ test("履歴の復元で行き先が変わる接続先のパスワードを使�
   await expect(question).toBeHidden();
 
   await openSection(page, "History");
+  await page.getByText(/^\d+ files$/).first().click();
   await page.getByRole("button", { name: "Restore config" }).first().click();
   await expect(question.getByRole("listitem")).toContainText("mirage");
   expect(await clickAndAwait(page, "Save and keep using them", { path: "/api/v1/history/restore" })).toBe(200);

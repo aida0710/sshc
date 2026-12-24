@@ -15,7 +15,7 @@ import { sessionExpired, type SessionState } from "./bootstrap";
 import { confirmRegistrationOnceSaved } from "./confirmRegistration";
 import { reenterSession } from "./sessionReentry";
 import { holdDraftsForLock, type InputLeftOut } from "../routing/draftsAcrossLock";
-import { forgetAllComposerDrafts } from "../terminal/composerDrafts";
+import { forgetAllComposerDrafts, hasComposerDrafts } from "../terminal/composerDrafts";
 import {
   announceVaultLocked,
   announceVaultUnlocked,
@@ -35,6 +35,13 @@ type UseAppSessionOptions = Readonly<{
 }>;
 
 export const vaultStatePollIntervalMs = 15_000;
+
+// holdInputForLock は、残せる下書きを残し、ロックで消える入力を返す。入力欄の書きかけの文は、開いていないセッションの
+// 分も消えるので、開いている画面が伝えた入力とは別に確かめる。
+function holdInputForLock(): InputLeftOut {
+  const leftOut = holdDraftsForLock();
+  return hasComposerDrafts() ? "changes" : leftOut;
+}
 
 export function useAppSession({
   bootstrap,
@@ -142,7 +149,7 @@ export function useAppSession({
 
   // closeForLock は、開いている画面を閉じてロック画面にする。
   const closeForLock = useCallback(() => {
-    if (stateNow.current === "ready") setDiscardedByLock(holdDraftsForLock());
+    if (stateNow.current === "ready") setDiscardedByLock(holdInputForLock());
     stateNow.current = "locked";
     setState("locked");
   }, []);

@@ -26,7 +26,7 @@ import { KeyTrashConfirmation } from "./KeyTrashConfirmation";
 import { KeyTrashTable } from "./KeyTrashTable";
 import { KeyGenerationSection } from "./KeyGenerationSection";
 import { useTranslate } from "../i18n/context";
-import { Button, Notice } from "../ui/surface";
+import { Button } from "../ui/surface";
 import { Icon } from "../ui/icons";
 import { PageHeader, PageSection, PageSectionFrame, PageStateFrame, SummaryStat, SummaryStats } from "../ui/page";
 import { StartTiles } from "../ui/StartTiles";
@@ -57,6 +57,7 @@ import { createKeyPassphraseActions } from "./keyPassphraseActions";
 import { KeyRowPanel, type KeyRowPanelState } from "./KeyRowPanel";
 import { ChosenKeysBar, KeyMoveOutcomeNotice } from "./KeyMoveControls";
 import { KeyListToolbar } from "./KeyListToolbar";
+import { KeyOperationFailure } from "./KeyOperationFailure";
 import { KeyInventoryProblems } from "./KeyInventoryProblems";
 
 
@@ -164,6 +165,7 @@ export function KeysScreen({
 
   // Only one panel opens under the rows at a time: a form, or a key's text.
   function closeAllForms() {
+    clearFailure();
     closePassphraseForm();
     closeAgentForm();
     closeStoredPassphraseForm();
@@ -321,12 +323,12 @@ export function KeysScreen({
     inventory.unreadable.length +
     inventory.unresolvedReferences.length +
     inventory.items.filter((item) => item.permissionRisk).length;
-  const panelItem =
-    rowPanel?.item ??
+  const formItem =
     passphraseForm.changingPassphrase ??
     agentForm.registering ??
     storedPassphraseForm.managingPassphrase ??
     relocateForm.relocating;
+  const panelItem = rowPanel?.item ?? formItem;
   // A public key or certificate read from its private key's menu opens under that key's row, since it has
   // no row of its own unless a search lists it.
   const primaryOfRelated = new Map(
@@ -342,20 +344,24 @@ export function KeysScreen({
         <StoredPassphrasePanel
           form={storedPassphraseForm}
           storedPhrases={storedPhrases}
+          failure={failure}
           onAssign={(item) => void assignPhrase(item)}
           onUnassign={(item) => void unassignPhrase(item)}
           onStoreAndAssign={storeAndAssignPhrase}
+          onCancel={closeAllForms}
         />
         <AgentForm
           form={agentForm}
           storedPhrases={storedPhrases}
+          failure={failure}
           onSubmit={registerWithAgent}
+          onCancel={closeAllForms}
           onAssignPhrase={(item) => void assignPhrase(item)}
         />
-        <RelocateForm form={relocateForm} groups={groups} onSubmit={submitRelocation} />
+        <RelocateForm form={relocateForm} groups={groups} failure={failure} onSubmit={submitRelocation} onCancel={closeAllForms} />
         {/* A refused move keeps its form open, with the reasons under it. */}
         {relocateForm.relocating === null ? null : <RelocateResult result={relocated} onClose={() => setRelocated(null)} />}
-        <PassphraseForm form={passphraseForm} onSubmit={changePassphrase} />
+        <PassphraseForm form={passphraseForm} failure={failure} onSubmit={changePassphrase} onCancel={closeAllForms} />
       </>
     ),
   };
@@ -385,7 +391,8 @@ export function KeysScreen({
           {keyAttention === 0 ? null : <SummaryStat label={t("keys.metricAttention")} value={keyAttention} attention />}
         </SummaryStats>
       )}
-      {failure !== "" && <Notice tone="danger">{failure}</Notice>}
+      {/* 行の下に開いたフォームの失敗は、そのフォームの中に出す。 */}
+      {failure !== "" && formItem === null && <KeyOperationFailure failure={failure} />}
 
       {creating ? (
         <KeyGenerationSection
@@ -393,7 +400,6 @@ export function KeysScreen({
           variants={variants}
           groups={groups}
           onGenerated={refresh}
-          runOperation={runKeyOperation}
           onAssignGeneratedKey={onAssignGeneratedKey}
           onInstallGeneratedKey={onInstallGeneratedKey}
           onClose={() => setCreating(false)}
