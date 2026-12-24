@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "../i18n/context";
@@ -31,20 +31,22 @@ function openPicker(initialFocus?: "search" | "close") {
   );
 }
 
-function openPickerWith(direct?: DirectDestinationActions) {
+function openPickerWith(direct?: DirectDestinationActions, aliases: string[] = ["web-01"]) {
+  const onChoose = vi.fn();
   render(
     <LanguageProvider initial="en">
       <HostPickerDialog
         open
         heading="New session"
-        aliases={["web-01"]}
+        aliases={aliases}
         loadRecent={() => Promise.resolve({ connections: [] })}
         direct={direct}
-        onChoose={vi.fn()}
+        onChoose={onChoose}
         onClose={vi.fn()}
       />
     </LanguageProvider>,
   );
+  return { onChoose };
 }
 
 function directActions(overrides: Partial<DirectDestinationActions> = {}): DirectDestinationActions {
@@ -52,6 +54,13 @@ function directActions(overrides: Partial<DirectDestinationActions> = {}): Direc
 }
 
 const search = () => screen.getByRole("searchbox", { name: "Search connections" });
+
+// activeResult は、検索欄が指している結果（Enter で開くもの）を返す。
+function activeResult(): HTMLElement {
+  const active = document.getElementById(search().getAttribute("aria-activedescendant") ?? "");
+  if (active === null) throw new Error("the search points at no result");
+  return active;
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -105,15 +114,42 @@ describe("HostPickerDialog", () => {
     expect(screen.getByText("Save as a connection and connect")).not.toHaveClass("font-name");
   });
 
-  it("connects with Enter when a destination was typed, and does nothing with Enter on a search", async () => {
+  it("opens what was typed with Enter: the destination, or the first connection found", async () => {
     phoneScreen(false);
     const direct = directActions();
-    openPickerWith(direct);
-    await userEvent.type(search(), "web{Enter}");
+    const { onChoose } = openPickerWith(direct, ["web-01", "web-02", "db-01"]);
+    await userEvent.type(search(), "web");
+    expect(activeResult()).toHaveTextContent("web-01");
+    await userEvent.keyboard("{Enter}");
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("web-01");
     expect(direct.connect).not.toHaveBeenCalled();
-    await userEvent.clear(search());
+
     await userEvent.type(search(), "deploy@10.0.0.5{Enter}");
     expect(direct.connect).toHaveBeenCalledOnce();
+  });
+
+  it("moves through what was found with the arrow keys, and starts over from the first when the search changes", async () => {
+    phoneScreen(false);
+    const { onChoose } = openPickerWith(directActions(), ["web-01", "web-02", "web-03"]);
+    await userEvent.type(search(), "web{ArrowDown}");
+    expect(activeResult()).toHaveTextContent("web-02");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    expect(activeResult()).toHaveTextContent("web-03");
+    await userEvent.keyboard("-");
+    expect(activeResult()).toHaveTextContent("web-01");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith("web-02");
+  });
+
+  it("opens nothing with Enter before anything is typed, when nothing is found, or while an input method is composing", async () => {
+    phoneScreen(false);
+    const { onChoose } = openPickerWith(directActions());
+    await userEvent.type(search(), "{Enter}");
+    await userEvent.type(search(), "nothing-like-it{Enter}");
+    await userEvent.clear(search());
+    await userEvent.type(search(), "web");
+    fireEvent.keyDown(search(), { key: "Enter", isComposing: true });
+    expect(onChoose).not.toHaveBeenCalled();
   });
 
   it("offers only to connect where a saved connection could not be opened", async () => {

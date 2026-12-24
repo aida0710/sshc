@@ -1,9 +1,14 @@
+import { useState } from "react";
+import { ConnectionChecklist } from "../connections/ConnectionChecklist";
 import { useTranslate } from "../i18n/context";
 import { PageSection } from "../ui/page";
 import { Button } from "../ui/surface";
 import type { Job, Preview } from "./api";
 import { snippetProblemLabelKey, snippetStatusLabelKey } from "./snippetLabels";
-import { codeBlock } from "../ui/form";
+import { codeBlock, fieldErrorText } from "../ui/form";
+
+// maxRunTargets は、1回の実行で選べる接続先の数。sshcエンジンの上限（internal/snippets の MaxTargets）と同じ。
+const maxRunTargets = 64;
 
 // SnippetRunSection は、開いているスニペットを選んだホストでまとめて実行する節である。実行の前に、
 // ホストごとに展開したコマンドとルートを確認させ、実行中と終わった後はホストごとの出力を並べる。
@@ -36,24 +41,23 @@ export function SnippetRunSection({
   onCancel: (jobId: string) => void;
 }) {
   const t = useTranslate();
+  const [query, setQuery] = useState("");
+  const tooMany = targets.length > maxRunTargets;
   return (
     <PageSection heading={t("snippets.runHeading")} meta={t("snippets.targets")}>
-      <div role="group" aria-label={t("snippets.targets")} className="grid grid-cols-2 gap-x-4 gap-y-2 text-ui sm:grid-cols-3">
-        {aliases.map((alias) => (
-          <label key={alias} className="flex min-w-0 items-start gap-2 text-ink [overflow-wrap:anywhere]">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 shrink-0 accent-accent"
-              checked={targets.includes(alias)}
-              onChange={(event) =>
-                onTargetsChange(event.target.checked ? [...targets, alias] : targets.filter((value) => value !== alias))
-              }
-            />
-            {alias}
-          </label>
-        ))}
-      </div>
-      <Button className="mt-3" busy={previewing} busyLabel={t("busy.checking")} disabled={busy || targets.length === 0} onClick={onPreview}>
+      <ConnectionChecklist
+        aliases={aliases}
+        selected={targets}
+        query={query}
+        searchLabel={t("snippets.targetSearch")}
+        searchPlaceholder={t("snippets.targetSearch")}
+        emptyHint={t("snippets.noTargets")}
+        disabled={busy}
+        onSelectedChange={onTargetsChange}
+        onQueryChange={setQuery}
+      />
+      {tooMany ? <p role="status" className={`mt-3 ${fieldErrorText}`}>{t("snippets.tooManyTargets", { count: maxRunTargets })}</p> : null}
+      <Button className="mt-3" busy={previewing} busyLabel={t("busy.checking")} disabled={busy || targets.length === 0 || tooMany} onClick={onPreview}>
         {t("snippets.preview")}
       </Button>
       {preview === null ? null : (

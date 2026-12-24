@@ -26,8 +26,10 @@ export function useConnectionRowColumns(enabled: boolean): ((host: HostEntry) =>
   }, [recent]);
 
   const columns = useCallback((host: HostEntry): RowColumns => {
-    const at = lastConnectedByAlias.get(host.identity.alias);
-    return { lastConnected: at === undefined ? "" : t("connection.lastConnected", { at: formatDateTime(at, locale) }) };
+    const connectedAt = lastConnectedByAlias.get(host.identity.alias);
+    if (connectedAt === undefined) return { lastConnected: null };
+    const at = formatDateTime(connectedAt, locale);
+    return { lastConnected: { at, label: t("connection.lastConnected", { at }) } };
   }, [lastConnectedByAlias, locale, t]);
   return enabled ? columns : undefined;
 }

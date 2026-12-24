@@ -244,7 +244,7 @@ export function CreateConnectionPane({
               <>
                 <FieldRow density="editor" label={t("conn.createPrivateKey")}>
                   <select value={values.keyId} onChange={(event) => form.setKeyId(event.target.value)} className={control}>
-                    {form.privateKeys.length === 0 ? <option value="">{t("conn.createNoPrivateKeys")}</option> : null}
+                    <option value="">{t(form.privateKeys.length === 0 ? "conn.createNoPrivateKeys" : "conn.basicAgentOrInherited")}</option>
                     {form.privateKeys.map((key) => (
                       <option key={key.id} value={key.id}>{key.relativePath}{key.fingerprint === "" ? "" : ` · ${key.fingerprint}`}</option>
                     ))}

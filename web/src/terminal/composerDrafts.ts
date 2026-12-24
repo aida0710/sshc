@@ -62,6 +62,10 @@ export function composerDraftOf(owner: ComposerDraftOwner): string {
   return readDrafts().find((draft) => belongsTo(draft, owner))?.text ?? "";
 }
 
+export function hasComposerDrafts(): boolean {
+  return readDrafts().length > 0;
+}
+
 // keepComposerDraft は、owner の入力欄の文を text に替える。空なら消す。1つで上限を超える文は残さない。ほかの文を
 // すべて消しても収まらないためである。
 export function keepComposerDraft(owner: ComposerDraftOwner, text: string): void {

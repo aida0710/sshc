@@ -30,6 +30,7 @@ type stubKeyService struct {
 	evidenceErr   error
 	revealCalls   int
 	purgeCalls    int
+	generateErr   error
 	registerErr   error
 	deregistered  []string
 	deregisterErr error
@@ -75,10 +76,16 @@ func (stub *stubKeyService) Algorithms(context.Context) keys.Catalogue {
 }
 
 func (stub *stubKeyService) Generate(keys.GenerateRequest) (keys.GenerateResult, error) {
+	if stub.generateErr != nil {
+		return keys.GenerateResult{}, stub.generateErr
+	}
 	return keys.GenerateResult{ID: "key-one", RelativePath: "id_work", PublicRelativePath: "id_work.pub", Encrypted: true, TransactionID: "tx"}, nil
 }
 
 func (stub *stubKeyService) HardwareCommand(keys.Algorithm, string, string, string) ([]string, error) {
+	if stub.generateErr != nil {
+		return nil, stub.generateErr
+	}
 	return []string{"ssh-keygen", "-t", "ed25519-sk", "-f", "/Users/example/.ssh/id_yubikey"}, nil
 }
 
@@ -517,6 +524,40 @@ func TestRegisteringAKeyThatChangedAfterTheScanIsAConflict(t *testing.T) {
 	}
 	if problemBody.Code != "external_change" {
 		t.Fatalf("problem = %#v, want external_change", problemBody)
+	}
+}
+
+// 画面は、断られた欄に理由を出す。どちらも invalid_request なので、欄の名前が無いと、名前とコメントの
+// どちらを直すのか分からない。
+func TestARefusedKeyCreationNamesTheFieldToFix(t *testing.T) {
+	bodies := map[string]string{
+		"/api/v1/keys":                  `{"algorithm":"ed25519","fileName":"a","comment":"","passphrase":"","unencrypted":true}`,
+		"/api/v1/keys/hardware-command": `{"algorithm":"ed25519-sk","fileName":"a","comment":""}`,
+	}
+	for path, body := range bodies {
+		for refusal, field := range map[error]string{
+			keys.ErrInvalidFileName: "fileName",
+			keys.ErrInvalidComment:  "comment",
+		} {
+			t.Run(path+" "+field, func(t *testing.T) {
+				service := newRevealService()
+				service.generateErr = refusal
+				engine, _, credentials := newKeyServer(t, service)
+
+				response := sendKeyRequest(t, engine, credentials, http.MethodPost, path, []byte(body), "")
+
+				var problem api.Problem
+				if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil {
+					t.Fatalf("decode problem: %v", err)
+				}
+				if response.Code != http.StatusBadRequest || problem.Code != "invalid_request" {
+					t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
+				}
+				if problem.Field == nil || *problem.Field != field {
+					t.Fatalf("field = %v, want %q", problem.Field, field)
+				}
+			})
+		}
 	}
 }
 

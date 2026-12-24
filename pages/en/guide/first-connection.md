@@ -15,7 +15,7 @@ The master password cannot be recovered. It is not the sync encryption key, and 
 
 ## 2. Find or create a host
 
-Concrete `Host` aliases from an existing `~/.ssh/config` appear immediately. Quick Connect searches names, groups, tags, and `user@host:port`.
+Concrete `Host` aliases from an existing `~/.ssh/config` appear immediately. Quick Connect searches names, groups, tags, and `user@host:port`. In the search field, `↑` and `↓` choose a connection and Enter connects to it.
 
 While there is no connection, Home and Connections show the tiles **Add connection**, **Open SSH Config**, and **Receive by sync**. To begin without a connection, press **Open a local shell** below them.
 

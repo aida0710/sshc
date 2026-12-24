@@ -4,6 +4,7 @@ import { PageSection } from "../ui/page";
 import type { Credential } from "../api/credentials";
 import type { KeyItem, RelocateKeyResponse } from "./api";
 import { CheckboxField, control, Field, hintText, sectionHeading } from "../ui/form";
+import { ActionArea } from "../ui/ActionArea";
 import { FieldRow } from "../ui/FieldRow";
 import { Button, Notice } from "../ui/surface";
 import { PasswordInput } from "../ui/PasswordField";
@@ -52,6 +53,7 @@ function KeyFormFrame({
   note,
   submitLabel,
   busyLabel,
+  failure,
   onSubmit,
   onCancel,
   children,
@@ -61,6 +63,8 @@ function KeyFormFrame({
   note: string;
   submitLabel: string;
   busyLabel: string;
+  // failure は、送った操作が断られた理由。押したボタンのすぐ上に出す。
+  failure: string;
   onSubmit: () => Promise<unknown>;
   onCancel: () => void;
   children: ReactNode;
@@ -79,12 +83,13 @@ function KeyFormFrame({
       <h3 id={headingId} className={sectionHeading}>{heading}</h3>
       <p className="text-sm text-ink-muted">{note}</p>
       {children}
-      <div className="flex gap-2">
+      {failure === "" ? null : <Notice tone="danger">{failure}</Notice>}
+      <ActionArea placement="inline">
+        <Button onClick={onCancel}>{t("keys.cancel")}</Button>
         <Button kind="primary" type="submit" busy={submission.pending} busyLabel={busyLabel}>
           {submitLabel}
         </Button>
-        <Button onClick={onCancel}>{t("keys.cancel")}</Button>
-      </div>
+      </ActionArea>
     </form>
   );
 }
@@ -92,11 +97,15 @@ function KeyFormFrame({
 export function RelocateForm({
   form,
   groups,
+  failure,
   onSubmit,
+  onCancel,
 }: {
   form: ReturnType<typeof useRelocateForm>;
   groups: string[];
+  failure: string;
   onSubmit: (item: KeyItem) => Promise<unknown>;
+  onCancel: () => void;
 }) {
   const t = useTranslate();
   const item = form.relocating;
@@ -108,8 +117,9 @@ export function RelocateForm({
       note={t("keys.relocateNote")}
       submitLabel={t("keys.relocateSubmit")}
       busyLabel={t("busy.changing")}
+      failure={failure}
       onSubmit={() => onSubmit(item)}
-      onCancel={form.close}
+      onCancel={onCancel}
     >
       <div>
         <FieldRow label={t("keys.relocateNewName")}>
@@ -140,10 +150,14 @@ export function RelocateForm({
 
 export function PassphraseForm({
   form,
+  failure,
   onSubmit,
+  onCancel,
 }: {
   form: ReturnType<typeof usePassphraseForm>;
+  failure: string;
   onSubmit: (item: KeyItem) => Promise<unknown>;
+  onCancel: () => void;
 }) {
   const t = useTranslate();
   const item = form.changingPassphrase;
@@ -155,8 +169,9 @@ export function PassphraseForm({
       note={t("keys.passphraseNote")}
       submitLabel={t("keys.savePassphrase")}
       busyLabel={t("busy.changing")}
+      failure={failure}
       onSubmit={() => onSubmit(item)}
-      onCancel={form.close}
+      onCancel={onCancel}
     >
       <div>
         <FieldRow label={t("keys.currentPassphrase")} interactiveChildren>
@@ -190,12 +205,16 @@ export function PassphraseForm({
 export function AgentForm({
   form,
   storedPhrases,
+  failure,
   onSubmit,
+  onCancel,
   onAssignPhrase,
 }: {
   form: ReturnType<typeof useAgentForm>;
   storedPhrases: ReturnType<typeof useStoredPhrases>;
+  failure: string;
   onSubmit: (item: KeyItem) => Promise<unknown>;
+  onCancel: () => void;
   onAssignPhrase: (item: KeyItem) => void;
 }) {
   const t = useTranslate();
@@ -211,8 +230,9 @@ export function AgentForm({
       note={t("keys.registerNote")}
       submitLabel={t("keys.registerSubmit")}
       busyLabel={t("busy.adding")}
+      failure={failure}
       onSubmit={() => onSubmit(item)}
-      onCancel={form.close}
+      onCancel={onCancel}
     >
       <div>
         {item.encrypted && (
@@ -284,15 +304,19 @@ export function AgentForm({
 export function StoredPassphrasePanel({
   form,
   storedPhrases,
+  failure,
   onAssign,
   onUnassign,
   onStoreAndAssign,
+  onCancel,
 }: {
   form: ReturnType<typeof useStoredPassphraseForm>;
   storedPhrases: ReturnType<typeof useStoredPhrases>;
+  failure: string;
   onAssign: (item: KeyItem) => void;
   onUnassign: (item: KeyItem) => void;
   onStoreAndAssign: (item: KeyItem) => Promise<unknown>;
+  onCancel: () => void;
 }) {
   const t = useTranslate();
   const submission = usePendingResult();
@@ -360,7 +384,9 @@ export function StoredPassphrasePanel({
           />
         </Field>
       </div>
-      <div className="flex flex-wrap gap-2">
+      {failure === "" ? null : <Notice tone="danger">{failure}</Notice>}
+      <ActionArea placement="inline">
+        <Button onClick={onCancel}>{t("keys.cancel")}</Button>
         <Button
           kind="primary"
           busy={submission.pending}
@@ -372,8 +398,7 @@ export function StoredPassphrasePanel({
         >
           {t("keys.storeAndUsePassphrase")}
         </Button>
-        <Button onClick={form.close}>{t("keys.cancel")}</Button>
-      </div>
+      </ActionArea>
       </div>
     </PageSection>
   );

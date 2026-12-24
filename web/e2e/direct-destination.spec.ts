@@ -35,16 +35,33 @@ test("the new session search connects to user@host without writing the config fi
   expect(await installation.read("config")).toBe(before);
 });
 
-test("the search connects with Enter, and leaves a plain search to the list", async ({ page, installation }) => {
+test("the search opens the first result with Enter, or the one the arrow keys chose", async ({ page, installation }) => {
+  await installation.write("config", "Host pelican\n  HostName 192.0.2.1\n\nHost pelican-gw\n  HostName 192.0.2.2\n");
+  // 作成の要求だけを見て、実際のホストへは接続しない。
+  const opened: string[] = [];
+  await page.route("**/api/v1/terminal/sessions", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    opened.push((route.request().postDataJSON() as { alias: string }).alias);
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "operation_failed", message: "not in this test" }) });
+  });
   await openApplication(page, installation);
   const { dialog, search } = await openNewSessionSearch(page);
-  await search.fill("nas");
-  await page.keyboard.press("Enter");
-  await expect(dialog).toBeVisible();
-
-  await search.fill(destination);
+  await search.fill("pelican");
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
+  await expect.poll(() => opened).toEqual(["pelican"]);
+
+  const second = await openNewSessionSearch(page);
+  await second.search.fill("pelican");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => opened).toEqual(["pelican", "pelican-gw"]);
+
+  const direct = await openNewSessionSearch(page);
+  await direct.search.fill(destination);
+  await page.unroute("**/api/v1/terminal/sessions");
+  await page.keyboard.press("Enter");
+  await expect(direct.dialog).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Primary" }).getByText(destination).first()).toBeVisible();
 });
 

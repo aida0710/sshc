@@ -10,7 +10,7 @@ import { formatDateTime } from "../ui/format";
 import { ModalShell } from "../ui/ModalShell";
 import { activateTabFromKeyboard } from "../ui/tabKeyboard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { isImeComposing } from "../ui/imeComposition";
+import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { literalTextEntry } from "../ui/softKeyboard";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { useEngineApis } from "./engineApis";
@@ -34,6 +34,8 @@ type RowProps = {
   label?: string;
   choose: () => void;
 };
+
+const resultId = (index: number) => `host-picker-result-${index}`;
 
 const noHosts: HostEntry[] = [];
 const noLocal: LocalChoice[] = [];
@@ -86,6 +88,8 @@ export function HostPickerDialog({
   const { recentConnections } = useEngineApis();
   const loadRecent = useMemo(() => loadRecentOverride ?? (() => recentConnections.recentConnections()), [loadRecentOverride, recentConnections]);
   const [query, setQuery] = useState("");
+  // selected は、打って絞り込んだ結果のうち、Enter で開くもの。
+  const [selected, setSelected] = useState(0);
   const [view, setView] = useState<"recent" | "groups">("groups");
   const [recent, setRecent] = useState<RecentConnection[]>([]);
   const mobileLayout = useMediaQuery(mobileViewportQuery);
@@ -121,37 +125,65 @@ export function HostPickerDialog({
     return () => { active = false; };
   }, [open, loadRecent, byAlias]);
 
+  function searchFor(text: string) {
+    setQuery(text);
+    setSelected(0);
+  }
   function close() {
     onClose();
-    setQuery("");
+    searchFor("");
   }
 
-  const row = ({ key, name, isConnectionName = false, detail, icon, current, label, choose }: RowProps) => (
-    <button key={key} type="button" onClick={() => { choose(); setQuery(""); }}
-      aria-label={label}
-      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-hover focus:bg-select-fill ${current ? "bg-select-fill" : ""}`}>
-      <Icon name={icon} className="size-4 shrink-0 text-accent" />
-      <span className="min-w-0 grow">
-        <span title={name} className={`block truncate font-medium text-ink ${isConnectionName ? "font-name" : ""}`}>{name}</span>
-        <span title={detail} className="block truncate text-xs text-ink-muted">{detail || t("sftp.hostNoDetails")}</span>
-      </span>
-      {current ? <span className="text-xs text-accent">{t("sftp.hostCurrent")}</span> : null}
-    </button>
-  );
-  const hostRow = (host: HostChoice, detail: string) => row({
+  const hostRow = (host: HostChoice, detail: string): RowProps => ({
     key: host.alias, name: host.alias, isConnectionName: true, detail: detail || host.hostName, icon: "terminal",
     current: host.alias === value, choose: () => onChoose(host.alias),
   });
   const connectDirectly = () => {
-    if (direct === undefined || destination === null) return;
-    direct.connect(destination);
-    setQuery("");
+    if (direct !== undefined && destination !== null) direct.connect(destination);
   };
-  const localRow = (choice: LocalChoice) => row({
+  const directRows: RowProps[] = direct === undefined || destination === null ? [] : [
+    {
+      key: "direct:connect", name: t("directDestination.connect"),
+      detail: t("directDestination.connectDetail"), icon: "terminal", current: false, choose: connectDirectly,
+    },
+    ...(direct.saveAndConnect === undefined ? [] : [{
+      key: "direct:save", name: t("directDestination.saveAndConnect"),
+      detail: t("directDestination.saveAndConnectDetail", { alias: direct.aliasFor(destination) }), icon: "plus" as const, current: false,
+      choose: () => direct.saveAndConnect?.(destination),
+    }]),
+  ];
+  const localRows = localMatches.map((choice): RowProps => ({
     key: `local:${choice.id}`, name: choice.label, detail: choice.detail, icon: "home",
     current: choice.current === true, label: `${choice.label}, ${choice.detail}`,
     choose: () => onChooseLocal?.(choice.id),
-  });
+  }));
+  const matchedRows = matches.map((host) => hostRow(host, host.group || host.hostName));
+  // 打って絞り込んでいる間だけ、先頭を選んだ状態にする。開いただけの一覧には、まだ選んだものが無い。
+  const results = normalized === "" ? [] : [...directRows, ...localRows, ...matchedRows];
+
+  function choose(item: RowProps) {
+    item.choose();
+    searchFor("");
+  }
+
+  const renderRow = (item: RowProps) => {
+    const { key, name, isConnectionName = false, detail, icon, current, label } = item;
+    const index = results.indexOf(item);
+    const highlighted = results.length === 0 ? current : index === selected;
+    return (
+      <button key={key} type="button" onClick={() => choose(item)}
+        id={index < 0 ? undefined : resultId(index)}
+        aria-label={label}
+        className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left hover:bg-hover focus:bg-select-fill ${highlighted ? "bg-select-fill" : ""}`}>
+        <Icon name={icon} className="size-4 shrink-0 text-accent" />
+        <span className="min-w-0 grow">
+          <span title={name} className={`block truncate font-medium text-ink ${isConnectionName ? "font-name" : ""}`}>{name}</span>
+          <span title={detail} className="block truncate text-xs text-ink-muted">{detail || t("sftp.hostNoDetails")}</span>
+        </span>
+        {current ? <span className="text-xs text-accent">{t("sftp.hostCurrent")}</span> : null}
+      </button>
+    );
+  };
 
   return (
     <ModalShell
@@ -179,11 +211,15 @@ export function HostPickerDialog({
             type="search"
             aria-label={t("sftp.searchHosts")}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            // Enter takes the first thing offered only for a destination: a search is still being narrowed.
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !isImeComposing(event)) connectDirectly();
-            }}
+            aria-controls="host-picker-results"
+            aria-activedescendant={results[selected] === undefined ? undefined : resultId(selected)}
+            onChange={(event) => searchFor(event.target.value)}
+            onKeyDown={(event) => navigateResultsFromKeyboard(event, {
+              count: results.length,
+              selected,
+              onSelect: (index) => { setSelected(index); revealResult(resultId(index)); },
+              onChoose: (index) => { if (results[index] !== undefined) choose(results[index]); },
+            })}
             placeholder={t(direct === undefined ? "sftp.searchHostsPlaceholder" : "terminal.newSessionSearch")}
             className="w-full rounded-md border border-control-line bg-control py-2 pl-9 pr-3 text-sm"
           />
@@ -216,35 +252,25 @@ export function HostPickerDialog({
           </div>
         ) : null}
       </div>
-      <div className="min-h-0 overflow-y-auto p-2">
-        {direct === undefined || destination === null ? null : (
-          <div className={localMatches.length + matches.length === 0 ? "" : "mb-2 border-b border-line pb-2"}>
-            {row({
-              key: "direct:connect", name: t("directDestination.connect"),
-              detail: t("directDestination.connectDetail"), icon: "terminal", current: false, choose: connectDirectly,
-            })}
-            {direct.saveAndConnect === undefined ? null : row({
-              key: "direct:save", name: t("directDestination.saveAndConnect"),
-              detail: t("directDestination.saveAndConnectDetail", { alias: direct.aliasFor(destination) }), icon: "plus", current: false,
-              choose: () => direct.saveAndConnect?.(destination),
-            })}
-          </div>
+      <div id="host-picker-results" className="min-h-0 overflow-y-auto p-2">
+        {directRows.length === 0 ? null : (
+          <div className={localRows.length + matchedRows.length === 0 ? "" : "mb-2 border-b border-line pb-2"}>{directRows.map(renderRow)}</div>
         )}
-        {localMatches.length > 0 ? <div className="mb-2 border-b border-line pb-2">{localMatches.map(localRow)}</div> : null}
+        {localRows.length > 0 ? <div className="mb-2 border-b border-line pb-2">{localRows.map(renderRow)}</div> : null}
         {normalized !== "" ? (
-          matches.length === 0 && localMatches.length === 0 ? (
+          matchedRows.length === 0 && localRows.length === 0 ? (
             destination === null ? <p className="p-4 text-center text-sm text-ink-muted">{t("sftp.noHostMatches")}</p> : null
-          ) : matches.map((host) => hostRow(host, host.group || host.hostName))
+          ) : matchedRows.map(renderRow)
         ) : view === "recent" && recentChoices.length > 0 ? (
           <section aria-labelledby="host-picker-recent-heading">
             <h3 id="host-picker-recent-heading" className="px-3 py-2 text-xs font-medium text-ink-muted">{t("sftp.recentHosts")}</h3>
-            {recentChoices.map((host) => hostRow(host, t("connection.lastConnected", { at: formatDateTime(host.lastConnectedAt, locale) })))}
+            {recentChoices.map((host) => renderRow(hostRow(host, t("connection.lastConnected", { at: formatDateTime(host.lastConnectedAt, locale) }))))}
           </section>
         ) : (
           [...grouped.entries()].sort(([left], [right]) => compareText(left, right)).map(([group, groupHosts]) => (
             <section key={group || "ungrouped"} aria-label={group || t("sftp.ungroupedHosts")} className="mb-2">
               <h3 className="px-3 py-2 text-xs font-medium text-ink-muted">{group || t("sftp.ungroupedHosts")}</h3>
-              {groupHosts.map((host) => hostRow(host, host.hostName))}
+              {groupHosts.map((host) => renderRow(hostRow(host, host.hostName)))}
             </section>
           ))
         )}

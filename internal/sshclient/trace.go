@@ -32,6 +32,8 @@ type tracer struct {
 	// clock は掛かった時間を測る。テストが時計を止められるようにしてある。
 	clock    func() time.Time
 	progress func(terminal.ConnectionProgress)
+	// announced は、announceOnce で出した行である。
+	announced map[string]bool
 }
 
 // now は現在時刻を返す。nil の tracer でも呼び出せる。
@@ -46,7 +48,7 @@ func newTracer(level connectionlog.Level, writer io.Writer) *tracer {
 	if writer != nil {
 		writer = &traceOutput{writer: writer}
 	}
-	return &tracer{level: level, writer: writer, clock: time.Now}
+	return &tracer{level: level, writer: writer, clock: time.Now, announced: map[string]bool{}}
 }
 
 // writingTo は、同じ深さの行を writer へ書く tracer を返す。
@@ -100,6 +102,16 @@ func (t *tracer) announce(format string, args ...any) {
 		return
 	}
 	t.writeLines(connectionlog.Mark(connectionlog.Notice)+" ", fmt.Sprintf(format, args...))
+}
+
+// announceOnce は、この接続でまだ出していない行だけを announce で出す。踏み台と接続先で同じ鍵を使うときなど、
+// 同じことをホップの数だけ言わない。ホップは順につなぐので、ロックは要らない。
+func (t *tracer) announceOnce(line string) {
+	if t == nil || t.announced[line] {
+		return
+	}
+	t.announced[line] = true
+	t.announce("%s", line)
 }
 
 // writeLines は、text を行ごとに、印を付けて CRLF で終えて書く。

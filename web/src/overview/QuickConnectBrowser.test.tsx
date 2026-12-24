@@ -206,6 +206,29 @@ describe("QuickConnectBrowser", () => {
     expect(connect).toHaveBeenCalledExactlyOnceWith("nas");
   });
 
+  it("chooses the first connection found, moves with the arrow keys, and connects with Enter from the search", async () => {
+    const connect = vi.fn();
+    renderBrowser({ onConnect: connect });
+    const search = screen.getByRole("searchbox", { name: "Search connections" });
+    const chosen = () => screen.queryAllByRole("button", { pressed: true }).filter((button) => button.closest("li") !== null).map((button) => button.getAttribute("aria-label"));
+
+    await userEvent.type(search, "{Enter}");
+    expect(connect).not.toHaveBeenCalled();
+    expect(chosen()).toEqual([]);
+
+    await userEvent.type(search, "eu");
+    expect(chosen()).toEqual([expect.stringMatching(/^Connect to eu-api\./)]);
+    await userEvent.keyboard("{Enter}");
+    expect(connect).toHaveBeenCalledExactlyOnceWith("eu-api");
+
+    connect.mockClear();
+    await userEvent.clear(search);
+    await userEvent.type(search, "home");
+    expect(chosen()).toEqual([expect.stringMatching(/^Connect to nas\./)]);
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(connect).toHaveBeenCalledExactlyOnceWith("eu-api");
+  });
+
   it("keeps the action menu independent of selecting a card", async () => {
     const connect = vi.fn();
     renderBrowser({ onConnect: connect });

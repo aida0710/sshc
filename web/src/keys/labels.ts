@@ -1,5 +1,6 @@
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import type { KeyVariant } from "./api";
 
 
 export const noteLabels: Record<string, MessageKey> = {
@@ -38,3 +39,8 @@ export function describeAlgorithm(algorithm: string, bits: number): string {
   return bits > 0 && !algorithm.startsWith("ed25519") ? `${name} ${bits}` : name;
 }
 
+// describeKeyVariant は、鍵を作るときの選択肢の名前。同じアルゴリズムがビット数ごとに並ぶので、大きさも書く。
+// ssh-keygen で作るハードウェアの鍵は、エンジンが付けた名前のまま出す。
+export function describeKeyVariant(variant: KeyVariant): string {
+  return variant.inProcess ? describeAlgorithm(variant.algorithm, variant.bits) : variant.label;
+}

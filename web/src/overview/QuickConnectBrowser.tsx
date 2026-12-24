@@ -16,7 +16,7 @@ import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
 import { localStorageKeys } from "../ui/browserStorageKeys";
 import { useStoredValue, type StoredValue } from "../ui/useStoredValue";
 import { ConnectionActions } from "./ConnectionActions";
-import { ConnectionCardBody, connectionCardButton, connectionCardClass, connectionCardGrid, connectionCardGroup } from "../connections/ConnectionCard";
+import { ConnectionCardBody, connectionCardButton, connectionCardClass, connectionCardGrid, connectionCardGroup, connectionRowButton, connectionRowClass } from "../connections/ConnectionCard";
 import { hostMatchesQuery, normalizeHostQuery } from "../connections/hostSearch";
 import { connectionAddress } from "../connections/connectionAddress";
 import { revealOnHover } from "../ui/ActionMenu";
@@ -25,6 +25,7 @@ import { formatDateTime } from "../ui/format";
 import { resultCountText } from "../connections/resultCount";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { literalTextEntry } from "../ui/softKeyboard";
+import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { stuckToTopClass, useStuckToTop } from "../ui/useStuckToTop";
 
 type QuickConnectBrowserProps = {
@@ -38,6 +39,15 @@ type QuickConnectBrowserProps = {
 };
 
 type QuickConnectView = "panel" | "list";
+
+// itemLooks は、接続先1件の形。［パネル］はカード、［リスト］は Connections の一覧と同じ詰まった行にする。
+const itemLooks = {
+  panel: { frame: connectionCardClass, button: connectionCardButton, icon: "accentTile", endPadding: "hover-reveal:pr-3.5" },
+  list: { frame: connectionRowClass, button: connectionRowButton, icon: "tile", endPadding: "hover-reveal:pr-2.5" },
+} as const;
+
+const connectionListId = "home-connections";
+const cardId = (index: number) => `home-connection-${index}`;
 
 // homeView is the view this browser shows Home in; the panels are the default.
 const homeView: StoredValue<QuickConnectView> = {
@@ -93,11 +103,13 @@ export function QuickConnectBrowser({
   const [query, setQuery] = useState("");
   const [groupTrail, setGroupTrail] = useState<string[]>([]);
   const [view, changeView] = useStoredValue(homeView);
-  const [selectedAlias, setSelectedAlias] = useState("");
+  // chosenKey は、押して選んだカード。打って絞り込んでいる間に何も選んでいなければ、先頭を選んだ状態にする。
+  const [chosenKey, setChosenKey] = useState("");
   const pointerType = useRef("keyboard");
   const pinnedTopRef = useRef<HTMLDivElement>(null);
   const pinnedTopStuck = useStuckToTop(pinnedTopRef);
   const layout = mobile ? "phone" : "wide";
+  const itemLook = itemLooks[view];
   const index = useMemo(() => buildConnectionBrowserIndex(overview), [overview]);
   const recentByAlias = useMemo(
     () => new Map(recent.map((connection, position) => [connection.alias, { connection, position }])),
@@ -125,18 +137,29 @@ export function QuickConnectBrowser({
     [group, index.servers, query, recentByAlias],
   );
 
-  function renderServer(server: BrowserServer) {
+  const searching = normalizeHostQuery(query) !== "";
+  const pressedIndex = servers.findIndex((server) => identityKey(server.identity) === chosenKey);
+  const selectedIndex = pressedIndex < 0 && searching && servers.length > 0 ? 0 : pressedIndex;
+
+  function connectTo(server: BrowserServer) {
+    if (launching !== "") return;
+    setChosenKey(identityKey(server.identity));
+    onConnect(server.identity.alias);
+  }
+
+  function selectWithArrow(index: number) {
+    setChosenKey(identityKey(servers[index]!.identity));
+    revealResult(cardId(index), pinnedTopRef.current?.offsetHeight ?? 0);
+  }
+
+  function renderServer(server: BrowserServer, index: number) {
     const alias = server.identity.alias;
     const recentConnection = recentByAlias.get(alias)?.connection;
     const target = connectionDestination(server);
     const lastConnectedAt = recentConnection === undefined ? null : formatDateTime(recentConnection.lastConnectedAt, locale);
-    const selected = selectedAlias === alias;
+    const selected = index === selectedIndex;
     const opening = launching === alias;
-    const connect = () => {
-      if (launching !== "") return;
-      setSelectedAlias(alias);
-      onConnect(alias);
-    };
+    const connect = () => connectTo(server);
 
     return (
       <li
@@ -150,11 +173,12 @@ export function QuickConnectBrowser({
           event.preventDefault();
           trigger.click();
         }}
-        className={connectionCardClass(selected || opening)}
+        className={itemLook.frame(selected || opening)}
       >
         {/* busy-label-exempt: カードの名前（接続名）は変えず、その下に状態の行として回る印と「接続中…」を足している。 */}
         <button
           type="button"
+          id={cardId(index)}
           data-touch-compact
           aria-label={t(opening ? "home.openingConnection" : "home.connectGesture", { alias })}
           aria-pressed={selected}
@@ -163,7 +187,7 @@ export function QuickConnectBrowser({
           onPointerDown={(event) => { pointerType.current = event.pointerType; }}
           onClick={() => {
             if (pointerType.current === "mouse") {
-              setSelectedAlias(alias);
+              setChosenKey(identityKey(server.identity));
               return;
             }
             connect();
@@ -176,10 +200,10 @@ export function QuickConnectBrowser({
             event.preventDefault();
             connect();
           }}
-          className={`${connectionCardButton} pr-12 disabled:cursor-wait hover-reveal:pr-3.5`}
+          className={`${itemLook.button} pr-12 disabled:cursor-wait ${itemLook.endPadding}`}
         >
           <ConnectionCardBody
-            icon={<OperatingSystemIcon os={server.os} colour={server.colour} look="accentTile" />}
+            icon={<OperatingSystemIcon os={server.os} colour={server.colour} look={itemLook.icon} />}
             name={alias}
             isConnectionName
             lastConnected={lastConnectedAt === null || opening ? null : { at: lastConnectedAt, label: t("connection.lastConnected", { at: lastConnectedAt }) }}
@@ -200,7 +224,7 @@ export function QuickConnectBrowser({
             )}
             // Where the "…" shows only under the pointer (hover-reveal), it appears over the group name; elsewhere the
             // card keeps room for it. A connection in no group shows no name: "no group" would only fill the room.
-            end={server.group === "" ? null : (
+            group={server.group === "" ? null : (
               <span
                 className={`${connectionCardGroup} transition-opacity duration-fade hover-reveal:group-hover/row:opacity-0 hover-reveal:group-focus-within/row:opacity-0`}
                 title={server.group}
@@ -248,7 +272,18 @@ export function QuickConnectBrowser({
           <input {...literalTextEntry}
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            aria-controls={servers.length === 0 ? undefined : connectionListId}
+            aria-activedescendant={searching && selectedIndex >= 0 ? cardId(selectedIndex) : undefined}
+            onChange={(event) => { setQuery(event.currentTarget.value); setChosenKey(""); }}
+            onKeyDown={(event) => {
+              if (!searching) return;
+              navigateResultsFromKeyboard(event, {
+                count: servers.length,
+                selected: selectedIndex,
+                onSelect: selectWithArrow,
+                onChoose: (index) => connectTo(servers[index]!),
+              });
+            }}
             placeholder={t("hostSearch.placeholder")}
             className={`${control} min-h-10 w-full pl-8 md:min-h-0`}
           />
@@ -333,11 +368,12 @@ export function QuickConnectBrowser({
         </p>
       ) : (
         <ul
+          id={connectionListId}
           aria-label={t("home.connectionList")}
           className={view === "panel"
             // As many 330px cards as the row holds: Home has no width limit (PageBoard wide), so a wide screen adds columns.
             ? connectionCardGrid
-            : "flex flex-col gap-1"}
+            : "flex flex-col"}
         >
           {servers.map(renderServer)}
         </ul>

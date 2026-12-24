@@ -3,6 +3,7 @@ import type { HostEntry, HostMetadata } from "../api/config";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, revealOnHover, type ActionMenuItem } from "../ui/ActionMenu";
 import { connectionAddress } from "./connectionAddress";
+import type { LastConnected } from "./ConnectionCard";
 import { draggableCursor } from "../ui/dragAndDropLook";
 import { Icon } from "../ui/icons";
 import { OperatingSystemIcon } from "../ui/OperatingSystemIcon";
@@ -15,7 +16,7 @@ function targetFor(host: HostEntry): string {
 
 // RowColumns lay a row out across a list that has the whole width (nothing is open beside it): when it was
 // last connected follows the name and the destination. The group is the heading above the row.
-export type RowColumns = { lastConnected: string };
+export type RowColumns = { lastConnected: LastConnected | null };
 
 type ConnectionRowProps = {
   host: HostEntry;
@@ -114,7 +115,8 @@ export function ConnectionRow({
               {tags.length === 0 ? null : <span aria-hidden="true" className="mt-1 flex flex-wrap gap-1">{tagLabels}</span>}
             </span>
           ) : (
-            <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,22rem)_minmax(0,16rem)_minmax(0,1fr)] items-center gap-4">
+            // 最後に接続した日時の列は、いちばん長い書き方（年の付いた英語の日時）が入る幅を残し、狭いときは名前と住所が縮む。
+            <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,22rem)_minmax(0,16rem)_minmax(9rem,1fr)] items-center gap-4">
               <span className="flex min-w-0 items-center gap-2">
                 {aliasLine}
                 {tags.length === 0 ? null : <span aria-hidden="true" className="flex gap-1">{tagLabels}</span>}
@@ -123,7 +125,9 @@ export function ConnectionRow({
                 <VPNRoute name={vpn} leadsToAddress />
                 <span title={destination} className="truncate text-xs text-ink-muted">{destination}</span>
               </span>
-              <span className="truncate text-xs text-ink-muted">{columns.lastConnected}</span>
+              {columns.lastConnected === null ? null : (
+                <span title={columns.lastConnected.label} className="truncate text-xs text-ink-muted">{columns.lastConnected.at}</span>
+              )}
             </span>
           )}
         </span>

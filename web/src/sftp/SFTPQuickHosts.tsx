@@ -96,7 +96,7 @@ function QuickHostCard({ name, isConnectionName = false, icon, lastConnected, du
           duplicateAlias={duplicateAlias}
           vpn={vpn}
           address={address}
-          end={group === "" ? null : <span className={connectionCardGroup} title={group}>{group}</span>}
+          group={group === "" ? null : <span className={connectionCardGroup} title={group}>{group}</span>}
         />
       </button>
     </li>

@@ -497,7 +497,7 @@ describe("ConnectionsPage", () => {
     render(<ConnectionsPage onOpenLocalShell={vi.fn()} {...terminalSessionProps} onInspector={() => undefined} />);
 
     const row = await screen.findByRole("button", { name: "bastion" });
-    await waitFor(() => expect(row).toHaveTextContent(/Last connected today/i));
+    expect(await within(row).findByTitle(/^Last connected today/i)).toHaveTextContent(/^today/i);
     expect(row).not.toHaveTextContent("Ungrouped");
     expect(screen.queryByRole("separator", { name: "Resize the connection list" })).not.toBeInTheDocument();
   });

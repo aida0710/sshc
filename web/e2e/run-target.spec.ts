@@ -1367,7 +1367,7 @@ test("offers the chosen engine's recently used connections for a new session and
 
   await openSection(page, "Connections");
   const connections = page.getByRole("region", { name: "Connections", exact: true });
-  await expect(connections.getByText(/^Last connected /)).toHaveCount(1);
+  await expect(connections.getByTitle(/^Last connected /)).toHaveCount(1);
 });
 
 test("asks the chosen engine, not this machine, for the Vault, the SSH keys and the VPN", async ({ page, installation }) => {

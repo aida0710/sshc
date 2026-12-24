@@ -47,6 +47,7 @@ OpenSSHの`ssh`は、`IdentityFile`に指定した鍵がssh-agentに無いとき
 
 - 秘密鍵がssh-agentにだけあるときは、`IdentityFile`に公開鍵のファイル（`~/.ssh/id_work.pub`など）を指定します。
 - セキュリティキー（`ed25519-sk`、`ecdsa-sk`）の鍵は、`ssh-add`でssh-agentに追加すると使用できます。sshcは鍵のファイルから直接は使用しません。
+- 秘密鍵のファイルにほかのユーザーの権限が付いていると（`0644`など）、接続するときにターミナルへ警告を1行表示します。`chmod 600 ~/.ssh/id_work`のように、自分だけの権限に変更してください。OpenSSHの`ssh`は、この権限の鍵を使用しません。Windowsでは表示しません。
 - 鍵の隣にある証明書（`id_work-cert.pub`など）は、`ssh-add`で秘密鍵をssh-agentに追加したときだけ使用します。使用しなかった証明書は、認証に失敗したときの文と、［鍵・経由ホスト・所要時間（-vv）］以上の接続ログに表示します。
 - ssh-agentに鍵が多いと、サーバーが途中で`Too many authentication failures`と返して接続を切断することがあります。`IdentityFile`に使う鍵を指定すると、その鍵を先に試します。`IdentitiesOnly yes`も指定すると、指定した鍵だけを試します。
 

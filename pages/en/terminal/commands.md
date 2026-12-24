@@ -42,7 +42,7 @@ Renaming or editing the VPN profile keeps the assignment working.
 
 Assignments made by an earlier version, which did not record the destination, are stopped in the same way. Saving a connection on the Connections screen so that its saved password or one-time password works on the new route does not move a startup snippet assignment.
 
-The Snippets screen can also run one Snippet against several hosts as non-interactive SSH executions. It previews the expanded command and the resolved targets before starting and reports the result per host. One run takes up to 64 targets and executes 4 at a time. These executions use their own connections and do not inherit the working directory or shell state of an open pane.
+The Snippets screen can also run one Snippet against several hosts as non-interactive SSH executions. Search the connections by name and choose all that match with **Select matches**. It previews the expanded command and the resolved targets before starting and reports the result per host. One run takes up to 64 targets and executes 4 at a time. These executions use their own connections and do not inherit the working directory or shell state of an open pane.
 
 **Send a command…** in a sidebar workspace's **…** menu sends an ad-hoc command or Snippet to the connected sessions of that workspace, SSH and local shells alike. It previews the command and the targets before writing the command and Enter to each session; sessions that are not connected are skipped.
 
