@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { keyListPath } from "../keys/organizer";
 import { FieldRow, FieldRowNote, editorContainer } from "../ui/FieldRow";
 import { control, Field, hintText } from "../ui/form";
 import { Icon } from "../ui/icons";
@@ -246,7 +247,7 @@ export function CreateConnectionPane({
                   <select value={values.keyId} onChange={(event) => form.setKeyId(event.target.value)} className={control}>
                     <option value="">{t(form.privateKeys.length === 0 ? "conn.createNoPrivateKeys" : "conn.basicAgentOrInherited")}</option>
                     {form.privateKeys.map((key) => (
-                      <option key={key.id} value={key.id}>{key.relativePath}{key.fingerprint === "" ? "" : ` · ${key.fingerprint}`}</option>
+                      <option key={key.id} value={key.id}>{keyListPath(key.relativePath)}</option>
                     ))}
                   </select>
                 </FieldRow>

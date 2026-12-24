@@ -238,6 +238,15 @@ describe("CreateConnectionPane", () => {
     await waitFor(() => expect(locked.unlockVault).toHaveBeenCalledWith("the master password"));
   });
 
+  it("names a private key in the choices as the editor does, by its file alone", async () => {
+    const user = userEvent.setup();
+    renderPane({
+      inventory: vi.fn().mockResolvedValue({ ...inventory, items: [{ ...privateKey, relativePath: "keys/work/deploy_ed25519" }] }),
+    });
+    await chooseAuthentication(user, "SSH private key");
+    expect(await screen.findByRole("option", { name: "work/deploy_ed25519" })).toBeInTheDocument();
+  });
+
   it("starts without any key when there are several, and writes none unless one is chosen", async () => {
     const user = userEvent.setup();
     const otherKey = { ...privateKey, id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", relativePath: "id_automation" };
