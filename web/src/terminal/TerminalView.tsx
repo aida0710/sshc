@@ -75,7 +75,7 @@ import { useCommandCard } from "./useCommandCard";
 import { useTerminalPathPreview } from "./useTerminalPathPreview";
 import { applyTerminalRuntimeOptions } from "./runtimeOptions";
 import { Icon } from "../ui/icons";
-import { isDismissibleLayerOpen, keyboardOwnerProps } from "../ui/useDismissibleLayer";
+import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
 import { useAndroidBackStop } from "../ui/useAndroidBackStop";
 import { useTerminalSearch } from "./useTerminalSearch";
 import { TerminalSearchBar } from "./TerminalSearchBar";
@@ -88,6 +88,8 @@ import { useOfflineCover } from "./useOfflineCover";
 import { useAttachedElementHeight } from "../ui/useElementHeight";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
+import { terminalCardFocus } from "./terminalCardFocus";
+import { useCardAnnouncement } from "./useCardAnnouncement";
 import { useTerminalNoticeDismissal } from "./dismissedTerminalNotices";
 import { noticeKeyPrefix } from "./terminalNotice";
 import { savedConnectionOf } from "./terminalPresentation";
@@ -850,11 +852,14 @@ export function TerminalView({
   const headerProgramBackground = programBackgroundHeader && !mobile && (conversation.conversation === null || conversation.view === "terminal")
     ? programBackground
     : null;
+  // スマホの知らせは、ユーザーが［お知らせ］のボタンで開いたときにだけ出る。
+  const cardSurroundings = { active, openedByPerson: mobile, typingPlace };
+  const cardAnnouncement = useCardAnnouncement({ shownCard: notices.cardShown ? notices.card : null, cardFrameRef: notices.cardFrameRef, active });
   // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
   const offlinePill = (placement: "top" | "bottom") => hostKeyReview.reviewed !== null ? (
     <div className={`pointer-events-none absolute inset-x-3 z-40 flex justify-center mobile-layout:inset-x-2 ${placement === "top" ? "top-3" : "bottom-3"}`}>
       <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
-        focus={{ take: () => mobile || (active && !isDismissibleLayerOpen()), giveBack: typingPlace.focus }} />
+        focus={terminalCardFocus("host-key-change", cardSurroundings)} />
     </div>
   ) : !offlinePillShown ? null : (
     <TerminalOfflinePill
@@ -905,20 +910,14 @@ export function TerminalView({
           ? "px-3 pt-3 mobile-layout:px-2 mobile-layout:pt-2"
           : "absolute inset-x-3 bottom-3 z-20 mobile-layout:inset-x-2 mobile-layout:bottom-2"}`}>
           <TerminalNoticeCard
-            // 新しい知らせは新しいカードで、フォーカスを取り直す。
+            // 新しい知らせは新しいカードで出し、フォーカスを取るかも決め直す。
             key={notices.card.key}
             notice={notices.card}
             session={session}
             hostKeyWasRemoved={session.hostKeyQuestion !== undefined && hostKeyReview.removedKeyOf(session.hostKeyQuestion)}
             hostKeyAnswer={hostKeyAnswer}
             notificationPermission={notices.notificationPermission}
-            focus={{
-              // ユーザーが作業しているターミナルだけがフォーカスを取り、ダイアログやメニューの下からは取らない。スマホでは、
-              // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
-              // 触れない。新しいシェルが、打ち込めるようにそこにある。
-              take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
-              giveBack: typingPlace.focus,
-            }}
+            focus={terminalCardFocus(notices.card.kind, cardSurroundings)}
             onAnswerPasswordSave={onAnswerPasswordSave}
             onDismiss={notices.dismissCard}
             onResumeProgram={resumeProgram}
@@ -974,7 +973,9 @@ export function TerminalView({
   return (
     // 中の重なり（覆う知らせ、チャット、帯）は、ターミナルの上でだけ順を決める（isolate）。スマホで開く引き出しの
     // ナビゲーション（z-40）より手前に、覆う知らせ（z-40）が出ないためである。
-    <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative isolate flex min-h-0 flex-1 flex-col">
+    <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative isolate flex min-h-0 flex-1 flex-col" onFocus={typingPlace.rememberFocused}>
+      {/* 読み上げの領域は常に置き、中身を入れ替えて読ませる。カードと一緒に作ると、読み上げられないことがある。 */}
+      <span aria-live="polite" className="sr-only">{cardAnnouncement}</span>
       {sessionDetails}
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
         headerDrag={headerDrag} programBackground={headerProgramBackground}>

@@ -223,7 +223,8 @@ test("a browser asks once for permission to notify when a program first says wha
   await openLocalShell(page);
   const screen = page.getByRole("region", { name: /^Terminal for / });
   await expect(screen).toContainText(/[$#%>]/, { timeout: 20_000 });
-  const question = screen.getByText("Get notified when a program is waiting?");
+  // 同じ文は、読み上げの領域にも入る。見えているカードの見出しで確かめる。
+  const question = screen.getByRole("heading", { name: "Get notified when a program is waiting?" });
   await expect(question).toHaveCount(0);
   await terminalKeyboard(page).focus();
   await page.keyboard.type(programStatusCommand("state=working"));
