@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroupMetadata } from "../api/config";
-import { draftOf, groupFrom, repeatedFieldKeywords } from "./groupSettingsDraft";
+import { draftOf, groupFrom, repeatedFieldKeywords, sameDraft } from "./groupSettingsDraft";
 
 const twoKeys: GroupMetadata = {
   name: "work",
@@ -52,5 +52,20 @@ describe("groupSettingsDraft", () => {
     const group: GroupMetadata = { name: "work", colour: "#ff0000", settings: [{ keyword: "User", values: ["ops"] }] };
     const saved = groupFrom(group, { colour: "", defaults: {}, other: [] });
     expect(saved).toEqual({ name: "work" });
+  });
+
+  it("takes a field emptied again, or with spaces around the same value, as not edited", () => {
+    const saved = draftOf({ name: "work", settings: [{ keyword: "Port", values: ["2222"] }] });
+    expect(sameDraft({ ...saved, defaults: { ...saved.defaults, User: "" } }, saved)).toBe(true);
+    expect(sameDraft({ ...saved, defaults: { ...saved.defaults, User: "  " } }, saved)).toBe(true);
+    expect(sameDraft({ ...saved, defaults: { Port: " 2222 " } }, saved)).toBe(true);
+  });
+
+  it("takes a changed field, a cleared field, another colour or another setting as edited", () => {
+    const saved = draftOf({ name: "work", settings: [{ keyword: "Port", values: ["2222"] }] });
+    expect(sameDraft({ ...saved, defaults: { ...saved.defaults, User: "ops" } }, saved)).toBe(false);
+    expect(sameDraft({ ...saved, defaults: { Port: "" } }, saved)).toBe(false);
+    expect(sameDraft({ ...saved, colour: "#ff0000" }, saved)).toBe(false);
+    expect(sameDraft({ ...saved, other: [{ keyword: "Compression", values: ["yes"] }] }, saved)).toBe(false);
   });
 });

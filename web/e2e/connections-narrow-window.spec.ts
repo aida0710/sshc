@@ -97,25 +97,18 @@ async function typeGroupUserThenNarrow(page: Page, installation: Installation, {
 }
 
 test("a group's settings being typed stay open and take the list's place when the window is narrowed, also once they are back to what is saved", async ({ page, installation }) => {
-  await openGroupsAndConnections(page, installation, wideWindow);
-  await groupList(page).getByRole("button", { name: "work", exact: true }).click();
-  const save = page.getByRole("button", { name: /^Save/ });
-  await groupUser(page).fill("ops");
-  await save.click();
-  await expect(save).toHaveCount(0);
-
-  await groupUser(page).fill("ops2");
-  await setScreenWidth(page, narrowWindow);
-  await expect(list(page)).toBeHidden();
+  await typeGroupUserThenNarrow(page, installation);
   await expect(groupUser(page)).toBeFocused();
+
+  await page.keyboard.press("Control+A");
   await page.keyboard.press("Backspace");
-  await expect(save).toHaveCount(0);
-  await page.keyboard.type("3");
-  await expect(groupUser(page)).toHaveValue("ops3");
+  await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  await page.keyboard.type("ops");
+  await expect(groupUser(page)).toHaveValue("ops");
 
   await setScreenWidth(page, wideWindow);
   await expect(list(page)).toBeVisible();
-  await expect(groupUser(page)).toHaveValue("ops3");
+  await expect(groupUser(page)).toHaveValue("ops");
   await setScreenWidth(page, narrowWindow);
 
   await backToList(page).click();

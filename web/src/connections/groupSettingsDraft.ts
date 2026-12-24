@@ -54,6 +54,14 @@ export function draftOf(group: GroupMetadata): GroupDraft {
   return { colour: group.colour ?? "", defaults, other };
 }
 
+// sameDraft は、2つの下書きを保存すると同じ設定になるかである。グループの設定に無い欄は defaults に無く、打って消した
+// 欄は空の文字列で残るので、欄の値を、保存するとき（fieldSetting）と同じく前後の空白を除いて比べる。
+export function sameDraft(left: GroupDraft, right: GroupDraft): boolean {
+  return left.colour === right.colour
+    && defaultFields.every(({ keyword }) => (left.defaults[keyword] ?? "").trim() === (right.defaults[keyword] ?? "").trim())
+    && JSON.stringify(left.other) === JSON.stringify(right.other);
+}
+
 // fieldSetting は、欄の文字列から設定を作る。空なら設定を消し、元の値と同じ文字列なら元の設定をそのまま残す。
 function fieldSetting(field: DefaultField, text: string, previous?: GroupSetting): GroupSetting[] {
   const trimmed = text.trim();
