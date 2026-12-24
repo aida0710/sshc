@@ -4,6 +4,7 @@ import { apiClient } from "./api/client";
 import { App } from "./App";
 import "./index.css";
 import { CrashBoundary } from "./shell/CrashBoundary";
+import { startupStylesLoaded } from "./shell/startupStyles";
 import { bootstrapSession } from "./session/bootstrap";
 import { LanguageProvider } from "./i18n/context";
 import { AccentProvider } from "./theme/accentContext";
@@ -12,11 +13,6 @@ import { MotionProvider } from "./theme/motionContext";
 import { publishSystemTextScale } from "./ui/systemTextScale";
 import { keepArrowKeysInTextFields } from "./ui/textFieldArrowKeys";
 import { ToastProvider } from "./ui/ToastProvider";
-
-const root = document.getElementById("root");
-if (!root) throw new Error("root element missing");
-
-const sessionPromise = bootstrapSession(window.location, window.history, window.fetch.bind(window));
 
 // A file dropped anywhere but an SFTP drop zone (a terminal pane, the
 // navigation) would otherwise make the browser navigate to that file and
@@ -43,24 +39,30 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
   });
 }
 
-createRoot(root).render(
-  <StrictMode>
+function start() {
+  const root = document.getElementById("root");
+  if (!root) throw new Error("root element missing");
+  const sessionPromise = bootstrapSession(window.location, window.history, window.fetch.bind(window));
+  createRoot(root).render(
+    <StrictMode>
+      <CrashBoundary>
+      <ThemeProvider>
+        <AccentProvider>
+          <MotionProvider>
+            <LanguageProvider>
+              <ToastProvider>
+                <App
+                  bootstrap={() => sessionPromise}
+                  health={() => apiClient.health()}
+                />
+              </ToastProvider>
+            </LanguageProvider>
+          </MotionProvider>
+        </AccentProvider>
+      </ThemeProvider>
+      </CrashBoundary>
+    </StrictMode>,
+  );
+}
 
-    <CrashBoundary>
-    <ThemeProvider>
-      <AccentProvider>
-        <MotionProvider>
-          <LanguageProvider>
-            <ToastProvider>
-              <App
-                bootstrap={() => sessionPromise}
-                health={() => apiClient.health()}
-              />
-            </ToastProvider>
-          </LanguageProvider>
-        </MotionProvider>
-      </AccentProvider>
-    </ThemeProvider>
-    </CrashBoundary>
-  </StrictMode>,
-);
+void startupStylesLoaded(document).then(start);

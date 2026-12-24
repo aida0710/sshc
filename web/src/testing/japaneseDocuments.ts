@@ -10,6 +10,7 @@ const readme = join(repositoryRoot, "README.md");
 const agentInstructions = join(repositoryRoot, "AGENTS.md");
 const androidJapaneseStrings = join(repositoryRoot, "android", "app", "src", "main", "res", "values-ja", "strings.xml");
 const offlinePage = join(repositoryRoot, "web", "public", "offline.html");
+const startPage = join(repositoryRoot, "web", "index.html");
 
 export type JapanesePage = { path: string; lines: string[] };
 
@@ -61,10 +62,11 @@ export function japaneseRepositoryDocuments(): JapanesePage[] {
   return [japaneseReadme(), japaneseAgentInstructions(), ...docs];
 }
 
-// offlineJapanese は、sshcエンジンにつながらないときにブラウザが出す画面（web/public/offline.html）である。
-// 画面の文は i18n のカタログを通らないので、ファイルの行のまま読む。
-export function offlineJapanese(): JapanesePage {
-  return readJapanesePage(offlinePage);
+// japaneseOutsideCatalogue は、画面のコードが動く前に出す文を持つページである。sshcエンジンにつながらないときの画面
+// （web/public/offline.html）と、画面を読み込めなかったときの画面（web/index.html）は i18n のカタログを通らないので、
+// ファイルの行のまま読む。
+export function japaneseOutsideCatalogue(): JapanesePage[] {
+  return [offlinePage, startPage].map(readJapanesePage);
 }
 
 export function androidJapaneseLabels(): string[] {

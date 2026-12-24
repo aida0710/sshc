@@ -7,7 +7,7 @@ import { preloadSectionPages } from "./sections";
 export function usePreloadedSectionPages(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
-    // A page that could not be fetched now is fetched again when it is opened, as without preloading.
+    // ここで読み込めなかったことは知らせない。そのページを開いたときに、CodeSuspense が知らせる。
     const preload = () => void preloadSectionPages().catch(() => undefined);
     if (typeof window.requestIdleCallback === "function") {
       const idle = window.requestIdleCallback(preload);

@@ -1,4 +1,3 @@
-import { Suspense, lazy } from "react";
 import { FilePreviewImage } from "./FilePreviewImage";
 import { FilePreviewLoading } from "./FilePreviewLoading";
 import { FilePreviewMedia } from "./FilePreviewMedia";
@@ -6,8 +5,10 @@ import { FilePreviewRefusal } from "./FilePreviewRefusal";
 import { loadMonacoEditor } from "../editor/loadMonacoEditor";
 import type { PreviewSwipeHandler } from "./previewSwipe";
 import type { FilePreviewState } from "./useFilePreview";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { lazyWithPreload } from "../ui/lazyWithPreload";
 
-const MonacoEditor = lazy(() => loadMonacoEditor().then(({ MonacoEditor }) => ({ default: MonacoEditor })));
+const MonacoEditor = lazyWithPreload(() => loadMonacoEditor().then(({ MonacoEditor }) => ({ default: MonacoEditor })));
 
 function ignoreEdit() {}
 
@@ -36,9 +37,9 @@ export function FilePreviewBody({ preview, path, name, onDownload, swipes }: {
       return <FilePreviewImage key={preview.url} url={preview.url} name={name} swipes={swipes} />;
     case "text":
       return (
-        <Suspense fallback={<FilePreviewLoading />}>
+        <CodeSuspense fallback={<FilePreviewLoading />}>
           <MonacoEditor path={path} value={preview.contents} onChange={ignoreEdit} readOnly />
-        </Suspense>
+        </CodeSuspense>
       );
     case "media":
       return <FilePreviewMedia key={preview.url} element={preview.element} url={preview.url} name={name} onDownload={onDownload} swipes={swipes} />;

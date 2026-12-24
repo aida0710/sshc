@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   androidJapaneseLabels,
   japaneseAgentInstructions,
+  japaneseOutsideCatalogue,
   japanesePages,
   japaneseReadme,
   japaneseRepositoryDocuments,
-  offlineJapanese,
   type JapanesePage,
 } from "../testing/japaneseDocuments";
 import { engineCodeOutsideComments, repositoryComments } from "../testing/repositorySources";
@@ -70,7 +70,7 @@ function screenAndAndroidJapanese(): Wording[] {
 
 // ユーザーが読む日本語: 画面、Androidの文言、pages、sshcエンジンにつながらないときの画面、sshcエンジンが書く文。
 function userFacingJapanese(): Wording[] {
-  return [...screenAndAndroidJapanese(), ...linesOf([...japanesePages(), offlineJapanese()]), ...engineCodeOutsideComments()];
+  return [...screenAndAndroidJapanese(), ...linesOf([...japanesePages(), ...japaneseOutsideCatalogue()]), ...engineCodeOutsideComments()];
 }
 
 function retiredTermsIn(wordings: Wording[], terms: Map<string, string>): string[] {

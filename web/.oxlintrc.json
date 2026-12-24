@@ -67,13 +67,16 @@
         // HTML を文字列のまま差し込まず、javascript: の URL を置かない。画面に出す文字には、接続先のプログラムや
         // ファイルの名前のように外から来たものが混ざる。チャットの Markdown も HTML を描画せず、文字として出す
         // （docs/design.md「Claude Codeの会話の表示」）。
+        // 遅れて読み込む部品は lazyWithPreload と CodeSuspense で置く。素の lazy と Suspense では、コードを読み込めなかった
+        // ときに、画面の全部が CrashBoundary のエラーの画面になる（docs/design.md「画面の境界」）。
         "react/no-danger": "error",
         "react/jsx-no-script-url": "error",
         "no-restricted-imports": [
           "error",
           {
             "paths": [
-              { "name": "rehype-raw", "message": "Markdown の中の HTML を描画しない。HTML は文字として出す（docs/design.md「Claude Codeの会話の表示」）。" }
+              { "name": "rehype-raw", "message": "Markdown の中の HTML を描画しない。HTML は文字として出す（docs/design.md「Claude Codeの会話の表示」）。" },
+              { "name": "react", "importNames": ["lazy", "Suspense"], "message": "lazyWithPreload と CodeSuspense を使う（docs/design.md「画面の境界」）。" }
             ]
           }
         ],
@@ -81,6 +84,11 @@
         // 画面に出す文を JSX に直接書かない（理由は lint/noLiteralUiText.mjs）。
         "sshc/no-literal-ui-text": "error"
       }
+    },
+    {
+      // 素の lazy と Suspense を包む部品と、その試験。
+      "files": ["src/ui/lazyWithPreload.ts", "src/ui/lazyWithPreload.test.tsx", "src/ui/CodeSuspense.tsx"],
+      "rules": { "no-restricted-imports": "off" }
     },
     {
       // テストは、画面に出た文を確かめるために、文をそのまま書く。

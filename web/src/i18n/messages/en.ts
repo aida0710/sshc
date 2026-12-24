@@ -1,5 +1,8 @@
 export const en = {
   "ui.moreDetails": "More details",
+  "codeLoad.failed": "This screen could not be loaded.",
+  "codeLoad.failedDetail": "The network may have changed while it was loading. Reload the page.",
+  "codeLoad.reloadPage": "Reload page",
   // 待っている間のボタンの文言（Button の busyLabel）。押したボタンだけが、回る印とこの文言に替わる。
   "busy.adding": "Adding…",
   "busy.applying": "Applying…",

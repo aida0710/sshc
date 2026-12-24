@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { CodeLoadError } from "./codeLoadError";
 
 type ModuleWithDefault<Component> = { default: Component };
 
@@ -20,14 +21,16 @@ function alreadyLoaded<Component>(module: ModuleWithDefault<Component>): Promise
   return thenable as unknown as Promise<ModuleWithDefault<Component>>;
 }
 
-// lazyWithPreload is React.lazy with a way to fetch the code before the component is first drawn.
+// lazyWithPreload は、コードを先に読み込める React.lazy である。描画のときに読み込めていなければ CodeLoadError になるので、
+// CodeSuspense の中に置く。
 export function lazyWithPreload<Props extends object>(
   load: () => Promise<ModuleWithDefault<ComponentType<Props>>>,
 ): PreloadableComponent<Props> {
   let loaded: ModuleWithDefault<ComponentType<Props>> | null = null;
   let loading: Promise<ModuleWithDefault<ComponentType<Props>>> | null = null;
   const preload = () => {
-    // A failed fetch is not kept: the first render then fetches again, as React.lazy alone would.
+    // 失敗は残さず、描画のときにもう一度頼む。取りに行くかはブラウザしだいで、Chromium は、一度届かなかったファイルを
+    // ページを再読み込みするまで取り直さない。
     loading ??= load().then(
       (module) => {
         loaded = module;
@@ -35,7 +38,7 @@ export function lazyWithPreload<Props extends object>(
       },
       (error: unknown) => {
         loading = null;
-        throw error;
+        throw new CodeLoadError(error);
       },
     );
     return loading;

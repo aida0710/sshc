@@ -2,6 +2,9 @@ import type { MessageKey } from "./en";
 
 export const ja = {
   "ui.moreDetails": "詳細",
+  "codeLoad.failed": "この画面を読み込めませんでした。",
+  "codeLoad.failedDetail": "読み込みの途中でネットワークが切り替わった可能性があります。ページを再読み込みしてください。",
+  "codeLoad.reloadPage": "ページを再読み込み",
   "busy.adding": "追加中…",
   "busy.applying": "適用中…",
   "busy.authenticating": "認証中…",

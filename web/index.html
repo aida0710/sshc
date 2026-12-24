@@ -11,9 +11,32 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <title>sshc</title>
+    <!-- 部品の読み込みの失敗を受けるので、部品より先に読み込む。 -->
+    <script src="/startup-recovery.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      部品が届かず画面を始められないときに、startup-recovery.js が出す。CSS も届いていないことがあるので、見た目の指定を
+      中に持つ。sshcエンジンにつながらないときの画面（public/offline.html）と同じ見た目にする。
+    -->
+    <template id="startup-failure">
+      <style>
+        :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d0f; color: #e4e7eb; }
+        main { width: min(30rem, calc(100% - 3rem)); box-sizing: border-box; border: 1px solid #30343a; border-radius: .5rem; background: #15181b; padding: 2rem; }
+        img { width: 3rem; height: 3rem; }
+        h1 { margin: 1rem 0 .5rem; font-size: 1.25rem; }
+        p { margin: 0; color: #a7adb5; line-height: 1.7; }
+        button { margin-top: 1.5rem; border: 1px solid #5d646e; border-radius: .375rem; background: #e0e5eb; color: #111315; padding: .65rem 1rem; font: inherit; }
+      </style>
+      <main>
+        <img src="/logo.svg" alt="" />
+        <h1>sshc could not be loaded</h1>
+        <p>The network may have changed while the page was loading. Reload this page. / 読み込みの途中でネットワークが切り替わった可能性があります。この画面を再読み込みしてください。</p>
+        <button type="button">Reload / 再読み込み</button>
+      </main>
+    </template>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

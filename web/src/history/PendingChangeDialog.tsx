@@ -1,5 +1,5 @@
 import { useEngineApis } from "../shell/engineApis";
-import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type PendingChanges, type PendingFileChange, type PendingTransaction } from "../api/config";
 import type { Problem } from "../api/client";
 import { toProblem } from "../api/guards";
@@ -14,8 +14,10 @@ import { Tag } from "../ui/Tag";
 import { historyOperationLabelKey } from "./historyLabels";
 import { ActionArea } from "../ui/ActionArea";
 import { hintText } from "../ui/form";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { lazyWithPreload } from "../ui/lazyWithPreload";
 
-const MonacoDiffEditor = lazy(() => loadMonacoDiffEditor().then(({ MonacoDiffEditor }) => ({ default: MonacoDiffEditor })));
+const MonacoDiffEditor = lazyWithPreload(() => loadMonacoDiffEditor().then(({ MonacoDiffEditor }) => ({ default: MonacoDiffEditor })));
 
 type HiddenContents = Exclude<PendingFileChange["contents"], "text" | "none">;
 
@@ -80,9 +82,9 @@ export function PendingChangeDialog({
             {fileNote(item) === "" ? null : <span className="ml-2 font-sans">{fileNote(item)}</span>}
           </p>
           <div className="min-h-0 flex-1">
-            <Suspense fallback={<PanelState tone="loading" title={t("history.change.loading")} />}>
+            <CodeSuspense fallback={<PanelState tone="loading" title={t("history.change.loading")} />}>
               <MonacoDiffEditor path={item.path} original={item.before ?? ""} modified={item.after ?? ""} />
-            </Suspense>
+            </CodeSuspense>
           </div>
         </div>
       );

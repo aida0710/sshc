@@ -1,4 +1,4 @@
-import { Suspense, lazy, useId } from "react";
+import { useId } from "react";
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ModalShell } from "../ui/ModalShell";
@@ -8,8 +8,10 @@ import { loadMonacoEditor } from "../editor/loadMonacoEditor";
 import { connectionName } from "./connectionName";
 import type { SFTPTextEditorModel } from "./useSFTPTextEditor";
 import { PanelState } from "../ui/PanelState";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { lazyWithPreload } from "../ui/lazyWithPreload";
 
-const MonacoEditor = lazy(() => loadMonacoEditor().then(({ MonacoEditor }) => ({ default: MonacoEditor })));
+const MonacoEditor = lazyWithPreload(() => loadMonacoEditor().then(({ MonacoEditor }) => ({ default: MonacoEditor })));
 
 export function SFTPTextEditor({ editor, busy = false }: {
   editor: SFTPTextEditorModel;
@@ -54,9 +56,9 @@ export function SFTPTextEditor({ editor, busy = false }: {
             </div>
           )}
           <div className="min-h-0 flex-1">
-            <Suspense fallback={<PanelState tone="loading" title={t("sftp.editorLoading")} className="h-full" />}>
+            <CodeSuspense fallback={<PanelState tone="loading" title={t("sftp.editorLoading")} className="h-full" />}>
               <MonacoEditor path={opened.entry.path} value={contents} onChange={setContents} onSave={() => { if (!writeDisabled) void editor.save(); }} readOnly={editor.busy} initialLine={editor.initialLine} />
-            </Suspense>
+            </CodeSuspense>
           </div>
         </ModalShell>
       )}

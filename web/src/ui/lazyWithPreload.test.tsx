@@ -41,12 +41,12 @@ describe("lazyWithPreload", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("fetches again when the page is opened after a preload that failed", async () => {
+  it("asks for the code again when the page is opened after a preload that failed", async () => {
     const load = vi.fn<() => Promise<{ default: typeof Page }>>()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue({ default: Page });
     const RetriedPage = lazyWithPreload(load);
-    await expect(RetriedPage.preload()).rejects.toThrow("offline");
+    await expect(RetriedPage.preload()).rejects.toMatchObject({ name: "CodeLoadError", cause: new Error("offline") });
     render(<Suspense fallback={<p>skeleton</p>}><RetriedPage /></Suspense>);
     expect(await screen.findByText("page")).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
