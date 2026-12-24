@@ -361,8 +361,19 @@ export function assembleTerminal({ container, live, start, wiring }: {
     },
   });
 
+  // fitWaiting は、出力を読み終えるのを待っている合わせ直しがあるあいだ真である。待つのは1つでよい。大きさは、合わせる
+  // ときに測る。
+  let fitWaiting = false;
   const fitAndSync = () => {
     renderer.shown(wantsRenderer());
+    if (fitWaiting) return;
+    fitWaiting = true;
+    output.whenParsed(() => {
+      fitWaiting = false;
+      fitNow();
+    });
+  };
+  const fitNow = () => {
     if (!measured() || replaySizeHeld) return;
     try {
       // エンジンがまだつないでいるあいだ、カーソルのある行はエンジン自身の問い（ホスト鍵、パスワード）で、

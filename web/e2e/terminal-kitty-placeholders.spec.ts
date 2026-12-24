@@ -92,3 +92,37 @@ test("置き場所文字の所にkittyの画像を描き、描き方・大きさ
     await expect.poll(() => placeholderImageBox(page)).toBeNull();
   });
 });
+
+test("画像を読み込んでいるあいだにフォントを大きくしても、続きの出力が出る", async ({ page, installation }) => {
+  test.skip(process.platform === "win32", "cat is POSIX shell syntax here");
+  await writeFile(join(installation.home, "placeholder.txt"), placeholderImage());
+  // 画像のデコードを、フォントを変え終わるまで待たせる。
+  type HeldWindow = Window & { heldImages: () => number; releaseImages: () => void };
+  await page.addInitScript(() => {
+    const decode = window.createImageBitmap.bind(window);
+    const waiting: (() => void)[] = [];
+    const held = window as unknown as HeldWindow;
+    let holding = true;
+    held.heldImages = () => waiting.length;
+    held.releaseImages = () => {
+      holding = false;
+      for (const release of waiting.splice(0)) release();
+    };
+    window.createImageBitmap = async (source: ImageBitmapSource) => {
+      if (holding) await new Promise<void>((resolve) => waiting.push(resolve));
+      return decode(source);
+    };
+  });
+  await openApplication(page, installation);
+  await openLocalShell(page);
+  await waitForTerminalLayout(page);
+
+  await runInShell(page, "cd ~ && clear && cat placeholder.txt");
+  await expect.poll(() => page.evaluate(() => (window as unknown as HeldWindow).heldImages())).toBeGreaterThan(0);
+  await page.keyboard.press("Control+Equal");
+  await page.keyboard.press("Control+Equal");
+  await waitForTerminalLayout(page);
+  await page.evaluate(() => (window as unknown as HeldWindow).releaseImages());
+
+  await drawnBox(page);
+});

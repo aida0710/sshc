@@ -31,10 +31,19 @@ export function createTerminalOutput(terminal: WritableTerminal, sizing?: Replay
   // history's and live output, wait here in order.
   const waiting: (() => void)[] = [];
   let paused = 0;
+  // unparsed は、xterm.js に渡して、まだ読み終わっていない書き込みの数である。
+  let unparsed = 0;
+  const hand = (text: string, callback?: () => void) => {
+    unparsed += 1;
+    terminal.write(text, () => {
+      unparsed -= 1;
+      callback?.();
+    });
+  };
   const write = (text: string, callback?: () => void) => {
     if (disposed) return;
-    if (paused !== 0) waiting.push(() => terminal.write(text, callback));
-    else terminal.write(text, callback);
+    if (paused !== 0) waiting.push(() => hand(text, callback));
+    else hand(text, callback);
   };
   const resume = (pause: number) => {
     if (pause !== paused) return;
@@ -48,7 +57,7 @@ export function createTerminalOutput(terminal: WritableTerminal, sizing?: Replay
     const run = () => {
       const pause = ++pauses;
       paused = pause;
-      terminal.write("", () => queueMicrotask(() => {
+      hand("", () => queueMicrotask(() => {
         // The output goes on even when taking the size fails: a terminal that stops here never draws again.
         try {
           action();
@@ -163,6 +172,18 @@ export function createTerminalOutput(terminal: WritableTerminal, sizing?: Replay
       }
       // xterm.js runs write callbacks in order, after the writes queued before them.
       if (parsed !== undefined) write("", parsed);
+    },
+    // whenParsed は、画面の大きさを変える action を、渡した出力を xterm.js が読み終えた所で行う。xterm.js は大きさを
+    // 変える前に、渡されている出力を待たずに読み切る。画像を読み込んでいる途中（Promise を返すハンドラーを待っている
+    // 途中）だと、そこで例外になり、そのターミナルは何も出さなくなる。
+    whenParsed(action: () => void) {
+      const act = () => {
+        if (disposed) return;
+        if (unparsed === 0) action();
+        // ストリームが閉じると、待たせていた出力が先に渡される（abandonReplay）。そのときは、読み終えるのをもう一度待つ。
+        else pauseFor(act);
+      };
+      act();
     },
     isReplaying: () => replaying,
     // abandonReplay drops the sizes of a replay whose stream closed before it ended; the terminal takes its own
