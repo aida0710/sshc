@@ -101,9 +101,6 @@ func TestALineDrawnAgainOnTheNarrowerScreenDropsTheTextThatWasCut(t *testing.T) 
 		"the cursor moves up from the top row": {
 			after: "\x1b[1;1H\x1bM", want: []string{"", "pelican du", "$"},
 		},
-		"the 8-bit control moves the cursor up from the top row": {
-			after: "\x1b[1;1H\x8d", want: []string{"", "pelican du", "$"},
-		},
 		"a character is repeated on the row": {
 			after: "\x1b[1;1Hx\x1b[2b", want: []string{"xxxican du", "$"},
 		},

@@ -117,19 +117,18 @@ func TestALongReadKeepsEveryLineThatLeft(t *testing.T) {
 }
 
 // ASCII のバイトが無いまま長く続く出力を1回で読んでも、ログの行は落ちない。区切りは ASCII のバイトの前まで延ばすが、
-// ASCII でないバイトにも、1バイトで1行を流すもの（C1 の IND、0x84）がある。
+// ASCII でない字だけでも行は流れる。1桁の画面では、2バイトの字が1つごとに1行を流す。
 func TestALongReadWithNoASCIIKeepsEveryLineThatLeft(t *testing.T) {
-	// IND は上流の index で流れ、画面のマスを1つずつ動かすので、画面を小さくする。
-	const width, height = 4, 4
+	const width, height = 1, 4
 	emulator := NewLeavingLinesEmulator(width, height)
 	numbered := numberedRows(height)
 	writeAll(t, emulator, strings.Join(numbered, "\r\n"))
 	// 主画面の scrollback が持てるより多くの行を流す。
-	indexes := leavingLinesCapacity + height
-	writeAll(t, emulator, strings.Repeat("\x84", indexes))
+	characters := leavingLinesCapacity + height
+	writeAll(t, emulator, strings.Repeat("é", characters))
 	left := expandLeftLines(emulator.TakeLeftLines())
-	if len(left) != indexes || !slices.Equal(left[:height], numbered) {
-		t.Fatalf("left %d lines starting %q, want %d starting with the numbered rows", len(left), left[:min(len(left), 3)], indexes)
+	if len(left) != characters || !slices.Equal(left[:height], numbered) {
+		t.Fatalf("left %d lines starting %q, want %d starting with the numbered rows", len(left), left[:min(len(left), 3)], characters)
 	}
 }
 

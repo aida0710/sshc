@@ -42,6 +42,8 @@ type kittyKeyboard struct {
 type SnapshotEmulator struct {
 	*Emulator
 	kitty kittyKeyboard
+	// partialCharacter は、読んでいる途中の字の UTF-8 のバイトである（readByte）。
+	partialCharacter []byte
 	// autowrap follows the wraparound mode (?7), which every printed character reads.
 	autowrap bool
 	// inserting は、挿入モード（IRM、CSI 4 h）かである。字を書くたびに読むので、モードの表を引かずに持っておく。
@@ -259,7 +261,7 @@ func (e *SnapshotEmulator) scrollRowsOffToKeepTheCursorRow(height int) {
 // AtGround reports whether the emulator has taken every sequence it was given: output read so far does not end
 // halfway through an escape sequence or a UTF-8 character.
 func (e *SnapshotEmulator) AtGround() bool {
-	return e.parser.State() == parser.GroundState
+	return len(e.partialCharacter) == 0 && e.parser.State() == parser.GroundState
 }
 
 func (e *SnapshotEmulator) altScreenShown() bool { return e.scr == &e.scrs[1] }
@@ -354,7 +356,7 @@ func (e *SnapshotEmulator) softReset() {
 	}
 	e.setMode(ansi.ModeAutoWrap, ansi.ModeSet)
 	e.charsets = [4]CharSet{}
-	e.gl, e.gr, e.gsingle = 0, 1, 0
+	e.gl, e.gr = 0, 1
 	e.kitty = kittyKeyboard{}
 }
 

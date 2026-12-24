@@ -308,11 +308,11 @@ var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(na
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
 // 足したかを返す。
 func (b *conversationBuilder) addUserText(id string, text string) bool {
-	text = strings.TrimSpace(text)
-	if text == "" || insertedByClaudeCode.MatchString(text) {
+	prompt := promptText(text)
+	if prompt == "" || !isHumanPrompt(text) {
 		return false
 	}
-	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Offset: b.offset, Text: bounded(text, maximumTextBytes)})
+	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Offset: b.offset, Text: bounded(prompt, maximumTextBytes)})
 	return true
 }
 

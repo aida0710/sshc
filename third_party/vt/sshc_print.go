@@ -44,7 +44,7 @@ func (e *SnapshotEmulator) parserHandler() ansi.Handler {
 		},
 		HandleOsc: func(command int, data []byte) {
 			e.flushClusters()
-			e.handleOsc(command, data)
+			e.handleOsc(command, withSTBytes(data))
 			e.printedJust = false
 		},
 		HandleApc: func(data []byte) {
@@ -70,7 +70,7 @@ func (e *SnapshotEmulator) readOutput(output []byte) (int, error) {
 		return 0, io.ErrClosedPipe
 	}
 	for _, b := range output {
-		e.parser.Advance(b)
+		e.readByte(b)
 	}
 	e.flushClusters()
 	return len(output), nil
@@ -134,7 +134,7 @@ var asciiContents = func() (contents [ansi.DEL]string) {
 // putHeldASCII は、持っておいた印字できる ASCII の字 c を書く。文字の集合で写さない字は、字のたびに新しい文字列を
 // 作らずに書く。
 func (e *SnapshotEmulator) putHeldASCII(c byte) {
-	if e.charsets[e.gl] != nil || e.gsingle != 0 || e.inserting {
+	if e.charsets[e.gl] != nil || e.inserting {
 		e.putGrapheme(asciiContents[c], 1)
 		return
 	}
@@ -188,11 +188,8 @@ func (e *SnapshotEmulator) putGrapheme(content string, width int) {
 	if e.atPhantom && e.autowrap {
 		e.wrapToNextRow()
 	}
-	// 1字だけの文字の集合の切り替え（SS2・SS3）は、どの字が来ても次の1字にだけ効く。
-	single := e.gsingle
-	e.gsingle = 0
 	cell := uv.Cell{Content: content, Width: width, Style: screen.cur.Pen, Link: screen.cur.Link}
-	if mapped, ok := e.mappedCharacter(content, single); ok {
+	if mapped, ok := e.mappedCharacter(content); ok {
 		cell.Content, cell.Width = mapped, 1
 	}
 	// REP がくり返す字を覚える。1バイトの字は上流の lastChar に、ほかの字は lastCluster に置く。
@@ -312,29 +309,12 @@ func (e *SnapshotEmulator) wrapToNextRow() {
 	e.scr.setCursor(0, e.scr.cur.Y, false)
 }
 
-// 1字だけの文字の集合の切り替えが選ぶ集合の番号である。SS2 は G2 を、SS3 は G3 を選ぶ（上流の handlers.go）。
-const (
-	singleShiftG2 = 2
-	singleShiftG3 = 3
-)
-
-// mappedCharacter は、1バイトの字 content を、使っている文字の集合で写した字を返す。single は、1字だけの文字の
-// 集合の切り替え（SS2・SS3）で選んだ集合の番号である。写さないときは false を返す。
-func (e *SnapshotEmulator) mappedCharacter(content string, single int) (string, bool) {
+// mappedCharacter は、1バイトの字 content を、使っている文字の集合で写した字を返す。写さないときは false を返す。
+func (e *SnapshotEmulator) mappedCharacter(content string) (string, bool) {
 	if len(content) != 1 {
 		return "", false
 	}
-	c := content[0]
-	var charset CharSet
-	switch {
-	case single == singleShiftG2 || single == singleShiftG3:
-		charset = e.charsets[single]
-	case c < utf8.RuneSelf: // ASCII の範囲の字は GL の集合で、ほかは GR の集合で写す。
-		charset = e.charsets[e.gl]
-	default:
-		charset = e.charsets[e.gr]
-	}
-	mapped, ok := charset[c]
+	mapped, ok := e.charsets[e.gl][content[0]]
 	return mapped, ok
 }
 

@@ -236,7 +236,7 @@ func (e *SnapshotEmulator) forgetRowsAnEscDrawsOn(command ansi.Cmd) {
 
 // forgetRowsAControlDrawsOn は、制御文字が主画面の行を変える前に、覚えていることを捨てる。カーソルを動かすだけの
 // ものと、何もしないものは捨てない。改行（LF・VT・FF）は、余白の下の行なら scrollUpAtBottom が行を流し、
-// 覚えている行も一緒に動かす（resizedRowsScrollUp）。ほか（C1 の IND・NEL・RI など）は全部捨てる。
+// 覚えている行も一緒に動かす（resizedRowsScrollUp）。ほかの制御文字は全部捨てる。
 func (e *SnapshotEmulator) forgetRowsAControlDrawsOn(code byte) {
 	if e.resizedRows == nil || e.scr != &e.scrs[0] {
 		return
