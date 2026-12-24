@@ -230,6 +230,8 @@ export const ja = {
   "palette.kind.snippet": "スニペット",
   "palette.kind.setting": "設定",
   "palette.kind.command": "操作",
+  "palette.focusNotice": "お知らせに移動",
+  "palette.focusNoticeDetail": "表示中のお知らせをキーボードで操作する",
   "palette.newConnection": "接続先を作成する",
   "palette.newConnectionDetail": "新規接続のフォームを開く",
   "palette.openRemoteFiles": "リモートファイルを開く",

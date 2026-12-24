@@ -228,6 +228,8 @@ export const en = {
   "palette.kind.snippet": "Snippet",
   "palette.kind.setting": "Setting",
   "palette.kind.command": "Action",
+  "palette.focusNotice": "Go to the notice",
+  "palette.focusNoticeDetail": "Use the notice on the screen from the keyboard",
   "palette.newConnection": "Create a connection",
   "palette.newConnectionDetail": "Open the new connection form",
   "palette.openRemoteFiles": "Open remote files",

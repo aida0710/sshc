@@ -88,6 +88,17 @@ function paletteItemOf(command: PaletteCommand): PaletteItem {
   };
 }
 
+// 同じ設定ファイルを2か所から Include すると、同じ接続先が2回並ぶ。id で選んだ項目を見つけるので、2つ目からは id に
+// 何回目かを足して見分ける。
+function withDistinctIds(items: readonly PaletteItem[]): PaletteItem[] {
+  const shownTimes = new Map<string, number>();
+  return items.map((item) => {
+    const before = shownTimes.get(item.id) ?? 0;
+    shownTimes.set(item.id, before + 1);
+    return before === 0 ? item : { ...item, id: `${item.id}:repeat-${before}` };
+  });
+}
+
 const resultId = (index: number) => `command-palette-option-${index}`;
 
 export function CommandPalette({
@@ -137,7 +148,8 @@ export function CommandPalette({
   const compact = useMediaQuery(mobileViewportQuery);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  // chosenId は、選んでいる項目の id。空なら先頭を選ぶ。
+  const [chosenId, setChosenId] = useState("");
   const pointerMoved = usePointerMoved();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [loading, setLoading] = useState(false);
@@ -147,7 +159,7 @@ export function CommandPalette({
     // last query.
     if (!open) {
       setQuery("");
-      setSelected(0);
+      setChosenId("");
       return;
     }
     if (!hasOnScreenKeyboard()) window.requestAnimationFrame(() => input.current?.focus());
@@ -166,7 +178,7 @@ export function CommandPalette({
     return () => { active = false; };
   }, [open, snippetsApi]);
 
-  const items = useMemo<PaletteItem[]>(() => [
+  const items = useMemo<PaletteItem[]>(() => withDistinctIds([
     // Commands lead: typing "new" should reach the action before it reaches a
     // host whose name happens to contain the word.
     ...commands.map(paletteItemOf),
@@ -220,7 +232,7 @@ export function CommandPalette({
       action: () => onNavigate(section),
     })),
     ...laterCommands.map(paletteItemOf),
-  ], [commands, laterCommands, files, hosts, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
+  ]), [commands, laterCommands, files, hosts, onConnect, onNavigate, onOpenFile, onOpenSession, onOpenSnippet, sectionLabels, sessionEngine, sessions, snippets, t, unreadBySession]);
 
   // A destination leads the results whatever else it finds: it is only offered when it was typed whole.
   const directItems = useMemo<PaletteItem[]>(() => {
@@ -249,9 +261,14 @@ export function CommandPalette({
     ].slice(0, maximumShownResults);
   }, [directItems, items, query]);
 
+  // 開いているあいだにも、項目は増えたり減ったりする（お知らせに移動、セッション）。番号で覚えると、選んだものとは別の
+  // 項目に替わり、Enter でそれを実行する。打つ前の先頭も、一度見せたら id で覚える。選んでいた項目が無くなったら（-1）、
+  // 矢印で選び直すまで何も選ばない。
+  const selected = chosenId === "" ? 0 : visible.findIndex((item) => item.id === chosenId);
+  const firstId = visible[0]?.id ?? "";
   useEffect(() => {
-    if (selected >= visible.length) setSelected(Math.max(0, visible.length - 1));
-  }, [selected, visible.length]);
+    if (open && chosenId === "") setChosenId(firstId);
+  }, [open, chosenId, firstId]);
 
   if (!open) return null;
 
@@ -260,17 +277,22 @@ export function CommandPalette({
     await item.action();
   }
 
+  function selectResult(index: number) {
+    const item = visible[index];
+    if (item !== undefined) setChosenId(item.id);
+  }
+
   // selectPointed は、ポインターを載せた行を選ぶ。打つたびに一覧が替わるので、置いたままのポインターの下に来た行は
   // 選ばない。選ぶと、Enter が打って探したものとは別の行を実行する。
   function selectPointed(index: number) {
-    if (pointerMoved()) setSelected(index);
+    if (pointerMoved()) selectResult(index);
   }
 
   function navigateResultsByKey(event: KeyboardEvent<HTMLInputElement>) {
     navigateResultsFromKeyboard(event, {
       count: visible.length,
       selected,
-      onSelect: (index) => { setSelected(index); revealResult(resultId(index)); },
+      onSelect: (index) => { selectResult(index); revealResult(resultId(index)); },
       onChoose: (index) => { if (visible[index] !== undefined) void choose(visible[index]); },
     });
   }
@@ -301,7 +323,7 @@ export function CommandPalette({
               aria-controls="command-palette-results"
               aria-activedescendant={visible[selected] === undefined ? undefined : resultId(selected)}
               value={query}
-              onChange={(event) => { setQuery(event.target.value); setSelected(0); }}
+              onChange={(event) => { setQuery(event.target.value); setChosenId(""); }}
               onKeyDown={navigateResultsByKey}
               placeholder={t("palette.placeholder")}
               // The row is the field, and the caret says the focus is in it; the ring of other fields would cross the row's edges.

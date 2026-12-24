@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeAndroidBridge } from "../android/fakeAndroidBridge";
@@ -63,7 +63,8 @@ describe("the question about a typed password", () => {
   it("stays open and says so when the answer could not be stored", async () => {
     renderCard(asking, { onAnswerPasswordSave: vi.fn(async () => false) });
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("region", { name })).toHaveTextContent("The password could not be saved.");
+    // カードは読み上げの領域ではないので、失敗の文は、それだけで読み上げる。
+    expect(within(screen.getByRole("region", { name })).getByRole("alert")).toHaveTextContent("The password could not be saved.");
   });
 });
 

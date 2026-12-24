@@ -11,6 +11,7 @@ import { paletteSettingsItems } from "./paletteSettingsItems";
 import type { SettingsItem } from "../settings/settingsItems";
 import type { Snippet } from "../snippets/api";
 import { hasSteps } from "../snippets/snippetKind";
+import { focusShownNoticeCard, useNoticeCardShown } from "../terminal/shownNoticeCards";
 import { openSnippetInQuickCommandsOf, runTerminalAction } from "../terminal/terminalActions";
 import { usePaletteSettingCommands } from "./usePaletteSettingCommands";
 import { usePendingTerminalAction } from "./usePendingTerminalAction";
@@ -60,7 +61,16 @@ export function usePaletteCommands({
   const { terminalFace, activeSessionId, runTargets, selectedRunTarget, chooseRunTarget } = actionContext;
   const onTerminal = usePendingTerminalAction({ terminalFace, activeSessionId, navigate });
   const settingCommands = usePaletteSettingCommands({ osc52Enabled, onOSC52Change });
+  const noticeCardShown = useNoticeCardShown(activeSessionId);
   const commands: PaletteCommand[] = [
+    // カードが出ているあいだだけ、先頭に出す。キーボードだけでターミナルからカードへ移る、いちばん短い道である。
+    ...(noticeCardShown ? [{
+      id: "focus-notice",
+      label: t("palette.focusNotice"),
+      detail: t("palette.focusNoticeDetail"),
+      search: "notice question card focus answer お知らせ 知らせ 通知 確認 カード 移動",
+      run: () => onTerminal(focusShownNoticeCard),
+    }] : []),
     {
       id: "new-connection",
       label: t("palette.newConnection"),

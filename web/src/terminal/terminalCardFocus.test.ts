@@ -23,23 +23,17 @@ describe("terminalCardFocus", () => {
     expect(terminalCardFocus(kind, inOpenedNotices).take()).toBe(true);
   });
 
-  it.each(["password-save", "notification-permission"] as const)("a %s card, which can wait, never takes the focus from where the person types", (kind) => {
+  it.each(["password-save", "notification-permission", "resume-program"] as const)("a %s card, which can wait, never takes the focus from where the person types", (kind) => {
     focusNew("textarea");
     expect(terminalCardFocus(kind, onWideScreen).take()).toBe(false);
     expect(terminalCardFocus(kind, inOpenedNotices).take()).toBe(false);
   });
 
-  it.each(["password-save", "notification-permission"] as const)("a %s card takes the focus in the notices the person opened while typing nowhere", (kind) => {
+  it.each(["password-save", "notification-permission", "resume-program"] as const)("a %s card takes the focus in the notices the person opened while typing nowhere", (kind) => {
     // どこにもフォーカスが無いのは、前の問いに答えたあとと、押したボタンがフォーカスを受け取らないブラウザ（Safari）である。
     expect(terminalCardFocus(kind, inOpenedNotices).take()).toBe(true);
     expect(terminalCardFocus(kind, onWideScreen).take()).toBe(false);
     focusNew("button");
     expect(terminalCardFocus(kind, inOpenedNotices).take()).toBe(true);
-  });
-
-  it("the card about the previous shell's program takes the focus only in the notices a phone opened", () => {
-    focusNew("textarea");
-    expect(terminalCardFocus("resume-program", onWideScreen).take()).toBe(false);
-    expect(terminalCardFocus("resume-program", inOpenedNotices).take()).toBe(true);
   });
 });

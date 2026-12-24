@@ -25,15 +25,13 @@ export function terminalCardFocus(kind: TerminalCardKind, { active, openedByPers
     case "host-key":
     case "host-key-change":
       return { take: () => openedByPerson || (active && !isDismissibleLayerOpen()), giveBack: typingPlace.focus };
-    // 新しいシェルが、打ち込めるようにそこにあるので、自分から出たときは取らない。
-    case "resume-program":
-      return { take: () => openedByPerson, giveBack: typingPlace.focus };
     // 答えなくても作業を続けられるので、打っている場所からは取らない（ユーザーが決めた、2026-12-24）。取ると、続けて
-    // 打った文字がどこにも届かず、日本語入力の変換も切れる。自分から出たときは取らず、ユーザーが開いた知らせの中では、
-    // どの欄にも打っていなければ取る。［お知らせ］のボタンを押した直後と、タッチの画面で、前の問いに答えて次の問いに
-    // 替わったときである。
+    // 打った文字がどこにも届かず、日本語入力の変換も切れる。前のシェルのプログラムを再開するかも、新しいシェルにそのまま
+    // 打ち込めるので同じである。自分から出たときは取らず、ユーザーが開いた知らせの中では、どの欄にも打っていなければ取る。
+    // ［お知らせ］のボタンを押した直後と、タッチの画面で、前の問いに答えて次の問いに替わったときである。
     case "password-save":
     case "notification-permission":
+    case "resume-program":
       return { take: () => openedByPerson && !isTextEntry(document.activeElement), giveBack: typingPlace.focusLastUsed };
   }
 }
