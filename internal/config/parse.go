@@ -43,22 +43,15 @@ func splitLine(text string) (content, ending, rest string) {
 }
 
 func parseLine(content, ending string) Line {
-	index := 0
-	for index < len(content) && isSpace(content[index]) {
-		index++
-	}
-	if index == len(content) {
+	keywordStart, index := keywordSpan(content)
+	if keywordStart == len(content) {
 		return Line{Kind: LineBlank, Text: content, Ending: ending}
 	}
-	if content[index] == '#' {
+	if content[keywordStart] == '#' {
 		return Line{Kind: LineComment, Text: content, Ending: ending}
 	}
 
-	indent := content[:index]
-	keywordStart := index
-	for index < len(content) && !isSpace(content[index]) && content[index] != '=' && content[index] != '"' {
-		index++
-	}
+	indent := content[:keywordStart]
 	keyword := content[keywordStart:index]
 	if keyword == "" {
 		return Line{Kind: LineUnstructured, Text: content, Ending: ending}
@@ -89,4 +82,17 @@ func parseLine(content, ending string) Line {
 		Trailing:  trailing,
 		Ending:    ending,
 	}
+}
+
+// keywordSpan は、行の先頭の空白のあとの、キーワードの始まりと終わりの位置を返す。キーワードは、空白、'='、'"' の
+// どれかの手前で終わる。
+func keywordSpan(content string) (start, end int) {
+	for start < len(content) && isSpace(content[start]) {
+		start++
+	}
+	end = start
+	for end < len(content) && !isSpace(content[end]) && content[end] != '=' && content[end] != '"' {
+		end++
+	}
+	return start, end
 }

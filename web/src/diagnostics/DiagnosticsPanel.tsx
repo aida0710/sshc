@@ -325,10 +325,12 @@ export function DiagnosticsPanel({ api: apiOverride, host, hosts = [] }: Diagnos
         <PageSection heading={t("diag.configuration")} meta={String(config.files.length)}>
           <ul className="divide-y divide-line">
             {config.files.map((file) => {
-              const errorLines = stoppingDiagnostics.filter((diagnostic) => diagnostic.path === file.path).map((diagnostic) => diagnostic.line);
+              const errors = stoppingDiagnostics.filter((diagnostic) => diagnostic.path === file.path);
+              // 0 は、行ではなくファイル全体の誤りである。
+              const errorLines = errors.map((diagnostic) => diagnostic.line).filter((line) => line > 0);
               return (
                 <li key={file.path} className="flex items-baseline gap-2 py-2.5 font-mono text-xs text-ink-muted">
-                  <span className={`mt-[5px] size-1.5 shrink-0 self-start rounded-full ${errorLines.length > 0 ? "bg-danger" : file.missing ? "bg-notice-ink" : "bg-live"}`} />
+                  <span className={`mt-[5px] size-1.5 shrink-0 self-start rounded-full ${errors.length > 0 ? "bg-danger" : file.missing ? "bg-notice-ink" : "bg-live"}`} />
                   <span title={file.path} className="min-w-0 [overflow-wrap:anywhere]">{relativeConfigPath(config.root, file.path)}</span>
                   {file.missing ? <span className="shrink-0 text-notice-ink">{t("diag.missingSuffix")}</span> : null}
                   {errorLines.length > 0 ? <span className="text-danger">{t("diag.errorLinesSuffix", { lines: errorLines.join(", ") })}</span> : null}

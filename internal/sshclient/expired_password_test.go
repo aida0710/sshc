@@ -1,6 +1,7 @@
 package sshclient_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -61,6 +62,37 @@ func TestTheQuestionsAfterAnExpiredPasswordDoNotCallItRejected(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// password 認証の答えとして新しいパスワードを求める方式には、x/crypto/ssh が対応していない。ライブラリの文（unexpected
+// message type 60）をそのまま出すと、パスワードの期限が切れたことが分からない。
+func TestAServerThatAsksForANewPasswordIsSaidToHaveAnExpiredPassword(t *testing.T) {
+	server := newTestServer(t, serverOptions{AsksForNewPassword: true})
+	process := openToAsk(t, dialerFor(t, server, sshclient.Auth{}), targetWith(server))
+	readUntil(t, process, "Badge number:")
+	typeLine(t, process, "1234")
+	readUntil(t, process, "Password for ")
+	typeLine(t, process, "expired")
+	drain(process)
+
+	err := awaitReady(process)
+	if err == nil {
+		t.Fatal("the connection opened with an expired password")
+	}
+	want := "パスワードの有効期限が切れています。sshcでは変更できません。sshで一度接続して変更してから、接続し直してください。"
+	if sentence := sshclient.FailureSentence(err); sentence != want {
+		t.Errorf("sentence = %q, want %q", sentence, want)
+	}
+	if !strings.HasPrefix(err.Error(), "the password has expired") {
+		t.Errorf("Ready = %v, want the reason in the words of sshc", err)
+	}
+	// 新しいパスワードに変えるまで、つなぎ直しても同じ理由で断られる。
+	if !errors.Is(err, sshclient.ErrAuthenticationRejected) {
+		t.Errorf("Ready = %v, want an authentication rejection", err)
+	}
+	if _, waiting := typedPassword(t, process); waiting {
+		t.Error("the expired password is offered to be saved")
 	}
 }
 

@@ -46,6 +46,19 @@ func TestSnapshotInlinesEveryResolvedIncludeInOpenSSHOrder(t *testing.T) {
 	}
 }
 
+func TestSnapshotKeepsAnIncludeWithOnlyACommentAsItIsWritten(t *testing.T) {
+	const written = "Include # later\nHost direct\n"
+	graph, err := resolverFor(map[string]string{testConfig: written}).Resolve(testConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Snapshot(graph)
+	if err != nil || string(got) != written {
+		t.Fatalf("Snapshot = %q, %v, want %q", got, err, written)
+	}
+}
+
 func TestSnapshotRefusesAnIncludeTheEngineCouldNotResolve(t *testing.T) {
 	graph, err := resolverFor(map[string]string{
 		testConfig: "Include %h/config\nHost direct\n",

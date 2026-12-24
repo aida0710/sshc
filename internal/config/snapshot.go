@@ -34,6 +34,7 @@ func Snapshot(graph *Graph) ([]byte, error) {
 	for _, diagnostic := range graph.Diagnostics {
 		switch diagnostic.Code {
 		case DiagnosticIncludeUnreadable,
+			DiagnosticIncludePermissionDenied,
 			DiagnosticIncludeCycle,
 			DiagnosticIncludeDepthExceeded,
 			DiagnosticIncludeUnsupported,
@@ -62,7 +63,8 @@ func Snapshot(graph *Graph) ([]byte, error) {
 			edgesByLine[edge.Line] = append(edgesByLine[edge.Line], edge)
 		}
 		for index, line := range node.File.Lines {
-			if line.Kind != LineDirective || !EqualKeyword(line.Keyword, "Include") {
+			// 引数がコメントだけの Include は、何も取り込まない。
+			if line.Kind != LineDirective || !EqualKeyword(line.Keyword, "Include") || len(line.Values()) == 0 {
 				output.WriteString(line.Render())
 				if output.Len() > MaxSnapshotSize {
 					return ErrSnapshotIncomplete
