@@ -148,6 +148,43 @@ describe("requests that carry a file", () => {
   });
 });
 
+describe("リモートセッションの画像", () => {
+  const imageRequests = [
+    longRequest("GET", "/api/v1/engines/r100/terminal/sessions/s1/conversation/images/i1"),
+    longRequest("GET", "/api/v1/engines/r100/terminal/sessions/s1/conversation/images/i2"),
+    longRequest("GET", "/api/v1/engines/r100/terminal/backgrounds/dunes.png"),
+  ] as LongRequest[];
+
+  it("画像をいくつ待っていても、リモートセッションの一覧は待たずに送る", async () => {
+    const held = imageRequests.map(() => heldRequest());
+    const images = held.map((request, index) => withinConnectionLimit(imageRequests[index]!, undefined, request.send));
+
+    let listed = false;
+    const list = withinConnectionLimit(forwarded, undefined, async () => { listed = true; });
+    await settle();
+    expect(listed).toBe(true);
+
+    held.forEach((request) => request.finish());
+    await Promise.all([...images, list]);
+  });
+
+  it("ダウンロードとアップロードがファイルの本数を使い切っていても、画像は待たずに送る", async () => {
+    const ended: (() => void)[] = [];
+    for (let index = 0; index < 3; index += 1) ended.push(await takeConnection({ engine: null, file: true }, undefined));
+    const parts = [heldRequest(), heldRequest()];
+    const uploads = parts.map((part) => withinConnectionLimit({ engine: null, file: true, transfer: "a" }, undefined, part.send));
+
+    let shown = false;
+    const image = withinConnectionLimit(imageRequests[0]!, undefined, async () => { shown = true; });
+    await settle();
+    expect(shown).toBe(true);
+
+    ended.forEach((release) => release());
+    parts.forEach((part) => part.finish());
+    await Promise.all([...uploads, image]);
+  });
+});
+
 describe("the last connection", () => {
   it("stays free for a short request while downloads, upload parts and a silent host hold the others", async () => {
     const ended: (() => void)[] = [];
@@ -189,10 +226,24 @@ describe("longRequest", () => {
     expect(longRequest("GET", "/api/v1/engines/r100/terminal/sessions")).toEqual(forwarded);
   });
 
+  it("チャットの画像と背景の画像を、リモートセッションのファイルとして数える", () => {
+    const image = { engine: "r100", file: true, image: true };
+    expect(longRequest("GET", "/api/v1/engines/r100/terminal/sessions/s1/conversation/images/i1")).toEqual(image);
+    expect(longRequest("POST", "/api/v1/engines/r100/terminal/sessions/s1/conversation/images")).toEqual(image);
+    expect(longRequest("GET", "/api/v1/engines/r100/terminal/backgrounds/dunes.png")).toEqual(image);
+    expect(longRequest("POST", "/api/v1/engines/r100/terminal/backgrounds?name=dunes.png")).toEqual(image);
+  });
+
+  it("画像の一覧と名前の変更は、ファイルとして数えない", () => {
+    expect(longRequest("GET", "/api/v1/engines/r100/terminal/backgrounds")).toEqual(forwarded);
+    expect(longRequest("PATCH", "/api/v1/engines/r100/terminal/backgrounds/dunes.png")).toEqual(forwarded);
+  });
+
   it("does not limit this machine's own requests, nor the list of run targets, which says how the connection is going", () => {
     expect(longRequest("GET", "/api/v1/engines")).toBeNull();
     expect(longRequest("GET", "/api/v1/terminal/sessions")).toBeNull();
     expect(longRequest("GET", "/api/v1/sftp/web/text?path=%2Fsrv%2Fa.txt")).toBeNull();
+    expect(longRequest("GET", "/api/v1/terminal/backgrounds/dunes.png")).toBeNull();
   });
 
   it("lets a queued download through, which took its connection before it started", () => {

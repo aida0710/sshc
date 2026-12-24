@@ -225,6 +225,26 @@ var forwardedRoutes = []forwardedRoute{
 	{method: http.MethodGet, path: "/update/log"},
 }
 
+// ForwardedFileOperation は、リモートセッションの操作のうち、ファイルの中身を運ぶもの1つである。Path は、
+// /api/v1/engines/:alias のあとのルートの型（/sftp/:alias/text）である。
+type ForwardedFileOperation struct {
+	Method string
+	Path   string
+}
+
+// ForwardedFileOperations は、forwardedRoutes のうち file の操作を、表の順に返す。画面は、ブラウザの限られた接続を
+// ファイルの要求で埋めないために、この一覧で要求を見分ける（rulegen が web/src/rules/forwardedFileRoutes.generated.ts に
+// 書く）。
+func ForwardedFileOperations() []ForwardedFileOperation {
+	var operations []ForwardedFileOperation
+	for _, route := range forwardedRoutes {
+		if route.file {
+			operations = append(operations, ForwardedFileOperation{Method: route.method, Path: route.path})
+		}
+	}
+	return operations
+}
+
 // registerForwardedRoutes は、forwardedRoutes を /api/v1/engines/:alias の下に登録する。
 func registerForwardedRoutes(engine *echo.Echo, handlers RemoteEngineHandlers) {
 	for _, route := range forwardedRoutes {
