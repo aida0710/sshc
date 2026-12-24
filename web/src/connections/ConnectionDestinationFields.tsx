@@ -128,8 +128,8 @@ export function ConnectionDestinationFields({ hostName, user, port }: Record<Des
   };
   return (
     <div>
-      <div className="grid grid-cols-[minmax(0,1fr)_var(--port-column)] gap-x-2.5 gap-y-2 [--port-column:84px] mobile-layout:[--port-column:6.5rem] @sm/editor:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_var(--port-column)]">
-        <div className="col-span-2 @sm/editor:col-span-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_var(--port-column)] gap-x-2.5 gap-y-2 [--port-column:84px] mobile-layout:[--port-column:6.5rem] wide-editor:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_var(--port-column)]">
+        <div className="col-span-2 wide-editor:col-span-1">
           <DestinationInput name="hostName" entry={hostName} problem={problems.hostName} />
         </div>
         <DestinationInput name="user" entry={user} problem={problems.user} />
