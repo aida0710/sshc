@@ -7,7 +7,7 @@ describe("TerminalNoticeToast", () => {
   it("PCの組み方では、画面の下の知らせの並びに積む", () => {
     render(
       <ToastProvider>
-        <section aria-label="Terminal"><TerminalNoticeToast notice="Copied." /></section>
+        <section aria-label="Terminal"><TerminalNoticeToast notice="Copied." onExpire={() => {}} /></section>
       </ToastProvider>,
     );
     const stack = screen.getByRole("status");
@@ -16,12 +16,12 @@ describe("TerminalNoticeToast", () => {
   });
 
   it("知らせの並びが無い所では、ターミナルの中に出す", () => {
-    render(<section aria-label="Terminal"><TerminalNoticeToast notice="Copied." /></section>);
+    render(<section aria-label="Terminal"><TerminalNoticeToast notice="Copied." onExpire={() => {}} /></section>);
     expect(within(screen.getByRole("region", { name: "Terminal" })).getByRole("status")).toHaveTextContent("Copied.");
   });
 
   it("知らせが無ければ何も出さない", () => {
-    render(<ToastProvider><TerminalNoticeToast notice="" /></ToastProvider>);
+    render(<ToastProvider><TerminalNoticeToast notice="" onExpire={() => {}} /></ToastProvider>);
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 });

@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { ToastContext, type ShowToast, type ToastTone } from "./toastContext";
+import { ExpiringToast } from "./ExpiringToast";
 import { Presence } from "./Presence";
-import { ToastMessage } from "./ToastMessage";
 import { ToastStackContext } from "./toastStack";
 import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 
-// 一行の知らせを読み切れて、居座らない長さ。Terminal の知らせと同じにする。
-export const toastVisibleMs = 2500;
-
-// key は ShowToast の key。文を替えると別の値になるので、消えるまでの時間を数え直す（下の effect）。
-// turn は、出すたび・文を替えるたびに替わる値で、残り時間の帯を最初から描き直すのに使う。
+// key は ShowToast の key。turn は、出すたび・文を替えるたびに替わる値で、消えるまでの時間を数え直すのに使う
+// （ExpiringToast）。
 type VisibleToast = { id: number; turn: number; message: string; tone: ToastTone; key: string | undefined };
 
 // 知らせを積む場所の並べ方。PC の組み方では画面の右下に積み、右の端をそろえる。幅の違う知らせが積まれても、×が縦に
@@ -39,11 +36,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       : { id, turn: id, message, tone, key });
   }, []);
 
-  useEffect(() => {
-    if (toast === null) return;
-    const timer = window.setTimeout(() => setToast(null), toastVisibleMs);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  // 時間が来た知らせだけを消す。そのあいだに出た別の知らせは残す。
+  const expireToast = useCallback((id: number) => setToast((current) => (current?.id === id ? null : current)), []);
 
   return (
     <ToastContext.Provider value={showToast}>
@@ -62,9 +56,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         <Presence>
           {toast === null ? null : (
-            <ToastMessage key={toast.id} tone={toast.tone} className="max-w-md" countdown={{ remainingMs: toastVisibleMs, turn: toast.turn }}>
+            <ExpiringToast key={toast.id} turn={toast.turn} tone={toast.tone} className="max-w-md" onExpire={() => expireToast(toast.id)}>
               {toast.message}
-            </ToastMessage>
+            </ExpiringToast>
           )}
         </Presence>
       </div>
