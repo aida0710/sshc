@@ -16,4 +16,11 @@ describe("SFTP transfer helpers", () => {
     expect(symbolicModeToOctal("-rw-r-----")).toBe("640");
     expect(symbolicModeToOctal("drwxr-xr-x")).toBe("755");
   });
+
+  it("reads the execute permission under the setuid, setgid and sticky letters", () => {
+    expect(symbolicModeToOctal("drwxr-sr-x")).toBe("755");
+    expect(symbolicModeToOctal("-rwsr-xr-x")).toBe("755");
+    expect(symbolicModeToOctal("drwxrwxrwt")).toBe("777");
+    expect(symbolicModeToOctal("-rwSr-Sr-T")).toBe("644");
+  });
 });

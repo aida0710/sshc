@@ -19,14 +19,13 @@ const bodyCell = "px-2 py-[7px]";
 const thumbnailCell = "px-2 py-[5px]";
 // In the wide table only the name grows: every other column is as wide as what it holds, with room after it.
 const fittedColumn = "w-px whitespace-nowrap pr-7";
-// 狭いペインの表の列の幅（px）。名前の列は残りを取る。種別は「圧縮ファイル」が切れずに入る幅にし、
-// それより長い「シンボリックリンク」は切って title で全体を見せる。
-const compactColumnPx = { checkbox: 36, modified: 136, size: 80, type: 96 } as const;
+// 狭いペインの表の列の幅（px）。名前の列は残りを取る。
+const compactColumnPx = { checkbox: 36, modified: 136, size: 80 } as const;
 // 狭いペインで名前の列に残す幅。名前の字体（font-name）は1字が約7.8pxで、英数字14字（report-001.csv）が切れずに読める。
 // 左のナビが既定の幅なら、1280px の窓で既定の比率に並べたペインに、横にスクロールせずに収まる。
 const compactNameMinimumPx = 152;
 const compactTableMinimumPx = compactNameMinimumPx +
-  compactColumnPx.checkbox + compactColumnPx.modified + compactColumnPx.size + compactColumnPx.type;
+  compactColumnPx.checkbox + compactColumnPx.modified + compactColumnPx.size;
 
 function ParentRowLabel({ iconBoxClassName }: { iconBoxClassName: string }) {
   const t = useTranslate();
@@ -39,15 +38,9 @@ function ParentRowLabel({ iconBoxClassName }: { iconBoxClassName: string }) {
   );
 }
 
-// 狭いペインでは種別を列の幅で切るので、ポインタを当てたときに全体を見せる。広い表の列は中身に合わせて広がる。
-function EntryTypeCell({ entry, compact }: { entry: RemoteEntry; compact: boolean }) {
-  const t = useTranslate();
-  const label = t(entryTypeLabelKey(entry));
-  return <td className={`${bodyCell} ${compact ? "truncate" : fittedColumn} text-xs text-ink-muted`} title={compact ? label : undefined}>{label}</td>;
-}
-
-// The rows on a pointer's screen, a table with sortable columns. A pane, however narrow, keeps the table and
-// scrolls it sideways rather than dropping columns.
+// SFTPEntryTable は、マウスで操作する画面の一覧。列の見出しで並べ替えられる表にする。
+// 狭いペインでは種別と権限の列を出さず、名前に幅を回す。末尾だけが違うファイル名を見分けられるようにするためで、
+// 種別は名前の左のアイコンと詳細で分かる。それでも名前の幅が足りないペインは、表を横にスクロールする。
 export function SFTPEntryTable({
   model,
   entries,
@@ -98,7 +91,6 @@ export function SFTPEntryTable({
           <col />
           <col style={{ width: compactColumnPx.modified }} />
           <col style={{ width: compactColumnPx.size }} />
-          <col style={{ width: compactColumnPx.type }} />
         </colgroup>
       ) : null}
       <thead className="sticky top-0 z-[1] bg-sidebar text-xs text-ink-faint"><tr>
@@ -115,7 +107,7 @@ export function SFTPEntryTable({
         <SortableTableHeader column="name" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={headerCell}>{t("sftp.name")}</SortableTableHeader>
         <SortableTableHeader column="modified" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${fitted}`}>{t("sftp.modified")}</SortableTableHeader>
         <SortableTableHeader column="size" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${fitted} text-right`} buttonClassName="justify-end">{t("sftp.size")}</SortableTableHeader>
-        <SortableTableHeader column="type" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${compact ? "whitespace-nowrap" : fittedColumn}`}>{t("sftp.type")}</SortableTableHeader>
+        {compact ? null : <SortableTableHeader column="type" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${fittedColumn}`}>{t("sftp.type")}</SortableTableHeader>}
         {tableOwnership ? <>
         <SortableTableHeader column="uid" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${fittedColumn}`}>{t("sftp.uid")}</SortableTableHeader>
         <SortableTableHeader column="gid" activeColumn={sort.key} direction={sort.direction} onSort={onSort} className={`${headerCell} ${fittedColumn}`}>{t("sftp.gid")}</SortableTableHeader>
@@ -125,7 +117,7 @@ export function SFTPEntryTable({
       <tbody>
         {parentRowVisible ? (
           <tr data-row-key={parentRowKey} className="border-t border-line hover:bg-hover">
-            <td className={`${bodyCell} pl-3.5`} colSpan={compact ? 5 : tableOwnership ? 8 : 6}>
+            <td className={`${bodyCell} pl-3.5`} colSpan={compact ? 4 : tableOwnership ? 8 : 6}>
               <button
                 type="button"
                 {...parentButtonProps()}
@@ -167,7 +159,7 @@ export function SFTPEntryTable({
             </td>
             <td className={`${bodyCell} ${fitted} truncate whitespace-nowrap text-xs text-ink-faint`} title={new Date(entry.modifiedAt).toLocaleString(locale)}>{formatDateTime(entry.modifiedAt, locale)}</td>
             <td className={`${bodyCell} ${fitted} whitespace-nowrap text-right font-mono text-xs text-ink-muted`}>{entrySize(entry)}</td>
-            <EntryTypeCell entry={entry} compact={compact} />
+            {compact ? null : <td className={`${bodyCell} ${fittedColumn} text-xs text-ink-muted`}>{t(entryTypeLabelKey(entry))}</td>}
             {tableOwnership ? <>
             <td className={`${bodyCell} ${fittedColumn} font-mono text-xs text-ink-muted`}>{entry.uid ?? "—"}</td>
             <td className={`${bodyCell} ${fittedColumn} font-mono text-xs text-ink-muted`}>{entry.gid ?? "—"}</td>

@@ -13,6 +13,7 @@ import { Button } from "../ui/surface";
 import type { ActionMenuItem } from "../ui/ActionMenu";
 import { SFTPPanel, type SFTPTarget } from "./SFTPPanel";
 import type { RestoredSFTPLocation } from "./useSFTPBrowser";
+import { connectionName } from "./connectionName";
 import { localHostAlias } from "./localHost";
 import { SFTPCompareDialog } from "./SFTPCompareDialog";
 import { SFTPHostPicker } from "./SFTPHostPicker";
@@ -241,7 +242,7 @@ export function SFTPWorkspace({
   function requestCloseTab(tab: SFTPTab, { skipConfirmation }: { skipConfirmation: boolean }) {
     const dirtyPath = dirtyTabs.get(tab.id);
     if (dirtyPath !== undefined) {
-      setCloseTabIntent({ kind: "unsaved", tabId: tab.id, path: dirtyPath });
+      setCloseTabIntent({ kind: "unsaved", tabId: tab.id, path: `${connectionName(t, tab.alias)}:${dirtyPath}` });
       return;
     }
     if (connectedTabs.has(tab.id) && !skipConfirmation) {

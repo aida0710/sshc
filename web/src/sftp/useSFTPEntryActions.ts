@@ -351,7 +351,8 @@ export function useSFTPEntryActions({
     inputIntent,
     inputProblem,
     deleting,
-    deletingLocal: deleteIntent?.source.local ?? false,
+    // 確認を出したときの接続先。ペインが今つないでいる接続先は、確認のあいだに替わることがある。
+    deletingFrom: deleteIntent?.source ?? null,
     deleteProblem,
     ask,
     cancelInput: () => setInputIntent(null),

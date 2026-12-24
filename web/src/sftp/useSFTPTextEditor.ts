@@ -274,6 +274,8 @@ export function useSFTPTextEditor({
 
   return {
     opened: opened?.file ?? null,
+    // 開いているファイルを読み込んだ接続先。保存もここへ書く。
+    alias: opened?.alias ?? "",
     // A reload reads with the editor already open, which shows that itself.
     openingPath: opened === null ? readingPath : null,
     local: opened?.alias === localHostAlias,

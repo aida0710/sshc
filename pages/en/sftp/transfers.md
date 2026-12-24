@@ -18,7 +18,7 @@ The Transfer Manager is docked below the SFTP view and normally shows only the a
 - Speed and remaining time
 - Status and available actions
 
-Paused, reconnecting, confirmation-needed, and failed jobs are counted separately from running transfers. Open the row's details for full paths, the exclusions captured when it started, and failure information.
+Paused, reconnecting, confirmation-needed, and failed jobs are counted separately from running transfers. A row that failed or waits for an overwrite also says why. Open the row's details for full paths and the exclusions captured when it started.
 
 Once a download has arrived in full, its row says "Saving…" until its contents are confirmed and handed to the browser's save.
 

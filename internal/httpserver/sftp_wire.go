@@ -71,7 +71,7 @@ type changedResponse struct {
 func describeSFTPEntry(entry sshcSFTP.Entry) api.SFTPEntry {
 	described := api.SFTPEntry{
 		Name: entry.Name, Path: entry.Path, Type: api.SFTPEntryType(entry.Type), Size: entry.Size,
-		Mode: entry.Mode.String(), ModifiedAt: entry.ModifiedAt.UTC(), Revision: entry.Revision,
+		Mode: sshcSFTP.SymbolicMode(entry.Mode), ModifiedAt: entry.ModifiedAt.UTC(), Revision: entry.Revision,
 	}
 	if entry.Ownership != nil {
 		uid, gid := int64(entry.Ownership.UID), int64(entry.Ownership.GID)

@@ -1,5 +1,5 @@
 import { useTranslate } from "../i18n/context";
-import { localHostAlias } from "./localHost";
+import { connectionName } from "./connectionName";
 import type { ManagedTransferJob } from "./transferManager";
 import { getTransferJobRoute, type TransferEndpoint } from "./transferJobRouteModel";
 
@@ -9,7 +9,7 @@ export function TransferJobRoute({ job, compact = false }: { job: ManagedTransfe
   function endpointLabel(endpoint: TransferEndpoint): string {
     const alias = "browser" in endpoint
       ? t(endpoint.browser === "source" ? "sftp.manager.browserSource" : "sftp.manager.browserDestination")
-      : endpoint.alias === localHostAlias ? t("sftp.local.connection") : endpoint.alias;
+      : connectionName(t, endpoint.alias);
     return compact || endpoint.path === "" ? alias : `${alias}:${endpoint.path}`;
   }
   const operation = job.operation === "delete" ? t("sftp.delete")

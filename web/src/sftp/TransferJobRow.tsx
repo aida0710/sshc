@@ -14,6 +14,7 @@ import { ProgressLine } from "../ui/ProgressLine";
 import { usePendingResult } from "../ui/usePendingResult";
 import type { RunTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
+import { Button } from "../ui/surface";
 
 const statusLabelKeys: Record<DisplayedTransferStatus, MessageKey> = {
   queued: "sftp.manager.status.queued", running: "sftp.manager.status.running", saving: "sftp.manager.status.saving",
@@ -45,6 +46,11 @@ function operationIcon(job: ManagedTransferJob): IconName {
   return "arrowLeftRight";
 }
 
+// 行の右の操作の並びが使う幅。
+// - スマホ: 44pxのアイコン3つか、［Overwrite］とアイコン2つが1段に収まり、アイコン4つは2段に折れて、ファイル名の幅を残す。
+// - PC: ［上書き］のある行と無い行で、左の状態の列がずれないように、［Overwrite］とアイコン2つの幅を下限にする。
+const controlsWidth = "max-w-[10.75rem] md:min-w-36 md:max-w-none mobile-layout:max-w-[10.75rem]";
+
 // A job's controls wait for the engine, which can take a moment over a slow
 // route. The pressed one turns into a spinner until the engine answers, so a
 // press is seen to have been taken and is not sent twice.
@@ -56,6 +62,14 @@ function JobAction({ label, icon, tone = "text-ink-muted", disabled = false, onC
     className={`flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-hover md:size-8 mobile-layout:size-11 ${tone}`}>
     {control.pending ? <WorkingMark className="size-4" /> : <Icon name={icon} className="size-4" />}
   </button>;
+}
+
+// OverwriteAction は、転送先のファイルを置き換えて続けるボタン。取り消せない操作なので、アイコンだけにせず文字で書く。
+function OverwriteAction({ onClick }: { onClick: () => Promise<unknown> }) {
+  const t = useTranslate();
+  const overwriting = usePendingResult();
+  return <Button small className="shrink-0 text-notice-ink!" busy={overwriting.pending} busyLabel={t("busy.overwriting")}
+    onClick={() => overwriting.watch(onClick())}>{t("sftp.overwrite")}</Button>;
 }
 
 export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAttempts, runControl }: {
@@ -100,7 +114,8 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
           {job.status === "reconnecting" ? <span className="text-notice-ink">{t("sftp.manager.reconnectAttempt", { attempt: job.reconnectAttempt, maximum: maxReconnectAttempts })}</span> : null}
         </div>
       </div>
-      <div className="col-start-2 row-span-2 row-start-1 flex max-w-[8.25rem] flex-wrap items-center justify-end md:col-start-3 md:row-span-1 md:max-w-none mobile-layout:max-w-[8.25rem]">
+      {hasProblem ? <p className="col-span-2 row-start-3 text-xs text-ink-muted md:col-start-2 md:row-start-2">{sftpTransferProblemText(t, job.problem)}</p> : null}
+      <div className={`col-start-2 row-span-2 row-start-1 flex flex-wrap items-center justify-end md:col-start-3 md:row-span-1 ${controlsWidth}`}>
         {job.status === "queued" && waiting.length > 1 ? <>
           <JobAction label={t("sftp.manager.moveUp", { name: job.name })} icon="arrowUp" disabled={waiting[0]?.id === job.id} onClick={() => runControl(() => sftpTransferManager.move(job.id, "up"))} />
           <JobAction label={t("sftp.manager.moveDown", { name: job.name })} icon="arrowDown" disabled={waiting[waiting.length - 1]?.id === job.id} onClick={() => runControl(() => sftpTransferManager.move(job.id, "down"))} />
@@ -108,7 +123,7 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
         {!sourceMissing && job.allowedActions.includes("pause") ? <JobAction label={t("sftp.transfer.pause")} icon="pause" onClick={() => runControl(() => sftpTransferManager.pause(job.id))} /> : null}
         {!sourceMissing && job.allowedActions.includes("resume") && job.status !== "needs_overwrite" ? <JobAction label={t("sftp.transfer.resume")} icon="play" onClick={() => runControl(() => sftpTransferManager.resume(job.id))} /> : null}
         {job.allowedActions.includes("retry") ? <JobAction label={t("sftp.manager.retry")} icon="sync" onClick={() => runControl(() => sftpTransferManager.retry(job.id))} /> : null}
-        {!sourceMissing && job.allowedActions.includes("resume") && job.status === "needs_overwrite" ? <JobAction label={t("sftp.overwrite")} icon="upload" tone="text-notice-ink" onClick={() => runControl(() => sftpTransferManager.overwrite(job.id))} /> : null}
+        {!sourceMissing && job.allowedActions.includes("resume") && job.status === "needs_overwrite" ? <OverwriteAction onClick={() => runControl(() => sftpTransferManager.overwrite(job.id))} /> : null}
         {job.allowedActions.includes("cancel") ? <JobAction label={t("sftp.cancel")} icon="close" tone="text-danger" onClick={() => runControl(() => sftpTransferManager.cancel(job.id))} /> : null}
         {job.allowedActions.includes("remove") ? <JobAction label={t("sftp.manager.remove")} icon="minus" onClick={() => runControl(() => sftpTransferManager.remove(job.id))} /> : null}
         <IconButton label={t(detailsOpen ? "sftp.manager.hideDetails" : "sftp.manager.showDetails", { name: job.name })} size="panel"
@@ -122,7 +137,6 @@ export function TransferJobRow({ job, waiting, processingStopped, maxReconnectAt
     {detailsOpen ? <div id={detailsId} className="space-y-2 bg-toolbar/30 px-3 py-3 text-xs">
       <TransferJobRoute job={job} />
       <TransferExclusionSummary patterns={job.excludePatterns ?? []} />
-      {hasProblem ? <p className={displayedStatus === "failed" ? "text-danger" : "text-notice-ink"}>{sftpTransferProblemText(t, job.problem)}</p> : null}
     </div> : null}
   </li>;
 }

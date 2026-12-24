@@ -589,9 +589,10 @@ describe("SFTPPanel uploads", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actions for 2 selected items" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Delete 2 remote entries?" });
+    const dialog = screen.getByRole("dialog", { name: "Delete 2 items from edge?" });
     expect(dialog).toHaveTextContent("/remote/first.txt");
     expect(dialog).toHaveTextContent("/remote/second.txt");
+    expect(dialog).toHaveTextContent("This cannot be undone.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(addRemoteTransfers).toHaveBeenCalledWith([
       expect.objectContaining({ sourceAlias: "edge", sourcePath: "/remote/first.txt", targetPath: "/remote/first.txt" }),
@@ -613,11 +614,11 @@ describe("SFTPPanel uploads", () => {
     await userEvent.click(row);
     fireEvent.keyDown(row, { key: "Delete" });
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete this remote entry?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete 1 item from edge?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("The selected entries could not be deleted.");
-    expect(screen.getByRole("dialog", { name: "Delete this remote entry?" })).toBe(dialog);
+    expect(screen.getByRole("dialog", { name: "Delete 1 item from edge?" })).toBe(dialog);
     addRemoteTransfers.mockRestore();
   });
 
@@ -636,7 +637,7 @@ describe("SFTPPanel uploads", () => {
     await userEvent.click(row);
     fireEvent.keyDown(row, { key: "Delete" });
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete this remote entry?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete 1 item from edge?" });
     const confirm = within(dialog).getByRole("button", { name: "Delete" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
@@ -644,7 +645,7 @@ describe("SFTPPanel uploads", () => {
     expect(addRemoteTransfers).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveAttribute("aria-disabled", "true");
     finishQueueing(["delete-one"]);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete this remote entry?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete 1 item from edge?" })).not.toBeInTheDocument());
     addRemoteTransfers.mockRestore();
   });
 
@@ -674,12 +675,12 @@ describe("SFTPPanel uploads", () => {
     expect(within(details).getByText("/remote/notes.txt")).toBeVisible();
     await userEvent.click(within(details).getByRole("button", { name: "Edit file" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "/remote/notes.txt" });
+    const dialog = await screen.findByRole("dialog", { name: "edge:/remote/notes.txt" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(container.querySelector(".grid-cols-1")).not.toBeNull();
     expect(screen.getByRole("table")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog", { name: "/remote/notes.txt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "edge:/remote/notes.txt" })).not.toBeInTheDocument();
   });
 
   it("opens a symlink as what it points to and names the target beside it", async () => {
@@ -1325,7 +1326,7 @@ describe("SFTPPanel uploads", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "notes.txt" })).toHaveFocus());
 
     fireEvent.keyDown(screen.getByRole("button", { name: "notes.txt" }), { key: "Delete" });
-    const deleteDialog = await screen.findByRole("dialog", { name: "Delete this remote entry?" });
+    const deleteDialog = await screen.findByRole("dialog", { name: "Delete 1 item from edge?" });
     await userEvent.click(within(deleteDialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "notes.txt" })).toHaveFocus());
     expect(addRemoteTransfers).not.toHaveBeenCalled();
@@ -1775,7 +1776,7 @@ describe("SFTPPanel uploads", () => {
     const opening = (await screen.findByText("Opening the file…")).closest("[role=status]");
     expect(opening).toHaveTextContent("/remote/notes.txt");
     deliver();
-    expect(await screen.findByRole("dialog", { name: "/remote/notes.txt" })).toBeVisible();
+    expect(await screen.findByRole("dialog", { name: "edge:/remote/notes.txt" })).toBeVisible();
     expect(screen.queryByText("Opening the file…")).not.toBeInTheDocument();
   });
 
@@ -1884,16 +1885,20 @@ describe("SFTPPanel uploads", () => {
       if (clientWidth !== undefined) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
     });
 
-    it("keeps the main file columns and makes permissions available in Details", async () => {
+    it("leaves the kind and the permissions to Details so that the names keep the width", async () => {
       render(<SFTPPanel aliases={["edge"]} />);
       await chooseHost("edge");
       const table = await screen.findByRole("table");
-      for (const column of [/Name/, /Modified/, /Size/, /Type/]) {
+      for (const column of [/Name/, /Modified/, /Size/]) {
         expect(within(table).getByRole("columnheader", { name: column })).toBeInTheDocument();
       }
-      expect(within(table).queryByRole("columnheader", { name: "Permissions" })).not.toBeInTheDocument();
+      for (const column of [/Type/, "Permissions"]) {
+        expect(within(table).queryByRole("columnheader", { name: column })).not.toBeInTheDocument();
+      }
       await userEvent.dblClick(within(table).getByRole("button", { name: "notes.txt" }));
-      expect(await within(screen.getByRole("dialog", { name: "Details for notes.txt" })).findByText(/^0644 \(/)).toBeVisible();
+      const details = screen.getByRole("dialog", { name: "Details for notes.txt" });
+      expect(await within(details).findByText(/^0644 \(/)).toBeVisible();
+      expect(within(details).getByText("File")).toBeVisible();
       expect(screen.queryByRole("list", { name: "File list" })).not.toBeInTheDocument();
     });
   });
@@ -1964,7 +1969,7 @@ describe("SFTPPanel uploads", () => {
       expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Actions for notes.txt" }));
       await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-      const fileDialog = screen.getByRole("dialog", { name: "Delete this remote entry?" });
+      const fileDialog = screen.getByRole("dialog", { name: "Delete 1 item from edge?" });
       expect(fileDialog).toHaveTextContent("/remote/notes.txt");
       expect(addRemoteTransfers).not.toHaveBeenCalled();
       await userEvent.click(within(fileDialog).getByRole("button", { name: "Cancel" }));
@@ -1975,7 +1980,7 @@ describe("SFTPPanel uploads", () => {
       await userEvent.click(screen.getByRole("button", { name: "project" }));
       await userEvent.click(screen.getByRole("button", { name: "Actions for 2 selected items" }));
       await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-      const batchDialog = screen.getByRole("dialog", { name: "Delete 2 remote entries?" });
+      const batchDialog = screen.getByRole("dialog", { name: "Delete 2 items from edge?" });
       expect(batchDialog).toHaveTextContent("Folders and everything inside them will be deleted.");
       expect(batchDialog).toHaveTextContent("/remote/project");
       expect(batchDialog).toHaveTextContent("/remote/notes.txt");

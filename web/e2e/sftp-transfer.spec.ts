@@ -228,7 +228,7 @@ test("keeps a chunked SFTP upload visible while another section is open", async 
     const projectRow = page.getByLabel("1つ目のリモートペイン").getByRole("button", { name: "project", exact: true })
       .locator("xpath=ancestor::*[@draggable='true'][1]");
     await projectRow.dragTo(secondPane.getByRole("tabpanel").getByLabel(/現在のリモートフォルダへ/));
-    const remoteTransfer = page.getByRole("dialog", { name: "リモート項目を転送" });
+    const remoteTransfer = page.getByRole("dialog", { name: "1件をnasへ転送しますか？" });
     await expect(remoteTransfer).toBeVisible();
     await expect(remoteTransfer.getByRole("button", { name: "ここへコピー" })).toBeVisible();
     await expect(remoteTransfer.getByRole("button", { name: "ここへ移動" })).toBeVisible();
@@ -236,8 +236,8 @@ test("keeps a chunked SFTP upload visible while another section is open", async 
     await remoteTransfer.getByRole("button", { name: "キャンセル" }).click();
     await page.getByRole("button", { name: "フォルダを比較", exact: true }).click();
     const compareDialog = page.getByRole("dialog", { name: "フォルダを比較" });
-    await expect(compareDialog.getByText("左のみ", { exact: true })).toBeVisible();
-    await expect(compareDialog.getByText("右のみ", { exact: true })).toBeVisible();
+    await expect(compareDialog.getByText("bastionのみ", { exact: true })).toBeVisible();
+    await expect(compareDialog.getByText("nasのみ", { exact: true })).toBeVisible();
     await expect(compareDialog.getByText("変更あり", { exact: true })).toBeVisible();
     await page.screenshot({ path: `${visualDirectory}/sftp-compare-ja.png`, fullPage: true });
     await compareDialog.getByRole("button", { name: "キャンセル" }).click();
@@ -249,7 +249,7 @@ test("keeps a chunked SFTP upload visible while another section is open", async 
     await connectSFTPHost(page, "nas", englishSecondPane);
     await page.getByRole("button", { name: "Compare directories", exact: true }).click();
     const englishCompareDialog = page.getByRole("dialog", { name: "Compare directories" });
-    await expect(englishCompareDialog.getByText("Left only", { exact: true })).toBeVisible();
+    await expect(englishCompareDialog.getByText("bastion only", { exact: true })).toBeVisible();
     await page.screenshot({ path: `${visualDirectory}/sftp-compare-en.png`, fullPage: true });
     await englishCompareDialog.getByRole("button", { name: "Cancel" }).click();
     await page.screenshot({ path: `${visualDirectory}/sftp-two-pane-desktop-en.png`, fullPage: true });
@@ -293,7 +293,7 @@ test("keeps a chunked SFTP upload visible while another section is open", async 
     await expect(compareTabs.getByRole("combobox")).toHaveCount(2);
     await compareTabs.getByRole("button", { name: "Compare", exact: true }).click();
     const mobileComparison = page.getByRole("dialog", { name: "Compare directories" });
-    await expect(mobileComparison.getByText("Left only", { exact: true })).toBeVisible();
+    await expect(mobileComparison.getByRole("row", { name: /project/ })).toContainText(/ only/);
     await mobileComparison.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("list", { name: "File list" })).toBeVisible();
     await chooseEntryOnPhone(page.getByRole("tabpanel"), "project");

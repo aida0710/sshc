@@ -27,8 +27,8 @@ test("compares engine-local directory metadata without offering a write operatio
   await page.getByRole("button", { name: "Compare directories", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Compare directories", exact: true });
   await expect(dialog).toContainText("Files are left unchanged.");
-  await expect(dialog.getByRole("row", { name: /only-left.txt/ })).toContainText("Left only");
-  await expect(dialog.getByRole("row", { name: /only-right.txt/ })).toContainText("Right only");
+  await expect(dialog.getByRole("row", { name: /only-left.txt/ })).toContainText("compare-left only");
+  await expect(dialog.getByRole("row", { name: /only-right.txt/ })).toContainText("compare-right only");
   await expect(dialog.getByRole("row", { name: /changed.txt/ })).toContainText("Changed");
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: /^Copy / })).toHaveCount(0);

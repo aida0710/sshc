@@ -147,7 +147,7 @@ try {
   await fileTabStrip.getByRole("tab", { name: "demo-a:root", selected: true, exact: true }).waitFor();
   await ui.getByRole("button", { name: "welcome.txt", exact: true }).dblclick();
   await ui.getByRole("dialog", { name: "welcome.txtの詳細" }).getByRole("button", { name: "ファイルを編集" }).click();
-  const editor = ui.getByRole("dialog", { name: "/root/welcome.txt", exact: true });
+  const editor = ui.getByRole("dialog", { name: "demo-a:/root/welcome.txt", exact: true });
   const editorContent = editor.getByRole("textbox", { name: "Editor content" });
   await editorContent.focus();
   await page.keyboard.press("Control+a");

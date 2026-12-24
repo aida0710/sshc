@@ -44,7 +44,7 @@ async function openAndEdit(typed: string): Promise<HTMLElement> {
 async function editUntilSaveFails(): Promise<{ contents: HTMLElement; editor: HTMLElement; alert: HTMLElement }> {
   const contents = await openAndEdit("mine");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  const editor = screen.getByRole("dialog", { name: "/remote/notes.txt" });
+  const editor = screen.getByRole("dialog", { name: "edge:/remote/notes.txt" });
   const alert = await within(editor).findByRole("alert");
   return { contents, editor, alert };
 }
@@ -129,6 +129,7 @@ describe("SFTP text editor", () => {
     render(<Harness source={source} onSaved={onSaved} />);
 
     const { contents, editor, confirmation } = await openOverwriteConfirmation();
+    expect(confirmation).toHaveTextContent("edge:/remote/notes.txt");
     expect(confirmation).toHaveTextContent("Overwriting replaces it with the editor's contents, and the changes made on the remote are lost.");
     expect(source.saveText).toHaveBeenCalledTimes(1);
 
@@ -216,15 +217,15 @@ describe("SFTP text editor", () => {
     await openAndEdit("mine");
     await userEvent.keyboard("{Escape}");
     let confirmation = await screen.findByRole("dialog", { name: "Close without saving?" });
-    expect(confirmation).toHaveTextContent("/remote/notes.txt has changes that are not written to the server.");
+    expect(confirmation).toHaveTextContent("edge:/remote/notes.txt has unsaved changes.");
     await userEvent.click(within(confirmation).getByRole("button", { name: "Keep editing" }));
-    expect(screen.getByRole("dialog", { name: "/remote/notes.txt" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "edge:/remote/notes.txt" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Remote file contents" })).toHaveValue("hello\nmine");
 
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     confirmation = await screen.findByRole("dialog", { name: "Close without saving?" });
     await userEvent.click(within(confirmation).getByRole("button", { name: "Discard and close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "/remote/notes.txt" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "edge:/remote/notes.txt" })).not.toBeInTheDocument());
     expect(source.saveText).not.toHaveBeenCalled();
   });
 
@@ -235,7 +236,7 @@ describe("SFTP text editor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Open notes" }));
     await screen.findByRole("textbox", { name: "Remote file contents" });
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "/remote/notes.txt" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "edge:/remote/notes.txt" })).not.toBeInTheDocument());
     expect(screen.queryByRole("dialog", { name: "Close without saving?" })).not.toBeInTheDocument();
   });
 });

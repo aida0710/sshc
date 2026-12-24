@@ -25,8 +25,8 @@ export const sortColumnLabelKeys: Record<SFTPSort, MessageKey> = {
 export const comparisonStatusLabelKeys: Record<DirectoryComparison["entries"][number]["status"], MessageKey> = {
   same: "sftp.compare.same",
   different: "sftp.compare.different",
-  left_only: "sftp.compare.left_only",
-  right_only: "sftp.compare.right_only",
+  left_only: "sftp.compare.only",
+  right_only: "sftp.compare.only",
   type_mismatch: "sftp.compare.type_mismatch",
   unverified: "sftp.compare.unverified",
 };

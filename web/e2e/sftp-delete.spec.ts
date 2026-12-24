@@ -51,7 +51,7 @@ for (const layout of deletionLayouts) {
       if (layout.mobile) expect((await actions.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await actions.click();
       await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Delete this remote entry?", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Delete 1 item from bastion?", exact: true });
       await expect(dialog).toContainText(entry.path);
       if (entry.type === "directory") await expect(dialog).toContainText("Folders and everything inside them will be deleted.");
       else await expect(dialog).not.toContainText("Folders and everything inside them will be deleted.");
@@ -63,7 +63,7 @@ for (const layout of deletionLayouts) {
     for (const entry of deletionEntries) await choose(entry.name, `Select ${entry.name}`);
     await pane.getByRole("button", { name: "Actions for 3 selected items", exact: true }).click();
     await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Delete 3 remote entries?", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Delete 3 items from bastion?", exact: true });
     for (const entry of deletionEntries) await expect(dialog).toContainText(entry.path);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 

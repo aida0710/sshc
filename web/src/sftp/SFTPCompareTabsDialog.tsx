@@ -3,7 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { control, dialogHeading, hintText } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { Button } from "../ui/surface";
-import { localHostAlias } from "./localHost";
+import { connectionName } from "./connectionName";
 import type { SFTPLocation } from "./sftpLocation";
 import { ActionArea } from "../ui/ActionArea";
 
@@ -27,7 +27,7 @@ export function SFTPCompareTabsDialog({ tabs, currentTabId, onCompare, onDismiss
   const canCompare = firstTab !== undefined && secondTab !== undefined && firstTab.id !== secondTab.id;
   // A closed list shows the start of the words. The folder comes first: two tabs under one long path differ only at its end.
   const tabLabel = (tab: ComparisonTab) => {
-    const host = tab.alias === localHostAlias ? t("sftp.local.connection") : tab.alias;
+    const host = connectionName(t, tab.alias);
     const folder = tab.path.split("/").filter(Boolean).pop();
     return folder === undefined ? `${host}:${tab.path}` : `${host}:${folder} (${tab.path})`;
   };

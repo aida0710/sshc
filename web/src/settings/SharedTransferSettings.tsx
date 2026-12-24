@@ -37,7 +37,7 @@ export function SharedTransferSettings() {
     <SharedSettingsSection heading={t("settings.sharedTransfersHeading")}>
       <SettingRow setting="finished-transfers" label={t("sftp.manager.autoClear")}
         reset={{ changed: (transfers.clearCompletedAfterSeconds ?? 0) !== 0, onReset: () => setClearAfter(0) }}>
-        <select aria-label={t("sftp.manager.autoClear")} className={sizedControl("w-40")}
+        <select aria-label={t("sftp.manager.autoClear")} className={sizedControl("w-40 mobile-layout:w-full")}
           value={autoClearChoices.includes(transfers.clearCompletedAfterSeconds ?? 0) ? transfers.clearCompletedAfterSeconds ?? 0 : 0}
           onChange={(event) => setClearAfter(Number(event.target.value))}>
           {autoClearChoices.map((choice) => (
