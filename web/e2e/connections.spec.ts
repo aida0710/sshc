@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { createGroups } from "./support/groups";
 import { openKeyCreation } from "./support/keys";
 import { waitForStillScreen } from "./support/screen";
+import { saveEverything } from "./support/saveBar";
 
 async function openBastion(page: Page, url: string) {
   await openApplication(page, { url });
@@ -878,8 +879,7 @@ test("a connection keeps its own terminal background colour, and can return to t
 
   await choice.getByRole("button", { name: "Custom" }).click();
   await page.getByLabel("Terminal background colour", { exact: true }).and(page.locator("input")).fill("#102030");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+  await saveEverything(page);
 
   await page.reload();
   await page.getByRole("tab", { name: "Display & terminal" }).click();
