@@ -53,6 +53,9 @@ export type TerminalSessionsState = {
   // loaded is true once the engine in use has answered a listing (or a
   // change), whether it listed its sessions or refused.
   loaded: boolean;
+  // listReceived は、sessions が、今のエンジンから受け取った一覧かである。選んでから断られてばかりのあいだは false で、
+  // sessions が空でも、セッションが無いという意味ではない。
+  listReceived: boolean;
   // restoreOffer names the engine's offer to reopen the sessions from before
   // it last stopped, while that waits for an answer. A new name means a new
   // engine: one that restarted while this screen kept listing it.
@@ -129,6 +132,8 @@ export function useTerminalSessions(
   // that switches, before the reset below has run.
   const [answeredApi, setAnsweredApi] = useState<TerminalSessionsApi | null>(null);
   const loaded = answeredApi === api;
+  const [listedApi, setListedApi] = useState<TerminalSessionsApi | null>(null);
+  const listReceived = listedApi === api;
   const refreshGeneration = useRequestGeneration();
   const mutationGeneration = useRequestGeneration();
   const busy = pendingOperations > 0;
@@ -162,6 +167,7 @@ export function useTerminalSessions(
     setMaxSessions(listed.maxSessions);
     setRestoreOffer(listed.restoreOffer);
     setAnsweredApi(api);
+    setListedApi(api);
     return true;
   }, [api, refreshGeneration]);
 
@@ -175,6 +181,7 @@ export function useTerminalSessions(
       setClosed(closedSessionsOf(listed, Date.now()));
       setMaxSessions(listed.maxSessions);
       setRestoreOffer(listed.restoreOffer);
+      setListedApi(api);
       setListFailure(null);
     } catch (error) {
       // A run-target engine that cannot be reached would otherwise look like
@@ -227,6 +234,7 @@ export function useTerminalSessions(
     // 空にした一覧を、読み終えた一覧として渡さない。相手が答える前に元のエンジンへ戻ると、前の答えの印だけが残って
     // いて、開いているセッションが閉じたものとして片付けられるためである。
     setAnsweredApi(null);
+    setListedApi(null);
     setSessions([]);
     setClosed([]);
     setMaxSessions(0);
@@ -521,7 +529,7 @@ export function useTerminalSessions(
   return {
     sessions: loaded ? sessions : noSessions,
     closed: loaded ? closed : noClosedSessions,
-    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, openingRefused, opening: pendingOpens > 0, loaded, restoreOffer,
+    maxSessions, busy, problem, dismissProblem, remoteRefusal, remoteRefusalAt, openingRefused, opening: pendingOpens > 0, loaded, listReceived, restoreOffer,
     rename, unpinTitle, open, openEach, reconnect, stopReconnect, answerHostKey, answerPasswordSave, close, undoClose, closeAll, refresh, markExited,
     programStateChanged, moveSession,
   };

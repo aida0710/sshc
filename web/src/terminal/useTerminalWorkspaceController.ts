@@ -32,7 +32,7 @@ export function useTerminalWorkspaceController({
   closeNavigation,
   vaultRevision = 0,
 }: TerminalWorkspaceControllerOptions) {
-  const splitView = useSplitView({ sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded, runTarget, maxSessions: terminalSessions.maxSessions });
+  const splitView = useSplitView({ sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.listReceived, runTarget, maxSessions: terminalSessions.maxSessions });
   const { selectSession: setActiveSessionId, dispatch: dispatchSplit } = splitView;
   const { activeSessionId } = splitView.state;
   const pendingSessionId = useRef<string | null>(null);
@@ -84,7 +84,7 @@ export function useTerminalWorkspaceController({
   );
 
   // ターミナルの画面は、一度セッションを出したら、ほかの画面を開いているあいだもバックグラウンドで保持する。選んで
-  // いるエンジンにセッションが無くても、ほかのエンジンのターミナルを持っている（TerminalScreen の kept）ので、外すと、
+  // いるエンジンにセッションが無くても、ほかのエンジンのターミナルを持っている（KeptTerminals）ので、外すと、
   // 戻ったときに全部作り直しになる。
   const heldTerminals = useRef(false);
   if (activeSessionId !== null) heldTerminals.current = true;

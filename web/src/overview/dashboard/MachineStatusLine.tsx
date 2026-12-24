@@ -1,6 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { MachineStatus } from "../../api/terminalOverview";
 import { useTranslate } from "../../i18n/context";
+import { DotSeparatedLine } from "../../ui/DotSeparatedLine";
 import { formatBytes } from "../../ui/format";
 import { operatingSystemName } from "./machineStatusText";
 import { formatElapsed } from "../../ui/format";
@@ -49,20 +50,17 @@ export function MachineStatusLine({
   // The first name on the line stands out: the run target's, or this machine's own.
   const hostname = runTarget === null && machine.hostname !== "" ? <span className="font-semibold text-ink">{machine.hostname}</span> : machine.hostname;
   return (
-    <div aria-label={t("terminal.overview.machineLabel")} className={`flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs leading-[18px] text-ink-muted ${className}`}>
-      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-accent)_25%,transparent)]" />
-      {runTarget === null ? null : <span className="font-semibold text-ink">{runTarget}</span>}
-      <span>
-        {hostname}
-        {machine.hostname === "" || operatingSystem === "" ? null : " · "}
-        {operatingSystem}
+    <DotSeparatedLine aria-label={t("terminal.overview.machineLabel")} className={`items-center gap-y-1 font-mono text-xs leading-[18px] text-ink-muted ${className}`}>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-accent)_25%,transparent)]" />
+        {runTarget === null ? null : <span className="font-semibold text-ink">{runTarget}</span>}
+        <span>
+          {hostname}
+          {machine.hostname === "" || operatingSystem === "" ? null : " · "}
+          {operatingSystem}
+        </span>
       </span>
-      {values.map(({ key, shown }) => (
-        <Fragment key={key}>
-          <span aria-hidden="true" className="text-ink-faint">·</span>
-          <span>{shown}</span>
-        </Fragment>
-      ))}
-    </div>
+      {values.map(({ key, shown }) => <span key={key}>{shown}</span>)}
+    </DotSeparatedLine>
   );
 }

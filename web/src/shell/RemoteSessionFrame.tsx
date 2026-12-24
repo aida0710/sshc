@@ -18,10 +18,12 @@ const tagRoomProperty = "--remote-session-tag-room";
 // body の直下に出るダイアログ（ModalShell）の下に隠れるため。
 // color は枠とラベルの色（remoteSessionFrameColor）。null はさし色（テーマの --ui-remote）。ラベルの文字は、その色の上で読める黒か白にする。
 // Android のアプリでは、枠の四隅を画面の角の丸みに合わせて丸め、角で枠が切れないようにする。
-export function RemoteSessionFrame({ alias, color, indicator }: {
+// connecting は、接続先の答えを待っているか。スマホではサイドバーを閉じているので、待っていることをここでも言う。
+export function RemoteSessionFrame({ alias, color, indicator, connecting }: {
   alias: string;
   color: string | null;
   indicator: Exclude<RemoteSessionIndicator, "none">;
+  connecting: boolean;
 }) {
   const t = useTranslate();
   const corners = useScreenCorners();
@@ -42,14 +44,16 @@ export function RemoteSessionFrame({ alias, color, indicator }: {
       root.style.removeProperty(tagRoomProperty);
     };
   }, [indicator]);
+  // 入りきらないときは、前置きから先に縮める。どの sshc エンジンを操作しているかを伝えるのは接続名だから。
   // PC の組み方ではラベルのための余白を空けないので、ラベルの真下にセッションの名前が来る。枠の太さだけ上げて
   // 枠と重ね、名前との間を空ける。スマホの組み方では、余白がある。
   const overlapsFrame = indicator === "frame" ? "desktop-layout:-top-[3px]" : "";
   const colors = color === null ? {} : { "--ui-remote": color, "--ui-remote-ink": readableInkOn(color) } as CSSProperties;
   return createPortal(
     <div ref={frameRef} aria-hidden="true" data-remote-session-frame={alias} data-remote-session-indicator={indicator} style={{ ...colors, ...roundedToScreen(corners) }} className={`pointer-events-none fixed inset-0 z-above-dialog ${indicator === "frame" ? "border-[3px] border-remote" : ""}`}>
-      <span ref={labelRef} className={`absolute left-1/2 top-0 max-w-[70vw] -translate-x-1/2 truncate rounded-b-md bg-remote px-2.5 text-2xs font-semibold leading-[18px] text-remote-ink ${overlapsFrame}`}>
-        {t("runTarget.frameLabel", { name: alias })}
+      <span ref={labelRef} className={`absolute left-1/2 top-0 flex w-max max-w-[70vw] -translate-x-1/2 rounded-b-md bg-remote px-2.5 text-2xs font-semibold leading-[18px] text-remote-ink ${overlapsFrame}`}>
+        <span className="min-w-0 truncate">{t(connecting ? "runTarget.frameConnecting" : "runTarget.frameLabel")}</span>
+        <span className="max-w-full shrink-0 truncate whitespace-pre">{` ${alias}`}</span>
       </span>
     </div>,
     document.body,

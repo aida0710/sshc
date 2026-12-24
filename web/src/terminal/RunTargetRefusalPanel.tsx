@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { ApiError } from "../api/client";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { useLanguage } from "../i18n/context";
+import { DotSeparatedLine } from "../ui/DotSeparatedLine";
 import { formatTimeOfDay } from "../ui/format";
 import { Icon, type IconName } from "../ui/icons";
 import { Button } from "../ui/surface";
@@ -128,18 +129,18 @@ export function RunTargetRefusalPanel({
       </div>
       {refusal.code === "remote_engine_not_running" ? <RemoteEngineStartCommands /> : null}
       {refusedAt === null ? null : (
-        <p className="flex flex-wrap gap-x-2 text-xs text-ink-muted">
+        <DotSeparatedLine className="text-xs text-ink-muted">
           <span>{t("runTarget.lastTried")} <time dateTime={refusedAt.toISOString()} className="tabular-nums text-ink">{formatTimeOfDay(refusedAt, locale)}</time></span>
-          <span aria-hidden="true">·</span>
           <span>{t("runTarget.retrying", { seconds: String(sessionListPollIntervalMs / 1_000) })}</span>
-        </p>
+        </DotSeparatedLine>
       )}
       {actions}
+      {/* スマホではボタンの幅が文より広くなるので、文を左に寄せて、上の行と左端をそろえる。 */}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        <button type="button" aria-expanded={detailsShown} aria-controls={detailsId} onClick={() => setDetailsShown(!detailsShown)} className="text-ink-muted underline underline-offset-2 hover:text-ink">
+        <button type="button" aria-expanded={detailsShown} aria-controls={detailsId} onClick={() => setDetailsShown(!detailsShown)} className="text-left text-ink-muted underline underline-offset-2 hover:text-ink">
           {t("runTarget.details")}
         </button>
-        <button type="button" onClick={onOpenEngineInfo} className="text-ink-muted underline underline-offset-2 hover:text-ink">
+        <button type="button" onClick={onOpenEngineInfo} className="text-left text-ink-muted underline underline-offset-2 hover:text-ink">
           {t("engineInfo.open")}
         </button>
       </div>

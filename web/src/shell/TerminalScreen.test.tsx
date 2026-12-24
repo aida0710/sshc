@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { useTerminalSessions } from "../terminal/sessions";
 import { useSplitView } from "../splitView/useSplitView";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { engineActionLog } from "../testing/engineActionLog";
+import type { KeptTerminals } from "../terminal/keptTerminals";
 import { TerminalScreen } from "./TerminalScreen";
 
 // 互換の番号は、このマシンのエンジンに尋ねる。テストでは答えを決めておく。
@@ -69,6 +70,7 @@ function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead =
   const t = useTranslate();
   const terminalSessions = useTerminalSessions(api, t);
   const splitView = useSplitView({ sessions: terminalSessions.sessions, runTarget: targets.selected });
+  const [kept] = useState<KeptTerminals>(() => new Map());
   const { selectSession } = splitView;
   useEffect(() => { selectSession(selectedSessionId); }, [selectSession, selectedSessionId]);
   return (
@@ -76,7 +78,8 @@ function Screen({ api, targets, connectedEngines = new Set(), hostSettingsRead =
       visible
       terminalSessions={terminalSessions}
       activeSessionId={selectedSessionId}
-      jumping={false}
+      jumpingTo={null}
+      kept={kept}
       showings={0}
       overviewEntries={[]}
       onShowSession={vi.fn()}
@@ -306,6 +309,7 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
   const t = useTranslate();
   const terminalSessions = useTerminalSessions(api, t);
   const splitView = useSplitView({ sessions: terminalSessions.sessions, runTarget: targets.selected });
+  const [kept] = useState<KeptTerminals>(() => new Map());
   const { open } = terminalSessions;
   useEffect(() => { void open({ kind: "ssh", alias: "db" }); }, [open]);
   const connectedEngines: ReadonlySet<string> = new Set();
@@ -314,7 +318,8 @@ function OpeningScreen({ api, targets }: { api: TerminalSessionsApi; targets: Ru
       visible
       terminalSessions={terminalSessions}
       activeSessionId={null}
-      jumping={false}
+      jumpingTo={null}
+      kept={kept}
       showings={0}
       overviewEntries={[]}
       onShowSession={vi.fn()}
