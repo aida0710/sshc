@@ -9,10 +9,10 @@ import type { NotificationPermissionNotice } from "./useNotificationPermissionNo
 import { PasswordSaveCard } from "./PasswordSaveCard";
 import type { TerminalNotice } from "./terminalNotice";
 
-// TerminalNoticeCard shows a state of the session that waits on the person, larger than the strip above the
-// terminal and with the same actions. A wider screen's strip still says it: the card is not a live region, so a screen
-// reader hears each change once, and the person can hide the card to read the log under it and act from the strip.
-// A phone opens the two together, and leaves out of the strip what the card says (rowsSaidByCard).
+// TerminalNoticeCard は、ユーザーを待っているセッションの状態を、ターミナルの上の帯より大きく、同じ操作を付けて出す。
+// 広い画面では帯も同じことを言い続けるので、カードを隠してログを読み、帯から操作できる。読み上げが同じことを2度
+// 言わないよう、カードは読み上げの領域にしない。帯に無い問いは useCardAnnouncement が読ませる。スマホは2つを一緒に
+// 開き、カードが言うことを帯から外す（rowsSaidByCard）。
 export function TerminalNoticeCard({ notice, session, hostKeyWasRemoved, hostKeyAnswer, notificationPermission, focus, onAnswerPasswordSave, onDismiss, onResumeProgram }: {
   notice: TerminalNotice;
   session: TerminalSession;
@@ -40,7 +40,7 @@ export function TerminalNoticeCard({ notice, session, hostKeyWasRemoved, hostKey
   }
 }
 
-// FrameBehaviour is what every card does the same way: take the focus, and hide (NoticeFrame).
+// FrameBehaviour は、カードの枠（NoticeFrame）に渡す、フォーカスの扱い（terminalCardFocus）と隠す操作である。
 type FrameBehaviour = { focus: NoticeFocus; onDismiss: () => void };
 
 function ResumeCard({ resume, onResumeProgram, frame }: {

@@ -218,9 +218,11 @@ test("asks once whether to save a typed password, and the answer ends the questi
   await expect(screen).toBeVisible();
   ask();
   const card = screen.getByRole("region", { name: question });
-  await expect(card).toBeFocused();
-  // An Enter meant for the shell does not store a password.
+  await expect(card).toBeVisible();
+  // シェルに向けて打った Enter と Escape は、問いへの答えにならない。
+  await expect(terminalKeyboard(page).first()).toBeFocused();
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   expect(answers).toEqual([]);
 
   await card.getByRole("button", { name: "Save", exact: true }).click();
@@ -232,7 +234,7 @@ test("asks once whether to save a typed password, and the answer ends the questi
   await expect(card).toBeHidden();
 });
 
-test("Escape answers no and gives the keyboard back to the terminal", async ({ page, installation }) => {
+test("Escape in the card answers no and gives the keyboard back to the terminal", async ({ page, installation }) => {
   const { answers, ask } = await playEngine(page);
   await openApplication(page, installation);
   await openSection(page, "Terminal");
@@ -240,7 +242,7 @@ test("Escape answers no and gives the keyboard back to the terminal", async ({ p
   await expect(page.getByRole("region", { name: /^Terminal for / })).toBeVisible();
   ask();
   const card = page.getByRole("region", { name: question });
-  await expect(card).toBeFocused();
+  await card.getByRole("button", { name: "Save", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect.poll(() => answers).toEqual([{ save: false }]);
   await expect(card).toBeHidden();
