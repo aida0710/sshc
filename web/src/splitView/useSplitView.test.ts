@@ -202,7 +202,7 @@ describe("split view session lifecycle", () => {
 describe("the splits of a run target", () => {
   function setupWithLoading() {
     return renderHook(({ listed, loaded, runTarget }: { listed: TerminalSession[]; loaded: boolean; runTarget: string | null }) => useTerminalWorkspaceController({
-      terminalSessions: { closed: [], sessions: listed, loaded, refresh, maxSessions: 0 } as unknown as TerminalSessionsState, workspaces,
+      terminalSessions: { closed: [], sessions: listed, loaded, listReceived: loaded, refresh, maxSessions: 0 } as unknown as TerminalSessionsState, workspaces,
       section: "Terminal", navigate: vi.fn(), closeNavigation: vi.fn(), runTarget,
     }), { initialProps: { listed: sessions, loaded: true, runTarget: null as string | null } });
   }

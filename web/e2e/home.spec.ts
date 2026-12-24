@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openApplication, openSection, test } from "./support/environment";
+import { separatorsWithoutBothSides } from "./support/separators";
 import { metadataSchemaVersion } from "./support/settings";
 import { terminalRoot } from "./support/terminal";
 
@@ -315,4 +316,31 @@ test("a connection opened from Home with no session open shows its terminal, not
   // It stays: the list of sessions read after the session was shown still holds it.
   await page.waitForTimeout(sessionListRereadsMs);
   await expect(page).toHaveURL(/\/terminal$/u);
+});
+
+test("スマホのHomeのマシンの行は、折り返しても行末に区切りの点を残さない", async ({ page, installation }) => {
+  await page.route("**/api/v1/terminal/machine", (route) => route.fulfill({
+    json: { hostname: "mirage", os: "linux", uptimeSeconds: 3 * 86_400, cpuPercent: 12, memoryTotalBytes: 32 * 2 ** 30, memoryUsedBytes: 9 * 2 ** 30 },
+  }));
+  await openApplication(page, installation);
+  const machine = page.getByLabel("The machine new shells open on", { exact: true });
+  await expect(machine).toContainText("mirage · Linux");
+  expect(await separatorsWithoutBothSides(machine)).toBe(0);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await machine.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await machine.boundingBox())!.height).toBeGreaterThan(30);
+  expect(await separatorsWithoutBothSides(machine)).toBe(0);
+});
+
+test("スマホのHomeのマシンの行は、幅に収まらない長いホスト名も、折り返して最後まで見せる", async ({ page, installation }) => {
+  await page.route("**/api/v1/terminal/machine", (route) => route.fulfill({
+    json: { hostname: `mirage${"0123456789".repeat(6)}`, os: "linux", uptimeSeconds: 86_400, cpuPercent: 12, memoryTotalBytes: 2 ** 30, memoryUsedBytes: 2 ** 29 },
+  }));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openApplication(page, installation);
+  const machine = page.getByLabel("The machine new shells open on", { exact: true });
+  await expect(machine).toContainText("Linux");
+  const hiddenWidth = await machine.evaluate((line) => line.scrollWidth - line.clientWidth);
+  expect(hiddenWidth).toBe(0);
 });

@@ -97,6 +97,20 @@ describe("useTerminalSessions", () => {
     expect(result.current.openingRefused).toBe(false);
   });
 
+  it("一覧を断られただけのあいだは、空の一覧を受け取ったものとして渡さず、一度受け取った一覧は、そのあと断られても持ち続ける", async () => {
+    const unreachable = new ApiError("remote_engine_unreachable", 502, null);
+    const terminalSessions = vi.fn().mockRejectedValueOnce(unreachable).mockResolvedValueOnce(list).mockRejectedValue(unreachable);
+    const client = api({ terminalSessions });
+    const { result } = renderHook(() => useTerminalSessions(client, translate));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.listReceived).toBe(false);
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.listReceived).toBe(true);
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.remoteRefusal).toBe(unreachable);
+    expect(result.current.listReceived).toBe(true);
+  });
+
   it("does not hold a failure that is not a run target refusal", async () => {
     const terminalSessions = vi.fn().mockRejectedValue(new ApiError("internal_error", 500, null));
     const client = api({ terminalSessions });

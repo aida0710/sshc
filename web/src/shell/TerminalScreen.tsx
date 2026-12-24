@@ -15,7 +15,7 @@ import { defaultRetainedTerminals } from "../splitView/retainedSessions";
 import type { SplitViewController } from "../splitView/useSplitView";
 import type { PaneRendering } from "../splitView/paneControls";
 import type { RemotePathAction } from "../sftp/SFTPPanel";
-import { hostSettingsToDrawWith, type HostSettings } from "../terminal/hostSettings";
+import { hostSettingsToDrawWith } from "../terminal/hostSettings";
 import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import type { TerminalSessionsState } from "../terminal/sessions";
@@ -24,15 +24,17 @@ import { RouteSkeleton } from "../ui/RouteSkeleton";
 import type { PaneEdge } from "../splitView/layout";
 import { maximumSplitGroups } from "../splitView/splitGroups";
 import { splitRoomRefusalKey } from "../splitView/splitRoomRefusal";
+import { keptTerminalUsable, type KeptTerminals, type ShownTerminals } from "../terminal/keptTerminals";
 import { RunTargetConnectingPanel } from "../terminal/RunTargetConnectingPanel";
 import { RunTargetRefusalPanel } from "../terminal/RunTargetRefusalPanel";
 import { refusalOverTerminals } from "../terminal/refusalOverTerminals";
 import { useDismissibleDisconnection } from "../terminal/useDismissibleDisconnection";
-import type { RunTargetLink } from "../terminal/useRunTargetLink";
+import { waitNoticeDelayMs, type RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useKeepScreenAwake } from "../terminal/keepScreenAwake";
 import { useScreenWakeLock } from "../terminal/useScreenWakeLock";
 import { useChangeCount } from "../ui/useChangeCount";
+import { useDelayedFlag } from "../ui/useDelayedFlag";
 import type { ActivitySession } from "../terminal/sessionActivity";
 import { ScreenPreviewStoreContext } from "../terminal/screenPreviewStoreContext";
 import { SessionOverview } from "../terminal/SessionOverview";
@@ -41,14 +43,6 @@ import { useTerminalScreenOverview } from "../terminal/useTerminalScreenOverview
 const TerminalView = lazy(() =>
   import("../terminal/TerminalView").then(({ TerminalView }) => ({ default: TerminalView })),
 );
-
-// ShownTerminals is what a run target's terminals are drawn from: its sessions, how they are split and its API.
-type ShownTerminals = {
-  runTarget: string | null;
-  sessions: TerminalSession[];
-  splitView: SplitViewController;
-  api: Pick<TerminalSessionsApi, "terminalStreamTicket" | "streamPath" | "terminalSessionDirectory" | "terminalSessionConversation" | "terminalSessionConversationImage" | "attachTerminalSessionConversationImage">;
-} & HostSettings;
 
 // Terminals stay mounted behind other sections so output keeps flowing.
 // Each session uses its host's appearance.
@@ -72,14 +66,18 @@ export function TerminalScreen({
   onOpenThisMachineUpdate,
   overviewEntries,
   onShowSession,
-  jumping,
+  jumpingTo,
+  kept,
   showings,
 }: {
   // showings は、リモートセッションを選んで、ターミナルの領域を見せた回数。増えると、出ているセッションに
   // フォーカスする。
   showings: number;
-  // jumping は、ほかの実行先のセッションを選んで、その実行先の一覧を待っている途中かどうか（useShowSessionOnRunTarget）。
-  jumping: boolean;
+  // jumpingTo は、ほかの実行先のセッションを選んで、その実行先の一覧を待っているあいだの、選んだセッション
+  // （useShowSessionOnRunTarget）。
+  jumpingTo: string | null;
+  // kept は、実行先ごとに残すターミナル。スマホの上のバーも同じものを見て決まるので、App が持ち、中身はここで入れ替える。
+  kept: KeptTerminals;
   // overviewEntries は、スマホのセッションの全体表示に並べるセッション（今のエンジンの、サイドバーに出ているもの）。
   overviewEntries: readonly ActivitySession[];
   // onShowSession は、全体表示で選んだセッションをターミナルに出す。
@@ -119,20 +117,17 @@ export function TerminalScreen({
 }) {
   const runTarget = runTargets.selected;
   // 一覧を断るのは SSH の接続先のエンジンだけで、このマシンの一覧の失敗はここには出さない。
-  const refusalOver = runTarget === null ? null : refusalOverTerminals(terminalSessions, activeSessionId);
+  const refusalOver = runTarget === null ? null : refusalOverTerminals(terminalSessions, { activeSessionId, kept: kept.get(runTarget) });
   // refusal は、ターミナルの画面を隠して出す断りである。画面を残す断り（disconnection）は、その上のモーダルで出す。
   const refusal = refusalOver === null || refusalOver.screenKept ? null : refusalOver.refusal;
   const disconnection = useDismissibleDisconnection(runTarget, refusalOver !== null && refusalOver.screenKept ? refusalOver.refusal : null);
   const shownRefusal = refusal ?? disconnection.shown;
-  // Opening a session on this machine shows nothing here: it takes no connection, and a failure stays on the screen it
-  // was asked from. Reading its sessions is waited for like a run target's.
-  const waitingForEngine = refusal === null && (!terminalSessions.loaded || (runTarget !== null && terminalSessions.opening));
-  // listed は、今の実行先の一覧を読み終え、そのターミナルを画面に出せるかである。
-  const listed = terminalSessions.loaded && refusal === null;
+  // listed は、今の実行先の一覧を読み終え、そのターミナルを画面に出せるかである。戻ってきた実行先に届かないあいだは、
+  // まだ一覧が無いので、残したターミナルをそのまま出す。
+  const listed = terminalSessions.listReceived && refusal === null;
   // The terminals of a run target stay mounted while another is shown, so that coming back finds their scrollback,
   // the size the text was zoomed to and what was being typed. A run target's own list is read again when it is shown;
   // until it answers, and while it is behind another, its terminals are drawn from what it listed last.
-  const kept = useRef(new Map<string | null, ShownTerminals>()).current;
   if (listed) {
     // A terminal draws with the appearance its connection asks for. Those settings are read after the engine is
     // chosen, and are another engine's while it is behind: until this engine's are read, its terminals keep the ones
@@ -143,16 +138,20 @@ export function TerminalScreen({
   for (const keptRunTarget of kept.keys()) {
     if (keptRunTarget !== null && keptRunTarget !== runTarget && !runTargets.engines.includes(keptRunTarget)) kept.delete(keptRunTarget);
   }
-  // usable は、今の実行先のターミナルに打てるかである。戻ってきた実行先のターミナルは、バックグラウンドで保持して
-  // いて入出力がつながったままなので、一覧が届くのを待たずに打てる。待つと、そのあいだに打った文字がどこにも届かない。
-  // セッションを選んで開いている途中（jumping）は、前に開いていたターミナルが先に出るので、選んだものが出るまで
-  // 打たせない。
-  const usable = listed || (refusal === null && !jumping && kept.has(runTarget));
+  // usable は、今の実行先のターミナルに打てるかである。
+  const usable = listed || (refusal === null && keptTerminalUsable({ kept: kept.get(runTarget), jumpingTo }));
+  // 一覧を待つことでターミナルを覆うのは、待つあいだに使えるものが無いときだけにする。あるときは、サイドバーだけが言う。
+  // このマシンでセッションを開くときは、つなぐ相手が無く、失敗は開こうとした画面に出すので、ここでは待たない。
+  const waitingForEngine = refusal === null && ((!usable && !terminalSessions.loaded) || (runTarget !== null && terminalSessions.opening));
+  const waitPanelShown = useDelayedFlag(visible && waitingForEngine, waitNoticeDelayMs);
+  // coveredByPanel は、ターミナルを、断りか、待っていることを言うパネルが覆っているかである。
+  const coveredByPanel = refusal !== null || waitPanelShown;
   // onScreenChanges は、画面に出ていて打てる実行先が替わった回数である。替わると、出したセッションにフォーカスする
   // （focusRequest）。戻ってきた実行先のターミナルは描き直さないので、分割の focusRevision だけでは、選んだときの
-  // フォーカスが入らない。ほかの画面を見ているあいだに替わったときは、ターミナルが見えたときに数える。
+  // フォーカスが入らない。ほかの画面を見ているあいだに替わったときは、ターミナルが見えたときに数える。パネルに覆われた
+  // ターミナルはフォーカスを失うので、覆いが外れたときも数える。
   const usableOnScreen = useRef<string | null | undefined>(undefined);
-  if (visible) usableOnScreen.current = usable ? runTarget : undefined;
+  if (visible) usableOnScreen.current = usable && !coveredByPanel ? runTarget : undefined;
   const onScreenChanges = useChangeCount(usableOnScreen.current);
   const t = useTranslate();
   const sessionClosing = useSessionClosing();
@@ -280,11 +279,10 @@ export function TerminalScreen({
     {/* One list, keyed by run target: a run target's terminals keep their place in the tree when it goes behind
         another and when it comes back, so React does not mount them again. */}
     {[...kept.values()].map((shown) => shown.runTarget === runTarget ? (
-      // What the refusing engine listed before cannot be used, so it is kept out of reach, and out of sight: the panel
-      // ends above a phone's floating bottom bar so the bar stays usable, and the terminal's key bar and composer
-      // would show around the bar. Hidden, not removed, the terminals keep their size and output for when the engine
-      // answers again.
-      <div key={runTarget ?? ""} className={refusal === null ? "h-full" : "invisible h-full"} inert={shownRefusal !== null}>
+      // パネルが覆っているターミナルは使えないので、操作できなくし、見えなくもする。スマホの下のタブを使えるように、パネルは
+      // タブの上で終わるので、隠さないと、ターミナルのキーと入力欄がタブの周りに見える。取り除かずに隠すだけなので、
+      // sshcエンジンが答えたときに、大きさも出力もそのまま出せる。モーダルのときは、後ろに見せたまま操作だけを止める。
+      <div key={runTarget ?? ""} className={coveredByPanel ? "invisible h-full" : "h-full"} inert={coveredByPanel || disconnection.shown !== null}>
         <SessionEngineContext.Provider value={shown.runTarget}>
           <TerminalSplitView splitView={shown.splitView} sessions={shown.sessions} retainedTerminals={retainedTerminals} renderTerminal={terminalRenderer(shown, usable)} />
         </SessionEngineContext.Provider>

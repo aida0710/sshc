@@ -43,7 +43,7 @@ import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
 import { SessionAddressesContext, SessionEngineContext } from "./terminal/sessionDestination";
 import { useRunTargetApis } from "./terminal/useRunTargetApis";
 import { useSessionProblemToast } from "./terminal/useSessionProblemToast";
-import { useRunTargetLink } from "./terminal/useRunTargetLink";
+import { useRunTargetLink, waitNoticeDelayMs } from "./terminal/useRunTargetLink";
 import { useRunTargets } from "./terminal/useRunTargets";
 import { TransferNotifications } from "./sftp/TransferNotifications";
 import { useTransferQueuePolling } from "./sftp/useTransferQueuePolling";
@@ -81,6 +81,7 @@ import { DeletionUndoContext, UndoneDeletionsContext } from "./undo/deletionUndo
 import { useDeletionUndo } from "./undo/useDeletionUndo";
 import { mobileViewportQuery, navigationRailQuery, pinnedNavigationQuery, useMediaQuery } from "./ui/useMediaQuery";
 import { useAppViewport } from "./ui/useAppViewport";
+import { useDelayedFlag } from "./ui/useDelayedFlag";
 import { useFieldLetGoOnLeaving } from "./ui/useFieldLetGoOnLeaving";
 import { BootstrapErrorScreen, NotFoundSection, SessionEndedScreen, VaultRecheckMark, VaultRecheckOverlay } from "./shell/AppFallbackScreens";
 import { navigationId, startSections } from "./shell/sections";
@@ -93,6 +94,7 @@ import { presentLocationChange } from "./ui/pageMotion";
 import { somethingForBackToClose, useBackOwnership } from "./android/backOwnership";
 import { useBackGestureMotion } from "./android/backGestureMotion";
 import { sectionIcons, sectionLabels } from "./shell/sectionPresentation";
+import { keptTerminalUsable, type KeptTerminals } from "./terminal/keptTerminals";
 import { TerminalScreen } from "./shell/TerminalScreen";
 import { useDeclaredConfigs } from "./shell/useDeclaredConfigs";
 import { useDirectDestinationActions } from "./shell/useDirectDestinationActions";
@@ -301,22 +303,6 @@ export function App({
   });
   // The terminals draw with the preset this machine uses and the global settings.
   const terminalSettings = useTerminalSettings();
-  // スマホで、アプリのヘッダーと下のタブの代わりにターミナルの上のバーを出すのは、セッションを使えるあいだだけにする。
-  // セッションが無いときと、実行先の断りがターミナルの画面を隠すときは、ヘッダーを残して移動できるようにする。
-  const refusalOver = refusalOverTerminals(terminalSessions, activeSessionId);
-  const terminalTopBar = mobileLayout && terminalFace && activeSessionId !== null && (refusalOver === null || refusalOver.screenKept);
-  const mobileNavigationShown = state === "ready" && mobileLayout && !terminalTopBar;
-  // What sits above the floating bottom bar outside the app's own tree (the toast region) reads its height
-  // from the root element too (--mobile-navigation-inset in index.css).
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.mobileNavigation = String(mobileNavigationShown);
-    root.dataset.mobileNavigationPlacement = navigationRail ? "rail" : "bottom";
-    return () => {
-      delete root.dataset.mobileNavigation;
-      delete root.dataset.mobileNavigationPlacement;
-    };
-  }, [mobileNavigationShown, navigationRail]);
   // A navigation kept open at the left is not a layer: turning a phone into that shape closes the drawer it had
   // open, so no backdrop or focus trap is left over it.
   useEffect(() => {
@@ -440,6 +426,34 @@ export function App({
     runTarget: runTargets.selected, sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.loaded,
     sessionsRefused: terminalSessions.remoteRefusal !== null, showSession, selectRunTarget: selectRunTargetForSession,
   });
+  // スマホで、アプリのヘッダーと下のタブの代わりにターミナルの上のバーを出すのは、セッションを使えるあいだだけにする。
+  // セッションが無いときと、実行先の断りがターミナルの画面を隠すときは、ヘッダーを残して移動できるようにする。
+  // 実行先を替えて一覧を待つあいだは、選んだセッションがまだ無いので、前に開いていたターミナルが出ているかを見る。
+  const keptTerminals = useRef<KeptTerminals>(new Map()).current;
+  // ロックやサインアウトで TerminalScreen が外れたら、残したターミナルも忘れる。残すと、解除したときに、選んでいない
+  // 実行先のターミナルまで作り直し、ロックする前の一覧にあったセッションへつなぎに行く。
+  if (state !== "ready") keptTerminals.clear();
+  const jumpingTo = sessionJump.jumping?.sessionId ?? null;
+  const keptChoice = { kept: keptTerminals.get(runTargets.selected), jumpingTo };
+  const refusalOver = refusalOverTerminals(terminalSessions, { activeSessionId, kept: keptChoice.kept });
+  const sessionShown = terminalSessions.loaded ? activeSessionId !== null : keptTerminalUsable(keptChoice);
+  const terminalInUse = refusalOver === null ? sessionShown : refusalOver.screenKept;
+  // リモートセッションでセッションを開くのを待つパネル（RunTargetConnectingPanel）は、上のバーも覆う。出ているあいだは、
+  // ほかの画面へ移れるようにヘッダーと下のタブを出す。
+  const openingPanelShown = useDelayedFlag(runTargets.selected !== null && terminalSessions.opening, waitNoticeDelayMs);
+  const terminalTopBar = mobileLayout && terminalFace && terminalInUse && !openingPanelShown;
+  const mobileNavigationShown = state === "ready" && mobileLayout && !terminalTopBar;
+  // What sits above the floating bottom bar outside the app's own tree (the toast region) reads its height
+  // from the root element too (--mobile-navigation-inset in index.css).
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.mobileNavigation = String(mobileNavigationShown);
+    root.dataset.mobileNavigationPlacement = navigationRail ? "rail" : "bottom";
+    return () => {
+      delete root.dataset.mobileNavigation;
+      delete root.dataset.mobileNavigationPlacement;
+    };
+  }, [mobileNavigationShown, navigationRail]);
   const isClosedSession = useClosedSessionCheck({
     engines: runTargets.listed ? runTargets.engines : null, runTarget: runTargets.selected, sessions: terminalSessions.sessions,
     listed: terminalSessions.loaded && terminalSessions.remoteRefusal === null, others: runTargets.others,
@@ -595,7 +609,7 @@ export function App({
   const app = (
     <EngineApisProvider apis={gatedApis}>
     <div className={`sshc-app flex h-screen flex-col bg-canvas text-ink ${remoteIndicator === "none" ? "" : remoteSessionTagRoom}`} data-mobile={mobileLayout} data-navigation-pinned={mobileLayout && navigationPinned} data-navigation-hidden={navigationHidden}>
-      {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} />}
+      {runTargets.selected === null || remoteIndicator === "none" ? null : <RemoteSessionFrame alias={runTargets.selected} color={remoteFrameColor} indicator={remoteIndicator} connecting={runTargetLink.phase === "connecting" || runTargetLink.phase === "awaitingEngine"} />}
       <div
         ref={rechecked}
         className="contents"
@@ -760,7 +774,8 @@ export function App({
                       onOpenThisMachineUpdate={openThisMachineUpdate}
                       overviewEntries={overviewEntries}
                       onShowSession={showSession}
-                      jumping={sessionJump.jumping !== null}
+                      jumpingTo={jumpingTo}
+                      kept={keptTerminals}
                       showings={terminalShowings}
                     />
                     </SessionDetailsColumnContext.Provider>

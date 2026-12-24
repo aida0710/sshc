@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import type { TerminalSession } from "../api/terminalSessions";
+import type { SplitViewController } from "../splitView/useSplitView";
 import { refusalOverTerminals } from "./refusalOverTerminals";
 
 const shown: TerminalSession = {
@@ -11,8 +12,13 @@ function refusal(code: string, reason?: string): ApiError {
   return new ApiError(code, 502, { code, message: "request rejected", ...(reason === undefined ? {} : { reason }) });
 }
 
-function refused(remoteRefusal: ApiError | null, { openingRefused = false, sessions = [shown] } = {}) {
-  return refusalOverTerminals({ remoteRefusal, openingRefused, sessions }, "s1");
+// left は、一覧を最後に読めたときに出していたターミナルである。
+function left(sessions: TerminalSession[]) {
+  return { sessions, splitView: { state: { activeSessionId: sessions[0]?.id ?? null } } as SplitViewController };
+}
+
+function refused(remoteRefusal: ApiError | null, { openingRefused = false, listReceived = true, sessions = [shown], kept = left(sessions) } = {}) {
+  return refusalOverTerminals({ remoteRefusal, openingRefused, listReceived, sessions }, { activeSessionId: sessions[0]?.id ?? null, kept });
 }
 
 describe("refusalOverTerminals", () => {
@@ -40,6 +46,11 @@ describe("refusalOverTerminals", () => {
   it("出しているセッションが無ければ、画面を隠す", () => {
     const error = refusal("remote_engine_unreachable");
     expect(refused(error, { sessions: [] })).toEqual({ refusal: error, screenKept: false });
+  });
+
+  it("戻ってきた実行先に届かず、一覧をまだ受け取っていないときは、前に開いていたターミナルを残す", () => {
+    const error = refusal("remote_engine_unreachable");
+    expect(refused(error, { listReceived: false, sessions: [], kept: left([shown]) })).toEqual({ refusal: error, screenKept: true });
   });
 
   it("新しいセッションを開こうとして断られたら、画面を隠す", () => {

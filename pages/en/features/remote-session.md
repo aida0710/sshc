@@ -91,7 +91,7 @@ Home, Connections and **New session** in the sidebar list the connections of the
 | Shown | Meaning |
 |---|---|
 | ● Remote session | Connected, and the list can be read |
-| Connecting | Waiting for the host. It appears once reading the list takes longer than 0.6 seconds |
+| Connecting | Waiting for the host. It appears once reading the list takes longer than 0.6 seconds, on the tag at the top edge as well |
 | Loading | Reading the client's session list |
 | Can't connect (red) | The host could not be reached |
 | Locked (red) | The host's vault is locked |
@@ -100,12 +100,12 @@ Home, Connections and **New session** in the sidebar list the connections of the
 
 The list also marks each host **Connected** or **Not connected**. **Not connected** is not a failure: the client just holds no SSH connection to it yet.
 
-While it waits, the terminal area shows the step and the seconds elapsed.
+While it waits, the terminal you had open on that host stays on the screen, and you can type in it. For a host you choose for the first time, or one with no session open, the terminal area shows the step and the seconds elapsed.
 
 - Connecting to the host: the SSH connection is being tried. If the host does not answer, this waits until the connection times out (`ConnectTimeout`, 30 seconds by default). Once authentication has begun, one attempt waits up to 5 minutes, which includes waiting for a host key answer or a password.
-- Waiting for the sshc engine on the host: the SSH connection is up. If the engine does not answer, this gives up after 20 seconds.
+- Waiting for the sshc engine on the host: the SSH connection is up. If the engine does not answer, this gives up after about 25 seconds.
 
-**Switch back to localhost** works during the wait too. It stops the reads to the host, so the client's screens do not wait for them.
+During the wait too, you can go back to localhost with **Switch back to localhost** or from the list in **Remote session**. It stops the reads to the host, so the client's screens do not wait for them.
 
 When the host stops answering while you use a terminal, sshc checks the connection and reconnects by itself. If the reconnect notice says **Some input may not have arrived**, check that what you typed last shows on the screen.
 

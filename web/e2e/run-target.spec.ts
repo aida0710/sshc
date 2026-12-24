@@ -2,6 +2,7 @@ import { saveSettings } from "./support/saveBar";
 import type { Locator, Page } from "@playwright/test";
 import { changeDisplayLanguage, expect, leaveSettings, openApplication, openLocalShell, openSection, openSettingsPage, test } from "./support/environment";
 import { drawnRowFont, markTerminal, terminalKeyboard, terminalRoot } from "./support/terminal";
+import { separatorsWithoutBothSides } from "./support/separators";
 import { splitWithMenu } from "./support/splitView";
 import { enlargeText } from "./support/systemFontSize";
 
@@ -442,6 +443,30 @@ test("shows an unreachable host in the terminal area and goes away on Reconnect 
   await expect(page.getByRole("button", { name: /^Choose the remote session engine \(now: bastion\)/ })).toBeVisible();
 });
 
+test("幅の狭いスマホでは、接続できないときのパネルの行末に区切りの点を残さず、［詳細］の左端をほかの行とそろえる", async ({ page, installation }) => {
+  await stubRunTarget(page, { refusal: "unreachable" });
+  await openApplication(page, installation);
+  await openSection(page, "Terminal");
+  await chooseBastion(page);
+  const panel = page.getByRole("region", { name: "Could not connect to bastion", exact: true });
+  const retrying = panel.getByText("Tries again in 2 s", { exact: true });
+  await expect(retrying).toBeVisible();
+  const separator = panel.getByText("·", { exact: true });
+  await expect(separator).toBeInViewport();
+
+  // 英語の文が2行に折り返す、いちばん狭い幅。
+  await page.setViewportSize({ width: 320, height: 740 });
+  const lastTried = panel.getByText(/^Last tried/);
+  await expect.poll(async () => (await retrying.boundingBox())!.y - (await lastTried.boundingBox())!.y).toBeGreaterThan(10);
+  expect(await separatorsWithoutBothSides(panel)).toBe(0);
+  const detailsLeft = await panel.getByRole("button", { name: "Details", exact: true }).evaluate((button) => {
+    const text = document.createRange();
+    text.selectNodeContents(button);
+    return text.getBoundingClientRect().left;
+  });
+  expect(detailsLeft).toBeCloseTo((await panel.getByRole("button", { name: "Reconnect now", exact: true }).boundingBox())!.x, 0);
+});
+
 test("sends a command to the sessions of the run target through the run target", async ({ page, installation }) => {
   const session = {
     id: "bastion-web", kind: "ssh", workspaceId: "default", alias: "web", title: "web",
@@ -629,7 +654,7 @@ test("frames the whole window and names the engine while a remote session is cho
   // A phone's header would be under the name tag, so the app starts below it.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("[data-app-navigation]")).not.toBeInViewport();
-  const tag = (await frame.locator("span").boundingBox())!;
+  const tag = (await frame.locator("> span").boundingBox())!;
   const header = (await page.locator("[data-app-header]").boundingBox())!;
   expect(header.y).toBeGreaterThanOrEqual(tag.y + tag.height);
   // ダイアログを開いてもラベルは手前に出て、ダイアログはラベルの下から始まる。スマホではアプリ全体が重なりの基準になり、
@@ -644,7 +669,7 @@ test("frames the whole window and names the engine while a remote session is cho
     element.style.pointerEvents = "auto";
     const front = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     element.style.pointerEvents = "";
-    return front === name;
+    return name.contains(front);
   });
   expect(tagInFront).toBe(true);
   expect((await dialogFrame.boundingBox())!.y).toBeGreaterThanOrEqual(tag.y + tag.height);
@@ -662,7 +687,7 @@ test("PCの組み方では、枠のラベルは、その真下に来るセッシ
   await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [terminalSession("web", longName)] });
   await openApplication(page, installation);
   await chooseBastion(page);
-  const label = (await page.locator("[data-remote-session-frame] span").boundingBox())!;
+  const label = (await page.locator("[data-remote-session-frame] > span").boundingBox())!;
   const name = page.getByRole("region", { name: /^Terminal for / }).getByText(longName, { exact: true }).first();
   const letters = await name.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -684,7 +709,7 @@ test("OSのフォントサイズを2倍にしても、スマホのセッショ�
   await expect(terminal.getByRole("button", { name: "Navigation", exact: true })).toBeVisible();
   await enlargeText(page, 2);
 
-  const label = page.locator("[data-remote-session-frame] span");
+  const label = page.locator("[data-remote-session-frame] > span");
   const labelBottom = async () => bottomOf(await label.boundingBox());
   const [name, destination] = [terminal.locator("p").nth(0), terminal.locator("p").nth(1)];
   await expect.poll(async () => (await name.boundingBox())!.y - await labelBottom()).toBeGreaterThanOrEqual(0);
@@ -696,6 +721,28 @@ test("OSのフォントサイズを2倍にしても、スマホのセッショ�
   await expect(dialogFrame).toBeVisible();
   expect((await dialogFrame.boundingBox())!.y).toBeGreaterThanOrEqual(await labelBottom());
 });
+
+// 接続名は、どの sshc エンジンを操作しているかを伝える文字なので、ラベルに文字が入りきらないときも残す。
+for (const width of [360, 412]) {
+  test(`OSのフォントサイズを2倍にしても、幅${width}pxのスマホで、リモートセッションのラベルの接続名は切れない`, async ({ page, installation }) => {
+    await stubRunTarget(page, { compatibleVersion: localVersion, sessions: [sshSession("web")] });
+    await openApplication(page, installation);
+    await chooseBastion(page);
+    await page.setViewportSize({ width, height: 844 });
+    await enlargeText(page, 2);
+
+    const cutWidth = await page.locator("[data-remote-session-frame] > span").evaluate((label, alias) => {
+      const nameText = document.evaluate(`.//text()[contains(., "${alias}")]`, label, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue!;
+      const start = nameText.textContent!.indexOf(alias);
+      const letters = document.createRange();
+      letters.setStart(nameText, start);
+      letters.setEnd(nameText, start + alias.length);
+      const room = label.getBoundingClientRect().right - parseFloat(getComputedStyle(label).paddingRight);
+      return Math.round(letters.getBoundingClientRect().right - room);
+    }, "bastion");
+    expect(cutWidth).toBeLessThanOrEqual(0);
+  });
+}
 
 // スマホのようにキーボードが無ければ、コマンド検索から名前で選ぶ。番号は Slack のワークスペースと同じく、
 // リモートセッションの一覧の並び（1番目は localhost）。
@@ -806,7 +853,7 @@ test("shows only the tag, or nothing, around a remote session once that is chose
   // スマホでは、ラベルの高さだけアプリを下げる。
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("[data-app-navigation]")).not.toBeInViewport();
-  const tag = (await frame.locator("span").boundingBox())!;
+  const tag = (await frame.locator("> span").boundingBox())!;
   expect(tag.y).toBe(0);
   await expect(page.locator(".sshc-app")).toHaveCSS("padding-top", `${tag.height}px`);
   if (process.env.SSHC_VISUAL_DIR !== undefined) await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/remote-indicator-label-phone.png` });
