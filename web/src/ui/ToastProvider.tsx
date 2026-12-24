@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           ref={setTopStack}
           role="status"
-          className="pointer-events-none fixed inset-x-0 top-[calc(var(--app-viewport-top,0px)+3.5rem)] z-above-dialog flex flex-col items-center gap-2 px-4"
+          className="pointer-events-none fixed inset-x-0 top-below-phone-top-bar z-above-dialog flex flex-col items-center gap-2 px-4"
         />
       ) : null}
       <div

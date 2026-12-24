@@ -5,6 +5,7 @@ import type { MessageKey } from "../i18n/messages";
 import type { Section } from "../routing/sectionRoute";
 import { type RefObject } from "react";
 import { IconButton } from "../ui/IconButton";
+import { usePhoneTopBarHeight } from "../ui/phoneTopBarHeight";
 
 // A slot of the top bar shows only while it holds something shown. A kept section that is hidden (KeptSections)
 // leaves its way back and its actions in the slots, hidden with an inline display: none (PageChromePortal).
@@ -44,8 +45,9 @@ export function AppHeader({
   sectionLabels: Record<Section, MessageKey>;
 }) {
   const { t } = useLanguage();
+  const topBar = usePhoneTopBarHeight<HTMLElement>();
   return (
-    <header data-app-header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-toolbar px-2 md:hidden">
+    <header ref={topBar} data-app-header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-toolbar px-2 md:hidden">
       <div ref={backSlotRef} data-page-back className={`flex shrink-0 items-center ${hiddenWithoutShownContent}`} />
       {/* The menu button gives way to a page's way back that is shown. */}
       {navigationPinned ? null : <IconButton
