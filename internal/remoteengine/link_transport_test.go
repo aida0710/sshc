@@ -183,13 +183,33 @@ func TestARequestStuckOnASilentSSHConnectionIsAnsweredOverANewOneWithoutWaitingF
 	testwait.Until(t, func() bool { return closed(silent.done) })
 }
 
+// linkFrozenOnDial は、TCP を開いた直後に黙る SSH の接続である。生きているかの確かめ（Ping）は、黙るまで待ってから
+// 始める。確かめは要求1つにつき1回だけなので、遅いマシンで先に済むと、黙ったことに誰も気づかず、要求が待ち続ける。
+type linkFrozenOnDial struct {
+	*freezingLink
+	frozen chan struct{}
+}
+
+func (l *linkFrozenOnDial) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	connection, err := l.freezingLink.DialContext(ctx, network, address)
+	l.freeze()
+	close(l.frozen)
+	return connection, err
+}
+
+func (l *linkFrozenOnDial) Ping(limit time.Duration) error {
+	<-l.frozen
+	return l.freezingLink.Ping(limit)
+}
+
 // 開いたばかりの TCP の上で止まった要求は、http.Transport が自分では送り直さない。
 func TestAReadStuckOnATCPConnectionJustOpenedIsSentAgainOverTheNewSSHConnection(t *testing.T) {
 	remote := newFakeRemoteEngine(t)
-	opened := 0
+	links := make(chan Link, 2)
+	links <- &linkFrozenOnDial{freezingLink: newFreezingLink(remote), frozen: make(chan struct{})}
+	links <- newFreezingLink(remote)
 	link := newHostLink(func(context.Context) (Link, error) {
-		opened++
-		return newFreezingLink(remote), nil
+		return <-links, nil
 	}, linkLimits{attempt: time.Minute, lateAnswer: 20 * time.Millisecond, response: 50 * time.Millisecond})
 	t.Cleanup(link.close)
 	if _, err := link.live(t.Context()); err != nil {
@@ -201,11 +221,7 @@ func TestAReadStuckOnATCPConnectionJustOpenedIsSentAgainOverTheNewSSHConnection(
 			if err != nil {
 				return nil, err
 			}
-			connection, err := carrying.DialContext(ctx, network, address)
-			if opened == 1 {
-				carrying.(*freezingLink).freeze()
-			}
-			return connection, err
+			return carrying.DialContext(ctx, network, address)
 		},
 	}}
 	t.Cleanup(transport.CloseIdleConnections)
