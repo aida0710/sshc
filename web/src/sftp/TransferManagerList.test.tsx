@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { currentSettings } from "../settings/settingsStore";
 import { fakeSettingsServer } from "../testing/settingsServer";
 import userEvent from "@testing-library/user-event";
@@ -44,7 +44,7 @@ const manager = vi.hoisted(() => {
     resume: vi.fn(async () => undefined),
     retry: vi.fn(async () => undefined),
     cancel: vi.fn(async () => undefined),
-    overwrite: vi.fn(async () => undefined),
+    overwrite: vi.fn(async (_id: string): Promise<void> => undefined),
     pauseAll: vi.fn(async () => undefined),
     resumeAll: vi.fn(async () => undefined),
     cancelAll: vi.fn(async () => undefined),
@@ -330,9 +330,27 @@ describe("the transfer queue", () => {
       allowedActions: ["retry", "cancel", "remove"],
     })]);
     render(<TransferManagerList />);
+    // 理由は詳細を開かなくても行に出ていて、開いても2つにならない。
+    expect(screen.getByText(en[key])).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Show details for remote" }));
-    expect(screen.getByText(en[key])).toBeInTheDocument();
+    expect(screen.getAllByText(en[key])).toHaveLength(1);
     expect(screen.queryByText(en["sftp.problem.failed"])).not.toBeInTheDocument();
+  });
+
+  it("says why a transfer waits for an overwrite and offers it as a labelled button", async () => {
+    let accept: () => void = () => undefined;
+    manager.overwrite.mockImplementation(() => new Promise<void>((resolve) => { accept = resolve; }));
+    manager.setJobs([job("nginx.conf", { status: "needs_overwrite", problem: "sftp_exists", allowedActions: ["resume", "cancel"] })]);
+    render(<TransferManagerList />);
+    expect(screen.getByText(en["sftp.problem.exists"])).toBeVisible();
+
+    const overwrite = screen.getByRole("button", { name: "Overwrite" });
+    expect(overwrite).toHaveTextContent("Overwrite");
+    await userEvent.click(overwrite);
+    expect(manager.overwrite).toHaveBeenCalledWith("nginx.conf");
+    expect(screen.getByRole("button", { name: "Overwriting…" })).toHaveAttribute("aria-disabled", "true");
+    await act(async () => { accept(); });
+    expect(await screen.findByRole("button", { name: "Overwrite" })).toBeEnabled();
   });
 
   it("keeps an in-flight remote job running even when its details are opened", async () => {

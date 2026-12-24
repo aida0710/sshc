@@ -9,15 +9,21 @@ const widthRanges = [
   { from: 1024, to: 1440, step: 16 },
 ];
 
-for (const language of ["en", "ja"] as const) {
-  test(`画面の幅を変えても、ターミナルの表示の設定の選択欄は、どの選択肢を選んでも字が欄に収まる（${language}）`, async ({ page, installation }) => {
+// ready は、選択欄が出そろったかを確かめる欄と、その中の選択欄の数。
+const settingsPages = [
+  { name: "ターミナルの表示", path: "/settings/terminal", ready: { setting: "background-fit", selects: 2 } },
+  { name: "SFTP", path: "/settings/sftp", ready: { setting: "finished-transfers", selects: 1 } },
+];
+
+for (const { name, path, ready } of settingsPages) for (const language of ["en", "ja"] as const) {
+  test(`画面の幅を変えても、${name}の設定の選択欄は、どの選択肢を選んでも字が欄に収まる（${language}）`, async ({ page, installation }) => {
     await openApplication(page, installation);
     await installation.write("sshc/metadata.json", JSON.stringify({ schemaVersion: metadataSchemaVersion, settings: { language }, presets: [{ id: "default" }] }));
     const found: string[] = [];
     for (const { from, to, step } of widthRanges) {
       await page.setViewportSize({ width: from, height: 900 });
-      await page.goto(new URL("/settings/terminal", page.url()).href);
-      await expect(page.locator('[data-setting="background-fit"] select')).toHaveCount(2);
+      await page.goto(new URL(path, page.url()).href);
+      await expect(page.locator(`[data-setting="${ready.setting}"] select`)).toHaveCount(ready.selects);
       for (let width = from; width <= to; width += step) {
         await page.setViewportSize({ width, height: 900 });
         found.push(...await choicesThatDoNotFit(page));

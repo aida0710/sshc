@@ -2,6 +2,7 @@ import { useId, type RefObject } from "react";
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { InputDialog } from "../ui/InputDialog";
+import { ConfirmedItemList } from "./ConfirmedItemList";
 import { entryInputDialogText } from "./entryInputDialogText";
 import { isRemoteDirectoryInput } from "./remotePathInput";
 import type { SFTPEntryActionsModel } from "./useSFTPEntryActions";
@@ -13,22 +14,20 @@ export function SFTPEntryActionDialogs({ actions, currentPath, returnFocusRef }:
 }) {
   const t = useTranslate();
   const id = useId();
-  const { inputIntent, deleting } = actions;
+  const { inputIntent, deleting, deletingFrom } = actions;
   const inputText = inputIntent === null ? null : entryInputDialogText(inputIntent, currentPath);
   return (
     <>
-      {deleting === null ? null : (
+      {deleting === null || deletingFrom === null ? null : (
         <ConfirmDialog
           id={`${id}-delete`}
-          heading={actions.deletingLocal
+          heading={deletingFrom.local
             ? t(deleting.length === 1 ? "sftp.deleteLocalHeading" : "sftp.deleteLocalHeadingCount", { count: deleting.length })
-            : deleting.length === 1 ? t("sftp.deleteHeading") : t("sftp.deleteHeadingCount", { count: deleting.length })}
+            : t(deleting.length === 1 ? "sftp.deleteHeading" : "sftp.deleteHeadingCount", { alias: deletingFrom.alias, count: deleting.length })}
           body={<div className="space-y-2 text-sm text-ink-muted">
-            {actions.deletingLocal ? <p>{t("sftp.deleteLocalWarning")}</p> : null}
             {deleting.some((entry) => entry.type === "directory") ? <p>{t("sftp.deleteContentsWarning")}</p> : null}
-            <ul className="max-h-48 space-y-1 overflow-auto">
-              {deleting.map((entry) => <li key={entry.path} className="break-all font-mono">{entry.path}</li>)}
-            </ul>
+            <p>{t(deletingFrom.local ? "sftp.deleteLocalWarning" : "sftp.deleteWarning")}</p>
+            <ConfirmedItemList items={deleting.map((entry) => entry.path)} />
           </div>}
           confirmLabel={t("sftp.delete")}
           busyLabel={t("busy.deleting")}

@@ -57,6 +57,21 @@ describe("local entry actions through the shared pane", () => {
     expect(within(menu).queryByRole("menuitem", { name: /permission|duplicate|move/i })).toBeNull();
   });
 
+  it.each([
+    { language: "en", menuItem: "Details", details: "Details for documents", path: "Local path", owner: /Owner|Group/, unwanted: /remote|server/i },
+    { language: "ja", menuItem: "詳細", details: "documentsの詳細", path: "ローカルパス", owner: /所有者|グループ/, unwanted: /リモート|サーバー/ },
+  ] as const)("describes an entry of the engine's disk without calling it remote ($language)", async ({ language, menuItem, details, path, owner, unwanted }) => {
+    const documents: RemoteEntry = { ...notes, name: "documents", path: "C:/Users/engine/documents", type: "directory", revision: "documents-revision" };
+    api.listLocal.mockResolvedValue({ path: "C:/Users/engine", home: "C:/Users/engine", entries: [notes, documents] });
+    await openLocalPanel(language);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "documents" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: menuItem }));
+    const dialog = await screen.findByRole("dialog", { name: details });
+    expect(within(dialog).getByText(path)).toBeVisible();
+    expect(within(dialog).queryByText(owner)).toBeNull();
+    expect(dialog).not.toHaveTextContent(unwanted);
+  });
+
   it("renames Windows paths through the local source and uses the returned revision for undo", async () => {
     await openLocalPanel();
     await userEvent.click(screen.getByRole("button", { name: "notes.txt" }));

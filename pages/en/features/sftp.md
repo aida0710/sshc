@@ -155,7 +155,7 @@ The action menu can invert the displayed selection or copy selected names or ful
 
 ### Phones and narrow lists
 
-Narrow desktop panes prioritize the name, modification time, size and type columns. Permissions and owner/group IDs remain available in Details, and wide panes also show them as columns. When a pane is too narrow to leave the names readable, the list keeps these four columns and scrolls sideways.
+Narrow desktop panes keep the name, modification time and size columns and give the names the most room. The type, permissions and owner/group IDs remain available in Details, and wide panes also show them as columns. To sort by type, use **Folder actions**. When a pane is too narrow to leave the names readable, the list keeps these three columns and scrolls sideways.
 
 On phones:
 
@@ -176,7 +176,7 @@ Creation and uploads are grouped in the `+` menu at the upper left.
 
 ### Deleting
 
-Choose Delete from the three-dot action menu. A confirmation modal shows the selected paths before deletion, and cancelling leaves the files unchanged. The Delete key opens the same confirmation.
+Choose Delete from the three-dot action menu. A confirmation modal shows the connection name and the selected paths before deletion, and cancelling leaves the files unchanged. Deleted files cannot be restored. The Delete key opens the same confirmation.
 
 ### Dragging between tabs
 
@@ -184,11 +184,11 @@ Drag files or folders from the visible tab on one side to the visible tab on the
 
 | Drop target | Result |
 | --- | --- |
-| Another host | You choose copy or move |
+| Another host | You check the paths of the items and the destination folder, then choose copy or move |
 | Another directory of the same host | Moves, as it does in a desktop file manager |
 | The directory the rows came from | Nothing |
 
-Data streams directly between the two SFTP connections without a plaintext local spool file. A move within the same connection uses a server-side rename when possible.
+The sshc engine streams the data between the two SFTP connections without a plaintext spool file. A move within the same connection uses a server-side rename when possible.
 
 ### Attributes of uploaded files
 
@@ -394,14 +394,18 @@ It reads regular UTF-8 files only. These are skipped, and results explain unread
 - When both panes of a split view are connected, it recursively inspects the directories in the currently selected left and right tabs.
 - Otherwise you first choose the two tabs to compare.
 
-It compares metadata such as size, modification time, permissions, and type, and distinguishes left-only, right-only, changed, and type-mismatched entries.
+It compares metadata such as size, modification time, permissions, and type, and distinguishes entries that only one connection has (shown as its name followed by "only"), changed entries, and type-mismatched entries. When you compare two folders on the same host, the folder names are shown instead of the connection names.
 
 | Tabs compared | What you can do |
 | --- | --- |
-| Two remote tabs | Select only the entries you want, then copy left to right or right to left. Comparison never deletes entries that exist only on the destination |
+| Two remote tabs | Select only the entries you want, then copy from either connection to the other. Comparison never deletes entries that exist only on the destination |
 | A local tab | See differences without modifying files |
 
 ![Comparison preview for two remote directories](/images/sftp-compare-en.png)
+
+Every difference is selected at first. A folder's checkbox also switches the differences inside it.
+
+If files at the destination would be overwritten, sshc lists them and asks first. Overwritten files cannot be restored. If nothing would be overwritten, copying starts without asking.
 
 ### Text differences
 

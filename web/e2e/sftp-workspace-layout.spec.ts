@@ -31,9 +31,9 @@ for (const hasTouch of [false, true]) {
       await expect(local.getByRole("button", { name: "Host", exact: true })).toHaveCount(0);
       await expect(remote.getByRole("button", { name: "Host", exact: true })).toHaveCount(0);
       await expect(page.getByRole("combobox", { name: "Search mode" })).toHaveCount(0);
-      // Split panes prioritize names and use the same columns; full metadata is in Details.
-      await expect(local.getByRole("columnheader")).toHaveCount(5);
-      await expect(remote.getByRole("columnheader")).toHaveCount(5);
+      // 左右に並べたペインは名前の幅を優先し、どちらも同じ列にする。残りは詳細で見せる。
+      await expect(local.getByRole("columnheader")).toHaveCount(4);
+      await expect(remote.getByRole("columnheader")).toHaveCount(4);
       for (const pane of [local, remote]) {
         await expect.poll(() => pane.getByTestId("sftp-file-list").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       }
@@ -71,7 +71,7 @@ for (const hasTouch of [false, true]) {
   });
 }
 
-// 左右に並べたペインが狭くても、列を消さず名前も潰さない。入りきらない分は一覧を横にスクロールする。
+// 左右に並べたペインがさらに狭くても、名前を潰さない。入りきらない分は一覧を横にスクロールする。
 test("keeps file names readable in narrow side-by-side panes and scrolls the list sideways instead", async ({ page, installation }) => {
   await installation.write("narrow/report-001.csv", "a,b");
   const directory = join(installation.home, ".ssh/narrow");
@@ -85,24 +85,26 @@ test("keeps file names readable in narrow side-by-side panes and scrolls the lis
   await expect(name).toBeVisible();
   await expect.poll(() => name.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   await expect.poll(() => left.getByTestId("sftp-file-list").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
-  await expect(left.getByRole("columnheader")).toHaveCount(5);
+  await expect(left.getByRole("columnheader")).toHaveCount(4);
 });
 
-test("1280pxの窓で左右に並べると、一覧は横にスクロールせずに収まる", async ({ page, installation }) => {
-  await installation.write("narrow/report-001.csv", "a,b");
+test("1280pxの窓で左右に並べると、一覧は横にスクロールせずに収まり、末尾だけが違う名前を見分けられる", async ({ page, installation }) => {
+  const names = ["app-release-v2.4.1.tar.gz", "app-release-v2.4.2.tar.gz"];
+  for (const name of names) await installation.write(`narrow/${name}`, "archive");
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApplication(page, installation);
   await openSection(page, "SFTP");
   await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory: join(installation.home, ".ssh/narrow") });
   await page.getByRole("button", { name: "Side by side", exact: true }).click();
   const list = page.getByRole("tabpanel").first().getByTestId("sftp-file-list");
-  await expect(list.getByRole("button", { name: "report-001.csv", exact: true })).toBeVisible();
+  for (const name of names) {
+    await expect(list.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect.poll(() => isCut(list.getByTitle(name, { exact: true }))).toBe(false);
+  }
   await expect.poll(() => list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 const narrowPaneEntries: RemoteEntry[] = [
-  { name: "current", path: "/work/current", type: "symlink", size: 0, mode: "0777", modifiedAt: "2026-10-07T06:00:00Z", revision: "a", linkTarget: "old", targetType: "directory" },
-  { name: "mirage-backup.tar.gz", path: "/work/mirage-backup.tar.gz", type: "file", size: 4096, mode: "0644", modifiedAt: "2026-10-07T06:00:00Z", revision: "b" },
   { name: "notes.txt", path: "/work/notes.txt", type: "file", size: 2048, mode: "0644", modifiedAt: "2026-10-07T06:00:00Z", revision: "c" },
 ];
 
@@ -119,20 +121,6 @@ async function openRemotePanesInJapanese(page: Page) {
 function isCut(element: Locator) {
   return element.evaluate((cell) => cell.scrollWidth > cell.clientWidth);
 }
-
-// 狭い列で種別の文字が切れても、ポインタを当てれば全体が読める。切れないものはそのまま見せる。
-test("shows the whole type name on hover when the narrow column cuts it in Japanese", async ({ page, installation }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await openApplication(page, installation);
-  await openRemotePanesInJapanese(page);
-  const left = page.getByRole("tabpanel").first();
-  const symlinkType = left.getByRole("row", { name: /current/u }).getByRole("cell", { name: "シンボリックリンク", exact: true });
-  const archiveType = left.getByRole("row", { name: /mirage-backup/u }).getByRole("cell", { name: "圧縮ファイル", exact: true });
-  await expect(symlinkType).toBeVisible();
-  await expect.poll(() => isCut(symlinkType)).toBe(true);
-  await expect(symlinkType).toHaveAttribute("title", "シンボリックリンク");
-  await expect.poll(() => isCut(archiveType)).toBe(false);
-});
 
 // 絞り込みの欄の幅が、プレースホルダーを切らずに出せるだけ残っているか。
 function showsWholePlaceholder(filter: Locator) {

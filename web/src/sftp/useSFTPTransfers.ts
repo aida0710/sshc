@@ -1,12 +1,12 @@
 import { useSftpTransferManager } from "./useSftpTransferManager";
 import { useEngineApis } from "../shell/engineApis";
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent as ReactDragEvent } from "react";
-import { failureCode } from "../api/client";
+import { ensureRemoteFolder } from "./ensureRemoteFolder";
 import { useTranslate } from "../i18n/context";
 import { sftpProblemText } from "./sftpProblemText";
 import { type RemoteEntry } from "./api";
 import { localHostAlias } from "./localHost";
-import { localJoin, localParentOf, remoteParentOf, sourceFor } from "./sftpSource";
+import { localJoin, localParentOf, remoteParentOf, sourceFor, type SFTPSource } from "./sftpSource";
 import { entryKind, movable } from "./entryKind";
 import { maxTransferJobs, requireSelectionWithinLimit, TransferSelectionTooLarge } from "./transferSelectionLimit";
 import { canChooseAndroidFolder, chooseAndroidFolder, loadChosenFolderFiles, type ChosenFolder } from "../android/chosenFolder";
@@ -74,6 +74,10 @@ function transferable<T extends { type: RemoteEntry["type"] }>(entries: T[]): T[
 
 export type SFTPCounterpart = { alias: string; path: string };
 
+// RemoteDrop は、ほかの一覧からドラッグした項目と、放した時点で開いていた転送先。確認のあいだに一覧が別の
+// フォルダへ移っても、確認に出した転送先へ送る。
+export type RemoteDrop = { payload: RemoteDragPayload; target: { source: SFTPSource; path: string } };
+
 // Every way bytes move into or out of the directory a pane shows, and the
 // one place that decides which engine operation a pair of sources needs:
 // browser files land as uploads, rows dragged between two hosts copy or
@@ -99,7 +103,7 @@ export function useSFTPTransfers({
   const t = useTranslate();
   const { alias, path, connected, source, setProblem } = browser;
   const [dragging, setDragging] = useState(false);
-  const [remoteDrop, setRemoteDrop] = useState<RemoteDragPayload | null>(null);
+  const [remoteDrop, setRemoteDrop] = useState<RemoteDrop | null>(null);
   const [queuing, setQueuing] = useState(false);
   const [exclusionNotice, setExclusionNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
   const [unusableNamesNotice, setUnusableNamesNotice] = useState<{ alias: string; path: string; message: string } | null>(null);
@@ -162,14 +166,6 @@ export function useSFTPTransfers({
     setUnusableNamesNotice(unusableNames.length > 0 ? { alias, path, message: unusableUploadNamesText(t, unusableNames) } : null);
     if (safeFiles.length === 0 && safeDirectories.length === 0) return;
     const join = (name: string) => browser.source?.join(path, name) ?? `${path}/${name}`;
-    // 上げる先のフォルダを作る。もうあるフォルダには、そのまま上げる。
-    const makeFolder = async (directory: string) => {
-      try {
-        await sftpApi.mkdir(alias, join(directory));
-      } catch (error) {
-        if (failureCode(error) !== "sftp_exists") throw error;
-      }
-    };
     setQueuing(true);
     setProblem("");
     const selections = safeFiles.map((item) => ({
@@ -180,7 +176,7 @@ export function useSFTPTransfers({
       admission = sftpTransferManager.reserveUploads(selections);
       const directories = [...new Set([...directoryPaths(safeFiles), ...safeDirectories])]
         .sort((left, right) => left.split("/").length - right.split("/").length || left.localeCompare(right));
-      for (const directory of directories) await makeFolder(directory);
+      for (const directory of directories) await ensureRemoteFolder(sftpApi, alias, join(directory));
       const folderName = [...safeDirectories, ...safeFiles.map((item) => item.relativePath)]
         .map((value) => value.split("/")[0] ?? value).find((value) => value !== "") ?? t("sftp.manager.folder");
       const folderBatch = safeDirectories.length > 0 || safeFiles.length > 1 || safeFiles.some((item) => item.relativePath.includes("/"));
@@ -265,10 +261,10 @@ export function useSFTPTransfers({
     }
     if (payload.alias === alias) {
       const fromElsewhere = payload.entries.filter((entry) => remoteParentOf(entry.path) !== path);
-      if (fromElsewhere.length > 0) await queueRemoteTransfers({ alias: payload.alias, entries: fromElsewhere }, "move");
+      if (fromElsewhere.length > 0) await queueRemoteTransfers({ payload: { alias: payload.alias, entries: fromElsewhere }, target: { source, path } }, "move");
       return;
     }
-    setRemoteDrop(payload);
+    setRemoteDrop({ payload, target: { source, path } });
   }
 
   async function acceptDrop(event: ReactDragEvent<HTMLElement>) {
@@ -331,22 +327,20 @@ export function useSFTPTransfers({
   }
 
   async function acceptRemoteDrop(operation: "copy" | "move") {
-    const payload = remoteDrop;
+    const drop = remoteDrop;
     setRemoteDrop(null);
-    if (payload !== null) await queueRemoteTransfers(payload, operation);
+    if (drop !== null) await queueRemoteTransfers(drop, operation);
   }
 
-  // Copies or moves rows from another host, or from another directory of
-  // this host, into the directory shown here.
-  async function queueRemoteTransfers(payload: RemoteDragPayload, operation: "copy" | "move") {
-    if (source === null || alias === "" || path === "") return;
+  // 別の接続先の項目か、同じ接続先の別のフォルダの項目を、放した先のフォルダへコピーか移動する。
+  async function queueRemoteTransfers({ payload, target }: RemoteDrop, operation: "copy" | "move") {
     setProblem("");
     try {
       await sftpTransferManager.addRemoteTransfers(payload.entries.map((entry) => ({
         sourceAlias: payload.alias,
         sourcePath: entry.path,
-        targetAlias: alias,
-        targetPath: source.join(path, entry.name),
+        targetAlias: target.source.alias,
+        targetPath: target.source.join(target.path, entry.name),
         kind: entry.type === "directory" ? "folder" : "file",
         name: entry.name,
         totalBytes: entry.type === "file" ? entry.size : -1,

@@ -39,6 +39,7 @@ import { SFTPHostKeyQuestion } from "./SFTPHostKeyQuestion";
 import { connectionStageText } from "../shell/connectionStageText";
 import { HostKeyChangeCard } from "../shell/HostKeyChangeCard";
 import { useHostKeyChangeReview } from "../shell/useHostKeyChangeReview";
+import { SFTPRemoteDropDialog } from "./SFTPRemoteDropDialog";
 import { SFTPEntryActionDialogs } from "./SFTPEntryActionDialogs";
 import { useSFTPEntryActions } from "./useSFTPEntryActions";
 import { useSFTPSearch } from "./useSFTPSearch";
@@ -58,7 +59,6 @@ import { MenuPanel } from "../ui/MenuPanel";
 import { SFTPNoHostChosen } from "./SFTPNoHostChosen";
 import { literalTextEntry } from "../ui/softKeyboard";
 import { IconButton } from "../ui/IconButton";
-import { ActionArea } from "../ui/ActionArea";
 
 const noHosts: HostEntry[] = [];
 const noHostLook: ReadonlyMap<string, HostLook> = new Map();
@@ -798,17 +798,11 @@ export function SFTPPanel({
       ) : null}
 
       {transfers.remoteDrop === null ? null : (
-        <ModalShell labelledBy={`${headingId}-remote-drop`} onDismiss={transfers.dismissRemoteDrop} panelClassName="w-full max-w-md p-5">
-          <h3 id={`${headingId}-remote-drop`} className="text-base font-semibold text-ink">{t("sftp.remoteDropTitle")}</h3>
-          <p className="mt-2 text-sm leading-6 text-ink-muted">
-            {t("sftp.remoteDropDescription", { count: transfers.remoteDrop.entries.length, alias })}
-          </p>
-          <ActionArea placement="inline" className="mt-5">
-            <Button onClick={transfers.dismissRemoteDrop}>{t("sftp.cancel")}</Button>
-            <Button onClick={() => void transfers.acceptRemoteDrop("move")}>{t("sftp.moveHere")}</Button>
-            <Button kind="primary" onClick={() => void transfers.acceptRemoteDrop("copy")}>{t("sftp.copyHere")}</Button>
-          </ActionArea>
-        </ModalShell>
+        <SFTPRemoteDropDialog
+          drop={transfers.remoteDrop}
+          onAccept={(operation) => void transfers.acceptRemoteDrop(operation)}
+          onDismiss={transfers.dismissRemoteDrop}
+        />
       )}
 
       <SFTPTextEditor editor={editor} busy={browser.busy || actions.acting || transfers.queuing} />

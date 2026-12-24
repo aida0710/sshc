@@ -126,7 +126,7 @@ describe("SFTP tabs", () => {
     const row = await within(screen.getByRole("tabpanel")).findByRole("button", { name: "old" });
     await userEvent.click(row);
     fireEvent.keyDown(row, { key: "Delete" });
-    const dialog = await screen.findByRole("dialog", { name: "Delete this remote entry?" });
+    const dialog = await screen.findByRole("dialog", { name: "Delete 1 item from edge?" });
     expect(dialog).toHaveTextContent("Folders and everything inside them will be deleted.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(addRemoteTransfers).toHaveBeenCalledWith([
@@ -295,7 +295,7 @@ describe("SFTP tabs", () => {
     const close = screen.getByRole("button", { name: "Close the edge:remote tab" });
     await userEvent.click(close);
     let confirmation = await screen.findByRole("dialog", { name: "Leave without saving?" });
-    expect(confirmation).toHaveTextContent("/remote/notes.txt has changes that are not written to the server.");
+    expect(confirmation).toHaveTextContent("edge:/remote/notes.txt has unsaved changes.");
     expect(screen.getAllByRole("tab")).toHaveLength(2);
 
     await userEvent.click(within(confirmation).getByRole("button", { name: "Keep editing" }));
@@ -305,7 +305,7 @@ describe("SFTP tabs", () => {
     confirmation = await screen.findByRole("dialog", { name: "Leave without saving?" });
     await userEvent.click(within(confirmation).getByRole("button", { name: "Discard and leave" }));
     await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(1));
-    expect(screen.queryByRole("dialog", { name: "/remote/notes.txt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "edge:/remote/notes.txt" })).not.toBeInTheDocument();
   });
 
   it("keeps the add action visible while overflowing tabs scroll", async () => {
@@ -801,6 +801,42 @@ describe("SFTP tabs", () => {
         expect.objectContaining({ sourceAlias: "edge", sourcePath: "/srv/remote.log", targetAlias: "edge", targetPath: "/var/log/remote.log" }),
       ], "move"));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally { queue.mockRestore(); }
+  });
+
+  it("shows the paths of the files and the destination folder before transferring rows dropped on another host", async () => {
+    api.list.mockImplementation(async (alias: string) => ({
+      path: alias === "pelican" ? "/srv/releases" : "/srv/backups",
+      entries: alias === "pelican" ? ["nginx.conf", "notes.txt"].map((name) => (
+        { name, path: `/srv/releases/${name}`, type: "file", size: 8, mode: "-rw-r--r--", modifiedAt: "2026-12-20T08:00:00Z", revision: name }
+      )) : [],
+    }));
+    const queue = vi.spyOn(sftpTransferManager, "addRemoteTransfers").mockResolvedValue(["job"]);
+    try {
+      render(<SFTPWorkspace title="SFTP" aliases={["pelican", "mirage"]} />);
+      await chooseHost("pelican");
+      const second = await openSecondPane("mirage");
+      const first = screen.getByLabelText("First remote pane");
+      const carried = new Map<string, string>();
+      const dataTransfer = {
+        effectAllowed: "", dropEffect: "", types: ["application/x-sshc-sftp-entries"], files: [],
+        setData: (type: string, value: string) => { carried.set(type, value); },
+        getData: (type: string) => carried.get(type) ?? "",
+      };
+      await userEvent.click(await within(first).findByRole("checkbox", { name: "Select all entries" }));
+      fireEvent.dragStart(within(first).getByRole("row", { name: /nginx.conf/ }), { dataTransfer });
+      fireEvent.drop(within(second).getByLabelText("Upload files or folders to the current remote directory"), { dataTransfer });
+
+      const dialog = await screen.findByRole("dialog", { name: "Transfer 2 items to mirage?" });
+      expect(dialog).toHaveTextContent("mirage:/srv/backups");
+      expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["/srv/releases/nginx.conf", "/srv/releases/notes.txt"]);
+      expect(queue).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole("button", { name: "Copy here" }));
+      await waitFor(() => expect(queue).toHaveBeenLastCalledWith([
+        expect.objectContaining({ sourceAlias: "pelican", sourcePath: "/srv/releases/nginx.conf", targetAlias: "mirage", targetPath: "/srv/backups/nginx.conf" }),
+        expect.objectContaining({ sourceAlias: "pelican", sourcePath: "/srv/releases/notes.txt", targetAlias: "mirage", targetPath: "/srv/backups/notes.txt" }),
+      ], "copy"));
     } finally { queue.mockRestore(); }
   });
 

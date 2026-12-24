@@ -68,7 +68,8 @@ export function SFTPDetailsDialog({
   const entry = entries.length === 1 ? entries[0] ?? null : null;
   const kind = entry === null ? null : entryKind(entry);
   const previewPath = entry !== null && kind === "file" ? entry.path : null;
-  const directoryPath = entry !== null && kind === "directory" && alias !== localHostAlias ? entry.path : null;
+  const local = alias === localHostAlias;
+  const directoryPath = entry !== null && kind === "directory" && !local ? entry.path : null;
   const totalBytes = entries.reduce((sum, item) => sum + (entryKind(item) === "file" ? item.size : 0), 0);
   const preview = useFilePreview(alias, previewPath);
   // An entry that is not among the steps (a folder, or several entries) is shown alone.
@@ -101,7 +102,7 @@ export function SFTPDetailsDialog({
             </>
           ) : (
             <>
-              <Property label={t("sftp.path")}>{entry.path}</Property>
+              <Property label={t(local ? "sftp.local.entryPath" : "sftp.path")}>{entry.path}</Property>
               <Property label={t("sftp.type")}>{t(entryTypeLabelKeys[entry.type])}</Property>
               {entry.type === "symlink" ? (
                 <Property label={t("sftp.linkTarget")}>
@@ -127,8 +128,11 @@ export function SFTPDetailsDialog({
                 <time dateTime={entry.modifiedAt}>{formatDateTime(entry.modifiedAt, locale)}</time>
               </Property>
               <Property label={t("sftp.permissions")}>{`${entry.mode} (${symbolicModeToOctal(entry.mode)})`}</Property>
-              <Property label={t("sftp.uid")}>{entry.uid ?? t("sftp.ownershipUnavailable")}</Property>
-              <Property label={t("sftp.gid")}>{entry.gid ?? t("sftp.ownershipUnavailable")}</Property>
+              {/* ローカルの一覧は所有者を持たない。サーバーに断られたのではないので、欄ごと出さない。 */}
+              {local ? null : <>
+                <Property label={t("sftp.uid")}>{entry.uid ?? t("sftp.ownershipUnavailable")}</Property>
+                <Property label={t("sftp.gid")}>{entry.gid ?? t("sftp.ownershipUnavailable")}</Property>
+              </>}
               <Property label={t("sftp.revision")}>{entry.revision}</Property>
             </>
           )}
