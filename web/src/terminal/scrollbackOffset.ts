@@ -2,6 +2,7 @@ import type { Terminal } from "@xterm/xterm";
 import { drawEdgeRow } from "./edgeRow";
 import { measureCells, type MeasurableTerminal } from "./metrics";
 import type { SmoothScrollback } from "./touchScroll";
+import { unscaledTextSize } from "../ui/systemTextScale";
 
 type OffsetTerminal = MeasurableTerminal & Pick<Terminal, "cols" | "buffer" | "options">;
 
@@ -27,9 +28,9 @@ export function createScrollbackOffset(host: HTMLElement, view: OffsetTerminal):
     if (cells === null || view.cols <= 0) return null;
     const base = host.getBoundingClientRect();
     edge.style.fontFamily = cells.font.family;
-    edge.style.fontSize = cells.font.size;
+    edge.style.fontSize = unscaledTextSize(cells.font.size);
     edge.style.fontWeight = cells.font.weight;
-    edge.style.lineHeight = `${cells.cellHeight}px`;
+    edge.style.lineHeight = unscaledTextSize(`${cells.cellHeight}px`);
     edge.style.color = view.options.theme?.foreground ?? "";
     return {
       left: cells.rect.left - base.left,

@@ -968,6 +968,14 @@
   font-variant-ligatures: normal;
   font-feature-settings: "liga" 1, "calt" 1;
 }
+/* OS のフォントサイズの拡大で、行の字が行とマスからはみ出さないようにする（terminal/rowTextSize.ts）。xterm.js が字の
+   大きさを自分のスタイルで、行の高さを要素の style で書くので、important で勝つ。 */
+.xterm[data-row-text-size] :is(.xterm-rows, .xterm-rows span) {
+  font-size: calc(var(--row-font-size) / var(--system-text-scale, 1)) !important;
+}
+.xterm[data-row-text-size] .xterm-rows > div {
+  line-height: calc(var(--row-height) / var(--system-text-scale, 1)) !important;
+}
 /* 画像の置き方と寄せる位置は、設定が変数で選ぶ（terminal/backgroundPlacement.ts）。重ねる地は、いつも枠全体を覆う。 */
 [data-term-background] {
   --ui-term-veil: color-mix(in srgb, var(--ui-term-bg) calc(var(--ui-term-tint) * 1%), transparent);
@@ -1796,6 +1804,20 @@ select:not([multiple]):not([size]) {
 }
 .sshc-key-bar-keys[data-scrolls-after] {
   --key-bar-fade-after: 0.75rem;
+}
+/* キーバーのキーの字（keybar/KeyFace.tsx）。OS のフォントサイズの拡大（ui/systemTextScale.ts）は字だけを大きくし、キーの幅は
+   変えない。字は、名前のいちばん長いキー（Ctrl、Home など）がキーの幅に収まる所まで大きくし、標準の大きさより小さくは
+   しない。どのキーも同じ幅から決めるので、並んだキーの字の大きさはそろう。 */
+.sshc-key-letters {
+  /* 縮めた字を、拡大された地の文の行に載せると、下に寄る。字だけの行にする。 */
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* 等幅の字の幅は、大きさの 0.6 倍。 */
+  --longest-key-name-ems: calc(4 * 0.6);
+  --key-letters-room: calc(100cqi - 1px);
+  --largest-fitting-size: max(1em, var(--key-letters-room) / var(--longest-key-name-ems));
+  font-size: calc(min(1em * var(--system-text-scale, 1), var(--largest-fitting-size)) / var(--system-text-scale, 1));
 }
 /* 開き直しの確認の、起動し直すプログラムのバッジ（terminal/TerminalRestoreDialog.tsx）。チェックボックスを切り替えると、
    色だけを短く（0.15秒）変えて、起動し直すセッションがどれかを伝える。形と位置は動かさない。 */

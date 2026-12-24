@@ -2,9 +2,9 @@ import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import type { KeyBarLayout, KeyBarRow, KeySlot } from "./keyBarLayout";
 import { KeyFace, spokenKeyName } from "./KeyFace";
-import { keyBarKeyGap } from "./keyBarStyles";
+import { keyBarKeyGap, keyBarKeyWidth } from "./keyBarStyles";
 
-const keyShape = `h-11 min-w-0 truncate rounded-inset font-mono text-2xs ${keyBarKeyGap}`;
+const keyShape = `h-11 ${keyBarKeyWidth} truncate rounded-inset font-mono text-2xs ${keyBarKeyGap}`;
 // The row wraps instead of scrolling as on the bar: to arrange the keys, all of them must be in sight and 44px wide.
 const keyGrid = "grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-y-1";
 

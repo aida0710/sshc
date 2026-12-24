@@ -324,6 +324,20 @@ func TestTheAndroidShellKeepsTheVisibleWebViewAcrossAppSwitches(t *testing.T) {
 	}
 }
 
+// ページは、OS のフォントサイズの拡大を打ち消す字の大きさを、拡大率で割って決める（web/src/ui/systemTextScale.ts）。
+// WebView の既定の下限（8px）は、割った大きさに掛かり、200% ではキーバーの字がキーからはみ出す。
+func TestTheAndroidShellLeavesTheSizeOfSmallTextToThePage(t *testing.T) {
+	t.Parallel()
+	activity := readRepoFile(t, "android", "app", "src", "main", "java",
+		"com", "github", "aida0710", "sshc", "MainActivity.java")
+
+	for _, required := range []string{"setMinimumFontSize(1)", "setMinimumLogicalFontSize(1)"} {
+		if !strings.Contains(activity, required) {
+			t.Errorf("WebViewの設定に %q が無い", required)
+		}
+	}
+}
+
 // Android版の画面には FLAG_SECURE を付けない（docs/design.md「画面の境界」）。ユーザーが
 // スクリーンショットで画面を共有できるようにするためで、2026-10-23 の監査で一度付け、
 // ユーザーの判断で外した。監査のたびに付け直されやすいので、アプリに入るソースのどこにも

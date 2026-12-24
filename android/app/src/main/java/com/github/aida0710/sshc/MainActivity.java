@@ -360,6 +360,10 @@ public final class MainActivity extends ComponentActivity {
         webView.setBackgroundColor(getColor(R.color.launch_background));
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
+        // WebView は字の大きさを 8px より小さくせず、OS のフォントサイズはそのあとに掛ける。ページが拡大を
+        // 打ち消した字（web/src/ui/systemTextScale.ts）が 8px に引き上げられないよう、下限をいちばん小さくする。
+        webView.getSettings().setMinimumFontSize(1);
+        webView.getSettings().setMinimumLogicalFontSize(1);
         webView.addJavascriptInterface(nativeBridge, "sshcAndroid");
         // WebView のデバッグはページ内容と session cookie を参照できるため、
         // debuggable ビルドだけで有効にする。

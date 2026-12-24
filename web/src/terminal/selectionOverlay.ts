@@ -3,6 +3,7 @@ import { createGlyphWidths, type GlyphAdvance } from "./glyphWidths";
 import { measureCells, type MeasurableTerminal } from "./metrics";
 import type { ScreenPoint } from "./tappedLink";
 import { isSoftKeyboardOpen } from "../ui/softKeyboard";
+import { unscaledTextSize } from "../ui/systemTextScale";
 
 
 export const overlayClass = "sshc-select-overlay";
@@ -140,9 +141,9 @@ export function attachSelectionOverlay(
       overlay.style.top = `${cells.rect.top - base.top}px`;
       overlay.style.width = `${cells.rect.width}px`;
       overlay.style.height = `${cells.rect.height}px`;
-      overlay.style.lineHeight = `${cells.cellHeight}px`;
+      overlay.style.lineHeight = unscaledTextSize(`${cells.cellHeight}px`);
       overlay.style.fontFamily = cells.font.family;
-      overlay.style.fontSize = cells.font.size;
+      overlay.style.fontSize = unscaledTextSize(cells.font.size);
       overlay.style.fontWeight = cells.font.weight;
       overlay.style.fontKerning = "none";
     }

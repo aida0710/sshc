@@ -10,14 +10,14 @@ import { useSoftKeyboardOpen } from "../ui/useSoftKeyboardOpen";
 import type { KeyBarLayout } from "../keybar/keyBarLayout";
 import { isModifierKey, type KeyBarKey, type ModifierKeyName } from "../keybar/keySequences";
 import { KeyFace, spokenKeyName } from "../keybar/KeyFace";
-import { keyBarKeyGap } from "../keybar/keyBarStyles";
+import { keyBarKeyGap, keyBarKeyWidth } from "../keybar/keyBarStyles";
 import { playHaptic } from "../android/haptics";
 import { useScrollGoesOn } from "../ui/useScrollGoesOn";
 import { useKeyBarFit } from "./useKeyBarFit";
 
 // キーは、行がスクロールしたときにキーの境目で止まるよう、スクロールの止まる所（snap-start）にする。
 const keyShape =
-  `h-11 min-w-0 snap-start rounded-inset font-mono text-xs active:bg-select-fill ${keyBarKeyGap}`;
+  `h-11 ${keyBarKeyWidth} snap-start rounded-inset font-mono text-xs active:bg-select-fill ${keyBarKeyGap}`;
 // キーの幅の下限（px）。幅 360px のスマホ（行は左右の余白を除いて 340px）で、既定の段の9個と「…」が全部入る幅である。
 // ほかの所の押す所の 44px にすると、そのスマホではキーが隠れる。キーバーのキーは、プログラムが待っているあいだに
 // 手を伸ばすものなので、隠さない。幅 412px のスマホでは、行を等しく分けるので、これまでどおり 39px になる。
@@ -268,7 +268,7 @@ function BarKeyButton({ barKey, onPress }: { barKey: KeyBarKey; onPress: (key: K
       onPointerDown={pressKeyDown}
       onMouseDown={keepKeyboardAsIs}
       onClick={() => onPress(barKey)}
-      className={`${keyShape} ${idleKey} truncate px-0.5`}
+      className={`${keyShape} ${idleKey} truncate`}
     >
       <KeyFace barKey={barKey} iconClassName="size-4" />
     </button>

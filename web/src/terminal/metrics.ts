@@ -146,7 +146,8 @@ export function measureCells(view: MeasurableTerminal): CellMetrics | null {
     cellHeight: perRow(rect.height, view.rows),
     font: {
       family: font?.fontFamily ?? style.fontFamily,
-      size: font?.fontSize === undefined ? style.fontSize : `${font.fontSize}px`,
+      // 行の計算値には OS のフォントサイズの拡大が掛かるので、DOM で描いているあいだも設定の大きさを使う。
+      size: view.options?.fontSize === undefined ? style.fontSize : `${view.options.fontSize}px`,
       weight: font?.fontWeight === undefined ? style.fontWeight : String(font.fontWeight),
       letterSpacing: font?.letterSpacing === undefined ? style.letterSpacing : `${font.letterSpacing}px`,
     },
