@@ -1131,10 +1131,9 @@
      ほかの指定と重ねてさらに左へ出すと、開く動きの前半が画面の外で進み、見える動きが短くなる。 */
   transform: translateX(-100%);
   box-shadow: none;
-  /* 閉じる動き。移動で出たものが消える長さにする。影は、板が画面の外へ出てから消す。 */
-  transition:
-    transform var(--transition-duration-exit) var(--ease-exit),
-    box-shadow 0s var(--transition-duration-exit);
+  /* 閉じる動き。移動で出たものが消える長さにする。影は動かさず、閉じ始めにすぐ消す。遅らせて消すと、指で閉じて
+     止まったあとや、動きを減らす設定のときに、画面の左の端のすぐ外にある板の影が、画面の中に残って見える。 */
+  transition: transform var(--transition-duration-exit) var(--ease-exit);
   /* 指に合わせて位置を書き換える（useNavigationSwipe）。自分のレイヤーを持たせないと、指が動くたびに中身を描き直し、
      画素の多いスマホでは指に遅れる。 */
   will-change: transform;
