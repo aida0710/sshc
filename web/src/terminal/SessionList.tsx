@@ -23,6 +23,7 @@ import { rowMenuOpenedAt, type RowMenu } from "../ui/rowMenu";
 import { useSessionClosing } from "./sessionClosingContext";
 import { sessionMotionAttributes } from "./sessionMotion";
 import { isImeComposing } from "../ui/imeComposition";
+import { selectAllOnFocus } from "../ui/selectAllOnFocus";
 import { usePendingResult } from "../ui/usePendingResult";
 import { maxSessionTitleLength, withinSessionTitleLength } from "./sessionTitleLength";
 import { useSessionHoverCardEnabled, useSessionHoverCardRows } from "./sessionHoverCardContext";
@@ -318,6 +319,7 @@ export function SessionList({
                       {rowBody(
                         <input
                           autoFocus
+                          onFocus={selectAllOnFocus}
                           aria-label={t("terminal.renameLabel", { title: session.title })}
                           {...(renameNote === "" ? {} : { "aria-describedby": renameNoteId })}
                           {...(renameProblem === "" ? {} : { "aria-invalid": true })}

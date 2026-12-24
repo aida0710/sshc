@@ -4,7 +4,8 @@ import { useTranslate } from "../i18n/context";
 import { control, hintText } from "../ui/form";
 import { Button } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
-import { asciiTextEntry } from "../ui/softKeyboard";
+import { selectAllOnFocus } from "../ui/selectAllOnFocus";
+import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
@@ -66,7 +67,8 @@ export function ConnectionActionPanel({
       submitLabel: t("host.rename"),
       busyLabel: t("busy.renaming"),
       run: () => onRename(renameTo.trim()),
-      body: <input {...asciiTextEntry} id={fieldId} value={renameTo} onChange={(event) => setRenameTo(event.target.value)} className={`${control} font-name`} />,
+      // スマホでは、開いただけでキーボードが画面を覆わないよう、フォーカスしない。
+      body: <input {...asciiTextEntry} id={fieldId} autoFocus={!hasOnScreenKeyboard()} onFocus={selectAllOnFocus} value={renameTo} onChange={(event) => setRenameTo(event.target.value)} className={`${control} font-name`} />,
       hint: "",
     },
     group: {
