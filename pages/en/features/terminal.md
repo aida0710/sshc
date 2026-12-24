@@ -321,6 +321,23 @@ On a phone held upright, tapping the session name in the terminal's top bar lays
 - With the operating system's reduce motion setting on, nothing shrinks or grows.
 - A pinch on the terminal changes the text size, so a pinch does not open the tiles. They do not open on a phone held sideways or on a PC.
 
+### Session details on the right
+
+On a computer, **Session details** at the right of the terminal's heading shows the details of the selected session on the right of the screen. Press it again to close them. They start closed, and each browser remembers whether they are open.
+
+In a [split view](split-view.md), open them with **Show session details** in a pane's **…** menu. They follow the pane you are using.
+
+| Item | What it shows |
+|---|---|
+| Changed files | The files Claude Code has changed, with the lines added and removed. The last one changed is at the top. Press one to open its [preview](#previewing-a-path) |
+| Port forwarding | The [port forwards](#port-forwarding) of this session. A forward that is not working shows why |
+| Working directory | The folder the shell is in. In a session opened from a saved connection, press it to open the folder in SFTP |
+| Destination | The connection's name, and the VPN it goes through |
+
+**Changed files** appears only in a session [whose chat is available](#when-the-chat-is-available). It counts what the chat has loaded, and only the changes Claude Code made with its file-editing tools: files changed by a command are not counted. Lines add up with each change, so the numbers can differ from a Git diff.
+
+The details are not shown in a window narrower than 1280px or on a phone. Opening them makes the terminal narrower, so when there is no longer room for **Side by side**, only the terminal is shown.
+
 ### Keep screen on
 
 **Keep screen on**, under the heading that names the preset in a terminal's "…" menu, keeps the screen from turning off while Terminal is shown (Screen Wake Lock API). It applies to every terminal and is saved in the preset the client (the machine that shows the screen) uses. It appears only when the browser opened sshc over HTTPS or `localhost`.

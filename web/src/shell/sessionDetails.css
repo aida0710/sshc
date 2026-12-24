@@ -1,0 +1,33 @@
+/* PC のターミナルの右の、セッションの詳細の列（SessionDetailsPane.tsx）。サイドバーと同じく、開いている割合を動かして
+   滑らせ、枠と影を持たずにページの地に載せる。 */
+@property --session-details-openness {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.sshc-app-layout {
+  --session-details-width: 17.5rem;
+}
+.sshc-app-layout[data-session-details="shown"] {
+  --session-details-openness: 1;
+}
+/* 列を出せる幅は terminal/sessionDetailsColumn.ts の sessionDetailsFitQuery が決める。足りなければ、列そのものが無い。 */
+.sshc-app-layout:has(> [data-session-details-pane]) {
+  --inspector-column: calc(var(--session-details-width) * var(--session-details-openness));
+}
+[data-session-details-pane] {
+  min-width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--transition-duration-exit) var(--ease-standard),
+    visibility var(--transition-duration-move);
+  /* 列が狭くなっている間も、中の行を折り返さない。 */
+  > * { width: var(--session-details-width); }
+}
+[data-session-details="shown"] > [data-session-details-pane] {
+  visibility: visible;
+  opacity: 1;
+}

@@ -5,6 +5,7 @@ import { MenuChoiceItem, MenuGroup, MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
 import { isScreenWakeLockSupported, saveKeepScreenAwake, useKeepScreenAwake } from "./keepScreenAwake";
 import { saveTouchMode, useDetectedTouchMode, useTouchMode, type FixedTouchMode } from "./touchMode";
+import type { SessionDetailsColumn } from "./sessionDetailsColumn";
 import type { PaneEdge } from "../splitView/layout";
 import type { MovingPane, SplitPaneControls } from "../splitView/paneControls";
 import { useSettingScopeLabel } from "../settings/SettingScopeTag";
@@ -24,6 +25,7 @@ export function TerminalOverflowMenu({
   onRemoveFromSplit,
   splitPane,
   onSearch,
+  sessionDetails,
   splitRefusal,
   triggerRef,
 }: {
@@ -45,6 +47,8 @@ export function TerminalOverflowMenu({
   splitPane?: Pick<SplitPaneControls, "moving" | "focusMode" | "onMove" | "onFocusMode"> | undefined;
   // onSearch is offered here on a phone, whose top bar keeps only the other actions.
   onSearch?: (() => void) | undefined;
+  // sessionDetails は、右のセッションの詳細の列である。見出しにボタンがあるときと、列を出せないときは undefined。
+  sessionDetails?: Pick<SessionDetailsColumn, "open" | "toggle"> | undefined;
   // splitRefusal は、このターミナルの edge の側に何も置けない理由である。置けるときは undefined。
   splitRefusal?: ((edge: PaneEdge) => string | undefined) | undefined;
   triggerRef: RefObject<HTMLElement | null>;
@@ -85,6 +89,9 @@ export function TerminalOverflowMenu({
         <MenuItem onSelect={action(onRemoveFromSplit)}>
           {t("splitView.remove")}
         </MenuItem>
+      )}
+      {sessionDetails === undefined ? null : (
+        <MenuItem onSelect={action(sessionDetails.toggle)}>{t(sessionDetails.open ? "sessionDetails.hide" : "sessionDetails.show")}</MenuItem>
       )}
       {onQuickCommands === undefined ? null : (
         <MenuItem onSelect={action(onQuickCommands)}>

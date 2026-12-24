@@ -23,6 +23,8 @@ import { connectionFormLocation, connectionLocation } from "./routing/connection
 import { snippetLocation } from "./routing/snippetRoute";
 import { AppHeader } from "./shell/AppHeader";
 import { SettingsSidebar } from "./shell/SettingsSidebar";
+import { SessionDetailsPane } from "./shell/SessionDetailsPane";
+import { SessionDetailsColumnContext, sessionDetailsFitQuery, sessionDetailsShown, type SessionDetailsColumn } from "./terminal/sessionDetailsColumn";
 import { useLocationBeforeSettings } from "./shell/useLocationBeforeSettings";
 import { AppNavigation } from "./shell/AppNavigation";
 import { configApi } from "./api/config";
@@ -328,6 +330,14 @@ export function App({
   const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLDivElement | null>(null);
   const [phoneBackSlot, setPhoneBackSlot] = useState<HTMLDivElement | null>(null);
   const [settingsPagesSlot, setSettingsPagesSlot] = useState<HTMLDivElement | null>(null);
+  const [sessionDetails, setSessionDetails] = useStoredValue(sessionDetailsShown);
+  const [sessionDetailsSlot, setSessionDetailsSlot] = useState<HTMLDivElement | null>(null);
+  const sessionDetailsFit = useMediaQuery(sessionDetailsFitQuery);
+  const sessionDetailsColumn: SessionDetailsColumn | null = mobileLayout || !sessionDetailsFit ? null : {
+    open: sessionDetails === "shown",
+    toggle: () => setSessionDetails(sessionDetails === "shown" ? "hidden" : "shown"),
+    slot: sessionDetailsSlot,
+  };
   const pageChrome = useMemo<PageChrome>(() => ({
     inspectorToggle: inspector === null || mobileLayout ? null : (
       <span className="shrink-0 [&>button]:h-8">
@@ -623,6 +633,7 @@ export function App({
               "--hidden-navigation-width": hiddenNavigationWidth,
             } as CSSProperties
           }
+          data-session-details={sessionDetails}
           // 列の幅は shell/navigation.css が決める。
           className={`sshc-app-layout grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] ${
             inspector !== null && inspectorOpen ? "lg:[--inspector-column:17rem]" : ""
@@ -728,6 +739,7 @@ export function App({
               <div className="relative min-h-0 flex-1 overflow-hidden">
                 {terminalScreenMounted ? (
                   <div className={terminalFace ? "h-full" : "hidden"}>
+                    <SessionDetailsColumnContext.Provider value={sessionDetailsColumn}>
                     <TerminalScreen
                       visible={terminalFace}
                       splitView={splitView}
@@ -751,6 +763,7 @@ export function App({
                       jumping={sessionJump.jumping !== null}
                       showings={terminalShowings}
                     />
+                    </SessionDetailsColumnContext.Provider>
                   </div>
                 ) : null}
                 <PageChromeContext.Provider value={pageChrome}>
@@ -808,6 +821,7 @@ export function App({
               </div>
             ) : <RouteSkeleton />}
           </main>
+          {terminalFace && sessionDetailsColumn !== null && activeSessionId !== null ? <SessionDetailsPane open={sessionDetailsColumn.open} slotRef={setSessionDetailsSlot} /> : null}
           {inspector !== null && inspectorOpen ? (
             <InspectorPane label={inspector.label} underTopBar={mobileLayout && !terminalTopBar} onClose={() => setInspectorOpen(false)} paneRef={inspectorPanelRef}>
               {inspector.body}

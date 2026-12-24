@@ -10,6 +10,7 @@
 @import "./ui/pageMotion.css";
 /* PC のサイドバーの面と、開閉の動き。 */
 @import "./shell/navigation.css";
+@import "./shell/sessionDetails.css";
 
 /* 押せない要素は、載せても押しても見た目を変えない。hover と active の指定を、:disabled の
    ときと、処理を待っているボタン（ui/surface.tsx の Button の busy。disabled にせず aria-disabled で伝える）では
