@@ -114,6 +114,10 @@ func isLoopback(host string) bool {
 
 // forwards は、ひとつのセッションが開いた転送の全体である。
 type forwards struct {
+	// retrying は、開き直す操作を1つずつにする。同じ転送を2つの画面から同時に開き直しても、あとの操作は、
+	// 先の操作が開いた転送を見る。
+	retrying sync.Mutex
+
 	mutex  sync.Mutex
 	opened []managedForward
 	next   uint64
@@ -121,7 +125,9 @@ type forwards struct {
 }
 
 type managedForward struct {
-	view     terminal.Forward
+	view terminal.Forward
+	// spec は、開けなかった転送を同じ中身で開き直すために残す。agent の転送では空。
+	spec     ForwardSpec
 	listener net.Listener
 	// resource owns an agent connection or a remote listener and its active sockets.
 	resource io.Closer
@@ -132,13 +138,28 @@ func (f *forwards) nextID() string {
 	return "pf-" + strconv.FormatUint(f.next, 10)
 }
 
-func (f *forwards) note(entry terminal.Forward) {
+// note は、listener を持たない転送（開けなかったもの）を一覧に載せる。
+func (f *forwards) note(entry managedForward) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	if entry.ID == "" {
-		entry.ID = f.nextID()
+	f.place(entry)
+}
+
+// place は、転送を一覧に載せ、その ID を返す。ID のある転送は、一覧の同じ ID の項目と入れ替える。
+// mutex を持って呼ぶ。
+func (f *forwards) place(entry managedForward) string {
+	if entry.view.ID == "" {
+		entry.view.ID = f.nextID()
+		f.opened = append(f.opened, entry)
+		return entry.view.ID
 	}
-	f.opened = append(f.opened, managedForward{view: entry})
+	for at := range f.opened {
+		if f.opened[at].view.ID == entry.view.ID {
+			f.opened[at] = entry
+			break
+		}
+	}
+	return entry.view.ID
 }
 
 func (f *forwards) list() []terminal.Forward {
@@ -201,13 +222,13 @@ const (
 // openFromConfig は、設定の転送を1つ開き、その結果を接続ログへ1行書く。
 // 開けなかった転送も、理由を読めるよう一覧に残す。
 func (f *forwards) openFromConfig(client *ssh.Client, spec ForwardSpec, trace *tracer) {
-	entry, err := f.listen(client, spec, forwardFromConfig)
+	entry, err := f.listen(client, spec, newForwardEntry(spec, forwardFromConfig))
 	switch {
 	case errors.Is(err, terminal.ErrNotConnected):
 		// 接続がもう閉じているので、一覧にもターミナルにも残す先が無い。
 		return
 	case err != nil:
-		f.note(entry)
+		f.note(managedForward{view: entry, spec: spec})
 		trace.announce("%sのポート転送を開始できませんでした：%s", listenPlace(spec), describeListenFailure(entry.Problem, err))
 		trace.say(connectionlog.Detailed, "失敗の詳細：%v", err)
 	default:
@@ -218,22 +239,59 @@ func (f *forwards) openFromConfig(client *ssh.Client, spec ForwardSpec, trace *t
 // startTemporary は、ユーザーが接続中に求めた一時転送を開く。失敗は呼び出し元へ返す
 // だけにし、誤解を招く項目を一覧に残さない。
 func (f *forwards) startTemporary(client *ssh.Client, spec ForwardSpec) (terminal.Forward, error) {
-	return f.listen(client, spec, forwardTemporary)
+	return f.listen(client, spec, newForwardEntry(spec, forwardTemporary))
 }
 
-// listen は、転送の listener を1つ開いて一覧に載せ、届く接続を流し始める。
+// retry は、開けなかった転送を、一覧の同じ項目のまま開き直す。もう開いている転送は、そのまま返す。
+// また開けなければ、項目の理由を新しいものに替える。
+func (f *forwards) retry(client *ssh.Client, id string) (terminal.Forward, error) {
+	f.retrying.Lock()
+	defer f.retrying.Unlock()
+	known, found := f.find(id)
+	switch {
+	case !found:
+		return terminal.Forward{}, terminal.ErrForwardNotFound
+	case known.view.Problem == "":
+		return known.view, nil
+	case known.view.Kind == terminal.ForwardAgent:
+		// agent の転送は、シェルを始める前に接続先へ求める。始まったシェルには足せない。
+		return terminal.Forward{}, terminal.ErrForwardUnavailable
+	}
+	entry, err := f.listen(client, known.spec, known.view)
+	if err != nil && !errors.Is(err, terminal.ErrNotConnected) {
+		f.note(managedForward{view: entry, spec: known.spec})
+	}
+	return entry, err
+}
+
+func (f *forwards) find(id string) (managedForward, bool) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	for _, entry := range f.opened {
+		if entry.view.ID == id {
+			return entry, true
+		}
+	}
+	return managedForward{}, false
+}
+
+// newForwardEntry は、まだ一覧に載せていない転送の項目を作る。
+func newForwardEntry(spec ForwardSpec, origin forwardOrigin) terminal.Forward {
+	return terminal.Forward{
+		Kind: spec.Kind, Listen: spec.Address(), To: spec.To,
+		Temporary: origin == forwardTemporary,
+	}
+}
+
+// listen は、転送の listener を1つ開いて entry を一覧に載せ、届く接続を流し始める。
 // 開けなかったときは、Problem に理由を入れた項目を一覧に載せずに返す。
-func (f *forwards) listen(client *ssh.Client, spec ForwardSpec, origin forwardOrigin) (terminal.Forward, error) {
+func (f *forwards) listen(client *ssh.Client, spec ForwardSpec, entry terminal.Forward) (terminal.Forward, error) {
 	var listener net.Listener
 	var err error
 	if spec.Kind == terminal.ForwardRemote {
 		listener, err = listenRemoteForward(client, spec.Address())
 	} else {
 		listener, err = net.Listen("tcp", spec.Address())
-	}
-	entry := terminal.Forward{
-		Kind: spec.Kind, Listen: spec.Address(), To: spec.To,
-		Temporary: origin == forwardTemporary,
 	}
 	if err != nil {
 		entry.Problem = ListenProblem(err)
@@ -255,16 +313,16 @@ func (f *forwards) listen(client *ssh.Client, spec ForwardSpec, origin forwardOr
 		}
 		return terminal.Forward{}, terminal.ErrNotConnected
 	}
-	entry.ID = f.nextID()
+	entry.Problem = ""
 	entry.Listen = listener.Addr().String()
-	managed := managedForward{view: entry, listener: listener}
+	managed := managedForward{view: entry, spec: spec, listener: listener}
 	var remote *remoteForward
 	if spec.Kind == terminal.ForwardRemote {
 		remote = newRemoteForward(listener, spec.To, client)
 		managed.listener = nil
 		managed.resource = remote
 	}
-	f.opened = append(f.opened, managed)
+	entry.ID = f.place(managed)
 	f.mutex.Unlock()
 	if remote != nil {
 		go remote.accept()
@@ -427,7 +485,7 @@ func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session
 	if connector == nil || connector.Address() == "" {
 		entry.Problem = terminal.ForwardProblemAgentUnreachable
 		trace.announce("%s。接続できるssh-agentがありません。", agentForwardingFailedNotice)
-		f.note(entry)
+		f.note(managedForward{view: entry})
 		return
 	}
 	conn, err := connector.Connect(ctx)
@@ -436,21 +494,21 @@ func (f *forwards) forwardAgent(ctx context.Context, client *ssh.Client, session
 		// 理由は agent の実装が書いた文で、改行を含みうる。announce は行ごとに
 		// 接続ログの印を付け、CRLF で終える。
 		trace.announce("%s。ssh-agentに接続できません：%v", agentForwardingFailedNotice, err)
-		f.note(entry)
+		f.note(managedForward{view: entry})
 		return
 	}
 	if err := agent.ForwardToAgent(client, agent.NewClient(conn)); err != nil {
 		entry.Problem = terminal.ForwardProblemFailed
 		trace.announce("%s：%v", agentForwardingFailedNotice, err)
 		_ = conn.Close()
-		f.note(entry)
+		f.note(managedForward{view: entry})
 		return
 	}
 	if err := agent.RequestAgentForwarding(session); err != nil {
 		entry.Problem = terminal.ForwardProblemFailed
 		trace.announce("%s：%v", agentForwardingFailedNotice, err)
 		_ = conn.Close()
-		f.note(entry)
+		f.note(managedForward{view: entry})
 		return
 	}
 	trace.announce("ssh-agent転送を開始しました。")

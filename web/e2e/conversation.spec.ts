@@ -1304,3 +1304,41 @@ test("a half-written message stays with its session until it is sent, the sessio
   await expect(page.getByLabel("Master password", { exact: true })).toBeVisible();
   expect(await draftKeys()).toEqual([]);
 });
+
+test("while the chat covers the terminal, nothing opens the terminal's search behind it", async ({ page, installation }) => {
+  await answerConversation(page, []);
+  await openApplication(page, installation);
+  await runClaudeCodeStandIn(page, "state=idle");
+  const find = page.getByRole("button", { name: "Find", exact: true });
+  const searchInput = page.getByRole("textbox", { name: "Search terminal output" });
+  const field = page.getByRole("textbox", { name: "Text to send to Claude Code" });
+  await expect(find).toBeVisible();
+  await find.click();
+  await expect(searchInput).toBeFocused();
+
+  // 検索を開いたままチャットへ切り替えると、検索は閉じ、打つ場所はチャットの入力欄になる。
+  await showView(page, "Chat");
+  await expect(searchInput).toHaveCount(0);
+  await expect(find).toHaveCount(0);
+  await field.click();
+
+  // ショートカットでも開かない。打った文字はチャットの入力欄に入る。
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("draft");
+  await expect(field).toHaveValue("draft");
+  await expect(searchInput).toHaveCount(0);
+
+  // コマンドの検索から選んだときは、開けない理由を伝える。
+  await page.keyboard.press("Control+k");
+  await page.getByRole("searchbox", { name: "Search sessions, hosts, files, snippets and settings" }).fill("terminal search");
+  await page.getByRole("option", { name: /Terminal search/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Switch to the terminal view to search" })).toBeVisible();
+  await expect(searchInput).toHaveCount(0);
+  await expect(field).toBeFocused();
+
+  // ターミナルの表示に戻ると、検索は閉じたままで、もう一度開ける。
+  await showView(page, "Terminal");
+  await expect(searchInput).toHaveCount(0);
+  await find.click();
+  await expect(searchInput).toBeFocused();
+});

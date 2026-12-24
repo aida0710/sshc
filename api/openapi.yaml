@@ -1186,6 +1186,40 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/engines/{alias}/terminal/sessions/{id}/forwards/{forwardId}/retry:
+    post:
+      operationId: remoteEngineRetryTerminalForward
+      description: >-
+        Starts a forward saved on the run target {alias} again when it could not be opened, as retryTerminalForward does.
+        The run target listens for it, not this machine.
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 64 }
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 64 }
+      - name: forwardId
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The run target's sessions after opening the forward
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
   /api/v1/engines/{alias}/terminal/shell-profiles:
     get:
       operationId: remoteEngineListLocalShellProfiles
@@ -2445,6 +2479,32 @@ paths:
       responses:
         "200":
           description: The session list after closing the selected forward
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalSessionList" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/terminal/sessions/{id}/forwards/{forwardId}/retry:
+    post:
+      operationId: retryTerminalForward
+      description: >-
+        Starts a saved forward that could not be opened again, on the session's existing connection and under the same id.
+        A forward that is already open is left as it is. SSH agent forwarding cannot be started again, because it is asked
+        for before the shell starts.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - name: forwardId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        "200":
+          description: The session list after opening the selected forward
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TerminalSessionList" }
@@ -8130,7 +8190,7 @@ components:
         bindings:
           type: object
           additionalProperties: false
-          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, undoCloseSession, nextSession, previousSession, navigateBack, navigateForward, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
+          required: [palette, terminalSearch, copy, paste, previousPrompt, nextPrompt, increaseFontSize, decreaseFontSize, resetFontSize, quickCommands, newSession, closeSession, undoCloseSession, nextSession, previousSession, navigateBack, navigateForward, nextWaitingSession, nextPane, previousPane, splitRight, splitBelow, toggleNavigation, home, sftp, nextRunTarget, previousRunTarget, runTarget1, runTarget2, runTarget3, runTarget4, runTarget5, runTarget6, runTarget7, runTarget8, runTarget9]
           properties:
             palette: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             terminalSearch: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
@@ -8149,6 +8209,7 @@ components:
             previousSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             navigateBack: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             navigateForward: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
+            nextWaitingSession: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             nextPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             previousPane: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }
             splitRight: { type: array, maxItems: 3, items: { type: string, maxLength: 64 } }

@@ -150,6 +150,12 @@ type TerminalViewProps = {
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
+  // offlineNoticeShown は、切れていることを TerminalOfflinePill で知らせるかである。実行先に届かないことをモーダルで
+  // 言っているあいだは、同じことを2つで言わないよう false にする。
+  offlineNoticeShown?: boolean;
+  // engineReachable は、このターミナルのエンジンに、画面が届いているかである。届くようになると、次の再試行を待たずに
+  // ターミナルをつなぎ直す。再試行の間隔は15秒まで延びるので、待つと、つながったあとも切れたように見える。
+  engineReachable?: boolean;
   // onExit は、ストリームが伝えた、プログラムの終わり方を渡す。
   onExit?: (exit: ExitReport) => void;
   // onProgramStateChanged は、プログラムの進み具合（OSC 9;4）が変わったか、プログラムが何をしているか
@@ -254,6 +260,8 @@ export function TerminalView({
   conversationBackgroundColor = "",
   conversationLook = standardConversationLook,
   onScreen = true,
+  offlineNoticeShown = true,
+  engineReachable = true,
   onExit,
   onProgramStateChanged,
   onReconnect,
@@ -365,6 +373,9 @@ export function TerminalView({
   const [reloads, setReloads] = useState(0);
   const [problem, setProblem] = useState("");
   const [link, setLink] = useState<StreamLink>({ phase: "connecting", attempt: 1 });
+  useEffect(() => {
+    if (engineReachable) assembled.current?.link.attachIfWaiting();
+  }, [engineReachable]);
   const recovery = useSessionRecovery({
     onReconnect,
     onStopReconnect,
@@ -443,13 +454,6 @@ export function TerminalView({
   };
   const live = useRef(liveValues);
   live.current = liveValues;
-
-  const search = useTerminalSearch({
-    shortcutActive: searchShortcutActive,
-    region,
-    returnFocus: () => typingPlace.focus(),
-  });
-  useAndroidBackStop({ open: search.open && active, close: search.close });
 
   const [quickCommandsOpen, setQuickCommandsOpen] = useState(false);
   const [quickCommandSelection, setQuickCommandSelection] = useState("");
@@ -550,6 +554,14 @@ export function TerminalView({
   const previewUnderChat = useRef(false);
   previewUnderChat.current = mobile && chatCoversTerminal;
   const typingPlace = useTypingPlace({ terminal, chatCoversTerminal, active, touch: touchTerminal });
+  const search = useTerminalSearch({
+    shortcutActive: searchShortcutActive,
+    covered: chatCoversTerminal,
+    onOpenRefused: () => setTerminalNotice(t("terminal.searchBehindChat")),
+    region,
+    returnFocus: typingPlace.focus,
+  });
+  useAndroidBackStop({ open: search.open && active, close: search.close });
   const composerField = composer.fieldRef;
   const { setCursorAtSecretPrompt } = composer;
 
@@ -813,6 +825,7 @@ export function TerminalView({
   }
 
   const offline = useOfflineCover(session, link);
+  const offlinePillShown = offlineNoticeShown || offline.cover === null;
   // PC のヘッダーは、ターミナルだけを出しているあいだ、余白と同じプログラムの背景色にする。チャットを出しているときは、
   // ヘッダーの下がターミナルだけではないので、色を合わせない。スマホのヘッダーはアプリの上のバーで、ターミナルの
   // カードとは間が空いているので、合わせても1色のペインには見えない。
@@ -825,7 +838,7 @@ export function TerminalView({
       <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
         focus={{ take: () => mobile || (active && !isDismissibleLayerOpen()), giveBack: typingPlace.focus }} />
     </div>
-  ) : (
+  ) : !offlinePillShown ? null : (
     <TerminalOfflinePill
       state={offline}
       session={session}
@@ -858,6 +871,8 @@ export function TerminalView({
       loadingEarlier={conversation.loadingEarlier}
       onLoadEarlier={conversation.loadEarlier}
       programStatus={session.programStatus}
+      screen={conversationScreen}
+      offline={offline.cover !== null}
       mobile={mobile}
       // スマホは、ターミナルの入力欄と同じ設定に従う。PC は、チャットの設定に従う。
       enterSends={mobile ? composerEnterSends : conversationEnterSends}
@@ -879,7 +894,7 @@ export function TerminalView({
     <section ref={region} aria-label={t("terminal.screenLabel", { title: displayTitle })} className="relative isolate flex min-h-0 flex-1 flex-col">
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
         headerDrag={headerDrag} programBackground={headerProgramBackground}>
-        {mobile ? null : (
+        {mobile || chatCoversTerminal ? null : (
           <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
             onClick={search.toggle}>
             <Icon name="search" className="size-4" />
@@ -905,7 +920,7 @@ export function TerminalView({
         )}
         {overflowOpen ? (
           <TerminalOverflowMenu
-            {...(mobile ? {
+            {...(mobile && !chatCoversTerminal ? {
               onSearch: search.toggle,
             } : {})}
             onSplit={onSplit}

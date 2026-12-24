@@ -58,6 +58,9 @@ export type StreamLinkController = {
   // attachAfterExit は、プログラムの終了で止まったリンクを付け直す。終了を受け取っていないリンクと、
   // すでに付け直しているリンクには何もしない。
   attachAfterExit: () => void;
+  // attachIfWaiting は、次の再試行を待っているリンクを、待たずに付け直す。付いているリンク、付けている途中のリンク、
+  // ユーザーが止めたリンクには何もしない。
+  attachIfWaiting: () => void;
   currentStream: () => TerminalStream | null;
   // send は、打ったもの・貼り付けたものを今のストリームへ送る。最初のストリームが付く前に打ったものは、付くまで持ち、
   // 付いたら打った順に送る。届いたか分からないまま切れたら、つなぎ直したときに inputMayBeLost で伝える。
@@ -267,6 +270,9 @@ export function createStreamLink(options: StreamLinkOptions): StreamLinkControll
     },
     attachAfterExit: () => {
       if (ended && !closed) connect();
+    },
+    attachIfWaiting: () => {
+      if (waiting && !halted()) connect();
     },
     currentStream: () => stream ?? replacing,
     send: (data) => {

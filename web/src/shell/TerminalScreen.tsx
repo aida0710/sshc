@@ -26,6 +26,8 @@ import { maximumSplitGroups } from "../splitView/splitGroups";
 import { splitRoomRefusalKey } from "../splitView/splitRoomRefusal";
 import { RunTargetConnectingPanel } from "../terminal/RunTargetConnectingPanel";
 import { RunTargetRefusalPanel } from "../terminal/RunTargetRefusalPanel";
+import { refusalOverTerminals } from "../terminal/refusalOverTerminals";
+import { useDismissibleDisconnection } from "../terminal/useDismissibleDisconnection";
 import type { RunTargetLink } from "../terminal/useRunTargetLink";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useKeepScreenAwake } from "../terminal/keepScreenAwake";
@@ -116,9 +118,12 @@ export function TerminalScreen({
   onOSC52Change: (enabled: boolean) => Promise<void>;
 }) {
   const runTarget = runTargets.selected;
-  // Only an engine on an SSH host refuses a list; this machine's own list
-  // keeps failing quietly.
-  const refusal = runTarget === null ? null : terminalSessions.remoteRefusal;
+  // 一覧を断るのは SSH の接続先のエンジンだけで、このマシンの一覧の失敗はここには出さない。
+  const refusalOver = runTarget === null ? null : refusalOverTerminals(terminalSessions, activeSessionId);
+  // refusal は、ターミナルの画面を隠して出す断りである。画面を残す断り（disconnection）は、その上のモーダルで出す。
+  const refusal = refusalOver === null || refusalOver.screenKept ? null : refusalOver.refusal;
+  const disconnection = useDismissibleDisconnection(runTarget, refusalOver !== null && refusalOver.screenKept ? refusalOver.refusal : null);
+  const shownRefusal = refusal ?? disconnection.shown;
   // Opening a session on this machine shows nothing here: it takes no connection, and a failure stays on the screen it
   // was asked from. Reading its sessions is waited for like a run target's.
   const waitingForEngine = refusal === null && (!terminalSessions.loaded || (runTarget !== null && terminalSessions.opening));
@@ -219,6 +224,8 @@ export function TerminalScreen({
           conversationBackgroundColor={settings.conversationBackgroundColor ?? ""}
           conversationLook={conversationLookOf(settings)}
           onScreen={onScreen && visible}
+          offlineNoticeShown={disconnection.shown === null}
+          engineReachable={refusalOver === null}
           ligatures={settings.ligatures ?? false}
           statusLine={settings.statusLine ?? true}
           commandMarks={settings.commandMarks ?? true}
@@ -277,7 +284,7 @@ export function TerminalScreen({
       // ends above a phone's floating bottom bar so the bar stays usable, and the terminal's key bar and composer
       // would show around the bar. Hidden, not removed, the terminals keep their size and output for when the engine
       // answers again.
-      <div key={runTarget ?? ""} className={refusal === null ? "h-full" : "invisible h-full"} inert={refusal !== null}>
+      <div key={runTarget ?? ""} className={refusal === null ? "h-full" : "invisible h-full"} inert={shownRefusal !== null}>
         <SessionEngineContext.Provider value={shown.runTarget}>
           <TerminalSplitView splitView={shown.splitView} sessions={shown.sessions} retainedTerminals={retainedTerminals} renderTerminal={terminalRenderer(shown, usable)} />
         </SessionEngineContext.Provider>
@@ -297,9 +304,10 @@ export function TerminalScreen({
         onUseThisMachine={() => runTargets.select(null)}
       />
     ) : null}
-    {!visible || runTarget === null || refusal === null ? null : <RunTargetRefusalPanel
+    {!visible || runTarget === null || shownRefusal === null ? null : <RunTargetRefusalPanel
       alias={runTarget}
-      refusal={refusal}
+      refusal={shownRefusal}
+      {...(disconnection.shown === null ? {} : { onDismiss: disconnection.dismiss })}
       refusedAt={terminalSessions.remoteRefusalAt}
       api={runTargets.api}
       localVersion={runTargets.localVersion}

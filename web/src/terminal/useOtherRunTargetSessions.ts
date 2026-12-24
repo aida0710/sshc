@@ -24,8 +24,9 @@ export type RunTargetSessions = {
 };
 
 export type OtherRunTargetSessions = {
-  // unread は、このブラウザが前に読んだあとに通知（OSC 9・99・777）を受けたリモートセッションである。選ぶと消える。
-  unread: ReadonlySet<string>;
+  // unread は、このブラウザが前に読んだあとに、セッションが通知（OSC 9・99・777）を受けたエンジンである。null は
+  // このマシン。選ぶと消える。
+  unread: ReadonlySet<string | null>;
   others: readonly RunTargetSessions[];
 };
 
@@ -58,19 +59,18 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
   // listShown は、状態ごとの並びが、ほかのエンジンのセッションを出しているか。
   listShown: boolean;
 }): OtherRunTargetSessions {
-  const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set());
+  const [unread, setUnread] = useState<OtherRunTargetSessions["unread"]>(() => new Set());
   const [others, setOthers] = useState<readonly RunTargetSessions[]>([]);
-  const seen = useRef(new Map<string, NotificationVersions>());
+  const seen = useRef(new Map<string | null, NotificationVersions>());
   const shown = useRef(selected);
 
   useEffect(() => {
     // The run target now on screen starts over from what it shows; the one left starts over from its next read.
-    if (shown.current !== null) seen.current.delete(shown.current);
-    if (selected !== null) seen.current.delete(selected);
+    seen.current.delete(shown.current);
+    seen.current.delete(selected);
     shown.current = selected;
     // 選んだエンジンは、もうほかのエンジンではない。前に選んでいたものは、次に読んだときに入る。
     setOthers((current) => current.filter((other) => other.runTarget !== selected));
-    if (selected === null) return;
     setUnread((current) => {
       if (!current.has(selected)) return current;
       const next = new Set(current);
@@ -89,16 +89,15 @@ export function useOtherRunTargetSessions({ api, selected, enabled, listShown }:
     // ほかのタブで選び直した画面のプリセットと表示も、ここで追い付く。
     keepChosenScreenPresets(listed);
     const watched = listed.engines.filter((engine) => engine.connected && engine.alias !== selected).map((engine) => engine.alias);
-    for (const alias of [...seen.current.keys()]) {
-      if (!watched.includes(alias)) seen.current.delete(alias);
-    }
     const targets: (string | null)[] = selected === null ? watched : [null, ...watched];
+    for (const runTarget of [...seen.current.keys()]) {
+      if (!targets.includes(runTarget)) seen.current.delete(runTarget);
+    }
     const lists = (await Promise.all(targets.map((runTarget) => readRunTarget(runTarget, reads)))).filter((list): list is RunTargetSessions => list !== null);
     // 読んでいるあいだにエンジンを選び直したら、この読みは選ぶ前のもので、今選んでいるエンジンを含みうる。
     if (!isCurrent() || shown.current !== selected) return;
-    const notified: string[] = [];
+    const notified: (string | null)[] = [];
     for (const list of lists) {
-      if (list.runTarget === null) continue;
       const noted = noteNotificationVersions(seen.current.get(list.runTarget), list.sessions);
       seen.current.set(list.runTarget, noted.seen);
       if (noted.notified) notified.push(list.runTarget);

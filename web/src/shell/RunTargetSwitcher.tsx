@@ -144,7 +144,7 @@ export function RunTargetSwitcher({
           <span className="min-w-0 grow">
             <span className="flex min-w-0 items-center gap-1.5">
               <span title={name} className={`min-w-0 truncate font-name text-sm ${chosen ? "font-semibold text-accent" : "text-ink"}`}>{name}</span>
-              {alias !== null && targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
+              {targets.unread.has(alias) ? <UnreadMark label={t("runTarget.unread")} /> : null}
             </span>
             <span className={`block truncate text-2xs leading-[14px] ${chosen && link.phase === "refused" ? "text-danger" : "text-ink-faint"}`}>{note}</span>
           </span>

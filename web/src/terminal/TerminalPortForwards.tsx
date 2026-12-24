@@ -3,7 +3,7 @@ import { configApi } from "../api/config";
 import { terminalSessionsApi, type TerminalForward, type TerminalSession, type TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { forwardDirective, validForwardDestination, validForwardPort, type PortForwardKind } from "../forwarding/portForwarding";
-import { describeForwardFailure, describeForwardProblem } from "./forwardProblem";
+import { describeForwardFailure, describeForwardProblem, specificForwardProblem } from "./forwardProblem";
 import { savedConnectionOf, terminalSubtitle } from "./terminalPresentation";
 import { ForwardRoute } from "../forwarding/ForwardRoute";
 import { CopyButton } from "../ui/CopyButton";
@@ -15,7 +15,7 @@ import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 
-type ForwardApi = Pick<TerminalSessionsApi, "startTerminalForward" | "stopTerminalForward">;
+type ForwardApi = Pick<TerminalSessionsApi, "startTerminalForward" | "retryTerminalForward" | "stopTerminalForward">;
 type SaveApi = Pick<typeof configApi, "overview" | "host" | "save">;
 
 export function TerminalPortForwards({
@@ -43,7 +43,8 @@ export function TerminalPortForwards({
   useInputLostOnLock(listenPort !== "" || destination !== "");
   const [save, setSave] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [stopping, setStopping] = useState("");
+  // changing は、停止しているか、もう一度開始している転送の ID である。
+  const [changing, setChanging] = useState("");
   // 始めた・止めたことはトーストで知らせる（済んだ操作の結果は、画面に出し続けない）。
   const showToast = useToast();
   const [error, setError] = useState("");
@@ -93,20 +94,28 @@ export function TerminalPortForwards({
     }
   }
 
-  async function stop(forward: TerminalForward) {
-    if (forward.id === "") return;
-    setStopping(forward.id);
+  async function change(forward: TerminalForward, operation: "retry" | "stop") {
+    setChanging(forward.id);
     setError("");
     try {
-      const listed = await api.stopTerminalForward(session.id, forward.id);
+      const listed = operation === "retry"
+        ? await api.retryTerminalForward(session.id, forward.id)
+        : await api.stopTerminalForward(session.id, forward.id);
       const current = listed.sessions.find((candidate) => candidate.id === session.id);
       setForwards(current?.forwards ?? []);
-      showToast(t("terminal.forwardStopped"), { tone: "success" });
+      showToast(t(operation === "retry" ? "terminal.forwardStarted" : "terminal.forwardStopped"), { tone: "success" });
       await onChanged?.();
     } catch (caught) {
-      setError(describeForwardFailure(t, caught));
+      const problem = operation === "retry" ? specificForwardProblem(caught) : "";
+      if (problem === "") {
+        setError(describeForwardFailure(t, caught));
+        return;
+      }
+      // 理由は、その転送の行にすでに出している。上の知らせにも書くと、同じ文が2つ並ぶ。
+      setForwards((current) => current.map((shown) => shown.id === forward.id ? { ...shown, problem } : shown));
+      showToast(t("terminal.forwardProblem.failed"));
     } finally {
-      setStopping("");
+      setChanging("");
     }
   }
 
@@ -114,7 +123,7 @@ export function TerminalPortForwards({
     <ModalShell
       labelledBy="terminal-forward-heading"
       onDismiss={() => {
-        if (!busy && stopping === "") onClose();
+        if (!busy && changing === "") onClose();
       }}
       panelClassName="flex max-h-full w-full max-w-2xl flex-col overflow-hidden"
     >
@@ -123,15 +132,15 @@ export function TerminalPortForwards({
             <h2 id="terminal-forward-heading" className="text-base font-semibold text-ink">{t("terminal.portForwarding")}</h2>
             <p className={`mt-1 ${hintText}`}>{t("terminal.forwardDescription", { title })}</p>
           </div>
-          <Button disabled={busy || stopping !== ""} onClick={onClose}>{t("terminal.forwardClose")}</Button>
+          <Button disabled={busy || changing !== ""} onClick={onClose}>{t("terminal.forwardClose")}</Button>
         </header>
 
         <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
           {error === "" ? null : <Notice tone="danger">{error}</Notice>}
           {session.state === "reconnecting" ? <Notice>{t("terminal.forwardPausedReconnect")}</Notice> : null}
 
-          <section aria-labelledby="terminal-forward-active" className="flex flex-col gap-2">
-            <h3 id="terminal-forward-active" className={sectionHeading}>{t("terminal.forwardActive")}</h3>
+          <section aria-labelledby="terminal-forward-list" className="flex flex-col gap-2">
+            <h3 id="terminal-forward-list" className={sectionHeading}>{t("terminal.forwardList")}</h3>
             {forwards.length === 0 ? <p className={hintText}>{t("terminal.forwardNone")}</p> : (
               <Card tone="subtle">
                 {forwards.map((forward) => (
@@ -145,12 +154,16 @@ export function TerminalPortForwards({
                       <p className="mt-1 break-all font-mono text-xs text-ink-muted">{forwardAddress(forward, t)}</p>
                       {forward.temporary || forward.kind === "agent" || forward.problem !== "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardSavedStopHint")}</p>}
                       {forward.problem === "" ? null : <p role="alert" className="mt-1 text-xs text-danger">{describeForwardProblem(t, forward.problem)}</p>}
-                      {forward.problem === "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardRetryHint")}</p>}
+                      {forward.problem !== "" && forward.kind === "agent" ? <p className={`mt-1 ${hintText}`}>{t("terminal.forwardReconnectHint")}</p> : null}
                     </div>
                     <div className="flex shrink-0 gap-2">
                       {forward.kind === "agent" ? null : <CopyButton value={forwardCopyValue(forward)} labelKey="copy.address" small={false} />}
-                      {forward.kind === "agent" || forward.id === "" || forward.problem !== "" ? null : (
-                        <Button kind="danger" busy={stopping === forward.id} busyLabel={t("busy.stopping")} disabled={stopping !== ""} onClick={() => void stop(forward)}>
+                      {forward.kind === "agent" || forward.id === "" ? null : forward.problem !== "" ? (
+                        <Button busy={changing === forward.id} busyLabel={t("busy.starting")} disabled={!connected || changing !== ""} onClick={() => void change(forward, "retry")}>
+                          {t("terminal.forwardRetry")}
+                        </Button>
+                      ) : (
+                        <Button kind="danger" busy={changing === forward.id} busyLabel={t("busy.stopping")} disabled={changing !== ""} onClick={() => void change(forward, "stop")}>
                           {t("terminal.forwardStop")}
                         </Button>
                       )}

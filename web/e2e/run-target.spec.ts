@@ -1051,13 +1051,14 @@ test("keeps the navigation reachable on a phone while the panel is shown", async
   await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "New session", exact: true }).click({ trial: true });
 });
 
-test("hides the terminal behind the panel on a phone when the run target stops answering", async ({ page, installation }) => {
+// 接続が切れただけのときはターミナルを残す（conversation-disconnect.spec.ts）。パネルが覆うのは、そこで直すものがあるときである。
+test("hides the terminal behind the panel on a phone when the run target's vault locks", async ({ page, installation }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const session = {
     id: "bastion-web", kind: "ssh", workspaceId: "default", alias: "web", title: "web",
     startedAt: "2026-10-28T01:00:00Z", state: "connected", problem: "", forwards: [],
   };
-  const remote = await stubRunTarget(page, { refusal: "connectFailed", compatibleVersion: localVersion, sessions: [session] });
+  const remote = await stubRunTarget(page, { refusal: "locked", compatibleVersion: localVersion, sessions: [session] });
   await openApplication(page, installation);
   await page.locator("[data-app-header]").getByRole("button", { name: "Navigation", exact: true }).click();
   // Choosing the engine shows the terminal area, with the session shown last on it.
@@ -1066,7 +1067,7 @@ test("hides the terminal behind the panel on a phone when the run target stops a
   await expect(composer).toBeVisible();
 
   remote.refuse();
-  await expect(page.getByRole("region", { name: "Could not connect to bastion over SSH", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "The vault on bastion is locked", exact: true })).toBeVisible();
   // The panel ends above the floating bottom bar, which keeps its margins: what the terminal has at its bottom (the
   // composer, the key bar) must not show around the bar.
   await expect(composer).toBeHidden();

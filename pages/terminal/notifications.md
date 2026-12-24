@@ -155,6 +155,7 @@ printf '\e]7501;state=working\e\\'; sleep 5; printf '\e]7501;state=done:msg=%s\e
 
 - ワークスペースと、接続しているリモートセッションをまたいで並べます。ほかのリモートセッションの行を押すと、そのリモートセッションに切り替えてから開きます。
 - 行には、状態が変わってからの時間と、プログラムが送信した最新の文を表示します。対応待ちと失敗の文は枠で囲みます。
+- Alt+Shift+Homeを押すたびに、「対応待ち」の次のセッションへ移動します。並べ方がワークスペースごとのときも使用できます。キーは［Settings］→［Keyboard shortcuts］で変更できます（[Keyboard shortcuts](/reference/settings#keyboard-shortcuts)）。
 - PCでサイドバーを非表示にしている間は、対応待ちか失敗のセッションがあると、サイドバーを開くボタンに点を表示します。
 
 ## Claude Codeの状態

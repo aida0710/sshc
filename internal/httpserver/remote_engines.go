@@ -88,6 +88,8 @@ func registerRemoteEngineRoutes(engine *echo.Echo, handlers RemoteEngineHandlers
 	// （remote_terminal_forwards.go）。
 	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/forwards", handlers.StartRunTargetForward)
 	engine.DELETE("/api/v1/engines/:alias/terminal/sessions/:id/forwards/:forwardId", handlers.StopRunTargetForward)
+	// 開き直すのは実行先の設定に保存した転送である。実行先で待ち受けるので、このマシンの中継は無い。
+	engine.POST("/api/v1/engines/:alias/terminal/sessions/:id/forwards/:forwardId/retry", handlers.ForwardTerminal)
 	engine.GET("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)
 	engine.POST("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)
 	engine.DELETE("/api/v1/engines/:alias/terminal/restore", handlers.ForwardTerminal)

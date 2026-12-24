@@ -32,6 +32,7 @@ import { useColumnWidth } from "./ui/useColumnWidth";
 import { useStoredValue } from "./ui/useStoredValue";
 import { releaseHeldDrafts } from "./routing/draftsAcrossLock";
 import { useSectionRoute } from "./routing/useSectionRoute";
+import { refusalOverTerminals } from "./terminal/refusalOverTerminals";
 import { useTerminalSessions } from "./terminal/sessions";
 import { useForgetClosedComposerDrafts } from "./terminal/useForgetClosedComposerDrafts";
 import { useTerminalWorkspaces } from "./terminal/useTerminalWorkspaces";
@@ -61,6 +62,7 @@ import { notificationsComeFromAndroid } from "./ui/browserNotifications";
 import { seenOn, useSeenProgramStatus } from "./terminal/useSeenProgramStatus";
 import { useSessionListGrouping } from "./terminal/sessionListGrouping";
 import { useActivityNeedsAttention, useActivitySources, useSelectedRunTargetActivity } from "./terminal/useSessionActivity";
+import { useShowNextWaitingSession } from "./terminal/useShowNextWaitingSession";
 import { useSidebarSessionOrder } from "./terminal/useSidebarSessionOrder";
 import { useShowSessionOnRunTarget } from "./terminal/useShowSessionOnRunTarget";
 import { useClosedSessionCheck } from "./terminal/useClosedSessionCheck";
@@ -291,10 +293,10 @@ export function App({
   });
   // The terminals draw with the preset this machine uses and the global settings.
   const terminalSettings = useTerminalSettings();
-  // A phone shows the terminal's own top bar instead of the app header and the bottom tabs only
-  // while a session can be used: with none open, or while the run target refuses (the panel makes
-  // the terminal inert), the app header keeps the navigation reachable.
-  const terminalTopBar = mobileLayout && terminalFace && activeSessionId !== null && terminalSessions.remoteRefusal === null;
+  // スマホで、アプリのヘッダーと下のタブの代わりにターミナルの上のバーを出すのは、セッションを使えるあいだだけにする。
+  // セッションが無いときと、実行先の断りがターミナルの画面を隠すときは、ヘッダーを残して移動できるようにする。
+  const refusalOver = refusalOverTerminals(terminalSessions, activeSessionId);
+  const terminalTopBar = mobileLayout && terminalFace && activeSessionId !== null && (refusalOver === null || refusalOver.screenKept);
   const mobileNavigationShown = state === "ready" && mobileLayout && !terminalTopBar;
   // What sits above the floating bottom bar outside the app's own tree (the toast region) reads its height
   // from the root element too (--mobile-navigation-inset in index.css).
@@ -467,6 +469,7 @@ export function App({
     () => sessionJump.jumping ?? (activeSessionId === null ? null : { runTarget: runTargets.selected, sessionId: activeSessionId }),
     [activeSessionId, runTargets.selected, sessionJump.jumping],
   );
+  const showNextWaitingSession = useShowNextWaitingSession({ sources: activitySources, current: terminalFace ? currentSession : null, show: sessionJump.show });
   const appActionContext: AppActionContext = {
     terminalFace,
     sidebarSessions,
@@ -484,6 +487,7 @@ export function App({
     selectedRunTarget: runTargets.selected,
     chooseRunTarget: chooseRunTargetHere,
     sessionHistory,
+    showNextWaitingSession,
     ...(closedSessionUndo.canUndo ? { undoCloseSession: () => void closedSessionUndo.undoClose() } : {}),
   };
   useAppShortcuts({ enabled: state === "ready", shortcuts, ...appActionContext });

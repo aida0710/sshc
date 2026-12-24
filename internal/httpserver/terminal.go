@@ -114,6 +114,7 @@ func registerTerminalRoutes(engine *echo.Echo, handlers TerminalHandlers) {
 	engine.POST("/api/v1/terminal/sessions/:id/host-key", handlers.AnswerHostKey)
 	engine.POST("/api/v1/terminal/sessions/:id/password-save", handlers.AnswerPasswordSave)
 	engine.POST("/api/v1/terminal/sessions/:id/forwards", handlers.StartForward)
+	engine.POST("/api/v1/terminal/sessions/:id/forwards/:forwardId/retry", handlers.RetryForward)
 	engine.DELETE("/api/v1/terminal/sessions/:id/forwards/:forwardId", handlers.StopForward)
 	engine.GET("/api/v1/terminal/sessions/:id/control", handlers.Control)
 	engine.GET("/api/v1/terminal/sessions/:id/directory", handlers.Directory)
@@ -317,6 +318,20 @@ func checkDestinationParam(c *echo.Context) (checkDestination bool, ok bool) {
 	}
 	parsed, err := strconv.ParseBool(raw)
 	return parsed, err == nil
+}
+
+// RetryForward は、開けなかった保存済みの転送を、今の接続で開き直す。
+func (h TerminalHandlers) RetryForward(c *echo.Context) error {
+	id, sessionOK := sessionIDParam(c)
+	forwardID, forwardOK := identifierParam(c, "forwardId")
+	if !sessionOK || !forwardOK {
+		return problem(c, http.StatusNotFound, "terminal_forward_not_found")
+	}
+	forward, err := h.Registry.RetryForward(id, forwardID)
+	if err != nil {
+		return terminalForwardProblem(c, err, forward.Problem)
+	}
+	return c.JSON(http.StatusOK, h.list())
 }
 
 // StopForward closes one listener without ending the owning terminal session.

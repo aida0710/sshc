@@ -70,11 +70,17 @@ func remoteForwardSession(t *testing.T, settings remoteForwardSettings) (termina
 
 func (fixture *remoteForwardFixture) reservePort(t *testing.T) string {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	return fixture.permit(t, "0")
+}
+
+// permit は、サーバーが port で待ち受けられるようにし、そのポートを返す。"0" なら空いているポートを選ぶ。
+func (fixture *remoteForwardFixture) permit(t *testing.T, port string) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", port))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, port, err := net.SplitHostPort(listener.Addr().String())
+	_, port, err = net.SplitHostPort(listener.Addr().String())
 	if err != nil {
 		_ = listener.Close()
 		t.Fatal(err)
@@ -296,6 +302,33 @@ func TestRemoteForwardDenialIsVisibleWithoutEndingTheSession(t *testing.T) {
 	}
 	if _, err := process.Write([]byte("still connected\r")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestADeniedRemoteForwardCanBeStartedAgainOnceTheServerAllowsIt(t *testing.T) {
+	port := freePort(t)
+	process, fixture := remoteForwardSession(t, remoteForwardSettings{specs: []sshclient.ForwardSpec{{Kind: terminal.ForwardRemote, ListenPort: port, To: echoServer(t)}}})
+	controller := process.(terminal.ForwardController)
+	denied := process.(terminal.Forwarder).Forwards()
+	if len(denied) != 1 || denied[0].Problem != terminal.ForwardProblemRemoteDenied {
+		t.Fatalf("forwards = %#v", denied)
+	}
+	fixture.permit(t, port)
+	if _, err := controller.RetryForward(denied[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	opened := denied[0]
+	opened.Problem = ""
+	if got := process.(terminal.Forwarder).Forwards(); len(got) != 1 || got[0] != opened {
+		t.Fatalf("forwards after the retry = %#v, want %#v", got, opened)
+	}
+	connection := remoteForwardDial(t, "127.0.0.1:"+port)
+	if _, err := io.WriteString(connection, "again"); err != nil {
+		t.Fatal(err)
+	}
+	answer := make([]byte, len("echo:again"))
+	if _, err := io.ReadFull(connection, answer); err != nil || string(answer) != "echo:again" {
+		t.Fatalf("answer through the forward = %q, %v", answer, err)
 	}
 }
 

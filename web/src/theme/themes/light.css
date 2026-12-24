@@ -40,8 +40,8 @@
   /* The icons of pictures and recordings in a file list, so they are found at a glance. */
   --ui-kind-image: #1f7a52;
   --ui-kind-video: #b5541c;
-  --ui-code-bg: #080b0d;
-  --ui-code-fg: #d8dfe4;
+  --ui-code-bg: #f5f5f5;
+  --ui-code-fg: #202020;
   --ui-brand-background: var(--ui-accent);
   --ui-brand-mark: var(--ui-accent-ink);
   --ui-brand-cursor: color-mix(in srgb, var(--ui-accent-ink) 70%, var(--ui-accent));

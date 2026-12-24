@@ -127,3 +127,6 @@ export function conversationLookVariables({ look, mobile, terminalFontStack }: {
     "--conversation-composer-padding": px((composerRowHeight - composerLineHeight) / 2),
   };
 }
+
+// replyTextClass は、Claude の返事の文の大きさ・行の高さ・字体である。書き終えた返事と、書きかけの返事で同じにする。
+export const replyTextClass = "text-(length:--conversation-text-size) leading-(--conversation-line-height) font-(family-name:--conversation-font)";

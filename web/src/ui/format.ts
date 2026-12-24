@@ -88,6 +88,17 @@ export function formatDuration(seconds: number, t: Translate): string {
   });
 }
 
+// formatRunningTime は、いま続いていることの時間を、秒まで数える形で言う（0:42、12:05、1:02:03）。進んでいることが
+// 秒の動きで分かるようにするもので、言語によらない。
+export function formatRunningTime(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / (secondsPerMinute * minutesPerHour));
+  const minutes = Math.floor(whole / secondsPerMinute) % minutesPerHour;
+  const twoDigits = (value: number) => String(value).padStart(2, "0");
+  const rest = twoDigits(whole % secondsPerMinute);
+  return hours === 0 ? `${minutes}:${rest}` : `${hours}:${twoDigits(minutes)}:${rest}`;
+}
+
 // A moment the engine may not have recorded yet. A dash keeps the sentence
 // around it readable instead of leaving a gap where the time would go.
 export function formatOptionalDateTime(value: string | undefined, locale?: string): string {

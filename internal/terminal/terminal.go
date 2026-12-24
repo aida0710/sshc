@@ -78,11 +78,13 @@ type ForwardRequest struct {
 	CheckDestination bool
 }
 
-// ForwardController は接続済みSSHセッション上の一時ポート転送を操作する。
+// ForwardController は接続済みSSHセッション上のポート転送を操作する。
 // 実装しないローカルshellや接続途中のprocessへは公開しない。
 type ForwardController interface {
 	// StartForward は転送を開く。ctx は、転送先を確かめるあいだの待ちを取り消す。
 	StartForward(ctx context.Context, request ForwardRequest) (Forward, error)
+	// RetryForward は、設定に保存した転送のうち開けなかったもの（Problem のある項目）を、同じ ID のまま開き直す。
+	RetryForward(id string) (Forward, error)
 	StopForward(id string) error
 }
 

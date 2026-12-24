@@ -277,6 +277,17 @@ describe("RunTargetSwitcher", () => {
     expect(within(list).getByRole("button", { name: /^r100.*New notifications/ })).toBeInTheDocument();
   });
 
+  it("marks localhost when one of its terminals sent a notification while a remote session is chosen", async () => {
+    const user = userEvent.setup();
+    render(<RunTargetSwitcher targets={targets({ selected: "r100", unread: new Set([null]) })} link={linkState()} aliases={["r100"]} hosts={[]} onShowTerminal={vi.fn()} onOpenConnectionSettings={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /^Choose the remote session engine/ });
+    expect(within(trigger).getByText("Another engine has new notifications")).toBeInTheDocument();
+    await user.click(trigger);
+    const list = screen.getByRole("list", { name: "Engines" });
+    expect(within(list).getByRole("button", { name: /^localhost.*New notifications/ })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: /^r100.*New notifications/ })).toBeNull();
+  });
+
   it("chooses an engine from the list that opens upward", async () => {
     const user = userEvent.setup();
     const state = targets();
