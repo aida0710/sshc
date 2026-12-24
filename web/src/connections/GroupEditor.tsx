@@ -12,7 +12,7 @@ import { Button, Card, Notice } from "../ui/surface";
 import { usePendingResult } from "../ui/usePendingResult";
 import { useToast } from "../ui/useToast";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
-import { defaultFields, draftOf, groupFrom, repeatedFieldKeywords } from "./groupSettingsDraft";
+import { defaultFields, draftOf, groupFrom, repeatedFieldKeywords, sameDraft } from "./groupSettingsDraft";
 import { IconButton } from "../ui/IconButton";
 import { JumpHostField } from "./JumpHostField";
 
@@ -48,7 +48,7 @@ export function GroupEditor({ group, memberCount, actions, folders, savedAliases
   const pendingSave = usePendingResult();
   const saving = pendingSave.pending;
   const [draftError, setDraftError] = useState("");
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const dirty = !sameDraft(draft, saved);
   const parent = parentGroupName(group.name) === "" ? "" : `${parentGroupName(group.name)}/`;
   const label = groupBaseName(group.name);
 

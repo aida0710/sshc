@@ -49,4 +49,14 @@ describe("GroupEditor", () => {
     expect(screen.getByLabelText("Connect through")).toHaveDisplayValue("None (connect directly)");
     expect(screen.queryByLabelText("Connect through (typed)")).not.toBeInTheDocument();
   });
+
+  it("has nothing to save once what was typed into an empty field is deleted again", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await user.type(screen.getByLabelText("User"), "deploy");
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("User"));
+
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
 });
