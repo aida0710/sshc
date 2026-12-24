@@ -337,6 +337,16 @@ describe("SessionList", () => {
     expect(props.onRename).toHaveBeenCalledWith("a", "prod bastion");
   });
 
+  it("starts renaming with the whole name selected, so that typing replaces it", async () => {
+    const user = userEvent.setup();
+    const props = renderList();
+
+    await user.dblClick(screen.getByRole("button", { name: "bastion" }));
+    await user.keyboard("prod{Enter}");
+
+    expect(props.onRename).toHaveBeenCalledWith("a", "prod");
+  });
+
   it("renames a session in place when its row is double-clicked", async () => {
     const user = userEvent.setup();
     const props = renderList();

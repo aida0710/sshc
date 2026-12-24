@@ -18,7 +18,8 @@ import type {
 import { describeBlocker } from "../ui/blockerMessage";
 import { noteLabels } from "./labels";
 import { usePendingResult } from "../ui/usePendingResult";
-import { literalTextEntry } from "../ui/softKeyboard";
+import { selectAllOnFocus } from "../ui/selectAllOnFocus";
+import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
 
 function namedStoredFor(
   phrases: Credential[],
@@ -123,8 +124,11 @@ export function RelocateForm({
     >
       <div>
         <FieldRow label={t("keys.relocateNewName")}>
+          {/* スマホでは、開いただけでキーボードが画面を覆わないよう、フォーカスしない。 */}
           <input {...literalTextEntry}
             className={control}
+            autoFocus={!hasOnScreenKeyboard()}
+            onFocus={selectAllOnFocus}
             value={form.newName}
             onChange={(event) => form.setNewName(event.target.value)}
           />

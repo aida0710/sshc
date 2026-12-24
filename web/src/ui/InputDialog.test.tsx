@@ -98,6 +98,20 @@ describe("InputDialog", () => {
     expect(screen.getByRole("textbox", { name: "New name" })).toHaveFocus();
   });
 
+  it("opens with the whole value selected, so that typing replaces it", async () => {
+    const submit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <InputDialog id="name-heading" heading="Rename" label="New name" initialValue="pelican" submitLabel="Save" busyLabel={null}
+        cancelLabel="Cancel" onSubmit={submit} onCancel={vi.fn()} />,
+    );
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "New name" })).toHaveFocus());
+
+    await user.keyboard("mirage{Enter}");
+
+    expect(submit).toHaveBeenCalledWith("mirage");
+  });
+
   it("opens the value's field with the keyboard the caller asks for", () => {
     render(
       <InputDialog id="name-heading" heading="Rename" label="New name" submitLabel="Save" busyLabel="Saving…" cancelLabel="Cancel" textEntry={asciiTextEntry} onSubmit={vi.fn()} onCancel={vi.fn()} />,

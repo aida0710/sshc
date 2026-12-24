@@ -6,6 +6,7 @@ import { ModalShell } from "./ModalShell";
 import { hasOnScreenKeyboard, type asciiTextEntry } from "./softKeyboard";
 import { ActionArea } from "./ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
+import { useSelectAllOnFirstFocus } from "./selectAllOnFocus";
 
 // InputDialog は、名前など1つの値を尋ねる。
 //
@@ -57,6 +58,8 @@ export function InputDialog({
   const submission = usePendingResult();
   const submitting = submission.pending;
   const inputRef = useRef<HTMLInputElement>(null);
+  // 名前を変えるときは、今の名前が入って開く。全部選んでおき、打てば置き換わるようにする。
+  const selectAllOnFirstFocus = useSelectAllOnFirstFocus();
   const normalized = value.trim();
   const validation = useMemo(() => validate?.(normalized) ?? "", [normalized, validate]);
   const descriptionId = description === undefined ? undefined : `${id}-description`;
@@ -100,6 +103,7 @@ export function InputDialog({
             value={value}
             readOnly={submitting}
             onChange={(event) => setValue(event.target.value)}
+            onFocus={selectAllOnFirstFocus}
             className={`${control} ${entersName ? "font-name" : ""}`}
           />
         </Field>
