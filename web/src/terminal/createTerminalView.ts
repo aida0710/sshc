@@ -15,6 +15,7 @@ import type { operationOptions } from "./terminalOperation";
 import { linkTextNamesTarget, modifierOpensLink, osc8Link } from "./links";
 import type { ScreenPoint } from "./tappedLink";
 import type { TerminalLinkSelection } from "./TerminalLinkPopover";
+import { publishRowTextSize } from "./rowTextSize";
 import { redrawOnceSymbolFontLoads } from "./terminalSymbolFont";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 import { attachWebglWhileShown } from "./webgl";
@@ -105,6 +106,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
   view.open(container);
   const inlineImages = attachInlineImages(view);
   const ligatureDrawing = attachLigatures(view, options.ligatures);
+  const rowTextSize = publishRowTextSize(view);
   const renderer = attachWebglWhileShown(view, {
     enabled: options.webgl,
     backgroundImage: options.backgroundImage,
@@ -123,6 +125,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
       alternateScreen.dispose();
       inlineImages.dispose();
       ligatureDrawing.dispose();
+      rowTextSize.dispose();
       renderer.dispose();
       view.dispose();
     },

@@ -13,11 +13,11 @@ export function KeyFace({ barKey, iconClassName }: { barKey: KeyBarKey; iconClas
       return (
         <span className="flex flex-col items-center">
           <Icon name={face.icon} className="size-3" />
-          <span className="text-2xs leading-3">{face.text}</span>
+          <span className="text-2xs leading-3"><span className="sshc-key-letters">{face.text}</span></span>
         </span>
       );
     default:
-      return <>{face.text}</>;
+      return <span className="sshc-key-letters">{face.text}</span>;
   }
 }
 

@@ -9,6 +9,7 @@ import { LanguageProvider } from "./i18n/context";
 import { AccentProvider } from "./theme/accentContext";
 import { ThemeProvider } from "./theme/context";
 import { MotionProvider } from "./theme/motionContext";
+import { publishSystemTextScale } from "./ui/systemTextScale";
 import { keepArrowKeysInTextFields } from "./ui/textFieldArrowKeys";
 import { ToastProvider } from "./ui/ToastProvider";
 
@@ -28,6 +29,7 @@ for (const type of ["dragover", "drop"] as const) {
 }
 
 keepArrowKeysInTextFields(document);
+publishSystemTextScale(document);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

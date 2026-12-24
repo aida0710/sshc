@@ -8,11 +8,8 @@ import { isSoftKeyboardOpen, literalTextEntry } from "../ui/softKeyboard";
 import { pastedImages } from "./clipboard";
 import { pressesEnterOnly } from "./composerSend";
 import { touchFirstQuery } from "./touchMode";
+import { useComposerHeight } from "./useComposerHeight";
 import { playHaptic } from "../android/haptics";
-
-// The field grows with its text up to this many lines and then scrolls, so the
-// terminal above keeps most of the screen.
-const maximumComposerLines = 4;
 
 const fieldLook = "min-h-11 min-w-0 grow rounded-composer bg-card px-3.5 py-2.5 text-base leading-6 text-ink placeholder:text-ink-faint";
 
@@ -86,17 +83,8 @@ export function TerminalComposer({
     return () => { fieldRef.current = null; };
   }, [fieldRef, masked, visible]);
 
-  // Fit the box to its text. CSS field-sizing is not in every mobile browser yet.
-  useLayoutEffect(() => {
-    const element = textField.current;
-    if (element === null || masked) return;
-    const style = getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight);
-    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
-    element.style.height = "auto";
-    const tallest = Number.isFinite(lineHeight) ? maximumComposerLines * lineHeight + padding : Number.POSITIVE_INFINITY;
-    element.style.height = `${Math.min(element.scrollHeight, tallest)}px`;
-  }, [masked, value, visible]);
+  const shownPlaceholder = placeholder ?? t("terminal.composerPlaceholder");
+  useComposerHeight({ field: textField, text: value === "" ? shownPlaceholder : value, shown: visible && !masked });
 
   if (!visible) return null;
 
@@ -129,7 +117,7 @@ export function TerminalComposer({
         rows={1}
         value={value}
         aria-label={t("terminal.composerField")}
-        placeholder={placeholder ?? t("terminal.composerPlaceholder")}
+        placeholder={shownPlaceholder}
         enterKeyHint={enterSends ? "send" : "enter"}
         onChange={(event) => onChange(event.target.value)}
         onPaste={(event) => {

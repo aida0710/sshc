@@ -20,7 +20,7 @@ async function scrolledBack() {
   element.appendChild(screen);
   host.appendChild(element);
   host.getBoundingClientRect = () => ({ left: 0, top: 0, right: 80, bottom: 90, width: 80, height: 90 }) as DOMRect;
-  const view = { element, rows: buffer.rows, cols: buffer.cols, buffer: buffer.buffer, options: { theme: { foreground: "#dddddd" } } };
+  const view = { element, rows: buffer.rows, cols: buffer.cols, buffer: buffer.buffer, options: { fontSize: 13, theme: { foreground: "#dddddd" } } };
   const offset = createScrollbackOffset(host, view);
   const edge = host.querySelector<HTMLElement>("[data-scrollback-edge-row]")!;
   return { buffer, host, offset, edge };
@@ -41,6 +41,13 @@ describe("createScrollbackOffset", () => {
     expect(edge.style.display).toBe("block");
     expect(edge.style.top).toBe("80px");
     expect(edge.textContent).toBe("line 4");
+  });
+
+  it("OSのフォントサイズを拡大しても、下の端に足す行の字は、マスの大きさのままになる", async () => {
+    const { offset, edge } = await scrolledBack();
+    offset.show(0.25);
+    expect(edge.style.fontSize).toBe("calc(13px / var(--system-text-scale, 1))");
+    expect(edge.style.lineHeight).toBe("calc(20px / var(--system-text-scale, 1))");
   });
 
   it("puts everything back once the rows are on a row", async () => {

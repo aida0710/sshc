@@ -1,4 +1,5 @@
 import { Terminal, type ITerminalOptions } from "@xterm/xterm";
+import { publishRowTextSize } from "./rowTextSize";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 
 // The status line (statusLine.ts) is a terminal of its own, one row as wide as
@@ -38,6 +39,7 @@ export function createStatusLineTerminal(screen: Terminal): StatusLineTerminal {
     if (line === null) {
       line = new Terminal({ cols: screen.cols, rows: 1, scrollback: 0, allowProposedApi: true, allowTransparency: true, disableStdin: true, cursorInactiveStyle: "none" });
       applyCurrentUnicodeWidths(line);
+      publishRowTextSize(line);
       follow();
     }
     return line;
