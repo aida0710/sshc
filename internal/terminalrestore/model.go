@@ -55,6 +55,10 @@ type Session struct {
 	// フラグとその値は空白を含まない（terminal.ProgramLaunch）。起動に付いていたほかの引数（シークレットを含みうる）
 	// は書かない。文字列で持つのは、Session を比べられる値のままにするためである（Save と withoutReopened）。
 	ResumeFlags string `json:"resumeFlags,omitempty"`
+	// Cols と Rows は、止まる前のターミナルの大きさである。開き直しはエンジンが画面より先に始めるので、シェルを同じ
+	// 大きさで始めるために残す。開き直した画面が違う大きさなら、そのあとに画面が送る大きさに変わる。
+	Cols uint16 `json:"cols,omitempty"`
+	Rows uint16 `json:"rows,omitempty"`
 }
 
 // ProgramLaunch は、ResumeProgram を同じ会話で起動し直すのに要るものである。
@@ -105,6 +109,7 @@ func FromReopenings(reopenings []terminal.Reopening) []Session {
 			TmuxSession: reopening.TmuxSession, ResumeProgram: reopening.ResumeProgram,
 			ResumeConversation: reopening.ResumeLaunch.Conversation,
 			ResumeFlags:        strings.Join(reopening.ResumeLaunch.Flags, " "),
+			Cols:               reopening.Size.Cols, Rows: reopening.Size.Rows,
 		})
 	}
 	return sessions

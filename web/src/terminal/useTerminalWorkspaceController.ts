@@ -6,6 +6,7 @@ import type { Section } from "../routing/sectionRoute";
 import { duplicateSessionRequest } from "./duplicateSessionRequest";
 import { useSplitView, type SplitRequest } from "../splitView/useSplitView";
 import type { TerminalSessionsState } from "./sessions";
+import type { OpeningTerminal, TerminalSize } from "./terminalSize";
 import { useClosedSessionUndo } from "./useClosedSessionUndo";
 import { useOpenAfterRemoteUnlock } from "./useOpenAfterRemoteUnlock";
 import { topSessionId } from "./workspaceGrouping";
@@ -21,7 +22,11 @@ type TerminalWorkspaceControllerOptions = {
   closeNavigation: () => void;
   // vaultRevision counts the remote Vault unlocks, for a session refused while it was locked to open after one.
   vaultRevision?: number;
+  // openingSize は、これから開いて画面に出すセッションの、ターミナルの大きさ（shell/useOpeningSize.ts）。
+  openingSize?: (opening: OpeningTerminal) => TerminalSize | null;
 };
+
+const unknownSize = () => null;
 
 export function useTerminalWorkspaceController({
   terminalSessions,
@@ -31,9 +36,10 @@ export function useTerminalWorkspaceController({
   navigate,
   closeNavigation,
   vaultRevision = 0,
+  openingSize = unknownSize,
 }: TerminalWorkspaceControllerOptions) {
   const splitView = useSplitView({ sessions: terminalSessions.sessions, sessionsLoaded: terminalSessions.listReceived, runTarget, maxSessions: terminalSessions.maxSessions });
-  const { selectSession: setActiveSessionId, dispatch: dispatchSplit } = splitView;
+  const { selectSession: setActiveSessionId, dispatch: dispatchSplit, openingPane } = splitView;
   const { activeSessionId } = splitView.state;
   const pendingSessionId = useRef<string | null>(null);
   // The session last shown on each run target (null is this machine), shown
@@ -90,6 +96,15 @@ export function useTerminalWorkspaceController({
   if (activeSessionId !== null) heldTerminals.current = true;
   const terminalScreenMounted = section === "Terminal" || heldTerminals.current;
 
+  // atOpeningSize は、request を、開いてすぐ画面に出すターミナルの大きさで始めるものにする。シェルを既定の80桁で
+  // 始めると、最初のプロンプトを出したあとで幅が変わり、mksh（Android のシェル）はプロンプトの最後の行だけを描き直して
+  // 前半を消す。裏で開くセッションは、出すときの大きさが分からないので、既定の大きさのままにする。
+  const atOpeningSize = useCallback(
+    (request: OpenTerminalSessionRequest, pane?: OpeningTerminal["pane"]): OpenTerminalSessionRequest =>
+      ({ ...request, ...openingSize({ alias: request.alias, pane }) }),
+    [openingSize],
+  );
+
   // openSession opens a session and shows it. On a run target, opening waits on
   // the SSH connection to that host, which takes until its timeout when the
   // host does not answer, so the terminal screen is shown at once: it says that
@@ -97,24 +112,25 @@ export function useTerminalWorkspaceController({
   // failure stays on the current screen.
   const openAndShow = useCallback(
     async (request: OpenTerminalSessionRequest) => {
-      const opened = await terminalSessions.open(request);
+      const opened = await terminalSessions.open(atOpeningSize(request));
       if (opened !== null) showSession(opened.id);
       return opened;
     },
-    [showSession, terminalSessions],
+    [atOpeningSize, showSession, terminalSessions],
   );
   // openEachAndShow opens a session for each request and shows the first one as soon as it opens, while the others open
   // behind it. It hands back the requests a run target refused.
   const openEachAndShow = useCallback(
     (requests: readonly OpenTerminalSessionRequest[]) => {
       let shown = false;
-      return terminalSessions.openEach(requests, (session) => {
+      const sized = requests.map((request, index) => index === 0 ? atOpeningSize(request) : request);
+      return terminalSessions.openEach(sized, (session) => {
         if (shown) return;
         shown = true;
         showSession(session.id);
       });
     },
-    [showSession, terminalSessions],
+    [atOpeningSize, showSession, terminalSessions],
   );
   const reopenRefused = useCallback(
     (requests: readonly OpenTerminalSessionRequest[]) =>
@@ -200,13 +216,13 @@ export function useTerminalWorkspaceController({
   // does not take it for one that has ended.
   const openSessionInSplit = useCallback(
     async (request: OpenTerminalSessionRequest, place: SplitRequest) => {
-      const opened = await terminalSessions.open(request);
+      const opened = await terminalSessions.open(atOpeningSize(request, openingPane(place)));
       if (opened === null) return;
       dispatchSplit({ type: "split", sourceSessionId: opened.id, ...place });
       closeNavigation();
       navigate("Terminal");
     },
-    [closeNavigation, dispatchSplit, navigate, terminalSessions],
+    [atOpeningSize, closeNavigation, dispatchSplit, navigate, openingPane, terminalSessions],
   );
 
   const revealTerminal = useCallback(() => {

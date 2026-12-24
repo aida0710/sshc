@@ -98,6 +98,7 @@ import { keptTerminalUsable, type KeptTerminals } from "./terminal/keptTerminals
 import { TerminalScreen } from "./shell/TerminalScreen";
 import { useDeclaredConfigs } from "./shell/useDeclaredConfigs";
 import { useDirectDestinationActions } from "./shell/useDirectDestinationActions";
+import { useOpeningSize } from "./shell/useOpeningSize";
 import { useOSC52Setting } from "./shell/useOSC52Setting";
 import { useSectionHandoffs } from "./shell/useSectionHandoffs";
 import { useShellLayers } from "./shell/useShellLayers";
@@ -271,6 +272,18 @@ export function App({
     api: runTargetApis.workspaces,
   });
   const deletionUndo = useDeletionUndo(runTargets.selected, declared.readAgain);
+  // The terminals draw with the preset this machine uses and the global settings.
+  const terminalSettings = useTerminalSettings();
+  const [sessionDetails, setSessionDetails] = useStoredValue(sessionDetailsShown);
+  const [sessionDetailsSlot, setSessionDetailsSlot] = useState<HTMLDivElement | null>(null);
+  const sessionDetailsFit = useMediaQuery(sessionDetailsFitQuery);
+  const sessionDetailsColumn: SessionDetailsColumn | null = mobileLayout || !sessionDetailsFit ? null : {
+    open: sessionDetails === "shown",
+    toggle: () => setSessionDetails(sessionDetails === "shown" ? "hidden" : "shown"),
+    slot: sessionDetailsSlot,
+  };
+  const mainRef = useRef<HTMLElement>(null);
+  const openingSize = useOpeningSize({ mainRef, settings: terminalSettings, hostAppearance: declared.hostAppearance, phone: mobileLayout, detailsOpen: sessionDetailsColumn?.open === true });
   const terminalWorkspace = useTerminalWorkspaceController({
     runTarget: runTargets.selected,
     terminalSessions,
@@ -279,6 +292,7 @@ export function App({
     navigate,
     closeNavigation,
     vaultRevision: runTargets.vaultUnlock.revision,
+    openingSize,
   });
   const {
     splitView,
@@ -301,8 +315,6 @@ export function App({
     open: openSSHSession,
     onSaved: declared.readAgain,
   });
-  // The terminals draw with the preset this machine uses and the global settings.
-  const terminalSettings = useTerminalSettings();
   // A navigation kept open at the left is not a layer: turning a phone into that shape closes the drawer it had
   // open, so no backdrop or focus trap is left over it.
   useEffect(() => {
@@ -316,14 +328,6 @@ export function App({
   const [phoneActionsSlot, setPhoneActionsSlot] = useState<HTMLDivElement | null>(null);
   const [phoneBackSlot, setPhoneBackSlot] = useState<HTMLDivElement | null>(null);
   const [settingsPagesSlot, setSettingsPagesSlot] = useState<HTMLDivElement | null>(null);
-  const [sessionDetails, setSessionDetails] = useStoredValue(sessionDetailsShown);
-  const [sessionDetailsSlot, setSessionDetailsSlot] = useState<HTMLDivElement | null>(null);
-  const sessionDetailsFit = useMediaQuery(sessionDetailsFitQuery);
-  const sessionDetailsColumn: SessionDetailsColumn | null = mobileLayout || !sessionDetailsFit ? null : {
-    open: sessionDetails === "shown",
-    toggle: () => setSessionDetails(sessionDetails === "shown" ? "hidden" : "shown"),
-    slot: sessionDetailsSlot,
-  };
   const pageChrome = useMemo<PageChrome>(() => ({
     inspectorToggle: inspector === null || mobileLayout ? null : (
       <span className="shrink-0 [&>button]:h-8">
@@ -741,7 +745,7 @@ export function App({
             revealSession={sessionHistory.arrival}
           />
 
-          <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
+          <main ref={mainRef} className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
             <SectionNotices
               section={section}
               vaultMigration={vaultMigration}

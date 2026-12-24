@@ -26,6 +26,9 @@ func TestReopeningsDescribeTheSessionsStillInUseInTheOrderOpened(t *testing.T) {
 		return session
 	}
 	first := open("zsh", "default")
+	if err := first.Resize(terminal.Size{Cols: 47, Rows: 42}); err != nil {
+		t.Fatal(err)
+	}
 	exited := open("bash", "default")
 	closed := open("bash", "default")
 	open("fish", "work")
@@ -52,8 +55,8 @@ func TestReopeningsDescribeTheSessionsStillInUseInTheOrderOpened(t *testing.T) {
 		got[0].WorkingDirectory = "the reported directory"
 	}
 	want := []terminal.Reopening{
-		{Kind: terminal.KindShell, ShellProfile: "zsh", Workspace: "default", PinnedTitle: "build", WorkingDirectory: "the reported directory"},
-		{Kind: terminal.KindShell, ShellProfile: "fish", Workspace: "work"},
+		{Kind: terminal.KindShell, ShellProfile: "zsh", Workspace: "default", PinnedTitle: "build", WorkingDirectory: "the reported directory", Size: terminal.Size{Cols: 47, Rows: 42}},
+		{Kind: terminal.KindShell, ShellProfile: "fish", Workspace: "work", Size: terminal.Size{Cols: 80, Rows: 24}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Reopenings() = %+v, want %+v", got, want)

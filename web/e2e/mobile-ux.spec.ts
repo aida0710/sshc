@@ -159,7 +159,7 @@ test("home cards connect with one tap and their menus stay inside the cards", as
     }
   }
   await list.getByRole("button", { name: /^Connect to nas\./ }).tap();
-  await expect.poll(() => requested).toEqual([{ kind: "ssh", alias: "nas" }]);
+  await expect.poll(() => requested).toEqual([expect.objectContaining({ kind: "ssh", alias: "nas" })]);
 });
 
 // holdRow keeps a finger on a row, as a long press does: the browser turns it into the same pointer and context menu

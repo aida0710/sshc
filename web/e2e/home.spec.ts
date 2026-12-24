@@ -199,7 +199,7 @@ test("requires a double click for a mouse", async ({
   await bastion.click();
   expect(opened).toEqual([]);
   await bastion.dblclick();
-  await expect.poll(() => opened).toEqual([{ kind: "ssh", alias: "bastion" }]);
+  await expect.poll(() => opened).toEqual([expect.objectContaining({ kind: "ssh", alias: "bastion" })]);
 });
 
 test("opens the action menu without connecting, then keeps settings and connect distinct", async ({
@@ -225,7 +225,7 @@ test("opens the action menu without connecting, then keeps settings and connect 
   await openSection(page, "Home");
   await page.getByRole("button", { name: "Actions for bastion" }).click();
   await page.getByRole("menuitem", { name: "Connect", exact: true }).click();
-  await expect.poll(() => opened).toEqual([{ kind: "ssh", alias: "bastion" }]);
+  await expect.poll(() => opened).toEqual([expect.objectContaining({ kind: "ssh", alias: "bastion" })]);
 });
 
 // manyConnections は、Home の一覧が画面に収まらないだけの接続先。

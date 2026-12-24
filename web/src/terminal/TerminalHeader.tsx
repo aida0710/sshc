@@ -8,6 +8,7 @@ import { exitedAbnormally, sessionStateText, sessionStatusTone, sessionWaitsForC
 import { WorkingMark } from "../ui/WorkingMark";
 import type { StreamLink } from "./streamLink";
 import { SessionTitle } from "./SessionTitle";
+import { desktopHeaderHeight } from "./terminalFrame";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
@@ -55,7 +56,7 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
     // スマホの高さは下限にする。OS のフォントサイズを大きくすると名前と行き先の2行が54pxに収まらず、上下にはみ出して
     // リモートセッションのラベルとターミナルに隠れる。
     <div
-      className={`relative flex shrink-0 items-center ${mobile ? "min-h-[54px] gap-1.5 pl-0.5 pr-1.5" : "sshc-terminal-header h-10 gap-[9px] pl-3.5 pr-2.5"}`}
+      className={`relative flex shrink-0 items-center ${mobile ? "min-h-[54px] gap-1.5 pl-0.5 pr-1.5" : `sshc-terminal-header ${desktopHeaderHeight} gap-[9px] pl-3.5 pr-2.5`}`}
       {...(programBackground === null ? {} : {
         "data-program-background": "",
         style: { "--program-background": programBackground, "--program-ink": readableInkOn(programBackground) } as CSSProperties,

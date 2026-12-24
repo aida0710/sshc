@@ -157,7 +157,7 @@ Close a session from the × on its row in the sidebar, the **Close session** sho
 
 ## Reopen sessions after a stop
 
-When the sshc engine stops (an update, a restart of the computer, a manual stop), it records the connection, workspace and working folder of each open session only on the machine the engine runs on.
+When the sshc engine stops (an update, a restart of the computer, a manual stop), it records the connection, workspace, working folder and terminal size (rows and columns) of each open session only on the machine the engine runs on.
 
 ```mermaid
 flowchart TD

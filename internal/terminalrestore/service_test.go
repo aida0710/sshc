@@ -37,7 +37,7 @@ func newService(t *testing.T, workspace *storage.Workspace) *terminalrestore.Ser
 }
 
 var (
-	edge  = terminalrestore.Session{Kind: terminal.KindSSH, Alias: "edge", Workspace: "default", WorkingDirectory: "~/src"}
+	edge  = terminalrestore.Session{Kind: terminal.KindSSH, Alias: "edge", Workspace: "default", WorkingDirectory: "~/src", Cols: 47, Rows: 42}
 	local = terminalrestore.Session{Kind: terminal.KindShell, ShellProfile: "zsh", Workspace: "work", PinnedTitle: "build", WorkingDirectory: "/home/aida"}
 )
 

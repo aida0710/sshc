@@ -21,6 +21,8 @@ type Reopening struct {
 	ResumeProgram string
 	// ResumeLaunch は、ResumeProgram を同じ会話で起動し直すのに要るものである。分からなければ空。
 	ResumeLaunch ProgramLaunch
+	// Size は、このセッションのターミナルの最後の大きさである。
+	Size Size
 }
 
 // Reopening は、開き直すために、このセッションを書き表す。
@@ -36,7 +38,7 @@ func (s *Session) Reopening() Reopening {
 	reopening := Reopening{
 		Kind: s.kind, Alias: s.alias, ShellProfile: s.shellProfile,
 		Workspace: s.workspace, WorkingDirectory: directory, HomeDirectory: home,
-		TmuxSession: s.tmuxSession, ResumeProgram: program, ResumeLaunch: launch,
+		TmuxSession: s.tmuxSession, ResumeProgram: program, ResumeLaunch: launch, Size: s.size,
 	}
 	if s.titlePinned {
 		reopening.PinnedTitle = s.title

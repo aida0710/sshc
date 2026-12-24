@@ -186,8 +186,13 @@ export function useTerminalSearch({ shortcutActive, covered = false, onOpenRefus
         resize();
         return;
       }
+      const { cols, rows } = view;
+      const cancel = resizeKeepingMatch(view, { resize, selectMatch, showMatch: () => showMatch(() => view.buffer.active.viewportY) });
+      // 合わせ直しは、セルの寸法の端数が変わっただけでも、続けて呼ばれる。大きさが変わらなかったときは、前の
+      // 合わせ直しが次のフレームに一致を見せるのを、取りやめない。
+      if (view.cols === cols && view.rows === rows) return;
       cancelShowing();
-      cancelShowing = resizeKeepingMatch(view, { resize, selectMatch, showMatch: () => showMatch(() => view.buffer.active.viewportY) });
+      cancelShowing = cancel;
     };
     stepRef.current = (direction) => run(direction, false);
     refreshRef.current = () => run(1, true);

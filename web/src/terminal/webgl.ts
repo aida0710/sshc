@@ -40,6 +40,11 @@ function probeWebgl(): boolean {
   }
 }
 
+// drawsWithWebgl は、ターミナルを WebGL で描くかを返す。背景画像を透かすターミナルは DOM で描く（attachWebglRenderer）。
+export function drawsWithWebgl({ enabled = true, backgroundImage = false, supported = browserSupportsWebgl }: Omit<WebglOptions, "load">): boolean {
+  return enabled && !backgroundImage && supported();
+}
+
 export async function attachWebglRenderer(
   terminal: WebglTerminal,
   {
@@ -57,8 +62,7 @@ export async function attachWebglRenderer(
   // reliably (notably in Chromium on macOS), so edited command lines leave
   // characters behind. Keep xterm's DOM renderer for image-backed terminals;
   // it composites and clears transparent cells correctly.
-  if (!enabled || backgroundImage) return null;
-  if (!supported()) return null;
+  if (!drawsWithWebgl({ enabled, backgroundImage, supported })) return null;
   let addon: WebglAddon;
   try {
     addon = await load();

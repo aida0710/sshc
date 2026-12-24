@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { windowsShell } from "./environment";
 import { terminalKeyboard } from "./terminal";
 
-type TerminalSize = { cols: number; rows: number };
+export type TerminalSize = { cols: number; rows: number };
 
 export function watchTerminalStream(page: Page) {
   const sizes: TerminalSize[] = [];
