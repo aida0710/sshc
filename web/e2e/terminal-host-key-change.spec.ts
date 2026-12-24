@@ -7,8 +7,15 @@ const oldHost = "203.0.113.10";
 
 type Engine = { reconnects: number };
 
-// refuseForChangedKey は、known_hostsに実際にある行と違う鍵を提示されて、終わったセッションを真似る。
-async function refuseForChangedKey(page: import("@playwright/test").Page): Promise<Engine> {
+// newKeyQuestion は、古い鍵を削除してつなぎ直した接続が、今回の鍵を受け入れるかを尋ねているセッションの状態である。
+const newKeyQuestion = {
+  state: "connecting", problem: "",
+  hostKeyQuestion: { alias: "bastion", hostName: oldHost, keyType: "ssh-ed25519", fingerprint: offered },
+};
+
+// refuseForChangedKey は、known_hostsに実際にある行と違う鍵を提示されて、終わったセッションを真似る。reconnected は、
+// つなぎ直したあとのセッションの状態である。
+async function refuseForChangedKey(page: import("@playwright/test").Page, reconnected: Record<string, unknown> = { state: "connected", problem: "" }): Promise<Engine> {
   const engine: Engine = { reconnects: 0 };
   let change: Record<string, unknown> | undefined;
   await page.route("**/api/v1/terminal/sessions**", async (route) => {
@@ -39,7 +46,7 @@ async function refuseForChangedKey(page: import("@playwright/test").Page): Promi
       };
     }
     const session = engine.reconnects > 0
-      ? { ...refused, state: "connected", problem: "" }
+      ? { ...refused, ...reconnected }
       : { ...refused, state: "exited", exited: { code: 255, signal: "", at: "2026-12-01T00:00:01Z" }, hostKeyChange: change };
     await route.fulfill({ json: { sessions: [session], maxSessions: 12 } });
   });
@@ -65,6 +72,19 @@ test("removes the old host key and reconnects only after the person confirmed it
   await expect.poll(() => engine.reconnects).toBe(1);
   expect(await installation.read("known_hosts")).not.toContain(oldHost);
   await expect(card).toBeHidden();
+});
+
+test("古い鍵を削除してつなぎ直すと、初めての接続先ではなく、新しい鍵として受け入れるかを尋ねる", async ({ page, installation }) => {
+  await refuseForChangedKey(page, newKeyQuestion);
+  await openApplication(page, installation);
+  await openSection(page, "Terminal");
+
+  const screen = page.getByRole("region", { name: /^Terminal for / });
+  await screen.getByRole("button", { name: "Remove old key and reconnect" }).click();
+
+  const card = screen.getByRole("region", { name: "Check the host key of bastion" });
+  await expect(card).toContainText("This is the new host key");
+  await expect(card).not.toContainText("First connection to this host");
 });
 
 test("cancelling keeps the old host key and goes back to the notice", async ({ page, installation }) => {

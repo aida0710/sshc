@@ -345,6 +345,17 @@ describe("CommandPalette", () => {
     expect(detailOf("pelican")).toContain("Connection refused · ");
   });
 
+  it("接続を待つセッションの行は、名前をくり返さずに接続の段階を言う", () => {
+    renderPalette({
+      sessions: [{
+        id: "waiting", kind: "ssh", workspaceId: "default", alias: "mirage", title: "mirage", startedAt: "2026-08-01T00:00:00Z", state: "connecting", problem: "",
+        presentation: { displayTitle: "mirage", titleSource: "connection", titlePinned: false },
+        progress: { phase: "host_key", alias: "mirage", hostName: "192.0.2.10", user: "ops", hop: 1, hops: 1 },
+      }],
+    });
+    expect(screen.getByText("checking the host key · mirage")).toBeVisible();
+  });
+
   it("jumps to a live session and filters unread notifications without changing its order", async () => {
     const user = userEvent.setup();
     const onOpenSession = vi.fn();

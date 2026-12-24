@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTranslate } from "../i18n/context";
+import { searchBarInset } from "./searchScreen";
 import { Icon } from "../ui/icons";
 import { sizedControl } from "../ui/form";
 import { Button } from "../ui/surface";
@@ -23,8 +24,13 @@ function statusPlace(mobile: boolean, invalid: boolean): string {
   return invalid ? "order-last col-span-6" : "min-w-0";
 }
 
-// The find-in-scrollback bar floating over the terminal.
-export function TerminalSearchBar({ search, mobile }: { search: TerminalSearch; mobile: boolean }) {
+// ターミナルの上に重ねる、検索の帯である。今の一致が隠れるときは、下の端へ移る（useTerminalSearch の barEdge）。
+export function TerminalSearchBar({ search, mobile, bottomInset }: {
+  search: TerminalSearch;
+  mobile: boolean;
+  // bottomInset は、下の端に置くときの、端からの間（px）である。置けなければ null。
+  bottomInset: number | null;
+}) {
   const t = useTranslate();
   const { input } = search;
   // The query carried over from the last search is selected, so typing replaces it.
@@ -32,7 +38,8 @@ export function TerminalSearchBar({ search, mobile }: { search: TerminalSearch; 
     input.current?.select();
   }, [input]);
   return (
-    <div className={`absolute inset-x-2 top-2 z-20 items-center gap-1.5 rounded-lg border border-line bg-toolbar/95 p-1.5 shadow-float backdrop-blur ${mobile ? "grid grid-cols-6" : "left-auto flex w-[34rem] max-w-[calc(100%-1rem)] flex-wrap"}`}>
+    <div style={search.barEdge === "top" || bottomInset === null ? { top: searchBarInset } : { bottom: bottomInset }}
+      className={`absolute inset-x-2 z-20 items-center gap-1.5 rounded-lg border border-line bg-toolbar/95 p-1.5 shadow-float backdrop-blur ${mobile ? "grid grid-cols-6" : "left-auto flex w-[34rem] max-w-[calc(100%-1rem)] flex-wrap"}`}>
       <input {...literalTextEntry}
         ref={input}
         autoFocus

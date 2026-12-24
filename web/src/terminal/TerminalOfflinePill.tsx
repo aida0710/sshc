@@ -50,7 +50,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onRev
             role="status"
             data-offline-pill={state.cover?.kind ?? "restored"}
             data-placement={placement}
-            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${pillBorders[tone]}`}
+            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 mobile-layout:gap-2 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${pillBorders[tone]}`}
           >
             {content}
           </div>
@@ -157,7 +157,7 @@ function EndedContent({ text, reconnect, reconnectBusy, onReviewHostKey, onClose
 }) {
   const t = useTranslate();
   return (
-    <PillLine waiting={false} tone={text.failed ? "danger" : "quiet"} heading={text.heading} detail={text.detail} title={text.full}>
+    <PillLine waiting={false} tone={text.failed ? "danger" : "quiet"} heading={text.heading} detail={text.detail} detailSuffices={text.detailSuffices} title={text.full}>
       {onReviewHostKey === undefined ? null : (
         <button type="button" className={pillButton} disabled={reconnectBusy} onClick={onReviewHostKey}>{t("hostKeyChange.review")}</button>
       )}
@@ -189,26 +189,36 @@ const pillBorders: Record<PillTone, string> = {
 // 失敗は赤、ふつうに終わったものは薄い色にする（sessionMarkerClass）。
 const stillMarkTones = { notice: "bg-notice-ink", danger: "bg-danger", quiet: "bg-ink-faint" } as const;
 
+// foldsOnPhone は、狭いスマホで、終わった知らせの文を2行に折り返す。見出しと補足の両方を出すときは、その間で折り返す。
+// 指で押せる高さのボタンの隣なので、2行でも知らせの高さは変わらない。待っている知らせは、毎秒変わる秒読みで行の数が
+// 変わらないように折り返さない。
+const foldsOnPhone = "mobile-layout:flex mobile-layout:flex-wrap mobile-layout:gap-x-1.5 mobile-layout:whitespace-normal mobile-layout:text-balance mobile-layout:leading-snug";
+
 // PillLine は、知らせの1行である。印、理由、淡い字の補足、ボタンを左から並べる。announcement は、補足の代わりに
-// 読み上げる文（毎秒変わる秒読みを読み上げないため）。title は、切り詰めた文の全文（ツールチップ）。
-function PillLine({ waiting, tone = "notice", heading, detail, announcement, title, children }: {
+// 読み上げる文（毎秒変わる秒読みを読み上げないため）。title は、切り詰めた文の全文（ツールチップ）。detailSuffices なら、
+// ボタンの隣に両方の入る幅の無いスマホでは、補足だけを見出しの字で出す。それでも入らなければ折り返す（foldsOnPhone）。
+// ツールチップはタッチでは出せず、切れた理由を読む方法が無いためである。
+function PillLine({ waiting, tone = "notice", heading, detail, detailSuffices = false, announcement, title, children }: {
   waiting: boolean;
   tone?: keyof typeof stillMarkTones;
   heading: string;
   detail?: string | undefined;
+  detailSuffices?: boolean;
   announcement?: string;
   title?: string | undefined;
   children?: ReactNode;
 }) {
+  const detailAlone = detail !== undefined && detailSuffices;
   return (
     <>
       {waiting
         ? <WorkingMark className="size-3 text-notice-ink" />
         : <span aria-hidden="true" className={`size-3 shrink-0 rounded-full ${stillMarkTones[tone]}`} />}
-      <span title={title} className="min-w-0 truncate">
-        <span className="font-semibold">{heading}</span>
+      <span title={title} className={`min-w-0 truncate ${waiting ? "" : foldsOnPhone}`}>
+        <span className={`font-semibold ${detailAlone ? "mobile-layout:hidden" : ""}`}>{heading}</span>
         {detail === undefined ? null : (
-          <span aria-hidden={announcement === undefined ? undefined : true} className="ml-1.5 tabular-nums text-ink-muted">{detail}</span>
+          <span aria-hidden={announcement === undefined ? undefined : true}
+            className={`ml-1.5 tabular-nums text-ink-muted ${waiting ? "" : "mobile-layout:ml-0"} ${detailAlone ? "mobile-layout:font-semibold mobile-layout:text-ink" : ""}`}>{detail}</span>
         )}
         {announcement === undefined ? null : <span className="sr-only">{announcement}</span>}
       </span>

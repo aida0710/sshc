@@ -137,6 +137,38 @@ func TestSubsystemConnectionRefusesAChangedHostKeyWithoutAsking(t *testing.T) {
 	}
 }
 
+// 画面は、鍵の変更で断られたホストと、古い鍵を削除してつなぎ直したあとに尋ねられたホストを、alias と hostName で同じと
+// 見分け、「初めての接続先です」とは言わない。既定でないポートと HostKeyAlias でも、2つは同じ名前でなければならない。
+func TestTheChangedHostKeyAndTheQuestionAfterRemovingItNameTheSameHost(t *testing.T) {
+	path, contents, public := keyPair(t)
+	server := newTestServer(t, serverOptions{AcceptKeys: []ssh.PublicKey{public}})
+	target := targetWith(server, path)
+	target.HostKeyAlias = "mirage-key"
+	stale, _ := unknownHostDialer(contents, knownHostsLine("mirage-key", newHostKey(t).PublicKey()))
+
+	_, err := stale.Connect(context.Background(), target)
+	change, changed := sshclient.HostKeyChangeOf(err)
+	if !changed {
+		t.Fatalf("Connect = %v, want a host key change", err)
+	}
+
+	removed, _ := unknownHostDialer(contents, "")
+	var asked terminal.HostKeyQuestion
+	var last terminal.ConnectionProgress
+	observed := sshclient.WithConnectionObserver(context.Background(), sshclient.ConnectionObserver{
+		Progress: func(progress terminal.ConnectionProgress) { last = progress },
+		ConfirmHostKey: func(_ context.Context, question string) (bool, error) {
+			asked, _ = last.HostKeyQuestionAbout(question)
+			return false, nil
+		},
+	})
+	_, _ = removed.Connect(observed, target)
+
+	if asked.HostName == "" || asked.Alias != change.Alias || asked.HostName != change.HostName {
+		t.Errorf("asked about %q (%q), but the changed key was of %q (%q)", asked.Alias, asked.HostName, change.Alias, change.HostName)
+	}
+}
+
 // StrictHostKeyChecking yes の接続先は、ターミナルと同じく尋ねずに断る。
 func TestSubsystemConnectionFollowsStrictHostKeyCheckingLikeTheTerminal(t *testing.T) {
 	path, contents, public := keyPair(t)

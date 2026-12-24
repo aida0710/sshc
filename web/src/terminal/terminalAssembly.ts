@@ -143,6 +143,8 @@ export type TerminalWiring = {
   takeModifiers: () => KeyModifiers;
   search: {
     bind: (view: Terminal, search: SearchAddon, container: HTMLElement) => () => void;
+    // resizeAround は、検索の今の一致を見せたまま、画面の大きさを変える resize を行う。
+    resizeAround: (resize: () => void) => void;
     hasFocus: () => boolean;
     isSelectingMatch: () => boolean;
     show: () => void;
@@ -367,7 +369,7 @@ export function assembleTerminal({ container, live, start, wiring }: {
       // 新しい幅で描き直すものがいない（resizeRewritingCursorLine）。
       const asking = live().session.state === "connecting" || live().session.state === "reconnecting";
       if (asking) resizeRewritingCursorLine(view, () => fit.fit());
-      else fit.fit();
+      else wiring.search.resizeAround(() => fit.fit());
       if (live().touch) syncTerminalInputPosition(view);
     } catch {
       return;

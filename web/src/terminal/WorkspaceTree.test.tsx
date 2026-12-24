@@ -517,7 +517,7 @@ describe("WorkspaceTree", () => {
       const sessionClosing = closing();
       renderTree({ sessions: [session("pelican", "default")], closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close pelican" }));
-      const dialog = screen.getByRole("dialog", { name: "Close pelican?" });
+      const dialog = screen.getByRole("dialog", { name: "Close pelican on localhost?" });
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
 
       await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
@@ -528,7 +528,7 @@ describe("WorkspaceTree", () => {
       const sessionClosing = closing();
       renderTree({ sessions: [claudeWorking], closing: sessionClosing });
       await userEvent.click(screen.getByRole("button", { name: "Close mirage" }));
-      const dialog = screen.getByRole("dialog", { name: "Close mirage?" });
+      const dialog = screen.getByRole("dialog", { name: "Close mirage on localhost?" });
       expect(dialog).toHaveTextContent("Claude Code");
       expect(dialog).toHaveTextContent("Working · Editing files");
       expect(sessionClosing.closeSession).not.toHaveBeenCalled();
@@ -540,7 +540,7 @@ describe("WorkspaceTree", () => {
     it("asks first about an unread notification", async () => {
       renderTree({ sessions: [session("dunlin", "default")], unread: new Set(["dunlin"]), closing: closing() });
       await userEvent.click(screen.getByRole("button", { name: "Close dunlin" }));
-      expect(screen.getByRole("dialog", { name: "Close dunlin?" })).toHaveTextContent("It has an unread notification.");
+      expect(screen.getByRole("dialog", { name: "Close dunlin on localhost?" })).toHaveTextContent("It has an unread notification.");
     });
 
     it("does not close a working session on a double tap of its ×", async () => {

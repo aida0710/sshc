@@ -34,7 +34,7 @@ function renderCard(
   const notice = terminalNoticeFor(shown, { phase: "live" }, asksNotificationPermission);
   if (notice === null) throw new Error("no card for this session");
   const notificationPermission = { due: asksNotificationPermission, finish: vi.fn() };
-  const view = render(<TerminalNoticeCard notice={notice} session={shown} hostKeyAnswer={answers} notificationPermission={notificationPermission} focus={focus} onAnswerPasswordSave={onAnswerPasswordSave} onDismiss={onDismiss} onResumeProgram={onResumeProgram} />);
+  const view = render(<TerminalNoticeCard notice={notice} session={shown} hostKeyWasRemoved={false} hostKeyAnswer={answers} notificationPermission={notificationPermission} focus={focus} onAnswerPasswordSave={onAnswerPasswordSave} onDismiss={onDismiss} onResumeProgram={onResumeProgram} />);
   return { onDismiss, answers, focus, notificationPermission, view, onResumeProgram };
 }
 

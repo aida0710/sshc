@@ -703,7 +703,8 @@ export function SFTPPanel({
                 log={browser.connection?.log ?? []}
                 question={browser.connection?.hostKeyQuestion === undefined ? undefined : (
                   // A question about another key (the next ProxyJump hop) is a new card, which takes the focus again.
-                  <SFTPHostKeyQuestion key={browser.connection.hostKeyQuestion.fingerprint} question={browser.connection.hostKeyQuestion} onAnswer={browser.answerHostKey} />
+                  <SFTPHostKeyQuestion key={browser.connection.hostKeyQuestion.fingerprint} question={browser.connection.hostKeyQuestion}
+                    keyWasRemoved={hostKeyReview.removedKeyOf(browser.connection.hostKeyQuestion)} onAnswer={browser.answerHostKey} />
                 )}
               />
             ) : !connected && problem !== "" ? (

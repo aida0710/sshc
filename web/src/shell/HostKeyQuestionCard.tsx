@@ -8,8 +8,11 @@ import type { HostKeyAnswer } from "./useHostKeyAnswer";
 // HostKeyQuestionCard asks whether to trust a host key known_hosts does not have, as the terminal does in words: the
 // person compares the fingerprint with the one the host's administrator gave. The terminal shows it over its last
 // lines, and an SFTP tab where its file list would be, both while the connection waits on the answer.
-export function HostKeyQuestionCard({ question, hostKeyAnswer, focus, onDismiss }: {
+export function HostKeyQuestionCard({ question, keyWasRemoved, hostKeyAnswer, focus, onDismiss }: {
   question: TerminalHostKeyQuestion;
+  // keyWasRemoved は、このホストの古い鍵をユーザーが今削除したところかである（useHostKeyChangeReview）。尋ねるのは
+  // known_hosts に鍵が無いためだが、初めての接続先ではない。
+  keyWasRemoved: boolean;
   hostKeyAnswer: HostKeyAnswer;
   focus: NoticeFocus;
   onDismiss?: (() => void) | undefined;
@@ -19,7 +22,7 @@ export function HostKeyQuestionCard({ question, hostKeyAnswer, focus, onDismiss 
   return (
     <NoticeFrame
       tone="question"
-      kicker={t("terminal.noticeFirstConnection")}
+      kicker={t(keyWasRemoved ? "terminal.noticeNewHostKey" : "terminal.noticeFirstConnection")}
       title={t("terminal.noticeCheckHostKey", { target: question.alias || question.hostName })}
       detail={<p className="mt-1.5 break-all font-mono text-xs leading-5 text-ink-muted">{hostKeyTypeName(question.keyType)} {question.fingerprint}</p>}
       focus={focus}

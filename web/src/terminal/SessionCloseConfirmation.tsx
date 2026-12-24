@@ -1,13 +1,16 @@
+import { useContext } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { CloseConcern } from "./closeConcern";
 import { programName, programStatusText, programStatusTone } from "./programStatus";
+import { SessionEngineContext } from "./sessionDestination";
 import { SessionMarker } from "./SessionMarker";
+import { terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
-// SessionCloseConfirmation は、セッションを閉じる前に確かめる。どのセッションかを言い、作業中のものがあれば
-// （closeConcern.ts）、何が動いているか（プログラムの名前と状態）も言う。行の × と、閉じるショートカット・コマンド
-// 検索から開く。
+// SessionCloseConfirmation は、セッションを閉じる前に確かめる。どのセッションか（名前と、名前から分からなければ
+// 接続先）を言い、作業中のものがあれば（closeConcern.ts）、何が動いているか（プログラムの名前と状態）も言う。行の × と、
+// 閉じるショートカット・コマンド検索から開く。
 export function SessionCloseConfirmation({
   session,
   concern,
@@ -23,10 +26,12 @@ export function SessionCloseConfirmation({
   const t = useTranslate();
   const forwards = (session.forwards ?? []).length;
   const program = concern?.program ?? null;
+  const title = terminalDisplayTitle(session);
+  const destination = terminalSubtitle(session, t, useContext(SessionEngineContext));
   return (
     <ConfirmDialog
       id="close-session-heading"
-      heading={t("terminal.closeHeading", { title: session.title })}
+      heading={title === destination ? t("terminal.closeHeading", { title }) : t("terminal.closeHeadingAt", { title, destination })}
       body={
         <>
           {program === null ? null : (

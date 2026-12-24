@@ -4,6 +4,7 @@ import type { Translate } from "../i18n/context";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus, type ShownProgramStatus } from "./programStatus";
 import { exitedAbnormally, sessionRowStatusText, sessionShowsDestination } from "./sessionStatus";
+import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
 import { groupSessionsByWorkspace, workspaceDisplayName } from "./workspaceGrouping";
 
@@ -128,7 +129,7 @@ function activityMessageText(t: Translate, entry: ActivitySession): string | und
     return said;
   }
   if (entry.unread && session.lastNotification !== undefined) return notificationText(t, session.lastNotification);
-  if (!sessionShowsDestination(session)) return sessionRowStatusText(t, session);
+  if (!sessionShowsDestination(session)) return sessionRowStatusText(t, session, terminalDisplayTitle(session));
   const progress = rowProgramProgress(session);
   return progress === null ? undefined : programProgressText(t, progress);
 }

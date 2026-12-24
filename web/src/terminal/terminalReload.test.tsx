@@ -129,7 +129,7 @@ describe("ターミナルの検索", () => {
   }
 
   it("検索したままターミナルを組み立て直すと、新しいターミナルの出力から探し直す", async () => {
-    const { result } = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, returnFocus: vi.fn() }));
+    const { result } = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, bottomInset: { current: null }, returnFocus: vi.fn() }));
     const first = openTerminal(result.current);
     await act(() => first.write("error\r\n"));
     act(() => {

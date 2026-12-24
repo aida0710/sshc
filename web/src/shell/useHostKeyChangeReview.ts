@@ -21,7 +21,11 @@ export type HostKeyChangeReview = {
   removing: boolean;
   // problem は、削除できなかった理由である。無ければ空。
   problem: string;
+  // removedKeyOf は、この枠で古い鍵を削除したホストかである。続く接続は、新しい鍵を受け入れるかを尋ねる。
+  removedKeyOf: (host: Host) => boolean;
 };
+
+type Host = Pick<HostKeyChange, "alias" | "hostName">;
 
 export function useHostKeyChangeReview({ change, opensByItself, onClose, onRemoved }: {
   change: HostKeyChange | undefined;
@@ -37,6 +41,7 @@ export function useHostKeyChangeReview({ change, opensByItself, onClose, onRemov
   const [shown, setShown] = useState<boolean | null>(null);
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState("");
+  const [removedHost, setRemovedHost] = useState<Host | null>(null);
 
   // 接続し直すと変更は消える。同じ理由でまた断られたら、前の開閉と失敗を引き継がずに、初めから尋ねる。
   if (change === undefined && !removing) {
@@ -44,7 +49,7 @@ export function useHostKeyChangeReview({ change, opensByItself, onClose, onRemov
     if (problem !== "") setProblem("");
   }
 
-  async function removeSavedKeys({ savedKeys }: HostKeyChange) {
+  async function removeSavedKeys({ savedKeys, alias, hostName }: HostKeyChange) {
     const [first] = savedKeys;
     if (removing || first === undefined) return;
     setRemoving(true);
@@ -52,6 +57,7 @@ export function useHostKeyChangeReview({ change, opensByItself, onClose, onRemov
     try {
       await knownHosts.deleteKnownHosts(savedKeys.map(({ line, digest }) => ({ line, digest })), first.path);
       setShown(false);
+      setRemovedHost({ alias, hostName });
       onRemoved();
     } catch {
       setProblem(t("hostKeyChange.removeFailed"));
@@ -71,5 +77,6 @@ export function useHostKeyChangeReview({ change, opensByItself, onClose, onRemov
     removeSavedKeys: () => { if (change !== undefined) void removeSavedKeys(change); },
     removing,
     problem,
+    removedKeyOf: ({ alias, hostName }) => removedHost?.alias === alias && removedHost.hostName === hostName,
   };
 }

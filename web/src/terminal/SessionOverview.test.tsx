@@ -76,6 +76,24 @@ describe("SessionOverview", () => {
     expect(mirage).toHaveAccessibleDescription(/Overwrite config\.toml\?/);
   });
 
+  it("同じ名前のセッションが並んでも、タイルの接続先で見分けられる", () => {
+    const shellOn = (alias: string): ActivitySession => {
+      const { session, ...rest } = entry(alias);
+      return { ...rest, session: { ...session, presentation: { displayTitle: "bash ~", titleSource: "program", program: "bash", directory: "~", titlePinned: false } } };
+    };
+    renderOverview([shellOn("mirage"), shellOn("dunlin")], { shown: "mirage" });
+
+    const tiles = screen.getAllByRole("button", { name: "bash ~" });
+    expect(tiles.map((tile) => tile.querySelector("[data-session-destination]")?.textContent)).toEqual(["mirage", "dunlin"]);
+    expect(tiles[1]).toHaveAccessibleDescription("dunlin");
+  });
+
+  it("名前が接続名と同じセッションのタイルには、同じ名前をくり返さない", () => {
+    renderOverview([entry("r100")]);
+
+    expect(screen.getByRole("button", { name: "r100" }).querySelector("[data-session-destination]")).toBeNull();
+  });
+
   it("縮小画面は開いたときの画面にし、開いているあいだに出力が進んでも替えない", () => {
     const previews = createScreenPreviewStore();
     let shown = "pelican $";

@@ -73,6 +73,7 @@ import { isDismissibleLayerOpen, keyboardOwnerProps } from "../ui/useDismissible
 import { useAndroidBackStop } from "../ui/useAndroidBackStop";
 import { useTerminalSearch } from "./useTerminalSearch";
 import { TerminalSearchBar } from "./TerminalSearchBar";
+import { searchBarBottomInset } from "./searchScreen";
 import { TerminalStatusBanners } from "./TerminalStatusBanners";
 import { TerminalNoticeCard } from "./TerminalNoticeCard";
 import { TerminalNoticeToast } from "./TerminalNoticeToast";
@@ -554,11 +555,13 @@ export function TerminalView({
   const previewUnderChat = useRef(false);
   previewUnderChat.current = mobile && chatCoversTerminal;
   const typingPlace = useTypingPlace({ terminal, chatCoversTerminal, active, touch: touchTerminal });
+  const searchBottomInset = useRef<number | null>(null);
   const search = useTerminalSearch({
     shortcutActive: searchShortcutActive,
     covered: chatCoversTerminal,
     onOpenRefused: () => setTerminalNotice(t("terminal.searchBehindChat")),
     region,
+    bottomInset: searchBottomInset,
     returnFocus: typingPlace.focus,
   });
   useAndroidBackStop({ open: search.open && active, close: search.close });
@@ -826,6 +829,11 @@ export function TerminalView({
 
   const offline = useOfflineCover(session, link);
   const offlinePillShown = offlineNoticeShown || offline.cover === null;
+  const searchBarBottom = searchBarBottomInset({
+    card: hostKeyReview.reviewed !== null || (notices.card !== null && notices.cardShown),
+    pill: offlinePillShown && (offline.cover !== null || offline.restored),
+  });
+  searchBottomInset.current = searchBarBottom;
   // PC のヘッダーは、ターミナルだけを出しているあいだ、余白と同じプログラムの背景色にする。チャットを出しているときは、
   // ヘッダーの下がターミナルだけではないので、色を合わせない。スマホのヘッダーはアプリの上のバーで、ターミナルの
   // カードとは間が空いているので、合わせても1色のペインには見えない。
@@ -1013,7 +1021,7 @@ export function TerminalView({
         {stickyCommand && topCommand !== null && !search.open ? (
           <TerminalCommandHeader block={topCommand} onGoTo={() => terminal.current?.scrollToLine(topCommand.start.line)} />
         ) : null}
-        {search.open ? <TerminalSearchBar search={search} mobile={mobile} /> : null}
+        {search.open ? <TerminalSearchBar search={search} mobile={mobile} bottomInset={searchBarBottom} /> : null}
         {notices.stripShown ? (
           // ターミナルの上に足すのではなく、上の端に重ねる。ターミナルは行数を保ち、プログラムは描き直さない。
           <div ref={notices.stripRef} tabIndex={-1} className="absolute inset-x-0 top-0 z-20 bg-canvas shadow-float outline-none">
@@ -1028,6 +1036,7 @@ export function TerminalView({
               key={notices.card.key}
               notice={notices.card}
               session={session}
+              hostKeyWasRemoved={session.hostKeyQuestion !== undefined && hostKeyReview.removedKeyOf(session.hostKeyQuestion)}
               hostKeyAnswer={hostKeyAnswer}
               notificationPermission={notices.notificationPermission}
               focus={{

@@ -8,6 +8,7 @@ import { bufferRangeText } from "./bufferLinks";
 import { removeDecorationsReliably } from "./decorationRemoval";
 import { attachInlineImages } from "./inlineImages";
 import { attachLigatures, type LigatureDrawing } from "./ligatures";
+import { searchWithReadableInk } from "./searchMatchInk";
 import type { displayOptions } from "./terminalDisplay";
 import type { lookOptions } from "./terminalLook";
 import type { operationOptions } from "./terminalOperation";
@@ -98,7 +99,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
   const fit = new FitAddon();
   const searchAddon = new SearchAddon({ highlightLimit: 1000 });
   view.loadAddon(fit);
-  view.loadAddon(searchAddon);
+  view.loadAddon(searchWithReadableInk(searchAddon));
   const serializeAddon = new SerializeAddon();
   view.loadAddon(serializeAddon);
   view.open(container);

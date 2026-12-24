@@ -8,10 +8,10 @@ import { ScreenPreviewImage } from "./ScreenPreviewImage";
 import { isSessionOffline } from "./offlineCover";
 import { activityGroupOf, activityMessage, type ActivitySession } from "./sessionActivity";
 import { SessionMarker } from "./SessionMarker";
-import { sessionNameFont, terminalDisplayTitle } from "./terminalPresentation";
+import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
 
 // SessionOverviewTile は、セッションの全体表示のタイル1つである。上に最後の画面の縮小、下に状態の印とタイトル、
-// その下にプログラムの最新の文を出す。印と文は、サイドバーの状態ごとの並びの行と同じものを使う。押すと、その
+// その下に接続先（タイトルと同じなら出さない）とプログラムの最新の文を出す。印と文は、サイドバーの状態ごとの並びの行と同じものを使う。押すと、その
 // セッションへ移る。
 export function SessionOverviewTile({ entry, preview, area, current, hidden, buttonRef, previewRef, onChoose }: {
   entry: ActivitySession;
@@ -31,6 +31,7 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
   const detailsId = useId();
   const { session } = entry;
   const title = terminalDisplayTitle(session);
+  const destination = terminalSubtitle(session, t, entry.runTarget);
   const message = activityMessage(t, entry);
   return (
     <li data-session-overview-tile={session.id}>
@@ -55,6 +56,9 @@ export function SessionOverviewTile({ entry, preview, area, current, hidden, but
           <span className="min-w-0 grow">
             <span className={`block truncate text-ui font-medium leading-[18px] text-ink ${sessionNameFont(session)}`}>{title}</span>
             <span id={detailsId} className="block">
+              {destination === title ? null : (
+                <span data-session-destination className="block truncate font-name text-2xs leading-[14px] text-ink-faint">{destination}</span>
+              )}
               {message === null ? null : <ActivityMessageLine message={message} group={activityGroupOf(entry)} tooltip={false} />}
             </span>
           </span>
