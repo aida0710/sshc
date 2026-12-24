@@ -310,3 +310,80 @@ describe("replaying at the size the output was written for", () => {
     expect(subject.asked).toEqual(["120x10", "replayed"]);
   });
 });
+
+describe("画像を読み込んでいるあいだに、画面の大きさを変える", () => {
+  // slowImage は、読み込みが終わるまで後ろの出力を待たせる画像の代わりである（@xterm/addon-image と同じく、Promise を
+  // 返すハンドラー）。
+  const slowImage = "\u001b]1337;File=inline=1:YQ==\u0007";
+
+  function loadingHarness() {
+    const terminal = new Terminal({ cols: 80, rows: 24, allowProposedApi: true });
+    const output = createTerminalOutput(terminal);
+    let finishLoading = () => {};
+    const loading = vi.fn(() => new Promise<boolean>((resolve) => { finishLoading = () => resolve(true); }));
+    terminal.parser.registerOscHandler(1337, loading);
+    cleanups.push(() => {
+      output.dispose();
+      terminal.dispose();
+    });
+    return {
+      terminal,
+      output,
+      loading,
+      finishLoading: () => finishLoading(),
+      lines: () => Array.from({ length: 3 }, (_, row) => terminal.buffer.active.getLine(row)?.translateToString(true)),
+    };
+  }
+
+  it("読み込みが終わってから大きさが変わり、続きの出力も全部出る", async () => {
+    const { terminal, output, loading, finishLoading, lines } = loadingHarness();
+    const resize = vi.fn(() => terminal.resize(60, 20));
+    output.write(encoder.encode(`before\r\n${slowImage}after\r\n`));
+    await vi.waitFor(() => expect(loading).toHaveBeenCalledOnce());
+
+    output.whenParsed(resize);
+    output.write(encoder.encode("later"));
+    expect(resize).not.toHaveBeenCalled();
+    finishLoading();
+
+    await vi.waitFor(() => expect(lines()).toEqual(["before", "after", "later"]));
+    expect(resize).toHaveBeenCalledOnce();
+    expect([terminal.cols, terminal.rows]).toEqual([60, 20]);
+  });
+
+  it("待っているあいだに接続が切れて、次の画像が届いていても、それを読み終えてから変わる", async () => {
+    const { terminal, output, loading, finishLoading, lines } = loadingHarness();
+    output.write(encoder.encode(slowImage));
+    await vi.waitFor(() => expect(loading).toHaveBeenCalledOnce());
+    output.whenParsed(() => terminal.resize(60, 20));
+    output.write(encoder.encode(`${slowImage}after`));
+    output.abandonReplay();
+    finishLoading();
+    await vi.waitFor(() => expect(loading).toHaveBeenCalledTimes(2));
+    expect(terminal.cols).toBe(80);
+    finishLoading();
+
+    await vi.waitFor(() => expect(terminal.cols).toBe(60));
+    expect(lines()[0]).toBe("after");
+  });
+
+  it("届いた出力を読み終えていれば、すぐに変わる", async () => {
+    const { output } = loadingHarness();
+    await new Promise<void>((resolve) => output.write(encoder.encode("shown"), resolve));
+    const resize = vi.fn();
+    output.whenParsed(resize);
+    expect(resize).toHaveBeenCalledOnce();
+  });
+
+  it("待っているあいだに片付けたら、変えない", async () => {
+    const { terminal, output, loading, finishLoading } = loadingHarness();
+    output.write(encoder.encode(slowImage));
+    await vi.waitFor(() => expect(loading).toHaveBeenCalledOnce());
+    const resize = vi.fn();
+    output.whenParsed(resize);
+    output.dispose();
+    finishLoading();
+    await new Promise<void>((resolve) => terminal.write("", resolve));
+    expect(resize).not.toHaveBeenCalled();
+  });
+});
