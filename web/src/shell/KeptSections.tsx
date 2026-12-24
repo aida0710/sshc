@@ -1,5 +1,8 @@
-import { Activity, Suspense, memo } from "react";
+import { Activity, memo } from "react";
 import type { Section } from "../routing/sectionRoute";
+import { CodeLoadFailure } from "../ui/CodeLoadFailure";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { PageBoard } from "../ui/PageBoard";
 import { RouteSkeleton } from "../ui/RouteSkeleton";
 import { drawnSections } from "./sectionKeeping";
 import { SectionView, type SectionViewProps } from "./sections";
@@ -26,9 +29,9 @@ export function KeptSections({
 }) {
   return drawnSections(kept, shown).map((section) => (
     <Activity key={section} mode={section === shown ? "visible" : "hidden"}>
-      <Suspense fallback={<RouteSkeleton />}>
+      <CodeSuspense fallback={<RouteSkeleton />} failed={<PageBoard fill><CodeLoadFailure /></PageBoard>}>
         <KeptSectionView shown={section === shown} section={section} {...viewProps} />
-      </Suspense>
+      </CodeSuspense>
     </Activity>
   ));
 }

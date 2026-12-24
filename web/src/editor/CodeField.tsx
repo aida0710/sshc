@@ -1,6 +1,8 @@
-import { lazy, Suspense, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { DescribableControlProps } from "../ui/describeControl";
 import { loadMonacoCodeField } from "./loadMonacoEditor";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { lazyWithPreload } from "../ui/lazyWithPreload";
 
 // CodeLanguage is how a CodeField colours its text: an SSH config (ssh_config(5)), a shell command, or plain lines.
 export type CodeLanguage = "ssh-config" | "shell" | "plaintext";
@@ -36,27 +38,38 @@ export type CodeFieldProps = {
 // person typing as Monaco loads goes on typing in it.
 export type LoadedCodeFieldProps = CodeFieldProps & { typingBeforeLoad?: RefObject<boolean> };
 
-const MonacoCodeField = lazy(() => loadMonacoCodeField().then(({ MonacoCodeField: field }) => ({ default: field })));
+const MonacoCodeField = lazyWithPreload(() => loadMonacoCodeField().then(({ MonacoCodeField: field }) => ({ default: field })));
 
 // CodeField is a text field whose lines mean something (an SSH config file, a Host block, a VPN's file, rules of one
 // pattern per line), edited with Monaco as SFTP's editor is. Monaco loads the first time a field is shown; until then
 // the field is a plain text area holding the same text, so nothing typed is lost.
+// Monaco を読み込めなければ、文字だけの入力欄のまま使い続ける。
 export function CodeField(props: CodeFieldProps) {
   const typingBeforeLoad = useRef(false);
+  const plainField = <PlainCodeField {...props} typingBeforeLoad={typingBeforeLoad} />;
   return (
-    <Suspense fallback={<PlainCodeField {...props} typingBeforeLoad={typingBeforeLoad} />}>
+    <CodeSuspense fallback={plainField} failed={plainField}>
       <MonacoCodeField {...props} typingBeforeLoad={typingBeforeLoad} />
-    </Suspense>
+    </CodeSuspense>
   );
 }
 
 // codeFieldFrame is the field's border, as the other form controls draw theirs.
 export const codeFieldFrame = "overflow-hidden rounded-md border border-control-line bg-control focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent";
 
-// PlainCodeField is the field while Monaco loads.
+// PlainCodeField は、Monaco を読み込むまでと、読み込めなかったときの入力欄である。
 function PlainCodeField({ label, value, onChange, onBlur, disabled, placeholder, minLines = 3, fill, typingBeforeLoad, ...description }: LoadedCodeFieldProps) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  // 読み込めなかったと分かると、読み込み中の欄はこの欄に置き換わる。打っている途中なら、続きを打てるようにする。
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (element === null || typingBeforeLoad?.current !== true) return;
+    element.focus();
+    element.setSelectionRange(element.value.length, element.value.length);
+  }, [typingBeforeLoad]);
   return (
     <textarea
+      ref={field}
       aria-label={label}
       aria-describedby={description["aria-describedby"]}
       aria-invalid={description["aria-invalid"]}

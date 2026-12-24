@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { TerminalAppearance, TerminalSettings } from "../api/settings";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
@@ -16,6 +16,8 @@ import { useSessionClosing } from "../terminal/sessionClosingContext";
 import { SessionEngineContext } from "../terminal/sessionDestination";
 import type { TerminalSessionsState } from "../terminal/sessions";
 import type { ExitReport } from "../terminal/stream";
+import { CodeSuspense } from "../ui/CodeSuspense";
+import { lazyWithPreload } from "../ui/lazyWithPreload";
 import { RouteSkeleton } from "../ui/RouteSkeleton";
 import type { PaneEdge } from "../splitView/layout";
 import { maximumSplitGroups } from "../splitView/splitGroups";
@@ -36,7 +38,7 @@ import { ScreenPreviewStoreContext } from "../terminal/screenPreviewStoreContext
 import { SessionOverview } from "../terminal/SessionOverview";
 import { useTerminalScreenOverview } from "../terminal/useTerminalScreenOverview";
 
-const TerminalView = lazy(() =>
+const TerminalView = lazyWithPreload(() =>
   import("../terminal/TerminalView").then(({ TerminalView }) => ({ default: TerminalView })),
 );
 
@@ -186,7 +188,7 @@ export function TerminalScreen({
     const vpnProfile = session.alias === undefined ? "" : shown.hostVPN.get(session.alias) ?? "";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <Suspense fallback={<RouteSkeleton kind="terminal" />}>
+        <CodeSuspense fallback={<RouteSkeleton kind="terminal" />}>
         <TerminalView
           key={session.id}
           session={session}
@@ -225,7 +227,7 @@ export function TerminalScreen({
           onOpenNavigation={onOpenNavigation}
           {...(onScreen && activeSessionId === session.id ? { onOpenSessionOverview: overview.open, sessionOverviewOrigin: overview.origin } : {})}
         />
-        </Suspense>
+        </CodeSuspense>
       </div>
     );
   };

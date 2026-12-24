@@ -1,10 +1,11 @@
-import { Suspense } from "react";
 import { OverviewPanel } from "../overview/OverviewPanel";
 import type { Section } from "../routing/sectionRoute";
 import { parseSettingsLocation } from "../settings/settingsRoute";
 import type { SFTPTarget } from "../sftp/SFTPPanel";
 import { sessionSlotsLeft } from "../terminal/sessions";
 import { PageBoard } from "../ui/PageBoard";
+import { CodeLoadFailure } from "../ui/CodeLoadFailure";
+import { CodeSuspense } from "../ui/CodeSuspense";
 import { lazyWithPreload } from "../ui/lazyWithPreload";
 import { RouteSkeleton } from "../ui/RouteSkeleton";
 import { saveBarScrollRoom } from "../ui/saveBarSlot";
@@ -161,9 +162,9 @@ export function SectionView(props: SectionViewProps) {
     // empty card holds the place.
     return (
       <div className="h-full min-h-0 overflow-hidden">
-        <Suspense fallback={<PageBoard fill><RouteSkeleton /></PageBoard>}>
+        <CodeSuspense fallback={<PageBoard fill><RouteSkeleton /></PageBoard>} failed={<PageBoard fill><CodeLoadFailure /></PageBoard>}>
           <SectionPage {...props} />
-        </Suspense>
+        </CodeSuspense>
       </div>
     );
   }
