@@ -50,7 +50,7 @@ export function MachineStatusLine({
   const hostname = runTarget === null && machine.hostname !== "" ? <span className="font-semibold text-ink">{machine.hostname}</span> : machine.hostname;
   return (
     <div aria-label={t("terminal.overview.machineLabel")} className={`flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs leading-[18px] text-ink-muted ${className}`}>
-      <span aria-hidden="true" className="size-[7px] shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-accent)_25%,transparent)]" />
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--ui-accent)_25%,transparent)]" />
       {runTarget === null ? null : <span className="font-semibold text-ink">{runTarget}</span>}
       <span>
         {hostname}

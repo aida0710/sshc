@@ -206,13 +206,17 @@
   --radius-composer: 22px;
   /* フォントサイズは、Tailwind の xs（12px）・sm（14px）・base（16px）・lg・xl・2xl と、ここの3つだけを使う。
      0.5px 刻みや直書きの大きさを足さない（src/ui/fontSize.test.ts が検査する）。
-     ここの3つは行の高さを持たない。行の高さは置く場所の leading-* か、親から受け継ぐ。 */
+     行の高さは偶数の px にする。受け継いだ 1.5 倍のままだと 13px の行が 19.5px になり、横に並べたアイコンや点と、
+     その下に積んだ行が、半端な位置に置かれてずれて見える。違う高さがよい所は、同じ要素の leading-* で変える。 */
   /* バッジ、キーの印、数字の印。 */
   --text-3xs: 10px;
+  --text-3xs--line-height: 14px;
   /* 小さなラベル、セッションの行の2行目。 */
   --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
   /* 入力欄、ボタン、エディタの文字。 */
   --text-ui: 13px;
+  --text-ui--line-height: 20px;
   /* 影は4つだけ。カード（shadow-card）、板（shadow-pane）、メニューや知らせのように浮かぶもの
      （shadow-float）、モーダルと引き出しのように画面を覆うもの（shadow-overlay）。 */
   --shadow-card: var(--ui-card-shadow);
@@ -1293,8 +1297,8 @@ select:not([multiple]):not([size]) {
     inset: -8px -4px;
   }
   [data-page-actions] :where(button, a) svg {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
   }
 }
 /* 押した瞬間の反応。PC の大きさの画面では opacity で示す。filter は中の absolute の基準を自分に変えるので、

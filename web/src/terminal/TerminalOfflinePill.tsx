@@ -199,8 +199,8 @@ function PillLine({ waiting, tone = "notice", heading, detail, announcement, tit
   return (
     <>
       {waiting
-        ? <WorkingMark className="size-[11px] text-notice-ink" />
-        : <span aria-hidden="true" className={`size-[11px] shrink-0 rounded-full ${stillMarkTones[tone]}`} />}
+        ? <WorkingMark className="size-3 text-notice-ink" />
+        : <span aria-hidden="true" className={`size-3 shrink-0 rounded-full ${stillMarkTones[tone]}`} />}
       <span title={title} className="min-w-0 truncate">
         <span className="font-semibold">{heading}</span>
         {detail === undefined ? null : (

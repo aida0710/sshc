@@ -914,3 +914,17 @@ test("chooses the VPN beside the destination, and shows the route in front of th
   await openSection(page, "Home");
   await expect(page.getByRole("button", { name: /nas/ }).first()).toContainText("office-vpn");
 });
+
+// 半端な位置に置いたアイコンは、1倍の画面で下へ丸めて描かれ、字は動かないので、字とずれて見える。
+test("the icon of a button with a label sits on whole pixels, at the middle of the button", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Connections");
+  const button = page.getByRole("button", { name: "Add connection", exact: true }).first();
+  const place = await button.evaluate((element) => {
+    const outer = element.getBoundingClientRect();
+    const icon = element.querySelector("svg")!.getBoundingClientRect();
+    return { above: icon.top - outer.top, below: outer.bottom - icon.bottom };
+  });
+  expect(place.above).toBe(place.below);
+  expect(Number.isInteger(place.above)).toBe(true);
+});

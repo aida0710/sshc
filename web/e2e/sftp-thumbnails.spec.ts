@@ -132,7 +132,7 @@ test("a folder without pictures keeps its small icons and asks for nothing", asy
   await openLocalSFTPDirectory({ page, pane: page.getByRole("tabpanel"), directory });
   const icon = entry(page, "notes.txt").locator("svg");
   await expect(icon).toBeVisible();
-  expect((await icon.boundingBox())?.width).toBe(15);
+  expect((await icon.boundingBox())?.width).toBe(16);
   await page.waitForTimeout(thumbnailRequestsSettleMs);
   expect(asked).toEqual([]);
 });

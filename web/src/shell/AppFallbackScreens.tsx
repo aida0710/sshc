@@ -126,7 +126,7 @@ export function NotFoundSection({ pathname, onGoHome }: {
           <p className="text-ui text-ink-muted">{t("shell.pageNotFoundDescription")}</p>
           <code className="mt-2.5 rounded-md border border-line bg-well px-3 py-2 font-mono text-xs text-ink">{pathname}</code>
           <a href={sectionPath("Home")} onClick={onGoHome} className={`${secondaryAction} mt-2.5 inline-flex min-h-11 items-center gap-1.5 md:min-h-0`}>
-            <Icon name="home" className="size-[15px]" />
+            <Icon name="home" className="size-4" />
             {t("shell.goHome")}
           </a>
         </div>

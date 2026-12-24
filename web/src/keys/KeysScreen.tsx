@@ -373,7 +373,7 @@ export function KeysScreen({
             onClick={() => setCreating((open) => !open)}
             className="inline-flex min-h-11 items-center gap-1.5 md:min-h-0"
           >
-            <Icon name="plus" className="size-[15px]" />
+            <Icon name="plus" className="size-4" />
             {t("keys.createHeading")}
           </Button>
         }

@@ -32,7 +32,7 @@ function ParentRowLabel({ iconBoxClassName }: { iconBoxClassName: string }) {
   const t = useTranslate();
   return (
     <>
-      <span className={`flex shrink-0 justify-center ${iconBoxClassName}`}><Icon name="folder" className="size-[15px] text-accent" /></span>
+      <span className={`flex shrink-0 justify-center ${iconBoxClassName}`}><Icon name="folder" className="size-4 text-accent" /></span>
       <span aria-hidden="true" className="font-mono">..</span>
       <span className="sr-only">{t("sftp.parentDirectory")}</span>
     </>
@@ -157,8 +157,8 @@ export function SFTPEntryTable({
                 className={`flex w-full min-w-0 items-center gap-2 rounded-sm text-left ${rowCursor(entry)}`}
               >
                 {showsThumbnails
-                  ? <EntryThumbnail alias={thumbnailAlias} entry={entry} boxClassName="size-6 rounded-[3px]" iconClassName="size-[15px]" />
-                  : <EntryIcon entry={entry} className="size-[15px] shrink-0" />}
+                  ? <EntryThumbnail alias={thumbnailAlias} entry={entry} boxClassName="size-6 rounded-[3px]" iconClassName="size-4" />
+                  : <EntryIcon entry={entry} className="size-4 shrink-0" />}
                 <span className="min-w-0 grow">
                   <span title={entry.type === "symlink" ? `${entry.name} → ${entry.linkTarget ?? ""}` : entry.name} className="block truncate font-name text-ui leading-5 text-ink"><EntryName entry={entry} /></span>
                   {entryContext === undefined ? null : <span title={entryContext(entry)} className="block truncate font-mono text-3xs leading-3 text-ink-muted">{entryContext(entry)}</span>}

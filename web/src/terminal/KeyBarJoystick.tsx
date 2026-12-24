@@ -54,7 +54,7 @@ export function KeyBarJoystick({ keyClassName, onArrow, onRelease }: {
         onContextMenu={(event) => event.preventDefault()}
         className={`${keyClassName} touch-none`}
       >
-        <KeyFace barKey={{ key: "ArrowJoystick" }} iconClassName="size-[15px]" />
+        <KeyFace barKey={{ key: "ArrowJoystick" }} iconClassName="size-4" />
       </button>
       {createPortal(
         <Presence>{dial === null ? null : <JoystickDial place={dial} direction={direction} knob={knob} />}</Presence>,

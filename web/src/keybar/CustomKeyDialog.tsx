@@ -59,7 +59,7 @@ export function CustomKeyDialog({ initial, onSubmit, onCancel }: {
             onChange={(event) => setText(event.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-sm text-ink">
-          <input type="checkbox" className="size-[15px] shrink-0 accent-accent" checked={enter} onChange={(event) => setEnter(event.target.checked)} />
+          <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={enter} onChange={(event) => setEnter(event.target.checked)} />
           {t("keyBar.customEnter")}
         </label>
         <ActionArea placement="inline">

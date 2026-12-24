@@ -53,7 +53,7 @@ export function TerminalCommandCard({ block, home, mark, onCopy, onSave, onClose
         top: Math.min(Math.max(mark.top, edgePx), window.innerHeight - 160),
         width: cardWidthPx,
       }}
-      className="fixed z-above-dialog rounded-inset border border-line bg-surface px-3.5 py-3 text-xs leading-relaxed text-ink shadow-overlay"
+      className="fixed z-above-dialog rounded-inset border border-line bg-surface px-3.5 py-3 text-xs leading-5 text-ink shadow-overlay"
     >
       <p className="truncate font-mono text-ui font-semibold" title={name}>{name}</p>
       <p className="sshc-command-result">{commandResult(block, t, now)}</p>

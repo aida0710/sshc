@@ -42,8 +42,11 @@ describe("the font size scale", () => {
     expect(stepsAddedInTheme()).toEqual({ "3xs": "10px", "2xs": "11px", ui: "13px" });
   });
 
-  it("gives the steps it adds no line height, so a field keeps the line height it sets", () => {
-    expect(readStylesheet()).not.toMatch(/--text-[a-z0-9]+--line-height/);
+  it("gives each step it adds an even line height in pixels, so an icon or a dot of an even size stands at the middle of the line", () => {
+    const lineHeights: Record<string, number> = Object.fromEntries([...readStylesheet().matchAll(/^\s*--text-([a-z0-9]+)--line-height:\s*(\d+)px;/gm)].map((found) => [found[1], Number(found[2])]));
+
+    expect(Object.keys(lineHeights).sort()).toEqual(Object.keys(stepsAddedInTheme()).sort());
+    expect(Object.values(lineHeights).filter((height) => height % 2 !== 0)).toEqual([]);
   });
 });
 

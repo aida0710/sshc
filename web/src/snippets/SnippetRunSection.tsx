@@ -43,7 +43,7 @@ export function SnippetRunSection({
           <label key={alias} className="flex min-w-0 items-start gap-2 text-ink [overflow-wrap:anywhere]">
             <input
               type="checkbox"
-              className="mt-[3px] size-[15px] shrink-0 accent-accent"
+              className="mt-0.5 size-4 shrink-0 accent-accent"
               checked={targets.includes(alias)}
               onChange={(event) =>
                 onTargetsChange(event.target.checked ? [...targets, alias] : targets.filter((value) => value !== alias))
