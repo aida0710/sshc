@@ -24,11 +24,19 @@ export async function choicesThatDoNotFit(page: Page): Promise<string[]> {
 
 export type WidthRange = { from: number; to: number; step: number };
 
+// setScreenWidth は、画面の幅を変え、その幅の画面が描かれるまで待つ。画面の作り（スマホか PC か）は、ブラウザが次の
+// 描画の前に知らせる matchMedia の変化で替わり、枠の幅で決まる作り（一覧と編集画面を並べるか）は、その描画のあとに
+// 替わるので、2回描かれるまで待つ。待たずに測ると、前の幅の作りのまま測ることがある。
+export async function setScreenWidth(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  await page.evaluate(() => new Promise<void>((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn()))));
+}
+
 // collectAcrossWidths は、画面の幅を range の中で少しずつ変え、それぞれの幅で measure が見つけたものを集める。
 export async function collectAcrossWidths(page: Page, { from, to, step }: WidthRange, measure: (width: number) => Promise<string[]>): Promise<string[]> {
   const found: string[] = [];
   for (let width = from; width <= to; width += step) {
-    await page.setViewportSize({ width, height: 900 });
+    await setScreenWidth(page, width);
     found.push(...await measure(width));
   }
   return found;

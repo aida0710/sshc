@@ -40,6 +40,21 @@
     @slot;
   }
 }
+/* wide-editor は、接続先の編集画面（ui/FieldRow.tsx の editorContainer）に、項目名の列や横に並べた欄を置ける幅があるとき。
+   境目は、並べてもいちばん長い選択肢の字が欄に収まる幅で決めた。英語で測ると、PC は約409px、字の大きいスマホの組み方は
+   約472px 要る。PC の境目は、1280px のウィンドウの編集画面（430px、スクロールバーが出ると約420px）よりは狭くする。 */
+@custom-variant wide-editor {
+  @container editor (width >= 26rem) {
+    @variant desktop-layout {
+      @slot;
+    }
+  }
+  @container editor (width >= 30rem) {
+    @variant mobile-layout {
+      @slot;
+    }
+  }
+}
 /* hover-reveal は、行の「…」などが載せたときだけ出る（revealOnHover）画面：PC の組み方で、マウスなど載せられる
    入力があるとき。それ以外（スマホの組み方、タッチだけの画面）では「…」がいつも見えるので、その場所を空けておく。 */
 @custom-variant hover-reveal {

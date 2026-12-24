@@ -9,9 +9,9 @@ import { ResetToDefaultButton, type FieldReset } from "./ResetToDefaultButton";
 // name-and-value rows (FactRows) use the same columns so the pages line up.
 export const formColumns = "lg:grid-cols-[184px_minmax(0,1fr)] lg:gap-x-6";
 
-// The connection editor sits beside the list, so it is narrower than a page and its width does not follow the
-// window. Its rows take a 132px names' column once the editor itself is 24rem wide (editorContainer marks the
-// element they measure), and are not ruled, so a tab of settings fits on one screen.
+// 接続先の編集画面は一覧の横に出るので、ページより狭く、幅はウィンドウの幅に比例しない。そのため行は、ウィンドウではなく
+// 編集画面そのもの（editorContainer を付けた要素）の幅を見て、広いとき（index.css の wide-editor）だけ項目名を132pxの左の
+// 列に置く。タブの設定が1画面に収まりやすいよう、行の間に線は引かない。
 export const editorContainer = "@container/editor";
 
 type Density = "page" | "editor";
@@ -38,15 +38,15 @@ const looks: Record<Density, { row: string; name: string; pair: string; second: 
     },
   },
   editor: {
-    row: "grid gap-y-1 py-1.5 @sm/editor:grid-cols-[132px_minmax(0,1fr)] @sm/editor:gap-x-3.5",
-    name: "text-ui text-ink-muted @sm/editor:pt-1.5",
-    pair: "grid gap-1.5 @sm/editor:col-span-2 @sm/editor:grid-cols-subgrid @sm/editor:gap-x-3.5",
-    second: "@sm/editor:col-start-2",
+    row: "grid gap-y-1 py-1.5 wide-editor:grid-cols-[132px_minmax(0,1fr)] wide-editor:gap-x-3.5",
+    name: "text-ui text-ink-muted wide-editor:pt-1.5",
+    pair: "grid gap-1.5 wide-editor:col-span-2 wide-editor:grid-cols-subgrid wide-editor:gap-x-3.5",
+    second: "wide-editor:col-start-2",
     detailed: {
-      row: "@sm/editor:grid-rows-[auto_1fr]",
-      pair: "@sm/editor:col-start-1 @sm/editor:row-span-2 @sm/editor:row-start-1 @sm/editor:grid-rows-subgrid @sm/editor:gap-y-1",
-      name: "@sm/editor:row-span-2",
-      details: "gap-1 @sm/editor:row-start-2",
+      row: "wide-editor:grid-rows-[auto_1fr]",
+      pair: "wide-editor:col-start-1 wide-editor:row-span-2 wide-editor:row-start-1 wide-editor:grid-rows-subgrid wide-editor:gap-y-1",
+      name: "wide-editor:row-span-2",
+      details: "gap-1 wide-editor:row-start-2",
     },
   },
 };
@@ -166,7 +166,7 @@ const resetFocusTarget = "input:not([disabled]), select:not([disabled]), textare
 // or a box that asks for the vault's password; it lines up with the controls' column.
 export function FieldRowNote({ density = "page", children }: { density?: Density; children: ReactNode }) {
   const look = looks[density];
-  const columns = density === "page" ? `pb-3.5 ${formColumns}` : "pb-1.5 @sm/editor:grid-cols-[132px_minmax(0,1fr)] @sm/editor:gap-x-3.5";
+  const columns = density === "page" ? `pb-3.5 ${formColumns}` : "pb-1.5 wide-editor:grid-cols-[132px_minmax(0,1fr)] wide-editor:gap-x-3.5";
   return (
     <div className={`grid ${columns}`}>
       <div className={`flex min-w-0 flex-col gap-2 ${look.second}`}>{children}</div>

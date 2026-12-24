@@ -51,7 +51,7 @@ export function ConnectionRouteFields({ hostName, jump, vpn }: {
   const jumpNote = jump.lockedNote || jump.error || (unsaved.length === 0 ? "" : t("advanced.jumpUnsaved", { names: unsaved.join(", ") }));
   return (
     <div>
-      <div className="grid gap-x-2.5 gap-y-2 @sm/editor:grid-cols-2 [&>*:only-child]:col-span-full">
+      <div className="grid gap-x-2.5 gap-y-2 wide-editor:grid-cols-2 [&>*:only-child]:col-span-full">
         <div className="flex min-w-0 flex-col gap-1">
           <label htmlFor={ids.jump} className="text-xs text-ink-muted">{t("advanced.jumpVia")}</label>
           <JumpHostField id={ids.jump} value={jump.value} candidates={jump.candidates} defaultJump={jump.defaultJump}

@@ -73,7 +73,7 @@ describe("FieldRow", () => {
     expect(port).toHaveAccessibleName("Port");
     expect(port).toHaveAccessibleDescription("Empty uses 22.");
     const row = port.closest("label")!.parentElement!;
-    expect(row.className).toContain("@sm/editor:grid-cols-[132px_minmax(0,1fr)]");
+    expect(row.className).toContain("wide-editor:grid-cols-[132px_minmax(0,1fr)]");
     expect(row.className).not.toContain("lg:grid-cols");
   });
 });

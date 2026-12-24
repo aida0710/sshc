@@ -16,11 +16,11 @@ export function ForwardRoute({ draft, placement }: { draft: ForwardDraft; placem
   const { listening, connecting } = forwardRoutePoints(t, draft);
   return (
     <div className={editorContainer}>
-      <div data-forward-route="" className="flex flex-col gap-1.5 text-xs @sm/editor:flex-row">
+      <div data-forward-route="" className="flex flex-col gap-1.5 text-xs wide-editor:flex-row">
         <RouteBox heading={t("forwardRoute.listensOn", { machine: listening.machine })} point={listening} placement={placement} />
         <span aria-hidden="true" className="self-center text-ink-faint">
-          <span className="@sm/editor:hidden">↓</span>
-          <span className="hidden @sm/editor:inline">→</span>
+          <span className="wide-editor:hidden">↓</span>
+          <span className="hidden wide-editor:inline">→</span>
         </span>
         <RouteBox heading={t("forwardRoute.connectsFrom", { machine: connecting.machine })} point={connecting} placement={placement} />
       </div>

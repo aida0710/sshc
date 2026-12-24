@@ -17,8 +17,7 @@ import { useToast } from "../ui/useToast";
 import { useTellDeleted } from "../undo/useTellDeleted";
 import { usePendingResult } from "../ui/usePendingResult";
 import { ColumnResizeHandle } from "../ui/ColumnResizeHandle";
-import { localStorageKeys } from "../ui/browserStorageKeys";
-import { useColumnWidth, type ColumnWidth } from "../ui/useColumnWidth";
+import { useColumnWidth } from "../ui/useColumnWidth";
 import { MissingConnection, NoConnectionSelected } from "./DetailPlaceholders";
 import { useOverlays, useSaveFeedback } from "./pageState";
 import { HostDetailPanel } from "./HostDetail";
@@ -48,11 +47,11 @@ import { parseConnectionLocation } from "../routing/connectionRoute";
 import type { GeneratedPrivateKeyHandoff } from "../keys/workflow";
 import { ConnectionSummary } from "./ConnectionSummary";
 import { ConnectionActionPanel, type ConnectionAction } from "./ConnectionActionPanel";
+import { BackButton } from "../ui/BackButton";
 import { PhoneBackButton } from "../ui/PhoneBackButton";
 import { identityKey } from "./connectionBrowser";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { PanelState } from "../ui/PanelState";
-import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { useConnectionSelection } from "./useConnectionSelection";
 import { useSelectedConnection } from "./useSelectedConnection";
 import { useConnectionSave } from "./useConnectionSave";
@@ -68,13 +67,11 @@ import { droppedMessage } from "./movedMessage";
 import { SelectionBar } from "./SelectionBar";
 import { GroupEditor } from "./GroupEditor";
 import { ConnectionGroupFacets } from "./ConnectionGroupFacets";
+import { connectionListWidth, useConnectionColumns } from "./useConnectionColumns";
 import { useConnectionDrag } from "./useConnectionDrag";
 import { useConnectionRowColumns } from "./useConnectionRowColumns";
+import { useFocusBackInList } from "./useFocusBackInList";
 import { DeleteConnectionsBody } from "./DeleteConnectionsBody";
-
-// The design's width for the connection list; the groups sit beside the card, outside it. The editor keeps the rest.
-const connectionListWidth: ColumnWidth = { key: localStorageKeys.connectionListWidth, fallback: 300, minimum: 256, maximum: 720 };
-
 
 type ConnectionsPageProps = {
   onInspector: (content: InspectorContent) => void;
@@ -126,7 +123,7 @@ export function ConnectionsPage({
   const showToast = useToast();
   const tellDeleted = useTellDeleted();
   const retry = usePendingResult();
-  const compact = useMediaQuery(mobileViewportQuery);
+  const { phone, narrow, attach: columnsRef } = useConnectionColumns();
   const saveBar = useSaveBarSlot();
   const [overview, setOverview] = useState<Overview | null>(null);
   useEffect(() => {
@@ -251,9 +248,13 @@ export function ConnectionsPage({
   });
 
   const groups = createGroupOperations({ config: configApi, overview, feedback, reload });
+  const editorBesideList = !phone && !narrow;
   const listActions = useConnectionListActions({
     overview,
-    compact,
+    editorBesideList,
+    groupDraftDirty,
+    connectionReplacesList: narrow && (selection !== null || creating),
+    onReturnToList: () => void clearTarget({ stepBack: true }),
     selection,
     editingGroup: openForm?.kind === "group" ? openForm.name : null,
     movesDisabled,
@@ -283,7 +284,19 @@ export function ConnectionsPage({
       });
     },
   });
-  const detailOpen = selection !== null || creating || (compact && listActions.editingGroup !== null);
+  const detailOpen = selection !== null || creating || ((phone || narrow) && listActions.editingGroup !== null);
+  // oneColumn は、一覧と右側の、開いているほうだけを出すかである。狭い PC の画面でも、何も開いていないあいだに右側が
+  // 知らせること（下の paneHasNews）は、一覧の横に出す。
+  const oneColumn = phone || (narrow && detailOpen);
+  const listFocusRef = useFocusBackInList(narrow && detailOpen);
+  // 一覧の横で打ちかけのグループは、横に出せない幅になったら、［編集］で開いたのと同じ形にする。下書きがあるあいだだけ
+  // 残すのでは、保存済みの値まで打ち戻した時点で、編集が閉じる。
+  const draftToOpenAlone = !editorBesideList && groupDraftDirty && listActions.editingGroup === null ? groupEditorName : null;
+  useEffect(() => {
+    if (draftToOpenAlone !== null) navigateForm({ kind: "group", name: draftToOpenAlone });
+    // 移るための関数は描画のたびに作り直される。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftToOpenAlone]);
   // 宣言だけあって metadata に設定が無いグループは、名前だけの設定から編集を始める。
   const editedGroup = groupEditorName === null
     ? null
@@ -304,8 +317,9 @@ export function ConnectionsPage({
     || (overview?.metadata.hosts ?? []).some((entry) => entry.orphan === true);
   // 広い画面で何も開いておらず右側に知らせることも無いあいだは、一覧に全幅を渡し、行を名前・宛先・グループ・
   // 最終接続の列にする。右側が「接続先を選択」だけで大きく空くのを避ける。
-  const listAlone = overview !== null && !compact && !detailOpen && editedGroup === null && !paneHasNews;
-  const rowColumns = useConnectionRowColumns(listAlone);
+  const listAlone = overview !== null && !phone && !detailOpen && editedGroup === null && !paneHasNews;
+  // 狭い PC の画面では、一覧が全幅でも列に分けると、宛先が途中で切れる。
+  const rowColumns = useConnectionRowColumns(listAlone && !narrow);
 
   // 選んだ接続先への操作の帯。広い画面では一覧の上、スマホでは一覧の下に置く。
   function selectionBar(placement: "top" | "bottom") {
@@ -382,6 +396,12 @@ export function ConnectionsPage({
     startCreation();
   }
 
+  // returnToList は、開いている接続先・グループ・作りかけの接続先を閉じて、一覧へ戻る。
+  function returnToList() {
+    if (creating) cancelCreation();
+    else confirmBeforeLeaving(() => clearTarget({ stepBack: true }), { connectionDraft: false });
+  }
+
   function cancelCreation() {
     if (creationDirtyRef.current) {
       setDiscardIntent({ kind: "proceed", proceed: leaveCreation });
@@ -446,11 +466,12 @@ export function ConnectionsPage({
     void reload();
   }, [reload]);
 
-  // 同じ接続への移動（保存後の URL の置き換えなど）は、下書きを捨てないので通す。
+  // 同じ接続やグループへの移動（保存後の URL の置き換えなど）は、下書きを捨てないので通す。
   const leaveEditorBlocker = useCallback<NavigationBlocker>((next) => {
     if (!editorDirtyRef.current && !groupDraftDirtyRef.current && !creationDirtyRef.current) return true;
     const parsed = parseConnectionLocation(next);
     if (creating && parsed.kind === "valid" && parsed.form?.kind === "newConnection") return true;
+    if (groupEditorName !== null && parsed.kind === "valid" && parsed.form?.kind === "group" && parsed.form.name === groupEditorName) return true;
     if (parsed.kind === "valid" && selection !== null) {
       const target = parsed.target;
       if (target !== null && target.path === selection.path && target.alias === selection.alias) {
@@ -459,7 +480,7 @@ export function ConnectionsPage({
     }
     setDiscardIntent({ kind: "navigate", location: next });
     return false;
-  }, [creating, selection]);
+  }, [creating, groupEditorName, selection]);
   // 接続の編集と作成は、欄が自分で下書きを残す。グループの編集は残さない。
   useUnsavedDraftGuard({ dirty: editorDirty || groupDraftDirty || creationDirty, heldOnLock: !groupDraftDirty, blocker: leaveEditorBlocker, onNavigationBlockerChange });
 
@@ -530,8 +551,8 @@ export function ConnectionsPage({
     return (
       <PageBoard fill labelledBy="connections-heading">
         <PageHeader title={t("conn.heading")} headingId="connections-heading" actions={newConnectionButton(false)} className={workspaceHeaderLayout} />
-        <div style={{ "--list-width": `${listWidth}px` } as CSSProperties} className={workspaceColumnsLayout(compact)}>
-          <div className={`flex min-h-0 flex-col ${compact ? "" : "border-r border-line"}`}>
+        <div style={{ "--list-width": `${listWidth}px` } as CSSProperties} className={workspaceColumnsLayout(phone)}>
+          <div className={`flex min-h-0 flex-col ${phone ? "" : "border-r border-line"}`}>
             {problem === null ? (
               <PanelState tone="loading" title={t("conn.loading")} />
             ) : (
@@ -543,7 +564,7 @@ export function ConnectionsPage({
               />
             )}
           </div>
-          {compact ? null : <div className="hidden md:block" />}
+          {phone ? null : <div className="hidden md:block" />}
         </div>
       </PageBoard>
     );
@@ -570,9 +591,9 @@ export function ConnectionsPage({
         />
       )}
     >
-      {/* On a phone the editor takes the screen; the row with New connection would stay above it and
-          cover the unsaved badge, so only the heading's name stays, for screen readers. */}
-      {compact && detailOpen ? <h2 id="connections-heading" className="sr-only">{t("conn.heading")}</h2> : (
+      {/* 編集画面が一覧の代わりに出ているあいだは、［接続先を追加］の段を編集画面の上に残さない（スマホでは、未保存の
+          印を覆う）。見出しの名前だけを、スクリーンリーダーのために残す。 */}
+      {oneColumn && detailOpen ? <h2 id="connections-heading" className="sr-only">{t("conn.heading")}</h2> : (
         <PageHeader
           title={t("conn.heading")}
           headingId="connections-heading"
@@ -580,11 +601,12 @@ export function ConnectionsPage({
           className={workspaceHeaderLayout}
         />
       )}
-      <div style={{ "--list-width": `${listWidth}px` } as CSSProperties} className={workspaceColumnsLayout(compact, { listAlone })}>
+      <div ref={columnsRef} style={{ "--list-width": `${listWidth}px` } as CSSProperties} className={workspaceColumnsLayout(oneColumn, { listAlone })}>
         <ConnectionListPane
-          compact={compact}
+          compact={phone}
+          oneColumn={oneColumn}
           listAlone={listAlone}
-          resizeHandle={compact || listAlone ? null : (
+          resizeHandle={oneColumn || listAlone ? null : (
             <ColumnResizeHandle
               label={t("conn.resizeList")}
               width={listWidth}
@@ -623,19 +645,17 @@ export function ConnectionsPage({
             onCreateGroup: () => listActions.openCreateGroup(""),
             folderNotices,
             onDeclareGroup: (name: string) => void groups.createGroup(name),
-            topBar: !compact && checked.keys.size >= 2 ? selectionBar("top") : null,
-            bottomBar: compact && selectionMode ? selectionBar("bottom") : null,
+            topBar: !phone && checked.keys.size >= 2 ? selectionBar("top") : null,
+            bottomBar: phone && selectionMode ? selectionBar("bottom") : null,
+            focusRef: listFocusRef,
             rowColumns,
           }}
         />
-        <div className={`gap-4 ${listAlone ? "hidden" : workspaceDetailPane(compact, detailOpen)}`}>
+        <div className={`gap-4 ${listAlone ? "hidden" : workspaceDetailPane(oneColumn, detailOpen)}`}>
         <SaveBarSlotContext.Provider value={saveBar.slot}>
-        {compact && detailOpen ? (
-          <PhoneBackButton
-            label={t("conn.backToList")}
-            onBack={creating ? cancelCreation : () => confirmBeforeLeaving(() => clearTarget({ stepBack: true }), { connectionDraft: false })}
-          />
-        ) : null}
+        {!oneColumn || !detailOpen ? null
+          : phone ? <PhoneBackButton label={t("conn.backToList")} onBack={returnToList} />
+            : <BackButton label={t("conn.backToList")} onBack={returnToList} />}
 
         {creating ? null : (
           <>

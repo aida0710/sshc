@@ -1,5 +1,6 @@
 import { chooseConnectionAction } from "./support/connections";
 import type { Page } from "@playwright/test";
+import { setScreenWidth } from "./support/choiceFit";
 import { clickAndAwait, expect, openApplication, openSection, test, type Installation } from "./support/environment";
 
 // The entry file keeps its banner and declares one group, "work", with one member.
@@ -244,4 +245,26 @@ test("keeps the group counts and shows the connection 「…」 beside the addre
   const padding = await alpha.evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight));
   expect(rowBox.x + rowBox.width - padding).toBeLessThanOrEqual(rowMenuBox.x);
   await context.close();
+});
+
+test("in a window too narrow for the list and an editor side by side, a chosen group filters the list and only Edit opens its settings", async ({ page, installation }) => {
+  await installWorkGroup(installation);
+  const tree = await openConnections(page, installation);
+  const user = page.getByRole("textbox", { name: "User", exact: true });
+  const backToList = page.getByRole("button", { name: "Back to connections", exact: true });
+  await setScreenWidth(page, 800);
+  await tree.getByRole("button", { name: "Group: All" }).click();
+  const sheet = page.getByRole("dialog", { name: "Groups" });
+  await sheet.getByRole("button", { name: /^work/ }).click();
+  await expect(tree.getByRole("button", { name: "web", exact: true })).toBeVisible();
+  await expect(tree.getByRole("button", { name: "alpha", exact: true })).toHaveCount(0);
+  await expect(user).toHaveCount(0);
+
+  await tree.getByRole("button", { name: "Group: work" }).click();
+  await sheet.getByRole("button", { name: "Actions for work" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await expect(user).toBeVisible();
+  await expect(tree).toBeHidden();
+  await backToList.click();
+  await expect(tree.getByRole("button", { name: "web", exact: true })).toBeVisible();
 });

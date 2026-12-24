@@ -48,13 +48,12 @@ function fieldKey(field: FormField): string {
 // 1行の追加欄と表の行の、小さな文字の入力欄。
 const compactControl = `${control} h-[30px] py-0!`;
 
-// ポート転送の追加欄（種類、待ち受け、転送先、［追加］）の並べ方。1行に並べるのは、転送先に「127.0.0.1:5432」が
-// 収まる幅があるときだけにし、足りなければ2行、スマホの縦の幅では1つずつ縦に積む。1行のとき、種類の列は一番長い
-// 種類の名前に合わせ、表示言語やフォントが変わっても切れないようにする。スマホは字が大きいので、1行に要る幅も広い。
+// ポート転送の追加欄（種類、待ち受け、転送先、［追加］）の並べ方。編集画面が狭いあいだは、1つずつ縦に積む。広ければ
+// 1行に並べるが、転送先に「127.0.0.1:5432」が収まる幅に少し足りないあいだは2行にする。1行のとき、種類の列は一番長い
+// 種類の名前に合わせ、表示言語やフォントが変わっても切れないようにする。
 const forwardColumns = [
-  "@sm/editor:grid-cols-[minmax(0,1fr)_4.25rem]",
-  "@min-[26.5rem]/editor:grid-cols-[max-content_4.25rem_minmax(0,1fr)_auto]",
-  "mobile-layout:@sm/editor:@max-[30rem]/editor:grid-cols-[minmax(0,1fr)_4.25rem]",
+  "wide-editor:grid-cols-[minmax(0,1fr)_4.25rem]",
+  "wide-editor:@min-[26.5rem]/editor:grid-cols-[max-content_4.25rem_minmax(0,1fr)_auto]",
 ].join(" ");
 
 // AdvancedSettings は、接続エディタの「転送・その他」のタブである。ポート転送とその他の設定の
@@ -217,11 +216,11 @@ export function AdvancedSettings({
           <table className="w-full table-fixed text-xs">
             <thead>
               <tr className="text-left align-top text-xs text-ink-faint">
-                <th scope="col" className="w-[7.5rem] pb-1.5 pr-2 font-normal @sm/editor:w-[8.75rem]">
+                <th scope="col" className="w-[7.5rem] pb-1.5 pr-2 font-normal wide-editor:w-[8.75rem]">
                   {t("conn.forwardType")}
-                  <span className="block @sm/editor:hidden">{t("advanced.forwardListen")}</span>
+                  <span className="block wide-editor:hidden">{t("advanced.forwardListen")}</span>
                 </th>
-                <th scope="col" className="hidden w-[4.75rem] pb-1.5 pr-2 font-normal @sm/editor:table-cell">{t("advanced.forwardListen")}</th>
+                <th scope="col" className="hidden w-[4.75rem] pb-1.5 pr-2 font-normal wide-editor:table-cell">{t("advanced.forwardListen")}</th>
                 <th scope="col" className="pb-1.5 pr-2 font-normal">{t("conn.forwardDestination")}</th>
                 <th scope="col" className="w-14 pb-1.5"><span className="sr-only">{t("advanced.rowActions")}</span></th>
               </tr>
@@ -287,7 +286,7 @@ export function AdvancedSettings({
             </li>
           ))}
         </ul>
-        <div className="mt-2 grid gap-2 @sm/editor:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]">
+        <div className="mt-2 grid gap-2 wide-editor:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]">
           <input {...asciiTextEntry} id="new-directive" aria-label={t("host.newDirective")} placeholder={t("advanced.keywordPlaceholder")} value={newKeyword} disabled={fieldsDisabled} onChange={(event) => setNewKeyword(event.target.value)} className={`${compactControl} font-mono`} />
           <input {...literalTextEntry} id="new-value" aria-label={t("host.newValue")} placeholder={t("advanced.valuePlaceholder")} value={newValue} disabled={fieldsDisabled} onChange={(event) => setNewValue(event.target.value)} className={`${compactControl} font-mono`} />
           <Button className="h-[30px] py-0!" disabled={fieldsDisabled} onClick={addDirective}>{t("advanced.add")}</Button>
@@ -315,9 +314,9 @@ function ForwardRow({ keyword, values, removed = false, pending = false, action 
     <tr className={`border-t border-line ${removed ? "text-ink-faint line-through" : "text-ink"}`}>
       <td className="py-1.5 pr-2">
         <span className="block truncate">{t(forwardLabelKeys[forwardKindForKeyword(keyword) ?? "local"])}</span>
-        <span title={ends.listen} className="block truncate font-mono @sm/editor:hidden">{ends.listen}</span>
+        <span title={ends.listen} className="block truncate font-mono wide-editor:hidden">{ends.listen}</span>
       </td>
-      <td title={ends.listen} className="hidden truncate py-1.5 pr-2 font-mono @sm/editor:table-cell">{ends.listen}</td>
+      <td title={ends.listen} className="hidden truncate py-1.5 pr-2 font-mono wide-editor:table-cell">{ends.listen}</td>
       <td className="py-1.5 pr-2 font-mono [overflow-wrap:anywhere]">
         {ends.target}
         {pending ? <span className="ml-2 font-sans text-2xs text-notice-ink">{t("advanced.pending")}</span> : null}

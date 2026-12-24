@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
+import { keyListPath } from "../keys/organizer";
 import { FieldRow, FieldRowNote, editorContainer } from "../ui/FieldRow";
 import { control, Field, hintText } from "../ui/form";
 import { Icon } from "../ui/icons";
@@ -111,7 +112,7 @@ export function CreateConnectionPane({
         {form.error === "" ? null : <div className="mb-3.5"><Notice tone="danger" onDismiss={form.clearError}>{form.error}</Notice></div>}
 
         <EditorSection title={t("conn.createNameSection")}>
-          <div className="grid gap-2.5 @sm/editor:grid-cols-2">
+          <div className="grid gap-2.5 wide-editor:grid-cols-2">
             <div>
               <Field label={t("conn.createName")}>
                 <input {...asciiTextEntry}
@@ -144,8 +145,8 @@ export function CreateConnectionPane({
         </EditorSection>
 
         <EditorSection title={t("conn.createConnectionSection")}>
-          <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-2.5 @sm/editor:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_5.25rem]">
-            <div className="col-span-2 @sm/editor:col-span-1">
+          <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-2.5 wide-editor:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_5.25rem]">
+            <div className="col-span-2 wide-editor:col-span-1">
               <Field label={t("conn.createHostName")}>
                 <input {...asciiTextEntry}
                   id="create-connection-hostname"
@@ -246,7 +247,7 @@ export function CreateConnectionPane({
                   <select value={values.keyId} onChange={(event) => form.setKeyId(event.target.value)} className={control}>
                     <option value="">{t(form.privateKeys.length === 0 ? "conn.createNoPrivateKeys" : "conn.basicAgentOrInherited")}</option>
                     {form.privateKeys.map((key) => (
-                      <option key={key.id} value={key.id}>{key.relativePath}{key.fingerprint === "" ? "" : ` · ${key.fingerprint}`}</option>
+                      <option key={key.id} value={key.id}>{keyListPath(key.relativePath)}</option>
                     ))}
                   </select>
                 </FieldRow>
@@ -287,7 +288,7 @@ export function CreateConnectionPane({
           2本並んで見えるため（2026-11-25、ユーザー）。下に続きがあることは、フォームの下の端をぼかして示す。 */}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-3">
         {form.disabledReason === "" ? null : (
-          <p className={`basis-full @sm/editor:mr-auto @sm/editor:basis-0 @sm/editor:grow ${hintText}`}>{form.disabledReason}</p>
+          <p className={`basis-full wide-editor:mr-auto wide-editor:basis-0 wide-editor:grow ${hintText}`}>{form.disabledReason}</p>
         )}
         <Button disabled={form.busy || form.vaultBusy} onClick={cancel}>{t("conn.cancelCreate")}</Button>
         <Button type="submit" kind="primary" busy={form.busy} busyLabel={t("busy.creating")} disabled={!form.canSubmit}>

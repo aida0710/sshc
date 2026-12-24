@@ -1,6 +1,6 @@
 import { CodeField } from "../editor/CodeField";
 import { useTranslate } from "../i18n/context";
-import { Icon } from "../ui/icons";
+import { BackButton } from "../ui/BackButton";
 import { Notice } from "../ui/surface";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
 
@@ -24,12 +24,7 @@ export function HostBlockText({ raw, dirty, onChange, onBack, blockedByFields, d
   const t = useTranslate();
   return (
     <section aria-label={t("conn.editAsText")} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">
-          <Icon name="chevronLeft" className="size-3.5" />
-          {t("advanced.backToSettings")}
-        </button>
-      </div>
+      <BackButton label={t("advanced.backToSettings")} onBack={onBack} />
       {blockedByFields ? <Notice>{t("conn.advancedFieldsBlockRaw")}</Notice> : null}
       <p aria-hidden="true" className="text-xs text-ink-muted">{t("host.blockText")}</p>
       <CodeField
