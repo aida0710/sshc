@@ -35,7 +35,7 @@ func repeatSetups(withTopMargin bool) []func(*rand.Rand, int, int) string {
 		func(*rand.Rand, int, int) string { return "\x1b[4l" },
 		func(*rand.Rand, int, int) string { return "\x1b(0" },
 		func(*rand.Rand, int, int) string { return "\x1b(B" },
-		func(*rand.Rand, int, int) string { return "\x1b*0\x8e" },
+		func(*rand.Rand, int, int) string { return "\x1b*0\x1bn" },
 		func(r *rand.Rand, _, _ int) string { return fmt.Sprintf("\x1b[4%dm", r.IntN(8)) },
 		func(*rand.Rand, int, int) string { return "\x1b[0m" },
 		func(*rand.Rand, int, int) string { return "\x1b[?1049h" },

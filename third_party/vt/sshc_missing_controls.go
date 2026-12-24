@@ -4,18 +4,16 @@ package vt
 
 import "github.com/charmbracelet/x/ansi"
 
-// takeControlsUpstreamLacks は、SCORC（CSI u）と NEL（ESC E と、C1 の NEL）を扱う。
+// takeControlsUpstreamLacks は、SCORC（CSI u）と NEL（ESC E）を扱う。
 func (e *SnapshotEmulator) takeControlsUpstreamLacks() {
 	// xterm.js は、SCORC も DECRC も同じ処理で、保存したカーソルを戻す。
 	e.RegisterCsiHandler('u', func(ansi.Params) bool {
 		e.restoreCursor()
 		return true
 	})
-	nextLine := func() bool {
+	e.RegisterEscHandler('E', func() bool {
 		e.atPhantom = false
 		e.wrapToNextRow()
 		return true
-	}
-	e.RegisterEscHandler('E', nextLine)
-	e.registerCcHandler(ansi.NEL, nextLine)
+	})
 }

@@ -112,7 +112,7 @@ function replyArrivedAfter(entries: readonly ConversationEntry[], entryId: strin
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", composerField, focusComposerField, topInset = 0, actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
@@ -141,6 +141,9 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // focusComposerField は、カードで答えるボタンや、止めるボタンを押したあとに呼ぶ。押したボタンは消えるので、フォーカスを
   // 入力欄へ移してもらう。
   focusComposerField: () => void;
+  // topInset は、呼び手が板の上の端に重ねているもの（ユーザーに尋ねるカード）の高さ（px）である。会話はその下から始め、
+  // 許可のカードを後ろに隠さない。
+  topInset?: number;
   actions: ConversationActions;
 }) {
   const t = useTranslate();
@@ -172,6 +175,14 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     heightBeforeEarlier.current = null;
   }, [firstEntry]);
 
+  // 上の端に重ねたものが出たり消えたりして区画の上の端が動いても、さかのぼって読んでいる発言は動かさない。
+  const lastTopInset = useRef(topInset);
+  useLayoutEffect(() => {
+    const moved = topInset - lastTopInset.current;
+    lastTopInset.current = topInset;
+    if (scroller.current !== null && !atEnd.current) scroller.current.scrollTop += moved;
+  }, [topInset]);
+
   function loadEarlier() {
     // 読み足すのは前を読みたいときなので、終わりを追うのをやめる。
     atEnd.current = false;
@@ -201,7 +212,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       setReadBackFrom(null);
     }
     if (atEnd.current) element.scrollTop = element.scrollHeight;
-  }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight]);
+  }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight, topInset]);
 
   // 返事を待っている呼び出しは、会話の最後の項目である。問いの答えは、この項目ごとに持つ。
   const lastEntry = conversation.entries.at(-1);
@@ -231,7 +242,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           終わりを見ていた人の位置を途中で止める。終わりを追うのは上の effect だけにする。
           終わりの余白は transition-none で移さない。動きを減らす設定の規則（index.css）は、どの要素の値も 0.01ms かけて
           移すので、余白が次の描画まで前の高さのままになり、effect が入力欄の高さぶん手前までしか送れない。 */}
-      <div ref={scroller} className={`absolute inset-0 overflow-y-auto py-3 transition-none [overflow-anchor:none] ${mobile ? "px-4.5" : "px-3"}`} style={{ paddingBottom: composerHeight + conversationEndGapPx }}
+      <div ref={scroller} className={`absolute inset-0 overflow-y-auto py-3 transition-none [overflow-anchor:none] ${mobile ? "px-4.5" : "px-3"}`} style={{ top: topInset, paddingBottom: composerHeight + conversationEndGapPx }}
         onScroll={(event) => {
           const element = event.currentTarget;
           // 終わりを追うのをやめるのも、前の部分を読み足すのも、ユーザーがさかのぼったときだけにする。終わりへ送り直した

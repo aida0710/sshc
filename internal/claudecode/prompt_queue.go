@@ -127,13 +127,14 @@ func (q *promptQueue) humanPrompts() []string {
 	prompts := []string{}
 	for _, waiting := range q.waiting {
 		if isHumanPrompt(waiting.content) {
-			prompts = append(prompts, bounded(strings.TrimSpace(waiting.content), maximumQueuedPromptBytes))
+			prompts = append(prompts, bounded(promptText(waiting.content), maximumQueuedPromptBytes))
 		}
 	}
 	return prompts
 }
 
-// isHumanPrompt は、順番待ちの文が、ユーザーの送った発言かを返す。空の文と、Claude Code が差し込んだ知らせは違う。
+// isHumanPrompt は、記録の文 content が、ユーザーの送った発言かを返す。空の文と、Claude Code が差し込んだ知らせは違う。
+// 貼り付けた文が知らせと同じ字で始まることがあるので、貼り付けのタグを外す前の文で決める。
 func isHumanPrompt(content string) bool {
 	text := strings.TrimSpace(content)
 	return text != "" && !insertedByClaudeCode.MatchString(text)

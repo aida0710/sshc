@@ -124,8 +124,17 @@ set the margins (CSI Pl ; Pr s) then saves the cursor, as in xterm.js. Upstream
 sets the margins and moves the cursor to the top left.
 
 `sshc_missing_controls.go` takes SCORC (CSI u), which restores the cursor as
-DECRC does, and NEL (ESC E and the C1 control), neither of which upstream
-takes.
+DECRC does, and NEL (ESC E), neither of which upstream takes.
+
+`sshc_utf8_input.go` decodes the output from UTF-8 before the parser reads it,
+as the browser does (`web/src/terminal/output.ts`). Upstream's parser reads
+bytes, and takes one inside a character for a C1 control: the second byte of
+"✳" (E2 9C B3) ended the OSC of Claude Code's title "✳ Claude Code", and the
+rest of the title was printed. A character in an OSC, DCS or APC string stays
+in the string, and elsewhere inside a sequence it drops the sequence. The C1
+controls do nothing, sent as bytes or as characters (U+0080 to U+009F): the
+browser leaves the characters out, and a byte that is not UTF-8 becomes
+U+FFFD.
 
 Cases at the right edge that still differ from xterm.js include these:
 

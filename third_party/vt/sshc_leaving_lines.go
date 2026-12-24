@@ -11,7 +11,7 @@ import (
 // leavingLinesCapacity は、主画面の scrollback が持つ行の数である。溢れると上流の Scrollback は古い行を黙って
 // 捨て、捨てるたびに残りを詰め直す。そこで Write は、出力を、この半分の行数より多くは流せない長さに区切って
 // 読み、区切るたびに行を移す（moveLeftLines）。残りの半分は、区切りを字の切れ目まで延ばした分に充てる
-// （pieceEnd）。延ばす分は ASCII でないバイトで、1バイトで多くて1行を流す（C1 の IND は1バイトで1行を流す）。
+// （pieceEnd）。延ばす分は ASCII でない字のバイトで、1バイトで多くて1行を流す。
 // そこで延ばすのも、この半分のバイト数までにする（pieceExtensionLimit）。
 const leavingLinesCapacity = 1 << 16
 

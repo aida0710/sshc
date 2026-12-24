@@ -22,7 +22,6 @@ func (e *SnapshotEmulator) stopWaitingToWrapAsXtermJSDoes() {
 	for _, command := range []int{'M', '8'} {
 		e.RegisterEscHandler(command, stopWaiting)
 	}
-	e.registerCcHandler(ansi.RI, stopWaiting)
 	e.RegisterCsiHandler(ansi.Command('?', 0, 'l'), func(params ansi.Params) bool {
 		for _, param := range params {
 			if restoresTheCursor(param.Param(-1)) {

@@ -80,12 +80,10 @@ func startClaudeCode(t *testing.T, start claudeCodeStart) *session {
 	command := exec.Command("claude", start.arguments...)
 	command.Dir = project
 	// 呼び出し元の環境変数は渡さない。Claude Code の中や tmux の中で実行しても、動きが変わらないようにする。
-	// ターミナルのタイトルは、"✳" の UTF-8 の2バイト目（0x9C）を ST と読むエミュレーターで画面に漏れるので、出させない。
 	command.Env = []string{
 		"HOME=" + home, "PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "TERM=xterm-256color", "COLORTERM=truecolor",
 		"CLAUDE_CONFIG_DIR=" + config, "ANTHROPIC_API_KEY=" + dummyAPIKey, "ANTHROPIC_BASE_URL=" + server.URL,
 		"DISABLE_AUTOUPDATER=1", "DISABLE_TELEMETRY=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1",
 	}
 	terminal, err := pty.StartWithSize(command, &pty.Winsize{Cols: uint16(start.size.columns), Rows: uint16(start.size.rows)})
 	if err != nil {

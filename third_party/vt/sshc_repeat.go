@@ -31,7 +31,7 @@ func (e *SnapshotEmulator) repeatPreviousCharacterOnScreen(params ansi.Params) b
 	}
 	// 1バイトの字は、文字の集合で写したものを書く。
 	content := string(character)
-	if mapped, ok := e.mappedCharacter(content, 0); ok {
+	if mapped, ok := e.mappedCharacter(content); ok {
 		content = mapped
 	}
 	put := func() { e.putNarrowCell(content) }

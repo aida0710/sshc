@@ -85,6 +85,7 @@ import { TerminalNoticeCard } from "./TerminalNoticeCard";
 import { TerminalNoticeToast } from "./TerminalNoticeToast";
 import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
+import { useAttachedElementHeight } from "../ui/useElementHeight";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
 import { useTerminalNoticeDismissal } from "./dismissedTerminalNotices";
@@ -837,6 +838,7 @@ export function TerminalView({
 
   const offline = useOfflineCover(session, link);
   const offlinePillShown = offlineNoticeShown || offline.cover === null;
+  const noticesOverChat = useAttachedElementHeight();
   const searchBarBottom = searchBarBottomInset({
     card: hostKeyReview.reviewed !== null || (notices.card !== null && notices.cardShown),
     pill: offlinePillShown && (offline.cover !== null || offline.restored),
@@ -885,6 +887,47 @@ export function TerminalView({
     ? () => onOpenRemotePath(savedConnection, currentDirectory, "browse")
     : undefined;
 
+  // noticesOverScreen は、ユーザーに尋ねるカードと、スマホの帯である。チャットがターミナルを覆っているあいだは、チャットの
+  // 後ろに隠れず、チャットの入力欄とも重ならないように、チャットの上の端に並べる。会話は、その下から始める
+  // （ConversationPanel の topInset）。PC では、チャットとターミナルを切り替えても同じ要素のままにする。作り直すと、
+  // カードがフォーカスを取り直すためである。
+  const noticesOverScreen = (
+    <div ref={noticesOverChat.attach} className={chatCoversTerminal ? "pointer-events-none absolute inset-x-0 top-0 z-40" : "contents"}>
+      {notices.stripShown ? (
+        // ターミナルの上に足すのではなく、上の端に重ねる。ターミナルは行数を保ち、プログラムは描き直さない。
+        <div ref={notices.stripRef} tabIndex={-1} className={`bg-canvas shadow-float outline-none ${chatCoversTerminal ? "pointer-events-auto" : "absolute inset-x-0 top-0 z-20"}`}>
+          {statusBanners}
+        </div>
+      ) : null}
+      {notices.card === null || !notices.cardShown ? null : (
+        // ターミナルの下のほうに出す。最後の行を読んだあと、ユーザーの目はそこにある。同じことは、上の帯も伝え続ける。
+        <div ref={notices.cardFrameRef} className={`pointer-events-none flex justify-center ${chatCoversTerminal
+          ? "px-3 pt-3 mobile-layout:px-2 mobile-layout:pt-2"
+          : "absolute inset-x-3 bottom-3 z-20 mobile-layout:inset-x-2 mobile-layout:bottom-2"}`}>
+          <TerminalNoticeCard
+            // 新しい知らせは新しいカードで、フォーカスを取り直す。
+            key={notices.card.key}
+            notice={notices.card}
+            session={session}
+            hostKeyWasRemoved={session.hostKeyQuestion !== undefined && hostKeyReview.removedKeyOf(session.hostKeyQuestion)}
+            hostKeyAnswer={hostKeyAnswer}
+            notificationPermission={notices.notificationPermission}
+            focus={{
+              // ユーザーが作業しているターミナルだけがフォーカスを取り、ダイアログやメニューの下からは取らない。スマホでは、
+              // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
+              // 触れない。新しいシェルが、打ち込めるようにそこにある。
+              take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
+              giveBack: typingPlace.focus,
+            }}
+            onAnswerPasswordSave={onAnswerPasswordSave}
+            onDismiss={notices.dismissCard}
+            onResumeProgram={resumeProgram}
+          />
+        </div>
+      )}
+    </div>
+  );
+
   const conversationPanel = (shown: ConversationHistory) => (
     <ConversationImageLoaderContext.Provider value={conversation.loadImage}>
     <ConversationPanel
@@ -904,6 +947,7 @@ export function TerminalView({
       notice={chatCoversTerminal ? terminalNotice : ""}
       composerField={typingPlace.chatField}
       focusComposerField={typingPlace.focusChatField}
+      topInset={noticesOverChat.height}
       actions={conversation.actions}
     />
     </ConversationImageLoaderContext.Provider>
@@ -1054,37 +1098,8 @@ export function TerminalView({
           <TerminalCommandHeader block={topCommand} onGoTo={() => terminal.current?.scrollToLine(topCommand.start.line)} />
         ) : null}
         {search.open ? <TerminalSearchBar search={search} mobile={mobile} bottomInset={searchBarBottom} /> : null}
-        {notices.stripShown ? (
-          // ターミナルの上に足すのではなく、上の端に重ねる。ターミナルは行数を保ち、プログラムは描き直さない。
-          <div ref={notices.stripRef} tabIndex={-1} className="absolute inset-x-0 top-0 z-20 bg-canvas shadow-float outline-none">
-            {statusBanners}
-          </div>
-        ) : null}
-        {notices.card === null || !notices.cardShown ? null : (
-          // ターミナルの下のほうに出す。最後の行を読んだあと、ユーザーの目はそこにある。同じことは、上の帯も伝え続ける。
-          <div ref={notices.cardFrameRef} className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex justify-center mobile-layout:inset-x-2 mobile-layout:bottom-2">
-            <TerminalNoticeCard
-              // 新しい知らせは新しいカードで、フォーカスを取り直す。
-              key={notices.card.key}
-              notice={notices.card}
-              session={session}
-              hostKeyWasRemoved={session.hostKeyQuestion !== undefined && hostKeyReview.removedKeyOf(session.hostKeyQuestion)}
-              hostKeyAnswer={hostKeyAnswer}
-              notificationPermission={notices.notificationPermission}
-              focus={{
-                // ユーザーが作業しているターミナルだけがフォーカスを取り、ダイアログやメニューの下からは取らない。スマホでは、
-                // ユーザーが知らせを開いたときに出すので、いつも取る。前のシェルのプログラムについての案内は、フォーカスに
-                // 触れない。新しいシェルが、打ち込めるようにそこにある。
-                take: () => mobile || (notices.card?.kind !== "resume-program" && active && !isDismissibleLayerOpen()),
-                giveBack: typingPlace.focus,
-              }}
-              onAnswerPasswordSave={onAnswerPasswordSave}
-              onDismiss={notices.dismissCard}
-              onResumeProgram={resumeProgram}
-            />
-          </div>
-        )}
         </div>
+        {phoneConversation ? null : noticesOverScreen}
         {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
         {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={resolvedFontSize} onReset={() => zoom(null)}
@@ -1095,20 +1110,6 @@ export function TerminalView({
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
       ) : null}
       </div>
-      {quickCommandsOpen ? (
-        <TerminalQuickCommands
-          // 開いたままパレットで別のスニペットを選んだら、そのスニペットで開き直す。
-          key={quickCommandSnippet}
-          session={session}
-          initialSnippetId={quickCommandSnippet}
-          initialCommand={quickCommandSelection}
-          returnFocusRef={overflowTrigger}
-          api={terminalCommandApiFor(runTarget)}
-          onClose={() => setQuickCommandsOpen(false)}
-          onCopied={() => setTerminalNotice(t("copy.done"))}
-          onOpenSnippet={onOpenSnippet}
-        />
-      ) : null}
       {portForwardsOpen ? (
         <TerminalPortForwards
           session={session}
@@ -1201,8 +1202,24 @@ export function TerminalView({
       {phoneConversation && conversation.conversation !== null ? (
         <div className="absolute inset-0 z-30">
           {conversationPanel(conversation.conversation)}
+          {noticesOverScreen}
           {offlinePill("top")}
         </div>
+      ) : null}
+      {/* スマホのチャットの後ろに隠れず、inert にもならないように、重なりの外に置く。 */}
+      {quickCommandsOpen ? (
+        <TerminalQuickCommands
+          // 開いたままパレットで別のスニペットを選んだら、そのスニペットで開き直す。
+          key={quickCommandSnippet}
+          session={session}
+          initialSnippetId={quickCommandSnippet}
+          initialCommand={quickCommandSelection}
+          returnFocusRef={overflowTrigger}
+          api={terminalCommandApiFor(runTarget)}
+          onClose={() => setQuickCommandsOpen(false)}
+          onCopied={() => setTerminalNotice(t("copy.done"))}
+          onOpenSnippet={onOpenSnippet}
+        />
       ) : null}
       </div>
     </section>
