@@ -858,7 +858,7 @@ describe("SFTPPanel uploads", () => {
     render(<SFTPPanel aliases={["edge"]} />);
     await chooseHost("edge");
 
-    expect(await screen.findByText("authenticating with edge · 1/1", {}, { timeout: 2000 })).toBeVisible();
+    expect(await screen.findByText("authenticating with edge", {}, { timeout: 2000 })).toBeVisible();
     expect(screen.getByLabelText("Connection log")).toHaveTextContent("[sshc][debug1] 接続先：edge");
     const attempt = (api.list.mock.calls[0]?.[2] as { attempt: string }).attempt;
     expect(api.connectionAttempt).toHaveBeenCalledWith("edge", attempt);

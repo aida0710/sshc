@@ -3,6 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { programStatusText, programStatusTone, type ShownProgramStatus } from "./programStatus";
 import { sessionRowStatusText, sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { useSessionDestination } from "./sessionDestination";
+import { terminalDisplayTitle } from "./terminalPresentation";
 
 // The second line of a session row, under its name: where the session connects while it is connected,
 // and its state in words otherwise ("reconnecting 2/5", "exited 255", ...). While the row shows what the
@@ -25,9 +26,10 @@ export function SessionDestinationLine({ session, programStatus = null, id, tool
   }
   // A problem is explained in sentences where the session is shown. The row has one short line under the name,
   // so it says the reason in a few words, and keeps the sentences for the tooltip.
+  // 幅の狭い行なので、すぐ上の名前をくり返すと、接続の段階のほうが切れて読めなくなる。
   return (
     <span id={id} data-session-status-text title={tooltip ? sessionStatusText(t, session) : undefined} className={`block truncate text-2xs leading-[14px] ${sessionStatusTone(session)}`}>
-      {sessionRowStatusText(t, session)}
+      {sessionRowStatusText(t, session, terminalDisplayTitle(session))}
     </span>
   );
 }

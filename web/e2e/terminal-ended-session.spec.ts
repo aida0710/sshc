@@ -1,4 +1,6 @@
-import { expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
+import type { Page } from "@playwright/test";
+import { playTerminal } from "./support/engineTerminal";
+import { changeDisplayLanguage, expect, openApplication, openLocalShell, openSection, test } from "./support/environment";
 import { drawnRows, selectionMarks, terminalKeyboard, terminalScrollbarSlider } from "./support/terminal";
 
 // 終わったセッションのターミナルは、最後の画面を薄くして残し、下の1つの知らせ（data-offline-pill）が、何が起きたかと
@@ -85,4 +87,47 @@ test("a dimmed terminal still scrolls back, and what is selected in it is copied
   await page.mouse.up();
   await expect(selectionMarks(page).first()).toBeAttached();
   await expect.poll(async () => page.evaluate(() => navigator.clipboard.readText())).toContain("dimmed-line-");
+});
+
+const hostKeyChange = {
+  alias: "pelican", hostName: "192.0.2.10", keyType: "ssh-ed25519", fingerprint: "SHA256:offered",
+  savedKeys: [{ path: "/home/ops/.ssh/known_hosts", line: 3, digest: "a".repeat(64), hosts: ["192.0.2.10"], hashed: false, keyType: "ssh-ed25519", fingerprint: "SHA256:saved", deletable: true }],
+};
+
+const narrowPhone = { width: 360, height: 800 };
+
+test.describe("スマホ", () => {
+  test.use({ viewport: { width: 412, height: 842 }, hasTouch: true, isMobile: true });
+
+  // 理由の長いものと、［鍵を確認］が加わってボタンが3つになるものを含める。
+  const reasons = [
+    { said: "接続を拒否されました", state: { problem: "connect_refused" } },
+    { said: "ネットワークに接続できません", state: { problem: "connect_no_network" } },
+    { said: "ホスト鍵が変更されています", state: { problem: "host_key_changed", hostKeyChange } },
+    { said: "起動直後に終了（終了コード1）", state: { startedAt: "2026-12-23T00:00:00Z", exited: { code: 1, signal: "", at: "2026-12-23T00:00:00.100Z" } } },
+  ];
+  // cutWidth は、知らせの文 said が、枠に入らずに切れている幅（px）である。
+  const cutWidth = (page: Page, said: string) => page.locator("[data-offline-pill]").getByText(said, { exact: true }).evaluate((text) => {
+    const line = text.parentElement!;
+    return line.scrollWidth - line.clientWidth;
+  });
+  for (const { said, state } of reasons) {
+    test(`終わった理由「${said}」を、途中で切らずに1行の知らせで言い、もっと狭いスマホでは折り返す`, async ({ page, installation }) => {
+      await playTerminal(page, "", { state: "exited", exited: { code: 255, signal: "", at: "2026-12-23T00:00:05Z" }, ...state });
+      await openApplication(page, installation);
+      await openSection(page, "Terminal");
+      await changeDisplayLanguage(page, "ja");
+
+      const pill = page.locator("[data-offline-pill]");
+      await expect(pill.getByText(said, { exact: true })).toBeVisible();
+      expect(await cutWidth(page, said)).toBe(0);
+      const { height } = (await pill.boundingBox())!;
+
+      // もっと狭いスマホでは、知らせの高さを変えずに折り返す。
+      await page.setViewportSize(narrowPhone);
+      expect(await cutWidth(page, said)).toBe(0);
+      // 知らせは動きながら出るので、測るたびに端数（0.0001px ほど）がずれる。折り返しで変わる高さは1行ぶんある。
+      expect((await pill.boundingBox())!.height).toBeCloseTo(height, 1);
+    });
+  }
 });

@@ -288,6 +288,18 @@ describe("SessionList", () => {
     expect(screen.getByText("authenticating with mesa-jumphost · 1/2", { selector: "[data-session-status-text]" })).toBeVisible();
   });
 
+  it("つなぎ先そのものを待つあいだは、すぐ上の名前をくり返さずに段階を言い、ツールチップで全文を言う", () => {
+    renderList({ sessions: [{
+      ...live,
+      state: "connecting",
+      presentation: { displayTitle: live.alias!, titleSource: "connection", titlePinned: false },
+      progress: { phase: "host_key", alias: live.alias!, hostName: "192.0.2.10", user: "ops", hop: 1, hops: 1 },
+    }] });
+
+    const status = screen.getByText("checking the host key", { selector: "[data-session-status-text]" });
+    expect(status).toHaveAttribute("title", `checking the host key for ${live.alias!}`);
+  });
+
   it("selects a session from anywhere in its main row content", async () => {
     const props = renderList();
     const detail = screen.getByText("bastion", { selector: "[data-session-destination]" });

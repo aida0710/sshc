@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { knownHostsApi, type HostKeyChange, type SavedHostKey } from "../api/knownHosts";
 import { HostKeyChangeCard } from "./HostKeyChangeCard";
+import { HostKeyQuestionCard } from "./HostKeyQuestionCard";
 import { useHostKeyChangeReview } from "./useHostKeyChangeReview";
 
 const ownFile = "/home/ops/.ssh/known_hosts";
@@ -19,13 +20,20 @@ function changeOf(...savedKeys: SavedHostKey[]): HostKeyChange {
   return { alias: "mirage", hostName: "mirage.example.test", keyType: "ssh-ed25519", fingerprint: "SHA256:offered", savedKeys };
 }
 
-function Review({ change, opensByItself = false, onRemoved }: { change: HostKeyChange | undefined; opensByItself?: boolean; onRemoved: () => void }) {
+// asking は、つなぎ直した接続が、known_hosts に無い鍵を受け入れるかを尋ねているホストである。
+function Review({ change, opensByItself = false, asking, onRemoved }: {
+  change: HostKeyChange | undefined; opensByItself?: boolean; asking?: { alias: string; hostName: string } | undefined; onRemoved: () => void;
+}) {
   const review = useHostKeyChangeReview({ change, opensByItself, onRemoved });
   return (
     <>
       <button type="button" onClick={review.open}>review</button>
       {review.reviewed === null ? null : (
         <HostKeyChangeCard change={review.reviewed} review={review} focus={{ take: () => true, giveBack: () => undefined }} />
+      )}
+      {asking === undefined ? null : (
+        <HostKeyQuestionCard question={{ ...asking, keyType: "ssh-ed25519", fingerprint: "SHA256:offered" }} keyWasRemoved={review.removedKeyOf(asking)}
+          hostKeyAnswer={{ answer: () => {}, answering: null }} focus={{ take: () => true, giveBack: () => undefined }} />
       )}
     </>
   );
@@ -37,7 +45,11 @@ async function openReview(change: HostKeyChange) {
   const onRemoved = vi.fn();
   const { rerender } = render(<Review change={change} onRemoved={onRemoved} />);
   await userEvent.click(screen.getByRole("button", { name: "review" }));
-  return { onRemoved, show: (next: HostKeyChange | undefined) => rerender(<Review change={next} onRemoved={onRemoved} />) };
+  return {
+    onRemoved,
+    show: (next: HostKeyChange | undefined, asking?: { alias: string; hostName: string }) =>
+      rerender(<Review change={next} asking={asking} onRemoved={onRemoved} />),
+  };
 }
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -64,6 +76,19 @@ describe("変わったホスト鍵を確かめる枠", () => {
     expect(remove).toHaveBeenCalledExactlyOnceWith([{ line: 12, digest: "sha256:line-12" }, { line: 15, digest: "sha256:line-15" }], ownFile);
     await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
     expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("古い鍵を削除したホストには新しい鍵だと言い、踏み台など別のホストには初めての接続先だと言う", async () => {
+    vi.spyOn(knownHostsApi, "deleteKnownHosts").mockResolvedValue({ changed: true, transactionId: "removed" });
+    const { onRemoved, show } = await openReview(changeOf(savedLine));
+    await userEvent.click(screen.getByRole("button", removeButton));
+    await waitFor(() => expect(onRemoved).toHaveBeenCalledOnce());
+
+    show(undefined, { alias: "mirage", hostName: "mirage.example.test" });
+    expect(screen.getByRole("region")).toHaveTextContent("This is the new host key");
+
+    show(undefined, { alias: "pelican", hostName: "pelican.example.test" });
+    expect(screen.getByRole("region")).toHaveTextContent("First connection to this host");
   });
 
   it("キャンセルすると、何も削除せず再接続もしない", async () => {

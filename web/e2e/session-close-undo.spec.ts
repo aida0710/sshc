@@ -64,7 +64,7 @@ test("asks before closing an idle shell, offers the undo once confirmed, and sti
   await expect(rows).toHaveCount(2);
 
   await page.getByRole("button", { name: "Close pelican" }).click();
-  const confirmation = page.getByRole("dialog", { name: "Close pelican?" });
+  const confirmation = page.getByRole("dialog", { name: "Close pelican on localhost?" });
   await expect(rows).toHaveCount(2);
   await shot(page, "idle-confirmation");
   await confirmation.getByRole("button", { name: "Close", exact: true }).click();
@@ -80,7 +80,7 @@ test("asks before closing an idle shell, offers the undo once confirmed, and sti
 
   // 知らせを消したあとも、取り消せるあいだはコマンド検索から戻せる。
   await page.getByRole("button", { name: "Close pelican" }).click();
-  await page.getByRole("dialog", { name: "Close pelican?" }).getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("dialog", { name: "Close pelican on localhost?" }).getByRole("button", { name: "Close", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await notices.getByRole("button", { name: "Dismiss" }).click();
   await expect(notices).toHaveCount(0);
@@ -130,7 +130,7 @@ test("asks before closing a session whose program is working, naming the program
   await expect(row).toHaveAccessibleDescription(/Working · Editing files/, { timeout: 15_000 });
 
   await page.getByRole("button", { name: "Close r100" }).click();
-  const confirmation = page.getByRole("dialog", { name: "Close r100?" });
+  const confirmation = page.getByRole("dialog", { name: "Close r100 on localhost?" });
   await expect(confirmation).toContainText("Claude Code");
   await expect(confirmation).toContainText("Working · Editing files");
   await shot(page, "busy-confirmation");

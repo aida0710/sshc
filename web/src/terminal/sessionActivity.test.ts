@@ -108,6 +108,15 @@ describe("状態ごとの並び", () => {
 });
 
 describe("行の下に出す文", () => {
+  it("接続を待つセッションは、すぐ上の名前をくり返さずに、接続の段階を言う", () => {
+    const [entry] = rows(source([session("mirage", {
+      state: "connecting",
+      presentation: { displayTitle: "mirage", titleSource: "connection", titlePinned: false },
+      progress: { phase: "host_key", alias: "mirage", hostName: "192.0.2.10", user: "ops", hop: 1, hops: 1 },
+    })]));
+    expect(activityMessage(t, entry!)?.text).toBe("checking the host key");
+  });
+
   it("待っているものは、何を待っているかと文を枠で囲んで出す", () => {
     const [entry] = rows(source([session("r100", status("blocked", "2026-12-08T09:00:00Z", { kind: "permission", message: "Run npm test?" }))]));
 

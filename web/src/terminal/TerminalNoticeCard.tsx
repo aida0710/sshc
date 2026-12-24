@@ -13,9 +13,10 @@ import type { TerminalNotice } from "./terminalNotice";
 // terminal and with the same actions. A wider screen's strip still says it: the card is not a live region, so a screen
 // reader hears each change once, and the person can hide the card to read the log under it and act from the strip.
 // A phone opens the two together, and leaves out of the strip what the card says (rowsSaidByCard).
-export function TerminalNoticeCard({ notice, session, hostKeyAnswer, notificationPermission, focus, onAnswerPasswordSave, onDismiss, onResumeProgram }: {
+export function TerminalNoticeCard({ notice, session, hostKeyWasRemoved, hostKeyAnswer, notificationPermission, focus, onAnswerPasswordSave, onDismiss, onResumeProgram }: {
   notice: TerminalNotice;
   session: TerminalSession;
+  hostKeyWasRemoved: boolean;
   hostKeyAnswer: HostKeyAnswer;
   notificationPermission: NotificationPermissionNotice;
   focus: NoticeFocus;
@@ -28,7 +29,7 @@ export function TerminalNoticeCard({ notice, session, hostKeyAnswer, notificatio
   switch (notice.kind) {
     case "host-key":
       return session.hostKeyQuestion === undefined ? null : (
-        <HostKeyQuestionCard question={session.hostKeyQuestion} hostKeyAnswer={hostKeyAnswer} focus={focus} onDismiss={onDismiss} />
+        <HostKeyQuestionCard question={session.hostKeyQuestion} keyWasRemoved={hostKeyWasRemoved} hostKeyAnswer={hostKeyAnswer} focus={focus} onDismiss={onDismiss} />
       );
     case "password-save":
       return onAnswerPasswordSave === undefined ? null : <PasswordSaveCard focus={focus} onAnswer={onAnswerPasswordSave} />;

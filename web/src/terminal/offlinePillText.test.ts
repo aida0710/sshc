@@ -23,7 +23,7 @@ function exited(exit: Partial<NonNullable<TerminalSession["exited"]>>, problem =
 describe("the words of the pill over an ended session", () => {
   it("接続先が切ったセッションは、終了コード-1ではなく、切断されたと赤で言う", () => {
     const text = textOf(exited({ code: -1, connectionLost: true }));
-    expect(text).toEqual({ heading: "Disconnected", detail: undefined, full: undefined, failed: true });
+    expect(text).toMatchObject({ heading: "Disconnected", detail: undefined, full: undefined, failed: true });
   });
 
   it("再接続をあきらめた・止めた理由を短く言い、全文はツールチップに残す", () => {
@@ -35,7 +35,7 @@ describe("the words of the pill over an ended session", () => {
   });
 
   it("ふつうに終わったセッションは、終了コード0とは言わず、赤くしない", () => {
-    expect(textOf(exited({ code: 0 }))).toEqual({ heading: "Session ended", detail: undefined, full: undefined, failed: false });
+    expect(textOf(exited({ code: 0 }))).toMatchObject({ heading: "Session ended", detail: undefined, full: undefined, failed: false });
   });
 
   it("失敗で終わったセッションは、終了コードを言い、赤くする", () => {
@@ -58,5 +58,17 @@ describe("the words of the pill over an ended session", () => {
     const text = textOf(exited({ code: -1 }));
     expect(text.detail).toBeUndefined();
     expect(JSON.stringify(text)).not.toContain("-1");
+  });
+
+  it("何が起きたかまで分かる理由は、狭い画面で見出しを省けると伝え、終了コードだけの理由は見出しと一緒に出す", () => {
+    const suffices = (ended: TerminalSession, reconnectFailed = false) => textOf(ended, reconnectFailed).detailSuffices;
+    expect(suffices({ ...exited({ code: 255 }, "connect_refused"), state: "exited" })).toBe(true);
+    expect(suffices(exited({ code: -1 }, "reconnect_stopped"))).toBe(true);
+    expect(suffices(exited({ code: 3 }), true)).toBe(true);
+    expect(suffices(exited({ code: 0, at: "2026-08-14T09:00:00.080Z" }))).toBe(true);
+    expect(suffices(exited({ code: 143, signal: "TERM" }))).toBe(true);
+
+    expect(suffices(exited({ code: 3 }))).toBe(false);
+    expect(suffices(exited({ code: 0 }))).toBe(false);
   });
 });

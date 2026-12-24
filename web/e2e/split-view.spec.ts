@@ -822,7 +822,7 @@ test("keeps two split groups through standalone selection and dissolves them wit
   await page.setViewportSize({ width: 1280, height: 800 });
   await groupOne.getByRole("button", { name: "分割 1", exact: true }).click();
   // PC の幅では、行の［…］の代わりの［解除］と、行の右クリックのメニューから解除する。
-  await japaneseNavigation.getByRole("button", { name: "分割 2を解除", exact: true }).click();
+  await japaneseNavigation.getByRole("button", { name: "「分割 2」を解除", exact: true }).click();
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
   await expect(japaneseNavigation.locator('[data-split-group-badge="2"]')).toHaveCount(0);
   await groupOne.getByRole("button", { name: "分割 1", exact: true }).click({ button: "right" });
@@ -905,7 +905,7 @@ test("limits split view to four panes and shows the Japanese desktop layout", as
     await page.screenshot({ path: `${visualDirectory}/split-view-four-panes-ja.png` });
   }
   for (const index of [2, 3]) {
-    await pane(page, ids[index]!).getByRole("button", { name: `${titles[index]}を分割表示から解除`, exact: true }).click();
+    await pane(page, ids[index]!).getByRole("button", { name: `「${titles[index]}」を分割表示から解除`, exact: true }).click();
   }
   await expect(page.locator("[data-split-view-pane]")).toHaveCount(2);
   const leftBounds = (await pane(page, ids[0]!).boundingBox())!;

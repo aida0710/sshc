@@ -16,8 +16,9 @@ export function sessionStatusText(t: Translate, session: TerminalSession): strin
 }
 
 // sessionStateText は、状態だけを短く言う（再接続中（2/5）、接続が切断されました、終了コード1 など）。
-// 失敗の理由は言わない。ペインの見出しと、行の2行目（理由の無いとき）に出す。
-export function sessionStateText(t: Translate, session: TerminalSession): string {
+// 失敗の理由は言わない。ペインの見出しと、行の2行目（理由の無いとき）に出す。nameShown は、文のすぐ上か隣にもう出て
+// いる名前で、接続の段階の文でくり返さない。
+export function sessionStateText(t: Translate, session: TerminalSession, nameShown = ""): string {
   switch (session.state) {
     case "reconnecting":
       if (session.reconnect?.waitingForNetwork === true) return t("terminal.waitingForNetwork");
@@ -32,7 +33,7 @@ export function sessionStateText(t: Translate, session: TerminalSession): string
         limit: String(session.reconnect?.limit ?? 1),
       });
     case "connecting":
-      return connectionProgressText(t, session);
+      return connectionProgressText(t, session, nameShown);
     case "exited":
       if (session.exited?.connectionLost === true) return t("terminal.exitedConnectionLost");
       if (session.exited !== undefined && session.exited.signal !== "") return t("terminal.exitedBySignal", { signal: session.exited.signal });
@@ -92,8 +93,8 @@ export function knownProblemText(t: Translate, problem: string): string | undefi
 
 // sessionRowStatusText は、セッションを1行で並べる所（サイドバーの行の2行目、コマンド検索）に出す状態である。
 // 失敗の理由は短い言い方にし、全文は sessionStatusText でツールチップに出す。
-export function sessionRowStatusText(t: Translate, session: TerminalSession): string {
-  return session.problem === "" ? sessionStateText(t, session) : rowProblemText(t, session.problem);
+export function sessionRowStatusText(t: Translate, session: TerminalSession, nameShown = ""): string {
+  return session.problem === "" ? sessionStateText(t, session, nameShown) : rowProblemText(t, session.problem);
 }
 
 // reconnectsOnEnter は、接続の問題で終わったセッションかである。エンジンが「Enterで再接続します」と書いたので、

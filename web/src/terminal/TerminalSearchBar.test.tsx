@@ -9,10 +9,10 @@ describe.each([
   { isComposing: false, keyCode: 229 },
 ])("terminal search while the IME reports %j", (composition) => {
   it("waits for composition to end before stepping through matches or closing", () => {
-    const { result } = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, returnFocus: vi.fn() }));
+    const { result } = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, bottomInset: { current: null }, returnFocus: vi.fn() }));
     const step = vi.fn();
     const close = vi.fn();
-    render(<TerminalSearchBar search={{ ...result.current, step, close }} mobile={false} />);
+    render(<TerminalSearchBar search={{ ...result.current, step, close }} mobile={false} bottomInset={null} />);
     const input = screen.getByRole("textbox");
 
     for (const key of ["Enter", "Escape"]) {
@@ -34,12 +34,12 @@ describe.each([
 
 describe("terminal search focus", () => {
   function SearchHarness({ returnFocus }: { returnFocus: () => void }) {
-    const search = useTerminalSearch({ shortcutActive: false, region: { current: null }, returnFocus });
+    const search = useTerminalSearch({ shortcutActive: false, region: { current: null }, bottomInset: { current: null }, returnFocus });
     return (
       <>
         <button type="button" onClick={() => search.setQuery("")}>elsewhere</button>
         <button type="button" onClick={search.toggle}>find</button>
-        {search.open ? <TerminalSearchBar search={search} mobile={false} /> : null}
+        {search.open ? <TerminalSearchBar search={search} mobile={false} bottomInset={null} /> : null}
       </>
     );
   }
@@ -78,7 +78,7 @@ describe("terminal search focus", () => {
   });
 
   it("starts the next search, in any session, from the last query and options", () => {
-    const first = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, returnFocus: vi.fn() }));
+    const first = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, bottomInset: { current: null }, returnFocus: vi.fn() }));
     act(() => {
       first.result.current.setQuery("deploy failed");
       first.result.current.setCaseSensitive(true);
@@ -86,7 +86,7 @@ describe("terminal search focus", () => {
     });
     first.unmount();
 
-    const next = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, returnFocus: vi.fn() }));
+    const next = renderHook(() => useTerminalSearch({ shortcutActive: false, region: { current: null }, bottomInset: { current: null }, returnFocus: vi.fn() }));
     expect(next.result.current.query).toBe("deploy failed");
     expect(next.result.current.caseSensitive).toBe(true);
     expect(next.result.current.regex).toBe(false);

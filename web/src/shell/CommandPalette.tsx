@@ -183,7 +183,7 @@ export function CommandPalette({
     })),
     ...sessions.filter((session) => session.exited === undefined).map((session) => {
       const unread = unreadBySession.has(session.id);
-      const status = sessionRowStatusText(t, session);
+      const status = sessionRowStatusText(t, session, terminalDisplayTitle(session));
       const destination = terminalSubtitle(session, t, sessionEngine);
       return {
         id: `session:${session.id}`,

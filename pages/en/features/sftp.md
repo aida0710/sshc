@@ -51,7 +51,7 @@ The CLI's `get` and `put` use the same HTTP API of the engine as the browser. [H
 
 The host picker searches aliases, groups, destination hosts and users, and switches between recently connected and SSH Config group views.
 
-While the tab waits for the connection it shows the current stage, such as "connecting to bastion · 1/1", as Terminal does.
+While the tab waits for the connection it shows the current stage, such as "connecting to bastion", as Terminal does. Through a ProxyJump host it also shows the step, such as 1/2.
 
 - When **Connection log** under Settings → Sessions is set to anything other than **None**, the log at that depth appears where the file list will be.
 - A connection that fails always ends its log with the reason, whatever the setting.

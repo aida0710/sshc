@@ -2,9 +2,13 @@ import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { ModalShell } from "../ui/ModalShell";
-import { sessionNameFont, terminalDisplayTitle } from "../terminal/terminalPresentation";
+import { SessionDestinationLine } from "../terminal/SessionDestinationLine";
+import { SessionTitle } from "../terminal/SessionTitle";
+import { terminalDisplayTitle } from "../terminal/terminalPresentation";
 import { sectionHeading } from "../ui/form";
 
+// SplitSessionPicker は、分割に加えるセッションを選ぶ一覧である。同じ名前（「bash ~」）のセッションを見分けられるよう、行は
+// サイドバーと同じく、プログラムの印と名前の下に接続先を出す。
 export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
   sessions: TerminalSession[];
   onSelect: (sessionId: string) => void;
@@ -18,7 +22,13 @@ export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
       <h2 id="split-session-heading" className={sectionHeading}>{t("splitView.chooseSession")}</h2>
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {sessions.map((session) => (
-          <li key={session.id}><button type="button" className={`w-full rounded-md px-2 py-2 text-left text-sm hover:bg-hover focus:bg-select-fill ${sessionNameFont(session)}`} onClick={() => onSelect(session.id)}>{terminalDisplayTitle(session)}</button></li>
+          <li key={session.id}>
+            <button type="button" aria-label={terminalDisplayTitle(session)} aria-describedby={`split-choice-${session.id}`} onClick={() => onSelect(session.id)}
+              className="flex w-full min-w-0 flex-col rounded-md px-2 py-1.5 text-left hover:bg-hover focus:bg-select-fill">
+              <SessionTitle session={session} textClassName="text-sm text-ink" />
+              <SessionDestinationLine session={session} id={`split-choice-${session.id}`} />
+            </button>
+          </li>
         ))}
         {onOpenNew === undefined ? null : (
           <li>

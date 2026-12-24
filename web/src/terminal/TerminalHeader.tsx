@@ -44,8 +44,8 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
 }) {
   const t = useTranslate();
   const destination = useSessionDestination(session);
-  const connectionStatus = sessionStateText(t, session);
   const displayTitle = terminalDisplayTitle(session);
+  const connectionStatus = sessionStateText(t, session, displayTitle);
   // 見出しが状態を言葉で出すのは、接続中のあいだだけである。接続済みは点が言い、再接続中・終了・ブラウザの
   // リンクが落ちているときは見出しの下の行が1度だけ言う。言葉は、どの場合もスクリーンリーダー向けに残す。
   const saysState = session.state === "connecting" && link.phase === "live";
@@ -95,9 +95,13 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
         </div>
         {mobile ? (
           <p className="mt-px flex min-w-0 items-center gap-1 pl-[17px] text-xs text-ink-faint">
-            <VPNRoute name={vpnProfile} leadsToAddress className="max-w-[50%]" />
-            <span title={destination.text} className={`truncate ${destination.font}`}>{destination.text}</span>
-            {saysState ? <span className={`shrink-0 ${sessionStatusTone(session)}`}>· {connectionStatus}</span> : null}
+            {/* 行き先と接続の段階は1行に並ばないので、接続を待つあいだは段階だけを出す。 */}
+            {saysState ? <span className={`truncate ${sessionStatusTone(session)}`}>{connectionStatus}</span> : (
+              <>
+                <VPNRoute name={vpnProfile} leadsToAddress className="max-w-[50%]" />
+                <span title={destination.text} className={`truncate ${destination.font}`}>{destination.text}</span>
+              </>
+            )}
           </p>
         ) : null}
       </TitleArea>
