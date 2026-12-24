@@ -1,5 +1,6 @@
 import type { ITerminalOptions } from "@xterm/xterm";
 import type { components } from "../api/schema";
+import { differencesFrom, withDefaults } from "./settingsDefaults";
 
 // マウスとキーボードでターミナルを操作したときの振る舞い（単語の選び方、ホイールの速さ、入力で一番下へ戻すか、
 // Option と Alt の扱い）を、プリセットから決め、xterm.js のオプションに直す。
@@ -32,24 +33,12 @@ export const standardTerminalOperation: TerminalOperation = {
 };
 
 export function terminalOperationOf(settings: StoredOperation): TerminalOperation {
-  return {
-    wordSeparators: settings.wordSeparators ?? "",
-    scrollSensitivity: settings.scrollSensitivity ?? standardTerminalOperation.scrollSensitivity,
-    scrollOnInput: settings.scrollOnInput ?? true,
-    macOptionIsMeta: settings.macOptionIsMeta ?? false,
-    altClickMovesCursor: settings.altClickMovesCursor ?? true,
-  };
+  return withDefaults(standardTerminalOperation, settings);
 }
 
 // storedOperation は、operation のうち既定と違う項目だけを、保存する形で返す。
 export function storedOperation(operation: TerminalOperation): StoredOperation {
-  return {
-    ...(operation.wordSeparators === "" ? {} : { wordSeparators: operation.wordSeparators }),
-    ...(operation.scrollSensitivity === standardTerminalOperation.scrollSensitivity ? {} : { scrollSensitivity: operation.scrollSensitivity }),
-    ...(operation.scrollOnInput ? {} : { scrollOnInput: false }),
-    ...(operation.macOptionIsMeta ? { macOptionIsMeta: true } : {}),
-    ...(operation.altClickMovesCursor ? {} : { altClickMovesCursor: false }),
-  };
+  return differencesFrom(standardTerminalOperation, operation);
 }
 
 type OperationOptions = Required<Pick<ITerminalOptions,

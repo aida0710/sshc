@@ -11,7 +11,7 @@ import { cellBackground, cellForeground } from "./cellColours";
 // - always: 代替画面でなくても、画面の上下の端の行が同じ1色なら使う
 export type ProgramBackgroundFill = "off" | "auto" | "always";
 
-export const defaultProgramBackgroundFill = "auto" satisfies ProgramBackgroundFill;
+const defaultProgramBackgroundFill = "auto" satisfies ProgramBackgroundFill;
 
 // StoredProgramBackground は、プリセットに書く形である。既定（自動）は書かない。
 type StoredProgramBackground = { programBackground?: Exclude<ProgramBackgroundFill, typeof defaultProgramBackgroundFill> };

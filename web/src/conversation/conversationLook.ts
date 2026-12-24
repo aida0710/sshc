@@ -15,7 +15,7 @@ export type ConversationLook = {
   spacing: ConversationSpacing;
 };
 
-export const standardConversationLook: ConversationLook = { fontSize: undefined, width: "standard", font: "screen", spacing: "standard" };
+export const standardConversationLook = { fontSize: undefined, width: "standard", font: "screen", spacing: "standard" } as const satisfies ConversationLook;
 
 type ConversationLookSettings = Pick<components["schemas"]["EmbeddedTerminal"], "conversationFontSize" | "conversationWidth" | "conversationFont" | "conversationSpacing">;
 
@@ -23,9 +23,19 @@ type ConversationLookSettings = Pick<components["schemas"]["EmbeddedTerminal"], 
 export function conversationLookOf(settings: ConversationLookSettings): ConversationLook {
   return {
     fontSize: settings.conversationFontSize,
-    width: settings.conversationWidth ?? "standard",
-    font: settings.conversationFont ?? "screen",
-    spacing: settings.conversationSpacing ?? "standard",
+    width: settings.conversationWidth ?? standardConversationLook.width,
+    font: settings.conversationFont ?? standardConversationLook.font,
+    spacing: settings.conversationSpacing ?? standardConversationLook.spacing,
+  };
+}
+
+// storedConversationLook は、look のうち標準と違う項目だけを、保存する形で返す。
+export function storedConversationLook({ fontSize, width, font, spacing }: ConversationLook): ConversationLookSettings {
+  return {
+    ...(fontSize === undefined ? {} : { conversationFontSize: fontSize }),
+    ...(width === standardConversationLook.width ? {} : { conversationWidth: width }),
+    ...(font === standardConversationLook.font ? {} : { conversationFont: font }),
+    ...(spacing === standardConversationLook.spacing ? {} : { conversationSpacing: spacing }),
   };
 }
 
