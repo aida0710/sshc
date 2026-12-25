@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { ToastContext, type ShowToast, type ToastTone } from "./toastContext";
-import { ExpiringToast } from "./ExpiringToast";
+import { FloatNotice } from "./FloatNotice";
+import { ToastContext, toastVisibleMs, type ShowToast, type ToastTone } from "./toastContext";
 import { Presence } from "./Presence";
 import { ToastStackContext } from "./toastStack";
 import { mobileViewportQuery, useMediaQuery } from "./useMediaQuery";
 
 // key は ShowToast の key。turn は、出すたび・文を替えるたびに替わる値で、消えるまでの時間を数え直すのに使う
-// （ExpiringToast）。
+// （FloatNotice）。
 type VisibleToast = { id: number; turn: number; message: string; tone: ToastTone; key: string | undefined };
 
 // 知らせを積む場所の並べ方。PC の組み方では画面の右下に積み、右の端をそろえる。幅の違う知らせが積まれても、×が縦に
@@ -36,8 +36,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       : { id, turn: id, message, tone, key });
   }, []);
 
-  // 時間が来た知らせだけを消す。そのあいだに出た別の知らせは残す。
-  const expireToast = useCallback((id: number) => setToast((current) => (current?.id === id ? null : current)), []);
+  // 時間が来た知らせと、払って消した知らせだけを消す。そのあいだに出た別の知らせは残す。
+  const dismissToast = useCallback((id: number) => setToast((current) => (current?.id === id ? null : current)), []);
 
   return (
     <ToastContext.Provider value={showToast}>
@@ -56,9 +56,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       >
         <Presence>
           {toast === null ? null : (
-            <ExpiringToast key={toast.id} turn={toast.turn} tone={toast.tone} className="max-w-md" onExpire={() => expireToast(toast.id)}>
+            <FloatNotice key={toast.id} turn={toast.turn} tone={toast.tone} visibleMs={toastVisibleMs} onDismiss={() => dismissToast(toast.id)}>
               {toast.message}
-            </ExpiringToast>
+            </FloatNotice>
           )}
         </Presence>
       </div>

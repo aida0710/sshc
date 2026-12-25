@@ -1,4 +1,5 @@
 import type { PointerVelocity } from "../ui/pointerVelocity";
+import { strokeCarriesOn } from "../ui/strokeCarriesOn";
 
 // A finger's stroke across a fitted picture in a file preview, as in a phone's photos: the picture follows the finger,
 // and let go, to the right it shows the previous file, to the left the next, and down it closes the preview.
@@ -41,11 +42,13 @@ export function releasedSwipe({ axis, offset, velocity, width, allows }: {
   allows: (swipe: PreviewSwipe) => boolean;
 }): PreviewSwipe | null {
   if (axis === "down") {
-    const closes = offset.y > closeDistance || (velocity.y > flickSpeed && offset.y > 0);
+    const closes = offset.y > 0 && strokeCarriesOn({ travelled: offset.y, speed: velocity.y }, { distance: closeDistance, flickSpeed });
     return closes && allows("close") ? "close" : null;
   }
   const swipe: PreviewSwipe = offset.x < 0 ? "next" : "previous";
-  const far = Math.abs(offset.x) > width * stepShare;
-  const flicked = Math.abs(velocity.x) > flickSpeed && Math.sign(velocity.x) === Math.sign(offset.x);
-  return (far || flicked) && allows(swipe) ? swipe : null;
+  const steps = strokeCarriesOn(
+    { travelled: Math.abs(offset.x), speed: velocity.x * Math.sign(offset.x) },
+    { distance: width * stepShare, flickSpeed },
+  );
+  return steps && allows(swipe) ? swipe : null;
 }

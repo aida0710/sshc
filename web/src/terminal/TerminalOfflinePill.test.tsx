@@ -35,7 +35,6 @@ function Pill({ session = connected, link = live, restored = false, recovery, on
     <TerminalOfflinePill
       state={{ cover: offlineCoverFor(session, link), restored, inputMayBeLost: false }}
       session={session}
-      placement="bottom"
       recovery={recovery}
       onReviewHostKey={onReviewHostKey}
       onLinkNow={onLinkNow}

@@ -1,11 +1,14 @@
-import { useState, type FocusEvent } from "react";
+import { useState, type FocusEvent, type RefObject } from "react";
+import { useMouseOver } from "./useMouseOver";
 
-// useNoticeHold は、しばらくして消える知らせを、指やポインタを載せているあいだと、中のボタンにフォーカスがある
-// あいだ止めておくためのものである。handlers を知らせの枠に付け、holding のあいだは消す時計を止める。
-export function useNoticeHold() {
+// useNoticeHold は、浮かべた知らせを、マウスのポインタを載せているあいだ、指で触れているあいだ、中のボタンに
+// フォーカスがあるあいだ、消さずに止めておくためのものである。handlers を知らせの枠 frame に付ける。マウスを位置でも
+// 見るのは、下にある物を押せるようにポインタの操作を受けない知らせでも、載せたことが分かるようにするため。
+export function useNoticeHold(frame: RefObject<HTMLElement | null>) {
+  const mouseOver = useMouseOver(frame);
   const [held, setHeld] = useState({ pointer: false, focus: false });
   return {
-    holding: held.pointer || held.focus,
+    held: mouseOver || held.pointer || held.focus,
     handlers: {
       onPointerEnter: () => setHeld((current) => ({ ...current, pointer: true })),
       onPointerLeave: () => setHeld((current) => ({ ...current, pointer: false })),

@@ -539,7 +539,6 @@ export const en = {
   "sftp.notice.failedUploads": "{count} uploads failed. {problem}",
   "sftp.notice.failedDownloads": "{count} downloads failed. {problem}",
   "sftp.notice.failedTransfers": "{count} transfers failed. {problem}",
-  "sftp.notice.dismiss": "Dismiss notification",
   "sftp.download": "Download",
   "sftp.name": "Name",
   "sftp.size": "Size",

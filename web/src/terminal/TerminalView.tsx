@@ -85,6 +85,7 @@ import { TerminalNoticeToast } from "./TerminalNoticeToast";
 import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
 import { useAttachedElementHeight } from "../ui/useElementHeight";
+import { FloatNoticeStack } from "../ui/FloatNoticeStack";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
 import { terminalCardFocus } from "./terminalCardFocus";
@@ -784,16 +785,13 @@ export function TerminalView({
   const cardSurroundings = { active, openedByPerson: mobile, typingPlace };
   const cardAnnouncement = useCardAnnouncement({ shownCard: notices.cardShown ? notices.card : null, cardFrameRef: notices.cardFrameRef, active });
   // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
-  const offlinePill = (placement: "top" | "bottom") => hostKeyReview.reviewed !== null ? (
-    <div className={`pointer-events-none absolute inset-x-3 z-40 flex justify-center mobile-layout:inset-x-2 ${placement === "top" ? "top-3" : "bottom-3"}`}>
-      <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
-        focus={terminalCardFocus("host-key-change", cardSurroundings)} />
-    </div>
+  const offlinePill = hostKeyReview.reviewed !== null ? (
+    <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
+      focus={terminalCardFocus("host-key-change", cardSurroundings)} />
   ) : !offlinePillShown ? null : (
     <TerminalOfflinePill
       state={offline}
       session={session}
-      placement={placement}
       recovery={recovery}
       onReviewHostKey={hostKeyReview.open}
       onLinkNow={() => assembled.current?.link.connect()}
@@ -1031,11 +1029,16 @@ export function TerminalView({
         {search.open ? <TerminalSearchBar search={search} mobile={mobile} bottomInset={searchBarBottom} /> : null}
         </div>
         {phoneConversation ? null : noticesOverScreen}
-        {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
-        {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
+        {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。短い知らせは、
+            切れたターミナルの知らせの上に積む。 */}
+        {phoneConversation ? null : (
+          <FloatNoticeStack placement={chatCoversTerminal ? "top" : "bottom"}>
+            {offlinePill}
+            <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
+          </FloatNoticeStack>
+        )}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={settingsFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
-        <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
       </div>
       {conversation.conversation !== null && conversation.view === "split" ? (
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
@@ -1134,7 +1137,7 @@ export function TerminalView({
         <div className="absolute inset-0 z-30">
           {conversationPanel(conversation.conversation)}
           {noticesOverScreen}
-          {offlinePill("top")}
+          <FloatNoticeStack placement="top">{offlinePill}</FloatNoticeStack>
         </div>
       ) : null}
       {/* スマホのチャットの後ろに隠れず、inert にもならないように、重なりの外に置く。 */}

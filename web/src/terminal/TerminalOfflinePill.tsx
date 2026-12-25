@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
+import { FloatNoticePlacementContext } from "../ui/floatNoticePlacement";
 import { Icon } from "../ui/icons";
 import { Presence } from "../ui/Presence";
 import { WorkingMark } from "../ui/WorkingMark";
@@ -16,12 +17,14 @@ const pillButton = "h-[26px] shrink-0 rounded-full border border-line bg-well px
 
 // TerminalOfflinePill は、生きていないターミナルに重ねる知らせである。理由と、次に試すまでの時間と、操作を1行で言う。
 // つながり直すと「接続しました」に変わり、少しして消える。終わったセッション（切断された、接続できなかった、終了した）
-// には、［再接続］か［閉じる］を押すまで出し続ける。placement は、ターミナルの上では下の端、チャットの上では
-// 上の端（チャットの入力欄と重ねない）。出入りの動きは index.css の .sshc-float-notice が描く。
-export function TerminalOfflinePill({ state, session, placement, recovery, onReviewHostKey, onLinkNow, onLinkStop, onCloseSession }: {
+// には、［再接続］か［閉じる］を押すまで出し続ける。置く場所は、呼び手が FloatNoticeStack で決める。出入りの動きは
+// index.css の .sshc-float-notice が描く。
+//
+// ほかの浮かべた知らせ（ui/FloatNotice）とは別の形にし、指で払っても消さない（ユーザーの判断、2026-12-26）。ターミナルが
+// 今どうなっているかを言うもので、消すと、薄い画面に理由も操作も残らないためである。
+export function TerminalOfflinePill({ state, session, recovery, onReviewHostKey, onLinkNow, onLinkStop, onCloseSession }: {
   state: OfflineCoverState;
   session: TerminalSession;
-  placement: "top" | "bottom";
   recovery: SessionRecovery | undefined;
   // onReviewHostKey は、変わったホスト鍵を確かめる枠（HostKeyChangeCard）を開く。鍵が変わっていなければ undefined。
   onReviewHostKey: (() => void) | undefined;
@@ -31,6 +34,7 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onRev
   onCloseSession: (() => void) | undefined;
 }) {
   const t = useTranslate();
+  const placement = useContext(FloatNoticePlacementContext);
   const { cover } = state;
   let tone: PillTone = "live";
   let content: ReactNode = state.restored ? <RestoredContent inputMayBeLost={state.inputMayBeLost} /> : null;
@@ -43,20 +47,18 @@ export function TerminalOfflinePill({ state, session, placement, recovery, onRev
     content = <CoverContent cover={cover} session={session} recovery={recovery} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />;
   }
   return (
-    <div className={`pointer-events-none absolute inset-x-2 z-40 flex justify-center ${placement === "top" ? "top-3" : "bottom-3"}`}>
-      <Presence>
-        {content === null ? null : (
-          <div
-            role="status"
-            data-offline-pill={state.cover?.kind ?? "restored"}
-            data-placement={placement}
-            className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 mobile-layout:gap-2 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${pillBorders[tone]}`}
-          >
-            {content}
-          </div>
-        )}
-      </Presence>
-    </div>
+    <Presence>
+      {content === null ? null : (
+        <div
+          role="status"
+          data-offline-pill={state.cover?.kind ?? "restored"}
+          data-placement={placement}
+          className={`sshc-float-notice pointer-events-auto flex min-h-[42px] max-w-full items-center gap-2.5 mobile-layout:gap-2 rounded-full border bg-card/80 py-1.5 pl-3.5 text-ui text-ink shadow-float backdrop-blur-[14px] ${pillBorders[tone]}`}
+        >
+          {content}
+        </div>
+      )}
+    </Presence>
   );
 }
 

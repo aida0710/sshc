@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { KnownHostsPanel } from "./KnownHostsPanel";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
-import { toastVisibleMs } from "../ui/ExpiringToast";
+import { toastVisibleMs } from "../ui/toastContext";
 import { ToastProvider } from "../ui/ToastProvider";
 import type { KnownHostCandidate } from "../api/knownHosts";
 import type { KnownHostsApi, KnownHostsResponse } from "../api/knownHosts";

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FloatNotice } from "./FloatNotice";
 import { FloatNoticeLayer } from "./FloatNoticeLayer";
 import { ToastProvider } from "./ToastProvider";
 import { mobileViewportQuery } from "./useMediaQuery";
@@ -25,14 +26,14 @@ describe("FloatNoticeLayer", () => {
     showPhoneLayout();
     render(
       <ToastProvider>
-        <FloatNoticeLayer notice={(placement) => <p data-placement={placement}>Closed pelican</p>} />
-        <FloatNoticeLayer notice={(placement) => <p data-placement={placement}>Forwarded mirage</p>} />
+        <FloatNoticeLayer><FloatNotice visibleMs={null} onDismiss={() => {}}>Closed pelican</FloatNotice></FloatNoticeLayer>
+        <FloatNoticeLayer><FloatNotice visibleMs={null} onDismiss={() => {}}>Forwarded mirage</FloatNotice></FloatNoticeLayer>
       </ToastProvider>,
     );
 
     const closed = screen.getByText("Closed pelican");
     const forwarded = screen.getByText("Forwarded mirage");
-    expect(closed).toHaveAttribute("data-placement", "top");
+    expect(closed.closest("[data-placement]")).toHaveAttribute("data-placement", "top");
     expect(closed.closest("[role=status]")).not.toBeNull();
     expect(closed.closest("[role=status]")).toBe(forwarded.closest("[role=status]"));
   });
