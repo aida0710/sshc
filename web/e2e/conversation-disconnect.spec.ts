@@ -41,7 +41,7 @@ async function serveBreakableConnection(page: Page, refuse: (route: Route) => Pr
   };
 }
 
-const offlinePill = (page: Page) => page.locator("[data-offline-pill]").filter({ visible: true });
+const offlineNotice = (page: Page) => page.locator("[data-offline-notice]").filter({ visible: true });
 const disconnectionModal = (page: Page) => page.getByRole("dialog", { name: "Could not connect to r100 over SSH" });
 
 // readThroughDisconnect は、会話をさかのぼって読んでいるあいだに接続が切れて戻っても、同じ所を読み続けられることを
@@ -84,7 +84,7 @@ for (const [device, viewport] of [["a PC", { width: 1280, height: 800 }], ["a ph
     await readThroughDisconnect(page, connection, async () => {
       await expect(disconnectionModal(page)).toBeVisible();
       // 同じことを、後ろのターミナルの知らせでは言わない。
-      await expect(offlinePill(page)).toHaveCount(0);
+      await expect(offlineNotice(page)).toHaveCount(0);
     });
     await expect(disconnectionModal(page)).toHaveCount(0);
   });
@@ -112,7 +112,7 @@ test("closing the disconnection modal shows the last screen, and it comes back o
   await modal.getByRole("button", { name: "Close and show the last screen" }).click();
   await expect(modal).toHaveCount(0);
   await expect(terminal).toBeFocused();
-  await expect(offlinePill(page)).toContainText("Connection dropped");
+  await expect(offlineNotice(page)).toContainText("Connection dropped");
   const refusedBefore = connection.refusals(/\/terminal\/sessions$/);
   await expect.poll(() => connection.refusals(/\/terminal\/sessions$/), { timeout: 15_000 }).toBeGreaterThan(refusedBefore + 1);
   await expect(modal).toHaveCount(0);
@@ -152,7 +152,7 @@ test("the chat being read stays, dimmed, while the browser has lost the network"
   await openShellAsClaudeCode(page, "state=idle");
   await page.setViewportSize(phoneScreen);
   await readThroughDisconnect(page, connection, async () => {
-    await expect(offlinePill(page)).toContainText("Connection dropped");
+    await expect(offlineNotice(page)).toContainText("Connection dropped");
     await expect(disconnectionModal(page)).toHaveCount(0);
   });
 });

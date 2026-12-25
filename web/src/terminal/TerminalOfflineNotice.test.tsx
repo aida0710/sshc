@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
-import { TerminalOfflinePill } from "./TerminalOfflinePill";
+import { TerminalOfflineNotice } from "./TerminalOfflineNotice";
 import { offlineCoverFor } from "./offlineCover";
 import type { StreamLink } from "./streamLink";
 import type { SessionRecovery } from "./useSessionRecovery";
@@ -19,7 +19,7 @@ function spokenText(node: Node): string {
   return [...node.childNodes].map(spokenText).join("");
 }
 
-type Shown = {
+type ShownProps = {
   session?: TerminalSession;
   link?: StreamLink;
   restored?: boolean;
@@ -28,14 +28,18 @@ type Shown = {
   onLinkNow?: () => void;
   onLinkStop?: () => void;
   onCloseSession?: () => void;
+  inputMayBeLost?: boolean;
+  onDismiss?: () => void;
 };
 
-function Pill({ session = connected, link = live, restored = false, recovery, onReviewHostKey, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession }: Shown) {
+function Shown({ session = connected, link = live, restored = false, recovery, onReviewHostKey, onLinkNow = () => undefined, onLinkStop = () => undefined, onCloseSession, inputMayBeLost = false, onDismiss = () => undefined }: ShownProps) {
+  const cover = offlineCoverFor(session, link);
   return (
-    <TerminalOfflinePill
-      state={{ cover: offlineCoverFor(session, link), restored, inputMayBeLost: false }}
+    <TerminalOfflineNotice
+      state={{ cover, restored, inputMayBeLost, dismissRestored: () => undefined }}
+      shown={cover !== null || restored}
+      onDismiss={onDismiss}
       session={session}
-      placement="bottom"
       recovery={recovery}
       onReviewHostKey={onReviewHostKey}
       onLinkNow={onLinkNow}
@@ -60,34 +64,34 @@ afterEach(() => {
 describe("切れているターミナルの知らせ", () => {
   it("ホスト鍵が変わって接続できなかったときは、鍵を確かめる枠を開くボタンを添える", async () => {
     const onReviewHostKey = vi.fn();
-    const { rerender } = render(<Pill session={exited({ problem: "host_key_changed", code: 255 })} recovery={recoveryOf()} onReviewHostKey={onReviewHostKey} />);
+    const { rerender } = render(<Shown session={exited({ problem: "host_key_changed", code: 255 })} recovery={recoveryOf()} onReviewHostKey={onReviewHostKey} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Review key" }));
     expect(onReviewHostKey).toHaveBeenCalledOnce();
 
-    rerender(<Pill session={exited({ problem: "connection_refused", code: 255 })} recovery={recoveryOf()} />);
+    rerender(<Shown session={exited({ problem: "connection_refused", code: 255 })} recovery={recoveryOf()} />);
     expect(screen.queryByRole("button", { name: "Review key" })).toBeNull();
   });
 
   it("つながっているあいだは何も出さない", () => {
-    render(<Pill />);
+    render(<Shown />);
 
     expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("切れたリンクは、秒読みを毎秒読み上げず、回数が変わったときだけ読み上げる", () => {
-    const { rerender } = render(<Pill link={{ phase: "waiting", attempt: 2, seconds: 4 }} />);
+    const { rerender } = render(<Shown link={{ phase: "waiting", attempt: 2, seconds: 4 }} />);
     const status = screen.getByRole("status");
     const firstSecond = spokenText(status);
 
-    rerender(<Pill link={{ phase: "waiting", attempt: 2, seconds: 3 }} />);
+    rerender(<Shown link={{ phase: "waiting", attempt: 2, seconds: 3 }} />);
 
     expect(status).toHaveTextContent("Connection dropped");
     expect(status).toHaveTextContent("attempt 2 in 3s");
     expect(firstSecond).toContain("Waiting to make attempt 2");
     expect(spokenText(status)).toBe(firstSecond);
 
-    rerender(<Pill link={{ phase: "waiting", attempt: 3, seconds: 2 }} />);
+    rerender(<Shown link={{ phase: "waiting", attempt: 3, seconds: 2 }} />);
 
     expect(spokenText(status)).toContain("Waiting to make attempt 3");
   });
@@ -95,7 +99,7 @@ describe("切れているターミナルの知らせ", () => {
   it("待っているあいだは、今すぐつなぐことも、再試行を止めることもできる", async () => {
     const onLinkNow = vi.fn();
     const onLinkStop = vi.fn();
-    render(<Pill link={{ phase: "waiting", attempt: 2, seconds: 4 }} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />);
+    render(<Shown link={{ phase: "waiting", attempt: 2, seconds: 4 }} onLinkNow={onLinkNow} onLinkStop={onLinkStop} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Now" }));
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
@@ -106,7 +110,7 @@ describe("切れているターミナルの知らせ", () => {
 
   it("再試行を止めたあとは、つなぎ直すボタンだけを出す", async () => {
     const onLinkNow = vi.fn();
-    render(<Pill link={{ phase: "stopped", gone: false }} onLinkNow={onLinkNow} />);
+    render(<Shown link={{ phase: "stopped", gone: false }} onLinkNow={onLinkNow} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Retrying stopped");
     await userEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -122,7 +126,7 @@ describe("切れているターミナルの知らせ", () => {
       ...connected, state: "reconnecting",
       reconnect: { attempt: 2, limit: 5, retryAt: "2026-10-27T05:00:03Z", problem: "reconnect_failed" },
     };
-    render(<Pill session={reconnecting} />);
+    render(<Shown session={reconnecting} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
     expect(screen.getByRole("status")).toHaveTextContent("2/5 in 3s");
@@ -138,7 +142,7 @@ describe("切れているターミナルの知らせ", () => {
       ...connected, state: "reconnecting",
       reconnect: { attempt: 1, limit: 5, retryAt: "2026-10-27T05:00:03Z", problem: "reconnect_failed" },
     };
-    render(<Pill session={reconnecting} recovery={{ reconnect: () => undefined, reconnectBusy: false, reconnectFailed: false, stopReconnecting, stopBusy: false }} />);
+    render(<Shown session={reconnecting} recovery={{ reconnect: () => undefined, reconnectBusy: false, reconnectFailed: false, stopReconnecting, stopBusy: false }} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
 
@@ -150,7 +154,7 @@ describe("切れているターミナルの知らせ", () => {
       ...connected, state: "reconnecting",
       reconnect: { attempt: 2, limit: 5, retryAt: "2026-10-27T05:00:03Z", problem: "connect_no_network", waitingForNetwork: true },
     };
-    render(<Pill session={waiting} />);
+    render(<Shown session={waiting} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Waiting for the network");
     expect(screen.getByRole("status")).not.toHaveTextContent("2/5");
@@ -160,7 +164,7 @@ describe("切れているターミナルの知らせ", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const recovery = recoveryOf();
     const onCloseSession = vi.fn();
-    render(<Pill session={exited({ problem: "reconnect_exhausted", code: 255 })} recovery={recovery} onCloseSession={onCloseSession} />);
+    render(<Shown session={exited({ problem: "reconnect_exhausted", code: 255 })} recovery={recovery} onCloseSession={onCloseSession} />);
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Disconnected");
@@ -176,14 +180,14 @@ describe("切れているターミナルの知らせ", () => {
   });
 
   it("［再接続］が断られたら、そう言い、もう一度押せる", () => {
-    render(<Pill session={exited({ problem: "reconnect_stopped", code: -1 })} recovery={recoveryOf({ reconnectFailed: true })} onCloseSession={vi.fn()} />);
+    render(<Shown session={exited({ problem: "reconnect_stopped", code: -1 })} recovery={recoveryOf({ reconnectFailed: true })} onCloseSession={vi.fn()} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("DisconnectedCould not reconnect");
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeEnabled();
   });
 
   it("接続を断られて終わったセッションは、つながらないことと理由を言い、切断されたとは言わない", () => {
-    render(<Pill session={exited({ problem: "connect_refused", code: -1 })} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+    render(<Shown session={exited({ problem: "connect_refused", code: -1 })} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Could not connect");
     expect(screen.getByRole("status")).not.toHaveTextContent("Disconnected");
@@ -191,7 +195,7 @@ describe("切れているターミナルの知らせ", () => {
 
   it("exit で終わったローカルのシェルは、終わったことだけを言い、［閉じる］だけを出す", () => {
     const { alias: _alias, ...shell } = { ...exited({ code: 0 }), kind: "shell" as const };
-    render(<Pill session={shell} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+    render(<Shown session={shell} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
 
     expect(screen.getByRole("status")).toHaveTextContent(/^Session ended/);
     expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
@@ -199,16 +203,29 @@ describe("切れているターミナルの知らせ", () => {
   });
 
   it("sshcエンジンにもう無いセッションは、閉じるだけにする", () => {
-    render(<Pill link={{ phase: "stopped", gone: true }} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
+    render(<Shown link={{ phase: "stopped", gone: true }} recovery={recoveryOf()} onCloseSession={vi.fn()} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("The sshc engine no longer has this session");
     expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
   });
 
   it("つながり直した直後は、つながったと言い、ボタンを出さない", () => {
-    render(<Pill restored />);
+    render(<Shown restored />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Connected");
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it.each([
+    ["つながったことだけを言うときは、短く出す", false, 1_400],
+    ["届いていない可能性のある入力のことも言うときは、読めるだけ長く出す", true, 5_000],
+  ])("%s", (_, inputMayBeLost, shownMs) => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<Shown restored inputMayBeLost={inputMayBeLost} onDismiss={onDismiss} />);
+    act(() => { vi.advanceTimersByTime(shownMs - 1); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(onDismiss).toHaveBeenCalledOnce();
   });
 });

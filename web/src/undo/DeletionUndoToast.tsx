@@ -15,17 +15,16 @@ export function DeletionUndoToast({ notice, onUndo, onDismiss }: {
     if (id !== undefined) onDismiss(id);
   }, [id, onDismiss]);
   return (
-    <FloatNoticeLayer notice={(placement) => (notice === null ? null : (
+    <FloatNoticeLayer>{notice === null ? null : (
       <UndoNoticeCard
         key={notice.id}
-        placement={placement}
         undoUntil={notice.undoUntil}
         onUndo={() => onUndo(notice.id)}
         onDismiss={dismiss}
         marker={{ "data-deletion-undo-toast": String(notice.id) }}
       >
-        <span title={notice.message} className="min-w-0 truncate pr-2">{notice.message}</span>
+        <span title={notice.message} className="block truncate">{notice.message}</span>
       </UndoNoticeCard>
-    ))} />
+    )}</FloatNoticeLayer>
   );
 }

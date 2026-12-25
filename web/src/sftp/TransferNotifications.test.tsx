@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Translate } from "../i18n/context";
 import { en } from "../i18n/messages";
-import { toastVisibleMs } from "../ui/ExpiringToast";
+import { toastVisibleMs } from "../ui/toastContext";
 import { ToastProvider } from "../ui/ToastProvider";
 import type { ManagedTransferJob, TransferNotice } from "./transferManager";
 
@@ -161,7 +161,7 @@ describe("the notices of finished transfers", () => {
     act(() => manager.set({ jobs: [failure], notices: [noticeOf(failure)] }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Upload failed: alpha.txt. Permission denied.");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

@@ -30,8 +30,8 @@ test("a dropped network shows only the terminal's own notice, and leaves nothing
 
   networkLost = true;
   for (const closeStream of closeStreams) await closeStream();
-  const pill = terminal.locator("[data-offline-pill]");
-  await expect(pill).toContainText("Connection dropped");
+  const offlineNotice = terminal.locator("[data-offline-notice]");
+  await expect(offlineNotice).toContainText("Connection dropped");
   // 画面に戻ったときの読み直しも、届かずに終わる。
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   for (const request of unattendedRequests) await expect.poll(() => [...failed].some((made) => request.test(made)), { message: String(request) }).toBe(true);

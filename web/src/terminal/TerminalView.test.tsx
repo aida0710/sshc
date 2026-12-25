@@ -542,14 +542,14 @@ describe("TerminalView", () => {
       expect(openNavigation).toHaveBeenCalledOnce();
     });
 
-    it("shows a phone's lost connection in the pill over the dimmed terminal, with nothing to open first", () => {
+    it("shows a phone's lost connection in the offlineNotice over the dimmed terminal, with nothing to open first", () => {
       render(<TerminalView session={{
         ...session, kind: "ssh", alias: "bastion", title: "bastion", state: "exited",
         exited: { code: -1, signal: "", at: "2026-08-26T01:00:00Z", connectionLost: true },
       }} onReconnect={vi.fn().mockResolvedValue(true)} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} />);
 
       expect(screen.queryByRole("button", { name: "Notices" })).toBeNull();
-      expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Disconnected");
+      expect(document.querySelector("[data-offline-notice]")).toHaveTextContent("Disconnected");
       expect(document.querySelector("[data-terminal-host]")).toHaveAttribute("data-offline");
       expect(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();
     });
@@ -773,11 +773,11 @@ describe("TerminalView", () => {
     }} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: vi.fn(async () => ({ streamTicket: "one-time" })) }} onStopReconnect={onStopReconnect} />);
 
     // 知らせは1つだけで、帯とカードは同じことを言わない。
-    const pill = document.querySelector<HTMLElement>("[data-offline-pill]")!;
-    expect(pill).toHaveTextContent("Reconnecting");
-    expect(pill).toHaveTextContent("2/5, connecting…");
+    const offlineNotice = document.querySelector<HTMLElement>("[data-offline-notice]")!;
+    expect(offlineNotice).toHaveTextContent("Reconnecting");
+    expect(offlineNotice).toHaveTextContent("2/5, connecting…");
     expect(screen.getAllByRole("button", { name: "Stop" })).toHaveLength(1);
-    await userEvent.click(within(pill).getByRole("button", { name: "Stop" }));
+    await userEvent.click(within(offlineNotice).getByRole("button", { name: "Stop" }));
     expect(onStopReconnect).toHaveBeenCalledOnce();
   });
 
@@ -815,7 +815,7 @@ describe("TerminalView", () => {
     await waitFor(() => expect(screen.queryByText(/attempt/)).toBeNull());
     expect(document.querySelector("[data-terminal-host]")).not.toHaveAttribute("data-offline");
     // つながり直したことを少しのあいだ言い、そのあと消える。
-    expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Connected");
+    expect(document.querySelector("[data-offline-notice]")).toHaveTextContent("Connected");
     await vi.advanceTimersByTimeAsync(2_000);
     await waitFor(() => expect(screen.queryByText("Connected")).toBeNull());
   });
@@ -900,7 +900,7 @@ describe("TerminalView", () => {
     render(<TerminalView session={{ ...session, kind: "ssh", alias: "bastion", title: "bastion", state: "exited", exited: { code: 255, signal: "", at: "2026-08-26T01:00:00Z" } }} api={{ streamPath: "/terminal/stream", terminalSessionDirectory: async () => null, terminalSessionConversation: async () => null, attachTerminalSessionConversationImage: async () => "", terminalSessionConversationImage: async () => new Blob(), terminalStreamTicket: ticket }} onReconnect={onReconnect} />);
     await waitFor(() => expect(ticket).toHaveBeenCalledTimes(1));
 
-    expect(document.querySelector("[data-offline-pill]")).toHaveTextContent("Session endedexited 255");
+    expect(document.querySelector("[data-offline-notice]")).toHaveTextContent("Session endedexited 255");
     await userEvent.click(screen.getByRole("button", { name: "Reconnect" }));
 
     expect(onReconnect).toHaveBeenCalledOnce();

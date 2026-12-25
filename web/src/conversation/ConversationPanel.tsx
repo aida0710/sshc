@@ -6,7 +6,8 @@ import { programStateLabel } from "../terminal/programStatus";
 import { onlyShellsStillRun } from "../terminal/settledProgramStatus";
 import { Button, Notice } from "../ui/surface";
 import { Presence } from "../ui/Presence";
-import { ExpiringToast } from "../ui/ExpiringToast";
+import { toastVisibleMs } from "../ui/toastContext";
+import { FloatNotice } from "../ui/FloatNotice";
 import { useElementHeight } from "../ui/useElementHeight";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { PermissionScreenSubject } from "./claudeCodePermissionScreen";
@@ -371,7 +372,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       {/* 知らせと、終わりへ戻るボタンは、入力欄の枠の外の上に置く。枠の高さは会話の終わりの余白に使うので、これらで変えない。 */}
       <div className="absolute inset-x-0 bottom-full flex flex-col items-center gap-2 px-3 pb-2">
         <Presence>
-          {notice === "" ? null : <ExpiringToast turn={notice} onExpire={onNoticeExpire} role="status" className="max-w-[min(40rem,100%)]">{notice}</ExpiringToast>}
+          {notice === "" ? null : <FloatNotice role="status" visibleMs={toastVisibleMs} turn={notice} onDismiss={onNoticeExpire}>{notice}</FloatNotice>}
         </Presence>
         <Presence>
           {readBackFrom === null ? null : <ToLatestButton news={latestNews} onPress={() => actThenType(showLatest)} />}

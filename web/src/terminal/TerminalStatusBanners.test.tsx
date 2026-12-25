@@ -17,7 +17,7 @@ function Banners({ link }: { link: StreamLink }) {
   return <TerminalStatusBanners giveBackFocus={() => undefined} session={session} problem="" link={link} />;
 }
 
-it("says nothing about an ended session, which the pill over the terminal says once with its actions", () => {
+it("says nothing about an ended session, which the notice over the terminal says once with its actions", () => {
   const lost: TerminalSession = {
     ...session, kind: "ssh", alias: "bastion", state: "exited", problem: "reconnect_exhausted",
     exited: { code: -1, signal: "", at: "2026-10-28T09:00:00Z", connectionLost: true },
@@ -59,7 +59,7 @@ it("says a reconnect waits for a password or code typed in the terminal", () => 
   expect(screen.getByRole("status")).toHaveTextContent("reconnecting 2/5 · waiting for your input in the terminal");
 });
 
-it("leaves a session the engine no longer has to the pill over the terminal", () => {
+it("leaves a session the engine no longer has to the notice over the terminal", () => {
   const { container } = render(<Banners link={{ phase: "stopped", gone: true }} />);
 
   expect(container).toBeEmptyDOMElement();

@@ -82,9 +82,11 @@ import { searchBarBottomInset } from "./searchScreen";
 import { TerminalStatusBanners } from "./TerminalStatusBanners";
 import { TerminalNoticeCard } from "./TerminalNoticeCard";
 import { TerminalNoticeToast } from "./TerminalNoticeToast";
-import { TerminalOfflinePill } from "./TerminalOfflinePill";
+import { useHiddenOfflineNotice } from "./useHiddenOfflineNotice";
+import { TerminalOfflineNotice } from "./TerminalOfflineNotice";
 import { useOfflineCover } from "./useOfflineCover";
 import { useAttachedElementHeight } from "../ui/useElementHeight";
+import { FloatNoticeStack } from "../ui/FloatNoticeStack";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
 import { useTerminalNotices } from "./useTerminalNotices";
 import { terminalCardFocus } from "./terminalCardFocus";
@@ -147,7 +149,7 @@ type TerminalViewProps = {
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
-  // offlineNoticeShown は、切れていることを TerminalOfflinePill で知らせるかである。実行先に届かないことをモーダルで
+  // offlineNoticeShown は、切れていることを TerminalOfflineNotice で知らせるかである。実行先に届かないことをモーダルで
   // 言っているあいだは、同じことを2つで言わないよう false にする。
   offlineNoticeShown?: boolean;
   // engineReachable は、このターミナルのエンジンに、画面が届いているかである。届くようになると、次の再試行を待たずに
@@ -160,7 +162,7 @@ type TerminalViewProps = {
   onProgramStateChanged?: () => void;
   onReconnect?: () => Promise<boolean>;
   onStopReconnect?: () => Promise<boolean>;
-  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせ（TerminalOfflinePill）が出す。
+  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせ（TerminalOfflineNotice）が出す。
   onCloseSession?: () => void;
   // onAnswerHostKey は、接続が尋ねている知らないホスト鍵を信頼するかに答える（hostKeyQuestion）。
   onAnswerHostKey?: (fingerprint: string, accept: boolean) => Promise<boolean>;
@@ -767,11 +769,12 @@ export function TerminalView({
   }
 
   const offline = useOfflineCover(session, link);
-  const offlinePillShown = offlineNoticeShown || offline.cover === null;
+  const hiddenOfflineNotice = useHiddenOfflineNotice(offline.cover, inPane && onScreen);
+  const offlineNoticeOnScreen = offline.cover === null ? offline.restored : offlineNoticeShown && !hiddenOfflineNotice.hidden;
   const noticesOverChat = useAttachedElementHeight();
   const searchBarBottom = searchBarBottomInset({
     card: hostKeyReview.reviewed !== null || (notices.card !== null && notices.cardShown),
-    pill: offlinePillShown && (offline.cover !== null || offline.restored),
+    offlineNotice: offlineNoticeOnScreen,
   });
   searchBottomInset.current = searchBarBottom;
   // PC のヘッダーは、ターミナルだけを出しているあいだ、余白と同じプログラムの背景色にする。チャットを出しているときは、
@@ -784,16 +787,15 @@ export function TerminalView({
   const cardSurroundings = { active, openedByPerson: mobile, typingPlace };
   const cardAnnouncement = useCardAnnouncement({ shownCard: notices.cardShown ? notices.card : null, cardFrameRef: notices.cardFrameRef, active });
   // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
-  const offlinePill = (placement: "top" | "bottom") => hostKeyReview.reviewed !== null ? (
-    <div className={`pointer-events-none absolute inset-x-3 z-40 flex justify-center mobile-layout:inset-x-2 ${placement === "top" ? "top-3" : "bottom-3"}`}>
-      <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
-        focus={terminalCardFocus("host-key-change", cardSurroundings)} />
-    </div>
-  ) : !offlinePillShown ? null : (
-    <TerminalOfflinePill
+  const offlineNotice = hostKeyReview.reviewed !== null ? (
+    <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
+      focus={terminalCardFocus("host-key-change", cardSurroundings)} />
+  ) : (
+    <TerminalOfflineNotice
       state={offline}
+      shown={offlineNoticeOnScreen}
+      onDismiss={offline.cover === null ? offline.dismissRestored : hiddenOfflineNotice.hide}
       session={session}
-      placement={placement}
       recovery={recovery}
       onReviewHostKey={hostKeyReview.open}
       onLinkNow={() => assembled.current?.link.connect()}
@@ -1031,11 +1033,16 @@ export function TerminalView({
         {search.open ? <TerminalSearchBar search={search} mobile={mobile} bottomInset={searchBarBottom} /> : null}
         </div>
         {phoneConversation ? null : noticesOverScreen}
-        {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。 */}
-        {phoneConversation ? null : offlinePill(chatCoversTerminal ? "top" : "bottom")}
+        {/* チャットをターミナルの上に重ねているあいだは、チャットの入力欄と重ならない上の端に出す。短い知らせは、
+            切れたターミナルの知らせの上に積む。 */}
+        {phoneConversation ? null : (
+          <FloatNoticeStack placement={chatCoversTerminal ? "top" : "bottom"}>
+            {offlineNotice}
+            <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
+          </FloatNoticeStack>
+        )}
         <FontSizeTip tip={fontSizeTip} size={shownFontSize} settingsSize={settingsFontSize} onReset={() => zoom(null)}
           onMakeDefault={() => setFontSizeToMakeDefault(shownFontSize)} />
-        <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
       </div>
       {conversation.conversation !== null && conversation.view === "split" ? (
         <aside aria-label={t("conversation.log")} className="w-[42%] min-w-80 max-w-[640px] border-l border-line">{conversationPanel(conversation.conversation)}</aside>
@@ -1134,7 +1141,7 @@ export function TerminalView({
         <div className="absolute inset-0 z-30">
           {conversationPanel(conversation.conversation)}
           {noticesOverScreen}
-          {offlinePill("top")}
+          <FloatNoticeStack placement="top">{offlineNotice}</FloatNoticeStack>
         </div>
       ) : null}
       {/* スマホのチャットの後ろに隠れず、inert にもならないように、重なりの外に置く。 */}

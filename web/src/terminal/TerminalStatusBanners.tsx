@@ -40,7 +40,7 @@ function AnswerButtons({ giveBackFocus, children }: { giveBackFocus: () => void;
 
 // ターミナルのヘッダーと画面のあいだの、1行ずつの帯である。答えを待っている再接続、ホスト鍵の問い、接続の問題、
 // 前のシェルのプログラムを言う。どの行を出すかは statusBannerRows が決める。つなぎ直しを待っているターミナルと
-// 終わったセッションは、帯ではなく、ターミナルの上の知らせ（TerminalOfflinePill）が言う。
+// 終わったセッションは、帯ではなく、ターミナルの上の知らせ（TerminalOfflineNotice）が言う。
 export function TerminalStatusBanners({ session, problem, link, recovery, hostKeyAnswer, onResumeProgram, giveBackFocus, hiddenRows = [] }: {
   session: TerminalSession;
   // A message from the view itself, such as a refused clipboard write.

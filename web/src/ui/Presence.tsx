@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { PresenceExitingContext } from "./presenceExiting";
 
 // Presence は、浮かべた知らせ（トースト、ティップ）の出入りに動きを付ける。動きそのものは index.css の
 // [data-presence] の規則にある。children を null にしても、消える動きが終わるまで最後の children を描き続ける。
@@ -33,7 +34,7 @@ export function Presence({ children }: { children: ReactElement | null }) {
   // 子の DOM を出ているときと同じ位置に置き続けるので、消える動きは今の見た目から始まる。
   return (
     <div ref={frame} data-presence={exiting ? "exiting" : "shown"} inert={exiting} className="contents">
-      {shown}
+      <PresenceExitingContext.Provider value={exiting}>{shown}</PresenceExitingContext.Provider>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslate } from "../i18n/context";
-import { toastVisibleMs } from "../ui/ExpiringToast";
+import { toastVisibleMs } from "../ui/toastContext";
 import { useToast } from "../ui/useToast";
 import type { TransferNotice } from "./transferLedger";
 import { completedText, settledCompletions } from "./transferResultNotices";

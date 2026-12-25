@@ -2,7 +2,7 @@ import { expect, openApplication, test } from "./support/environment";
 
 // 短い知らせ（トースト）は、読める長さだけ出て消える。マウスを載せているあいだは消えないことを確かめる。
 
-// longerThanToastStaysMs は、知らせが出ている長さ（2.5秒、ui/ExpiringToast.tsx の toastVisibleMs）より長い待ち。
+// longerThanToastStaysMs は、知らせが出ている長さ（2.5秒、ui/toastContext.ts の toastVisibleMs）より長い待ち。
 const longerThanToastStaysMs = 3_500;
 
 test("短い知らせは、マウスを載せているあいだ消えず、離すと消える", async ({ page, installation }) => {

@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { StreamLink } from "./streamLink";
 import { useOfflineCover } from "./useOfflineCover";
@@ -16,27 +16,23 @@ function shownFor(link: StreamLink) {
   });
 }
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
-
 describe("useOfflineCover", () => {
-  it("届いていない可能性のある入力のことは、読めるだけ長く出して消す", () => {
+  it("つながり直したことは、知らせが消えるまで言い続ける", () => {
     const { result, rerender } = shownFor(connecting);
     rerender({ session: connected, link: { phase: "live", inputMayBeLost: true } });
-    act(() => { vi.advanceTimersByTime(3_000); });
-    expect(result.current).toEqual({ cover: null, restored: true, inputMayBeLost: true });
-    act(() => { vi.advanceTimersByTime(3_000); });
-    expect(result.current).toEqual({ cover: null, restored: false, inputMayBeLost: false });
+    expect(result.current).toMatchObject({ cover: null, restored: true, inputMayBeLost: true });
+    act(() => result.current.dismissRestored());
+    expect(result.current).toMatchObject({ cover: null, restored: false, inputMayBeLost: false });
   });
 
   it("一度伝えた入力のことは、そのあと SSH の接続だけが切れてつながり直したときに、また言わない", () => {
     const { result, rerender } = shownFor(connecting);
     const link: StreamLink = { phase: "live", inputMayBeLost: true };
     rerender({ session: connected, link });
-    act(() => { vi.advanceTimersByTime(10_000); });
+    act(() => result.current.dismissRestored());
     rerender({ session: reconnecting, link });
     rerender({ session: connected, link });
-    expect(result.current).toEqual({ cover: null, restored: true, inputMayBeLost: false });
+    expect(result.current).toMatchObject({ cover: null, restored: true, inputMayBeLost: false });
   });
 
   it("リンクより遅れて SSH の接続がつながり直したときも、届いていない可能性のある入力のことを伝える", () => {
@@ -44,6 +40,6 @@ describe("useOfflineCover", () => {
     const link: StreamLink = { phase: "live", inputMayBeLost: true };
     rerender({ session: reconnecting, link });
     rerender({ session: connected, link });
-    expect(result.current).toEqual({ cover: null, restored: true, inputMayBeLost: true });
+    expect(result.current).toMatchObject({ cover: null, restored: true, inputMayBeLost: true });
   });
 });

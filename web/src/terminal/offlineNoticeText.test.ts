@@ -3,7 +3,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import { en } from "../i18n/messages";
 import { offlineCoverFor, type EndedCover } from "./offlineCover";
-import { endedPillText } from "./offlinePillText";
+import { endedNoticeText } from "./offlineNoticeText";
 
 const t: Translate = (key, values) => en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values?.[name] ?? ""));
 
@@ -13,14 +13,14 @@ const session: TerminalSession = {
 
 function textOf(ended: TerminalSession, reconnectFailed = false) {
   const cover = offlineCoverFor(ended, { phase: "live" }) as EndedCover;
-  return endedPillText(t, { cover, session: ended, reconnectFailed });
+  return endedNoticeText(t, { cover, session: ended, reconnectFailed });
 }
 
 function exited(exit: Partial<NonNullable<TerminalSession["exited"]>>, problem = ""): TerminalSession {
   return { ...session, state: "exited", problem, exited: { code: 0, signal: "", at: "2026-08-14T09:30:00Z", ...exit } };
 }
 
-describe("the words of the pill over an ended session", () => {
+describe("the words of the notice over an ended session", () => {
   it("接続先が切ったセッションは、終了コード-1ではなく、切断されたと赤で言う", () => {
     const text = textOf(exited({ code: -1, connectionLost: true }));
     expect(text).toMatchObject({ heading: "Disconnected", detail: undefined, full: undefined, failed: true });

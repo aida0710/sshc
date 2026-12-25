@@ -12,7 +12,7 @@ export type TerminalNotice =
   | { kind: "notification-permission"; key: string };
 
 // terminalNoticeFor は、セッションに出すカードを選ぶ。無ければ null。覆ったターミナル（offlineCoverFor。終わった
-// セッションも含む）にはカードを出さない。理由と操作は、覆う知らせ（TerminalOfflinePill）が1つで言い、カードが
+// セッションも含む）にはカードを出さない。理由と操作は、覆う知らせ（TerminalOfflineNotice）が1つで言い、カードが
 // 尋ねることは、ターミナルが戻るまで待てる。asksNotificationPermission（アプリに今尋ねる理由がある。
 // useNotificationPermissionNotice）は最後に見る。セッションの問題を先に言う。
 export function terminalNoticeFor(session: TerminalSession, link: StreamLink, asksNotificationPermission = false): TerminalNotice | null {

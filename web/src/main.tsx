@@ -4,6 +4,7 @@ import { apiClient } from "./api/client";
 import { App } from "./App";
 import "./index.css";
 import { CrashBoundary } from "./shell/CrashBoundary";
+import { NoticeSwipeProvider } from "./shell/NoticeSwipeProvider";
 import { startupStylesLoaded } from "./shell/startupStyles";
 import { bootstrapSession } from "./session/bootstrap";
 import { LanguageProvider } from "./i18n/context";
@@ -50,12 +51,14 @@ function start() {
         <AccentProvider>
           <MotionProvider>
             <LanguageProvider>
-              <ToastProvider>
-                <App
-                  bootstrap={() => sessionPromise}
-                  health={() => apiClient.health()}
-                />
-              </ToastProvider>
+              <NoticeSwipeProvider>
+                <ToastProvider>
+                  <App
+                    bootstrap={() => sessionPromise}
+                    health={() => apiClient.health()}
+                  />
+                </ToastProvider>
+              </NoticeSwipeProvider>
             </LanguageProvider>
           </MotionProvider>
         </AccentProvider>

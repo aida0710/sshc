@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { newVelocityTracker, type VelocityTracker } from "../ui/pointerVelocity";
 import { runSpring, type SpringRun } from "../ui/spring";
+import { strokeCarriesOn } from "../ui/strokeCarriesOn";
 import { swipeDirection } from "../ui/swipeDirection";
 
 // Letting go past this share of the panel's width keeps it where the finger took it.
@@ -14,7 +15,7 @@ const longPressMillis = 400;
 // Where a swipe must not start: text fields select by dragging, and anything that scrolls sideways needs the
 // sideways swipe for itself. The terminal scrolls only up and down, so a sideways swipe over it is the
 // navigation's; its text is selected with a long press, which longPressMillis leaves alone.
-// data-owns-touch は、指の動きを自分で読む部品（キーバーのジョイスティック）に付ける。
+// data-owns-touch は、指の動きを自分で読む部品（キーバーのジョイスティック、払って消せる知らせ）に付ける。
 const ownsTouchSelector = "input, textarea, select, [contenteditable='true'], [data-owns-touch]";
 
 type Gesture = {
@@ -224,8 +225,10 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
       if (finished === null || !finished.dragging) return;
       const travelled = Math.abs(finished.offset - finished.base);
       const speed = finished.tracker.velocity(event.timeStamp).x;
-      const flicked = finished.opening ? speed > flickSpeed : speed < -flickSpeed;
-      const settles = travelled > finished.width * settleShare || flicked;
+      const settles = strokeCarriesOn(
+        { travelled, speed: finished.opening ? speed : -speed },
+        { distance: finished.width * settleShare, flickSpeed },
+      );
       const nextOpen = finished.opening ? settles : !settles;
       const run = settlePanel(
         { panel: finished.panel, backdrop: finished.backdrop },

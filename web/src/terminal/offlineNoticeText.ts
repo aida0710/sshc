@@ -5,18 +5,18 @@ import type { EndedCover } from "./offlineCover";
 import { terminalProblemKey } from "./sessions";
 import { endedRightAway, exitCodeUnknown, exitedAbnormally, knownProblemText, sessionStateText } from "./sessionStatus";
 
-// EndedPillText は、終わったセッションの知らせ（TerminalOfflinePill）の文である。heading は何が起きたか、detail は
+// EndedNoticeText は、終わったセッションの知らせ（TerminalOfflineNotice）の文である。heading は何が起きたか、detail は
 // 1行に収まる短い理由（無ければ undefined）、full は理由の全文（ツールチップ。無ければ undefined）。failed は、失敗で
 // 終わったか（印と枠を赤にする）。detailSuffices は、detail だけで何が起きたかまで分かるか（幅の足りないスマホで、heading を
 // 省いて detail を切らずに出す）。
-export type EndedPillText = { heading: string; detail: string | undefined; full: string | undefined; failed: boolean; detailSuffices: boolean };
+export type EndedNoticeText = { heading: string; detail: string | undefined; full: string | undefined; failed: boolean; detailSuffices: boolean };
 
-// endedPillText は、終わったセッションの知らせの文を決める。reconnectFailed は、［再接続］が断られたか。
-export function endedPillText(t: Translate, { cover, session, reconnectFailed }: {
+// endedNoticeText は、終わったセッションの知らせの文を決める。reconnectFailed は、［再接続］が断られたか。
+export function endedNoticeText(t: Translate, { cover, session, reconnectFailed }: {
   cover: EndedCover;
   session: TerminalSession;
   reconnectFailed: boolean;
-}): EndedPillText {
+}): EndedNoticeText {
   const full = session.problem === "" ? undefined : t(terminalProblemKey(session.problem));
   const gaveUp = reconnectFailed ? t("terminal.offlineReconnectGaveUp") : undefined;
   switch (cover.kind) {

@@ -1,21 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { offlineCoverFor, type OfflineCover } from "./offlineCover";
 import type { StreamLink } from "./streamLink";
-
-// 「接続しました」を出しておく時間。済んだことは出し続けない。読める長さだけ出して消す。
-const restoredShownMs = 1_400;
-// 届いていないかもしれない入力のことも伝えるときの時間。文が長く、打ち直すかどうかも考えるので、長めに出す。
-const lostInputShownMs = 5_000;
 
 // OfflineCoverState は、ターミナルを今どう覆うかである。
 export type OfflineCoverState = {
   // cover は、覆う理由。つながっているあいだは null。
   cover: OfflineCover | null;
-  // restored は、覆っていたターミナルがつながり直した直後かである。知らせが「接続しました」と言って消える。
+  // restored は、覆っていたターミナルがつながり直した直後かである。知らせが「接続しました」と言い、dismissRestored を呼ぶまで続く。
   restored: boolean;
   // inputMayBeLost は、切れる前か切れているあいだの入力が届いていないかもしれないことである。restored のときだけ真になる。
   inputMayBeLost: boolean;
+  dismissRestored: () => void;
 };
 
 function sameCover(left: OfflineCover | null, right: OfflineCover | null): boolean {
@@ -49,14 +45,7 @@ export function useOfflineCover(session: TerminalSession, link: StreamLink): Off
     }
   }, [covered, link, working]);
 
-  // 消すまでの時間は、出したときから数える。出ているあいだに working が変わっても（［ターミナルを再読み込み］で
-  // つなぎ直すあいだなど）、数え続ける。
-  useEffect(() => {
-    if (restored === null) return;
-    const timer = window.setTimeout(() => setRestored(null), restored.inputMayBeLost ? lostInputShownMs : restoredShownMs);
-    return () => window.clearTimeout(timer);
-  }, [restored]);
-
+  const dismissRestored = useCallback(() => setRestored(null), []);
   const showsRestored = restored !== null && !covered;
-  return { cover, restored: showsRestored, inputMayBeLost: showsRestored && restored.inputMayBeLost };
+  return { cover, restored: showsRestored, inputMayBeLost: showsRestored && restored.inputMayBeLost, dismissRestored };
 }

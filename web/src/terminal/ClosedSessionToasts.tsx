@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useTranslate } from "../i18n/context";
-import { FloatNoticeLayer, type FloatNoticePlacement } from "../ui/FloatNoticeLayer";
+import { FloatNoticeLayer } from "../ui/FloatNoticeLayer";
 import { UndoNoticeCard } from "../ui/UndoNoticeCard";
 import { noticeUndoUntil, type ClosedSessionsNotice } from "./closedSessions";
 
@@ -17,19 +17,18 @@ export function ClosedSessionToasts({ notices, onUndo, onDismiss }: {
   onDismiss: (id: string) => void;
 }) {
   return (
-    <FloatNoticeLayer notice={(placement) => (notices.length === 0 ? null : (
+    <FloatNoticeLayer>{notices.length === 0 ? null : (
       <>
         {notices.map((notice) => (
-          <ClosedSessionToastCard key={notice.id} notice={notice} placement={placement} onUndo={onUndo} onDismiss={onDismiss} />
+          <ClosedSessionToastCard key={notice.id} notice={notice} onUndo={onUndo} onDismiss={onDismiss} />
         ))}
       </>
-    ))} />
+    )}</FloatNoticeLayer>
   );
 }
 
-function ClosedSessionToastCard({ notice, placement, onUndo, onDismiss }: {
+function ClosedSessionToastCard({ notice, onUndo, onDismiss }: {
   notice: ClosedSessionsNotice;
-  placement: FloatNoticePlacement;
   onUndo: (id: string) => void;
   onDismiss: (id: string) => void;
 }) {
@@ -38,7 +37,6 @@ function ClosedSessionToastCard({ notice, placement, onUndo, onDismiss }: {
   // 画面とエンジンのプリセットが違っても、押せるのに消えたり、消えるまで押せなくなったりしない。
   return (
     <UndoNoticeCard
-      placement={placement}
       undoUntil={noticeUndoUntil(notice)}
       onUndo={() => onUndo(notice.id)}
       onDismiss={dismiss}
@@ -54,12 +52,12 @@ function ClosedSessionsText({ notice }: { notice: ClosedSessionsNotice }) {
   const t = useTranslate();
   const [only] = notice.sessions;
   if (only === undefined || notice.sessions.length > 1) {
-    return <span className="min-w-0 truncate pr-2">{t("terminal.closedAllNotice", { count: String(notice.sessions.length) })}</span>;
+    return <span className="block truncate">{t("terminal.closedAllNotice", { count: String(notice.sessions.length) })}</span>;
   }
   // 長い名前だけを「…」で縮め、閉じたと分かる語（「を閉じました」「Closed」）は残す。
   const [beforeTitle = "", afterTitle = ""] = t("terminal.closedNotice", { title: titleMarker }).split(titleMarker);
   return (
-    <span title={only.title} className="flex min-w-0 pr-2">
+    <span title={only.title} className="flex min-w-0">
       {beforeTitle === "" ? null : <span className="shrink-0 whitespace-pre">{beforeTitle}</span>}
       <span className="min-w-0 truncate">{only.title}</span>
       {afterTitle === "" ? null : <span className="shrink-0 whitespace-pre">{afterTitle}</span>}
