@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import { CopyButton } from "../ui/CopyButton";
+import { floatingCard } from "../ui/floatingCard";
 import { ProgressLine } from "../ui/ProgressLine";
 import type { HoverCardChild, HoverCardProgress, SessionHoverCardContent } from "./sessionHoverCardContent";
 
@@ -39,7 +40,7 @@ export function SessionHoverCard({ content, anchor, onSelect, onPointerEnter, on
       onPointerLeave={onPointerLeave}
       onClick={onSelect}
       style={{ width: cardWidthPx }}
-      className="sshc-session-hover-card fixed z-40 cursor-pointer overflow-y-auto rounded-lg border border-line bg-card px-3 py-2.5 text-xs leading-5 text-ink shadow-float [overflow-wrap:anywhere] hover:border-control-line"
+      className={`sshc-session-hover-card fixed z-40 cursor-pointer overflow-y-auto px-3 py-2.5 text-xs leading-5 text-ink [overflow-wrap:anywhere] hover:border-control-line ${floatingCard}`}
     >
       <HoverCardBody content={content} />
     </div>

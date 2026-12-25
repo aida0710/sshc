@@ -1,4 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { resizeFromKeyboard } from "./separatorKeyboard";
+
+// 矢印を1回押して動かす幅。字1つぶんほどで、名前が切れない幅に合わせられる。
+const keyboardStepPx = 8;
 
 // ColumnResizeHandle is the thin vertical grip on the right edge of a column.
 // The parent positions it (usually `relative`) and owns the width; the handle
@@ -70,15 +74,15 @@ export function ColumnResizeHandle({
   }
 
   function resizeWithKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
-    let nextWidth: number | null = null;
-    const step = event.shiftKey ? 32 : 8;
-    if (event.key === "ArrowLeft") nextWidth = width - step;
-    if (event.key === "ArrowRight") nextWidth = width + step;
-    if (event.key === "Home") nextWidth = minimum;
-    if (event.key === "End") nextWidth = maximum;
-    if (nextWidth === null) return;
-    event.preventDefault();
-    onWidthChange(clamp(nextWidth));
+    resizeFromKeyboard(event, {
+      value: width,
+      minimum,
+      maximum,
+      step: keyboardStepPx,
+      shrinkKey: "ArrowLeft",
+      growKey: "ArrowRight",
+      onResize: (next) => onWidthChange(clamp(next)),
+    });
   }
 
   return (

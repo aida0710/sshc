@@ -25,6 +25,25 @@ describe("SplitResizeHandle", () => {
     expect(onRatioChange).toHaveBeenCalledExactlyOnceWith(11);
   });
 
+  it("goes to either end of its range with Home and End, as the other dividers do", () => {
+    const onRatioChange = vi.fn();
+    const handle = renderHandle(onRatioChange);
+
+    fireEvent.keyDown(handle, { key: "Home" });
+    fireEvent.keyDown(handle, { key: "End" });
+
+    expect(onRatioChange.mock.calls).toEqual([[11], [89]]);
+  });
+
+  it("moves further with Shift held", () => {
+    const onRatioChange = vi.fn();
+    const handle = renderHandle(onRatioChange);
+
+    fireEvent.keyDown(handle, { key: "ArrowDown", shiftKey: true });
+
+    expect(onRatioChange).toHaveBeenCalledExactlyOnceWith(35);
+  });
+
   it("stops a drag at either half's minimum", () => {
     const onRatioChange = vi.fn();
     const handle = renderHandle(onRatioChange);

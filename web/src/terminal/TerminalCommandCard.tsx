@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "../i18n/context";
+import { floatingCard } from "../ui/floatingCard";
 import { formatTimeOfDay } from "../ui/format";
 import { Button } from "../ui/surface";
 import { useCurrentTime } from "../ui/useCurrentTime";
@@ -53,7 +54,7 @@ export function TerminalCommandCard({ block, home, mark, onCopy, onSave, onClose
         top: Math.min(Math.max(mark.top, edgePx), window.innerHeight - 160),
         width: cardWidthPx,
       }}
-      className="fixed z-above-dialog rounded-inset border border-line bg-surface px-3.5 py-3 text-xs leading-5 text-ink shadow-overlay"
+      className={`fixed z-above-dialog px-3 py-2.5 text-xs leading-5 text-ink ${floatingCard}`}
     >
       <p className="truncate font-mono text-ui font-semibold" title={name}>{name}</p>
       <p className="sshc-command-result">{commandResult(block, t, now)}</p>
