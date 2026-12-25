@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { claudeCodePermissionPrompt, type ClaudeCodePermissionPrompt } from "./claudeCodePermissionScreen";
+import { claudeCodePermissionPrompt, type ClaudeCodePermissionPrompt, type PermissionScreenSubject } from "./claudeCodePermissionScreen";
 import type { TerminalScreen } from "./terminalScreen";
 
 // permissionAnswerLimitMs は、番号を送ってから、Claude Code が確認を閉じて描き直すのを待つ上限である。描き直しは
@@ -19,6 +19,8 @@ type PermissionScreen = Pick<TerminalScreen, "redrawn" | "watchRedraws" | "shown
 // PermissionChoices は、ターミナルの Claude Code の許可の確認の、選択肢とその選び方である。
 export type PermissionChoices = {
   options: PermissionOptions;
+  // subject は、選択肢と一緒に画面に出ている、何を許可するのかを書いた所である。読めていなければ null。
+  subject: PermissionScreenSubject | null;
   // choosing は、選んだ番号を送り、確認が閉じるのを待っている最中かである。そのあいだは選び直させない。
   // 番号のキーは、確認が閉じたあとに届くと、次の確認か入力欄への入力になる。
   choosing: boolean;
@@ -37,6 +39,7 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
   onStillOpen: () => void;
 }): PermissionChoices {
   const [options, setOptions] = useState<PermissionOptions>("reading");
+  const [subject, setSubject] = useState<PermissionScreenSubject | null>(null);
   const [choosing, setChoosing] = useState(false);
   // askedRound は、askedVersion が変わるたびに進む。番号を送ったあとに次の確認の報告が来たら、送った確認には答えが
   // 届いている。次の確認が同じ描き直しで前の確認を置き換えると、画面からは閉じたことが見えないので、これで見分ける。
@@ -52,6 +55,7 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
       const read = readPrompt(screen);
       if (read !== null) {
         setOptions((current) => sameOptions(read.options, current) ? current : read.options);
+        setSubject((current) => sameSubject(read.subject, current) ? current : read.subject);
         return;
       }
       // 開き直した直後は、まだ何も描かれていない。描かれるまでは、読めないと決めるまでの時間を数えない。
@@ -65,6 +69,7 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
       clearTimeout(limit);
       askedRound.current += 1;
       setOptions("reading");
+      setSubject(null);
       setChoosing(false);
     };
   }, [askedVersion, screen]);
@@ -72,10 +77,12 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
   async function choose(index: number) {
     if (choosing || typeof options === "string") return;
     // 番号のキーは、押したときに画面に出ている確認に答える。カードの選択肢を読んだあとで確認が替わっていれば、
-    // 同じ番号が別の答えになるので送らず、いまの選択肢を出し直す。読めなければ［許可］［拒否］に戻す。
+    // 同じ番号が別の答えになるので送らず、いまの選択肢を出し直す。選択肢が同じでも、許可するものが替わっていれば送らない。
+    // 読めなければ［許可］［拒否］に戻す。
     const onScreen = readPrompt(screen);
-    if (onScreen === null || !sameOptions(onScreen.options, options)) {
+    if (onScreen === null || !sameOptions(onScreen.options, options) || !sameSubject(onScreen.subject, subject)) {
       setOptions(onScreen?.options ?? "unreadable");
+      setSubject(onScreen?.subject ?? null);
       return;
     }
     setChoosing(true);
@@ -92,7 +99,11 @@ export function usePermissionChoices({ screen, askedVersion, sendInput, onStillO
     if (!answered()) onStillOpen();
   }
 
-  return { options: askedVersion === null ? "reading" : options, choosing, choose: (index) => void choose(index) };
+  return { options: askedVersion === null ? "reading" : options, subject: askedVersion === null ? null : subject, choosing, choose: (index) => void choose(index) };
+}
+
+function sameSubject(left: PermissionScreenSubject, right: PermissionScreenSubject | null): boolean {
+  return right !== null && left.text === right.text && left.cut === right.cut;
 }
 
 function readPrompt(screen: PermissionScreen): ClaudeCodePermissionPrompt | null {

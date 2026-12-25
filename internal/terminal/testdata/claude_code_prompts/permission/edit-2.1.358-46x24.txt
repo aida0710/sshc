@@ -1,0 +1,24 @@
+
+
+● Update(order.js)
+
+──────────────────────────────────────────────
+ Edit file
+ order.js
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ 1  function compare(a, b) {
+ 2 -  return 0;
+ 2 +  // folders come first, then files follow
+   + by name
+ 3 +  return b.folder - a.folder;
+ 4  }
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to make this edit to order.js?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits
+      (auto-approve file edits and common
+      file commands) for this session
+      (shift+tab)
+   3. No
+
+ tab to amend · esc to cancel

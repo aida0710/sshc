@@ -106,3 +106,18 @@ test("a question Claude Code has not written to its record yet can still be answ
   await expect(log.getByRole("button", { name: /Type something else/ })).toHaveCount(0);
   await expect(page.getByPlaceholder("Write another answer and send")).toBeVisible();
 });
+
+test("several questions Claude Code has not written to its record yet are answered one at a time, as the terminal shows them", async ({ page, installation }) => {
+  await serveConversation(page, [prompt("u1", "2つ聞いて")]);
+  await openApplication(page, installation);
+  await openShellAsClaudeCode(page, `state=blocked:kind=question:msg=${Buffer.from("answer: Which color do you like? (Red · Blue)").toString("base64")}`);
+  await drawQuestionScreen(page, "several-questions-choices-2.1.357-40x24.txt");
+  await showChatAlone(page);
+
+  const log = conversationLog(page);
+  await expect(log.getByText("Which sizes do you need?", { exact: true })).toBeVisible();
+  await expect(log.getByText(/2 questions in all/)).toBeVisible();
+  await expect(log.getByRole("checkbox", { name: /Small/ })).toBeChecked();
+  await expect(log.getByRole("checkbox", { name: /Large/ })).not.toBeChecked();
+  await expect(log.getByRole("button", { name: "Next", exact: true })).toBeEnabled();
+});

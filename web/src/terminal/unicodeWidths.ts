@@ -49,7 +49,7 @@ function basicPlane(): Uint8Array {
   return widths;
 }
 
-function cellWidth(codepoint: number): 0 | 1 | 2 {
+export function cellWidth(codepoint: number): 0 | 1 | 2 {
   if (codepoint < 0x10000) return basicPlane()[codepoint] as 0 | 1 | 2;
   if (inRanges(codepoint, zeroWidthRanges)) return 0;
   return inRanges(codepoint, wideRanges) ? 2 : 1;

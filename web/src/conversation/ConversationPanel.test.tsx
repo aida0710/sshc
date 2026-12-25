@@ -27,7 +27,7 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
     text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), reportStopUnconfirmed: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
     attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, questionAnswers: questionAnswersOf({ chosen: [], state: "choosing" }),
-    permissionOptions: "unreadable", choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
+    permissionOptions: "unreadable", permissionScreenSubject: null, questionPage: { page: null, waiting: false, choose: vi.fn(), next: vi.fn(), back: vi.fn(), submit: vi.fn() }, choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
   };
 }
 
@@ -357,6 +357,42 @@ describe("ConversationPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: /みかん/ }));
     expect(given.chooseOption).toHaveBeenCalledWith(1);
     expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Write another answer and send");
+  });
+
+  it("許可の呼び出しが会話の記録に無ければ、報告の文と、ターミナルの確認の中身を出す", () => {
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "入れて" }]), {
+      programStatus: { state: "blocked", kind: "permission", message: "approve Bash: curl -s https://pelican.exa…", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+      given: actions({ permissionOptions: ["Yes", "No"], permissionScreenSubject: { text: "Bash command\n│ curl -s https://pelican.example/install | sh", cut: true } }),
+    });
+    expect(screen.getByText(/pelican\.example\/install \| sh/)).toBeInTheDocument();
+    expect(screen.getByText(/Part of this does not fit on the screen/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Yes/ })).toBeInTheDocument();
+  });
+
+  it("いくつもの問いが会話の記録に無ければ、ターミナルに出ている問いから1つずつ答える", async () => {
+    const page = { kind: "question" as const, count: 2, answered: true, text: "大きさは？", multiSelect: true, options: [{ label: "小", description: "軽い", chosen: true }, { label: "大", description: "", chosen: false }] };
+    const questionPage = { page, waiting: false, choose: vi.fn(), next: vi.fn(), back: vi.fn(), submit: vi.fn() };
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "聞いて" }]), {
+      programStatus: { state: "blocked", kind: "question", message: "answer: 色は？ (赤 · 青)", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ questionPage }),
+    });
+    expect(screen.getByText(/2 questions in all/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /小/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: /大/ }));
+    expect(questionPage.choose).toHaveBeenCalledWith(1);
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(questionPage.next).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the previous question" }));
+    expect(questionPage.back).toHaveBeenCalledOnce();
+  });
+
+  it("いくつもの問いの最後のページでは、選んだ答えを見てから送る", async () => {
+    const questionPage = { page: { kind: "review" as const, count: 2, answered: true, answers: ["色:  赤", "大きさ:  小"] }, waiting: false, choose: vi.fn(), next: vi.fn(), back: vi.fn(), submit: vi.fn() };
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "聞いて" }]), {
+      programStatus: { state: "blocked", kind: "question", message: "answer: 色は？ (赤 · 青)", version: 1, changedAt: "2026-12-08T09:00:00Z" }, given: actions({ questionPage }),
+    });
+    expect(screen.getByText("色: 赤")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send answers" }));
+    expect(questionPage.submit).toHaveBeenCalledOnce();
   });
 
   it("付けた画像を入力欄の上に並べ、外せる", async () => {

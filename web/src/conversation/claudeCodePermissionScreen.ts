@@ -12,6 +12,13 @@ const paneBorders = /[│┃║]/u;
 const permissionHeadings = ["Do you want", "Would you like to proceed?", "Exit plan mode?"];
 // ruleRow は、Claude Code がペインを横切って描く線か、上下に分けたペインの境目である。
 const ruleRow = /^ *[─╌]/u;
+// dialogTop は、確認の上の端の線である。確認の中の区切り（innerRule）と、確認の中身の行（番号か │ で始まる）とは違う。
+const dialogTop = /^─+$/u;
+const innerRule = /^ *╌+$/u;
+// permissionQuestion は、確認の中身のすぐ下の、問いかけの1行目である。
+const permissionQuestion = /^ *(?:Do you want|Would you like|Exit plan mode)/u;
+// hiddenRows は、画面に収まらずに隠れた行の数である（"↑ 36 more lines"）。
+const hiddenRows = /^ *[↑↓] \d+ more lines?$/u;
 // rightMargin は、Claude Code が選択肢の文を折り返すときに、画面の右の端に空ける桁数である（2.1.358 で確認）。
 const rightMargin = 1;
 // inputMark は、Claude Code がユーザーの次のメッセージを受け取る行の先頭である。確認を出しているあいだは出ない。
@@ -37,9 +44,13 @@ type OptionBlock = {
   lastRow: string | null;
 };
 
+// PermissionScreenSubject は、画面の許可の確認の、何を許可するのかを書いた所（コマンド、ファイルの中身、差分）である。
+// 画面のとおりの行のまま持つ。cut は、画面に収まらずに、一部が隠れていることである。
+export type PermissionScreenSubject = { text: string; cut: boolean };
+
 // ClaudeCodePermissionPrompt は、画面に出ている許可の確認である。options は選択肢の文を番号の順に、selected は
 // ❯ が付いた選択肢の位置（0 から）を持つ。
-export type ClaudeCodePermissionPrompt = { options: string[]; selected: number };
+export type ClaudeCodePermissionPrompt = { options: string[]; selected: number; subject: PermissionScreenSubject };
 
 // claudeCodePermissionPrompt は、ターミナルの画面（1画面ぶんの文字。行の右の空白は除いたもの）から、Claude Code の
 // 許可の確認を読む。columns は画面の桁数で、折り返した行をつなぐのに使う。読めないとき（選択肢が画面に収まって
@@ -50,7 +61,18 @@ export function claudeCodePermissionPrompt(screenText: string, columns: number):
   if (block === null || block.labels.length < 2 || block.selected.length !== 1) return null;
   if (block.labels.some((label) => paneBorders.test(label))) return null;
   if (!asksPermission(rows.slice(0, block.firstRow)) || !isStillAsking(rows.slice(block.endRow))) return null;
-  return { options: block.labels, selected: block.selected[0]! };
+  return { options: block.labels, selected: block.selected[0]!, subject: permissionSubject(rows, block) };
+}
+
+// permissionSubject は、確認の上の端から問いかけまでの行を返す。上の端の線が画面に無ければ、確認が画面より長く、始めの
+// 行が隠れている。
+function permissionSubject(rows: readonly string[], block: OptionBlock): PermissionScreenSubject {
+  const above = rows.slice(0, block.firstRow);
+  const top = above.map((row) => dialogTop.test(row)).lastIndexOf(true);
+  const question = above.map((row) => permissionQuestion.test(row)).lastIndexOf(true);
+  // 確認の行は、どれも1桁下げて書いてある。
+  const text = above.slice(top + 1, question === -1 ? undefined : question).map((row) => innerRule.test(row) ? "" : row.replace(/^ /u, "").trimEnd());
+  return { text: text.join("\n").replace(/^\n+|\n+$/gu, "").replace(/\n{3,}/gu, "\n\n"), cut: top === -1 || rows.slice(block.endRow).some((row) => hiddenRows.test(row)) };
 }
 
 // lastOptionBlock は、画面のいちばん下の、1から続く番号の選択肢の並びを返す。

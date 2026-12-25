@@ -9,6 +9,7 @@ import { Presence } from "../ui/Presence";
 import { ExpiringToast } from "../ui/ExpiringToast";
 import { useElementHeight } from "../ui/useElementHeight";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
+import type { PermissionScreenSubject } from "./claudeCodePermissionScreen";
 import type { ConversationBackground } from "./conversationBackground";
 import { AnsweredQuestions } from "./AnsweredQuestions";
 import { BackgroundWorkPill } from "./BackgroundWorkPill";
@@ -26,6 +27,7 @@ import { TurnProgress } from "./TurnProgress";
 import type { AttachedImage } from "./useAttachedImages";
 import { useClaudeCodeTurn } from "./useClaudeCodeTurn";
 import type { PermissionOptions } from "./usePermissionChoices";
+import type { QuestionPageControl } from "./useQuestionPage";
 import type { QuestionAnswers } from "./useQuestionAnswers";
 import { StoppedMark } from "./StoppedMark";
 import { ToLatestButton, type LatestNews } from "./ToLatestButton";
@@ -70,6 +72,11 @@ export type ConversationActions = {
   // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である。読めないと分かったら、［許可］［拒否］で
   // 答えてもらう。choosePermissionOption は index 番目（0 から）の選択肢で答え、choosingPermissionOption はその最中かである。
   permissionOptions: PermissionOptions;
+  // permissionScreenSubject は、ターミナルの許可の確認の、何を許可するのかを書いた所である。会話の記録に呼び出しが無い
+  // あいだ、代わりに出す。
+  permissionScreenSubject: PermissionScreenSubject | null;
+  // questionPage は、ターミナルに出ている、いくつもの問いの1ページと、その操作である。会話の記録に呼び出しが無いあいだ使う。
+  questionPage: QuestionPageControl;
   choosingPermissionOption: boolean;
   choosePermissionOption: (index: number) => void;
   chooseOption: (index: number) => void;
@@ -260,6 +267,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     : readBackFrom !== null && replyArrivedAfter(conversation.entries, readBackFrom) ? { kind: "reply" } : null;
   const awaited = awaitsAnswer ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
   const shownQuestion = useShownQuestion(screen, !offline && awaited === null && programStatus?.kind === "question" ? programStatus.message ?? null : null);
+  // askedKey は、返事を待っているものを見分ける。記録に無いものは、最後の項目が変わらないまま替わるので、報告の文も使う。
+  const askedKey = awaited === null ? `${lastEntryId}\n${programStatus?.message ?? ""}` : lastEntryId;
   const askedCall = awaited ?? (shownQuestion === null ? null : unrecordedQuestionCall(shownQuestion));
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
@@ -317,8 +326,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               <PendingPromptCard
                 // 問いが替わったら、ボタンを作り直す。前の問いで押したボタンのフォーカスが残ると、続けて押した Enter が
                 // 次の問いへの答えになる。
-                // 記録に無い問いは、最後の項目が変わらないまま替わるので、報告の文でも見分ける。
-                key={awaited === null ? `${lastEntryId}\n${programStatus?.message ?? ""}` : lastEntryId}
+                key={askedKey}
                 kind={programStatus?.kind}
                 call={askedCall}
                 // 認証のエラーが会話の終わりに出ていれば、同じことをカードで重ねて言わない。
@@ -326,12 +334,14 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
                 onAllow={() => actThenType(actions.allow)}
                 onDeny={() => actThenType(actions.deny)}
                 permissionOptions={actions.permissionOptions}
+                permissionScreenSubject={actions.permissionScreenSubject}
+                questionPage={actions.questionPage}
                 choosingPermissionOption={actions.choosingPermissionOption}
                 onChoosePermissionOption={(index) => actThenType(() => actions.choosePermissionOption(index))}
                 onChoose={(index) => actThenType(() => actions.chooseOption(index))}
-                answersDraft={actions.questionAnswers.draftOf(lastEntryId)}
-                onChooseAnswers={(chosen) => actions.questionAnswers.choose(lastEntryId, chosen)}
-                onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(lastEntryId, awaited?.questions ?? []))}
+                answersDraft={actions.questionAnswers.draftOf(askedKey)}
+                onChooseAnswers={(chosen) => actions.questionAnswers.choose(askedKey, chosen)}
+                onSendAnswers={() => actThenType(() => void actions.questionAnswers.send(askedKey, askedCall?.questions ?? []))}
                 onShowTerminal={actions.showTerminal}
               />
             </div>

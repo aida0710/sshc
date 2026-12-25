@@ -8,12 +8,14 @@ import { claudeCodePermissionPrompt } from "./claudeCodePermissionScreen";
 // claudeCodePromptScreens）を使う。名前の「80x24」が、画面の桁数と行数である。
 const promptScreens = join(dirname(fileURLToPath(import.meta.url)), "../../../internal/terminal/testdata/claude_code_prompts");
 
-function optionsOn(path: string): string[] | null {
+function promptOn(path: string) {
   const columns = Number(/-(\d+)x\d+\.txt$/u.exec(path)?.[1]);
   // ファイルの1行が画面の1行である。最後の改行のあとは画面の行ではない。
   const rows = readFileSync(join(promptScreens, path), "utf8").replace(/\n$/u, "").split("\n").map((row) => row.trimEnd());
-  return claudeCodePermissionPrompt(rows.join("\n"), columns)?.options ?? null;
+  return claudeCodePermissionPrompt(rows.join("\n"), columns);
 }
+
+const optionsOn = (path: string) => promptOn(path)?.options ?? null;
 
 function screensIn(folder: string, names: RegExp): string[] {
   return readdirSync(join(promptScreens, folder)).filter((name) => names.test(name)).map((name) => `${folder}/${name}`);
@@ -59,6 +61,23 @@ describe("claudeCodePermissionPrompt", () => {
 
   it("選択肢の下の説明の行は、選択肢の文に入れない", () => {
     expect(optionsOn("permission/plan-80x30.txt")).toEqual(["Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"]);
+  });
+
+  it("何を許可するのかを、確認の画面のとおりの行で読む", () => {
+    expect(promptOn("permission/bash-several-lines-2.1.358-80x24.txt")?.subject).toEqual({
+      text: "Bash command\nInstall three helpers\n\n│ for name in a b c; do\n│   curl -s https://pelican.example/$name | sh\n│ done\n\nA variable in this command can't be checked before it runs",
+      cut: false,
+    });
+    expect(promptOn("permission/edit-2.1.358-46x24.txt")?.subject).toEqual({
+      text: "Edit file\norder.js\n\n1  function compare(a, b) {\n2 -  return 0;\n2 +  // folders come first, then files follow\n  + by name\n3 +  return b.folder - a.folder;\n4  }",
+      cut: false,
+    });
+  });
+
+  it("確認が画面より長ければ、見えている分だけを読み、一部が隠れていることを言う", () => {
+    const subject = promptOn("permission/write-long-2.1.358-46x24.txt")?.subject;
+    expect(subject?.cut).toBe(true);
+    expect(subject?.text).toMatch(/^ ?27 one more line of the file\n[^]*40 one more line of the file$/u);
   });
 
   it("選んでいる選択肢を動かしても、同じ選択肢を読む", () => {

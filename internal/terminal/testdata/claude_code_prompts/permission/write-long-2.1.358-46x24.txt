@@ -1,0 +1,24 @@
+  27 one more line of the file
+  28 one more line of the file
+  29 one more line of the file
+  30 one more line of the file
+  31 one more line of the file
+  32 one more line of the file
+  33 one more line of the file
+  34 one more line of the file
+  35 one more line of the file
+  36 one more line of the file
+  37 one more line of the file
+  38 one more line of the file
+  39 one more line of the file
+  40 one more line of the file
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to create long.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits
+      (auto-approve file edits and common
+      file commands) for this session
+      (shift+tab)
+   3. No
+ ↑ 30 more lines
+ tab to amend · esc to cancel
