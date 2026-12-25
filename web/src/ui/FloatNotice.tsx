@@ -72,7 +72,7 @@ export function FloatNotice({ tone = "neutral", waiting = false, role, marker, v
       <div key={turn} className="sshc-notice-swap flex min-w-0 grow flex-wrap items-center gap-x-2">
         <div className={`flex min-w-0 items-center gap-2 py-1 ${textRoom}`}>
           <FloatNoticeMark tone={tone} waiting={waiting} />
-          <div className="flex min-w-0 grow flex-col gap-1 wrap-anywhere">{children}</div>
+          <div className={`flex min-w-0 grow flex-col gap-1 ${textWrap}`}>{children}</div>
         </div>
         {actions === undefined ? null : <div className="-mr-2 ml-auto flex shrink-0 items-center">{actions}</div>}
       </div>
@@ -94,6 +94,10 @@ const frameShape = "sshc-float-notice relative flex min-h-9 max-w-[min(28rem,100
 
 // textRoom は、ボタンを文の右に置いたままにする、文の幅の下限（10rem）である。これより短い文は、その長さで足りる。
 const textRoom = "max-w-max flex-[1_1_10rem]";
+
+// textWrap は、文の折り返し方である。日本語は文節の間で折り、最後の行に1文字だけを残さない。対応していないブラウザでは、
+// ふつうに折り返す。長いファイル名やアドレスは、枠からはみ出さないように途中でも折る。
+const textWrap = "wrap-anywhere text-pretty [word-break:auto-phrase]";
 
 // FloatNoticeMark は、知らせの先頭の印である。ふつうの知らせには付けない。
 function FloatNoticeMark({ tone, waiting }: { tone: FloatNoticeTone; waiting: boolean }) {

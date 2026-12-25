@@ -61,12 +61,11 @@ async function showDroppedConnection(page: Page, installation: Installation): Pr
   return terminal;
 }
 
-// leaveTerminalAndReturn は、Home へ移ってからターミナルへ戻る。スマホのターミナルでは、ナビゲーションを開いて移る。
-async function leaveTerminalAndReturn(page: Page) {
+// leaveTerminal は、Home へ移る。スマホのターミナルでは、ナビゲーションを開いて移る。
+async function leaveTerminal(page: Page) {
   await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Home", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
-  await openTerminal(page);
 }
 
 for (const { way, by } of [
@@ -90,9 +89,24 @@ test("払って隠した知らせは、ターミナルを離れて戻ると、�
   await swipeNotice(page, connectionNotice(page), { across: 200 });
   await expect(connectionNotice(page)).toHaveCount(0);
 
-  await leaveTerminalAndReturn(page);
+  await leaveTerminal(page);
+  await openTerminal(page);
 
   await expect(connectionNotice(page)).toBeVisible();
+});
+
+test("離れているあいだにつながり直した知らせは、そのあいだに消え、戻ったときには出ない", async ({ page, installation }) => {
+  const link = await serveDroppableTerminal(page, { alias: "pelican" });
+  await openApplication(page, installation);
+  await openTerminal(page);
+  await leaveTerminal(page);
+
+  link.drop();
+  await expect(page.locator("[data-offline-notice=restored]")).toBeAttached();
+  await expect(connectionNotice(page)).toHaveCount(0);
+
+  await openTerminal(page);
+  await expect(connectionNotice(page)).toHaveCount(0);
 });
 
 test("［停止］の上から払っても、再試行は止まらない", async ({ page, installation }) => {
@@ -103,7 +117,8 @@ test("［停止］の上から払っても、再試行は止まらない", async
   await swipe(page, from, { x: from.x - 200, y: from.y });
   await expect(connectionNotice(page)).toHaveCount(0);
 
-  await leaveTerminalAndReturn(page);
+  await leaveTerminal(page);
+  await openTerminal(page);
   await expect(connectionNotice(page)).not.toContainText("Retrying stopped");
 });
 
