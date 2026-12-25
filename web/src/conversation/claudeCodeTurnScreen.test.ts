@@ -49,7 +49,11 @@ describe("claudeCodeTurnOnScreen", () => {
     });
   });
 
-  it.each(recordedScreens(join(turnScreens, "neither")))("どちらも出ていない画面（%s）からは、何も読まない", async (_name, path) => {
+  it.each(recordedScreens(join(turnScreens, "background")))("返事を終えてバックグラウンドのものを待っている画面（%s）を、そう読む", async (_name, path) => {
+    expect(await recordedTurn(path)).toEqual({ kind: "background" });
+  });
+
+  it.each(recordedScreens(join(turnScreens, "neither")))("どれも出ていない画面（%s）からは、何も読まない", async (_name, path) => {
     expect(await recordedTurn(path)).toBeNull();
   });
 
@@ -57,13 +61,23 @@ describe("claudeCodeTurnOnScreen", () => {
   it.each([
     ...recordedScreens(join(promptScreens, "question")), ...recordedScreens(join(promptScreens, "permission")),
     ...recordedScreens(join(inputScreens, "empty")), ...recordedScreens(join(inputScreens, "typed")),
-  ])("ほかの画面（%s）を、再試行や書きかけの返事と読み違えない", async (_name, path) => {
+  ])("ほかの画面（%s）を、再試行や書きかけの返事、バックグラウンドの待ちと読み違えない", async (_name, path) => {
     expect(await recordedTurn(path)).toBeNull();
   });
 
-  // 書き終えた返事の画面が混ざるので、再試行と読まないことだけを確かめる（Claude Code の状態の報告が、作業中でない）。
-  it.each(recordedScreens(join(promptScreens, "none")))("質問でも許可でもない画面（%s）を、再試行と読み違えない", async (_name, path) => {
-    expect((await recordedTurn(path))?.kind).not.toBe("retrying");
+  // 書き終えた返事の画面が混ざるので、再試行ともバックグラウンドの待ちとも読まないことだけを確かめる（Claude Code の
+  // 状態の報告が、作業中でない）。
+  it.each(recordedScreens(join(promptScreens, "none")))("質問でも許可でもない画面（%s）を、再試行やバックグラウンドの待ちと読み違えない", async (_name, path) => {
+    expect(["retrying", "background"]).not.toContain((await recordedTurn(path))?.kind);
+  });
+
+  it("送った文や返事が同じ言葉で終わっていても、バックグラウンドの待ちとは読まない", async () => {
+    expect(await turnOf(["● 前の返事です。", "", "❯ is the server still running", "", ...input], size)).toBeNull();
+    expect(await turnOf(["● The server is still running", "", ...input], size)).toEqual({ kind: "replying", lines: ["The server is still running"] });
+  });
+
+  it("終えたことだけを言う行は、バックグラウンドの待ちと読まない", async () => {
+    expect(await turnOf(["● Done.", "", "✻ Cooked for 3s · done 2:32 PM", "", ...input], size)).toBeNull();
   });
 
   it("理由が出る前の再試行には、理由が無い", async () => {

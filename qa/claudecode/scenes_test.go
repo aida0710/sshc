@@ -3,10 +3,12 @@
 package claudecode
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -158,6 +160,38 @@ func writesPartOf(reply string) func() http.Handler {
 	return func() http.Handler { return stopsWritingAfter(reply) }
 }
 
+// backgroundShell は、バックグラウンドで動かし続けるコマンドの呼び出しである。見本を撮り終えるまで終わらない長さにする。
+var backgroundShell = toolUse{name: "Bash", input: map[string]any{"command": "sleep 60", "description": "Wait in background", "run_in_background": true}}
+
+const (
+	// agentRequest は、補助のエージェントを動かすように頼む、ユーザーの文である。
+	agentRequest = "start the helper"
+	// agentTask は、補助のエージェントへの依頼である。
+	agentTask = "HELPER-TASK: wait a little"
+)
+
+// startsBackgroundAgent は、補助のエージェントを動かして返事を終える Messages API を作る。エージェントからの依頼には
+// 答えないので、エージェントは動いたままになる。
+func startsBackgroundAgent() http.Handler {
+	answersUser := replies(toolUse{name: "Agent", input: map[string]string{
+		"description": "Wait a little", "prompt": agentTask, "subagent_type": "general-purpose",
+	}})()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		// エージェントの会話は、依頼の文で始まり、ユーザーの文を含まない。
+		if bytes.Contains(body, []byte(agentTask)) && !bytes.Contains(body, []byte(agentRequest)) {
+			<-r.Context().Done()
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		answersUser.ServeHTTP(w, r)
+	})
+}
+
 // menuFooter は、メニューのフッター（"esc to cancel" か "esc to close"）の始まりである。コマンドの候補の一覧には出ない。
 const menuFooter = "esc to c"
 
@@ -174,6 +208,10 @@ func opensMenu(command string) scene {
 
 // manualMode は、ツールを使う前に毎回許可を求めさせる。既定のモードは、多くのツールを自分で許可する。
 var manualMode = []string{"--permission-mode", "default"}
+
+// agentWithoutAsking は、補助のエージェントを、許可を求めずに動かさせる。既定のモードは、エージェントを動かす前に
+// サーバーの検査を通そうとし、手元の Messages API では通らないことの確認を出す（2.1.358 で確認）。
+var agentWithoutAsking = append(slices.Clone(manualMode), "--allowedTools", "Agent")
 
 var scenes = []scene{
 	{name: "ask", folder: folderQuestion, sizes: questionSizes, messages: asks(colorQuestion), play: func(s *session) {
@@ -261,6 +299,17 @@ var scenes = []scene{
 	{name: "running-a-tool", folder: folderTurnNeither, sizes: desktopAndPhone, arguments: []string{"--allowedTools", "Bash"},
 		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": "sleep 20", "description": "Wait"}}),
 		play:     func(s *session) { s.ask("wait a little", "$ sleep 20") }},
+	{name: "running-a-tool-beside-background-shell", folder: folderTurnNeither, sizes: desktopAndPhone, arguments: []string{"--allowedTools", "Bash"},
+		messages: replies(backgroundShell, toolUse{name: "Bash", input: map[string]string{"command": "sleep 20", "description": "Wait"}}),
+		play:     func(s *session) { s.ask("wait a little", "$ sleep 20") }},
+	// 返事を終えても、バックグラウンドのコマンドやエージェントが動いているあいだ、Claude Code は作業中と報告し続ける
+	// （2.1.358 で確認）。
+	{name: "waiting-for-background-shell", folder: folderTurnBackground, sizes: desktopAndPhone, arguments: []string{"--allowedTools", "Bash"},
+		messages: replies(backgroundShell),
+		play:     func(s *session) { s.ask("wait a little", "still running") }},
+	{name: "waiting-for-background-agent", folder: folderTurnBackground, sizes: desktopAndPhone, arguments: agentWithoutAsking,
+		messages: startsBackgroundAgent,
+		play:     func(s *session) { s.ask(agentRequest, "background agent to finish") }},
 	{name: "retrying-after-rate-limit", folder: folderTurnRetrying, sizes: desktopAndPhone, messages: limitsRate, play: func(s *session) {
 		s.ask("hello", retryWithReason)
 	}},

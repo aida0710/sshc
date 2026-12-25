@@ -1,11 +1,12 @@
 import { createRef } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationEntry, ConversationToolCall } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationImageLoaderContext } from "./ConversationImages";
 import { ConversationPanel, type ConversationActions } from "./ConversationPanel";
+import type { TerminalScreen } from "./terminalScreen";
 import type { QuestionAnswers, QuestionAnswersDraft } from "./useQuestionAnswers";
 
 const scope = { text: "どこまで直しますか？", options: ["ローカルだけ", "両方"], multiSelect: false };
@@ -30,8 +31,37 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   };
 }
 
-function renderPanel(conversation: ConversationHistory, { programStatus, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true, offline = false }: {
-  programStatus?: { state: "working" | "blocked" | "idle"; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
+type ReportedStatus = { state: "working" | "blocked" | "idle"; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
+
+// claudeCodeScreen は、Claude Code の画面を lines にしたターミナルである。draw は、画面を描き直す。
+function claudeCodeScreen(lines: readonly string[]) {
+  let shown = lines;
+  const watchers = new Set<() => void>();
+  const terminal: TerminalScreen = {
+    redrawn: () => Promise.resolve(false),
+    watchRedraws: (onRedrawn) => {
+      watchers.add(onRedrawn);
+      return () => watchers.delete(onRedrawn);
+    },
+    shownText: () => shown.join("\n"),
+    shownCells: () => shown.map((line) => [...line].map((text) => ({ text, dim: false, inverse: false }))),
+    columns: () => 60,
+  };
+  const draw = (next: readonly string[]) => {
+    shown = next;
+    act(() => watchers.forEach((onRedrawn) => onRedrawn()));
+  };
+  return { terminal, draw };
+}
+
+const inputRule = "─".repeat(60);
+const emptyInput = [inputRule, "❯ ", inputRule];
+
+// mainProgramStatus を渡さなければ、Claude Code 自身の状態が programStatus と同じであることにする。
+function renderPanel(conversation: ConversationHistory, { programStatus, mainProgramStatus = programStatus, terminal, mobile = false, given = actions(), enterSends = true, autoLoadEarlier = true, offline = false }: {
+  programStatus?: ReportedStatus;
+  mainProgramStatus?: ReportedStatus | undefined;
+  terminal?: TerminalScreen;
   mobile?: boolean;
   given?: ConversationActions;
   enterSends?: boolean;
@@ -40,7 +70,7 @@ function renderPanel(conversation: ConversationHistory, { programStatus, mobile 
 } = {}) {
   const onLoadEarlier = vi.fn();
   const focusComposerField = vi.fn();
-  render(<ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={focusComposerField} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} offline={offline} mobile={mobile} enterSends={enterSends} actions={given} />);
+  render(<ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={focusComposerField} loadingEarlier={false} onLoadEarlier={onLoadEarlier} autoLoadEarlier={autoLoadEarlier} programStatus={programStatus} mainProgramStatus={mainProgramStatus} screen={terminal} offline={offline} mobile={mobile} enterSends={enterSends} actions={given} />);
   return Object.assign(given, { onLoadEarlier, focusComposerField });
 }
 
@@ -380,6 +410,46 @@ describe("ConversationPanel", () => {
     expect(status?.querySelector('[data-play="travel"]')).not.toBeNull();
   });
 
+  it("止めたあともバックグラウンドのコマンドが作業中と報告しているあいだは、作業中と言わず、止めるボタンも出さない", () => {
+    renderPanel(conversationOf([{ id: "t1", kind: "tool", tool: call("Bash", { summary: "sleep 40", state: "errored" }) }]), {
+      programStatus: { state: "working", version: 3, changedAt: "2026-12-08T09:00:00Z" },
+      mainProgramStatus: { state: "idle", version: 4, changedAt: "2026-12-08T09:01:00Z" },
+    });
+
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(screen.getByText("Running in the background")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it.for([
+    ["コマンド", "✻ Cooked for 3s · done 2:32 PM · 1 shell still running"],
+    ["エージェント", "✻ Waiting for 1 background agent to finish"],
+  ] as const)("返事を終えてバックグラウンドの%sを待っている画面のあいだは、作業中と言わず、止めるボタンも出さない", ([, waiting]) => {
+    const { terminal } = claudeCodeScreen(["● Done.", "", waiting, "", ...emptyInput]);
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "Done." }]), {
+      programStatus: { state: "working", version: 3, changedAt: "2026-12-08T09:00:00Z" }, terminal,
+    });
+
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(screen.getByText("Running in the background")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("バックグラウンドのコマンドを待ったあとで次の作業が始まると、作業中の時間を数え直す", () => {
+    const { terminal, draw } = claudeCodeScreen(["● Done.", "", "✻ Cooked for 3s · done 2:32 PM · 1 shell still running", "", ...emptyInput]);
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "Done." }]), {
+      programStatus: { state: "working", version: 3, changedAt: "2026-12-08T09:00:00Z" }, terminal,
+    });
+
+    draw(["❯ テストも足して", "", "✻ Misting… (0s · ↓ 1 tokens)", "", ...emptyInput]);
+
+    expect(screen.getByText("Working").parentElement).toHaveTextContent("Working0:00");
+    expect(screen.queryByText("Running in the background")).toBeNull();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+  });
+
   it("文を送ると、入力欄の縁を光が1周する", async () => {
     const given = renderPanel(conversationOf([]), { given: actions({ text: "テストも足して" }) });
     expect(document.querySelector('[data-play="once"]')).toBeNull();
@@ -428,7 +498,7 @@ describe("ConversationPanel", () => {
     render(
       <ConversationImageLoaderContext.Provider value={loadImage}>
         <ConversationPanel composerField={createRef()} focusComposerField={vi.fn()} conversation={conversationOf([{ id: "u1", kind: "prompt", text: "この画面を直して", images: [{ id: "120-1", mediaType: "image/png" }] }])}
-          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
+          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile={false} enterSends actions={actions()} />
       </ConversationImageLoaderContext.Provider>,
     );
     const image = await screen.findByRole("img", { name: "Image" });
@@ -443,7 +513,7 @@ describe("ConversationPanel", () => {
     render(
       <ConversationImageLoaderContext.Provider value={loadImage}>
         <ConversationPanel composerField={createRef()} focusComposerField={vi.fn()} conversation={conversationOf([{ id: "t1", kind: "tool", tool: call("Read", { summary: "/work/pelican/shot.png" }), images: [{ id: "300-0-0", mediaType: "image/png" }] }])}
-          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile={false} enterSends actions={actions()} />
+          loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile={false} enterSends actions={actions()} />
       </ConversationImageLoaderContext.Provider>,
     );
     expect(loadImage).not.toHaveBeenCalled();
@@ -484,7 +554,7 @@ describe("チャットの送信のキー", () => {
 describe("会話の終わりの追いかけ", () => {
   const reply = (revision: string) => conversationOf([{ id: "a1", kind: "reply", text: "直しました。" }], { revision });
   const panelOf = (conversation: ConversationHistory) => (
-    <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mobile enterSends={false} actions={actions()} />
+    <ConversationPanel conversation={conversation} composerField={createRef()} focusComposerField={vi.fn()} loadingEarlier={false} onLoadEarlier={vi.fn()} programStatus={undefined} mainProgramStatus={undefined} mobile enterSends={false} actions={actions()} />
   );
   // scrolled は、会話の区画を、中身の高さと位置がこの値のときに、スクロールの知らせが来た状態にする。
   function scrolled({ contentHeight, top }: { contentHeight: number; top: number }) {

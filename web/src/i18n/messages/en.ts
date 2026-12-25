@@ -4164,6 +4164,7 @@ export const en = {
   "conversation.imageEnlarge": "Show the image larger",
   "conversation.imageShrink": "Show the image smaller",
   "conversation.queued": "Queued",
+  "conversation.backgroundWork": "Running in the background",
   "conversation.earlierInTerminal": "Earlier messages are in the terminal.",
   "conversation.viewSwitch": "Switch view (now: {current}, next: {next})",
   "conversation.viewTerminal": "Terminal",

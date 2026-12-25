@@ -12,23 +12,25 @@ import (
 )
 
 // 見本のフォルダである。質問と許可の画面は、エンジンと Web の両方の判定が読む。入力欄の画面と、作業中の画面は Web
-// だけが読む。作業中の画面は、書きかけの返事が読めるもの、API の再試行が読めるもの、どちらも出ていないものに分ける。
+// だけが読む。作業中の画面は、書きかけの返事が読めるもの、API の再試行が読めるもの、返事を終えてバックグラウンドのものを
+// 待っているもの、どれも出ていないものに分ける。
 const (
-	folderQuestion     = "../../internal/terminal/testdata/claude_code_prompts/question"
-	folderPermission   = "../../internal/terminal/testdata/claude_code_prompts/permission"
-	folderNone         = "../../internal/terminal/testdata/claude_code_prompts/none"
-	folderInputEmpty   = "../../web/src/conversation/testdata/claude_code_input/empty"
-	folderInputTyped   = "../../web/src/conversation/testdata/claude_code_input/typed"
-	folderTurnReplying = "../../web/src/conversation/testdata/claude_code_turn/replying"
-	folderTurnRetrying = "../../web/src/conversation/testdata/claude_code_turn/retrying"
-	folderTurnNeither  = "../../web/src/conversation/testdata/claude_code_turn/neither"
+	folderQuestion       = "../../internal/terminal/testdata/claude_code_prompts/question"
+	folderPermission     = "../../internal/terminal/testdata/claude_code_prompts/permission"
+	folderNone           = "../../internal/terminal/testdata/claude_code_prompts/none"
+	folderInputEmpty     = "../../web/src/conversation/testdata/claude_code_input/empty"
+	folderInputTyped     = "../../web/src/conversation/testdata/claude_code_input/typed"
+	folderTurnReplying   = "../../web/src/conversation/testdata/claude_code_turn/replying"
+	folderTurnRetrying   = "../../web/src/conversation/testdata/claude_code_turn/retrying"
+	folderTurnBackground = "../../web/src/conversation/testdata/claude_code_turn/background"
+	folderTurnNeither    = "../../web/src/conversation/testdata/claude_code_turn/neither"
 )
 
 // styledFolders は、薄い字と反転を見る判定（入力欄の読み取り）を通る見本のフォルダである。ここには、エスケープ
 // シーケンスごと書く。
 var styledFolders = map[string]bool{
 	folderInputEmpty: true, folderInputTyped: true,
-	folderTurnReplying: true, folderTurnRetrying: true, folderTurnNeither: true,
+	folderTurnReplying: true, folderTurnRetrying: true, folderTurnBackground: true, folderTurnNeither: true,
 }
 
 var versionNumber = regexp.MustCompile(`\d+\.\d+\.\d+`)

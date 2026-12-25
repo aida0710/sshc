@@ -24,17 +24,19 @@ export async function serveConversation(page: Page, first: readonly object[]): P
   return { replace: (next) => { entries = next; revision += 1; } };
 }
 
-// openShellAsClaudeCode は、ローカルシェルを開いて Claude Code の status（state=idle など）を報告させる。
-export async function openShellAsClaudeCode(page: Page, status: string): Promise<void> {
+// openShellAsClaudeCode は、ローカルシェルを開いて Claude Code の statuses（state=idle など）を順に報告させる。
+export async function openShellAsClaudeCode(page: Page, ...statuses: string[]): Promise<void> {
   await openLocalShell(page);
   await expect(page.getByRole("region", { name: /^Terminal for / })).toContainText(/[$#%>]/, { timeout: 20_000 });
-  await reportAsClaudeCode(page, status);
+  await reportAsClaudeCode(page, ...statuses);
 }
 
-// reportAsClaudeCode は、開いているシェルに Claude Code の status を報告させる。
-export async function reportAsClaudeCode(page: Page, status: string): Promise<void> {
+// reportAsClaudeCode は、開いているシェルに Claude Code の statuses を順に報告させる。id を付けた status
+// （state=working:id=b1）は、Claude Code がバックグラウンドで動かしたコマンドやエージェントの記録になる。
+export async function reportAsClaudeCode(page: Page, ...statuses: string[]): Promise<void> {
   await terminalKeyboard(page).focus();
-  await page.keyboard.type(`PS1=''; clear; ${programStatusCommand(`${status}:app=claude-code`)}; cat -v`);
+  const reports = statuses.map((status) => programStatusCommand(`${status}:app=claude-code`)).join("; ");
+  await page.keyboard.type(`PS1=''; clear; ${reports}; cat -v`);
   await page.keyboard.press("Enter");
 }
 

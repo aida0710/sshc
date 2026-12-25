@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { drawTurnScreen, openShellAsClaudeCode, prompt, serveConversation, showChatAlone } from "./support/claudeCodeConversation";
+import { drawTurnScreen, openShellAsClaudeCode, prompt, reply, serveConversation, showChatAlone } from "./support/claudeCodeConversation";
 import { expect, openApplication, test } from "./support/environment";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -51,4 +51,27 @@ test("while Claude Code runs a tool, the chat only says that it is working and f
   const log = conversationLog(page);
   await expect(log).toContainText(/Working\s*\d+:\d\d/);
   await expect(log).not.toContainText("sleep 20");
+});
+
+test("once Claude Code has replied and only waits for a background command, the chat stops saying it is working and offers no stop button", async ({ page, installation }) => {
+  await serveConversation(page, [prompt("u1", "少し待って"), reply("a1", "Done.")]);
+  await openApplication(page, installation);
+  await showChatWhile(page, "background/waiting-for-background-shell-2.1.358-40x24.ansi");
+  const log = conversationLog(page);
+  await expect(log.getByText("Running in the background")).toBeVisible();
+  await expect(log.getByText("Working", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+});
+
+test("after Claude Code is stopped, a background command that still reports working does not keep the chat working", async ({ page, installation }) => {
+  await serveConversation(page, [prompt("u1", "少し待って")]);
+  await openApplication(page, installation);
+  await openShellAsClaudeCode(page, "state=working:id=b1", "state=idle");
+  await showChatAlone(page);
+  const log = conversationLog(page);
+  await expect(log.getByText("Running in the background")).toBeVisible();
+  await expect(log.getByText("Working", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
