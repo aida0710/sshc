@@ -4155,6 +4155,7 @@ export const ja = {
   "conversation.imageEnlarge": "画像を拡大",
   "conversation.imageShrink": "画像を縮小",
   "conversation.queued": "待機中",
+  "conversation.backgroundWork": "バックグラウンドで実行中",
   "conversation.earlierInTerminal": "これより前のメッセージは、ターミナルで確認できます。",
   "conversation.viewSwitch": "表示を切り替える（今: {current}、次: {next}）",
   "conversation.viewTerminal": "ターミナル",

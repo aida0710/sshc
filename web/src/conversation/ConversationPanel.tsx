@@ -10,6 +10,7 @@ import { useElementHeight } from "../ui/useElementHeight";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
 import { AnsweredQuestions } from "./AnsweredQuestions";
+import { BackgroundWorkPill } from "./BackgroundWorkPill";
 import { awaitedToolCall, conversationBlocks, type ConversationBlock, type ConversationEntry } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
@@ -22,12 +23,14 @@ import { answersOneAtOnce } from "./questionAnswerSteps";
 import type { TerminalScreen } from "./terminalScreen";
 import { TurnProgress } from "./TurnProgress";
 import type { AttachedImage } from "./useAttachedImages";
+import { useClaudeCodeTurn } from "./useClaudeCodeTurn";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswers } from "./useQuestionAnswers";
 import { ToLatestButton, type LatestNews } from "./ToLatestButton";
 import { ToolCallRows } from "./ToolCallRows";
 import { ToolCallGroup } from "./ToolCalls";
 import { useNewEntries } from "./useNewEntries";
+import { useTurnStart } from "./useTurnStart";
 
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
 // 来たとき、終わりを見ている人には追いかけて見せ、さかのぼって読んでいる人の位置は動かさない。
@@ -114,15 +117,18 @@ function replyArrivedAfter(entries: readonly ConversationEntry[], entryId: strin
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
-export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", onNoticeExpire = ignoreNoticeExpiry, composerField, focusComposerField, topInset = 0, actions }: {
+export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier, autoLoadEarlier = true, programStatus, mainProgramStatus, screen, offline = false, mobile, enterSends, background, look: settingsLook = standardConversationLook, terminalFontStack = defaultStack, notice = "", onNoticeExpire = ignoreNoticeExpiry, composerField, focusComposerField, topInset = 0, actions }: {
   conversation: ConversationHistory;
   // loadingEarlier は、前の部分を読み足している最中かである。onLoadEarlier は、読み足す。
   loadingEarlier: boolean;
   onLoadEarlier: () => void;
   // autoLoadEarlier は、始めの側までさかのぼったとき、ボタンを押さなくても前の部分を読み足すかである。
   autoLoadEarlier?: boolean;
-  // programStatus は、Claude Code が報告した今の状態である。
+  // programStatus は、Claude Code が報告した今の状態である。バックグラウンドで動かしたコマンドやエージェントの状態も
+  // 含めて、いちばん急ぎのものが入る。
   programStatus: TerminalSession["programStatus"];
+  // mainProgramStatus は、Claude Code 自身の状態である。バックグラウンドのものは、ユーザーを待っているときだけ含む。
+  mainProgramStatus: TerminalSession["mainProgramStatus"];
   // screen は、このセッションのターミナルの画面である。会話の記録にまだ無い、作業の進み具合を読む。
   screen?: TerminalScreen | undefined;
   // offline は、ターミナルの入出力が切れているかである。会話は読めるまま薄く残し、届かない操作は受けない。
@@ -202,8 +208,16 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     focusComposerField();
   }
   // 切れているあいだは、作業が続いているかが分からず、止めることもできない。
-  const working = !offline && programStatus?.state === "working";
+  const reportsWork = !offline && mainProgramStatus?.state === "working";
+  const turn = useClaudeCodeTurn(reportsWork ? screen : undefined);
+  // 返事を終えても、バックグラウンドのものが残っているあいだ、Claude Code 自身が作業中と報告し続ける。画面がそう
+  // 言っているあいだは、止めるものが無く、送った文は順番を待たないので、作業中として扱わない。
+  const waitsForBackground = turn?.kind === "background";
+  const working = reportsWork && !waitsForBackground;
   const blocked = programStatus?.state === "blocked";
+  // Claude Code を止めたあとも、バックグラウンドのものは作業中と報告し続ける。
+  const backgroundWork = !offline && !working && programStatus?.state === "working";
+  const turnStartedAt = useTurnStart({ working, waitsForBackground, reportedAt: mainProgramStatus?.changedAt ?? "" });
   const awaitsAnswer = claudeCodeAwaitsAnswer(programStatus);
 
   useLayoutEffect(() => {
@@ -215,7 +229,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
       setReadBackFrom(null);
     }
     if (atEnd.current) element.scrollTop = element.scrollHeight;
-  }, [conversation.revision, working, blocked, composerHeight, logHeight, scrollerHeight, topInset]);
+  }, [conversation.revision, working, backgroundWork, blocked, composerHeight, logHeight, scrollerHeight, topInset]);
 
   // 返事を待っている呼び出しは、会話の最後の項目である。問いの答えは、この項目ごとに持つ。
   const lastEntry = conversation.entries.at(-1);
@@ -298,9 +312,11 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               />
             </div>
           ) : null}
-          {working && programStatus !== undefined ? (
-            <TurnProgress screen={screen} startedAt={programStatus.changedAt} replyOnRecord={conversation.entries.at(-1)?.kind === "reply"} />
+          {working ? (
+            <TurnProgress turn={turn} startedAt={turnStartedAt} replyOnRecord={conversation.entries.at(-1)?.kind === "reply"} />
           ) : null}
+          {/* 発言ではないので、作業中の表示と同じだけ、前の発言と入力欄から離す。 */}
+          {backgroundWork ? <div className="py-1"><BackgroundWorkPill /></div> : null}
           {conversation.queued.map((prompt, index) => (
             // 順番を待っている発言。Claude Code がまだ受け取っていないので、薄く出す。
             <div key={index} className="flex flex-col items-end gap-0.5">

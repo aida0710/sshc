@@ -861,6 +861,7 @@ export function TerminalView({
       loadingEarlier={conversation.loadingEarlier}
       onLoadEarlier={conversation.loadEarlier}
       programStatus={session.programStatus}
+      mainProgramStatus={session.mainProgramStatus}
       screen={conversationScreen}
       offline={offline.cover !== null}
       mobile={mobile}
