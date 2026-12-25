@@ -10,6 +10,9 @@ import { QuestionsForm } from "./QuestionsForm";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
+// questionReportPrefix は、Claude Code が問いの答えを待つときに、状態の報告の文の前に付ける言葉である。
+const questionReportPrefix = /^answer: /u;
+
 // カードは、ほかのカードと同じ地にして、縁と見出しの点だけを注意の色にする。面を注意の色で塗ると、中のコマンドと
 // ボタンより先に、地の色が目に入る。
 const card = "rounded-inset border border-notice-ink/40 bg-card p-3";
@@ -127,9 +130,13 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
       </div>
     );
   }
+  // 会話の記録に無い問い（claudeCodeShownQuestion.ts）のうち、いくつも選べるものや、画面から読めないものは、選択肢を
+  // 出せない。何を聞かれているかは、報告の文（"answer: どれにしますか？ (赤 · 青)"）で言う。
+  const asked = kind === "question" ? message.replace(questionReportPrefix, "") : "";
   return (
     <div className={card}>
       <PromptHeading>{t("conversation.waitingForAnswer")}</PromptHeading>
+      {asked === "" ? null : <p className="mt-1 text-ui break-words text-ink">{asked}</p>}
       {answerInTerminal}
     </div>
   );

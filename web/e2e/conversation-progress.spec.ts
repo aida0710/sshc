@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { drawTurnScreen, openShellAsClaudeCode, prompt, reply, serveConversation, showChatAlone } from "./support/claudeCodeConversation";
+import { drawQuestionScreen, drawTurnScreen, openShellAsClaudeCode, prompt, reply, serveConversation, showChatAlone } from "./support/claudeCodeConversation";
 import { expect, openApplication, test } from "./support/environment";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -91,4 +91,18 @@ test("after the stop button is pressed, the chat says it is stopping, and points
   await expect(page.getByText("Could not confirm that the work stopped. Check the terminal.")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
   await expect(log.getByText("Working", { exact: true })).toBeVisible();
+});
+
+test("a question Claude Code has not written to its record yet can still be answered in the chat", async ({ page, installation }) => {
+  await serveConversation(page, [prompt("u1", "好きな色を聞いて")]);
+  await openApplication(page, installation);
+  await openShellAsClaudeCode(page, `state=blocked:kind=question:msg=${Buffer.from("answer: Which color do you like? (Red · Blue)").toString("base64")}`);
+  await drawQuestionScreen(page, "ask-2.1.357-40x24.txt");
+  await showChatAlone(page);
+
+  const log = conversationLog(page);
+  await expect(log.getByText("Which color do you like?", { exact: true })).toBeVisible();
+  await expect(log.getByRole("button", { name: /Blue/ })).toContainText("About blue");
+  await expect(log.getByRole("button", { name: /Type something else/ })).toHaveCount(0);
+  await expect(page.getByPlaceholder("Write another answer and send")).toBeVisible();
 });

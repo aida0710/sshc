@@ -337,6 +337,28 @@ describe("ConversationPanel", () => {
     expect(questionAnswers.send).not.toHaveBeenCalled();
   });
 
+  it("問いの呼び出しが会話の記録に無ければ、Claude Code が報告した文で、何を聞かれているかを出す", () => {
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "果物を聞いて" }]), {
+      programStatus: { state: "blocked", kind: "question", message: "answer: 好きな果物はどれですか？ (りんご · みかん)", version: 1, changedAt: "2026-12-08T09:00:00Z" },
+    });
+    expect(screen.getByText("好きな果物はどれですか？ (りんご · みかん)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Answer in the terminal" })).toBeInTheDocument();
+  });
+
+  it("会話の記録に無い問いも、ターミナルの画面から選択肢を読み、チャットで選べる", async () => {
+    const { terminal, draw } = claudeCodeScreen([]);
+    const given = renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "果物を聞いて" }]), {
+      programStatus: { state: "blocked", kind: "question", message: "answer: 好きな果物はどれですか？ (りんご · みかん)", version: 1, changedAt: "2026-12-08T09:00:00Z" }, terminal,
+    });
+    expect(screen.queryByRole("button", { name: /みかん/ })).toBeNull();
+    draw([inputRule, " Ask · 果物", "", " 好きな果物はどれですか？", "", " ❯ 1. りんご", "      赤い", "   2. みかん", "      甘い", "   3. Type something else", "", " enter to select · esc to cancel"]);
+
+    expect(screen.getByText("好きな果物はどれですか？")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /みかん/ }));
+    expect(given.chooseOption).toHaveBeenCalledWith(1);
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "Write another answer and send");
+  });
+
   it("付けた画像を入力欄の上に並べ、外せる", async () => {
     const given = renderPanel(conversationOf([]), { given: actions({ attachedImages: [{ id: 3, contents: new Blob(["x"]), previewURL: "data:image/png;base64,AA==" }] }) });
     await userEvent.click(within(screen.getByRole("list", { name: "Attached images" })).getByRole("button", { name: "Remove the image" }));
