@@ -26,6 +26,7 @@ import type { AttachedImage } from "./useAttachedImages";
 import { useClaudeCodeTurn } from "./useClaudeCodeTurn";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswers } from "./useQuestionAnswers";
+import { StoppedMark } from "./StoppedMark";
 import { ToLatestButton, type LatestNews } from "./ToLatestButton";
 import { ToolCallRows } from "./ToolCallRows";
 import { ToolCallGroup } from "./ToolCalls";
@@ -88,6 +89,7 @@ function Block({ block, mobile, isNew }: { block: ConversationBlock; mobile: boo
   if (block.kind === "answers") return <AnsweredQuestions questions={block.questions} />;
   // 会話の区画（role="log"）が読み上げるので、知らせの枠からは読み上げさせない。
   if (block.kind === "error") return <Notice tone="danger" live={false}><ConversationMarkdown text={block.text} /></Notice>;
+  if (block.kind === "stopped") return <StoppedMark />;
   if (block.kind === "prompt") {
     return (
       <div className={`flex flex-col items-end gap-1.5 ${arrives ? "sshc-arrive" : ""}`}>

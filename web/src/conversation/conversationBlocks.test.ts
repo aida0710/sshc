@@ -20,6 +20,25 @@ describe("conversationBlocks", () => {
   });
 });
 
+describe("作業を止めた印", () => {
+  const kindsOf = (entries: ConversationEntry[]) => conversationBlocks(entries).map((block) => block.kind);
+
+  it("発言ではなく、止めた所のまとまりにする", () => {
+    expect(kindsOf([
+      said("u1", "prompt", "直して"),
+      said("a1", "reply", "直します"),
+      said("u2", "prompt", "[Request interrupted by user]"),
+      said("u3", "prompt", "テストから書いて"),
+      ran("t1", call("Bash", "errored")),
+      said("u4", "prompt", "[Request interrupted by user for tool use]"),
+    ])).toEqual(["prompt", "reply", "stopped", "prompt", "tools", "stopped"]);
+  });
+
+  it("印の言葉を引いたユーザーの発言は、発言のままにする", () => {
+    expect(kindsOf([said("u1", "prompt", "[Request interrupted by user] と出るのはなぜ？")])).toEqual(["prompt"]);
+  });
+});
+
 describe("API のエラー", () => {
   it("Claude の返事と分けて、エラーのまとまりにする", () => {
     const blocks = conversationBlocks([

@@ -6542,6 +6542,8 @@ components:
         id: { type: string, minLength: 1, maxLength: 128 }
         kind: { type: string, enum: [prompt, reply, tool] }
         # text は発言。prompt はユーザーの、reply は Claude のもの。reply は Markdown で書かれている。
+        # ユーザーが作業を止めた所には、Claude Code が記録に書いた印（[Request interrupted by user]、
+        # [Request interrupted by user for tool use]）を text にした prompt が入る。
         text: { type: string, maxLength: 70000 }
         # apiError は、reply が、Claude の発言ではなく、Claude Code が API のエラーを知らせる文であるときに true で付く。
         apiError: { type: boolean }

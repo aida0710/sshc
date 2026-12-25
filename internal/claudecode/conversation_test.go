@@ -134,13 +134,32 @@ func TestWhatClaudeCodeInsertedItselfIsNotPartOfTheConversation(t *testing.T) {
 		`{"type":"assistant","uuid":"a1","isSidechain":true,"message":{"content":[{"type":"text","text":"補助のエージェント"}]}}`,
 		`{"type":"file-history-snapshot"}`,
 		`not json`,
-		userLine(t, "u2b", []map[string]any{{"type": "text", "text": "[Request interrupted by user]"}}),
 		userLine(t, "u3", "続けて"),
 		// ユーザーが貼った HTML は、ユーザーの発言である。
 		userLine(t, "u4", "<div>これを直して</div>"),
 	)
 	if len(conversation.Entries) != 2 || conversation.Entries[0].Text != "続けて" || conversation.Entries[1].Text != "<div>これを直して</div>" {
 		t.Fatalf("entries = %+v", conversation.Entries)
+	}
+}
+
+func TestStoppingTheWorkLeavesAMarkWhereItWasStopped(t *testing.T) {
+	conversation := readConversation(t,
+		userLine(t, "u1", "並び順を直して"),
+		assistantLine(t, "a1", map[string]any{"type": "text", "text": "直します"}),
+		userLine(t, "u2", []map[string]any{{"type": "text", "text": "[Request interrupted by user]"}}),
+		userLine(t, "u3", "テストから書いて"),
+		assistantLine(t, "a2", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{"command": "make test"}}),
+		userLine(t, "u4", []map[string]any{{"type": "tool_result", "tool_use_id": "toolu_1", "is_error": true, "content": "The user doesn't want to proceed with this tool use."}}),
+		userLine(t, "u5", []map[string]any{{"type": "text", "text": "[Request interrupted by user for tool use]"}}),
+	)
+	var said []string
+	for _, entry := range conversation.Entries {
+		said = append(said, string(entry.Kind)+":"+entry.Text)
+	}
+	want := "prompt:並び順を直して|reply:直します|prompt:[Request interrupted by user]|prompt:テストから書いて|tool:|prompt:[Request interrupted by user for tool use]"
+	if got := strings.Join(said, "|"); got != want {
+		t.Fatalf("entries = %s, want %s", got, want)
 	}
 }
 

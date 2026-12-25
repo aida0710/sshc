@@ -4,6 +4,7 @@ import type { ConversationImageLoader } from "./ConversationImages";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { KeyBarKey } from "../keybar/keySequences";
 import type { TerminalComposerState } from "../terminal/useTerminalComposer";
+import { isStopMark } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import type { ConversationActions } from "./ConversationPanel";
 import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
@@ -205,7 +206,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
 
 // lastPromptOnRecord は、会話の記録の最後の発言である。画像は記録から戻せないので、画像の付いた発言は返さない。
 function lastPromptOnRecord(conversation: ConversationHistory | null): SentPrompt | null {
-  const prompt = conversation?.entries.filter((entry) => entry.kind === "prompt").at(-1);
+  const prompt = conversation?.entries.filter((entry) => entry.kind === "prompt" && !isStopMark(entry)).at(-1);
   if (prompt?.text === undefined || (prompt.images ?? []).length > 0) return null;
   return { text: prompt.text, images: [] };
 }

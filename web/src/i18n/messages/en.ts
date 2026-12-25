@@ -4200,6 +4200,7 @@ export const en = {
   "conversation.answerInTerminal": "Answer in the terminal",
   "conversation.invisibleCharactersShown": "Invisible characters are shown as <U+…>.",
   "conversation.stop": "Stop",
+  "conversation.stopped": "You stopped the work.",
   "conversation.questionMultiSelect": "Choose any number.",
   "conversation.sendAnswers": "Send answers",
   "conversation.answersStuck": "Not every answer could be sent. Finish answering in the terminal.",

@@ -301,13 +301,32 @@ func (b *conversationBuilder) imageAt(block contentBlock, path string) (Image, b
 }
 
 // insertedByClaudeCode は、Claude Code が会話に差し込む知らせの始まりである（終わったタスク、スラッシュコマンドと
-// その出力、! で打ったコマンド、差し込んだ注意、ほかのセッションから届いたメッセージ、作業を止めたことの印）。ユーザーが打った < で始まる発言（HTML の貼り付けなど）は
-// これに当たらない。
+// その出力、! で打ったコマンド、差し込んだ注意、ほかのセッションから届いたメッセージ、作業を止めた印）。ユーザーが
+// 打った < で始まる発言（HTML の貼り付けなど）はこれに当たらない。
 var insertedByClaudeCode = regexp.MustCompile(`^(<(task-notification|command-(name|message|args)|local-command-(stdout|stderr|caveat)|bash-(input|stdout|stderr)|system-reminder)>|<(cross-session-message|agent-message)[ >]|\[Request interrupted by user|\[Cross-session idle notice)`)
 
+// stopMark は、ユーザーが作業を止めたときに、Claude Code が会話に書く印である（[Request interrupted by user]、ツールの
+// 実行中に止めたときは [Request interrupted by user for tool use]）。
+var stopMark = regexp.MustCompile(`^\[Request interrupted by user[^\]\n]{0,40}\]$`)
+
+// addStopMark は、text が作業を止めた印なら、印のまま、発言の項目として足す。ユーザーの言葉ではないが、どこで止めたかを
+// 画面が出す。発言と別の種類にしないのは、会話の答えの形（api/openapi.yaml）を変えると、古い sshc と通じなくなる
+// ためである。足したかを返す。
+func (b *conversationBuilder) addStopMark(id string, text string) bool {
+	mark := strings.TrimSpace(text)
+	if !stopMark.MatchString(mark) {
+		return false
+	}
+	b.entries = append(b.entries, Entry{ID: id, Kind: EntryPrompt, Offset: b.offset, Text: mark})
+	return true
+}
+
 // addUserText は、ユーザーが打った発言を足す。Claude Code が差し込んだ知らせは、ユーザーの言葉ではないので足さない。
-// 足したかを返す。
+// 作業を止めた印だけは、印の項目として足す。ユーザーが打った発言を足したかを返す。
 func (b *conversationBuilder) addUserText(id string, text string) bool {
+	if b.addStopMark(id, text) {
+		return false
+	}
 	prompt := promptText(text)
 	if prompt == "" || !isHumanPrompt(text) {
 		return false
