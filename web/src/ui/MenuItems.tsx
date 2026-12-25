@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { menuChoiceItemClass, menuGroupClass, menuGroupHeadingClass, menuItemClass } from "./menuStyle";
 import { SwitchMark } from "./SwitchMark";
 
@@ -23,11 +23,13 @@ export function MenuItem({ tone, disabled = false, unavailable = false, title, o
 
 // MenuChoiceItem は、入れる・切る（menuitemcheckbox、右にスイッチ）か、いくつかから1つを選ぶ（menuitemradio、
 // 選んだものに印）項目。indent は、上の項目に属する選択肢を一段下げる。hint は項目の補足（title）。
-export function MenuChoiceItem({ role, label, hint, checked, onSelect, indent = false }: {
+export function MenuChoiceItem({ role, label, hint, checked, checkedMark = "check", onSelect, indent = false }: {
   role: "menuitemcheckbox" | "menuitemradio";
-  label: string;
-  hint: string;
+  label: ReactNode;
+  hint?: string;
   checked: boolean;
+  // checkedMark は、選んだ項目（menuitemradio）に付ける印。並べ替えのメニューは、向きの矢印にする。
+  checkedMark?: IconName;
   onSelect: () => void;
   indent?: boolean;
 }) {
@@ -35,7 +37,7 @@ export function MenuChoiceItem({ role, label, hint, checked, onSelect, indent = 
     <button type="button" role={role} aria-checked={checked} className={menuChoiceItemClass({ indent })} title={hint} onClick={onSelect}>
       <span>{label}</span>
       {role === "menuitemcheckbox" ? <SwitchMark on={checked} />
-        : checked ? <Icon name="check" className="size-4 text-live" /> : <span aria-hidden="true" className="size-4" />}
+        : checked ? <Icon name={checkedMark} className="size-4 text-live" /> : <span aria-hidden="true" className="size-4" />}
     </button>
   );
 }

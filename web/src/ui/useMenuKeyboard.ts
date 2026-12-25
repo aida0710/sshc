@@ -9,14 +9,15 @@ function items(menu: HTMLElement): HTMLElement[] {
 export function useMenuKeyboard({
   open,
   menuRef,
-  onClose,
+  onTabAway,
 }: {
   open: boolean;
   menuRef: RefObject<HTMLElement | null>;
-  onClose: () => void;
+  // onTabAway は、Tab で項目から離れるときに呼ぶ。フォーカスを閉じ込めるシートのメニューでは渡さない。
+  onTabAway?: () => void;
 }) {
-  const close = useRef(onClose);
-  close.current = onClose;
+  const tabAway = useRef(onTabAway);
+  tabAway.current = onTabAway;
   useEffect(() => {
     if (!open) return;
     const menu = menuRef.current;
@@ -26,7 +27,7 @@ export function useMenuKeyboard({
 
     function navigate(event: KeyboardEvent) {
       if (event.key === "Tab") {
-        queueMicrotask(() => close.current());
+        queueMicrotask(() => tabAway.current?.());
         return;
       }
       const available = items(activeMenu);

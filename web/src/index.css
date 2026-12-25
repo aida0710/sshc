@@ -1398,8 +1398,9 @@ select:not([multiple]):not([size]) {
   animation: sshc-dialog-enter var(--transition-duration-appear) var(--ease-enter);
 }
 /* メニューは開いたときに初めて描かれるので、出てきた場所が分かるよう短く動かす。描かれた瞬間の自分の幅から置く
-   場所を決めるので（useAnchoredMenu）、そのとき縮んでいると右へずれる。 */
-:where([role="menu"]) {
+   場所を決めるので（useAnchoredMenu）、そのとき縮んでいると右へずれる。スマホのシートに載るメニューは、シートの
+   枠が動くので、ここでは動かさない。 */
+:where([role="menu"]:not(.sshc-modal-panel *)) {
   animation: sshc-popover-enter var(--transition-duration-appear) var(--ease-enter);
 }
 /* 押せないボタンは、どの画面でも同じ濃さにする。理由はボタンの title や近くの文で伝える。

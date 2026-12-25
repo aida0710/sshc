@@ -2,13 +2,13 @@ import { useRef, useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
 import { nextSort } from "../ui/tableSort";
-import { SFTPActionSheet } from "./SFTPActionSheet";
 import { SFTPEntryViewSwitch } from "./SFTPEntryViewSwitch";
 import type { SFTPSort, SFTPSortState } from "./sftpEntrySort";
 import { sortColumnLabelKeys } from "./sftpMessageKeys";
 import type { SFTPEntryView } from "./sftpPanes";
-import { phoneMenuItemClass } from "./SFTPMenuActionList";
 import { IconButton } from "../ui/IconButton";
+import { MenuChoiceItem } from "../ui/MenuItems";
+import { MenuPanel } from "../ui/MenuPanel";
 
 function sortArrow({ direction }: SFTPSortState) {
   return direction === "ascending" ? "arrowUp" : "arrowDown";
@@ -35,7 +35,7 @@ export function SFTPPhoneListHeader({ sort, columns, onSort, entryView, onEntryV
         ref={trigger}
         type="button"
         aria-label={t("sftp.sortedBy", { column: t(sortColumnLabelKeys[sort.key]) })}
-        aria-haspopup="dialog"
+        aria-haspopup="menu"
         aria-expanded={choosing}
         onClick={() => setChoosing(true)}
         className="flex min-h-11 items-center gap-1 rounded-md px-2 text-xs text-ink-muted active:bg-select-fill"
@@ -50,28 +50,19 @@ export function SFTPPhoneListHeader({ sort, columns, onSort, entryView, onEntryV
         </IconButton>
       </div>
       {choosing ? (
-        <SFTPActionSheet heading={t("sftp.sortMenu")} onDismiss={() => setChoosing(false)} returnFocusRef={trigger}>
+        <MenuPanel label={t("sftp.sortMenu")} anchorRef={trigger} onClose={() => setChoosing(false)}>
           {columns.map((column) => {
-            const chosen = column === sort.key;
             const nextDirection = nextSort(sort.key, sort.direction, column).direction;
             return (
-              <button
-                key={column}
-                type="button"
-                role="menuitemradio"
-                aria-checked={chosen}
-                onClick={() => { onSort(column); setChoosing(false); }}
-                className={`${phoneMenuItemClass} flex items-center justify-between gap-3`}
-              >
-                <span>
+              <MenuChoiceItem key={column} role="menuitemradio" checked={column === sort.key} checkedMark={sortArrow(sort)}
+                label={<>
                   {t(sortColumnLabelKeys[column])}
                   <span className="sr-only">{t(nextDirection === "ascending" ? "table.sortAscending" : "table.sortDescending")}</span>
-                </span>
-                {chosen ? <Icon name={sortArrow(sort)} className="size-4 text-accent" /> : null}
-              </button>
+                </>}
+                onSelect={() => { onSort(column); setChoosing(false); }} />
             );
           })}
-        </SFTPActionSheet>
+        </MenuPanel>
       ) : null}
     </div>
   );
