@@ -41,6 +41,48 @@ describe("rowProgramStatus", () => {
   });
 });
 
+describe("バックグラウンドのものを残した Claude Code の行", () => {
+  const changedAt = "2026-12-08T09:00:00Z";
+  // childWorking は、Claude Code がバックグラウンドで動かしたものの記録である。
+  const childWorking: ProgramStatus = { state: "working", app: "claude-code", title: "Dev server", version: 4, changedAt };
+  const claudeCode = (state: ProgramStatus["state"], more: Partial<ProgramStatus> = {}): ProgramStatus => ({ state, app: "claude-code", version: 5, changedAt, ...more });
+  const rowOf = (programStatus: ProgramStatus, mainProgramStatus: ProgramStatus, seen = new Map<string, number>()) => rowProgramStatus(sessionWith(programStatus, { mainProgramStatus }), seen);
+
+  it.each(["1 shell still running", "2 shells still running"])("返事を終えて、シェルだけが残っている（%s）と、完了として出し、見たら消す", (message) => {
+    const main = claudeCode("working", { message });
+    expect(rowOf(main, main)).toMatchObject({ state: "done", message });
+    expect(rowOf(main, main, new Map([["s", 5]]))).toBeNull();
+  });
+
+  it("作業を止めて、シェルだけが残っていると、何も出さない", () => {
+    expect(rowOf(childWorking, claudeCode("idle"))).toBeNull();
+  });
+
+  it("シェルを残したまま次の依頼も終えると、完了として出す", () => {
+    expect(rowOf(childWorking, claudeCode("done"))?.state).toBe("done");
+  });
+
+  it("エージェントが残っているあいだは、作業中のままにする", () => {
+    const main = claudeCode("working");
+    expect(rowOf(main, main)?.state).toBe("working");
+    expect(rowOf({ ...childWorking, version: 6 }, main)?.state).toBe("working");
+  });
+
+  it("ツールの説明がたまたま同じ言葉で終わっていても、作業中のままにする", () => {
+    const main = claudeCode("working", { message: "Checking that the server is still running" });
+    expect(rowOf(main, main)?.state).toBe("working");
+  });
+
+  it("バックグラウンドのものが許可を待っていれば、待っていることを出す", () => {
+    const blocked = claudeCode("blocked", { kind: "permission" });
+    expect(rowOf(blocked, blocked)?.state).toBe("blocked");
+  });
+
+  it("Claude Code でないプログラムの行は、子の記録の作業中も出す", () => {
+    expect(rowOf({ ...childWorking, app: "codex" }, { ...claudeCode("idle"), app: "codex" })?.state).toBe("working");
+  });
+});
+
 describe("programStatusText", () => {
   it("says what is awaited, then what the program said", () => {
     expect(programStatusText(t, { state: "blocked", kind: "permission", message: "Run rm -rf build?", version: 1, changedAt: "2026-12-08T09:00:00Z" })).toBe("Needs permission · Run rm -rf build?");

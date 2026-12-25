@@ -31,7 +31,7 @@ function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   };
 }
 
-type ReportedStatus = { state: "working" | "blocked" | "idle"; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
+type ReportedStatus = { state: "working" | "blocked" | "idle"; app?: string; kind?: "permission" | "question" | "auth"; message?: string; version: number; changedAt: string };
 
 // claudeCodeScreen は、Claude Code の画面を lines にしたターミナルである。draw は、画面を描き直す。
 function claudeCodeScreen(lines: readonly string[]) {
@@ -446,6 +446,27 @@ describe("ConversationPanel", () => {
     expect(screen.getByText("Running in the background")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("画面から読めなくても、シェルだけが残っていると Claude Code が報告していれば、作業中と言わない", () => {
+    renderPanel(conversationOf([{ id: "a1", kind: "reply", text: "Done." }]), {
+      programStatus: { state: "working", app: "claude-code", message: "1 shell still running", version: 3, changedAt: "2026-12-08T09:00:00Z" },
+    });
+
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(screen.getByText("Running in the background")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("エージェントを残して作業を止めた画面のあいだは、作業中と言わず、止めるボタンも出さない", () => {
+    const { terminal } = claudeCodeScreen(["❯ 調べて", "", "  Ran 1 agent", "  ⎿  Interrupted · What should Claude do instead?", "", ...emptyInput]);
+    renderPanel(conversationOf([{ id: "u1", kind: "prompt", text: "調べて" }]), {
+      programStatus: { state: "working", version: 3, changedAt: "2026-12-08T09:00:00Z" }, terminal,
+    });
+
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(screen.getByText("Running in the background")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
   it("バックグラウンドのコマンドを待ったあとで次の作業が始まると、作業中の時間を数え直す", () => {

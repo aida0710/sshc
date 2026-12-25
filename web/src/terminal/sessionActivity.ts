@@ -3,6 +3,7 @@ import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import type { Translate } from "../i18n/context";
 import { programProgressText, rowProgramProgress } from "./programProgress";
 import { programStatusText, rowProgramStatus, type SeenProgramStatus, type ShownProgramStatus } from "./programStatus";
+import { onlyShellsStillRun } from "./settledProgramStatus";
 import { exitedAbnormally, sessionRowStatusText, sessionShowsDestination } from "./sessionStatus";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { notificationText, type UnreadSessions } from "./terminalNotifications";
@@ -77,9 +78,11 @@ export function activityNeedsAttention(entry: ActivitySession): boolean {
   return group === "blocked" || group === "failed";
 }
 
-// activityChangedAt は、行の状態になった時刻である。分からなければ undefined。
+// activityChangedAt は、行の状態になった時刻である。分からなければ undefined。シェルを残して依頼を終えた Claude Code の
+// 記録は、作業中になった時刻のままで、いつ終えたかを言わない。
 export function activityChangedAt(entry: ActivitySession): string | undefined {
   const { session, programStatus } = entry;
+  if (programStatus?.state === "done" && onlyShellsStillRun(session.mainProgramStatus)) return undefined;
   if (programStatus !== null) return programStatus.changedAt;
   if (entry.unread && session.lastNotification !== undefined) return session.lastNotification.occurredAt;
   return session.exited?.at;

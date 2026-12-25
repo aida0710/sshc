@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { programStateLabel } from "../terminal/programStatus";
+import { onlyShellsStillRun } from "../terminal/settledProgramStatus";
 import { Button, Notice } from "../ui/surface";
 import { Presence } from "../ui/Presence";
 import { ExpiringToast } from "../ui/ExpiringToast";
@@ -212,9 +213,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // 切れているあいだは、作業が続いているかが分からず、止めることもできない。
   const reportsWork = !offline && mainProgramStatus?.state === "working";
   const turn = useClaudeCodeTurn(reportsWork ? screen : undefined);
-  // 返事を終えても、バックグラウンドのものが残っているあいだ、Claude Code 自身が作業中と報告し続ける。画面がそう
-  // 言っているあいだは、止めるものが無く、送った文は順番を待たないので、作業中として扱わない。
-  const waitsForBackground = turn?.kind === "background";
+  // 返事を終えるか止められたあとも、バックグラウンドのものが残っているあいだ、Claude Code 自身が作業中と報告し続ける。
+  // 止めるものが無く、送った文は順番を待たないので、作業中として扱わない。シェルだけが残っていることは報告の文で、
+  // エージェントが残っていることは画面で分かる。
+  const waitsForBackground = onlyShellsStillRun(mainProgramStatus) || turn?.kind === "background";
   const working = reportsWork && !waitsForBackground;
   const blocked = programStatus?.state === "blocked";
   // Claude Code を止めたあとも、バックグラウンドのものは作業中と報告し続ける。

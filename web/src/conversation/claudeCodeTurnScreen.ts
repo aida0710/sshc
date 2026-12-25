@@ -7,7 +7,8 @@ import type { ScreenCell } from "./terminalScreen";
 //
 // 返事を終えても、バックグラウンドで動かしたコマンドやエージェントが残っているあいだ、Claude Code は作業中と報告し
 // 続ける。画面では、作業中の印の行が、終えたことと残っているものを言う行（✻ Cooked for 3s · done 2:32 PM · 1 shell
-// still running、✻ Waiting for 1 background agent to finish）に替わる（2.1.358 の画面で確かめた）。
+// still running、✻ Waiting for 1 background agent to finish）に替わる。作業を止めた
+// あとは、止めたことを言う行になる（2.1.358 の画面で確かめた）。
 
 // ClaudeCodeTurn は、作業中の Claude Code の画面から読めた、進み具合である。
 export type ClaudeCodeTurn =
@@ -16,7 +17,7 @@ export type ClaudeCodeTurn =
   | { kind: "retrying"; reason: string; attempt: number; limit: number; seconds: number | null }
   // replying は、書きかけの返事の、最後の数行である。
   | { kind: "replying"; lines: readonly string[] }
-  // background は、返事を終えて、バックグラウンドで動かしたコマンドやエージェントが終わるのを待っていることである。
+  // background は、返事を終えるか止められて、バックグラウンドのコマンドやエージェントが終わるのを待っていることである。
   // Esc を送っても何も止まらず、送った文は順番を待たずに次の依頼になる。
   | { kind: "background" };
 
@@ -39,6 +40,10 @@ const workingLine = /^\S \S.*…(?: \(.*)?$/u;
 // waitsForBackground は、返事を終えて、バックグラウンドのものを待っているときの行である。狭い画面では折り返す。
 // 言い回しが変わると読めなくなり、作業中と出したままになる。make qa-claude-code が、本物の画面を撮り直して確かめる。
 const waitsForBackground = /^✻ .*(?:still running|to finish)$/u;
+// stoppedByUser は、作業を止めた所に出る行である（"⎿  Interrupted · What should Claude do instead?"）。狭い画面では終わりが
+// 「…」で切られる。⎿ の後ろには、改行しない空白（U+00A0）も入る。これが入力欄のすぐ上にあって、まだ作業中と報告して
+// いるのは、エージェントが残っているときである。
+const stoppedByUser = /^(?:\S| *⎿)\s+Interrupted · What\b/u;
 // scrolledBackHint は、Claude Code の中でさかのぼって読んでいるときに、会話の下の端に重なる案内である。入力欄の上に
 // あるのは、いま書いている所ではない。
 const scrolledBackHint = /Jump to bottom \(/u;
@@ -69,7 +74,8 @@ function apiRetryIn(paragraph: readonly string[]): ClaudeCodeTurn | null {
 }
 
 function backgroundWaitIn(paragraph: readonly string[]): ClaudeCodeTurn | null {
-  return waitsForBackground.test(asOneRow(paragraph)) ? { kind: "background" } : null;
+  const waits = waitsForBackground.test(asOneRow(paragraph)) || paragraph.some((row) => stoppedByUser.test(row));
+  return waits ? { kind: "background" } : null;
 }
 
 function unfinishedReplyIn(above: readonly string[], lastParagraph: readonly string[]): ClaudeCodeTurn | null {

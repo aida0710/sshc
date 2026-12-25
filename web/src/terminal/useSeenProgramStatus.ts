@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { TerminalSession } from "../api/terminalSessions";
 import { isUserAway } from "../ui/userAway";
 import type { SeenProgramStatus } from "./programStatus";
+import { settledProgramStatus } from "./settledProgramStatus";
 
 // SeenProgramStatusByRunTarget は、sshc エンジン（null はこのマシン）ごとの SeenProgramStatus である。
 export type SeenProgramStatusByRunTarget = ReadonlyMap<string | null, SeenProgramStatus>;
@@ -35,7 +36,8 @@ export function useSeenProgramStatus({ sessions, sessionsLoaded, activeSessionId
   const markActiveSeen = useCallback(() => {
     const { sessions: listed, activeSessionId: id, runTarget: target } = current.current;
     if (id === null || isUserAway()) return;
-    const version = listed.find((session) => session.id === id)?.programStatus?.version;
+    const active = listed.find((session) => session.id === id);
+    const version = active === undefined ? undefined : settledProgramStatus(active)?.version;
     if (version === undefined) return;
     setSeen((before) => {
       const onTarget = seenOn(before, target);

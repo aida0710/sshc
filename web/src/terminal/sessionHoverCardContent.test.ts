@@ -45,6 +45,15 @@ describe("sessionHoverCardContent", () => {
     expect(content.program?.conversationId).toBe(conversation);
   });
 
+  it("シェルを残して依頼を終えた Claude Code は、行と同じく、完了と書く", () => {
+    const main = { state: "working" as const, app: "claude-code", message: "1 shell still running", version: 3, changedAt };
+    const content = contentOf(entry({ programStatus: main, mainProgramStatus: main }), [
+      { id: "", status: main }, { id: "b1dwq77bw", status: { state: "working", app: "claude-code", title: "Dev server", version: 2, changedAt } },
+    ]);
+
+    expect(content.program).toMatchObject({ name: "Claude Code", state: { text: "Done" }, message: "1 shell still running" });
+  });
+
   it("作業フォルダは、セッションの名前と同じく、sshc エンジンがホームの下を ~ にした形で書く", () => {
     const content = contentOf(entry({
       kind: "shell",

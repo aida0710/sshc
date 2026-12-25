@@ -170,12 +170,13 @@ const (
 	agentTask = "HELPER-TASK: wait a little"
 )
 
-// startsBackgroundAgent は、補助のエージェントを動かして返事を終える Messages API を作る。エージェントからの依頼には
-// 答えないので、エージェントは動いたままになる。
-func startsBackgroundAgent() http.Handler {
-	answersUser := replies(toolUse{name: "Agent", input: map[string]string{
+// startsBackgroundAgent は、補助のエージェントを動かしてから、then を順に呼び出して返事を終える Messages API を作る。
+// エージェントからの依頼には答えないので、エージェントは動いたままになる。
+func startsBackgroundAgent(then ...toolUse) http.Handler {
+	calls := append([]toolUse{{name: "Agent", input: map[string]string{
 		"description": "Wait a little", "prompt": agentTask, "subagent_type": "general-purpose",
-	}})()
+	}}}, then...)
+	answersUser := replies(calls...)()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -209,9 +210,9 @@ func opensMenu(command string) scene {
 // manualMode は、ツールを使う前に毎回許可を求めさせる。既定のモードは、多くのツールを自分で許可する。
 var manualMode = []string{"--permission-mode", "default"}
 
-// agentWithoutAsking は、補助のエージェントを、許可を求めずに動かさせる。既定のモードは、エージェントを動かす前に
+// agentWithoutAsking は、補助のエージェントとコマンドを、許可を求めずに動かさせる。既定のモードは、エージェントを動かす前に
 // サーバーの検査を通そうとし、手元の Messages API では通らないことの確認を出す（2.1.358 で確認）。
-var agentWithoutAsking = append(slices.Clone(manualMode), "--allowedTools", "Agent")
+var agentWithoutAsking = append(slices.Clone(manualMode), "--allowedTools", "Agent,Bash")
 
 var scenes = []scene{
 	{name: "ask", folder: folderQuestion, sizes: questionSizes, messages: asks(colorQuestion), play: func(s *session) {
@@ -308,8 +309,18 @@ var scenes = []scene{
 		messages: replies(backgroundShell),
 		play:     func(s *session) { s.ask("wait a little", "still running") }},
 	{name: "waiting-for-background-agent", folder: folderTurnBackground, sizes: desktopAndPhone, arguments: agentWithoutAsking,
-		messages: startsBackgroundAgent,
+		messages: func() http.Handler { return startsBackgroundAgent() },
 		play:     func(s *session) { s.ask(agentRequest, "background agent to finish") }},
+	// 作業を止めても、エージェントが動いているあいだ、Claude Code は作業中と報告し続ける（2.1.358 で確認）。
+	{name: "stopped-beside-background-agent", folder: folderTurnBackground, sizes: desktopAndPhone, arguments: agentWithoutAsking,
+		messages: func() http.Handler {
+			return startsBackgroundAgent(toolUse{name: "Bash", input: map[string]string{"command": "sleep 20", "description": "Wait"}})
+		},
+		play: func(s *session) {
+			s.ask(agentRequest, "$ sleep 20")
+			// 狭い画面では、行の終わりが切られる。
+			s.press(escape, "Interrupted · What")
+		}},
 	{name: "retrying-after-rate-limit", folder: folderTurnRetrying, sizes: desktopAndPhone, messages: limitsRate, play: func(s *session) {
 		s.ask("hello", retryWithReason)
 	}},

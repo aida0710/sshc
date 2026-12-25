@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TerminalSession } from "../api/terminalSessions";
 import { en } from "../i18n/messages";
 import { translatorFor } from "../testing/translator";
-import { blockedProgramNotification, nextTerminalNotification } from "./terminalNotifications";
+import { blockedProgramNotification, mainProgramState, nextTerminalNotification, programMovedOn } from "./terminalNotifications";
 
 const session: TerminalSession = {
   id: "one", kind: "ssh", workspaceId: "default", alias: "orchid", title: "API認証の修正",
@@ -67,5 +67,18 @@ describe("terminal notification policy", () => {
     // A shell that reports no exit code is not taken to have failed.
     expect(nextTerminalNotification(translatorFor("en"), { runTarget: null, session: finished({ seconds: 40 }) }, 1)?.body)
       .toBe("A command finished after 40 seconds.");
+  });
+});
+
+describe("出ている通知の取り下げ", () => {
+  const changedAt = "2026-08-29T01:00:00Z";
+  const claudeCode = (message?: string): TerminalSession => ({
+    ...session, mainProgramStatus: { state: "working", app: "claude-code", version: 1, changedAt, ...(message === undefined ? {} : { message }) },
+  });
+
+  it("シェルを残して依頼を終えた Claude Code が、次の依頼に取り組み始めたら取り下げる", () => {
+    const waiting = mainProgramState(claudeCode("1 shell still running"));
+    expect(programMovedOn(waiting, claudeCode())).toBe(true);
+    expect(programMovedOn(mainProgramState(claudeCode()), claudeCode("Reading files"))).toBe(false);
   });
 });

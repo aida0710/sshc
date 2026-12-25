@@ -27,6 +27,18 @@ describe("useSeenProgramStatus", () => {
     expect(result.current.get("b")).toBe(5);
   });
 
+  it("Claude Code がシェルを残して依頼を終えたセッションでは、終えた記録を見たことにする", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const changedAt = "2026-10-29T09:05:00Z";
+    const session: TerminalSession = {
+      ...done("a", 9),
+      programStatus: { state: "working", app: "claude-code", title: "Dev server", version: 4, changedAt },
+      mainProgramStatus: { state: "done", app: "claude-code", version: 9, changedAt },
+    };
+    const { result } = renderHook(() => seenOn(useSeenProgramStatus({ sessions: [session], sessionsLoaded: true, activeSessionId: "a", runTarget: null }), null));
+    expect(result.current.get("a")).toBe(9);
+  });
+
   it("does not count a result that came while the person was away until they come back", () => {
     const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
     const { result } = renderHook(() => seenOn(useSeenProgramStatus({ sessions: [done("a", 2)], sessionsLoaded: true, activeSessionId: "a", runTarget: null }), null));

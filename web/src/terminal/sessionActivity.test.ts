@@ -3,6 +3,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import type { TerminalWorkspace } from "../api/terminalWorkspaces";
 import { translatorFor } from "../testing/translator";
 import {
+  activityChangedAt,
   activityMessage,
   activityNeedsAttention,
   activitySessions,
@@ -49,6 +50,14 @@ describe("状態ごとの並び", () => {
     ]));
 
     expect(grouped(entries)).toEqual([["blocked", ["pelican"]], ["done", ["dunlin"]], ["working", ["mirage"]], ["other", ["r100"]]]);
+  });
+
+  it("シェルを残して依頼を終えた Claude Code は、終わったものにまとめ、終えた時刻は分からないものとする", () => {
+    const main = { state: "working" as const, app: "claude-code", message: "1 shell still running", version: 2, changedAt: "2026-12-08T09:05:00Z" };
+    const entries = rows(source([session("mirage", { programStatus: main, mainProgramStatus: main })]));
+
+    expect(grouped(entries)).toEqual([["done", ["mirage"]]]);
+    expect(activityChangedAt(entries[0]!)).toBeUndefined();
   });
 
   it("接続に失敗したセッションと、失敗で終わったセッションも失敗にまとめる", () => {

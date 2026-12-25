@@ -3,6 +3,7 @@ import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { sessionShowsDestination } from "./sessionStatus";
+import { settledProgramStatus } from "./settledProgramStatus";
 
 // What a program inside the terminal said it is doing (OSC 7501), as the engine
 // keeps it: the record that most needs the user.
@@ -20,8 +21,19 @@ export type SeenProgramStatus = ReadonlyMap<string, number>;
 // destination, or null. A session that is connecting, has a problem or has ended
 // shows that instead. Working and blocked show while they last; done and error
 // until the session has been on screen since; idle never.
+// Claude Code がバックグラウンドのシェルだけを残していれば、作業中ではなく、依頼を終えた・止めたことに従う
+// （settledProgramStatus）。
 export function rowProgramStatus(session: TerminalSession, seen: SeenProgramStatus): ShownProgramStatus | null {
-  const status = session.programStatus;
+  return shownProgramStatus(session, settledProgramStatus(session), seen);
+}
+
+// runningProgramStatus は、rowProgramStatus と同じ選び方を、バックグラウンドのシェルも含めた記録でする。閉じると一緒に
+// 止まるものを知らせるときに使う。
+export function runningProgramStatus(session: TerminalSession, seen: SeenProgramStatus): ShownProgramStatus | null {
+  return shownProgramStatus(session, session.programStatus, seen);
+}
+
+function shownProgramStatus(session: TerminalSession, status: ProgramStatus | undefined, seen: SeenProgramStatus): ShownProgramStatus | null {
   if (status === undefined || !sessionShowsDestination(session)) return null;
   switch (status.state) {
     case "working":

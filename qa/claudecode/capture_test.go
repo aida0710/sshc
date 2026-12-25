@@ -12,8 +12,8 @@ import (
 )
 
 // 見本のフォルダである。質問と許可の画面は、エンジンと Web の両方の判定が読む。入力欄の画面と、作業中の画面は Web
-// だけが読む。作業中の画面は、書きかけの返事が読めるもの、API の再試行が読めるもの、返事を終えてバックグラウンドのものを
-// 待っているもの、どれも出ていないものに分ける。
+// だけが読む。作業中の画面は、書きかけの返事が読めるもの、API の再試行が読めるもの、返事を終えたか止められて、
+// バックグラウンドのものを待っているもの、どれも出ていないものに分ける。
 const (
 	folderQuestion       = "../../internal/terminal/testdata/claude_code_prompts/question"
 	folderPermission     = "../../internal/terminal/testdata/claude_code_prompts/permission"
