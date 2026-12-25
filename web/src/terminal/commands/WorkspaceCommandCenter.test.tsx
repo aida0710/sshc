@@ -75,13 +75,13 @@ describe("WorkspaceCommandCenter", () => {
 
     await user.keyboard("{Escape}");
     expect(close).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Close command delivery" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
 
     answerDispatch({
       results: [{ targetId: "pane-a", sessionId: "session-a", alias: "edge", title: "Primary terminal", status: "delivered" }],
     });
     expect(await screen.findByText(/Primary terminal · Session 1 · Sent/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Close command delivery" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
     await user.keyboard("{Escape}");
     expect(close).toHaveBeenCalledOnce();
   });

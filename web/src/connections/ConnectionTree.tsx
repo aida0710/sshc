@@ -19,7 +19,7 @@ import { isImeComposing } from "../ui/imeComposition";
 import { belongsToGroup, buildGroupTree, decorateHosts, hasNothingToList, type DecoratedHost } from "./connectionTreeIndex";
 import { listedGroups, listSections, sortedForList, type ListSection, type SortOrder } from "./connectionListOrder";
 import type { ConnectionDrag } from "./useConnectionDrag";
-import { literalTextEntry } from "../ui/softKeyboard";
+import { SearchField } from "../ui/SearchField";
 
 export type HostSelection = { path: string; alias: string };
 
@@ -261,11 +261,7 @@ export function ConnectionTree({
             <span title={t("tree.groupButton", { name: scopeLabel })} className="min-w-0 flex-1 truncate">{t("tree.groupButton", { name: scopeLabel })}</span>
             <DisclosureChevron expanded={false} className="size-3.5 rotate-90" />
           </button>
-          <label className="relative block min-w-0" htmlFor="connection-filter">
-            <span className="sr-only">{t("tree.filter")}</span>
-            <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-faint" />
-            <input {...literalTextEntry} id="connection-filter" type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder={t("hostSearch.placeholder")} className={`${control} min-h-10 pl-8 md:min-h-0`} />
-          </label>
+          <SearchField label={t("tree.filter")} placeholder={t("hostSearch.placeholder")} value={query} onChange={setQuery} />
           <div className="flex items-center justify-between gap-3 whitespace-nowrap text-xs text-ink-faint">
             <span role="status">{resultCountText(t, visible.length, decorated.length)}</span>
             <span className="flex items-center gap-2">

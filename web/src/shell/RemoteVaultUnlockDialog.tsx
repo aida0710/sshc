@@ -1,4 +1,3 @@
-import { dialogHeading } from "../ui/form";
 import { useId, type RefObject } from "react";
 import type { RemoteEnginesApi } from "../api/remoteEngines";
 import { useTranslate } from "../i18n/context";
@@ -8,6 +7,7 @@ import { PasswordField } from "../ui/PasswordField";
 import { hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { Button } from "../ui/surface";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // RemoteVaultUnlockDialog asks for the Vault password of a run-target engine
 // when the user chooses to unlock it from the engine information dialog.
@@ -35,10 +35,10 @@ export function RemoteVaultUnlockDialog({
       onDismiss={onClose}
       dismissible={!busy}
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
-      panelClassName="w-full max-w-sm p-4"
+      panelClassName="w-full max-w-sm"
     >
       <form onSubmit={(event) => void form.unlock(event)} className="flex flex-col gap-3">
-        <h2 id={headingId} className={dialogHeading}>{t("runTarget.unlockHeading", { alias })}</h2>
+        <DialogHeading id={headingId} heading={t("runTarget.unlockHeading", { alias })} />
         <p className="text-sm text-ink-muted">{t("runTarget.unlockBody", { alias })}</p>
         <PasswordField label={t("runTarget.unlockPassword", { alias })} value={form.password} onChange={form.setPassword} error={form.error} disabled={busy} autoFocus={!hasOnScreenKeyboard()} />
         <ActionArea placement="inline">

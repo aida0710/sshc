@@ -2,12 +2,13 @@ import { useId, useRef, useState, type RefObject } from "react";
 import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ModalShell } from "../ui/ModalShell";
-import { control, dialogHeading, hintText } from "../ui/form";
+import { control } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
 import { symbolicModeToOctal } from "./transfers";
 import type { SFTPPermissionsModel } from "./useSFTPPermissions";
 import type { PermissionsIntent } from "./permissionsIntent";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // Common defaults give files read access and folders the traversal permission.
 const defaultFileMode = "644";
@@ -83,10 +84,10 @@ function PermissionsForm({ intent, permissions, returnFocusRef }: {
     void permissions.review({ fileMode: normalizedFileMode, directoryMode: normalizedDirectoryMode, recursive });
   }
 
-  return <ModalShell labelledBy={id} onDismiss={permissions.cancel} initialFocusRef={inputRef} returnFocusRef={returnFocusRef} panelClassName="w-full max-w-md p-5">
-    <h2 id={id} className={dialogHeading}>{t(intent.recursive ? "sftp.chmodRecursive" : single ? "sftp.chmod" : "sftp.chmodBatch")}</h2>
-    <p className={`mt-2 ${hintText}`}>{t("sftp.chmodSelectionCount", { count: intent.entries.length })}</p>
-    <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+  return <ModalShell labelledBy={id} onDismiss={permissions.cancel} initialFocusRef={inputRef} returnFocusRef={returnFocusRef} panelClassName="w-full max-w-md">
+    <DialogHeading id={id} heading={t(intent.recursive ? "sftp.chmodRecursive" : single ? "sftp.chmod" : "sftp.chmodBatch")}
+      description={t("sftp.chmodSelectionCount", { count: intent.entries.length })} />
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <label className="block text-sm">{t(single ? "sftp.chmodPrompt" : "sftp.chmodFileMode")}
         <input ref={inputRef} inputMode="numeric" className={control} value={fileMode} disabled={permissions.planning} onChange={(event) => setFileMode(event.target.value)} />
       </label>

@@ -1,11 +1,12 @@
 import { useId, useRef, useState } from "react";
 import { useTranslate } from "../i18n/context";
-import { control, dialogHeading, hintText } from "../ui/form";
+import { control } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { Button } from "../ui/surface";
 import { connectionName } from "./connectionName";
 import type { SFTPLocation } from "./sftpLocation";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 type ComparisonTab = SFTPLocation & { id: string };
 
@@ -37,10 +38,9 @@ export function SFTPCompareTabsDialog({ tabs, currentTabId, onCompare, onDismiss
     onCompare({ alias: firstTab.alias, path: firstTab.path }, { alias: secondTab.alias, path: secondTab.path });
   }
 
-  return <ModalShell labelledBy={id} describedBy={`${id}-hint`} onDismiss={onDismiss} initialFocusRef={initialFocus} panelClassName="w-full max-w-md p-5">
-    <h2 id={id} className={dialogHeading}>{t("sftp.compare.chooseTabsHeading")}</h2>
-    <p id={`${id}-hint`} className={`mt-2 ${hintText}`}>{t("sftp.compare.chooseTabsHint")}</p>
-    <form className="mt-4 space-y-4" onSubmit={(event) => { event.preventDefault(); compare(); }}>
+  return <ModalShell labelledBy={id} describedBy={`${id}-hint`} onDismiss={onDismiss} initialFocusRef={initialFocus} panelClassName="w-full max-w-md">
+    <DialogHeading id={id} heading={t("sftp.compare.chooseTabsHeading")} description={t("sftp.compare.chooseTabsHint")} descriptionId={`${id}-hint`} />
+    <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); compare(); }}>
       <label className="flex flex-col gap-1 text-sm">
         {t("sftp.compare.firstTab")}
         <select ref={initialFocus} className={`${control} min-h-12`} value={firstTabId} disabled={availableTabs.length === 0} onChange={(event) => setFirstTabId(event.target.value)}>

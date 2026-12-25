@@ -2,6 +2,7 @@ import type { MessageKey } from "./en";
 
 export const ja = {
   "ui.moreDetails": "詳細",
+  "dialog.close": "閉じる",
   "codeLoad.failed": "この画面を読み込めませんでした。",
   "codeLoad.failedDetail": "読み込みの途中でネットワークが切り替わった可能性があります。ページを再読み込みしてください。",
   "codeLoad.reloadPage": "ページを再読み込み",
@@ -347,7 +348,6 @@ export const ja = {
   "sftp.leaveDiscard": "破棄して移動",
   "sftp.leaveStay": "編集を続ける",
   "sftp.chooseHostHeading": "接続先を選択",
-  "sftp.closeHostPicker": "接続先の選択を閉じる",
   "sftp.searchHosts": "接続先を検索",
   "sftp.searchHostsPlaceholder": "名前、グループ、ホスト名で検索",
   "sftp.hostViews": "接続先の一覧の表示",
@@ -906,7 +906,6 @@ export const ja = {
   "workspace.broadcastHeading": "接続中のターミナルへ送信",
   "workspace.broadcastDescription":
     "コマンドまたはスニペットを確認してから、接続中の各ターミナルの現在の入力先へ送信します。",
-  "workspace.commandClose": "コマンド送信を閉じる",
   "workspace.commandSource": "コマンドの選択",
   "workspace.adHocCommand": "直接入力",
   "workspace.savedSnippet": "保存済みスニペット",
@@ -1475,7 +1474,6 @@ export const ja = {
   "terminal.openDirectoryInSFTP": "現在のフォルダをSFTPで開く",
   "terminal.forwardDescription":
     "{title}へのSSH接続を使うトンネルを管理します。",
-  "terminal.forwardClose": "閉じる",
   "terminal.forwardList": "転送",
   "terminal.forwardNone": "このセッションで動作中の転送はありません。",
   "terminal.forwardTemporary": "このセッションのみ",
@@ -1595,7 +1593,6 @@ export const ja = {
   "terminal.backgroundChoose": "変更",
   "terminal.backgroundClear": "解除",
   "terminal.backgroundLibrary": "背景画像ライブラリ",
-  "terminal.backgroundClose": "閉じる",
   "terminal.backgroundSearch": "画像を検索",
   "terminal.backgroundLoading": "保存済みの画像を読み込んでいます…",
   "terminal.backgroundLoadFailed": "保存済みの画像を読み込めませんでした。",
@@ -1620,7 +1617,7 @@ export const ja = {
   "terminal.backgroundRenameHint": "拡張子は画像の種類に合わせて自動的に決まります。この画像を使っているターミナル設定も、新しい名前に更新されます。",
   "terminal.backgroundRenameLabel": "新しいファイル名",
   "terminal.backgroundRenameSubmit": "名前を変更",
-  "terminal.backgroundRenameCancel": "キャンセル",
+  "terminal.backgroundCancel": "キャンセル",
   "terminal.backgroundRenameRequired": "ファイル名を入力してください。",
   "terminal.backgroundRenameExists": "同じ名前の背景画像がすでにあります。",
   "terminal.backgroundRenameFailed": "背景画像の名前を変更できませんでした。",
@@ -3136,7 +3133,7 @@ export const ja = {
   "sync.forcePush": "リモートスナップショットを置き換える",
   "sync.forcePushShort": "強制送信",
   "sync.forcePull": "強制受信",
-  "sync.dialogClose": "閉じる",
+  "sync.dialogCancel": "キャンセル",
   "sync.forcePushed": "確認したリモートスナップショットを置き換えました。",
   "sync.forceFailed": "リモートスナップショットを置き換えられませんでした。",
   "sync.push": "{shownMachine}の設定を送信",

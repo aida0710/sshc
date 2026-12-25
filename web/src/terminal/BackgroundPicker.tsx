@@ -5,8 +5,7 @@ import { useEngineApis } from "../shell/engineApis";
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { control, hintText, sectionHeading, sizedControl } from "../ui/form";
-import { Icon } from "../ui/icons";
+import { hintText, sizedControl } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
 import { ModalShell } from "../ui/ModalShell";
 import { PanelState } from "../ui/PanelState";
@@ -17,6 +16,8 @@ import { BackgroundCapacity } from "./BackgroundCapacity";
 import { BackgroundCard } from "./BackgroundCard";
 import { BackgroundThumbnail } from "./BackgroundThumbnail";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
+import { SearchField } from "../ui/SearchField";
 
 type BackgroundApi = Pick<SettingsApi, "terminalBackgrounds" | "addTerminalBackground" | "setTerminalBackgroundCapacity" | "renameTerminalBackground" | "deleteTerminalBackground">;
 
@@ -193,19 +194,13 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
         onDismiss={() => setLibraryOpen(false)}
         returnFocusRef={openButton}
         placement="sheet"
-        panelClassName="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden"
+        layout="bands"
+        panelClassName="max-h-[92vh] w-full max-w-4xl"
       >
-        <header className="flex items-center gap-3 border-b border-line bg-toolbar px-4 py-3">
-          <h3 id="terminal-background-library-heading" className={`${sectionHeading} min-w-0 flex-1`}>{t("terminal.backgroundLibrary")}</h3>
-          <Button onClick={() => setLibraryOpen(false)}>{t("terminal.backgroundClose")}</Button>
-        </header>
+        <DialogHeading id="terminal-background-library-heading" placement="band" heading={t("terminal.backgroundLibrary")} />
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">{t("terminal.backgroundSearch")}</span>
-              <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} className={`${control} pl-9`} placeholder={t("terminal.backgroundSearch")} />
-            </label>
+            <SearchField label={t("terminal.backgroundSearch")} value={query} onChange={setQuery} className="min-w-0 flex-1" />
             <input
               ref={chooser}
               type="file"
@@ -253,8 +248,9 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
           />
           {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
         </div>
-        <ActionArea placement="band" className="bg-toolbar px-4 py-3"
+        <ActionArea placement="band" className="px-4 py-3"
           start={<button type="button" className="text-sm text-ink-muted transition-colors hover:text-ink" onClick={() => setDraft("")}>{t("terminal.backgroundUseNone")}</button>}>
+          <Button onClick={() => setLibraryOpen(false)}>{t("terminal.backgroundCancel")}</Button>
           <Button kind="primary" disabled={busy} onClick={() => { onChange(draft); setLibraryOpen(false); }}>{t("terminal.backgroundUse")}</Button>
         </ActionArea>
       </ModalShell> : null}
@@ -269,7 +265,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
           initialValue={renameTarget.name}
           submitLabel={t("terminal.backgroundRenameSubmit")}
           busyLabel={t("busy.renaming")}
-          cancelLabel={t("terminal.backgroundRenameCancel")}
+          cancelLabel={t("terminal.backgroundCancel")}
           validate={(next) => next === "" ? t("terminal.backgroundRenameRequired") : ""}
           onSubmit={rename}
           onCancel={() => { setRenameProblem(""); setRenameTarget(null); }}
@@ -283,7 +279,7 @@ export function BackgroundPicker({ label, value, onChange, tint, onTintChange, u
           body={<p className="text-sm text-ink-muted">{t("terminal.backgroundDeleteHint", { name: deleteTarget.name })}</p>}
           confirmLabel={t("terminal.backgroundDeleteAction")}
           busyLabel={t("busy.deleting")}
-          cancelLabel={t("terminal.backgroundRenameCancel")}
+          cancelLabel={t("terminal.backgroundCancel")}
           onConfirm={() => drop(deleteTarget.name)}
           onCancel={() => setDeleteTarget(null)}
           busy={busy}

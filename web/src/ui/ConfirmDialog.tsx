@@ -1,9 +1,9 @@
-import { dialogHeading } from "./form";
 import { useRef, type ReactNode, type RefObject } from "react";
 import { ModalShell } from "./ModalShell";
 import { Button, Notice } from "./surface";
 import { usePendingResult } from "./usePendingResult";
 import { ActionArea } from "./ActionArea";
+import { DialogHeading } from "./DialogHeading";
 
 // ConfirmDialog は、取り消せない操作の前に確かめる。
 //
@@ -79,11 +79,9 @@ export function ConfirmDialog({
       initialFocusRef={cancelRef}
       focusesPanel={initialFocus === "panel"}
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
-      panelClassName="flex w-full max-w-sm flex-col gap-3 p-4"
+      panelClassName="w-full max-w-sm"
     >
-      <h2 id={id} className={dialogHeading}>
-        {heading}
-      </h2>
+      <DialogHeading id={id} heading={heading} />
       <div id={bodyId} className="flex flex-col gap-3">{body}</div>
       {error === "" ? null : (
         <Notice tone="danger" id={errorId}>{error}</Notice>

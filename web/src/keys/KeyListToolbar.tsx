@@ -5,6 +5,7 @@ import { Icon } from "../ui/icons";
 import { belowSmallWidthQuery, useMediaQuery } from "../ui/useMediaQuery";
 import type { ListFilter } from "./organizer";
 import { IconButton } from "../ui/IconButton";
+import { SearchField } from "../ui/SearchField";
 
 // KeyListToolbar は、鍵の一覧の節の見出しの右に置く、表示する種類の切り替えと検索欄である。
 // 狭い画面では、フォルダの選択と合わせて3つの欄が並ぶので、検索は虫眼鏡のボタンに折りたたみ、押したら欄を開く。
@@ -36,18 +37,10 @@ export function KeyListToolbar({
             <option value="all">{t("keys.listFilterAll")}</option>
           </select>
         </label>
-        {searchShown ? <label className="relative min-w-0 grow sm:w-72 sm:grow-0">
-          <span className="sr-only">{t("keys.search")}</span>
-          <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-faint" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder={t("keys.searchPlaceholder")}
-            autoFocus={narrow && searchOpened}
-            className={`${control} pl-8`}
-          />
-        </label> : (
+        {searchShown ? (
+          <SearchField label={t("keys.search")} placeholder={t("keys.searchPlaceholder")} value={query} onChange={onQueryChange}
+            autoFocus={narrow && searchOpened} className="min-w-0 grow sm:w-72 sm:grow-0" />
+        ) : (
           <IconButton label={t("keys.search")} size="bar" onClick={() => setSearchOpened(true)} className="ml-auto">
             <Icon name="search" className="size-4" />
           </IconButton>

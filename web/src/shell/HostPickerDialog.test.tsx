@@ -76,13 +76,13 @@ describe("HostPickerDialog", () => {
   it("focuses Close on a phone, so the keyboard does not cover the list", async () => {
     phoneScreen(true);
     openPicker();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close host picker" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toHaveFocus());
   });
 
   it("follows the focus the caller asks for", async () => {
     phoneScreen(false);
     openPicker("close");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close host picker" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toHaveFocus());
   });
 
   it("keeps the keyboard down on a phone even when the caller asks for the search", async () => {

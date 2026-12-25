@@ -3,10 +3,11 @@ import type { AuthenticationRouteChange, AuthenticationRouteChanges } from "../a
 import { useTranslate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import { ActionArea } from "../ui/ActionArea";
-import { dialogHeading, hintText } from "../ui/form";
+import { hintText } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { Button } from "../ui/surface";
 import type { AuthenticationRouteAnswer } from "./confirmAuthenticationRoutes";
+import { DialogHeading } from "../ui/DialogHeading";
 
 const useLabels: Record<AuthenticationRouteChange["uses"][number], MessageKey> = {
   password: "routeConfirm.password",
@@ -33,9 +34,9 @@ export function AuthenticationRouteDialog({ changes, onAnswer }: {
       describedBy={`${headingId}-body`}
       onDismiss={() => onAnswer(null)}
       initialFocusRef={cancelRef}
-      panelClassName="flex max-h-full w-full max-w-lg flex-col gap-3 p-4"
+      panelClassName="w-full max-w-lg"
     >
-      <h2 id={headingId} className={dialogHeading}>{t("routeConfirm.heading", { count: changes.connections.length })}</h2>
+      <DialogHeading id={headingId} heading={t("routeConfirm.heading", { count: changes.connections.length })} />
       <p id={`${headingId}-body`} className="text-sm text-ink-muted">{t("routeConfirm.body")}</p>
       <ul className="flex min-h-0 flex-col overflow-y-auto border-y border-line">
         {changes.connections.map((change) => <ChangedRoute key={change.alias} change={change} />)}

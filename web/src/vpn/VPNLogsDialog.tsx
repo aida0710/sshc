@@ -1,12 +1,12 @@
 import { useCallback, useRef } from "react";
 import type { VPNApi } from "../api/vpn";
 import { useTranslate } from "../i18n/context";
-import { dialogHeading, hintText } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { Button, Notice } from "../ui/surface";
 import { useLoad } from "../ui/useLoad";
 import { ActionArea } from "../ui/ActionArea";
 import { PanelState } from "../ui/PanelState";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // engine がルートを用意した記録と、コンテナの直近の出力を見せる。接続できないときに
 // 最初に見る場所で、ユーザーに docker を直接叩かせないためにある。シークレットは engine の
@@ -34,14 +34,9 @@ export function VPNLogsDialog({
       labelledBy="vpn-logs"
       onDismiss={onClose}
       initialFocusRef={closeRef}
-      panelClassName="flex w-full max-w-3xl flex-col gap-3 p-4"
+      panelClassName="w-full max-w-3xl"
     >
-      <div>
-        <h2 id="vpn-logs" className={dialogHeading}>
-          {t("vpn.logsTitle", { name })}
-        </h2>
-        <p className={`mt-1 ${hintText}`}>{t("vpn.logsHint")}</p>
-      </div>
+      <DialogHeading id="vpn-logs" heading={t("vpn.logsTitle", { name })} description={t("vpn.logsHint")} />
       {failure !== "" ? (
         <Notice tone="danger">{failure}</Notice>
       ) : lines === null ? (

@@ -1,5 +1,4 @@
 import type { DragEvent } from "react";
-import { dialogHeading } from "../ui/form";
 import { useTranslate } from "../i18n/context";
 import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
 import { draggableCursor, dropTargetLook } from "../ui/dragAndDropLook";
@@ -11,6 +10,7 @@ import type { GroupListing } from "./groupListing";
 import type { Notice } from "../api/config";
 import { GroupFolderNotices } from "./GroupFolderNotices";
 import type { ConnectionDrag } from "./useConnectionDrag";
+import { DialogHeading } from "../ui/DialogHeading";
 
 export type ScopeChoice = { kind: "all" } | { kind: "group"; name: string } | { kind: "ungrouped" };
 
@@ -89,17 +89,17 @@ export function GroupSheet({ groups, total, ungrouped, active, onChoose, onCreat
       onDismiss={onClose}
       closeOnOutside
       placement="sheet"
-      panelClassName="flex max-h-[80dvh] w-full max-w-md flex-col"
+      layout="bands"
+      panelClassName="max-h-[80dvh] w-full max-w-md"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
-        <h2 id="group-sheet-heading" className={dialogHeading}>{t("tree.byGroups")}</h2>
-        {onCreate === null ? null : (
-          <Button className="inline-flex items-center gap-1.5" onClick={onCreate}>
+      <DialogHeading id="group-sheet-heading" placement="band" heading={t("tree.byGroups")} close={{ onClose }}
+        actions={onCreate === null ? undefined : (
+          <Button className="sshc-focus-inset inline-flex items-center gap-1.5" onClick={onCreate}>
             <Icon name="plus" className="size-4" />
             {t("tree.newGroup")}
           </Button>
         )}
-      </div>
+      />
       {onDeclare === undefined || folderNotices.length === 0 ? null : (
         <div className="px-3 pt-3">
           <GroupFolderNotices notices={folderNotices} onDeclare={onDeclare} />

@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { useTranslate } from "../i18n/context";
 import { ModalShell } from "../ui/ModalShell";
-import { control, dialogHeading, hintText } from "../ui/form";
+import { control, hintText } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
 import type { MetadataIntent, SFTPMetadataActionsModel } from "./useSFTPMetadataActions";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // SFTP v3 encodes numeric owner IDs as unsigned 32-bit integers.
 const maxSFTPOwnerId = 4294967295;
@@ -50,12 +51,11 @@ function MetadataForm({ intent, actions, returnFocusRef }: {
     if (problem === "") void actions.submit({ name, target, uid: Number(uid), gid: Number(gid) });
   }
 
-  return <ModalShell labelledBy={id} onDismiss={actions.cancel} dismissible={!actions.acting} initialFocusRef={initialFocus} returnFocusRef={returnFocusRef} panelClassName="w-full max-w-md p-5">
-    <h2 id={id} className={dialogHeading}>{heading}</h2>
-    <p className="mt-2 break-all font-mono text-xs text-ink-muted">{path}</p>
-    <p className={`mt-2 ${hintText}`}>{t(intent.kind === "ownership" ? "sftp.ownershipHint" : "sftp.symlinkHint")}</p>
-    {intent.kind === "ownership" ? <p className={`mt-2 ${hintText}`}>{t("sftp.currentOwnership", { uid: intent.entry.uid ?? "—", gid: intent.entry.gid ?? "—" })}</p> : null}
-    <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+  return <ModalShell labelledBy={id} onDismiss={actions.cancel} dismissible={!actions.acting} initialFocusRef={initialFocus} returnFocusRef={returnFocusRef} panelClassName="w-full max-w-md">
+    <DialogHeading id={id} heading={heading} description={<span className="break-all font-mono">{path}</span>} />
+    <p className={hintText}>{t(intent.kind === "ownership" ? "sftp.ownershipHint" : "sftp.symlinkHint")}</p>
+    {intent.kind === "ownership" ? <p className={hintText}>{t("sftp.currentOwnership", { uid: intent.entry.uid ?? "—", gid: intent.entry.gid ?? "—" })}</p> : null}
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       {intent.kind === "createSymlink" ? <label className="block text-sm">{t("sftp.name")}<input ref={initialFocus} className={control} value={name} maxLength={maxSymlinkNameCharacters} disabled={actions.acting} onChange={(event) => setName(event.target.value)} /></label> : null}
       {intent.kind === "ownership" ? <>
         <label className="block text-sm">{t("sftp.uid")}<input ref={initialFocus} className={control} inputMode="numeric" value={uid} disabled={actions.acting} onChange={(event) => setUID(event.target.value)} /></label>

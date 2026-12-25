@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslate, type Translate } from "../i18n/context";
-import { control, dialogHeading, Field } from "../ui/form";
+import { control, Field } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { Button } from "../ui/surface";
 import { literalTextEntry } from "../ui/softKeyboard";
@@ -8,6 +8,7 @@ import { keyBarLabelForbiddenPattern, keyBarTextForbiddenPattern, maxKeyBarLabel
 import type { KeyBarKey } from "./keySequences";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // CustomKey is a key the person makes: what it shows and what it sends.
 export type CustomKey = { label: string; text: string; enter?: boolean };
@@ -48,8 +49,8 @@ export function CustomKeyDialog({ initial, onSubmit, onCancel }: {
 
   return (
     <ModalShell labelledBy="custom-key-heading" placement="sheet" onDismiss={onCancel} initialFocusRef={labelRef}
-      panelClassName="flex w-full max-w-md flex-col gap-4 p-4 sm:p-5">
-      <h2 id="custom-key-heading" className={dialogHeading}>{t("keyBar.customHeading")}</h2>
+      panelClassName="w-full max-w-md">
+      <DialogHeading id="custom-key-heading" heading={t("keyBar.customHeading")} />
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         {/* 誤りは確定のボタンを押したあとだけ出す。補足は誤りのときも残し、誤りの文はその下に出す。 */}
         <Field label={t("keyBar.customLabel")} hint={t("keyBar.customLabelHint", { max: String(maxKeyBarLabelLength) })} error={touched ? problem.label : ""}>

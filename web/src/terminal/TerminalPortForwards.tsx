@@ -15,6 +15,8 @@ import { useToast } from "../ui/useToast";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
+import { DialogHeading } from "../ui/DialogHeading";
+import { Tag } from "../ui/Tag";
 
 type ForwardApi = Pick<TerminalSessionsApi, "startTerminalForward" | "retryTerminalForward" | "stopTerminalForward">;
 type SaveApi = Pick<typeof configApi, "overview" | "host" | "save">;
@@ -126,17 +128,13 @@ export function TerminalPortForwards({
       onDismiss={() => {
         if (!busy && changing === "") onClose();
       }}
-      panelClassName="flex max-h-full w-full max-w-2xl flex-col overflow-hidden"
+      layout="bands"
+      panelClassName="w-full max-w-2xl"
     >
-        <header className="flex items-start gap-3 border-b border-line px-4 py-4 sm:px-5">
-          <div className="min-w-0 grow">
-            <h2 id="terminal-forward-heading" className="text-base font-semibold text-ink">{t("terminal.portForwarding")}</h2>
-            <p className={`mt-1 ${hintText}`}>{t("terminal.forwardDescription", { title })}</p>
-          </div>
-          <Button disabled={busy || changing !== ""} onClick={onClose}>{t("terminal.forwardClose")}</Button>
-        </header>
+        <DialogHeading id="terminal-forward-heading" placement="band" heading={t("terminal.portForwarding")}
+          description={t("terminal.forwardDescription", { title })} close={{ onClose, disabled: busy || changing !== "" }} />
 
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4 sm:p-5">
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4">
           {error === "" ? null : <Notice tone="danger">{error}</Notice>}
           {session.state === "reconnecting" ? <Notice>{t("terminal.forwardPausedReconnect")}</Notice> : null}
 
@@ -150,7 +148,7 @@ export function TerminalPortForwards({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`size-2 rounded-full ${forward.problem === "" ? "bg-live" : "bg-danger"}`} aria-hidden="true" />
                         <span className="text-sm font-medium text-ink">{forwardLabel(t, forward)}</span>
-                        <span className="rounded-sm bg-tree px-1.5 py-0.5 text-3xs text-ink-muted">{t(forward.temporary ? "terminal.forwardTemporary" : "terminal.forwardSaved")}</span>
+                        <Tag>{t(forward.temporary ? "terminal.forwardTemporary" : "terminal.forwardSaved")}</Tag>
                       </div>
                       <p className="mt-1 break-all font-mono text-xs text-ink-muted">{forwardAddress(forward, t)}</p>
                       {forward.temporary || forward.kind === "agent" || forward.problem !== "" ? null : <p className={`mt-1 ${hintText}`}>{t("terminal.forwardSavedStopHint")}</p>}

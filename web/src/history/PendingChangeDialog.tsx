@@ -16,6 +16,7 @@ import { ActionArea } from "../ui/ActionArea";
 import { hintText } from "../ui/form";
 import { CodeSuspense } from "../ui/CodeSuspense";
 import { lazyWithPreload } from "../ui/lazyWithPreload";
+import { DialogHeading } from "../ui/DialogHeading";
 
 const MonacoDiffEditor = lazyWithPreload(() => loadMonacoDiffEditor().then(({ MonacoDiffEditor }) => ({ default: MonacoDiffEditor })));
 
@@ -109,20 +110,16 @@ export function PendingChangeDialog({
     <ModalShell
       labelledBy={headingId}
       onDismiss={onDismiss}
-      panelClassName="flex h-[min(44rem,calc(100dvh-2rem))] w-full max-w-6xl flex-col overflow-hidden"
+      layout="bands"
+      panelClassName="h-[min(44rem,calc(100dvh-2rem))] w-full max-w-6xl"
     >
-      <header className="border-b border-line bg-toolbar px-4 py-3">
-        <h2 id={headingId} className="truncate text-sm font-medium">
-          {t("history.change.heading", { operation: t(historyOperationLabelKey(transaction.operation, transaction.paths)) })}
-        </h2>
-        <p className={`mt-1 ${hintText}`}>
-          {t("history.change.summary", {
-            startedAt: formatDateTime(transaction.startedAt, locale),
-            committed: transaction.committed,
-            total: transaction.paths.length,
-          })}
-        </p>
-      </header>
+      <DialogHeading id={headingId} placement="band"
+        heading={t("history.change.heading", { operation: t(historyOperationLabelKey(transaction.operation, transaction.paths)) })}
+        description={t("history.change.summary", {
+          startedAt: formatDateTime(transaction.startedAt, locale),
+          committed: transaction.committed,
+          total: transaction.paths.length,
+        })} />
       <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[17rem_minmax(0,1fr)] md:grid-rows-1">
         <nav aria-label={t("history.change.files")} className="max-h-40 overflow-auto border-b border-line p-2 md:max-h-none md:border-b-0 md:border-r">
           {files.map((item, index) => (

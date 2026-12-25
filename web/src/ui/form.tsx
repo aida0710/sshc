@@ -52,9 +52,6 @@ export const dangerTextAction =
 // lines wrap.
 export const codeBlock = "overflow-auto rounded-md bg-code-bg p-2 text-xs text-code-fg";
 
-// dialogHeading is the heading of every dialog, so a confirmation and a form read as the same kind of window.
-export const dialogHeading = "text-base font-semibold text-ink";
-
 export const fieldLabel = "text-xs text-ink-muted";
 export const hintText = "text-xs text-ink-muted";
 // fieldErrorText と fieldNoticeText は、入力欄の下や欄を並べたまとまりの下に出す1行の文の字。誤りは赤、注意

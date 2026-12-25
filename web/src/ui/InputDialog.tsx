@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { usePendingResult } from "./usePendingResult";
-import { control, dialogHeading, Field, hintText } from "./form";
+import { control, Field } from "./form";
 import { Button, Notice } from "./surface";
 import { ModalShell } from "./ModalShell";
 import { hasOnScreenKeyboard, type asciiTextEntry } from "./softKeyboard";
 import { ActionArea } from "./ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 import { useSelectAllOnFirstFocus } from "./selectAllOnFocus";
+import { DialogHeading } from "./DialogHeading";
 
 // InputDialog は、名前など1つの値を尋ねる。
 //
@@ -82,12 +83,9 @@ export function InputDialog({
       dismissible={!submitting}
       initialFocusRef={inputRef}
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
-      panelClassName="flex w-full max-w-md flex-col gap-4 p-4 sm:p-5"
+      panelClassName="w-full max-w-md"
     >
-      <div>
-        <h2 id={id} className={dialogHeading}>{heading}</h2>
-        {description === undefined ? null : <div id={descriptionId} className={`mt-1 ${hintText}`}>{description}</div>}
-      </div>
+      <DialogHeading id={id} heading={heading} description={description} descriptionId={descriptionId} />
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {

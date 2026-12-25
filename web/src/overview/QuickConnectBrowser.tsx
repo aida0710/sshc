@@ -8,7 +8,6 @@ import {
   type BrowserServer,
 } from "../connections/connectionBrowser";
 import { useLanguage } from "../i18n/context";
-import { control } from "../ui/form";
 import { Segmented } from "../ui/surface";
 import { compareText } from "../ui/compareText";
 import { Icon } from "../ui/icons";
@@ -24,9 +23,9 @@ import { WorkingMark } from "../ui/WorkingMark";
 import { formatDateTime } from "../ui/format";
 import { resultCountText } from "../connections/resultCount";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
-import { literalTextEntry } from "../ui/softKeyboard";
 import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
 import { stuckToTopClass, useStuckToTop } from "../ui/useStuckToTop";
+import { SearchField } from "../ui/SearchField";
 
 type QuickConnectBrowserProps = {
   // heading は、ページの見出し（と、その下の知らせ）。検索と同じ、一覧をスクロールしても上に残る所に置く。
@@ -266,28 +265,24 @@ export function QuickConnectBrowser({
   const filters = (
     <div className="flex flex-col gap-3">
       <div className={mobile ? "flex" : "grid grid-cols-[minmax(0,1fr)_auto] gap-2"}>
-        <label className="relative min-w-0 flex-1">
-          <span className="sr-only">{t("home.search")}</span>
-          <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-faint" />
-          <input {...literalTextEntry}
-            type="search"
-            value={query}
-            aria-controls={servers.length === 0 ? undefined : connectionListId}
-            aria-activedescendant={searching && selectedIndex >= 0 ? cardId(selectedIndex) : undefined}
-            onChange={(event) => { setQuery(event.currentTarget.value); setChosenKey(""); }}
-            onKeyDown={(event) => {
-              if (!searching) return;
-              navigateResultsFromKeyboard(event, {
-                count: servers.length,
-                selected: selectedIndex,
-                onSelect: selectWithArrow,
-                onChoose: (index) => connectTo(servers[index]!),
-              });
-            }}
-            placeholder={t("hostSearch.placeholder")}
-            className={`${control} min-h-10 w-full pl-8 md:min-h-0`}
-          />
-        </label>
+        <SearchField
+          label={t("home.search")}
+          value={query}
+          aria-controls={servers.length === 0 ? undefined : connectionListId}
+          aria-activedescendant={searching && selectedIndex >= 0 ? cardId(selectedIndex) : undefined}
+          onChange={(text) => { setQuery(text); setChosenKey(""); }}
+          onKeyDown={(event) => {
+            if (!searching) return;
+            navigateResultsFromKeyboard(event, {
+              count: servers.length,
+              selected: selectedIndex,
+              onSelect: selectWithArrow,
+              onChoose: (index) => connectTo(servers[index]!),
+            });
+          }}
+          placeholder={t("hostSearch.placeholder")}
+          className="min-w-0 flex-1"
+        />
         {mobile ? null : <div className="flex">{viewSwitch}</div>}
       </div>
 

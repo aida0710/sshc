@@ -1,4 +1,3 @@
-import { dialogHeading } from "../ui/form";
 import { useEffect, useId, useRef } from "react";
 import type { UpdateJob } from "../api/update";
 import { useTranslate } from "../i18n/context";
@@ -8,6 +7,7 @@ import { updateJobMessage } from "./updateMessage";
 import { rememberShownUpdateResult } from "./updateResultShown";
 import { isUpdateActive } from "./useUpdateStatus";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 export function UpdateResultDialog({ job, onClose }: { job: UpdateJob; onClose: () => void }) {
   const t = useTranslate();
@@ -26,9 +26,9 @@ export function UpdateResultDialog({ job, onClose }: { job: UpdateJob; onClose: 
       describedBy={bodyId}
       onDismiss={onClose}
       initialFocusRef={closeRef}
-      panelClassName="flex w-full max-w-sm flex-col gap-3 p-4"
+      panelClassName="w-full max-w-sm"
     >
-      <h2 id={headingId} className={dialogHeading}>{t("update.resultTitle")}</h2>
+      <DialogHeading id={headingId} heading={t("update.resultTitle")} />
       <p id={bodyId} role="status" className="text-sm text-ink-muted">
         {t(updateJobMessage(job), { version: job.installedVersion ?? job.target })}
       </p>
