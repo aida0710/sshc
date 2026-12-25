@@ -4193,6 +4193,8 @@ export const ja = {
   "conversation.answerInTerminal": "ターミナルで回答",
   "conversation.invisibleCharactersShown": "不可視文字を<U+…>の形で表示しています。",
   "conversation.stop": "停止",
+  "conversation.stopping": "停止中",
+  "conversation.stopUnconfirmed": "停止を確認できませんでした。ターミナルを確認してください。",
   "conversation.stopped": "作業を中断しました",
   "conversation.questionMultiSelect": "複数選択できます。",
   "conversation.sendAnswers": "回答を送信",

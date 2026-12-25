@@ -13,9 +13,11 @@ const runningTimeRefreshMs = 1000;
 // しか出ないので、ターミナルの画面から読んだ、書きかけの返事と API の再試行を足す。読めていなければ、作業中とだけ言う。
 //
 // 会話は読み上げの領域（role="log"）の中にある。1秒ごとに変わる時間と、書くたびに変わる返事は、読み上げに出さない。
-export function TurnProgress({ turn, startedAt, replyOnRecord }: {
+export function TurnProgress({ turn, stopping, startedAt, replyOnRecord }: {
   // turn は、ターミナルの画面から読んだ進み具合である。読めていなければ null。
   turn: Extract<ClaudeCodeTurn, { kind: "retrying" | "replying" }> | null;
+  // stopping は、止める操作を送って、止まるのを待っているかである。
+  stopping: boolean;
   // startedAt は、作業を始めた時刻である。
   startedAt: string;
   // replyOnRecord は、会話の最後の発言が返事かである。書き終えた返事は、画面に残っているうちに記録へも出るので、
@@ -32,9 +34,9 @@ export function TurnProgress({ turn, startedAt, replyOnRecord }: {
       ) : null}
       {/* 発言ではないので、上下に少し間を足して、前の発言と入力欄から離す。 */}
       <div className="py-1">
-        {turn?.kind === "retrying"
+        {turn?.kind === "retrying" && !stopping
           ? <ApiRetryPill retry={turn} />
-          : <WorkingStatusPill label={t("terminal.programStatusWorking")} detail={<RunningTime since={startedAt} />} />}
+          : <WorkingStatusPill label={t(stopping ? "conversation.stopping" : "terminal.programStatusWorking")} detail={<RunningTime since={startedAt} />} />}
       </div>
     </>
   );

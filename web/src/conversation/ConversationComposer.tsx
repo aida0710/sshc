@@ -44,7 +44,7 @@ const removeDisc = "flex size-5 items-center justify-center rounded-full border 
 // 欄と、画像のボタンと、送信を1枚のカードに入れ、文が2行目に入るとボタンを欄の下の段に分けて、カードごと上へ伸ばす。
 // Claude Code が作業しているあいだは、送信の代わりに止めるボタンが出て、文を打つと送信に戻る（送った文は Claude Code
 // が順番を待たせる）。画像は、左下のボタンか、欄への貼り付けで付ける。
-export function ConversationComposer({ field, text, sendable, placeholder, enterSends, working, awaiting, images, handingOverImages, fieldTextSize, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
+export function ConversationComposer({ field, text, sendable, placeholder, enterSends, working, stopping, awaiting, images, handingOverImages, fieldTextSize, onChange, onSubmit, onStop, onSendCommand, onAttachImages, onRemoveImage }: {
   // field は、文を打つ欄を入れる ref である。
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -56,6 +56,8 @@ export function ConversationComposer({ field, text, sendable, placeholder, enter
   // Ctrl+Enter（macOS は ⌘+Enter）は、どちらでも送る。
   enterSends: boolean;
   working: boolean;
+  // stopping は、止める操作を送って、止まるのを待っているかである。そのあいだは、もう一度止めさせない。
+  stopping: boolean;
   // awaiting は、Claude Code がユーザーの返事を待っているときの、待っているものである。待っていなければ null。
   // 待っているあいだにターミナルへ送ったものは、その確認が受け取る。許可の確認では Enter が「はい」になるので、
   // 入力欄からは送らない。問いは打った文を答えとして受け取るので送れる。コマンドは、どちらのあいだも送らない。
@@ -198,7 +200,7 @@ export function ConversationComposer({ field, text, sendable, placeholder, enter
             }} />
           {showsStop ? (
             // icon-button-exempt: 入力欄のカードの右下の丸いボタン。止める印は四角で、アイコンではない。
-            <button type="button" aria-label={t("conversation.stop")} className={`${cornerButton} right-0`} onClick={onStop}>
+            <button type="button" aria-label={t(stopping ? "conversation.stopping" : "conversation.stop")} disabled={stopping} onClick={onStop} className={`${cornerButton} right-0 disabled:opacity-50`}>
               <span className={`${buttonDisc} border border-line bg-card`}>
                 <span aria-hidden="true" className="size-3 rounded-[2px] border-2 border-ink" />
               </span>

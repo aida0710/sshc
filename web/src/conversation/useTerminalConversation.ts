@@ -188,6 +188,7 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
       if (opensMenu) setAnsweringInTerminal(true);
     },
     stop: () => void stoppedPrompt.stop(lastPromptOnRecord(conversation)),
+    reportStopUnconfirmed: () => notice(t("conversation.stopUnconfirmed")),
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
     allow: () => sendInput("1"),
     deny: () => sendKey({ key: "Escape" }),
