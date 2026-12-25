@@ -12,6 +12,8 @@ const paneBorders = /[│┃║]/u;
 const permissionHeadings = ["Do you want", "Would you like to proceed?", "Exit plan mode?"];
 // ruleRow は、Claude Code がペインを横切って描く線か、上下に分けたペインの境目である。
 const ruleRow = /^ *[─╌]/u;
+// rightMargin は、Claude Code が選択肢の文を折り返すときに、画面の右の端に空ける桁数である（2.1.358 で確認）。
+const rightMargin = 1;
 // inputMark は、Claude Code がユーザーの次のメッセージを受け取る行の先頭である。確認を出しているあいだは出ない。
 const inputMark = "❯";
 
@@ -119,15 +121,16 @@ function isContinuation(row: string, textColumn: number): boolean {
 // followOption は、選択肢の下の行を、折り返した続きならその選択肢の文につなぎ、そうでなければ説明の行として読み飛ばす。
 // Claude Code は、次の語が前の行に入るなら前の行に置き、入らないときだけ次の行へ送る。1行より長い語は、行の端で切る。
 function followOption(block: OptionBlock, row: string, columns: number) {
+  const usable = columns - rightMargin;
   const previous = block.lastRow;
   const text = row.slice(block.textColumn);
   const firstWord = text.split(" ")[0]!;
-  if (previous === null || previous.length + 1 + firstWord.length <= columns) {
+  if (previous === null || previous.length + 1 + firstWord.length <= usable) {
     block.lastRow = null;
     return;
   }
   const lastWord = previous.split(" ").at(-1)!;
-  const wordCut = previous.length >= columns && lastWord.length + firstWord.length > columns - block.textColumn;
+  const wordCut = previous.length >= usable && lastWord.length + firstWord.length > columns - block.textColumn;
   block.labels[block.labels.length - 1] += (wordCut ? "" : " ") + text;
   block.lastRow = row;
 }

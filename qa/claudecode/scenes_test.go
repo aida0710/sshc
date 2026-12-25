@@ -48,6 +48,8 @@ var (
 	// 省いて出す低い画面である。
 	questionSizes = []screenSize{{80, 24}, {60, 24}, {40, 24}, {30, 24}, {80, 9}}
 	desktopOnly   = []screenSize{{80, 24}}
+	// permissionSizes の46桁は、幅 412px のスマホの桁数である。許可の選択肢の折り返しで、次の語がちょうど右の端まで届く。
+	permissionSizes = []screenSize{{80, 24}, {46, 24}, {40, 24}}
 )
 
 // question は、AskUserQuestion の input の中の、問い1つである。
@@ -207,6 +209,9 @@ func opensMenu(command string) scene {
 	}
 }
 
+// longWordCommand は、選択肢の文に、1行に収まらない長い語が入るコマンドである。
+const longWordCommand = "/srv/pelican/releases/2026-12-25-with-a-very-long-directory-name-that-does-not-fit/publish.sh --all"
+
 // manualMode は、ツールを使う前に毎回許可を求めさせる。既定のモードは、多くのツールを自分で許可する。
 var manualMode = []string{"--permission-mode", "default"}
 
@@ -249,10 +254,13 @@ var scenes = []scene{
 		s.press("1", "1. [✔]")
 		s.press(rightArrow, "1. Submit answers")
 	}},
-	{name: "bash", folder: folderPermission, sizes: desktopAndPhone, arguments: manualMode,
+	{name: "bash", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
 		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": "npm publish", "description": "Publish"}}),
 		play:     func(s *session) { s.ask("publish it", "3. ") }},
-	{name: "write", folder: folderPermission, sizes: desktopAndPhone, arguments: manualMode,
+	{name: "bash-long-word", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
+		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": longWordCommand, "description": "Read a file"}}),
+		play:     func(s *session) { s.ask("read it", "3. ") }},
+	{name: "write", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
 		messages: replies(toolUse{name: "Write", input: map[string]string{"file_path": "hello.txt", "content": "hello\n"}}),
 		play:     func(s *session) { s.ask("write it", "3. No") }},
 	{name: "plan", folder: folderPermission, sizes: desktopAndPhone, arguments: []string{"--permission-mode", "plan"},
