@@ -7,6 +7,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { Button, Notice } from "../ui/surface";
 import { ActionArea } from "../ui/ActionArea";
 import { PanelState } from "../ui/PanelState";
+import { DialogHeading } from "../ui/DialogHeading";
 
 type RevealDialogProps = {
   keyId: string;
@@ -46,38 +47,34 @@ export function RevealDialog({ keyId, relativePath, api, onClose }: RevealDialog
       labelledBy="reveal-heading"
       onDismiss={close}
       initialFocusRef={showButton}
-      panelClassName="w-full max-w-2xl p-4 sm:p-5"
+      panelClassName="w-full max-w-2xl"
     >
-      <h3 id="reveal-heading" className="font-medium">
-        {t("reveal.heading", { path: relativePath })}
-      </h3>
+      <DialogHeading id="reveal-heading" heading={t("reveal.heading", { path: relativePath })} />
       {state === "confirm" && (
         <>
-          <div className="mt-3"><Notice live={false}>{t("reveal.warning")}</Notice></div>
-          <MoreDetails className="mt-2">{t("reveal.warningMore")}</MoreDetails>
+          <Notice live={false}>{t("reveal.warning")}</Notice>
+          <MoreDetails>{t("reveal.warningMore")}</MoreDetails>
         </>
       )}
       {state === "loading" && (
-        <PanelState layout="line" tone="loading" title={t("reveal.requesting")} className="mt-2" />
+        <PanelState layout="line" tone="loading" title={t("reveal.requesting")} />
       )}
       {state === "shown" && (
         <>
-          <pre aria-label={t("reveal.privateKeyLabel")} className="mt-4 overflow-x-auto rounded-md bg-canvas p-4 text-xs">
+          <pre aria-label={t("reveal.privateKeyLabel")} className="overflow-x-auto rounded-md bg-canvas p-4 text-xs">
             {material}
           </pre>
 
-          <div className="mt-2">
+          <div>
             <CopyButton value={material} labelKey="copy.privateKey" />
           </div>
         </>
       )}
       {state === "error" && (
-        <div className="mt-2">
-          <Notice tone="danger">{t("reveal.failed")}</Notice>
-        </div>
+        <Notice tone="danger">{t("reveal.failed")}</Notice>
       )}
       {/* 確かめる間は、確認のダイアログと同じく［閉じる］［秘密鍵を表示］を1つの行に並べる。 */}
-      <ActionArea placement="inline" className="mt-4">
+      <ActionArea placement="inline">
         <Button onClick={close}>
           {t("reveal.close")}
         </Button>

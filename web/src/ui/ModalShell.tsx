@@ -4,6 +4,16 @@ import { useDismissibleLayer, type DismissReason } from "./useDismissibleLayer";
 
 type ModalPlacement = "center" | "sheet" | "palette" | "fullscreen";
 
+// ModalLayout は、枠の中の並べ方。DialogHeading と ActionArea の置き場所と対になる。
+// - inline: 見出し、中身、ボタンの行を、同じ余白の中に上から並べる。確認や短い入力。
+// - bands: 見出しとボタンの行を、枠の端まで届く帯として上と下に固定し、あいだの中身だけをスクロールする。
+type ModalLayout = "inline" | "bands";
+
+const panelLayouts: Record<ModalLayout, string> = {
+  inline: "flex flex-col gap-3 p-4",
+  bands: "flex flex-col overflow-hidden",
+};
+
 // fullscreen gives the panel the whole screen, as a phone shows a picture; the panel says how it fills it.
 const placementClasses: Record<ModalPlacement, string> = {
   center: "items-center justify-center p-4",
@@ -25,6 +35,7 @@ export function ModalShell({
   raisesKeyboard = false,
   returnFocusRef,
   placement = "center",
+  layout = "inline",
   panelClassName = "w-full max-w-lg",
   backdropClassName = "",
   zIndexClassName = "z-50",
@@ -44,6 +55,8 @@ export function ModalShell({
   raisesKeyboard?: boolean;
   returnFocusRef?: RefObject<HTMLElement | null>;
   placement?: ModalPlacement;
+  layout?: ModalLayout;
+  // panelClassName は、枠の幅と高さ。中の並べ方は layout で決める。
   panelClassName?: string;
   backdropClassName?: string;
   zIndexClassName?: string;
@@ -78,7 +91,7 @@ export function ModalShell({
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         // 枠に置いたフォーカスは、操作する部品を指していない。ブラウザの既定の枠線は出さない。
-        className={`sshc-card sshc-modal-panel border border-control-line bg-card shadow-overlay outline-none ${panelClassName}`}
+        className={`sshc-card sshc-modal-panel border border-control-line bg-card shadow-overlay outline-none ${panelLayouts[layout]} ${panelClassName}`}
       >
         {children}
       </section>

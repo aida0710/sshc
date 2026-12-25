@@ -7,6 +7,7 @@ import { Button, Notice } from "../ui/surface";
 import { inspectTerminalPaste, removeFinalTerminalLineBreak, type TerminalPasteRisk } from "./pasteGuard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
+import { DialogHeading } from "../ui/DialogHeading";
 
 const riskMessageKeys = {
   "line-break": "terminal.pasteRiskLineBreak",
@@ -38,11 +39,9 @@ export function TerminalPasteDialog({
       describedBy={descriptionId}
       onDismiss={onCancel}
       initialFocusRef={cancel}
-      panelClassName="flex max-h-[90dvh] overflow-y-auto w-full max-w-2xl flex-col gap-3 p-4"
+      panelClassName="max-h-[90dvh] w-full max-w-2xl"
     >
-      <h2 id={headingId} className="text-base font-semibold text-ink">
-        {t("terminal.pasteHeading", { target })}
-      </h2>
+      <DialogHeading id={headingId} heading={t("terminal.pasteHeading", { target })} />
       <p id={descriptionId} className="text-sm text-ink-muted">
         {t("terminal.pasteDescription", { lines: String(inspection.lineCount) })}
       </p>

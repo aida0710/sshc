@@ -1,10 +1,9 @@
 import { useMemo, useRef } from "react";
 import { useTranslate } from "../i18n/context";
 import { compareText } from "../ui/compareText";
-import { control } from "../ui/form";
-import { Icon } from "../ui/icons";
-import { asciiTextEntry } from "../ui/softKeyboard";
 import { scrollFade, useScrollGoesOn } from "../ui/useScrollGoesOn";
+import { SearchField } from "../ui/SearchField";
+import { asciiTextEntry } from "../ui/softKeyboard";
 
 // quietAction は、枠も地も無い文字だけのボタンである。行の端の補助の操作に使う。
 const quietAction =
@@ -40,18 +39,7 @@ export function ConnectionChecklist({ aliases, selected, query, searchLabel, sea
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="relative block w-full sm:w-80">
-          <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-faint" />
-          <input {...asciiTextEntry}
-            type="search"
-            aria-label={searchLabel}
-            value={query}
-            disabled={disabled}
-            placeholder={searchPlaceholder}
-            onChange={(event) => onQueryChange(event.target.value)}
-            className={`${control} pl-8`}
-          />
-        </span>
+        <SearchField {...asciiTextEntry} label={searchLabel} placeholder={searchPlaceholder} value={query} disabled={disabled} onChange={onQueryChange} className="w-full sm:w-80" />
         {choices.length === 0 ? null : (
           <div className="ml-auto flex flex-wrap items-center gap-1">
             <span aria-live="polite" className="mr-1 text-xs text-ink-muted">

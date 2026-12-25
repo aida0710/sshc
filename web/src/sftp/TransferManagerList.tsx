@@ -174,9 +174,11 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
         </div>
       )}
       <div className={`relative flex min-w-0 shrink-0 items-center ${compactViewport ? "min-h-14 flex-wrap border-b border-line px-3 py-1" : "min-h-10 gap-2.5 px-3.5 py-1 text-ink-muted"}`}>
+        {/* dialog-heading-exempt: PCの下のドックと同じ行で、合計と操作のボタンの横に並ぶ。見出しの字の大きさでは、スマホの幅で切れる。 */}
         {compactViewport ? <h3 id={headingId} className="min-w-0 flex-1 truncate font-medium">{t("sftp.manager.heading")}</h3> : (
         <button type="button" aria-label={t(collapsed ? "sftp.manager.expand" : "sftp.manager.collapse")} aria-describedby={`${headingId}-summary`} aria-expanded={!collapsed} aria-controls={`${headingId}-jobs`} onClick={() => changeView({ collapsed: !collapsed })} className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left hover:text-accent">
           <DisclosureChevron expanded={!collapsed} className="size-3" />
+          {/* dialog-heading-exempt: シートでなくドックの見出し。 */}
           <h3 id={headingId} className={`${collapsed ? "text-ink-muted" : "text-ink"} shrink-0 truncate font-medium`}>{t("sftp.manager.heading")}</h3>
           <TransferQueueSummary summary={summary} id={`${headingId}-summary`} compact />
         </button>
@@ -254,7 +256,7 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
           {summary.totalBytes > 0 ? <span aria-hidden="true" className="absolute bottom-0 left-0 h-0.5 rounded-full bg-accent transition-[width]" style={{ width: `${summary.progress}%` }} /> : null}
         </button>
       </div>}
-      <ModalShell open={sheetOpen} labelledBy={headingId} onDismiss={dismissSheet} closeOnOutside initialFocusRef={closeSheet} returnFocusRef={dockTrigger} placement="sheet" panelClassName="flex h-[min(36rem,85dvh)] max-h-full w-full max-w-2xl flex-col overflow-hidden">
+      <ModalShell open={sheetOpen} labelledBy={headingId} onDismiss={dismissSheet} closeOnOutside initialFocusRef={closeSheet} returnFocusRef={dockTrigger} placement="sheet" layout="bands" panelClassName="h-[min(36rem,85dvh)] max-h-full w-full max-w-2xl">
         {content}
       </ModalShell>
     </>

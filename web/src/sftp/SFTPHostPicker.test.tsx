@@ -76,7 +76,7 @@ describe("SFTPHostPicker", () => {
     render(<SFTPHostPicker aliases={["edge", "mirage"]} hosts={hosts} value="" compact loadRecent={async () => ({ connections: [] })} onChange={onChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Host" }));
     expect(screen.getByRole("searchbox", { name: "Search connections" })).not.toHaveFocus();
-    expect(screen.getByRole("button", { name: "Close host picker" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: /edge/ }));
     expect(onChange).toHaveBeenCalledWith("edge");
   });

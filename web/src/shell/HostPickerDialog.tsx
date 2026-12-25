@@ -8,13 +8,13 @@ import { compareText } from "../ui/compareText";
 import { Icon } from "../ui/icons";
 import { formatDateTime } from "../ui/format";
 import { ModalShell } from "../ui/ModalShell";
-import { activateTabFromKeyboard } from "../ui/tabKeyboard";
 import { mobileViewportQuery, useMediaQuery } from "../ui/useMediaQuery";
 import { navigateResultsFromKeyboard, revealResult } from "../ui/searchResultKeyboard";
-import { literalTextEntry } from "../ui/softKeyboard";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { useEngineApis } from "./engineApis";
-import { IconButton } from "../ui/IconButton";
+import { DialogHeading } from "../ui/DialogHeading";
+import { SearchField } from "../ui/SearchField";
+import { SegmentedTabs } from "../ui/SegmentedTabs";
 
 type HostChoice = { alias: string; group: string; hostName: string; user: string };
 
@@ -35,7 +35,11 @@ type RowProps = {
   choose: () => void;
 };
 
+type HostView = "recent" | "groups";
+
+const resultsId = "host-picker-results";
 const resultId = (index: number) => `host-picker-result-${index}`;
+const viewTabId = (view: HostView) => `host-picker-${view}-tab`;
 
 const noHosts: HostEntry[] = [];
 const noLocal: LocalChoice[] = [];
@@ -90,7 +94,7 @@ export function HostPickerDialog({
   const [query, setQuery] = useState("");
   // selected は、打って絞り込んだ結果のうち、Enter で開くもの。
   const [selected, setSelected] = useState(0);
-  const [view, setView] = useState<"recent" | "groups">("groups");
+  const [view, setView] = useState<HostView>("groups");
   const [recent, setRecent] = useState<RecentConnection[]>([]);
   const mobileLayout = useMediaQuery(mobileViewportQuery);
   const focusFirst = initialFocus ?? (mobileLayout ? "close" : "search");
@@ -112,7 +116,6 @@ export function HostPickerDialog({
     for (const host of matches) result.set(host.group, [...(result.get(host.group) ?? []), host]);
     return result;
   }, [matches]);
-  const views = recentChoices.length === 0 ? (["groups"] as const) : (["recent", "groups"] as const);
 
   useEffect(() => {
     if (!open) return;
@@ -194,65 +197,36 @@ export function HostPickerDialog({
       initialFocusRef={focusFirst === "close" ? closeButton : search}
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
       placement="palette"
-      panelClassName="flex max-h-[76vh] w-full max-w-xl flex-col overflow-hidden"
+      layout="bands"
+      panelClassName="max-h-[76vh] w-full max-w-xl"
     >
-      <div className="border-b border-line p-3">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="host-picker-heading" className="font-semibold">{heading}</h2>
-          <IconButton ref={closeButton} label={t("sftp.closeHostPicker")} size="panel" onClick={close}>
-            <Icon name="close" className="size-4" />
-          </IconButton>
-        </div>
-        <label className="relative block">
-          <span className="sr-only">{t("sftp.searchHosts")}</span>
-          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-          <input {...literalTextEntry}
-            ref={search}
-            type="search"
-            aria-label={t("sftp.searchHosts")}
-            value={query}
-            aria-controls="host-picker-results"
-            aria-activedescendant={results[selected] === undefined ? undefined : resultId(selected)}
-            onChange={(event) => searchFor(event.target.value)}
-            onKeyDown={(event) => navigateResultsFromKeyboard(event, {
-              count: results.length,
-              selected,
-              onSelect: (index) => { setSelected(index); revealResult(resultId(index)); },
-              onChoose: (index) => { if (results[index] !== undefined) choose(results[index]); },
-            })}
-            placeholder={t(direct === undefined ? "sftp.searchHostsPlaceholder" : "terminal.newSessionSearch")}
-            className="w-full rounded-md border border-control-line bg-control py-2 pl-9 pr-3 text-sm"
-          />
-        </label>
+      <DialogHeading id="host-picker-heading" placement="band" heading={heading} close={{ onClose: close, ref: closeButton }}>
+        <SearchField
+          ref={search}
+          label={t("sftp.searchHosts")}
+          value={query}
+          aria-controls={resultsId}
+          aria-activedescendant={results[selected] === undefined ? undefined : resultId(selected)}
+          onChange={searchFor}
+          onKeyDown={(event) => navigateResultsFromKeyboard(event, {
+            count: results.length,
+            selected,
+            onSelect: (index) => { setSelected(index); revealResult(resultId(index)); },
+            onChoose: (index) => { if (results[index] !== undefined) choose(results[index]); },
+          })}
+          placeholder={t(direct === undefined ? "sftp.searchHostsPlaceholder" : "terminal.newSessionSearch")}
+        />
         {normalized === "" ? (
-          <div className="mt-3 flex gap-1 rounded-md bg-toolbar p-1" role="tablist" aria-label={t("sftp.hostViews")}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "recent"}
-              tabIndex={view === "recent" ? 0 : -1}
-              disabled={recentChoices.length === 0}
-              onClick={() => setView("recent")}
-              onKeyDown={(event) => activateTabFromKeyboard(event, { index: 0, values: views, onActivate: setView })}
-              className={`grow rounded-md px-3 py-1.5 text-sm ${view === "recent" ? "bg-card shadow-card" : "text-ink-muted"}`}
-            >
-              {t("sftp.recentHosts")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "groups"}
-              tabIndex={view === "groups" ? 0 : -1}
-              onClick={() => setView("groups")}
-              onKeyDown={(event) => activateTabFromKeyboard(event, { index: views.length - 1, values: views, onActivate: setView })}
-              className={`grow rounded-md px-3 py-1.5 text-sm ${view === "groups" ? "bg-card shadow-card" : "text-ink-muted"}`}
-            >
-              {t("sftp.hostGroups")}
-            </button>
+          <div className="mt-3">
+            <SegmentedTabs stretch label={t("sftp.hostViews")} value={view} onChange={setView} tabId={viewTabId} panelId={resultsId}
+              tabs={[
+                { value: "recent", label: t("sftp.recentHosts"), disabled: recentChoices.length === 0 },
+                { value: "groups", label: t("sftp.hostGroups") },
+              ]} />
           </div>
         ) : null}
-      </div>
-      <div id="host-picker-results" className="min-h-0 overflow-y-auto p-2">
+      </DialogHeading>
+      <div id={resultsId} {...(normalized === "" ? { role: "tabpanel", "aria-labelledby": viewTabId(view) } : {})} className="min-h-0 overflow-y-auto p-2">
         {directRows.length === 0 ? null : (
           <div className={localRows.length + matchedRows.length === 0 ? "" : "mb-2 border-b border-line pb-2"}>{directRows.map(renderRow)}</div>
         )}

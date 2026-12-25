@@ -30,6 +30,7 @@ export function SFTPCompactSearch({ search, recursive, disabled, onOptions }: {
 }) {
   const t = useTranslate();
   return <>
+    {/* search-field-exempt: スマホのバーの行そのものが欄なので、虫眼鏡を持たず、バーの高さ（48px）にする。 */}
     <input {...literalTextEntry} ref={search.searchInput} type="search"
       aria-label={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filter")}
       placeholder={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filterPlaceholder")}

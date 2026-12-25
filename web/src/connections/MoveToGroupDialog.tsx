@@ -7,6 +7,7 @@ import { Button, Notice } from "../ui/surface";
 import { usePendingResult } from "../ui/usePendingResult";
 import type { GroupListing } from "./groupListing";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 type MoveToGroupDialogProps = {
   // 動かす接続先の名前。1件なら見出しに名前を出す。
@@ -41,11 +42,11 @@ export function MoveToGroupDialog({ aliases, groups, currentGroup, onPick, onCan
       dismissible={!move.pending}
       closeOnOutside
       placement="sheet"
-      panelClassName="flex max-h-[80dvh] w-full max-w-md flex-col"
+      layout="bands"
+      panelClassName="max-h-[80dvh] w-full max-w-md"
     >
-      <h2 id="move-to-group-heading" className="border-b border-line px-4 py-3 text-base font-semibold text-ink">
-        {aliases.length === 1 ? t("moveDialog.headingOne", { alias: aliases[0] ?? "" }) : t("moveDialog.heading", { count: aliases.length })}
-      </h2>
+      <DialogHeading id="move-to-group-heading" placement="band"
+        heading={aliases.length === 1 ? t("moveDialog.headingOne", { alias: aliases[0] ?? "" }) : t("moveDialog.heading", { count: aliases.length })} />
       <ul className="min-h-0 flex-1 overflow-y-auto p-2">
         {rows.map((row) => {
           const moving = move.pending && picked === row.name;

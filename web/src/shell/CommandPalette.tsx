@@ -309,13 +309,16 @@ export function CommandPalette({
       {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
       placement="palette"
       zIndexClassName="z-palette"
-      panelClassName="flex max-h-[72vh] w-full max-w-2xl flex-col overflow-hidden"
+      layout="bands"
+      panelClassName="max-h-[72vh] w-full max-w-2xl"
     >
+        {/* dialog-heading-exempt: 上の行そのものが検索欄なので、見出しは読み上げだけにする。 */}
         <h2 id="command-palette-heading" className="sr-only">{t("palette.heading")}</h2>
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line pl-3 pr-1 desktop-layout:pr-3">
           <label className="flex h-full min-w-0 flex-1 items-center gap-2">
             <Icon name="search" className="h-4 w-4 text-ink-muted" />
             <span className="sr-only">{t("palette.heading")}</span>
+            {/* search-field-exempt: 上の行そのものが欄なので、欄の枠を持たない。 */}
             <input {...literalTextEntry}
               ref={input}
               type="search"

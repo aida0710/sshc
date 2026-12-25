@@ -9,6 +9,7 @@ import { useSFTPTextComparison, type TextComparisonSide } from "./useSFTPTextCom
 import { ActionArea } from "../ui/ActionArea";
 import { CodeSuspense } from "../ui/CodeSuspense";
 import { lazyWithPreload } from "../ui/lazyWithPreload";
+import { DialogHeading } from "../ui/DialogHeading";
 
 const MonacoDiffEditor = lazyWithPreload(() => loadMonacoDiffEditor().then(({ MonacoDiffEditor }) => ({ default: MonacoDiffEditor })));
 
@@ -17,14 +18,12 @@ export function SFTPTextCompareDialog({ path, left, right, onDismiss }: { path: 
   const id = useId();
   const { comparison, problem } = useSFTPTextComparison({ left, right });
   const label = (side: TextComparisonSide) => `${connectionName(t, side.alias)}:${side.entry?.path ?? t("sftp.compare.absent")}`;
-  return <ModalShell labelledBy={id} onDismiss={onDismiss} panelClassName="flex h-[min(52rem,calc(100dvh-2rem))] w-full max-w-6xl flex-col overflow-hidden">
-    <header className="border-b border-line bg-toolbar px-3 py-2">
-      <h2 id={id} title={path} className="truncate text-sm font-medium">{t("sftp.compare.textHeading", { path })}</h2>
-      <div className="mt-1 flex flex-wrap gap-x-3 break-all font-mono text-xs text-ink-muted"><span>{label(left)}</span><span>→</span><span>{label(right)}</span></div>
-    </header>
+  return <ModalShell labelledBy={id} onDismiss={onDismiss} layout="bands" panelClassName="h-[min(52rem,calc(100dvh-2rem))] w-full max-w-6xl">
+    <DialogHeading id={id} placement="band" heading={t("sftp.compare.textHeading", { path })}
+      description={<span className="flex flex-wrap gap-x-3 break-all font-mono"><span>{label(left)}</span><span>→</span><span>{label(right)}</span></span>} />
     <div className="min-h-0 flex-1">
       {problem !== "" ? <div className="p-3"><Notice tone="danger">{problem}</Notice></div> : comparison === null ? <PanelState tone="loading" title={t("sftp.compare.loading")} /> : <CodeSuspense fallback={<PanelState tone="loading" title={t("sftp.compare.loading")} />}><MonacoDiffEditor path={path} original={comparison.original} modified={comparison.modified} /></CodeSuspense>}
     </div>
-    <ActionArea placement="band" className="px-3 py-2"><Button onClick={onDismiss}>{t("sftp.close")}</Button></ActionArea>
+    <ActionArea placement="band" className="px-4 py-3"><Button onClick={onDismiss}>{t("sftp.close")}</Button></ActionArea>
   </ModalShell>;
 }

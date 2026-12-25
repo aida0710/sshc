@@ -10,6 +10,7 @@ import type { SFTPTextEditorModel } from "./useSFTPTextEditor";
 import { PanelState } from "../ui/PanelState";
 import { CodeSuspense } from "../ui/CodeSuspense";
 import { lazyWithPreload } from "../ui/lazyWithPreload";
+import { PreviewIconButton } from "./PreviewIconButton";
 
 const MonacoEditor = lazyWithPreload(() => loadMonacoEditor().then(({ MonacoEditor }) => ({ default: MonacoEditor })));
 
@@ -31,14 +32,16 @@ export function SFTPTextEditor({ editor, busy = false }: {
         <ModalShell
           labelledBy={`${id}-editor`}
           onDismiss={editor.dismiss}
-          panelClassName="flex h-[min(52rem,calc(100dvh-2rem))] w-full max-w-6xl flex-col overflow-hidden"
+          layout="bands"
+          panelClassName="h-[min(52rem,calc(100dvh-2rem))] w-full max-w-6xl"
         >
           <div className="flex items-center gap-2 border-b border-line bg-toolbar px-3 py-2">
-            <h2 id={`${id}-editor`} title={location} className="min-w-0 grow font-mono text-xs"><PathText path={location} /></h2>
+            {/* dialog-heading-exempt: 見出しはファイルの場所で、保存と状態の欄と並ぶ道具の帯に、1行で収める。 */}
+            <h2 id={`${id}-editor`} title={location} className="min-w-0 grow font-mono text-sm font-medium"><PathText path={location} /></h2>
             {/* 保存を待っている間は、隣の［保存］が「保存中…」と言うので、ここには何も出さない。 */}
             <span role="status" className="shrink-0 text-xs text-ink-muted">{editor.saving ? "" : dirty ? t("sftp.unsaved") : editor.saved ? t("sftp.editorSaved") : ""}</span>
             <Button busy={editor.saving} busyLabel={t("busy.saving")} disabled={writeDisabled} className="shrink-0" onClick={() => void editor.save()}>{t("sftp.save")}</Button>
-            <button type="button" className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-hover hover:text-ink" onClick={editor.dismiss}>{t("sftp.close")}</button>
+            <PreviewIconButton icon="close" label={t("sftp.close")} onClick={editor.dismiss} />
           </div>
           {problem === null ? null : (
             <div className="border-b border-line px-3 py-2">

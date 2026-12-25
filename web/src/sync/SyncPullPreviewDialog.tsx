@@ -1,12 +1,14 @@
+import { useRef } from "react";
 import type { PullResponse, SyncDirection } from "../api/sync";
 import type { Translate } from "../i18n/context";
-import { CheckboxField, hintText, sectionHeading } from "../ui/form";
-import { Icon } from "../ui/icons";
+import { CheckboxField, hintText } from "../ui/form";
 import { Button, Notice } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
 import { ModalShell } from "../ui/ModalShell";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 
 // 適用の失敗は、このダイアログの中に出す。背面の画面に出すとダイアログに隠れる。
 type SyncPullPreviewDialogProps = {
@@ -41,32 +43,20 @@ export function SyncPullPreviewDialog({
   const conflicted = preview.conflicts.length > 0;
   // 押したボタンだけを busy にする（SyncOverviewCard と同じ形）。失敗は SyncPanel が文にして出す。
   const pending = usePendingAction<"keepMine" | "takeTheirs" | "apply">();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   return (
     <ModalShell
       labelledBy="sync-pull-preview-heading"
       onDismiss={() => {
         if (!busy) onClose();
       }}
+      initialFocusRef={cancelRef}
       placement="sheet"
-      panelClassName="max-h-[90vh] w-full max-w-2xl overflow-auto"
+      layout="bands"
+      panelClassName="max-h-[90vh] w-full max-w-2xl"
     >
-        <header className="flex items-center gap-2 border-b border-line bg-toolbar px-4 py-3">
-          <Icon name="config" className="h-4 w-4 text-ink-muted" />
-          <h3
-            id="sync-pull-preview-heading"
-            className={`${sectionHeading} flex-1`}
-          >
-            {t(
-              acceptRemoteHead
-                ? "sync.remoteHeadPreviewHeading"
-                : "sync.previewHeading",
-            )}
-          </h3>
-          <Button disabled={busy} onClick={onClose}>
-            {t("sync.dialogClose")}
-          </Button>
-        </header>
-        <div className="flex flex-col gap-3 px-4 py-4">
+        <DialogHeading id="sync-pull-preview-heading" placement="band" heading={t(acceptRemoteHead ? "sync.remoteHeadPreviewHeading" : "sync.previewHeading")} />
+        <DialogScrollBody className="gap-3">
           <SyncErrorNotice message={error} code={errorCode} />
           {acceptRemoteHead ? (
             <Notice tone="notice">
@@ -144,23 +134,24 @@ export function SyncPullPreviewDialog({
               />
             </>
           )}
-          <ActionArea placement="inline">
-            <Button
-              kind="primary"
-              busy={pending.running === "apply"}
-              busyLabel={t(acceptRemoteHead ? "busy.receiving" : "busy.applying")}
-              disabled={
-                busy ||
-                conflicted ||
-                direction === "push" ||
-                (preview.removed.length > 0 && !acceptedRemovals)
-              }
-              onClick={() => void pending.start("apply", onApply)}
-            >
-              {t(acceptRemoteHead ? "sync.remoteHeadApply" : "sync.apply")}
-            </Button>
-          </ActionArea>
-        </div>
+        </DialogScrollBody>
+        <ActionArea placement="band" className="px-4 py-3">
+          <Button ref={cancelRef} disabled={busy} onClick={onClose}>{t("sync.dialogCancel")}</Button>
+          <Button
+            kind="primary"
+            busy={pending.running === "apply"}
+            busyLabel={t(acceptRemoteHead ? "busy.receiving" : "busy.applying")}
+            disabled={
+              busy ||
+              conflicted ||
+              direction === "push" ||
+              (preview.removed.length > 0 && !acceptedRemovals)
+            }
+            onClick={() => void pending.start("apply", onApply)}
+          >
+            {t(acceptRemoteHead ? "sync.remoteHeadApply" : "sync.apply")}
+          </Button>
+        </ActionArea>
     </ModalShell>
   );
 }

@@ -5,7 +5,9 @@ import { ModalShell } from "../ui/ModalShell";
 import { SessionDestinationLine } from "../terminal/SessionDestinationLine";
 import { SessionTitle } from "../terminal/SessionTitle";
 import { terminalDisplayTitle } from "../terminal/terminalPresentation";
-import { sectionHeading } from "../ui/form";
+import { DialogHeading } from "../ui/DialogHeading";
+import { ActionArea } from "../ui/ActionArea";
+import { Button } from "../ui/surface";
 
 // SplitSessionPicker は、分割に加えるセッションを選ぶ一覧である。同じ名前（「bash ~」）のセッションを見分けられるよう、行は
 // サイドバーと同じく、プログラムの印と名前の下に接続先を出す。
@@ -18,8 +20,8 @@ export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
 }) {
   const t = useTranslate();
   return (
-    <ModalShell labelledBy="split-session-heading" onDismiss={onClose} panelClassName="flex w-full max-w-sm flex-col gap-3 p-4">
-      <h2 id="split-session-heading" className={sectionHeading}>{t("splitView.chooseSession")}</h2>
+    <ModalShell labelledBy="split-session-heading" onDismiss={onClose} panelClassName="w-full max-w-sm">
+      <DialogHeading id="split-session-heading" heading={t("splitView.chooseSession")} />
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {sessions.map((session) => (
           <li key={session.id}>
@@ -39,7 +41,9 @@ export function SplitSessionPicker({ sessions, onSelect, onOpenNew, onClose }: {
           </li>
         )}
       </ul>
-      <button type="button" className="self-end rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-hover" onClick={onClose}>{t("splitView.cancel")}</button>
+      <ActionArea placement="inline">
+        <Button onClick={onClose}>{t("splitView.cancel")}</Button>
+      </ActionArea>
     </ModalShell>
   );
 }

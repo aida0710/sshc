@@ -5,11 +5,12 @@ import type { SyncApi, SyncExclusions } from "../api/sync";
 import { CodeField } from "../editor/CodeField";
 import { useLanguage } from "../i18n/context";
 import { DraftSaveBar } from "../ui/DraftSaveBar";
-import { control, hintText, sectionHeading } from "../ui/form";
+import { hintText, sectionHeading } from "../ui/form";
 import { Notice } from "../ui/surface";
 import { useAsyncOperation } from "../ui/useAsyncOperation";
 import { useToast } from "../ui/useToast";
 import { PanelState } from "../ui/PanelState";
+import { SearchField } from "../ui/SearchField";
 
 type Props = {
   api: Pick<SyncApi, "syncExclusions" | "saveSyncExclusions">;
@@ -147,14 +148,7 @@ export function SyncExclusionsPanel({ api, initial, onSaved, onDirtyChange, onDi
                 </p>
               ) : null}
             </div>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={control}
-              aria-label={t("sync.exclusions.search")}
-              placeholder={t("sync.exclusions.search")}
-            />
+            <SearchField label={t("sync.exclusions.search")} value={search} onChange={setSearch} />
             <div className="max-h-64 overflow-auto rounded-md border border-hairline">
               {candidates.length === 0 ? (
                 <p className="px-3 py-4 text-sm text-ink-muted">

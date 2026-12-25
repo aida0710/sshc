@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SyncApi, SyncDirection } from "../api/sync";
 import type { Translate } from "../i18n/context";
 import { ActionArea } from "../ui/ActionArea";
-import { hintText, sectionHeading } from "../ui/form";
+import { hintText } from "../ui/form";
 import { ModalShell } from "../ui/ModalShell";
 import { PanelState } from "../ui/PanelState";
 import { Button, Notice } from "../ui/surface";
@@ -11,6 +11,8 @@ import { SyncDirectionField } from "./SyncDirectionField";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { directionChange } from "./syncDirectionChange";
 import { useNextPushDraft, type NextPushDraft } from "./useNextPushDraft";
+import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 
 // SyncDirectionDialog は、このマシンの同期の方向だけを変える。同期先、認証情報、鍵は保存してあるものを
 // 使い続け、最後に同期した世代の記録も保つ。受信のみから送る側へ変えると、次の同期はこのマシンで変えた
@@ -28,6 +30,7 @@ export function SyncDirectionDialog({ api, current, busy, error, errorCode, t, o
 }) {
   const [chosen, setChosen] = useState(current);
   const nextPush = useNextPushDraft(api);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const change = directionChange(current, chosen);
   // 送り始めるのに、何を送るかを見せられないうちは変えさせない。
   const waitsForTheList = change === "startsSending" && nextPush.phase !== "ready";
@@ -37,33 +40,29 @@ export function SyncDirectionDialog({ api, current, busy, error, errorCode, t, o
       onDismiss={() => {
         if (!busy) onClose();
       }}
+      initialFocusRef={cancelRef}
       placement="sheet"
-      panelClassName="flex max-h-[90vh] w-full max-w-lg flex-col overflow-auto"
+      layout="bands"
+      panelClassName="max-h-[90vh] w-full max-w-lg"
     >
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-toolbar px-4 py-3">
-        <h3 id="sync-direction-heading" className={sectionHeading}>
-          {t("sync.directionDialog.heading")}
-        </h3>
-        <Button onClick={onClose} disabled={busy}>
-          {t("sync.dialogClose")}
-        </Button>
-      </header>
-      <div className="flex flex-col gap-4 p-4">
+      <DialogHeading id="sync-direction-heading" placement="band" heading={t("sync.directionDialog.heading")} />
+      <DialogScrollBody className="gap-4">
         <SyncErrorNotice message={error} code={errorCode} />
         <SyncDirectionField direction={chosen} onChange={setChosen} />
         <ChangesAtStake change={change} nextPush={nextPush} t={t} />
-        <ActionArea placement="inline">
-          <Button
-            kind="primary"
-            busy={busy}
-            busyLabel={t("busy.changing")}
-            disabled={change === "unchanged" || waitsForTheList}
-            onClick={() => onSubmit(chosen)}
-          >
-            {t("sync.changeDirection")}
-          </Button>
-        </ActionArea>
-      </div>
+      </DialogScrollBody>
+      <ActionArea placement="band" className="px-4 py-3">
+        <Button ref={cancelRef} disabled={busy} onClick={onClose}>{t("sync.dialogCancel")}</Button>
+        <Button
+          kind="primary"
+          busy={busy}
+          busyLabel={t("busy.changing")}
+          disabled={change === "unchanged" || waitsForTheList}
+          onClick={() => onSubmit(chosen)}
+        >
+          {t("sync.changeDirection")}
+        </Button>
+      </ActionArea>
     </ModalShell>
   );
 }

@@ -57,8 +57,9 @@ import { isImeComposing } from "../ui/imeComposition";
 import { MenuItem } from "../ui/MenuItems";
 import { MenuPanel } from "../ui/MenuPanel";
 import { SFTPNoHostChosen } from "./SFTPNoHostChosen";
-import { literalTextEntry } from "../ui/softKeyboard";
 import { IconButton } from "../ui/IconButton";
+import { DialogHeading } from "../ui/DialogHeading";
+import { SearchField } from "../ui/SearchField";
 
 const noHosts: HostEntry[] = [];
 const noHostLook: ReadonlyMap<string, HostLook> = new Map();
@@ -473,18 +474,17 @@ export function SFTPPanel({
   });
 
   const filterInput = (
-    <input {...literalTextEntry}
-      type="search"
-      aria-label={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filter")}
+    <SearchField
+      size="toolbar"
+      label={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filter")}
       value={search.filter}
-      onChange={(event) => search.setFilter(event.target.value)}
+      onChange={search.setFilter}
       onKeyDown={(event) => {
         if (isImeComposing(event) || event.key !== "Enter" || !can?.search) return;
         event.preventDefault();
         void search.runSearch();
       }}
       placeholder={t(search.mode === "content" ? "sftp.search.contentPlaceholder" : "sftp.filterPlaceholder")}
-      className="h-8 w-full rounded-md border border-control-line bg-well py-1 pl-7 pr-2 text-xs md:h-7"
     />
   );
   // 行を選んでいるあいだ、絞り込みの行は選んだ件数と操作の帯に変わる。
@@ -550,8 +550,8 @@ export function SFTPPanel({
       {problem === "" || listingFailed ? null : <Notice tone="danger" onDismiss={() => setProblem("")}>{problem}</Notice>}
       {transfers.exclusionNotice === "" ? null : <Notice compact>{transfers.exclusionNotice}</Notice>}
       {transfers.skippedNotice === "" ? null : <Notice onDismiss={transfers.dismissSkippedNotice}>{transfers.skippedNotice}</Notice>}
-      {searchOptionsOpen && can?.search ? <ModalShell labelledBy={`${headingId}-search-options`} onDismiss={() => setSearchOptionsOpen(false)} closeOnOutside panelClassName="w-full max-w-md p-4">
-        <div className="flex items-center justify-between gap-2"><h3 id={`${headingId}-search-options`} className="font-medium">{t("sftp.search.mode")}</h3><IconButton label={t("sftp.close")} size="barLarge" ground="none" onClick={() => setSearchOptionsOpen(false)}><Icon name="close" className="size-5" /></IconButton></div>
+      {searchOptionsOpen && can?.search ? <ModalShell labelledBy={`${headingId}-search-options`} onDismiss={() => setSearchOptionsOpen(false)} closeOnOutside panelClassName="w-full max-w-md">
+        <DialogHeading id={`${headingId}-search-options`} heading={t("sftp.search.mode")} close={{ onClose: () => setSearchOptionsOpen(false) }} />
         <SFTPSearchControls search={search} disabled={busy || dirty} mobile />
       </ModalShell> : null}
       {search.search === null ? null : (
@@ -601,11 +601,7 @@ export function SFTPPanel({
                 </span>
                 {/* 狭いペインでは、選んだものの名前と［リスト｜グリッド］を1行に収めるため、選んでいる間は絞り込みの欄を
                     出さない（スマホの帯と同じ）。選択を解除すれば欄に戻り、絞り込みはそのまま効いている。 */}
-                <label className={mobileInteraction || compactViewport ? "hidden" : "relative min-w-20 max-w-32 grow"}>
-                  <span className="sr-only">{t("sftp.filter")}</span>
-                  <Icon name="search" className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
-                  {filterInput}
-                </label>
+                <div className={mobileInteraction || compactViewport ? "hidden" : "min-w-20 max-w-32 grow"}>{filterInput}</div>
                 {compactViewport || !can?.details ? null : <button type="button" disabled={busy} onClick={showDetails} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.details")}</button>}
                 {compactViewport ? null : <button type="button" disabled={busy || !transferableSelection || !transfers.canTransferOut} title={transfers.canTransferOut ? undefined : t("sftp.local.connectRemote")} onClick={() => void transfers.transferOut(selectedEntries)} className={`shrink-0 rounded-md text-ink-muted hover:bg-hover hover:text-ink ${mobileInteraction ? "min-h-12 px-3 text-sm" : "px-2 py-1 text-xs"}`}>{transferOutLabel}</button>}
                 {compactViewport || selectedEntry === null || !can?.rename ? null : <button type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
@@ -628,11 +624,7 @@ export function SFTPPanel({
               </IconButton>
             ) : null}
             {/* 折り返すかは縮める前の幅で決まる。basis を最小の幅にそろえ、最小の幅も入らないときだけ折り返す。 */}
-            <label className="relative min-w-24 max-w-52 grow basis-24">
-              <span className="sr-only">{t("sftp.filter")}</span>
-              <Icon name="search" className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink-muted" />
-              {filterInput}
-            </label>
+            <div className="min-w-24 max-w-52 grow basis-24">{filterInput}</div>
             {can?.search ? <IconButton label={t("sftp.search.mode")} size="toolbar" disabled={!connected || dirty} onClick={() => setSearchOptionsOpen(true)}><Icon name="settings" className="size-4" /></IconButton> : null}
             {can?.search ? (
               <IconButton label={t(search.searching ? "sftp.search.stop" : "sftp.searchBelow")} size="toolbar" className="focus:bg-select-fill"

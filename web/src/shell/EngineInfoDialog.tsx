@@ -1,4 +1,3 @@
-import { dialogHeading } from "../ui/form";
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { RemoteEngineAction, RemoteEngineStatus } from "../api/remoteEngines";
 import { runTargetTerminalSessionsApi, type TerminalSessionsApi } from "../api/terminalSessions";
@@ -15,6 +14,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { Button, Notice } from "../ui/surface";
 import { RunTargetProblemNotice } from "../terminal/RunTargetProblemNotice";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 // engineActions are listed in the order the dialog offers them.
 const engineActions: RemoteEngineAction[] = ["update", "restart", "stop"];
@@ -65,11 +65,9 @@ export function EngineInfoDialog({
         dismissible={!busy}
         initialFocusRef={closeRef}
         {...(returnFocusRef === undefined ? {} : { returnFocusRef })}
-        panelClassName="flex w-full max-w-md flex-col gap-3 p-4"
+        panelClassName="w-full max-w-md"
       >
-        <h2 id={headingId} className={dialogHeading}>
-          {t("engineInfo.heading", { alias })}
-        </h2>
+        <DialogHeading id={headingId} heading={t("engineInfo.heading", { alias })} />
         {info.status === null && info.remoteVersion === null ? null : (
           <EngineFacts status={info.status} remoteVersion={info.remoteVersion} localVersion={targets.localVersion} t={t} onUnlock={busy ? undefined : () => targets.vaultUnlock.ask(alias)} />
         )}

@@ -1,4 +1,4 @@
-import { dialogHeading, hintText } from "../ui/form";
+import { hintText } from "../ui/form";
 import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import { DisclosureSummary } from "../ui/DisclosureSummary";
@@ -17,6 +17,7 @@ import { connectionName } from "./connectionName";
 import type { SFTPLocation } from "./sftpLocation";
 import { useSFTPComparison } from "./useSFTPComparison";
 import { ActionArea } from "../ui/ActionArea";
+import { DialogHeading } from "../ui/DialogHeading";
 
 type DirectoryDifference = DirectoryComparison["entries"][number];
 
@@ -50,15 +51,16 @@ export function SFTPCompareDialog({ left, right, onDismiss }: { left: SFTPLocati
 
   return (
     <>
-      <ModalShell labelledBy="sftp-compare-heading" onDismiss={onDismiss} panelClassName="flex h-[min(44rem,calc(100dvh-2rem))] w-full max-w-4xl flex-col overflow-hidden">
-        <header className="border-b border-line px-4 py-3">
-          <h2 id="sftp-compare-heading" className={dialogHeading}>{t("sftp.compare.heading")}</h2>
-          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted">
-            <PathText path={`${connectionName(t, left.alias)}:${left.path}`} className="max-w-full" />
-            <span aria-hidden="true">⇄</span>
-            <PathText path={`${connectionName(t, right.alias)}:${right.path}`} className="max-w-full" />
-          </p>
-          <details className="mt-2 text-xs text-ink-muted"><DisclosureSummary>{t("sftp.compare.explanation")}</DisclosureSummary><p className="mt-2">{t(readOnly ? "sftp.compare.readOnlyDescription" : "sftp.compare.description")}</p>{mode === "content" ? <p className="mt-2">{t("sftp.compare.contentHint")}</p> : null}</details>
+      <ModalShell labelledBy="sftp-compare-heading" onDismiss={onDismiss} layout="bands" panelClassName="h-[min(44rem,calc(100dvh-2rem))] w-full max-w-4xl">
+        <DialogHeading id="sftp-compare-heading" placement="band" heading={t("sftp.compare.heading")}
+          description={(
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 font-mono">
+              <PathText path={`${connectionName(t, left.alias)}:${left.path}`} className="max-w-full" />
+              <span aria-hidden="true">⇄</span>
+              <PathText path={`${connectionName(t, right.alias)}:${right.path}`} className="max-w-full" />
+            </span>
+          )}>
+          <details className="text-xs text-ink-muted"><DisclosureSummary>{t("sftp.compare.explanation")}</DisclosureSummary><p className="mt-2">{t(readOnly ? "sftp.compare.readOnlyDescription" : "sftp.compare.description")}</p>{mode === "content" ? <p className="mt-2">{t("sftp.compare.contentHint")}</p> : null}</details>
           <label className="mt-3 flex items-center gap-2 text-sm text-ink-muted">
             {t("sftp.compare.mode")}
             <select aria-label={t("sftp.compare.mode")} value={mode} onChange={(event) => setMode(event.target.value === "content" ? "content" : "metadata")} className="rounded-md border border-control-line bg-control px-2 py-1">
@@ -68,8 +70,8 @@ export function SFTPCompareDialog({ left, right, onDismiss }: { left: SFTPLocati
           </label>
           {comparison?.bytesRead === undefined ? null : <p className={`mt-2 ${hintText}`}>{t("sftp.search.bytesRead", { bytes: formatBytes(comparison.bytesRead) })}</p>}
           {comparison?.truncated ? <div className="mt-2"><Notice>{t("sftp.compare.partial")}</Notice></div> : null}
-        </header>
-        {problem === "" ? null : <div className="px-5 pt-3"><Notice tone="danger">{problem}</Notice></div>}
+        </DialogHeading>
+        {problem === "" ? null : <div className="px-4 pt-3"><Notice tone="danger">{problem}</Notice></div>}
         <div className="min-h-0 flex-1 overflow-auto">
           {busy && comparison === null ? <PanelState tone="loading" title={t("sftp.compare.loading")} /> : null}
           {!busy && problem === "" && comparison !== null && changes.length === 0 ? <PanelState tone="empty" title={t(mode === "content" ? "sftp.compare.contentNoChanges" : "sftp.compare.noChanges")} /> : null}

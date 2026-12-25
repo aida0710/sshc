@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { showNewestRowsOf } from "../terminalActions";
-import { Icon } from "../../ui/icons";
 import { useTranslate } from "../../i18n/context";
 import type { Snippet } from "../../snippets/api";
 import { useEngineApis } from "../../shell/engineApis";
@@ -18,7 +17,8 @@ import {
   type TerminalCommandRequest,
 } from "./commandApi";
 import { literalTextEntry } from "../../ui/softKeyboard";
-import { IconButton } from "../../ui/IconButton";
+import { DialogHeading } from "../../ui/DialogHeading";
+import { DialogScrollBody } from "../../ui/DialogScrollBody";
 
 export type WorkspaceCommandTarget = {
   targetId: string;
@@ -187,25 +187,12 @@ export function WorkspaceCommandCenter({
       // 実行中に閉じると、どのペインへ届いたかを確かめられないので、終わるまで閉じない。
       dismissible={!busy}
       initialFocusRef={closeButton}
-      panelClassName="max-h-[90vh] w-full max-w-5xl overflow-auto p-4"
+      layout="bands"
+      panelClassName="max-h-[90vh] w-full max-w-5xl"
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <div className="grow">
-            <h2
-              id="workspace-command-heading"
-              className="text-base font-semibold"
-            >
-              {t("workspace.broadcastHeading")}
-            </h2>
-            <p className={`mt-1 ${hintText}`}>
-              {t("workspace.broadcastDescription")}
-            </p>
-          </div>
-          <IconButton ref={closeButton} label={t("workspace.commandClose")} size="panel" disabled={busy} onClick={onClose}>
-            <Icon name="close" className="size-4" />
-          </IconButton>
-        </div>
+      <DialogHeading id="workspace-command-heading" placement="band" heading={t("workspace.broadcastHeading")}
+        description={t("workspace.broadcastDescription")} close={{ onClose, disabled: busy, ref: closeButton }} />
+      <DialogScrollBody className="gap-3">
         {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
         <div className="grid gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(20rem,1.1fr)]">
           <div className="flex min-w-0 flex-col gap-3">
@@ -379,7 +366,7 @@ export function WorkspaceCommandCenter({
             </div>
           </section>
         )}
-      </div>
+      </DialogScrollBody>
     </ModalShell>
   );
 }

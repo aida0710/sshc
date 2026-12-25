@@ -29,7 +29,7 @@ export function activateTabFromKeyboard<T>(
 
   event.preventDefault();
   const tablist = event.currentTarget.closest(`[role="tablist"], [${tabsScopeAttribute}]`);
-  const tabs = tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const tabs = tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)');
   tabs?.[next]?.focus();
   const value = values[next];
   if (value !== undefined) onActivate(value);

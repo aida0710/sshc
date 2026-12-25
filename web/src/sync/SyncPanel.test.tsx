@@ -403,14 +403,14 @@ describe("SyncPanel", () => {
     const opener = await screen.findByRole("button", { name: "Force send" });
     await user.click(opener);
     const dialog = screen.getByRole("dialog");
-    const close = within(dialog).getByRole("button", { name: "Close" });
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
     const confirmation = within(dialog).getByRole("checkbox", { name: /current remote snapshot/i });
-    await waitFor(() => expect(close).toHaveFocus());
+    await waitFor(() => expect(cancel).toHaveFocus());
 
     await user.tab({ shift: true });
     expect(confirmation).toHaveFocus();
     await user.tab();
-    expect(close).toHaveFocus();
+    expect(cancel).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -713,14 +713,14 @@ describe("SyncPanel", () => {
     const opener = await screen.findByRole("button", { name: "Check for changes" });
     await user.click(opener);
     const dialog = await screen.findByRole("dialog");
-    const close = within(dialog).getByRole("button", { name: "Close" });
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
     const apply = within(dialog).getByRole("button", { name: "Apply the snapshot" });
-    await waitFor(() => expect(close).toHaveFocus());
+    await waitFor(() => expect(cancel).toHaveFocus());
 
     await user.tab({ shift: true });
     expect(apply).toHaveFocus();
     await user.tab();
-    expect(close).toHaveFocus();
+    expect(cancel).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
