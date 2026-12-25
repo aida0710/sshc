@@ -2,6 +2,7 @@ import type { components } from "../api/schema";
 import type { TerminalSession } from "../api/terminalSessions";
 import type { Translate } from "../i18n/context";
 import { programStatusText } from "./programStatus";
+import { onlyShellsStillRun } from "./settledProgramStatus";
 import { terminalDisplayTitle } from "./terminalPresentation";
 
 // What the engine recorded on the session: a program inside the terminal asked
@@ -69,8 +70,10 @@ function notificationSubject({ runTarget, session }: NotifiedSession): string {
 // 無かったこと。
 export type ProgramStateSeen = NonNullable<TerminalSession["mainProgramStatus"]>["state"] | null;
 
-// mainProgramState は、セッションの、通知が従うプログラムの今の状態である。
+// mainProgramState は、セッションの、通知が従うプログラムの今の状態である。シェルだけを残した Claude Code は、依頼を
+// 終えたものとする。次の依頼に取り組み始めたときに、出ている通知を取り下げるためである。
 export function mainProgramState(session: TerminalSession): ProgramStateSeen {
+  if (onlyShellsStillRun(session.mainProgramStatus)) return "done";
   return session.mainProgramStatus?.state ?? null;
 }
 

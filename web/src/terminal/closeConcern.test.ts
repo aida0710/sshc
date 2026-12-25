@@ -17,6 +17,15 @@ describe("what to ask about before closing a session", () => {
     expect(concern).toEqual({ program: expect.objectContaining({ state, app: "Claude Code" }), unread: false });
   });
 
+  it("Claude Code が返事を終えていても、残したシェルが動いているあいだは、作業中として知らせる", () => {
+    const main = { state: "working" as const, app: "claude-code", message: "1 shell still running", version: 3, changedAt: "2026-12-08T09:00:00Z" };
+    const seen = { ...nothingSeen, seenProgramStatus: new Map([["r100", 3]]) };
+    expect(closeConcernOf(session({ programStatus: main, mainProgramStatus: main }), seen)?.program).toMatchObject({ state: "working", message: "1 shell still running" });
+
+    const child = { state: "working" as const, app: "claude-code", title: "Dev server", version: 2, changedAt: "2026-12-08T09:00:00Z" };
+    expect(closeConcernOf(session({ programStatus: child, mainProgramStatus: { ...main, state: "idle" } }), seen)?.program?.state).toBe("working");
+  });
+
   it("asks about a program that just finished until its result has been on screen", () => {
     const finished = session({ programStatus: { state: "done", app: "Claude Code", version: 4, changedAt: "2026-12-08T09:00:00Z" } });
     expect(closeConcernOf(finished, nothingSeen)?.program?.state).toBe("done");

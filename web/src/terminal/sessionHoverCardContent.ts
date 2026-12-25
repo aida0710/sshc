@@ -6,6 +6,7 @@ import type { ActivitySession } from "./sessionActivity";
 import { sessionShowsDestination, sessionStatusText, sessionStatusTone } from "./sessionStatus";
 import { notificationText } from "./terminalNotifications";
 import { sessionNameFont, terminalDisplayTitle, terminalSubtitle } from "./terminalPresentation";
+import { settledProgramStatus } from "./settledProgramStatus";
 
 // サイドバーのセッションの行にポインターを置くと出るカード（SessionHoverCard）に、何を書くかを決める。行は1行に
 // 切り詰めて出すので、カードでは切らずに全部出す。
@@ -74,7 +75,9 @@ export function sessionHoverCardContent({ t, entry, records, conversationId }: {
 }): SessionHoverCardContent {
   const { session } = entry;
   const connected = sessionShowsDestination(session);
-  const program = programRecordOf(session.programStatus, records);
+  // シェルだけを残した Claude Code は、行と同じく、依頼を終えた・止めたことを書く。
+  const settled = settledProgramStatus(session);
+  const program = settled === session.programStatus ? programRecordOf(settled, records) : settled;
   return {
     title: terminalDisplayTitle(session),
     titleFont: sessionNameFont(session),

@@ -49,7 +49,7 @@ describe("claudeCodeTurnOnScreen", () => {
     });
   });
 
-  it.each(recordedScreens(join(turnScreens, "background")))("返事を終えてバックグラウンドのものを待っている画面（%s）を、そう読む", async (_name, path) => {
+  it.each(recordedScreens(join(turnScreens, "background")))("返事を終えたか止められて、バックグラウンドのものを待っている画面（%s）を、そう読む", async (_name, path) => {
     expect(await recordedTurn(path)).toEqual({ kind: "background" });
   });
 
@@ -74,6 +74,10 @@ describe("claudeCodeTurnOnScreen", () => {
   it("送った文や返事が同じ言葉で終わっていても、バックグラウンドの待ちとは読まない", async () => {
     expect(await turnOf(["● 前の返事です。", "", "❯ is the server still running", "", ...input], size)).toBeNull();
     expect(await turnOf(["● The server is still running", "", ...input], size)).toEqual({ kind: "replying", lines: ["The server is still running"] });
+  });
+
+  it("止めたあとに次の作業が始まった画面は、バックグラウンドの待ちと読まない", async () => {
+    expect(await turnOf(["  ⎿  Interrupted · What should Claude do instead?", "", "❯ テストから書いて", "", "✻ Misting… (3s · ↓ 12 tokens)", "", ...input], size)).toBeNull();
   });
 
   it("終えたことだけを言う行は、バックグラウンドの待ちと読まない", async () => {

@@ -54,6 +54,7 @@ import { TerminalOverflowMenu } from "./TerminalOverflowMenu";
 import { TerminalPortForwards } from "./TerminalPortForwards";
 import { useProgramProgress } from "./useProgramProgress";
 import { headerProgress } from "./headerProgress";
+import { settledProgramStatus } from "./settledProgramStatus";
 import { TerminalProgressBar } from "./TerminalProgressBar";
 import { TerminalHeader } from "./TerminalHeader";
 import { FontSizeTip } from "./FontSizeTip";
@@ -968,7 +969,7 @@ export function TerminalView({
         <TerminalProgressBar progress={headerProgress({
           reported: programProgress,
           // 一覧の行と同じく、つながっていて問題の無いあいだの知らせだけを使う。
-          working: sessionShowsDestination(session) && session.programStatus?.state === "working",
+          working: sessionShowsDestination(session) && settledProgramStatus(session)?.state === "working",
           chatShown: conversation.conversation !== null && conversation.view !== "terminal",
         })} />
       </TerminalHeader>
