@@ -41,13 +41,23 @@ export async function reportAsClaudeCode(page: Page, ...statuses: string[]): Pro
 }
 
 const turnScreens = resolve(process.cwd(), "src", "conversation", "testdata", "claude_code_turn");
+const questionScreens = resolve(process.cwd(), "..", "internal", "terminal", "testdata", "claude_code_prompts", "question");
 
 // drawTurnScreen は、本物の Claude Code の作業中の画面の見本（claude_code_turn の中のファイル）を、ターミナルに描く。
 // openShellAsClaudeCode のあとに、ターミナルが見えているうちに呼ぶ。
 export async function drawTurnScreen(page: Page, recorded: string): Promise<void> {
+  await drawFile(page, join(turnScreens, recorded));
+}
+
+// drawQuestionScreen は、drawTurnScreen と同じことを、問いを出している画面の見本でする。
+export async function drawQuestionScreen(page: Page, recorded: string): Promise<void> {
+  await drawFile(page, join(questionScreens, recorded));
+}
+
+async function drawFile(page: Page, file: string): Promise<void> {
   await terminalKeyboard(page).focus();
   await page.keyboard.press("Control+C");
-  await page.keyboard.type(`clear; cat '${join(turnScreens, recorded)}'; cat -v`);
+  await page.keyboard.type(`clear; cat '${file}'; cat -v`);
   await page.keyboard.press("Enter");
 }
 

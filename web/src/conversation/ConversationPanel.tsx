@@ -12,7 +12,7 @@ import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
 import { AnsweredQuestions } from "./AnsweredQuestions";
 import { BackgroundWorkPill } from "./BackgroundWorkPill";
-import { awaitedToolCall, conversationBlocks, isStopMark, type ConversationBlock, type ConversationEntry } from "./conversationBlocks";
+import { awaitedToolCall, conversationBlocks, isStopMark, type ConversationBlock, type ConversationEntry, type ConversationQuestion, type ConversationToolCall } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
@@ -32,6 +32,7 @@ import { ToLatestButton, type LatestNews } from "./ToLatestButton";
 import { ToolCallRows } from "./ToolCallRows";
 import { ToolCallGroup } from "./ToolCalls";
 import { useNewEntries } from "./useNewEntries";
+import { useShownQuestion } from "./useShownQuestion";
 import { useStopRequest } from "./useStopRequest";
 import { useTurnStart } from "./useTurnStart";
 
@@ -120,6 +121,11 @@ function showsEnd(scroller: HTMLElement): boolean {
 // 続けて増えるので、印が返事の届いたことを表さなくなる。
 function replyArrivedAfter(entries: readonly ConversationEntry[], entryId: string): boolean {
   return entries.slice(entries.findIndex((entry) => entry.id === entryId) + 1).some((entry) => entry.kind === "reply");
+}
+
+// unrecordedQuestionCall は、会話の記録にまだ無い問いを、記録から読んだ呼び出しと同じ形にする。
+function unrecordedQuestionCall(question: ConversationQuestion): ConversationToolCall {
+  return { name: "AskUserQuestion", summary: "", detail: "", detailKind: "plain", output: "", state: "pending", questions: [question] };
 }
 
 // ConversationPanel は、ターミナルで動く Claude Code の会話を、チャットの形で出す板である。
@@ -253,9 +259,11 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
     ? { kind: "asking", waitingFor: programStateLabel(t, programStatus) }
     : readBackFrom !== null && replyArrivedAfter(conversation.entries, readBackFrom) ? { kind: "reply" } : null;
   const awaited = awaitsAnswer ? awaitedToolCall(conversation.entries, programStatus?.message ?? "") : null;
+  const shownQuestion = useShownQuestion(screen, !offline && awaited === null && programStatus?.kind === "question" ? programStatus.message ?? null : null);
+  const askedCall = awaited ?? (shownQuestion === null ? null : unrecordedQuestionCall(shownQuestion));
   // 入力欄から書いた文が答えになるのは、1つの問いから1つ選ぶ形だけである。ほかの問いと、何を待っているかが
   // 決まらないときは、入力欄からは送らない。
-  const typedAnswerTaken = programStatus?.kind === "question" && awaited?.questions !== undefined && answersOneAtOnce(awaited.questions);
+  const typedAnswerTaken = programStatus?.kind === "question" && askedCall?.questions !== undefined && answersOneAtOnce(askedCall.questions);
   // 返事を待っている呼び出しは、下のカードが言う。同じことを道具の行でも言わない。
   const blocks = conversationBlocks(awaited === null ? conversation.entries : conversation.entries.slice(0, -1));
   const isNew = useNewEntries(conversation.entries.map(({ id }) => id));
@@ -309,9 +317,10 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
               <PendingPromptCard
                 // 問いが替わったら、ボタンを作り直す。前の問いで押したボタンのフォーカスが残ると、続けて押した Enter が
                 // 次の問いへの答えになる。
-                key={lastEntryId}
+                // 記録に無い問いは、最後の項目が変わらないまま替わるので、報告の文でも見分ける。
+                key={awaited === null ? `${lastEntryId}\n${programStatus?.message ?? ""}` : lastEntryId}
                 kind={programStatus?.kind}
-                call={awaited}
+                call={askedCall}
                 // 認証のエラーが会話の終わりに出ていれば、同じことをカードで重ねて言わない。
                 message={programStatus?.kind === "auth" && lastEntry?.apiError === true ? "" : programStatus?.message ?? ""}
                 onAllow={() => actThenType(actions.allow)}
