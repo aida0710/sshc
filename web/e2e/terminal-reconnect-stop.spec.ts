@@ -69,19 +69,19 @@ test("stops the automatic reconnect loop from the pane", async ({ page, installa
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
   // 切れているあいだは、薄くしたターミナルの上の知らせ1つが、理由と操作を言う。
-  const offlineNotice = screen.locator("[data-offline-notice]");
-  await expect(offlineNotice).toContainText("Reconnecting");
-  await expect(offlineNotice).toContainText("3/5");
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Reconnecting");
+  await expect(pill).toContainText("3/5");
   await expect(screen.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
     await page.screenshot({ path: `${process.env.SSHC_VISUAL_DIR}/reconnect-stop-banner.png`, fullPage: true });
   }
-  await offlineNotice.getByRole("button", { name: "Stop", exact: true }).click();
+  await pill.getByRole("button", { name: "Stop", exact: true }).click();
 
   await expect.poll(() => stopRequests).toBe(1);
   // 止めたあとも、ターミナルは薄いまま、同じ知らせが切断されたことと［再接続］を出し続ける。帯とカードは出さない。
-  await expect(offlineNotice).toContainText("Disconnected");
-  await expect(offlineNotice).toContainText("Reconnecting stopped");
+  await expect(pill).toContainText("Disconnected");
+  await expect(pill).toContainText("Reconnecting stopped");
   await expect(screen.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
   await expect(page.getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(1);
   await expect(screen.locator("[data-notice-card]")).toHaveCount(0);
@@ -106,10 +106,10 @@ test("does not start the automatic reconnect loop when the first connection fail
   const screen = page.getByRole("region", { name: /^Terminal for / });
   // A loop would keep the pane reconnecting for about 40 seconds before it
   // offered a manual reconnect.
-  const offlineNotice = screen.locator("[data-offline-notice]");
-  await expect(offlineNotice.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible({ timeout: 20_000 });
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible({ timeout: 20_000 });
   // 一度もつながっていないので、切断されたとは言わない。
-  await expect(offlineNotice).toContainText("Could not connect");
-  await expect(offlineNotice).toContainText("Connection refused");
-  await expect(offlineNotice).not.toContainText("Disconnected");
+  await expect(pill).toContainText("Could not connect");
+  await expect(pill).toContainText("Connection refused");
+  await expect(pill).not.toContainText("Disconnected");
 });

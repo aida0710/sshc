@@ -11,18 +11,17 @@ import { useNoticeHold } from "./useNoticeHold";
 import { useSwipeAway } from "./useSwipeAway";
 import { WorkingMark } from "./WorkingMark";
 
-// FloatNoticeTone は、知らせの枠と先頭の印の色の役である。ふつう（印なし）、済んだ、待っている・手を動かしてほしい、失敗。
-export type FloatNoticeTone = "neutral" | "success" | "notice" | "danger";
+// FloatNoticeTone は、知らせの枠と先頭の印の色の役である。ふつう（印なし）、済んだ、失敗。
+export type FloatNoticeTone = "neutral" | "success" | "danger";
 
 const toneBorders: Record<FloatNoticeTone, string> = {
   neutral: "border-line",
   success: "border-line",
-  notice: "border-notice-line",
   danger: "border-danger/50",
 };
 
-// FloatNotice は、画面に浮かべる知らせ1つである。短い知らせ、［取り消す］の付いた知らせ、切れたターミナルの知らせ、
-// 転送の知らせのどれも、この部品で描く。枠、先頭の印、消えるまでの時間と残り時間の帯、×、指で払って消す動きを持つ。
+// FloatNotice は、画面に浮かべる知らせ1つである。短い知らせ、［取り消す］の付いた知らせ、転送の知らせのどれも、
+// この部品で描く。枠、先頭の印、消えるまでの時間と残り時間の帯、×、指で払って消す動きを持つ。
 //
 // 形は1つだけで、知らせの種類では変えない。ボタンは文の右に置き、文に textRoom の幅が残らないときだけ文の下へ送る。
 //
@@ -102,14 +101,12 @@ const textWrap = "wrap-anywhere text-pretty [word-break:auto-phrase]";
 // FloatNoticeMark は、知らせの先頭の印である。ふつうの知らせには付けない。
 function FloatNoticeMark({ tone, waiting }: { tone: FloatNoticeTone; waiting: boolean }) {
   const mark = "size-3.5 shrink-0";
-  if (waiting) return <WorkingMark className={`${mark} ${tone === "notice" ? "text-notice-ink" : "text-ink-muted"}`} />;
+  if (waiting) return <WorkingMark className={`${mark} text-ink-muted`} />;
   switch (tone) {
     case "neutral":
       return null;
     case "success":
       return <Icon name="check" className={`${mark} text-live`} />;
-    case "notice":
-      return <Icon name="warning" className={`${mark} text-notice-ink`} />;
     case "danger":
       return <Icon name="warning" className={`${mark} text-danger`} />;
   }

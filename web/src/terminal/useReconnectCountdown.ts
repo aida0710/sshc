@@ -15,13 +15,10 @@ export type ReconnectCountdown = {
 // useReconnectCountdown says which attempt the engine's automatic reconnect is on and when the next one starts.
 export function useReconnectCountdown(reconnect: TerminalSession["reconnect"]): ReconnectCountdown {
   const [now, setNow] = useState(() => Date.now());
-  const counting = reconnect !== undefined;
   useEffect(() => {
-    if (!counting) return;
-    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), reconnectCountdownTickMs);
     return () => window.clearInterval(timer);
-  }, [counting]);
+  }, []);
   const retryAt = reconnect === undefined ? Number.NaN : Date.parse(reconnect.retryAt);
   const seconds = Math.ceil((retryAt - now) / 1_000);
   return {

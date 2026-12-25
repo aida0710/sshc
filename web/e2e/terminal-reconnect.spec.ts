@@ -64,10 +64,10 @@ test("reconnects an exited SSH terminal in the same view", async ({ page, instal
   const terminal = page.getByRole("region", { name: "Terminal for production-api" });
   await expect(terminal).toContainText("before disconnect");
   // 終わったターミナルは薄くなり、下の1つの知らせが理由と［再接続］を出す。
-  const offlineNotice = terminal.locator("[data-offline-notice]");
-  await expect(offlineNotice).toContainText("Session ended");
+  const pill = terminal.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Session ended");
   await expect(terminal.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
-  const reconnect = offlineNotice.getByRole("button", { name: "Reconnect", exact: true });
+  const reconnect = pill.getByRole("button", { name: "Reconnect", exact: true });
   await expect(reconnect).toBeVisible();
 
   const visualDirectory = process.env.SSHC_VISUAL_DIR;
@@ -124,7 +124,7 @@ test("after giving up, Enter reconnects and the other keys are dropped", async (
   await openSection(page, "Terminal");
   const terminal = page.getByRole("region", { name: "Terminal for production-api" });
   await expect(terminal).toContainText("Enterで再接続します");
-  await expect(terminal.locator("[data-offline-notice]")).toContainText("Disconnected");
+  await expect(terminal.locator("[data-offline-pill]")).toContainText("Disconnected");
   // 知らせはフォーカスを取らない。ターミナルがキーを受け取り、Enter だけがつなぎ直す。
   await terminalKeyboard(page).first().focus();
   await page.keyboard.type("ls");
@@ -156,9 +156,9 @@ test("after a refused connection the notice leaves the focus alone, and Enter in
   await openApplication(page, installation);
   await openSection(page, "Terminal");
   const terminal = page.getByRole("region", { name: "Terminal for production-api" });
-  const offlineNotice = terminal.locator("[data-offline-notice]");
-  await expect(offlineNotice).toContainText("Could not connect");
-  await expect(offlineNotice.getByRole("button", { name: "Reconnect", exact: true })).not.toBeFocused();
+  const pill = terminal.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Could not connect");
+  await expect(pill.getByRole("button", { name: "Reconnect", exact: true })).not.toBeFocused();
   await terminalKeyboard(page).first().focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => reconnects).toBe(1);

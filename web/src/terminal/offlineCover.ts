@@ -3,7 +3,7 @@ import { reconnectAwaitsInput } from "./sessionStatus";
 import type { StreamLink } from "./streamLink";
 
 // OfflineCover は、ターミナルが今は生きていない理由である。あるあいだ、ターミナルは最後の画面を薄くし、理由と操作を
-// 1つの知らせ（TerminalOfflineNotice）で重ねる。画面は生きているように見えず、同じことを帯とカードでは言わない。
+// 1つの知らせ（TerminalOfflinePill）で重ねる。画面は生きているように見えず、同じことを帯とカードでは言わない。
 // 接続を待つあいだ（link-*、reconnecting、connecting）は、つながれば外れる。終わったもの（disconnected、not-connected、
 // ended、link-gone）は、ユーザーが［再接続］か［閉じる］を押すまで覆ったままにする。
 export type OfflineCover =
@@ -73,22 +73,6 @@ export type EndedCover = Extract<OfflineCover, { kind: "disconnected" | "not-con
 
 export function isEndedCover(cover: OfflineCover | null): cover is EndedCover {
   return cover?.kind === "disconnected" || cover?.kind === "not-connected" || cover?.kind === "ended" || cover?.kind === "link-gone";
-}
-
-// OfflineScene は、覆う理由を、ユーザーから見て1つの出来事ごとにまとめたものである。再試行のたびに、待つ・つなぐを行き来する
-// あいだは同じ場面にする。知らせの中身を入れ替える動きを付けるときと、払って隠した知らせをまた出すときに使う。
-export type OfflineScene = "link-retrying" | "reconnecting" | "link-stopped" | EndedCover["kind"];
-
-export function offlineScene(cover: OfflineCover): OfflineScene {
-  switch (cover.kind) {
-    case "link-waiting":
-    case "link-connecting":
-      return "link-retrying";
-    case "connecting":
-      return "reconnecting";
-    default:
-      return cover.kind;
-  }
 }
 
 // isSessionOffline は、セッションの一覧だけから見て、そのターミナルが今は生きていないか（終わった、再接続を待っている）

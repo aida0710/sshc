@@ -13,7 +13,7 @@ describe("terminalNoticeFor", () => {
     expect(terminalNoticeFor(session, live)).toBeNull();
   });
 
-  it("has no card for an ended session, whose notice over the terminal says why and what to do", () => {
+  it("has no card for an ended session, whose pill over the terminal says why and what to do", () => {
     expect(terminalNoticeFor(ended({ code: 0, signal: "", at: "2026-11-02T09:30:00Z" }), live)).toBeNull();
     expect(terminalNoticeFor(ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z", connectionLost: true }), live)).toBeNull();
     expect(terminalNoticeFor(ended({ code: 3, signal: "", at: "2026-11-02T09:30:00Z" }), live)).toBeNull();
@@ -51,7 +51,7 @@ describe("terminalNoticeFor", () => {
     expect(terminalNoticeFor(asking, live, true)?.kind).toBe("password-save");
   });
 
-  it("has no card for the link to the engine, whose notice or strip says it", () => {
+  it("has no card for the link to the engine, whose pill or strip says it", () => {
     expect(terminalNoticeFor(session, { phase: "waiting", attempt: 2, seconds: 3 })).toBeNull();
     expect(terminalNoticeFor(session, { phase: "stopped", gone: false })).toBeNull();
     expect(terminalNoticeFor(session, { phase: "stopped", gone: true })).toBeNull();

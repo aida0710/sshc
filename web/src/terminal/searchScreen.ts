@@ -5,15 +5,15 @@ import type { BarEdge, SearchScreen } from "./searchBarPlace";
 // searchBarInset は、帯と区画の端の間（px）である。
 export const searchBarInset = 8;
 
-// 下の端に1行の知らせ（TerminalOfflineNotice）が出ているときの、帯と区画の下の端の間（px）。知らせの下の間12と、いちばん高い
-// スマホでの高さ50（44のボタンと余白と枠）に、帯との間を足す。
-const insetOverOfflineNotice = 12 + 50 + searchBarInset;
+// 下の端に1行の知らせ（TerminalOfflinePill）が出ているときの、帯と区画の下の端の間（px）。知らせの下の間12と、いちばん高い
+// スマホでの高さ58（44のボタンと余白と枠）に、帯との間を足す。
+const insetOverPill = 12 + 58 + searchBarInset;
 
-// searchBarBottomInset は、帯を下の端に置くときの、区画の端からの間（px）である。offlineNotice は、1行の知らせが下の端に出ているか、
+// searchBarBottomInset は、帯を下の端に置くときの、区画の端からの間（px）である。pill は、1行の知らせが下の端に出ているか、
 // card は、知らせのカードが出ているか。カードは高さがまちまちで大きいので、帯を下には置かず、null を返す。
-export function searchBarBottomInset({ card, offlineNotice }: { card: boolean; offlineNotice: boolean }): number | null {
+export function searchBarBottomInset({ card, pill }: { card: boolean; pill: boolean }): number | null {
   if (card) return null;
-  return offlineNotice ? insetOverOfflineNotice : searchBarInset;
+  return pill ? insetOverPill : searchBarInset;
 }
 
 // EdgeInsets は、帯を上と下の端に置くときの、区画の端からの間（px）である。

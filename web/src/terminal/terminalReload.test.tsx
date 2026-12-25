@@ -102,16 +102,16 @@ describe("Claude Code の許可の確認の選択肢", () => {
 
 describe("つながり直した知らせ", () => {
   it("出ているあいだにターミナルを再読み込みしても、少しして消える", async () => {
-    const offlineNotice = () => document.querySelector("[data-offline-notice]");
+    const offlinePill = () => document.querySelector("[data-offline-pill]");
     render(<TerminalView session={shell} api={api} />);
     await waitFor(() => expect(streams).toHaveLength(1));
     await receive(0, "$ ");
     act(() => streams[0]!.handlers.onClose());
     await waitFor(() => expect(streams).toHaveLength(2), { timeout: restoredGoneMs });
-    await waitFor(() => expect(offlineNotice()).toHaveAttribute("data-offline-notice", "restored"));
+    await waitFor(() => expect(offlinePill()).toHaveAttribute("data-offline-pill", "restored"));
 
     await reloadTerminal(3);
-    await waitFor(() => expect(offlineNotice()).toBeNull(), { timeout: restoredGoneMs });
+    await waitFor(() => expect(offlinePill()).toBeNull(), { timeout: restoredGoneMs });
   });
 });
 

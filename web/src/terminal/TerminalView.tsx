@@ -82,8 +82,7 @@ import { searchBarBottomInset } from "./searchScreen";
 import { TerminalStatusBanners } from "./TerminalStatusBanners";
 import { TerminalNoticeCard } from "./TerminalNoticeCard";
 import { TerminalNoticeToast } from "./TerminalNoticeToast";
-import { useHiddenOfflineNotice } from "./useHiddenOfflineNotice";
-import { TerminalOfflineNotice } from "./TerminalOfflineNotice";
+import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
 import { useAttachedElementHeight } from "../ui/useElementHeight";
 import { FloatNoticeStack } from "../ui/FloatNoticeStack";
@@ -149,7 +148,7 @@ type TerminalViewProps = {
   // onScreen は、Terminal の画面が出ていて、このターミナルの実行先が選ばれているかである。そうでないあいだは、
   // 画面に出ないものを確かめ続けない。
   onScreen?: boolean;
-  // offlineNoticeShown は、切れていることを TerminalOfflineNotice で知らせるかである。実行先に届かないことをモーダルで
+  // offlineNoticeShown は、切れていることを TerminalOfflinePill で知らせるかである。実行先に届かないことをモーダルで
   // 言っているあいだは、同じことを2つで言わないよう false にする。
   offlineNoticeShown?: boolean;
   // engineReachable は、このターミナルのエンジンに、画面が届いているかである。届くようになると、次の再試行を待たずに
@@ -162,7 +161,7 @@ type TerminalViewProps = {
   onProgramStateChanged?: () => void;
   onReconnect?: () => Promise<boolean>;
   onStopReconnect?: () => Promise<boolean>;
-  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせ（TerminalOfflineNotice）が出す。
+  // onCloseSession は、このセッションを閉じる。終わったセッションの知らせ（TerminalOfflinePill）が出す。
   onCloseSession?: () => void;
   // onAnswerHostKey は、接続が尋ねている知らないホスト鍵を信頼するかに答える（hostKeyQuestion）。
   onAnswerHostKey?: (fingerprint: string, accept: boolean) => Promise<boolean>;
@@ -769,12 +768,11 @@ export function TerminalView({
   }
 
   const offline = useOfflineCover(session, link);
-  const hiddenOfflineNotice = useHiddenOfflineNotice(offline.cover, inPane && onScreen);
-  const offlineNoticeOnScreen = offline.cover === null ? offline.restored : offlineNoticeShown && !hiddenOfflineNotice.hidden;
+  const offlinePillShown = offlineNoticeShown || offline.cover === null;
   const noticesOverChat = useAttachedElementHeight();
   const searchBarBottom = searchBarBottomInset({
     card: hostKeyReview.reviewed !== null || (notices.card !== null && notices.cardShown),
-    offlineNotice: offlineNoticeOnScreen,
+    pill: offlinePillShown && (offline.cover !== null || offline.restored),
   });
   searchBottomInset.current = searchBarBottom;
   // PC のヘッダーは、ターミナルだけを出しているあいだ、余白と同じプログラムの背景色にする。チャットを出しているときは、
@@ -787,14 +785,12 @@ export function TerminalView({
   const cardSurroundings = { active, openedByPerson: mobile, typingPlace };
   const cardAnnouncement = useCardAnnouncement({ shownCard: notices.cardShown ? notices.card : null, cardFrameRef: notices.cardFrameRef, active });
   // 変わったホスト鍵を確かめる枠は、終わったことを言う知らせの代わりに同じ場所へ出す。同じことを2つで言わない。
-  const offlineNotice = hostKeyReview.reviewed !== null ? (
+  const offlinePill = hostKeyReview.reviewed !== null ? (
     <HostKeyChangeCard change={hostKeyReview.reviewed} review={hostKeyReview}
       focus={terminalCardFocus("host-key-change", cardSurroundings)} />
-  ) : (
-    <TerminalOfflineNotice
+  ) : !offlinePillShown ? null : (
+    <TerminalOfflinePill
       state={offline}
-      shown={offlineNoticeOnScreen}
-      onDismiss={offline.cover === null ? offline.dismissRestored : hiddenOfflineNotice.hide}
       session={session}
       recovery={recovery}
       onReviewHostKey={hostKeyReview.open}
@@ -1037,7 +1033,7 @@ export function TerminalView({
             切れたターミナルの知らせの上に積む。 */}
         {phoneConversation ? null : (
           <FloatNoticeStack placement={chatCoversTerminal ? "top" : "bottom"}>
-            {offlineNotice}
+            {offlinePill}
             <TerminalNoticeToast notice={chatCoversTerminal ? "" : terminalNotice} onExpire={expireTerminalNotice} />
           </FloatNoticeStack>
         )}
@@ -1141,7 +1137,7 @@ export function TerminalView({
         <div className="absolute inset-0 z-30">
           {conversationPanel(conversation.conversation)}
           {noticesOverScreen}
-          <FloatNoticeStack placement="top">{offlineNotice}</FloatNoticeStack>
+          <FloatNoticeStack placement="top">{offlinePill}</FloatNoticeStack>
         </div>
       ) : null}
       {/* スマホのチャットの後ろに隠れず、inert にもならないように、重なりの外に置く。 */}

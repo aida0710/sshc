@@ -90,7 +90,7 @@ sshc checks every 30 seconds that the host still answers, and treats three check
 
 A dropped SSH session retries automatically with a growing delay. While it reconnects, the terminal shows its last screen dimmed with a "Reconnecting" notice at the bottom.
 
-After reconnecting gives up, and after a session ends, the terminal stays dimmed. The notice at the bottom stays until you press **Reconnect** or **Close**. On a phone, you can hide it by swiping it left, right, or down; it comes back when you leave the terminal and return. While it is dimmed you can still scroll through the output and select and copy text.
+After reconnecting gives up, and after a session ends, the terminal stays dimmed. The notice at the bottom stays until you press **Reconnect** or **Close**. While it is dimmed you can still scroll through the output and select and copy text.
 
 | State | Notice at the bottom |
 | --- | --- |

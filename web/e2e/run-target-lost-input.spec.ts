@@ -27,12 +27,12 @@ test("打った文字に何も返らないまま接続が切れると、つな�
   await expect.poll(() => received).toContain("long instructions");
   await streams[0]!.close();
   await expect.poll(() => streams.length).toBe(2);
-  const offlineNotice = page.locator("[data-offline-notice=restored]");
-  await expect(offlineNotice).toContainText(lostInput);
+  const pill = page.locator("[data-offline-pill=restored]");
+  await expect(pill).toContainText(lostInput);
 
   // 何も打たずに切れたときは、つながり直したことだけを言う。
-  await expect(offlineNotice).toHaveCount(0, { timeout: 10_000 });
+  await expect(pill).toHaveCount(0, { timeout: 10_000 });
   await streams[1]!.close();
-  await expect(offlineNotice).toContainText("Connected");
-  await expect(offlineNotice).not.toContainText(lostInput);
+  await expect(pill).toContainText("Connected");
+  await expect(pill).not.toContainText(lostInput);
 });

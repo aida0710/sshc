@@ -643,7 +643,7 @@ test("adding a connection from the command palette opens the new connection even
   await expect(page.getByRole("form", { name: "New connection" })).toBeVisible();
 });
 
-test("a phone says a lost connection in one notice over the dimmed terminal, with nothing to open first", async ({ page, installation }) => {
+test("a phone says a lost connection in the pill over the dimmed terminal, with nothing to open first", async ({ page, installation }) => {
   const lost = {
     id: "notices-fixture", kind: "ssh", workspaceId: "default", alias: "gateway", title: "gateway",
     startedAt: "2026-11-02T00:00:00Z", state: "exited", problem: "", forwards: [],
@@ -663,18 +663,18 @@ test("a phone says a lost connection in one notice over the dimmed terminal, wit
   await page.getByRole("button", { name: /^gateway/ }).first().tap();
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
-  const offlineNotice = screen.locator("[data-offline-notice]");
-  await expect(offlineNotice).toContainText("Disconnected");
-  await expect(offlineNotice.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Disconnected");
+  await expect(pill.getByRole("button", { name: "Reconnect", exact: true })).toBeVisible();
   await expect(screen.locator("[data-terminal-host]")).toHaveAttribute("data-offline", "");
   // 切れたことは知らせが言うので、上のバーの警告のボタンの奥には置かない。
   await expect(screen.getByRole("button", { name: "Notices", exact: true })).toHaveCount(0);
 
   // 開いたナビゲーションは、知らせの手前に出る。
-  const offlineNoticeBox = (await offlineNotice.boundingBox())!;
+  const pillBox = (await pill.boundingBox())!;
   await page.getByRole("button", { name: "Navigation", exact: true }).first().tap();
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeInViewport();
-  const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-offline-notice]") !== null, { x: offlineNoticeBox.x + 12, y: offlineNoticeBox.y + offlineNoticeBox.height / 2 });
+  const onTop = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-offline-pill]") !== null, { x: pillBox.x + 12, y: pillBox.y + pillBox.height / 2 });
   expect(onTop).toBe(false);
 });
 
@@ -699,9 +699,9 @@ test("a phone says a notice once, in its card, and the strip keeps only what the
 
   const screen = page.getByRole("region", { name: /^Terminal for / });
   // 再接続中であることと止める操作は、知らせを開かなくても、ターミナルの上に出ている。
-  const offlineNotice = screen.locator("[data-offline-notice]");
-  await expect(offlineNotice).toContainText("Reconnecting");
-  await expect(offlineNotice.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  const pill = screen.locator("[data-offline-pill]");
+  await expect(pill).toContainText("Reconnecting");
+  await expect(pill.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   // 接続の問題の理由は知らせには無いので、帯が言い続ける。帯はターミナルの上に重ね、行数を変えない。
   const rows = await drawnRowCount(page);
   const notices = screen.getByRole("button", { name: "Notices", exact: true });

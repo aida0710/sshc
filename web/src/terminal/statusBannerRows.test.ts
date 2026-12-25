@@ -27,7 +27,7 @@ describe("statusBannerRows", () => {
     expect(noticeSeverity(rows)).toBeNull();
   });
 
-  it("leaves an ended session and one the engine no longer has to the notice over the terminal", () => {
+  it("leaves an ended session and one the engine no longer has to the pill over the terminal", () => {
     const ended = (exited: NonNullable<TerminalSession["exited"]>, problem = ""): TerminalSession => ({ ...session, state: "exited", problem, exited });
     expect(statusBannerRows({ ...quiet, session: ended({ code: -1, signal: "", at: "2026-11-02T09:30:00Z" }, "reconnect_stopped") })).toEqual([]);
     expect(statusBannerRows({ ...quiet, session: ended({ code: 0, signal: "", at: "2026-11-02T09:30:00Z" }) })).toEqual([]);
@@ -56,7 +56,7 @@ describe("statusBannerRows", () => {
     expect(rows({ ...session, problem: "connect_timed_out" })).toBe("danger");
   });
 
-  it("leaves to the notice what a covered terminal waits for", () => {
+  it("leaves to the pill what a covered terminal waits for", () => {
     const reconnecting: TerminalSession = { ...session, state: "reconnecting" };
     expect(statusBannerRows({ ...quiet, session: reconnecting })).toEqual([]);
     expect(statusBannerRows({ ...quiet, session, link: { phase: "waiting", attempt: 2, seconds: 3 } })).toEqual([]);

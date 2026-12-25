@@ -1443,7 +1443,7 @@ select:not([multiple]):not([size]) {
   opacity: 0;
   translate: 0 4px;
 }
-/* 切れているターミナル（terminal/TerminalOfflineNotice.tsx、TerminalView.tsx）。最後の画面を薄く残し、知らせを浮かべる。
+/* 切れているターミナル（terminal/TerminalOfflinePill.tsx、TerminalView.tsx）。最後の画面を薄く残し、知らせを浮かべる。
    薄くなるのは速く（0.22秒）。 */
 .sshc-terminal-dimmable {
   transition: opacity var(--transition-duration-dim) var(--ease-enter), filter var(--transition-duration-dim) var(--ease-enter),
