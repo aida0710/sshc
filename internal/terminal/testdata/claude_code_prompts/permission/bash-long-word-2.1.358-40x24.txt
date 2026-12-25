@@ -1,0 +1,24 @@
+  ⎿  $ /srv/pelican/releases/2026-12-25-
+     with-a-very-long-directory-name-tha
+     t-does-not-fit/publish.sh --all
+
+────────────────────────────────────────
+ Bash command
+ Read a file
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ /srv/pelican/releases/2026-12-25-wit
+ │ h-a-very-long-directory-name-that-do
+ │ es-not-fit/publish.sh --all
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don’t ask again for:
+      /srv/pelican/releases/2026-12-25-
+      with-a-very-long-directory-name-t
+      hat-does-not-fit/publish.sh *
+   3. Yes, and switch to auto mode ·
+      auto mode handles these prompts
+      for you
+   4. No
+
+ tab to amend · esc to cancel

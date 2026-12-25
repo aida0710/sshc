@@ -31,8 +31,21 @@ describe("claudeCodePermissionPrompt", () => {
     expect(optionsOn(path)).toEqual(bashOptions);
   });
 
+  it("次の語がちょうど画面の右の端まで届く幅でも、折り返した続きを切り捨てない", () => {
+    expect(optionsOn("permission/bash-2.1.358-46x24.txt")).toEqual([
+      "Yes", "Yes, and don’t ask again for: npm publish *", "Yes, and switch to auto mode · auto mode handles these prompts for you", "No",
+    ]);
+    expect(optionsOn("permission/write-2.1.358-46x24.txt")).toEqual([
+      "Yes", "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)", "No",
+    ]);
+  });
+
   it("行の端で切った長い語は、空白を挟まずにつなぐ", () => {
     expect(optionsOn("permission/bash-40x24.txt")?.[1]).toBe(bashOptions[1]);
+    for (const size of ["80x24", "46x24", "40x24"]) {
+      expect(optionsOn(`permission/bash-long-word-2.1.358-${size}.txt`)?.[1])
+        .toBe("Yes, and don’t ask again for: /srv/pelican/releases/2026-12-25-with-a-very-long-directory-name-that-does-not-fit/publish.sh *");
+    }
   });
 
   it("ツールごとに違う選択肢を、画面のとおりに読む", () => {
