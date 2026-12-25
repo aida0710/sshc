@@ -415,7 +415,7 @@ test("takes a session out of its split when its row under Split views is dropped
   await expect(sessionRow(page, "Build")).toHaveCount(1);
 });
 
-test("shows only Find, the menu and the remove button in a pane's header, the last two side by side", async ({ page, installation }) => {
+test("shows only Find, reload, the menu and the remove button in a pane's header, the last two side by side", async ({ page, installation }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApplication(page, installation);
   const one = await openNamedShell(page, "Build");
@@ -424,12 +424,12 @@ test("shows only Find, the menu and the remove button in a pane's header, the la
   for (const [id, title] of [[one, "Build"], [two, "Logs"]] as const) {
     const terminal = pane(page, id);
     const remove = `Remove ${title} from split view`;
-    expect(await headerButtonNames(terminal)).toEqual(["Find", "More terminal actions", remove]);
-    const find = (await terminal.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
+    expect(await headerButtonNames(terminal)).toEqual(["Find", "Reload terminal", "More terminal actions", remove]);
+    const reload = (await terminal.getByRole("button", { name: "Reload terminal", exact: true }).boundingBox())!;
     const menu = (await terminal.getByRole("button", { name: "More terminal actions", exact: true }).boundingBox())!;
     const close = (await terminal.getByRole("button", { name: remove, exact: true }).boundingBox())!;
-    // ［…］と［×］の間は、検索と［…］の間と同じだけ空く。見えないボタンが挟まると広がる。
-    expect(close.x - (menu.x + menu.width)).toBeCloseTo(menu.x - (find.x + find.width), 0);
+    // ［…］と［×］の間は、再読み込みと［…］の間と同じだけ空く。見えないボタンが挟まると広がる。
+    expect(close.x - (menu.x + menu.width)).toBeCloseTo(menu.x - (reload.x + reload.width), 0);
   }
 });
 
@@ -479,7 +479,7 @@ test("swaps two panes and focuses one from their menus, and keeps the way out of
   await page.mouse.move(center.x + center.width / 2, center.y + center.height / 2);
   const exit = build.getByRole("button", { name: "Exit focus", exact: true });
   expect(await exit.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
-  expect(await headerButtonNames(build)).toEqual(["Find", "More terminal actions", "Exit focus", "Remove Build from split view"]);
+  expect(await headerButtonNames(build)).toEqual(["Find", "Reload terminal", "More terminal actions", "Exit focus", "Remove Build from split view"]);
   // 集中表示の間は入れ替える相手が見えないので、［…］に移動は出さない。
   await build.getByRole("button", { name: "More terminal actions", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Move pane", exact: true })).toHaveCount(0);

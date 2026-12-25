@@ -301,7 +301,7 @@ Besides the configurable font size, pinching two fingers on a terminal, or turni
 
 ### When the display looks broken
 
-**Reload terminal** in the terminal's **…** menu rebuilds only what is shown. Use it when the display looks broken or stops updating. The connection, the shell and the running program carry on.
+**Reload terminal**, the circular arrows button in the terminal's header on a PC, rebuilds only what is shown. On a phone, and while only the Claude Code chat is shown, choose it from the terminal's **…** menu. Use it when the display looks broken or stops updating. The connection, the shell and the running program carry on.
 
 - The screen and the recent output are fetched again from the sshc engine. Older output that is no longer in the engine's buffer does not come back to the scrollback
 - When the program itself printed a broken screen, reloading does not change it. Use the program's own redraw, such as `Ctrl+L`

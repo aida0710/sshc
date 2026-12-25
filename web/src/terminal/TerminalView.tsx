@@ -309,6 +309,7 @@ export function TerminalView({
   const terminal = useRef<Terminal | null>(null);
   // reloads は、［ターミナルを再読み込み］を押した回数である。変わると、ターミナルを組み立て直す。
   const [reloads, setReloads] = useState(0);
+  const reloadTerminal = () => setReloads((count) => count + 1);
   const [problem, setProblem] = useState("");
   const [link, setLink] = useState<StreamLink>({ phase: "connecting", attempt: 1 });
   useEffect(() => {
@@ -489,6 +490,9 @@ export function TerminalView({
   // chatCoversTerminal は、チャットだけを出していて、ターミナルがその後ろに隠れているかである。ターミナルの右下も隠れるので、
   // 知らせはチャットの入力欄の上に出す。
   const chatCoversTerminal = conversation.conversation !== null && conversation.view === "conversation";
+  // terminalToolsInHeader は、検索と再読み込みのボタンをヘッダーに出すかである。スマホではヘッダーの幅を名前に残し、
+  // チャットが覆っているあいだは探す文字も直す表示も見えないので、出さない。
+  const terminalToolsInHeader = !mobile && !chatCoversTerminal;
   // previewUnderChat は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
   // タイルのあいだを動かさない（見ているチャットから、隠れていたターミナルへ急に変わるため）。
   const previewUnderChat = useRef(false);
@@ -907,12 +911,17 @@ export function TerminalView({
       {sessionDetails}
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
         headerDrag={headerDrag} programBackground={headerProgramBackground}>
-        {mobile || chatCoversTerminal ? null : (
-          <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
-            onClick={search.toggle}>
-            <Icon name="search" className="size-4" />
-          </IconButton>
-        )}
+        {terminalToolsInHeader ? (
+          <>
+            <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
+              onClick={search.toggle}>
+              <Icon name="search" className="size-4" />
+            </IconButton>
+            <IconButton label={t("terminal.reload")} size="toolbar" tone="faint" className="focus:bg-hover" onClick={reloadTerminal}>
+              <Icon name="sync" className="size-4" />
+            </IconButton>
+          </>
+        ) : null}
         {mobile && notices.severity !== null ? (
           <TerminalNoticesButton severity={notices.severity} expanded={notices.mobileOpen} onToggle={notices.toggleMobile} buttonRef={notices.buttonRef} />
         ) : null}
@@ -950,7 +959,7 @@ export function TerminalView({
             onCopyContext={() => assembled.current?.copy.copyContext()}
             onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
             onSaveScrollback={() => assembled.current?.copy.saveScrollback()}
-            onReload={() => setReloads((count) => count + 1)}
+            onReload={terminalToolsInHeader ? undefined : reloadTerminal}
             onToggleOsc52={async () => {
               const next = !osc52Enabled;
               try {
