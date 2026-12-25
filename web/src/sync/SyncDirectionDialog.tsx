@@ -12,6 +12,7 @@ import { SyncErrorNotice } from "./SyncErrorNotice";
 import { directionChange } from "./syncDirectionChange";
 import { useNextPushDraft, type NextPushDraft } from "./useNextPushDraft";
 import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 
 // SyncDirectionDialog は、このマシンの同期の方向だけを変える。同期先、認証情報、鍵は保存してあるものを
 // 使い続け、最後に同期した世代の記録も保つ。受信のみから送る側へ変えると、次の同期はこのマシンで変えた
@@ -45,11 +46,11 @@ export function SyncDirectionDialog({ api, current, busy, error, errorCode, t, o
       panelClassName="max-h-[90vh] w-full max-w-lg"
     >
       <DialogHeading id="sync-direction-heading" placement="band" heading={t("sync.directionDialog.heading")} />
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+      <DialogScrollBody className="gap-4">
         <SyncErrorNotice message={error} code={errorCode} />
         <SyncDirectionField direction={chosen} onChange={setChosen} />
         <ChangesAtStake change={change} nextPush={nextPush} t={t} />
-      </div>
+      </DialogScrollBody>
       <ActionArea placement="band" className="px-4 py-3">
         <Button ref={cancelRef} disabled={busy} onClick={onClose}>{t("sync.dialogCancel")}</Button>
         <Button

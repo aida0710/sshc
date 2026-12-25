@@ -36,6 +36,15 @@ describe("the heading of a dialog", () => {
     expect(offenders, `choose layout inline or bands instead of writing the padding:\n${offenders.join("\n")}`).toEqual([]);
   });
 
+  it("stays in place while the DialogScrollBody under it scrolls", () => {
+    const offenders = applicationSourceFiles()
+      .filter((file) => file.text.includes("<ModalShell"))
+      .filter((file) => /"flex min-h-0 flex-col [^"]*overflow-y-auto p-\d/.test(file.text))
+      .map((file) => file.name);
+
+    expect(offenders, `put what scrolls in a DialogScrollBody, whose rows do not shrink:\n${offenders.join("\n")}`).toEqual([]);
+  });
+
   it("closes with the row of buttons fixed at the bottom or with the ×, not with both", () => {
     const offenders = applicationSourceFiles()
       .filter((file) => file.text.includes("<ModalShell"))

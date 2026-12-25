@@ -16,6 +16,7 @@ import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
 import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 import { Tag } from "../ui/Tag";
 
 type ForwardApi = Pick<TerminalSessionsApi, "startTerminalForward" | "retryTerminalForward" | "stopTerminalForward">;
@@ -134,7 +135,7 @@ export function TerminalPortForwards({
         <DialogHeading id="terminal-forward-heading" placement="band" heading={t("terminal.portForwarding")}
           description={t("terminal.forwardDescription", { title })} close={{ onClose, disabled: busy || changing !== "" }} />
 
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4">
+        <DialogScrollBody className="gap-5">
           {error === "" ? null : <Notice tone="danger">{error}</Notice>}
           {session.state === "reconnecting" ? <Notice>{t("terminal.forwardPausedReconnect")}</Notice> : null}
 
@@ -213,7 +214,7 @@ export function TerminalPortForwards({
               </Button>
             </ActionArea>
           </section>
-        </div>
+        </DialogScrollBody>
     </ModalShell>
   );
 }

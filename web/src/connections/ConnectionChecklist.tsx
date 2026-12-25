@@ -3,6 +3,7 @@ import { useTranslate } from "../i18n/context";
 import { compareText } from "../ui/compareText";
 import { scrollFade, useScrollGoesOn } from "../ui/useScrollGoesOn";
 import { SearchField } from "../ui/SearchField";
+import { asciiTextEntry } from "../ui/softKeyboard";
 
 // quietAction は、枠も地も無い文字だけのボタンである。行の端の補助の操作に使う。
 const quietAction =
@@ -38,7 +39,7 @@ export function ConnectionChecklist({ aliases, selected, query, searchLabel, sea
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField label={searchLabel} placeholder={searchPlaceholder} value={query} disabled={disabled} onChange={onQueryChange} className="w-full sm:w-80" />
+        <SearchField {...asciiTextEntry} label={searchLabel} placeholder={searchPlaceholder} value={query} disabled={disabled} onChange={onQueryChange} className="w-full sm:w-80" />
         {choices.length === 0 ? null : (
           <div className="ml-auto flex flex-wrap items-center gap-1">
             <span aria-live="polite" className="mr-1 text-xs text-ink-muted">

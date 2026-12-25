@@ -6,6 +6,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { ActionArea } from "../ui/ActionArea";
 import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 
 // 送信の失敗は、このダイアログの中に出す。背面の画面に出すとダイアログに隠れる。
 type SyncForcePushDialogProps = {
@@ -45,7 +46,7 @@ export function SyncForcePushDialog({
       panelClassName="max-h-[90vh] w-full max-w-lg"
     >
         <DialogHeading id="sync-force-push-heading" placement="band" heading={t("sync.forceHeading")} />
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
+        <DialogScrollBody className="gap-4">
           <Notice tone="danger">{t("sync.forceHint")}</Notice>
           <SyncErrorNotice message={error} code={errorCode} />
           <Field label={t("sync.commitMessage")}>
@@ -57,7 +58,7 @@ export function SyncForcePushDialog({
             />
           </Field>
           <CheckboxField label={t("sync.forceConfirm")} checked={confirmed} onChange={setConfirmed} tone="danger" />
-        </div>
+        </DialogScrollBody>
         <ActionArea placement="band" className="px-4 py-3">
           <Button ref={cancelRef} disabled={busy} onClick={onClose}>{t("sync.dialogCancel")}</Button>
           <Button

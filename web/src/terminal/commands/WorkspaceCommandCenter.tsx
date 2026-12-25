@@ -18,6 +18,7 @@ import {
 } from "./commandApi";
 import { literalTextEntry } from "../../ui/softKeyboard";
 import { DialogHeading } from "../../ui/DialogHeading";
+import { DialogScrollBody } from "../../ui/DialogScrollBody";
 
 export type WorkspaceCommandTarget = {
   targetId: string;
@@ -191,7 +192,7 @@ export function WorkspaceCommandCenter({
     >
       <DialogHeading id="workspace-command-heading" placement="band" heading={t("workspace.broadcastHeading")}
         description={t("workspace.broadcastDescription")} close={{ onClose, disabled: busy, ref: closeButton }} />
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
+      <DialogScrollBody className="gap-3">
         {problem === "" ? null : <Notice tone="danger" compact>{problem}</Notice>}
         <div className="grid gap-3 lg:grid-cols-[minmax(18rem,0.9fr)_minmax(20rem,1.1fr)]">
           <div className="flex min-w-0 flex-col gap-3">
@@ -365,7 +366,7 @@ export function WorkspaceCommandCenter({
             </div>
           </section>
         )}
-      </div>
+      </DialogScrollBody>
     </ModalShell>
   );
 }

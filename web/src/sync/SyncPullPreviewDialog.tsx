@@ -8,6 +8,7 @@ import { ModalShell } from "../ui/ModalShell";
 import { SyncErrorNotice } from "./SyncErrorNotice";
 import { ActionArea } from "../ui/ActionArea";
 import { DialogHeading } from "../ui/DialogHeading";
+import { DialogScrollBody } from "../ui/DialogScrollBody";
 
 // 適用の失敗は、このダイアログの中に出す。背面の画面に出すとダイアログに隠れる。
 type SyncPullPreviewDialogProps = {
@@ -55,7 +56,7 @@ export function SyncPullPreviewDialog({
       panelClassName="max-h-[90vh] w-full max-w-2xl"
     >
         <DialogHeading id="sync-pull-preview-heading" placement="band" heading={t(acceptRemoteHead ? "sync.remoteHeadPreviewHeading" : "sync.previewHeading")} />
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
+        <DialogScrollBody className="gap-3">
           <SyncErrorNotice message={error} code={errorCode} />
           {acceptRemoteHead ? (
             <Notice tone="notice">
@@ -133,7 +134,7 @@ export function SyncPullPreviewDialog({
               />
             </>
           )}
-        </div>
+        </DialogScrollBody>
         <ActionArea placement="band" className="px-4 py-3">
           <Button ref={cancelRef} disabled={busy} onClick={onClose}>{t("sync.dialogCancel")}</Button>
           <Button
