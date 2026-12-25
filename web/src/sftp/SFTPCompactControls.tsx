@@ -18,7 +18,7 @@ export function SFTPCompactSelection({ label, menuLabel, expanded, onClear, onMe
     <IconButton label={t("sftp.clearSelection")} size="barLarge" ground="none" className="active:bg-select-fill" onClick={onClear}><Icon name="close" className="size-5" /></IconButton>
     <span title={label} className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
     <IconButton label={t("sftp.mobile.search")} size="barLarge" ground="none" className="active:bg-select-fill" aria-expanded="false" onClick={onSearch}><Icon name="search" className="size-5" /></IconButton>
-    <IconButton label={menuLabel} size="barLarge" ground="none" className="active:bg-select-fill" aria-haspopup="dialog" aria-expanded={expanded} onClick={(event) => onMenu(event.currentTarget)}><Icon name="moreHorizontal" className="size-5" /></IconButton>
+    <IconButton label={menuLabel} size="barLarge" ground="none" className="active:bg-select-fill" aria-haspopup="menu" aria-expanded={expanded} onClick={(event) => onMenu(event.currentTarget)}><Icon name="moreHorizontal" className="size-5" /></IconButton>
   </>;
 }
 

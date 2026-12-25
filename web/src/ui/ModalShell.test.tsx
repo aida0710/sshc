@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -117,4 +117,42 @@ it("leaves the keyboard down when a dialog opened from a text field closes on a 
   // The focus goes back in a microtask, which has run by the time this await returns.
   await Promise.resolve();
   expect(screen.getByRole("textbox", { name: "Composer" })).not.toHaveFocus();
+});
+
+describe("外を押すと閉じる ModalShell", () => {
+  function openModal() {
+    const dismiss = vi.fn();
+    render(<ModalShell labelledBy="outside-heading" onDismiss={dismiss} closeOnOutside>
+      <h2 id="outside-heading">Outside</h2>
+      <button type="button">Save</button>
+    </ModalShell>);
+    const panel = screen.getByRole("dialog", { name: "Outside" });
+    return { dismiss, panel, backdrop: panel.parentElement! };
+  }
+
+  it("外で押して離したときに閉じ、押しただけでは閉じない", () => {
+    const { dismiss, backdrop } = openModal();
+    fireEvent.pointerDown(backdrop);
+    expect(dismiss).not.toHaveBeenCalled();
+    fireEvent.click(backdrop);
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith("outside");
+  });
+
+  it("中で押し始めて外で離しても閉じない", () => {
+    const { dismiss, panel, backdrop } = openModal();
+    fireEvent.pointerDown(panel);
+    fireEvent.click(backdrop);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it("閉じるために外を押したクリックを、ダイアログを描いた部品の親へ届けない", async () => {
+    const chooseRow = vi.fn();
+    const dismiss = vi.fn();
+    render(<div onClick={chooseRow}>
+      <ModalShell labelledBy="row-heading" onDismiss={dismiss} closeOnOutside><h2 id="row-heading">Row</h2></ModalShell>
+    </div>);
+    await userEvent.click(screen.getByRole("dialog", { name: "Row" }).parentElement!);
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith("outside");
+    expect(chooseRow).not.toHaveBeenCalled();
+  });
 });

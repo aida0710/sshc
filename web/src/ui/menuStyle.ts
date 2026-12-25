@@ -1,7 +1,7 @@
 import { floatingCard } from "./floatingCard";
 
-// The look of every menu: the floating panel and its items. MenuPanel and MenuItems use it, and so does the
-// list of actions in the remote session switcher, so a menu looks the same whichever one opens.
+// メニューの見た目（浮かべる枠と項目）。AnchoredMenu・MenuSheet・MenuItems と、ターミナルのリンクの行き先
+// （TerminalLinkPopover）が使い、どれを開いても同じに見えるようにする。
 
 // menuSurface is the panel. The caller adds where it sits and how wide it is.
 export const menuSurface = `${floatingCard} p-1 [overflow-wrap:break-word]`;
@@ -20,6 +20,12 @@ export function menuItemClass(tone?: "danger"): string {
 export function menuChoiceItemClass({ indent = false }: { indent?: boolean } = {}): string {
   return `flex items-center justify-between gap-3 pr-3 ${indent ? "pl-7" : "pl-3"} ${itemBase} text-ink`;
 }
+
+// menuSheetItems は、シート（MenuSheet）に並べた項目の見た目で、シートの項目の枠に付ける。項目の部品（MenuItems）は、
+// どちらのメニューに描かれるかを知らないので、枠の側から変える。指で押すので、高さは 48px、字は 16px にする
+// （高さの ! は、index.css がスマホのボタンに付ける 44px に勝つため）。
+// 開いたときにフォーカスを置く先頭の項目は、キーボードで開いたときだけ塗る。指で開いたときは、選んである項目に見える。
+export const menuSheetItems = "[&_[role^=menuitem]]:min-h-12! [&_[role^=menuitem]]:text-base [&_[role^=menuitem]:focus:not(:focus-visible)]:bg-transparent";
 
 // menuGroupClass sets a group of items apart from those above it, under menuGroupHeadingClass.
 export const menuGroupClass = "mt-1 border-t border-line pt-1";

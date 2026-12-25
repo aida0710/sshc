@@ -17,7 +17,6 @@ import type { RemoteEntry } from "./api";
 import { formatBytes } from "../ui/format";
 import { entryKind, movable } from "./entryKind";
 import { SFTPDetailsDialog } from "./SFTPDetailsDialog";
-import { SFTPActionSheet } from "./SFTPActionSheet";
 import { SFTPEntryList } from "./SFTPEntryList";
 import { SFTPEntryViewSwitch } from "./SFTPEntryViewSwitch";
 import { entriesShowThumbnails } from "./entryThumbnails";
@@ -537,11 +536,12 @@ export function SFTPPanel({
           ) : null}
           actions={<>
             {mobileInteraction ? <IconButton label={t(search.searching ? "sftp.search.stop" : "sftp.mobile.search")} size={mobileInteraction ? "barLarge" : "large"} tone="plain" ground="none" className={`active:bg-select-fill ${search.mobileSearchOpen || search.filter !== "" ? "text-accent" : "text-ink-muted"}`} aria-expanded={search.mobileSearchOpen} disabled={!search.searching && (busy || !connected)} onClick={() => { if (search.searching) search.cancelSearch(); else search.setMobileSearchOpen((value) => !value); }}><Icon name="search" className="size-5" /></IconButton> : null}
-            <IconButton label={t("sftp.mobile.actions")} size={mobileInteraction ? "barLarge" : "large"} className="active:bg-select-fill" aria-haspopup={mobileInteraction ? "dialog" : "menu"} aria-expanded={menu?.kind === "folder"} onClick={(event) => toggleMenu("folder", event.currentTarget)}><Icon name="moreHorizontal" className="size-5" /></IconButton>
+            <IconButton label={t("sftp.mobile.actions")} size={mobileInteraction ? "barLarge" : "large"} className="active:bg-select-fill" aria-haspopup="menu" aria-expanded={menu?.kind === "folder"} onClick={(event) => toggleMenu("folder", event.currentTarget)}><Icon name="moreHorizontal" className="size-5" /></IconButton>
           </>}
         />
-      {!mobileInteraction && menu?.kind === "folder" ? (
-        <MenuPanel label={t("sftp.mobile.actions")} anchorRef={menuTrigger} onClose={() => setMenu(null)}>
+      {menu?.kind === "folder" ? (
+        <MenuPanel label={t("sftp.mobile.actions")} anchorRef={menuTrigger} onClose={() => setMenu(null)}
+          sheetFooter={can?.space && connected ? <SFTPFilesystemSpace alias={alias} path={path} refreshKey={entries} /> : undefined}>
           <SFTPMenuActionList actions={folderMenuActions()} />
         </MenuPanel>
       ) : null}
@@ -607,7 +607,7 @@ export function SFTPPanel({
                 {compactViewport || selectedEntry === null || !can?.rename ? null : <button type="button" disabled={busy} onClick={actions.renameSelection} className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-hover hover:text-ink">{t("sftp.rename")}</button>}
                 <IconButton label={selectionMenuLabel()} size={mobileInteraction ? "barLarge" : "toolbar"} className="focus:bg-select-fill"
                   aria-haspopup="menu"
-                  aria-expanded={!mobileInteraction && menu?.kind === "selected"}
+                  aria-expanded={menu?.kind === "selected"}
                   onClick={(event) => toggleMenu("selected", event.currentTarget)}>
                   <Icon name="moreHorizontal" className={mobileInteraction ? "size-5" : "size-4"} />
                 </IconButton>
@@ -617,7 +617,7 @@ export function SFTPPanel({
             {can?.createDirectory || can?.browserUpload ? (
               <IconButton label={t("sftp.createActions")} size="toolbar" className="focus:bg-select-fill"
                 aria-haspopup="menu"
-                aria-expanded={!mobileInteraction && menu?.kind === "create"}
+                aria-expanded={menu?.kind === "create"}
                 disabled={busy || !connected}
                 onClick={(event) => toggleMenu("create", event.currentTarget)}>
                 <Icon name="plus" className="size-4" />
@@ -654,7 +654,7 @@ export function SFTPPanel({
                 />
               </>
             ) : null}
-            {!mobileInteraction && menu?.kind === "create" ? (
+            {menu?.kind === "create" ? (
               <MenuPanel label={t("sftp.createActions")} anchorRef={menuTrigger} align="start" onClose={() => setMenu(null)}>
                 {can?.createDirectory ? <>
                   <MenuItem disabled={busy} onSelect={() => actions.ask({ kind: "mkdir" })}>{t("sftp.newFolder")}</MenuItem>
@@ -667,13 +667,8 @@ export function SFTPPanel({
                 </> : null}
               </MenuPanel>
             ) : null}
-            {!mobileInteraction && menu?.kind === "selected" && selectedEntries.length > 0 ? (
-              <MenuPanel label={selectionMenuLabel()} anchorRef={menuTrigger} onClose={() => setMenu(null)}>
-                <SFTPMenuActionList actions={selectedMenuActions()} />
-              </MenuPanel>
-            ) : null}
-            {!mobileInteraction && menu?.kind === "context" && selectedEntries.length > 0 ? (
-              <MenuPanel label={selectionMenuLabel()} point={{ x: menu.x, y: menu.y }} onClose={() => setMenu(null)}>
+            {(menu?.kind === "selected" || menu?.kind === "context") && selectedEntries.length > 0 ? (
+              <MenuPanel label={selectionMenuLabel()} {...(menu.kind === "context" ? { point: { x: menu.x, y: menu.y } } : { anchorRef: menuTrigger })} onClose={() => setMenu(null)}>
                 <SFTPMenuActionList actions={selectedMenuActions()} />
               </MenuPanel>
             ) : null}
@@ -773,22 +768,6 @@ export function SFTPPanel({
           {showTransfers ? <TransferManagerList openRequest={transfers.openQueueRequest} onNavigateLocation={onNavigateLocation} /> : null}
         </div>
       </div>
-
-      {mobileInteraction && menu?.kind === "selected" ? (
-        <SFTPActionSheet heading={selectionMenuLabel()} onDismiss={() => setMenu(null)} returnFocusRef={menuTrigger}>
-          <SFTPMenuActionList actions={selectedMenuActions()} mobile />
-        </SFTPActionSheet>
-      ) : null}
-      {mobileInteraction && menu?.kind === "folder" ? (
-        <SFTPActionSheet
-          heading={t("sftp.mobile.actions")}
-          onDismiss={() => setMenu(null)}
-          returnFocusRef={menuTrigger}
-          footer={can?.space && connected ? <SFTPFilesystemSpace alias={alias} path={path} refreshKey={entries} /> : undefined}
-        >
-          <SFTPMenuActionList actions={folderMenuActions()} mobile />
-        </SFTPActionSheet>
-      ) : null}
 
       {transfers.remoteDrop === null ? null : (
         <SFTPRemoteDropDialog

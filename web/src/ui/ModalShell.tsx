@@ -70,6 +70,7 @@ export function ModalShell({
     onDismiss,
     dismissible,
     closeOnOutside,
+    outsideDismissal: "click",
     ...(firstFocusRef === undefined ? {} : { initialFocusRef: firstFocusRef }),
     raisesKeyboard,
     ...(returnFocusRef === undefined ? {} : { returnFocusRef }),

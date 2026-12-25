@@ -5,6 +5,12 @@ import { notifyAndroidBackClosersChanged } from "./androidBackClosers";
 
 export type DismissReason = "outside" | "escape" | "android-back" | "superseded";
 
+// OutsideDismissal は、外側を押したとき、いつ閉じるか。
+// - press: 押した瞬間。後ろを覆わないメニューに使う。
+// - click: 押して離したとき。後ろを覆う地を持つダイアログとシートに使う。押した瞬間に地を消すと、スマホのブラウザは、
+//   離した指のクリックを、地の後ろにあった部品（Home の接続先のカードなど）へ届ける。
+type OutsideDismissal = "press" | "click";
+
 type Layer = {
   id: symbol;
   containers: () => readonly (HTMLElement | null)[];
@@ -12,6 +18,7 @@ type Layer = {
   // false の間は、Escape・戻る操作・外側のクリックで閉じず、フォーカスも動かさない。
   dismissible: () => boolean;
   closeOnOutside: boolean;
+  outsideDismissal: OutsideDismissal;
   restoreFocus: () => HTMLElement | null;
   initialFocus: () => HTMLElement | null;
   trapFocus: boolean;
@@ -67,11 +74,28 @@ function giveFocusBack(target: HTMLElement | null) {
   if (target?.isConnected === true && !focusRaisesKeyboard(target)) target.focus();
 }
 
-function dismissOutside(event: PointerEvent) {
+// pressedOutside は、外側を押し始めたが、まだ離していないレイヤー（outsideDismissal が click のもの）。中で押し始めて
+// 外で離したとき（文字の選択など）に閉じないよう、押し始めた所を覚える。
+let pressedOutside: Layer | null = null;
+
+function isOutside(layer: Layer, target: EventTarget | null): boolean {
+  return target instanceof Node && !layer.containers().some((container) => container?.contains(target) === true);
+}
+
+function handlePressOutside(event: PointerEvent) {
+  pressedOutside = null;
   const layer = topLayer();
-  const target = event.target;
-  if (layer === undefined || !layer.closeOnOutside || !layer.dismissible() || !(target instanceof Node)) return;
-  if (layer.containers().some((container) => container?.contains(target) === true)) return;
+  if (layer === undefined || !layer.closeOnOutside || !layer.dismissible() || !isOutside(layer, event.target)) return;
+  if (layer.outsideDismissal === "click") pressedOutside = layer;
+  else layer.dismiss("outside");
+}
+
+function handleClickOutside(event: MouseEvent) {
+  const layer = pressedOutside;
+  pressedOutside = null;
+  if (layer === null || layer !== topLayer() || !layer.dismissible() || !isOutside(layer, event.target)) return;
+  // 閉じるためのクリックは、地を描いた部品の親（React の木では行やカードのことがある）へ届けない。
+  event.stopPropagation();
   layer.dismiss("outside");
 }
 
@@ -150,7 +174,8 @@ function dismissForAndroidBack(event: Event) {
 
 function listen() {
   if (layers.length !== 1) return;
-  document.addEventListener("pointerdown", dismissOutside, true);
+  document.addEventListener("pointerdown", handlePressOutside, true);
+  document.addEventListener("click", handleClickOutside, true);
   document.addEventListener("keydown", handleKeyOutsideKeyboardOwner, true);
   document.addEventListener("keydown", handleKeyUnusedByKeyboardOwner);
   document.addEventListener("focusin", keepModalFocus, true);
@@ -159,7 +184,8 @@ function listen() {
 
 function unlisten() {
   if (layers.length !== 0) return;
-  document.removeEventListener("pointerdown", dismissOutside, true);
+  document.removeEventListener("pointerdown", handlePressOutside, true);
+  document.removeEventListener("click", handleClickOutside, true);
   document.removeEventListener("keydown", handleKeyOutsideKeyboardOwner, true);
   document.removeEventListener("keydown", handleKeyUnusedByKeyboardOwner);
   document.removeEventListener("focusin", keepModalFocus, true);
@@ -172,6 +198,7 @@ export function useDismissibleLayer({
   onDismiss,
   dismissible = true,
   closeOnOutside = true,
+  outsideDismissal = "press",
   returnFocusRef,
   initialFocusRef,
   raisesKeyboard = false,
@@ -182,6 +209,7 @@ export function useDismissibleLayer({
   onDismiss: (reason: DismissReason) => void;
   dismissible?: boolean;
   closeOnOutside?: boolean;
+  outsideDismissal?: OutsideDismissal;
   returnFocusRef?: RefObject<HTMLElement | null>;
   initialFocusRef?: RefObject<HTMLElement | null>;
   // raisesKeyboard は、検索のように、開くタップが打つためのものであるレイヤーに付ける。最初のフォーカスを、スマホでも
@@ -214,6 +242,7 @@ export function useDismissibleLayer({
       dismiss: (reason) => dismiss.current(reason),
       dismissible: () => canDismiss.current,
       closeOnOutside,
+      outsideDismissal,
       restoreFocus: () => returnFocus.current?.current ?? opener,
       initialFocus: () => initialFocus.current?.current ?? null,
       trapFocus,
@@ -251,5 +280,5 @@ export function useDismissibleLayer({
         if (current === document.body || stillOwned) giveFocusBack(returnTarget);
       });
     };
-  }, [closeOnOutside, open, raisesKeyboard, trapFocus]);
+  }, [closeOnOutside, open, outsideDismissal, raisesKeyboard, trapFocus]);
 }
