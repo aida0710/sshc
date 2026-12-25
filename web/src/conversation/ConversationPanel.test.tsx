@@ -395,6 +395,17 @@ describe("ConversationPanel", () => {
     expect(given.submit).toHaveBeenCalledOnce();
   });
 
+  it("作業を止めた所には、Claude Code の印の代わりに、止めたことを出す", () => {
+    renderPanel(conversationOf([
+      { id: "u1", kind: "prompt", text: "並び順を直して" },
+      { id: "a1", kind: "reply", text: "直します" },
+      { id: "u2", kind: "prompt", text: "[Request interrupted by user]" },
+    ]));
+
+    expect(screen.getByText("You stopped the work.")).toBeInTheDocument();
+    expect(screen.queryByText("[Request interrupted by user]")).toBeNull();
+  });
+
   it("作業中は止めるボタンを出し、文を打つと送信に戻る", async () => {
     const working = { state: "working" as const, version: 1, changedAt: "2026-12-08T09:00:00Z" };
     const given = renderPanel(conversationOf([]), { programStatus: working });

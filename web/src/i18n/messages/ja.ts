@@ -4191,6 +4191,7 @@ export const ja = {
   "conversation.answerInTerminal": "ターミナルで回答",
   "conversation.invisibleCharactersShown": "不可視文字を<U+…>の形で表示しています。",
   "conversation.stop": "停止",
+  "conversation.stopped": "作業を中断しました",
   "conversation.questionMultiSelect": "複数選択できます。",
   "conversation.sendAnswers": "回答を送信",
   "conversation.answersStuck": "回答を最後まで送信できませんでした。残りはターミナルで回答してください。",

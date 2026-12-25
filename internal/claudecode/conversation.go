@@ -38,6 +38,7 @@ const (
 )
 
 // Entry は、会話の1項目である。ユーザーの発言（prompt）、Claude の発言（reply）、道具の呼び出しのどれかになる。
+// ユーザーが作業を止めた所には、Claude Code が書いた印（[Request interrupted by user] など）を Text にした prompt が入る。
 type Entry struct {
 	ID   string
 	Kind EntryKind

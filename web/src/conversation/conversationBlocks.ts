@@ -14,20 +14,32 @@ export type ConversationImage = components["schemas"]["TerminalConversationImage
 export type IdentifiedToolCall = { id: string; call: ConversationToolCall; images: readonly ConversationImage[] };
 
 // ConversationBlock は、画面に並べる会話のまとまりである。続けて呼んだ道具は1つのまとまりになる。
-// error は、Claude Code が知らせた API のエラーである。答え終わった質問（answers）は、道具の呼び出しだが、閉じずに出すので
-// 別のまとまりにする。
+// error は、Claude Code が知らせた API のエラーである。stopped は、ユーザーが作業を止めた所である。答え終わった質問
+// （answers）は、道具の呼び出しだが、閉じずに出すので別のまとまりにする。
 export type ConversationBlock =
   | { kind: "prompt" | "reply"; id: string; text: string; images: readonly ConversationImage[] }
   | { kind: "error"; id: string; text: string }
+  | { kind: "stopped"; id: string }
   | { kind: "answers"; id: string; questions: readonly ConversationQuestion[] }
   | { kind: "tools"; id: string; calls: IdentifiedToolCall[] };
+
+// stopMark は、ユーザーが作業を止めたときに、Claude Code が会話の記録に書く印である（ツールの実行中に止めたときは
+// [Request interrupted by user for tool use]）。sshcエンジンは、会話の答えの形を変えないように、印を発言の項目の
+// まま返す。
+const stopMark = /^\[Request interrupted by user[^\]\n]*\]$/u;
+
+// isStopMark は、項目が、ユーザーの発言ではなく、作業を止めた印かを返す。
+export function isStopMark(entry: ConversationEntry): boolean {
+  return entry.kind === "prompt" && stopMark.test(entry.text ?? "");
+}
 
 // conversationBlocks は、会話の項目を、画面に並べるまとまりにする。
 export function conversationBlocks(entries: readonly ConversationEntry[]): ConversationBlock[] {
   const blocks: ConversationBlock[] = [];
   for (const entry of entries) {
     if (entry.tool === undefined) {
-      if (entry.apiError === true) blocks.push({ kind: "error", id: entry.id, text: entry.text ?? "" });
+      if (isStopMark(entry)) blocks.push({ kind: "stopped", id: entry.id });
+      else if (entry.apiError === true) blocks.push({ kind: "error", id: entry.id, text: entry.text ?? "" });
       else if (entry.kind !== "tool") blocks.push({ kind: entry.kind, id: entry.id, text: entry.text ?? "", images: entry.images ?? [] });
       continue;
     }
