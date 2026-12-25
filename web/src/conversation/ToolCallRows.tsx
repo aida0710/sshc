@@ -6,6 +6,8 @@ import { PathText } from "../ui/PathText";
 import { ChangedLinesLabel } from "./ChangedLinesLabel";
 import type { IdentifiedToolCall } from "./conversationBlocks";
 import { hasContents, ToolCallContents } from "./ToolCallContents";
+import { toolCallOutcome } from "./toolCallOutcome";
+import { ToolCallOutcomeLabel } from "./ToolCallOutcomeLabel";
 import { ranToolNames, staysInView, toolCallRuns, type ToolCallRun } from "./toolCallRuns";
 
 // 行の字は大きさが混ざるので、下の線（baseline）でそろえる。
@@ -95,7 +97,7 @@ function ToolCallRow({ identified, openness }: { identified: IdentifiedToolCall;
         </span>
       )}
       {call.fileChange?.lines === undefined || call.state === "errored" ? null : <ChangedLinesLabel lines={call.fileChange.lines} />}
-      {call.state === "errored" ? <span className="shrink-0 text-xs text-danger">{t("conversation.toolErrored")}</span> : null}
+      {call.state === "errored" ? <ToolCallOutcomeLabel outcome={toolCallOutcome(call)} className="text-xs" /> : null}
       {call.state === "pending" ? <span className="shrink-0 text-xs text-ink-faint">{t("conversation.toolPending")}</span> : null}
     </>
   );
