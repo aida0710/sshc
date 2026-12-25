@@ -395,6 +395,25 @@ describe("ConversationPanel", () => {
     expect(given.submit).toHaveBeenCalledOnce();
   });
 
+  it("スマホでは、ユーザーが止めたツールを失敗と分けて数え、呼び出しにも中断と出す", async () => {
+    const stopped = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file).";
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "make lint", state: "errored", output: "exit status 1" }) },
+      { id: "t2", kind: "tool", tool: call("Bash", { summary: "make test", state: "errored", output: stopped }) },
+    ]), { mobile: true });
+    await userEvent.click(screen.getByRole("button", { name: "Ran 2 tools (1 failed, 1 stopped)" }));
+    expect(screen.getByRole("button", { name: /make lint/ })).toHaveTextContent("Failed");
+    expect(screen.getByRole("button", { name: /make test/ })).toHaveTextContent("Stopped");
+  });
+
+  it("PC では、ユーザーが止めたツールの行に、失敗ではなく中断と出す", () => {
+    renderPanel(conversationOf([
+      { id: "t1", kind: "tool", tool: call("Bash", { summary: "make test", state: "errored", output: "The user doesn't want to proceed with this tool use." }) },
+    ]));
+    expect(screen.getByRole("button", { name: /make test/ })).toHaveTextContent("Stopped");
+    expect(screen.queryByText("Failed")).toBeNull();
+  });
+
   it("作業を止めた所には、Claude Code の印の代わりに、止めたことを出す", () => {
     renderPanel(conversationOf([
       { id: "u1", kind: "prompt", text: "並び順を直して" },
