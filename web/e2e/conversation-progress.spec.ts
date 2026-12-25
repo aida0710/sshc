@@ -75,3 +75,20 @@ test("after Claude Code is stopped, a background command that still reports work
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 });
+
+test("after the stop button is pressed, the chat says it is stopping, and points to the terminal when nothing stops", async ({ page, installation }) => {
+  await serveConversation(page, [prompt("u1", "少し待って")]);
+  await openApplication(page, installation);
+  // このシェルは Esc を受け取っても、作業中と報告したまま変わらない。
+  await openShellAsClaudeCode(page, "state=working");
+  await showChatAlone(page);
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  const log = conversationLog(page);
+  await expect(log.getByText("Stopping", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stopping", exact: true })).toBeDisabled();
+
+  await expect(page.getByText("Could not confirm that the work stopped. Check the terminal.")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled();
+  await expect(log.getByText("Working", { exact: true })).toBeVisible();
+});

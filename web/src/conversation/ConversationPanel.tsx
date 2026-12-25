@@ -12,7 +12,7 @@ import { claudeCodeAwaitsAnswer } from "./claudeCodeAwaitsAnswer";
 import type { ConversationBackground } from "./conversationBackground";
 import { AnsweredQuestions } from "./AnsweredQuestions";
 import { BackgroundWorkPill } from "./BackgroundWorkPill";
-import { awaitedToolCall, conversationBlocks, type ConversationBlock, type ConversationEntry } from "./conversationBlocks";
+import { awaitedToolCall, conversationBlocks, isStopMark, type ConversationBlock, type ConversationEntry } from "./conversationBlocks";
 import type { ConversationHistory } from "./conversationHistory";
 import { ConversationComposer } from "./ConversationComposer";
 import { ConversationImages } from "./ConversationImages";
@@ -32,6 +32,7 @@ import { ToLatestButton, type LatestNews } from "./ToLatestButton";
 import { ToolCallRows } from "./ToolCallRows";
 import { ToolCallGroup } from "./ToolCalls";
 import { useNewEntries } from "./useNewEntries";
+import { useStopRequest } from "./useStopRequest";
 import { useTurnStart } from "./useTurnStart";
 
 // stickToEndPx は、会話の終わりからこの距離までにいれば「終わりを見ている」とみなす長さである。新しい発言が
@@ -61,6 +62,8 @@ export type ConversationActions = {
   // sendCommand は、スラッシュコマンドを送る。
   sendCommand: (command: string, options: { opensMenu: boolean }) => void;
   stop: () => void;
+  // reportStopUnconfirmed は、止める操作を送っても、止まったと分からなかったことを知らせる。
+  reportStopUnconfirmed: () => void;
   allow: () => void;
   deny: () => void;
   // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である。読めないと分かったら、［許可］［拒否］で
@@ -222,6 +225,14 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
   // Claude Code を止めたあとも、バックグラウンドのものは作業中と報告し続ける。
   const backgroundWork = !offline && !working && programStatus?.state === "working";
   const turnStartedAt = useTurnStart({ working, waitsForBackground, reportedAt: mainProgramStatus?.changedAt ?? "" });
+  const stopRequest = useStopRequest({
+    working, lastStopMarkId: conversation.entries.filter(isStopMark).at(-1)?.id, queued: conversation.queued.length,
+    onUnconfirmed: actions.reportStopUnconfirmed,
+  });
+  function stopWork() {
+    stopRequest.noteStopAsked();
+    actThenType(actions.stop);
+  }
   const awaitsAnswer = claudeCodeAwaitsAnswer(programStatus);
 
   useLayoutEffect(() => {
@@ -317,7 +328,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
             </div>
           ) : null}
           {working ? (
-            <TurnProgress turn={turn} startedAt={turnStartedAt} replyOnRecord={conversation.entries.at(-1)?.kind === "reply"} />
+            <TurnProgress turn={turn} stopping={stopRequest.stopping} startedAt={turnStartedAt} replyOnRecord={conversation.entries.at(-1)?.kind === "reply"} />
           ) : null}
           {/* 発言ではないので、作業中の表示と同じだけ、前の発言と入力欄から離す。 */}
           {backgroundWork ? <div className="py-1"><BackgroundWorkPill /></div> : null}
@@ -331,7 +342,7 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
           {conversation.queued.length === 0 || !working ? null : (
             // 作業を止めると、Claude Code は順番待ちの発言をすぐ次の依頼として受け取る（2.1.334 で確認）。
             <div className="flex justify-end">
-              <Button small onClick={() => actThenType(actions.stop)}>{t("conversation.sendQueuedNow")}</Button>
+              <Button small disabled={stopRequest.stopping} onClick={stopWork}>{t("conversation.sendQueuedNow")}</Button>
             </div>
           )}
         </div>
@@ -361,7 +372,8 @@ export function ConversationPanel({ conversation, loadingEarlier, onLoadEarlier,
         onRemoveImage={actions.removeAttachedImage}
         onChange={actions.setText}
         onSubmit={actions.submit}
-        onStop={() => actThenType(actions.stop)}
+        stopping={stopRequest.stopping}
+        onStop={stopWork}
         onSendCommand={actions.sendCommand}
         fieldTextSize={lookVariables["--conversation-composer-text-size"]}
       />

@@ -25,7 +25,7 @@ function questionAnswersOf(draft: QuestionAnswersDraft): QuestionAnswers {
 
 function actions(more: Partial<ConversationActions> = {}): ConversationActions {
   return {
-    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
+    text: "", setText: vi.fn(), sendable: true, placeholder: undefined, submit: vi.fn(), sendCommand: vi.fn(), stop: vi.fn(), reportStopUnconfirmed: vi.fn(), allow: vi.fn(), deny: vi.fn(), chooseOption: vi.fn(), showTerminal: vi.fn(),
     attachedImages: [], attachImages: vi.fn(), removeAttachedImage: vi.fn(), handingOverImages: false, questionAnswers: questionAnswersOf({ chosen: [], state: "choosing" }),
     permissionOptions: "unreadable", choosingPermissionOption: false, choosePermissionOption: vi.fn(), ...more,
   };
@@ -431,6 +431,27 @@ describe("ConversationPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(given.stop).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  });
+
+  it("止めるボタンを押すと、止まるまで停止中と出し、もう一度は押せない", async () => {
+    const working = { state: "working" as const, version: 1, changedAt: "2026-12-08T09:00:00Z" };
+    const given = renderPanel(conversationOf([]), { programStatus: working });
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+
+    expect(screen.getByText("Stopping")).toBeInTheDocument();
+    expect(screen.queryByText("Working")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Stopping" }));
+    expect(given.stop).toHaveBeenCalledOnce();
+  });
+
+  it("順番待ちを今すぐ送るボタンで止めたあいだも、もう一度は押せない", async () => {
+    const working = { state: "working" as const, version: 1, changedAt: "2026-12-08T09:00:00Z" };
+    const given = renderPanel(conversationOf([], { queued: ["テストも足して"] }), { programStatus: working });
+    const sendNow = screen.getByRole("button", { name: "Stop the work and send now" });
+    await userEvent.click(sendNow);
+    await userEvent.click(sendNow);
+    expect(given.stop).toHaveBeenCalledOnce();
+    expect(screen.getByText("Stopping")).toBeInTheDocument();
   });
 
   it("作業中は、会話の終わりに作業中の表示を出し、その縁を光が回る", () => {
