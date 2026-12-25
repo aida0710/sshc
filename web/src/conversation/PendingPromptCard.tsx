@@ -9,6 +9,9 @@ import { answersOneAtOnce } from "./questionAnswerSteps";
 import { QuestionsForm } from "./QuestionsForm";
 import type { PermissionOptions } from "./usePermissionChoices";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
+import type { PermissionScreenSubject } from "./claudeCodePermissionScreen";
+import { QuestionPageForm } from "./QuestionPageForm";
+import type { QuestionPageControl } from "./useQuestionPage";
 
 // questionReportPrefix は、Claude Code が問いの答えを待つときに、状態の報告の文の前に付ける言葉である。
 const questionReportPrefix = /^answer: /u;
@@ -56,7 +59,7 @@ function PermissionAnswers({ options, choosing, onChoose, onAllow, onDeny }: {
 // PendingPromptCard は、Claude Code がユーザーの返事を待っているときに、会話の最後に出すカードである。
 // 許可の確認と、選択肢から選ぶ問いには、ここで答えられる。ほかの問いは、ターミナルで答える。認証が必要なときは、
 // そのことだけを言う。入力欄はそのまま使える。
-export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permissionOptions, choosingPermissionOption, onChoosePermissionOption, onChoose, answersDraft, onChooseAnswers, onSendAnswers, onShowTerminal }: {
+export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permissionOptions, permissionScreenSubject, questionPage, choosingPermissionOption, onChoosePermissionOption, onChoose, answersDraft, onChooseAnswers, onSendAnswers, onShowTerminal }: {
   // kind は、Claude Code が報告した、待っているものの種類である。
   kind: "permission" | "question" | "auth" | undefined;
   // call は、返事を待っている道具の呼び出しである。会話の記録から1つに決められなければ null。
@@ -67,6 +70,10 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   onDeny: () => void;
   // permissionOptions は、ターミナルの許可の確認に出ている選択肢の文である（「Yes, and don't ask again for …」など）。
   permissionOptions: PermissionOptions;
+  // permissionScreenSubject は、call が無いときに出す、ターミナルの確認の中身である。
+  permissionScreenSubject: PermissionScreenSubject | null;
+  // questionPage は、call が無いときに使う、ターミナルに出ている問いのページである。
+  questionPage: QuestionPageControl;
   choosingPermissionOption: boolean;
   onChoosePermissionOption: (index: number) => void;
   // onChoose は、1つの問いから1つ選ぶ形のとき、index 番目（0 から）の選択肢で答える。
@@ -118,11 +125,11 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
   // 何の許可かは、会話の記録の呼び出しの入力か、Claude Code 自身の報告の文で言う。どちらも無ければ、何を許可するのかを
   // 見せられないので、ここでは答えさせない。
   const shownCall = call !== null && (call.summary !== "" || call.detail !== "" || call.plan !== undefined) ? call : null;
-  if (kind === "permission" && (shownCall !== null || message !== "")) {
+  if (kind === "permission" && (shownCall !== null || message !== "" || permissionScreenSubject !== null)) {
     return (
       <div className={card}>
         <PromptHeading>{permissionHeading(t, shownCall)}</PromptHeading>
-        <PermissionSubject call={shownCall} message={message} />
+        <PermissionSubject call={shownCall} message={message} screenSubject={permissionScreenSubject} />
         <div className="mt-2.5">
           <PermissionAnswers options={permissionOptions} choosing={choosingPermissionOption} onChoose={onChoosePermissionOption} onAllow={onAllow} onDeny={onDeny} />
         </div>
@@ -130,8 +137,17 @@ export function PendingPromptCard({ kind, call, message, onAllow, onDeny, permis
       </div>
     );
   }
-  // 会話の記録に無い問い（claudeCodeShownQuestion.ts）のうち、いくつも選べるものや、画面から読めないものは、選択肢を
-  // 出せない。何を聞かれているかは、報告の文（"answer: どれにしますか？ (赤 · 青)"）で言う。
+  if (kind === "question" && call === null && questionPage.page !== null) {
+    return (
+      <div className={card}>
+        {/* ページが替わったら、ボタンを作り直す。前のページで押したボタンのフォーカスが残ると、続けて押した Enter が次の問いへの
+            答えになる。 */}
+        <QuestionPageForm key={questionPage.page.kind === "question" ? questionPage.page.text : questionPage.page.kind} page={questionPage.page} control={questionPage} />
+        {answerInTerminal}
+      </div>
+    );
+  }
+  // 会話の記録に無く、画面からも読めない問いは、選択肢を出せない。何を聞かれているかは、報告の文（"answer: どれにしますか？ (赤 · 青)"）で言う。
   const asked = kind === "question" ? message.replace(questionReportPrefix, "") : "";
   return (
     <div className={card}>

@@ -71,6 +71,17 @@ describe("usePermissionChoices", () => {
     await waitFor(() => expect(result.current.options).toEqual(["Yes", "Yes, and don't ask again for example.com", "No, and tell Claude what to do differently (esc)"]));
   });
 
+  it("選択肢が同じでも、押す前に許可するものが替わっていれば、番号を送らず、いまの中身を出す", async () => {
+    const promptFor = (command: string) => ["─".repeat(40), " Bash command", ` │ ${command}`, " Do you want to proceed?", " ❯ 1. Yes", "   2. No"].join("\n");
+    const terminal = screenStandIn(promptFor("npm test"));
+    const { result } = renderChoices(terminal);
+    await waitFor(() => expect(result.current.subject).toEqual({ text: "Bash command\n│ npm test", cut: false }));
+    terminal.paint(promptFor("npm publish"));
+    act(() => result.current.choose(0));
+    expect(terminal.sent).toEqual([]);
+    expect(result.current.subject?.text).toContain("npm publish");
+  });
+
   it("確認の報告が画面より先に届いたら、選択肢が描かれるのを待って読む", async () => {
     const terminal = screenStandIn("● Fetch(https://example.com/)");
     const { result } = renderChoices(terminal);

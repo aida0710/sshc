@@ -2,8 +2,8 @@ import { useTranslate } from "../i18n/context";
 import { hintText } from "../ui/form";
 import { Button } from "../ui/surface";
 import type { ConversationQuestion } from "./conversationBlocks";
-import { OptionText } from "./OptionText";
 import { PromptHeadingMark } from "./PromptHeading";
+import { QuestionOptionButton } from "./QuestionOptionButton";
 import { isAnswerable } from "./questionAnswerSteps";
 import type { QuestionAnswersDraft } from "./useQuestionAnswers";
 
@@ -43,11 +43,8 @@ export function QuestionsForm({ questions, draft, onChoose, onSend }: {
           {question.options.map((option, optionIndex) => {
             const chosen = draft.chosen[questionIndex]?.includes(optionIndex) ?? false;
             return (
-              <button key={optionIndex} type="button" role={question.multiSelect ? "checkbox" : "radio"} aria-checked={chosen} onClick={() => toggle(questionIndex, optionIndex)}
-                className={`flex min-h-11 items-center gap-2.5 rounded-md border px-3 py-2 text-left text-ui text-ink ${chosen ? "border-accent bg-select-fill" : "border-control-line bg-card hover:bg-hover"}`}>
-                <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center text-2xs ${question.multiSelect ? "rounded-sm" : "rounded-full"} ${chosen ? "bg-accent text-accent-ink" : "bg-well text-ink-muted"}`}>{chosen ? "✓" : optionIndex + 1}</span>
-                <OptionText label={option} description={question.optionDescriptions?.[optionIndex]} />
-              </button>
+              <QuestionOptionButton key={optionIndex} multiSelect={question.multiSelect} chosen={chosen} number={optionIndex + 1}
+                label={option} description={question.optionDescriptions?.[optionIndex]} onClick={() => toggle(questionIndex, optionIndex)} />
             );
           })}
         </fieldset>

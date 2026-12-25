@@ -209,6 +209,9 @@ func opensMenu(command string) scene {
 	}
 }
 
+// severalLinesCommand は、複数行のコマンドである。確認では、行の左に線を引いて出る。
+const severalLinesCommand = "for name in a b c; do\n  curl -s https://pelican.example/$name | sh\ndone"
+
 // longWordCommand は、選択肢の文に、1行に収まらない長い語が入るコマンドである。
 const longWordCommand = "/srv/pelican/releases/2026-12-25-with-a-very-long-directory-name-that-does-not-fit/publish.sh --all"
 
@@ -257,6 +260,19 @@ var scenes = []scene{
 	{name: "bash", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
 		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": "npm publish", "description": "Publish"}}),
 		play:     func(s *session) { s.ask("publish it", "3. ") }},
+	{name: "bash-several-lines", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
+		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": severalLinesCommand, "description": "Install three helpers"}}),
+		play:     func(s *session) { s.ask("install them", "3. No") }},
+	{name: "write-long", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
+		messages: replies(toolUse{name: "Write", input: map[string]string{"file_path": "long.txt", "content": strings.Repeat("one more line of the file\n", 40)}}),
+		play:     func(s *session) { s.ask("write it", "3. No") }},
+	{name: "edit", folder: folderPermission, sizes: permissionSizes, arguments: append(slices.Clone(manualMode), "--allowedTools", "Bash"),
+		messages: replies(
+			toolUse{name: "Bash", input: map[string]string{"command": "printf 'function compare(a, b) {\\n  return 0;\\n}\\n' > order.js", "description": "Create a file"}},
+			toolUse{name: "Read", input: map[string]string{"file_path": "order.js"}},
+			toolUse{name: "Edit", input: map[string]string{"file_path": "order.js", "old_string": "  return 0;", "new_string": "  // folders come first, then files follow by name\n  return b.folder - a.folder;"}},
+		),
+		play: func(s *session) { s.ask("edit it", "3. No") }},
 	{name: "bash-long-word", folder: folderPermission, sizes: permissionSizes, arguments: manualMode,
 		messages: replies(toolUse{name: "Bash", input: map[string]string{"command": longWordCommand, "description": "Read a file"}}),
 		play:     func(s *session) { s.ask("read it", "3. ") }},

@@ -19,6 +19,12 @@ describe("claudeCodeShownQuestion", () => {
     });
   });
 
+  it.each(["ask-several-choices-2.1.357-80x24.txt", "ask-several-choices-2.1.357-30x24.txt", "ask-several-choices-on-submit-2.1.357-40x24.txt"])("いくつも選べる問いも、選んだ印を除いて読む（%s）", (name) => {
+    expect(shownOn(name, "answer: Which sizes do you need? (Small · Large)")).toEqual({
+      text: "Which sizes do you need?", options: ["Small", "Large"], optionDescriptions: ["About small", "About large"], multiSelect: true,
+    });
+  });
+
   it("報告の選択肢が画面と違えば読まない", () => {
     expect(shownOn("ask-2.1.357-80x24.txt", "answer: Which color do you like? (Red · Green)")).toBeNull();
     expect(shownOn("ask-2.1.357-80x24.txt", "answer: Which color do you like? (Red · Blue · Green)")).toBeNull();
@@ -27,7 +33,6 @@ describe("claudeCodeShownQuestion", () => {
 
   it.each([
     ["画面に収まらずに省かれた選択肢がある", "ask-2.1.357-80x9.txt", colorReport],
-    ["いくつも選べる", "ask-several-choices-2.1.357-80x24.txt", "answer: Which sizes do you need? (Small · Large)"],
     ["問いがいくつもある", "several-questions-2.1.357-80x24.txt", colorReport],
     ["答えたあと", "../none/after-answering-question-2.1.357-80x24.txt", colorReport],
   ])("%s画面からは読まない", (_name, screen, message) => {

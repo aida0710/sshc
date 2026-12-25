@@ -21,6 +21,7 @@ import { useAttachedImages } from "./useAttachedImages";
 import { usePermissionChoices } from "./usePermissionChoices";
 import { useConversation, type ConversationNotices, type ConversationSource } from "./useConversation";
 import { useQuestionAnswers } from "./useQuestionAnswers";
+import { useQuestionPage } from "./useQuestionPage";
 import { useStoppedPrompt } from "./useStoppedPrompt";
 
 // menuOpenLimitMs は、コマンドを送ってから、Claude Code がメニューを開くのを待つ上限である。メニューは1秒もかからずに
@@ -121,6 +122,8 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     onStillOpen: () => setAnsweringInTerminal(true),
   });
 
+  const questionPage = useQuestionPage({ screen, asking: connected && programStatus?.state === "blocked" && programStatus.kind === "question", sendInput, sendKey });
+
   // terminalInputClear は、ターミナルの Claude Code の入力欄に、送っていない文が無いかを確かめる。チャットの文は貼り付けと
   // Enter で送るので、ターミナルで打ちかけた文があると、その後ろにつながって一緒に送られる。あれば送らずに知らせる。
   // 確認や問いへの返事を待っているあいだは、送った文を確認や問いが受け取り、入力欄には入らないので確かめない。
@@ -192,7 +195,9 @@ export function useTerminalConversation({ api, session, shown, splitFits, chosen
     // Claude Code の許可の確認は、1番目の選択肢が「はい」である。Esc は確認を取り消し、呼び出しを断る。
     allow: () => sendInput("1"),
     deny: () => sendKey({ key: "Escape" }),
+    questionPage,
     permissionOptions: permissionChoices.options,
+    permissionScreenSubject: permissionChoices.subject,
     choosingPermissionOption: permissionChoices.choosing,
     choosePermissionOption: permissionChoices.choose,
     // 問いは1番目の選択肢を選んだ状態で出る。番号のキーに頼らず、下へ移ってから決める。
