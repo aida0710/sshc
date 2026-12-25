@@ -65,9 +65,16 @@ async function receive(streamIndex: number, output: string) {
   });
 }
 
-async function reloadTerminal(expectedStreams: number) {
+// reloadFromMenu は、チャットがターミナルを覆っていて、ヘッダーに再読み込みのボタンが無いときの操作である。
+async function reloadFromMenu(expectedStreams: number) {
+  expect(screen.queryByRole("button", { name: "Reload terminal" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Reload terminal" }));
+  await waitFor(() => expect(streams).toHaveLength(expectedStreams));
+}
+
+async function reloadFromHeader(expectedStreams: number) {
+  await userEvent.click(screen.getByRole("button", { name: "Reload terminal" }));
   await waitFor(() => expect(streams).toHaveLength(expectedStreams));
 }
 
@@ -93,7 +100,7 @@ describe("Claude Code の許可の確認の選択肢", () => {
     await waitFor(() => expect(streams).toHaveLength(1));
     rerender(<TerminalView session={claudeCodeAsking} api={api} settings={conversationSettings} />);
     await receive(0, permissionScreen("Yes, and don't ask again for date"));
-    await reloadTerminal(2);
+    await reloadFromMenu(2);
     await receive(1, permissionScreen("Yes, and always allow access to /tmp"));
 
     expect(await screen.findByRole("button", { name: /always allow access to \/tmp/ })).toBeInTheDocument();
@@ -110,7 +117,7 @@ describe("つながり直した知らせ", () => {
     await waitFor(() => expect(streams).toHaveLength(2), { timeout: restoredGoneMs });
     await waitFor(() => expect(offlinePill()).toHaveAttribute("data-offline-pill", "restored"));
 
-    await reloadTerminal(3);
+    await reloadFromHeader(3);
     await waitFor(() => expect(offlinePill()).toBeNull(), { timeout: restoredGoneMs });
   });
 });

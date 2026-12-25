@@ -132,8 +132,7 @@ test("太字のファイルが遅れて届いても、再読み込みしたタ�
     await waitForTerminalLayout(page);
     const afterFont = await screenshot(page, boldRow);
 
-    await page.getByRole("button", { name: "More terminal actions" }).click();
-    await page.getByRole("menuitem", { name: "Reload terminal" }).click();
+    await page.getByRole("button", { name: "Reload terminal" }).click();
     await waitForTerminalLayout(page);
     await expect.poll(() => screenshot(page, boldRow)).toBe(afterFont);
   } finally { releaseFont(); }

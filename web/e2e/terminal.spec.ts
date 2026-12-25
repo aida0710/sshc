@@ -343,8 +343,7 @@ test("［ターミナルを再読み込み］は、シェルを残したまま�
   await expect(screen).toContainText("before-42", { timeout: 20_000 });
   const old = await markTerminal(page, "before-reload");
 
-  await screen.getByRole("button", { name: "More terminal actions" }).click();
-  await page.getByRole("menuitem", { name: "Reload terminal" }).click();
+  await screen.getByRole("button", { name: "Reload terminal" }).click();
 
   await expect(old).toHaveCount(0);
   await expect(screen).toContainText("before-42", { timeout: 20_000 });
@@ -382,8 +381,7 @@ test("出力が届かなくなったターミナルは、［ターミナルを�
   await expect.poll(() => withheld).toBeGreaterThan(0);
   await expect(screen).not.toContainText("withheld");
 
-  await screen.getByRole("button", { name: "More terminal actions" }).click();
-  await page.getByRole("menuitem", { name: "Reload terminal" }).click();
+  await screen.getByRole("button", { name: "Reload terminal" }).click();
 
   await expect(screen).toContainText("withheld-43", { timeout: 20_000 });
 });

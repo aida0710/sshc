@@ -448,13 +448,13 @@ describe("TerminalView", () => {
     expect(onOpenSnippet).toHaveBeenCalledExactlyOnceWith("status");
   });
 
-  it("keeps only search and overflow in the terminal header", () => {
+  it("keeps only search, reload and overflow in the terminal header", () => {
     renderView();
     expect(screen.getByRole("button", { name: "Find" })).toBeVisible();
     expect(screen.getByRole("button", { name: "More terminal actions" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Quick Commands" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy recent terminal context" })).toBeNull();
-    expect(within(screen.getByRole("button", { name: "Find" }).parentElement!).getAllByRole("button")).toHaveLength(2);
+    expect(within(screen.getByRole("button", { name: "Find" }).parentElement!).getAllByRole("button")).toHaveLength(3);
   });
 
   it("lets the terminal be dragged by the name in its header, whether or not it is a pane of a split", () => {
@@ -481,17 +481,17 @@ describe("TerminalView", () => {
     const header = screen.getByRole("button", { name: "Find" }).parentElement!;
     const headerButtons = () => within(header).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
     expect(within(header).getByText("zsh", { exact: true })).toBeVisible();
-    expect(headerButtons()).toEqual(["Find", "More terminal actions", "Remove zsh from split view"]);
+    expect(headerButtons()).toEqual(["Find", "Reload terminal", "More terminal actions", "Remove zsh from split view"]);
     await userEvent.click(within(header).getByRole("button", { name: "Remove zsh from split view" }));
     expect(splitPane.onRemove).toHaveBeenCalledOnce();
 
     view.rerender(<TerminalView session={session} api={api} splitPane={{ ...splitPane, focusMode: true }} />);
-    expect(headerButtons()).toEqual(["Find", "More terminal actions", "Exit focus", "Remove zsh from split view"]);
+    expect(headerButtons()).toEqual(["Find", "Reload terminal", "More terminal actions", "Exit focus", "Remove zsh from split view"]);
     await userEvent.click(within(header).getByRole("button", { name: "Exit focus" }));
     expect(splitPane.onFocusMode).toHaveBeenCalledOnce();
 
     view.rerender(<TerminalView session={session} api={api} />);
-    expect(headerButtons()).toEqual(["Find", "More terminal actions"]);
+    expect(headerButtons()).toEqual(["Find", "Reload terminal", "More terminal actions"]);
     expect(streams).toHaveLength(1);
     expect(streams[0]!.stream.close).not.toHaveBeenCalled();
   });
@@ -924,10 +924,15 @@ describe("TerminalView", () => {
   });
 
   describe("［ターミナルを再読み込み］", () => {
-    async function reload() {
+    it("PCでは、ヘッダーのボタンにだけ出し、「…」のメニューには重ねて出さない", async () => {
+      renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+
+      expect(screen.getByRole("button", { name: "Reload terminal" })).toBeVisible();
       await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
-      await userEvent.click(screen.getByRole("menuitem", { name: "Reload terminal" }));
-    }
+      expect(screen.getByRole("menuitem", { name: "Save scrollback to a file" })).toBeVisible();
+      expect(screen.queryByRole("menuitem", { name: "Reload terminal" })).toBeNull();
+    });
 
     it("セッションに何も送らずに、ターミナルを作り直して出力を最初から受け取り直す", async () => {
       const ticket = renderView();
@@ -939,7 +944,7 @@ describe("TerminalView", () => {
       });
       const drawn = document.querySelector(".xterm");
 
-      await reload();
+      await userEvent.click(screen.getByRole("button", { name: "Reload terminal" }));
       await waitFor(() => expect(streams).toHaveLength(2));
 
       expect(first.stream.close).toHaveBeenCalled();
@@ -950,7 +955,7 @@ describe("TerminalView", () => {
       expect(document.querySelector(".xterm")).not.toBe(drawn);
     });
 
-    it("スマホの入力欄に書きかけた文と、指でのタップを残す", async () => {
+    it("スマホではヘッダーに出さず「…」のメニューに出し、入力欄に書きかけた文と、指でのタップを残す", async () => {
       touchScreen({ phone: true });
       renderView();
       await waitFor(() => expect(streams).toHaveLength(1));
@@ -958,7 +963,9 @@ describe("TerminalView", () => {
       await waitFor(() => expect(field).toBeEnabled());
       await userEvent.type(field, "git status");
 
-      await reload();
+      expect(screen.queryByRole("button", { name: "Reload terminal" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reload terminal" }));
       await waitFor(() => expect(streams).toHaveLength(2));
 
       expect(field).toHaveValue("git status");
