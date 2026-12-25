@@ -1,9 +1,11 @@
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import { resizeFromKeyboard } from "./separatorKeyboard";
 
 export type SplitDirection = "horizontal" | "vertical";
 
 const minimumSplitRatio = 10;
 const maximumSplitRatio = 90;
+// 矢印を1回押して動かす割合（%）。端から端まで16回で渡れる。
 const keyboardStep = 5;
 // evenSplitRatio gives both halves the same share; an unreadable ratio falls back to it.
 export const evenSplitRatio = 50;
@@ -82,13 +84,17 @@ export function SplitResizeHandle({
   }
 
   function resizeWithKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
-    const decrease = event.key === (row ? "ArrowLeft" : "ArrowUp");
-    const increase = event.key === (row ? "ArrowRight" : "ArrowDown");
-    if (!decrease && !increase) return;
-    event.preventDefault();
     const bounds = event.currentTarget.parentElement?.getBoundingClientRect();
     const extent = bounds === undefined ? 0 : row ? bounds.width : bounds.height;
-    onRatioChange(fitSplitRatio(ratio + (decrease ? -keyboardStep : keyboardStep), extent, minimum));
+    resizeFromKeyboard(event, {
+      value: ratio,
+      minimum: minimumSplitRatio,
+      maximum: maximumSplitRatio,
+      step: keyboardStep,
+      shrinkKey: row ? "ArrowLeft" : "ArrowUp",
+      growKey: row ? "ArrowRight" : "ArrowDown",
+      onResize: (next) => onRatioChange(fitSplitRatio(next, extent, minimum)),
+    });
   }
 
   return (

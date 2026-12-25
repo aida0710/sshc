@@ -1,6 +1,6 @@
 import { useSftpTransferManager } from "./useSftpTransferManager";
 import { TransferBatchList } from "./TransferBatchList";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { DisclosureChevron } from "../ui/DisclosureChevron";
 import { useTranslate } from "../i18n/context";
 import { Icon } from "../ui/icons";
@@ -18,6 +18,7 @@ import { TransferQueueSummary } from "./TransferQueueSummary";
 import { useTransferControl } from "./useTransferControl";
 import { IconButton } from "../ui/IconButton";
 import { ProgressLine } from "../ui/ProgressLine";
+import { resizeFromKeyboard } from "../ui/separatorKeyboard";
 
 const minQueueHeight = 96;
 const maxQueueHeight = 560;
@@ -140,11 +141,17 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
     window.addEventListener("pointercancel", stop);
   }
 
-  function resizeWithKeyboard(key: string) {
-    if (key === "Home") changeQueueHeight(minQueueHeight, true);
-    else if (key === "End") changeQueueHeight(maxQueueHeight, true);
-    else if (key === "ArrowUp") changeQueueHeight(clampHeight(queueHeight + keyboardResizeStep), true);
-    else if (key === "ArrowDown") changeQueueHeight(clampHeight(queueHeight - keyboardResizeStep), true);
+  // 仕切りは転送の一覧の上にあるので、上へ動かすと一覧が高くなる。
+  function resizeWithKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
+    resizeFromKeyboard(event, {
+      value: queueHeight,
+      minimum: minQueueHeight,
+      maximum: queueMaximum,
+      step: keyboardResizeStep,
+      shrinkKey: "ArrowDown",
+      growKey: "ArrowUp",
+      onResize: (height) => changeQueueHeight(height, true),
+    });
   }
 
   function openSettings() {
@@ -163,11 +170,7 @@ export function TransferManagerList({ openRequest = 0, onNavigateLocation, divid
           aria-valuemax={queueMaximum}
           tabIndex={0}
           onPointerDown={resizeWithPointer}
-          onKeyDown={(event) => {
-            if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-            event.preventDefault();
-            resizeWithKeyboard(event.key);
-          }}
+          onKeyDown={resizeWithKeyboard}
           className="group absolute inset-x-0 -top-3 z-10 flex h-6 touch-none cursor-row-resize items-center justify-center focus:outline-none"
         >
           <span aria-hidden="true" className="h-1 w-10 rounded-full bg-control-line transition-colors group-hover:bg-ink-muted group-active:bg-accent group-focus-visible:bg-accent" />
