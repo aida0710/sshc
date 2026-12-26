@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { failureCode } from "../api/client";
-import type { TerminalSessionsApi } from "../api/terminalSessions";
 import type { UpdateApi, UpdateJob, UpdatePreview, UpdateStatus } from "../api/update";
 import { useTranslate } from "../i18n/context";
-import { EngineEndingSessionsList } from "../terminal/EndingSessionsList";
+import { EngineRestartSessionsList } from "../terminal/EndingSessionsList";
 import { RunTargetCompatibilityChange } from "../terminal/RunTargetCompatibilityChange";
+import type { EngineSessionsApi } from "../terminal/useEngineStopSessions";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Button } from "../ui/surface";
 import { updateMessage } from "./updateMessage";
@@ -16,7 +16,7 @@ type UpdateControlsProps = {
   api: UpdateApi;
   // sessions is this machine's terminal API: the update restarts this
   // machine's engine, whatever run target the terminal shows.
-  sessions: Pick<TerminalSessionsApi, "terminalSessions">;
+  sessions: EngineSessionsApi;
   // runTarget は、api が更新するのがリモートセッションの sshc のときの、その接続名。null はこのマシン。
   runTarget: string | null;
   onStart: (job: UpdateJob) => void;
@@ -87,7 +87,7 @@ export function UpdateControls({ status, api, sessions, runTarget, onStart }: Up
                 </>
               )}
               <p>{t("update.disconnectWarning")}</p>
-              <EngineEndingSessionsList api={sessions} />
+              <EngineRestartSessionsList api={sessions} />
               <p>{t("update.vaultWarning")}</p>
             </>
           }

@@ -193,6 +193,6 @@ func (run restartRun) fail(ctx context.Context, err error) int {
 func (run restartRun) confirm(ctx context.Context) (bool, int) {
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.environment.stdout, stderr: run.environment.stderr,
-		home: run.environment.home, endingSessions: run.dependencies.endingSessions,
+		home: run.environment.home, endingSessions: run.dependencies.endingSessions, restarts: true,
 	})
 }

@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { readRunTargetCompatibility } from "../api/runTargetCompatibility";
-import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
+import type { TerminalSession } from "../api/terminalSessions";
+import type { EngineSessionsApi } from "../terminal/useEngineStopSessions";
 import type { UpdateApi, UpdateStatus } from "../api/update";
 import { UpdateBadge } from "./UpdateBadge";
 import { UpdateControls } from "./UpdateControls";
@@ -23,8 +24,8 @@ function updater(): UpdateApi {
   };
 }
 
-function localSessions(sessions: TerminalSession[] = []): Pick<TerminalSessionsApi, "terminalSessions"> {
-  return { terminalSessions: vi.fn().mockResolvedValue({ sessions, maxSessions: 12 }) };
+function localSessions(sessions: TerminalSession[] = [], kept: string[] = []): EngineSessionsApi {
+  return { terminalSessions: vi.fn().mockResolvedValue({ sessions, maxSessions: 12 }), terminalKeptShells: vi.fn().mockResolvedValue(kept) };
 }
 
 // The update is confirmed on About; these tests give the controls the status the page loaded.
@@ -38,7 +39,7 @@ describe("Web self update", () => {
     await renderControls(api);
     await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
     const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
-    expect(dialog).toHaveTextContent("disconnects all terminals and file transfers");
+    expect(dialog).toHaveTextContent("disconnects terminals and file transfers");
     expect(dialog).toHaveTextContent("password-protected vault will lock");
     expect(api.startUpdate).not.toHaveBeenCalled();
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Update sshc" })).toBeEnabled());
@@ -81,6 +82,28 @@ describe("Web self update", () => {
 
     const listed = await within(await screen.findByRole("dialog", { name: "Update sshc?" })).findByRole("list", { name: "Sessions that end" });
     expect(within(listed).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["API認証の修正orchid"]);
+  });
+
+  it("leaves out the local shells that stay open across the restart, and says how many stay", async () => {
+    const shell: TerminalSession = { ...running, id: "two", kind: "shell", title: "notes" };
+    await renderControls(updater(), localSessions([running, shell], ["two"]));
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
+    const listed = await within(dialog).findByRole("list", { name: "Sessions that end" });
+    expect(within(listed).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["API認証の修正orchid"]);
+    expect(within(dialog).getByText("Local shells that stay open across the restart: 1")).toBeInTheDocument();
+  });
+
+  it("lists every running terminal as ending when the engine cannot say which shells stay", async () => {
+    const sessions = localSessions([running]);
+    vi.mocked(sessions.terminalKeptShells).mockRejectedValue(new ApiError("not_found", 404, null));
+    await renderControls(updater(), sessions);
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Update sshc?" });
+    expect(within(await within(dialog).findByRole("list", { name: "Sessions that end" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(dialog).queryByText(/stay open/)).not.toBeInTheDocument();
   });
 
   it("names first, and says so, the sessions whose program is still working or waiting", async () => {

@@ -1,13 +1,13 @@
 import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { RemoteEngineAction, RemoteEngineStatus } from "../api/remoteEngines";
-import { runTargetTerminalSessionsApi, type TerminalSessionsApi } from "../api/terminalSessions";
+import { runTargetTerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate, type Translate } from "../i18n/context";
 import type { MessageKey } from "../i18n/messages";
 import type { RunTargetsState } from "../terminal/useRunTargets";
 import { useEngineInfo } from "../terminal/useEngineInfo";
+import type { EngineSessionsApi } from "../terminal/useEngineStopSessions";
 import { isThisMachineOlder, type CompatibilitySides } from "../terminal/runTargetCompatibility";
 import { RunTargetCompatibilityChange } from "../terminal/RunTargetCompatibilityChange";
-import { EngineEndingSessionsList } from "../terminal/EndingSessionsList";
 import { CommandOutput } from "../ui/CommandOutput";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ModalShell } from "../ui/ModalShell";
@@ -15,6 +15,7 @@ import { Button, Notice } from "../ui/surface";
 import { RunTargetProblemNotice } from "../terminal/RunTargetProblemNotice";
 import { ActionArea } from "../ui/ActionArea";
 import { DialogHeading } from "../ui/DialogHeading";
+import { EngineActionEffects } from "./EngineActionEffects";
 
 // engineActions are listed in the order the dialog offers them.
 const engineActions: RemoteEngineAction[] = ["update", "restart", "stop"];
@@ -43,7 +44,7 @@ export function EngineInfoDialog({
   returnFocusRef?: RefObject<HTMLElement | null>;
   // terminalSessionsOf reads the sessions on the run target that the
   // confirmation lists.
-  terminalSessionsOf?: (alias: string) => Pick<TerminalSessionsApi, "terminalSessions">;
+  terminalSessionsOf?: (alias: string) => EngineSessionsApi;
 }) {
   const t = useTranslate();
   const headingId = useId();
@@ -98,15 +99,13 @@ export function EngineInfoDialog({
           id={`${headingId}-confirm`}
           heading={t(actionLabels[confirming].confirm, { alias })}
           body={(
-            <>
-              <p className="text-sm text-ink-muted">{confirmBody(t, confirming, info.status)}</p>
+            <EngineActionEffects action={confirming} alias={alias} status={info.status} api={sessions}>
               {confirming !== "update" ? null : (
                 <div className="text-sm text-ink-muted">
                   <RunTargetCompatibilityChange target={null} side={{ kind: "remote", alias, sides: info.compatibility }} />
                 </div>
               )}
-              <EngineEndingSessionsList api={sessions} />
-            </>
+            </EngineActionEffects>
           )}
           confirmLabel={t(actionLabels[confirming].button)}
           busyLabel={null}
@@ -183,16 +182,4 @@ function EngineStatusFacts({ status, t, onUnlock }: {
       <dd className="text-ink">{t("engineInfo.sessionCount", { count: String(status.sessions) })}</dd>
     </>
   );
-}
-
-// confirmBody says what the action ends: every session, and for a restart or
-// an update (which restarts the service), the unlocked Vault.
-function confirmBody(t: Translate, action: RemoteEngineAction, status: RemoteEngineStatus | null): string {
-  const sessions = status === null
-    ? t("engineInfo.stopsSessionsUnknown")
-    : status.sessions === 0
-      ? t("engineInfo.noSessions", { alias: status.alias })
-      : t("engineInfo.stopsSessions", { alias: status.alias, count: String(status.sessions) });
-  const locksVault = action !== "stop" && (status === null || (status.vault && !status.passwordless));
-  return locksVault ? `${sessions} ${t("engineInfo.locksVault")}` : sessions;
 }

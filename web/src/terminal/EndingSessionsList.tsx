@@ -1,9 +1,8 @@
-import { useCallback } from "react";
-import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
+import type { TerminalSession } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
-import { useLoad } from "../ui/useLoad";
 import { unfinishedProgramStatus } from "./programStatus";
 import { SessionNamesList } from "./SessionNamesList";
+import { useEngineStopSessions, type EngineSessionsApi } from "./useEngineStopSessions";
 
 // EndingSessionsList は、確認の中で、その操作で終わるセッションの名前を並べる。本数だけではどれが終わるか分からない
 // ので、同意する前に確かめられるようにする。もう終わったセッションは失うものが無いので出さない。プログラムが作業中か
@@ -17,12 +16,20 @@ export function EndingSessionsList({ sessions }: { sessions: TerminalSession[] }
   return <SessionNamesList sessions={[...unfinished, ...rest]} label={t("terminal.endingSessions")} />;
 }
 
-// EngineEndingSessionsList lists the running sessions of the engine behind api,
-// read when the confirmation opens. While they load, or when they cannot be
-// read (a run target whose Vault is locked), the confirmation's own words stand
-// alone.
-export function EngineEndingSessionsList({ api }: { api: Pick<TerminalSessionsApi, "terminalSessions"> }) {
-  const listed = useLoad(useCallback(() => api.terminalSessions(), [api]));
-  if (listed.state !== "loaded") return null;
-  return <EndingSessionsList sessions={listed.value.sessions} />;
+// EngineStopSessionsList は、エンジンが止まると終わるセッションと、起動し直しても残るシェルの数を並べる。読んでいる
+// あいだと、読めないときは、確認の文だけになるよう何も出さない。
+export function EngineStopSessionsList({ sessions }: { sessions: ReturnType<typeof useEngineStopSessions> }) {
+  const t = useTranslate();
+  if (sessions === "loading" || sessions === "unknown") return null;
+  return (
+    <>
+      <EndingSessionsList sessions={sessions.ending} />
+      {sessions.stayingShells === 0 ? null : <p className="text-sm text-ink-muted">{t("terminal.stayingShells", { count: String(sessions.stayingShells) })}</p>}
+    </>
+  );
+}
+
+// EngineRestartSessionsList は、api のエンジンが起動し直すときのセッションの行方を、確認を開いたときに読んで並べる。
+export function EngineRestartSessionsList({ api }: { api: EngineSessionsApi }) {
+  return <EngineStopSessionsList sessions={useEngineStopSessions(api, true)} />;
 }

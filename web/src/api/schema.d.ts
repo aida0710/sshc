@@ -645,6 +645,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engines/{alias}/terminal/kept-shells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
+        get: operations["remoteEngineTerminalKeptShells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/engines/{alias}/terminal/shell-profiles": {
         parameters: {
             query?: never;
@@ -963,6 +980,23 @@ export interface paths {
         get?: never;
         /** @description Forwarded unchanged to the same terminal operation of the remote engine added as {alias}. */
         put: operations["remoteEngineMoveTerminalWorkspace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/kept-shells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The local shells that stay open when the engine restarts. Only an engine under the Linux user service keeps any. Every other session ends with the restart. */
+        get: operations["terminalKeptShells"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4147,6 +4181,9 @@ export interface components {
         TerminalProgramStatusRecord: {
             id: string;
             status: components["schemas"]["TerminalProgramStatus"];
+        };
+        TerminalKeptShells: {
+            sessionIds: string[];
         };
         TerminalWaitingPrograms: {
             revision: string;
@@ -7749,6 +7786,34 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    remoteEngineTerminalKeptShells: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alias: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The local shells that stay open when the engine restarts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalKeptShells"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
     remoteEngineListLocalShellProfiles: {
         parameters: {
             query?: never;
@@ -8410,6 +8475,29 @@ export interface operations {
             409: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
+        };
+    };
+    terminalKeptShells: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The local shells that stay open when the engine restarts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalKeptShells"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listLocalShellProfiles: {

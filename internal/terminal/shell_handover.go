@@ -141,6 +141,23 @@ func (r *Registry) KeptShells() []KeptShell {
 	return shells
 }
 
+// KeptShellIDs は、エンジンが起動し直しても残るセッションの ID を、一覧の順に返す。
+func (r *Registry) KeptShellIDs() []string {
+	var ids []string
+	for _, session := range r.listedSessions() {
+		if session.staysAcrossRestart() {
+			ids = append(ids, session.id)
+		}
+	}
+	return ids
+}
+
+func (s *Session) staysAcrossRestart() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.kept && s.exited == nil && !s.discarded
+}
+
 // HandOver は、預けてあるシェルを、終わらせずに手放し、次のエンジンへ伝えるものを一覧の順に返す。ctx が終わるまでに
 // 手放せなかったシェルは返さない。返さなかったセッションは、BeginShutdown がほかと一緒に終わらせる。閉じて持っている
 // セッション（undo_close.go）は、ユーザーには閉じたものなので渡さない。

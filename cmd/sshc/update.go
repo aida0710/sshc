@@ -217,7 +217,7 @@ func (run updateRun) confirm(ctx context.Context, plan updatePlan) (bool, int) {
 	}
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
-		home: run.home, endingSessions: run.dependencies.endingSessions,
+		home: run.home, endingSessions: run.dependencies.endingSessions, restarts: true,
 	})
 }
 

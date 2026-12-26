@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AboutApi } from "../api/about";
 import { readRunTargetCompatibility, type RunTargetCompatibility } from "../api/runTargetCompatibility";
-import { runTargetTerminalSessionsApi, terminalSessionsApi, type TerminalSessionsApi } from "../api/terminalSessions";
+import { runTargetTerminalSessionsApi, terminalSessionsApi } from "../api/terminalSessions";
 import type { UpdateApi } from "../api/update";
 import { useEngineApis } from "../shell/engineApis";
 import { useLanguage } from "../i18n/context";
@@ -23,11 +23,12 @@ import { useUpdateActivity } from "./useUpdateActivity";
 import { useUpdateOutput } from "./useUpdateOutput";
 import { PanelState } from "../ui/PanelState";
 import { compatibilityFacts } from "./compatibilityFacts";
+import type { EngineSessionsApi } from "../terminal/useEngineStopSessions";
 
 type AboutPageProps = {
   api?: AboutApi;
   updates?: UpdateApi;
-  sessions?: Pick<TerminalSessionsApi, "terminalSessions">;
+  sessions?: EngineSessionsApi;
   readCompatibility?: () => Promise<RunTargetCompatibility>;
 };
 

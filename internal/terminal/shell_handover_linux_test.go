@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -351,7 +352,14 @@ func TestOnlyShellsWhoseTerminalIsHeldAreHandedOver(t *testing.T) {
 	ssh, _ := newFastRegistry()
 	ssh.Keeper = held
 	openStubborn(t, ssh, newStubbornProcess(true))
+	staying := openKeptShell(t, old, `echo ready; read forever`)
 
+	if ids := append(old.KeptShellIDs(), ssh.KeptShellIDs()...); !slices.Equal(ids, []string{staying.ID()}) {
+		t.Errorf("KeptShellIDs() = %q, want only the held and open shell %q", ids, staying.ID())
+	}
+	if err := old.Close(staying.ID()); err != nil {
+		t.Fatalf("Close() = %v", err)
+	}
 	if kept := append(handOverWithin(t, old), handOverWithin(t, ssh)...); len(kept) != 0 {
 		t.Errorf("HandOver() returned %+v, want nothing", kept)
 	}

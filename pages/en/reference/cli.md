@@ -69,7 +69,7 @@ sshc update
 
 `sshc restart` restarts the engine: under the service registered by `sshc service install` when there is one, otherwise in the background. Open terminals and transfers close, so it asks first. Under the Linux service, [local shells stay open](/en/guide/install#keep-local-shells-across-a-restart). Add `--yes` to skip the prompt.
 
-Before they ask, `sshc restart`, `sshc update`, and `sshc service install`, `restart`, and `disable` list the terminals that end when the engine stops. Terminals with a program that is working or waiting for an answer come first. The list is left out while the engine is stopped or the vault is locked.
+Before they ask, `sshc restart`, `sshc update`, and `sshc service install`, `restart`, and `disable` list the terminals that end when the engine stops. Terminals with a program that is working or waiting for an answer come first. Local shells that stay open across a restart are counted instead of listed. The list is left out while the engine is stopped or the vault is locked.
 
 | Engine state | What `sshc restart` does |
 |---|---|

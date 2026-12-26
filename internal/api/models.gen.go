@@ -2681,6 +2681,11 @@ type TerminalIndeterminateProgress struct {
 // TerminalIndeterminateProgressState defines model for TerminalIndeterminateProgress.State.
 type TerminalIndeterminateProgressState string
 
+// TerminalKeptShells defines model for TerminalKeptShells.
+type TerminalKeptShells struct {
+	SessionIds []string `json:"sessionIds"`
+}
+
 // TerminalNotification defines model for TerminalNotification.
 type TerminalNotification struct {
 	Body            string                   `json:"body"`

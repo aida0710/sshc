@@ -91,6 +91,9 @@ type changeConfirmation struct {
 	// endingSessions が nil なら、一覧を出さない。
 	home           string
 	endingSessions endingSessionsReader
+	// restarts は、変更が engine を止めたままにせず、起動し直すことを表す。起動し直しても残るシェルは、終わる
+	// セッションに含めない。
+	restarts bool
 }
 
 // confirmChange は、「Continue? [y/N]」で進めてよいかを尋ねる。進めないときは、終える
@@ -98,7 +101,9 @@ type changeConfirmation struct {
 // 尋ねる前に、終わるセッションを出す。尋ねずに進めるときは、見て決める人がいないので出さない。
 func confirmChange(ctx context.Context, confirmation changeConfirmation) (bool, int) {
 	if !confirmation.yes && confirmation.endingSessions != nil {
-		writeEndingSessions(ctx, confirmation.stdout, confirmation.home, confirmation.endingSessions)
+		if sessions, err := confirmation.endingSessions(ctx, confirmation.home); err == nil {
+			writeEndingSessions(confirmation.stdout, sessions, confirmation.restarts)
+		}
 	}
 	confirmed, code := confirmAction(ctx, confirmation.yes, "Continue? [y/N] ", confirmation.confirmer, confirmation.stderr)
 	if code != 0 {
