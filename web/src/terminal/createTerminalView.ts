@@ -4,6 +4,7 @@ import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { fitEmptyAlternateScreen } from "./alternateScreenLength";
+import { attachEraseInPlace } from "./eraseInPlace";
 import { bufferRangeText } from "./bufferLinks";
 import { unfittedSize } from "./fittedSize";
 import { removeDecorationsReliably } from "./decorationRemoval";
@@ -96,6 +97,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
   });
   applyCurrentUnicodeWidths(view);
   const alternateScreen = fitEmptyAlternateScreen(view);
+  const eraseInPlace = attachEraseInPlace(view);
   removeDecorationsReliably(view);
   const fit = new FitAddon();
   const searchAddon = new SearchAddon({ highlightLimit: 1000 });
@@ -123,6 +125,7 @@ export function createTerminalView(container: HTMLElement, options: TerminalView
     dispose: () => {
       stopWaitingForSymbolFont();
       alternateScreen.dispose();
+      eraseInPlace.dispose();
       inlineImages.dispose();
       ligatureDrawing.dispose();
       rowTextSize.dispose();

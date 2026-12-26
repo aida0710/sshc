@@ -157,11 +157,12 @@ Cases at the right edge that still differ from xterm.js include these:
   blank in the character's background there, which the WebGL renderer draws
   alike.
 - ED 2 in xterm.js, with `scrollOnEraseInDisplay` as sshc sets it, scrolls the
-  rows out through the scroll region as many times as there are rows down to
-  the last one holding a character. Rows outside a scroll region stay, and rows
-  holding no character keep their background. A blank the program printed and
-  a cell it erased are the same cell here, so sshc cannot count those rows; it
-  erases the whole screen in the background of the time.
+  rows out as many times as there are rows down to the last one holding a
+  character, and rows holding no character keep their background. A blank the
+  program printed and a cell it erased are the same cell here, so sshc cannot
+  count those rows; it erases the whole screen in the background of the time.
+  With a scroll region smaller than the screen the browser erases in place too
+  (`web/src/terminal/eraseInPlace.ts`).
 - xterm.js keeps the row of a saved cursor by its place in the scrollback, so
   DECRC, SCORC, `?1048l` and `?1049l` restore to the row the text has scrolled
   to, until the scrollback is full; how full it is differs from one browser to

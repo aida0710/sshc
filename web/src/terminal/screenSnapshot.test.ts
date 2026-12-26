@@ -1,6 +1,7 @@
 import { Terminal, type IBuffer } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
 import fixtures from "../../../internal/terminal/testdata/screen-snapshots.json";
+import { attachEraseInPlace } from "./eraseInPlace";
 import { attachGraphemeClusterMode } from "./graphemeClusterMode";
 import { applyCurrentUnicodeWidths } from "./unicodeWidths";
 
@@ -14,6 +15,7 @@ function terminalLike(cols: number, rows: number): Terminal {
   // The options of createTerminalView.ts that change how output is read.
   const terminal = new Terminal({ cols, rows, allowProposedApi: true, scrollOnEraseInDisplay: true, vtExtensions: { kittyKeyboard: true } });
   applyCurrentUnicodeWidths(terminal);
+  attachEraseInPlace(terminal);
   attachGraphemeClusterMode(terminal, { replaying: () => false, reply: () => {} });
   return terminal;
 }
