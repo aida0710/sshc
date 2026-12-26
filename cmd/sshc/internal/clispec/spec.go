@@ -172,6 +172,7 @@ Automation: --expect REGEX | --read-for D | --script FILE|-
 	{Name: "stop", Route: "stop", Help: "usage:\n  sshc stop\n\nAsk the running engine to stop and wait for it to exit.\n"},
 	{Name: "restart", Route: "restart", Help: "usage:\n  sshc restart [-y|--yes]\n\nRestart the engine the way this machine runs it: under the sshc-managed user service when one is installed, otherwise in the background. An engine running outside an installed service is stopped first, then the service starts it. A definition written by an older sshc for this installation is rewritten to the current form first. A service definition that is not managed by sshc or belongs to another installation is refused. The command shows the plan and asks for confirmation unless -y or --yes is given. Existing connections and transfers will be interrupted.\n"},
 	{Name: "status", Route: "status", Help: "usage:\n  sshc status [--json]\n\nPrint what the running engine is doing.\n"},
+	{Name: "logs", Route: "logs", Help: "usage:\n  sshc logs [-n <lines>]\n\nPrint the last lines of the sshc engine's log, oldest first. The engine does not have to be running. Where the log is depends on how the engine runs: the systemd journal for the user service on Linux, and logs/engine.log under ~/.ssh/sshc otherwise. The command names its source on standard error. An engine started with sshc engine writes its log to that terminal only.\n  -n, --lines <lines>  how many lines to print, up to 100000 (default 100)\n"},
 	{Name: "update", Route: "update", Help: "usage:\n  sshc update [-y|--yes]\n\nUpdate an installation managed by Homebrew, install.sh or install.ps1. The command shows the plan and asks before changing the installation; -y or --yes skips the prompt.\n"},
 	{Name: "service", Route: "service", Help: "usage:\n  sshc service install [-y|--yes]\n  sshc service status\n  sshc service restart [-y|--yes]\n  sshc service disable [-y|--yes]\n\nManage the sshc engine as a systemd user service on Linux, a launchd user agent on macOS, or a logon task on Windows. Mutating actions show the plan and ask for confirmation; -y or --yes skips the prompt.\n", Actions: []Action{
 		{Name: "install", Help: "usage:\n  sshc service install [-y|--yes]\n\nInstall and start the sshc user service on Linux, macOS, or Windows. A running engine is stopped first, so the service can start its own; existing connections and transfers will be interrupted. The command asks for confirmation unless -y or --yes is given.\n"},
@@ -318,6 +319,8 @@ const GlobalHelp = `usage:
   sshc restart [-y]    restart the engine under its installed service, or in the background
   sshc status          print what the running engine is doing
                        --json      print it as JSON, for the shell
+  sshc logs [-n <lines>]
+                       print the last lines of the engine's log, wherever this machine keeps it
   sshc update [-y]     update an installation managed by Homebrew, install.sh or install.ps1
   sshc service install install and start a user service on Linux, macOS, or Windows
   sshc service status  print whether the managed service is active

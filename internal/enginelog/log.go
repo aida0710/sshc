@@ -2,9 +2,7 @@
 package enginelog
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -17,14 +15,11 @@ import (
 const DirectoryName = "logs"
 const FileName = "engine.log"
 
+// rotatedSuffix は、前のログの名前の末尾である。Open は、切り替えのたびに前のログを置き換える。
+const rotatedSuffix = ".1"
+
 // MaximumSize keeps the previous startup's diagnostics without unbounded growth across restarts.
 const MaximumSize = 5 << 20
-
-// TailLines is enough startup context for a CLI failure without flooding the terminal.
-const TailLines = 20
-
-// tailBytes also bounds diagnostics when a process writes a single very long line.
-const tailBytes = 64 << 10
 
 // rotationTimeout bounds contention between simultaneous, short log preparations.
 const rotationTimeout = 5 * time.Second
@@ -52,7 +47,7 @@ func Open(stateDir, version string) (*os.File, error) {
 		if err := file.Close(); err != nil {
 			return nil, err
 		}
-		if err := (storage.OSFileSystem{}).Rename(path, path+".1"); err != nil {
+		if err := (storage.OSFileSystem{}).Rename(path, path+rotatedSuffix); err != nil {
 			return nil, err
 		}
 		file, err = privatefile.OpenAppend(path)
@@ -65,23 +60,4 @@ func Open(stateDir, version string) (*os.File, error) {
 		return nil, err
 	}
 	return file, nil
-}
-
-func Tail(path string) (string, error) {
-	file, err := privatefile.OpenRead(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return "", err
-	}
-	start := max(int64(0), info.Size()-tailBytes)
-	contents, err := io.ReadAll(io.NewSectionReader(file, start, tailBytes))
-	if err != nil {
-		return "", err
-	}
-	lines := bytes.Split(bytes.TrimSuffix(contents, []byte("\n")), []byte("\n"))
-	return string(bytes.Join(lines[max(0, len(lines)-TailLines):], []byte("\n"))), nil
 }

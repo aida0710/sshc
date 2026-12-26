@@ -70,8 +70,9 @@ var allowedToStartPrograms = []string{
 	// 起動する。tool は既知のpathまたはPATHから実行可能な絶対pathへ一度解決し、
 	// 固定argvで呼ぶ。ユーザーの入力をprogramや引数へ渡さず、sshc管理marker付きの
 	// unit／plistだけを作成、確認、削除し、update連携も実行pathが一致するactiveな
-	// 管理unitの再起動だけに限定する。argv を組むのは service_linux.go と
-	// service_launchd_unix.go と service_task.go である。WindowsはSystem32のschtasks.exeだけを
+	// 管理unitの再起動だけに限定する。sshc logs も、Linux のサービスの engine のログを、同じ runner で固定argvの
+	// journalctl に読ませる。ユーザーが渡せるのは範囲を確かめた行数だけである。argv を組むのは service_linux.go と
+	// service_launchd_unix.go と service_task.go、logs_journal_linux.go である。WindowsはSystem32のschtasks.exeだけを
 	// 使い、SIDとmarkerを照合したタスクへ固定argvで操作する。
 	"cmd/sshc/service_runtime.go",
 	// ローカルシェルには PTY が要る。インターフェースは出力を集めて返すものなので、

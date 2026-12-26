@@ -136,6 +136,12 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 		})
 	case invocationStatus:
 		return runStatus(ctx, systemCommandEnvironment(paths, client), called.JSON)
+	case invocationLogs:
+		logsCtx, stopSignals := notifySignals(ctx)
+		defer stopSignals()
+		return runLogs(logsCtx, logsRun{
+			lines: called.Lines, environment: systemCommandEnvironment(paths, client), journal: systemEngineJournal(),
+		})
 	case invocationUpdate:
 		if id := os.Getenv(webUpdateRestartEnvironment); id != "" && called.Yes {
 			return runWebUpdateRestart(paths, id)

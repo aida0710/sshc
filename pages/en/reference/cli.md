@@ -40,6 +40,8 @@ sshc open <alias>
 sshc stop
 sshc restart
 sshc status --json
+sshc logs
+sshc logs -n 500
 sshc version
 sshc vault status
 sshc vault create
@@ -81,11 +83,13 @@ A definition that an older sshc wrote for this installation is rewritten to the 
 
 Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.ssh\sshc\logs\engine.log` on Windows). If it exceeds 5 MiB before startup, it replaces `engine.log.1`. The directory and files are private to the user and excluded from encrypted sync. If the engine exits before it is ready, the CLI reports its exit code and the last 20 log lines.
 
-With `sshc service install` on Linux, the log goes to the systemd journal. To read it without the lines that programs in your terminals write there, run:
+With `sshc service install` on Linux, the log goes to the systemd journal.
 
-```sh
-journalctl --user -u sshc.service _COMM=sshc
-```
+`sshc logs` prints the last 100 lines of the log, oldest first. Change the number with `-n <lines>` (`--lines`, 1 to 100000). It also works while the engine is stopped or fails to start. It picks the log that matches how the engine runs, and names its source on stderr.
+
+- With the Linux service registered, it reads the journal: the lines the engine wrote, and the lines systemd wrote about the service starting, stopping, and failing. Lines that programs in your terminals write to the journal are left out.
+- When the engine runs outside that service, and in every other case, it reads `engine.log`, continuing into the end of `engine.log.1` when there are too few lines.
+- When you run `sshc engine` in a terminal yourself, the log goes to that terminal only, so `sshc logs` cannot show it.
 
 The log records when each terminal was opened, connected, lost its connection, and ended, and why the engine stopped. On the line for an ended terminal, `endedBy` is `itself`, `user` (you closed it), or `engine stop`. For a local shell kept across a restart, the log has `terminal handed over` and `terminal adopted`. A terminal that was killed has `signal=killed`. Terminal names, working directories, input, and output are not recorded.
 
