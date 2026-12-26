@@ -376,6 +376,25 @@ sshc terminal create ssh user@host:2222
 - `restore`は、前のsshcエンジンが停止したときに開いていたセッションを[復元](/features/terminal#停止後にセッションを復元する)します。`--list`は確認だけで、`--discard`は復元せずに記録を削除します。`--start-programs`を付けると、動作していたClaude Codeも同じ会話で起動します。
 - `create`の`--directory`は、開始するフォルダです。SSHでは、接続先の絶対パスか、`~/src`のようなホームからのパスを指定します。`--profile`には、`profiles`が表示するシェルのIDを指定します。
 
+### Claude Codeなどのプログラムを確認する
+
+プログラムがsshcに報告した状態と、Claude Codeの会話を読み取ります。
+
+```sh
+sshc terminal waiting --json
+sshc terminal programs <session-id>
+sshc terminal directory <session-id>
+sshc terminal conversation <session-id>
+sshc terminal conversation <session-id> --id
+sshc terminal attach-image <session-id> screenshot.png
+```
+
+- `waiting`は、許可や質問への答えを待っているプログラムを、セッションのIDと一緒に表示します。
+- `programs`は、1つのセッションのプログラムの状態を、サブエージェントも含めて表示します。
+- `directory`は、ローカルシェルで実行中のプログラムの作業フォルダを表示します。Linuxだけで使用できます。
+- `conversation`は、セッションで動作しているClaude Codeの会話を、[チャット表示](/features/terminal)と同じ内容で表示します。前の部分は、表示された位置を`--before`に指定すると読み取れます。`--id`は、`claude --resume`に渡すIDだけを表示します。Claude Codeを起動した直後は、IDをまだ表示できないことがあります。
+- `attach-image`は、画像をClaude Codeが動作しているマシンにコピーし、その場所を表示します。`send --no-enter`で場所を入力すると、Claude Codeが画像として読み取ります。
+
 ### ポートの転送
 
 接続済みのSSHセッションに、ポートの転送を追加できます。セッションを閉じると、転送も終了します。
@@ -390,6 +409,16 @@ sshc terminal retry-forward <session-id> <forward-id>
 ```
 
 `local`と`dynamic`のポートに`0`を指定すると、sshcエンジンが空いているポートを選択します。転送のIDは`show`で確認できます。`retry-forward`は、接続したときに開けなかった転送をもう一度開きます。
+
+### 接続先のsshcエンジンのセッション
+
+`sshc terminal`と`sshc workspace`が操作するのは、コマンドを実行したマシンのsshcエンジンです。[リモートセッション](/features/remote-session)のように接続先で動作しているsshcエンジンを操作するには、同じコマンドを接続先で実行します。
+
+```sh
+sshc ssh bastion --non-interactive -- sshc terminal list
+```
+
+`sshc`が見つからないときは、接続先での`sshc`の絶対パスを指定してください。
 
 ## ワークスペース
 

@@ -80,6 +80,10 @@ Print the resolved SSH target without connecting.
   sshc terminal stop-forward <session-id> <forward-id> [--json]
   sshc terminal retry-forward <session-id> <forward-id> [--json]
   sshc terminal restore [--list | --discard | --start-programs] [--json]
+  sshc terminal waiting [--json]
+  sshc terminal programs|directory <session-id> [--json]
+  sshc terminal conversation <session-id> [--id | --before <cursor>] [--json]
+  sshc terminal attach-image <session-id> <file> [--json]
 
 Options for create: --workspace <id-or-name> --directory <path>
 
@@ -105,6 +109,11 @@ opened by the running engine and not inside tmux or screen.
 		{Name: "stop-forward", Help: "usage:\n  sshc terminal stop-forward <session-id> <forward-id> [--json]\n\nStop one forward without closing the terminal.\n"},
 		{Name: "retry-forward", Help: "usage:\n  sshc terminal retry-forward <session-id> <forward-id> [--json]\n\nOpen a saved forward that could not be opened when the terminal connected.\n"},
 		{Name: "restore", Help: "usage:\n  sshc terminal restore [--start-programs] [--json]\n  sshc terminal restore --list [--json]\n  sshc terminal restore --discard [--json]\n\nReopen the terminals that were open when the engine last stopped, as the web UI\noffers after a restart.\n  --list            only list the terminals that can be reopened\n  --discard         forget them without reopening\n  --start-programs  also resume the Claude Code conversations that were running\n"},
+		{Name: "waiting", Help: "usage:\n  sshc terminal waiting [--json]\n\nList the programs that wait for you, such as a Claude Code asking for\npermission, with the terminals they run in.\n"},
+		{Name: "programs", Help: "usage:\n  sshc terminal programs <session-id> [--json]\n\nList the states that the programs in a terminal report, including the\nsubagents of a coding agent.\n"},
+		{Name: "directory", Help: "usage:\n  sshc terminal directory <session-id> [--json]\n\nPrint the directory that the program in the foreground of a local shell works\nin. Linux only.\n"},
+		{Name: "conversation", Help: "usage:\n  sshc terminal conversation <session-id> [--before <cursor>] [--json]\n  sshc terminal conversation <session-id> --id [--json]\n\nPrint the conversation of the Claude Code in the foreground of a terminal, as\nthe chat view shows it.\n  --before <cursor>  print the entries before the cursor of an earlier answer\n  --id               print only the ID that claude --resume takes\n"},
+		{Name: "attach-image", Help: "usage:\n  sshc terminal attach-image <session-id> <file> [--json]\n\nCopy an image to the machine where the Claude Code in a terminal runs, and\nprint its path there. Send that path to the terminal to have Claude Code read\nthe image. PNG, JPEG, GIF and WebP up to 20 MiB.\n"},
 	}},
 	{Name: "workspace", Route: "workspace", Help: `usage:
   sshc workspace list [--json]
@@ -257,6 +266,10 @@ const GlobalHelp = `usage:
   sshc terminal forward <session-id> local|remote|dynamic <port> [<host:port>] [--json]
   sshc terminal stop-forward|retry-forward <session-id> <forward-id> [--json]
   sshc terminal restore [--list | --discard | --start-programs] [--json]
+  sshc terminal waiting [--json]
+  sshc terminal programs|directory <session-id> [--json]
+  sshc terminal conversation <session-id> [--id | --before <cursor>] [--json]
+  sshc terminal attach-image <session-id> <file> [--json]
                        inspect and control terminals owned by the running engine
   sshc workspace list [--json]
   sshc workspace create <name> [--hidden] [--json]

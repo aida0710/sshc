@@ -228,6 +228,11 @@ func TestTerminalOperationsRefuseIncompleteArguments(t *testing.T) {
 		"terminal stop-forward 01234567",
 		"terminal restore --list --discard",
 		"terminal restore --list --start-programs",
+		"terminal conversation 01234567 --before latest",
+		"terminal conversation 01234567 --before 12 --id",
+		"terminal attach-image 01234567",
+		"terminal programs",
+		"terminal waiting 01234567",
 	} {
 		if called, err := parseInvocation(append([]string{"sshc"}, strings.Fields(command)...)); err == nil {
 			t.Errorf("%s was accepted as %+v", command, called.Terminal)
