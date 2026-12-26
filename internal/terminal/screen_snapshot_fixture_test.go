@@ -188,6 +188,8 @@ func screenSnapshotCases(t *testing.T) []screenSnapshotFixture {
 			"\x1b[3;5H\x1b[4;35m\x1b7\x1b[1;1Hhome\x1b[0m", "\x1b8saved"),
 		snapshotFixture(t, "a scroll region with origin mode", 30, 10,
 			"top\x1b[3;7r\x1b[?6h\x1b[2;1Hin region", "\x1b[1;1Hfirst\x1bD\x1bD\x1bD\x1bD\x1bD\x1bDafter scrolling\x1b[r"),
+		snapshotFixture(t, "erasing the screen erases the rows outside the scroll region", 20, 5,
+			"one\r\ntwo\r\nthree\r\nfour\r\nfive\x1b[2;3r\x1b[2J", "\x1b[r\x1b[1;1Hx"),
 		snapshotFixture(t, "line drawing characters keep their character set", 20, 4, "\x1b(0lqqk\r\n", "x  x\r\nmqqj\x1b(B ok"),
 		snapshotFixture(t, "modes and keys carry over", 30, 4,
 			"\x1b[?1h\x1b=\x1b[?2004h\x1b[?1004h\x1b[4h\x1b[?25l\x1b[5 q", "ab\x1b[1;1HX"),

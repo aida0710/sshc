@@ -576,6 +576,14 @@
     "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[Htop\u001b[4;1Hin region\u001b[3;7r\u001b[?6h\u001b[2;10H"
   },
   {
+    "name": "erasing the screen erases the rows outside the scroll region",
+    "cols": 20,
+    "rows": 5,
+    "output": "one\r\ntwo\r\nthree\r\nfour\r\nfive\u001b[2;3r\u001b[2J\u001b[r\u001b[1;1Hx",
+    "tail": "\u001b[r\u001b[1;1Hx",
+    "screen": "\u001b[?1049l\u001b[!p\u001b[<99u\u001b[?1l\u001b[?5l\u001b[?9l\u001b[?66l\u001b[?1000l\u001b[?1001l\u001b[?1002l\u001b[?1003l\u001b[?1004l\u001b[?1005l\u001b[?1006l\u001b[?1007l\u001b[?1015l\u001b[?1016l\u001b[?2004l\u001b[?2027l\u001b[?2031l\u001b[?5522l\u001b[4l\u001b[20l\u001b]8;;\u0007\u001b[H\u001b[2J\u001b[2;3r\u001b[H"
+  },
+  {
     "name": "line drawing characters keep their character set",
     "cols": 20,
     "rows": 4,
