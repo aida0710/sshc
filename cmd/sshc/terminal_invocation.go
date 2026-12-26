@@ -261,8 +261,11 @@ func cutTerminalWorkspaceOption(args []string) ([]string, string, error) {
 }
 
 func validateTerminalSelector(selector string) error {
+	if selector == terminalSelfSelector {
+		return nil
+	}
 	if len(selector) < 8 || len(selector) > 64 {
-		return fmt.Errorf("terminal session ID must be an ID or unique prefix of at least 8 hexadecimal characters")
+		return fmt.Errorf("terminal session ID must be self, an ID or a unique prefix of at least 8 hexadecimal characters")
 	}
 	for _, character := range selector {
 		if !strings.ContainsRune("0123456789abcdef", character) {

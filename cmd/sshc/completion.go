@@ -146,7 +146,7 @@ _sshc_completion() {
       elif [[ "${COMP_WORDS[2]}" == "create" && "${COMP_WORDS[3]}" == "ssh" && "$COMP_CWORD" -eq 4 ]]; then
         _sshc_complete_aliases
       elif (( COMP_CWORD == 3 )); then
-        _sshc_complete_words "--help"
+        if [[ "${COMP_WORDS[2]}" == "list" || "${COMP_WORDS[2]}" == "create" ]]; then _sshc_complete_words "--help"; else _sshc_complete_words "self --help"; fi
       else
         case "${COMP_WORDS[2]}" in
           list) _sshc_complete_words "--json --help" ;;
@@ -305,7 +305,7 @@ _sshc() {
       elif [[ "${words[3]}" == 'create' && "${words[4]}" == 'ssh' && "$CURRENT" -eq 5 ]]; then
         _sshc_aliases
       elif (( CURRENT == 4 )); then
-        _sshc_values '--help'
+        if [[ "${words[3]}" == 'list' || "${words[3]}" == 'create' ]]; then _sshc_values '--help'; else _sshc_values 'self --help'; fi
       else
         case "${words[3]}" in
           list) _sshc_values '--json --help' ;;
@@ -476,7 +476,8 @@ complete -c sshc -f -n '__sshc_prefix info' -a '(command sshc ssh --list 2>/dev/
 complete -c sshc -f -n '__sshc_prefix open' -a '(command sshc ssh --list 2>/dev/null)'
 complete -c sshc -f -n '__sshc_prefix terminal create' -a 'shell ssh'
 complete -c sshc -f -n '__sshc_prefix terminal create ssh' -a '(command sshc ssh --list 2>/dev/null)'
-complete -c sshc -f -n '__sshc_prefix terminal list; or __sshc_prefix terminal show; or __sshc_prefix terminal read; or __sshc_prefix terminal send; or __sshc_prefix terminal wait; or __sshc_prefix terminal rename; or __sshc_prefix terminal close' -a '--help'
+complete -c sshc -f -n '__sshc_prefix terminal list' -a '--help'
+complete -c sshc -f -n '__sshc_prefix terminal show; or __sshc_prefix terminal read; or __sshc_prefix terminal send; or __sshc_prefix terminal wait; or __sshc_prefix terminal rename; or __sshc_prefix terminal close' -a 'self --help'
 
 complete -c sshc -f -n '__sshc_prefix sync' -a '{{ACTIONS:sync}}'
 complete -c sshc -f -n '__sshc_prefix sync auto' -a 'on off'

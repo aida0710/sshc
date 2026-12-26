@@ -323,8 +323,15 @@ sshc terminal send <session-id> --text 'partial input' --no-enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
+sshc terminal rename self deploy
 sshc terminal close <session-id>
 ```
+
+`<session-id>`は、ほかと重ならなければ先頭の8文字以上に省略できます。`self`は、コマンドを実行したセッションを指します。
+
+- `self`を使えるのは、起動中のsshcエンジンが開いたローカルシェルの中です。シェルに渡す環境変数`SSHC_SESSION_ID`で見分けます。この変数を渡さない古いバージョンで開いたシェルでは、開き直すまで使用できません。
+- tmuxとscreenの中では使用できません。別のセッションからつなぎ直すと、環境変数が前のセッションを指したままになるためです。
+- どのセッションか分からないときは、何も変えずに`terminal_self_unknown`で終了します。
 
 `create shell`はsshcエンジン側のローカルシェルを開きます。`send`は既定で末尾にEnter（CR）を付け、`--no-enter`で付けません。
 

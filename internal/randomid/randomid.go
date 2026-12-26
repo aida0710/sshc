@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"strings"
 )
 
 const (
@@ -44,6 +45,15 @@ func UnusedID(random io.Reader, inUse func(id string) (bool, error)) (string, er
 		}
 	}
 	return "", ErrExhausted
+}
+
+// IsID は、value が UnusedID の作る形（16バイトの乱数の、小文字の16進）かを返す。
+func IsID(value string) bool {
+	if len(value) != hex.EncodedLen(idBytes) || strings.ToLower(value) != value {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
 }
 
 // Token は、32バイトの乱数をパディングなしの base64url で返す。

@@ -2,6 +2,7 @@ package randomid
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -99,6 +100,18 @@ func TestTokenClearsRawRandomBytesAfterEncoding(t *testing.T) {
 	for index, value := range rawAlias {
 		if value != 0 {
 			t.Fatalf("raw[%d] = %d after return, want zero", index, value)
+		}
+	}
+}
+
+func TestIsIDAcceptsOnlyTheWholeIdentifierUnusedIDMakes(t *testing.T) {
+	made, err := UnusedID(rand.Reader, func(string) (bool, error) { return false, nil })
+	if err != nil || !IsID(made) {
+		t.Fatalf("IsID(%q) = false, %v", made, err)
+	}
+	for _, value := range []string{"", made[:31], made + "0", "0123456789ABCDEF0123456789ABCDEF", "g123456789abcdef0123456789abcdef"} {
+		if IsID(value) {
+			t.Errorf("IsID(%q) = true", value)
 		}
 	}
 }

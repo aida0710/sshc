@@ -27,6 +27,8 @@ type commandEnvironment struct {
 	stdout   io.Writer
 	stderr   io.Writer
 	terminal passwordTerminal
+	// lookup は、このコマンドの環境変数を読む。nil なら、どの変数も無いものとして扱う。
+	lookup func(string) (string, bool)
 	// confirm は、変更を進めてよいかをユーザーに尋ねる。sftp だけが使う。
 	confirm actionConfirmer
 	// serviceManager は、home に登録されたサービスの manager を返す。nil なら、サービスの状態を見ない。
@@ -38,10 +40,20 @@ type commandEnvironment struct {
 	startUnderService func(context.Context) (bool, error)
 }
 
+// variable は、このコマンドの環境変数の値を返す。無ければ空である。
+func (environment commandEnvironment) variable(name string) string {
+	if environment.lookup == nil {
+		return ""
+	}
+	value, _ := environment.lookup(name)
+	return value
+}
+
 func systemCommandEnvironment(paths userPaths, client *http.Client) commandEnvironment {
 	return commandEnvironment{
 		home: paths.home, stateDir: paths.stateDir, client: client,
 		stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, terminal: systemPasswordTerminal{},
+		lookup:         os.LookupEnv,
 		confirm:        systemActionConfirmer,
 		serviceManager: newPlatformServiceManager,
 		isServiceChangingState: func(ctx context.Context) bool {
