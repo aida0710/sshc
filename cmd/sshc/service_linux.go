@@ -350,6 +350,10 @@ func systemdUnit(executable string) (string, error) {
 		// engine を起動できない。mixed は、engine が終わったら、残ったプロセスをすぐ SIGKILL する。
 		"KillMode=mixed\n" +
 		"TimeoutStopSec=" + strconv.Itoa(int(systemdStopTimeout/time.Second)) + "\n" +
+		// ターミナルの中のプログラムは、この unit の cgroup で動く。カーネルがその1つをメモリ不足で止めたとき、
+		// 既定の stop では systemd が unit ごと止め、ほかのターミナルもすべて終わる。continue は、止められた
+		// プログラムだけを失う。engine 自身が止められたときは、Restart=on-failure が起動し直す。
+		"OOMPolicy=continue\n" +
 		"\n" +
 		"[Install]\n" +
 		"WantedBy=default.target\n", nil
