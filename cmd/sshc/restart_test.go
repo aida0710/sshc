@@ -129,6 +129,17 @@ func TestRestartDoesNotStartTheServiceWhenTheEngineOutsideItDoesNotStop(t *testi
 	}
 }
 
+func TestRestartDoesNotStopTheEngineItselfWhenItRewritesTheDefinitionOfARunningService(t *testing.T) {
+	stateDir := t.TempDir()
+	client, stops := restartTestEngine(t, stateDir)
+	manager := &fakeServiceManager{state: serviceActive, restartPlanErr: errOutdatedServiceDefinition, registers: true}
+	code, _, stderr := runTestRestart(t, restartTestRun{manager: manager, environment: commandEnvironment{stateDir: stateDir, client: client}})
+	// 先に止めた engine は、起動し直す途中だと分からず、ローカルのシェルを終わらせる。
+	if code != 0 || stops() != 0 || manager.installed != "/opt/sshc/bin/sshc" {
+		t.Fatalf("code=%d stops=%d installed=%q stderr=%q", code, stops(), manager.installed, stderr)
+	}
+}
+
 func TestRestartRewritesADefinitionFromAnOlderVersionThatStartsThisInstallation(t *testing.T) {
 	manager := &fakeServiceManager{state: serviceActive, restartPlanErr: errOutdatedServiceDefinition, registers: true}
 	code, stdout, stderr := runTestRestart(t, restartTestRun{manager: manager, environment: commandEnvironment{stateDir: t.TempDir()}})

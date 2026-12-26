@@ -38,17 +38,21 @@ const (
 	logReconnectedNote  = "再接続しました。"
 	logDisconnectedNote = "接続が切断されました。"
 	logEndedNote        = "セッションが終了しました。"
+	// 次のエンジンは、別のファイルに続きを書く。
+	logHandedOverNote   = "sshcエンジンを起動し直すので、このファイルはここまでです。シェルは続いています。"
+	logNotContinuedNote = "sshcエンジンを起動し直すので、ログはここまでです。ログに出さないシークレットの値を次のsshcエンジンに渡さないので、続きは保存しません。シェルは続いています。"
+	logContinuedNote    = "sshcエンジンを起動し直しました。続きを保存します。"
 )
 
 // logOpenFailedNotice は、ファイルを作れなかったので、このセッションのログを残さないことを、ターミナルで伝える。
 const logOpenFailedNotice = "\r\n[sshc] セッションのログを開けませんでした（%v）。このセッションのログは保存しません。\r\n"
 
-// openLog は、設定がログを残すと決めているセッションについて、セッションを開くときにログを開く。
-func (s *Session) openLog(open func(LogTarget) (OutputLog, error)) {
+// openLog は、設定がログを残すと決めているセッションについて、ログを開く。started は、そのログに書き始める時刻である。
+func (s *Session) openLog(open func(LogTarget) (OutputLog, error), started time.Time) {
 	if open == nil {
 		return
 	}
-	log, err := open(LogTarget{ID: s.id, Kind: s.kind, Alias: s.alias, Started: s.started, Size: s.size})
+	log, err := open(LogTarget{ID: s.id, Kind: s.kind, Alias: s.alias, Started: started, Size: s.size})
 	if err != nil {
 		s.publish([]byte(fmt.Sprintf(logOpenFailedNotice, err)))
 		return
@@ -95,6 +99,18 @@ func (s *Session) startLog(process Process, generation uint64) {
 	s.mutex.Unlock()
 }
 
+// continueLog は、前のエンジンから引き継いだシェルの出力を、新しいログで追い始める。
+func (s *Session) continueLog() {
+	s.mutex.Lock()
+	log := s.log
+	s.logConnectedBefore = true
+	s.logPumpGeneration = s.generation
+	s.mutex.Unlock()
+	if log != nil {
+		log.Note(logContinuedNote)
+	}
+}
+
 // logPumpOutput は、世代 generation の process の出力をログに書く。ログがその process の出力そのものを
 // 追っているあいだだけ書く（startLog）。
 func (s *Session) logPumpOutput(generation uint64, output []byte) {
@@ -129,8 +145,10 @@ func (s *Session) endLogOfProcess(connected bool) {
 func (s *Session) hideInLog(secrets []string) {
 	s.mutex.Lock()
 	log := s.log
+	hides := log != nil && len(secrets) > 0
+	s.logHidesSecrets = s.logHidesSecrets || hides
 	s.mutex.Unlock()
-	if log != nil && len(secrets) > 0 {
+	if hides {
 		log.Hide(secrets)
 	}
 }
@@ -147,13 +165,20 @@ func (s *Session) takeLogLocked() (OutputLog, func()) {
 	return log, stop
 }
 
-// closeLog は、セッションが終わったことをログに書き、ログを閉じる。
-func closeLog(log OutputLog, stop func()) {
-	if stop != nil {
-		stop()
+// endedLog は、閉じるログと、最後に書く行である。log と stopWatch は nil でもよい。
+type endedLog struct {
+	log       OutputLog
+	stopWatch func()
+	note      string
+}
+
+// closeLog は、最後の行を書いてログを閉じる。
+func closeLog(ended endedLog) {
+	if ended.stopWatch != nil {
+		ended.stopWatch()
 	}
-	if log != nil {
-		log.Note(logEndedNote)
-		log.Close()
+	if ended.log != nil {
+		ended.log.Note(ended.note)
+		ended.log.Close()
 	}
 }

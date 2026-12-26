@@ -75,6 +75,17 @@ func (s *Service) Decline() error {
 	return err
 }
 
+// ContinueWithoutReopening は、前のエンジンから引き継いで動いているセッション open を、申し出から除く。止まるエンジンは、
+// 引き継がせるセッションも記録しておく。引き継げなかったものだけが、申し出に残る。
+func (s *Service) ContinueWithoutReopening(open []Session) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.offer = withoutReopened(s.offer, open)
+	if len(s.offer) == 0 {
+		s.offer, s.offerID = nil, ""
+	}
+}
+
 // Save records the sessions open now for the next engine. The engine calls it
 // while it runs, as the sessions change, so that an engine ended without
 // stopping (a phone's system closing the app, a crash) still leaves them, and

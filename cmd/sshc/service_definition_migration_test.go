@@ -38,13 +38,15 @@ func writeTestUnit(t *testing.T, manager *linuxServiceManager, contents string) 
 	}
 }
 
-func TestTheUnitKillsLeftoverSessionProcessesOnceTheEngineHasExited(t *testing.T) {
+func TestTheUnitLeavesTheShellsToTheNextEngineAndWaitsForTheEngineToStop(t *testing.T) {
 	unit, err := systemdUnit("/opt/sshc/bin/sshc")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// engine 自身の停止の上限（VPN のルートの停止を含む）より短く打ち切らない。
-	for _, want := range []string{"KillMode=mixed\n", "TimeoutStopSec=44\n"} {
+	for _, want := range []string{
+		"KillMode=process\n", "FileDescriptorStoreMax=512\n", "NotifyAccess=main\n", "Environment=SSHC_KEEP_SHELLS=1\n", "TimeoutStopSec=44\n",
+	} {
 		if !strings.Contains(unit, want) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
 		}

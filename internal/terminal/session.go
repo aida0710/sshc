@@ -33,8 +33,10 @@ type Session struct {
 	process    Process
 	exited     *ExitInfo
 	cleanup    func()
-	state      State
-	problem    string
+	// kept は、エンジンが止まっても残せるよう、シェルの PTY を預けてあるかである。shell_handover.go。
+	kept    bool
+	state   State
+	problem string
 	// applicationCursorKeys は、今のプログラムがカーソルキーのモード（DECCKM）を有効にしているか。
 	applicationCursorKeys bool
 	generation            uint64
@@ -108,6 +110,8 @@ type Session struct {
 	// logPumpGeneration は、シェルの出力そのものを渡せない process について、ログが pump から出力を追っている
 	// 世代である。0 は追っていない。
 	logPumpGeneration uint64
+	// logHidesSecrets は、ログに出さないシークレットの値を、ログが持っているかである。
+	logHidesSecrets bool
 	// stopLogWatch は、ログが見ている世代のシェルの出力（ShellOutput）を追うのをやめる。
 	stopLogWatch func()
 	size         Size
@@ -729,6 +733,9 @@ func (s *Session) pump(now func() time.Time) {
 				commandTimes = commandTimes[:0]
 				s.logPumpOutput(generation, buffer[:read])
 			}
+			if stoppedForHandover(err) {
+				return
+			}
 			if err != nil {
 				break
 			}
@@ -829,7 +836,7 @@ func (s *Session) finish(info ExitInfo) {
 		ended.EndedBy = SessionEndedByUser
 	}
 	s.mutex.Unlock()
-	closeLog(log, stopLogWatch)
+	closeLog(endedLog{log: log, stopWatch: stopLogWatch, note: logEndedNote})
 	s.reportEvent(ended)
 }
 

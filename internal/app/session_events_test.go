@@ -96,9 +96,11 @@ func TestTheEngineLogSaysHowManyTerminalsCanBeReopened(t *testing.T) {
 	}
 	dependencies.Logger = slog.New(slog.NewTextHandler(&log, nil))
 	dependencies.Random = testDependencies(t).Random
-	if _, err := build(dependencies, "test"); err != nil {
+	next, err := build(dependencies, "test")
+	if err != nil {
 		t.Fatal(err)
 	}
+	next.continueFromPreviousEngine(dependencies)
 	if want := `msg="terminals of the previous engine can be reopened" terminals=1`; !strings.Contains(log.String(), want) {
 		t.Fatalf("log = %s\nwant a line with %s", log.String(), want)
 	}

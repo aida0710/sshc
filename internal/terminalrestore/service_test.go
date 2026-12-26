@@ -292,3 +292,19 @@ func TestTheRemoteHomeIsRecordedSoTheNextEngineShowsTheFolderUnderIt(t *testing.
 		t.Fatalf("offer = %+v", offer)
 	}
 }
+
+func TestASessionThatStillRunsIsTakenOutOfTheOfferAndTheLastOneEndsIt(t *testing.T) {
+	workspace := newWorkspace(t)
+	if err := newService(t, workspace).Save([]terminalrestore.Session{edge, local}); err != nil {
+		t.Fatal(err)
+	}
+	next := newService(t, workspace)
+	next.ContinueWithoutReopening([]terminalrestore.Session{local})
+	if offer := next.Offer(); !reflect.DeepEqual(offer, []terminalrestore.Session{edge}) || next.OfferID() == "" {
+		t.Fatalf("offer = %+v, ID %q", offer, next.OfferID())
+	}
+	next.ContinueWithoutReopening([]terminalrestore.Session{edge})
+	if offer := next.Offer(); len(offer) != 0 || next.OfferID() != "" {
+		t.Fatalf("offer = %+v, ID %q after every session was taken over", offer, next.OfferID())
+	}
+}

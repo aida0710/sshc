@@ -30,6 +30,25 @@ SuccessExitStatus=130
 WantedBy=default.target
 `
 
+// unitWrittenByV095 は、v0.95.1 までの sshc service install が書いた unit である。エンジンが終わると、systemd が
+// ターミナルのプログラムを SIGKILL する。
+const unitWrittenByV095 = `# Managed by sshc service install; schema=1
+[Unit]
+Description=sshc engine
+After=default.target
+
+[Service]
+Type=simple
+ExecStart="` + managedExecutable + `" engine
+Restart=on-failure
+SuccessExitStatus=130
+KillMode=mixed
+TimeoutStopSec=44
+
+[Install]
+WantedBy=default.target
+`
+
 // handWrittenUnit は、ユーザーが自分で書いた unit である。sshc の印が無い。
 const handWrittenUnit = `[Unit]
 Description=my own sshc
@@ -129,6 +148,10 @@ systemctl --user start sshc >/dev/null 2>&1
 		writeUnit(t, m, unitWrittenByV085)
 		m.must(t, `systemctl --user enable sshc >/dev/null 2>&1; systemctl --user start sshc; `+waitForEngine)
 	}},
+	{name: "v095UnitRunning", description: "v0.95.1 の形の定義、サービスで稼働", prepare: func(t *testing.T, m machine) {
+		writeUnit(t, m, unitWrittenByV095)
+		m.must(t, `systemctl --user enable sshc >/dev/null 2>&1; systemctl --user start sshc; `+waitForEngine)
+	}},
 	{name: "oldUnitStopped", description: "v0.85.0 の形の定義、sshc stop で停止", prepare: func(t *testing.T, m machine) {
 		writeUnit(t, m, unitWrittenByV085)
 		m.must(t, `systemctl --user enable sshc >/dev/null 2>&1; systemctl --user start sshc; `+waitForEngine+"; "+stopEngineCleanly)
@@ -178,7 +201,7 @@ file=`+unitPath+`
 if [ ! -e "$file" ]; then definition=none
 elif ! head -1 "$file" | grep -q '^# Managed by sshc service install'; then definition=handWritten
 elif ! grep -q 'ExecStart="`+executable+`" engine' "$file"; then definition=other
-elif grep -q '^OOMPolicy=continue' "$file"; then definition=current
+elif grep -q '^Environment=SSHC_KEEP_SHELLS=1' "$file"; then definition=current
 else definition=old; fi
 echo "$owner $unit $definition"`))
 	if len(fields) != 3 {

@@ -12,22 +12,13 @@ var errNoForegroundGroup = errors.New("terminal: the pseudo terminal has no fore
 
 // foregroundGroup は、PTY の前面のプロセスグループの番号を返す。シェルが
 // コマンドを動かしていないあいだは、シェル自身のグループである。
-//
-// fd は SyscallConn から借りる。File.Fd を呼ぶと file が blocking に戻り、Close が
-// 読み込みを止められなくなる。
 func (p *unixProcess) foregroundGroup() (int, error) {
-	connection, err := p.file.SyscallConn()
-	if err != nil {
-		return 0, err
-	}
-	group, groupErr := 0, error(nil)
-	if err := connection.Control(func(fd uintptr) {
-		group, groupErr = unix.IoctlGetInt(int(fd), unix.TIOCGPGRP)
+	group := 0
+	if err := p.BorrowTerminal(func(fd uintptr) (err error) {
+		group, err = unix.IoctlGetInt(int(fd), unix.TIOCGPGRP)
+		return err
 	}); err != nil {
 		return 0, err
-	}
-	if groupErr != nil {
-		return 0, groupErr
 	}
 	if group <= 0 {
 		return 0, errNoForegroundGroup
@@ -45,7 +36,7 @@ const maximumForegroundProcesses = 256
 // シェルはプロンプトで入力を待っているか、組み込みのコマンドを動かしているので false を返す。
 func (p *unixProcess) foregroundCommandGroup() (int, bool) {
 	group, err := p.foregroundGroup()
-	if err != nil || p.child.Process == nil || group == p.child.Process.Pid {
+	if err != nil || group == p.shell {
 		return 0, false
 	}
 	return group, true

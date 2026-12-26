@@ -39,6 +39,19 @@ const (
 	notRestarted = 3
 )
 
+// runningUnderAnOlderUnit は、以前の形の定義のサービスで稼働しているマシンの期待である。どのバージョンの形でも同じになる。
+var runningUnderAnOlderUnit = map[string]expectation{
+	"open":           {ok, "service", "active", "old", "#bootstrap="},
+	"stop":           {ok, "none", "inactive", "old", "stopped the sshc engine"},
+	"restart":        {ok, "service", "active", "current", "rewrite the service definition"},
+	"serviceInstall": {ok, "service", "active", "current", "service installed and started"},
+	"serviceRestart": {failure, "service", "active", "old", "older sshc"},
+	"serviceDisable": {ok, "none", "inactive", "none", "stopped, disabled, and removed"},
+	"updateRestart":  {ok, "service", "active", "current", ""},
+	"status":         {ok, "service", "active", "old", "running"},
+	"serviceStatus":  {ok, "service", "active", "old", "older sshc"},
+}
+
 // expectations は、状態と操作の組み合わせごとの期待である。実行した結果を見る前に、文書と設計から書いた。
 // 期待と違う結果は、不具合か、期待の書き間違いのどちらかである。
 //
@@ -127,17 +140,8 @@ var expectations = map[string]map[string]expectation{
 		"status":         {ok, "outside", "failed", "current", "outside the managed service"},
 		"serviceStatus":  {ok, "outside", "failed", "current", "outside the managed service"},
 	},
-	"oldUnitRunning": {
-		"open":           {ok, "service", "active", "old", "#bootstrap="},
-		"stop":           {ok, "none", "inactive", "old", "stopped the sshc engine"},
-		"restart":        {ok, "service", "active", "current", "rewrite the service definition"},
-		"serviceInstall": {ok, "service", "active", "current", "service installed and started"},
-		"serviceRestart": {failure, "service", "active", "old", "older sshc"},
-		"serviceDisable": {ok, "none", "inactive", "none", "stopped, disabled, and removed"},
-		"updateRestart":  {ok, "service", "active", "current", ""},
-		"status":         {ok, "service", "active", "old", "running"},
-		"serviceStatus":  {ok, "service", "active", "old", "older sshc"},
-	},
+	"oldUnitRunning":  runningUnderAnOlderUnit,
+	"v095UnitRunning": runningUnderAnOlderUnit,
 	"oldUnitStopped": {
 		"open":           {ok, "service", "active", "current", "started the sshc engine under its service"},
 		"stop":           {ok, "none", "inactive", "old", "no sshc engine is running"},

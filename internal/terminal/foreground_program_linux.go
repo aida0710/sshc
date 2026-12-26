@@ -17,10 +17,10 @@ const userHZ = 100
 // 名前（comm、15 バイトまで）と起動の引数から決める（ProgramName）。
 func (p *unixProcess) ForegroundProgram() (ForegroundProgram, bool) {
 	group, err := p.foregroundGroup()
-	if err != nil || p.child.Process == nil {
+	if err != nil {
 		return ForegroundProgram{}, false
 	}
-	shellID := p.child.Process.Pid
+	shellID := p.shell
 	front := ForegroundProgram{Group: group, AtPrompt: group == shellID, ObservedAt: time.Now()}
 	if shell, ok := readLocalProcess(shellID); ok {
 		front.Shell = shell.name

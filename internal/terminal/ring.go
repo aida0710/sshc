@@ -32,6 +32,13 @@ func NewRing(capacity int) *Ring {
 	return &Ring{data: make([]byte, capacity)}
 }
 
+// newRingAt は、次のバイトが絶対位置 position に入る、空の Ring を作る。前のエンジンの出力の位置から続けるときに使う。
+func newRingAt(capacity int, position uint64) *Ring {
+	ring := NewRing(capacity)
+	ring.written = position
+	return ring
+}
+
 func (r *Ring) CanReadFrom(cursor uint64) bool { return cursor <= r.written }
 
 // Capacity は、保持できるバイト数である。

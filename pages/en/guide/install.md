@@ -130,6 +130,17 @@ loginctl enable-linger "$USER"
 
 Run `sshc service disable` to stop and remove the service. It asks for confirmation and only removes a unit created by sshc. Automation can use `sshc service disable --yes`.
 
+### Keep local shells across a restart
+
+Under the service registered by `sshc service install`, local shells and the programs running in them stay open when the engine restarts. This holds for `sshc restart`, `sshc service restart`, `sshc update`, an update from the web UI, and `systemctl --user restart sshc`. The web UI reconnects by itself and continues where it was.
+
+- SSH sessions and transfers end with the restart. The web UI then asks whether to reopen the SSH sessions
+- `sshc stop`, `systemctl --user stop sshc`, and logging out do not keep the shells. Programs left in the background, such as with `nohup`, end too
+- The shells also stay when the engine crashes. Of the output until then, only what an open browser already shows remains
+- A service registered by an older version is rewritten to the new definition by `sshc update` or `sshc restart`. The restart that rewrites it still ends local shells; later restarts keep them
+
+systemd logs a `Found left-over process` warning about the shells it kept. It does not indicate a problem.
+
 ## Keep the engine running on macOS
 
 On macOS, install sshc as a launchd user agent without sudo. `sshc service install` stops a running engine before it registers the service, which ends open terminals and transfers.
@@ -156,7 +167,7 @@ On Linux, macOS, and Windows, restart an active user service with:
 sshc service restart
 ```
 
-The command shows the definition and executable paths before asking for confirmation. Restarting ends existing sessions and transfers. Use `sshc service restart --yes` when automation must skip the prompt.
+The command shows the definition and executable paths before asking for confirmation. Restarting ends existing sessions and transfers. On Linux, [local shells stay open](#keep-local-shells-across-a-restart). Use `sshc service restart --yes` when automation must skip the prompt.
 
 The service must use the stable path of this verified Homebrew, `install.sh`, or Windows `install.ps1` installation and match the current service definition. The following cases are refused with exit code 1:
 
@@ -192,7 +203,7 @@ Review the current version, target version, and installation method before confi
 | `install.sh` and `install.ps1` | Use the confirmed version |
 | Manual installations, development builds, and Android | Show guidance for updating through their installation method |
 
-The engine restarts after installation, ending connected sessions and transfers. Unlock a password-protected vault again after the restart.
+The engine restarts after installation, ending connected sessions and transfers. Under the Linux service, [local shells stay open](#keep-local-shells-across-a-restart). Unlock a password-protected vault again after the restart.
 
 About sshc lists the progress; on other pages, a dialog shows it.
 

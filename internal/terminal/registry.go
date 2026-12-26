@@ -94,6 +94,8 @@ type Registry struct {
 	// OpenLog は、セッションを開くときにそのログを開く。設定がそのセッションのログを残さないなら nil を返す
 	// （internal/sessionlog）。セッションごとに尋ねるので、設定の変更は次のセッションから効く。
 	OpenLog func(LogTarget) (OutputLog, error)
+	// Keeper は、エンジンが止まってもローカルのシェルが残るよう、PTY を預かる（shell_handover.go）。nil なら残さない。
+	Keeper ShellKeeper
 	// Network は、このマシンの回線について OS が言うことである。nil なら OS は何も言わない。
 	Network *NetworkWatch
 	// NetworkRetryInterval は、回線が戻ったかを確かめる間隔である。0 なら既定。
@@ -204,6 +206,58 @@ func (r *Registry) liveCount() int {
 	return live
 }
 
+// sessionStart は、セッションを動かし始めるのに要る、開き方（Spec）のほかのものである。
+type sessionStart struct {
+	id      string
+	process Process
+	size    Size
+	// scrollback は、流し直しのバッファの大きさである。
+	scrollback  int
+	tmuxSession string
+}
+
+// newSession は、動いている process のセッションを組み立てる。一覧に足すのと、動かし始めるのは呼び出し側が行う。
+func (r *Registry) newSession(spec Spec, start sessionStart) *Session {
+	session := &Session{
+		id: start.id, kind: spec.Kind, alias: spec.Alias, shellProfile: spec.ShellProfile, title: spec.Title,
+		fallbackTitle: spec.Title,
+		workspace:     spec.Workspace,
+		started:       r.now(),
+		buffer:        NewRing(start.scrollback),
+		screen:        newScreenCheckpoint(start.size),
+		streams:       map[*Stream]bool{},
+		process:       start.process,
+		cleanup:       spec.Cleanup,
+		done:          make(chan struct{}),
+		replies:       make(chan []byte, maxQueuedReplies),
+		// 接続し直せるのは、開き方を知っているセッションだけである。
+		reopen:         spec.Reopen,
+		reconnectError: spec.ReconnectError,
+		stopNotice:     spec.ReconnectStopNotice,
+		reopenFailure:  spec.ReopenFailureText,
+		startup:        spec.Startup,
+		size:           start.size,
+		stopping:       make(chan struct{}),
+		state:          StateConnecting,
+		delay: func(attempt int) time.Duration {
+			return r.reconnectDelay(attempt, start.id)
+		},
+		reconnectLimit:       r.reconnectLimit,
+		runningCommandTitle:  r.RunningCommandTitle,
+		preferGeneratedTitle: r.PreferGeneratedTitle,
+		now:                  r.now,
+		programBlocked:       r.noteBlockedProgram,
+		sessionChanged:       r.noteSessionEvent,
+		network:              r.Network,
+		networkRetry:         r.NetworkRetryInterval,
+		tmuxSession:          start.tmuxSession,
+	}
+	if session.networkRetry == 0 {
+		session.networkRetry = networkRetryInterval
+	}
+	return session
+}
+
 // Open は PTY をひとつ確保し、その中でプログラムを起動する。
 func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 	limits := r.limits()
@@ -258,43 +312,7 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		return nil, err
 	}
 
-	session := &Session{
-		id: id, kind: spec.Kind, alias: spec.Alias, shellProfile: spec.ShellProfile, title: spec.Title,
-		fallbackTitle: spec.Title,
-		workspace:     spec.Workspace,
-		started:       r.now(),
-		buffer:        NewRing(limits.Scrollback),
-		screen:        newScreenCheckpoint(size),
-		streams:       map[*Stream]bool{},
-		process:       process,
-		cleanup:       spec.Cleanup,
-		done:          make(chan struct{}),
-		replies:       make(chan []byte, maxQueuedReplies),
-		// 接続し直せるのは、開き方を知っているセッションだけである。
-		reopen:         spec.Reopen,
-		reconnectError: spec.ReconnectError,
-		stopNotice:     spec.ReconnectStopNotice,
-		reopenFailure:  spec.ReopenFailureText,
-		startup:        spec.Startup,
-		size:           size,
-		stopping:       make(chan struct{}),
-		state:          StateConnecting,
-		delay: func(attempt int) time.Duration {
-			return r.reconnectDelay(attempt, id)
-		},
-		reconnectLimit:       r.reconnectLimit,
-		runningCommandTitle:  r.RunningCommandTitle,
-		preferGeneratedTitle: r.PreferGeneratedTitle,
-		now:                  r.now,
-		programBlocked:       r.noteBlockedProgram,
-		sessionChanged:       r.noteSessionEvent,
-		network:              r.Network,
-		networkRetry:         r.NetworkRetryInterval,
-		tmuxSession:          tmuxSession,
-	}
-	if session.networkRetry == 0 {
-		session.networkRetry = networkRetryInterval
-	}
+	session := r.newSession(spec, sessionStart{id: id, process: process, size: size, scrollback: limits.Scrollback, tmuxSession: tmuxSession})
 	if ValidProgramLaunch(spec.ResumeProgram, spec.ResumeLaunch) {
 		session.resumeProgram = spec.ResumeProgram
 		session.resumeLaunch = spec.ResumeLaunch
@@ -326,7 +344,8 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 	}
 	r.prune()
 	session.reportEvent(SessionEvent{Kind: SessionOpened})
-	session.openLog(r.OpenLog)
+	r.keepShell(session)
+	session.openLog(r.OpenLog, session.started)
 	session.observeProcess(StateConnecting, "")
 	session.startPump(r.now)
 	return session, nil

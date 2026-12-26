@@ -38,6 +38,7 @@ import (
 	"sshc/internal/storage"
 	"sshc/internal/terminal"
 	"sshc/internal/terminalrestore"
+	"sshc/internal/terminalworkspace"
 	"sshc/internal/validate"
 	"sshc/internal/vpn"
 )
@@ -80,6 +81,8 @@ type Dependencies struct {
 	Lookup func(string) (string, bool)
 	// TerminalStarter は PTY を確保する。nil の場合は既定実装を使用する。
 	TerminalStarter terminal.Starter
+	// ShellHandover は、ローカルのシェルを次のエンジンへ渡す。nil なら、シェルはエンジンと一緒に終わる。
+	ShellHandover ShellHandover
 	// ProgramBlocked は、セッションのプログラムがユーザーを待ち始めた・待つのをやめたことを聞く。
 	// Android のアプリが通知にする。nil なら誰も聞かない。呼び方の決まりは terminal.Registry にある。
 	ProgramBlocked func(terminal.BlockedProgramChange)
@@ -180,6 +183,9 @@ type runtime struct {
 	// restoreCancel と restoreDone は、開き直しの記録を動いている間に書き直す処理（startRestoreRecording）を止めて待つ。
 	restoreCancel context.CancelFunc
 	restoreDone   chan struct{}
+	workspaces    *terminalworkspace.Service
+	// handsShellsOver は、止まるときに、ローカルのシェルを次のエンジンへ渡すかである（shell_handover.go）。
+	handsShellsOver bool
 	// config は、止める前に、まだ書いていないこのマシンの今の状態を書く（FlushMachineState）。
 	config *application.Service
 	// fonts は、止めるときに、進んでいるフォントの取得を止める。
@@ -362,6 +368,7 @@ func build(dependencies Dependencies, version string) (runtime, error) {
 		stateDir:      stateDir,
 		terminals:     services.terminals,
 		restore:       services.terminalRestore,
+		workspaces:    services.terminalWorkspaces,
 		config:        services.config,
 		fonts:         services.fonts,
 		vault:         services.vault,
@@ -407,6 +414,9 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 	// ルートの監視は HTTP を受け付ける前に始める。前回の engine のコンテナを回収し
 	// 終えるまでルートの起動を待たせる予告を、最初の要求より先に済ませるためである。
 	built.startVPNSupervisor(asked, dependencies.Logger)
+
+	// 画面がセッションの一覧を読む前に、前のエンジンのシェルを一覧に戻す。無いあいだに読むと、画面はそのペインを消す。
+	built.continueFromPreviousEngine(dependencies)
 
 	serveErrors := make(chan error, 1)
 	go func() { serveErrors <- built.server.Serve() }()
@@ -456,6 +466,7 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 		return errors.Join(err, built.unwind(dependencies))
 	case <-asked.Done():
 		// シグナルと API 要求には同じ停止処理を使用する。
+		built.handsShellsOver = handsShellsOver(dependencies.ShellHandover, ctx.Err() != nil)
 		logStopping(dependencies.Logger, ctx, built.terminals)
 		return stop(nil)
 	}
@@ -507,6 +518,9 @@ func (r runtime) unwind(dependencies Dependencies) error {
 		if err := r.restore.Save(terminalrestore.FromReopenings(r.terminals.Reopenings())); err != nil {
 			joined = append(joined, fmt.Errorf("record the terminal sessions to reopen: %w", err))
 		}
+	}
+	if r.handsShellsOver {
+		r.handOverShells(dependencies)
 	}
 	r.terminals.BeginShutdown()
 	r.server.BeginShutdown()
@@ -588,6 +602,9 @@ func (r runtime) unwind(dependencies Dependencies) error {
 	if r.vault != nil {
 		r.vault.Lock()
 	}
+	if dependencies.ShellHandover != nil && !r.handsShellsOver {
+		dependencies.ShellHandover.EndLeftovers()
+	}
 	warnAboutStoppingMark(dependencies.Logger, handoff.ClearStopping(r.stateDir))
 	return errors.Join(joined...)
 }
@@ -648,6 +665,7 @@ func (r *runtime) startRestoreRecording(parent context.Context, dependencies Dep
 				if err := r.restore.Save(terminalrestore.FromReopenings(r.terminals.Reopenings())); err != nil && logger != nil {
 					logger.Warn("could not record the terminal sessions to reopen", "error", err)
 				}
+				r.recordKeptShells(dependencies)
 			}
 		}
 	}()

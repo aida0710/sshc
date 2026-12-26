@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"sshc/internal/shellhandover"
 	"sshc/internal/storage"
 )
 
@@ -330,6 +331,11 @@ func systemctlExitError(arguments []string, result serviceCommandResult) error {
 // 停止に使ってよい時間（VPN のルートの停止を含む）より短くすると、後始末の途中で SIGKILL される。
 const systemdStopTimeout = engineReleaseTimeout
 
+// systemdKeptFileLimit は、systemd に預けられる fd の数である。シェル1つに1つと、状態に1つを使う。同時に開ける
+// セッション（多くて terminal.MaxMaxSessions の200）と、閉じたがまだ取り消せるセッションを合わせた数より大きくする。
+// 超えた分のシェルは、起動し直すと終わる。
+const systemdKeptFileLimit = 512
+
 func systemdUnit(executable string) (string, error) {
 	execStart, err := systemdExecStart(executable)
 	if err != nil {
@@ -345,10 +351,13 @@ func systemdUnit(executable string) (string, error) {
 		execStart +
 		"Restart=on-failure\n" +
 		"SuccessExitStatus=130\n" +
-		// engine は、停止を頼まれるとターミナルを閉じて終わる。それでも終わらないセッションの子プロセスを
-		// systemd が待つと（既定の control-group）、unit は TimeoutStopSec まで停止の途中にいて、その間は
-		// engine を起動できない。mixed は、engine が終わったら、残ったプロセスをすぐ SIGKILL する。
-		"KillMode=mixed\n" +
+		// 起動し直すときに、ローカルのシェルを次の engine へ渡す（internal/shellhandover）。process は、engine だけを
+		// 止め、シェルを残す。起動し直さずに止まるときは、engine が残ったプロセスを止める。
+		"KillMode=process\n" +
+		"FileDescriptorStoreMax=" + strconv.Itoa(systemdKeptFileLimit) + "\n" +
+		// fd を預けてよいのを engine だけにする。ターミナルの中のプログラムからの知らせは受け取らない。
+		"NotifyAccess=main\n" +
+		"Environment=" + shellhandover.KeepShellsVariable + "=1\n" +
 		"TimeoutStopSec=" + strconv.Itoa(int(systemdStopTimeout/time.Second)) + "\n" +
 		// ターミナルの中のプログラムは、この unit の cgroup で動く。カーネルがその1つをメモリ不足で止めたとき、
 		// 既定の stop では systemd が unit ごと止め、ほかのターミナルもすべて終わる。continue は、止められた

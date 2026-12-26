@@ -13,10 +13,10 @@ import (
 // 作業フォルダは読まない（読むには libproc が要る）ので、Directory は空で、シェルが報告したフォルダを使う。
 func (p *unixProcess) ForegroundProgram() (ForegroundProgram, bool) {
 	group, err := p.foregroundGroup()
-	if err != nil || p.child.Process == nil {
+	if err != nil {
 		return ForegroundProgram{}, false
 	}
-	shellID := p.child.Process.Pid
+	shellID := p.shell
 	front := ForegroundProgram{Group: group, AtPrompt: group == shellID, ObservedAt: time.Now()}
 	if shell, _, ok := readDarwinProcess(shellID); ok {
 		front.Shell = shell
