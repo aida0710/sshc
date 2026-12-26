@@ -33,6 +33,13 @@ export function runningProgramStatus(session: TerminalSession, seen: SeenProgram
   return shownProgramStatus(session, session.programStatus, seen);
 }
 
+// unfinishedProgramStatus は、止めると途中で終わるプログラム（作業中か、ユーザーを待っているもの）の状態である。終えた
+// 結果は、見ていなくても、止めて失うものではないので含めない。
+export function unfinishedProgramStatus(session: TerminalSession): ShownProgramStatus | null {
+  const status = runningProgramStatus(session, new Map());
+  return status?.state === "working" || status?.state === "blocked" ? status : null;
+}
+
 function shownProgramStatus(session: TerminalSession, status: ProgramStatus | undefined, seen: SeenProgramStatus): ShownProgramStatus | null {
   if (status === undefined || !sessionShowsDestination(session)) return null;
   switch (status.state) {

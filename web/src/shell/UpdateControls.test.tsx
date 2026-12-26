@@ -72,14 +72,31 @@ describe("Web self update", () => {
     await waitFor(() => expect(dialog).toHaveTextContent("Remote session compatibility: 5 now. The number after the update could not be checked."));
   });
 
+  const running: TerminalSession = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "API認証の修正", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" };
+
   it("names the running terminals of this machine that the update ends", async () => {
-    const running: TerminalSession = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "API認証の修正", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" };
     const ended: TerminalSession = { ...running, id: "two", title: "build", state: "exited", exited: { code: 0, signal: "", at: "2026-10-28T09:10:00Z" } };
     await renderControls(updater(), localSessions([running, ended]));
     await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
 
     const listed = await within(await screen.findByRole("dialog", { name: "Update sshc?" })).findByRole("list", { name: "Sessions that end" });
     expect(within(listed).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["API認証の修正orchid"]);
+  });
+
+  it("names first, and says so, the sessions whose program is still working or waiting", async () => {
+    const status = (state: "working" | "blocked" | "done") => ({ state, app: "claude-code", changedAt: "2026-12-26T12:00:00Z", version: 1 });
+    const session = (title: string, programStatus?: ReturnType<typeof status>): TerminalSession => ({
+      ...running, id: title, title, ...(programStatus === undefined ? {} : { programStatus }),
+    });
+    await renderControls(updater(), localSessions([
+      session("idle shell"), session("finished", status("done")), session("asking", status("blocked")), session("building", status("working")),
+    ]));
+    await userEvent.click(await screen.findByRole("button", { name: "Update sshc" }));
+
+    const listed = await within(await screen.findByRole("dialog", { name: "Update sshc?" })).findByRole("list", { name: "Sessions that end" });
+    expect(within(listed).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "!askingWaiting for youorchid", "buildingWorkingorchid", "idle shellorchid", "finishedorchid",
+    ]);
   });
 
   it("reviews the PowerShell installation before updating Windows", async () => {
