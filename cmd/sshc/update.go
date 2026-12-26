@@ -49,7 +49,9 @@ type updateDependencies struct {
 	restartService    func(context.Context, string) (bool, error)
 	// engineStatus は、再起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
-	confirm      actionConfirmer
+	// endingSessions は、確認に出す、engine が止まると終わるセッションを読む。
+	endingSessions endingSessionsReader
+	confirm        actionConfirmer
 }
 
 func defaultUpdateDependencies() updateDependencies {
@@ -78,6 +80,7 @@ func defaultUpdateDependencies() updateDependencies {
 		upgradeHomebrew: installers.upgradeHomebrew,
 		restartService:  restartServiceWithInstalledExecutable(commands),
 		engineStatus:    readEngineStatus,
+		endingSessions:  readEndingSessions,
 		confirm:         systemActionConfirmer,
 	}
 }
@@ -214,6 +217,7 @@ func (run updateRun) confirm(ctx context.Context, plan updatePlan) (bool, int) {
 	}
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
+		home: run.home, endingSessions: run.dependencies.endingSessions,
 	})
 }
 
