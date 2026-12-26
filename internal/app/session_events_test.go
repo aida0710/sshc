@@ -23,9 +23,10 @@ func (process endedProcess) Wait() terminal.ExitInfo { return process.info }
 func (endedProcess) Close() error                    { return nil }
 func (endedProcess) ForceClose() error               { return nil }
 
-func openEnded(t *testing.T, terminals *terminal.Registry, spec terminal.Spec, info terminal.ExitInfo) *terminal.Session {
+// open は、process で spec を開き、終わるまで待つ。
+func (process endedProcess) open(t *testing.T, terminals *terminal.Registry, spec terminal.Spec) *terminal.Session {
 	t.Helper()
-	spec.Open = func(context.Context, terminal.Size) (terminal.Process, error) { return endedProcess{info: info}, nil }
+	spec.Open = func(context.Context, terminal.Size) (terminal.Process, error) { return process, nil }
 	session, err := terminals.Open(context.Background(), spec)
 	if err != nil {
 		t.Fatal(err)
@@ -42,9 +43,8 @@ func TestTheEngineLogSaysHowATerminalEndedWithoutWhatItWasDoing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := openEnded(t, built.terminals,
-		terminal.Spec{Kind: terminal.KindShell, Title: "quarterly-report"},
-		terminal.ExitInfo{Code: 137, Signal: "killed", Notice: "the raw reason from the other side"})
+	killed := endedProcess{info: terminal.ExitInfo{Code: 137, Signal: "killed", Notice: "the raw reason from the other side"}}
+	session := killed.open(t, built.terminals, terminal.Spec{Kind: terminal.KindShell, Title: "quarterly-report"})
 
 	written := log.String()
 	want := `msg="terminal ended" session=` + session.ID() + ` kind=shell endedBy=itself exitCode=137 signal=killed`
@@ -62,7 +62,7 @@ func TestTheEngineLogSaysWhyItStopsAndHowManyTerminalsEnd(t *testing.T) {
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, nil))
 	terminals := &terminal.Registry{}
-	openEnded(t, terminals, terminal.Spec{Kind: terminal.KindSSH, Alias: "pelican"}, terminal.ExitInfo{})
+	endedProcess{}.open(t, terminals, terminal.Spec{Kind: terminal.KindSSH, Alias: "pelican"})
 	stuck := newStuckProcess()
 	if _, err := terminals.Open(context.Background(), terminal.Spec{
 		Kind: terminal.KindSSH, Alias: "dunlin",
