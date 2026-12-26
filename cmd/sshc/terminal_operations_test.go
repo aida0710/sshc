@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -101,7 +103,6 @@ func TestTerminalOperationsAskTheEngineForExactlyTheRequestedChange(t *testing.T
 		"terminal stop-reconnect self":                                   `POST ` + own + `/reconnect/stop`,
 		"terminal stop-forward self f1":                                  `DELETE ` + own + `/forwards/f1`,
 		"terminal create shell --workspace 開発 --profile fish":            `POST /api/v1/terminal/sessions {"kind":"shell","profileId":"fish","workspaceId":"a1b2c3"}`,
-		"terminal create shell --directory /srv":                         `POST /api/v1/terminal/sessions {"cwd":"/srv","kind":"shell","workspaceId":"agents"}`,
 		"terminal create ssh pelican --directory ~/src":                  `POST /api/v1/terminal/sessions {"alias":"pelican","cwd":"~/src","kind":"ssh","workspaceId":"agents"}`,
 		"terminal create ssh deploy@pelican.example:2222 --workspace 開発": `POST /api/v1/terminal/sessions {"destination":"deploy@pelican.example:2222","kind":"ssh","workspaceId":"a1b2c3"}`,
 	} {
@@ -115,6 +116,31 @@ func TestTerminalOperationsAskTheEngineForExactlyTheRequestedChange(t *testing.T
 				t.Fatalf("code = %d, stderr = %q\nsent %v\nwant %s", run.code, run.stderr, run.changes, want)
 			}
 		})
+	}
+}
+
+// エンジンは、このコマンドとは別のフォルダで動いている。相対パスのまま渡すと、違うフォルダで開く。
+func TestCreatingAShellCountsARelativeDirectoryFromWhereTheCommandRuns(t *testing.T) {
+	directory := t.TempDir()
+	t.Chdir(directory)
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := terminalsInTwoWorkspaces()
+	engine.answers = map[string]any{
+		"POST /api/v1/terminal/sessions": api.OpenTerminalSessionResponse{Session: terminalTestSession("connecting")},
+	}
+	run := engine.run(t, "terminal", "create", "shell", "--directory", "src")
+	if run.code != 0 || len(run.changes) != 1 {
+		t.Fatalf("code = %d, stderr = %q, sent %v", run.code, run.stderr, run.changes)
+	}
+	var request api.OpenTerminalSessionRequest
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(run.changes[0], "POST /api/v1/terminal/sessions ")), &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.Cwd == nil || *request.Cwd != filepath.Join(workingDirectory, "src") {
+		t.Fatalf("sent %s; want the directory under %s", run.changes[0], workingDirectory)
 	}
 }
 
