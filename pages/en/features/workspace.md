@@ -41,6 +41,8 @@ Connections that LLMs and scripts open with `sshc terminal create` go into Agent
 
 Deleting a workspace closes nothing: its sessions move to Main.
 
+`sshc workspace` and `sshc terminal move` do the same from the command line (see [CLI](/en/reference/cli#workspaces)).
+
 ## What is stored
 
 The engine keeps workspace names, their order, and whether each is hidden in `~/.ssh/sshc/workspaces.json`. The file is excluded from encrypted sync.

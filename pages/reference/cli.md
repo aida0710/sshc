@@ -344,3 +344,64 @@ sshc terminal close <session-id>
 - `--auto`を付けると固定を解除し、画面の［自動の名前に戻す］と同じく、プログラムが設定したタイトル、無ければ接続名またはシェル名を表示します。名前と`--auto`は同時に指定できません。
 - `-`で始まる名前は、`sshc terminal rename <session-id> --json -- -dev`のように`--`の後ろに指定してください。`--`より後ろはオプションとして解釈しません。
 - `--json`の結果では、`presentation.titlePinned`で名前が固定されているかを確認できます。
+
+### セッションの移動、終了、再接続
+
+画面でできる操作を、コマンドでも実行できます。
+
+```sh
+sshc terminal move self --workspace "sshc開発"
+sshc terminal move <session-id> --before <session-id>
+sshc terminal close <session-id> --allow-undo
+sshc terminal undo-close <session-id>
+sshc terminal reconnect <session-id>
+sshc terminal stop-reconnect <session-id>
+sshc terminal restore --list --json
+sshc terminal restore
+sshc terminal profiles
+sshc terminal create shell --profile <id> --directory ~/src
+sshc terminal create ssh user@host:2222
+```
+
+- `move`は、`--before`のセッションの前に、無ければワークスペースの末尾に入れます。`--workspace`を省略すると、`--before`のセッションがあるワークスペースに移します。
+- `close`は、プロセスをすぐに終了します。`--allow-undo`を付けると、画面で閉じたときと同じく、設定の［元に戻せる時間］が経過するまで終了しません。その間は、`undo-close`で一覧に戻せます。
+- `restore`は、前のsshcエンジンが停止したときに開いていたセッションを[復元](/features/terminal#停止後にセッションを復元する)します。`--list`は確認だけで、`--discard`は復元せずに記録を削除します。`--start-programs`を付けると、動作していたClaude Codeも同じ会話で起動します。
+- `create`の`--directory`は、開始するフォルダです。SSHでは、接続先の絶対パスか、`~/src`のようなホームからのパスを指定します。`--profile`には、`profiles`が表示するシェルのIDを指定します。
+
+### ポートの転送
+
+接続済みのSSHセッションに、ポートの転送を追加できます。セッションを閉じると、転送も終了します。
+
+```sh
+sshc terminal forward <session-id> local 8080 localhost:80
+sshc terminal forward <session-id> remote 9000 localhost:3000
+sshc terminal forward <session-id> dynamic 1080
+sshc terminal show <session-id>
+sshc terminal stop-forward <session-id> <forward-id>
+sshc terminal retry-forward <session-id> <forward-id>
+```
+
+`local`と`dynamic`のポートに`0`を指定すると、sshcエンジンが空いているポートを選択します。転送のIDは`show`で確認できます。`retry-forward`は、接続したときに開けなかった転送をもう一度開きます。
+
+## ワークスペース
+
+ターミナルのセッションを分ける[ワークスペース](/features/workspace)を操作します。
+
+```sh
+sshc workspace list
+sshc workspace create "sshc開発"
+sshc workspace create "検証" --hidden
+sshc workspace rename "検証" "動作確認"
+sshc workspace rename default --auto
+sshc workspace hide "動作確認"
+sshc workspace unhide "動作確認"
+sshc workspace move "動作確認" --before default
+sshc workspace delete "動作確認"
+```
+
+- ワークスペースは、IDか名前で指定します。同じ名前のワークスペースが複数あるときは、何も変えずに`terminal_workspace_ambiguous`で終了します。その場合はIDで指定してください。
+- `rename --auto`は、「メイン」と「エージェント」を元の名前に戻します。
+- `move`は、`--before`を省略すると末尾に移します。
+- `delete`は、確認してから削除します。`--yes`で確認を省略できます。中のセッションは閉じずに「メイン」へ移動します。
+
+画面の分割と、どのセッションを表示しているかは、ブラウザのタブごとの状態です。sshcエンジンは持たないため、コマンドでは変更できません。

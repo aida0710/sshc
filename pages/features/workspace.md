@@ -41,6 +41,8 @@ LLMやスクリプトが`sshc terminal create`で開いた接続は「エージ�
 
 ワークスペースを削除しても、中のセッションは閉じません。「メイン」へ移動します。
 
+同じ操作は、`sshc workspace`と`sshc terminal move`でも実行できます（[CLI](/reference/cli#ワークスペース)）。
+
 ## 保存するもの
 
 ワークスペースの名前と並び、表示するかどうかは、sshcエンジンが`~/.ssh/sshc/workspaces.json`に保存します。このファイルは暗号化同期の対象外です。

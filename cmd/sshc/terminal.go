@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 	"unicode"
 
@@ -39,23 +36,24 @@ type terminalControlCursor struct {
 const maxTerminalSessionIDLength = 64
 
 var (
-	errTerminalSessionNotFound   = errors.New("terminal session was not found")
-	errTerminalSelectorAmbiguous = errors.New("terminal session ID prefix is ambiguous")
-	errTerminalSelfUnknown       = errors.New("this command does not run in a terminal of the running engine")
-	errTerminalWorkspaceNotFound = errors.New("terminal workspace was not found")
-	errTerminalWaitTimeout       = errors.New("terminal wait timed out")
-	errTerminalDeliveryFailed    = errors.New("terminal command was not delivered")
+	errTerminalSessionNotFound    = errors.New("terminal session was not found")
+	errTerminalSelectorAmbiguous  = errors.New("terminal session ID prefix is ambiguous")
+	errTerminalSelfUnknown        = errors.New("this command does not run in a terminal of the running engine")
+	errTerminalCloseNotUndoable   = errors.New("terminal close can no longer be undone")
+	errTerminalWorkspaceNotFound  = errors.New("terminal workspace was not found")
+	errTerminalWorkspaceAmbiguous = errors.New("terminal workspace name is shared by more than one workspace")
+	errTerminalWaitTimeout        = errors.New("terminal wait timed out")
+	errTerminalDeliveryFailed     = errors.New("terminal command was not delivered")
 )
 
 func runTerminal(ctx context.Context, called terminalInvocation, environment commandEnvironment) int {
 	stdout, stderr := environment.stdout, environment.stderr
-	pointsAtSelf := called.Selector == terminalSelfSelector
-	if pointsAtSelf {
+	if called.pointsAtSelf() {
 		id, err := ownTerminalSessionID(environment.variable)
 		if err != nil {
 			return finishTerminalFailure(called.JSON, err, stdout, stderr)
 		}
-		called.Selector = id
+		called.ownSessionID = id
 	}
 	engine, err := openEngineAPI(ctx, environment.stateDir, environment.client)
 	if err != nil {
@@ -64,9 +62,6 @@ func runTerminal(ctx context.Context, called terminalInvocation, environment com
 	defer func() { _ = engine.Close() }()
 
 	result, err := executeTerminal(ctx, engine, called)
-	if pointsAtSelf && errors.Is(err, errTerminalSessionNotFound) {
-		err = errTerminalSelfUnknown
-	}
 	if err != nil {
 		return finishTerminalFailure(called.JSON, err, stdout, stderr)
 	}
@@ -76,7 +71,7 @@ func runTerminal(ctx context.Context, called terminalInvocation, environment com
 		}
 		return 0
 	}
-	writeTerminalResult(stdout, stderr, called, result)
+	writeTerminalResult(environment, called, result)
 	return 0
 }
 
@@ -85,57 +80,63 @@ func executeTerminal(ctx context.Context, engine *engineAPI, called terminalInvo
 	case terminalList:
 		return listTerminalSessions(ctx, engine)
 	case terminalCreate:
-		workspace, err := resolveTerminalWorkspace(ctx, engine, called.Workspace)
-		if err != nil {
-			return nil, err
-		}
-		request := api.OpenTerminalSessionRequest{Kind: api.OpenTerminalSessionRequestKind(called.Kind), WorkspaceId: &workspace}
-		if called.Alias != "" {
-			request.Alias = &called.Alias
-		}
-		var opened api.OpenTerminalSessionResponse
-		if err := engine.sendJSON(ctx, http.MethodPost, "/api/v1/terminal/sessions", request, &opened); err != nil {
-			return nil, err
-		}
-		if opened.Session.Id == "" {
-			return nil, errEngineInvalidResponse
-		}
-		// The stream ticket is a browser attachment credential. The control CLI
-		// neither needs nor exposes it.
-		opened.StreamTicket = ""
-		return opened.Session, nil
+		return createTerminalSession(ctx, engine, called)
+	case terminalProfiles:
+		return listShellProfiles(ctx, engine)
+	case terminalRestore:
+		return restoreTerminals(ctx, engine, called.Restore)
+	case terminalUndoClose:
+		return undoTerminalClose(ctx, engine, called)
 	}
 
-	sessions, err := terminalSessions(ctx, engine)
+	listed, err := terminalSessions(ctx, engine)
 	if err != nil {
 		return nil, err
 	}
-	session, err := resolveTerminalSession(sessions.Sessions, called.Selector)
+	session, err := called.findSession(listed.Sessions, called.Selector)
 	if err != nil {
 		return nil, err
 	}
-	path := "/api/v1/terminal/sessions/" + url.PathEscape(session.Id)
+	return executeOnTerminalSession(ctx, engine, called, terminalSessionChoice{chosen: session, all: listed.Sessions})
+}
+
+// terminalSessionChoice は、操作するセッションと、それを選んだ一覧である。
+type terminalSessionChoice struct {
+	chosen api.TerminalSession
+	all    []api.TerminalSession
+}
+
+func executeOnTerminalSession(
+	ctx context.Context, engine *engineAPI, called terminalInvocation, sessions terminalSessionChoice,
+) (any, error) {
+	session := sessions.chosen
 	switch called.Action {
 	case terminalShow:
 		return readTerminalControl(ctx, engine, session.Id, 0, 0)
 	case terminalRead:
 		return readTerminalControl(ctx, engine, session.Id, called.Cursor, called.Limit)
-	case terminalRename:
-		var updated api.TerminalSessionList
-		if err := engine.sendJSON(ctx, http.MethodPut, path+"/title", terminalTitleRequest(called), &updated); err != nil {
-			return nil, err
-		}
-		return resolveExactTerminalSession(updated.Sessions, session.Id)
-	case terminalClose:
-		var updated api.TerminalSessionList
-		if err := engine.sendJSON(ctx, http.MethodDelete, path, nil, &updated); err != nil {
-			return nil, err
-		}
-		return map[string]any{"id": session.Id, "closed": true}, nil
 	case terminalSend:
 		return sendTerminalCommand(ctx, engine, session, called.Text, called.Submit)
 	case terminalWait:
 		return waitForTerminal(ctx, engine, session.Id, called.WaitFor, called.Timeout)
+	case terminalRename:
+		return changeTerminalSession(ctx, engine, session.Id, terminalSessionChange{
+			method: http.MethodPut, path: "/title", body: terminalTitleRequest(called),
+		})
+	case terminalMove:
+		return moveTerminalSession(ctx, engine, called, sessions)
+	case terminalClose:
+		return closeTerminalSession(ctx, engine, session.Id, called.AllowUndo)
+	case terminalReconnect:
+		return changeTerminalSession(ctx, engine, session.Id, terminalSessionChange{method: http.MethodPost, path: "/reconnect"})
+	case terminalStopReconnect:
+		return changeTerminalSession(ctx, engine, session.Id, terminalSessionChange{method: http.MethodPost, path: "/reconnect/stop"})
+	case terminalForward:
+		return startTerminalForward(ctx, engine, session, called.Forward)
+	case terminalRetryForward:
+		return retryTerminalForward(ctx, engine, session.Id, called.Forward.ID)
+	case terminalStopForward:
+		return stopTerminalForward(ctx, engine, session.Id, called.Forward.ID)
 	default:
 		return nil, errors.New("terminal action is not implemented")
 	}
@@ -164,42 +165,10 @@ func terminalSessions(ctx context.Context, engine *engineAPI) (api.TerminalSessi
 	return listed, nil
 }
 
-func resolveTerminalSession(sessions []api.TerminalSession, selector string) (api.TerminalSession, error) {
-	for _, session := range sessions {
-		if session.Id == selector {
-			return session, nil
-		}
-	}
-	var found *api.TerminalSession
-	for index := range sessions {
-		if !strings.HasPrefix(sessions[index].Id, selector) {
-			continue
-		}
-		if found != nil {
-			return api.TerminalSession{}, errTerminalSelectorAmbiguous
-		}
-		copy := sessions[index]
-		found = &copy
-	}
-	if found == nil {
-		return api.TerminalSession{}, errTerminalSessionNotFound
-	}
-	return *found, nil
-}
-
-func resolveExactTerminalSession(sessions []api.TerminalSession, id string) (api.TerminalSession, error) {
-	for _, session := range sessions {
-		if session.Id == id {
-			return session, nil
-		}
-	}
-	return api.TerminalSession{}, errEngineInvalidResponse
-}
-
 func readTerminalControl(
 	ctx context.Context, engine *engineAPI, id string, cursor uint64, limit int,
 ) (terminalControlWire, error) {
-	path := "/api/v1/terminal/sessions/" + url.PathEscape(id) + "/control?cursor=" +
+	path := terminalSessionPath(id) + "/control?cursor=" +
 		strconv.FormatUint(cursor, 10) + "&limit=" + strconv.Itoa(limit)
 	var control terminalControlWire
 	if err := engine.getJSON(ctx, path, &control); err != nil {
@@ -307,40 +276,6 @@ func waitForTerminal(
 	}
 }
 
-func writeTerminalResult(stdout, stderr io.Writer, called terminalInvocation, result any) {
-	switch value := result.(type) {
-	case terminalSessionListing:
-		sessions := append([]api.TerminalSession(nil), value.Sessions...)
-		sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].StartedAt < sessions[j].StartedAt })
-		for _, session := range sessions {
-			alias := "-"
-			if session.Alias != nil {
-				alias = *session.Alias
-			}
-			fmt.Fprintf(stdout, "%s  %-17s %-5s  %-10s  %s  %s\n", session.Id, session.State, session.Kind,
-				safeTerminalCell(value.workspaceName(session.WorkspaceId)), safeTerminalCell(session.Title), safeTerminalCell(alias))
-		}
-	case terminalControlWire:
-		if called.Action == terminalRead {
-			if value.Cursor.Truncated {
-				fmt.Fprintf(stderr, "sshc: scrollback before cursor %d is no longer retained; continuing at %d\n",
-					value.Cursor.Requested, value.Cursor.Start)
-			}
-			fmt.Fprint(stdout, value.Output)
-			return
-		}
-		fmt.Fprintf(stdout, "id          %s\nkind        %s\ntitle       %s\nstate       %s\ngeneration  %d\ncursor      %d\n",
-			value.Session.Id, value.Session.Kind, safeTerminalCell(value.Session.Title), value.State,
-			value.Generation, value.Cursor.End)
-	case api.TerminalSession:
-		fmt.Fprintf(stdout, "%s  %s  %s\n", value.Id, value.State, safeTerminalCell(value.Title))
-	case api.TerminalCommandResult:
-		fmt.Fprintf(stdout, "delivered  %s  %s\n", value.SessionId, safeTerminalCell(value.Title))
-	case map[string]any:
-		fmt.Fprintf(stdout, "closed  %s\n", value["id"])
-	}
-}
-
 func finishTerminalFailure(asJSON bool, err error, stdout, stderr io.Writer) int {
 	return finishCommandFailure(commandFailureReport{
 		cause: err, failure: classifyTerminalFailure(err),
@@ -357,8 +292,12 @@ func classifyTerminalFailure(err error) commandFailure {
 		return commandFailure{Kind: "terminal_session_ambiguous", Retryable: false}
 	case errors.Is(err, errTerminalSelfUnknown):
 		return commandFailure{Kind: "terminal_self_unknown", Retryable: false}
+	case errors.Is(err, errTerminalCloseNotUndoable):
+		return commandFailure{Kind: "terminal_close_not_undoable", Retryable: false}
 	case errors.Is(err, errTerminalWorkspaceNotFound):
 		return commandFailure{Kind: "terminal_workspace_not_found", Retryable: false}
+	case errors.Is(err, errTerminalWorkspaceAmbiguous):
+		return commandFailure{Kind: "terminal_workspace_ambiguous", Retryable: false}
 	case errors.Is(err, errTerminalWaitTimeout):
 		return commandFailure{Kind: "terminal_wait_timeout", Retryable: true}
 	case errors.Is(err, errTerminalDeliveryFailed):
@@ -379,6 +318,24 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: cannot tell which terminal this is; self works in a local shell opened by the running engine, but not inside tmux or screen. Pass a session ID instead")
 	case "terminal_workspace_not_found":
 		fmt.Fprintln(stderr, "sshc: no terminal workspace has that ID or name")
+	case "terminal_workspace_ambiguous":
+		fmt.Fprintln(stderr, "sshc: more than one terminal workspace has that name; use its ID from sshc workspace list")
+	case "invalid_terminal_workspace_name":
+		fmt.Fprintln(stderr, "sshc: that name cannot be used for this workspace; only the built-in workspaces accept --auto")
+	case "terminal_workspace_limit":
+		fmt.Fprintln(stderr, "sshc: no more terminal workspaces can be created")
+	case "terminal_workspace_built_in":
+		fmt.Fprintln(stderr, "sshc: the built-in workspaces cannot be deleted; hide one instead")
+	case "terminal_close_not_undoable":
+		fmt.Fprintln(stderr, "sshc: that terminal can no longer be reopened")
+	case "terminal_reconnect_unavailable":
+		fmt.Fprintln(stderr, "sshc: only an SSH terminal whose connection has ended can be reconnected")
+	case "terminal_not_reconnecting":
+		fmt.Fprintln(stderr, "sshc: that terminal is not reconnecting")
+	case "terminal_forward_unavailable":
+		fmt.Fprintln(stderr, "sshc: ports can be forwarded only through a connected SSH terminal")
+	case "terminal_forward_not_found":
+		fmt.Fprintln(stderr, "sshc: that terminal has no such forward; see sshc terminal show")
 	case "terminal_wait_timeout":
 		fmt.Fprintln(stderr, "sshc: terminal wait timed out")
 	case "terminal_command_delivery_failed", "terminal_command_target_unavailable", "terminal_command_target_changed":

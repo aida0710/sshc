@@ -21,7 +21,16 @@ const (
 	terminalWait
 	terminalCreate
 	terminalRename
+	terminalMove
 	terminalClose
+	terminalUndoClose
+	terminalReconnect
+	terminalStopReconnect
+	terminalForward
+	terminalStopForward
+	terminalRetryForward
+	terminalProfiles
+	terminalRestore
 )
 
 type terminalInvocation struct {
@@ -29,9 +38,19 @@ type terminalInvocation struct {
 	Selector string
 	Kind     string
 	Alias    string
-	// Workspace は create --workspace の値（ワークスペースの ID か名前）である。空なら
+	// Workspace は --workspace の値（ワークスペースの ID か名前）である。create では、空なら
 	// 非表示の agents に入れる。LLM などがコマンドで開いた接続を、画面の一覧に混ぜない。
 	Workspace string
+	// Directory と ShellProfile は、create の開始フォルダと、シェルのプロファイルの ID である。
+	// 空なら、設定の既定に任せる。
+	Directory    string
+	ShellProfile string
+	// Before は、move で、この前に置くセッションである。空なら、ワークスペースの最後に置く。
+	Before string
+	// AllowUndo は close --allow-undo で立つ。画面と同じく、取り消せる時間のあいだ止めずに持つ。
+	AllowUndo bool
+	Forward   terminalForwardRequest
+	Restore   terminalRestoreRequest
 	Title     string
 	// UnpinTitle は rename --auto で立つ。Title の代わりに表示名の固定を外し、
 	// 画面の「Use automatic name」と同じく自動の名前へ戻す。
@@ -43,6 +62,9 @@ type terminalInvocation struct {
 	Timeout    time.Duration
 	JSON       bool
 	Submit     bool
+
+	// ownSessionID は、self が指すセッションの ID である。引数ではなく、runTerminal が環境から入れる。
+	ownSessionID string
 }
 
 const (
@@ -58,9 +80,33 @@ const (
 	terminalCLIMaxWaitTimeout = 24 * time.Hour
 )
 
-var terminalActionNames = map[string]terminalAction{
-	"list": terminalList, "show": terminalShow, "read": terminalRead, "send": terminalSend,
-	"wait": terminalWait, "create": terminalCreate, "rename": terminalRename, "close": terminalClose,
+// terminalActionDefinition は、操作 1 つの引数の読み方である。
+type terminalActionDefinition struct {
+	action terminalAction
+	// withoutSession は、操作名の直後にセッションの ID を取らないことを表す。
+	withoutSession bool
+	// read は、操作名（と ID）の後ろの引数を読む。
+	read func(args []string, parsed *terminalInvocation) error
+}
+
+var terminalActions = map[string]terminalActionDefinition{
+	"list":           {action: terminalList, withoutSession: true, read: terminalJSONReader("terminal list")},
+	"show":           {action: terminalShow, read: terminalJSONReader("terminal show")},
+	"read":           {action: terminalRead, read: readTerminalReadOptions},
+	"send":           {action: terminalSend, read: readTerminalSendOptions},
+	"wait":           {action: terminalWait, read: readTerminalWaitOptions},
+	"create":         {action: terminalCreate, withoutSession: true, read: readTerminalCreate},
+	"rename":         {action: terminalRename, read: readTerminalRename},
+	"move":           {action: terminalMove, read: readTerminalMove},
+	"close":          {action: terminalClose, read: readTerminalClose},
+	"undo-close":     {action: terminalUndoClose, read: terminalJSONReader("terminal undo-close")},
+	"reconnect":      {action: terminalReconnect, read: terminalJSONReader("terminal reconnect")},
+	"stop-reconnect": {action: terminalStopReconnect, read: terminalJSONReader("terminal stop-reconnect")},
+	"forward":        {action: terminalForward, read: readTerminalForward},
+	"stop-forward":   {action: terminalStopForward, read: terminalForwardIDReader("terminal stop-forward")},
+	"retry-forward":  {action: terminalRetryForward, read: terminalForwardIDReader("terminal retry-forward")},
+	"profiles":       {action: terminalProfiles, withoutSession: true, read: terminalJSONReader("terminal profiles")},
+	"restore":        {action: terminalRestore, withoutSession: true, read: readTerminalRestore},
 }
 
 var (
@@ -91,40 +137,35 @@ func parseTerminalInvocation(args []string) (invocation, error) {
 	if len(args) > 1 && validTerminalAction(args[0]) && isHelpFlag(args[1]) {
 		return helpInvocation(canonicalCLICommand(cliCommandTerminal) + " " + args[0]), nil
 	}
-	action, known := terminalActionNames[args[0]]
+	definition, known := terminalActions[args[0]]
 	if !known {
 		return invalidInvocation(fmt.Sprintf("unknown terminal action %q", args[0]))
 	}
-	command, rest := "terminal "+args[0], args[1:]
+	rest := args[1:]
 	parsed := terminalInvocation{
-		Action: action, Submit: true, Limit: terminalCLIDefaultReadBytes, Timeout: terminalCLIDefaultWaitTimeout,
+		Action: definition.action, Submit: true,
+		Limit: terminalCLIDefaultReadBytes, Timeout: terminalCLIDefaultWaitTimeout,
 	}
-	if action != terminalList && action != terminalCreate {
-		selector, remaining, err := takeTerminalSelector(command, rest)
+	if !definition.withoutSession {
+		selector, remaining, err := takeTerminalSelector("terminal "+args[0], rest)
 		if err != nil {
 			return invalidInvocation(err.Error())
 		}
 		parsed.Selector, rest = selector, remaining
 	}
-	var err error
-	switch action {
-	case terminalList, terminalShow, terminalClose:
-		parsed.JSON, err = parseOptionalJSON(command, rest)
-	case terminalRead:
-		err = readTerminalReadOptions(rest, &parsed)
-	case terminalSend:
-		err = readTerminalSendOptions(rest, &parsed)
-	case terminalWait:
-		err = readTerminalWaitOptions(rest, &parsed)
-	case terminalCreate:
-		err = readTerminalCreate(rest, &parsed)
-	case terminalRename:
-		err = readTerminalRename(rest, &parsed)
-	}
-	if err != nil {
+	if err := definition.read(rest, &parsed); err != nil {
 		return invalidInvocation(err.Error())
 	}
 	return invocation{Kind: invocationTerminal, JSON: parsed.JSON, Terminal: &parsed}, nil
+}
+
+// terminalJSONReader は、--json だけを受け取る操作の引数の読み方を返す。
+func terminalJSONReader(command string) func([]string, *terminalInvocation) error {
+	return func(args []string, parsed *terminalInvocation) error {
+		var err error
+		parsed.JSON, err = parseOptionalJSON(command, args)
+		return err
+	}
 }
 
 // takeTerminalSelector は、操作名の直後に置くセッション ID を取り出し、残りの引数を返す。
@@ -197,67 +238,14 @@ func readTerminalWaitOptions(args []string, parsed *terminalInvocation) error {
 	return nil
 }
 
-// readTerminalRename は、付ける名前か --auto のどちらか一方を読む。名前は "--" の前の
-// 位置引数と "--" の後ろの引数を区別せず、合わせて 1 つだけ受ける。
 func readTerminalRename(args []string, parsed *terminalInvocation) error {
 	arguments, err := terminalRenameOptions.parse(args)
 	if err != nil {
 		return err
 	}
 	parsed.JSON = arguments.has("--json")
-	parsed.UnpinTitle = arguments.has("--auto")
-	titles := slices.Concat(arguments.positionals, arguments.rest)
-	switch {
-	case len(titles) > 1:
-		return fmt.Errorf("terminal rename does not take %q", titles[1])
-	case parsed.UnpinTitle && len(titles) == 1:
-		return fmt.Errorf("terminal rename cannot combine a title and --auto")
-	case parsed.UnpinTitle:
-		return nil
-	case len(titles) == 0 || strings.TrimSpace(titles[0]) == "":
-		return fmt.Errorf("terminal rename requires a non-empty title or --auto")
-	}
-	parsed.Title = titles[0]
-	return nil
-}
-
-func readTerminalCreate(args []string, parsed *terminalInvocation) error {
-	if len(args) < 1 || (args[0] != "shell" && args[0] != "ssh") {
-		return fmt.Errorf("terminal create requires shell or ssh")
-	}
-	parsed.Kind = args[0]
-	remaining := args[1:]
-	if parsed.Kind == "ssh" {
-		if len(remaining) == 0 || strings.HasPrefix(remaining[0], "-") {
-			return fmt.Errorf("terminal create ssh requires an alias")
-		}
-		parsed.Alias, remaining = remaining[0], remaining[1:]
-	}
-	remaining, workspace, err := cutTerminalWorkspaceOption(remaining)
-	if err != nil {
-		return err
-	}
-	parsed.Workspace = workspace
-	parsed.JSON, err = parseOptionalJSON("terminal create", remaining)
+	parsed.Title, parsed.UnpinTitle, err = readNameOrAuto(arguments, "title", slices.Concat(arguments.positionals, arguments.rest))
 	return err
-}
-
-// cutTerminalWorkspaceOption は、--workspace <ID か名前> を取り出し、残りを返す。
-func cutTerminalWorkspaceOption(args []string) ([]string, string, error) {
-	var rest []string
-	workspace := ""
-	for index := 0; index < len(args); index++ {
-		if args[index] != "--workspace" {
-			rest = append(rest, args[index])
-			continue
-		}
-		if workspace != "" || index+1 >= len(args) || strings.TrimSpace(args[index+1]) == "" {
-			return nil, "", fmt.Errorf("terminal create --workspace requires one workspace ID or name")
-		}
-		workspace = args[index+1]
-		index++
-	}
-	return rest, workspace, nil
 }
 
 func validateTerminalSelector(selector string) error {

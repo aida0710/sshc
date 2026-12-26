@@ -186,6 +186,10 @@ func dispatchInvocation(called invocation, paths userPaths, client *http.Client)
 		terminalCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 		defer cancel()
 		return runTerminal(terminalCtx, *called.Terminal, systemCommandEnvironment(paths, client))
+	case invocationWorkspace:
+		workspaceCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)
+		defer cancel()
+		return runWorkspace(workspaceCtx, *called.Workspace, systemCommandEnvironment(paths, client))
 	case invocationSFTP:
 		sftpCtx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 		defer cancel()

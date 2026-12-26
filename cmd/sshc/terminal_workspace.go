@@ -24,48 +24,74 @@ func resolveTerminalWorkspace(ctx context.Context, engine *engineAPI, requested 
 	if requested == "" {
 		return terminalworkspace.AgentsID, nil
 	}
-	var listed api.TerminalWorkspaceList
-	if err := engine.getJSON(ctx, "/api/v1/terminal/workspaces", &listed); err != nil {
+	listed, err := terminalWorkspaces(ctx, engine)
+	if err != nil {
 		return "", err
 	}
-	if id, found := findTerminalWorkspace(listed.Workspaces, requested); found {
-		return id, nil
-	}
-	return "", fmt.Errorf("%w: %q", errTerminalWorkspaceNotFound, requested)
+	workspace, err := findTerminalWorkspace(listed.Workspaces, requested)
+	return workspace.Id, err
 }
 
-// findTerminalWorkspace は、ID かユーザーが付けた名前が同じワークスペースを探し、無ければ、名前の無い
-// 組み込みのワークスペースを画面の名前で探す。ユーザーが「Main」のような名前を付けたワークスペースは、
+func terminalWorkspaces(ctx context.Context, engine *engineAPI) (api.TerminalWorkspaceList, error) {
+	var listed api.TerminalWorkspaceList
+	err := engine.getJSON(ctx, terminalWorkspacesPath, &listed)
+	return listed, err
+}
+
+// terminalWorkspaceDisplayName は、ワークスペースの名前を返す。名前の無い組み込みのものは、英語の画面が出す名前にする。
+func terminalWorkspaceDisplayName(workspace api.TerminalWorkspace) string {
+	if names := builtInWorkspaceDisplayNames[workspace.Id]; workspace.Name == "" && len(names) > 0 {
+		return names[0]
+	}
+	return workspace.Name
+}
+
+// findTerminalWorkspace は、ID が同じワークスペース、ユーザーが付けた名前が同じもの、名前の無い組み込みの
+// ワークスペースのうち画面の名前が同じもの、の順に探す。ユーザーが「Main」のような名前を付けたワークスペースは、
 // 画面の言語で変わる組み込みの名前より先に選ぶ。名前を付け直した組み込みのものは、画面にもその名前が
 // 出るので、付けた名前だけで選ぶ。
-func findTerminalWorkspace(workspaces []api.TerminalWorkspace, requested string) (string, bool) {
-	for _, workspace := range workspaces {
-		if workspace.Id == requested || (workspace.Name != "" && workspace.Name == requested) {
-			return workspace.Id, true
+//
+// 同じ名前のワークスペースは幾つでも作れる。名前が重なっていれば、違うものを消したり移したりしないよう断る。
+func findTerminalWorkspace(workspaces []api.TerminalWorkspace, requested string) (api.TerminalWorkspace, error) {
+	for _, matches := range []func(api.TerminalWorkspace) bool{
+		func(workspace api.TerminalWorkspace) bool { return workspace.Id == requested },
+		func(workspace api.TerminalWorkspace) bool { return workspace.Name != "" && workspace.Name == requested },
+		func(workspace api.TerminalWorkspace) bool {
+			return workspace.Name == "" && slices.Contains(builtInWorkspaceDisplayNames[workspace.Id], requested)
+		},
+	} {
+		var found []api.TerminalWorkspace
+		for _, workspace := range workspaces {
+			if matches(workspace) {
+				found = append(found, workspace)
+			}
+		}
+		switch len(found) {
+		case 0:
+		case 1:
+			return found[0], nil
+		default:
+			return api.TerminalWorkspace{}, fmt.Errorf("%w: %q", errTerminalWorkspaceAmbiguous, requested)
 		}
 	}
+	return api.TerminalWorkspace{}, fmt.Errorf("%w: %q", errTerminalWorkspaceNotFound, requested)
+}
+
+// workspaceNameByID は、id のワークスペースの名前を返す。一覧に無ければ ID のまま返す。
+func workspaceNameByID(workspaces []api.TerminalWorkspace, id string) string {
 	for _, workspace := range workspaces {
-		if workspace.Name == "" && slices.Contains(builtInWorkspaceDisplayNames[workspace.Id], requested) {
-			return workspace.Id, true
+		if workspace.Id == id {
+			return terminalWorkspaceDisplayName(workspace)
 		}
 	}
-	return "", false
+	return id
 }
 
 // terminalSessionListing は、terminal list の結果である。JSON は engine の一覧と同じ形で、
 // 人が読む表だけがワークスペースを名前で出す。
 type terminalSessionListing struct {
 	api.TerminalSessionList
-	workspaceNames map[string]string
-}
-
-// workspaceName は、ワークスペースの名前を返す。名前の無い組み込みのものと、一覧に
-// 無いものは ID のまま出す。
-func (l terminalSessionListing) workspaceName(id string) string {
-	if name := l.workspaceNames[id]; name != "" {
-		return name
-	}
-	return id
+	workspaces []api.TerminalWorkspace
 }
 
 func listTerminalSessions(ctx context.Context, engine *engineAPI) (terminalSessionListing, error) {
@@ -73,13 +99,6 @@ func listTerminalSessions(ctx context.Context, engine *engineAPI) (terminalSessi
 	if err != nil {
 		return terminalSessionListing{}, err
 	}
-	var workspaces api.TerminalWorkspaceList
-	if err := engine.getJSON(ctx, "/api/v1/terminal/workspaces", &workspaces); err != nil {
-		return terminalSessionListing{}, err
-	}
-	names := make(map[string]string, len(workspaces.Workspaces))
-	for _, workspace := range workspaces.Workspaces {
-		names[workspace.Id] = workspace.Name
-	}
-	return terminalSessionListing{TerminalSessionList: sessions, workspaceNames: names}, nil
+	listed, err := terminalWorkspaces(ctx, engine)
+	return terminalSessionListing{TerminalSessionList: sessions, workspaces: listed.Workspaces}, err
 }
