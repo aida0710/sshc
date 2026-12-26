@@ -35,8 +35,10 @@ type Session struct {
 	cleanup    func()
 	state      State
 	problem    string
-	generation uint64
-	ready      *processReadiness
+	// applicationCursorKeys は、今のプログラムがカーソルキーのモード（DECCKM）を有効にしているか。
+	applicationCursorKeys bool
+	generation            uint64
+	ready                 *processReadiness
 	// screen は、バッファが手放した出力が残した画面である。求められたカーソルから流し直せないときに使う。
 	// screen_checkpoint.go。
 	screen screenCheckpoint
@@ -409,6 +411,22 @@ func (s *Session) WriteCommandInput(ctx context.Context, generation uint64, comm
 		payload[len(command)] = '\r'
 	}
 
+	return s.writeToGeneration(ctx, generation, func(bool) ([]byte, error) { return payload, nil })
+}
+
+// WriteKeys は、プレビューが捉えた世代の Process にだけ、keys（KeyInput の名前）を順に押したものを書く。
+func (s *Session) WriteKeys(ctx context.Context, generation uint64, keys []string) error {
+	return s.writeToGeneration(ctx, generation, func(applicationCursorKeys bool) ([]byte, error) {
+		input, err := KeyInput(keys, applicationCursorKeys)
+		return []byte(input), err
+	})
+}
+
+// writeToGeneration は、つながっている generation の Process にだけ、input が作るバイト列を書く。input には、
+// 書く時点のカーソルキーのモードを渡す。
+func (s *Session) writeToGeneration(
+	ctx context.Context, generation uint64, input func(applicationCursorKeys bool) ([]byte, error),
+) error {
 	s.inputMutex.Lock()
 	defer s.inputMutex.Unlock()
 	s.mutex.Lock()
@@ -416,7 +434,7 @@ func (s *Session) WriteCommandInput(ctx context.Context, generation uint64, comm
 		s.mutex.Unlock()
 		return ErrGenerationChanged
 	}
-	process, exited, state := s.process, s.exited, s.state
+	process, exited, state, applicationCursorKeys := s.process, s.exited, s.state, s.applicationCursorKeys
 	s.mutex.Unlock()
 	if exited != nil || process == nil || state != StateConnected {
 		return ErrNotConnected
@@ -424,6 +442,10 @@ func (s *Session) WriteCommandInput(ctx context.Context, generation uint64, comm
 	writer, ok := process.(ExactInput)
 	if !ok {
 		return ErrExactInputUnavailable
+	}
+	payload, err := input(applicationCursorKeys)
+	if err != nil {
+		return err
 	}
 	s.forgetProgramToResumeOnEnter(payload)
 	return writer.WriteExact(ctx, payload)
@@ -526,6 +548,7 @@ func (s *Session) observeProcess(pending State, successMessage string) {
 	s.endActiveProgramStatusLocked()
 	s.programStatus.drop(ProgramStatusIdle)
 	s.screenPrompt.stop()
+	s.applicationCursorKeys = false
 	s.generation++
 	generation := s.generation
 	// 前のシェルは既に無い。ここから先の入力は新しいシェルへ届く。
@@ -685,6 +708,7 @@ func (s *Session) pump(now func() time.Time) {
 		})
 		visibilityRequests := newVisibilityRequestObserver(func(request visibilityRequest) { s.acceptVisibilityRequest(generation, request) })
 		alternateScreen := newAlternateScreenObserver(func() { s.startFollowingScreen(generation) })
+		cursorKeysMode := newCursorKeysModeObserver(func(application bool) { s.acceptCursorKeysMode(generation, application) })
 		buffer := make([]byte, readChunk)
 		for {
 			read, err := process.Read(buffer)
@@ -692,6 +716,7 @@ func (s *Session) pump(now func() time.Time) {
 				observer.Observe(buffer[:read])
 				visibilityRequests.Observe(buffer[:read])
 				alternateScreen.Observe(buffer[:read])
+				cursorKeysMode.Observe(buffer[:read])
 				s.followScreenOutput(generation, buffer[:read])
 				s.publish(withCommandTimes(buffer[:read], commandTimes))
 				commandTimes = commandTimes[:0]

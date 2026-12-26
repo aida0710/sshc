@@ -5,6 +5,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"sshc/internal/terminal"
 )
 
 // completionShell は、補完の雛形と、`sshc help <command> <Tab>` の候補を出す1行の書き方。
@@ -41,6 +43,7 @@ func renderCompletion(shell completionShell) string {
 		"{{HELP_TOPICS}}", strings.Join(grammar.helpTopics, " "),
 		"{{ENCODINGS}}", strings.Join(grammar.encodings, " "),
 		"{{WAIT_STATES}}", strings.Join(grammar.waitStates, " "),
+		"{{TERMINAL_KEYS}}", strings.Join(terminal.KeyNames(), " "),
 		"{{SERIAL_OPTIONS}}", strings.Join(grammar.serialOptions, " "),
 		"{{TELNET_OPTIONS}}", strings.Join(grammar.telnetOptions, " "),
 		"{{SFTP_OPTIONS}}", strings.Join(grammar.sftpOptions, " "),
@@ -163,6 +166,7 @@ _sshc_completion() {
           create) if [[ "${COMP_WORDS[3]}" == "shell" && COMP_CWORD -ge 4 || "${COMP_WORDS[3]}" == "ssh" && COMP_CWORD -ge 5 ]]; then _sshc_complete_words "--workspace --directory --profile --json"; fi ;;
           rename) if (( COMP_CWORD == 4 )); then _sshc_complete_words "--auto"; else _sshc_complete_words "--json"; fi ;;
           read) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--cursor --limit --json"; fi ;;
+          press) _sshc_complete_words "{{TERMINAL_KEYS}} --json" ;;
           send) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--text --no-enter --json"; fi ;;
           wait) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--for --timeout --json"; fi ;;
         esac
@@ -345,6 +349,7 @@ _sshc() {
           create) if [[ "${words[4]}" == 'shell' && CURRENT -ge 5 || "${words[4]}" == 'ssh' && CURRENT -ge 6 ]]; then _sshc_values '--workspace --directory --profile --json'; fi ;;
           rename) if (( CURRENT == 5 )); then _sshc_values '--auto'; else _sshc_values '--json'; fi ;;
           read) (( CURRENT >= 5 )) && _sshc_values '--cursor --limit --json' ;;
+          press) _sshc_values '{{TERMINAL_KEYS}} --json' ;;
           send) (( CURRENT >= 5 )) && _sshc_values '--text --no-enter --json' ;;
           wait) (( CURRENT >= 5 )) && _sshc_values '--for --timeout --json' ;;
         esac
@@ -497,7 +502,7 @@ function __sshc_terminal_options
     switch "$words[3]"
         case list profiles restore
             return 0
-        case show close undo-close reconnect stop-reconnect move read send wait
+        case show close undo-close reconnect stop-reconnect move read send press wait
             test (count $words) -ge 4
         case forward stop-forward retry-forward
             test (count $words) -ge 5
@@ -526,7 +531,7 @@ complete -c sshc -f -n '__sshc_prefix terminal create' -a 'shell ssh'
 complete -c sshc -f -n '__sshc_prefix terminal create ssh' -a '(command sshc ssh --list 2>/dev/null)'
 complete -c sshc -f -n '__sshc_prefix terminal list; or __sshc_prefix terminal profiles; or __sshc_prefix terminal undo-close; or __sshc_prefix terminal restore' -a '--help'
 complete -c sshc -f -n '__sshc_prefix terminal restore' -a '--list --discard --start-programs'
-complete -c sshc -f -n '__sshc_prefix terminal show; or __sshc_prefix terminal read; or __sshc_prefix terminal send; or __sshc_prefix terminal wait; or __sshc_prefix terminal rename; or __sshc_prefix terminal move; or __sshc_prefix terminal close' -a 'self --help'
+complete -c sshc -f -n '__sshc_prefix terminal show; or __sshc_prefix terminal read; or __sshc_prefix terminal send; or __sshc_prefix terminal press; or __sshc_prefix terminal wait; or __sshc_prefix terminal rename; or __sshc_prefix terminal move; or __sshc_prefix terminal close' -a 'self --help'
 complete -c sshc -f -n '__sshc_prefix terminal reconnect; or __sshc_prefix terminal stop-reconnect; or __sshc_prefix terminal forward; or __sshc_prefix terminal stop-forward; or __sshc_prefix terminal retry-forward' -a 'self --help'
 complete -c sshc -f -n '__sshc_action terminal forward; and test (count (commandline -opc)) -eq 4' -a 'local remote dynamic'
 
@@ -576,6 +581,7 @@ complete -c sshc -f -n '__sshc_action workspace move' -a '--before'
 complete -c sshc -f -n '__sshc_action workspace delete' -a '-y --yes --help'
 complete -c sshc -f -n '__sshc_action terminal read; and __sshc_min_words 4' -a '--cursor --limit'
 complete -c sshc -f -n '__sshc_action terminal send; and __sshc_min_words 4' -a '--text --no-enter'
+complete -c sshc -f -n '__sshc_action terminal press; and __sshc_min_words 4' -a '{{TERMINAL_KEYS}}'
 complete -c sshc -f -n '__sshc_action terminal wait; and __sshc_min_words 4' -a '--for --timeout'
 complete -c sshc -f -n '__sshc_action terminal rename; and test (count (commandline -opc)) -eq 4' -a '--auto'
 complete -c sshc -f -n '__sshc_previous --for' -a '{{WAIT_STATES}}'

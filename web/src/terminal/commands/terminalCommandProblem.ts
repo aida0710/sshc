@@ -7,6 +7,7 @@ import { codeText, type CodeMessages } from "../../i18n/codeText";
 // クイックコマンドとワークスペースの一括送信が同じ言い方を使う。
 const terminalCommandMessages: CodeMessages = {
   invalid_terminal_command: "terminal.command.invalid",
+  invalid_terminal_keys: "terminal.command.invalid",
   terminal_command_too_large: "terminal.command.tooLarge",
   terminal_command_insert_unsafe: "terminal.quickCommandInsertUnsafe",
   terminal_command_preview_changed: "terminal.command.previewChanged",

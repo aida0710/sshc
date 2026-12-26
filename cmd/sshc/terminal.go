@@ -116,7 +116,9 @@ func executeOnTerminalSession(
 	case terminalRead:
 		return readTerminalControl(ctx, engine, session.Id, called.Cursor, called.Limit)
 	case terminalSend:
-		return sendTerminalCommand(ctx, engine, session, called.Text, called.Submit)
+		return sendTerminalInput(ctx, engine, session, terminalInput{command: &called.Text, submit: &called.Submit})
+	case terminalPress:
+		return sendTerminalInput(ctx, engine, session, terminalInput{keys: &called.Keys})
 	case terminalWait:
 		return waitForTerminal(ctx, engine, session.Id, called.WaitFor, called.Timeout)
 	case terminalRename:
@@ -210,41 +212,6 @@ func plainTerminalOutput(output string, limit int) bool {
 	return true
 }
 
-func sendTerminalCommand(
-	ctx context.Context, engine *engineAPI, session api.TerminalSession, command string, submit bool,
-) (api.TerminalCommandResult, error) {
-	target := api.TerminalCommandTargetRequest{TargetId: "cli", SessionId: session.Id}
-	request := api.TerminalCommandPreviewRequest{
-		Command: &command, Inputs: map[string]string{}, Targets: []api.TerminalCommandTargetRequest{target},
-		Submit: &submit,
-	}
-	var preview api.TerminalCommandPreview
-	if err := engine.sendJSON(ctx, http.MethodPost, "/api/v1/terminal/commands/preview", request, &preview); err != nil {
-		return api.TerminalCommandResult{}, err
-	}
-	if preview.Evidence == "" || preview.ActionToken == "" || len(preview.Targets) != 1 ||
-		preview.Targets[0].SessionId != session.Id || preview.Targets[0].TargetId != target.TargetId {
-		return api.TerminalCommandResult{}, errEngineInvalidResponse
-	}
-	dispatch := api.TerminalCommandDispatchRequest{
-		Command: &command, Evidence: preview.Evidence, Inputs: map[string]string{},
-		Targets: []api.TerminalCommandTargetRequest{target}, Submit: &submit,
-	}
-	var response api.TerminalCommandDispatchResponse
-	if err := engine.sendJSONWithAction(ctx, http.MethodPost, "/api/v1/terminal/commands",
-		preview.ActionToken, dispatch, &response); err != nil {
-		return api.TerminalCommandResult{}, err
-	}
-	if len(response.Results) != 1 || response.Results[0].SessionId != session.Id ||
-		response.Results[0].TargetId != target.TargetId {
-		return api.TerminalCommandResult{}, errEngineInvalidResponse
-	}
-	if response.Results[0].Status != api.TerminalCommandResultStatusDelivered {
-		return api.TerminalCommandResult{}, errTerminalDeliveryFailed
-	}
-	return response.Results[0], nil
-}
-
 // terminalWaitPollInterval は、terminal wait がセッションの状態を尋ね直す間隔で
 // ある。状態が変わってから気付くまでの遅れがこの間隔以下になり、スクリプトが
 // 次へ進むのを人が待たされたと感じない。
@@ -336,6 +303,8 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: ports can be forwarded only through a connected SSH terminal")
 	case "terminal_forward_not_found":
 		fmt.Fprintln(stderr, "sshc: that terminal has no such forward; see sshc terminal show")
+	case "invalid_terminal_keys":
+		fmt.Fprintln(stderr, "sshc: the engine does not know one of those keys")
 	case "terminal_wait_timeout":
 		fmt.Fprintln(stderr, "sshc: terminal wait timed out")
 	case "terminal_command_delivery_failed", "terminal_command_target_unavailable", "terminal_command_target_changed":

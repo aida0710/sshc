@@ -63,6 +63,7 @@ Print the resolved SSH target without connecting.
   sshc terminal show <session-id> [--json]
   sshc terminal read <session-id> [--cursor N] [--limit N] [--json]
   sshc terminal send <session-id> --text <text> [--no-enter] [--json]
+  sshc terminal press <session-id> <key>... [--json]
   sshc terminal wait <session-id> --for <state> [--timeout D] [--json]
   sshc terminal create shell [--profile <id>] [options] [--json]
   sshc terminal create ssh <alias>|<user@host[:port]> [options] [--json]
@@ -90,6 +91,7 @@ opened by the running engine and not inside tmux or screen.
 		{Name: "show", Help: "usage:\n  sshc terminal show <session-id> [--json]\n\nShow one terminal. The ID may be a unique lowercase hexadecimal prefix, or\nself for the terminal this command runs in.\n"},
 		{Name: "read", Help: "usage:\n  sshc terminal read <session-id> [--cursor N] [--limit N] [--json]\n\nRead retained terminal output from a byte cursor.\n"},
 		{Name: "send", Help: "usage:\n  sshc terminal send <session-id> --text <text> [--no-enter] [--json]\n\nSend text to the current process generation. A carriage return is appended\nunless --no-enter is set.\n"},
+		{Name: "press", Help: "usage:\n  sshc terminal press <session-id> <key>... [--json]\n\nPress keys in order, for programs that wait for a key rather than a line, such\nas editors, pagers, and prompts with choices.\n\nKeys: Escape Enter Tab Space Backspace Insert Delete Home End PageUp PageDown\n      ArrowUp ArrowDown ArrowLeft ArrowRight F1 to F12, or one character\nPut Ctrl+, Alt+ or Shift+ in front of a key, as in Ctrl+C and Shift+Tab.\n"},
 		{Name: "wait", Help: "usage:\n  sshc terminal wait <session-id> --for <state> [--timeout D] [--json]\n\nStates: connecting, connected, reconnecting, exited.\n"},
 		{Name: "create", Help: "usage:\n  sshc terminal create shell [--profile <id>] [--workspace <id-or-name>] [--directory <path>] [--json]\n  sshc terminal create ssh <alias>|<user@host[:port]> [--workspace <id-or-name>] [--directory <path>] [--json]\n\nCreate a local shell or SSH terminal in the running engine. It goes into the\nhidden agents workspace unless --workspace names another one by ID or name,\nso terminals opened by scripts and agents stay out of the sidebar. The\nbuilt-in workspaces default and agents also go by the names the web UI shows\nfor them, such as Main and Agents.\n  --profile <id>      start a shell listed by sshc terminal profiles\n  --directory <path>  start in this directory; for ssh, an absolute path on the\n                      host or one under its home, such as ~/src\n"},
 		{Name: "profiles", Help: "usage:\n  sshc terminal profiles [--json]\n\nList the shells that sshc terminal create shell --profile accepts. * marks the\ndefault.\n"},
@@ -238,6 +240,7 @@ const GlobalHelp = `usage:
   sshc terminal show <session-id> [--json]
   sshc terminal read <session-id> [--cursor N] [--limit N] [--json]
   sshc terminal send <session-id> --text <text> [--no-enter] [--json]
+  sshc terminal press <session-id> <key>... [--json]
   sshc terminal wait <session-id> --for <state> [--timeout D] [--json]
                        states: connecting, connected, reconnecting, exited
   sshc terminal create shell [options] [--json]

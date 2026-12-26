@@ -491,6 +491,15 @@ func (r *Registry) WriteCommandInput(ctx context.Context, target CommandTarget, 
 	return session.WriteCommandInput(ctx, target.Generation, command, submit)
 }
 
+// WriteKeys は、指定の世代にだけ、keys を順に押したものを書く。
+func (r *Registry) WriteKeys(ctx context.Context, target CommandTarget, keys []string) error {
+	session, ok := r.Lookup(target.ID)
+	if !ok {
+		return ErrNotFound
+	}
+	return session.WriteKeys(ctx, target.Generation, keys)
+}
+
 // HideInLog は、セッション id のログにシークレットの値を出さないようにする（Session.HideInLog）。無くなった
 // セッションはログを残さない。
 func (r *Registry) HideInLog(id string, secrets []string) {
