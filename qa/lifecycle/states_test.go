@@ -157,7 +157,7 @@ type observation struct {
 	owner string
 	// unit は、systemd が答える unit の ActiveState である。unit が無いマシンでは inactive。
 	unit string
-	// definition は、unit の定義の種類である。none、current、old（v0.85.0 の形）、handWritten、other。
+	// definition は、unit の定義の種類である。none、current、old（以前のバージョンの形）、handWritten、other。
 	definition string
 }
 
@@ -178,7 +178,7 @@ file=`+unitPath+`
 if [ ! -e "$file" ]; then definition=none
 elif ! head -1 "$file" | grep -q '^# Managed by sshc service install'; then definition=handWritten
 elif ! grep -q 'ExecStart="`+executable+`" engine' "$file"; then definition=other
-elif grep -q '^KillMode=mixed' "$file"; then definition=current
+elif grep -q '^OOMPolicy=continue' "$file"; then definition=current
 else definition=old; fi
 echo "$owner $unit $definition"`))
 	if len(fields) != 3 {

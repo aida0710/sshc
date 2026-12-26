@@ -114,10 +114,16 @@ qa-lifecycle:
 		go build -ldflags "-X main.version=$${latest:-v0.0.2}" -o bin/qa-lifecycle/sshc-new ./cmd/sshc
 	docker build -q -t sshc-qa-lifecycle qa/lifecycle
 	docker rm -f $(QA_LIFECYCLE_CONTAINER) >/dev/null 2>&1 || true
-	docker run -d --name $(QA_LIFECYCLE_CONTAINER) --privileged --cgroupns=host \
+	@# メモリの上限は、サービスのメモリ不足の試験（memory_test.go）が、このマシンのメモリまで使わないために付ける。
+	docker run -d --name $(QA_LIFECYCLE_CONTAINER) --privileged --cgroupns=host --memory=2g --memory-swap=2g \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw sshc-qa-lifecycle >/dev/null
 	@# tester のユーザーの systemd が起動するまで待つ。
 	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'until [ -S /run/user/1001/bus ]; do sleep 0.2; done'
+	@# コンテナの中の unit にもメモリの上限を付けられるようにする。コンテナの一番上の cgroup にプロセスが残っていると
+	@# 有効にできないので、このシェルを先に init.scope へ移す。ユーザーの systemd は、使える上限を起動時に決める。
+	docker exec $(QA_LIFECYCLE_CONTAINER) sh -c 'top=/sys/fs/cgroup$$(cut -d: -f3 /proc/self/cgroup); \
+		echo $$$$ > $$top/init.scope/cgroup.procs && echo +memory > $$top/cgroup.subtree_control && \
+		systemctl restart user@1001.service && until [ -S /run/user/1001/bus ]; do sleep 0.2; done'
 	docker cp -q bin/qa-lifecycle/sshc $(QA_LIFECYCLE_CONTAINER):/qa-sshc
 	docker cp -q bin/qa-lifecycle/sshc-old $(QA_LIFECYCLE_CONTAINER):/qa-sshc-old
 	docker cp -q bin/qa-lifecycle/sshc-new $(QA_LIFECYCLE_CONTAINER):/qa-sshc-new

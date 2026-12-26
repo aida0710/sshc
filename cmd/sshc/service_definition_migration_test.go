@@ -19,6 +19,15 @@ func unitWrittenByV085(executable string) string {
 		"[Install]\nWantedBy=default.target\n"
 }
 
+// unitWrittenByV095 は、v0.95.1 までの sshc service install が書いた unit である。
+func unitWrittenByV095(executable string) string {
+	return serviceUnitMarker +
+		"[Unit]\nDescription=sshc engine\nAfter=default.target\n\n" +
+		"[Service]\nType=simple\nExecStart=\"" + executable + "\" engine\nRestart=on-failure\nSuccessExitStatus=130\n" +
+		"KillMode=mixed\nTimeoutStopSec=44\n\n" +
+		"[Install]\nWantedBy=default.target\n"
+}
+
 func writeTestUnit(t *testing.T, manager *linuxServiceManager, contents string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(manager.unitPath()), 0o700); err != nil {
@@ -42,16 +51,28 @@ func TestTheUnitKillsLeftoverSessionProcessesOnceTheEngineHasExited(t *testing.T
 	}
 }
 
+func TestTheUnitKeepsTheOtherSessionsWhenOneRunsOutOfMemory(t *testing.T) {
+	unit, err := systemdUnit("/opt/sshc/bin/sshc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 既定の stop では、ターミナルの中のプログラムが1つメモリ不足で止められただけで、unit ごと止まる。
+	if !strings.Contains(unit, "OOMPolicy=continue\n") {
+		t.Errorf("unit stops every session when one runs out of memory:\n%s", unit)
+	}
+}
+
 func TestAUnitFromAnOlderVersionIsRecognizedByTheExecutableItStarts(t *testing.T) {
 	manager := testLinuxServiceManager(t, &fakeServiceCommandRunner{})
-	writeTestUnit(t, manager, unitWrittenByV085("/opt/sshc/bin/sshc"))
-	definition := manager.definitionFile()
-	if matches, err := definition.matches("/opt/sshc/bin/sshc"); err != nil || matches {
-		t.Fatalf("an older unit matched the current definition: %v, %v", matches, err)
-	}
-	for executable, want := range map[string]bool{"/opt/sshc/bin/sshc": true, "/home/someone/build/sshc": false} {
-		if registered, err := manager.RegistersExecutable(executable); err != nil || registered != want {
-			t.Errorf("registers %s = %v, %v; want %v", executable, registered, err, want)
+	for _, older := range []string{unitWrittenByV085("/opt/sshc/bin/sshc"), unitWrittenByV095("/opt/sshc/bin/sshc")} {
+		writeTestUnit(t, manager, older)
+		if matches, err := manager.definitionFile().matches("/opt/sshc/bin/sshc"); err != nil || matches {
+			t.Fatalf("an older unit matched the current definition: %v, %v\n%s", matches, err, older)
+		}
+		for executable, want := range map[string]bool{"/opt/sshc/bin/sshc": true, "/home/someone/build/sshc": false} {
+			if registered, err := manager.RegistersExecutable(executable); err != nil || registered != want {
+				t.Errorf("registers %s = %v, %v; want %v", executable, registered, err, want)
+			}
 		}
 	}
 
