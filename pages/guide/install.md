@@ -130,14 +130,14 @@ loginctl enable-linger "$USER"
 
 ### 再起動してもローカルのシェルを残す
 
-`sshc service install`で登録したサービスでは、sshcエンジンを再起動しても、ローカルのシェルと、その中で動いているプログラムが残ります。`sshc restart`、`sshc service restart`、`sshc update`、Web画面からの更新、`systemctl --user restart sshc`のどれでも同じです。画面は自動でつなぎ直し、続きを表示します。
+Linuxで`sshc service install`を実行して登録したサービスでは、sshcエンジンを再起動しても、ローカルのシェルと、その中で動いているプログラムが残ります。`sshc restart`、`sshc service restart`、`sshc update`、Web画面からの更新、`systemctl --user restart sshc`のどれで再起動しても残ります。画面は自動でつなぎ直し、続きを表示します。macOSとWindows、サービスを登録していないLinuxでは、再起動するとローカルのシェルも終了します。
 
 - SSHのセッションと転送は、再起動で終了します。SSHのセッションは、再起動のあと、開き直すかを画面で尋ねます
-- `sshc stop`、`systemctl --user stop sshc`、ログアウトでは残りません。`nohup`などで裏で動かしたプログラムも終了します
-- sshcエンジンが異常終了したときも、シェルは残ります。それまでの出力は、開いていたブラウザに表示されている分だけが残ります
+- `sshc stop`、`systemctl --user stop sshc`、ログアウトでsshcエンジンが停止すると、シェルも終了します。`nohup`などで裏で動かしたプログラムも残りません
+- sshcエンジンが異常終了したときも、シェルは残ります。それまでの出力は、開いていたブラウザの画面にある分だけが残ります
 - 以前のバージョンで登録したサービスは、`sshc update`か`sshc restart`で新しい定義に書き直します。書き直すときの再起動では、ローカルのシェルも終了します。その次の再起動から残ります
 
-残ったシェルについて、systemdのログに`Found left-over process`という警告が出ますが、異常ではありません。
+シェルが残ると、systemdのログに`Found left-over process`という警告が出ますが、異常ではありません。
 
 ## macOSで常駐させる
 

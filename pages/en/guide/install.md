@@ -132,10 +132,10 @@ Run `sshc service disable` to stop and remove the service. It asks for confirmat
 
 ### Keep local shells across a restart
 
-Under the service registered by `sshc service install`, local shells and the programs running in them stay open when the engine restarts. This holds for `sshc restart`, `sshc service restart`, `sshc update`, an update from the web UI, and `systemctl --user restart sshc`. The web UI reconnects by itself and continues where it was.
+On Linux, under the service registered by `sshc service install`, local shells and the programs running in them stay open when the engine restarts. This holds for `sshc restart`, `sshc service restart`, `sshc update`, an update from the web UI, and `systemctl --user restart sshc`. The web UI reconnects by itself and continues where it was. On macOS and Windows, and on Linux without the service, local shells end with the restart.
 
 - SSH sessions and transfers end with the restart. The web UI then asks whether to reopen the SSH sessions
-- `sshc stop`, `systemctl --user stop sshc`, and logging out do not keep the shells. Programs left in the background, such as with `nohup`, end too
+- When `sshc stop`, `systemctl --user stop sshc`, or logging out stops the engine, the shells end too, along with programs left in the background, such as with `nohup`
 - The shells also stay when the engine crashes. Of the output until then, only what an open browser already shows remains
 - A service registered by an older version is rewritten to the new definition by `sshc update` or `sshc restart`. The restart that rewrites it still ends local shells; later restarts keep them
 
