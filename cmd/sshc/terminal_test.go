@@ -232,8 +232,8 @@ func TestTerminalWaitPollsOnlyExplicitLifecycleState(t *testing.T) {
 }
 
 func TestTerminalSelectorRejectsAmbiguousPrefixes(t *testing.T) {
-	sessions := []api.TerminalSession{{Id: "01234567aaaaaaaa"}, {Id: "01234567bbbbbbbb"}}
-	if _, err := resolveTerminalSession(sessions, "01234567"); !errors.Is(err, errTerminalSelectorAmbiguous) {
+	ids := []string{"01234567aaaaaaaa", "01234567bbbbbbbb"}
+	if _, err := resolveTerminalSessionID(ids, "01234567"); !errors.Is(err, errTerminalSelectorAmbiguous) {
 		t.Fatalf("resolve = %v", err)
 	}
 }

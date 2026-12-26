@@ -34,6 +34,7 @@ const (
 	invocationInfo
 	invocationSync
 	invocationTerminal
+	invocationWorkspace
 	invocationSFTP
 	invocationCompletion
 )
@@ -57,6 +58,7 @@ type invocation struct {
 	Transport *transportInvocation
 	Sync      *syncInvocation
 	Terminal  *terminalInvocation
+	Workspace *workspaceInvocation
 	SFTP      *sftpInvocation
 	OTP       *otpInvocation
 	VPN       *vpnInvocation
@@ -95,6 +97,8 @@ func parseInvocation(argv []string) (invocation, error) {
 		return parseSyncInvocation(args)
 	case cliCommandTerminal:
 		return parseTerminalInvocation(args)
+	case cliCommandWorkspace:
+		return parseWorkspaceInvocation(args)
 	case cliCommandSftp:
 		return parseSFTPInvocation(args)
 	case cliCommandCompletion:

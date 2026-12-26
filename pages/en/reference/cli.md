@@ -336,3 +336,64 @@ A name set with `rename` is pinned, so titles that programs set no longer change
 - `--auto` unpins it and, like **Use automatic name** in the app, shows the title the program set, or else the connection alias or shell name. A name and `--auto` cannot be given together.
 - Put a name that starts with `-` after `--`, as in `sshc terminal rename <session-id> --json -- -dev`. Nothing after `--` is read as an option.
 - In the `--json` result, `presentation.titlePinned` tells whether the name is pinned.
+
+### Move, close, and reconnect sessions
+
+These commands do what the app does.
+
+```sh
+sshc terminal move self --workspace "sshc dev"
+sshc terminal move <session-id> --before <session-id>
+sshc terminal close <session-id> --allow-undo
+sshc terminal undo-close <session-id>
+sshc terminal reconnect <session-id>
+sshc terminal stop-reconnect <session-id>
+sshc terminal restore --list --json
+sshc terminal restore
+sshc terminal profiles
+sshc terminal create shell --profile <id> --directory ~/src
+sshc terminal create ssh user@host:2222
+```
+
+- `move` puts the session before the one named by `--before`, or else at the end of the workspace. Without `--workspace`, it joins the workspace of the `--before` session.
+- `close` stops the process at once. With `--allow-undo` the process keeps running for the undo time in Settings, as when you close a session in the app, and `undo-close` brings the session back meanwhile.
+- `restore` [reopens](/en/features/terminal#reopen-sessions-after-a-stop) the sessions that were open when the engine last stopped. `--list` only lists them, and `--discard` forgets them. `--start-programs` also resumes the Claude Code conversations that were running.
+- `--directory` for `create` is the directory to start in. For SSH, give an absolute path on the host or one under its home, such as `~/src`. `--profile` takes a shell ID shown by `profiles`.
+
+### Port forwarding
+
+Add a port forward to a connected SSH session. It ends when the session closes.
+
+```sh
+sshc terminal forward <session-id> local 8080 localhost:80
+sshc terminal forward <session-id> remote 9000 localhost:3000
+sshc terminal forward <session-id> dynamic 1080
+sshc terminal show <session-id>
+sshc terminal stop-forward <session-id> <forward-id>
+sshc terminal retry-forward <session-id> <forward-id>
+```
+
+Port `0` lets the engine choose a free port for `local` and `dynamic`. `show` lists the forward IDs. `retry-forward` opens a forward that could not be opened when the session connected.
+
+## Workspaces
+
+Manage the [workspaces](/en/features/workspace) that group terminal sessions.
+
+```sh
+sshc workspace list
+sshc workspace create "sshc dev"
+sshc workspace create "trial" --hidden
+sshc workspace rename "trial" "checks"
+sshc workspace rename default --auto
+sshc workspace hide "checks"
+sshc workspace unhide "checks"
+sshc workspace move "checks" --before default
+sshc workspace delete "checks"
+```
+
+- Name a workspace by ID or name. When several share the name, the command changes nothing and ends with `terminal_workspace_ambiguous`; use the ID instead.
+- `rename --auto` returns Main and Agents to their original names.
+- `move` without `--before` puts the workspace at the end.
+- `delete` asks first; `--yes` skips the question. The sessions inside stay open and move to Main.
+
+Split view and which session is on screen belong to each browser tab. The engine does not hold them, so no command can change them.

@@ -53,7 +53,6 @@ cmd/sshc/terminal.go	finishTerminalFailure	params	4
 cmd/sshc/terminal.go	readTerminalControl	params	4
 cmd/sshc/terminal.go	sendTerminalCommand	params	4
 cmd/sshc/terminal.go	waitForTerminal	params	4
-cmd/sshc/terminal.go	writeTerminalResult	params	4
 cmd/sshc/transport_attach.go	attachTransport	params	4
 cmd/sshc/transport_invocation.go	refuseTransportOptions	params	4
 cmd/sshc/transport_run.go	reportTransportSetupFailure	params	7

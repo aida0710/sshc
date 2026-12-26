@@ -64,11 +64,23 @@ Print the resolved SSH target without connecting.
   sshc terminal read <session-id> [--cursor N] [--limit N] [--json]
   sshc terminal send <session-id> --text <text> [--no-enter] [--json]
   sshc terminal wait <session-id> --for <state> [--timeout D] [--json]
-  sshc terminal create shell [--workspace <id-or-name>] [--json]
-  sshc terminal create ssh <alias> [--workspace <id-or-name>] [--json]
+  sshc terminal create shell [--profile <id>] [options] [--json]
+  sshc terminal create ssh <alias>|<user@host[:port]> [options] [--json]
+  sshc terminal profiles [--json]
   sshc terminal rename <session-id> <title> [--json]
   sshc terminal rename <session-id> --auto [--json]
-  sshc terminal close <session-id> [--json]
+  sshc terminal move <session-id> [--workspace <id-or-name>] [--before <session-id>] [--json]
+  sshc terminal close <session-id> [--allow-undo] [--json]
+  sshc terminal undo-close <session-id> [--json]
+  sshc terminal reconnect <session-id> [--json]
+  sshc terminal stop-reconnect <session-id> [--json]
+  sshc terminal forward <session-id> local|remote <port> <host:port> [--json]
+  sshc terminal forward <session-id> dynamic <port> [--json]
+  sshc terminal stop-forward <session-id> <forward-id> [--json]
+  sshc terminal retry-forward <session-id> <forward-id> [--json]
+  sshc terminal restore [--list | --discard | --start-programs] [--json]
+
+Options for create: --workspace <id-or-name> --directory <path>
 
 A session ID may be shortened to a unique prefix of at least 8 characters.
 self stands for the terminal this command runs in, when that is a local shell
@@ -79,9 +91,40 @@ opened by the running engine and not inside tmux or screen.
 		{Name: "read", Help: "usage:\n  sshc terminal read <session-id> [--cursor N] [--limit N] [--json]\n\nRead retained terminal output from a byte cursor.\n"},
 		{Name: "send", Help: "usage:\n  sshc terminal send <session-id> --text <text> [--no-enter] [--json]\n\nSend text to the current process generation. A carriage return is appended\nunless --no-enter is set.\n"},
 		{Name: "wait", Help: "usage:\n  sshc terminal wait <session-id> --for <state> [--timeout D] [--json]\n\nStates: connecting, connected, reconnecting, exited.\n"},
-		{Name: "create", Help: "usage:\n  sshc terminal create shell [--workspace <id-or-name>] [--json]\n  sshc terminal create ssh <alias> [--workspace <id-or-name>] [--json]\n\nCreate a local shell or SSH terminal in the running engine. It goes into the\nhidden agents workspace unless --workspace names another one by ID or name,\nso terminals opened by scripts and agents stay out of the sidebar. The\nbuilt-in workspaces default and agents also go by the names the web UI shows\nfor them, such as Main and Agents.\n"},
+		{Name: "create", Help: "usage:\n  sshc terminal create shell [--profile <id>] [--workspace <id-or-name>] [--directory <path>] [--json]\n  sshc terminal create ssh <alias>|<user@host[:port]> [--workspace <id-or-name>] [--directory <path>] [--json]\n\nCreate a local shell or SSH terminal in the running engine. It goes into the\nhidden agents workspace unless --workspace names another one by ID or name,\nso terminals opened by scripts and agents stay out of the sidebar. The\nbuilt-in workspaces default and agents also go by the names the web UI shows\nfor them, such as Main and Agents.\n  --profile <id>      start a shell listed by sshc terminal profiles\n  --directory <path>  start in this directory; for ssh, an absolute path on the\n                      host or one under its home, such as ~/src\n"},
+		{Name: "profiles", Help: "usage:\n  sshc terminal profiles [--json]\n\nList the shells that sshc terminal create shell --profile accepts. * marks the\ndefault.\n"},
 		{Name: "rename", Help: "usage:\n  sshc terminal rename <session-id> <title> [--json]\n  sshc terminal rename <session-id> [--json] -- <title>\n  sshc terminal rename <session-id> --auto [--json]\n\nPin the title of a terminal owned by the running engine, so titles that\nprograms set no longer replace it. --auto unpins it and returns to the\nautomatic name: the title the program set, or else the Host alias or shell\nname.\n\nA title that starts with - is read as an option, so put it after --.\n"},
-		{Name: "close", Help: "usage:\n  sshc terminal close <session-id> [--json]\n\nClose a terminal owned by the running engine.\n"},
+		{Name: "move", Help: "usage:\n  sshc terminal move <session-id> --workspace <id-or-name> [--before <session-id>] [--json]\n  sshc terminal move <session-id> --before <session-id> [--json]\n\nMove a terminal to another workspace, or change its place in the sidebar. It\ngoes before the terminal named by --before, or else to the end of the\nworkspace. Without --workspace it joins the workspace of that terminal.\n"},
+		{Name: "close", Help: "usage:\n  sshc terminal close <session-id> [--allow-undo] [--json]\n\nClose a terminal owned by the running engine and stop its process at once.\n  --allow-undo  keep the process for the undo time set in Settings, as closing\n                in the web UI does, so sshc terminal undo-close can bring it back\n"},
+		{Name: "undo-close", Help: "usage:\n  sshc terminal undo-close <session-id> [--json]\n\nBring back a terminal closed in the web UI or with close --allow-undo, while\nits undo time lasts.\n"},
+		{Name: "reconnect", Help: "usage:\n  sshc terminal reconnect <session-id> [--json]\n\nReconnect an SSH terminal whose connection ended, or skip the wait before its\nnext automatic attempt.\n"},
+		{Name: "stop-reconnect", Help: "usage:\n  sshc terminal stop-reconnect <session-id> [--json]\n\nStop the automatic reconnection of an SSH terminal.\n"},
+		{Name: "forward", Help: "usage:\n  sshc terminal forward <session-id> local <port> <host:port> [--json]\n  sshc terminal forward <session-id> remote <port> <host:port> [--json]\n  sshc terminal forward <session-id> dynamic <port> [--json]\n\nForward a port through a connected SSH terminal until it closes. local listens\non this machine and connects from the host, remote listens on the host and\nconnects from this machine, and dynamic is a SOCKS proxy on this machine. Port\n0 lets the engine choose a free port for local and dynamic. sshc terminal show\nlists the forwards and their IDs.\n"},
+		{Name: "stop-forward", Help: "usage:\n  sshc terminal stop-forward <session-id> <forward-id> [--json]\n\nStop one forward without closing the terminal.\n"},
+		{Name: "retry-forward", Help: "usage:\n  sshc terminal retry-forward <session-id> <forward-id> [--json]\n\nOpen a saved forward that could not be opened when the terminal connected.\n"},
+		{Name: "restore", Help: "usage:\n  sshc terminal restore [--start-programs] [--json]\n  sshc terminal restore --list [--json]\n  sshc terminal restore --discard [--json]\n\nReopen the terminals that were open when the engine last stopped, as the web UI\noffers after a restart.\n  --list            only list the terminals that can be reopened\n  --discard         forget them without reopening\n  --start-programs  also resume the Claude Code conversations that were running\n"},
+	}},
+	{Name: "workspace", Route: "workspace", Help: `usage:
+  sshc workspace list [--json]
+  sshc workspace create <name> [--hidden] [--json]
+  sshc workspace rename <workspace> <name> [--json]
+  sshc workspace rename <workspace> --auto [--json]
+  sshc workspace hide <workspace> [--json]
+  sshc workspace unhide <workspace> [--json]
+  sshc workspace move <workspace> [--before <workspace>] [--json]
+  sshc workspace delete <workspace> [-y|--yes]
+
+Manage the workspaces that group terminals in the sidebar. <workspace> is an ID
+or a name. The built-in workspaces default and agents also go by the names the
+web UI shows for them, such as Main and Agents.
+`, Actions: []Action{
+		{Name: "list", Help: "usage:\n  sshc workspace list [--json]\n\nList the workspaces in sidebar order.\n"},
+		{Name: "create", Help: "usage:\n  sshc workspace create <name> [--hidden] [--json]\n\nCreate a workspace. --hidden keeps it out of the sidebar until it is unhidden.\nA name that starts with - goes after --.\n"},
+		{Name: "rename", Help: "usage:\n  sshc workspace rename <workspace> <name> [--json]\n  sshc workspace rename <workspace> --auto [--json]\n\nRename a workspace. --auto returns a built-in workspace to the name the web UI\ngives it. A name that starts with - goes after --.\n"},
+		{Name: "hide", Help: "usage:\n  sshc workspace hide <workspace> [--json]\n\nHide a workspace from the sidebar. Its terminals keep running.\n"},
+		{Name: "unhide", Help: "usage:\n  sshc workspace unhide <workspace> [--json]\n\nShow a hidden workspace in the sidebar again.\n"},
+		{Name: "move", Help: "usage:\n  sshc workspace move <workspace> [--before <workspace>] [--json]\n\nMove a workspace before another one, or to the end without --before.\n"},
+		{Name: "delete", Help: "usage:\n  sshc workspace delete <workspace> [-y|--yes]\n\nDelete a workspace after confirmation. Its terminals stay open and move to the\ndefault workspace. The built-in workspaces cannot be deleted.\n"},
 	}},
 	{Name: "sftp", Route: "sftp", Help: sftpHelp(), Actions: []Action{
 		{Name: "get", Help: "usage:\n  sshc sftp get <alias> <remote-path> <local-path> [options]\n\nDownload a file or, with --recursive, a directory. Existing files require\n--overwrite and confirmation, or --skip-existing.\n"},
@@ -197,13 +240,28 @@ const GlobalHelp = `usage:
   sshc terminal send <session-id> --text <text> [--no-enter] [--json]
   sshc terminal wait <session-id> --for <state> [--timeout D] [--json]
                        states: connecting, connected, reconnecting, exited
-  sshc terminal create shell [--workspace <id-or-name>] [--json]
-  sshc terminal create ssh <alias> [--workspace <id-or-name>] [--json]
+  sshc terminal create shell [options] [--json]
+  sshc terminal create ssh <alias>|<user@host[:port]> [options] [--json]
+                       options: --workspace --directory --profile (shell only)
                        created terminals go into the hidden agents workspace unless --workspace is given
+  sshc terminal profiles [--json]
   sshc terminal rename <session-id> <title> [--json]
   sshc terminal rename <session-id> --auto [--json]
-  sshc terminal close <session-id> [--json]
+  sshc terminal move <session-id> [--workspace <id-or-name>] [--before <session-id>] [--json]
+  sshc terminal close <session-id> [--allow-undo] [--json]
+  sshc terminal undo-close <session-id> [--json]
+  sshc terminal reconnect|stop-reconnect <session-id> [--json]
+  sshc terminal forward <session-id> local|remote|dynamic <port> [<host:port>] [--json]
+  sshc terminal stop-forward|retry-forward <session-id> <forward-id> [--json]
+  sshc terminal restore [--list | --discard | --start-programs] [--json]
                        inspect and control terminals owned by the running engine
+  sshc workspace list [--json]
+  sshc workspace create <name> [--hidden] [--json]
+  sshc workspace rename <workspace> <name>|--auto [--json]
+  sshc workspace hide|unhide <workspace> [--json]
+  sshc workspace move <workspace> [--before <workspace>] [--json]
+  sshc workspace delete <workspace> [-y|--yes]
+                       manage the workspaces that group terminals in the sidebar
   sshc sftp get <alias> <remote-path> <local-path> [options]
   sshc sftp put <alias> <local-path> <remote-path> [options]
   sshc sftp settings [options]

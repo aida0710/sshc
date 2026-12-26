@@ -251,20 +251,6 @@ func enabledState(enabled bool) string {
 	return "disabled"
 }
 
-func dash(value string) string {
-	if value == "" {
-		return "-"
-	}
-	return value
-}
-
-func optionalString(value *string) string {
-	if value == nil {
-		return "-"
-	}
-	return dash(*value)
-}
-
 func optionalInt(value *int) string {
 	if value == nil {
 		return "-"

@@ -37,6 +37,22 @@ func safeTerminalCell(value string) string {
 	return output.String()
 }
 
+// dash は、空の値を「-」にする。表の欄を空にせず、列の数を保つ。
+func dash(value string) string {
+	if value == "" {
+		return "-"
+	}
+	return value
+}
+
+// optionalString は、API の省ける文字列を返す。省かれていれば「-」にする。
+func optionalString(value *string) string {
+	if value == nil {
+		return "-"
+	}
+	return dash(*value)
+}
+
 // terminalColumns returns how many columns value takes on a terminal. East
 // Asian wide and fullwidth characters, such as Japanese profile names, take two.
 func terminalColumns(value string) int {
