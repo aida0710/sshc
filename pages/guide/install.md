@@ -142,6 +142,8 @@ sshc vault unlock
 
 launchdがsshcエンジンを再起動するのは、sshcエンジンが異常終了した場合だけです。`sshc engine --replace`で置き換えた場合など、sshcエンジンが正常に終了した場合は再起動しません。サービスに戻すには`sshc service install`を再実行してください。
 
+ログは`~/.ssh/sshc/logs/engine.log`へ追記します。このログは暗号化同期の対象外です。
+
 以前のバージョンのsshcで登録したサービスの定義は、`sshc update`と`sshc restart`が現在の形式に更新します。対象は、この導入の実行ファイルを起動する、sshcが作成した定義だけです。動作しているサービスは更新した定義で再起動し、停止中のサービスは定義を更新するだけで起動しません。`sshc service status`と`sshc service restart`は、定義が古いままのときに`sshc service install`の再実行を案内します。
 
 ## 登録済みサービスを再起動する

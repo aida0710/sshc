@@ -248,11 +248,15 @@ func launchdPlist(executable, home string) (string, error) {
 	// engineは`sshc engine --replace`による置き換えとSIGTERMで0で終わる。無条件に再起動
 	// すると、置き換えで止めたserviceのengineが戻って前面のengineとロックを取り合う。
 	// launchdにはSuccessExitStatus=130に当たる指定が無いため、SIGINTによる130は再起動する。
+	//
+	// --backgroundは、engineの出力をログのファイル（internal/enginelog）に書かせる。launchdは、
+	// 行き先を書いていないagentの標準出力と標準エラーを捨てる。plistのStandardErrorPathに
+	// しないのは、launchdが開くファイルは大きくなっても入れ替わらないためである。
 	return launchdPlistMarker +
 		"<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
 		"<plist version=\"1.0\">\n<dict>\n" +
 		"  <key>Label</key>\n  <string>" + xmlText(launchdServiceLabel) + "</string>\n" +
-		"  <key>ProgramArguments</key>\n  <array>\n" + programArguments + "  </array>\n" +
+		"  <key>ProgramArguments</key>\n  <array>\n" + programArguments + "    <string>--background</string>\n  </array>\n" +
 		"  <key>WorkingDirectory</key>\n  <string>" + xmlText(home) + "</string>\n" +
 		"  <key>RunAtLoad</key>\n  <true/>\n" +
 		"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n" +
@@ -260,7 +264,9 @@ func launchdPlist(executable, home string) (string, error) {
 		"</dict>\n</plist>\n", nil
 }
 
-// launchdProgramArguments は、plist のうち、executable を engine として起動する引数の並びである。
+// launchdProgramArguments は、plist のうち、executable を engine として起動する引数の並びである。以前のバージョンの
+// plist もこの並びを持つので、どの実行ファイルを起動する plist かをここで見分ける。あとから足した引数は、ここには
+// 入れずに launchdPlist で続ける。
 func launchdProgramArguments(executable string) (string, error) {
 	if !filepath.IsAbs(executable) {
 		return "", errors.New("service executable path is not absolute")
