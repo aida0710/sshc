@@ -150,23 +150,27 @@ func plistWrittenByV095(t *testing.T, executable, home string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return replaceInPlist(t, current, "    <string>--background</string>\n", "")
+	return withOlderPart(t, current, plistPart{current: "    <string>--background</string>\n"})
 }
 
 // plistWrittenByV085 は、v0.85 が書いた plist である。KeepAlive が無条件だった。
 func plistWrittenByV085(t *testing.T, executable, home string) string {
 	t.Helper()
-	return replaceInPlist(t, plistWrittenByV095(t, executable, home),
-		"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n",
-		"  <key>KeepAlive</key>\n  <true/>\n")
+	return withOlderPart(t, plistWrittenByV095(t, executable, home), plistPart{
+		current: "  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n",
+		older:   "  <key>KeepAlive</key>\n  <true/>\n",
+	})
 }
 
-func replaceInPlist(t *testing.T, plist, current, older string) string {
+// plistPart は、今の plist の一部と、以前のバージョンがそこに書いていたものである。無かったのなら older は空。
+type plistPart struct{ current, older string }
+
+func withOlderPart(t *testing.T, plist string, part plistPart) string {
 	t.Helper()
-	if strings.Count(plist, current) != 1 {
-		t.Fatalf("the plist does not hold %q once:\n%s", current, plist)
+	if strings.Count(plist, part.current) != 1 {
+		t.Fatalf("the plist does not hold %q once:\n%s", part.current, plist)
 	}
-	return strings.Replace(plist, current, older, 1)
+	return strings.Replace(plist, part.current, part.older, 1)
 }
 
 func TestAPlistFromAnOlderVersionIsRecognizedByTheExecutableItStarts(t *testing.T) {
