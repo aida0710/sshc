@@ -81,6 +81,14 @@ sshc update
 
 バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。起動前に5MiBを超えていた場合は`engine.log.1`へ移動し、以前の`.1`を置き換えます。フォルダとファイルは本人だけが読み取れる権限で作成し、暗号化同期から除外します。準備ができる前に終了した場合は、終了コードとログの末尾20行を表示します。
 
+Linuxで`sshc service install`を使っている場合、ログはsystemdのjournalに入ります。ターミナルの中のプログラムがjournalに書いた行と分けて読むには、次のように実行します。
+
+```sh
+journalctl --user -u sshc.service _COMM=sshc
+```
+
+ログには、ターミナルを開いた・接続した・接続が切れた・終了した時刻と、sshcエンジンが停止した理由を記録します。終了の行の`endedBy`は、自分で終了した（`itself`）、ユーザーが閉じた（`user`）、sshcエンジンの停止で終了した（`engine stop`）のどれかです。強制終了されたターミナルには`signal=killed`が付きます。ターミナルの名前、作業フォルダ、入出力は記録しません。
+
 - `sshc engine`はフォアグラウンドで動作します。
 - `--background`はサービスやバックグラウンド起動から使うオプションです。標準出力・標準エラーとログを上記のファイルへ追記します。Windowsではコンソールから切り離します。
 - `sshc engine --port <n>`（1024〜65535）は待ち受けポートを固定します。

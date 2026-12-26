@@ -59,6 +59,8 @@ type Session struct {
 	// いなければ nil。blockedReported は、最後に知らせた内容である。blocked_program.go。
 	programBlocked  func(BlockedProgramChange)
 	blockedReported bool
+	// sessionChanged は、セッションに起きたことを知らされる。聞き手がいなければ nil。session_events.go。
+	sessionChanged func(SessionEvent)
 	// screenPrompt は、問いを報告できないプログラムの画面から、問いを読み取る。screen_prompt_watch.go。
 	screenPrompt screenPromptWatch
 	// visible は、つながっているブラウザのどれかがこのセッションを見せているかもしれないかである。replies は、
@@ -586,8 +588,13 @@ func (s *Session) observeProcess(pending State, successMessage string) {
 			s.reconnection.view = nil
 		}
 		s.mutex.Unlock()
+		connected := current && err == nil
+		// pump は observed.done を待ってから、切れたことや終わったことを知らせる。その前に知らせる。
+		if connected {
+			s.reportEvent(SessionEvent{Kind: SessionConnected})
+		}
 		close(observed.done)
-		if current && err == nil {
+		if connected {
 			s.announceConnected(process, generation, successMessage)
 		}
 	}()
@@ -817,8 +824,13 @@ func (s *Session) finish(info ExitInfo) {
 	}
 	log, stopLogWatch := s.takeLogLocked()
 	s.finishLocked(info)
+	ended := SessionEvent{Kind: SessionEnded, EndedBy: SessionEndedByItself, Problem: s.problem, ExitCode: info.Code, Signal: info.Signal}
+	if s.discarded {
+		ended.EndedBy = SessionEndedByUser
+	}
 	s.mutex.Unlock()
 	closeLog(log, stopLogWatch)
+	s.reportEvent(ended)
 }
 
 // finishLocked は、セッションの終わり方を記録し、持っていたものを手放す。呼び出し側が mutex を持つ。

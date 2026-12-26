@@ -122,6 +122,7 @@ func (s *Session) reconnect(info ExitInfo, connectionErr error, now func() time.
 		}
 	} else {
 		s.mutex.Lock()
+		stopped := s.stoppedLocked()
 		s.reconnection.noNetwork, s.reconnection.networkWaitAnnounced = false, false
 		s.reconnection.lastAttemptFailed = false
 		if lostToNetworkChange {
@@ -130,6 +131,10 @@ func (s *Session) reconnect(info ExitInfo, connectionErr error, now func() time.
 			s.reconnection.attempts = 0
 		}
 		s.mutex.Unlock()
+		// 閉じるか engine が止まるかで切ったものは、切れたのではない。終わったことだけを知らせる。
+		if !stopped {
+			s.reportEvent(SessionEvent{Kind: SessionConnectionLost})
+		}
 	}
 	wait := s.waitToReconnect
 	if lostToNetworkChange {

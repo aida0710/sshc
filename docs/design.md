@@ -781,6 +781,7 @@ VPNプロファイルを付けた接続は、プロファイルごとのDocker�
 - 設計 §12の完成条件は`go test ./internal/acceptance -run TestDesignCompletionConditions -v`で一覧できます。各条件について、それを証明するテスト名とコマンド名、そして自動化が届かない範囲を出力します。13行のうち自動テストだけで成立する行はなく、12行は自動テストが届かない部分を人が確かめ、1行はOpenSSHが入っている場合にだけ証明されます。人が確かめる部分は、自動化が越えてはならない境界の先（実際の接続先、ユーザーのssh-agentなど）と、CIが走らせない`make e2e`と`make fuzz`の成功です。CIが走らせない証明（`e2e/accessibility.spec.ts`以外のe2eと`make fuzz`）に頼る条件は、自動テストだけで成立したとは数えません。CIが走らせないe2eに頼る条件は、人が`make e2e`を走らせたときにだけ確かめることをgapに書きます。どちらも`TestDesignCompletionConditions`が確かめます。
 - `internal/acceptance`はテストファイルのみで構成され、配布バイナリには含まれません。`TestNoTestOnlyPackageReachesTheShippedBinary`がそれを検査します。
 - ログへのシークレット混入の検査は`app.Build`へ渡したloggerだけを見ています。グローバルの`slog`既定loggerへ書くと検査を素通りするため、新しいログは必ず注入されたloggerを使ってください。HTTPハンドラが500で返す想定外の失敗は、`logUnexpectedFailure`（`internal/httpserver/unexpected_failure.go`）がroute、code、errorの型の連なり、絶対パスを伏せたerrorの文を、この注入されたloggerへ1行残します。応答にはcodeしか載せないため、原因はここでしか追えません。`*fs.PathError`と`*os.LinkError`が持つパスは、空白を含んでもそのまま伏せます。それ以外の形で文に埋め込まれたパスは空白の手前までしか伏せないので、空白を含むホームではアカウント名の一部が残ることがあります。
+- sshcエンジンのログには、セッションを開いた・つながった・切れた・終わったこと（`terminal.SessionEvent`）、前のsshcエンジンのセッションを開き直せる数とその答え、sshcエンジンが止まる理由を1行ずつ書きます。ターミナルが終わった理由は、画面の行を閉じたあとでも聞かれるためです。書くのは、セッションのID、種類、接続名、固定のproblem code、終了コード、シグナルだけです。名前、フォルダ、入出力、失敗の元の文は、作業の中身や接続先が決めた文を含みうるので書きません。ターミナルの出力をファイルに保存する機能（`internal/sessionlog`）とは別のものです。
 
 ## ライセンス
 
