@@ -8,10 +8,10 @@ export type DroppableTerminal = {
 };
 
 // serveDroppableTerminal は、alias のセッションを1つ答え、そのターミナルのつながりを試験が切れるようにする。
-// losesOutputWhileDropped なら、つなぎ直したときに、切れていたあいだの出力が残っていないと答える。
-export async function serveDroppableTerminal(page: Page, { alias, losesOutputWhileDropped = false }: {
+// skipsOutputOnReattach なら、つなぎ直した直後に、画面の描画が遅れて残っていない出力をスキップしたと伝える。
+export async function serveDroppableTerminal(page: Page, { alias, skipsOutputOnReattach = false }: {
   alias: string;
-  losesOutputWhileDropped?: boolean;
+  skipsOutputOnReattach?: boolean;
 }): Promise<DroppableTerminal> {
   const session = {
     id: `droppable-${alias}`, kind: "ssh", workspaceId: "default", alias, title: alias,
@@ -35,10 +35,11 @@ export async function serveDroppableTerminal(page: Page, { alias, losesOutputWhi
   await page.routeWebSocket("**/terminal/stream?**", (socket) => {
     const first = new URL(socket.url()).searchParams.get("ticket") === "droppable-1";
     const output = Buffer.from(first ? `${alias} $ ` : `\r\n${alias} $ `);
-    // 切れる前に受け取った所より先から始まるときが、そのあいだの出力を失ったときである。
-    const start = first ? 0 : losesOutputWhileDropped ? 400_000 : `${alias} $ `.length;
-    socket.send(JSON.stringify({ replay: { start, next: start + output.length, end: start + output.length, truncated: !first && losesOutputWhileDropped } }));
+    const start = first ? 0 : `${alias} $ `.length;
+    socket.send(JSON.stringify({ replay: { start, next: start + output.length, end: start + output.length, truncated: false } }));
     socket.send(output);
+    // 受け取った所より先から続くときが、そのあいだの出力をスキップしたときである。
+    if (!first && skipsOutputOnReattach) socket.send(JSON.stringify({ skipped: { start: 400_000 } }));
     dropCurrent = () => void socket.close({ code: 1011 });
   });
   return {
