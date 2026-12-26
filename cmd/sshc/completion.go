@@ -150,7 +150,7 @@ _sshc_completion() {
         _sshc_complete_aliases
       elif (( COMP_CWORD == 3 )); then
         case "${COMP_WORDS[2]}" in
-          list|profiles|waiting) _sshc_complete_words "--json --help" ;;
+          list|profiles|waiting|snippets) _sshc_complete_words "--json --help" ;;
           restore) _sshc_complete_words "--list --discard --start-programs --json --help" ;;
           create|undo-close) _sshc_complete_words "--help" ;;
           *) _sshc_complete_words "self --help" ;;
@@ -162,7 +162,7 @@ _sshc_completion() {
         _sshc_complete_words "local remote dynamic"
       else
         case "${COMP_WORDS[2]}" in
-          list|profiles|waiting|restore) _sshc_complete_words "--json --help" ;;
+          list|profiles|waiting|snippets|restore) _sshc_complete_words "--json --help" ;;
           show|programs|directory|attach-image|undo-close|reconnect|stop-reconnect|forward|stop-forward|retry-forward) _sshc_complete_words "--json" ;;
           close) _sshc_complete_words "--allow-undo --json" ;;
           conversation) _sshc_complete_words "--id --before --json" ;;
@@ -171,7 +171,7 @@ _sshc_completion() {
           rename) if (( COMP_CWORD == 4 )); then _sshc_complete_words "--auto"; else _sshc_complete_words "--json"; fi ;;
           read) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--cursor --limit --json"; fi ;;
           press) _sshc_complete_words "{{TERMINAL_KEYS}} --json" ;;
-          send) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--text --no-enter --json"; fi ;;
+          send) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--text --snippet --no-enter --json"; fi ;;
           wait) if (( COMP_CWORD >= 4 )); then _sshc_complete_words "--for --timeout --json"; fi ;;
         esac
       fi
@@ -337,7 +337,7 @@ _sshc() {
         _sshc_aliases
       elif (( CURRENT == 4 )); then
         case "${words[3]}" in
-          list|profiles|waiting) _sshc_values '--json --help' ;;
+          list|profiles|waiting|snippets) _sshc_values '--json --help' ;;
           restore) _sshc_values '--list --discard --start-programs --json --help' ;;
           create|undo-close) _sshc_values '--help' ;;
           *) _sshc_values 'self --help' ;;
@@ -348,7 +348,7 @@ _sshc() {
         _sshc_values 'local remote dynamic'
       else
         case "${words[3]}" in
-          list|profiles|waiting|restore) _sshc_values '--json --help' ;;
+          list|profiles|waiting|snippets|restore) _sshc_values '--json --help' ;;
           show|programs|directory|attach-image|undo-close|reconnect|stop-reconnect|forward|stop-forward|retry-forward) _sshc_values '--json' ;;
           close) _sshc_values '--allow-undo --json' ;;
           conversation) _sshc_values '--id --before --json' ;;
@@ -357,7 +357,7 @@ _sshc() {
           rename) if (( CURRENT == 5 )); then _sshc_values '--auto'; else _sshc_values '--json'; fi ;;
           read) (( CURRENT >= 5 )) && _sshc_values '--cursor --limit --json' ;;
           press) _sshc_values '{{TERMINAL_KEYS}} --json' ;;
-          send) (( CURRENT >= 5 )) && _sshc_values '--text --no-enter --json' ;;
+          send) (( CURRENT >= 5 )) && _sshc_values '--text --snippet --no-enter --json' ;;
           wait) (( CURRENT >= 5 )) && _sshc_values '--for --timeout --json' ;;
         esac
       fi
@@ -507,7 +507,7 @@ function __sshc_terminal_options
         return 1
     end
     switch "$words[3]"
-        case list profiles waiting restore
+        case list profiles waiting snippets restore
             return 0
         case show programs directory conversation attach-image close undo-close reconnect stop-reconnect move read send press wait
             test (count $words) -ge 4
@@ -536,7 +536,7 @@ complete -c sshc -f -n '__sshc_prefix info' -a '(command sshc ssh --list 2>/dev/
 complete -c sshc -f -n '__sshc_prefix open' -a '(command sshc ssh --list 2>/dev/null)'
 complete -c sshc -f -n '__sshc_prefix terminal create' -a 'shell ssh'
 complete -c sshc -f -n '__sshc_prefix terminal create ssh' -a '(command sshc ssh --list 2>/dev/null)'
-complete -c sshc -f -n '__sshc_prefix terminal list; or __sshc_prefix terminal profiles; or __sshc_prefix terminal waiting; or __sshc_prefix terminal undo-close; or __sshc_prefix terminal restore' -a '--help'
+complete -c sshc -f -n '__sshc_prefix terminal list; or __sshc_prefix terminal profiles; or __sshc_prefix terminal waiting; or __sshc_prefix terminal snippets; or __sshc_prefix terminal undo-close; or __sshc_prefix terminal restore' -a '--help'
 complete -c sshc -f -n '__sshc_prefix terminal restore' -a '--list --discard --start-programs'
 complete -c sshc -f -n '__sshc_prefix terminal show; or __sshc_prefix terminal read; or __sshc_prefix terminal send; or __sshc_prefix terminal press; or __sshc_prefix terminal wait; or __sshc_prefix terminal rename; or __sshc_prefix terminal move; or __sshc_prefix terminal close' -a 'self --help'
 complete -c sshc -f -n '__sshc_prefix terminal reconnect; or __sshc_prefix terminal stop-reconnect; or __sshc_prefix terminal forward; or __sshc_prefix terminal stop-forward; or __sshc_prefix terminal retry-forward' -a 'self --help'
@@ -590,7 +590,7 @@ complete -c sshc -f -n '__sshc_action workspace rename' -a '--auto'
 complete -c sshc -f -n '__sshc_action workspace move' -a '--before'
 complete -c sshc -f -n '__sshc_action workspace delete' -a '-y --yes --help'
 complete -c sshc -f -n '__sshc_action terminal read; and __sshc_min_words 4' -a '--cursor --limit'
-complete -c sshc -f -n '__sshc_action terminal send; and __sshc_min_words 4' -a '--text --no-enter'
+complete -c sshc -f -n '__sshc_action terminal send; and __sshc_min_words 4' -a '--text --snippet --no-enter'
 complete -c sshc -f -n '__sshc_action terminal press; and __sshc_min_words 4' -a '{{TERMINAL_KEYS}}'
 complete -c sshc -f -n '__sshc_action terminal wait; and __sshc_min_words 4' -a '--for --timeout'
 complete -c sshc -f -n '__sshc_action terminal rename; and test (count (commandline -opc)) -eq 4' -a '--auto'

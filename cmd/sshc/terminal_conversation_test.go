@@ -58,7 +58,7 @@ func TestAnImageThatCannotBeSentIsRefusedBeforeItLeavesThisMachine(t *testing.T)
 	for image, kind := range map[string]string{
 		filepath.Join(directory, "missing.png"): "terminal_image_unreadable",
 		directory:                               "terminal_image_unreadable",
-		tooLarge:                                "request_body_too_large",
+		tooLarge:                                "terminal_image_too_large",
 	} {
 		run := terminalsInTwoWorkspaces().run(t, "terminal", "attach-image", "self", image, "--json")
 		if run.code == 0 || len(run.changes) != 0 || !strings.Contains(run.stdout, kind) {

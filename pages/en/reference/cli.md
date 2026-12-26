@@ -333,6 +333,17 @@ A session opened with `create` goes into the hidden Agents [workspace](/en/featu
 
 `read` returns a scrollback cursor and warns when an older position has already been discarded. `send` and `press` check the current process generation to avoid sending to a replacement process.
 
+`send --snippet` sends a saved [snippet](/en/terminal/commands). Name it by the ID or the name that `sshc terminal snippets` lists.
+
+```sh
+sshc terminal snippets
+sshc terminal send <session-id> --snippet deploy branch=main
+```
+
+- Put the values of its variables after it as `name=value`. Variables you leave out take their defaults.
+- A snippet with a secret variable cannot be sent unless that value may be left out, because other processes on the same machine can see command arguments. Send it from the web UI.
+- A snippet made of steps cannot be sent, because its steps run only when a connection starts.
+
 `press` presses keys in order, for programs that wait for a key rather than a line, such as editors, pagers, and prompts with choices.
 
 - The keys are `Escape`, `Enter`, `Tab`, `Space`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `F1` to `F12`, and single characters such as `y` or `1`.

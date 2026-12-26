@@ -9,10 +9,13 @@ import (
 	"sshc/internal/terminal"
 )
 
-// terminalInput は、セッションへ送るコマンドかキーのどちらかである。
+// terminalInput は、セッションへ送るコマンド、保存したスニペット、キーのうちの1つである。
 type terminalInput struct {
-	command *string
-	// submit は、command のあとに Enter を送るか。keys には付けない。
+	command   *string
+	snippetID *string
+	// inputs は、スニペットの変数の値である。
+	inputs map[string]string
+	// submit は、command とスニペットのあとに Enter を送るか。keys には付けない。
 	submit *bool
 	keys   *[]string
 }
@@ -22,9 +25,13 @@ func sendTerminalInput(
 	ctx context.Context, engine *engineAPI, session api.TerminalSession, input terminalInput,
 ) (api.TerminalCommandResult, error) {
 	target := api.TerminalCommandTargetRequest{TargetId: "cli", SessionId: session.Id}
+	inputs := input.inputs
+	if inputs == nil {
+		inputs = map[string]string{}
+	}
 	request := api.TerminalCommandPreviewRequest{
-		Command: input.command, Submit: input.submit, Keys: input.keys,
-		Inputs: map[string]string{}, Targets: []api.TerminalCommandTargetRequest{target},
+		Command: input.command, SnippetId: input.snippetID, Submit: input.submit, Keys: input.keys,
+		Inputs: inputs, Targets: []api.TerminalCommandTargetRequest{target},
 	}
 	var preview api.TerminalCommandPreview
 	if err := engine.sendJSON(ctx, http.MethodPost, "/api/v1/terminal/commands/preview", request, &preview); err != nil {
@@ -35,7 +42,7 @@ func sendTerminalInput(
 		return api.TerminalCommandResult{}, errEngineInvalidResponse
 	}
 	dispatch := api.TerminalCommandDispatchRequest{
-		Command: request.Command, Submit: request.Submit, Keys: request.Keys,
+		Command: request.Command, SnippetId: request.SnippetId, Submit: request.Submit, Keys: request.Keys,
 		Inputs: request.Inputs, Targets: request.Targets, Evidence: preview.Evidence,
 	}
 	var response api.TerminalCommandDispatchResponse

@@ -341,6 +341,17 @@ sshc terminal close <session-id>
 
 `read`では、保持しているスクロールバックと次回指定する読み取り位置を取得できます。指定した位置の出力がすでに破棄されている場合は、現在保持している先頭から返し、そのことを警告に含めます。`send`と`press`は、確認後にセッション内のプロセスが入れ替わっていた場合には何も送信しません。
 
+`send --snippet`は、保存した[スニペット](/terminal/commands)を送信します。スニペットは、`sshc terminal snippets`で表示されるIDか名前で指定します。
+
+```sh
+sshc terminal snippets
+sshc terminal send <session-id> --snippet deploy branch=main
+```
+
+- 変数の値は、`名前=値`の形で後ろに並べます。省略した変数には既定値を使用します。
+- シークレットの変数があるスニペットは、値を省略できる場合を除いて送信できません。引数に書いた値は、同じマシンのほかのプロセスから見えるためです。画面から送信してください。
+- 手順で構成されたスニペットは、接続の開始時だけに実行されるため、送信できません。
+
 `press`は、キーを順番に押します。エディタやページャー、選択肢を表示しているプログラムのように、1行の入力ではなくキーを待つものに使います。
 
 - 使用できるキーは、`Escape`、`Enter`、`Tab`、`Space`、`Backspace`、`Insert`、`Delete`、`Home`、`End`、`PageUp`、`PageDown`、`ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`、`F1`〜`F12`と、`y`や`1`のような1文字です。

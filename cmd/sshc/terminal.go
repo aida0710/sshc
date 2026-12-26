@@ -85,6 +85,8 @@ func executeTerminal(ctx context.Context, engine *engineAPI, called terminalInvo
 		return createTerminalSession(ctx, engine, called)
 	case terminalProfiles:
 		return listShellProfiles(ctx, engine)
+	case terminalSnippets:
+		return listSavedSnippets(ctx, engine)
 	case terminalWaiting:
 		return listWaitingPrograms(ctx, engine)
 	case terminalRestore:
@@ -120,6 +122,9 @@ func executeOnTerminalSession(
 	case terminalRead:
 		return readTerminalControl(ctx, engine, session.Id, called.Cursor, called.Limit)
 	case terminalSend:
+		if called.Snippet.Selector != "" {
+			return sendTerminalSnippet(ctx, engine, session, called)
+		}
 		return sendTerminalInput(ctx, engine, session, terminalInput{command: &called.Text, submit: &called.Submit})
 	case terminalPress:
 		return sendTerminalInput(ctx, engine, session, terminalInput{keys: &called.Keys})
@@ -274,7 +279,13 @@ func classifyTerminalFailure(err error) commandFailure {
 	case errors.Is(err, errTerminalImageUnreadable):
 		return commandFailure{Kind: "terminal_image_unreadable", Retryable: false}
 	case errors.Is(err, errTerminalImageTooLarge):
-		return commandFailure{Kind: "request_body_too_large", Retryable: false}
+		return commandFailure{Kind: "terminal_image_too_large", Retryable: false}
+	case errors.Is(err, errSnippetNotFound):
+		return commandFailure{Kind: "snippet_not_found", Retryable: false}
+	case errors.Is(err, errSnippetAmbiguous):
+		return commandFailure{Kind: "snippet_ambiguous", Retryable: false}
+	case errors.Is(err, errSnippetSecretVariable):
+		return commandFailure{Kind: "snippet_secret_variable", Retryable: false}
 	case errors.Is(err, errTerminalCloseNotUndoable):
 		return commandFailure{Kind: "terminal_close_not_undoable", Retryable: false}
 	case errors.Is(err, errTerminalWorkspaceNotFound):
@@ -325,7 +336,19 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: that file is not a PNG, JPEG, GIF or WebP image")
 	case "terminal_image_unreadable":
 		fmt.Fprintln(stderr, "sshc: that image file cannot be read")
-	case "request_body_too_large":
+	case "snippet_not_found":
+		fmt.Fprintln(stderr, "sshc: no snippet has that ID or name; see sshc terminal snippets")
+	case "snippet_ambiguous":
+		fmt.Fprintln(stderr, "sshc: more than one snippet has that name; use its ID from sshc terminal snippets")
+	case "snippet_secret_variable":
+		fmt.Fprintln(stderr, "sshc: that snippet has a secret variable; send it from the web UI, because command arguments are visible to other processes")
+	case "snippet_steps_startup_only":
+		fmt.Fprintln(stderr, "sshc: that snippet is made of steps, which run only when a connection starts")
+	case "invalid_terminal_command":
+		fmt.Fprintln(stderr, "sshc: the engine cannot send that; a variable is missing, unknown, or has a value of another type")
+	case "terminal_command_insert_unsafe":
+		fmt.Fprintln(stderr, "sshc: --no-enter cannot send line breaks or other control characters")
+	case "terminal_image_too_large":
 		fmt.Fprintln(stderr, "sshc: that image file is too large; the limit is 20 MiB")
 	case "terminal_directory_unavailable":
 		fmt.Fprintln(stderr, "sshc: the working directory can be read only in a running local shell on Linux")

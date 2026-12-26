@@ -37,6 +37,7 @@ const (
 	terminalDirectory
 	terminalConversation
 	terminalAttachImage
+	terminalSnippets
 )
 
 type terminalInvocation struct {
@@ -67,6 +68,7 @@ type terminalInvocation struct {
 	// 画面の「Use automatic name」と同じく自動の名前へ戻す。
 	UnpinTitle bool
 	Text       string
+	Snippet    terminalSnippetRequest
 	Cursor     uint64
 	Limit      int
 	WaitFor    string
@@ -123,6 +125,7 @@ var terminalActions = map[string]terminalActionDefinition{
 	"directory":      {action: terminalDirectory, read: terminalJSONReader("terminal directory")},
 	"conversation":   {action: terminalConversation, read: readTerminalConversationOptions},
 	"attach-image":   {action: terminalAttachImage, read: readTerminalAttachImage},
+	"snippets":       {action: terminalSnippets, withoutSession: true, read: terminalJSONReader("terminal snippets")},
 	"restore":        {action: terminalRestore, withoutSession: true, read: readTerminalRestore},
 }
 
@@ -131,7 +134,7 @@ var (
 		valueOption("--cursor"), valueOption("--limit"), jsonOption,
 	}}
 	terminalSendOptions = commandOptions{command: "terminal send", options: []commandOption{
-		valueOption("--text"), switchOption("--no-enter"), jsonOption,
+		valueOption("--text"), valueOption("--snippet"), switchOption("--no-enter"), jsonOption,
 	}}
 	terminalWaitOptions = commandOptions{command: "terminal wait", options: []commandOption{
 		valueOption("--for"), valueOption("--timeout"), jsonOption,
@@ -216,18 +219,34 @@ func readTerminalReadOptions(args []string, parsed *terminalInvocation) error {
 }
 
 func readTerminalSendOptions(args []string, parsed *terminalInvocation) error {
-	arguments, err := terminalSendOptions.parseWithoutPositionals(args)
+	arguments, err := terminalSendOptions.parse(args)
 	if err != nil {
 		return err
 	}
-	text, found := arguments.value("--text")
-	if !found || text == "" {
-		return fmt.Errorf("terminal send requires a non-empty --text value")
-	}
-	parsed.Text = text
 	parsed.Submit = !arguments.has("--no-enter")
 	parsed.JSON = arguments.has("--json")
+	if arguments.has("--snippet") {
+		return readTerminalSnippet(arguments, parsed)
+	}
+	if len(arguments.positionals) != 0 {
+		return fmt.Errorf("terminal send does not take %q", arguments.positionals[0])
+	}
+	text, found := arguments.value("--text")
+	if !found || text == "" {
+		return fmt.Errorf("terminal send requires a non-empty --text value or --snippet")
+	}
+	parsed.Text = text
 	return nil
+}
+
+func readTerminalSnippet(arguments commandArguments, parsed *terminalInvocation) error {
+	selector, _ := arguments.value("--snippet")
+	if selector == "" || arguments.has("--text") {
+		return fmt.Errorf("terminal send requires either --text or --snippet with an ID or a name")
+	}
+	inputs, err := readSnippetInputs(arguments.positionals)
+	parsed.Snippet = terminalSnippetRequest{Selector: selector, Inputs: inputs}
+	return err
 }
 
 func readTerminalWaitOptions(args []string, parsed *terminalInvocation) error {
