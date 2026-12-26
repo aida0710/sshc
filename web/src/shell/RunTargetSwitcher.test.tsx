@@ -457,7 +457,7 @@ describe("RunTargetSwitcher", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Restart" }));
     const confirm = screen.getByRole("dialog", { name: "Restart the engine on r100?" });
-    expect(within(confirm).getByText("All 3 sessions running on r100 will end. A password-protected vault will lock.")).toBeInTheDocument();
+    expect(await within(confirm).findByText("All 3 sessions running on r100 will end. A password-protected vault will lock.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Restart" }));
 
     expect(control).toHaveBeenCalledWith("r100", "restart");
@@ -554,7 +554,7 @@ describe("EngineInfoDialog", () => {
     const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 1 }));
     const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
     const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running], maxSessions: 12 }).mockRejectedValueOnce(new Error("vault_locked"));
-    const terminalSessionsOf = vi.fn(() => ({ terminalSessions }));
+    const terminalSessionsOf = vi.fn(() => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["one"]) }));
     render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
     const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
     await within(dialog).findByText("v0.53.0");
@@ -572,6 +572,32 @@ describe("EngineInfoDialog", () => {
     expect(within(confirmation).queryByRole("list")).not.toBeInTheDocument();
     expect(within(confirmation).getByText("All 1 sessions running on r100 will end.")).toBeInTheDocument();
     expect(within(confirmation).getByRole("button", { name: "Stop" })).toBeEnabled();
+  });
+
+  it("says which sessions a restart of the run target ends, and that its local shells stay", async () => {
+    const user = userEvent.setup();
+    const status = vi.fn(async () => ({ alias: "r100", version: "v0.53.0", vault: true, unlocked: true, passwordless: true, sessions: 2 }));
+    const running = { id: "one", kind: "ssh", alias: "orchid", workspaceId: "default", title: "deploy", startedAt: "2026-10-28T09:00:00Z", state: "connected", problem: "" } as const;
+    const shell = { ...running, id: "two", kind: "shell", title: "notes" } as const;
+    const terminalSessions = vi.fn().mockResolvedValueOnce({ sessions: [running, shell], maxSessions: 12 }).mockResolvedValueOnce({ sessions: [shell], maxSessions: 12 });
+    const terminalSessionsOf = () => ({ terminalSessions, terminalKeptShells: vi.fn().mockResolvedValue(["two"]) });
+    render(<EngineInfoDialog alias="r100" targets={targets({ api: enginesApi({ status }) })} onClose={vi.fn()} terminalSessionsOf={terminalSessionsOf} />);
+    const dialog = screen.getByRole("dialog", { name: "Engine on r100" });
+    await within(dialog).findByText("v0.53.0");
+
+    await user.click(within(dialog).getByRole("button", { name: "Restart" }));
+    let confirmation = screen.getByRole("dialog", { name: "Restart the engine on r100?" });
+    const listed = await within(confirmation).findByRole("list", { name: "Sessions that end" });
+    expect(within(listed).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["deployorchid"]);
+    expect(within(confirmation).getByText("1 of the sessions running on r100 will end.")).toBeInTheDocument();
+    expect(within(confirmation).getByText("Local shells that stay open across the restart: 1")).toBeInTheDocument();
+    await user.click(within(confirmation).getByRole("button", { name: "Cancel" }));
+
+    await user.click(within(dialog).getByRole("button", { name: "Restart" }));
+    confirmation = screen.getByRole("dialog", { name: "Restart the engine on r100?" });
+    expect(await within(confirmation).findByText("Local shells that stay open across the restart: 1")).toBeInTheDocument();
+    expect(within(confirmation).queryByRole("list")).not.toBeInTheDocument();
+    expect(within(confirmation).queryByText(/will end/)).not.toBeInTheDocument();
   });
 
   it("keeps the version prompt and allows another update when the update fails", async () => {

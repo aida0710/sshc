@@ -277,6 +277,8 @@ func (run serviceRun) confirm(ctx context.Context) (bool, int) {
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
 		home: run.home, endingSessions: run.dependencies.endingSessions,
+		// install は、サービスの外で動く engine とも入れ替えるので、先に止める。シェルは残らない。
+		restarts: run.action == "restart",
 	})
 }
 

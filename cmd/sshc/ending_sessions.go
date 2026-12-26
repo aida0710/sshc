@@ -5,40 +5,54 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"sshc/internal/api"
 	"sshc/internal/app"
+	"sshc/internal/terminal"
 )
 
 // endingSessionsTimeout は、確認に出す一覧を待つ上限である。応答しない engine を起動し直すときにも使う
 // コマンドなので、一覧のために確認を待たせ続けない。手元の engine は、ふつう 1 秒もかけずに答える。
 const endingSessionsTimeout = 3 * time.Second
 
+// endingSessions は、engine が止まると終わるセッションである。
+type endingSessions struct {
+	running []api.TerminalSession
+	// keptByRestart は、running のうち、engine が起動し直すだけなら残るシェルの ID である。
+	keptByRestart []string
+}
+
 // endingSessionsReader は、home の engine が止まると終わるセッションを読む。
-type endingSessionsReader func(ctx context.Context, home string) ([]api.TerminalSession, error)
+type endingSessionsReader func(ctx context.Context, home string) (endingSessions, error)
 
 // readEndingSessions は、home の engine で動いているセッションを返す。終わったセッションは、もう失うものが
 // 無いので含めない。
-func readEndingSessions(ctx context.Context, home string) ([]api.TerminalSession, error) {
+func readEndingSessions(ctx context.Context, home string) (endingSessions, error) {
 	stateDir, err := app.StateDir(home)
 	if err != nil {
-		return nil, err
+		return endingSessions{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, endingSessionsTimeout)
 	defer cancel()
 	engine, err := openEngineAPI(ctx, stateDir, &http.Client{Timeout: connectTimeout})
 	if err != nil {
-		return nil, err
+		return endingSessions{}, err
 	}
 	defer func() { _ = engine.Close() }()
 	listed, err := terminalSessions(ctx, engine)
 	if err != nil {
-		return nil, err
+		return endingSessions{}, err
 	}
-	return runningSessions(listed.Sessions), nil
+	var kept api.TerminalKeptShells
+	if err := engine.getJSON(ctx, "/api/v1/terminal/kept-shells", &kept); err != nil {
+		// 更新の前の、この操作を持たない engine は、シェルを残さない。読めなかったときも、終わるものとして出す。
+		kept = api.TerminalKeptShells{}
+	}
+	return endingSessions{running: runningSessions(listed.Sessions), keptByRestart: kept.SessionIds}, nil
 }
 
 func runningSessions(sessions []api.TerminalSession) []api.TerminalSession {
@@ -51,12 +65,24 @@ func runningSessions(sessions []api.TerminalSession) []api.TerminalSession {
 	return running
 }
 
-// writeEndingSessions は、engine が止まると終わるセッションを、進めてよいかを尋ねる前に出す。作業中と、答えを
-// 待っているプログラムのあるセッションを先に並べる。動いているセッションが無いときと、一覧を読めないとき
-// （engine の停止中、Vault のロック中）は何も出さない。止まると終わることは、計画の文が言っている。
-func writeEndingSessions(ctx context.Context, stdout io.Writer, home string, read endingSessionsReader) {
-	sessions, err := read(ctx, home)
-	if err != nil || len(sessions) == 0 {
+// writeEndingSessions は、終わるセッションを、進めてよいかを尋ねる前に出す。restarts なら、起動し直しても残る
+// シェルは一覧から除いて、数だけを出す。どちらも無ければ何も出さない。
+func writeEndingSessions(stdout io.Writer, sessions endingSessions, restarts bool) {
+	ending := sessions.running
+	if restarts {
+		ending = slices.DeleteFunc(slices.Clone(ending), func(session api.TerminalSession) bool {
+			return slices.Contains(sessions.keptByRestart, session.Id)
+		})
+	}
+	writeSessionsThatEnd(stdout, ending)
+	if kept := len(sessions.running) - len(ending); kept > 0 {
+		fmt.Fprintf(stdout, "sshc: local shells that stay open when the engine restarts: %d\n", kept)
+	}
+}
+
+// writeSessionsThatEnd は、作業中と、答えを待っているプログラムのあるセッションを先に並べる。
+func writeSessionsThatEnd(stdout io.Writer, sessions []api.TerminalSession) {
+	if len(sessions) == 0 {
 		return
 	}
 	sort.SliceStable(sessions, func(i, j int) bool {
@@ -101,6 +127,9 @@ func unfinishedProgram(session api.TerminalSession) string {
 	program := "a program"
 	if status.App != nil && *status.App != "" {
 		program = *status.App
+		if name := terminal.ResumableProgramName(program); name != "" {
+			program = name
+		}
 	}
 	switch status.State {
 	case api.TerminalProgramStatusStateWorking:

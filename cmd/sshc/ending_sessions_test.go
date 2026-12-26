@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,20 +30,16 @@ func withProgramState(app string, state api.TerminalProgramStatusState) func(*ap
 	}
 }
 
-func endingSessionsOf(sessions ...api.TerminalSession) endingSessionsReader {
-	return func(context.Context, string) ([]api.TerminalSession, error) { return sessions, nil }
-}
-
 func TestEndingSessionsPutUnfinishedProgramsFirst(t *testing.T) {
 	alias := "pelican"
 	var stdout strings.Builder
-	writeEndingSessions(context.Background(), &stdout, "/home/test", endingSessionsOf(
+	writeEndingSessions(&stdout, endingSessions{running: []api.TerminalSession{
 		endingTestSession("~/src", nil),
-		endingTestSession("review", withProgramState("Claude Code", api.TerminalProgramStatusStateDone)),
+		endingTestSession("review", withProgramState("claude-code", api.TerminalProgramStatusStateDone)),
 		endingTestSession("logs", func(session *api.TerminalSession) { session.Alias = &alias }),
-		endingTestSession("fix the build", withProgramState("Claude Code", api.TerminalProgramStatusStateWorking)),
+		endingTestSession("fix the build", withProgramState("claude-code", api.TerminalProgramStatusStateWorking)),
 		endingTestSession("release", withProgramState("Codex", api.TerminalProgramStatusStateBlocked)),
-	))
+	}}, false)
 	want := `sshc: terminals running now, which end when the engine stops (5):
   fix the build  local shell, Claude Code is working
   release        local shell, Codex is waiting for an answer
@@ -57,46 +54,87 @@ func TestEndingSessionsPutUnfinishedProgramsFirst(t *testing.T) {
 
 func TestEndingSessionsUseTheNameShownInTheWebUI(t *testing.T) {
 	var stdout strings.Builder
-	writeEndingSessions(context.Background(), &stdout, "/home/test", endingSessionsOf(
+	writeEndingSessions(&stdout, endingSessions{running: []api.TerminalSession{
 		endingTestSession("zsh", func(session *api.TerminalSession) {
 			// プログラムが付けた名前には、ターミナルを操作する文字が入りうる。
 			session.Presentation = &api.TerminalPresentation{DisplayTitle: "vim ~/src\x1b[2J"}
 		}),
-	))
+	}}, false)
 	if output := stdout.String(); !strings.Contains(output, `vim ~/src\u001B[2J`) || strings.Contains(output, "zsh") {
 		t.Fatalf("output = %q", output)
 	}
 }
 
-func TestEndingSessionsSayNothingWhenThereIsNothingToList(t *testing.T) {
-	for name, read := range map[string]endingSessionsReader{
-		"no running terminal": endingSessionsOf(),
-		"the engine is stopped or its vault is locked": func(context.Context, string) ([]api.TerminalSession, error) {
-			return nil, errEngineVaultLocked
+func TestARestartListsOnlyTheTerminalsItEndsAndCountsTheShellsThatStay(t *testing.T) {
+	sessions := endingSessions{
+		running:       []api.TerminalSession{endingTestSession("logs", nil), endingTestSession("fix the build", nil), endingTestSession("notes", nil)},
+		keptByRestart: []string{"fix the build", "notes"},
+	}
+	for name, expected := range map[string]struct {
+		sessions endingSessions
+		restarts bool
+		want     string
+	}{
+		"a restart": {sessions: sessions, restarts: true, want: `sshc: terminals running now, which end when the engine stops (1):
+  logs  local shell
+sshc: local shells that stay open when the engine restarts: 2
+`},
+		"a restart that ends nothing": {
+			sessions: endingSessions{running: sessions.running[1:], keptByRestart: sessions.keptByRestart}, restarts: true,
+			want: "sshc: local shells that stay open when the engine restarts: 2\n",
 		},
+		"a stop": {sessions: sessions, want: `sshc: terminals running now, which end when the engine stops (3):
+  logs           local shell
+  fix the build  local shell
+  notes          local shell
+`},
+		"no running terminal": {restarts: true},
 	} {
 		var stdout strings.Builder
-		writeEndingSessions(context.Background(), &stdout, "/home/test", read)
-		if stdout.String() != "" {
-			t.Errorf("%s: %q", name, stdout.String())
+		writeEndingSessions(&stdout, expected.sessions, expected.restarts)
+		if stdout.String() != expected.want {
+			t.Errorf("%s: got\n%s\nwant\n%s", name, stdout.String(), expected.want)
 		}
 	}
 }
 
-func TestReadingEndingSessionsLeavesOutTheOnesThatAlreadyEnded(t *testing.T) {
+func TestTheQuestionIsAskedWithoutAListWhenTheTerminalsCannotBeRead(t *testing.T) {
+	var stdout strings.Builder
+	confirmed, code := confirmChange(context.Background(), changeConfirmation{
+		stdout: &stdout, stderr: io.Discard, home: "/home/test",
+		confirmer:      func(context.Context, string) (bool, error) { return true, nil },
+		endingSessions: func(context.Context, string) (endingSessions, error) { return endingSessions{}, errEngineVaultLocked },
+	})
+	if !confirmed || code != 0 || stdout.String() != "" {
+		t.Fatalf("confirmed=%v code=%d output=%q", confirmed, code, stdout.String())
+	}
+}
+
+// endingSessionsHome は、動いているセッションと終わったセッションを1つずつ持つ engine の home を作る。keptShells が
+// 空なら、残るシェルを答える操作を持たない、古い engine になる。
+func endingSessionsHome(t *testing.T, keptShells string) string {
+	t.Helper()
 	script := &engineAPIScript{t: t, statusBody: validEngineStatus()}
 	server := engineTestServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/api/v1/terminal/sessions" {
+		response.Header().Set("Content-Type", "application/json")
+		switch request.URL.Path {
+		case "/api/v1/terminal/sessions":
+		case "/api/v1/terminal/kept-shells":
+			if keptShells == "" {
+				response.WriteHeader(http.StatusNotFound)
+			}
+			_, _ = io.WriteString(response, keptShells)
+			return
+		default:
 			script.handler(response, request)
 			return
 		}
-		response.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(response).Encode(api.TerminalSessionList{Sessions: []api.TerminalSession{
 			endingTestSession("running", nil),
 			endingTestSession("ended", func(session *api.TerminalSession) { session.Exited = &api.TerminalExit{} }),
 		}})
 	}))
-	defer server.Close()
+	t.Cleanup(server.Close)
 	home := t.TempDir()
 	stateDir, err := app.StateDir(home)
 	if err != nil {
@@ -106,9 +144,19 @@ func TestReadingEndingSessionsLeavesOutTheOnesThatAlreadyEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestHandoff(t, stateDir, server.URL)
+	return home
+}
 
-	sessions, err := readEndingSessions(context.Background(), home)
-	if err != nil || len(sessions) != 1 || sessions[0].Title != "running" {
+func TestReadingEndingSessionsLeavesOutTheOnesThatAlreadyEnded(t *testing.T) {
+	sessions, err := readEndingSessions(context.Background(), endingSessionsHome(t, `{"sessionIds":["running"]}`))
+	if err != nil || len(sessions.running) != 1 || sessions.running[0].Title != "running" || !slices.Equal(sessions.keptByRestart, []string{"running"}) {
+		t.Fatalf("sessions = %#v, %v", sessions, err)
+	}
+}
+
+func TestAnEngineThatCannotSayWhichShellsStayIsReadAsKeepingNone(t *testing.T) {
+	sessions, err := readEndingSessions(context.Background(), endingSessionsHome(t, ""))
+	if err != nil || len(sessions.running) != 1 || len(sessions.keptByRestart) != 0 {
 		t.Fatalf("sessions = %#v, %v", sessions, err)
 	}
 }
@@ -161,25 +209,33 @@ func TestCommandsThatStopTheEngineListTheTerminalsBeforeAsking(t *testing.T) {
 		shownWhenAsked = stdout.String()
 		return false, nil
 	}
-	read := func(_ context.Context, home string) ([]api.TerminalSession, error) {
+	read := func(_ context.Context, home string) (endingSessions, error) {
 		if home != "/home/test" {
 			t.Errorf("read the sessions of %q", home)
 		}
-		return []api.TerminalSession{endingTestSession("fix the build", nil)}, nil
+		return endingSessions{
+			running:       []api.TerminalSession{endingTestSession("fix the build", nil), endingTestSession("notes", nil)},
+			keptByRestart: []string{"notes"},
+		}, nil
 	}
+	// install は engine を先に止め、disable は止めたままにするので、どちらもシェルを残さない。
+	stopsShells := map[string]bool{"service install": true, "service disable": true}
 	for name, command := range engineStoppingCommands(false, confirm, read) {
 		stdout.Reset()
 		shownWhenAsked = ""
 		if code := command(&stdout); code != 0 || !strings.Contains(shownWhenAsked, "fix the build") {
 			t.Errorf("%s: code=%d shown before asking = %q", name, code, shownWhenAsked)
 		}
+		if listed := strings.Contains(shownWhenAsked, "notes"); listed != stopsShells[name] {
+			t.Errorf("%s: the shell that a restart keeps is listed = %v: %q", name, listed, shownWhenAsked)
+		}
 	}
 }
 
 func TestCommandsThatSkipTheQuestionDoNotReadTheTerminals(t *testing.T) {
-	read := func(context.Context, string) ([]api.TerminalSession, error) {
+	read := func(context.Context, string) (endingSessions, error) {
 		t.Error("the terminals were read although nobody was asked")
-		return nil, errors.New("must not read")
+		return endingSessions{}, errors.New("must not read")
 	}
 	for name, command := range engineStoppingCommands(true, nil, read) {
 		if code := command(io.Discard); code != 0 {

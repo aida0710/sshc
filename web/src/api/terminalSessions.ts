@@ -80,11 +80,16 @@ export type TerminalSessionsApi = {
   // もの）を、セッションのシェルが動くマシンのファイルに書き、その場所を返す。セッションの前面に Claude Code が
   // いなければ null。
   attachTerminalSessionConversationImage(id: string, image: Blob): Promise<string | null>;
+  // terminalKeptShells は、エンジンが起動し直しても残るローカルのシェルの、セッションの ID を返す。この操作を持たない
+  // 古いエンジンでは失敗する。
+  terminalKeptShells(): Promise<string[]>;
   // shellProfiles lists the shells this engine can open: a run target's own,
   // not this machine's.
   shellProfiles(): Promise<LocalShellProfileList>;
 };
 
+// その操作のパスを持たない、古いエンジンの答えのコード。
+const missingOperationCodes = ["not_found", "request_failed"];
 // 閉じたセッションを戻せない、予期した理由。画面がその場で理由を言うので、共通の失敗の知らせは出さない。
 const undoCloseRefusalCodes = ["terminal_close_not_undoable", "terminal_session_limit"];
 // The engine cannot say where a session's program works; the caller falls back
@@ -98,7 +103,7 @@ const noClaudeCodeCode = "terminal_conversation_unavailable";
 // セッションに読める会話が無いと、エンジンが答えたときのコード。画面はターミナルだけを出す。この操作より古い
 // エンジンには、この操作のパスが無い。エンジンに聞けなかったとき（回線や接続先への SSH が切れているあいだ）は、会話が
 // 無くなったとは言えないので、ここには含めず、読み手に失敗として渡す。
-const noConversationCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", "not_found", "request_failed"];
+const noConversationCodes = ["terminal_conversation_unavailable", "terminal_session_not_found", ...missingOperationCodes];
 
 function validateTerminalSessionList(value: unknown): TerminalSessionList {
   return validateOpenAPISchema<TerminalSessionList>("TerminalSessionList", value);
@@ -273,6 +278,13 @@ export function createTerminalSessionsApi(base: string, streamPath: string, read
         { method: "POST" },
         { locallyHandledCodes: undoCloseRefusalCodes },
       ));
+    },
+    async terminalKeptShells() {
+      const kept = validateOpenAPISchema<components["schemas"]["TerminalKeptShells"]>("TerminalKeptShells", await apiClient.read(
+        `${base}/kept-shells`,
+        { ...readOptions(reads), locallyHandledCodes: [...missingOperationCodes, ...unattendedRequest.locallyHandledCodes] },
+      ));
+      return kept.sessionIds;
     },
     async shellProfiles() {
       return validateShellProfiles(await apiClient.read(`${base}/shell-profiles`, readOptions(reads)));

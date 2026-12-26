@@ -1220,6 +1220,37 @@ paths:
         "500": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/engines/{alias}/terminal/kept-shells:
+    get:
+      operationId: remoteEngineTerminalKeptShells
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: The local shells that stay open when the engine restarts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TerminalKeptShells'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+      parameters:
+      - name: alias
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
   /api/v1/engines/{alias}/terminal/shell-profiles:
     get:
       operationId: remoteEngineListLocalShellProfiles
@@ -2101,6 +2132,21 @@ paths:
         '502':
           $ref: '#/components/responses/Problem'
       description: Forwarded unchanged to the same terminal operation of the remote engine added as {alias}.
+  /api/v1/terminal/kept-shells:
+    get:
+      operationId: terminalKeptShells
+      description: >-
+        The local shells that stay open when the engine restarts. Only an engine under the Linux user service keeps
+        any. Every other session ends with the restart.
+      responses:
+        "200":
+          description: The local shells that stay open when the engine restarts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalKeptShells" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/terminal/shell-profiles:
     get:
       operationId: listLocalShellProfiles
@@ -6298,6 +6344,16 @@ components:
       properties:
         id: { type: string, maxLength: 128 }
         status: { $ref: "#/components/schemas/TerminalProgramStatus" }
+    # エンジンが起動し直しても残るローカルのシェルの、セッションの ID。
+    TerminalKeptShells:
+      type: object
+      additionalProperties: false
+      required: [sessionIds]
+      properties:
+        sessionIds:
+          type: array
+          maxItems: 200
+          items: { type: string, minLength: 1, maxLength: 64 }
     # ユーザーを待っているプログラムの一覧。revision は、待ちが始まるか終わるたびに変わる印で、次に尋ねるときの after に
     # そのまま使う。
     TerminalWaitingPrograms:

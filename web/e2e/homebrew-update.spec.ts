@@ -55,7 +55,7 @@ test("confirms Homebrew updates, streams brew's output while it runs and shows t
   const confirmation = page.getByRole("dialog", { name: "Update sshc?" });
   await expect(confirmation).toContainText("Homebrew");
   await expect(confirmation).toContainText("A newer version may be installed");
-  await expect(confirmation).toContainText("disconnects all terminals and file transfers");
+  await expect(confirmation).toContainText("disconnects terminals and file transfers");
   await expect(confirmation.getByRole("button", { name: "Update sshc", exact: true })).toBeEnabled();
   expect(started).toBe(false);
   if (process.env.SSHC_VISUAL_DIR !== undefined) {
