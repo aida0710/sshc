@@ -64,6 +64,10 @@ func (h TerminalHandlers) Restore(c *echo.Context) error {
 		}
 		result.Opened++
 	}
+	// 申し出が無くても呼べるので、答えたときだけ書く。
+	if len(offer) > 0 {
+		c.Logger().Info("terminals of the previous engine were reopened", "opened", result.Opened, "failed", result.Failed)
+	}
 	return c.JSON(http.StatusOK, result)
 }
 
@@ -74,8 +78,12 @@ func (h TerminalHandlers) restartsPrograms() bool {
 
 // DeclineRestore ends the offer without opening anything.
 func (h TerminalHandlers) DeclineRestore(c *echo.Context) error {
+	offered := len(h.RestoreOffers.Offer())
 	if err := h.RestoreOffers.Decline(); err != nil {
 		return unexpectedProblem(c, "terminal_restore_failed", err)
+	}
+	if offered > 0 {
+		c.Logger().Info("reopening the terminals of the previous engine was declined", "terminals", offered)
 	}
 	return c.NoContent(http.StatusNoContent)
 }

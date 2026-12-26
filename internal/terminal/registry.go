@@ -88,6 +88,9 @@ type Registry struct {
 	// （blocked_program.go）。聞き手がいなければ nil。セッションの mutex の中で走るので、すぐに戻り、セッションを
 	// 呼んではならない。
 	ProgramBlocked func(BlockedProgramChange)
+	// SessionChanged は、セッションを開いた、つながった、切れた、終わったことを知らされる（session_events.go）。
+	// 聞き手がいなければ nil。どの mutex も持たずに呼ぶ。
+	SessionChanged func(SessionEvent)
 	// OpenLog は、セッションを開くときにそのログを開く。設定がそのセッションのログを残さないなら nil を返す
 	// （internal/sessionlog）。セッションごとに尋ねるので、設定の変更は次のセッションから効く。
 	OpenLog func(LogTarget) (OutputLog, error)
@@ -284,6 +287,7 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		preferGeneratedTitle: r.PreferGeneratedTitle,
 		now:                  r.now,
 		programBlocked:       r.noteBlockedProgram,
+		sessionChanged:       r.noteSessionEvent,
 		network:              r.Network,
 		networkRetry:         r.NetworkRetryInterval,
 		tmuxSession:          tmuxSession,
@@ -321,6 +325,7 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 		return nil, ErrShuttingDown
 	}
 	r.prune()
+	session.reportEvent(SessionEvent{Kind: SessionOpened})
 	session.openLog(r.OpenLog)
 	session.observeProcess(StateConnecting, "")
 	session.startPump(r.now)

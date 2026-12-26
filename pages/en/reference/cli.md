@@ -81,6 +81,14 @@ A definition that an older sshc wrote for this installation is rewritten to the 
 
 Background output is appended to `~/.ssh/sshc/logs/engine.log` (`%USERPROFILE%\.ssh\sshc\logs\engine.log` on Windows). If it exceeds 5 MiB before startup, it replaces `engine.log.1`. The directory and files are private to the user and excluded from encrypted sync. If the engine exits before it is ready, the CLI reports its exit code and the last 20 log lines.
 
+With `sshc service install` on Linux, the log goes to the systemd journal. To read it without the lines that programs in your terminals write there, run:
+
+```sh
+journalctl --user -u sshc.service _COMM=sshc
+```
+
+The log records when each terminal was opened, connected, lost its connection, and ended, and why the engine stopped. On the line for an ended terminal, `endedBy` is `itself`, `user` (you closed it), or `engine stop`. A terminal that was killed has `signal=killed`. Terminal names, working directories, input, and output are not recorded.
+
 `sshc engine` runs in the foreground. `--background` is used by services and background starts: it releases the console on Windows and appends stdout, stderr, and logs to the log file above. `sshc engine --port <n>` (1024–65535) pins the listening port. `sshc version` (`-v`, `--version`) prints this binary's version, and `sshc vault status` prints the same table as `sshc status` with the vault state.
 
 `sshc status` prints two notices to stderr after the table: when the engine's version differs from this `sshc` (an older engine is still running after an update), and, on Linux and macOS, when a service is registered but the engine runs outside it. `sshc restart` fixes both. `--json` does not include them.

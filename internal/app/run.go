@@ -456,6 +456,7 @@ func Run(ctx context.Context, dependencies Dependencies, version string) error {
 		return errors.Join(err, built.unwind(dependencies))
 	case <-asked.Done():
 		// シグナルと API 要求には同じ停止処理を使用する。
+		logStopping(dependencies.Logger, ctx, built.terminals)
 		return stop(nil)
 	}
 }
