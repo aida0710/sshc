@@ -1,0 +1,42 @@
+{
+  "about": [
+    "キーの名前と、そのキーが送る列の例である。",
+    "Goの側（internal/terminal/key_sequences_test.go）は、コマンド（sshc terminal press）が送る列を確かめる。",
+    "画面の側（web/src/keybar/keySequenceExamples.test.ts）は、キーバーが同じ列を送ることを確かめる。"
+  ],
+  "examples": [
+    {"key": "Escape", "applicationCursorKeys": false, "sequence": "\u001b"},
+    {"key": "Alt+Escape", "applicationCursorKeys": false, "sequence": "\u001b\u001b"},
+    {"key": "Enter", "applicationCursorKeys": false, "sequence": "\r"},
+    {"key": "Alt+Enter", "applicationCursorKeys": false, "sequence": "\u001b\r"},
+    {"key": "Tab", "applicationCursorKeys": false, "sequence": "\t"},
+    {"key": "Shift+Tab", "applicationCursorKeys": false, "sequence": "\u001b[Z"},
+    {"key": "Backspace", "applicationCursorKeys": false, "sequence": "\u007f"},
+    {"key": "Ctrl+Backspace", "applicationCursorKeys": false, "sequence": "\b"},
+    {"key": "Ctrl+C", "applicationCursorKeys": false, "sequence": "\u0003"},
+    {"key": "Ctrl+R", "applicationCursorKeys": false, "sequence": "\u0012"},
+    {"key": "Alt+Ctrl+C", "applicationCursorKeys": false, "sequence": "\u001b\u0003"},
+    {"key": "ArrowUp", "applicationCursorKeys": false, "sequence": "\u001b[A"},
+    {"key": "ArrowDown", "applicationCursorKeys": false, "sequence": "\u001b[B"},
+    {"key": "ArrowRight", "applicationCursorKeys": false, "sequence": "\u001b[C"},
+    {"key": "ArrowLeft", "applicationCursorKeys": false, "sequence": "\u001b[D"},
+    {"key": "Home", "applicationCursorKeys": false, "sequence": "\u001b[H"},
+    {"key": "End", "applicationCursorKeys": false, "sequence": "\u001b[F"},
+    {"key": "Shift+ArrowUp", "applicationCursorKeys": false, "sequence": "\u001b[1;2A"},
+    {"key": "Ctrl+ArrowLeft", "applicationCursorKeys": false, "sequence": "\u001b[1;5D"},
+    {"key": "Ctrl+Shift+ArrowRight", "applicationCursorKeys": false, "sequence": "\u001b[1;6C"},
+    {"key": "PageUp", "applicationCursorKeys": false, "sequence": "\u001b[5~"},
+    {"key": "Shift+PageDown", "applicationCursorKeys": false, "sequence": "\u001b[6;2~"},
+    {"key": "Insert", "applicationCursorKeys": false, "sequence": "\u001b[2~"},
+    {"key": "Ctrl+Delete", "applicationCursorKeys": false, "sequence": "\u001b[3;5~"},
+    {"key": "F1", "applicationCursorKeys": false, "sequence": "\u001bOP"},
+    {"key": "Ctrl+Alt+F2", "applicationCursorKeys": false, "sequence": "\u001b[1;7Q"},
+    {"key": "F5", "applicationCursorKeys": false, "sequence": "\u001b[15~"},
+    {"key": "F12", "applicationCursorKeys": false, "sequence": "\u001b[24~"},
+    {"key": "ArrowUp", "applicationCursorKeys": true, "sequence": "\u001bOA"},
+    {"key": "Home", "applicationCursorKeys": true, "sequence": "\u001bOH"},
+    {"key": "Alt+ArrowLeft", "applicationCursorKeys": true, "sequence": "\u001b[1;3D"},
+    {"key": "PageDown", "applicationCursorKeys": true, "sequence": "\u001b[6~"},
+    {"key": "F1", "applicationCursorKeys": true, "sequence": "\u001bOP"}
+  ]
+}

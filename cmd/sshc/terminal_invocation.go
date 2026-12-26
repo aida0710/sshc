@@ -18,6 +18,7 @@ const (
 	terminalShow
 	terminalRead
 	terminalSend
+	terminalPress
 	terminalWait
 	terminalCreate
 	terminalRename
@@ -38,6 +39,8 @@ type terminalInvocation struct {
 	Selector string
 	Kind     string
 	Alias    string
+	// Keys は、press で順に押すキーの名前である。
+	Keys []string
 	// Workspace は --workspace の値（ワークスペースの ID か名前）である。create では、空なら
 	// 非表示の agents に入れる。LLM などがコマンドで開いた接続を、画面の一覧に混ぜない。
 	Workspace string
@@ -94,6 +97,7 @@ var terminalActions = map[string]terminalActionDefinition{
 	"show":           {action: terminalShow, read: terminalJSONReader("terminal show")},
 	"read":           {action: terminalRead, read: readTerminalReadOptions},
 	"send":           {action: terminalSend, read: readTerminalSendOptions},
+	"press":          {action: terminalPress, read: readTerminalPress},
 	"wait":           {action: terminalWait, read: readTerminalWaitOptions},
 	"create":         {action: terminalCreate, withoutSession: true, read: readTerminalCreate},
 	"rename":         {action: terminalRename, read: readTerminalRename},

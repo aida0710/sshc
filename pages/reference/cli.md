@@ -320,6 +320,8 @@ sshc terminal show <session-id> --json
 sshc terminal read <session-id> --cursor 0 --limit 4096 --json
 sshc terminal send <session-id> --text 'uptime' --json
 sshc terminal send <session-id> --text 'partial input' --no-enter
+sshc terminal press <session-id> Ctrl+C
+sshc terminal press <session-id> ArrowDown ArrowDown Enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
@@ -337,7 +339,13 @@ sshc terminal close <session-id>
 
 `create`で開いたセッションは、既定で非表示の「エージェント」の[ワークスペース](/features/workspace)に入ります。LLMやスクリプトが開いた接続を、画面のサイドバーに表示しないためです。`--workspace`にワークスペースのIDか名前を指定すると、そのワークスペースに入れます。名前を変更していない「メイン」と「エージェント」は、画面に表示される名前（英語の画面ではMainとAgents）か、IDの`default`と`agents`で指定できます。`list`は、各セッションが入っているワークスペースのIDも表示します。
 
-`read`では、保持しているスクロールバックと次回指定する読み取り位置を取得できます。指定した位置の出力がすでに破棄されている場合は、現在保持している先頭から返し、そのことを警告に含めます。`send`は、確認後にセッション内のプロセスが入れ替わっていた場合には何も送信しません。
+`read`では、保持しているスクロールバックと次回指定する読み取り位置を取得できます。指定した位置の出力がすでに破棄されている場合は、現在保持している先頭から返し、そのことを警告に含めます。`send`と`press`は、確認後にセッション内のプロセスが入れ替わっていた場合には何も送信しません。
+
+`press`は、キーを順番に押します。エディタやページャー、選択肢を表示しているプログラムのように、1行の入力ではなくキーを待つものに使います。
+
+- 使用できるキーは、`Escape`、`Enter`、`Tab`、`Space`、`Backspace`、`Insert`、`Delete`、`Home`、`End`、`PageUp`、`PageDown`、`ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight`、`F1`〜`F12`と、`y`や`1`のような1文字です。
+- 前に`Ctrl+`、`Alt+`、`Shift+`を付けられます（`Ctrl+C`、`Shift+Tab`など）。
+- 1回に64個まで指定できます。知らないキーが1つでもあれば、何も送信しません。
 
 `rename`で設定した名前は固定され、プログラムが設定するタイトルでは変わりません。
 

@@ -6903,6 +6903,13 @@ components:
       properties:
         snippetId: { type: string }
         command: { type: string, minLength: 1, maxLength: 4095 }
+        # keys は、command と snippetId の代わりに、名前で押すキー（internal/terminal/key_sequences.go の KeyInput）。
+        # submit と inputs は付けられない。上限は terminal.MaxKeys。
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 32 }
         revealCommand:
           type: boolean
           description: Return the expanded command for an explicit insert, run, or copy action. Normal previews remain redacted.
@@ -6932,6 +6939,13 @@ components:
       properties:
         snippetId: { type: string }
         command: { type: string, minLength: 1, maxLength: 4095 }
+        # keys は、command と snippetId の代わりに、名前で押すキー（internal/terminal/key_sequences.go の KeyInput）。
+        # submit と inputs は付けられない。上限は terminal.MaxKeys。
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 32 }
         submit:
           type: boolean
           description: Send Enter after the command. Defaults to true.

@@ -4454,6 +4454,7 @@ export interface components {
         TerminalCommandPreviewRequest: {
             snippetId?: string;
             command?: string;
+            keys?: string[];
             /** @description Return the expanded command for an explicit insert, run, or copy action. Normal previews remain redacted. */
             revealCommand?: boolean;
             /** @description Issue a one-time execution token. Defaults to true; passive previews should set false. */
@@ -4470,6 +4471,7 @@ export interface components {
         TerminalCommandDispatchRequest: {
             snippetId?: string;
             command?: string;
+            keys?: string[];
             /** @description Send Enter after the command. Defaults to true. */
             submit?: boolean;
             inputs: {

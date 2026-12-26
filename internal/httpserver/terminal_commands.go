@@ -37,7 +37,7 @@ type terminalCommandDispatchResponse = api.TerminalCommandDispatchResponse
 
 func terminalCommandPreviewFromDispatch(r terminalCommandDispatchRequest) terminalCommandPreviewRequest {
 	return terminalCommandPreviewRequest{
-		SnippetId: r.SnippetId, Command: r.Command, Inputs: r.Inputs, Targets: r.Targets, Submit: r.Submit,
+		SnippetId: r.SnippetId, Command: r.Command, Keys: r.Keys, Inputs: r.Inputs, Targets: r.Targets, Submit: r.Submit,
 	}
 }
 
@@ -52,7 +52,9 @@ type plannedTerminalCommand struct {
 }
 
 type terminalCommandPlan struct {
-	command        snippets.PreparedCommand
+	command snippets.PreparedCommand
+	// keys は、コマンドの代わりに押すキーである。コマンドを送るなら nil。
+	keys           []string
 	targets        []plannedTerminalCommand
 	evidence       string
 	reviewEvidence string
@@ -65,9 +67,7 @@ func (h TerminalHandlers) commandPlan(request terminalCommandPreviewRequest) (te
 	if h.Snippets == nil || len(request.Targets) == 0 || len(request.Targets) > snippets.MaxTargets {
 		return terminalCommandPlan{}, snippets.ErrInvalidTarget
 	}
-	command, err := h.Snippets.PrepareTerminalCommand(snippets.CommandRequest{
-		SnippetID: stringValue(request.SnippetId), Command: stringValue(request.Command), Inputs: request.Inputs,
-	})
+	command, err := h.preparedInput(request)
 	if err != nil {
 		return terminalCommandPlan{}, err
 	}
@@ -82,6 +82,9 @@ func (h TerminalHandlers) commandPlan(request terminalCommandPreviewRequest) (te
 		submit = *request.Submit
 	}
 	plan := terminalCommandPlan{command: command, targets: make([]plannedTerminalCommand, 0, len(request.Targets)), submit: submit}
+	if request.Keys != nil {
+		plan.keys = *request.Keys
+	}
 	if !submit && containsControlCharacter(command.Command) {
 		plan.unsafeInsert = true
 	}
@@ -152,6 +155,8 @@ func terminalCommandProblem(c *echo.Context, err error) error {
 	switch {
 	case errors.Is(err, terminal.ErrCommandTooLarge):
 		return problem(c, http.StatusBadRequest, "terminal_command_too_large")
+	case errors.Is(err, terminal.ErrUnknownKey):
+		return problem(c, http.StatusBadRequest, "invalid_terminal_keys")
 	case errors.Is(err, terminal.ErrUnsafeInsert):
 		return problem(c, http.StatusBadRequest, "terminal_command_insert_unsafe")
 	case errors.Is(err, snippets.ErrStepsOnlyAtStartup):
@@ -240,7 +245,7 @@ func (h TerminalHandlers) DispatchCommand(c *echo.Context) error {
 		// The shell echoes what is typed, secret variables included; the session log must not keep them.
 		h.Registry.HideInLog(planned.target.ID, plan.command.Secrets)
 		writeContext, cancel := context.WithTimeout(c.Request().Context(), terminalCommandWriteTimeout)
-		err := h.Registry.WriteCommandInput(writeContext, planned.target, plan.command.Command, plan.submit)
+		err := h.writePlannedInput(writeContext, plan, planned.target)
 		cancel()
 		if err != nil {
 			result.Status = terminalCommandFailed

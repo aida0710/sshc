@@ -312,6 +312,8 @@ sshc terminal show <session-id> --json
 sshc terminal read <session-id> --cursor 0 --limit 4096 --json
 sshc terminal send <session-id> --text 'uptime' --json
 sshc terminal send <session-id> --text 'partial input' --no-enter
+sshc terminal press <session-id> Ctrl+C
+sshc terminal press <session-id> ArrowDown ArrowDown Enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
@@ -329,7 +331,13 @@ sshc terminal close <session-id>
 
 A session opened with `create` goes into the hidden Agents [workspace](/en/features/workspace) by default, so connections opened by LLMs and scripts stay out of the sidebar. `--workspace` puts it in another workspace, named by ID or name. Until they are renamed, the built-in Main and Agents workspaces go by the names the web UI shows (メイン and エージェント in Japanese) or by their IDs, `default` and `agents`. `list` also shows the workspace ID of each session.
 
-`read` returns a scrollback cursor and warns when an older position has already been discarded. `send` checks the current process generation to avoid sending to a replacement process.
+`read` returns a scrollback cursor and warns when an older position has already been discarded. `send` and `press` check the current process generation to avoid sending to a replacement process.
+
+`press` presses keys in order, for programs that wait for a key rather than a line, such as editors, pagers, and prompts with choices.
+
+- The keys are `Escape`, `Enter`, `Tab`, `Space`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `F1` to `F12`, and single characters such as `y` or `1`.
+- Put `Ctrl+`, `Alt+`, or `Shift+` in front, as in `Ctrl+C` or `Shift+Tab`.
+- One command takes up to 64 keys. If it does not know one of them, it sends nothing.
 
 A name set with `rename` is pinned, so titles that programs set no longer change it.
 

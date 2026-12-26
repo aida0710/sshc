@@ -2420,6 +2420,7 @@ type TerminalCommandDispatchRequest struct {
 	Command   *string           `json:"command,omitempty"`
 	Evidence  string            `json:"evidence"`
 	Inputs    map[string]string `json:"inputs"`
+	Keys      *[]string         `json:"keys,omitempty"`
 	SnippetId *string           `json:"snippetId,omitempty"`
 
 	// Submit Send Enter after the command. Defaults to true.
@@ -2453,7 +2454,8 @@ type TerminalCommandPreviewRequest struct {
 	Inputs                 map[string]string `json:"inputs"`
 
 	// IssueAction Issue a one-time execution token. Defaults to true; passive previews should set false.
-	IssueAction *bool `json:"issueAction,omitempty"`
+	IssueAction *bool     `json:"issueAction,omitempty"`
+	Keys        *[]string `json:"keys,omitempty"`
 
 	// RevealCommand Return the expanded command for an explicit insert, run, or copy action. Normal previews remain redacted.
 	RevealCommand *bool   `json:"revealCommand,omitempty"`
