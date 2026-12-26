@@ -18,6 +18,8 @@ var allowedToDialUnixSockets = []string{
 	"internal/keys/agent_unix.go",
 	// sshc 自身が作った VPN の中継のソケットを開く。鍵は渡さない。
 	"cmd/sshc/vpn_relay.go",
+	// systemd の知らせのソケットを開く。場所は、エンジンを起動した systemd が環境変数で渡したものだけを使う。鍵は渡さない。
+	"internal/shellhandover/service_notifier_linux.go",
 }
 
 func TestOnlyTheNamedFilesDialAUnixSocket(t *testing.T) {
@@ -72,7 +74,7 @@ func TestOnlyTheNamedFilesDialAUnixSocket(t *testing.T) {
 
 // dialsAUnixSocket は、その行が unix ソケットを開く呼び出しかを答える。
 func dialsAUnixSocket(line string) bool {
-	if !strings.Contains(line, `"unix"`) {
+	if !strings.Contains(line, `"unix"`) && !strings.Contains(line, `"unixgram"`) {
 		return false
 	}
 	return strings.Contains(line, "Dial(") || strings.Contains(line, "DialContext(") || strings.Contains(line, "DialUnix(")

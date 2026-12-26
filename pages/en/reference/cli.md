@@ -67,7 +67,7 @@ sshc update
 
 `sshc stop` asks the running engine to stop and waits for it to exit. Open terminals and transfers close. If no engine is running, it exits successfully. On Linux, macOS, and Windows, an enabled service starts the engine again at the next login; use `sshc service disable` to keep it stopped.
 
-`sshc restart` restarts the engine: under the service registered by `sshc service install` when there is one, otherwise in the background. Open terminals and transfers close, so it asks first. Add `--yes` to skip the prompt.
+`sshc restart` restarts the engine: under the service registered by `sshc service install` when there is one, otherwise in the background. Open terminals and transfers close, so it asks first. Under the Linux service, [local shells stay open](/en/guide/install#keep-local-shells-across-a-restart). Add `--yes` to skip the prompt.
 
 Before they ask, `sshc restart`, `sshc update`, and `sshc service install`, `restart`, and `disable` list the terminals that end when the engine stops. Terminals with a program that is working or waiting for an answer come first. The list is left out while the engine is stopped or the vault is locked.
 
@@ -87,7 +87,7 @@ With `sshc service install` on Linux, the log goes to the systemd journal. To re
 journalctl --user -u sshc.service _COMM=sshc
 ```
 
-The log records when each terminal was opened, connected, lost its connection, and ended, and why the engine stopped. On the line for an ended terminal, `endedBy` is `itself`, `user` (you closed it), or `engine stop`. A terminal that was killed has `signal=killed`. Terminal names, working directories, input, and output are not recorded.
+The log records when each terminal was opened, connected, lost its connection, and ended, and why the engine stopped. On the line for an ended terminal, `endedBy` is `itself`, `user` (you closed it), or `engine stop`. For a local shell kept across a restart, the log has `terminal handed over` and `terminal adopted`. A terminal that was killed has `signal=killed`. Terminal names, working directories, input, and output are not recorded.
 
 `sshc engine` runs in the foreground. `--background` is used by services and background starts: it releases the console on Windows and appends stdout, stderr, and logs to the log file above. `sshc engine --port <n>` (1024–65535) pins the listening port. `sshc version` (`-v`, `--version`) prints this binary's version, and `sshc vault status` prints the same table as `sshc status` with the vault state.
 
@@ -105,7 +105,7 @@ Interactive secrets such as the Vault master password display one `*` per typed 
 
 `install`, `restart`, `disable`, and `update` show the planned changes and ask for confirmation. Use `-y` or `--yes` only when automation must skip the prompt.
 
-`sshc service restart` refuses inactive, absent, unmanaged, outdated, or other-executable services with exit code 1. Restarting ends existing sessions and transfers. Success requires a verified engine handoff and status response. Linux and macOS also check the service PID; Windows checks that the handoff PID runs the registered executable. See [Installation](/en/guide/install) for recovery steps.
+`sshc service restart` refuses inactive, absent, unmanaged, outdated, or other-executable services with exit code 1. Restarting ends existing sessions and transfers; on Linux, local shells stay open. Success requires a verified engine handoff and status response. Linux and macOS also check the service PID; Windows checks that the handoff PID runs the registered executable. See [Installation](/en/guide/install) for recovery steps.
 
 `sshc vault change-password` validates the current password as soon as you press Enter, before asking for a new password. Passwordless Vaults skip the current-password prompt. Leave both the new password and confirmation empty to remove password protection. A change signs out every signed-in browser. `sshc vault lock` keeps a passwordless Vault unlocked; set a master password to enable locking. After upgrading the CLI, restart the engine to apply these changes.
 

@@ -12,6 +12,10 @@ const (
 	// SessionEnded のどちらかになる。
 	SessionConnectionLost SessionEventKind = "connection lost"
 	SessionEnded          SessionEventKind = "ended"
+	// SessionHandedOver は、起動し直すエンジンが、シェルを終わらせずに次のエンジンへ渡したことである。SessionAdopted は、
+	// 前のエンジンのシェルを引き継いだことで、SessionOpened の代わりに起きる。
+	SessionHandedOver SessionEventKind = "handed over"
+	SessionAdopted    SessionEventKind = "adopted"
 )
 
 // SessionEndCause は、セッションを終わらせたものである。

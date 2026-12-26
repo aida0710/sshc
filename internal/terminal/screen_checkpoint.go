@@ -41,6 +41,25 @@ func newScreenCheckpoint(size Size) screenCheckpoint {
 	return screenCheckpoint{sizes: []sizeChange{{at: 0, size: size}}}
 }
 
+// restoredScreenCheckpoint は、前のエンジンの output から続けるチェックポイントを作る。バッファが出力を手放して
+// いれば（Start が 0 より後ろ）、エミュレーターは必ず作る。手放した位置からつなぐ画面に、出すものが要る（snapshot）。
+func restoredScreenCheckpoint(output KeptOutput, size Size) screenCheckpoint {
+	checkpoint := newScreenCheckpoint(size)
+	if len(output.Sizes) > 0 {
+		checkpoint.sizes = make([]sizeChange, 0, len(output.Sizes))
+		for _, change := range output.Sizes {
+			checkpoint.sizes = append(checkpoint.sizes, sizeChange{at: change.At, size: change.Size})
+		}
+	}
+	if output.Start == 0 {
+		return checkpoint
+	}
+	checkpoint.emulator = checkpoint.makeEmulator()
+	_, _ = checkpoint.emulator.Write(output.Screen)
+	checkpoint.position = output.Start
+	return checkpoint
+}
+
 // sizesFrom は、位置 start の出力が書かれたときの大きさと、そのあとの変更を1つずつ返す。ブラウザが、出力を
 // 書かれたときの幅で流し直すのに要るものである（Replay.Sizes）。大きさは、バッファが持ついちばん古い出力まで
 // さかのぼるので、start が最初のものより古いことは無い。

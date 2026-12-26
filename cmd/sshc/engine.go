@@ -195,6 +195,7 @@ func runEngineApp(
 		KeyAgent:        parts.KeyAgent,
 		Lookup:          os.LookupEnv,
 		Environ:         os.Environ,
+		ShellHandover:   newShellHandover(logger),
 		ShutdownTimeout: dependencies.shutdownTimeout,
 
 		SFTPDownloadSpoolRoot: spoolRoot,

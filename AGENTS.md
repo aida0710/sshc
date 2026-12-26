@@ -50,10 +50,11 @@ pushの前に次を実行します。
 
 ## 設計の決まり
 
-- 下位互換は次の3つだけ持ちます。ほかに古い形式を読む処理は追加せず、見つけたら消します
+- 下位互換は次の4つだけ持ちます。ほかに古い形式を読む処理は追加せず、見つけたら消します
   - Vaultのschemaの移行（`internal/secret/migration.go`）
   - metadata.jsonのschemaの移行（`internal/application/metadata.go`）
   - リモートセッションのやり取りの互換の番号（`remoteengine.Compatibility`）
+  - 起動し直すsshcエンジンが次のsshcエンジンへ渡す状態の形式の番号（`shellhandover.FormatVersion`）。番号が違えば状態を読まず、シェルだけを引き継ぎます
 - 設定と編集の画面は、画面の下に固定した帯（`web/src/ui/DraftSaveBar.tsx`）でまとめて保存します。対象の画面は[docs/design.mdの「設定の置き場所」](docs/design.md#設定の置き場所)にあります
 - 角丸、フォントサイズ、重なりの順は[docs/design.mdの「見た目の境界」](docs/design.md#見た目の境界)の段階だけを、色はテーマのトークンだけを使います。直書きは`web/src/ui/`のテスト（`radius.test.ts`、`palette.test.ts`など）が検出します
 - Androidの画面に`FLAG_SECURE`を付けません（[docs/design.mdの「画面の境界」](docs/design.md#画面の境界)）。`internal/acceptance/android_shell_test.go`が検査します

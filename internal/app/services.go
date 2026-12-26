@@ -247,7 +247,6 @@ func newEngineServices(dependencies Dependencies) (*engineServices, error) {
 		// 読めない記録は開き直しを差し出さないだけで、エンジンは止めない。次の停止で書き直す。
 		dependencies.Logger.Warn("read the terminal sessions to reopen", "error", err)
 	}
-	logRestoreOffer(dependencies.Logger, services.terminalRestore)
 	services.sync, services.autoSync, err = buildSync(workspace, transactions, vault, snippetStore, dependencies)
 	if err != nil {
 		return nil, err
@@ -367,5 +366,8 @@ func buildTerminals(configService *application.Service, dependencies Dependencie
 		SessionChanged:       logSessionEvents(dependencies.Logger),
 	}
 
+	if dependencies.ShellHandover != nil {
+		terminals.Keeper = dependencies.ShellHandover
+	}
 	return terminals
 }

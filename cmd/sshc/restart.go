@@ -90,12 +90,9 @@ func (run restartRun) restartUnderService(ctx context.Context, manager engineSer
 	if confirmed, code := run.confirm(ctx); !confirmed {
 		return code
 	}
-	restarted := false
-	if !rewritesDefinition {
-		restarted, err = manager.RestartIfActive(ctx, executable)
-		if err != nil {
-			return writeServiceRestartFailure(ctx, run.environment.stderr, err)
-		}
+	restarted, err := restartRunningService(ctx, manager, runningServiceRestart{executable: executable, rewritesDefinition: rewritesDefinition})
+	if err != nil {
+		return writeServiceRestartFailure(ctx, run.environment.stderr, err)
 	}
 	if !restarted {
 		if err := run.startStoppedService(ctx, manager, executable); err != nil {
@@ -103,6 +100,28 @@ func (run restartRun) restartUnderService(ctx context.Context, manager engineSer
 		}
 	}
 	return run.reportRestarted(ctx)
+}
+
+// runningServiceRestart は、動いているサービスを起動し直すときの、登録する実行ファイルと、定義を書き直すかである。
+type runningServiceRestart struct {
+	executable         string
+	rewritesDefinition bool
+}
+
+// restartRunningService は、動いているサービスを、サービスの管理ツールに起動し直させる。サービスが動いていなければ
+// false を返す。
+//
+// 定義を書き直すときも、engine を API で先に止めない。先に止めた engine は、起動し直す途中だと分からず、ローカルのシェルを
+// 次の engine へ渡さずに終わらせる。
+func restartRunningService(ctx context.Context, manager engineServiceManager, restart runningServiceRestart) (bool, error) {
+	if !restart.rewritesDefinition {
+		return manager.RestartIfActive(ctx, restart.executable)
+	}
+	state, err := manager.Status(ctx)
+	if err != nil || state != serviceActive {
+		return false, err
+	}
+	return true, manager.Install(ctx, restart.executable)
 }
 
 // needsDefinitionRewrite は、sshc restart が進めてよい定義かを確かめ、定義を今の形に書き直す必要が

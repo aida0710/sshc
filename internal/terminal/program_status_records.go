@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -37,6 +38,11 @@ func (r *programStatusRecords) apply(report programStatusReport, at time.Time) {
 	if len(r.byID) > maxProgramStatusRecords {
 		r.dropLeastRecentlyUpdated()
 	}
+}
+
+// copied は、次のエンジンへ伝える記録の写しと、報告に振った最後の番号を返す。
+func (r *programStatusRecords) copied() (map[string]ProgramStatus, uint64) {
+	return maps.Clone(r.byID), r.updates
 }
 
 func (r *programStatusRecords) clear(id string) {
