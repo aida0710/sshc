@@ -9,7 +9,7 @@ import (
 
 // openShellInService は、サービスのエンジンでローカルのシェルを開き、出力を残し、裏で動くプログラムを1つ始める。
 // セッションの ID と2つの PID を、あとの観測のためにファイルに書く。ターミナルを開くには Vault が要るので、パスワードなしの
-// ものを作る。sshc vault create は端末からだけ読むので、script(1) の端末で空の行を渡す。
+// ものを作る。sshc vault create は TTY からだけ読むので、script(1) の TTY で空の行を渡す。
 const openShellInService = `
 (for line in password confirmation; do sleep 0.7; echo; done) | script -qec 'sshc vault create' /dev/null >/dev/null
 rm -f ~/shell.id ~/shell.pid ~/background.pid ~/answer

@@ -123,9 +123,10 @@ var androidFieldIntent = map[string]string{
 	"Updates":               "wired: 新しいリリースを調べる。入れるのはリリースページの APK から",
 
 	// 意図して空にする。
-	"Toolchain":  "absent: ssh-keygen が Android に居ない",
-	"KeyAgent":   "absent: ssh-agent が Android に居ない",
-	"SelfUpdate": "absent: アプリの更新はOSで行う",
+	"Toolchain":     "absent: ssh-keygen が Android に居ない",
+	"KeyAgent":      "absent: ssh-agent が Android に居ない",
+	"SelfUpdate":    "absent: アプリの更新はOSで行う",
+	"ShellHandover": "absent: シェルを預ける相手の systemd が Android に居ない。アプリのプロセスが終わると、シェルも終わる",
 
 	"StopEngine": "default: Run が自分で埋める。engine を止められるのは engine 自身だけである",
 	"Port":       "default: WebView は通知された URL を使うため、ポート番号を指定させない",
