@@ -41,7 +41,7 @@ sequenceDiagram
 ```
 
 - Existing output is not duplicated, and older scrollback retained only by the browser is not cleared.
-- If a long disconnect let required output fall out of the engine buffer, the terminal reports the gap.
+- If a long disconnect let required output fall out of the engine buffer, the terminal continues from the output still in the buffer. The missing part does not come back to the scrollback.
 - Both buffers stay in memory and are not written to the vault, backups, or sync snapshots. Terminal output reaches a file only when **Save a log of each session to a file** is on ([Session logs](#session-logs)).
 
 ## See connection progress

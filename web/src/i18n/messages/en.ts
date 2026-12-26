@@ -1388,8 +1388,6 @@ export const en = {
   "terminal.offlineGone": "The sshc engine no longer has this session",
   "terminal.offlineReconnectGaveUp": "Could not reconnect",
   "terminal.offlineReconnectStopped": "Reconnecting stopped",
-  "terminal.replayTruncated":
-    "Some output produced while the terminal link was offline is no longer in the engine replay buffer.",
   "terminal.outputSkipped":
     "Output came faster than this window could draw it, so the part no longer in the engine replay buffer was skipped.",
   "terminal.clipboardRefused": "The clipboard could not be accessed.",

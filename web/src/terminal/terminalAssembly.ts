@@ -329,10 +329,9 @@ export function assembleTerminal({ container, live, start, wiring }: {
       fitAndSync();
     },
     onReplay: (replay, resumed) => {
+      // 再生バッファに残っていない出力があっても（replay.truncated）知らせない。長く動かしたセッションや、スマホで
+      // アプリを裏に回していたあいだに出力が進んだセッションではいつものことで、知らされても取り戻せない。
       output.beginReplay(replay, { sized: !resumed });
-      // 知らせるのは、切れていたリンクが、そのあいだの出力を失ったときだけである。出し直した画面に無いのは、セッションの
-      // いちばん古い出力で、長く動かしたセッションではいつものことなので知らせない。
-      if (replay.truncated && resumed) wiring.notice(translate("terminal.replayTruncated"));
     },
     onSkipped: (screen) => {
       output.skip(screen);

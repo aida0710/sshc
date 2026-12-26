@@ -820,7 +820,8 @@ describe("TerminalView", () => {
     await waitFor(() => expect(screen.queryByText("Connected")).toBeNull());
   });
 
-  it("says that output from while the link was offline is gone when the engine no longer has it after reattaching", async () => {
+  it("goes on without a notice when the engine no longer has the output from while the link was offline", async () => {
+    const write = vi.spyOn(Terminal.prototype, "write");
     const ticket = renderView();
     await waitFor(() => expect(streams).toHaveLength(1));
     streams[0]!.handlers.onReplay({ start: 0, next: 0, end: 0, truncated: false });
@@ -833,7 +834,8 @@ describe("TerminalView", () => {
     await waitFor(() => expect(streams).toHaveLength(2));
     streams[1]!.handlers.onReplay({ start: 4096, next: 4096, end: 4096, truncated: true });
 
-    expect(await screen.findByText(/output produced while the terminal link was offline/)).toBeVisible();
+    await waitFor(() => expect(write).toHaveBeenCalledWith("\u0018", expect.any(Function)));
+    expect(screen.queryByText(/replay buffer/)).toBeNull();
   });
 
   it("restarts byte decoding when the replay starts after the session's oldest output", async () => {

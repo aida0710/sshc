@@ -12,7 +12,7 @@ import { swipe } from "./support/touchSwipe";
 const navigation = (page: Page) => page.locator("[data-app-navigation]");
 const connectionNotice = (page: Page) => page.locator("[data-offline-pill]");
 const closedSessionNotice = (page: Page) => page.locator("[data-closed-session-toast]");
-const shortNotice = (page: Page) => page.locator("[data-placement]").filter({ hasText: /while the terminal link was offline/ });
+const shortNotice = (page: Page) => page.locator("[data-placement]").filter({ hasText: /Output came faster than this window could draw it/ });
 
 // swipedAwayWithinMs は、払った知らせが消えるまでの上限である。短い知らせが時間で消える長さ（2.5秒）より短くして、
 // 払って消えたことを、時間で消えたことと見分ける。
@@ -38,9 +38,9 @@ async function swipeNotice(page: Page, notice: Locator, { across = 0, down = 0 }
   await swipe(page, from, { x: from.x + across, y: from.y + down });
 }
 
-// showShortNotice は、つながり直したときに、出力を失ったことを言う短い知らせを出す。
+// showShortNotice は、つながり直したときに、出力をスキップしたことを言う短い知らせを出す。
 async function showShortNotice(page: Page, installation: Installation): Promise<Locator> {
-  const link = await serveDroppableTerminal(page, { alias: "pelican", losesOutputWhileDropped: true });
+  const link = await serveDroppableTerminal(page, { alias: "pelican", skipsOutputOnReattach: true });
   await openApplication(page, installation);
   const terminal = await openTerminal(page);
   link.drop();
@@ -121,7 +121,7 @@ test("切れたターミナルの知らせは、下へ払っても消えない",
 });
 
 test("タッチ操作をマウスに固定すると、払っても知らせは付いてこない", async ({ page, installation }) => {
-  const link = await serveDroppableTerminal(page, { alias: "pelican", losesOutputWhileDropped: true });
+  const link = await serveDroppableTerminal(page, { alias: "pelican", skipsOutputOnReattach: true });
   await openApplication(page, installation);
   const terminal = await openTerminal(page);
   await fixTouchMode(terminal, "Use by mouse");
