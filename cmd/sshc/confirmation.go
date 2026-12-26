@@ -87,11 +87,19 @@ type changeConfirmation struct {
 	confirmer actionConfirmer
 	stdout    io.Writer
 	stderr    io.Writer
+	// home と endingSessions は、変更で止まる engine と、そのとき終わるセッションの読み方である。
+	// endingSessions が nil なら、一覧を出さない。
+	home           string
+	endingSessions endingSessionsReader
 }
 
 // confirmChange は、「Continue? [y/N]」で進めてよいかを尋ねる。進めないときは、終える
 // 終了コードを返す。ユーザーが断ったときは、何も変えていないと伝えて 0 で終える。
+// 尋ねる前に、終わるセッションを出す。尋ねずに進めるときは、見て決める人がいないので出さない。
 func confirmChange(ctx context.Context, confirmation changeConfirmation) (bool, int) {
+	if !confirmation.yes && confirmation.endingSessions != nil {
+		writeEndingSessions(ctx, confirmation.stdout, confirmation.home, confirmation.endingSessions)
+	}
 	confirmed, code := confirmAction(ctx, confirmation.yes, "Continue? [y/N] ", confirmation.confirmer, confirmation.stderr)
 	if code != 0 {
 		return false, code

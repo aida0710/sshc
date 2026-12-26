@@ -69,6 +69,8 @@ sshc update
 
 `sshc restart`は、sshcエンジンを再起動します。`sshc service install`で登録したサービスがあればサービスで、なければバックグラウンドで起動します。開いているターミナルや転送は終了するため、実行前に確認します。確認を省略するには`--yes`を付けます。
 
+`sshc restart`、`sshc update`、`sshc service install`・`restart`・`disable`の確認には、sshcエンジンが停止すると終了するターミナルの一覧を表示します。作業中のプログラムや、回答を待っているプログラムがあるターミナルを先頭に並べます。sshcエンジンの停止中と、Vaultのロック中は一覧を表示しません。
+
 | sshcエンジンの状態 | `sshc restart`の動作 |
 |---|---|
 | サービスで稼働中 | サービスを再起動します |

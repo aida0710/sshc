@@ -53,6 +53,8 @@ type serviceDependencies struct {
 	confirm    actionConfirmer
 	// engineStatus は、起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
+	// endingSessions は、確認に出す、engine が止まると終わるセッションを読む。
+	endingSessions endingSessionsReader
 	// stopEngine は、動いている engine を止めて、engine.lock が空くまで待つ。nil なら止めない。
 	stopEngine func(context.Context) error
 	// isEngineRunning は、home の engine が動いているかを返す。nil なら見ない。
@@ -66,6 +68,7 @@ func defaultServiceDependencies() serviceDependencies {
 		executable:      managedServiceExecutable,
 		confirm:         systemActionConfirmer,
 		engineStatus:    readEngineStatus,
+		endingSessions:  readEndingSessions,
 	}
 }
 
@@ -273,6 +276,7 @@ func (run serviceRun) disable(ctx context.Context, manager engineServiceManager)
 func (run serviceRun) confirm(ctx context.Context) (bool, int) {
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.stdout, stderr: run.stderr,
+		home: run.home, endingSessions: run.dependencies.endingSessions,
 	})
 }
 

@@ -15,6 +15,8 @@ type restartDependencies struct {
 	startBackground backgroundEngineStarter
 	// engineStatus は、起動した engine の Vault の状態を読み、次にすることを選ぶために使う。
 	engineStatus engineStatusReader
+	// endingSessions は、確認に出す、engine が止まると終わるセッションを読む。
+	endingSessions endingSessionsReader
 }
 
 func defaultRestartDependencies() restartDependencies {
@@ -24,6 +26,7 @@ func defaultRestartDependencies() restartDependencies {
 		confirm:         systemActionConfirmer,
 		startBackground: startBackgroundEngine,
 		engineStatus:    readEngineStatus,
+		endingSessions:  readEndingSessions,
 	}
 }
 
@@ -171,5 +174,6 @@ func (run restartRun) fail(ctx context.Context, err error) int {
 func (run restartRun) confirm(ctx context.Context) (bool, int) {
 	return confirmChange(ctx, changeConfirmation{
 		yes: run.yes, confirmer: run.dependencies.confirm, stdout: run.environment.stdout, stderr: run.environment.stderr,
+		home: run.environment.home, endingSessions: run.dependencies.endingSessions,
 	})
 }
