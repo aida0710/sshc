@@ -69,9 +69,13 @@ Print the resolved SSH target without connecting.
   sshc terminal rename <session-id> <title> [--json]
   sshc terminal rename <session-id> --auto [--json]
   sshc terminal close <session-id> [--json]
+
+A session ID may be shortened to a unique prefix of at least 8 characters.
+self stands for the terminal this command runs in, when that is a local shell
+opened by the running engine and not inside tmux or screen.
 `, Actions: []Action{
 		{Name: "list", Help: "usage:\n  sshc terminal list [--json]\n\nList terminals owned by the running engine.\n"},
-		{Name: "show", Help: "usage:\n  sshc terminal show <session-id> [--json]\n\nShow one terminal. The ID may be a unique lowercase hexadecimal prefix.\n"},
+		{Name: "show", Help: "usage:\n  sshc terminal show <session-id> [--json]\n\nShow one terminal. The ID may be a unique lowercase hexadecimal prefix, or\nself for the terminal this command runs in.\n"},
 		{Name: "read", Help: "usage:\n  sshc terminal read <session-id> [--cursor N] [--limit N] [--json]\n\nRead retained terminal output from a byte cursor.\n"},
 		{Name: "send", Help: "usage:\n  sshc terminal send <session-id> --text <text> [--no-enter] [--json]\n\nSend text to the current process generation. A carriage return is appended\nunless --no-enter is set.\n"},
 		{Name: "wait", Help: "usage:\n  sshc terminal wait <session-id> --for <state> [--timeout D] [--json]\n\nStates: connecting, connected, reconnecting, exited.\n"},

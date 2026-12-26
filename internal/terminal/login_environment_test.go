@@ -95,3 +95,14 @@ func TestLoginEnvironmentTellsProgramsTheTerminalNameTheUserChose(t *testing.T) 
 		}
 	}
 }
+
+// sshc のターミナルの中で sshc エンジンを起動すると、そのターミナルのセッションの ID が、以後に開くどのシェルにも
+// 継がれてしまう。シェルが自分のものとして読む ID は、開いたセッションのものだけにする。
+func TestLoginEnvironmentDropsTheSessionIDOfTheTerminalThatStartedTheEngine(t *testing.T) {
+	kept := LoginEnvironment([]string{"HOME=/Users/someone", "SSHC_SESSION_ID=0123456789abcdef0123456789abcdef"}, "dev", "")
+	for _, entry := range kept {
+		if strings.HasPrefix(entry, "SSHC_SESSION_ID=") {
+			t.Errorf("kept %q", entry)
+		}
+	}
+}

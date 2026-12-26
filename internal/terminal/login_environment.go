@@ -51,6 +51,8 @@ var launchingTerminalVariables = []string{
 	"COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "TERMINAL_EMULATOR", "TERMINFO",
 	"LC_TERMINAL", "LC_TERMINAL_VERSION", "COLORFGBG", "VTE_VERSION", "WINDOWID",
 	"WT_SESSION", "WT_PROFILE_ID",
+	// sshc のターミナルの中で sshcエンジンを起動したときの、そのターミナルのセッションである。
+	SessionIDVariable,
 }
 
 var launchingTerminalPrefixes = []string{"GHOSTTY_", "KITTY_", "WEZTERM_", "ALACRITTY_", "ITERM_", "KONSOLE_", "VSCODE_"}

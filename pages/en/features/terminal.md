@@ -690,10 +690,12 @@ On macOS and Linux, sshc supplies the terminal information needed by line editor
 
 | To | What is passed |
 | --- | --- |
-| Local shells | `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=sshc` and `TERM_PROGRAM_VERSION` |
+| Local shells | `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=sshc`, `TERM_PROGRAM_VERSION` and `SSHC_SESSION_ID` |
 | SSH hosts | `COLORTERM=truecolor`, which the host receives when its sshd lists it in `AcceptEnv`. A `COLORTERM` in `SetEnv` is sent instead |
 
 `TERM_PROGRAM` changes with the name chosen in the setting below.
+
+`SSHC_SESSION_ID` is the ID of the shell's own session. Programs running in the shell, such as Claude Code, can control their own session with `self` in [`sshc terminal`](/en/reference/cli#terminal-control).
 
 Local shells do not get the variables the terminal that started the engine set for itself (`TERM_PROGRAM`, the `GHOSTTY_` ones, Windows Terminal's `WT_SESSION` and so on).
 

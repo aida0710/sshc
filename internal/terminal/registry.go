@@ -235,8 +235,12 @@ func (r *Registry) Open(ctx context.Context, spec Spec) (*Session, error) {
 	}
 	open := spec.Open
 	if open == nil {
+		command := spec.Command
+		if spec.Kind == KindShell {
+			command = command.withSessionID(id)
+		}
 		open = func(ctx context.Context, size Size) (Process, error) {
-			return r.Start.Start(ctx, spec.Command, size)
+			return r.Start.Start(ctx, command, size)
 		}
 	}
 	process, err := open(creation, size)

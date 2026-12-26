@@ -690,10 +690,12 @@ macOSやLinuxでsshcエンジンを常駐起動した場合も、zshやfishの�
 
 | 宛先 | 渡すもの |
 | --- | --- |
-| ローカルシェル | `TERM=xterm-256color`、`COLORTERM=truecolor`、`TERM_PROGRAM=sshc`、`TERM_PROGRAM_VERSION` |
+| ローカルシェル | `TERM=xterm-256color`、`COLORTERM=truecolor`、`TERM_PROGRAM=sshc`、`TERM_PROGRAM_VERSION`、`SSHC_SESSION_ID` |
 | SSHの接続先 | `COLORTERM=truecolor`（接続先のsshdが`AcceptEnv`で受け入れる場合。`SetEnv`に`COLORTERM`があればその値） |
 
 `TERM_PROGRAM`は、次の設定で選んだ名前のものに変わります。
+
+`SSHC_SESSION_ID`は、そのシェルのセッションのIDです。シェルの中で動くClaude Codeなどは、[`sshc terminal`](/reference/cli#terminal操作)の`self`で自分のセッションを操作できます。
 
 sshcエンジンを起動したターミナルが設定した変数（`TERM_PROGRAM`、`GHOSTTY_`で始まるもの、Windows Terminalの`WT_SESSION`など）は渡しません。
 

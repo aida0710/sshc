@@ -315,8 +315,15 @@ sshc terminal send <session-id> --text 'partial input' --no-enter
 sshc terminal wait <session-id> --for connected --timeout 30s --json
 sshc terminal rename <session-id> deploy
 sshc terminal rename <session-id> --auto
+sshc terminal rename self deploy
 sshc terminal close <session-id>
 ```
+
+`<session-id>` may be shortened to its first 8 or more characters as long as no other session shares them. `self` stands for the session the command runs in.
+
+- `self` works in a local shell opened by the running engine, which it recognises by the `SSHC_SESSION_ID` environment variable. Shells opened by an older version that did not set it need to be opened again.
+- `self` does not work inside tmux or screen, where the variable keeps pointing at the earlier session after you attach from another one.
+- When the session cannot be told, the command changes nothing and ends with `terminal_self_unknown`.
 
 `create shell` opens a local shell on the engine host. `send` appends Enter (CR) by default; `--no-enter` sends the text as is.
 

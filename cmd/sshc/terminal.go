@@ -41,6 +41,7 @@ const maxTerminalSessionIDLength = 64
 var (
 	errTerminalSessionNotFound   = errors.New("terminal session was not found")
 	errTerminalSelectorAmbiguous = errors.New("terminal session ID prefix is ambiguous")
+	errTerminalSelfUnknown       = errors.New("this command does not run in a terminal of the running engine")
 	errTerminalWorkspaceNotFound = errors.New("terminal workspace was not found")
 	errTerminalWaitTimeout       = errors.New("terminal wait timed out")
 	errTerminalDeliveryFailed    = errors.New("terminal command was not delivered")
@@ -48,6 +49,14 @@ var (
 
 func runTerminal(ctx context.Context, called terminalInvocation, environment commandEnvironment) int {
 	stdout, stderr := environment.stdout, environment.stderr
+	pointsAtSelf := called.Selector == terminalSelfSelector
+	if pointsAtSelf {
+		id, err := ownTerminalSessionID(environment.variable)
+		if err != nil {
+			return finishTerminalFailure(called.JSON, err, stdout, stderr)
+		}
+		called.Selector = id
+	}
 	engine, err := openEngineAPI(ctx, environment.stateDir, environment.client)
 	if err != nil {
 		return finishTerminalFailure(called.JSON, err, stdout, stderr)
@@ -55,6 +64,9 @@ func runTerminal(ctx context.Context, called terminalInvocation, environment com
 	defer func() { _ = engine.Close() }()
 
 	result, err := executeTerminal(ctx, engine, called)
+	if pointsAtSelf && errors.Is(err, errTerminalSessionNotFound) {
+		err = errTerminalSelfUnknown
+	}
 	if err != nil {
 		return finishTerminalFailure(called.JSON, err, stdout, stderr)
 	}
@@ -343,6 +355,8 @@ func classifyTerminalFailure(err error) commandFailure {
 		return commandFailure{Kind: "terminal_session_not_found", Retryable: false}
 	case errors.Is(err, errTerminalSelectorAmbiguous):
 		return commandFailure{Kind: "terminal_session_ambiguous", Retryable: false}
+	case errors.Is(err, errTerminalSelfUnknown):
+		return commandFailure{Kind: "terminal_self_unknown", Retryable: false}
 	case errors.Is(err, errTerminalWorkspaceNotFound):
 		return commandFailure{Kind: "terminal_workspace_not_found", Retryable: false}
 	case errors.Is(err, errTerminalWaitTimeout):
@@ -361,6 +375,8 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: no terminal matches that session ID")
 	case "terminal_session_ambiguous":
 		fmt.Fprintln(stderr, "sshc: that session ID prefix matches more than one terminal; use more characters")
+	case "terminal_self_unknown":
+		fmt.Fprintln(stderr, "sshc: cannot tell which terminal this is; self works in a local shell opened by the running engine, but not inside tmux or screen. Pass a session ID instead")
 	case "terminal_workspace_not_found":
 		fmt.Fprintln(stderr, "sshc: no terminal workspace has that ID or name")
 	case "terminal_wait_timeout":
