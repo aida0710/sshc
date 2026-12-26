@@ -2,16 +2,19 @@ import { useCallback } from "react";
 import type { TerminalSession, TerminalSessionsApi } from "../api/terminalSessions";
 import { useTranslate } from "../i18n/context";
 import { useLoad } from "../ui/useLoad";
+import { unfinishedProgramStatus } from "./programStatus";
 import { SessionNamesList } from "./SessionNamesList";
 
-// EndingSessionsList names, inside a confirmation, the running sessions the
-// action ends, so they can be checked before agreeing: a count does not say
-// which ones they are. Sessions that already ended lose nothing and are left out.
+// EndingSessionsList は、確認の中で、その操作で終わるセッションの名前を並べる。本数だけではどれが終わるか分からない
+// ので、同意する前に確かめられるようにする。もう終わったセッションは失うものが無いので出さない。プログラムが作業中か
+// ユーザーを待っているものは、長い一覧に隠れないよう先に並べる。
 export function EndingSessionsList({ sessions }: { sessions: TerminalSession[] }) {
   const t = useTranslate();
   const running = sessions.filter((session) => session.exited === undefined);
   if (running.length === 0) return null;
-  return <SessionNamesList sessions={running} label={t("terminal.endingSessions")} />;
+  const unfinished = running.filter((session) => unfinishedProgramStatus(session) !== null);
+  const rest = running.filter((session) => unfinishedProgramStatus(session) === null);
+  return <SessionNamesList sessions={[...unfinished, ...rest]} label={t("terminal.endingSessions")} />;
 }
 
 // EngineEndingSessionsList lists the running sessions of the engine behind api,
