@@ -32,6 +32,11 @@ const (
 	terminalRetryForward
 	terminalProfiles
 	terminalRestore
+	terminalWaiting
+	terminalShowPrograms
+	terminalDirectory
+	terminalConversation
+	terminalAttachImage
 )
 
 type terminalInvocation struct {
@@ -52,9 +57,12 @@ type terminalInvocation struct {
 	Before string
 	// AllowUndo は close --allow-undo で立つ。画面と同じく、取り消せる時間のあいだ止めずに持つ。
 	AllowUndo bool
-	Forward   terminalForwardRequest
-	Restore   terminalRestoreRequest
-	Title     string
+	// ImagePath は、attach-image で渡す、このマシンの画像ファイルである。
+	ImagePath    string
+	Conversation terminalConversationRequest
+	Forward      terminalForwardRequest
+	Restore      terminalRestoreRequest
+	Title        string
 	// UnpinTitle は rename --auto で立つ。Title の代わりに表示名の固定を外し、
 	// 画面の「Use automatic name」と同じく自動の名前へ戻す。
 	UnpinTitle bool
@@ -110,6 +118,11 @@ var terminalActions = map[string]terminalActionDefinition{
 	"stop-forward":   {action: terminalStopForward, read: terminalForwardIDReader("terminal stop-forward")},
 	"retry-forward":  {action: terminalRetryForward, read: terminalForwardIDReader("terminal retry-forward")},
 	"profiles":       {action: terminalProfiles, withoutSession: true, read: terminalJSONReader("terminal profiles")},
+	"waiting":        {action: terminalWaiting, withoutSession: true, read: terminalJSONReader("terminal waiting")},
+	"programs":       {action: terminalShowPrograms, read: terminalJSONReader("terminal programs")},
+	"directory":      {action: terminalDirectory, read: terminalJSONReader("terminal directory")},
+	"conversation":   {action: terminalConversation, read: readTerminalConversationOptions},
+	"attach-image":   {action: terminalAttachImage, read: readTerminalAttachImage},
 	"restore":        {action: terminalRestore, withoutSession: true, read: readTerminalRestore},
 }
 

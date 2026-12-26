@@ -368,6 +368,25 @@ sshc terminal create ssh user@host:2222
 - `restore` [reopens](/en/features/terminal#reopen-sessions-after-a-stop) the sessions that were open when the engine last stopped. `--list` only lists them, and `--discard` forgets them. `--start-programs` also resumes the Claude Code conversations that were running.
 - `--directory` for `create` is the directory to start in. For SSH, give an absolute path on the host or one under its home, such as `~/src`. `--profile` takes a shell ID shown by `profiles`.
 
+### Look at Claude Code and other programs
+
+Read the states that programs report to sshc, and the conversation of a Claude Code.
+
+```sh
+sshc terminal waiting --json
+sshc terminal programs <session-id>
+sshc terminal directory <session-id>
+sshc terminal conversation <session-id>
+sshc terminal conversation <session-id> --id
+sshc terminal attach-image <session-id> screenshot.png
+```
+
+- `waiting` lists the programs that wait for a permission or an answer, with their session IDs.
+- `programs` lists the states of the programs in one session, including subagents.
+- `directory` prints the working directory of the program running in a local shell. It works only on Linux.
+- `conversation` prints the conversation of the Claude Code running in the session, as the [chat view](/en/features/terminal) shows it. Pass the printed position to `--before` to read earlier entries. `--id` prints only the ID that `claude --resume` takes. The ID may not be available right after Claude Code starts.
+- `attach-image` copies an image to the machine where the Claude Code runs and prints its path there. Type that path with `send --no-enter` to have Claude Code read the image.
+
 ### Port forwarding
 
 Add a port forward to a connected SSH session. It ends when the session closes.
@@ -382,6 +401,16 @@ sshc terminal retry-forward <session-id> <forward-id>
 ```
 
 Port `0` lets the engine choose a free port for `local` and `dynamic`. `show` lists the forward IDs. `retry-forward` opens a forward that could not be opened when the session connected.
+
+### Sessions of an engine on another host
+
+`sshc terminal` and `sshc workspace` work on the sshc engine of the machine they run on. To work on the engine of another host, as [remote sessions](/en/features/remote-session) do, run the same command on that host.
+
+```sh
+sshc ssh bastion --non-interactive -- sshc terminal list
+```
+
+If `sshc` is not found there, give its absolute path on that host.
 
 ## Workspaces
 

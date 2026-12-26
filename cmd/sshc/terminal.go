@@ -39,6 +39,8 @@ var (
 	errTerminalSessionNotFound    = errors.New("terminal session was not found")
 	errTerminalSelectorAmbiguous  = errors.New("terminal session ID prefix is ambiguous")
 	errTerminalSelfUnknown        = errors.New("this command does not run in a terminal of the running engine")
+	errTerminalImageUnreadable    = errors.New("terminal image file cannot be read")
+	errTerminalImageTooLarge      = errors.New("terminal image file is too large")
 	errTerminalCloseNotUndoable   = errors.New("terminal close can no longer be undone")
 	errTerminalWorkspaceNotFound  = errors.New("terminal workspace was not found")
 	errTerminalWorkspaceAmbiguous = errors.New("terminal workspace name is shared by more than one workspace")
@@ -83,6 +85,8 @@ func executeTerminal(ctx context.Context, engine *engineAPI, called terminalInvo
 		return createTerminalSession(ctx, engine, called)
 	case terminalProfiles:
 		return listShellProfiles(ctx, engine)
+	case terminalWaiting:
+		return listWaitingPrograms(ctx, engine)
 	case terminalRestore:
 		return restoreTerminals(ctx, engine, called.Restore)
 	case terminalUndoClose:
@@ -139,6 +143,14 @@ func executeOnTerminalSession(
 		return retryTerminalForward(ctx, engine, session.Id, called.Forward.ID)
 	case terminalStopForward:
 		return stopTerminalForward(ctx, engine, session.Id, called.Forward.ID)
+	case terminalShowPrograms:
+		return listTerminalPrograms(ctx, engine, session.Id)
+	case terminalDirectory:
+		return readTerminalDirectory(ctx, engine, session.Id)
+	case terminalConversation:
+		return readTerminalConversation(ctx, engine, session.Id, called.Conversation)
+	case terminalAttachImage:
+		return attachTerminalImage(ctx, engine, session.Id, called.ImagePath)
 	default:
 		return nil, errors.New("terminal action is not implemented")
 	}
@@ -259,6 +271,10 @@ func classifyTerminalFailure(err error) commandFailure {
 		return commandFailure{Kind: "terminal_session_ambiguous", Retryable: false}
 	case errors.Is(err, errTerminalSelfUnknown):
 		return commandFailure{Kind: "terminal_self_unknown", Retryable: false}
+	case errors.Is(err, errTerminalImageUnreadable):
+		return commandFailure{Kind: "terminal_image_unreadable", Retryable: false}
+	case errors.Is(err, errTerminalImageTooLarge):
+		return commandFailure{Kind: "request_body_too_large", Retryable: false}
 	case errors.Is(err, errTerminalCloseNotUndoable):
 		return commandFailure{Kind: "terminal_close_not_undoable", Retryable: false}
 	case errors.Is(err, errTerminalWorkspaceNotFound):
@@ -303,6 +319,16 @@ func writeHumanTerminalFailure(stderr io.Writer, failure commandFailure) {
 		fmt.Fprintln(stderr, "sshc: ports can be forwarded only through a connected SSH terminal")
 	case "terminal_forward_not_found":
 		fmt.Fprintln(stderr, "sshc: that terminal has no such forward; see sshc terminal show")
+	case "terminal_conversation_unavailable":
+		fmt.Fprintln(stderr, "sshc: no Claude Code conversation can be read in that terminal")
+	case "terminal_conversation_not_an_image":
+		fmt.Fprintln(stderr, "sshc: that file is not a PNG, JPEG, GIF or WebP image")
+	case "terminal_image_unreadable":
+		fmt.Fprintln(stderr, "sshc: that image file cannot be read")
+	case "request_body_too_large":
+		fmt.Fprintln(stderr, "sshc: that image file is too large; the limit is 20 MiB")
+	case "terminal_directory_unavailable":
+		fmt.Fprintln(stderr, "sshc: the working directory can be read only in a running local shell on Linux")
 	case "invalid_terminal_keys":
 		fmt.Fprintln(stderr, "sshc: the engine does not know one of those keys")
 	case "terminal_wait_timeout":

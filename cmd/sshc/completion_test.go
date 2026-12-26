@@ -235,6 +235,7 @@ func TestBashCompletionUsesLiveAliasesAndNestedValues(t *testing.T) {
 		{name: "terminal rename auto json", words: []string{"sshc", "terminal", "rename", "deadbeef", "--auto", "--j"}, want: "--json"},
 		{name: "terminal rename title json", words: []string{"sshc", "terminal", "rename", "deadbeef", "deploy", "--j"}, want: "--json"},
 		{name: "terminal forward kind", words: []string{"sshc", "terminal", "forward", "deadbeef", "d"}, want: "dynamic"},
+		{name: "terminal conversation id", words: []string{"sshc", "terminal", "conversation", "deadbeef", "--i"}, want: "--id"},
 		{name: "terminal press key", words: []string{"sshc", "terminal", "press", "deadbeef", "Esc"}, want: "Escape"},
 		{name: "terminal move workspace", words: []string{"sshc", "terminal", "move", "deadbeef", "--w"}, want: "--workspace"},
 		{name: "terminal restore list", words: []string{"sshc", "terminal", "restore", "--l"}, want: "--list"},
