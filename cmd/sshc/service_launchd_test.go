@@ -93,6 +93,18 @@ func TestLaunchdPlistRestartsTheEngineOnlyAfterAFailure(t *testing.T) {
 	}
 }
 
+// launchd は、行き先を書いていない agent の標準出力と標準エラーを捨てる。
+func TestLaunchdStartsTheEngineSoThatItKeepsItsLog(t *testing.T) {
+	plist, err := launchdPlist("/opt/sshc/bin/sshc", "/Users/someone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	startsInBackground := "    <string>/opt/sshc/bin/sshc</string>\n    <string>engine</string>\n    <string>--background</string>\n  </array>\n"
+	if !strings.Contains(plist, startsInBackground) {
+		t.Fatalf("plist does not start the engine with its log file:\n%s", plist)
+	}
+}
+
 func TestLaunchdServiceFindsAPlistWrittenBeforeKeepAliveWasLimitedToFailures(t *testing.T) {
 	manager := testLaunchdServiceManager(t, &fakeLaunchdCommandRunner{})
 	if outdated, err := manager.IsDefinitionOutdated(); err != nil || outdated {

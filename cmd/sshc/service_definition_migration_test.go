@@ -143,27 +143,54 @@ func TestAnUpdateRewritesAnOlderDefinitionAndStartsOnlyAServiceThatWasRunning(t 
 	}
 }
 
-func TestAPlistFromAnOlderVersionIsRecognizedByTheExecutableItStarts(t *testing.T) {
-	manager := testLaunchdServiceManager(t, &fakeLaunchdCommandRunner{})
-	current, err := launchdPlist("/opt/sshc/bin/sshc", manager.home)
+// plistWrittenByV095 は、v0.95 が書いた plist である。engine の出力の行き先が無かった。
+func plistWrittenByV095(t *testing.T, executable, home string) string {
+	t.Helper()
+	current, err := launchdPlist(executable, home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 以前のバージョンの plist は、KeepAlive が無条件だった。
-	older := strings.Replace(current, "  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n", "  <key>KeepAlive</key>\n  <true/>\n", 1)
-	if older == current {
-		t.Fatal("the fixture does not differ from the current plist")
+	return replaceInPlist(t, current, "    <string>--background</string>\n", "")
+}
+
+// plistWrittenByV085 は、v0.85 が書いた plist である。KeepAlive が無条件だった。
+func plistWrittenByV085(t *testing.T, executable, home string) string {
+	t.Helper()
+	return replaceInPlist(t, plistWrittenByV095(t, executable, home),
+		"  <key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>\n",
+		"  <key>KeepAlive</key>\n  <true/>\n")
+}
+
+func replaceInPlist(t *testing.T, plist, current, older string) string {
+	t.Helper()
+	if strings.Count(plist, current) != 1 {
+		t.Fatalf("the plist does not hold %q once:\n%s", current, plist)
 	}
-	if err := os.MkdirAll(filepath.Dir(manager.plistPath()), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(manager.plistPath(), []byte(older), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for executable, want := range map[string]bool{"/opt/sshc/bin/sshc": true, "/home/someone/build/sshc": false} {
-		if registered, err := manager.RegistersExecutable(executable); err != nil || registered != want {
-			t.Errorf("registers %s = %v, %v; want %v", executable, registered, err, want)
-		}
+	return strings.Replace(plist, current, older, 1)
+}
+
+func TestAPlistFromAnOlderVersionIsRecognizedByTheExecutableItStarts(t *testing.T) {
+	const registered = "/opt/sshc/bin/sshc"
+	for version, written := range map[string]func(*testing.T, string, string) string{
+		"v0.85": plistWrittenByV085, "v0.95": plistWrittenByV095,
+	} {
+		t.Run(version, func(t *testing.T) {
+			manager := testLaunchdServiceManager(t, &fakeLaunchdCommandRunner{})
+			if err := os.MkdirAll(filepath.Dir(manager.plistPath()), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(manager.plistPath(), []byte(written(t, registered, manager.home)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if outdated, err := manager.IsDefinitionOutdated(); err != nil || !outdated {
+				t.Errorf("outdated = %v, %v; want the update to rewrite it", outdated, err)
+			}
+			for executable, want := range map[string]bool{registered: true, "/home/someone/build/sshc": false} {
+				if starts, err := manager.RegistersExecutable(executable); err != nil || starts != want {
+					t.Errorf("registers %s = %v, %v; want %v", executable, starts, err, want)
+				}
+			}
+		})
 	}
 }
 

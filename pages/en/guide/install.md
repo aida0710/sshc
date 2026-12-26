@@ -144,6 +144,8 @@ sshc vault unlock
 
 launchd restarts the engine only after it fails. When the engine exits normally, for example after `sshc engine --replace`, launchd leaves it stopped. Run `sshc service install` again to return to the service.
 
+The engine appends its log to `~/.ssh/sshc/logs/engine.log`. This log is excluded from encrypted sync.
+
 `sshc update` and `sshc restart` rewrite a service definition registered by an older sshc to the current form. They touch only a definition that sshc wrote and that starts this installation's executable. A running service restarts with the rewritten definition; a stopped service gets the rewritten definition and stays stopped. `sshc service status` and `sshc service restart` tell you to run `sshc service install` while the definition is still the older one.
 
 ## Restart a registered service
