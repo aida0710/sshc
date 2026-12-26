@@ -22,6 +22,7 @@ const (
 	invocationStop
 	invocationRestart
 	invocationStatus
+	invocationLogs
 	invocationVault
 	invocationUpdate
 	invocationService
@@ -53,6 +54,8 @@ type invocation struct {
 	JSON bool
 	// NoBrowser prints the one-time UI URL without launching a browser.
 	NoBrowser bool
+	// Lines は `sshc logs` が出す行数である。
+	Lines int
 	// Yes は変更内容の確認を省略する。
 	Yes       bool
 	Transport *transportInvocation
@@ -133,6 +136,11 @@ func parseInvocation(argv []string) (invocation, error) {
 			return invalidInvocation(err.Error())
 		}
 		return invocation{Kind: invocationStatus, JSON: asJSON}, nil
+	case cliCommandLogs:
+		if helpRequested(args) {
+			return helpInvocation(canonicalCLICommand(cliCommandLogs)), nil
+		}
+		return parseLogsInvocation(args)
 	case cliCommandUpdate:
 		if helpRequested(args) {
 			return helpInvocation(canonicalCLICommand(cliCommandUpdate)), nil
@@ -159,6 +167,20 @@ func parseInvocation(argv []string) (invocation, error) {
 	}
 
 	return invalidInvocation(fmt.Sprintf("unknown command %q", word))
+}
+
+// parseLogsInvocation は、`sshc logs [-n <lines>]` を読む。
+func parseLogsInvocation(args []string) (invocation, error) {
+	lines := valueOption("--lines", "-n")
+	arguments, err := commandOptions{command: "logs", options: []commandOption{lines}}.parseWithoutPositionals(args)
+	if err != nil {
+		return invalidInvocation(err.Error())
+	}
+	count, err := arguments.integer(lines.name, integerBounds{minimum: 1, maximum: maximumLogLines, kind: "a number"}, defaultLogLines)
+	if err != nil {
+		return invalidInvocation(err.Error())
+	}
+	return invocation{Kind: invocationLogs, Lines: count}, nil
 }
 
 // parseServiceInvocation は、`sshc service <install|status|restart|disable>` を読む。

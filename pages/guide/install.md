@@ -85,7 +85,7 @@ sshc
 
 `sshc`と`sshc open`は、sshcエンジンが停止中なら起動します。Linuxで`sshc service install`のサービスを登録している場合はサービスを起動し、それ以外はバックグラウンドで起動します。準備ができると一度限りのURLを表示し、ブラウザで開きます。Windowsを含め、ターミナルを閉じてもsshcエンジンは動作し続けます。ブラウザを開かずURLだけを表示する場合は、`sshc open --no-browser`を使います。
 
-停止するには`sshc stop`を実行します。このターミナルで実行する場合は`sshc engine`を使用してください。バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
+停止するには`sshc stop`を実行します。このターミナルで実行する場合は`sshc engine`を使用してください。バックグラウンド起動のログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記し、`sshc logs`で表示できます。このログは暗号化同期の対象外です。
 
 デスクトップ版は、最初に`http://127.0.0.1:54447/`で待ち受けます。既定のポートを別のプロセスが使用している場合は、空いているポートを1つ選択し、マシンごとの固定のURLとして保存します。現在のURLは`sshc status`で確認できます。
 

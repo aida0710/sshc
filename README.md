@@ -43,7 +43,7 @@ sshc
 
 引数なしの`sshc`と`sshc open`は、sshcエンジンが停止中ならバックグラウンドで起動し、準備ができてから一度限りのURLを表示してブラウザで開きます。ターミナルを閉じても動作し続けます。Linuxで`sshc service install`のサービスを登録している場合は、バックグラウンドのプロセスではなくサービスを起動します。画面のないマシンでは`sshc open --no-browser`でURLだけを表示できます。停止するには`sshc stop`を実行します。
 
-ログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記します。このログは暗号化同期の対象外です。
+ログは`~/.ssh/sshc/logs/engine.log`（Windowsは`%USERPROFILE%\.ssh\sshc\logs\engine.log`）へ追記し、`sshc logs`で表示できます。このログは暗号化同期の対象外です。
 
 このターミナルで実行する場合は`sshc engine`を使用します。ログイン時に自動起動するには、Linux・macOS・Windowsで`sshc service install`を実行してください。
 
