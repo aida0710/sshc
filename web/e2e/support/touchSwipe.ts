@@ -9,6 +9,13 @@ type Stroke = { from: Point; to: Point; steps: number; afterEachMove?: () => Pro
 // defaultSteps は、指の動きを分ける数。速く払った指が画面に残す点の数に近い。
 const defaultSteps = 12;
 
+function pointsAlong({ from, to, steps }: Pick<Stroke, "from" | "to" | "steps">): Point[] {
+  return Array.from({ length: steps }, (_, index) => {
+    const share = (index + 1) / steps;
+    return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+  });
+}
+
 // swipe は、1本の指を画面の上で動かす。本物のタッチのイベントを、指の動きのように小刻みに送る。
 export function swipe(page: Page, from: Point, to: Point): Promise<void> {
   return swipeInSteps(page, { from, to, steps: defaultSteps });
@@ -19,11 +26,25 @@ export function swipe(page: Page, from: Point, to: Point): Promise<void> {
 export async function swipeInSteps(page: Page, { from, to, steps, afterEachMove }: Stroke): Promise<void> {
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-  for (let step = 1; step <= steps; step += 1) {
-    const point = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps };
+  for (const point of pointsAlong({ from, to, steps })) {
     await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
     await afterEachMove?.();
   }
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await client.detach();
+}
+
+// swipeThenTap は、指を from から to へ動かして離し、すぐ tapAt を押す。離したあとの動きが終わる前に押せるように、
+// ブラウザの返事を1回ごとには待たない。
+export async function swipeThenTap(page: Page, { from, to, tapAt }: { from: Point; to: Point; tapAt: Point }): Promise<void> {
+  const client = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: Point[]) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await Promise.all([
+    send("touchStart", [from]),
+    ...pointsAlong({ from, to, steps: defaultSteps }).map((point) => send("touchMove", [point])),
+    send("touchEnd", []),
+    send("touchStart", [tapAt]),
+    send("touchEnd", []),
+  ]);
   await client.detach();
 }
