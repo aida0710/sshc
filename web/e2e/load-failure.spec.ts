@@ -5,13 +5,14 @@ import { expect, openApplication, openSection, test } from "./support/environmen
 // 確かめる。マシンのネットワークの構成が変わると（VPN の接続、Wi-Fi の切り替え）、ブラウザは読み込みを途中で打ち切る。
 
 // failFirstRequest は、pattern に合う部品のはじめの要求だけを、届かなかったものとして断る。
-async function failFirstRequest(page: Page, pattern: string) {
+async function failFirstRequest(page: Page, pattern: string): Promise<{ refused: () => boolean }> {
   let failed = false;
   await page.route(pattern, (route) => {
     if (failed) return route.continue();
     failed = true;
     return route.abort("connectionfailed");
   });
+  return { refused: () => failed };
 }
 
 // arrivalPollingMs は、部品が届いたかを見る間隔である。CSS を待つあいだはブラウザが描画しないので、既定の、描画に合わせた
@@ -27,17 +28,20 @@ async function everyScriptArrived(page: Page) {
   }, undefined, { polling: arrivalPollingMs });
 }
 
-// neededToStart は、main.tsx が始めに読み込む部品の1つである。
-const neededToStart = "**/assets/useMediaQuery-*.js";
+// neededToStart は、main.tsx が始めに読み込む部品の1つである。どのファイルに分かれるかは組み立てが決めるので、React の
+// ように、いつも始めに要り、名前の変わらないものにする。
+const neededToStart = "**/assets/react-dom-*.js";
 const startupStyle = "**/assets/index-*.css";
 const startFailure = (page: Page) => page.getByRole("heading", { name: "sshc could not be loaded", exact: true });
 const notLoaded = (page: Page) => page.getByText("This screen could not be loaded.", { exact: true });
 const reloadPage = (page: Page) => page.getByRole("button", { name: "Reload page", exact: true });
 
 test("起動に要る部品を1度読み込めなくても、読み込み直して、サインイン用のURLのまま開ける", async ({ page, installation }) => {
-  await failFirstRequest(page, neededToStart);
+  const part = await failFirstRequest(page, neededToStart);
   await openApplication(page, installation);
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+  // 部品の名前が組み立てと合わなくなると、何も断らないまま通ってしまう。
+  expect(part.refused()).toBe(true);
 });
 
 for (const [part, pattern] of [["起動に要る部品", neededToStart], ["見た目の指定（CSS）", startupStyle]] as const) {
