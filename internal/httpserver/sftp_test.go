@@ -115,6 +115,24 @@ func TestAnUnusableDownloadSpoolIsLoggedWhenTheTransferManagerStarts(t *testing.
 	}
 }
 
+// 画面は、原因を sshcエンジンのログで確かめるよう案内する。起動したあとに使えなくなった一時領域は、起動時のログには無い。
+func TestADownloadThatCannotUseTheSpoolLogsItsCause(t *testing.T) {
+	var logs bytes.Buffer
+	engine := echo.New()
+	engine.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	engine.GET("/sftp", func(c *echo.Context) error {
+		cause := &os.PathError{Op: "mkdir", Path: "/home/pelican/.cache/sshc/sftp-spool/download-1", Err: os.ErrPermission}
+		return sftpProblem(c, fmt.Errorf("%w: %w", sshcSFTP.ErrSpoolUnavailable, cause))
+	})
+	engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/sftp", nil))
+	if !strings.Contains(logs.String(), "sftp_spool_unavailable") || !strings.Contains(logs.String(), os.ErrPermission.Error()) {
+		t.Fatalf("log = %q, want the refused download and its cause", logs.String())
+	}
+	if strings.Contains(logs.String(), "pelican") {
+		t.Fatalf("log = %q, want no path of the user's home", logs.String())
+	}
+}
+
 func TestTheTransferManagerStartsWithTheStoredSettingsAndLogsTheOutOfRangeOnes(t *testing.T) {
 	harness := newConfigHarness(t)
 	// A hand-edited metadata.json can hold a value out of range.

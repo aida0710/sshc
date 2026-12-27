@@ -72,6 +72,8 @@ const thisDeviceReplacements: Record<Locale, Partial<Catalogue>> = {
   ja: {
     "sftp.local.engine": "このデバイス",
     "history.backupRetention": "変更前のファイルはアプリ内に保存します。",
+    "refusal.internal_error": "sshcエンジンで予期しないエラーが起きたため、保存できませんでした。もう一度保存してください。",
+    "sftp.problem.spoolUnavailable": "sshcエンジンの一時領域を使用できないため、ダウンロードできません。デバイスを再起動してから、もう一度ダウンロードしてください。",
     "storageFailure.permissionDenied": "Androidがアプリ専用ストレージへのアクセスを拒否しました。エラーの詳細をコピーして共有してください。",
     "storageFailure.readOnly": "アプリ専用ストレージが読み取り専用です。デバイスを再起動してから再試行してください。",
     "storageFailure.io": "Androidがアプリ専用ストレージへの入出力エラーを報告しました。",
@@ -80,6 +82,8 @@ const thisDeviceReplacements: Record<Locale, Partial<Catalogue>> = {
   en: {
     "sftp.local.engine": "This device",
     "history.backupRetention": "Previous versions of changed files are kept inside the app.",
+    "refusal.internal_error": "The sshc engine failed unexpectedly, so the change was not saved. Save it again.",
+    "sftp.problem.spoolUnavailable": "The sshc engine's download spool cannot be used. Restart the device, then download again.",
     "storageFailure.permissionDenied": "Android denied access to the app's private storage. Copy the error details for support.",
     "storageFailure.readOnly": "The app's private storage is read-only. Restart the device and try again.",
     "storageFailure.io": "Android reported an input/output failure while accessing the app's private storage.",

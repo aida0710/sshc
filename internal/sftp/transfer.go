@@ -157,9 +157,8 @@ func NewTransferManager(service *Service, downloadSpoolRoot string) *TransferMan
 	return manager
 }
 
-// DownloadSpoolError reports why the spool root given to NewTransferManager
-// cannot hold downloads, or nil when it can. The engine logs it at start,
-// because each download only reports sftp_spool_unavailable.
+// DownloadSpoolError は、NewTransferManager に渡した一時領域を使えない理由を返す。使えるなら nil を返す。最初の
+// ダウンロードが失敗する前に分かるよう、sshcエンジンが起動時にログへ書く。
 func (m *TransferManager) DownloadSpoolError() error {
 	return m.spool.rootErr
 }

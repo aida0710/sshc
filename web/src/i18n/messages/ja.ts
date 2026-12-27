@@ -393,7 +393,7 @@ export const ja = {
   "sftp.problem.nameCollision":
     "転送元に大文字小文字やUnicodeの正規化だけが違う名前があり、転送先では同じ名前になるため、先に書き込んだファイルを上書きせずに中止しました。どちらかの名前を変更してから、もう一度実行してください。",
   "sftp.problem.spoolFull": "sshcエンジンの一時領域の空きが足りないため、ダウンロードできません。空き容量を確保してから、もう一度実行してください。",
-  "sftp.problem.spoolUnavailable": "sshcエンジンの一時領域を使用できないため、ダウンロードできません。sshcエンジンのログを確認してください。",
+  "sftp.problem.spoolUnavailable": "sshcエンジンの一時領域を使用できないため、ダウンロードできません。{shownMachine}でsshc logsを実行して、原因を確認してください。",
   "sftp.problem.transferInterrupted": "sshcエンジンが停止したため、転送が中断されました。",
   "sftp.problem.downloadCheckpointFailed": "ダウンロードした部分を保存できませんでした。空き容量を確認して、もう一度実行してください。",
   "sftp.problem.downloadStorageUnsupported": "このブラウザでは64MiBを超えるファイルをダウンロードできません。",
@@ -2688,7 +2688,7 @@ export const ja = {
   "refusal.group_not_declared":
     "グループが見つかりません。ほかの画面または同期で削除された可能性があります。画面を再読み込みしてください。",
   "refusal.internal_error":
-    "sshcエンジンで予期しないエラーが起きたため、保存できませんでした。原因はsshcエンジンのログに記録しています。",
+    "sshcエンジンで予期しないエラーが起きたため、保存できませんでした。{shownMachine}でsshc logsを実行して、原因を確認してください。",
   "refusal.not_found":
     "対象の接続先かファイルが見つかりません。ほかの画面か同期で変更された可能性があります。画面を再読み込みしてください。",
   "refusal.path_not_editable":
