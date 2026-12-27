@@ -936,6 +936,26 @@ describe("TerminalView", () => {
       expect(screen.queryByRole("menuitem", { name: "Reload terminal" })).toBeNull();
     });
 
+    // cutNames は、名前の文字が入りきらず「…」で切れているヘッダーを真似る。jsdom は幅を測らず、どれも 0 と答えるためである。
+    function cutNames() {
+      const width = { text: 300, room: 200 };
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(width.text);
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width.room);
+    }
+
+    it("ヘッダーに出すと名前が切れるときは「…」のメニューに出し、そこから作り直せる", async () => {
+      cutNames();
+      renderView();
+      await waitFor(() => expect(streams).toHaveLength(1));
+
+      expect(screen.queryByRole("button", { name: "Reload terminal" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Find" })).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "More terminal actions" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Reload terminal" }));
+
+      await waitFor(() => expect(streams).toHaveLength(2));
+    });
+
     it("セッションに何も送らずに、ターミナルを作り直して出力を最初から受け取り直す", async () => {
       const ticket = renderView();
       await waitFor(() => expect(streams).toHaveLength(1));

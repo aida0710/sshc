@@ -561,12 +561,37 @@ test("keeps a long connection name whole in a pane with room for it, hiding the 
   const [terminal] = await splitRemoteSessionsInRow(page, titles);
   // bastion の SSH の設定にこの接続先は無いので、名前の右の行き先も接続名と同じ文字になる。
   const [name, address] = await terminal!.getByText(longTitle, { exact: true }).all();
-  expect(await isShortened(name!)).toBe(false);
+  await expectWhole(name!);
   const find = (await terminal!.getByRole("button", { name: "Find", exact: true }).boundingBox())!;
   for (const detail of [address!, vpnRouteIn(terminal!)]) {
     const visible = await visibleBox(detail);
     if (visible.width > 0) expect(visible.right).toBeLessThanOrEqual(find.x);
   }
+});
+
+test("名前が切れる幅のペインでは［ターミナルを再読み込み］を「…」のメニューに移し、広げるとヘッダーに戻す", async ({ page, installation }) => {
+  const longTitle = "pelican-production-kubernetes-node-pool-a";
+  const titles = [longTitle, "mirage-api"];
+  await stubRunTarget(page, { compatibleVersion: localVersion, sessions: titles.map(sshSession) });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openApplication(page, installation);
+  const [long, short] = await splitRemoteSessionsInRow(page, titles);
+  const reload = (pane: Locator) => pane.getByRole("button", { name: "Reload terminal", exact: true });
+  // 名前が短ければ、同じ幅のペインでもヘッダーに残す。
+  await expect(reload(short!)).toBeVisible();
+  await expect(reload(long!)).toHaveCount(0);
+
+  await long!.getByRole("button", { name: "More terminal actions", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Reload terminal", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await expect(reload(long!)).toBeVisible();
+  await expectWhole(long!.getByText(longTitle, { exact: true }).first());
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(reload(long!)).toHaveCount(0);
+  await expectWhole(long!.getByText(longTitle, { exact: true }).first());
 });
 
 test("keeps the connection names in narrow panes' headers whole, and hides the address and the tags before shortening a name", async ({ page, installation }) => {
@@ -590,7 +615,7 @@ test("keeps the connection names in narrow panes' headers whole, and hides the a
       expect(visible.height).toBe(visible.wholeHeight);
     }
     if (title !== longTitle) {
-      expect(await isShortened(name!)).toBe(false);
+      await expectWhole(name!);
       continue;
     }
     // 名前が入りきらないペインでは、行き先とバッジは1文字も見えない。
@@ -624,6 +649,11 @@ function bottomOf(box: { y: number; height: number } | null): number {
 // isShortened は、文字が入りきらず「…」で切られているか。
 async function isShortened(element: Locator): Promise<boolean> {
   return element.evaluate((node) => node.scrollWidth > node.clientWidth);
+}
+
+// expectWhole は、名前が全部見えるのを待つ。ヘッダーは、ペインの幅が変わった次のコマで、ボタンを外して名前に幅を譲る。
+async function expectWhole(name: Locator) {
+  await expect.poll(() => isShortened(name)).toBe(false);
 }
 
 test("frames the whole window and names the engine while a remote session is chosen, on every screen", async ({ page, installation }) => {

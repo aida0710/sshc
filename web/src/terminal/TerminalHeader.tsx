@@ -12,6 +12,7 @@ import { desktopHeaderHeight } from "./terminalFrame";
 import { terminalDisplayTitle } from "./terminalPresentation";
 import { IconButton } from "../ui/IconButton";
 import { usePhoneTopBarHeight } from "../ui/phoneTopBarHeight";
+import type { NameRoom } from "./useReloadButtonFits";
 import type { HeaderDragHandlers } from "../splitView/paneControls";
 import { readableInkOn } from "../theme/accentColor";
 
@@ -26,7 +27,7 @@ const detailRowHeight = "h-[21px] before:h-[21px]";
 
 // TerminalHeader は、ターミナルの上の見出しである。広い画面では40pxの行、スマホではアプリの見出しに代わる
 // 上のバーになる（ナビゲーションを開くボタン、名前と行き先、右側の操作）。右側の操作は children で受け取る。
-export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, onOpenOverview, headerDrag, programBackground, children }: {
+export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNavigation, onOpenOverview, headerDrag, programBackground, nameRoom, children }: {
   session: TerminalSession;
   link: StreamLink;
   mobile: boolean;
@@ -42,6 +43,8 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
   // programBackground は、PC のヘッダーの地にするプログラムの背景色（#rrggbb）である。字はその上で読める色にする
   // （index.css の .sshc-terminal-header）。null なら配色の地の色。
   programBackground: string | null;
+  // nameRoom は、名前が全部見えているかと、残りの幅を測るための参照である。
+  nameRoom?: NameRoom;
   children: ReactNode;
 }) {
   const t = useTranslate();
@@ -85,12 +88,12 @@ export function TerminalHeader({ session, link, mobile, vpnProfile, onOpenNaviga
             />
           )}
           {/* 名前は最後に縮める。行き先とバッジは、名前が幅を取った残りにだけ並べる。 */}
-          <p className="min-w-0"><SessionTitle session={session} textClassName={`font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`} /></p>
+          <p className="min-w-0"><SessionTitle session={session} textRef={nameRoom?.name} textClassName={`font-semibold text-ink ${mobile ? "text-base" : "text-ui"}`} /></p>
           {mobile ? stateText : (
             // 行き先とバッジは1行に入る分だけ出し、入りきらないものは次の行へ折り返して、この行の高さの外で隠す。
             // 行の先頭のものは折り返せないので、幅の無い ::before を先頭に置き、行き先もバッジと同じく隠れるようにする。
             // 名前との間は ::before の後ろの間なので、名前が幅を使い切ったときは、この間も取らない。
-            <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight}`}>
+            <div ref={nameRoom?.rest} className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-[9px] overflow-hidden before:content-[''] ${detailRowHeight}`}>
               <VPNRoute name={vpnProfile} leadsToAddress className={detailSize} />
               <span title={destination.text} className={`truncate text-xs text-ink-faint ${destination.font} ${detailSize}`}>{destination.text}</span>
               {stateText}
