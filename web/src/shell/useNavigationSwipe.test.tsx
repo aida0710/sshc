@@ -22,7 +22,7 @@ function Harness({ initiallyOpen = false, onOpenChange }: { initiallyOpen?: bool
   return (
     <div>
       <nav ref={panelRef} aria-label="navigation" />
-      <div ref={backdropRef} data-testid="backdrop" />
+      <div ref={backdropRef} data-testid="backdrop" onClick={() => setOpen(false)} />
       <p>page</p>
       <div data-terminal-host="">terminal</div>
       <button type="button" data-owns-touch="">joystick</button>
@@ -153,6 +153,51 @@ describe("useNavigationSwipe", () => {
     expect(shownOffset(panel)).toBeCloseTo(onTheWay - 20, 0);
   });
 
+  // 開いたことを伝えると画面全体を描き直すので、離した瞬間に伝えると、板がそこで止まってから跳ぶ。
+  it("指を離した板が着くまで、開いたことを伝えない", () => {
+    const { onOpenChange, panel } = renderHarness();
+
+    swipe(screen.getByText("page"), [150, 400], [270, 400]);
+    act(() => {
+      vi.advanceTimersByTime(48);
+    });
+    expect(shownOffset(panel)).toBeGreaterThan(120 - panelWidth);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    finishSettling();
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(panel.style.transform).toBe("");
+  });
+
+  it("着く前に触れると、その指が押すより先に、開いたことを伝える", () => {
+    const { onOpenChange, panel } = renderHarness();
+
+    swipe(screen.getByText("page"), [150, 400], [270, 400]);
+    touch(panel, "touchstart", { x: 40, y: 200, at: 1100 });
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+
+    touch(panel, "touchend", { x: 40, y: 200, at: 1150 });
+    finishSettling();
+    expect(onOpenChange).toHaveBeenCalledOnce();
+    expect(panel.style.transform).toBe("");
+  });
+
+  it("動きを減らす設定で、開いたあと後ろの地を押して閉じた板は、また閉じた所から指に付いてくる", () => {
+    document.documentElement.dataset.motion = "reduce";
+    try {
+      const { panel } = renderHarness();
+      const page = screen.getByText("page");
+      swipe(page, [100, 400], [300, 400]);
+      act(() => screen.getByTestId("backdrop").click());
+      expect(screen.getByText("closed")).toBeInTheDocument();
+      touch(page, "touchstart", { x: 100, y: 400, at: 5000 });
+      touch(page, "touchmove", { x: 150, y: 400, at: 5100 });
+      expect(shownOffset(panel)).toBe(50 - panelWidth);
+    } finally {
+      delete document.documentElement.dataset.motion;
+    }
+  });
+
   it("leaves a scroll up or down to the page", () => {
     const { onOpenChange, panel } = renderHarness();
 
@@ -166,6 +211,7 @@ describe("useNavigationSwipe", () => {
     const { onOpenChange } = renderHarness();
 
     swipe(screen.getByText("terminal"), [100, 400], [300, 400]);
+    finishSettling();
 
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
@@ -256,6 +302,7 @@ describe("useNavigationSwipe", () => {
     const { onOpenChange } = renderHarness(true);
 
     swipe(screen.getByText("page"), [280, 400], [100, 400]);
+    finishSettling();
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.getByText("closed")).toBeInTheDocument();

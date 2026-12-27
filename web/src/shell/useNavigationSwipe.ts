@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { newVelocityTracker, type VelocityTracker } from "../ui/pointerVelocity";
 import { runSpring, type SpringRun } from "../ui/spring";
 import { strokeCarriesOn } from "../ui/strokeCarriesOn";
@@ -11,6 +12,9 @@ const flickSpeed = 0.35;
 // A finger that rests this long before it moves is pressing long to select text, not swiping. Android's
 // long press takes 400 ms.
 const longPressMillis = 400;
+// 指を離したあとのばねの強さ（ui/spring.ts）。約4分の1秒で止まる。払って開くまでの時間には、指が動く時間も入るので、
+// ばねの既定（約3分の1秒）では、ボタンで開くより遅く感じる。
+const settleStiffness = 1000;
 
 // Where a swipe must not start: text fields select by dragging, and anything that scrolls sideways needs the
 // sideways swipe for itself. The terminal scrolls only up and down, so a sideways swipe over it is the
@@ -91,8 +95,8 @@ function handBack(panel: HTMLElement, backdrop: HTMLElement | null) {
   backdrop.style.opacity = "";
 }
 
-// settlePanel moves the panel from where the finger left it to where it settles with a spring that leaves at the
-// finger's speed (pixels a millisecond, positive to the right), and hands it back to the stylesheet at rest.
+// settlePanel は、指が離した所から止まる所まで、板をばねで動かす。speed は離したときの指の速さ（px/ミリ秒、右が正）で、
+// ばねはこの速さから動き出す。
 function settlePanel(
   { panel, backdrop }: { panel: HTMLElement; backdrop: HTMLElement | null },
   { open, offset, width, speed, onRest }: { open: boolean; offset: number; width: number; speed: number; onRest: () => void },
@@ -101,16 +105,14 @@ function settlePanel(
     from: offset,
     to: open ? 0 : -width,
     velocity: speed,
+    stiffness: settleStiffness,
     // A fling fast enough to carry the panel past fully out stops it at the edge: there is nothing beyond it.
     onFrame: (position) => {
       const shown = Math.min(0, Math.max(-width, position));
       placePanel(panel, shown);
       placeBackdrop(backdrop, shown, width);
     },
-    onRest: () => {
-      handBack(panel, backdrop);
-      onRest();
-    },
+    onRest,
     reducedMotion: document.documentElement.dataset.motion === "reduce",
   });
 }
@@ -140,8 +142,8 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
   useEffect(() => {
     if (!enabled) return;
     let gesture: Gesture | null = null;
-    // The spring finishing the last drag, while it runs, and what it moves.
-    let settling: { run: SpringRun; panel: HTMLElement; backdrop: HTMLElement | null } | null = null;
+    // 指を離したあとの残りを動かしているばねと、それが動かすもの、着いた所で開いているか。動いていなければ null。
+    let settling: { run: SpringRun; panel: HTMLElement; backdrop: HTMLElement | null; open: boolean } | null = null;
     // touched は、指を置いた要素である。ブラウザはタッチの続きをこの要素へ送り、描き直しでこの要素がページから
     // 外れたあとも送り続ける。外れた要素からは document まで上がってこないので、続きはここで待つ（遅いスマホが
     // 開いた画面を描いている途中にスワイプすると、ナビが途中まで出たまま止まっていた）。
@@ -162,9 +164,36 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
       touched = null;
     }
 
+    // tellOpen は、開閉を伝え、画面に出るまで待つ。待たずに板の位置をスタイルシートに返すと、伝える前の位置に1コマ戻る。
+    function tellOpen(nextOpen: boolean) {
+      if (nextOpen !== openRef.current) flushSync(() => onOpenChangeRef.current(nextOpen));
+    }
+
+    // settle は、指を離した板を、開いた所か閉じた所まで動かす。開閉は、着いてから伝える。伝えると画面全体を描き直すので、
+    // 離した瞬間に伝えると、板がそこで止まってから跳ぶ。
+    function settle({ panel, backdrop, offset, width }: Gesture, { open: nextOpen, speed }: { open: boolean; speed: number }) {
+      let rested = false;
+      const run = settlePanel({ panel, backdrop }, {
+        open: nextOpen,
+        offset,
+        width,
+        speed,
+        onRest: () => {
+          rested = true;
+          settling = null;
+          tellOpen(nextOpen);
+          handBack(panel, backdrop);
+        },
+      });
+      // 動きを減らす設定では、ばねは動かずにその場で着く。
+      if (!rested) settling = { run, panel, backdrop, open: nextOpen };
+    }
+
     function start(event: TouchEvent) {
       // A second finger while one drags the panel is not a new swipe; the first finger's lifting settles it.
       if (gesture?.dragging === true) return;
+      // 板が着く前に触れたら、その指が押すものが今の開閉に合うように、先に伝える。
+      if (settling !== null) tellOpen(settling.open);
       const panel = panelRef.current;
       const touch = event.touches[0];
       gesture = null;
@@ -230,20 +259,7 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
         { distance: finished.width * settleShare, flickSpeed },
       );
       const nextOpen = finished.opening ? settles : !settles;
-      const run = settlePanel(
-        { panel: finished.panel, backdrop: finished.backdrop },
-        {
-          open: nextOpen,
-          offset: finished.offset,
-          width: finished.width,
-          speed,
-          onRest: () => {
-            settling = null;
-          },
-        },
-      );
-      settling = { run, panel: finished.panel, backdrop: finished.backdrop };
-      if (nextOpen !== openRef.current) onOpenChangeRef.current(nextOpen);
+      settle(finished, { open: nextOpen, speed });
     }
 
     document.addEventListener("touchstart", start, { passive: true });
@@ -254,6 +270,8 @@ export function useNavigationSwipe({ enabled, open, panelRef, backdropRef, onOpe
       // stylesheet where its open state puts it.
       if (settling !== null) {
         settling.run.stop();
+        // 片付けの途中では flushSync を使えないので、伝えるだけにする。
+        if (settling.open !== openRef.current) onOpenChangeRef.current(settling.open);
         handBack(settling.panel, settling.backdrop);
       }
       if (gesture?.dragging === true) handBack(gesture.panel, gesture.backdrop);

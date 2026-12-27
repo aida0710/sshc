@@ -31,6 +31,17 @@ describe("runSpring", () => {
     expect(flung[2]).toBeGreaterThan(slow[2]!);
   });
 
+  it("引く強さが大きいほど、早く止まる", () => {
+    const framesToRest = (stiffness: number) => {
+      const onFrame = vi.fn();
+      runSpring({ from: -200, to: 0, velocity: 0, stiffness, onFrame, onRest: () => undefined });
+      vi.advanceTimersByTime(2000);
+      expect(onFrame).toHaveBeenLastCalledWith(0);
+      return onFrame.mock.calls.length;
+    };
+    expect(framesToRest(1000)).toBeLessThan(framesToRest(400));
+  });
+
   it("stops where it is when a finger catches it", () => {
     const onFrame = vi.fn();
     const onRest = vi.fn();

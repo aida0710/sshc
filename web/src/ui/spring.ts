@@ -2,19 +2,21 @@
 // target, so a fling lands sooner than a slow let-go, and a finger that lands on the way can stop it where it is
 // (stop). A move of fixed length would make every fling land the same.
 
-// How hard the spring pulls toward its target, per second squared: at this pull it rests in about a third of a
-// second, as Android's drawers do. The spring is critically damped: it comes to rest without swinging back and forth.
-const stiffness = 400;
-const angularFrequency = Math.sqrt(stiffness);
+// defaultStiffness は、ばねが止まる所へ引く強さ（毎秒毎秒）。この強さで、約3分の1秒で止まる。どの強さでも臨界減衰に
+// するので、行き来せずに止まる。
+const defaultStiffness = 400;
 // Close enough to the target, slowly enough, the spring stops on it (units, units a second). The units are pixels
 // for a place and a hundredth for a scale, which needs a finer stop.
 const restDistance = 0.5;
 const restSpeed = 10;
 
-// springStep is where a critically damped spring is after seconds, from offset (units from its target) at speed
-// (units a second). It is the exact motion, so a frame of any length lands the spring where it would be: summing the
-// pull over a long frame (a phone that drops frames) overshot and made the spring shake on its way to rest.
-function springStep(offset: number, speed: number, seconds: number): { offset: number; speed: number } {
+type SpringState = { offset: number; speed: number };
+
+// springStep は、臨界減衰のばねの、seconds 秒後の位置と速さを返す。offset は止まる所からの距離、speed は毎秒の速さ。
+// 引く力をコマごとに足さず、式で正確な位置を出す。コマが長くなったとき（コマを落とすスマホ）に足すと、行きすぎて
+// 震えながら止まる。
+function springStep({ offset, speed }: SpringState, stiffness: number, seconds: number): SpringState {
+  const angularFrequency = Math.sqrt(stiffness);
   const decay = Math.exp(-angularFrequency * seconds);
   const carried = speed + angularFrequency * offset;
   return {
@@ -57,12 +59,14 @@ type SpringsOptions = {
   onRest: () => void;
   // reducedMotion lands at once, without the run.
   reducedMotion?: boolean;
+  // stiffness を渡さなければ defaultStiffness。大きいほど早く止まる。
+  stiffness?: number;
   clock?: SpringClock;
 };
 
 // runSprings moves several values together (a picture's place and size), each on its own spring, and rests when all
 // of them are at rest.
-export function runSprings({ from, to, velocity, scale, onFrame, onRest, reducedMotion = false, clock = pageClock }: SpringsOptions): SpringsRun {
+export function runSprings({ from, to, velocity, scale, onFrame, onRest, reducedMotion = false, stiffness = defaultStiffness, clock = pageClock }: SpringsOptions): SpringsRun {
   if (reducedMotion) {
     onFrame([...to]);
     onRest();
@@ -83,7 +87,7 @@ export function runSprings({ from, to, velocity, scale, onFrame, onRest, reduced
     for (let index = 0; index < positions.length; index += 1) {
       const target = to[index] ?? 0;
       const unit = units[index] ?? 1;
-      const { offset, speed } = springStep((positions[index] ?? 0) - target, speeds[index] ?? 0, seconds);
+      const { offset, speed } = springStep({ offset: (positions[index] ?? 0) - target, speed: speeds[index] ?? 0 }, stiffness, seconds);
       speeds[index] = speed;
       positions[index] = target + offset;
       if (Math.abs(offset) * unit >= restDistance || Math.abs(speed) * unit >= restSpeed) resting = false;
@@ -117,11 +121,12 @@ type SpringOptions = {
   onFrame: (position: number) => void;
   onRest: () => void;
   reducedMotion?: boolean;
+  stiffness?: number;
   clock?: SpringClock;
 };
 
 // runSpring moves one value.
-export function runSpring({ from, to, velocity, onFrame, onRest, reducedMotion, clock }: SpringOptions): SpringRun {
+export function runSpring({ from, to, velocity, onFrame, onRest, reducedMotion, stiffness, clock }: SpringOptions): SpringRun {
   const run = runSprings({
     from: [from],
     to: [to],
@@ -129,6 +134,7 @@ export function runSpring({ from, to, velocity, onFrame, onRest, reducedMotion, 
     onFrame: ([position]) => onFrame(position!),
     onRest,
     ...(reducedMotion === undefined ? {} : { reducedMotion }),
+    ...(stiffness === undefined ? {} : { stiffness }),
     ...(clock === undefined ? {} : { clock }),
   });
   return { stop: () => run.stop()[0]! };
