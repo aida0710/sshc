@@ -391,7 +391,7 @@ export const en = {
   "sftp.problem.nameCollision":
     "Two source names that differ only in case or Unicode normalization become one name at the destination, so the transfer stopped instead of overwriting the file it wrote first. Rename one of them and try again.",
   "sftp.problem.spoolFull": "The sshc engine's download spool does not have enough free space. Free up space and try again.",
-  "sftp.problem.spoolUnavailable": "The sshc engine's download spool cannot be used. The sshc engine log says why.",
+  "sftp.problem.spoolUnavailable": "The sshc engine's download spool cannot be used. Run sshc logs on {shownMachine} to see why.",
   "sftp.problem.transferInterrupted": "The transfer was interrupted because the sshc engine stopped.",
   "sftp.problem.downloadCheckpointFailed": "The downloaded part could not be saved. Check the free space and try again.",
   "sftp.problem.downloadStorageUnsupported": "This browser cannot save a download larger than 64 MiB.",
@@ -2690,7 +2690,7 @@ export const en = {
   "refusal.group_not_declared":
     "The group was not found. It may have been removed in another window or by sync. Reload the screen.",
   "refusal.internal_error":
-    "The sshc engine failed unexpectedly, so the change was not saved. The cause is in the sshc engine log.",
+    "The sshc engine failed unexpectedly, so the change was not saved. Run sshc logs on {shownMachine} to see why.",
   "refusal.not_found":
     "The connection or file was not found. It may have changed in another window or by sync. Reload the screen.",
   "refusal.path_not_editable":

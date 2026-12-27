@@ -538,8 +538,8 @@ func newActionRegistry(options Options) actionRegistry {
 func newTransferManager(options Options) (*sshcSFTP.TransferManager, error) {
 	transfers := sshcSFTP.NewTransferManager(options.SFTP, options.SFTPDownloadSpoolRoot)
 	if options.SFTPDownloadSpoolRoot != "" && options.Logger != nil {
-		// Each download only reports sftp_spool_unavailable, so the cause is
-		// told once here.
+		// 起動時に使えない一時領域は、最初のダウンロードが失敗する前に分かるよう、ここで書く。あとから使えなくなった
+		// ときは、失敗したダウンロードごとに sftpProblem が書く。
 		if err := transfers.DownloadSpoolError(); err != nil {
 			options.Logger.Warn("SFTP downloads are unavailable", "spool", options.SFTPDownloadSpoolRoot, "error", err)
 		}

@@ -34,7 +34,7 @@ func sftpProblem(c *echo.Context, err error) error {
 	// A spool error wraps the engine's own file error. It comes before the
 	// fs errors below, which describe the remote side.
 	case errors.Is(err, sshcSFTP.ErrSpoolUnavailable):
-		return problem(c, http.StatusServiceUnavailable, "sftp_spool_unavailable")
+		return unexpectedReply(c, problemReply{status: http.StatusServiceUnavailable, code: "sftp_spool_unavailable"}, err)
 	case errors.Is(err, sshcSFTP.ErrSpoolFull):
 		return problem(c, http.StatusInsufficientStorage, "sftp_spool_full")
 	case errors.Is(err, validate.ErrUnsafeAlias):

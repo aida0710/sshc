@@ -80,6 +80,17 @@ describe("the Android app's wording", () => {
     expect(androidWording("ja", null)["shell.bootstrapFailed"]).not.toContain("ターミナルでsshc");
     expect(androidWording("en", null)["shell.sessionEnded"]).not.toContain("run sshc");
     expect(androidWording("en", null)["shell.bootstrapFailed"]).not.toContain("Run sshc");
+    for (const key of ["refusal.internal_error", "sftp.problem.spoolUnavailable"] as const) {
+      expect(androidWording("ja", null)[key]).not.toContain("sshc logs");
+      expect(androidWording("en", null)[key]).not.toContain("sshc logs");
+    }
+  });
+
+  it("names the remote session's machine as the place to read the log of its engine", () => {
+    for (const key of ["refusal.internal_error", "sftp.problem.spoolUnavailable"] as const) {
+      expect(androidWording("ja", "bastion")[key]).toContain("bastionでsshc logsを実行");
+      expect(androidWording("en", "bastion")[key]).toContain("Run sshc logs on bastion");
+    }
   });
 
   it("does not speak of an agent or an engine when closing every connection", () => {
