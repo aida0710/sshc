@@ -84,6 +84,7 @@ import { TerminalNoticeCard } from "./TerminalNoticeCard";
 import { TerminalNoticeToast } from "./TerminalNoticeToast";
 import { TerminalOfflinePill } from "./TerminalOfflinePill";
 import { useOfflineCover } from "./useOfflineCover";
+import { useReloadButtonFits } from "./useReloadButtonFits";
 import { useAttachedElementHeight } from "../ui/useElementHeight";
 import { FloatNoticeStack } from "../ui/FloatNoticeStack";
 import { TerminalNoticesButton } from "./TerminalNoticesButton";
@@ -490,9 +491,12 @@ export function TerminalView({
   // chatCoversTerminal は、チャットだけを出していて、ターミナルがその後ろに隠れているかである。ターミナルの右下も隠れるので、
   // 知らせはチャットの入力欄の上に出す。
   const chatCoversTerminal = conversation.conversation !== null && conversation.view === "conversation";
-  // terminalToolsInHeader は、検索と再読み込みのボタンをヘッダーに出すかである。スマホではヘッダーの幅を名前に残し、
+  // terminalToolsInHeader は、検索と再読み込みのボタンをヘッダーに出してよいかである。スマホではヘッダーの幅を名前に残し、
   // チャットが覆っているあいだは探す文字も直す表示も見えないので、出さない。
   const terminalToolsInHeader = !mobile && !chatCoversTerminal;
+  const displayTitle = terminalDisplayTitle(session);
+  const reloadButton = useReloadButtonFits({ offered: terminalToolsInHeader, title: displayTitle });
+  const reloadInHeader = terminalToolsInHeader && reloadButton.fits;
   // previewUnderChat は、スマホでチャットがターミナルを覆っているか。全体表示は、覆われたターミナルの枠と
   // タイルのあいだを動かさない（見ているチャットから、隠れていたターミナルへ急に変わるため）。
   const previewUnderChat = useRef(false);
@@ -736,7 +740,6 @@ export function TerminalView({
     assembled.current?.fit();
   }, [look.padding]);
 
-  const displayTitle = terminalDisplayTitle(session);
   const subtitle = terminalSubtitle(session, t, runTarget ?? null);
   // Ctrl と Alt は、ターミナルに打つ次のキーに効く。入力欄に打っている最中に押すと、キーボードを上げたまま、
   // 打つ先をターミナルへ移す。閉じているキーボードは閉じたままにする。そのとき、キーバーはすでにフォーカスを
@@ -910,16 +913,18 @@ export function TerminalView({
       <span aria-live="polite" className="sr-only">{cardAnnouncement}</span>
       {sessionDetails}
       <TerminalHeader session={session} link={link} mobile={mobile} vpnProfile={vpnProfile} onOpenNavigation={onOpenNavigation} onOpenOverview={onOpenSessionOverview}
-        headerDrag={headerDrag} programBackground={headerProgramBackground}>
+        headerDrag={headerDrag} programBackground={headerProgramBackground} nameRoom={reloadButton.room}>
         {terminalToolsInHeader ? (
           <>
             <IconButton label={t("terminal.search")} size="toolbar" tone="faint" className="focus:bg-hover"
               onClick={search.toggle}>
               <Icon name="search" className="size-4" />
             </IconButton>
-            <IconButton label={t("terminal.reload")} size="toolbar" tone="faint" className="focus:bg-hover" onClick={reloadTerminal}>
-              <Icon name="sync" className="size-4" />
-            </IconButton>
+            {reloadInHeader ? (
+              <IconButton ref={reloadButton.button} label={t("terminal.reload")} size="toolbar" tone="faint" className="focus:bg-hover" onClick={reloadTerminal}>
+                <Icon name="sync" className="size-4" />
+              </IconButton>
+            ) : null}
           </>
         ) : null}
         {mobile && notices.severity !== null ? (
@@ -959,7 +964,7 @@ export function TerminalView({
             onCopyContext={() => assembled.current?.copy.copyContext()}
             onCopyWithColors={() => assembled.current?.copy.copyWithColors()}
             onSaveScrollback={() => assembled.current?.copy.saveScrollback()}
-            onReload={terminalToolsInHeader ? undefined : reloadTerminal}
+            onReload={reloadInHeader ? undefined : reloadTerminal}
             onToggleOsc52={async () => {
               const next = !osc52Enabled;
               try {
