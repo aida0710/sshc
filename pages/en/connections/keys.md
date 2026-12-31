@@ -61,6 +61,8 @@ Under **Install Key on Server**, pick one public key from `~/.ssh` and add it to
 
 Sort by host, algorithm, fingerprint, and other columns. Unknown keys require confirmation; changed keys are never overwritten automatically.
 
+A `@revoked` line is marked “revoked” and a `@cert-authority` line “certificate authority”. Revoked lines are not counted in “Trusted entries”.
+
 ::: warning
 Do not delete the previous entry until you have independently confirmed why the server fingerprint changed.
 :::

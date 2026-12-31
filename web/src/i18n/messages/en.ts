@@ -3295,10 +3295,14 @@ export const en = {
   "kh.search": "Search",
   "kh.hashed": "(hashed)",
   "kh.hashedFor": "{aliases} (hashed)",
+  "kh.revoked": "revoked",
+  "kh.certificateAuthority": "certificate authority",
   "kh.entryActions": "Actions for {host}",
   "kh.delete": "Delete",
   "kh.confirmRemove":
     "Remove line {line} ({fingerprint})? The operation is recorded in History and a backup is kept.",
+  "kh.confirmRemoveRevoked":
+    "This key is revoked. Deleting the line lifts the revocation, so hosts that present this key are no longer refused.",
   "kh.confirmDelete": "Confirm delete",
   "kh.cancel": "Cancel",
   "kh.hostToScan": "Host to scan",

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KnownHostsPanel } from "./KnownHostsPanel";
 import { ApiError } from "../api/client";
 import { LanguageProvider } from "../i18n/context";
@@ -23,6 +23,10 @@ const entry = {
   fingerprint: "SHA256:bytFrSjxj2qRszG8sHhWN+YO3b9vDSU3gQtMorwKpEs",
   comment: "admin@example",
 };
+
+// ssh は、@revoked の行の鍵を提示するホストへの接続を拒否し、@cert-authority の行の鍵が署名した証明書を信頼する。
+const revoked = { ...entry, line: 3, digest: "c".repeat(64), marker: "@revoked", hosts: ["*.dunlin.example"] };
+const authority = { ...entry, line: 4, digest: "d".repeat(64), marker: "@cert-authority", hosts: ["*.pelican.example"] };
 
 const candidateFingerprint = "SHA256:bytFrSjxj2qRszG8sHhWN+YO3b9vDSU3gQtMorwKpEs";
 const candidateKey = "AAAAC3NzaC1lZDI1NTE5AAAAIPr0nHGmQb99GXmUofxJM4BXGwGzO0jGsQFBspODbkvS";
@@ -125,6 +129,26 @@ describe("KnownHostsPanel", () => {
     const unnamed = screen.getByRole("row", { name: /ssh-rsa/ });
     expect(within(unnamed).getByText("(hashed)")).toBeInTheDocument();
     expect(screen.queryByText(/\|1\|/)).toBeNull();
+  });
+
+  it("marks a revoked key and a certificate authority, and leaves the revoked one out of the trusted count", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, revoked, authority] }) })} />);
+
+    expect(within(await screen.findByRole("row", { name: /\*\.dunlin\.example/ })).getByText("revoked")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /\*\.pelican\.example/ })).getByText("certificate authority")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /bastion\.example\.com/ })).queryByText(/revoked|authority/)).toBeNull();
+    expect(screen.getByText("Trusted entries").nextSibling).toHaveTextContent("2");
+  });
+
+  it("says that deleting a revoked line lifts the revocation, and says nothing of it for other lines", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, revoked] }) })} />);
+
+    await userEvent.click(within(await screen.findByRole("row", { name: /\*\.dunlin\.example/ })).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/Deleting the line lifts the revocation/);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(within(screen.getByRole("row", { name: /bastion\.example\.com/ })).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent(/revo/);
   });
 
   it("keeps the listing of the latest query when an earlier search answers last", async () => {
@@ -523,13 +547,27 @@ describe("where the scan control sits", () => {
 });
 
 describe("KnownHostsPanel on a narrow screen", () => {
-  it("shows each key as two lines, opens it whole on a tap and deletes it from its menu", async () => {
+  beforeEach(() => {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
       matches: query === "(max-width: 639px)",
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("marks a revoked key and a certificate authority in their rows", async () => {
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [revoked, authority] }) })} />);
+
+    expect(within(await screen.findByRole("button", { name: /^\*\.dunlin\.example/ })).getByText("revoked")).toBeVisible();
+    expect(within(screen.getByRole("button", { name: /^\*\.pelican\.example/ })).getByText("certificate authority")).toBeVisible();
+  });
+
+  it("shows each key as two lines, opens it whole on a tap and deletes it from its menu", async () => {
     const api = buildApi();
     render(<ToastProvider><KnownHostsPanel api={api} /></ToastProvider>);
 
@@ -544,6 +582,5 @@ describe("KnownHostsPanel on a narrow screen", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Confirm delete" }));
     await waitFor(() => expect(api.deleteKnownHosts).toHaveBeenCalledWith([{ line: 2, digest: entry.digest }], "~/.ssh/known_hosts"));
-    vi.unstubAllGlobals();
   });
 });

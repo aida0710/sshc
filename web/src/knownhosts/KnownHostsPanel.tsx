@@ -27,6 +27,8 @@ import { usePendingAction } from "../ui/usePendingAction";
 import { useRequestGeneration } from "../ui/useRequestGeneration";
 import { useToast } from "../ui/useToast";
 import { asciiTextEntry } from "../ui/softKeyboard";
+import { KnownHostMarkerTag } from "./KnownHostMarkerTag";
+import { isRevokedKey } from "./knownHostMarker";
 
 // 出すのは、画面が相手にしているエンジンの known_hosts である（useEngineApis）。エンジンを替えるとパネルごと作り直す
 // （sections.tsx の key）ので、前のエンジンの一覧をほかのエンジンのものとして出すことはない。
@@ -272,7 +274,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
       {/* 読めなかった known_hosts の件数は分からないので、件数の欄ごと出さない。 */}
       {listing === null ? null : (
         <SummaryStats>
-          <SummaryStat label={t("kh.metricEntries")} value={listing.entries.length} />
+          <SummaryStat label={t("kh.metricEntries")} value={listing.entries.filter((entry) => !isRevokedKey(entry)).length} />
           <SummaryStat label={t("kh.metricHashed")} value={listing.entries.filter((entry) => entry.hashed).length} />
           {candidates.length === 0 ? null : <SummaryStat label={t("kh.metricCandidates")} value={candidates.length} attention />}
         </SummaryStats>
@@ -411,7 +413,10 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
                       <span title={host} className={`min-w-0 flex-1 text-sm ${opened ? "[overflow-wrap:anywhere]" : "truncate"}`}>{host}</span>
                       <span className="shrink-0 font-mono text-xs text-ink-muted">{item.keyType}</span>
                     </span>
-                    <span title={item.fingerprint} className={`mt-0.5 block font-mono text-xs text-ink-muted ${opened ? "break-all" : "truncate"}`}>{item.fingerprint}</span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      <KnownHostMarkerTag entry={item} />
+                      <span title={item.fingerprint} className={`min-w-0 font-mono text-xs text-ink-muted ${opened ? "break-all" : "truncate"}`}>{item.fingerprint}</span>
+                    </span>
                   </button>
                   <ActionMenu
                     label={t("kh.entryActions", { host })}
@@ -443,7 +448,12 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             <tbody>
               {displayedEntries.map((item) => (
                 <tr key={`${item.line}-${item.digest}`} className="group/row border-b border-line last:border-b-0 hover:bg-hover">
-                  <td className={`${tableCell} [overflow-wrap:anywhere]`}>{trustedHostText(item)}</td>
+                  <td className={tableCell}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="[overflow-wrap:anywhere]">{trustedHostText(item)}</span>
+                      <KnownHostMarkerTag entry={item} />
+                    </span>
+                  </td>
                   <td className={`${tableCell} ${keyTypeCell}`}>{item.keyType}</td>
                   <td className={`${tableCell} ${fingerprintCell}`}>{item.fingerprint}</td>
                   <td className={`${tableCell} text-right`}>
@@ -469,7 +479,12 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
         <ConfirmDialog
           id="known-host-delete-heading"
           heading={t("kh.delete")}
-          body={<p className="text-sm text-ink-muted">{t("kh.confirmRemove", { line: pending.line, fingerprint: pending.fingerprint })}</p>}
+          body={(
+            <>
+              <p className="text-sm text-ink-muted">{t("kh.confirmRemove", { line: pending.line, fingerprint: pending.fingerprint })}</p>
+              {isRevokedKey(pending) ? <Notice compact live={false}>{t("kh.confirmRemoveRevoked")}</Notice> : null}
+            </>
+          )}
           confirmLabel={t("kh.confirmDelete")}
           busyLabel={t("busy.deleting")}
           cancelLabel={t("kh.cancel")}

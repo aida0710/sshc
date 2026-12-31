@@ -3280,10 +3280,14 @@ export const ja = {
   "kh.search": "検索",
   "kh.hashed": "（ハッシュ済み）",
   "kh.hashedFor": "{aliases}（ハッシュ済み）",
+  "kh.revoked": "失効",
+  "kh.certificateAuthority": "認証局",
   "kh.entryActions": "{host} の操作",
   "kh.delete": "削除",
   "kh.confirmRemove":
     "{line}行目（{fingerprint}）を削除しますか？ 操作は履歴に記録され、バックアップも保存されます。",
+  "kh.confirmRemoveRevoked":
+    "この鍵は失効しています。削除すると失効が解け、この鍵を提示するホストへの接続が拒否されなくなります。",
   "kh.confirmDelete": "削除を確定",
   "kh.cancel": "キャンセル",
   "kh.hostToScan": "スキャンするホスト",
