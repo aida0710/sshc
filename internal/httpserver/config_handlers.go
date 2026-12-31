@@ -103,6 +103,9 @@ func (h ConfigHandlers) Save(c *echo.Context) error {
 	if err != nil {
 		return serviceProblem(c, err)
 	}
+	if request.NewFile, err = newFileParam(c, request.Kind); err != nil {
+		return serviceProblem(c, err)
+	}
 	result, err := h.Service.SaveWithSecrets(request)
 	if err != nil {
 		return serviceProblem(c, err)
@@ -171,6 +174,17 @@ func (h ConfigHandlers) decodeEdit(c *echo.Context) (application.EditRequest, er
 		return application.EditRequest{}, err
 	}
 	return request, nil
+}
+
+// newFileParam は、保存の要求の newFile（既に何かあるパスなら断るか）を読む。本文の項目にしないのは、この項目を
+// 知らないリモートセッションの相手（互換の番号が同じ前のバージョン）が、本文の知らない項目を断るためである。問いの
+// 項目なら無視するだけなので、ファイルは作れる。
+func newFileParam(c *echo.Context, kind application.EditKind) (bool, error) {
+	newFile, ok := boolQueryParam(c, "newFile", false)
+	if !ok || (newFile && kind != application.EditFileRaw) {
+		return false, errInvalidEdit
+	}
+	return newFile, nil
 }
 
 func (h ConfigHandlers) Metadata(c *echo.Context) error {

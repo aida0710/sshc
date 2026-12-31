@@ -2,13 +2,16 @@ package httpserver
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/labstack/echo/v5"
 
 	"sshc/internal/api"
 	"sshc/internal/application"
+	"sshc/internal/storagefailure"
 	"sshc/internal/vpnrefusal"
 )
 
@@ -18,6 +21,9 @@ const (
 	// 設定の要求は、API 全体の上限（MaxRequestBodyCeiling）いっぱいまで受ける。
 	maxRequestBody = MaxRequestBodyCeiling
 	maxPathLength  = 512
+	// maxNameUnits は、パスの1つの名前の上限を UTF-16 の単位で数えたものである。NTFS の上限で、これを超える名前は
+	// どの OS でも作れない。ext4 のように UTF-8 のバイト数で数える所の上限は、OS が断る。
+	maxNameUnits = 255
 	// maxHostBlockAliasLength は、ファイルにある Host ブロックを指す alias の上限。
 	// validate.MaxAliasLength（アプリが接続・保存に使う alias）より広いのは、
 	// 起動できない長い alias でも、ファイルにある以上は詳細の表示と生の編集は
@@ -40,6 +46,7 @@ const (
 var (
 	errInvalidBody  = errors.New("invalid_request_body")
 	errInvalidPath  = errors.New("invalid_path")
+	errPathTooLong  = fmt.Errorf("%w: too long", errInvalidPath)
 	errInvalidAlias = errors.New("invalid_alias")
 	errInvalidEdit  = errors.New("invalid_edit")
 )
@@ -99,8 +106,11 @@ func problemWith(c *echo.Context, status int, payload problemPayload) error {
 // 相対 path のみを受け付ける。正式なチェックはワークスペースが行うが、これは
 // 明らかに悪意ある入力をアプリケーション層から締め出すためのものである。
 func validatePathParameter(value string) error {
-	if value == "" || len(value) > maxPathLength {
+	if value == "" {
 		return errInvalidPath
+	}
+	if len(value) > maxPathLength {
+		return errPathTooLong
 	}
 	if strings.HasPrefix(value, "/") || strings.ContainsAny(value, "\x00\n\r") {
 		return errInvalidPath
@@ -114,6 +124,9 @@ func validatePathParameter(value string) error {
 	for _, segment := range segments {
 		if segment == "" || segment == "." || segment == ".." {
 			return errInvalidPath
+		}
+		if len(utf16.Encode([]rune(segment))) > maxNameUnits {
+			return errPathTooLong
 		}
 	}
 	return nil
@@ -407,7 +420,9 @@ func serviceProblem(c *echo.Context, err error) error {
 		// この 2 つがなければ、呼び出し側が渡す "~/x/y" のような path は 500 を返していた。
 		errors.Is(err, application.ErrMissingDirectory), errors.Is(err, application.ErrNotDirectory),
 		errors.Is(err, application.ErrNotEditable):
-		return problemWith(c, http.StatusForbidden, problemPayload{Code: "path_not_editable"})
+		return problemWith(c, http.StatusForbidden, problemPayload{Code: "path_not_editable", Reason: saveRefusalReason(err)})
+	case errors.Is(err, errPathTooLong), storagefailure.IsNameTooLong(err):
+		return problemWith(c, http.StatusBadRequest, problemPayload{Code: "invalid_request", Reason: "path_too_long"})
 	case errors.Is(err, application.ErrMetadataVPN), errors.Is(err, application.ErrMetadataOS),
 		errors.Is(err, application.ErrShortcutPresets), errors.Is(err, application.ErrKeyBarPresets),
 		errors.Is(err, application.ErrTerminalPalettes):

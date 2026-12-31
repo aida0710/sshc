@@ -313,12 +313,7 @@ func (h TerminalHandlers) StartForward(c *echo.Context) error {
 // false。読めない値なら ok が false。本文の項目にしないのは、この項目を知らない実行先のエンジン（互換の番号が
 // 同じ前のバージョン）が、本文の知らない項目を断るためである。問いの項目なら、確かめずに開くだけで済む。
 func checkDestinationParam(c *echo.Context) (checkDestination bool, ok bool) {
-	raw := c.QueryParam("checkDestination")
-	if raw == "" {
-		return false, true
-	}
-	parsed, err := strconv.ParseBool(raw)
-	return parsed, err == nil
+	return boolQueryParam(c, "checkDestination", false)
 }
 
 // RetryForward は、開けなかった保存済みの転送を、今の接続で開き直す。

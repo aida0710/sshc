@@ -151,7 +151,7 @@ func (s *Service) planRestore(request RestoreRequest) (planned, error) {
 		return planned{}, err
 	}
 	// グループやフォルダごと消したあとは、戻すファイルの置き場所も無くなっている。
-	directories, err := s.missingParentOf(absolute)
+	directories, err := s.missingDirectoriesOf(absolute)
 	if err != nil {
 		return planned{}, err
 	}

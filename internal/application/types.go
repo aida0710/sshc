@@ -54,6 +54,9 @@ type EditRequest struct {
 	DestinationBase string `json:"destinationBase,omitempty"`
 	// AuthenticationRoutes は、行き先が変わる割り当ての一覧を見せた確認への答えである。
 	AuthenticationRoutes *AuthenticationRouteConfirmation `json:"authenticationRoutes,omitempty"`
+	// NewFile は、kind "file_raw" が新しいファイルを作ることを表す。既に何かある Path は断る。
+	// 要求の本文には無く、ハンドラが問いの項目 newFile から入れる。
+	NewFile bool `json:"-"`
 }
 
 // FileBase は、一括操作で書き換えるファイルと、画面が読み込んだときのその中身である。

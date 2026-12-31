@@ -30,7 +30,6 @@ const refusalKeys: Record<string, MessageKey> = {
   metadata_changed: "refusal.metadata_changed",
   not_a_directory: "refusal.not_a_directory",
   not_found: "refusal.not_found",
-  path_not_editable: "refusal.path_not_editable",
   region_damaged: "refusal.region_damaged",
   undo_unavailable: "deletionUndo.unavailable",
   ungrouped_alias_exists: "refusal.ungrouped_alias_exists",
@@ -50,7 +49,7 @@ const refusalKeys: Record<string, MessageKey> = {
   wrong_passphrase: "refusal.see_fields",
 };
 
-// reasonKeys は、invalid_edit と invalid_request のうち、入力を直せば通るものの文である（engine の
+// reasonKeys は、invalid_edit・invalid_request・path_not_editable のうち、入力を直せば通るものの文である（engine の
 // saveRefusalReasons）。
 const reasonKeys: Record<string, MessageKey> = {
   alias_invalid: "refusal.alias_invalid",
@@ -60,6 +59,10 @@ const reasonKeys: Record<string, MessageKey> = {
   group_self_nesting: "refusal.group_self_nesting",
   keyword_invalid: "refusal.keyword_invalid",
   keyword_structural: "refusal.keyword_structural",
+  path_invalid: "refusal.path_invalid",
+  path_not_configuration: "refusal.path_not_configuration",
+  path_parent_not_directory: "refusal.path_parent_not_directory",
+  path_too_long: "refusal.path_too_long",
   value_unquotable: "refusal.value_unquotable",
 };
 
@@ -77,6 +80,8 @@ export function saveProblemMessage(problem: Problem, t: Translate): string {
     case "invalid_edit":
     case "invalid_request":
       return t(reasonKeys[problem.reason ?? ""] ?? "refusal.invalid_edit");
+    case "path_not_editable":
+      return t(reasonKeys[problem.reason ?? ""] ?? "refusal.path_not_editable");
     default:
       return problem.code in refusalKeys
         ? t(refusalKeys[problem.code]!, { detail: problem.detail ?? "" })

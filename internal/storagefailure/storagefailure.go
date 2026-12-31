@@ -22,6 +22,11 @@ const (
 	IOFailed
 )
 
+// IsNameTooLong は、名前かパスが長すぎて OS が断ったかを返す。
+func IsNameTooLong(err error) bool {
+	return errors.Is(err, syscall.ENAMETOOLONG)
+}
+
 // ReasonOf は、err の理由を返す。
 func ReasonOf(err error) Reason {
 	switch {

@@ -2666,8 +2666,7 @@ export const en = {
     "A file of the same name is already at the destination ({detail}). Rename one of the two, then try again.",
   "refusal.ungrouped_alias_exists":
     "Another connection has the same name as one that would move to Ungrouped ({detail}). Rename one of the two, then try again.",
-  "refusal.destination_exists":
-    "A file or directory with that name already exists at the destination.",
+  "refusal.destination_exists": "A file or directory with that name already exists. Enter another name.",
   "refusal.alias_already_declared":
     "A connection with that name already exists, so these changes cannot be saved. Choose another name.",
   "refusal.metadata_changed":
@@ -2701,6 +2700,11 @@ export const en = {
     "The Vault was locked, so nothing was written. Unlock it and save again.",
   "refusal.vpn_profile_unknown":
     "The chosen VPN profile was not found. Check the VPN screen and choose again.",
+  "refusal.path_invalid": "This path cannot be used. Enter a path relative to ~/.ssh, such as conf.d/30-lab.conf.",
+  "refusal.path_not_configuration":
+    "This is not an SSH configuration file, so it cannot be created or changed. SSH Config does not change known_hosts, authorized_keys, keys, or the files in keys and sshc under ~/.ssh.",
+  "refusal.path_parent_not_directory": "A name in the middle of the path is a file, not a directory. Enter another path.",
+  "refusal.path_too_long": "The name or path is too long. Shorten it.",
   "refusal.see_fields":
     "A value cannot be saved. Nothing was written. See the reason shown with the field below.",
   "refusal.invalid_edit":

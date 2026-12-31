@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"sync"
@@ -17,6 +18,9 @@ const entryFileName = "config"
 
 // ErrNotEditable は、設定として扱えないファイルへの操作を断る。
 var ErrNotEditable = errors.New("file is not editable through this application")
+
+// ErrNotConfigurationFile は、名前か中身から SSH の設定ファイルでないと分かるパスへの操作を断る。
+var ErrNotConfigurationFile = fmt.Errorf("%w: not a configuration file", ErrNotEditable)
 
 type Service struct {
 	workspace *storage.Workspace

@@ -42,6 +42,7 @@ import { CodeField } from "../editor/CodeField";
 import { diagnosticMarkersOf } from "./diagnosticMarkers";
 import { ConfigFileHead } from "./ConfigFileHead";
 import { ConfigPathForm, type ConfigPathTask } from "./ConfigPathForm";
+import { pathTaskProblem } from "./pathTaskProblem";
 import { undoableDeletionOf } from "../undo/undoableDeletion";
 import { useDeletionUndone } from "../undo/useDeletionUndone";
 import { useTellDeleted } from "../undo/useTellDeleted";
@@ -227,8 +228,8 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
   const openRef = useRef(open);
   openRef.current = open;
 
-  // perform は、操作を一つ走らせる。失敗は理由をプレビューの欄（削除なら確認ダイアログの中）に
-  // 出し、古いプレビューは残さない。成功を伝えるのは work の役目である。結果が画面のどこにも
+  // perform は、操作を一つ走らせる。失敗は理由をプレビューの欄（削除なら確認ダイアログの中、パスを入れる操作なら
+  // 欄の下）に出し、古いプレビューは残さない。成功を伝えるのは work の役目である。結果が画面のどこにも
   // 残らない操作があるので、書き込みはどれもトーストで知らせる。
   async function perform(operation: ConfigOperation, work: () => Promise<void>) {
     await pending.start(operation, async () => {
@@ -237,7 +238,10 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
         await work();
       } catch (error) {
         setPreview(null);
-        setProblem(toProblem(error));
+        const refused = toProblem(error);
+        const underPath = operation === pathTask ? pathTaskProblem(t, operation, refused) : null;
+        if (underPath === null) setProblem(refused);
+        else setPathProblem(underPath);
       }
     });
   }
@@ -311,7 +315,7 @@ export function ConfigExplorer({ location, target = null, onTargetHandled = () =
     if (path === null) return;
     await perform("createFile", async () => {
       const staysHere = watchStaying();
-      await configApi.save({ kind: "file_raw", path, base: "", raw: "# created by sshc\n" });
+      await configApi.createFile(path, "# created by sshc\n");
       reportWritten(t("explorer.createdFile", { path }));
       await reload();
       if (staysHere()) onNavigateLocation(configFileLocation({ kind: "file", path }), { replace: true });

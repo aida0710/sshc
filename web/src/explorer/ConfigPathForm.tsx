@@ -32,7 +32,7 @@ export function ConfigPathForm({
   path: string;
   // currentPath は、名前を変えるファイルのいまのパスである。欄の薄い字に出し、同じパスへは変えさせない。
   currentPath: string;
-  // problem は、入力したパスが ~/.ssh の外を指しているときに欄の下へ出す理由である。
+  // problem は、入力したパスで操作できない理由である。欄の下に出す。
   problem: string;
   submitting: boolean;
   // busy は、SSH Config のどれかの操作を待っている間である。終わるまでボタンを止める。

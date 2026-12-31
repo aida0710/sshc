@@ -2664,8 +2664,7 @@ export const ja = {
     "移動先に同じ名前のファイルがあります（{detail}）。どちらかの名前を変更してから、もう一度実行してください。",
   "refusal.ungrouped_alias_exists":
     "［グループなし］へ移す接続先と同じ名前（{detail}）の接続先が、ほかにもあります。どちらかの名前を変更してから、もう一度実行してください。",
-  "refusal.destination_exists":
-    "移動先には同名のファイルまたはフォルダがあります。",
+  "refusal.destination_exists": "同じ名前のファイルかフォルダがすでにあります。別の名前を入力してください。",
   "refusal.alias_already_declared":
     "同名の接続設定が既にあるため保存できません。別の名前を使用してください。",
   "refusal.metadata_changed":
@@ -2699,6 +2698,11 @@ export const ja = {
     "Vaultがロックされたため、何も書き込んでいません。ロックを解除してから、もう一度保存してください。",
   "refusal.vpn_profile_unknown":
     "選んだVPNプロファイルが見つかりません。VPN画面で確認してから、選び直してください。",
+  "refusal.path_invalid": "このパスは使用できません。conf.d/30-lab.confのように、~/.sshからの相対パスを入力してください。",
+  "refusal.path_not_configuration":
+    "SSHの設定ファイルではないため、作成も変更もできません。known_hosts、authorized_keys、鍵と、~/.sshのkeysとsshcの中のファイルは、SSH Configでは変更できません。",
+  "refusal.path_parent_not_directory": "パスの途中にある名前は、フォルダではなくファイルです。別のパスを入力してください。",
+  "refusal.path_too_long": "名前かパスが長すぎます。短くしてください。",
   "refusal.see_fields":
     "保存できない値があります。何も書き込んでいません。下の欄に出ている理由を確認してください。",
   "refusal.invalid_edit":

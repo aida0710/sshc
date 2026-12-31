@@ -15,7 +15,8 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 	if err != nil {
 		return planned{}, err
 	}
-	if _, err := s.workspace.ResolveForWrite(absolute); err != nil {
+	directories, err := s.resolveEditedFile(absolute, request)
+	if err != nil {
 		return planned{}, err
 	}
 	disk, exists, err := s.readConfigurationFile(absolute)
@@ -64,10 +65,11 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		precondition = storage.Precondition{Exists: true, Digest: storage.Digest(base)}
 	}
 	prepared := planned{
-		operation: "config." + string(request.Kind),
-		changes:   []storage.Change{{Path: absolute, Contents: updated, Precondition: precondition}},
-		base:      map[string][]byte{filepath.Clean(absolute): base},
-		baseline:  diagnosticBaseline(graph),
+		operation:   "config." + string(request.Kind),
+		changes:     []storage.Change{{Path: absolute, Contents: updated, Precondition: precondition}},
+		directories: directories,
+		base:        map[string][]byte{filepath.Clean(absolute): base},
+		baseline:    diagnosticBaseline(graph),
 		preview: SavePreview{
 			Operation: "config." + string(request.Kind),
 			Diffs:     []FileDiff{BuildFileDiff(request.Path, diskOrNil(disk, exists), updated)},
@@ -110,6 +112,16 @@ func (s *Service) planFileEdit(graph *config.Graph, request EditRequest) (planne
 		prepared.previewAliases = []previewAlias{unrenamed(request.Alias)}
 	}
 	return prepared, nil
+}
+
+// resolveEditedFile は、request が absolute に書けるかを確かめ、そのために作るフォルダを返す。フォルダを作るのは、
+// 新しいファイルを作るときだけである。
+func (s *Service) resolveEditedFile(absolute string, request EditRequest) ([]string, error) {
+	if request.NewFile {
+		return s.vacantConfigurationPath(absolute)
+	}
+	_, err := s.workspace.ResolveForWrite(absolute)
+	return nil, err
 }
 
 // planMoveHost は、1 個のホストブロックを別のファイルへ移動する。

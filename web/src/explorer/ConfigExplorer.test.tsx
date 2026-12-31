@@ -17,7 +17,7 @@ const LockableConfigExplorer = lockableRoute(ConfigExplorerPage);
 
 vi.mock("../api/config", async () => {
   const actual = await vi.importActual<typeof import("../api/config")>("../api/config");
-  return { ...actual, configApi: { overview: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), undoChange: vi.fn() } };
+  return { ...actual, configApi: { overview: vi.fn(), file: vi.fn(), preview: vi.fn(), save: vi.fn(), createFile: vi.fn(), undoChange: vi.fn() } };
 });
 
 const overview = {
@@ -646,7 +646,7 @@ describe("ConfigExplorer", () => {
 
   it("creates a new configuration file inside ~/.ssh", async () => {
     const user = userEvent.setup();
-    vi.mocked(configApi.save).mockResolvedValue({
+    vi.mocked(configApi.createFile).mockResolvedValue({
       transactionId: "t2", written: ["conf.d/30-lab.conf"], preview: { operation: "config.file_raw", diffs: [] },
     });
 
@@ -656,12 +656,43 @@ describe("ConfigExplorer", () => {
     await user.type(screen.getByLabelText("New file path"), "conf.d/30-lab.conf");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
-    await waitFor(() => expect(configApi.save).toHaveBeenCalledWith({
-      kind: "file_raw",
-      path: "conf.d/30-lab.conf",
-      base: "",
-      raw: "# created by sshc\n",
+    await waitFor(() => expect(configApi.createFile).toHaveBeenCalledWith("conf.d/30-lab.conf", "# created by sshc\n"));
+  });
+
+  it.each([
+    ["the engine finds something at the path", { code: "destination_exists", message: "request rejected" }],
+    ["a file appears at the path while it is being created", {
+      code: "config_conflict", message: "request rejected",
+      conflict: { path: "conf.d/10-home.conf", externalChange: [{ op: "insert", text: "Host nas" }], localChange: [] },
+    }],
+  ])("says under the path field that the name is taken when %s, and keeps the path", async (_, problem) => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.createFile).mockRejectedValue(new ApiError(problem.code, 409, problem));
+    render(<ConfigExplorer />);
+    await user.click(await screen.findByRole("button", { name: "Create file" }));
+    await user.type(screen.getByLabelText("New file path"), "conf.d/10-home.conf");
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    const field = screen.getByLabelText("New file path");
+    await waitFor(() => expect(field).toHaveAccessibleDescription(/A file or directory with that name already exists/));
+    expect(field).toHaveValue("conf.d/10-home.conf");
+    expect(screen.queryByText(/changed outside/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Host nas/)).not.toBeInTheDocument();
+  });
+
+  it("says under the path field why the new path cannot be used when renaming a file", async () => {
+    const user = userEvent.setup();
+    vi.mocked(configApi.save).mockRejectedValue(new ApiError("invalid_request", 400, {
+      code: "invalid_request", message: "request rejected", reason: "path_too_long",
     }));
+    render(<ConfigExplorer />);
+    await chooseFileAction(user, "config", "Rename file");
+    await user.type(screen.getByLabelText("New path"), "a-very-long-name.conf");
+
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+
+    await waitFor(() => expect(screen.getByLabelText("New path")).toHaveAccessibleDescription(/The name or path is too long/));
   });
 
   it("asks before another file replaces an unsaved draft, and keeps the draft when editing continues", async () => {

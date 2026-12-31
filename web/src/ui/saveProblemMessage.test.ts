@@ -22,6 +22,11 @@ describe("saveProblemMessage", () => {
     expect(said({ code: "invalid_request", reason: "added_later" })).toContain("Reload the screen");
   });
 
+  it("says why a path cannot hold a configuration file, and falls back to the general refusal", () => {
+    expect(said({ code: "path_not_editable", reason: "path_not_configuration" })).toContain("not an SSH configuration file");
+    expect(said({ code: "path_not_editable" })).toContain("outside ~/.ssh or to symbolic links");
+  });
+
   it("points at the field of a value the Basic tab explains under it", () => {
     expect(said({ code: "connection_hostname_invalid" })).toContain("See the reason shown with the field below.");
   });
