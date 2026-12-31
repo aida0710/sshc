@@ -1,14 +1,24 @@
 import { useTranslate } from "../i18n/context";
+import type { MessageKey } from "../i18n/messages";
 import { FieldRow, FieldRowNote } from "../ui/FieldRow";
 import { control } from "../ui/form";
 import { PageSection } from "../ui/page";
 import { Button, Notice } from "../ui/surface";
+import type { StartupAssignment } from "./startupAssignment";
+
+const assignLabels: Record<StartupAssignment["kind"], MessageKey> = {
+  none: "snippets.setStartup",
+  thisSnippet: "snippets.updateStartup",
+  otherSnippet: "snippets.replaceStartup",
+};
 
 // SnippetStartupSection は、接続先のシェルの準備ができるたびに開いているスニペットを送る割り当ての節である。
 // 接続先が変わって止まった割り当ては、どのホストのものかを一覧で見せる。
 export function SnippetStartupSection({
   aliases,
   alias,
+  assignment,
+  assignedAliases,
   staleAliases,
   sendsSecrets,
   assigning,
@@ -19,6 +29,10 @@ export function SnippetStartupSection({
 }: {
   aliases: string[];
   alias: string;
+  // assignment は、選んでいる接続先（alias）の今の割り当て。
+  assignment: StartupAssignment;
+  // assignedAliases は、開いているスニペットを割り当ててある接続先。
+  assignedAliases: string[];
   staleAliases: string[];
   // sendsSecrets は、スニペットにシークレットの変数があるかである。あるときは値が残ることを知らせる。
   sendsSecrets: boolean;
@@ -30,13 +44,25 @@ export function SnippetStartupSection({
   onClear: () => void;
 }) {
   const t = useTranslate();
+  function warning(): string | undefined {
+    if (assignment.kind === "otherSnippet") return t("snippets.startupOther", { name: assignment.name });
+    return staleAliases.includes(alias) ? t("snippets.startupStale") : undefined;
+  }
   return (
     <PageSection heading={t("snippets.startup")}>
       <div>
+        {assignedAliases.length === 0 ? null : (
+          <FieldRow label={t("snippets.startupAssigned")} interactiveChildren>
+            {/* PCでは、右の欄と同じ高さにして、左の見出しと縦の中心をそろえる。 */}
+            <div className="flex items-center lg:min-h-8">
+              <AliasList label={t("snippets.startupAssignedHosts")} aliases={assignedAliases} />
+            </div>
+          </FieldRow>
+        )}
         <FieldRow
           label={t("snippets.startupTarget")}
           hint={t(sendsSecrets ? "snippets.startupHintWithSecret" : "snippets.startupHint")}
-          warning={staleAliases.includes(alias) ? t("snippets.startupStale") : undefined}
+          warning={warning()}
           interactiveChildren
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -51,31 +77,40 @@ export function SnippetStartupSection({
               ))}
             </select>
             <Button busy={assigning} busyLabel={t("busy.setting")} disabled={busy || alias === ""} onClick={onAssign}>
-              {t("snippets.setStartup")}
+              {t(assignLabels[assignment.kind])}
             </Button>
-            <button
-              type="button"
-              disabled={busy || alias === ""}
-              className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
-              onClick={onClear}
-            >
-              {t("snippets.clearStartup")}
-            </button>
+            {/* ほかのスニペットの割り当ては、そのスニペットの画面でだけ解除できる。 */}
+            {assignment.kind !== "thisSnippet" ? null : (
+              <button
+                type="button"
+                disabled={busy}
+                className="rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
+                onClick={onClear}
+              >
+                {t("snippets.clearStartup")}
+              </button>
+            )}
           </div>
         </FieldRow>
         {staleAliases.length === 0 ? null : (
           <FieldRowNote>
             <Notice compact>{t("snippets.startupStaleCount", { count: staleAliases.length })}</Notice>
-            <ul aria-label={t("snippets.startupStaleHosts")} className="flex flex-wrap gap-1">
-              {staleAliases.map((stale) => (
-                <li key={stale} className="rounded-sm border border-line px-1.5 py-0.5 font-name text-xs text-ink-muted">
-                  {stale}
-                </li>
-              ))}
-            </ul>
+            <AliasList label={t("snippets.startupStaleHosts")} aliases={staleAliases} />
           </FieldRowNote>
         )}
       </div>
     </PageSection>
+  );
+}
+
+function AliasList({ label, aliases }: { label: string; aliases: string[] }) {
+  return (
+    <ul aria-label={label} className="flex flex-wrap items-center gap-1">
+      {aliases.map((alias) => (
+        <li key={alias} className="rounded-sm border border-line px-1.5 py-0.5 font-name text-xs text-ink-muted">
+          {alias}
+        </li>
+      ))}
+    </ul>
   );
 }

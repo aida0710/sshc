@@ -111,3 +111,55 @@ it("lists every host whose startup assignment stopped, whichever host is selecte
   await user.selectOptions(screen.getByRole("combobox", { name: "Host for the startup snippet" }), "batch");
   expect(screen.getByText(/changed after this snippet was assigned/)).toBeInTheDocument();
 });
+
+function startupSection() {
+  return screen.getByRole("region", { name: "Connection startup" });
+}
+
+const twoSnippets = [...snippets, { id: "two", name: "Restart web", command: "systemctl restart web", variables: [] }];
+
+it("ほかのスニペットを割り当ててある接続先では、置き換えになることを先に見せ、解除のボタンを出さない", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets: twoSnippets,
+    startup: [{ alias: "r100", snippetId: "two", stale: false }],
+  } as never);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100", "mirage"]} />);
+  await openCheckDisk(user);
+
+  expect(screen.getByText(/^Restart web is assigned to this host\./)).toBeInTheDocument();
+  expect(within(startupSection()).queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Replace with this snippet" }));
+  expect(snippetsApi.setStartup).toHaveBeenCalledWith("r100", "one", {});
+});
+
+it("割り当ててある接続先を一覧に出し、その接続先を選んだ状態で開く", async () => {
+  vi.mocked(snippetsApi.library).mockResolvedValue({
+    snippets: twoSnippets,
+    startup: [{ alias: "mirage", snippetId: "one", stale: false }, { alias: "r100", snippetId: "two", stale: false }],
+  } as never);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100", "mirage"]} />);
+  await openCheckDisk(user);
+
+  const assigned = screen.getByRole("list", { name: "Hosts that run this snippet on connection" });
+  expect(within(assigned).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["mirage"]);
+  expect(screen.getByRole("combobox", { name: "Host for the startup snippet" })).toHaveValue("mirage");
+});
+
+it("解除すると一覧から消え、同じ接続先を選んだままになる", async () => {
+  vi.mocked(snippetsApi.library)
+    .mockResolvedValueOnce({ snippets: twoSnippets, startup: [{ alias: "mirage", snippetId: "one", stale: false }] } as never)
+    .mockResolvedValue({ snippets: twoSnippets, startup: [] } as never);
+  const user = userEvent.setup();
+  render(<SnippetsPanel aliases={["r100", "mirage"]} />);
+  await openCheckDisk(user);
+
+  await user.click(within(startupSection()).getByRole("button", { name: "Clear" }));
+
+  expect(snippetsApi.setStartup).toHaveBeenCalledWith("mirage", "", {});
+  expect(await screen.findByRole("button", { name: "Set startup snippet" })).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Hosts that run this snippet on connection" })).not.toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Host for the startup snippet" })).toHaveValue("mirage");
+});
