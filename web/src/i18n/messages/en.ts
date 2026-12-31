@@ -3301,7 +3301,9 @@ export const en = {
   "kh.entryActions": "Actions for {host}",
   "kh.delete": "Delete",
   "kh.confirmRemove":
-    "Remove line {line} ({fingerprint})? The operation is recorded in History and a backup is kept.",
+    "Remove the key for {host} (line {line}, {fingerprint})? The operation is recorded in History and a backup is kept.",
+  "kh.confirmRemoveUnnamed":
+    "Remove the key on line {line} ({fingerprint})? The host name is hashed, so sshc cannot tell which host this key is for. The operation is recorded in History and a backup is kept.",
   "kh.confirmRemoveRevoked":
     "This key is revoked. Deleting the line lifts the revocation, so hosts that present this key are no longer refused.",
   "kh.confirmDelete": "Confirm delete",

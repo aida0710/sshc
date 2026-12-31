@@ -28,6 +28,7 @@ import { useToast } from "../ui/useToast";
 import { asciiTextEntry } from "../ui/softKeyboard";
 import { KnownHostMarkerTag } from "./KnownHostMarkerTag";
 import { isRevokedKey } from "./knownHostMarker";
+import { knownHostName, removalQuestion } from "./knownHostText";
 import { useKnownHostsListing } from "./useKnownHostsListing";
 
 // 出すのは、画面が相手にしているエンジンの known_hosts である（useEngineApis）。エンジンを替えるとパネルごと作り直す
@@ -169,15 +170,9 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
       case "trust": return candidateTrustText;
     }
   };
-  // A hashed entry cannot be read back, but the engine names the saved connections whose key it holds.
-  const trustedHostText = (entry: KnownHostEntry) => {
-    if (!entry.hashed) return entry.hosts.join(", ");
-    const aliases = entry.aliases ?? [];
-    return aliases.length === 0 ? t("kh.hashed") : t("kh.hashedFor", { aliases: aliases.join(", ") });
-  };
   const trustedSortValue = (entry: KnownHostEntry, column: TrustedSort): SortValue => {
     switch (column) {
-      case "host": return trustedHostText(entry);
+      case "host": return knownHostName(t, entry);
       case "type": return entry.keyType;
       case "fingerprint": return entry.fingerprint;
     }
@@ -370,7 +365,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
             {displayedEntries.map((item) => {
               const key = `${item.line}-${item.digest}`;
               const opened = openedEntry === key;
-              const host = trustedHostText(item);
+              const host = knownHostName(t, item);
               return (
                 <li key={key} className="flex items-center gap-1 border-b border-line last:border-b-0">
                   {/* One line for the host and its key type, one for the fingerprint; a tap shows them whole. */}
@@ -421,7 +416,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
                 <tr key={`${item.line}-${item.digest}`} className="group/row border-b border-line last:border-b-0 hover:bg-hover">
                   <td className={tableCell}>
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="[overflow-wrap:anywhere]">{trustedHostText(item)}</span>
+                      <span className="[overflow-wrap:anywhere]">{knownHostName(t, item)}</span>
                       <KnownHostMarkerTag entry={item} />
                     </span>
                   </td>
@@ -452,7 +447,7 @@ export function KnownHostsPanel({ api: apiOverride }: KnownHostsPanelProps) {
           heading={t("kh.delete")}
           body={(
             <>
-              <p className="text-sm text-ink-muted">{t("kh.confirmRemove", { line: pending.line, fingerprint: pending.fingerprint })}</p>
+              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">{removalQuestion(t, pending)}</p>
               {isRevokedKey(pending) ? <Notice compact live={false}>{t("kh.confirmRemoveRevoked")}</Notice> : null}
             </>
           )}

@@ -3286,7 +3286,9 @@ export const ja = {
   "kh.entryActions": "{host} の操作",
   "kh.delete": "削除",
   "kh.confirmRemove":
-    "{line}行目（{fingerprint}）を削除しますか？ 操作は履歴に記録され、バックアップも保存されます。",
+    "{host}の鍵（{line}行目、{fingerprint}）を削除しますか？ 操作は履歴に記録され、バックアップも保存されます。",
+  "kh.confirmRemoveUnnamed":
+    "{line}行目の鍵（{fingerprint}）を削除しますか？ ホスト名がハッシュ化されているため、どのホストの鍵かは分かりません。操作は履歴に記録され、バックアップも保存されます。",
   "kh.confirmRemoveRevoked":
     "この鍵は失効しています。削除すると失効が解け、この鍵を提示するホストへの接続が拒否されなくなります。",
   "kh.confirmDelete": "削除を確定",

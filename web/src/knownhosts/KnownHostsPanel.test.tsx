@@ -256,6 +256,24 @@ describe("KnownHostsPanel", () => {
     );
   });
 
+  it("names the host whose key is about to be deleted, and says when a hashed name hides it", async () => {
+    const hashed = { ...entry, line: 5, digest: "e".repeat(64), hosts: ["|1|salt|hash"], hashed: true, keyType: "ssh-rsa" };
+    const known = { ...hashed, line: 6, digest: "f".repeat(64), keyType: "ecdsa-sha2-nistp256", aliases: ["bastion"] };
+    render(<KnownHostsPanel api={buildApi({ knownHosts: vi.fn().mockResolvedValue({ path: "~/.ssh/known_hosts", entries: [entry, hashed, known] }) })} />);
+    const confirmationFor = async (row: RegExp) => {
+      await userEvent.click(within(await screen.findByRole("row", { name: row })).getByRole("button", { name: "Delete" }));
+      const said = (await screen.findByRole("dialog")).textContent;
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      return said;
+    };
+
+    expect(await confirmationFor(/ssh-ed25519/)).toContain(`Remove the key for bastion.example.com, 203.0.113.10 (line 2, ${entry.fingerprint})?`);
+    expect(await confirmationFor(/ecdsa/)).toContain("Remove the key for bastion (hashed) (line 6,");
+    const unnamed = await confirmationFor(/ssh-rsa/);
+    expect(unnamed).toContain("Remove the key on line 5");
+    expect(unnamed).toContain("The host name is hashed, so sshc cannot tell which host this key is for.");
+  });
+
   it("warns in the screen's language that a scan does not prove the host's identity", async () => {
     render(<LanguageProvider initial="ja"><KnownHostsPanel api={buildApi()} /></LanguageProvider>);
 

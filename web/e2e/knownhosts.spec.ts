@@ -23,7 +23,7 @@ test("lists the known_hosts entries and deletes one through a confirmation", asy
   await expect(row).toContainText("SHA256:");
 
   await row.getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText(/Remove line \d+/)).toBeVisible();
+  await expect(page.getByText(/Remove the key for 203\.0\.113\.10 \(line \d+,/)).toBeVisible();
 
   expect(await clickAndAwait(page, "Confirm delete", { path: "/api/v1/known-hosts/delete" })).toBe(200);
 
