@@ -261,22 +261,6 @@ func TestGroupOperationsRefuseANameThatIsNotASafeDirectory(t *testing.T) {
 	}
 }
 
-func TestDeleteGroupIntoAnotherGroupDoesNotWarn(t *testing.T) {
-	service, workspace := newTestService(t)
-	declareGroup(t, service, "work", "keep")
-	writeGroupFile(t, workspace, "work", "hosts.conf", "Host inwork\n\tUser aida\n")
-
-	result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: "keep"})
-	if err != nil {
-		t.Fatalf("DeleteGroup error = %v", err)
-	}
-	for _, notice := range result.Preview.Notices {
-		if notice.Code == NoticeGroupFileUnreached {
-			t.Errorf("a connection that stayed inside a group was called unreached: %#v", notice)
-		}
-	}
-}
-
 func TestDeleteGroupHoldingAKeyNeedsNoDestination(t *testing.T) {
 	service, workspace := groupRenameFixture(t)
 

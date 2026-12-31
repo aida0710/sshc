@@ -124,6 +124,17 @@ func (s *Service) Restore(request RestoreRequest) (SaveResult, error) {
 	return SaveResult{TransactionID: result.ID, Written: []string{request.Path}, Preview: prepared.preview}, nil
 }
 
+// missingParentOf は、absolute を置くフォルダが無ければ、それを返す。グループやフォルダごと消したあとは、戻す
+// ファイルの置き場所も無くなっている。
+func (s *Service) missingParentOf(absolute string) ([]string, error) {
+	parent := filepath.Dir(absolute)
+	_, err := s.workspace.FileSystem().Lstat(parent)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []string{parent}, nil
+	}
+	return nil, err
+}
+
 // planRestore の計画は、先頭の変更が、戻すファイルそのものである。
 func (s *Service) planRestore(request RestoreRequest) (planned, error) {
 	record, err := s.historyRecord(request.TransactionID)
@@ -150,6 +161,10 @@ func (s *Service) planRestore(request RestoreRequest) (planned, error) {
 	if err := s.metadata.EnsureDirectory(); err != nil {
 		return planned{}, err
 	}
+	directories, err := s.missingParentOf(absolute)
+	if err != nil {
+		return planned{}, err
+	}
 	changes := []storage.Change{{Path: absolute, Contents: contents, Precondition: preconditionFor(current, exists)}}
 	inRestored := connectionsIn(request.Path, config.Parse(contents))
 	inCurrent := connectionsIn(request.Path, config.Parse(current))
@@ -163,6 +178,7 @@ func (s *Service) planRestore(request RestoreRequest) (planned, error) {
 	}
 	return planned{
 		operation:              restoreOperation,
+		directories:            directories,
 		changes:                changes,
 		base:                   map[string][]byte{filepath.Clean(absolute): current},
 		baseline:               diagnosticBaseline(graph),

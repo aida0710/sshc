@@ -215,24 +215,61 @@ func TestDeleteGroupグループなしへの削除は取り消すと元のファ
 	requireSameFiles(t, savedFiles(t, workspace), before)
 }
 
-func TestDeleteGroupグループなしへ移した接続先のファイルはHistoryから戻せる(t *testing.T) {
+func TestDeleteGroupグループなしへの削除はHistoryから2つのファイルを復元するとグループに戻る(t *testing.T) {
+	const path = "connections/lab/r100.conf"
+	orders := map[string][]string{
+		"接続先のファイルを先に": {path, entryFileName},
+		"configを先に":   {entryFileName, path},
+	}
+	for name, order := range orders {
+		t.Run(name, func(t *testing.T) {
+			service, workspace := newTestService(t)
+			declareGroup(t, service, "lab")
+			writeGroupFile(t, workspace, "lab", "r100.conf", "Host r100\n\tHostName 203.0.113.20\n")
+			entry := readFile(t, workspace, entryFileName)
+			deleted := deleteGroupToUngrouped(t, service, "lab")
+
+			for _, restored := range order {
+				if _, err := service.Restore(RestoreRequest{TransactionID: deleted.TransactionID, Path: restored}); err != nil {
+					t.Fatalf("Restore(%s) = %v", restored, err)
+				}
+			}
+
+			if got := readFile(t, workspace, entryFileName); got != entry {
+				t.Errorf("config after the restores = %q, want %q", got, entry)
+			}
+			overview, err := service.Overview()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, host := range overview.Hosts {
+				if host.Identity == (HostIdentity{Path: path, Alias: "r100"}) && host.Group == "lab" {
+					return
+				}
+			}
+			t.Errorf("connections = %+v, want r100 back in lab", overview.Hosts)
+		})
+	}
+}
+
+func TestDeleteGroup生成領域の下のユーザーのIncludeは条件付きにならない(t *testing.T) {
 	service, workspace := newTestService(t)
 	declareGroup(t, service, "lab")
-	path := writeGroupFile(t, workspace, "lab", "r100.conf", "Host r100\n\tHostName 203.0.113.20\n")
-
-	deleted := deleteGroupToUngrouped(t, service, "lab")
-
-	history, err := service.History()
-	if err != nil {
+	writeGroupFile(t, workspace, "lab", "r100.conf", "Host r100\n\tHostName 203.0.113.20\n")
+	entry := readFile(t, workspace, entryFileName)
+	const include = "Include conf.d/*.conf\n"
+	below := strings.Replace(strings.Replace(entry, include, "", 1), RegionEndMarker+"\n", RegionEndMarker+"\n"+include, 1)
+	if _, err := service.Save(EditRequest{Kind: EditFileRaw, Path: entryFileName, Base: entry, Raw: below}); err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range history {
-		if entry.ID == deleted.TransactionID {
-			if !slices.Contains(entry.Restorable, path) || !slices.Contains(entry.Restorable, entryFileName) {
-				t.Errorf("restorable = %v, want %s and %s", entry.Restorable, path, entryFileName)
-			}
-			return
-		}
+
+	deleteGroupToUngrouped(t, service, "lab")
+
+	after := readFile(t, workspace, entryFileName)
+	if strings.Index(after, include) > strings.Index(after, "Host r100") {
+		t.Errorf("the user's Include ended up inside the block of r100:\n%s", after)
 	}
-	t.Fatalf("the deletion is not in the history: %+v", history)
+	if aliases := ungroupedAliases(t, service); !slices.Contains(aliases, "nas") || !slices.Contains(aliases, "r100") {
+		t.Errorf("ungrouped connections = %v, want nas and r100", aliases)
+	}
 }

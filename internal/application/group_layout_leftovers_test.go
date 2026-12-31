@@ -14,15 +14,7 @@ func TestDeleteGroup空のファイルは運ばずに消すので同じ名前の
 	writeGroupFile(t, workspace, "office", "config.conf", "\n")
 
 	for _, name := range []string{"lab", "office"} {
-		result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: name, Destination: ""})
-		if err != nil {
-			t.Fatalf("DeleteGroup(%s) = %v", name, err)
-		}
-		for _, notice := range result.Preview.Notices {
-			if notice.Code == NoticeGroupFileUnreached {
-				t.Errorf("an empty file was carried out of %s: %#v", name, notice)
-			}
-		}
+		deleteGroupToUngrouped(t, service, name)
 		if _, err := os.Lstat(filepath.Join(workspace.Root(), "connections", name)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("the folder of %s is still there (Lstat error = %v)", name, err)
 		}
