@@ -261,26 +261,6 @@ func TestGroupOperationsRefuseANameThatIsNotASafeDirectory(t *testing.T) {
 	}
 }
 
-func TestDeleteGroupWarnsThatItsConnectionsWillBeUnreached(t *testing.T) {
-	service, workspace := newTestService(t)
-	declareGroup(t, service, "work")
-	writeGroupFile(t, workspace, "work", "hosts.conf", "Host inwork\n\tUser aida\n")
-
-	result, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: ""})
-	if err != nil {
-		t.Fatalf("DeleteGroup error = %v", err)
-	}
-	found := false
-	for _, notice := range result.Preview.Notices {
-		if notice.Code == NoticeGroupFileUnreached {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("notices = %#v, want group_file_unreached", result.Preview.Notices)
-	}
-}
-
 func TestDeleteGroupIntoAnotherGroupDoesNotWarn(t *testing.T) {
 	service, workspace := newTestService(t)
 	declareGroup(t, service, "work", "keep")
@@ -303,7 +283,7 @@ func TestDeleteGroupHoldingAKeyNeedsNoDestination(t *testing.T) {
 	if _, err := service.DeleteGroup(keyInventory(t, workspace), GroupDeleteRequest{Name: "work", Destination: ""}); err != nil {
 		t.Fatalf("DeleteGroup error = %v", err)
 	}
-	for _, name := range []string{"keys/id_work", "keys/id_work.pub", "connections/web.conf"} {
+	for _, name := range []string{"keys/id_work", "keys/id_work.pub"} {
 		if _, err := os.Lstat(filepath.Join(workspace.Root(), filepath.FromSlash(name))); err != nil {
 			t.Errorf("%s is not there: %v", name, err)
 		}
@@ -342,6 +322,33 @@ func TestGroupRenameRewritesAKeyReferenceInsideAConnectionThatMovesWithIt(t *tes
 	}
 	if _, err := os.Lstat(filepath.Join(workspace.Root(), "keys", "client-a", "id_work")); err != nil {
 		t.Errorf("the group's key did not follow: %v", err)
+	}
+}
+
+func TestRenameGroupグループの鍵をconfigの接続先が使っていても名前を変えられる(t *testing.T) {
+	service, workspace := groupKeyInsideGroupFixture(t)
+	useWorkKeyFromEntryFile(t, service)
+
+	if _, err := service.RenameGroup(keyInventory(t, workspace), GroupRenameRequest{From: "work", To: "client-a"}); err != nil {
+		t.Fatalf("RenameGroup error = %v", err)
+	}
+
+	entry := readFile(t, workspace, entryFileName)
+	if !strings.Contains(entry, "IdentityFile ~/.ssh/keys/client-a/id_work\n") {
+		t.Errorf("the connection in config still names the old key path:\n%s", entry)
+	}
+	if !strings.Contains(entry, "Include connections/client-a/*.conf") {
+		t.Errorf("the renamed group is not declared:\n%s", entry)
+	}
+}
+
+// useWorkKeyFromEntryFile は、入口のファイルの接続先 bastion が、グループ work の鍵 id_work を使うようにする。
+func useWorkKeyFromEntryFile(t *testing.T, service *Service) {
+	t.Helper()
+	before := readFile(t, service.workspace, entryFileName)
+	after := strings.Replace(before, "\tUser ops\n", "\tUser ops\n\tIdentityFile ~/.ssh/keys/work/id_work\n", 1)
+	if _, err := service.Save(EditRequest{Kind: EditFileRaw, Path: entryFileName, Base: before, Raw: after}); err != nil {
+		t.Fatal(err)
 	}
 }
 

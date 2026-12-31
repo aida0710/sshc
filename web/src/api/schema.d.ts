@@ -2306,7 +2306,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Removes a group's declaration and relocates its connections and keys into another group, or to the connections directory itself. No configuration file is ever deleted by this operation. */
+        /** @description Removes a group's declaration and relocates its connections and keys into another group. Without a destination, the connections move into the entry file (~/.ssh/config), where ungrouped connections live, and the keys move to the keys directory itself. The emptied group files are backed up, so History can restore them. When a connection of the same name is already there, the call is refused with ungrouped_alias_exists, and nothing is written. */
         post: operations["deleteGroup"];
         delete?: never;
         options?: never;

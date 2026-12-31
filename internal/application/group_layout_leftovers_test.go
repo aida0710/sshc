@@ -69,12 +69,12 @@ func TestDeleteGroup中身のある同じ名前のファイルがあるとどの
 			deleted: "lab", destination: "office", collidesAt: "connections/office/r100.conf",
 		},
 		"子のグループ2つが同じ名前のファイルを持つ": {
-			declared: []string{"home", "home/a", "home/b"},
+			declared: []string{"home", "home/a", "home/b", "office"},
 			files: map[string]string{
 				"home/a/mirage.conf": "Host mirage-a\n\tHostName 203.0.113.30\n",
 				"home/b/mirage.conf": "Host mirage-b\n\tHostName 203.0.113.31\n",
 			},
-			deleted: "home", destination: "", collidesAt: "connections/mirage.conf",
+			deleted: "home", destination: "office", collidesAt: "connections/office/mirage.conf",
 		},
 	}
 	for name, collision := range collisions {

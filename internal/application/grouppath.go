@@ -1,6 +1,7 @@
 package application
 
 import (
+	"path"
 	"sort"
 	"sshc/internal/validate"
 	"strings"
@@ -28,6 +29,12 @@ func GroupIncludePattern(name string) string { return GroupDirectory(name) + "/*
 
 // groupFileSuffix は GroupIncludePattern が一致させる拡張子である。
 const groupFileSuffix = ".conf"
+
+// isReadGroupFile は、グループのフォルダにあるファイルを GroupIncludePattern が読むかを報告する。
+func isReadGroupFile(relative string) bool {
+	base := path.Base(relative)
+	return strings.HasSuffix(base, groupFileSuffix) && !strings.HasPrefix(base, ".")
+}
 
 // GroupFileName は、GroupIncludePattern が読むファイル名を、base から作る。Include のワイルドカードは、ドットで
 // 始まる名前を読まない。

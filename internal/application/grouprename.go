@@ -52,7 +52,8 @@ func (s *Service) RenameGroup(inventory *keys.Inventory, request GroupRenameRequ
 	})
 }
 
-// DeleteGroup は、グループを消し、その接続と鍵を Destination へ移す。
+// DeleteGroup は、グループを消し、その接続と鍵を Destination へ移す。Destination が空なら、接続先は
+// 「グループなし」（入口のファイル）へ、鍵は keys/ の直下へ移す。
 // 鍵に割り当てたパスフレーズも、同じトランザクションで移す。
 func (s *Service) DeleteGroup(inventory *keys.Inventory, request GroupDeleteRequest) (SaveResult, error) {
 	return s.commitGroupPlan(request.AuthenticationRoutes, func(graph *config.Graph) (planned, error) {
@@ -240,10 +241,16 @@ type groupLayout struct {
 	metadataPrecondition storage.Precondition
 	connectionMoves      []groupRelocation
 	keyMoves             []groupRelocation
-	// droppedFiles は、運ばずにこの操作で消す、何も書かれていない接続先のファイルである。
+	// ungrouped は、入口のファイルへ中身を移して消す、接続先のファイルである。
+	ungrouped []ungroupedFile
+	// droppedFiles は、別の場所へ運ばずにこの操作で消す、接続先のファイルである。何も書かれていないものと、
+	// 中身を入口のファイルへ移すもの（ungrouped）が入る。
 	droppedFiles []string
-	entryFile    *config.File
-	entryUpdated []byte
+	// entryKeyRewrite は、入口のファイルの、移動する鍵を指す行の書き換えである。無ければ nil。トランザクションは
+	// 1 つのパスを 1 回しか扱えないので、stageEntryRegion が生成領域の書き直しと 1 つにまとめる。
+	entryKeyRewrite *storage.Change
+	entryFile       *config.File
+	entryUpdated    []byte
 }
 
 // stage は、全局面を順に通す。並びに意味がある。
@@ -294,9 +301,16 @@ func (g *groupLayout) stageMoves() error {
 			g.droppedFiles = append(g.droppedFiles, relocation.from)
 			continue
 		}
+		if leavesGroupsForEntry(relocation) {
+			if err := g.takeIntoEntry(relocation.from); err != nil {
+				return err
+			}
+			continue
+		}
 		carried = append(carried, relocation)
 	}
 	g.connectionMoves = carried
+	g.sortUngrouped(groupOrder(stored))
 	destinations := map[string]bool{}
 	for _, relocation := range append(append([]groupRelocation{}, g.connectionMoves...), g.keyMoves...) {
 		// 子のグループ 2 つが同じ名前のファイルを持つと、1 回の操作の中で行き先が重なる。
@@ -393,6 +407,9 @@ func (g *groupLayout) rewriteMovedKeyReferences() error {
 		return err
 	}
 	for _, change := range changes {
+		if g.rewriteForEntry(change) {
+			continue
+		}
 		moved, err := g.rewriteAtMoveDestination(change)
 		if err != nil {
 			return err
@@ -436,13 +453,19 @@ func (g *groupLayout) rewriteAtMoveDestination(change storage.Change) (bool, err
 	return false, nil
 }
 
-// stageEntryRegion は、エントリファイルの生成領域を、これから宣言されるグループで書き直す。
+// stageEntryRegion は、エントリファイルの生成領域を、これから宣言されるグループで書き直し、「グループなし」へ
+// 移す接続先を入れる。
 func (g *groupLayout) stageEntryRegion() error {
 	entryContents, entryExists, err := g.service.readFile(g.service.entryPath)
 	if err != nil {
 		return err
 	}
+	entryPrecondition := preconditionFor(entryContents, entryExists)
 	g.entryFile = config.Parse(entryContents)
+	if g.entryKeyRewrite != nil {
+		entryPrecondition = g.entryKeyRewrite.Precondition
+		g.entryFile = config.Parse(g.entryKeyRewrite.Contents)
+	}
 	regionPlan, err := PlanRegion(g.entryFile, GroupNameOrder(g.next, groupOrder(g.updated)), g.updated.GroupsPath())
 	if err != nil {
 		return err
@@ -450,8 +473,10 @@ func (g *groupLayout) stageEntryRegion() error {
 	if err := ApplyRegion(g.entryFile, regionPlan); err != nil {
 		return err
 	}
+	if err := g.insertUngrouped(); err != nil {
+		return err
+	}
 	g.entryUpdated = g.entryFile.Render()
-	entryPrecondition := preconditionFor(entryContents, entryExists)
 	g.prepared.changes = append(g.prepared.changes, storage.Change{
 		Path: g.service.entryPath, Contents: g.entryUpdated, Precondition: entryPrecondition,
 	})
@@ -484,7 +509,7 @@ func (g *groupLayout) stageMetadata() error {
 	return nil
 }
 
-// noteLeftovers は削除可能なディレクトリと到達不能になる接続を報告する。
+// noteLeftovers は、この操作で空になるディレクトリを消し、中身が残るディレクトリを報告する。
 func (g *groupLayout) noteLeftovers() error {
 	// この操作が空にするディレクトリは、深い方から順に同じトランザクションで一緒に削除される。
 	sources := make([]string, 0, len(g.renamed)*2)
@@ -507,14 +532,6 @@ func (g *groupLayout) noteLeftovers() error {
 		name := strings.TrimPrefix(strings.TrimPrefix(directory, ConnectionsDirectory+"/"), KeysDirectory+"/")
 		g.prepared.preview.Notices = appendNotice(g.prepared.preview.Notices, Notice{
 			Code: NoticeGroupDirectoryLeftover, Detail: name, Path: directory,
-		})
-	}
-	for _, relocation := range g.connectionMoves {
-		if _, inGroup := GroupOfPath(relocation.to); inGroup {
-			continue
-		}
-		g.prepared.preview.Notices = appendNotice(g.prepared.preview.Notices, Notice{
-			Code: NoticeGroupFileUnreached, Path: relocation.to, Detail: relocation.from,
 		})
 	}
 	return nil

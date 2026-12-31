@@ -144,9 +144,7 @@ func (h ConfigHandlers) DeleteGroup(c *echo.Context) error {
 	if err != nil {
 		return unexpectedProblem(c, "inventory_failed", err)
 	}
-	// Destination の空と未指定を分けない。契約では省略可能だが、どちらも
-	// 「connections ディレクトリ自体へ移す」という同じ意味である。設定ファイルが
-	// 削除されることは決してない。
+	// Destination の空と未指定を分けない。どちらも、接続先を「グループなし」へ移すという同じ意味である。
 	destination := ""
 	if request.Destination != nil {
 		destination = *request.Destination

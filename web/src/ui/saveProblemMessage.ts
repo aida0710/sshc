@@ -33,6 +33,7 @@ const refusalKeys: Record<string, MessageKey> = {
   path_not_editable: "refusal.path_not_editable",
   region_damaged: "refusal.region_damaged",
   undo_unavailable: "deletionUndo.unavailable",
+  ungrouped_alias_exists: "refusal.ungrouped_alias_exists",
   vault_conflict: "refusal.external_change",
   vault_locked: "refusal.vault_locked",
   vpn_profile_unknown: "refusal.vpn_profile_unknown",

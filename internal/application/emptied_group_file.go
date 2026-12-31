@@ -8,7 +8,7 @@ import (
 
 // leavesEmptyGroupFile は、接続先を抜いた結果（updated）、グループのフォルダのファイルに何も残らないかを
 // 報告する。sshc は接続先ごとにファイルを作るので、最後の接続先を消す・移すと空のファイルが残る。空の
-// ファイルは一覧に出ず、グループを消すと connections/ の直下へ移って注意になるので、同じ保存で消す。
+// ファイルは一覧に出ず、ほかのファイルを同じ名前でそこへ移すときに妨げになるので、同じ保存で消す。
 // グループの外のファイルは、ユーザーが Include 行で名指ししていることがあるので、空になっても残す。
 func leavesEmptyGroupFile(relative string, updated []byte) bool {
 	if _, inGroup := GroupOfPath(relative); !inGroup {
