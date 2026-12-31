@@ -9,6 +9,7 @@ import { en } from "../i18n/messages";
 import { interpolate } from "../i18n/interpolate";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { paletteSettingsItems } from "./paletteSettingsItems";
+import { paletteSettingsPages } from "./paletteSettingsPages";
 
 vi.mock("../snippets/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../snippets/api")>();
@@ -255,8 +256,55 @@ describe("CommandPalette", () => {
     expect(screen.getByRole("option", { name: /Theme: Dark/ })).toHaveTextContent("Setting");
   });
 
+  const englishT = (key: keyof typeof en, values?: Record<string, string | number>) => interpolate(en[key], values);
+
+  // 画面の名前はどの言語でも英語のままなので、日本語の言い方でも見つからないと、日本語で打つ人は画面へ行けない。
+  it.each([
+    ["秘密鍵", "Keys", "Keys"],
+    ["ホスト鍵", "Known Hosts", "Known Hosts"],
+    ["スニペット", "Snippets", "Snippets"],
+    ["履歴", "History", "History"],
+    ["プリセット", "Settings", "Settings"],
+  ])("%s と打つと、%s の画面が見つかる", async (typed, name, section) => {
+    const user = userEvent.setup();
+    const props = renderPalette();
+
+    await user.type(screen.getByRole("searchbox"), typed);
+    await user.click(screen.getByRole("option", { name: new RegExp(name) }));
+
+    expect(props.onNavigate).toHaveBeenCalledWith(section);
+  });
+
+  describe("設定のページ", () => {
+    it.each([
+      ["ショートカット", "Keyboard shortcuts", "Shortcuts"],
+      ["shortcut", "Keyboard shortcuts", "Shortcuts"],
+      ["キーバー", "Key bar", "KeyBar"],
+      ["通知", "Notifications", "Notifications"],
+    ])("%s と打つと、%s が先頭に出て、選ぶとそのページを開く", async (typed, name, page) => {
+      const user = userEvent.setup();
+      const openSettingsPage = vi.fn();
+      renderPalette({ laterCommands: [
+        ...paletteSettingsPages({ t: englishT, openSettingsPage }),
+        ...paletteSettingsItems({ t: englishT, openSettingsItem: vi.fn() }),
+      ] });
+
+      await user.type(screen.getByRole("searchbox"), typed);
+      const option = screen.getAllByRole("option")[0]!;
+      expect(option).toHaveTextContent(name);
+
+      await user.click(option);
+      expect(openSettingsPage).toHaveBeenCalledWith(page);
+    });
+
+    it("何も打たないうちは並べない", () => {
+      renderPalette({ laterCommands: paletteSettingsPages({ t: englishT, openSettingsPage: vi.fn() }) });
+
+      expect(screen.queryByRole("option", { name: /Keyboard shortcuts/ })).toBeNull();
+    });
+  });
+
   describe("設定の1項目", () => {
-    const englishT = (key: keyof typeof en, values?: Record<string, string | number>) => interpolate(en[key], values);
 
     it.each(["zoom", "大きく"])("名前に無い語（%s）でも見つかり、選ぶとその項目を開く", async (typed) => {
       const user = userEvent.setup();

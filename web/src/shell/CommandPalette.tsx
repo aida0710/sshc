@@ -23,6 +23,7 @@ import { hasOnScreenKeyboard, literalTextEntry } from "../ui/softKeyboard";
 import { parseDirectDestination } from "../connections/directDestination";
 import type { DirectDestinationActions } from "./useDirectDestinationActions";
 import { searchPalette } from "./paletteSearch";
+import { paletteSections } from "./paletteSections";
 import { IconButton } from "../ui/IconButton";
 import { usePointerMoved } from "../ui/usePointerMoved";
 
@@ -69,11 +70,6 @@ const kindLabelKeys: Record<PaletteItem["kind"], MessageKey> = {
 // Enough for every command and page with some connections and sessions before them, so all of them can be reached
 // by scrolling; typing narrows it down when there are more.
 const maximumShownResults = 100;
-
-const searchableSections: Section[] = [
-  "Connections", "Config", "Keys", "Known Hosts", "Remote Keys",
-  "Diagnostics", "Passwords", "Key Passphrases", "OTP", "Snippets", "Settings", "Sync", "VPN", "History",
-];
 
 function paletteItemOf(command: PaletteCommand): PaletteItem {
   return {
@@ -223,12 +219,12 @@ export function CommandPalette({
       search: `snippet snippets スニペット ${snippet.description ?? ""}`,
       action: () => onOpenSnippet(snippet),
     })),
-    ...searchableSections.map((section) => ({
+    ...paletteSections.map(({ section, terms }) => ({
       id: `setting:${section}`,
       kind: "setting" as const,
       label: t(sectionLabels[section]),
       detail: t("palette.openSection"),
-      search: `${section} settings setting 設定`,
+      search: `${section} settings setting 設定 ${terms}`,
       action: () => onNavigate(section),
     })),
     ...laterCommands.map(paletteItemOf),

@@ -14,6 +14,22 @@ export type SettingsItem = {
   terms: string;
 };
 
+// settingsPageTerms は、ページそのものを検索で探すための、画面に出さない語。ページの名前はどの言語でも英語のままなので、
+// 日本語の言い方をここに書く。
+export const settingsPageTerms: Record<SettingsPage, string> = {
+  Appearance: "外観 見た目 テーマ look theme",
+  Terminal: "ターミナル 表示 コンソール console display",
+  Shortcuts: "キーボードショートカット キー 割り当て キーボード key binding hotkey",
+  KeyBar: "キーバー キー ボタン スマホ キーボード phone keyboard buttons",
+  Notifications: "通知 お知らせ 音 alert sound",
+  Sessions: "セッション 保持 復元 session keep restore",
+  SFTP: "ファイル 転送 file transfer",
+  Vault: "保管庫 マスターパスワード ロック master password lock",
+  General: "全般 一般",
+  Machines: "マシン 同期 machine sync",
+  Connections: "接続中 開いている接続 切断 disconnect close",
+};
+
 // settingsItems は、検索で探せる設定の項目。並びは、ページの中で上から出る順。チェックボックスだけの項目も、
 // 探して開けるように入れる。
 export const settingsItems: readonly SettingsItem[] = [
