@@ -10,10 +10,17 @@ describe("nameProblemMessage", () => {
     const japaneseName = "踏".repeat(30);
     expect(nameProblemMessage(t, "connection", japaneseName)).toBe("nameProblem.characters");
     expect(nameProblemMessage(t, "group", japaneseName)).toBe("nameProblem.characters");
+    expect(nameProblemMessage(t, "keyFile", japaneseName)).toBe("nameProblem.characters");
   });
 
-  it("OpenSSHかsshcが使用する名前は、グループにだけ断り、接続名には使用できる", () => {
+  it("OpenSSHかsshcが使用する名前は、グループと鍵にだけ断り、接続名には使用できる", () => {
     expect(nameProblemMessage(t, "group", "config")).toBe("nameProblem.reserved");
+    expect(nameProblemMessage(t, "keyFile", "config")).toBe("nameProblem.reservedKeyFile");
     expect(nameProblemMessage(t, "connection", "config")).toBe("");
+  });
+
+  it("公開鍵の名前は、鍵にだけ断り、グループには使用できる", () => {
+    expect(nameProblemMessage(t, "keyFile", "id_work.pub")).toBe("nameProblem.publicKeyExtension");
+    expect(nameProblemMessage(t, "group", "id_work.pub")).toBe("");
   });
 });

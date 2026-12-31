@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslate } from "../i18n/context";
 import type { KeyInventoryResponse, KeyItem, KeysApi } from "./api";
 import { describeBlockers } from "../ui/blockerMessage";
+import { trashRefusalMessages } from "./keyRefusals";
 import { KeyOperationRefused, type RunKeyOperation } from "./useKeyOperation";
 import { DeletionUndoRefused, undoableDeletionOf } from "../undo/undoableDeletion";
 import { useTellDeleted } from "../undo/useTellDeleted";
@@ -34,7 +35,7 @@ export function useKeyTrash({ api, inventory, refresh, runKeyOperation, clearFai
       setPendingTrash(null);
       await refresh();
       tellDeleted(t("keys.movedToTrash", { path }), undoableDeletionOf(result.undoSeconds, () => restoreMovedKeys(result.entryId)));
-    }, "keys.trashFailed");
+    }, "keys.trashFailed", { reasons: trashRefusalMessages });
   }
 
   // restoreEntry は、ごみ箱のエントリを元のパスへ戻す。元のパスに別のファイルができているなどで戻せなければ、

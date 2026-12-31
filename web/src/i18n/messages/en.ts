@@ -3686,6 +3686,10 @@ export const en = {
   "nameProblem.tooLongInBytes": "The name is too long. A name is up to {count} characters, or {japaneseCount} in Japanese.",
   "nameProblem.reserved":
     "OpenSSH or sshc uses the name {name}, so a group cannot have it. Enter a different name.",
+  "nameProblem.reservedKeyFile":
+    "OpenSSH or sshc uses the name {name}, so a key file cannot have it. Enter a different name.",
+  "nameProblem.publicKeyExtension":
+    "Names that end in “.pub” are for public keys. Leave out “.pub”.",
   "conn.createHostRequired": "Enter a host name or IP address.",
   "conn.createHostInvalid":
     "Enter a DNS name, IPv4 address, or unbracketed IPv6 address.",
@@ -3965,12 +3969,22 @@ export const en = {
   "keys.commentInvalid": "Enter up to 127 characters.",
   "keys.hardwareCommentInvalid": "Enter up to 127 letters, digits and “@._+=:,/-”, without spaces.",
   "keys.passphraseMissing": "Enter a passphrase, or turn on “Create without a passphrase”.",
-  "keys.passphraseFailed":
-    "The passphrase could not be changed. Check the current passphrase and try again.",
-  "keys.agentFailed":
-    "The key could not be added to ssh-agent. Check the passphrase and confirm that this process can connect to a running ssh-agent.",
+  "keys.changedElsewhere":
+    "A key or configuration file changed in another window, the CLI or sync after this screen loaded it. Nothing was written. Reload the screen and try again.",
+  "keys.notPrivateKey":
+    "This file could not be read as a private key. Its format may not be supported, or the file may be damaged.",
+  "keys.wrongPassphrase": "This passphrase is wrong. Enter it again.",
+  "keys.encryptedKeyPassphraseMissing": "This key is encrypted. Enter its passphrase.",
+  "keys.currentPassphraseNotNeeded": "This key is not encrypted. Leave this empty.",
+  "keys.newPassphraseMissing": "Enter a new passphrase, or turn on “Remove the passphrase”.",
+  "keys.passphraseFailed": "The passphrase could not be changed.",
+  "keys.agentFailed": "The key could not be added to ssh-agent.",
+  "keys.agentRejected":
+    "ssh-agent did not accept this key. It may be locked, or it may not support this type of key.",
   "keys.publicKeyFailed": "The public key could not be read.",
   "keys.trashFailed": "The key could not be moved to the trash.",
+  "keys.trashNameConflict":
+    "Two of the files that move together have the same name. Rename one of them, then move the key to the trash again.",
   "keys.movedToTrash": "Moved {path} to the trash.",
   "keys.restoreFailed": "The entry could not be restored.",
   "keys.restoreRefused": "The entry cannot be restored: {blockers}",
@@ -4014,6 +4028,11 @@ export const en = {
   "keys.storeAndUsePassphrase": "Save and use for this key",
   "keys.storedPassphraseExists":
     "A passphrase with this name already exists. Select it above or choose a new name.",
+  "keys.storedPassphraseNameInvalid": "This name cannot be used. Enter a shorter name.",
+  "keys.storedPassphraseGone":
+    "The saved passphrase you chose was not found. It may have been removed in another window or by sync. Reload the screen.",
+  "keys.storedPassphraseWrong":
+    "The saved passphrase is not the one for this key. Enter the right passphrase.",
   "keys.unassignPassphrase": "Stop using it",
   "keys.storePassphraseFailed":
     "The passphrase could not be saved and assigned to this key.",
@@ -4023,6 +4042,8 @@ export const en = {
   "keys.removeFromAgent": "Remove from ssh-agent",
   "keys.agentRemoveFailed":
     "The key could not be removed from ssh-agent. It may already have been removed, or the required public key may be missing.",
+  "keys.agentRemoveUnavailable":
+    "The key could not be removed because sshc cannot reach ssh-agent. Check that ssh-agent is running.",
   "keys.trashConfirmHeading": "Move {path} to the trash",
   "keys.trashExplain": "These files move together, because they are one key:",
   "keys.trashReferences":
@@ -4155,6 +4176,9 @@ export const en = {
   "keys.relocateGroup": "Group",
   "keys.relocateSubmit": "Rename or move the key",
   "keys.relocateFailed": "The key could not be moved.",
+  "keys.relocateUnchanged": "The name and the group are the same as now. Change one of them.",
+  "keys.relocateNotSupported":
+    "This file cannot be moved on its own. Move its private key, and the public key and certificate move with it.",
   "keys.relocateDone": "Now at {path}.",
   "keys.relocateMoved": "Files moved",
   "keys.relocateRewritten": "Configuration entries rewritten",

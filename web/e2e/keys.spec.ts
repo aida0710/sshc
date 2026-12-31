@@ -265,6 +265,49 @@ test("refuses a rename whose destination is taken, and writes nothing", async ({
   expect(await installation.read("id_second.pub")).toContain("ssh-ed25519 ");
 });
 
+test("says why the engine refused to change a key, and changes nothing", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Keys");
+  await openKeyCreation(page);
+  await page.getByLabel("File name").fill("id_refused");
+  await page.getByRole("textbox", { name: "Passphrase" }).fill("end-to-end-passphrase");
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
+  const before = await installation.read("id_refused");
+  const actions = page.getByRole("row", { name: /id_refused\b/ }).first().getByRole("button", { name: /^Actions for / });
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Change passphrase" }).click();
+  await page.getByLabel("Current passphrase", { exact: true }).fill("not the passphrase");
+  await page.getByLabel("New passphrase", { exact: true }).fill("another-passphrase");
+  expect(await clickAndAwait(page, "Change passphrase", { path: "/api/v1/keys/" })).toBe(403);
+  await expect(page.getByLabel("Current passphrase", { exact: true })).toHaveAccessibleDescription(/This passphrase is wrong/);
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Rename or move" }).click();
+  expect(await clickAndAwait(page, "Rename or move the key", { path: "/api/v1/keys/" })).toBe(400);
+  await expect(page.getByText(/The name and the group are the same as now/)).toBeVisible();
+  expect(await installation.read("id_refused")).toBe(before);
+});
+
+test("says that a key without a passphrase needs no current one", async ({ page, installation }) => {
+  await openApplication(page, installation);
+  await openSection(page, "Keys");
+  await openKeyCreation(page);
+  await page.getByLabel("File name").fill("id_open");
+  await page.getByLabel(/Create without a passphrase/).check();
+  expect(await clickAndAwait(page, "Create key", { path: "/api/v1/keys" })).toBe(201);
+
+  await page.getByRole("row", { name: /id_open\b/ }).first().getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Change passphrase" }).click();
+  await page.getByLabel("Current passphrase", { exact: true }).fill("not needed");
+  await page.getByLabel("New passphrase", { exact: true }).fill("another-passphrase");
+  expect(await clickAndAwait(page, "Change passphrase", { path: "/api/v1/keys/" })).toBe(422);
+  await expect(page.getByLabel("Current passphrase", { exact: true })).toHaveAccessibleDescription(/This key is not encrypted/);
+
+  await page.getByLabel("New passphrase", { exact: true }).fill("another-passphrase");
+  expect(await clickAndAwait(page, "Change passphrase", { path: "/api/v1/keys/" })).toBe(200);
+});
+
 test("creates an RSA key of the size chosen from the list", async ({ page, installation }) => {
   await openApplication(page, installation);
   await openSection(page, "Keys");
@@ -295,7 +338,7 @@ test("says why a key was not created next to the button that was pressed, on a p
   await form.getByLabel("File name").fill("config");
   await form.getByLabel(/Create without a passphrase/).check();
   await submit.click();
-  await expect(form.getByText(/This name cannot be used/)).toBeInViewport();
+  await expect(form.getByText(/OpenSSH or sshc uses the name config/)).toBeInViewport();
 
   await installation.write("id_taken", "not a key\n");
   await form.getByLabel("File name").fill("id_taken");

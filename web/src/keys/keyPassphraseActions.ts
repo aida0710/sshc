@@ -1,5 +1,11 @@
 import type { KeyItem, KeysApi } from "./api";
 import type { useAgentForm, usePassphraseForm, useStoredPassphraseForm } from "./forms";
+import {
+  agentAdditionRefusalMessages,
+  agentRemovalRefusalMessages,
+  storedPassphraseRefusalMessages,
+} from "./keyRefusals";
+import { refusedPassphraseFields, unsendablePassphraseFields } from "./passphraseChangeProblems";
 import type { useKeyPassphrases } from "./useKeyPassphrases";
 import type { RunKeyOperation } from "./useKeyOperation";
 
@@ -7,6 +13,7 @@ type KeyPassphraseActionsOptions = {
   api: KeysApi;
   refresh: () => Promise<void>;
   runKeyOperation: RunKeyOperation;
+  clearFailure: () => void;
   storedPhrases: ReturnType<typeof useKeyPassphrases>;
   passphraseForm: ReturnType<typeof usePassphraseForm>;
   agentForm: ReturnType<typeof useAgentForm>;
@@ -20,6 +27,7 @@ export function createKeyPassphraseActions({
   api,
   refresh,
   runKeyOperation,
+  clearFailure,
   storedPhrases,
   passphraseForm,
   agentForm,
@@ -27,6 +35,11 @@ export function createKeyPassphraseActions({
 }: KeyPassphraseActionsOptions) {
   async function changePassphrase(item: KeyItem) {
     const { currentPassphrase, newPassphrase, removePassphrase } = passphraseForm;
+    const input = { encrypted: item.encrypted, currentPassphrase, newPassphrase, removePassphrase };
+    clearFailure();
+    const unsendable = unsendablePassphraseFields(input);
+    passphraseForm.setProblems(unsendable);
+    if (Object.keys(unsendable).length > 0) return;
     const changed = await runKeyOperation(async () => {
       await api.changePassphrase(item.id, {
         currentPassphrase,
@@ -35,7 +48,14 @@ export function createKeyPassphraseActions({
       });
       passphraseForm.close();
       await refresh();
-    }, "keys.passphraseFailed");
+    }, "keys.passphraseFailed", {
+      showAtField: (error) => {
+        const refused = refusedPassphraseFields(error, input);
+        if (refused === null) return false;
+        passphraseForm.setProblems(refused);
+        return true;
+      },
+    });
     if (changed) return;
     passphraseForm.setCurrentPassphrase("");
     passphraseForm.setNewPassphrase("");
@@ -49,7 +69,9 @@ export function createKeyPassphraseActions({
       });
       agentForm.close();
       await refresh();
-    }, "keys.agentFailed");
+    }, "keys.agentFailed", {
+      reasons: agentAdditionRefusalMessages({ typedPassphrase: agentForm.agentPassphrase !== "" }),
+    });
     if (!registered) agentForm.setAgentPassphrase("");
   }
 
@@ -57,7 +79,7 @@ export function createKeyPassphraseActions({
     await runKeyOperation(async () => {
       await api.deregisterFromAgent(keyId);
       await refresh();
-    }, "keys.agentRemoveFailed");
+    }, "keys.agentRemoveFailed", { reasons: agentRemovalRefusalMessages });
   }
 
   async function assignPhrase(item: KeyItem) {
@@ -73,6 +95,7 @@ export function createKeyPassphraseActions({
     const stored = await runKeyOperation(
       () => storedPhrases.storeAndAssign(item, storedPhraseName, storedPhraseSecret),
       "keys.storePassphraseFailed",
+      { reasons: storedPassphraseRefusalMessages },
     );
     if (!stored) {
       storedPassphraseForm.setStoredPhraseSecret("");

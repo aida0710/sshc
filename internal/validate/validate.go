@@ -32,6 +32,8 @@ var (
 	// ErrInvalidGroupName は、connections ディレクトリ配下の安全な相対ディレクトリ
 	// パスになっていないグループ名を報告する。
 	ErrInvalidGroupName = errors.New("group name is not a safe relative directory path")
+	// ErrInvalidKeyFileName は、鍵のファイルに付けられない名前を報告する。
+	ErrInvalidKeyFileName = errors.New("key file name is not a safe single path segment")
 )
 
 // safeAliasPattern は、OpenSSH が受け付ける範囲より意図的に狭くしてある。

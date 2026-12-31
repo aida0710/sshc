@@ -34,6 +34,8 @@ type corpus struct {
 	GroupName []verdict `json:"groupName"`
 	HostName  []verdict `json:"hostName"`
 	Alias     []verdict `json:"alias"`
+	// KeyFileName は、鍵を作るときと名前を変えるときのファイル名である。
+	KeyFileName []verdict `json:"keyFileName"`
 	// DirectDestination は、保存していない接続先 user@host[:port] である。
 	DirectDestination []verdict     `json:"directDestination"`
 	Port              []portVerdict `json:"port"`
@@ -120,11 +122,14 @@ func constants() string {
 
 `)
 	fmt.Fprintf(&out, "export const groupSegmentPattern = /%s/;\n", validate.GroupSegmentPattern)
+	fmt.Fprintf(&out, "export const keyFileNamePattern = /%s/;\n", validate.KeyFileNamePattern)
 	fmt.Fprintf(&out, "export const aliasPattern = /%s/;\n", validate.AliasPattern)
 	fmt.Fprintf(&out, "export const hostnamePattern = /%s/;\n", validate.HostnamePattern)
 	fmt.Fprintf(&out, "export const directUserPattern = /%s/;\n\n", validate.DirectUserPattern)
 	fmt.Fprintf(&out, "export const maxGroupSegments = %d;\n", validate.MaxGroupSegments)
 	fmt.Fprintf(&out, "export const maxGroupSegmentBytes = %d;\n", validate.MaxGroupSegmentBytes)
+	fmt.Fprintf(&out, "export const maxKeyFileNameBytes = %d;\n", validate.MaxKeyFileNameBytes)
+	fmt.Fprintf(&out, "export const publicKeyExtension = %q;\n", validate.PublicKeyExtension)
 	fmt.Fprintf(&out, "export const maxAliasLength = %d;\n", validate.MaxAliasLength)
 	fmt.Fprintf(&out, "export const maxHostnameLength = %d;\n", validate.MaxHostnameLength)
 	fmt.Fprintf(&out, "export const maxUserLength = %d;\n", validate.MaxUserLength)
@@ -199,6 +204,25 @@ var aliases = []struct{ input, why string }{
 	{`quote"inside`, "二重引用符"},
 	{"*", "パターン。alias ではない"},
 	{"", "空"},
+	{strings.Repeat("a", 65), "長さ超過"},
+}
+
+var keyFileNames = []struct{ input, why string }{
+	{"id_ed25519", "ふつうの名前"},
+	{"work.laptop-2", "点とハイフン"},
+	{"config_backup", "予約語で始まるだけの名前"},
+	{"config", "予約語。文字の種類と長さは条件を満たす"},
+	{"Known_Hosts", "予約語の大小違い"},
+	{"id_work.pub", "公開鍵の名前"},
+	{"id_work-cert.pub", "証明書の名前"},
+	{"pub", "拡張子ではない pub"},
+	{"-work", "先頭の `-`"},
+	{".hidden", "先頭の `.`"},
+	{"keys/work", "パスの区切り"},
+	{"with space", "空白"},
+	{"仕事用", "ASCII の外"},
+	{"", "空"},
+	{strings.Repeat("a", 64), "長さちょうど"},
 	{strings.Repeat("a", 65), "長さ超過"},
 }
 
@@ -282,6 +306,11 @@ func build() corpus {
 	for _, item := range aliases {
 		built.Alias = append(built.Alias, verdict{
 			Input: item.input, Valid: validate.Alias(item.input) == nil, Why: item.why,
+		})
+	}
+	for _, item := range keyFileNames {
+		built.KeyFileName = append(built.KeyFileName, verdict{
+			Input: item.input, Valid: validate.KeyFileName(item.input) == nil, Why: item.why,
 		})
 	}
 	for _, item := range directDestinations {

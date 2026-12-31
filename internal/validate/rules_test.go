@@ -40,6 +40,7 @@ func TestEveryReservedNameIsRefused(t *testing.T) {
 func TestThePatternsStayInTheSharedSubset(t *testing.T) {
 	for name, pattern := range map[string]string{
 		"group segment":         validate.GroupSegmentPattern,
+		"key file name":         validate.KeyFileNamePattern,
 		"alias":                 validate.AliasPattern,
 		"hostname":              validate.HostnamePattern,
 		"shortcut key":          validate.ShortcutKeyPattern,
@@ -62,6 +63,20 @@ func TestTheReservedListCoversTheDirectoriesThisApplicationOwns(t *testing.T) {
 	for _, name := range []string{"keys", "connections"} {
 		if !validate.Reserved(name) {
 			t.Errorf("%q is a directory this application creates under ~/.ssh, but it is not reserved", name)
+		}
+	}
+}
+
+// 画面は断った理由を名前の形から言い分けるので、どの条件も1つずつ断れることを確かめる。
+func TestAKeyFileNameIsRefusedWhenItWouldNotNameAPrivateKey(t *testing.T) {
+	for _, name := range []string{"", "仕事用", "keys/work", ".hidden", "config", "Known_Hosts", "id_work.pub", strings.Repeat("a", 65)} {
+		if validate.KeyFileName(name) == nil {
+			t.Errorf("the key file name %q was accepted", name)
+		}
+	}
+	for _, name := range []string{"id_ed25519", "config_backup", "work.laptop-2", strings.Repeat("a", 64)} {
+		if err := validate.KeyFileName(name); err != nil {
+			t.Errorf("the key file name %q was refused: %v", name, err)
 		}
 	}
 }
