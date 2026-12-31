@@ -6,7 +6,7 @@
 // パターンは Go の RE2 と JavaScript が同じ意味で読む書き方に限ってある。
 // 文字クラス・アンカー・回数指定だけで、後方参照も先読みも無い。
 
-export const groupSegmentPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const groupSegmentPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const aliasPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const hostnamePattern = /^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$/;
 export const directUserPattern = /^[^\x00-\x20\x7f'"`$\\;&<>|(){}-][^\x00-\x20\x7f'"`$\\;&<>|(){}]*$/;

@@ -4,7 +4,7 @@ import { useTranslate } from "../i18n/context";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { control, fieldLabel } from "../ui/form";
 import { InputDialog } from "../ui/InputDialog";
-import { groupSegmentProblem, joinGroup } from "./groupNameRules";
+import { groupFieldProblem, joinGroup } from "./groupNameRules";
 
 // グループの「…」から開くダイアログ。どれを開いているかを Connections 画面が持つ。
 export type GroupDialogState =
@@ -29,7 +29,7 @@ export function GroupDialogs({ dialog, groupNames, onCreate, onRename, onDelete,
   const taken = new Set(groupNames.map((name) => name.toLowerCase()));
 
   function validateSegment(parent: string, current: string | null) {
-    return (value: string) => groupSegmentProblem(t, { parent, value, current, taken });
+    return (value: string) => groupFieldProblem(t, { parent, value, current, taken });
   }
 
   if (dialog.kind === "create") {

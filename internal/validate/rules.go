@@ -22,7 +22,10 @@ const (
 	// 先頭は英数字でなければならない。`-` で始まる名前はディレクトリ名になり、
 	// その表記は Include のパスに現れる。alias で同じ理由から拒んでいるのと同じ
 	// 危うさである。長らく Go はこれを受け入れ、画面だけが断っていた。
-	GroupSegmentPattern = `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`
+	//
+	// 長さは含めず、MaxGroupSegmentBytes で別に見る。パターンに含めると、断った理由が
+	// 文字の種類なのか長さなのかを、画面が見分けられない。
+	GroupSegmentPattern = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// AliasPattern は、Host alias が従う形である。
 	AliasPattern = `^[A-Za-z0-9][A-Za-z0-9._-]*$`
 	// HostnamePattern は DNS 名と IPv4 リテラルに使う。IPv6 は圧縮表記の先頭や末尾が
@@ -105,12 +108,7 @@ func GroupName(name string) error {
 // 同じディレクトリエントリとして扱う。
 func Reserved(name string) bool { return reserved[strings.ToLower(name)] }
 
-// GroupSegment は、区切りひとつを見る。
-//
-// 長さはバイトで数える。パターンの {0,63} は Go ではバイト、JavaScript では
-// UTF-16 の単位を数えるので、そこだけは両者で意味が違う。文字集合が ASCII に
-// 限られているぶん、受理される表記では一致する。受理されないものについては、
-// ブラウザの方が緩い側へ外れるので、契約は保たれる。
+// GroupSegment は、区切りひとつを見る。長さはバイトで数える。
 func GroupSegment(segment string) error {
 	if len(segment) > MaxGroupSegmentBytes || !groupSegment.MatchString(segment) {
 		return ErrInvalidGroupName

@@ -310,16 +310,17 @@ describe("CreateConnectionPane", () => {
     expect(screen.getByLabelText("Connection password")).toHaveValue("kept-for-retry");
   });
 
-  it("refuses a connection name longer than the alias limit the engine enforces", async () => {
+  it("上限を超えた接続名には、使用できる文字ではなく上限の字数を表示する", async () => {
     const user = userEvent.setup();
     renderPane();
-    const aliasAtLimit = "a".repeat(maxAliasLength);
-    await user.type(await screen.findByLabelText("Connection name"), aliasAtLimit);
+    const tooLong = `Connection name: A name is up to ${maxAliasLength} characters.`;
+    await user.type(await screen.findByLabelText("Connection name"), "a".repeat(maxAliasLength));
     await user.tab();
-    expect(screen.queryByText("Connection name: Use letters, numbers, dot, dash, or underscore; start with a letter or number.")).not.toBeInTheDocument();
+    expect(screen.queryByText(tooLong)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Connection name"), "a");
-    expect(screen.getByText("Connection name: Use letters, numbers, dot, dash, or underscore; start with a letter or number.")).toBeInTheDocument();
+    expect(screen.getByText(tooLong)).toBeInTheDocument();
+    expect(screen.queryByText(/start with a letter or number/)).not.toBeInTheDocument();
   });
 
   it("keeps the master password after a refused unlock so it can be corrected in place", async () => {

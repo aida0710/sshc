@@ -5,7 +5,7 @@ import { Icon } from "../ui/icons";
 import { Button } from "../ui/surface";
 import { keyboardOwnerProps } from "../ui/useDismissibleLayer";
 import { usePendingResult } from "../ui/usePendingResult";
-import { groupSegmentProblem } from "./groupNameRules";
+import { groupFieldProblem } from "./groupNameRules";
 
 type NewGroupFieldProps = {
   groupNames: readonly string[];
@@ -33,7 +33,7 @@ export function NewGroupField({ groupNames, onCreate, onCreated }: NewGroupField
 
   async function create() {
     const taken = new Set(groupNames.map((group) => group.toLowerCase()));
-    const found = groupSegmentProblem(t, { parent: "", value: name, current: null, taken });
+    const found = groupFieldProblem(t, { parent: "", value: name, current: null, taken });
     if (found !== "") {
       setProblem(found);
       return;

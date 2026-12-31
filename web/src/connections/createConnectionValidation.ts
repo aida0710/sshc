@@ -1,5 +1,6 @@
 import type { Translate } from "../i18n/context";
-import { isValidAlias, isValidHostName } from "../rules/rules";
+import { isValidHostName } from "../rules/rules";
+import { nameProblemMessage } from "./nameProblemMessage";
 
 // The four fields of a new connection that are typed in, as the form holds them.
 export type CreateConnectionFields = {
@@ -11,11 +12,12 @@ export type CreateConnectionFields = {
 
 export type CreateConnectionFieldErrors = Record<keyof CreateConnectionFields, string>;
 
-// aliasProblem says what is wrong with the connection name. An empty name takes the one the host name suggests; only a
-// host name that suggests none needs a name typed. An invalid host name is said at its own field.
-function aliasProblem(t: Translate, { alias, hostName }: CreateConnectionFields, suggestedAlias: string): string {
-  if (alias !== "") return isValidAlias(alias) ? "" : t("conn.createAliasInvalid");
-  return isValidHostName(hostName) && suggestedAlias === "" ? t("conn.createAliasRequired") : "";
+// aliasFieldProblem は、接続名の欄の誤りを文にする。空ならホスト名から付けるので、ホスト名から名前を付けられない
+// ときだけ入力を求める。ホスト名の誤りは、ホスト名の欄に出す。
+function aliasFieldProblem(t: Translate, { alias, hostName }: CreateConnectionFields, suggestedAlias: string): string {
+  const nameMustBeTyped = isValidHostName(hostName) && suggestedAlias === "";
+  if (alias === "" && !nameMustBeTyped) return "";
+  return nameProblemMessage(t, "connection", alias);
 }
 
 // createConnectionFieldErrors は、入力した名前・ホスト名・ユーザー名・ポートの誤りを
@@ -28,7 +30,7 @@ export function createConnectionFieldErrors(
   const { hostName, user, port } = fields;
   const parsedPort = Number(port);
   return {
-    alias: aliasProblem(t, fields, suggestedAlias),
+    alias: aliasFieldProblem(t, fields, suggestedAlias),
     hostName: hostName === "" ? t("conn.createHostRequired") : isValidHostName(hostName) ? "" : t("conn.createHostInvalid"),
     user: user !== "" && /[\s\p{Cc}]/u.test(user) ? t("conn.createUserInvalid") : "",
     port: port !== "" && (!/^\d+$/.test(port) || parsedPort < 1 || parsedPort > 65535) ? t("conn.createPortInvalid") : "",

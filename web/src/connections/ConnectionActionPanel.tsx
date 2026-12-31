@@ -1,13 +1,14 @@
 import { useId, useState } from "react";
 import type { FileNode, GroupMetadata, HostDetail } from "../api/config";
 import { useTranslate } from "../i18n/context";
-import { control, hintText } from "../ui/form";
+import { control, fieldErrorText, hintText } from "../ui/form";
 import { Button } from "../ui/surface";
 import { usePendingAction } from "../ui/usePendingAction";
 import { selectAllOnFocus } from "../ui/selectAllOnFocus";
 import { asciiTextEntry, hasOnScreenKeyboard } from "../ui/softKeyboard";
 import { ActionArea } from "../ui/ActionArea";
 import { useInputLostOnLock } from "../routing/useDraftAcrossLock";
+import { nameProblemMessage } from "./nameProblemMessage";
 
 // ConnectionAction は、見出しの「…」から開いて、入力してから書き込む操作である。複製と削除は入力が要らないので
 // ここには無い（複製はすぐ行い、削除は ConfirmDialog で確かめる）。
@@ -46,6 +47,10 @@ export function ConnectionActionPanel({
   const currentGroup = detail.form.entry.group ?? "";
   const initialComment = detail.form.comment;
   const [renameTo, setRenameTo] = useState(identity.alias);
+  // 誤りは確定を押したあとだけ出す。打っている途中から赤くしない（InputDialog と同じ）。
+  const [renameTried, setRenameTried] = useState(false);
+  const renameProblem = nameProblemMessage(t, "connection", renameTo.trim());
+  const shownRenameProblem = action === "rename" && renameTried ? renameProblem : "";
   const [group, setGroup] = useState(currentGroup);
   const [comment, setComment] = useState(initialComment);
   useInputLostOnLock(renameTo !== identity.alias || comment !== initialComment);
@@ -53,6 +58,12 @@ export function ConnectionActionPanel({
   const pending = usePendingAction<ConnectionAction>();
   // 欄の見出しが、その1つの入力欄の名前になる。
   const fieldId = useId();
+  const renameProblemId = useId();
+
+  async function rename(): Promise<boolean> {
+    setRenameTried(true);
+    return renameProblem === "" && await onRename(renameTo.trim());
+  }
 
   function submit(work: () => Promise<boolean>) {
     void pending.start(action, async () => {
@@ -66,9 +77,21 @@ export function ConnectionActionPanel({
       ready: renameTo.trim() !== "" && renameTo !== identity.alias,
       submitLabel: t("host.rename"),
       busyLabel: t("busy.renaming"),
-      run: () => onRename(renameTo.trim()),
+      run: rename,
       // スマホでは、開いただけでキーボードが画面を覆わないよう、フォーカスしない。
-      body: <input {...asciiTextEntry} id={fieldId} autoFocus={!hasOnScreenKeyboard()} onFocus={selectAllOnFocus} value={renameTo} onChange={(event) => setRenameTo(event.target.value)} className={`${control} font-name`} />,
+      body: (
+        <input
+          {...asciiTextEntry}
+          id={fieldId}
+          autoFocus={!hasOnScreenKeyboard()}
+          onFocus={selectAllOnFocus}
+          value={renameTo}
+          onChange={(event) => setRenameTo(event.target.value)}
+          aria-invalid={shownRenameProblem !== ""}
+          aria-describedby={shownRenameProblem === "" ? undefined : renameProblemId}
+          className={`${control} font-name`}
+        />
+      ),
       hint: "",
     },
     group: {
@@ -117,6 +140,7 @@ export function ConnectionActionPanel({
       <label htmlFor={fieldId} className="text-ui font-medium text-ink">{form.title}</label>
       <fieldset disabled={disabled || pending.running !== null} className="contents">
         {form.body}
+        {shownRenameProblem === "" ? null : <p id={renameProblemId} role="alert" className={fieldErrorText}>{shownRenameProblem}</p>}
         {form.hint === "" ? null : <p className={hintText}>{form.hint}</p>}
         {disabled ? <p className="text-xs text-notice-ink">{t("conn.manageDraftBlocked")}</p> : null}
         <ActionArea placement="inline">

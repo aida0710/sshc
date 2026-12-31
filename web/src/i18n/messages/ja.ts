@@ -3541,7 +3541,6 @@ export const ja = {
   "groupDialog.deleteMoveTo": "中の接続先{count}件の移動先",
   "groupDialog.delete": "グループを削除",
   "groupDialog.nameRequired": "名前を入力してください。",
-  "groupDialog.invalidCharacters": "名前に使えるのは、英数字、ドット（.）、ハイフン（-）、アンダースコア（_）です。",
   "groupDialog.noSlash": "名前に「/」は使用できません。グループの中に作成する場合は、そのグループの「…」から［中にグループを作成］を選択してください。",
   "groupDialog.tooDeep": "グループは{count}階層までです。",
   "groupDialog.deleteKeepsConnections": "グループを削除しても、中の接続先は削除されません。選択したグループへ移動します。",
@@ -3643,8 +3642,11 @@ export const ja = {
   "conn.createUntitledDraft": "名前未設定の接続",
   "conn.createReturnToDraft": "接続設定に戻る",
   "conn.createAliasRequired": "接続名を入力してください。",
-  "conn.createAliasInvalid":
+  "nameProblem.characters":
     "英数字、ピリオド、ハイフン、アンダースコアを使い、先頭は英数字にしてください。",
+  "nameProblem.tooLong": "名前は{count}文字までです。",
+  "nameProblem.reserved":
+    "{name}はOpenSSHかsshcが使用する名前のため、グループの名前に使用できません。別の名前にしてください。",
   "conn.createHostRequired": "ホスト名またはIPアドレスを入力してください。",
   "conn.createHostInvalid":
     "DNS名、IPv4アドレス、または角括弧なしのIPv6アドレスを入力してください。",
@@ -3653,6 +3655,7 @@ export const ja = {
   "conn.createFailed": "接続先を作成できませんでした。",
   "conn.createAliasTaken": "この名前は別の接続で使用されています。",
   "conn.duplicateAliasTaken": "{alias}は既に存在するため複製できません。",
+  "conn.duplicateNameRefused": "{alias}という名前では複製できません。{reason}",
   "conn.createGroupMissing":
     "選択したグループは宣言されていません。再読み込みして別のグループを選んでください。",
   "conn.createKeyInvalid":

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { FileNode, HostDetail } from "../api/config";
+import { maxAliasLength } from "../rules/generated";
 import { ConnectionActionPanel, type ConnectionAction } from "./ConnectionActionPanel";
 
 const detail: HostDetail = {
@@ -64,6 +65,27 @@ describe("ConnectionActionPanel", () => {
     await user.click(screen.getByRole("button", { name: "Rename" }));
     expect(harness.props.onRename).toHaveBeenCalledWith("gateway");
     await waitFor(() => expect(harness.props.onClose).toHaveBeenCalledOnce());
+  });
+
+  it("使用できない接続名は保存せず、直すまで理由を欄の下に表示する", async () => {
+    const user = userEvent.setup();
+    const harness = renderPanel("rename");
+    const input = screen.getByLabelText("Rename alias");
+
+    await user.clear(input);
+    await user.type(input, "a".repeat(maxAliasLength + 1));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(harness.props.onRename).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(`A name is up to ${maxAliasLength} characters.`);
+
+    await user.clear(input);
+    expect(input).toHaveAccessibleDescription("Enter a connection name.");
+    await user.type(input, "a".repeat(maxAliasLength));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(harness.props.onRename).toHaveBeenCalledWith("a".repeat(maxAliasLength));
   });
 
   it("stays open when the save is refused, so the reason and the input are still there", async () => {
