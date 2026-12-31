@@ -2626,7 +2626,7 @@ export const ja = {
   "history.fileVault": "Vault",
   "history.fileMachine": "マシンの設定",
   "history.backupRetention": "変更前のファイルは~/.ssh/sshc/backupsに保存します。",
-  "history.backupRetentionMore": "新しい方から200件まで、かつ90日以内の変更の分を保持し、それより古いものは自動で削除します。復元も新しい変更として履歴に残るため、同じ方法で取り消せます。",
+  "history.backupRetentionMore": "新しい方から200件まで、かつ90日以内の変更の分を保持し、それより古いものは自動で削除します。復元も新しい変更として履歴に残るため、復元で上書きしたファイルは同じ方法で元に戻せます。",
 
   "notice.complex_external_rule":
     "ワイルドカード、否定、Matchブロック、接続名の重複のいずれかが含まれるため、この値を単純な形式では編集できません。値の参照元を表示します。",

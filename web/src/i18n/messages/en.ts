@@ -2629,7 +2629,7 @@ export const en = {
   "history.fileVault": "the vault",
   "history.fileMachine": "the machine's settings",
   "history.backupRetention": "Previous versions of changed files are kept in ~/.ssh/sshc/backups.",
-  "history.backupRetentionMore": "The newest 200 changes no older than 90 days are kept; older ones are deleted automatically. A restore is itself a new change, so it can be undone the same way.",
+  "history.backupRetentionMore": "The newest 200 changes no older than 90 days are kept; older ones are deleted automatically. A restore is itself a new change, so a file it overwrote can be put back the same way.",
 
   "notice.complex_external_rule":
     "This value cannot be edited in the simplified view because its source uses a wildcard, negation, Match block, or duplicate alias. The source is shown instead.",

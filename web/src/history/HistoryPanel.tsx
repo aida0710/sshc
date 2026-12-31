@@ -86,7 +86,8 @@ export function HistoryPanel() {
     );
   }
 
-  const restorableCount = entries.reduce((count, entry) => count + (entry.restorable?.length ?? 0), 0);
+  // 同じファイルは何回変えても1件と数える。変更の数は隣に出している。
+  const restorableCount = new Set(entries.flatMap((entry) => entry.restorable ?? [])).size;
 
   return (
     <div className={`flex flex-col gap-[22px] ${mobileTouchTargets}`}>
